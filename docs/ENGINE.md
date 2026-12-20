@@ -6,19 +6,30 @@
 2. `src/machine.gd` simulates a rigid chassis and a rotating, independently sprung contact for every wheel. The +Z axis faces forward, +X points left, +Y points up. Positions use metres, time uses seconds and mass includes the rider. Each chassis has a diagonal body-space inertia tensor. Wheel speed is in radians per second.
 3. Each wheel samples the shared base plus sand displacement. Forces include speed-dependent engine thrust, wheel torque, braking, rolling resistance, drag, suspension, and a combined longitudinal and lateral grip limit. Ruts alter traction, drag and the contact normal. A progressive damper and inelastic impulse at the travel limit absorb impacts.
 4. The semi-implicit Newton–Euler step integrates linear and angular momentum. Rider assist balances the bike at low speeds and banks it through turns. Off the ground, steering, roll and pitch inputs change torque. Releasing the controls helps the rider level for landing. Collisions use capsule contacts, including angular impulses for glancing hits. These are tuned dynamics with assists. There is no manufacturer telemetry, detailed clutch or flexible tyre carcass model.
-5. Loaded moving wheels sweep a tread across the shared sand, cutting a depression and pushing up two shoulders. Knob spacing follows wheel rotation. Sideways slip smooths those knobs. Airborne wheels do not write to the sand. Both players can feel, see and deepen the existing ruts.
+5. **Assisted** applies a bounded lateral acceleration relative to the horizontal launch direction, plus forward throttle and braking. This lets you correct the landing line mid-jump without adding lift. **Ballistic** skips those forces. Pitch, roll, yaw and angular damping work in both modes.
+6. A slow vehicle with throttle and front brake held can spin its driven wheels in place. The rider shifts forward on release. For 1.85 seconds the contact solver helps the tyres climb out of the lip. Recovery remains available for deep holes.
 
 ## The landscape
 
-The terrain generator builds 3,072 × 3,072 elevation samples with 2 m spacing and 1/320 m vertical quantization. The resulting 6.144 km square covers 37.75 km² before the base repeats. The intro kickers blend into the surrounding ridges. `src/sand.gd` and `shaders/sand.gdshader` use the same height coordinates.
+`tools/terrain.py` bends asymmetric windward slopes and steeper slip faces around broad basins. Secondary ridges cross the dominant wind direction, smaller crests fill the valleys, and arcs of crescent dunes break up the open sheets. The generator blends four hand-tuned launch ramps into the starter valley and limits excessive slopes across the periodic boundaries. The [National Park Service overview of dune types](https://home.nps.gov/grsa/learn/nature/dune-types.htm) illustrates the shapes that informed the design. Slipcrest uses a synthetic landscape.
 
-Each modified 10 × 10 m patch adds 128 × 128 displacement samples, about 7.8 cm apart, encoded in millimetre-scale increments. The session cache retains up to 4,096 patches, about 64 MiB of raw samples. The oldest allocated patches expire first. The system models the surface as a deformable heightfield. It cannot excavate caves or conserve the mass of every grain. Dust and spray are visual effects.
+The base has 4,096 × 4,096 samples at 4 m intervals, quantized to 1/128 m vertically. It spans 16.384 km on each axis, with about 372 m between its highest and lowest points. `src/sand.gd` and `shaders/sand.gdshader` sample the same heights. `horizon.bin` stores occlusion along the fixed afternoon sun direction, so distant ridges can shadow entire valleys. Regenerate it together with `erg.bin` if the elevation or lighting direction changes.
 
-Each camera has a terrain mesh with ten concentric resolution levels and a local displacement texture. Fine tracks fade near the edge of the camera’s patch grid and return when revisited. The terrain is visible only to its assigned camera. Both cameras render the same riders and spray. `src/rig.gd` aligns the hubs with the simulated suspension and solves arms and legs to fixed grip and peg targets. `src/chase.gd` checks its camera boom against the surface.
+## Loose sand
+
+Each loaded wheel sweeps a contact patch across a shared grid. Pressure, wheel rotation, slip and the depth of an existing cut affect excavation. Sliding pushes more sand toward one shoulder. Under power a fraction travels behind the tyre and lands after 0.26 seconds. Steep banks transfer height to their lower neighbours until the local slope approaches 0.655, about 33 degrees. The solver tracks disturbed cells and increases its per-tick budget when many are moving. Changes on busy slopes can take several ticks to settle.
+
+Each 10 × 10 m patch stores 128 × 128 signed 32-bit heights in metres, about 7.8 cm apart. Repeated passes can deepen a rut. Loose banks slump back into the hole and deeper cuts resist further digging. Both riders sample that surface for suspension, grip and drag. The session keeps up to 2,048 modified patches, or 128 MiB of raw heights. The oldest allocated patches expire first. Paired transfers preserve displaced volume while patches remain resident, subject to floating-point error. The model represents one surface height per location. It does not simulate individual grains, moisture, overhangs or underground layers. Visible dust and spray illustrate the transfer.
+
+## Rendering and motion
+
+Each viewport draws eleven concentric levels of terrain detail. A local 80 × 80 m displacement texture is refreshed from the shared data. Fine tracks fade near its edge and reappear when revisited. The shader combines sunlight, scanned grain, directional ripples, and normals calculated from actual rut depths. Tyres flatten the wind pattern and expose darker sand. Cascaded shadows cover the first 420 m in High and 170 m in Performance. Both cameras see the riders and their spray.
+
+`src/rig.gd` attaches the guards, wheel hardware and other accessories to the corresponding assemblies. It aligns the hubs with suspension travel and solves the arms and legs to grip and peg targets. The rider leans with the machine. `src/chase.gd` checks the boom against terrain, swings out to show stationary wheelspin and eases back on release. Pausing stops the shared simulation. Turning off Shake suppresses landing vibration and camera shake.
 
 ## Sound
 
-`src/sound.gd` crossfades three engine recordings cut from one source, changes pitch with drivetrain RPM, and reduces engine load during shifts and jumps. The quad uses a lower tuning. Wind follows speed, loose sand follows side slip, and a short impact transient follows landing speed. Two-player mode pans the riders apart.
+`src/sound.gd` crossfades three engine recordings cut from one source, changes pitch with drivetrain RPM, and reduces engine load during shifts and jumps. The quad uses a lower tuning. Wind follows speed, loose sand follows slide and wheelspin, and a short impact transient follows landing speed. Two-player mode pans the riders apart.
 
 ## Asset pipeline
 
@@ -27,6 +38,7 @@ The repository contains all prepared assets. Regeneration is optional. Run these
 ```sh
 python3 tools/terrain.py
 blender --background --factory-startup -P tools/rider.py
+blender --background --factory-startup -P tools/equipment.py
 
 mkdir -p build
 touch build/.gdignore

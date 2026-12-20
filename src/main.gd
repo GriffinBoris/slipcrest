@@ -37,6 +37,7 @@ var markers := []
 var high := true
 var audio_on := true
 var shake := true
+var air_assist := true
 var hud := true
 var best := 0.
 var best_run := 0.
@@ -60,8 +61,9 @@ func _ready():
 		layout = clampi(int(config.get_value("game", "layout", 0)), 0, 2)
 		for k in 2:
 			selection[k] = clampi(int(config.get_value("game", "vehicle" + str(k), k)), 0, 1)
-		site = clampi(int(config.get_value("game", "site", 0)), 0, 3)
+		site = clampi(int(config.get_value("game", "site", 0)), 0, Machine.SITES.size() - 1)
 		high = config.get_value("game", "high", true)
+		air_assist = config.get_value("game", "air_assist", true)
 		shake = config.get_value("game", "shake", true)
 		audio_on = config.get_value("game", "audio", true)
 		best = config.get_value("stats", "air", 0.)
@@ -113,6 +115,7 @@ func save_stats():
 	config.set_value("game", "audio", audio_on)
 	config.set_value("game", "high", high)
 	config.set_value("game", "shake", shake)
+	config.set_value("game", "air_assist", air_assist)
 	config.set_value("stats", "air", best)
 	config.set_value("stats", "speed", best_run)
 	config.set_value("stats", "distance", mileage)
@@ -159,6 +162,7 @@ func clear():
 
 func create_player(i: int, where: Vector2, yaw: float, preview := false):
 	var m := Machine.new(sand, selection[i] == 1)
+	m.air_assist = air_assist
 	m.spawn(where, yaw)
 	riders.append(m)
 	look_inputs.append([Vector2.ZERO, false])
@@ -197,9 +201,10 @@ func garage():
 
 func showcase():
 	clear()
-	create_player(0, Vector2(8, 12), -.94, true)
+	var overlook := Vector2(6340, -1496)
+	create_player(0, overlook, -.94, true)
 	if layout > 0:
-		create_player(1, Vector2(5.84, 13.65), -.70, true)
+		create_player(1, overlook + Vector2(-2.16, 1.65), -.70, true)
 	if views.is_empty():
 		return
 	fields[0].sync(riders[0].p)
@@ -213,13 +218,13 @@ func orbit_menu():
 	var cam = cameras[0]
 	var at: Vector3 = riders[0].p + Vector3.UP * .26
 	var ray := Basis(Vector3.UP, 1.31 + .21 * sin(menu_time * .18)).z
-	var eye := at + ray * (4.98 if not layout else 7.53) + Vector3.UP * (.40 + .22 * sin(menu_time * .22))
+	var eye := at + ray * (4.98 if not layout else 7.53) + Vector3.UP * (.68 + .22 * sin(menu_time * .22))
 	var target := at + Vector3.UP * .01
 	cam.position = eye
 	cam.fov = 36. if layout else 32.
 	cam.look_at(target, Vector3.UP)
 	cam.rotate_y(.194 if not layout else .302)
-	cam.far = 1950.
+	cam.far = 5400.
 
 
 func launch():
@@ -291,7 +296,7 @@ func rows() -> Array:
 		var list := ["Resume", "Restart line", "Garage"]
 		if active == 2:
 			list.append("Split")
-		return list + ["Mark start", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+		return list + ["Mark start", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
 	var list := ["Ride", "Screen", "Rider 1"]
 	if layout:
 		list.append("Rider 2")
@@ -308,6 +313,8 @@ func value(label: String) -> String:
 			return RIDES[selection[1]]
 		"Drop zone":
 			return Machine.PLACES[site]
+		"Air steering":
+			return "Assisted" if air_assist else "Ballistic"
 		"Graphics":
 			return "High" if high else "Performance"
 		"Shake":
@@ -422,6 +429,10 @@ func press(id: int, cmd: String):
 		"Split":
 			layout = 3 - layout
 			resize()
+		"Air steering":
+			air_assist = not air_assist
+			for m in riders:
+				m.air_assist = air_assist
 		"Graphics":
 			high = not high
 			desert.quality(high)
@@ -492,6 +503,7 @@ func advance(dt: float, inputs: Array):
 		best = maxf(best, m.best_air)
 	if active == 2:
 		riders[0].collide(riders[1])
+	sand.settle(dt)
 
 
 func update_scene(dt: float):

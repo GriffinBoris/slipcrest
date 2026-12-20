@@ -65,8 +65,18 @@ def end(name):
     mesh.update()
     occlusion(mesh)
 
-def loft(profiles,col,at=(0,0,0),n=32,power=1,detail=None,warp=None):
+def loft(profiles,col,at=(0,0,0),n=32,power=1,detail=None,warp=None,cloth=False):
     origin=len(vs)
+    if cloth:
+        # Sample fabric folds along the arm and leg while retaining the original
+        # pattern boundaries and exact attachment rings on either end.
+        rings=[(0,profiles[0])]
+        for j in range(1,len(profiles)):
+            a,b=profiles[j-1:j+1]
+            count=max(2,round((b[0]-a[0])/.009))
+            for k in range(1,count+1):
+                rings.append((j,tuple(x+(y-x)*k/count for x,y in zip(a,b))))
+        profiles=[r for _,r in rings]
     for j,row in enumerate(profiles):
         y,rx,rz=row[:3]
         for i in range(n):
@@ -74,11 +84,16 @@ def loft(profiles,col,at=(0,0,0),n=32,power=1,detail=None,warp=None):
             def shape(u):return abs(u)**power*(1 if u>0 else -1)
             x=rx*shape(sin(a)); z=rz*shape(cos(a))+(row[3] if len(row)>3 else 0)
             pos=(x,y,z)
+            if cloth:
+                grain=.037*sin(y*148+4*sin(a+.7))+.028*cos(y*92-3*a)+.021*sin(y*243+2*a)
+                grain*=.58+.39*cos(2*a+1)
+                pos=(x*(1+grain),y+.007*sin(3*a+9*y),z*(1+grain))
             if warp:pos=warp(j,a,x,y,z)
             vs.append(vec(tuple(b+c for b,c in zip(at,pos))))
             if j:
                 k=origin+j*n+i; l=origin+j*n+(i+1)%n
-                colour=detail(j,i,n,col) if detail else (col if type(col)==str else col[j-1])
+                tag=rings[j][0] if cloth else j
+                colour=detail(tag,i,n,col) if detail else (col if type(col)==str else col[tag-1])
                 face((k,l,l-n,k-n),colour)
     face(tuple(origin+i for i in range(n)),ids[-1])
     face(tuple(origin+n*(len(profiles)-1)+i for i in reversed(range(n))),ids[-1])
@@ -157,18 +172,27 @@ pad((0,-.098,.219),(.073,.055,.015),'mold')
 for i in range(3):pad((0,-.108+i*.013,.229),(.047,.006,.006),'sole')
 loft([(.066,.133,.142,.096),(.076,.139,.151,.097),(.085,.134,.148,.096)],['carbon','shell'],power=.60,warp=lambda j,a,x,y,z:(x,y+.13*z+.019*cos(2*a),z))
 pad((0,.151,-.038),(.084,.014,.1),'carbon')
+for s in [-1,1]:
+    # Flush vent ribs, goggle strap buckle, filter and visor fastener.
+    pad((s*.148,.003,-.011),(.013,.046,.072),'carbon')
+    for j in range(3):
+        pad((s*.155,.002,.008-j*.021),(.005,.029,.009),'milk')
+        pad((s*.126,-.092,.117+j*.014),(.012,.029,.007),'weave')
+    bolt(s*.132,.073,.091)
+    for i in range(4):
+        pad((s*(.025+.014*i),.136-.005*i,.083),(.007,.011,.061),'carbon')
 end('Helmet')
 
 for s,suffix in [(1,'L'),(-1,'R')]:
     begin()
     loft([(-.34,.05,.054),(-.307,.061,.056),(-.277,.059,.061),(-.241,.073,.07),(-.228,.069,.066),(-.182,.081,.076),(-.130,.082,.081),(-.064,.091,.09),(-.025,.094,.094),(.025,.089,.086),(.064,.063,.056),(.074,.024,.031)],
-        ['weave','milk','team','team','weave','team','team','milk','weave','team','team'])
+        ['weave','milk','team','team','weave','team','team','milk','weave','team','team'],cloth=True)
     oval((s*.061,-.046,0),(.047,.104,.091),'mold')
     pad((s*.101,-.044,.0),(.018,.095,.061),'team')
     end('Sleeve'+suffix)
     begin()
     loft([(-.27,.037,.042),(-.248,.044,.048),(-.214,.048,.048),(-.192,.052,.054),(-.166,.054,.057),(-.097,.063,.066),(-.079,.069,.065),(-.034,.065,.067),(.008,.066,.063),(.042,.045,.041)],
-        ['sole','team','milk','milk','team','weave','mold','mold','weave'])
+        ['sole','team','milk','milk','team','weave','mold','mold','weave'],cloth=True)
     oval((0,-.027,-.039),(.067,.093,.052),'mold')
     for j in range(3):pad((0,-.078+j*.018,-.080),(.074,.008,.015),'sole')
     end('GloveSleeve'+suffix)
@@ -180,7 +204,7 @@ for s,suffix in [(1,'L'),(-1,'R')]:
     end('Grip'+suffix)
     begin()
     loft([(-.43,.061,.067),(-.389,.074,.081),(-.354,.076,.083),(-.339,.08,.078),(-.313,.081,.084),(-.289,.083,.09),(-.2,.086,.102),(-.076,.095,.114),(.006,.092,.111),(.058,.068,.08)],
-        'weave',detail=lambda j,i,n,c:'team' if j in [4,5] or (j in [6,7] and abs(i-(8 if s>0 else 24))<4) else 'milk' if j==3 else c)
+        'weave',detail=lambda j,i,n,c:'team' if j in [4,5] or (j in [6,7] and abs(i-(8 if s>0 else 24))<4) else 'milk' if j==3 else c,cloth=True)
     oval((s*.036,-.377,.046),(.079,.112,.066),'carbon')
     pad((.058*s,-.379,.102),(.074,.105,.026),'mold')
     end('Pants'+suffix)
@@ -192,6 +216,11 @@ for s,suffix in [(1,'L'),(-1,'R')]:
         stripe(y,.083-j*.008,.095-j*.007,.024,'carbon')
         pad((s*(.079-.007*j),y,.035),(.018,.031,.059),'trim')
     pad((0,-.19,.076),(.094,.196,.039),'shell')
+    for i in range(3):
+        pad((s*(.084-.007*i),-.144-.069*i,.044),(.012,.013,.035),'carbon')
+        pad((s*(.074-.007*i),-.127-.069*i,-.027),(.014,.012,.064),'team')
+    oval((.064*s,-.292,.003),(.017,.037,.038),'mold',16)
+    bolt(s*.081,-.292,.003)
     end('Boot'+suffix)
     begin()
     loft([(-.069,.062,.143,.055),(-.06,.066,.151,.055),(-.033,.067,.151,.055),(-.016,.064,.146,.055),(.025,.065,.12,.031),(.066,.057,.069,.006)],['sole','sole','milk','shell','mold'],power=.68)

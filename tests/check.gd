@@ -28,6 +28,8 @@ func run():
 	for quad in [false, true]:
 		test_flight(s, quad)
 		test_controls(s, quad)
+		test_earthworks(quad)
+		test_airline(quad)
 		test_jumps(quad)
 		test_rest(quad)
 	test_impact()
@@ -38,8 +40,11 @@ func run():
 
 
 func test_surface(s):
-	expect(is_equal_approx(s.height(-.5, 3.), s.height(6143.5, 3.)), "seamless east-west wrap")
-	expect(is_equal_approx(s.height(-111., -11.77), s.height(-111., 6132.23)), "seamless north-south wrap")
+	expect(is_equal_approx(s.height(-.5, 3.), s.height(Sand.PERIOD - .5, 3.)), "seamless east-west wrap")
+	expect(
+		is_equal_approx(s.height(-111., -11.77), s.height(-111., Sand.PERIOD - 11.77)),
+		"seamless north-south wrap"
+	)
 	for x in [-10., 0., 10.]:
 		var before: float = s.height(x, 10.)
 		var contact := Vector3(x, before, 10.)
@@ -115,8 +120,9 @@ func test_jumps(quad):
 	var max_compression := 0.
 	var axle_error := 0.
 	var last := 0
-	for i in 120 * 18:
+	for i in 120 * 20:
 		m.step(DT, 1., 0., 0., 0., 0., false)
+		s.settle(DT)
 		if i % 4:
 			continue
 		rig.sync()
@@ -127,6 +133,11 @@ func test_jumps(quad):
 			var axle: Vector3 = rig.to_local(rig.tires[k][0].global_position)
 			axle_error = maxf(axle_error, absf(axle.y - w.anchor.y - w.compression))
 		if m.launch_count > last:
+			var launches := [42., 108., 208., 316.]
+			expect(
+				last < 4 and absf(m.jump_origin.z - launches[last]) < 12. and m.last_distance > 18.,
+				"one flight from each of the four brinks"
+			)
 			print(
 				"  ",
 				"ATV" if quad else "MX",
@@ -137,7 +148,7 @@ func test_jumps(quad):
 			last = m.launch_count
 	expect(axle_error < .001 and max_error < .0001, "wheel centre, grip and peg constraints")
 	expect(max_compression > .085, "suspension compresses on touchdown")
-	expect(m.max_speed > 76 and m.launch_count == 3 and m.best_air > 1.5, "starter line")
+	expect(m.max_speed > 76 and m.launch_count == 4 and m.best_air > 1.5, "starter line")
 	expect(m.crash_count == 0, "starter landings")
 	expect(s.tiles.size() > 20 and s.touched > 500, "grounded cuts remain along route")
 	rig.free()
@@ -154,6 +165,69 @@ func test_rest(quad):
 			m.grounded and m.p.distance_to(start) < 1.5,
 			"idling at " + str(pos) + " motion " + str(m.p - start)
 		)
+
+
+func test_earthworks(quad):
+	var s := Sand.new()
+	var m := Machine.new(s, quad)
+	m.spawn(Vector2.ZERO)
+	var depth := 0.
+	for i in 960:
+		m.step(DT, 1., 1., 0., 0., 0., false)
+		s.settle(DT)
+		if i == 239:
+			depth = m.rut_depth
+	expect(
+		m.digging and m.rut_depth > depth + .075 and m.rut_depth > .30,
+		"continued excavation beyond old range"
+	)
+	expect(s.tossed > .0 and s.shifted > .08, "wheel throws excavated sand")
+	expect(absf(m.p.z) < .1 and absf(m.p.x) < .1, "front brake holds while digging")
+	var before := m.rut_depth
+	# Let the disturbed slope settle when the source of shear stops.
+	for i in 840:
+		s.settle(DT)
+	var balance := 0.
+	var peak := 0.
+	var depth_after := 0.
+	for img in s.tiles.values():
+		for value in img.get_data().to_float32_array():
+			balance += value * s.PITCH * s.PITCH
+			peak = maxf(peak, value)
+			depth_after = maxf(depth_after, -value)
+	print(
+		"  ",
+		"ATV" if quad else "MX",
+		(
+			" spin %.3f m, settled %.3f m, bank %.3f m, volume error %.9f m³"
+			% [before, depth_after, peak, balance]
+		)
+	)
+	expect(peak > .10 and depth_after > .24, "bank and pit remain")
+	expect(s.in_flight.is_empty() and s.avalanches.is_empty(), "settles to rest")
+	expect(absf(balance) < .00001 and absf(s.tossed) < .00001, "excavation equals deposited volume")
+	for i in 360:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		s.settle(DT)
+	expect(m.p.z > 7 and m.crash_count == 0, "drive out of a settled rut")
+
+
+func test_airline(quad):
+	var s := Sand.new()
+	var xs := []
+	for assist in [false, true]:
+		var m := Machine.new(s, quad)
+		m.air_assist = assist
+		m.spawn(Vector2.ZERO)
+		m.p += Vector3.UP * 30.
+		m.v = Vector3(0., 0., 17.)
+		m.basis = Basis.IDENTITY
+		for k in 120:
+			m.step(DT, .75, 0., .8, 0., 0., false)
+		expect(m.air > .95 and m.v.y < -9., "air assist does not generate lift")
+		xs.append(m.p.x)
+	expect(absf(xs[0]) < .15 and xs[1] < -1.4, "assisted steering changes actual landing line")
+	expect(s.touched == 0, "no midair marks while steering")
 
 
 func test_impact():

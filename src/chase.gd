@@ -13,6 +13,8 @@ var shake := true
 
 
 func follow(m, dt: float, orbit: Vector2, look_back: bool) -> void:
+	if m.digging and mode != 2 and orbit.length() < .1:
+		orbit = Vector2(.34, -.26)
 	var dir: Vector3 = m.basis.z
 	var speed: float = m.v.length()
 	var path := Vector3(m.v.x, 0, m.v.z).normalized()
@@ -33,7 +35,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool) -> void:
 	if not helmet:
 		cull_mask |= 8 << slot
 	near = .064 if helmet else .119
-	far = 2010.
+	far = 5400.
 	keep_aspect = Camera3D.KEEP_HEIGHT
 	var normal := smoothstep(.0, 42., speed)
 	var blend := 1. if not initialized else 1. - exp(-dt * 15.)

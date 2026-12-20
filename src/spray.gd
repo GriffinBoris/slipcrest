@@ -63,7 +63,12 @@ func spray(m, dt: float, intensity: float):
 		var scatter := rng.randf_range(-1., 1.)
 		grit_points[active] = tire.hit + Vector3.UP * .052 + m.basis.x * scatter * tire.width * .5
 		grit_velocity[active] = (
-			(m.basis.x * scatter * .46 - m.basis.z * 1.22 + Vector3.UP * rng.randf_range(.37, 1.14)) * kick
+			(
+				m.basis.x * scatter * .46
+				- m.basis.z.slide(Vector3.UP).normalized() * 1.36
+				+ Vector3.UP * rng.randf_range(.47, 1.04)
+			)
+			* kick
 		)
 		grit_age[active] = 0.
 		grit_size[active] = rng.randf_range(.34, 1.18)
@@ -92,6 +97,8 @@ func spray(m, dt: float, intensity: float):
 
 func sync(m, dt: float):
 	var intensity := clampf(m.v.length() * .029 + m.skid * .054 + .22 * absf(m.throttle), 0., 1.)
+	var roost := smoothstep(3., 24., absf(m.wheels.back().slip)) * absf(m.throttle)
+	intensity = maxf(intensity, roost)
 	var on: bool = (
 		(m.wheels[-1].contact or (m.quad and m.wheels[-2].contact))
 		and m.disabled <= 0.
@@ -107,13 +114,13 @@ func sync(m, dt: float):
 				continue
 			var side := rng.randf_range(-1., 1.)
 			var vel: Vector3 = (
-				Vector3.UP * rng.randf_range(.47, 1.4)
+				Vector3.UP * rng.randf_range(.48, 1.41 + roost * .68)
 				+ m.basis.x * side * 1.24
-				- m.basis.z * rng.randf_range(.4, 3.65)
+				- m.basis.z.slide(Vector3.UP).normalized() * rng.randf_range(.42, 3.68 + roost)
 				+ m.v * .1
 			)
 			seeds[head] = [
-				tire.hit + Vector3.UP * .091, vel, 0., rng.randf_range(.54, 1.45), intensity, rng.randf()
+				tire.hit + Vector3.UP * .091, vel, 0., rng.randf_range(.55, 1.24), intensity, rng.randf()
 			]
 			head = (head + 1) % COUNT
 	for i in COUNT:
@@ -127,6 +134,6 @@ func sync(m, dt: float):
 		multimesh.set_instance_transform(
 			i, Transform3D(Basis.from_scale(Vector3(size * 1.29, size, 1.)), point)
 		)
-		multimesh.set_instance_custom_data(i, Color(p[5], 1. - p[5], f, maxf(0., 1. - f) * p[4] * .395))
+		multimesh.set_instance_custom_data(i, Color(p[5], 1. - p[5], f, maxf(0., 1. - f) * p[4] * .24))
 		if f >= 1.:
 			seeds[i] = null

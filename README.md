@@ -2,7 +2,7 @@
 
 ![Slipcrest dirt bike and quad](art/landscape.png)
 
-Find a ridge, lay down a line, then try to beat your jump on the same sand. Ride solo or with a second local player. The MX 450 leans into turns and responds quickly in the air. The heavier ATV 700 takes a wider line and leaves two tracks. Both players can pick the same vehicle.
+Find a ridge, lay down a line, then try to beat your jump on the same sand. Ride solo or with a second local player. The MX 450 leans into turns and responds quickly in the air. The heavier ATV 700 takes a wider line and leaves two tracks. Both players can pick the same vehicle. Six drop zones share one 16.384 km square of desert. There are 268 km² to explore before the landscape repeats.
 
 ## Play
 
@@ -17,12 +17,17 @@ In the garage use the D-pad or arrow keys to move up and down. Change a setting 
 
 Start in **Launch Valley** and hold the throttle straight through the first ridge. Pull back gently to raise the front wheel, then release the stick as you approach the landing. Turning the front wheel too far on touchdown can send you sideways. Brake before the crest to keep the jumps short.
 
+For a bigger descent, select **Drop zone → High Divide**. Ride out along the crest and steer in the air to move your landing left or right. The triggers adjust your forward speed. Choose **Pause → Air steering → Ballistic** to keep pitch, yaw and roll without changing your flight path with the controls. **Assisted** is the default for both players.
+
+To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tyres spin. Watch the depth in centimetres, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle.
+
 Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. Returning to the garage clears the marks. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
 
 | Action | Gamepad | First keyboard layout | Second keyboard layout |
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
-| Steer or yaw in air | Left stick left / right | A / D | ← / → |
+| Dig from rest | RT + LT | W + S | ↑ + ↓ |
+| Steer on the ground or in the air | Left stick left / right | A / D | ← / → |
 | Nose up / down | Left stick down / up | Q / E | I / K |
 | Lean or roll in air | LB / RB | Z / X | J / L |
 | Slide with rear brake | A | Shift | P |
@@ -38,7 +43,7 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 
 A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables landing vibration. Some keyboards limit the number of simultaneously held keys.
 
-The game saves preferences, combined distance, top speed and best airtime in Godot’s `user://riders.cfg`. Track deformation stays in memory during the session. After 4,096 modified patches, older patches start returning to their original shape. There are no races, missions, online servers or paid unlocks.
+The game saves preferences, combined distance, top speed and best airtime in Godot’s `user://riders.cfg`. Track deformation stays in memory during the session. The game keeps up to 2,048 modified 10 × 10 m patches and reclaims the oldest ones first. There are no races, missions, online servers or paid unlocks.
 
 ## Work on the game
 

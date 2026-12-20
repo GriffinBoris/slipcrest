@@ -3,8 +3,17 @@ const Sand = preload("res://src/sand.gd")
 
 # SI units. +Z is the nose, +X the rider's left. p is the sprung centre of mass.
 const G := 9.81
-const SITES := [Vector2(0, 0), Vector2(1130, 928), Vector2(-770, -1120), Vector2(-1990, 2106)]
-const PLACES := ["Launch Valley", "The Great Sea", "Razorback", "Crescent Basin"]
+const SITES := [
+	Vector2(0, 0),
+	Vector2(1130, 928),
+	Vector2(-770, -1120),
+	Vector2(-1990, 2106),
+	Vector2(-5296, 7304),
+	Vector2(40, 948)
+]
+const PLACES := [
+	"Launch Valley", "The Great Sea", "Razorback", "Crescent Basin", "High Divide", "Star Pass"
+]
 var sand: Sand
 var quad: bool
 var mass: float
@@ -45,6 +54,11 @@ var ride_time := 0.
 var gear_wait := 0.
 var pitch_input := 0.
 var lean_input := 0.
+var air_assist := true
+var digging := false
+var rut_depth := 0.
+var breakout := 0.
+var launch_direction := Vector3.BACK
 
 
 class Tire:
@@ -93,6 +107,9 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	spin = v
 	grounded = true
 	rest = p
+	breakout = 0.
+	digging = false
+	rut_depth = 0.
 	parked = true
 	air = 0
 	peak = 0
@@ -149,7 +166,11 @@ func step(
 	ride_time += dt
 	var forward_speed := v.dot(basis.z)
 	var magnitude := absf(forward_speed)
-	var reverse := stopping > .1 and forward_speed < .49 and gas < .1
+	# With the front brake held, rear-wheel drive can excavate while stationary.
+	digging = grounded and gas > .25 and stopping > .45 and magnitude < (2.3 if digging else 1.25)
+	rut_depth = 0.
+	breakout = 1.85 if digging else maxf(0., breakout - dt)
+	var reverse := grounded and stopping > .1 and forward_speed < .49 and gas < .1
 	gear_wait = maxf(0, gear_wait - dt)
 	throttle = move_toward(throttle, -stopping if reverse else gas, dt * 6.)
 	brake = move_toward(brake, 0. if reverse else stopping, dt * 9.)
@@ -189,6 +210,7 @@ func step(
 	var damper := 1.46 * sqrt(k * mass / wheels.size())
 	var bump_stops := []
 	var contacts := 0
+	var fronts := 0
 	var worst_v := 0.
 	var surface := Vector3.ZERO
 	skid = 0.
@@ -196,6 +218,21 @@ func step(
 		var arm: Vector3 = basis * w.anchor
 		var center := p + arm
 		var floor_y := sand.height(center.x, center.z)
+		# A round tyre first meets the high lip of a hole. Use a short rolling arc
+		# to prevent a deep rut rising all the way through the axle in one tick.
+		if breakout > 0. and not digging:
+			var dx := basis.z.x * .155
+			var dz := basis.z.z * .155
+			var drop: float = w.radius - sqrt(w.radius * w.radius - .155 * .155)
+			floor_y = maxf(
+				floor_y,
+				(
+					maxf(
+						sand.height(center.x + dx, center.z + dz), sand.height(center.x - dx, center.z - dz)
+					)
+					- drop
+				)
+			)
 		var n := sand.normal(center.x, center.z)
 		# Granular lips yield under load. Blend the fine normal toward the
 		# wider contact support so a single clod cannot tip the axle.
@@ -216,6 +253,8 @@ func step(
 		w.slip = 0.
 		if w.contact:
 			contacts += 1
+			if w.front:
+				fronts += 1
 			var leg: Vector3 = arm + basis.y * w.compression
 			var surface_v := v + spin.cross(leg)
 			var norm_speed := surface_v.dot(n)
@@ -232,15 +271,22 @@ func step(
 			var along := surface_v.dot(fwd)
 			var side := surface_v.dot(left)
 			var slip: float = w.speed * radius - along
-			var trench := clampf(-sand.offset(center.x, center.z) * 12., 0., 1.)
-			var mu := 1.20 - trench * .19
+			var depth: float = maxf(0., -sand.offset(center.x, center.z))
+			var trench := smoothstep(.004, .135, depth)
+			if driven:
+				rut_depth = maxf(rut_depth, depth)
+			var mu := 1.20 - trench * .21
+			if digging and driven:
+				mu = .16
+			elif breakout > .7 and driven:
+				mu = minf(mu, .85)
 			var lateral: float = -side * mass * (10.1 if quad else 9.1) / wheels.size()
 			if driven:
 				lateral *= 1. - drift * .79
 			var traction := Vector2(slip * load_per * .57, lateral)
 			traction = traction.limit_length(load * mu)
 			tire_push = traction.x
-			var rolling: float = clampf(along * 2., -1., 1.) * load * (.048 + .047 * trench)
+			var rolling: float = clampf(along * 2., -1., 1.) * load * (.048 + .079 * trench)
 			var tire_force := fwd * (tire_push - rolling) + left * traction.y
 			force += n * load + tire_force
 			moment += leg.cross(n * load) + (leg - n * radius * .53).cross(tire_force)
@@ -256,12 +302,17 @@ func step(
 					dt,
 					w.angle,
 					radius,
-					w.speed
+					w.speed,
+					Vector2(fwd.x, fwd.z),
+					slip,
+					side
 				)
 			w.previous = w.hit
 		w.force = load
 		w.speed = clampf(w.speed + (wheel_drive - tire_push * radius) * dt / iw, -46., 154.)
 		var braking: float = brake * (480. if w.front else 340.) + (drift * 580. if driven else 0.)
+		if digging and driven:
+			braking = 0.
 		w.speed = move_toward(w.speed, 0., dt * (braking + (.36 if absf(throttle) > .1 else 1.6)) / iw)
 		w.angle = wrapf(w.angle + w.speed * dt, -PI, PI)
 	grounded = contacts > 0
@@ -291,9 +342,32 @@ func step(
 		yaw_rate = clampf(yaw_rate, -1.77, 1.77)
 		moment += basis.y * inertia.y * (yaw_rate - local.y) * (3.0 if quad else 4.6)
 		moment += basis.x * inertia.x * (pitch_input * 4.2 - local.x * 1.55)
+		# On a rear-only touchdown the rider counters the drive torque.
+		# Pulling back intentionally releases the correction for wheelies.
+		if fronts == 0 and not digging and breakout <= 0. and v.y < 2.:
+			var rise := basis.z.dot(sand.support(p.x, p.z))
+			var correction := clampf((rise - .085) * 19. - local.x * 3.2, 0., 12.)
+			moment += (
+				basis.x
+				* inertia.x
+				* correction
+				* smoothstep(.03, .16, rise)
+				* smoothstep(-.6, -.08, pitch_input)
+			)
+		# Lean the rider over the bars during the climb out. Let the rider
+		# override this with nose-up input and release it once the front settles.
+		if breakout > 0. and not digging:
+			var lift := maxf(0., basis.z.dot(sand.support(p.x, p.z)) - .057)
+			var counter := maxf(0., lift * 27. - local.x * 4.6)
+			moment += (
+				basis.x * inertia.x * counter * smoothstep(0., .7, breakout) * (1. + minf(0., pitch_input))
+			)
 	else:
 		if not flying:
 			jump_origin = p
+			launch_direction = Vector3(v.x, 0, v.z).normalized()
+			if launch_direction.is_zero_approx():
+				launch_direction = Vector3(basis.z.x, 0, basis.z.z).normalized()
 			flying = true
 		air += dt
 		peak = maxf(peak, p.y - sand.height(p.x, p.z) - com)
@@ -309,7 +383,20 @@ func step(
 			* (pitch_input * 8.7 - throttle * .38 + brake * .76 - local.x * 1.16 + assist)
 			* control
 		)
-		moment += basis.y * inertia.y * (-turn * 4.8 - local.y * 1.4) * control
+		var twist: float = -turn * 4.8 - local.y * 1.4
+		if air_assist:
+			# Opt-in game steering changes the trajectory as well as the pose.
+			# The launch frame stays horizontal through flips. Never add lift.
+			var side := launch_direction.cross(Vector3.UP)
+			var side_speed := v.dot(side)
+			var desired := turn * (6.4 if quad else 7.7)
+			var lateral := clampf((desired - side_speed) * 1.32, -7., 7.)
+			force += side * mass * lateral * control
+			force += launch_direction * mass * (1.55 * gas - 4.1 * stopping) * control
+			var path := Vector3(v.x, 0, v.z).normalized()
+			var twist_error := clampf(basis.z.cross(path).y, -1., 1.)
+			twist = -turn * 6.2 + twist_error * 8.8 - local.y * 3.05
+		moment += basis.y * inertia.y * twist * control
 		moment += (
 			basis.z
 			* inertia.z
@@ -339,6 +426,10 @@ func step(
 				spin += angular * push
 	if spin.length_squared() > .000001:
 		basis = (Basis(spin.normalized(), spin.length() * dt) * basis).orthonormalized()
+	if digging:
+		# Static front brake resists the drawbar pull. Suspension can still settle.
+		v.x = 0.
+		v.z = 0.
 	p += v * dt
 	total += dt * v.length()
 	max_speed = maxf(max_speed, speed())

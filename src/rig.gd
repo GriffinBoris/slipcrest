@@ -3,6 +3,8 @@ const Machine = preload("res://src/machine.gd")
 const BIKE = preload("res://assets/rides/moto.glb")
 const ATV = preload("res://assets/rides/quad.glb")
 const PILOT = preload("res://assets/rides/pilot.glb")
+const KIT = preload("res://assets/rides/equipment.glb")
+const SAND = preload("res://assets/sand/grain.jpg")
 var frame: Node3D
 var pilot: Node3D
 var bar: Node3D
@@ -23,6 +25,22 @@ func setup(m: Machine, second: bool) -> void:
 	frame = (ATV if m.quad else BIKE).instantiate()
 	add_child(frame)
 	frame.position.y = -m.com
+	for part in frame.find_children("*", "MeshInstance3D", true, false):
+		for k in part.mesh.get_surface_count():
+			var source: StandardMaterial3D = part.mesh.surface_get_material(k)
+			if source.albedo_texture and source.normal_texture:
+				var skin := ShaderMaterial.new()
+				skin.shader = preload("res://shaders/shell.gdshader")
+				skin.set_shader_parameter("paint", source.albedo_texture)
+				skin.set_shader_parameter("details", source.normal_texture)
+				skin.set_shader_parameter("finish", source.roughness_texture)
+				skin.set_shader_parameter(
+					"rest", frame.global_transform.affine_inverse() * part.global_transform
+				)
+				skin.set_shader_parameter("dust", SAND)
+				skin.set_shader_parameter("quad", m.quad)
+				skin.set_shader_parameter("tire", part.name.begins_with("wheel_"))
+				part.set_surface_override_material(k, skin)
 	pilot = PILOT.instantiate()
 	frame.add_child(pilot)
 	for part in pilot.get_children():
@@ -31,7 +49,20 @@ func setup(m: Machine, second: bool) -> void:
 			continue
 		for k in part.mesh.get_surface_count():
 			var res = part.mesh.surface_get_material(k)
-			if res.resource_name in ["team", "stripe", "lemon"]:
+			if (
+				res.resource_name in ["team", "weave", "milk"]
+				and not part.name in ["Helmet", "GripL", "GripR"]
+			):
+				var cloth := ShaderMaterial.new()
+				cloth.shader = preload("res://shaders/cloth.gdshader")
+				var colour: Color = res.albedo_color
+				if res.resource_name == "team":
+					colour = Color("0788bf" if second else "e6360d")
+				cloth.set_shader_parameter("tint", colour)
+				cloth.set_shader_parameter("wear", SAND)
+				cloth.set_shader_parameter("trousers", part.name.begins_with("Pants"))
+				part.set_surface_override_material(k, cloth)
+			elif res.resource_name in ["team", "stripe", "lemon"]:
 				var mat = res.duplicate()
 				part.set_surface_override_material(k, mat)
 				accents.append([mat, res.resource_name])
@@ -61,6 +92,18 @@ func setup(m: Machine, second: bool) -> void:
 		strut.material_override = alloy
 		frame.add_child(strut)
 		pistons.append(strut)
+	var parts := KIT.instantiate()
+	for label in ["ATVHardware", "ATVPack"] if m.quad else ["MXSides", "MXSteering"]:
+		var part: Node3D = parts.find_child(label, true, false)
+		part.owner = null
+		part.get_parent().remove_child(part)
+		frame.add_child(part)
+		if label == "MXSteering":
+			part.reparent(bar, true)
+	if m.quad:
+		for item in tires:
+			item[0].add_child(parts.find_child("ATVLugs", true, false).duplicate())
+	parts.free()
 	sync()
 
 
@@ -117,12 +160,13 @@ func sync() -> void:
 	compress /= m.wheels.size()
 	var rise := clampf(-compress * .66 + minf(.073, m.air * .34), 0., .154)
 	var seat := Vector3(-m.lean_input * .072, (.90 if m.quad else 1.067) + rise, -.224 - .052 * m.tuck)
-	var chest := Basis(Vector3.RIGHT, .19 + .29 * m.tuck + .218 * m.impact + m.pitch_input * .16)
+	var weight := .13 * smoothstep(.0, .86, m.breakout)
+	var chest := Basis(Vector3.RIGHT, .30 + weight + .21 * m.tuck + .218 * m.impact + m.pitch_input * .16)
 	chest = Basis(Vector3.BACK, m.lean_input * .178 - m.steer * .46) * chest
 	joints.Jacket.transform = Transform3D(chest, seat)
 	var neck := seat + chest * Vector3(0, .659, .018)
 	joints.Helmet.transform = Transform3D(
-		chest * Basis(Vector3.RIGHT, -.144 - .21 * m.tuck) * Basis(Vector3.UP, m.steer * .86), neck
+		chest * Basis(Vector3.RIGHT, -.236 - .155 * m.tuck) * Basis(Vector3.UP, m.steer * .86), neck
 	)
 	peg_error = 0.
 	grip_error = 0.

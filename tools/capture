@@ -8,8 +8,12 @@ tools/godot --audio-driver Dummy --quit-after 160 -s tests/preview.gd >build/sce
 grep 'VISUAL PASS' build/scene.log
 tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/ride.avi" -s tests/ride.gd --quit-after 700 >build/ride.log 2>&1
 grep 'Flight records' build/ride.log
-if grep -E 'ERROR:|WARNING:' build/scene.log build/ride.log; then exit 1; fi
-ffmpeg -loglevel error -y -i build/media/ride.avi -t 22.7 -vf 'fps=1,scale=288:-2,tile=4x6' -frames:v 1 build/reel.png
-ffmpeg -loglevel error -y -i build/media/ride.avi -t 22.7 -af 'afade=t=out:st=22.42:d=0.28' -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k build/Slipcrest.mp4
+tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/dunes.avi" -s tests/dunes.gd --quit-after 620 >build/dunes.log 2>&1
+grep 'Breakout:' build/dunes.log
+if grep -E 'ERROR:|WARNING:' build/scene.log build/ride.log build/dunes.log; then exit 1; fi
+ffmpeg -loglevel error -y -i build/media/dunes.avi -i build/media/ride.avi \
+    -filter_complex '[0:v]trim=duration=18.9,setpts=PTS-STARTPTS[v0];[0:a]atrim=duration=18.9,asetpts=PTS-STARTPTS,afade=t=out:st=18.7:d=0.2[a0];[1:v]trim=duration=22.7,setpts=PTS-STARTPTS[v1];[1:a]atrim=duration=22.7,asetpts=PTS-STARTPTS,afade=t=out:st=22.42:d=0.28[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]' \
+    -map '[v]' -map '[a]' -c:v libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k build/Slipcrest.mp4
+ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -vf 'fps=1,scale=224:-2,tile=6x7' -frames:v 1 build/reel.png
 ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -an -vf 'setpts=2*PTS' -r 30 -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart build/Slipcrest-half.mp4
-ffmpeg -loglevel error -y -ss 2.0 -i build/Slipcrest.mp4 -t 5.25 -filter_complex 'fps=12,scale=560:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer' -loop 0 build/Slipcrest.gif
+ffmpeg -loglevel error -y -ss 1.5 -i build/Slipcrest.mp4 -t 6.0 -filter_complex 'fps=12,scale=560:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer' -loop 0 build/Slipcrest.gif

@@ -67,7 +67,16 @@ func mix_engine(m, dt: float, on: bool) -> void:
 	gain(1, rev * (1. - high) * power, pitch * (.37 + rpm / 7100.), dt)
 	gain(2, high * power, pitch * (.21 + rpm / 9210.), dt)
 	gain(3, speed * .41, .69 + speed * .54, dt)
-	gain(4, minf(.64, .19 * speed + m.skid * .067) if m.grounded else 0., .86 + speed * .36, dt)
+	gain(
+		4,
+		(
+			minf(.64, .19 * speed + m.skid * .067 + .53 * smoothstep(3., 30., m.wheels.back().slip))
+			if m.grounded
+			else 0.
+		),
+		.86 + speed * .36,
+		dt
+	)
 	if m.impact > previous and on:
 		loops[5].pitch_scale = .78 if quad else 1.0
 		loops[5].volume_linear = m.impact * .79

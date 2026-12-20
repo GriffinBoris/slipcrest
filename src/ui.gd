@@ -100,7 +100,7 @@ func menu(s: Vector2, paused: bool):
 		txt(Vector2(183, 97), "OFF-ROAD    /    FREE RIDE", 20, PAPER)
 		txt(Vector2(68, 227), "SLIPCREST", 151, PAPER, DISPLAY)
 		slash(83, 253, 64, 5, ORANGE, 3.)
-		txt(Vector2(161, 263), "SAND SEA     /     37.7 KM²", 20, DIM)
+		txt(Vector2(161, 263), "SAND SEA     /     268 KM²", 20, DIM)
 		if game.best > 0.:
 			txt(
 				Vector2(s.x - 74, 74),
@@ -113,7 +113,7 @@ func menu(s: Vector2, paused: bool):
 			)
 	var list: Array = game.rows()
 	var start: float = (211 if paused else 326) + (h - 900.) * .5
-	var step := 58. if paused else 63.
+	var step := 53. if paused else 63.
 	for i in list.size():
 		var y := start + step * i
 		var chosen: bool = i == game.cursor
@@ -198,7 +198,7 @@ func help(s: Vector2):
 	var lines := [
 		["INPUT", "GAMEPAD", "KEYBOARD 1", "KEYBOARD 2"],
 		["Throttle  /  Brake + reverse", "RT  /  LT", "W  /  S", "↑  /  ↓"],
-		["Steer  /  Air yaw", "Left stick   ‹   ›", "A  /  D", "←  /  →"],
+		["Steer  /  Air steer", "Left stick   ‹   ›", "A  /  D", "←  /  →"],
 		["Nose up  /  Nose down", "Left stick down  /  up", "Q  /  E", "I  /  K"],
 		["Lean  /  Air roll", "LB  /  RB", "Z  /  X", "J  /  L"],
 		["Rear brake  /  Slide", "A", "Shift", "P"],
@@ -218,7 +218,7 @@ func help(s: Vector2):
 		box(x, y + 142 + i * 57, 1320, 1, Color("ffffff24"))
 	txt(
 		Vector2(x, y + 659),
-		"Use the right stick to orbit. Ease off the controls before landing to let the rider balance.",
+		"Dig from rest with throttle + brake. Use the right stick to orbit. Release the stick to level out.",
 		25,
 		DIM
 	)
@@ -257,6 +257,9 @@ func dashboard(i: int, size: Vector2):
 	txt(Vector2(35, h - 28), camera.to_upper() + "    /    BEST %.2f S" % m.best_air, 18, PAPER, body, 0, 3)
 	if m.disabled > 0:
 		txt(Vector2(width * .5, h * .28), "RECOVERING", 43, PAPER, DISPLAY, 1, 5)
+	elif m.digging:
+		slash(width * .5 - 129, 71, 258, 53, Color("121b23d9"))
+		txt(Vector2(width * .5, 110), "DIG    %d CM" % roundi(m.rut_depth * 100.), 34, YELLOW, DISPLAY, 1)
 	elif m.air > .22:
 		slash(width * .5 - 110, 71, 220, 53, Color("121b23d9"))
 		txt(Vector2(width * .5, 110), "AIR   %.2f S" % m.air, 36, PAPER, DISPLAY, 1)

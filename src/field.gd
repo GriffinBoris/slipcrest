@@ -1,7 +1,7 @@
 extends MeshInstance3D
 const Sand = preload("res://src/sand.gd")
 const GRID := 144
-const W := 10
+const W := 8
 const EXTENT := W * Sand.TILE
 static var rings: ArrayMesh
 var model: Sand
@@ -16,7 +16,7 @@ static func clipmap() -> ArrayMesh:
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var half := GRID / 2
-	for level in 10:
+	for level in 11:
 		var start := p.size()
 		var s := Sand.PITCH * (1 << level)
 		for iz in range(-half, half + 1):
@@ -54,13 +54,16 @@ func setup(world: Sand, layer: int) -> void:
 	if not rings:
 		rings = clipmap()
 	mesh = rings
-	custom_aabb = AABB(Vector3(-3100, -110, -3100), Vector3(6200, 220, 6200))
+	custom_aabb = AABB(Vector3(-6000, -160, -6000), Vector3(12000, 580, 12000))
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/sand.gdshader")
 	material.set_shader_parameter("height_tex", model.texture())
+	material.set_shader_parameter("horizon_tex", model.shadow_texture())
 	material.set_shader_parameter("grain", preload("res://assets/sand/grain.jpg"))
 	material.set_shader_parameter("sand_normal", preload("res://assets/sand/grain_nor.jpg"))
-	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_L8)
+	material.set_shader_parameter("ripples", preload("res://assets/sand/wind.jpg"))
+	material.set_shader_parameter("wind_height", preload("res://assets/sand/wind_height.png"))
+	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_RF)
 	map = ImageTexture.create_from_image(chart)
 	material.set_shader_parameter("cuts", map)
 	material_override = material
