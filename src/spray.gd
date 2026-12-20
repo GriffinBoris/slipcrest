@@ -4,8 +4,14 @@ var rng := RandomNumberGenerator.new()
 var seeds := []
 var pending := 0.
 var head := 0
-var sand_grains := GPUParticles3D.new()
-var nozzle := ParticleProcessMaterial.new()
+const MAX_GRIT := 256
+var grit_mesh := MultiMesh.new()
+var grit_points := PackedVector3Array()
+var grit_velocity := PackedVector3Array()
+var grit_size := PackedFloat32Array()
+var grit_age := PackedFloat32Array()
+var active := 0
+var emit_budget := 0.
 
 
 func _ready():
@@ -24,25 +30,64 @@ func _ready():
 		multimesh.set_instance_transform(
 			i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .0001), Vector3.DOWN * 1000.)
 		)
-	sand_grains.amount = 340
-	sand_grains.lifetime = .44
-	sand_grains.fixed_fps = 60
-	sand_grains.local_coords = false
-	sand_grains.emitting = false
-	sand_grains.visibility_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 20, 60))
-	nozzle.gravity = Vector3.DOWN * 11.4
-	nozzle.spread = 26
-	nozzle.scale_min = .2
-	nozzle.scale_max = 1.27
-	sand_grains.process_material = nozzle
+	grit_mesh.transform_format = MultiMesh.TRANSFORM_3D
+	grit_mesh.instance_count = MAX_GRIT
+	grit_mesh.visible_instance_count = 0
+	grit_points.resize(MAX_GRIT)
+	grit_velocity.resize(MAX_GRIT)
+	grit_size.resize(MAX_GRIT)
+	grit_age.resize(MAX_GRIT)
 	var grit := BoxMesh.new()
 	grit.size = Vector3(.014, .012, .017)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color("ca9956")
 	grit.material = mat
-	sand_grains.draw_pass_1 = grit
-	sand_grains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sand_grains)
+	grit_mesh.mesh = grit
+	var gravel := MultiMeshInstance3D.new()
+	gravel.multimesh = grit_mesh
+	gravel.custom_aabb = custom_aabb
+	gravel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(gravel)
+
+
+# Short arcs of ejected sand use the contact patch as their origin. Cull
+# grains that fall back through the surface and compact the live set in place.
+func spray(m, dt: float, intensity: float):
+	emit_budget = minf(44., emit_budget + dt * 470. * intensity)
+	while emit_budget >= 1. and active < MAX_GRIT:
+		emit_budget -= 1.
+		var tire = m.wheels[rng.randi_range(2, 3) if m.quad else 1]
+		if not tire.contact or tire.force < 5.:
+			continue
+		var kick := rng.randf_range(.36, 1.) * (.6 + intensity * 3. + minf(tire.slip * .07, 1.6))
+		var scatter := rng.randf_range(-1., 1.)
+		grit_points[active] = tire.hit + Vector3.UP * .052 + m.basis.x * scatter * tire.width * .5
+		grit_velocity[active] = (
+			(m.basis.x * scatter * .46 - m.basis.z * 1.22 + Vector3.UP * rng.randf_range(.37, 1.14)) * kick
+		)
+		grit_age[active] = 0.
+		grit_size[active] = rng.randf_range(.34, 1.18)
+		active += 1
+	var count := 0
+	for i in active:
+		var age := grit_age[i] + dt
+		if age > .54:
+			continue
+		var velocity := grit_velocity[i] + Vector3.DOWN * 9.81 * dt
+		var p := grit_points[i] + velocity * dt
+		if velocity.y < 0. and p.y < m.sand.height(p.x, p.z):
+			continue
+		grit_points[count] = p
+		grit_velocity[count] = velocity
+		grit_size[count] = grit_size[i]
+		grit_age[count] = age
+		var scale_factor := grit_size[i] * (1. - smoothstep(.37, .54, age))
+		grit_mesh.set_instance_transform(
+			count, Transform3D(Basis.from_scale(Vector3.ONE * scale_factor), p)
+		)
+		count += 1
+	active = count
+	grit_mesh.visible_instance_count = active
 
 
 func sync(m, dt: float):
@@ -52,16 +97,8 @@ func sync(m, dt: float):
 		and m.disabled <= 0.
 		and intensity > .055
 	)
-	sand_grains.emitting = on
+	spray(m, dt, intensity if on else 0.)
 	if on:
-		nozzle.direction = (-m.basis.z + Vector3.UP * .55).normalized()
-		nozzle.initial_velocity_max = 2. + intensity * 8.
-		nozzle.initial_velocity_min = 1. + intensity * 3.
-		var rear = m.wheels.back()
-		if m.quad and (not rear.contact or (m.wheels[-2].contact and head % 2 == 0)):
-			rear = m.wheels[-2]
-		sand_grains.position = rear.hit + Vector3.UP * .077
-		sand_grains.amount_ratio = intensity
 		pending += dt * (14. + intensity * 69.)
 		while pending >= 1.:
 			pending -= 1.

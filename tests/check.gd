@@ -31,6 +31,7 @@ func run():
 		test_jumps(quad)
 		test_rest(quad)
 	test_impact()
+	test_grains()
 	test_menus()
 	print("Slipcrest: %d checks, %d failures, %d ms" % [checks, failures, Time.get_ticks_msec() - t])
 	quit(1 if failures else 0)
@@ -178,6 +179,27 @@ func test_impact():
 	var previous = b.v
 	a.collide(b)
 	expect(b.v == previous, "jumping over a rider clears their chassis")
+
+
+func test_grains():
+	var m = Machine.new(Sand.new())
+	m.spawn(Vector2.ZERO)
+	var spray = preload("res://src/spray.gd").new()
+	root.add_child(spray)
+	spray.sync(m, 1. / 30.)
+	expect(spray.active == 0, "no spray at rest")
+	for i in 168:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		if i % 4 == 0:
+			spray.sync(m, 1. / 30.)
+	expect(spray.active > 0 and spray.active <= spray.MAX_GRIT, "bounded spray under power")
+	m.p.y += 14.
+	for i in 84:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		if i % 4 == 0:
+			spray.sync(m, 1. / 30.)
+	expect(spray.active == 0 and spray.grit_mesh.visible_instance_count == 0, "spray falls away in air")
+	spray.free()
 
 
 func test_menus():

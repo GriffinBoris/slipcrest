@@ -6,7 +6,7 @@ Run `tools/capture` with a working graphics device and FFmpeg. It creates snapsh
 
 ## Reference checks for v0.1.0
 
-- The 83 checks in `tests/check.gd` include shared rut depth across positive and negative tile seams, pressure and slip effects, no cutting during flight, gravity, steering, air control, gear-independent braking, reverse, crash recovery and three consecutive jumps on both machines.
+- The 86 checks in `tests/check.gd` include shared rut depth across positive and negative tile seams, pressure and slip effects, no cutting during flight, ejected sand under load, gravity, steering, air control, gear-independent braking, reverse, crash recovery and three consecutive jumps on both machines.
 - The contact tests compare rendered axle positions with suspension travel and check the solved wrist and ankle targets. These checks catch transform errors. Inspect the mesh visually for possible clipping at extreme steering angles.
 - The contact sheet at `build/reel.png` shows a side view of the first takeoff around 4–6 s. Check the front and rear wheel gaps, rebound, the return of spray after landing and the old rut seen by both cameras after the next start. Review `build/Slipcrest-half.mp4` for fast motion.
 - Render and input tests cover guidance labels, joining with an independent device, reconnecting two lost controllers, changing the split while paused, mark and restart, and reloading settings. The tests use synthetic device events. Physical controller mappings, vibration, Steam Remote Play latency and speaker output require a hardware session.

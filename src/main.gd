@@ -275,8 +275,6 @@ func pause_ride():
 	for engine in motors:
 		for player in engine.loops:
 			player.stream_paused = true
-	for plume in plumes:
-		plume.sand_grains.speed_scale = 0
 
 
 func resume():
@@ -286,8 +284,6 @@ func resume():
 	for engine in motors:
 		for player in engine.loops:
 			player.stream_paused = false
-	for plume in plumes:
-		plume.sand_grains.speed_scale = 1
 
 
 func rows() -> Array:
