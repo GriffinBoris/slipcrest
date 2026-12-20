@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+if [[ -n "${GODOT:-}" ]]; then exec "$GODOT" "$@"; fi
+for engine in godot4 godot /Applications/{Godot,Godot_mono}.app/Contents/MacOS/Godot; do
+    if command -v "$engine" >/dev/null; then exec "$engine" "$@"; fi
+done
+echo "Set GODOT to the full path to a Godot 4.7 executable." >&2
+exit 1

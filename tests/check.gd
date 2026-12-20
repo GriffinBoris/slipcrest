@@ -1,0 +1,252 @@
+extends SceneTree
+const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/machine.gd")
+const Keys = preload("res://src/controls.gd")
+const Rig = preload("res://src/rig.gd")
+const Game = preload("res://src/main.tscn")
+const DT = 1. / 120.
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	call_deferred("run")
+
+
+func expect(ok: bool, description: String):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", description)
+
+
+func run():
+	var t = Time.get_ticks_msec()
+	var s = Sand.new()
+	expect(s.data.size() == Sand.N * Sand.N * 2, "whole height map loaded")
+	test_surface(s)
+	for quad in [false, true]:
+		test_flight(s, quad)
+		test_controls(s, quad)
+		test_jumps(quad)
+		test_rest(quad)
+	test_impact()
+	test_menus()
+	print("Slipcrest: %d checks, %d failures, %d ms" % [checks, failures, Time.get_ticks_msec() - t])
+	quit(1 if failures else 0)
+
+
+func test_surface(s):
+	expect(is_equal_approx(s.height(-.5, 3.), s.height(6143.5, 3.)), "seamless east-west wrap")
+	expect(is_equal_approx(s.height(-111., -11.77), s.height(-111., 6132.23)), "seamless north-south wrap")
+	for x in [-10., 0., 10.]:
+		var before: float = s.height(x, 10.)
+		var contact := Vector3(x, before, 10.)
+		var other := Machine.new(s, true)
+		for i in 6:
+			s.imprint(contact + Vector3.BACK * .11, contact - Vector3.BACK * .11, .23, 1., 7., DT)
+		expect(other.sand.height(x, 10.) < before - .025, "shared displacement across tile edge")
+		expect(s.offset(x, 9.94) < -.015 and s.offset(x, 10.06) < -.015, "continuous rut across seam")
+		expect(s.offset(x + .15625, 10.) > .004, "displaced sand creates a shoulder")
+		expect(s.offset(x + .7, 10.) == 0, "ground clears to original profile")
+		expect(s.normal(x + .1, 10.).is_normalized(), "normal follows deformation")
+	s.imprint(Vector3(2, 0, 2), Vector3(2, 0, 1.8), .24, 1., .1, DT)
+	s.imprint(Vector3(4, 0, 2), Vector3(4, 0, 1.8), .24, 1., 19., DT)
+	expect(s.offset(4, 1.95) < s.offset(2, 1.95), "wheelspin cuts deeper")
+	expect(s.tiles.has(Vector2i(-1, -1)) == false, "sparse allocation")
+
+
+func test_flight(s, quad):
+	var m = Machine.new(s, quad)
+	var count = s.touched
+	m.spawn(Vector2.ZERO)
+	m.p.y += 40
+	m.basis = Basis.IDENTITY
+	m.step(DT, 0., 0., 0., 0., 0., false)
+	expect(absf(m.v.y + Machine.G * DT) < .00001, "free fall")
+	for i in 45:
+		m.step(DT, .4, 0., .7, .8, -.67, false)
+	expect(m.air > .37 and not m.grounded, "in flight")
+	expect(m.basis.z.y < -.12 and m.basis.z.x < -.07 and m.basis.x.y < -.09, "pitch, yaw and roll")
+	expect(s.touched == count, "no cuts in air")
+	expect(m.wheels[0].compression < -.07, "unloaded suspension extends")
+	expect(absf(m.basis.determinant() - 1.) < .00001, "orientation remains orthonormal")
+	m.spawn(Vector2.ZERO)
+	m.basis = Basis(Vector3.RIGHT, PI)
+	m.step(DT, 0., 0., 0., 0., 0., false)
+	expect(m.disabled > 0, "inverted landing triggers crash")
+	for i in 120:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+	expect(m.disabled <= 0 and m.basis.y.y > .92, "auto recovery")
+
+
+func test_controls(s, quad):
+	var m = Machine.new(s, quad)
+	m.spawn(Vector2(-4., 0.))
+	for i in 218:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+	var speed = m.speed()
+	for i in 90:
+		m.step(DT, 0., 1., 0., 0., 0., false)
+	expect(speed > 25. and m.speed() < speed * .75, "braking")
+	m.spawn(Vector2(-10., 0.))
+	for i in 180:
+		m.step(DT, 0., 1., 0., 0., 0., false)
+	expect(m.v.dot(m.basis.z) < -1., "reverse")
+	m.spawn(Vector2(12., -10.))
+	for i in 285:
+		m.step(DT, 1., 0., .53 if i > 140 else 0., 0., 0., false)
+	expect(m.basis.z.x < -.2, "turn right")
+	var then = m.wheels.back().speed
+	for i in 43:
+		m.step(DT, 0., 0., .52, 0., 0., true)
+	expect(m.drift > .82 and absf(m.wheels.back().speed) < absf(then), "handbrake")
+
+
+func test_jumps(quad):
+	var s = Sand.new()
+	var m = Machine.new(s, quad)
+	m.spawn(Vector2.ZERO)
+	var rig = Rig.new()
+	root.add_child(rig)
+	rig.setup(m, quad)
+	var max_error := 0.
+	var max_compression := 0.
+	var axle_error := 0.
+	var last := 0
+	for i in 120 * 18:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		if i % 4:
+			continue
+		rig.sync()
+		max_error = maxf(max_error, maxf(rig.grip_error, rig.peg_error))
+		for k in m.wheels.size():
+			var w = m.wheels[k]
+			max_compression = maxf(max_compression, w.compression)
+			var axle: Vector3 = rig.to_local(rig.tires[k][0].global_position)
+			axle_error = maxf(axle_error, absf(axle.y - w.anchor.y - w.compression))
+		if m.launch_count > last:
+			print(
+				"  ",
+				"ATV" if quad else "MX",
+				" jump ",
+				m.launch_count,
+				"  %.1f m / %.2f s" % [m.last_distance, m.last_air]
+			)
+			last = m.launch_count
+	expect(axle_error < .001 and max_error < .0001, "wheel centre, grip and peg constraints")
+	expect(max_compression > .085, "suspension compresses on touchdown")
+	expect(m.max_speed > 76 and m.launch_count == 3 and m.best_air > 1.5, "starter line")
+	expect(m.crash_count == 0, "starter landings")
+	expect(s.tiles.size() > 20 and s.touched > 500, "grounded cuts remain along route")
+	rig.free()
+
+
+func test_rest(quad):
+	for pos in Machine.SITES:
+		var m = Machine.new(Sand.new(), quad)
+		m.spawn(pos)
+		var start = m.p
+		for i in 360:
+			m.step(DT, 0., 0., 0., 0., 0., false)
+		expect(
+			m.grounded and m.p.distance_to(start) < 1.5,
+			"idling at " + str(pos) + " motion " + str(m.p - start)
+		)
+
+
+func test_impact():
+	var s = Sand.new()
+	var a = Machine.new(s)
+	var b = Machine.new(s, true)
+	a.p = Vector3.ZERO
+	b.p = Vector3(.34, 0, 0)
+	a.v = Vector3(2., 0, 0)
+	var p = a.mass * a.v
+	a.collide(b)
+	expect((a.v * a.mass + b.v * b.mass).distance_to(p) < .01, "collision preserves linear momentum")
+	expect(b.v.x > a.v.x and a.p.distance_to(b.p) > .7, "collision separates riders")
+
+	a.p = Vector3.ZERO
+	b.p = Vector3(.2, 0, 2.04)
+	a.v = Vector3(0, 0, 7)
+	b.v = Vector3.ZERO
+	a.collide(b)
+	expect(b.v.z > 0 and a.v.z < 7., "nose to tail collision before chassis overlap")
+	expect(absf(a.spin.y) > .01, "glancing wheel contact generates yaw")
+	b.p = a.p + Vector3.UP * 1.2
+	var previous = b.v
+	a.collide(b)
+	expect(b.v == previous, "jumping over a rider clears their chassis")
+
+
+func test_menus():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	var event = InputEventJoypadButton.new()
+	event.pressed = true
+	event.device = 6
+	event.button_index = JOY_BUTTON_A
+	expect(g.controls.event(event) == [6, "ok"], "pad event retains controller ID")
+	var key = InputEventKey.new()
+	key.pressed = true
+	key.physical_keycode = KEY_M
+	expect(g.controls.event(key) == [Keys.RIGHT, "ok"], "second keyboard join")
+	expect(Keys.axis(.11) == 0 and Keys.axis(1.) > .99, "analog dead zone")
+	g.press(3, "ok")
+	expect(g.mode == g.Mode.RIDE and g.active == 1 and g.controls.slots[0] == 3, "solo")
+	g.device_changed(3, false)
+	expect(g.mode == g.Mode.PAUSE and g.controls.reconnect == 0, "device loss pauses")
+	g.press(4, "ok")
+	expect(g.mode == g.Mode.RIDE and g.controls.slots[0] == 4, "device reassigned")
+	g.garage()
+	g.press(-2, "down")
+	g.press(-2, "right")
+	g.press(-2, "up")
+	g.press(1, "ok")
+	g.press(1, "ok")
+	expect(g.mode == g.Mode.JOIN, "same pad cannot join twice")
+	g.device_changed(1, false)
+	expect(g.mode == g.Mode.GARAGE, "lost player during join")
+	g.press(3, "ok")
+	g.press(6, "ok")
+	expect(g.mode == g.Mode.RIDE and g.layout == 1 and g.active == 2, "side by side")
+	expect(g.riders[0].sand == g.riders[1].sand, "one terrain per game")
+	for i in 154:
+		g.advance(DT, [[.8, 0., 0., 0., 0., false], [0., 0., 0., 0., 0., false]])
+	expect(g.riders[0].v.length() > 3 and g.riders[1].v.length() < .5, "independent inputs")
+	var p = g.riders[0].p
+	g.press(6, "pause")
+	g.cursor = g.rows().find("Split")
+	g.press(3, "right")
+	expect(g.layout == 2 and g.riders[0].p == p, "hot switch stacked without reset")
+	g.cursor = g.rows().find("Mark start")
+	g.press(3, "ok")
+	for i in 190:
+		g.advance(DT, [[1., 0., 0., 0., 0., false], [1., 0., 0., 0., 0., false]])
+	g.pause_ride()
+	g.cursor = g.rows().find("Restart line")
+	g.press(3, "ok")
+	expect(
+		g.mode == g.Mode.RIDE and g.riders[0].p.distance_to(p) < .3 and g.riders[0].speed() == 0,
+		"restart at mark"
+	)
+	g.device_changed(3, false)
+	g.device_changed(6, false)
+	g.press(Keys.LEFT, "ok")
+	expect(g.mode == g.Mode.PAUSE, "wait for both riders to return")
+	g.press(Keys.RIGHT, "ok")
+	expect(g.mode == g.Mode.RIDE, "both pads replaced")
+	g.store_path = "res://build/testing-riders.cfg"
+	g.demo = false
+	g.best = 2.54
+	g.save_stats()
+	g.free()
+	g = Game.instantiate()
+	g.store_path = "res://build/testing-riders.cfg"
+	root.add_child(g)
+	expect(g.layout == 2 and g.best == 2.54, "preferences and personal record persist")
+	g.demo = true
+	g.free()
+	DirAccess.remove_absolute("res://build/testing-riders.cfg")

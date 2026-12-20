@@ -1,0 +1,523 @@
+extends Node
+const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/machine.gd")
+const Rig = preload("res://src/rig.gd")
+const Field = preload("res://src/field.gd")
+const SkyWorld = preload("res://src/desert.gd")
+const Chase = preload("res://src/chase.gd")
+const Spray = preload("res://src/spray.gd")
+const EngineSound = preload("res://src/sound.gd")
+const Keys = preload("res://src/controls.gd")
+const Interface = preload("res://src/ui.gd")
+const LAYOUTS = ["Solo", "Side by side", "Top & bottom"]
+const RIDES = ["MX 450", "ATV 700"]
+const CAMS = ["Chase", "Wide", "Helmet"]
+enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP }
+var mode := Mode.GARAGE
+var from_mode := Mode.GARAGE
+var layout := 0
+var selection := [0, 1]
+var site := 0
+var cursor := 0
+var sand := Sand.new()
+var desert := SkyWorld.new()
+var controls := Keys.new()
+var ui := Interface.new()
+var views := []
+var panels := []
+var riders := []
+var fields := []
+var cameras := []
+var look_inputs := []
+var plumes := []
+var motors := []
+var rigs := []
+var active := 1
+var markers := []
+var high := true
+var audio_on := true
+var shake := true
+var hud := true
+var best := 0.
+var best_run := 0.
+var mileage := 0.
+var menu_time := 0.
+var status := ""
+var status_time := 0.
+var store_path := "user://riders.cfg"
+var demo := false
+var closing := false
+var config := ConfigFile.new()
+
+
+func _ready():
+	var verify := "--verify" in OS.get_cmdline_user_args()
+	if verify:
+		demo = true
+	if not demo:
+		get_tree().auto_accept_quit = false
+	if not demo and config.load(store_path) == OK:
+		layout = clampi(int(config.get_value("game", "layout", 0)), 0, 2)
+		for k in 2:
+			selection[k] = clampi(int(config.get_value("game", "vehicle" + str(k), k)), 0, 1)
+		site = clampi(int(config.get_value("game", "site", 0)), 0, 3)
+		high = config.get_value("game", "high", true)
+		shake = config.get_value("game", "shake", true)
+		audio_on = config.get_value("game", "audio", true)
+		best = config.get_value("stats", "air", 0.)
+		best_run = config.get_value("stats", "speed", 0.)
+		mileage = config.get_value("stats", "distance", 0.)
+	add_child(desert)
+	desert.quality(high)
+	EngineSound.buses()
+	if DisplayServer.get_name() != "headless":
+		for i in 2:
+			var view := SubViewport.new()
+			view.msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+			view.world_3d = get_viewport().world_3d
+			view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			add_child(view)
+			views.append(view)
+			var cam := Chase.new()
+			cam.slot = i
+			view.add_child(cam)
+			cam.current = true
+			cameras.append(cam)
+			var panel := TextureRect.new()
+			panel.texture = view.get_texture()
+			panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(panel)
+			panels.append(panel)
+			var terrain := Field.new()
+			desert.add_child(terrain)
+			terrain.setup(sand, 2 << i)
+			fields.append(terrain)
+	ui.game = self
+	add_child(ui)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Input.joy_connection_changed.connect(device_changed)
+	get_viewport().size_changed.connect(resize)
+	garage()
+	if verify:
+		preload("res://src/probe.gd").verify.call_deferred(self)
+
+
+func save_stats():
+	if demo:
+		return
+	config.set_value("game", "layout", layout)
+	config.set_value("game", "site", site)
+	for k in 2:
+		config.set_value("game", "vehicle" + str(k), selection[k])
+	config.set_value("game", "audio", audio_on)
+	config.set_value("game", "high", high)
+	config.set_value("game", "shake", shake)
+	config.set_value("stats", "air", best)
+	config.set_value("stats", "speed", best_run)
+	config.set_value("stats", "distance", mileage)
+	if config.save(store_path) != OK:
+		notify_user("Could not save records")
+
+
+func _exit_tree():
+	save_stats()
+
+
+func resize():
+	var full := get_viewport().get_visible_rect().size
+	var sz := full
+	if active == 2:
+		if layout == 1:
+			sz.x = floorf(sz.x * .5)
+		else:
+			sz.y = floorf(sz.y * .5)
+	for i in views.size():
+		var visible: bool = i < active
+		views[i].render_target_update_mode = (
+			SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+		)
+		views[i].msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+		var scale_factor := minf(1.35 if high else 1., get_window().size.x / full.x) * (1. if high else .74)
+		views[i].size = Vector2i((sz * scale_factor).ceil())
+		panels[i].position = Vector2(sz.x * i, 0) if layout == 1 else Vector2(0, sz.y * i)
+		panels[i].size = sz
+		panels[i].visible = visible
+		fields[i].visible = visible
+		cameras[i].slot_aspect = sz.aspect()
+
+
+func clear():
+	for list in [motors, rigs, plumes]:
+		for item in list:
+			item.free()
+		list.clear()
+	riders.clear()
+	markers.clear()
+	look_inputs.clear()
+
+
+func create_player(i: int, where: Vector2, yaw: float, preview := false):
+	var m := Machine.new(sand, selection[i] == 1)
+	m.spawn(where, yaw)
+	riders.append(m)
+	look_inputs.append([Vector2.ZERO, false])
+	if views.is_empty():
+		return
+	var rig := Rig.new()
+	desert.add_child(rig)
+	rig.setup(m, i == 1)
+	for key in ["Helmet", "Jacket"]:
+		rig.joints[key].layers = 8 << i
+	rigs.append(rig)
+	if preview:
+		return
+	var plume := Spray.new()
+	desert.add_child(plume)
+	plumes.append(plume)
+	var engine := EngineSound.new()
+	add_child(engine)
+	engine.setup(m.quad, i if active == 2 else -1)
+	motors.append(engine)
+	cameras[i].initialized = false
+	cameras[i].mode = 0
+	cameras[i].shake = shake
+
+
+func garage():
+	clear()
+	mode = Mode.GARAGE
+	cursor = 0
+	active = 1
+	controls.reconnect = -1
+	controls.slots = [Keys.LEFT, Keys.NONE]
+	resize()
+	showcase()
+
+
+func showcase():
+	clear()
+	create_player(0, Vector2(8, 12), -.94, true)
+	if layout > 0:
+		create_player(1, Vector2(5.84, 13.65), -.70, true)
+	if views.is_empty():
+		return
+	fields[0].sync(riders[0].p)
+	cameras[0].cull_mask = 1 | 2 | 8 | 16
+	orbit_menu()
+
+
+func orbit_menu():
+	if cameras.is_empty():
+		return
+	var cam = cameras[0]
+	var at: Vector3 = riders[0].p + Vector3.UP * .26
+	var ray := Basis(Vector3.UP, 1.31 + .21 * sin(menu_time * .18)).z
+	var eye := at + ray * (4.98 if not layout else 7.53) + Vector3.UP * (.40 + .22 * sin(menu_time * .22))
+	var target := at + Vector3.UP * .01
+	cam.position = eye
+	cam.fov = 36. if layout else 32.
+	cam.look_at(target, Vector3.UP)
+	cam.rotate_y(.194 if not layout else .302)
+	cam.far = 1950.
+
+
+func launch():
+	clear()
+	mode = Mode.RIDE
+	active = 1 if layout == 0 else 2
+	resize()
+	for i in active:
+		var start: Vector2 = (
+			Machine.SITES[site] + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
+		)
+		create_player(i, start, 0.)
+	status_time = 0.
+	update_scene(1. / 60.)
+	save_stats()
+
+
+func recover(i: int, start := false):
+	if start and markers:
+		riders[i].spawn(markers[i][0], markers[i][1])
+	elif start:
+		riders[i].spawn(
+			Machine.SITES[site] + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
+		)
+	else:
+		riders[i].recover()
+	if not cameras.is_empty():
+		cameras[i].initialized = false
+
+
+func notify_user(msg: String):
+	status = msg
+	status_time = 1.8
+
+
+func device_changed(id: int, connected: bool):
+	if connected or mode == Mode.GARAGE:
+		return
+	if mode == Mode.JOIN or (mode == Mode.HELP and from_mode == Mode.GARAGE):
+		if mode == Mode.JOIN and id == controls.slots[0]:
+			garage()
+		return
+	if id in controls.slots:
+		controls.reconnect = controls.slots.find(id)
+		controls.slots[controls.reconnect] = Keys.NONE
+		pause_ride()
+
+
+func pause_ride():
+	mode = Mode.PAUSE
+	cursor = 0
+	save_stats()
+	for engine in motors:
+		for player in engine.loops:
+			player.stream_paused = true
+	for plume in plumes:
+		plume.sand_grains.speed_scale = 0
+
+
+func resume():
+	if controls.reconnect >= 0:
+		return
+	mode = Mode.RIDE
+	for engine in motors:
+		for player in engine.loops:
+			player.stream_paused = false
+	for plume in plumes:
+		plume.sand_grains.speed_scale = 1
+
+
+func rows() -> Array:
+	if mode == Mode.PAUSE:
+		var list := ["Resume", "Restart line", "Garage"]
+		if active == 2:
+			list.append("Split")
+		return list + ["Mark start", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+	var list := ["Ride", "Screen", "Rider 1"]
+	if layout:
+		list.append("Rider 2")
+	return list + ["Drop zone", "Controls", "Quit"]
+
+
+func value(label: String) -> String:
+	match label:
+		"Screen", "Split":
+			return LAYOUTS[layout]
+		"Rider 1":
+			return RIDES[selection[0]]
+		"Rider 2":
+			return RIDES[selection[1]]
+		"Drop zone":
+			return Machine.PLACES[site]
+		"Graphics":
+			return "High" if high else "Performance"
+		"Shake":
+			return "On" if shake else "Off"
+		"Audio":
+			return "On" if audio_on else "Off"
+	return ""
+
+
+func press(id: int, cmd: String):
+	if not cmd:
+		return
+	if cmd == "fullscreen":
+		get_window().mode = (
+			Window.MODE_FULLSCREEN if get_window().mode == Window.MODE_WINDOWED else Window.MODE_WINDOWED
+		)
+		return
+	if mode == Mode.RIDE:
+		var idx := controls.slots.find(id)
+		if cmd == "pause":
+			pause_ride()
+		elif cmd == "hud":
+			hud = not hud
+		elif idx >= 0 and idx < active:
+			if cmd == "reset":
+				recover(idx)
+			if cmd == "cam" and not cameras.is_empty():
+				cameras[idx].mode = (cameras[idx].mode + 1) % 3
+		return
+	if mode == Mode.JOIN:
+		if cmd in ["back", "pause"]:
+			mode = Mode.GARAGE
+		elif cmd == "ok" and id != controls.slots[0]:
+			controls.slots[1] = id
+			launch()
+		return
+	if mode == Mode.HELP:
+		if cmd in ["ok", "pause", "back"]:
+			mode = from_mode
+		return
+	if mode == Mode.PAUSE and controls.reconnect >= 0:
+		if cmd == "ok" and not id in controls.slots:
+			controls.slots[controls.reconnect] = id
+			controls.reconnect = controls.slots.find(Keys.NONE) if active == 2 else -1
+			resume()
+		elif cmd == "back":
+			garage()
+		return
+	var list := rows()
+	if cmd == "up" or cmd == "down":
+		cursor = posmod(cursor + (1 if cmd == "down" else -1), list.size())
+		return
+	if cmd == "pause" or cmd == "back":
+		if mode == Mode.PAUSE:
+			resume()
+		else:
+			cursor = 0
+		return
+	var d := -1 if cmd == "left" else 1
+	var label: String = list[cursor]
+	if not cmd in ["left", "right", "ok"]:
+		return
+	if value(label) == "" and cmd != "ok":
+		return
+	match label:
+		"Ride":
+			controls.slots[0] = id
+			if layout:
+				mode = Mode.JOIN
+			else:
+				launch()
+		"Screen":
+			layout = posmod(layout + d, 3)
+			showcase()
+		"Rider 1", "Rider 2":
+			var n := int(label.right(1)) - 1
+			selection[n] = 1 - selection[n]
+			showcase()
+		"Drop zone":
+			site = posmod(site + d, Machine.SITES.size())
+		"Controls":
+			from_mode = mode
+			mode = Mode.HELP
+		"Resume":
+			resume()
+		"Mark start":
+			for m in riders:
+				if (
+					not m.grounded
+					or m.disabled > 0
+					or (not m.parked and m.wheels.any(func(w): return not w.contact))
+				):
+					notify_user(
+						(
+							"Land both wheels before marking the start"
+							if active == 1
+							else "Both riders must be on the ground"
+						)
+					)
+					return
+			markers.clear()
+			for m in riders:
+				markers.append([Vector2(m.p.x, m.p.z), atan2(m.basis.z.x, m.basis.z.z)])
+			notify_user("Start marked  •  Restart line to ride it again")
+			resume()
+		"Restart line":
+			for i in active:
+				recover(i, true)
+			resume()
+		"Garage":
+			garage()
+		"Split":
+			layout = 3 - layout
+			resize()
+		"Graphics":
+			high = not high
+			desert.quality(high)
+			resize()
+		"Audio":
+			audio_on = not audio_on
+		"Shake":
+			shake = not shake
+			for c in cameras:
+				c.shake = shake
+		"Quit":
+			shutdown()
+
+
+func shutdown():
+	if closing:
+		return
+	closing = true
+	set_process(false)
+	set_physics_process(false)
+	set_process_input(false)
+	# Give the mixer time to release its paused loop playbacks before the tree exits.
+	for engine in motors:
+		for voice in engine.loops:
+			voice.stop()
+	if motors:
+		await get_tree().create_timer(.23).timeout
+	get_tree().quit()
+
+
+func _input(event: InputEvent):
+	if demo:
+		return
+	var e := controls.event(event)
+	press(e[0], e[1])
+
+
+func _notification(what):
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] and not demo:
+		shutdown()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.RIDE and not demo:
+		pause_ride()
+
+
+func _physics_process(dt: float):
+	if mode != Mode.RIDE or demo:
+		return
+	var inputs := []
+	for i in active:
+		inputs.append(controls.poll(i))
+	advance(dt, inputs)
+
+
+func advance(dt: float, inputs: Array):
+	for i in active:
+		var a: Array = inputs[i]
+		var m: Machine = riders[i]
+		if a.size() >= 8:
+			look_inputs[i][0] = a[6]
+			look_inputs[i][1] = a[7]
+		var previous_impact := m.impact
+		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
+		var slot: int = controls.slots[i]
+		if not demo and shake and slot >= 0 and m.impact > previous_impact:
+			Input.start_joy_vibration(slot, m.impact * .34, m.impact * .64, .13)
+		mileage += m.v.length() * dt
+		best_run = maxf(best_run, m.max_speed)
+		best = maxf(best, m.best_air)
+	if active == 2:
+		riders[0].collide(riders[1])
+
+
+func update_scene(dt: float):
+	if views.is_empty():
+		return
+	for i in active:
+		var m: Machine = riders[i]
+		rigs[i].sync()
+		plumes[i].sync(m, dt)
+		motors[i].mix_engine(m, dt, audio_on)
+		fields[i].sync(m.p)
+		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1])
+	sand.dirty.clear()
+
+
+func _process(dt: float):
+	if not is_node_ready():
+		return
+	if mode == Mode.RIDE:
+		update_scene(minf(dt, .08))
+	elif mode in [Mode.GARAGE, Mode.JOIN] or (mode == Mode.HELP and from_mode == Mode.GARAGE):
+		menu_time += dt
+		orbit_menu()
+	status_time = maxf(0, status_time - dt)
+	ui.queue_redraw()

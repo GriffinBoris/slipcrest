@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/media
+touch build/.gdignore
+tools/check
+tools/godot --audio-driver Dummy --quit-after 160 -s tests/preview.gd >build/scene.log 2>&1
+grep 'VISUAL PASS' build/scene.log
+tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/ride.avi" -s tests/ride.gd --quit-after 700 >build/ride.log 2>&1
+grep 'Flight records' build/ride.log
+if grep -E 'ERROR:|WARNING:' build/scene.log build/ride.log; then exit 1; fi
+ffmpeg -loglevel error -y -i build/media/ride.avi -t 22.7 -vf 'fps=1,scale=288:-2,tile=4x6' -frames:v 1 build/reel.png
+ffmpeg -loglevel error -y -i build/media/ride.avi -t 22.7 -af 'afade=t=out:st=22.42:d=0.28' -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k build/Slipcrest.mp4
+ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -an -vf 'setpts=2*PTS' -r 30 -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart build/Slipcrest-half.mp4
+ffmpeg -loglevel error -y -ss 2.0 -i build/Slipcrest.mp4 -t 5.25 -filter_complex 'fps=12,scale=560:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer' -loop 0 build/Slipcrest.gif

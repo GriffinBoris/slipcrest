@@ -1,0 +1,33 @@
+extends RefCounted
+
+
+# Build verification runs inside a shipped binary. Exercise the embedded data
+# and both players without loading, modifying or saving player settings.
+static func verify(game):
+	var tree: SceneTree = game.get_tree()
+	var ok: bool = game.sand.data.size() == game.Sand.N * game.Sand.N * 2
+	if ok:
+		for layout in [0, 1, 2]:
+			game.garage()
+			game.layout = layout
+			game.press(-2, "ok")
+			if layout:
+				game.press(-3, "ok")
+			var frames := 0
+			var time := Time.get_ticks_usec()
+			var throttle := [1., 0., 0., 0., 0., false]
+			for tick in 840:
+				game.advance(1. / 120., [throttle, throttle])
+				if tick % 4 == 0 and not game.views.is_empty():
+					await tree.process_frame
+					frames += 1
+			var f := frames * 1000000. / maxi(1, Time.get_ticks_usec() - time)
+			print("Ride ", game.LAYOUTS[layout], " frames ", frames, " rate %.1f" % f)
+			for m in game.riders:
+				print("  Rider distance %.1f m, best flight %.2f s" % [m.total, m.best_air])
+				ok = ok and m.total > 65. and m.best_air > 1. and m.crash_count == 0
+			ok = ok and game.active == (2 if layout else 1)
+	game.garage()
+	print("SLIPCREST READY" if ok else "SLIPCREST CHECK FAILED")
+	await tree.create_timer(.25).timeout
+	tree.quit(0 if ok else 1)

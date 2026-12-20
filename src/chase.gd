@@ -1,0 +1,71 @@
+extends Camera3D
+var heading := 0.
+var look := 0.
+var elevation := 0.
+var focus := Vector3.ZERO
+var initialized := false
+var mode := 0
+var slot := 0
+var rear := false
+var slope := 0.
+var slot_aspect := 1.7778
+var shake := true
+
+
+func follow(m, dt: float, orbit: Vector2, look_back: bool) -> void:
+	var dir: Vector3 = m.basis.z
+	var speed: float = m.v.length()
+	var path := Vector3(m.v.x, 0, m.v.z).normalized()
+	if (not m.grounded or m.disabled > 0.) and speed > 5.:
+		dir = path
+	var yaw := atan2(dir.x, dir.z)
+	if not initialized:
+		heading = yaw
+	heading = lerp_angle(heading, yaw, 1. - exp(-dt * (5.3 if not m.grounded else 8.6)))
+	look = lerpf(look, -orbit.x * 2.71, 1. - exp(-dt * 8.))
+	elevation = lerpf(elevation, orbit.y * 1.6, 1. - exp(-dt * 7.))
+	rear = look_back
+	var facing := Basis(Vector3.UP, heading + look + (PI if rear else 0.)).z
+	var wide := mode == 1
+	var helmet: bool = mode == 2 and not rear and not m.disabled > 0.
+	# Each player can hide only their own head in helmet mode.
+	cull_mask = 1 | (2 << slot) | (8 << (1 - slot))
+	if not helmet:
+		cull_mask |= 8 << slot
+	near = .064 if helmet else .119
+	far = 2010.
+	keep_aspect = Camera3D.KEEP_HEIGHT
+	var normal := smoothstep(.0, 42., speed)
+	var blend := 1. if not initialized else 1. - exp(-dt * 15.)
+	var desired: Vector3 = m.p
+	focus = focus.lerp(desired, blend)
+	focus.x = desired.x
+	focus.z = desired.z
+	var split_factor := clampf(1.5 / slot_aspect, 1., 1.34)
+	if helmet:
+		position = m.p + m.basis.y * .952 - m.basis.z * .062
+		var ahead := facing + Vector3.UP * clampf(dir.y * .92 - .309 - elevation * .23, -.94, .54)
+		look_at(position + ahead, Vector3.UP)
+		fov = 88. if slot_aspect < 2. else 72.
+	else:
+		var back: float = (6.12 if wide else 4.02) + .66 * normal
+		var vertical: float = (2.13 if wide else 1.48) + .36 * normal + elevation
+		var forecast: Vector3 = m.p + facing * 9.
+		var gradient: float = (m.sand.base(forecast.x, forecast.z) - m.sand.base(m.p.x, m.p.z)) / 9.
+		slope = lerpf(slope, clampf(gradient, -.52, .44), 1. - exp(-dt * 5.))
+		if slot_aspect > 2.4:
+			back *= 1.20
+		var pos := focus - facing * back + Vector3.UP * (vertical - slope * back * .55)
+		var target := focus + Vector3.UP * (.44 + slope * .95) + facing * 1.15
+		# Sweep the boom to prevent the camera passing through a crest.
+		for i in range(1, 10):
+			var t := i / 9.
+			var probe := target.lerp(pos, t)
+			var floor_y: float = m.sand.height(probe.x, probe.z)
+			pos.y += maxf(0., (floor_y + .41 - probe.y) / t)
+		if shake:
+			pos.y += .073 * sin(m.ride_time * 41.) * m.impact
+		position = pos
+		look_at(target, Vector3.UP)
+		fov = (57. + normal * 8.) * split_factor if slot_aspect < 2.4 else 40. + normal * 4.
+	initialized = true

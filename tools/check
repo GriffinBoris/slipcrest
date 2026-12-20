@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+touch build/.gdignore
+run() {
+    local log="build/$1.log"
+    shift
+    if ! tools/godot --headless "$@" >"$log" 2>&1 || grep -Eq '(ERROR:|^FAIL |WARNING:)' "$log"; then
+        tail -80 "$log"
+        exit 1
+    fi
+}
+run import --import
+run checks --script tests/check.gd
+cat build/checks.log
+grep -q '0 failures' build/checks.log
+run verify --quit-after 360 -- --verify
+grep 'SLIPCREST READY' build/verify.log

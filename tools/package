@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Usage: tools/package [linux|mac|both]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target=${1:-both}
+case "$target" in mac|linux|both) ;; *) echo "Usage: tools/package [linux|mac|both]" >&2; exit 2 ;; esac
+tools/check
+mkdir -p build/dist build/linux build/mac
+package_data() {
+    mkdir -p "$1/art" "$1/notices"
+    cp assets/fonts/*OFL.txt assets/GODOT-LICENSE.txt docs/CREDITS.md "$1/notices/"
+    cp art/*.png assets/mark.svg "$1/art/"
+    cp README.md "$1/"
+    mkdir -p "$1/docs"
+    cp docs/*.md "$1/docs/"
+}
+release_build() {
+    local log="build/$1-export.log"
+    if ! tools/godot --headless --export-release "$1" >"$log" 2>&1 || grep -q 'ERROR:' "$log"; then
+        tail -70 "$log"
+        exit 1
+    fi
+}
+if [[ "$target" != mac ]]; then
+    release_build Linux
+    cp tools/play.sh build/linux/
+    chmod +x build/linux/Slipcrest.x86_64 build/linux/play.sh
+    package_data build/linux
+    COPYFILE_DISABLE=1 tar --format=ustar -C build/linux -czf build/dist/Slipcrest-SteamOS-x86_64.tar.gz Slipcrest.x86_64 play.sh README.md notices art docs
+fi
+if [[ "$target" != linux ]]; then
+    release_build macOS
+    codesign --force --sign - --timestamp=none build/Slipcrest.app
+    codesign --verify --strict build/Slipcrest.app
+    build/Slipcrest.app/Contents/MacOS/Slipcrest --headless --quit-after 360 -- --verify >build/mac-release.log 2>&1
+    grep 'SLIPCREST READY' build/mac-release.log
+    if grep -q 'ERROR:' build/mac-release.log; then cat build/mac-release.log; exit 1; fi
+    package_data build/mac
+    ditto build/Slipcrest.app build/mac/Slipcrest.app
+    ditto -c -k --norsrc build/mac build/dist/Slipcrest-macOS.zip
+fi
+ls -lh build/dist
