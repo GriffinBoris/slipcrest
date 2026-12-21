@@ -91,6 +91,8 @@ var grains := RandomNumberGenerator.new()
 var folds := PackedVector4Array()
 var weather: ImageTexture
 var phase := Vector2.ZERO
+static var relief := FileAccess.get_file_as_bytes("res://assets/sand/relief.bin")
+var relief_map: ImageTexture
 
 
 # A packet carries the excavated volume of a portion of tread. The visible
@@ -662,6 +664,60 @@ func offset(x: float, z: float) -> float:
 	)
 
 
+# Height is encoded at 1.25 mm per unit. Bilinear interpolation uses the
+# same texel centres as the vertex shader. Slopes and shelter occupy GBA.
+static func _ridge(u: float, v: float) -> float:
+	var i := floori(u)
+	var j := floori(v)
+	var left := (i & 1023) * 4
+	var right := ((i + 1) & 1023) * 4
+	var a := (j & 1023) * 4096
+	var b := ((j + 1) & 1023) * 4096
+	return lerpf(
+		lerpf(relief[a + left], relief[a + right], u - i),
+		lerpf(relief[b + left], relief[b + right], u - i), v - j
+	) - 128.
+
+
+func relief_texture() -> ImageTexture:
+	if not relief_map:
+		var image := Image.create_from_data(1024, 1024, false, Image.FORMAT_RGBA8, relief)
+		image.generate_mipmaps()
+		relief_map = ImageTexture.create_from_image(image)
+	return relief_map
+
+
+# Two oblique wind fields have different repeat vectors. Integer turns
+# around a world keep both continuous across the desert seam. Taper onto
+# graded ground, including the launch strip and the salt flats.
+func wind_bed(x: float, z: float) -> float:
+	var strength := 1.
+	if x > 11266. and x < 13310. and absf(z) < 1022.:
+		var edge := maxf(maxf(x - Parks.X, absf(z)), 755. + (Parks.X - x - 866.) * (267. / 156.))
+		strength = smoothstep(755., 1022., edge) * (1. - playa(x, z))
+		if strength == 0.:
+			return 0.
+	# The starter jumps and the six parking pads are graded. Wrap the
+	# feathered edges with the rest of the original riding district.
+	var mx := wrapf(x, -8192., 8192.) if absf(x) > 8192. else x
+	var mz := wrapf(z, -8192., 8192.) if absf(z) > 8192. else z
+	var margin := maxf(absf(mx), absf(mz - 174.) - 420.)
+	if margin < 10.:
+		strength *= .30 + .70 * smoothstep(1.7, 6.7, margin)
+		strength *= smoothstep(2.8, 8.5, maxf(absf(mx), absf(mz)))
+	elif absf(mx - 1130.) < 9. or absf(mx + 828.) < 9. or absf(mx + 1990.) < 9. or absf(mx + 5216.) < 9. or absf(mx - 44.) < 9.:
+		for i in range(1, 6):
+			var pad: Vector2 = SHELTERS[i]
+			strength *= smoothstep(2.8, 8.5, maxf(absf(mx - pad.x), absf(mz - pad.y)))
+	if strength == 0.:
+		return 0.
+	var a := (x + phase.x) / 16.
+	var b := (z + phase.y) / 16.
+	var high := _ridge(479.*a + 181.*b, 479.*b - 181.*a)
+	var low := _ridge(191.*a + 147.*b + 177., 219.*b - 151.*a + 359.)
+	return strength * .00125 * (high + .64 * low)
+
+
 # Hard salt is covered by a much thinner, firmer layer of loose sand.
 func playa(x: float, z: float) -> float:
 	return 1. - smoothstep(33., 109., maxf(absf(x - 11469.), absf(z) - 620.))
@@ -681,8 +737,8 @@ func sheet(x: float, z: float) -> Vector2:
 	var chop := sin(6113. * v - 1032. * u + 1.87 * curl + fold)
 	var height_m := (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness)
 	if absf(x - 11469.) < 109.:
-		return Vector2(height_m * (1. - .86 * playa(x, z)), softness)
-	return Vector2(height_m, softness)
+		height_m *= 1. - .86 * playa(x, z)
+	return Vector2(height_m + wind_bed(x, z), softness)
 
 
 func height(x: float, z: float) -> float:

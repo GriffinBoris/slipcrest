@@ -33,6 +33,12 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Wind-shaped sand in 0.17.0
+
+- **Feel the ridges.** Drive off the prepared start at Launch Valley. The wheels climb small crests and drop into hollows. Dig through a ridge, turn around and cross the cut from the side.
+- **Look across the surface.** At **Sunset**, the shadows help show how the short wind ripples break up around larger piles. The starter jumps and parking pads have gentler approaches.
+- **Update both games before joining.** The new bed changes how sand moves, so 0.16.0 and 0.17.0 have different ride protocols. Your existing saves and offline track layers still load.
+
 ## Shared dunes in 0.16.0
 
 ![The view from the MX 450 following a second player on Star Pass](docs/friends.png)

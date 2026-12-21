@@ -41,6 +41,7 @@ SUITES = [
     ("steer_response", "tests/steer_response.gd", "Steer response"),
     ("dynamic_sand", "tests/dynamic_sand.gd", "Dynamic sand"),
     ("distant_tracks", "tests/distant_tracks.gd", "Distant tracks"),
+    ("relief", "tests/relief.gd", "Wind relief"),
     ("terrain_response", "tests/terrain_response.gd", "Terrain response"),
     ("swaps", "tests/swaps.gd", "Swaps"),
     ("friend_link", "tests/friend_link.gd", "Friend link"),

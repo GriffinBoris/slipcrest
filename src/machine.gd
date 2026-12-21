@@ -792,7 +792,10 @@ func step(
 			var depth: float = maxf(0., -sand.offset(center.x, center.z))
 			var trench := smoothstep(.004, .135, depth)
 			if driven:
-				rut_depth = maxf(rut_depth, depth)
+				# On a tilted axle the footprint can be on the wall while
+				# the hub is over the pit. Read the actual tread for the HUD.
+				var cut_here := -sand.offset(w.hit.x, w.hit.z) if digging else depth
+				rut_depth = maxf(rut_depth, cut_here)
 			# Loose sand builds thrust more gradually. Once up to speed the
 			# tire rides higher. Each front wheel cuts its own line in turns.
 			var loose: float = w.loose
@@ -1300,8 +1303,10 @@ func step(
 	# Load can fall to zero while the tyre is still skimming a soft bank.
 	# Award a supported stunt only once the lifted axle clears the surface.
 	if stunt != "":
+		var supported := false
 		for wheel: Tire in wheels:
 			if wheel.front != (stunt == "Wheelie"):
+				supported = supported or (wheel.contact and wheel.force > 0.)
 				continue
 			var axle := wheel.anchor + Vector3.UP * wheel.compression
 			if kind == MX and wheel.front:
@@ -1311,6 +1316,8 @@ func step(
 			if distance * sand.normal(center.x, center.z).y < wheel.radius + .025:
 				stunt = ""
 				break
+		if not supported:
+			stunt = ""
 
 
 # Normal steering and a stationary burnout cannot score as a drift.
@@ -1549,10 +1556,15 @@ func _tumble(dt: float):
 	# the bed. Scale rebound loss by the normal impulse, including the
 	# rotation that would otherwise launch the opposite end of the frame.
 	if not impulses.is_zero_approx():
+		# A short wind lip collapses beneath a skidding chassis. Dissipate
+		# rebound relative to the supporting dune, including when several
+		# contacts turn tangential travel into upward motion.
 		var n := impulses.normalized()
 		var shock := impulses.length()
-		v -= n * maxf(0., v.dot(n)) * (1. - exp(-.265 * shock))
-		spin *= exp(-.059 * shock)
+		var skid_speed := scrub_velocity.slide(n).length()
+		n = n.lerp(sand.support(p.x, p.z), .86 * smoothstep(3., 14., skid_speed)).normalized()
+		v -= n * maxf(0., v.dot(n)) * (1. - exp(-.38 * shock))
+		spin *= exp(-.087 * shock)
 		var slide_speed := scrub_velocity.length()
 		if slide_speed > 1.5:
 			var from := body_contact - scrub_velocity.slide(n) * dt
@@ -1572,4 +1584,10 @@ func _add_contact(contacts: Array, arm: Vector3):
 	var depth := sand.height(pos.x, pos.z) - pos.y
 	if depth >= -.005:
 		var n := sand.normal(pos.x, pos.z)
+		# A sliding frame shears through short crests. At speed resolve
+		# against the broader slope as well as the point of first contact.
+		var speed := (v + spin.cross(arm)).slide(n).length()
+		var spread := .65 * smoothstep(6., 24., speed)
+		if spread > 0.:
+			n = n.lerp(sand.support(pos.x, pos.z), spread).normalized()
 		contacts.append([arm, n, maxf(0., depth * n.y)])

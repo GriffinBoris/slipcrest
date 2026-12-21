@@ -43,7 +43,7 @@ void vertex(){
 	float width=sqrt(.68+projection*projection*(1.07+2.79*b));
 	vec2 axis=right*width;
 	vec2 p=pos+axis*spacing*(UV.x-.5);
-	float floor_y=base(p)+offset(p)+sheet(p).x;
+	float floor_y=base(p)+offset(p)+(sheet(p).x+grounded_sheet(p,length(p-patch_center)));
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63+phase)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);

@@ -2,6 +2,7 @@ extends MeshInstance3D
 const Sand = preload("res://src/sand.gd")
 const GRID := 144
 const NEAR_GRID := 192
+const FINE_GRID := 224
 # A rolling array keeps the actual cut and compaction channels in sync.
 # The extra sample on two edges lets hardware bilinear filtering span seams.
 const W := 24
@@ -32,10 +33,16 @@ var origin := Vector2i(10000000, 10000000)
 static func clipmap() -> ArrayMesh:
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
+	var previous := 0
 	for level in range(-1, 13):
-		var width := NEAR_GRID if level == -1 else GRID
+		var width := GRID
+		if level == -1 or level == 2:
+			width = NEAR_GRID
+		elif level in [0, 1]:
+			width = FINE_GRID
 		var half := width / 2
-		var hole := NEAR_GRID / 4 if level == 0 else GRID / 4
+		var hole := previous / 4
+		previous = width
 		var start := p.size()
 		var s := Sand.PITCH * .5 * (1 << (level + 1))
 		for iz in range(-half, half + 1):
@@ -105,6 +112,7 @@ func setup(world: Sand, layer: int) -> void:
 	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, grass))
 	add_child(preload("res://src/gravel.gd").scatter(layer, custom_aabb, gravel))
 	bind_surface("height_tex", model.texture())
+	bind_surface("relief_tex", model.relief_texture())
 	bind_surface("horizon_tex", model.shadow_texture())
 	bind_surface("twilight_tex", model.twilight_texture())
 	bind_surface("park_height", model.park_texture())

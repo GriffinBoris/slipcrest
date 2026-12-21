@@ -38,30 +38,6 @@ vec4 ripple_field(vec2 q, float lod){
 	return vec4(comb,z,hollow)*mass;
 }
 
-// Value and gradient from the same four grains. Rounded drifts break up
-// the combs where the wind drops its load. Their height and the shading
-// fade together under a tire and along the outer clipmap rings.
-vec3 deposit_sample(vec2 p){
-	vec2 cell=floor(p);
-	vec2 f=fract(p);
-	vec2 t=f*f*(3.-2.*f);
-	float a=grain(cell);
-	float b=grain(cell+vec2(1.,0.));
-	float c=grain(cell+vec2(0.,1.));
-	float d=grain(cell+vec2(1.));
-	vec2 slope=vec2(mix(b-a,d-c,t.y),mix(c-a,d-b,t.x))*6.*f*(1.-f);
-	return vec3(slope,mix(mix(a,b,t.x),mix(c,d,t.x),t.y)-.5);
-}
-vec3 wind_drift(vec2 q, float span){
-	vec3 a=deposit_sample(q*vec2(1.87,2.93));
-	vec2 r=vec2(.6*q.x-.8*q.y,.8*q.x+.6*q.y);
-	vec3 b=deposit_sample(r*vec2(4.1,5.6)+31.);
-	a.xy*=vec2(1.87,2.93);
-	b.xy*=vec2(4.1,5.6);
-	b.xy=vec2(.6*b.x+.8*b.y,.6*b.y-.8*b.x);
-	return .046*a+.022*b*(1.-smoothstep(3.,10.,span));
-}
-
 // A soft sky shadow left by the displayed chassis and hubs. Evaluating at
 // the actual bed height also releases the shadow when a wheel lifts or the
 // ground crumbles under it. Punctual lamp and sun shadow maps stay intact.

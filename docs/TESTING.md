@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 40 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 41 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.16.0
+## Reference checks for v0.17.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -40,6 +40,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
+| `tests/relief.gd` | 20 | Physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
 | `tests/shared_ground.gd` | 35 | Both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
 | `tests/friend_ride.gd` | 29 | Two game instances, launch, motion, pause, disconnect and restoration |
@@ -47,7 +48,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |
 | `tests/terrain_response.gd` | 39 | Sideways touchdowns, flank impacts, loosening a packed line and conserved volume |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 19.9 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.4 and 11.9 inches high. Each machine then drove out. A separate MX dig measured 26.4 inches at the rear contact after eight seconds and 44.6 inches after 24 seconds. Seven seconds of settling left a 26.7-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 20.0 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.5 and 11.8 inches high. Each machine then drove out. A separate MX dig measured 26.3 inches at the rear contact after eight seconds and 37.6 inches after 24 seconds. Seven seconds of settling left a 27.2-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Handling and multiplayer checks
 

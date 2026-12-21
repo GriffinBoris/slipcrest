@@ -1,5 +1,6 @@
 #include "res://shaders/clouds.gdshaderinc"
 uniform sampler2D height_tex : repeat_enable, filter_linear;
+uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
 uniform sampler2DArray cuts : repeat_disable, filter_linear;
@@ -109,6 +110,38 @@ vec2 wind(vec2 p){
 // sits on this softer layer, which actually moves the hubs and suspension.
 float playa(vec2 p){
 	return 1.-smoothstep(33.,109.,max(abs(p.x-11469.),abs(p.y)-620.));
+}
+// Match Sand.wind_bed down to the half texel. R stores elevation in
+// 1.25 mm increments. GB are the derivatives of that surface, A is
+// shelter measured by following the terrain in eight directions.
+float relief_gain(vec2 p){
+	vec2 q=mod(p+8192.,16384.)-8192.;
+	float edge=max(abs(q.x),abs(q.y-174.)-420.);
+	vec2 d0=abs(q-vec2(1130.,928.));
+	vec2 d1=abs(q-vec2(-828.,-1104.));
+	vec2 d2=abs(q-vec2(-1990.,2106.));
+	vec2 d3=abs(q-vec2(-5216.,7240.));
+	vec2 d4=abs(q-vec2(44.,1148.));
+	float pad=min(min(max(d0.x,d0.y),max(d1.x,d1.y)),
+	              min(max(d2.x,d2.y),min(max(d3.x,d3.y),max(d4.x,d4.y))));
+	pad=min(pad,max(abs(q.x),abs(q.y)));
+	return smoothstep(2.8,8.5,pad)*mix(.30,1.,smoothstep(1.7,6.7,edge))*(1.-park_mix(p))*(1.-playa(p));
+}
+vec4 relief_sample(vec2 p,float lod){
+	vec2 at=(p+phase)/16384.;
+	vec2 a=vec2(dot(at,vec2(479.,181.)),dot(at,vec2(-181.,479.)));
+	vec2 b=vec2(dot(at,vec2(191.,147.)),dot(at,vec2(-151.,219.)));
+	vec4 hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod));
+	vec4 lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99));
+	float h=((hi.r*255.-128.)+.64*(lo.r*255.-128.))*.00125;
+	vec2 da=(hi.gb*255.-128.)/224.;
+	vec2 db=(lo.gb*255.-128.)/224.;
+	vec2 sx=vec2(479.,181.)*da.x+vec2(-181.,479.)*da.y;
+	vec2 sy=vec2(191.,147.)*db.x+vec2(-151.,219.)*db.y;
+	return vec4(h,(sx+.64*sy)/512.,hi.a+.21*lo.a)*relief_gain(p);
+}
+float grounded_sheet(vec2 p,float span){
+	return relief_sample(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span));
 }
 vec2 sheet(vec2 p){
 	vec2 t=(p+phase)*(TAU/16384.);

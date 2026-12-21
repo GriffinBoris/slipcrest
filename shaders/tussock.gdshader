@@ -31,7 +31,7 @@ void vertex(){
 	float gust=sin(dot(p,downwind)*.46-flow.x*.73+COLOR.g*.62);
 	blade.xz+=downwind*reach*reach*(.16+.041*flow.z+.157*gust);
 	blade.xz+=across*reach*reach*.12*sin(2.17*gust+flow.y);
-	h+=sheet(p).x*(1.-smoothstep(19.,62.,d));
+	h+=(sheet(p).x+grounded_sheet(p,length(p-patch_center)))*(1.-smoothstep(19.,62.,d));
 	VERTEX=vec3(p.x-origin.x,h+delta,p.y-origin.y)+blade*scale;
 	NORMAL=normalize(vec3(blade.x,.16+.29*max(0.,reach),blade.z));
 	float dry=clamp(.16+.63*grain(key-93.)+.39*COLOR.g,0.,1.);

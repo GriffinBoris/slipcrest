@@ -3,7 +3,7 @@ extends RefCounted
 # directory, port mapping or listener until the player explicitly creates a ride.
 # The invitation identifies a host. It is not encryption. The host must approve.
 const PORT := 42963
-const VERSION := 3
+const VERSION := 4
 const MTU := 1024
 const HEADER := 20
 const MACHINE = preload("res://src/machine.gd")

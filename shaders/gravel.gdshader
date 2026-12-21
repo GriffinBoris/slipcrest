@@ -31,7 +31,7 @@ void vertex(){
 			float contact=textureLod(density_grid,patch_uv(p),0.).r;
 			float rim=smoothstep(.004,.041,cut)*(1.-contact);
 			radius=(.009+.028*amount*amount)*rim;
-			h=base(p)+sheet(p).x+cut;
+			h=base(p)+(sheet(p).x+grounded_sheet(p,length(p-patch_center)))+cut;
 		}
 		stone=mix(vec3(.276,.136,.064),vec3(.62,.361,.178),colour);
 	}else{
@@ -44,7 +44,7 @@ void vertex(){
 		// A clear run down the starting line.
 		present*=.37+.63*smoothstep(2.,9.,max(abs(p.x),abs(p.y-135.)-255.));
 		radius=(.023+.095*amount*amount)*present;
-		h+=sheet(p).x+cut;
+		h+=(sheet(p).x+grounded_sheet(p,length(p-patch_center)))+cut;
 		level=-.137;
 		stone=mix(vec3(.184,.105,.061),vec3(.48,.329,.195),colour);
 		if(colour>.92)stone=vec3(.493,.408,.293);
