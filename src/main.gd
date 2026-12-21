@@ -69,6 +69,7 @@ var cameras := []
 var look_inputs := []
 var plumes := []
 var motors := []
+var sound_start_frame := 0
 var rigs := []
 var active := 1
 var markers := []
@@ -242,7 +243,6 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 	plumes.append(plume)
 	var engine := EngineSound.new()
 	add_child(engine)
-	engine.setup(m.kind, i if active == 2 else -1)
 	motors.append(engine)
 	cameras[i].initialized = false
 	cameras[i].mode = 0
@@ -342,6 +342,9 @@ func orbit_menu():
 func launch():
 	clear()
 	mode = Mode.RIDE
+	# Cold shaders can block the first draw for seconds. Let the new views
+	# render before starting buffers that need refilling on the main thread.
+	sound_start_frame = Engine.get_frames_drawn() + 2
 	active = 1 if layout == 0 else 2
 	resize()
 	for i in active:
@@ -717,6 +720,8 @@ func update_scene(dt: float):
 		if falls[i] != null:
 			falls[i].pose(rigs[i])
 		plumes[i].sync(m, dt)
+		if motors[i].players.is_empty() and Engine.get_frames_drawn() >= sound_start_frame:
+			motors[i].setup(m.kind, i if active == 2 else -1)
 		motors[i].mix_engine(m, dt, audio_on)
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i])
