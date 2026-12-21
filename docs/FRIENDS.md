@@ -29,7 +29,7 @@ Use **W / S** to accelerate and brake, **A / D** to steer, **Shift** for the rea
 
 - Use **Pause → Swap vehicle**, choose with left or right, then press **A** or **Enter**. The new machine starts at rest where you were. It uses your workshop setup. Your friend stays in the ride and sees the change.
 - Follow the cyan arrow and distance to find each other. Pausing takes your feet off the controls and slows your vehicle. Your friend can keep riding and can still bump or pull you.
-- Both games need version 0.18.1 for this update. The guest responds to steering and throttle immediately and reconciles with the host as updates arrive. Contact with another vehicle, a taut strap or a deep rut can still cause a correction. During a long interruption the vehicles stop predicting until the link catches up.
+- Both games need version 0.18.2 for this update. The guest responds to steering and throttle immediately and reconciles with the host as updates arrive. Contact with another vehicle, a taut strap or a deep rut can still cause a correction. During a long interruption the vehicles stop predicting until the link catches up.
 - Each Internet or LAN ride starts on fresh sand. Both riders can change it. Leaving restores your offline tracks, garage and records. The shared tracks last for this ride only. Scored events and replays remain local.
 
 ## Try a recovery
