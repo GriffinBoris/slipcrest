@@ -12,9 +12,11 @@ var material: ShaderMaterial
 var drift := ShaderMaterial.new()
 var cuts := Texture2DArray.new()
 var density := Texture2DArray.new()
+var substrate := Texture2DArray.new()
 var blank: Array[Image] = [
 	Image.create(SIDE, SIDE, false, Image.FORMAT_RF),
-	Image.create(SIDE, SIDE, false, Image.FORMAT_R8)
+	Image.create(SIDE, SIDE, false, Image.FORMAT_R8),
+	Image.create(SIDE, SIDE, false, Image.FORMAT_RGH)
 ]
 var occupied := {}
 var origin := Vector2i(10000000, 10000000)
@@ -96,15 +98,17 @@ func setup(world: Sand, layer: int) -> void:
 	bind_surface("park_light", model.light_texture())
 	var slices: Array[Image] = []
 	slices.resize(W * W)
-	for i in 2:
+	var arrays: Array[Texture2DArray] = [cuts, density, substrate]
+	for i in arrays.size():
 		slices.fill(blank[i])
-		var atlas := cuts if i == 0 else density
+		var atlas := arrays[i]
 		var error := atlas.create_from_images(slices)
 		if error != OK:
 			push_error("Terrain array allocation failed (%s)" % error_string(error))
 			return
 	bind_surface("cuts", cuts)
 	bind_surface("density_grid", density)
+	bind_surface("substrate_grid", substrate)
 	bind_surface("patch_count", float(W))
 	bind_surface("cell_pitch", Sand.PITCH)
 	material_override = material
@@ -140,9 +144,10 @@ func _upload(key: Vector2i):
 			if other.is_empty():
 				continue
 			if result.is_empty():
-				result = [blank[0].duplicate(), blank[1].duplicate()]
+				for empty in blank:
+					result.append(empty.duplicate())
 			var area := Rect2i(0, 0, 1 if i else Sand.TILE, 1 if j else Sand.TILE)
-			for channel in 2:
+			for channel in blank.size():
 				result[channel].blit_rect(other[channel], area, Vector2i(i, j) * Sand.TILE)
 	if result.is_empty():
 		if not occupied.has(layer):
@@ -153,6 +158,7 @@ func _upload(key: Vector2i):
 		occupied[layer] = key
 	cuts.update_layer(result[0], layer)
 	density.update_layer(result[1], layer)
+	substrate.update_layer(result[2], layer)
 
 
 func sync(pos: Vector3) -> void:

@@ -22,6 +22,7 @@ class Pulse:
 	var gust: Vector3
 	var energy: float
 	var turn: float
+	var damp: float
 
 
 func _batch(batch: MultiMesh, mesh: Mesh, count: int, plume: bool):
@@ -82,20 +83,29 @@ func _release(sand: Sand, riders: Array):
 		if dist >= RANGE_SQ:
 			continue
 		# Keep this independent of the random stream used by tire physics.
-		var pulse := Pulse.new()
-		pulse.birth = fan.last
-		var q := fan.position
-		pulse.origin = Vector3(q.x, sand.height(q.x, q.y) + .083, q.y)
-		var n := sand.support(q.x, q.y)
-		var tangent := Vector3(fan.direction.x, 0., fan.direction.y).slide(n).normalized()
-		pulse.forward = tangent * fan.speed
-		pulse.across = tangent.cross(n) * fan.width
-		pulse.gust = sand.air.slide(n) * .115
-		pulse.energy = sqrt(fan.transport) * (1. - smoothstep(100., RANGE_SQ, dist))
-		pulse.turn = float(hash(Vector3(q.x, fan.age, q.y)) & 65535) / 65535.
-		if pulses.size() == CAP:
-			pulses.pop_front()
-		pulses.append(pulse)
+		# Follow the same curved front as the transfer solver. A widening
+		# slide spreads the available grit over both trailing margins.
+		var spans := ceili(fan.width / .56)
+		var lateral := Vector2(-fan.direction.y, fan.direction.x)
+		for i in spans:
+			var t := (i + .5) * 2. / spans - 1.
+			var trail := minf(.24, fan.width * .21) * t * t
+			var q := fan.position + lateral * (.5 * fan.width * t) - fan.direction * trail
+			var pulse := Pulse.new()
+			pulse.birth = fan.last
+			pulse.damp = sand.strata(q.x, q.y).y
+			pulse.origin = Vector3(q.x, sand.height(q.x, q.y) + .071, q.y)
+			var n := sand.support(q.x, q.y)
+			var tangent := Vector3(fan.direction.x, 0., fan.direction.y).slide(n).normalized()
+			pulse.forward = tangent * fan.speed
+			pulse.across = tangent.cross(n) * (fan.width / spans)
+			pulse.gust = sand.air.slide(n) * .115
+			pulse.energy = sqrt(fan.transport) * (1. - smoothstep(100., RANGE_SQ, dist))
+			pulse.energy *= 1. - .42 * absf(t)
+			pulse.turn = float(hash(Vector3(q.x, fan.age, q.y)) & 65535) / 65535.
+			if pulses.size() == CAP:
+				pulses.pop_front()
+			pulses.append(pulse)
 
 
 func sync(sand: Sand, riders: Array, dt: float):
@@ -122,7 +132,8 @@ func sync(sand: Sand, riders: Array, dt: float):
 		var size := (.448 + .664 * sqrt(f)) * (.58 + .54 * pulse.energy)
 		var volume := Basis.from_scale(Vector3(size * 1.26, size * .71, 1.))
 		dust.set_instance_transform(count, Transform3D(volume, point))
-		var opacity := .36 * pulse.energy * (1. - f) * (1. - f)
+		# Cohesive clods shed much less fine dust than a dry crest.
+		var opacity := .36 * pulse.energy * (1. - f) * (1. - f) * (1. - .87 * pulse.damp)
 		dust.set_instance_custom_data(count, Color(pulse.turn, 1. - pulse.turn, f, opacity))
 		count += 1
 		if age > .25:
@@ -132,14 +143,17 @@ func sync(sand: Sand, riders: Array, dt: float):
 				break
 			var a := pulse.turn * TAU + i * 2.399963
 			var v := pulse.forward * (1. + .37 * cos(a)) + pulse.across * .67 * sin(a)
-			v.y += .54 + .51 * cos(a * 1.7)
+			v.y += (.54 + .51 * cos(a * 1.7)) * (1. - .43 * pulse.damp)
 			var p := pulse.origin + (pulse.across * .37 * sin(a)) + v * age
 			p.y -= 4.905 * age * age
 			if age > .073 and p.y < sand.height(p.x, p.z):
 				continue
 			var r := pulse.energy * (1.30 + .78 * cos(a * 2.)) * (1. - smoothstep(.14, .25, age))
-			grit.set_instance_transform(grains, Transform3D(Basis.from_scale(Vector3.ONE * r), p))
-			grit.set_instance_color(grains, Color("834122").lerp(Color("eeb875"), .5 + .5 * sin(a)))
+			r *= 1. + .51 * pulse.damp
+			var size_v := Vector3(1., .75 + .34 * sin(a), 1.18) * r
+			grit.set_instance_transform(grains, Transform3D(Basis.from_scale(size_v), p))
+			var sand_tint := Color("834122").lerp(Color("eeb875"), .5 + .5 * sin(a))
+			grit.set_instance_color(grains, sand_tint.lerp(Color("774022"), .64 * pulse.damp))
 			grains += 1
 	pulses.resize(count)
 	dust.visible_instance_count = count

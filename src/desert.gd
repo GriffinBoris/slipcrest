@@ -2,9 +2,38 @@ extends Node3D
 var key := DirectionalLight3D.new()
 var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
+const CYCLE := 5
+const CYCLE_LENGTH := 720.
+const MOON := Vector3(1., .608, 1.)
+var cycle_time := 0.
+var lamp_needed := false
+var cloud_state := Vector4.ZERO
+var sun_dir := MOON.normalized()
+var moon_dir := MOON.normalized()
+static var weather_map: ImageTexture
+
+
+static func _clouds():
+	if weather_map:
+		return
+	# Generate the optical density field once. Clouds and their shadows
+	# sample several differently oriented scales of the same field.
+	var field := FastNoiseLite.new()
+	field.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	field.seed = 2971
+	field.frequency = .017
+	field.fractal_type = FastNoiseLite.FRACTAL_FBM
+	field.fractal_octaves = 6
+	field.fractal_gain = .52
+	var cells := field.get_seamless_image(512, 512, false, false, .19)
+	cells.generate_mipmaps()
+	weather_map = ImageTexture.create_from_image(cells)
+	RenderingServer.global_shader_parameter_set("cloud_cells", weather_map)
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		_clouds()
 	var we := WorldEnvironment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -13,14 +42,14 @@ func _ready() -> void:
 	sky_mat.set_shader_parameter("daylight", preload("res://assets/sky/daylight.hdr"))
 	env.sky.sky_material = sky_mat
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
-	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("abc7ef")
-	env.ambient_light_sky_contribution = .07
+	env.ambient_light_sky_contribution = .12
 	env.ambient_light_energy = .53
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = .799
+	env.tonemap_exposure = .783
 	env.tonemap_white = 6.
 	env.fog_enabled = true
 	env.fog_density = .00053
@@ -29,9 +58,9 @@ func _ready() -> void:
 	env.fog_sun_scatter = .081
 	env.fog_sky_affect = .0
 	env.ssao_enabled = true
-	env.ssao_radius = .64
+	env.ssao_radius = .55
 	env.ssao_power = 1.65
-	env.ssao_intensity = 2.45
+	env.ssao_intensity = 2.02
 	env.glow_enabled = true
 	env.glow_intensity = .31
 	env.glow_bloom = .012
@@ -52,7 +81,7 @@ func _ready() -> void:
 	key.directional_shadow_split_2 = .148
 	key.directional_shadow_split_3 = .394
 	key.directional_shadow_blend_splits = true
-	key.shadow_blur = 1.22
+	key.shadow_blur = 1.35
 	key.look_at(-Vector3(1., .608, 1.), Vector3.UP)
 
 
@@ -62,8 +91,7 @@ func quality(high: bool) -> void:
 	key.directional_shadow_max_distance = 90. if high else 66.
 
 
-# Sun directions match the two horizon maps. Keep changes to the sky discrete
-# so the engine can reuse its filtered reflection cube between weather changes.
+# Fixed presets use baked horizons. The day cycle traces its own sun path.
 const SUN := ["ffebd4", "ffad72", "99bdff", "ffcb86"]
 const ENERGY := [2.38, 2.06, .40, 1.22]
 const FILL := ["abc7ef", "c3a7c3", "8daaff", "edb584"]
@@ -98,6 +126,7 @@ func _dusk(dt: float):
 	# After the disc sinks, the cold night key grows into the moon's
 	# direction. Both sun and moon shadows have a matching distant map.
 	var moon := smoothstep(104., 156., dusk_time)
+	sun_dir = Vector3(1., slope, 1.).normalized()
 	key.look_at(-Vector3(1., lerpf(maxf(.015, slope), .608, moon), 1.), Vector3.UP)
 	key.light_color = Color(SUN[0]).lerp(Color(SUN[1]), gold).lerp(Color(SUN[2]), night)
 	key.light_energy = lerpf(ENERGY[0], ENERGY[1], gold) * (1. - .975 * sink) * (1. - moon)
@@ -111,8 +140,8 @@ func _dusk(dt: float):
 	for receiver in receivers:
 		receiver.sunlight(gold, night)
 	# Integrate the light and fog each rendered frame. Filter the sky's
-	# reflection map incrementally at most twice a second.
-	if dusk_time - sky_stamp >= .5 or dusk_time == DUSK_LENGTH:
+	# reflection map incrementally at most four times per second.
+	if sky_stamp < 0. or dusk_time - sky_stamp >= .25 or dusk_time == DUSK_LENGTH:
 		sky_stamp = dusk_time
 		sky_mat.set_shader_parameter("evening", Vector3(gold, night, slope))
 
@@ -125,7 +154,9 @@ func conditions(index: int, dt: float, riders: Array) -> void:
 	if changed:
 		climate = index
 		sky_mat.set_shader_parameter("climate", index)
-		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if index == 4 else Sky.PROCESS_MODE_QUALITY
+		sun_dir = Vector3(1., .162 if index == 1 else .608, 1.).normalized()
+		moon_dir = MOON.normalized()
+		lamp_needed = index > 0
 		receivers.clear()
 		for item in get_children():
 			if item.has_method("atmosphere"):
@@ -134,21 +165,84 @@ func conditions(index: int, dt: float, riders: Array) -> void:
 				receivers.append(item)
 		if index == 4:
 			begin_dusk()
+	var terrain = riders[0].sand if not riders.is_empty() else null
 	if index == 4:
 		_dusk(dt)
-		return
-	if changed:
-		key.look_at(-Vector3(1., .162 if index == 1 else .608, 1.), Vector3.UP)
-		key.light_color = Color(SUN[index])
-		key.light_energy = ENERGY[index]
-		env.ambient_light_color = Color(FILL[index])
-		env.ambient_light_energy = AMBIENT[index]
-		env.fog_light_color = Color(HAZE[index])
-		env.fog_density = DENSITY[index]
-		env.fog_light_energy = HAZE_ENERGY[index]
-		env.fog_sun_scatter = SCATTER[index]
+	elif index == CYCLE:
+		_cycle(terrain.clock if terrain else cycle_time + dt)
+	elif changed:
+		_fixed(index)
 	if index == 3:
 		storm_time += dt
 		var pulse := sin(.68 * storm_time + 1.7 * sin(.22 * storm_time))
 		env.fog_density = DENSITY[index] * (1. + .224 * pulse)
 		key.light_energy = ENERGY[index] * (1. - .17 * pulse)
+	_air(terrain)
+
+
+func _fixed(index: int):
+	key.look_at(-Vector3(1., .162 if index == 1 else .608, 1.), Vector3.UP)
+	key.light_color = Color(SUN[index])
+	key.light_energy = ENERGY[index]
+	env.ambient_light_color = Color(FILL[index])
+	env.ambient_light_energy = AMBIENT[index]
+	env.fog_light_color = Color(HAZE[index])
+	env.fog_density = DENSITY[index]
+	env.fog_light_energy = HAZE_ENERGY[index]
+	env.fog_sun_scatter = SCATTER[index]
+
+
+# Eight minutes of daylight and four of night. The accelerated clock is
+# attached to the desert, so weather pauses with play and survives a save.
+func _cycle(seconds: float):
+	cycle_time = fposmod(seconds, CYCLE_LENGTH)
+	var local := fposmod(cycle_time / CYCLE_LENGTH + .103, 1.)
+	var orbit := PI * (local * 1.5 if local < 2./3. else 1. + 3. * (local - 2./3.))
+	var east := -cos(orbit) * .70710678
+	var sweep := sin(orbit) * .31464265
+	sun_dir = Vector3(east + sweep, sin(orbit) * .89555, east - sweep).normalized()
+	moon_dir = -sun_dir
+	var altitude := sun_dir.y
+	var gold := 1. - smoothstep(.025, .395, altitude)
+	var night := 1. - smoothstep(-.25, -.016, altitude)
+	var visible := smoothstep(-.015, .115, altitude)
+	var moon := 1. - smoothstep(-.30, -.076, altitude)
+	# Switch hemispheres only with the direct light extinguished.
+	var ray := sun_dir if altitude >= -.022 else moon_dir
+	key.look_at(-ray, Vector3.UP)
+	key.light_color = Color(SUN[0]).lerp(Color(SUN[1]), gold).lerp(Color(SUN[2]), night)
+	key.light_energy = lerpf(2.27, ENERGY[1], gold) * visible + .455 * moon
+	env.ambient_light_color = Color(FILL[0]).lerp(Color(FILL[1]), gold).lerp(Color(FILL[2]), night)
+	env.ambient_light_energy = lerpf(lerpf(.50, .35, gold), .147, night)
+	env.fog_light_color = Color(HAZE[0]).lerp(Color(HAZE[1]), gold).lerp(Color(HAZE[2]), night)
+	env.fog_density = lerpf(lerpf(.00042, .00084, gold), .00067, night)
+	env.fog_light_energy = lerpf(lerpf(.58, .48, gold), .125, night)
+	env.fog_sun_scatter = lerpf(lerpf(.085, .23, gold), .031, night)
+	lamp_needed = altitude < .19
+	for receiver in receivers:
+		receiver.sunlight(gold, night)
+	sky_mat.set_shader_parameter("evening", Vector3(gold, night, altitude))
+
+
+func _air(terrain):
+	var drift := Vector2.ZERO
+	var threshold := .606
+	if terrain:
+		var flow: Vector4 = terrain.wind_frame
+		# Integrated travel remains continuous through a gust. Use a steady
+		# upper wind through a storm transition, unlike saltating grit.
+		var distance: float = terrain.clock * 9.1 + (flow.x - terrain.clock *
+			(13.8 if terrain.storm else 4.1)) * .82
+		drift = Vector2(-.357, .934) * distance + terrain.phase * 9.7
+		drift += Vector2(.934, .357) * (flow.y * 4.1 + 28. * sin(terrain.clock * .041))
+		threshold += .038 * sin(terrain.clock * .034 + .37 * terrain.phase.x)
+	var depth := .69 * smoothstep(.05, .36, key.basis.z.y)
+	if climate == 3:
+		depth = 0.
+	cloud_state = Vector4(drift.x, drift.y, threshold, depth)
+	if DisplayServer.get_name() == "headless":
+		return
+	RenderingServer.global_shader_parameter_set("air_mass", cloud_state)
+	RenderingServer.global_shader_parameter_set("key_ray", key.basis.z)
+	sky_mat.set_shader_parameter("solar", sun_dir)
+	sky_mat.set_shader_parameter("lunar", moon_dir)

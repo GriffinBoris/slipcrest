@@ -22,6 +22,15 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
+## Deep Sand in 0.11.0
+
+- **Dig, then cross the same line.** Try a full-throttle burnout on the MX. Watch sand roll back over the hard floor when you let go. The next tire can spin in the loose refill and then hit the firmer bed. The effect survives a save. Drier pockets throw a wider fan of dust. Deeper, damper sand holds together in clumps.
+- **Ride from morning to night.** Set **Weather → Day cycle** in the garage or pause menu. In 12 minutes the sun crosses the dunes, the lamps switch on and the moon gives way to sunrise. The clock follows the desert through saves. Both riders see the same moving cloud shadows.
+- **Inspect the machines.** Use **Workshop → Walk around** for the MX powertrain, tire markings, brake hardware and hoses. Check the half-shafts and suspension in motion on a four-wheeler.
+- **Watch a landing.** In Launch Valley, ride the first two jumps. Pause and open **Replay / Photo**. From the side, watch the rider prepare for the lip, extend for the landing and absorb the load. You can scrub back across a crash.
+
+This build reads tracks from 0.9 and 0.10. Older builds cannot read a desert after it has been saved with the new buried layer.
+
 ## Wind and Tread in 0.10.0
 
 - **Read the sand.** A loose bank catches light differently from a packed rut. Ride the same line twice to feel the firmer floor. Compare a slow pass on knobs with a paddle tire, then spin the rear wheel to smear the prints.
@@ -72,7 +81,7 @@ A finish earns credits. Spend them on the three display trophies under **Worksho
 
 Choose **Free ride** or **Freestyle** and try the six new **Drop zone** locations. Start on the lip of **Titan Bowl**, hit the five jumps at **Kite Ridge**, explore **Red Narrows**, or visit **Beacon Camp** at night. **Wall Run** and **Salt Flats** are open for practice. Tents, lights and flags are scenery. Tires follow the solid rock and sand under them.
 
-**Weather** is available in the garage and during a pause. Choose Day, Sunset, Night, Sandstorm or Dusk ride. Dusk ride goes from warm light to a starry sky in three minutes. Lights switch on automatically. Wind, dust and visibility change together in a storm.
+**Weather** is available in the garage and during a pause. Choose Day, Sunset, Night, Sandstorm, Dusk ride or Day cycle. Dusk ride goes from warm light to a starry sky in three minutes. Lights switch on automatically. Wind, dust and visibility change together in a storm.
 
 ## Tow rescue
 
@@ -156,7 +165,7 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 
 A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables controller pulses over uneven sand and on landing. Some keyboards limit the number of simultaneously held keys.
 
-The game saves rider settings, distance, speed, best airtime and rescue results in Godot’s `user://riders.cfg`. Free ride saves ruts, banks, compaction and your marked line when you pause or quit. Under `user://riders-tracks/`, the eight most recently saved deserts keep up to 32,768 modified patches each, about 16 ft across per patch. The oldest patches expire when the patch count or 192 MiB compressed archive limit is reached. Distant compressed patches stay unchanged until you ride back. Wind acts during play. The terrain stays still between sessions.
+The game saves rider settings, distance, speed, best airtime and rescue results in Godot’s `user://riders.cfg`. Free ride saves ruts, buried floors, banks, compaction, the desert clock and your marked line when you pause or quit. Under `user://riders-tracks/`, the eight most recently saved deserts keep up to 32,768 modified patches each, about 16 ft across per patch. The oldest patches expire when the patch count or 192 MiB compressed archive limit is reached. Distant compressed patches stay unchanged until you ride back. Wind acts during play. The terrain stays still between sessions.
 
 ## Work on the game
 

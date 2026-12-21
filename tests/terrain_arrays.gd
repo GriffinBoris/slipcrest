@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Run with graphics to verify both independent texture arrays, including the
+# Run with graphics to verify both views and all three texture arrays, including the
 # borrowed samples on seams and reuse of a layer after a full window's travel.
 const Game = preload("res://src/main.tscn")
 const Field = preload("res://src/field.gd")
@@ -22,6 +22,16 @@ func check(field: Field, pos: Vector2i, point: Vector2i, cut: float, compaction:
 		printerr("FAIL ", pos, " ", point, " cut ", h, " compaction ", d)
 
 
+func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
+	var sample := field.substrate.get_layer_data(Field.slot(pos)).get_pixelv(point)
+	var floor_depth := .185 if present else 0.
+	var pressure := .73 if present else 0.
+	checks += 1
+	if absf(sample.r - floor_depth) > .0002 or absf(sample.g - pressure) > .005:
+		failures += 1
+		printerr("FAIL substrate ", pos, " ", point, " ", sample)
+
+
 func run():
 	if DisplayServer.get_name() == "headless":
 		printerr("Run this test with a graphics device")
@@ -35,6 +45,8 @@ func run():
 	g.set_process(false)
 	var s = g.sand
 	s.add(Vector2i.ZERO, -.017, .67, false)
+	s.add(Vector2i(0, 26), -.185, .73, false)
+	s.add(Vector2i(0, 26), .083, 0., false)
 	s.add(Vector2i.LEFT, .06, 0., false)
 	for field in g.fields:
 		field.sync(Vector3.ZERO)
@@ -46,16 +58,21 @@ func run():
 		check(field, Vector2i.UP, Vector2i(0, 128), -.017, .67)
 		check(field, -Vector2i.ONE, Vector2i(128, 128), -.017, .67)
 		check(field, Vector2i.LEFT, Vector2i(127, 0), .06, 0.)
+		check_floor(field, Vector2i.ZERO, Vector2i(0, 26), true)
+		check_floor(field, Vector2i.LEFT, Vector2i(128, 26), true)
 	s.dirty.clear()
 	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	check(g.fields[0], Vector2i(Field.W, 0), Vector2i.ZERO, 0., 0.)
 	check(g.fields[1], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
+	check_floor(g.fields[0], Vector2i(Field.W, 0), Vector2i(0, 26), false)
+	check_floor(g.fields[1], Vector2i.ZERO, Vector2i(0, 26), true)
 	g.fields[0].sync(Vector3.ZERO)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	check(g.fields[0], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
+	check_floor(g.fields[0], Vector2i.ZERO, Vector2i(0, 26), true)
 	print("Terrain arrays: %d checks, %d failures" % [checks, failures])
 	g.free()
 	await create_timer(.3).timeout

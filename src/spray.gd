@@ -12,6 +12,7 @@ var grit_points := PackedVector3Array()
 var grit_velocity := PackedVector3Array()
 var grit_size := PackedFloat32Array()
 var grit_age := PackedFloat32Array()
+var clumps := PackedFloat32Array()
 var active := 0
 var emit_budget := 0.
 var revision := -1
@@ -24,6 +25,34 @@ var sideways := [0., 0., 0., 0.]
 var jet_fraction := 0.
 var hold := [0., 0.]
 var sand_budget := [0., 0.]
+
+
+# A broken clod and three small fragments share one ballistic path.
+# Each instance tumbles around its axis of travel. The short cluster is
+# much cheaper than scheduling physics for individual grains of dust.
+static var aggregate: ArrayMesh
+
+
+static func grit_cluster() -> ArrayMesh:
+	if aggregate:
+		return aggregate
+	var shape := SurfaceTool.new()
+	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var centers := [Vector3.ZERO, Vector3(1.58, .42, .74),
+		Vector3(-.80, 1.93, -.29), Vector3(-.65, -.62, -1.13)]
+	for i in centers.size():
+		var shell := SphereMesh.new()
+		shell.radius = [.0038, .00152, .00094, .00133][i]
+		shell.height = shell.radius * 1.67
+		shell.radial_segments = 6 if i == 0 else 4
+		shell.rings = 2 if i == 0 else 1
+		var pose := Basis(Vector3(.39, .86, .29).normalized(), .4 + i * 2.3)
+		shape.append_from(shell, 0, Transform3D(pose, centers[i] * .0049))
+	aggregate = shape.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/grit.gdshader")
+	aggregate.surface_set_material(0, mat)
+	return aggregate
 
 
 func _ready():
@@ -45,15 +74,8 @@ func _ready():
 	grit_velocity.resize(MAX_GRIT)
 	grit_size.resize(MAX_GRIT)
 	grit_age.resize(MAX_GRIT)
-	var grit := SphereMesh.new()
-	grit.radius = .0058
-	grit.height = .0105
-	grit.radial_segments = 5
-	grit.rings = 1
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/grit.gdshader")
-	grit.material = mat
-	grit_mesh.mesh = grit
+	clumps.resize(MAX_GRIT)
+	grit_mesh.mesh = grit_cluster()
 	var gravel := MultiMeshInstance3D.new()
 	gravel.multimesh = grit_mesh
 	gravel.custom_aabb = custom_aabb
@@ -200,15 +222,26 @@ func spray(m, dt: float, intensity: float, roost: float):
 		# Even a slow frame samples both parts of the fan.
 		var tip: float = thrust[i]
 		var scale_speed := rng.randf_range(.52, 1.22 + .23 * tip)
+		# A lug releases grit over part of its rotation. The body of
+		# the fan stays low, with faster particles clearing the bank.
+		if tip > 0. and m.digging:
+			var opening: float = .34 * tip * (1. - .46 * tire.moisture)
+			kick = kick.rotated(m.basis.x, opening * rng.randf_range(-1., 1.))
+			kick += m.basis.x * scatter * opening * 3.1
 		grit_velocity[active] = (
 			kick.limit_length(13.5) * scale_speed
 			+ m.basis.x * scatter * (.48 + .65 * roost)
 			+ Vector3.UP * rng.randf_range(-.21, .33)
 		)
+		# Wet fines cohere into larger, darker fragments. Preserve the
+		# launch moisture while the tire crosses another seam.
+		clumps[active] = tire.moisture
+		grit_velocity[active] *= 1. - .16 * clumps[active]
 		grit_age[active] = dt * (lag - 1.)
 		grit_size[active] = (
 			.49 + .28 * tip + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9 - .7 * tip)
 		)
+		grit_size[active] *= 1. + .61 * clumps[active]
 		active += 1
 	# A trailing fan stays visible through the top of its arc. Fade it
 	# earlier as the rider departs on a jump.
@@ -222,7 +255,8 @@ func spray(m, dt: float, intensity: float, roost: float):
 		var vel := grit_velocity[i]
 		var relative: Vector3 = vel - m.sand.air * m.sand.GRIT_WIND
 		var step := minf(dt, age)
-		var dv := (Vector3.DOWN * 9.81 - relative * (.12 * relative.length())) * step
+		var drag := (.12 - .056 * clumps[i]) * relative.length()
+		var dv := (Vector3.DOWN * 9.81 - relative * drag) * step
 		var p := grit_points[i] + (vel + .5 * dv) * step
 		vel += dv
 		if vel.y < .4 and p.y <= m.sand.height(p.x, p.z):
@@ -231,17 +265,21 @@ func spray(m, dt: float, intensity: float, roost: float):
 		grit_velocity[count] = vel
 		grit_size[count] = grit_size[i]
 		grit_age[count] = age
+		clumps[count] = clumps[i]
 		var size := grit_size[i] * (1. - smoothstep(lifetime - .21, lifetime, age))
 		var stretch := Basis.IDENTITY
 		if vel.length_squared() > .01:
 			var axis := Vector3.RIGHT if absf(vel.normalized().y) > .96 else Vector3.UP
 			stretch = Basis.looking_at(vel, axis)
 		# The elongated axis follows motion, a short exposure streak.
-		stretch.z *= 1. + .24 * vel.length()
+		var phase := fposmod(grit_size[i] * 3.17 + age * (1.3 + .84 * grit_size[i]), 1.)
+		stretch.z *= 1. + .14 * vel.length()
 		grit_mesh.set_instance_transform(count, Transform3D(stretch.scaled(Vector3.ONE * size), p))
-		grit_mesh.set_instance_color(
-			count, Color("eaba78").lerp(Color("855430"), minf(.91, .67 * grit_size[i]))
+		var hue := Color("eaba78").lerp(
+			Color("895c37"), minf(.94, .24 * grit_size[i] + .46 * clumps[i])
 		)
+		hue.a = phase
+		grit_mesh.set_instance_color(count, hue)
 		count += 1
 	active = count
 	grit_mesh.visible_instance_count = active
@@ -287,6 +325,7 @@ func scrape(slot: int, at: Vector3, velocity: Vector3, dt: float):
 			grit_points[active] = origin
 			grit_velocity[active] = kick * rng.randf_range(.41, 1.47) + Vector3.UP * rng.randf()
 			grit_age[active] = 0.
+			clumps[active] = 0.
 			grit_size[active] = rng.randf_range(.35, 1.23)
 			active += 1
 
@@ -324,7 +363,7 @@ func sync(m, dt: float):
 		# At speed the camera passes a released grain in a tenth of a
 		# second. Trade drifting dust for frequent, short granular jets.
 		var fast := smoothstep(8., 24., m.v.length()) * smoothstep(.05, .54, pickup)
-		var share := minf(.9, .65 * pickup + .63 * fast)
+		var share := minf(.9, .72 * pickup + .63 * fast)
 		pending += dt * (14. + intensity * 89. + roost * 29. + fast * 75.)
 		var count := int(pending)
 		pending -= count
@@ -336,6 +375,7 @@ func sync(m, dt: float):
 			var i := wheel(m, jet)
 			if contact[i] == null:
 				continue
+			var wet: float = m.wheels[i].moisture
 			var side := rng.randf_range(-1., 1.)
 			var vel := impulse(m, i, intensity, side * (.43 if jet else 1.))
 			if jet:
@@ -343,6 +383,9 @@ func sync(m, dt: float):
 				# The finest grains entrained by a moving tire retain some
 				# forward velocity, filling the space behind its contact.
 				vel += m.v * fast * rng.randf_range(.05, .26)
+				if m.digging:
+					vel = vel.rotated(m.basis.x, (.14 - .27 * (j + .5) / count) * pickup)
+					vel += m.basis.x * side * pickup * .88
 				vel.y += rng.randf_range(.52, 1.43)
 			else:
 				vel *= rng.randf_range(.61, 1.04)
@@ -355,7 +398,7 @@ func sync(m, dt: float):
 				vel,
 				dt * (lag - 1.),
 				rng.randf_range(.84, 1.18) - fast * .43 if jet else rng.randf_range(.89, 1.96),
-				intensity,
+				intensity * (1. - (.19 if jet else .79) * wet),
 				rng.randf(),
 				rng.randf(),
 				fast if jet else 1.71 - .83 * roost,
@@ -377,9 +420,9 @@ func sync(m, dt: float):
 		if puff[8]:
 			var arc := arc_point(puff)
 			var span: float = (
-				(.135 + .25 * puff[7] + (.82 + 1.56 * puff[7]) * age) * (.83 + .41 * puff[6])
+				(.182 + .23 * puff[7] + (1.17 + 1.27 * puff[7]) * age) * (.83 + .41 * puff[6])
 			)
-			var opacity := density * (.58 + .24 * float(puff[7])) * (1. - smoothstep(.28, 1., f))
+			var opacity := density * (.79 + .09 * float(puff[7])) * (1. - smoothstep(.28, 1., f))
 			if puff[1].y < age * 9.81 and arc.y < m.sand.height(arc.x, arc.z):
 				seeds[i] = null
 				multimesh.set_instance_custom_data(i, Color.TRANSPARENT)

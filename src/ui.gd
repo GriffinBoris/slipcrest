@@ -235,10 +235,12 @@ func menu(s: Vector2, paused: bool):
 		hint = (
 			"Dusk ride takes three minutes from sunset to full night."
 			if game.weather == 4
-			else "‹ ›   Day, sunset, night, sandstorm or a three-minute dusk ride"
+			else "Day cycle lasts 12 minutes. The sun and moon follow your desert clock."
+			if game.weather == 5
+			else "‹ ›   Day, sunset, night, sandstorm, dusk ride or day cycle"
 		)
 	elif list[game.cursor] == "Dune seed":
-		hint = "‹ ›   Adjust      Enter / A   New desert     •     Three recent deserts keep tracks"
+		hint = "‹ ›   Adjust      Enter / A   New desert     •     Eight recent deserts keep tracks"
 	elif list[game.cursor] == "Workshop":
 		hint = "Enter / A    Tune tires, pressure, power and suspension"
 	elif list[game.cursor] == "Tow rescue":

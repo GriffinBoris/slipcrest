@@ -145,6 +145,7 @@ class Tire:
 	var roost := Vector3.ZERO
 	var sink := 0.
 	var loose := 0.
+	var moisture := 0.
 	var lateral_slip := 0.
 	var plow := 0.
 	var grit := 0.
@@ -332,6 +333,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 		w.shear = 0.
 		w.sink = 0.
 		w.loose = 0.
+		w.moisture = 0.
 		w.plow = 0.
 		w.caught = 0.
 		w.lateral_slip = 0.
@@ -709,7 +711,12 @@ func step(
 			var pressure_side: float = cut * (.64 + .34 * w.loose + .52 * ridge)
 			w.caught = lerpf(w.caught, pressure_side, 1. - exp(-dt * (11. if cut > 0. else 7.)))
 			var old_sink: float = w.sink
-			w.loose = sand.looseness(center.x, center.z)
+			var layers := sand.strata(center.x, center.z)
+			w.loose = layers.x
+			w.moisture = layers.y
+			# Damp, undisturbed sand supports the tire on a shallower bed.
+			# Abrasive wheelspin disrupts the capillary bonds between grains.
+			var cohesion := layers.y * layers.z
 			var stress: float = maxf(0., (sag - gap - old_sink) / sag - approach * .073)
 			stress *= .21 / (w.width * contact_area) * sqrt(.33 / radius) * (load_per / 890.)
 			var spin_speed: float = absf(w.speed * radius - forward_speed)
@@ -720,6 +727,7 @@ func step(
 				floatation *= 1.16
 			var yield_depth: float = (.012 + .065 * w.loose) * sqrt(minf(2.5, stress))
 			yield_depth *= floatation + .38 * smoothstep(1., 12., spin_speed)
+			yield_depth *= 1. - .22 * cohesion
 			yield_depth += w.caught * (.032 + .058 * w.loose)
 			yield_depth += .063 * w.loose * smoothstep(2., 9., -approach)
 			yield_depth = minf(yield_depth, minf(radius * .39, maxf(0., sag - gap)))
@@ -765,6 +773,10 @@ func step(
 			var resistance := .035 + .049 * loose + .45 * plow + .034 * trench
 			resistance += loose * .048 * smoothstep(.42, 3., absf(side))
 			var side_grip := 1.29 - .31 * loose + .65 * plow
+			var bridge := cohesion * (1. - .74 * smoothstep(.7, 7., absf(slip) + absf(side)))
+			mu += .11 * bridge
+			bite += .14 * bridge
+			side_grip += .15 * bridge
 			var shear := 1.
 			# Paddles scoop more loose sand under power but scrub sideways.
 			# The round hardpack profile rolls easily and resists a drift.
@@ -792,7 +804,10 @@ func step(
 				var kneading := (
 					smoothstep(3., 18., absf(slip)) * (1. - smoothstep(.25, 1.8, magnitude))
 				)
-				var hole := smoothstep(.085, .23, depth) * smoothstep(.18, .68, loose)
+				# A developed sidewall can trap the axle even when the tread
+				# has dug through to a less yielding floor beneath it.
+				var wall_depth := smoothstep(.22, .54, depth)
+				var hole := smoothstep(.085, .23, depth) * maxf(wall_depth, smoothstep(.18, .68, loose))
 				excavation = maxf(excavation, kneading * hole / sqrt(contact_area))
 				mu *= 1. - .84 * buried
 				if (
@@ -905,6 +920,7 @@ func step(
 			w.compression = -sag
 			w.side_force = 0.
 			w.loose = 0.
+			w.moisture = 0.
 			w.strike = 0.
 		# Sand lodges between knobs and gets flung clear as the wheel spins.
 		# The body accumulates finer dust from work at each contact patch.

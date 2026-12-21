@@ -34,11 +34,28 @@ func discontinuity():
 	frames.clear()
 
 
-func snapshot() -> Array:
+# A detached pilot stores a world transform while a mounted pilot uses
+# chassis space. Record both in parent space so a rewind can cross release
+# and reattachment. The exact live transforms are kept separately on open.
+func snapshot(relative := true) -> Array:
 	var frame := []
 	for obj in nodes:
-		frame.append(obj.transform)
+		var pose: Transform3D = obj.transform
+		if relative and obj.top_level:
+			pose = obj.get_parent().global_transform.affine_inverse() * pose
+		frame.append(pose)
 	return frame
+
+
+func display_pose(a: int, b: int, blend: float):
+	# The traversal visits parents first, so detached nodes can reconstruct
+	# world space from the displayed parent without changing joint ownership.
+	for k in nodes.size():
+		var pose: Transform3D = frames[a][1][k]
+		pose = pose.interpolate_with(frames[b][1][k], blend)
+		if nodes[k].top_level:
+			pose = nodes[k].get_parent().global_transform * pose
+		nodes[k].transform = pose
 
 
 func record(game):
@@ -63,7 +80,7 @@ func open(game, id: int):
 		record(game)
 	pad = id
 	focus = 0
-	live = snapshot()
+	live = snapshot(false)
 	original.clear()
 	for cam in game.cameras:
 		original.append([cam.transform, cam.fov, cam.cull_mask])
@@ -177,9 +194,7 @@ func update(game, dt: float):
 		b -= 1
 	var a := maxi(0, b - 1)
 	var blend := inverse_lerp(frames[a][0], frames[b][0], cursor) if a != b else 0.
-	for k in nodes.size():
-		var pose: Transform3D = frames[a][1][k]
-		nodes[k].transform = pose.interpolate_with(frames[b][1][k], blend)
+	display_pose(a, b, blend)
 	var body: Node3D = nodes[index[focus]]
 	var center := body.position + Vector3.UP * .22
 	game.fields[0].sync(center)

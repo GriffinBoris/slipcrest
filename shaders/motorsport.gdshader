@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/clouds.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish: source_color;
@@ -8,6 +9,9 @@ uniform float gloss;
 uniform float lamp;
 uniform bool tire;
 uniform bool paint;
+uniform bool rubber;
+uniform bool relief;
+uniform bool fabric;
 uniform float buildup : hint_range(0.,1.) = 0.;
 // Wheel-local contact direction, loaded deflection and free sidewall width.
 // Hubs and body parts retain the zero default, including on a shared material.
@@ -39,34 +43,85 @@ void fragment(){
     float mineral=dot(weights,sample_grit);
     float fine=texture(grit,p.yz*6.1+vec2(3.21,1.96)*p.x).g;
     float cavity=clamp(COLOR.r,.12,1.);
-    float ground=tire ? .39+.5*smoothstep(.705,.899,length(pos.yz)) : 1.-smoothstep(.182,1.015,pos.y);
-    float sand=ground*(tire?.206:.091)*smoothstep(.054,.46,mineral+.25*fine);
-    float traps=1.-smoothstep(.882,.97,length(pos.yz));
+    float radius=length(pos.yz);
+    float ground=tire ? .39+.50*smoothstep(.705,.899,radius) : 1.-smoothstep(.182,1.015,pos.y);
+    float pockets=1.-smoothstep(.882,.97,radius);
+    // The scan has a narrow linear range. Preserve its mean through the mips
+    // and use the low-frequency sample to break up broad, dusty patches.
+    vec2 area=vec2(p.z+.74*p.x,p.y-.47*p.x);
+    float broad=texture(grit,area*.205).r;
+    float fines=clamp((fine-.118)*17.,-.84,.84);
+    float grit_mask=smoothstep(.106,.212,mineral*.56+broad*.44+.009*fines);
+    float sand=ground*(tire?.129:.066)*grit_mask;
     if(tire){
-        float grit_mask=smoothstep(.11,.41,mineral+.29*fine);
-        sand+=grit_mask*pickup*(.18+.69*traps+.14*(1.-cavity));
+        sand+=grit_mask*pickup*(.16+.79*pockets+.19*(1.-cavity));
     }
-    sand+=.053*(1.-cavity);
-    // Windborne fines collect on wheel arches, low sills and upward-facing
-    // panels. The grain pattern is in rest coordinates, so it rides the car.
+    // Packed fines lodge in recesses, with abrasion along the running edge.
+    sand+=.091*(1.-cavity);
     float band=tire ? ground : 1.-smoothstep(.18,1.68,pos.y);
-    float settled=.055+.39*band+.18*max(0.,axis.y)+.33*(1.-cavity);
-    if(tire)settled*=.29+.60*traps;
-    sand+=buildup*settled*smoothstep(.03,.36,mineral+.44*fine);
-    float clean=clamp(sand*(1.-lamp),0.,.79);
-    float speckle=.89+.28*fine+.18*mineral;
-    // Fine directional wear on die-cast cases and brushed metal.
-    vec2 lathe=vec2(pos.y*4.+pos.x,pos.z*75.+pos.y*16.);
-    float mill=texture(grit,lathe).g-.25;
-    float polish=metal*(1.-clean);
-    speckle+=.19*mill*polish;
-    vec3 surface=mix(finish.rgb*speckle,vec3(.289,.174,.083),clean);
-    ALBEDO=surface*(.31+.69*cavity);
-    METALLIC=metal*(1.-clean);
-    ROUGHNESS=clamp(1.-gloss+.16*(fine-.32)+.21*mill*polish+clean*.56,.14,.98);
-    SPECULAR=.37;
+    float settled=.07+.42*band+.16*max(0.,axis.y)+.4*(1.-cavity);
+    if(tire)settled*=.32+.66*pockets;
+    sand+=buildup*settled*(.21+.79*grit_mask);
+    // Windblown oxide streaks and wheel-blasted scuffs follow a panel,
+    // unlike world-projected noise that would slide as the vehicle moves.
+    vec2 streak_uv=vec2(pos.z*.129+pos.x*.164,pos.y*.77+.024*pos.z);
+    float streak=texture(grit,streak_uv).r;
+    float exposure=(1.-smoothstep(.29,1.8,pos.y))*(.49+.51*abs(axis.x));
+    float wear=paint ? .86 : tire ? .09 : .34;
+    float scuff=smoothstep(.147,.198,streak);
+    sand+=wear*(.038+.10*band+.167*exposure)*(.23+grit_mask+scuff*.32);
+    float dust=clamp(sand*(1.-lamp),0.,.82);
+    float fleck=clamp((mineral-.15)*12.,-.65,.65);
+    float speckle=1.+.112*fines+.14*fleck;
+    // Blade wear follows the casting's local coordinates as the part moves.
+    vec2 lathe=vec2(pos.y*1.7+pos.x,pos.z*13.+pos.y*1.4);
+    float mill=clamp((texture(grit,lathe).g-.118)*22.,-.87,.87);
+    float polish=metal*(1.-dust);
+    vec3 base=finish.rgb;
+    float rough=1.-gloss;
+    if(paint){
+        float nick=smoothstep(.173,.219,broad+.016*fleck)*scuff;
+        base=mix(base,vec3(.119,.109,.088),nick*(.08+.58*exposure));
+        rough+=.034+.121*scuff+.039*band;
+    }
+    if(rubber){
+        base=max(base,vec3(.024,.023,.023))*(.98+.16*fleck);
+        rough=.695+.072*pockets;
+    }else if(relief){
+        base=vec3(.218,.203,.18);
+        rough=.66;
+    }
+    if(fabric){
+        vec2 yarn=area*vec2(386.,365.);
+        float rate=max(fwidth(yarn.x),fwidth(yarn.y));
+        float weave=sin(yarn.x)*sin(yarn.y)*(1.-smoothstep(.39,2.7,rate));
+        base*=1.+.22*weave;
+        rough+=.11*weave;
+    }
+    // Wind-scoured clearcoat and directional tooling marks on metal. Retain
+    // a smooth highlight on the plastic and break it up on sanded hardware.
+    speckle+=.23*mill*polish;
+    vec3 clay=vec3(.335,.203,.101)*(1.+.22*fleck+.17*fines);
+    vec3 surface=mix(base*speckle,clay,dust);
+    ALBEDO=surface*(.4+.6*cavity);
+    METALLIC=metal*(1.-dust);
+    ROUGHNESS=clamp(rough+.069*fines+.074*fleck+.18*mill*polish+dust*.48,.16,.965);
+    SPECULAR=rubber ? .31 : .42;
     AO=cavity;
-    EMISSION=lamp*finish.rgb;
-    CLEARCOAT=(paint ? .58 : .025)*(1.-clean);
-    CLEARCOAT_ROUGHNESS=.26;
+    // A shallow height derivative avoids requiring authored tangents on each
+    // generated fastener. The map is filtered at grazing angles and at range.
+    float height=(fleck+.49*fines)*(.000043+(rubber?.00012:0.)+.00008*dust)
+                  +polish*mill*.000023;
+    vec3 du=dFdx(VERTEX), dv=dFdy(VERTEX);
+    vec3 u=cross(dv,NORMAL), v=cross(NORMAL,du);
+    float det=dot(du,u);
+    vec3 slope=sign(det)*(dFdx(height)*u+dFdy(height)*v)/max(abs(det),1e-8);
+    NORMAL=normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22)));
+    // Reflected ribbing behind the lens stays visible when the lights are on.
+    float pitch=(pos.x+pos.y*.3)*495.;
+    float lens=1.-(.18+.17*cos(pitch))*(1.-smoothstep(.67,3.,fwidth(pitch)));
+    EMISSION=lamp*finish.rgb*lens;
+    CLEARCOAT=(paint ? .41 : .018)*(1.-dust);
+    CLEARCOAT_ROUGHNESS=clamp(.23+.046*fleck+.47*dust,.16,.87);
+    ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

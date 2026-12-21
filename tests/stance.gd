@@ -1,0 +1,189 @@
+extends SceneTree
+# Rider contact and articulation in the shipped meshes at real steering limits.
+const Machine = preload("res://src/machine.gd")
+const Rig = preload("res://src/rig.gd")
+const Sand = preload("res://src/sand.gd")
+const Tumble = preload("res://src/tumble.gd")
+const Replay = preload("res://src/replay.gd")
+const DT := 1. / 120.
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(ok: bool, description: String):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", description)
+
+
+func run():
+	var sand := Sand.new()
+	for kind in 6:
+		test_rig(sand, kind)
+	test_flight()
+	print("Rider: %d checks, %d failures" % [checks, failures])
+	quit.call_deferred(1 if failures else 0)
+
+
+func test_rig(sand: Sand, kind: int):
+	var m := Machine.new(sand, kind)
+	m.spawn(Vector2(88., -57.), .55)
+	var r := Rig.new()
+	root.add_child(r)
+	r.setup(m, kind % 2 == 1)
+	var j := r.joints
+	var rest: Transform3D = j.Jacket.transform
+	var mount: Vector3 = j.SoleL.position
+	var stretch := 0.
+	var contact := 0.
+	var inner_arm := 1.
+	var travel := 0.
+	var would_repeat := true
+	var power := 0.
+	var brake := 0.
+	m.parked = false
+	for sign_x in [-1., 1.]:
+		for lean in [-1., 1.]:
+			for drive in [1., -1.]:
+				m.steer = .59 * sign_x
+				m.bar_input = sign_x
+				m.lean_input = lean
+				m.pitch_input = -.44 * lean
+				m.brake = maxf(0., -drive)
+				m.throttle = maxf(0., drive)
+				m.v = m.basis.z * 14.
+				m.spin = m.basis.y * sign_x * .6
+				for i in 15:
+					m.ride_time += DT * 4.
+					m.v += m.basis.z * drive * .28
+					r.sync()
+					var pose: Transform3D = j.Helmet.transform
+					r.sync()
+					would_repeat = would_repeat and pose == j.Helmet.transform
+					travel = maxf(travel, rest.origin.distance_to(j.Jacket.position))
+					for k in 2:
+						var side := "L" if k == 0 else "R"
+						for tag in ["Sleeve", "GloveSleeve", "Pants", "Boot"]:
+							var basis: Basis = j[tag + side].basis
+							stretch = maxf(stretch, absf(1. - basis.determinant()))
+						var palm: Vector3 = r.bar.transform * r.grip_targets[k]
+						var sole := mount if k == 0 else mount - 2. * mount.x * Vector3.RIGHT
+						if m.caged():
+							sole.x = r.cab_shift.x + (.113 if k == 0 else -.113)
+						var arm: Transform3D = j["GloveSleeve" + side].transform
+						var boot: Transform3D = j["Boot" + side].transform
+						var upper: Vector3 = j["Sleeve" + side].position - arm.origin
+						inner_arm = minf(inner_arm, arm.basis.z.dot(upper))
+						contact = maxf(contact, (arm * (Vector3.DOWN * .263)).distance_to(palm))
+						contact = maxf(contact, (boot * (Vector3.DOWN * .392)).distance_to(sole))
+						contact = maxf(contact, palm.distance_to(j["Grip" + side].position))
+						contact = maxf(contact, sole.distance_to(j["Sole" + side].position))
+				# A passenger braces through the torso in a fixed shell. A rider
+				# can translate the entire pelvis along the saddle.
+				var body: Vector3 = j.Helmet.position if m.caged() else j.Jacket.position
+				if drive > 0.:
+					power = body.z
+				else:
+					brake = body.z
+	var label := "vehicle %d " % kind
+	expect(
+		stretch < .0001 and inner_arm > .01,
+		label + "rigid limbs and outward-facing elbow armor through opposite locks"
+	)
+	expect(contact < .0001, label + "planted palms and soles under lean and steering")
+	expect(would_repeat, label + "repeated sync cannot advance an inertial response")
+	if m.caged():
+		expect(travel < .0001 and brake > power + .02, label + "body loads against the harness")
+	else:
+		expect(travel > .08 and power > brake + .1, label + "weight forward on gas and aft on brake")
+	m.spawn(Vector2.ZERO)
+	r.sync()
+	expect(j.Jacket.transform.is_equal_approx(rest), label + "replant after a reset")
+	r.free()
+
+
+func test_flight():
+	var sand := Sand.new()
+	var m := Machine.new(sand, Machine.MX)
+	m.spawn(Vector2.ZERO)
+	var r := Rig.new()
+	root.add_child(r)
+	r.setup(m, false)
+	var j := r.joints
+	var start: float = j.Jacket.position.y
+	var prepare := 0.
+	var high := start
+	var absorb := INF
+	var recovery := start
+	var last: Vector3 = j.Jacket.position
+	var leap := 0.
+	var float_h := 0.
+	for i in 605:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		sand.settle(DT)
+		if i % 2 != 1:
+			continue
+		r.sync()
+		var hip: Vector3 = j.Jacket.position
+		leap = maxf(leap, hip.distance_to(last))
+		last = hip
+		if m.grounded and m.launch_count == 0:
+			prepare = maxf(prepare, r.stance.prepare)
+		if m.air > .24 and m.v.y > -2.5:
+			float_h = maxf(float_h, hip.y)
+		if m.air > .34 and m.v.y < -3.:
+			high = maxf(high, hip.y)
+		if m.touchdown > .1:
+			absorb = minf(absorb, hip.y)
+		if m.launch_count > 0 and m.touchdown <= 0.:
+			recovery = maxf(recovery, hip.y)
+	print("  Ready %.2f, flight %.3f, reach %.3f, catch %.3f, settle %.3f, step %.3f" % [
+		prepare, float_h, high, absorb, recovery, leap
+	])
+	expect(m.launch_count == 1 and m.crash_count == 0, "first valley jump at full throttle")
+	expect(prepare > .25, "rider reads the face before leaving the ground")
+	expect(high > float_h + .01 and float_h > start + .045, "leg extension precedes contact")
+	expect(high - absorb > .06 and recovery > absorb + .018, "knees absorb and recover")
+	expect(leap < .045, "no hip snap within a sixtieth of a second")
+	r.sync()
+	var replay := Replay.new()
+	var game := {"rigs": [r], "sand": sand}
+	replay.record(game)
+	var hand: Vector3 = j.GripL.global_position
+	var head: Vector3 = j.Helmet.global_position
+	m._crash(m.v, m.spin)
+	r.sync()
+	var tumble := Tumble.new(r, m)
+	tumble.pose(r)
+	expect(
+		hand.distance_to(j.GripL.global_position) < .001
+		and head.distance_to(j.Helmet.global_position) < .001,
+		"tumble starts from the live hand and helmet positions"
+	)
+	for tick in 32:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		tumble.advance(DT)
+		sand.settle(DT)
+	r.sync()
+	tumble.pose(r)
+	var fallen: Vector3 = j.Helmet.global_position
+	replay.record(game)
+	replay.display_pose(0, 1, 0.)
+	expect(
+		r.pilot.top_level and head.distance_to(j.Helmet.global_position) < .001,
+		"rewind to riding while paused mid-crash"
+	)
+	m.spawn(Vector2.ZERO)
+	tumble.release(r)
+	expect(not r.pilot.top_level and j.Jacket.position.y == start, "reacquire the pilot")
+	replay.display_pose(0, 1, 1.)
+	expect(
+		not r.pilot.top_level and fallen.distance_to(j.Helmet.global_position) < .001,
+		"revisit a fall with the pilot reattached"
+	)
+	r.free()

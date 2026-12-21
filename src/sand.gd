@@ -13,9 +13,13 @@ const SPAN := TILE * PITCH
 const RESIDENT := 1024
 const MAX_TILES := 32768
 const MAX_COLD_BYTES := 192 * 1024 * 1024
-const BLOCK_BYTES := TILE * TILE * 5
+const LEGACY_BYTES := TILE * TILE * 5
+const BLOCK_BYTES := TILE * TILE * 9
 var resident_limit := RESIDENT
 var archived := {}
+# Untouched 0.9/0.10 cold patches can pass straight through an upgraded
+# save. They acquire the extra channels only when a wheel reopens them.
+var legacy_cold := {}
 var cold_bytes := 0
 var edits := 0
 const ZERO := 0.
@@ -31,8 +35,10 @@ const NEIGHBOURS := [
 	Vector2i(1, -1)
 ]
 var bed := {}
+var profiles := {}
 var avalanches := {}
 var grouped := false
+var busy := false
 var queue: Array[Vector2i] = []
 var cursor := 0
 var in_flight: Array[Parcel] = []
@@ -57,6 +63,11 @@ var tiles := {}
 # The signed volume and the amount of packed sand are independent. The
 # same groove can have a firm floor and a loose shoulder after a slide.
 var packing := {}
+# The buried interface survives a slide or a second tire covering the rut.
+# R holds the deepest covered floor below the original sheet in metres.
+# G is its compaction before burial. Both are half floats. Only surface
+# elevation carries volume, so re-exposing a buried layer cannot add mass.
+var substrate := {}
 var dirty := {}
 var touched := 0
 
@@ -91,6 +102,8 @@ class Parcel:
 	var spread := Vector2.ZERO
 	var update: float
 	var age := 0.
+	var moisture := 0.
+	var bounced := false
 
 
 # The wind visits one interleaved strip of a patch at a time, independent of
@@ -134,7 +147,7 @@ func _register_wind(key: Vector2i):
 	lanes.append(record)
 
 
-# Called once after restoring the two signed-height and packing dictionaries.
+# Rebuild the wind schedule for the active surface and its buried layers.
 # Expired fronts carry no outstanding mass. All grains are resident in tiles.
 func resume_wind():
 	lanes.clear()
@@ -216,14 +229,15 @@ func _strip(record: WindPatch, patches: int):
 			continue
 		var crust := pressure.get_pixel(i, j).r if value > 0. else compact.get_pixel(x, y).r
 		var flux := delta * rate * (1. - .77 * crust)
-		layer.set_pixel(i, j, Color(value - flux, 0., 0.))
-		peer.set_pixel(x, y, Color(other + flux, 0., 0.))
-		var p := compact if flux > 0. else pressure
-		var a := x if flux > 0. else i
-		var b := y if flux > 0. else j
-		var density := p.get_pixel(a, b).r
-		if density > 0.:
-			p.set_pixel(a, b, Color(density * exp(-32. * absf(flux)), 0., 0.))
+		var a := key * TILE + Vector2i(i, j)
+		var b := a + Vector2i(sign_d * dx, sign_d * dz)
+		# Moist grain bridges resist wind entrainment. Burial by blowing
+		# sand follows the same layer bookkeeping as wheel-thrown fill.
+		var cut := maxf(value, other)
+		if cut < -.019:
+			flux *= 1. - .89 * _bond(a if value > other else b, cut)
+		add(a, -flux, 0., false)
+		add(b, flux, 0., false)
 		moved += absf(flux)
 	if moved > 0.:
 		dirty[key] = true
@@ -252,8 +266,8 @@ func _release(pos: Vector3, width: float, loose: float, stress: float, shear: fl
 	slide.direction = downhill.normalized()
 	slide.width = clampf(.17 + width, .26, .54)
 	slide.strength = strength
-	slide.duration = .65 + strength * 1.16
-	slide.speed = .67 + strength * .77
+	slide.duration = .63 + strength * 1.96
+	slide.speed = .67 + strength * .89
 	slide.last = clock
 	slides.append(slide)
 	release_time = clock + .028
@@ -298,15 +312,28 @@ func _flow(slide: Slough, dt: float) -> bool:
 		var steepness := grade.length()
 		if steepness < .285:
 			return false
-		slide.direction = slide.direction.lerp(grade.normalized(), .34).normalized()
-		slide.speed = clampf(slide.speed + (steepness - .41) * 4.9 * dt, .68, 2.6)
+		# The broader seed slope supplies energy, while an existing rut
+		# or raised bank can divert the flow along its local gradient.
+		var local := normal(pos.x, pos.y)
+		var fall := grade.lerp(Vector2(local.x, local.z) / local.y, .27)
+		slide.direction = slide.direction.lerp(fall.normalized(), .34).normalized()
+		var mobility := strata(pos.x, pos.y)
+		var friction := .387 + .091 * (1. - mobility.x) + .21 * mobility.y
+		slide.speed = clampf(slide.speed + (steepness - friction) * 5.1 * dt, .0, 3.1)
+		if slide.speed < .24:
+			return false
+		# Faster dry slides entrain grains on both margins of the fan.
+		slide.width = minf(1.54, slide.width + dt * slide.speed * (.064 + .16 * mobility.x))
 	var next := pos + slide.direction * slide.speed * dt
-	var normal := Vector2(-slide.direction.y, slide.direction.x)
+	var across := Vector2(-slide.direction.y, slide.direction.x)
 	var fade := 1. - smoothstep(slide.duration * .58, slide.duration, slide.age)
-	var half := clampi(roundi(slide.width * .5 / PITCH), 3, 8)
+	var half := clampi(roundi(slide.width * .5 / PITCH), 3, 20)
 	var transferred := 0.
 	for i in range(-half, half + 1):
-		var edge := normal * float(i)
+		# A curved leading edge advances through the centre first. The
+		# trailing shoulders draw a fan instead of a long straight furrow.
+		var trail := minf(.24, slide.width * .21) * pow(float(i) / half, 2.)
+		var edge := across * float(i) - slide.direction * (0. if slide.undercut else trail / PITCH)
 		var a := Vector2i((pos / PITCH + edge).round())
 		var b := Vector2i((next / PITCH + edge).round())
 		if a == b:
@@ -317,7 +344,8 @@ func _flow(slide: Slough, dt: float) -> bool:
 		if head <= .0005:
 			continue
 		var cover := 1. - smoothstep(.39, 1.1, absf(float(i) / half))
-		var skin := .0085 * slide.strength * fade * cover * (1. - _packed(a.x, a.y))
+		var skin := (.0085 if slide.undercut else .014) * slide.strength * fade * cover
+		skin *= (1. - _packed(a.x, a.y)) * (1. - .85 * _bond(a, source))
 		var amount := minf(maxf(0., source + skin), minf(.67 * head, .034 * fade * cover))
 		if slide.undercut:
 			# Sheared grains can slip down a pit wall below the old
@@ -355,15 +383,19 @@ func reseed(seed_value: int):
 	blown = 0.
 	tiles.clear()
 	archived.clear()
+	legacy_cold.clear()
 	cold_bytes = 0
 	edits = 0
 	resume_wind()
 	packing.clear()
+	substrate.clear()
 	bed.clear()
+	profiles.clear()
 	dirty.clear()
 	in_flight.clear()
 	avalanches.clear()
 	grouped = false
+	busy = false
 	queue.clear()
 	cursor = 0
 	touched = 0
@@ -661,11 +693,88 @@ func drift(x: float, z: float) -> float:
 	return result
 
 
-func looseness(x: float, z: float) -> float:
-	var bank := smoothstep(.004, .066, offset(x, z))
+func _fresh(x: float, z: float) -> float:
 	var zone := drift(x, z)
-	var fresh := lerpf(sheet(x, z).y, .995 if zone > 0. else .08, .69 * absf(zone))
-	return lerpf(fresh * (1. - .82 * packed(x, z)), 1., bank)
+	return lerpf(sheet(x, z).y, .995 if zone > 0. else .08, .69 * absf(zone))
+
+
+# A thin dry sheet rests on denser wind-packed strata. A second, longer
+# wavelength field sets the moisture available in a deep cut. Both fields
+# meet across the 16 km seam and follow the shader's world-space phase.
+# X is cap thickness in metres. Y is the relative moisture at depth.
+func profile(x: float, z: float, fresh: float) -> Vector2:
+	var u := (x + phase.x) * (TAU / PERIOD)
+	var v := (z + phase.y) * (TAU / PERIOD)
+	var seam := sin(243. * u + 119. * v + 1.47 * sin(58. * v - 77. * u))
+	var basin := cos(51. * u - 108. * v + 1.61 * seam)
+	var damp := (.16 + .78 * smoothstep(-.68, .93, basin)) * (1. - playa(x, z))
+	return Vector2(.054 + .16 * fresh + .034 * seam, damp)
+
+
+# Only exposed deep faces need a cached soil profile for the bank
+# solver. A damp, consolidated donor resists both shear and wind.
+func _bond(cell: Vector2i, cut: float) -> float:
+	if cut >= -.019:
+		return 0.
+	var layer: Vector2 = profiles.get(cell, Vector2.ZERO)
+	if layer.x == 0.:
+		if profiles.size() >= 16384:
+			profiles.clear()
+		var x := cell.x * PITCH
+		var z := cell.y * PITCH
+		layer = profile(x, z, _fresh(x, z))
+		profiles[cell] = layer
+	var firm := smoothstep(.50 * layer.x, 1.53 * layer.x, -cut)
+	if firm <= .0:
+		return .0
+	var cover := smoothstep(.012, .079, cut + _floor_at(cell.x, cell.y))
+	var wet := layer.y * (.06 + .94 * smoothstep(.72 * layer.x, layer.x + .30, -cut))
+	return firm * (1. - cover) * (.23 + .77 * wet)
+
+
+func _floor_at(i: int, j: int) -> float:
+	var k := Vector2i(i >> 7, j >> 7)
+	var floor_map: Image = substrate.get(k)
+	if not floor_map and archived.has(k):
+		_unpack(k)
+		floor_map = substrate[k]
+	return floor_map.get_pixel(i & 127, j & 127).r if floor_map else 0.
+
+
+func buried_floor(x: float, z: float) -> float:
+	var u := x / PITCH
+	var v := z / PITCH
+	var i := floori(u)
+	var j := floori(v)
+	return lerpf(
+		lerpf(_floor_at(i, j), _floor_at(i + 1, j), u - i),
+		lerpf(_floor_at(i, j + 1), _floor_at(i + 1, j + 1), u - i),
+		v - j
+	)
+
+
+# X is available loose sand, Y is effective moisture and Z is the exposed
+# consolidated fraction. A partially refilled trench can be soft under the
+# tire even when it lies well below the original bed. All three quantities
+# are normalized indices. No moving water or separate mass enters the grid.
+func strata(x: float, z: float) -> Vector3:
+	var cut := offset(x, z)
+	var fresh := _fresh(x, z)
+	var layer := profile(x, z, fresh)
+	var cover := smoothstep(.012, .079, cut + buried_floor(x, z))
+	var firm := smoothstep(.50 * layer.x, 1.53 * layer.x, -cut) * (1. - cover)
+	var wet := layer.y * (.06 + .94 * smoothstep(.72 * layer.x, layer.x + .30, -cut))
+	wet *= 1. - .76 * cover
+	var loose := fresh * (1. - .38 * firm) * (1. - .15 * wet * firm)
+	# Loads can consolidate the refill too. The buried floor is excluded
+	# from the active pressure image until a wheel reaches it again.
+	var compact := packed(x, z)
+	loose = lerpf(loose, 1., cover) * (1. - .82 * compact)
+	return Vector3(loose, wet, firm)
+
+
+func looseness(x: float, z: float) -> float:
+	return strata(x, z).x
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -677,19 +786,30 @@ func normal(x: float, z: float) -> Vector3:
 	)
 
 
+func patch_bytes(key: Vector2i) -> int:
+	return LEGACY_BYTES if legacy_cold.has(key) else BLOCK_BYTES
+
+
 func encoded_patch(key: Vector2i) -> PackedByteArray:
 	if archived.has(key):
 		return archived[key]
 	var raw: PackedByteArray = tiles[key].get_data()
 	raw.append_array(packing[key].get_data())
+	raw.append_array(substrate[key].get_data())
 	return raw.compress(FileAccess.COMPRESSION_ZSTD)
 
 
 static func images(raw: PackedByteArray) -> Array[Image]:
 	var split := TILE * TILE * 4
+	var below := (
+		Image.create(TILE, TILE, false, Image.FORMAT_RGH)
+		if raw.size() == LEGACY_BYTES
+		else Image.create_from_data(TILE, TILE, false, Image.FORMAT_RGH, raw.slice(LEGACY_BYTES))
+	)
 	return [
 		Image.create_from_data(TILE, TILE, false, Image.FORMAT_RF, raw.slice(0, split)),
-		Image.create_from_data(TILE, TILE, false, Image.FORMAT_R8, raw.slice(split))
+		Image.create_from_data(TILE, TILE, false, Image.FORMAT_R8, raw.slice(split, LEGACY_BYTES)),
+		below
 	]
 
 
@@ -697,9 +817,9 @@ static func images(raw: PackedByteArray) -> Array[Image]:
 # changing which part of the shared sandbox is resident in the solver.
 func read_patch(key: Vector2i) -> Array[Image]:
 	if tiles.has(key):
-		return [tiles[key], packing[key]]
+		return [tiles[key], packing[key], substrate[key]]
 	if archived.has(key):
-		return images(archived[key].decompress(BLOCK_BYTES, FileAccess.COMPRESSION_ZSTD))
+		return images(archived[key].decompress(patch_bytes(key), FileAccess.COMPRESSION_ZSTD))
 	return []
 
 
@@ -717,6 +837,7 @@ func _make_room():
 	records.erase(first)
 	tiles.erase(first)
 	packing.erase(first)
+	substrate.erase(first)
 	while cold_bytes > MAX_COLD_BYTES or tiles.size() + archived.size() >= MAX_TILES:
 		var oldest: Vector2i
 		for key in archived:
@@ -724,6 +845,7 @@ func _make_room():
 			break
 		cold_bytes -= archived[oldest].size()
 		archived.erase(oldest)
+		legacy_cold.erase(oldest)
 		dirty[oldest] = true
 
 
@@ -731,9 +853,11 @@ func _unpack(key: Vector2i) -> Image:
 	var pair := read_patch(key)
 	cold_bytes -= archived[key].size()
 	archived.erase(key)
+	legacy_cold.erase(key)
 	_make_room()
 	tiles[key] = pair[0]
 	packing[key] = pair[1]
+	substrate[key] = pair[2]
 	_register_wind(key)
 	return pair[0]
 
@@ -752,6 +876,7 @@ func get_tile(key: Vector2i) -> Image:
 	tiles[key] = im
 	_register_wind(key)
 	packing[key] = Image.create(TILE, TILE, false, Image.FORMAT_R8)
+	substrate[key] = Image.create(TILE, TILE, false, Image.FORMAT_RGH)
 	return im
 
 
@@ -776,7 +901,13 @@ func wake(key: Vector2i):
 	# Each relaxation visit covers a 3 by 3 neighbourhood. Under a
 	# heavy load share a visit between neighbouring cells. All heights,
 	# density samples and volume transfers remain at full resolution.
-	if grouped:
+	if busy:
+		# At extreme loads (e.g. two trucks downhill), adjoining
+		# 3x3 passes cover the grid without overlap. Stagger the rows
+		# so neighbouring tracks do not share a straight grid seam.
+		key.y += 1 - posmod(key.y + 1, 3)
+		key.x += 1 - posmod(key.x + 1 + hash(key.y), 3)
+	elif grouped:
 		key = Vector2i((key.x >> 1) << 1, (key.y >> 1) << 1)
 	if avalanches.has(key):
 		return
@@ -789,18 +920,31 @@ func wake(key: Vector2i):
 func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 	if absf(amount) < .000000001:
 		return
-	var tile := get_tile(Vector2i(key.x >> 7, key.y >> 7))
+	var patch := Vector2i(key.x >> 7, key.y >> 7)
+	var tile := get_tile(patch)
 	var x := key.x & 127
 	var y := key.y & 127
-	var value := tile.get_pixel(x, y).r + amount
+	var previous := tile.get_pixel(x, y).r
+	var value := previous + amount
 	tile.set_pixel(x, y, Color(value, 0, 0))
-	if pressure > 0. or amount > .00025:
-		var layer: Image = packing[Vector2i(key.x >> 7, key.y >> 7)]
+	if pressure > 0. or amount > .00025 or value < -.006:
+		var layer: Image = packing[patch]
 		var density := layer.get_pixel(x, y).r
-		# Rolling pressure packs the floor. Arriving loose grains bury it.
+		if previous < -.006 or value < -.006:
+			var below: Image = substrate[patch]
+			var floor_data := below.get_pixel(x, y)
+			if amount > 0. and -previous >= floor_data.r - .0005:
+				# First arrival of loose cover traps the consolidated surface.
+				below.set_pixel(x, y, Color(-previous, density, 0.))
+			elif amount < 0. and floor_data.r > 0.:
+				# Crossing the buried interface restores the pressure of the
+				# old bed. Another cut below it exposes fresh native sand.
+				var cover := value + floor_data.r
+				if cover <= .012 and previous + floor_data.r > -.0005:
+					density = maxf(density, floor_data.g * (1. - smoothstep(.0, .012, cover)))
 		if pressure > 0.:
 			density += (1. - density) * minf(.81, pressure)
-		elif density > 0.:
+		elif amount > 0. and density > 0.:
 			density *= maxf(0., 1. - amount * 26.)
 		layer.set_pixel(x, y, Color(density, 0., 0.))
 	if enqueue and absf(value) > (.021 if grouped else .012):
@@ -838,7 +982,7 @@ func fly():
 			var p := packet.pos
 			var v := packet.velocity
 			var relative := v - air * GRIT_WIND
-			var drag := relative * (.12 * relative.length())
+			var drag := relative * ((.12 - .049 * packet.moisture) * relative.length())
 			var dv := (Vector3.DOWN * 9.81 - drag) * t
 			var q := p + (v + .5 * dv) * t
 			packet.age += t
@@ -852,13 +996,35 @@ func fly():
 				# A rotating patch releases a fan of grains. Spread its landing
 				# across the direction of throw instead of stamping a single mound.
 				var at := Vector2(hit.x, hit.z) / PITCH
+				var landed := packet.amount
+				var skipped := false
+				# A fast glancing impact skips some of the dry grains along
+				# the surface. Only the retained share can fly on. Wet clumps
+				# adhere and settle close to the point of impact.
+				if not packet.bounced and packet.age < 1.85 and v.length_squared() > 14.:
+					var n := normal(hit.x, hit.z)
+					var tangent := v.slide(n)
+					var approach := maxf(.0, -v.dot(n))
+					var skip := .27 * smoothstep(1.8, 6.5, tangent.length()) * (1. - packet.moisture)
+					if skip > .02 and approach > .35:
+						skipped = true
+						packet.amount *= skip
+						landed -= packet.amount
+						packet.bounced = true
+						packet.pos = Vector3(hit.x, height(hit.x, hit.z) + .018, hit.z)
+						packet.velocity = tangent * .52 + n * minf(1.4, .25 + approach * .21)
+						packet.update = clock
+						packet.spread *= .46
 				if packet.spread.is_zero_approx():
-					pour(at, packet.amount)
+					pour(at, landed)
 				else:
-					pour(at, packet.amount * .42)
-					pour(at + packet.spread, packet.amount * .29)
-					pour(at - packet.spread, packet.amount * .29)
-				tossed -= packet.amount
+					pour(at, landed * .42)
+					pour(at + packet.spread, landed * .29)
+					pour(at - packet.spread, landed * .29)
+				tossed -= landed
+				if skipped:
+					in_flight[alive] = packet
+					alive += 1
 				continue
 			packet.pos = q
 			packet.velocity = v + dv
@@ -896,7 +1062,8 @@ func settle(dt: float, budget := 88):
 		fly()
 	var pending := avalanches.size()
 	grouped = pending > (480 if grouped else 1280)
-	budget += mini(61, pending / 14)
+	busy = pending > (8200 if busy else 18000)
+	budget += mini(61, pending / 14) + mini(58, maxi(0, pending - 18500) / 180)
 	# Avoid repeatedly reactivating a large slope for sub-centimetre
 	# movement while both riders are cutting fresh tracks at speed.
 	var wake_limit := .0016 + .0074 * smoothstep(1000., 6500., pending)
@@ -934,10 +1101,12 @@ func settle(dt: float, budget := 88):
 			# first. Read the donor only after finding an unstable pair.
 			var donor := k if diff > 0. else n
 			var compact := _packed(donor.x, donor.y)
-			excess -= .0042 * compact
+			var bond := _bond(donor, offset0 if diff > 0. else offset1)
+			excess -= .0042 * compact + .010 * bond
 			if excess < wake_limit:
 				continue
-			var flux := signf(diff) * (excess * .415 + .0007) * (1. - .32 * compact)
+			var strength := (1. - .32 * compact) * (1. - .49 * bond)
+			var flux := signf(diff) * (excess * .415 + .0007) * strength
 			add(k, -flux, 0., false)
 			add(n, flux, 0., false)
 			wake(k)
@@ -1021,6 +1190,10 @@ func imprint(
 	# full slip the amount removed still depends on load and footprint.
 	blade += loaded * (spin * lerpf(.036, .021, auger) + travel * .013) * (.6 + .63 * loose)
 	blade += travel * (.051 * caught + .029 * slide * transverse) * (.42 + loose)
+	# Sample the uncut sheet under the patch once, then account for the
+	# exposed depth of each lug separately. Rapid shear weakens a wet crust.
+	var soils := profile(pos.x, pos.z, _fresh(pos.x, pos.z))
+	var damp := 0.
 	var press := travel * minf(1.6, stress) * (.55 - .31 * scoop)
 	# Match the 27 staggered blocks, 13 scoops, 39 close blocks or three
 	# steering ribs on the meshes. Sub-cell blocks blend into a slick band.
@@ -1058,12 +1231,22 @@ func imprint(
 					var stagger := clampf(track * 3., -1., 1.) * 1.32 - absf(track) * 1.34
 					lug += imprint_strength * (.49 if tread_type == 0 else .24) * cos(arc + stagger)
 			var used := maxf(0., -pixel(x, z))
-			var amount := blade * stress * profile * lug / (1. + used * (7. - scoop * 5.2))
+			var resistance := 1. + used * (7. - scoop * 5.2)
+			var wet := soils.y * .06
+			if used > soils.x * .50:
+				var cover := smoothstep(.012, .079, _floor_at(x, z) - used)
+				var firm := smoothstep(.50 * soils.x, 1.53 * soils.x, used) * (1. - cover)
+				wet += .94 * soils.y * smoothstep(.72 * soils.x, soils.x + .30, used)
+				wet *= 1. - .76 * cover
+				resistance += firm * (.31 + .78 * wet) * (1. - .68 * scoop)
+			var amount := blade * stress * profile * lug / resistance
+			damp += wet * amount
 			add(Vector2i(x, z), -amount, press * profile * (.32 + .68 * lug))
 			removed += amount
 			balance += amount * side
 	if removed < .0000001:
 		return Vector3.ZERO
+	damp /= removed
 	var churn := maxf(scoop, (.12 + .38 * loose) * smoothstep(.63, 4.2, absf(shear)))
 	churn = maxf(churn, maxf(.8 * slide, plunge))
 	# A driven lug scoops a fraction of the berm into the air. Locked
@@ -1131,6 +1314,11 @@ func imprint(
 			var fling := clampf((absf(omega) * radius - absf(shear)) * .077, 0., 1.)
 			kick.y += (1.48 * fling + .75 * slide) * (.53 + .62 * loose)
 			packet.spread = across * (.68 + .66 * loose + slide) + axis * length * .36
+		# Damp aggregates release in a tighter fan. Their lower drag per
+		# unit volume is applied in flight. Loose dry grains spread more.
+		packet.moisture = damp
+		kick *= 1. - .081 * damp
+		packet.spread *= 1. - .52 * damp
 		packet.velocity = kick
 		packet.pos = Vector3(pos.x, surface + .046, pos.z)
 		packet.amount = eject

@@ -6,6 +6,8 @@ const PILOT = preload("res://assets/rides/pilot.glb")
 const SPORT = preload("res://assets/rides/motorsport.glb")
 const HEAVY = preload("res://assets/rides/heavy.glb")
 const DRIVE = preload("res://assets/rides/running_gear.glb")
+const DETAIL = preload("res://assets/rides/hardware.glb")
+const DETAILS := ["MxPower", "AtvKit", "RailKit", "TwinKit", "TurboKit", "TruckKit"]
 const KIT = preload("res://assets/rides/equipment.glb")
 const SAND = preload("res://assets/sand/grain.jpg")
 var frame: Node3D
@@ -17,11 +19,11 @@ var forks := []
 var joints := {}
 var grip_targets := []
 var pistons := []
-var accents := []
 var vehicle: Machine
 var showroom := false
 var grip_error := 0.
 var peg_error := 0.
+var stance := preload("res://src/rider_stance.gd").new()
 
 # Each part is stored once in the GLB. Per-rig instances share the imported mesh
 # and a finish, but wheel rotation and the position of every joint are local.
@@ -34,7 +36,7 @@ var casings := []
 var calipers: Array[Node3D] = []
 var chain: Array[Node3D] = []
 var chain_wrap: Node3D
-var fabrics: Array[ShaderMaterial] = []
+var outfit := {}
 
 # Stock uses the authored finish, then Ember, Glacier, Volt, Graphite.
 const PAINTS := [
@@ -68,7 +70,11 @@ func part_from(kit: Node, label: String, mount: Node3D, wheel := false) -> Node3
 		if not finishes.has(key):
 			var coat := ShaderMaterial.new()
 			coat.shader = preload("res://shaders/motorsport.gdshader")
-			coat.set_shader_parameter("finish", source.albedo_color)
+			var tint := source.albedo_color
+			if tag == "copper":
+				# Aged exhaust tubing retains a warmer, duller oxide layer.
+				tint = tint.lerp(Color("8d8475"), .64)
+			coat.set_shader_parameter("finish", tint)
 			coat.set_shader_parameter("grit", SAND)
 			coat.set_shader_parameter("metal", source.metallic)
 			coat.set_shader_parameter("gloss", 1. - source.roughness)
@@ -76,9 +82,12 @@ func part_from(kit: Node, label: String, mount: Node3D, wheel := false) -> Node3
 				"lamp", source.emission_energy_multiplier if source.emission_enabled else 0.
 			)
 			coat.set_shader_parameter("tire", wheel)
+			coat.set_shader_parameter("rubber", tag in ["rubber", "rib"] and wheel)
+			coat.set_shader_parameter("relief", tag == "woven" and wheel)
+			coat.set_shader_parameter("fabric", not wheel and tag in ["woven", "canvas"])
 			var body: bool = tag == BODY_TAG[vehicle.kind] and not dash
 			coat.set_shader_parameter(
-				"paint", body or tag in ["cowl", "amber", "lagoon", "ink", "cherry"]
+				"paint", body or tag in ["cowl", "ceramic", "amber", "lagoon", "ink", "cherry"]
 			)
 			if key == "led":
 				coat.set_shader_parameter("lamp", .36)
@@ -94,6 +103,7 @@ func part_from(kit: Node, label: String, mount: Node3D, wheel := false) -> Node3
 func setup(m: Machine, second: bool) -> void:
 	vehicle = m
 	var kit := SPORT.instantiate()
+	var details := DETAIL.instantiate()
 	var rail := m.kind == Machine.RAIL
 	var twin := m.kind == Machine.TWIN
 	var modular := m.caged() or twin
@@ -135,26 +145,9 @@ func setup(m: Machine, second: bool) -> void:
 		if not part is MeshInstance3D:
 			continue
 		for k in part.mesh.get_surface_count():
-			var res = part.mesh.surface_get_material(k)
-			if (
-				res.resource_name in ["team", "weave", "milk"]
-				and not part.name in ["Helmet", "GripL", "GripR"]
-			):
-				var cloth := ShaderMaterial.new()
-				cloth.shader = preload("res://shaders/cloth.gdshader")
-				var colour: Color = res.albedo_color
-				if res.resource_name == "team":
-					colour = Color("0788bf" if second else "e6360d")
-				cloth.set_shader_parameter("tint", colour)
-				cloth.set_shader_parameter("wear", SAND)
-				fabrics.append(cloth)
-				cloth.set_shader_parameter("trousers", part.name.begins_with("Pants"))
-				part.set_surface_override_material(k, cloth)
-			elif res.resource_name in ["team", "stripe", "lemon"]:
-				var mat = res.duplicate()
-				part.set_surface_override_material(k, mat)
-				accents.append([mat, res.resource_name])
-	_paint_rider(second)
+			var surface := _rider_material(part.name, part.mesh.surface_get_material(k), second)
+			part.set_surface_override_material(k, surface)
+	part_from(details, DETAILS[m.kind], frame)
 	var heavy := HEAVY.instantiate()
 	if modular:
 		if rail or twin:
@@ -171,6 +164,9 @@ func setup(m: Machine, second: bool) -> void:
 			spare.position = Vector3(0., 1.256, -1.674)
 			spare.basis = Basis(Vector3.RIGHT, .125) * Basis(Vector3.BACK, PI * .5)
 			var rear: Machine.Tire = m.wheels.back()
+			part_from(details, "CasingStamp", spare, true).scale = Vector3(
+				rear.width, rear.radius, rear.radius
+			)
 			for name_part in ["Balloon", ["Trail", "Scoop", "Hardpack"][m.tire], "BeadHub"]:
 				var wheel := part_from(kit, name_part, spare, true)
 				wheel.scale = Vector3(rear.width, rear.radius, rear.radius)
@@ -195,6 +191,7 @@ func setup(m: Machine, second: bool) -> void:
 		var lamps := part_from(heavy, "QuadLamps" if m.quad else "MxLamps", frame)
 		if not m.quad:
 			lamps.reparent(bar, true)
+			part_from(details, "MxControls", frame).reparent(bar, true)
 			part_from(heavy, "MxTail", frame)
 	heavy.free()
 	handle_rest = bar.transform
@@ -240,17 +237,29 @@ func setup(m: Machine, second: bool) -> void:
 			wheel_mesh.scale = tire_scale
 			if name_part == cover or name_part == tread:
 				rubber.append(wheel_mesh)
+		# Raised lettering and molded ribs must deform with the casing.
+		var stamp := part_from(details, "CasingStamp", axle, true)
+		stamp.scale = tire_scale
+		rubber.append(stamp)
 		casings.append(rubber)
 		if m.quad:
-			pistons.append(part_from(kit, "Coil", frame))
+			var spring := part_from(kit, "Coil", frame)
+			pistons.append(spring)
+			part_from(details, "Damper", spring).rotation.y = PI if w.anchor.x > 0. else 0.
+			part_from(details, "VentedRotor", axle).scale = tire_scale
+			var saddle := part_from(details, "BrakeSaddle", mount)
+			saddle.scale = tire_scale
+			calipers.append(saddle)
 			# Triangulated wishbones, upper link and steering or drive shaft.
 			var arms := []
-			for k in 4:
+			for k in 3:
 				arms.append(part_from(kit, "Link", frame))
+			arms.append(part_from(details, "HalfShaft", frame))
 			arms.append(part_from(kit, "Upright", frame))
 			links.append(arms)
 		else:
-			pistons.append(part_from(kit, "Link", frame))
+			pistons.append(part_from(details, "ForkGuard" if w.front else "ArmGuard", mount))
+	details.free()
 	kit.free()
 	if not m.quad:
 		var drive := DRIVE.instantiate()
@@ -259,7 +268,10 @@ func setup(m: Machine, second: bool) -> void:
 			var axle: Node3D = tires[i][0]
 			part_from(drive, rotor, axle)
 			calipers.append(part_from(drive, rotor + "Caliper", axle.get_parent_node_3d()))
-			chain.append(part_from(drive, "RollerChain", frame))
+			var span := Node3D.new()
+			frame.add_child(span)
+			chain.append(span)
+			part_from(drive, "RollerChain", span)
 		part_from(drive, "RearSprocket", tires[1][0])
 		chain_wrap = part_from(drive, "ChainWrap", frame)
 		part_from(drive, "Countershaft", frame)
@@ -302,7 +314,10 @@ func headlights(on: bool) -> void:
 	if on == light_state:
 		return
 	light_state = on
+	# Keep the stop lens emissive during the day. In direct sunlight
+	# the spill from the lamp should barely tint the ground.
 	tail.visible = on or brake_state
+	tail.light_energy = (.31 if on else .023) if brake_state else .091
 	for beam in beams:
 		beam.visible = on
 	if finishes.has("led"):
@@ -332,15 +347,41 @@ func dust(amount: float) -> void:
 		mat.set_shader_parameter("buildup", step / 255.)
 	for mat in skins:
 		mat.set_shader_parameter("buildup", step / 255.)
-	for mat in fabrics:
+	for mat in outfit.values():
 		mat.set_shader_parameter("buildup", step / 255.)
 
 
-func _paint_rider(second: bool) -> void:
-	for item in accents:
-		item[0].albedo_color = (
-			Color("0ab5ec" if second else "fa4517") if item[1] != "lemon" else Color("ebff3c")
-		)
+# Share materials within one rider. Separate instances let the two outfits
+# gather spray independently even when both wear the same colors.
+func _rider_material(part: StringName, source: StandardMaterial3D, second: bool) -> ShaderMaterial:
+	var tag := source.resource_name
+	var trousers := part.begins_with("Pants")
+	var cloth := tag in ["team", "weave", "milk"] and part not in ["Helmet", "GripL", "GripR"]
+	var low := part.begins_with("Sole") or part.begins_with("Boot")
+	var zone := "pants" if trousers else ("feet" if low else ("fabric" if cloth else "gear"))
+	var key := tag + zone
+	if outfit.has(key):
+		return outfit[key]
+	var mat := ShaderMaterial.new()
+	var tint := source.albedo_color
+	if tag in ["team", "stripe"]:
+		tint = Color("0788bf" if second else "e6360d")
+		if not cloth:
+			tint = Color("0ab5ec" if second else "fa4517")
+	if cloth:
+		mat.shader = preload("res://shaders/cloth.gdshader")
+		mat.set_shader_parameter("trousers", trousers)
+	else:
+		mat.shader = preload("res://shaders/rider_gear.gdshader")
+		mat.set_shader_parameter("rough", source.roughness)
+		mat.set_shader_parameter("metal", source.metallic)
+		mat.set_shader_parameter("lens", tag == "iridium")
+		mat.set_shader_parameter("shell", tag in ["shell", "stripe", "iridium"])
+		mat.set_shader_parameter("fouling", .74 if low else .405 if trousers else .206)
+	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("wear", SAND)
+	outfit[key] = mat
+	return mat
 
 
 func segment(node: Node3D, from: Vector3, to: Vector3, span: float, forward: Vector3) -> void:
@@ -402,10 +443,16 @@ func chain_line(rear: Vector3):
 	var axis := hub.direction_to(head)
 	var lift := axis.cross(Vector3.RIGHT)
 	var taper := (.122 - .04) / hub.distance_to(head)
-	chain_wrap.transform = Transform3D(Basis(Vector3.RIGHT, lift, axis), rear)
+	# Phase repeats after two links to preserve the alternating plates.
+	# Keep motion on replayable transforms, independent of vehicle speed.
+	var wheel: Machine.Tire = vehicle.wheels[1]
+	var phase := wrapf(wheel.angle * 48. / TAU, -1., 1.)
+	var wrap := Basis(Vector3.RIGHT, phase * TAU / 48.)
+	chain_wrap.transform = Transform3D(Basis(Vector3.RIGHT, lift, axis) * wrap, rear)
 	for i in 2:
 		var radial := axis * taper + lift * sqrt(1. - taper * taper) * (1. if i == 0 else -1.)
 		segment(chain[i], hub + radial * .122, head + radial * .04, .576, lift)
+		chain[i].get_child(0).position.y = phase * (-.016 if i == 0 else .016)
 
 
 func sync() -> void:
@@ -415,7 +462,7 @@ func sync() -> void:
 	if brake_state != braking and finishes.has("stop"):
 		brake_state = braking
 		tail.visible = light_state or braking
-		tail.light_energy = .64 if braking else .116
+		tail.light_energy = (.31 if light_state else .023) if braking else .091
 		finishes.stop.set_shader_parameter("lamp", 4.2 if braking else 1.3)
 	var steering := Basis(Vector3.UP, m.steer)
 	if m.caged():
@@ -488,16 +535,21 @@ func sync() -> void:
 			segment(links[i][3], inboard, loc, 1., Vector3.DOWN)
 			links[i][4].position = leg + up * .5
 			links[i][4].scale = Vector3.ONE * up.y
-		else:
-			var start := Vector3(0, .64, .596) if tire.front else Vector3(.074, .47, -.235)
-			var axle := loc if tire.front else loc + Vector3(.074, 0, 0)
-			segment(pistons[i], start, axle, 1., Vector3.FORWARD)
 		obj.position = obj.get_parent_node_3d().to_local(frame.to_global(loc))
 		obj.basis = tires[i][1] * Basis(Vector3.RIGHT, tire.angle)
 		tire_profile(i, obj, tire)
-		if not m.quad:
+		if m.quad:
+			# Parent turns with the knuckle, the saddle must not spin.
+			calipers[i].position = obj.position
+		else:
 			calipers[i].transform = Transform3D(tires[i][1], obj.position)
-			if not tire.front:
+			if tire.front:
+				# Author fork guards in steering space, so hose and stanchions
+				# follow both lock and suspension travel without clipping the hub.
+				var yoke := handle_rest.affine_inverse() * Vector3(0., .902, .439)
+				segment(pistons[i], yoke, obj.position, 1., Vector3.FORWARD)
+			else:
+				segment(pistons[i], Vector3(0., .457, -.222), loc, .533, Vector3.DOWN)
 				chain_line(loc)
 			var displacement: Vector3 = obj.position - axle_rest[i]
 			for binding in axle_bind[i]:
@@ -505,39 +557,15 @@ func sync() -> void:
 	compress /= m.wheels.size()
 	var belted := m.caged()
 	var twin_rider := m.kind == Machine.TWIN
-	var rise := clampf(-compress * .66 + minf(.073, m.air * .34), 0., .154)
-	var seat_h := .825 if twin_rider else (.90 if m.quad else 1.067)
-	var seat := Vector3(-m.lean_input * .072, seat_h + rise, -.224 - .052 * m.tuck)
-	var weight := .13 * smoothstep(.0, .86, m.breakout)
-	# Shift along the saddle when loading the front or hanging back on a wheelie.
-	var load_shift := m.pitch_input * (.06 if m.grounded else .018)
-	seat.z += load_shift
-	seat.y += maxf(0., load_shift) * .65
-	var chest := Basis(
-		Vector3.RIGHT, .30 + weight + .21 * m.tuck + .218 * m.impact + m.pitch_input * .16
-	)
-	chest = Basis(Vector3.BACK, m.lean_input * .178 - m.steer * .46) * chest
-	if belted:
-		# Keep the pelvis in the bucket. Body load transfers through the
-		# harness as the front end dives or unloads and the chassis turns.
-		seat = Vector3(0., .625, -.145) + cab_shift
-		var dive: float = (m.compression(0) + m.compression(1)) * .5 - compress
-		var roll := clampf(m.spin.dot(m.basis.y) * m.v.dot(m.basis.z) / Machine.G, -1., 1.)
-		var pitch := -.037 + .085 * m.impact + clampf(dive * .74, -.067, .116)
-		chest = Basis(Vector3.BACK, -.083 * m.steer + roll * .064) * Basis(Vector3.RIGHT, pitch)
-		chest = lean_to_grips(chest, seat)
-	else:
-		if not m.quad:
-			seat.y = minf(seat.y, 1.155)
-		else:
-			seat.y = minf(seat.y, 1.043)
-		chest = lean_to_grips(chest, seat)
+	stance.sample(m, compress)
+	var peg := Vector3(.247, .316, -.086) if m.quad else Vector3(.179, .413, -.153)
+	if twin_rider:
+		peg = Vector3(.264, .332, -.055)
+	var seat := Vector3(0., .625, -.145) + cab_shift if belted else stance.hips(m, peg)
+	var chest := lean_to_grips(stance.shoulders(m), seat)
 	joints.Jacket.transform = Transform3D(chest, seat)
-	var neck := seat + chest * Vector3(0, .659, .018)
-	var look_down := .065 if belted else -.236 - .155 * m.tuck
-	joints.Helmet.transform = Transform3D(
-		chest * Basis(Vector3.RIGHT, look_down) * Basis(Vector3.UP, m.steer * .86), neck
-	)
+	joints.Helmet.transform = stance.helmet(m, chest, seat)
+	var bar_rotation := bar.basis * handle_rest.basis.inverse()
 	peg_error = 0.
 	grip_error = 0.
 	for k in 2:
@@ -545,18 +573,27 @@ func sync() -> void:
 		var side := "L" if k == 0 else "R"
 		var shoulder := seat + chest * Vector3(s * .179, .439, .0)
 		var grip: Vector3 = bar.transform * grip_targets[k]
-		var elbow := bend(shoulder, grip, Vector3(s * .79, -.98, -.88), .31, .263)
+		var pole := Vector3(s * .74, -.94, -.79)
+		if not belted:
+			# Elbows flare as the rider loads the front, leaving the hand
+			# firmly on the bar through all steering and suspension travel.
+			var brace := clampf(m.tuck + stance.catch + stance.prepare, 0., 1.)
+			pole = Vector3(s * (1. + .32 * brace), -.64 + .55 * brace, -.92)
+		var elbow := bend(shoulder, grip, pole, .31, .263)
 		segment(joints["Sleeve" + side], shoulder, elbow, .31, Vector3.BACK)
 		var sleeve: Node3D = joints["GloveSleeve" + side]
-		segment(sleeve, elbow, grip, .263, Vector3.BACK)
-		joints["Grip" + side].transform = Transform3D(steering, grip)
+		# Keep the elbow cup on the outside of its bend. A fixed +Z pole
+		# flips it when the forearm passes through horizontal at full lock.
+		segment(sleeve, elbow, grip, .263, shoulder - elbow)
+		var palm := bar_rotation
+		if not belted and k == 1:
+			palm *= Basis(Vector3.RIGHT, -.27 * maxf(0., m.throttle))
+		joints["Grip" + side].transform = Transform3D(palm, grip)
 		grip_error = maxf(grip_error, (sleeve.transform * (Vector3.DOWN * .263)).distance_to(grip))
 		var hip := seat + Vector3(.102 * s, 0, 0)
-		var ankle := Vector3(.247 * s, .316, -.086) if m.quad else Vector3(.179 * s, .413, -.153)
-		var pole := Vector3(.21 * s, 0., 1)
-		if twin_rider:
-			ankle = Vector3(.264 * s, .332, -.055)
-		elif belted:
+		var ankle := Vector3(peg.x * s, peg.y, peg.z)
+		pole = Vector3((.21 if m.quad else .13) * s, 0., 1)
+		if belted:
 			ankle = Vector3(.113 * s, .496, .392) + cab_shift
 			pole = Vector3(.01 * s, 1., .36)
 		var knee := bend(hip, ankle, pole, .402, .392)

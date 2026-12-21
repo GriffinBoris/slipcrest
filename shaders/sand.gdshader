@@ -12,6 +12,7 @@ varying vec2 face;
 varying float strength;
 varying float horizon_blend;
 varying float bend_light;
+varying float cloud;
 
 // The same exposed stretches and deeper pockets used by the contact model.
 float drift_zone(vec2 p) {
@@ -63,7 +64,8 @@ void vertex(){
 	float h=base(p)+groove;
 	vec3 layer=geology(p);
 	face=layer.yz;
-	shadow=layer.x;
+	shadow=climate==5?solar_horizon(p,h-groove):layer.x;
+	cloud=shade_at(vec3(p.x,h,p.y));
 	// Increase the shading footprint continuously at range. Sampling only
 	// on the clipmap steps reveals changes of resolution on long slopes.
 	float span=distance(c,p);
@@ -117,6 +119,7 @@ void fragment(){
 	vec2 slope=vec2(0.);
 	float cut=groove;
 	float compact=0.;
+	vec2 floor_state=vec2(0.);
 	float lip=0.;
 	float weight=coverage(p);
 	if(weight>0.){
@@ -124,11 +127,30 @@ void fragment(){
 		vec4 edge=vec4(offset(p-d.xy),offset(p+d.xy),offset(p-d.yx),offset(p+d.yx));
 		slope=(edge.xz-edge.yw)/(2.*d.x);
 		cut=offset(p);
-		compact=textureLod(density_grid,patch_uv(p),0.).r*weight;
+		vec3 uvw=patch_uv(p);
+		compact=textureLod(density_grid,uvw,0.).r*weight;
+		floor_state=textureLod(substrate_grid,uvw,0.).rg*weight;
 		lip=clamp((dot(edge,vec4(.25))-cut)*37.,-.68,1.);
 	}
 	float trench=smoothstep(.002,.051,-cut);
 	float bank=smoothstep(.003,.055,cut);
+	// Match Sand.profile and Sand.strata. The colour and sheen of a
+	// buried floor disappear behind new loose fill even in a deep cut.
+	float wet=0.;
+	float firm=0.;
+	float fill=0.;
+	float contact=compact;
+	if(weight>0. && (abs(cut)>.0001 || floor_state.x>.0001)){
+		vec2 t=(p+phase)*(TAU/16384.);
+		float seam=sin(243.*t.x+119.*t.y+1.47*sin(58.*t.y-77.*t.x));
+		float basin=cos(51.*t.x-108.*t.y+1.61*seam);
+		float cap=.054+.16*soft_layer+.034*seam;
+		fill=smoothstep(.012,.079,max(0.,cut+floor_state.r));
+		firm=smoothstep(.50*cap,1.53*cap,-cut)*(1.-fill);
+		wet=(.16+.78*smoothstep(-.68,.93,basin))*(.06+.94*smoothstep(.72*cap,cap+.30,-cut));
+		wet*=(1.-.76*fill)*(1.-playa(p))*smoothstep(.002,.023,-cut);
+		contact=max(compact,(1.-fill)*firm*floor_state.g);
+	}
 	float clean=(1.-smoothstep(.001,.021,abs(cut)))*(1.-compact);
 	vec2 bump=slope*.97;
 	// Only wide, irregular mineral deposits survive in the far field.
@@ -196,7 +218,7 @@ void fragment(){
 		vec2 grit=vec2(fleck,quartz);
 		// Loose clods keep a granular edge. The pressure map burnishes
 		// the bottom of the rut even after wind has softened its profile.
-		float loose=clamp(1.-compact*.73+.28*bank,0.,1.28);
+		float loose=clamp(1.-contact*.73+.28*bank-.29*wet+.2*fill,0.,1.28);
 		bump+=(coarse*vec2(clump,-clump)*.053+fine*grit*.156)*loose;
 		grain_tint+=coarse*clump*.132+fine*(fleck*.185+quartz*.14);
 		// Sparse mineral fragments at millimetre scale, fixed to the ground.
@@ -205,10 +227,10 @@ void fragment(){
 			vec2 sub=q*246.+vec2(fleck,quartz)*1.7;
 			float dark=grain(floor(sub));
 			vec2 seed=vec2(dark,grain(floor(sub)+191.));
-			float dot_mask=1.-smoothstep(.08,.37,length(fract(sub)-.5+.3*(seed-.5)));
-			grain_tint+=small*dot_mask*(smoothstep(.795,1.,dark)*.21-smoothstep(.92,1.,1.-dark)*.41);
+			float dot_mask=1.-smoothstep(.041,.39,length(fract(sub)-.5+.31*(seed-.5)));
+			grain_tint+=small*dot_mask*(smoothstep(.69,1.,dark)*.24-smoothstep(.82,1.,1.-dark)*.37);
 		}
-		sparkle=loose*fine*smoothstep(.345,.5,quartz)*smoothstep(.16,.31,fleck);
+		sparkle=(1.-wet)*loose*fine*smoothstep(.345,.5,quartz)*smoothstep(.16,.31,fleck);
 	}
 	// Beds of sandstone share a geologic horizon even across a gap.
 	// Use height as the vertical texture axis so near-vertical faces keep
@@ -239,18 +261,44 @@ void fragment(){
 		vec3 pale=mix(vec3(.566,.407,.254),vec3(.88,.764,.565),brine);
 		sand=mix(sand,pale*(.93+.14*crust),salt);
 	}
+	// Almost-vertical bank walls have very little XZ area. Project
+	// material in two other planes so these grains are not stretched
+	// into stripes by a trench. The optical detail never moves a wheel.
+	float disturbed=smoothstep(.004,.058,abs(cut));
+	if(disturbed*coarse>.001){
+		float amount=disturbed*coarse;
+		float wall=smoothstep(.23,1.13,length(slope));
+		vec2 s=abs(slope)+.001;
+		float pebbles=mix(noise(wp.xy*vec2(38.,29.)),noise(wp.zy*41.),s.x/(s.x+s.y));
+		float fragments=noise(q*31.+pebbles*.78);
+		float scatter=mix(fragments,pebbles,wall);
+		float loose=min(1.,fill+.78*bank+.41*wall);
+		float fracture=smoothstep(.44,.82,scatter)*(1.-.44*wet);
+		bump+=(vec2(fragments,pebbles)-.5)*amount*(.112+.228*loose);
+		grain_tint+=amount*((scatter-.5)*.25+.133*loose*(fracture-.46));
+	}
 	NORMAL=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 	// Finer loose deposits catch more light. Tire-compacted floors stay
 	// darker and smooth while displaced shoulders expose fresh grains.
 	float clods=(noise(q*13.)-.5)*coarse;
-	float tone=1.+(soft_layer-.5)*.216-.14*trench+bank*(.086+.27*clods);
-	tone*=(1.-.24*compact)*(1.-lip*.26);
-	sand=mix(sand,vec3(.427,.245,.135),compact*.23);
+	float tone=1.+(soft_layer-.5)*.196-.091*trench+bank*(.069+.25*clods);
+	// Light passes further into damp grains. A freshly exposed seam reads
+	// as dark ochre. The sides of a cut carry thin, broken mineral lenses.
+	float exposed=firm*clamp(.46+1.35*length(slope),0.,1.);
+	if(exposed>.002 && coarse>0.){
+		float layers=noise(vec2(.92*q.x+.35*q.y,(wp.y+mantle*.22)*41.));
+		tone+=coarse*exposed*((layers-.5)*.21+.092*clods);
+	}
+	sand*=mix(vec3(1.),vec3(.704,.531,.397),wet);
+	tone*=1.-.137*firm+.046*fill;
+	tone*=(1.-.207*contact)*(1.-lip*.245);
+	sand=mix(sand,vec3(.396,.187,.078),contact*.14);
 	ALBEDO=sand*grain_tint*tone;
-	ROUGHNESS=.87-.036*bank-.24*compact-.33*sparkle;
-	SPECULAR=.228;
+	ROUGHNESS=clamp(.87-.036*bank-.204*contact-.27*wet-.31*sparkle,.31,.97);
+	SPECULAR=.228+.18*wet;
 	AO=(1.-trench*.21-.32*max(0.,lip))*(1.-.67*face.y)*(1.+.22*min(bend_light,0.));
-	EMISSION=vec3(1.,.925,.73)*sparkle*mix(.18,.002,climate==4?evening.y:(climate==2?1.:0.));
+	// Glints are part of the light pass, so they respect light angle,
+	// occlusion and headlights. No emissive sparkle on a dark night.
 }
 
 void light(){
@@ -258,7 +306,7 @@ void light(){
 	float near_shadow=mix(ATTENUATION,1.,horizon_blend);
 	float visibility=ATTENUATION;
 	if(LIGHT_IS_DIRECTIONAL){
-		visibility=(1.-smoothstep(.022,.59,shadow))*near_shadow;
+		visibility=(1.-smoothstep(.022,.59,shadow))*near_shadow*(1.-cloud);
 		if(climate==3) visibility=mix(visibility,1.,.56);
 	}
 	float cosine=max(0.,dot(NORMAL,LIGHT));
@@ -267,10 +315,12 @@ void light(){
 	float pressure=1.-smoothstep(.56,.842,ROUGHNESS);
 	float grazing=smoothstep(.018,.54,cosine);
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
-	float edge=pow(1.-max(0.,dot(NORMAL,VIEW)),4.);
+	float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
 	float scatter=1.+(.22*retro+.094*edge)*(1.-.69*pressure);
 	vec3 ochre=mix(vec3(1.,.855,.731),vec3(1.),grazing);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;
-	float spec=pow(max(dot(normalize(VIEW+LIGHT),NORMAL),0.),mix(21.,52.,pressure));
+	float spec=pow(max(dot(normalize(VIEW+LIGHT),NORMAL),0.),mix(21.,91.,pressure));
+	float flash=smoothstep(.30,.48,1.-ROUGHNESS)*pow(max(dot(reflect(-LIGHT,NORMAL),VIEW),0.),7.);
+	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*vec3(1.,.925,.73)*.078*flash;
 	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*((.012+.039*pressure)*spec+.011*edge)*cosine;
 }

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/clouds.gdshaderinc"
 render_mode blend_mix, depth_draw_never, cull_disabled;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying vec4 seed;
@@ -46,6 +47,7 @@ void fragment(){
 		density *= (.23 + .79 * flecks)*(.46+.71*plume);
 		ALBEDO=mix(vec3(.242,.114,.042),vec3(.89,.543,.247),.59*n+.41*grain);
 	}
+	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	ALPHA=density*seed.w*soft*smoothstep(.68,2.60,-VERTEX.z);
 }
 void light(){

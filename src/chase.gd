@@ -106,7 +106,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 	var facing := Basis(Vector3.UP, heading + look + (PI if rear else 0.)).z
 	var wide := mode == 1
 	var helmet: bool = mode == 2 and not rear and not m.disabled > 0.
-	# Each player can hide only their own head in helmet mode.
+	# Each player can hide their own helmet, shoulders and upper arms in helmet mode.
 	cull_mask = 1 | (2 << slot) | (8 << (1 - slot))
 	if not helmet:
 		cull_mask |= 8 << slot

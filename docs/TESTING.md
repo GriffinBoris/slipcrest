@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs twenty headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs 24 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.10.0
+## Reference checks for v0.11.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -17,7 +17,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs twenty hea
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |
 | `tests/sessions.gd` | 58 | Save migration, file damage, hot and archived patches, legacy terrain, moving fronts and wind round trip, controller ownership and both rescue roles |
 | `tests/power.gd` | 126 | Six stock and Race launches, manual clutch, rev protection and turbo response |
-| `tests/playground.gd` | 37 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
+| `tests/playground.gd` | 38 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
 | `tests/district.gd` | 45 | New locations, grading, light transitions, spinning tire collapse and jumping |
 | `tests/freeride.gd` | 77 | Rear balance, brake recovery, loop-outs, both signs of all three rotation axes in both modes, four scored landings on Wall Run |
 | `tests/traction.gd` | 67 | Throttle snap, clutch dump, soil response, tire choice, brake bias, moving and stationary burnouts and traction recovery |
@@ -26,8 +26,12 @@ Run `tools/check` on a clean checkout. It imports all resources, runs twenty hea
 | `tests/hill_drive.gd` | 25 | Snap versus gentle throttle, rising speed during slip, grip recovery on a grade and brake priority |
 | `tests/hill_spray.gd` | 21 | Visible uphill roost at 20 and 60 fps, both directions of a powerslide and wheel contact selection |
 | `tests/digging.gd` | 29 | Long burnout, conserved airborne and settled material, front axle pivot, curved tracks and breakout |
+| `tests/strata.gd` | 54 | Wet and dry contacts, persistent buried floors, legacy saves, clump skipping, volume and widening slides |
+| `tests/day_cycle.gd` | 48 | Sunrise to moonlight, moving cloud coordinates, lighting transitions, shared weather, pause and clock wrap |
+| `tests/stance.gd` | 39 | Grip and boot contact, fixed limb lengths, jump posture, braking, landing and detached replay transforms |
+| `tests/hardware.gd` | 48 | Wheel and brake phase, joint travel, scale, coatings and material response on all six machines |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 18.0 inches for the MX and 20.2 inches for the utility quad. The corresponding banks were 11.4 and 15.9 inches high. Each machine then drove out. A separate MX dig measured 22.1 inches at the rear contact after eight seconds and 32.5 inches after 24 seconds. Seven seconds of settling left a 25.1-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 17.8 inches for the MX and 19.4 inches for the utility quad. The corresponding banks were 9.6 and 13.7 inches high. Each machine then drove out. A separate MX dig measured 21.6 inches at the rear contact after eight seconds and 35.0 inches after 24 seconds. Seven seconds of settling left a 25.0-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Repeat a rescue
 
@@ -42,6 +46,10 @@ With the same MX inputs, the reference run peaked at 12.3° on firm ground and 2
 In a separate test, the bike starts with 2.2 mph forward motion, a preset sideways velocity and no steering or lean. On loose ground it recovers at 9 mph sideways. At 22 mph sideways it cuts a channel about seven inches deep and tips. On firm ground it recovers from the same fast skid. Those speeds describe specific trials. The outcome depends on the terrain, vehicle and tire load.
 
 Run `tools/handling` after `tools/check` to record the in-game examples to `build/handling/handling.mp4`. The first run starts at 54 mph on Wild Dunes seed 275251 and holds a hard turn. The next run starts from rest and applies a roll input for 56 physics steps after takeoff. The pair of controlled skids starts at 11.3 seconds, followed by the Dune Twin digging out and a bike crossing its line at 16.2 seconds. Use the raw movies in the same directory to inspect the full recovery and second pass.
+
+## Check lighting and deformation on the GPU
+
+Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. The 20 checks read back elevation, packing and buried floor data from both views, including a seam and a full rolling-window wrap. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
 
 ## Review the rendered game
 

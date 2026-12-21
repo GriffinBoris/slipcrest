@@ -53,5 +53,13 @@ run hill_spray --script tests/hill_spray.gd
 grep 'Hill spray: .*0 failures' build/hill_spray.log
 run digging --script tests/digging.gd
 grep 'Digging: .*0 failures' build/digging.log
+run strata --script tests/strata.gd
+grep 'Strata: .*0 failures' build/strata.log
+run day_cycle --script tests/day_cycle.gd
+grep 'Day cycle: .*0 failures' build/day_cycle.log
+run stance --script tests/stance.gd
+grep 'Rider: .*0 failures' build/stance.log
+run hardware --script tests/hardware.gd
+grep 'Hardware: .*0 failures' build/hardware.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

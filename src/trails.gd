@@ -64,7 +64,7 @@ func save(world: Sand, anchors: Array) -> bool:
 	# the volume that has just been thrown out of the hole.
 	var flying := []
 	for p in world.in_flight:
-		flying.append([p.pos, p.velocity, p.amount, p.spread, p.update, p.age])
+		flying.append([p.pos, p.velocity, p.amount, p.spread, p.update, p.age, p.moisture, p.bounced])
 	# Oldest first. Cold records already have the exact on-disk encoding.
 	var keys := world.archived.keys() + world.tiles.keys()
 	var fronts := []
@@ -77,7 +77,8 @@ func save(world: Sand, anchors: Array) -> bool:
 	for record in world.lanes:
 		wind.append([record.key, record.stamp, record.strip])
 	var state := [
-		world.grains.state, world.release_time, fronts, wind, world.lane, world.local_lane
+		world.grains.state, world.release_time, fronts, wind, world.lane, world.local_lane,
+		world.grouped, world.busy
 	]
 	var info := var_to_bytes([world.clock, anchors, keys, world.queue.slice(world.cursor), flying, state])
 	if info.size() > LIMIT:
@@ -88,7 +89,7 @@ func save(world: Sand, anchors: Array) -> bool:
 	f.store_32(world.world_seed)
 	_block(f, info)
 	for key in keys:
-		_compressed(f, Sand.BLOCK_BYTES, world.encoded_patch(key))
+		_compressed(f, world.patch_bytes(key), world.encoded_patch(key))
 		if f.get_error() != OK:
 			break
 	f.flush()
@@ -150,36 +151,42 @@ func restore(world: Sand) -> bool:
 			return false
 	var tiles := {}
 	var packing := {}
+	var substrate := {}
 	var archived := {}
+	var legacy_cold := {}
 	var cold_bytes := 0
 	var cold_count: int = maxi(0, data[2].size() - world.resident_limit)
 	for key in data[2]:
 		if not key is Vector2i or tiles.has(key) or archived.has(key):
 			return false
-		if f.get_32() != Sand.BLOCK_BYTES:
+		var count := f.get_32()
+		if count != Sand.BLOCK_BYTES and count != Sand.LEGACY_BYTES:
 			return false
-		var block := _encoded(f, Sand.BLOCK_BYTES, Sand.BLOCK_BYTES)
+		var block := _encoded(f, count, count)
 		if block.is_empty():
 			return false
-		var raw := block.decompress(Sand.BLOCK_BYTES, FileAccess.COMPRESSION_ZSTD)
-		if raw.size() != Sand.BLOCK_BYTES:
+		var raw := block.decompress(count, FileAccess.COMPRESSION_ZSTD)
+		if raw.size() != count:
 			return false
 		if archived.size() < cold_count:
+			if count == Sand.LEGACY_BYTES:
+				legacy_cold[key] = true
 			cold_bytes += block.size()
 			if cold_bytes > Sand.MAX_COLD_BYTES:
 				return false
 			archived[key] = block
 		else:
-			var pair := Sand.images(raw)
-			tiles[key] = pair[0]
-			packing[key] = pair[1]
+			var layers := Sand.images(raw)
+			tiles[key] = layers[0]
+			packing[key] = layers[1]
+			substrate[key] = layers[2]
 	if f.get_position() != f.get_length():
 		return false
 	var airborne: Array[Sand.Parcel] = []
 	for item in data[4]:
 		if (
 			not item is Array
-			or item.size() != 6
+			or item.size() not in [6, 8]
 			or not item[0] is Vector3
 			or not item[1] is Vector3
 		):
@@ -198,6 +205,12 @@ func restore(world: Sand) -> bool:
 		p.spread = item[3]
 		p.update = item[4]
 		p.age = item[5]
+		if item.size() == 8:
+			if (not item[6] is float or not is_finite(item[6]) or item[6] < .0
+				or item[6] > 1. or not item[7] is bool):
+				return false
+			p.moisture = item[6]
+			p.bounced = item[7]
 		airborne.append(p)
 	for cell in data[3]:
 		if not cell is Vector2i:
@@ -206,12 +219,14 @@ func restore(world: Sand) -> bool:
 	var slides: Array[Sand.Slough] = []
 	if data.size() == 6:
 		var state = data[5]
-		if (not state is Array or state.size() != 6 or not state[0] is int
+		if (not state is Array or state.size() not in [6, 8] or not state[0] is int
 			or not state[1] is float or not is_finite(state[1]) or not state[2] is Array
 			or state[2].size() > Sand.MAX_FRONTS or not state[3] is Array
 			or state[3].size() > Sand.RESIDENT or not state[4] is int or not state[5] is int):
 			return false
 		if state[4] < 0 or state[4] > Sand.RESIDENT or state[5] < 0 or state[5] >= 50:
+			return false
+		if state.size() == 8 and (not state[6] is bool or not state[7] is bool):
 			return false
 		for v in state[2]:
 			if (not v is Array or v.size() != 10 or not v[0] is Vector2 or not v[1] is Vector2
@@ -241,9 +256,11 @@ func restore(world: Sand) -> bool:
 		world.release_time = state[1]
 	world.slides = slides
 	world.archived = archived
+	world.legacy_cold = legacy_cold
 	world.cold_bytes = cold_bytes
 	world.tiles = tiles
 	world.packing = packing
+	world.substrate = substrate
 	world.revision += 1
 	world.clock = data[0]
 	world.sample_air()
@@ -261,6 +278,11 @@ func restore(world: Sand) -> bool:
 				record.strip = row[2]
 		world.lane = data[5][4]
 		world.local_lane = data[5][5]
+		# The queue above already holds the exact pending cell keys. Wait
+		# until it is restored before coalescing new slope work again.
+		if data[5].size() == 8:
+			world.grouped = data[5][6]
+			world.busy = data[5][7]
 	marks = data[1]
 	saved_seed = world.world_seed
 	saved_edits = world.edits

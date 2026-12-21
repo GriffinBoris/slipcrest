@@ -1,7 +1,9 @@
+#include "res://shaders/clouds.gdshaderinc"
 uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
 uniform sampler2DArray cuts : repeat_disable, filter_linear;
+uniform sampler2DArray substrate_grid : repeat_disable, filter_linear;
 uniform sampler2DArray density_grid : repeat_disable, filter_linear;
 uniform float patch_count;
 uniform vec2 patch_center;
@@ -102,4 +104,21 @@ vec2 sheet(vec2 p){
 	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell);
 	float chop=sin(6113.*t.y-1032.*t.x+1.87*curl+fold);
 	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p)),softness);
+}
+
+// Alternative to the fixed noon and dusk horizons when the direction
+// sweeps through both hemispheres. March the actual seeded height data
+// out to the next ridge. The shadow cascades handle local features.
+float solar_horizon(vec2 p, float h){
+	if(key_ray.y>.61)return 0.;
+	vec3 step_ray=key_ray/max(.21,length(key_ray.xz));
+	float occlusion=0.;
+	float distance_m=4.;
+	for(int i=0;i<12;i++){
+		float sample_y=base(p+step_ray.xz*distance_m);
+		float delta=sample_y-h-step_ray.y*distance_m;
+		occlusion=max(occlusion,(delta-.13)/(.78+distance_m*.022));
+		distance_m*=1.52;
+	}
+	return clamp(occlusion,0.,1.)*(1.-smoothstep(.44,.61,key_ray.y));
 }

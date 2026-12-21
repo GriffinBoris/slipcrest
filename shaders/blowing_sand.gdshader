@@ -54,7 +54,8 @@ void vertex(){
 	}
 	float y=floor_y+lift+depth*(.66+.26*bow-UV.y);
 	VERTEX=vec3(p.x,y,p.y);
-	sun=1.-smoothstep(.018,.68,geology(p).x);
+	float horizon=climate==5?solar_horizon(p,floor_y):geology(p).x;
+	sun=(1.-smoothstep(.018,.68,horizon))*(1.-shade_at(VERTEX));
 	puff=vec4(a,b,f,opacity);
 }
 void fragment(){
@@ -70,7 +71,7 @@ void fragment(){
 	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),sun)*(.87+.33*fog);
 	if(climate==1) ALBEDO*=vec3(1.,.47,.26);
 	if(climate==2) ALBEDO*=vec3(.022,.051,.146);
-	if(climate==4) ALBEDO*=mix(mix(vec3(1.),vec3(1.,.47,.26),evening.x),vec3(.022,.051,.146),evening.y);
+	if(climate>=4) ALBEDO*=mix(mix(vec3(1.),vec3(1.,.47,.26),evening.x),vec3(.022,.051,.146),evening.y);
 	if(climate==3) ALBEDO=mix(vec3(.29,.135,.044),vec3(.93,.575,.277),fog);
 	ALPHA=veil*puff.w*soft*smoothstep(.2,2.5,-VERTEX.z);
 }

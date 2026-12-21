@@ -20,7 +20,7 @@ const Events = preload("res://src/events.gd")
 const Parks = preload("res://src/parks.gd")
 const Replay = preload("res://src/replay.gd")
 const Bay = preload("res://src/bay.gd")
-const WEATHER := ["Day", "Sunset", "Night", "Sandstorm", "Dusk ride"]
+const WEATHER := ["Day", "Sunset", "Night", "Sandstorm", "Dusk ride", "Day cycle"]
 const TRIM := ["Gearbox", "Paint", "Wheels", "Exhaust"]
 const FINISHES := [
 	["Automatic", "Manual"],
@@ -371,9 +371,9 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 	rig.setup(m, slot == 1)
 	rig.paint(trim[1])
 	rig.rims(trim[2])
-	rig.headlights(weather > 0 and mode != Mode.SHOP)
+	rig.headlights(weather > 0 and mode != Mode.SHOP and (weather != SkyWorld.CYCLE or desert.lamp_needed))
 	rig.sync()
-	for key in ["Helmet", "Jacket"]:
+	for key in ["Helmet", "Jacket", "SleeveL", "SleeveR"]:
 		rig.joints[key].layers = 8 << i
 	rigs.append(rig)
 	if preview or views.is_empty():
@@ -417,6 +417,7 @@ func showcase():
 		bay.award(trophies)
 	create_player(0, overlook, -.94, true)
 	desert.conditions(0 if mode == Mode.SHOP else weather, 0., riders)
+	rigs[0].headlights(desert.lamp_needed)
 	var pair_preview: bool = mode == Mode.GARAGE and rows()[cursor] == "Tow rescue"
 	if pair_preview or (layout > 0 and mode != Mode.SHOP):
 		var pair := (
@@ -907,7 +908,7 @@ func press(id: int, cmd: String):
 			desert.begin_dusk()
 			desert.conditions(weather, 0., riders)
 			for rig in rigs:
-				rig.headlights(weather > 0)
+				rig.headlights(desert.lamp_needed)
 		"Ghost":
 			event.visible_ghost = not event.visible_ghost
 			if event.ghost:
@@ -1155,6 +1156,9 @@ func update_scene(dt: float):
 	if views.is_empty():
 		return
 	desert.conditions(weather, dt, riders)
+	if weather == SkyWorld.CYCLE:
+		for rig in rigs:
+			rig.headlights(desert.lamp_needed)
 	event.sync(riders[0].p)
 	if training:
 		rescue.sync(sand.clock)

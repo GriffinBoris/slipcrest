@@ -1,4 +1,7 @@
 shader_type sky;
+#include "res://shaders/clouds.gdshaderinc"
+uniform vec3 solar;
+uniform vec3 lunar;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 uniform sampler2D daylight : filter_linear_mipmap, repeat_enable;
 uniform float bearing = .785398;
@@ -18,13 +21,55 @@ float stars(vec3 dir,float scale){
 	return smoothstep(.952,1.,n)*exp(-dot(offset,offset)*154.);
 }
 
+// Optical depth from a continuous cloud base. The rolling cap is
+// displaced along the view only at higher elevations. A single filtered
+// intersection at the horizon avoids a stack of repeated cloud outlines.
+vec3 clouds_over(vec3 clear, vec3 eye, vec3 ray, vec3 beam, float gold, float night){
+	float haze=smoothstep(.038,.213,ray.y);
+	if(haze<=0.)return clear;
+	vec2 rise=ray.xz/max(.033,ray.y);
+	vec2 lit=beam.xz/max(.17,beam.y);
+	float rim=pow(max(0.,dot(ray,beam)),7.);
+	float lod=clamp(log2(.23/max(.024,ray.y)),0.,3.);
+	vec2 x=eye.xz+(CLOUD_BASE+68.-eye.y)*rise;
+	float broad=cloud_water(x,lod);
+	float detail=textureLod(cloud_cells,(x-air_mass.xy)*.00127,lod+.25).r;
+	float upper=cloud_water(x+ray.xz*(broad-.57)*112.,lod);
+	float mass=mix(broad,upper,.54)+.137*(detail-.5);
+	float edge=mass-air_mass.z;
+	if(edge<=-.15)return clear;
+	// Viewed obliquely, the cloud presents a soft side as well as
+	// a base. Limit horizontal travel to the width of a single billow.
+	float column=0.;
+	float contour=0.;
+	for(int k=1;k<=4;k++){
+		float level=float(k)*.25;
+		float sample_mass=cloud_water(x+ray.xz*(level*154.),lod+.66)-air_mass.z;
+		float q=smoothstep(-.048,.096,sample_mass-.105*level*level);
+		contour=max(contour,q*level);
+		column+=q*.25;
+	}
+	float density=.70*smoothstep(-.044,.106,edge)+.30*column;
+	float cap=smoothstep(.015,.218,edge);
+	float occluder=cloud_water(x+lit*(32.+73.*cap),lod+.81);
+	float scatter=exp(-clamp(occluder-air_mass.z+.048,0.,.35)*9.6*(.34+cap));
+	float silver=.67*exp(-abs(edge)*19.)+.33*contour;
+	vec3 white=mix(mix(vec3(1.51,1.49,1.47),vec3(1.59,.571,.278),gold),
+	               vec3(.062,.088,.167),night);
+	vec3 dark=mix(mix(vec3(.285,.342,.445),vec3(.217,.128,.182),gold),
+	              vec3(.009,.015,.033),night);
+	vec3 colour=mix(dark,white,clamp(scatter*.68+.32*silver+.29*(detail-.45)+.17*contour,0.,1.));
+	colour+=white*(.28+.92*rim)*rim*silver;
+	return mix(clear,colour,density*haze*.94);
+}
+
 void sky(){
 	vec3 dir=EYEDIR;
 	float phi=atan(dir.x,dir.z);
 	float alt=asin(clamp(dir.y,-1.,1.));
 	vec2 uv=vec2(.60+(phi-bearing)/TAU,.5-alt/PI);
 	vec3 env=texture(clouds,uv).rgb;
-	vec3 sun_dir=normalize(vec3(1.,climate==4?evening.z:(climate==1?.162:.608),1.));
+	vec3 sun_dir=solar;
 	float chord=length(dir-sun_dir);
 	float glow=exp(-chord*3.2);
 	vec3 warm=vec3(1.,.674,.345);
@@ -39,11 +84,15 @@ void sky(){
 	vec3 clear=mix(vec3(.105,.315,.632),vec3(.028,.104,.283),smoothstep(.07,.77,elevation));
 	vec3 sky_tint=mix(vec3(.269,.756,1.37),vec3(1.14,1.16,1.22),cover);
 	vec3 clouds_rgb=min(vec3(1.41),photo*sky_tint);
-	vec3 col=mix(clear,clouds_rgb,.88*(1.-smoothstep(.57,1.15,alt)));
+	vec3 col=mix(clear,clouds_rgb,.36*(1.-smoothstep(.57,1.15,alt)));
+	// Blue high-altitude scatter and a warm, forward-peaked solar halo.
+	float mu=clamp(dot(dir,sun_dir),-1.,1.);
+	float mie=.096/pow(max(.045,1.5329-1.46*mu),1.46);
+	col+=vec3(.074,.136,.244)*(.54+.46*mu*mu)+warm*mie*.36;
 	col=mix(col,haze,exp(-max(0.,alt)*13.5));
 	col+=warm*(.16*glow+1.21*exp(-chord*18.)+18.*(1.-smoothstep(.004,.0058,chord)));
 	vec3 floor_color=vec3(.40,.215,.112);
-	if(climate==1 || climate==4){
+	if(climate==1 || climate>=4){
 		vec3 day=col;
 		// Violet upper sky, thin gold-lit cloud edges, pink anti-solar haze.
 		vec3 horizon=mix(vec3(.85,.29,.183),vec3(2.91,.926,.165),glow);
@@ -54,15 +103,15 @@ void sky(){
 		col+=dusk*vec3(.94,.384,.261)*veil;
 		cover*=smoothstep(.036,.21,alt)*(1.-smoothstep(.65,1.2,alt));
 		vec3 gold=mix(vec3(1.56,.543,.191),vec3(.31,.157,.18),cover);
-		col=mix(col,gold*(1.+glow),.75*cover);
+		col=mix(col,gold*(1.+glow),.28*cover);
 		col+=vec3(1.,.42,.095)*(.92*glow+3.1*exp(-chord*15.));
 		col+=vec3(22.,14.,7.)*(1.-smoothstep(.008,.0107,chord));
-		if(climate==4)col=mix(day,col,evening.x);
+		if(climate>=4)col=mix(day,col,evening.x);
 		floor_color=vec3(.19,.073,.052);
 	}
-	if(climate==2 || climate==4){
+	if(climate==2 || climate>=4){
 		vec3 sunset=col;
-		chord=length(dir-normalize(vec3(1.,.608,1.)));
+		chord=length(dir-lunar);
 		glow=exp(-chord*3.2);
 		col=mix(vec3(.035,.061,.123),vec3(.0025,.004,.017),smoothstep(-.08,.59,alt));
 		float dust=exp(-6.*abs(dot(dir,normalize(vec3(.314,.581,-.92)))));
@@ -72,12 +121,19 @@ void sky(){
 		col+=vec3(.35,.56,1.)*(.073*glow+.236*exp(-chord*27.));
 		float moon=1.-smoothstep(.0108,.0126,chord);
 		col+=vec3(1.51,1.85,2.3)*moon*(1.-.29*grain(floor(dir*490.)));
-		if(climate==4)col=mix(sunset,col,evening.y);
+		if(climate>=4)col=mix(sunset,col,evening.y);
 		floor_color=vec3(.008,.011,.019);
 	}else if(climate==3){
 		vec3 dust=mix(vec3(.544,.255,.088),vec3(.385,.203,.123),smoothstep(.04,.678,alt));
 		col=dust+vec3(1.,.604,.295)*(.76*glow+.53*exp(-chord*17.));
 		col+=(env.r/(1.+env.r))*vec3(.21,.123,.071)*smoothstep(.025,.31,alt);
+	}
+	if(climate!=3){
+		float gold=climate>=4?evening.x:(climate==1?1.:0.);
+		float night=climate>=4?evening.y:(climate==2?1.:0.);
+		vec3 beam=night>.65?lunar:solar;
+		col=clouds_over(col,POSITION,dir,beam,gold,night);
+		if(climate>=4)floor_color=mix(mix(vec3(.40,.215,.112),vec3(.19,.073,.052),gold),vec3(.008,.011,.019),night);
 	}
 	COLOR=mix(floor_color,min(col,vec3(16.)),smoothstep(-.31,-.045,alt));
 }
