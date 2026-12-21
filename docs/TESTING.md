@@ -2,7 +2,7 @@
 
 Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 43 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.18.0
+## Reference checks for v0.18.1
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -41,7 +41,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
 | `tests/bindings.gd` | 20 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
-| `tests/prediction.gd` | 10 | Two nearby rails, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
+| `tests/prediction.gd` | 12 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
 | `tests/shared_ground.gd` | 35 | Both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |

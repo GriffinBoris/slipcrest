@@ -13,6 +13,7 @@ var newest_input := 0
 var history: Array[PackedByteArray] = []
 var elapsed := 0.
 var lead := 0.
+var acceleration := Vector3.ZERO
 var shift := [Vector3.ZERO, Vector3.ZERO]
 var rotation := [Quaternion.IDENTITY, Quaternion.IDENTITY]
 var stored := []
@@ -23,6 +24,7 @@ func reset_body():
 	pending.clear()
 	elapsed = 0.
 	lead = 0.
+	acceleration = Vector3.ZERO
 	for i in 2:
 		shift[i] = Vector3.ZERO
 		rotation[i] = Quaternion.IDENTITY
@@ -46,13 +48,17 @@ func receive(packet: PackedByteArray):
 	var first := newest - (packet.size() - 20) / 6 + 1
 	if newest <= newest_input:
 		return
+	# Keep two spare ticks around the most recent packet interval. A
+	# recovered burst must not add a permanent 100 ms steering delay.
+	var capacity := clampi(newest - newest_input + 2, 8, State.INPUT_WINDOW)
 	newest_input = newest
+	var oldest := maxi(first, newest - capacity + 1)
 	# Bound both input lag and work after a hitch. Never fast-forward host
 	# physics, even if a peer sends absurdly large jumps in its clock.
 	for k in pending.keys():
-		if k < newest - State.INPUT_WINDOW + 1:
+		if k < oldest:
 			pending.erase(k)
-	for tick in range(maxi(ack + 1, first), newest + 1):
+	for tick in range(maxi(ack + 1, oldest), newest + 1):
 		var at := 20 + (tick - first) * 6
 		pending[tick] = packet.slice(at, at + 6)
 
@@ -91,8 +97,8 @@ func _drive(m: Machine, sample: PackedByteArray):
 			m.wheels[j].roost = jets[j]
 
 
-func _project(m: Machine, dt: float):
-	var delta := m.v * dt
+func _project(m: Machine, dt: float, extra := Vector3.ZERO):
+	var delta := m.v * dt + extra
 	m.p += delta
 	var speed := m.spin.length()
 	if speed > .001:
@@ -113,8 +119,7 @@ func step(pair: Array, inputs: Array, assist: bool, ready: bool):
 		return
 	elapsed += DT
 	_drive(pair[0], sample)
-	if elapsed <= .125:
-		_project(pair[1], DT)
+	_project(pair[1], DT, acceleration * ((lead + elapsed - .5 * DT) * DT))
 	for i in 2:
 		var decay := exp(-DT * (12. + minf(18., shift[i].length() * 6.)))
 		shift[i] *= decay
@@ -130,21 +135,32 @@ func reconcile(pair: Array, tow, data: PackedByteArray, continuous: bool) -> boo
 	for i in 2:
 		var m: Machine = pair[i]
 		old.append([m.p + shift[i], rotation[i] * m.basis.get_rotation_quaternion(), m.disabled > 0.])
+	var other: Machine = pair[1]
+	var previous := other.v
 	if not State.apply(pair, tow, data, 1.):
 		return false
+	# Use the interval between host physics samples, independent of packet
+	# arrival time. Limit the trend so a single impact cannot launch a
+	# nearby rider across the camera. Gravity takes over in flight.
+	var interval := (tick - host_tick) * DT
+	if not continuous or other.parked or other.disabled > 0. or interval > .15:
+		acceleration = Vector3.ZERO
+	elif interval > 0.:
+		var trend := (other.v - previous) / interval
+		trend.y = 0.
+		acceleration = acceleration.lerp(trend.limit_length(17.) * .77, 1. - exp(-interval * 19.))
+		acceleration.y = 0. if other.grounded else -Machine.G
 	ack = confirmed
 	host_tick = tick
 	elapsed = 0.
 	var count := mini(seq - ack, history.size()) if tick else 0
-	# An uninterrupted connection supplies an estimate of round-trip
-	# delay in physics ticks. Smooth it so packet jitter cannot change the
-	# remote rider's projection horizon by a whole frame on every update.
-	var target := minf(count * DT, .125)
-	lead = lerpf(lead, target, .18) if continuous else target
+	# Both chassis must target the same simulation tick, even when an
+	# input packet takes longer than usual to reach the host.
+	lead = count * DT
 	for j in range(history.size() - count, history.size()):
 		_drive(pair[0], history[j])
 	if lead > 0.:
-		_project(pair[1], lead)
+		_project(other, lead, acceleration * (.5 * lead * lead))
 	for i in 2:
 		var m: Machine = pair[i]
 		var delta: Vector3 = old[i][0] - m.p

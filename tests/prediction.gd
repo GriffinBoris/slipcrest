@@ -25,6 +25,11 @@ func run():
 	var valid := true
 	var largest := 0
 	var gap := 0.
+	var separation := Vector3.ZERO
+	var relative_move := Vector3.ZERO
+	var spacing_error := 0.
+	var spacing_jump := 0.
+	var reversals := 0
 	var covered := 0.
 	var max_step := 0.
 	var backlog := 0
@@ -81,7 +86,19 @@ func run():
 			var pair: Array = b.session.pair(b)
 			pred.present(pair)
 			gap = maxf(gap, local.p.distance_to(partner.p))
+			# Both display poses must stay on the same timeline. Measuring
+			# the guest alone misses a frozen or trailing neighbour.
+			var expected: Vector3 = a.riders[0].p - partner.p
+			var displayed: Vector3 = b.session.remote.p - local.p
+			var relative_step := displayed - separation
 			var movement: Vector3 = local.p - shown
+			if t >= 241:
+				spacing_error = maxf(spacing_error, displayed.distance_to(expected))
+				spacing_jump = maxf(spacing_jump, relative_step.distance_to(relative_move))
+				if movement.dot(partner.v) < 0.:
+					reversals += 1
+			separation = displayed
+			relative_move = relative_step
 			if t >= 241:
 				worst_change = maxf(worst_change, movement.distance_to(last_move))
 			last_move = movement
@@ -95,6 +112,9 @@ func run():
 			valid = valid and exact == local.p
 	print("  %d poses, %.3f m max correction before filtering, %.6f m displayed, %.3f m peak step change" % [poses, raw, correction, worst_change])
 	print("  %.1f m driven, %.2f m max host gap, %d frozen ticks, peak %d soil steps, %d ticks behind" % [covered, gap, stale, largest, backlog])
+	print("  Peak relative error %.3f m, step change %.3f m, backward ticks %d" % [spacing_error, spacing_jump, reversals])
+	expect(spacing_error < .40, "close riders stay aligned across delayed snapshots")
+	expect(reversals == 0 and spacing_jump < .075, "no backward corrections or sudden relative jumps")
 	expect(early, "guest responds before the host receives throttle")
 	expect(predicted, "predict suspension in moving sand before all cuts arrive")
 	expect(valid and poses > 100 and pred.ack > 620, "bounded v5 inputs and poses all applied")

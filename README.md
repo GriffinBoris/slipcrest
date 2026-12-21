@@ -33,7 +33,7 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Closer riding in 0.18.0
+## Closer riding in 0.18.1
 
 - **Update both copies before joining.** The guest responds to your inputs locally, then blends in corrections as the host confirms them. The host still decides collisions, tow forces, crashes and tire cuts. Both riders see the same tracks.
 - **Try a keyboard ride.** Open **Controls** from the garage or pause menu. Choose a driving action with the arrows or D-pad, press Enter or A, then press a new key or button. Conflicts swap automatically. Scroll to the last row to restore the defaults.
