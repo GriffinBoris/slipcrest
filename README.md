@@ -15,12 +15,32 @@ Find a ridge, lay down a line, then cross the same ruts with another rider. Thir
 
 ## Play
 
-Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/latest) for your machine. No engine install, account or network connection is needed to play.
+Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/latest) for your machine. Local rides work offline and need no Godot install.
 
 - **macOS** — Unzip and open `Slipcrest.app`. The universal build has a local ad hoc signature and has not been notarized by Apple. If macOS blocks the downloaded copy, the source works with Godot 4.7 as described below.
-- **SteamOS / Linux x86-64** — Extract the archive. Run `./play.sh` for fullscreen or `./Slipcrest.x86_64` for a window. The game needs Vulkan. Add the executable as a non-Steam game with launch option `--fullscreen` and choose a standard Gamepad layout for each controller in Steam Input. The build runs natively on Linux. The `art` folder contains a portrait grid, landscape grid, hero, logo and mark.
+- **SteamOS** — Use the [quick install](#steamos-quick-install) below. For other Linux x86-64 desktops, extract the archive and run `./play.sh`. The game requires Vulkan.
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
+
+## SteamOS quick install
+
+In Desktop Mode, keep Steam signed in and exit Slipcrest. Paste into Konsole to install or update, including the shortcut and library artwork.
+
+```bash
+curl -fL --retry 3 https://github.com/GriffinBoris/slipcrest/releases/latest/download/install-steamos.sh -o "$HOME/install-slipcrest.sh" &&
+bash "$HOME/install-slipcrest.sh"
+```
+
+See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
+
+## Two machines and stronger engines in 0.14.0
+
+![The view from the MX 450 following a second player on Star Pass](docs/friends.png)
+
+- **Ride with friend** gives each rider their own screen. Select your Rider 1 machine, create a ride and share the invite code. Your friend enters it and you approve the connection. Use a home LAN or Tailscale between homes. [Connection setup and limitations](docs/FRIENDS.md).
+- **Workshop** has five motors and five power maps per vehicle. Stock power rises 20%. Try **Big bore + Holeshot** for a sharp launch or **Race build + Unlimited** for maximum output. Inspect horsepower, pull relative to stock and time to full throttle as you tune.
+- **Star Pass** is a good place to compare steering. Hold RT, steer halfway and tap A, then try a full-stick slide. Brief hops no longer cancel a powered drift. Steering changes your actual path even on fast runs.
+- **Launch Valley** has deeper cuts, taller banks and more spray under load. Hold both triggers, steer through the sand and release LT to drive through your trench. Loose walls can slump back in.
 
 ## Sand and the fleet in 0.13.0
 
@@ -125,12 +145,12 @@ The engine follows throttle, load and gear changes. Both riders have their own e
 Choose **Workshop** in the garage. In split-screen select the rider first. Change the vehicle, tires, motor, power map, suspension and pressure with left and right. The vehicle preview, engine power and bump travel reflect your selections. Choose **Done** or press B to save. **Restore stock** resets only the selected model for that rider.
 
 - **Tires** — All terrain for mixed ground, Paddle for loose sand or Hardpack for lower rolling resistance.
-- **Motor** — Stock, Torque for shorter gearing or High rev for more peak power.
-- **Power** — Standard, Mellow for smoother acceleration or Race for maximum output.
+- **Motor** — Stock, Torque, High rev, Big bore for low-end pull or Race build for peak power.
+- **Power** — Standard, Mellow, Race, Holeshot for a quick response or Unlimited for maximum output.
 - **Suspension** — Standard, Plush for longer travel or Firm for less movement under braking and acceleration.
 - **Pressure** — Standard, Low for a broader footprint and more flotation, or High to dig further into loose sand.
 
-Select **Gearbox → Manual** for a six-speed sequential box. D-pad up and down shift one gear. Hold the right stick button to open the clutch. The gearbox rejects downshifts that would over-rev the engine. Launch assistance is still active. The Race map raises peak output and extends the gearing. High rev plus Race gives the highest peak power.
+Select **Gearbox → Manual** for a six-speed sequential box. D-pad up and down shift one gear. Hold the right stick button to open the clutch. The gearbox rejects downshifts that would over-rev the engine. Launch assistance is still active. The Race map raises peak output and extends the gearing. Race build plus Unlimited gives the highest peak power.
 
 Choose a **Paint** color, **Wheels** finish and **Exhaust** note. Select **Walk around** to inspect the vehicle on the workshop floor. Move with the left stick or WASD and look around with the right stick or arrow keys. Press B or Esc to return.
 
@@ -197,3 +217,8 @@ tools/godot
 ```
 
 Install matching Godot export templates to run `tools/package linux` or, on a Mac, `tools/package both`. Packages appear under `build/dist`. The [SteamOS install notes](docs/STEAMOS.md) cover registration and artwork. See the [simulation notes](docs/ENGINE.md), [validation and capture instructions](docs/TESTING.md) and [asset credits](docs/CREDITS.md).
+
+
+## Build and release
+
+[GitHub Actions](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) builds on pull requests, pushes to main and manual runs. A matching `vX.Y.Z` tag also publishes a GitHub release. Set both version fields in `export_presets.cfg` before tagging. The runner verifies Godot 4.7 downloads, tests the game, exports Linux and macOS, then exercises the installer with a temporary Steam account fixture on Linux. Only the tag publication job can write releases.

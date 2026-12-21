@@ -1148,16 +1148,22 @@ func settle(dt: float, budget := 88):
 		fly()
 	var pending := avalanches.size()
 	grouped = pending > (480 if grouped else 1280)
-	busy = pending > (8200 if busy else 18000)
+	busy = pending > (5600 if busy else 10600)
 	budget += mini(61, pending / 14) + mini(58, maxi(0, pending - 18500) / 180)
 	# Avoid repeatedly reactivating a large slope for sub-centimetre
 	# movement while both riders are cutting fresh tracks at speed.
+	var backlog := smoothstep(1600., 7500., pending)
 	var wake_limit := .0016 + .0074 * smoothstep(1000., 6500., pending)
-	# With no airborne soil to land, use the remaining time on the last
-	# few banks. Stop when a pair would move less than a couple of mm.
+	# Each delayed visit represents several missed relaxation ticks. Let
+	# more of a steep face fall in that time, still bounded by its excess.
+	var transfer_limit := dt * (1.1 + 3.6 * backlog)
+	# With no airborne soil to land, use the remaining time on the walls.
+	# Resolve large slumps first and finish the last banks to millimetres.
 	if in_flight.is_empty() and pending > 0:
-		budget += 64
-		wake_limit = maxf(wake_limit, .0025)
+		budget += 64 + mini(88, pending / 12)
+		var settling := smoothstep(128., 1250., pending)
+		transfer_limit = maxf(transfer_limit, dt * (1.1 + 2.9 * settling))
+		wake_limit = maxf(wake_limit, .0025 + .003 * settling)
 	elif pending > budget:
 		# A spinning wheel revisits the same floor every tick. Give the
 		# collapsing lips one extra block of work while a pit is active,
@@ -1203,7 +1209,7 @@ func settle(dt: float, budget := 88):
 			# Limit the thickness crossing one edge on each visit. A deep
 			# undercut yields in stages instead of a single discontinuous jump
 			# when a delayed part of the relaxation queue reaches the wheel.
-			var flux := signf(diff) * minf(1.1 * dt, excess * .415 + .0007) * strength
+			var flux := signf(diff) * minf(transfer_limit, excess * .415 + .0007) * strength
 			add(k, -flux, 0., false)
 			add(n, flux, 0., false)
 			wake(k)
@@ -1256,7 +1262,10 @@ func imprint(
 	var chord := 2. * sqrt(maxf(0., sink * (2. * radius - sink)))
 	var transverse := absf(axis.cross(forward))
 	var span := lerpf(width, maxf(width, chord), transverse * minf(1., caught * 1.4))
-	var rad := span * .5 / PITCH
+	# The failure plane spreads beyond the tread as a loaded wheel sinks.
+	# A broadside skid already spans much of that shoulder with its chord.
+	var shoulder := minf(width * .20, sink * (.28 + .30 * loose)) * (1. - .56 * transverse)
+	var rad := (span * .5 + shoulder) / PITCH
 	# A powered tire scrapes along its buried arc. At crawling speed
 	# the spinning tread repeatedly collects the banks collapsing onto it.
 	# At road speed the ordinary sweep already covers the contact length.
@@ -1265,7 +1274,7 @@ func imprint(
 	# A buried hub loads more of the chassis onto the surrounding
 	# bank and recirculates loose fill, reducing effective tread reach.
 	var lip := smoothstep(.24, .74, -offset(pos.x, pos.z)) if auger > 0. else 0.
-	var patch := 1.92 + auger * maxf(0., minf(chord * .41 / PITCH, 3.85) - 1.92) * (1. - .65 * lip)
+	var patch := 1.92 + auger * maxf(0., minf(chord * .44 / PITCH, 4.35) - 1.92) * (1. - .55 * lip)
 	# Project the swept contact onto the grid. A diagonal skid reaches
 	# farther into a corner cell than the width or length alone.
 	var margin := axis.abs() * patch + across.abs() * (rad + .61)
@@ -1274,7 +1283,9 @@ func imprint(
 	var sorted := sin((pos.x + phase.x) * 1.97 + sin(pos.z * .45)) * sin(pos.z * 2.44 + phase.y)
 	stress *= 1. + sorted * .11
 	var travel := minf(1., length * .5)
-	var spin := minf(38., slip) * dt
+	# More slip keeps cutting as the tire spins up. At high rpm the lugs
+	# revisit their own loose refill and each extra revolution takes less.
+	var spin := slip * dt / sqrt(1. + slip * slip / 3025.)
 	var scoop := smoothstep(1.2, 18., absf(shear))
 	var digging := 1. - smoothstep(.2, 2.2, length)
 	# A rolling tread squeezes a berm out to each side. Sliding cuts a
@@ -1287,6 +1298,14 @@ func imprint(
 	# full slip the amount removed still depends on load and footprint.
 	blade += loaded * (spin * lerpf(.036, .021, auger) + travel * .013) * (.6 + .63 * loose)
 	blade += travel * (.051 * caught + .029 * slide * transverse) * (.42 + loose)
+	# The swept contact has a full pressure strip and two tapered ends
+	# whose combined area equals one patch. Compensate for decreasing
+	# overlap as the wheel crosses more cells per tick. A stationary dig
+	# still depends on shear, and a dry loose bed yields more than crust.
+	var sweep := smoothstep(.05, 1.9, length)
+	var coverage := maxf(1., 1.89 * length / (length + patch))
+	var bite := (.16 + .24 * loose + .11 * slide + .12 * loaded)
+	blade *= lerpf(1. + .16 * auger * (1. - lip), (1. + bite) * coverage, sweep)
 	# Sample the uncut sheet under the patch once, then account for the
 	# exposed depth of each lug separately. Rapid shear weakens a wet crust.
 	var soils := profile(pos.x, pos.z, _fresh(pos.x, pos.z))
@@ -1364,10 +1383,10 @@ func imprint(
 	var pickup := 0.
 	if omega * shear > 0.:
 		pickup = smoothstep(2.5, 9.5, absf(shear)) * (.45 + .55 * loose) * (1. - .74 * slide)
-	var eject := removed * maxf(churn * (.41 + .44 * digging), pickup * (.65 + .20 * digging))
+	var eject := removed * maxf(churn * (.41 + .44 * digging), pickup * (.60 + .25 * digging))
 	# Spill along the sides on a rolling pass. Entrained sand mostly
 	# leaves the pit when the tread is spinning much faster than travel.
-	eject += (removed - eject) * loaded * (.39 + .2 * auger)
+	eject += (removed - eject) * loaded * (.32 + .27 * auger)
 	var berm := removed - eject
 	# The berm sides are relative to the *path*. Project lateral slip into
 	# that frame so backing up and sliding sideways load the correct bank.
@@ -1407,20 +1426,20 @@ func imprint(
 	if eject > .00000001:
 		var packet := Parcel.new()
 		var release := grains.randf()
-		var speed := minf(7.5, .89 + .29 * absf(shear) + .68 * slide) * lerpf(.74, 1.23, release)
-		speed = lerpf(speed, minf(5.8, .72 + .105 * absf(shear)), digging)
+		var speed := minf(9., .96 + .37 * absf(shear) + .82 * slide) * lerpf(.74, 1.23, release)
+		speed = lerpf(speed, minf(6.3, .82 + .14 * absf(shear)), digging)
 		# A dense core falls back near the cut. A smaller share leaves
 		# nearer tread speed and carries loose sand over the low bank.
-		var tip := minf(9.8, .93 + .48 * absf(shear))
+		var tip := minf(13.2, .93 + .61 * absf(shear))
 		var crest := smoothstep(.63 * digging, 1., release)
 		speed = lerpf(speed, tip * lerpf(.64 - .31 * digging, 1.24, crest), pickup)
-		var side := grains.randf_range(-.182, .182) * speed + clampf(lateral_slip * .61, -4.2, 4.2)
+		var side := grains.randf_range(-.195, .195) * speed + clampf(lateral_slip * .74, -5.7, 5.7)
 		var velocity := Vector2(forward.y, -forward.x) * side - forward * speed * signf(shear)
 		# Deeper pits engage more of the rising back of the wheel.
 		var surface := height(pos.x, pos.z)
 		var buried := maxf(0., -offset(pos.x, pos.z))
 		var up := (
-			(.94 + speed * .53 + minf(.45, buried) * 3.05 + plunge * 2.1)
+			(.94 + speed * .56 + minf(.52, buried) * 3.05 + plunge * 2.6)
 			* grains.randf_range(.78, 1.26)
 		)
 		# The scooped fraction must clear the lip, or it will fall back
@@ -1430,7 +1449,7 @@ func imprint(
 		kick = Vector3(velocity.x, up, velocity.y)
 		if length > .18:
 			var fling := clampf((absf(omega) * radius - absf(shear)) * .077, 0., 1.)
-			kick.y += (1.48 * fling + .75 * slide) * (.53 + .62 * loose)
+			kick.y += (1.77 * fling + 1.06 * slide) * (.53 + .62 * loose)
 			packet.spread = across * (.68 + .66 * loose + slide) + axis * length * .36
 		# Damp aggregates release in a tighter fan. Their lower drag per
 		# unit volume is applied in flight. Loose dry grains spread more.

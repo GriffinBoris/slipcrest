@@ -37,8 +37,8 @@ const DESCRIPTIONS = [
 const PARTS = ["Tires", "Motor", "Power", "Suspension", "Pressure"]
 const CHOICES = [
 	["All terrain", "Paddle", "Hardpack"],
-	["Stock", "Torque", "High rev"],
-	["Standard", "Mellow", "Race"],
+	["Stock", "Torque", "High rev", "Big bore", "Race build"],
+	["Standard", "Mellow", "Race", "Holeshot", "Unlimited"],
 	["Standard", "Plush", "Firm"],
 	["Standard", "Low", "High"]
 ]
@@ -51,12 +51,16 @@ const NOTES = [
 	[
 		"Factory gearing and power band.",
 		"Pull harder at low speed.",
-		"Trade low-end pull for top speed."
+		"Trade low-end pull for top speed.",
+		"More low-end torque for deep sand and steep climbs.",
+		"A lighter flywheel and more power at high RPM."
 	],
 	[
 		"A smooth, linear throttle.",
 		"Ease into the power on loose slopes.",
-		"More power at full throttle."
+		"More power and longer gears for fast runs.",
+		"Quickest throttle response and short launch gears.",
+		"Maximum power for long straights. Expect wheelspin."
 	],
 	[
 		"Balanced for jumps and turns.",
@@ -70,7 +74,11 @@ const NOTES = [
 	]
 ]
 const CAMS = ["Chase", "Wide", "Helmet"]
-enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP, REPLAY, WALK }
+const Lobby = preload("res://src/friend_lobby.gd")
+const FriendRide = preload("res://src/friend_ride.gd")
+enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP, REPLAY, WALK, FRIEND }
+var lobby := Lobby.new()
+var session := FriendRide.new()
 var mode := Mode.GARAGE
 var from_mode := Mode.GARAGE
 var layout := 0
@@ -162,7 +170,7 @@ func _ready():
 				var saved = config.get_value("workshop", "r%d_model%d" % [k, model], [])
 				if saved is Array and saved.size() in [4, PARTS.size()]:
 					for slot in saved.size():
-						builds[k][model][slot] = clampi(int(saved[slot]), 0, 2)
+						builds[k][model][slot] = clampi(int(saved[slot]), 0, CHOICES[slot].size() - 1)
 				var trim = config.get_value("custom", "r%d_model%d" % [k, model], [])
 				if trim is Array and trim.size() == TRIM.size():
 					for part in TRIM.size():
@@ -236,7 +244,7 @@ func _ready():
 
 
 func save_stats():
-	if demo:
+	if demo or session.playing:
 		return
 	config.set_value("game", "layout", return_layout if training else layout)
 	config.set_value("game", "site", site)
@@ -265,12 +273,13 @@ func save_stats():
 
 
 func _exit_tree():
+	session.link.stop()
 	save_tracks()
 	save_stats()
 
 
 func save_tracks():
-	if trails and not demo and not training and not trails.save(sand, saved_marks):
+	if trails and not demo and not training and not session.playing and not trails.save(sand, saved_marks):
 		notify_user("Could not save tracks")
 
 
@@ -343,9 +352,9 @@ func clear():
 	look_inputs.clear()
 
 
-func create_player(i: int, where: Vector2, yaw: float, preview := false):
+func create_player(i: int, where: Vector2, yaw: float, preview := false, guest := PackedByteArray()):
 	var slot := mechanic if mode == Mode.SHOP else i
-	var model: int = selection[slot]
+	var model: int = selection[slot] if guest.is_empty() else guest[0]
 	var preview_pair: bool = preview and mode == Mode.GARAGE and rows()[cursor] == "Tow rescue"
 	if training or preview_pair:
 		var lead: int = rescue.driver if training else 0
@@ -354,10 +363,13 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 			if slot == lead
 			else Machine.UTILITY
 		)
-	var m := Machine.new(sand, model, [] if training or preview_pair else builds[slot][model])
+	var parts: Array = builds[slot][model] if guest.is_empty() else Array(guest.slice(1, 6))
+	var m := Machine.new(sand, model, [] if training or preview_pair else parts)
 	m.air_assist = air_assist
 	m.spawn(where, yaw)
 	var trim: Array = [0, 0, 0, 0] if training or preview_pair else trims[slot][model]
+	if not guest.is_empty():
+		trim = Array(guest.slice(6))
 	m.manual = bool(trim[0])
 	if mode == Mode.SHOP:
 		# The workshop floor is level. Physics resumes on the real dunes at launch.
@@ -392,6 +404,7 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 
 func garage():
 	clear()
+	session.close(self)
 	if training:
 		switch_world(free_world)
 		free_world = null
@@ -585,7 +598,9 @@ func recover(i: int, start := false):
 	if training:
 		launch(rescue.driver)
 		return
-	if start and markers:
+	if start and session.playing:
+		riders[i].spawn(session.origin + Vector2(2.2 if session.link.hosting else -2.2, 0))
+	elif start and markers:
 		riders[i].spawn(markers[i][0], markers[i][1])
 	elif start:
 		riders[i].spawn(
@@ -610,6 +625,9 @@ func device_changed(id: int, connected: bool):
 	if not connected and mode == Mode.WALK and id == menu_pad:
 		mode = Mode.SHOP
 		orbit_menu()
+		return
+	if not connected and mode == Mode.FRIEND and id == menu_pad:
+		garage()
 		return
 	if connected or mode in [Mode.GARAGE, Mode.SHOP, Mode.WALK]:
 		return
@@ -658,6 +676,8 @@ func rows() -> Array:
 			list + ["Vehicle"] + PARTS + TRIM + ["Walk around", "Badges", "Restore stock", "Done"]
 		)
 	if mode == Mode.PAUSE:
+		if session.playing:
+			return ["Resume", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
 		var list := ["Resume", "Restart line", "Garage"]
 		if active == 2:
 			list.append("Split")
@@ -697,6 +717,7 @@ func rows() -> Array:
 			"Workshop",
 			"Weather",
 			"Dune seed",
+			"Ride with friend",
 			"Tow rescue",
 			"Controls",
 			"Quit"
@@ -809,6 +830,10 @@ func press(id: int, cmd: String):
 			else Window.MODE_WINDOWED
 		)
 		return
+	if mode == Mode.FRIEND:
+		if id == menu_pad or (menu_pad < 0 and id < 0) or cmd in ["back", "pause"]:
+			session.press(self, lobby.press(cmd))
+		return
 	if mode == Mode.REPLAY:
 		replay.press(self, cmd)
 		return
@@ -832,6 +857,9 @@ func press(id: int, cmd: String):
 					notify_user(event.place(Vector2(p.x, p.z), sand))
 				elif cmd == "undo" or cmd == "back":
 					notify_user(event.undo())
+			if cmd == "tow" and session.playing:
+				notify_user("Tow lines are available in local split screen")
+				return
 			if cmd == "tow" and not event.timed():
 				var msg := tow.toggle(riders, idx)
 				if not training or not tow.attached:
@@ -892,6 +920,11 @@ func press(id: int, cmd: String):
 		customize(label, d)
 		return
 	match label:
+		"Ride with friend":
+			lobby = Lobby.new()
+			lobby.addresses = FriendRide.Link.addresses()
+			menu_pad = id
+			mode = Mode.FRIEND
 		"Replay / Photo":
 			mode = Mode.REPLAY
 			replay.open(self, id)
@@ -1009,7 +1042,7 @@ func press(id: int, cmd: String):
 			for i in active:
 				recover(i, true)
 			resume()
-		"Garage":
+		"Garage", "Leave ride":
 			garage()
 		"Split":
 			layout = 3 - layout
@@ -1050,6 +1083,10 @@ func shutdown():
 func _input(event: InputEvent):
 	if demo:
 		return
+	if mode == Mode.FRIEND and event is InputEventKey and event.pressed and not event.echo:
+		if event.unicode >= 48 and event.unicode <= 57:
+			lobby.digit(event.unicode - 48)
+			return
 	var e := controls.event(event)
 	if mode == Mode.RIDE and event is InputEventJoypadButton and event.pressed:
 		e[1] = (
@@ -1179,16 +1216,21 @@ func update_scene(dt: float):
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
 		var partner = riders[1 - i] if training or tow.attached else null
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
+	if session.playing and session.remote:
+		session.render(self, dt)
 	# Update only after both front ends and wheel carriers have moved.
 	for i in active:
 		fields[i].contact(rigs)
 	sand.dirty.clear()
-	replay.record(self)
+	if not session.playing:
+		replay.record(self)
 
 
 func _process(dt: float):
 	if not is_node_ready():
 		return
+	if mode == Mode.FRIEND or session.playing:
+		session.tick(self)
 	if mode == Mode.WALK and cameras:
 		bay.walk(cameras[0], menu_pad, minf(dt, .06), riders[0])
 	elif mode == Mode.REPLAY:

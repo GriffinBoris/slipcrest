@@ -104,7 +104,7 @@ func gain(i: int, level: float, hz: float, dt: float):
 	a.pitch_scale = lerpf(a.pitch_scale, hz, 1. - exp(-dt * 18.))
 
 
-func mix_engine(m, dt: float, on: bool) -> void:
+func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 	if players.is_empty():
 		return
 	for voice in voices:
@@ -116,8 +116,8 @@ func mix_engine(m, dt: float, on: bool) -> void:
 		texture_target = rng.randf_range(.87, 1.13)
 	drift = lerpf(drift, target, 1. - exp(-dt * 7.))
 	texture_level = lerpf(texture_level, texture_target, 1. - exp(-dt * 5.))
-	volume = .735 if on else 0.
-	var pitch: float = [1., .749, .60, 1.27, .93, .61][m.kind] * [1., .87, 1.115][m.motor]
+	volume = .735 * attenuation if on else 0.
+	var pitch: float = [1., .749, .60, 1.27, .93, .61][m.kind] * [1., .87, 1.115, .82, 1.068][m.motor]
 	var rpm: float = m.rpm if m.disabled <= 0. else 1320.
 	# All three recording bands follow one engine speed. A gear change
 	# now comes from the drivetrain, with a brief cut in exhaust load.

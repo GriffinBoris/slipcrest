@@ -22,6 +22,18 @@ During a stationary burnout the brake constrains horizontal motion at the front 
 
 `src/rescue.gd` times a controlled pull from the first attachment. The trailer must experience strap load near the pit and cross the gate while coupled. Practice swaps in a separate terrain and stock machines. Restart, swap, crash and return to garage clean up attachment state. The camera widens around the midpoint while the pair is slow. Orbit input and higher speed return framing to the rider.
 
+### Tuning and high-speed slides
+
+All six vehicles scale their reference power by 1.20 compared with 0.13. The five motors alter torque delivery, flywheel inertia and gearing. The five maps select available output, trigger response and launch slip. The workshop reports crank horsepower, maximum pull versus the stock model, and the trigger ramp rounded up to the next 120 Hz tick. Actual acceleration also depends on wheelspin, terrain, loading and gear.
+
+At speed the front tires can take a larger steering angle. The front contact builds the turning force and the rear axle can break loose independently. Holding the rear brake during a short wheel hop retains the slide request. A fresh contact still has to generate the force. A drifting tire widens the excavation according to its buried arc and sideways motion. Under high load, the sand simulation increases the amount that can slump across an edge while preserving the volume transfer between neighbors.
+
+### Friend free ride
+
+The [player guide](FRIENDS.md) describes setup. `src/friend_link.gd` binds a UDP socket to the selected private address only while a ride is open. A join requires a matching code, a fresh guest session identifier and host acceptance. The invite expires after five minutes, inactive connections close after fifteen seconds and stale frames are discarded. The protocol expects a trusted network and provides no transport encryption of its own.
+
+`src/friend_ride.gd` isolates settings and terrain from the normal save. The two machines agree on the host's world and exchange a ten-byte equipment selection. Each runs its own full 120 Hz physics loop. `src/friend_pose.gd` checks explicit numeric fields and projects received wheel contacts into the other player's terrain. Active peers send up to 30 snapshots per second, 300 bytes for the MX and 444 for the others before framing. Remote observations drive a rendered rig, spray and distance-attenuated engine sound. No game objects are deserialized. New snapshots can replace missing frames without delaying local control. This model allows local sand to diverge and excludes inter-vehicle impulses, tow constraints and scored events.
+
 ## Stunts and crashes
 
 Pitch against the throttle to unload the front axle. Push forward while braking to transfer the load to the front. A bounded rider torque controls the rate of rise on the MX and both quads. As the center of mass passes over the rear hub, the rider loses leverage. Releasing the stick or tapping the rear brake early brings the front down. The previous fixed wheelie angle is gone. A stunt label requires the corresponding axle to unload. The rail has a longer wheelbase and stays planted.

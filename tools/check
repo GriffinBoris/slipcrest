@@ -69,5 +69,19 @@ run sport_detail --script tests/sport_detail.gd
 grep 'Sport detail: .*0 failures' build/sport_detail.log
 run heavy_detail --script tests/heavy_detail.gd
 grep 'Heavy detail: .*0 failures' build/heavy_detail.log
+run tuning --script tests/tuning.gd
+grep 'Tuning: .*0 failures' build/tuning.log
+run steer_response --script tests/steer_response.gd
+grep 'Steer response: .*0 failures' build/steer_response.log
+run dynamic_sand --script tests/dynamic_sand.gd
+grep 'Dynamic sand: .*0 failures' build/dynamic_sand.log
+run friend_link --script tests/friend_link.gd
+grep 'Friend link: .*0 failures' build/friend_link.log
+run friend_lobby --script tests/friend_lobby.gd
+grep 'Friend lobby: .*0 failures' build/friend_lobby.log
+run friend_pose --script tests/friend_pose.gd
+grep 'Friend pose: .*0 failures' build/friend_pose.log
+run friend_ride --script tests/friend_ride.gd
+grep 'Friend ride: .*0 failures' build/friend_ride.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

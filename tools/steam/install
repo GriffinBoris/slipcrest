@@ -2,17 +2,29 @@
 # Run in a temporary directory on SteamOS containing game.tar.gz and shortcut-id.py.
 set -euo pipefail
 cd "$(dirname "$0")"
+[[ $# -ge 2 && $# -le 3 ]] || { echo 'Expected an archive digest, version and optional Steam account ID.'; exit 2; }
 export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 [[ "$1" =~ ^[0-9a-f]{64}$ ]] && [[ "$2" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || exit 1
 printf '%s  game.tar.gz\n' "$1" | sha256sum -c -
 root="$HOME/.local/share/gitops/slipcrest"
 entry="$HOME/.local/share/applications/slipcrest.desktop"
 configs=("$HOME"/.steam/steam/userdata/[0-9]*/config)
-if [[ $# -gt 2 && "$3" =~ ^[0-9]+$ ]]; then configs=("$HOME/.steam/steam/userdata/$3/config"); fi
-[[ ${#configs[@]} -eq 1 && -d "${configs[0]}" ]] || { echo "Select the Steam account ID as the third argument."; exit 1; }
+if [[ $# -gt 2 ]]; then
+    [[ $3 =~ ^[0-9]+$ ]] || { echo 'Steam account IDs must be numeric.'; exit 2; }
+    configs=("$HOME/.steam/steam/userdata/$3/config")
+fi
+[[ ${#configs[@]} -eq 1 && -d "${configs[0]}" ]] || { echo "Sign in to Steam. For multiple accounts, run the installer with your numeric userdata folder name."
+    ls -d "$HOME"/.steam/steam/userdata/[0-9]* 2>/dev/null || true; exit 1; }
 config=${configs[0]}
 shortcuts="$config/shortcuts.vdf"
-pgrep -u "$(id -u)" -x steam >/dev/null
+pgrep -u "$(id -u)" -x steam >/dev/null || { echo "Start Steam before installing Slipcrest."; exit 1; }
+check_closed() {
+    if pgrep -u "$(id -u)" -f '^([^ ]*/)?Slipcrest[.]x86_64( |$)' >/dev/null; then
+        echo 'Finish your ride and exit Slipcrest before updating.'
+        exit 1
+    fi
+}
+check_closed
 if [[ -f $shortcuts ]] && grep -aqF 'Slipcrest' "$shortcuts" && ! grep -aqF "$entry" "$shortcuts"; then
     echo 'An unmanaged Slipcrest shortcut already exists.'
     exit 1
@@ -23,10 +35,19 @@ exec 9>"$root/.install.lock"
 flock -n 9 || { echo 'Another Slipcrest install is running.'; exit 1; }
 target="$root/versions/$2-${1:0:12}"
 [[ ! -L "$target" ]]
+if [[ -f "$root/current/VERSION" ]]; then
+    current=$(cat "$root/current/VERSION")
+    [[ "$current" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || { echo "Unrecognized installed version."; exit 1; }
+    [[ $(printf '%s\n' "$current" "$2" | sort -V | tail -1) == "$2" ]] || {
+        echo "Slipcrest $current is newer than this installer. Download the latest installer."
+        exit 1
+    }
+fi
 if [[ ! -d "$target" ]]; then
     stage=$(mktemp -d "$root/versions/.stage.XXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     tar --no-same-owner -xzf game.tar.gz -C "$stage"
+    if [[ -f "$stage/VERSION" ]]; then [[ $(cat "$stage/VERSION") == "$2" ]]; fi
     test -x "$stage/Slipcrest.x86_64"
     for name in icon portrait landscape hero logo; do test -s "$stage/art/$name.png"; done
     "$stage/Slipcrest.x86_64" --headless --quit-after 360 -- --verify >verify.log 2>&1
@@ -52,15 +73,13 @@ Terminal=false
 Categories=Game;
 DESKTOP
 if ! grep -aqF "$entry" "$shortcuts" 2>/dev/null; then
+    [[ -x /usr/bin/steamos-add-to-steam ]] || { echo "SteamOS add-to-Steam helper missing. See docs/STEAMOS.md for manual installation."; exit 1; }
     systemd-run --user --wait --pipe --collect --quiet --property=RuntimeMaxSec=30s /usr/bin/steamos-add-to-steam "$entry"
     for i in {1..24}; do grep -aqF "$entry" "$shortcuts" 2>/dev/null && break; sleep 1; done
 fi
 id=$(python3 shortcut-id.py "$shortcuts" "$entry" "$root/launch")
 [[ $id =~ ^[0-9]+$ ]]
-if pgrep -u "$(id -u)" -f '^([^ ]*/)?Slipcrest[.]x86_64( |$)' >/dev/null; then
-    echo 'Finish your ride and exit Slipcrest before switching builds.'
-    exit 1
-fi
+check_closed
 activate() {
     local build=$1 pair src dst
     mkdir -p "$config/grid"

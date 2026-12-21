@@ -39,9 +39,16 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 	var supported := 0
 	var overturned := false
 	var label := "model %d catch %s " % [model, catch_it]
+	# Start the same pull as each model reaches rolling speed. Pulling
+	# during wheelspin can leave the Twin bouncing on its rear tires.
+	var onset := -1
 	for i in 380:
-		var back := i >= 60 and (not catch_it or i < 166)
-		m.step(DT, 1., 0., 0., -1. if back else 0., 0., catch_it and i >= 166 and i < 192)
+		if onset < 0 and m.v.z >= 3.:
+			onset = i
+		var elapsed := i - onset
+		var back := onset >= 0 and (not catch_it or elapsed < 106)
+		var feather := catch_it and onset >= 0 and elapsed >= 106 and elapsed < 132
+		m.step(DT, 1., 0., 0., -1. if back else 0., 0., feather)
 		s.settle(DT)
 		if m.stunt == "Wheelie":
 			supported += 1
@@ -93,8 +100,9 @@ func wall_run(s: Sand, input: Vector3):
 	var bank := 0.
 	var duration := 1.58 if input.x else 1.92
 	for i in 1450:
-		# A short wheel skip on approach is not the jump off the lip.
-		if m.air > .05 and onset < 0:
+		# Ignore suspension skips on the climb. Commit only once the
+		# bike clears the finish gate and stays airborne for 17 ticks.
+		if onset < 0 and m.p.z >= Parks.SITES[0].y + 108. and m.air >= .14:
 			onset = i
 		var pressing := onset >= 0 and (i - onset) * DT < duration
 		var stick := input if pressing else Vector3.ZERO

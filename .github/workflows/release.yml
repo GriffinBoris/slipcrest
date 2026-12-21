@@ -1,0 +1,73 @@
+name: Build Slipcrest
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release number
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fx "application/version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
+          grep -Fx "application/short_version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
+      - name: Install verified Godot editor and templates
+        run: tools/ci-godot
+      - name: Test, export both platforms and verify the Mac app
+        run: tools/package both
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slipcrest
+          path: build/dist/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+
+  steam:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: slipcrest
+          path: build/dist
+      - name: Verify downloads and exercise SteamOS setup in a temporary home
+        run: bash tests/steam-install
+
+  release:
+    needs: steam
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: slipcrest
+      - name: Publish the verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "Slipcrest ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes 'On SteamOS, switch to Desktop Mode, sign into Steam and quit Slipcrest. [Install or update with the same command](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature.' \
+            Slipcrest-SteamOS-x86_64.tar.gz Slipcrest-macOS.zip install-steamos.sh SHA256SUMS

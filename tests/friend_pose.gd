@@ -1,0 +1,217 @@
+extends SceneTree
+
+const Pose = preload("res://src/friend_pose.gd")
+const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/sand.gd")
+const Spray = preload("res://src/spray.gd")
+const DT := 1. / 120.
+var checks := 0
+var failures := 0
+
+
+# Keep both sand solvers live and independent. Only the local machine
+# gets stepped. Its unmodified wheel outputs drive the remote rig and bed.
+class Lane:
+	extends Sand
+
+	func base(_x: float, _z: float) -> float:
+		return 0.
+
+	func sheet(_x: float, _z: float) -> Vector2:
+		return Vector2(0., .78)
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ", label)
+		failures += 1
+
+
+func _initialize():
+	var a := Lane.new()
+	var b := Lane.new()
+	for kind in 6:
+		a.reseed(0)
+		b.reseed(0)
+		var parts := [kind % 3, 1, 2, kind % 3, (kind + 1) % 3]
+		var local := Machine.new(a, kind, parts)
+		var remote := Machine.new(b, kind, parts)
+		ride(local, remote)
+		hostile(local, remote)
+		relocate(local, remote)
+		spin_in_place(local, remote)
+	landscapes()
+	print("Friend pose: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func ride(local: Machine, remote: Machine):
+	var label := "model %d " % local.kind
+	local.spawn(Vector2(12698., -670.))
+	remote.spawn(Vector2.ZERO)
+	var packet := Pose.encode(local)
+	expect(packet.size() > 0 and packet.size() <= 800, label + "bounded packet")
+	expect(Pose.apply(remote, packet, 1., false) and remote.parked, label + "parked")
+	expect(remote.p == local.p and remote.sand.touched == 0, label + "no join scar")
+	var spray := Spray.new()
+	var peak := 0.
+	var speed := 75. * .44704
+	local.v = Vector3.BACK * speed
+	for w in local.wheels:
+		w.speed = speed / w.radius
+	var ok := true
+	var matched := true
+	for i in 96:
+		local.step(DT, 1., 0., .4 if i >= 48 else 0., .1, -.15, i >= 60)
+		local.sand.settle(DT)
+		remote.sand.settle(DT)
+		if i % 4 != 3:
+			continue
+		packet = Pose.encode(local)
+		ok = Pose.apply(remote, packet, 1., i > 3) and ok
+		if i == 3:
+			expect(remote.sand.touched == 0, label + "first moving sample is visual only")
+		matched = matched and remote.p.is_equal_approx(local.p) and remote.v == local.v
+		matched = matched and remote.basis.is_equal_approx(local.basis)
+		matched = matched and is_equal_approx(remote.steer, local.steer)
+		matched = matched and is_equal_approx(remote.throttle, local.throttle)
+		for j in local.wheels.size():
+			var src: Machine.Tire = local.wheels[j]
+			var dst: Machine.Tire = remote.wheels[j]
+			matched = matched and src.contact == dst.contact
+			matched = matched and is_equal_approx(src.compression, dst.compression)
+			matched = matched and absf(angle_difference(src.angle, dst.angle)) < .0001
+			if src.contact:
+				matched = matched and src.hit == dst.hit and src.roost == dst.roost
+				matched = matched and is_equal_approx(src.slip, dst.slip)
+		peak = maxf(peak, spray.loaded_wheels(remote))
+	spray.free()
+	expect(ok and matched, label + "30 Hz chassis, steering, suspension and wheel state")
+	expect(remote.sand.shifted > .001 and remote.sand.touched > 6, label + "75 mph tracks")
+	expect(peak > .02 and remote.sand.tossed > 0., label + "moving spray and thrown sand")
+	var touched := remote.sand.touched
+	expect(Pose.apply(remote, packet, .4, false) and remote.sand.touched == touched,
+		label + "visual refresh does not deepen a cut")
+	print("  Model %d, %d bytes, %d cuts, peak jet %.2f" % [local.kind, packet.size(), touched, peak])
+
+
+func hostile(local: Machine, remote: Machine):
+	var label := "model %d " % local.kind
+	var packet := Pose.encode(local)
+	# A late rejection would otherwise overwrite a visibly different pose
+	# or cut a front-wheel track before finding an invalid rear contact.
+	remote.p.x += .5
+	remote.throttle = .05
+	var before := Pose.encode(remote)
+	var previous: Vector3 = remote.wheels.back().previous
+	var touched := remote.sand.touched
+	var ok := true
+	for length in [0, 4, packet.size() - 1, packet.size() + 1, 801, 1000000]:
+		var bad := packet.duplicate()
+		bad.resize(length)
+		ok = not Pose.apply(remote, bad, 1., true) and ok
+	expect(ok, label + "strict byte count")
+	for at in [0, 4]:
+		var bad := packet.duplicate()
+		bad.encode_u32(at, 0xffffffff)
+		ok = not Pose.apply(remote, bad, 1., true) and ok
+	var other := packet.duplicate()
+	other.encode_u32(0, Pose.MAGIC | ((local.kind + 1) % 6))
+	expect(ok and not Pose.apply(remote, other, 1., true), label + "schema, flags, matching build")
+	ok = true
+	for at in range(8, packet.size(), 4):
+		for value in [NAN, INF, -INF, 1e28, -1e28]:
+			var bad := packet.duplicate()
+			bad.encode_float(at, value)
+			ok = not Pose.apply(remote, bad, 1., true) and ok
+	expect(ok, label + "every payload word finite and bounded")
+	var zero := packet.duplicate()
+	for word in range(5, 9):
+		zero.encode_float(word * 4, 0.)
+	expect(not Pose.apply(remote, zero, 1., true), label + "degenerate orientation")
+	for value in [NAN, -1., 1.1]:
+		ok = not Pose.apply(remote, packet, value, true) and ok
+	var last := packet.size() - (6 + Pose.WHEEL.size()) * 4
+	for change in [[8, Pose.LIMIT + 1.], [32, 1.8], [last, local.p.x + 6.],
+			[last + 24, local.travel + .02], [last + 36, -1.], [last + 68, 1.1]]:
+		var bad := packet.duplicate()
+		bad.encode_float(change[0], change[1])
+		ok = not Pose.apply(remote, bad, 1., true) and ok
+	expect(ok, label + "invalid blend, location, rotation, contact, travel, load and strike")
+	expect(before == Pose.encode(remote) and previous == remote.wheels.back().previous
+		and touched == remote.sand.touched, label + "rejection is atomic")
+
+
+func relocate(local: Machine, remote: Machine):
+	var label := "model %d " % local.kind
+	var touched := remote.sand.touched
+	local.spawn(Vector2(-5216., 7240.))
+	for i in 4:
+		local.step(DT, 1., 1., 0., 0., 0., false)
+	var ok := Pose.apply(remote, Pose.encode(local), .25, true)
+	expect(ok and remote.p == local.p and touched == remote.sand.touched, label + "no teleport scar")
+	local.spawn(Vector2.ZERO)
+	Pose.apply(remote, Pose.encode(local), 1., false)
+	local.p.x += 2.
+	local.basis = Basis(Vector3.UP, PI / 2.)
+	local.wheels[0].angle = -PI + .1
+	remote.wheels[0].angle = PI - .1
+	ok = Pose.apply(remote, Pose.encode(local), .5, false)
+	expect(ok and is_equal_approx(remote.p.x, 1.) and remote.basis.z.x > .69
+		and absf(remote.wheels[0].angle) > 3.13, label + "interpolate through wheel wrap")
+
+
+func spin_in_place(local: Machine, remote: Machine):
+	var label := "model %d " % local.kind
+	local.spawn(Vector2.ZERO)
+	var before := remote.sand.shifted
+	var ok := Pose.apply(remote, Pose.encode(local), 1., false)
+	var spin := 0.
+	for i in 64:
+		local.step(DT, 1., 1., 0., 0., 0., false)
+		local.sand.settle(DT)
+		remote.sand.settle(DT)
+		if i % 4 == 3:
+			ok = Pose.apply(remote, Pose.encode(local), .86, true) and ok
+			if remote.digging:
+				spin = maxf(spin, remote.wheels.back().shear)
+	expect(ok and spin > 2. and remote.sand.shifted > before + .0001, label + "standing burnout")
+	# Drop enough packets for the last patch to be too far away to
+	# reconstruct. Accept the new rider pose, never carve across the gap.
+	var touched := remote.sand.touched
+	local.p.x += 6.
+	for w in local.wheels:
+		w.hit.x += 6.
+	ok = Pose.apply(remote, Pose.encode(local), .86, true)
+	expect(ok and touched == remote.sand.touched and remote.p.x > 4., label + "bounded catch-up")
+
+
+func landscapes():
+	# Real launch sites and graded park surfaces have different elevations.
+	# A receiver interpolating the rig still records exact track endpoints.
+	var terrain := Sand.new(704)
+	for kind in 6:
+		var m := Machine.new(terrain, kind)
+		var other := Machine.new(terrain, kind)
+		var ok := true
+		for place in [Machine.SITES[kind], Sand.Parks.SITES[kind]]:
+			m.spawn(place)
+			ok = Pose.apply(other, Pose.encode(m), 1., false) and ok
+			for i in 24:
+				m.step(DT, 1., 1., 0., 0., 0., false)
+				terrain.settle(DT)
+				if i % 4 != 3:
+					continue
+				ok = Pose.apply(other, Pose.encode(m), .86, false) and ok
+				for j in m.wheels.size():
+					if m.wheels[j].contact:
+						ok = ok and m.wheels[j].hit == other.wheels[j].previous
+		expect(ok, "model %d seeded dunes and eastern park" % kind)
+		var touched := terrain.touched
+		m.p.y += 6.
+		for i in 4:
+			m.step(DT, 1., 0., .4, .3, .4, false)
+		ok = Pose.apply(other, Pose.encode(m), .86, true)
+		expect(ok and not other.grounded and terrain.touched == touched,
+			"model %d no airborne prints" % kind)

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# A release contains this script with the digest and version filled by tools/package.
+# Fetch the exact matching build even if a new version comes out during installation.
+set -euo pipefail
+version='@VERSION@'
+digest='@DIGEST@'
+[[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+$ && $digest =~ ^[0-9a-f]{64}$ ]] || {
+    echo 'Use install-steamos.sh from a published Slipcrest release.' >&2
+    exit 1
+}
+[[ $(uname -sm) == "Linux x86_64" && $EUID != 0 ]] || { echo 'Run as the signed-in user on x86-64 SteamOS, without sudo.'; exit 1; }
+[[ $# -le 1 && ${1:-0} =~ ^[0-9]+$ ]] || { echo 'Usage: bash install-steamos.sh [numeric Steam account ID]'; exit 2; }
+for command in curl sha256sum tar python3 flock systemd-run pgrep; do
+    command -v "$command" >/dev/null || { echo "Missing $command."; exit 1; }
+done
+pgrep -u "$(id -u)" -x steam >/dev/null || { echo 'Open Steam and sign in first.'; exit 1; }
+if pgrep -u "$(id -u)" -f '^([^ ]*/)?Slipcrest[.]x86_64( |$)' >/dev/null; then
+    echo 'Save your ride and exit Slipcrest first.'
+    exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+echo "Downloading Slipcrest $version for SteamOS"
+url="https://github.com/GriffinBoris/slipcrest/releases/download/v$version/Slipcrest-SteamOS-x86_64.tar.gz"
+curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 --progress-bar "$url" -o game.tar.gz
+printf '%s  game.tar.gz\n' "$digest" | sha256sum -c -
+tar --no-same-owner -xzf game.tar.gz --strip-components=1 steam/install steam/shortcut-id.py
+bash install "$digest" "$version" "$@"

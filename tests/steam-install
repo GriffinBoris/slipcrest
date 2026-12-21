@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Exercise the release installer offline on a Linux runner with a synthetic Steam account.
+set -euo pipefail
+cd "$(dirname "$0")/../build/dist"
+[[ $(uname -sm) == "Linux x86_64" && $EUID != 0 ]] || exit 1
+export LC_ALL=C
+archive=$PWD/Slipcrest-SteamOS-x86_64.tar.gz
+sha256sum "${archive##*/}" install-steamos.sh Slipcrest-macOS.zip | diff -u SHA256SUMS -
+unzip -tq Slipcrest-macOS.zip
+version=$(tar -xOzf "$archive" VERSION)
+grep -Fx "application/version=\"$version\"" ../../export_presets.cfg
+digest=$(sha256sum "$archive" | cut -d' ' -f1)
+expected_url="https://github.com/GriffinBoris/slipcrest/releases/download/v$version/${archive##*/}"
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export HOME="$work/home" TMPDIR="$work" PATH="$work/bin:/usr/bin:/bin"
+export RELEASE_ARCHIVE="$archive" EXPECTED_URL="$expected_url"
+export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
+root="$XDG_DATA_HOME/gitops/slipcrest"
+entry="$XDG_DATA_HOME/applications/slipcrest.desktop"
+config="$HOME/.steam/steam/userdata/12345/config"
+save="$XDG_DATA_HOME/godot/app_userdata/Slipcrest"
+old="$root/versions/0.0.1-0123456789ab"
+new="$root/versions/$version-${digest:0:12}"
+mkdir -p "$work/bin" "$config/grid" "$save/riders-tracks" "$old/art"
+cat >"$work/bin/curl" <<'MOCK'
+#!/bin/bash
+set -eu
+[[ ${@: -3:1} == "$EXPECTED_URL" && ${@: -2:1} == -o && ${!#} == game.tar.gz ]] || exit 1
+cp "$RELEASE_ARCHIVE" game.tar.gz
+if [[ ${scenario:-} == corrupt ]]; then printf 'tampered' >>game.tar.gz; fi
+MOCK
+cat >"$work/bin/pgrep" <<'MOCK'
+#!/bin/bash
+[[ $3 == -x && $4 == steam ]] || [[ $3 == -f && ${scenario:-} == running ]]
+MOCK
+printf '#!/bin/bash\ntouch "$TMPDIR/unexpected-steam-call"\nexit 1\n' >"$work/bin/steam"
+ln -s steam "$work/bin/systemd-run"
+chmod +x "$work/bin/"*
+
+# Use an unsigned, high-bit appid as assigned to a non-Steam shortcut.
+id=3245678901
+python3 - "$config/shortcuts.vdf" "$entry" "$root/launch" "$id" <<'PY'
+import struct
+import sys
+from pathlib import Path
+
+path, desktop, launcher, appid = sys.argv[1:]
+def field(key, value):
+    return b"\x01" + key + b"\0" + value.encode() + b"\0"
+
+Path(path).write_bytes(
+    b"\x00shortcuts\x00" b"\x00" b"0\x00" b"\x02appid\x00" + struct.pack("<I", int(appid))
+    + field(b"AppName", "Slipcrest") + field(b"ShortcutPath", desktop)
+    + field(b"Exe", "/usr/bin/sh") + field(b"LaunchOptions", f'"{launcher}"')
+    + b"\x08\x08\x08"
+)
+PY
+echo '0.0.1' >"$old/VERSION"
+touch "$old/play.sh" "$old/Slipcrest.x86_64"
+chmod +x "$old/Slipcrest.x86_64"
+for art in icon landscape portrait hero logo; do echo "old $art" >"$old/art/$art.png"; done
+ln -s "$old" "$root/current"
+cp -a "$old" "$root/versions/manual"
+link="$root/versions/0.0.2-111111111111"
+ln -s manual "$link"
+echo '[game]' >"$save/riders.cfg"
+echo 'persistent sand' >"$save/riders-tracks/000123.sct"
+echo 'other artwork' >"$config/grid/999.png"
+sha256sum "$save/riders.cfg" "$save/riders-tracks/000123.sct" "$config/shortcuts.vdf" \
+    "$config/grid/999.png" "$root/versions/manual/VERSION" >"$work/preserved"
+
+reject() {
+    if scenario="$1" bash install-steamos.sh >"$work/rejected" 2>&1; then
+        echo "Unexpected install success for $1" >&2
+        exit 1
+    fi
+    grep -F "$2" "$work/rejected"
+    [[ $(readlink "$root/current") == "$old" && -x "$old/Slipcrest.x86_64" ]]
+    sha256sum -c --quiet "$work/preserved"
+}
+reject running 'exit Slipcrest'
+reject corrupt 'game.tar.gz: FAILED'
+
+# Simulate a broken cached target. Failed launcher verification must restore
+# both the previous build and its grid before any managed versions are pruned.
+cp -a "$old" "$new"
+printf '#!/bin/sh\necho failed >"$TMPDIR/probe-ran"\nexit 1\n' >"$new/Slipcrest.x86_64"
+echo broken >"$new/art/portrait.png"
+reject cached 'game.tar.gz: OK'
+test -s "$work/probe-ran"
+cmp "$old/art/portrait.png" "$config/grid/${id}p.png"
+mv "$new" "$work/broken"
+
+bash install-steamos.sh 12345 | tee "$work/success"
+[[ $(grep -c 'SLIPCREST READY' "$work/success") == 2 ]]
+[[ $(readlink "$root/current") == "$new" && $(cat "$new/VERSION") == "$version" ]]
+[[ -x "$root/launch" && ! -e "$old" && -L "$link" && ! -e "$work/unexpected-steam-call" ]]
+grep -Fx "Exec=/usr/bin/sh \"$root/launch\"" "$entry"
+cmp "$new/art/icon.png" "$root/icon.png"
+cmp "$new/art/landscape.png" "$config/grid/$id.png"
+cmp "$new/art/portrait.png" "$config/grid/${id}p.png"
+cmp "$new/art/hero.png" "$config/grid/${id}_hero.png"
+cmp "$new/art/logo.png" "$config/grid/${id}_logo.png"
+sha256sum -c --quiet "$work/preserved"
+echo 'SteamOS installer checks passed.'

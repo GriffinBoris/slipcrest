@@ -42,7 +42,9 @@ func advance():
 			if frame >= 129:
 				pitch = -1.
 		else:
-			if takeoff < 0 and m.air > .015:
+			# Match the Wall Run approach in tests/freeride.gd.
+			var crest: float = game.start_at(game.PARK_START).y + 108.
+			if takeoff < 0 and m.p.z >= crest and m.air >= .14:
 				takeoff = tick
 			if takeoff >= 0:
 				var t := (tick - takeoff) * DT

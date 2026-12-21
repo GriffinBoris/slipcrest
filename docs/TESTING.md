@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs 28 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs 35 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.13.0
+## Reference checks for v0.14.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -18,7 +18,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs 28 headles
 | `tests/sessions.gd` | 58 | Save migration, file damage, hot and archived patches, legacy terrain, moving fronts and wind round trip, controller ownership and both rescue roles |
 | `tests/power.gd` | 126 | Six stock and Race launches, manual clutch, rev protection and turbo response |
 | `tests/playground.gd` | 41 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
-| `tests/district.gd` | 45 | New locations, grading, light transitions, spinning tire collapse and jumping |
+| `tests/district.gd` | 49 | New locations, grading, light transitions, spinning tire collapse and jumping |
 | `tests/freeride.gd` | 77 | Rear balance, brake recovery, loop-outs, both signs of all three rotation axes in both modes, four scored landings on Wall Run |
 | `tests/traction.gd` | 67 | Throttle snap, clutch dump, soil response, tire choice, brake bias, moving and stationary burnouts and traction recovery |
 | `tests/roost.gd` | 25 | Powered ejection, travel, deposition, volume balance, stationary front tire and particle response |
@@ -34,8 +34,32 @@ Run `tools/check` on a clean checkout. It imports all resources, runs 28 headles
 | `tests/avalanche.gd` | 42 | Bank pressure and direction, dry scour and damp impacts, thin-ridge collisions, runout, an opposing slope, conservation and restoration mid-slide |
 | `tests/sport_detail.gd` | 35 | Utility accessories, rail and sport quad trim, per-player paint, wheel dimensions and tire sets |
 | `tests/heavy_detail.gd` | 22 | Imported UTV and truck surfaces, printed panels, lighting, paint isolation and swept tire clearance |
+| `tests/tuning.gd` | 178 | Saved parts, rated power, throttle response, pull, launch acceleration and wheelspin |
+| `tests/steer_response.gd` | 48 | Controller input, front axle angle, changing direction at speed and drift adjustment |
+| `tests/dynamic_sand.gd` | 55 | Fast trenches, loose berms, slide volume, repeated passes and reload |
+| `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
+| `tests/friend_lobby.gd` | 63 | Keyboard and controller entry, requests and invite layouts |
+| `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, tire sweeps and roost |
+| `tests/friend_ride.gd` | 23 | Two game instances, launch, motion, pause, disconnect and restoration |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 17.8 inches for the MX and 18.7 inches for the utility quad. The corresponding banks were 9.7 and 13.5 inches high. Each machine then drove out. A separate MX dig measured 20.9 inches at the rear contact after eight seconds and 36.1 inches after 24 seconds. Seven seconds of settling left a 25.3-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 19.6 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.3 and 11.7 inches high. Each machine then drove out. A separate MX dig measured 23.0 inches at the rear contact after eight seconds and 39.3 inches after 24 seconds. Seven seconds of settling left a 27.0-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+
+## Handling and multiplayer checks
+
+On seed zero, drive straight on Salt Flats with all-terrain tires and automatic gears. Compare the time to 60 mph with full throttle from rest. Times below are simulated seconds. On Launch Valley sand, expect greater wheelspin and slower starts.
+
+| Vehicle | 0.13 stock | 0.14 stock | Race build + Unlimited |
+|---|---:|---:|---:|
+| MX 450 | 3.13 | 2.83 | 2.50 |
+| ATV 700 | 3.73 | 3.17 | 2.56 |
+| Sand Rail 1600 | 3.36 | 2.84 | 2.78 |
+| Dune Twin 350 | 3.04 | 2.67 | 2.25 |
+| Turbo UTV | 3.45 | 2.97 | 2.76 |
+| Trophy Truck | 3.48 | 2.98 | 2.83 |
+
+On a level deforming lane, a 75 mph entry followed by 1.7 seconds of full steering and throttle changed the velocity direction by 39.1° across the six vehicles, up from 25.8°. With the rear brake, mean peak sideslip at half and full stick was about 20° and 31°. The sand tests prescribe wheel loads on a soft bed. At 49 mph with 17.9 mph of lateral slip and the same tread overspeed, the mean settled cut changed from 5.2 to 8.5 inches and moved 2.4 times the volume per unit distance.
+
+For a two-machine check, follow [Ride with a friend](FRIENDS.md). Use Star Pass with a Turbo UTV and an MX 450. Confirm the two screens have independent views and the other rider's tracks, dust, engine, bearing and position update during a turn. Leave the ride and confirm that both garages recover their prior settings.
 
 ## Fleet comparison
 
@@ -91,7 +115,7 @@ Select standard gamepad layouts in Steam Input. Pick Side by side and tune each 
 
 ## Freeride motion
 
-Run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/freeride.avi" -s tests/freeride_preview.gd --quit-after 610` and check the log for `Freeride preview completed`. Review the rear spray on brake release, rear-wheel pivot, rider separation and uphill framing. The last take starts at Wall Run. The same stick input begins two physics ticks after leaving the sand. The bike should finish one straight backflip and touch down without a crash. The preview uses the production scene with shake disabled, scripted controls and fresh terrain between takes. The two rigs can overlap momentarily on ejection. A physical pad session is still needed to judge trigger feel and rumble.
+Run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/freeride.avi" -s tests/freeride_preview.gd --quit-after 610` and check the log for `Freeride preview completed`. Review the rear spray on brake release, rear-wheel pivot, rider separation and uphill framing. The last take starts at Wall Run. After the finish gate, wait for 17 consecutive airborne physics ticks (about 0.14 seconds) and pull back for 1.58 seconds. This skips the small hops on the approach. The bike should finish one straight backflip and touch down without a crash. The preview uses the production scene with shake disabled, scripted controls and fresh terrain between takes. The two rigs can overlap momentarily on ejection. A physical pad session is still needed to judge trigger feel and rumble.
 
 ## Speed and power
 

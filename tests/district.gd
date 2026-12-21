@@ -23,7 +23,9 @@ func run():
 	terrain()
 	atmosphere()
 	spin_pit()
-	ride()
+	ride(0)
+	ride(2)
+	ride(2, true)
 	print("District: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -121,22 +123,38 @@ func spin_pit():
 	expect(s.slides.is_empty() and s.in_flight.is_empty(), "pit settles after spin stops")
 
 
-func ride():
-	for site in [0, 2]:
-		var s := Sand.new()
-		var m := Machine.new(s)
-		var start := Parks.SITES[site]
-		m.spawn(start)
-		var distance := 108. if site == 0 else 470.
-		for tick in 4200:
-			m.step(DT, 1., 0., 0., 0., 0., false)
-			s.settle(DT)
-			if m.p.z - start.y >= distance or m.disabled > 0.:
-				break
-		expect(m.crash_count == 0 and m.p.z - start.y >= distance, "ride " + Parks.PLACES[site])
-		if site == 0:
-			expect(absf(m.p.x - start.x) < 16., "reach finish inside climb gates")
+func ride(site: int, coast := false):
+	var s := Sand.new()
+	var m := Machine.new(s)
+	var start := Parks.SITES[site]
+	m.spawn(start)
+	var distance := 108. if site == 0 else 470.
+	var label: String = Parks.PLACES[site] + (" coast" if coast else " full power")
+	var landings := [66., 118., 190., 245., 345.]
+	var on_line := true
+	for tick in 4200:
+		# Roll off after the apex of the fifth jump to settle the rear.
+		# The other pass stays at full throttle all the way through.
+		var lift := coast and m.launch_count == 4 and m.air > .3 and m.v.y < 0.
+		var before := m.launch_count
+		m.step(DT, 0. if lift else 1., 0., 0., 0., 0., false)
+		s.settle(DT)
+		var progress := m.p.z - start.y
+		if site == 2 and m.launch_count > before:
+			if before < landings.size():
+				on_line = on_line and m.last_air > .9 and absf(progress - landings[before]) < 15.
+			else:
+				# A short rebound can follow the final full-power landing.
+				on_line = on_line and m.last_air < .45 and progress < 380.
+		if progress >= distance or m.disabled > 0.:
+			break
+	expect(m.crash_count == 0 and m.p.z - start.y >= distance, "ride " + label)
+	if site == 0:
+		expect(absf(m.p.x - start.x) < 16., "reach finish inside climb gates")
+	else:
+		print("  ", label, " landings ", m.launch_count, " longest airtime ", m.best_air)
+		expect(on_line and m.best_air > 1.5 and m.best_air < 2.05, label + " landing zones")
+		if coast:
+			expect(m.launch_count == 5, "five clean dune jumps")
 		else:
-			expect(
-				m.launch_count == 5 and m.best_air > 1.5 and m.best_air < 2.05, "five dune jumps"
-			)
+			expect(m.launch_count in [5, 6], "five dune jumps with at most one rebound")

@@ -1,0 +1,98 @@
+extends SceneTree
+const Game = preload("res://src/main.tscn")
+var checks := 0
+var failures := 0
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		print("FAIL ", label)
+		failures += 1
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func player(kind: int, seed_number: int):
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.world_seed = seed_number
+	g.sand.reseed(seed_number)
+	g.selection[0] = kind
+	g.builds[0][kind] = [1, 3, 3, 1, 2]
+	g.trims[0][kind] = [0, 2, 1, 2]
+	g.site = 5
+	g.layout = 1
+	g.activity = g.Events.STYLE
+	g.cursor = g.rows().find("Ride with friend")
+	g.press(-2, "ok")
+	g.lobby.addresses = ["127.0.0.1"]
+	return g
+
+
+func run():
+	var a = player(0, 56902)
+	var b = player(4, 97463)
+	var original = [a.sand, b.sand]
+	a.site = 0
+	a.weather = 1
+	a.press(-2, "ok")
+	expect(a.mode == a.Mode.FRIEND and a.lobby.state == "hosting", "invite from garage")
+	b.press(-2, "down")
+	b.press(-2, "ok")
+	for digit in a.lobby.code:
+		b.lobby.digit(int(digit))
+	b.press(-2, "ok")
+	for i in 40:
+		await process_frame
+		if a.lobby.state == "approve" and b.lobby.state == "starting":
+			break
+	expect(a.lobby.state == "approve" and b.lobby.state == "starting", "lobby handshake")
+	a.press(-2, "ok")
+	for i in 80:
+		await process_frame
+		if a.session.playing and b.session.playing:
+			break
+	for g in [a, b]:
+		expect(g.mode == g.Mode.RIDE and g.active == 1 and g.riders.size() == 1, "one local camera")
+		expect(g.site == 0 and g.world_seed == 56902 and g.weather == 1, "same drop, seed and sky")
+		expect(g.layout == 0 and g.activity == g.Events.FREE, "free ride on full screen")
+		expect(g.sand not in original, "fresh session ground")
+	if not failures:
+		expect(a.session.remote.kind == 4 and b.session.remote.kind == 0, "independent vehicles")
+		expect(a.session.remote.power == 3 and b.session.remote.motor == 3, "workshop choices")
+		var gas := [1., 0., .05, 0., 0., false]
+		var rest := [0., 0., 0., 0., 0., false]
+		for step in 60:
+			for tick in 4:
+				a.advance(1. / 120., [gas])
+				b.advance(1. / 120., [rest])
+			for g in [a, b]:
+				g.session.next_send = 0
+			await process_frame
+		for i in 5:
+			await process_frame
+		expect(b.riders[0].v.length() < .1 and a.riders[0].v.length() > 9., "independent driving")
+		expect(b.session.remote.p.distance_to(a.riders[0].p) < 2., "guest follows host pose")
+		expect(b.session.last_pose > 0 and a.session.last_pose > 0, "bidirectional traffic")
+		expect(not b.sand.tiles.is_empty(), "guest sees tire changes")
+		a.press(-2, "pause")
+		expect(a.mode == a.Mode.PAUSE and b.mode == b.Mode.RIDE, "local pause")
+		a.cursor = a.rows().find("Leave ride")
+		a.press(-2, "ok")
+		for i in 12:
+			await process_frame
+			if not b.session.playing:
+				break
+		for i in 2:
+			var g = [a, b][i]
+			expect(g.mode == g.Mode.GARAGE and g.sand == original[i], "restore garage and world")
+			expect(g.activity == g.Events.STYLE and g.layout == 1, "restore layout and activity")
+			expect(g.session.link.socket == null and g.mileage == 0., "no lingering session or stats")
+	for g in [a, b]:
+		g.free()
+	print("Friend ride: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

@@ -1,17 +1,29 @@
-# SteamOS installation
+# Slipcrest on SteamOS
 
-The native archive includes the executable, fullscreen launcher, credits and five library images. Use a regular Gamepad layout for each device. The controller that starts a ride is player one. The second player joins on a different device with A.
+## Install or update
 
-For a manual install, extract the archive into a permanent folder, add `Slipcrest.x86_64` as a non-Steam game and use `--fullscreen`. Leave Proton disabled. The `art` directory contains the portrait grid, landscape, hero, logo and icon.
+Switch to **Desktop Mode**, open Steam, sign in and exit Slipcrest. Open **Konsole** as your normal user and paste both lines together.
 
-## Managed installation
-
-The optional installer in the game's repository follows the same desktop entry convention as the other locally managed games. It needs a signed-in SteamOS session. Use a private temporary directory on the machine, copy `tools/steam/install` and `tools/steam/shortcut-id.py` into it and put the archive there as `game.tar.gz`. From this directory supply the SHA-256 digest from the matching release and its numeric version.
-
-```sh
-bash install "$archive_sha256" "$version"
+```bash
+curl -fL --retry 3 https://github.com/GriffinBoris/slipcrest/releases/latest/download/install-steamos.sh -o "$HOME/install-slipcrest.sh" &&
+bash "$HOME/install-slipcrest.sh"
 ```
 
-If there are multiple Steam accounts, append the relevant numeric userdata directory name. The installer checks the archive, extracts it into a versioned directory and runs the embedded verification before switching the launcher. It asks the SteamOS client to register the desktop entry. It reads the shortcut ID from the account's shortcuts file and verifies the four matching grid images. It leaves the binary shortcut file under Steam's control.
+The first line downloads the installer from the latest stable GitHub release. You can inspect it before running the second line. It downloads the exact matching archive, checks its SHA-256 digest and runs a game self-test. No sudo, Git, Proton or Godot install is needed.
 
-The launcher is `~/.local/share/gitops/slipcrest/launch`. The active build is a symlink named `current` in that directory. Each update reuses the registered shortcut. After the new launcher passes its check and the installed artwork matches the package, the installer removes superseded Slipcrest build directories. It skips other directories and symbolic links. The game stores settings and records outside the installation. Exit the game before updating.
+Find **Slipcrest** in **Library → Non-Steam**. Choose a regular Gamepad layout for each controller in Steam Input. Return to Gaming Mode or restart Steam if a running library still has old artwork cached.
+
+- **Updating** — Run both lines again. The installer reuses the shortcut, verifies all four grid images and the icon, then removes older managed game builds only after the new launcher passes. It leaves your saves alone.
+- **Several Steam accounts** — Use the numeric folder name for the account signed in to Steam, for example `bash "$HOME/install-slipcrest.sh" 12345678`. The installer lists available userdata folders if you omit the number.
+- **Existing manual shortcut** — If you already added Slipcrest yourself, remove that shortcut in Steam before using the managed installer. Your game data lives elsewhere.
+- **Manual install or other Linux desktops** — Extract the [x86-64 Linux archive](https://github.com/GriffinBoris/slipcrest/releases/latest), run `./play.sh` or add `Slipcrest.x86_64` as a non-Steam game with the `--fullscreen` launch option. Leave compatibility tools off. A Vulkan-capable GPU is required. All five images are under `art/`.
+
+## Ride together
+
+On one machine, select **Screen → Side by side** or **Top & bottom**. Rider 1 starts the ride with A and Rider 2 joins with A on another controller. For two machines, follow the [friend ride guide](FRIENDS.md).
+
+## Where the files go
+
+The launcher is `~/.local/share/gitops/slipcrest/launch`. The symlink `current` in the same folder points at the active build. Steam registers the desktop entry with its SteamOS helper. The installer reads the assigned shortcut ID and leaves the shortcut database under Steam's control. Saves are under `~/.local/share/godot/app_userdata/Slipcrest/`. Back up both `riders.cfg` and `riders-tracks/` while the game is closed.
+
+The checksum protects against incomplete or mismatched archives. Download the installer only from this project’s release page. It runs as your user.

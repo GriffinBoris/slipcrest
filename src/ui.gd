@@ -68,7 +68,9 @@ func _draw():
 	var scale_factor := minf(screen.x / 1600., screen.y / 900.)
 	var size := screen / scale_factor
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * scale_factor)
-	if game.mode == game.Mode.RIDE:
+	if game.mode == game.Mode.FRIEND:
+		game.lobby.draw(self, size)
+	elif game.mode == game.Mode.RIDE:
 		if game.views.is_empty():
 			return
 		if game.hud:
@@ -223,6 +225,8 @@ func menu(s: Vector2, paused: bool):
 	var hint := "↑ ↓   Select      ‹ ›   Change      Enter / A   Confirm"
 	if shop:
 		hint = "‹ ›   Change      Esc / B   Save and return"
+	elif list[game.cursor] == "Ride with friend":
+		hint = "Free ride    /    LAN or Tailscale    /    One screen each"
 	elif list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity):
 		hint = (
 			"‹ ›   Choose an activity      ↑   Back to Start"
@@ -373,6 +377,13 @@ func specs(s: Vector2):
 		"%d LB" % roundi(m.mass * 2.20462),
 		"%.1f IN" % (m.travel * INCHES)
 	]
+	if chosen in ["Motor", "Power"]:
+		# Chassis acceleration varies with grade, wheelspin and sand.
+		# Compare the requested thrust ceiling and trigger ramp separately.
+		headings[1] = "PULL VS STOCK"
+		headings[2] = "FULL THROTTLE"
+		metrics[1] = "%+d%%" % roundi((m.pull / m.DRAWBAR[m.kind] - 1.) * 100.)
+		metrics[2] = "%d MS" % roundi(ceilf(120. / m.throttle_rate) * 1000. / 120.)
 	for k in 3:
 		txt(Vector2(x + k * 225, y + 33), headings[k], 17, PAPER, body, 0, 3)
 		txt(Vector2(x + k * 225, y + 80), metrics[k], 41, PAPER, DISPLAY, 0, 3)
@@ -470,6 +481,8 @@ func dashboard(i: int, size: Vector2):
 	slash(30, 29, 59, 40, hue, 8.)
 	txt(Vector2(58, 59), "P%d" % (i + 1), 27, PAPER if not i else INK, DISPLAY, 1)
 	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
+	if game.session.playing:
+		game.session.hud(self, size)
 	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
 	if game.training:
 		badge = "TOW RESCUE"

@@ -7,6 +7,13 @@ const RPM_PER_RAD := 60. / TAU
 const IDLE := 1400. / RPM_PER_RAD
 # Combined gearbox and final drive. 120 Hz simulation uses rad/s internally.
 const RATIOS := [0., 29.5, 20.35, 14.42, 10.65, 8.04, 6.27]
+# Save-compatible indices. Each motor changes the rotating assembly, torque
+# peak and final drive. A map selects output, throttle rise and launch slip.
+enum Motor { STOCK, TORQUE, HIGH_REV, BIG_BORE, RACE_BUILD }
+enum Power { STANDARD, MELLOW, RACE, HOLESHOT, UNLIMITED }
+const PART_COUNTS := [3, 5, 5, 3, 3]
+const RATED_WATTS := [67800., 99000., 222000., 111500., 246000., 566400.]
+const DRAWBAR := [12.72, 11.44, 14.51, 13.66, 13.65, 13.05]
 const CRASH_TIME := 3.8
 const MX := 0
 const UTILITY := 1
@@ -54,6 +61,9 @@ var wheelbase: float
 var pull: float
 var watts: float
 var gearing: float
+var throttle_rate: float
+var torque_peak: float
+var launch_slip: float
 var air_drag: float
 var sag: float
 var travel: float
@@ -169,7 +179,7 @@ func _init(terrain: Sand, model = MX, setup_values: Array = []):
 	quad = kind != MX
 	var parts := [0, 0, 0, 0, 0]
 	for i in mini(parts.size(), setup_values.size()):
-		parts[i] = clampi(int(setup_values[i]), 0, 2)
+		parts[i] = clampi(int(setup_values[i]), 0, PART_COUNTS[i] - 1)
 	tire = parts[0]
 	motor = parts[1]
 	power = parts[2]
@@ -177,7 +187,7 @@ func _init(terrain: Sand, model = MX, setup_values: Array = []):
 	pressure = parts[4]
 	footprint = [1., 1.14, .91][pressure]
 	contact_area = [1., 1.42, .78][pressure]
-	engine_inertia = [.016, .031, .063, .018, .094, .206][kind] * [1., 1.27, .82][motor]
+	engine_inertia = [.016, .031, .063, .018, .094, .206][kind] * [1., 1.27, .82, 1.14, .89][motor]
 	mass = [184., 318., 535., 255., 746., 1950.][kind]
 	com = [.705, .59, .585, .535, .683, .859][kind]
 	inertia = (
@@ -215,18 +225,18 @@ func _init(terrain: Sand, model = MX, setup_values: Array = []):
 	body_radius = [.335, .56, .867, .595, .91, 1.109][kind]
 	wheel_inertia = [1.42, 2.16, 4.3, 1.37, 5.08, 14.85][kind]
 	air_drag = [.295, .422, .586, .369, .691, .957][kind]
-	# The torque motor pulls a shorter final drive. The taller high-rev
-	# motor has less thrust off idle but a larger power budget at speed.
-	var map: float = [1., .735, 1.24][power]
-	pull = [11.45, 10.12, 13.05, 12.35, 12.05, 11.59][kind] * [1., 1.17, .905][motor] * map
-	watts = (
-		[56500., 82500., 185000., 92900., 205000., 472000.][kind] * [1., .89, 1.205][motor] * map
-	)
+	# Big bore has a broad low-end torque curve. The race motor trades
+	# some starting thrust for a lighter rotor and taller top gear.
+	torque_peak = [645., 578., 726., 545., 687.][motor]
+	pull = DRAWBAR[kind] * [1., 1.17, .905, 1.31, 1.16][motor] * [1., .735, 1.18, 1.33, 1.26][power]
+	watts = RATED_WATTS[kind] * [1., .89, 1.205, 1.19, 1.42][motor] * [1., .735, 1.24, 1.18, 1.51][power]
 	gearing = (
 		[1., 1.005, 1.07, .775, 1.12, 1.18][kind]
-		* [1., 1.14, .906][motor]
-		* [1., 1.08, .899][power]
+		* [1., 1.14, .906, 1.033, .947][motor]
+		* [1., 1.08, .899, 1.116, .908][power]
 	)
+	throttle_rate = [7.4, 3.7, 9.2, 13.6, 11.1][power]
+	launch_slip = [5.52, 3.44, 4.12, 2.93, 4.57][power]
 	# Preserve ride height by changing spring preload with the spring rate.
 	var share := mass / wheels.size()
 	sag = [.115, .095, .17, .109, .174, .212][kind] * [1., 1.21, .82][suspension]
@@ -451,7 +461,6 @@ func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
 	clutch = 0. if clutch_pressed else move_toward(clutch, launch * shift_load, dt * 15.)
 	var reverse_limit := clampf(.76 + forward_speed * .105, 0., .72) if reverse else 1.
 	var coupled := axle * (1. if overrun else signf(throttle)) * ratio
-	var torque_peak: float = [645., 578., 726.][motor]
 	var band := clampf(engine_omega / torque_peak, .0, 1.)
 	var torque_curve := .79 + .21 * band * (2. - band)
 	var capacity := watts * torque_curve / maxf(engine_omega, torque_peak)
@@ -462,6 +471,14 @@ func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
 		var reserve := smoothstep(.67, .99, throttle)
 		capacity *= 1. + .14 * reserve + .28 * climb_load
 		torque_limit *= 1. + .04 * reserve + .16 * climb_load
+	if not quad:
+		# Meter the MX's surge when climbing a firm grade or lifting.
+		# Holding the bars back can still roll the bike over.
+		var grade := smoothstep(.19, .42, basis.z.y) * smoothstep(6., 20., forward_speed)
+		var hard := (1. - smoothstep(.15, .61, wheels.back().loose)) * grade
+		var load_cut := 1. - .26 * maxf(hard, float(rear_balance))
+		capacity *= load_cut
+		torque_limit *= load_cut
 	if kind == UTV:
 		# Normalized manifold pressure builds with exhaust flow under
 		# load. A shift retains compressor inertia while a fully lifted
@@ -481,11 +498,16 @@ func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
 	# to clear the sand, while avoiding a runaway upshift on the spot.
 	# Release the governor for burnout, drifting and wheelie control.
 	if throttle > .05 and grounded and not digging and drift < .05 and pitch_input > -.28:
-		var target := (4.45 if power == 2 else 5.85) + .074 * maxf(0., forward_speed)
+		var loose: float = wheels.back().loose
+		var bite := smoothstep(.13, .64, loose)
+		var target := launch_slip + .059 * maxf(0., forward_speed)
+		# The firmer the bed, the less slip needed to transfer thrust.
+		target *= .54 + .46 * bite
 		target += maxf(8. * spinup, 1.3 * climb_load) + 14. * front_hold
 		# Let the tread catch up as the chassis builds climbing speed.
-		target -= 2.3 * climb_load * (1. - spinup) * smoothstep(20., 30., forward_speed)
-		requested *= 1. - .63 * smoothstep(target, target + 3.9, slip)
+		target -= .36 * climb_load * (1. - spinup) * smoothstep(20., 30., forward_speed)
+		var cut := clampf(1. - 4.25 / pull, .63, .89)
+		requested *= 1. - cut * smoothstep(target, target + 3.9, slip)
 	# The automatic throttle blips on downshifts and closes on upshifts.
 	var trim := (rpm_target - engine_omega) * engine_inertia * 14.
 	var burn := clampf(requested + trim, 0., capacity * demand)
@@ -544,7 +566,8 @@ func step(
 	var reverse := (
 		grounded and not clutch_pressed and stopping > .1 and forward_speed < .49 and gas < .1
 	)
-	throttle = move_toward(throttle, -stopping if reverse else gas, dt * 6.)
+	var trigger_rate := throttle_rate if not reverse and gas > throttle else 6.
+	throttle = move_toward(throttle, -stopping if reverse else gas, dt * trigger_rate)
 	brake = move_toward(brake, 0. if reverse else stopping, dt * 9.)
 	# A gradual roll-on lets the contact bed consolidate under rising
 	# drawbar load. A fast opening or clutch dump shears it first. Keep
@@ -577,24 +600,22 @@ func step(
 	if not grounded or slide or forward_speed < -1.:
 		front_hold = 0.
 	var ratio: float = [.59, .53, .57, .555, .526, .493][kind]
-	# A fixed steering angle would demand lateral acceleration proportional
-	# to speed squared. Limit curvature to the grip of a carving tire.
-	bar_input = lerpf(
-		bar_input,
-		-turn,
-		1. - exp(-dt * ((7.6 if quad else 6.8) + smoothstep(12., 24., magnitude) * 5.))
-	)
-	# Keep small corrections precise. The outer stick requests more
-	# front slip and lets the rider scrub speed to tighten a fast turn.
+	# A fast steering rack near the outside of the stick gives the front
+	# tire room to cut across a high-speed approach and scrub speed.
+	var ground_speed := Vector2(v.x, v.z).length()
+	var pace := smoothstep(15., 32., ground_speed)
+	var bar_rate := (7.6 if quad else 6.8) + smoothstep(10., 25., magnitude) * 11.
+	bar_input = lerpf(bar_input, -turn, 1. - exp(-dt * bar_rate))
 	var press := smoothstep(.15, 1., absf(bar_input))
 	var turn_in := smoothstep(11., 25., magnitude) * (.42 + .58 * press) * (1. - drift)
 	var cornering: float = (8.3 if quad else 9.15) - 1.2 * wheels.front().loose
-	var max_lock := ratio / (1. + magnitude * .045)
+	var max_lock := ratio / (1. + magnitude * .026)
 	var curvature := minf(tan(max_lock) / wheelbase, cornering / maxf(1., magnitude * magnitude))
-	curvature *= 1. + turn_in * .83
-	var yaw_target := clampf(bar_input * forward_speed * curvature, -1.42, 1.42)
+	curvature *= 1. + turn_in * (.83 + pace * (.64 if quad else .11))
+	var yaw_target := clampf(bar_input * forward_speed * curvature, -1.58, 1.58)
 	var scrub_angle := .021 * smoothstep(4., 13., magnitude) * (1. + drift)
-	steer = bar_input * minf(max_lock, atan(wheelbase * curvature) + scrub_angle + turn_in * .082)
+	var cut_angle := turn_in * (.082 + pace * (.053 + .038 * press))
+	steer = bar_input * minf(max_lock, atan(wheelbase * curvature) + scrub_angle + cut_angle)
 	pitch_input = move_toward(pitch_input, pitch, dt * 5.)
 	lean_input = move_toward(lean_input, roll, dt * 6.)
 	tuck = lerpf(tuck, clampf(magnitude / 35. + pitch * .38, 0., 1.), dt * 6.)
@@ -609,10 +630,14 @@ func step(
 	var nose := Vector3(basis.z.x, 0., basis.z.z).normalized()
 	var leftward := Vector3.UP.cross(nose)
 	slip_angle = atan2(v.dot(leftward), maxf(2., v.dot(nose))) if grounded else 0.
-	var engage := smoothstep(.06, .48, absf(bar_input)) * smoothstep(2.5, 6., forward_speed)
+	var engage := smoothstep(.05, .63, absf(bar_input)) * smoothstep(2.5, 6., forward_speed)
 	engage *= 1. - smoothstep(.08, .46, brake)
-	if not grounded or digging or rear_balance:
+	if digging or rear_balance:
 		slide_control = 0.
+	elif not grounded:
+		# Tire hop on washboard sand briefly unloads both axles. Bleed
+		# the rear brake through a hop so it won't snap on again at touchdown.
+		slide_control = move_toward(slide_control, 0., dt * (1.7 if slide else 9.))
 	else:
 		slide_control = move_toward(
 			slide_control, (1. if slide else 0.) * engage, dt * (10. if slide else 3.7)
@@ -625,7 +650,8 @@ func step(
 	if slide_control > 0.:
 		var front_v := v + spin.cross(basis.z * float(wheels.front().anchor.z))
 		var caster := atan2(front_v.dot(leftward), maxf(2., front_v.dot(nose)))
-		steer += slide_control * (bar_input * (.034 + .026 * absf(bar_input)) + caster * .89)
+		var attack := .019 + .044 * press + pace * (.005 + .020 * press)
+		steer += slide_control * (bar_input * attack + caster * (.91 + .106 * pace))
 		steer = clampf(steer, -ratio, ratio)
 	impact = maxf(0., impact - dt * 2.55)
 	landing_time = maxf(0., landing_time - dt)
@@ -836,7 +862,11 @@ func step(
 				if quad:
 					# Rear drive on a tight turn leaves less bite across the tread.
 					lateral *= 1. - .32 * turn_in * press * maxf(throttle, 0.)
-				lateral *= 1. - minf(.96, drift * (.56 + .245 * loose) + powerslide * .19)
+				# Spinning through a turn leaves less continuous tread in
+				# the bed. Recovery grows as the tire planes at speed.
+				var breakaway := .08 + .113 * press
+				breakaway += .024 * smoothstep(.74, 1., throttle) * (1. - pace)
+				lateral *= 1. - minf(.96, drift * (.55 + .245 * loose) + powerslide * breakaway)
 			# A slipping tire has to build a sidewall of grains. In an old
 			# groove the slope difference nudges it toward the bottom.
 			var edge := clampf((contact_normal - plane).dot(left), -.37, .37)
@@ -852,6 +882,11 @@ func step(
 			var wall: float = w.caught * smoothstep(.4, 3., absf(side))
 			caught = maxf(caught, wall * minf(1., load / load_per))
 			var wedge := load * (plow * .62 * smoothstep(.16, 2.5, absf(side)) + wall * .91)
+			# Sand thrown across the tire pushes on its leading edge. The
+			# reaction opposes the cross-flow through each loaded contact.
+			var cross_flow := smoothstep(.6, 4.8, absf(side))
+			var bite_edge := (.24 if driven else .30) * cross_flow * pace * (1. - .65 * drift)
+			wedge += load * bite_edge * (.46 + .54 * loose)
 			var side_budget := budget * (.88 if driven else .94)
 			traction.y = clampf(lateral, -side_budget, side_budget)
 			var spare := sqrt(maxf(0., budget * budget - traction.y * traction.y))
@@ -864,6 +899,21 @@ func step(
 				spare = minf(
 					spare + wedge_force, lerpf(budget, yield_force, smoothstep(.0, .48, climb_load))
 				)
+			# Under power a loaded lug can push against the packed heel of
+			# the rut. Only the forward component benefits. A sideways skate,
+			# standing burnout or grade breaking under the tire sheds it.
+			if driven and slip > 0. and not digging and throttle > .5 and breakout <= .7:
+				var heel := smoothstep(.5, 2.5, slip) * (1. - smoothstep(8., 18., slip))
+				heel *= 1. - smoothstep(1.5, 5., absf(side))
+				heel *= (1. - drift) * (1. - front_hold)
+				heel *= 1. - smoothstep(.14, .34, absf(basis.z.y))
+				heel *= 1. - smoothstep(.0, .2, absf(pitch_input))
+				var thrust := smoothstep(8., 20., engine / (mass / (2. if quad else 1.)))
+				var lug := .115 + .183 * thrust + .072 * loose
+				spare += load * lug * heel
+				# A loaded climbing tire pushes a mound downslope.
+				# Let it reach available traction at less slip.
+				traction.x *= 1. + climb_load * .377
 			traction.x = clampf(traction.x, -spare, spare)
 			traction.y -= (
 				signf(side) * wedge * (1. - drift * .38 - powerslide * .14 if driven else 1.)
@@ -979,7 +1029,7 @@ func step(
 		var trip := smoothstep(.24, .86, side_load)
 		# A rider can brace for a deliberately kicked-out rear wheel.
 		# Beyond the carve angle a hard sidewall catch can still trip it.
-		trip *= 1. - slide_control * .85 * (1. - smoothstep(.41, .69, absf(slip_angle)))
+		trip *= 1. - slide_control * .85 * (1. - smoothstep(.56, .87, absf(slip_angle)))
 		# The rider balances the bike into a bend. The quad gets a softer anti-roll bar.
 		var upright := Vector3.UP.lerp(surface.normalized(), .62 if quad else .28).normalized()
 		var bank := asin(clampf(basis.x.dot(upright), -1., 1.))
@@ -998,23 +1048,39 @@ func step(
 		if not quad:
 			var correction := clampf(moment.dot(basis.z) / inertia.z, -32., 32.)
 			balance -= correction * .79
+		else:
+			# The anti-roll bar shares transferred weight over both
+			# tires when making a fast cut on loose ground.
+			balance -= moment.dot(basis.z) / inertia.z * (.41 * pace * (.55 + .45 * press))
 		moment += basis.z * inertia.z * balance * (1. - .93 * trip)
 		# A little trail aligns the front end with actual travel. Allow more
 		# rotation under the rear brake. Never rotate the velocity directly.
 		var side_speed := v.dot(basis.x)
-		var follow := clampf(side_speed / maxf(4., magnitude), -.6, .6)
+		var follow := side_speed / maxf(4., ground_speed)
 		var trail := follow * smoothstep(2., 9., forward_speed) * (1. - drift * .89)
-		var yaw_rate := yaw_target * (1. + drift * .58) + trail * 2.4
+		var yaw_rate := yaw_target * (1. + drift * .58) + trail * (2.46 if quad else 3.85)
 		var authority := lerpf(4.1, 12.5, smoothstep(3., 18., magnitude))
 		if quad:
 			authority *= 1. + 2. * turn_in * press
 		var steer_accel := (yaw_rate - local.y) * authority
-		# During a slide the contact forces turn the bike.
-		# Only rotational damping resists the turn.
+		# A slide follows tire torque. Trail and the sand under an
+		# increasingly crosswise tire resist rotation without a target
+		# drift angle. Short wheelbases swing around more readily.
 		if slide_control > 0.:
 			var loose: float = wheels.back().loose
-			var yaw_damping := (2.6 + 3. * (1. - loose)) * minf(1., 1.65 / wheelbase)
-			steer_accel = lerpf(steer_accel, -local.y * yaw_damping, slide_control)
+			var scrub := smoothstep(6., 14., absf(side_speed))
+			var short_axle := 1. - smoothstep(1.4, 1.95, wheelbase)
+			var sweep := scrub * smoothstep(22., 32., ground_speed)
+			var yaw_damping := 2.63 + 3. * (1. - loose) + pace * 1.13
+			yaw_damping *= minf(1., 1.65 / wheelbase)
+			yaw_damping += scrub * (2.1 if quad else 1.4) * short_axle
+			yaw_damping += sweep * (1.94 if quad else .38)
+			var caster_torque := follow * (
+				.62 + 4.2 * pace + scrub * (11. if quad else 5.) * short_axle
+				+ sweep * (10. if quad else 1.5)
+			)
+			caster_torque *= minf(1.25, 1.84 / wheelbase)
+			steer_accel = lerpf(steer_accel, caster_torque - local.y * yaw_damping, slide_control)
 		moment += basis.y * inertia.y * steer_accel
 		# Front brake holds its contact while the spinning rear walks
 		# around it. A deeply buried tire loses leverage against the bank.
