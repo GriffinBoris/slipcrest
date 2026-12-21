@@ -42,13 +42,14 @@ void fragment(){
 		vec2 grit = loc * (26. + seed.y * 14.) + swirl * 9.;
 		float grain = noise(grit);
 		float flecks = smoothstep(.36, .82, grain);
-		density *= .25 + 1.27 * flecks;
-		ALBEDO=mix(vec3(.098,.035,.009),vec3(.78,.466,.22),.54*n+.45*grain);
+		float plume = smoothstep(.11,.87,n+.12*swirl);
+		density *= (.23 + .79 * flecks)*(.46+.71*plume);
+		ALBEDO=mix(vec3(.242,.114,.042),vec3(.89,.543,.247),.59*n+.41*grain);
 	}
 	ALPHA=density*seed.w*soft*smoothstep(.68,2.60,-VERTEX.z);
 }
 void light(){
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),3.);
-	float scatter=.46+.35*through;
-	DIFFUSE_LIGHT+=LIGHT_COLOR*(scatter/PI)*ATTENUATION;
+	float scatter=.60+.48*through;
+	DIFFUSE_LIGHT+=LIGHT_COLOR*(scatter/PI)*mix(ATTENUATION,sqrt(ATTENUATION),.51);
 }

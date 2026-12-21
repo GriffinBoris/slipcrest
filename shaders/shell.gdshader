@@ -44,7 +44,7 @@ void fragment(){
 	base=mix(base,enamel,mask);
 	rough=mix(rough,.29+.33*soil,mask);
 	float metal=grey*(1.-smoothstep(.055,.092,luma))*smoothstep(.012,.045,luma)*.32;
-	float clay=smoothstep(.055,.41,patina)*.36;
+	float clay=smoothstep(.055,.41,patina)*.29;
 	clay*=(1.-smoothstep(.16,.91,local.y));
 	clay+=buildup*(.18+.29*(1.-smoothstep(.12,1.29,local.y)))*smoothstep(.022,.27,patina);
 	float scuff=smoothstep(.37,.54,mottled)*smoothstep(.20,.49,soil);
@@ -53,8 +53,11 @@ void fragment(){
 	ROUGHNESS=clamp(rough+clay*.5+.094*(mottled-.19),.13,.96);
 	METALLIC=metal;
 	NORMAL_MAP=texture(details,UV).rgb;
-	SPECULAR=.35;
+	SPECULAR=.36;
+	CLEARCOAT=mask*.58*(1.-min(.95,clay));
+	CLEARCOAT_ROUGHNESS=.215+.37*clay;
 	if(hardware){
+		CLEARCOAT=0.;
 		ALBEDO=mix(alloy.rgb,sand,.4*clay);
 		ROUGHNESS=.32+.12*soil;
 		METALLIC=.76;

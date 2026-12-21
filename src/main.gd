@@ -1164,7 +1164,7 @@ func update_scene(dt: float):
 	for i in active:
 		var m: Machine = riders[i]
 		rigs[i].sync()
-		rigs[i].dust(clampf(m.total / 1750., 0., 1.))
+		rigs[i].dust(m.dust_load)
 		if falls[i] != null:
 			falls[i].pose(rigs[i])
 		plumes[i].sync(m, dt)

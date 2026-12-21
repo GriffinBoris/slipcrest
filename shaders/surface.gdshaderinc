@@ -1,14 +1,16 @@
 uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
-uniform sampler2D cuts : repeat_disable, filter_linear;
+uniform sampler2DArray cuts : repeat_disable, filter_linear;
+uniform sampler2DArray density_grid : repeat_disable, filter_linear;
+uniform float patch_count;
+uniform vec2 patch_center;
 uniform int climate;
 uniform vec2 evening;
 uniform sampler2D park_height : repeat_disable, filter_linear;
 uniform sampler2D park_light : repeat_disable, filter_linear;
 uniform sampler2D twilight_tex : repeat_enable, filter_linear;
 uniform vec2 phase;
-uniform vec2 corner;
 uniform float cell_pitch;
 vec3 weather_at(vec2 p){
 	return textureLod(weather,(p+32.)/16384.,0.).xyz;
@@ -48,10 +50,22 @@ float base(vec2 p){
 	vec3 delta=weather_at(p);
 	return mix(textureLod(height_tex,(p+delta.xy+2.)/16384.,0.).r*511.9921875-128.+delta.z,local,weight);
 }
+vec3 patch_uv(vec2 p){
+	float side=float(textureSize(cuts,0).x);
+	vec2 at=p/(cell_pitch*(side-1.));
+	vec2 key=mod(floor(at),patch_count);
+	return vec3((fract(at)*(side-1.)+.5)/side,key.x+patch_count*key.y);
+}
+float coverage(vec2 p){
+	// Stop before the toroidal cache repeats, fading with the actual camera rig.
+	vec2 d=abs(p-patch_center);
+	float border=max(d.x,d.y)/(cell_pitch*128.*patch_count);
+	return 1.-smoothstep(.357,.451,border);
+}
 float offset(vec2 p){
-	vec2 uv=((p-corner)/cell_pitch+.5)/float(textureSize(cuts,0).x);
-	float border=max(abs(uv.x-.5),abs(uv.y-.5));
-	return textureLod(cuts,uv,0.).r*(1.-smoothstep(.33,.475,border));
+	float weight=coverage(p);
+	if(weight<=0.)return 0.;
+	return textureLod(cuts,patch_uv(p),0.).r*weight;
 }
 
 // An integer hash stays stable across the many kilometres of moving clipmap.

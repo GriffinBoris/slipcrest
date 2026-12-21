@@ -11,6 +11,7 @@ varying float shadow;
 varying vec2 face;
 varying float strength;
 varying float horizon_blend;
+varying float bend_light;
 
 // The same exposed stretches and deeper pockets used by the contact model.
 float drift_zone(vec2 p) {
@@ -41,12 +42,12 @@ float relief(vec2 q){
 	float reach=noise(q*vec2(.142,.22)+18.);
 	float swirl=soft(q*.24);
 	float exposed=smoothstep(.21,.73,reach+.27*swirl);
-	vec2 bend=q+vec2(.27*swirl,.34*swirl+.084*soft(q*.84));
-	float dunes=soft(bend*vec2(.49,3.36));
+	vec2 bend=q+vec2(.28*swirl,.42*swirl+.12*soft(q*.84));
+	float dunes=soft(bend*vec2(.75,3.36));
 	float lee=soft(vec2(.863*bend.x-.14*bend.y,.94*bend.x+4.96*bend.y));
-	float crest=.76*dunes+.24*lee;
+	float crest=mix(dunes,lee,.16+.38*reach);
 	float pocket=soft(q*vec2(1.8,2.2));
-	return (.0125*crest+.004*crest*crest)*(.13+.87*exposed)+.0031*pocket;
+	return (.014*crest+.006*crest*crest)*(.12+.88*exposed)+.0025*pocket;
 }
 
 void vertex(){
@@ -68,12 +69,17 @@ void vertex(){
 	float span=distance(c,p);
 	// Blend several four-metre height samples on the slope behind each
 	// crest. A two-sample gradient exposes the generator's repose steps.
-	float radius=clamp(span*.021,mix(2.15,8.24,smoothstep(7.,37.,span)),54.);
+	float radius=clamp(span*.021,mix(1.74,4.84,smoothstep(9.,58.,span)),54.);
 	radius=mix(radius,.94+.004*span,face.x);
 	vec2 e=vec2(max(radius,step_size*.53),0.);
 	vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
 
 	soft_layer=.5;
+	// Use a wider horizon to separate exposed ridgelines from hollows.
+	// The constant world radius avoids rings when the clipmap advances.
+	vec2 basin=vec2(17.,0.);
+	float hollow=base(p+basin.xy)+base(p-basin.xy)+base(p+basin.yx)+base(p-basin.yx)-4.*(h-groove);
+	bend_light=clamp(-hollow/14.,-1.,1.);
 	if(span<65.){
 		vec2 deposit=sheet(p);
 		float zone=mix(drift_zone(p),-1.,playa(p));
@@ -106,18 +112,24 @@ void fragment(){
 	float dist=distance(CAMERA_POSITION_WORLD,wp);
 	horizon_blend=smoothstep(36.,75.,dist);
 	float footprint=max(length(dFdx(local_ground)),length(dFdy(local_ground)));
-	float coarse=1.-smoothstep(.016,.076,footprint);
-	float fine=1.-smoothstep(.005,.034,footprint);
+	float coarse=1.-smoothstep(.019,.097,footprint);
+	float fine=1.-smoothstep(.003,.022,footprint);
 	vec2 slope=vec2(0.);
 	float cut=groove;
-	if(dist<59.){
-		vec2 d=vec2(cell_pitch*.86,0.);
-		slope=vec2(offset(p-d.xy)-offset(p+d.xy),offset(p-d.yx)-offset(p+d.yx))/(2.*d.x);
+	float compact=0.;
+	float lip=0.;
+	float weight=coverage(p);
+	if(weight>0.){
+		vec2 d=vec2(cell_pitch*.74,0.);
+		vec4 edge=vec4(offset(p-d.xy),offset(p+d.xy),offset(p-d.yx),offset(p+d.yx));
+		slope=(edge.xz-edge.yw)/(2.*d.x);
 		cut=offset(p);
+		compact=textureLod(density_grid,patch_uv(p),0.).r*weight;
+		lip=clamp((dot(edge,vec4(.25))-cut)*37.,-.68,1.);
 	}
 	float trench=smoothstep(.002,.051,-cut);
 	float bank=smoothstep(.003,.055,cut);
-	float clean=1.-smoothstep(.001,.021,abs(cut));
+	float clean=(1.-smoothstep(.001,.021,abs(cut)))*(1.-compact);
 	vec2 bump=slope*.97;
 	// Only wide, irregular mineral deposits survive in the far field.
 	// Rotate and bend their coordinates independently of the ripples.
@@ -142,13 +154,30 @@ void fragment(){
 	float mineral=noise(stone*.052+vec2(mantle,iron)*2.36);
 	float variation=((mantle-.5)*.18+(mineral-.5)*.11)*(1.-smoothstep(2.,12.,footprint));
 	float lightness=clamp(.394+variation+(wash-.5)*.29+(iron-.5)*.178+patch*.102+wp.y*.00129,0.,1.);
-	vec3 sand=mix(vec3(.448,.192,.069),vec3(.913,.604,.302),lightness);
+	// Warm iron-rich sand sits low, pale quartz is sorted onto the brinks.
+	lightness=clamp(lightness+.145*bend_light,0.,1.);
+	vec3 sand=mix(vec3(.39,.145,.053),vec3(.94,.57,.262),lightness);
+	sand*=1.+min(0.,bend_light)*.11;
 	float grain_tint=1.+patch*.113+detail*((band-.5)*.172+streak*.121);
 	// Smaller drifts break up the smooth, broad faces as a rider approaches.
 	if(footprint<1.9){
 		float dunelet=soft(stone*.24+vec2(mineral,mantle)*3.);
 		float eddy=soft(vec2(q.x*.67,q.y*.98)+vec2(patch,dunelet)*.42);
 		grain_tint+=(.041*dunelet+.028*eddy)*(1.-smoothstep(.08,1.9,footprint));
+	}
+	// Broken, wind-sorted streaks. The flow curls around small mounds.
+	// Fade by the projected pixel footprint to prevent sparkling at range.
+	float drift_detail=1.-smoothstep(.073,.54,footprint);
+	if(drift_detail>0.){
+		float shear=soft(stone*.39+drift);
+		vec2 flow=vec2(q.x*.61,q.y*1.22)+vec2(band+.6*mineral,1.6*streak+.56*shear);
+
+		float flake=soft(flow);
+		float belt=soft(flow*vec2(1.69,2.17)+.39*flake);
+		float exposed=smoothstep(.32,.83,band+.52*patch+.37*shear);
+		float mask=drift_detail*exposed*clean*strength;
+		grain_tint+=mask*(.057*flake+.043*belt);
+		bump+=downwind*mask*(.028*flake+.022*belt);
 	}
 	float sparkle=0.;
 	// Derive the relief normal in world space. At grazing angles
@@ -165,9 +194,21 @@ void fragment(){
 		float fleck=noise(q*64.)-.5;
 		float quartz=noise(q*114.+vec2(3.,7.))-.5;
 		vec2 grit=vec2(fleck,quartz);
-		bump+=coarse*vec2(clump,-clump)*.068+fine*grit*.254;
-		grain_tint+=coarse*clump*.19+fine*(fleck*.24+quartz*.12);
-		sparkle=fine*smoothstep(.345,.5,quartz)*smoothstep(.16,.31,fleck);
+		// Loose clods keep a granular edge. The pressure map burnishes
+		// the bottom of the rut even after wind has softened its profile.
+		float loose=clamp(1.-compact*.73+.28*bank,0.,1.28);
+		bump+=(coarse*vec2(clump,-clump)*.053+fine*grit*.156)*loose;
+		grain_tint+=coarse*clump*.132+fine*(fleck*.185+quartz*.14);
+		// Sparse mineral fragments at millimetre scale, fixed to the ground.
+		float small=1.-smoothstep(.0018,.009,footprint);
+		if(small>0.){
+			vec2 sub=q*246.+vec2(fleck,quartz)*1.7;
+			float dark=grain(floor(sub));
+			vec2 seed=vec2(dark,grain(floor(sub)+191.));
+			float dot_mask=1.-smoothstep(.08,.37,length(fract(sub)-.5+.3*(seed-.5)));
+			grain_tint+=small*dot_mask*(smoothstep(.795,1.,dark)*.21-smoothstep(.92,1.,1.-dark)*.41);
+		}
+		sparkle=loose*fine*smoothstep(.345,.5,quartz)*smoothstep(.16,.31,fleck);
 	}
 	// Beds of sandstone share a geologic horizon even across a gap.
 	// Use height as the vertical texture axis so near-vertical faces keep
@@ -202,12 +243,14 @@ void fragment(){
 	// Finer loose deposits catch more light. Tire-compacted floors stay
 	// darker and smooth while displaced shoulders expose fresh grains.
 	float clods=(noise(q*13.)-.5)*coarse;
-	float tone=1.+(soft_layer-.5)*.185-.212*trench+bank*(.079+.16*clods);
+	float tone=1.+(soft_layer-.5)*.216-.14*trench+bank*(.086+.27*clods);
+	tone*=(1.-.24*compact)*(1.-lip*.26);
+	sand=mix(sand,vec3(.427,.245,.135),compact*.23);
 	ALBEDO=sand*grain_tint*tone;
-	ROUGHNESS=.858-.033*bank-.07*trench-.37*sparkle;
+	ROUGHNESS=.87-.036*bank-.24*compact-.33*sparkle;
 	SPECULAR=.228;
-	AO=(1.-trench*.25)*(1.-.67*face.y);
-	EMISSION=vec3(1.,.925,.73)*sparkle*mix(.61,.018,climate==4?evening.y:(climate==2?1.:0.));
+	AO=(1.-trench*.21-.32*max(0.,lip))*(1.-.67*face.y)*(1.+.22*min(bend_light,0.));
+	EMISSION=vec3(1.,.925,.73)*sparkle*mix(.18,.002,climate==4?evening.y:(climate==2?1.:0.));
 }
 
 void light(){
@@ -219,9 +262,15 @@ void light(){
 		if(climate==3) visibility=mix(visibility,1.,.56);
 	}
 	float cosine=max(0.,dot(NORMAL,LIGHT));
+	// Loose grains scatter light back toward the source. Packed tracks
+	// have a narrower sheen, strongest along a raking headlight.
+	float pressure=1.-smoothstep(.56,.842,ROUGHNESS);
+	float grazing=smoothstep(.018,.54,cosine);
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
 	float edge=pow(1.-max(0.,dot(NORMAL,VIEW)),4.);
-	DIFFUSE_LIGHT+=LIGHT_COLOR*(visibility/PI)*cosine*(1.+.18*retro+.17*edge);
-	float spec=pow(max(dot(normalize(VIEW+LIGHT),NORMAL),0.),36.);
-	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*(.009*spec+.014*edge)*cosine;
+	float scatter=1.+(.22*retro+.094*edge)*(1.-.69*pressure);
+	vec3 ochre=mix(vec3(1.,.855,.731),vec3(1.),grazing);
+	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;
+	float spec=pow(max(dot(normalize(VIEW+LIGHT),NORMAL),0.),mix(21.,52.,pressure));
+	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*((.012+.039*pressure)*spec+.011*edge)*cosine;
 }

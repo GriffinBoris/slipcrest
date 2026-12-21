@@ -1,15 +1,22 @@
 extends MeshInstance3D
 const Sand = preload("res://src/sand.gd")
 const GRID := 144
-const W := 12
-const EXTENT := W * Sand.TILE
+# A rolling array keeps the actual cut and compaction channels in sync.
+# The extra sample on two edges lets hardware bilinear filtering span seams.
+const W := 24
+const SIDE := Sand.TILE + 1
 static var rings: ArrayMesh
 var model: Sand
 var revision := -1
 var material: ShaderMaterial
 var drift := ShaderMaterial.new()
-var chart: Image
-var map: ImageTexture
+var cuts := Texture2DArray.new()
+var density := Texture2DArray.new()
+var blank: Array[Image] = [
+	Image.create(SIDE, SIDE, false, Image.FORMAT_RF),
+	Image.create(SIDE, SIDE, false, Image.FORMAT_R8)
+]
+var occupied := {}
 var origin := Vector2i(10000000, 10000000)
 
 
@@ -87,9 +94,18 @@ func setup(world: Sand, layer: int) -> void:
 	bind_surface("twilight_tex", model.twilight_texture())
 	bind_surface("park_height", model.park_texture())
 	bind_surface("park_light", model.light_texture())
-	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_RF)
-	map = ImageTexture.create_from_image(chart)
-	bind_surface("cuts", map)
+	var slices: Array[Image] = []
+	slices.resize(W * W)
+	for i in 2:
+		slices.fill(blank[i])
+		var atlas := cuts if i == 0 else density
+		var error := atlas.create_from_images(slices)
+		if error != OK:
+			push_error("Terrain array allocation failed (%s)" % error_string(error))
+			return
+	bind_surface("cuts", cuts)
+	bind_surface("density_grid", density)
+	bind_surface("patch_count", float(W))
 	bind_surface("cell_pitch", Sand.PITCH)
 	material_override = material
 
@@ -111,40 +127,60 @@ func wind_at(flow: Vector4):
 	drift.set_shader_parameter("flow", flow)
 
 
+static func slot(key: Vector2i) -> int:
+	return posmod(key.x, W) + W * posmod(key.y, W)
+
+
+func _upload(key: Vector2i):
+	var layer := slot(key)
+	var result: Array[Image] = []
+	for j in 2:
+		for i in 2:
+			var other := model.read_patch(key + Vector2i(i, j))
+			if other.is_empty():
+				continue
+			if result.is_empty():
+				result = [blank[0].duplicate(), blank[1].duplicate()]
+			var area := Rect2i(0, 0, 1 if i else Sand.TILE, 1 if j else Sand.TILE)
+			for channel in 2:
+				result[channel].blit_rect(other[channel], area, Vector2i(i, j) * Sand.TILE)
+	if result.is_empty():
+		if not occupied.has(layer):
+			return
+		occupied.erase(layer)
+		result = blank
+	else:
+		occupied[layer] = key
+	cuts.update_layer(result[0], layer)
+	density.update_layer(result[1], layer)
+
+
 func sync(pos: Vector3) -> void:
 	wind_at(model.wind_frame)
 	position = Vector3(pos.x, 0, pos.z)
+	bind_surface("patch_center", Vector2(pos.x, pos.z))
 	var center := Vector2i(floori(pos.x / Sand.SPAN), floori(pos.z / Sand.SPAN))
 	var next := center - Vector2i(W / 2, W / 2)
-	var moved := next != origin or revision != model.revision
-	if revision != model.revision:
+	var reset := revision != model.revision
+	if reset:
 		revision = model.revision
 		bind_surface("weather", model.weather_texture())
 		bind_surface("phase", model.phase)
-	if moved:
+	var updates := {}
+	var area := Rect2i(next, Vector2i(W, W))
+	if next != origin or reset:
+		var prior := Rect2i(origin, area.size)
 		origin = next
-		chart.fill(Color(Sand.ZERO, Sand.ZERO, Sand.ZERO))
-		bind_surface("corner", Vector2(origin) * Sand.SPAN)
-	if moved or not model.dirty.is_empty():
-		var rect := Rect2i(Vector2i.ZERO, Vector2i(Sand.TILE, Sand.TILE))
-		if moved:
-			for i in W:
-				for j in W:
-					var key := Vector2i(i, j)
-					if model.tiles.has(origin + key):
-						chart.blit_rect(model.tiles[origin + key], rect, key * Sand.TILE)
-		else:
-			var limits := Rect2i(origin, Vector2i(W, W))
-			var changed := false
-			for key in model.dirty:
-				if not limits.has_point(key):
-					continue
-				changed = true
-				var dest: Vector2i = (key - origin) * Sand.TILE
-				if model.tiles.has(key):
-					chart.blit_rect(model.tiles[key], rect, dest)
-				else:
-					chart.fill_rect(Rect2i(dest, rect.size), Color(Sand.ZERO, Sand.ZERO, Sand.ZERO))
-			if not changed:
-				return
-		map.update(chart)
+		for i in W:
+			for j in W:
+				var key := origin + Vector2i(i, j)
+				if reset or not prior.has_point(key):
+					updates[key] = true
+	# Also refresh the neighbours that borrow a row or a column.
+	for changed: Vector2i in model.dirty:
+		for delta: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]:
+			var key := changed + delta
+			if area.has_point(key):
+				updates[key] = true
+	for key in updates:
+		_upload(key)

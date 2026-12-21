@@ -5,6 +5,7 @@ const ATV = preload("res://assets/rides/quad.glb")
 const PILOT = preload("res://assets/rides/pilot.glb")
 const SPORT = preload("res://assets/rides/motorsport.glb")
 const HEAVY = preload("res://assets/rides/heavy.glb")
+const DRIVE = preload("res://assets/rides/running_gear.glb")
 const KIT = preload("res://assets/rides/equipment.glb")
 const SAND = preload("res://assets/sand/grain.jpg")
 var frame: Node3D
@@ -30,6 +31,10 @@ var needles := []
 var axle_bind := [[], []]
 var axle_rest := []
 var casings := []
+var calipers: Array[Node3D] = []
+var chain: Array[Node3D] = []
+var chain_wrap: Node3D
+var fabrics: Array[ShaderMaterial] = []
 
 # Stock uses the authored finish, then Ember, Glacier, Volt, Graphite.
 const PAINTS := [
@@ -142,6 +147,7 @@ func setup(m: Machine, second: bool) -> void:
 					colour = Color("0788bf" if second else "e6360d")
 				cloth.set_shader_parameter("tint", colour)
 				cloth.set_shader_parameter("wear", SAND)
+				fabrics.append(cloth)
 				cloth.set_shader_parameter("trousers", part.name.begins_with("Pants"))
 				part.set_surface_override_material(k, cloth)
 			elif res.resource_name in ["team", "stripe", "lemon"]:
@@ -246,6 +252,18 @@ func setup(m: Machine, second: bool) -> void:
 		else:
 			pistons.append(part_from(kit, "Link", frame))
 	kit.free()
+	if not m.quad:
+		var drive := DRIVE.instantiate()
+		for i in 2:
+			var rotor := "FrontRotor" if i == 0 else "RearRotor"
+			var axle: Node3D = tires[i][0]
+			part_from(drive, rotor, axle)
+			calipers.append(part_from(drive, rotor + "Caliper", axle.get_parent_node_3d()))
+			chain.append(part_from(drive, "RollerChain", frame))
+		part_from(drive, "RearSprocket", tires[1][0])
+		chain_wrap = part_from(drive, "ChainWrap", frame)
+		part_from(drive, "Countershaft", frame)
+		drive.free()
 	_make_projectors()
 	sync()
 
@@ -314,6 +332,8 @@ func dust(amount: float) -> void:
 		mat.set_shader_parameter("buildup", step / 255.)
 	for mat in skins:
 		mat.set_shader_parameter("buildup", step / 255.)
+	for mat in fabrics:
+		mat.set_shader_parameter("buildup", step / 255.)
 
 
 func _paint_rider(second: bool) -> void:
@@ -371,6 +391,21 @@ func tire_profile(i: int, wheel: Node3D, tire: Machine.Tire) -> void:
 	var profile := Vector4(bottom.x, bottom.y, flex, free_width)
 	for rubber in casings[i]:
 		rubber.set_instance_shader_parameter("profile", profile)
+		rubber.set_instance_shader_parameter("pickup", tire.grit)
+
+
+# The two runs are the common external tangents of the sprockets. Their
+# ends follow the swingarm while the countershaft stays on the chassis.
+func chain_line(rear: Vector3):
+	var head := Vector3(.098, .414, -.156)
+	var hub := rear + Vector3.RIGHT * .098
+	var axis := hub.direction_to(head)
+	var lift := axis.cross(Vector3.RIGHT)
+	var taper := (.122 - .04) / hub.distance_to(head)
+	chain_wrap.transform = Transform3D(Basis(Vector3.RIGHT, lift, axis), rear)
+	for i in 2:
+		var radial := axis * taper + lift * sqrt(1. - taper * taper) * (1. if i == 0 else -1.)
+		segment(chain[i], hub + radial * .122, head + radial * .04, .576, lift)
 
 
 func sync() -> void:
@@ -461,6 +496,9 @@ func sync() -> void:
 		obj.basis = tires[i][1] * Basis(Vector3.RIGHT, tire.angle)
 		tire_profile(i, obj, tire)
 		if not m.quad:
+			calipers[i].transform = Transform3D(tires[i][1], obj.position)
+			if not tire.front:
+				chain_line(loc)
 			var displacement: Vector3 = obj.position - axle_rest[i]
 			for binding in axle_bind[i]:
 				binding[0].set_shader_parameter("axle_offset", binding[1] * displacement)

@@ -122,6 +122,7 @@ var air_assist := true
 var digging := false
 var rut_depth := 0.
 var sand_work := 0.
+var dust_load := 0.
 var surface_pulse := 0.
 var breakout := 0.
 var launch_direction := Vector3.BACK
@@ -146,6 +147,7 @@ class Tire:
 	var loose := 0.
 	var lateral_slip := 0.
 	var plow := 0.
+	var grit := 0.
 	var caught := 0.
 	var side_force := 0.
 	var strike := 0.
@@ -254,6 +256,17 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	var left := n.cross(Basis(Vector3.UP, yaw).z).normalized()
 	basis = Basis(left, n, left.cross(n))
 	p = Vector3(pos.x, sand.height(pos.x, pos.y), pos.y) + n * com
+	# A parked machine can straddle a sharp brink. If the centre sample
+	# leaves every suspension drooping, seat the chassis across the tires.
+	var top := -INF
+	var bottom := INF
+	for wheel: Tire in wheels:
+		var foot := p + basis * (wheel.anchor - Vector3.UP * wheel.radius)
+		var rise := sand.height(foot.x, foot.z) - foot.y
+		top = maxf(top, rise)
+		bottom = minf(bottom, rise)
+	if top < -.68 * sag and bottom < -sag:
+		p.y += maxf(top - (travel - sag) * .78, maxf((top + bottom) * .5, -com * .39))
 	v = Vector3.ZERO
 	spin = v
 	grounded = true
@@ -882,7 +895,8 @@ func step(
 					strike,
 					w.caught,
 					w.sink,
-					powered
+					powered,
+					3 if tire == 1 and w.front else tire
 				)
 			w.previous = w.hit
 		else:
@@ -892,6 +906,17 @@ func step(
 			w.side_force = 0.
 			w.loose = 0.
 			w.strike = 0.
+		# Sand lodges between knobs and gets flung clear as the wheel spins.
+		# The body accumulates finer dust from work at each contact patch.
+		var roll_speed: float = absf(w.speed) * radius
+		var shedding := smoothstep(4., 44., roll_speed)
+		var pickup := 0.
+		if load > 10. and w.contact:
+			var pressure_load := clampf(load / load_per, .0, 1.4)
+			var stir := smoothstep(.1, 6., roll_speed + w.slip)
+			pickup = pressure_load * w.loose * stir * (1.7 + .13 * minf(20., w.slip))
+			dust_load += dt * pickup * (.013 + .017 * w.plow) * (1. - dust_load) / wheels.size()
+		w.grit += dt * (pickup * (1. - w.grit) - w.grit * shedding * 3.7)
 		w.force = load
 		var previous_rate: float = w.speed
 		w.speed = clampf(w.speed + (wheel_drive - tire_push * radius) * dt / iw, -46., 75. / radius)

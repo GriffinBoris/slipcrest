@@ -102,6 +102,8 @@ func run():
 	var store = g.trails
 	g.free()
 	damage_check(store)
+	long_ride(store)
+	legacy_tracks(store)
 	remove_test_files(store)
 	print("Sessions: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -178,7 +180,7 @@ func damage_check(store):
 			not store.restore(blank) and blank.tiles.is_empty(),
 			"corrupt tail cannot restore partial terrain"
 		)
-		for seed_id in [11, 12, 13, 14]:
+		for seed_id in range(14 - Trails.KEEP, 15):
 			blank.reseed(seed_id)
 			blank.add(Vector2i(-3, 130), -.04, .6)
 			expect(store.save(blank, []), "new save")
@@ -194,3 +196,74 @@ func remove_test_files(store):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory.path_join(name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+
+
+func long_ride(store):
+	var world := Sand.new()
+	world.resident_limit = 8
+	var cell := Vector2i(-138, 52)
+	world.add(cell, -.122, .73, false)
+	var key := Vector2i(-2, 0)
+	var original := world.tiles[key] as Image
+	var packing := world.packing[key] as Image
+	var first := original.get_data()
+	var compact := packing.get_data()
+	for i in 40:
+		world.add(Vector2i(i * Sand.TILE + 72, 84), .00305, 0., false)
+	expect(world.tiles.size() == 8 and world.archived.size() == 33, "bounded active sand")
+	expect(world.read_patch(key)[0].get_data() == first and world.archived.has(key),
+		"camera can view distant tracks without changing physics")
+	world.records[Vector2i(39, 0)].strip = 56
+	var front := Sand.Slough.new()
+	front.direction = Vector2.DOWN
+	front.position = Vector2(5., 8.)
+	front.duration = .82
+	front.age = .18
+	front.transport = .7
+	front.undercut = true
+	world.slides.append(front)
+	world.grains.randf()
+	expect(store.save(world, []), "save both hot and cold sand")
+	var next := Sand.new()
+	next.resident_limit = 8
+	expect(store.restore(next), "restore compressed route")
+	expect(next.slides.size() == 1 and next.slides[0].undercut and next.slides[0].age == .18,
+		"resume slide in progress")
+	expect(next.grains.randf() == world.grains.randf() and next.records[Vector2i(39, 0)].strip == 56,
+		"resume grain sequence and wind progress")
+	expect(next.archived.has(key) and is_equal_approx(next.pixel(cell.x, cell.y), -.122),
+		"revisit cold rut through physics")
+	expect(next.tiles[key].get_data() == first and next.packing[key].get_data() == compact,
+		"exact cold depth and packing")
+	next.add(cell, -.04, .31, false)
+	expect(store.save(next, []), "second pass saved at same timestamp")
+	world.reseed(0)
+	expect(store.restore(world) and is_equal_approx(world.pixel(cell.x, cell.y), -.162),
+		"second pass digs into older saved terrain")
+	expect(world.cold_bytes > 0 and world.packed(cell.x * Sand.PITCH, cell.y * Sand.PITCH) > .79,
+		"second pass hardens the existing floor")
+	world.reseed(0)
+	expect(world.cold_bytes == 0 and world.archived.is_empty(), "seed clears cold cache")
+
+
+func legacy_tracks(store):
+	# The old five-field header is followed by independently compressed
+	# signed height + density images, with no saved slide or wind state.
+	var world := Sand.new(993)
+	world.add(Vector2i(19, 4), -.08, .53, false)
+	var key := Vector2i.ZERO
+	var height: PackedByteArray = world.tiles[key].get_data()
+	var packing: PackedByteArray = world.packing[key].get_data()
+	var file := FileAccess.open(store.path_for(993), FileAccess.WRITE)
+	file.store_32(0x53435401)
+	file.store_32(993)
+	store._block(file, var_to_bytes([12., [], [key], [], []]))
+	store._block(file, height + packing)
+	file.close()
+	world.reseed(993)
+	expect(store.restore(world), "open a 0.9 track file")
+	expect(
+		world.tiles.has(key) and world.tiles[key].get_data() == height
+		and world.packing[key].get_data() == packing and world.clock == 12.,
+		"old suspended time, depth and density survive an upgrade"
+	)

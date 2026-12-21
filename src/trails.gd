@@ -3,10 +3,10 @@ extends RefCounted
 # Stage a complete replacement before renaming it over the last good file.
 const Sand = preload("res://src/sand.gd")
 const MAGIC := 0x53435401
-const CELLS := Sand.TILE * Sand.TILE
-const KEEP := 3
+const KEEP := 8
 const LIMIT := 16 * 1024 * 1024
 var marks := []
+var saved_edits := -1
 var saved_at := -1.
 var saved_seed := -1
 var directory: String
@@ -21,15 +21,17 @@ func path_for(seed_value: int) -> String:
 
 
 func _block(file: FileAccess, bytes: PackedByteArray):
-	var data := bytes.compress(FileAccess.COMPRESSION_ZSTD)
-	file.store_32(bytes.size())
+	_compressed(file, bytes.size(), bytes.compress(FileAccess.COMPRESSION_ZSTD))
+
+
+func _compressed(file: FileAccess, size: int, data: PackedByteArray):
+	file.store_32(size)
 	file.store_32(data.size())
 	file.store_32(hash(data))
 	file.store_buffer(data)
 
 
-func _read(file: FileAccess, cap: int) -> PackedByteArray:
-	var count := file.get_32()
+func _encoded(file: FileAccess, count: int, cap: int) -> PackedByteArray:
 	var length := file.get_32()
 	var check := file.get_32()
 	if count < 1 or count > cap or length < 1 or length > cap + 4096:
@@ -39,11 +41,14 @@ func _read(file: FileAccess, cap: int) -> PackedByteArray:
 	var data := file.get_buffer(length)
 	if hash(data) != check:
 		return PackedByteArray()
-	return data.decompress(count, FileAccess.COMPRESSION_ZSTD)
+	return data
 
 
 func save(world: Sand, anchors: Array) -> bool:
-	if saved_seed == world.world_seed and saved_at == world.clock and marks == anchors:
+	if (
+		saved_seed == world.world_seed and saved_edits == world.edits
+		and saved_at == world.clock and marks == anchors
+	):
 		return true
 	if world.tiles.is_empty() and anchors.is_empty():
 		return true
@@ -60,8 +65,21 @@ func save(world: Sand, anchors: Array) -> bool:
 	var flying := []
 	for p in world.in_flight:
 		flying.append([p.pos, p.velocity, p.amount, p.spread, p.update, p.age])
-	var keys := world.tiles.keys()
-	var info := var_to_bytes([world.clock, anchors, keys, world.queue.slice(world.cursor), flying])
+	# Oldest first. Cold records already have the exact on-disk encoding.
+	var keys := world.archived.keys() + world.tiles.keys()
+	var fronts := []
+	for fan in world.slides:
+		fronts.append([
+			fan.position, fan.direction, fan.speed, fan.strength, fan.width, fan.age,
+			fan.last, fan.duration, fan.transport, fan.undercut
+		])
+	var wind := []
+	for record in world.lanes:
+		wind.append([record.key, record.stamp, record.strip])
+	var state := [
+		world.grains.state, world.release_time, fronts, wind, world.lane, world.local_lane
+	]
+	var info := var_to_bytes([world.clock, anchors, keys, world.queue.slice(world.cursor), flying, state])
 	if info.size() > LIMIT:
 		f.close()
 		DirAccess.remove_absolute(stage)
@@ -70,11 +88,7 @@ func save(world: Sand, anchors: Array) -> bool:
 	f.store_32(world.world_seed)
 	_block(f, info)
 	for key in keys:
-		var height: Image = world.tiles[key]
-		var density: Image = world.packing[key]
-		var record := height.get_data()
-		record.append_array(density.get_data())
-		_block(f, record)
+		_compressed(f, Sand.BLOCK_BYTES, world.encoded_patch(key))
 		if f.get_error() != OK:
 			break
 	f.flush()
@@ -83,10 +97,11 @@ func save(world: Sand, anchors: Array) -> bool:
 	if not ok or DirAccess.rename_absolute(stage, path) != OK:
 		DirAccess.remove_absolute(stage)
 		return false
+	saved_edits = world.edits
 	saved_at = world.clock
 	saved_seed = world.world_seed
 	marks = anchors.duplicate(true)
-	# Keep only this game's three most recently saved deserts.
+	# Keep only the most recently saved deserts.
 	var older := []
 	for name in DirAccess.get_files_at(folder):
 		if name.length() != 10 or not name.ends_with(".sct") or not name.left(6).is_valid_int():
@@ -113,11 +128,15 @@ func restore(world: Sand) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if not f or f.get_32() != MAGIC or f.get_32() != world.world_seed:
 		return false
-	var info := _read(f, LIMIT)
-	if info.is_empty():
+	var header_size := f.get_32()
+	var encoded := _encoded(f, header_size, LIMIT)
+	if encoded.is_empty():
+		return false
+	var info := encoded.decompress(header_size, FileAccess.COMPRESSION_ZSTD)
+	if info.size() != header_size:
 		return false
 	var data = bytes_to_var(info)
-	if not data is Array or data.size() != 5 or not data[0] is float or not is_finite(data[0]):
+	if not data is Array or data.size() not in [5, 6] or not data[0] is float or not is_finite(data[0]):
 		return false
 	for i in range(1, 5):
 		if not data[i] is Array:
@@ -131,18 +150,29 @@ func restore(world: Sand) -> bool:
 			return false
 	var tiles := {}
 	var packing := {}
+	var archived := {}
+	var cold_bytes := 0
+	var cold_count: int = maxi(0, data[2].size() - world.resident_limit)
 	for key in data[2]:
-		if not key is Vector2i or tiles.has(key):
+		if not key is Vector2i or tiles.has(key) or archived.has(key):
 			return false
-		var raw := _read(f, 5 * CELLS)
-		if raw.size() != 5 * CELLS:
+		if f.get_32() != Sand.BLOCK_BYTES:
 			return false
-		tiles[key] = Image.create_from_data(
-			Sand.TILE, Sand.TILE, false, Image.FORMAT_RF, raw.slice(0, 4 * CELLS)
-		)
-		packing[key] = Image.create_from_data(
-			Sand.TILE, Sand.TILE, false, Image.FORMAT_R8, raw.slice(4 * CELLS)
-		)
+		var block := _encoded(f, Sand.BLOCK_BYTES, Sand.BLOCK_BYTES)
+		if block.is_empty():
+			return false
+		var raw := block.decompress(Sand.BLOCK_BYTES, FileAccess.COMPRESSION_ZSTD)
+		if raw.size() != Sand.BLOCK_BYTES:
+			return false
+		if archived.size() < cold_count:
+			cold_bytes += block.size()
+			if cold_bytes > Sand.MAX_COLD_BYTES:
+				return false
+			archived[key] = block
+		else:
+			var pair := Sand.images(raw)
+			tiles[key] = pair[0]
+			packing[key] = pair[1]
 	if f.get_position() != f.get_length():
 		return false
 	var airborne: Array[Sand.Parcel] = []
@@ -172,6 +202,46 @@ func restore(world: Sand) -> bool:
 	for cell in data[3]:
 		if not cell is Vector2i:
 			return false
+	# Five-field files from earlier versions have no live slope fronts.
+	var slides: Array[Sand.Slough] = []
+	if data.size() == 6:
+		var state = data[5]
+		if (not state is Array or state.size() != 6 or not state[0] is int
+			or not state[1] is float or not is_finite(state[1]) or not state[2] is Array
+			or state[2].size() > Sand.MAX_FRONTS or not state[3] is Array
+			or state[3].size() > Sand.RESIDENT or not state[4] is int or not state[5] is int):
+			return false
+		if state[4] < 0 or state[4] > Sand.RESIDENT or state[5] < 0 or state[5] >= 50:
+			return false
+		for v in state[2]:
+			if (not v is Array or v.size() != 10 or not v[0] is Vector2 or not v[1] is Vector2
+				or not v[0].is_finite() or not v[1].is_finite() or not v[9] is bool):
+				return false
+			for k in range(2, 9):
+				if not v[k] is float or not is_finite(v[k]):
+					return false
+			var fan := Sand.Slough.new()
+			fan.position = v[0]
+			fan.direction = v[1]
+			fan.speed = v[2]
+			fan.strength = v[3]
+			fan.width = v[4]
+			fan.age = v[5]
+			fan.last = v[6]
+			fan.duration = v[7]
+			fan.transport = v[8]
+			fan.undercut = v[9]
+			slides.append(fan)
+		for row in state[3]:
+			if (not row is Array or row.size() != 3 or not row[0] is Vector2i
+				or not row[1] is float or not is_finite(row[1]) or not row[2] is int
+				or row[2] < 0 or row[2] >= Sand.TILE):
+				return false
+		world.grains.state = state[0]
+		world.release_time = state[1]
+	world.slides = slides
+	world.archived = archived
+	world.cold_bytes = cold_bytes
 	world.tiles = tiles
 	world.packing = packing
 	world.revision += 1
@@ -183,7 +253,16 @@ func restore(world: Sand) -> bool:
 	for cell in data[3]:
 		world.wake(cell)
 	world.resume_wind()
+	if data.size() == 6:
+		for row in data[5][3]:
+			var record: Sand.WindPatch = world.records.get(row[0])
+			if record:
+				record.stamp = row[1]
+				record.strip = row[2]
+		world.lane = data[5][4]
+		world.local_lane = data[5][5]
 	marks = data[1]
 	saved_seed = world.world_seed
+	saved_edits = world.edits
 	saved_at = world.clock
 	return true

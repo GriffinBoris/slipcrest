@@ -22,7 +22,14 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
-## Open Lines in 0.9.0
+## Wind and Tread in 0.10.0
+
+- **Read the sand.** A loose bank catches light differently from a packed rut. Ride the same line twice to feel the firmer floor. Compare a slow pass on knobs with a paddle tire, then spin the rear wheel to smear the prints.
+- **Come back later.** Mark your start, ride away, then return. Both riders share the same cuts. Pausing or exiting saves the heights, packing, moving sand and progress of local wind erosion. Track files from 0.9 still load.
+- **Look closer.** The MX has brake calipers, rotating discs, a sprocket and a chain that follows the suspension. On all six machines, wheel load and slip drive sand pickup, and airborne wheels can shed grit. The daylight sky, dune lighting, paint, metal and rider materials have been updated.
+- **Try a photo.** Start at Wild Dunes in Day or Sunset. Turn across the slope and open Replay / Photo to see the lip, displaced sand and tread marks from a low angle.
+
+## Steering and jumps
 
 - **Carve at speed.** All six vehicles turn more sharply at speed. Ease the stick over to pick a line, or use full lock for a tighter turn.
 - **Choose your slide.** The rear brake no longer asks for a specific drift angle. Try the same corner with different amounts of steering, throttle and rear brake. Soft sand lets the rear step out farther. Unwind early to avoid catching a tire broadside.
@@ -149,7 +156,7 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 
 A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables controller pulses over uneven sand and on landing. Some keyboards limit the number of simultaneously held keys.
 
-The game saves rider settings, distance, speed, best airtime and rescue results in Godot’s `user://riders.cfg`. Free ride saves ruts, banks, compaction and your marked line when you pause or quit. Under `user://riders-tracks/`, the three most recently saved deserts keep up to 3,072 modified patches each, about 16 ft across per patch. The oldest patches expire as you ride farther. Wind acts during play. The terrain stays still between sessions.
+The game saves rider settings, distance, speed, best airtime and rescue results in Godot’s `user://riders.cfg`. Free ride saves ruts, banks, compaction and your marked line when you pause or quit. Under `user://riders-tracks/`, the eight most recently saved deserts keep up to 32,768 modified patches each, about 16 ft across per patch. The oldest patches expire when the patch count or 192 MiB compressed archive limit is reached. Distant compressed patches stay unchanged until you ride back. Wind acts during play. The terrain stays still between sessions.
 
 ## Work on the game
 

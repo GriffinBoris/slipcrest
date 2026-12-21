@@ -1,5 +1,6 @@
 shader_type sky;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
+uniform sampler2D daylight : filter_linear_mipmap, repeat_enable;
 uniform float bearing = .785398;
 uniform int climate;
 uniform vec3 evening;
@@ -27,9 +28,20 @@ void sky(){
 	float chord=length(dir-sun_dir);
 	float glow=exp(-chord*3.2);
 	vec3 warm=vec3(1.,.674,.345);
-	vec3 haze=mix(vec3(.774,.683,.583),warm*1.79,glow);
-	vec3 col=mix(haze,env*vec3(.53,.847,1.27),smoothstep(-.083,.355,alt));
-	col+=warm*(.18*glow+1.75*exp(-chord*22.)+14.*(1.-smoothstep(.004,.0062,chord)));
+	// Separate the photographic sky from the game's sun. Sample a little
+	// higher through the desert haze and blend to one zenith at the pole.
+	vec2 sky_uv=vec2(uv.x+.11,.485-.32*max(0.,alt)-.017*smoothstep(.012,.19,alt));
+	sky_uv.y=max(.025,sky_uv.y);
+	vec3 photo=texture(daylight,sky_uv).rgb;
+	float cover=smoothstep(.315,.91,photo.r);
+	float elevation=max(0.,dir.y);
+	vec3 haze=mix(vec3(.986,.864,.731),warm*2.3,glow);
+	vec3 clear=mix(vec3(.105,.315,.632),vec3(.028,.104,.283),smoothstep(.07,.77,elevation));
+	vec3 sky_tint=mix(vec3(.269,.756,1.37),vec3(1.14,1.16,1.22),cover);
+	vec3 clouds_rgb=min(vec3(1.41),photo*sky_tint);
+	vec3 col=mix(clear,clouds_rgb,.88*(1.-smoothstep(.57,1.15,alt)));
+	col=mix(col,haze,exp(-max(0.,alt)*13.5));
+	col+=warm*(.16*glow+1.21*exp(-chord*18.)+18.*(1.-smoothstep(.004,.0058,chord)));
 	vec3 floor_color=vec3(.40,.215,.112);
 	if(climate==1 || climate==4){
 		vec3 day=col;
@@ -40,6 +52,9 @@ void sky(){
 		vec3 dusk=env/(1.+.42*env);
 		float veil=smoothstep(.012,.25,alt)*(1.-smoothstep(.52,1.27,alt));
 		col+=dusk*vec3(.94,.384,.261)*veil;
+		cover*=smoothstep(.036,.21,alt)*(1.-smoothstep(.65,1.2,alt));
+		vec3 gold=mix(vec3(1.56,.543,.191),vec3(.31,.157,.18),cover);
+		col=mix(col,gold*(1.+glow),.75*cover);
 		col+=vec3(1.,.42,.095)*(.92*glow+3.1*exp(-chord*15.));
 		col+=vec3(22.,14.,7.)*(1.-smoothstep(.008,.0107,chord));
 		if(climate==4)col=mix(day,col,evening.x);

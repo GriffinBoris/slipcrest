@@ -25,6 +25,7 @@ func run():
 	var s = Sand.new()
 	expect(s.data.size() == Sand.N * Sand.N * 2, "whole height map loaded")
 	test_surface(s)
+	test_ridge_parking(s)
 	for quad in [false, true]:
 		test_flight(s, quad)
 		test_controls(s, quad)
@@ -67,6 +68,18 @@ func test_surface(s):
 	s.imprint(Vector3(4, 0, 2), Vector3(4, 0, 1.8), .24, 1., 19., DT)
 	expect(s.offset(4, 1.95) < s.offset(2, 1.95), "wheelspin cuts deeper")
 	expect(s.tiles.has(Vector2i(-1, -1)) == false, "sparse allocation")
+
+
+func test_ridge_parking(s: Sand):
+	for model in 6:
+		var m := Machine.new(s, model)
+		var lifted := 0.
+		for start in Machine.SITES:
+			m.spawn(start)
+			for w in m.wheels:
+				var foot: Vector3 = m.p + m.basis * (w.anchor - Vector3.UP * w.radius)
+				lifted = maxf(lifted, foot.y - s.height(foot.x, foot.z) - m.sag * m.basis.y.y)
+		expect(lifted < .015, "stock vehicle %d reaches the ground at all six starts" % model)
 
 
 func test_flight(s, quad):
@@ -126,6 +139,8 @@ func test_jumps(quad):
 	var max_error := 0.
 	var max_compression := 0.
 	var axle_error := 0.
+	var brake_error := 0.
+	var chain_error := 0.
 	var last := 0
 	for i in 120 * 20:
 		m.step(DT, 1., 0., 0., 0., 0., false)
@@ -139,6 +154,19 @@ func test_jumps(quad):
 			max_compression = maxf(max_compression, w.compression)
 			var axle: Vector3 = rig.to_local(rig.tires[k][0].global_position)
 			axle_error = maxf(axle_error, absf(axle.y - w.anchor.y - w.compression))
+			if not quad:
+				var mount: Transform3D = rig.calipers[k].transform
+				brake_error = maxf(brake_error, mount.origin.distance_to(rig.tires[k][0].position))
+				brake_error = maxf(brake_error, mount.basis.x.distance_to(rig.tires[k][1].x))
+				brake_error = maxf(brake_error, mount.basis.y.distance_to(rig.tires[k][1].y))
+		if not quad:
+			var center: Vector3 = rig.tires[1][0].position + Vector3.RIGHT * .098
+			for span in rig.chain:
+				var tip: Vector3 = span.transform * (Vector3.DOWN * .576)
+				chain_error = maxf(chain_error, absf(span.position.distance_to(center) - .122))
+				chain_error = maxf(
+					chain_error, absf(tip.distance_to(Vector3(.098, .414, -.156)) - .04)
+				)
 		if m.launch_count > last:
 			var launches := [42., 89., 146., 213.]
 			expect(
@@ -162,6 +190,10 @@ func test_jumps(quad):
 		# The marked course ends here. Beyond it are free-ride dunes.
 		if m.p.z > 425.:
 			break
+	if not quad:
+		expect(brake_error < .001, "caliper stays on the moving hub without spinning")
+		expect(chain_error < .001, "both chain runs follow the sprockets throughout suspension travel")
+	expect(m.dust_load > 0. and m.dust_load < 1., "wheel work leaves dust on the chassis")
 	expect(axle_error < .001 and max_error < .0001, "wheel centre, grip and peg constraints")
 	expect(max_compression > .085, "suspension compresses on touchdown")
 	expect(

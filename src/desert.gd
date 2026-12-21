@@ -10,37 +10,38 @@ func _ready() -> void:
 	env.sky = Sky.new()
 	sky_mat.shader = preload("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("clouds", preload("res://assets/sky/dusk.hdr"))
+	sky_mat.set_shader_parameter("daylight", preload("res://assets/sky/daylight.hdr"))
 	env.sky.sky_material = sky_mat
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b5c7eb")
+	env.ambient_light_color = Color("abc7ef")
 	env.ambient_light_sky_contribution = .07
-	env.ambient_light_energy = .455
+	env.ambient_light_energy = .53
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = .799
 	env.tonemap_white = 6.
 	env.fog_enabled = true
-	env.fog_density = .000397
-	env.fog_light_color = Color("efcdac")
+	env.fog_density = .00053
+	env.fog_light_color = Color("e2c1aa")
 	env.fog_light_energy = .613
 	env.fog_sun_scatter = .081
 	env.fog_sky_affect = .0
 	env.ssao_enabled = true
-	env.ssao_radius = .51
+	env.ssao_radius = .64
 	env.ssao_power = 1.65
-	env.ssao_intensity = 2.25
+	env.ssao_intensity = 2.45
 	env.glow_enabled = true
-	env.glow_intensity = .43
-	env.glow_bloom = .026
+	env.glow_intensity = .31
+	env.glow_bloom = .012
 	we.environment = env
 	add_child(we)
 	add_child(key)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://src/camp.gd").new())
-	key.light_color = Color("ffe4c2")
-	key.light_energy = 2.61
+	key.light_color = Color("ffebd4")
+	key.light_energy = 2.38
 	key.shadow_enabled = true
 	# Distant dunes already have the sun horizon. Concentrate the four
 	# shadow cascades near the tires to avoid streaks on grazing slopes.
@@ -63,12 +64,12 @@ func quality(high: bool) -> void:
 
 # Sun directions match the two horizon maps. Keep changes to the sky discrete
 # so the engine can reuse its filtered reflection cube between weather changes.
-const SUN := ["ffe4c2", "ffad72", "99bdff", "ffcb86"]
-const ENERGY := [2.61, 2.06, .40, 1.22]
-const FILL := ["b5c7eb", "c3a7c3", "8daaff", "edb584"]
-const AMBIENT := [.455, .345, .122, .57]
-const HAZE := ["efcdac", "f29074", "778dc5", "efac6c"]
-const DENSITY := [.000397, .00081, .00061, .0137]
+const SUN := ["ffebd4", "ffad72", "99bdff", "ffcb86"]
+const ENERGY := [2.38, 2.06, .40, 1.22]
+const FILL := ["abc7ef", "c3a7c3", "8daaff", "edb584"]
+const AMBIENT := [.53, .345, .122, .57]
+const HAZE := ["e2c1aa", "f29074", "778dc5", "efac6c"]
+const DENSITY := [.00053, .00081, .00061, .0137]
 const HAZE_ENERGY := [.613, .542, .104, .664]
 const SCATTER := [.081, .245, .026, .16]
 var climate := -1

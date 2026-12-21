@@ -21,6 +21,7 @@ func _initialize():
 
 func run():
 	check_weather()
+	check_treads()
 	check_wind()
 	check_trajectory()
 	check_particles()
@@ -136,3 +137,34 @@ func check_particles():
 	plume.sync(bike, DT)
 	expect(plume.active == 0 and plume.seeds.all(func(p): return p == null), "resets visible grit")
 	plume.free()
+
+
+func check_treads():
+	var s := Sand.new()
+	var patterns := []
+	for kind in 4:
+		s.reseed(0)
+		var width := .28
+		var r := .35
+		for i in 80:
+			var at := Vector3(0., 0., i * .10)
+			s.imprint(
+				at, at - Vector3.BACK * .10, width, 1., .1, 1. / 120.,
+				wrapf(i * .1 / r, -PI, PI), r, 12. / r, Vector2.DOWN,
+				.1, 0., .84, 0., 0., 0., 0., kind
+			)
+		var sum := s.tossed
+		for image in s.tiles.values():
+			for v in image.get_data().to_float32_array():
+				sum += v
+		expect(absf(sum * Sand.PITCH * Sand.PITCH) < .000001, "tread %d conserves sand" % kind)
+		var pattern := PackedFloat32Array()
+		for z in range(5, 190):
+			pattern.append(s.pixel(0, z))
+		patterns.append(pattern)
+	for i in 4:
+		for j in i:
+			var diff := 0.
+			for k in patterns[i].size():
+				diff += absf(patterns[i][k] - patterns[j][k])
+			expect(diff > .04, "distinct tread floors for %d and %d" % [i, j])

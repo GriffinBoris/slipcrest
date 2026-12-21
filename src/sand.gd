@@ -8,7 +8,16 @@ const PERIOD := N * STEP
 const TILE := 128
 const PITCH := 0.0390625
 const SPAN := TILE * PITCH
-const MAX_TILES := 3072
+# Keep the working set small. Distant, undisturbed cuts remain lossless
+# Zstandard records until a tire, a landing or a moving slope reaches them.
+const RESIDENT := 1024
+const MAX_TILES := 32768
+const MAX_COLD_BYTES := 192 * 1024 * 1024
+const BLOCK_BYTES := TILE * TILE * 5
+var resident_limit := RESIDENT
+var archived := {}
+var cold_bytes := 0
+var edits := 0
 const ZERO := 0.
 const REPOSE := .655 * PITCH
 const NEIGHBOURS := [
@@ -345,6 +354,9 @@ func reseed(seed_value: int):
 	slid = 0.
 	blown = 0.
 	tiles.clear()
+	archived.clear()
+	cold_bytes = 0
+	edits = 0
 	resume_wind()
 	packing.clear()
 	bed.clear()
@@ -560,7 +572,10 @@ func _dunes(x: float, z: float) -> float:
 
 
 func pixel(i: int, j: int) -> float:
-	var im: Image = tiles.get(Vector2i(i >> 7, j >> 7))
+	var key := Vector2i(i >> 7, j >> 7)
+	var im: Image = tiles.get(key)
+	if not im and archived.has(key):
+		im = _unpack(key)
 	if im == null:
 		return 0.
 	return im.get_pixel(i & 127, j & 127).r
@@ -606,7 +621,11 @@ func height(x: float, z: float) -> float:
 
 
 func _packed(i: int, j: int) -> float:
-	var layer: Image = packing.get(Vector2i(i >> 7, j >> 7))
+	var key := Vector2i(i >> 7, j >> 7)
+	var layer: Image = packing.get(key)
+	if not layer and archived.has(key):
+		_unpack(key)
+		layer = packing[key]
 	return layer.get_pixel(i & 127, j & 127).r if layer else 0.
 
 
@@ -658,22 +677,81 @@ func normal(x: float, z: float) -> Vector3:
 	)
 
 
+func encoded_patch(key: Vector2i) -> PackedByteArray:
+	if archived.has(key):
+		return archived[key]
+	var raw: PackedByteArray = tiles[key].get_data()
+	raw.append_array(packing[key].get_data())
+	return raw.compress(FileAccess.COMPRESSION_ZSTD)
+
+
+static func images(raw: PackedByteArray) -> Array[Image]:
+	var split := TILE * TILE * 4
+	return [
+		Image.create_from_data(TILE, TILE, false, Image.FORMAT_RF, raw.slice(0, split)),
+		Image.create_from_data(TILE, TILE, false, Image.FORMAT_R8, raw.slice(split))
+	]
+
+
+# Cameras can inspect a distant patch without activating weather or
+# changing which part of the shared sandbox is resident in the solver.
+func read_patch(key: Vector2i) -> Array[Image]:
+	if tiles.has(key):
+		return [tiles[key], packing[key]]
+	if archived.has(key):
+		return images(archived[key].decompress(BLOCK_BYTES, FileAccess.COMPRESSION_ZSTD))
+	return []
+
+
+func _make_room():
+	if tiles.size() < resident_limit:
+		return
+	var first: Vector2i
+	for key in tiles:
+		first = key
+		break
+	var data_block := encoded_patch(first)
+	archived[first] = data_block
+	cold_bytes += data_block.size()
+	lanes.erase(records[first])
+	records.erase(first)
+	tiles.erase(first)
+	packing.erase(first)
+	while cold_bytes > MAX_COLD_BYTES or tiles.size() + archived.size() >= MAX_TILES:
+		var oldest: Vector2i
+		for key in archived:
+			oldest = key
+			break
+		cold_bytes -= archived[oldest].size()
+		archived.erase(oldest)
+		dirty[oldest] = true
+
+
+func _unpack(key: Vector2i) -> Image:
+	var pair := read_patch(key)
+	cold_bytes -= archived[key].size()
+	archived.erase(key)
+	_make_room()
+	tiles[key] = pair[0]
+	packing[key] = pair[1]
+	_register_wind(key)
+	return pair[0]
+
+
 func get_tile(key: Vector2i) -> Image:
-	var im: Image = tiles.get(key)
-	if im == null:
-		if tiles.size() >= MAX_TILES:
-			var oldest = tiles.keys()[0]
-			lanes.erase(records.get(oldest))
-			records.erase(oldest)
-			tiles.erase(oldest)
-			packing.erase(oldest)
-			dirty[oldest] = true
-		im = Image.create(TILE, TILE, false, Image.FORMAT_RF)
-		im.fill(Color.BLACK)
-		tiles[key] = im
-		_register_wind(key)
-		packing[key] = Image.create(TILE, TILE, false, Image.FORMAT_R8)
 	dirty[key] = true
+	edits += 1
+	var im: Image = tiles.get(key)
+	if im:
+		return im
+	if archived.has(key):
+		return _unpack(key)
+	_make_room()
+	im = Image.create(TILE, TILE, false, Image.FORMAT_RF)
+	im.fill(Color.BLACK)
+	tiles[key] = im
+	_register_wind(key)
+	packing[key] = Image.create(TILE, TILE, false, Image.FORMAT_R8)
 	return im
 
 
@@ -852,7 +930,14 @@ func settle(dt: float, budget := 88):
 			var excess := absf(diff) - maxf(repose, absf(h0 - h1) + .012)
 			if excess < wake_limit:
 				continue
-			var flux := signf(diff) * (excess * .415 + .0007)
+			# A packed wall resists shearing. Loose fill on top can slough
+			# first. Read the donor only after finding an unstable pair.
+			var donor := k if diff > 0. else n
+			var compact := _packed(donor.x, donor.y)
+			excess -= .0042 * compact
+			if excess < wake_limit:
+				continue
+			var flux := signf(diff) * (excess * .415 + .0007) * (1. - .32 * compact)
 			add(k, -flux, 0., false)
 			add(n, flux, 0., false)
 			wake(k)
@@ -886,7 +971,8 @@ func imprint(
 	plunge := 0.,
 	caught := 0.,
 	sink := 0.,
-	drive_load := 0.
+	drive_load := 0.,
+	tread_type := 0
 ) -> Vector3:
 	var a := Vector2(last.x, last.z) / PITCH
 	var b := Vector2(pos.x, pos.z) / PITCH
@@ -936,7 +1022,14 @@ func imprint(
 	blade += loaded * (spin * lerpf(.036, .021, auger) + travel * .013) * (.6 + .63 * loose)
 	blade += travel * (.051 * caught + .029 * slide * transverse) * (.42 + loose)
 	var press := travel * minf(1.6, stress) * (.55 - .31 * scoop)
-	var tread := TAU * radius / (10 if width > .19 else 13)
+	# Match the 27 staggered blocks, 13 scoops, 39 close blocks or three
+	# steering ribs on the meshes. Sub-cell blocks blend into a slick band.
+	var teeth: int = [27, 13, 39, 0][tread_type]
+	var phase_rate := teeth * PITCH / radius
+	var roll := 1. - smoothstep(1., 9., slip)
+	var imprint_strength := roll * (1. - smoothstep(2.48, 4.75, phase_rate))
+	var wheel_phase := rotation * teeth
+	var forward_roll := signf(omega)
 	var removed := 0.
 	var balance := 0.
 	for z in range(ceili(minf(a.y, b.y) - margin.y), floori(maxf(a.y, b.y) + margin.y) + 1):
@@ -951,13 +1044,22 @@ func imprint(
 				(1. - smoothstep(rad * .32, rad + .61, absf(side)))
 				* (1. - smoothstep(.0, patch, reach))
 			)
-			var arc := (
-				rotation * radius + (along - length) * PITCH * signf(omega) - absf(side) * .041
-			)
-			var lug := 1. + .44 * (1. - smoothstep(1., 9., slip)) * cos(TAU * arc / tread)
+			var lug := 1.
+			if imprint_strength > .001:
+				var track := side / rad
+				var arc := wheel_phase + (along - length) * phase_rate * forward_roll
+				if tread_type == 1:
+					# A paddle leaves a crescent across the entire driven tire.
+					var blade_edge := cos(arc - 1.9 * track * track)
+					lug += imprint_strength * (.64 * blade_edge + .16 * (2. * blade_edge * blade_edge - 1.))
+				elif tread_type == 3:
+					lug += roll * .36 * cos(track * 10.5)
+				else:
+					var stagger := clampf(track * 3., -1., 1.) * 1.32 - absf(track) * 1.34
+					lug += imprint_strength * (.49 if tread_type == 0 else .24) * cos(arc + stagger)
 			var used := maxf(0., -pixel(x, z))
 			var amount := blade * stress * profile * lug / (1. + used * (7. - scoop * 5.2))
-			add(Vector2i(x, z), -amount, press * profile)
+			add(Vector2i(x, z), -amount, press * profile * (.32 + .68 * lug))
 			removed += amount
 			balance += amount * side
 	if removed < .0000001:
