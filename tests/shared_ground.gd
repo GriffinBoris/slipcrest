@@ -1,0 +1,225 @@
+extends SceneTree
+const Game = preload("res://src/main.tscn")
+const Link = preload("res://src/friend_link.gd")
+const Machine = preload("res://src/machine.gd")
+const Terrain = preload("res://src/ride_sand.gd")
+const State = preload("res://src/ride_state.gd")
+const Stream = preload("res://src/sand_stream.gd")
+const DT := 1. / 120.
+const GAS := [1., 0., 0., 0., 0., false]
+const DIG := [1., 1., 0., 0., 0., false]
+var checks := 0
+var failures := 0
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ", label)
+		failures += 1
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func make_player(model: int):
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.set_process(false)
+	g.selection[0] = model
+	g.menu_pad = -2
+	g.session.link.mine = g.session.profile(g)
+	g.session.link.phase = "riding"
+	g.session.link.prepare_world(g.session.link.mine, 0, 0, 0)
+	return g
+
+
+# Drive the actual packet handlers with an in-memory transport. Check UDP
+# reordering separately and run the public relay in the opt-in friend test.
+func request(a, b, controls: Array):
+	var commands: Array = b.session.commands
+	var action: int = commands.front() if commands else 0
+	var packet := State.request(controls, b.air_assist, action, b.session.serial + int(action > 0), b.session.link.soil)
+	a.session._request(a, packet, Time.get_ticks_msec())
+
+
+func sync_pair(a, b):
+	var stream: Stream = b.session.link.soil
+	a.session.link.soil.sent = a.sand.batches
+	for n in a.sand.history:
+		if not stream.receive(n, a.sand.history[n]):
+			return false
+	if not stream.drain(b.sand):
+		return false
+	var packet := State.snapshot(a.session.pair(a), a.tow, b.session.link.mine,
+		a.session.serial, a.session.notice, a.session.message)
+	if packet.size() + Link.HEADER + 14 > Link.MTU:
+		return false
+	b.session.last_pose = 0
+	b.session._snapshot(b, packet, Time.get_ticks_msec())
+	return b.session.last_pose > 0
+
+
+func step(a, b, left: Array, right: Array) -> bool:
+	request(a, b, right)
+	for i in 4:
+		a.advance(DT, [left])
+		b.advance(DT, [right])
+	return sync_pair(a, b)
+
+
+func matches(a: Terrain, b: Terrain) -> bool:
+	if a.ticks != b.ticks or a.tiles.size() != b.tiles.size() or a.grains.state != b.grains.state:
+		return false
+	for k in a.tiles:
+		if a.encoded_patch(k) != b.encoded_patch(k):
+			return false
+	return true
+
+
+func run():
+	var a = make_player(Machine.MX)
+	var b = make_player(Machine.RAIL)
+	a.session.link.hosting = true
+	a.session.link.theirs = b.session.link.mine
+	b.session.link.theirs = a.session.link.mine
+	a.session.begin(a)
+	b.session.begin(b)
+	var host: Machine = a.riders[0]
+	var guest: Machine = a.session.remote
+	host.spawn(Vector2.ZERO)
+	guest.spawn(Vector2(0., -6.))
+	var frames := true
+	for i in 210:
+		if not step(a, b, DIG, State.REST):
+			frames = false
+	expect(frames, "all digging frames decode")
+	expect(matches(a.sand, b.sand), "identical height, pressure, buried floor and generator state after digging")
+	var at: Vector3 = host.wheels.back().hit
+	var depth: float = -b.sand.offset(at.x, at.z)
+	print("  Shared dig %.1f inches, %d terrain batches" % [depth / .0254, b.sand.applied])
+	expect(depth > .37, "guest sees deep hole at the host rear wheel")
+	host.spawn(Vector2(7., 0.))
+	# The rail straddles the centre line. Put the left tire on the hole.
+	guest.spawn(Vector2(at.x - guest.wheels[0].anchor.x, at.z - 3.65))
+	var lowest := 0.
+	for i in 55:
+		if not step(a, b, State.REST, GAS):
+			frames = false
+		for wheel in guest.wheels:
+			if wheel.contact:
+				lowest = maxf(lowest, -a.sand.offset(wheel.hit.x, wheel.hit.z))
+	print("  Deepest cut under moving guest %.1f inches" % [lowest / .0254])
+	expect(lowest > .16 and guest.total > 3., "guest tire crosses the host excavation")
+	expect(guest.p.distance_to(b.riders[0].p) < .001, "guest follows physical chassis")
+	expect(matches(a.sand, b.sand), "guest's tire cuts reach both screens")
+	expect(frames, "moving guest frames decode")
+	host.spawn(Vector2(15., 6.))
+	guest.spawn(Vector2(15., 0.))
+	sync_pair(a, b)
+	b.press(-2, "tow")
+	request(a, b, State.REST)
+	request(a, b, State.REST)
+	expect(a.tow.attached, "one guest hook request despite repeated datagrams")
+	expect(sync_pair(a, b) and b.tow.attached, "guest sees attachment")
+	expect(b.tow.pins[0].distance_to(a.tow.pins[1]) < .002 and b.tow.pair[0] == b.riders[0], "local ends of strap match")
+	host.p.z += .58
+	host.v.z = .88
+	step(a, b, GAS, State.REST)
+	expect(a.tow.pull > 0. and guest.v.z > 0., "tension accelerates guest")
+	expect(absf(a.tow.pull - b.tow.pull) < 5. and b.tow.tension > 0., "both see force")
+	a.press(-2, "tow")
+	sync_pair(a, b)
+	expect(not a.tow.attached and not b.tow.attached, "host detaches both")
+	host.spawn(Vector2(22., 0.))
+	guest.spawn(Vector2(22.75, 0.))
+	host.v.x = 4.
+	guest.v.x = -1.
+	expect(step(a, b, State.REST, State.REST), "impact frame decodes")
+	expect(guest.v.x > -.6 and host.impact > 0., "glancing contact transfers momentum")
+	expect(guest.v.distance_to(b.riders[0].v) < .001, "one collision impulse on each screen")
+	guest._crash(Vector3(0., 0., 6.), Vector3.ZERO)
+	expect(sync_pair(a, b) and b.riders[0].disabled > 3., "crash and respawn clock")
+	b.press(-2, "reset")
+	step(a, b, State.REST, State.REST)
+	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
+	a.pause_ride()
+	var travel := guest.total
+	for i in 26:
+		step(a, b, State.REST, GAS)
+	expect(guest.total > travel + .4 and matches(a.sand, b.sand), "guest keeps driving while host menu open")
+	a.garage()
+	b.garage()
+	a.free()
+	b.free()
+	ordering()
+	revisit()
+	print("Shared ground: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func ordering():
+	var a := Terrain.new()
+	a.authority = true
+	var b := Terrain.new()
+	var stream := Stream.new()
+	var pair := [Machine.new(a, Machine.TRUCK), Machine.new(a, Machine.TRUCK)]
+	for tick in 12:
+		for i in 8:
+			a.imprint(Vector3(i, 0., .1 * tick), Vector3(i, 0., .1 * (tick-1)), .31, 1., 9., DT)
+		a.finish(pair)
+	expect(a.history[1].size() + Link.HEADER + 4 <= Link.MTU, "eight wheel batch fits a datagram")
+	expect(stream.receive(3, a.history[3]) and stream.drain(b) and stream.missing and b.ticks == 0, "wait for missing batch")
+	expect(stream.receive(1, a.history[1]) and stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
+	var broken: PackedByteArray = a.history[2].duplicate()
+	broken.encode_float(5, NAN)
+	expect(not stream.receive(2, broken) and not stream.receive(2, a.history[2].slice(0, -1)), "reject malformed contact")
+	expect(not stream.receive(9999, a.history[2]), "bounded replay window")
+	expect(stream.receive(2, a.history[2]) and stream.drain(b) and matches(a, b), "retransmission repairs lost batch")
+	expect(stream.receive(2, a.history[2]) and stream.drain(b) and matches(a, b), "duplicate cannot dig twice")
+	var tx := Recorder.new()
+	tx.socket = PacketPeerUDP.new()
+	tx.phase = "riding"
+	tx.soil.flush(tx, a, 100)
+	expect(tx.sent_batches == [1, 2, 3], "send ordered soil")
+	tx.soil.acknowledge(a, 1, true)
+	tx.soil.flush(tx, a, 133)
+	expect(tx.sent_batches == [1, 2, 3, 2], "promptly repair a reported UDP gap")
+	tx.soil.acknowledge(a, 2, false)
+	tx.soil.flush(tx, a, 150)
+	tx.soil.flush(tx, a, 360)
+	expect(tx.sent_batches == [1, 2, 3, 2, 3], "a lost final batch retries without a later packet")
+	tx.soil.acknowledge(a, 3, false)
+	tx.soil.flush(tx, a, 690)
+	expect(tx.sent_batches.size() == 5 and a.history.is_empty(), "acknowledged batches retire")
+
+
+class Recorder extends Link:
+	var sent_batches := []
+
+	func send(kind: int, payload := PackedByteArray()):
+		if kind == SOIL:
+			sent_batches.append(payload.decode_u32(0))
+
+
+func revisit():
+	var a := Terrain.new()
+	var b := Terrain.new()
+	for world: Terrain in [a, b]:
+		world.resident_limit = 2
+		for i in 4:
+			world.add(Vector2i(128 * i, 0), -.26, .9, false)
+			world.add(Vector2i(128 * i, 0), .01, 0., false)
+	var point := Vector2i.ZERO
+	expect(a.archived.has(point) and is_equal_approx(a.offset(0., 0.), -.25), "read an old pit")
+	expect(a.packed(0., 0.) > .0 and a.buried_floor(0., 0.) > .1, "read old compaction and substrate")
+	expect(a.tiles.keys() == b.tiles.keys() and a.archived.keys() == b.archived.keys(),
+		"only one rider inspected an old patch, neither wind schedule changed")
+	for world: Terrain in [a, b]:
+		world.add(point, .1, 0., false)
+		world.add(Vector2i(512, 0), -.2, .8, false)
+		world.add(Vector2i(640, 0), -.1, .8, false)
+	expect(a.archived.has(point) and is_equal_approx(a.offset(0., 0.), -.15), "fresh cuts invalidate old samples")
+	expect(a.archived == b.archived and a.tiles.keys() == b.tiles.keys(), "same archived and active ground after returning")

@@ -115,11 +115,11 @@ void vertex(){
 	vec2 basin=vec2(17.,0.);
 	float hollow=base(p+basin.xy)+base(p-basin.xy)+base(p+basin.yx)+base(p-basin.yx)-4.*(h-groove);
 	bend_light=clamp(-hollow/14.,-1.,1.);
-	if(span<65.){
+	if(span<107.){
 		vec2 deposit=sheet(p);
 		float zone=mix(drift_zone(p),-1.,playa(p));
 		deposit.y=mix(deposit.y,zone>0.?.995:.08,.69*abs(zone));
-		float blend=1.-smoothstep(19.,62.,span);
+		float blend=1.-smoothstep(32.,106.,span);
 		h+=deposit.x*blend;
 		soft_layer=mix(.5,deposit.y,blend);
 		vec2 r=vec2(max(.11,step_size*.67),0.);
@@ -131,17 +131,17 @@ void vertex(){
 	strength=(1.-smoothstep(.24,.69,length(slope)))*(1.-.88*playa(p));
 	// Broader lobes stay legible between the short combs and the dune.
 	// Use the same analytic shape for elevation and the sun-facing slope.
-	if(span<63.){
+	if(span<84.){
 		vec3 hummock=deposit_sample(wind(p)*vec2(.62,1.13));
 		hummock.xy*=vec2(.62,1.13);
-		float lee=(.036+.063*soft_layer)*strength*(1.-smoothstep(18.,62.,span));
+		float lee=(.036+.063*soft_layer)*strength*(1.-smoothstep(25.,83.,span));
 		lee*=1.-smoothstep(.001,.031,abs(groove));
 		h+=hummock.z*lee;
 		slope-=(hummock.x*across+hummock.y*downwind)*lee;
 	}
-	if(span<17.){
+	if(span<23.){
 		vec4 form=ripple_field(wind(p),.64+smoothstep(3.2,12.,span)*1.5);
-		float crust=(1.-smoothstep(.001,.017,abs(groove)))*(1.-smoothstep(5.,16.8,span));
+		float crust=(1.-smoothstep(.001,.017,abs(groove)))*(1.-smoothstep(7.,22.8,span));
 		crust*=1.-textureLod(density_grid,patch_uv(p),0.).r;
 		vec3 drift=wind_drift(wind(p),span);
 		float loose=strength*(.61+.73*soft_layer)*crust;
@@ -162,7 +162,7 @@ void fragment(){
 	vec2 p=wp.xz;
 	vec2 q=wind(p);
 	float dist=distance(CAMERA_POSITION_WORLD,wp);
-	horizon_blend=smoothstep(36.,75.,dist);
+	horizon_blend=smoothstep(48.,97.,dist);
 	vec2 dx=dFdx(local_ground), dy=dFdy(local_ground);
 	vec2 wx=vec2(dot(dx,across),dot(dx,downwind));
 	vec2 wy=vec2(dot(dy,across),dot(dy,downwind));
@@ -176,8 +176,8 @@ void fragment(){
 	vec2 floor_state=vec2(0.);
 	float lip=0.;
 	float weight=coverage(p);
-	if(weight>0.){
-		vec2 d=vec2(cell_pitch*.74,0.);
+	if(distant_coverage(p)>0.){
+		vec2 d=vec2(cell_pitch*mix(2.1,.74,weight),0.);
 		vec4 edge=vec4(offset(p-d.xy),offset(p+d.xy),offset(p-d.yx),offset(p+d.yx));
 		slope=(edge.xz-edge.yw)/(2.*d.x);
 		cut=offset(p);
@@ -187,12 +187,14 @@ void fragment(){
 				broken_bank(p-d.xy,edge.x)-broken_bank(p+d.xy,edge.y),
 				broken_bank(p-d.yx,edge.z)-broken_bank(p+d.yx,edge.w))/(2.*d.x);
 		}
-		vec3 uvw=patch_uv(p);
-		compact=textureLod(density_grid,uvw,0.).r*weight;
-		floor_state=textureLod(substrate_grid,uvw,0.).rg*weight;
-		lip=clamp((dot(edge,vec4(.25))-cut)*37.,-.68,1.);
+		if(weight>0.){
+			vec3 uvw=patch_uv(p);
+			compact=textureLod(density_grid,uvw,0.).r*weight;
+			floor_state=textureLod(substrate_grid,uvw,0.).rg*weight;
+		}
+		lip=clamp((dot(edge,vec4(.25))-cut)*mix(18.,37.,weight),-.68,1.);
 	}
-	float trench=smoothstep(.002,.051,-cut);
+	float trench=smoothstep(.002,mix(.032,.051,weight),-cut);
 	float bank=smoothstep(.002,.037,cut);
 	// Match Sand.profile and Sand.strata. The colour and sheen of a
 	// buried floor disappear behind new loose fill even in a deep cut.
@@ -231,7 +233,7 @@ void fragment(){
 	float wash=noise(stone*.0021);
 	vec2 drift=vec2(wash-.5,noise(q*.0031)-.5);
 	float iron=noise(q*.0077+drift*1.7);
-	float detail=(1.-smoothstep(56.,264.,dist))*(1.-smoothstep(.11,1.14,texel));
+	float detail=(1.-smoothstep(88.,420.,dist))*(1.-smoothstep(.11,1.14,texel));
 	float streak=0.;
 	float band=.5;
 	float patch=0.;
@@ -335,7 +337,7 @@ void fragment(){
 	// The fine ridges go flat where tires cut, smear or cover them.
 	// Filter over the projected footprint as each ridge drops below a pixel.
 	float shelter=0.;
-	float ripples=1.-smoothstep(.046,.193,mix(texel,footprint,.34));
+	float ripples=1.-smoothstep(.052,.226,mix(texel,footprint,.27));
 	if(ripples>0.){
 		float rate=log2(max(1.,mix(texel,footprint,.36)*97.));
 		vec4 form=ripple_field(q,rate);
@@ -421,7 +423,7 @@ void fragment(){
 	// Finer loose deposits catch more light. Tire-compacted floors stay
 	// darker and smooth while displaced shoulders expose fresh grains.
 	float clods=(noise(q*13.)-.5)*coarse;
-	float tone=1.+(soft_layer-.5)*.104-.194*trench+bank*(.018+.54*clods);
+	float tone=1.+(soft_layer-.5)*.104-mix(.32,.194,weight)*trench+bank*(.018+.54*clods);
 	// On a churned wall read back the grain-scale fracture edges across
 	// the cut. A pressed floor loses the brittle plates on its shoulders.
 	if(disturbed*coarse>.003){

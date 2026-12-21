@@ -40,7 +40,7 @@ func join(code: String, profile: PackedByteArray) -> bool:
 func _connect(profile: PackedByteArray) -> bool:
 	mine = profile
 	ws = WebSocketPeer.new()
-	ws.inbound_buffer_size = 65536
+	ws.inbound_buffer_size = 131072
 	ws.outbound_buffer_size = 16384
 	ws.max_queued_packets = 96
 	if ws.connect_to_url(endpoint, tls) != OK:
@@ -87,7 +87,7 @@ func _notice(text: String):
 
 
 func _binary(data: PackedByteArray):
-	if data.size() < 4 or data.size() > 850 or data.slice(0, 3) != PackedByteArray([83, 67, VERSION]):
+	if data.size() < 4 or data.size() > MTU or data.slice(0, 3) != PackedByteArray([83, 67, VERSION]):
 		return
 	var kind := data[3]
 	var payload := data.slice(4)
@@ -101,8 +101,12 @@ func _binary(data: PackedByteArray):
 			_handle(kind, payload, Time.get_ticks_msec())
 			if phase != "riding":
 				stop("Incompatible ride. Update both games.")
-	elif phase == "riding" and kind in [FRAME, IDLE, LEAVE]:
+	elif phase == "riding" and kind in [FRAME, IDLE, LEAVE, SOIL]:
 		_handle(kind, payload, Time.get_ticks_msec())
+
+
+func can_send_soil() -> bool:
+	return ws != null and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and ws.get_current_outbound_buffered_amount() < 12000
 
 
 func send(kind: int, payload := PackedByteArray()):
@@ -125,7 +129,7 @@ func poll():
 		stop(ERRORS.get(ws.get_close_code(), fallback))
 		return
 	if Time.get_ticks_msec() - last_heard > DEADLINES[phase]:
-		stop("Ride timed out. Create a new invite.")
+		stop("Ride timed out. Update both games." if phase == "syncing" else "Ride timed out. Create a new invite.")
 		return
 	if state != WebSocketPeer.STATE_OPEN:
 		return

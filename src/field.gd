@@ -14,6 +14,7 @@ var drift := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
 var gravel := ShaderMaterial.new()
 var cuts := Texture2DArray.new()
+var distant := preload("res://src/distant_tracks.gd").new()
 var density := Texture2DArray.new()
 var substrate := Texture2DArray.new()
 var blank: Array[Image] = [
@@ -31,7 +32,7 @@ var origin := Vector2i(10000000, 10000000)
 static func clipmap() -> ArrayMesh:
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
-	for level in range(-1, 12):
+	for level in range(-1, 13):
 		var width := NEAR_GRID if level == -1 else GRID
 		var half := width / 2
 		var hole := NEAR_GRID / 4 if level == 0 else GRID / 4
@@ -78,7 +79,7 @@ func setup(world: Sand, layer: int) -> void:
 	if not rings:
 		rings = clipmap()
 	mesh = rings
-	custom_aabb = AABB(Vector3(-6000, -160, -6000), Vector3(12000, 580, 12000))
+	custom_aabb = AABB(Vector3(-7600, -160, -7600), Vector3(15200, 580, 15200))
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/sand.gdshader")
 	material.set_shader_parameter("wind_forms", preload("res://assets/sand/ripples.png"))
@@ -118,6 +119,11 @@ func setup(world: Sand, layer: int) -> void:
 		if error != OK:
 			push_error("Terrain array allocation failed (%s)" % error_string(error))
 			return
+	if distant.setup() != OK:
+		push_error("Distant track atlas allocation failed")
+		return
+	bind_surface("distant_cuts", distant.atlas)
+	bind_surface("distant_count", float(distant.WIDTH))
 	bind_surface("cuts", cuts)
 	bind_surface("density_grid", density)
 	bind_surface("substrate_grid", substrate)
@@ -207,6 +213,7 @@ func sync(pos: Vector3) -> void:
 	var center := Vector2i(floori(pos.x / Sand.SPAN), floori(pos.z / Sand.SPAN))
 	var next := center - Vector2i(W / 2, W / 2)
 	var reset := revision != model.revision
+	distant.sync(model, center, reset)
 	if reset:
 		revision = model.revision
 		bind_surface("weather", model.weather_texture())

@@ -135,6 +135,53 @@ def limit_slopes(h):
             transfer = .4*(dif-np.clip(dif,-2.38,2.38))
             h+=transfer-np.roll(transfer,-1,axis=axis)
 
+def secondary(h, trials=13500):
+    """Isolated smaller crescents in open troughs, preserving the big brinks."""
+    rng = np.random.default_rng(783734)
+    # Avoid the formed jump lines and the park's western transition.
+    starts = [(1130, 928), (-828, -1104), (-1990, 2106), (-5216, 7240), (44, 1148)]
+    base = h.copy()
+    count = 0
+    for _ in range(trials):
+        i, j = rng.integers(0, N, size=2)
+        x0, z0 = ((int(a) + N//2) % N - N//2 for a in (j, i))
+        x0 *= STEP
+        z0 *= STEP
+        if (abs(x0) < 126 and abs(z0-165) < 580) or (abs(x0+4096) < 1080 and abs(z0) < 1080):
+            continue
+        if any(abs(x0-x) < 140 and abs(z0-z-120) < 335 for x,z in starts):
+            continue
+        # Reject sharp slopes, high points and recently placed neighbours.
+        test = h[np.ix_((i+np.arange(-5,6,2)) % N, (j+np.arange(-5,6,2)) % N)]
+        if np.ptp(test) > 8.6 or h[i,j] - test.mean() > .72 or h[i,j] > base[i,j]+.2:
+            continue
+        rise = rng.uniform(4.5, 11.8)
+        half = rise * rng.uniform(3.4, 5.6)
+        angle = rng.uniform(-.91, .34)
+        r = int(np.ceil(max(half * 1.5, 6.8 * rise) / STEP))
+        line = np.arange(-r, r+1)
+        xy = np.ix_((i+line) % N, (j+line) % N)
+        x, z = line[None,:]*STEP, line[:,None]*STEP
+        t = (x*cos(angle)+z*sin(angle))/half
+        tail = (z*cos(angle)-x*sin(angle))/rise - 1.52*t*t - .32*t
+        ridge_line = 1 - np.abs(t)**1.74 - np.maximum(.455*tail, -.193*tail)
+        # Carry part of the underlying slope into the new formation.
+        # Use a C1 blend at the toe instead of a clipped pyramid.
+        bed = base[xy]
+        excess = rise*ridge_line + .58*(base[i,j]-bed)
+        relief = np.maximum(0, excess) * smooth(0., 2.1, excess)
+        relief *= 1-smooth(.81, 1.13, np.abs(t))
+        relief *= 1-smooth(.74*r, r, np.maximum(abs(x),abs(z))/STEP)
+        h[xy] = np.maximum(h[xy], bed + relief)
+        count += 1
+    # Limit only the new material. Do not shift existing jump geometry.
+    unchanged = (h == base)
+    limit_slopes(h)
+    np.maximum(h,base,out=h)
+    h[unchanged] = base[unchanged]
+    print("Secondary crescents", count, "coverage above 30 cm", round(np.mean(h > base+.3)*100, 2), "%")
+
+
 def horizon(h):
     # A parallel sun from (1, 0.608, 1). Prefix maxima along the light ray
     # find the height of the highest intervening ridge. Near shadows use real geometry.
@@ -153,6 +200,8 @@ if __name__ == '__main__':
     for i in range(0,N,128):
         ground[i:i+128]=launch(axis[None,:],axis[i:i+128,None],ground[i:i+128])
     limit_slopes(ground)
+    ground = np.rint((ground+128)*128)/128-128
+    secondary(ground)
     assert ground.min()>-128 and ground.max()<384
     slope=np.hypot(*np.gradient(ground,STEP))
     print('Height range',ground.min(),ground.max(),'slope',np.percentile(slope,[50,98,100]))

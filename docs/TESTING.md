@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 38 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 40 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.15.0
+## Reference checks for v0.16.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -39,7 +39,9 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/dynamic_sand.gd` | 55 | Fast trenches, loose berms, slide volume, repeated passes and reload |
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
-| `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, tire sweeps and roost |
+| `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
+| `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
+| `tests/shared_ground.gd` | 35 | Both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
 | `tests/friend_ride.gd` | 29 | Two game instances, launch, motion, pause, disconnect and restoration |
 | `tests/relay_link.gd` | 21 | Invite and match number validation, approval, protocol versions and exits |
 | `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |
@@ -64,7 +66,7 @@ On a level deforming lane, a 75 mph entry followed by 1.7 seconds of full steeri
 
 To exercise the live service on one machine, run `tools/godot --headless -s tests/friend_ride.gd -- --internet`. This opt-in test opens a real invitation and compares the match number before accepting. Routine CI needs no relay.
 
-For a two-machine check, follow [Ride with a friend](FRIENDS.md). Use Star Pass with a Turbo UTV and an MX 450. Confirm the two screens have independent views and the other rider's tracks, dust, engine, bearing and position update during a turn. Swap from the UTV to a Sand Rail in the pause menu. Check the other screen for the new rig and a continuous ride. Leave the ride and confirm that both garages recover their prior settings.
+For a two-machine check, follow [Ride with a friend](FRIENDS.md). Use Star Pass with a Turbo UTV and an MX 450. Confirm the two screens have independent views and the other rider's tracks, dust, engine, bearing and position update during a turn. Have the MX dig a stationary rut and drive one UTV tire through it. Bump at walking pace, stop within 30 feet and attach the tow strap. Check the tension on both screens, then release from the other machine. Swap from the UTV to a Sand Rail in the pause menu. Check the other screen for the new rig and a continuous ride. Leave the ride and confirm that both garages recover their prior settings.
 
 ## Fleet comparison
 

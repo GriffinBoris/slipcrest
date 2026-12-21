@@ -3,12 +3,14 @@ extends RefCounted
 # directory, port mapping or listener until the player explicitly creates a ride.
 # The invitation identifies a host. It is not encryption. The host must approve.
 const PORT := 42963
-const VERSION := 2
+const VERSION := 3
+const MTU := 1024
 const HEADER := 20
 const MACHINE = preload("res://src/machine.gd")
 const PARKS = preload("res://src/parks.gd")
 const DROPS = preload("res://src/drops.gd")
-enum { HELLO, WAIT, START, FRAME, IDLE, LEAVE }
+enum { HELLO, WAIT, START, FRAME, IDLE, LEAVE, SOIL }
+var soil := preload("res://src/sand_stream.gd").new()
 var socket: PacketPeerUDP
 var hosting := false
 var phase := ""
@@ -139,6 +141,10 @@ func join(code: String, profile: PackedByteArray) -> bool:
 	return true
 
 
+func can_send_soil() -> bool:
+	return socket != null
+
+
 func send(kind: int, payload := PackedByteArray()):
 	var data := PackedByteArray([83, 67, VERSION, kind])
 	data.append_array(ticket)
@@ -165,7 +171,7 @@ func stop(why := ""):
 
 
 func _receive(data: PackedByteArray, now: int):
-	if data.size() < HEADER or data.size() > 850:
+	if data.size() < HEADER or data.size() > MTU:
 		return
 	if data[0] != 83 or data[1] != 67 or data[2] != VERSION:
 		return
@@ -231,6 +237,10 @@ func _handle(kind: int, payload: PackedByteArray, now: int):
 			theirs = payload.slice(4, 14)
 			frame = payload.slice(14)
 			paused = kind == IDLE
+		SOIL:
+			if phase == "riding" and not hosting and payload.size() > 4:
+				if not soil.receive(payload.decode_u32(0), payload.slice(4)):
+					stop("Terrain sync interrupted. Create a new ride.")
 		LEAVE:
 			stop("Rider left the session.")
 

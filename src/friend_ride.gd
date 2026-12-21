@@ -1,11 +1,11 @@
 extends RefCounted
-# Local physics owns one motorcycle or car. The second machine is a remote
-# rider with a visual rig and wheel contacts, never a second input device.
+# Host physics always owns both vehicles. Local rider, camera and controls
+# remain slot zero on either screen. The partner takes render slot one.
 const Link = preload("res://src/friend_link.gd")
 const Relay = preload("res://src/relay_link.gd")
-const Pose = preload("res://src/friend_pose.gd")
+const State = preload("res://src/ride_state.gd")
 const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const RideSand = preload("res://src/ride_sand.gd")
 var link := Link.new()
 var playing := false
 var remote: Machine
@@ -15,6 +15,16 @@ var last_pose := 0
 var shown := PackedByteArray()
 var next_swap := 0
 var origin := Vector2.ZERO
+var controls: Array = State.REST
+var commands: Array[int] = []
+var serial := 0
+var notice := 0
+var message := 0
+var advanced := 0.
+var last_impact := 0.
+var last_send := -1000
+var last_reset := -1000
+var last_tow := -1000
 
 
 func profile(g) -> PackedByteArray:
@@ -61,6 +71,16 @@ func begin(g):
 	for key in ["site", "world_seed", "wild", "weather", "activity", "layout", "best", "best_run", "mileage"]:
 		original[key] = g.get(key)
 	playing = true
+	controls = State.REST
+	commands.clear()
+	serial = 0
+	notice = 0
+	message = 0
+	advanced = 0.
+	last_impact = 0.
+	last_send = -1000
+	last_reset = -1000
+	last_tow = -1000
 	next_send = 0
 	last_pose = 0
 	g.world_seed = link.world.decode_u32(0)
@@ -68,7 +88,9 @@ func begin(g):
 	g.weather = link.world[5]
 	g.activity = g.Events.FREE
 	g.layout = 0
-	g.switch_world(Sand.new(g.world_seed))
+	var terrain := RideSand.new(g.world_seed)
+	terrain.authority = link.hosting
+	g.switch_world(terrain)
 	g.wild = g.Drops.scout(g.sand)
 	g.controls.slots = [g.menu_pad, g.Keys.NONE]
 	origin = g.start_at(g.site)
@@ -123,24 +145,173 @@ func tick(g):
 		begin(g)
 	var now := Time.get_ticks_msec()
 	var idle: bool = g.mode != g.Mode.RIDE
-	if now >= next_send:
-		link.transmit(Pose.encode(g.riders[0]), idle)
-		next_send = now + (250 if idle else 33)
+	if link.hosting:
+		if g.sand.overflow:
+			link.stop("Terrain connection fell behind. Create a new ride.")
+		else:
+			link.soil.flush(link, g.sand, now)
+	elif not link.soil.drain(g.sand):
+		link.stop("Terrain data interrupted. Create a new ride.")
+	if link.phase.is_empty():
+		_lost(g)
+		return
 	if not link.frame.is_empty():
-		if link.theirs != shown:
-			# Bound how often a peer can trigger a full rig and sound rebuild.
-			if now < next_swap:
-				link.frame = PackedByteArray()
-				return
+		if link.theirs != shown and now >= next_swap:
+			g.tow.release()
 			shown = link.theirs
 			next_swap = now + 1250
 			remote = g.replace_player(1, remote, shown)
 			last_pose = 0
 			g.notify_user("Rider switched to " + g.RIDES[remote.kind])
-		var stamp := last_pose > 0 and now - last_pose <= 180 and not link.paused and not idle
-		if Pose.apply(remote, link.frame, .86 if stamp else 1., stamp):
-			last_pose = now
+		if link.theirs == shown:
+			if link.hosting:
+				_request(g, link.frame, now)
+			else:
+				_snapshot(g, link.frame, now)
 		link.frame = PackedByteArray()
+	if now < next_send:
+		return
+	# Reserve 32 packets/s for ordered soil, 26 for poses. Guest traffic
+	# goes in the opposite direction. Rate limits include menu actions.
+	if not link.socket and now - last_send < (38 if link.hosting else 18):
+		return
+	if link.hosting:
+		link.transmit(State.snapshot(pair(g), g.tow, shown, serial, notice, message), idle)
+	else:
+		var action: int = commands.front() if commands else 0
+		var request := State.request(State.REST if idle else controls, g.air_assist, action,
+			serial + int(action > 0), link.soil)
+		link.transmit(request, idle)
+	last_send = now
+	next_send = now + (38 if link.hosting else 18)
+	if link.phase.is_empty():
+		_lost(g)
+
+
+func _lost(g):
+	var reason := link.reason
+	g.garage()
+	g.notify_user(reason)
+
+
+func pair(g) -> Array:
+	return [g.riders[0], remote]
+
+
+func command(g, cmd: String):
+	if cmd == "tow":
+		cmd = "release" if g.tow.attached else "attach"
+	if link.hosting:
+		_act(g, cmd, 0)
+	elif commands.size() < 8 and cmd in State.ACTIONS:
+		commands.append(State.ACTIONS.find(cmd))
+	next_send = 0
+
+
+func announce(g, text: String):
+	g.notify_user(text)
+	message = maxi(0, State.MESSAGES.find(text))
+	notice = (notice + 1) & 255
+	next_send = 0
+
+
+func _act(g, cmd: String, slot: int):
+	var racers := pair(g)
+	var m: Machine = racers[slot]
+	match cmd:
+		"attach", "release":
+			if (cmd == "attach") == g.tow.attached:
+				return
+			if cmd == "attach" and (link.paused or g.mode != g.Mode.RIDE):
+				announce(g, "Wait for the other rider to resume")
+				return
+			announce(g, g.tow.toggle(racers, slot))
+		"reset", "restart":
+			g.tow.release()
+			if cmd == "restart":
+				m.spawn(origin + Vector2(2.2 if slot == 0 else -2.2, 0))
+			else:
+				m.recover()
+			g.clear_fall(slot)
+			if g.cameras:
+				g.cameras[slot].initialized = false
+		"shift_up", "shift_down":
+			m.shift(1 if cmd == "shift_up" else -1)
+
+
+func _request(g, data: PackedByteArray, now: int):
+	var parsed := State.controls(data)
+	if not parsed:
+		return
+	controls = parsed
+	remote.air_assist = bool(data[5] & 2)
+	last_pose = now
+	link.soil.acknowledge(g.sand, data.decode_u32(12), bool(data[7]))
+	if data[6] == 0 or data.decode_u32(8) != serial + 1:
+		return
+	var cmd: String = State.ACTIONS[data[6]]
+	serial += 1
+	# A repeated input packet can only perform its one-shot action once.
+	if cmd in ["reset", "restart"]:
+		if now - last_reset < 250:
+			return
+		last_reset = now
+	if cmd in ["attach", "release"]:
+		if now - last_tow < 100:
+			return
+		last_tow = now
+	_act(g, cmd, 1)
+	next_send = 0
+
+
+func _snapshot(g, data: PackedByteArray, now: int):
+	# Ignore the old body while the host installs a requested swap.
+	if data.size() < State.HEADER or data.slice(0, 10) != link.mine:
+		return
+	var m: Machine = g.riders[0]
+	var before := m.p
+	var blend := .86 if last_pose and now - last_pose < 150 else 1.
+	if not State.apply(pair(g), g.tow, data, blend):
+		return
+	if commands and data.decode_u32(10) == serial + 1:
+		commands.pop_front()
+		serial += 1
+		if commands:
+			next_send = 0
+	if notice != data[14]:
+		notice = data[14]
+		if data[15]:
+			g.notify_user(State.MESSAGES[data[15]])
+	if m.p.distance_to(before) > 8. and g.cameras:
+		g.cameras[0].initialized = false
+	last_pose = now
+	advanced = 0.
+
+
+func partner_input() -> Array:
+	if not last_pose or link.paused or Time.get_ticks_msec() - last_pose > 300:
+		return parked_input(remote)
+	return controls
+
+
+func parked_input(m: Machine) -> Array:
+	return State.REST if m.parked or m.v.length() < .3 else [0., 1., 0., 0., 0., false]
+
+
+# Short visual dead reckoning between snapshots. No forces or terrain edits
+# run here. Freeze on an interrupted connection instead of drifting forever.
+func coast(g, dt: float):
+	if not last_pose or advanced >= .055:
+		return
+	var slice := minf(dt, .055 - advanced)
+	advanced += slice
+	for m: Machine in pair(g):
+		m.p += m.v * slice
+		var speed := m.spin.length()
+		if speed > .001:
+			m.basis = (Basis(m.spin / speed, speed * slice) * m.basis).orthonormalized()
+		for wheel in m.wheels:
+			wheel.angle = wrapf(wheel.angle + wheel.speed * slice, -PI, PI)
 
 
 func render(g, dt: float):
@@ -149,9 +320,11 @@ func render(g, dt: float):
 	rig.visible = distance < 1200.
 	if rig.visible:
 		rig.sync()
+		if g.falls[1] != null:
+			g.falls[1].pose(rig)
 		rig.dust(remote.dust_load)
 	var stopped := link.paused or Time.get_ticks_msec() - last_pose > 400
-	if stopped:
+	if stopped and not link.hosting:
 		for wheel in remote.wheels:
 			wheel.contact = false
 	if distance < 180.:
@@ -170,10 +343,18 @@ func hud(ui, size: Vector2):
 	var dir: Vector3 = m.basis.inverse() * delta
 	var bearing := Vector2(-dir.x, -dir.z).normalized()
 	var label: String = ui.game.RIDES[remote.kind].to_upper() + "    /    " + distance
+	if remote.bogged and not ui.game.tow.attached:
+		label = "STUCK    /    " + distance
 	if link.paused:
 		label = "PAUSED    /    " + distance
 	elif Time.get_ticks_msec() - last_pose > 1500:
 		label = "WAITING FOR RIDER"
+	var game = ui.game
+	if (not game.tow.attached and not m.bogged and not link.paused and not m.digging
+			and m.disabled <= 0. and remote.disabled <= 0. and delta.length() <= game.tow.MAX_DISTANCE
+			and maxf(m.v.length(), remote.v.length()) < game.tow.MAX_SPEED):
+		ui.slash(size.x * .5 - 100, size.y - 117, 200, 42, Color("121b23d9"))
+		ui.txt(Vector2(size.x * .5, size.y - 88), ui.tow_key(0) + "    ATTACH STRAP", 22, ui.PAPER, ui.DISPLAY, 1)
 	var x := size.x * .5
 	ui.slash(x - 168, 26, 336, 44, Color("08111bca"))
 	var p := Vector2(x - 137, 48)

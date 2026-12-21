@@ -171,10 +171,15 @@ func wind_near(riders: Array):
 	if clock < FRESH_TIME or lanes.size() < 96 or riders.is_empty():
 		return
 	var slots := mini(2, riders.size())
+	var rider = riders[(local_lane + 1) % slots]
+	wind_at(Vector2i(floori(rider.p.x / SPAN), floori(rider.p.z / SPAN)), slots)
+
+
+func wind_at(key: Vector2i, slots: int):
+	if clock < FRESH_TIME or lanes.size() < 96:
+		return
 	local_lane = (local_lane + 1) % (25 * slots)
-	var rider = riders[local_lane % slots]
 	var index := (local_lane / slots * 7) % 25
-	var key := Vector2i(floori(rider.p.x / SPAN), floori(rider.p.z / SPAN))
 	key += Vector2i(index % 5 - 2, index / 5 - 2)
 	var record: WindPatch = records.get(key)
 	if record:
@@ -639,7 +644,7 @@ func pixel(i: int, j: int) -> float:
 	var key := Vector2i(i >> 7, j >> 7)
 	var im: Image = tiles.get(key)
 	if not im and archived.has(key):
-		im = _unpack(key)
+		im = _cold_channel(key, 0)
 	if im == null:
 		return 0.
 	return im.get_pixel(i & 127, j & 127).r
@@ -688,8 +693,7 @@ func _packed(i: int, j: int) -> float:
 	var key := Vector2i(i >> 7, j >> 7)
 	var layer: Image = packing.get(key)
 	if not layer and archived.has(key):
-		_unpack(key)
-		layer = packing[key]
+		layer = _cold_channel(key, 1)
 	return layer.get_pixel(i & 127, j & 127).r if layer else 0.
 
 
@@ -768,8 +772,7 @@ func _floor_at(i: int, j: int) -> float:
 	var k := Vector2i(i >> 7, j >> 7)
 	var floor_map: Image = substrate.get(k)
 	if not floor_map and archived.has(k):
-		_unpack(k)
-		floor_map = substrate[k]
+		floor_map = _cold_channel(k, 2)
 	return floor_map.get_pixel(i & 127, j & 127).r if floor_map else 0.
 
 
@@ -879,6 +882,13 @@ func _make_room():
 		archived.erase(oldest)
 		legacy_cold.erase(oldest)
 		dirty[oldest] = true
+
+
+func _cold_channel(key: Vector2i, channel: int) -> Image:
+	var height_map := _unpack(key)
+	if channel == 0:
+		return height_map
+	return packing[key] if channel == 1 else substrate[key]
 
 
 func _unpack(key: Vector2i) -> Image:

@@ -6,6 +6,8 @@ uniform sampler2DArray cuts : repeat_disable, filter_linear;
 uniform sampler2DArray substrate_grid : repeat_disable, filter_linear;
 uniform sampler2DArray density_grid : repeat_disable, filter_linear;
 uniform float patch_count;
+uniform sampler2DArray distant_cuts : repeat_disable, filter_linear;
+uniform float distant_count;
 uniform vec2 patch_center;
 uniform int climate;
 uniform vec2 evening;
@@ -64,10 +66,23 @@ float coverage(vec2 p){
 	float border=max(d.x,d.y)/(cell_pitch*128.*patch_count);
 	return 1.-smoothstep(.357,.451,border);
 }
+float distant_coverage(vec2 p){
+	vec2 d=abs(p-patch_center);
+	return 1.-smoothstep(.365,.455,max(d.x,d.y)/(cell_pitch*256.*distant_count));
+}
 float offset(vec2 p){
 	float weight=coverage(p);
-	if(weight<=0.)return 0.;
-	return textureLod(cuts,patch_uv(p),0.).r*weight;
+	if(weight>=1.)return textureLod(cuts,patch_uv(p),0.).r;
+	float outer=distant_coverage(p);
+	if(outer<=0.)return 0.;
+	// Half a reduced texel aligns the filtered samples with the centre
+	// of the original 4x4 block. The last row is shared across layers.
+	vec2 at=(p-1.5*cell_pitch)/(cell_pitch*256.);
+	vec2 key=mod(floor(at),distant_count);
+	vec3 uv=vec3((fract(at)*64.+.5)/65.,key.x+distant_count*key.y);
+	float value=textureLod(distant_cuts,uv,0.).r*outer;
+	if(weight<=0.)return value;
+	return mix(value,textureLod(cuts,patch_uv(p),0.).r,weight);
 }
 
 // An integer hash stays stable across the many kilometres of moving clipmap.

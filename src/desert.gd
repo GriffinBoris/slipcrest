@@ -56,7 +56,7 @@ func _ready() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.044
 	env.fog_enabled = true
-	env.fog_density = .00068
+	env.fog_density = .00055
 	env.fog_light_color = Color("c7c4ca")
 	env.fog_light_energy = .545
 	env.fog_sun_scatter = .081
@@ -92,7 +92,7 @@ func _ready() -> void:
 func quality(high: bool) -> void:
 	env.ssao_enabled = high
 	env.glow_enabled = high
-	key.directional_shadow_max_distance = 90. if high else 66.
+	key.directional_shadow_max_distance = 114. if high else 74.
 
 
 # Fixed presets use baked horizons. The day cycle traces its own sun path.
@@ -101,7 +101,7 @@ const ENERGY := [3.06, 2.06, .40, 1.22]
 const FILL := ["90b8ef", "c3a7c3", "8daaff", "edb584"]
 const AMBIENT := [.409, .39, .122, .57]
 const HAZE := ["c7c4ca", "f29074", "778dc5", "efac6c"]
-const DENSITY := [.00068, .00081, .00061, .0137]
+const DENSITY := [.00055, .00072, .00058, .0137]
 const HAZE_ENERGY := [.545, .542, .104, .664]
 const SCATTER := [.081, .245, .026, .16]
 var climate := -1
@@ -219,7 +219,7 @@ func _cycle(seconds: float):
 	env.ambient_light_color = Color(FILL[0]).lerp(Color(FILL[1]), gold).lerp(Color(FILL[2]), night)
 	env.ambient_light_energy = lerpf(lerpf(.435, .39, gold), .147, night)
 	env.fog_light_color = Color(HAZE[0]).lerp(Color(HAZE[1]), gold).lerp(Color(HAZE[2]), night)
-	env.fog_density = lerpf(lerpf(.00059, .00084, gold), .00067, night)
+	env.fog_density = lerpf(lerpf(.00051, .00073, gold), .00067, night)
 	env.fog_light_energy = lerpf(lerpf(.58, .48, gold), .125, night)
 	env.fog_sun_scatter = lerpf(lerpf(.085, .23, gold), .031, night)
 	lamp_needed = altitude < .19

@@ -22,6 +22,13 @@ Use left or right on either row to change **Internet** to the shared private net
 ## During a ride
 
 - Use **Pause → Swap vehicle**, choose with left or right, then press **A** or **Enter**. The new machine starts at rest where you were. It uses your workshop setup. Your friend stays in the ride and sees the change.
-- Follow the cyan arrow and distance to find each other. Pausing stops your vehicle. Your friend can keep riding.
-- Each game reconstructs the other rider's motion, tire cuts, roost and engine audio. Each simulates the sand locally, so individual ruts can differ. Friend rides start on fresh sand. Leaving restores your offline tracks, garage and records.
-- Online and LAN play support two-player free ride. For a shared terrain simulation, collisions, towing, events and replays, play split screen on one machine.
+- Follow the cyan arrow and distance to find each other. Pausing takes your feet off the controls and slows your vehicle. Your friend can keep riding and can still bump or pull you.
+- Both games need the same version. In 0.16.0 the host simulates both vehicles. The guest may feel a delay between moving a stick and seeing the result, especially on a slow connection.
+- Each Internet or LAN ride starts on fresh sand. Both riders can change it. Leaving restores your offline tracks, garage and records. The shared tracks last for this ride only. Scored events and replays remain local.
+
+## Try a recovery
+
+1. Hold the throttle and brake on the MX until the rear tire digs in. Your friend can feel the hole in the suspension, catch the berm or get stuck in it too.
+2. Bring the other vehicle within **30 ft** and slow both to **under 3 mph**. Leave room between the vehicles. A collision can shove or crash either rider.
+3. Click the **left stick** or press **T**. Wait for the strap to appear. Take up the slack gently and watch the pull gauge. A hard yank can snap the strap.
+4. Either rider can click again to release. Swapping vehicles, crashing or resetting also detaches the strap.

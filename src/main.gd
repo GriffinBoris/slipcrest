@@ -629,6 +629,9 @@ func launch(driver := 0):
 
 
 func recover(i: int, start := false):
+	if session.playing:
+		session.command(self, "restart" if start else "reset")
+		return
 	tow.release()
 	if event.timed() and event.ended:
 		launch()
@@ -893,6 +896,9 @@ func press(id: int, cmd: String):
 		elif cmd == "hud":
 			hud = not hud
 		elif idx >= 0 and idx < active:
+			if session.playing and cmd in ["tow", "shift_up", "shift_down"]:
+				session.command(self, cmd)
+				return
 			if cmd in ["shift_up", "shift_down"] and event.countdown <= 0.:
 				riders[idx].shift(1 if cmd == "shift_up" else -1)
 			if event.kind == Events.BUILD and idx == 0:
@@ -901,9 +907,6 @@ func press(id: int, cmd: String):
 					notify_user(event.place(Vector2(p.x, p.z), sand))
 				elif cmd == "undo" or cmd == "back":
 					notify_user(event.undo())
-			if cmd == "tow" and session.playing:
-				notify_user("Tow lines are available in local split screen")
-				return
 			if cmd == "tow" and not event.timed():
 				var msg := tow.toggle(riders, idx)
 				if not training or not tow.attached:
@@ -1159,7 +1162,11 @@ func _notification(what):
 
 
 func _physics_process(dt: float):
-	if mode != Mode.RIDE or demo:
+	if demo:
+		return
+	if mode != Mode.RIDE:
+		if session.playing:
+			advance(dt, [session.parked_input(riders[0])])
 		return
 	var inputs := []
 	for i in active:
@@ -1171,43 +1178,41 @@ func advance(dt: float, inputs: Array):
 	if event.countdown > 0.:
 		event.countdown = maxf(0., event.countdown - dt)
 		return
+	var pair := session.pair(self) if session.playing else riders
+	if session.playing and not session.link.hosting:
+		session.controls = inputs[0]
+		if inputs[0].size() >= 8:
+			look_inputs[0] = [inputs[0][6], inputs[0][7]]
+		session.coast(self, dt)
+		_rumble(0, riders[0], session.last_impact, dt)
+		session.last_impact = riders[0].impact
+		_falls(pair, dt)
+		return
 	if tow.attached:
-		tow.step(riders, dt)
+		tow.step(pair, dt)
 		if not tow.attached and tow.reason:
-			notify_user(tow.reason)
-	for i in active:
-		var a: Array = inputs[i]
-		var m: Machine = riders[i]
-		if a.size() >= 8:
+			if session.playing:
+				session.announce(self, tow.reason)
+			else:
+				notify_user(tow.reason)
+	for i in pair.size():
+		var a: Array = inputs[i] if i < active else session.partner_input()
+		var m: Machine = pair[i]
+		if i < active and a.size() >= 8:
 			look_inputs[i][0] = a[6]
 			look_inputs[i][1] = a[7]
 		m.clutch_pressed = a.size() >= 9 and a[8] and m.manual
 		var previous_impact := m.impact
 		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
-		var slot: int = controls.slots[i]
-		if not demo and shake and slot >= 0:
-			rumble_delay[i] -= dt
-			if m.impact > previous_impact:
-				Input.start_joy_vibration(slot, m.impact * .34, m.impact * .64, .13)
-				rumble_delay[i] = .15
-			elif rumble_delay[i] <= 0. and m.grounded and m.sand_work > .12:
-				var load := minf(1., m.sand_work)
-				var pulse := minf(1., m.surface_pulse + m.side_load)
-				# A short high-frequency buzz follows loaded rear slip, fading
-				# as the tread hooks up. Keep airborne revs silent in the pad.
-				var wheel: Machine.Tire = m.wheels.back()
-				var spin := smoothstep(4.5, 14., wheel.slip) * smoothstep(.2, .83, m.throttle)
-				spin *= smoothstep(0., m.mass * Machine.G * .32, wheel.force)
-				Input.start_joy_vibration(
-					slot, .19 * load, .08 * load + .26 * pulse + .23 * spin, .068
-				)
-				rumble_delay[i] = .112 - maxf(pulse, spin) * .041
+		if i >= active:
+			continue
+		_rumble(i, m, previous_impact, dt)
 		if not training:
 			mileage += m.v.length() * dt
 			best_run = maxf(best_run, m.max_speed)
 			best = maxf(best, m.best_air)
-	if active == 2:
-		riders[0].collide(riders[1])
+	if pair.size() == 2:
+		pair[0].collide(pair[1])
 	if event.tick(dt, riders, sand, event_profile):
 		save_stats()
 	if training and rescue.tick(dt, riders, tow):
@@ -1217,8 +1222,38 @@ func advance(dt: float, inputs: Array):
 			rescue_best = rescue.elapsed
 			rescue_times[rescue_length] = rescue_best
 		save_stats()
-	for i in active:
-		var m: Machine = riders[i]
+	_falls(pair, dt)
+	if session.playing:
+		sand.finish(pair)
+	else:
+		sand.settle(dt)
+		sand.wind_near(riders)
+
+
+func _rumble(i: int, m: Machine, previous_impact: float, dt: float):
+	var slot: int = controls.slots[i]
+	if mode == Mode.RIDE and not demo and shake and slot >= 0:
+		rumble_delay[i] -= dt
+		if m.impact > previous_impact:
+			Input.start_joy_vibration(slot, m.impact * .34, m.impact * .64, .13)
+			rumble_delay[i] = .15
+		elif rumble_delay[i] <= 0. and m.grounded and m.sand_work > .12:
+			var load := minf(1., m.sand_work)
+			var pulse := minf(1., m.surface_pulse + m.side_load)
+			# A short high-frequency buzz follows loaded rear slip, fading
+			# as the tread hooks up. Keep airborne revs silent in the pad.
+			var wheel: Machine.Tire = m.wheels.back()
+			var spin := smoothstep(4.5, 14., wheel.slip) * smoothstep(.2, .83, m.throttle)
+			spin *= smoothstep(0., m.mass * Machine.G * .32, wheel.force)
+			Input.start_joy_vibration(
+				slot, .19 * load, .08 * load + .26 * pulse + .23 * spin, .068
+			)
+			rumble_delay[i] = .112 - maxf(pulse, spin) * .041
+
+
+func _falls(pair: Array, dt: float):
+	for i in pair.size():
+		var m: Machine = pair[i]
 		if m.disabled <= 0.:
 			clear_fall(i)
 		elif not m.caged():
@@ -1228,8 +1263,6 @@ func advance(dt: float, inputs: Array):
 			falls[i].advance(dt)
 			if i < plumes.size() and falls[i].dust_velocity.length_squared() > 1.:
 				plumes[i].rider_contact(falls[i].dust_at, falls[i].dust_velocity, dt)
-	sand.settle(dt)
-	sand.wind_near(riders)
 
 
 func clear_fall(i: int):
@@ -1251,7 +1284,7 @@ func update_scene(dt: float):
 	if training:
 		rescue.sync(sand.clock)
 	if tow.attached:
-		tow.sync(riders)
+		tow.sync(session.pair(self) if session.playing else riders)
 	slough.sync(sand, riders, dt)
 	for i in active:
 		var m: Machine = riders[i]
@@ -1264,7 +1297,7 @@ func update_scene(dt: float):
 			motors[i].setup(m.kind, i if active == 2 else -1)
 		motors[i].mix_engine(m, dt, audio_on)
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
-		var partner = riders[1 - i] if training or tow.attached else null
+		var partner = (session.remote if session.playing else riders[1 - i]) if training or tow.attached else null
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
 	if session.playing and session.remote:
 		session.render(self, dt)

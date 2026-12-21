@@ -76,7 +76,11 @@ static func _ranges(f: PackedFloat32Array, at: int, fields: Dictionary) -> bool:
 	return true
 
 
-static func apply(m: Machine, data: PackedByteArray, blend: float, stamp: bool) -> bool:
+static func byte_count(m: Machine) -> int:
+	return 4 * (CONTROL_WORD + CONTROLS.size() + (6 + WHEEL.size()) * m.wheels.size())
+
+
+static func apply(m: Machine, data: PackedByteArray, blend: float, check_only := false) -> bool:
 	var count := m.wheels.size()
 	var first := CONTROL_WORD + CONTROLS.size()
 	var stride := 6 + WHEEL.size()
@@ -129,8 +133,10 @@ static func apply(m: Machine, data: PackedByteArray, blend: float, stamp: bool) 
 		elif h != Vector3.ZERO or force != 0. or roost != Vector3.ZERO:
 			return false
 
-	# Commit only after every wheel passes. Snap across a respawn; never
-	# draw a single trench from the old location to the new start.
+	if check_only:
+		return true
+	# Commit only after every wheel passes. Snap across a respawn.
+	# Only the ordered contact stream is allowed to write to the sand.
 	var reset := m.p.distance_to(p) > 8.
 	var t := 1. if reset else blend
 	m.p = p if t == 1. else m.p.lerp(p, t)
@@ -161,39 +167,8 @@ static func apply(m: Machine, data: PackedByteArray, blend: float, stamp: bool) 
 			w[field] = f[index]
 			index += 1
 		w.slip = absf(w.shear) + 1.27 * absf(w.lateral_slip) if w.contact else 0.
-		if stamp and old and w.contact and w.force > 10.:
-			_track(m, w, hit, basis, weight)
 		w.previous = hit
 		if t < 1.:
 			w.compression = lerpf(compression, w.compression, t)
 			w.angle = wrapf(lerp_angle(angle, w.angle, t), -PI, PI)
 	return true
-
-
-static func _track(m: Machine, w: Machine.Tire, hit: Vector3, basis: Basis, weight: float):
-	# 30 Hz snapshots span four simulation ticks. Sand.imprint declines
-	# sweeps over 22 cells; subdivide at speed, never chase a missing packet
-	# or a teleport with an unbounded number of samples.
-	var distance := w.previous.distance_to(hit)
-	if distance > 4.5 or (distance < .001 and w.slip < 1.):
-		return
-	var steps := maxi(4, ceili(distance / (20. * Sand.PITCH)))
-	var dt := 1. / (30. * steps)
-	var dir := basis.z.rotated(basis.y, w.steer)
-	var tread := 3 if m.tire == 1 and w.front else m.tire
-	var shear: float = [1., 1.44, .81, 1.][tread]
-	var load := w.force / weight * shear / m.contact_area
-	var power := 0.
-	if not w.front and w.shear > 0. and not m.clutch_pressed:
-		var effort := maxf(maxf(m.spinup, m.climb_load), maxf(m.front_hold, m.powerslide))
-		power = (1. if m.digging else effort) * smoothstep(.19, .86, m.throttle)
-	var last := w.previous
-	for j in steps:
-		var point := w.previous.lerp(hit, float(j + 1) / steps)
-		var angle := w.angle - w.speed * dt * (steps - j)
-		m.sand.imprint(
-			point, last, w.width * m.footprint, load, w.slip, dt, angle, w.radius,
-			w.speed, Vector2(dir.x, dir.z), w.shear, w.lateral_slip, w.loose, w.strike,
-			w.caught, w.sink, power, tread
-		)
-		last = point

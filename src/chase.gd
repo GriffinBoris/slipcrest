@@ -111,7 +111,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 	if not helmet:
 		cull_mask |= 8 << slot
 	near = .064 if helmet else .119
-	far = 5400.
+	far = 7000.
 	keep_aspect = Camera3D.KEEP_HEIGHT
 	var normal := smoothstep(.0, 42., speed)
 	var blend := 1. if not initialized else 1. - exp(-dt * 15.)

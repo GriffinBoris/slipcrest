@@ -40,6 +40,7 @@ SUITES = [
     ("tuning", "tests/tuning.gd", "Tuning"),
     ("steer_response", "tests/steer_response.gd", "Steer response"),
     ("dynamic_sand", "tests/dynamic_sand.gd", "Dynamic sand"),
+    ("distant_tracks", "tests/distant_tracks.gd", "Distant tracks"),
     ("terrain_response", "tests/terrain_response.gd", "Terrain response"),
     ("swaps", "tests/swaps.gd", "Swaps"),
     ("friend_link", "tests/friend_link.gd", "Friend link"),
@@ -47,6 +48,7 @@ SUITES = [
     ("friend_pose", "tests/friend_pose.gd", "Friend pose"),
     ("friend_ride", "tests/friend_ride.gd", "Friend ride"),
     ("relay_link", "tests/relay_link.gd", "Relay link"),
+    ("shared_ground", "tests/shared_ground.gd", "Shared ground"),
 ]
 
 

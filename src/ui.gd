@@ -119,7 +119,7 @@ func _draw():
 	if game.status_time > 0:
 		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
 		if game.mode == game.Mode.RIDE and game.session.playing:
-			level = 111.
+			level = 200. if game.tow.attached or game.riders[0].bogged else 111.
 		txt(Vector2(size.x * .5, level), game.status, 26, YELLOW, body, 1, 5)
 
 
@@ -676,7 +676,7 @@ func recovery(i: int, width: float):
 		title = "BOGGED    /    %.1f IN" % (game.riders[i].rut_depth * INCHES)
 		caption = (
 			"%s   TOW     /     %s   RECOVER" % [tow_key(i), retry]
-			if game.active == 2
+			if game.active == 2 or game.session.playing
 			else "%s    RECOVER VEHICLE" % retry
 		)
 	else:

@@ -33,10 +33,13 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Internet rides and softer sand in 0.15.0
+## Shared dunes in 0.16.0
 
 ![The view from the MX 450 following a second player on Star Pass](docs/friends.png)
 
+- **Ride the same ruts.** Both players should update. Dig a hole on the MX, move over, and have a friend run one front wheel through it. The changed surface affects suspension and grip. Vehicles can bump each other, too.
+- **Pull a friend out.** Stop within 30 ft, click the left stick or press T to attach, then ease onto the throttle. Either rider can release. Internet and LAN rides share tracks until you leave. Your offline tracks return afterward.
+- **Look back from a ridge.** The outer layer keeps tracks visible out to roughly 475 ft in clear sight. Smaller dunes fill some of the broadest gaps between ridges.
 - **Ride with friend** opens on Internet. Create a ride, share the eight digits privately and compare the four-digit match number before accepting. You each get a full screen. [Invite codes, LAN and what syncs](docs/FRIENDS.md).
 - **Swap vehicle** in the pause menu during free ride. Use left and right to choose, then A or Enter to confirm. You keep your location and tracks. Local split screen has separate choices for each player. Swapping releases the tow line and restarts the replay buffer.
 - **Dig a line.** Roll across a patch, then spin the tire in your own tracks. The tread breaks up the packed surface. Look for the lighter shoulders, shadow in the rut and loose grains falling back in. Slower tires sink further into dry sand.
