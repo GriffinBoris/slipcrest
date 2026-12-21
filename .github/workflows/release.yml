@@ -26,6 +26,8 @@ jobs:
       - name: Install verified Godot editor and templates
         run: tools/ci-godot
       - name: Test, export both platforms and verify the Mac app
+        env:
+          SLIPCREST_TEST_JOBS: 3
         run: tools/package both
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

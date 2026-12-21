@@ -1,87 +1,86 @@
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/.."
-mkdir -p build
-touch build/.gdignore
-run() {
-    local log="build/$1.log"
-    shift
-    if ! tools/godot --headless "$@" >"$log" 2>&1 || grep -Eq '(ERROR:|^FAIL |WARNING:)' "$log"; then
-        tail -80 "$log"
-        exit 1
-    fi
-}
-run import --single-threaded-scene --import
-run checks --script tests/check.gd
-cat build/checks.log
-grep -q '0 failures' build/checks.log
-run dynamics --script tests/dynamics.gd
-grep 'Dynamics: .*0 failures' build/dynamics.log
-run integration --script tests/integration.gd
-grep 'Integration: .*0 failures' build/integration.log
-run sand --script tests/sand_lab.gd
-grep 'Sand: .*0 failures' build/sand.log
-run handling --script tests/handling.gd
-grep 'Handling: .*0 failures' build/handling.log
-run audio --script tests/audio.gd
-grep 'Audio: .*0 failures' build/audio.log
-run drivetrain --script tests/drivetrain.gd
-grep 'Drivetrain: .*0 failures' build/drivetrain.log
-run towing --script tests/towing.gd
-grep 'Towing: .*0 failures' build/towing.log
-run motion --script tests/sand_motion.gd
-grep 'Sand motion: .*0 failures' build/motion.log
-run sessions --script tests/sessions.gd
-grep 'Sessions: .*0 failures' build/sessions.log
-run power --script tests/power.gd
-grep 'Power: .*0 failures' build/power.log
-run playground --script tests/playground.gd
-grep 'Playground: .*0 failures' build/playground.log
-run district --script tests/district.gd
-grep 'District: .*0 failures' build/district.log
-run freeride --script tests/freeride.gd
-grep 'Freeride: .*0 failures' build/freeride.log
-run traction --script tests/traction.gd
-grep 'Traction: .*0 failures' build/traction.log
-run roost --script tests/roost.gd
-grep 'Roost: .*0 failures' build/roost.log
-run chase --script tests/chase.gd
-grep 'Chase: .*0 failures' build/chase.log
-run hill_drive --script tests/hill_drive.gd
-grep 'Hill drive: .*0 failures' build/hill_drive.log
-run hill_spray --script tests/hill_spray.gd
-grep 'Hill spray: .*0 failures' build/hill_spray.log
-run digging --script tests/digging.gd
-grep 'Digging: .*0 failures' build/digging.log
-run strata --script tests/strata.gd
-grep 'Strata: .*0 failures' build/strata.log
-run day_cycle --script tests/day_cycle.gd
-grep 'Day cycle: .*0 failures' build/day_cycle.log
-run stance --script tests/stance.gd
-grep 'Rider: .*0 failures' build/stance.log
-run hardware --script tests/hardware.gd
-grep 'Hardware: .*0 failures' build/hardware.log
-run mx450 --script tests/mx450.gd
-grep 'MX 450: .*0 failures' build/mx450.log
-run avalanche --script tests/avalanche.gd
-grep 'Avalanche: .*0 failures' build/avalanche.log
-run sport_detail --script tests/sport_detail.gd
-grep 'Sport detail: .*0 failures' build/sport_detail.log
-run heavy_detail --script tests/heavy_detail.gd
-grep 'Heavy detail: .*0 failures' build/heavy_detail.log
-run tuning --script tests/tuning.gd
-grep 'Tuning: .*0 failures' build/tuning.log
-run steer_response --script tests/steer_response.gd
-grep 'Steer response: .*0 failures' build/steer_response.log
-run dynamic_sand --script tests/dynamic_sand.gd
-grep 'Dynamic sand: .*0 failures' build/dynamic_sand.log
-run friend_link --script tests/friend_link.gd
-grep 'Friend link: .*0 failures' build/friend_link.log
-run friend_lobby --script tests/friend_lobby.gd
-grep 'Friend lobby: .*0 failures' build/friend_lobby.log
-run friend_pose --script tests/friend_pose.gd
-grep 'Friend pose: .*0 failures' build/friend_pose.log
-run friend_ride --script tests/friend_ride.gd
-grep 'Friend ride: .*0 failures' build/friend_ride.log
-run verify --quit-after 360 -- --verify
-grep 'SLIPCREST READY' build/verify.log
+#!/usr/bin/env python3
+"""Run Godot once per suite. Keep import and the shipping probe exclusive."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import os
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build"
+SUITES = [
+    ("checks", "tests/check.gd", "Slipcrest"),
+    ("dynamics", "tests/dynamics.gd", "Dynamics"),
+    ("integration", "tests/integration.gd", "Integration"),
+    ("sand", "tests/sand_lab.gd", "Sand"),
+    ("handling", "tests/handling.gd", "Handling"),
+    ("audio", "tests/audio.gd", "Audio"),
+    ("drivetrain", "tests/drivetrain.gd", "Drivetrain"),
+    ("towing", "tests/towing.gd", "Towing"),
+    ("motion", "tests/sand_motion.gd", "Sand motion"),
+    ("sessions", "tests/sessions.gd", "Sessions"),
+    ("power", "tests/power.gd", "Power"),
+    ("playground", "tests/playground.gd", "Playground"),
+    ("district", "tests/district.gd", "District"),
+    ("freeride", "tests/freeride.gd", "Freeride"),
+    ("traction", "tests/traction.gd", "Traction"),
+    ("roost", "tests/roost.gd", "Roost"),
+    ("chase", "tests/chase.gd", "Chase"),
+    ("hill_drive", "tests/hill_drive.gd", "Hill drive"),
+    ("hill_spray", "tests/hill_spray.gd", "Hill spray"),
+    ("digging", "tests/digging.gd", "Digging"),
+    ("strata", "tests/strata.gd", "Strata"),
+    ("day_cycle", "tests/day_cycle.gd", "Day cycle"),
+    ("stance", "tests/stance.gd", "Rider"),
+    ("hardware", "tests/hardware.gd", "Hardware"),
+    ("mx450", "tests/mx450.gd", "MX 450"),
+    ("avalanche", "tests/avalanche.gd", "Avalanche"),
+    ("sport_detail", "tests/sport_detail.gd", "Sport detail"),
+    ("heavy_detail", "tests/heavy_detail.gd", "Heavy detail"),
+    ("tuning", "tests/tuning.gd", "Tuning"),
+    ("steer_response", "tests/steer_response.gd", "Steer response"),
+    ("dynamic_sand", "tests/dynamic_sand.gd", "Dynamic sand"),
+    ("friend_link", "tests/friend_link.gd", "Friend link"),
+    ("friend_lobby", "tests/friend_lobby.gd", "Friend lobby"),
+    ("friend_pose", "tests/friend_pose.gd", "Friend pose"),
+    ("friend_ride", "tests/friend_ride.gd", "Friend ride"),
+]
+
+
+def run(name, args, marker=None):
+    log = BUILD / (name + ".log")
+    with log.open("w") as stream:
+        result = subprocess.run(
+            ["tools/godot", "--headless", *args],
+            cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=600,
+        )
+    output = log.read_text(errors="replace")
+    if (result.returncode or re.search(r"ERROR:|^FAIL |WARNING:", output, re.M)
+            or (marker and not re.search(marker, output, re.M))):
+        print("\n".join(output.splitlines()[-80:]), flush=True)
+        raise SystemExit(f"{name} failed. See {log}.")
+    return output
+
+
+def suite(case):
+    name, script, title = case
+    marker = rf"^{re.escape(title)}: [0-9]+ checks, 0 failures"
+    args = ["--script", script]
+    if name == "audio":
+        args.insert(0, "--verbose")
+    output = run(name, args, marker)
+    if name == "checks":
+        return output.strip()
+    return next(line for line in output.splitlines() if line.startswith(title + ":"))
+
+
+if __name__ == "__main__":
+    BUILD.mkdir(exist_ok=True)
+    (BUILD / ".gdignore").touch()
+    run("import", ["--single-threaded-scene", "--import"])
+    workers = int(os.environ.get("SLIPCREST_TEST_JOBS", "1"))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for report in pool.map(suite, SUITES):
+            print(report, flush=True)
+    run("verify", ["--quit-after", "360", "--", "--verify"], "^SLIPCREST READY$")
+    print("SLIPCREST READY")

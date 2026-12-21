@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs 35 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 35 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.14.0
+## Reference checks for v0.14.1
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -11,7 +11,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs 35 headles
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 36 | Seeded terrain, tread shapes and displaced volume, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
-| `tests/audio.gd` | 135 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
+| `tests/audio.gd` | 136 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |

@@ -6,6 +6,8 @@ const Machine = preload("res://src/machine.gd")
 const Sand = preload("res://src/sand.gd")
 var checks := 0
 var failures := 0
+var generator: WeakRef
+var retiring: Array[WeakRef] = []
 
 
 func expect(ok: bool, label: String):
@@ -31,68 +33,83 @@ func test():
 			check_bank(banks[i], periods[i])
 	var ground := Sand.new(275251)
 	Sound.buses()
-	var generator: WeakRef
 	for kind in 6:
-		var machine := Machine.new(ground, kind)
-		machine.spawn(Vector2.ZERO)
-		var dry := Voice.prepare(Sound.EXHAUST[kind])
-		var sport := Voice.prepare(Sound.EXHAUST[kind], 1)
-		var deep := Voice.prepare(Sound.EXHAUST[kind], 2)
-		expect(
-			sport.size() == dry.size() and deep.size() == dry.size(),
-			"exhaust maintains cycle length"
-		)
-		expect(edge_energy(sport) > edge_energy(dry) * 1.1, "Sport adds bright harmonics")
-		expect(edge_energy(deep) < edge_energy(dry) * .9, "Deep rolls off high frequencies")
-		var motor := Sound.new()
-		motor.exhaust = kind % 3
-		root.add_child(motor)
-		motor.setup(kind, kind % 2)
-		expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
-		expect(
-			motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
-		)
-		expect(motor.players[0].bus == ["Main left", "Main right"][kind % 2], "rider channel")
-		if not generator:
-			generator = weakref(motor.players[0].stream)
-		var playbacks := {}
-		for voice in motor.voices:
-			playbacks[voice.playback.get_instance_id()] = true
-		expect(playbacks.size() == 7, "separate playback buffers for every generator voice")
-		machine.throttle = 1.
-		machine.rpm = 7650.
-		motor.mix_engine(machine, .5, true)
-		var power := motor.players[2].volume_linear
-		var pitch := motor.players[2].pitch_scale
-		if kind == Machine.UTV:
-			var pressure := motor.players[6].volume_linear
-			machine.boost = 1.
-			motor.mix_engine(machine, .5, true)
-			expect(
-				motor.players[6].volume_linear > pressure * 1.3, "turbo pressure drives the intake"
-			)
-		machine.gear_wait = .15
-		motor.mix_engine(machine, .5, true)
-		expect(motor.players[2].volume_linear < power * .75, "shifting softens exhaust")
-		machine.rpm = 6240.
-		motor.mix_engine(machine, .5, true)
-		expect(motor.players[2].pitch_scale < pitch * .90, "pitch follows engine speed")
-		machine.impact = .86
-		motor.mix_engine(machine, .016, true)
-		expect(motor.players[Sound.LAND].playing, "landing triggers its own sound")
-		motor.set_frozen(true)
-		expect(motor.players.all(func(item): return item.stream_paused), "all streams pause")
-		motor.set_frozen(false)
-		motor.mix_engine(machine, 1., false)
-		expect(motor.players[2].volume_linear < .0001, "mute silences the engine")
-		expect(not motor.players[Sound.LAND].playing, "mute silences impacts")
-		motor.stop()
-		motor.free()
-	# Wait for the audio thread to retire the stopped playbacks.
-	await create_timer(.6, true, false, true).timeout
+		await check_motor(ground, kind)
+	# The mixer retires playbacks asynchronously, especially on shared CI
+	# machines. Observe all 48 playback lifetimes without retaining them.
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
+		retiring = retiring.filter(func(playback): return playback.get_ref() != null)
+		if retiring.is_empty():
+			break
+		await create_timer(.05, true, false, true).timeout
+	expect(retiring.is_empty(), "%d mixer playbacks still live after shutdown" % retiring.size())
+	await process_frame
 	expect(generator.get_ref() != null, "the generator outlives players during their final fade")
 	print("Audio: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+func check_motor(ground: Sand, kind: int):
+	var machine := Machine.new(ground, kind)
+	machine.spawn(Vector2.ZERO)
+	var dry := Voice.prepare(Sound.EXHAUST[kind])
+	var sport := Voice.prepare(Sound.EXHAUST[kind], 1)
+	var deep := Voice.prepare(Sound.EXHAUST[kind], 2)
+	expect(
+		sport.size() == dry.size() and deep.size() == dry.size(),
+		"exhaust maintains cycle length"
+	)
+	expect(edge_energy(sport) > edge_energy(dry) * 1.1, "Sport adds bright harmonics")
+	expect(edge_energy(deep) < edge_energy(dry) * .9, "Deep rolls off high frequencies")
+	var motor := Sound.new()
+	motor.exhaust = kind % 3
+	root.add_child(motor)
+	motor.setup(kind, kind % 2)
+	expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
+	expect(
+		motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
+	)
+	expect(motor.players[0].bus == ["Main left", "Main right"][kind % 2], "rider channel")
+	if not generator:
+		generator = weakref(motor.players[0].stream)
+	var playbacks := {}
+	for voice in motor.voices:
+		playbacks[voice.playback.get_instance_id()] = true
+		retiring.append(weakref(voice.playback))
+	expect(playbacks.size() == 7, "separate playback buffers for every generator voice")
+	machine.throttle = 1.
+	machine.rpm = 7650.
+	motor.mix_engine(machine, .5, true)
+	var power := motor.players[2].volume_linear
+	var pitch := motor.players[2].pitch_scale
+	if kind == Machine.UTV:
+		var pressure := motor.players[6].volume_linear
+		machine.boost = 1.
+		motor.mix_engine(machine, .5, true)
+		expect(
+			motor.players[6].volume_linear > pressure * 1.3, "turbo pressure drives the intake"
+		)
+	machine.gear_wait = .15
+	motor.mix_engine(machine, .5, true)
+	expect(motor.players[2].volume_linear < power * .75, "shifting softens exhaust")
+	machine.rpm = 6240.
+	motor.mix_engine(machine, .5, true)
+	expect(motor.players[2].pitch_scale < pitch * .90, "pitch follows engine speed")
+	machine.impact = .86
+	motor.mix_engine(machine, .016, true)
+	expect(motor.players[Sound.LAND].playing, "landing triggers its own sound")
+	retiring.append(weakref(motor.players[Sound.LAND].get_stream_playback()))
+	motor.set_frozen(true)
+	expect(motor.players.all(func(item): return item.stream_paused), "all streams pause")
+	motor.set_frozen(false)
+	motor.mix_engine(machine, 1., false)
+	expect(motor.players[2].volume_linear < .0001, "mute silences the engine")
+	expect(not motor.players[Sound.LAND].playing, "mute silences impacts")
+	motor.stop()
+	# Let the mixer see the stop before its players are unregistered.
+	await process_frame
+	motor.free()
 
 
 func check_bank(wav: AudioStreamWAV, period: int):

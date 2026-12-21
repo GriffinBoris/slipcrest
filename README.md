@@ -33,7 +33,7 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Two machines and stronger engines in 0.14.0
+## Two machines and stronger engines in 0.14.1
 
 ![The view from the MX 450 following a second player on Star Pass](docs/friends.png)
 
@@ -209,7 +209,7 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
-Open `project.godot` in Godot 4.7 stable and run the main scene, or use the shell scripts below from a checkout. The GDScript project includes the prepared meshes, textures, audio and height data. Set `GODOT` to the full path of your editor binary if it is outside the usual search paths.
+Open `project.godot` in Godot 4.7 stable and run the main scene, or use the scripts below with Python 3 from a checkout. The GDScript project includes the prepared meshes, textures, audio and height data. Set `GODOT` to the full path of your editor binary if it is outside the usual search paths.
 
 ```sh
 tools/check
