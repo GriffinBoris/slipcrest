@@ -93,6 +93,9 @@ var weather: ImageTexture
 var phase := Vector2.ZERO
 static var relief := FileAccess.get_file_as_bytes("res://assets/sand/relief.bin")
 var relief_map: ImageTexture
+static var flow_map := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8,
+	FileAccess.get_file_as_bytes("res://assets/sand/windfield.bin"))
+var flow_tex: ImageTexture
 
 
 # A packet carries the excavated volume of a portion of tread. The visible
@@ -687,10 +690,53 @@ func relief_texture() -> ImageTexture:
 	return relief_map
 
 
-# Two oblique wind fields have different repeat vectors. Integer turns
-# around a world keep both continuous across the desert seam. Taper onto
-# graded ground, including the launch strip and the salt flats.
+func flow_texture() -> ImageTexture:
+	if not flow_tex:
+		flow_tex = ImageTexture.create_from_image(flow_map)
+	return flow_tex
+
+
+# Match the GPU half-texel offset, including the last row and column.
+static func _gust_sample(u: float, v: float) -> Color:
+	var i := floori(u)
+	var j := floori(v)
+	var a := i & 255
+	var b := (i + 1) & 255
+	var c := j & 255
+	var d := (j + 1) & 255
+	return flow_map.get_pixel(a, c).lerp(flow_map.get_pixel(b, c), u - i).lerp(
+		flow_map.get_pixel(a, d).lerp(flow_map.get_pixel(b, d), u - i), v - j)
+
+
+# Two independent directions and scales of smooth, band-limited noise.
+# The seed shifts these by different amounts relative to the crests.
+func flow_at(x: float, z: float) -> Color:
+	var scale := 1.
+	if x > 11266. and x < 13310. and absf(z) < 1022.:
+		var edge := maxf(maxf(x - Parks.X, absf(z)), 755. + (Parks.X - x - 866.) * (267. / 156.))
+		scale = smoothstep(755., 1022., edge)
+		if scale == 0.:
+			return Color(0., 0., 0., 0.)
+	# Keep the prepared approach and the park's timed lanes on their
+	# graded surfaces. Wrap only the launch site at the desert boundary.
+	var mx := wrapf(x, -8192., 8192.) if absf(x) > 8192. else x
+	var mz := wrapf(z, -8192., 8192.) if absf(z) > 8192. else z
+	var margin := maxf(absf(mx), absf(mz - 174.) - 420.)
+	if margin <= 5.:
+		return Color(0., 0., 0., 0.)
+	scale *= smoothstep(5., 17., margin)
+	var u := (x + 2.3 * phase.x) / 64.
+	var v := (z - 1.7 * phase.y) / 64.
+	var gust := _gust_sample(41.*u + 17.*v, 41.*v - 17.*u)
+	var front := _gust_sample(13.*u - 8.*v, 13.*v + 8.*u)
+	return (gust * 1.42 + front * 1.04 - Color(1.23, 1.23, 1.23, 1.23)) * scale
+
+
 func wind_bed(x: float, z: float) -> float:
+	return _wind_bed(x, z, flow_at(x, z))
+
+
+func _wind_bed(x: float, z: float, flow: Color) -> float:
 	var strength := 1.
 	if x > 11266. and x < 13310. and absf(z) < 1022.:
 		var edge := maxf(maxf(x - Parks.X, absf(z)), 755. + (Parks.X - x - 866.) * (267. / 156.))
@@ -713,9 +759,15 @@ func wind_bed(x: float, z: float) -> float:
 		return 0.
 	var a := (x + phase.x) / 16.
 	var b := (z + phase.y) / 16.
-	var high := _ridge(479.*a + 181.*b, 479.*b - 181.*a)
-	var low := _ridge(191.*a + 147.*b + 177., 219.*b - 151.*a + 359.)
-	return strength * .00125 * (high + .64 * low)
+	# Bend young ripples with the gusts. The deeper, broader bank follows
+	# an older wind, so holes and intersections do not repeat with it.
+	var dx := (2.2 * flow.r + .44 * flow.b) / 16.
+	var dz := (2.65 * flow.g - .38 * flow.a) / 16.
+	var high := _ridge(479.*(a + dx) + 181.*(b + dz), 479.*(b + dz) - 181.*(a + dx))
+	var low := _ridge(191.*(a - dz) + 147.*(b + dx) + 177., 219.*(b + dx) - 151.*(a - dz) + 359.)
+	var deposit := clampf(1. + .69 * flow.b - .47 * flow.a, .21, 1.36)
+	var bank := clampf(.64 + .59 * flow.a - .18 * flow.b, .14, 1.18)
+	return strength * .00125 * (high * deposit + low * bank)
 
 
 # Hard salt is covered by a much thinner, firmer layer of loose sand.
@@ -727,18 +779,19 @@ func playa(x: float, z: float) -> float:
 # runs in surface.gdshaderinc. Integer frequencies preserve the desert seam.
 # Return elevation in metres and the loose fraction of the undisturbed bed.
 func sheet(x: float, z: float) -> Vector2:
-	var u := (x + phase.x) * (TAU / PERIOD)
-	var v := (z + phase.y) * (TAU / PERIOD)
+	var flow := flow_at(x, z)
+	var u := (x + phase.x + 3.7 * flow.g) * (TAU / PERIOD)
+	var v := (z + phase.y - 3.2 * flow.r) * (TAU / PERIOD)
 	var fold := sin(812. * u + 351. * v + 1.53 * sin(222. * v - 173. * u))
 	var pocket := cos(533. * v - 229. * u + 1.21 * fold)
-	var softness := clampf(.58 + .23 * fold + .29 * pocket, .10, .99)
-	var swell := sin(1753. * v - 732. * u + 1.61 * fold + .76 * pocket)
-	var curl := cos(2743. * u + 2292. * v + 1.47 * swell)
+	var softness := clampf(.58 + .23 * fold + .29 * pocket + .27 * flow.b - .16 * flow.a, .10, .99)
+	var swell := sin(1753. * v - 732. * u + 1.61 * fold + .76 * pocket + 3.1 * flow.b)
+	var curl := cos(2743. * u + 2292. * v + 1.47 * swell + 2.2 * flow.a)
 	var chop := sin(6113. * v - 1032. * u + 1.87 * curl + fold)
 	var height_m := (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness)
 	if absf(x - 11469.) < 109.:
 		height_m *= 1. - .86 * playa(x, z)
-	return Vector2(height_m + wind_bed(x, z), softness)
+	return Vector2(height_m + _wind_bed(x, z, flow), softness)
 
 
 func height(x: float, z: float) -> float:

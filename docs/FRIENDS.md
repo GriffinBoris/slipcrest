@@ -19,16 +19,22 @@ If an invite expires, either player declines or the connection drops, create ano
 
 Use left or right on either row to change **Internet** to the shared private network. The host chooses the address on that network. The guest enters the 16-digit code. The host checks the guest's address and accepts. Keep this mode on trusted networks. It uses UDP port 42963 and has no built-in encryption. A guest Wi-Fi network that isolates devices can block it.
 
+## Playing on a keyboard
+
+Use the arrow keys to select a row, **Enter** to confirm and **Esc** to go back. Both the number row and the keypad work for invite codes. Pick **Controls** to change driving keys. Press Enter on an action and tap the new key. Esc cancels capture. Assigning a key already in use swaps the two bindings. Changes are saved on this machine.
+
+Use **W / S** to accelerate and brake, **A / D** to steer, **Shift** for the rear brake, **C** for camera, **T** for towing and **R** to recover. Hold W and S together to dig. The arrow-key layout works too. See the [full control table](../README.md) for the defaults. You can use the keyboard even if you created or joined the ride with a controller.
+
 ## During a ride
 
 - Use **Pause → Swap vehicle**, choose with left or right, then press **A** or **Enter**. The new machine starts at rest where you were. It uses your workshop setup. Your friend stays in the ride and sees the change.
 - Follow the cyan arrow and distance to find each other. Pausing takes your feet off the controls and slows your vehicle. Your friend can keep riding and can still bump or pull you.
-- Both games need the same version. The host simulates both vehicles. The guest may feel a delay between moving a stick and seeing the result, especially on a slow connection.
+- Both games need version 0.18.0 for this update. The guest responds to steering and throttle immediately and reconciles with the host as updates arrive. Contact with another vehicle, a taut strap or a deep rut can still cause a correction. During a long interruption the vehicles stop predicting until the link catches up.
 - Each Internet or LAN ride starts on fresh sand. Both riders can change it. Leaving restores your offline tracks, garage and records. The shared tracks last for this ride only. Scored events and replays remain local.
 
 ## Try a recovery
 
 1. Hold the throttle and brake on the MX until the rear tire digs in. Your friend can feel the hole in the suspension, catch the berm or get stuck in it too.
 2. Bring the other vehicle within **30 ft** and slow both to **under 3 mph**. Leave room between the vehicles. A collision can shove or crash either rider.
-3. Click the **left stick** or press **T**. Wait for the strap to appear. Take up the slack gently and watch the pull gauge. A hard yank can snap the strap.
+3. Use **Tow / Release**. The defaults are a click of the **left stick**, **T** or **U**. Wait for the strap to appear. Take up the slack gently and watch the pull gauge. A hard yank can snap the strap.
 4. Either rider can click again to release. Swapping vehicles, crashing or resetting also detaches the strap.

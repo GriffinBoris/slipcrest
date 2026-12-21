@@ -13,16 +13,24 @@ const MESSAGES := [
 	"Tow strap released after crash", "Wait for the other rider to resume"
 ]
 const META := 24
-const HEADER := 36 + 2 * META
+const CLOCK := 36 + 2 * META
+const HEADER := CLOCK + 16
+const INPUT_WINDOW := 12
 const REST := [0., 0., 0., 0., 0., false]
 
 
-static func request(inputs: Array, assist: bool, action: int, serial: int, soil) -> PackedByteArray:
+static func sample(inputs: Array, assist: bool) -> PackedByteArray:
 	var out := PackedByteArray()
-	out.resize(16)
+	out.resize(6)
 	for i in 5:
 		out.encode_s8(i, roundi(clampf(inputs[i], -1., 1.) * 127.))
 	out[5] = int(inputs[5]) | int(assist) << 1 | int(inputs.size() > 8 and inputs[8]) << 2
+	return out
+
+
+static func request(inputs: Array, assist: bool, action: int, serial: int, soil) -> PackedByteArray:
+	var out := sample(inputs, assist)
+	out.resize(16)
 	out[6] = action
 	out[7] = int(soil.missing)
 	out.encode_u32(8, serial)
@@ -31,10 +39,23 @@ static func request(inputs: Array, assist: bool, action: int, serial: int, soil)
 
 
 static func controls(packet: PackedByteArray) -> Array:
-	if packet.size() != 16 or packet[6] >= ACTIONS.size() or packet[5] > 7 or packet[7] > 1:
+	if packet.size() < 16 or packet[6] >= ACTIONS.size() or packet[7] > 1:
 		return []
-	if packet[0] > 127 or packet[1] > 127:
-		return []
+	var n := packet.size()
+	if n != 16:
+		if n < 26 or n > 20 + INPUT_WINDOW * 6 or (n - 20) % 6 or packet.decode_u32(16) < (n - 20) / 6:
+			return []
+		for i in range(20, n, 6):
+			if not valid_sample(packet, i):
+				return []
+	return decode_sample(packet) if valid_sample(packet, 0) else []
+
+
+static func valid_sample(packet: PackedByteArray, i: int) -> bool:
+	return packet[i] <= 127 and packet[i + 1] <= 127 and packet[i + 5] <= 7
+
+
+static func decode_sample(packet: PackedByteArray) -> Array:
 	var inputs := []
 	for i in 5:
 		inputs.append(maxf(-1., packet.decode_s8(i) / 127.))
@@ -53,13 +74,22 @@ static func _read(data: PackedByteArray, i: int) -> Vector3:
 	return Vector3(data.decode_half(i), data.decode_half(i + 2), data.decode_half(i + 4))
 
 
-static func snapshot(pair: Array, tow: Tow, guest: PackedByteArray, serial: int, notice: int, reason: int) -> PackedByteArray:
+static func snapshot(pair: Array, tow: Tow, guest: PackedByteArray, serial: int, notice: int, reason: int, ack := 0, tick := 0) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.append_array(guest)
 	out.resize(HEADER)
 	out.encode_u32(10, serial)
 	out[14] = notice
 	out[15] = reason
+	out.encode_u32(CLOCK, ack)
+	out.encode_u32(CLOCK + 4, tick)
+	var driver: Machine = pair[1]
+	var state := [driver.bog_level, driver.clutch, driver.settled_demand, driver.drift, driver.slide_control]
+	for j in state.size():
+		out[CLOCK + 8 + j] = roundi(clampf(state[j], 0., 1.) * 255.)
+	out.encode_s8(CLOCK + 13, roundi(driver.stoppie * 127.))
+	out[CLOCK + 14] = int(driver.rear_balance) | int(driver.flying) << 1
+	out[CLOCK + 15] = roundi(clampf(driver.tow_load, 0., 1.) * 255.)
 	if tow.attached:
 		_vec(out, 16, tow.pins[0])
 		_vec(out, 22, tow.pins[1])
@@ -130,6 +160,19 @@ static func apply(pair: Array, tow: Tow, data: PackedByteArray, blend: float) ->
 		m.crash_velocity = _read(data, at + 12)
 		m.crash_spin = _read(data, at + 18)
 		m.crash_yaw = atan2(m.basis.z.x, m.basis.z.z)
+	var driver: Machine = pair[0]
+	driver.engine_omega = driver.rpm / Machine.RPM_PER_RAD
+	driver.bog_level = data[CLOCK + 8] / 255.
+	driver.clutch = data[CLOCK + 9] / 255.
+	driver.settled_demand = data[CLOCK + 10] / 255.
+	driver.drift = data[CLOCK + 11] / 255.
+	driver.slide_control = data[CLOCK + 12] / 255.
+	driver.stoppie = data.decode_s8(CLOCK + 13) / 127.
+	driver.rear_balance = bool(data[CLOCK + 14] & 1)
+	driver.flying = bool(data[CLOCK + 14] & 2)
+	driver.tow_load = data[CLOCK + 15] / 255.
+	if driver.parked:
+		driver.rest = driver.p
 	if length > 0.:
 		tow.attached = true
 		tow.pair = pair.duplicate()

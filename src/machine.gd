@@ -118,6 +118,7 @@ var jump_origin := Vector3.ZERO
 var impact := 0.
 var total := 0.
 var disabled := 0.
+var predicting := false
 var flying := false
 var landing_time := 0.
 var last_peak := 0.
@@ -1447,7 +1448,7 @@ func collide(other) -> void:
 
 
 func _crash(incoming: Vector3, rotation: Vector3):
-	if disabled > 0.:
+	if predicting or disabled > 0.:
 		return
 	crash_count += 1
 	crash_velocity = incoming

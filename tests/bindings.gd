@@ -1,0 +1,115 @@
+extends SceneTree
+
+const Controls = preload("res://src/controls.gd")
+const Map = preload("res://src/bindings.gd")
+var checks := 0
+var failures := 0
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ", label)
+		failures += 1
+
+
+func key(code: Key, pressed := true) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = pressed
+	return e
+
+
+func pad(button: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.device = 2
+	e.button_index = button
+	e.pressed = true
+	return e
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func run():
+	var g = load("res://src/main.tscn").instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.set_process(false)
+	var c: Controls = g.controls
+	var b := c.binds
+	var file := "user://test-bindings-%d.cfg" % OS.get_process_id()
+	b.read(file)
+	g.cursor = g.rows().find("Controls")
+	g.dispatch_input(key(KEY_ENTER))
+	g.dispatch_input(key(KEY_ENTER))
+	expect(g.mode == g.Mode.HELP and b.capturing, "open editor from keyboard")
+	g.dispatch_input(key(KEY_F11))
+	expect(b.capturing and b.mapping[0][0] == KEY_W, "reserve fullscreen")
+	g.dispatch_input(key(KEY_Y))
+	expect(not b.capturing and b.mapping[0][0] == KEY_Y, "bind throttle")
+	b.row = Map.ACTIONS.find("tow")
+	g.dispatch_input(key(KEY_ENTER))
+	g.dispatch_input(key(KEY_O))
+	expect(b.mapping[1][11] == KEY_T, "swap conflict across keyboard halves")
+	b.begin(2)
+	b.row = Map.ACTIONS.find("cam")
+	g.dispatch_input(pad(JOY_BUTTON_A))
+	g.dispatch_input(pad(JOY_BUTTON_Y))
+	expect(c.ride_event(pad(JOY_BUTTON_Y), true) == [2, "cam"], "reassigned pad camera command")
+	expect(c.ride_event(pad(JOY_BUTTON_X), true) == [2, "reset"], "pad conflict swaps buttons")
+	b.row = 0
+	b.navigate("ok")
+	expect(not b.capturing, "axis assignments stay analog")
+	var saved := Map.new()
+	saved.read(file)
+	expect(saved.mapping == b.mapping, "physical keys and pad survive restart")
+	g.dispatch_input(key(KEY_ESCAPE))
+	expect(g.mode == g.Mode.GARAGE, "fixed back command still works")
+	g.launch()
+	c.slots[0] = 2
+	g.dispatch_input(key(KEY_W))
+	expect(c.slots[0] == 2, "old key no longer takes over")
+	g.dispatch_input(key(KEY_Y))
+	expect(c.slots[0] == Controls.LEFT, "keyboard takes over from pad")
+	Input.parse_input_event(key(KEY_Y))
+	Input.parse_input_event(key(KEY_4))
+	Input.flush_buffered_events()
+	var pressed := c.poll(0)
+	expect(pressed[0] == 1. and pressed[6].x == 1., "mapped physical throttle and camera held together")
+	Input.parse_input_event(key(KEY_Y, false))
+	Input.parse_input_event(key(KEY_4, false))
+	Input.flush_buffered_events()
+	expect(c.poll(0)[0] == 0., "release throttle")
+	g.dispatch_input(key(KEY_UP))
+	expect(c.slots[0] == Controls.RIGHT, "second keyboard layout works solo")
+	expect(c.ride_event(key(KEY_O), false) == [Controls.LEFT, "tow"], "tow follows binding")
+	expect(c.hint(Controls.RIGHT, "reset") == "T", "recovery prompt follows swap")
+	c.slots = [Controls.LEFT, Controls.RIGHT]
+	c.ride_event(pad(JOY_BUTTON_Y), false)
+	expect(c.slots == [Controls.LEFT, Controls.RIGHT], "no takeover across split view")
+	g.garage()
+	g.menu_pad = 2
+	g.mode = g.Mode.FRIEND
+	g.lobby.state = "entry"
+	g.lobby.addresses = ["Internet"]
+	g.dispatch_input(key(KEY_KP_8))
+	var digit := key(KEY_5)
+	digit.unicode = 53
+	g.dispatch_input(digit)
+	expect(g.lobby._draft.begins_with("85"), "keypad and number row in gamepad lobby")
+	b.row = Map.ACTIONS.size()
+	b.navigate("ok")
+	saved.read(file)
+	expect(saved.mapping == Map.DEFAULTS, "restore every layout and save")
+	var cfg := ConfigFile.new()
+	cfg.set_value("keyboard1", "gas", KEY_ESCAPE)
+	cfg.save(file)
+	saved.read(file)
+	expect(saved.mapping == Map.DEFAULTS, "invalid settings cannot unbind pause")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	g.free()
+	print("Bindings: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

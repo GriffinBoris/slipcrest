@@ -113,6 +113,7 @@ func setup(world: Sand, layer: int) -> void:
 	add_child(preload("res://src/gravel.gd").scatter(layer, custom_aabb, gravel))
 	bind_surface("height_tex", model.texture())
 	bind_surface("relief_tex", model.relief_texture())
+	bind_surface("flow_tex", model.flow_texture())
 	bind_surface("horizon_tex", model.shadow_texture())
 	bind_surface("twilight_tex", model.twilight_texture())
 	bind_surface("park_height", model.park_texture())

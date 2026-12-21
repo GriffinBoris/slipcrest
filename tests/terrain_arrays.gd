@@ -33,6 +33,11 @@ func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 
 
 func check_art(field: Field):
+	var flow: Texture2D = field.material.get_shader_parameter("flow_tex")
+	checks += 1
+	if not flow or flow.get_width() != 256 or flow.get_height() != 256:
+		failures += 1
+		printerr("FAIL wind controls missing")
 	var wind: Texture2D = field.material.get_shader_parameter("wind_forms")
 	checks += 1
 	if not wind or wind.get_width() != 1024 or wind.get_height() != 1024:
@@ -120,6 +125,15 @@ func run():
 	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
 	await process_frame
 	await RenderingServer.frame_post_draw
+	var far = g.fields[0].distant
+	checks += 1
+	if far.deferred.has(Vector2i.ZERO) or far.occupied.get(far.slot(Vector2i.ZERO)) != Vector2i.ZERO:
+		failures += 1
+		printerr("FAIL deferred track absent when leaving the near atlas")
+	checks += 1
+	if not g.fields[1].distant.deferred.has(Vector2i.ZERO):
+		failures += 1
+		printerr("FAIL near cuts redundantly uploaded to the far atlas")
 	for field in g.fields:
 		check_art(field)
 	check(g.fields[0], Vector2i(Field.W, 0), Vector2i.ZERO, 0., 0.)

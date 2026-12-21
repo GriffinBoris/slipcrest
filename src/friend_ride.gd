@@ -20,7 +20,8 @@ var commands: Array[int] = []
 var serial := 0
 var notice := 0
 var message := 0
-var advanced := 0.
+const Prediction = preload("res://src/prediction.gd")
+var prediction := Prediction.new()
 var last_impact := 0.
 var last_send := -1000
 var last_reset := -1000
@@ -76,7 +77,7 @@ func begin(g):
 	serial = 0
 	notice = 0
 	message = 0
-	advanced = 0.
+	prediction = Prediction.new()
 	last_impact = 0.
 	last_send = -1000
 	last_reset = -1000
@@ -120,7 +121,7 @@ func close(g):
 	original.clear()
 
 
-func tick(g):
+func tick(g, dt := 1. / 60.):
 	if link.phase.is_empty():
 		return
 	link.poll()
@@ -150,7 +151,7 @@ func tick(g):
 			link.stop("Terrain connection fell behind. Create a new ride.")
 		else:
 			link.soil.flush(link, g.sand, now)
-	elif not link.soil.drain(g.sand):
+	elif not link.soil.pump(g.sand, dt):
 		link.stop("Terrain data interrupted. Create a new ride.")
 	if link.phase.is_empty():
 		_lost(g)
@@ -161,6 +162,7 @@ func tick(g):
 			shown = link.theirs
 			next_swap = now + 1250
 			remote = g.replace_player(1, remote, shown)
+			prediction.reset_body()
 			last_pose = 0
 			g.notify_user("Rider switched to " + g.RIDES[remote.kind])
 		if link.theirs == shown:
@@ -176,11 +178,12 @@ func tick(g):
 	if not link.socket and now - last_send < (38 if link.hosting else 18):
 		return
 	if link.hosting:
-		link.transmit(State.snapshot(pair(g), g.tow, shown, serial, notice, message), idle)
+		link.transmit(State.snapshot(pair(g), g.tow, shown, serial, notice, message, prediction.ack, g.sand.ticks), idle)
 	else:
 		var action: int = commands.front() if commands else 0
 		var request := State.request(State.REST if idle else controls, g.air_assist, action,
 			serial + int(action > 0), link.soil)
+		prediction.append_history(request)
 		link.transmit(request, idle)
 	last_send = now
 	next_send = now + (38 if link.hosting else 18)
@@ -243,8 +246,10 @@ func _request(g, data: PackedByteArray, now: int):
 	var parsed := State.controls(data)
 	if not parsed:
 		return
-	controls = parsed
-	remote.air_assist = bool(data[5] & 2)
+	prediction.receive(data)
+	if data.size() == 16:
+		controls = parsed
+		remote.air_assist = bool(data[5] & 2)
 	last_pose = now
 	link.soil.acknowledge(g.sand, data.decode_u32(12), bool(data[7]))
 	if data[6] == 0 or data.decode_u32(8) != serial + 1:
@@ -270,8 +275,7 @@ func _snapshot(g, data: PackedByteArray, now: int):
 		return
 	var m: Machine = g.riders[0]
 	var before := m.p
-	var blend := .86 if last_pose and now - last_pose < 150 else 1.
-	if not State.apply(pair(g), g.tow, data, blend):
+	if not prediction.reconcile(pair(g), g.tow, data, last_pose > 0 and now - last_pose < 250):
 		return
 	if commands and data.decode_u32(10) == serial + 1:
 		commands.pop_front()
@@ -285,33 +289,18 @@ func _snapshot(g, data: PackedByteArray, now: int):
 	if m.p.distance_to(before) > 8. and g.cameras:
 		g.cameras[0].initialized = false
 	last_pose = now
-	advanced = 0.
 
 
 func partner_input() -> Array:
-	if not last_pose or link.paused or Time.get_ticks_msec() - last_pose > 300:
+	var idle := not last_pose or link.paused or Time.get_ticks_msec() - last_pose > 300
+	controls = prediction.consume(remote, controls, idle)
+	if idle:
 		return parked_input(remote)
 	return controls
 
 
 func parked_input(m: Machine) -> Array:
 	return State.REST if m.parked or m.v.length() < .3 else [0., 1., 0., 0., 0., false]
-
-
-# Short visual dead reckoning between snapshots. No forces or terrain edits
-# run here. Freeze on an interrupted connection instead of drifting forever.
-func coast(g, dt: float):
-	if not last_pose or advanced >= .055:
-		return
-	var slice := minf(dt, .055 - advanced)
-	advanced += slice
-	for m: Machine in pair(g):
-		m.p += m.v * slice
-		var speed := m.spin.length()
-		if speed > .001:
-			m.basis = (Basis(m.spin / speed, speed * slice) * m.basis).orthonormalized()
-		for wheel in m.wheels:
-			wheel.angle = wrapf(wheel.angle + wheel.speed * slice, -PI, PI)
 
 
 func render(g, dt: float):

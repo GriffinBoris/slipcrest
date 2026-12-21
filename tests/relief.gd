@@ -25,6 +25,7 @@ func expect(ok: bool, label: String):
 
 
 func _initialize():
+	check_variation()
 	var s := Sand.new(644)
 	expect(Sand.relief.size() == 1024 * 1024 * 4, "one packed height, slope and shelter field")
 	var twin := Sand.new(644)
@@ -90,3 +91,32 @@ func cross_ridges(s: Lane, model: int):
 			air += 1
 	expect(high - low > .024 and peak > .09, "model %d suspension follows relief" % model)
 	expect(air < 64 and m.total > 73. and m.crash_count == 0 and peak < 2.4, "model %d crosses at speed" % model)
+
+
+# Invert the two former world-to-texture transforms. A repeated crest
+# pattern produces a high correlation one period away in either axis.
+func check_variation():
+	var shifts := [
+		Vector2(479., 181.) * (16384. / (479.*479. + 181.*181.)),
+		Vector2(-181., 479.) * (16384. / (479.*479. + 181.*181.)),
+		Vector2(219., 151.) * (16384. / (191.*219. + 151.*147.)),
+		Vector2(-147., 191.) * (16384. / (191.*219. + 151.*147.))
+	]
+	for seed_value in [0, 644, 527901]:
+		var sand := Sand.new(seed_value)
+		var worst := 0.
+		for delta: Vector2 in shifts:
+			var xx := 0.
+			var yy := 0.
+			var xy := 0.
+			for j in 1500:
+				var x := 372.12 + 5.48 * (j % 43)
+				var z := -918.77 + 6.31 * floori(j / 43.)
+				var a := sand.wind_bed(x, z)
+				var b := sand.wind_bed(x + delta.x, z + delta.y)
+				xx += a*a
+				yy += b*b
+				xy += a*b
+			worst = maxf(worst, absf(xy / sqrt(xx * yy)))
+		print("  Seed %d peak correlation at old tile offsets %.3f" % [seed_value, worst])
+		expect(worst < .22, "crests vary across old tile offsets")

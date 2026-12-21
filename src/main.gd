@@ -157,6 +157,7 @@ func _ready():
 			builds[i].append([0, 0, 0, 0, 0])
 			trims[i].append([0, 0, 0, 0])
 	if not demo:
+		controls.binds.read(controls.Keys.FILE)
 		trails = Trails.new(store_path)
 		event_profile = store_path
 		get_tree().auto_accept_quit = false
@@ -434,6 +435,9 @@ func swap_vehicle(i: int):
 	look_inputs[i] = [Vector2.ZERO, false]
 	if session.playing:
 		session.link.mine = session.profile(self)
+		if not session.link.hosting:
+			session.prediction.reset_body()
+			session.last_pose = 0
 		session.next_send = 0
 	save_stats()
 	resume()
@@ -878,7 +882,7 @@ func press(id: int, cmd: String):
 		)
 		return
 	if mode == Mode.FRIEND:
-		if id == menu_pad or (menu_pad < 0 and id < 0) or cmd in ["back", "pause"]:
+		if id == menu_pad or id < 0 or cmd in ["back", "pause"]:
 			session.press(self, lobby.press(cmd))
 		return
 	if mode == Mode.REPLAY:
@@ -927,8 +931,10 @@ func press(id: int, cmd: String):
 			launch()
 		return
 	if mode == Mode.HELP:
-		if cmd in ["ok", "pause", "back"]:
+		if cmd in ["pause", "back"]:
 			mode = from_mode
+		else:
+			controls.binds.navigate(cmd)
 		return
 	if mode == Mode.PAUSE and controls.reconnect >= 0:
 		if cmd == "ok" and not id in controls.slots:
@@ -1060,6 +1066,7 @@ func press(id: int, cmd: String):
 				choices.append(MARKED)
 			site = choices[posmod(choices.find(site) + d, choices.size())]
 		"Controls":
+			controls.binds.begin(id)
 			from_mode = mode
 			mode = Mode.HELP
 		"Resume":
@@ -1136,21 +1143,21 @@ func shutdown():
 func _input(event: InputEvent):
 	if demo:
 		return
+	dispatch_input(event)
+
+
+func dispatch_input(event: InputEvent):
+	if mode == Mode.HELP and controls.binds.capturing:
+		controls.binds.capture(event)
+		return
 	if mode == Mode.FRIEND and event is InputEventKey and event.pressed and not event.echo:
 		if event.unicode >= 48 and event.unicode <= 57:
 			lobby.digit(event.unicode - 48)
 			return
-	var e := controls.event(event)
-	if mode == Mode.RIDE and event is InputEventJoypadButton and event.pressed:
-		e[1] = (
-			{
-				JOY_BUTTON_DPAD_UP: "shift_up",
-				JOY_BUTTON_DPAD_DOWN: "shift_down",
-				JOY_BUTTON_DPAD_RIGHT: "gate",
-				JOY_BUTTON_DPAD_LEFT: "undo"
-			}
-			. get(event.button_index, e[1])
-		)
+		if event.keycode >= KEY_KP_0 and event.keycode <= KEY_KP_9:
+			lobby.digit(event.keycode - KEY_KP_0)
+			return
+	var e := controls.ride_event(event, active == 1) if mode == Mode.RIDE else controls.event(event)
 	press(e[0], e[1])
 
 
@@ -1183,7 +1190,7 @@ func advance(dt: float, inputs: Array):
 		session.controls = inputs[0]
 		if inputs[0].size() >= 8:
 			look_inputs[0] = [inputs[0][6], inputs[0][7]]
-		session.coast(self, dt)
+		session.prediction.step(pair, inputs[0], air_assist, session.last_pose > 0)
 		_rumble(0, riders[0], session.last_impact, dt)
 		session.last_impact = riders[0].impact
 		_falls(pair, dt)
@@ -1276,6 +1283,9 @@ func clear_fall(i: int):
 func update_scene(dt: float):
 	if views.is_empty():
 		return
+	var guest := session.playing and not session.link.hosting
+	if guest:
+		session.prediction.present(session.pair(self))
 	desert.conditions(weather, dt, riders)
 	if weather == SkyWorld.CYCLE:
 		for rig in rigs:
@@ -1305,6 +1315,8 @@ func update_scene(dt: float):
 	for i in active:
 		fields[i].contact(rigs)
 	sand.dirty.clear()
+	if guest:
+		session.prediction.restore(session.pair(self))
 	if not session.playing:
 		replay.record(self)
 
@@ -1313,7 +1325,7 @@ func _process(dt: float):
 	if not is_node_ready():
 		return
 	if mode == Mode.FRIEND or session.playing:
-		session.tick(self)
+		session.tick(self, dt)
 	if mode == Mode.WALK and cameras:
 		bay.walk(cameras[0], menu_pad, minf(dt, .06), riders[0])
 	elif mode == Mode.REPLAY:

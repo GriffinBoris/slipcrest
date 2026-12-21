@@ -2,10 +2,9 @@ extends RefCounted
 const LEFT = -2
 const RIGHT = -3
 const NONE = -1
-const KEYS = [
-	[KEY_W, KEY_S, KEY_A, KEY_D, KEY_Q, KEY_E, KEY_Z, KEY_X, KEY_SHIFT, KEY_V],
-	[KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_I, KEY_K, KEY_J, KEY_L, KEY_P, KEY_B]
-]
+const Keys = preload("res://src/bindings.gd")
+const PAD := 2
+var binds := Keys.new()
 
 var slots := [LEFT, NONE]
 var stick_ready := {}
@@ -14,9 +13,9 @@ var reconnect := -1
 
 static func label(id: int) -> String:
 	if id == LEFT:
-		return "WASD"
+		return "KEYBOARD 1"
 	if id == RIGHT:
-		return "ARROWS"
+		return "KEYBOARD 2"
 	if id == NONE:
 		return "JOIN"
 	return "PAD " + str(id + 1)
@@ -30,54 +29,70 @@ static func key(k: int) -> float:
 	return 1. if Input.is_physical_key_pressed(k) else 0.
 
 
+func hint(slot: int, action: String) -> String:
+	return binds.label(PAD if slot >= 0 else int(slot == RIGHT), Keys.ACTIONS.find(action))
+
+
 func poll(i: int, manual := false, building := false) -> Array:
 	var id: int = slots[i]
 	if id == NONE:
-		return [0., 0., 0., 0., 0., false, Vector2.ZERO, false]
+		return [0., 0., 0., 0., 0., false, Vector2.ZERO, false, false]
 	if id < 0:
-		var k: Array = KEYS[0 if id == LEFT else 1]
+		var k: Array = binds.mapping[int(id == RIGHT)]
 		return [
-			key(k[0]),
-			key(k[1]),
-			key(k[3]) - key(k[2]),
-			key(k[5]) - key(k[4]),
-			key(k[7]) - key(k[6]),
-			key(k[8]) > 0,
-			Vector2.ZERO,
-			key(k[9]) > 0,
-			manual and key(KEY_G if id == LEFT else KEY_PERIOD) > 0
+			key(k[0]), key(k[1]), key(k[3]) - key(k[2]), key(k[5]) - key(k[4]),
+			key(k[7]) - key(k[6]), key(k[8]) > 0.,
+			Vector2(key(k[19]) - key(k[18]), key(k[21]) - key(k[20])),
+			key(k[9]) > 0., manual and key(k[15]) > 0.
 		]
+	var pad: Array = binds.mapping[PAD]
 	var turn := axis(Input.get_joy_axis(id, JOY_AXIS_LEFT_X))
 	var pitch := -axis(Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
-	var roll := (
-		int(Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_SHOULDER))
-		- int(Input.is_joy_button_pressed(id, JOY_BUTTON_LEFT_SHOULDER))
-	)
+	var roll := int(Input.is_joy_button_pressed(id, pad[7])) - int(Input.is_joy_button_pressed(id, pad[6]))
 	var gas := maxf(0., axis(Input.get_joy_axis(id, JOY_AXIS_TRIGGER_RIGHT)))
 	var brake := maxf(0., axis(Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT)))
-	var look := Vector2(
-		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X)),
-		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
-	)
-	if not manual and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_UP):
+	var look := Vector2(axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X)), axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y)))
+	# D-pad driving aids only apply while their original buttons are free.
+	if not manual and pad[14] == JOY_BUTTON_DPAD_UP and Input.is_joy_button_pressed(id, pad[14]):
 		gas = 1.
-	if not manual and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_DOWN):
+	if not manual and pad[13] == JOY_BUTTON_DPAD_DOWN and Input.is_joy_button_pressed(id, pad[13]):
 		brake = 1.
-	if not building and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_LEFT):
+	if not building and pad[17] == JOY_BUTTON_DPAD_LEFT and Input.is_joy_button_pressed(id, pad[17]):
 		turn = -1.
-	if not building and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_RIGHT):
+	if not building and pad[16] == JOY_BUTTON_DPAD_RIGHT and Input.is_joy_button_pressed(id, pad[16]):
 		turn = 1.
-	return [
-		gas,
-		brake,
-		turn,
-		pitch,
-		roll,
-		Input.is_joy_button_pressed(id, JOY_BUTTON_A),
-		look,
-		Input.is_joy_button_pressed(id, JOY_BUTTON_B),
-		manual and Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_STICK)
-	]
+	return [gas, brake, turn, pitch, roll, Input.is_joy_button_pressed(id, pad[8]), look,
+		Input.is_joy_button_pressed(id, pad[9]), manual and Input.is_joy_button_pressed(id, pad[15])]
+
+
+func ride_event(e: InputEvent, solo: bool) -> Array:
+	var id := NONE
+	var at := -1
+	if e is InputEventKey and e.pressed and not e.echo:
+		var code: int = e.physical_keycode if e.physical_keycode else e.keycode
+		if code in [KEY_ESCAPE, KEY_F11]:
+			return [LEFT, "pause" if code == KEY_ESCAPE else "fullscreen"]
+		for column in 2:
+			at = binds.mapping[column].find(code)
+			if at >= 0:
+				id = LEFT if column == 0 else RIGHT
+				break
+	elif e is InputEventJoypadButton and e.pressed:
+		if e.button_index == JOY_BUTTON_START:
+			return [e.device, "pause"]
+		at = binds.mapping[PAD].find(e.button_index)
+		if at >= 0:
+			id = e.device
+	elif e is InputEventJoypadMotion and e.axis <= JOY_AXIS_TRIGGER_RIGHT:
+		var magnitude: float = e.axis_value if e.axis >= JOY_AXIS_TRIGGER_LEFT else absf(e.axis_value)
+		if magnitude > .29:
+			id = e.device
+	var action: String = Keys.ACTIONS[at] if at >= 0 else ""
+	# Join and menu controls do not own the driver's seat. Deliberate input
+	# may take over a single local rider, never another player's split view.
+	if solo and id != NONE and action != "hud":
+		slots[0] = id
+	return [id, action if action in Keys.COMMANDS else ""]
 
 
 func event(e: InputEvent) -> Array:

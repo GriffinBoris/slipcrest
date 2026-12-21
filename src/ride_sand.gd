@@ -147,16 +147,25 @@ static func valid(batch: PackedByteArray) -> bool:
 func replay_batch(number: int, batch: PackedByteArray) -> bool:
 	if authority or number != applied + 1 or not valid(batch):
 		return false
+	if ticks % STEPS:
+		return false
 	var at := 0
 	for tick in STEPS:
-		var count := batch[at]
-		var focus := Vector2i(batch.decode_s16(at + 1), batch.decode_s16(at + 3))
-		at += 5
-		for j in count:
-			_cut(batch, at)
-			at += STRIDE
-		settle(DT)
-		wind_at(focus, 2)
-	ticks += STEPS
-	applied = number
+		at = replay_step(batch, at)
 	return true
+
+
+# The stream validates the entire batch before advancing its byte cursor.
+func replay_step(batch: PackedByteArray, at: int) -> int:
+	var count := batch[at]
+	var focus := Vector2i(batch.decode_s16(at + 1), batch.decode_s16(at + 3))
+	at += 5
+	for j in count:
+		_cut(batch, at)
+		at += STRIDE
+	settle(DT)
+	wind_at(focus, 2)
+	ticks += 1
+	if ticks % STEPS == 0:
+		applied += 1
+	return at

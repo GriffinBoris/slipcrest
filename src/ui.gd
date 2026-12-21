@@ -416,63 +416,58 @@ func join(s: Vector2):
 			else "Rider 1 ready    •    " + device
 		)
 		txt(Vector2(x, y + 6), prompt, 27, CYAN, body, 1)
-	slash(x - 386, y + 51, 772, 79, ORANGE)
-	var keys := "M for arrows" if game.Keys.RIGHT not in game.controls.slots else "Enter for WASD"
+	slash(x - 446, y + 51, 892, 79, ORANGE)
+	var keys := "M for Keyboard 2" if game.Keys.RIGHT not in game.controls.slots else "Enter for Keyboard 1"
 	txt(Vector2(x, y + 101), "Press A on another pad or " + keys, 30, PAPER, body, 1)
 	txt(Vector2(x, y + 188), "Backspace / B    Return to garage", 22, DIM, body, 1)
 
 
 func help(s: Vector2):
-	var x := s.x * .5 - 670
-	var y := s.y * .5 - 371
+	var b = game.controls.binds
+	var x := s.x * .5 - 659.
+	var y := s.y * .5 - 376.
 	box(0, 0, s.x, s.y, Color("091018f3"))
-	mark(x, y + 22, 1.)
-	txt(Vector2(x + 86, y + 53), "RIDER CONTROLS", 57, PAPER, DISPLAY)
-	var cols := [0, 376, 790, 1080]
-	var lines := [
-		["INPUT", "GAMEPAD", "KEYBOARD 1", "KEYBOARD 2"],
-		["Throttle  /  Brake + reverse", "RT  /  LT", "W  /  S", "↑  /  ↓"],
-		["Steer  /  Air yaw", "Left stick   ‹   ›", "A  /  D", "←  /  →"],
-		["Nose up  /  Nose down", "Left stick down  /  up", "Q  /  E", "I  /  K"],
-		["Lean  /  Air roll", "LB  /  RB", "Z  /  X", "J  /  L"],
-		["Rear brake  /  Drift  /  Whip", "A", "Shift", "P"],
-		["Camera  /  Look back", "X  /  B", "C  /  V", "N  /  B"],
-		["Recover", "Y", "R", "O"],
-		["Attach  /  Release tow strap", "Click left stick", "T", "U"],
-		["Shift down  /  up", "D-pad down  /  up", "1  /  2", "[  /  ]"],
-		["Clutch  (manual)", "Hold right stick", "G", "."],
-		["Place gate  /  Undo", "D-pad right  /  left", "F / Backspace", "P1 only"],
-		["Toggle HUD  /  Pause", "View  /  Menu", "H  /  Esc", "H  /  Esc"]
-	]
-	for i in lines.size():
-		for j in 4:
-			txt(
-				Vector2(x + cols[j], y + 112 + i * 39),
-				lines[i][j],
-				24,
-				ORANGE if i == 0 else PAPER,
-				DISPLAY if i == 0 else body
-			)
-		box(x, y + 124 + i * 39, 1320, 1, Color("ffffff24"))
-	txt(
-		Vector2(x, y + 614),
-		"Tow within 30 ft at under 3 mph. Ease into the pull. Release the strap before the tension gauge turns red.",
-		22,
-		YELLOW
-	)
-	txt(
-		Vector2(x, y + 659),
-		"Pull back under power to lift. Ease off or tap the rear brake before you tip over. Brake and lean forward for a stoppie.",
-		23,
-		DIM
-	)
-	txt(
-		Vector2(x, y + 693),
-		"Hold RT + A and steer to drift. Hold both triggers and steer to pivot. In the air, use bumpers to roll or steer to spin.",
-		22,
-		DIM
-	)
-	txt(Vector2(x, y + 731), "ESC / B    BACK           F11    FULLSCREEN", 25, PAPER, DISPLAY)
+	mark(x, y + 18, 1.)
+	txt(Vector2(x + 78, y + 52), "RIDER CONTROLS", 55, PAPER, DISPLAY)
+	txt(Vector2(x + 1303, y + 47), "DRIVING   /   %02d  OF  %02d" % [b.row + 1, b.LABELS.size()+1], 23, CYAN, DISPLAY, 2)
+	var centers := [589., 864., 1154.]
+	for j in 3:
+		var name: String = ["KEYBOARD 1", "KEYBOARD 2", "GAMEPAD"][j]
+		txt(Vector2(x + centers[j], y + 102), name, 26, ORANGE if j == b.col else DIM, DISPLAY, 1)
+	txt(Vector2(x + 15, y + 102), "ACTION", 26, DIM, DISPLAY)
+	var count: int = b.LABELS.size() + 1
+	var first := clampi(b.row - 6, 0, count - 13)
+	for i in range(first, first + 13):
+		var top := y + 117. + (i - first) * 39.
+		var chosen: bool = b.row == i
+		var restore := i == count - 1
+		if chosen:
+			slash(x, top, 1290, 37, Color("243845"))
+			slash(x if restore else x + centers[b.col] - 133., top, 1290 if restore else 266, 37, ORANGE)
+		else:
+			box(x, top + 37, 1290, 1, Color("ffffff22"))
+		var label: String = "Restore all driving defaults" if restore else b.LABELS[i]
+		txt(Vector2(x + 16, top + 27), label, 23, PAPER if chosen else DIM)
+		if restore:
+			continue
+		for j in 3:
+			var active: bool = chosen and b.col == j
+			var value: String = b.label(j, i)
+			if active and b.capturing:
+				value = "PRESS BUTTON" if b.col == 2 else "PRESS KEY"
+			var width := body.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+			txt(Vector2(x + centers[j], top + 27), value, mini(23, int(23. * 229. / maxf(1., width))),
+				PAPER if active or b.mapping[j][i] >= 0 else DIM, body, 1)
+	box(x + 1307., y + 117., 4., 504., Color("ffffff27"))
+	box(x + 1307., y + 117. + first * 504. / count, 4., 13. * 504. / count, ORANGE)
+	var footer: String = b.message
+	if b.capturing:
+		footer = "Esc or Menu cancels. Choosing a control already in use swaps the two assignments."
+	elif footer.is_empty():
+		footer = "Bindings apply in solo, split screen and friend rides. Menu navigation stays the same."
+	txt(Vector2(x, y + 666), footer, 22, YELLOW)
+	txt(Vector2(x, y + 709), "ARROWS / D-PAD    SELECT          ENTER / A    CHANGE          ESC / B    BACK", 26, PAPER, DISPLAY)
+	txt(Vector2(x, y + 747), "Esc / Menu    Pause       F11    Fullscreen       Enter    Join as Keyboard 1       M    Join as Keyboard 2", 21, DIM)
 
 
 func dashboard(i: int, size: Vector2):
@@ -536,11 +531,7 @@ func dashboard(i: int, size: Vector2):
 		3
 	)
 	if m.disabled > 0:
-		var key := "Y"
-		if game.controls.slots[i] == -3:
-			key = "O"
-		if game.controls.slots[i] == -2:
-			key = "R"
+		var key: String = game.controls.hint(game.controls.slots[i], "reset")
 		slash(width * .5 - 179, h * .195, 358, 62, Color("141c25ed"))
 		txt(
 			Vector2(width * .5, h * .195 + 42),
@@ -636,13 +627,13 @@ func dashboard(i: int, size: Vector2):
 
 func tow_key(i: int) -> String:
 	var slot: int = game.controls.slots[i]
-	return "T" if slot == game.Keys.LEFT else ("U" if slot == game.Keys.RIGHT else "L3")
+	return game.controls.hint(slot, "tow")
 
 
 func recovery(i: int, width: float):
 	var event = game.rescue
 	var slot: int = game.controls.slots[i]
-	var retry := "R" if slot == game.Keys.LEFT else ("O" if slot == game.Keys.RIGHT else "Y")
+	var retry: String = game.controls.hint(slot, "reset")
 	var x := width * .5
 	var title := ""
 	var caption := ""
@@ -760,20 +751,10 @@ func contest(i: int, size: Vector2):
 		][e.kind]
 	elif e.ended:
 		label = e.message
-		detail = (
-			"+%d CR    /    %s   RETRY"
-			% [
-				e.last_score,
-				(
-					"Y"
-					if game.controls.slots[i] >= 0
-					else ("R" if game.controls.slots[i] == -2 else "O")
-				)
-			]
-		)
+		detail = "+%d CR    /    %s   RETRY" % [e.last_score, game.controls.hint(game.controls.slots[i], "reset")]
 	elif e.kind == e.BUILD:
 		label = "%02d / 24   GATES" % e.course.size()
-		detail = "P1   D-PAD RIGHT / F   PLACE   •   PAUSE TO SAVE"
+		detail = "P1   %s   PLACE   •   PAUSE TO SAVE" % game.controls.hint(game.controls.slots[0], "gate")
 	elif e.kind == e.STYLE:
 		label = "%d PTS    /    %02d S" % [roundi(r.score), maxi(0, ceili(e.limit - e.clock))]
 		detail = (

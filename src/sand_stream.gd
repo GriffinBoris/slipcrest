@@ -11,6 +11,8 @@ var retry_at := 0
 var missing := false
 var allowance := 6.
 var last := -1
+var cursor := 0
+var credit := 0.
 
 
 func receive(number: int, batch: PackedByteArray) -> bool:
@@ -22,16 +24,29 @@ func receive(number: int, batch: PackedByteArray) -> bool:
 	return true
 
 
-func drain(surface: RideSand) -> bool:
-	# Limit catch-up work to 16 physics steps per render frame.
-	for i in 4:
+# Keep a few ticks in reserve between 30 Hz batches. A long frame or
+# network burst repays its backlog gradually, never all in one upload.
+func pump(surface: RideSand, dt: float) -> bool:
+	var ahead := inbox.size() * RideSand.STEPS - surface.ticks % RideSand.STEPS
+	var rate := 1. + clampf((ahead - 6.) * .035, -.15, .65)
+	credit = minf(8., credit + dt / RideSand.DT * rate)
+	var budget := floori(credit)
+	credit -= budget
+	return drain(surface, budget)
+
+
+func drain(surface: RideSand, budget := 16) -> bool:
+	if surface.authority or surface.applied != played:
+		return false
+	for i in budget:
 		var data: PackedByteArray = inbox.get(played + 1, PackedByteArray())
 		if data.is_empty():
 			break
-		if not surface.replay_batch(played + 1, data):
-			return false
-		played += 1
-		inbox.erase(played)
+		cursor = surface.replay_step(data, cursor)
+		if cursor == data.size():
+			cursor = 0
+			played += 1
+			inbox.erase(played)
 	missing = not inbox.is_empty() and not inbox.has(played + 1)
 	return true
 

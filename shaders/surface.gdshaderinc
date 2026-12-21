@@ -1,5 +1,6 @@
 #include "res://shaders/clouds.gdshaderinc"
 uniform sampler2D height_tex : repeat_enable, filter_linear;
+uniform sampler2D flow_tex : repeat_enable, filter_linear;
 uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
@@ -127,29 +128,47 @@ float relief_gain(vec2 p){
 	pad=min(pad,max(abs(q.x),abs(q.y)));
 	return smoothstep(2.8,8.5,pad)*mix(.30,1.,smoothstep(1.7,6.7,edge))*(1.-park_mix(p))*(1.-playa(p));
 }
+// Same two world-wrapped noise bands as Sand.flow_at. RG bends the
+// wind, B accumulates mobile sand and A exposes the older banks.
+vec4 flow_at(vec2 p){
+	vec2 uv=(p+vec2(2.3,-1.7)*phase)/16384.;
+	vec2 a=vec2(41.*uv.x+17.*uv.y,41.*uv.y-17.*uv.x);
+	vec2 b=vec2(13.*uv.x-8.*uv.y,13.*uv.y+8.*uv.x);
+	vec4 gust=textureLod(flow_tex,a+.5/256.,0.);
+	vec4 front=textureLod(flow_tex,b+.5/256.,0.);
+	vec2 q=mod(p+8192.,16384.)-8192.;
+	float edge=max(abs(q.x),abs(q.y-174.)-420.);
+	return (gust*1.42+front*1.04-1.23)*smoothstep(5.,17.,edge)*(1.-park_mix(p));
+}
 vec4 relief_sample(vec2 p,float lod){
-	vec2 at=(p+phase)/16384.;
+	vec4 flow=flow_at(p);
+	vec2 d=vec2(2.2*flow.r+.44*flow.b,2.65*flow.g-.38*flow.a);
+	vec2 at=(p+phase+d)/16384.;
+	vec2 other=(p+phase+vec2(-d.y,d.x))/16384.;
 	vec2 a=vec2(dot(at,vec2(479.,181.)),dot(at,vec2(-181.,479.)));
-	vec2 b=vec2(dot(at,vec2(191.,147.)),dot(at,vec2(-151.,219.)));
+	vec2 b=vec2(dot(other,vec2(191.,147.)),dot(other,vec2(-151.,219.)));
+	float deposit=clamp(1.+.69*flow.b-.47*flow.a,.21,1.36);
+	float bank=clamp(.64+.59*flow.a-.18*flow.b,.14,1.18);
 	vec4 hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod));
 	vec4 lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99));
-	float h=((hi.r*255.-128.)+.64*(lo.r*255.-128.))*.00125;
+	float h=(deposit*(hi.r*255.-128.)+bank*(lo.r*255.-128.))*.00125;
 	vec2 da=(hi.gb*255.-128.)/224.;
 	vec2 db=(lo.gb*255.-128.)/224.;
 	vec2 sx=vec2(479.,181.)*da.x+vec2(-181.,479.)*da.y;
 	vec2 sy=vec2(191.,147.)*db.x+vec2(-151.,219.)*db.y;
-	return vec4(h,(sx+.64*sy)/512.,hi.a+.21*lo.a)*relief_gain(p);
+	return vec4(h,(sx*deposit+bank*sy)/512.,deposit*hi.a+.33*bank*lo.a)*relief_gain(p);
 }
 float grounded_sheet(vec2 p,float span){
 	return relief_sample(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span));
 }
 vec2 sheet(vec2 p){
-	vec2 t=(p+phase)*(TAU/16384.);
+	vec4 flow=flow_at(p);
+	vec2 t=(p+phase+vec2(3.7*flow.g,-3.2*flow.r))*(TAU/16384.);
 	float fold=sin(812.*t.x+351.*t.y+1.53*sin(222.*t.y-173.*t.x));
 	float pocket=cos(533.*t.y-229.*t.x+1.21*fold);
-	float softness=clamp(.58+.23*fold+.29*pocket,.10,.99);
-	float swell=sin(1753.*t.y-732.*t.x+1.61*fold+.76*pocket);
-	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell);
+	float softness=clamp(.58+.23*fold+.29*pocket+.27*flow.b-.16*flow.a,.10,.99);
+	float swell=sin(1753.*t.y-732.*t.x+1.61*fold+.76*pocket+3.1*flow.b);
+	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell+2.2*flow.a);
 	float chop=sin(6113.*t.y-1032.*t.x+1.87*curl+fold);
 	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p)),softness);
 }

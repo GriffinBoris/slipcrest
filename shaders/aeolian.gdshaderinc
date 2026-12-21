@@ -12,13 +12,17 @@ vec4 ripple_field(vec2 q, float lod){
 	vec2 j=textureLod(wind_forms,q*.0123+vec2(.37,.62),3.9).ba;
 	vec2 k=textureLod(wind_forms,q*.0401-vec2(.17,.33),4.7).ba;
 	vec2 sweep=vec2(noise(q*.184),noise(q*.149+39.));
-	vec2 r=q+1.84*sweep+.36*(j+k);
+	// A wandering wind shadow leaves smooth openings in the ripple field.
+	vec2 gust=vec2(noise(q*.057+12.4),noise(q*.083-21.7));
+	vec2 r=q+1.84*sweep+.36*(j+k)+4.7*gust;
+	vec2 curl=vec2(noise(.53*r+sweep),noise(.41*r-26.));
+	r+=.32*curl;
 	vec2 crosswind=vec2(.801*r.x+.598*r.y,.801*r.y-.598*r.x);
 	vec4 a=textureLod(wind_forms,r*.0878,lod);
 	vec4 b=textureLod(wind_forms,crosswind*.1167+.157,lod+.35);
 	float loading=noise(.292*q+sweep*.57);
 	float cover=smoothstep(.11,.86,loading*.54+.88*sweep.x-.21*sweep.y);
-	float shear=smoothstep(.33,.72,sweep.y+.182*(k.y-.92));
+	float shear=smoothstep(.29,.69,.65*sweep.y+.35*gust.x+.24*(curl.y-.5)+.182*(k.y-.92));
 	vec2 slope_a=(a.rg-.5)*vec2(.75,1.03);
 	vec2 slope_b=(b.rg-.5)*vec2(.99,1.373);
 	slope_b=vec2(.801*slope_b.x-.598*slope_b.y,.598*slope_b.x+.801*slope_b.y);
@@ -28,7 +32,8 @@ vec4 ripple_field(vec2 q, float lod){
 	// Blow-outs split the longer ranks into short pockets. Limit the
 	// steepest facets in a compressed patch under a low sun.
 	float scour=noise(q*vec2(.93,1.14)+sweep*2.41);
-	float mass=(.18+.79*cover)*smoothstep(.085,.66,scour+.087);
+	float pocket=smoothstep(.22,.66,.48*gust.y+.34*curl.x+.39*loading-.16*gust.x);
+	float mass=(.065+.82*cover)*smoothstep(.08,.62,scour+.087)*mix(.13,1.18,pocket);
 	// Material gathers on the lee shoulder. The elevation channel is
 	// sampled by the clipmap as well as the lighting pass.
 	float drift=smoothstep(.19,.83,loading*.66+sweep.x*.48);

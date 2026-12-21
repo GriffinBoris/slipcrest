@@ -33,11 +33,16 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Closer riding in 0.18.0
+
+- **Update both copies before joining.** The guest responds to your inputs locally, then blends in corrections as the host confirms them. The host still decides collisions, tow forces, crashes and tire cuts. Both riders see the same tracks.
+- **Try a keyboard ride.** Open **Controls** from the garage or pause menu. Choose a driving action with the arrows or D-pad, press Enter or A, then press a new key or button. Conflicts swap automatically. Scroll to the last row to restore the defaults.
+- **Cross the wind.** Ride off the graded start at Launch Valley. Areas of bare sand alternate with banks, pockets and ripples. The wind changes the height and softness under your wheels. Your saved tracks still load on top of the new ground.
+
 ## Wind-shaped sand in 0.17.0
 
 - **Feel the ridges.** Drive off the prepared start at Launch Valley. The wheels climb small crests and drop into hollows. Dig through a ridge, turn around and cross the cut from the side.
 - **Look across the surface.** At **Sunset**, the shadows help show how the short wind ripples break up around larger piles. The starter jumps and parking pads have gentler approaches.
-- **Update both games before joining.** The new bed changes how sand moves, so 0.16.0 and 0.17.0 have different ride protocols. Your existing saves and offline track layers still load.
 
 ## Shared dunes in 0.16.0
 
@@ -195,6 +200,8 @@ For a **wheelie**, roll forward, hold the throttle and pull the left stick back.
 
 Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
 
+These are the defaults. Each keyboard layout has its own bindings. Gamepads share one button layout. Sticks and triggers keep their analog functions. Menu navigation, workshop inspection and replay use fixed controls. During a solo or online ride, use either keyboard layout or a gamepad to take control. In split screen each rider keeps the device they joined with.
+
 | Action | Gamepad | First keyboard layout | Second keyboard layout |
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
@@ -206,13 +213,13 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 | Powered drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |
 | Look back | B | V | B |
-| Rotate camera | Right stick | — | — |
+| Look left / right / up / down | Right stick | 3 / 4 / 5 / 6 | Keypad 4 / 6 / 8 / 2 |
 | Hook up or release the tow strap | Click left stick | T | U |
 | Recover in place | Y | R | O |
 | Manual shift down / up | D-pad down / up | 1 / 2 | [ / ] |
 | Manual clutch | Hold right stick button | G | Period |
-| Place / undo gate | D-pad right / left | F / Backspace | P1 only |
-| Toggle instruments | View | H | H |
+| Place / undo gate as rider one | D-pad right / left | F / Backspace | Backslash / Delete |
+| Toggle instruments | View | H | Keypad 0 |
 | Pause | Menu | Esc | Esc |
 | Confirm / join | A | Enter or Space | M |
 | Back | B | Backspace or Esc | Backspace or Esc |

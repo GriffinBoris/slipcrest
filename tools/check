@@ -50,6 +50,8 @@ SUITES = [
     ("friend_ride", "tests/friend_ride.gd", "Friend ride"),
     ("relay_link", "tests/relay_link.gd", "Relay link"),
     ("shared_ground", "tests/shared_ground.gd", "Shared ground"),
+    ("prediction", "tests/prediction.gd", "Prediction"),
+    ("bindings", "tests/bindings.gd", "Bindings"),
 ]
 
 

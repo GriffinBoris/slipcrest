@@ -9,6 +9,7 @@ const EDGE := SMALL * 2 + 1
 var blank := Image.create(EDGE, EDGE, false, Image.FORMAT_RF)
 var atlas := Texture2DArray.new()
 var occupied := {}
+var deferred := {}
 var origin := Vector2i(1000000, 1000000)
 
 
@@ -55,7 +56,10 @@ func _upload(world: Sand, key: Vector2i, reduced: Dictionary):
 func sync(world: Sand, center: Vector2i, reset: bool):
 	var next := group(center) - Vector2i(WIDTH / 2, WIDTH / 2)
 	var area := Rect2i(next, Vector2i(WIDTH, WIDTH))
-	var updates := {}
+	var updates := deferred
+	deferred = {}
+	if reset:
+		updates.clear()
 	if reset or origin != next:
 		var previous := Rect2i(origin, area.size)
 		origin = next
@@ -72,7 +76,16 @@ func sync(world: Sand, center: Vector2i, reset: bool):
 				updates[key] = true
 	var reduced := {}
 	for key in updates:
-		_upload(world, key, reduced)
+		if not area.has_point(key):
+			continue
+		# The fine atlas fully covers 42 m in every direction. Avoid
+		# filtering and uploading that sand twice while either rider digs.
+		# At most 3 groups plus a partial group fit inside this radius.
+		var delta: Vector2i = (key - group(center)).abs()
+		if maxi(delta.x, delta.y) <= 3:
+			deferred[key] = true
+		else:
+			_upload(world, key, reduced)
 
 
 static func group(key: Vector2i) -> Vector2i:

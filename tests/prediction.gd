@@ -1,0 +1,124 @@
+extends "res://tests/shared_ground.gd"
+
+# Deterministic two-way delay with skipped packets, camera-visible frame
+# corrections and both sets of tires working a few metres apart.
+func run():
+	var a = make_player(Machine.RAIL)
+	var b = make_player(Machine.RAIL)
+	a.session.link.hosting = true
+	a.session.link.theirs = b.session.link.mine
+	b.session.link.theirs = a.session.link.mine
+	a.session.begin(a)
+	b.session.begin(b)
+	var pred = b.session.prediction
+	var stream = b.session.link.soil
+	var partner = a.session.remote
+	var local = b.riders[0]
+	var incoming := []
+	var outgoing := []
+	var cuts := []
+	var sent := 0
+	var old := Vector3.ZERO
+	var correction := 0.
+	var raw := 0.
+	var stale := 0
+	var valid := true
+	var largest := 0
+	var gap := 0.
+	var covered := 0.
+	var max_step := 0.
+	var backlog := 0
+	var poses := 0
+	var predicted := false
+	var early := false
+	var shown: Vector3 = local.p
+	var last_move := Vector3.ZERO
+	var worst_change := 0.
+	for t in 672:
+		var input := [1., 1. if t < 100 else 0., .045 if t >= 240 and t < 339 else 0., 0., 0., false]
+		if t < 24:
+			input = State.REST
+		b.advance(DT, [input])
+		if t == 28:
+			early = local.throttle > 0. and partner.throttle == 0.
+		if t % 4 == 0 and t % 68 != 0:
+			var p := State.request(input, false, 0, 0, stream)
+			pred.append_history(p)
+			outgoing.append([t + [5, 3, 8, 4][(t / 4) % 4], p])
+		while outgoing and outgoing[0][0] <= t:
+			a.session._request(a, outgoing.pop_front()[1], Time.get_ticks_msec())
+		a.advance(DT, [input])
+		if t % 2 == 0:
+			while cuts and cuts[0][0] <= t:
+				var n: int = cuts.pop_front()[1]
+				valid = valid and stream.receive(n, a.sand.history[n])
+			var start: int = b.sand.ticks
+			valid = valid and stream.pump(b.sand, 2. * DT)
+			largest = maxi(largest, b.sand.ticks - start)
+			backlog = maxi(backlog, a.sand.ticks - b.sand.ticks)
+		if a.sand.batches > sent:
+			sent += 1
+			a.session.link.soil.sent = sent
+			cuts.append([t + [6, 13, 3, 5][sent % 4], sent])
+		if t % 5 == 0 and t % 85 != 55:
+			var packet := State.snapshot(a.session.pair(a), a.tow, b.session.link.mine, 0, 0, 0, a.session.prediction.ack, a.sand.ticks)
+			valid = valid and packet.size() + Link.HEADER + 14 <= Link.MTU
+			incoming.append([t + [5, 10, 4, 7, 4][(t / 5) % 5], packet])
+		while incoming and incoming[0][0] <= t:
+			var before: Vector3 = local.p + pred.shift[0]
+			old = local.p
+			var data: PackedByteArray = incoming.pop_front()[1]
+			b.session._snapshot(b, data, Time.get_ticks_msec())
+			valid = valid and pred.host_tick == data.decode_u32(State.CLOCK + 4)
+			if t > 40:
+				correction = maxf(correction, before.distance_to(local.p + pred.shift[0]))
+				raw = maxf(raw, old.distance_to(local.p))
+			poses += 1
+		if t == 105:
+			predicted = b.sand.ticks < a.sand.ticks and b.sand.tiles.size() > 0 and local.rut_depth > 0.
+		if t >= 239:
+			var exact: Vector3 = local.p
+			var pair: Array = b.session.pair(b)
+			pred.present(pair)
+			gap = maxf(gap, local.p.distance_to(partner.p))
+			var movement: Vector3 = local.p - shown
+			if t >= 241:
+				worst_change = maxf(worst_change, movement.distance_to(last_move))
+			last_move = movement
+			if t >= 240 and movement.length() < .0001:
+				stale += 1
+			covered += movement.length()
+			shown = local.p
+			if t >= 240:
+				max_step = maxf(max_step, movement.length())
+			pred.restore(pair)
+			valid = valid and exact == local.p
+	print("  %d poses, %.3f m max correction before filtering, %.6f m displayed, %.3f m peak step change" % [poses, raw, correction, worst_change])
+	print("  %.1f m driven, %.2f m max host gap, %d frozen ticks, peak %d soil steps, %d ticks behind" % [covered, gap, stale, largest, backlog])
+	expect(early, "guest responds before the host receives throttle")
+	expect(predicted, "predict suspension in moving sand before all cuts arrive")
+	expect(valid and poses > 100 and pred.ack > 620, "bounded v5 inputs and poses all applied")
+	expect(raw > .002 and correction < .0001 and worst_change < .12, "no instantaneous reconciliation jump")
+	expect(covered > 25. and gap < 3. and stale == 0 and max_step < .7, "bounded tracking and uninterrupted motion")
+	expect(largest <= 4 and backlog < 28, "pace bunched sand traffic across frames")
+	for msg in cuts:
+		stream.receive(msg[1], a.sand.history[msg[1]])
+	for i in 25:
+		stream.pump(b.sand, 2. * DT)
+	expect(matches(a.sand, b.sand), "predicting on shared ruts never writes speculative soil")
+	for i in 42:
+		b.advance(DT, [GAS])
+	var frozen: Vector3 = local.p
+	b.advance(DT, [GAS])
+	expect(frozen == local.p and pred.history.size() <= pred.MAX_LEAD, "stop extrapolation on outage")
+	var bad := State.request(GAS, false, 0, 0, stream)
+	pred.append_history(bad)
+	var ack: int = a.session.prediction.ack
+	bad[20] = 255
+	expect(State.controls(bad).is_empty(), "reject invalid throttle inside redundant history")
+	bad.resize(21)
+	expect(State.controls(bad).is_empty() and a.session.prediction.ack == ack, "reject truncated sample")
+	a.free()
+	b.free()
+	print("Prediction: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

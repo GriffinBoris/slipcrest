@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 41 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 43 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.17.0
+## Reference checks for v0.18.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -40,7 +40,9 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
-| `tests/relief.gd` | 20 | Physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
+| `tests/bindings.gd` | 20 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
+| `tests/prediction.gd` | 10 | Two nearby rails, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
+| `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
 | `tests/shared_ground.gd` | 35 | Both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
 | `tests/friend_ride.gd` | 29 | Two game instances, launch, motion, pause, disconnect and restoration |
@@ -51,6 +53,9 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 20.0 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.5 and 11.8 inches high. Each machine then drove out. A separate MX dig measured 26.3 inches at the rear contact after eight seconds and 37.6 inches after 24 seconds. Seven seconds of settling left a 27.2-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Handling and multiplayer checks
+
+Use `tools/godot --headless -s tests/prediction.gd` for a repeatable test of two riders driving side by side at 120 Hz. The test varies delivery time in both directions and skips periodic packets. Watch the largest position correction before smoothing, the change in movement per tick, gaps in motion and the number of soil steps in a rendered frame. Compare all terrain bytes once the final batch arrives. This test excludes GPU rendering, so also run the graphics check below and a real ride with both games updated.
+
 
 On seed zero, drive straight on Salt Flats with all-terrain tires and automatic gears. Compare the time to 60 mph with full throttle from rest. Times below are simulated seconds. On Launch Valley sand, expect greater wheelspin and slower starts.
 
@@ -95,7 +100,7 @@ Run `tools/handling` after `tools/check` to record the in-game examples to `buil
 
 ## Check lighting and deformation on the GPU
 
-Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. Twenty-six checks verify the sand scans, wind field, inner spacing, contact positions, gravel and foliage bindings and per-view origin after moving one rider. The other 20 checks read back elevation, packing and buried floor data from both views, including a seam and a full rolling-window wrap. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
+Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. Thirty checks verify the sand scans, wind controls, deferred outer track updates, inner spacing, contact positions, gravel and foliage bindings and per-view origin after moving one rider. The other 20 checks read back elevation, packing and buried floor data from both views, including a seam and a full rolling-window wrap. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
 
 ## Review the rendered game
 
