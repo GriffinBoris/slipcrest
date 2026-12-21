@@ -128,6 +128,10 @@ func _draw():
 func menu(s: Vector2, paused: bool):
 	var h := s.y
 	var shop: bool = game.mode == game.Mode.SHOP
+	var online: bool = paused and is_instance_of(game.session, game.GroupRide) and game.session.playing
+	if online and game.session.picking and game.controls.reconnect < 0:
+		riders_panel(s)
+		return
 	gradient(0, 0, s.x * .66, h, Color("0a1118fb"), Color("0a111800"))
 	gradient(0, 0, s.x * .39, h, Color("0c121ae8"), Color("0c121a00"))
 	gradient(0, h - 200, s.x, 200, Color("080b1000"), Color("080b10c1"), false)
@@ -143,7 +147,16 @@ func menu(s: Vector2, paused: bool):
 			21,
 			PAPER
 		)
-		txt(Vector2(75, 177), "PAUSED", 100, PAPER, DISPLAY)
+		txt(Vector2(75, 177), "RIDE MENU" if online else "PAUSED", 94, PAPER, DISPLAY)
+		if online:
+			var room = game.session.room
+			box(s.x - 540., 48., 465., 174., Color("0c141ff2"))
+			box(s.x - 540., 48., 6., 174., ORANGE)
+			txt(Vector2(s.x - 508., 93.), room.title.to_upper(), 37, PAPER, DISPLAY)
+			txt(Vector2(s.x - 103., 91.), "%d / 10" % room.seats.size(), 24, CYAN, body, 2)
+			txt(Vector2(s.x - 508., 150.), "RIDE CODE", 23, DIM)
+			txt(Vector2(s.x - 103., 162.), room.invite, 56, PAPER, DISPLAY, 2)
+			txt(Vector2(s.x - 508., 199.), ("PUBLIC" if room.listed else "UNLISTED") + "    /    Ride stays live", 20, DIM)
 	elif shop:
 		mark(88, 63, 1.1)
 		txt(Vector2(177, 86), "SLIPCREST     /     GARAGE", 21, PAPER)
@@ -160,11 +173,10 @@ func menu(s: Vector2, paused: bool):
 		gradient(0, 0, s.x, 219, Color("090f18a1"), Color("090f1800"), false)
 		specs(s)
 	else:
-		mark(95, 72, 1.15)
-		txt(Vector2(183, 97), "OFF-ROAD    /    DUNE PLAYGROUND", 20, PAPER)
-		txt(Vector2(68, 227), "SLIPCREST", 151, PAPER, DISPLAY)
-		slash(83, 253, 64, 5, ORANGE, 3.)
-		txt(Vector2(161, 263), "SAND SEA     /     %s CR" % game.event.credits, 20, DIM)
+		mark(87, 50, 1.)
+		txt(Vector2(168, 74), "GARAGE", 23, PAPER)
+		txt(Vector2(595, 74), "%d CR" % game.event.credits, 22, CYAN, body, 2)
+		txt(Vector2(73, 178), "SLIPCREST", 116, PAPER, DISPLAY)
 		if game.best > 0.:
 			txt(
 				Vector2(s.x - 74, 74),
@@ -179,11 +191,14 @@ func menu(s: Vector2, paused: bool):
 				4
 			)
 	var list: Array = game.rows()
-	var start: float = (211 if paused else (281 if shop else 305)) + (h - 900.) * .5
-	var step := minf(53., floorf((h - start - 87.) / list.size()))
+	var start: float = (211 if paused else (281 if shop else 217)) + (h - 900.) * .38
+	var groups := ["Rider 1", "Activity", "Controls"] if not paused and not shop else (["Air steering"] if paused else [])
+	var step := minf(55., floorf((h - start - 93. - groups.size() * 14.) / list.size()))
 	var base := step * .5 + 7.
 	var small := step < 42.
 	for i in list.size():
+		if list[i] in groups:
+			start += 14.
 		var y := start + step * i
 		var chosen: bool = i == game.cursor
 		var label: String = list[i]
@@ -192,7 +207,7 @@ func menu(s: Vector2, paused: bool):
 			slash(71, y, 532, step - 5, ORANGE)
 			slash(602, y, 18, step - 5, ORANGE)
 		else:
-			box(90, y + step - 4, 482, 1, Color("ffffff27"))
+			box(83, y, 518, step - 4., Color("131e29af"))
 		var x := 110 if chosen else 96
 		if label == "Ride":
 			txt(
@@ -218,12 +233,16 @@ func menu(s: Vector2, paused: bool):
 		else:
 			txt(
 				Vector2(x, y + base),
-				label.to_upper(),
+				"PLAY ONLINE" if label == "Ride with friend" else label.to_upper(),
 				25 if small else 28,
 				PAPER if chosen else Color("e1e6ed"),
 				DISPLAY
 			)
-		if label == "Updates":
+		if label == "Ride with friend":
+			txt(Vector2(576, y + base - 1), "1 – 10 riders", 21, PAPER if chosen else CYAN, body, 2)
+		elif label == "Teleport to rider":
+			txt(Vector2(576, y + base - 1), "View list   ›", 20, PAPER if chosen else CYAN, body, 2)
+		elif label == "Updates":
 			var highlight: bool = game.updates.phase in ["available", "ready"]
 			txt(Vector2(562, y + base - 1), v, 21, CYAN if highlight and not chosen else PAPER, body, 2)
 		elif v:
@@ -237,7 +256,11 @@ func menu(s: Vector2, paused: bool):
 	elif list[game.cursor] == "Updates":
 		hint = "A / Enter   Check for updates and manage downloads"
 	elif list[game.cursor] == "Ride with friend":
-		hint = "Free ride    /    Internet or LAN    /    One screen each"
+		hint = "A / Enter   Create, browse or join a ride"
+	elif list[game.cursor] == "Teleport to rider":
+		hint = "A / Enter   Choose a rider to meet on the sand"
+	elif list[game.cursor] == "Map size":
+		hint = "Compact    /    5.1 miles across      Open    /    Full desert"
 	elif list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity):
 		hint = (
 			"‹ ›   Choose an activity      ↑   Back to Start"
@@ -255,7 +278,7 @@ func menu(s: Vector2, paused: bool):
 			else "‹ ›   Day, sunset, night, sandstorm, dusk ride or day cycle"
 		)
 	elif list[game.cursor] == "Dune seed":
-		hint = "‹ ›   Adjust      Enter / A   New desert     •     Eight recent deserts keep tracks"
+		hint = "‹ ›   Adjust      A / Enter   New desert"
 	elif list[game.cursor] == "Workshop":
 		hint = "Enter / A    Tune tires, pressure, power and suspension"
 	elif list[game.cursor] == "Tow rescue":
@@ -485,7 +508,11 @@ func dashboard(i: int, size: Vector2):
 	gradient(0, 0, width, 116, Color("08111b86"), Color("08111b00"), false)
 	gradient(0, h - 168, width, 168, Color("080c1200"), Color("080c1297"), false)
 	slash(30, 29, 59, 40, hue, 8.)
-	txt(Vector2(58, 59), "P%d" % (i + 1), 27, PAPER if not i else INK, DISPLAY, 1)
+	var number := i + 1
+	if game.session.playing and is_instance_of(game.session, game.GroupRide):
+		var room = game.session.room
+		number = int(room.seats[room.you]) + 1
+	txt(Vector2(58, 59), "P%d" % number, 27, PAPER if not i else INK, DISPLAY, 1)
 	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
 	if game.session.playing:
 		game.session.hud(self, size)
@@ -826,3 +853,36 @@ func contest(i: int, size: Vector2):
 	slash(x - 161, 73, 6, 79, hue, 12.)
 	txt(Vector2(x, 109), label, 30, hue, DISPLAY, 1)
 	txt(Vector2(x, 136), detail, 17, PAPER, DISPLAY, 1)
+
+
+func riders_panel(size: Vector2):
+	var group = game.session
+	var room = group.room
+	var x := (size.x - 866.) * .5
+	var y := (size.y - 790.) * .5
+	box(0, 0, size.x, size.y, Color("03090ec7"))
+	box(x, y, 866, 790, Color("101b25fc"))
+	box(x, y, 7, 790, ORANGE)
+	txt(Vector2(x + 45, y + 60), room.title.to_upper() + "    /    " + room.invite, 23, CYAN)
+	txt(Vector2(x + 818, y + 60), "%d / 10" % room.seats.size(), 23, PAPER, body, 2)
+	txt(Vector2(x + 42, y + 137), "TELEPORT TO RIDER", 67, PAPER, DISPLAY)
+	txt(Vector2(x + 46, y + 180), "Land on open sand near their vehicle.", 23, DIM)
+	var ids: Array = group.peers.keys()
+	ids.sort()
+	if not ids:
+		txt(Vector2(x + 46, y + 318), "No other riders yet", 43, PAPER, DISPLAY)
+		txt(Vector2(x + 46, y + 367), "Share your ride code to bring someone in.", 24, DIM)
+	for i in ids.size():
+		var id: int = ids[i]
+		var peer = group.peers[id]
+		var top := y + 214. + 54. * i
+		var active: bool = group.target == id
+		var distance: float = peer.model.p.distance_to(game.riders[0].p) * FEET
+		var unit := "%d ft" % roundi(distance) if distance < 5280. else "%.1f mi" % (distance / 5280.)
+		if Time.get_ticks_msec() - peer.seen > 1400:
+			unit = "Waiting"
+		box(x + 45, top, 773., 49., ORANGE if active else Color("1c2a38"))
+		txt(Vector2(x + 67, top + 35), "RIDER  %02d" % (1 + int(room.seats[id])), 28, PAPER, DISPLAY)
+		txt(Vector2(x + 273, top + 33), game.RIDES[peer.model.kind], 23, PAPER)
+		txt(Vector2(x + 792, top + 33), unit, 23, PAPER if active else CYAN, body, 2)
+	txt(Vector2(x + 45, y + 751), "↑ ↓   Select       A / Enter   Teleport       B / Esc   Back", 22, DIM)

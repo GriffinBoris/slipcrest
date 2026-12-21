@@ -1,0 +1,155 @@
+extends SceneTree
+# Optional integration run against a real directory. Default to localhost.
+const Game = preload("res://src/main.tscn")
+const Room = preload("res://src/room_link.gd")
+var checks := 0
+var failures := 0
+var clients := []
+var endpoint := "ws://127.0.0.1:18765/game-relay/v1"
+var public_test := false
+
+
+func _initialize():
+	public_test = "--internet" in OS.get_cmdline_user_args()
+	if public_test:
+		endpoint = Room.ENDPOINT
+	run.call_deferred()
+
+
+func expect(value: bool, detail: String):
+	checks += 1
+	if not value:
+		printerr("FAIL ", detail)
+		failures += 1
+
+
+func player(n: int):
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.selection[0] = n % 6
+	g.room_endpoint = endpoint
+	g.cursor = g.rows().find("Ride with friend")
+	g.press(-2, "ok")
+	clients.append(g)
+	return g
+
+
+func join_room(g, digits: String):
+	g.press(-2, "down")
+	g.press(-2, "ok")
+	for digit in digits:
+		g.lobby.digit(int(digit))
+	g.press(-2, "ok")
+
+
+func until(condition: Callable, seconds := 8.):
+	var end := Time.get_ticks_msec() + int(seconds * 1000.)
+	while not condition.call() and Time.get_ticks_msec() < end:
+		await process_frame
+	return condition.call()
+
+
+func leave_ride(g):
+	g.garage()
+	clients.erase(g)
+	g.free()
+
+
+func run():
+	var a = player(0)
+	var previous = a.sand
+	if not public_test:
+		a.press(-2, "up") # public
+	a.press(-2, "ok")
+	if not await until(func(): return a.session.playing):
+		printerr("FAIL create ", a.lobby.message)
+		quit(1)
+		return
+	var code: String = a.session.room.invite
+	expect(code.length() == 4 and code.is_valid_int(), "4 digits")
+	var b = player(1)
+	if public_test:
+		join_room(b, code)
+	else:
+		b.press(-2, "down")
+		b.press(-2, "down")
+		b.press(-2, "ok")
+		await until(func(): return b.lobby.loaded)
+		expect(b.lobby.rides.any(func(r): return r[0] == code and int(r[2]) == 1), "browser has name and rider count")
+		b.lobby.selected_code = code
+		b.press(-2, "ok")
+	if not await until(func(): return b.session.playing):
+		printerr("FAIL join ", b.lobby.message)
+		quit(1)
+		return
+	for i in 16:
+		a.advance(1./120.,[[1.,0.,0.,0.,0.,false]])
+		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		await process_frame
+	await until(func(): return b.session.peers.size() == 1 and b.sand.strokes.size() > 0)
+	for i in 4:
+		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+	expect(b.sand.shifted > 0., "other rider's contacts affect local sand")
+	b.pause_ride()
+	b.press(-2, "down")
+	b.press(-2, "ok")
+	expect(b.session.picking and b.session.target == 1, "target chosen by ID")
+	b.press(-2, "ok")
+	expect(b.mode == b.Mode.RIDE and b.riders[0].p.distance_to(a.riders[0].p) > 5., "safe adjacent arrival")
+	# Leave a known, level gap and confirm both peers see a single strap.
+	a.riders[0].spawn(Vector2.ZERO)
+	b.riders[0].spawn(Vector2(0., -6.))
+	for g in clients:
+		g.session.discontinuity(g)
+	for _step in 16:
+		for g in clients:
+			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		await process_frame
+	expect(await until(func(): return a.session.peers[2].epoch == 2 and b.session.peers[1].epoch == 1), "both riders see restart positions")
+	a.session.command(a,"tow")
+	expect(await until(func(): return a.tow.attached and b.tow.attached), "strap attached on both peers")
+	for n in range(2,10):
+		var c = player(n)
+		join_room(c, code)
+	if not await until(func(): return clients.all(func(g): return g.session.playing and g.session.room.seats.size() == 10)):
+		printerr("FAIL reach ten")
+		quit(1)
+		return
+	for i in 12:
+		for g in clients:
+			g.advance(1./120.,[[.6,0.,.1,0.,0.,false]])
+		await process_frame
+	expect(await until(func(): return clients.all(func(g): return g.session.peers.size() == 9)), "each rider sees nine others")
+	print("Ten players attached")
+	var extra = player(2)
+	join_room(extra, code)
+	expect(await until(func(): return extra.lobby.message.contains("full")), "room full")
+	leave_ride(extra)
+	b.pause_ride()
+	b.press(-2, "down")
+	b.press(-2, "ok")
+	b.session.target = 1
+	a.garage()
+	expect(a.sand == previous, "restore offline world")
+	leave_ride(a)
+	expect(await until(func(): return b.session.peers.size() == 8), "creator can quit while rider menu is open")
+	expect(not b.tow.attached and not b.session.partner, "strap released on departure")
+	b.press(-2, "ok")
+	expect(b.session.target == 0 and b.mode == b.Mode.PAUSE, "target gone cannot teleport to wrong rider")
+	b.press(-2, "back")
+	b.cursor = b.rows().find("Swap vehicle")
+	b.press(-2, "right")
+	b.press(-2, "ok")
+	var replacement = player(4)
+	join_room(replacement,code)
+	expect(await until(func(): return replacement.session.playing and b.session.room.seats.size() == 10), "new rider can take freed seat")
+	for i in 8:
+		for g in clients:
+			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		await process_frame
+	expect(await until(func(): return replacement.session.peers.has(2) and replacement.session.peers[2].model.kind == 2), "late joiner sees replacement vehicle")
+	for g in clients.duplicate():
+		leave_ride(g)
+	print("Room ride: %d checks, %d failures" % [checks,failures])
+	quit(1 if failures else 0)

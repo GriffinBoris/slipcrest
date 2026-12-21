@@ -91,14 +91,22 @@ func begin(g):
 	g.weather = link.world[5]
 	g.activity = g.Events.FREE
 	g.layout = 0
-	var terrain := RideSand.new(g.world_seed)
+	var terrain := new_ground(g.world_seed)
 	terrain.authority = link.hosting
 	g.switch_world(terrain)
 	g.wild = g.Drops.scout(g.sand)
 	g.controls.slots = [g.menu_pad, g.Keys.NONE]
 	origin = g.start_at(g.site)
-	var offset := Vector2(2.2 if link.hosting else -2.2, 0)
 	g.launch()
+	spawn_riders(g)
+
+
+func new_ground(seed_value: int) -> RideSand:
+	return RideSand.new(seed_value)
+
+
+func spawn_riders(g):
+	var offset := Vector2(2.2 if link.hosting else -2.2, 0)
 	g.riders[0].spawn(origin + offset)
 	shown = link.theirs
 	next_swap = 0

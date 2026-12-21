@@ -178,11 +178,11 @@ func online():
 	expect(not l.online() and l.length() == 16, "LAN guest")
 	l.press("left")
 	l.press("ok")
-	for n in "0090173":
+	for n in "009":
 		l.digit(int(n))
 	expect(l.press("ok") == "", "reject short invite")
 	l.digit(2)
-	expect(l.press("ok") == "join" and l.code == "00901732", "two groups keep leading zeros")
+	expect(l.press("ok") == "join" and l.code == "0092", "four digits keep leading zeros")
 	for state in ["choose", "opening", "entry", "hosting", "connecting", "starting", "approve", "syncing"]:
 		var paper := Paper.new()
 		paper._ready()
@@ -195,7 +195,7 @@ func online():
 		if state in ["starting", "approve"]:
 			expect("0041" in paper.labels and "MATCH NUMBER" in paper.labels, "pairing number with leading zeros")
 		if state == "entry" or state == "hosting":
-			expect(paper.columns == 2 and paper.numbers == l.code, "two groups of four")
+			expect(paper.columns == 1 and paper.numbers == l.code, "one four digit code")
 		if state in ["opening", "syncing"]:
 			expect(l.press("back") == "stop", "cancel pending relay handshake")
 		paper.free()

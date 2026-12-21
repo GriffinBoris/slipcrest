@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 45 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 46 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.20.1
+## Reference checks for v0.21.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -47,6 +47,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
 | `tests/shared_ground.gd` | 36 | Powered bank replay, both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
+| `tests/room_state.gd` | 30 | Full-room wheel sampling, directory selection, spawn bounds, full room, stale IDs, invalid frames, teleport and cleanup |
 | `tests/friend_ride.gd` | 30 | Two game instances, launch, motion, pause, disconnect and restoration |
 | `tests/relay_link.gd` | 21 | Invite and match number validation, approval, protocol versions and exits |
 | `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |
@@ -78,7 +79,9 @@ On seed zero, drive straight on Salt Flats with all-terrain tires and automatic 
 
 On a level deforming lane, a 75 mph entry followed by 1.7 seconds of full steering and throttle changed the velocity direction by 39.1° across the six vehicles, up from 25.8°. With the rear brake, mean peak sideslip at half and full stick was about 20° and 31°. The sand tests prescribe wheel loads on a soft bed. At 49 mph with 17.9 mph of lateral slip and the same tread overspeed, the mean settled cut changed from 5.2 to 8.5 inches and moved 2.4 times the volume per unit distance.
 
-To exercise the live service on one machine, run `tools/godot --headless -s tests/friend_ride.gd -- --internet`. This opt-in test opens a real invitation and compares the match number before accepting. Routine CI needs no relay.
+Start the GriffLab game relay on localhost port 18765 and run `tools/godot --headless --max-fps 120 -s tests/room_ride.gd` to exercise real room creation, browser selection, ten game instances, a full-room rejection, creator departure during a tow, a paused selection and a replacement. The optional `-- --internet` argument uses an unlisted production ride. This uses twelve connections during the run, so respect the relay opening limit.
+
+To exercise the private pair service on one machine, run `tools/godot --headless -s tests/friend_ride.gd -- --internet`. This opt-in test opens a real invitation and compares the match number before accepting. Routine CI needs no relay.
 
 For a two-machine check, follow [Ride with a friend](FRIENDS.md). Use Star Pass with a Turbo UTV and an MX 450. Confirm the two screens have independent views and the other rider's tracks, dust, engine, bearing and position update during a turn. Have the MX dig a stationary rut and drive one UTV tire through it. Bump at walking pace, stop within 30 feet and attach the tow strap. Check the tension on both screens, then release from the other machine. Swap from the UTV to a Sand Rail in the pause menu. Check the other screen for the new rig and a continuous ride. Leave the ride and confirm that both garages recover their prior settings.
 

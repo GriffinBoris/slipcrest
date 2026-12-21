@@ -30,7 +30,9 @@ func player(kind: int, seed_number: int):
 	g.activity = g.Events.STYLE
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2, "ok")
-	if not internet:
+	if internet:
+		g.lobby.addresses = [g.Lobby.DIRECT]
+	else:
 		g.lobby.addresses = ["127.0.0.1"]
 	return g
 

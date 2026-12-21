@@ -46,6 +46,7 @@ SUITES = [
     ("swaps", "tests/swaps.gd", "Swaps"),
     ("friend_link", "tests/friend_link.gd", "Friend link"),
     ("friend_lobby", "tests/friend_lobby.gd", "Friend lobby"),
+    ("room_state", "tests/room_state.gd", "Room state"),
     ("friend_pose", "tests/friend_pose.gd", "Friend pose"),
     ("friend_ride", "tests/friend_ride.gd", "Friend ride"),
     ("relay_link", "tests/relay_link.gd", "Relay link"),

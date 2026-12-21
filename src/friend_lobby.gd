@@ -3,6 +3,7 @@ extends RefCounted
 # The game owns the connection. Only a confirmed action crosses this boundary.
 const Link = preload("res://src/friend_link.gd")
 const INTERNET := "Internet"
+const DIRECT := "Private pair"
 const WIDTH := 726.
 var addresses: Array = []
 var address_index := 0
@@ -13,14 +14,37 @@ var choice := 0
 var cursor := 0
 var _draft := " ".repeat(16)
 var _pad := false
+var rides := []
+var selected_code := ""
+var loaded := false
+
+
+func refresh(rows: Array, received: bool):
+	rides = rows
+	loaded = received
+	if selected_code.is_empty() and rides:
+		selected_code = rides[0][0]
+
+
+func move_room(direction: int):
+	if rides.is_empty():
+		return
+	var pos := rides.map(func(r): return r[0]).find(selected_code)
+	selected_code = rides[posmod(pos + direction, rides.size())][0]
+	message = ""
+
 
 
 func online() -> bool:
-	return not addresses.is_empty() and addresses[posmod(address_index, addresses.size())] == INTERNET
+	return not addresses.is_empty() and addresses[posmod(address_index, addresses.size())] in [INTERNET, DIRECT]
+
+
+func group() -> bool:
+	return online() and addresses[address_index] == INTERNET
 
 
 func length() -> int:
-	return 8 if online() else 16
+	return 4 if group() else (8 if online() else 16)
 
 
 func digit(n: int) -> void:
@@ -39,9 +63,9 @@ func press(cmd: String) -> String:
 			if back:
 				return "cancel"
 			if cmd in ["up", "down"]:
-				choice = 1 - choice
+				choice = posmod(choice + (1 if cmd == "down" else -1), 4 if group() else 2)
 				message = ""
-			elif cmd in ["left", "right"] and (choice == 0 or INTERNET in addresses) and addresses.size() > 1:
+			elif cmd in ["left", "right"] and choice < 2 and (choice == 0 or INTERNET in addresses) and addresses.size() > 1:
 				var delta := 1 if cmd == "right" else -1
 				address_index = posmod(address_index + delta, addresses.size())
 				message = ""
@@ -53,6 +77,13 @@ func press(cmd: String) -> String:
 						return ""
 					address_index = posmod(address_index, addresses.size())
 					return "host"
+				if group() and choice == 2:
+					rides.clear()
+					loaded = false
+					selected_code = ""
+					return "browse"
+				if group() and choice == 3:
+					return "public"
 				state = "entry"
 				cursor = 0
 				code = ""
@@ -87,6 +118,20 @@ func press(cmd: String) -> String:
 				code = _draft
 				message = ""
 				return "join"
+		"browse":
+			if back:
+				return "stop"
+			if cmd in ["up", "down"]:
+				move_room(1 if cmd == "down" else -1)
+			elif cmd == "ok":
+				for row in rides:
+					if row[0] == selected_code:
+						if row[2] >= 10:
+							message = "Ride full. Pick another."
+							return ""
+						code = selected_code
+						return "join"
+				message = "Choose an available ride."
 		"approve":
 			if cmd == "ok":
 				return "accept"
@@ -100,7 +145,7 @@ func press(cmd: String) -> String:
 
 func _network() -> String:
 	if online():
-		return INTERNET
+		return DIRECT
 	if addresses.is_empty():
 		return "No local address"
 	var ip: String = addresses[posmod(address_index, addresses.size())]
@@ -129,14 +174,14 @@ func _numbers(ui, x: float, y: float) -> void:
 	var entry := state == "entry"
 	var digits := _draft if entry else code
 	var accent: Color = ui.ORANGE if state == "hosting" else ui.CYAN
-	var pitch := 84. if online() else 40.
+	var pitch := 126. if group() else (84. if online() else 40.)
 	var width := pitch * 4. + 2.
-	for group in (2 if online() else 4):
-		var left := x + group * (width + 26.)
+	for block in (length() / 4):
+		var left := x + block * (width + 26.)
 		ui.box(left, y, width, 87., Color("071019c9"))
 		ui.box(left, y + 87., width, 3., accent if not entry else Color("ffffff4d"))
 		for column in 4:
-			var index := 4 * group + column
+			var index := 4 * block + column
 			var value := digits[index] if index < digits.length() else " "
 			var center := left + 1. + (column + .5) * pitch
 			var ink: Color = ui.PAPER
@@ -159,9 +204,12 @@ func draw(ui, size: Vector2) -> void:
 	ui.gradient(0, 0, edge, size.y, Color("091019fc"), Color("091019df"))
 	ui.gradient(edge, 0, 366., size.y, Color("091019df"), Color("09101900"))
 	ui.gradient(0, size.y - 238., size.x, 238., Color("060c1300"), Color("060c13eb"), false)
+	if group() and state not in ["approve", "starting", "hosting"]:
+		_online(ui, x, y)
+		return
 	ui.mark(x, y + 69., 1.08)
 	ui.txt(Vector2(x + 89., y + 93.), "SLIPCREST     /     FREE RIDE ONLY", 22)
-	var title := "RIDE WITH A FRIEND"
+	var title := "PRIVATE PAIR" if online() else "LOCAL RIDE"
 	var line := "Internet   /   Play from different homes with a private code."
 	if not online():
 		line = "Private network   /   Use the same Wi-Fi or Tailscale."
@@ -246,3 +294,64 @@ func draw(ui, size: Vector2) -> void:
 		var ride: String = game.RIDES[game.selection[0]]
 		ui.txt(Vector2(size.x - 80., size.y - 54.), "RIDER 1    /    " + ride.to_upper(), 35,
 			ui.PAPER, ui.DISPLAY, 2, 4)
+
+
+func _online(ui, x: float, y: float):
+	ui.mark(x, y + 63., 1.)
+	ui.txt(Vector2(x + 86., y + 85.), "SLIPCREST    /    ONLINE", 21, ui.PAPER)
+	var title := "RIDE TOGETHER"
+	var note := "Free ride    /    Up to 10 riders"
+	var hint := "↑ ↓   Select       A / Enter   Open       B / Esc   Back"
+	if state == "choose":
+		var labels := ["CREATE RIDE", "JOIN WITH CODE", "BROWSE RIDES", "CREATE PUBLIC RIDE"]
+		var values := ["Code only", "4 digits", "Live list", "Listed"]
+		for i in 4:
+			var top := y + 304. + 81. * i
+			var active := i == choice
+			ui.box(x, top, WIDTH - 24., 72., ui.ORANGE if active else Color("23303dc7"))
+			if active:
+				ui.box(x - 10., top, 5., 72., ui.ORANGE)
+			ui.txt(Vector2(x + 21., top + 48.), labels[i], 36, ui.PAPER, ui.DISPLAY)
+			ui.txt(Vector2(x + WIDTH - 49., top + 46.), values[i], 23, ui.PAPER if active else ui.DIM, ui.body, 2)
+		var details := ["Anyone with the code can join. The ride stays off the list.",
+			"Enter the four digits from another rider’s pause menu.",
+			"Find a live public ride. Join as soon as a spot opens.",
+			"Anyone browsing public rides can join this session."]
+		ui.txt(Vector2(x, y + 675.), details[choice], 23, ui.PAPER)
+		if choice < 2 and addresses.size() > 1:
+			ui.txt(Vector2(x, y + 726.), "‹  ›    Internet   /   Change network or use private pair", 22, ui.CYAN)
+	elif state == "browse":
+		title = "PUBLIC RIDES"
+		note = "Live now    /    %d rides" % rides.size() if loaded else "Finding rides…"
+		hint = "↑ ↓   Select       A / Enter   Join       B / Esc   Back"
+		if not rides and loaded:
+			ui.txt(Vector2(x, y + 389.), "No public rides yet", 46, ui.PAPER, ui.DISPLAY)
+			ui.txt(Vector2(x, y + 443.), "Go back and create the first public ride.", 24, ui.DIM)
+		var at := rides.map(func(r): return r[0]).find(selected_code)
+		var first := clampi(at - 3, 0, maxi(0, rides.size() - 7))
+		for i in range(first, mini(first + 7, rides.size())):
+			var row: Array = rides[i]
+			var top := y + 289. + (i - first) * 65.
+			var active := i == at
+			ui.box(x, top, WIDTH - 24., 59., ui.ORANGE if active else Color("23303dc7"))
+			ui.txt(Vector2(x + 26., top + 41.), str(row[1]).to_upper(), 32, ui.PAPER, ui.DISPLAY)
+			var label := "%d / 10" % int(row[2]) if row[2] < 10 else "FULL"
+			ui.txt(Vector2(x + WIDTH - 47., top + 39.), label, 23, ui.CYAN if not active else ui.PAPER, ui.body, 2)
+		if at < 0 and rides:
+			ui.txt(Vector2(x, y + 762.), "Ride closed. Select another with ↑ ↓.", 20, ui.YELLOW)
+	elif state == "entry":
+		title = "JOIN A RIDE"
+		note = "Enter a four-digit code"
+		_numbers(ui, x, y + 342.)
+		ui.txt(Vector2(x, y + 502.), "Use the number keys or change each digit with the D-pad.", 23, ui.PAPER)
+		hint = "‹ ›   Move       ↑ ↓   Digit       A / Enter   Join       B / Esc   Back"
+	else:
+		title = "CREATING RIDE" if state == "opening" else "JOINING RIDE"
+		note = "Connecting to the ride server…"
+		hint = "B / Esc   Cancel"
+	ui.txt(Vector2(x - 7., y + 196.), title, 93, ui.PAPER, ui.DISPLAY)
+	ui.txt(Vector2(x, y + 247.), note, 25, ui.CYAN)
+	if message:
+		ui.txt(Vector2(x, y + 788.), message, 22, ui.YELLOW)
+	ui.box(x, y + 806., WIDTH - 24., 1., Color("ffffff40"))
+	ui.txt(Vector2(x, y + 854.), hint, 22, ui.PAPER)

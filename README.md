@@ -2,7 +2,7 @@
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Find a ridge, lay down a line, then cross the same ruts with another rider. Thirteen drop zones take you across the original 104-square-mile sand sea and a new riding district. Ride solo, share a split screen or invite a friend over the internet. Each player can tune a different machine or race on the same model.
+Ride solo, split the screen, or share a desert with up to nine friends. Pick one of thirteen drop zones, tune your vehicle and carve a line through the sand.
 
 | Vehicle | Ride |
 |---|---|
@@ -35,6 +35,14 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Ride together in 0.21.0
+
+- **Play Online → Create ride** starts an unlisted ride immediately. Send the four digits in the ride menu to friends. Select **Join with code** to enter them. Anyone with the code can join.
+- **Create public ride** lists a generated name and current rider count under **Browse rides**. There are ten seats in total. The creator can leave and the room stays open until the last rider leaves.
+- **Pause → Teleport to rider** lists vehicles and distances. Select a rider to arrive on clear sand near them. These rooms keep running while the menu is open.
+- **Compact** free ride is 5.1 miles across, half the original width and length, centered on your drop zone. In offline free ride use **Pause → Map size → Open** for unrestricted travel. Events, saved lines and the two-player Private pair and LAN modes keep the original coordinates.
+- [Room guide, controller instructions and two-player options](docs/FRIENDS.md)
+
 ## Power slides and living dunes in 0.20.1
 
 Take the Turbo UTV into Launch Valley. At about 25 mph, steer most of the way into a turn and squeeze the throttle fully. The rear tires can spin and slide without touching the brake. Ease off or steer into the slide to straighten up. The rear brake still works for a sharper entry. All six vehicles have quicker steering and can score a throttle slide in Freestyle.
@@ -63,7 +71,7 @@ Look for wind pumps, pennants, palms and patches of desert scrub around the drop
 - **Ride the same ruts.** Both players should update. Dig a hole on the MX, move over, and have a friend run one front wheel through it. The changed surface affects suspension and grip. Vehicles can bump each other, too.
 - **Pull a friend out.** Stop within 30 ft, click the left stick or press T to attach, then ease onto the throttle. Either rider can release. Internet and LAN rides share tracks until you leave. Your offline tracks return afterward.
 - **Look back from a ridge.** The outer layer keeps tracks visible out to roughly 475 ft in clear sight. Smaller dunes fill some of the broadest gaps between ridges.
-- **Ride with friend** opens on Internet. Create a ride, share the eight digits privately and compare the four-digit match number before accepting. You each get a full screen. [Invite codes, LAN and what syncs](docs/FRIENDS.md).
+- **Play Online** supports four-digit rooms and the original two-player connections. [Invite codes, LAN and what syncs](docs/FRIENDS.md).
 - **Swap vehicle** in the pause menu during free ride. Use left and right to choose, then A or Enter to confirm. You keep your location and tracks. Local split screen has separate choices for each player. Swapping releases the tow line and restarts the replay buffer.
 - **Dig a line.** Roll across a patch, then spin the tire in your own tracks. The tread breaks up the packed surface. Look for the lighter shoulders, shadow in the rut and loose grains falling back in. Slower tires sink further into dry sand.
 - **Land sideways.** A wheels-first landing in the Sand Rail can skid and straighten out. Landing on the cage or catching a buried wheel can still roll you.

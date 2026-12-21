@@ -78,7 +78,12 @@ const Lobby = preload("res://src/friend_lobby.gd")
 const FriendRide = preload("res://src/friend_ride.gd")
 enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP, REPLAY, WALK, FRIEND }
 var lobby := Lobby.new()
+const GroupRide = preload("res://src/room_ride.gd")
 var session := FriendRide.new()
+var room_endpoint := GroupRide.Room.ENDPOINT
+const HALF_WIDTH := 4096.
+var area_center := Vector2.ZERO
+var compact := true
 var mode := Mode.GARAGE
 var from_mode := Mode.GARAGE
 var layout := 0
@@ -190,6 +195,7 @@ func _ready():
 			int(config.get_value("game", "site", 0)), 0, PARK_START + Parks.SITES.size() - 1
 		)
 		high = config.get_value("game", "high", true)
+		compact = config.get_value("game", "compact", true)
 		air_assist = config.get_value("game", "air_assist", true)
 		shake = config.get_value("game", "shake", true)
 		audio_on = config.get_value("game", "audio", true)
@@ -268,6 +274,7 @@ func save_stats() -> bool:
 	event.store(config)
 	config.set_value("game", "audio", audio_on)
 	config.set_value("game", "high", high)
+	config.set_value("game", "compact", compact)
 	config.set_value("game", "shake", shake)
 	config.set_value("game", "air_assist", air_assist)
 	config.set_value("stats", "air", best)
@@ -439,6 +446,9 @@ func swap_vehicle(i: int):
 	if swap_choices[i] == selection[i]:
 		resume()
 		return
+	if session is GroupRide:
+		session.unhook(self)
+		session.discontinuity(self)
 	selection[i] = swap_choices[i]
 	tow.release()
 	replay.reset()
@@ -458,6 +468,8 @@ func swap_vehicle(i: int):
 func garage():
 	clear()
 	session.close(self)
+	if session is GroupRide:
+		session = FriendRide.new()
 	if training:
 		switch_world(free_world)
 		free_world = null
@@ -614,6 +626,7 @@ func launch(driver := 0):
 	active = 1 if layout == 0 else 2
 	if not training:
 		var at := start_at(site)
+		area_center = at
 		var angle: float = markers[0][1] if markers else 0.
 		if activity == Events.CUSTOM and not world_seed in event.worlds:
 			activity = Events.BUILD
@@ -734,7 +747,7 @@ func rows() -> Array:
 		)
 	if mode == Mode.PAUSE:
 		if session.playing:
-			return ["Resume", "Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+			return ["Resume"] + (["Teleport to rider"] if session is GroupRide else []) + ["Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
 		var list := ["Resume"]
 		if not training and event.kind == Events.FREE:
 			list += ["Swap P1", "Swap P2"] if active == 2 else ["Swap vehicle"]
@@ -753,6 +766,8 @@ func rows() -> Array:
 				list.append("Ghost")
 		else:
 			list.append("Mark start")
+			if event.kind == Events.FREE:
+				list.append("Map size")
 		return (
 			list
 			+ [
@@ -766,19 +781,17 @@ func rows() -> Array:
 				"Quit"
 			]
 		)
-	var list := ["Ride", "Screen", "Rider 1"]
+	var list := ["Ride", "Screen", "Ride with friend", "Tow rescue", "Rider 1"]
 	if layout:
 		list.append("Rider 2")
 	return (
 		list
 		+ [
+			"Workshop",
 			"Activity",
 			"Drop zone",
-			"Workshop",
 			"Weather",
 			"Dune seed",
-			"Ride with friend",
-			"Tow rescue",
 			"Controls"
 		]
 		+ (["Updates"] if updates.folder else [])
@@ -794,6 +807,8 @@ func value(label: String) -> String:
 		var p := PARTS.find(label)
 		return CHOICES[p][builds[mechanic][selection[mechanic]][p]]
 	match label:
+		"Map size":
+			return "Compact" if compact else "Open"
 		"Updates":
 			return updates.badge()
 		"Swap vehicle", "Swap P1", "Swap P2":
@@ -906,7 +921,15 @@ func press(id: int, cmd: String):
 			return
 	if mode == Mode.FRIEND:
 		if id == menu_pad or id < 0 or cmd in ["back", "pause"]:
-			session.press(self, lobby.press(cmd))
+			var action := lobby.press(cmd)
+			if action in ["join", "host", "public", "browse"] and lobby.state != "browse":
+				session.link.stop()
+				session = GroupRide.new() if lobby.group() else FriendRide.new()
+				if session is GroupRide:
+					session.room.endpoint = room_endpoint
+			session.press(self, action)
+			if action == "cancel":
+				session = FriendRide.new()
 		return
 	if mode == Mode.REPLAY:
 		replay.press(self, cmd)
@@ -967,6 +990,9 @@ func press(id: int, cmd: String):
 		elif cmd == "back":
 			garage()
 		return
+	if mode == Mode.PAUSE and session is GroupRide and session.picking:
+		session.pick(self, cmd)
+		return
 	var list := rows()
 	if cmd == "up" or cmd == "down":
 		var previous_label: String = list[cursor]
@@ -1007,7 +1033,7 @@ func press(id: int, cmd: String):
 				updates.show()
 		"Ride with friend":
 			lobby = Lobby.new()
-			lobby.addresses = [Lobby.INTERNET] + FriendRide.Link.addresses()
+			lobby.addresses = [Lobby.INTERNET, Lobby.DIRECT] + FriendRide.Link.addresses()
 			menu_pad = id
 			mode = Mode.FRIEND
 		"Replay / Photo":
@@ -1095,6 +1121,15 @@ func press(id: int, cmd: String):
 			controls.binds.begin(id)
 			from_mode = mode
 			mode = Mode.HELP
+		"Map size":
+			compact = not compact
+			if compact:
+				area_center = Vector2(riders[0].p.x, riders[0].p.z)
+		"Teleport to rider":
+			if session is GroupRide:
+				session.picking = true
+				session.target = session.peers.keys().front() if session.peers else 0
+
 		"Resume":
 			resume()
 		"Mark start":
@@ -1211,7 +1246,10 @@ func advance(dt: float, inputs: Array):
 	if event.countdown > 0.:
 		event.countdown = maxf(0., event.countdown - dt)
 		return
-	var pair := session.pair(self) if session.playing else riders
+	var group := session is GroupRide and session.playing
+	if group:
+		session.step_peers(self, dt)
+	var pair := session.pair(self) if session.playing and not group else riders
 	if session.playing and not session.link.hosting:
 		session.controls = inputs[0]
 		if inputs[0].size() >= 8:
@@ -1222,9 +1260,9 @@ func advance(dt: float, inputs: Array):
 		_falls(pair, dt)
 		return
 	if tow.attached:
-		tow.step(pair, dt)
+		tow.step(session.pair(self) if group else pair, dt)
 		if not tow.attached and tow.reason:
-			if session.playing:
+			if session.playing and not group:
 				session.announce(self, tow.reason)
 			else:
 				notify_user(tow.reason)
@@ -1237,6 +1275,8 @@ func advance(dt: float, inputs: Array):
 		m.clutch_pressed = a.size() >= 9 and a[8] and m.manual
 		var previous_impact := m.impact
 		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
+		if (compact or group) and event.kind == Events.FREE and not training and (group or not session.playing):
+			boundary(m)
 		if i >= active:
 			continue
 		_rumble(i, m, previous_impact, dt)
@@ -1256,7 +1296,9 @@ func advance(dt: float, inputs: Array):
 			rescue_times[rescue_length] = rescue_best
 		save_stats()
 	_falls(pair, dt)
-	if session.playing:
+	if group:
+		session.finish(self)
+	elif session.playing:
 		sand.finish(pair)
 	else:
 		sand.settle(dt)
@@ -1336,7 +1378,7 @@ func update_scene(dt: float):
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
 		var partner = (session.remote if session.playing else riders[1 - i]) if training or tow.attached else null
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
-	if session.playing and session.remote:
+	if session.playing and (session.remote or session is GroupRide):
 		session.render(self, dt)
 	# Update only after both front ends and wheel carriers have moved.
 	for i in active:
@@ -1371,3 +1413,25 @@ func _process(dt: float):
 		orbit_menu()
 	status_time = maxf(0, status_time - dt)
 	ui.queue_redraw()
+
+# Bound the playable district around the selected drop. Leave the underlying
+# world coordinates alone so older trails, saved lines and events still fit.
+func inside_area(p: Vector2) -> bool:
+	var d := (p - area_center).abs()
+	return maxf(d.x, d.y) < HALF_WIDTH - 4.
+
+
+func boundary(m: Machine):
+	var relative := m.p - Vector3(area_center.x, 0., area_center.y)
+	if maxf(absf(relative.x), absf(relative.z)) < HALF_WIDTH - 120.:
+		return
+	if status_time < .3:
+		notify_user("Edge of riding area    /    Turn back")
+	for axis in [0, 2]:
+		var direction := signf(relative[axis])
+		var gap := HALF_WIDTH - absf(relative[axis])
+		if gap < 0.:
+			m.p[axis] += direction * gap
+			m.v[axis] = direction * minf(-1., m.v[axis] * direction)
+		elif gap < 85. and m.v[axis] * direction > 0.:
+			m.v[axis] = direction * minf(m.v[axis] * direction, sqrt(34. * gap))

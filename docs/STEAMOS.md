@@ -33,7 +33,7 @@ Find **Slipcrest** in **Library → Non-Steam**. Choose a regular Gamepad layout
 
 ## Ride together
 
-On one machine, select **Screen → Side by side** or **Top & bottom**. Rider 1 starts the ride with A and Rider 2 joins with A on another controller. For two machines, update both copies and open **Ride with friend**. Share the eight-digit Internet code and compare the match number before accepting. See the [friend ride guide](FRIENDS.md) for details. In free ride, open **Pause** to change machines without leaving the world.
+On one machine, select **Screen → Side by side** or **Top & bottom**. Rider 1 starts the ride with A and Rider 2 joins with A on another controller. For multiple machines, update each copy and open **Play Online**. Select **Create ride** and share the four digits from your ride menu. Friends select **Join with code**. You can also create or browse public rides. See the [friend ride guide](FRIENDS.md) for details. In free ride, open **Pause** to change machines without leaving the world.
 
 ## Where the files go
 
