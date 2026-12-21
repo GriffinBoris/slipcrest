@@ -306,22 +306,32 @@ func _flow(slide: Slough, dt: float) -> bool:
 	if slide.age >= slide.duration:
 		return false
 	var pos := slide.position
+	var headroom := 0.
+	var entrain := 1.
 	if not slide.undercut:
 		var n := support(pos.x, pos.y)
 		var grade := Vector2(n.x, n.z) / n.y
-		var steepness := grade.length()
-		if steepness < .285:
-			return false
-		# The broader seed slope supplies energy, while an existing rut
-		# or raised bank can divert the flow along its local gradient.
-		var local := normal(pos.x, pos.y)
-		var fall := grade.lerp(Vector2(local.x, local.z) / local.y, .27)
-		slide.direction = slide.direction.lerp(fall.normalized(), .34).normalized()
+		# Project gravity onto the current flow. At a dune toe the grade can
+		# reverse. Keep the front moving forward until its momentum runs out.
+		var along := grade.dot(slide.direction)
+		if along > .03:
+			var local := normal(pos.x, pos.y)
+			var fall := grade.lerp(Vector2(local.x, local.z) / local.y, .27)
+			var turn := .34 * smoothstep(.03, .28, along)
+			slide.direction = slide.direction.lerp(fall.normalized(), turn).normalized()
+			along = grade.dot(slide.direction)
 		var mobility := strata(pos.x, pos.y)
 		var friction := .387 + .091 * (1. - mobility.x) + .21 * mobility.y
-		slide.speed = clampf(slide.speed + (steepness - friction) * 5.1 * dt, .0, 3.1)
+		# Loose grains picked up along a steep face dilute the momentum.
+		# On the flat only the moving layer travels, decelerating at mu*g.
+		entrain = smoothstep(.12, .42, along)
+		var accel := (along - friction) * lerpf(9.81, 5.1, entrain)
+		slide.speed = clampf(slide.speed + accel * dt, .0, 3.1)
 		if slide.speed < .24:
 			return false
+		# A moving lip can overrun small ridges, but cannot cross an obstacle
+		# taller than its remaining kinetic head. No mass lives in the front.
+		headroom = minf(.11, slide.speed * slide.speed / (2. * 9.81))
 		# Faster dry slides entrain grains on both margins of the fan.
 		slide.width = minf(1.54, slide.width + dt * slide.speed * (.064 + .16 * mobility.x))
 	var next := pos + slide.direction * slide.speed * dt
@@ -339,14 +349,34 @@ func _flow(slide: Slough, dt: float) -> bool:
 		if a == b:
 			continue
 		var source := pixel(a.x, a.y)
-		var drop := rock(a) + source - rock(b) - pixel(b.x, b.y)
-		var head := drop - .29 * PITCH * Vector2(a - b).length()
+		var level := rock(a) + source
+		var drop := level - rock(b) - pixel(b.x, b.y)
+		var room := headroom * smoothstep(.0, .007, source)
+		var span := Vector2(b - a)
+		var head := drop - .29 * PITCH * span.length() + room
 		if head <= .0005:
 			continue
+		# A fast front can travel up to five cells between visits. A narrow
+		# intervening bank still intercepts the flow, even with a low far side.
+		if span.length_squared() > 2.:
+			var samples := maxi(absi(a.x - b.x), absi(a.y - b.y))
+			var blocked := false
+			for j in range(1, samples):
+				var cell := a + Vector2i((span * (float(j) / samples)).round())
+				if rock(cell) + pixel(cell.x, cell.y) > level + room:
+					blocked = true
+					break
+			if blocked:
+				continue
 		var cover := 1. - smoothstep(.39, 1.1, absf(float(i) / half))
-		var skin := (.0085 if slide.undercut else .014) * slide.strength * fade * cover
-		skin *= (1. - _packed(a.x, a.y)) * (1. - .85 * _bond(a, source))
-		var amount := minf(maxf(0., source + skin), minf(.67 * head, .034 * fade * cover))
+		var mobile := (1. - _packed(a.x, a.y)) * (1. - .85 * _bond(a, source))
+		var skin := (.0085 if slide.undercut else .014 * entrain) * slide.strength * fade * cover
+		skin *= mobile
+		# Some grains fall out of the moving sheet at each step. A packed
+		# shoulder captures more than a loose bed. The remainder builds a
+		# terminal lobe as the leading edge slows or meets another ridge.
+		var supply := maxf(0., source + skin) * (.55 + .43 * mobile)
+		var amount := minf(supply, minf(.67 * head, .034 * fade * cover))
 		if slide.undercut:
 			# Sheared grains can slip down a pit wall below the old
 			# surface. Leave the packed floor alone.
@@ -354,6 +384,8 @@ func _flow(slide: Slough, dt: float) -> bool:
 		if amount > .00005:
 			add(a, -amount, 0., false)
 			add(b, amount, 0., false)
+			if amount > .018:
+				wake(b)
 			transferred += amount
 	slide.position = next
 	slide.transport = clampf(transferred / (.015 * (2 * half + 1)), 0., 1.)
@@ -777,9 +809,9 @@ func looseness(x: float, z: float) -> float:
 	return strata(x, z).x
 
 
-func normal(x: float, z: float) -> Vector3:
-	# Average across the contact patch for stability in narrow ruts.
-	var d := .255
+func normal(x: float, z: float, d := .255) -> Vector3:
+	# Tires average across the contact patch for stability in narrow ruts.
+	# Airborne impacts resolve the individual face of the rut instead.
 	return (
 		Vector3(height(x - d, z) - height(x + d, z), 2. * d, height(x, z - d) - height(x, z + d))
 		. normalized()
@@ -972,6 +1004,63 @@ func _splat(at: Vector2, amount: float):
 	add(i + Vector2i.ONE, amount * f.x * f.y)
 
 
+# Fast packets can cross several cells in one flight update. Near the bed,
+# bracket the first crossing along the segment, including a ridge with clear
+# air on the other side. Only the last substep needs linear interpolation.
+func _crossing(p: Vector3, q: Vector3, gap: float, run: float) -> float:
+	var clearance := maxf(0., p.y - height(p.x, p.z))
+	var steps := clampi(ceili(run / (1.25 * PITCH)), 1, 6)
+	for j in range(1, steps + 1):
+		var step_gap := gap
+		if j < steps:
+			var t := float(j) / steps
+			var point := p.lerp(q, t)
+			step_gap = point.y - height(point.x, point.z)
+		if step_gap <= .0:
+			return (j - 1 + clearance / maxf(.00001, clearance - step_gap)) / steps
+		clearance = step_gap
+	return -1.
+
+
+# The struck bed absorbs most of a packet's energy. A glancing blow still
+# rolls loose grains forward and scours the point of contact. Deposit the
+# scoured grains with the moving tail so the spray volume stays unchanged.
+func _impact(at: Vector2, amount: float, span: Vector2, motion: Vector2, dry: float):
+	var speed := motion.length()
+	var skid := dry * smoothstep(1.4, 6.7, speed)
+	var spread := not span.is_zero_approx()
+	if skid < .015:
+		if spread:
+			pour(at, amount * .42)
+			pour(at + span, amount * .29)
+			pour(at - span, amount * .29)
+		else:
+			pour(at, amount)
+		return
+	var cell := Vector2i(at.round())
+	var mobile := (1. - _packed(cell.x, cell.y)) * (1. - _bond(cell, pixel(cell.x, cell.y)))
+	var scour := minf(.013, amount * .32 * skid) * mobile
+	if scour > .0:
+		add(cell, -scour)
+	# Convert residual tangential speed to a stopping distance at the
+	# dynamic friction of loose sand. Damp clods arrest sooner.
+	var residual := speed * .19 * dry
+	var steps := minf(.32, residual * residual / (2. * 9.81 * .48)) / PITCH
+	var forward := motion / speed
+	var run := forward * steps
+	var wing := Vector2(-forward.y, forward.x)
+	if wing.dot(span) < .0:
+		wing = -wing
+	var across := span.lerp(wing * maxf(.81, absf(span.dot(wing))), skid)
+	var core := amount * (.42 if spread else 1.) * (1. - .66 * skid)
+	var tail := amount * .20 * skid
+	var side := (amount - core - tail) * .5
+	pour(at, core)
+	pour(at + run * .41 + across, side)
+	pour(at + run * .41 - across, side)
+	pour(at + run, tail + scour)
+
+
 # In-flight volume lands where its trajectory intersects the *current* bed,
 # including lips thrown up since launch. Stagger updates over four 120 Hz ticks.
 func fly():
@@ -987,24 +1076,26 @@ func fly():
 			var q := p + (v + .5 * dv) * t
 			packet.age += t
 			var gap := q.y - height(q.x, q.z)
-			if gap <= 0. or packet.age >= 2.:
-				# Resample the segment crossing so a fast grain does not skip
-				# a cell when it hits the uphill wall of a rut.
-				var headroom := maxf(0., p.y - height(p.x, p.z))
-				var fraction := headroom / maxf(.00001, headroom - gap)
-				var hit := p.lerp(q, clampf(fraction, 0., 1.))
-				# A rotating patch releases a fan of grains. Spread its landing
-				# across the direction of throw instead of stamping a single mound.
+			var run := Vector2(q.x - p.x, q.z - p.z).length()
+			var fraction := -1.
+			if gap <= .0 or (v.y < 1. and gap < run * .9):
+				fraction = _crossing(p, q, gap, run)
+			if fraction >= 0. or packet.age >= 2.:
+				if fraction < 0.:
+					fraction = 1.
+				var hit := p.lerp(q, fraction)
+				var incident := v + dv * fraction
 				var at := Vector2(hit.x, hit.z) / PITCH
 				var landed := packet.amount
+				var spread := packet.spread
 				var skipped := false
 				# A fast glancing impact skips some of the dry grains along
 				# the surface. Only the retained share can fly on. Wet clumps
 				# adhere and settle close to the point of impact.
-				if not packet.bounced and packet.age < 1.85 and v.length_squared() > 14.:
-					var n := normal(hit.x, hit.z)
-					var tangent := v.slide(n)
-					var approach := maxf(.0, -v.dot(n))
+				var n := normal(hit.x, hit.z, PITCH)
+				var tangent := incident.slide(n)
+				if not packet.bounced and packet.age < 1.85 and incident.length_squared() > 14.:
+					var approach := maxf(.0, -incident.dot(n))
 					var skip := .27 * smoothstep(1.8, 6.5, tangent.length()) * (1. - packet.moisture)
 					if skip > .02 and approach > .35:
 						skipped = true
@@ -1015,12 +1106,7 @@ func fly():
 						packet.velocity = tangent * .52 + n * minf(1.4, .25 + approach * .21)
 						packet.update = clock
 						packet.spread *= .46
-				if packet.spread.is_zero_approx():
-					pour(at, landed)
-				else:
-					pour(at, landed * .42)
-					pour(at + packet.spread, landed * .29)
-					pour(at - packet.spread, landed * .29)
+				_impact(at, landed, spread, Vector2(tangent.x, tangent.z), 1. - packet.moisture)
 				tossed -= landed
 				if skipped:
 					in_flight[alive] = packet
@@ -1072,6 +1158,14 @@ func settle(dt: float, budget := 88):
 	if in_flight.is_empty() and pending > 0:
 		budget += 64
 		wake_limit = maxf(wake_limit, .0025)
+	elif pending > budget:
+		# A spinning wheel revisits the same floor every tick. Give the
+		# collapsing lips one extra block of work while a pit is active,
+		# shared even when both riders are digging.
+		for front in slides:
+			if front.undercut:
+				budget += 64
+				break
 	var end := mini(queue.size(), cursor + budget)
 	while cursor < end:
 		var k := queue[cursor]
@@ -1106,7 +1200,10 @@ func settle(dt: float, budget := 88):
 			if excess < wake_limit:
 				continue
 			var strength := (1. - .32 * compact) * (1. - .49 * bond)
-			var flux := signf(diff) * (excess * .415 + .0007) * strength
+			# Limit the thickness crossing one edge on each visit. A deep
+			# undercut yields in stages instead of a single discontinuous jump
+			# when a delayed part of the relaxation queue reaches the wheel.
+			var flux := signf(diff) * minf(1.1 * dt, excess * .415 + .0007) * strength
 			add(k, -flux, 0., false)
 			add(n, flux, 0., false)
 			wake(k)
@@ -1195,6 +1292,16 @@ func imprint(
 	var soils := profile(pos.x, pos.z, _fresh(pos.x, pos.z))
 	var damp := 0.
 	var press := travel * minf(1.6, stress) * (.55 - .31 * scoop)
+	# On a sideslip the leading sidewall carries the pressure. On a spinning
+	# wheel the rising tread shears the trailing face of the hole. Resolve
+	# both forces into the swept patch, even when travel is across the axle.
+	var left := Vector2(forward.y, -forward.x)
+	var wall := left * signf(lateral_slip)
+	var engaged := slide * smoothstep(.08, .87, caught)
+	var force := wall * (.57 * engaged) - forward * (.29 * loaded * scoop * signf(shear))
+	var side_bias := force.dot(across) / rad
+	var nose_bias := force.dot(axis) / (patch + length * .5)
+	var skew := not force.is_zero_approx()
 	# Match the 27 staggered blocks, 13 scoops, 39 close blocks or three
 	# steering ribs on the meshes. Sub-cell blocks blend into a slick band.
 	var teeth: int = [27, 13, 39, 0][tread_type]
@@ -1217,6 +1324,9 @@ func imprint(
 				(1. - smoothstep(rad * .32, rad + .61, absf(side)))
 				* (1. - smoothstep(.0, patch, reach))
 			)
+			if skew:
+				var pressure := 1. + side * side_bias + (along - length * .5) * nose_bias
+				profile *= clampf(pressure, .31, 1.69)
 			var lug := 1.
 			if imprint_strength > .001:
 				var track := side / rad
@@ -1259,21 +1369,29 @@ func imprint(
 	# leaves the pit when the tread is spinning much faster than travel.
 	eject += (removed - eject) * loaded * (.39 + .2 * auger)
 	var berm := removed - eject
+	# The berm sides are relative to the *path*. Project lateral slip into
+	# that frame so backing up and sliding sideways load the correct bank.
 	balance = clampf(
-		.5 + .22 * balance / (removed * rad) + .29 * tanh(lateral_slip * .36), .09, .91
+		.5 + .22 * balance / (removed * rad) + .29 * tanh(lateral_slip * .36) * left.dot(across),
+		.09, .91
 	)
-	# Plow material into a traveling bank at the leading sidewall.
-	var shove := berm * minf(.37, .36 * caught) * transverse
+	var shove := berm * minf(.52, .36 * caught + .16 * engaged) * transverse * slide
 	if shove > .000001:
-		var wall := Vector2(forward.y, -forward.x) * signf(lateral_slip)
-		var ridge := b + wall * ((width * .5 + .087) / PITCH)
-		# Distribute the wedge over the loaded length of the sidewall.
-		# A fast skid should raise a rounded bank, not a single spike.
-		var samples := maxi(3, ceili(2. * rad))
+		# Sand rolls around the ends of the buried sidewall. Give the bow
+		# a parabolic pressure profile across the loaded chord. Normalise
+		# by the exact sum of the midpoint samples to preserve the cut.
+		var reach := maxf(rad, .5 * chord / PITCH)
+		var ridge := b + wall * (.5 * width / PITCH + 1.42)
+		var nose := wall * (1.34 * engaged) + axis * (.92 * transverse)
+		var samples := clampi(ceili(2. * reach), 3, 18)
+		var weight := .72 * engaged
+		var divisor := samples - weight * (samples * samples - 1.) / (3. * samples)
 		for i in samples:
-			var edge := ridge + forward * rad * (2. * (i + .5) / samples - 1.)
-			pour(edge, shove * .63 / samples)
-			pour(edge + wall * 1.37, shove * .37 / samples)
+			var u := 2. * (i + .5) / samples - 1.
+			var edge := ridge + forward * (reach * u) + nose * (1. - u * u)
+			var portion := shove * (1. - weight * u * u) / divisor
+			pour(edge, portion * .63)
+			pour(edge + wall * 1.37, portion * .37)
 		berm -= shove
 	var count := maxi(1, ceili(length))
 	for i in count:

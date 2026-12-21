@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs 25 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs 28 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.12.0
+## Reference checks for v0.13.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -17,7 +17,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs 25 headles
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |
 | `tests/sessions.gd` | 58 | Save migration, file damage, hot and archived patches, legacy terrain, moving fronts and wind round trip, controller ownership and both rescue roles |
 | `tests/power.gd` | 126 | Six stock and Race launches, manual clutch, rev protection and turbo response |
-| `tests/playground.gd` | 38 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
+| `tests/playground.gd` | 41 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
 | `tests/district.gd` | 45 | New locations, grading, light transitions, spinning tire collapse and jumping |
 | `tests/freeride.gd` | 77 | Rear balance, brake recovery, loop-outs, both signs of all three rotation axes in both modes, four scored landings on Wall Run |
 | `tests/traction.gd` | 67 | Throttle snap, clutch dump, soil response, tire choice, brake bias, moving and stationary burnouts and traction recovery |
@@ -31,12 +31,19 @@ Run `tools/check` on a clean checkout. It imports all resources, runs 25 headles
 | `tests/stance.gd` | 63 | Grip and boot contact, fixed limb lengths, jump posture, braking, landing, detached replay transforms, rider mesh dimensions, printed kit and independent wear |
 | `tests/hardware.gd` | 48 | Wheel and brake phase, joint travel, scale, coatings and material response on all six machines |
 | `tests/mx450.gd` | 36 | Wheel radii for each tire kit, steering and fork travel, shock mounts, paint reset, dust and lights |
+| `tests/avalanche.gd` | 42 | Bank pressure and direction, dry scour and damp impacts, thin-ridge collisions, runout, an opposing slope, conservation and restoration mid-slide |
+| `tests/sport_detail.gd` | 35 | Utility accessories, rail and sport quad trim, per-player paint, wheel dimensions and tire sets |
+| `tests/heavy_detail.gd` | 22 | Imported UTV and truck surfaces, printed panels, lighting, paint isolation and swept tire clearance |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 17.8 inches for the MX and 19.4 inches for the utility quad. The corresponding banks were 9.6 and 13.7 inches high. Each machine then drove out. A separate MX dig measured 21.6 inches at the rear contact after eight seconds and 35.0 inches after 24 seconds. Seven seconds of settling left a 25.0-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 17.8 inches for the MX and 18.7 inches for the utility quad. The corresponding banks were 9.7 and 13.5 inches high. Each machine then drove out. A separate MX dig measured 20.9 inches at the rear contact after eight seconds and 36.1 inches after 24 seconds. Seven seconds of settling left a 25.3-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+
+## Fleet comparison
+
+Run `tools/fleet-preview` after import. Each of six rides uses seed zero in Launch Valley at 120 simulation ticks per second. Each four-second sequence starts from rest. At frame 16 the rider holds both triggers and at frame 50 releases the brake. A short turn loads the sidewall. Front and rear three-quarter angles show the suspension and roost before the standard chase view takes over. The resulting 24-second, 30 fps film is `build/Fleet.mp4`. Repeat on another checkout with the same script. Match frame times and inputs because the altered sand can change the distance traveled.
 
 ## MX launch review
 
-Run `tools/mx-preview` after import to generate `build/MX-Launch.mp4` with FFmpeg and the game mixer. `tests/mx_launch.gd` holds both triggers, turns slightly, releases the brake, rides over the first lip and coasts into the landing. It records 240 frames at 30 fps. A side angle shows the rear wheel digging and a second angle shows the landing. The two other sections use the standard chase camera. In the reference run the rear rut reached 9.2 inches before release and the bike spent 0.81 seconds in the air.
+Run `tools/mx-preview` after import to generate `build/MX-Launch.mp4` with FFmpeg and the game mixer. `tests/mx_launch.gd` holds both triggers, turns slightly, releases the brake, rides over the first lip and coasts into the landing. It records 240 frames at 30 fps. A side angle shows the rear wheel digging and a second angle shows the landing. The two other sections use the standard chase camera. Check the logged depth, airtime, distance and crash count on each run.
 
 Use seed zero at Launch Valley in daylight. In a stopped burnout, the jet must start at the loaded rear tire and the front should stay quiet. Release the brake, ride the first lip and use Replay / Photo. Scrub through the same instant twice and verify the same spray appears at the same position. Check both split layouts, pause, rewind and return to live play. On a second pass inspect the banks left by the first rider. The spray is recorded at up to 30 Hz. The track bed and weather stay at the paused instant.
 
@@ -56,7 +63,7 @@ Run `tools/handling` after `tools/check` to record the in-game examples to `buil
 
 ## Check lighting and deformation on the GPU
 
-Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. Six checks verify the sand scans, foliage texture bindings, wind and per-view origin after moving one rider. The other 20 checks read back elevation, packing and buried floor data from both views, including a seam and a full rolling-window wrap. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
+Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. Twenty-six checks verify the sand scans, wind field, inner spacing, contact positions, gravel and foliage bindings and per-view origin after moving one rider. The other 20 checks read back elevation, packing and buried floor data from both views, including a seam and a full rolling-window wrap. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
 
 ## Review the rendered game
 
@@ -105,6 +112,6 @@ The standing half-mile event uses firmer ground and measures instantaneous speed
 
 ## Dune Playground video
 
-Run `tools/playground` for a 30 fps recording of the workshop, a head-to-head climb, a replay, a sunset freestyle run and a night drive. The shorter `build/Slipcrest-060.mp4` shows three normal-speed excerpts. Run `tools/godot --audio-driver Dummy --fixed-fps 30 -s tests/replay.gd` after that for 13 additional rendering checks including the recorded ghost, restored spray on repeated seeks, a saved photo and split view restoration. Check both logs for renderer errors even if the assertions pass.
+Run `tools/playground` for a 30 fps recording of the workshop, a head-to-head climb, a replay, a sunset freestyle run and a night drive. The shorter `build/Slipcrest-060.mp4` shows three normal-speed excerpts. Run `tools/godot --audio-driver Dummy --fixed-fps 30 -s tests/replay.gd` after that for 15 additional rendering checks including tire shadows, the recorded ghost, restored spray on repeated seeks, a saved photo and split view restoration. Check both logs for renderer errors even if the assertions pass.
 
 For a motion comparison, run `tests/ride.gd` under Movie Maker at 30 fps on both builds. The same Launch Valley inputs load the rear tire, accelerate toward the lip, relax the suspension during flight, compress it on touchdown and hand the camera back to chase view. Compare the first nine seconds at matching timestamps. Faster machines reach each phase earlier. With the same inputs the first MX flight increased from 1.32 to 1.60 seconds. Both captures kept grip and peg errors below 0.000001 m.

@@ -431,6 +431,7 @@ func showcase():
 	if views.is_empty():
 		return
 	fields[0].sync(riders[0].p)
+	fields[0].contact(rigs)
 	cameras[0].cull_mask = 1 | 2 | 8 | 16
 	orbit_menu()
 
@@ -1178,6 +1179,9 @@ func update_scene(dt: float):
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
 		var partner = riders[1 - i] if training or tow.attached else null
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
+	# Update only after both front ends and wheel carriers have moved.
+	for i in active:
+		fields[i].contact(rigs)
 	sand.dirty.clear()
 	replay.record(self)
 

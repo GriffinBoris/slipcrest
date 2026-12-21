@@ -69,10 +69,11 @@ func capture():
 	game = load("res://src/main.tscn").instantiate()
 	game.demo = true
 	root.add_child(game)
-	# Use the left starting line at Star Pass for a broadside drift.
-	game.layout = 1
-	game.selection = [0, 3]
-	game.site = 5
+	# A standing launch over the brink at High Divide. Use the actual
+	# steering, suspension, disturbed bed and airborne sand in each card.
+	game.layout = 0
+	game.selection = [4, 5]
+	game.site = 4
 	game.sand.reseed(0)
 	game.weather = 0
 	game.launch()
@@ -91,23 +92,21 @@ func capture():
 	overlay = UI.new()
 	canvas.add_child(overlay)
 	overlay.draw.connect(title)
-	game.rigs[1].visible = false
-	game.plumes[1].visible = false
-	for i in 404:
-		var sliding := i >= 295
-		var steer := -1. if sliding else 0.
-		game.advance(1. / 120., [[1., 0., steer, 0., 0., sliding], [0., 0., 0., 0., 0., false]])
+	for i in 196:
+		var brake := 1. if i < 144 else 0.
+		var gas := 1. if i >= 52 else 0.
+		game.advance(1. / 120., [[gas, brake, 0., 0., 0., false]])
 		if i % 4 == 3:
 			game.update_scene(1. / 30.)
 	var p: Vector3 = game.riders[0].p
 	await snap(
-		"hero", Vector2i(1920, 620), p + Vector3.UP * .19, Vector3(4.15, .20, -2.55), 29., .335
+		"hero", Vector2i(1920, 620), p + Vector3.UP * .11, Vector3(5.86, .41, -2.85), 31., .27
 	)
 	await snap(
-		"landscape", Vector2i(920, 430), p + Vector3.UP * .16, Vector3(4.1, .22, -2.1), 31., .229
+		"landscape", Vector2i(920, 430), p + Vector3.UP * .07, Vector3(6.22, .51, -3.36), 32., .214
 	)
 	await snap(
-		"portrait", Vector2i(600, 900), p + Vector3.UP * .48, Vector3(4.91, .19, -2.38), 39.
+		"portrait", Vector2i(600, 900), p + Vector3.UP * .87, Vector3(4.22, .41, 6.61), 47.
 	)
 	await snap("logo", Vector2i(1024, 340), p, Vector3(2., 0., 2.), 36.)
 	for motor in game.motors:

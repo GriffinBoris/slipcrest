@@ -1,6 +1,7 @@
 extends MeshInstance3D
 const Sand = preload("res://src/sand.gd")
 const GRID := 144
+const NEAR_GRID := 192
 # A rolling array keeps the actual cut and compaction channels in sync.
 # The extra sample on two edges lets hardware bilinear filtering span seams.
 const W := 24
@@ -11,6 +12,7 @@ var revision := -1
 var material: ShaderMaterial
 var drift := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
+var gravel := ShaderMaterial.new()
 var cuts := Texture2DArray.new()
 var density := Texture2DArray.new()
 var substrate := Texture2DArray.new()
@@ -23,29 +25,33 @@ var occupied := {}
 var origin := Vector2i(10000000, 10000000)
 
 
-# Each annulus has the same vertex count. Edge vertices morph onto the next ring.
+# The 3.75 m centre covers the axles of the long-wheelbase truck at rest.
+# At half cell spacing, bilinear interpolation can describe individual rut
+# walls between the stored samples. The volume and contact grid are unchanged.
 static func clipmap() -> ArrayMesh:
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
-	var half := GRID / 2
-	for level in 12:
+	for level in range(-1, 12):
+		var width := NEAR_GRID if level == -1 else GRID
+		var half := width / 2
+		var hole := NEAR_GRID / 4 if level == 0 else GRID / 4
 		var start := p.size()
-		var s := Sand.PITCH * (1 << level)
+		var s := Sand.PITCH * .5 * (1 << (level + 1))
 		for iz in range(-half, half + 1):
 			for ix in range(-half, half + 1):
 				p.append(Vector3(ix * s, s, iz * s))
 				if ix == half or iz == half:
 					continue
 				if (
-					level > 0
-					and ix >= -half / 2
-					and ix < half / 2
-					and iz >= -half / 2
-					and iz < half / 2
+					level >= 0
+					and ix >= -hole
+					and ix < hole
+					and iz >= -hole
+					and iz < hole
 				):
 					continue
-				var a := start + (iz + half) * (GRID + 1) + ix + half
-				var b := a + GRID + 1
+				var a := start + (iz + half) * (width + 1) + ix + half
+				var b := a + width + 1
 				idx.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -75,6 +81,7 @@ func setup(world: Sand, layer: int) -> void:
 	custom_aabb = AABB(Vector3(-6000, -160, -6000), Vector3(12000, 580, 12000))
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/sand.gdshader")
+	material.set_shader_parameter("wind_forms", preload("res://assets/sand/ripples.png"))
 	material.set_shader_parameter("mineral_grains", preload("res://assets/sand/grain.jpg"))
 	material.set_shader_parameter("mineral_relief", preload("res://assets/sand/minerals.jpg"))
 	# Two populations of world-anchored wisps, each with a 21x21 window.
@@ -95,6 +102,7 @@ func setup(world: Sand, layer: int) -> void:
 	dust.material_override = drift
 	add_child(dust)
 	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, grass))
+	add_child(preload("res://src/gravel.gd").scatter(layer, custom_aabb, gravel))
 	bind_surface("height_tex", model.texture())
 	bind_surface("horizon_tex", model.shadow_texture())
 	bind_surface("twilight_tex", model.twilight_texture())
@@ -118,10 +126,35 @@ func setup(world: Sand, layer: int) -> void:
 	material_override = material
 
 
+# Sky occlusion under a body and its tires. Use the displayed axles, including
+# steering and suspension history during replay. The world-space samples are
+# identical for both players and are never fed back to the terrain solver.
+func contact(rigs: Array) -> void:
+	var anchors := PackedVector4Array()
+	anchors.resize(12)
+	var count := 0
+	for rig in rigs:
+		if not rig.visible:
+			continue
+		var m = rig.vehicle
+		var i := 6 * count
+		var p: Vector3 = rig.global_position
+		var axis: Vector3 = rig.global_basis.z
+		anchors[i] = Vector4(p.x, p.y, p.z, m.body_radius)
+		anchors[i + 1] = Vector4(axis.x, axis.z, m.wheelbase * .71, m.com)
+		for k in m.wheels.size():
+			var hub: Vector3 = rig.tires[k][0].global_position
+			anchors[i + 2 + k] = Vector4(hub.x, hub.y, hub.z, m.wheels[k].radius)
+		count += 1
+	material.set_shader_parameter("footprints", anchors)
+	material.set_shader_parameter("vehicles", count)
+
+
 func bind_surface(key: StringName, value: Variant):
 	material.set_shader_parameter(key, value)
 	drift.set_shader_parameter(key, value)
 	grass.set_shader_parameter(key, value)
+	gravel.set_shader_parameter(key, value)
 
 
 func atmosphere(index: int):

@@ -63,5 +63,11 @@ run hardware --script tests/hardware.gd
 grep 'Hardware: .*0 failures' build/hardware.log
 run mx450 --script tests/mx450.gd
 grep 'MX 450: .*0 failures' build/mx450.log
+run avalanche --script tests/avalanche.gd
+grep 'Avalanche: .*0 failures' build/avalanche.log
+run sport_detail --script tests/sport_detail.gd
+grep 'Sport detail: .*0 failures' build/sport_detail.log
+run heavy_detail --script tests/heavy_detail.gd
+grep 'Heavy detail: .*0 failures' build/heavy_detail.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

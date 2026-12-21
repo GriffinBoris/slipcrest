@@ -33,6 +33,24 @@ func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 
 
 func check_art(field: Field):
+	var wind: Texture2D = field.material.get_shader_parameter("wind_forms")
+	checks += 1
+	if not wind or wind.get_width() != 1024 or wind.get_height() != 1024:
+		failures += 1
+		printerr("FAIL wind bed missing")
+	checks += 1
+	if (
+		field.gravel.get_shader_parameter("cuts") != field.cuts
+		or field.gravel.get_shader_parameter("density_grid") != field.density
+		or field.gravel.get_shader_parameter("patch_center") != Vector2(field.position.x, field.position.z)
+	):
+		failures += 1
+		printerr("FAIL moving stones read a stale region")
+	checks += 1
+	var points: PackedVector3Array = field.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if not is_equal_approx(points[1].x - points[0].x, Field.Sand.PITCH * .5):
+		failures += 1
+		printerr("FAIL inner terrain spacing")
 	var fine: Texture2D = field.material.get_shader_parameter("mineral_relief")
 	var loose: Texture2D = field.material.get_shader_parameter("mineral_grains")
 	checks += 1
@@ -64,6 +82,23 @@ func run():
 	g.layout = 1
 	g.launch()
 	g.set_process(false)
+	# The positions sent to both views are the actual rendered tire hubs.
+	var original: PackedVector4Array = g.fields[0].material.get_shader_parameter("footprints")
+	for field in g.fields:
+		var packet: PackedVector4Array = field.material.get_shader_parameter("footprints")
+		checks += 1
+		if packet != original or packet.size() != 12 or field.material.get_shader_parameter("vehicles") != 2:
+			failures += 1
+			printerr("FAIL split contact shading")
+		for i in g.rigs.size():
+			var rig = g.rigs[i]
+			for k in rig.tires.size():
+				checks += 1
+				var axle: Vector3 = rig.tires[k][0].global_position
+				var expected := Vector4(axle.x, axle.y, axle.z, rig.vehicle.wheels[k].radius)
+				if not packet[i * 6 + 2 + k].is_equal_approx(expected):
+					failures += 1
+					printerr("FAIL shadow detached from hub")
 	var s = g.sand
 	s.add(Vector2i.ZERO, -.017, .67, false)
 	s.add(Vector2i(0, 26), -.185, .73, false)

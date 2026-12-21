@@ -45,16 +45,16 @@ func _ready() -> void:
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color("96bcf3")
+	env.ambient_light_color = Color("90b8ef")
 	env.ambient_light_sky_contribution = .335
-	env.ambient_light_energy = .467
+	env.ambient_light_energy = .409
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	# Leave room for sand glare and polished metal without clipping gear.
-	env.tonemap_exposure = 1.165
-	env.tonemap_agx_contrast = 1.37
+	env.tonemap_exposure = 1.04
+	env.tonemap_agx_contrast = 1.49
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.127
+	env.adjustment_saturation = 1.044
 	env.fog_enabled = true
 	env.fog_density = .00068
 	env.fog_light_color = Color("c7c4ca")
@@ -66,26 +66,26 @@ func _ready() -> void:
 	env.ssao_power = 1.82
 	env.ssao_intensity = 2.02
 	env.glow_enabled = true
-	env.glow_intensity = .23
+	env.glow_intensity = .156
 	env.glow_bloom = .003
 	we.environment = env
 	add_child(we)
 	add_child(key)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://src/camp.gd").new())
-	key.light_color = Color("ffecd6")
-	key.light_energy = 2.85
+	key.light_color = Color("fff0df")
+	key.light_energy = 3.06
 	key.shadow_enabled = true
 	# Distant dunes already have the sun horizon. Concentrate the four
 	# shadow cascades near the tires to avoid streaks on grazing slopes.
 	key.shadow_bias = .10
-	key.shadow_normal_bias = 1.55
+	key.shadow_normal_bias = 1.13
 	key.directional_shadow_max_distance = 90.
 	key.directional_shadow_split_1 = .056
 	key.directional_shadow_split_2 = .148
 	key.directional_shadow_split_3 = .394
 	key.directional_shadow_blend_splits = true
-	key.shadow_blur = 1.72
+	key.shadow_blur = 1.41
 	key.look_at(-Vector3(1., .608, 1.), Vector3.UP)
 
 
@@ -96,10 +96,10 @@ func quality(high: bool) -> void:
 
 
 # Fixed presets use baked horizons. The day cycle traces its own sun path.
-const SUN := ["ffecd6", "ffad72", "99bdff", "ffcb86"]
-const ENERGY := [2.85, 2.06, .40, 1.22]
-const FILL := ["96bcf3", "c3a7c3", "8daaff", "edb584"]
-const AMBIENT := [.467, .39, .122, .57]
+const SUN := ["fff0df", "ffad72", "99bdff", "ffcb86"]
+const ENERGY := [3.06, 2.06, .40, 1.22]
+const FILL := ["90b8ef", "c3a7c3", "8daaff", "edb584"]
+const AMBIENT := [.409, .39, .122, .57]
 const HAZE := ["c7c4ca", "f29074", "778dc5", "efac6c"]
 const DENSITY := [.00068, .00081, .00061, .0137]
 const HAZE_ENERGY := [.545, .542, .104, .664]

@@ -133,6 +133,13 @@ static func record_key(mode: int) -> String:
 	return str(mode) + ("-r2" if mode in [SPRINT, CLIMB, CUSTOM] else "")
 
 
+# ConfigFile serializes decimal seconds. An accumulated 120 Hz clock can
+# change by one floating-point step on reload, making an identical run win
+# a new ghost. Give stored records and old bests the same microsecond clock.
+static func record_seconds(seconds: float) -> float:
+	return roundf(seconds * 1_000_000.) / 1_000_000.
+
+
 func prepare(mode: int, pos: Vector2, yaw: float, world, count: int):
 	stop()
 	race_seed = world.world_seed
@@ -424,8 +431,9 @@ func tick(dt: float, riders: Array, world, profile: String) -> bool:
 							r.trap = Vector2(m.v.x, m.v.z).length() * 2.2369363
 							limit = clock + 12. if limit == 0. else minf(limit, clock + 12.)
 							var best: float = records.get(record_id, INF)
-							if not r.invalid and clock < best:
-								records[record_id] = clock
+							var time := record_seconds(clock)
+							if not r.invalid and time < record_seconds(best):
+								records[record_id] = time
 								fresh_best = true
 								if profile and clock < LIMIT:
 									var path := ghost_path(profile)

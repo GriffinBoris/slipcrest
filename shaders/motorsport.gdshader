@@ -9,6 +9,10 @@ uniform float gloss;
 uniform float lamp;
 uniform bool tire;
 uniform bool paint;
+// Linear coverage of body enamel, ivory lettering and vermilion accents.
+// Exposed black vinyl is the remainder of the three coverage channels.
+uniform bool printed;
+uniform sampler2D ink : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool rubber;
 uniform bool relief;
 uniform bool fabric;
@@ -78,6 +82,11 @@ void fragment(){
     float mill=clamp((texture(grit,lathe).g-.118)*22.,-.87,.87);
     float polish=metal*(1.-dust);
     vec3 base=finish.rgb;
+    if(printed){
+        vec3 layer=texture(ink,UV).rgb;
+        base=vec3(.008,.013,.019)*max(0.,1.-dot(layer,vec3(1.))) +
+             layer.r*finish.rgb+layer.g*vec3(.927,.906,.848)+layer.b*vec3(.976,.148,.018);
+    }
     float rough=1.-gloss;
     if(paint){
         float nick=smoothstep(.173,.219,broad+.016*fleck)*scuff;

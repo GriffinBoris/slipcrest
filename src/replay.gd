@@ -142,6 +142,7 @@ func close(game):
 		spray_frame = -1
 		game.tow.visible = game.tow.attached
 		game.fields[0].sync(game.riders[0].p)
+		game.fields[0].contact(game.rigs)
 		game.resize()
 	game.mode = game.Mode.PAUSE
 	game.status_time = 0.
@@ -226,6 +227,7 @@ func update(game, dt: float):
 	var body: Node3D = nodes[index[focus]]
 	var center := body.position + Vector3.UP * .22
 	game.fields[0].sync(center)
+	game.fields[0].contact(game.rigs)
 	yaw += orbit.x * dt * 2.
 	elevation = clampf(elevation + orbit.y * dt, -.21, 1.45)
 	radius = clampf(radius * exp(zoom * dt * 1.26), 1.6, 32.)

@@ -1,6 +1,6 @@
 # Slipcrest
 
-![Slipcrest MX 450 sliding at Star Pass](art/landscape.png)
+![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
 Find a ridge, lay down a line, then cross the same ruts with another rider. Thirteen drop zones take you across the original 104-square-mile sand sea and a new riding district. Choose Solo, Side by side or Top & bottom. Each player can tune a different machine or race on the same model.
 
@@ -21,6 +21,16 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 - **SteamOS / Linux x86-64** — Extract the archive. Run `./play.sh` for fullscreen or `./Slipcrest.x86_64` for a window. The game needs Vulkan. Add the executable as a non-Steam game with launch option `--fullscreen` and choose a standard Gamepad layout for each controller in Steam Input. The build runs natively on Linux. The `art` folder contains a portrait grid, landscape grid, hero, logo and mark.
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
+
+## Sand and the fleet in 0.13.0
+
+Try **Turbo UTV → High Divide → Daylight**. Hold **LT + RT** briefly at the crest, release LT, then turn as you accelerate downhill. Open **Pause → Replay / Photo** to see the tires load the outside wall of the rut. Let the machine stop on a slope and watch sand settle at the bottom.
+
+- The Turbo UTV and Trophy Truck have new cockpits, formed body panels, lights, wheel housings and race graphics. Look under the fenders in **Workshop → Walk around**.
+- The Sand Rail 1600 has new panels, side nets, plumbing and an intake. The Dune Twin 350 has reshaped wings, controls, exhaust and a new saddle. The ATV 700 keeps its utility chassis and gains a winch, guards, lamps and a new cargo kit. All five share redesigned beadlocks and tread blocks.
+- A sliding tire pushes a curved bank. Spin the tire in place and it cuts into the back of the hole. A fast stream of dry grains can scour a bank and carry loose sand past it. Damp clumps stay closer together. A slide can continue onto flat ground or stop against a second ridge.
+- Small wind ripples flatten under tire pressure. Fresh shoulders show fractured edges, sheltered ground shows grit and the tires shade the sand directly under them. Close and distant views use different levels of detail.
+- Existing rides, tracks, tunes and controller settings carry over. Both players use the same changing terrain.
 
 ## MX 450 in 0.12.0
 

@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vehicle_mesh import (V, bpy, sin, cos, pi, tau, rot, tube, box, pipe, shell, solid,
                           section, ring_x, ring_z, finish, beam, muffler)
 
+from sport_trim import utility, beadlock, lugs, rail_trim, twin_trim, twin_controls
+
 # Semi-slick carcass with moulded shoulders, raised reinforcing rings and sidewall marks.
 def carcass(bead,name):
     shape=[(0,.923),(.25,.914),(.36,.89),(.438,.832),(.482,.768),(.492,.699),
@@ -41,52 +43,12 @@ def carcass(bead,name):
                     box(m@V((s*.491,.76,0)),(.014,.066-.011*j,.019),'rubber',m@rot(.245*h))
     finish(name,ao=.4)
 
-def rim(mx):
-    r = .605 if mx else .433
-    w = .374
-    ring_x([(-w,r),(w,r),(w,r-.028),(-w,r-.028)],'wire')
-    tube((-.34,0,0),(.34,0,0),.125 if mx else .164,'wire',24)
-    for s in [-1,1]:
-        ring_x([(x*s,r+dr) for x,dr in [(.36,.027),(.414,.023),(.416,-.011),(.361,-.023)]],'gold')
-        tube((s*.339,0,0),(s*.424,0,0),.083 if mx else .096,'alloy',12)
-        tube((s*.42,0,0),(s*.439,0,0),.055,'rib',8)
-        if mx:
-            for k in range(18):
-                a=tau*k/18
-                tube(rot(a)@V((.22*s,.107,0)),rot(a+.49*(-1)**k+.079*s)@V((.06*s,.597,0)),.008,'alloy',6)
-        else:
-            ring_x([(x*s,r+dr) for x,dr in [(.405,.063),(.428,.058),(.428,-.014),(.404,-.02)]],'gold')
-            for k in range(8):
-                a=tau*k/8
-                for d in [-1,1]:
-                    tube(rot(a)@V((s*.305,.128,.025*d)),
-                         rot(a+.136*d)@V((s*.373,.417,.03*d)),(.046,.029),'wire',8)
-                tube(rot(a)@V((s*.326,.123,0)),rot(a)@V((s*.364,.123,0)),.021,'alloy',6)
-        for k in range(20):
-            m=rot(tau*k/20)
-            tube(m@V((s*.406,r+.014,0)),m@V((s*.445,r+.014,0)),.013,'alloy',6)
-    # Brake rotor, clocked ventilation holes, fastener caps.
-    ring_x([(-.22,.245),(-.185,.245),(-.185,.122),(-.22,.122)],'alloy',32)
-    for k in range(19):
-        m=rot(tau*k/19)
-        tube(m@V((-.225,.213,0)),m@V((-.18,.213,0)),.014,'rib',6)
-    finish('EnduroHub' if mx else 'BeadHub',ao=.32)
-
-for mx in [True,False]:
-    carcass(.605 if mx else .433,'Enduro' if mx else 'Balloon')
-    rim(mx)
-
-# Tread modules share the same pitch circle. No part extends beyond the solver's tire radius.
-for t,n in [('Trail',27),('Hardpack',39)]:
-    hard=t=='Hardpack'
-    for i in range(n):
-        for s in [-1,1]:
-            m=rot(tau*(i+.21*s)/n)
-            for j,(x,y) in enumerate([(.103,.943),(.277,.927),(.406,.865)]):
-                if not hard and j==1 and i%2==0:continue
-                axis=m@rot((-.19 if j==0 else .36)*s,'Y')@rot(-.55*s if j==2 else -.075*s,'Z')
-                box(m@V((s*x,y,.034*j)),(.152 if hard else .163,.085 if hard else .102,.073 if hard else .098),'rubber',axis)
-    finish(t,.009,ao=.22)
+# The MX now carries its own laced wheels and tire options. Only the
+# rib and paddle profiles are shared between motorcycles and quads.
+carcass(.433,'Balloon')
+beadlock()
+lugs(False)
+lugs(True)
 # Swept blades on driven tires. Steering ribs on front tires.
 for i in range(13):
     m=rot(tau*i/13)
@@ -121,13 +83,6 @@ finish('Link',ao=.1)
 # The welded long-travel rail is built around the hip point (0,.625,-.145).
 # Its wishbones and shocks are attached to the actual moving wheel hubs by the rig.
 sides=(-1,1)
-def number(f,ink):
-    for pts in [
-        [(-.92,.58),(-.57,.93),(-.25,.93),(-.46,-.9),(-.87,-.9),(-.7,.407),(-.94,.215)],
-        [(-.046,.93),(.962,.93),(.914,.558),(.336,-.9),(-.122,-.9),(.472,.494),(-.094,.494)]
-    ]:
-        solid([f(x,y) for x,y in pts],(.0014 if f(0,0)[0]>0 else -.0014,0,0),ink)
-
 section([(-1.42,.432,.296,.044,0),(-.766,.426,.346,.093,0),
          (.21,.404,.375,.113,0),(.83,.431,.295,.118,0),
          (1.31,.433,.234,.055,0)],'rib')
@@ -149,22 +104,6 @@ for s in sides:
     arc([(.399,.36,-.343),(.397,.821,.408)],.019,'wire')
     arc([(.38,1.014,.592),(.319,.809,1.131),(.251,.614,1.376)],.019)
     arc([(.258,.407,1.248),(.323,.807,1.172),(.34,.423,.899)],.019,'wire')
-    # Notched side panels and painted cut-outs.
-    def side_panel(x,pts,mat):
-        solid([p(x,y,z) for y,z in pts],(-.005*s,0,0),mat)
-    side_panel(.414,[(.376,-.373),(.373,.58),(.694,.686),(.797,.293),(.827,-.409)],'rib')
-    side_panel(.422,[(.71,-.357),(.773,.363),(.716,.587),(.552,.2),(.398,-.326)],'amber')
-    side_panel(.425,[(.689,-.363),(.732,.262),(.685,.27),(.556,-.321)],'cowl')
-    for k in range(4):
-        offset=k*.072
-        side_panel(.427,[(.435,.08+offset),(.697,.311+offset),
-                         (.674,.341+offset),(.435,.104+offset)],'wire')
-    for y,z in [(.41,-.306),(.407,.51),(.749,.313),(.748,-.35)]:
-        tube(p(.414,y,z),p(.437,y,z),.011,'alloy',6)
-    # Number board at the cage, not over the driver's field of vision.
-    side_panel(.38,[(1.236,-.408),(1.014,-.394),(.999,-.813),(1.229,-.649)],'cowl')
-    number(lambda x,y:p(.384,1.118+.102*y,-.557-.094*x*s),'rib')
-    arc([(.335,1.115,-.437),(.381,1.115,-.437)],.018,'alloy')
     # Mirrors, retractable restraints and a formed bucket seat.
     arc([(.363,1.147,.525),(.474,1.178,.456)],.012,'wire')
     box(p(.49,1.18,.453),(.133,.082,.046),'rib',rot(s*.265,'Y'))
@@ -212,14 +151,6 @@ pipe([(-.282,.48,1.332),(-.472,.517,1.479),(.472,.517,1.479),(.282,.48,1.332)],.
 # Scalloped bonnet, center stripe and adjustable roof shade.
 section([(.514,.817,.353,.119,0),(.734,.791,.361,.097,0),(1.12,.728,.264,.079,0),
          (1.308,.677,.219,.058,0),(1.386,.599,.201,.031,0)],'amber',.382)
-section([(.516,.935,.172,.01,0),(.74,.885,.158,.012,0),(1.119,.807,.098,.012,0),
-         (1.308,.739,.055,.008,0)],'rib')
-for k in range(5):
-    box((0,.89-k*.009,.758+.046*k),(.23-.011*k,.023,.026),'wire',rot(.18))
-box((0,1.636,-.063),(.716,.021,.535),'rib',rot(.041))
-for s in sides:
-    box((s*.262,1.648,-.063),(.115,.008,.49),'amber',rot(.041))
-    box((s*.177,1.648,-.063),(.022,.009,.491),'cowl',rot(.041))
 box((0,1.607,.244),(.663,.077,.077),'rib')
 for k in range(13):
     beam((k-6)*.047,1.608,.262,.022)
@@ -263,29 +194,12 @@ section([(-.679,.608,.146,.05,0),(-.166,.5,.183,.14,0),(.26,.463,.166,.179,0),
          (.551,.489,.108,.103,0)],'wire')
 section([(-.765,.795,.115,.041,0),(-.616,.804,.154,.062,0),(-.377,.756,.164,.061,0),
          (-.132,.71,.129,.058,0),(.109,.789,.086,.075,0)],'woven')
-for k in range(11):
-    z=-.66+k*.029
-    box((0,.868-k*.006,z),(.271,.012,.016),'rib',rot(.202))
 section([(-.071,.708,.142,.039,0),(.085,.773,.179,.105,0),(.265,.746,.19,.101,0),
          (.498,.718,.143,.086,0),(.777,.643,.082,.046,0)],'lagoon')
 tube((0,.856,.129),(0,.892,.129),.058,'rib',26)
 tube((0,.89,.129),(0,.897,.129),.041,'alloy',16)
 for s in sides:
     def p(x,y,z):return (s*x,y,z)
-    # Wide swept fenders with pinstripe and cast-in lower lips. Raised top ridges
-    # catch the sun and stay well above the full-bump tire envelope.
-    front=[(.096,.394,.15,.168,.025),(.234,.567,.164,.238,.035),(.482,.731,.177,.344,.049),
-           (.701,.761,.205,.39,.039),(.869,.716,.189,.366,.03),(.932,.681,.155,.362,.016)]
-    rear=[(-.947,.675,.186,.357,.025),(-.898,.742,.195,.376,.045),(-.731,.797,.207,.388,.057),
-          (-.561,.777,.199,.39,.053),(-.338,.686,.166,.369,.046),(-.231,.478,.104,.343,.031),
-          (-.19,.288,.069,.344,.02)]
-    for profile in [front,rear]:
-        section([(z,y,w,h,s*x) for z,y,w,x,h in profile],'cowl',.473)
-        section([(z,y-.026,w+.003,h*.82,s*x) for z,y,w,x,h in profile],'ink',.474)
-        section([(z,y+h*.966,w*.318,.008,s*(x+.18*w)) for z,y,w,x,h in profile],'lagoon',.4)
-        section([(z,y+h*.84,w*.086,.005,s*(x+.625*w)) for z,y,w,x,h in profile],'cherry',.4)
-        for z,y,w,x,h in profile[1:4]:
-            tube(p(x-w*.4,y+h*.85,z),p(x-w*.4,y+h*1.13,z),.008,'alloy',6)
     # Number boards and lower shrouds.
     def panel(x,yz,d,mat):
         solid([p(x,y,z) for y,z in yz],p(-d,0,0),mat)
@@ -295,8 +209,6 @@ for s in sides:
         panel(.211,[(.542+.036*k,.299),(.563+.036*k,.293),(.613+.036*k,.179),
                     (.591+.036*k,.188)],.006,'ink')
     panel(.217,[(.723,-.138),(.759,-.382),(.665,-.519),(.5,-.209)],.052,'ink')
-    panel(.221,[(.7,-.188),(.736,-.367),(.666,-.47),(.539,-.238)],.008,'cowl')
-    number(lambda x,y:p(.226,.644+y*.06,-.293-.062*x*s),'ink')
     # Racing nerf bars with a crossed-web footbed and serrated peg.
     pipe([p(.167,.22,-.212),p(.404,.22,-.235),p(.461,.22,-.18),p(.467,.22,.214),
           p(.239,.22,.354),p(.162,.22,.306)],.014,'alloy')
@@ -364,6 +276,7 @@ for s in sides:
 tube((-.106,.993,.294),(.106,.993,.294),.042,'ink',20)
 for k in [-1,1]:
     tube((.081*k,.993,.294),(.091*k,.993,.294),.044,'cherry',16)
+twin_controls()
 finish('TwinBars',.0015,(0,.938,.292))
 
 # Crossmembers, bearing carriers and bodywork. The inner pivots match the
@@ -438,10 +351,6 @@ for k in range(7):
     box((0,.491+.017*k,1.425),(.218,.008,.021),'rib',rot(.163))
 for k in range(4):
     box((0,.633+k*.036,-1.324),(.19,.017,.016),'wire')
-box((0,.393,-1.511),(.234,.097,.018),'wire')
-box((0,.392,-1.524),(.212,.083,.019),'amber')
-for k in range(7):
-    box((-.083+.027*k,.392,-1.535),(.018,.047,.006),'rib',rot(.15,'Z'))
 for s in sides:
     tube((s*.294,.422,-1.44),(s*.297,.678,-1.302),.017,'wire')
     # Recessed headlight shrouds with small protective crossbars.
@@ -461,7 +370,7 @@ tube(bottle(1),bottle(1.085),(.043,.024),'alloy',18)
 tube(bottle(1.085),bottle(1.132),.019,'rib')
 box((.403,1.033,-.502),(.08,.013,.034),'cherry')
 box((.428,.849,-.589),(.008,.074,.053),'cowl',rot(.41))
-finish('RailCarrier',.0012)
+rail_trim()
 subframe(False)
 for s in sides:
     # Twin fender support stays. A pair of lamp guards tie the grille to the tank.
@@ -480,15 +389,11 @@ for s in sides:
     pipe([(s*.148,.669,-.896),(s*.149,.575,-.781),(s*.086,.53,-.601)],.015,'wire')
     for k in range(3):
         box((s*.244,.625-.04*k,-.398+.03*k),(.008,.019,.072),'alloy',rot(.51))
-    # Clipped fender ends and fasteners.
-    for k in [-1,1]:
-        for x in [.324,.477]:
-            tube((x*s,.68,.851*k),(x*s,.754,.851*k),.006,'wire',6)
 box((0,.504,-.733),(.166,.077,.038),'wire')
 box((0,.505,-.756),(.149,.063,.013),'cowl')
 for k in range(5):
     box((-.058+.027*k,.502,-.764),(.015,.042,.005),'ink',rot(-.18,'Z'))
-finish('TwinCarrier',.0015)
+twin_trim()
 # Each hub gets a moving upright. Brake hose, knuckle and two mounting bolts
 # meet the wishbone ends throughout travel.
 tube((0,-.53,0),(0,.522,0),.135,'wire',16)
@@ -543,6 +448,8 @@ solid([(-.0033,-.016,0),(-.002,.063,0),(.002,.063,0),(.0033,-.016,0)],(0,0,-.002
 tube((0,0,0),(0,0,-.005),.009,'alloy',16)
 tube((0,0,-.005),(0,0,-.007),.006,'amber',16)
 finish('Needle',ao=.01)
+
+utility()
 
 target = Path(__file__).resolve().parents[1] / 'assets/rides/motorsport.glb'
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_yup=True,

@@ -77,13 +77,22 @@ func part_from(kit: Node, label: String, mount: Node3D, wheel := false) -> Node3
 			var coat := ShaderMaterial.new()
 			var tint := source.albedo_color
 			var trim := MX_TRIM.find(tag) if vehicle.kind == Machine.MX and not wheel else -1
-			var body: bool = (tag == BODY_TAG[vehicle.kind] or tag.begins_with("MX")) and not dash
+			var printed := tag in ["PrintTwin", "PrintRail", "PrintAtv"]
+			var body: bool = (
+				printed or tag == BODY_TAG[vehicle.kind] or tag.begins_with("MX")
+			) and not dash
 			if trim >= 0:
 				coat.shader = preload("res://shaders/mx_finish.gdshader")
 				coat.set_shader_parameter("trim", trim)
 				coat.set_shader_parameter("ink", preload("res://assets/rides/mx_print.png"))
+			elif tag == "heavy_print":
+				coat.shader = preload("res://shaders/heavy_print.gdshader")
+				coat.set_shader_parameter("ink", preload("res://assets/rides/heavy_print.png"))
 			else:
 				coat.shader = preload("res://shaders/motorsport.gdshader")
+				if printed:
+					coat.set_shader_parameter("printed", true)
+					coat.set_shader_parameter("ink", preload("res://assets/rides/sport_print.png"))
 				if tag == "copper":
 					# Aged exhaust tubing retains a warmer, duller oxide layer.
 					tint = tint.lerp(Color("8d8475"), .64)
@@ -199,6 +208,7 @@ func setup(m: Machine, second: bool) -> void:
 			part_from(parts, label, frame)
 		parts.free()
 		part_from(heavy, "QuadLamps", frame)
+		part_from(kit, "Utility", frame)
 	heavy.free()
 	handle_rest = bar.transform
 	for s in [1, -1]:

@@ -41,6 +41,18 @@ func drive(g, seconds: float, first := GO, second := GO):
 
 
 func run():
+	# Decimal ConfigFile output can round the last bit of a 120 Hz clock.
+	# A tie on disk is still a tie. A one-tick improvement must count.
+	var time := 0.
+	for tick in 1694:
+		time += DT
+	var cfg := ConfigFile.new()
+	cfg.set_value("playground", "record", time)
+	var parsed := ConfigFile.new()
+	expect(parsed.parse(cfg.encode_to_text()) == OK, "read a legacy sprint time")
+	var restored: float = parsed.get_value("playground", "record")
+	expect(E.record_seconds(restored) == E.record_seconds(time), "an equal time keeps its ghost")
+	expect(E.record_seconds(time - DT) < E.record_seconds(restored), "a faster tick wins")
 	var g = game()
 	var ev = g.event
 	select_item(g, "Activity", "right")

@@ -85,6 +85,7 @@ func run():
 		"ghost appears on second climb"
 	)
 	g.pause_ride()
+	var live_contacts = g.fields[0].material.get_shader_parameter("footprints")
 	var before: Transform3D = g.rigs[0].transform
 	var clock: float = g.sand.clock
 	var spray := spray_state()
@@ -92,12 +93,17 @@ func run():
 	g.replay.playing = false
 	g.replay.cursor = 2.12
 	await snap("rewind")
+	var early_contacts = g.fields[0].material.get_shader_parameter("footprints")
 	var rewind: Transform3D = g.rigs[0].transform
 	g.replay.cursor = 3.10
 	await next_frame()
 	g.replay.cursor = 2.12
 	await next_frame()
 	expect(g.rigs[0].transform == rewind and rewind != before, "backward seek")
+	expect(
+		early_contacts != live_contacts and g.fields[0].material.get_shader_parameter("footprints") == early_contacts,
+		"recorded contact shadows follow the hubs on rewind"
+	)
 	# Hold the vehicle pose test above fixed. Inspect the launch using the
 	# same recorded clock as the player's attempt, independent of its seed.
 	var peak := 0
@@ -125,6 +131,10 @@ func run():
 	g.press(-2, "back")
 	expect(g.rigs[0].transform == before and g.sand.clock == clock, "restore live solo pose")
 	expect(spray_state() == spray, "restore the live fan on exit")
+	expect(
+		g.fields[0].material.get_shader_parameter("footprints") == live_contacts,
+		"restore live shadows on exit"
+	)
 	act("Garage")
 	act("Workshop")
 	act("Walk around")

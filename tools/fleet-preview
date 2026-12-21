@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Re-record with the same engine, frame pacing and seed on both revisions.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/media
+touch build/.gdignore
+log=build/fleet-launch.log
+tools/godot --audio-driver Dummy --resolution 1440x810 --disable-vsync --fixed-fps 30 \
+    --write-movie "$PWD/build/media/fleet.avi" -s tests/fleet_launch.gd --quit-after 790 >"$log" 2>&1
+grep 'Fleet launch PASS' "$log"
+if grep -E 'ERROR:|WARNING:' "$log"; then exit 1; fi
+ffmpeg -nostdin -loglevel error -y -i build/media/fleet.avi -frames:v 720 -t 24 \
+    -c:v libx264 -vf scale=1280:720:flags=lanczos -crf 18 -maxrate 5400k -bufsize 7400k \
+    -af 'afade=t=in:d=0.04,afade=t=out:st=23.7:d=0.3' -c:a aac -b:a 160k \
+    -pix_fmt yuv420p -movflags +faststart build/Fleet.mp4
+ffmpeg -nostdin -loglevel error -xerror -i build/Fleet.mp4 -f null -
