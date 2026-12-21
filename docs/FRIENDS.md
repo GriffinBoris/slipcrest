@@ -4,6 +4,8 @@
 
 Each rider gets a full screen and their own camera. Both players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and workshop upgrades under **Rider 1**.
 
+On managed SteamOS copies from 0.19.0 onward, use **Garage → Updates** to compare versions. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
+
 ## Play from different homes
 
 1. The host picks the drop zone, weather and dune seed. Open **Ride with friend**, leave **Internet** selected and press **Create ride**.

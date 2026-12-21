@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 43 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 44 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.18.2
+## Reference checks for v0.19.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -40,17 +40,24 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
+| `tests/updates.gd` | 25 | Controller navigation, release prompts, progress, cancel, defer, retry, restart and peer build warnings |
 | `tests/bindings.gd` | 20 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
 | `tests/prediction.gd` | 12 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
 | `tests/shared_ground.gd` | 35 | Both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
-| `tests/friend_ride.gd` | 29 | Two game instances, launch, motion, pause, disconnect and restoration |
+| `tests/friend_ride.gd` | 30 | Two game instances, launch, motion, pause, disconnect and restoration |
 | `tests/relay_link.gd` | 21 | Invite and match number validation, approval, protocol versions and exits |
 | `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |
 | `tests/terrain_response.gd` | 39 | Sideways touchdowns, flank impacts, loosening a packed line and conserved volume |
 
 On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 20.0 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.5 and 11.8 inches high. Each machine then drove out. A separate MX dig measured 26.3 inches at the rear contact after eight seconds and 37.6 inches after 24 seconds. Seven seconds of settling left a 27.2-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+
+## Gaming Mode updates
+
+`tools/check` runs `python3 tests/steam-updates.py` in temporary homes with a synthetic game and download service. Check the successful handoff, corrupt archives, cancellation, offline use, downgrade refusal and rollback after a bad launch or changed shortcut. The Linux release job also runs `bash tests/steam-install` against the actual release archive, a temporary Steam account and saved data. It checks the installer, then stages the same archive and runs its game probe through the updater.
+
+On SteamOS, start an older managed build with the updater. Open Updates with the D-pad, cancel a download with B, retry, then restart with A. Confirm the controller still works, artwork is intact, the garage reports the new version and saved sand and settings remain. Disconnect the network and check that local play still starts.
 
 ## Handling and multiplayer checks
 

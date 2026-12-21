@@ -37,8 +37,10 @@ func _initialize():
 	host.phase = "syncing"
 	var stale := hello.duplicate()
 	stale[2] -= 1
-	host._binary(stale)
-	expect(host.phase == "syncing", "ignore obsolete protocol")
+	var mismatched := Relay.new()
+	mismatched.phase = "syncing"
+	mismatched._binary(stale)
+	expect(mismatched.phase == "" and "Version mismatch" in mismatched.reason, "explain incompatible releases")
 	host._binary(hello)
 	expect(host.phase == "riding" and host.theirs == kit, "peer profile after approval")
 

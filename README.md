@@ -24,7 +24,9 @@ In the garage use the D-pad or arrow keys to move up and down. Change a setting 
 
 ## SteamOS quick install
 
-In Desktop Mode, keep Steam signed in and exit Slipcrest. Paste into Konsole to install or update, including the shortcut and library artwork.
+**Controller updates from 0.19.0 onward** — Open Slipcrest in Gaming Mode. From **Start ride** press **D-pad up twice → A** to open **Updates**. Press **A** to download, then **A** on **Restart & Play** after verification. **B** skips or cancels. Both riders should update before riding together.
+
+**First install or upgrading from 0.18.2 or earlier** — Keep Steam signed in and exit Slipcrest. Run these lines once per machine in Desktop Mode’s Konsole or an existing SSH session. This installs the launcher, shortcut and artwork.
 
 ```bash
 curl -fL --retry 3 https://github.com/GriffinBoris/slipcrest/releases/latest/download/install-steamos.sh -o "$HOME/install-slipcrest.sh" &&
@@ -243,4 +245,4 @@ Install matching Godot export templates to run `tools/package linux` or, on a Ma
 
 ## Build and release
 
-[GitHub Actions](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) builds on pull requests, pushes to main and manual runs. A matching `vX.Y.Z` tag also publishes a GitHub release. Set both version fields in `export_presets.cfg` before tagging. The runner verifies Godot 4.7 downloads, tests the game, exports Linux and macOS, then exercises the installer with a temporary Steam account fixture on Linux. Only the tag publication job can write releases.
+[GitHub Actions](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) builds on pull requests, pushes to main and manual runs. A matching `vX.Y.Z` tag also publishes a GitHub release. Before tagging, set both version fields in `export_presets.cfg` and `config/version` in `project.godot`. Write one to three release highlights of up to 72 characters each in `tools/steam/notes.txt`. The package step generates `update.json` for the in-game updater. The runner verifies Godot 4.7 downloads, tests the game, exports Linux and macOS, then exercises the installer and updater with a temporary Steam account fixture on Linux. Only the tag publication job can write releases.

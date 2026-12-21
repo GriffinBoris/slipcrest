@@ -1,0 +1,3 @@
+Install updates from the garage with your controller.
+Keep playing offline or choose when to restart.
+See a warning when your riding partner uses another build.

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../build/dist"
 [[ $(uname -sm) == "Linux x86_64" && $EUID != 0 ]] || exit 1
 export LC_ALL=C
 archive=$PWD/Slipcrest-SteamOS-x86_64.tar.gz
-sha256sum "${archive##*/}" install-steamos.sh Slipcrest-macOS.zip | diff -u SHA256SUMS -
+sha256sum "${archive##*/}" install-steamos.sh update.json Slipcrest-macOS.zip | diff -u SHA256SUMS -
 unzip -tq Slipcrest-macOS.zip
 version=$(tar -xOzf "$archive" VERSION)
 grep -Fx "application/version=\"$version\"" ../../export_presets.cfg
@@ -105,3 +105,20 @@ cmp "$new/art/hero.png" "$config/grid/${id}_hero.png"
 cmp "$new/art/logo.png" "$config/grid/${id}_logo.png"
 sha256sum -c --quiet "$work/preserved"
 echo 'SteamOS installer checks passed.'
+
+# Stage the real published archive with the updater, without touching current.
+grep -Fx "12345 $id" "$root/steam-profile"
+cat >"$work/bin/curl" <<'MOCK'
+#!/bin/bash
+set -eu
+[[ ${!#} == "$EXPECTED_URL" && ${@: -3:1} == --output ]] || exit 1
+cp "$RELEASE_ARCHIVE" "${@: -2:1}"
+MOCK
+mkdir "$work/update"
+cp update.json "$work/update/release.json"
+python3 -I "$new/steam/launcher.py" --worker download "$work/update" 0.0.1
+grep -F '"phase": "ready"' "$work/update/state.json"
+cmp "$new/Slipcrest.x86_64" "$work/update/stage/Slipcrest.x86_64"
+[[ $(readlink "$root/current") == "$new" && ! -e "$work/unexpected-steam-call" ]]
+sha256sum -c --quiet "$work/preserved"
+echo 'Gaming Mode staging checks passed.'

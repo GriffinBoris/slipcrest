@@ -71,5 +71,5 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Slipcrest ${GITHUB_REF_NAME#v}" --generate-notes \
-            --notes 'On SteamOS, switch to Desktop Mode, sign into Steam and quit Slipcrest. [Install or update with the same command](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature.' \
-            Slipcrest-SteamOS-x86_64.tar.gz Slipcrest-macOS.zip install-steamos.sh SHA256SUMS
+            --notes 'In Gaming Mode, open **Updates** in the garage. First install or coming from 0.18.2 or earlier? [Run the one-time SteamOS setup](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature.' \
+            Slipcrest-SteamOS-x86_64.tar.gz Slipcrest-macOS.zip install-steamos.sh update.json SHA256SUMS

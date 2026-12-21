@@ -176,3 +176,9 @@ Rebuild the extra parts with `blender --background --factory-startup -P tools/ru
 ## Vehicle hardware
 
 The Blender generator in `tools/hardware.py` produces the six vehicle kits and reusable moving parts in `assets/rides/hardware.glb`. The runtime rig attaches the castings, cooling systems, pipework and fittings to each chassis. Steering hardware follows the bars. Sidewalls, tire lettering and rotors spin with the wheel. Calipers track the uprights. Half-shafts use moving hub targets and the MX swingarm follows the rear axle. Visible engine parts and hoses are modeled as geometry. The drivetrain solver supplies rotation and suspension travel. It does not simulate individual pistons or hydraulic fluid.
+
+## SteamOS update lifecycle
+
+The managed shortcut keeps a shell entry point outside the version directories. It launches a Python supervisor from the active release. The supervisor owns an exclusive install lock and gives the game a private session directory. Each launch checks the public stable release in a worker. The garage reads progress and offers check, download and cancel commands. A local keyboard or controller confirmation after saving exits the game with code 42. Ordinary quit and network packets cannot trigger the handoff.
+
+The worker reads the small `update.json` asset, checks numeric version ordering, constructs a versioned GitHub URL and verifies the size and SHA-256 of the archive. Both files come from the same release publisher. The worker bounds extraction, rejects links and runs the staged game's headless probe. On restart the old build stays active until the new game draws frames and reports the expected embedded version. The supervisor validates the shortcut ID, refreshes the art, switches the current symlink atomically and retires the previous managed directory. If startup fails it relaunches the prior build. Saves, bindings and tracks live outside these directories.

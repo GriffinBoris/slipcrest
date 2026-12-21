@@ -94,6 +94,7 @@ func run():
 		expect(b.riders[0].v.length() < .1 and a.riders[0].v.length() > 9., "independent driving")
 		expect(b.session.remote.p.distance_to(a.riders[0].p) < 2., "guest follows host pose")
 		expect(b.session.last_pose > 0 and a.session.last_pose > 0, "bidirectional traffic")
+		expect(a.session.link.peer_release == b.updates.current and b.session.link.peer_release == a.updates.current, "exchange release numbers")
 		expect(not b.sand.tiles.is_empty(), "guest sees tire changes")
 		a.press(-2, "pause")
 		expect(a.mode == a.Mode.PAUSE and b.mode == b.Mode.RIDE, "local pause")

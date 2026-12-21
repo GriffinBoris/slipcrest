@@ -118,6 +118,7 @@ var rescue_count := 0
 var desert := SkyWorld.new()
 var controls := Keys.new()
 var ui := Interface.new()
+var updates := preload("res://src/updates.gd").new()
 var views := []
 var panels := []
 var riders := []
@@ -157,6 +158,7 @@ func _ready():
 			builds[i].append([0, 0, 0, 0, 0])
 			trims[i].append([0, 0, 0, 0])
 	if not demo:
+		updates.connect_launcher()
 		controls.binds.read(controls.Keys.FILE)
 		trails = Trails.new(store_path)
 		event_profile = store_path
@@ -245,9 +247,9 @@ func _ready():
 		preload("res://src/probe.gd").verify.call_deferred(self)
 
 
-func save_stats():
+func save_stats() -> bool:
 	if demo or session.playing:
-		return
+		return true
 	config.set_value("game", "layout", return_layout if training else layout)
 	config.set_value("game", "site", site)
 	config.set_value("game", "seed", world_seed)
@@ -272,6 +274,8 @@ func save_stats():
 	config.set_value("stats", "rescues", rescue_count)
 	if config.save(store_path) != OK:
 		notify_user("Could not save records")
+		return false
+	return true
 
 
 func _exit_tree():
@@ -280,9 +284,11 @@ func _exit_tree():
 	save_stats()
 
 
-func save_tracks():
+func save_tracks() -> bool:
 	if trails and not demo and not training and not session.playing and not trails.save(sand, saved_marks):
 		notify_user("Could not save tracks")
+		return false
+	return true
 
 
 func restore_tracks():
@@ -768,9 +774,10 @@ func rows() -> Array:
 			"Dune seed",
 			"Ride with friend",
 			"Tow rescue",
-			"Controls",
-			"Quit"
+			"Controls"
 		]
+		+ (["Updates"] if updates.folder else [])
+		+ ["Quit"]
 	)
 
 
@@ -782,6 +789,8 @@ func value(label: String) -> String:
 		var p := PARTS.find(label)
 		return CHOICES[p][builds[mechanic][selection[mechanic]][p]]
 	match label:
+		"Updates":
+			return updates.badge()
 		"Swap vehicle", "Swap P1", "Swap P2":
 			return RIDES[swap_choices[1 if label == "Swap P2" else 0]]
 		"Tow rescue":
@@ -881,6 +890,15 @@ func press(id: int, cmd: String):
 			else Window.MODE_WINDOWED
 		)
 		return
+	if mode == Mode.GARAGE:
+		updates.startup = false
+		if updates.opened:
+			if updates.press(cmd):
+				if save_stats() and save_tracks():
+					shutdown(updates.RESTART)
+				else:
+					updates.error = "Couldn’t save your ride. Free some space and try again."
+			return
 	if mode == Mode.FRIEND:
 		if id == menu_pad or id < 0 or cmd in ["back", "pause"]:
 			session.press(self, lobby.press(cmd))
@@ -979,6 +997,9 @@ func press(id: int, cmd: String):
 				swap_vehicle(slot)
 			else:
 				swap_choices[slot] = posmod(swap_choices[slot] + d, RIDES.size())
+		"Updates":
+			if cmd == "ok":
+				updates.show()
 		"Ride with friend":
 			lobby = Lobby.new()
 			lobby.addresses = [Lobby.INTERNET] + FriendRide.Link.addresses()
@@ -1125,7 +1146,7 @@ func press(id: int, cmd: String):
 			shutdown()
 
 
-func shutdown():
+func shutdown(code := 0):
 	if closing:
 		return
 	closing = true
@@ -1137,7 +1158,7 @@ func shutdown():
 		engine.stop()
 	if motors:
 		await get_tree().create_timer(.23).timeout
-	get_tree().quit()
+	get_tree().quit(code)
 
 
 func _input(event: InputEvent):
@@ -1325,6 +1346,8 @@ func update_scene(dt: float):
 func _process(dt: float):
 	if not is_node_ready():
 		return
+	if updates.folder and (mode == Mode.GARAGE or not updates.sent_boot):
+		updates.poll(dt, mode == Mode.GARAGE)
 	if mode == Mode.FRIEND or session.playing:
 		session.tick(self, dt)
 	if mode == Mode.WALK and cameras:

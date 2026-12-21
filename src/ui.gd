@@ -116,7 +116,9 @@ func _draw():
 		help(size)
 	else:
 		join(size)
-	if game.status_time > 0:
+	if game.mode == game.Mode.GARAGE and game.updates.opened:
+		game.updates.draw(self, size)
+	elif game.status_time > 0:
 		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
 		if game.mode == game.Mode.RIDE and game.session.playing:
 			level = 200. if game.tow.attached or game.riders[0].bogged else 111.
@@ -221,7 +223,10 @@ func menu(s: Vector2, paused: bool):
 				PAPER if chosen else Color("e1e6ed"),
 				DISPLAY
 			)
-		if v:
+		if label == "Updates":
+			var highlight: bool = game.updates.phase in ["available", "ready"]
+			txt(Vector2(562, y + base - 1), v, 21, CYAN if highlight and not chosen else PAPER, body, 2)
+		elif v:
 			txt(Vector2(519, y + base - 1), v, 21 if small else 23, PAPER, body, 2)
 			txt(Vector2(544, y + base - 1), "‹  ›", 23, PAPER if chosen else DIM)
 	var hint := "↑ ↓   Select      ‹ ›   Change      Enter / A   Confirm"
@@ -229,6 +234,8 @@ func menu(s: Vector2, paused: bool):
 		hint = "‹ ›   Change      Esc / B   Save and return"
 	elif list[game.cursor] in ["Swap vehicle", "Swap P1", "Swap P2"]:
 		hint = "‹ ›   Choose      A / Enter   Swap here at a stop      B / Esc   Cancel"
+	elif list[game.cursor] == "Updates":
+		hint = "A / Enter   Check for updates and manage downloads"
 	elif list[game.cursor] == "Ride with friend":
 		hint = "Free ride    /    Internet or LAN    /    One screen each"
 	elif list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity):

@@ -56,12 +56,19 @@ if [[ ! -d "$target" ]]; then
     mv "$stage" "$target"
     trap - EXIT
 fi
-cat >"$root/launch" <<'LAUNCH'
+cat >"$root/.launch-new" <<'LAUNCH'
 #!/bin/sh
-cd "$HOME/.local/share/gitops/slipcrest/current" || exit 1
+root="$HOME/.local/share/gitops/slipcrest"
+# Leave the supervisor outside the version directory it may retire.
+if [ -s "$root/current/steam/launcher.py" ] && [ "${1:-}" != "--headless" ]; then
+    cd "$root" || exit 1
+    exec /usr/bin/python3 -I "$root/current/steam/launcher.py" "$@"
+fi
+cd "$root/current" || exit 1
 exec ./Slipcrest.x86_64 --fullscreen "$@"
 LAUNCH
-chmod 755 "$root/launch"
+chmod 755 "$root/.launch-new"
+mv -Tf "$root/.launch-new" "$root/launch"
 if [[ ! -f "$root/icon.png" ]]; then install -m644 "$target/art/icon.png" "$root/icon.png"; fi
 cat >"$entry" <<DESKTOP
 [Desktop Entry]
@@ -108,6 +115,9 @@ activate "$target"
 grep 'SLIPCREST READY' launch.log
 if grep -q 'ERROR:' launch.log; then cat launch.log; exit 2; fi
 [[ $(readlink -f "$root/current") == "$target" ]]
+account=${config%/config}
+printf '%s %s\n' "${account##*/}" "$id" >"$root/.profile-new"
+mv -Tf "$root/.profile-new" "$root/steam-profile"
 trap - EXIT
 for old in "$root"/versions/*; do
     [[ "$old" != "$target" && -d "$old" && ! -L "$old" ]] || continue

@@ -8,6 +8,7 @@ const Machine = preload("res://src/machine.gd")
 const RideSand = preload("res://src/ride_sand.gd")
 var link := Link.new()
 var playing := false
+var checked_version := false
 var remote: Machine
 var original := {}
 var next_send := 0
@@ -72,6 +73,7 @@ func begin(g):
 	for key in ["site", "world_seed", "wild", "weather", "activity", "layout", "best", "best_run", "mileage"]:
 		original[key] = g.get(key)
 	playing = true
+	checked_version = false
 	controls = State.REST
 	commands.clear()
 	serial = 0
@@ -144,6 +146,12 @@ func tick(g, dt := 1. / 60.):
 				g.lobby.message = ""
 			return
 		begin(g)
+	if not checked_version and (link.peer_release or link.received >= 65):
+		checked_version = true
+		if link.peer_release != link.release:
+			var other := link.peer_release if link.peer_release else "older build"
+			g.notify_user("You  " + link.release + "     /     Friend  " + other + "     •     Update both games")
+			g.status_time = 6.
 	var now := Time.get_ticks_msec()
 	var idle: bool = g.mode != g.Mode.RIDE
 	if link.hosting:

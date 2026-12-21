@@ -1,0 +1,167 @@
+"""Exercise the real launcher in disposable homes with a fake game and GitHub."""
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+LAUNCHER = Path(__file__).resolve().parents[1] / "tools/steam/launcher.py"
+GAME = "Slipcrest.x86_64"
+OLD = "0.19.0"
+NEW = "0.20.0"
+
+# Model both game processes. Require the old build until the first frame,
+# and only allow it to retire after the new game acknowledges its version.
+CLIENT = r'''#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+
+case = os.environ["CASE"]
+home = Path.home()
+build = Path.cwd()
+root = build.parent.parent
+current = root / "current"
+if "--verify" in sys.argv:
+    (home / "tested").touch()
+    print("ERROR: probe failed" if case == "probe" else "SLIPCREST READY")
+    sys.exit()
+work = Path(os.environ["SLIPCREST_UPDATE_DIR"])
+def active():
+    return (current / "VERSION").read_text().strip()
+
+assert active() == "0.19.0"
+assert "--fullscreen" in sys.argv
+is_new = (build / "VERSION").read_text().strip() == "0.20.0"
+if is_new:
+    (home / "started").touch()
+    if case == "crash":
+        sys.exit(1)
+    (work / "booted").write_text("0.20.0")
+sent = cancelled = False
+for i in range(450):
+    time.sleep(.02)
+    if not (work / "state.json").exists():
+        continue
+    phase = json.loads((work / "state.json").read_text())["phase"]
+    if phase == "available" and not sent and case != "later":
+        (work / "command").write_text("download")
+        sent = True
+    elif phase == "downloading" and case == "cancel" and not cancelled:
+        (work / "command").write_text("cancel")
+        cancelled = True
+    elif phase == "ready":
+        assert active() == "0.19.0"
+        sys.exit(42)
+    elif phase == "updated":
+        assert is_new and active() == "0.20.0"
+        break
+    elif phase in ("failed", "rollback", "offline", "current") or (
+            phase == "available" and (cancelled or case == "later")):
+        assert not is_new and active() == "0.19.0"
+        break
+else:
+    sys.exit("Update timed out")
+(home / "result").write_text(phase)
+'''
+
+CURL = r'''#!/bin/sh
+set -eu
+while [ "$1" != --output ]; do shift; done
+case "$3" in
+https://github.com/GriffinBoris/slipcrest/releases/latest/download/update.json)
+    [ "$CASE" != offline ] || exit 6
+    cp "$HOME/manifest" "$2" ;;
+https://github.com/GriffinBoris/slipcrest/releases/download/v0.20.0/Slipcrest-SteamOS-x86_64.tar.gz)
+    if [ "$CASE" = cancel ]; then sleep 6; fi
+    cp "$HOME/build.tar.gz" "$2" ;;
+*) exit 1 ;;
+esac
+'''
+
+
+def executable(path, text):
+    path.write_text(text)
+    path.chmod(0o755)
+
+
+class LauncherTest(unittest.TestCase):
+    def scenario(self, case, expected):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder).resolve()
+            root = home / ".local/share/gitops/slipcrest"
+            old = root / "versions" / (OLD + "-aaaaaaaaaaaa")
+            current = root / "current"
+            fresh = home / "new"
+            for build, number in ((old, OLD), (fresh, NEW)):
+                (build / "steam").mkdir(parents=True)
+                (build / "art").mkdir()
+                (build / "VERSION").write_text(OLD if case == "version" else number)
+                executable(build / GAME, CLIENT)
+                executable(build / "play.sh", "#!/bin/sh\n")
+                shutil.copyfile(LAUNCHER, build / "steam/launcher.py")
+                app = 999 if case == "profile" and number == NEW else 123
+                (build / "steam/shortcut-id.py").write_text(f"print({app})")
+                for label in ("landscape", "portrait", "hero", "logo", "icon"):
+                    (build / "art" / (label + ".png")).write_text(number)
+            current.symlink_to(old)
+            (root / "steam-profile").write_text("456 123")
+            (root / "icon.png").write_text(OLD)
+            save = home / ".local/share/godot/app_userdata/Slipcrest/riders.cfg"
+            save.parent.mkdir(parents=True)
+            save.write_text("Keep my ride")
+            executable(home / "curl", CURL)
+            archive = home / "build.tar.gz"
+            with tarfile.open(archive, "w:gz") as tar:
+                for path in sorted(fresh.iterdir()):
+                    tar.add(path, arcname=path.name)
+                if case == "escape":
+                    info = tarfile.TarInfo("../outside")
+                    info.size = 1
+                    tar.addfile(info, io.BytesIO(b"x"))
+                if case == "link":
+                    info = tarfile.TarInfo("shortcut")
+                    info.type, info.linkname = tarfile.SYMTYPE, str(save)
+                    tar.addfile(info)
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            number = {"current": OLD, "older": "0.9.0", "malformed": "1/2"}.get(case, NEW)
+            (home / "manifest").write_text(json.dumps(dict(
+                format=1, version=number, notes=["Sample"], bytes=archive.stat().st_size,
+                sha256="0"*64 if case == "digest" else digest)))
+            env = dict(os.environ, HOME=str(home), CASE=case, PATH=f"{home}:" + os.environ["PATH"])
+            child = subprocess.run([sys.executable, "-I", str(current / "steam/launcher.py")],
+                                   cwd=root, env=env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(child.returncode, 0, child.stderr)
+            self.assertEqual((home / "result").read_text(), expected, child.stderr)
+            self.assertEqual(save.read_text(), "Keep my ride")
+            self.assertEqual((home / "tested").exists(), case in ("success", "crash", "profile", "probe"))
+            self.assertEqual((home / "started").exists(), case in ("success", "crash", "profile"))
+            self.assertFalse(list(root.glob(".session-*")))
+            self.assertEqual(len(list((root / "versions").iterdir())), 1)
+            self.assertEqual((root / "icon.png").read_text(), NEW if case == "success" else OLD)
+            if case == "success":
+                self.assertFalse(old.exists())
+                self.assertEqual(current.resolve().name, NEW + "-" + digest[:12])
+                self.assertEqual((home / ".steam/steam/userdata/456/config/grid/123p.png").read_text(), NEW)
+            else:
+                self.assertEqual(current.resolve(), old)
+
+    def test_update(self):
+        for case, expected in (
+            ("success", "updated"), ("current", "current"), ("older", "current"),
+            ("later", "available"), ("cancel", "available"), ("offline", "offline"),
+            ("malformed", "failed"), ("digest", "failed"), ("version", "failed"),
+            ("escape", "failed"), ("link", "failed"), ("probe", "failed"),
+            ("crash", "rollback"), ("profile", "rollback"),
+        ):
+            with self.subTest(case=case):
+                self.scenario(case, expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

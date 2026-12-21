@@ -9,7 +9,9 @@ const HEADER := 20
 const MACHINE = preload("res://src/machine.gd")
 const PARKS = preload("res://src/parks.gd")
 const DROPS = preload("res://src/drops.gd")
-enum { HELLO, WAIT, START, FRAME, IDLE, LEAVE, SOIL }
+enum { HELLO, WAIT, START, FRAME, IDLE, LEAVE, SOIL, BUILD }
+var release: String = ProjectSettings.get_setting("application/config/version", "")
+var peer_release := ""
 var soil := preload("res://src/sand_stream.gd").new()
 var socket: PacketPeerUDP
 var hosting := false
@@ -173,7 +175,11 @@ func stop(why := ""):
 func _receive(data: PackedByteArray, now: int):
 	if data.size() < HEADER or data.size() > MTU:
 		return
-	if data[0] != 83 or data[1] != 67 or data[2] != VERSION:
+	if data[0] != 83 or data[1] != 67:
+		return
+	if data[2] != VERSION:
+		if phase in ["connecting", "starting"] and data.slice(4, HEADER) == ticket:
+			stop("Version mismatch. Update both games.")
 		return
 	var kind := data[3]
 	var payload := data.slice(HEADER)
@@ -237,6 +243,17 @@ func _handle(kind: int, payload: PackedByteArray, now: int):
 			theirs = payload.slice(4, 14)
 			frame = payload.slice(14)
 			paused = kind == IDLE
+		BUILD:
+			if phase != "riding" or payload.size() < 5 or payload.size() > 17:
+				return
+			var text := payload.get_string_from_ascii()
+			var parts := text.split(".")
+			if parts.size() != 3:
+				return
+			for part in parts:
+				if not part.is_valid_int() or part.length() > 5 or part != str(int(part)) or int(part) < 0:
+					return
+			peer_release = text
 		SOIL:
 			if phase == "riding" and not hosting and payload.size() > 4:
 				if not soil.receive(payload.decode_u32(0), payload.slice(4)):
@@ -257,13 +274,19 @@ func poll():
 		if not socket:
 			return
 	if now - last_heard > (300000 if phase == "hosting" else 15000):
-		stop("Invite expired." if phase == "hosting" else "No reply. Check the code and network.")
+		stop("Invite expired." if phase == "hosting" else "No reply. Check the code, network and game versions.")
 	elif phase in ["connecting", "starting"] and now >= retry:
 		send(HELLO, secret + mine)
 		retry = now + 500
 
 
 func transmit(pose: PackedByteArray, idle: bool):
+	# Optional metadata keeps compatible older releases playable. Repeat
+	# briefly on UDP. The release string never selects an update source.
+	if sent == 0 or (socket and sent in [10, 25]):
+		send(BUILD, release.to_ascii_buffer())
+		if phase.is_empty():
+			return
 	var packet := PackedByteArray()
 	packet.resize(4)
 	sent += 1

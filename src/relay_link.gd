@@ -87,7 +87,11 @@ func _notice(text: String):
 
 
 func _binary(data: PackedByteArray):
-	if data.size() < 4 or data.size() > MTU or data.slice(0, 3) != PackedByteArray([83, 67, VERSION]):
+	if data.size() < 4 or data.size() > MTU or data[0] != 83 or data[1] != 67:
+		return
+	if data[2] != VERSION:
+		if phase == "syncing":
+			stop("Version mismatch. Update both games.")
 		return
 	var kind := data[3]
 	var payload := data.slice(4)
@@ -101,7 +105,7 @@ func _binary(data: PackedByteArray):
 			_handle(kind, payload, Time.get_ticks_msec())
 			if phase != "riding":
 				stop("Incompatible ride. Update both games.")
-	elif phase == "riding" and kind in [FRAME, IDLE, LEAVE, SOIL]:
+	elif phase == "riding" and kind in [FRAME, IDLE, LEAVE, SOIL, BUILD]:
 		_handle(kind, payload, Time.get_ticks_msec())
 
 

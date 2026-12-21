@@ -52,6 +52,7 @@ SUITES = [
     ("shared_ground", "tests/shared_ground.gd", "Shared ground"),
     ("prediction", "tests/prediction.gd", "Prediction"),
     ("bindings", "tests/bindings.gd", "Bindings"),
+    ("updates", "tests/updates.gd", "Updates"),
 ]
 
 
@@ -85,6 +86,7 @@ def suite(case):
 if __name__ == "__main__":
     BUILD.mkdir(exist_ok=True)
     (BUILD / ".gdignore").touch()
+    subprocess.run(["python3", "tests/steam-updates.py"], cwd=ROOT, check=True)
     run("import", ["--single-threaded-scene", "--import"])
     workers = int(os.environ.get("SLIPCREST_TEST_JOBS", "1"))
     with ThreadPoolExecutor(max_workers=workers) as pool:
