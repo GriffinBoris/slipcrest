@@ -30,7 +30,7 @@ static func key(k: int) -> float:
 	return 1. if Input.is_physical_key_pressed(k) else 0.
 
 
-func poll(i: int) -> Array:
+func poll(i: int, manual := false, building := false) -> Array:
 	var id: int = slots[i]
 	if id == NONE:
 		return [0., 0., 0., 0., 0., false, Vector2.ZERO, false]
@@ -44,7 +44,8 @@ func poll(i: int) -> Array:
 			key(k[7]) - key(k[6]),
 			key(k[8]) > 0,
 			Vector2.ZERO,
-			key(k[9]) > 0
+			key(k[9]) > 0,
+			manual and key(KEY_G if id == LEFT else KEY_PERIOD) > 0
 		]
 	var turn := axis(Input.get_joy_axis(id, JOY_AXIS_LEFT_X))
 	var pitch := -axis(Input.get_joy_axis(id, JOY_AXIS_LEFT_Y))
@@ -58,13 +59,13 @@ func poll(i: int) -> Array:
 		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X)),
 		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
 	)
-	if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_UP):
+	if not manual and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_UP):
 		gas = 1.
-	if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_DOWN):
+	if not manual and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_DOWN):
 		brake = 1.
-	if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_LEFT):
+	if not building and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_LEFT):
 		turn = -1.
-	if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_RIGHT):
+	if not building and Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_RIGHT):
 		turn = 1.
 	return [
 		gas,
@@ -74,7 +75,8 @@ func poll(i: int) -> Array:
 		roll,
 		Input.is_joy_button_pressed(id, JOY_BUTTON_A),
 		look,
-		Input.is_joy_button_pressed(id, JOY_BUTTON_B)
+		Input.is_joy_button_pressed(id, JOY_BUTTON_B),
+		manual and Input.is_joy_button_pressed(id, JOY_BUTTON_RIGHT_STICK)
 	]
 
 
@@ -112,7 +114,11 @@ func event(e: InputEvent) -> Array:
 				cmd = "up" if e.axis_value < 0 else "down"
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var code: int = e.physical_keycode if e.physical_keycode else e.keycode
-		id = RIGHT if code in [KEY_M, KEY_N, KEY_O, KEY_U, KEY_KP_ENTER] else LEFT
+		id = (
+			RIGHT
+			if code in [KEY_M, KEY_N, KEY_O, KEY_U, KEY_KP_ENTER, KEY_BRACKETLEFT, KEY_BRACKETRIGHT]
+			else LEFT
+		)
 		match code:
 			KEY_UP, KEY_W:
 				cmd = "up"
@@ -132,10 +138,18 @@ func event(e: InputEvent) -> Array:
 				cmd = "cam"
 			KEY_T, KEY_U:
 				cmd = "tow"
+			KEY_F:
+				cmd = "gate"
+			KEY_G:
+				cmd = "clutch"
+			KEY_BACKSPACE:
+				cmd = "back"
+			KEY_1, KEY_BRACKETLEFT:
+				cmd = "shift_down"
+			KEY_2, KEY_BRACKETRIGHT:
+				cmd = "shift_up"
 			KEY_H:
 				cmd = "hud"
 			KEY_F11:
 				cmd = "fullscreen"
-			KEY_BACKSPACE:
-				cmd = "back"
 	return [id, cmd]

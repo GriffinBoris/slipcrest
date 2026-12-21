@@ -37,6 +37,8 @@ func _ready() -> void:
 	we.environment = env
 	add_child(we)
 	add_child(key)
+	if DisplayServer.get_name() != "headless":
+		add_child(preload("res://src/camp.gd").new())
 	key.light_color = Color("ffe4c2")
 	key.light_energy = 2.61
 	key.shadow_enabled = true
@@ -57,3 +59,95 @@ func quality(high: bool) -> void:
 	env.ssao_enabled = high
 	env.glow_enabled = high
 	key.directional_shadow_max_distance = 90. if high else 66.
+
+
+# Sun directions match the two horizon maps. Keep changes to the sky discrete
+# so the engine can reuse its filtered reflection cube between weather changes.
+const SUN := ["ffe4c2", "ffad72", "99bdff", "ffcb86"]
+const ENERGY := [2.61, 2.06, .40, 1.22]
+const FILL := ["b5c7eb", "c3a7c3", "8daaff", "edb584"]
+const AMBIENT := [.455, .345, .122, .57]
+const HAZE := ["efcdac", "f29074", "778dc5", "efac6c"]
+const DENSITY := [.000397, .00081, .00061, .0137]
+const HAZE_ENERGY := [.613, .542, .104, .664]
+const SCATTER := [.081, .245, .026, .16]
+var climate := -1
+var storm_time := 0.
+const DUSK_LENGTH := 180.
+var dusk_time := 0.
+var sky_stamp := -1.
+var receivers: Array[Node] = []
+
+
+func begin_dusk():
+	dusk_time = 0.
+	sky_stamp = -1.
+
+
+func _dusk(dt: float):
+	if dt <= 0. and sky_stamp >= 0.:
+		return
+	if sky_stamp == DUSK_LENGTH:
+		return
+	dusk_time = minf(DUSK_LENGTH, dusk_time + dt)
+	var gold := .34 + .66 * smoothstep(0., 64., dusk_time)
+	var night := smoothstep(60., DUSK_LENGTH, dusk_time)
+	var sink := smoothstep(58., 111., dusk_time)
+	var slope := lerpf(.608, .162, gold) - .23 * sink
+	# After the disc sinks, the cold night key grows into the moon's
+	# direction. Both sun and moon shadows have a matching distant map.
+	var moon := smoothstep(104., 156., dusk_time)
+	key.look_at(-Vector3(1., lerpf(maxf(.015, slope), .608, moon), 1.), Vector3.UP)
+	key.light_color = Color(SUN[0]).lerp(Color(SUN[1]), gold).lerp(Color(SUN[2]), night)
+	key.light_energy = lerpf(ENERGY[0], ENERGY[1], gold) * (1. - .975 * sink) * (1. - moon)
+	key.light_energy += ENERGY[2] * moon
+	env.ambient_light_color = Color(FILL[0]).lerp(Color(FILL[1]), gold).lerp(Color(FILL[2]), night)
+	env.ambient_light_energy = lerpf(lerpf(AMBIENT[0], AMBIENT[1], gold), AMBIENT[2], night)
+	env.fog_light_color = Color(HAZE[0]).lerp(Color(HAZE[1]), gold).lerp(Color(HAZE[2]), night)
+	env.fog_density = lerpf(lerpf(DENSITY[0], DENSITY[1], gold), DENSITY[2], night)
+	env.fog_light_energy = lerpf(lerpf(HAZE_ENERGY[0], HAZE_ENERGY[1], gold), HAZE_ENERGY[2], night)
+	env.fog_sun_scatter = lerpf(lerpf(SCATTER[0], SCATTER[1], gold), SCATTER[2], night)
+	for receiver in receivers:
+		receiver.sunlight(gold, night)
+	# Integrate the light and fog each rendered frame. Filter the sky's
+	# reflection map incrementally at most twice a second.
+	if dusk_time - sky_stamp >= .5 or dusk_time == DUSK_LENGTH:
+		sky_stamp = dusk_time
+		sky_mat.set_shader_parameter("evening", Vector3(gold, night, slope))
+
+
+func conditions(index: int, dt: float, riders: Array) -> void:
+	for m in riders:
+		if m and m.sand:
+			m.sand.storm = index == 3
+	var changed := index != climate
+	if changed:
+		climate = index
+		sky_mat.set_shader_parameter("climate", index)
+		env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if index == 4 else Sky.PROCESS_MODE_QUALITY
+		receivers.clear()
+		for item in get_children():
+			if item.has_method("atmosphere"):
+				item.atmosphere(index)
+			if item.has_method("sunlight"):
+				receivers.append(item)
+		if index == 4:
+			begin_dusk()
+	if index == 4:
+		_dusk(dt)
+		return
+	if changed:
+		key.look_at(-Vector3(1., .162 if index == 1 else .608, 1.), Vector3.UP)
+		key.light_color = Color(SUN[index])
+		key.light_energy = ENERGY[index]
+		env.ambient_light_color = Color(FILL[index])
+		env.ambient_light_energy = AMBIENT[index]
+		env.fog_light_color = Color(HAZE[index])
+		env.fog_density = DENSITY[index]
+		env.fog_light_energy = HAZE_ENERGY[index]
+		env.fog_sun_scatter = SCATTER[index]
+	if index == 3:
+		storm_time += dt
+		var pulse := sin(.68 * storm_time + 1.7 * sin(.22 * storm_time))
+		env.fog_density = DENSITY[index] * (1. + .224 * pulse)
+		key.light_energy = ENERGY[index] * (1. - .17 * pulse)

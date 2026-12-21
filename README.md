@@ -2,7 +2,7 @@
 
 ![Slipcrest dirt bike and quad](art/landscape.png)
 
-Find a ridge, lay down a line, then cross the same ruts with another rider. Seven drop zones share a desert of about 104 square miles before the landscape repeats. Choose Solo, Side by side or Top & bottom. Each player can tune a different machine or race on the same model.
+Find a ridge, lay down a line, then cross the same ruts with another rider. Thirteen drop zones take you across the original 104-square-mile sand sea and a new riding district. Choose Solo, Side by side or Top & bottom. Each player can tune a different machine or race on the same model.
 
 | Vehicle | Ride |
 |---|---|
@@ -10,6 +10,8 @@ Find a ridge, lay down a line, then cross the same ruts with another rider. Seve
 | ATV 700 | A broad, steady utility quad with a strong low end. |
 | Sand Rail 1600 | A long-wheelbase buggy with a full cage, live dashboard and a belted driver. |
 | Dune Twin 350 | A light, high-revving sport quad. Try paddle tires on a steep climb. |
+| Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
+| Trophy Truck | A heavy desert truck with a long-travel suspension and a cross-plane V8 exhaust note. |
 
 ## Play
 
@@ -20,20 +22,41 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
+## Dune Playground
+
+For a quick two-player race, choose **Screen → Side by side**, **Rider 1 → Turbo UTV** and **Rider 2 → Trophy Truck**. Select **Activity → Half-mile drag**, go back to the top and press **Start event**. After the other player joins, hold RT through the countdown. Keep the flags on either side of you.
+
+| Activity | Goal |
+|---|---|
+| Free ride | Ride any setup, shape the sand and tow one another. |
+| Half-mile drag | Race 2,640 ft on the Salt Flats. Each rider sees a 0–60 time and speed through the last gate. |
+| Valley sprint | Follow five gates across the jumps at Launch Valley. |
+| Hill climb | Get through three gates at Wall Run. If neither rider reaches the crest in 30 seconds, the highest climb inside the course wins. |
+| Freestyle | Bank points from clean landings and moving wheelies or stoppies over 60 seconds. Whips, rolls and flips earn extra points. |
+| Follow the leader | P1 lays ten flags by riding. P2 follows them in order, with 15 more seconds after P1 places the last flag. |
+| Build a course | Pick a drop zone. P1 places up to 24 gates with D-pad right or F. Undo with D-pad left or Backspace. Leave roughly 50 ft between gates. After two gates, use **Pause → Save and race**. |
+| Custom race | Return to a saved course on this seed. Saving a new course replaces the previous one on that seed. |
+
+A finish earns credits. Spend them on the three display trophies under **Workshop → Badges**. All vehicles and tuning choices are available immediately. Use **Pause → Retry event** for a fresh countdown, or Y after an event ends. In solo timed races a cyan ghost shows the fastest recorded run. Recovering during the run disqualifies that attempt from the record. Toggle **Ghost** in the pause menu for the next attempt.
+
+Choose **Free ride** or **Freestyle** and try the six new **Drop zone** locations. Start on the lip of **Titan Bowl**, hit the five jumps at **Kite Ridge**, explore **Red Narrows**, or visit **Beacon Camp** at night. **Wall Run** and **Salt Flats** are open for practice. Tents, lights and flags are scenery. Tires follow the solid rock and sand under them.
+
+**Weather** is available in the garage and during a pause. Choose Day, Sunset, Night, Sandstorm or Dusk ride. Dusk ride goes from warm light to a starry sky in three minutes. Lights switch on automatically. Wind, dust and visibility change together in a storm.
+
 ## Tow rescue
 
-Choose **Tow rescue** in the garage, then join with a second controller. Player one drives the Sand Rail and player two starts buried in a utility quad. The challenge supplies stock machines and a practice pit, leaving free-ride setups and terrain alone.
+Choose **Tow rescue** in the garage, then join with a second controller. Use left and right to choose a 30 ft practice pull with a Sand Rail, a 90 ft pull out of Titan Bowl with a Turbo UTV, or a 180 ft haul through Beacon Camp with a Trophy Truck. Player two starts buried in a utility quad. Each challenge supplies stock machines and its own terrain, leaving free-ride setups and tracks alone.
 
 1. Either player clicks the **left stick** (T or U on the keyboard) to attach the strap. This starts the timer.
-2. The rail takes up slack and accelerates. The quad releases the brakes and can add throttle. Watch the tension bar and ease off if it turns orange.
-3. Tow the quad through the checkered flags 30 ft ahead while still connected. The game saves your best time and number of rescues.
+2. The lead driver takes up slack and accelerates. The quad releases the brakes and can add throttle. Watch the tension bar and ease off if it turns orange.
+3. Tow the quad through the checkered flags while still connected. The game saves your best time per course and your total number of rescues.
 4. Press **Y** to retry or **Pause → Swap roles** to start fresh with the other driver. Choose **Garage** to return to your desert.
 
 In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, press **Y** to recover.
 
 ## Pick a line and tune your ride
 
-The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout the view, then use left and right to choose a start. **Wild Dunes** finds a different downhill line for each seed. The six training and sightseeing locations keep familiar approaches. To get a new desert, highlight **Dune seed** and press A or Enter. Left and right step through adjacent seeds. Changing seeds selects Wild Dunes and restores the tracks for that seed if available. The game remembers the seed. Try 074105 for the descent in the preview.
+The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout the view, then use left and right to choose a start. **Wild Dunes** finds a different downhill line for each seed. The six original training and sightseeing locations keep familiar approaches. To get a new desert, highlight **Dune seed** and press A or Enter. Left and right step through adjacent seeds. Changing seeds selects Wild Dunes and restores the tracks for that seed if available. The game remembers the seed. Try 074105 for the descent in the preview.
 
 Watch for wind lifting loose sand off the ridges. Both players see the same gusts. The wind carries tire spray and tugs at airborne sand. Park on a crest to hear the wind between gusts.
 
@@ -47,11 +70,23 @@ Choose **Workshop** in the garage. In split-screen select the rider first. Chang
 - **Suspension** — Standard, Plush for longer travel or Firm for less movement under braking and acceleration.
 - **Pressure** — Standard, Low for a broader footprint and more flotation, or High to dig further into loose sand.
 
+Select **Gearbox → Manual** for a six-speed sequential box. D-pad up and down shift one gear. Hold the right stick button to open the clutch. The gearbox rejects downshifts that would over-rev the engine. Launch assistance is still active. The Race map raises peak output and extends the gearing. High rev plus Race gives the highest peak power.
+
+Choose a **Paint** color, **Wheels** finish and **Exhaust** note. Select **Walk around** to inspect the vehicle on the workshop floor. Move with the left stick or WASD and look around with the right stick or arrow keys. Press B or Esc to return.
+
+## Replay and photos
+
+Choose **Pause → Replay / Photo** to review the last 12 seconds. Press A or Space to pause playback. Scrub with the left stick or arrow keys, orbit with the right stick or WASD and zoom with the triggers or Q and E. Click the left stick or press T for normal or half speed. Switch riders with X or C. Hide controls with View or H. Press Y or R to save a clean PNG, then B or Esc to return to the paused ride.
+
+Photos live in Godot’s `user://photos` directory. The usual location on SteamOS is `~/.local/share/godot/app_userdata/Slipcrest/photos`. On macOS look under `~/Library/Application Support/Godot/app_userdata/Slipcrest/photos`. Replay moves both riders and vehicles over the sand as it looked when paused. Tire spray and towing hardware are hidden during playback.
+
 ## First ride
 
 Start in **Launch Valley** and hold the throttle straight through the first ridge. Pull back gently to raise the front wheel, then release the stick as you approach the landing. Turning the front wheel too far on touchdown can send you sideways. Brake before the crest to keep the jumps short.
 
 For a bigger descent, select **Drop zone → High Divide**. Ride out along the crest and steer in the air to move your landing left or right. The triggers adjust your forward speed. Choose **Pause → Air steering → Ballistic** to keep pitch, yaw and roll without changing your flight path with the controls. **Assisted** is the default for both players.
+
+Try a **whip** on a long jump. In Assisted mode hold A and steer sideways for about a second, then release both to line up the landing. For a flip on the MX, keep the throttle open through Launch Valley and pitch forward or back on the third long jump. Release after about two seconds and level out before landing.
 
 Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark and ride your own line. A tire sinks deeper on the first pass. The floor of the rut packs down, so you can carry more speed on the next pass. Both riders can feel that change.
 
@@ -59,7 +94,7 @@ In a turn, tap **A** to break the rear tire loose. Straighten up as you ease off
 
 To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tires spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle. Holding a burnout for too long can bury the driven axle. On a steep slip face, a heavily loaded tire can start a small slide. Wind gradually softens old tracks as you ride.
 
-For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Ease the stick toward center to put the front tire down. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. The rail driver stays inside the cage. Wait about four seconds to respawn or press Y to recover now.
+For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Ease the stick toward center to put the front tire down. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. Drivers in the rail, UTV and truck stay inside their cages. Wait about four seconds to respawn or press Y to recover now.
 
 Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
 
@@ -76,6 +111,9 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 | Rotate camera | Right stick | — | — |
 | Hook up or release the tow strap | Click left stick | T | U |
 | Recover in place | Y | R | O |
+| Manual shift down / up | D-pad down / up | 1 / 2 | [ / ] |
+| Manual clutch | Hold right stick button | G | Period |
+| Place / undo gate | D-pad right / left | F / Backspace | P1 only |
 | Toggle instruments | View | H | H |
 | Pause | Menu | Esc | Esc |
 | Confirm / join | A | Enter or Space | M |

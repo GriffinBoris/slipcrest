@@ -22,7 +22,7 @@ Sustained tire shear in a deep cut builds resistance until the axle bogs. Moveme
 
 Pitch against the throttle to unload the front axle. Push forward while braking to transfer the load to the front. Ground-relative torque assists balance the MX and both quads. A stunt label requires the corresponding axle to unload. The rail has a longer wheelbase and stays planted.
 
-At an impact, the machine retains its incoming velocity, angular velocity and travel direction. The chassis uses multiple tire, frame and cage contacts. The fixed-step solver applies friction and angular impulses at each contact. On the bike and quads, the rig hands the current grip, boot, shoulder and helmet positions to `src/tumble.gd`. A 17-point position-based ragdoll solves body and joint constraints six times per tick in coordinates relative to the release. Its contacts sample the current sand. The pilot becomes independent of the chassis until recovery. The camera tracks the rider, and contact speed drives bursts of grit. The rail driver stays inside the cage.
+At an impact, the machine retains its incoming velocity, angular velocity and travel direction. The chassis uses multiple tire, frame and cage contacts. The fixed-step solver applies friction and angular impulses at each contact. On the bike and quads, the rig hands the current grip, boot, shoulder and helmet positions to `src/tumble.gd`. A 17-point position-based ragdoll solves body and joint constraints six times per tick in coordinates relative to the release. Its contacts sample the current sand. The pilot becomes independent of the chassis until recovery. The camera tracks the rider, and contact speed drives bursts of grit. The rail, UTV and truck drivers stay inside their cages.
 
 The ragdoll is a forward simulation. Rendering an existing state twice has no effect on that state. For a replay, step forward from the same release and inputs. Pause freezes the solver. A reset or the 3.8-second timer restores the seated pose and camera. The collision shapes approximate the mesh, so the rider can overlap the machine briefly.
 
@@ -66,15 +66,28 @@ Both cameras see the riders and their spray. The seed and fixed-step clock drive
 
 `src/sound.gd` blends idle, midrange and high RPM with a synthesized exhaust for each vehicle. The engine and exhaust follow a common firing rate. A shift reduces power briefly. Wind responds to speed and gusts. The tire scrape rises with wheel load and sinkage, and sliding grit follows wheelspin. The two riders have independent random sequences and separate stereo positions. Pausing freezes all playback, including impacts. The mixer uses its own random generators so it cannot affect the physics simulation.
 
+## Dune Playground
+
+The new district blends a second height grid into the original landscape. `tools/parks.py` builds the jump faces, bowl, canyon, graded strip and camp benches. Lighting uses precomputed horizon occlusion with separate twilight weights. `src/desert.gd` advances daylight, fog and direct light while riding. Dusk changes the sky reflection at most twice a second. Local headlights use the beam attenuation independent of the horizon maps.
+
+`src/events.gd` owns the countdown, ordered gates, scores and records. The race timer starts on the first live physics tick. A signed-distance test intersects each motion segment with its next gate plane. A crossing only counts in the route direction and between the flag poles. Half-mile timing uses speed in the horizontal plane. Freestyle integrates rotation in local axes and waits for a stable touchdown before banking air points. Follow the leader lets the chase rider collect each flag in a small radius, even from a different approach.
+
+`src/replay.gd` samples the displayed nodes at up to 30 Hz after the wheels, grips, rider and crash handoff have been posed. The 12-second buffer resets at a manual recovery or launch. The replay inspector freezes physics, stores the live poses and cameras, then interpolates the saved transforms at the playback cursor. Exit restores both views. Wind, track geometry and lamp states stay at the paused instant. No second physics run is involved. Best-run ghosts only store chassis poses at 12 Hz in a separate file and do not participate in contacts or scoring.
+
+`src/bay.gd` builds the workshop from reusable primitive meshes and materials. Showroom rigs use a level support plane. The main simulation owns chassis motion on the dunes. The steering rack, wheel compression, hub and tire transforms remain per vehicle. Turbo pressure follows revs and throttle load. The audio mixer reads that pressure from the drivetrain. Engine notes use a shared source recording with independent cylinder pulses and exhaust filtering for each machine.
+
 ## Asset pipeline
 
 The repository contains all prepared assets. Regeneration is optional. Run these commands from the repository root with Blender 5, Python 3 with NumPy and FFmpeg available. The last group downloads the CC0 recording credited in [CREDITS.md](CREDITS.md).
 
 ```sh
 python3 tools/terrain.py
+python3 tools/parks.py
+python3 tools/exhaust.py
 blender --background --factory-startup -P tools/rider.py
 blender --background --factory-startup -P tools/equipment.py
 blender --background --factory-startup -P tools/motorsport.py
+blender --background --factory-startup -P tools/heavy.py
 
 mkdir -p build
 touch build/.gdignore

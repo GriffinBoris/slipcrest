@@ -55,7 +55,8 @@ func test_garage():
 	change(g, "Dune seed", "left")
 	expect(g.start_at(g.site) == ridge, "same seed restores the same ridge")
 	expect(g.sand.height(peak.x, peak.y) == original, "same seed reproduces terrain")
-	change(g, "Rider 1", "left")
+	for n in 3:
+		change(g, "Rider 1", "left")
 	change(g, "Rider 2")
 	change(g, "Workshop", "ok")
 	expect(g.mode == g.Mode.SHOP and g.selection == [3, 2], "shop at selected vehicles")
@@ -72,9 +73,11 @@ func test_garage():
 		),
 		"parts refresh"
 	)
-	change(g, "Vehicle")
+	for n in 3:
+		change(g, "Vehicle")
 	expect(g.selection[0] == 0 and g.riders[0].motor == 0, "parts tied to model")
-	change(g, "Vehicle", "left")
+	for n in 3:
+		change(g, "Vehicle", "left")
 	change(g, "Rider")
 	expect(g.riders[0].kind == 2 and g.riders[0].motor == 0, "workshop player two")
 	change(g, "Motor", "left")

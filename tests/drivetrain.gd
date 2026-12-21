@@ -26,7 +26,7 @@ func expect(ok: bool, label: String):
 
 func _initialize():
 	var s := Patch.new()
-	for kind in 4:
+	for kind in 6:
 		test_rotor(s, kind)
 		test_flight(s, kind)
 		test_pressure(s, kind)

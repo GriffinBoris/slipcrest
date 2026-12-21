@@ -2,15 +2,51 @@ uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
 uniform sampler2D cuts : repeat_disable, filter_linear;
+uniform int climate;
+uniform vec2 evening;
+uniform sampler2D park_height : repeat_disable, filter_linear;
+uniform sampler2D park_light : repeat_disable, filter_linear;
+uniform sampler2D twilight_tex : repeat_enable, filter_linear;
 uniform vec2 phase;
 uniform vec2 corner;
 uniform float cell_pitch;
 vec3 weather_at(vec2 p){
 	return textureLod(weather,(p+32.)/16384.,0.).xyz;
 }
+float park_mix(vec2 p){
+	vec2 d=p-vec2(12288.,0.);
+	float edge=max(max(d.x,abs(d.y)),755.+(-d.x-866.)*(267./156.));
+	return 1.-smoothstep(755.,1022.,edge);
+}
+vec2 park_uv(vec2 p){
+	return (p-vec2(12288.,0.)+1024.5)/2048.;
+}
+vec3 geology(vec2 p){
+	float weight=park_mix(p);
+	float occ=0.;
+	float gold=climate==1?1.:0.;
+	if(climate==4)gold=evening.x*(1.-evening.y);
+	if(weight<1.){
+		vec2 uv=(p+weather_at(p).xy+2.)/16384.;
+		occ=textureLod(horizon_tex,uv,0.).r;
+		if(gold>0.)occ=mix(occ,textureLod(twilight_tex,uv,0.).r,gold);
+	}
+	vec3 data=vec3(occ,0.,0.);
+	if(weight>0.){
+		vec4 local=textureLod(park_light,park_uv(p),0.);
+		data=mix(data,vec3(mix(local.r,local.g,gold),local.ba),weight);
+	}
+	return data;
+}
 float base(vec2 p){
+	float weight=park_mix(p);
+	float local=0.;
+	if(weight>0.){
+		local=textureLod(park_height,park_uv(p),0.).r*511.9921875-128.;
+		if(weight>=1.)return local;
+	}
 	vec3 delta=weather_at(p);
-	return textureLod(height_tex,(p+delta.xy+2.)/16384.,0.).r*511.9921875-128.+delta.z;
+	return mix(textureLod(height_tex,(p+delta.xy+2.)/16384.,0.).r*511.9921875-128.+delta.z,local,weight);
 }
 float offset(vec2 p){
 	vec2 uv=((p-corner)/cell_pitch+.5)/float(textureSize(cuts,0).x);
@@ -40,6 +76,9 @@ vec2 wind(vec2 p){
 
 // Match Sand.sheet in the contact solver. The high-frequency optical grain
 // sits on this softer layer, which actually moves the hubs and suspension.
+float playa(vec2 p){
+	return 1.-smoothstep(33.,109.,max(abs(p.x-11469.),abs(p.y)-620.));
+}
 vec2 sheet(vec2 p){
 	vec2 t=(p+phase)*(TAU/16384.);
 	float fold=sin(812.*t.x+351.*t.y+1.53*sin(222.*t.y-173.*t.x));
@@ -48,5 +87,5 @@ vec2 sheet(vec2 p){
 	float swell=sin(1753.*t.y-732.*t.x+1.61*fold+.76*pocket);
 	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell);
 	float chop=sin(6113.*t.y-1032.*t.x+1.87*curl+fold);
-	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness),softness);
+	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p)),softness);
 }

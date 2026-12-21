@@ -48,6 +48,26 @@ static func verify(game):
 				await tree.process_frame
 		ok = ok and game.rescue.finished and game.tow.attached and not game.riders[1].bogged
 		print("Rescue completed ", game.rescue.finished, " in %.2f s" % game.rescue.elapsed)
+		game.garage()
+		game.layout = 1
+		game.selection = [4, 5]
+		game.activity = game.Events.DRAG
+		game.weather = 4
+		game.press(-2, "ok")
+		game.press(-3, "ok")
+		for tick in 964:
+			game.advance(1. / 120., [pull, pull])
+			if tick % 8 == 0 and not game.views.is_empty():
+				await tree.process_frame
+		for r in game.event.run:
+			ok = ok and r.sixty > 0. and r.sixty < 4.6
+			print("Salt Flats 0-60 mph  %.2f s" % r.sixty)
+		ok = (
+			ok
+			and game.event.run.size() == 2
+			and game.riders[0].kind == 4
+			and game.riders[1].kind == 5
+		)
 	game.garage()
 	print("SLIPCREST READY" if ok else "SLIPCREST CHECK FAILED")
 	await tree.create_timer(.25).timeout

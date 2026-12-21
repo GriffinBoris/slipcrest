@@ -11,7 +11,7 @@ run() {
         exit 1
     fi
 }
-run import --import
+run import --single-threaded-scene --import
 run checks --script tests/check.gd
 cat build/checks.log
 grep -q '0 failures' build/checks.log
@@ -33,5 +33,11 @@ run motion --script tests/sand_motion.gd
 grep 'Sand motion: .*0 failures' build/motion.log
 run sessions --script tests/sessions.gd
 grep 'Sessions: .*0 failures' build/sessions.log
+run power --script tests/power.gd
+grep 'Power: .*0 failures' build/power.log
+run playground --script tests/playground.gd
+grep 'Playground: .*0 failures' build/playground.log
+run district --script tests/district.gd
+grep 'District: .*0 failures' build/district.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

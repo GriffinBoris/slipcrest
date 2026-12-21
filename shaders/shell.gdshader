@@ -9,6 +9,8 @@ uniform bool quad;
 uniform bool fork;
 uniform bool hardware;
 uniform vec4 alloy: source_color;
+uniform vec4 race_colour: source_color = vec4(0.);
+uniform float buildup : hint_range(0.,1.) = 0.;
 uniform vec3 axle_offset;
 varying vec3 local;
 void vertex(){
@@ -34,6 +36,7 @@ void fragment(){
 	float mask=smoothstep(.021,.08,base.b-max(base.r,base.g));
 	if(quad)mask=smoothstep(.006,.034,min(base.g,base.r)-base.b);
 	vec3 coat=quad ? vec3(.052,.135,.129) : vec3(.813,.051,.008);
+	coat=mix(coat,race_colour.rgb,race_colour.a);
 	vec3 enamel=coat*(.65+1.36*luma);
 	float stripe=fract(3.2*local.y+1.66*local.z);
 	enamel=mix(enamel,vec3(.027,.032,.034),smoothstep(.77,.79,stripe)*.84);
@@ -43,9 +46,10 @@ void fragment(){
 	float metal=grey*(1.-smoothstep(.055,.092,luma))*smoothstep(.012,.045,luma)*.32;
 	float clay=smoothstep(.055,.41,patina)*.36;
 	clay*=(1.-smoothstep(.16,.91,local.y));
+	clay+=buildup*(.18+.29*(1.-smoothstep(.12,1.29,local.y)))*smoothstep(.022,.27,patina);
 	float scuff=smoothstep(.37,.54,mottled)*smoothstep(.20,.49,soil);
 	vec3 sand=vec3(.253,.144,.062);
-	ALBEDO=mix(base*(.82+.44*soil),sand,clay+.16*scuff);
+	ALBEDO=mix(base*(.82+.44*soil),sand,min(.79,clay+.16*scuff));
 	ROUGHNESS=clamp(rough+clay*.5+.094*(mottled-.19),.13,.96);
 	METALLIC=metal;
 	NORMAL_MAP=texture(details,UV).rgb;

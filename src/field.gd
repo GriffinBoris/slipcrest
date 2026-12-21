@@ -84,6 +84,9 @@ func setup(world: Sand, layer: int) -> void:
 	add_child(dust)
 	bind_surface("height_tex", model.texture())
 	bind_surface("horizon_tex", model.shadow_texture())
+	bind_surface("twilight_tex", model.twilight_texture())
+	bind_surface("park_height", model.park_texture())
+	bind_surface("park_light", model.light_texture())
 	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_RF)
 	map = ImageTexture.create_from_image(chart)
 	bind_surface("cuts", map)
@@ -94,6 +97,14 @@ func setup(world: Sand, layer: int) -> void:
 func bind_surface(key: StringName, value: Variant):
 	material.set_shader_parameter(key, value)
 	drift.set_shader_parameter(key, value)
+
+
+func atmosphere(index: int):
+	bind_surface("climate", index)
+
+
+func sunlight(gold: float, night: float):
+	bind_surface("evening", Vector2(gold, night))
 
 
 func wind_at(flow: Vector4):

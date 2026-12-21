@@ -16,9 +16,24 @@ const Tumble = preload("res://src/tumble.gd")
 const Tow = preload("res://src/tow.gd")
 const Rescue = preload("res://src/rescue.gd")
 const Trails = preload("res://src/trails.gd")
+const Events = preload("res://src/events.gd")
+const Parks = preload("res://src/parks.gd")
+const Replay = preload("res://src/replay.gd")
+const Bay = preload("res://src/bay.gd")
+const WEATHER := ["Day", "Sunset", "Night", "Sandstorm", "Dusk ride"]
+const TRIM := ["Gearbox", "Paint", "Wheels", "Exhaust"]
+const FINISHES := [
+	["Automatic", "Manual"],
+	["Stock", "Ember", "Glacier", "Volt", "Graphite"],
+	["Stock", "Black", "Bronze", "White"],
+	["Stock", "Sport", "Deep"]
+]
 const MARKED := Drops.WILD + 1
-const RIDES = ["MX 450", "ATV 700", "Sand Rail 1600", "Dune Twin 350"]
-const DESCRIPTIONS = ["MOTOCROSS", "UTILITY QUAD", "SAND RAIL", "SPORT QUAD"]
+const PARK_START := MARKED + 1
+const RIDES = ["MX 450", "ATV 700", "Sand Rail 1600", "Dune Twin 350", "Turbo UTV", "Trophy Truck"]
+const DESCRIPTIONS = [
+	"MOTOCROSS", "UTILITY QUAD", "SAND RAIL", "SPORT QUAD", "TURBO SIDE-BY-SIDE", "DESERT TRUCK"
+]
 const PARTS = ["Tires", "Motor", "Power", "Suspension", "Pressure"]
 const CHOICES = [
 	["All terrain", "Paddle", "Hardpack"],
@@ -55,13 +70,24 @@ const NOTES = [
 	]
 ]
 const CAMS = ["Chase", "Wide", "Helmet"]
-enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP }
+enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP, REPLAY, WALK }
 var mode := Mode.GARAGE
 var from_mode := Mode.GARAGE
 var layout := 0
 var selection := [0, 1]
 var builds := [[], []]
 var mechanic := 0
+var trims := [[], []]
+var activity := Events.FREE
+var event := Events.new()
+var weather := 0
+var replay := Replay.new()
+var bay := Bay.new()
+var menu_pad := Keys.LEFT
+var trophies := 0
+var rescue_times := [0., 0., 0.]
+var event_profile := ""
+var rescue_length := 0
 var world_seed := 0
 var wild := Vector2.ZERO
 var lookout := -1
@@ -120,8 +146,10 @@ func _ready():
 	for i in 2:
 		for model in RIDES.size():
 			builds[i].append([0, 0, 0, 0, 0])
+			trims[i].append([0, 0, 0, 0])
 	if not demo:
 		trails = Trails.new(store_path)
+		event_profile = store_path
 		get_tree().auto_accept_quit = false
 		world_seed = randi_range(1, 999999)
 	if not demo and config.load(store_path) == OK:
@@ -135,8 +163,19 @@ func _ready():
 				if saved is Array and saved.size() in [4, PARTS.size()]:
 					for slot in saved.size():
 						builds[k][model][slot] = clampi(int(saved[slot]), 0, 2)
+				var trim = config.get_value("custom", "r%d_model%d" % [k, model], [])
+				if trim is Array and trim.size() == TRIM.size():
+					for part in TRIM.size():
+						trims[k][model][part] = clampi(
+							int(trim[part]), 0, FINISHES[part].size() - 1
+						)
+		event.restore(config)
+		weather = clampi(int(config.get_value("game", "weather", 0)), 0, WEATHER.size() - 1)
+		trophies = clampi(int(config.get_value("playground", "badges", 0)), 0, 3)
 		world_seed = clampi(int(config.get_value("game", "seed", world_seed)), 0, 999999)
-		site = clampi(int(config.get_value("game", "site", 0)), 0, MARKED)
+		site = clampi(
+			int(config.get_value("game", "site", 0)), 0, PARK_START + Parks.SITES.size() - 1
+		)
 		high = config.get_value("game", "high", true)
 		air_assist = config.get_value("game", "air_assist", true)
 		shake = config.get_value("game", "shake", true)
@@ -146,6 +185,9 @@ func _ready():
 		mileage = config.get_value("stats", "distance", 0.)
 		rescue_best = config.get_value("stats", "rescue_best", 0.)
 		rescue_count = config.get_value("stats", "rescues", 0)
+		rescue_times[0] = rescue_best
+		for k in [1, 2]:
+			rescue_times[k] = config.get_value("stats", "rescue%d" % k, 0.)
 	if world_seed:
 		sand.reseed(world_seed)
 	restore_tracks()
@@ -153,6 +195,8 @@ func _ready():
 	add_child(desert)
 	desert.add_child(tow)
 	desert.add_child(rescue)
+	desert.add_child(event)
+	desert.add_child(bay)
 	rescue.visible = false
 	desert.quality(high)
 	EngineSound.buses()
@@ -201,6 +245,10 @@ func save_stats():
 		config.set_value("game", "vehicle" + str(k), selection[k])
 		for model in RIDES.size():
 			config.set_value("workshop", "r%d_model%d" % [k, model], builds[k][model])
+			config.set_value("custom", "r%d_model%d" % [k, model], trims[k][model])
+	config.set_value("game", "weather", weather)
+	config.set_value("playground", "badges", trophies)
+	event.store(config)
 	config.set_value("game", "audio", audio_on)
 	config.set_value("game", "high", high)
 	config.set_value("game", "shake", shake)
@@ -208,7 +256,9 @@ func save_stats():
 	config.set_value("stats", "air", best)
 	config.set_value("stats", "speed", best_run)
 	config.set_value("stats", "distance", mileage)
-	config.set_value("stats", "rescue_best", rescue_best)
+	config.set_value("stats", "rescue_best", rescue_times[0])
+	for k in [1, 2]:
+		config.set_value("stats", "rescue%d" % k, rescue_times[k])
 	config.set_value("stats", "rescues", rescue_count)
 	if config.save(store_path) != OK:
 		notify_user("Could not save records")
@@ -248,6 +298,10 @@ func switch_world(world: Sand):
 
 func resize():
 	var full := get_viewport().get_visible_rect().size
+	if mode == Mode.REPLAY and replay.live and not views.is_empty():
+		panels[0].size = full
+		views[0].size = Vector2i(get_window().size)
+		return
 	var sz := full
 	if active == 2:
 		if layout == 1:
@@ -272,6 +326,9 @@ func resize():
 
 
 func clear():
+	replay.reset()
+	event.stop()
+	bay.visible = false
 	tow.release()
 	if slough:
 		slough.clear()
@@ -292,15 +349,30 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 	var preview_pair: bool = preview and mode == Mode.GARAGE and rows()[cursor] == "Tow rescue"
 	if training or preview_pair:
 		var lead: int = rescue.driver if training else 0
-		model = Machine.RAIL if slot == lead else Machine.UTILITY
+		model = (
+			[Machine.RAIL, Machine.UTV, Machine.TRUCK][rescue_length]
+			if slot == lead
+			else Machine.UTILITY
+		)
 	var m := Machine.new(sand, model, [] if training or preview_pair else builds[slot][model])
 	m.air_assist = air_assist
 	m.spawn(where, yaw)
+	var trim: Array = [0, 0, 0, 0] if training or preview_pair else trims[slot][model]
+	m.manual = bool(trim[0])
+	if mode == Mode.SHOP:
+		# The workshop floor is level. Physics resumes on the real dunes at launch.
+		m.basis = Basis.IDENTITY
+		m.p = bay.position + Vector3.UP * m.com
 	riders.append(m)
 	look_inputs.append([Vector2.ZERO, false])
 	var rig := Rig.new()
 	desert.add_child(rig)
+	rig.showroom = mode == Mode.SHOP
 	rig.setup(m, slot == 1)
+	rig.paint(trim[1])
+	rig.rims(trim[2])
+	rig.headlights(weather > 0 and mode != Mode.SHOP)
+	rig.sync()
 	for key in ["Helmet", "Jacket"]:
 		rig.joints[key].layers = 8 << i
 	rigs.append(rig)
@@ -311,6 +383,7 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 	plumes.append(plume)
 	var engine := EngineSound.new()
 	add_child(engine)
+	engine.exhaust = trim[3]
 	motors.append(engine)
 	cameras[i].initialized = false
 	cameras[i].mode = 0
@@ -339,10 +412,20 @@ func showcase():
 	clear()
 	lookout = -1
 	var overlook := Vector2(6340, -1496)
+	if mode == Mode.SHOP:
+		bay.show_vehicle(sand, overlook)
+		bay.award(trophies)
 	create_player(0, overlook, -.94, true)
+	desert.conditions(0 if mode == Mode.SHOP else weather, 0., riders)
 	var pair_preview: bool = mode == Mode.GARAGE and rows()[cursor] == "Tow rescue"
 	if pair_preview or (layout > 0 and mode != Mode.SHOP):
-		var pair := Vector2(-2.9, 2.10) if 2 in selection or pair_preview else Vector2(-2.16, 1.65)
+		var pair := (
+			Vector2(-2.9, 2.10)
+			if riders[0].caged() or selection[1] in [2, 4, 5] or pair_preview
+			else Vector2(-2.16, 1.65)
+		)
+		if (5 in selection and not pair_preview) or (pair_preview and rescue_length == 2):
+			pair *= 1.32
 		create_player(1, overlook + pair, -.70, true)
 	if views.is_empty():
 		return
@@ -352,12 +435,16 @@ func showcase():
 
 
 func place_name(zone: int) -> String:
+	if zone >= PARK_START:
+		return Parks.PLACES[zone - PARK_START]
 	if zone == MARKED:
 		return "Marked line"
 	return "Wild Dunes" if zone == Drops.WILD else Machine.PLACES[zone]
 
 
 func start_at(zone: int) -> Vector2:
+	if zone >= PARK_START:
+		return Parks.SITES[zone - PARK_START]
 	if zone == MARKED:
 		return saved_marks[0][0]
 	return wild if zone == Drops.WILD else Machine.SITES[zone]
@@ -369,7 +456,22 @@ func overview() -> int:
 	var labels := rows()
 	if cursor >= labels.size():
 		return -1
+	if labels[cursor] == "Activity":
+		if activity == Events.DRAG:
+			return PARK_START + 5
+		if activity == Events.CLIMB:
+			return PARK_START
+		if activity == Events.SPRINT:
+			return 0
 	if labels[cursor] == "Drop zone":
+		if activity == Events.DRAG:
+			return PARK_START + 5
+		if activity == Events.CLIMB:
+			return PARK_START
+		if activity == Events.SPRINT:
+			return 0
+		if activity == Events.CUSTOM:
+			return -1
 		return site
 	if labels[cursor] == "Dune seed":
 		return Drops.WILD
@@ -380,6 +482,9 @@ func orbit_menu():
 	if cameras.is_empty():
 		return
 	var cam = cameras[0]
+	if mode == Mode.SHOP:
+		bay.orbit(cam, menu_time, riders[0])
+		return
 	var zone := overview()
 	if zone != lookout:
 		lookout = zone
@@ -403,13 +508,12 @@ func orbit_menu():
 	fields[0].wind_at(sand.airflow(menu_time))
 	var at: Vector3 = riders[0].p + Vector3.UP * .26
 	var solo := riders.size() == 1
-	var rail: bool = riders[0].kind == 2 or (not solo and riders[1].kind == 2)
+	var rail: bool = riders[0].caged() or (not solo and riders[1].caged())
 	var orbit := .21 * sin(menu_time * .18) if mode != Mode.SHOP else .72 * sin(menu_time * .28)
 	var ray := Basis(Vector3.UP, 1.31 + orbit).z
 	var radius := (6.7 if rail else 4.98) if solo else (9.6 if rail else 7.53)
-	if mode == Mode.SHOP:
-		radius *= 1.19
-		at.y -= .29
+	if riders[0].kind == 5 or (not solo and riders[1].kind == 5):
+		radius *= 1.29
 	var eye := at + ray * radius + Vector3.UP * (.68 + .22 * sin(menu_time * .22))
 	var target := at + Vector3.UP * .01
 	cam.position = eye
@@ -432,7 +536,7 @@ func launch(driver := 0):
 		# Each attempt has its own fresh pit. Never cut into a free ride.
 		if sand.clock > 0. or not sand.tiles.is_empty():
 			sand.reseed(0)
-		rescue.reset(driver, sand)
+		rescue.reset(driver, sand, rescue_length)
 	elif site == MARKED:
 		markers = saved_marks.duplicate(true)
 	mode = Mode.RIDE
@@ -440,17 +544,32 @@ func launch(driver := 0):
 	# render before starting buffers that need refilling on the main thread.
 	sound_start_frame = Engine.get_frames_drawn() + 2
 	active = 1 if layout == 0 else 2
+	if not training:
+		var at := start_at(site)
+		var angle: float = markers[0][1] if markers else 0.
+		if activity == Events.CUSTOM and not world_seed in event.worlds:
+			activity = Events.BUILD
+		if activity == Events.FOLLOW and active < 2:
+			activity = Events.FREE
+		event.prepare(activity, at, angle, sand, active)
+		event.load_ghost(event_profile, sand)
+	desert.begin_dusk()
 	resize()
 	for i in active:
 		if training:
-			create_player(i, Vector2(0., Rescue.LEAD if i == driver else 0.), 0.)
+			create_player(i, rescue.origin + Vector2(0., Rescue.LEAD if i == driver else 0.), 0.)
 			if i != driver:
 				riders[i].bury_for_rescue()
+		elif event.kind in [Events.SPRINT, Events.CLIMB, Events.CUSTOM, Events.BUILD, Events.DRAG]:
+			var offset := (2.25 if i == 0 else -2.25) if active == 2 else 0.
+			var angle := event.direction
+			create_player(i, event.origin + Vector2(cos(angle), -sin(angle)) * offset, angle)
 		elif markers:
 			create_player(i, markers[i][0], markers[i][1])
 		else:
 			var across := (1 if not i else -1) * 1.86 if active == 2 else 0.
 			create_player(i, start_at(site) + Vector2(across, 0.), 0.)
+	desert.conditions(weather, 0., riders)
 	status_time = 0.
 	update_scene(1. / 60.)
 	save_stats()
@@ -458,6 +577,9 @@ func launch(driver := 0):
 
 func recover(i: int, start := false):
 	tow.release()
+	if event.timed() and event.ended:
+		launch()
+		return
 	if training:
 		launch(rescue.driver)
 		return
@@ -469,6 +591,9 @@ func recover(i: int, start := false):
 		)
 	else:
 		riders[i].recover()
+	var p: Vector3 = riders[i].p
+	event.recover(i, Vector2(p.x, p.z))
+	replay.discontinuity()
 	clear_fall(i)
 	if not cameras.is_empty():
 		cameras[i].initialized = false
@@ -480,7 +605,11 @@ func notify_user(msg: String):
 
 
 func device_changed(id: int, connected: bool):
-	if connected or mode in [Mode.GARAGE, Mode.SHOP]:
+	if not connected and mode == Mode.WALK and id == menu_pad:
+		mode = Mode.SHOP
+		orbit_menu()
+		return
+	if connected or mode in [Mode.GARAGE, Mode.SHOP, Mode.WALK]:
 		return
 	if mode == Mode.JOIN or (mode == Mode.HELP and from_mode == Mode.GARAGE):
 		if mode == Mode.JOIN and id == controls.slots[0]:
@@ -501,6 +630,8 @@ func stop_rumble():
 
 
 func pause_ride():
+	if mode == Mode.REPLAY:
+		replay.close(self)
 	stop_rumble()
 	mode = Mode.PAUSE
 	cursor = 0
@@ -521,26 +652,72 @@ func resume():
 func rows() -> Array:
 	if mode == Mode.SHOP:
 		var list := ["Rider"] if layout else []
-		return list + ["Vehicle"] + PARTS + ["Restore stock", "Done"]
+		return (
+			list + ["Vehicle"] + PARTS + TRIM + ["Walk around", "Badges", "Restore stock", "Done"]
+		)
 	if mode == Mode.PAUSE:
 		var list := ["Resume", "Restart line", "Garage"]
 		if active == 2:
 			list.append("Split")
 		if training:
 			list[1] = "Retry rescue"
-		list.append("Swap roles" if training else "Mark start")
-		return list + ["Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+			list.append("Swap roles")
+		elif event.kind == Events.BUILD:
+			list[1] = "Reset course"
+			list.append("Save and race")
+		elif event.timed():
+			list[1] = "Retry event"
+			if event.is_race() and active == 1:
+				list.append("Ghost")
+		else:
+			list.append("Mark start")
+		return (
+			list
+			+ [
+				"Replay / Photo",
+				"Weather",
+				"Air steering",
+				"Graphics",
+				"Shake",
+				"Audio",
+				"Controls",
+				"Quit"
+			]
+		)
 	var list := ["Ride", "Screen", "Rider 1"]
 	if layout:
 		list.append("Rider 2")
-	return list + ["Drop zone", "Workshop", "Dune seed", "Tow rescue", "Controls", "Quit"]
+	return (
+		list
+		+ [
+			"Activity",
+			"Drop zone",
+			"Workshop",
+			"Weather",
+			"Dune seed",
+			"Tow rescue",
+			"Controls",
+			"Quit"
+		]
+	)
 
 
 func value(label: String) -> String:
+	if label in TRIM:
+		var slot := TRIM.find(label)
+		return FINISHES[slot][trims[mechanic][selection[mechanic]][slot]]
 	if label in PARTS:
 		var p := PARTS.find(label)
 		return CHOICES[p][builds[mechanic][selection[mechanic]][p]]
 	match label:
+		"Tow rescue":
+			return ["Pit • 30 ft", "Dunes • 90 ft", "Camp • 180 ft"][rescue_length]
+		"Activity":
+			return Events.NAMES[activity]
+		"Weather":
+			return WEATHER[weather]
+		"Ghost":
+			return "On" if event.visible_ghost else "Off"
 		"Dune seed":
 			return "%06d" % world_seed
 		"Rider":
@@ -554,6 +731,14 @@ func value(label: String) -> String:
 		"Rider 2":
 			return RIDES[selection[1]]
 		"Drop zone":
+			if activity == Events.DRAG:
+				return "Salt Flats"
+			if activity == Events.CLIMB:
+				return "Wall Run"
+			if activity == Events.SPRINT:
+				return "Launch Valley"
+			if activity == Events.CUSTOM:
+				return "Saved course"
 			return place_name(site)
 		"Air steering":
 			return "Assisted" if air_assist else "Ballistic"
@@ -583,6 +768,28 @@ func customize(label: String, direction: int):
 		selection[mechanic] = posmod(selection[mechanic] + direction, RIDES.size())
 	elif label == "Restore stock":
 		builds[mechanic][selection[mechanic]] = [0, 0, 0, 0, 0]
+		trims[mechanic][selection[mechanic]] = [0, 0, 0, 0]
+	elif label == "Walk around":
+		mode = Mode.WALK
+		bay.walk_start()
+		return
+	elif label == "Badges":
+		var cost := (trophies + 1) * 300
+		if trophies == 3:
+			notify_user("All three workshop trophies earned")
+		elif event.credits >= cost:
+			event.credits -= cost
+			trophies += 1
+			bay.award(trophies)
+			save_stats()
+			notify_user("New trophy on the workshop shelf")
+		else:
+			notify_user("Earn %d more credits from events" % (cost - event.credits))
+		return
+	elif label in TRIM:
+		var slot := TRIM.find(label)
+		var trim: Array = trims[mechanic][selection[mechanic]]
+		trim[slot] = posmod(trim[slot] + direction, FINISHES[slot].size())
 	else:
 		var p := PARTS.find(label)
 		var build: Array = builds[mechanic][selection[mechanic]]
@@ -600,6 +807,14 @@ func press(id: int, cmd: String):
 			else Window.MODE_WINDOWED
 		)
 		return
+	if mode == Mode.REPLAY:
+		replay.press(self, cmd)
+		return
+	if mode == Mode.WALK:
+		if cmd in ["pause", "back", "ok"]:
+			mode = Mode.SHOP
+			orbit_menu()
+		return
 	if mode == Mode.RIDE:
 		var idx := controls.slots.find(id)
 		if cmd == "pause":
@@ -607,13 +822,21 @@ func press(id: int, cmd: String):
 		elif cmd == "hud":
 			hud = not hud
 		elif idx >= 0 and idx < active:
-			if cmd == "tow":
+			if cmd in ["shift_up", "shift_down"] and event.countdown <= 0.:
+				riders[idx].shift(1 if cmd == "shift_up" else -1)
+			if event.kind == Events.BUILD and idx == 0:
+				if cmd == "gate" and riders[0].disabled <= 0.:
+					var p: Vector3 = riders[0].p
+					notify_user(event.place(Vector2(p.x, p.z), sand))
+				elif cmd == "undo" or cmd == "back":
+					notify_user(event.undo())
+			if cmd == "tow" and not event.timed():
 				var msg := tow.toggle(riders, idx)
 				if not training or not tow.attached:
 					notify_user(msg)
 				else:
 					status_time = 0.
-			if cmd == "reset":
+			if cmd == "reset" and event.countdown <= 0.:
 				recover(idx)
 			if cmd == "cam" and not cameras.is_empty():
 				cameras[idx].mode = (cameras[idx].mode + 1) % 3
@@ -663,9 +886,41 @@ func press(id: int, cmd: String):
 	if value(label) == "" and cmd != "ok":
 		return
 	if mode == Mode.SHOP:
+		menu_pad = id
 		customize(label, d)
 		return
 	match label:
+		"Replay / Photo":
+			mode = Mode.REPLAY
+			replay.open(self, id)
+		"Activity":
+			activity = posmod(activity + d, Events.NAMES.size())
+			if activity == Events.CUSTOM and not world_seed in event.worlds:
+				activity = posmod(activity + d, Events.NAMES.size())
+			if activity == Events.FOLLOW and not layout:
+				layout = 1
+				if site == MARKED and not marked_available():
+					site = 0
+				showcase()
+		"Weather":
+			weather = posmod(weather + d, WEATHER.size())
+			desert.begin_dusk()
+			desert.conditions(weather, 0., riders)
+			for rig in rigs:
+				rig.headlights(weather > 0)
+		"Ghost":
+			event.visible_ghost = not event.visible_ghost
+			if event.ghost:
+				event.ghost.visible = false
+			notify_user("Change applies on retry")
+		"Save and race":
+			if not event.save_course():
+				notify_user("Place at least two gates before saving")
+				return
+			activity = Events.CUSTOM
+			launch()
+		"Retry event", "Reset course":
+			launch()
 		"Workshop":
 			mode = Mode.SHOP
 			mechanic = 0
@@ -675,12 +930,19 @@ func press(id: int, cmd: String):
 			save_tracks()
 			world_seed = posmod(world_seed + d, 1000000) if cmd != "ok" else randi_range(1, 999999)
 			sand.reseed(world_seed)
+			if activity == Events.CUSTOM:
+				activity = Events.FREE
 			restore_tracks()
 			wild = Drops.scout(sand)
 			site = Drops.WILD
 			showcase()
 			save_stats()
 		"Ride", "Tow rescue":
+			if label == "Tow rescue" and cmd != "ok":
+				rescue_length = posmod(rescue_length + d, 3)
+				rescue_best = rescue_times[rescue_length]
+				showcase()
+				return
 			joining_rescue = label == "Tow rescue"
 			controls.slots[0] = id
 			if layout or joining_rescue:
@@ -689,6 +951,8 @@ func press(id: int, cmd: String):
 				launch()
 		"Screen":
 			layout = posmod(layout + d, 3)
+			if not layout and activity == Events.FOLLOW:
+				activity = Events.FREE
 			if site == MARKED and not marked_available():
 				site = 0
 			showcase()
@@ -697,7 +961,16 @@ func press(id: int, cmd: String):
 			selection[n] = posmod(selection[n] + d, RIDES.size())
 			showcase()
 		"Drop zone":
-			site = posmod(site + d, MARKED + int(marked_available()))
+			if activity in [Events.DRAG, Events.CLIMB, Events.SPRINT, Events.CUSTOM]:
+				notify_user("Fixed course   •   Choose Free ride to change the drop zone")
+				return
+			var choices := range(PARK_START + Parks.SITES.size())
+			if not marked_available():
+				choices.erase(MARKED)
+			else:
+				choices.erase(MARKED)
+				choices.append(MARKED)
+			site = choices[posmod(choices.find(site) + d, choices.size())]
 		"Controls":
 			from_mode = mode
 			mode = Mode.HELP
@@ -776,13 +1049,23 @@ func _input(event: InputEvent):
 	if demo:
 		return
 	var e := controls.event(event)
+	if mode == Mode.RIDE and event is InputEventJoypadButton and event.pressed:
+		e[1] = (
+			{
+				JOY_BUTTON_DPAD_UP: "shift_up",
+				JOY_BUTTON_DPAD_DOWN: "shift_down",
+				JOY_BUTTON_DPAD_RIGHT: "gate",
+				JOY_BUTTON_DPAD_LEFT: "undo"
+			}
+			. get(event.button_index, e[1])
+		)
 	press(e[0], e[1])
 
 
 func _notification(what):
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] and not demo:
 		shutdown()
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == Mode.RIDE and not demo:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode in [Mode.RIDE, Mode.REPLAY] and not demo:
 		pause_ride()
 
 
@@ -791,11 +1074,14 @@ func _physics_process(dt: float):
 		return
 	var inputs := []
 	for i in active:
-		inputs.append(controls.poll(i))
+		inputs.append(controls.poll(i, riders[i].manual, event.kind == Events.BUILD))
 	advance(dt, inputs)
 
 
 func advance(dt: float, inputs: Array):
+	if event.countdown > 0.:
+		event.countdown = maxf(0., event.countdown - dt)
+		return
 	if tow.attached:
 		tow.step(riders, dt)
 		if not tow.attached and tow.reason:
@@ -806,6 +1092,7 @@ func advance(dt: float, inputs: Array):
 		if a.size() >= 8:
 			look_inputs[i][0] = a[6]
 			look_inputs[i][1] = a[7]
+		m.clutch_pressed = a.size() >= 9 and a[8] and m.manual
 		var previous_impact := m.impact
 		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
 		var slot: int = controls.slots[i]
@@ -825,16 +1112,20 @@ func advance(dt: float, inputs: Array):
 			best = maxf(best, m.best_air)
 	if active == 2:
 		riders[0].collide(riders[1])
+	if event.tick(dt, riders, sand, event_profile):
+		save_stats()
 	if training and rescue.tick(dt, riders, tow):
+		event.credits += 100 * (rescue_length + 1)
 		rescue_count += 1
 		if rescue_best == 0. or rescue.elapsed < rescue_best:
 			rescue_best = rescue.elapsed
+			rescue_times[rescue_length] = rescue_best
 		save_stats()
 	for i in active:
 		var m: Machine = riders[i]
 		if m.disabled <= 0.:
 			clear_fall(i)
-		elif m.kind != Machine.RAIL:
+		elif not m.caged():
 			if falls[i] == null:
 				rigs[i].sync()
 				falls[i] = Tumble.new(rigs[i], m)
@@ -856,6 +1147,8 @@ func clear_fall(i: int):
 func update_scene(dt: float):
 	if views.is_empty():
 		return
+	desert.conditions(weather, dt, riders)
+	event.sync(riders[0].p)
 	if training:
 		rescue.sync(sand.clock)
 	if tow.attached:
@@ -864,6 +1157,7 @@ func update_scene(dt: float):
 	for i in active:
 		var m: Machine = riders[i]
 		rigs[i].sync()
+		rigs[i].dust(clampf(m.total / 1750., 0., 1.))
 		if falls[i] != null:
 			falls[i].pose(rigs[i])
 		plumes[i].sync(m, dt)
@@ -874,12 +1168,17 @@ func update_scene(dt: float):
 		var partner = riders[1 - i] if training or tow.attached else null
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
 	sand.dirty.clear()
+	replay.record(self)
 
 
 func _process(dt: float):
 	if not is_node_ready():
 		return
-	if mode == Mode.RIDE:
+	if mode == Mode.WALK and cameras:
+		bay.walk(cameras[0], menu_pad, minf(dt, .06), riders[0])
+	elif mode == Mode.REPLAY:
+		replay.update(self, minf(dt, .06))
+	elif mode == Mode.RIDE:
 		update_scene(minf(dt, .08))
 	elif (
 		mode in [Mode.GARAGE, Mode.SHOP, Mode.JOIN]

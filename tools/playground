@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Record a couch co-op rehearsal using the same input routes as the game.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/060
+touch build/.gdignore
+tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/060/playground.avi" \
+    --quit-after 1100 -s tests/playground_preview.gd >build/060/playground.log 2>&1 || { tail -28 build/060/playground.log; exit 1; }
+grep 'Playground preview: climb true replay restored true' build/060/playground.log
+if grep -E 'ERROR:|WARNING:' build/060/playground.log; then exit 1; fi
+ffmpeg -nostdin -loglevel error -y -i build/060/playground.avi -t 35.36 -c:v libx264 -crf 19 \
+    -pix_fmt yuv420p -movflags +faststart -af 'afade=t=out:st=35.08:d=0.23' -c:a aac -b:a 168k build/Dune-Playground.mp4
+ffmpeg -nostdin -loglevel error -y -i build/Dune-Playground.mp4 -filter_complex '
+    [0:v]trim=start=6.85:end=15.9,setpts=PTS-STARTPTS[a];
+    [0:a]atrim=start=6.85:end=15.9,asetpts=PTS-STARTPTS,afade=t=out:st=8.9:d=0.15[x];
+    [0:v]trim=start=22.8:end=27.4,setpts=PTS-STARTPTS[b];
+    [0:a]atrim=start=22.8:end=27.4,asetpts=PTS-STARTPTS,afade=t=in:d=0.1,afade=t=out:st=4.5:d=0.1[y];
+    [0:v]trim=start=29.91:end=33.5,setpts=PTS-STARTPTS[c];
+    [0:a]atrim=start=29.91:end=33.5,asetpts=PTS-STARTPTS,afade=t=in:d=0.1,afade=t=out:st=3.4:d=0.15[z];
+    [a][x][b][y][c][z]concat=n=3:v=1:a=1[large][audio];[large]scale=1280:720:flags=lanczos[video]' \
+    -map '[video]' -map '[audio]' -c:v libx264 -crf 23 -maxrate 3100k -bufsize 4M -pix_fmt yuv420p \
+    -movflags +faststart -c:a aac -b:a 128k build/Slipcrest-060.mp4
+ffmpeg -nostdin -v error -xerror -i build/Slipcrest-060.mp4 -f null -

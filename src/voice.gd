@@ -1,7 +1,7 @@
 extends RefCounted
 # The mixer reads from small mono sample banks. Give each rider an
 # independent sequence, spliced in sample time instead of on frame edges.
-static var decoded := {}
+static var decoded: Array[Dictionary] = [{}, {}, {}]
 # Godot can still mix a final fade after the player leaves the scene. Its
 # playback borrows the generator, so keep that resource alive across rides.
 # Each play() still creates its own playback and sample buffer.
@@ -18,20 +18,45 @@ var tail := -1
 var joins := 0
 
 
-static func prepare(wav: AudioStreamWAV) -> PackedVector2Array:
-	if not decoded.has(wav):
+static func prepare(wav: AudioStreamWAV, exhaust := 0) -> PackedVector2Array:
+	if not decoded[0].has(wav):
 		assert(wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.stereo)
 		var data := wav.data
 		var samples := PackedVector2Array()
 		samples.resize(data.size() >> 1)
 		for i in samples.size():
 			samples[i] = Vector2.ONE * (data.decode_s16(2 * i) / 32768.)
-		decoded[wav] = samples
-	return decoded[wav]
+		decoded[0][wav] = samples
+	if not decoded[exhaust].has(wav):
+		decoded[exhaust][wav] = _pipe(decoded[0][wav], exhaust)
+	return decoded[exhaust][wav]
 
 
-func _init(wav: AudioStreamWAV, cycle: int, seed_value: int):
-	source = prepare(wav)
+# Apply the collector response once before splitting the recording into
+# passages. Both riders share the processed samples, never the splice state.
+static func _pipe(dry: PackedVector2Array, exhaust: int) -> PackedVector2Array:
+	var bank := PackedVector2Array()
+	bank.resize(dry.size())
+	var sport := exhaust == 1
+	# Approximate the first reflection at a short or a long open outlet,
+	# then shape the direct pulse around a 315 Hz crossover at 44.1 kHz.
+	var delay := 38 if sport else 172
+	var low := 0.
+	for i in range(-200, dry.size()):
+		var x := dry[i].x
+		low += .04389 * (x - low)
+		if i < 0:
+			continue
+		var echo := dry[i - delay].x
+		var level := (
+			2.27 * x - 1.46 * low - .22 * echo if sport else .57 * x + 1.08 * low + .22 * echo
+		)
+		bank[i] = Vector2.ONE * tanh(level)
+	return bank
+
+
+func _init(wav: AudioStreamWAV, cycle: int, seed_value: int, exhaust := 0):
+	source = prepare(wav, exhaust)
 	rng.seed = seed_value
 	period = maxi(cycle, 1)
 	overlap = (cycle if cycle > 0 else 1232)
@@ -83,5 +108,6 @@ func next_segment() -> PackedVector2Array:
 
 func refill():
 	while playback.can_push_buffer(maximum):
-		if not playback.push_buffer(next_segment()):
+		var block := next_segment()
+		if block.is_empty() or not playback.push_buffer(block):
 			break

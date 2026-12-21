@@ -27,7 +27,7 @@ func expect(ok: bool, label: String):
 
 func _initialize():
 	var patch := Patch.new()
-	for kind in 4:
+	for kind in 6:
 		compaction(patch, kind)
 		fast_turn(patch, kind)
 		test_spin(patch, kind)

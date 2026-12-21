@@ -1,6 +1,7 @@
 extends RefCounted
 
 # World XZ in metres. A fine, shared, sparse layer sits on the periodic base.
+const Parks = preload("res://src/parks.gd")
 const N := 4096
 const STEP := 4.0
 const PERIOD := N * STEP
@@ -38,6 +39,11 @@ const GRIT_WIND := .13
 var horizon: ImageTexture
 var data := FileAccess.get_file_as_bytes("res://assets/sand/erg.bin")
 var surface: ImageTexture
+static var park_data := PackedByteArray()
+var park_surface: ImageTexture
+var park_light: ImageTexture
+var twilight: ImageTexture
+var storm := false
 var tiles := {}
 # The signed volume and the amount of packed sand are independent. The
 # same groove can have a firm floor and a loose shoulder after a slide.
@@ -108,6 +114,7 @@ class Slough:
 	var last: float
 	var duration: float
 	var transport := 0.
+	var undercut := false
 
 
 func _register_wind(key: Vector2i):
@@ -222,9 +229,11 @@ func _release(pos: Vector3, width: float, loose: float, stress: float, shear: fl
 	var n := support(pos.x, pos.z)
 	var downhill := Vector2(n.x, n.z) / n.y
 	var grade := downhill.length()
-	if grade < .435:
+	if grade < .435 - .087 * smoothstep(7., 21., shear):
 		return
-	var strength := clampf((grade - .37) * 4.2 * loose * (.75 + .19 * stress + .02 * shear), .1, 1.)
+	var pressure := (.75 + .19 * stress + .02 * shear)
+	var force := grade - .37 + .08 * smoothstep(7., 21., shear)
+	var strength := clampf(force * 4.2 * loose * pressure, .1, 1.)
 	var at := Vector2(pos.x, pos.z)
 	for front in slides:
 		if front.age < .24 and front.position.distance_squared_to(at) < .17:
@@ -241,18 +250,47 @@ func _release(pos: Vector3, width: float, loose: float, stress: float, shear: fl
 	release_time = clock + .028
 
 
+# A wheel spinning in place weakens both lips even on a flat pad. Only
+# release the side that actually has a drop into the pit, and only as far
+# as its centre. Each lip advects existing sand, without spawning volume.
+func _undercut(center: Vector2, side: Vector2, width: float, spin: float):
+	if slides.size() >= MAX_FRONTS:
+		return
+	for front in slides:
+		if front.undercut and front.position.distance_squared_to(center) < .16:
+			return
+	var reach := .5 * width + 1.08 * PITCH
+	var floor_y := height(center.x, center.y)
+	for sign_d: float in [-1., 1.]:
+		var rim := center + side * sign_d * reach
+		var grade := (height(rim.x, rim.y) - floor_y) / reach
+		if grade < .46 or slides.size() >= MAX_FRONTS:
+			continue
+		var fan := Slough.new()
+		fan.position = rim
+		fan.direction = -side * sign_d
+		fan.undercut = true
+		fan.speed = clampf(.65 + .33 * grade, .83, 1.34)
+		fan.duration = reach / fan.speed + .016
+		fan.strength = spin * smoothstep(.37, .89, grade)
+		fan.last = clock
+		fan.width = .22
+		slides.append(fan)
+
+
 func _flow(slide: Slough, dt: float) -> bool:
 	slide.age += dt
 	if slide.age >= slide.duration:
 		return false
 	var pos := slide.position
-	var n := support(pos.x, pos.y)
-	var grade := Vector2(n.x, n.z) / n.y
-	var steepness := grade.length()
-	if steepness < .285:
-		return false
-	slide.direction = slide.direction.lerp(grade.normalized(), .34).normalized()
-	slide.speed = clampf(slide.speed + (steepness - .41) * 4.9 * dt, .68, 2.6)
+	if not slide.undercut:
+		var n := support(pos.x, pos.y)
+		var grade := Vector2(n.x, n.z) / n.y
+		var steepness := grade.length()
+		if steepness < .285:
+			return false
+		slide.direction = slide.direction.lerp(grade.normalized(), .34).normalized()
+		slide.speed = clampf(slide.speed + (steepness - .41) * 4.9 * dt, .68, 2.6)
 	var next := pos + slide.direction * slide.speed * dt
 	var normal := Vector2(-slide.direction.y, slide.direction.x)
 	var fade := 1. - smoothstep(slide.duration * .58, slide.duration, slide.age)
@@ -272,6 +310,10 @@ func _flow(slide: Slough, dt: float) -> bool:
 		var cover := 1. - smoothstep(.39, 1.1, absf(float(i) / half))
 		var skin := .0085 * slide.strength * fade * cover * (1. - _packed(a.x, a.y))
 		var amount := minf(maxf(0., source + skin), minf(.67 * head, .034 * fade * cover))
+		if slide.undercut:
+			# Sheared grains can slip down a pit wall below the old
+			# surface. Leave the packed floor alone.
+			amount = minf(.47 * head, skin * 1.45 + .002 * cover * fade)
 		if amount > .00005:
 			add(a, -amount, 0., false)
 			add(b, amount, 0., false)
@@ -367,9 +409,9 @@ func airflow(t: float) -> Vector4:
 	var c := .51 * t + phase.y
 	var d := 1.13 * t + phase.x
 	return Vector4(
-		4.1 * t + 2.6 * sin(a) + .66 * sin(b),
+		(13.8 if storm else 4.1) * t + 2.6 * sin(a) + .66 * sin(b),
 		2.05 * sin(c) + .45 * sin(d),
-		4.1 + 1.924 * cos(a) + 1.0758 * cos(b),
+		(13.8 if storm else 4.1) + 1.924 * cos(a) + 1.0758 * cos(b),
 		1.0455 * cos(c) + .5085 * cos(d)
 	)
 
@@ -418,7 +460,68 @@ func texture() -> ImageTexture:
 	return surface
 
 
+static func _load_park():
+	if park_data.is_empty():
+		park_data = FileAccess.get_file_as_bytes("res://assets/sand/park.bin")
+
+
+func park_texture() -> ImageTexture:
+	if not park_surface:
+		_load_park()
+		park_surface = ImageTexture.create_from_image(
+			Image.create_from_data(Parks.SIZE, Parks.SIZE, false, Image.FORMAT_R16, park_data)
+		)
+	return park_surface
+
+
+func twilight_texture() -> ImageTexture:
+	if not twilight:
+		var bytes := FileAccess.get_file_as_bytes("res://assets/sand/twilight.bin")
+		twilight = ImageTexture.create_from_image(
+			Image.create_from_data(2048, 2048, false, Image.FORMAT_R8, bytes)
+		)
+	return twilight
+
+
+func light_texture() -> ImageTexture:
+	if not park_light:
+		var bytes := FileAccess.get_file_as_bytes("res://assets/sand/park_light.bin")
+		park_light = ImageTexture.create_from_image(
+			Image.create_from_data(Parks.SIZE, Parks.SIZE, false, Image.FORMAT_RGBA8, bytes)
+		)
+	return park_light
+
+
+# One contiguous, non-repeating district sits east of the original seed.
+# A 267 m blend around each edge shrinks to 156 m along the western
+# shoreline to accommodate the entire graded strip. Match park_mix().
 func base(x: float, z: float) -> float:
+	var edge := maxf(maxf(x - Parks.X, absf(z)), 755. + (Parks.X - x - 866.) * (267. / 156.))
+	if edge >= 1022.:
+		return _dunes(x, z)
+	var h := park_floor(x, z)
+	if edge <= 755.:
+		return h
+	return lerpf(h, _dunes(x, z), smoothstep(755., 1022., edge))
+
+
+# Shared with fixed route markers inside the east district.
+static func park_floor(x: float, z: float) -> float:
+	if park_data.is_empty():
+		_load_park()
+	var u := x - Parks.X + 1024.
+	var v := z + 1024.
+	var i := (floori(u) + floori(v) * Parks.SIZE) * 2
+	var j := i + Parks.SIZE * 2
+	var dx := u - floorf(u)
+	return lerpf(
+		lerpf(park_data.decode_u16(i), park_data.decode_u16(i + 2), dx),
+		lerpf(park_data.decode_u16(j), park_data.decode_u16(j + 2), dx),
+		v - floorf(v)
+	) / 128. - 128.
+
+
+func _dunes(x: float, z: float) -> float:
 	var rise := 0.
 	if not folds.is_empty():
 		var delta := displacement(x, z)
@@ -469,6 +572,11 @@ func offset(x: float, z: float) -> float:
 	)
 
 
+# Hard salt is covered by a much thinner, firmer layer of loose sand.
+func playa(x: float, z: float) -> float:
+	return 1. - smoothstep(33., 109., maxf(absf(x - 11469.), absf(z) - 620.))
+
+
 # Wind deposits a thin layer over the large dune shapes. The same function
 # runs in surface.gdshaderinc. Integer frequencies preserve the desert seam.
 # Return elevation in metres and the loose fraction of the undisturbed bed.
@@ -482,6 +590,8 @@ func sheet(x: float, z: float) -> Vector2:
 	var curl := cos(2743. * u + 2292. * v + 1.47 * swell)
 	var chop := sin(6113. * v - 1032. * u + 1.87 * curl + fold)
 	var height_m := (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness)
+	if absf(x - 11469.) < 109.:
+		return Vector2(height_m * (1. - .86 * playa(x, z)), softness)
 	return Vector2(height_m, softness)
 
 
@@ -520,7 +630,10 @@ func drift(x: float, z: float) -> float:
 	var stripe := sin(221. * v - 78. * u + 2.37 * curl)
 	var lobe := cos(112. * u + 61. * v + 1.8 * sin(73. * v - 29. * u))
 	var patch := .71 * stripe + .42 * lobe + .16 * sin(317. * u + 115. * v + 2.4 * stripe)
-	return (2. * smoothstep(-.84, .84, patch) - 1.) * smoothstep(0., 116., edge)
+	var result := (2. * smoothstep(-.84, .84, patch) - 1.) * smoothstep(0., 116., edge)
+	if absf(x - 11469.) < 109.:
+		return lerpf(result, -1., playa(x, z))
+	return result
 
 
 func looseness(x: float, z: float) -> float:
@@ -882,6 +995,8 @@ func imprint(
 		packet.update = clock
 		in_flight.append(packet)
 		tossed += eject
+	if digging * scoop > .5 and stress > .28:
+		_undercut(Vector2(pos.x, pos.z), across, width, digging * scoop)
 	if length >= .13 or slip >= 2.:
 		_release(pos, width, loose, stress, absf(shear))
 	shifted += removed * PITCH * PITCH

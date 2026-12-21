@@ -14,9 +14,19 @@ var invalid := false
 var time_left := 0.
 var progress := 0.
 var flags := []
+var distance := FINISH
+const Parks = preload("res://src/parks.gd")
+var origin := Vector2.ZERO
 
 
-func reset(pilot: int, world):
+func reset(pilot: int, world, length_index := 0):
+	origin = [Vector2.ZERO, Parks.SITES[1], Parks.SITES[4]][length_index]
+	var goal: float = FINISH * [1., 3., 6.][length_index]
+	if distance != goal:
+		distance = goal
+		for child in get_children():
+			child.free()
+		flags.clear()
 	driver = pilot
 	elapsed = 0.
 	started = false
@@ -41,16 +51,17 @@ func tick(dt: float, riders: Array, strap) -> bool:
 	if riders[0].disabled > 0 or riders[1].disabled > 0:
 		invalid = true
 		return false
-	progress = clampf(back.p.z / FINISH, 0., 1.)
+	var relative: Vector2 = Vector2(back.p.x, back.p.z) - origin
+	progress = clampf(relative.y / distance, 0., 1.)
 	if not started:
 		if not strap.attached:
 			return false
 		started = true
 	elapsed += dt
-	if strap.attached and strap.tension > .025 and back.p.z < 2.:
+	if strap.attached and strap.tension > .025 and relative.y < 2.:
 		pulled = true
-	if back.p.z >= FINISH:
-		if not pulled or not strap.attached or absf(back.p.x) > HALF_WIDTH or back.bogged:
+	if relative.y >= distance:
+		if not pulled or not strap.attached or absf(relative.x) > HALF_WIDTH or back.bogged:
 			invalid = true
 			return false
 		finished = true
@@ -81,7 +92,9 @@ func make_gate(world):
 		var x: float = side * HALF_WIDTH
 		var pole := Node3D.new()
 		add_child(pole)
-		pole.position = Vector3(x, world.height(x, FINISH), FINISH)
+		pole.position = Vector3(
+			origin.x + x, world.height(origin.x + x, origin.y + distance), origin.y + distance
+		)
 		var shaft := CylinderMesh.new()
 		shaft.top_radius = .024
 		shaft.bottom_radius = .039

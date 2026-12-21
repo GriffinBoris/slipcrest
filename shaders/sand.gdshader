@@ -8,6 +8,7 @@ varying vec2 local_ground;
 varying float groove;
 varying float soft_layer;
 varying float shadow;
+varying vec2 face;
 varying float strength;
 varying float horizon_blend;
 
@@ -58,22 +59,24 @@ void vertex(){
 	vec2 b=(floor(c/big)+floor(rel/big+.5))*big;
 	vec2 p=mix(a,b,smoothstep(52.,71.,edge));
 	groove=offset(p);
-	vec3 delta=weather_at(p);
-	vec2 uv=(p+delta.xy+2.)/16384.;
-	float h=textureLod(height_tex,uv,0.).r*511.9921875-128.+delta.z+groove;
+	float h=base(p)+groove;
+	vec3 layer=geology(p);
+	face=layer.yz;
+	shadow=layer.x;
 	// Increase the shading footprint continuously at range. Sampling only
 	// on the clipmap steps reveals changes of resolution on long slopes.
 	float span=distance(c,p);
 	// Blend several four-metre height samples on the slope behind each
 	// crest. A two-sample gradient exposes the generator's repose steps.
 	float radius=clamp(span*.021,mix(2.15,8.24,smoothstep(7.,37.,span)),54.);
+	radius=mix(radius,.94+.004*span,face.x);
 	vec2 e=vec2(max(radius,step_size*.53),0.);
 	vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
-	shadow=textureLod(horizon_tex,uv,0.).r;
+
 	soft_layer=.5;
 	if(span<65.){
 		vec2 deposit=sheet(p);
-		float zone=drift_zone(p);
+		float zone=mix(drift_zone(p),-1.,playa(p));
 		deposit.y=mix(deposit.y,zone>0.?.995:.08,.69*abs(zone));
 		float blend=1.-smoothstep(19.,62.,span);
 		h+=deposit.x*blend;
@@ -84,7 +87,7 @@ void vertex(){
 	}
 	// Restrict the finest relief to where vertices can sample it. The normal
 	// function continues gradually outward until the projected spacing is tiny.
-	strength=1.-smoothstep(.24,.69,length(slope));
+	strength=(1.-smoothstep(.24,.69,length(slope)))*(1.-.88*playa(p));
 	if(step_size<.3){
 		h+=relief(wind(p))*strength*(.56+.82*soft_layer)*
 		   (1.-smoothstep(.001,.021,abs(groove)))*(1.-smoothstep(3.5,8.,distance(p,c)));
@@ -166,6 +169,35 @@ void fragment(){
 		grain_tint+=coarse*clump*.19+fine*(fleck*.24+quartz*.12);
 		sparkle=fine*smoothstep(.345,.5,quartz)*smoothstep(.16,.31,fleck);
 	}
+	// Beds of sandstone share a geologic horizon even across a gap.
+	// Use height as the vertical texture axis so near-vertical faces keep
+	// their strata right down to the scree, without climbing UV streaks.
+	if(face.x>.001){
+		vec2 at=p-vec2(12698.,-670.);
+		float level=wp.y+.048*at.x-.015*at.y+2.1*mantle+.51*mineral;
+		vec2 uv=vec2((at.x+.85*at.y)*.61,level);
+		float bed=noise(vec2(.025*uv.x,.147*level));
+		float rust=noise(uv*vec2(.12,.54)+.16*bed);
+		float shale=noise(uv*vec2(.73,4.1)+.3*rust);
+		float streaks=noise(vec2(uv.x*.43,.044*uv.y));
+		float seam=smoothstep(.52,.89,rust-.21*streaks+.13*shale);
+		float silica=smoothstep(.45,.69,bed+.26*rust);
+		float limestone=smoothstep(.70,.94,bed+.087*shale);
+		vec3 red=mix(vec3(.192,.058,.032),vec3(.443,.156,.062),silica);
+		red=mix(red,vec3(.71,.385,.225),limestone);
+		red*=.78+.21*streaks+.22*shale-.27*seam;
+		float rock=face.x*(.54+.46*(1.-strength));
+		sand=mix(sand,red,rock);
+		bump+=rock*vec2(streaks-.5,shale-.5)*.42;
+	}
+	float salt=playa(p);
+	if(salt>0.){
+		float gypsum=noise(stone*.73+3.*mineral);
+		float crust=noise(stone*3.82+gypsum*3.);
+		float brine=smoothstep(.23,.9,gypsum*.5+mantle*.6);
+		vec3 pale=mix(vec3(.566,.407,.254),vec3(.88,.764,.565),brine);
+		sand=mix(sand,pale*(.93+.14*crust),salt);
+	}
 	NORMAL=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 	// Finer loose deposits catch more light. Tire-compacted floors stay
 	// darker and smooth while displaced shoulders expose fresh grains.
@@ -174,14 +206,18 @@ void fragment(){
 	ALBEDO=sand*grain_tint*tone;
 	ROUGHNESS=.858-.033*bank-.07*trench-.37*sparkle;
 	SPECULAR=.228;
-	AO=1.-trench*.25;
-	EMISSION=vec3(1.,.925,.73)*sparkle*.61;
+	AO=(1.-trench*.25)*(1.-.67*face.y);
+	EMISSION=vec3(1.,.925,.73)*sparkle*mix(.61,.018,climate==4?evening.y:(climate==2?1.:0.));
 }
 
 void light(){
 	// Blend smoothly into the precomputed sun horizon beyond the riders.
 	float near_shadow=mix(ATTENUATION,1.,horizon_blend);
-	float visibility=(1.-smoothstep(.022,.59,shadow))*near_shadow;
+	float visibility=ATTENUATION;
+	if(LIGHT_IS_DIRECTIONAL){
+		visibility=(1.-smoothstep(.022,.59,shadow))*near_shadow;
+		if(climate==3) visibility=mix(visibility,1.,.56);
+	}
 	float cosine=max(0.,dot(NORMAL,LIGHT));
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
 	float edge=pow(1.-max(0.,dot(NORMAL,VIEW)),4.);

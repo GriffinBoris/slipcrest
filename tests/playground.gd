@@ -1,0 +1,232 @@
+extends SceneTree
+const Game = preload("res://src/main.tscn")
+const E = preload("res://src/events.gd")
+const DT := 1. / 120.
+const IDLE := [0., 0., 0., 0., 0., false]
+const GO := [1., 0., 0., 0., 0., false]
+var profile := "res://build/check-events-%d.cfg" % OS.get_process_id()
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(condition: bool, label: String):
+	checks += 1
+	if not condition:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func select_item(g, label: String, cmd := "ok"):
+	g.cursor = g.rows().find(label)
+	assert(g.cursor >= 0)
+	g.press(-2, cmd)
+
+
+func game():
+	var g = Game.instantiate()
+	g.demo = true
+	g.store_path = profile
+	g.event_profile = profile
+	root.add_child(g)
+	return g
+
+
+func drive(g, seconds: float, first := GO, second := GO):
+	for tick in roundi(seconds / DT):
+		g.advance(DT, [first, second])
+
+
+func run():
+	var g = game()
+	var ev = g.event
+	select_item(g, "Activity", "right")
+	expect(g.activity == E.SPRINT, "choose Valley sprint")
+	select_item(g, "Ride")
+	expect(ev.is_race() and ev.course.size() == 5, "sprint gates")
+	drive(g, 1.)
+	expect(g.riders[0].v.is_zero_approx() and ev.clock == 0., "hold until green")
+	g.pause_ride()
+	var t: float = ev.countdown
+	g._physics_process(1.)
+	expect(ev.countdown == t, "countdown freezes")
+	g.resume()
+	drive(g, 22.)
+	expect(ev.ended and ev.run[0].next == 5 and ev.credits == 125, "solo sprint pays on finish")
+	print("Sprint  ", ev.message)
+	var best: float = ev.records.get("1", 0.)
+	g.press(-2, "reset")
+	expect(ev.countdown > 2.9 and ev.ghost_samples.size() > 40, "retry loads recorded best")
+	g.garage()
+	g.activity = E.CLIMB
+	g.layout = 2
+	select_item(g, "Ride")
+	g.press(-3, "ok")
+	expect(g.active == 2 and ev.kind == E.CLIMB and g.layout == 2, "split climb")
+	drive(g, 16.)
+	expect(ev.ended and ev.run[0].finished > 0. and ev.run[1].finished > 0., "two complete climbs")
+	print("Climb  ", ev.message, " ", ev.run[0].rise, " ", ev.run[1].rise)
+	expect(ev.run[0].rise > 35. and ev.run[1].rise > 35., "real elevation gain")
+	expect(ev.records.get("1", 0.) == best and ev.credits == 325, "each route keeps its record")
+	g.pause_ride()
+	select_item(g, "Retry event")
+	expect(ev.countdown == 3. and ev.run[0].next == 0, "fresh countdown")
+	g.garage()
+	g.activity = E.DRAG
+	g.selection = [4, 5]
+	select_item(g, "Ride")
+	g.press(-3, "ok")
+	drive(g, 27.)
+	print(
+		"Salt Flats  ",
+		ev.message,
+		" 0-60 ",
+		ev.run[0].sixty,
+		" ",
+		ev.run[1].sixty,
+		" trap ",
+		ev.run[0].trap,
+		" ",
+		ev.run[1].trap
+	)
+	for i in 2:
+		var r = ev.run[i]
+		expect(ev.ended and r.finished > 0. and r.next == 4, "standing half mile %d" % i)
+		expect(r.sixty > 0. and r.sixty < 5. and r.trap > 105., "0-60 and trap %d" % i)
+	g.garage()
+	g.selection = [0, 1]
+	g.activity = E.STYLE
+	g.layout = 0
+	g.launch()
+	drive(g, 16.)
+	expect(ev.run[0].score > 250, "landings score points")
+	drive(g, 48., IDLE)
+	expect(ev.ended and ev.records.get("3", 0.) > 0., "freestyle final")
+	g.garage()
+	g.activity = E.FOLLOW
+	g.layout = 1
+	select_item(g, "Ride")
+	g.press(-3, "ok")
+	drive(g, 4., GO, IDLE)
+	# Follow the lead bike through actual, previously disturbed ruts.
+	# Correct steering from lateral error and velocity at the next flag.
+	for n in 17 * 120:
+		var follower = g.riders[1]
+		var next: int = ev.run[1].next
+		var aim: float = ev.course[next].x if next < ev.course.size() else g.riders[0].p.x
+		var steer := clampf(.016 * (follower.p.x - aim) + .083 * follower.v.x, -.23, .23)
+		g.advance(DT, [GO, [1., 0., steer, 0., 0., false]])
+		if ev.ended:
+			break
+	expect(ev.ended and ev.run[1].next == 10 and ev.last_score > 0, "follow both through 10 flags")
+	print("Follow  ", ev.message, "  ", ev.run[0].next, "  ", ev.run[1].next)
+	g.garage()
+	g.layout = 0
+	g.activity = E.BUILD
+	select_item(g, "Ride")
+	g.press(-2, "gate")
+	expect(ev.course.is_empty(), "reject accidental start tap")
+	drive(g, 2.75)
+	g.press(-2, "gate")
+	expect(ev.course.size() == 1 and not ev.save_course(), "require two gates")
+	g.press(-2, "undo")
+	expect(ev.course.is_empty(), "undo gate")
+	g.press(-2, "gate")
+	drive(g, .85)
+	g.press(-2, "gate")
+	if ev.course.size() < 2:
+		drive(g, 2.7)
+		g.press(-2, "gate")
+	expect(ev.course.size() == 2, "two real placements")
+	if ev.course.size() == 2:
+		var gate: Vector2 = ev.course[0]
+		expect(
+			not ev.crossed(0, gate + Vector2(0, 1), gate - Vector2(0, 1)), "reject reverse crossing"
+		)
+		expect(
+			not ev.crossed(0, gate + Vector2(35, -1), gate + Vector2(35, 1)), "reject outside flags"
+		)
+		g.pause_ride()
+		select_item(g, "Save and race")
+		expect(ev.kind == E.CUSTOM and ev.course.size() == 2, "saved course becomes active")
+		drive(g, 13.)
+		expect(ev.ended and ev.run[0].finished > 0., "complete saved race")
+	g.garage()
+	g.activity = E.FREE
+	select_item(g, "Weather", "left")
+	select_item(g, "Weather", "left")
+	select_item(g, "Workshop")
+	select_item(g, "Gearbox", "right")
+	select_item(g, "Paint", "left")
+	select_item(g, "Wheels", "right")
+	select_item(g, "Exhaust", "right")
+	expect(g.trims[0][0] == [1, 4, 1, 1], "vehicle finish")
+	select_item(g, "Walk around")
+	expect(g.mode == g.Mode.WALK, "inspect vehicle")
+	g.press(-2, "back")
+	expect(g.mode == g.Mode.SHOP, "leave showroom")
+	var earned: int = ev.credits
+	select_item(g, "Badges")
+	expect(ev.credits == earned - 300 and g.trophies == 1, "spend earned credits")
+	select_item(g, "Done")
+	select_item(g, "Ride")
+	expect(g.riders[0].manual, "manual equipped")
+	drive(g, .51)
+	g.press(-2, "shift_up")
+	expect(g.riders[0].gear == 2, "manual shift")
+	g.advance(DT, [[1., 0., 0., 0., 0., false, Vector2.ZERO, false, true]])
+	expect(g.riders[0].clutch == 0., "disconnect clutch")
+	g.garage()
+	for distance in [1, 2]:
+		select_item(g, "Tow rescue", "right")
+		select_item(g, "Tow rescue")
+		g.press(-3, "ok")
+		g.press(-2, "tow")
+		drive(g, 1., GO, IDLE)
+		drive(g, 8., GO, GO)
+		print(
+			"Rescue ",
+			distance,
+			" ",
+			g.rescue.elapsed,
+			" ",
+			g.tow.attached,
+			" ",
+			g.rescue.invalid,
+			" ",
+			g.riders[1].p
+		)
+		expect(g.rescue.finished, "rescue route %d" % distance)
+		g.garage()
+	var bank: int = g.event.credits
+	g.demo = false
+	g.save_stats()
+	g.demo = true
+	g.free()
+	g = Game.instantiate()
+	g.store_path = profile
+	root.add_child(g)
+	g.demo = true
+	expect(
+		g.weather == 3 and g.trims[0][0] == [1, 4, 1, 1] and g.trophies == 1,
+		"persistent trim and climate"
+	)
+	expect(
+		(
+			g.event.credits == bank
+			and g.event.records.get("1", 0.) == best
+			and g.world_seed in g.event.worlds
+		),
+		"persistent rewards and route"
+	)
+	g.free()
+	for key in ["1", "2", "6-0", "7"]:
+		DirAccess.remove_absolute(
+			ProjectSettings.globalize_path(profile.get_basename() + "-ghost-" + str(key) + ".dat")
+		)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+	print("Playground: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

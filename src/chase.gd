@@ -11,6 +11,8 @@ var slope := 0.
 var slot_aspect := 1.7778
 var shake := true
 var pull_view := 0.
+var head_travel := 0.
+var head_lean := 0.
 var partner_offset := Vector3.ZERO
 
 
@@ -22,7 +24,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 	var path := Vector3(m.v.x, 0, m.v.z).normalized()
 	if (not m.grounded or m.disabled > 0.) and speed > 5.:
 		dir = path
-	var rail: bool = m.kind == 2
+	var rail: bool = m.caged()
 	var yaw := atan2(dir.x, dir.z)
 	var down: bool = m.disabled > 0.
 	# Show the second chassis and both ends of the strap at walking speed.
@@ -76,16 +78,37 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 	focus.z = desired.z
 	var split_factor := clampf(1.5 / slot_aspect, 1., 1.34)
 	if helmet:
-		position = m.p + m.basis * (Vector3(0, .735, .012) if rail else Vector3(0, .952, -.062))
-		var ahead := facing + Vector3.UP * clampf(dir.y * .92 - .309 - elevation * .23, -.94, .54)
+		var eye := Vector3(0, .735, .012) if rail else Vector3(0, .952, -.062)
+		if m.kind == m.UTV:
+			eye = Vector3(.342, .857, .011)
+		elif m.kind == m.TRUCK:
+			eye = Vector3(.38, .849, .102)
+		# Seat load compresses the rider after a landing. Use only the
+		# sprung motion, never add vibration in reduced-motion mode.
+		var load := clampf(m.v.y * .002 - m.impact * .049 - m.surface_pulse * .017, -.06, .042)
+		head_travel = lerpf(head_travel, load, 1. - exp(-dt * 11.)) if initialized and shake else 0.
+		head_lean = (
+			lerpf(head_lean, clampf(-m.spin.y * .071, -.072, .072), 1. - exp(-dt * 7.))
+			if initialized and shake
+			else 0.
+		)
+		position = m.p + m.basis * (eye + Vector3(head_lean, head_travel, 0.))
+		var ahead := (
+			facing
+			+ (
+				Vector3.UP
+				* clampf(dir.y * .92 - (.224 if rail else .309) - elevation * .23, -.94, .54)
+			)
+		)
 		look_at(position + ahead, Vector3.UP)
+		rotate_z(head_lean * .55)
 		fov = 88. if slot_aspect < 2. else 72.
 	else:
 		var back: float = (6.12 if wide else 4.02) + .66 * normal
 		var vertical: float = (2.13 if wide else 1.48) + .36 * normal + elevation
 		if rail:
-			back += 1.15
-			vertical += .32
+			back += 2.22 if m.kind == m.TRUCK else 1.38
+			vertical += .58 if m.kind == m.TRUCK else .39
 		back += 1.63 * fall_blend
 		vertical += .78 * fall_blend
 		var forecast: Vector3 = desired + facing * 9.

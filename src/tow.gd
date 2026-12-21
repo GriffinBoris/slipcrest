@@ -11,19 +11,25 @@ const TIE_FRONT := [
 	Vector3(0., 1.022, .515),
 	Vector3(0., .521, 1.104),
 	Vector3(0., .517, 1.485),
-	Vector3(0., .565, .922)
+	Vector3(0., .565, .922),
+	Vector3(0, .534, 1.683),
+	Vector3(0, .638, 2.336)
 ]
 const TIE_BACK := [
 	Vector3(0., .946, -.924),
 	Vector3(0., .504, -1.014),
 	Vector3(0., .399, -1.525),
-	Vector3(0., .672, -1.019)
+	Vector3(0., .672, -1.019),
+	Vector3(0, .49, -1.685),
+	Vector3(0, .561, -2.346)
 ]
 const TIE_SIDE := [
 	Vector3(.157, .608, .227),
 	Vector3(.436, .287, .081),
 	Vector3(.415, .79, .108),
-	Vector3(.444, .264, .06)
+	Vector3(.444, .264, .06),
+	Vector3(.857, .426, .15),
+	Vector3(1.049, .55, .21)
 ]
 
 var attached := false

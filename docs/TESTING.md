@@ -1,23 +1,26 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs ten headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs thirteen headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.5.0
+## Reference checks for v0.6.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
 | `tests/check.gd` | 120 | Wheel contacts, sand transfer, controls, steering in flight, four jumps, collision impulses, recovery and device changes |
-| `tests/dynamics.gd` | 85 | All four vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
+| `tests/dynamics.gd` | 85 | Four original vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
-| `tests/handling.gd` | 94 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, rear brake slides, broadside catches and two simultaneous descents |
-| `tests/audio.gd` | 82 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
-| `tests/drivetrain.gd` | 72 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
+| `tests/handling.gd` | 128 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, rear brake slides, broadside catches and two simultaneous descents |
+| `tests/audio.gd` | 135 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
+| `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |
 | `tests/sessions.gd` | 39 | Save migration, file damage, terrain round trip, controller ownership and both rescue roles |
+| `tests/power.gd` | 126 | Six stock and Race launches, manual clutch, rev protection and turbo response |
+| `tests/playground.gd` | 37 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
+| `tests/district.gd` | 45 | New locations, grading, light transitions, spinning tire collapse and jumping |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.3 inches for the MX and 15.2 inches for the utility quad. The corresponding banks were 5.4 and 8.7 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.9 inches for the MX and 14.6 inches for the utility quad. The corresponding banks were 4.7 and 7.4 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Repeat a rescue
 
@@ -52,3 +55,24 @@ The test checks for generator underruns, silent gaps, clipping, a working mute a
 ## Manual controller check
 
 Select standard gamepad layouts in Steam Input. Pick Side by side and tune each vehicle separately. Have each player press A on their own controller. Hold RT on one only, then swap. Try RT + LT at rest and cross the other rider's tracks. Check the change in vibration as the tires load and unload. Confirm that Pause and Shake Off silence the motors. Change cameras independently, mark a new line, switch the split while paused and return to a marked start. Pause mid-fall, resume and press Y on just the fallen player's device. Reconnect a controller during a ride. Confirm the setups and seed survive Quit. Physical gamepad mappings, vibration, Remote Play latency and speaker playback require a hardware session.
+
+## Speed and power
+
+Run `tools/godot --headless -s tests/power.gd -- --benchmark`. Copy the same test script to a v0.5.0 checkout to compare the original four models. Both use 120 Hz steps, stock tires and full throttle from rest. Flat results are horizontal speeds averaged over the last three seconds of 25 seconds on a level deformable surface. A machine can still be accelerating at the end. Launch Valley numbers are the peak horizontal speed during a separate 20-second run.
+
+| Vehicle | Stock 0–60, seconds | Stock flat, mph | Race flat, mph | Stock Launch Valley, mph |
+|---|---:|---:|---:|---:|
+| MX 450 | 3.42 | 114.4 | 126.0 | 91.8 |
+| ATV 700 | 4.12 | 111.8 | 123.4 | 86.9 |
+| Sand Rail 1600 | 3.57 | 132.8 | 146.9 | 93.1 |
+| Dune Twin 350 | 3.37 | 123.5 | 136.6 | 93.3 |
+| Turbo UTV | 3.82 | 124.7 | 138.2 | 91.5 |
+| Trophy Truck | 3.91 | 139.9 | 155.4 | 88.4 |
+
+The standing half-mile event uses firmer ground and measures instantaneous speed at the gate. Expect different numbers there.
+
+## Dune Playground video
+
+Run `tools/playground` for a 30 fps recording of the workshop, a head-to-head climb, a replay, a sunset freestyle run and a night drive. The shorter `build/Slipcrest-060.mp4` shows three normal-speed excerpts. Run `tools/godot --audio-driver Dummy --fixed-fps 30 -s tests/replay.gd` after that for eight additional rendering checks including the recorded ghost, repeated seeks, a saved photo and split view restoration. Check both logs for renderer errors even if the assertions pass.
+
+For a motion comparison, run `tests/ride.gd` under Movie Maker at 30 fps on both builds. The same Launch Valley inputs load the rear tire, accelerate toward the lip, relax the suspension during flight, compress it on touchdown and hand the camera back to chase view. Compare the first nine seconds at matching timestamps. Faster machines reach each phase earlier. With the same inputs the first MX flight increased from 1.32 to 1.60 seconds. Both captures kept grip and peg errors below 0.000001 m.

@@ -11,4 +11,6 @@ All game data ships with the game. These credits identify the authors and the ch
 | [Outfit](https://github.com/google/fonts/tree/main/ofl/outfit) and [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) | The Outfit and Barlow project authors | SIL Open Font License 1.1 | Included with both OFL notices. |
 | [Godot Engine](https://godotengine.org/license/) | Godot contributors | MIT | See the bundled GODOT-LICENSE.txt and the [engine third-party notices](https://github.com/godotengine/godot/blob/4.7-stable/COPYRIGHT.txt). |
 
-The Sand Rail 1600, Dune Twin 350, articulated rider, clothing, vehicle accessories, modular tire geometry, exhaust layers, controls, suspension simulation, dune generator, runtime deformation, plume effects, wind, scrub, landing sounds and library designs were created for Slipcrest. The covers are rendered with the game models in the game world.
+The Turbo UTV, Trophy Truck, Salt Flats, Beacon Camp, workshop, Sand Rail 1600, Dune Twin 350, articulated rider, clothing, vehicle accessories, modular tire geometry, exhaust layers, controls, suspension simulation, dune generator, runtime deformation, plume effects, wind, scrub, landing sounds and library designs were created for Slipcrest. The covers are rendered with the game models in the game world.
+
+The UTV triple and cross-plane V8 exhaust waveforms are original synthesized audio generated with `tools/exhaust.py`. Their engine mixes also use the credited motorcycle recording.

@@ -8,6 +8,7 @@ uniform float gloss;
 uniform float lamp;
 uniform bool tire;
 uniform bool paint;
+uniform float buildup : hint_range(0.,1.) = 0.;
 // Wheel-local contact direction, loaded deflection and free sidewall width.
 // Hubs and body parts retain the zero default, including on a shared material.
 instance uniform vec4 profile = vec4(0.);
@@ -40,7 +41,12 @@ void fragment(){
     float ground=tire ? .39+.5*smoothstep(.705,.899,length(pos.yz)) : 1.-smoothstep(.182,1.015,pos.y);
     float sand=ground*(tire?.456:.177)*smoothstep(.054,.46,mineral+.25*fine);
     sand+=.053*(1.-cavity);
-    float clean=clamp(sand*(1.-lamp),0.,.62);
+    // Windborne fines collect on wheel arches, low sills and upward-facing
+    // panels. The grain pattern is in rest coordinates, so it rides the car.
+    float band=tire ? ground : 1.-smoothstep(.18,1.68,pos.y);
+    float settled=.11+.34*band+.17*max(0.,axis.y)+.19*(1.-cavity);
+    sand+=buildup*settled*smoothstep(.03,.36,mineral+.44*fine);
+    float clean=clamp(sand*(1.-lamp),0.,.79);
     float speckle=.91+.20*fine+.13*mineral;
     vec3 surface=mix(finish.rgb*speckle,vec3(.289,.174,.083),clean);
     ALBEDO=surface*(.31+.69*cavity);
@@ -49,6 +55,6 @@ void fragment(){
     SPECULAR=.37;
     AO=cavity;
     EMISSION=lamp*finish.rgb;
-    CLEARCOAT=paint ? .58 : .025;
+    CLEARCOAT=(paint ? .58 : .025)*(1.-clean);
     CLEARCOAT_ROUGHNESS=.26;
 }

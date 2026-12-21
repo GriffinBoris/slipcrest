@@ -43,15 +43,18 @@ void vertex(){
 	float width=sqrt(.68+projection*projection*(1.07+2.79*b));
 	vec2 axis=right*width;
 	vec2 p=pos+axis*spacing*(UV.x-.5);
-	vec3 delta=weather_at(p);
-	vec2 uv=(p+delta.xy+2.)/16384.;
-	float floor_y=textureLod(height_tex,uv,0.).r*511.9921875-128.+delta.z+offset(p)+sheet(p).x;
+	float floor_y=base(p)+offset(p)+sheet(p).x;
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63+phase)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);
+	if(climate==3){
+		opacity=visible*envelope*(.43+.39*mask)*(.67+.44*b);
+		depth*=2.25;
+		lift+=spacing*.217*bow;
+	}
 	float y=floor_y+lift+depth*(.66+.26*bow-UV.y);
 	VERTEX=vec3(p.x,y,p.y);
-	sun=1.-smoothstep(.018,.68,textureLod(horizon_tex,uv,0.).r);
+	sun=1.-smoothstep(.018,.68,geology(p).x);
 	puff=vec4(a,b,f,opacity);
 }
 void fragment(){
@@ -65,5 +68,9 @@ void fragment(){
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float soft=smoothstep(0.,.36,VERTEX.z-view.z/view.w);
 	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),sun)*(.87+.33*fog);
+	if(climate==1) ALBEDO*=vec3(1.,.47,.26);
+	if(climate==2) ALBEDO*=vec3(.022,.051,.146);
+	if(climate==4) ALBEDO*=mix(mix(vec3(1.),vec3(1.,.47,.26),evening.x),vec3(.022,.051,.146),evening.y);
+	if(climate==3) ALBEDO=mix(vec3(.29,.135,.044),vec3(.93,.575,.277),fog);
 	ALPHA=veil*puff.w*soft*smoothstep(.2,2.5,-VERTEX.z);
 }

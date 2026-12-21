@@ -21,20 +21,37 @@ func _initialize():
 
 func test():
 	var banks := Sound.SOURCES + Sound.EXHAUST + [Sound.SOIL]
-	var periods := [2304, 1378, 700, 0, 0, 0, 1960, 1960, 980, 490, 0]
+	var periods := (
+		[Sound.IDLE_PERIOD, Sound.MID_PERIOD, Sound.HIGH_PERIOD, 0, 0, 0]
+		+ Sound.EXHAUST_PERIOD
+		+ [0]
+	)
 	for i in banks.size():
 		if i != Sound.LAND and i != 7:
 			check_bank(banks[i], periods[i])
 	var ground := Sand.new(275251)
 	Sound.buses()
 	var generator: WeakRef
-	for kind in 4:
+	for kind in 6:
 		var machine := Machine.new(ground, kind)
 		machine.spawn(Vector2.ZERO)
+		var dry := Voice.prepare(Sound.EXHAUST[kind])
+		var sport := Voice.prepare(Sound.EXHAUST[kind], 1)
+		var deep := Voice.prepare(Sound.EXHAUST[kind], 2)
+		expect(
+			sport.size() == dry.size() and deep.size() == dry.size(),
+			"exhaust maintains cycle length"
+		)
+		expect(edge_energy(sport) > edge_energy(dry) * 1.1, "Sport adds bright harmonics")
+		expect(edge_energy(deep) < edge_energy(dry) * .9, "Deep rolls off high frequencies")
 		var motor := Sound.new()
+		motor.exhaust = kind % 3
 		root.add_child(motor)
 		motor.setup(kind, kind % 2)
-		expect(motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact")
+		expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
+		expect(
+			motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
+		)
 		expect(motor.players[0].bus == ["Main left", "Main right"][kind % 2], "rider channel")
 		if not generator:
 			generator = weakref(motor.players[0].stream)
@@ -47,6 +64,13 @@ func test():
 		motor.mix_engine(machine, .5, true)
 		var power := motor.players[2].volume_linear
 		var pitch := motor.players[2].pitch_scale
+		if kind == Machine.UTV:
+			var pressure := motor.players[6].volume_linear
+			machine.boost = 1.
+			motor.mix_engine(machine, .5, true)
+			expect(
+				motor.players[6].volume_linear > pressure * 1.3, "turbo pressure drives the intake"
+			)
 		machine.gear_wait = .15
 		motor.mix_engine(machine, .5, true)
 		expect(motor.players[2].volume_linear < power * .75, "shifting softens exhaust")
@@ -65,15 +89,17 @@ func test():
 		motor.stop()
 		motor.free()
 	# Wait for the audio thread to retire the stopped playbacks.
-	await create_timer(.25).timeout
+	await create_timer(.6, true, false, true).timeout
 	expect(generator.get_ref() != null, "the generator outlives players during their final fade")
 	print("Audio: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 
 func check_bank(wav: AudioStreamWAV, period: int):
-	expect(wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.stereo and wav.mix_rate == 44100,
-			"uncompressed mono source " + wav.resource_path)
+	expect(
+		wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.stereo and wav.mix_rate == 44100,
+		"uncompressed mono source " + wav.resource_path
+	)
 	var a := Voice.new(wav, period, 731)
 	var b := Voice.new(wav, period, 129)
 	var seamless := true
@@ -100,3 +126,15 @@ func check_bank(wav: AudioStreamWAV, period: int):
 	expect(aligned, "whole firing cycles")
 	expect(different > 40, "riders use independent sequences")
 	expect(starts.size() > 16 and lengths.size() > 2, "irregular starts and durations")
+
+
+# Derivative energy relative to the signal is sensitive to spectral
+# changes while ignoring volume differences between collectors.
+func edge_energy(samples: PackedVector2Array) -> float:
+	var delta := 0.
+	var energy := 0.
+	for i in range(1, samples.size(), 7):
+		var edge := samples[i].x - samples[i - 1].x
+		delta += edge * edge
+		energy += samples[i].x * samples[i].x
+	return delta / energy
