@@ -22,7 +22,13 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
-## First ride in 0.7.0
+## Loose Sand in 0.8.0
+
+- **Drift at Salt Flats.** Build up to about 40 mph, turn and tap **A** to kick the rear out. Hold **A + RT** to keep sliding under power. Steer the other way to switch sides, or release A and unwind the steering to straighten out. Lifting off RT lets the rear brake slow you down. Free ride shows the drift angle. In Freestyle, sideways travel earns points.
+- **Climb Wall Run.** Snap **RT** open halfway up the face. The rear tire spins and throws sand while you keep gaining speed. Try the same hill with a gradual squeeze or paddle tires for more grip.
+- **Dig in Launch Valley.** Stop and hold **RT + LT**. Steer while holding both triggers to sweep a curved trench around the front wheels. Release LT and keep RT down to drive out. If the axle gets buried, use **Y** or have the other rider pull you out.
+
+## Air tricks
 
 Try the **MX 450** on **Wall Run**. Keep the throttle open up the hill. Chase and Wide now tilt up the face and ease over the lip with you. At takeoff, try one of these moves.
 
@@ -44,7 +50,7 @@ For a quick two-player race, choose **Screen → Side by side**, **Rider 1 → T
 | Half-mile drag | Race 2,640 ft on the Salt Flats. Each rider sees a 0–60 time and speed through the last gate. |
 | Valley sprint | Follow five gates across the jumps at Launch Valley. |
 | Hill climb | Get through three gates at Wall Run. If neither rider reaches the crest in 30 seconds, the highest climb inside the course wins. |
-| Freestyle | Bank points from clean landings and moving wheelies or stoppies over 60 seconds. Whips, spins, rolls and flips earn extra points. |
+| Freestyle | Score with drifts, clean landings, moving wheelies and stoppies over 60 seconds. Whips, spins, rolls and flips earn extra points. |
 | Follow the leader | P1 lays ten flags by riding. P2 follows them in order, with 15 more seconds after P1 places the last flag. |
 | Build a course | Pick a drop zone. P1 places up to 24 gates with D-pad right or F. Undo with D-pad left or Backspace. Leave roughly 50 ft between gates. After two gates, use **Pause → Save and race**. |
 | Custom race | Return to a saved course on this seed. Saving a new course replaces the previous one on that seed. |
@@ -102,7 +108,7 @@ Try a **whip** on a long jump. In Assisted mode hold A and steer sideways for ab
 
 Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark and ride your own line. A tire sinks deeper on the first pass. The floor of the rut packs down, so you can carry more speed on the next pass. Both riders can feel that change.
 
-In a turn, tap **A** to break the rear tire loose. Straighten up as you ease off the brake. A tire sliding broadside plows a ridge of sand ahead of its sidewall. Catching that bank can throw the rider. In the air, tap **LB** or **RB** for a small roll correction and release early to level out.
+A tire sliding broadside plows a ridge of sand ahead of its sidewall. Catching that bank can throw the rider. In the air, tap **LB** or **RB** for a small roll correction and release early to level out.
 
 Snap the throttle open on loose sand. The rear tire spins faster than the bike travels, throwing a fan of sand before it hooks up. Roll the throttle on gently or fit paddle tires for a cleaner launch. For a **rolling burnout**, overlap RT and LT at low speed, then release LT. Keep your thumb off the rear brake.
 
@@ -119,7 +125,8 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 | Steer on the ground or yaw in the air | Left stick left / right | A / D | ← / → |
 | Nose up / down | Left stick down / up | Q / E | I / K |
 | Lean or roll in air | LB / RB | Z / X | J / L |
-| Slide with rear brake | A | Shift | P |
+| Rear brake / whip in air | A | Shift | P |
+| Powered drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |
 | Look back | B | V | B |
 | Rotate camera | Right stick | — | — |

@@ -39,11 +39,13 @@ void fragment(){
 	// A negative phase marks an airborne cluster on the rear tyre arc.
 	// Keep the broken edges and fine grains attached to the moving fan.
 	if(seed.x<0.){
-		float grain=h(floor((p+seed.xy*31.)*(20.+seed.y*10.)));
-		density*=.12+1.52*smoothstep(.33,.95,grain);
-		ALBEDO=mix(vec3(.063,.021,.007),vec3(.52,.29,.125),.61*n+.37*grain);
+		vec2 grit = loc * (26. + seed.y * 14.) + swirl * 9.;
+		float grain = noise(grit);
+		float flecks = smoothstep(.36, .82, grain);
+		density *= .25 + 1.27 * flecks;
+		ALBEDO=mix(vec3(.098,.035,.009),vec3(.78,.466,.22),.54*n+.45*grain);
 	}
-	ALPHA=density*seed.w*soft*smoothstep(.21,1.65,-VERTEX.z);
+	ALPHA=density*seed.w*soft*smoothstep(.68,2.60,-VERTEX.z);
 }
 void light(){
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),3.);

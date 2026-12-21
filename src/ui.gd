@@ -417,7 +417,7 @@ func help(s: Vector2):
 		["Steer  /  Air yaw", "Left stick   ‹   ›", "A  /  D", "←  /  →"],
 		["Nose up  /  Nose down", "Left stick down  /  up", "Q  /  E", "I  /  K"],
 		["Lean  /  Air roll", "LB  /  RB", "Z  /  X", "J  /  L"],
-		["Rear brake  /  Whip", "A", "Shift", "P"],
+		["Rear brake  /  Drift  /  Whip", "A", "Shift", "P"],
 		["Camera  /  Look back", "X  /  B", "C  /  V", "N  /  B"],
 		["Recover", "Y", "R", "O"],
 		["Attach  /  Release tow strap", "Click left stick", "T", "U"],
@@ -450,7 +450,7 @@ func help(s: Vector2):
 	)
 	txt(
 		Vector2(x, y + 693),
-		"Hold both triggers for a burnout. In the air, hold a bumper to roll or steer to spin. Center the stick before landing.",
+		"Hold RT + A and steer to drift. Hold both triggers and steer to pivot. In the air, use bumpers to roll or steer to spin.",
 		22,
 		DIM
 	)
@@ -537,6 +537,16 @@ func dashboard(i: int, size: Vector2):
 	elif m.stunt:
 		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
 		txt(Vector2(width * .5, 110), m.stunt.to_upper(), 35, YELLOW, DISPLAY, 1)
+	elif m.drift_angle() > 0.:
+		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
+		txt(
+			Vector2(width * .5, 110),
+			"DRIFT   %d°" % roundi(rad_to_deg(m.drift_angle())),
+			35,
+			YELLOW,
+			DISPLAY,
+			1
+		)
 	elif m.digging:
 		slash(width * .5 - 129, 71, 258, 53, Color("121b23d9"))
 		txt(
@@ -722,7 +732,7 @@ func contest(i: int, size: Vector2):
 			"",
 			"THROUGH ALL FIVE GATES",
 			"CLIMB TO THE CREST",
-			"LAND TRICKS FOR 60 SECONDS",
+			"DRIFT AND LAND TRICKS",
 			"LEAD THE WAY" if not i else "FOLLOW P1'S FLAGS",
 			"",
 			"HIT EVERY GATE",
@@ -749,7 +759,7 @@ func contest(i: int, size: Vector2):
 		detail = (
 			r.tricks
 			if r.flash > 0.
-			else ("AIR   %.2f S" % m.air if m.air > .15 else "LAND A TRICK  •  HOLD A WHEELIE")
+			else ("AIR   %.2f S" % m.air if m.air > .15 else "DRIFT  •  WHEELIE  •  LAND A TRICK")
 		)
 	elif r.finished:
 		label = "FINISH     %.2f S" % r.finished

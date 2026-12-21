@@ -885,7 +885,8 @@ func imprint(
 	loose := .5,
 	plunge := 0.,
 	caught := 0.,
-	sink := 0.
+	sink := 0.,
+	drive_load := 0.
 ) -> Vector3:
 	var a := Vector2(last.x, last.z) / PITCH
 	var b := Vector2(pos.x, pos.z) / PITCH
@@ -904,7 +905,18 @@ func imprint(
 	var transverse := absf(axis.cross(forward))
 	var span := lerpf(width, maxf(width, chord), transverse * minf(1., caught * 1.4))
 	var rad := span * .5 / PITCH
-	var margin := rad + 2.1
+	# A powered tire scrapes along its buried arc. At crawling speed
+	# the spinning tread repeatedly collects the banks collapsing onto it.
+	# At road speed the ordinary sweep already covers the contact length.
+	var loaded := drive_load * smoothstep(1.8, 9., absf(shear)) if shear * omega > 0. else 0.
+	var auger := loaded * (1. - smoothstep(.25, 1.4, length))
+	# A buried hub loads more of the chassis onto the surrounding
+	# bank and recirculates loose fill, reducing effective tread reach.
+	var lip := smoothstep(.24, .74, -offset(pos.x, pos.z)) if auger > 0. else 0.
+	var patch := 1.92 + auger * maxf(0., minf(chord * .41 / PITCH, 3.85) - 1.92) * (1. - .65 * lip)
+	# Project the swept contact onto the grid. A diagonal skid reaches
+	# farther into a corner cell than the width or length alone.
+	var margin := axis.abs() * patch + across.abs() * (rad + .61)
 	var stress := clampf(pow(load_ratio, .77), .04, 2.25)
 	# Loose bands between wind-compacted patches give the rut an uneven lip.
 	var sorted := sin((pos.x + phase.x) * 1.97 + sin(pos.z * .45)) * sin(pos.z * 2.44 + phase.y)
@@ -919,22 +931,25 @@ func imprint(
 	var blade := (.012 + .0009 * minf(15., slip)) * travel
 	blade *= (.64 + .96 * loose + .36 * slide) * (1. + .49 * plunge)
 	blade += spin * (.014 + .045 * digging)
+	# Take a thicker slice when lugs have broken the crust. Even at
+	# full slip the amount removed still depends on load and footprint.
+	blade += loaded * (spin * lerpf(.036, .021, auger) + travel * .013) * (.6 + .63 * loose)
 	blade += travel * (.051 * caught + .029 * slide * transverse) * (.42 + loose)
 	var press := travel * minf(1.6, stress) * (.55 - .31 * scoop)
 	var tread := TAU * radius / (10 if width > .19 else 13)
 	var removed := 0.
 	var balance := 0.
-	for z in range(ceili(minf(a.y, b.y) - margin), floori(maxf(a.y, b.y) + margin) + 1):
-		for x in range(ceili(minf(a.x, b.x) - margin), floori(maxf(a.x, b.x) + margin) + 1):
+	for z in range(ceili(minf(a.y, b.y) - margin.y), floori(maxf(a.y, b.y) + margin.y) + 1):
+		for x in range(ceili(minf(a.x, b.x) - margin.x), floori(maxf(a.x, b.x) + margin.x) + 1):
 			var local := Vector2(x, z) - a
 			var along := local.dot(axis)
 			var side := local.dot(across)
 			var reach := maxf(-along, along - length)
-			if reach > 1.92 or absf(side) > rad + .61:
+			if reach > patch or absf(side) > rad + .61:
 				continue
 			var profile := (
 				(1. - smoothstep(rad * .32, rad + .61, absf(side)))
-				* (1. - smoothstep(.0, 1.92, reach))
+				* (1. - smoothstep(.0, patch, reach))
 			)
 			var arc := (
 				rotation * radius + (along - length) * PITCH * signf(omega) - absf(side) * .041
@@ -955,6 +970,9 @@ func imprint(
 	if omega * shear > 0.:
 		pickup = smoothstep(2.5, 9.5, absf(shear)) * (.45 + .55 * loose) * (1. - .74 * slide)
 	var eject := removed * maxf(churn * (.41 + .44 * digging), pickup * (.65 + .20 * digging))
+	# Spill along the sides on a rolling pass. Entrained sand mostly
+	# leaves the pit when the tread is spinning much faster than travel.
+	eject += (removed - eject) * loaded * (.39 + .2 * auger)
 	var berm := removed - eject
 	balance = clampf(
 		.5 + .22 * balance / (removed * rad) + .29 * tanh(lateral_slip * .36), .09, .91
@@ -997,8 +1015,15 @@ func imprint(
 		var velocity := Vector2(forward.y, -forward.x) * side - forward * speed * signf(shear)
 		# Deeper pits engage more of the rising back of the wheel.
 		var surface := height(pos.x, pos.z)
-		var buried := clampf(-offset(pos.x, pos.z), 0., .45)
-		var up := (.94 + speed * .53 + buried * 3.05 + plunge * 2.1) * grains.randf_range(.78, 1.26)
+		var buried := maxf(0., -offset(pos.x, pos.z))
+		var up := (
+			(.94 + speed * .53 + minf(.45, buried) * 3.05 + plunge * 2.1)
+			* grains.randf_range(.78, 1.26)
+		)
+		# The scooped fraction must clear the lip, or it will fall back
+		# into the cut. Flight and deposition still use the live terrain.
+		var rim_speed := sqrt(2. * 9.81 * minf(1., buried))
+		up += loaded * (.92 + .51 * rim_speed + .78 * release)
 		kick = Vector3(velocity.x, up, velocity.y)
 		if length > .18:
 			var fling := clampf((absf(omega) * radius - absf(shear)) * .077, 0., 1.)

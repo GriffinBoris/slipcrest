@@ -65,6 +65,10 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 			yaw = atan2(planar.x, planar.z)
 		elif initialized:
 			yaw = heading
+	elif m.slide_control > 0. and mode != 2:
+		# Look along the slide so the rider can see both the exit and the
+		# rear wheel stepping out. The helmet stays aligned with the bars.
+		yaw = lerp_angle(yaw, atan2(planar.x, planar.z), .58 * m.slide_control)
 	var down: bool = m.disabled > 0.
 	# Show the second chassis and both ends of the strap at walking speed.
 	# Hand back the regular chase view on launch, orbit input or release.

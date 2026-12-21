@@ -1,6 +1,8 @@
 extends SceneTree
 const Machine = preload("res://src/machine.gd")
 const Sand = preload("res://src/sand.gd")
+const Controls = preload("res://src/controls.gd")
+const Events = preload("res://src/events.gd")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
@@ -8,7 +10,8 @@ var checks := 0
 
 # Use the production wheel, displacement, packing and avalanche solvers.
 # Remove the dune grade here so gravity cannot disguise tire resistance.
-class Patch extends Sand:
+class Patch:
+	extends Sand
 	var soft := .94
 
 	func base(_x: float, _z: float) -> float:
@@ -33,6 +36,9 @@ func _initialize():
 		test_spin(patch, kind)
 		roll(patch, kind)
 		braked_corner(patch, kind)
+	for kind in [Machine.MX, Machine.UTILITY]:
+		slide_transition(patch, kind)
+	pad_tap(patch)
 	landing(patch)
 	for direction in [-1., 1.]:
 		skid(patch, direction, 4.)
@@ -78,7 +84,9 @@ func compaction(s: Patch, kind: int):
 	expect(fresh.x > hard.x * 2. and fresh.x > .025, "soft support sinks under the same load")
 	expect(fresh.y < hard.y - .64, "loose ground dissipates momentum")
 	expect(fresh.z > hard.z * 1.30, "a softer bed cuts deeper")
-	expect(used.x < fresh.x * .78 and used.y > fresh.y + .19, "a second vehicle feels the packed line")
+	expect(
+		used.x < fresh.x * .78 and used.y > fresh.y + .19, "a second vehicle feels the packed line"
+	)
 	expect(used.z < fresh.z * .86, "the packed line moves less material")
 	s.reseed(0)
 	expect(s.packing.is_empty() and s.packed(0., 10.) == 0., "no previous density after reseed")
@@ -140,17 +148,131 @@ func braked_corner(s: Patch, kind: int):
 	for braking in [false, true]:
 		s.reseed(0)
 		var m := rolling(s, kind, 20.)
+		var held := 0
+		var peak := 0.
+		var exit_speed := 0.
 		for i in 360:
 			var turn := 1. if i > 24 and i < 300 else 0.
-			m.step(DT, .72, 0., turn, 0., 0., braking and i > 90 and i < 240)
+			var slide: bool = braking and i > 90 and i < 240
+			m.step(DT, .72, 0., turn, 0., 0., slide)
 			s.settle(DT)
+			if slide:
+				var angle := sideslip(m)
+				peak = maxf(peak, absf(angle))
+				if angle > deg_to_rad(12.) and m.powerslide > .7:
+					held += 1
+				exit_speed = m.v.length()
 		if not braking:
 			ordinary = s.shifted
 			expect(m.crash_count == 0, "clean turn under power")
 		else:
-			expect(s.shifted > ordinary * 1.17, "rear brake slide digs in")
-			var tip := kind == Machine.MX or kind == Machine.UTILITY
-			expect(m.crash_count == int(tip), "a sustained skid respects vehicle stability")
+			var label := "model %d " % kind
+			print(
+				"  ",
+				label,
+				(
+					"peak slide %.1f degrees, held %.2f s, exit %.1f mph"
+					% [rad_to_deg(peak), held * DT, exit_speed * 2.237]
+				)
+			)
+			expect(s.shifted > ordinary * 1.17, label + "rear brake slide digs in")
+			expect(held > 75 and peak < deg_to_rad(35.), label + "controlled slide under power")
+			expect(
+				m.crash_count == 0 and exit_speed > 11., label + "carries speed through the bend"
+			)
+			expect(
+				absf(sideslip(m)) < .055 and m.drift_angle() == 0., label + "straightens on release"
+			)
+
+
+# Measure actual travel independently of the contact model and HUD.
+func sideslip(m: Machine) -> float:
+	return wrapf(atan2(m.v.x, m.v.z) - atan2(m.basis.z.x, m.basis.z.z), -PI, PI)
+
+
+func slide_transition(s: Patch, kind: int):
+	s.soft = .78
+	s.reseed(0)
+	var m := rolling(s, kind, 20.)
+	var event := Events.new()
+	var run := Events.Run.new()
+	var label := "model %d " % kind
+	for i in 720:
+		var gas := 0. if i >= 90 and i < 210 else 1.
+		var turn := 1. if i < 330 else -1.
+		m.step(DT, gas, 0., turn if i > 24 and i < 600 else 0., 0., 0., i > 90 and i < 600)
+		s.settle(DT)
+		event.style(run, m, DT)
+		if i == 90:
+			expect(run.score == 0., label + "no points for ordinary cornering")
+		if i == 209:
+			expect(
+				m.powerslide == 0. and sideslip(m) > .17 and m.v.length() < 20.,
+				label + "rear brake slides and slows without power"
+			)
+		if i == 317:
+			expect(m.powerslide > .8 and sideslip(m) > .22, label + "roll back on throttle")
+			expect(
+				run.score > 60. and run.tricks.begins_with("DRIFT"),
+				label + "freestyle rewards sideways travel"
+			)
+		if i == 498:
+			expect(sideslip(m) < -.2, label + "switches direction with A held")
+	expect(m.crash_count == 0 and absf(sideslip(m)) < .06, label + "recovers after countersteering")
+	m.recover()
+	expect(
+		m.slide_control == 0. and m.powerslide == 0. and m.drift_angle() == 0.,
+		label + "recover clears slide"
+	)
+	event.free()
+
+
+# Exercise the pad binding as well as the physics. Two devices take the
+# same corner. Only rider two taps A, then both straighten up.
+func pad_tap(s: Patch):
+	var controls := Controls.new()
+	controls.slots = [6, 7]
+	var riders := []
+	s.reseed(0)
+	s.soft = .78
+	for id in controls.slots:
+		var m := rolling(s, Machine.MX, 20.)
+		m.p.x += 12. if id == 6 else -12.
+		riders.append(m)
+		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, 1.)
+	var peak := [0., 0.]
+	for i in 274:
+		if i in [24, 174]:
+			for id in controls.slots:
+				pad_axis(id, JOY_AXIS_LEFT_X, 1. if i == 24 else 0.)
+		if i in [90, 116]:
+			var tap := InputEventJoypadButton.new()
+			tap.device = 7
+			tap.button_index = JOY_BUTTON_A
+			tap.pressed = i == 90
+			Input.parse_input_event(tap)
+		Input.flush_buffered_events()
+		for slot in 2:
+			var m: Machine = riders[slot]
+			var a := controls.poll(slot)
+			m.step(DT, a[0], a[1], a[2], a[3], a[4], a[5])
+			peak[slot] = maxf(peak[slot], absf(sideslip(m)))
+		s.settle(DT)
+	for id in controls.slots:
+		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, 0.)
+	Input.flush_buffered_events()
+	print("  Pad turn peak %.1f deg, A tap %.1f deg" % [rad_to_deg(peak[0]), rad_to_deg(peak[1])])
+	expect(peak[0] < .08 and peak[1] > .18, "short A press kicks out only the second rider")
+	for m in riders:
+		expect(m.crash_count == 0 and absf(sideslip(m)) < .04, "pad recovers after release")
+
+
+func pad_axis(id: int, axis: JoyAxis, value: float):
+	var ev := InputEventJoypadMotion.new()
+	ev.device = id
+	ev.axis = axis
+	ev.axis_value = value
+	Input.parse_input_event(ev)
 
 
 func landing(s: Patch):
@@ -186,13 +308,29 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 			cut = maxf(cut, -h)
 			bank = maxf(bank, h)
 			net += h
-	print("  Soil ", soft, " cross speed ", direction * speed, " cut ", cut, " bank ", bank, " falls ", m.crash_count)
-	expect(absf(net * Sand.PITCH * Sand.PITCH) < .00001, "side push conserves sand in flight and on ground")
+	print(
+		"  Soil ",
+		soft,
+		" cross speed ",
+		direction * speed,
+		" cut ",
+		cut,
+		" bank ",
+		bank,
+		" falls ",
+		m.crash_count
+	)
+	expect(
+		absf(net * Sand.PITCH * Sand.PITCH) < .00001,
+		"side push conserves sand in flight and on ground"
+	)
 	if soft < .2:
 		expect(m.crash_count == 0, "firm surface lets the sidewall slide clear")
 		expect(cut < .124 and grabbed < .63, "less sidewall burial on firm ground")
 	elif speed > 8.:
-		expect(cut > .12 and bank > .07 and grabbed > .55, "broadside catch piles up loose material")
+		expect(
+			cut > .12 and bank > .07 and grabbed > .55, "broadside catch piles up loose material"
+		)
 		expect(m.crash_count == 1 and m.basis.x.y * direction < -.5, "tips toward leading tire")
 	else:
 		expect(cut > .03 and m.crash_count == 0, "slower skid deforms sand and recovers")

@@ -16,6 +16,12 @@ var active := 0
 var emit_budget := 0.
 var revision := -1
 var previous := Vector3.ZERO
+# Per-wheel contact history. The front and rear axle share the render budget.
+var contact := [null, null, null, null]
+var origin := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var thrust := [0., 0., 0., 0.]
+var sideways := [0., 0., 0., 0.]
+var jet_fraction := 0.
 var hold := [0., 0.]
 var sand_budget := [0., 0.]
 
@@ -44,11 +50,8 @@ func _ready():
 	grit.height = .0105
 	grit.radial_segments = 5
 	grit.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color("f3dcc5")
-	mat.metallic_specular = .14
-	mat.roughness = .84
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/grit.gdshader")
 	grit.material = mat
 	grit_mesh.mesh = grit
 	var gravel := MultiMeshInstance3D.new()
@@ -65,6 +68,8 @@ func reset(m):
 	pending = 0.
 	head = 0
 	active = 0
+	contact.fill(null)
+	jet_fraction = 0.
 	hold.fill(0.)
 	sand_budget.fill(0.)
 	seeds.fill(null)
@@ -75,38 +80,78 @@ func reset(m):
 		)
 
 
-func wheel(m):
-	# Front tyres raise light fans in a hard slide, and when braking nose-down.
-	# A stationary brake holds the front tyre still during a burnout.
-	var front: bool = (
-		m.wheels.front().contact
-		and not m.digging
-		and (
-			not m.wheels.back().contact
-			or (
-				rng.randf()
-				< minf(.62, .10 + m.skid * .062 + .32 * m.brake + .32 * m.wheels[0].strike)
-			)
+# Use signed shear sampled at the contact, before the next wheel impulse.
+# A coasting, locked or unloaded tyre cannot launch a powered fan.
+func loaded_wheels(m) -> float:
+	var pickup := 0.
+	var driving: bool = not m.clutch_pressed and absf(m.throttle) > .06
+	for i in m.wheels.size():
+		var tire = m.wheels[i]
+		thrust[i] = 0.
+		sideways[i] = 0.
+		if not tire.contact or tire.force < 5.:
+			contact[i] = null
+			continue
+		var at: Vector3 = tire.hit + Vector3.UP * (tire.sink + .049)
+		if driving and not tire.front and not tire.roost.is_zero_approx():
+			var load := smoothstep(.04, 1., tire.force * m.wheels.size() / (m.mass * m.G))
+			var slip: float = tire.shear * signf(m.throttle)
+			var spin := maxf(.74 * smoothstep(.75, 3.95, slip), smoothstep(1., 8., slip))
+			if tire.speed * m.throttle <= 0.:
+				spin = 0.
+			else:
+				var angle := smoothstep(.4, 3.8, absf(tire.lateral_slip))
+				sideways[i] = m.powerslide * angle * signf(tire.lateral_slip) * load
+			var pull: float = spin * load * absf(m.throttle) * (.67 + .33 * tire.loose)
+			thrust[i] = maxf(pull, absf(sideways[i]))
+			pickup = maxf(pickup, thrust[i])
+			# Once the hub is buried, tread carries grains up the back of
+			# the tyre before they clear the pit lip.
+			if m.rut_depth > .16 and thrust[i] > 0.:
+				var deep := smoothstep(.16, .65, m.rut_depth)
+				at += tire.roost.slide(Vector3.UP).normalized() * tire.radius * .68 * deep
+				at.y += deep * tire.radius * 1.16
+				at.y = maxf(at.y, m.sand.height(at.x, at.z) + .033)
+		# A recovery or a new contact starts a fresh sweep.
+		origin[i] = (
+			at if contact[i] == null or contact[i].distance_squared_to(at) > 25. else contact[i]
 		)
+		contact[i] = at
+	return pickup
+
+
+func wheel(m, jet := false) -> int:
+	var rear := 2 if m.quad else 1
+	if jet:
+		if m.quad and thrust[3] > 0. and rng.randf() * (thrust[2] + thrust[3]) >= thrust[2]:
+			return 3
+		return rear
+	# Front tyres raise light fans during braking and landing.
+	var front: bool = (
+		not m.digging
+		and rng.randf() < minf(.62, .10 + m.skid * .062 + .32 * m.brake + .32 * m.wheels[0].strike)
 	)
-	var i := 0 if front else (2 if m.quad else 1)
+	var i := 0 if front else rear
 	if m.quad:
 		i += rng.randi() & 1
-		if not m.wheels[i].contact or m.wheels[i].force < 5.:
+		if contact[i] == null:
 			i = i ^ 1
-	return m.wheels[i]
+	if contact[i] == null and not m.digging:
+		i = rear if front else 0
+		if m.quad and contact[i] == null:
+			i = i ^ 1
+	return i
 
 
-# Start at the exposed edge of the contact where the displaced grains
-# become visible. Buried treads eject through the loose layer above them.
-func source(m, tire, side: float, dt: float) -> Vector3:
-	var trail: Vector3 = m.v * rng.randf_range(0., minf(dt, .033))
-	var edge: Vector3 = m.basis.x * side * tire.width * .52
-	var lift: float = minf(.115, tire.sink) + .049
-	return tire.hit + edge + Vector3.UP * lift - trail
+# Each grain starts at the actual swept patch and receives only the
+# remaining fraction of the frame's flight. This also follows a pivot turn.
+func source(m, i: int, side: float, age: float) -> Vector3:
+	var edge: Vector3 = m.basis.x * side * m.wheels[i].width * .52
+	return contact[i].lerp(origin[i], age) + edge
 
 
-func impulse(m, tire, intensity: float, side: float) -> Vector3:
+func impulse(m, i: int, intensity: float, side: float) -> Vector3:
+	var tire = m.wheels[i]
 	var kick: Vector3 = tire.roost
 	var speed: float = m.v.dot(m.basis.z)
 	var flow := smoothstep(.1, 13., absf(speed))
@@ -123,6 +168,14 @@ func impulse(m, tire, intensity: float, side: float) -> Vector3:
 	else:
 		kick += m.basis.x * side * fan
 		kick.y += .51 * fan + .61 * flow * maxf(0., m.throttle)
+		# At speed the rising lugs throw a fast fringe above the main arc.
+		# A stationary burnout already gets its lift from the buried tread.
+		var rim: float = absf(tire.speed * tire.radius)
+		kick.y += minf(7., .24 * rim) * thrust[i] * flow
+		# Widen a powered slide toward the moving sidewall.
+		if sideways[i] != 0.:
+			var left: Vector3 = m.basis.x.slide(Vector3.UP).normalized()
+			kick += left * sideways[i] * minf(5.8, 1.5 + absf(tire.lateral_slip) * .74)
 	return kick
 
 
@@ -131,32 +184,36 @@ func spray(m, dt: float, intensity: float, roost: float):
 		emit_budget = minf(78., emit_budget + dt * (intensity * 845. + roost * 495.))
 	else:
 		emit_budget = 0.
-	while emit_budget >= 1. and active < MAX_GRIT:
+	var count_new := mini(int(emit_budget), MAX_GRIT - active)
+	for j in count_new:
 		emit_budget -= 1.
-		var tire = wheel(m)
-		if not tire.contact or tire.force < 5.:
+		var i := wheel(m)
+		var tire = m.wheels[i]
+		if contact[i] == null:
 			continue
 		var scatter := rng.randf_range(-1., 1.)
-		var kick := impulse(m, tire, intensity, scatter)
+		var kick := impulse(m, i, intensity, scatter)
 		# Sub-frame positions fill gaps between consecutive tyre contacts.
-		grit_points[active] = source(m, tire, scatter, dt)
+		var lag := (j + rng.randf()) / count_new
+		grit_points[active] = source(m, i, scatter, lag)
 		# Mix the faster grains riding the lug tips into the denser spray.
 		# Even a slow frame samples both parts of the fan.
-		var tip := roost if not tire.front else 0.
+		var tip: float = thrust[i]
 		var scale_speed := rng.randf_range(.52, 1.22 + .23 * tip)
 		grit_velocity[active] = (
-			kick.limit_length(11.5) * scale_speed
+			kick.limit_length(13.5) * scale_speed
 			+ m.basis.x * scatter * (.48 + .65 * roost)
 			+ Vector3.UP * rng.randf_range(-.21, .33)
 		)
-		grit_age[active] = 0.
+		grit_age[active] = dt * (lag - 1.)
 		grit_size[active] = (
 			.49 + .28 * tip + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9 - .7 * tip)
 		)
 		active += 1
 	# A trailing fan stays visible through the top of its arc. Fade it
 	# earlier as the rider departs on a jump.
-	var lifetime := 1.15 - minf(.5, m.air)
+	var fast := smoothstep(9., 28., m.v.length())
+	var lifetime := 1.15 - maxf(.56 * fast, minf(.5, m.air))
 	var count := 0
 	for i in active:
 		var age := grit_age[i] + dt
@@ -164,8 +221,9 @@ func spray(m, dt: float, intensity: float, roost: float):
 			continue
 		var vel := grit_velocity[i]
 		var relative: Vector3 = vel - m.sand.air * m.sand.GRIT_WIND
-		var dv := (Vector3.DOWN * 9.81 - relative * (.12 * relative.length())) * dt
-		var p := grit_points[i] + (vel + .5 * dv) * dt
+		var step := minf(dt, age)
+		var dv := (Vector3.DOWN * 9.81 - relative * (.12 * relative.length())) * step
+		var p := grit_points[i] + (vel + .5 * dv) * step
 		vel += dv
 		if vel.y < .4 and p.y <= m.sand.height(p.x, p.z):
 			continue
@@ -233,6 +291,15 @@ func scrape(slot: int, at: Vector3, velocity: Vector3, dt: float):
 			active += 1
 
 
+# Approximate drag over the short ballistic spray. Only the real
+# parcels in Sand.fly() can deposit mass when the fan lands.
+static func arc_point(puff: Array) -> Vector3:
+	var velocity: Vector3 = puff[1]
+	var age: float = puff[2]
+	var flight := age / (1. + .06 * age * velocity.length())
+	return puff[0] + (velocity + Vector3.DOWN * 4.905 * age) * flight
+
+
 func sync(m, dt: float):
 	if m.sand.revision != revision or m.p.distance_squared_to(previous) > 400.:
 		reset(m)
@@ -245,49 +312,53 @@ func sync(m, dt: float):
 			incoming = m.crash_velocity
 		scrape(1, m.body_contact, incoming, dt)
 	var intensity := clampf(m.v.length() * .018 + m.skid * .066 + .41 * m.sand_work, 0., 1.)
-	var roost := 0.
-	var pickup := 0.
+	var pickup := loaded_wheels(m)
+	var roost := pickup
 	for tire in m.wheels:
 		if tire.contact:
 			roost = maxf(roost, tire.strike)
-			intensity = maxf(intensity, tire.strike)
-			if not tire.front and tire.force > 5. and not tire.roost.is_zero_approx():
-				var excess: float = tire.speed * tire.radius - m.v.dot(m.basis.z)
-				var spin := smoothstep(1.5, 10., excess * signf(m.throttle))
-				pickup = maxf(pickup, spin * absf(m.throttle) * (.66 + .34 * tire.loose))
-	roost = maxf(roost, pickup)
 	intensity = maxf(intensity, roost)
 	var on: bool = m.grounded and m.disabled <= 0. and intensity > .055
 	spray(m, dt, intensity if on else 0., roost)
 	if on:
-		pending += dt * (14. + intensity * 89. + roost * 29.)
-		while pending >= 1.:
-			pending -= 1.
-			var tire = wheel(m)
-			if not tire.contact or tire.force < 5.:
+		# At speed the camera passes a released grain in a tenth of a
+		# second. Trade drifting dust for frequent, short granular jets.
+		var fast := smoothstep(8., 24., m.v.length()) * smoothstep(.05, .54, pickup)
+		var share := minf(.9, .65 * pickup + .63 * fast)
+		pending += dt * (14. + intensity * 89. + roost * 29. + fast * 75.)
+		var count := int(pending)
+		pending -= count
+		for j in count:
+			jet_fraction += share
+			var jet := jet_fraction >= 1. and pickup > 0.
+			if jet:
+				jet_fraction -= 1.
+			var i := wheel(m, jet)
+			if contact[i] == null:
 				continue
 			var side := rng.randf_range(-1., 1.)
-			# Coarse grains stay together for the initial part of the arc.
-			# Draw them from the existing dust budget to avoid extra smoke.
-			var jet: bool = not tire.front and pickup > .18 and rng.randf() < .65 * pickup
-			var vel := impulse(m, tire, intensity, side * (.43 if jet else 1.))
+			var vel := impulse(m, i, intensity, side * (.43 if jet else 1.))
 			if jet:
-				vel = vel.limit_length(8.6) * rng.randf_range(.81, 1.18)
+				vel = vel.limit_length(8.6 + fast * 4.) * rng.randf_range(.81, 1.18)
+				# The finest grains entrained by a moving tire retain some
+				# forward velocity, filling the space behind its contact.
+				vel += m.v * fast * rng.randf_range(.05, .26)
 				vel.y += rng.randf_range(.52, 1.43)
 			else:
 				vel *= rng.randf_range(.61, 1.04)
 				vel += m.basis.x * side * 1.54 + m.v * .044
 				vel.y += rng.randf_range(.17, .58)
-			var pos := source(m, tire, side, dt)
+			var lag := (j + rng.randf_range(.12, .88)) / count
+			var pos := source(m, i, side, lag)
 			seeds[head] = [
 				pos,
 				vel,
-				0.,
-				rng.randf_range(.84, 1.18) if jet else rng.randf_range(.89, 1.96),
+				dt * (lag - 1.),
+				rng.randf_range(.84, 1.18) - fast * .43 if jet else rng.randf_range(.89, 1.96),
 				intensity,
 				rng.randf(),
 				rng.randf(),
-				1.71 - .83 * roost,
+				fast if jet else 1.71 - .83 * roost,
 				jet
 			]
 			head = (head + 1) % COUNT
@@ -304,14 +375,12 @@ func sync(m, dt: float):
 			continue
 		var density: float = puff[4]
 		if puff[8]:
-			# Approximate drag over the short ballistic spray. Only the real
-			# parcels in Sand.fly() can deposit mass when the fan lands.
-			var velocity: Vector3 = puff[1]
-			var flight := age / (1. + .06 * age * velocity.length())
-			var arc: Vector3 = puff[0] + (velocity + Vector3.DOWN * 4.905 * age) * flight
-			var span: float = (.125 + .82 * age) * (.83 + .41 * puff[6])
-			var opacity := density * .54 * (1. - smoothstep(.28, 1., f))
-			if velocity.y < age * 9.81 and arc.y < m.sand.height(arc.x, arc.z):
+			var arc := arc_point(puff)
+			var span: float = (
+				(.135 + .25 * puff[7] + (.82 + 1.56 * puff[7]) * age) * (.83 + .41 * puff[6])
+			)
+			var opacity := density * (.58 + .24 * float(puff[7])) * (1. - smoothstep(.28, 1., f))
+			if puff[1].y < age * 9.81 and arc.y < m.sand.height(arc.x, arc.z):
 				seeds[i] = null
 				multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
 				continue

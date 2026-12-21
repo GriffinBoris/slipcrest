@@ -19,7 +19,7 @@ const HELP := [
 	"Choose a drop zone and explore together. Both riders share the same sand.",
 	"Race through five gates in Launch Valley. Beat your best ghost.",
 	"Climb Wall Run in 30 seconds. Reach the crest first or gain the most height.",
-	"60 seconds to score. Land flips, spins and rolls or balance on one wheel.",
+	"Score for 60 seconds. Drift, hold a wheelie or land a trick.",
 	"P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
 	"Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
 	"Race through your saved gates in order. Change the route in Build a course.",
@@ -364,6 +364,15 @@ func style(r: Run, m, dt: float):
 		r.score += dt * 96.
 		if r.flash <= .1:
 			r.tricks = m.stunt.to_upper()
+			r.flash = .25
+	elif m.drift_angle() > 0.:
+		# Credit distance actually travelled sideways, bounded at a broad
+		# slide. Holding A in a straight line or pivoting in place earns nothing.
+		var angle: float = m.drift_angle()
+		var speed := Vector2(m.v.x, m.v.z).length()
+		r.score += dt * speed * minf(sin(angle), .55) * 15.
+		if r.flash <= .1 and r.pending == 0.:
+			r.tricks = "DRIFT   %d°" % roundi(rad_to_deg(angle))
 			r.flash = .25
 
 
