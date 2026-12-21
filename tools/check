@@ -25,5 +25,13 @@ run handling --script tests/handling.gd
 grep 'Handling: .*0 failures' build/handling.log
 run audio --script tests/audio.gd
 grep 'Audio: .*0 failures' build/audio.log
+run drivetrain --script tests/drivetrain.gd
+grep 'Drivetrain: .*0 failures' build/drivetrain.log
+run towing --script tests/towing.gd
+grep 'Towing: .*0 failures' build/towing.log
+run motion --script tests/sand_motion.gd
+grep 'Sand motion: .*0 failures' build/motion.log
+run sessions --script tests/sessions.gd
+grep 'Sessions: .*0 failures' build/sessions.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

@@ -33,6 +33,21 @@ static func verify(game):
 				print("  Rider distance %.1f m, best flight %.2f s" % [m.total, m.best_air])
 				ok = ok and m.total > 65. and m.best_air > 1. and m.crash_count == 0
 			ok = ok and game.active == (2 if layout else 1)
+		game.garage()
+		game.cursor = game.rows().find("Tow rescue")
+		game.press(-2, "ok")
+		game.press(-3, "ok")
+		var idle := [0., 0., 0., 0., 0., false]
+		var pull := [1., 0., 0., 0., 0., false]
+		ok = ok and game.training and game.riders[1].bogged
+		for tick in 540:
+			if tick == 60:
+				game.press(-3, "tow")
+			game.advance(1. / 120., [pull if tick >= 90 else idle, idle])
+			if tick % 4 == 0 and not game.views.is_empty():
+				await tree.process_frame
+		ok = ok and game.rescue.finished and game.tow.attached and not game.riders[1].bogged
+		print("Rescue completed ", game.rescue.finished, " in %.2f s" % game.rescue.elapsed)
 	game.garage()
 	print("SLIPCREST READY" if ok else "SLIPCREST CHECK FAILED")
 	await tree.create_timer(.25).timeout

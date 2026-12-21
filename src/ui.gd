@@ -93,7 +93,8 @@ func _draw():
 	else:
 		join(size)
 	if game.status_time > 0:
-		txt(Vector2(size.x * .5, 87), game.status, 28, YELLOW, body, 1, 5)
+		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
+		txt(Vector2(size.x * .5, level), game.status, 26, YELLOW, body, 1, 5)
 
 
 func menu(s: Vector2, paused: bool):
@@ -105,7 +106,12 @@ func menu(s: Vector2, paused: bool):
 	if paused:
 		box(0, 0, s.x, h, Color("060b1264"))
 		mark(83, 57, 1.)
-		txt(Vector2(164, 79), "SLIPCREST    /    FREE RIDE", 21, PAPER)
+		txt(
+			Vector2(164, 79),
+			"SLIPCREST    /    " + ("TOW RESCUE" if game.training else "FREE RIDE"),
+			21,
+			PAPER
+		)
 		txt(Vector2(75, 177), "PAUSED", 100, PAPER, DISPLAY)
 	elif shop:
 		mark(88, 63, 1.1)
@@ -143,7 +149,7 @@ func menu(s: Vector2, paused: bool):
 			)
 	var list: Array = game.rows()
 	var start: float = (211 if paused else (281 if shop else 305)) + (h - 900.) * .5
-	var step := 53. if paused else (61. if shop else (55. if game.layout else 60.))
+	var step := 53. if paused else (58. if shop else (50. if game.layout else 55.))
 	for i in list.size():
 		var y := start + step * i
 		var chosen: bool = i == game.cursor
@@ -185,13 +191,34 @@ func menu(s: Vector2, paused: bool):
 	if shop:
 		hint = "‹ ›   Change      Esc / B   Save and return"
 	elif list[game.cursor] == "Dune seed":
-		hint = "‹ ›   Adjust      Enter / A   New desert and clear tracks"
+		hint = "‹ ›   Adjust      Enter / A   New desert     •     Three recent deserts keep tracks"
 	elif list[game.cursor] == "Workshop":
-		hint = "Enter / A    Tune tires, motor, power and suspension"
+		hint = "Enter / A    Tune tires, pressure, power and suspension"
+	elif list[game.cursor] == "Tow rescue":
+		hint = "Enter / A    Start a two-player rescue"
+	elif list[game.cursor] == "Mark start":
+		hint = "Park both axles on sand. Return via Drop zone → Marked line."
 	elif paused:
 		hint = "Enter / A   Select      Esc / B   Resume"
 	txt(Vector2(89, h - 57), hint, 21, Color("d4dde4"))
-	if not paused and not shop and game.overview() >= 0:
+	if not paused and not shop and list[game.cursor] == "Tow rescue":
+		var best := (
+			"FIRST ATTEMPT"
+			if not game.rescue_count
+			else "%d CLEARED     /     BEST    %.2f S" % [game.rescue_count, game.rescue_best]
+		)
+		txt(Vector2(s.x - 74, h - 146), best, 22, YELLOW, DISPLAY, 2, 3)
+		txt(Vector2(s.x - 74, h - 92), "PULL THE QUAD FREE", 57, PAPER, DISPLAY, 2, 4)
+		txt(
+			Vector2(s.x - 74, h - 52),
+			"Hook up the rail and tow the quad 30 ft through the flags.",
+			22,
+			PAPER,
+			body,
+			2,
+			3
+		)
+	elif not paused and not shop and game.overview() >= 0:
 		var zone: int = game.overview()
 		var xz: Vector2 = game.start_at(zone)
 		var rise: float = game.sand.base(xz.x, xz.y) - game.sand.base(xz.x, xz.y + 180.)
@@ -272,10 +299,17 @@ func join(s: Vector2):
 	box(0, 0, s.x, s.y, Color("0a111ad9"))
 	mark(x - 33, y - 184, 1.1)
 	var title := "RECONNECT RIDER %d" % (i + 1) if lost else "RIDER 2  /  JOIN"
+	if game.joining_rescue and not lost:
+		title = "TOW RESCUE   /   JOIN"
 	txt(Vector2(x, y - 55), title, 89, PAPER, DISPLAY, 1)
 	var device: String = game.Keys.label(game.controls.slots[0])
 	if not lost:
-		txt(Vector2(x, y + 6), "Rider 1 ready    •    " + device, 27, CYAN, body, 1)
+		var prompt := (
+			"P1    Sand Rail    /    P2    Buried quad"
+			if game.joining_rescue
+			else "Rider 1 ready    •    " + device
+		)
+		txt(Vector2(x, y + 6), prompt, 27, CYAN, body, 1)
 	slash(x - 386, y + 51, 772, 79, ORANGE)
 	var keys := "M for arrows" if game.Keys.RIGHT not in game.controls.slots else "Enter for WASD"
 	txt(Vector2(x, y + 101), "Press A on another pad or " + keys, 30, PAPER, body, 1)
@@ -298,18 +332,25 @@ func help(s: Vector2):
 		["Rear brake  /  Slide", "A", "Shift", "P"],
 		["Camera  /  Look back", "X  /  B", "C  /  V", "N  /  B"],
 		["Recover", "Y", "R", "O"],
+		["Attach  /  Release tow strap", "Click left stick", "T", "U"],
 		["Toggle HUD  /  Pause", "View  /  Menu", "H  /  Esc", "H  /  Esc"]
 	]
 	for i in lines.size():
 		for j in 4:
 			txt(
-				Vector2(x + cols[j], y + 128 + i * 57),
+				Vector2(x + cols[j], y + 112 + i * 51),
 				lines[i][j],
 				24,
 				ORANGE if i == 0 else PAPER,
 				DISPLAY if i == 0 else body
 			)
-		box(x, y + 142 + i * 57, 1320, 1, Color("ffffff24"))
+		box(x, y + 124 + i * 51, 1320, 1, Color("ffffff24"))
+	txt(
+		Vector2(x, y + 614),
+		"Tow within 30 ft at under 3 mph. Ease into the pull. Release the strap before the tension gauge turns red.",
+		22,
+		YELLOW
+	)
 	txt(
 		Vector2(x, y + 659),
 		"Dig with both triggers from rest. Pull back while accelerating for a wheelie. Push forward while braking for a stoppie.",
@@ -328,8 +369,10 @@ func dashboard(i: int, size: Vector2):
 	gradient(0, h - 168, width, 168, Color("080c1200"), Color("080c1297"), false)
 	slash(30, 29, 59, 40, hue, 8.)
 	txt(Vector2(58, 59), "P%d" % (i + 1), 27, PAPER if not i else INK, DISPLAY, 1)
-	txt(Vector2(101, 57), game.RIDES[game.selection[i]], 27, PAPER, DISPLAY, 0, 3)
+	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
 	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
+	if game.training:
+		badge = "TOW RESCUE"
 	txt(Vector2(width - 33, 54), badge, 24, PAPER, DISPLAY, 2, 3)
 	var x := width - 78
 	txt(Vector2(x, h - 51), "%03d" % roundi(m.speed() * MPH), 88, PAPER, DISPLAY, 2, 5)
@@ -372,6 +415,8 @@ func dashboard(i: int, size: Vector2):
 			DISPLAY,
 			1
 		)
+	elif game.training or game.tow.attached or m.bogged:
+		recovery(i, width)
 	elif m.stunt:
 		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
 		txt(Vector2(width * .5, 110), m.stunt.to_upper(), 35, YELLOW, DISPLAY, 1)
@@ -409,12 +454,95 @@ func dashboard(i: int, size: Vector2):
 			point = cam.unproject_position(target) * size / Vector2(game.views[i].size)
 		if absf(point.x - width * .5) < 65. and absf(point.y - h * .5) < 125.:
 			point.y = h * .5 - 126.
-		point = point.clamp(Vector2(63, 141), size - Vector2(63, 132))
+		var low := 190 if game.training or game.tow.attached or m.bogged else 151
+		point = point.clamp(Vector2(79, low), size - Vector2(79, 132))
 		var distance := (
 			("%d FT" % roundi(delta.length() * FEET))
 			if delta.length() < 304.8
 			else ("%.1f MI" % (delta.length() * MILES))
 		)
 		var text := "P%d   %s" % [2 - i, distance]
-		slash(point.x - 54, point.y - 23, 108, 31, CYAN if not i else ORANGE, 6.)
-		txt(point + Vector2(0, 0), text, 19, INK if not i else PAPER, DISPLAY, 1)
+		var buried: bool = other.bogged and not game.tow.attached
+		if buried:
+			text = "STUCK   " + distance
+		var color := YELLOW if buried else (CYAN if not i else ORANGE)
+		slash(point.x - 69, point.y - 23, 138, 31, color, 6.)
+		txt(point, text, 19, INK if not i or buried else PAPER, DISPLAY, 1)
+		if (
+			not game.training
+			and not game.tow.attached
+			and not m.bogged
+			and not m.digging
+			and m.disabled <= 0.
+			and other.disabled <= 0.
+			and delta.length() <= game.tow.MAX_DISTANCE
+			and maxf(m.v.length(), other.v.length()) < game.tow.MAX_SPEED
+		):
+			var hint := tow_key(i) + "    ATTACH STRAP"
+			slash(width * .5 - 100, h - 117, 200, 42, Color("121b23d9"))
+			txt(Vector2(width * .5, h - 88), hint, 22, PAPER, DISPLAY, 1)
+
+
+func tow_key(i: int) -> String:
+	var slot: int = game.controls.slots[i]
+	return "T" if slot == game.Keys.LEFT else ("U" if slot == game.Keys.RIGHT else "L3")
+
+
+func recovery(i: int, width: float):
+	var event = game.rescue
+	var slot: int = game.controls.slots[i]
+	var retry := "R" if slot == game.Keys.LEFT else ("O" if slot == game.Keys.RIGHT else "Y")
+	var x := width * .5
+	var title := ""
+	var caption := ""
+	var meter := false
+	var hue := YELLOW
+	if game.training and event.finished and event.time_left > 0.:
+		title = "RESCUED    /    %.2f S" % event.elapsed
+		caption = "BEST  %.2f S     •     %s   RETRY" % [game.rescue_best, retry]
+		hue = CYAN
+	elif game.training and event.invalid:
+		title = "TRY AGAIN"
+		caption = "%s   RESTART RESCUE" % retry
+	elif game.tow.attached:
+		meter = true
+		var remaining := ceili(30. * (1. - event.progress))
+		if game.training and not event.finished:
+			title = "%.2f S    /    %d FT TO GO" % [event.elapsed, remaining]
+		else:
+			title = "TOW    /    %d LBF" % roundi(game.tow.pull * .224809)
+		var force: float = game.tow.tension
+		hue = ORANGE if force > .75 else (YELLOW if force > .48 else CYAN)
+		caption = "EASE OFF" if force > .75 else tow_key(i) + "   RELEASE"
+	elif game.training and not event.finished:
+		title = tow_key(i) + "    ATTACH STRAP"
+		caption = (
+			"PULL THROUGH THE FLAGS"
+			if i == event.driver
+			else "RELEASE BRAKES   •   HELP WITH THROTTLE"
+		)
+	elif game.riders[i].bogged:
+		title = "BOGGED    /    %.1f IN" % (game.riders[i].rut_depth * INCHES)
+		caption = (
+			"%s   TOW     /     %s   RECOVER" % [tow_key(i), retry]
+			if game.active == 2
+			else "%s    RECOVER VEHICLE" % retry
+		)
+	else:
+		return
+	slash(x - 208, 74, 416, 81, Color("101922e9"), 14.)
+	slash(x - 200, 75, 6, 79, hue, 14.)
+	txt(Vector2(x, 111), title, 32, hue, DISPLAY, 1)
+	if meter:
+		for j in 15:
+			slash(
+				x - 168 + 12 * j,
+				126,
+				12,
+				12,
+				hue if j < game.tow.tension * 15. else Color("ffffff46"),
+				4.
+			)
+		txt(Vector2(x + 91, 140), caption, 20, PAPER, DISPLAY, 1)
+	else:
+		txt(Vector2(x, 140), caption, 19, PAPER, DISPLAY, 1)

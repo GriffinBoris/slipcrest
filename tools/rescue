@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Capture the same two-player drill on both split layouts.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/media
+touch build/.gdignore
+tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/media/rescue.avi" \
+    --quit-after 515 -s tests/rescue.gd >build/rescue.log 2>&1 || { tail -24 build/rescue.log; exit 1; }
+grep 'Rescue preview: 2 wins' build/rescue.log
+if grep -E 'ERROR:|WARNING:' build/rescue.log; then exit 1; fi
+ffmpeg -loglevel error -y -i build/media/rescue.avi -t 16.1 -c:v libx264 -crf 17 -pix_fmt yuv420p \
+    -movflags +faststart -af 'afade=t=out:st=15.8:d=0.3' -c:a aac -b:a 192k build/Tow-Rescue.mp4
+ffmpeg -loglevel error -y -i build/Tow-Rescue.mp4 -an -vf 'setpts=2*PTS' -r 30 -c:v libx264 \
+    -crf 18 -pix_fmt yuv420p -movflags +faststart build/Tow-Rescue-half.mp4

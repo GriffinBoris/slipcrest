@@ -8,11 +8,26 @@ uniform float gloss;
 uniform float lamp;
 uniform bool tire;
 uniform bool paint;
+// Wheel-local contact direction, loaded deflection and free sidewall width.
+// Hubs and body parts retain the zero default, including on a shared material.
+instance uniform vec4 profile = vec4(0.);
 varying vec3 pos;
 varying vec3 axis;
 void vertex(){
     pos=VERTEX;
     axis=NORMAL;
+    if(tire && (profile.z>0. || profile.w!=0.)){
+        float radius=length(VERTEX.yz);
+        float sidewall=smoothstep(.628,.747,radius);
+        float down=dot(VERTEX.yz,profile.xy)/max(.001,radius);
+        float shoulder=smoothstep(.36,.94,down);
+        // Broaden the patch without changing hub height or driving the knobs
+        // below the specified radius. Keep the bead seated on its rim.
+        float compression=profile.z*shoulder;
+        float patch_shift=min(max(0.,1.-down),compression);
+        VERTEX.yz+=profile.xy*(radius*patch_shift*sidewall);
+        VERTEX.x*=1.+sidewall*(profile.w+.85*compression);
+    }
 }
 void fragment(){
     vec3 weights=pow(abs(axis),vec3(4.));

@@ -11,6 +11,17 @@ varying float shadow;
 varying float strength;
 varying float horizon_blend;
 
+// The same exposed stretches and deeper pockets used by the contact model.
+float drift_zone(vec2 p) {
+	vec2 d=abs(mod(p-vec2(0.,174.)+8192.,16384.)-8192.)-vec2(48.,420.);
+	vec2 t=(p+phase)*(TAU/16384.);
+	float curl=sin(89.*t.x+42.*t.y);
+	float stripe=sin(221.*t.y-78.*t.x+2.37*curl);
+	float mound=cos(112.*t.x+61.*t.y+1.8*sin(73.*t.y-29.*t.x));
+	float zone=.71*stripe+.42*mound+.16*sin(317.*t.x+115.*t.y+2.4*stripe);
+	return (2.*smoothstep(-.84,.84,zone)-1.)*smoothstep(0.,116.,max(d.x,d.y));
+}
+
 // Irregular crests form where a stretched triangular noise field folds.
 // No periodic carrier. Two wind directions deform and erode each other.
 float lobe(vec2 origin, vec2 v){
@@ -62,6 +73,8 @@ void vertex(){
 	soft_layer=.5;
 	if(span<65.){
 		vec2 deposit=sheet(p);
+		float zone=drift_zone(p);
+		deposit.y=mix(deposit.y,zone>0.?.995:.08,.69*abs(zone));
 		float blend=1.-smoothstep(19.,62.,span);
 		h+=deposit.x*blend;
 		soft_layer=mix(.5,deposit.y,blend);

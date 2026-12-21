@@ -55,7 +55,8 @@ func poll(i: int) -> Array:
 	var gas := maxf(0., axis(Input.get_joy_axis(id, JOY_AXIS_TRIGGER_RIGHT)))
 	var brake := maxf(0., axis(Input.get_joy_axis(id, JOY_AXIS_TRIGGER_LEFT)))
 	var look := Vector2(
-		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X)), axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
+		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_X)),
+		axis(Input.get_joy_axis(id, JOY_AXIS_RIGHT_Y))
 	)
 	if Input.is_joy_button_pressed(id, JOY_BUTTON_DPAD_UP):
 		gas = 1.
@@ -89,6 +90,7 @@ func event(e: InputEvent) -> Array:
 				JOY_BUTTON_START: "pause",
 				JOY_BUTTON_Y: "reset",
 				JOY_BUTTON_X: "cam",
+				JOY_BUTTON_LEFT_STICK: "tow",
 				JOY_BUTTON_BACK: "hud",
 				JOY_BUTTON_DPAD_DOWN: "down",
 				JOY_BUTTON_DPAD_UP: "up",
@@ -110,7 +112,7 @@ func event(e: InputEvent) -> Array:
 				cmd = "up" if e.axis_value < 0 else "down"
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var code: int = e.physical_keycode if e.physical_keycode else e.keycode
-		id = RIGHT if code in [KEY_M, KEY_N, KEY_O, KEY_KP_ENTER] else LEFT
+		id = RIGHT if code in [KEY_M, KEY_N, KEY_O, KEY_U, KEY_KP_ENTER] else LEFT
 		match code:
 			KEY_UP, KEY_W:
 				cmd = "up"
@@ -128,6 +130,8 @@ func event(e: InputEvent) -> Array:
 				cmd = "reset"
 			KEY_C, KEY_N:
 				cmd = "cam"
+			KEY_T, KEY_U:
+				cmd = "tow"
 			KEY_H:
 				cmd = "hud"
 			KEY_F11:

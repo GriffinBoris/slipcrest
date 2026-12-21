@@ -1,0 +1,146 @@
+extends Node3D
+
+# One shared effect for the two cameras. A visible pulse is emitted only
+# when a moving bank actually transported volume at the last physics step.
+const Sand = preload("res://src/sand.gd")
+const CAP := 72
+const GRAINS := 192
+const RANGE_SQ := 34. * 34.
+var dust := MultiMesh.new()
+var grit := MultiMesh.new()
+var pulses: Array[Pulse] = []
+var observed := {}
+var revision := -1
+var stamp := -1.
+
+
+class Pulse:
+	var birth: float
+	var origin: Vector3
+	var forward: Vector3
+	var across: Vector3
+	var gust: Vector3
+	var energy: float
+	var turn: float
+
+
+func _batch(batch: MultiMesh, mesh: Mesh, count: int, plume: bool):
+	var item := MultiMeshInstance3D.new()
+	item.layers = 1
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	item.custom_aabb = AABB(Vector3.ONE * -50000., Vector3.ONE * 100000.)
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = plume
+	batch.use_colors = not plume
+	batch.mesh = mesh
+	batch.instance_count = count
+	batch.visible_instance_count = 0
+	item.multimesh = batch
+	add_child(item)
+
+
+func _ready():
+	var cloud := QuadMesh.new()
+	var puff := ShaderMaterial.new()
+	puff.shader = preload("res://shaders/plume.gdshader")
+	cloud.material = puff
+	_batch(dust, cloud, CAP, true)
+	var clump := SphereMesh.new()
+	clump.radius = .007
+	clump.height = .011
+	clump.radial_segments = 5
+	clump.rings = 1
+	var pigment := StandardMaterial3D.new()
+	pigment.vertex_color_use_as_albedo = true
+	pigment.roughness = .91
+	pigment.metallic_specular = .12
+	clump.material = pigment
+	_batch(grit, clump, GRAINS, false)
+
+
+func clear():
+	pulses.clear()
+	observed.clear()
+	stamp = -1.
+	if is_node_ready():
+		dust.visible_instance_count = 0
+		grit.visible_instance_count = 0
+
+
+func _release(sand: Sand, riders: Array):
+	for old in observed.keys():
+		if not old in sand.slides:
+			observed.erase(old)
+	for fan in sand.slides:
+		if fan.transport < .026 or fan.last - observed.get(fan, -1.) < .068:
+			continue
+		observed[fan] = fan.last
+		var dist := RANGE_SQ
+		for rider in riders:
+			var pos := Vector2(rider.p.x, rider.p.z)
+			dist = minf(dist, pos.distance_squared_to(fan.position))
+		if dist >= RANGE_SQ:
+			continue
+		# Keep this independent of the random stream used by tire physics.
+		var pulse := Pulse.new()
+		pulse.birth = fan.last
+		var q := fan.position
+		pulse.origin = Vector3(q.x, sand.height(q.x, q.y) + .083, q.y)
+		var n := sand.support(q.x, q.y)
+		var tangent := Vector3(fan.direction.x, 0., fan.direction.y).slide(n).normalized()
+		pulse.forward = tangent * fan.speed
+		pulse.across = tangent.cross(n) * fan.width
+		pulse.gust = sand.air.slide(n) * .115
+		pulse.energy = sqrt(fan.transport) * (1. - smoothstep(100., RANGE_SQ, dist))
+		pulse.turn = float(hash(Vector3(q.x, fan.age, q.y)) & 65535) / 65535.
+		if pulses.size() == CAP:
+			pulses.pop_front()
+		pulses.append(pulse)
+
+
+func sync(sand: Sand, riders: Array, dt: float):
+	if revision != sand.revision:
+		clear()
+		revision = sand.revision
+	if dt <= 0. or sand.clock <= stamp:
+		return
+	stamp = sand.clock
+	if not sand.slides.is_empty() or not observed.is_empty():
+		_release(sand, riders)
+	if pulses.is_empty():
+		return
+	var count := 0
+	var grains := 0
+	for pulse in pulses:
+		var age := stamp - pulse.birth
+		if age >= .52:
+			continue
+		pulses[count] = pulse
+		var f := age / .52
+		var point := pulse.origin + age * (pulse.forward * .64 + pulse.gust)
+		point.y += .091 * f
+		var size := (.448 + .664 * sqrt(f)) * (.58 + .54 * pulse.energy)
+		var volume := Basis.from_scale(Vector3(size * 1.26, size * .71, 1.))
+		dust.set_instance_transform(count, Transform3D(volume, point))
+		var opacity := .36 * pulse.energy * (1. - f) * (1. - f)
+		dust.set_instance_custom_data(count, Color(pulse.turn, 1. - pulse.turn, f, opacity))
+		count += 1
+		if age > .25:
+			continue
+		for i in 5:
+			if grains >= GRAINS:
+				break
+			var a := pulse.turn * TAU + i * 2.399963
+			var v := pulse.forward * (1. + .37 * cos(a)) + pulse.across * .67 * sin(a)
+			v.y += .54 + .51 * cos(a * 1.7)
+			var p := pulse.origin + (pulse.across * .37 * sin(a)) + v * age
+			p.y -= 4.905 * age * age
+			if age > .073 and p.y < sand.height(p.x, p.z):
+				continue
+			var r := pulse.energy * (1.30 + .78 * cos(a * 2.)) * (1. - smoothstep(.14, .25, age))
+			grit.set_instance_transform(grains, Transform3D(Basis.from_scale(Vector3.ONE * r), p))
+			grit.set_instance_color(grains, Color("834122").lerp(Color("eeb875"), .5 + .5 * sin(a)))
+			grains += 1
+	pulses.resize(count)
+	dust.visible_instance_count = count
+	grit.visible_instance_count = grains

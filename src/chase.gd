@@ -10,10 +10,12 @@ var rear := false
 var slope := 0.
 var slot_aspect := 1.7778
 var shake := true
+var pull_view := 0.
+var partner_offset := Vector3.ZERO
 
 
-func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null) -> void:
-	if m.digging and mode != 2 and orbit.length() < .1:
+func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner = null) -> void:
+	if m.digging and not partner and mode != 2 and orbit.length() < .1:
 		orbit = Vector2(.34, -.26)
 	var dir: Vector3 = m.basis.z
 	var speed: float = m.v.length()
@@ -23,6 +25,20 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null) -> void:
 	var rail: bool = m.kind == 2
 	var yaw := atan2(dir.x, dir.z)
 	var down: bool = m.disabled > 0.
+	# Show the second chassis and both ends of the strap at walking speed.
+	# Hand back the regular chase view on launch, orbit input or release.
+	var frame_pair := 0.
+	if partner and not down and not look_back and mode == 0:
+		var separation: Vector3 = partner.p - m.p
+		frame_pair = (
+			(1. - smoothstep(3., 11., speed)) * (1. - smoothstep(8., 13., separation.length()))
+		)
+		frame_pair *= 1. - smoothstep(.02, .25, orbit.length())
+		if frame_pair > 0.:
+			partner_offset = separation
+	if not initialized:
+		pull_view = frame_pair
+	pull_view = lerpf(pull_view, frame_pair, 1. - exp(-dt * 6.))
 	var fall_blend := 0.
 	if down:
 		var elapsed: float = m.CRASH_TIME - m.disabled
@@ -82,6 +98,13 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null) -> void:
 		var pos := focus - facing * back + Vector3.UP * (vertical - slope * back * .55)
 		var target := focus + Vector3.UP * (.44 + slope * .95) + facing * 1.15
 		target = target.lerp(focus + Vector3.UP * .15, fall_blend)
+		if pull_view > .001 and not rear and not wide:
+			var mid := focus + partner_offset * .45 + Vector3.UP * .15
+			var angle := 1.07 if partner_offset.dot(m.basis.z) < 0. else -.65
+			var ray := Basis(Vector3.UP, angle) * facing
+			var arm := (3.25 + partner_offset.length() * .54) * clampf(1.34 / slot_aspect, 1., 1.4)
+			pos = pos.lerp(mid - ray * arm + Vector3.UP * 2.15, pull_view)
+			target = target.lerp(mid, pull_view)
 		# Sweep the boom to prevent the camera passing through a crest.
 		for i in range(1, 10):
 			var t := i / 9.

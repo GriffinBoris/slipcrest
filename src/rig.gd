@@ -27,6 +27,7 @@ var finishes := {}
 var needles := []
 var axle_bind := [[], []]
 var axle_rest := []
+var casings := []
 
 
 func part_from(kit: Node, label: String, mount: Node3D, wheel := false) -> Node3D:
@@ -174,9 +175,13 @@ func setup(m: Machine, second: bool) -> void:
 		var tire_scale := Vector3(w.width, w.radius, w.radius)
 		var cover := "Balloon" if m.quad else "Enduro"
 		var tread: String = ["Trail", "Ribbed" if w.front else "Scoop", "Hardpack"][m.tire]
+		var rubber := []
 		for name_part in [cover, tread, "BeadHub" if m.quad else "EnduroHub"]:
 			var wheel_mesh := part_from(kit, name_part, axle, true)
 			wheel_mesh.scale = tire_scale
+			if name_part == cover or name_part == tread:
+				rubber.append(wheel_mesh)
+		casings.append(rubber)
 		if m.quad:
 			pistons.append(part_from(kit, "Coil", frame))
 			# Triangulated wishbones, upper link and steering or drive shaft.
@@ -232,6 +237,22 @@ func lean_to_grips(chest: Basis, seat: Vector3) -> Basis:
 	return chest
 
 
+# Only the two rubber meshes respond to pressure. Project the load into the
+# spinning wheel's local plane so the footprint stays on the bottom as it rolls.
+func tire_profile(i: int, wheel: Node3D, tire: Machine.Tire) -> void:
+	var m := vehicle
+	var local_down := wheel.global_basis.transposed() * -m.basis.y
+	var bottom := Vector2(local_down.y, local_down.z).normalized()
+	var load_ratio := 1. if m.parked else 0.
+	if tire.contact:
+		load_ratio = tire.force * m.wheels.size() / (m.mass * Machine.G)
+	var flex: float = [.031, .075, .015][m.pressure] * minf(1.54, sqrt(maxf(0., load_ratio)))
+	var free_width := (m.footprint - 1.) * .72
+	var profile := Vector4(bottom.x, bottom.y, flex, free_width)
+	for rubber in casings[i]:
+		rubber.set_instance_shader_parameter("profile", profile)
+
+
 func sync() -> void:
 	var m := vehicle
 	transform = Transform3D(m.basis, m.p)
@@ -248,6 +269,12 @@ func sync() -> void:
 		var tire = m.wheels[i]
 		var obj: Node3D = tires[i][0]
 		var delta: float = tire.compression
+		if m.parked:
+			# Align each stationary wheel with the surface directly under it.
+			# There is no dynamic suspension solve until the rider sets off.
+			var patch: Vector3 = m.p + m.basis * (tire.anchor - Vector3.UP * tire.radius)
+			var rise := m.sand.height(patch.x, patch.z) - patch.y - .006
+			delta = clampf(rise / maxf(.5, m.basis.y.y), -m.sag, m.travel - m.sag)
 		compress += delta
 		var loc: Vector3 = tire.anchor + Vector3.UP * (m.com + delta)
 		if tire.front and not m.quad:
@@ -285,6 +312,7 @@ func sync() -> void:
 			segment(pistons[i], start, axle, 1., Vector3.FORWARD)
 		obj.position = obj.get_parent_node_3d().to_local(frame.to_global(loc))
 		obj.basis = tires[i][1] * Basis(Vector3.RIGHT, tire.angle)
+		tire_profile(i, obj, tire)
 		if not m.quad:
 			var displacement: Vector3 = obj.position - axle_rest[i]
 			for binding in axle_bind[i]:

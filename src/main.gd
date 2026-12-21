@@ -6,20 +6,26 @@ const Field = preload("res://src/field.gd")
 const SkyWorld = preload("res://src/desert.gd")
 const Chase = preload("res://src/chase.gd")
 const Spray = preload("res://src/spray.gd")
+const Slough = preload("res://src/slough.gd")
 const EngineSound = preload("res://src/sound.gd")
 const Keys = preload("res://src/controls.gd")
 const Interface = preload("res://src/ui.gd")
 const LAYOUTS = ["Solo", "Side by side", "Top & bottom"]
 const Drops = preload("res://src/drops.gd")
 const Tumble = preload("res://src/tumble.gd")
+const Tow = preload("res://src/tow.gd")
+const Rescue = preload("res://src/rescue.gd")
+const Trails = preload("res://src/trails.gd")
+const MARKED := Drops.WILD + 1
 const RIDES = ["MX 450", "ATV 700", "Sand Rail 1600", "Dune Twin 350"]
 const DESCRIPTIONS = ["MOTOCROSS", "UTILITY QUAD", "SAND RAIL", "SPORT QUAD"]
-const PARTS = ["Tires", "Motor", "Power", "Suspension"]
+const PARTS = ["Tires", "Motor", "Power", "Suspension", "Pressure"]
 const CHOICES = [
 	["All terrain", "Paddle", "Hardpack"],
 	["Stock", "Torque", "High rev"],
 	["Standard", "Mellow", "Race"],
-	["Standard", "Plush", "Firm"]
+	["Standard", "Plush", "Firm"],
+	["Standard", "Low", "High"]
 ]
 const NOTES = [
 	[
@@ -41,6 +47,11 @@ const NOTES = [
 		"Balanced for jumps and turns.",
 		"More travel for rough crossings.",
 		"Less body movement under load."
+	],
+	[
+		"Balanced footprint for mixed sand.",
+		"A wider footprint helps you float over deep sand.",
+		"A smaller contact patch digs deeper into loose sand."
 	]
 ]
 const CAMS = ["Chase", "Wide", "Helmet"]
@@ -58,6 +69,17 @@ var falls := [null, null]
 var site := 0
 var cursor := 0
 var sand := Sand.new()
+var free_world: Sand
+var trails: Trails
+var saved_marks := []
+var tow := Tow.new()
+var rescue := Rescue.new()
+var slough: Slough
+var training := false
+var joining_rescue := false
+var return_layout := 0
+var rescue_best := 0.
+var rescue_count := 0
 var desert := SkyWorld.new()
 var controls := Keys.new()
 var ui := Interface.new()
@@ -97,8 +119,9 @@ func _ready():
 		demo = true
 	for i in 2:
 		for model in RIDES.size():
-			builds[i].append([0, 0, 0, 0])
+			builds[i].append([0, 0, 0, 0, 0])
 	if not demo:
+		trails = Trails.new(store_path)
 		get_tree().auto_accept_quit = false
 		world_seed = randi_range(1, 999999)
 	if not demo and config.load(store_path) == OK:
@@ -109,11 +132,11 @@ func _ready():
 			)
 			for model in RIDES.size():
 				var saved = config.get_value("workshop", "r%d_model%d" % [k, model], [])
-				if saved is Array and saved.size() == PARTS.size():
-					for slot in PARTS.size():
+				if saved is Array and saved.size() in [4, PARTS.size()]:
+					for slot in saved.size():
 						builds[k][model][slot] = clampi(int(saved[slot]), 0, 2)
 		world_seed = clampi(int(config.get_value("game", "seed", world_seed)), 0, 999999)
-		site = clampi(int(config.get_value("game", "site", 0)), 0, Drops.WILD)
+		site = clampi(int(config.get_value("game", "site", 0)), 0, MARKED)
 		high = config.get_value("game", "high", true)
 		air_assist = config.get_value("game", "air_assist", true)
 		shake = config.get_value("game", "shake", true)
@@ -121,13 +144,21 @@ func _ready():
 		best = config.get_value("stats", "air", 0.)
 		best_run = config.get_value("stats", "speed", 0.)
 		mileage = config.get_value("stats", "distance", 0.)
+		rescue_best = config.get_value("stats", "rescue_best", 0.)
+		rescue_count = config.get_value("stats", "rescues", 0)
 	if world_seed:
 		sand.reseed(world_seed)
+	restore_tracks()
 	wild = Drops.scout(sand)
 	add_child(desert)
+	desert.add_child(tow)
+	desert.add_child(rescue)
+	rescue.visible = false
 	desert.quality(high)
 	EngineSound.buses()
 	if DisplayServer.get_name() != "headless":
+		slough = Slough.new()
+		desert.add_child(slough)
 		for i in 2:
 			var view := SubViewport.new()
 			view.msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
@@ -163,7 +194,7 @@ func _ready():
 func save_stats():
 	if demo:
 		return
-	config.set_value("game", "layout", layout)
+	config.set_value("game", "layout", return_layout if training else layout)
 	config.set_value("game", "site", site)
 	config.set_value("game", "seed", world_seed)
 	for k in 2:
@@ -177,12 +208,42 @@ func save_stats():
 	config.set_value("stats", "air", best)
 	config.set_value("stats", "speed", best_run)
 	config.set_value("stats", "distance", mileage)
+	config.set_value("stats", "rescue_best", rescue_best)
+	config.set_value("stats", "rescues", rescue_count)
 	if config.save(store_path) != OK:
 		notify_user("Could not save records")
 
 
 func _exit_tree():
+	save_tracks()
 	save_stats()
+
+
+func save_tracks():
+	if trails and not demo and not training and not trails.save(sand, saved_marks):
+		notify_user("Could not save tracks")
+
+
+func restore_tracks():
+	saved_marks = []
+	if trails and not demo:
+		if trails.restore(sand):
+			saved_marks = trails.marks.duplicate(true)
+		else:
+			notify_user("Track file unreadable  •  Starting on fresh sand")
+	if site == MARKED and not marked_available():
+		site = Drops.WILD
+
+
+func marked_available() -> bool:
+	return saved_marks.size() == (2 if layout else 1)
+
+
+func switch_world(world: Sand):
+	sand = world
+	for field in fields:
+		field.model = sand
+		field.revision = -1
 
 
 func resize():
@@ -211,6 +272,9 @@ func resize():
 
 
 func clear():
+	tow.release()
+	if slough:
+		slough.clear()
 	stop_rumble()
 	for list in [motors, rigs, plumes]:
 		for item in list:
@@ -225,7 +289,11 @@ func clear():
 func create_player(i: int, where: Vector2, yaw: float, preview := false):
 	var slot := mechanic if mode == Mode.SHOP else i
 	var model: int = selection[slot]
-	var m := Machine.new(sand, model, builds[slot][model])
+	var preview_pair: bool = preview and mode == Mode.GARAGE and rows()[cursor] == "Tow rescue"
+	if training or preview_pair:
+		var lead: int = rescue.driver if training else 0
+		model = Machine.RAIL if slot == lead else Machine.UTILITY
+	var m := Machine.new(sand, model, [] if training or preview_pair else builds[slot][model])
 	m.air_assist = air_assist
 	m.spawn(where, yaw)
 	riders.append(m)
@@ -251,6 +319,13 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false):
 
 func garage():
 	clear()
+	if training:
+		switch_world(free_world)
+		free_world = null
+		rescue.visible = false
+		training = false
+		layout = return_layout
+	joining_rescue = false
 	mode = Mode.GARAGE
 	cursor = 0
 	active = 1
@@ -265,8 +340,9 @@ func showcase():
 	lookout = -1
 	var overlook := Vector2(6340, -1496)
 	create_player(0, overlook, -.94, true)
-	if layout > 0 and mode != Mode.SHOP:
-		var pair := Vector2(-2.9, 2.10) if 2 in selection else Vector2(-2.16, 1.65)
+	var pair_preview: bool = mode == Mode.GARAGE and rows()[cursor] == "Tow rescue"
+	if pair_preview or (layout > 0 and mode != Mode.SHOP):
+		var pair := Vector2(-2.9, 2.10) if 2 in selection or pair_preview else Vector2(-2.16, 1.65)
 		create_player(1, overlook + pair, -.70, true)
 	if views.is_empty():
 		return
@@ -276,10 +352,14 @@ func showcase():
 
 
 func place_name(zone: int) -> String:
+	if zone == MARKED:
+		return "Marked line"
 	return "Wild Dunes" if zone == Drops.WILD else Machine.PLACES[zone]
 
 
 func start_at(zone: int) -> Vector2:
+	if zone == MARKED:
+		return saved_marks[0][0]
 	return wild if zone == Drops.WILD else Machine.SITES[zone]
 
 
@@ -339,8 +419,22 @@ func orbit_menu():
 	cam.far = 5400.
 
 
-func launch():
+func launch(driver := 0):
 	clear()
+	if joining_rescue:
+		joining_rescue = false
+		return_layout = layout
+		layout = maxi(layout, 1)
+		training = true
+		free_world = sand
+		switch_world(Sand.new())
+	if training:
+		# Each attempt has its own fresh pit. Never cut into a free ride.
+		if sand.clock > 0. or not sand.tiles.is_empty():
+			sand.reseed(0)
+		rescue.reset(driver, sand)
+	elif site == MARKED:
+		markers = saved_marks.duplicate(true)
 	mode = Mode.RIDE
 	# Cold shaders can block the first draw for seconds. Let the new views
 	# render before starting buffers that need refilling on the main thread.
@@ -348,16 +442,25 @@ func launch():
 	active = 1 if layout == 0 else 2
 	resize()
 	for i in active:
-		var start: Vector2 = (
-			start_at(site) + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
-		)
-		create_player(i, start, 0.)
+		if training:
+			create_player(i, Vector2(0., Rescue.LEAD if i == driver else 0.), 0.)
+			if i != driver:
+				riders[i].bury_for_rescue()
+		elif markers:
+			create_player(i, markers[i][0], markers[i][1])
+		else:
+			var across := (1 if not i else -1) * 1.86 if active == 2 else 0.
+			create_player(i, start_at(site) + Vector2(across, 0.), 0.)
 	status_time = 0.
 	update_scene(1. / 60.)
 	save_stats()
 
 
 func recover(i: int, start := false):
+	tow.release()
+	if training:
+		launch(rescue.driver)
+		return
 	if start and markers:
 		riders[i].spawn(markers[i][0], markers[i][1])
 	elif start:
@@ -381,6 +484,7 @@ func device_changed(id: int, connected: bool):
 		return
 	if mode == Mode.JOIN or (mode == Mode.HELP and from_mode == Mode.GARAGE):
 		if mode == Mode.JOIN and id == controls.slots[0]:
+			joining_rescue = false
 			garage()
 		return
 	if id in controls.slots:
@@ -400,9 +504,10 @@ func pause_ride():
 	stop_rumble()
 	mode = Mode.PAUSE
 	cursor = 0
-	save_stats()
 	for engine in motors:
 		engine.set_frozen(true)
+	save_stats()
+	save_tracks()
 
 
 func resume():
@@ -421,13 +526,14 @@ func rows() -> Array:
 		var list := ["Resume", "Restart line", "Garage"]
 		if active == 2:
 			list.append("Split")
-		return (
-			list + ["Mark start", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
-		)
+		if training:
+			list[1] = "Retry rescue"
+		list.append("Swap roles" if training else "Mark start")
+		return list + ["Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
 	var list := ["Ride", "Screen", "Rider 1"]
 	if layout:
 		list.append("Rider 2")
-	return list + ["Drop zone", "Workshop", "Dune seed", "Controls", "Quit"]
+	return list + ["Drop zone", "Workshop", "Dune seed", "Tow rescue", "Controls", "Quit"]
 
 
 func value(label: String) -> String:
@@ -476,7 +582,7 @@ func customize(label: String, direction: int):
 	elif label == "Vehicle":
 		selection[mechanic] = posmod(selection[mechanic] + direction, RIDES.size())
 	elif label == "Restore stock":
-		builds[mechanic][selection[mechanic]] = [0, 0, 0, 0]
+		builds[mechanic][selection[mechanic]] = [0, 0, 0, 0, 0]
 	else:
 		var p := PARTS.find(label)
 		var build: Array = builds[mechanic][selection[mechanic]]
@@ -501,6 +607,12 @@ func press(id: int, cmd: String):
 		elif cmd == "hud":
 			hud = not hud
 		elif idx >= 0 and idx < active:
+			if cmd == "tow":
+				var msg := tow.toggle(riders, idx)
+				if not training or not tow.attached:
+					notify_user(msg)
+				else:
+					status_time = 0.
 			if cmd == "reset":
 				recover(idx)
 			if cmd == "cam" and not cameras.is_empty():
@@ -508,6 +620,7 @@ func press(id: int, cmd: String):
 		return
 	if mode == Mode.JOIN:
 		if cmd in ["back", "pause"]:
+			joining_rescue = false
 			mode = Mode.GARAGE
 		elif cmd == "ok" and id != controls.slots[0]:
 			controls.slots[1] = id
@@ -527,7 +640,10 @@ func press(id: int, cmd: String):
 		return
 	var list := rows()
 	if cmd == "up" or cmd == "down":
+		var previous_label: String = list[cursor]
 		cursor = posmod(cursor + (1 if cmd == "down" else -1), list.size())
+		if mode == Mode.GARAGE and "Tow rescue" in [previous_label, list[cursor]]:
+			showcase()
 		return
 	if cmd == "pause" or cmd == "back":
 		if mode == Mode.SHOP:
@@ -535,7 +651,10 @@ func press(id: int, cmd: String):
 		elif mode == Mode.PAUSE:
 			resume()
 		else:
+			var preview_pair: bool = list[cursor] == "Tow rescue"
 			cursor = 0
+			if preview_pair:
+				showcase()
 		return
 	var d := -1 if cmd == "left" else 1
 	var label: String = list[cursor]
@@ -553,27 +672,32 @@ func press(id: int, cmd: String):
 			cursor = 0 if layout else 1
 			showcase()
 		"Dune seed":
+			save_tracks()
 			world_seed = posmod(world_seed + d, 1000000) if cmd != "ok" else randi_range(1, 999999)
 			sand.reseed(world_seed)
+			restore_tracks()
 			wild = Drops.scout(sand)
 			site = Drops.WILD
 			showcase()
 			save_stats()
-		"Ride":
+		"Ride", "Tow rescue":
+			joining_rescue = label == "Tow rescue"
 			controls.slots[0] = id
-			if layout:
+			if layout or joining_rescue:
 				mode = Mode.JOIN
 			else:
 				launch()
 		"Screen":
 			layout = posmod(layout + d, 3)
+			if site == MARKED and not marked_available():
+				site = 0
 			showcase()
 		"Rider 1", "Rider 2":
 			var n := int(label.right(1)) - 1
 			selection[n] = posmod(selection[n] + d, RIDES.size())
 			showcase()
 		"Drop zone":
-			site = posmod(site + d, Drops.WILD + 1)
+			site = posmod(site + d, MARKED + int(marked_available()))
 		"Controls":
 			from_mode = mode
 			mode = Mode.HELP
@@ -596,9 +720,16 @@ func press(id: int, cmd: String):
 					return
 			markers.clear()
 			for m in riders:
-				markers.append([Vector2(m.p.x, m.p.z), atan2(m.basis.z.x, m.basis.z.z)])
-			notify_user("Start marked  •  Restart line to ride it again")
+				# spawn() takes the ground contact below the center of mass.
+				# Saving the center itself shifts the start downhill on each retry.
+				var foot: Vector3 = m.p - m.basis.y * m.com
+				markers.append([Vector2(foot.x, foot.z), atan2(m.basis.z.x, m.basis.z.z)])
+			saved_marks = markers.duplicate(true)
+			save_tracks()
+			notify_user("Start marked  •  Find it under Drop zone")
 			resume()
+		"Retry rescue", "Swap roles":
+			launch(1 - rescue.driver if label == "Swap roles" else rescue.driver)
 		"Restart line":
 			for i in active:
 				recover(i, true)
@@ -665,6 +796,10 @@ func _physics_process(dt: float):
 
 
 func advance(dt: float, inputs: Array):
+	if tow.attached:
+		tow.step(riders, dt)
+		if not tow.attached and tow.reason:
+			notify_user(tow.reason)
 	for i in active:
 		var a: Array = inputs[i]
 		var m: Machine = riders[i]
@@ -684,11 +819,17 @@ func advance(dt: float, inputs: Array):
 				var pulse := minf(1., m.surface_pulse + m.side_load)
 				Input.start_joy_vibration(slot, .19 * load, .08 * load + .26 * pulse, .068)
 				rumble_delay[i] = .112 - pulse * .041
-		mileage += m.v.length() * dt
-		best_run = maxf(best_run, m.max_speed)
-		best = maxf(best, m.best_air)
+		if not training:
+			mileage += m.v.length() * dt
+			best_run = maxf(best_run, m.max_speed)
+			best = maxf(best, m.best_air)
 	if active == 2:
 		riders[0].collide(riders[1])
+	if training and rescue.tick(dt, riders, tow):
+		rescue_count += 1
+		if rescue_best == 0. or rescue.elapsed < rescue_best:
+			rescue_best = rescue.elapsed
+		save_stats()
 	for i in active:
 		var m: Machine = riders[i]
 		if m.disabled <= 0.:
@@ -701,6 +842,7 @@ func advance(dt: float, inputs: Array):
 			if i < plumes.size() and falls[i].dust_velocity.length_squared() > 1.:
 				plumes[i].rider_contact(falls[i].dust_at, falls[i].dust_velocity, dt)
 	sand.settle(dt)
+	sand.wind_near(riders)
 
 
 func clear_fall(i: int):
@@ -714,6 +856,11 @@ func clear_fall(i: int):
 func update_scene(dt: float):
 	if views.is_empty():
 		return
+	if training:
+		rescue.sync(sand.clock)
+	if tow.attached:
+		tow.sync(riders)
+	slough.sync(sand, riders, dt)
 	for i in active:
 		var m: Machine = riders[i]
 		rigs[i].sync()
@@ -724,7 +871,8 @@ func update_scene(dt: float):
 			motors[i].setup(m.kind, i if active == 2 else -1)
 		motors[i].mix_engine(m, dt, audio_on)
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
-		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i])
+		var partner = riders[1 - i] if training or tow.attached else null
+		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
 	sand.dirty.clear()
 
 

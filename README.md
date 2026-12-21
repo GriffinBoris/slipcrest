@@ -20,20 +20,32 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
+## Tow rescue
+
+Choose **Tow rescue** in the garage, then join with a second controller. Player one drives the Sand Rail and player two starts buried in a utility quad. The challenge supplies stock machines and a practice pit, leaving free-ride setups and terrain alone.
+
+1. Either player clicks the **left stick** (T or U on the keyboard) to attach the strap. This starts the timer.
+2. The rail takes up slack and accelerates. The quad releases the brakes and can add throttle. Watch the tension bar and ease off if it turns orange.
+3. Tow the quad through the checkered flags 30 ft ahead while still connected. The game saves your best time and number of rescues.
+4. Press **Y** to retry or **Pause → Swap roles** to start fresh with the other driver. Choose **Garage** to return to your desert.
+
+In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, press **Y** to recover.
+
 ## Pick a line and tune your ride
 
-The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout the view, then use left and right to choose a start. **Wild Dunes** finds a different downhill line for each seed. The six training and sightseeing locations keep familiar approaches. To get a new desert, highlight **Dune seed** and press A or Enter. Left and right step through adjacent seeds. A change clears the old tracks and selects Wild Dunes. The game remembers the seed. Try 074105 for the descent in the preview.
+The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout the view, then use left and right to choose a start. **Wild Dunes** finds a different downhill line for each seed. The six training and sightseeing locations keep familiar approaches. To get a new desert, highlight **Dune seed** and press A or Enter. Left and right step through adjacent seeds. Changing seeds selects Wild Dunes and restores the tracks for that seed if available. The game remembers the seed. Try 074105 for the descent in the preview.
 
 Watch for wind lifting loose sand off the ridges. Both players see the same gusts. The wind carries tire spray and tugs at airborne sand. Park on a crest to hear the wind between gusts.
 
 The engine follows throttle, load and gear changes. Both riders have their own engine, exhaust and tire sounds, even on matching vehicles. Use **Pause → Audio** to mute the game.
 
-Choose **Workshop** in the garage. In split-screen select the rider first. Change the vehicle, tires, motor, power map and suspension with left and right. The vehicle preview, engine power and bump travel reflect your selections. Choose **Done** or press B to save. **Restore stock** resets only the selected model for that rider.
+Choose **Workshop** in the garage. In split-screen select the rider first. Change the vehicle, tires, motor, power map, suspension and pressure with left and right. The vehicle preview, engine power and bump travel reflect your selections. Choose **Done** or press B to save. **Restore stock** resets only the selected model for that rider.
 
 - **Tires** — All terrain for mixed ground, Paddle for loose sand or Hardpack for lower rolling resistance.
 - **Motor** — Stock, Torque for shorter gearing or High rev for more peak power.
 - **Power** — Standard, Mellow for smoother acceleration or Race for maximum output.
 - **Suspension** — Standard, Plush for longer travel or Firm for less movement under braking and acceleration.
+- **Pressure** — Standard, Low for a broader footprint and more flotation, or High to dig further into loose sand.
 
 ## First ride
 
@@ -45,11 +57,11 @@ Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark
 
 In a turn, tap **A** to break the rear tire loose. Straighten up as you ease off the brake. A tire sliding broadside plows a ridge of sand ahead of its sidewall. Catching that bank can throw the rider. In the air, tap **LB** or **RB** for a small roll correction and release early to level out.
 
-To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tires spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle.
+To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tires spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle. Holding a burnout for too long can bury the driven axle. On a steep slip face, a heavily loaded tire can start a small slide. Wind gradually softens old tracks as you ride.
 
 For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Ease the stick toward center to put the front tire down. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. The rail driver stays inside the cage. Wait about four seconds to respawn or press Y to recover now.
 
-Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. Returning to the garage clears the marks. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
+Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
 
 | Action | Gamepad | First keyboard layout | Second keyboard layout |
 |---|---|---|---|
@@ -62,6 +74,7 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 | Chase, wide, helmet | X | C | N |
 | Look back | B | V | B |
 | Rotate camera | Right stick | — | — |
+| Hook up or release the tow strap | Click left stick | T | U |
 | Recover in place | Y | R | O |
 | Toggle instruments | View | H | H |
 | Pause | Menu | Esc | Esc |
@@ -71,7 +84,7 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 
 A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables controller pulses over uneven sand and on landing. Some keyboards limit the number of simultaneously held keys.
 
-The game saves the seed, workshop setups, preferences, combined distance, top speed and best airtime in Godot’s `user://riders.cfg`. Track deformation stays in memory during the session. The game keeps up to 3,072 modified patches about 16 feet across and reclaims the oldest ones first. There are no races, missions, online servers or paid unlocks.
+The game saves rider settings, distance, speed, best airtime and rescue results in Godot’s `user://riders.cfg`. Free ride saves ruts, banks, compaction and your marked line when you pause or quit. Under `user://riders-tracks/`, the three most recently saved deserts keep up to 3,072 modified patches each, about 16 ft across per patch. The oldest patches expire as you ride farther. Wind acts during play. The terrain stays still between sessions.
 
 ## Work on the game
 

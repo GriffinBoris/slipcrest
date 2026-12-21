@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs six headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs ten headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.4.1
+## Reference checks for v0.5.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -12,8 +12,16 @@ Run `tools/check` on a clean checkout. It imports all resources, runs six headle
 | `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/handling.gd` | 94 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, rear brake slides, broadside catches and two simultaneous descents |
 | `tests/audio.gd` | 82 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
+| `tests/drivetrain.gd` | 72 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
+| `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
+| `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |
+| `tests/sessions.gd` | 39 | Save migration, file damage, terrain round trip, controller ownership and both rescue roles |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.7 inches for the MX and 15.2 inches for the utility quad. The corresponding banks were 5.7 and 8.5 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.3 inches for the MX and 15.2 inches for the utility quad. The corresponding banks were 5.4 and 8.7 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+
+## Repeat a rescue
+
+After importing, run `tools/rescue` with graphics and FFmpeg. It records `build/Tow-Rescue.mp4` at normal speed and `build/Tow-Rescue-half.mp4` for contact review. The lead rail takes up slack and the quad climbs out, trailing loose sand. After the flags, the script detaches, pauses, switches split layout, swaps roles and repeats. Both drivers must cross with the trailer attached and pass the 30 ft gate. Verify the near flag fades for the passing camera, the other viewport retains its field of view, and the game resumes normal chase framing at speed. The packaged `--verify` run also takes the rail and quad through a rescue.
 
 ## Reproduce a slide
 

@@ -3,6 +3,10 @@ const Sand = preload("res://src/sand.gd")
 
 # SI units. +Z is the nose, +X the rider's left. p is the sprung centre of mass.
 const G := 9.81
+const RPM_PER_RAD := 60. / TAU
+const IDLE := 1400. / RPM_PER_RAD
+# Combined gearbox and final drive. 120 Hz simulation uses rad/s internally.
+const RATIOS := [0., 36.34, 25.34, 18.75, 13.93, 10.68, 8.59]
 const CRASH_TIME := 3.8
 const MX := 0
 const UTILITY := 1
@@ -26,6 +30,17 @@ var tire: int
 var motor: int
 var power: int
 var suspension: int
+var pressure: int
+var footprint: float
+var contact_area: float
+var bogged := false
+var bog_level := 0.
+var tow_load := 0.
+var engine_omega := IDLE
+var clutch := 0.
+var engine_inertia: float
+var shaft_torque := 0.
+var wheel_reaction := 0.
 var wheelbase: float
 var pull: float
 var watts: float
@@ -126,19 +141,23 @@ class Tire:
 		front = z > 0.
 
 
-# Slots are tyres, motor, power map and suspension. The first two model IDs
+# Slots are tyres, motor, power map, suspension and inflation. The first two model IDs
 # preserve the legacy bike / quad boolean used by older ride scripts.
 func _init(terrain: Sand, model = MX, setup_values: Array = []):
 	sand = terrain
 	kind = clampi(int(model), MX, TWIN)
 	quad = kind != MX
-	var parts := [0, 0, 0, 0]
-	for i in mini(4, setup_values.size()):
+	var parts := [0, 0, 0, 0, 0]
+	for i in mini(parts.size(), setup_values.size()):
 		parts[i] = clampi(int(setup_values[i]), 0, 2)
 	tire = parts[0]
 	motor = parts[1]
 	power = parts[2]
 	suspension = parts[3]
+	pressure = parts[4]
+	footprint = [1., 1.14, .91][pressure]
+	contact_area = [1., 1.42, .78][pressure]
+	engine_inertia = [.016, .031, .063, .018][kind] * [1., 1.27, .82][motor]
 	mass = [184., 318., 535., 255.][kind]
 	com = [.705, .59, .585, .535][kind]
 	inertia = (
@@ -207,6 +226,13 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	breakout = 0.
 	digging = false
 	rut_depth = 0.
+	bogged = false
+	bog_level = 0.
+	tow_load = 0.
+	clutch = 0.
+	engine_omega = IDLE
+	shaft_torque = 0.
+	wheel_reaction = 0.
 	sand_work = 0.
 	surface_pulse = 0.
 	parked = true
@@ -253,6 +279,51 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 		w.steer = 0
 
 
+# Prepare a rescue exercise without fast-forwarding the other rider. Two
+# overlapping cones use their deepest surface. Put their combined volume in
+# a tapered bank behind the axle and leave old cuts outside the pit intact.
+func bury_for_rescue() -> void:
+	if bogged:
+		return
+	var rear: Tire = wheels.back()
+	var track := absf(rear.anchor.x)
+	var center := p + basis * Vector3(0., rear.anchor.y, rear.anchor.z)
+	var origin := Vector2(center.x, center.z)
+	var line := Vector2(basis.z.x, basis.z.z).normalized()
+	var side := Vector2(line.y, -line.x)
+	var depth := minf(.44, rear.radius * 1.28)
+	var fill := 0.
+	var amount := 0.
+	var bank := {}
+	var first := Vector2i((origin / Sand.PITCH).round())
+	var extent := ceili((2.55 + track) / Sand.PITCH)
+	for iz in range(-extent, extent + 1):
+		for ix in range(-extent, extent + 1):
+			var key := first + Vector2i(ix, iz)
+			var offset := Vector2(key) * Sand.PITCH - origin
+			var a := offset.dot(line)
+			var b := absf(offset.dot(side)) - track
+			var target := -depth + maxf(0., Vector2(a, b).length() - .15) * .59
+			if target < 0.:
+				var cut := maxf(0., sand.pixel(key.x, key.y) - target)
+				sand.add(key, -cut)
+				amount += cut
+			var weight := 1. - smoothstep(.13, .93, Vector2(a + 1.53, b).length())
+			if weight > 0.:
+				bank[key] = weight
+				fill += weight
+	for key in bank:
+		sand.add(key, amount * bank[key] / fill)
+	basis *= Basis(Vector3.RIGHT, -asin(depth / wheelbase))
+	p.y -= depth * wheels.front().anchor.z / wheelbase
+	rest = p
+	rut_depth = depth
+	bog_level = 1.
+	bogged = true
+	breakout = 1.85
+	parked = false
+
+
 func recover() -> void:
 	var yaw := crash_yaw if disabled > 0. else atan2(basis.z.x, basis.z.z)
 	spawn(Vector2(p.x, p.z), yaw)
@@ -264,6 +335,54 @@ func speed() -> float:
 
 func compression(i: int) -> float:
 	return wheels[i].compression
+
+
+# Apply combustion torque to the engine rotor, then solve a friction clutch
+# between that rotor and the rear axle. Limit the transmitted impulse both by
+# the clutch plates and the impulse that would exactly synchronize the shafts.
+func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
+	var axle: float = wheels.back().speed
+	if quad:
+		axle = (axle + wheels[-2].speed) * .5
+	var ratio: float = RATIOS[gear] * gearing
+	var axle_rpm := absf(axle * ratio) * RPM_PER_RAD
+	if gear_wait <= 0. and grounded:
+		if axle_rpm > 8750. and gear < 6:
+			gear += 1
+			gear_wait = .19
+		elif axle_rpm < 4620. and gear > 1:
+			gear -= 1
+			gear_wait = .17
+		ratio = RATIOS[gear] * gearing
+	var radius: float = wheels.back().radius
+	var demand := absf(throttle)
+	var launch := smoothstep(.0, .22, demand)
+	# Separate the clutch under overrun and ease it during a shift.
+	var shift := 1. - .36 * smoothstep(.105, .15, gear_wait)
+	clutch = move_toward(clutch, launch * shift, dt * 14.)
+	var reverse_limit := clampf(.76 + forward_speed * .105, 0., .72) if reverse else 1.
+	var coupled := axle * signf(throttle) * ratio
+	var torque_peak: float = [645., 578., 726.][motor]
+	var band := clampf(engine_omega / torque_peak, .0, 1.)
+	var torque_curve := .79 + .21 * band * (2. - band)
+	var capacity := watts * torque_curve / maxf(engine_omega, torque_peak)
+	var torque_limit := mass * pull * radius / ratio
+	var rpm_target := maxf(coupled + 155. * demand, IDLE + demand * 320.)
+	var requested := demand * torque_limit * reverse_limit * 1.04
+	# The automatic throttle blips on downshifts and closes on upshifts.
+	var trim := (rpm_target - engine_omega) * engine_inertia * 14.
+	var burn := clampf(requested + trim, 0., capacity * demand)
+	burn *= 1. - smoothstep(9330., 10250., rpm)
+	var friction := (engine_omega - IDLE) * engine_inertia * (.35 + 3.85 * (1. - demand))
+	engine_omega += (burn - friction) * dt / engine_inertia
+	var axle_inertia := wheel_inertia * (2. if quad else 1.)
+	var inverse := 1. / engine_inertia + ratio * ratio / axle_inertia
+	var lock := (engine_omega - coupled) / inverse
+	var impulse := clampf(lock, 0., requested * dt * clutch)
+	engine_omega = clampf(engine_omega - impulse / engine_inertia, IDLE, 1080.)
+	rpm = engine_omega * RPM_PER_RAD
+	shaft_torque = signf(throttle) * impulse * ratio / dt
+	return shaft_torque / radius
 
 
 # Controls are normalized, sampled at fixed ticks. Brake engages reverse near rest.
@@ -290,7 +409,15 @@ func step(
 	var forward_speed := v.dot(basis.z)
 	var magnitude := absf(forward_speed)
 	# With the front brake held, rear-wheel drive can excavate while stationary.
-	digging = grounded and gas > .25 and stopping > .45 and magnitude < (2.3 if digging else 1.25)
+	digging = (
+		grounded
+		and gas > .25
+		and stopping > .45
+		and magnitude < (2.3 if digging else 1.25)
+		and tow_load < .05
+	)
+	var relief := smoothstep(.035, .52, tow_load)
+	var buried := smoothstep(.68, .96, bog_level) * (1. - relief)
 	rut_depth = 0.
 	breakout = 1.85 if digging else maxf(0., breakout - dt)
 	var reverse := grounded and stopping > .1 and forward_speed < .49 and gas < .1
@@ -313,32 +440,8 @@ func step(
 	drift = move_toward(drift, 1. if slide else 0., dt * 6.)
 	impact = maxf(0., impact - dt * 2.55)
 	landing_time = maxf(0., landing_time - dt)
-	var axle_rate: float = absf(wheels.back().speed)
-	if quad:
-		axle_rate = (axle_rate + absf(wheels[-2].speed)) * .5
-	var drive_rpm := axle_rate * gearing * [0., 347., 242., 179., 133., 102., 82.][gear] as float
-	if gear_wait <= 0. and grounded:
-		if drive_rpm > 8750. and gear < 6:
-			gear += 1
-			gear_wait = .19
-		elif drive_rpm < 4620. and gear > 1:
-			gear -= 1
-			gear_wait = .17
-	rpm = lerpf(
-		rpm,
-		clampf(maxf(1400. + absf(throttle) * 2070., drive_rpm), 1400., 10300.),
-		minf(1., dt * 13.)
-	)
-	# Engine power limits torque at the spinning axle even when the
-	# vehicle itself is barely moving.
-	var tread_speed: float = axle_rate * wheels.back().radius
-	var drive := throttle * minf(mass * pull, watts / maxf(2., maxf(magnitude, tread_speed)))
-	# Cut ignition at the limiter. An unloaded axle should not accelerate
-	# indefinitely just because the rider holds the throttle in a jump.
-	drive *= 1. - smoothstep(9330., 10250., drive_rpm)
-	drive *= .64 if gear_wait > .11 else 1.
-	if reverse:
-		drive *= clampf(.76 + forward_speed * .105, 0., .72)
+	var drive := _drive(dt, forward_speed, reverse)
+	wheel_reaction = 0.
 	var force := Vector3.DOWN * mass * G - v * v.length() * air_drag
 	var moment := Vector3.ZERO
 	var load_per := mass * G / wheels.size()
@@ -350,6 +453,7 @@ func step(
 	var work := 0.
 	var caught := 0.
 	var pulse := 0.
+	var excavation := 0.
 	skid = 0.
 	for w in wheels:
 		var arm: Vector3 = basis * w.anchor
@@ -410,21 +514,23 @@ func step(
 			var cut := smoothstep(.09, .65, angle) * smoothstep(1.25, 6., absf(cross_speed))
 			var ridge := 0.
 			if cut > .0:
-				var edge: Vector3 = center + left * signf(cross_speed) * (w.width * .5 + .095)
+				var edge: Vector3 = (
+					center + left * signf(cross_speed) * (w.width * footprint * .5 + .095)
+				)
 				ridge = smoothstep(.015, .136, sand.offset(edge.x, edge.z))
 			var pressure_side: float = cut * (.64 + .34 * w.loose + .52 * ridge)
 			w.caught = lerpf(w.caught, pressure_side, 1. - exp(-dt * (11. if cut > 0. else 7.)))
 			var old_sink: float = w.sink
 			w.loose = sand.looseness(center.x, center.z)
-			var pressure: float = maxf(0., (sag - gap - old_sink) / sag - approach * .073)
-			pressure *= .21 / w.width * sqrt(.33 / radius) * (load_per / 890.)
+			var stress: float = maxf(0., (sag - gap - old_sink) / sag - approach * .073)
+			stress *= .21 / (w.width * contact_area) * sqrt(.33 / radius) * (load_per / 890.)
 			var spin_speed: float = absf(w.speed * radius - forward_speed)
 			var floatation := 1. - .61 * smoothstep(2., 20., magnitude)
 			if tire == 1 and driven:
 				floatation *= .78
 			elif tire == 2:
 				floatation *= 1.16
-			var yield_depth: float = (.012 + .065 * w.loose) * sqrt(minf(2.5, pressure))
+			var yield_depth: float = (.012 + .065 * w.loose) * sqrt(minf(2.5, stress))
 			yield_depth *= floatation + .38 * smoothstep(1., 12., spin_speed)
 			yield_depth += w.caught * (.032 + .058 * w.loose)
 			yield_depth += .063 * w.loose * smoothstep(2., 9., -approach)
@@ -487,6 +593,18 @@ func step(
 				resistance *= .72 + loose * .42
 				side_grip *= 1.16
 				shear = .81
+			# A broad footprint floats on soft ground but costs extra
+			# rolling effort on a firm crust.
+			resistance += (contact_area - 1.) * (.042 - .083 * loose)
+			bite *= 1. + (contact_area - 1.) * loose * .54
+			mu += (contact_area - 1.) * loose * .21
+			if driven:
+				var kneading := (
+					smoothstep(3., 18., absf(slip)) * (1. - smoothstep(.25, 1.8, magnitude))
+				)
+				var hole := smoothstep(.085, .23, depth) * smoothstep(.18, .68, loose)
+				excavation = maxf(excavation, kneading * hole / sqrt(contact_area))
+				mu *= 1. - .84 * buried
 			if digging and driven:
 				mu = .16
 			elif breakout > .7 and driven:
@@ -531,8 +649,8 @@ func step(
 				w.roost = sand.imprint(
 					w.hit,
 					w.previous if old else w.hit,
-					w.width,
-					load / load_per * shear,
+					w.width * footprint,
+					load / load_per * shear / contact_area,
 					w.slip,
 					dt,
 					w.angle,
@@ -555,6 +673,7 @@ func step(
 			w.loose = 0.
 			w.strike = 0.
 		w.force = load
+		var previous_rate: float = w.speed
 		w.speed = clampf(w.speed + (wheel_drive - tire_push * radius) * dt / iw, -46., 154.)
 		var braking: float = brake * (480. if w.front else 340.) + (drift * 580. if driven else 0.)
 		if kind == RAIL:
@@ -567,6 +686,8 @@ func step(
 			w.speed, 0., dt * (braking + (.36 if absf(throttle) > .1 else 1.6)) / iw
 		)
 		w.angle = wrapf(w.angle + w.speed * dt, -PI, PI)
+		if driven and not w.contact:
+			wheel_reaction -= iw * (w.speed - previous_rate) / dt
 	grounded = contacts > 0
 	sand_work = lerpf(sand_work, work, 1. - exp(-dt * 17.))
 	surface_pulse = maxf(minf(pulse, 1.), surface_pulse - dt * 4.) if grounded else 0.
@@ -681,12 +802,10 @@ func step(
 		var aim := clampf(-atan2(v.y, maxf(8., magnitude)) * .55, -.29, .26)
 		var level := clampf(asin(clampf(basis.z.y, -1., 1.)) + aim, -.58, .58)
 		var assist := neutral * (level * 13. - local.x * 4.3)
-		moment += (
-			basis.x
-			* inertia.x
-			* (pitch_input * 7.8 - throttle * .38 + brake * .76 - local.x * 2.32 + assist)
-			* control
-		)
+		moment += (basis.x * inertia.x * (pitch_input * 7.8 - local.x * 2.32 + assist) * control)
+		# The axle spins up against the chassis. Snubbing it with either
+		# brake pitches the nose down, only until the wheel stops.
+		moment += basis.x * wheel_reaction * (.44 if air_assist else .88)
 		var twist: float = bar_input * 3.95 - local.y * 2.53
 		if air_assist:
 			# Opt-in game steering changes the trajectory as well as the pose.
@@ -739,10 +858,23 @@ func step(
 				spin += angular * push
 	if spin.length_squared() > .000001:
 		basis = (Basis(spin.normalized(), spin.length() * dt) * basis).orthonormalized()
+	if buried > 0. and grounded:
+		# A trapped axle must shear a wall of material before it moves.
+		# Limit the impulse to the momentum required to stop the slide.
+		var planar := Vector2(v.x, v.z).move_toward(Vector2.ZERO, dt * G * .69 * buried)
+		v.x = planar.x
+		v.z = planar.y
 	if digging:
 		# Static front brake resists the drawbar pull. Suspension can still settle.
 		v.x = 0.
 		v.z = 0.
+	# Track shear exposure only while a driven wheel churns its own hole.
+	# Freeing the axle requires travel out of the hole. A tensioned rope
+	# unloads the buried face but never injects velocity on its own.
+	var travel_rate := minf(2.4, Vector2(v.x, v.z).length() * 1.64)
+	bog_level = clampf(bog_level + dt * (excavation * .069 - travel_rate), 0., 1.)
+	bogged = bog_level > (.53 if bogged else .90)
+
 	p += v * dt
 	total += dt * v.length()
 	max_speed = maxf(max_speed, speed())
@@ -837,6 +969,12 @@ func _crash(incoming: Vector3, rotation: Vector3):
 	stunt = ""
 	lift = 0.
 	impact = 1.
+	bogged = false
+	bog_level = 0.
+	tow_load = 0.
+	clutch = 0.
+	shaft_torque = 0.
+	wheel_reaction = 0.
 	sand_work = 0.
 	surface_pulse = 0.
 	digging = false
@@ -862,6 +1000,7 @@ func _tumble(dt: float):
 	v.y -= G * dt
 	v *= 1. - air_drag * v.length() * dt / mass
 	rpm = move_toward(rpm, 1100., dt * 9000.)
+	engine_omega = rpm / RPM_PER_RAD
 	impact = maxf(0., impact - dt * 2.55)
 	var contacts := []
 	for local_point in shell:

@@ -124,12 +124,16 @@ func sync(pos: Vector3) -> void:
 						chart.blit_rect(model.tiles[origin + key], rect, key * Sand.TILE)
 		else:
 			var limits := Rect2i(origin, Vector2i(W, W))
+			var changed := false
 			for key in model.dirty:
 				if not limits.has_point(key):
 					continue
+				changed = true
 				var dest: Vector2i = (key - origin) * Sand.TILE
 				if model.tiles.has(key):
 					chart.blit_rect(model.tiles[key], rect, dest)
 				else:
 					chart.fill_rect(Rect2i(dest, rect.size), Color(Sand.ZERO, Sand.ZERO, Sand.ZERO))
+			if not changed:
+				return
 		map.update(chart)

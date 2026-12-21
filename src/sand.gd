@@ -78,12 +78,232 @@ class Parcel:
 	var age := 0.
 
 
+# The wind visits one interleaved strip of a patch at a time, independent of
+# the viewport. The lag before erosion preserves crisp just-laid tread.
+const FRESH_TIME := 20.
+const MAX_FRONTS := 18
+var blown := 0.
+var slid := 0.
+var slides: Array[Slough] = []
+var lanes: Array[WindPatch] = []
+var records := {}
+var lane := 0
+var release_time := 0.
+var local_lane := 0
+
+
+class WindPatch:
+	var key: Vector2i
+	var stamp: float
+	var strip := 0
+
+
+class Slough:
+	var position: Vector2
+	var direction: Vector2
+	var speed: float
+	var strength: float
+	var width: float
+	var age := 0.
+	var last: float
+	var duration: float
+	var transport := 0.
+
+
+func _register_wind(key: Vector2i):
+	var record := WindPatch.new()
+	record.key = key
+	record.stamp = clock + FRESH_TIME
+	records[key] = record
+	lanes.append(record)
+
+
+# Called once after restoring the two signed-height and packing dictionaries.
+# Expired fronts carry no outstanding mass. All grains are resident in tiles.
+func resume_wind():
+	lanes.clear()
+	records.clear()
+	lane = 0
+	local_lane = 0
+	for key in tiles:
+		_register_wind(key)
+
+
+func _blow():
+	if lanes.is_empty():
+		return
+	lane = (lane + 1) % lanes.size()
+	_strip(lanes[lane], lanes.size())
+
+
+# Large saves may span miles. Spend one additional strip locally, alternating
+# riders in a 25 m square. Both get the same changes on the shared surface.
+func wind_near(riders: Array):
+	if clock < FRESH_TIME or lanes.size() < 96 or riders.is_empty():
+		return
+	var slots := mini(2, riders.size())
+	local_lane = (local_lane + 1) % (25 * slots)
+	var rider = riders[local_lane % slots]
+	var index := (local_lane / slots * 7) % 25
+	var key := Vector2i(floori(rider.p.x / SPAN), floori(rider.p.z / SPAN))
+	key += Vector2i(index % 5 - 2, index / 5 - 2)
+	var record: WindPatch = records.get(key)
+	if record:
+		_strip(record, 25 * slots)
+
+
+func _strip(record: WindPatch, patches: int):
+	var key := record.key
+	if clock < record.stamp:
+		return
+	var layer: Image = tiles.get(key)
+	if not layer:
+		return
+	# Diffusion time is based on the interval between visits. A long absence
+	# can soften a bank, but can never remove it in a single pass.
+	var gust := clampf(.28 + air.length() * .174, .36, 1.57)
+	var interval := maxf(4., patches * (128. / 120.))
+	var rate := minf(.295, (1. - exp(-interval / 72.)) * gust)
+	var dz := 2 + floori(gust * 2.)
+	var dx := roundi(dz * air.x / maxf(.8, air.z))
+	var row := record.strip * 73
+	record.strip = (record.strip + 1) & 127
+	if record.strip == 0:
+		record.stamp = clock + maxf(0., 4. - patches * (128. / 120.))
+	var pressure: Image = packing[key]
+	var moved := 0.
+	for i in TILE:
+		# Spread a visit across the tile rather than advancing a visible line.
+		var j := (row + i * 47) & 127
+		var value := layer.get_pixel(i, j).r
+		if absf(value) < .00025:
+			continue
+		# Exposed banks shed grains to leeward. A depression catches moving
+		# grains from the next windward cell. Never invent sand at a tile seam.
+		var sign_d := 1 if value > 0. else -1
+		var x := i + sign_d * dx
+		var y := j + sign_d * dz
+		var peer := layer
+		var compact := pressure
+		if x < 0 or x > 127 or y < 0 or y > 127:
+			var k := key + Vector2i(x >> 7, y >> 7)
+			peer = tiles.get(k)
+			if not peer:
+				continue
+			compact = packing[k]
+			dirty[k] = true
+			x &= 127
+			y &= 127
+		var other := peer.get_pixel(x, y).r
+		var delta := value - other
+		if delta * sign_d < .0002:
+			continue
+		var crust := pressure.get_pixel(i, j).r if value > 0. else compact.get_pixel(x, y).r
+		var flux := delta * rate * (1. - .77 * crust)
+		layer.set_pixel(i, j, Color(value - flux, 0., 0.))
+		peer.set_pixel(x, y, Color(other + flux, 0., 0.))
+		var p := compact if flux > 0. else pressure
+		var a := x if flux > 0. else i
+		var b := y if flux > 0. else j
+		var density := p.get_pixel(a, b).r
+		if density > 0.:
+			p.set_pixel(a, b, Color(density * exp(-32. * absf(flux)), 0., 0.))
+		moved += absf(flux)
+	if moved > 0.:
+		dirty[key] = true
+		blown += moved * PITCH * PITCH
+
+
+# Cutting a steep, weak face releases a shallow moving fan. All transfers
+# stay in the terrain grid so another wheel can hit the advancing lip.
+func _release(pos: Vector3, width: float, loose: float, stress: float, shear: float):
+	if clock < release_time or slides.size() >= MAX_FRONTS or loose < .39 or stress < .33:
+		return
+	var n := support(pos.x, pos.z)
+	var downhill := Vector2(n.x, n.z) / n.y
+	var grade := downhill.length()
+	if grade < .435:
+		return
+	var strength := clampf((grade - .37) * 4.2 * loose * (.75 + .19 * stress + .02 * shear), .1, 1.)
+	var at := Vector2(pos.x, pos.z)
+	for front in slides:
+		if front.age < .24 and front.position.distance_squared_to(at) < .17:
+			return
+	var slide := Slough.new()
+	slide.position = at + downhill.normalized() * (width * .5 + .05)
+	slide.direction = downhill.normalized()
+	slide.width = clampf(.17 + width, .26, .54)
+	slide.strength = strength
+	slide.duration = .65 + strength * 1.16
+	slide.speed = .67 + strength * .77
+	slide.last = clock
+	slides.append(slide)
+	release_time = clock + .028
+
+
+func _flow(slide: Slough, dt: float) -> bool:
+	slide.age += dt
+	if slide.age >= slide.duration:
+		return false
+	var pos := slide.position
+	var n := support(pos.x, pos.y)
+	var grade := Vector2(n.x, n.z) / n.y
+	var steepness := grade.length()
+	if steepness < .285:
+		return false
+	slide.direction = slide.direction.lerp(grade.normalized(), .34).normalized()
+	slide.speed = clampf(slide.speed + (steepness - .41) * 4.9 * dt, .68, 2.6)
+	var next := pos + slide.direction * slide.speed * dt
+	var normal := Vector2(-slide.direction.y, slide.direction.x)
+	var fade := 1. - smoothstep(slide.duration * .58, slide.duration, slide.age)
+	var half := clampi(roundi(slide.width * .5 / PITCH), 3, 8)
+	var transferred := 0.
+	for i in range(-half, half + 1):
+		var edge := normal * float(i)
+		var a := Vector2i((pos / PITCH + edge).round())
+		var b := Vector2i((next / PITCH + edge).round())
+		if a == b:
+			continue
+		var source := pixel(a.x, a.y)
+		var drop := rock(a) + source - rock(b) - pixel(b.x, b.y)
+		var head := drop - .29 * PITCH * Vector2(a - b).length()
+		if head <= .0005:
+			continue
+		var cover := 1. - smoothstep(.39, 1.1, absf(float(i) / half))
+		var skin := .0085 * slide.strength * fade * cover * (1. - _packed(a.x, a.y))
+		var amount := minf(maxf(0., source + skin), minf(.67 * head, .034 * fade * cover))
+		if amount > .00005:
+			add(a, -amount, 0., false)
+			add(b, amount, 0., false)
+			transferred += amount
+	slide.position = next
+	slide.transport = clampf(transferred / (.015 * (2 * half + 1)), 0., 1.)
+	slid += transferred * PITCH * PITCH
+	return true
+
+
+func _cascade():
+	for i in range(slides.size() - 1, -1, -1):
+		var fan := slides[i]
+		var dt := clock - fan.last
+		if dt < .04:
+			continue
+		fan.last = clock
+		if not _flow(fan, minf(.06, dt)):
+			slides.remove_at(i)
+
+
 func _init(seed_value: int = 0):
 	reseed(seed_value)
 
 
 func reseed(seed_value: int):
+	slides.clear()
+	release_time = 0.
+	slid = 0.
+	blown = 0.
 	tiles.clear()
+	resume_wind()
 	packing.clear()
 	bed.clear()
 	dirty.clear()
@@ -286,9 +506,28 @@ func packed(x: float, z: float) -> float:
 	)
 
 
+# Broad ribbons of loose sand alternating with wind-scoured crust. Keep the
+# training lines consistent. Both the pinning window and the waves wrap.
+func drift(x: float, z: float) -> float:
+	var dx := absf(wrapf(x, -8192., 8192.)) - 48.
+	var dz := absf(wrapf(z - 174., -8192., 8192.)) - 420.
+	var edge := maxf(dx, dz)
+	if edge <= 0.:
+		return 0.
+	var u := (x + phase.x) * (TAU / PERIOD)
+	var v := (z + phase.y) * (TAU / PERIOD)
+	var curl := sin(89. * u + 42. * v)
+	var stripe := sin(221. * v - 78. * u + 2.37 * curl)
+	var lobe := cos(112. * u + 61. * v + 1.8 * sin(73. * v - 29. * u))
+	var patch := .71 * stripe + .42 * lobe + .16 * sin(317. * u + 115. * v + 2.4 * stripe)
+	return (2. * smoothstep(-.84, .84, patch) - 1.) * smoothstep(0., 116., edge)
+
+
 func looseness(x: float, z: float) -> float:
 	var bank := smoothstep(.004, .066, offset(x, z))
-	return lerpf(sheet(x, z).y * (1. - .82 * packed(x, z)), 1., bank)
+	var zone := drift(x, z)
+	var fresh := lerpf(sheet(x, z).y, .995 if zone > 0. else .08, .69 * absf(zone))
+	return lerpf(fresh * (1. - .82 * packed(x, z)), 1., bank)
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -305,12 +544,15 @@ func get_tile(key: Vector2i) -> Image:
 	if im == null:
 		if tiles.size() >= MAX_TILES:
 			var oldest = tiles.keys()[0]
+			lanes.erase(records.get(oldest))
+			records.erase(oldest)
 			tiles.erase(oldest)
 			packing.erase(oldest)
 			dirty[oldest] = true
 		im = Image.create(TILE, TILE, false, Image.FORMAT_RF)
 		im.fill(Color.BLACK)
 		tiles[key] = im
+		_register_wind(key)
 		packing[key] = Image.create(TILE, TILE, false, Image.FORMAT_R8)
 	dirty[key] = true
 	return im
@@ -445,8 +687,14 @@ func rock(cell: Vector2i) -> float:
 # Move unstable pairs toward the angle of repose. Only changed cells are active.
 # A fixed work budget amortizes a collapsing wall across multiple physics steps.
 func settle(dt: float, budget := 88):
+	if dt <= 0.:
+		return
 	clock += dt
 	sample_air()
+	if clock >= FRESH_TIME:
+		_blow()
+	if not slides.is_empty():
+		_cascade()
 	if not in_flight.is_empty():
 		fly()
 	var pending := avalanches.size()
@@ -455,6 +703,11 @@ func settle(dt: float, budget := 88):
 	# Avoid repeatedly reactivating a large slope for sub-centimetre
 	# movement while both riders are cutting fresh tracks at speed.
 	var wake_limit := .0016 + .0074 * smoothstep(1000., 6500., pending)
+	# With no airborne soil to land, use the remaining time on the last
+	# few banks. Stop when a pair would move less than a couple of mm.
+	if in_flight.is_empty() and pending > 0:
+		budget += 64
+		wake_limit = maxf(wake_limit, .0025)
 	var end := mini(queue.size(), cursor + budget)
 	while cursor < end:
 		var k := queue[cursor]
@@ -608,7 +861,9 @@ func imprint(
 	var kick := Vector3.ZERO
 	if eject > .00000001:
 		var packet := Parcel.new()
-		var speed := minf(7.5, .89 + .29 * absf(shear) + .68 * slide) * grains.randf_range(.74, 1.23)
+		var speed := (
+			minf(7.5, .89 + .29 * absf(shear) + .68 * slide) * grains.randf_range(.74, 1.23)
+		)
 		speed = lerpf(speed, minf(5.8, .72 + .105 * absf(shear)), digging)
 		var side := grains.randf_range(-.182, .182) * speed + clampf(lateral_slip * .61, -4.2, 4.2)
 		var velocity := Vector2(forward.y, -forward.x) * side - forward * speed * signf(shear)
@@ -627,6 +882,8 @@ func imprint(
 		packet.update = clock
 		in_flight.append(packet)
 		tossed += eject
+	if length >= .13 or slip >= 2.:
+		_release(pos, width, loose, stress, absf(shear))
 	shifted += removed * PITCH * PITCH
 	touched += 1
 	return kick

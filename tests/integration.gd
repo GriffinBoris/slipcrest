@@ -59,11 +59,17 @@ func test_garage():
 	change(g, "Rider 2")
 	change(g, "Workshop", "ok")
 	expect(g.mode == g.Mode.SHOP and g.selection == [3, 2], "shop at selected vehicles")
-	for item in ["Tires", "Motor", "Power", "Suspension"]:
+	for item in ["Tires", "Motor", "Power", "Suspension", "Pressure"]:
 		change(g, item)
 	var quad = g.riders[0]
 	expect(
-		quad.tire == 1 and quad.motor == 1 and quad.power == 1 and quad.suspension == 1,
+		(
+			quad.tire == 1
+			and quad.motor == 1
+			and quad.power == 1
+			and quad.suspension == 1
+			and quad.pressure == 1
+		),
 		"parts refresh"
 	)
 	change(g, "Vehicle")
@@ -75,7 +81,7 @@ func test_garage():
 	change(g, "Power")
 	change(g, "Restore stock", "ok")
 	expect(
-		g.builds[1][2] == [0, 0, 0, 0] and g.builds[0][3] == [1, 1, 1, 1],
+		g.builds[1][2] == [0, 0, 0, 0, 0] and g.builds[0][3] == [1, 1, 1, 1, 1],
 		"restore is local to setup"
 	)
 	change(g, "Tires", "left")
@@ -90,7 +96,9 @@ func test_garage():
 	root.add_child(g)
 	g.demo = true
 	expect(g.world_seed == 1 and g.selection == [3, 2] and g.layout == 1, "garage save loaded")
-	expect(g.builds[1][2] == [2, 0, 0, 2] and g.builds[0][3] == [1, 1, 1, 1], "separate saves")
+	expect(
+		g.builds[1][2] == [2, 0, 0, 2, 0] and g.builds[0][3] == [1, 1, 1, 1, 1], "separate saves"
+	)
 	g.press(-2, "ok")
 	g.press(-3, "ok")
 	expect(

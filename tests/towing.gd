@@ -1,0 +1,140 @@
+extends SceneTree
+const Machine := preload("res://src/machine.gd")
+const Tow := preload("res://src/tow.gd")
+const Sand := preload("res://src/sand.gd")
+const DT := 1. / 120.
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func check(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func run():
+	attachment()
+	for kind in [Machine.MX, Machine.UTILITY, Machine.RAIL, Machine.TWIN]:
+		recover_with_rail(kind)
+	print("Towing: %d checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)
+
+
+func attachment():
+	var sand := Sand.new()
+	var a := Machine.new(sand, Machine.RAIL)
+	var b := Machine.new(sand, Machine.UTILITY)
+	var pair := [a, b]
+	var line := Tow.new()
+	root.add_child(line)
+	b.spawn(Vector2.ZERO)
+	a.spawn(Vector2(0., 10.))
+	check(line.toggle([a], 0) != "" and not line.attached, "two vehicles required")
+	line.toggle(pair, 0)
+	check(not line.attached, "30 ft maximum separation")
+	a.spawn(Vector2(0., 6.5))
+	a.v.z = 2.
+	line.toggle(pair, 1)
+	check(not line.attached, "cannot hook under speed")
+	a.v.z = 0.
+	b.grounded = false
+	line.toggle(pair, 0)
+	check(not line.attached, "cannot hook in flight")
+	b.grounded = true
+	line.toggle(pair, 1)
+	line.sync(pair)
+	check(line.attached and line.visible and line.resting > line.span, "slack on first attachment")
+	check(line.eyes.size() == 2 and line.ribbon.get_surface_count() > 0, "webbing and two eyes")
+	for i in 2:
+		var intended: Vector3 = pair[i].p + pair[i].basis * line.pins[i]
+		check(line.eyes[i].global_position.distance_to(intended) < .001, "eye stays on chassis")
+	var start := a.p
+	line.step(pair, DT)
+	check(a.p == start and a.v == Vector3.ZERO and b.v == Vector3.ZERO, "no kick from slack")
+	line.toggle(pair, 0)
+	check(not line.attached and not line.visible, "other rider can detach")
+	# A straight, taut span in free space cannot change total linear momentum.
+	a.p.y += 3.
+	b.p.y += 3.
+	line.toggle(pair, 0)
+	a.p.z += .66
+	a.v.z = 1.
+	var before := a.v * a.mass + b.v * b.mass
+	start = a.p
+	var end := b.p
+	line.step(pair, DT)
+	check(a.p == start and b.p == end, "line applies impulses without moving either body")
+	check(a.tow_load > 0. and b.tow_load > 0. and b.v.z > 0., "both drawbars loaded")
+	check(a.spin.length() > .0001, "off-center drawbar creates a reaction torque")
+	var after := a.v * a.mass + b.v * b.mass
+	check(after.distance_to(before) < .001, "equal and opposite momentum")
+	check(line.tension > 0. and line.tension <= 1., "normalized load")
+	a.v.z = -15.
+	line.step(pair, DT)
+	check(line.pull == 0., "damping never pushes the vehicles apart")
+	a.p.z += 2.9
+	line.step(pair, DT)
+	check(not line.attached and not line.reason.is_empty(), "overstretch breaks the line")
+	check(a.tow_load == 0. and b.tow_load == 0. and line.tension == 0., "release clears both loads")
+	a.spawn(Vector2(1.86, 0.))
+	b.spawn(Vector2(-1.86, 0.))
+	line.toggle(pair, 0)
+	check(line.attached and line.reason == "", "lateral reattachment clears old failure")
+	b._crash(Vector3.BACK * 8., Vector3.ZERO)
+	line.step(pair, DT)
+	check(not line.attached and "crash" in line.reason, "automatic crash release")
+	line.free()
+
+
+func recover_with_rail(kind: int):
+	var sand := Sand.new()
+	var a := Machine.new(sand, Machine.RAIL)
+	var b := Machine.new(sand, kind)
+	a.spawn(Vector2(0., 6.5))
+	b.spawn(Vector2.ZERO)
+	b.bury_for_rescue()
+	var origin := b.p
+	var pair := [a, b]
+	var line := Tow.new()
+	root.add_child(line)
+	# Settle the buried vehicle without any help. Then only the rail accelerates.
+	for tick in 90:
+		b.step(DT, 0., 0., 0., 0., 0., false)
+		sand.settle(DT)
+	check(b.bogged and absf(b.p.z - origin.z) < .1, "immobilized at rest")
+	line.toggle(pair, kind % 2)
+	var stable := line.attached
+	var peak := 0.
+	var highest := 0.
+	var freed := -1
+	for tick in 360:
+		line.step(pair, DT)
+		a.step(DT, 1., 0., 0., 0., 0., false)
+		b.step(DT, 0., 0., 0., 0., 0., false)
+		a.collide(b)
+		sand.settle(DT)
+		stable = stable and a.p.is_finite() and b.p.is_finite() and line.attached
+		highest = maxf(highest, b.tow_load)
+		peak = maxf(peak, line.pull)
+		if freed < 0 and not b.bogged:
+			freed = tick
+		if tick % 40 == 0:
+			line.sync(pair)
+	check(stable and a.crash_count + b.crash_count == 0, "stable under load")
+	check(highest >= .52 and peak <= Tow.MAX_FORCE, "enough load to extract but force limited")
+	check(freed > 0 and not b.bogged and b.p.z > origin.z + 2., "real tow out of the pit")
+	line.release()
+	check(a.tow_load == 0. and b.tow_load == 0., "manual release clears assistance")
+	print(
+		(
+			"  Pulled model %d free at tick %d, %.0f N peak, %.2f m traveled"
+			% [kind, freed, peak, b.p.z - origin.z]
+		)
+	)
+	line.free()
