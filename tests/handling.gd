@@ -203,7 +203,8 @@ func slide_transition(s: Patch, kind: int):
 	var label := "model %d " % kind
 	var opposite := 0
 	for i in 720:
-		var gas := 0. if i >= 90 and i < 210 else 1.
+		# Hold a partial throttle on entry. Full throttle alone can now score.
+		var gas := .73 if i < 90 else (0. if i < 210 else 1.)
 		var turn := 1. if i < 330 else -1.
 		m.step(DT, gas, 0., turn if i > 24 and i < 600 else 0., 0., 0., i > 90 and i < 600)
 		s.settle(DT)
@@ -245,7 +246,7 @@ func pad_tap(s: Patch):
 		var m := rolling(s, Machine.MX, 20.)
 		m.p.x += 12. if id == 6 else -12.
 		riders.append(m)
-		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, 1.)
+		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, .76)  # Leave the rear brake as the only slide input.
 	var peak := [0., 0.]
 	for i in 274:
 		if i in [24, 174]:

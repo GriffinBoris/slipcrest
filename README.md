@@ -35,6 +35,16 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Power slides and living dunes in 0.20.0
+
+Take the Turbo UTV into Launch Valley. At about 25 mph, steer most of the way into a turn and squeeze the throttle fully. The rear tires can spin and slide without touching the brake. Ease off or steer into the slide to straighten up. The rear brake still works for a sharper entry. All six vehicles have quicker steering and can score a throttle slide in Freestyle.
+
+Turn around and cross the line you just carved. A spinning tire strips sand from the shoulder and piles it into an uneven bank on the outside of the turn. The edges settle back into the track and both riders can feel the result.
+
+Look for wind pumps, pennants, palms and patches of desert scrub around the drop zones. The landmarks are scenery you can pass through. There are more ridges between the big dunes. Timed events on the changed terrain start a new set of records, with the previous records kept in your save.
+
+**Update both games before creating an invite.** Version 0.20.0 changes the terrain and how riders share the sand. [Ride with a friend](docs/FRIENDS.md)
+
 ## Closer riding in 0.18.2
 
 - **Update both copies before joining.** The guest responds to your inputs locally, then blends in corrections as the host confirms them. The host still decides collisions, tow forces, crashes and tire cuts. Both riders see the same tracks.
@@ -212,7 +222,8 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Nose up / down | Left stick down / up | Q / E | I / K |
 | Lean or roll in air | LB / RB | Z / X | J / L |
 | Rear brake / whip in air | A | Shift | P |
-| Powered drift while steering | RT + A | W + Shift | ↑ + P |
+| Power slide while steering | Full RT | W | ↑ |
+| Rear brake drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |
 | Look back | B | V | B |
 | Look left / right / up / down | Right stick | 3 / 4 / 5 / 6 | Keypad 4 / 6 / 8 / 2 |

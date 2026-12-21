@@ -120,7 +120,7 @@ func run():
 	expect(reversals == 0 and spacing_jump < .075, "no backward corrections or sudden relative jumps")
 	expect(early, "guest responds before the host receives throttle")
 	expect(predicted, "predict suspension in moving sand before all cuts arrive")
-	expect(valid and poses > 100 and pred.ack > 620, "bounded v5 inputs and poses all applied")
+	expect(valid and poses > 100 and pred.ack > 620, "bounded v6 inputs and poses all applied")
 	expect(raw > .002 and correction < .0001 and worst_change < .12, "no instantaneous reconciliation jump")
 	expect(covered > 25. and gap < 3. and stale == 0 and max_step < .7, "bounded tracking and uninterrupted motion")
 	expect(largest <= 4 and backlog < 28, "pace bunched sand traffic across frames")

@@ -105,6 +105,7 @@ var tuck := 0.
 var drift := 0.
 var slide_control := 0.
 var powerslide := 0.
+var power_oversteer := 0.
 var slip_angle := 0.
 var pivot := 0.
 var rpm := 1400.
@@ -331,6 +332,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	drift = 0.
 	slide_control = 0.
 	powerslide = 0.
+	power_oversteer = 0.
 	slip_angle = 0.
 	pivot = 0.
 	tuck = 0.
@@ -438,7 +440,7 @@ func _axle_rate() -> float:
 # Apply combustion torque to the engine rotor, then solve a friction clutch
 # between that rotor and the rear axle. Limit the transmitted impulse both by
 # the clutch plates and the impulse that would exactly synchronize the shafts.
-func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
+func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) -> float:
 	var axle := _axle_rate()
 	var radius: float = wheels.back().radius
 	var slip := axle * radius - forward_speed
@@ -506,7 +508,7 @@ func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
 		var target := launch_slip + .059 * maxf(0., forward_speed)
 		# The firmer the bed, the less slip needed to transfer thrust.
 		target *= .54 + .46 * bite
-		target += maxf(8. * spinup, 1.3 * climb_load) + 14. * front_hold
+		target += maxf(8. * spinup, 1.3 * climb_load) + 14. * front_hold + 7.6 * corner_load
 		# Let the tread catch up as the chassis builds climbing speed.
 		target -= .36 * climb_load * (1. - spinup) * smoothstep(20., 30., forward_speed)
 		var cut := clampf(1. - 4.25 / pull, .63, .89)
@@ -607,18 +609,27 @@ func step(
 	# tire room to cut across a high-speed approach and scrub speed.
 	var ground_speed := Vector2(v.x, v.z).length()
 	var pace := smoothstep(15., 32., ground_speed)
-	var bar_rate := (7.6 if quad else 6.8) + smoothstep(10., 25., magnitude) * 11.
+	var bar_rate := (12.7 if quad else 11.2) + smoothstep(7., 24., magnitude) * 8.
+	if grounded and not slide and turn * bar_input != 0.:
+		# Positive turn and positive bar input point in opposite directions.
+		bar_rate *= 1.83 if turn * bar_input > 0. else 1.48
+	if slide:
+		bar_rate = (7.6 if quad else 6.8) + smoothstep(10., 25., magnitude) * 11.
 	bar_input = lerpf(bar_input, -turn, 1. - exp(-dt * bar_rate))
-	var press := smoothstep(.15, 1., absf(bar_input))
+	# Take up the rack earlier while retaining fine control near centre.
+	var steering := bar_input * (1. + .38 * (1. - absf(bar_input)) * (1. - drift))
+	var rack_load := smoothstep(.0, .10, absf(steering))
+	var press := smoothstep(.15, 1., absf(steering))
 	var turn_in := smoothstep(11., 25., magnitude) * (.42 + .58 * press) * (1. - drift)
 	var cornering: float = (8.3 if quad else 9.15) - 1.2 * wheels.front().loose
-	var max_lock := ratio / (1. + magnitude * .026)
+	var max_lock := minf(.595, ratio * 1.1 / (1. + magnitude * .021))
 	var curvature := minf(tan(max_lock) / wheelbase, cornering / maxf(1., magnitude * magnitude))
 	curvature *= 1. + turn_in * (.83 + pace * (.64 if quad else .11))
-	var yaw_target := clampf(bar_input * forward_speed * curvature, -1.58, 1.58)
+	curvature *= 1. + (1. - drift) * (.30 - .15 * pace) * (1. if quad else .63)
+	var yaw_target := clampf(steering * forward_speed * curvature, -2.13, 2.13)
 	var scrub_angle := .021 * smoothstep(4., 13., magnitude) * (1. + drift)
 	var cut_angle := turn_in * (.082 + pace * (.053 + .038 * press))
-	steer = bar_input * minf(max_lock, atan(wheelbase * curvature) + scrub_angle + cut_angle)
+	steer = steering * minf(max_lock, atan(wheelbase * curvature) + scrub_angle + cut_angle)
 	pitch_input = move_toward(pitch_input, pitch, dt * 5.)
 	lean_input = move_toward(lean_input, roll, dt * 6.)
 	tuck = lerpf(tuck, clampf(magnitude / 35. + pitch * .38, 0., 1.), dt * 6.)
@@ -648,17 +659,39 @@ func step(
 	# Keep the rear brake biting with the throttle closed. A roll-on
 	# transitions to a powered slide without giving up steering control.
 	powerslide = 0. if clutch_pressed else slide_control * smoothstep(.18, .65, throttle)
+	# A loaded turn on the gas can break the rear loose without the lever.
+	# Let the motor outrun the ground, then use actual axle overspeed to
+	# measure the loss of support. No heading or sideways impulse is imposed.
+	var corner_load := 0.
+	if grounded and not digging and not rear_balance and demand > .75 and forward_speed >= 0.:
+		var bed := smoothstep(.08, .43, wheels.back().loose)
+		corner_load = smoothstep(.75, 1., demand) * smoothstep(.07, .92, absf(steering))
+		corner_load *= (.68 + .32 * bed) * (1. - smoothstep(.04, .48, brake))
+		corner_load *= (1. - drift) * (1. - slide_control) * (1. - .83 * pace)
+		corner_load *= .50 + .50 * smoothstep(1., 6., magnitude)
+		if tire == 1:
+			corner_load *= .84
+	var rear_weight: float = wheels.back().force
+	if quad:
+		rear_weight += wheels[2].force
+	corner_load *= smoothstep(.02, .23, rear_weight / (mass * G))
+	var overspeed: float = _axle_rate() * wheels.back().radius - forward_speed
+	power_oversteer = corner_load * smoothstep(.8, 5., overspeed)
+	var sliding := maxf(slide_control, power_oversteer)
+	var caster_weight := maxf(slide_control, power_oversteer * smoothstep(3., 9., magnitude))
 	# Mechanical trail lets the front wheel caster along its own path.
 	# Bar pressure moves the patch to either side of that direction.
-	if slide_control > 0.:
+	if sliding > 0.:
 		var front_v := v + spin.cross(basis.z * float(wheels.front().anchor.z))
 		var caster := atan2(front_v.dot(leftward), maxf(2., front_v.dot(nose)))
-		var attack := .019 + .044 * press + pace * (.005 + .020 * press)
-		steer += slide_control * (bar_input * attack + caster * (.91 + .106 * pace))
+		var attack := .019 + .044 * press + .01 * smoothstep(2.55, 3.1, wheelbase) * pace * press
+		if quad:
+			attack += .023 * (1. - pace) * slide_control * press + pace * (.005 + .020 * press)
+		steer += caster_weight * (bar_input * attack + caster * (.91 + .106 * pace))
 		steer = clampf(steer, -ratio, ratio)
 	impact = maxf(0., impact - dt * 2.55)
 	landing_time = maxf(0., landing_time - dt)
-	var drive := _drive(dt, forward_speed, reverse)
+	var drive := _drive(dt, forward_speed, reverse, corner_load)
 	wheel_reaction = 0.
 	var force := Vector3.DOWN * mass * G - v * v.length() * air_drag
 	var moment := Vector3.ZERO
@@ -782,6 +815,12 @@ func step(
 				0.,
 				load_per * 25.
 			)
+			# The tread wraps small, sharp banks before a shock reaches
+			# the hub. Leave the full landing stroke for jumps and holes.
+			if grounded and old and ground_speed > 10. and not flying and touchdown <= 0. and not slide:
+				var rate_limit: float = w.force + load_per * (1.5 if quad else 1.13)
+				if load > rate_limit:
+					load = lerpf(load, rate_limit, .85 * rack_load * smoothstep(10., 24., ground_speed))
 			if gap < -travel:
 				bump_stops.append([leg, n, -travel - gap])
 			w.hit = center - n * radius + basis.y * w.compression
@@ -868,12 +907,20 @@ func step(
 				mu = minf(mu, .85)
 			var lateral: float = -side * side_grip * mass * (10.1 if quad else 9.1) / wheels.size()
 			if driven:
+				# A churned strip transmits less thrust per unit tread travel.
+				bite *= 1. - .42 * power_oversteer
+				mu *= 1. - .18 * power_oversteer
+				lateral *= 1. - .86 * power_oversteer
 				if quad:
 					# Rear drive on a tight turn leaves less bite across the tread.
 					lateral *= 1. - .32 * turn_in * press * maxf(throttle, 0.)
 				# Spinning through a turn leaves less continuous tread in
 				# the bed. Recovery grows as the tire planes at speed.
 				var breakaway := .08 + .113 * press
+				# When the lever bites, a short rear axle can skate over the
+				# lip before its two contact patches build fresh support.
+				if quad:
+					breakaway += .058 * (1. - pace) * (1. - smoothstep(1.35, 1.95, wheelbase))
 				breakaway += .024 * smoothstep(.74, 1., throttle) * (1. - pace)
 				lateral *= 1. - minf(.96, drift * (.55 + .245 * loose) + powerslide * breakaway)
 			# A slipping tire has to build a sidewall of grains. In an old
@@ -884,19 +931,39 @@ func step(
 			w.side_force = lerpf(w.side_force, lateral, 1. - exp(-dt / delay))
 			lateral = w.side_force
 			var traction := Vector2(slip * load_per * bite, lateral)
-			var budget := load * mu
+			# A sharp rut hit compresses the suspension first. A sideways
+			# wedge needs time to form, so a brief vertical shock cannot
+			# instantly generate the same multiple of steering torque.
+			var grip_load := load
+			if ground_speed > 12. and load > load_per * 1.65:
+				var impact_slip := rack_load * smoothstep(12., 26., ground_speed) * smoothstep(.2, 3., absf(side))
+				grip_load -= (load - load_per * 1.65) * impact_slip * (.72 if driven else .42) * (1. - .94 * drift)
+			# When the rear skips over a ridge, a sudden front compression
+			# loads the bars before the rider can put weight on both axles.
+			if w.front and ground_speed > 10. and not slide:
+				var single := rack_load * (1. - smoothstep(.04, .55, rear_weight / load_per))
+				if quad:
+					single *= .34
+				grip_load = lerpf(grip_load, minf(grip_load, load_per * 1.25), single)
+			var budget := grip_load * mu
 			# The edges of a sinking wheel also push a wedge of sand sideways.
-			# Reserve side force before applying drive. At full throttle the
-			# wheel can spin and dig instead of swinging the rear end around.
+			# A shearing contact can no longer reserve its whole lateral
+			# allowance. The buried sidewall still resists a broadside skid.
 			var wall: float = w.caught * smoothstep(.4, 3., absf(side))
 			caught = maxf(caught, wall * minf(1., load / load_per))
-			var wedge := load * (plow * .62 * smoothstep(.16, 2.5, absf(side)) + wall * .91)
+			var wedge := grip_load * (plow * .62 * smoothstep(.16, 2.5, absf(side)) + wall * .91)
 			# Sand thrown across the tire pushes on its leading edge. The
 			# reaction opposes the cross-flow through each loaded contact.
 			var cross_flow := smoothstep(.6, 4.8, absf(side))
 			var bite_edge := (.24 if driven else .30) * cross_flow * pace * (1. - .65 * drift)
-			wedge += load * bite_edge * (.46 + .54 * loose)
+			wedge += grip_load * bite_edge * (.46 + .54 * loose)
+			if not driven:
+				# The turned leading edge pushes against a bank of sand.
+				wedge += grip_load * (.24 + .42 * pace * press) * press * smoothstep(1., 5., absf(side)) * turn_in
 			var side_budget := budget * (.88 if driven else .94)
+			if driven:
+				wedge += grip_load * .215 * press * press * turn_in * pace * cross_flow
+				side_budget *= 1. - .85 * power_oversteer
 			traction.y = clampf(lateral, -side_budget, side_budget)
 			var spare := sqrt(maxf(0., budget * budget - traction.y * traction.y))
 			# The disturbed uphill contact fails in shear before it can
@@ -914,7 +981,7 @@ func step(
 			if driven and slip > 0. and not digging and throttle > .5 and breakout <= .7:
 				var heel := smoothstep(.5, 2.5, slip) * (1. - smoothstep(8., 18., slip))
 				heel *= 1. - smoothstep(1.5, 5., absf(side))
-				heel *= (1. - drift) * (1. - front_hold)
+				heel *= (1. - drift) * (1. - front_hold) * (1. - power_oversteer)
 				heel *= 1. - smoothstep(.14, .34, absf(basis.z.y))
 				heel *= 1. - smoothstep(.0, .2, absf(pitch_input))
 				var thrust := smoothstep(8., 20., engine / (mass / (2. if quad else 1.)))
@@ -925,7 +992,7 @@ func step(
 				traction.x *= 1. + climb_load * .39
 			traction.x = clampf(traction.x, -spare, spare)
 			traction.y -= (
-				signf(side) * wedge * (1. - drift * .38 - powerslide * .14 if driven else 1.)
+				signf(side) * wedge * (1. - drift * .38 - powerslide * .14 - .43 * power_oversteer if driven else 1.)
 			)
 			# A sideways landing ploughs a sliding furrow before a sidewall
 			# can brace against it. Never multiply grip by the full landing
@@ -958,7 +1025,10 @@ func step(
 						attack = 1.
 					if not fronts:
 						attack = maxf(attack, smoothstep(.12, .56, basis.z.y))
-					powered = maxf(attack, powerslide) * smoothstep(.19, .86, throttle)
+					# A spinning lug keeps cutting after the initial rev dies down.
+					var rip := smoothstep(6., 15., slip) * smoothstep(.68, 1., throttle) * smoothstep(1., 6., magnitude)
+					attack = maxf(attack, rip * (.59 + .41 * loose) * (1. - .94 * pace) * smoothstep(.045, .33, absf(steering)))
+					powered = maxf(attack, maxf(powerslide, power_oversteer)) * smoothstep(.19, .86, throttle)
 					if not digging:
 						powered *= .17 + .83 * smoothstep(.45, 4., magnitude)
 				w.roost = sand.imprint(
@@ -1051,7 +1121,7 @@ func step(
 		var trip := smoothstep(.24, .83, side_load) * (1. - .87 * recovery)
 		# A rider can brace for a deliberately kicked-out rear wheel.
 		# Beyond the carve angle a hard sidewall catch can still trip it.
-		trip *= 1. - slide_control * .85 * (1. - smoothstep(.56, .87, absf(slip_angle)))
+		trip *= 1. - sliding * .85 * (1. - smoothstep(.56, .87, absf(slip_angle)))
 		# The rider balances the bike into a bend. The quad gets a softer anti-roll bar.
 		var upright := Vector3.UP.lerp(surface.normalized(), .62 if quad else .28).normalized()
 		var bank := asin(clampf(basis.x.dot(upright), -1., 1.))
@@ -1074,7 +1144,7 @@ func step(
 		else:
 			# The anti-roll bar shares transferred weight over both
 			# tires when making a fast cut on loose ground.
-			var stabilizer := .41 * pace * (.55 + .45 * press)
+			var stabilizer := (.41 + .12 * rack_load) * pace * (.55 + .45 * press)
 			balance -= moment.dot(basis.z) / inertia.z * lerpf(stabilizer, .73, recovery)
 		moment += basis.z * inertia.z * balance * (1. - .93 * trip)
 		# A little trail aligns the front end with actual travel. Allow more
@@ -1082,30 +1152,43 @@ func step(
 		var side_speed := v.dot(basis.x)
 		var follow := side_speed / maxf(4., ground_speed)
 		var trail := follow * smoothstep(2., 9., forward_speed) * (1. - drift * .89)
+		trail *= 1. + rack_load * pace * smoothstep(3., 10., absf(side_speed)) * .46 * (1. - drift)
 		trail *= 1. + .54 * recovery
+		if not quad:
+			trail *= 1. + .72 * rack_load * smoothstep(11., 23., magnitude) * (1. - drift)
 		var yaw_rate := yaw_target * (1. + drift * .58) + trail * (2.46 if quad else 3.85)
 		var authority := lerpf(4.1, 12.5, smoothstep(3., 18., magnitude))
-		if quad:
+		if not quad:
+			authority *= 1. + .65 * rack_load * pace * (1. - drift)
+		else:
 			authority *= 1. + 2. * turn_in * press
 		var steer_accel := (yaw_rate - local.y) * authority
 		# A slide follows tire torque. Trail and the sand under an
 		# increasingly crosswise tire resist rotation without a target
 		# drift angle. Short wheelbases swing around more readily.
-		if slide_control > 0.:
+		if sliding > 0.:
 			var loose: float = wheels.back().loose
 			var scrub := smoothstep(6., 14., absf(side_speed))
 			var short_axle := 1. - smoothstep(1.4, 1.95, wheelbase)
 			var sweep := scrub * smoothstep(22., 32., ground_speed)
 			var yaw_damping := 2.63 + 3. * (1. - loose) + pace * 1.13
+			yaw_damping += pace * slide_control * short_axle * .63 * press
 			yaw_damping *= minf(1., 1.65 / wheelbase)
 			yaw_damping += scrub * (2.1 if quad else 1.4) * short_axle
 			yaw_damping += sweep * (1.94 if quad else .38)
+			if not quad:
+				yaw_damping += (1.42 + .7 * smoothstep(.75, .98, throttle)) * slide_control * smoothstep(4., 9., absf(side_speed)) * (1. - pace)
 			var caster_torque := follow * (
 				.62 + 4.2 * pace + scrub * (11. if quad else 8.8) * short_axle
 				+ sweep * (10. if quad else 1.5)
 			)
 			caster_torque *= minf(1.25, 1.84 / wheelbase)
-			steer_accel = lerpf(steer_accel, caster_torque - local.y * yaw_damping, slide_control)
+			# A countersteering rider pushes the contact back across the
+			# current path. Recover caster force progressively with speed.
+			var crossing := smoothstep(.025, .21, bar_input * follow)
+			caster_torque += follow * (1. - pace) * slide_control * (3.4 * crossing + (3.6 * smoothstep(.75, .98, throttle) if not quad else .0))
+			yaw_damping += power_oversteer * (.9 * short_axle + .72 * scrub + (1.8 if not quad else .26))
+			steer_accel = lerpf(steer_accel, caster_torque - local.y * yaw_damping, sliding)
 		moment += basis.y * inertia.y * steer_accel
 		# Front brake holds its contact while the spinning rear walks
 		# around it. A deeply buried tire loses leverage against the bank.
@@ -1321,9 +1404,11 @@ func step(
 			stunt = ""
 
 
-# Normal steering and a stationary burnout cannot score as a drift.
+# Require real lateral travel and either wheelspin or a rear brake slide.
 func drift_angle() -> float:
-	if not grounded or slide_control < .35 or absf(slip_angle) < .14:
+	if not grounded or absf(slip_angle) < .14:
+		return 0.
+	if slide_control < .35 and (power_oversteer < .35 or absf(v.dot(basis.x)) < 1.4):
 		return 0.
 	if wheels.back().force <= 5. and (not quad or wheels[2].force <= 5.):
 		return 0.
@@ -1470,6 +1555,7 @@ func _crash(incoming: Vector3, rotation: Vector3):
 	climb_load = 0.
 	slide_control = 0.
 	powerslide = 0.
+	power_oversteer = 0.
 	slip_angle = 0.
 	pivot = 0.
 	drift = 0.

@@ -1108,6 +1108,20 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 func pour(at: Vector2, amount: float):
 	# A heavy clump from a broadside skid breaks apart on impact. Give it
 	# a larger footprint immediately, before the next slope relaxation.
+	# A clod landing on a fresh lip rolls down the sides immediately.
+	# Distribute its volume over the new footprint before the queued
+	# relaxation pass can catch up with a fast wheel.
+	if amount > .04:
+		var cell := Vector2i(at.round())
+		var top := pixel(cell.x, cell.y)
+		var spill := smoothstep(.10, .24, top + amount * .54)
+		if spill > 0.:
+			var spread := lerpf(.66, 2.35, spill)
+			var pieces := clampi(ceili(amount / .064), 5, 36)
+			for j in pieces:
+				var ray := Vector2.from_angle((j + 1) * 2.39996323)
+				_splat(at + ray * (spread * sqrt(j + .3)), amount / pieces)
+			return
 	if amount > .18:
 		var count := ceili(amount / .095)
 		for j in count:
@@ -1416,12 +1430,18 @@ func imprint(
 	# A rolling tread squeezes a berm out to each side. Sliding cuts a
 	# broader channel. A spinning tire can still excavate a packed floor.
 	var slide := smoothstep(.38, 4.8, absf(lateral_slip))
+	# A spinning, sliding contact tears a strip out of the shoulder.
+	# Pure rolling packs the old line. A stationary buried wheel still
+	# uses the auger model, which recirculates much of its own fill.
+	var rake := loaded * smoothstep(.16, 1.6, length) * smoothstep(.72, 2.2, absf(lateral_slip))
+	rake *= (.58 + .42 * loose) * (1. - .32 * plunge)
 	var blade := (.012 + .0009 * minf(15., slip)) * travel
 	blade *= (.64 + .96 * loose + .36 * slide) * (1. + .49 * plunge)
 	blade += spin * (.014 + .045 * digging)
 	# Take a thicker slice when lugs have broken the crust. Even at
 	# full slip the amount removed still depends on load and footprint.
 	blade += loaded * (spin * lerpf(.036, .021, auger) + travel * .013) * (.6 + .63 * loose)
+	blade += rake * (travel * .042 + spin * .071)
 	blade += travel * (.051 * caught + .029 * slide * transverse) * (.42 + loose)
 	# The swept contact has a full pressure strip and two tapered ends
 	# whose combined area equals one patch. Compensate for decreasing
@@ -1451,7 +1471,7 @@ func imprint(
 	var left := Vector2(forward.y, -forward.x)
 	var wall := left * signf(lateral_slip)
 	var engaged := slide * smoothstep(.08, .87, caught)
-	var force := wall * (.57 * engaged) - forward * (.29 * loaded * scoop * signf(shear))
+	var force := wall * (.57 * engaged + .23 * rake * slide) - forward * (.29 * loaded * scoop * signf(shear))
 	var side_bias := force.dot(across) / rad
 	var nose_bias := force.dot(axis) / (patch + length * .5)
 	var skew := not force.is_zero_approx()
@@ -1521,7 +1541,23 @@ func imprint(
 	# Spill along the sides on a rolling pass. Entrained sand mostly
 	# leaves the pit when the tread is spinning much faster than travel.
 	eject += (removed - eject) * loaded * (.32 + .27 * auger)
-	var berm := removed - eject
+	# A heavy portion of the throw rolls off the shoulder immediately.
+	# Build a broken windrow on the outside of the curve from that same
+	# cut. The normal settling pass slumps its steep faces into the rut.
+	var ridge_mass := removed * rake * slide * (.22 + .13 * loose)
+	eject *= 1. - .29 * rake * slide
+	ridge_mass = minf(ridge_mass, (removed - eject) * .8)
+	var berm := removed - eject - ridge_mass
+	if ridge_mass > 0.:
+		var outer := across * signf(wall.dot(across))
+		if outer.is_zero_approx():
+			outer = wall
+		var heap := b + outer * (rad + 1.8 + 1.4 * sorted + minf(4., absf(lateral_slip) * .45))
+		var tail := axis * (.62 + length * .56)
+		var toe := heap + outer * (1.45 + .7 * loose)
+		pour(heap, ridge_mass * .47)
+		pour(toe - tail, ridge_mass * .34)
+		pour(heap - tail * 1.16, ridge_mass * .19)
 	# The berm sides are relative to the *path*. Project lateral slip into
 	# that frame so backing up and sliding sideways load the correct bank.
 	balance = clampf(
@@ -1568,7 +1604,9 @@ func imprint(
 		var crest := smoothstep(.63 * digging, 1., release)
 		speed = lerpf(speed, tip * lerpf(.64 - .31 * digging, 1.24, crest), pickup)
 		var side := grains.randf_range(-.195, .195) * speed + clampf(lateral_slip * .74, -5.7, 5.7)
-		var velocity := Vector2(forward.y, -forward.x) * side - forward * speed * signf(shear)
+		# Let the sidewall carry a fan of sand sideways under power.
+		side += rake * clampf(lateral_slip * .87, -6., 6.) * (.46 + release)
+		var velocity := left * side - forward * speed * signf(shear)
 		# Deeper pits engage more of the rising back of the wheel.
 		var surface := height(pos.x, pos.z)
 		var buried := maxf(0., -offset(pos.x, pos.z))

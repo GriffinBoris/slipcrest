@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 44 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 45 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.19.0
+## Reference checks for v0.20.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -10,6 +10,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/dynamics.gd` | 85 | Four original vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 36 | Seeded terrain, tread shapes and displaced volume, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
+| `tests/power_turn.gd` | 58 | Partial versus full throttle on six machines, steering at speed, lifting to recover, Freestyle scoring, outside banks in both directions, settling and sand volume |
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
 | `tests/audio.gd` | 136 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
@@ -39,13 +40,13 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/dynamic_sand.gd` | 55 | Fast trenches, loose berms, slide volume, repeated passes and reload |
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
-| `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
+| `tests/friend_pose.gd` | 126 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
 | `tests/updates.gd` | 25 | Controller navigation, release prompts, progress, cancel, defer, retry, restart and peer build warnings |
 | `tests/bindings.gd` | 20 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
 | `tests/prediction.gd` | 12 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
-| `tests/shared_ground.gd` | 35 | Both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
+| `tests/shared_ground.gd` | 36 | Powered bank replay, both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
 | `tests/friend_ride.gd` | 30 | Two game instances, launch, motion, pause, disconnect and restoration |
 | `tests/relay_link.gd` | 21 | Invite and match number validation, approval, protocol versions and exits |
 | `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |

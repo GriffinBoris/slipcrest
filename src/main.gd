@@ -123,6 +123,7 @@ var views := []
 var panels := []
 var riders := []
 var fields := []
+var outposts: Node3D
 var cameras := []
 var look_inputs := []
 var plumes := []
@@ -205,6 +206,10 @@ func _ready():
 	restore_tracks()
 	wild = Drops.scout(sand)
 	add_child(desert)
+	if DisplayServer.get_name() != "headless":
+		outposts = preload("res://src/outposts.gd").new()
+		desert.add_child(outposts)
+		outposts.sync(sand)
 	desert.add_child(tow)
 	desert.add_child(rescue)
 	desert.add_child(event)
@@ -1346,6 +1351,8 @@ func update_scene(dt: float):
 func _process(dt: float):
 	if not is_node_ready():
 		return
+	if outposts:
+		outposts.sync(sand)
 	if updates.folder and (mode == Mode.GARAGE or not updates.sent_boot):
 		updates.poll(dt, mode == Mode.GARAGE)
 	if mode == Mode.FRIEND or session.playing:

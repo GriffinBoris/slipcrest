@@ -135,7 +135,7 @@ def limit_slopes(h):
             transfer = .4*(dif-np.clip(dif,-2.38,2.38))
             h+=transfer-np.roll(transfer,-1,axis=axis)
 
-def secondary(h, trials=13500):
+def secondary(h, trials=26200):
     """Isolated smaller crescents in open troughs, preserving the big brinks."""
     rng = np.random.default_rng(783734)
     # Avoid the formed jump lines and the park's western transition.

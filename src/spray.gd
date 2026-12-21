@@ -145,7 +145,7 @@ func loaded_wheels(m) -> float:
 				spin = 0.
 			else:
 				var angle := smoothstep(.4, 3.8, absf(tire.lateral_slip))
-				sideways[i] = m.powerslide * angle * signf(tire.lateral_slip) * load
+				sideways[i] = maxf(m.powerslide, m.power_oversteer) * angle * signf(tire.lateral_slip) * load
 			var pull: float = spin * load * absf(m.throttle) * (.67 + .33 * tire.loose)
 			thrust[i] = maxf(pull, absf(sideways[i]))
 			pickup = maxf(pickup, thrust[i])
@@ -225,7 +225,8 @@ func impulse(m, i: int, intensity: float, side: float) -> Vector3:
 
 func spray(m, dt: float, intensity: float, roost: float):
 	if intensity > 0.:
-		emit_budget = minf(78., emit_budget + dt * (intensity * 845. + roost * 495.))
+		var curtain := maxf(m.power_oversteer, m.powerslide) * roost
+		emit_budget = minf(93., emit_budget + dt * (intensity * 845. + roost * 495. + curtain * 635.))
 	else:
 		emit_budget = 0.
 	var count_new := mini(int(emit_budget), MAX_GRIT - active)
@@ -264,7 +265,7 @@ func spray(m, dt: float, intensity: float, roost: float):
 		grit_size[active] = (
 			.49 + .28 * tip + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9 - .7 * tip)
 		)
-		grit_size[active] *= 1. + .61 * clumps[active]
+		grit_size[active] *= 1. + .61 * clumps[active] + .29 * absf(sideways[i])
 		active += 1
 	# A trailing fan stays visible through the top of its arc. Fade it
 	# earlier as the rider departs on a jump.

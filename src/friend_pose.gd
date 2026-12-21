@@ -6,7 +6,7 @@ extends RefCounted
 # name properties. A packet carries no object IDs, strings or array lengths.
 const Machine = preload("res://src/machine.gd")
 const Sand = preload("res://src/sand.gd")
-const MAGIC := 0x53435010
+const MAGIC := 0x53435020
 const CONTROL_WORD := 15
 const LIMIT := 2. * Sand.PERIOD
 const CONTROLS := {
@@ -59,7 +59,11 @@ static func encode(m: Machine) -> PackedByteArray:
 			f.append(w[field])
 	var data := f.to_byte_array()
 	data.encode_u32(0, MAGIC | m.kind)
+	# The two four-wheel poses with clock and transport headers already
+	# use 1022 of 1024 bytes. Keep this spray/camera weight in the spare
+	# second byte of the flags word. The top two bytes stay reserved.
 	data.encode_u32(4, flags)
+	data[5] = roundi(clampf(m.power_oversteer, 0., 1.) * 255.)
 	return data
 
 
@@ -88,7 +92,9 @@ static func apply(m: Machine, data: PackedByteArray, blend: float, check_only :=
 		return false
 	if not is_finite(blend) or blend < 0. or blend > 1.:
 		return false
-	var flags := data.decode_u32(4)
+	if data.decode_u16(6) != 0:
+		return false
+	var flags := data[4]
 	if flags >= (16 << count) or (flags >= 16 and (flags & 3) != 1):
 		return false
 	var f := data.to_float32_array()
@@ -147,6 +153,7 @@ static func apply(m: Machine, data: PackedByteArray, blend: float, check_only :=
 	m.parked = bool(flags & 2)
 	m.digging = bool(flags & 4)
 	m.clutch_pressed = bool(flags & 8)
+	m.power_oversteer = lerpf(m.power_oversteer, data[5] / 255., t)
 	var index := CONTROL_WORD
 	for field in CONTROLS:
 		m[field] = f[index] if field == &"ride_time" else lerpf(m[field], f[index], t)

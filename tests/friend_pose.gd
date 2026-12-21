@@ -37,6 +37,9 @@ func _initialize():
 		var parts := [kind % 3, 1, 2, kind % 3, (kind + 1) % 3]
 		var local := Machine.new(a, kind, parts)
 		var remote := Machine.new(b, kind, parts)
+		local.power_oversteer = .733
+		expect(Pose.apply(remote, Pose.encode(local), 1.) and absf(remote.power_oversteer - .733) <= .5 / 255.,
+			"power slide weight fits the flags word for model %d" % kind)
 		ride(local, remote)
 		hostile(local, remote)
 		relocate(local, remote)

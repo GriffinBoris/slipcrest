@@ -13,6 +13,7 @@ var revision := -1
 var material: ShaderMaterial
 var drift := ShaderMaterial.new()
 var grass := ShaderMaterial.new()
+var scrub := ShaderMaterial.new()
 var gravel := ShaderMaterial.new()
 var cuts := Texture2DArray.new()
 var distant := preload("res://src/distant_tracks.gd").new()
@@ -110,6 +111,7 @@ func setup(world: Sand, layer: int) -> void:
 	dust.material_override = drift
 	add_child(dust)
 	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, grass))
+	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, scrub, true))
 	add_child(preload("res://src/gravel.gd").scatter(layer, custom_aabb, gravel))
 	bind_surface("height_tex", model.texture())
 	bind_surface("relief_tex", model.relief_texture())
@@ -169,6 +171,7 @@ func bind_surface(key: StringName, value: Variant):
 	material.set_shader_parameter(key, value)
 	drift.set_shader_parameter(key, value)
 	grass.set_shader_parameter(key, value)
+	scrub.set_shader_parameter(key, value)
 	gravel.set_shader_parameter(key, value)
 
 
@@ -183,6 +186,7 @@ func sunlight(gold: float, night: float):
 func wind_at(flow: Vector4):
 	drift.set_shader_parameter("flow", flow)
 	grass.set_shader_parameter("flow", flow)
+	scrub.set_shader_parameter("flow", flow)
 
 
 static func slot(key: Vector2i) -> int:

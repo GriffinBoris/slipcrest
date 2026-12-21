@@ -155,6 +155,7 @@ func run():
 	a.free()
 	b.free()
 	ordering()
+	powered_banks()
 	revisit()
 	print("Shared ground: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -223,3 +224,21 @@ func revisit():
 		world.add(Vector2i(640, 0), -.1, .8, false)
 	expect(a.archived.has(point) and is_equal_approx(a.offset(0., 0.), -.15), "fresh cuts invalidate old samples")
 	expect(a.archived == b.archived and a.tiles.keys() == b.tiles.keys(), "same archived and active ground after returning")
+
+
+func powered_banks():
+	var host := Terrain.new()
+	host.authority = true
+	var guest := Terrain.new()
+	var pair := [Machine.new(host), Machine.new(host)]
+	var velocity := Vector3(4., 0., 10.)
+	var replayed := true
+	for i in range(-40, 200):
+		if i < 40:
+			var p := velocity * i * DT
+			host.imprint(p, p - velocity * DT, .26, 1.25, 21.08, DT, .2 * i,
+				.34, 26. / .34, Vector2.DOWN, 16., velocity.x, .86, 0., .42, .072, 1.)
+		host.finish(pair)
+		if host.ticks % Terrain.STEPS == 0:
+			replayed = replayed and guest.replay_batch(host.batches, host.history[host.batches])
+	expect(replayed and host.shifted > 0. and matches(host, guest), "powered slide banks settle identically on the guest")

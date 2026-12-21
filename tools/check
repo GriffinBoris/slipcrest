@@ -52,6 +52,7 @@ SUITES = [
     ("shared_ground", "tests/shared_ground.gd", "Shared ground"),
     ("prediction", "tests/prediction.gd", "Prediction"),
     ("bindings", "tests/bindings.gd", "Bindings"),
+    ("power_turn", "tests/power_turn.gd", "Power turn"),
     ("updates", "tests/updates.gd", "Updates"),
 ]
 
