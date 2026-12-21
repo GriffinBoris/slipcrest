@@ -32,6 +32,27 @@ func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 		printerr("FAIL substrate ", pos, " ", point, " ", sample)
 
 
+func check_art(field: Field):
+	var fine: Texture2D = field.material.get_shader_parameter("mineral_relief")
+	var loose: Texture2D = field.material.get_shader_parameter("mineral_grains")
+	checks += 1
+	if not fine or not loose or fine.get_width() != 2048 or loose.get_width() != 1024:
+		failures += 1
+		printerr("FAIL mineral data missing")
+	checks += 1
+	if field.grass.get_shader_parameter("cuts") != field.cuts or (
+		field.grass.get_shader_parameter("density_grid") != field.density
+	):
+		failures += 1
+		printerr("FAIL foliage has the wrong terrain window")
+	checks += 1
+	if field.grass.get_shader_parameter("flow") != field.model.wind_frame or (
+		field.grass.get_shader_parameter("patch_center") != Vector2(field.position.x, field.position.z)
+	):
+		failures += 1
+		printerr("FAIL foliage has stale wind or position")
+
+
 func run():
 	if DisplayServer.get_name() == "headless":
 		printerr("Run this test with a graphics device")
@@ -64,6 +85,8 @@ func run():
 	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
 	await process_frame
 	await RenderingServer.frame_post_draw
+	for field in g.fields:
+		check_art(field)
 	check(g.fields[0], Vector2i(Field.W, 0), Vector2i.ZERO, 0., 0.)
 	check(g.fields[1], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	check_floor(g.fields[0], Vector2i(Field.W, 0), Vector2i(0, 26), false)

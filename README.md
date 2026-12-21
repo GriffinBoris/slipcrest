@@ -1,6 +1,6 @@
 # Slipcrest
 
-![Slipcrest dirt bike and quad](art/landscape.png)
+![Slipcrest MX 450 sliding at Star Pass](art/landscape.png)
 
 Find a ridge, lay down a line, then cross the same ruts with another rider. Thirteen drop zones take you across the original 104-square-mile sand sea and a new riding district. Choose Solo, Side by side or Top & bottom. Each player can tune a different machine or race on the same model.
 
@@ -21,6 +21,16 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 - **SteamOS / Linux x86-64** — Extract the archive. Run `./play.sh` for fullscreen or `./Slipcrest.x86_64` for a window. The game needs Vulkan. Add the executable as a non-Steam game with launch option `--fullscreen` and choose a standard Gamepad layout for each controller in Steam Input. The build runs natively on Linux. The `art` folder contains a portrait grid, landscape grid, hero, logo and mark.
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
+
+## MX 450 in 0.12.0
+
+Pick **MX 450 → Launch Valley** and choose daylight. With the bike stopped, hold **LT + RT** for a second or two. Keep RT down and let go of LT. Watch the rear tire climb out, then open **Pause → Replay / Photo** and orbit the launch. Use the left stick to go back through the spray.
+
+- The rebuilt MX has moving fork tubes, a linked rear shock, new wheels and printed plastics. Try a paint change in the workshop. The rider has fitted gear, mirrored goggles and buckled boots.
+- The dense stream behind the tire follows the sand dug from the rut. Smaller grains scatter, dust filters the light and material settles back into the ground. Both players see the spray.
+- Wind ripples and scanned sand details break up the surface. Look for crushed ridges in the tread, broken edges along the banks and windblown grass in low pockets. Try **Wild Dunes** at sunset to see the distant ridges.
+
+Your existing rides, tracks and vehicle settings carry over. This release focuses on the MX and the environment. The other five machines keep their existing body models.
 
 ## Deep Sand in 0.11.0
 
@@ -118,7 +128,7 @@ Choose a **Paint** color, **Wheels** finish and **Exhaust** note. Select **Walk 
 
 Choose **Pause → Replay / Photo** to review the last 12 seconds. Press A or Space to pause playback. Scrub with the left stick or arrow keys, orbit with the right stick or WASD and zoom with the triggers or Q and E. Click the left stick or press T for normal or half speed. Switch riders with X or C. Hide controls with View or H. Press Y or R to save a clean PNG, then B or Esc to return to the paused ride.
 
-Photos live in Godot’s `user://photos` directory. The usual location on SteamOS is `~/.local/share/godot/app_userdata/Slipcrest/photos`. On macOS look under `~/Library/Application Support/Godot/app_userdata/Slipcrest/photos`. Replay moves both riders and vehicles over the sand as it looked when paused. Tire spray and towing hardware are hidden during playback.
+Photos live in Godot’s `user://photos` directory. The usual location on SteamOS is `~/.local/share/godot/app_userdata/Slipcrest/photos`. On macOS look under `~/Library/Application Support/Godot/app_userdata/Slipcrest/photos`. Replay shows the recorded riders, vehicles and spray over the sand as it looked when paused. Track depth stays fixed during playback. Towing hardware is hidden.
 
 ## First ride
 

@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cs04oqo3trrnj"
-path="res://.godot/imported/moto_rough0.png-d967b9bc23232ccf97d4b9f0eb122e9a.ctex"
+uid="uid://cdqiflsaggntw"
+path="res://.godot/imported/ranges.png-4b418e3df4ed6b31e1e67fe128d8e8a9.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "18fdfe59d00b346ce9386963e11ebad2"
 }
 
 [deps]
 
-source_file="res://assets/rides/moto_rough0.png"
-dest_files=["res://.godot/imported/moto_rough0.png-d967b9bc23232ccf97d4b9f0eb122e9a.ctex"]
+source_file="res://assets/sky/ranges.png"
+dest_files=["res://.godot/imported/ranges.png-4b418e3df4ed6b31e1e67fe128d8e8a9.ctex"]
 
 [params]
 
@@ -40,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

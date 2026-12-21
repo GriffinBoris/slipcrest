@@ -8,6 +8,8 @@ var nodes := []
 var frames := []
 var index := []
 var live := []
+var live_spray := []
+var spray_frame := -1
 var original := []
 var focus := 0
 var cursor := 0.
@@ -27,6 +29,8 @@ func reset():
 	frames.clear()
 	index.clear()
 	live.clear()
+	live_spray.clear()
+	spray_frame = -1
 	original.clear()
 
 
@@ -58,6 +62,25 @@ func display_pose(a: int, b: int, blend: float):
 		nodes[k].transform = pose
 
 
+# Banks and ejecta are one shared world plus one emitter per rider.
+# Save render samples only. Playback never advances the terrain or wheels.
+func spray_snapshot(game) -> Array:
+	var particles := []
+	if game.get("slough"):
+		particles.append(game.slough.snapshot())
+		for plume in game.plumes:
+			particles.append(plume.snapshot())
+	return particles
+
+
+func display_spray(game, particles: Array):
+	if particles.is_empty():
+		return
+	game.slough.display(particles[0])
+	for i in game.plumes.size():
+		game.plumes[i].display(particles[i + 1])
+
+
 func record(game):
 	if nodes.is_empty():
 		for rig in game.rigs:
@@ -68,7 +91,7 @@ func record(game):
 	var time: float = game.sand.clock
 	if frames and time - frames.back()[0] < 1. / RATE - .0001:
 		return
-	frames.append([time, snapshot()])
+	frames.append([time, snapshot(), spray_snapshot(game)])
 	while frames.size() > 1 and time - frames[0][0] > WINDOW:
 		frames.pop_front()
 
@@ -84,9 +107,8 @@ func open(game, id: int):
 	original.clear()
 	for cam in game.cameras:
 		original.append([cam.transform, cam.fov, cam.cull_mask])
-	for sprite in game.plumes:
-		sprite.visible = false
-	game.slough.visible = false
+	live_spray = spray_snapshot(game)
+	spray_frame = -1
 	game.tow.visible = false
 	if game.event.ghost:
 		game.event.ghost.visible = false
@@ -115,9 +137,9 @@ func close(game):
 			cam.transform = original[i][0]
 			cam.fov = original[i][1]
 			cam.cull_mask = original[i][2]
-		for sprite in game.plumes:
-			sprite.visible = true
-		game.slough.visible = true
+		display_spray(game, live_spray)
+		live_spray.clear()
+		spray_frame = -1
 		game.tow.visible = game.tow.attached
 		game.fields[0].sync(game.riders[0].p)
 		game.resize()
@@ -195,6 +217,12 @@ func update(game, dt: float):
 	var a := maxi(0, b - 1)
 	var blend := inverse_lerp(frames[a][0], frames[b][0], cursor) if a != b else 0.
 	display_pose(a, b, blend)
+	# A live-list index can be recycled after landing. Use the nearest
+	# recorded sample, never blend unrelated grains across the screen.
+	var sample := a if blend < .5 else b
+	if sample != spray_frame:
+		display_spray(game, frames[sample][2])
+		spray_frame = sample
 	var body: Node3D = nodes[index[focus]]
 	var center := body.position + Vector3.UP * .22
 	game.fields[0].sync(center)

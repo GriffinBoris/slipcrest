@@ -10,6 +10,7 @@ var model: Sand
 var revision := -1
 var material: ShaderMaterial
 var drift := ShaderMaterial.new()
+var grass := ShaderMaterial.new()
 var cuts := Texture2DArray.new()
 var density := Texture2DArray.new()
 var substrate := Texture2DArray.new()
@@ -74,6 +75,8 @@ func setup(world: Sand, layer: int) -> void:
 	custom_aabb = AABB(Vector3(-6000, -160, -6000), Vector3(12000, 580, 12000))
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/sand.gdshader")
+	material.set_shader_parameter("mineral_grains", preload("res://assets/sand/grain.jpg"))
+	material.set_shader_parameter("mineral_relief", preload("res://assets/sand/minerals.jpg"))
 	# Two populations of world-anchored wisps, each with a 21x21 window.
 	# Both views reconstruct identical cells wherever their windows overlap.
 	var dust := MultiMeshInstance3D.new()
@@ -91,6 +94,7 @@ func setup(world: Sand, layer: int) -> void:
 	drift.shader = preload("res://shaders/blowing_sand.gdshader")
 	dust.material_override = drift
 	add_child(dust)
+	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, grass))
 	bind_surface("height_tex", model.texture())
 	bind_surface("horizon_tex", model.shadow_texture())
 	bind_surface("twilight_tex", model.twilight_texture())
@@ -117,6 +121,7 @@ func setup(world: Sand, layer: int) -> void:
 func bind_surface(key: StringName, value: Variant):
 	material.set_shader_parameter(key, value)
 	drift.set_shader_parameter(key, value)
+	grass.set_shader_parameter(key, value)
 
 
 func atmosphere(index: int):
@@ -129,6 +134,7 @@ func sunlight(gold: float, night: float):
 
 func wind_at(flow: Vector4):
 	drift.set_shader_parameter("flow", flow)
+	grass.set_shader_parameter("flow", flow)
 
 
 static func slot(key: Vector2i) -> int:

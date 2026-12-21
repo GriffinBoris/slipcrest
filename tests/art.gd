@@ -63,22 +63,18 @@ func snap(name: String, size: Vector2i, aim: Vector3, ray: Vector3, fov: float, 
 	print(name, " ", size, " ", raster.save_png("res://art/" + card + ".png"))
 
 
-func tick(times: int, steer := 0., pitch := 0., roll := 0.):
-	for i in times:
-		game.advance(1. / 120., [[1., 0., steer, pitch, roll, false], [1., 0., 0., 0., 0., false]])
-		if i % 2 == 0:
-			game.update_scene(1. / 60.)
-
-
 func capture():
 	var icon: Image = preload("res://assets/mark.svg").get_image()
 	icon.save_png("res://art/icon.png")
 	game = load("res://src/main.tscn").instantiate()
 	game.demo = true
 	root.add_child(game)
+	# Use the left starting line at Star Pass for a broadside drift.
 	game.layout = 1
-	game.selection = [2,3]
-	game.builds[0][2][0] = 1
+	game.selection = [0, 3]
+	game.site = 5
+	game.sand.reseed(0)
+	game.weather = 0
 	game.launch()
 	game.set_process(false)
 	for view in game.views:
@@ -95,20 +91,28 @@ func capture():
 	overlay = UI.new()
 	canvas.add_child(overlay)
 	overlay.draw.connect(title)
-	tick(221)
+	game.rigs[1].visible = false
+	game.plumes[1].visible = false
+	for i in 404:
+		var sliding := i >= 295
+		var steer := -1. if sliding else 0.
+		game.advance(1. / 120., [[1., 0., steer, 0., 0., sliding], [0., 0., 0., 0., 0., false]])
+		if i % 4 == 3:
+			game.update_scene(1. / 30.)
 	var p: Vector3 = game.riders[0].p
-	await snap("hero", Vector2i(1920, 620), p + Vector3.UP * .15, Vector3(4.15, .67, 5.84), 29., .405)
-	await snap("landscape", Vector2i(920, 430), p + Vector3.UP * .18, Vector3(3.38, .72, 5.55), 34., .306)
-	game.selection = [0,3]
-	game.garage()
-	game.launch()
-	for view in game.views:
-		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	tick(427)
-	tick(56, .24, -.48, .74)
-	p = game.riders[0].p
-	await snap("portrait", Vector2i(600, 900), p + Vector3.UP * .81, Vector3(-2.12, -.38, 3.91), 46.)
+	await snap(
+		"hero", Vector2i(1920, 620), p + Vector3.UP * .19, Vector3(4.15, .20, -2.55), 29., .335
+	)
+	await snap(
+		"landscape", Vector2i(920, 430), p + Vector3.UP * .16, Vector3(4.1, .22, -2.1), 31., .229
+	)
+	await snap(
+		"portrait", Vector2i(600, 900), p + Vector3.UP * .48, Vector3(4.91, .19, -2.38), 39.
+	)
 	await snap("logo", Vector2i(1024, 340), p, Vector3(2., 0., 2.), 36.)
+	for motor in game.motors:
+		motor.stop()
+	await create_timer(.25).timeout
 	game.free()
 	canvas.free()
 	await create_timer(.32).timeout

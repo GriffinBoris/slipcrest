@@ -61,5 +61,7 @@ run stance --script tests/stance.gd
 grep 'Rider: .*0 failures' build/stance.log
 run hardware --script tests/hardware.gd
 grep 'Hardware: .*0 failures' build/hardware.log
+run mx450 --script tests/mx450.gd
+grep 'MX 450: .*0 failures' build/mx450.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

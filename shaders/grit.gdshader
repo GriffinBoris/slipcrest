@@ -1,31 +1,67 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
-render_mode cull_back;
+render_mode skip_vertex_transform, cull_disabled, blend_mix, depth_draw_never;
 
-// Dust passes through each chase camera at a different time in split screen.
-// Shrink the nearest coarse grains before they can fill the lens.
-void vertex() {
-	float depth = -MODELVIEW_MATRIX[3].z;
-	// Keep motion streaks short on the fastest ballistic fragments.
-	float stretch=length(MODELVIEW_MATRIX[2].xyz)/max(.0001,length(MODELVIEW_MATRIX[0].xyz));
-	float theta=TAU*COLOR.a;
-	mat2 spin=mat2(vec2(cos(theta),sin(theta)),vec2(-sin(theta),cos(theta)));
-	VERTEX.xy=spin*VERTEX.xy;
-	NORMAL.xy=spin*NORMAL.xy;
-	VERTEX.z*=min(1.,1.67/max(1.,stretch));
-	VERTEX *= .80*smoothstep(.30, 2.25, depth);
+// A fragment's random state depends only on its initial size and slot
+// inside a packet, never frame time, camera, player or live-list index.
+vec3 sample_grain(float id){
+	vec3 a=fract(vec3(id)*vec3(.1031,.1379,.0973));
+	a+=dot(a,a.yzx+33.33);
+	return fract((a.xxy+a.yzz)*a.zyx);
 }
 
-void fragment() {
-	ALBEDO = mix(COLOR.rgb, vec3(.57,.32,.142),.36);
-	ALBEDO *= open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
-	ROUGHNESS = .84;
-	SPECULAR = .14;
+void vertex(){
+	float i=VERTEX.z;
+	vec2 corner=VERTEX.xy;
+	vec3 v=INSTANCE_CUSTOM.xyz;
+	float age=INSTANCE_CUSTOM.w;
+	float mass=COLOR.r*5.263;
+	float wet=COLOR.g;
+	vec3 u=sample_grain(i+COLOR.b*37.93);
+	float grit=fract(dot(u,vec3(1.79,2.41,3.63)));
+	float chip=step(i,.5);
+	// A large clump stays at the integrated centre. Individual dry grains
+	// scatter as the clump breaks up, lose momentum and lag in its wake.
+	vec3 dr=u*2.-1.;
+	float drag=(1.-.66*wet)*(1.-chip);
+	float spread=.026+age*(.48+.035*length(v))/(1.+1.3*age);
+	vec3 scatter=dr*spread;
+	scatter-=v*(.132*age*age*(1.-grit));
+	vec3 center=MODELVIEW_MATRIX[3].xyz+(mat3(VIEW_MATRIX)*scatter)*drag;
+	float size=mix(.00153+.0029*grit*grit,.0052+.0016*grit,chip);
+	size*=sqrt(mass)*mix(1.,1.14,wet)*COLOR.a*smoothstep(.59,2.64,-center.z);
+	// Align the camera-facing grain to its projected motion and keep the
+	// shutter short even when the rear wheel spins at the limiter.
+	vec3 local=(mat3(VIEW_MATRIX)*v);
+	vec2 travel=local.xy+center.xy*local.z/max(.25,-center.z);
+	travel+=.62*dr.xy;
+	float speed=length(travel);
+	vec2 dir=travel/max(.01,speed);
+	vec2 across=vec2(-dir.y,dir.x);
+	float shutter=min((.78+1.28*u.y)*size,.00093*speed);
+	float nearby=smoothstep(.9,2.9,-center.z);
+	COLOR.a=(.82-.13*shutter/max(.0001,size))*nearby;
+	center.xy+=dir*(corner.y*(size+shutter))+across*(corner.x*size*.78);
+	VERTEX=center;
+	NORMAL=vec3(0.,0.,1.);
+	UV=corner;
+	float glint=.5+.5*sin(dot(dr,vec3(6.95,8.45,4.86))+age*(28.+grit*15.));
+	COLOR.rgb=mix(vec3(.236,.119,.044),vec3(.84,.49,.22),.12+.67*grit+.21*glint);
+	COLOR.rgb*=mix(1.,.51,wet)*(1.-.24*chip);
 }
 
-// Light through fine suspended grains softens the backlit face.
-void light() {
-	float mu=max(dot(NORMAL,LIGHT),0.);
-	float rim=pow(clamp(dot(-VIEW,LIGHT),0.,1.),4.);
-	DIFFUSE_LIGHT+=LIGHT_COLOR*(ATTENUATION/PI)*(.19+.66*mu+.24*rim);
+void fragment(){
+	// Taper the short exposure at each end. The coarser chips have
+	// a sharper silhouette than the faster, stretched grains.
+	ALPHA=(1.-smoothstep(.32,1.,dot(UV,UV)))*COLOR.a;
+	NORMAL=normalize(vec3(UV,1.-.42*dot(UV,UV)));
+	ALBEDO=COLOR.rgb*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
+	ROUGHNESS=.84;
+	SPECULAR=.14;
+}
+
+void light(){
+	float through=pow(max(0.,dot(-VIEW,LIGHT)),3.);
+	float cosine=max(0.,dot(NORMAL,LIGHT));
+	DIFFUSE_LIGHT+=LIGHT_COLOR*(ATTENUATION/PI)*(.17+.44*cosine+.42*through);
 }

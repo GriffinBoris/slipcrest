@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2sur60x2nrgr"
-path="res://.godot/imported/moto_body_color.png-763628d05f4082c28801a2a3d5059444.ctex"
+uid="uid://jsf0ygtxeihh"
+path="res://.godot/imported/mx_print.png-10583ead6bdfdd8af63eb74b9c10debd.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "45e3e68489ea281a0be8dc6b6d0c873d"
 }
 
 [deps]
 
-source_file="res://assets/rides/moto_body_color.png"
-dest_files=["res://.godot/imported/moto_body_color.png-763628d05f4082c28801a2a3d5059444.ctex"]
+source_file="res://assets/rides/mx_print.png"
+dest_files=["res://.godot/imported/mx_print.png-10583ead6bdfdd8af63eb74b9c10debd.ctex"]
 
 [params]
 
@@ -40,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

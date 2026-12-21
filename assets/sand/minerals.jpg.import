@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cps1h3jp7rodm"
-path="res://.godot/imported/moto_nrm0.png-64cc0fde6f8daebb0d136efb0339be76.ctex"
+uid="uid://18o1crbpnic"
+path="res://.godot/imported/minerals.jpg-0746101871440d0c4cc3184f78a53f4a.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "c47f588ba6d9fd8391168ef905a70002"
 }
 
 [deps]
 
-source_file="res://assets/rides/moto_nrm0.png"
-dest_files=["res://.godot/imported/moto_nrm0.png-64cc0fde6f8daebb0d136efb0339be76.ctex"]
+source_file="res://assets/sand/minerals.jpg"
+dest_files=["res://.godot/imported/minerals.jpg-0746101871440d0c4cc3184f78a53f4a.ctex"]
 
 [params]
 
@@ -40,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

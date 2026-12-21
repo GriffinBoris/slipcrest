@@ -40,37 +40,41 @@ func _ready() -> void:
 	sky_mat.shader = preload("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("clouds", preload("res://assets/sky/dusk.hdr"))
 	sky_mat.set_shader_parameter("daylight", preload("res://assets/sky/daylight.hdr"))
+	sky_mat.set_shader_parameter("ranges", preload("res://assets/sky/ranges.png"))
 	env.sky.sky_material = sky_mat
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("abc7ef")
-	env.ambient_light_sky_contribution = .12
-	env.ambient_light_energy = .53
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color("96bcf3")
+	env.ambient_light_sky_contribution = .335
+	env.ambient_light_energy = .467
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = .783
-	env.tonemap_white = 6.
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	# Leave room for sand glare and polished metal without clipping gear.
+	env.tonemap_exposure = 1.165
+	env.tonemap_agx_contrast = 1.37
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.127
 	env.fog_enabled = true
-	env.fog_density = .00053
-	env.fog_light_color = Color("e2c1aa")
-	env.fog_light_energy = .613
+	env.fog_density = .00068
+	env.fog_light_color = Color("c7c4ca")
+	env.fog_light_energy = .545
 	env.fog_sun_scatter = .081
 	env.fog_sky_affect = .0
 	env.ssao_enabled = true
-	env.ssao_radius = .55
-	env.ssao_power = 1.65
+	env.ssao_radius = .84
+	env.ssao_power = 1.82
 	env.ssao_intensity = 2.02
 	env.glow_enabled = true
-	env.glow_intensity = .31
-	env.glow_bloom = .012
+	env.glow_intensity = .23
+	env.glow_bloom = .003
 	we.environment = env
 	add_child(we)
 	add_child(key)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://src/camp.gd").new())
-	key.light_color = Color("ffebd4")
-	key.light_energy = 2.38
+	key.light_color = Color("ffecd6")
+	key.light_energy = 2.85
 	key.shadow_enabled = true
 	# Distant dunes already have the sun horizon. Concentrate the four
 	# shadow cascades near the tires to avoid streaks on grazing slopes.
@@ -81,7 +85,7 @@ func _ready() -> void:
 	key.directional_shadow_split_2 = .148
 	key.directional_shadow_split_3 = .394
 	key.directional_shadow_blend_splits = true
-	key.shadow_blur = 1.35
+	key.shadow_blur = 1.72
 	key.look_at(-Vector3(1., .608, 1.), Vector3.UP)
 
 
@@ -92,13 +96,13 @@ func quality(high: bool) -> void:
 
 
 # Fixed presets use baked horizons. The day cycle traces its own sun path.
-const SUN := ["ffebd4", "ffad72", "99bdff", "ffcb86"]
-const ENERGY := [2.38, 2.06, .40, 1.22]
-const FILL := ["abc7ef", "c3a7c3", "8daaff", "edb584"]
-const AMBIENT := [.53, .345, .122, .57]
-const HAZE := ["e2c1aa", "f29074", "778dc5", "efac6c"]
-const DENSITY := [.00053, .00081, .00061, .0137]
-const HAZE_ENERGY := [.613, .542, .104, .664]
+const SUN := ["ffecd6", "ffad72", "99bdff", "ffcb86"]
+const ENERGY := [2.85, 2.06, .40, 1.22]
+const FILL := ["96bcf3", "c3a7c3", "8daaff", "edb584"]
+const AMBIENT := [.467, .39, .122, .57]
+const HAZE := ["c7c4ca", "f29074", "778dc5", "efac6c"]
+const DENSITY := [.00068, .00081, .00061, .0137]
+const HAZE_ENERGY := [.545, .542, .104, .664]
 const SCATTER := [.081, .245, .026, .16]
 var climate := -1
 var storm_time := 0.
@@ -211,11 +215,11 @@ func _cycle(seconds: float):
 	var ray := sun_dir if altitude >= -.022 else moon_dir
 	key.look_at(-ray, Vector3.UP)
 	key.light_color = Color(SUN[0]).lerp(Color(SUN[1]), gold).lerp(Color(SUN[2]), night)
-	key.light_energy = lerpf(2.27, ENERGY[1], gold) * visible + .455 * moon
+	key.light_energy = lerpf(2.87, ENERGY[1], gold) * visible + .455 * moon
 	env.ambient_light_color = Color(FILL[0]).lerp(Color(FILL[1]), gold).lerp(Color(FILL[2]), night)
-	env.ambient_light_energy = lerpf(lerpf(.50, .35, gold), .147, night)
+	env.ambient_light_energy = lerpf(lerpf(.435, .39, gold), .147, night)
 	env.fog_light_color = Color(HAZE[0]).lerp(Color(HAZE[1]), gold).lerp(Color(HAZE[2]), night)
-	env.fog_density = lerpf(lerpf(.00042, .00084, gold), .00067, night)
+	env.fog_density = lerpf(lerpf(.00059, .00084, gold), .00067, night)
 	env.fog_light_energy = lerpf(lerpf(.58, .48, gold), .125, night)
 	env.fog_sun_scatter = lerpf(lerpf(.085, .23, gold), .031, night)
 	lamp_needed = altitude < .19

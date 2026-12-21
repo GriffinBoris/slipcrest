@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# From an imported checkout with matching Godot 4.7 and FFmpeg.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/media
+touch build/.gdignore
+log=build/mx-launch.log
+tools/godot --audio-driver Dummy --resolution 1440x810 --disable-vsync --fixed-fps 30 \
+    --write-movie "$PWD/build/media/mx-launch.avi" -s tests/mx_launch.gd --quit-after 335 >"$log" 2>&1
+grep 'MX launch PASS' "$log"
+if grep -E 'ERROR:|WARNING:' "$log"; then exit 1; fi
+ffmpeg -nostdin -loglevel error -y -i build/media/mx-launch.avi -ss 0.333333 -t 8 \
+    -c:v libx264 -vf scale=1280:720:flags=lanczos -crf 19 -maxrate 4400k -bufsize 6400k \
+    -af 'afade=t=in:d=0.04,afade=t=out:st=7.78:d=0.22' -c:a aac -b:a 160k \
+    -pix_fmt yuv420p -movflags +faststart build/MX-Launch.mp4
+ffmpeg -nostdin -loglevel error -xerror -i build/MX-Launch.mp4 -f null -

@@ -1,6 +1,10 @@
 extends Node3D
 const Machine = preload("res://src/machine.gd")
-const BIKE = preload("res://assets/rides/moto.glb")
+const BIKE = preload("res://assets/rides/mx450.glb")
+const MX_TRIM := [
+	"Skins", "MXplate", "MXtank", "MXnose", "MXwing", "MXtail", "MXfork", "MXgrip",
+	"Baffle", "Carbon", "Vinyl", "Titanium", "Cast", "Magnesium", "Guide"
+]
 const ATV = preload("res://assets/rides/quad.glb")
 const PILOT = preload("res://assets/rides/pilot.glb")
 const SPORT = preload("res://assets/rides/motorsport.glb")
@@ -30,7 +34,9 @@ var stance := preload("res://src/rider_stance.gd").new()
 var links := []
 var finishes := {}
 var needles := []
-var axle_bind := [[], []]
+var clamp_tubes: Node3D
+var slider_tubes: Node3D
+var monoshock: Node3D
 var axle_rest := []
 var casings := []
 var calipers: Array[Node3D] = []
@@ -43,7 +49,7 @@ const PAINTS := [
 	Color.TRANSPARENT, Color("ff4016"), Color("c2edff"), Color("c5ee19"), Color("414859")
 ]
 const RIMS := [Color.TRANSPARENT, Color("22232a"), Color("c78544"), Color("f7f5e7")]
-const BODY_TAG := ["orange", "", "amber", "lagoon", "scarlet", "cobalt"]
+const BODY_TAG := ["Skins", "", "amber", "lagoon", "scarlet", "cobalt"]
 const PROJECTORS := [
 	Vector3(0., 1.18, 1.08), Vector3(0., .84, 1.11), Vector3(0., 1.07, 1.42),
 	Vector3(0., .78, .994), Vector3(0., 1.16, 1.692), Vector3(0., 1.1, 2.43)
@@ -69,31 +75,37 @@ func part_from(kit: Node, label: String, mount: Node3D, wheel := false) -> Node3
 		var key := tag + ("_tire" if wheel else "_dash" if dash else "")
 		if not finishes.has(key):
 			var coat := ShaderMaterial.new()
-			coat.shader = preload("res://shaders/motorsport.gdshader")
 			var tint := source.albedo_color
-			if tag == "copper":
-				# Aged exhaust tubing retains a warmer, duller oxide layer.
-				tint = tint.lerp(Color("8d8475"), .64)
+			var trim := MX_TRIM.find(tag) if vehicle.kind == Machine.MX and not wheel else -1
+			var body: bool = (tag == BODY_TAG[vehicle.kind] or tag.begins_with("MX")) and not dash
+			if trim >= 0:
+				coat.shader = preload("res://shaders/mx_finish.gdshader")
+				coat.set_shader_parameter("trim", trim)
+				coat.set_shader_parameter("ink", preload("res://assets/rides/mx_print.png"))
+			else:
+				coat.shader = preload("res://shaders/motorsport.gdshader")
+				if tag == "copper":
+					# Aged exhaust tubing retains a warmer, duller oxide layer.
+					tint = tint.lerp(Color("8d8475"), .64)
+				coat.set_shader_parameter(
+					"lamp", source.emission_energy_multiplier if source.emission_enabled else 0.
+				)
+				coat.set_shader_parameter("tire", wheel)
+				coat.set_shader_parameter("rubber", tag in ["rubber", "rib", "Dirt"] and wheel)
+				coat.set_shader_parameter("relief", tag == "woven" and wheel)
+				coat.set_shader_parameter("fabric", not wheel and tag in ["woven", "canvas"])
+				coat.set_shader_parameter(
+					"paint", body or tag in ["cowl", "ceramic", "amber", "lagoon", "ink", "cherry"]
+				)
+				if key == "led":
+					coat.set_shader_parameter("lamp", .36)
 			coat.set_shader_parameter("finish", tint)
 			coat.set_shader_parameter("grit", SAND)
 			coat.set_shader_parameter("metal", source.metallic)
 			coat.set_shader_parameter("gloss", 1. - source.roughness)
-			coat.set_shader_parameter(
-				"lamp", source.emission_energy_multiplier if source.emission_enabled else 0.
-			)
-			coat.set_shader_parameter("tire", wheel)
-			coat.set_shader_parameter("rubber", tag in ["rubber", "rib"] and wheel)
-			coat.set_shader_parameter("relief", tag == "woven" and wheel)
-			coat.set_shader_parameter("fabric", not wheel and tag in ["woven", "canvas"])
-			var body: bool = tag == BODY_TAG[vehicle.kind] and not dash
-			coat.set_shader_parameter(
-				"paint", body or tag in ["cowl", "ceramic", "amber", "lagoon", "ink", "cherry"]
-			)
-			if key == "led":
-				coat.set_shader_parameter("lamp", .36)
 			if body:
 				body_finishes[coat] = source.albedo_color
-			if wheel and tag in ["gold", "wire"]:
+			if wheel and (tag == "Rim" if vehicle.kind == Machine.MX else tag in ["gold", "wire"]):
 				rim_finishes[coat] = source.albedo_color
 			finishes[key] = coat
 		part.set_surface_override_material(i, finishes[key])
@@ -107,7 +119,8 @@ func setup(m: Machine, second: bool) -> void:
 	var rail := m.kind == Machine.RAIL
 	var twin := m.kind == Machine.TWIN
 	var modular := m.caged() or twin
-	frame = Node3D.new() if modular else (ATV if m.quad else BIKE).instantiate()
+	var mx := BIKE.instantiate() if m.kind == Machine.MX else null
+	frame = ATV.instantiate() if m.kind == Machine.UTILITY else Node3D.new()
 	add_child(frame)
 	frame.position.y = -m.com
 	for part in frame.find_children("*", "MeshInstance3D", true, false):
@@ -115,27 +128,16 @@ func setup(m: Machine, second: bool) -> void:
 			continue
 		for k in part.mesh.get_surface_count():
 			var source: StandardMaterial3D = part.mesh.surface_get_material(k)
-			var hardware := part.name == "fork_fittings" and not m.quad
-			if hardware or (source.albedo_texture and source.normal_texture):
+			if source.albedo_texture and source.normal_texture:
 				var skin := ShaderMaterial.new()
 				skin.shader = preload("res://shaders/shell.gdshader")
-				if hardware:
-					skin.set_shader_parameter("hardware", true)
-					skin.set_shader_parameter("alloy", source.albedo_color)
-				else:
-					skin.set_shader_parameter("paint", source.albedo_texture)
-					skin.set_shader_parameter("details", source.normal_texture)
-					skin.set_shader_parameter("finish", source.roughness_texture)
-				if not m.quad:
-					var front := part.name.begins_with("fork")
-					skin.set_shader_parameter("fork", front)
-					# Mesh and wheel share a parent, either the fork or the chassis.
-					axle_bind[0 if front else 1].append([skin, part.basis.inverse()])
+				skin.set_shader_parameter("paint", source.albedo_texture)
+				skin.set_shader_parameter("details", source.normal_texture)
+				skin.set_shader_parameter("finish", source.roughness_texture)
 				skin.set_shader_parameter(
 					"rest", frame.global_transform.affine_inverse() * part.global_transform
 				)
 				skin.set_shader_parameter("dust", SAND)
-				skin.set_shader_parameter("quad", m.quad)
 				part.set_surface_override_material(k, skin)
 				skins.append(skin)
 	pilot = PILOT.instantiate()
@@ -147,7 +149,7 @@ func setup(m: Machine, second: bool) -> void:
 		for k in part.mesh.get_surface_count():
 			var surface := _rider_material(part.name, part.mesh.surface_get_material(k), second)
 			part.set_surface_override_material(k, surface)
-	part_from(details, DETAILS[m.kind], frame)
+	part_from(mx if mx else details, DETAILS[m.kind], frame)
 	var heavy := HEAVY.instantiate()
 	if modular:
 		if rail or twin:
@@ -180,19 +182,23 @@ func setup(m: Machine, second: bool) -> void:
 				var needle := part_from(kit, "Needle", cluster)
 				needle.position = Vector3(.092 * sign_x, 0., -.016)
 				needles.append(needle)
+	elif mx:
+		part_from(mx, "Bodywork", frame)
+		bar = Node3D.new()
+		bar.name = "fork"
+		frame.add_child(bar)
+		bar.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-27.)), Vector3(0., 1.075, .332374))
+		part_from(mx, "Steering", frame).reparent(bar, true)
+		clamp_tubes = part_from(mx, "Clamp", bar)
+		slider_tubes = part_from(mx, "Sliders", bar)
+		monoshock = part_from(mx, "Monoshock", frame)
 	else:
-		bar = frame.find_child("handlebar" if m.quad else "fork", true, false)
+		bar = frame.find_child("handlebar", true, false)
 		var parts := KIT.instantiate()
-		for label in ["ATVHardware", "ATVPack"] if m.quad else ["MXSides", "MXSteering"]:
-			var part := part_from(parts, label, frame)
-			if label == "MXSteering":
-				part.reparent(bar, true)
+		for label in ["ATVHardware", "ATVPack"]:
+			part_from(parts, label, frame)
 		parts.free()
-		var lamps := part_from(heavy, "QuadLamps" if m.quad else "MxLamps", frame)
-		if not m.quad:
-			lamps.reparent(bar, true)
-			part_from(details, "MxControls", frame).reparent(bar, true)
-			part_from(heavy, "MxTail", frame)
+		part_from(heavy, "QuadLamps", frame)
 	heavy.free()
 	handle_rest = bar.transform
 	for s in [1, -1]:
@@ -217,23 +223,30 @@ func setup(m: Machine, second: bool) -> void:
 		if not m.quad and w.front:
 			mount = bar
 		var axle: Node3D
-		if modular:
+		if modular or mx:
 			axle = Node3D.new()
 			mount.add_child(axle)
 			axle.name = "wheel_" + key
+			if mx:
+				axle.transform = Transform3D(Basis.IDENTITY, w.anchor + Vector3.UP * m.com)
+				if w.front:
+					axle.transform = handle_rest.affine_inverse() * axle.transform
 		else:
-			# Retain the original fork and steering transforms while swapping wheels.
+			# Retain the utility quad's steering transforms while swapping wheels.
 			axle = frame.find_child("wheel_" + key, true, false)
 			for child in axle.get_children():
 				child.free()
 		tires.append([axle, axle.basis])
 		axle_rest.append(axle.position)
 		var tire_scale := Vector3(w.width, w.radius, w.radius)
-		var cover := "Balloon" if m.quad else "Enduro"
+		var cover := "Balloon" if m.quad else "MXcasing"
 		var tread: String = ["Trail", "Ribbed" if w.front else "Scoop", "Hardpack"][m.tire]
+		if mx and m.tire != 1:
+			tread = "Enduro" if m.tire == 0 else "Packed"
 		var rubber := []
-		for name_part in [cover, tread, "BeadHub" if m.quad else "EnduroHub"]:
-			var wheel_mesh := part_from(kit, name_part, axle, true)
+		for name_part in [cover, tread, "BeadHub" if m.quad else "MXspokes"]:
+			var library := mx if mx and name_part not in ["Ribbed", "Scoop"] else kit
+			var wheel_mesh := part_from(library, name_part, axle, true)
 			wheel_mesh.scale = tire_scale
 			if name_part == cover or name_part == tread:
 				rubber.append(wheel_mesh)
@@ -258,7 +271,14 @@ func setup(m: Machine, second: bool) -> void:
 			arms.append(part_from(kit, "Upright", frame))
 			links.append(arms)
 		else:
-			pistons.append(part_from(details, "ForkGuard" if w.front else "ArmGuard", mount))
+			if w.front:
+				var travel_link := Node3D.new()
+				mount.add_child(travel_link)
+				pistons.append(travel_link)
+			else:
+				pistons.append(part_from(mx, "Arm", mount))
+	if mx:
+		mx.free()
 	details.free()
 	kit.free()
 	if not m.quad:
@@ -356,7 +376,7 @@ func dust(amount: float) -> void:
 func _rider_material(part: StringName, source: StandardMaterial3D, second: bool) -> ShaderMaterial:
 	var tag := source.resource_name
 	var trousers := part.begins_with("Pants")
-	var cloth := tag in ["team", "weave", "milk"] and part not in ["Helmet", "GripL", "GripR"]
+	var cloth := tag in ["team", "weave", "milk", "kit"] and part not in ["Helmet", "GripL", "GripR"]
 	var low := part.begins_with("Sole") or part.begins_with("Boot")
 	var zone := "pants" if trousers else ("feet" if low else ("fabric" if cloth else "gear"))
 	var key := tag + zone
@@ -364,7 +384,8 @@ func _rider_material(part: StringName, source: StandardMaterial3D, second: bool)
 		return outfit[key]
 	var mat := ShaderMaterial.new()
 	var tint := source.albedo_color
-	if tag in ["team", "stripe"]:
+	var printed := tag in ["kit", "decal"]
+	if printed or tag in ["team", "stripe"]:
 		tint = Color("0788bf" if second else "e6360d")
 		if not cloth:
 			tint = Color("0ab5ec" if second else "fa4517")
@@ -376,8 +397,11 @@ func _rider_material(part: StringName, source: StandardMaterial3D, second: bool)
 		mat.set_shader_parameter("rough", source.roughness)
 		mat.set_shader_parameter("metal", source.metallic)
 		mat.set_shader_parameter("lens", tag == "iridium")
-		mat.set_shader_parameter("shell", tag in ["shell", "stripe", "iridium"])
+		mat.set_shader_parameter("shell", tag in ["shell", "stripe", "iridium", "decal"])
 		mat.set_shader_parameter("fouling", .74 if low else .405 if trousers else .206)
+	if printed:
+		mat.set_shader_parameter("printed", true)
+		mat.set_shader_parameter("ink_map", preload("res://assets/rides/racing_kit.png"))
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("wear", SAND)
 	outfit[key] = mat
@@ -544,16 +568,18 @@ func sync() -> void:
 		else:
 			calipers[i].transform = Transform3D(tires[i][1], obj.position)
 			if tire.front:
-				# Author fork guards in steering space, so hose and stanchions
-				# follow both lock and suspension travel without clipping the hub.
-				var yoke := handle_rest.affine_inverse() * Vector3(0., .902, .439)
-				segment(pistons[i], yoke, obj.position, 1., Vector3.FORWARD)
+				# The sleeve is fixed at the crown and the slider at the hub.
+				# Both stay rigid through the full stroke, even at steering lock.
+				var crown := handle_rest.affine_inverse() * Vector3(0., 1.116, .365)
+				segment(pistons[i], crown, obj.position, 1., Vector3.BACK)
+				var rake: Basis = pistons[i].basis.orthonormalized()
+				clamp_tubes.transform = Transform3D(rake, crown)
+				slider_tubes.transform = Transform3D(rake, obj.position)
 			else:
 				segment(pistons[i], Vector3(0., .457, -.222), loc, .533, Vector3.DOWN)
+				var clevis: Vector3 = pistons[i].transform * (Vector3.DOWN * .117)
+				segment(monoshock, Vector3(0., .845, -.099), clevis, 1., Vector3.BACK)
 				chain_line(loc)
-			var displacement: Vector3 = obj.position - axle_rest[i]
-			for binding in axle_bind[i]:
-				binding[0].set_shader_parameter("axle_offset", binding[1] * displacement)
 	compress /= m.wheels.size()
 	var belted := m.caged()
 	var twin_rider := m.kind == Machine.TWIN

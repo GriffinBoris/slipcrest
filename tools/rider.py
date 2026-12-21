@@ -1,333 +1,1315 @@
-"""Build the Slipcrest MX rider. Run Blender --background --factory-startup -P tools/rider.py."""
-import bpy
-from math import pi,sin,cos
+"""Tailor the Slipcrest rider in Blender, in the bike's attachment space.
+
+Run python3 tools/racing_kit.py for the masks, then run
+Blender --background --factory-startup -P tools/rider.py
+All lengths in metres. +Z ahead, +X to rider's left, +Y up.
+"""
+
+from math import pi, sin, cos, exp, copysign, sqrt
 from pathlib import Path
+
+import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-def occlusion(mesh):
-    # Per-part vertex occlusion. Keeping the limbs separate avoids baking a
-    # shadow from a reference pose onto moving joints or the steering hands.
-    tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],[face.vertices[:] for face in mesh.polygons])
-    attr=mesh.color_attributes.new(name='Occlusion',type='BYTE_COLOR',domain='POINT')
-    rays=[]
-    for i in range(24):
-        z=(i+.5)/24
-        r=(1-z*z)**.5
-        rays.append(Vector((r*cos(i*2.39996),r*sin(i*2.39996),z)))
-    for v in mesh.vertices:
-        q=Vector((0,0,1)).rotation_difference(v.normal)
-        score=0.
-        for d in rays:
-            hit=tree.ray_cast(v.co+v.normal*.001,q@d,.113)[3]
-            if hit is not None:score+=(1-hit/.113)*d.z
-        tint=max(.24,1-score/13.1)
-        attr.data[v.index].color=(tint,tint,tint,1)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-materials={}
-def mat(name,hexcode,rough=.58,metal=0):
-    m=bpy.data.materials.new(name)
-    m.use_nodes=True
-    bs=m.node_tree.nodes.get("Principled BSDF")
-    bs.inputs['Base Color'].default_value=tuple((int(hexcode[i:i+2],16)/255)**2.2 for i in [0,2,4])+(1,)
-    bs.inputs['Metallic'].default_value=metal
-    bs.inputs['Roughness'].default_value=rough
-    materials[name]=m
-for item in [('weave','202331'),('sole','11131a'),('mold','333741',.32),('team','ee4318',.49),('milk','eeebe2',.54),('shell','f6f3ec',.22),('carbon','10111b',.24),('stripe','ff4210',.22),('iridium','ffb032',.13,.87),('lemon','edff34'),('trim','7d8894',.24,.51)]:
-    mat(*item)
+TAU = 2 * pi
+ROOT = Path(__file__).resolve().parents[1]
+materials = {}
 
-def vec(p):
-    x,y,z=p
-    return (x,-z,y)
+
+def material(name, color, rough=0.58, metal=0):
+    m = bpy.data.materials.new(name)
+    if not m.use_nodes:
+        m.use_nodes = True
+    p = m.node_tree.nodes.get("Principled BSDF").inputs
+    p["Base Color"].default_value = tuple((int(color[i : i + 2], 16) / 255) ** 2.2 for i in [0, 2, 4]) + (
+        1,
+    )
+    p["Metallic"].default_value = metal
+    p["Roughness"].default_value = rough
+    materials[name] = m
+
+
+for entry in [
+    ("weave", "20232c"),
+    ("sole", "15161b", 0.81),
+    ("mold", "393b40", 0.47),
+    ("team", "ee4318"),
+    ("milk", "ebe6dd"),
+    ("shell", "ece9df", 0.28),
+    ("carbon", "10121b", 0.32),
+    ("stripe", "ff420f", 0.26),
+    ("iridium", "fc8d11", 0.086, 0.91),
+    ("amber", "ffbe37", 0.32),
+    ("trim", "939494", 0.33, 0.67),
+    ("kit", "272732", 0.81),
+    ("decal", "eeeeee", 0.26),
+    ("knit", "242126", 0.87),
+]:
+    material(*entry)
+
+
+def occlusion(mesh):
+    # Bake part-local occlusion only. Steering, wrist and knee motion retain
+    # their range without leaving stale shadows behind on neighbouring parts.
+    tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [f.vertices[:] for f in mesh.polygons])
+    attr = mesh.color_attributes.new(name="Occlusion", type="BYTE_COLOR", domain="POINT")
+    rays = []
+    for i in range(24):
+        z = (i + 0.5) / 24
+        r = sqrt(1 - z * z)
+        rays.append(Vector((r * cos(i * 2.39996), r * sin(i * 2.39996), z)))
+    for v in mesh.vertices:
+        q = Vector((0, 0, 1)).rotation_difference(v.normal)
+        score = 0.0
+        start = v.co + v.normal * 0.00046
+        for d in rays:
+            hit = tree.ray_cast(start, q @ d, 0.079)[3]
+            if hit is not None:
+                score += (1 - hit / 0.079) * d.z
+        tint = max(0.18, 1 - score / 12)
+        attr.data[v.index].color = (tint, tint, tint, 1)
+
+
 def begin():
-    global vs,fs,ids
-    vs=[];fs=[];ids=[]
-def face(f,colour):
-    fs.append(f);ids.append(colour)
+    global vs, fs, ids, seams
+    vs = []
+    fs = []
+    ids = []
+    seams = []
+
+
+def vertex(p):
+    x, y, z = p
+    vs.append((x, -z, y))
+
+
+def face(f, colour, uv=None):
+    fs.append(f)
+    ids.append(colour)
+    if uv:
+        seams.append((len(fs) - 1, uv))
+
+
 def end(name):
-    mesh=bpy.data.meshes.new(name)
-    mesh.from_pydata(vs,[],fs)
-    slots=list(dict.fromkeys(ids))
-    for m in slots:mesh.materials.append(materials[m])
-    for f,c in zip(mesh.polygons,ids):
-        f.material_index=slots.index(c)
-        f.use_smooth=len(f.vertices)<=4
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vs, [], fs)
+    slots = list(dict.fromkeys(ids))
+    for m in slots:
+        mesh.materials.append(materials[m])
+    for f, c in zip(mesh.polygons, ids):
+        f.material_index = slots.index(c)
+        f.use_smooth = len(f.vertices) <= 4
+    if seams:
+        uv = mesh.uv_layers.new(name="Cut")
+        for idx, points in seams:
+            for i, pt in zip(mesh.polygons[idx].loop_indices, points):
+                uv.data[i].uv = (pt[0] / 2048, 1 - pt[1] / 2048)
     mesh.update()
-    entity=bpy.data.objects.new(name,mesh)
+    entity = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(entity)
-    bpy.context.view_layer.objects.active=entity
+    bpy.context.view_layer.objects.active = entity
     entity.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.normals_make_consistent(inside=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.mode_set(mode="OBJECT")
     entity.select_set(False)
     mesh.update()
     occlusion(mesh)
+    print(name, len(vs), "verts", len(fs), "faces")
 
-def loft(profiles,col,at=(0,0,0),n=32,power=1,detail=None,warp=None,cloth=False):
-    origin=len(vs)
-    if cloth:
-        # Sample fabric folds along the arm and leg while retaining the original
-        # pattern boundaries and exact attachment rings on either end.
-        rings=[(0,profiles[0])]
-        for j in range(1,len(profiles)):
-            a,b=profiles[j-1:j+1]
-            count=max(2,round((b[0]-a[0])/.009))
-            for k in range(1,count+1):
-                rings.append((j,tuple(x+(y-x)*k/count for x,y in zip(a,b))))
-        profiles=[r for _,r in rings]
-    for j,row in enumerate(profiles):
-        y,rx,rz=row[:3]
+
+def ring(rows, n, colour, section, uv=None, cap="sole", phase=-pi * 0.5):
+    """Closed underarm seam, split UV loops. The surface normals stay shared."""
+    start = len(vs)
+    for j, row in enumerate(rows):
         for i in range(n):
-            a=i*2*pi/n
-            def shape(u):return abs(u)**power*(1 if u>0 else -1)
-            x=rx*shape(sin(a)); z=rz*shape(cos(a))+(row[3] if len(row)>3 else 0)
-            pos=(x,y,z)
-            if cloth:
-                grain=.037*sin(y*148+4*sin(a+.7))+.028*cos(y*92-3*a)+.021*sin(y*243+2*a)
-                grain*=.58+.39*cos(2*a+1)
-                pos=(x*(1+grain),y+.007*sin(3*a+9*y),z*(1+grain))
-            if warp:pos=warp(j,a,x,y,z)
-            vs.append(vec(tuple(b+c for b,c in zip(at,pos))))
+            vertex(section(row, phase + i * TAU / n))
             if j:
-                k=origin+j*n+i; l=origin+j*n+(i+1)%n
-                tag=rings[j][0] if cloth else j
-                colour=detail(tag,i,n,col) if detail else (col if type(col)==str else col[tag-1])
-                face((k,l,l-n,k-n),colour)
-    face(tuple(origin+i for i in range(n)),ids[-1])
-    face(tuple(origin+n*(len(profiles)-1)+i for i in reversed(range(n))),ids[-1])
-def oval(p,r,col,segments=24):
-    rows=[(r[1]*sin(i*pi/14),r[0]*cos(i*pi/14),r[2]*cos(i*pi/14)) for i in range(-6,7)]
-    loft(rows,col,p,segments)
-def pad(p,size,c,power=.34):
-    rx,ry,rz=[v*.5 for v in size]
-    loft([(ry*y,rx*k,rz*k) for y,k in [(-1,.83),(-.82,.96),(-.58,1),(.58,1),(.82,.96),(1,.83)]],c,p,16,power)
-def stripe(y,rx,rz,thick,c,off=0):
-    loft([(y-thick/2,rx,rz,off),(y+thick/2,rx,rz,off)],c)
-def bolt(x,y,z):
-    oval((x,y,z),(.009,.009,.009),'trim',12)
+                a = start + j * n + i
+                b = start + j * n + (i + 1) % n
+                c = colour if isinstance(colour, str) else colour[j - 1]
+                boundary = None
+                if uv:
+                    boundary = (
+                        uv(row, i / n),
+                        uv(row, (i + 1) / n),
+                        uv(rows[j - 1], (i + 1) / n),
+                        uv(rows[j - 1], i / n),
+                    )
+                face((a, b, b - n, a - n), c, boundary)
+    face(tuple(start + i for i in range(n)), cap)
+    face(tuple(start + n * (len(rows) - 1) + i for i in reversed(range(n))), cap)
 
-# Low-profile extruded seams, rubber ribs and edge mouldings. Follow the
-# panel in rider space (+Z is forward) and close the ends on each strip.
-def welt(points,wide,depth,c):
-    a=Vector(wide)*.5
-    b=Vector(depth)*.5
-    for j,pt in enumerate(points):
-        i=len(vs)
-        for edge in (-a-b,a-b,a+b,-a+b):
-            vs.append(vec(Vector(pt)+edge))
-        if j:
-            for k in range(4):
-                m=i+(k+1)%4
-                face((i+k,m,m-4,i+k-4),c)
-        else:face((i,i+1,i+2,i+3),c)
-    face((i+3,i+2,i+1,i),c)
 
-# The spine rotates from the hip. Tailoring uses asymmetrically folded fabric at the waist.
-begin()
-loft([(-.091,.104,.086),(-.042,.165,.118),(.013,.171,.125),(.092,.149,.108),(.112,.147,.115),(.139,.144,.107),(.166,.155,.123),(.182,.143,.109),(.197,.151,.118),(.225,.15,.117),(.302,.17,.135),(.379,.189,.135),(.436,.212,.122),(.475,.203,.11),(.51,.147,.095),(.534,.092,.08)],
-    'team',detail=lambda j,i,n,c:'weave' if j<5 or (8<=j<14 and min(abs(i-n//4),abs(i-3*n//4))<3) else 'milk' if j in [6,13] else c,
-    warp=lambda j,a,x,y,z:(x,y+.013*sin(a*3+j*.34),z+.004*sin(6*a+j*3)))
-stripe(.066,.161,.124,.038,'sole')
-pad((0,.065,-.125),(.126,.029,.013),'mold')
-oval((0,.509,0),(.084,.118,.085),'weave')
-stripe(.518,.102,.102,.038,'carbon')
-# Moulded back protector and ribbing.
-loft([(.142,.072,.014),(.181,.116,.023),(.385,.137,.026),(.432,.16,.024),(.466,.141,.018),(.489,.073,.016)],'weave',(0,0,-.12),24,.46)
-for i in range(5):
-    pad((0,.19+.017*i,-.146),(.168+i*.008,.011,.013),'mold')
-for side in [-1,1]:
-    for y in [.311,.345,.379,.413]:
-        pad((.114*side,y,-.142),(.018,.021,.009),'team')
-    pad((side*.158,.427,.007),(.054,.145,.227),'mold')
-    pad((side*.159,.443,-.104),(.042,.074,.017),'milk')
-    pad((side*.157,.425,-.116),(.046,.011,.009),'team')
-# Race number 17 at the back
-for x,y,w,h in [(-.042,.356,.024,.135),(-.059,.407,.022,.022),(.038,.411,.079,.024),(.066,.385,.022,.032)]:
-    pad((-x,y,-.151),(w,h,.01),'milk')
-for i in range(9):
-    pad((-.064+i*.0045,.376-i*.01,-.151),(.024,.015,.01),'milk')
-pad((0,.447,-.149),(.14,.009,.007),'lemon')
-# Segmented front stone guard, perforations, webbing and team insignia.
-loft([(.179,.09,.013),(.216,.115,.023),(.357,.144,.032),(.41,.158,.026),(.449,.145,.019),(.463,.072,.013)],'carbon',(0,0,.12),28,.56)
-for s in [-1,1]:
-    pad((s*.114,.433,.122),(.043,.096,.031),'mold')
-    pad((s*.114,.459,.134),(.046,.023,.013),'team')
-    bolt(s*.115,.411,.143)
-    for i in range(5):
-        pad((s*(.078+i*.005),.224+i*.022,.145),(.026,.011,.01),'team')
-    for i in range(3):
-        pad((.077*s,.373-.019*i,.151),(.032,.009,.009),'mold')
-for i in range(4):
-    pad((0,.213+i*.024,.146),(.104+i*.009,.013,.012),'mold')
-for x in [-.036,0,.036]:
-    loft([(.334,.012,.004,-.018),(.386,.012,.004,.018)],'milk',(x,0,.158),12,.35,
-        warp=lambda j,a,x,y,z:(x+z-(.018 if j else -.018)+(.017 if j else -.017),y,z-(.018 if j else -.018)))
-pad((0,.321,.155),(.153,.008,.008),'lemon')
-# Lumbar brace, buckles, contrasting bound edges and flexible back plates.
-for s in (-1,1):
-    welt([(s*x,y,z) for x,y,z in [
-        (.065,.47,-.142),(.133,.43,-.141),(.132,.39,-.139),
-        (.123,.31,-.138),(.108,.21,-.138),(.07,.155,-.132)]],
-        (.009,0,0),(0,0,.011),'mold')
-    pad((s*.101,.454,-.134),(.041,.029,.017),'sole')
-    pad((s*.101,.454,-.145),(.029,.019,.008),'trim')
-    pad((s*.101,.454,-.15),(.017,.009,.006),'carbon')
-    welt([(s*.047,.064,-.124),(s*.101,.061,-.1),(s*.148,.064,-.059)],
-        (0,.029,0),(0,0,.008),'mold')
-    for j in range(4):
-        # Shingled vent covers on the front of the chest armour.
-        welt([(s*.057,.25+.021*j,.152),(s*.098,.257+.021*j,.145)],
-            (0,.007,0),(0,0,.009),'mold')
-    for j in range(3):
-        welt([(s*.114,.295+j*.033,-.13),(s*.127,.305+j*.033,-.126)],
-            (0,.012,0),(0,0,.014),'carbon')
-for j in range(4):
-    welt([(-.073,.184+j*.017,-.154),(-.021,.177+j*.017,-.156),
-           (.021,.177+j*.017,-.156),(.073,.184+j*.017,-.154)],
-           (0,.005,0),(0,0,.006),'carbon')
-end('Jacket')
+def sh(u, p):
+    return copysign(abs(u) ** p, u)
 
-begin()
-# Offset dome, rim, peak, rear vents, goggle strap, floating lens and jaw guard.
-loft([(-.127,.085,.102),(-.11,.117,.136),(-.073,.136,.154),(-.01,.145,.164),(.053,.14,.164),(.098,.126,.148),(.133,.101,.128),(.155,.058,.076),(.161,.029,.038)],
-    'shell',n=48,detail=lambda j,i,n,c:'carbon' if j==1 or (16<i<31 and j==3) else 'stripe' if j in [5,6] or min(abs(i-18),abs(i-29))<2 else c)
-stripe(.002,.148,.167,.051,'carbon')
-stripe(.014,.149,.168,.009,'stripe')
-pad((0,-.002,-.166),(.104,.041,.012),'shell')
-pad((0,.0,-.174),(.067,.02,.005),'carbon')
-for s in [-1,1]:
-    oval((.139*s,-.04,.037),(.008,.028,.034),'weave')
-    bolt(s*.149,-.035,.038)
-    for j in range(3):
-        pad((s*(.042+.018*j),.058,-.155+.008*j),(.011,.022,.009),'carbon')
-loft([(-.088,.118,.037,.136),(-.062,.112,.047,.154),(-.013,.11,.036,.139),(.04,.109,.041,.126),(.059,.098,.032,.121)],'carbon')
-loft([(-.034,.108,.031,.127),(-.021,.126,.04,.135),(.037,.124,.044,.133),(.059,.106,.035,.122)],'stripe')
-loft([(-.025,.094,.033,.144),(-.012,.116,.045,.14),(.034,.111,.045,.14),(.047,.089,.036,.144)],'iridium')
-loft([(-.132,.078,.092,.122),(-.11,.112,.142,.083),(-.075,.126,.116,.096),(-.06,.106,.089,.111)],['carbon','shell','stripe'],power=.72)
-pad((0,-.098,.223),(.078,.053,.015),'mold')
-for i in range(3):pad((0,-.108+i*.013,.229),(.047,.006,.006),'sole')
-loft([(.066,.133,.142,.096),(.076,.139,.151,.097),(.085,.134,.148,.096)],['carbon','shell'],power=.60,warp=lambda j,a,x,y,z:(x,y+.13*z+.019*cos(2*a),z))
-pad((0,.151,-.038),(.084,.014,.1),'carbon')
-for s in [-1,1]:
-    # Flush vent ribs, goggle strap buckle, filter and visor fastener.
-    pad((s*.148,.003,-.011),(.013,.046,.072),'carbon')
-    for j in range(3):
-        pad((s*.155,.002,.008-j*.021),(.005,.029,.009),'milk')
-        pad((s*.126,-.092,.117+j*.014),(.012,.029,.007),'weave')
-    bolt(s*.132,.073,.091)
+
+def lerp(a, b, x):
+    return a + (b - a) * x
+
+
+def bell(t):
+    return exp(-t * t)
+
+
+def limit(k):
+    return max(0.0, min(1.0, k))
+
+
+def loft(rows, c, at=(0, 0, 0), n=32, p=1, warp=None, phase=-pi * 0.5):
+    def sample(row, a):
+        y, rx, rz = row[:3]
+        x = rx * sh(sin(a), p)
+        z = rz * sh(cos(a), p) + (row[3] if len(row) > 3 else 0)
+        pos = warp(x, y, z, a) if warp else (x, y, z)
+        return tuple(b + c for b, c in zip(at, pos))
+
+    ring(rows, n, c, sample, cap=c if isinstance(c, str) else c[-1], phase=phase)
+
+
+def oval(p, r, col, n=16):
+    loft(
+        [(r[1] * sin(i * pi / 10), r[0] * cos(i * pi / 10), r[2] * cos(i * pi / 10)) for i in range(-4, 5)],
+        col,
+        p,
+        n,
+    )
+
+
+def pad(p, size, c, power=0.36):
+    rx, ry, rz = [v * 0.5 for v in size]
+    loft(
+        [
+            (ry * y, rx * k, rz * k)
+            for y, k in [(-1, 0.83), (-0.82, 0.96), (-0.58, 1), (0.58, 1), (0.82, 0.96), (1, 0.83)]
+        ],
+        c,
+        p,
+        12,
+        power,
+    )
+
+
+def hose(points, r, c, n=8, normal=None, p=1.0):
+    # Project the previous tangent frame onto the next segment to avoid a
+    # jump as a finger curls back under the grip or a trim strip turns.
+    pts = list(map(Vector, points))
+    lat = Vector(normal) if normal else None
+    frames = []
+    for i, v in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        lat = (lat - lat.dot(d) * d).normalized() if lat else d.orthogonal().normalized()
+        scale = r[i] if isinstance(r, list) else r
+        width, depth = scale if isinstance(scale, tuple) else (scale, scale)
+        frames.append((v, lat * width, d.cross(lat) * depth))
+    ring(frames, n, c, lambda f, a: f[0] + f[1] * sh(cos(a), p) + f[2] * sh(sin(a), p), cap=c)
+
+
+def bolt(x, y, z):
+    s = copysign(1, x)
+    hose([(x, y, z), (x + s * 0.003, y, z)], 0.008, "trim", 12)
+    hose([(x + s * 0.003, y, z), (x + s * 0.004, y, z)], 0.003, "carbon", 6)
+
+
+def smooth(rows, step):
+    # Cubic anatomical sections, with centred finite differences at each measurement.
+    result = [rows[0]]
+    for i in range(len(rows) - 1):
+        a, b = rows[i : i + 2]
+        previous = rows[max(0, i - 1)]
+        r = rows[min(i + 2, len(rows) - 1)]
+        h = b[0] - a[0]
+        count = max(1, round(h / step))
+        for j in range(1, count + 1):
+            t = j / count
+            row = [lerp(a[0], b[0], t)]
+            for k in range(1, len(a)):
+                m = h * (b[k] - previous[k]) / (b[0] - previous[0])
+                n = h * (r[k] - a[k]) / (r[0] - a[0])
+                row.append(lerp(a[k], b[k], t * t * (3 - 2 * t)) + t * (1 - t) * (m * (1 - t) - n * t))
+            result.append(row)
+    return result
+
+
+def crease(z):
+    """A raised roll, its compressed trough, then a smaller trailing ridge."""
+    return bell(z) - 0.55 * bell((z - 1.26) * 1.33) + 0.18 * bell((z - 2.5) * 1.9)
+
+
+def jersey(row, a):
+    y, rx, rz, center = row
+    c = cos(a)
+    s = sin(a)
+    # Protective vest under a loose race jersey. Slightly squared top section,
+    # lumbar hollow, deltoid clearance, spine channel and trapezius slope.
+    back = limit(-c * 4)
+    high = limit((y - 0.17) * 7)
+    arch = 0.014 * back * bell(s * 5.2) * bell((y - 0.394) * 9)
+    x = rx * sh(s, 0.9)
+    z = center + rz * sh(c, 0.86) + arch
+    yoke = bell((y - 0.412) / 0.135) * abs(s)
+    fold = 0.012 * crease((y - 0.151 - 0.041 * sin(a - 0.4) - 0.023 * sin(2 * a)) / 0.018)
+    fold += 0.012 * crease((y - 0.098 + 0.028 * cos(2 * a) - 0.007 * sin(4 * a)) / 0.013)
+    fold += 0.009 * crease((y - 0.219 + 0.054 * sin(a * 1.0 + 1.1)) / 0.017) * (0.75 + 0.25 * sin(a * 3))
+    fold += 0.006 * crease((y - 0.307 + 0.106 * sin(a + 0.27)) / 0.019) * (0.64 + 0.36 * cos(4 * a - 0.1))
+    fold += 0.011 * crease((y - 0.366 + 0.16 * c - 0.037 * s) / 0.019) * yoke
+    fold += 0.008 * crease((y - 0.433 + 0.135 * c) / 0.015) * yoke
+    fold += 0.005 * crease((y - 0.372 - 0.10 * sin(a - 0.34)) / 0.023) * (0.45 + 0.55 * abs(s))
+    fold += 0.004 * crease((y - 0.406 + 0.12 * sin(a + 0.74)) / 0.014) * (0.5 + 0.5 * abs(s))
+    fold += 0.004 * (sin(a * 15 + y * 16) + 0.55 * sin(29 * a - y * 28)) * (0.34 + 0.66 * abs(s))
+    fold *= limit((y - 0.062) * 45) * limit((0.538 - y) * 29)
+    # Draw tighter diagonally toward the neck.
+    seam = 0.0037 * bell((abs(x) + y * 0.94 - 0.587) / 0.007) * high
+    return (x + (fold + seam) * s, y - 0.015 * s * s + (0.006 * cos(3 * a + y * 10)), z + (fold + seam) * c)
+
+
+def torso():
+    begin()
+    # Hip seam at neutral seat, waist rising into a flexible kidney belt.
+    loft(
+        [
+            (-0.094, 0.108, 0.097, -0.012),
+            (-0.064, 0.144, 0.116, -0.014),
+            (-0.025, 0.165, 0.126, -0.015),
+            (0.025, 0.166, 0.121, -0.017),
+            (0.071, 0.153, 0.112, -0.019),
+            (0.092, 0.149, 0.11, -0.018),
+        ],
+        "weave",
+        n=44,
+        p=0.88,
+    )
+    loft(
+        [
+            (0.029, 0.163, 0.125, -0.015),
+            (0.036, 0.168, 0.13, -0.014),
+            (0.077, 0.162, 0.125, -0.017),
+            (0.081, 0.159, 0.121, -0.017),
+        ],
+        ["mold", "knit", "carbon"],
+        n=48,
+        p=0.9,
+    )
     for i in range(4):
-        pad((s*(.025+.014*i),.136-.005*i,.083),(.007,.011,.061),'carbon')
-# Peak underside and trim. The swept cheek bars connect the chin guard
-# to its pivots rather than floating a separate mask below the goggles.
-loft([(.061,.133,.143,.096),(.067,.134,.144,.096)],'carbon',power=.6,
-    warp=lambda j,a,x,y,z:(x,y+.13*z+.019*cos(2*a),z))
-for s in (-1,1):
-    welt([(s*x,y,z) for x,y,z in [
-        (.129,-.07,-.044),(.141,-.055,.029),(.132,-.077,.11),
-        (.113,-.081,.165),(.043,-.089,.217)]],
-        (.012,0,.006),(0,.036,0),'carbon')
-    welt([(s*x,y,z) for x,y,z in [
-        (.138,-.062,.025),(.136,-.083,.11),(.115,-.09,.165),(.046,-.10,.219)]],
-        (.012,0,.005),(0,.012,0),'stripe')
-    welt([(s*x,y,z) for x,y,z in [
-        (.133,.075,-.035),(.14,.073,.055),(.119,.083,.182),(.081,.087,.224)]],
-        (.009,0,.005),(0,.012,0),'stripe')
-    oval((s*.142,.067,.051),(.006,.015,.015),'carbon',12)
-    oval((s*.148,.067,.051),(.005,.01,.01),'trim',12)
-    # Exhaust vents above the goggle strap, with tapered outlet lips.
-    welt([(s*.018,.103,-.138),(s*.055,.099,-.126),(s*.097,.083,-.096)],
-        (0,.026,0),(0,0,.028),'carbon')
-    for j in range(2):
-        welt([(s*.018,.10+j*.009,-.15),(s*.055,.096+j*.009,-.138),
-              (s*.097,.08+j*.009,-.108)],(0,.004,0),(0,0,.008),'mold')
-    welt([(s*.081,.114,-.053),(s*.078,.139,.003),(s*.072,.13,.081)],
-        (.02,0,0),(0,.011,0),'stripe')
-    pad((s*.023,.0,-.181),(.006,.028,.008),'trim')
-    for j in range(3):
-        welt([(s*(.035+j*.019),-.054,-.151),
-              (s*(.054+j*.019),-.047,-.146+j*.009)],(0,.01,0),(0,0,.009),'carbon')
-    # Tear-off stud and reflective piping.
-    oval((s*.097,.006,.17),(.004,.005,.005),'trim',10)
-    welt([(s*.148,.026,-.026),(s*.122,.026,-.093),(s*.07,.026,-.148),
-          (s*.029,.026,-.165)],(0,.006,0),(0,0,.009),'shell')
-end('Helmet')
+        y = 0.039 + i * 0.011
+        hose(
+            [(x, y, -0.146 + 0.019 * abs(x / 0.121) ** 2) for x in (-0.107, -0.063, 0, 0.063, 0.107)],
+            (0.004, 0.003),
+            "mold",
+            6,
+            (0, 1, 0),
+        )
+    for s in (-1, 1):
+        pad((s * 0.064, 0.061, -0.146), (0.023, 0.051, 0.009), "carbon")
 
-for s,suffix in [(1,'L'),(-1,'R')]:
+        # Stretch panels, piped seams and abrasion reinforcement at the seat.
+        def track(y):
+            return [
+                (s * x, y + dy, z)
+                for x, dy, z in (
+                    (0.005, 0, -0.141),
+                    (0.061, 0.005, -0.137),
+                    (0.096, 0.011, -0.122),
+                    (0.128, 0.021, -0.098),
+                    (0.158, 0.024, -0.053),
+                )
+            ]
+
+        for j in range(6):
+            y = 0.017 - 0.009 * j
+            hose(track(y), (0.003, 0.003), "knit", 6, (0, 1, 0))
+        hose(track(0.025), (0.0026, 0.002), "mold", 8, (0, 1, 0))
+        hose(track(-0.034), (0.002, 0.002), "team", 8, (0, 1, 0))
+        hose(
+            [
+                (s * x, y, z)
+                for x, y, z in (
+                    (0.058, -0.066, -0.122),
+                    (0.094, -0.032, -0.125),
+                    (0.116, 0.004, -0.11),
+                    (0.148, 0.044, -0.071),
+                )
+            ],
+            (0.002, 0.002),
+            "mold",
+            6,
+        )
+        pad((s * 0.068, 0.059, -0.152), (0.015, 0.019, 0.006), "stripe")
+        pad((s * 0.068, 0.059, -0.156), (0.014, 0.009, 0.002), "carbon")
+    pad((0, 0.056, 0.118), (0.084, 0.046, 0.012), "mold")
+    pad((0, 0.056, 0.126), (0.051, 0.026, 0.006), "carbon")
+    rows = smooth(
+        [
+            (0.058, 0.146, 0.116, -0.018),
+            (0.084, 0.159, 0.12, -0.019),
+            (0.144, 0.161, 0.119, -0.025),
+            (0.196, 0.154, 0.119, -0.025),
+            (0.246, 0.153, 0.12, -0.025),
+            (0.31, 0.173, 0.128, -0.017),
+            (0.389, 0.189, 0.133, -0.008),
+            (0.451, 0.199, 0.121, -0.001),
+            (0.474, 0.198, 0.111, 0.000),
+            (0.502, 0.171, 0.092, 0.002),
+            (0.533, 0.096, 0.074, 0.012),
+            (0.539, 0.083, 0.066, 0.016),
+        ],
+        0.0061,
+    )
+    ring(rows, 80, "kit", jersey, lambda r, u: (7 + u * 2034, 14 + (0.539 - r[0]) * 812 / 0.481))
+    # Deep padded collar, diagonal binding and balaclava under the helmet.
+    loft(
+        [
+            (0.455, 0.071, 0.069, 0.023),
+            (0.522, 0.072, 0.069, 0.018),
+            (0.556, 0.069, 0.073, 0.009),
+            (0.617, 0.063, 0.067, -0.021),
+            (0.664, 0.052, 0.056, -0.034),
+        ],
+        "knit",
+        warp=lambda x, y, z, a: (x + 0.002 * sin(a * 9 + y * 79), y, z + 0.003 * sin(y * 193 + a * 4)),
+    )
+    loft(
+        [
+            (0.495, 0.113, 0.112),
+            (0.51, 0.114, 0.105),
+            (0.526, 0.103, 0.099),
+            (0.533, 0.091, 0.09),
+            (0.538, 0.078, 0.079),
+        ],
+        ["carbon", "knit", "team", "knit"],
+        n=56,
+        warp=lambda x, y, z, a: (x, y - 0.018 * max(0, cos(a)) - 0.014 * sin(a) ** 2, z + 0.009),
+    )
+    end("Jacket")
+
+
+def garment(rows, n, side, piece, phase):
+    # Broad travelling folds with shorter, denser ones towards each flexion
+    # point. The rear elbow cup is attached to the forearm, not the biceps.
+    rows = smooth(rows, 0.0058)
+    left, width = [(4, 712), (728, 621), (1364, 677)][piece]
+    floor = rows[0][0]
+    height = rows[-1][0] - floor
+
+    def point(r, a):
+        y, rx, rz, zoff = r
+        s = sin(a)
+        c = cos(a)
+        t = (y - floor) / height
+        f = 0.55 + 0.23 * cos(a * 2 - 0.4) + 0.16 * sin(a * 5 + y * 15)
+        if piece == 0:
+            # Bicep, tricep and deltoid.
+            zoff += 0.008 * bell((y + 0.14) * 19) * max(0, c)
+            rx += 0.004 * bell((y + 0.07) * 14) * side * s
+            fold = 0.01 * crease((y + 0.26 + 0.044 * c + 0.017 * s) / 0.013)
+            fold += 0.008 * crease((y + 0.221 + 0.043 * s - 0.017 * c) / 0.012)
+            fold += 0.009 * crease((y + 0.157 + 0.048 * sin(a + 0.32)) / 0.015)
+            fold += 0.01 * crease((y + 0.088 + 0.049 * sin(a - 0.83)) / 0.016)
+            fold += 0.007 * crease((y + 0.014 - 0.047 * s) / 0.017)
+        elif piece == 1:
+            rx += 0.005 * bell((y + 0.087) * 16) * side * s
+            fold = 0.009 * crease((y + 0.18 + 0.025 * s) / 0.013)
+            fold += 0.007 * crease((y + 0.139 - 0.035 * c) / 0.013)
+            fold += 0.009 * crease((y + 0.073 + 0.04 * c + 0.012 * s) / 0.013)
+            fold += 0.006 * crease((y + 0.029 - 0.024 * s) / 0.012)
+        else:
+            zoff += 0.011 * bell((y + 0.181) * 12) * c
+            rx += 0.009 * bell((y + 0.213) * 9) * side * s
+            fold = 0.011 * crease((y + 0.318 + 0.038 * s) / 0.013)
+            fold += 0.009 * crease((y + 0.287 - 0.047 * c) / 0.016)
+            fold += 0.006 * crease((y + 0.187 + 0.064 * c) / 0.015)
+            fold += 0.01 * crease((y + 0.09 - 0.059 * s) / 0.018)
+            fold += 0.009 * crease((y + 0.058 + 0.032 * c) / 0.013)
+        fold = (
+            (1.28 * fold * f + 0.002 * sin(a * 9 + y * 17) + 0.0013 * sin(a * 14 - y * 37))
+            * limit(t * 15)
+            * limit((1 - t) * 10)
+        )
+        # Double needle seam over the inside of the sleeve and knee.
+        fold += 0.0022 * bell((s * side + 0.79) * 29)
+        return (s * (rx + fold), y + 0.0035 * sin(3 * a + y * 17), zoff + c * (rz + fold))
+
+    ring(
+        rows,
+        n,
+        "kit",
+        point,
+        lambda r, u: (left + u * width, 1541 + 494 * (1 - (r[0] - floor) / height)),
+        phase=phase - pi,
+    )
+
+
+def limb(side, suffix):
     begin()
-    loft([(-.34,.05,.054),(-.307,.061,.056),(-.277,.059,.061),(-.241,.073,.07),(-.228,.069,.066),(-.182,.081,.076),(-.130,.082,.081),(-.064,.091,.09),(-.025,.094,.094),(.025,.089,.086),(.064,.063,.056),(.074,.024,.031)],
-        ['weave','milk','team','team','weave','team','team','milk','weave','team','team'],cloth=True)
-    oval((s*.061,-.046,0),(.047,.104,.091),'mold')
-    pad((s*.101,-.044,.0),(.018,.095,.061),'team')
-    for j in range(3):
-        welt([(s*.11,-.072+.021*j,-.025),(s*.117,-.072+.021*j,.01),
-            (s*.108,-.065+.021*j,.045)],(.006,0,0),(0,.008,0),'mold')
-    end('Sleeve'+suffix)
+    garment(
+        [
+            (-0.335, 0.042, 0.045, 0),
+            (-0.307, 0.059, 0.061, 0),
+            (-0.264, 0.063, 0.061, -0.005),
+            (-0.2, 0.066, 0.068, -0.002),
+            (-0.128, 0.071, 0.076, 0.002),
+            (-0.081, 0.077, 0.083, 0.003),
+            (-0.037, 0.081, 0.083, 0.003),
+            (0.012, 0.081, 0.082, 0),
+            (0.044, 0.069, 0.066, 0),
+            (0.066, 0.048, 0.046, 0),
+            (0.077, 0.018, 0.016, 0),
+        ],
+        44,
+        side,
+        0,
+        side * pi / 2,
+    )
+    end("Sleeve" + suffix)
     begin()
-    loft([(-.27,.037,.042),(-.248,.044,.048),(-.214,.048,.048),(-.192,.052,.054),(-.166,.054,.057),(-.097,.063,.066),(-.079,.069,.065),(-.034,.065,.067),(.008,.066,.063),(.042,.045,.041)],
-        ['sole','team','milk','milk','team','weave','mold','mold','weave'],cloth=True)
-    oval((0,-.027,-.039),(.067,.093,.052),'mold')
-    for j in range(3):pad((0,-.078+j*.018,-.080),(.074,.008,.015),'sole')
-    end('GloveSleeve'+suffix)
-    begin()
-    oval((0,0,0),(.059,.051,.059),'sole')
-    for j in range(4):
-        pad(((j-1.5)*.023,.008,.031),(.021,.059,.056),'team')
-        oval(((j-1.5)*.023,.036,.022),(.011,.012,.018),'milk',12)
-    for j in range(4):
-        welt([((j-1.5)*.023,-.018,.055),((j-1.5)*.023,.012,.061),
-              ((j-1.5)*.023,.034,.045)],(.015,0,0),(0,0,.006),'sole')
-    oval((-s*.045,.002,-.02),(.019,.032,.047),'team',12)
-    end('Grip'+suffix)
-    begin()
-    loft([(-.43,.061,.067),(-.389,.074,.081),(-.354,.076,.083),(-.339,.08,.078),(-.313,.081,.084),(-.289,.083,.09),(-.2,.086,.102),(-.076,.095,.114),(.006,.092,.111),(.058,.068,.08)],
-        'weave',detail=lambda j,i,n,c:'team' if j in [4,5] or (j in [6,7] and abs(i-(8 if s>0 else 24))<4) else 'milk' if j==3 else c,cloth=True)
-    oval((s*.036,-.377,.046),(.079,.112,.066),'carbon')
-    pad((.058*s,-.379,.102),(.074,.105,.026),'mold')
-    for j in range(3):
-        welt([(s*.099,-.42+j*.03,.06),(s*.119,-.417+j*.03,.02)],
-             (.011,0,0),(0,.014,0),'mold')
-    end('Pants'+suffix)
-    begin()
-    loft([(-.406,.049,.052),(-.37,.055,.054),(-.33,.059,.065),(-.27,.062,.074),(-.18,.079,.089),(-.14,.079,.087),(-.09,.079,.091),(-.071,.081,.09),(-.019,.074,.071),(.031,.06,.067)],
-         ['sole','mold','shell','milk','weave','shell','team','mold','weave'])
-    for j in range(3):
-        y=-.145-.069*j
-        stripe(y,.083-j*.008,.095-j*.007,.024,'carbon')
-        pad((s*(.079-.007*j),y,.035),(.018,.031,.059),'trim')
-    pad((0,-.19,.076),(.094,.196,.039),'shell')
+    garment(
+        [
+            (-0.249, 0.033, 0.038, 0),
+            (-0.227, 0.04, 0.042, 0),
+            (-0.168, 0.047, 0.05, 0.001),
+            (-0.107, 0.056, 0.06, 0.002),
+            (-0.063, 0.059, 0.061, 0.003),
+            (-0.025, 0.061, 0.06, 0),
+            (0.016, 0.057, 0.056, 0),
+            (0.045, 0.041, 0.039, 0),
+            (0.056, 0.012, 0.011, 0),
+        ],
+        40,
+        side,
+        1,
+        pi,
+    )
+    # Sewn elbow reinforcement. A low-profile flex panel curls over the joint.
+    loft(
+        [
+            (-0.119, 0.011, 0.005, 0.005),
+            (-0.089, 0.037, 0.013, 0.002),
+            (-0.023, 0.055, 0.022, 0),
+            (0.008, 0.053, 0.021, 0.004),
+            (0.032, 0.036, 0.015, 0.013),
+            (0.043, 0.014, 0.008, 0.022),
+        ],
+        "knit",
+        (0, 0, -0.046),
+        28,
+        0.88,
+    )
     for i in range(3):
-        pad((s*(.084-.007*i),-.144-.069*i,.044),(.012,.013,.035),'carbon')
-        pad((s*(.074-.007*i),-.127-.069*i,-.027),(.014,.012,.064),'team')
-    oval((.064*s,-.292,.003),(.017,.037,.038),'mold',16)
-    bolt(s*.081,-.292,.003)
-    for j in range(3):
-        y=-.145-.069*j
-        x=(.091-.007*j)*s
-        welt([(x,y+.01,.043),(x,y,.014),(x,y-.002,-.027)],
-            (.012,0,0),(0,.013,0),'trim')
-        pad((x,y,-.018),(.014,.024,.016),'mold')
-        for k in range(3):
-            welt([(x,y-.004,-.05-.01*k),(x,y+.009,-.05-.01*k)],
-                (.006,0,0),(0,0,.004),'carbon')
-    for j in range(4):
-        welt([(-.034,-.262-j*.021,-.057),(0,-.264-j*.021,-.069),
-              (.034,-.262-j*.021,-.057)],(0,.009,0),(0,0,.012),'mold')
-    end('Boot'+suffix)
+        y = -0.019 - i * 0.018
+        hose(
+            [
+                (-0.034, y + 0.009, -0.062 + i * 0.001),
+                (0, y, -0.069 + i * 0.002),
+                (0.034, y + 0.009, -0.062 + i * 0.001),
+            ],
+            (0.003, 0.002),
+            "mold",
+        )
+    loft(
+        [(-0.259, 0.036, 0.036), (-0.249, 0.041, 0.039), (-0.217, 0.044, 0.047), (-0.212, 0.044, 0.046)],
+        ["sole", "knit", "team"],
+    )
+    end("GloveSleeve" + suffix)
+    hand(side, suffix)
     begin()
-    loft([(-.069,.062,.143,.055),(-.06,.066,.151,.055),(-.033,.067,.151,.055),(-.016,.064,.146,.055),(.025,.065,.12,.031),(.066,.057,.069,.006)],['sole','sole','milk','shell','mold'],power=.68)
-    pad((0,-.02,.188),(.107,.043,.041),'mold')
-    # Rubber tread runs around the arch so peg height stays unchanged.
-    for j in range(10):
-        if j in (3,4): continue
-        z=-.064+j*.027
-        width=.06 if 1<=j<=8 else .045
-        welt([(-width,-.069,z),(0,-.07,z+.012),(width,-.069,z)],
-            (0,0,.016),(0,.013,0),'sole')
-    welt([(-.046,-.044,.192),(-.03,-.047,.204),(.03,-.047,.204),
-          (.046,-.044,.192)],(0,.018,0),(0,0,.01),'trim')
-    end('Sole'+suffix)
+    garment(
+        [
+            (-0.438, 0.043, 0.043, 0),
+            (-0.402, 0.066, 0.066, 0.002),
+            (-0.35, 0.075, 0.076, 0.004),
+            (-0.314, 0.073, 0.077, 0.003),
+            (-0.213, 0.082, 0.088, 0.001),
+            (-0.108, 0.092, 0.101, -0.005),
+            (-0.043, 0.095, 0.118, -0.009),
+            (0.019, 0.083, 0.109, -0.004),
+            (0.067, 0.054, 0.064, 0.003),
+        ],
+        44,
+        side,
+        2,
+        side * pi / 2,
+    )
+    loft(
+        [
+            (-0.454, 0.034, 0.026, 0.001),
+            (-0.418, 0.063, 0.051, 0.012),
+            (-0.382, 0.07, 0.055, 0.016),
+            (-0.351, 0.068, 0.05, 0.011),
+            (-0.317, 0.054, 0.036, 0),
+            (-0.299, 0.032, 0.015, -0.01),
+        ],
+        "knit",
+        (side * 0.018, 0, 0.026),
+        28,
+        0.77,
+    )
+    for i in range(7):
+        y = -0.348 + i * 0.008
+        hose([(-0.045, y, 0.069), (0, y - 0.003, 0.087), (0.045, y, 0.07)], (0.0035, 0.004), "mold", 6)
+    oval((side * 0.05, -0.39, 0.013), (0.033, 0.069, 0.057), "knit")
+    for i in range(4):
+        z = -0.033 + i * 0.023
+        hose(
+            [
+                (side * 0.059, -0.365, z + 0.016),
+                (side * 0.074, -0.379, z + 0.021),
+                (side * 0.079, -0.39, z + 0.028),
+                (side * 0.054, -0.416, z + 0.05),
+            ],
+            (0.005, 0.003),
+            "mold",
+            6,
+            (0, 0, 1),
+        )
+    end("Pants" + suffix)
+    boot(side, suffix)
 
-target=Path(__file__).resolve().parents[1]/'assets/rides/pilot.glb'
-bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_yup=True,export_animations=False,export_vertex_color='ACTIVE')
+
+def hand(s, suffix):
+    # The grip pivot is the centre of the rubber grip. Curl each finger back
+    # underneath instead of terminating the forearm in a clenched ball.
+    begin()
+    oval((0, 0.014, -0.016), (0.049, 0.024, 0.043), "knit", 24)
+    oval((0, 0.022, -0.014), (0.046, 0.022, 0.034), "team", 24)
+    hose(
+        [(-0.037, 0.034, -0.022), (-0.023, 0.047, -0.017), (0.023, 0.047, -0.017), (0.037, 0.034, -0.022)],
+        (0.008, 0.004),
+        "carbon",
+        10,
+        (0, 0, 1),
+    )
+    hose(
+        [(0, 0.033, -0.049), (0, 0.037, -0.035), (0, 0.039, -0.02), (0, 0.033, -0.007)],
+        [(0.035, 0.004), (0.041, 0.006), (0.039, 0.006), (0.034, 0.004)],
+        "knit",
+        12,
+        (1, 0, 0),
+        0.58,
+    )
+    for j in range(4):
+        x = (j - 1.5) * s * 0.0217
+        z = 0.004 * sin(j * 1.29) - 0.003
+        y = -0.002 * abs(j - 1)
+        hose(
+            [
+                (x, 0.026 + y, -0.023),
+                (x, 0.029 + y, 0.007 + z),
+                (x, 0.021, 0.023 + z),
+                (x, 0.003, 0.028 + z),
+                (x, -0.014, 0.019 + z),
+                (x, -0.022, 0.006 + z),
+                (x, -0.023, -0.004 + z),
+            ],
+            [0.0115, 0.0127, 0.0118, 0.0111, 0.01, 0.0095, 0.0076],
+            "sole",
+            10,
+            (1, 0, 0),
+        )
+        hose(
+            [
+                (x, 0.035 + y, -0.022),
+                (x, 0.038 + y, 0.007 + z),
+                (x, 0.03, 0.028 + z),
+                (x, 0.015, 0.036 + z),
+            ],
+            [(0.009, 0.003), (0.0107, 0.004), (0.0098, 0.004), (0.0088, 0.003)],
+            "team",
+            8,
+            (1, 0, 0),
+        )
+        hose(
+            [(x, 0.04 + y, 0.0 + z), (x, 0.042 + y, 0.009 + z), (x, 0.04 + y, 0.016 + z)],
+            (0.0085, 0.002),
+            "milk",
+            8,
+            (1, 0, 0),
+            0.49,
+        )
+        for k in range(3):
+            hose(
+                [
+                    (x - 0.008, 0.029 - k * 0.004, 0.031 + z + k * 0.002),
+                    (x + 0.008, 0.029 - k * 0.004, 0.031 + z + k * 0.002),
+                ],
+                0.0016,
+                "knit",
+                6,
+            )
+    hose(
+        [
+            (-s * 0.034, 0.019, -0.037),
+            (-s * 0.042, 0.001, -0.033),
+            (-s * 0.047, -0.018, -0.022),
+            (-s * 0.041, -0.027, -0.009),
+            (-s * 0.028, -0.031, 0.005),
+        ],
+        [0.018, 0.017, 0.015, 0.013, 0.01],
+        "team",
+        12,
+    )
+    for i in range(3):
+        x = -0.019 + i * 0.013
+        hose([(x, 0.051, -0.013), (x + 0.008, 0.046, -0.028)], (0.003, 0.0018), "milk", 6, (1, 0, 0))
+    end("Grip" + suffix)
+
+
+def boot(s, suffix):
+    # The shin shell overhangs the bootie. The two shells rotate separately at
+    # the ankle pin so the arch and sole can stay on the foot peg.
+    begin()
+    loft(
+        [
+            (-0.412, 0.044, 0.052),
+            (-0.359, 0.052, 0.056),
+            (-0.328, 0.054, 0.061),
+            (-0.274, 0.055, 0.065),
+            (-0.216, 0.061, 0.073),
+            (-0.159, 0.071, 0.076),
+            (-0.133, 0.073, 0.077),
+            (-0.093, 0.075, 0.079),
+            (-0.078, 0.074, 0.08),
+            (-0.049, 0.071, 0.077),
+            (-0.018, 0.064, 0.071),
+            (0.022, 0.055, 0.062),
+        ],
+        ["sole", "carbon", "mold", "sole", "knit", "mold", "knit", "sole", "knit", "sole", "knit"],
+        n=36,
+        p=0.92,
+    )
+    # Overlapping front shield with sweeping shin ridge and rubber lip.
+    loft(
+        [
+            (-0.289, 0.021, 0.017, -0.023),
+            (-0.246, 0.052, 0.034, -0.017),
+            (-0.203, 0.056, 0.035, -0.007),
+            (-0.118, 0.066, 0.038, 0.004),
+            (-0.078, 0.075, 0.046, 0.003),
+            (-0.057, 0.072, 0.047, 0.005),
+            (-0.052, 0.071, 0.047, 0.005),
+        ],
+        ["mold", "shell", "shell", "stripe", "shell", "carbon"],
+        (0, 0, 0.044),
+        36,
+        0.73,
+        warp=lambda x, y, z, a: (x, y - 0.021 * abs(x / 0.076), z + 0.008 * max(0, cos(a)) ** 19),
+    )
+    for sign in (-1, 1):
+        hose(
+            [
+                (sign * x, y, z)
+                for x, y, z in (
+                    (0.025, -0.246, 0.058),
+                    (0.04, -0.197, 0.071),
+                    (0.053, -0.131, 0.074),
+                    (0.064, -0.105, 0.072),
+                )
+            ],
+            (0.004, 0.003),
+            "mold",
+        )
+    for i in range(4):
+        x = -0.026 + i * 0.014
+        hose([(x, -0.135, 0.086), (x + 0.009, -0.108, 0.095)], (0.004, 0.003), "carbon", 6, (1, 0, 0))
+    loft(
+        [
+            (-0.357, 0.014, 0.028),
+            (-0.334, 0.016, 0.049),
+            (-0.283, 0.015, 0.054),
+            (-0.217, 0.015, 0.05),
+            (-0.16, 0.012, 0.058),
+            (-0.12, 0.01, 0.055),
+            (-0.098, 0.007, 0.048),
+        ],
+        "shell",
+        (s * 0.059, 0, -0.008),
+        24,
+        0.8,
+        warp=lambda x, y, z, a: (x + s * 0.08 * (y + 0.24), y, z),
+    )
+    hose(
+        [
+            (s * x, y, z)
+            for x, y, z in (
+                (0.064, -0.34, -0.042),
+                (0.069, -0.283, -0.058),
+                (0.075, -0.214, -0.049),
+                (0.084, -0.138, -0.055),
+            )
+        ],
+        0.005,
+        "stripe",
+        8,
+    )
+    # Forged buckles, latch pins, strap tails and miniature ratchet teeth.
+    for j, (y, rx, rz) in enumerate(
+        ((-0.125, 0.077, 0.087), (-0.183, 0.071, 0.083), (-0.247, 0.064, 0.074), (-0.318, 0.057, 0.068))
+    ):
+        loft(
+            [
+                (-0.012, rx * 0.99, rz * 0.99),
+                (-0.01, rx, rz),
+                (0.011, rx, rz),
+                (0.012, rx * 0.99, rz * 0.99),
+            ],
+            ["mold", "sole", "mold"],
+            (0, y, 0),
+            32,
+            0.9,
+            warp=lambda x, y, z, a: (x, y - 0.127 * z, z),
+        )
+        x = s * (rx + 0.01)
+        pad((x, y, 0.009), (0.016, 0.031, 0.068), "carbon")
+        pad((x + s * 0.006, y, 0.021), (0.013, 0.021, 0.057), "trim")
+        hose(
+            [
+                (x + s * 0.011, y, 0.044),
+                (x + s * 0.018, y, 0.029),
+                (x + s * 0.018, y, -0.002),
+                (x + s * 0.011, y, -0.015),
+            ],
+            (0.007, 0.003),
+            "mold",
+            8,
+            (0, 1, 0),
+            0.55,
+        )
+        pad((x + s * 0.016, y, -0.014), (0.009, 0.016, 0.018), "stripe")
+        for k in range(5):
+            z = -0.022 - 0.006 * k
+            hose(
+                [(x + s * (0.006 - 0.001 * k), y - 0.008, z), (x + s * (0.006 - 0.001 * k), y + 0.008, z)],
+                0.0016,
+                "mold",
+                6,
+            )
+        hose([(x + s * 0.013, y - 0.01, 0.03), (x + s * 0.013, y + 0.01, 0.03)], 0.0024, "trim", 8)
+    # Rear leather gaiter, fluted stretch ribs and welt. The smaller
+    # stitched gusset wraps the shin instead of leaving an exposed cylinder.
+    for j in range(5):
+        y = -0.073 - j * 0.01
+        hose(
+            [
+                (s * 0.036, y - 0.007, -0.063),
+                (s * 0.069, y, -0.033),
+                (s * 0.076, y + 0.004, 0.007),
+                (s * 0.065, y, 0.04),
+            ],
+            (0.0034, 0.0031),
+            "mold",
+            6,
+            (0, 1, 0),
+        )
+    for j in range(5):
+        y = -0.268 - j * 0.015
+        hose(
+            [(-0.041, y, -0.047), (0, y - 0.005, -0.067), (0.041, y, -0.047)],
+            (0.006, 0.004),
+            "mold",
+            8,
+            (0, 1, 0),
+        )
+    for i in range(3):
+        z = -0.017 + i * 0.015
+        hose(
+            [(s * 0.073, -0.284, z), (s * 0.079, -0.254, z + 0.013)], (0.005, 0.003), "carbon", 8, (0, 0, 1)
+        )
+    hose([(s * 0.04, -0.353, 0.002), (s * 0.066, -0.353, 0.002)], 0.029, "carbon", 24)
+    hose([(s * 0.067, -0.353, 0.002), (s * 0.07, -0.353, 0.002)], 0.02, "mold", 24)
+    bolt(s * 0.07, -0.353, 0.002)
+    end("Boot" + suffix)
+    begin()
+
+    # Slightly upturned toe last, pronounced heel block and a flexible arch.
+    def toe(x, y, z, a):
+        return (x * (0.87 + 0.14 * limit((z + 0.04) * 10)), y + 0.015 * limit((z - 0.119) * 13) ** 2, z)
+
+    loft(
+        [
+            (-0.071, 0.058, 0.133, 0.052),
+            (-0.065, 0.066, 0.146, 0.052),
+            (-0.046, 0.066, 0.149, 0.052),
+            (-0.04, 0.066, 0.148, 0.052),
+            (-0.036, 0.064, 0.147, 0.052),
+            (-0.019, 0.063, 0.145, 0.052),
+            (0.005, 0.06, 0.127, 0.038),
+            (0.024, 0.058, 0.092, 0.02),
+            (0.053, 0.055, 0.066, 0.0),
+            (0.068, 0.05, 0.057, 0.0),
+        ],
+        ["sole", "sole", "mold", "shell", "mold", "shell", "shell", "knit", "sole"],
+        n=44,
+        p=0.74,
+        warp=toe,
+    )
+    # Abrasion strip, stitched heel cup and inset on the upper. Tapered
+    # toe lets the rider slide under the shifter on the left.
+    hose(
+        [
+            (s * x, y, z)
+            for x, y, z in (
+                (0.041, -0.042, 0.178),
+                (0.059, -0.037, 0.149),
+                (0.065, -0.036, 0.108),
+                (0.066, -0.024, 0.069),
+                (0.06, -0.021, 0.034),
+            )
+        ],
+        [(0.003, 0.004), (0.008, 0.003), (0.01, 0.003), (0.012, 0.003), (0.009, 0.003)],
+        "mold",
+        8,
+        (0, 1, 0),
+        0.56,
+    )
+    hose(
+        [
+            (s * x, y, z)
+            for x, y, z in (
+                (0.025, -0.03, -0.089),
+                (0.049, -0.02, -0.044),
+                (0.056, -0.007, -0.019),
+                (0.058, 0.019, -0.002),
+            )
+        ],
+        [(0.009, 0.005), (0.012, 0.004), (0.009, 0.004), (0.004, 0.002)],
+        "stripe",
+        8,
+        (0, 1, 0),
+    )
+    for k in range(10):
+        z = 0.063 + 0.01 * k
+        x = 0.066 - max(z - 0.111, 0) * 0.2
+        hose([(s * x, -0.035, z), (s * x, -0.035, z + 0.006)], 0.0013, "shell", 5)
+    for i in range(11):
+        if i in (3, 4):
+            continue
+        z = -0.071 + i * 0.0239
+        w = 0.051 if 1 <= i <= 8 else 0.039
+        y = -0.069 + 0.015 * limit((z - 0.119) * 13) ** 2
+        hose([(-w, y, z), (0, y, z + 0.012), (w, y, z)], (0.0085, 0.007), "sole", 8, (0, 0, 1), 0.41)
+    hose(
+        [
+            (-0.05, -0.031, 0.172),
+            (-0.029, -0.027, 0.192),
+            (0, -0.027, 0.201),
+            (0.029, -0.027, 0.192),
+            (0.05, -0.031, 0.172),
+        ],
+        (0.009, 0.003),
+        "trim",
+        10,
+        (0, 1, 0),
+        0.53,
+    )
+    hose(
+        [
+            (s * 0.05, -0.036, -0.065),
+            (s * 0.056, 0.006, -0.043),
+            (s * 0.057, 0.031, -0.019),
+            (s * 0.056, -0.008, 0.051),
+            (s * 0.06, -0.025, 0.097),
+        ],
+        (0.013, 0.004),
+        "carbon",
+        10,
+        (0, 1, 0),
+    )
+    for j in range(4):
+        z = 0.072 + j * 0.013
+        y = 0.031 - j * 0.0065
+        hose(
+            [(-0.044, y - 0.022, z), (0, y, z), (0.044, y - 0.022, z)], (0.006, 0.004), "mold", 8, (0, 0, 1)
+        )
+    hose(
+        [
+            (-0.06, -0.023, 0.067),
+            (-0.046, 0.014, 0.052),
+            (0, 0.038, 0.048),
+            (0.046, 0.014, 0.052),
+            (0.06, -0.023, 0.067),
+        ],
+        (0.011, 0.005),
+        "carbon",
+        10,
+        (0, 0, 1),
+    )
+    pad((s * 0.053, 0.014, 0.051), (0.014, 0.018, 0.029), "trim")
+    end("Sole" + suffix)
+
+
+def helmet():
+    begin()
+    # Ring measurement: elevation, half breadth, rear depth and front reach.
+    # The shell rises around the nape and sweeps down into the chin bar.
+    outline = [
+        (-0.145, 0.053, 0.059, 0.169),
+        (-0.138, 0.081, 0.081, 0.2),
+        (-0.132, 0.093, 0.095, 0.217),
+        (-0.124, 0.101, 0.104, 0.221),
+        (-0.11, 0.106, 0.115, 0.224),
+        (-0.083, 0.112, 0.128, 0.222),
+        (-0.073, 0.116, 0.137, 0.215),
+        (-0.066, 0.117, 0.14, 0.207),
+        (-0.057, 0.119, 0.143, 0.191),
+        (-0.048, 0.12, 0.146, 0.142),
+        (-0.028, 0.122, 0.152, 0.116),
+        (0.012, 0.124, 0.156, 0.118),
+        (0.04, 0.123, 0.154, 0.125),
+        (0.056, 0.119, 0.151, 0.147),
+        (0.065, 0.117, 0.147, 0.15),
+        (0.08, 0.113, 0.14, 0.146),
+        (0.104, 0.101, 0.128, 0.134),
+        (0.124, 0.084, 0.11, 0.113),
+        (0.138, 0.061, 0.083, 0.087),
+        (0.146, 0.039, 0.054, 0.058),
+        (0.151, 0.01, 0.014, 0.017),
+    ]
+
+    def shape(r, a):
+        y, rx, rear, reach = r
+        c = cos(a)
+        s = sin(a)
+        # Side channels run back to the exhaust ports and a rubber lower edge.
+        jaw = limit((-y - 0.039) * 18)
+        x = rx * sh(s, 0.91) * (1 - 0.21 * jaw * max(c, 0) ** 1.74)
+        z = (reach if c > 0 else rear) * sh(c, 0.91)
+        y += jaw * (0.025 - 0.026 * c) + 0.012 * jaw * abs(s)
+        y -= 0.009 * limit((y - 0.02) * 16) * bell((abs(s) - 0.62) * 13)
+        return x, y, z
+
+    rows = smooth(outline, 0.0068)
+    n = 80
+    ring(rows, n, "decal", shape, lambda r, u: (9 + 2030 * u, 851 + (0.151 - r[0]) * 553 / 0.296))
+    # Recessed eye opening and raised lower gasket. Leave the crown and
+    # moulded chinbar on the continuous painted shell.
+    for j, r in enumerate(rows[1:]):
+        for i in range(n):
+            c = cos(-pi * 0.5 + TAU * (i + 0.5) / n)
+            if r[0] <= -0.135:
+                ids[j * n + i] = "carbon"
+            elif -0.059 < r[0] <= 0.054 and c > 0.18:
+                ids[j * n + i] = "knit"
+
+    # Goggle strap and double binding with a woven graphic.
+    def band(row, a):
+        t, offset = row
+        c = cos(a)
+        return (
+            (0.128 + offset) * sh(sin(a), 0.94),
+            0.007 + 0.045 * t + 0.007 * c,
+            (0.16 + offset) * sh(c, 0.94),
+        )
+
+    ring(
+        [(-0.5, 0.0), (-0.45, 0.002), (0.45, 0.002), (0.5, 0)],
+        68,
+        "decal",
+        band,
+        lambda r, u: (6 + 2036 * u, 1475 - 98 * r[0]),
+        phase=0.0,
+    )
+    for t in (-0.5, 0.5):
+        hose([band((t, 0.002), TAU * i / 64) for i in range(65)], 0.0016, "knit", 6)
+
+    # Goggle perimeter in cylindrical wrap space. A lifted lower edge follows
+    # the bridge of the nose. Each successive ring rolls across the seal and
+    # lens. The visor is a singly curved, mirrored sheet clear of the jaw.
+    def goggles(row, a):
+        radius, depth = row
+        theta = sh(sin(a), 0.71) * radius * 1.13
+        h = sh(cos(a), 0.56) * radius
+        notch = 0.021 * bell(theta * 5.6) * limit(-h * 2)
+        return (
+            (0.123 + depth) * sin(theta),
+            0.005 + h * 0.046 + notch - 0.005 * abs(theta) ** 3,
+            0.044 + (0.122 + depth) * cos(theta) + 0.002 * h,
+        )
+
+    layers = [
+        (1.03, -0.027),
+        (1.09, -0.018),
+        (1.1, -0.009),
+        (1.06, -0.004),
+        (1.03, 0.002),
+        (0.98, 0.006),
+        (0.93, 0.005),
+        (0.89, 0.002),
+        (0.87, 0.004),
+        (0.846, 0.006),
+        (0.79, 0.006),
+        (0.71, 0.006),
+        (0.62, 0.006),
+        (0.55, 0.006),
+        (0.48, 0.006),
+        (0.39, 0.006),
+        (0.31, 0.006),
+        (0.24, 0.006),
+        (0.17, 0.006),
+        (0.095, 0.006),
+        (0.025, 0.006),
+    ]
+    ring(
+        layers,
+        64,
+        ["knit", "carbon", "stripe", "stripe", "stripe", "amber", "carbon", "carbon", "carbon"]
+        + ["iridium"] * (len(layers) - 10),
+        goggles,
+        cap="iridium",
+    )
+    for s in (-1, 1):
+        # Tear-off studs and an outrigger anchored to the lens frame.
+        oval((s * 0.13 * sin(0.85), 0.011, 0.044 + 0.13 * cos(0.85)), (0.0034, 0.0034, 0.0035), "trim", 10)
+        hose(
+            [(s * 0.119, 0.01, 0.104), (s * 0.128, 0.01, 0.075), (s * 0.124, 0.008, 0.032)],
+            [(0.026, 0.006), (0.026, 0.007), (0.022, 0.006)],
+            "carbon",
+            10,
+            (0, 1, 0),
+            0.5,
+        )
+        for i in range(3):
+            z = 0.043 + i * 0.014
+            hose(
+                [(s * 0.132, -0.004, z), (s * 0.132, 0.023, z + 0.009)],
+                (0.004, 0.002),
+                "stripe",
+                6,
+                (0, 0, 1),
+            )
+        # Ribbed elastomer trim and a side hinge on the outriggers.
+        for j in range(2):
+            y = -0.011 + j * 0.038
+            hose([(s * 0.124, y, 0.049), (s * 0.133, y, 0.069), (s * 0.124, y, 0.091)], 0.0016, "mold", 6)
+        hose(
+            [(s * 0.106, -0.013, 0.062), (s * 0.112, -0.033, 0.086), (s * 0.105, -0.048, 0.101)],
+            0.003,
+            "carbon",
+        )
+    # A vented peak lifted at the nose, with thin injection-moulded edges.
+    # Sections are horizontal spans across the peak from left to right.
+    peak = [
+        (-0.015, 0.103, 0.082, 0.009),
+        (0.031, 0.121, 0.086, 0.011),
+        (0.066, 0.128, 0.089, 0.011),
+        (0.107, 0.136, 0.092, 0.01),
+        (0.147, 0.139, 0.099, 0.009),
+        (0.182, 0.13, 0.108, 0.008),
+        (0.211, 0.115, 0.117, 0.007),
+        (0.24, 0.101, 0.125, 0.006),
+        (0.258, 0.079, 0.129, 0.005),
+        (0.261, 0.078, 0.13, 0.003),
+    ]
+
+    def visor(row, a):
+        z, rx, y, thickness = row
+        s = sh(sin(a), 0.74)
+        v = limit((z - 0.058) * 6)
+        y -= abs(s) ** 2.6 * (0.037 + 0.006 * v)
+        y += 0.009 * bell((abs(s) - 0.59) * 11) * v
+        return rx * s, y + thickness * sh(cos(a), 0.18) * 0.5, z - 0.026 * s * s * v
+
+    start = len(ids)
+    ring(peak, 64, "carbon", visor, phase=0)
+    for j, r in enumerate(peak[1:]):
+        for i in range(64):
+            a = TAU * (i + 0.5) / 64
+            x = abs(sh(sin(a), 0.74))
+            c = "carbon"
+            if cos(a) > 0:
+                c = "shell"
+                if x > 0.86 or x < 0.23:
+                    c = "stripe"
+                elif 0.5 < x < 0.82:
+                    c = "carbon"
+                if 0.52 < x < 0.66 and j in (4, 5, 6):
+                    c = "stripe"
+                if 0.16 < x < 0.49 and j in (2, 3, 4):
+                    c = "carbon"
+            ids[start + j * 64 + i] = c
+    # The strap buckle sits over the strap join. The rear outlet has two ducts.
+    for pos in (-0.014, 0.014):
+        hose([(pos, -0.014, -0.162), (pos, 0.024, -0.162)], (0.003, 0.003), "mold", 8, (1, 0, 0))
+    for pos in (-0.016, 0.026):
+        hose([(-0.016, pos, -0.162), (0.016, pos, -0.162)], 0.003, "mold", 8)
+    for s in (-1, 1):
+        # Shape of the exhaust follows the transverse curvature of the shell.
+        shell = [
+            (0.011, 0.083, -0.139),
+            (0.037, 0.081, -0.137),
+            (0.062, 0.076, -0.127),
+            (0.083, 0.071, -0.11),
+            (0.103, 0.056, -0.078),
+        ]
+        for j, (dy, dz, rad, col) in enumerate(
+            (
+                (0, 0, 0.013, "carbon"),
+                (0.012, 0.002, 0.006, "shell"),
+                (-0.012, -0.003, 0.004, "stripe"),
+                (-0.001, -0.006, 0.002, "mold"),
+            )
+        ):
+            hose(
+                [(s * x, y + dy, z + dz) for x, y, z in shell],
+                (rad, 0.011 if j == 0 else 0.006),
+                col,
+                8,
+                (0, 1, 0),
+                0.55,
+            )
+        # Taper the rectangular exhausts into the shell and divide the
+        # opening into louvres. Bevel the painted surround above the filter.
+        for x, y, z in shell:
+            hose(
+                [(s * x, y - 0.012, z - 0.009), (s * (x - 0.003), y + 0.014, z - 0.011)],
+                (0.0025, 0.003),
+                "mold",
+                6,
+                (1, 0, 0),
+            )
+        hose([(s * x, y + 0.007, z) for x, y, z in shell], (0.006, 0.016), "carbon", 10, (0, 1, 0))
+        hose([(s * x, y + 0.013, z - 0.003) for x, y, z in shell], (0.004, 0.013), "shell", 10, (0, 1, 0))
+        hose(
+            [
+                (s * x, y, z)
+                for x, y, z in (
+                    (0.042, 0.137, 0.054),
+                    (0.052, 0.126, 0.082),
+                    (0.067, 0.105, 0.101),
+                    (0.077, 0.091, 0.109),
+                )
+            ],
+            (0.011, 0.007),
+            "carbon",
+            8,
+            (1, 0, 0),
+            0.6,
+        )
+        hose(
+            [
+                (s * x, y, z)
+                for x, y, z in (
+                    (0.024, 0.113, -0.085),
+                    (0.035, 0.142, -0.024),
+                    (0.04, 0.141, 0.038),
+                    (0.054, 0.123, 0.081),
+                    (0.066, 0.104, 0.097),
+                )
+            ],
+            [(0.003, 0.002), (0.006, 0.003), (0.006, 0.003), (0.009, 0.004), (0.01, 0.005)],
+            "carbon",
+            8,
+            (1, 0, 0),
+            0.68,
+        )
+        # Jaw intake, bridge gasket, peak suspension and visor screw.
+        hose(
+            [
+                (s * x, y, z)
+                for x, y, z in (
+                    (0.112, -0.037, 0.028),
+                    (0.114, -0.046, 0.065),
+                    (0.099, -0.057, 0.117),
+                    (0.072, -0.066, 0.163),
+                    (0.031, -0.078, 0.202),
+                )
+            ],
+            [(0.004, 0.003), (0.014, 0.005), (0.019, 0.006), (0.013, 0.005), (0.005, 0.005)],
+            "carbon",
+            8,
+            (0, 1, 0),
+            0.68,
+        )
+        for i in range(3):
+            x = 0.113 - i * 0.0065
+            hose(
+                [
+                    (s * (x - 0.016), -0.065, 0.087 + i * 0.014),
+                    (s * x, -0.057, 0.091 + i * 0.014),
+                    (s * (x - 0.009), -0.047, 0.103 + i * 0.014),
+                ],
+                0.0023,
+                "mold",
+                6,
+            )
+        hose(
+            [
+                (s * x, y, z)
+                for x, y, z in (
+                    (0.11, -0.05, 0.023),
+                    (0.103, -0.071, 0.097),
+                    (0.076, -0.088, 0.159),
+                    (0.028, -0.104, 0.213),
+                )
+            ],
+            (0.004, 0.004),
+            "shell",
+            8,
+        )
+        hose(
+            [
+                (s * 0.114, 0.05, 0.006),
+                (s * 0.12, 0.051, 0.055),
+                (s * 0.134, 0.059, 0.117),
+                (s * 0.14, 0.065, 0.146),
+                (s * 0.108, 0.081, 0.196),
+            ],
+            [(0.012, 0.004), (0.016, 0.006), (0.012, 0.005), (0.007, 0.004), (0.003, 0.002)],
+            "stripe",
+            8,
+            (0, 1, 0),
+            0.58,
+        )
+        hose([(s * 0.11, 0.052, 0.035), (s * 0.131, 0.052, 0.035)], 0.014, "carbon", 20)
+        bolt(s * 0.132, 0.052, 0.035)
+    # Bound, tapered edge of the peak.
+    tip = peak[-1]
+    hose([visor(tip, a * pi / 32) for a in range(-16, 17)], 0.002, "carbon", 6)
+    for sign in (-1, 1):
+        hose([visor(r, sign * pi * 0.5) for r in peak[2:]], 0.0027, "carbon", 6)
+        hose([visor(r, sign * 0.4) for r in peak[3:-1]], 0.002, "stripe", 6)
+    # Filter grille and ribbed breather over the chin bridge.
+    for i in range(5):
+        y = -0.047 - i * 0.005
+        w = 0.01 + i * 0.0038
+        z = 0.178 + i * 0.007
+        hose([(-w, y, z), (0, y + 0.003, z + 0.005), (w, y, z)], 0.0017, "mold", 6)
+    pad((0, -0.098, 0.218), (0.084, 0.061, 0.018), "carbon", 0.63)
+    for x in (-0.022, 0.022):
+        hose([(x, -0.12, 0.225), (x, -0.078, 0.225)], (0.002, 0.002), "mold", 6)
+    for i in range(5):
+        y = -0.117 + i * 0.009
+        hose(
+            [(-0.035, y + 0.008, 0.224), (0, y, 0.229), (0.035, y + 0.008, 0.224)],
+            (0.0021, 0.0024),
+            "mold",
+            6,
+            (0, 1, 0),
+        )
+    for s in (-1, 1):
+        hose(
+            [
+                (s * 0.009, -0.021, 0.173),
+                (s * 0.028, -0.042, 0.184),
+                (s * 0.036, -0.067, 0.211),
+                (s * 0.036, -0.088, 0.222),
+            ],
+            [0.003, 0.005, 0.005, 0.003],
+            "carbon",
+        )
+    end("Helmet")
+
+
+torso()
+helmet()
+for side, suffix in ((1, "L"), (-1, "R")):
+    limb(side, suffix)
+bpy.ops.export_scene.gltf(
+    filepath=str(ROOT / "assets/rides/pilot.glb"),
+    export_format="GLB",
+    export_yup=True,
+    export_animations=False,
+    export_vertex_color="ACTIVE",
+)

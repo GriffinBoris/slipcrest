@@ -3,9 +3,17 @@ extends Node3D
 # One shared effect for the two cameras. A visible pulse is emitted only
 # when a moving bank actually transported volume at the last physics step.
 const Sand = preload("res://src/sand.gd")
+const Spray = preload("res://src/spray.gd")
+const SprayFrame = preload("res://src/spray_frame.gd")
+# 120 Hz, two seconds per flight, two riders with four wheels each.
+const MAX_PARCELS := 2 * 120 * 2 * 4
 const CAP := 72
 const GRAINS := 192
 const RANGE_SQ := 34. * 34.
+var core_frame := SprayFrame.new()
+var dust_frame := SprayFrame.new()
+var grit_frame := SprayFrame.new()
+var core := MultiMesh.new()
 var dust := MultiMesh.new()
 var grit := MultiMesh.new()
 var pulses: Array[Pulse] = []
@@ -46,6 +54,8 @@ func _ready():
 	puff.shader = preload("res://shaders/plume.gdshader")
 	cloud.material = puff
 	_batch(dust, cloud, CAP, true)
+	_batch(core, cloud, MAX_PARCELS, true)
+	add_child(Spray.shadow_cloud(core))
 	var clump := SphereMesh.new()
 	clump.radius = .007
 	clump.height = .011
@@ -63,7 +73,11 @@ func clear():
 	pulses.clear()
 	observed.clear()
 	stamp = -1.
+	core_frame = SprayFrame.new()
+	dust_frame = SprayFrame.new()
+	grit_frame = SprayFrame.new()
 	if is_node_ready():
+		core.visible_instance_count = 0
 		dust.visible_instance_count = 0
 		grit.visible_instance_count = 0
 
@@ -108,6 +122,54 @@ func _release(sand: Sand, riders: Array):
 			pulses.append(pulse)
 
 
+# The inner stream follows the actual conserved mass shared by both
+# riders, including any partial deposit or ricochet. Predict from the last
+# staggered 30 Hz update using the same integrator as Sand.fly(). Never
+# advance the real parcel or add a second hand-authored deposit.
+func _parcels(sand: Sand):
+	core_frame = SprayFrame.new()
+	for packet in sand.in_flight:
+		var volume := packet.amount * Sand.PITCH * Sand.PITCH
+		if volume < .000002:
+			continue
+		var dt := clampf(sand.clock - packet.update, 0., .03334)
+		var w := packet.velocity - sand.air * Sand.GRIT_WIND
+		var drag := w * ((.12 - .049 * packet.moisture) * w.length())
+		var dv := (Vector3.DOWN * 9.81 - drag) * dt
+		var at := packet.pos + (packet.velocity + .5 * dv) * dt
+		var velocity := packet.velocity + dv
+		var age := packet.age + dt
+		# Air drag and the lateral spread at launch diffuse the packet.
+		# Optical depth scales with volume per projected area.
+		var dry := 1. - packet.moisture
+		var width := .108 + .93 * packet.spread.length() * Sand.PITCH
+		width += age * (.21 + .46 * dry)
+		if packet.bounced:
+			width *= .61
+		var span := width + .029 * velocity.length()
+		var opacity := minf(2.2, 630. * volume / (span * width))
+		if opacity < .013:
+			continue
+		# The sign of y marks a dense parcel, as opposed to entrained dust.
+		var phase := fposmod(packet.amount * 111.71, 1.)
+		var seed := Color(phase, -1. - packet.moisture, age * .5, opacity)
+		core_frame.add(at, Vector3(span, width, 1.), seed)
+		core_frame.headings.append(velocity)
+		if core_frame.centers.size() == MAX_PARCELS:
+			break
+	core_frame.draw(core)
+
+
+func snapshot() -> Array:
+	return [core_frame, dust_frame, grit_frame]
+
+
+func display(frame: Array):
+	frame[0].draw(core)
+	frame[1].draw(dust)
+	frame[2].draw(grit)
+
+
 func sync(sand: Sand, riders: Array, dt: float):
 	if revision != sand.revision:
 		clear()
@@ -115,12 +177,14 @@ func sync(sand: Sand, riders: Array, dt: float):
 	if dt <= 0. or sand.clock <= stamp:
 		return
 	stamp = sand.clock
+	_parcels(sand)
 	if not sand.slides.is_empty() or not observed.is_empty():
 		_release(sand, riders)
 	if pulses.is_empty():
 		return
 	var count := 0
-	var grains := 0
+	dust_frame = SprayFrame.new()
+	grit_frame = SprayFrame.new()
 	for pulse in pulses:
 		var age := stamp - pulse.birth
 		if age >= .52:
@@ -130,16 +194,15 @@ func sync(sand: Sand, riders: Array, dt: float):
 		var point := pulse.origin + age * (pulse.forward * .64 + pulse.gust)
 		point.y += .091 * f
 		var size := (.448 + .664 * sqrt(f)) * (.58 + .54 * pulse.energy)
-		var volume := Basis.from_scale(Vector3(size * 1.26, size * .71, 1.))
-		dust.set_instance_transform(count, Transform3D(volume, point))
+		var volume := Vector3(size * 1.26, size * .71, 1.)
 		# Cohesive clods shed much less fine dust than a dry crest.
 		var opacity := .36 * pulse.energy * (1. - f) * (1. - f) * (1. - .87 * pulse.damp)
-		dust.set_instance_custom_data(count, Color(pulse.turn, 1. - pulse.turn, f, opacity))
+		dust_frame.add(point, volume, Color(pulse.turn, 1. - pulse.turn, f, opacity))
 		count += 1
 		if age > .25:
 			continue
 		for i in 5:
-			if grains >= GRAINS:
+			if grit_frame.centers.size() >= GRAINS:
 				break
 			var a := pulse.turn * TAU + i * 2.399963
 			var v := pulse.forward * (1. + .37 * cos(a)) + pulse.across * .67 * sin(a)
@@ -151,10 +214,8 @@ func sync(sand: Sand, riders: Array, dt: float):
 			var r := pulse.energy * (1.30 + .78 * cos(a * 2.)) * (1. - smoothstep(.14, .25, age))
 			r *= 1. + .51 * pulse.damp
 			var size_v := Vector3(1., .75 + .34 * sin(a), 1.18) * r
-			grit.set_instance_transform(grains, Transform3D(Basis.from_scale(size_v), p))
 			var sand_tint := Color("834122").lerp(Color("eeb875"), .5 + .5 * sin(a))
-			grit.set_instance_color(grains, sand_tint.lerp(Color("774022"), .64 * pulse.damp))
-			grains += 1
+			grit_frame.add(p, size_v, sand_tint.lerp(Color("774022"), .64 * pulse.damp))
 	pulses.resize(count)
-	dust.visible_instance_count = count
-	grit.visible_instance_count = grains
+	dust_frame.draw(dust)
+	grit_frame.draw(grit)

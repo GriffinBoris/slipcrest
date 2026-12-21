@@ -1,18 +1,24 @@
 extends MultiMeshInstance3D
-# Two populations share one tyre impulse. Dense clumps follow ballistic arcs.
-# Fine airborne dust rapidly loses velocity to the surrounding air and drifts.
+# Coarse packets sample the actual bed. The vertex shader splits each
+# packet into a spray of individual grains. Suspended fines mix with air.
+# None of these visual samples adds volume to Sand.fly()'s deposits.
+const SprayFrame = preload("res://src/spray_frame.gd")
 const COUNT := 212
 const MAX_GRIT := 940
+const GRAINS_PER_PACKET := 48
 var rng := RandomNumberGenerator.new()
 var seeds := []
 var pending := 0.
 var head := 0
 var grit_mesh := MultiMesh.new()
+var clouds := SprayFrame.new()
+var lifetime := 0.
 var grit_points := PackedVector3Array()
 var grit_velocity := PackedVector3Array()
 var grit_size := PackedFloat32Array()
 var grit_age := PackedFloat32Array()
 var clumps := PackedFloat32Array()
+var skipped := PackedByteArray()
 var active := 0
 var emit_budget := 0.
 var revision := -1
@@ -27,30 +33,32 @@ var hold := [0., 0.]
 var sand_budget := [0., 0.]
 
 
-# A broken clod and three small fragments share one ballistic path.
-# Each instance tumbles around its axis of travel. The short cluster is
-# much cheaper than scheduling physics for individual grains of dust.
+# Each patch has four vertices per fragment. The shader separates them
+# in world space using the velocity, age and cohesion of the parent.
 static var aggregate: ArrayMesh
 
 
 static func grit_cluster() -> ArrayMesh:
 	if aggregate:
 		return aggregate
-	var shape := SurfaceTool.new()
-	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var centers := [Vector3.ZERO, Vector3(1.58, .42, .74),
-		Vector3(-.80, 1.93, -.29), Vector3(-.65, -.62, -1.13)]
-	for i in centers.size():
-		var shell := SphereMesh.new()
-		shell.radius = [.0038, .00152, .00094, .00133][i]
-		shell.height = shell.radius * 1.67
-		shell.radial_segments = 6 if i == 0 else 4
-		shell.rings = 2 if i == 0 else 1
-		var pose := Basis(Vector3(.39, .86, .29).normalized(), .4 + i * 2.3)
-		shape.append_from(shell, 0, Transform3D(pose, centers[i] * .0049))
-	aggregate = shape.commit()
+	var corners := [Vector2(-1., -1.), Vector2(1., -1.), Vector2(1., 1.), Vector2(-1., 1.)]
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for i in GRAINS_PER_PACKET:
+		for p: Vector2 in corners:
+			vertices.append(Vector3(p.x, p.y, i))
+		for index in [0, 1, 2, 0, 2, 3]:
+			indices.append(4 * i + index)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	aggregate = ArrayMesh.new()
+	aggregate.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/grit.gdshader")
+	# The sub-pixel grain fringe resolves over the shared dust volumes.
+	mat.render_priority = 1
 	aggregate.surface_set_material(0, mat)
 	return aggregate
 
@@ -62,12 +70,14 @@ func _ready():
 	multimesh.use_custom_data = true
 	multimesh.mesh = QuadMesh.new()
 	multimesh.instance_count = COUNT
+	multimesh.visible_instance_count = 0
 	material_override = ShaderMaterial.new()
 	material_override.shader = preload("res://shaders/plume.gdshader")
 	custom_aabb = AABB(Vector3(-1, -1, -1) * 50000, Vector3.ONE * 100000.)
 	seeds.resize(COUNT)
 	grit_mesh.transform_format = MultiMesh.TRANSFORM_3D
 	grit_mesh.use_colors = true
+	grit_mesh.use_custom_data = true
 	grit_mesh.instance_count = MAX_GRIT
 	grit_mesh.visible_instance_count = 0
 	grit_points.resize(MAX_GRIT)
@@ -75,12 +85,26 @@ func _ready():
 	grit_size.resize(MAX_GRIT)
 	grit_age.resize(MAX_GRIT)
 	clumps.resize(MAX_GRIT)
+	skipped.resize(MAX_GRIT)
 	grit_mesh.mesh = grit_cluster()
 	var gravel := MultiMeshInstance3D.new()
 	gravel.multimesh = grit_mesh
 	gravel.custom_aabb = custom_aabb
 	gravel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(gravel)
+	add_child(shadow_cloud(multimesh))
+
+
+# Let the sun cast a fractional moving shadow into the rut and across
+# the spray itself. The light pass reuses the uploaded puff transforms.
+static func shadow_cloud(batch: MultiMesh) -> MultiMeshInstance3D:
+	var shade := MultiMeshInstance3D.new()
+	shade.multimesh = batch
+	shade.custom_aabb = AABB(Vector3.ONE * -50000., Vector3.ONE * 100000.)
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	shade.material_override = ShaderMaterial.new()
+	shade.material_override.shader = preload("res://shaders/dust_shadow.gdshader")
+	return shade
 
 
 func reset(m):
@@ -90,16 +114,14 @@ func reset(m):
 	pending = 0.
 	head = 0
 	active = 0
+	grit_mesh.visible_instance_count = 0
 	contact.fill(null)
 	jet_fraction = 0.
 	hold.fill(0.)
 	sand_budget.fill(0.)
 	seeds.fill(null)
-	for i in COUNT:
-		multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
-		multimesh.set_instance_transform(
-			i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .0001), Vector3.DOWN * 1000.)
-		)
+	clouds = SprayFrame.new()
+	multimesh.visible_instance_count = 0
 
 
 # Use signed shear sampled at the contact, before the next wheel impulse.
@@ -236,6 +258,7 @@ func spray(m, dt: float, intensity: float, roost: float):
 		# Wet fines cohere into larger, darker fragments. Preserve the
 		# launch moisture while the tire crosses another seam.
 		clumps[active] = tire.moisture
+		skipped[active] = 0
 		grit_velocity[active] *= 1. - .16 * clumps[active]
 		grit_age[active] = dt * (lag - 1.)
 		grit_size[active] = (
@@ -246,7 +269,7 @@ func spray(m, dt: float, intensity: float, roost: float):
 	# A trailing fan stays visible through the top of its arc. Fade it
 	# earlier as the rider departs on a jump.
 	var fast := smoothstep(9., 28., m.v.length())
-	var lifetime := 1.15 - maxf(.56 * fast, minf(.5, m.air))
+	lifetime = 1.15 - maxf(.56 * fast, minf(.5, m.air))
 	var count := 0
 	for i in active:
 		var age := grit_age[i] + dt
@@ -255,34 +278,86 @@ func spray(m, dt: float, intensity: float, roost: float):
 		var vel := grit_velocity[i]
 		var relative: Vector3 = vel - m.sand.air * m.sand.GRIT_WIND
 		var step := minf(dt, age)
-		var drag := (.12 - .056 * clumps[i]) * relative.length()
+		var drag := (.12 - .049 * clumps[i]) * relative.length()
 		var dv := (Vector3.DOWN * 9.81 - relative * drag) * step
 		var p := grit_points[i] + (vel + .5 * dv) * step
 		vel += dv
-		if vel.y < .4 and p.y <= m.sand.height(p.x, p.z):
-			continue
+		var bounced := skipped[i]
+		var size := grit_size[i]
+		if vel.y < .4:
+			var floor_y: float = m.sand.height(p.x, p.z)
+			if p.y <= floor_y:
+				# A glancing dry impact kicks off one much smaller skipping
+				# spray. Wet grains stick, as in the physical parcel solver.
+				if bounced or vel.length_squared() < 14.:
+					continue
+				var shatter := fposmod(size * 23.17, 1.)
+				if shatter >= .27 * (1. - clumps[i]):
+					continue
+				var n: Vector3 = m.sand.normal(p.x, p.z)
+				var approach := -vel.dot(n)
+				var tangent := vel.slide(n)
+				if approach < .35 or tangent.length_squared() < 3.24:
+					continue
+				bounced = 1
+				p.y = floor_y + .018
+				vel = tangent * .52 + n * minf(1.4, .25 + approach * .21)
+				size *= .57
+				age = 0.
 		grit_points[count] = p
 		grit_velocity[count] = vel
-		grit_size[count] = grit_size[i]
+		grit_size[count] = size
+		skipped[count] = bounced
 		grit_age[count] = age
 		clumps[count] = clumps[i]
-		var size := grit_size[i] * (1. - smoothstep(lifetime - .21, lifetime, age))
-		var stretch := Basis.IDENTITY
-		if vel.length_squared() > .01:
-			var axis := Vector3.RIGHT if absf(vel.normalized().y) > .96 else Vector3.UP
-			stretch = Basis.looking_at(vel, axis)
-		# The elongated axis follows motion, a short exposure streak.
-		var phase := fposmod(grit_size[i] * 3.17 + age * (1.3 + .84 * grit_size[i]), 1.)
-		stretch.z *= 1. + .14 * vel.length()
-		grit_mesh.set_instance_transform(count, Transform3D(stretch.scaled(Vector3.ONE * size), p))
-		var hue := Color("eaba78").lerp(
-			Color("895c37"), minf(.94, .24 * grit_size[i] + .46 * clumps[i])
-		)
-		hue.a = phase
-		grit_mesh.set_instance_color(count, hue)
+		# Render the rounded values held by the replay, including a ricochet.
+		_draw_grain(count, p, vel, grit_size[count], clumps[count], grit_age[count], lifetime)
 		count += 1
 	active = count
 	grit_mesh.visible_instance_count = active
+
+
+func _draw_grain(i: int, p: Vector3, vel: Vector3, size: float, wet: float, age: float, span: float):
+	var fade := 1. - smoothstep(span - .21, span, age)
+	# Keep a stable seed when the packed live list changes index.
+	var seed := fposmod(size * 37.71, 1.)
+	grit_mesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
+	grit_mesh.set_instance_color(i, Color(size * .19, wet, seed, fade))
+	grit_mesh.set_instance_custom_data(i, Color(vel.x, vel.y, vel.z, age))
+
+
+# Only nine floats per active packet. Replay reconstructs all 48 grains
+# from the same seed without copying their geometry or storing simulation state.
+class Flight:
+	var dust: SprayFrame
+	var lifespan: float
+	var points: PackedVector3Array
+	var velocity: PackedVector3Array
+	var size: PackedFloat32Array
+	var moisture: PackedFloat32Array
+	var age: PackedFloat32Array
+
+
+func snapshot() -> Flight:
+	var frame := Flight.new()
+	frame.dust = clouds
+	frame.lifespan = lifetime
+	frame.points = grit_points.slice(0, active)
+	frame.velocity = grit_velocity.slice(0, active)
+	frame.size = grit_size.slice(0, active)
+	frame.moisture = clumps.slice(0, active)
+	frame.age = grit_age.slice(0, active)
+	return frame
+
+
+func display(frame: Flight):
+	frame.dust.draw(multimesh)
+	for i in frame.points.size():
+		_draw_grain(
+			i, frame.points[i], frame.velocity[i], frame.size[i],
+			frame.moisture[i], frame.age[i], frame.lifespan
+		)
+	grit_mesh.visible_instance_count = frame.points.size()
 
 
 # Impact and sliding effects only. The simulation owns the corresponding drag
@@ -326,6 +401,7 @@ func scrape(slot: int, at: Vector3, velocity: Vector3, dt: float):
 			grit_velocity[active] = kick * rng.randf_range(.41, 1.47) + Vector3.UP * rng.randf()
 			grit_age[active] = 0.
 			clumps[active] = 0.
+			skipped[active] = 0
 			grit_size[active] = rng.randf_range(.35, 1.23)
 			active += 1
 
@@ -343,6 +419,8 @@ func sync(m, dt: float):
 	if m.sand.revision != revision or m.p.distance_squared_to(previous) > 400.:
 		reset(m)
 	previous = m.p
+	if dt <= 0.:
+		return
 	for i in hold.size():
 		hold[i] = maxf(0., hold[i] - dt)
 	if m.disabled > 0. and m.scrub_velocity.length_squared() > 1.:
@@ -405,6 +483,7 @@ func sync(m, dt: float):
 				jet
 			]
 			head = (head + 1) % COUNT
+	clouds = SprayFrame.new()
 	for i in COUNT:
 		var puff = seeds[i]
 		if not puff:
@@ -414,7 +493,6 @@ func sync(m, dt: float):
 		var f: float = age / puff[3]
 		if f >= 1.:
 			seeds[i] = null
-			multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
 			continue
 		var density: float = puff[4]
 		if puff[8]:
@@ -425,12 +503,8 @@ func sync(m, dt: float):
 			var opacity := density * (.79 + .09 * float(puff[7])) * (1. - smoothstep(.28, 1., f))
 			if puff[1].y < age * 9.81 and arc.y < m.sand.height(arc.x, arc.z):
 				seeds[i] = null
-				multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
 				continue
-			multimesh.set_instance_transform(
-				i, Transform3D(Basis.from_scale(Vector3(span * 1.31, span, 1.)), arc)
-			)
-			multimesh.set_instance_custom_data(i, Color(-puff[5], puff[6], f, opacity))
+			clouds.add(arc, Vector3(span * 1.31, span, 1.), Color(-puff[5], puff[6], f, opacity))
 			continue
 		var radius: float = .154 + (1.32 + .91 * puff[6]) * sqrt(f) * density
 		# Integrate the gust over the life of the fine dust. Coarse grains
@@ -439,8 +513,6 @@ func sync(m, dt: float):
 		var travel: Vector3 = m.sand.DOWNWIND * delta.x + m.sand.CROSSWIND * delta.y
 		var drift := travel * (.33 * smoothstep(0., .72, age)) + Vector3.DOWN * .19 * age
 		var point: Vector3 = puff[0] + puff[1] * ((1. - exp(-2.66 * age)) / 2.66) + drift
-		multimesh.set_instance_transform(
-			i, Transform3D(Basis.from_scale(Vector3(radius * 1.22, radius, 1.)), point)
-		)
 		var alpha := (1. - f) * (1. - f) * density * .123 * float(puff[7])
-		multimesh.set_instance_custom_data(i, Color(puff[5], puff[6], f, alpha))
+		clouds.add(point, Vector3(radius * 1.22, radius, 1.), Color(puff[5], puff[6], f, alpha))
+	clouds.draw(multimesh)

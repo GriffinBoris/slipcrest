@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dgaig7g0p8xwv"
-path="res://.godot/imported/moto.glb-cca6f03833a02a5d3268082fabd7fb73.scn"
+uid="uid://slnqbmrhhjv5"
+path="res://.godot/imported/mx450.glb-df371114337116a6660420a81b0293d9.scn"
 
 [deps]
 
-source_file="res://assets/rides/moto.glb"
-dest_files=["res://.godot/imported/moto.glb-cca6f03833a02a5d3268082fabd7fb73.scn"]
+source_file="res://assets/rides/mx450.glb"
+dest_files=["res://.godot/imported/mx450.glb-df371114337116a6660420a81b0293d9.scn"]
 
 [params]
 

@@ -37,6 +37,28 @@ func snap(label: String):
 	root.get_texture().get_image().save_png("res://build/060/" + label + ".png")
 
 
+# GPU transforms are read only by this integration test. Check both the
+# shared physical stream and each player's coarse and fine emissions.
+func spray_state() -> Array:
+	var meshes := [g.slough.core, g.slough.dust, g.slough.grit]
+	for plume in g.plumes:
+		meshes.append(plume.multimesh)
+		meshes.append(plume.grit_mesh)
+	var sample := []
+	for mesh: MultiMesh in meshes:
+		var n := mesh.visible_instance_count
+		sample.append(n)
+		if n < 1:
+			continue
+		for i in [0, n / 2, n - 1]:
+			sample.append(mesh.get_instance_transform(i))
+			if mesh.use_colors:
+				sample.append(mesh.get_instance_color(i))
+			if mesh.use_custom_data:
+				sample.append(mesh.get_instance_custom_data(i))
+	return sample
+
+
 func run():
 	g = load("res://src/main.tscn").instantiate()
 	g.demo = true
@@ -65,6 +87,7 @@ func run():
 	g.pause_ride()
 	var before: Transform3D = g.rigs[0].transform
 	var clock: float = g.sand.clock
+	var spray := spray_state()
 	act("Replay / Photo")
 	g.replay.playing = false
 	g.replay.cursor = 2.12
@@ -75,11 +98,33 @@ func run():
 	g.replay.cursor = 2.12
 	await next_frame()
 	expect(g.rigs[0].transform == rewind and rewind != before, "backward seek")
+	# Hold the vehicle pose test above fixed. Inspect the launch using the
+	# same recorded clock as the player's attempt, independent of its seed.
+	var peak := 0
+	var when := 0.
+	for frame in g.replay.frames:
+		var count: int = frame[2][1].points.size()
+		if count > peak:
+			peak = count
+			when = frame[0]
+	g.replay.cursor = when
+	await next_frame()
+	var fan := spray_state()
+	expect(peak > 0 and g.plumes[0].grit_mesh.visible_instance_count == peak, "recorded launch")
+	g.replay.cursor = g.replay.frames.front()[0]
+	await next_frame()
+	expect(spray_state() != fan, "earlier frame releases launch particles")
+	g.replay.cursor = when
+	await next_frame()
+	expect(spray_state() == fan, "scrub restores exact spray transforms and shading")
+	g.replay.cursor = 2.12
+	await next_frame()
 	g.press(-2, "reset")
 	await next_frame()
 	expect(FileAccess.file_exists(g.replay.last_photo), "saved a clean PNG")
 	g.press(-2, "back")
 	expect(g.rigs[0].transform == before and g.sand.clock == clock, "restore live solo pose")
+	expect(spray_state() == spray, "restore the live fan on exit")
 	act("Garage")
 	act("Workshop")
 	act("Walk around")
@@ -101,6 +146,7 @@ func run():
 	expect(g.event.ended and g.event.run[1].trap > 120., "finish line speeds")
 	g.pause_ride()
 	await snap("pause60")
+	spray = spray_state()
 	act("Replay / Photo")
 	g.press(-3, "cam")
 	g.replay.cursor = g.replay.frames.back()[0] - .4
@@ -108,7 +154,16 @@ func run():
 	expect(g.replay.focus == 1 and not g.panels[1].visible, "full-screen second rider replay")
 	g.press(-2, "back")
 	expect(g.panels[1].visible and g.layout == 2, "restore both views")
+	expect(spray_state() == spray, "restore two independent fans")
 	var drag_path: String = g.event.ghost_path(g.event_profile)
+	# Match normal shutdown. The audio thread needs real time to release
+	# both riders' generators even if the test runs at a fixed frame rate.
+	g.set_process(false)
+	for engine in g.motors:
+		engine.stop()
+	var stopped := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - stopped < 250:
+		await process_frame
 	g.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(ghost_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(drag_path))

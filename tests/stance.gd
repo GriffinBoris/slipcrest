@@ -25,9 +25,72 @@ func run():
 	var sand := Sand.new()
 	for kind in 6:
 		test_rig(sand, kind)
+	test_race_kit(sand)
 	test_flight()
 	print("Rider: %d checks, %d failures" % [checks, failures])
 	quit.call_deferred(1 if failures else 0)
+
+
+func test_race_kit(sand: Sand):
+	# Verify what came through the GLB importer. A missing UV layer or a
+	# flipped V axis can silently put helmet graphics on the jersey.
+	var riders: Array[Rig] = []
+	for slot in 2:
+		var m := Machine.new(sand, Machine.MX)
+		m.spawn(Vector2.ZERO)
+		var r := Rig.new()
+		root.add_child(r)
+		r.setup(m, slot == 1)
+		riders.append(r)
+	riders[0].dust(.85)
+	var atlas := preload("res://assets/rides/racing_kit.png")
+	var panels := {
+		"Jacket": Rect2(0, 0, 2048, 840),
+		"Helmet": Rect2(0, 840, 2048, 690)
+	}
+	for side in ["L", "R"]:
+		panels["Sleeve" + side] = Rect2(0, 1530, 721, 518)
+		panels["GloveSleeve" + side] = Rect2(721, 1530, 636, 518)
+		panels["Pants" + side] = Rect2(1357, 1530, 691, 518)
+	for label in panels:
+		var first: MeshInstance3D = riders[0].joints[label]
+		var second: MeshInstance3D = riders[1].joints[label]
+		var fitted := false
+		var independent := false
+		for k in first.mesh.get_surface_count():
+			var red := first.get_surface_override_material(k) as ShaderMaterial
+			if not red.get_shader_parameter("printed"):
+				continue
+			var blue := second.get_surface_override_material(k) as ShaderMaterial
+			var uv = first.mesh.surface_get_arrays(k)[Mesh.ARRAY_TEX_UV]
+			if not uv is PackedVector2Array or uv.is_empty():
+				continue
+			var bounds := Rect2(uv[0] * atlas.get_size(), Vector2.ZERO)
+			for point in uv:
+				bounds = bounds.expand(point * atlas.get_size())
+			var pattern: Rect2 = panels[label]
+			fitted = pattern.encloses(bounds) and bounds.get_area() > .8 * pattern.get_area()
+			fitted = fitted and red.get_shader_parameter("ink_map") == atlas
+			independent = (
+				red.get_shader_parameter("tint") != blue.get_shader_parameter("tint")
+				and red.get_shader_parameter("buildup") > .8
+				and not blue.get_shader_parameter("buildup")
+			)
+		expect(fitted, label + " fabric and helmet UVs land in their allotted print area")
+		expect(independent, label + " team dye and accumulated dust stay local to each rider")
+	for rig in riders:
+		for side in ["L", "R"]:
+			var palm: AABB = rig.joints["Grip" + side].get_aabb()
+			var sole: AABB = rig.joints["Sole" + side].get_aabb()
+			expect(
+				palm.has_point(Vector3.ZERO) and palm.position.y < -.02 and palm.end.y > .02,
+				"glove shell straddles the rubber grip"
+			)
+			expect(
+				sole.has_point(Vector3.ZERO) and absf(sole.position.y + .075) < .004,
+				"tread retains the original peg offset"
+			)
+		rig.free()
 
 
 func test_rig(sand: Sand, kind: int):

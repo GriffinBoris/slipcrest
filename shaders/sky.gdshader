@@ -1,5 +1,6 @@
 shader_type sky;
 #include "res://shaders/clouds.gdshaderinc"
+uniform sampler2D ranges : repeat_enable, filter_linear_mipmap;
 uniform vec3 solar;
 uniform vec3 lunar;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
@@ -63,6 +64,33 @@ vec3 clouds_over(vec3 clear, vec3 eye, vec3 ray, vec3 beam, float gold, float ni
 	return mix(clear,colour,density*haze*.94);
 }
 
+// A far mountain profile is a depth and normal field, separate from
+// the playable dunes. Fog fills the lower passes and separates the belts.
+vec3 skyline(vec3 background, vec3 dir, float phi, float alt, vec3 beam, float gold, float night){
+	if(alt>.215 || alt<-.025)return background;
+	vec2 uv=vec2(.134+phi/TAU,1.-(alt*1.185+.031)/.287);
+	vec4 range_data=textureLod(ranges,uv,.42);
+	if(range_data.a<.002)return background;
+	vec2 axis=normalize(dir.xz);
+	vec2 n=range_data.rg*2.-1.;
+	vec2 xz=axis*n.y+vec2(axis.y,-axis.x)*n.x;
+	vec3 norm=vec3(xz.x,sqrt(max(.001,1.-dot(n,n))),xz.y);
+	float sun=max(0.,dot(norm,beam));
+	float depth=range_data.b;
+	float haze=.29*depth+.628*exp(-max(0.,alt)*16.);
+	float forward=pow(max(0.,dot(beam,dir)),5.);
+	vec3 light=mix(vec3(.186,.124,.088),vec3(.23,.073,.036),gold);
+	vec3 shadow=mix(vec3(.062,.068,.096),vec3(.072,.041,.055),gold);
+	vec3 body=shadow+light*sun*(.63+.37*norm.y);
+	body=mix(body,vec3(.006,.01,.021)+vec3(.007,.013,.026)*sun,night);
+	vec3 mist=mix(vec3(.325,.338,.37),vec3(.39,.125,.085),gold);
+	mist=mix(mist,vec3(.029,.045,.084),night);
+	mist+=mix(vec3(.206,.157,.12),vec3(.57,.215,.09),gold)*forward*(1.-night);
+	vec3 peaks=mix(body,mist,clamp(haze+.08+.13*forward,0.,1.));
+	peaks=mix(peaks,background,.095*depth+.23*forward);
+	return mix(background,peaks,range_data.a);
+}
+
 void sky(){
 	vec3 dir=EYEDIR;
 	float phi=atan(dir.x,dir.z);
@@ -75,21 +103,21 @@ void sky(){
 	vec3 warm=vec3(1.,.674,.345);
 	// Separate the photographic sky from the game's sun. Sample a little
 	// higher through the desert haze and blend to one zenith at the pole.
-	vec2 sky_uv=vec2(uv.x+.11,.485-.32*max(0.,alt)-.017*smoothstep(.012,.19,alt));
+	vec2 sky_uv=vec2(uv.x+.11,.48-.314*max(0.,alt)-.007*smoothstep(.012,.19,alt));
 	sky_uv.y=max(.025,sky_uv.y);
 	vec3 photo=texture(daylight,sky_uv).rgb;
 	float cover=smoothstep(.315,.91,photo.r);
 	float elevation=max(0.,dir.y);
-	vec3 haze=mix(vec3(.986,.864,.731),warm*2.3,glow);
-	vec3 clear=mix(vec3(.105,.315,.632),vec3(.028,.104,.283),smoothstep(.07,.77,elevation));
-	vec3 sky_tint=mix(vec3(.269,.756,1.37),vec3(1.14,1.16,1.22),cover);
+	vec3 haze=mix(vec3(.85,.825,.778),warm*2.3,glow);
+	vec3 clear=mix(vec3(.046,.224,.53),vec3(.013,.063,.194),smoothstep(.07,.77,elevation));
+	vec3 sky_tint=mix(vec3(.116,.392,.943),vec3(1.14,1.16,1.22),cover);
 	vec3 clouds_rgb=min(vec3(1.41),photo*sky_tint);
-	vec3 col=mix(clear,clouds_rgb,.36*(1.-smoothstep(.57,1.15,alt)));
+	vec3 col=mix(clear,clouds_rgb,.64*(1.-smoothstep(.57,1.15,alt)));
 	// Blue high-altitude scatter and a warm, forward-peaked solar halo.
 	float mu=clamp(dot(dir,sun_dir),-1.,1.);
 	float mie=.096/pow(max(.045,1.5329-1.46*mu),1.46);
-	col+=vec3(.074,.136,.244)*(.54+.46*mu*mu)+warm*mie*.36;
-	col=mix(col,haze,exp(-max(0.,alt)*13.5));
+	col+=vec3(.046,.081,.147)*(.54+.46*mu*mu)+warm*mie*.36;
+	col=mix(col,haze,exp(-max(0.,alt)*11.7));
 	col+=warm*(.16*glow+1.21*exp(-chord*18.)+18.*(1.-smoothstep(.004,.0058,chord)));
 	vec3 floor_color=vec3(.40,.215,.112);
 	if(climate==1 || climate>=4){
@@ -133,6 +161,7 @@ void sky(){
 		float night=climate>=4?evening.y:(climate==2?1.:0.);
 		vec3 beam=night>.65?lunar:solar;
 		col=clouds_over(col,POSITION,dir,beam,gold,night);
+		col=skyline(col,dir,phi,alt,beam,gold,night);
 		if(climate>=4)floor_color=mix(mix(vec3(.40,.215,.112),vec3(.19,.073,.052),gold),vec3(.008,.011,.019),night);
 	}
 	COLOR=mix(floor_color,min(col,vec3(16.)),smoothstep(-.31,-.045,alt));
