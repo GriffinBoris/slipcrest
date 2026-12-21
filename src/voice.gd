@@ -49,11 +49,17 @@ func connect_player(player: AudioStreamPlayer, rate: int):
 	if not generators.has(rate):
 		var generator := AudioStreamGenerator.new()
 		generator.mix_rate = rate
-		generator.buffer_length = .48
+		generator.buffer_length = .8
 		generators[rate] = generator
 	player.stream = generators[rate]
+	# Prepare the first block before locking. The audio thread must not
+	# read the empty queue between play() and the first push.
+	var first := next_segment()
+	AudioServer.lock()
 	player.play()
 	playback = player.get_stream_playback()
+	playback.push_buffer(first)
+	AudioServer.unlock()
 	refill()
 
 
