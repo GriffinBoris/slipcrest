@@ -1,8 +1,8 @@
 extends MultiMeshInstance3D
 # Two populations share one tyre impulse. Dense clumps follow ballistic arcs.
 # Fine airborne dust rapidly loses velocity to the surrounding air and drifts.
-const COUNT := 186
-const MAX_GRIT := 640
+const COUNT := 212
+const MAX_GRIT := 940
 var rng := RandomNumberGenerator.new()
 var seeds := []
 var pending := 0.
@@ -79,7 +79,7 @@ func wheel(m):
 	# Front tyres raise light fans in a hard slide, and when braking nose-down.
 	var front: bool = (
 		m.wheels.front().contact
-		and (not m.wheels.back().contact or rng.randf() < minf(.28, .045 + m.skid * .045))
+		and (not m.wheels.back().contact or rng.randf() < minf(.62, .10 + m.skid * .062 + .32 * m.brake + .32 * m.wheels[0].strike))
 	)
 	var i := 0 if front else (2 if m.quad else 1)
 	if m.quad:
@@ -87,18 +87,38 @@ func wheel(m):
 	return m.wheels[i]
 
 
-func impulse(m, tire, intensity: float) -> Vector3:
+# Start at the exposed edge of the contact where the displaced grains
+# become visible. Buried treads eject through the loose layer above them.
+func source(m, tire, side: float, dt: float) -> Vector3:
+	var trail: Vector3 = m.v * rng.randf_range(0., minf(dt, .033))
+	var edge: Vector3 = m.basis.x * side * tire.width * .52
+	var lift: float = minf(.115, tire.sink) + .049
+	return tire.hit + edge + Vector3.UP * lift - trail
+
+
+func impulse(m, tire, intensity: float, side: float) -> Vector3:
 	var kick: Vector3 = tire.roost
+	var speed: float = m.v.dot(m.basis.z)
+	var flow := smoothstep(.1, 13., absf(speed))
 	if kick.is_zero_approx():
-		var moving := signf(m.v.dot(m.basis.z))
-		kick = Vector3.UP * (.55 + intensity) - m.basis.z * moving * intensity * 1.7
-		kick += m.basis.x * clampf(m.v.dot(m.basis.x) * .21, -2.5, 2.5)
+		kick = Vector3.UP * (.55 + intensity) - m.basis.z * signf(speed) * intensity * 1.7
+		kick += m.basis.x * clampf(tire.lateral_slip * .32, -2.5, 2.5)
+	var fan: float = tire.plow * (.69 + .73 * flow) + tire.strike * 3.
+	if tire.front:
+		# The steering tire parts the surface like a bow wave. A heavy
+		# touchdown blows the grains to both sides of the contact.
+		kick += m.v.slide(Vector3.UP) * .31
+		kick += m.basis.x * side * (1.12 + fan * 1.86)
+		kick.y = .53 * kick.y + .5 * fan
+	else:
+		kick += m.basis.x * side * fan
+		kick.y += .51 * fan + .61 * flow * maxf(0., m.throttle)
 	return kick
 
 
 func spray(m, dt: float, intensity: float, roost: float):
 	if intensity > 0.:
-		emit_budget = minf(78., emit_budget + dt * (intensity * 555. + roost * 584.))
+		emit_budget = minf(78., emit_budget + dt * (intensity * 845. + roost * 712.))
 	else:
 		emit_budget = 0.
 	while emit_budget >= 1. and active < MAX_GRIT:
@@ -106,19 +126,17 @@ func spray(m, dt: float, intensity: float, roost: float):
 		var tire = wheel(m)
 		if not tire.contact or tire.force < 5.:
 			continue
-		var kick := impulse(m, tire, intensity)
 		var scatter := rng.randf_range(-1., 1.)
+		var kick := impulse(m, tire, intensity, scatter)
 		# Sub-frame positions fill gaps between consecutive tyre contacts.
-		var trail: Vector3 = m.v * rng.randf_range(0., minf(dt, .033))
-		var p: Vector3 = tire.hit + Vector3.UP * .051 - trail
-		grit_points[active] = p + m.basis.x * scatter * tire.width * .41
+		grit_points[active] = source(m, tire, scatter, dt)
 		grit_velocity[active] = (
 			kick * rng.randf_range(.52, 1.22)
 			+ m.basis.x * scatter * (.48 + .65 * roost)
 			+ Vector3.UP * rng.randf_range(-.21, .33)
 		)
 		grit_age[active] = 0.
-		grit_size[active] = .35 + 1.05 * pow(rng.randf(), 2.7)
+		grit_size[active] = .49 + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9)
 		active += 1
 	var count := 0
 	for i in active:
@@ -199,24 +217,29 @@ func sync(m, dt: float):
 		if m.disabled > m.CRASH_TIME - .095:
 			incoming = m.crash_velocity
 		scrape(1, m.body_contact, incoming, dt)
-	var intensity := clampf(m.v.length() * .027 + m.skid * .061 + .19 * absf(m.throttle), 0., 1.)
-	var roost := smoothstep(3., 24., absf(m.wheels.back().slip)) * absf(m.throttle)
+	var intensity := clampf(
+		m.v.length() * .018 + m.skid * .066 + .41 * m.sand_work + .12 * absf(m.throttle), 0., 1.
+	)
+	var roost := smoothstep(1., 16., absf(m.wheels.back().slip)) * absf(m.throttle)
+	for tire in m.wheels:
+		if tire.contact:
+			roost = maxf(roost, tire.strike)
+			intensity = maxf(intensity, tire.strike)
 	intensity = maxf(intensity, roost)
 	var on: bool = m.grounded and m.disabled <= 0. and intensity > .055
 	spray(m, dt, intensity if on else 0., roost)
 	if on:
-		pending += dt * (12. + intensity * 61. + roost * 19.)
+		pending += dt * (14. + intensity * 89. + roost * 29.)
 		while pending >= 1.:
 			pending -= 1.
 			var tire = wheel(m)
 			if not tire.contact or tire.force < 5.:
 				continue
 			var side := rng.randf_range(-1., 1.)
-			var vel := impulse(m, tire, intensity) * rng.randf_range(.42, .82)
+			var vel := impulse(m, tire, intensity, side) * rng.randf_range(.61, 1.04)
 			vel += m.basis.x * side * 1.54 + m.v * .044
 			vel.y += rng.randf_range(.17, .58)
-			var pos: Vector3 = tire.hit + Vector3.UP * .075 + m.basis.x * side * tire.width * .6
-			pos -= m.v * rng.randf_range(0., minf(dt, .033))
+			var pos := source(m, tire, side, dt)
 			seeds[head] = [
 				pos,
 				vel,
@@ -225,7 +248,7 @@ func sync(m, dt: float):
 				intensity,
 				rng.randf(),
 				rng.randf(),
-				1.37 - .37 * roost
+				1.71 - .58 * roost
 			]
 			head = (head + 1) % COUNT
 	for i in COUNT:
@@ -240,7 +263,7 @@ func sync(m, dt: float):
 			multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
 			continue
 		var density: float = puff[4]
-		var radius: float = .115 + (1.17 + .88 * puff[6]) * sqrt(f) * density
+		var radius: float = .154 + (1.32 + .91 * puff[6]) * sqrt(f) * density
 		# Integrate the gust over the life of the fine dust. Coarse grains
 		# above follow a ballistic path with much less wind coupling.
 		var delta: Vector4 = m.sand.wind_frame - m.sand.airflow(m.sand.clock - age)

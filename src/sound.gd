@@ -23,7 +23,7 @@ func setup(kind: int, side: int):
 	quad = kind != 0
 	if DisplayServer.get_name() == "headless":
 		return
-	var sources := SOURCES + [EXHAUST[kind]]
+	var sources := SOURCES + [EXHAUST[kind], preload("res://assets/audio/soil.wav")]
 	for i in sources.size():
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -87,6 +87,12 @@ func mix_engine(m, dt: float, on: bool) -> void:
 	)
 	var pipe: float = [.24, .30, .48, .32][m.kind]
 	gain(6, pipe * (power + .09), rpm / 5400., dt)
+	# Low, irregular contact noise follows the displaced material. Airborne
+	# wheels can still rev, but have no surface to drive this layer.
+	var drag: float = 0.
+	if m.grounded and m.disabled <= 0.:
+		drag = minf(.76, m.sand_work * .58 + m.surface_pulse * .16 + m.side_load * .27)
+	gain(7, drag, .68 + .49 * speed + .13 * minf(1., m.skid * .3), dt)
 	var crash: bool = m.disabled >= m.CRASH_TIME - .12
 	if (m.impact > previous or (crash and previous < 1.)) and on:
 		loops[5].pitch_scale = .57 if crash else (.78 if quad else 1.0)

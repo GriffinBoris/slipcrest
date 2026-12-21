@@ -45,7 +45,7 @@ void vertex(){
 	vec2 p=pos+axis*spacing*(UV.x-.5);
 	vec3 delta=weather_at(p);
 	vec2 uv=(p+delta.xy+2.)/16384.;
-	float floor_y=textureLod(height_tex,uv,0.).r*511.9921875-128.+delta.z+offset(p);
+	float floor_y=textureLod(height_tex,uv,0.).r*511.9921875-128.+delta.z+offset(p)+sheet(p).x;
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63+phase)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);

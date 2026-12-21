@@ -39,7 +39,11 @@ Start in **Launch Valley** and hold the throttle straight through the first ridg
 
 For a bigger descent, select **Drop zone → High Divide**. Ride out along the crest and steer in the air to move your landing left or right. The triggers adjust your forward speed. Choose **Pause → Air steering → Ballistic** to keep pitch, yaw and roll without changing your flight path with the controls. **Assisted** is the default for both players.
 
-To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tyres spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle.
+Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark and ride your own line. A tire sinks deeper on the first pass. The floor of the rut packs down, so you can carry more speed on the next pass. Both riders can feel that change.
+
+In a turn, tap **A** to break the rear tire loose. Straighten up as you ease off the brake. A tire sliding broadside plows a ridge of sand ahead of its sidewall. Catching that bank can throw the rider. In the air, tap **LB** or **RB** for a small roll correction and release early to level out.
+
+To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tires spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle.
 
 For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Ease the stick toward center to put the front tire down. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. The rail driver stays inside the cage. Wait about four seconds to respawn or press Y to recover now.
 
@@ -63,9 +67,9 @@ Use **Pause → Mark start** on the ground to remember each rider’s position a
 | Back | B | Backspace or Esc | Backspace or Esc |
 | Fullscreen | — | F11 | F11 |
 
-A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables landing vibration. Some keyboards limit the number of simultaneously held keys.
+A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables controller pulses over uneven sand and on landing. Some keyboards limit the number of simultaneously held keys.
 
-The game saves the seed, workshop setups, preferences, combined distance, top speed and best airtime in Godot’s `user://riders.cfg`. Track deformation stays in memory during the session. The game keeps up to 2,048 modified patches about 33 feet across and reclaims the oldest ones first. There are no races, missions, online servers or paid unlocks.
+The game saves the seed, workshop setups, preferences, combined distance, top speed and best airtime in Godot’s `user://riders.cfg`. Track deformation stays in memory during the session. The game keeps up to 3,072 modified patches about 16 feet across and reclaims the oldest ones first. There are no races, missions, online servers or paid unlocks.
 
 ## Work on the game
 

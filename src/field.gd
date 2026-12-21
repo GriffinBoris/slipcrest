@@ -1,7 +1,7 @@
 extends MeshInstance3D
 const Sand = preload("res://src/sand.gd")
 const GRID := 144
-const W := 8
+const W := 12
 const EXTENT := W * Sand.TILE
 static var rings: ArrayMesh
 var model: Sand
@@ -18,7 +18,7 @@ static func clipmap() -> ArrayMesh:
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var half := GRID / 2
-	for level in 11:
+	for level in 12:
 		var start := p.size()
 		var s := Sand.PITCH * (1 << level)
 		for iz in range(-half, half + 1):
@@ -87,6 +87,7 @@ func setup(world: Sand, layer: int) -> void:
 	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_RF)
 	map = ImageTexture.create_from_image(chart)
 	bind_surface("cuts", map)
+	bind_surface("cell_pitch", Sand.PITCH)
 	material_override = material
 
 

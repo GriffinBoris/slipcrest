@@ -6,6 +6,7 @@ render_mode cull_back, world_vertex_coords;
 varying vec3 wp;
 varying vec2 local_ground;
 varying float groove;
+varying float soft_layer;
 varying float shadow;
 varying float strength;
 varying float horizon_blend;
@@ -58,11 +59,21 @@ void vertex(){
 	vec2 e=vec2(max(radius,step_size*.53),0.);
 	vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
 	shadow=textureLod(horizon_tex,uv,0.).r;
+	soft_layer=.5;
+	if(span<65.){
+		vec2 deposit=sheet(p);
+		float blend=1.-smoothstep(19.,62.,span);
+		h+=deposit.x*blend;
+		soft_layer=mix(.5,deposit.y,blend);
+		vec2 r=vec2(max(.11,step_size*.67),0.);
+		slope+=blend*vec2(sheet(p-r.xy).x-sheet(p+r.xy).x,
+		                   sheet(p-r.yx).x-sheet(p+r.yx).x)/(2.*r.x);
+	}
 	// Restrict the finest relief to where vertices can sample it. The normal
 	// function continues gradually outward until the projected spacing is tiny.
 	strength=1.-smoothstep(.24,.69,length(slope));
 	if(step_size<.3){
-		h+=relief(wind(p))*strength*
+		h+=relief(wind(p))*strength*(.56+.82*soft_layer)*
 		   (1.-smoothstep(.001,.021,abs(groove)))*(1.-smoothstep(3.5,8.,distance(p,c)));
 	}
 	local_ground=p-c;
@@ -84,8 +95,8 @@ void fragment(){
 	vec2 slope=vec2(0.);
 	float cut=groove;
 	if(dist<59.){
-		vec2 d=vec2(.049,0.);
-		slope=vec2(offset(p-d.xy)-offset(p+d.xy),offset(p-d.yx)-offset(p+d.yx))/.098;
+		vec2 d=vec2(cell_pitch*.86,0.);
+		slope=vec2(offset(p-d.xy)-offset(p+d.xy),offset(p-d.yx)-offset(p+d.yx))/(2.*d.x);
 		cut=offset(p);
 	}
 	float trench=smoothstep(.002,.051,-cut);
@@ -127,7 +138,7 @@ void fragment(){
 	// Derive the relief normal in world space. At grazing angles
 	// screen-space height derivatives produce pairs of visible lines.
 	if(coarse>0.){
-		float amount=coarse*clean*strength;
+		float amount=coarse*clean*strength*(.56+.82*soft_layer);
 		float delta=.012+.37*footprint;
 		float h=relief(q);
 		vec2 slope_detail=vec2(relief(q+vec2(delta,0.)),relief(q+vec2(0.,delta)))-h;
@@ -143,7 +154,11 @@ void fragment(){
 		sparkle=fine*smoothstep(.345,.5,quartz)*smoothstep(.16,.31,fleck);
 	}
 	NORMAL=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
-	ALBEDO=sand*grain_tint*(1.-.173*trench+.063*bank);
+	// Finer loose deposits catch more light. Tire-compacted floors stay
+	// darker and smooth while displaced shoulders expose fresh grains.
+	float clods=(noise(q*13.)-.5)*coarse;
+	float tone=1.+(soft_layer-.5)*.185-.212*trench+bank*(.079+.16*clods);
+	ALBEDO=sand*grain_tint*tone;
 	ROUGHNESS=.858-.033*bank-.07*trench-.37*sparkle;
 	SPECULAR=.228;
 	AO=1.-trench*.25;

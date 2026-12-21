@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/handling
+touch build/.gdignore
+out="$PWD/build/handling"
+record() {
+    local movie=$1 log="$out/$1.log"
+    if ! tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$out/$movie.avi" \
+        -s "tests/$movie.gd" --quit-after 415 >"$log" 2>&1 || grep -qE 'ERROR:|WARNING:' "$log"; then
+        tail -25 "$log"
+        exit 1
+    fi
+    grep -E "$2" "$log"
+}
+record sweep 'Sweep slides .* 0 crashes'
+record sidewall 'Low speed falls 0, fast falls 1'
+record carve 'Carve true'
+ffmpeg -loglevel error -y -i "$out/sweep.avi" -i "$out/sidewall.avi" -i "$out/carve.avi" \
+    -filter_complex '
+    [0:v]trim=duration=11.3,setpts=PTS-STARTPTS[x];
+    [1:v]trim=duration=4.9,setpts=PTS-STARTPTS[y];
+    [2:v]trim=duration=8.3,setpts=PTS-STARTPTS[z];
+    [x][y][z]concat=n=3:v=1:a=0[out]' \
+    -map '[out]' -pix_fmt yuv420p -c:v libx264 -crf 15 -preset veryfast -movflags +faststart "$out/handling.mp4"

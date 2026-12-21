@@ -21,5 +21,7 @@ run integration --script tests/integration.gd
 grep 'Integration: .*0 failures' build/integration.log
 run sand --script tests/sand_lab.gd
 grep 'Sand: .*0 failures' build/sand.log
+run handling --script tests/handling.gd
+grep 'Handling: .*0 failures' build/handling.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

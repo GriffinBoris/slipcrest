@@ -75,6 +75,7 @@ var markers := []
 var high := true
 var audio_on := true
 var shake := true
+var rumble_delay := [0., 0.]
 var air_assist := true
 var hud := true
 var best := 0.
@@ -209,6 +210,7 @@ func resize():
 
 
 func clear():
+	stop_rumble()
 	for list in [motors, rigs, plumes]:
 		for item in list:
 			item.free()
@@ -384,7 +386,15 @@ func device_changed(id: int, connected: bool):
 		pause_ride()
 
 
+func stop_rumble():
+	for i in active:
+		rumble_delay[i] = 0.
+		if not demo and controls.slots[i] >= 0:
+			Input.stop_joy_vibration(controls.slots[i])
+
+
 func pause_ride():
+	stop_rumble()
 	mode = Mode.PAUSE
 	cursor = 0
 	save_stats()
@@ -664,8 +674,16 @@ func advance(dt: float, inputs: Array):
 		var previous_impact := m.impact
 		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
 		var slot: int = controls.slots[i]
-		if not demo and shake and slot >= 0 and m.impact > previous_impact:
-			Input.start_joy_vibration(slot, m.impact * .34, m.impact * .64, .13)
+		if not demo and shake and slot >= 0:
+			rumble_delay[i] -= dt
+			if m.impact > previous_impact:
+				Input.start_joy_vibration(slot, m.impact * .34, m.impact * .64, .13)
+				rumble_delay[i] = .15
+			elif rumble_delay[i] <= 0. and m.grounded and m.sand_work > .12:
+				var load := minf(1., m.sand_work)
+				var pulse := minf(1., m.surface_pulse + m.side_load)
+				Input.start_joy_vibration(slot, .19 * load, .08 * load + .26 * pulse, .068)
+				rumble_delay[i] = .112 - pulse * .041
 		mileage += m.v.length() * dt
 		best_run = maxf(best_run, m.max_speed)
 		best = maxf(best, m.best_air)

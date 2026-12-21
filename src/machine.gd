@@ -60,6 +60,7 @@ var grounded := true
 var parked := false
 var rest := Vector3.ZERO
 var steer := 0.
+var bar_input := 0.
 var throttle := 0.
 var brake := 0.
 var tuck := 0.
@@ -89,6 +90,8 @@ var lean_input := 0.
 var air_assist := true
 var digging := false
 var rut_depth := 0.
+var sand_work := 0.
+var surface_pulse := 0.
 var breakout := 0.
 var launch_direction := Vector3.BACK
 
@@ -107,6 +110,13 @@ class Tire:
 	var hit := Vector3.ZERO
 	var previous := Vector3.ZERO
 	var roost := Vector3.ZERO
+	var sink := 0.
+	var loose := 0.
+	var lateral_slip := 0.
+	var plow := 0.
+	var caught := 0.
+	var side_force := 0.
+	var strike := 0.
 	var steer := 0.
 
 	func _init(x: float, y: float, z: float, r: float, w: float):
@@ -197,6 +207,8 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	breakout = 0.
 	digging = false
 	rut_depth = 0.
+	sand_work = 0.
+	surface_pulse = 0.
 	parked = true
 	air = 0
 	peak = 0
@@ -211,6 +223,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	crash_spin = Vector3.ZERO
 	crash_velocity = Vector3.ZERO
 	steer = 0
+	bar_input = 0.
 	rpm = 1400
 	flying = false
 	landing_time = 0
@@ -229,6 +242,13 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 		w.speed = 0
 		w.roost = Vector3.ZERO
 		w.slip = 0
+		w.sink = 0.
+		w.loose = 0.
+		w.plow = 0.
+		w.caught = 0.
+		w.lateral_slip = 0.
+		w.side_force = 0.
+		w.strike = 0.
 		w.force = 0
 		w.steer = 0
 
@@ -278,7 +298,15 @@ func step(
 	throttle = move_toward(throttle, -stopping if reverse else gas, dt * 6.)
 	brake = move_toward(brake, 0. if reverse else stopping, dt * 9.)
 	var ratio: float = [.59, .53, .57, .555][kind]
-	steer = lerpf(steer, -turn * ratio / (1. + magnitude * .059), 1. - exp(-dt * 9.))
+	# A fixed steering angle would demand lateral acceleration proportional
+	# to speed squared. Limit curvature to the grip of a carving tire.
+	bar_input = lerpf(bar_input, -turn, 1. - exp(-dt * (7.6 if quad else 6.8)))
+	var cornering: float = (8.3 if quad else 9.15) - 1.2 * wheels.front().loose
+	var max_lock := ratio / (1. + magnitude * .045)
+	var curvature := minf(tan(max_lock) / wheelbase, cornering / maxf(1., magnitude * magnitude))
+	var yaw_target := clampf(bar_input * forward_speed * curvature, -1.42, 1.42)
+	var scrub_angle := .021 * smoothstep(4., 13., magnitude) * (1. + drift)
+	steer = bar_input * minf(max_lock, atan(wheelbase * curvature) + scrub_angle)
 	pitch_input = move_toward(pitch_input, pitch, dt * 5.)
 	lean_input = move_toward(lean_input, roll, dt * 6.)
 	tuck = lerpf(tuck, clampf(magnitude / 35. + pitch * .38, 0., 1.), dt * 6.)
@@ -301,7 +329,10 @@ func step(
 		clampf(maxf(1400. + absf(throttle) * 2070., drive_rpm), 1400., 10300.),
 		minf(1., dt * 13.)
 	)
-	var drive := throttle * minf(mass * pull, watts / maxf(magnitude, 2.))
+	# Engine power limits torque at the spinning axle even when the
+	# vehicle itself is barely moving.
+	var tread_speed: float = axle_rate * wheels.back().radius
+	var drive := throttle * minf(mass * pull, watts / maxf(2., maxf(magnitude, tread_speed)))
 	# Cut ignition at the limiter. An unloaded axle should not accelerate
 	# indefinitely just because the rider holds the throttle in a jump.
 	drive *= 1. - smoothstep(9330., 10250., drive_rpm)
@@ -316,6 +347,9 @@ func step(
 	var fronts := 0
 	var worst_v := 0.
 	var surface := Vector3.ZERO
+	var work := 0.
+	var caught := 0.
+	var pulse := 0.
 	skid = 0.
 	for w in wheels:
 		var arm: Vector3 = basis * w.anchor
@@ -340,11 +374,12 @@ func step(
 		var n := sand.normal(center.x, center.z)
 		# Granular lips yield under load. Blend the fine normal toward the
 		# wider contact support so a single clod cannot tip the axle.
-		n = n.lerp(sand.support(center.x, center.z), .72).normalized()
+		var plane := sand.support(center.x, center.z)
+		var contact_normal := n
+		n = n.lerp(plane, .69).normalized()
 		var gap := ((center.y - floor_y) * n.y - float(w.radius)) / maxf(.45, n.dot(basis.y))
 		var old: bool = w.contact
 		w.contact = gap < sag and basis.y.dot(n) > .18
-		w.compression = clampf(-gap, -sag, travel)
 		w.steer = steer if w.front else 0.
 		var load := 0.
 		var radius: float = w.radius
@@ -355,17 +390,61 @@ func step(
 		var tire_push := 0.
 		w.roost = Vector3.ZERO
 		w.slip = 0.
+		w.plow = 0.
+		w.lateral_slip = 0.
+		w.strike = maxf(0., w.strike - dt * 7.)
 		if w.contact:
 			contacts += 1
 			if w.front:
 				fronts += 1
+			# The tire pushes into a yielding bed in series with its spring.
+			# Only the suspension stroke moves the hub relative to the frame.
+			var fwd := basis.z.rotated(basis.y, w.steer).slide(n).normalized()
+			var left := n.cross(fwd)
+			var motion := v + spin.cross(arm)
+			var approach := motion.dot(n)
+			# Broadside shear shoves a wedge ahead of the sidewall. A tire
+			# already leaning against a raised lip builds resistance faster.
+			var cross_speed := motion.dot(left)
+			var angle := absf(cross_speed) / maxf(1., motion.slide(n).length())
+			var cut := smoothstep(.09, .65, angle) * smoothstep(1.25, 6., absf(cross_speed))
+			var ridge := 0.
+			if cut > .0:
+				var edge: Vector3 = center + left * signf(cross_speed) * (w.width * .5 + .095)
+				ridge = smoothstep(.015, .136, sand.offset(edge.x, edge.z))
+			var pressure_side: float = cut * (.64 + .34 * w.loose + .52 * ridge)
+			w.caught = lerpf(w.caught, pressure_side, 1. - exp(-dt * (11. if cut > 0. else 7.)))
+			var old_sink: float = w.sink
+			w.loose = sand.looseness(center.x, center.z)
+			var pressure: float = maxf(0., (sag - gap - old_sink) / sag - approach * .073)
+			pressure *= .21 / w.width * sqrt(.33 / radius) * (load_per / 890.)
+			var spin_speed: float = absf(w.speed * radius - forward_speed)
+			var floatation := 1. - .61 * smoothstep(2., 20., magnitude)
+			if tire == 1 and driven:
+				floatation *= .78
+			elif tire == 2:
+				floatation *= 1.16
+			var yield_depth: float = (.012 + .065 * w.loose) * sqrt(minf(2.5, pressure))
+			yield_depth *= floatation + .38 * smoothstep(1., 12., spin_speed)
+			yield_depth += w.caught * (.032 + .058 * w.loose)
+			yield_depth += .063 * w.loose * smoothstep(2., 9., -approach)
+			yield_depth = minf(yield_depth, minf(radius * .39, maxf(0., sag - gap)))
+			var rate := 13. if yield_depth > old_sink else 8.
+			rate += minf(21., absf(approach) * 4. + magnitude * .67)
+			w.sink = lerpf(old_sink, yield_depth, 1. - exp(-rate * dt))
+			gap += w.sink / maxf(.65, n.dot(basis.y))
+			w.compression = clampf(-gap, -sag, travel)
 			var leg: Vector3 = arm + basis.y * w.compression
 			var surface_v := v + spin.cross(leg)
 			var norm_speed := surface_v.dot(n)
+			var sink_rate: float = (w.sink - old_sink) / dt
+			var closing := norm_speed + clampf(sink_rate, -.46, .94) * .64
+			var strike := smoothstep(2., 8., -norm_speed)
+			w.strike = maxf(w.strike, strike)
 			worst_v = maxf(worst_v, -norm_speed)
 			var progressive := 1. + .116 * maxf(0., -norm_speed - 2.)
 			load = clampf(
-				stiffness * (sag + w.compression) - damping * norm_speed * progressive,
+				stiffness * (sag + w.compression) - damping * closing * progressive,
 				0.,
 				load_per * 25.
 			)
@@ -374,8 +453,6 @@ func step(
 			w.hit = center - n * radius + basis.y * w.compression
 			surface += n
 			# Friction ellipse combines braking/drive with cornering grip.
-			var fwd := basis.z.rotated(basis.y, w.steer).slide(n).normalized()
-			var left := n.cross(fwd)
 			var along := surface_v.dot(fwd)
 			var side := surface_v.dot(left)
 			var slip: float = w.speed * radius - along
@@ -383,27 +460,32 @@ func step(
 			var trench := smoothstep(.004, .135, depth)
 			if driven:
 				rut_depth = maxf(rut_depth, depth)
-			var mu := 1.20 - trench * .21
-			var bite := .57
-			var resistance := .048 + .079 * trench
-			var side_grip := 1.
+			# Loose sand builds thrust more gradually. Once up to speed the
+			# tire rides higher. Each front wheel cuts its own line in turns.
+			var loose: float = w.loose
+			var plow: float = w.sink / radius
+			var mu := 1.285 - loose * .225 - trench * .12
+			var bite := .64 - .39 * loose
+			var resistance := .035 + .049 * loose + .45 * plow + .034 * trench
+			resistance += loose * .048 * smoothstep(.42, 3., absf(side))
+			var side_grip := 1.29 - .31 * loose + .65 * plow
 			var shear := 1.
 			# Paddles scoop more loose sand under power but scrub sideways.
 			# The round hardpack profile rolls easily and resists a drift.
 			if tire == 1:
 				if driven:
-					mu += .19 + .085 * trench
-					bite = .91
+					mu += .06 + .27 * loose + .085 * trench
+					bite = .81
 					shear = 1.44
 					resistance += .019
-					side_grip = .73
+					side_grip *= .79
 				else:
-					side_grip = 1.09
+					side_grip *= 1.10
 			elif tire == 2:
-				mu -= .128 + .078 * trench
-				bite = .47
-				resistance *= .76
-				side_grip = 1.16
+				mu -= .046 + .17 * loose + .078 * trench
+				bite *= .83
+				resistance *= .72 + loose * .42
+				side_grip *= 1.16
 				shear = .81
 			if digging and driven:
 				mu = .16
@@ -412,23 +494,39 @@ func step(
 			var lateral: float = -side * side_grip * mass * (10.1 if quad else 9.1) / wheels.size()
 			if driven:
 				lateral *= 1. - drift * .79
+			# A slipping tire has to build a sidewall of grains. In an old
+			# groove the slope difference nudges it toward the bottom.
+			var edge := clampf((contact_normal - plane).dot(left), -.37, .37)
+			lateral += edge * load * .58 * trench
+			var delay := .012 + loose * (.022 if driven else .017)
+			w.side_force = lerpf(w.side_force, lateral, 1. - exp(-dt / delay))
+			lateral = w.side_force
 			var traction := Vector2(slip * load_per * bite, lateral)
 			var budget := load * mu
-			# The performance drivetrain can saturate the rear tyres at
-			# launch. Preserve some cornering grip for directional stability.
-			if driven and (kind == RAIL or kind == TWIN):
-				traction.y = clampf(lateral, -.83 * budget, .83 * budget)
-				var spare := sqrt(maxf(0., budget * budget - traction.y * traction.y))
-				traction.x = clampf(traction.x, -spare, spare)
-			else:
-				traction = traction.limit_length(budget)
+			# The edges of a sinking wheel also push a wedge of sand sideways.
+			# Reserve side force before applying drive. At full throttle the
+			# wheel can spin and dig instead of swinging the rear end around.
+			var wall: float = w.caught * smoothstep(.4, 3., absf(side))
+			caught = maxf(caught, wall * minf(1., load / load_per))
+			var wedge := load * (plow * .62 * smoothstep(.16, 2.5, absf(side)) + wall * .91)
+			var side_budget := budget * (.88 if driven else .94)
+			traction.y = clampf(lateral, -side_budget, side_budget)
+			var spare := sqrt(maxf(0., budget * budget - traction.y * traction.y))
+			traction.x = clampf(traction.x, -spare, spare)
+			traction.y -= signf(side) * wedge * (1. - drift * .38 if driven else 1.)
 			tire_push = traction.x
 			var rolling: float = clampf(along * 2., -1., 1.) * load * resistance
 			var tire_force := fwd * (tire_push - rolling) + left * traction.y
 			force += n * load + tire_force
-			moment += leg.cross(n * load) + (leg - n * radius * .53).cross(tire_force)
+			# Use the buried edge as the lever as a sideways wheel catches.
+			var lever := radius * lerpf(.53, 1., minf(1., wall))
+			moment += leg.cross(n * load) + (leg - n * lever).cross(tire_force)
 			w.slip = absf(slip) + absf(side) * 1.27
 			skid = maxf(skid, absf(side))
+			w.lateral_slip = side
+			w.plow = clampf((plow * 2.2 + .58 * loose) * load / load_per, 0., 1.6)
+			work += w.plow * smoothstep(.1, 3.8, magnitude + w.slip) / wheels.size()
+			pulse = maxf(pulse, absf(load - w.force) / load_per * .52 + absf(sink_rate) * .29)
 			if load > 10. and (surface_v.length_squared() > .14 or w.slip > 1.):
 				w.roost = sand.imprint(
 					w.hit,
@@ -442,9 +540,20 @@ func step(
 					w.speed,
 					Vector2(fwd.x, fwd.z),
 					slip,
-					side
+					side,
+					loose,
+					strike,
+					w.caught,
+					w.sink
 				)
 			w.previous = w.hit
+		else:
+			w.sink = 0.
+			w.caught = 0.
+			w.compression = -sag
+			w.side_force = 0.
+			w.loose = 0.
+			w.strike = 0.
 		w.force = load
 		w.speed = clampf(w.speed + (wheel_drive - tire_push * radius) * dt / iw, -46., 154.)
 		var braking: float = brake * (480. if w.front else 340.) + (drift * 580. if driven else 0.)
@@ -459,6 +568,8 @@ func step(
 		)
 		w.angle = wrapf(w.angle + w.speed * dt, -PI, PI)
 	grounded = contacts > 0
+	sand_work = lerpf(sand_work, work, 1. - exp(-dt * 17.))
+	surface_pulse = maxf(minf(pulse, 1.), surface_pulse - dt * 4.) if grounded else 0.
 	stunt = ""
 	touchdown = maxf(0., touchdown - dt)
 	var local := basis.transposed() * spin
@@ -481,32 +592,33 @@ func step(
 		flying = false
 		air = 0
 		peak = 0
-		# A lateral slide can catch the outside tyre. Demand sustained
-		# slip and opposite lean at speed; gentle carving remains safe.
-		var crossed := absf(v.dot(basis.x)) > 5.4 and v.length() > 11.
-		var high_side := kind != RAIL and crossed and absf(turn) > .72 and turn * lean_input < -.57
-		side_load = move_toward(side_load, 1. if high_side else 0., dt * (4. if high_side else 6.))
-		if side_load > .96:
-			_crash(v, spin)
-			return
+		# Balance assistance fades while a sidewall is buried. The
+		# contact torque, not the control inputs, determines a rollover.
+		side_load = maxf(caught, side_load - 4.1 * dt)
+		var trip := smoothstep(.24, .86, side_load)
 		# The rider balances the bike into a bend. The quad gets a softer anti-roll bar.
 		var upright := Vector3.UP.lerp(surface.normalized(), .62 if quad else .28).normalized()
 		var bank := asin(clampf(basis.x.dot(upright), -1., 1.))
-		var aim: float = (-steer * minf(3.0, magnitude * .21) + roll * .18) * (.16 if quad else 1.)
+		var bank_target := -atan(yaw_target * forward_speed / G)
+		var aim: float = (bank_target + lean_input * .16) * (.14 if quad else .92)
 		var balance: float = (
 			clampf(aim - bank, -.76, .76) * (51. if quad else 76.)
 			- local.z * (6.1 if quad else 10.9)
 		)
-		moment += basis.z * inertia.z * balance
-		# Countersteering and rider weight shift. Reduced authority when sliding.
-		var yaw_rate := steer * forward_speed / wheelbase
-		yaw_rate = clampf(yaw_rate, -1.77, 1.77)
-		moment += (
-			basis.y
-			* inertia.y
-			* (yaw_rate - local.y)
-			* (5.2 if kind == RAIL else (3.0 if quad else 4.6))
-		)
+		# The bike rider counters the roll moment at the contact patch.
+		# Remain sensitive to big impacts and deliberately crossed controls.
+		if not quad:
+			var correction := clampf(moment.dot(basis.z) / inertia.z, -32., 32.)
+			balance -= correction * .79
+		moment += basis.z * inertia.z * balance * (1. - .93 * trip)
+		# A little trail aligns the front end with actual travel. Allow more
+		# rotation under the rear brake. Never rotate the velocity directly.
+		var side_speed := v.dot(basis.x)
+		var follow := clampf(side_speed / maxf(4., magnitude), -.6, .6)
+		var trail := follow * smoothstep(2., 9., forward_speed) * (1. - drift * .89)
+		var yaw_rate := yaw_target * (1. + drift * .58) + trail * 2.4
+		var authority := lerpf(4.1, 12.5, smoothstep(3., 18., magnitude))
+		moment += basis.y * inertia.y * (yaw_rate - local.y) * authority
 		moment += basis.x * inertia.x * (pitch_input * 4.2 - local.x * 1.55)
 		# On a rear-only touchdown the rider counters the drive torque.
 		# Pulling back intentionally releases the correction for wheelies.
@@ -572,29 +684,32 @@ func step(
 		moment += (
 			basis.x
 			* inertia.x
-			* (pitch_input * 8.7 - throttle * .38 + brake * .76 - local.x * 1.16 + assist)
+			* (pitch_input * 7.8 - throttle * .38 + brake * .76 - local.x * 2.32 + assist)
 			* control
 		)
-		var twist: float = -turn * 4.8 - local.y * 1.4
+		var twist: float = bar_input * 3.95 - local.y * 2.53
 		if air_assist:
 			# Opt-in game steering changes the trajectory as well as the pose.
 			# The launch frame stays horizontal through flips. Never add lift.
 			var side := launch_direction.cross(Vector3.UP)
 			var side_speed := v.dot(side)
-			var desired := turn * (6.4 if quad else 7.7)
-			var lateral := clampf((desired - side_speed) * 1.32, -7., 7.)
+			var desired := turn * (5.85 if quad else 6.72)
+			var lateral := clampf((desired - side_speed) * 1.32, -5.9, 5.9)
 			force += side * mass * lateral * control
 			force += launch_direction * mass * (1.55 * gas - 4.1 * stopping) * control
 			var path := Vector3(v.x, 0, v.z).normalized()
 			var twist_error := clampf(basis.z.cross(path).y, -1., 1.)
-			twist = -turn * 6.2 + twist_error * 8.8 - local.y * 3.05
+			var air_turn := bar_input * lerpf(4.36, 2.28, smoothstep(12., 32., v.length()))
+			twist = air_turn + twist_error * 11.7 - local.y * 4.68
 		moment += basis.y * inertia.y * twist * control
-		moment += (
-			basis.z
-			* inertia.z
-			* (roll * 7.6 - local.z * 1.31 - (1. - absf(roll)) * (local.z * 2.65 + basis.x.y * 8.1))
-			* control
-		)
+		# Slew to a modest roll rate while held. On release arrest
+		# rotation and right the machine using the shortest bank angle.
+		var bank := atan2(basis.x.y, basis.y.y)
+		var roll_rate := lean_input * 1.76
+		var neutral_roll := 1. - smoothstep(.05, .56, absf(lean_input))
+		roll_rate -= neutral_roll * clampf(bank * 3.65, -1.87, 1.87)
+		var roll_damping := lerpf(control, maxf(.76, control), neutral_roll)
+		moment += basis.z * inertia.z * (roll_rate - local.z) * 6.5 * roll_damping
 	# Keep the incoming momentum for ejection before a bump stop or
 	# normal impulse has absorbed the impact.
 	var incoming := v
@@ -633,7 +748,8 @@ func step(
 	max_speed = maxf(max_speed, speed())
 	var ground := sand.height(p.x, p.z)
 	var clearance := p.y - ground
-	if clearance < 1.1 and (basis.y.y < .12 or clearance < .16):
+	var tipped := side_load > .24 and basis.y.dot(surface.normalized()) < .44
+	if clearance < 1.1 and (basis.y.y < .12 or clearance < .16 or tipped):
 		_crash(incoming, incoming_spin)
 	elif clearance < .34:
 		p.y = ground + .34
@@ -721,6 +837,8 @@ func _crash(incoming: Vector3, rotation: Vector3):
 	stunt = ""
 	lift = 0.
 	impact = 1.
+	sand_work = 0.
+	surface_pulse = 0.
 	digging = false
 	flying = false
 	skid = 0.
@@ -731,6 +849,10 @@ func _crash(incoming: Vector3, rotation: Vector3):
 		w.contact = false
 		w.roost = Vector3.ZERO
 		w.slip = 0.
+		w.sink = 0.
+		w.plow = 0.
+		w.caught = 0.
+		w.strike = 0.
 		w.force = 0.
 
 
@@ -776,8 +898,10 @@ func _tumble(dt: float):
 			var slide := (v + spin.cross(arm)).slide(normal)
 			var tangent := slide.normalized()
 			axis = _angular_response(arm, tangent)
+			# The smooth steel cage skims farther than tire or bodywork.
 			var friction := minf(
-				.72 * impulse, slide.length() / (1. / mass + axis.dot(arm.cross(tangent)))
+				(.56 if kind == RAIL else .72) * impulse,
+				slide.length() / (1. / mass + axis.dot(arm.cross(tangent)))
 			)
 			v -= tangent * (friction / mass)
 			spin -= axis * friction

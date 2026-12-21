@@ -5,9 +5,9 @@ const N := 4096
 const STEP := 4.0
 const PERIOD := N * STEP
 const TILE := 128
-const PITCH := 0.078125
+const PITCH := 0.0390625
 const SPAN := TILE * PITCH
-const MAX_TILES := 2048
+const MAX_TILES := 3072
 const ZERO := 0.
 const REPOSE := .655 * PITCH
 const NEIGHBOURS := [
@@ -38,6 +38,9 @@ var horizon: ImageTexture
 var data := FileAccess.get_file_as_bytes("res://assets/sand/erg.bin")
 var surface: ImageTexture
 var tiles := {}
+# The signed volume and the amount of packed sand are independent. The
+# same groove can have a firm floor and a loose shoulder after a slide.
+var packing := {}
 var dirty := {}
 var touched := 0
 
@@ -69,6 +72,7 @@ class Parcel:
 	var pos: Vector3
 	var velocity: Vector3
 	var amount: float
+	var spread := Vector2.ZERO
 	var update: float
 	var age := 0.
 
@@ -79,6 +83,7 @@ func _init(seed_value: int = 0):
 
 func reseed(seed_value: int):
 	tiles.clear()
+	packing.clear()
 	bed.clear()
 	dirty.clear()
 	in_flight.clear()
@@ -242,8 +247,46 @@ func offset(x: float, z: float) -> float:
 	)
 
 
+# Wind deposits a thin layer over the large dune shapes. The same function
+# runs in surface.gdshaderinc. Integer frequencies preserve the desert seam.
+# Return elevation in metres and the loose fraction of the undisturbed bed.
+func sheet(x: float, z: float) -> Vector2:
+	var u := (x + phase.x) * (TAU / PERIOD)
+	var v := (z + phase.y) * (TAU / PERIOD)
+	var fold := sin(812. * u + 351. * v + 1.53 * sin(222. * v - 173. * u))
+	var pocket := cos(533. * v - 229. * u + 1.21 * fold)
+	var softness := clampf(.58 + .23 * fold + .29 * pocket, .10, .99)
+	var swell := sin(1753. * v - 732. * u + 1.61 * fold + .76 * pocket)
+	var curl := cos(2743. * u + 2292. * v + 1.47 * swell)
+	var chop := sin(6113. * v - 1032. * u + 1.87 * curl + fold)
+	var height_m := (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness)
+	return Vector2(height_m, softness)
+
+
 func height(x: float, z: float) -> float:
-	return base(x, z) + offset(x, z)
+	return base(x, z) + sheet(x, z).x + offset(x, z)
+
+
+func _packed(i: int, j: int) -> float:
+	var layer: Image = packing.get(Vector2i(i >> 7, j >> 7))
+	return layer.get_pixel(i & 127, j & 127).r if layer else 0.
+
+
+func packed(x: float, z: float) -> float:
+	var u := x / PITCH
+	var v := z / PITCH
+	var i := floori(u)
+	var j := floori(v)
+	return lerpf(
+		lerpf(_packed(i, j), _packed(i + 1, j), u - i),
+		lerpf(_packed(i, j + 1), _packed(i + 1, j + 1), u - i),
+		v - j
+	)
+
+
+func looseness(x: float, z: float) -> float:
+	var bank := smoothstep(.004, .066, offset(x, z))
+	return lerpf(sheet(x, z).y * (1. - .82 * packed(x, z)), 1., bank)
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -261,10 +304,12 @@ func get_tile(key: Vector2i) -> Image:
 		if tiles.size() >= MAX_TILES:
 			var oldest = tiles.keys()[0]
 			tiles.erase(oldest)
+			packing.erase(oldest)
 			dirty[oldest] = true
 		im = Image.create(TILE, TILE, false, Image.FORMAT_RF)
 		im.fill(Color.BLACK)
 		tiles[key] = im
+		packing[key] = Image.create(TILE, TILE, false, Image.FORMAT_R8)
 	dirty[key] = true
 	return im
 
@@ -295,7 +340,7 @@ func wake(key: Vector2i):
 
 # All values are signed metres. Transfers on the equal-area grid are paired:
 # one negative change must reappear as positive volume or as material in flight.
-func add(key: Vector2i, amount: float):
+func add(key: Vector2i, amount: float, pressure := 0.):
 	if absf(amount) < .000000001:
 		return
 	var tile := get_tile(Vector2i(key.x >> 7, key.y >> 7))
@@ -303,11 +348,32 @@ func add(key: Vector2i, amount: float):
 	var y := key.y & 127
 	var value := tile.get_pixel(x, y).r + amount
 	tile.set_pixel(x, y, Color(value, 0, 0))
-	if absf(value) > .019:
+	if pressure > 0. or amount > .00025:
+		var layer: Image = packing[Vector2i(key.x >> 7, key.y >> 7)]
+		var density := layer.get_pixel(x, y).r
+		# Rolling pressure packs the floor. Arriving loose grains bury it.
+		if pressure > 0.:
+			density += (1. - density) * minf(.81, pressure)
+		elif density > 0.:
+			density *= maxf(0., 1. - amount * 26.)
+		layer.set_pixel(x, y, Color(density, 0., 0.))
+	if absf(value) > .012:
 		wake(key)
 
 
 func pour(at: Vector2, amount: float):
+	# A heavy clump from a broadside skid breaks apart on impact. Give it
+	# a larger footprint immediately, before the next slope relaxation.
+	if amount > .18:
+		var count := ceili(amount / .095)
+		for j in count:
+			var delta := Vector2.from_angle(j * 2.39996323) * (.65 * sqrt(j))
+			_splat(at + delta, amount / count)
+	else:
+		_splat(at, amount)
+
+
+func _splat(at: Vector2, amount: float):
 	var i := Vector2i(at.floor())
 	var f := at - Vector2(i)
 	add(i, amount * (1. - f.x) * (1. - f.y))
@@ -337,7 +403,15 @@ func fly():
 				var headroom := maxf(0., p.y - height(p.x, p.z))
 				var fraction := headroom / maxf(.00001, headroom - gap)
 				var hit := p.lerp(q, clampf(fraction, 0., 1.))
-				pour(Vector2(hit.x, hit.z) / PITCH, packet.amount)
+				# A rotating patch releases a fan of grains. Spread its landing
+				# across the direction of throw instead of stamping a single mound.
+				var at := Vector2(hit.x, hit.z) / PITCH
+				if packet.spread.is_zero_approx():
+					pour(at, packet.amount)
+				else:
+					pour(at, packet.amount * .42)
+					pour(at + packet.spread, packet.amount * .29)
+					pour(at - packet.spread, packet.amount * .29)
 				tossed -= packet.amount
 				continue
 			packet.pos = q
@@ -354,19 +428,21 @@ func rock(cell: Vector2i) -> float:
 		return bed[cell]
 	if bed.size() > 16384:
 		bed.clear()
-	var h := base(cell.x * PITCH, cell.y * PITCH)
+	var x := cell.x * PITCH
+	var z := cell.y * PITCH
+	var h := base(x, z) + sheet(x, z).x
 	bed[cell] = h
 	return h
 
 
 # Move unstable pairs toward the angle of repose. Only changed cells are active.
 # A fixed work budget amortizes a collapsing wall across multiple physics steps.
-func settle(dt: float, budget := 58):
+func settle(dt: float, budget := 88):
 	clock += dt
 	sample_air()
 	if not in_flight.is_empty():
 		fly()
-	budget += mini(176, avalanches.size() / 13)
+	budget += mini(260, avalanches.size() / 14)
 	var end := mini(queue.size(), cursor + budget)
 	while cursor < end:
 		var k := queue[cursor]
@@ -419,30 +495,46 @@ func imprint(
 	omega := 0.,
 	heading := Vector2.UP,
 	shear := 0.,
-	lateral_slip := 0.
+	lateral_slip := 0.,
+	loose := .5,
+	plunge := 0.,
+	caught := 0.,
+	sink := 0.
 ) -> Vector3:
 	var a := Vector2(last.x, last.z) / PITCH
 	var b := Vector2(pos.x, pos.z) / PITCH
 	var axis := b - a
 	var length := axis.length()
-	if length > 11. or (length < .025 and slip < 1.) or load_ratio <= 0.:
+	if length > 22. or (length < .025 and slip < 1.) or load_ratio <= 0.:
 		return Vector3.ZERO
 	var forward := heading.normalized()
 	if forward.is_zero_approx():
 		forward = Vector2.UP
 	axis = axis / length if length > .105 else forward
 	var across := Vector2(axis.y, -axis.x)
-	var rad := width * .5 / PITCH
-	var margin := rad + 1.1
+	# Turning broadside exposes the longer contact chord of the buried
+	# wheel. The rut follows its projected width across the actual path.
+	var chord := 2. * sqrt(maxf(0., sink * (2. * radius - sink)))
+	var transverse := absf(axis.cross(forward))
+	var span := lerpf(width, maxf(width, chord), transverse * minf(1., caught * 1.4))
+	var rad := span * .5 / PITCH
+	var margin := rad + 2.1
 	var stress := clampf(pow(load_ratio, .77), .04, 2.25)
 	# Loose bands between wind-compacted patches give the rut an uneven lip.
 	var sorted := sin((pos.x + phase.x) * 1.97 + sin(pos.z * .45)) * sin(pos.z * 2.44 + phase.y)
 	stress *= 1. + sorted * .11
-	var travel := minf(1., length)
+	var travel := minf(1., length * .5)
 	var spin := minf(38., slip) * dt
 	var scoop := smoothstep(1.2, 18., absf(shear))
-	var digging := 1. - smoothstep(.1, 1.1, length)
-	var blade := .012 * travel + .0009 * travel * minf(15., slip) + spin * (.012 + .047 * digging)
+	var digging := 1. - smoothstep(.2, 2.2, length)
+	# A rolling tread squeezes a berm out to each side. Sliding cuts a
+	# broader channel. A spinning tire can still excavate a packed floor.
+	var slide := smoothstep(.38, 4.8, absf(lateral_slip))
+	var blade := (.012 + .0009 * minf(15., slip)) * travel
+	blade *= (.64 + .96 * loose + .36 * slide) * (1. + .49 * plunge)
+	blade += spin * (.014 + .045 * digging)
+	blade += travel * (.051 * caught + .029 * slide * transverse) * (.42 + loose)
+	var press := travel * minf(1.6, stress) * (.55 - .31 * scoop)
 	var tread := TAU * radius / (10 if width > .19 else 13)
 	var removed := 0.
 	var balance := 0.
@@ -452,11 +544,11 @@ func imprint(
 			var along := local.dot(axis)
 			var side := local.dot(across)
 			var reach := maxf(-along, along - length)
-			if reach > .96 or absf(side) > rad + .32:
+			if reach > 1.92 or absf(side) > rad + .61:
 				continue
 			var profile := (
-				(1. - smoothstep(rad * .32, rad + .32, absf(side)))
-				* (1. - smoothstep(.0, .96, reach))
+				(1. - smoothstep(rad * .32, rad + .61, absf(side)))
+				* (1. - smoothstep(.0, 1.92, reach))
 			)
 			var arc := (
 				rotation * radius + (along - length) * PITCH * signf(omega) - absf(side) * .041
@@ -464,33 +556,57 @@ func imprint(
 			var lug := 1. + .44 * (1. - smoothstep(1., 9., slip)) * cos(TAU * arc / tread)
 			var used := maxf(0., -pixel(x, z))
 			var amount := blade * stress * profile * lug / (1. + used * (7. - scoop * 5.2))
-			add(Vector2i(x, z), -amount)
+			add(Vector2i(x, z), -amount, press * profile)
 			removed += amount
 			balance += amount * side
 	if removed < .0000001:
 		return Vector3.ZERO
-	var eject := removed * scoop * (.31 + .54 * digging)
+	var churn := maxf(scoop, (.12 + .38 * loose) * smoothstep(.63, 4.2, absf(shear)))
+	churn = maxf(churn, maxf(.8 * slide, plunge))
+	var eject := removed * churn * (.41 + .44 * digging)
 	var berm := removed - eject
 	balance = clampf(
 		.5 + .22 * balance / (removed * rad) + .29 * tanh(lateral_slip * .36), .09, .91
 	)
+	# Plow material into a traveling bank at the leading sidewall.
+	var shove := berm * minf(.37, .36 * caught) * transverse
+	if shove > .000001:
+		var wall := Vector2(forward.y, -forward.x) * signf(lateral_slip)
+		var ridge := b + wall * ((width * .5 + .087) / PITCH)
+		# Distribute the wedge over the loaded length of the sidewall.
+		# A fast skid should raise a rounded bank, not a single spike.
+		var samples := maxi(3, ceili(2. * rad))
+		for i in samples:
+			var edge := ridge + forward * rad * (2. * (i + .5) / samples - 1.)
+			pour(edge, shove * .63 / samples)
+			pour(edge + wall * 1.37, shove * .37 / samples)
+		berm -= shove
 	var count := maxi(1, ceili(length))
 	for i in count:
 		var center := a.lerp(b, (i + .5) / count)
-		var spread := across * (rad + .67 + minf(1.9, absf(lateral_slip) * .21))
-		pour(center + spread, berm * balance / count)
-		pour(center - spread, berm * (1. - balance) / count)
+		var scatter := grains.randf_range(-.19, .36) * loose
+		var spread := across * (rad + 1.18 + scatter * 2. + minf(3.8, absf(lateral_slip) * .42))
+		var rows := clampi(ceili(berm / count / .128), 1, 6)
+		for row in rows:
+			var reach := spread + across * row * 1.15
+			pour(center + reach, berm * balance / (count * rows))
+			pour(center - reach, berm * (1. - balance) / (count * rows))
 	var kick := Vector3.ZERO
 	if eject > .00000001:
 		var packet := Parcel.new()
-		var speed := minf(5.8, .72 + .105 * absf(shear)) * grains.randf_range(.73, 1.18)
-		var side := grains.randf_range(-.182, .182) * speed + clampf(lateral_slip * .23, -3., 3.)
+		var speed := minf(7.5, .89 + .29 * absf(shear) + .68 * slide) * grains.randf_range(.74, 1.23)
+		speed = lerpf(speed, minf(5.8, .72 + .105 * absf(shear)), digging)
+		var side := grains.randf_range(-.182, .182) * speed + clampf(lateral_slip * .61, -4.2, 4.2)
 		var velocity := Vector2(forward.y, -forward.x) * side - forward * speed * signf(shear)
 		# Deeper pits engage more of the rising back of the wheel.
 		var surface := height(pos.x, pos.z)
 		var buried := clampf(-offset(pos.x, pos.z), 0., .45)
-		var up := (.98 + speed * .493 + buried * 3.05) * grains.randf_range(.87, 1.13)
+		var up := (.94 + speed * .53 + buried * 3.05 + plunge * 2.1) * grains.randf_range(.78, 1.26)
 		kick = Vector3(velocity.x, up, velocity.y)
+		if length > .18:
+			var fling := clampf((absf(omega) * radius - absf(shear)) * .077, 0., 1.)
+			kick.y += (1.48 * fling + .75 * slide) * (.53 + .62 * loose)
+			packet.spread = across * (.68 + .66 * loose + slide) + axis * length * .36
 		packet.velocity = kick
 		packet.pos = Vector3(pos.x, surface + .046, pos.z)
 		packet.amount = eject

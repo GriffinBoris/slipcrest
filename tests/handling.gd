@@ -1,0 +1,211 @@
+extends SceneTree
+const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/sand.gd")
+const DT := 1. / 120.
+var failures := 0
+var checks := 0
+
+
+# Use the production wheel, displacement, packing and avalanche solvers.
+# Remove the dune grade here so gravity cannot disguise tire resistance.
+class Patch extends Sand:
+	var soft := .94
+
+	func base(_x: float, _z: float) -> float:
+		return 0.
+
+	func sheet(_x: float, _z: float) -> Vector2:
+		return Vector2(0., soft)
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ", label)
+		failures += 1
+
+
+func _initialize():
+	var patch := Patch.new()
+	for kind in 4:
+		compaction(patch, kind)
+		fast_turn(patch, kind)
+		test_spin(patch, kind)
+		roll(patch, kind)
+		braked_corner(patch, kind)
+	landing(patch)
+	for direction in [-1., 1.]:
+		skid(patch, direction, 4.)
+		skid(patch, direction, 10.)
+		skid(patch, direction, 10., .10)
+	for intensity in [.75, 1.]:
+		crest(intensity)
+	print("Handling: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func rolling(s: Sand, kind: int, speed: float) -> Machine:
+	var m := Machine.new(s, kind)
+	m.spawn(Vector2.ZERO)
+	m.v.z = speed
+	for w in m.wheels:
+		w.speed = speed / w.radius
+	return m
+
+
+func coast(s: Sand, kind: int) -> Vector3:
+	var m := rolling(s, kind, 12.)
+	var start := s.shifted
+	var sink := 0.
+	for i in 300:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		s.settle(DT)
+		if i >= 60:
+			sink += m.wheels[0].sink / 240.
+	return Vector3(sink, m.v.z, s.shifted - start)
+
+
+func compaction(s: Patch, kind: int):
+	s.reseed(0)
+	s.soft = .09
+	var hard := coast(s, kind)
+	s.reseed(0)
+	s.soft = .94
+	var fresh := coast(s, kind)
+	var used := coast(s, kind)
+	print("  Model ", kind, " coast (sink, speed, volume) ", hard, " fresh ", fresh, " used ", used)
+	expect(fresh.x > hard.x * 2. and fresh.x > .025, "soft support sinks under the same load")
+	expect(fresh.y < hard.y - .64, "loose ground dissipates momentum")
+	expect(fresh.z > hard.z * 1.30, "a softer bed cuts deeper")
+	expect(used.x < fresh.x * .78 and used.y > fresh.y + .19, "a second vehicle feels the packed line")
+	expect(used.z < fresh.z * .86, "the packed line moves less material")
+	s.reseed(0)
+	expect(s.packing.is_empty() and s.packed(0., 10.) == 0., "no previous density after reseed")
+
+
+func fast_turn(s: Patch, kind: int):
+	s.reseed(0)
+	s.soft = .78
+	var m := rolling(s, kind, 24.)
+	var slip := 0.
+	var turn := 0.
+	for tick in 540:
+		m.step(DT, .84, 0., 1. if tick > 34 and tick < 396 else 0., 0., 0., false)
+		s.settle(DT)
+		slip = maxf(slip, m.skid)
+		turn = maxf(turn, -atan2(m.basis.z.x, m.basis.z.z))
+	expect(turn > .53, "fast steering still changes the heading")
+	expect(slip < 3. and m.v.z > 0., "a powered corner does not spin the chassis sideways")
+	expect(m.basis.y.y > .94 and m.crash_count == 0, "recover upright on release")
+
+
+func test_spin(s: Patch, kind: int):
+	s.reseed(0)
+	s.soft = .89
+	var m := rolling(s, kind, 0.)
+	var speed_delta := 0.
+	for tick in 170:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		s.settle(DT)
+		var w = m.wheels.back()
+		speed_delta = maxf(speed_delta, w.speed * w.radius - m.v.dot(m.basis.z))
+	expect(speed_delta > 2. and m.v.z > 3., "driven wheel slips while vehicle moves forward")
+	expect(m.sand_work > .1 and s.shifted > .012, "under power the tires displace material")
+	m.recover()
+	expect(m.sand_work == 0. and m.wheels.back().sink == 0., "reset releases soil load")
+
+
+func roll(s: Patch, kind: int):
+	var m := rolling(s, kind, 24.)
+	m.p.y += 35.
+	var peak := 0.
+	var speed := 0.
+	for tick in 198:
+		m.step(DT, 0., 0., 0., 0., 1. if tick < 56 else 0., false)
+		peak = maxf(peak, absf(atan2(m.basis.x.y, m.basis.y.y)))
+		speed = maxf(speed, absf(m.spin.dot(m.basis.z)))
+	expect(peak > .21 and peak < 1.1 and speed < 1.95, "controlled airborne roll rate")
+	var bank := absf(atan2(m.basis.x.y, m.basis.y.y))
+	print("  Air roll degrees, peak ", rad_to_deg(peak), " after release ", rad_to_deg(bank))
+	expect(bank < .085 and m.flying, "release levels bank independently of flight pitch")
+
+
+# Start straight and create slip with the same throttle, steering and rear
+# brake inputs a player can give. The handling must also work outside a
+# controlled broadside launch.
+func braked_corner(s: Patch, kind: int):
+	s.soft = .78
+	var ordinary := 0.
+	for braking in [false, true]:
+		s.reseed(0)
+		var m := rolling(s, kind, 20.)
+		for i in 360:
+			var turn := 1. if i > 24 and i < 300 else 0.
+			m.step(DT, .72, 0., turn, 0., 0., braking and i > 90 and i < 240)
+			s.settle(DT)
+		if not braking:
+			ordinary = s.shifted
+			expect(m.crash_count == 0, "clean turn under power")
+		else:
+			expect(s.shifted > ordinary * 1.17, "rear brake slide digs in")
+			var tip := kind == Machine.MX or kind == Machine.UTILITY
+			expect(m.crash_count == int(tip), "a sustained skid respects vehicle stability")
+
+
+func landing(s: Patch):
+	s.reseed(0)
+	s.pour(Vector2(-.06, .18), 2.8)
+	var peak := 0.
+	var total := 0.
+	for im in s.tiles.values():
+		for h in im.get_data().to_float32_array():
+			peak = maxf(peak, h)
+			total += h
+	expect(absf(total - 2.8) < .00001, "a large clump spreads across tiles without volume loss")
+	expect(peak < .18, "a large clump disperses on impact")
+
+
+func skid(s: Patch, direction: float, speed: float, soft := .86):
+	s.reseed(0)
+	s.soft = soft
+	var m := rolling(s, Machine.MX, 1.)
+	m.v.x = direction * speed
+	var grabbed := 0.
+	for i in 120:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		s.settle(DT)
+		grabbed = maxf(grabbed, m.side_load)
+		if m.disabled > 0.:
+			break
+	var cut := 0.
+	var bank := 0.
+	var net := s.tossed
+	for im in s.tiles.values():
+		for h in im.get_data().to_float32_array():
+			cut = maxf(cut, -h)
+			bank = maxf(bank, h)
+			net += h
+	print("  Soil ", soft, " cross speed ", direction * speed, " cut ", cut, " bank ", bank, " falls ", m.crash_count)
+	expect(absf(net * Sand.PITCH * Sand.PITCH) < .00001, "side push conserves sand in flight and on ground")
+	if soft < .2:
+		expect(m.crash_count == 0, "firm surface lets the sidewall slide clear")
+		expect(cut < .124 and grabbed < .63, "less sidewall burial on firm ground")
+	elif speed > 8.:
+		expect(cut > .12 and bank > .07 and grabbed > .55, "broadside catch piles up loose material")
+		expect(m.crash_count == 1 and m.basis.x.y * direction < -.5, "tips toward leading tire")
+	else:
+		expect(cut > .03 and m.crash_count == 0, "slower skid deforms sand and recovers")
+		expect(absf(m.v.x) < .65, "shallow side slip stops")
+
+
+func crest(demand: float):
+	var s := Sand.new(275251)
+	var m := Machine.new(s)
+	m.spawn(preload("res://src/drops.gd").scout(s))
+	m.v = m.basis.z * 24.
+	for w in m.wheels:
+		w.speed = 24. / w.radius
+	for i in 540:
+		m.step(DT, .84, 0., demand if i > 34 and i < 396 else 0., 0., 0., false)
+		s.settle(DT)
+	expect(m.crash_count == 0 and m.total > 105., "Wild Dunes powered turn and landing")

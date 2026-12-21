@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs four headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs five headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.3.1
+## Reference checks for v0.4.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -10,8 +10,15 @@ Run `tools/check` on a clean checkout. It imports all resources, runs four headl
 | `tests/dynamics.gd` | 85 | All four vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
+| `tests/handling.gd` | 90 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, rear brake slides and broadside catches |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.3 inches for the MX and 17.0 inches for the utility quad. The corresponding banks were 5.1 and 7.0 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.7 inches for the MX and 15.3 inches for the utility quad. The corresponding banks were 5.7 and 8.7 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+
+## Reproduce a slide
+
+The handling suite isolates the production contact solver on level ground. It starts a turn at 45 mph with 72% throttle. Holding the rear brake for 1.24 seconds during the turn moves more sand on every vehicle. In a separate test, the bike starts with 2.2 mph forward motion, a preset sideways velocity and no steering or lean. On loose ground it recovers at 9 mph sideways. At 22 mph sideways it cuts a channel about seven inches deep and tips. On firm ground it recovers from the same fast skid. Those speeds describe specific trials. The outcome depends on the terrain, vehicle and tire load.
+
+Run `tools/handling` after `tools/check` to record the in-game examples to `build/handling/handling.mp4`. The first run starts at 54 mph on Wild Dunes seed 275251 and holds a hard turn. The next run starts from rest and applies a roll input for 56 physics steps after takeoff. The pair of controlled skids starts at 11.3 seconds, followed by the Dune Twin digging out and a bike crossing its line at 16.2 seconds. Use the raw movies in the same directory to inspect the full recovery and second pass.
 
 ## Review the rendered game
 
@@ -29,4 +36,4 @@ Run the packaged game with `-- --verify` to exercise all three layouts. Add `--h
 
 ## Manual controller check
 
-Select standard gamepad layouts in Steam Input. Pick Side by side and tune each vehicle separately. Have each player press A on their own controller. Hold RT on one only, then swap. Try RT + LT at rest and cross the other rider's tracks. Change cameras independently, mark a new line, switch the split while paused and return to a marked start. Pause mid-fall, resume and press Y on just the fallen player's device. Reconnect a controller during a ride. Confirm the setups and seed survive Quit. Physical gamepad mappings, vibration, Remote Play latency and speaker playback require a hardware session.
+Select standard gamepad layouts in Steam Input. Pick Side by side and tune each vehicle separately. Have each player press A on their own controller. Hold RT on one only, then swap. Try RT + LT at rest and cross the other rider's tracks. Check the change in vibration as the tires load and unload. Confirm that Pause and Shake Off silence the motors. Change cameras independently, mark a new line, switch the split while paused and return to a marked start. Pause mid-fall, resume and press Y on just the fallen player's device. Reconnect a controller during a ride. Confirm the setups and seed survive Quit. Physical gamepad mappings, vibration, Remote Play latency and speaker playback require a hardware session.
