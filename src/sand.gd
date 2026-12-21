@@ -1105,13 +1105,13 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 		wake(key)
 
 
-func pour(at: Vector2, amount: float):
+func pour(at: Vector2, amount: float, lateral := false):
 	# A heavy clump from a broadside skid breaks apart on impact. Give it
 	# a larger footprint immediately, before the next slope relaxation.
 	# A clod landing on a fresh lip rolls down the sides immediately.
 	# Distribute its volume over the new footprint before the queued
 	# relaxation pass can catch up with a fast wheel.
-	if amount > .04:
+	if lateral and amount > .04:
 		var cell := Vector2i(at.round())
 		var top := pixel(cell.x, cell.y)
 		var spill := smoothstep(.10, .24, top + amount * .54)
@@ -1544,6 +1544,7 @@ func imprint(
 	# A heavy portion of the throw rolls off the shoulder immediately.
 	# Build a broken windrow on the outside of the curve from that same
 	# cut. The normal settling pass slumps its steep faces into the rut.
+	var rolling_lip := rake > .015
 	var ridge_mass := removed * rake * slide * (.22 + .13 * loose)
 	eject *= 1. - .29 * rake * slide
 	ridge_mass = minf(ridge_mass, (removed - eject) * .8)
@@ -1555,9 +1556,9 @@ func imprint(
 		var heap := b + outer * (rad + 1.8 + 1.4 * sorted + minf(4., absf(lateral_slip) * .45))
 		var tail := axis * (.62 + length * .56)
 		var toe := heap + outer * (1.45 + .7 * loose)
-		pour(heap, ridge_mass * .47)
-		pour(toe - tail, ridge_mass * .34)
-		pour(heap - tail * 1.16, ridge_mass * .19)
+		pour(heap, ridge_mass * .47, rolling_lip)
+		pour(toe - tail, ridge_mass * .34, rolling_lip)
+		pour(heap - tail * 1.16, ridge_mass * .19, rolling_lip)
 	# The berm sides are relative to the *path*. Project lateral slip into
 	# that frame so backing up and sliding sideways load the correct bank.
 	balance = clampf(
@@ -1579,8 +1580,8 @@ func imprint(
 			var u := 2. * (i + .5) / samples - 1.
 			var edge := ridge + forward * (reach * u) + nose * (1. - u * u)
 			var portion := shove * (1. - weight * u * u) / divisor
-			pour(edge, portion * .63)
-			pour(edge + wall * 1.37, portion * .37)
+			pour(edge, portion * .63, rolling_lip)
+			pour(edge + wall * 1.37, portion * .37, rolling_lip)
 		berm -= shove
 	var count := maxi(1, ceili(length))
 	for i in count:
@@ -1590,8 +1591,8 @@ func imprint(
 		var rows := clampi(ceili(berm / count / .128), 1, 6)
 		for row in rows:
 			var reach := spread + across * row * 1.15
-			pour(center + reach, berm * balance / (count * rows))
-			pour(center - reach, berm * (1. - balance) / (count * rows))
+			pour(center + reach, berm * balance / (count * rows), rolling_lip)
+			pour(center - reach, berm * (1. - balance) / (count * rows), rolling_lip)
 	var kick := Vector3.ZERO
 	if eject > .00000001:
 		var packet := Parcel.new()

@@ -216,7 +216,17 @@ def stop(child, group=False):
         return
     with contextlib.suppress(ProcessLookupError):
         if group:
-            os.killpg(child.pid, signal.SIGKILL)
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except PermissionError:
+                # A worker can exit between poll and killpg. Darwin can
+                # report EPERM for a group whose last process is exiting.
+                # Only accept this if our own child actually terminated.
+                try:
+                    child.wait(timeout=1)
+                except subprocess.TimeoutExpired as exc:
+                    raise PermissionError("Could not stop update worker") from exc
+                return
         else:
             child.terminate()
     try:

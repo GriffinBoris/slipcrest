@@ -2,7 +2,7 @@
 
 Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 45 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.20.0
+## Reference checks for v0.20.1
 
 | Suite | Checks | What it exercises |
 |---|---:|---|

@@ -4,12 +4,14 @@ import io
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 LAUNCHER = Path(__file__).resolve().parents[1] / "tools/steam/launcher.py"
 GAME = "Slipcrest.x86_64"
@@ -150,6 +152,18 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual((home / ".steam/steam/userdata/456/config/grid/123p.png").read_text(), NEW)
             else:
                 self.assertEqual(current.resolve(), old)
+
+    def test_worker_exit_race(self):
+        stop = runpy.run_path(str(LAUNCHER))["stop"]
+        worker = mock.Mock(pid=123)
+        worker.poll.return_value = None
+        worker.wait.return_value = 0
+        with mock.patch("os.killpg", side_effect=PermissionError):
+            stop(worker, group=True)
+            worker.wait.assert_called_once_with(timeout=1)
+            worker.wait.side_effect = subprocess.TimeoutExpired("worker", 1)
+            with self.assertRaises(PermissionError):
+                stop(worker, group=True)
 
     def test_update(self):
         for case, expected in (

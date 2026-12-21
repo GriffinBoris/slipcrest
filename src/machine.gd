@@ -1186,7 +1186,10 @@ func step(
 			# A countersteering rider pushes the contact back across the
 			# current path. Recover caster force progressively with speed.
 			var crossing := smoothstep(.025, .21, bar_input * follow)
-			caster_torque += follow * (1. - pace) * slide_control * (3.4 * crossing + (3.6 * smoothstep(.75, .98, throttle) if not quad else .0))
+			var align := (8. if quad else 3.4) * crossing
+			if not quad:
+				align += 3.6 * smoothstep(.75, .98, throttle)
+			caster_torque += follow * (1. - pace) * slide_control * align
 			yaw_damping += power_oversteer * (.9 * short_axle + .72 * scrub + (1.8 if not quad else .26))
 			steer_accel = lerpf(steer_accel, caster_torque - local.y * yaw_damping, sliding)
 		moment += basis.y * inertia.y * steer_accel

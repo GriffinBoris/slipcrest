@@ -35,7 +35,7 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Power slides and living dunes in 0.20.0
+## Power slides and living dunes in 0.20.1
 
 Take the Turbo UTV into Launch Valley. At about 25 mph, steer most of the way into a turn and squeeze the throttle fully. The rear tires can spin and slide without touching the brake. Ease off or steer into the slide to straighten up. The rear brake still works for a sharper entry. All six vehicles have quicker steering and can score a throttle slide in Freestyle.
 
@@ -43,7 +43,7 @@ Turn around and cross the line you just carved. A spinning tire strips sand from
 
 Look for wind pumps, pennants, palms and patches of desert scrub around the drop zones. The landmarks are scenery you can pass through. There are more ridges between the big dunes. Timed events on the changed terrain start a new set of records, with the previous records kept in your save.
 
-**Update both games before creating an invite.** Version 0.20.0 changes the terrain and how riders share the sand. [Ride with a friend](docs/FRIENDS.md)
+**Update both games before creating an invite.** Version 0.20.1 changes the terrain and how riders share the sand. [Ride with a friend](docs/FRIENDS.md)
 
 ## Closer riding in 0.18.2
 

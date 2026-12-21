@@ -104,7 +104,7 @@ func _initialize():
 	# Drop a heavy clump on an existing shoulder before any relaxation
 	# pass. The lip cannot hold the entire clump on a single grid cell.
 	ground.add(Vector2i.ZERO, .15)
-	ground.pour(Vector2.ZERO, 1.2)
+	ground.pour(Vector2.ZERO, 1.2, true)
 	var sum := 0.
 	var top := 0.
 	for tile in ground.tiles.values():
