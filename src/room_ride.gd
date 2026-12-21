@@ -6,6 +6,9 @@ const Pose = preload("res://src/friend_pose.gd")
 const Rig = preload("res://src/rig.gd")
 const Spray = preload("res://src/spray.gd")
 const Motor = preload("res://src/sound.gd")
+const Worm = preload("res://src/sandworm.gd")
+var worm_delay := 0.
+var sent_worm := false
 var room := Room.new()
 var peers := {}
 var ground: Ground
@@ -22,6 +25,8 @@ class Rider:
 	var build: PackedByteArray
 	var epoch := -1
 	var seen := 0
+	var worm := []
+	var worm_seen := 0
 	var changed := 0
 	var position := Vector3.ZERO
 	var rotation := Basis.IDENTITY
@@ -63,12 +68,17 @@ class Rider:
 		elif spray:
 			spray.free()
 			spray = null
-		if audible and not motor:
+		if motor and (not audible or not g.audio_on):
+			motor.stop()
+			motor.queue_free()
+			motor = null
+		if audible and g.audio_on and not motor:
 			motor = Motor.new()
 			g.add_child(motor)
 			motor.exhaust = build[9]
 			motor.setup(model.kind, -1)
 		if motor:
+			motor.spatial(g.riders[0],model,g.cameras[0].basis.x,dt)
 			motor.mix_engine(model, dt, audible and g.audio_on, .48 / (1. + distance * .09))
 
 
@@ -178,6 +188,12 @@ func _frame(g, data: PackedByteArray):
 	var id := data.decode_u16(0)
 	if id == room.you or (id and not room.seats.has(id)):
 		return
+	if data.size() == Worm.NET_SIZE + 2 and data.decode_u32(2) == Worm.MAGIC:
+		if id and peers.has(id):
+			var owner: Rider = peers[id]
+			owner.worm = Worm.decode(data.slice(2),owner.model.p)
+			owner.worm_seen = Time.get_ticks_msec()
+		return
 	var build := data.slice(2, 12)
 	if not Link.valid_ride(build):
 		return
@@ -249,6 +265,12 @@ func step_peers(g, dt: float):
 		unhook(g)
 
 
+func freeze_motors(paused: bool):
+	for rider: Rider in peers.values():
+		if rider.motor:
+			rider.motor.set_frozen(paused)
+
+
 func finish(g):
 	var m: Machine = g.riders[0]
 	ground.settle(Ground.DT)
@@ -258,6 +280,38 @@ func finish(g):
 		var frame := ground.packet(room.mine, pose, epoch, m.disabled)
 		if pose:
 			room.send_frame(frame)
+
+	# The relay allows 40 packets/sec. Leave the 30 Hz vehicle stream intact.
+	worm_delay -= Ground.DT
+	if g.hunt.hunters and g.mode == g.Mode.RIDE and g.hunt.hunters[0].age >= Worm.TRACK:
+		if worm_delay <= 0.:
+			room.send_frame(g.hunt.hunters[0].encode())
+			worm_delay = .25
+			sent_worm = true
+	elif sent_worm:
+		stop_worm()
+
+
+func stop_worm():
+	if sent_worm:
+		room.send_frame(Worm.new().encode())
+	sent_worm = false
+
+
+func append_worms(g,poses: Array):
+	var now := Time.get_ticks_msec()
+	var at: Vector3 = g.riders[0].p
+	var nearby := []
+	for rider: Rider in peers.values():
+		var elapsed := (now - rider.worm_seen)*.001
+		if not rider.worm or elapsed > .85 or at.distance_squared_to(rider.worm[2]) > 320.*320.:
+			continue
+		var pose := rider.worm.duplicate()
+		pose[0] += elapsed
+		if pose[0] <= Worm.END:
+			nearby.append(pose)
+	nearby.sort_custom(func(a,b): return at.distance_squared_to(a[2]) < at.distance_squared_to(b[2]))
+	poses.append_array(nearby.slice(0,2))
 
 
 func render(g, dt: float):
@@ -333,6 +387,7 @@ func command(g, cmd: String):
 
 
 func discontinuity(g):
+	g.hunt.reset(0)
 	epoch += 1
 	arrival = .65
 	g.clear_fall(0)

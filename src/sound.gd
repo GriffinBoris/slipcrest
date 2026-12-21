@@ -18,6 +18,24 @@ const EXHAUST := [
 ]
 const SOIL = preload("res://assets/audio/soil.wav")
 const LAND := 5
+enum { SHIFT, POP, VALVE, STONES, INTAKE }
+const CUES = [
+	preload("res://assets/audio/dogbox.wav"), preload("res://assets/audio/overrun.wav"),
+	preload("res://assets/audio/bypass.wav"), preload("res://assets/audio/scatter.wav"),
+	preload("res://assets/audio/bark.wav")
+]
+var cues: Array[AudioStreamPlayer] = []
+var last_gear := 0
+var manifold := 0.
+var throttle_latch := false
+var scatter_time := 0.
+var takeup := 0.
+var previous_boost := 0.
+var doppler := 1.
+var lane := 0
+var pressure_wave := 0.
+var last_land := 0.
+var frozen := false
 const IDLE_PERIOD := 2304
 const MID_PERIOD := 1378
 const HIGH_PERIOD := 700
@@ -56,6 +74,12 @@ func setup(kind: int, side: int):
 			var voice := Voice.new(sources[i], periods[i], rng.randi(), exhaust if i == 6 else 0)
 			voices.append(voice)
 			voice.connect_player(player, sources[i].mix_rate)
+	for wav in CUES:
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		player.stream = wav
+		player.bus = players[0].bus
+		cues.append(player)
 
 
 func skips() -> int:
@@ -65,13 +89,14 @@ func skips() -> int:
 	return count
 
 
-func set_frozen(frozen: bool):
-	for player in players:
-		player.stream_paused = frozen
+func set_frozen(paused: bool):
+	frozen = paused
+	for player in players + cues:
+		player.stream_paused = paused
 
 
 func stop():
-	for player in players:
+	for player in players + cues:
 		player.stop()
 
 
@@ -87,6 +112,18 @@ static func buses() -> void:
 			Voice.prepare(wav, 2)
 	if AudioServer.get_bus_index("Main left") >= 0:
 		return
+	# Catch overlapping transients from split screen, crashes and breaches.
+	var ceiling := AudioEffectHardLimiter.new()
+	ceiling.ceiling_db = -1.2
+	AudioServer.add_bus_effect(0,ceiling)
+	for channel in [-2,-1,1,2]:
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus,"Nearby %d" % channel)
+		AudioServer.set_bus_send(bus,"Master")
+		var stereo := AudioEffectPanner.new()
+		stereo.pan = channel * .36
+		AudioServer.add_bus_effect(bus,stereo)
 	for k in 2:
 		AudioServer.add_bus()
 		var i := AudioServer.bus_count - 1
@@ -101,11 +138,66 @@ static func buses() -> void:
 func gain(i: int, level: float, hz: float, dt: float):
 	var a: AudioStreamPlayer = players[i]
 	a.volume_linear = lerpf(a.volume_linear, level * volume, 1. - exp(-dt * 19.))
-	a.pitch_scale = lerpf(a.pitch_scale, hz, 1. - exp(-dt * 18.))
+	a.pitch_scale = lerpf(a.pitch_scale, hz * doppler, 1. - exp(-dt * 18.))
+
+
+func spatial(listener, other, right: Vector3, dt: float):
+	var ray: Vector3 = (other.p - listener.p).normalized()
+	var speed: float = (other.v - listener.v).dot(ray)
+	doppler = lerpf(doppler,clampf(343. / (343. + speed),.85,1.18),1. - exp(-dt*12.))
+	var stereo := 2. * right.dot(ray)
+	if absf(stereo - lane) > .62:
+		lane = roundi(stereo)
+		for channel in players + cues:
+			channel.bus = "Nearby %d" % lane if lane else "Master"
+
+
+func play_cue(which: int, amplitude: float, rate: float):
+	var player := cues[which]
+	player.pitch_scale = rate * rng.randf_range(.924,1.078) * doppler
+	player.volume_linear = volume * amplitude
+	player.play()
+
+
+func accents(m, dt: float, on: bool, pitch: float):
+	var gas := absf(m.throttle)
+	var previous_load := manifold
+	manifold = lerpf(manifold,gas,1. - exp(-dt * (11. if gas > manifold else 6.)))
+	takeup = maxf(0.,takeup - dt)
+	scatter_time -= dt
+	var rate := clampf(.54 + .48*pitch,.79,1.21)
+	if not on or m.disabled > 0.:
+		for cue in cues:
+			if cue.playing:
+				cue.stop()
+		throttle_latch = false
+	elif last_gear:
+		if last_gear != m.gear:
+			play_cue(SHIFT,.22 + .19 * previous_load,rate)
+			takeup = .12
+		if gas - previous_load > .31 and not throttle_latch:
+			play_cue(INTAKE,.25 + .33 * gas,rate * (.79 + .32 * smoothstep(1700.,7000.,m.rpm)))
+			throttle_latch = true
+		if throttle_latch and gas < .23:
+			if m.rpm > 3600. and previous_load > .25:
+				if m.kind == m.UTV and previous_boost > .19:
+					play_cue(VALVE,.58,rate)
+				else:
+					play_cue(POP,[.28,.43,.31][exhaust],rate)
+			throttle_latch = false
+		if gas > .72:
+			throttle_latch = true
+		if m.grounded and scatter_time <= 0.:
+			var edge := clampf(.4*m.surface_pulse + .55*m.side_load + .35*m.sand_work,0.,1.)
+			if edge > .23 and (m.v.length() > 4. or m.wheels.back().slip > 7.):
+				play_cue(STONES,rng.randf_range(.19,.35)*edge,rng.randf_range(.66,1.17))
+				scatter_time = rng.randf_range(.31,.96) * (1.14 - .48 * edge)
+	last_gear = m.gear
+	previous_boost = maxf(m.boost,previous_boost - dt * 1.4)
 
 
 func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
-	if players.is_empty():
+	if players.is_empty() or frozen:
 		return
 	for voice in voices:
 		voice.refill()
@@ -116,45 +208,51 @@ func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 		texture_target = rng.randf_range(.87, 1.13)
 	drift = lerpf(drift, target, 1. - exp(-dt * 7.))
 	texture_level = lerpf(texture_level, texture_target, 1. - exp(-dt * 5.))
-	volume = .735 * attenuation if on else 0.
+	volume = .701 * attenuation if on else 0.
+	last_land = maxf(0.,last_land-dt)
 	var pitch: float = [1., .749, .60, 1.27, .93, .61][m.kind] * [1., .87, 1.115, .82, 1.068][m.motor]
+	accents(m,dt,on,pitch)
 	var rpm: float = m.rpm if m.disabled <= 0. else 1320.
 	# All three recording bands follow one engine speed. A gear change
 	# now comes from the drivetrain, with a brief cut in exhaust load.
 	var rev := smoothstep(1650., 3820., rpm)
 	var high := smoothstep(4190., 6480., rpm)
 	var load := .53 if m.clutch_pressed else (1. if m.grounded else .71)
-	var power: float = (absf(m.throttle) * .59 + .36) * load
+	var power: float = (manifold * .61 + .32) * load
+	power *= 1. - .27 * smoothstep(.0,.095,takeup)
+	# Independent slow intake pulsation under load keeps long pulls alive.
+	pressure_wave = fposmod(pressure_wave + dt * (6.4 + rpm*.0016 + drift*1.1),TAU)
+	power *= 1. + .046 * sin(pressure_wave) * manifold
 	if m.gear_wait > .11:
 		power *= .66
 	var speed := clampf(m.v.length() / 32., 0., 1.24)
-	pitch *= 1. + drift * lerpf(.022, .006, rev)
+	pitch *= 1. + drift * lerpf(.029,.009,rev) + .0025*sin(pressure_wave)
 	var firing := pitch * lerpf((rpm + 1100.) / 136., rpm / 120., high)
 	# The larger engines emphasize the pressure pulses over the common
 	# mechanical recording. A quieter intake leaves room for the long pipe.
-	var mechanical: float = [1., .94, .86, 1., .78, .61][m.kind] * [1., .93, .83][exhaust]
-	gain(0, mechanical * sqrt(1. - rev) * .71, minf(firing * IDLE_PERIOD / 44100., 2.), dt)
+	var mechanical: float = [.84, .78, .63, .79, .62, .47][m.kind] * [1., .93, .83][exhaust]
+	gain(0, mechanical * sqrt(1. - rev) * (.64 + .2*manifold), minf(firing * IDLE_PERIOD / 44100., 2.), dt)
 	gain(
 		1,
 		mechanical * sqrt(rev * (1. - high)) * power,
 		clampf(firing * MID_PERIOD / 44100., .34, 2.),
 		dt
 	)
-	gain(2, mechanical * sqrt(high) * power, maxf(firing * HIGH_PERIOD / 44100., .35), dt)
+	gain(2, mechanical * sqrt(high) * power * .78, maxf(firing * HIGH_PERIOD / 44100., .35), dt)
 	var wind_speed := clampf((m.v - m.sand.air).length() / 32., 0., 1.28)
-	gain(3, wind_speed * .41 * texture_level, .69 + wind_speed * .54, dt)
+	gain(3, wind_speed * (.14 + .16*wind_speed) * texture_level, .69 + wind_speed * .54, dt)
 	gain(
 		4,
 		(
-			minf(.64, .19 * speed + m.skid * .067 + .53 * smoothstep(3., 30., m.wheels.back().slip))
+			minf(.36, .09 * speed + m.skid * .032 + .26 * smoothstep(4., 35., absf(m.wheels.back().slip)))
 			if m.grounded
 			else 0.
 		),
 		.86 + speed * .36,
 		dt
 	)
-	var pipe: float = [.24, .30, .48, .32, .58, .73][m.kind] * [1., 1.23, 1.18][exhaust]
-	var pressure := power + (.29 if m.kind == m.TRUCK else .09)
+	var pipe: float = [.47, .55, .65, .53, .70, .78][m.kind] * [1., 1.23, 1.18][exhaust]
+	var pressure := power + (.27 if m.kind == m.TRUCK else .155)
 	if m.kind == m.UTV:
 		# The intake hiss in this bank follows manifold pressure,
 		# including the pressure retained across a quick shift.
@@ -164,14 +262,16 @@ func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 	# wheels can still rev, but have no surface to drive this layer.
 	var drag: float = 0.
 	if m.grounded and m.disabled <= 0.:
-		drag = minf(.76, m.sand_work * .58 + m.surface_pulse * .16 + m.side_load * .27)
+		var contact := maxf(smoothstep(.4,8.,m.v.length()),smoothstep(3.,18.,absf(m.wheels.back().slip)))
+		drag = minf(.66, m.sand_work * .39 + m.surface_pulse * .24 + m.side_load * .28) * contact
 	gain(7, drag * texture_level, .68 + .49 * speed + .13 * minf(1., m.skid * .3), dt)
 	var thump := players[LAND]
 	if not on and thump.playing:
 		thump.stop()
 	var crash: bool = m.disabled >= m.CRASH_TIME - .12
-	if (m.impact > previous or (crash and previous < 1.)) and on:
-		thump.pitch_scale = .57 if crash else (.78 if quad else 1.0)
-		thump.volume_linear = .86 if crash else m.impact * .79
+	if (m.impact > maxf(.13, previous + .02) or (crash and previous < 1.)) and on and last_land <= 0.:
+		last_land = .18
+		thump.pitch_scale = (.57 if crash else (.78 if quad else 1.0)) * rng.randf_range(.91,1.08)
+		thump.volume_linear = (.81 if crash else m.impact * .69) * attenuation
 		thump.play()
 	previous = 1. if crash else m.impact

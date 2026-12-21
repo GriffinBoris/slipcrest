@@ -259,6 +259,12 @@ func menu(s: Vector2, paused: bool):
 		hint = "A / Enter   Create, browse or join a ride"
 	elif list[game.cursor] == "Teleport to rider":
 		hint = "A / Enter   Choose a rider to meet on the sand"
+	elif list[game.cursor] == "Sandworms":
+		var pad: String = game.controls.hint(0,"hud")
+		var key: String = game.controls.hint(game.Keys.LEFT,"hud")
+		hint = "Free ride   /   Hold %s or %s to toggle. Dodge on orange." % [pad,key]
+	elif list[game.cursor] == "Vibration":
+		hint = "Controller feedback   /   Separate from camera shake"
 	elif list[game.cursor] == "Map size":
 		hint = "Compact    /    5.1 miles across      Open    /    Full desert"
 	elif list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity):
@@ -516,6 +522,7 @@ func dashboard(i: int, size: Vector2):
 	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
 	if game.session.playing:
 		game.session.hud(self, size)
+	game.hunt.warning(self,i,width)
 	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
 	if game.training:
 		badge = "TOW RESCUE"

@@ -35,6 +35,16 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Sandworm hunts in 0.22.0
+
+**Garage → Sandworms** turns on the hunt for free ride. You can also change **Pause → Sandworms** during a ride. Hold **View** on a controller or **H** on keyboard for about one second to switch during a ride. A tap still toggles the HUD. The shortcut follows your HUD binding. Turning it off cancels an incoming attack. Worms are off by default.
+
+- Watch for a moving ridge and listen for a low rumble. Heavy throttle and churning tires bring the next worm sooner.
+- When the warning turns **orange**, change your line. The worm has committed to where it expects you to be. Dodge its mouth to escape. A hit throws the vehicle and uses the usual recovery controls.
+- Solo and split-screen free ride support hunts. Each player in an internet room can opt in separately. Riders with hunts on can see up to two nearby friends’ worms. Only your own hunter can strike you. Timed events, rescue, Private pair and LAN stay clear.
+- **Pause → Vibration** offers Off, Light, Adaptive and Strong. Adaptive keeps the controller quiet at a crawl, with short pulses for wheelspin and heavier landings. **Shake** controls camera motion separately.
+- Listen for the gearbox, exhaust lift, UTV boost release and loose material hitting the chassis. Nearby riders pan across the stereo field and change pitch as they pass.
+
 ## Ride together in 0.21.0
 
 - **Play Online → Create ride** starts an unlisted ride immediately. Send the four digits in the ride menu to friends. Select **Join with code** to enter them. Anyone with the code can join.
@@ -246,7 +256,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Back | B | Backspace or Esc | Backspace or Esc |
 | Fullscreen | — | F11 | F11 |
 
-A disconnected controller pauses the game. Use a free device to confirm the replacement. Turning off **Shake** also disables controller pulses over uneven sand and on landing. Some keyboards limit the number of simultaneously held keys.
+A disconnected controller pauses the game. Use a free device to confirm the replacement. Use **Pause → Vibration → Off** to disable all controller pulses. Some keyboards limit the number of simultaneously held keys.
 
 The game saves rider settings, distance, speed, best airtime and rescue results in Godot’s `user://riders.cfg`. Free ride saves ruts, buried floors, banks, compaction, the desert clock and your marked line when you pause or quit. Under `user://riders-tracks/`, the eight most recently saved deserts keep up to 32,768 modified patches each, about 16 ft across per patch. The oldest patches expire when the patch count or 192 MiB compressed archive limit is reached. Distant compressed patches stay unchanged until you ride back. Wind acts during play. The terrain stays still between sessions.
 

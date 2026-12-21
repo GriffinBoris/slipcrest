@@ -140,9 +140,15 @@ var markers := []
 var high := true
 var audio_on := true
 var shake := true
-var rumble_delay := [0., 0.]
+const Feedback = preload("res://src/feedback.gd")
+var feedback := [Feedback.new(), Feedback.new()]
+var vibration := 2
+var worms := false
+var hunt := preload("res://src/hunt.gd").new()
 var air_assist := true
 var hud := true
+var hud_owner := Keys.NONE
+var hud_seconds := 0.
 var best := 0.
 var best_run := 0.
 var mileage := 0.
@@ -198,6 +204,8 @@ func _ready():
 		compact = config.get_value("game", "compact", true)
 		air_assist = config.get_value("game", "air_assist", true)
 		shake = config.get_value("game", "shake", true)
+		vibration = clampi(int(config.get_value("game","vibration",2 if shake else 0)),0,3)
+		worms = config.get_value("game","worms",false)
 		audio_on = config.get_value("game", "audio", true)
 		best = config.get_value("stats", "air", 0.)
 		best_run = config.get_value("stats", "speed", 0.)
@@ -272,6 +280,8 @@ func save_stats() -> bool:
 	config.set_value("game", "weather", weather)
 	config.set_value("playground", "badges", trophies)
 	event.store(config)
+	config.set_value("game","vibration",vibration)
+	config.set_value("game","worms",worms)
 	config.set_value("game", "audio", audio_on)
 	config.set_value("game", "high", high)
 	config.set_value("game", "compact", compact)
@@ -355,6 +365,8 @@ func resize():
 
 
 func clear():
+	hud_owner = Keys.NONE
+	hunt.clear()
 	replay.reset()
 	event.stop()
 	bay.visible = false
@@ -449,6 +461,7 @@ func swap_vehicle(i: int):
 	if session is GroupRide:
 		session.unhook(self)
 		session.discontinuity(self)
+	hunt.reset(i)
 	selection[i] = swap_choices[i]
 	tow.release()
 	replay.reset()
@@ -652,11 +665,13 @@ func launch(driver := 0):
 			create_player(i, start_at(site) + Vector2(across, 0.), 0.)
 	desert.conditions(weather, 0., riders)
 	status_time = 0.
+	hunt.begin(self)
 	update_scene(1. / 60.)
 	save_stats()
 
 
 func recover(i: int, start := false):
+	hunt.reset(i)
 	if session.playing:
 		session.command(self, "restart" if start else "reset")
 		return
@@ -691,6 +706,8 @@ func notify_user(msg: String):
 
 
 func device_changed(id: int, connected: bool):
+	if not connected and id == hud_owner:
+		hud_owner = Keys.NONE
 	if not connected and mode == Mode.WALK and id == menu_pad:
 		mode = Mode.SHOP
 		orbit_menu()
@@ -713,15 +730,19 @@ func device_changed(id: int, connected: bool):
 
 func stop_rumble():
 	for i in active:
-		rumble_delay[i] = 0.
+		feedback[i].reset()
 		if not demo and controls.slots[i] >= 0:
 			Input.stop_joy_vibration(controls.slots[i])
 
 
 func pause_ride():
+	hud_owner = Keys.NONE
 	if mode == Mode.REPLAY:
 		replay.close(self)
 	stop_rumble()
+	hunt.freeze(true)
+	if session is GroupRide:
+		session.freeze_motors(true)
 	mode = Mode.PAUSE
 	swap_choices = selection.duplicate()
 	cursor = 0
@@ -735,6 +756,9 @@ func resume():
 	if controls.reconnect >= 0:
 		return
 	mode = Mode.RIDE
+	hunt.freeze(false)
+	if session is GroupRide:
+		session.freeze_motors(false)
 	for engine in motors:
 		engine.set_frozen(false)
 
@@ -747,7 +771,7 @@ func rows() -> Array:
 		)
 	if mode == Mode.PAUSE:
 		if session.playing:
-			return ["Resume"] + (["Teleport to rider"] if session is GroupRide else []) + ["Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+			return ["Resume"] + (["Teleport to rider", "Sandworms"] if session is GroupRide else []) + ["Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Vibration", "Audio", "Controls", "Quit"]
 		var list := ["Resume"]
 		if not training and event.kind == Events.FREE:
 			list += ["Swap P1", "Swap P2"] if active == 2 else ["Swap vehicle"]
@@ -767,7 +791,7 @@ func rows() -> Array:
 		else:
 			list.append("Mark start")
 			if event.kind == Events.FREE:
-				list.append("Map size")
+				list += ["Map size", "Sandworms"]
 		return (
 			list
 			+ [
@@ -776,6 +800,7 @@ func rows() -> Array:
 				"Air steering",
 				"Graphics",
 				"Shake",
+				"Vibration",
 				"Audio",
 				"Controls",
 				"Quit"
@@ -792,6 +817,7 @@ func rows() -> Array:
 			"Drop zone",
 			"Weather",
 			"Dune seed",
+			"Sandworms",
 			"Controls"
 		]
 		+ (["Updates"] if updates.folder else [])
@@ -807,6 +833,10 @@ func value(label: String) -> String:
 		var p := PARTS.find(label)
 		return CHOICES[p][builds[mechanic][selection[mechanic]][p]]
 	match label:
+		"Sandworms":
+			return "On" if worms else "Off"
+		"Vibration":
+			return Feedback.LABELS[vibration]
 		"Map size":
 			return "Compact" if compact else "Open"
 		"Updates":
@@ -1121,6 +1151,12 @@ func press(id: int, cmd: String):
 			controls.binds.begin(id)
 			from_mode = mode
 			mode = Mode.HELP
+		"Sandworms":
+			toggle_hunt()
+		"Vibration":
+			stop_rumble()
+			vibration = posmod(vibration+d, Feedback.LABELS.size())
+			save_stats()
 		"Map size":
 			compact = not compact
 			if compact:
@@ -1207,6 +1243,30 @@ func _input(event: InputEvent):
 	dispatch_input(event)
 
 
+func event_can_hunt() -> bool:
+	return not training and event.kind == Events.FREE and (not session.playing or session is GroupRide)
+
+
+func toggle_hunt():
+	worms = not worms
+	if mode in [Mode.RIDE, Mode.PAUSE]:
+		hunt.begin(self)
+		if session is GroupRide and not worms:
+			session.stop_worm()
+		if mode == Mode.RIDE:
+			notify_user("Sandworms    /    " + ("On" if worms else "Off"))
+	save_stats()
+
+
+func hold_hud(dt: float):
+	if hud_owner == Keys.NONE:
+		return
+	hud_seconds += dt
+	if hud_seconds >= .85:
+		hud_owner = Keys.NONE
+		toggle_hunt()
+
+
 func dispatch_input(event: InputEvent):
 	if mode == Mode.HELP and controls.binds.capturing:
 		controls.binds.capture(event)
@@ -1218,7 +1278,16 @@ func dispatch_input(event: InputEvent):
 		if event.keycode >= KEY_KP_0 and event.keycode <= KEY_KP_9:
 			lobby.digit(event.keycode - KEY_KP_0)
 			return
+	if mode == Mode.RIDE and hud_owner != Keys.NONE and controls.released_hud(event,hud_owner):
+		hud_owner = Keys.NONE
+		hud = not hud
+		return
 	var e := controls.ride_event(event, active == 1) if mode == Mode.RIDE else controls.event(event)
+	if mode == Mode.RIDE and e[1] == "hud" and event_can_hunt():
+		if hud_owner == Keys.NONE and (active == 1 or e[0] in controls.slots):
+			hud_owner = e[0]
+			hud_seconds = 0.
+		return
 	press(e[0], e[1])
 
 
@@ -1236,6 +1305,7 @@ func _physics_process(dt: float):
 		if session.playing:
 			advance(dt, [session.parked_input(riders[0])])
 		return
+	hold_hud(dt)
 	var inputs := []
 	for i in active:
 		inputs.append(controls.poll(i, riders[i].manual, event.kind == Events.BUILD))
@@ -1286,6 +1356,7 @@ func advance(dt: float, inputs: Array):
 			best = maxf(best, m.best_air)
 	if pair.size() == 2:
 		pair[0].collide(pair[1])
+	hunt.step(self,dt)
 	if event.tick(dt, riders, sand, event_profile):
 		save_stats()
 	if training and rescue.tick(dt, riders, tow):
@@ -1307,23 +1378,10 @@ func advance(dt: float, inputs: Array):
 
 func _rumble(i: int, m: Machine, previous_impact: float, dt: float):
 	var slot: int = controls.slots[i]
-	if mode == Mode.RIDE and not demo and shake and slot >= 0:
-		rumble_delay[i] -= dt
-		if m.impact > previous_impact:
-			Input.start_joy_vibration(slot, m.impact * .34, m.impact * .64, .13)
-			rumble_delay[i] = .15
-		elif rumble_delay[i] <= 0. and m.grounded and m.sand_work > .12:
-			var load := minf(1., m.sand_work)
-			var pulse := minf(1., m.surface_pulse + m.side_load)
-			# A short high-frequency buzz follows loaded rear slip, fading
-			# as the tread hooks up. Keep airborne revs silent in the pad.
-			var wheel: Machine.Tire = m.wheels.back()
-			var spin := smoothstep(4.5, 14., wheel.slip) * smoothstep(.2, .83, m.throttle)
-			spin *= smoothstep(0., m.mass * Machine.G * .32, wheel.force)
-			Input.start_joy_vibration(
-				slot, .19 * load, .08 * load + .26 * pulse + .23 * spin, .068
-			)
-			rumble_delay[i] = .112 - maxf(pulse, spin) * .041
+	if mode == Mode.RIDE and not demo and slot >= 0:
+		var pulse: Vector3 = feedback[i].pulse(m,previous_impact,dt,vibration)
+		if pulse.z > 0.:
+			Input.start_joy_vibration(slot,pulse.x,pulse.y,pulse.z)
 
 
 func _falls(pair: Array, dt: float):
@@ -1365,6 +1423,7 @@ func update_scene(dt: float):
 	if tow.attached:
 		tow.sync(session.pair(self) if session.playing else riders)
 	slough.sync(sand, riders, dt)
+	hunt.render(self)
 	for i in active:
 		var m: Machine = riders[i]
 		rigs[i].sync()

@@ -97,6 +97,26 @@ func run():
 	expect(b.session.picking and b.session.target == 1, "target chosen by ID")
 	b.press(-2, "ok")
 	expect(b.mode == b.Mode.RIDE and b.riders[0].p.distance_to(a.riders[0].p) > 5., "safe adjacent arrival")
+	# Connect the new visual-only frame without touching vehicle authority.
+	for g in clients:
+		g.pause_ride()
+		g.cursor = g.rows().find("Sandworms")
+		g.press(-2,"right")
+		g.resume()
+		g.hunt.hunters[0].age = -1.65
+	for _tick in 8:
+		for g in clients:
+			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		await process_frame
+	expect(await until(func(): return a.session.peers[2].worm and b.session.peers[1].worm), "both receive warning poses")
+	var shown := []
+	a.session.append_worms(a,shown)
+	expect(shown.size() == 1 and shown[0][2].distance_to(b.hunt.hunters[0].strike) < .3, "same strike point")
+	a.pause_ride()
+	a.cursor = a.rows().find("Sandworms")
+	a.press(-2,"left")
+	a.resume()
+	expect(await until(func(): return not b.session.peers[1].worm), "live disable clears remote warning")
 	# Leave a known, level gap and confirm both peers see a single strap.
 	a.riders[0].spawn(Vector2.ZERO)
 	b.riders[0].spawn(Vector2(0., -6.))

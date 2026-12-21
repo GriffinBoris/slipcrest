@@ -14,6 +14,7 @@ SUITES = [
     ("integration", "tests/integration.gd", "Integration"),
     ("sand", "tests/sand_lab.gd", "Sand"),
     ("handling", "tests/handling.gd", "Handling"),
+    ("hunt", "tests/hunt.gd", "Hunt"),
     ("audio", "tests/audio.gd", "Audio"),
     ("drivetrain", "tests/drivetrain.gd", "Drivetrain"),
     ("towing", "tests/towing.gd", "Towing"),

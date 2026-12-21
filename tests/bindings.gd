@@ -90,6 +90,31 @@ func run():
 	c.slots = [Controls.LEFT, Controls.RIGHT]
 	c.ride_event(pad(JOY_BUTTON_Y), false)
 	expect(c.slots == [Controls.LEFT, Controls.RIGHT], "no takeover across split view")
+	# The live toggle shares the HUD control. Neither route can capture
+	# another device's release or override the custom layout.
+	var hud_key: int = b.mapping[0][Map.ACTIONS.find("hud")]
+	g.dispatch_input(key(hud_key))
+	g.hold_hud(.15)
+	g.dispatch_input(key(hud_key,false))
+	expect(not g.hud and not g.worms,"tap toggles only HUD")
+	g.dispatch_input(key(hud_key))
+	g.hold_hud(.88)
+	g.dispatch_input(key(hud_key,false))
+	expect(g.worms and not g.hud and g.hunt.hunters.size() == 1,"hold switches hunts while riding")
+	var hud_button: int = b.mapping[2][Map.ACTIONS.find("hud")]
+	g.dispatch_input(pad(hud_button))
+	g.hold_hud(.52)
+	g.dispatch_input(key(hud_key,false))
+	g.hold_hud(.4)
+	var release := pad(hud_button)
+	release.pressed = false
+	g.dispatch_input(release)
+	expect(not g.worms and not g.hud,"controller hold survives unrelated release")
+	g.dispatch_input(pad(hud_button))
+	g.pause_ride()
+	g.resume()
+	g.hold_hud(1.)
+	expect(not g.worms and not g.hud,"pause cancels a pending hold")
 	g.garage()
 	g.menu_pad = 2
 	g.mode = g.Mode.FRIEND

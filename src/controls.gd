@@ -65,6 +65,16 @@ func poll(i: int, manual := false, building := false) -> Array:
 		Input.is_joy_button_pressed(id, pad[9]), manual and Input.is_joy_button_pressed(id, pad[15])]
 
 
+func released_hud(e: InputEvent, owner: int) -> bool:
+	var index := Keys.ACTIONS.find("hud")
+	if e is InputEventJoypadButton and not e.pressed and owner >= 0:
+		return e.device == owner and e.button_index == binds.mapping[PAD][index]
+	if e is InputEventKey and not e.pressed and owner in [LEFT,RIGHT]:
+		var code: int = e.physical_keycode if e.physical_keycode else e.keycode
+		return code == binds.mapping[int(owner == RIGHT)][index]
+	return false
+
+
 func ride_event(e: InputEvent, solo: bool) -> Array:
 	var id := NONE
 	var at := -1

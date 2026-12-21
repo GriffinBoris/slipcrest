@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 46 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 47 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.21.0
+## Reference checks for v0.22.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -12,6 +12,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/sand_lab.gd` | 36 | Seeded terrain, tread shapes and displaced volume, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/power_turn.gd` | 58 | Partial versus full throttle on six machines, steering at speed, lifting to recover, Freestyle scoring, outside banks in both directions, settling and sand volume |
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
+| `tests/hunt.gd` | 63 | Six hits and escapes, recovery, attack timing, packet validation, split-screen toggles, vibration curves, cue routing and cleanup |
 | `tests/audio.gd` | 136 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
@@ -42,7 +43,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 126 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
 | `tests/updates.gd` | 25 | Controller navigation, release prompts, progress, cancel, defer, retry, restart and peer build warnings |
-| `tests/bindings.gd` | 20 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
+| `tests/bindings.gd` | 24 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
 | `tests/prediction.gd` | 12 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
 | `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
@@ -133,9 +134,15 @@ After importing the project, run `tools/listen` with graphics, FFmpeg, Python 3 
 
 The test checks for generator underruns, silent gaps, clipping, a working mute and separate stereo channels. It measures the normalized autocorrelation of the first difference of each channel at delays between 0.65 seconds and four seconds, with enough overlapping audio for comparison. A value near one indicates the same recording playing again. This check can catch repeated background detail even in a steady engine note. Listen as well to judge the timbre and transitions.
 
+## Sandworm preview
+
+Run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/breach.avi" -s tests/breach.gd -- --escape` with a graphics device for a normal-speed escape. Substitute `--split` for paired attacks or omit the arguments after the script path for a single hit. Check the moving sand, the orange warning, jaw opening and closure, the crest of the arc and falling material. Seven checks cover contact, playback and removing the encounter during a ride. The optional room test also checks remote warnings, strike locations and live cancellation.
+
 ## Manual controller check
 
-Select standard gamepad layouts in Steam Input. Pick Side by side and tune each vehicle separately. Have each player press A on their own controller. Hold RT on one only, then swap. Try RT + LT at rest and cross the other rider's tracks. Check the change in vibration as the tires load and unload. Confirm that Pause and Shake Off silence the motors. Change cameras independently, mark a new line, switch the split while paused and return to a marked start. Pause mid-fall, resume and press Y on just the fallen player's device. Reconnect a controller during a ride. Confirm the setups and seed survive Quit. Physical gamepad mappings, vibration, Remote Play latency and speaker playback require a hardware session.
+With Adaptive selected, roll at walking speed on level sand, then spin the tires with both triggers. Drive into uneven sand and land a jump. Check for a quiet crawl, a short fine buzz under wheelspin, speed-dependent texture, and a heavier landing. Compare Light and Strong. Confirm Off stays silent on landing and changing Shake leaves the selected vibration setting alone.
+
+Select standard gamepad layouts in Steam Input. Pick Side by side and tune each vehicle separately. Have each player press A on their own controller. Hold RT on one only, then swap. Try RT + LT at rest and cross the other rider's tracks. Check the change in vibration as the tires load and unload. Confirm that pausing and selecting Vibration Off silence the motors. Change cameras independently, mark a new line, switch the split while paused and return to a marked start. Pause mid-fall, resume and press Y on just the fallen player's device. Reconnect a controller during a ride. Confirm the setups and seed survive Quit. Physical gamepad mappings, vibration, Remote Play latency and speaker playback require a hardware session.
 
 ## Freeride motion
 

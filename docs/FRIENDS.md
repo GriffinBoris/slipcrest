@@ -19,6 +19,10 @@ Codes are reusable and easy to guess. Anyone who knows the code can enter an unl
 
 Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. Distant tracks are sampled less often and the exact shape of settled sand can vary between machines. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
 
+### Optional sandworms
+
+On 0.22.0 or later, switch **Sandworms** on in the garage or an internet room’s pause menu. Only your own hunter can knock you over. With the setting enabled, you can see up to two friends’ nearby attacks. Disabling hunts clears the creatures from your view. Teleporting or swapping vehicles cancels the incoming attack on you. The two-player Private pair and LAN modes do not run hunts.
+
 ## Private pair
 
 On either of the top two rows in **Play Online**, press left or right until **Private pair** appears. This two-player mode keeps the original invitation flow.

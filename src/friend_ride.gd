@@ -337,6 +337,7 @@ func render(g, dt: float):
 	var motor = g.motors[1]
 	if motor.players.is_empty() and Engine.get_frames_drawn() >= g.sound_start_frame:
 		motor.setup(remote.kind, -1)
+	motor.spatial(g.riders[0],remote,g.cameras[0].basis.x,dt)
 	motor.mix_engine(remote, dt, g.audio_on and not stopped, .55 / (1. + distance * .09))
 
 

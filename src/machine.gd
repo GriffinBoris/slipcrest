@@ -1535,6 +1535,15 @@ func collide(other) -> void:
 		other._crash(other_incoming, other_spin)
 
 
+func breach_hit(direction: Vector3):
+	if disabled > 0. or predicting:
+		return
+	var push := direction.slide(Vector3.UP).normalized()
+	v = v * .45 + push * 8.5 + Vector3.UP * 9.
+	spin = push.cross(Vector3.UP) * (3. if caged() else 5.)
+	_crash(v, spin)
+
+
 func _crash(incoming: Vector3, rotation: Vector3):
 	if predicting or disabled > 0.:
 		return

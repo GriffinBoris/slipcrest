@@ -11,6 +11,7 @@ var grade := Vector3.ZERO
 var slot_aspect := 1.7778
 var shake := true
 var pull_view := 0.
+var breach := 0.
 var head_travel := 0.
 var head_lean := 0.
 var partner_offset := Vector3.ZERO
@@ -160,6 +161,9 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		if rail:
 			back += 2.22 if m.kind == m.TRUCK else 1.38
 			vertical += .58 if m.kind == m.TRUCK else .39
+		# Give the arc headroom while preserving rider control of orbit and yaw.
+		var frame := breach * (1. - smoothstep(.02,.27,orbit.length())) if not rear and shake else 0.
+		back += 3.4 * frame
 		back += 1.63 * fall_blend
 		vertical += .78 * fall_blend
 		if slot_aspect > 2.4:
@@ -171,6 +175,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		var climb := smoothstep(.0, .25, tilt)
 		var pos := focus - along * back + up * (vertical - .18 * climb)
 		var target := focus + up * (.44 + .11 * climb) + along * 1.15
+		target += up * ((vertical + 1.26) * frame)
 		target = target.lerp(focus + Vector3.UP * .15, fall_blend)
 		if pull_view > .001 and not rear and not wide:
 			var mid := focus + partner_offset * .45 + Vector3.UP * .15
@@ -190,4 +195,5 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		position = pos
 		look_at(target, Vector3.UP)
 		fov = (57. + normal * 8.) * split_factor if slot_aspect < 2.4 else 40. + normal * 4.
+		fov = lerpf(fov, maxf(fov, 83. if slot_aspect < 2.4 else 66.), frame)
 	initialized = true
