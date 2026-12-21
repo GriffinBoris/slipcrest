@@ -1283,7 +1283,8 @@ func clear_fall(i: int):
 func update_scene(dt: float):
 	if views.is_empty():
 		return
-	var guest := session.playing and not session.link.hosting
+	# Launch draws the first local frame before FriendRide adds the partner.
+	var guest := session.playing and not session.link.hosting and session.remote != null
 	if guest:
 		session.prediction.present(session.pair(self))
 	desert.conditions(weather, dt, riders)

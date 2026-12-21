@@ -145,6 +145,22 @@ func run():
 	await RenderingServer.frame_post_draw
 	check(g.fields[0], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	check_floor(g.fields[0], Vector2i.ZERO, Vector2i(0, 26), true)
+	# A guest launches and renders once before the partner exists. A partial
+	# display transform must never survive that frame or the next one.
+	g.garage()
+	g.session.link.mine = g.session.profile(g)
+	g.session.link.theirs = g.session.link.mine
+	g.session.link.prepare_world(g.session.link.mine, 0, 0, 0)
+	g.session.begin(g)
+	var local: Vector3 = g.riders[0].p
+	var other: Vector3 = g.session.remote.p
+	g.session.prediction.shift[0] = Vector3(.2, 0., .03)
+	g.update_scene(1. / 60.)
+	checks += 1
+	if not g.session.prediction.stored.is_empty() or local != g.riders[0].p or other != g.session.remote.p:
+		failures += 1
+		printerr("FAIL guest launch retained a visual correction in physics")
+	g.garage()
 	print("Terrain arrays: %d checks, %d failures" % [checks, failures])
 	g.free()
 	await create_timer(.3).timeout
