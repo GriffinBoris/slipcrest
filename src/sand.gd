@@ -22,6 +22,7 @@ const NEIGHBOURS := [
 ]
 var bed := {}
 var avalanches := {}
+var grouped := false
 var queue: Array[Vector2i] = []
 var cursor := 0
 var in_flight: Array[Parcel] = []
@@ -88,6 +89,7 @@ func reseed(seed_value: int):
 	dirty.clear()
 	in_flight.clear()
 	avalanches.clear()
+	grouped = false
 	queue.clear()
 	cursor = 0
 	touched = 0
@@ -332,6 +334,11 @@ func shadow_texture() -> ImageTexture:
 
 
 func wake(key: Vector2i):
+	# Each relaxation visit covers a 3 by 3 neighbourhood. Under a
+	# heavy load share a visit between neighbouring cells. All heights,
+	# density samples and volume transfers remain at full resolution.
+	if grouped:
+		key = Vector2i((key.x >> 1) << 1, (key.y >> 1) << 1)
 	if avalanches.has(key):
 		return
 	queue.append(key)
@@ -340,7 +347,7 @@ func wake(key: Vector2i):
 
 # All values are signed metres. Transfers on the equal-area grid are paired:
 # one negative change must reappear as positive volume or as material in flight.
-func add(key: Vector2i, amount: float, pressure := 0.):
+func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 	if absf(amount) < .000000001:
 		return
 	var tile := get_tile(Vector2i(key.x >> 7, key.y >> 7))
@@ -357,7 +364,7 @@ func add(key: Vector2i, amount: float, pressure := 0.):
 		elif density > 0.:
 			density *= maxf(0., 1. - amount * 26.)
 		layer.set_pixel(x, y, Color(density, 0., 0.))
-	if absf(value) > .012:
+	if enqueue and absf(value) > (.021 if grouped else .012):
 		wake(key)
 
 
@@ -426,7 +433,7 @@ func fly():
 func rock(cell: Vector2i) -> float:
 	if bed.has(cell):
 		return bed[cell]
-	if bed.size() > 16384:
+	if bed.size() > 49152:
 		bed.clear()
 	var x := cell.x * PITCH
 	var z := cell.y * PITCH
@@ -442,7 +449,12 @@ func settle(dt: float, budget := 88):
 	sample_air()
 	if not in_flight.is_empty():
 		fly()
-	budget += mini(260, avalanches.size() / 14)
+	var pending := avalanches.size()
+	grouped = pending > (480 if grouped else 1280)
+	budget += mini(61, pending / 14)
+	# Avoid repeatedly reactivating a large slope for sub-centimetre
+	# movement while both riders are cutting fresh tracks at speed.
+	var wake_limit := .0016 + .0074 * smoothstep(1000., 6500., pending)
 	var end := mini(queue.size(), cursor + budget)
 	while cursor < end:
 		var k := queue[cursor]
@@ -454,7 +466,9 @@ func settle(dt: float, budget := 88):
 		for dir: Vector2i in NEIGHBOURS:
 			var n: Vector2i = k + dir
 			var offset1 := pixel(n.x, n.y)
-			if absf(offset1 - offset0) < .009:
+			# The underlying slope is stable. Reject pairs that cannot
+			# exceed the threshold before loading their base heights.
+			if absf(offset1 - offset0) < .012 + wake_limit:
 				continue
 			var h1 := rock(n)
 			var diff := level - (h1 + offset1)
@@ -464,11 +478,11 @@ func settle(dt: float, budget := 88):
 			# A compacted face is stable before the tyre arrives. Only the
 			# newly displaced layer flows, even where the seed bends a crest.
 			var excess := absf(diff) - maxf(repose, absf(h0 - h1) + .012)
-			if excess < .0016:
+			if excess < wake_limit:
 				continue
 			var flux := signf(diff) * (excess * .415 + .0007)
-			add(k, -flux)
-			add(n, flux)
+			add(k, -flux, 0., false)
+			add(n, flux, 0., false)
 			wake(k)
 			wake(n)
 			level -= flux

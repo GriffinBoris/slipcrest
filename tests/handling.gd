@@ -40,6 +40,7 @@ func _initialize():
 		skid(patch, direction, 10., .10)
 	for intensity in [.75, 1.]:
 		crest(intensity)
+	paired_descent()
 	print("Handling: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -209,3 +210,34 @@ func crest(demand: float):
 		m.step(DT, .84, 0., demand if i > 34 and i < 396 else 0., 0., 0., false)
 		s.settle(DT)
 	expect(m.crash_count == 0 and m.total > 105., "Wild Dunes powered turn and landing")
+
+
+# Repeat the two-player High graphics stress run independently of frame
+# rate. Check pending work instead of expecting a particular CPU speed.
+func paired_descent():
+	var s := Sand.new(275251)
+	var start: Vector2 = preload("res://src/drops.gd").scout(s)
+	var rail := Machine.new(s, Machine.RAIL, [1, 0, 0, 0])
+	var twin := Machine.new(s, Machine.TWIN)
+	rail.spawn(start + Vector2(1.86, 0.))
+	twin.spawn(start - Vector2(1.86, 0.))
+	var peak := 0
+	for i in 1200:
+		rail.step(DT, 1., 0., 0., 0., 0., false)
+		twin.step(DT, 1., 0., 0., 0., 0., false)
+		rail.collide(twin)
+		s.settle(DT)
+		peak = maxi(peak, s.avalanches.size())
+	print("  Split descent peak pending ", peak, " final ", s.avalanches.size())
+	expect(minf(rail.total, twin.total) > 175., "both riders complete the descent")
+	expect(peak > 1280 and peak < 26000, "busy tracks share slope checks")
+	var net := s.tossed
+	for tile in s.tiles.values():
+		for h in tile.get_data().to_float32_array():
+			net += h
+	expect(absf(net * Sand.PITCH * Sand.PITCH) < .00001, "grouped transfers conserve material")
+	for i in 1200:
+		s.settle(DT)
+		if s.in_flight.is_empty() and s.avalanches.is_empty():
+			break
+	expect(s.in_flight.is_empty() and s.avalanches.is_empty(), "both trails settle to rest")
