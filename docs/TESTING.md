@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 35 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 38 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.14.1
+## Reference checks for v0.15.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -38,11 +38,14 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/steer_response.gd` | 48 | Controller input, front axle angle, changing direction at speed and drift adjustment |
 | `tests/dynamic_sand.gd` | 55 | Fast trenches, loose berms, slide volume, repeated passes and reload |
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
-| `tests/friend_lobby.gd` | 63 | Keyboard and controller entry, requests and invite layouts |
+| `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 120 | All vehicle snapshots, malformed packets, tire sweeps and roost |
-| `tests/friend_ride.gd` | 23 | Two game instances, launch, motion, pause, disconnect and restoration |
+| `tests/friend_ride.gd` | 29 | Two game instances, launch, motion, pause, disconnect and restoration |
+| `tests/relay_link.gd` | 21 | Invite and match number validation, approval, protocol versions and exits |
+| `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |
+| `tests/terrain_response.gd` | 39 | Sideways touchdowns, flank impacts, loosening a packed line and conserved volume |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 19.6 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.3 and 11.7 inches high. Each machine then drove out. A separate MX dig measured 23.0 inches at the rear contact after eight seconds and 39.3 inches after 24 seconds. Seven seconds of settling left a 27.0-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 19.9 inches for the MX and 19.6 inches for the utility quad. The corresponding banks were 7.4 and 11.9 inches high. Each machine then drove out. A separate MX dig measured 26.4 inches at the rear contact after eight seconds and 44.6 inches after 24 seconds. Seven seconds of settling left a 26.7-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Handling and multiplayer checks
 
@@ -59,7 +62,9 @@ On seed zero, drive straight on Salt Flats with all-terrain tires and automatic 
 
 On a level deforming lane, a 75 mph entry followed by 1.7 seconds of full steering and throttle changed the velocity direction by 39.1° across the six vehicles, up from 25.8°. With the rear brake, mean peak sideslip at half and full stick was about 20° and 31°. The sand tests prescribe wheel loads on a soft bed. At 49 mph with 17.9 mph of lateral slip and the same tread overspeed, the mean settled cut changed from 5.2 to 8.5 inches and moved 2.4 times the volume per unit distance.
 
-For a two-machine check, follow [Ride with a friend](FRIENDS.md). Use Star Pass with a Turbo UTV and an MX 450. Confirm the two screens have independent views and the other rider's tracks, dust, engine, bearing and position update during a turn. Leave the ride and confirm that both garages recover their prior settings.
+To exercise the live service on one machine, run `tools/godot --headless -s tests/friend_ride.gd -- --internet`. This opt-in test opens a real invitation and compares the match number before accepting. Routine CI needs no relay.
+
+For a two-machine check, follow [Ride with a friend](FRIENDS.md). Use Star Pass with a Turbo UTV and an MX 450. Confirm the two screens have independent views and the other rider's tracks, dust, engine, bearing and position update during a turn. Swap from the UTV to a Sand Rail in the pause menu. Check the other screen for the new rig and a continuous ride. Leave the ride and confirm that both garages recover their prior settings.
 
 ## Fleet comparison
 

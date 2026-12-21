@@ -2,7 +2,7 @@
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Find a ridge, lay down a line, then cross the same ruts with another rider. Thirteen drop zones take you across the original 104-square-mile sand sea and a new riding district. Choose Solo, Side by side or Top & bottom. Each player can tune a different machine or race on the same model.
+Find a ridge, lay down a line, then cross the same ruts with another rider. Thirteen drop zones take you across the original 104-square-mile sand sea and a new riding district. Ride solo, share a split screen or invite a friend over the internet. Each player can tune a different machine or race on the same model.
 
 | Vehicle | Ride |
 |---|---|
@@ -33,12 +33,18 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Two machines and stronger engines in 0.14.1
+## Internet rides and softer sand in 0.15.0
 
 ![The view from the MX 450 following a second player on Star Pass](docs/friends.png)
 
-- **Ride with friend** gives each rider their own screen. Select your Rider 1 machine, create a ride and share the invite code. Your friend enters it and you approve the connection. Use a home LAN or Tailscale between homes. [Connection setup and limitations](docs/FRIENDS.md).
-- **Workshop** has five motors and five power maps per vehicle. Stock power rises 20%. Try **Big bore + Holeshot** for a sharp launch or **Race build + Unlimited** for maximum output. Inspect horsepower, pull relative to stock and time to full throttle as you tune.
+- **Ride with friend** opens on Internet. Create a ride, share the eight digits privately and compare the four-digit match number before accepting. You each get a full screen. [Invite codes, LAN and what syncs](docs/FRIENDS.md).
+- **Swap vehicle** in the pause menu during free ride. Use left and right to choose, then A or Enter to confirm. You keep your location and tracks. Local split screen has separate choices for each player. Swapping releases the tow line and restarts the replay buffer.
+- **Dig a line.** Roll across a patch, then spin the tire in your own tracks. The tread breaks up the packed surface. Look for the lighter shoulders, shadow in the rut and loose grains falling back in. Slower tires sink further into dry sand.
+- **Land sideways.** A wheels-first landing in the Sand Rail can skid and straighten out. Landing on the cage or catching a buried wheel can still roll you.
+
+## Workshop and driving tips
+
+- **Workshop** has five motors and five power maps per vehicle. Try **Big bore + Holeshot** for a sharp launch or **Race build + Unlimited** for maximum output. Inspect horsepower, pull relative to stock and time to full throttle as you tune.
 - **Star Pass** is a good place to compare steering. Hold RT, steer halfway and tap A, then try a full-stick slide. Brief hops no longer cancel a powered drift. Steering changes your actual path even on fast runs.
 - **Launch Valley** has deeper cuts, taller banks and more spray under load. Hold both triggers, steer through the sand and release LT to drive through your trench. Loose walls can slump back in.
 

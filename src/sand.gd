@@ -959,7 +959,7 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 	var previous := tile.get_pixel(x, y).r
 	var value := previous + amount
 	tile.set_pixel(x, y, Color(value, 0, 0))
-	if pressure > 0. or amount > .00025 or value < -.006:
+	if pressure != 0. or amount > .00025 or value < -.006:
 		var layer: Image = packing[patch]
 		var density := layer.get_pixel(x, y).r
 		if previous < -.006 or value < -.006:
@@ -976,6 +976,9 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 					density = maxf(density, floor_data.g * (1. - smoothstep(.0, .012, cover)))
 		if pressure > 0.:
 			density += (1. - density) * minf(.81, pressure)
+		elif pressure < 0.:
+			# Shear opens voids in the surface layer without changing its mass.
+			density *= maxf(0., 1. + pressure)
 		elif amount > 0. and density > 0.:
 			density *= maxf(0., 1. - amount * 26.)
 		layer.set_pixel(x, y, Color(density, 0., 0.))
@@ -1160,7 +1163,7 @@ func settle(dt: float, budget := 88):
 	# With no airborne soil to land, use the remaining time on the walls.
 	# Resolve large slumps first and finish the last banks to millimetres.
 	if in_flight.is_empty() and pending > 0:
-		budget += 64 + mini(88, pending / 12)
+		budget += 86 + mini(112, pending / 12)
 		var settling := smoothstep(128., 1250., pending)
 		transfer_limit = maxf(transfer_limit, dt * (1.1 + 2.9 * settling))
 		wake_limit = maxf(wake_limit, .0025 + .003 * settling)
@@ -1205,11 +1208,14 @@ func settle(dt: float, budget := 88):
 			excess -= .0042 * compact + .010 * bond
 			if excess < wake_limit:
 				continue
-			var strength := (1. - .32 * compact) * (1. - .49 * bond)
+			# Loose lips spill more readily than the dense, moist bed.
+			var loose_rim := smoothstep(.004, .055, offset0 if diff > 0. else offset1)
+			var mobile := loose_rim * (1. - compact) * (1. - bond)
+			var strength := (1. - .32 * compact) * (1. - .49 * bond) * (1. + .09 * mobile)
 			# Limit the thickness crossing one edge on each visit. A deep
 			# undercut yields in stages instead of a single discontinuous jump
 			# when a delayed part of the relaxation queue reaches the wheel.
-			var flux := signf(diff) * minf(transfer_limit, excess * .415 + .0007) * strength
+			var flux := signf(diff) * minf(transfer_limit, excess * .405 + .00055) * strength
 			add(k, -flux, 0., false)
 			add(n, flux, 0., false)
 			wake(k)
@@ -1310,7 +1316,16 @@ func imprint(
 	# exposed depth of each lug separately. Rapid shear weakens a wet crust.
 	var soils := profile(pos.x, pos.z, _fresh(pos.x, pos.z))
 	var damp := 0.
-	var press := travel * minf(1.6, stress) * (.55 - .31 * scoop)
+	# A rolling patch packs grains together. A sliding patch first
+	# remobilizes that surface. Even a stationary burnout can loosen it.
+	var churn_rate := maxf(scoop, slide * .54)
+	var dry := loose * (1. - .45 * soils.y) * (1. - .64 * smoothstep(1.2, 4.2, length))
+	var agitation := smoothstep(.21, .92, churn_rate)
+	# A skidding sidewall still compacts the front of its wedge.
+	# Spinning lugs remix that wedge much more thoroughly.
+	var press := travel * minf(1.6, stress) * (.55 - .15 * dry) * (1. - agitation)
+	press -= agitation * minf(.43, .31 * travel + spin * 1.7) * (.65 + .35 * dry)
+	blade *= 1. + dry * (.08 + .16 * agitation)
 	# On a sideslip the leading sidewall carries the pressure. On a spinning
 	# wheel the rising tread shears the trailing face of the hole. Resolve
 	# both forces into the swept patch, even when travel is across the axle.

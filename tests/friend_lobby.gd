@@ -48,6 +48,7 @@ func expect(condition: bool, label: String):
 
 func _initialize():
 	network()
+	online()
 	keyboard()
 	controller()
 	consent()
@@ -165,4 +166,36 @@ func layout(size: Vector2):
 			expect(paper.numbers == SAMPLE and paper.columns == 4, phase + " shows four groups")
 		elif phase == "approve":
 			expect(l.message in paper.labels and paper.numbers == "", "address replaces PIN")
+		paper.free()
+
+
+func online():
+	var l := Lobby.new()
+	l.addresses = [Lobby.INTERNET, "192.168.1.1"]
+	expect(l.online() and l.press("ok") == "host", "default internet")
+	l.press("down")
+	l.press("right")
+	expect(not l.online() and l.length() == 16, "LAN guest")
+	l.press("left")
+	l.press("ok")
+	for n in "0090173":
+		l.digit(int(n))
+	expect(l.press("ok") == "", "reject short invite")
+	l.digit(2)
+	expect(l.press("ok") == "join" and l.code == "00901732", "two groups keep leading zeros")
+	for state in ["choose", "opening", "entry", "hosting", "connecting", "starting", "approve", "syncing"]:
+		var paper := Paper.new()
+		paper._ready()
+		paper.size = Vector2(1600, 900)
+		paper.game = {"RIDES": ["Sand Rail 1600"], "selection": [0]}
+		l.state = state
+		l.message = "0041" if state in ["starting", "approve"] else ""
+		l.draw(paper, paper.size)
+		expect(not paper.clipped, state + " internet fits")
+		if state in ["starting", "approve"]:
+			expect("0041" in paper.labels and "MATCH NUMBER" in paper.labels, "pairing number with leading zeros")
+		if state == "entry" or state == "hosting":
+			expect(paper.columns == 2 and paper.numbers == l.code, "two groups of four")
+		if state in ["opening", "syncing"]:
+			expect(l.press("back") == "stop", "cancel pending relay handshake")
 		paper.free()

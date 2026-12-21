@@ -2,6 +2,7 @@ extends RefCounted
 # Local physics owns one motorcycle or car. The second machine is a remote
 # rider with a visual rig and wheel contacts, never a second input device.
 const Link = preload("res://src/friend_link.gd")
+const Relay = preload("res://src/relay_link.gd")
 const Pose = preload("res://src/friend_pose.gd")
 const Machine = preload("res://src/machine.gd")
 const Sand = preload("res://src/sand.gd")
@@ -11,6 +12,8 @@ var remote: Machine
 var original := {}
 var next_send := 0
 var last_pose := 0
+var shown := PackedByteArray()
+var next_swap := 0
 var origin := Vector2.ZERO
 
 
@@ -25,14 +28,14 @@ func press(g, action: String):
 		"host":
 			if not lobby.addresses or lobby.address_index >= lobby.addresses.size():
 				return
-			link = Link.new()
+			link = Relay.new() if lobby.online() else Link.new()
 			if link.host(lobby.addresses[lobby.address_index], profile(g), g.world_seed,
 					0 if g.site == g.MARKED else g.site, g.weather):
 				lobby.code = link.invite
 				lobby.state = link.phase
 			lobby.message = link.reason
 		"join":
-			link = Link.new()
+			link = Relay.new() if lobby.online() else Link.new()
 			if link.join(lobby.code, profile(g)):
 				lobby.state = link.phase
 			lobby.message = link.reason
@@ -54,7 +57,7 @@ func begin(g):
 	# write either player's garage settings, course records or offline ruts.
 	g.save_stats()
 	g.save_tracks()
-	original = {"sand": g.sand}
+	original = {"sand": g.sand, "selection": g.selection.duplicate()}
 	for key in ["site", "world_seed", "wild", "weather", "activity", "layout", "best", "best_run", "mileage"]:
 		original[key] = g.get(key)
 	playing = true
@@ -72,7 +75,9 @@ func begin(g):
 	var offset := Vector2(2.2 if link.hosting else -2.2, 0)
 	g.launch()
 	g.riders[0].spawn(origin + offset)
-	g.create_player(1, origin - offset, 0., false, link.theirs)
+	shown = link.theirs
+	next_swap = 0
+	g.create_player(1, origin - offset, 0., false, shown)
 	remote = g.riders.pop_back()
 	g.look_inputs.pop_back()
 	if g.cameras:
@@ -109,8 +114,11 @@ func tick(g):
 	if not playing:
 		if link.phase != "riding":
 			g.lobby.state = link.phase
-			if link.phase == "approve":
+			g.lobby.code = link.invite
+			if link.phase == "approve" or (link.phase == "starting" and g.lobby.online()):
 				g.lobby.message = link.address
+			else:
+				g.lobby.message = ""
 			return
 		begin(g)
 	var now := Time.get_ticks_msec()
@@ -119,6 +127,16 @@ func tick(g):
 		link.transmit(Pose.encode(g.riders[0]), idle)
 		next_send = now + (250 if idle else 33)
 	if not link.frame.is_empty():
+		if link.theirs != shown:
+			# Bound how often a peer can trigger a full rig and sound rebuild.
+			if now < next_swap:
+				link.frame = PackedByteArray()
+				return
+			shown = link.theirs
+			next_swap = now + 1250
+			remote = g.replace_player(1, remote, shown)
+			last_pose = 0
+			g.notify_user("Rider switched to " + g.RIDES[remote.kind])
 		var stamp := last_pose > 0 and now - last_pose <= 180 and not link.paused and not idle
 		if Pose.apply(remote, link.frame, .86 if stamp else 1., stamp):
 			last_pose = now

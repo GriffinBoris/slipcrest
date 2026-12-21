@@ -1,5 +1,6 @@
 extends SceneTree
 const Game = preload("res://src/main.tscn")
+var internet := "--internet" in OS.get_cmdline_user_args()
 var checks := 0
 var failures := 0
 
@@ -29,7 +30,8 @@ func player(kind: int, seed_number: int):
 	g.activity = g.Events.STYLE
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2, "ok")
-	g.lobby.addresses = ["127.0.0.1"]
+	if not internet:
+		g.lobby.addresses = ["127.0.0.1"]
 	return g
 
 
@@ -40,19 +42,28 @@ func run():
 	a.site = 0
 	a.weather = 1
 	a.press(-2, "ok")
+	if internet:
+		for i in 1500:
+			await process_frame
+			if a.lobby.state != "opening":
+				break
+		expect(a.lobby.code.length() == 8, "relay issues a short code")
 	expect(a.mode == a.Mode.FRIEND and a.lobby.state == "hosting", "invite from garage")
 	b.press(-2, "down")
 	b.press(-2, "ok")
 	for digit in a.lobby.code:
 		b.lobby.digit(int(digit))
 	b.press(-2, "ok")
-	for i in 40:
+	for i in (1500 if internet else 40):
 		await process_frame
 		if a.lobby.state == "approve" and b.lobby.state == "starting":
 			break
 	expect(a.lobby.state == "approve" and b.lobby.state == "starting", "lobby handshake")
-	a.press(-2, "ok")
-	for i in 80:
+	if internet:
+		expect(a.session.link.address == b.session.link.address and a.session.link.address.length() == 4, "match number agrees")
+	if not failures:
+		a.press(-2, "ok")
+	for i in (1500 if internet else 80):
 		await process_frame
 		if a.session.playing and b.session.playing:
 			break
@@ -70,9 +81,14 @@ func run():
 			for tick in 4:
 				a.advance(1. / 120., [gas])
 				b.advance(1. / 120., [rest])
-			for g in [a, b]:
-				g.session.next_send = 0
-			await process_frame
+			if internet:
+				await create_timer(.032).timeout
+			else:
+				for g in [a, b]:
+					g.session.next_send = 0
+				await process_frame
+		if internet:
+			await create_timer(.4).timeout
 		for i in 5:
 			await process_frame
 		expect(b.riders[0].v.length() < .1 and a.riders[0].v.length() > 9., "independent driving")
@@ -81,9 +97,23 @@ func run():
 		expect(not b.sand.tiles.is_empty(), "guest sees tire changes")
 		a.press(-2, "pause")
 		expect(a.mode == a.Mode.PAUSE and b.mode == b.Mode.RIDE, "local pause")
+		var shared = a.sand
+		a.cursor = a.rows().find("Swap vehicle")
+		a.press(-2, "right")
+		a.press(-2, "right")
+		a.press(-2, "ok")
+		for i in (400 if internet else 24):
+			await process_frame
+			if b.session.remote.kind == 2:
+				break
+		expect(a.riders[0].kind == 2 and b.session.remote.kind == 2, "peer receives the rail")
+		expect(a.sand == shared and b.riders[0].kind == 4, "no session restart")
+		expect(a.rigs.size() == 2 and b.rigs.size() == 2, "swap replaces a single rig")
+		expect(b.session.remote.power == a.riders[0].power, "new setup follows the remote player")
+		a.pause_ride()
 		a.cursor = a.rows().find("Leave ride")
 		a.press(-2, "ok")
-		for i in 12:
+		for i in (500 if internet else 12):
 			await process_frame
 			if not b.session.playing:
 				break
@@ -91,6 +121,7 @@ func run():
 			var g = [a, b][i]
 			expect(g.mode == g.Mode.GARAGE and g.sand == original[i], "restore garage and world")
 			expect(g.activity == g.Events.STYLE and g.layout == 1, "restore layout and activity")
+			expect(g.selection[0] == (0 if i == 0 else 4), "garage selection restored")
 			expect(g.session.link.socket == null and g.mileage == 0., "no lingering session or stats")
 	for g in [a, b]:
 		g.free()

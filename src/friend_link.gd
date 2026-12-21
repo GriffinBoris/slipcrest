@@ -3,7 +3,7 @@ extends RefCounted
 # directory, port mapping or listener until the player explicitly creates a ride.
 # The invitation identifies a host. It is not encryption. The host must approve.
 const PORT := 42963
-const VERSION := 1
+const VERSION := 2
 const HEADER := 20
 const MACHINE = preload("res://src/machine.gd")
 const PARKS = preload("res://src/parks.gd")
@@ -94,14 +94,16 @@ static func valid_world(data: PackedByteArray) -> bool:
 	)
 
 
-func host(ip: String, profile: PackedByteArray, seed_number: int, zone: int, sky: int) -> bool:
-	if scope(ip).is_empty() or not valid_ride(profile):
-		return false
+func prepare_world(profile: PackedByteArray, seed_number: int, zone: int, sky: int) -> bool:
 	world.resize(6)
 	world.encode_u32(0, seed_number)
 	world[4] = zone
 	world[5] = sky
-	if not valid_world(world):
+	return valid_world(world) and valid_ride(profile)
+
+
+func host(ip: String, profile: PackedByteArray, seed_number: int, zone: int, sky: int) -> bool:
+	if scope(ip).is_empty() or not prepare_world(profile, seed_number, zone, sky):
 		return false
 	socket = PacketPeerUDP.new()
 	if socket.bind(PORT, ip) != OK:
@@ -195,6 +197,10 @@ func _receive(data: PackedByteArray, now: int):
 		return
 	if data.slice(4, HEADER) != ticket or socket.get_packet_ip() != address or socket.get_packet_port() != port:
 		return
+	_handle(kind, payload, now)
+
+
+func _handle(kind: int, payload: PackedByteArray, now: int):
 	match kind:
 		HELLO:
 			if hosting and phase in ["approve", "riding"] and payload == secret + theirs:
@@ -215,14 +221,15 @@ func _receive(data: PackedByteArray, now: int):
 			last_heard = now
 			retry = 0
 		FRAME, IDLE:
-			if phase != "riding" or payload.size() < 5:
+			if phase != "riding" or payload.size() < 15:
 				return
 			var number := payload.decode_u32(0)
-			if number <= received:
+			if number <= received or not valid_ride(payload.slice(4, 14)):
 				return
 			received = number
 			last_heard = now
-			frame = payload.slice(4)
+			theirs = payload.slice(4, 14)
+			frame = payload.slice(14)
 			paused = kind == IDLE
 		LEAVE:
 			stop("Rider left the session.")
@@ -251,5 +258,7 @@ func transmit(pose: PackedByteArray, idle: bool):
 	packet.resize(4)
 	sent += 1
 	packet.encode_u32(0, sent)
+	# Repeat the loadout so a dropped swap packet cannot strand a LAN guest.
+	packet.append_array(mine)
 	packet.append_array(pose)
 	send(IDLE if idle else FRAME, packet)

@@ -78,6 +78,7 @@ var rear_balance := false
 var air_hold := Vector2.ZERO
 var air_carve := 0.
 var touchdown := 0.
+var landing_slide := 0.
 var crash_velocity := Vector3.ZERO
 var crash_spin := Vector3.ZERO
 var crash_yaw := 0.
@@ -311,6 +312,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	air_hold = Vector2.ZERO
 	air_carve = 0.
 	touchdown = 0.
+	landing_slide = 0.
 	side_load = 0.
 	body_contact = p
 	scrub_velocity = Vector3.ZERO
@@ -753,11 +755,14 @@ func step(
 				floatation *= 1.16
 			var yield_depth: float = (.012 + .065 * w.loose) * sqrt(minf(2.5, stress))
 			yield_depth *= floatation + .38 * smoothstep(1., 12., spin_speed)
-			yield_depth *= 1. - .22 * cohesion
+			# Loose grains initially give way faster than the spring compresses.
+			# The loaded tire floats up again on wet crust or a compacted line.
+			var give: float = w.loose * w.loose * (1. - cohesion) * floatation
+			yield_depth *= (1. + .31 * give) * (1. - .22 * cohesion)
 			yield_depth += w.caught * (.032 + .058 * w.loose)
 			yield_depth += .063 * w.loose * smoothstep(2., 9., -approach)
 			yield_depth = minf(yield_depth, minf(radius * .39, maxf(0., sag - gap)))
-			var rate := 13. if yield_depth > old_sink else 8.
+			var rate := 13. + 6. * give if yield_depth > old_sink else 8. - 3. * give
 			rate += minf(21., absf(approach) * 4. + magnitude * .67)
 			w.sink = lerpf(old_sink, yield_depth, 1. - exp(-rate * dt))
 			gap += w.sink / maxf(.65, n.dot(basis.y))
@@ -913,11 +918,20 @@ func step(
 				spare += load * lug * heel
 				# A loaded climbing tire pushes a mound downslope.
 				# Let it reach available traction at less slip.
-				traction.x *= 1. + climb_load * .377
+				traction.x *= 1. + climb_load * .39
 			traction.x = clampf(traction.x, -spare, spare)
 			traction.y -= (
 				signf(side) * wedge * (1. - drift * .38 - powerslide * .14 if driven else 1.)
 			)
+			# A sideways landing ploughs a sliding furrow before a sidewall
+			# can brace against it. Never multiply grip by the full landing
+			# impulse on the first few centimetres of loose sand.
+			if (flying and air > .32) or touchdown > 0.:
+				var settling := 1. if flying else smoothstep(.0, .24, touchdown)
+				var scrub := settling * smoothstep(2., 12., absf(side)) * (.47 + .53 * loose)
+				var support := minf(load, load_per * (1.25 + .5 * cohesion))
+				var edge_limit := support * (2.06 - .71 * scrub)
+				traction.y = lerpf(traction.y, clampf(traction.y, -edge_limit, edge_limit), scrub * .52)
 			tire_push = traction.x
 			var rolling: float = clampf(along * 2., -1., 1.) * load * resistance
 			var tire_force := fwd * (tire_push - rolling) + left * traction.y
@@ -1003,16 +1017,19 @@ func step(
 	surface_pulse = maxf(minf(pulse, 1.), surface_pulse - dt * 4.) if grounded else 0.
 	stunt = ""
 	touchdown = maxf(0., touchdown - dt)
+	landing_slide = maxf(0., landing_slide - dt)
 	var local := basis.transposed() * spin
 	if grounded:
 		if flying and air > .32:
 			var up := surface.normalized()
 			var tilt := basis.y.dot(up)
-			var sideways := absf(v.dot(basis.x))
-			if worst_v > 5. and (tilt < .56 or sideways > 12.5):
+			# Yaw alone is recoverable. A hard impact on the roof or flank
+			# still crashes, and a buried tire can still roll the chassis.
+			if worst_v > 5. and tilt < .56:
 				_crash(v, spin)
 				return
 			touchdown = .24
+			landing_slide = (.78 if caged() else .94) * smoothstep(2.5, 11., absf(v.dot(basis.x))) * smoothstep(.57, .9, tilt)
 			last_air = air
 			last_distance = Vector2(p.x - jump_origin.x, p.z - jump_origin.z).length()
 			best_air = maxf(best_air, air)
@@ -1026,7 +1043,8 @@ func step(
 		# Balance assistance fades while a sidewall is buried. The
 		# contact torque, not the control inputs, determines a rollover.
 		side_load = maxf(caught, side_load - 4.1 * dt)
-		var trip := smoothstep(.24, .86, side_load)
+		var recovery := smoothstep(.0, .46, landing_slide)
+		var trip := smoothstep(.24, .83, side_load) * (1. - .87 * recovery)
 		# A rider can brace for a deliberately kicked-out rear wheel.
 		# Beyond the carve angle a hard sidewall catch can still trip it.
 		trip *= 1. - slide_control * .85 * (1. - smoothstep(.56, .87, absf(slip_angle)))
@@ -1046,18 +1064,21 @@ func step(
 		# The bike rider counters the roll moment at the contact patch.
 		# Remain sensitive to big impacts and deliberately crossed controls.
 		if not quad:
-			var correction := clampf(moment.dot(basis.z) / inertia.z, -32., 32.)
-			balance -= correction * .79
+			var brace := lerpf(32., 113., recovery)
+			var correction := clampf(moment.dot(basis.z) / inertia.z, -brace, brace)
+			balance -= correction * lerpf(.79, .96, recovery)
 		else:
 			# The anti-roll bar shares transferred weight over both
 			# tires when making a fast cut on loose ground.
-			balance -= moment.dot(basis.z) / inertia.z * (.41 * pace * (.55 + .45 * press))
+			var stabilizer := .41 * pace * (.55 + .45 * press)
+			balance -= moment.dot(basis.z) / inertia.z * lerpf(stabilizer, .73, recovery)
 		moment += basis.z * inertia.z * balance * (1. - .93 * trip)
 		# A little trail aligns the front end with actual travel. Allow more
 		# rotation under the rear brake. Never rotate the velocity directly.
 		var side_speed := v.dot(basis.x)
 		var follow := side_speed / maxf(4., ground_speed)
 		var trail := follow * smoothstep(2., 9., forward_speed) * (1. - drift * .89)
+		trail *= 1. + .54 * recovery
 		var yaw_rate := yaw_target * (1. + drift * .58) + trail * (2.46 if quad else 3.85)
 		var authority := lerpf(4.1, 12.5, smoothstep(3., 18., magnitude))
 		if quad:
@@ -1076,7 +1097,7 @@ func step(
 			yaw_damping += scrub * (2.1 if quad else 1.4) * short_axle
 			yaw_damping += sweep * (1.94 if quad else .38)
 			var caster_torque := follow * (
-				.62 + 4.2 * pace + scrub * (11. if quad else 5.) * short_axle
+				.62 + 4.2 * pace + scrub * (11. if quad else 8.8) * short_axle
 				+ sweep * (10. if quad else 1.5)
 			)
 			caster_torque *= minf(1.25, 1.84 / wheelbase)
@@ -1275,6 +1296,21 @@ func step(
 		if clearance < belly:
 			p.y = ground + belly
 			v.y = maxf(v.y, 0.)
+
+	# Load can fall to zero while the tyre is still skimming a soft bank.
+	# Award a supported stunt only once the lifted axle clears the surface.
+	if stunt != "":
+		for wheel: Tire in wheels:
+			if wheel.front != (stunt == "Wheelie"):
+				continue
+			var axle := wheel.anchor + Vector3.UP * wheel.compression
+			if kind == MX and wheel.front:
+				axle.z -= .19 * wheel.compression
+			var center := p + basis * axle
+			var distance := center.y - sand.height(center.x, center.z)
+			if distance * sand.normal(center.x, center.z).y < wheel.radius + .025:
+				stunt = ""
+				break
 
 
 # Normal steering and a stationary burnout cannot score as a drift.

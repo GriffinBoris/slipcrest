@@ -118,6 +118,8 @@ func _draw():
 		join(size)
 	if game.status_time > 0:
 		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
+		if game.mode == game.Mode.RIDE and game.session.playing:
+			level = 111.
 		txt(Vector2(size.x * .5, level), game.status, 26, YELLOW, body, 1, 5)
 
 
@@ -225,8 +227,10 @@ func menu(s: Vector2, paused: bool):
 	var hint := "↑ ↓   Select      ‹ ›   Change      Enter / A   Confirm"
 	if shop:
 		hint = "‹ ›   Change      Esc / B   Save and return"
+	elif list[game.cursor] in ["Swap vehicle", "Swap P1", "Swap P2"]:
+		hint = "‹ ›   Choose      A / Enter   Swap here at a stop      B / Esc   Cancel"
 	elif list[game.cursor] == "Ride with friend":
-		hint = "Free ride    /    LAN or Tailscale    /    One screen each"
+		hint = "Free ride    /    Internet or LAN    /    One screen each"
 	elif list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity):
 		hint = (
 			"‹ ›   Choose an activity      ↑   Back to Start"

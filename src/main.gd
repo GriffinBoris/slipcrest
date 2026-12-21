@@ -83,6 +83,7 @@ var mode := Mode.GARAGE
 var from_mode := Mode.GARAGE
 var layout := 0
 var selection := [0, 1]
+var swap_choices := [0, 1]
 var builds := [[], []]
 var mechanic := 0
 var trims := [[], []]
@@ -402,6 +403,43 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false, guest :
 	cameras[i].shake = shake
 
 
+# Build one replacement in the existing world. The remote guest owns a rig
+# and audio at index 1, but never occupies a local input or simulation slot.
+func replace_player(i: int, old: Machine, guest := PackedByteArray()) -> Machine:
+	var where := Vector2(old.p.x, old.p.z)
+	var yaw := atan2(old.basis.z.x, old.basis.z.z)
+	var camera_mode: int = cameras[i].mode if cameras else 0
+	clear_fall(i)
+	create_player(i, where, yaw, false, guest)
+	var replacement: Machine = riders.pop_back()
+	look_inputs.pop_back()
+	if motors:
+		motors[i].stop()
+		cameras[i].mode = camera_mode
+	for list in [motors, rigs, plumes]:
+		if list:
+			list[i].free()
+			list[i] = list.pop_back()
+	return replacement
+
+
+func swap_vehicle(i: int):
+	if swap_choices[i] == selection[i]:
+		resume()
+		return
+	selection[i] = swap_choices[i]
+	tow.release()
+	replay.reset()
+	riders[i] = replace_player(i, riders[i])
+	look_inputs[i] = [Vector2.ZERO, false]
+	if session.playing:
+		session.link.mine = session.profile(self)
+		session.next_send = 0
+	save_stats()
+	resume()
+	notify_user("Rider %d    /    %s" % [i + 1, RIDES[selection[i]]])
+
+
 func garage():
 	clear()
 	session.close(self)
@@ -654,6 +692,7 @@ func pause_ride():
 		replay.close(self)
 	stop_rumble()
 	mode = Mode.PAUSE
+	swap_choices = selection.duplicate()
 	cursor = 0
 	for engine in motors:
 		engine.set_frozen(true)
@@ -677,8 +716,11 @@ func rows() -> Array:
 		)
 	if mode == Mode.PAUSE:
 		if session.playing:
-			return ["Resume", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
-		var list := ["Resume", "Restart line", "Garage"]
+			return ["Resume", "Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+		var list := ["Resume"]
+		if not training and event.kind == Events.FREE:
+			list += ["Swap P1", "Swap P2"] if active == 2 else ["Swap vehicle"]
+		list += ["Restart line", "Garage"]
 		if active == 2:
 			list.append("Split")
 		if training:
@@ -733,6 +775,8 @@ func value(label: String) -> String:
 		var p := PARTS.find(label)
 		return CHOICES[p][builds[mechanic][selection[mechanic]][p]]
 	match label:
+		"Swap vehicle", "Swap P1", "Swap P2":
+			return RIDES[swap_choices[1 if label == "Swap P2" else 0]]
 		"Tow rescue":
 			return ["Pit • 30 ft", "Dunes • 90 ft", "Camp • 180 ft"][rescue_length]
 		"Activity":
@@ -920,9 +964,15 @@ func press(id: int, cmd: String):
 		customize(label, d)
 		return
 	match label:
+		"Swap vehicle", "Swap P1", "Swap P2":
+			var slot := 1 if label == "Swap P2" else 0
+			if cmd == "ok":
+				swap_vehicle(slot)
+			else:
+				swap_choices[slot] = posmod(swap_choices[slot] + d, RIDES.size())
 		"Ride with friend":
 			lobby = Lobby.new()
-			lobby.addresses = FriendRide.Link.addresses()
+			lobby.addresses = [Lobby.INTERNET] + FriendRide.Link.addresses()
 			menu_pad = id
 			mode = Mode.FRIEND
 		"Replay / Photo":
