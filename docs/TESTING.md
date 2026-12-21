@@ -2,16 +2,16 @@
 
 Run `tools/check` on a clean checkout. It imports all resources, runs four headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.3.0
+## Reference checks for v0.3.1
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
 | `tests/check.gd` | 120 | Wheel contacts, sand transfer, controls, steering in flight, four jumps, collision impulses, recovery and device changes |
 | `tests/dynamics.gd` | 85 | All four vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
-| `tests/sand_lab.gd` | 20 | Seeded terrain, seams, airborne volume, changing banks, landing and impact particles |
+| `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.3 inches for the MX and 17.1 inches for the utility quad. The corresponding banks were 4.9 and 6.6 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.3 inches for the MX and 17.0 inches for the utility quad. The corresponding banks were 5.1 and 7.0 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Review the rendered game
 
@@ -22,6 +22,8 @@ With graphics hardware and FFmpeg, run `tools/capture`. This creates snapshots, 
 - **27–45.9 seconds** — High Divide and the utility quad excavation. Sand should move from the tire to the bank and keep settling after the rider releases the controls.
 - **45.9–56.4 seconds** — Holding the nose down over the first crest triggers a crash. Check initial separation, the rider following the surface, independent motion of the bike, then the transfer back to a seated rider.
 - `build/media/ride.avi` retains the same Launch Valley inputs as the 0.2.0 rehearsal for comparison. The simulation has changed, so the trajectory may differ slightly.
+
+For a targeted shadow and wind check run `tools/godot --audio-driver Dummy -s tests/wind.gd` with a 1920 × 1080 framebuffer. This reproduces the Wild Dunes hillside on seed 275251, five seconds into a top and bottom ride. It compares nearby and distant shading with the sun shadows disabled. It also checks that an unchanged clock freezes dust and that advancing the gust moves dust in each view. Inspect `build/Wild-Dunes.png` for any recurring bands or abrupt changes of detail.
 
 Run the packaged game with `-- --verify` to exercise all three layouts. Add `--headless` before the first `--` to check embedded data without graphics. Confirm the process exits successfully and prints `SLIPCREST READY`. The probe does not load or change the player's preferences.
 

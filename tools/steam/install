@@ -18,7 +18,11 @@ if [[ -f $shortcuts ]] && grep -aqF 'Slipcrest' "$shortcuts" && ! grep -aqF "$en
     exit 1
 fi
 mkdir -p "$root/versions" "$(dirname "$entry")"
+[[ ! -L "$root/versions" ]]
+exec 9>"$root/.install.lock"
+flock -n 9 || { echo 'Another Slipcrest install is running.'; exit 1; }
 target="$root/versions/$2-${1:0:12}"
+[[ ! -L "$target" ]]
 if [[ ! -d "$target" ]]; then
     stage=$(mktemp -d "$root/versions/.stage.XXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
@@ -53,44 +57,44 @@ if ! grep -aqF "$entry" "$shortcuts" 2>/dev/null; then
 fi
 id=$(python3 shortcut-id.py "$shortcuts" "$entry" "$root/launch")
 [[ $id =~ ^[0-9]+$ ]]
-# Store a local switcher beside the launcher. It requires no network or archive.
-install -m644 shortcut-id.py "$root/shortcut-id.py"
-printf '%s\n' "$config" >"$root/steam-config"
-cat >"$root/use-version" <<'SWITCH'
-#!/usr/bin/env bash
-set -euo pipefail
-root=$(cd "$(dirname "$0")" && pwd)
-entry="$HOME/.local/share/applications/slipcrest.desktop"
-version=${1:-}
-[[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[0-9a-f]{12})?$ ]] || { echo 'Pass the version to activate, for example 0.2.0.'; exit 1; }
-options=("$root/versions/$version"-*)
-if [[ $version == *-* ]]; then options=("$root/versions/$version"); fi
-[[ ${#options[@]} -eq 1 && -x "${options[0]}/Slipcrest.x86_64" ]] || { echo 'Choose one of the following installed builds.'; ls -1 "$root/versions"; exit 1; }
-target=${options[0]}
-config=$(cat "$root/steam-config")
-id=$(python3 "$root/shortcut-id.py" "$config/shortcuts.vdf" "$entry" "$root/launch")
-[[ $id =~ ^[0-9]+$ ]]
-for name in icon portrait hero landscape logo; do test -s "$target/art/$name.png"; done
-"$target/Slipcrest.x86_64" --headless --quit-after 360 -- --verify | grep -F 'SLIPCREST READY'
-if [[ ${2:-} == --check ]]; then echo "Available: $version"; exit 0; fi
 if pgrep -u "$(id -u)" -f '^([^ ]*/)?Slipcrest[.]x86_64( |$)' >/dev/null; then
     echo 'Finish your ride and exit Slipcrest before switching builds.'
     exit 1
 fi
-mkdir -p "$config/grid"
-install -m644 "$target/art/icon.png" "$root/icon.png"
-for pair in landscape: portrait:p hero:_hero logo:_logo; do
-    src="$target/art/${pair%:*}.png"
-    dst="$config/grid/$id${pair#*:}.png"
-    install -m644 "$src" "$dst"
-    cmp "$src" "$dst"
-done
-ln -sfn "$target" "$root/.new"
-mv -Tf "$root/.new" "$root/current"
-echo "Active build $(basename "$target")"
-SWITCH
-chmod 755 "$root/use-version"
-"$root/use-version" "$(basename "$target")"
+activate() {
+    local build=$1 pair src dst
+    mkdir -p "$config/grid"
+    install -m644 "$build/art/icon.png" "$root/icon.png"
+    cmp "$build/art/icon.png" "$root/icon.png"
+    for pair in landscape: portrait:p hero:_hero logo:_logo; do
+        src="$build/art/${pair%:*}.png"
+        dst="$config/grid/$id${pair#*:}.png"
+        install -m644 "$src" "$dst"
+        cmp "$src" "$dst"
+    done
+    ln -sfn "$build" "$root/.new"
+    mv -Tf "$root/.new" "$root/current"
+}
+
+# Only retire managed game builds once the stable launcher and art work.
+previous=$(readlink -f "$root/current" || true)
+restore() {
+    if [[ "$previous" == "$root"/versions/* && -x "$previous/Slipcrest.x86_64" ]]; then
+        activate "$previous"
+    fi
+}
+trap restore EXIT
+activate "$target"
 /usr/bin/sh "$root/launch" --headless --quit-after 360 -- --verify >launch.log 2>&1
 grep 'SLIPCREST READY' launch.log
+if grep -q 'ERROR:' launch.log; then cat launch.log; exit 2; fi
+[[ $(readlink -f "$root/current") == "$target" ]]
+trap - EXIT
+for old in "$root"/versions/*; do
+    [[ "$old" != "$target" && -d "$old" && ! -L "$old" ]] || continue
+    [[ ${old##*/} =~ ^[0-9]+[.][0-9]+[.][0-9]+-[0-9a-f]{12}$ ]] || continue
+    [[ -x "$old/Slipcrest.x86_64" && -f "$old/play.sh" && -f "$old/art/icon.png" ]] || continue
+    echo "Removing superseded Slipcrest build ${old##*/}"
+    rm -rf -- "$old"
+done
 echo "Installed Slipcrest $2 with Steam shortcut $id and verified all four grid images."

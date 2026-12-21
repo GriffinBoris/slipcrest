@@ -2,68 +2,38 @@ shader_type spatial;
 render_mode cull_back, world_vertex_coords;
 // The data fields are measured in metres. Albedo, grain and wind relief are
 // functions of world coordinates. No ground material is repeated over the mesh.
-uniform sampler2D height_tex : repeat_enable, filter_linear;
-uniform sampler2D weather : repeat_enable, filter_linear;
-uniform sampler2D horizon_tex : repeat_enable, filter_linear;
-uniform sampler2D cuts : repeat_disable, filter_linear;
-uniform vec2 phase;
-uniform vec2 corner;
+#include "res://shaders/surface.gdshaderinc"
 varying vec3 wp;
+varying vec2 local_ground;
 varying float groove;
 varying float shadow;
 varying float strength;
+varying float horizon_blend;
 
-vec3 weather_at(vec2 p){
-	return textureLod(weather,(p+32.)/16384.,0.).xyz;
+// Irregular crests form where a stretched triangular noise field folds.
+// No periodic carrier. Two wind directions deform and erode each other.
+float lobe(vec2 origin, vec2 v){
+	float angle=TAU*grain(origin);
+	float k=max(.5-dot(v,v),0.);
+	k*=k;
+	return k*k*dot(vec2(cos(angle),sin(angle)),v);
 }
-float base(vec2 p){
-	vec3 delta=weather_at(p);
-	return textureLod(height_tex,(p+delta.xy+2.)/16384.,0.).r*511.9921875-128.+delta.z;
+float soft(vec2 p){
+	vec2 cell=floor(p+dot(p,vec2(.3660254)));
+	vec2 v=p-cell+dot(cell,vec2(.21132487));
+	vec2 e=v.x>v.y?vec2(1.,0.):vec2(0.,1.);
+	return 70.*(lobe(cell,v)+lobe(cell+e,v-e+.21132487)+lobe(cell+1.,v-.57735027));
 }
-float offset(vec2 p){
-	vec2 uv=(p-corner+0.0390625)/80.;
-	float border=max(abs(uv.x-.5),abs(uv.y-.5));
-	return textureLod(cuts,uv,0.).r*(1.-smoothstep(.33,.475,border));
-}
-
-// An integer hash stays stable across the many kilometres of moving clipmap.
-float grain(vec2 i){
-	uvec2 v=uvec2(ivec2(i));
-	uint n=(v.x*2891336453u)^(v.y*747796405u);
-	n=((n>>16u)^n)*2246822519u;
-	n=((n>>13u)^n)*3266489917u;
-	return float((n>>16u)^n)*2.3283064e-10;
-}
-float noise(vec2 p){
-	vec2 i=floor(p);
-	vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
-	return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
-	           mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
-}
-const vec2 across=vec2(.934,.357);
-const vec2 downwind=vec2(-.357,.934);
-vec2 wind(vec2 p){
-	return vec2(dot(p,across),dot(p,downwind))+phase;
-}
-// The two fronts interfere. Their crests fork, merge and stretch around
-// wind shadows. Each front has a steeper leeward edge and a smooth toe.
-vec3 ripples(vec2 q){
-	float spiral=noise(q*vec2(.25,.15));
-	float roll=noise(q*vec2(.097,.133));
-	float swash=noise(q*vec2(.61,.92));
-	float curl=.25*sin(q.x*.92+swash*2.7+q.y*.3);
-	float bend=.81*(spiral-.5)+1.72*(roll-.5)+.146*(swash-.5);
-	float bed=q.y+bend+curl;
-	float edge=noise(q*vec2(.314,.763)+vec2(spiral,roll));
-	// A sweep of wind removes fine ripples in narrow channels and in
-	// broader scoured patches. The two wind trains differ in frequency.
-	float channel=smoothstep(.19,.52,.56*edge+.25*spiral+.19*roll);
-	float scoured=smoothstep(.14,.45,roll+.18*(swash-.5));
-	vec2 crests=vec2(bed*16.11+q.x*.53,bed*23.82-q.x*1.08+sin(q.y*.27+q.x*.69)*2.91);
-	return vec3(crests,channel*scoured);
-}
-vec2 shape(vec2 wave){
-	return sin(wave)-.16*sin(wave*2.);
+float relief(vec2 q){
+	float reach=noise(q*vec2(.142,.22)+18.);
+	float swirl=soft(q*.24);
+	float exposed=smoothstep(.21,.73,reach+.27*swirl);
+	vec2 bend=q+vec2(.27*swirl,.34*swirl+.084*soft(q*.84));
+	float dunes=soft(bend*vec2(.49,3.36));
+	float lee=soft(vec2(.863*bend.x-.14*bend.y,.94*bend.x+4.96*bend.y));
+	float crest=.76*dunes+.24*lee;
+	float pocket=soft(q*vec2(1.8,2.2));
+	return (.0125*crest+.004*crest*crest)*(.13+.87*exposed)+.0031*pocket;
 }
 
 void vertex(){
@@ -81,7 +51,10 @@ void vertex(){
 	float h=textureLod(height_tex,uv,0.).r*511.9921875-128.+delta.z+groove;
 	// Increase the shading footprint continuously at range. Sampling only
 	// on the clipmap steps reveals changes of resolution on long slopes.
-	float radius=clamp(distance(c,p)*.016,2.15,54.);
+	float span=distance(c,p);
+	// Blend several four-metre height samples on the slope behind each
+	// crest. A two-sample gradient exposes the generator's repose steps.
+	float radius=clamp(span*.021,mix(2.15,8.24,smoothstep(7.,37.,span)),54.);
 	vec2 e=vec2(max(radius,step_size*.53),0.);
 	vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
 	shadow=textureLod(horizon_tex,uv,0.).r;
@@ -89,10 +62,10 @@ void vertex(){
 	// function continues gradually outward until the projected spacing is tiny.
 	strength=1.-smoothstep(.24,.69,length(slope));
 	if(step_size<.3){
-		vec3 wave=ripples(wind(p));
-		h+=dot(shape(wave.xy),vec2(.0078,.0043))*strength*wave.z*
+		h+=relief(wind(p))*strength*
 		   (1.-smoothstep(.001,.021,abs(groove)))*(1.-smoothstep(3.5,8.,distance(p,c)));
 	}
+	local_ground=p-c;
 	wp=vec3(p.x,h,p.y);
 	VERTEX=wp;
 	NORMAL=normalize(vec3(slope.x,1.,slope.y));
@@ -104,8 +77,9 @@ void fragment(){
 	vec2 p=wp.xz;
 	vec2 q=wind(p);
 	float dist=distance(CAMERA_POSITION_WORLD,wp);
-	float footprint=max(length(dFdx(p)),length(dFdy(p)));
-	float coarse=1.-smoothstep(.017,.098,footprint);
+	horizon_blend=smoothstep(36.,75.,dist);
+	float footprint=max(length(dFdx(local_ground)),length(dFdy(local_ground)));
+	float coarse=1.-smoothstep(.016,.076,footprint);
 	float fine=1.-smoothstep(.005,.034,footprint);
 	vec2 slope=vec2(0.);
 	float cut=groove;
@@ -136,21 +110,29 @@ void fragment(){
 		float crest=noise(local*vec2(.41,.083)+band)-.5;
 		patch=mix(crest,lamina,strength)*detail;
 	}
-	float lightness=clamp(.394+(wash-.5)*.29+(iron-.5)*.178+patch*.102+wp.y*.00129,0.,1.);
+	// Low-contrast, wind-scoured sand sheets retain detail at distance.
+	float mantle=noise((stone+drift*62.)*.018+iron*1.55);
+	float mineral=noise(stone*.052+vec2(mantle,iron)*2.36);
+	float variation=((mantle-.5)*.18+(mineral-.5)*.11)*(1.-smoothstep(2.,12.,footprint));
+	float lightness=clamp(.394+variation+(wash-.5)*.29+(iron-.5)*.178+patch*.102+wp.y*.00129,0.,1.);
 	vec3 sand=mix(vec3(.448,.192,.069),vec3(.913,.604,.302),lightness);
-	float grain_tint=1.+patch*.08+detail*((band-.5)*.132+streak*.078);
-	float sparkle=0.;
-	if(coarse>0.){
-		vec3 field=ripples(q);
-		vec2 wave=field.xy;
-		float disturbance=field.z*coarse*clean*strength*(.51+.81*band);
-		vec2 weights=vec2(.0078,.0043)*disturbance;
-		vec2 dw=cos(wave)-.32*cos(wave*2.);
-		bump-=(downwind+across*(streak*.34+.098*sin(q.x*.92+q.y*.3)))*dot(dw*weights,vec2(16.11,23.82))+
-		      across*dot(dw*weights,vec2(.53,-1.08));
-		grain_tint+=dot(shape(wave),weights)*5.66;
+	float grain_tint=1.+patch*.113+detail*((band-.5)*.172+streak*.121);
+	// Smaller drifts break up the smooth, broad faces as a rider approaches.
+	if(footprint<1.9){
+		float dunelet=soft(stone*.24+vec2(mineral,mantle)*3.);
+		float eddy=soft(vec2(q.x*.67,q.y*.98)+vec2(patch,dunelet)*.42);
+		grain_tint+=(.041*dunelet+.028*eddy)*(1.-smoothstep(.08,1.9,footprint));
 	}
+	float sparkle=0.;
+	// Derive the relief normal in world space. At grazing angles
+	// screen-space height derivatives produce pairs of visible lines.
 	if(coarse>0.){
+		float amount=coarse*clean*strength;
+		float delta=.012+.37*footprint;
+		float h=relief(q);
+		vec2 slope_detail=vec2(relief(q+vec2(delta,0.)),relief(q+vec2(0.,delta)))-h;
+		bump-=(across*slope_detail.x+downwind*slope_detail.y)*amount/delta;
+		grain_tint+=h*amount*3.12;
 		// Small clumps, sub-pebble grains and the occasional sun glint.
 		float clump=noise(q*vec2(16.,22.)+streak*2.)-.5;
 		float fleck=noise(q*64.)-.5;
@@ -169,7 +151,9 @@ void fragment(){
 }
 
 void light(){
-	float visibility=(1.-smoothstep(.022,.59,shadow))*ATTENUATION;
+	// Blend smoothly into the precomputed sun horizon beyond the riders.
+	float near_shadow=mix(ATTENUATION,1.,horizon_blend);
+	float visibility=(1.-smoothstep(.022,.59,shadow))*near_shadow;
 	float cosine=max(0.,dot(NORMAL,LIGHT));
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
 	float edge=pow(1.-max(0.,dot(NORMAL,VIEW)),4.);

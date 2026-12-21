@@ -40,12 +40,14 @@ func _ready() -> void:
 	key.light_color = Color("ffe4c2")
 	key.light_energy = 2.61
 	key.shadow_enabled = true
-	key.shadow_bias = .017
-	key.shadow_normal_bias = .53
-	key.directional_shadow_max_distance = 115.
-	key.directional_shadow_split_1 = .018
-	key.directional_shadow_split_2 = .067
-	key.directional_shadow_split_3 = .242
+	# Distant dunes already have the sun horizon. Concentrate the four
+	# shadow cascades near the tires to avoid streaks on grazing slopes.
+	key.shadow_bias = .10
+	key.shadow_normal_bias = 1.55
+	key.directional_shadow_max_distance = 90.
+	key.directional_shadow_split_1 = .056
+	key.directional_shadow_split_2 = .148
+	key.directional_shadow_split_3 = .394
 	key.directional_shadow_blend_splits = true
 	key.shadow_blur = 1.22
 	key.look_at(-Vector3(1., .608, 1.), Vector3.UP)
@@ -54,4 +56,4 @@ func _ready() -> void:
 func quality(high: bool) -> void:
 	env.ssao_enabled = high
 	env.glow_enabled = high
-	key.directional_shadow_max_distance = 420. if high else 170.
+	key.directional_shadow_max_distance = 90. if high else 66.

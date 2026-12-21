@@ -73,7 +73,8 @@ func mix_engine(m, dt: float, on: bool) -> void:
 	gain(0, (1. - rev) * .71, pitch * (.83 + .26 * rpm / 2500), dt)
 	gain(1, rev * (1. - high) * power, pitch * (.37 + rpm / 7100.), dt)
 	gain(2, high * power, pitch * (.21 + rpm / 9210.), dt)
-	gain(3, speed * .41, .69 + speed * .54, dt)
+	var wind_speed := clampf((m.v - m.sand.air).length() / 32., 0., 1.28)
+	gain(3, wind_speed * .41, .69 + wind_speed * .54, dt)
 	gain(
 		4,
 		(

@@ -126,7 +126,8 @@ func spray(m, dt: float, intensity: float, roost: float):
 		if age > .655:
 			continue
 		var vel := grit_velocity[i]
-		var dv := (Vector3.DOWN * 9.81 - vel * (.12 * vel.length())) * dt
+		var relative: Vector3 = vel - m.sand.air * m.sand.GRIT_WIND
+		var dv := (Vector3.DOWN * 9.81 - relative * (.12 * relative.length())) * dt
 		var p := grit_points[i] + (vel + .5 * dv) * dt
 		vel += dv
 		if vel.y < .4 and p.y <= m.sand.height(p.x, p.z):
@@ -240,7 +241,11 @@ func sync(m, dt: float):
 			continue
 		var density: float = puff[4]
 		var radius: float = .115 + (1.17 + .88 * puff[6]) * sqrt(f) * density
-		var drift := Vector3(.55, -.19, .23) * age
+		# Integrate the gust over the life of the fine dust. Coarse grains
+		# above follow a ballistic path with much less wind coupling.
+		var delta: Vector4 = m.sand.wind_frame - m.sand.airflow(m.sand.clock - age)
+		var travel: Vector3 = m.sand.DOWNWIND * delta.x + m.sand.CROSSWIND * delta.y
+		var drift := travel * (.33 * smoothstep(0., .72, age)) + Vector3.DOWN * .19 * age
 		var point: Vector3 = puff[0] + puff[1] * ((1. - exp(-2.66 * age)) / 2.66) + drift
 		multimesh.set_instance_transform(
 			i, Transform3D(Basis.from_scale(Vector3(radius * 1.22, radius, 1.)), point)

@@ -309,6 +309,7 @@ func orbit_menu():
 		var xz := start_at(zone)
 		var ground := Vector3(xz.x, sand.base(xz.x, xz.y), xz.y)
 		fields[0].sync(ground)
+		fields[0].wind_at(sand.airflow(menu_time))
 		var ray := Vector3(.22 * sin(menu_time * .155), 0., 1.).normalized()
 		var look := ground + ray * 96.
 		cam.far = 5400.
@@ -317,6 +318,7 @@ func orbit_menu():
 		look.y = lerpf(ground.y, sand.base(look.x, look.z), .53) - 4.
 		cam.look_at(look, Vector3.UP)
 		return
+	fields[0].wind_at(sand.airflow(menu_time))
 	var at: Vector3 = riders[0].p + Vector3.UP * .26
 	var solo := riders.size() == 1
 	var rail: bool = riders[0].kind == 2 or (not solo and riders[1].kind == 2)

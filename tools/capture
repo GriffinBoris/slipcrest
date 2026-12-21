@@ -8,6 +8,8 @@ for run in preview garage; do
     tools/godot --audio-driver Dummy --quit-after 220 -s "tests/$run.gd" >"build/$run.log" 2>&1
     grep 'PASS' "build/$run.log"
 done
+tools/godot --audio-driver Dummy --quit-after 240 -s tests/wind.gd >build/wind.log 2>&1
+grep 'WIND PASS' build/wind.log
 movie() {
     local key=$1
     tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/$key.avi" -s "tests/$key.gd" --quit-after "$2" >"build/$key.log" 2>&1
@@ -17,7 +19,7 @@ movie tricks 500 'Balance'
 movie fleet 736 'Fleet clearance'
 movie dunes 620 'Breakout:'
 movie ride 700 'Flight records'
-if grep -E 'ERROR:|WARNING:' build/{preview,garage,tricks,fleet,dunes,ride}.log; then exit 1; fi
+if grep -E 'ERROR:|WARNING:' build/{preview,garage,wind,tricks,fleet,dunes,ride}.log; then exit 1; fi
 # Retain the complete matched Launch Valley rehearsal in ride.avi for comparisons.
 ffmpeg -loglevel error -y -i build/media/tricks.avi -i build/media/fleet.avi -i build/media/dunes.avi \
     -filter_complex '

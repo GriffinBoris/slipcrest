@@ -28,6 +28,12 @@ var in_flight: Array[Parcel] = []
 var tossed := 0.
 var shifted := 0.
 var clock := 0.
+var wind_frame := Vector4.ZERO
+var air := Vector3.ZERO
+const DOWNWIND := Vector3(-.357, 0., .934)
+const CROSSWIND := Vector3(.934, 0., .357)
+# At wheel height the heavier grains are sheltered by the boundary layer.
+const GRIT_WIND := .13
 var horizon: ImageTexture
 var data := FileAccess.get_file_as_bytes("res://assets/sand/erg.bin")
 var surface: ImageTexture
@@ -90,10 +96,12 @@ func reseed(seed_value: int):
 	world_seed = seed_value
 	grains.seed = seed_value ^ 0x3541
 	if seed_value == 0:
+		sample_air()
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	phase = Vector2(rng.randf_range(-123., 123.), rng.randf_range(-123., 123.))
+	sample_air()
 	folds.resize(WIND_N * WIND_N)
 	# Integer wavelengths close at the periodic seam in x and z. Progressively
 	# shorter waves carry less displacement to keep the faces rideable.
@@ -121,6 +129,27 @@ func reseed(seed_value: int):
 				var near := 332. if a == 0 else (190. if a == 4 else 106.)
 				r = minf(r, smoothstep(near, near + 617., area.distance_to(coord)))
 			folds[j * WIND_N + i] *= r
+
+
+# Integrated downwind and lateral travel (xy) and their derivatives (zw).
+# One gust history for physics, blowing sand, tire spray and audio. Only
+# simulation time advances this history, so pauses and split views agree.
+func airflow(t: float) -> Vector4:
+	var a := .74 * t + phase.x
+	var b := 1.63 * t + phase.y
+	var c := .51 * t + phase.y
+	var d := 1.13 * t + phase.x
+	return Vector4(
+		4.1 * t + 2.6 * sin(a) + .66 * sin(b),
+		2.05 * sin(c) + .45 * sin(d),
+		4.1 + 1.924 * cos(a) + 1.0758 * cos(b),
+		1.0455 * cos(c) + .5085 * cos(d)
+	)
+
+
+func sample_air():
+	wind_frame = airflow(clock)
+	air = DOWNWIND * wind_frame.z + CROSSWIND * wind_frame.w
 
 
 func weather_texture() -> ImageTexture:
@@ -296,7 +325,8 @@ func fly():
 		if t >= .032:
 			var p := packet.pos
 			var v := packet.velocity
-			var drag := v * (.12 * v.length())
+			var relative := v - air * GRIT_WIND
+			var drag := relative * (.12 * relative.length())
 			var dv := (Vector3.DOWN * 9.81 - drag) * t
 			var q := p + (v + .5 * dv) * t
 			packet.age += t
@@ -333,6 +363,7 @@ func rock(cell: Vector2i) -> float:
 # A fixed work budget amortizes a collapsing wall across multiple physics steps.
 func settle(dt: float, budget := 58):
 	clock += dt
+	sample_air()
 	if not in_flight.is_empty():
 		fly()
 	budget += mini(176, avalanches.size() / 13)

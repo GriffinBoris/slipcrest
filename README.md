@@ -24,6 +24,8 @@ In the garage use the D-pad or arrow keys to move up and down. Change a setting 
 
 The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout the view, then use left and right to choose a start. **Wild Dunes** finds a different downhill line for each seed. The six training and sightseeing locations keep familiar approaches. To get a new desert, highlight **Dune seed** and press A or Enter. Left and right step through adjacent seeds. A change clears the old tracks and selects Wild Dunes. The game remembers the seed. Try 074105 for the descent in the preview.
 
+Watch for wind lifting loose sand off the ridges. Both players see the same gusts. The wind carries tire spray and tugs at airborne sand. Park on a crest to hear the wind between gusts.
+
 Choose **Workshop** in the garage. In split-screen select the rider first. Change the vehicle, tires, motor, power map and suspension with left and right. The vehicle preview, engine power and bump travel reflect your selections. Choose **Done** or press B to save. **Restore stock** resets only the selected model for that rider.
 
 - **Tires** — All terrain for mixed ground, Paddle for loose sand or Hardpack for lower rolling resistance.

@@ -21,6 +21,7 @@ func _initialize():
 
 func run():
 	check_weather()
+	check_wind()
 	check_trajectory()
 	check_particles()
 	print("Sand: %d checks, %d failures" % [checks, failures])
@@ -61,6 +62,36 @@ func check_weather():
 	expect(terrain.revision != generation, "invalidates stationary views")
 	var repeated := terrain.imprint(at, at, .23, 1., 28., DT, 0., .31, 90., Vector2.DOWN, 28.)
 	expect(kick.is_equal_approx(repeated), "stable impulse sequence")
+
+
+func check_wind():
+	var terrain := Sand.new(275251)
+	var initial := terrain.wind_frame
+	var speed := terrain.air
+	for tick in 120:
+		terrain.settle(DT)
+	var gust := terrain.wind_frame
+	expect(not terrain.air.is_equal_approx(speed), "the gust varies over a ride")
+	var d := (terrain.airflow(1. + DT) - terrain.airflow(1. - DT)) / (2. * DT)
+	expect(
+		Vector2(d.x, d.y).distance_to(Vector2(gust.z, gust.w)) < .001,
+		"gust transport and air velocity agree"
+	)
+	expect(terrain.tiles.is_empty(), "ambient dust leaves the solid bed intact")
+	terrain.reseed(275251)
+	expect(terrain.wind_frame == initial, "the same seed resets gust motion")
+	terrain.reseed(275252)
+	expect(terrain.wind_frame != initial, "fresh seeds change the gusts")
+	# A straight vertical throw has no initial horizontal motion.
+	var parcel := Sand.Parcel.new()
+	parcel.pos = Vector3(0., terrain.height(0., 0.) + .1, 0.)
+	parcel.velocity = Vector3.UP * 3.
+	parcel.amount = .001
+	terrain.in_flight.append(parcel)
+	terrain.tossed = parcel.amount
+	for tick in 21:
+		terrain.settle(DT)
+	expect(parcel.pos.dot(Sand.DOWNWIND) > 0., "wind carries ejected material downwind")
 
 
 func check_trajectory():

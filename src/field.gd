@@ -7,6 +7,7 @@ static var rings: ArrayMesh
 var model: Sand
 var revision := -1
 var material: ShaderMaterial
+var drift := ShaderMaterial.new()
 var chart: Image
 var map: ImageTexture
 var origin := Vector2i(10000000, 10000000)
@@ -64,27 +65,54 @@ func setup(world: Sand, layer: int) -> void:
 	custom_aabb = AABB(Vector3(-6000, -160, -6000), Vector3(12000, 580, 12000))
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/sand.gdshader")
-	material.set_shader_parameter("height_tex", model.texture())
-	material.set_shader_parameter("horizon_tex", model.shadow_texture())
+	# Two populations of world-anchored wisps, each with a 21x21 window.
+	# Both views reconstruct identical cells wherever their windows overlap.
+	var dust := MultiMeshInstance3D.new()
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dust.layers = layer
+	dust.custom_aabb = custom_aabb
+	dust.multimesh = MultiMesh.new()
+	dust.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	var ribbon := QuadMesh.new()
+	ribbon.subdivide_width = 5
+	dust.multimesh.mesh = ribbon
+	dust.multimesh.instance_count = 2 * 21 * 21
+	for i in dust.multimesh.instance_count:
+		dust.multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+	drift.shader = preload("res://shaders/blowing_sand.gdshader")
+	dust.material_override = drift
+	add_child(dust)
+	bind_surface("height_tex", model.texture())
+	bind_surface("horizon_tex", model.shadow_texture())
 	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_RF)
 	map = ImageTexture.create_from_image(chart)
-	material.set_shader_parameter("cuts", map)
+	bind_surface("cuts", map)
 	material_override = material
 
 
+func bind_surface(key: StringName, value: Variant):
+	material.set_shader_parameter(key, value)
+	drift.set_shader_parameter(key, value)
+
+
+func wind_at(flow: Vector4):
+	drift.set_shader_parameter("flow", flow)
+
+
 func sync(pos: Vector3) -> void:
+	wind_at(model.wind_frame)
 	position = Vector3(pos.x, 0, pos.z)
 	var center := Vector2i(floori(pos.x / Sand.SPAN), floori(pos.z / Sand.SPAN))
 	var next := center - Vector2i(W / 2, W / 2)
 	var moved := next != origin or revision != model.revision
 	if revision != model.revision:
 		revision = model.revision
-		material.set_shader_parameter("weather", model.weather_texture())
-		material.set_shader_parameter("phase", model.phase)
+		bind_surface("weather", model.weather_texture())
+		bind_surface("phase", model.phase)
 	if moved:
 		origin = next
 		chart.fill(Color(Sand.ZERO, Sand.ZERO, Sand.ZERO))
-		material.set_shader_parameter("corner", Vector2(origin) * Sand.SPAN)
+		bind_surface("corner", Vector2(origin) * Sand.SPAN)
 	if moved or not model.dirty.is_empty():
 		var rect := Rect2i(Vector2i.ZERO, Vector2i(Sand.TILE, Sand.TILE))
 		if moved:
