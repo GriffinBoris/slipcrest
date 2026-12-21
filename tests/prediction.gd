@@ -73,7 +73,10 @@ func run():
 			var before: Vector3 = local.p + pred.shift[0]
 			old = local.p
 			var data: PackedByteArray = incoming.pop_front()[1]
-			b.session._snapshot(b, data, Time.get_ticks_msec())
+			# The delivery schedule advances in fixed ticks. A loaded test
+			# runner can take over 250 ms to simulate a much shorter gap,
+			# which would incorrectly exercise the reconnect path.
+			b.session._snapshot(b, data, roundi((t + 1) * DT * 1000.))
 			valid = valid and pred.host_tick == data.decode_u32(State.CLOCK + 4)
 			if t > 40:
 				correction = maxf(correction, before.distance_to(local.p + pred.shift[0]))
