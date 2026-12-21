@@ -30,11 +30,16 @@ func test_launch(kind: int):
 	var m := Machine.new(sand, kind)
 	m.spawn(Vector2.ZERO)
 	expect(m.kind == kind and m.wheels.size() == (2 if kind == Machine.MX else 4), "wheel set")
+	var starter := 0
+	var flight := 0.
 	for i in 2400:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		sand.settle(DT)
-	expect(m.launch_count == 4 and m.p.z > 355., "launch line for model " + str(kind))
-	expect(m.crash_count == 0 and m.best_air > 1.55, "stable neutral touchdown")
+		if m.p.z < 425.:
+			starter = m.launch_count
+			flight = m.best_air
+	expect(starter == 4 and m.p.z > 425., "launch line for model " + str(kind))
+	expect(m.crash_count == 0 and flight > .82 and flight < 1.3, "stable neutral touchdown")
 	print("  Model %d, %d launches, %.2f s longest flight" % [kind, m.launch_count, m.best_air])
 
 

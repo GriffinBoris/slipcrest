@@ -44,12 +44,13 @@ func terrain():
 		var x := Parks.X + border
 		expect(absf(s.base(x + .002, 31.) - s.base(x - .002, 31.)) < .015, "edge continuity")
 	var wall := Parks.SITES[0]
-	var climb := s.base(wall.x, wall.y + 150.) - s.base(wall.x, wall.y)
-	expect(climb > 46. and climb < 51., "hill climb elevation gain")
+	var climb := s.base(wall.x, wall.y + 108.) - s.base(wall.x, wall.y)
+	expect(climb > 32. and climb < 35., "hill climb elevation gain")
 	var bowl := Parks.SITES[1]
-	var low := s.base(bowl.x, bowl.y + 313.)
-	expect(s.base(bowl.x, bowl.y) - low > 100., "bowl descent")
-	expect(s.base(bowl.x, bowl.y + 650.) - low > 75., "southern bowl saddle to Wall Run")
+	var low := s.base(bowl.x, bowl.y + 135.)
+	var drop := s.base(bowl.x, bowl.y) - low
+	expect(drop > 44. and drop < 48., "bowl descent")
+	expect(s.base(bowl.x, bowl.y + 276.) - low > 39., "opposite rim of Titan Bowl")
 	var canyon := Parks.SITES[3]
 	for side in [-1., 1.]:
 		var lift := s.base(canyon.x + side * 108., canyon.y) - s.base(canyon.x, canyon.y)
@@ -126,7 +127,7 @@ func ride():
 		var m := Machine.new(s)
 		var start := Parks.SITES[site]
 		m.spawn(start)
-		var distance := 150. if site == 0 else 650.
+		var distance := 108. if site == 0 else 470.
 		for tick in 4200:
 			m.step(DT, 1., 0., 0., 0., 0., false)
 			s.settle(DT)
@@ -136,4 +137,6 @@ func ride():
 		if site == 0:
 			expect(absf(m.p.x - start.x) < 16., "reach finish inside climb gates")
 		else:
-			expect(m.launch_count >= 5 and m.best_air > 2., "five dune jumps")
+			expect(
+				m.launch_count == 5 and m.best_air > 1.5 and m.best_air < 2.05, "five dune jumps"
+			)

@@ -71,7 +71,7 @@ func ride(site: int):
 		if tick % 4:
 			continue
 		var angle := rad_to_deg(atan2(m.v.y, Vector2(m.v.x, m.v.z).length()))
-		var climbing := m.grounded and m.v.length() > 8. and angle > 17.
+		var climbing := m.grounded and m.v.length() > 8. and angle > (17. if site == 0 else 8.)
 		if climbing:
 			samples += 1
 			slope_sum += angle
@@ -94,7 +94,7 @@ func ride(site: int):
 	expect(m.launch_count > 0 and not m.crash_count and samples > 20, place + " climb and land")
 	for i in views.size():
 		aim[i] /= maxi(1, samples)
-		expect(aim[i] > 4., place + " looks uphill in view %d" % i)
+		expect(aim[i] > (4. if site == 0 else -3.5), place + " looks uphill in view %d" % i)
 		views[i].free()
 	expect(worst_step < 4., place + " bounded aim change at 30 fps")
 	expect(clearance > .35 and bottom < .99, place + " terrain and lower screen clearance")

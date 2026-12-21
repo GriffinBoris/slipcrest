@@ -93,7 +93,8 @@ func wall_run(s: Sand, input: Vector3):
 	var bank := 0.
 	var duration := 1.58 if input.x else 1.92
 	for i in 1450:
-		if m.air > .015 and onset < 0:
+		# A short wheel skip on approach is not the jump off the lip.
+		if m.air > .05 and onset < 0:
 			onset = i
 		var pressing := onset >= 0 and (i - onset) * DT < duration
 		var stick := input if pressing else Vector3.ZERO

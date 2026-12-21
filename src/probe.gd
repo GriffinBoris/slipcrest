@@ -31,7 +31,9 @@ static func verify(game):
 					ok = ok and voice.joins > 0 and voice.playback.get_playback_position() > 0.
 			for m in game.riders:
 				print("  Rider distance %.1f m, best flight %.2f s" % [m.total, m.best_air])
-				ok = ok and m.total > 65. and m.best_air > 1. and m.crash_count == 0
+				# The first two smaller Launch Valley jumps land within seven seconds.
+				ok = ok and m.total > 120. and m.best_air > .85 and m.best_air < 1.2
+				ok = ok and m.last_distance > 22. and m.crash_count == 0
 			ok = ok and game.active == (2 if layout else 1)
 		game.garage()
 		game.cursor = game.rows().find("Tow rescue")

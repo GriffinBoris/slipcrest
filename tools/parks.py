@@ -40,37 +40,37 @@ def blend(old, new, mask):
 
 # Long folds and marching ridges remain passable between all five sites.
 a, b, c, d, e = [noise(i) for i in (128, 64, 32, 16, 8)]
-h = 52 + 13 * a + 5 * b + 1.6 * c
-h += 13 * sin(.018 * z + .009 * x + .61 * b) + 7 * cos(.024 * x - .013 * z)
+h = 49 + 6 * a + 3 * b + 1.2 * c
+h += 5.4 * sin(.034 * z + .016 * x + .52 * b) + 3.1 * cos(.032 * x - .017 * z + a)
 
 # Titan Bowl. Steep, scalloped horseshoe with a smooth dogleg into the centre.
-dx, dz = x + 380, z + 365
+dx, dz = (x + 380) / .42, (z + 551) / .42
 r = np.hypot(dx, dz * .93)
 theta = np.arctan2(dz, dx)
 rim = 13 * sin(theta * 4) + 9 * cos(theta * 7) + 13 * sin(theta * 3)
 r += smooth(85, 340, r) * (rim + 10 * b + 3 * c)
-bowl = 7 + .47 * (soft(r - 76, 42) - soft(r - 318, 11))
-bowl -= .44 * (soft(r - 352, 22) - soft(r - 525, 21))
-bowl += smooth(83, 240, r) * (5 * a + 2 * b + .8 * c)
+bowl = 31 + .42 * .47 * (soft(r - 76, 42) - soft(r - 318, 11))
+bowl -= .42 * .44 * (soft(r - 352, 22) - soft(r - 525, 21))
+bowl += .42 * smooth(83, 240, r) * (5 * a + 2 * b + .8 * c)
 h = blend(h, bowl, 1 - smooth(352, 550, r))
 
-# Wall Run. A 150 m timed ascent between the toes of two longer spurs.
+# Wall Run. Keep a steep trick lip on a shorter, 108 m hill climb.
 dx, s = x + 400, z - 215
 side = smooth(17, 113, abs(dx))
-u = s + (34 * b + 12 * c) * side
-wall = 45 + .229 * (soft(u - 10, 9) - soft(u - 161, 8))
-wall += .17 * (soft(u - 45, 11) - soft(u - 154, 9))
-wall -= .274 * (soft(u - 183, 14) - soft(u - 350, 20))
-wall += (28 * bell(s - 91, 139) + 7 * a + 3 * b) * side
-wall += .78 * cos(.039 * dx) + .26 * sin(.119 * s) * bell(s - 74, 39)
+u = s + (21 * b + 8 * c) * side
+wall = 42 + .214 * (soft(u - 9, 8) - soft(u - 113, 7))
+wall += .179 * (soft(u - 34, 10) - soft(u - 109, 7))
+wall -= .16 * (soft(u - 141, 12) - soft(u - 290, 17))
+wall += (15 * bell(s - 71, 109) + 7 * a + 3 * b) * side
+wall += .78 * cos(.039 * dx) + .12 * sin(.07 * s) * bell(s - 73, 41)
 h = blend(h, wall, (1 - smooth(124, 310, abs(dx))) * (1 - smooth(246, 381, abs(s - 81))))
 
 # Kite Ridge. Natural staggered kickers with broad return slopes.
 dx, s = x - 20, z + 420
 side = smooth(6, 77, abs(dx))
-line = 68 - .041 * s + side * (9 * b + 3 * c)
+line = 55 - .008 * s + side * (9 * b + 3 * c)
 for i, (centre, height, width) in enumerate(
-    [(58, 4.5, 11), (138, 6.8, 15), (245, 9, 19), (370, 12, 23), (520, 15, 28)]
+    [(38, 1.8, 7.5), (85, 2.45, 10), (143, 2.7, 14), (209, 3.6, 17), (287, 5.5, 22)]
 ):
     u = s - centre + side * (21 * b + .17 * dx * (-1) ** i)
     line += height * (1 + .47 * side * a) * bell(u, width)

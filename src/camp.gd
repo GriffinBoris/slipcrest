@@ -177,7 +177,7 @@ func _festoon(z: float):
 
 # Flexible pennants in pairs mark the brinks from the flat approach.
 func _kites():
-	for rise in [58., 138., 245., 370., 520.]:
+	for rise in [38., 85., 143., 209., 287.]:
 		for side: float in [-1., 1.]:
 			var at := Parks.SITES[2] + Vector2(10.7 * side, rise - 2.)
 			var base := Vector3(at.x, Sand.park_floor(at.x, at.y), at.y) - position

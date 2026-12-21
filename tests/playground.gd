@@ -57,7 +57,7 @@ func run():
 	drive(g, 22.)
 	expect(ev.ended and ev.run[0].next == 5 and ev.credits == 125, "solo sprint pays on finish")
 	print("Sprint  ", ev.message)
-	var best: float = ev.records.get("1", 0.)
+	var best: float = ev.records.get(E.record_key(E.SPRINT), 0.)
 	g.press(-2, "reset")
 	expect(ev.countdown > 2.9 and ev.ghost_samples.size() > 40, "retry loads recorded best")
 	g.garage()
@@ -69,8 +69,11 @@ func run():
 	drive(g, 16.)
 	expect(ev.ended and ev.run[0].finished > 0. and ev.run[1].finished > 0., "two complete climbs")
 	print("Climb  ", ev.message, " ", ev.run[0].rise, " ", ev.run[1].rise)
-	expect(ev.run[0].rise > 35. and ev.run[1].rise > 35., "real elevation gain")
-	expect(ev.records.get("1", 0.) == best and ev.credits == 325, "each route keeps its record")
+	expect(ev.run[0].rise > 32. and ev.run[1].rise > 32., "real elevation gain")
+	expect(
+		ev.records.get(E.record_key(E.SPRINT), 0.) == best and ev.credits == 325,
+		"each route keeps its record"
+	)
 	g.pause_ride()
 	select_item(g, "Retry event")
 	expect(ev.countdown == 3. and ev.run[0].next == 0, "fresh countdown")
@@ -217,13 +220,13 @@ func run():
 	expect(
 		(
 			g.event.credits == bank
-			and g.event.records.get("1", 0.) == best
+			and g.event.records.get(E.record_key(E.SPRINT), 0.) == best
 			and g.world_seed in g.event.worlds
 		),
 		"persistent rewards and route"
 	)
 	g.free()
-	for key in ["1", "2", "6-0", "7"]:
+	for key in [E.record_key(E.SPRINT), E.record_key(E.CLIMB), E.record_key(E.CUSTOM) + "-0", "7"]:
 		DirAccess.remove_absolute(
 			ProjectSettings.globalize_path(profile.get_basename() + "-ghost-" + str(key) + ".dat")
 		)

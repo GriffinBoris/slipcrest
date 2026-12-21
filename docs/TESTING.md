@@ -2,7 +2,7 @@
 
 Run `tools/check` on a clean checkout. It imports all resources, runs twenty headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.8.0
+## Reference checks for v0.9.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -10,7 +10,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs twenty hea
 | `tests/dynamics.gd` | 85 | Four original vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
-| `tests/handling.gd` | 157 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
+| `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
 | `tests/audio.gd` | 135 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
@@ -27,7 +27,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs twenty hea
 | `tests/hill_spray.gd` | 21 | Visible uphill roost at 20 and 60 fps, both directions of a powerslide and wheel contact selection |
 | `tests/digging.gd` | 29 | Long burnout, conserved airborne and settled material, front axle pivot, curved tracks and breakout |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 17.9 inches for the MX and 20.1 inches for the utility quad. The corresponding banks were 11.7 and 15.8 inches high. Each machine then drove out. A separate MX dig measured 21.7 inches at the rear contact after eight seconds and 33.7 inches after 24 seconds. Seven seconds of settling left a 25.2-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 17.9 inches for the MX and 20.1 inches for the utility quad. The corresponding banks were 12.0 and 15.8 inches high. Each machine then drove out. A separate MX dig measured 21.5 inches at the rear contact after eight seconds and 33.3 inches after 24 seconds. Seven seconds of settling left a 25.3-inch pit. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Repeat a rescue
 
@@ -36,6 +36,8 @@ After importing, run `tools/rescue` with graphics and FFmpeg. It records `build/
 ## Reproduce a slide
 
 The handling suite isolates the production contact solver on level ground. It starts a turn at 45 mph with 72% throttle. Holding the rear brake for 1.24 seconds during the turn moves more sand on every vehicle. The suite compares chassis heading with the direction of travel to check slide angle and recovery. On the MX and utility quad it also transitions from braking to power, reverses steering, awards Freestyle points and tests release. Two virtual pads take matching corners with only the second tapping A for 26 physics steps.
+
+With the same MX inputs, the reference run peaked at 12.2° on firm ground and 28.8° on loose sand. In a separate steering trial starting at 74 mph with 84% throttle, the direction of travel changed by 25.5° at half stick and 40.6° at full stick in two seconds. These values are measured outcomes.
 
 In a separate test, the bike starts with 2.2 mph forward motion, a preset sideways velocity and no steering or lean. On loose ground it recovers at 9 mph sideways. At 22 mph sideways it cuts a channel about seven inches deep and tips. On firm ground it recovers from the same fast skid. Those speeds describe specific trials. The outcome depends on the terrain, vehicle and tire load.
 

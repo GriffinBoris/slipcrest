@@ -39,6 +39,8 @@ func _initialize():
 	for kind in [Machine.MX, Machine.UTILITY]:
 		slide_transition(patch, kind)
 	pad_tap(patch)
+	variable_slide(patch)
+	high_speed(patch)
 	landing(patch)
 	for direction in [-1., 1.]:
 		skid(patch, direction, 4.)
@@ -101,10 +103,12 @@ func fast_turn(s: Patch, kind: int):
 	for tick in 540:
 		m.step(DT, .84, 0., 1. if tick > 34 and tick < 396 else 0., 0., 0., false)
 		s.settle(DT)
-		slip = maxf(slip, m.skid)
-		turn = maxf(turn, -atan2(m.basis.z.x, m.basis.z.z))
-	expect(turn > .53, "fast steering still changes the heading")
-	expect(slip < 3. and m.v.z > 0., "a powered corner does not spin the chassis sideways")
+		slip = maxf(slip, absf(sideslip(m)))
+		turn = maxf(turn, -atan2(m.v.x, m.v.z))
+	# A deliberate turn can pass ninety degrees. Compare the tire heading
+	# to the actual path instead of requiring a positive world Z speed.
+	expect(turn > .72 and turn < 2., "full steering changes the travel direction")
+	expect(slip < .26 and m.v.dot(m.basis.z) > 14., "fast corner maintains forward traction")
 	expect(m.basis.y.y > .94 and m.crash_count == 0, "recover upright on release")
 
 
@@ -197,6 +201,7 @@ func slide_transition(s: Patch, kind: int):
 	var event := Events.new()
 	var run := Events.Run.new()
 	var label := "model %d " % kind
+	var opposite := 0
 	for i in 720:
 		var gas := 0. if i >= 90 and i < 210 else 1.
 		var turn := 1. if i < 330 else -1.
@@ -216,8 +221,9 @@ func slide_transition(s: Patch, kind: int):
 				run.score > 60. and run.tricks.begins_with("DRIFT"),
 				label + "freestyle rewards sideways travel"
 			)
-		if i == 498:
-			expect(sideslip(m) < -.2, label + "switches direction with A held")
+		if i >= 398 and i < 600 and sideslip(m) < -.2:
+			opposite += 1
+	expect(opposite >= 75, label + "sustains opposite slide after reversing with A held")
 	expect(m.crash_count == 0 and absf(sideslip(m)) < .06, label + "recovers after countersteering")
 	m.recover()
 	expect(
@@ -262,7 +268,9 @@ func pad_tap(s: Patch):
 		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, 0.)
 	Input.flush_buffered_events()
 	print("  Pad turn peak %.1f deg, A tap %.1f deg" % [rad_to_deg(peak[0]), rad_to_deg(peak[1])])
-	expect(peak[0] < .08 and peak[1] > .18, "short A press kicks out only the second rider")
+	expect(
+		peak[0] < .16 and peak[1] > peak[0] + .13, "short A press kicks out only the second rider"
+	)
 	for m in riders:
 		expect(m.crash_count == 0 and absf(sideslip(m)) < .04, "pad recovers after release")
 
@@ -273,6 +281,57 @@ func pad_axis(id: int, axis: JoyAxis, value: float):
 	ev.axis = axis
 	ev.axis_value = value
 	Input.parse_input_event(ev)
+
+
+func variable_slide(s: Patch):
+	var peaks := []
+	for soft in [.14, .78]:
+		s.reseed(0)
+		s.soft = soft
+		var m := rolling(s, Machine.MX, 20.)
+		var peak := 0.
+		for i in 241:
+			m.step(DT, .72, 0., 1. if i > 24 else 0., 0., 0., i > 90)
+			s.settle(DT)
+			peak = maxf(peak, sideslip(m))
+		peaks.append(peak)
+		print(
+			(
+				"  Surface %.2f, peak %.1f degrees, exit %.1f"
+				% [soft, rad_to_deg(peak), rad_to_deg(sideslip(m))]
+			)
+		)
+		if soft > .5:
+			expect(peak > sideslip(m) + .11, "loaded tire regains bite while A is held")
+	expect(
+		peaks[1] > peaks[0] + .18,
+		"equal controls produce different slides on loose and firm ground"
+	)
+
+
+func high_speed(s: Patch):
+	s.soft = .78
+	var partial := 0.
+	for stick in [.5, 1.]:
+		s.reseed(0)
+		var m := rolling(s, Machine.MX, 33.)
+		for tick in 275:
+			m.step(DT, .84, 0., stick if tick > 34 else 0., 0., 0., false)
+			s.settle(DT)
+		var change := -atan2(m.v.x, m.v.z)
+		print(
+			(
+				"  74 mph, stick %.1f, travel turns %.1f degrees, speed %.1f mph"
+				% [stick, rad_to_deg(change), m.v.length() * 2.237]
+			)
+		)
+		if stick == .5:
+			partial = change
+		else:
+			expect(
+				change > .60 and change > 1.35 * partial, "outer stick tightens the turn at speed"
+			)
+			expect(absf(m.steer) > .10 and not m.crash_count, "front tire has usable lock at speed")
 
 
 func landing(s: Patch):

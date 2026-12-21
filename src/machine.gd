@@ -17,9 +17,9 @@ const TRUCK := 5
 const SITES := [
 	Vector2(0, 0),
 	Vector2(1130, 928),
-	Vector2(-770, -1120),
+	Vector2(-828, -1104),
 	Vector2(-1990, 2106),
-	Vector2(-5300, 7308),
+	Vector2(-5216, 7240),
 	Vector2(44, 1148)
 ]
 const PLACES := [
@@ -564,17 +564,31 @@ func step(
 	var ratio: float = [.59, .53, .57, .555, .526, .493][kind]
 	# A fixed steering angle would demand lateral acceleration proportional
 	# to speed squared. Limit curvature to the grip of a carving tire.
-	bar_input = lerpf(bar_input, -turn, 1. - exp(-dt * (7.6 if quad else 6.8)))
+	bar_input = lerpf(
+		bar_input,
+		-turn,
+		1. - exp(-dt * ((7.6 if quad else 6.8) + smoothstep(12., 24., magnitude) * 5.))
+	)
+	# Keep small corrections precise. The outer stick requests more
+	# front slip and lets the rider scrub speed to tighten a fast turn.
+	var press := smoothstep(.15, 1., absf(bar_input))
+	var turn_in := smoothstep(11., 25., magnitude) * (.42 + .58 * press) * (1. - drift)
 	var cornering: float = (8.3 if quad else 9.15) - 1.2 * wheels.front().loose
 	var max_lock := ratio / (1. + magnitude * .045)
 	var curvature := minf(tan(max_lock) / wheelbase, cornering / maxf(1., magnitude * magnitude))
+	curvature *= 1. + turn_in * .83
 	var yaw_target := clampf(bar_input * forward_speed * curvature, -1.42, 1.42)
 	var scrub_angle := .021 * smoothstep(4., 13., magnitude) * (1. + drift)
-	steer = bar_input * minf(max_lock, atan(wheelbase * curvature) + scrub_angle)
+	steer = bar_input * minf(max_lock, atan(wheelbase * curvature) + scrub_angle + turn_in * .082)
 	pitch_input = move_toward(pitch_input, pitch, dt * 5.)
 	lean_input = move_toward(lean_input, roll, dt * 6.)
 	tuck = lerpf(tuck, clampf(magnitude / 35. + pitch * .38, 0., 1.), dt * 6.)
-	drift = move_toward(drift, 1. if slide else 0., dt * 6.)
+	# The rear lever bites quickly and the tire takes longer to re-pack
+	# the ground on release. Keep brake taps in wheelies and whips distinct.
+	var brake_rate := 6.
+	if grounded and not rear_balance:
+		brake_rate = 14. if slide else 5.
+	drift = move_toward(drift, 1. if slide else 0., dt * brake_rate)
 	# A short rear brake pull breaks traction. With throttle and steering
 	# held the rider feathers it, keeping the driven tires turning.
 	var nose := Vector3(basis.z.x, 0., basis.z.z).normalized()
@@ -585,12 +599,19 @@ func step(
 	if not grounded or digging or rear_balance:
 		slide_control = 0.
 	else:
-		slide_control = move_toward(slide_control, drift * engage, dt * (8. if slide else 3.7))
+		slide_control = move_toward(
+			slide_control, (1. if slide else 0.) * engage, dt * (10. if slide else 3.7)
+		)
 	# Keep the rear brake biting with the throttle closed. A roll-on
 	# transitions to a powered slide without giving up steering control.
 	powerslide = 0. if clutch_pressed else slide_control * smoothstep(.18, .65, throttle)
-	# Countersteer just enough to roll the front tire through the bend.
-	steer += slide_control * clampf(slip_angle * .6, -.28, .28)
+	# Mechanical trail lets the front wheel caster along its own path.
+	# Bar pressure moves the patch to either side of that direction.
+	if slide_control > 0.:
+		var front_v := v + spin.cross(basis.z * float(wheels.front().anchor.z))
+		var caster := atan2(front_v.dot(leftward), maxf(2., front_v.dot(nose)))
+		steer += slide_control * (bar_input * (.034 + .026 * absf(bar_input)) + caster * .89)
+		steer = clampf(steer, -ratio, ratio)
 	impact = maxf(0., impact - dt * 2.55)
 	landing_time = maxf(0., landing_time - dt)
 	var drive := _drive(dt, forward_speed, reverse)
@@ -784,7 +805,10 @@ func step(
 				mu = minf(mu, .85)
 			var lateral: float = -side * side_grip * mass * (10.1 if quad else 9.1) / wheels.size()
 			if driven:
-				lateral *= 1. - minf(.96, drift * .79 + powerslide * .15)
+				if quad:
+					# Rear drive on a tight turn leaves less bite across the tread.
+					lateral *= 1. - .32 * turn_in * press * maxf(throttle, 0.)
+				lateral *= 1. - minf(.96, drift * (.56 + .245 * loose) + powerslide * .19)
 			# A slipping tire has to build a sidewall of grains. In an old
 			# groove the slope difference nudges it toward the bottom.
 			var edge := clampf((contact_normal - plane).dot(left), -.37, .37)
@@ -813,7 +837,9 @@ func step(
 					spare + wedge_force, lerpf(budget, yield_force, smoothstep(.0, .48, climb_load))
 				)
 			traction.x = clampf(traction.x, -spare, spare)
-			traction.y -= signf(side) * wedge * (1. - drift * .38 if driven else 1.)
+			traction.y -= (
+				signf(side) * wedge * (1. - drift * .38 - powerslide * .14 if driven else 1.)
+			)
 			tire_push = traction.x
 			var rolling: float = clampf(along * 2., -1., 1.) * load * resistance
 			var tire_force := fwd * (tire_push - rolling) + left * traction.y
@@ -939,14 +965,16 @@ func step(
 		var trail := follow * smoothstep(2., 9., forward_speed) * (1. - drift * .89)
 		var yaw_rate := yaw_target * (1. + drift * .58) + trail * 2.4
 		var authority := lerpf(4.1, 12.5, smoothstep(3., 18., magnitude))
+		if quad:
+			authority *= 1. + 2. * turn_in * press
+		var steer_accel := (yaw_rate - local.y) * authority
+		# During a slide the contact forces turn the bike.
+		# Only rotational damping resists the turn.
 		if slide_control > 0.:
-			var angle := lerpf(.51, .29, smoothstep(11., 32., magnitude))
-			angle *= .72 + .28 * powerslide
-			var error := slip_angle + bar_input * angle
-			var carve := yaw_target + clampf(error * 5.8, -1.85, 1.85)
-			yaw_rate = lerpf(yaw_rate, carve, slide_control)
-			authority = lerpf(authority, 13., slide_control)
-		moment += basis.y * inertia.y * (yaw_rate - local.y) * authority
+			var loose: float = wheels.back().loose
+			var yaw_damping := (2.6 + 3. * (1. - loose)) * minf(1., 1.65 / wheelbase)
+			steer_accel = lerpf(steer_accel, -local.y * yaw_damping, slide_control)
+		moment += basis.y * inertia.y * steer_accel
 		# Front brake holds its contact while the spinning rear walks
 		# around it. A deeply buried tire loses leverage against the bank.
 		if digging and fronts and contacts > fronts:
@@ -1052,7 +1080,7 @@ func step(
 			jump_origin = p
 			# A turn held through an unplanned crest keeps steering the
 			# landing. A new stick motion in flight requests rotation.
-			if air_assist and absf(bar_input) > .28 and absf(basis.x.y) > .12:
+			if air_assist and turn * bar_input < -.18:
 				air_carve = -signf(bar_input)
 			launch_direction = Vector3(v.x, 0, v.z).normalized()
 			if launch_direction.is_zero_approx():

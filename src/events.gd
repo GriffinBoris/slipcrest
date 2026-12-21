@@ -127,6 +127,12 @@ func stop():
 	ended = false
 
 
+# Times and ghost transforms are specific to a terrain revision. Keep the
+# earlier entries intact, including the unchanged Salt Flats record.
+static func record_key(mode: int) -> String:
+	return str(mode) + ("-r2" if mode in [SPRINT, CLIMB, CUSTOM] else "")
+
+
 func prepare(mode: int, pos: Vector2, yaw: float, world, count: int):
 	stop()
 	race_seed = world.world_seed
@@ -162,7 +168,7 @@ func prepare(mode: int, pos: Vector2, yaw: float, world, count: int):
 		direction = 0.
 		width = 16.
 		limit = 30.
-		for z in [48., 97., 150.]:
+		for z in [34., 72., 108.]:
 			course.append(origin + Vector2(0., z))
 	elif kind == CUSTOM:
 		limit = 180.
@@ -181,7 +187,7 @@ func prepare(mode: int, pos: Vector2, yaw: float, world, count: int):
 	countdown = 3. if timed() else 0.
 	start_height = world.height(origin.x, origin.y)
 	fresh_best = false
-	record_id = str(kind)
+	record_id = record_key(kind)
 	if kind == CUSTOM:
 		# Use the on-disk route identity, including its start.
 		var points := PackedInt32Array()
@@ -484,7 +490,7 @@ func summarize():
 
 
 func ghost_path(profile: String) -> String:
-	var key := str(kind) + "-" + str(race_seed) if kind == CUSTOM else str(kind)
+	var key := record_key(kind) + ("-" + str(race_seed) if kind == CUSTOM else "")
 	return profile.get_basename() + "-ghost-" + key + ".dat"
 
 

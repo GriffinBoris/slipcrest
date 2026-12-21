@@ -255,10 +255,11 @@ func menu(s: Vector2, paused: bool):
 	):
 		var k: int = game.activity
 		var best: String = ""
-		if str(k) in game.event.records:
+		var key: String = game.Events.record_key(k)
+		if key in game.event.records:
 			best = (
 				("BEST    %d PTS" if k == game.Events.STYLE else "BEST    %.2f S")
-				% game.event.records[str(k)]
+				% game.event.records[key]
 			)
 		elif k == game.Events.FOLLOW:
 			best = "TWO RIDERS    /    10 FLAGS"

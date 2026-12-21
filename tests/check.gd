@@ -35,12 +35,17 @@ func run():
 	test_impact()
 	test_grains()
 	test_menus()
-	print("Slipcrest: %d checks, %d failures, %d ms" % [checks, failures, Time.get_ticks_msec() - t])
+	print(
+		"Slipcrest: %d checks, %d failures, %d ms" % [checks, failures, Time.get_ticks_msec() - t]
+	)
 	quit(1 if failures else 0)
 
 
 func test_surface(s):
-	expect(is_equal_approx(s.height(-.5, 3.), s.height(Sand.PERIOD - .5, 3.)), "seamless east-west wrap")
+	expect(
+		is_equal_approx(s.height(-.5, 3.), s.height(Sand.PERIOD - .5, 3.)),
+		"seamless east-west wrap"
+	)
 	expect(
 		is_equal_approx(s.height(-111., -11.77), s.height(-111., Sand.PERIOD - 11.77)),
 		"seamless north-south wrap"
@@ -52,7 +57,9 @@ func test_surface(s):
 		for i in 6:
 			s.imprint(contact + Vector3.BACK * .11, contact - Vector3.BACK * .11, .23, 1., 7., DT)
 		expect(other.sand.height(x, 10.) < before - .025, "shared displacement across tile edge")
-		expect(s.offset(x, 9.94) < -.015 and s.offset(x, 10.06) < -.015, "continuous rut across seam")
+		expect(
+			s.offset(x, 9.94) < -.015 and s.offset(x, 10.06) < -.015, "continuous rut across seam"
+		)
 		expect(s.offset(x + .15625, 10.) > .004, "displaced sand creates a shoulder")
 		expect(s.offset(x + .7, 10.) == 0, "ground clears to original profile")
 		expect(s.normal(x + .1, 10.).is_normalized(), "normal follows deformation")
@@ -81,7 +88,7 @@ func test_flight(s, quad):
 	m.basis = Basis(Vector3.RIGHT, PI)
 	m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled > 0, "inverted landing triggers crash")
-	for i in ceili(Machine.CRASH_TIME/DT)+2:
+	for i in ceili(Machine.CRASH_TIME / DT) + 2:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled <= 0 and m.basis.y.y > .92, "auto recovery")
 
@@ -133,9 +140,15 @@ func test_jumps(quad):
 			var axle: Vector3 = rig.to_local(rig.tires[k][0].global_position)
 			axle_error = maxf(axle_error, absf(axle.y - w.anchor.y - w.compression))
 		if m.launch_count > last:
-			var launches := [42., 108., 208., 316.]
+			var launches := [42., 89., 146., 213.]
 			expect(
-				last < 4 and absf(m.jump_origin.z - launches[last]) < 12. and m.last_distance > 18.,
+				(
+					last < 4
+					and absf(m.jump_origin.z - launches[last]) < 12.
+					and m.last_distance > 14.
+					and m.last_distance < 38.
+					and m.last_peak < 2.6
+				),
 				"one flight from each of the four brinks"
 			)
 			print(
@@ -146,9 +159,15 @@ func test_jumps(quad):
 				"  %.1f m / %.2f s" % [m.last_distance, m.last_air]
 			)
 			last = m.launch_count
+		# The marked course ends here. Beyond it are free-ride dunes.
+		if m.p.z > 425.:
+			break
 	expect(axle_error < .001 and max_error < .0001, "wheel centre, grip and peg constraints")
 	expect(max_compression > .085, "suspension compresses on touchdown")
-	expect(m.max_speed > 76 and m.launch_count == 4 and m.best_air > 1.5, "starter line")
+	expect(
+		m.max_speed > 76 and m.launch_count == 4 and m.best_air > .82 and m.best_air < 1.25,
+		"starter line"
+	)
 	expect(m.crash_count == 0, "starter landings")
 	expect(s.tiles.size() > 20 and s.touched > 500, "grounded cuts remain along route")
 	rig.free()
@@ -239,7 +258,9 @@ func test_impact():
 	a.v = Vector3(2., 0, 0)
 	var p = a.mass * a.v
 	a.collide(b)
-	expect((a.v * a.mass + b.v * b.mass).distance_to(p) < .01, "collision preserves linear momentum")
+	expect(
+		(a.v * a.mass + b.v * b.mass).distance_to(p) < .01, "collision preserves linear momentum"
+	)
 	expect(b.v.x > a.v.x and a.p.distance_to(b.p) > .7, "collision separates riders")
 
 	a.p = Vector3.ZERO
@@ -272,7 +293,9 @@ func test_grains():
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		if i % 4 == 0:
 			spray.sync(m, 1. / 30.)
-	expect(spray.active == 0 and spray.grit_mesh.visible_instance_count == 0, "spray falls away in air")
+	expect(
+		spray.active == 0 and spray.grit_mesh.visible_instance_count == 0, "spray falls away in air"
+	)
 	spray.free()
 
 

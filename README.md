@@ -22,7 +22,13 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
-## Loose Sand in 0.8.0
+## Open Lines in 0.9.0
+
+- **Carve at speed.** All six vehicles turn more sharply at speed. Ease the stick over to pick a line, or use full lock for a tighter turn.
+- **Choose your slide.** The rear brake no longer asks for a specific drift angle. Try the same corner with different amounts of steering, throttle and rear brake. Soft sand lets the rear step out farther. Unwind early to avoid catching a tire broadside.
+- **Ride the new dunes.** The desert keeps its full footprint with lower ridges and closer crests. Try the four smaller jumps in Launch Valley, then head to Kite Ridge or Wall Run for bigger air. Timed courses use fresh records and ghosts for the new terrain. Your earlier runs stay on disk.
+
+## Sliding and digging
 
 - **Drift at Salt Flats.** Build up to about 40 mph, turn and tap **A** to kick the rear out. Hold **A + RT** to keep sliding under power. Steer the other way to switch sides, or release A and unwind the steering to straighten out. Lifting off RT lets the rear brake slow you down. Free ride shows the drift angle. In Freestyle, sideways travel earns points.
 - **Climb Wall Run.** Snap **RT** open halfway up the face. The rear tire spins and throws sand while you keep gaining speed. Try the same hill with a gradual squeeze or paddle tires for more grip.

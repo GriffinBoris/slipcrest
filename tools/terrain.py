@@ -34,36 +34,39 @@ def wind_field(u, v, low, high, seed, count=12):
 
 def field(x, z):
     u, v = x*tau/SIZE, z*tau/SIZE
-    floor = -24+25*cos(2*u+v+1.4)+14*sin(3*v-2*u+.7)+5*cos(8*u-7*v)
-    # A lateral wind meander at three scales. All phases wrap in both directions.
-    a = u+.042*sin(4*v-3*u)+.011*cos(11*u+9*v)+.0027*sin(21*u-29*v)
-    b = v+.057*sin(3*u-2*v)+.014*cos(9*u+7*v)+.0047*sin(17*u-13*v)
-    warp = .37*sin(9*a+3*b) + .085*sin(27*a-9*b)+.037*sin(57*a+33*b)
-    phase = (12*b-4*a)/tau + warp
-    ergs = smooth(-.86,.85,cos(3*a+2*b+.6)+.38*sin(7*u-4*v))
-    primary = ridge(phase, .218+.052*cos(7*u+v))
-    cross = ridge((8*a+6*b)/tau+.19*sin(5*b+2*a),.21)
-    stars = smooth(-.42,.78,sin(2*b-4*a))
-    h = floor + (74+98*ergs)*primary + (29+101*stars)*cross
-    # Isolated dune trains and small climbing dunes in the swales.
-    crests = (41*b-13*a)/tau + .34*sin(39*a+8*b)+.035*cos(102*a-21*b)
-    h += (6+31*ergs)*(1.-.66*primary)*ridge(crests,.19)
-    # Small crossing dunes only accumulate in isolated sheltered patches.
-    # Keep broad slip faces free from the regular corrugation of a sine train.
-    drift = wind_field(u,v,17,39,2821)
-    ripple = wind_field(u,v,51,107,4384,18)
-    pocket = smooth(-.22,1.61,drift)*smooth(.18,.86,1-primary)
-    bank = (89*b+28*a)/tau + .23*drift + .09*ripple
-    h += pocket*(4. + 5.*stars)*ridge(bank,.22)
-    h += 1.22*drift + .49*ripple
-    return h
+    # The long waves describe the basin floor. Local relief and distance
+    # between brinks come from shorter, wind-aligned dunes on that floor.
+    floor = 29 + 8*cos(2*u+v+1.4) + 6*sin(3*v-2*u+.7) + 3*cos(8*u-7*v)
+    broad = wind_field(u,v,6,18,841)
+    drift = wind_field(u,v,19,45,2821)
+    ripple = wind_field(u,v,56,116,4384,18)
+    mass = smooth(-1.1,1.2,broad + .34*drift)
+    # An intermittent higher backbone, with smaller cross dunes in the lee.
+    axis = (29*v-10*u)/tau + .115*broad + .042*drift
+    spine = ridge(axis, .215 + .035*sin(7*u+v))
+    h = floor + (5+34*mass)*spine + 2.3*broad
+    # ~140 m pitch before local bending. Interference splits or joins
+    # individual crests so they don't read as rows across a whole valley.
+    wind = (112*v-39*u)/tau + .32*broad + .225*drift + .054*ripple
+    cross = (85*v+64*u)/tau + .29*drift - .165*broad
+    oblique = smooth(.30,1.66,drift-.46*broad)
+    main = ridge(wind, .20+.043*sin(11*u+8*v))
+    crossing = ridge(cross,.23)
+    sheet = (1-oblique)*main + oblique*crossing
+    height = (5.6 + 8.7*mass + 1.5*drift) * (1.-.35*spine)
+    h += np.maximum(2.5,height)*sheet
+    # Short, discontinuous shoulders and small hummocks in the troughs.
+    pocket = smooth(-.2,1.08,ripple)*smooth(.16,.72,1-sheet)
+    h += pocket*(1.1+2.6*mass)*ridge(2.7*wind+.21*ripple,.28)
+    return h + .68*drift + .27*ripple
+
 
 def shapes(h):
     # Intermittent free-standing crescent dunes. Smooth maximum with the underlying sheet.
     rng = np.random.default_rng(23560)
-    for k in range(1280):
+    for k in range(2450):
         i, j = rng.integers(0,N,size=2)
-        rise = rng.uniform(12,56)
+        rise = 6 + 28*rng.random()**2
         width = 3.35*rise
         reach = int(np.ceil(width*1.84/STEP))
         ix = np.arange(-reach,reach+1)
@@ -77,15 +80,16 @@ def shapes(h):
         mask = 1-smooth(.76,1.47,np.abs(t))
         original = h[idx]
         target = h[i,j]+rise*dune
-        h[idx] += mask*np.maximum(0.,target-original-3.)*smooth(2.,9.,target-original)
+        h[idx] += mask*np.maximum(0.,target-original-1.5)*smooth(1.5,5.,target-original)
 
 def launch(x,z,h):
-    # A valley fork opens between two nearby high spurs. Four rolling jump approaches.
+    # Four rounded starter lips and an open runout between low spurs.
     d = x+5*sin(z*.021)
     center = 18+.62*sin(x*.09)+.5*cos(z*.036)+.3*sin(z*.08+x*.026)
-    for c,rise,span in [(-68,5,14),(42,3.7,10),(108,6.7,15),(208,12,24),(316,8,20)]:
+    for c,rise,span in [(-68,3,13),(42,1.8,11),(89,1.9,14),(146,2.4,17),(213,2.2,20)]:
         s = (z-c-.0017*x*x-1.25*sin(x*.099+c))/span
-        center += rise*np.exp(-np.where(s>0,1.38*s*s,1.13*s*s))*(.91+.09*cos(.076*x))
+        roll = rise*np.exp(-np.where(s>0,1.38*s*s,1.13*s*s))*(.91+.09*cos(.076*x))
+        center += roll*smooth(16,28,abs(z))
     distance = np.hypot(x,(z-114)*.88)
     if np.min(distance)>1240:
         return h
@@ -96,8 +100,8 @@ def launch(x,z,h):
     # Each shoulder turns and steepens at a different rate. A continuous
     # skirt joins the gently convex windward slope to its steeper lee face.
     for side, summit, y, tall, turn in [
-        (1,247,311,105,.17),(-1,196,487,91,.31),(1,412,857,191,.11),
-        (-1,397,131,128,.42),(-1,180,1040,159,.27),(1,58,1560,235,.14)
+        (1,118,168,31,.17),(-1,116,310,24,.31),(1,174,502,44,.11),
+        (-1,154,53,37,.42),(-1,104,705,42,.27),(1,55,947,51,.14)
     ]:
         dz = (z-y)/tall
         axis = side*x-summit+tall*(turn*dz + .32*np.tanh(dz*2.1) - .086*dz*dz)
@@ -111,9 +115,9 @@ def launch(x,z,h):
         blend = np.maximum(0., 1.-np.abs(apron-ridge)/7.)
         apron = np.maximum(apron,ridge) + 1.75*blend*blend*smooth(1.,12.,height)
     bed = apron + .37*loose
-    outer = 1-smooth(680,1240,distance)
-    h = h*(1-outer)+np.maximum(bed, h*smooth(400,880,distance))*outer
-    inside = (1-smooth(25,110,abs(d)))*(1-smooth(226,464,abs(z-100)))
+    outer = 1-smooth(340,940,distance)
+    h = h*(1-outer)+np.maximum(bed, h*smooth(110,495,distance))*outer
+    inside = (1-smooth(25,84,abs(d)))*(1-smooth(294,490,abs(z-170)))
     return h*(1-inside)+center*inside
 
 def limit_slopes(h):

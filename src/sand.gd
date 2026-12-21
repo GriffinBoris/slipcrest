@@ -59,9 +59,9 @@ const WIND_SCALE := float(WIND_N) / PERIOD
 const SHELTERS := [
 	Vector2(0, 180),
 	Vector2(1130, 928),
-	Vector2(-770, -1120),
+	Vector2(-828, -1104),
 	Vector2(-1990, 2106),
-	Vector2(-5300, 7308),
+	Vector2(-5216, 7240),
 	Vector2(44, 1148),
 	Vector2(6340, -1496)
 ]
