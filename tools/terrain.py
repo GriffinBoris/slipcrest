@@ -19,6 +19,19 @@ def ridge(cycle, lee):
     face = np.where(f < lee, 1-f/lee, (f-lee)/(1-lee))
     return np.maximum(0,face)**1.33
 
+def wind_field(u, v, low, high, seed, count=12):
+    # Scatter power across a band of directions and wavelengths. Whole numbers
+    # of cycles on each axis keep the field continuous at the outer seam.
+    rng = np.random.default_rng(seed)
+    values = np.zeros(np.broadcast_shapes(u.shape, v.shape), dtype='f')
+    for theta, scale, bias in zip(
+        rng.uniform(0, tau, count), rng.uniform(low, high, count), rng.uniform(0, tau, count)
+    ):
+        kx, kz = int(round(cos(theta)*scale)), int(round(sin(theta)*scale))
+        values += cos(kx*u + kz*v + bias)
+    return values * np.float32(np.sqrt(2/count))
+
+
 def field(x, z):
     u, v = x*tau/SIZE, z*tau/SIZE
     floor = -24+25*cos(2*u+v+1.4)+14*sin(3*v-2*u+.7)+5*cos(8*u-7*v)
@@ -35,8 +48,14 @@ def field(x, z):
     # Isolated dune trains and small climbing dunes in the swales.
     crests = (41*b-13*a)/tau + .34*sin(39*a+8*b)+.035*cos(102*a-21*b)
     h += (6+31*ergs)*(1.-.66*primary)*ridge(crests,.19)
-    h += (3.+5.*cos(5*a-12*b)**2)*ridge((97*b+28*a)/tau+.39*sin(51*a-7*b),.18)
-    h += .72*sin(186*b-62*a+2.1*cos(41*a-13*b))+.24*cos(315*b+157*a+2*sin(83*a+13*b))
+    # Small crossing dunes only accumulate in isolated sheltered patches.
+    # Keep broad slip faces free from the regular corrugation of a sine train.
+    drift = wind_field(u,v,17,39,2821)
+    ripple = wind_field(u,v,51,107,4384,18)
+    pocket = smooth(-.22,1.61,drift)*smooth(.18,.86,1-primary)
+    bank = (89*b+28*a)/tau + .23*drift + .09*ripple
+    h += pocket*(4. + 5.*stars)*ridge(bank,.22)
+    h += 1.22*drift + .49*ripple
     return h
 
 def shapes(h):
@@ -61,19 +80,37 @@ def shapes(h):
         h[idx] += mask*np.maximum(0.,target-original-3.)*smooth(2.,9.,target-original)
 
 def launch(x,z,h):
-    # A valley fork opens between two nearby high spurs. Three rolling jump approaches.
+    # A valley fork opens between two nearby high spurs. Four rolling jump approaches.
     d = x+5*sin(z*.021)
     center = 18+.62*sin(x*.09)+.5*cos(z*.036)+.3*sin(z*.08+x*.026)
     for c,rise,span in [(-68,5,14),(42,3.7,10),(108,6.7,15),(208,12,24),(316,8,20)]:
         s = (z-c-.0017*x*x-1.25*sin(x*.099+c))/span
         center += rise*np.exp(-np.where(s>0,1.38*s*s,1.13*s*s))*(.91+.09*cos(.076*x))
     distance = np.hypot(x,(z-114)*.88)
-    apron = 12+3.*sin(.023*z+.011*x)
-    for side, summit, y, tall in [(1,247,311,105),(-1,196,487,91),(1,412,857,191),(-1,397,131,128),(-1,180,1040,159),(1,58,1560,235)]:
-        bend = side*x-summit + 43*sin((z-y)*.009)+.24*(z-y)
-        ridge_h = tall-np.maximum(-.56*bend,.255*bend)-np.abs(z-y)*.233
-        apron = np.maximum(apron,12+ridge_h)
-    bed = apron+(.55*sin(.074*x+.094*z)+.74*cos(.059*z-.011*x))
+    if np.min(distance)>1240:
+        return h
+    u, v = x*tau/SIZE, z*tau/SIZE
+    broad = wind_field(u,v,9,24,722,16)
+    loose = wind_field(u,v,35,77,575,18)
+    apron = 12+1.75*broad
+    # Each shoulder turns and steepens at a different rate. A continuous
+    # skirt joins the gently convex windward slope to its steeper lee face.
+    for side, summit, y, tall, turn in [
+        (1,247,311,105,.17),(-1,196,487,91,.31),(1,412,857,191,.11),
+        (-1,397,131,128,.42),(-1,180,1040,159,.27),(1,58,1560,235,.14)
+    ]:
+        dz = (z-y)/tall
+        axis = side*x-summit+tall*(turn*dz + .32*np.tanh(dz*2.1) - .086*dz*dz)
+        axis += broad * 7.4 + loose * 1.1
+        # Rounded heads taper into low horns, keeping the brinks legible.
+        spread = np.maximum(-axis*.567,axis*.27)/tall
+        flank = np.hypot(spread, .203*dz)
+        fall = .62*flank+.38*(spread+.214*np.abs(dz))
+        height = tall*np.maximum(0.,1.-fall)**1.22
+        ridge = 12 + height + broad*1.75
+        blend = np.maximum(0., 1.-np.abs(apron-ridge)/7.)
+        apron = np.maximum(apron,ridge) + 1.75*blend*blend*smooth(1.,12.,height)
+    bed = apron + .37*loose
     outer = 1-smooth(680,1240,distance)
     h = h*(1-outer)+np.maximum(bed, h*smooth(400,880,distance))*outer
     inside = (1-smooth(25,110,abs(d)))*(1-smooth(226,464,abs(z-100)))
@@ -95,12 +132,12 @@ def limit_slopes(h):
             h+=transfer-np.roll(transfer,-1,axis=axis)
 
 def horizon(h):
-    # A parallel sun from (1, 0.383, 1). Prefix maxima along the light ray
+    # A parallel sun from (1, 0.608, 1). Prefix maxima along the light ray
     # find the height of the highest intervening ridge. Near shadows use real geometry.
     occ = h.copy()
     for i in range(9):
         k=1<<i
-        np.maximum(occ, np.roll(occ,(-k,-k),(0,1))-np.float32(STEP*.383*k),out=occ)
+        np.maximum(occ, np.roll(occ,(-k,-k),(0,1))-np.float32(STEP*.608*k),out=occ)
     return np.rint(np.clip((occ-h)*56,0,255)).astype('u1')
 
 if __name__ == '__main__':
@@ -115,5 +152,6 @@ if __name__ == '__main__':
     assert ground.min()>-128 and ground.max()<384
     slope=np.hypot(*np.gradient(ground,STEP))
     print('Height range',ground.min(),ground.max(),'slope',np.percentile(slope,[50,98,100]))
-    np.rint((ground+128)*128).astype('<u2').tofile(OUT/'erg.bin')
-    horizon(ground).tofile(OUT/'horizon.bin')
+    quant = np.rint((ground+128)*128).astype('<u2')
+    quant.tofile(OUT/'erg.bin')
+    horizon(quant.astype('f')/128-128).tofile(OUT/'horizon.bin')

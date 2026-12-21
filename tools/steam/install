@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Run in a temporary directory on SteamOS containing game.tar.gz and shortcut-id.py.
+set -euo pipefail
+cd "$(dirname "$0")"
+export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+[[ "$1" =~ ^[0-9a-f]{64}$ ]] && [[ "$2" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || exit 1
+printf '%s  game.tar.gz\n' "$1" | sha256sum -c -
+root="$HOME/.local/share/gitops/slipcrest"
+entry="$HOME/.local/share/applications/slipcrest.desktop"
+configs=("$HOME"/.steam/steam/userdata/[0-9]*/config)
+if [[ $# -gt 2 && "$3" =~ ^[0-9]+$ ]]; then configs=("$HOME/.steam/steam/userdata/$3/config"); fi
+[[ ${#configs[@]} -eq 1 && -d "${configs[0]}" ]] || { echo "Select the Steam account ID as the third argument."; exit 1; }
+config=${configs[0]}
+shortcuts="$config/shortcuts.vdf"
+pgrep -u "$(id -u)" -x steam >/dev/null
+if [[ -f $shortcuts ]] && grep -aqF 'Slipcrest' "$shortcuts" && ! grep -aqF "$entry" "$shortcuts"; then
+    echo 'An unmanaged Slipcrest shortcut already exists.'
+    exit 1
+fi
+mkdir -p "$root/versions" "$(dirname "$entry")"
+target="$root/versions/$2-${1:0:12}"
+if [[ ! -d "$target" ]]; then
+    stage=$(mktemp -d "$root/versions/.stage.XXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    tar --no-same-owner -xzf game.tar.gz -C "$stage"
+    test -x "$stage/Slipcrest.x86_64"
+    for name in icon portrait landscape hero logo; do test -s "$stage/art/$name.png"; done
+    "$stage/Slipcrest.x86_64" --headless --quit-after 360 -- --verify >verify.log 2>&1
+    grep 'SLIPCREST READY' verify.log
+    if grep -q 'ERROR:' verify.log; then cat verify.log; exit 2; fi
+    mv "$stage" "$target"
+    trap - EXIT
+fi
+cat >"$root/launch" <<'LAUNCH'
+#!/bin/sh
+cd "$HOME/.local/share/gitops/slipcrest/current" || exit 1
+exec ./Slipcrest.x86_64 --fullscreen "$@"
+LAUNCH
+chmod 755 "$root/launch"
+if [[ ! -f "$root/icon.png" ]]; then install -m644 "$target/art/icon.png" "$root/icon.png"; fi
+cat >"$entry" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Slipcrest
+Icon=$root/icon.png
+Exec=/usr/bin/sh "$root/launch"
+Terminal=false
+Categories=Game;
+DESKTOP
+if ! grep -aqF "$entry" "$shortcuts" 2>/dev/null; then
+    systemd-run --user --wait --pipe --collect --quiet --property=RuntimeMaxSec=30s /usr/bin/steamos-add-to-steam "$entry"
+    for i in {1..24}; do grep -aqF "$entry" "$shortcuts" 2>/dev/null && break; sleep 1; done
+fi
+id=$(python3 shortcut-id.py "$shortcuts" "$entry" "$root/launch")
+[[ $id =~ ^[0-9]+$ ]]
+# Store a local switcher beside the launcher. It requires no network or archive.
+install -m644 shortcut-id.py "$root/shortcut-id.py"
+printf '%s\n' "$config" >"$root/steam-config"
+cat >"$root/use-version" <<'SWITCH'
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+entry="$HOME/.local/share/applications/slipcrest.desktop"
+version=${1:-}
+[[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[0-9a-f]{12})?$ ]] || { echo 'Pass the version to activate, for example 0.2.0.'; exit 1; }
+options=("$root/versions/$version"-*)
+if [[ $version == *-* ]]; then options=("$root/versions/$version"); fi
+[[ ${#options[@]} -eq 1 && -x "${options[0]}/Slipcrest.x86_64" ]] || { echo 'Choose one of the following installed builds.'; ls -1 "$root/versions"; exit 1; }
+target=${options[0]}
+config=$(cat "$root/steam-config")
+id=$(python3 "$root/shortcut-id.py" "$config/shortcuts.vdf" "$entry" "$root/launch")
+[[ $id =~ ^[0-9]+$ ]]
+for name in icon portrait hero landscape logo; do test -s "$target/art/$name.png"; done
+"$target/Slipcrest.x86_64" --headless --quit-after 360 -- --verify | grep -F 'SLIPCREST READY'
+if [[ ${2:-} == --check ]]; then echo "Available: $version"; exit 0; fi
+if pgrep -u "$(id -u)" -f '^([^ ]*/)?Slipcrest[.]x86_64( |$)' >/dev/null; then
+    echo 'Finish your ride and exit Slipcrest before switching builds.'
+    exit 1
+fi
+mkdir -p "$config/grid"
+install -m644 "$target/art/icon.png" "$root/icon.png"
+for pair in landscape: portrait:p hero:_hero logo:_logo; do
+    src="$target/art/${pair%:*}.png"
+    dst="$config/grid/$id${pair#*:}.png"
+    install -m644 "$src" "$dst"
+    cmp "$src" "$dst"
+done
+ln -sfn "$target" "$root/.new"
+mv -Tf "$root/.new" "$root/current"
+echo "Active build $(basename "$target")"
+SWITCH
+chmod 755 "$root/use-version"
+"$root/use-version" "$(basename "$target")"
+/usr/bin/sh "$root/launch" --headless --quit-after 360 -- --verify >launch.log 2>&1
+grep 'SLIPCREST READY' launch.log
+echo "Installed Slipcrest $2 with Steam shortcut $id and verified all four grid images."

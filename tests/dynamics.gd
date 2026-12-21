@@ -1,0 +1,170 @@
+extends SceneTree
+# Drive the production solver at the same fixed rate as the game.
+const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/sand.gd")
+const DT := 1. / 120.
+var failures := 0
+var checks := 0
+
+
+func expect(ok: bool, message: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ", message)
+		failures += 1
+
+
+func _initialize():
+	for kind in 4:
+		test_launch(kind)
+		test_balance(kind)
+		test_crash(kind)
+		test_options(kind)
+	test_collision()
+	print("Dynamics: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func test_launch(kind: int):
+	var sand := Sand.new()
+	var m := Machine.new(sand, kind)
+	m.spawn(Vector2.ZERO)
+	expect(m.kind == kind and m.wheels.size() == (2 if kind == Machine.MX else 4), "wheel set")
+	for i in 2400:
+		m.step(DT, 1., 0., 0., 0., 0., false)
+		sand.settle(DT)
+	expect(m.launch_count == 4 and m.p.z > 355., "launch line for model " + str(kind))
+	expect(m.crash_count == 0 and m.best_air > 1.55, "stable neutral touchdown")
+	print("  Model %d, %d launches, %.2f s longest flight" % [kind, m.launch_count, m.best_air])
+
+
+func test_balance(kind: int):
+	var sand := Sand.new()
+	var m := Machine.new(sand, kind)
+	m.spawn(Vector2.ZERO)
+	var nose := 0
+	var tail := 0
+	var raised := true
+	var min_clearance := INF
+	var peak_front := 0.
+	var peak_rear := 0.
+	for i in 500:
+		var pitch := 0.
+		if i >= 60 and i < 195:
+			pitch = -1.
+		if i >= 248 and i < 404:
+			pitch = 1.
+		var brake := 1. if i >= 248 and i < 410 else 0.
+		m.step(DT, 1. if i < 248 else 0., brake, 0., pitch, 0., false)
+		sand.settle(DT)
+		if m.stunt == "":
+			continue
+		var wheelie := m.stunt == "Wheelie"
+		if wheelie:
+			nose += 1
+		else:
+			tail += 1
+		# A supported stunt must physically unload one axle. A flight
+		# with both axles off the ground does not count.
+		var loaded := false
+		for wheel in m.wheels:
+			if wheel.front == wheelie:
+				raised = raised and not wheel.contact and wheel.force == 0.
+				var axle: Vector3 = wheel.anchor + Vector3.UP * wheel.compression
+				if kind == Machine.MX and wheel.front:
+					axle.z -= .19 * wheel.compression
+				var center := m.p + m.basis * axle
+				var gap := (
+					(center.y - sand.height(center.x, center.z)) * sand.normal(center.x, center.z).y
+				)
+				gap -= wheel.radius
+				min_clearance = minf(min_clearance, gap)
+				if wheelie:
+					peak_front = maxf(peak_front, gap)
+				else:
+					peak_rear = maxf(peak_rear, gap)
+			elif wheel.force > 0.:
+				loaded = true
+		raised = raised and m.grounded and loaded
+	if kind == Machine.RAIL:
+		expect(nose == 0 and tail == 0, "long wheelbase stays planted")
+	else:
+		expect(nose > 60 and tail > 40, "sustained wheelie and stoppie " + str(kind))
+		expect(raised, "stunt labels match suspension load " + str(kind))
+		expect(min_clearance > .015 and peak_front > .28 and peak_rear > .2, "axle clearances")
+	expect(m.crash_count == 0 and m.stunt == "" and m.grounded, "both axles returned")
+	print("  Wheelie %.2f s, stoppie %.2f s" % [nose * DT, tail * DT])
+
+
+func test_crash(kind: int):
+	var s := Sand.new()
+	var m := Machine.new(s, kind)
+	m.spawn(Vector2.ZERO)
+	if kind == Machine.RAIL:
+		# A roof impact exercises the roll cage.
+		m.basis = Basis(Vector3.RIGHT, PI)
+		m.p.y += 1.7
+		m.v = Vector3(0., -7., 13.)
+	for i in 860:
+		m.step(DT, 1., 0., 0., 1. if i > 485 else 0., 0., false)
+		s.settle(DT)
+		if m.disabled > 0.:
+			break
+	expect(m.crash_count == 1 and m.crash_velocity.length() > 12., "crash captures momentum")
+	expect(m.disabled == Machine.CRASH_TIME and m.stunt == "", "single release tick")
+	var start := m.p
+	var incoming := m.crash_velocity
+	var moved := s.shifted
+	var peak := 0.
+	var scrub := false
+	for i in 300:
+		m.step(DT, 1., 1., 1., 1., 1., true)
+		s.settle(DT)
+		peak = maxf(peak, m.p.y - s.height(m.p.x, m.p.z))
+		scrub = scrub or m.scrub_velocity.length() > 1.5
+	expect(peak < 1.48, "soft sand absorbs the landing")
+	expect(scrub and s.shifted > moved, "tumbling chassis marks the sand")
+	expect(m.disabled > 0. and m.p.distance_to(start) > 1., "loose chassis carries momentum")
+	expect(m.v.length() < incoming.length() and m.crash_velocity == incoming, "skid dissipation")
+	expect(m.p.y > s.height(m.p.x, m.p.z), "chassis stays above sand")
+	for i in 180:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		s.settle(DT)
+	expect(m.disabled == 0. and m.parked and m.basis.y.y > .78, "automatic recovery")
+	expect(m.crash_count == 1 and m.crash_velocity == Vector3.ZERO, "reset clears ejection state")
+
+
+func test_options(kind: int):
+	var terrain := Sand.new()
+	var stock := Machine.new(terrain, kind)
+	var trail := Machine.new(terrain, kind, [2, 2, 1, 1])
+	var sprint := Machine.new(terrain, kind, [1, 1, 2, 2])
+	expect(trail.sag > stock.sag and sprint.stiffness > stock.stiffness, "spring options")
+	expect(trail.gearing < stock.gearing and sprint.gearing > stock.gearing, "final drive options")
+	expect(trail.pull < stock.pull and sprint.pull > stock.pull, "power map options")
+	var shifted: Array[float] = []
+	for vehicle in [trail, stock, sprint]:
+		terrain.reseed(0)
+		vehicle.spawn(Vector2.ZERO)
+		for i in 255:
+			vehicle.step(DT, 1., 0., 0., 0., 0., false)
+			terrain.settle(DT)
+		shifted.append(terrain.shifted)
+	expect(sprint.p.z > stock.p.z and stock.p.z > trail.p.z, "builds alter acceleration")
+	expect(shifted.max() - shifted.min() > .01, "different cuts in the sand")
+
+
+func test_collision():
+	var s := Sand.new()
+	var a := Machine.new(s, Machine.MX)
+	var b := Machine.new(s, Machine.RAIL)
+	a.spawn(Vector2.ZERO)
+	b.spawn(Vector2(0., 2.55), PI)
+	a.v.z = 19.
+	b.v.z = -18.
+	a.collide(b)
+	expect(a.crash_count == 1 and a.crash_velocity.z == 19., "impact before impulse")
+	a.collide(b)
+	expect(a.crash_count == 1, "one handoff per crash")
+	a.recover()
+	expect(a.disabled == 0. and a.spin == Vector3.ZERO, "early manual recovery")

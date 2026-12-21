@@ -12,7 +12,7 @@ var slot_aspect := 1.7778
 var shake := true
 
 
-func follow(m, dt: float, orbit: Vector2, look_back: bool) -> void:
+func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null) -> void:
 	if m.digging and mode != 2 and orbit.length() < .1:
 		orbit = Vector2(.34, -.26)
 	var dir: Vector3 = m.basis.z
@@ -20,7 +20,20 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool) -> void:
 	var path := Vector3(m.v.x, 0, m.v.z).normalized()
 	if (not m.grounded or m.disabled > 0.) and speed > 5.:
 		dir = path
+	var rail: bool = m.kind == 2
 	var yaw := atan2(dir.x, dir.z)
+	var down: bool = m.disabled > 0.
+	var fall_blend := 0.
+	if down:
+		var elapsed: float = m.CRASH_TIME - m.disabled
+		fall_blend = smoothstep(.0, .61, elapsed)
+		# Keep the horizon and travel direction steady as the wreck rotates.
+		if fall != null:
+			yaw = fall.heading - fall.flank * .76 * fall_blend
+			orbit.x *= 1. - fall_blend
+		else:
+			yaw = heading
+		look_back = false
 	if not initialized:
 		heading = yaw
 	heading = lerp_angle(heading, yaw, 1. - exp(-dt * (5.3 if not m.grounded else 8.6)))
@@ -40,25 +53,35 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool) -> void:
 	var normal := smoothstep(.0, 42., speed)
 	var blend := 1. if not initialized else 1. - exp(-dt * 15.)
 	var desired: Vector3 = m.p
+	if fall != null:
+		desired = desired.lerp(fall.center(), smoothstep(.0, .19, fall.age))
 	focus = focus.lerp(desired, blend)
 	focus.x = desired.x
 	focus.z = desired.z
 	var split_factor := clampf(1.5 / slot_aspect, 1., 1.34)
 	if helmet:
-		position = m.p + m.basis.y * .952 - m.basis.z * .062
+		position = m.p + m.basis * (Vector3(0, .735, .012) if rail else Vector3(0, .952, -.062))
 		var ahead := facing + Vector3.UP * clampf(dir.y * .92 - .309 - elevation * .23, -.94, .54)
 		look_at(position + ahead, Vector3.UP)
 		fov = 88. if slot_aspect < 2. else 72.
 	else:
 		var back: float = (6.12 if wide else 4.02) + .66 * normal
 		var vertical: float = (2.13 if wide else 1.48) + .36 * normal + elevation
-		var forecast: Vector3 = m.p + facing * 9.
-		var gradient: float = (m.sand.base(forecast.x, forecast.z) - m.sand.base(m.p.x, m.p.z)) / 9.
+		if rail:
+			back += 1.15
+			vertical += .32
+		back += 1.63 * fall_blend
+		vertical += .78 * fall_blend
+		var forecast: Vector3 = desired + facing * 9.
+		var gradient: float = (
+			(m.sand.base(forecast.x, forecast.z) - m.sand.base(desired.x, desired.z)) / 9.
+		)
 		slope = lerpf(slope, clampf(gradient, -.52, .44), 1. - exp(-dt * 5.))
 		if slot_aspect > 2.4:
 			back *= 1.20
 		var pos := focus - facing * back + Vector3.UP * (vertical - slope * back * .55)
 		var target := focus + Vector3.UP * (.44 + slope * .95) + facing * 1.15
+		target = target.lerp(focus + Vector3.UP * .15, fall_blend)
 		# Sweep the boom to prevent the camera passing through a crest.
 		for i in range(1, 10):
 			var t := i / 9.

@@ -10,13 +10,51 @@ const EngineSound = preload("res://src/sound.gd")
 const Keys = preload("res://src/controls.gd")
 const Interface = preload("res://src/ui.gd")
 const LAYOUTS = ["Solo", "Side by side", "Top & bottom"]
-const RIDES = ["MX 450", "ATV 700"]
+const Drops = preload("res://src/drops.gd")
+const Tumble = preload("res://src/tumble.gd")
+const RIDES = ["MX 450", "ATV 700", "Sand Rail 1600", "Dune Twin 350"]
+const DESCRIPTIONS = ["MOTOCROSS", "UTILITY QUAD", "SAND RAIL", "SPORT QUAD"]
+const PARTS = ["Tires", "Motor", "Power", "Suspension"]
+const CHOICES = [
+	["All terrain", "Paddle", "Hardpack"],
+	["Stock", "Torque", "High rev"],
+	["Standard", "Mellow", "Race"],
+	["Standard", "Plush", "Firm"]
+]
+const NOTES = [
+	[
+		"A balanced tire for mixed terrain.",
+		"Deep scoops bite into soft sand.",
+		"Faster rolling on firm ground."
+	],
+	[
+		"Factory gearing and power band.",
+		"Pull harder at low speed.",
+		"Trade low-end pull for top speed."
+	],
+	[
+		"A smooth, linear throttle.",
+		"Ease into the power on loose slopes.",
+		"More power at full throttle."
+	],
+	[
+		"Balanced for jumps and turns.",
+		"More travel for rough crossings.",
+		"Less body movement under load."
+	]
+]
 const CAMS = ["Chase", "Wide", "Helmet"]
-enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP }
+enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP }
 var mode := Mode.GARAGE
 var from_mode := Mode.GARAGE
 var layout := 0
 var selection := [0, 1]
+var builds := [[], []]
+var mechanic := 0
+var world_seed := 0
+var wild := Vector2.ZERO
+var lookout := -1
+var falls := [null, null]
 var site := 0
 var cursor := 0
 var sand := Sand.new()
@@ -55,13 +93,25 @@ func _ready():
 	var verify := "--verify" in OS.get_cmdline_user_args()
 	if verify:
 		demo = true
+	for i in 2:
+		for model in RIDES.size():
+			builds[i].append([0, 0, 0, 0])
 	if not demo:
 		get_tree().auto_accept_quit = false
+		world_seed = randi_range(1, 999999)
 	if not demo and config.load(store_path) == OK:
 		layout = clampi(int(config.get_value("game", "layout", 0)), 0, 2)
 		for k in 2:
-			selection[k] = clampi(int(config.get_value("game", "vehicle" + str(k), k)), 0, 1)
-		site = clampi(int(config.get_value("game", "site", 0)), 0, Machine.SITES.size() - 1)
+			selection[k] = clampi(
+				int(config.get_value("game", "vehicle" + str(k), k)), 0, RIDES.size() - 1
+			)
+			for model in RIDES.size():
+				var saved = config.get_value("workshop", "r%d_model%d" % [k, model], [])
+				if saved is Array and saved.size() == PARTS.size():
+					for slot in PARTS.size():
+						builds[k][model][slot] = clampi(int(saved[slot]), 0, 2)
+		world_seed = clampi(int(config.get_value("game", "seed", world_seed)), 0, 999999)
+		site = clampi(int(config.get_value("game", "site", 0)), 0, Drops.WILD)
 		high = config.get_value("game", "high", true)
 		air_assist = config.get_value("game", "air_assist", true)
 		shake = config.get_value("game", "shake", true)
@@ -69,6 +119,9 @@ func _ready():
 		best = config.get_value("stats", "air", 0.)
 		best_run = config.get_value("stats", "speed", 0.)
 		mileage = config.get_value("stats", "distance", 0.)
+	if world_seed:
+		sand.reseed(world_seed)
+	wild = Drops.scout(sand)
 	add_child(desert)
 	desert.quality(high)
 	EngineSound.buses()
@@ -110,8 +163,11 @@ func save_stats():
 		return
 	config.set_value("game", "layout", layout)
 	config.set_value("game", "site", site)
+	config.set_value("game", "seed", world_seed)
 	for k in 2:
 		config.set_value("game", "vehicle" + str(k), selection[k])
+		for model in RIDES.size():
+			config.set_value("workshop", "r%d_model%d" % [k, model], builds[k][model])
 	config.set_value("game", "audio", audio_on)
 	config.set_value("game", "high", high)
 	config.set_value("game", "shake", shake)
@@ -141,7 +197,9 @@ func resize():
 			SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 		)
 		views[i].msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
-		var scale_factor := minf(1.35 if high else 1., get_window().size.x / full.x) * (1. if high else .74)
+		var scale_factor := (
+			minf(1.35 if high else 1., get_window().size.x / full.x) * (1. if high else .74)
+		)
 		views[i].size = Vector2i((sz * scale_factor).ceil())
 		panels[i].position = Vector2(sz.x * i, 0) if layout == 1 else Vector2(0, sz.y * i)
 		panels[i].size = sz
@@ -155,33 +213,34 @@ func clear():
 		for item in list:
 			item.free()
 		list.clear()
+	falls = [null, null]
 	riders.clear()
 	markers.clear()
 	look_inputs.clear()
 
 
 func create_player(i: int, where: Vector2, yaw: float, preview := false):
-	var m := Machine.new(sand, selection[i] == 1)
+	var slot := mechanic if mode == Mode.SHOP else i
+	var model: int = selection[slot]
+	var m := Machine.new(sand, model, builds[slot][model])
 	m.air_assist = air_assist
 	m.spawn(where, yaw)
 	riders.append(m)
 	look_inputs.append([Vector2.ZERO, false])
-	if views.is_empty():
-		return
 	var rig := Rig.new()
 	desert.add_child(rig)
-	rig.setup(m, i == 1)
+	rig.setup(m, slot == 1)
 	for key in ["Helmet", "Jacket"]:
 		rig.joints[key].layers = 8 << i
 	rigs.append(rig)
-	if preview:
+	if preview or views.is_empty():
 		return
 	var plume := Spray.new()
 	desert.add_child(plume)
 	plumes.append(plume)
 	var engine := EngineSound.new()
 	add_child(engine)
-	engine.setup(m.quad, i if active == 2 else -1)
+	engine.setup(m.kind, i if active == 2 else -1)
 	motors.append(engine)
 	cameras[i].initialized = false
 	cameras[i].mode = 0
@@ -201,10 +260,12 @@ func garage():
 
 func showcase():
 	clear()
+	lookout = -1
 	var overlook := Vector2(6340, -1496)
 	create_player(0, overlook, -.94, true)
-	if layout > 0:
-		create_player(1, overlook + Vector2(-2.16, 1.65), -.70, true)
+	if layout > 0 and mode != Mode.SHOP:
+		var pair := Vector2(-2.9, 2.10) if 2 in selection else Vector2(-2.16, 1.65)
+		create_player(1, overlook + pair, -.70, true)
 	if views.is_empty():
 		return
 	fields[0].sync(riders[0].p)
@@ -212,18 +273,65 @@ func showcase():
 	orbit_menu()
 
 
+func place_name(zone: int) -> String:
+	return "Wild Dunes" if zone == Drops.WILD else Machine.PLACES[zone]
+
+
+func start_at(zone: int) -> Vector2:
+	return wild if zone == Drops.WILD else Machine.SITES[zone]
+
+
+func overview() -> int:
+	if mode != Mode.GARAGE:
+		return -1
+	var labels := rows()
+	if cursor >= labels.size():
+		return -1
+	if labels[cursor] == "Drop zone":
+		return site
+	if labels[cursor] == "Dune seed":
+		return Drops.WILD
+	return -1
+
+
 func orbit_menu():
 	if cameras.is_empty():
 		return
 	var cam = cameras[0]
+	var zone := overview()
+	if zone != lookout:
+		lookout = zone
+		for rig in rigs:
+			rig.visible = zone < 0
+		if zone < 0:
+			fields[0].sync(riders[0].p)
+	if zone >= 0:
+		var xz := start_at(zone)
+		var ground := Vector3(xz.x, sand.base(xz.x, xz.y), xz.y)
+		fields[0].sync(ground)
+		var ray := Vector3(.22 * sin(menu_time * .155), 0., 1.).normalized()
+		var look := ground + ray * 96.
+		cam.far = 5400.
+		cam.fov = 51.
+		cam.position = ground + Vector3.UP * 14. - ray * 9.
+		look.y = lerpf(ground.y, sand.base(look.x, look.z), .53) - 4.
+		cam.look_at(look, Vector3.UP)
+		return
 	var at: Vector3 = riders[0].p + Vector3.UP * .26
-	var ray := Basis(Vector3.UP, 1.31 + .21 * sin(menu_time * .18)).z
-	var eye := at + ray * (4.98 if not layout else 7.53) + Vector3.UP * (.68 + .22 * sin(menu_time * .22))
+	var solo := riders.size() == 1
+	var rail: bool = riders[0].kind == 2 or (not solo and riders[1].kind == 2)
+	var orbit := .21 * sin(menu_time * .18) if mode != Mode.SHOP else .72 * sin(menu_time * .28)
+	var ray := Basis(Vector3.UP, 1.31 + orbit).z
+	var radius := (6.7 if rail else 4.98) if solo else (9.6 if rail else 7.53)
+	if mode == Mode.SHOP:
+		radius *= 1.19
+		at.y -= .29
+	var eye := at + ray * radius + Vector3.UP * (.68 + .22 * sin(menu_time * .22))
 	var target := at + Vector3.UP * .01
 	cam.position = eye
-	cam.fov = 36. if layout else 32.
+	cam.fov = 32. if solo else 36.
 	cam.look_at(target, Vector3.UP)
-	cam.rotate_y(.194 if not layout else .302)
+	cam.rotate_y(.194 if solo else .302)
 	cam.far = 5400.
 
 
@@ -234,7 +342,7 @@ func launch():
 	resize()
 	for i in active:
 		var start: Vector2 = (
-			Machine.SITES[site] + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
+			start_at(site) + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
 		)
 		create_player(i, start, 0.)
 	status_time = 0.
@@ -247,10 +355,11 @@ func recover(i: int, start := false):
 		riders[i].spawn(markers[i][0], markers[i][1])
 	elif start:
 		riders[i].spawn(
-			Machine.SITES[site] + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
+			start_at(site) + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
 		)
 	else:
 		riders[i].recover()
+	clear_fall(i)
 	if not cameras.is_empty():
 		cameras[i].initialized = false
 
@@ -261,7 +370,7 @@ func notify_user(msg: String):
 
 
 func device_changed(id: int, connected: bool):
-	if connected or mode == Mode.GARAGE:
+	if connected or mode in [Mode.GARAGE, Mode.SHOP]:
 		return
 	if mode == Mode.JOIN or (mode == Mode.HELP and from_mode == Mode.GARAGE):
 		if mode == Mode.JOIN and id == controls.slots[0]:
@@ -292,19 +401,33 @@ func resume():
 
 
 func rows() -> Array:
+	if mode == Mode.SHOP:
+		var list := ["Rider"] if layout else []
+		return list + ["Vehicle"] + PARTS + ["Restore stock", "Done"]
 	if mode == Mode.PAUSE:
 		var list := ["Resume", "Restart line", "Garage"]
 		if active == 2:
 			list.append("Split")
-		return list + ["Mark start", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+		return (
+			list + ["Mark start", "Air steering", "Graphics", "Shake", "Audio", "Controls", "Quit"]
+		)
 	var list := ["Ride", "Screen", "Rider 1"]
 	if layout:
 		list.append("Rider 2")
-	return list + ["Drop zone", "Controls", "Quit"]
+	return list + ["Drop zone", "Workshop", "Dune seed", "Controls", "Quit"]
 
 
 func value(label: String) -> String:
+	if label in PARTS:
+		var p := PARTS.find(label)
+		return CHOICES[p][builds[mechanic][selection[mechanic]][p]]
 	match label:
+		"Dune seed":
+			return "%06d" % world_seed
+		"Rider":
+			return "Player %d" % (mechanic + 1)
+		"Vehicle":
+			return RIDES[selection[mechanic]]
 		"Screen", "Split":
 			return LAYOUTS[layout]
 		"Rider 1":
@@ -312,7 +435,7 @@ func value(label: String) -> String:
 		"Rider 2":
 			return RIDES[selection[1]]
 		"Drop zone":
-			return Machine.PLACES[site]
+			return place_name(site)
 		"Air steering":
 			return "Assisted" if air_assist else "Ballistic"
 		"Graphics":
@@ -324,12 +447,38 @@ func value(label: String) -> String:
 	return ""
 
 
+func close_shop():
+	mode = Mode.GARAGE
+	cursor = rows().find("Workshop")
+	showcase()
+	save_stats()
+
+
+func customize(label: String, direction: int):
+	if label == "Done":
+		close_shop()
+		return
+	if label == "Rider":
+		mechanic = 1 - mechanic
+	elif label == "Vehicle":
+		selection[mechanic] = posmod(selection[mechanic] + direction, RIDES.size())
+	elif label == "Restore stock":
+		builds[mechanic][selection[mechanic]] = [0, 0, 0, 0]
+	else:
+		var p := PARTS.find(label)
+		var build: Array = builds[mechanic][selection[mechanic]]
+		build[p] = posmod(build[p] + direction, CHOICES[p].size())
+	showcase()
+
+
 func press(id: int, cmd: String):
 	if not cmd:
 		return
 	if cmd == "fullscreen":
 		get_window().mode = (
-			Window.MODE_FULLSCREEN if get_window().mode == Window.MODE_WINDOWED else Window.MODE_WINDOWED
+			Window.MODE_FULLSCREEN
+			if get_window().mode == Window.MODE_WINDOWED
+			else Window.MODE_WINDOWED
 		)
 		return
 	if mode == Mode.RIDE:
@@ -368,7 +517,9 @@ func press(id: int, cmd: String):
 		cursor = posmod(cursor + (1 if cmd == "down" else -1), list.size())
 		return
 	if cmd == "pause" or cmd == "back":
-		if mode == Mode.PAUSE:
+		if mode == Mode.SHOP:
+			close_shop()
+		elif mode == Mode.PAUSE:
 			resume()
 		else:
 			cursor = 0
@@ -379,7 +530,22 @@ func press(id: int, cmd: String):
 		return
 	if value(label) == "" and cmd != "ok":
 		return
+	if mode == Mode.SHOP:
+		customize(label, d)
+		return
 	match label:
+		"Workshop":
+			mode = Mode.SHOP
+			mechanic = 0
+			cursor = 0 if layout else 1
+			showcase()
+		"Dune seed":
+			world_seed = posmod(world_seed + d, 1000000) if cmd != "ok" else randi_range(1, 999999)
+			sand.reseed(world_seed)
+			wild = Drops.scout(sand)
+			site = Drops.WILD
+			showcase()
+			save_stats()
 		"Ride":
 			controls.slots[0] = id
 			if layout:
@@ -391,10 +557,10 @@ func press(id: int, cmd: String):
 			showcase()
 		"Rider 1", "Rider 2":
 			var n := int(label.right(1)) - 1
-			selection[n] = 1 - selection[n]
+			selection[n] = posmod(selection[n] + d, RIDES.size())
 			showcase()
 		"Drop zone":
-			site = posmod(site + d, Machine.SITES.size())
+			site = posmod(site + d, Drops.WILD + 1)
 		"Controls":
 			from_mode = mode
 			mode = Mode.HELP
@@ -503,7 +669,26 @@ func advance(dt: float, inputs: Array):
 		best = maxf(best, m.best_air)
 	if active == 2:
 		riders[0].collide(riders[1])
+	for i in active:
+		var m: Machine = riders[i]
+		if m.disabled <= 0.:
+			clear_fall(i)
+		elif m.kind != Machine.RAIL:
+			if falls[i] == null:
+				rigs[i].sync()
+				falls[i] = Tumble.new(rigs[i], m)
+			falls[i].advance(dt)
+			if i < plumes.size() and falls[i].dust_velocity.length_squared() > 1.:
+				plumes[i].rider_contact(falls[i].dust_at, falls[i].dust_velocity, dt)
 	sand.settle(dt)
+
+
+func clear_fall(i: int):
+	if falls[i] != null:
+		falls[i].release(rigs[i])
+		falls[i] = null
+		if not cameras.is_empty():
+			cameras[i].initialized = false
 
 
 func update_scene(dt: float):
@@ -512,10 +697,12 @@ func update_scene(dt: float):
 	for i in active:
 		var m: Machine = riders[i]
 		rigs[i].sync()
+		if falls[i] != null:
+			falls[i].pose(rigs[i])
 		plumes[i].sync(m, dt)
 		motors[i].mix_engine(m, dt, audio_on)
-		fields[i].sync(m.p)
-		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1])
+		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
+		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i])
 	sand.dirty.clear()
 
 
@@ -524,7 +711,10 @@ func _process(dt: float):
 		return
 	if mode == Mode.RIDE:
 		update_scene(minf(dt, .08))
-	elif mode in [Mode.GARAGE, Mode.JOIN] or (mode == Mode.HELP and from_mode == Mode.GARAGE):
+	elif (
+		mode in [Mode.GARAGE, Mode.SHOP, Mode.JOIN]
+		or (mode == Mode.HELP and from_mode == Mode.GARAGE)
+	):
 		menu_time += dt
 		orbit_menu()
 	status_time = maxf(0, status_time - dt)

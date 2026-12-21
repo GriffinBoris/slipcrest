@@ -4,16 +4,38 @@ cd "$(dirname "$0")/.."
 mkdir -p build/media
 touch build/.gdignore
 tools/check
-tools/godot --audio-driver Dummy --quit-after 160 -s tests/preview.gd >build/scene.log 2>&1
-grep 'VISUAL PASS' build/scene.log
-tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/ride.avi" -s tests/ride.gd --quit-after 700 >build/ride.log 2>&1
-grep 'Flight records' build/ride.log
-tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/dunes.avi" -s tests/dunes.gd --quit-after 620 >build/dunes.log 2>&1
-grep 'Breakout:' build/dunes.log
-if grep -E 'ERROR:|WARNING:' build/scene.log build/ride.log build/dunes.log; then exit 1; fi
-ffmpeg -loglevel error -y -i build/media/dunes.avi -i build/media/ride.avi \
-    -filter_complex '[0:v]trim=duration=18.9,setpts=PTS-STARTPTS[v0];[0:a]atrim=duration=18.9,asetpts=PTS-STARTPTS,afade=t=out:st=18.7:d=0.2[a0];[1:v]trim=duration=22.7,setpts=PTS-STARTPTS[v1];[1:a]atrim=duration=22.7,asetpts=PTS-STARTPTS,afade=t=out:st=22.42:d=0.28[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]' \
+for run in preview garage; do
+    tools/godot --audio-driver Dummy --quit-after 220 -s "tests/$run.gd" >"build/$run.log" 2>&1
+    grep 'PASS' "build/$run.log"
+done
+movie() {
+    local key=$1
+    tools/godot --fixed-fps 30 --audio-driver Dummy --write-movie "$PWD/build/media/$key.avi" -s "tests/$key.gd" --quit-after "$2" >"build/$key.log" 2>&1
+    grep "$3" "build/$key.log"
+}
+movie tricks 500 'Balance'
+movie fleet 736 'Fleet clearance'
+movie dunes 620 'Breakout:'
+movie ride 700 'Flight records'
+if grep -E 'ERROR:|WARNING:' build/{preview,garage,tricks,fleet,dunes,ride}.log; then exit 1; fi
+# Retain the complete matched Launch Valley rehearsal in ride.avi for comparisons.
+ffmpeg -loglevel error -y -i build/media/tricks.avi -i build/media/fleet.avi -i build/media/dunes.avi \
+    -filter_complex '
+    [0:v]trim=duration=4.5,setpts=PTS-STARTPTS[v0];
+    [0:a]atrim=duration=4.5,asetpts=PTS-STARTPTS,afade=t=out:st=4.3:d=0.2[a0];
+    [1:v]trim=duration=22.5,setpts=PTS-STARTPTS[v1];
+    [1:a]atrim=duration=22.5,asetpts=PTS-STARTPTS,afade=t=out:st=22.3:d=0.2[a1];
+    [2:v]trim=duration=18.9,setpts=PTS-STARTPTS[v2];
+    [2:a]atrim=duration=18.9,asetpts=PTS-STARTPTS,afade=t=out:st=18.7:d=0.2[a2];
+    [0:v]trim=start=4.5:duration=10.5,setpts=PTS-STARTPTS[v3];
+    [0:a]atrim=start=4.5:duration=10.5,asetpts=PTS-STARTPTS,afade=t=out:st=10.25:d=0.25[a3];
+    [v0][a0][v1][a1][v2][a2][v3][a3]concat=n=4:v=1:a=1[v][a]' \
     -map '[v]' -map '[a]' -c:v libx264 -crf 19 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k build/Slipcrest.mp4
-ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -vf 'fps=1,scale=224:-2,tile=6x7' -frames:v 1 build/reel.png
+ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -vf 'fps=1,scale=224:-2,tile=7x8' -frames:v 1 build/reel.png
 ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -an -vf 'setpts=2*PTS' -r 30 -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart build/Slipcrest-half.mp4
-ffmpeg -loglevel error -y -ss 1.5 -i build/Slipcrest.mp4 -t 6.0 -filter_complex 'fps=12,scale=560:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer' -loop 0 build/Slipcrest.gif
+ffmpeg -loglevel error -y -i build/Slipcrest.mp4 -filter_complex '
+    [0:v]trim=start=0.5:end=4.0,setpts=PTS-STARTPTS[stunts];
+    [0:v]trim=start=11.4:end=14.3,setpts=PTS-STARTPTS[rail];
+    [0:v]trim=start=50.3:end=52.7,setpts=PTS-STARTPTS[crash];
+    [stunts][rail][crash]concat=n=3:v=1:a=0,fps=13,scale=560:-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer' \
+    -loop 0 build/Slipcrest.gif

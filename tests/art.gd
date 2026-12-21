@@ -25,9 +25,9 @@ func title():
 			overlay.gradient(0, 0, w, h * .40, Color("0a162bd9"), Color("0a162b00"), false)
 		else:
 			overlay.gradient(0, 0, w * .68, h, Color("06121cf5"), Color("06121c00"))
-	var target := w * (.76 if portrait or logo else .42)
+	var target := w * (.76 if portrait or logo else .355)
 	var px := int(target * 151. / 513.)
-	var x := w * (.049 if not portrait else .06)
+	var x := w * (.033 if not portrait else .06)
 	var y := h * (.287 if portrait else .65)
 	if logo:
 		y = h * .84
@@ -77,6 +77,8 @@ func capture():
 	game.demo = true
 	root.add_child(game)
 	game.layout = 1
+	game.selection = [2,3]
+	game.builds[0][2][0] = 1
 	game.launch()
 	game.set_process(false)
 	for view in game.views:
@@ -89,15 +91,20 @@ func capture():
 	lens = Camera3D.new()
 	canvas.add_child(lens)
 	lens.current = true
-	lens.far = 1960
+	lens.far = 5400
 	overlay = UI.new()
 	canvas.add_child(overlay)
 	overlay.draw.connect(title)
-	tick(271)
+	tick(221)
 	var p: Vector3 = game.riders[0].p
-	await snap("hero", Vector2i(1920, 620), p + Vector3.UP * .15, Vector3(2.95, .51, 3.91), 29., .42)
-	await snap("landscape", Vector2i(920, 430), p + Vector3.UP * .18, Vector3(2.55, .49, 3.65), 34., .306)
-	tick(156)
+	await snap("hero", Vector2i(1920, 620), p + Vector3.UP * .15, Vector3(4.15, .67, 5.84), 29., .405)
+	await snap("landscape", Vector2i(920, 430), p + Vector3.UP * .18, Vector3(3.38, .72, 5.55), 34., .306)
+	game.selection = [0,3]
+	game.garage()
+	game.launch()
+	for view in game.views:
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	tick(427)
 	tick(56, .24, -.48, .74)
 	p = game.riders[0].p
 	await snap("portrait", Vector2i(600, 900), p + Vector3.UP * .81, Vector3(-2.12, -.38, 3.91), 46.)

@@ -5,6 +5,7 @@ const W := 8
 const EXTENT := W * Sand.TILE
 static var rings: ArrayMesh
 var model: Sand
+var revision := -1
 var material: ShaderMaterial
 var chart: Image
 var map: ImageTexture
@@ -24,7 +25,13 @@ static func clipmap() -> ArrayMesh:
 				p.append(Vector3(ix * s, s, iz * s))
 				if ix == half or iz == half:
 					continue
-				if level > 0 and ix >= -half / 2 and ix < half / 2 and iz >= -half / 2 and iz < half / 2:
+				if (
+					level > 0
+					and ix >= -half / 2
+					and ix < half / 2
+					and iz >= -half / 2
+					and iz < half / 2
+				):
 					continue
 				var a := start + (iz + half) * (GRID + 1) + ix + half
 				var b := a + GRID + 1
@@ -59,10 +66,6 @@ func setup(world: Sand, layer: int) -> void:
 	material.shader = preload("res://shaders/sand.gdshader")
 	material.set_shader_parameter("height_tex", model.texture())
 	material.set_shader_parameter("horizon_tex", model.shadow_texture())
-	material.set_shader_parameter("grain", preload("res://assets/sand/grain.jpg"))
-	material.set_shader_parameter("sand_normal", preload("res://assets/sand/grain_nor.jpg"))
-	material.set_shader_parameter("ripples", preload("res://assets/sand/wind.jpg"))
-	material.set_shader_parameter("wind_height", preload("res://assets/sand/wind_height.png"))
 	chart = Image.create(EXTENT, EXTENT, false, Image.FORMAT_RF)
 	map = ImageTexture.create_from_image(chart)
 	material.set_shader_parameter("cuts", map)
@@ -73,7 +76,11 @@ func sync(pos: Vector3) -> void:
 	position = Vector3(pos.x, 0, pos.z)
 	var center := Vector2i(floori(pos.x / Sand.SPAN), floori(pos.z / Sand.SPAN))
 	var next := center - Vector2i(W / 2, W / 2)
-	var moved := next != origin
+	var moved := next != origin or revision != model.revision
+	if revision != model.revision:
+		revision = model.revision
+		material.set_shader_parameter("weather", model.weather_texture())
+		material.set_shader_parameter("phase", model.phase)
 	if moved:
 		origin = next
 		chart.fill(Color(Sand.ZERO, Sand.ZERO, Sand.ZERO))

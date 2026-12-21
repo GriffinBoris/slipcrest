@@ -81,7 +81,7 @@ func test_flight(s, quad):
 	m.basis = Basis(Vector3.RIGHT, PI)
 	m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled > 0, "inverted landing triggers crash")
-	for i in 120:
+	for i in ceili(Machine.CRASH_TIME/DT)+2:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled <= 0 and m.basis.y.y > .92, "auto recovery")
 

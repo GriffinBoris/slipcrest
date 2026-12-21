@@ -31,3 +31,24 @@ save('wind',(band(t,330,270)+.73*band(t,132,110)+.25*band(t,1200,630))*(.82+.12*
 save('scrub',(band(t,1100,870)*.59+.4*band(t,5900,2800)+band(t,480,310))*(.2+.78*rng.random(len(t))**3+.5*np.sin(122*t)**4),level=.135)
 t=np.arange(int(.63*rate))/rate
 save('land',np.minimum(t*450,1)*(np.exp(-15*t)*(2*band(t,99,81)+np.sin(2*np.pi*(124*t-66*t*t)))+np.exp(-8*t)*(band(t,710,380)*.51+.25*band(t,3600,1500))),False,.125)
+
+# Layer a loop of exhaust impulses over the onboard sample. Nominal 5400 rpm.
+# The different firing intervals, pipe damping and resonant bands survive pitch shifts.
+for name, fires, center, decay, pattern in [
+    ("single", 45, 155, 435, [1, .96]),
+    ("flatfour", 180, 122, 295, [1, .55, .83, .53]),
+    ("twin", 180, 427, 705, [1, .66])
+]:
+    t = np.arange(int(rate*2.14))/rate
+    pulse = np.zeros(len(t))
+    for i in range(int(fires*t[-1])):
+        at = int((i+rng.uniform(.08,.129))*rate/fires)
+        pulse[at] = rng.uniform(.8,1.18)*pattern[i % len(pattern)]
+    # A pair of decaying pressure waves with a delayed exhaust reflection.
+    k = np.arange(int(.095*rate))/rate
+    shape = np.exp(-k*decay*.145)*np.sin(np.pi*2*center*k)
+    shape += .25*np.exp(-k*decay*.30)*np.sin(np.pi*2*center*3.29*k)
+    tone = np.fft.irfft(np.fft.rfft(pulse)*np.fft.rfft(shape,n=len(pulse)),n=len(pulse))
+    tone -= np.roll(tone, int(.0028*rate))*.31
+    tone += band(t, center, center*.8) * np.std(tone)*.22
+    save(name,tone,level=.156)

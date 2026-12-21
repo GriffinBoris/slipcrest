@@ -7,20 +7,27 @@ const SOURCES = [
 	preload("res://assets/audio/scrub.wav"),
 	preload("res://assets/audio/land.wav")
 ]
+const EXHAUST := [
+	preload("res://assets/audio/single.wav"),
+	preload("res://assets/audio/single.wav"),
+	preload("res://assets/audio/flatfour.wav"),
+	preload("res://assets/audio/twin.wav")
+]
 var loops := []
 var previous := 0.
 var quad := false
 var volume := 1.
 
 
-func setup(is_quad: bool, side: int):
-	quad = is_quad
+func setup(kind: int, side: int):
+	quad = kind != 0
 	if DisplayServer.get_name() == "headless":
 		return
-	for i in SOURCES.size():
+	var sources := SOURCES + [EXHAUST[kind]]
+	for i in sources.size():
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
-		voice.stream = SOURCES[i].duplicate()
+		voice.stream = sources[i].duplicate()
 		voice.volume_db = -80.
 		voice.bus = ["Main left", "Main right"][side] if side >= 0 else "Master"
 		if i != 5:
@@ -53,9 +60,9 @@ func gain(i: int, level: float, hz: float, dt: float):
 func mix_engine(m, dt: float, on: bool) -> void:
 	if loops.is_empty():
 		return
-	volume = .78 if on else 0.
-	var pitch := .749 if quad else 1.0
-	var rpm: float = m.rpm
+	volume = .735 if on else 0.
+	var pitch: float = [1., .749, .60, 1.27][m.kind] * [1., .87, 1.115][m.motor]
+	var rpm: float = m.rpm if m.disabled <= 0. else 1320.
 	var rev := smoothstep(1410, 3900, rpm)
 	var high := smoothstep(4020, 6850, rpm)
 	var load := 1. if m.grounded else .71
@@ -77,8 +84,11 @@ func mix_engine(m, dt: float, on: bool) -> void:
 		.86 + speed * .36,
 		dt
 	)
-	if m.impact > previous and on:
-		loops[5].pitch_scale = .78 if quad else 1.0
-		loops[5].volume_linear = m.impact * .79
+	var pipe: float = [.24, .30, .48, .32][m.kind]
+	gain(6, pipe * (power + .09), rpm / 5400., dt)
+	var crash: bool = m.disabled >= m.CRASH_TIME - .12
+	if (m.impact > previous or (crash and previous < 1.)) and on:
+		loops[5].pitch_scale = .57 if crash else (.78 if quad else 1.0)
+		loops[5].volume_linear = .86 if crash else m.impact * .79
 		loops[5].play()
-	previous = m.impact
+	previous = 1. if crash else m.impact
