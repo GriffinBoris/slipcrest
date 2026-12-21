@@ -26,6 +26,8 @@ The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout 
 
 Watch for wind lifting loose sand off the ridges. Both players see the same gusts. The wind carries tire spray and tugs at airborne sand. Park on a crest to hear the wind between gusts.
 
+The engine follows throttle, load and gear changes. Both riders have their own engine, exhaust and tire sounds, even on matching vehicles. Use **Pause → Audio** to mute the game.
+
 Choose **Workshop** in the garage. In split-screen select the rider first. Change the vehicle, tires, motor, power map and suspension with left and right. The vehicle preview, engine power and bump travel reflect your selections. Choose **Done** or press B to save. **Restore stock** resets only the selected model for that rider.
 
 - **Tires** — All terrain for mixed ground, Paddle for loose sand or Hardpack for lower rolling resistance.

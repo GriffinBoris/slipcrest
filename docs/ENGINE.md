@@ -46,7 +46,11 @@ Both cameras see the riders and their spray. The seed and fixed-step clock drive
 
 ## Sound
 
-`src/sound.gd` crossfades three engine recordings cut from one source, changes pitch with drivetrain RPM, and reduces engine load during shifts and jumps. Each powertrain layers a synthesized exhaust pulse train over the recording. Cylinder cadence, resonant bands, motor selection and drivetrain RPM affect the sound. Wind follows speed. The tire scrape rises with wheel load and sinkage, loose sand follows slide and wheelspin, and a short impact transient follows landing speed. Two-player mode pans the riders apart.
+`tools/sound.py` follows exhaust harmonics in selected takes from the original motorcycle recording and resamples the takes at equal increments of crank angle. This removes acceleration and gear changes baked into the recording. The mono sample banks ship with the game. Keep them at 44.1 kHz, 16-bit PCM in the importer. The landing sound can use compression because it plays once per impact.
+
+`src/voice.gd` decodes the banks once. Each rider streams new passages into seven Godot audio generators. Engine and exhaust splices line up on whole firing cycles. Noise sources use equal-power crossfades. Splices run in sample time, so a slower graphics frame does not change the timing of the joins. The generator queues source samples. Pitch, gain and stereo position operate downstream so changes in throttle and load reach the output immediately.
+
+`src/sound.gd` blends idle, midrange and high RPM with a synthesized exhaust for each vehicle. The engine and exhaust follow a common firing rate. A shift reduces power briefly. Wind responds to speed and gusts. The tire scrape rises with wheel load and sinkage, and sliding grit follows wheelspin. The two riders have independent random sequences and separate stereo positions. Pausing freezes all playback, including impacts. The mixer uses its own random generators so it cannot affect the physics simulation.
 
 ## Asset pipeline
 

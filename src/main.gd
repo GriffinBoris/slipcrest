@@ -399,8 +399,7 @@ func pause_ride():
 	cursor = 0
 	save_stats()
 	for engine in motors:
-		for player in engine.loops:
-			player.stream_paused = true
+		engine.set_frozen(true)
 
 
 func resume():
@@ -408,8 +407,7 @@ func resume():
 		return
 	mode = Mode.RIDE
 	for engine in motors:
-		for player in engine.loops:
-			player.stream_paused = false
+		engine.set_frozen(false)
 
 
 func rows() -> Array:
@@ -632,10 +630,9 @@ func shutdown():
 	set_process(false)
 	set_physics_process(false)
 	set_process_input(false)
-	# Give the mixer time to release its paused loop playbacks before the tree exits.
+	# Give the mixer time to release its paused audio streams before the tree exits.
 	for engine in motors:
-		for voice in engine.loops:
-			voice.stop()
+		engine.stop()
 	if motors:
 		await get_tree().create_timer(.23).timeout
 	get_tree().quit()

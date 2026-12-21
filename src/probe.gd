@@ -23,6 +23,11 @@ static func verify(game):
 					frames += 1
 			var f := frames * 1000000. / maxi(1, Time.get_ticks_usec() - time)
 			print("Ride ", game.LAYOUTS[layout], " frames ", frames, " rate %.1f" % f)
+			for engine in game.motors:
+				print("  Mixer streams ", engine.voices.size(), " skips ", engine.skips())
+				ok = ok and engine.voices.size() == 7
+				for voice in engine.voices:
+					ok = ok and voice.joins > 0
 			for m in game.riders:
 				print("  Rider distance %.1f m, best flight %.2f s" % [m.total, m.best_air])
 				ok = ok and m.total > 65. and m.best_air > 1. and m.crash_count == 0

@@ -1,0 +1,94 @@
+extends SceneTree
+
+const Sound = preload("res://src/sound.gd")
+const Voice = preload("res://src/voice.gd")
+const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/sand.gd")
+var checks := 0
+var failures := 0
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ", label)
+		failures += 1
+
+
+func _initialize():
+	test.call_deferred()
+
+
+func test():
+	var banks := Sound.SOURCES + Sound.EXHAUST + [Sound.SOIL]
+	var periods := [2304, 1378, 700, 0, 0, 0, 1960, 1960, 980, 490, 0]
+	for i in banks.size():
+		if i != Sound.LAND and i != 7:
+			check_bank(banks[i], periods[i])
+	var ground := Sand.new(275251)
+	Sound.buses()
+	for kind in 4:
+		var machine := Machine.new(ground, kind)
+		machine.spawn(Vector2.ZERO)
+		var motor := Sound.new()
+		root.add_child(motor)
+		motor.setup(kind, kind % 2)
+		expect(motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact")
+		expect(motor.players[0].bus == ["Main left", "Main right"][kind % 2], "rider channel")
+		machine.throttle = 1.
+		machine.rpm = 7650.
+		motor.mix_engine(machine, .5, true)
+		var power := motor.players[2].volume_linear
+		var pitch := motor.players[2].pitch_scale
+		machine.gear_wait = .15
+		motor.mix_engine(machine, .5, true)
+		expect(motor.players[2].volume_linear < power * .75, "shifting softens exhaust")
+		machine.rpm = 6240.
+		motor.mix_engine(machine, .5, true)
+		expect(motor.players[2].pitch_scale < pitch * .90, "pitch follows engine speed")
+		machine.impact = .86
+		motor.mix_engine(machine, .016, true)
+		expect(motor.players[Sound.LAND].playing, "landing triggers its own sound")
+		motor.set_frozen(true)
+		expect(motor.players.all(func(item): return item.stream_paused), "all streams pause")
+		motor.set_frozen(false)
+		motor.mix_engine(machine, 1., false)
+		expect(motor.players[2].volume_linear < .0001, "mute silences the engine")
+		expect(not motor.players[Sound.LAND].playing, "mute silences impacts")
+		motor.stop()
+		motor.free()
+	# Wait for the audio thread to retire the stopped playbacks.
+	await create_timer(.25).timeout
+	print("Audio: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func check_bank(wav: AudioStreamWAV, period: int):
+	expect(wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.stereo and wav.mix_rate == 44100,
+			"uncompressed mono source " + wav.resource_path)
+	var a := Voice.new(wav, period, 731)
+	var b := Voice.new(wav, period, 129)
+	var seamless := true
+	var different := 0
+	var starts := {}
+	var lengths := {}
+	var aligned := true
+	for i in 48:
+		var previous := a.tail
+		var segment := a.next_segment()
+		var other := b.next_segment()
+		if segment != other:
+			different += 1
+		starts[a.last] = true
+		lengths[segment.size()] = true
+		aligned = aligned and a.last % a.period == 0 and segment.size() % a.period == 0
+		if i:
+			# Both sides of the splice must retain their exact source
+			# samples and continue into the next sample without a jump.
+			seamless = seamless and segment[0] == a.source[previous]
+			seamless = seamless and segment[a.overlap - 1] == a.source[a.last + a.overlap - 1]
+			seamless = seamless and segment[-1] == a.source[a.tail - 1]
+	expect(seamless and a.joins == 47, "continuous source across each splice")
+	expect(aligned, "whole firing cycles")
+	expect(different > 40, "riders use independent sequences")
+	expect(starts.size() > 16 and lengths.size() > 2, "irregular starts and durations")

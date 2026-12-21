@@ -17,12 +17,12 @@ def filtered(center, width):
     return values / np.std(values)
 
 
-# The filters are circular so the four-second texture loops at any pitch.
+# Continuous filtered grains break up the scrape without isolated loud ticks.
 scrape = filtered(181, 96) + .45 * filtered(565, 320)
 swells = np.clip(.62 + .2 * filtered(6, 9), .22, 1.1)
-grains = np.maximum(filtered(27, 52), 0) ** 2
-mix = swells * scrape + .15 * grains * (filtered(2400, 1500) + .54 * filtered(6100, 2200))
-mix = np.tanh(.158 * (mix - np.mean(mix)) / np.std(mix))
+grains = .21 + .85 * np.tanh(np.maximum(filtered(37, 80), 0)) ** 2
+mix = swells * scrape + .17 * grains * (filtered(1860, 1280) + .35 * filtered(5400, 1960))
+mix = np.tanh(.139 * (mix - np.mean(mix)) / np.std(mix))
 target = Path(__file__).resolve().parents[1] / 'assets/audio/soil.wav'
 with wave.open(str(target), 'wb') as out:
     out.setparams((1, 2, rate, 0, 'NONE', 'NONE'))

@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs five headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs six headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.4.0
+## Reference checks for v0.4.1
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -11,6 +11,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs five headl
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/handling.gd` | 94 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, rear brake slides, broadside catches and two simultaneous descents |
+| `tests/audio.gd` | 77 | Source format, splice continuity, timing, independent riders, shifting, impacts, pause and mute |
 
 On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.7 inches for the MX and 15.2 inches for the utility quad. The corresponding banks were 5.7 and 8.5 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
@@ -33,6 +34,12 @@ With graphics hardware and FFmpeg, run `tools/capture`. This creates snapshots, 
 For a targeted shadow and wind check run `tools/godot --audio-driver Dummy -s tests/wind.gd` with a 1920 × 1080 framebuffer. This reproduces the Wild Dunes hillside on seed 275251, five seconds into a top and bottom ride. It compares nearby and distant shading with the sun shadows disabled. It also checks that an unchanged clock freezes dust and that advancing the gust moves dust in each view. Inspect `build/Wild-Dunes.png` for any recurring bands or abrupt changes of detail.
 
 Run the packaged game with `-- --verify` to exercise all three layouts. Add `--headless` before the first `--` to check embedded data without graphics. Confirm the process exits successfully and prints `SLIPCREST READY`. The probe does not load or change the player's preferences.
+
+## Listen for repeats
+
+After importing the project, run `tools/listen` with graphics, FFmpeg, Python 3 and NumPy. It captures the game mixer directly to `build/listen.wav` with fixed telemetry. The bike idles for six seconds, holds midrange until 12 seconds and holds 7,620 rpm until 22 seconds. It digs until 31 seconds, runs beside another identical bike until 40 seconds, then mutes. The step changes are intentional. Use `tools/capture` for ordinary acceleration, gear changes and landings.
+
+The test checks for generator underruns, silent gaps, clipping, a working mute and separate stereo channels. It measures the normalized autocorrelation of the first difference of each channel at delays between 0.65 seconds and four seconds, with enough overlapping audio for comparison. A value near one indicates the same recording playing again. This check can catch repeated background detail even in a steady engine note. Listen as well to judge the timbre and transitions.
 
 ## Manual controller check
 

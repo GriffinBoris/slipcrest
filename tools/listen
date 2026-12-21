@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Run after tools/check. Capture Godot's audio output without using speakers.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+touch build/.gdignore
+tools/godot --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/listen.avi" \
+    --quit-after 2640 -s tests/listen.gd >build/listen.log 2>&1 || { tail -30 build/listen.log; exit 1; }
+grep 'Sound capture complete, mixer skips 0' build/listen.log
+if grep -E 'WARNING:|ERROR:' build/listen.log; then exit 1; fi
+ffmpeg -loglevel error -y -i build/listen.avi -vn -c:a pcm_s16le build/listen.wav
+python3 tools/check_audio.py build/listen.wav
