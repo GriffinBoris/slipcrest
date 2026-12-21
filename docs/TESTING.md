@@ -11,7 +11,7 @@ Run `tools/check` on a clean checkout. It imports all resources, runs six headle
 | `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 26 | Seeded terrain, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/handling.gd` | 94 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, rear brake slides, broadside catches and two simultaneous descents |
-| `tests/audio.gd` | 77 | Source format, splice continuity, timing, independent riders, shifting, impacts, pause and mute |
+| `tests/audio.gd` | 82 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 
 On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.7 inches for the MX and 15.2 inches for the utility quad. The corresponding banks were 5.7 and 8.5 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 

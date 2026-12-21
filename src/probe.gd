@@ -27,7 +27,8 @@ static func verify(game):
 				print("  Mixer streams ", engine.voices.size(), " skips ", engine.skips())
 				ok = ok and engine.voices.size() == 7
 				for voice in engine.voices:
-					ok = ok and voice.joins > 0
+					# A primed buffer can have joins even if mixing stalled on a layout switch.
+					ok = ok and voice.joins > 0 and voice.playback.get_playback_position() > 0.
 			for m in game.riders:
 				print("  Rider distance %.1f m, best flight %.2f s" % [m.total, m.best_air])
 				ok = ok and m.total > 65. and m.best_air > 1. and m.crash_count == 0

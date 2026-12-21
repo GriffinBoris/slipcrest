@@ -27,6 +27,7 @@ func test():
 			check_bank(banks[i], periods[i])
 	var ground := Sand.new(275251)
 	Sound.buses()
+	var generator: WeakRef
 	for kind in 4:
 		var machine := Machine.new(ground, kind)
 		machine.spawn(Vector2.ZERO)
@@ -35,6 +36,12 @@ func test():
 		motor.setup(kind, kind % 2)
 		expect(motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact")
 		expect(motor.players[0].bus == ["Main left", "Main right"][kind % 2], "rider channel")
+		if not generator:
+			generator = weakref(motor.players[0].stream)
+		var playbacks := {}
+		for voice in motor.voices:
+			playbacks[voice.playback.get_instance_id()] = true
+		expect(playbacks.size() == 7, "separate playback buffers for every generator voice")
 		machine.throttle = 1.
 		machine.rpm = 7650.
 		motor.mix_engine(machine, .5, true)
@@ -59,6 +66,7 @@ func test():
 		motor.free()
 	# Wait for the audio thread to retire the stopped playbacks.
 	await create_timer(.25).timeout
+	expect(generator.get_ref() != null, "the generator outlives players during their final fade")
 	print("Audio: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 

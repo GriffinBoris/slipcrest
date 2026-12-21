@@ -2,6 +2,10 @@ extends RefCounted
 # The mixer reads from small mono sample banks. Give each rider an
 # independent sequence, spliced in sample time instead of on frame edges.
 static var decoded := {}
+# Godot can still mix a final fade after the player leaves the scene. Its
+# playback borrows the generator, so keep that resource alive across rides.
+# Each play() still creates its own playback and sample buffer.
+static var generators: Dictionary[int, AudioStreamGenerator] = {}
 var source: PackedVector2Array
 var rng := RandomNumberGenerator.new()
 var playback: AudioStreamGeneratorPlayback
@@ -42,10 +46,12 @@ func _init(wav: AudioStreamWAV, cycle: int, seed_value: int):
 
 
 func connect_player(player: AudioStreamPlayer, rate: int):
-	var generator := AudioStreamGenerator.new()
-	generator.mix_rate = rate
-	generator.buffer_length = .48
-	player.stream = generator
+	if not generators.has(rate):
+		var generator := AudioStreamGenerator.new()
+		generator.mix_rate = rate
+		generator.buffer_length = .48
+		generators[rate] = generator
+	player.stream = generators[rate]
 	player.play()
 	playback = player.get_stream_playback()
 	refill()
