@@ -19,7 +19,7 @@ const HELP := [
 	"Choose a drop zone and explore together. Both riders share the same sand.",
 	"Race through five gates in Launch Valley. Beat your best ghost.",
 	"Climb Wall Run in 30 seconds. Reach the crest first or gain the most height.",
-	"60 seconds to score. Land jumps, whips and flips or balance on one wheel.",
+	"60 seconds to score. Land flips, spins and rolls or balance on one wheel.",
 	"P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
 	"Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
 	"Race through your saved gates in order. Change the route in Build a course.",
@@ -324,27 +324,34 @@ func style(r: Run, m, dt: float):
 		if not r.was_airborne:
 			r.rotation = Vector3.ZERO
 			r.whip = 0.
-		r.rotation += m.basis.transposed() * m.spin * dt
+		# Count flips and rolls around the chassis, spins around the horizon.
+		var rate: Vector3 = m.basis.transposed() * m.spin
+		r.rotation += Vector3(rate.x, m.spin.y, rate.z) * dt
 		var dir := Vector2(m.basis.z.x, m.basis.z.z)
 		var launch := Vector2(m.launch_direction.x, m.launch_direction.z)
 		r.whip = maxf(r.whip, absf(launch.angle_to(dir)))
 	elif r.was_airborne and m.touchdown > .2:
 		var flips := floori((absf(r.rotation.x) + .86) / TAU)
 		var rolls := floori((absf(r.rotation.z) + .45) / TAU)
-		var whipped := r.whip > .54 and absf(r.rotation.x) < 1.8 and flips + rolls == 0
+		var spins := floori((absf(r.rotation.y) + .88) / TAU)
+		var whipped := r.whip > .54 and absf(r.rotation.x) < 1.8 and flips + rolls + spins == 0
 		var points := (
 			roundi(m.last_air * 120 + m.last_distance * 2.)
 			+ 900 * flips
 			+ 750 * rolls
+			+ 720 * spins
 			+ (280 if whipped else 0)
 		)
 		r.pending += points
 		r.settle = .28
-		r.tricks = (
-			("BACKFLIP" if r.rotation.x < 0 else "FRONT FLIP")
-			if flips
-			else ("ROLL" if rolls else ("WHIP" if whipped else "AIR"))
-		)
+		if flips:
+			r.tricks = "BACKFLIP" if r.rotation.x < 0 else "FRONT FLIP"
+		elif rolls:
+			r.tricks = "ROLL"
+		elif spins:
+			r.tricks = "%d° SPIN" % (360 * spins)
+		else:
+			r.tricks = "WHIP" if whipped else "AIR"
 	r.was_airborne = m.flying
 	if r.pending > 0. and m.grounded:
 		r.settle -= dt

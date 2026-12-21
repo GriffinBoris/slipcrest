@@ -22,6 +22,18 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
 
+## First ride in 0.7.0
+
+Try the **MX 450** on **Wall Run**. Keep the throttle open up the hill. Chase and Wide now tilt up the face and ease over the lip with you. At takeoff, try one of these moves.
+
+| Move | How to ride it |
+|---|---|
+| Backflip | Pull straight back just after leaving the lip. On the MX, start with about 1.6 seconds of input, then center the stick and watch the landing. Push forward for a front flip. |
+| Barrel roll | Hold either bumper for about 1.9 seconds on a long jump. A tap makes a small bank adjustment. |
+| 360° spin | Move the stick sideways after takeoff and hold for about 1.9 seconds. In Assisted mode a banked turn carried over the lip keeps steering your line. Center the stick and push it sideways again to start a spin. |
+
+Timing changes with takeoff pitch, vehicle and wheel speed. **Assisted** helps line up an upright landing when you release the controls. **Ballistic** leaves the flight path and leveling to you. Neither mode catches an upside-down bike.
+
 ## Dune Playground
 
 For a quick two-player race, choose **Screen → Side by side**, **Rider 1 → Turbo UTV** and **Rider 2 → Trophy Truck**. Select **Activity → Half-mile drag**, go back to the top and press **Start event**. After the other player joins, hold RT through the countdown. Keep the flags on either side of you.
@@ -32,7 +44,7 @@ For a quick two-player race, choose **Screen → Side by side**, **Rider 1 → T
 | Half-mile drag | Race 2,640 ft on the Salt Flats. Each rider sees a 0–60 time and speed through the last gate. |
 | Valley sprint | Follow five gates across the jumps at Launch Valley. |
 | Hill climb | Get through three gates at Wall Run. If neither rider reaches the crest in 30 seconds, the highest climb inside the course wins. |
-| Freestyle | Bank points from clean landings and moving wheelies or stoppies over 60 seconds. Whips, rolls and flips earn extra points. |
+| Freestyle | Bank points from clean landings and moving wheelies or stoppies over 60 seconds. Whips, spins, rolls and flips earn extra points. |
 | Follow the leader | P1 lays ten flags by riding. P2 follows them in order, with 15 more seconds after P1 places the last flag. |
 | Build a course | Pick a drop zone. P1 places up to 24 gates with D-pad right or F. Undo with D-pad left or Backspace. Leave roughly 50 ft between gates. After two gates, use **Pause → Save and race**. |
 | Custom race | Return to a saved course on this seed. Saving a new course replaces the previous one on that seed. |
@@ -86,23 +98,25 @@ Start in **Launch Valley** and hold the throttle straight through the first ridg
 
 For a bigger descent, select **Drop zone → High Divide**. Ride out along the crest and steer in the air to move your landing left or right. The triggers adjust your forward speed. Choose **Pause → Air steering → Ballistic** to keep pitch, yaw and roll without changing your flight path with the controls. **Assisted** is the default for both players.
 
-Try a **whip** on a long jump. In Assisted mode hold A and steer sideways for about a second, then release both to line up the landing. For a flip on the MX, keep the throttle open through Launch Valley and pitch forward or back on the third long jump. Release after about two seconds and level out before landing.
+Try a **whip** on a long jump. In Assisted mode hold A and steer sideways for about a second, then release both to line up the landing.
 
 Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark and ride your own line. A tire sinks deeper on the first pass. The floor of the rut packs down, so you can carry more speed on the next pass. Both riders can feel that change.
 
 In a turn, tap **A** to break the rear tire loose. Straighten up as you ease off the brake. A tire sliding broadside plows a ridge of sand ahead of its sidewall. Catching that bank can throw the rider. In the air, tap **LB** or **RB** for a small roll correction and release early to level out.
 
+Snap the throttle open on loose sand. The rear tire spins faster than the bike travels, throwing a fan of sand before it hooks up. Roll the throttle on gently or fit paddle tires for a cleaner launch. For a **rolling burnout**, overlap RT and LT at low speed, then release LT. Keep your thumb off the rear brake.
+
 To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tires spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle. Holding a burnout for too long can bury the driven axle. On a steep slip face, a heavily loaded tire can start a small slide. Wind gradually softens old tracks as you ride.
 
-For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Ease the stick toward center to put the front tire down. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. Drivers in the rail, UTV and truck stay inside their cages. Wait about four seconds to respawn or press Y to recover now.
+For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Feather the stick to balance. Ease off or tap the rear brake to lower the front tire. Holding all the way back will throw you over the rear axle. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. Drivers in the rail, UTV and truck stay inside their cages. Wait about four seconds to respawn or press Y to recover now.
 
 Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
 
 | Action | Gamepad | First keyboard layout | Second keyboard layout |
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
-| Dig from rest | RT + LT | W + S | ↑ + ↓ |
-| Steer on the ground or in the air | Left stick left / right | A / D | ← / → |
+| Burnout / dig from rest | RT + LT | W + S | ↑ + ↓ |
+| Steer on the ground or yaw in the air | Left stick left / right | A / D | ← / → |
 | Nose up / down | Left stick down / up | Q / E | I / K |
 | Lean or roll in air | LB / RB | Z / X | J / L |
 | Slide with rear brake | A | Shift | P |

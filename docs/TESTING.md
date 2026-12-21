@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout. It imports all resources, runs thirteen headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout. It imports all resources, runs seventeen headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.6.0
+## Reference checks for v0.7.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -19,8 +19,12 @@ Run `tools/check` on a clean checkout. It imports all resources, runs thirteen h
 | `tests/power.gd` | 126 | Six stock and Race launches, manual clutch, rev protection and turbo response |
 | `tests/playground.gd` | 37 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
 | `tests/district.gd` | 45 | New locations, grading, light transitions, spinning tire collapse and jumping |
+| `tests/freeride.gd` | 77 | Rear balance, brake recovery, loop-outs, both signs of all three rotation axes in both modes, four scored landings on Wall Run |
+| `tests/traction.gd` | 67 | Throttle snap, clutch dump, soil response, tire choice, brake bias, moving and stationary burnouts and traction recovery |
+| `tests/roost.gd` | 17 | Powered ejection, travel, deposition, volume balance, stationary front tire and particle response |
+| `tests/chase.gd` | 36 | Climb angles and visibility in all layouts, two chase modes, orbit, recovery, tow and flip stability |
 
-On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 14.9 inches for the MX and 14.6 inches for the utility quad. The corresponding banks were 4.7 and 7.4 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
+On the Launch Valley start grid the reference test spins the wheels for eight seconds and lets the terrain settle another seven. Maximum settled pit depths were about 13.0 inches for the MX and 14.1 inches for the utility quad. The corresponding banks were 6.5 and 7.9 inches high. Each machine then drove out. The absolute volume error must be below 0.00001 cubic meters while all modified patches are resident. During an air-control check the assisted line must move laterally by more than 4.6 feet after one second. The ballistic line stays within six inches of the original heading.
 
 ## Repeat a rescue
 
@@ -56,7 +60,13 @@ The test checks for generator underruns, silent gaps, clipping, a working mute a
 
 Select standard gamepad layouts in Steam Input. Pick Side by side and tune each vehicle separately. Have each player press A on their own controller. Hold RT on one only, then swap. Try RT + LT at rest and cross the other rider's tracks. Check the change in vibration as the tires load and unload. Confirm that Pause and Shake Off silence the motors. Change cameras independently, mark a new line, switch the split while paused and return to a marked start. Pause mid-fall, resume and press Y on just the fallen player's device. Reconnect a controller during a ride. Confirm the setups and seed survive Quit. Physical gamepad mappings, vibration, Remote Play latency and speaker playback require a hardware session.
 
+## Freeride motion
+
+Run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/freeride.avi" -s tests/freeride_preview.gd --quit-after 610` and check the log for `Freeride preview completed`. Review the rear spray on brake release, rear-wheel pivot, rider separation and uphill framing. The last take starts at Wall Run. The same stick input begins two physics ticks after leaving the sand. The bike should finish one straight backflip and touch down without a crash. The preview uses the production scene with shake disabled, scripted controls and fresh terrain between takes. The two rigs can overlap momentarily on ejection. A physical pad session is still needed to judge trigger feel and rumble.
+
 ## Speed and power
+
+The following table records the v0.6.0 baseline. The new slip response changes launch times, particularly in soft sand.
 
 Run `tools/godot --headless -s tests/power.gd -- --benchmark`. Copy the same test script to a v0.5.0 checkout to compare the original four models. Both use 120 Hz steps, stock tires and full throttle from rest. Flat results are horizontal speeds averaged over the last three seconds of 25 seconds on a level deformable surface. A machine can still be accelerating at the end. Launch Valley numbers are the peak horizontal speed during a separate 20-second run.
 

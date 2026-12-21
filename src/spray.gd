@@ -46,7 +46,7 @@ func _ready():
 	grit.rings = 1
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color("d69e6b")
+	mat.albedo_color = Color("f3dcc5")
 	mat.metallic_specular = .14
 	mat.roughness = .84
 	grit.material = mat
@@ -77,13 +77,23 @@ func reset(m):
 
 func wheel(m):
 	# Front tyres raise light fans in a hard slide, and when braking nose-down.
+	# A stationary brake holds the front tyre still during a burnout.
 	var front: bool = (
 		m.wheels.front().contact
-		and (not m.wheels.back().contact or rng.randf() < minf(.62, .10 + m.skid * .062 + .32 * m.brake + .32 * m.wheels[0].strike))
+		and not m.digging
+		and (
+			not m.wheels.back().contact
+			or (
+				rng.randf()
+				< minf(.62, .10 + m.skid * .062 + .32 * m.brake + .32 * m.wheels[0].strike)
+			)
+		)
 	)
 	var i := 0 if front else (2 if m.quad else 1)
 	if m.quad:
 		i += rng.randi() & 1
+		if not m.wheels[i].contact or m.wheels[i].force < 5.:
+			i = i ^ 1
 	return m.wheels[i]
 
 
@@ -118,7 +128,7 @@ func impulse(m, tire, intensity: float, side: float) -> Vector3:
 
 func spray(m, dt: float, intensity: float, roost: float):
 	if intensity > 0.:
-		emit_budget = minf(78., emit_budget + dt * (intensity * 845. + roost * 712.))
+		emit_budget = minf(78., emit_budget + dt * (intensity * 845. + roost * 495.))
 	else:
 		emit_budget = 0.
 	while emit_budget >= 1. and active < MAX_GRIT:
@@ -130,18 +140,27 @@ func spray(m, dt: float, intensity: float, roost: float):
 		var kick := impulse(m, tire, intensity, scatter)
 		# Sub-frame positions fill gaps between consecutive tyre contacts.
 		grit_points[active] = source(m, tire, scatter, dt)
+		# Mix the faster grains riding the lug tips into the denser spray.
+		# Even a slow frame samples both parts of the fan.
+		var tip := roost if not tire.front else 0.
+		var scale_speed := rng.randf_range(.52, 1.22 + .23 * tip)
 		grit_velocity[active] = (
-			kick * rng.randf_range(.52, 1.22)
+			kick.limit_length(11.5) * scale_speed
 			+ m.basis.x * scatter * (.48 + .65 * roost)
 			+ Vector3.UP * rng.randf_range(-.21, .33)
 		)
 		grit_age[active] = 0.
-		grit_size[active] = .49 + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9)
+		grit_size[active] = (
+			.49 + .28 * tip + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9 - .7 * tip)
+		)
 		active += 1
+	# A trailing fan stays visible through the top of its arc. Fade it
+	# earlier as the rider departs on a jump.
+	var lifetime := 1.15 - minf(.5, m.air)
 	var count := 0
 	for i in active:
 		var age := grit_age[i] + dt
-		if age > .655:
+		if age > lifetime:
 			continue
 		var vel := grit_velocity[i]
 		var relative: Vector3 = vel - m.sand.air * m.sand.GRIT_WIND
@@ -154,7 +173,7 @@ func spray(m, dt: float, intensity: float, roost: float):
 		grit_velocity[count] = vel
 		grit_size[count] = grit_size[i]
 		grit_age[count] = age
-		var size := grit_size[i] * (1. - smoothstep(.48, .655, age))
+		var size := grit_size[i] * (1. - smoothstep(lifetime - .21, lifetime, age))
 		var stretch := Basis.IDENTITY
 		if vel.length_squared() > .01:
 			var axis := Vector3.RIGHT if absf(vel.normalized().y) > .96 else Vector3.UP
@@ -193,7 +212,15 @@ func scrape(slot: int, at: Vector3, velocity: Vector3, dt: float):
 		var kick := push + normal + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * 2.41
 		var origin := at + kick.slide(Vector3.UP) * .063 + Vector3.UP * .085
 		seeds[head] = [
-			origin, kick, 0., rng.randf_range(.74, 1.6), intensity, rng.randf(), rng.randf(), 2.15
+			origin,
+			kick,
+			0.,
+			rng.randf_range(.74, 1.6),
+			intensity,
+			rng.randf(),
+			rng.randf(),
+			2.15,
+			false
 		]
 		head = (head + 1) % COUNT
 		for j in 9:
@@ -217,14 +244,18 @@ func sync(m, dt: float):
 		if m.disabled > m.CRASH_TIME - .095:
 			incoming = m.crash_velocity
 		scrape(1, m.body_contact, incoming, dt)
-	var intensity := clampf(
-		m.v.length() * .018 + m.skid * .066 + .41 * m.sand_work + .12 * absf(m.throttle), 0., 1.
-	)
-	var roost := smoothstep(1., 16., absf(m.wheels.back().slip)) * absf(m.throttle)
+	var intensity := clampf(m.v.length() * .018 + m.skid * .066 + .41 * m.sand_work, 0., 1.)
+	var roost := 0.
+	var pickup := 0.
 	for tire in m.wheels:
 		if tire.contact:
 			roost = maxf(roost, tire.strike)
 			intensity = maxf(intensity, tire.strike)
+			if not tire.front and tire.force > 5. and not tire.roost.is_zero_approx():
+				var excess: float = tire.speed * tire.radius - m.v.dot(m.basis.z)
+				var spin := smoothstep(1.5, 10., excess * signf(m.throttle))
+				pickup = maxf(pickup, spin * absf(m.throttle) * (.66 + .34 * tire.loose))
+	roost = maxf(roost, pickup)
 	intensity = maxf(intensity, roost)
 	var on: bool = m.grounded and m.disabled <= 0. and intensity > .055
 	spray(m, dt, intensity if on else 0., roost)
@@ -236,19 +267,28 @@ func sync(m, dt: float):
 			if not tire.contact or tire.force < 5.:
 				continue
 			var side := rng.randf_range(-1., 1.)
-			var vel := impulse(m, tire, intensity, side) * rng.randf_range(.61, 1.04)
-			vel += m.basis.x * side * 1.54 + m.v * .044
-			vel.y += rng.randf_range(.17, .58)
+			# Coarse grains stay together for the initial part of the arc.
+			# Draw them from the existing dust budget to avoid extra smoke.
+			var jet: bool = not tire.front and pickup > .18 and rng.randf() < .65 * pickup
+			var vel := impulse(m, tire, intensity, side * (.43 if jet else 1.))
+			if jet:
+				vel = vel.limit_length(8.6) * rng.randf_range(.81, 1.18)
+				vel.y += rng.randf_range(.52, 1.43)
+			else:
+				vel *= rng.randf_range(.61, 1.04)
+				vel += m.basis.x * side * 1.54 + m.v * .044
+				vel.y += rng.randf_range(.17, .58)
 			var pos := source(m, tire, side, dt)
 			seeds[head] = [
 				pos,
 				vel,
 				0.,
-				rng.randf_range(.89, 1.96),
+				rng.randf_range(.84, 1.18) if jet else rng.randf_range(.89, 1.96),
 				intensity,
 				rng.randf(),
 				rng.randf(),
-				1.71 - .58 * roost
+				1.71 - .83 * roost,
+				jet
 			]
 			head = (head + 1) % COUNT
 	for i in COUNT:
@@ -263,6 +303,23 @@ func sync(m, dt: float):
 			multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
 			continue
 		var density: float = puff[4]
+		if puff[8]:
+			# Approximate drag over the short ballistic spray. Only the real
+			# parcels in Sand.fly() can deposit mass when the fan lands.
+			var velocity: Vector3 = puff[1]
+			var flight := age / (1. + .06 * age * velocity.length())
+			var arc: Vector3 = puff[0] + (velocity + Vector3.DOWN * 4.905 * age) * flight
+			var span: float = (.125 + .82 * age) * (.83 + .41 * puff[6])
+			var opacity := density * .54 * (1. - smoothstep(.28, 1., f))
+			if velocity.y < age * 9.81 and arc.y < m.sand.height(arc.x, arc.z):
+				seeds[i] = null
+				multimesh.set_instance_custom_data(i, Color.TRANSPARENT)
+				continue
+			multimesh.set_instance_transform(
+				i, Transform3D(Basis.from_scale(Vector3(span * 1.31, span, 1.)), arc)
+			)
+			multimesh.set_instance_custom_data(i, Color(-puff[5], puff[6], f, opacity))
+			continue
 		var radius: float = .154 + (1.32 + .91 * puff[6]) * sqrt(f) * density
 		# Integrate the gust over the life of the fine dust. Coarse grains
 		# above follow a ballistic path with much less wind coupling.

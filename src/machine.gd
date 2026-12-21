@@ -37,6 +37,9 @@ var footprint: float
 var contact_area: float
 var bogged := false
 var bog_level := 0.
+var settled_demand := 0.
+var spinup := 0.
+var front_hold := 0.
 var tow_load := 0.
 var engine_omega := IDLE
 var boost := 0.
@@ -59,7 +62,10 @@ var wheel_inertia: float
 var body_reach: float
 var body_radius: float
 var stunt := ""
-var lift := 0.
+var stoppie := 0.
+var rear_balance := false
+var air_hold := Vector2.ZERO
+var air_carve := 0.
 var touchdown := 0.
 var crash_velocity := Vector3.ZERO
 var crash_spin := Vector3.ZERO
@@ -251,6 +257,9 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	rut_depth = 0.
 	bogged = false
 	bog_level = 0.
+	settled_demand = 0.
+	spinup = 0.
+	front_hold = 0.
 	tow_load = 0.
 	clutch_pressed = false
 	boost = 0.
@@ -266,7 +275,10 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	impact = 0
 	disabled = 0
 	stunt = ""
-	lift = 0.
+	stoppie = 0.
+	rear_balance = false
+	air_hold = Vector2.ZERO
+	air_carve = 0.
 	touchdown = 0.
 	side_load = 0.
 	body_contact = p
@@ -388,17 +400,20 @@ func _axle_rate() -> float:
 # the clutch plates and the impulse that would exactly synchronize the shafts.
 func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
 	var axle := _axle_rate()
+	var radius: float = wheels.back().radius
+	var slip := axle * radius - forward_speed
 	var ratio: float = RATIOS[gear] * gearing
 	var axle_rpm := absf(axle * ratio) * RPM_PER_RAD
 	if not manual and not clutch_pressed and gear_wait <= 0. and grounded:
-		if axle_rpm > 8750. and gear < 6:
+		# A spinning axle can hit redline at walking speed. Keep the
+		# short ratios until the vehicle catches up to its wheels.
+		if axle_rpm > 8750. and gear < 6 and (gear < 3 or slip < 13.):
 			gear += 1
 			gear_wait = .155
 		elif axle_rpm < 4620. and gear > 1:
 			gear -= 1
 			gear_wait = .145
 		ratio = RATIOS[gear] * gearing
-	var radius: float = wheels.back().radius
 	var demand := absf(throttle)
 	var launch := smoothstep(.0, .22, demand)
 	# Separate the clutch under overrun and ease it during a shift.
@@ -433,8 +448,8 @@ func _drive(dt: float, forward_speed: float, reverse: bool) -> float:
 	# to clear the sand, while avoiding a runaway upshift on the spot.
 	# Release the governor for burnout, drifting and wheelie control.
 	if throttle > .05 and grounded and not digging and drift < .05 and pitch_input > -.28:
-		var slip := axle * radius - forward_speed
 		var target := (4.45 if power == 2 else 5.85) + .074 * maxf(0., forward_speed)
+		target += 6.2 * spinup + 14. * front_hold
 		requested *= 1. - .63 * smoothstep(target, target + 3.9, slip)
 	# The automatic throttle blips on downshifts and closes on upshifts.
 	var trim := (rpm_target - engine_omega) * engine_inertia * 14.
@@ -481,6 +496,7 @@ func step(
 	digging = (
 		grounded
 		and not clutch_pressed
+		and not slide
 		and gas > .25
 		and stopping > .45
 		and magnitude < (2.3 if digging else 1.25)
@@ -495,6 +511,22 @@ func step(
 	)
 	throttle = move_toward(throttle, -stopping if reverse else gas, dt * 6.)
 	brake = move_toward(brake, 0. if reverse else stopping, dt * 9.)
+	# A gradual roll-on lets the contact bed consolidate under rising
+	# drawbar load. A fast opening or clutch dump shears it first. Keep
+	# this memory in the driveline so shifting gears cannot retrigger it.
+	var demand := 0. if clutch_pressed else maxf(throttle, 0.)
+	spinup = smoothstep(.19, .50, demand - settled_demand) * smoothstep(.32, .83, demand)
+	# Once the wheel is power-limited, little extra torque is
+	# available for breaking traction even with a fast throttle hand.
+	spinup *= 1. - smoothstep(.45, .85, magnitude * mass * pull / watts)
+	var load_response := 2.15 if demand > settled_demand else 9.
+	settled_demand = lerpf(settled_demand, demand, 1. - exp(-dt * load_response))
+	# With both triggers squeezed at low speed, transfer braking to
+	# the front wheel. The rear brake button always retains priority.
+	front_hold = smoothstep(.35, .82, demand) * smoothstep(.22, .86, brake)
+	front_hold *= (1. - smoothstep(10., 17., magnitude)) * (1. - relief)
+	if not grounded or slide or forward_speed < -1.:
+		front_hold = 0.
 	var ratio: float = [.59, .53, .57, .555, .526, .493][kind]
 	# A fixed steering angle would demand lateral acceleration proportional
 	# to speed squared. Limit curvature to the grip of a carving tire.
@@ -678,6 +710,14 @@ func step(
 				var hole := smoothstep(.085, .23, depth) * smoothstep(.18, .68, loose)
 				excavation = maxf(excavation, kneading * hole / sqrt(contact_area))
 				mu *= 1. - .84 * buried
+				if slip > 0. and not digging and (spinup > 0. or front_hold > 0.):
+					# A sheared bed needs more tread travel to transmit the
+					# same thrust. Paddles retain bite in the broken sand.
+					var churn := spinup * (.47 + .43 * loose) * smoothstep(.3, 2., slip)
+					churn *= .75 if tire == 1 else 1. / sqrt(contact_area)
+					bite *= 1. - minf(.76, churn)
+					mu *= 1. - .12 * churn
+					mu = lerpf(mu, .24, front_hold)
 			if digging and driven:
 				mu = .16
 			elif breakout > .7 and driven:
@@ -748,7 +788,7 @@ func step(
 		w.force = load
 		var previous_rate: float = w.speed
 		w.speed = clampf(w.speed + (wheel_drive - tire_push * radius) * dt / iw, -46., 75. / radius)
-		var braking: float = brake * (480. if w.front else 340.) + (drift * 580. if driven else 0.)
+		var braking := brake * 480. if w.front else brake * 340. * (1. - front_hold) + drift * 580.
 		braking *= [1., 1., 1.97, .76, 2.88, 8.76][kind]
 		if digging and driven:
 			braking = 0.
@@ -813,7 +853,7 @@ func step(
 		moment += basis.x * inertia.x * (pitch_input * 4.2 - local.x * 1.55)
 		# On a rear-only touchdown the rider counters the drive torque.
 		# Pulling back intentionally releases the correction for wheelies.
-		if fronts == 0 and not digging and breakout <= 0. and v.y < 2.:
+		if fronts == 0 and not rear_balance and not digging and breakout <= 0. and v.y < 2.:
 			var rise := basis.z.dot(sand.support(p.x, p.z))
 			# A hard rear-axle landing under power can pitch the chassis
 			# straight over. Move the rider farther forward as it climbs.
@@ -842,37 +882,66 @@ func step(
 				* smoothstep(0., .7, breakout)
 				* (1. + minf(0., pitch_input))
 			)
-		# Use the loaded axle as a pivot. A bounded rider torque controls
-		# pitch relative to the slope, never setting the transform or adding lift.
+		# The rear contact is the pivot. Move weight back to lift the front,
+		# then feather the pull to control pitch rate. Past the balance
+		# point gravity helps rotate the bike over the rear hub.
 		var incline := asin(clampf(basis.z.dot(surface.normalized()), -1., 1.))
+		var can_lift := not caged() and not digging and touchdown <= 0.
+		var pulling := (
+			can_lift
+			and contacts > fronts
+			and not clutch_pressed
+			and throttle > .29
+			and brake < .18
+			and pitch_input < -.27
+			and (forward_speed > .55 or rear_balance)
+		)
+		if pulling:
+			rear_balance = true
+		elif fronts or not can_lift:
+			rear_balance = false
+		if rear_balance:
+			var rear: Tire = wheels.back()
+			var hub := basis * (rear.anchor + Vector3.UP * rear.compression)
+			var line := basis.x.cross(Vector3.UP).normalized()
+			var lever := -hub.dot(line)
+			var over := 1. - smoothstep(-.09, .13, lever)
+			var pull_back := smoothstep(.26, 1., -pitch_input) * smoothstep(.28, .91, throttle)
+			var rate := (
+				1.65 - 2.52 * pull_back + 1.5 * maxf(brake, drift) + 1.8 * maxf(0., pitch_input)
+			)
+			var response := (rate - local.x) * 9.
+			var torque := moment.dot(basis.x) / inertia.x
+			var rider := clampf(response - torque * .92, -24., 24.)
+			moment += (
+				basis.x * inertia.x * (rider * (1. - over) + over * (maxf(brake, drift) * 9. - 4.))
+			)
+			if fronts == 0 and incline > .224 and rear.force > 0.:
+				stunt = "Wheelie"
+		# Braking nose-down still uses its own short front-axle transfer.
 		var target := 0.
-		if not caged() and not digging and touchdown <= 0. and forward_speed > .55:
-			if (
-				contacts > fronts
-				and not clutch_pressed
-				and throttle > .29
-				and brake < .18
-				and pitch_input < -.27
-			):
-				var effort := smoothstep(.27, .98, -pitch_input) * smoothstep(.3, .87, throttle)
-				target = (.525 if quad else .665) * effort
-			elif fronts and brake > .32 and pitch_input > .26:
-				var effort := smoothstep(.26, .98, pitch_input) * smoothstep(.32, .93, brake)
-				target = -(.425 if quad else .55) * effort * smoothstep(.7, 4.6, forward_speed)
-		if absf(target) > .02 or absf(lift) > .01:
-			lift = move_toward(lift, target, dt * 1.72)
-			var command := clampf((incline - lift) * 54. - local.x * 10.5, -10.5, 10.5)
+		if can_lift and forward_speed > .55 and fronts and brake > .32 and pitch_input > .26:
+			var effort := smoothstep(.26, .98, pitch_input) * smoothstep(.32, .93, brake)
+			target = -(.425 if quad else .55) * effort * smoothstep(.7, 4.6, forward_speed)
+		if absf(target) > .02 or absf(stoppie) > .01:
+			stoppie = move_toward(stoppie, target, dt * 1.72)
+			var command := clampf((incline - stoppie) * 54. - local.x * 10.5, -10.5, 10.5)
 			var correction := command - moment.dot(basis.x) / inertia.x
 			moment += basis.x * inertia.x * clampf(correction, -27., 27.)
-			if fronts == 0 and incline > .224:
-				stunt = "Wheelie"
-			elif fronts == contacts and incline < -.25:
+			if fronts == contacts and incline < -.25:
 				stunt = "Stoppie"
+		air_hold = Vector2.ZERO
+		air_carve = 0.
 	else:
-		lift = 0.
+		stoppie = 0.
+		rear_balance = false
 		side_load = 0.
 		if not flying:
 			jump_origin = p
+			# A turn held through an unplanned crest keeps steering the
+			# landing. A new stick motion in flight requests rotation.
+			if air_assist and absf(bar_input) > .28 and absf(basis.x.y) > .12:
+				air_carve = -signf(bar_input)
 			launch_direction = Vector3(v.x, 0, v.z).normalized()
 			if launch_direction.is_zero_approx():
 				launch_direction = Vector3(basis.z.x, 0, basis.z.z).normalized()
@@ -881,15 +950,9 @@ func step(
 		peak = maxf(peak, p.y - sand.height(p.x, p.z) - com)
 		# Rider input and reaction torque from accelerating or braking the rear axle.
 		var control: float = [1., .82, .545, .94, .512, .464][kind]
-		var neutral := 1. - smoothstep(.06, .61, absf(pitch_input))
-		var aim := clampf(-atan2(v.y, maxf(8., magnitude)) * .55, -.29, .26)
-		var level := clampf(asin(clampf(basis.z.y, -1., 1.)) + aim, -.58, .58)
-		var assist := neutral * (level * 13. - local.x * 4.3)
-		moment += (basis.x * inertia.x * (pitch_input * 7.8 - local.x * 2.32 + assist) * control)
-		# The axle spins up against the chassis. Snubbing it with either
-		# brake pitches the nose down, only until the wheel stops.
+		moment += _air_moment(dt, local, turn, roll, control)
+		# Snubbing the rear axle only pitches down until it stops.
 		moment += basis.x * wheel_reaction * (.44 if air_assist else .88)
-		var twist: float = bar_input * 3.95 - local.y * 2.53
 		if air_assist:
 			# Opt-in game steering changes the trajectory as well as the pose.
 			# The launch frame stays horizontal through flips. Never add lift.
@@ -899,22 +962,6 @@ func step(
 			var lateral := clampf((desired - side_speed) * 1.32, -5.9, 5.9)
 			force += side * mass * lateral * control
 			force += launch_direction * mass * (1.55 * gas - 4.1 * stopping) * control
-			var path := Vector3(v.x, 0, v.z).normalized()
-			var twist_error := clampf(basis.z.cross(path).y, -1., 1.)
-			var air_turn := bar_input * lerpf(4.36, 2.28, smoothstep(12., 32., v.length()))
-			# Holding the slide control in flight lets the rear swing
-			# farther out. Release to bring the nose back in line.
-			air_turn += bar_input * drift * 6.75
-			twist = air_turn + twist_error * 11.7 - local.y * 4.68
-		moment += basis.y * inertia.y * twist * control
-		# Slew to a modest roll rate while held. On release arrest
-		# rotation and right the machine using the shortest bank angle.
-		var bank := atan2(basis.x.y, basis.y.y)
-		var roll_rate := lean_input * 1.76
-		var neutral_roll := 1. - smoothstep(.05, .56, absf(lean_input))
-		roll_rate -= neutral_roll * clampf(bank * 3.65, -1.87, 1.87)
-		var roll_damping := lerpf(control, maxf(.76, control), neutral_roll)
-		moment += basis.z * inertia.z * (roll_rate - local.z) * 6.5 * roll_damping
 	# Keep the incoming momentum for ejection before a bump stop or
 	# normal impulse has absorbed the impact.
 	var incoming := v
@@ -972,6 +1019,58 @@ func step(
 	elif clearance < .34:
 		p.y = ground + .34
 		v.y = maxf(v.y, 0.)
+
+
+# Command angular velocity in the chassis frame. Apply torque, never set
+# the pose. A short bumper tap trims a landing, a hold carries a full roll.
+func _air_moment(dt: float, local: Vector3, turn: float, roll: float, control: float) -> Vector3:
+	if turn * air_carve < .15 or drift > .15 or not air_assist:
+		air_carve = 0.
+	var yaw := 0. if air_carve else turn
+	air_hold.x = air_hold.x + dt if absf(yaw) > .6 and yaw * bar_input < 0. else 0.
+	air_hold.y = air_hold.y + dt if absf(roll) > .6 and roll * lean_input > 0. else 0.
+	var speed := lerpf(.62, 1., smoothstep(.42, .92, control))
+	var yaw_rate := lerpf(2.05, 3.94, smoothstep(.29, .81, air_hold.x))
+	var roll_rate := lerpf(1.72, 4.41, smoothstep(.48, .88, air_hold.y))
+	var rates := Vector3(pitch_input * 4.08, -yaw * yaw_rate, lean_input * roll_rate) * speed
+	var gain := Vector3(5.8, 7.7, 7.1) * sqrt(control)
+	# A pure spin turns about vertical even on a pitched takeoff.
+	# Blending in another axis gives the rider body-relative combinations.
+	var tilt_input := maxf(absf(pitch_input), absf(lean_input))
+	var pure := (1. - smoothstep(.05, .35, tilt_input)) * smoothstep(.3, .8, basis.y.y)
+	var world_yaw := basis.transposed() * Vector3.UP
+	var twist := rates.y
+	rates += (world_yaw - Vector3.UP) * twist * pure
+	var spinning := pure * smoothstep(.10, .72, absf(yaw)) * (1. - drift)
+	gain.z = lerpf(gain.z, gain.y, spinning)
+	var accel := (rates - local) * gain
+	# Avoid horizon corrections during tricks. Near vertical, an inverted
+	# pitch is indistinguishable from a bank in an Euler decomposition.
+	if air_assist:
+		var released := 1. - smoothstep(.02, .28, maxf(tilt_input, absf(yaw)))
+		var upright := smoothstep(.12, .64, basis.y.y)
+		var settle := upright * released
+		var path := Vector3(v.x, 0., v.z).normalized()
+		var align := basis.z.cross(path).y
+		var forward := smoothstep(.03, .65, basis.z.dot(path))
+		var grade := clampf(atan2(v.y, maxf(8., absf(v.dot(basis.z)))) * .55, -.26, .29)
+		var pitch := clampf(asin(clampf(basis.z.y, -1., 1.)) - grade, -.58, .58)
+		var bank := atan2(basis.x.y, basis.y.y)
+		var lean := clampf(bank * 3.65, -1.87, 1.87)
+		var neutral := Vector3(
+			(pitch * 13. - local.x * 6.62) * control,
+			(align * 11.7 * forward - local.y * 4.68) * control,
+			(-lean - local.z) * 6.5 * maxf(.76, control)
+		)
+		if air_carve:
+			neutral.y += bar_input * lerpf(4.36, 2.28, smoothstep(12., 32., v.length())) * control
+		accel = accel.lerp(neutral, settle)
+		# Slide and steer for a bounded whip that can return to the line.
+		var whip := drift * pure * smoothstep(.01, .35, absf(yaw))
+		accel.y = lerpf(accel.y, (-yaw * 2.72 + align * 3.45 - local.y) * gain.y, whip)
+	# Counter the precession of a commanded flat spin. Blended tricks
+	# and uncommanded motion keep the full rigid-body coupling.
+	return basis * (inertia * accel + local.cross(inertia * local) * spinning)
 
 
 # Approximate each frame and its tyres as a longitudinal capsule. Resolve
@@ -1053,8 +1152,14 @@ func _crash(incoming: Vector3, rotation: Vector3):
 	disabled = CRASH_TIME
 	parked = false
 	stunt = ""
-	lift = 0.
+	stoppie = 0.
+	rear_balance = false
+	air_hold = Vector2.ZERO
+	air_carve = 0.
 	impact = 1.
+	spinup = 0.
+	settled_demand = 0.
+	front_hold = 0.
 	bogged = false
 	bog_level = 0.
 	tow_load = 0.

@@ -7,7 +7,7 @@ var initialized := false
 var mode := 0
 var slot := 0
 var rear := false
-var slope := 0.
+var grade := Vector3.ZERO
 var slot_aspect := 1.7778
 var shake := true
 var pull_view := 0.
@@ -16,16 +16,55 @@ var head_lean := 0.
 var partner_offset := Vector3.ZERO
 
 
+# Filter the slope in world space. Orbit and rear view can then sample the
+# incline in their own direction without waiting for a filter to reverse.
+func travel_angle(m, dt: float, facing: Vector3, planar: Vector3) -> float:
+	var speed := planar.length()
+	var path := planar.normalized()
+	var rise: float = m.v.y / maxf(5., speed)
+	var target := path * rise * smoothstep(1., 5., speed)
+	# Blend into the landing face shortly before touchdown. An airborne
+	# rider still climbing a launch should never look down its far side.
+	var weight := 1. if m.grounded else 0.
+	var at: Vector3 = m.p + planar * .075
+	if not m.grounded and m.v.y < 0.:
+		const LEAD := .18
+		at = m.p + m.v * LEAD
+		at.y -= .5 * m.G * LEAD * LEAD
+		var gap: float = at.y - m.com - m.sand.base(at.x, at.z)
+		weight = 1. - smoothstep(-1.2, 1.2, gap)
+	if weight > 0.:
+		var n: Vector3 = m.sand.support(at.x, at.z)
+		var plane := Vector3(-n.x, 0., -n.z) / maxf(.5, n.y)
+		if m.grounded:
+			# Give the actual climb rate more weight as speed rises.
+			plane += path * (rise - plane.dot(path)) * .66 * smoothstep(3., 13., speed)
+		target = target.lerp(plane, weight)
+	target = target.limit_length(.82)
+	if initialized:
+		var filtered := grade.lerp(target, 1. - exp(-dt * 8.))
+		grade = grade.move_toward(filtered, dt * 1.14)
+	else:
+		grade = target
+	var tilt := atan(grade.dot(facing))
+	return maxf(-.25, tilt * .55) if tilt < 0. else tilt
+
+
 func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner = null) -> void:
 	if m.digging and not partner and mode != 2 and orbit.length() < .1:
 		orbit = Vector2(.34, -.26)
 	var dir: Vector3 = m.basis.z
 	var speed: float = m.v.length()
-	var path := Vector3(m.v.x, 0, m.v.z).normalized()
-	if (not m.grounded or m.disabled > 0.) and speed > 5.:
-		dir = path
+	var planar := Vector3(m.v.x, 0., m.v.z)
 	var rail: bool = m.caged()
 	var yaw := atan2(dir.x, dir.z)
+	# The projected nose changes direction at vertical. Steer the camera
+	# with travel through tricks and keep its heading on a vertical hop.
+	if not m.grounded or absf(dir.y) > .86 or m.basis.y.y < .25:
+		if planar.length_squared() > 4.:
+			yaw = atan2(planar.x, planar.z)
+		elif initialized:
+			yaw = heading
 	var down: bool = m.disabled > 0.
 	# Show the second chassis and both ends of the strap at walking speed.
 	# Hand back the regular chase view on launch, orbit input or release.
@@ -54,6 +93,8 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		look_back = false
 	if not initialized:
 		heading = yaw
+		look = 0.
+		elevation = 0.
 	heading = lerp_angle(heading, yaw, 1. - exp(-dt * (5.3 if not m.grounded else 8.6)))
 	look = lerpf(look, -orbit.x * 2.71, 1. - exp(-dt * 8.))
 	elevation = lerpf(elevation, orbit.y * 1.6, 1. - exp(-dt * 7.))
@@ -73,10 +114,15 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 	var desired: Vector3 = m.p
 	if fall != null:
 		desired = desired.lerp(fall.center(), smoothstep(.0, .19, fall.age))
+	# Carry sustained vertical motion through the suspension filter, so
+	# rising fast doesn't leave the camera aim behind the rider.
+	if initialized and not down:
+		focus.y += m.v.y * dt * smoothstep(1., 5., absf(m.v.y))
 	focus = focus.lerp(desired, blend)
 	focus.x = desired.x
 	focus.z = desired.z
 	var split_factor := clampf(1.5 / slot_aspect, 1., 1.34)
+	var tilt := travel_angle(m, dt, facing, planar) * (1. - fall_blend)
 	if helmet:
 		var eye := Vector3(0, .735, .012) if rail else Vector3(0, .952, -.062)
 		if m.kind == m.UTV:
@@ -93,11 +139,12 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 			else 0.
 		)
 		position = m.p + m.basis * (eye + Vector3(head_lean, head_travel, 0.))
+		var nose: float = 0. if not m.grounded and speed > 5. else dir.y
 		var ahead := (
 			facing
 			+ (
 				Vector3.UP
-				* clampf(dir.y * .92 - (.224 if rail else .309) - elevation * .23, -.94, .54)
+				* clampf(nose * .92 - (.224 if rail else .309) - elevation * .23, -.94, .54)
 			)
 		)
 		look_at(position + ahead, Vector3.UP)
@@ -111,15 +158,15 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 			vertical += .58 if m.kind == m.TRUCK else .39
 		back += 1.63 * fall_blend
 		vertical += .78 * fall_blend
-		var forecast: Vector3 = desired + facing * 9.
-		var gradient: float = (
-			(m.sand.base(forecast.x, forecast.z) - m.sand.base(desired.x, desired.z)) / 9.
-		)
-		slope = lerpf(slope, clampf(gradient, -.52, .44), 1. - exp(-dt * 5.))
 		if slot_aspect > 2.4:
-			back *= 1.20
-		var pos := focus - facing * back + Vector3.UP * (vertical - slope * back * .55)
-		var target := focus + Vector3.UP * (.44 + slope * .95) + facing * 1.15
+			back *= 1.28
+		# Rotate the entire boom around the rider. Taking a climb should
+		# pitch the lens up without moving the machine out of frame.
+		var along := facing * cos(tilt) + Vector3.UP * sin(tilt)
+		var up := Vector3.UP * cos(tilt) - facing * sin(tilt)
+		var climb := smoothstep(.0, .25, tilt)
+		var pos := focus - along * back + up * (vertical - .18 * climb)
+		var target := focus + up * (.44 + .11 * climb) + along * 1.15
 		target = target.lerp(focus + Vector3.UP * .15, fall_blend)
 		if pull_view > .001 and not rear and not wide:
 			var mid := focus + partner_offset * .45 + Vector3.UP * .15

@@ -39,5 +39,13 @@ run playground --script tests/playground.gd
 grep 'Playground: .*0 failures' build/playground.log
 run district --script tests/district.gd
 grep 'District: .*0 failures' build/district.log
+run freeride --script tests/freeride.gd
+grep 'Freeride: .*0 failures' build/freeride.log
+run traction --script tests/traction.gd
+grep 'Traction: .*0 failures' build/traction.log
+run roost --script tests/roost.gd
+grep 'Roost: .*0 failures' build/roost.log
+run chase --script tests/chase.gd
+grep 'Chase: .*0 failures' build/chase.log
 run verify --quit-after 360 -- --verify
 grep 'SLIPCREST READY' build/verify.log

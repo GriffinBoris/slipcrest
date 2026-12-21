@@ -36,6 +36,13 @@ void fragment(){
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float soft=smoothstep(0.,.19,VERTEX.z-view.z/view.w);
 	ALBEDO=mix(vec3(.39,.189,.076),vec3(.925,.639,.385),n+.19*seed.z);
+	// A negative phase marks an airborne cluster on the rear tyre arc.
+	// Keep the broken edges and fine grains attached to the moving fan.
+	if(seed.x<0.){
+		float grain=h(floor((p+seed.xy*31.)*(20.+seed.y*10.)));
+		density*=.12+1.52*smoothstep(.33,.95,grain);
+		ALBEDO=mix(vec3(.063,.021,.007),vec3(.52,.29,.125),.61*n+.37*grain);
+	}
 	ALPHA=density*seed.w*soft*smoothstep(.21,1.65,-VERTEX.z);
 }
 void light(){

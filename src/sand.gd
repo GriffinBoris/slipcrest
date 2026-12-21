@@ -231,7 +231,7 @@ func _release(pos: Vector3, width: float, loose: float, stress: float, shear: fl
 	var grade := downhill.length()
 	if grade < .435 - .087 * smoothstep(7., 21., shear):
 		return
-	var pressure := (.75 + .19 * stress + .02 * shear)
+	var pressure := .75 + .19 * stress + .02 * shear
 	var force := grade - .37 + .08 * smoothstep(7., 21., shear)
 	var strength := clampf(force * 4.2 * loose * pressure, .1, 1.)
 	var at := Vector2(pos.x, pos.z)
@@ -514,11 +514,17 @@ static func park_floor(x: float, z: float) -> float:
 	var i := (floori(u) + floori(v) * Parks.SIZE) * 2
 	var j := i + Parks.SIZE * 2
 	var dx := u - floorf(u)
-	return lerpf(
-		lerpf(park_data.decode_u16(i), park_data.decode_u16(i + 2), dx),
-		lerpf(park_data.decode_u16(j), park_data.decode_u16(j + 2), dx),
-		v - floorf(v)
-	) / 128. - 128.
+	return (
+		(
+			lerpf(
+				lerpf(park_data.decode_u16(i), park_data.decode_u16(i + 2), dx),
+				lerpf(park_data.decode_u16(j), park_data.decode_u16(j + 2), dx),
+				v - floorf(v)
+			)
+			/ 128.
+		)
+		- 128.
+	)
 
 
 func _dunes(x: float, z: float) -> float:
@@ -943,7 +949,12 @@ func imprint(
 		return Vector3.ZERO
 	var churn := maxf(scoop, (.12 + .38 * loose) * smoothstep(.63, 4.2, absf(shear)))
 	churn = maxf(churn, maxf(.8 * slide, plunge))
-	var eject := removed * churn * (.41 + .44 * digging)
+	# A driven lug scoops a fraction of the berm into the air. Locked
+	# brakes and sideways skids still build a wedge at the leading edge.
+	var pickup := 0.
+	if omega * shear > 0.:
+		pickup = smoothstep(2.5, 9.5, absf(shear)) * (.45 + .55 * loose) * (1. - .74 * slide)
+	var eject := removed * maxf(churn * (.41 + .44 * digging), pickup * (.65 + .20 * digging))
 	var berm := removed - eject
 	balance = clampf(
 		.5 + .22 * balance / (removed * rad) + .29 * tanh(lateral_slip * .36), .09, .91
@@ -974,10 +985,14 @@ func imprint(
 	var kick := Vector3.ZERO
 	if eject > .00000001:
 		var packet := Parcel.new()
-		var speed := (
-			minf(7.5, .89 + .29 * absf(shear) + .68 * slide) * grains.randf_range(.74, 1.23)
-		)
+		var release := grains.randf()
+		var speed := minf(7.5, .89 + .29 * absf(shear) + .68 * slide) * lerpf(.74, 1.23, release)
 		speed = lerpf(speed, minf(5.8, .72 + .105 * absf(shear)), digging)
+		# A dense core falls back near the cut. A smaller share leaves
+		# nearer tread speed and carries loose sand over the low bank.
+		var tip := minf(9.8, .93 + .48 * absf(shear))
+		var crest := smoothstep(.63 * digging, 1., release)
+		speed = lerpf(speed, tip * lerpf(.64 - .31 * digging, 1.24, crest), pickup)
 		var side := grains.randf_range(-.182, .182) * speed + clampf(lateral_slip * .61, -4.2, 4.2)
 		var velocity := Vector2(forward.y, -forward.x) * side - forward * speed * signf(shear)
 		# Deeper pits engage more of the rising back of the wheel.

@@ -1104,8 +1104,15 @@ func advance(dt: float, inputs: Array):
 			elif rumble_delay[i] <= 0. and m.grounded and m.sand_work > .12:
 				var load := minf(1., m.sand_work)
 				var pulse := minf(1., m.surface_pulse + m.side_load)
-				Input.start_joy_vibration(slot, .19 * load, .08 * load + .26 * pulse, .068)
-				rumble_delay[i] = .112 - pulse * .041
+				# A short high-frequency buzz follows loaded rear slip, fading
+				# as the tread hooks up. Keep airborne revs silent in the pad.
+				var wheel: Machine.Tire = m.wheels.back()
+				var spin := smoothstep(4.5, 14., wheel.slip) * smoothstep(.2, .83, m.throttle)
+				spin *= smoothstep(0., m.mass * Machine.G * .32, wheel.force)
+				Input.start_joy_vibration(
+					slot, .19 * load, .08 * load + .26 * pulse + .23 * spin, .068
+				)
+				rumble_delay[i] = .112 - maxf(pulse, spin) * .041
 		if not training:
 			mileage += m.v.length() * dt
 			best_run = maxf(best_run, m.max_speed)

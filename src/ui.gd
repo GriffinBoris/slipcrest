@@ -414,10 +414,10 @@ func help(s: Vector2):
 	var lines := [
 		["INPUT", "GAMEPAD", "KEYBOARD 1", "KEYBOARD 2"],
 		["Throttle  /  Brake + reverse", "RT  /  LT", "W  /  S", "↑  /  ↓"],
-		["Steer  /  Air steer", "Left stick   ‹   ›", "A  /  D", "←  /  →"],
+		["Steer  /  Air yaw", "Left stick   ‹   ›", "A  /  D", "←  /  →"],
 		["Nose up  /  Nose down", "Left stick down  /  up", "Q  /  E", "I  /  K"],
 		["Lean  /  Air roll", "LB  /  RB", "Z  /  X", "J  /  L"],
-		["Rear brake  /  Slide", "A", "Shift", "P"],
+		["Rear brake  /  Whip", "A", "Shift", "P"],
 		["Camera  /  Look back", "X  /  B", "C  /  V", "N  /  B"],
 		["Recover", "Y", "R", "O"],
 		["Attach  /  Release tow strap", "Click left stick", "T", "U"],
@@ -444,8 +444,14 @@ func help(s: Vector2):
 	)
 	txt(
 		Vector2(x, y + 659),
-		"Dig with both triggers from rest. Pull back while accelerating for a wheelie. Push forward while braking for a stoppie.",
+		"Pull back under power to lift. Ease off or tap the rear brake before you tip over. Brake and lean forward for a stoppie.",
 		23,
+		DIM
+	)
+	txt(
+		Vector2(x, y + 693),
+		"Hold both triggers for a burnout. In the air, hold a bumper to roll or steer to spin. Center the stick before landing.",
+		22,
 		DIM
 	)
 	txt(Vector2(x, y + 731), "ESC / B    BACK           F11    FULLSCREEN", 25, PAPER, DISPLAY)
@@ -541,6 +547,9 @@ func dashboard(i: int, size: Vector2):
 			DISPLAY,
 			1
 		)
+	elif m.front_hold > .44 and m.wheels.back().contact and m.wheels.back().slip > 4.:
+		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
+		txt(Vector2(width * .5, 110), "BURNOUT", 35, YELLOW, DISPLAY, 1)
 	elif m.air > .22:
 		slash(width * .5 - 110, 71, 220, 53, Color("121b23d9"))
 		txt(Vector2(width * .5, 110), "AIR   %.2f S" % m.air, 36, PAPER, DISPLAY, 1)
