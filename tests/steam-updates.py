@@ -31,8 +31,12 @@ root = build.parent.parent
 current = root / "current"
 if "--verify" in sys.argv:
     (home / "tested").touch()
-    print("ERROR: probe failed" if case == "probe" else "SLIPCREST READY")
+    if case == "probe" or "gameoverlayrenderer.so" in os.environ.get("LD_PRELOAD", ""):
+        print("ERROR: probe failed")
+    print("SLIPCREST READY")
     sys.exit()
+if case == "success":
+    assert "gameoverlayrenderer.so" in os.environ["LD_PRELOAD"]
 work = Path(os.environ["SLIPCREST_UPDATE_DIR"])
 def active():
     return (current / "VERSION").read_text().strip()
@@ -136,6 +140,8 @@ class LauncherTest(unittest.TestCase):
                 format=1, version=number, notes=["Sample"], bytes=archive.stat().st_size,
                 sha256="0"*64 if case == "digest" else digest)))
             env = dict(os.environ, HOME=str(home), CASE=case, PATH=f"{home}:" + os.environ["PATH"])
+            if case == "success":
+                env["LD_PRELOAD"] = "/steamrt64/gameoverlayrenderer.so:/steamrt32/gameoverlayrenderer.so"
             child = subprocess.run([sys.executable, "-I", str(current / "steam/launcher.py")],
                                    cwd=root, env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(child.returncode, 0, child.stderr)
@@ -152,6 +158,12 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual((home / ".steam/steam/userdata/456/config/grid/123p.png").read_text(), NEW)
             else:
                 self.assertEqual(current.resolve(), old)
+
+    def test_probe_preserves_other_preloads(self):
+        probe_environment = runpy.run_path(str(LAUNCHER))["probe_environment"]
+        with mock.patch.dict(os.environ, LD_PRELOAD="a.so /steamrt32/gameoverlayrenderer.so:b.so"):
+            self.assertEqual(probe_environment()["LD_PRELOAD"], "a.so:b.so")
+            self.assertIn("gameoverlayrenderer.so", os.environ["LD_PRELOAD"])
 
     def test_worker_exit_race(self):
         stop = runpy.run_path(str(LAUNCHER))["stop"]

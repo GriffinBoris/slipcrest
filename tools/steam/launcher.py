@@ -121,6 +121,18 @@ def extract(archive, stage, number):
     compile((stage / "steam/launcher.py").read_bytes(), "launcher.py", "exec")
 
 
+def probe_environment():
+    # Steam injects both overlay architectures. The loader reports the
+    # 32-bit overlay as an ERROR even on a healthy 64-bit build. Only the
+    # headless probe should run without the overlay.
+    env = os.environ.copy()
+    preloads = re.split(r"[:\s]+", env.pop("LD_PRELOAD", ""))
+    keep = [lib for lib in preloads if lib and Path(lib).name != "gameoverlayrenderer.so"]
+    if keep:
+        env["LD_PRELOAD"] = ":".join(keep)
+    return env
+
+
 def download(work, installed):
     info = metadata(json.loads((work / "release.json").read_bytes()))
     number = info["version"]
@@ -144,7 +156,8 @@ def download(work, installed):
     archive.unlink()
     with (work / "verify.log").open("wb") as log:
         subprocess.run([str(stage / GAME), "--headless", "--quit-after", "360", "--", "--verify"],
-                       cwd=stage, stdout=log, stderr=subprocess.STDOUT, timeout=120, check=True)
+                       cwd=stage, env=probe_environment(), stdout=log, stderr=subprocess.STDOUT,
+                       timeout=120, check=True)
     log = (work / "verify.log").read_bytes()
     if b"SLIPCREST READY" not in log or b"ERROR:" in log:
         raise ValueError("Self-test failed")
