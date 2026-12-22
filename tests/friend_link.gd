@@ -38,8 +38,12 @@ func run():
 	var bad_pin := "%06d" % ((int(a.invite.right(6)) + 1) % 1000000)
 	expect(bad_guest.join(a.invite.left(10) + bad_pin, truck), "incorrect PIN presented")
 	bad_guest.poll()
-	await create_timer(.05).timeout
-	a.poll()
+	# A headless frame timer can expire before the OS delivers the datagram.
+	# Poll only the receiver so this still validates exactly one attempt.
+	var deadline := Time.get_ticks_msec() + 1000
+	while a.phase == "hosting" and a.attempts == 0 and Time.get_ticks_msec() < deadline:
+		a.poll()
+		await process_frame
 	expect(a.phase == "hosting" and a.attempts == 1, "incorrect PIN ignored")
 	bad_guest.stop()
 	expect(b.join(a.invite, truck), "guest connects")

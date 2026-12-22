@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import re
 import subprocess
+from threading import Lock
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -74,13 +75,21 @@ def run(name, args, marker=None):
     return output
 
 
+# Both real LAN suites bind the game's fixed UDP port on loopback.
+LAN_PORT = Lock()
+
+
 def suite(case):
     name, script, title = case
     marker = rf"^{re.escape(title)}: [0-9]+ checks, 0 failures"
     args = ["--script", script]
     if name == "audio":
         args.insert(0, "--verbose")
-    output = run(name, args, marker)
+    if name in {"friend_ride", "friend_link"}:
+        with LAN_PORT:
+            output = run(name, args, marker)
+    else:
+        output = run(name, args, marker)
     if name == "checks":
         return output.strip()
     return next(line for line in output.splitlines() if line.startswith(title + ":"))
