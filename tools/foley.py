@@ -78,3 +78,22 @@ write("breach", call + .33*np.roll(call, 6100) + band(t, 76, 32)*env(t,.013,.26)
 t = clock(2.35)
 write("collapse", (1.9 * band(t, 61, 29) + .55 * band(t, 163, 85)) * env(t,.016,.34) +
       (.51 * band(t, 520, 450) + .16 * flecks(t, 3500, 260)) * env(t,.11,.58))
+
+# Staggered wing beats. A few upward-slurred contact calls carry above
+# the engine as the flock clears the ground.
+t = clock(1.86)
+flurry = np.zeros(len(t))
+for bird in range(7):
+    start = rng.uniform(.015, .37)
+    for beat in range(6):
+        j = int(start * RATE)
+        x = t[:min(6200, len(t)-j)]
+        wing = band(x, 395., 260.) + .65 * band(x, 2050., 1280.)
+        flurry[j:j+len(x)] += wing * (.54-.058*beat) * env(x, .011, .039)
+        start += rng.uniform(.148, .22)
+for start, base in [(.23, 2110), (.44, 2570), (.91, 2140), (1.18, 2640)]:
+    j = int(start * RATE)
+    x = t[:9900]
+    call = sweep(x, base + 540 * np.sin(21*x) + 35*sweep(x, 31))
+    flurry[j:j+len(x)] += .27 * call * env(x, .037, .056)
+write("wings", flurry)

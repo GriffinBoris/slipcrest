@@ -35,6 +35,14 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Living desert in 0.23.0
+
+Choose **Free ride → Launch Valley**. When you see the windmill, bear right toward the sandstone arch. Watch the oryx raise their heads, listen for a flock taking off and drive between the pillars. A place name appears beneath the drop zone as you approach. Try **Pause → Replay / Photo** to follow the birds from another angle.
+
+- Explore all thirteen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
+- **Garage → Dune seed** changes the landscape. Return to the same seed to find the same named places. Ride with the same game version online so the whole room gets matching landmarks. Each machine animates animals locally in response to nearby riders.
+- Arch pillars and big rock spires can deflect a vehicle. Wildlife, small rocks, vegetation and camp props are passable. The new scenery is exclusive to Free ride. Timed courses, Freestyle and rescue keep their existing routes.
+
 ## Sandworm hunts in 0.22.0
 
 **Garage → Sandworms** turns on the hunt for free ride. You can also change **Pause → Sandworms** during a ride. Hold **View** on a controller or **H** on keyboard for about one second to switch during a ride. A tap still toggles the HUD. The shortcut follows your HUD binding. Turning it off cancels an incoming attack. Worms are off by default.

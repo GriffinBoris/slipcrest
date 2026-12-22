@@ -1,0 +1,143 @@
+extends SceneTree
+const Atlas = preload("res://src/desert_map.gd")
+const Life = preload("res://src/living_desert.gd")
+const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/sand.gd")
+const Drops = preload("res://src/drops.gd")
+const KEY := Vector2i(0,-1000000)
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(ok: bool, detail: String):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ",detail)
+
+
+func streaming(sand, wild):
+	var a := Atlas.new()
+	var b := Atlas.new()
+	a.reset(sand,wild)
+	b.reset(sand,wild)
+	var negative := Vector2(-1928.,-3989.)
+	a.refresh(sand,[Vector2.ZERO,negative])
+	b.refresh(sand,[negative,Vector2.ZERO])
+	var equal := a.active.size() == b.active.size()
+	for key in a.active:
+		var left = a.active[key]
+		var right = b.active.get(key)
+		equal = equal and right!=null and left.title==right.title and left.landmarks==right.landmarks and left.rocks==right.rocks
+	expect(equal and a.active.size()>21,"independent of viewport order, negative cells")
+	expect(not a.refresh(sand,[Vector2.ONE,negative]),"stationary stream reused")
+	var props: Array = a.active[KEY].landmarks
+	var styles := {}
+	var safe := true
+	var maximum := 0
+	for i in 60:
+		a.refresh(sand,[Vector2(i*300.-7300.,(i%7)*642.-4369.),negative])
+		maximum = maxi(maximum,a.active.size())
+		for k in a.active:
+			var site = a.active[k]
+			styles[site.style] = true
+			if k.y != -1000000:
+				for item in site.landmarks:
+					var pt: Vector3 = item[1].origin
+					safe = safe and not a.protected(Vector2(pt.x,pt.z))
+	expect(safe,"ordinary scenery stays out of launch lanes")
+	expect(maximum<106 and not a.active.has(KEY),"bounded after repeated teleports")
+	expect(styles.size()==6,"all habitats sampled")
+	a.refresh(sand,[Vector2.ZERO])
+	expect(a.active[KEY].landmarks==props,"same geometry after eviction")
+	for i in a.anchors.size():
+		a.refresh(sand,[a.anchors[i]])
+		var site = a.active[Vector2i(i,-1000000)]
+		expect(site.wildlife and site.landmarks.size()>0,"landmarks for drop %d"%i)
+	var other := Sand.new(711)
+	a.reset(other,Drops.scout(other))
+	a.refresh(other,[Vector2.ZERO])
+	expect(a.active[KEY].landmarks!=props,"new seed changes placement")
+
+
+func rocks(sand, wild):
+	var atlas := Atlas.new()
+	atlas.reset(sand,wild)
+	atlas.refresh(sand,[Vector2.ZERO])
+	var arch: Transform3D = atlas.active[KEY].landmarks[0][1]
+	var frame := arch.basis.orthonormalized()
+	for i in 6:
+		var m := Machine.new(sand,i)
+		m.basis = frame
+		var clear := true
+		for k in range(-15,16):
+			var point := arch*Vector3(0.,1.,k)
+			m.p = point
+			atlas.contact(m)
+			clear = clear and m.p==point
+		expect(clear,"opening clear for vehicle %d"%i)
+		m.p = arch*Vector3(-14.,1.,-6.3)
+		m.v = frame.z*22.+frame.x*5.
+		atlas.contact(m)
+		expect(m.v.dot(frame.z)<1. and m.v.dot(frame.x)>3. and m.impact>.5,"pillar deflection %d"%i)
+		var above := arch*Vector3(14.,25.,1.)
+		m.p = above
+		atlas.contact(m)
+		expect(m.p==above,"air above pillars clear")
+
+
+func animation(sand, wild):
+	var view := Life.new()
+	root.add_child(view)
+	var m := Machine.new(sand,0)
+	m.spawn(Vector2.ZERO)
+	var eyes := [Vector2.ZERO]
+	view.step(sand,wild,eyes,[m])
+	var original: Array = view.last_frame
+	var group = view.groups[KEY]
+	expect(group.alarm < 0. and view.moving.oryx.size()>=3,"quiet start")
+	expect(view.moving.shin.size()==4*view.moving.oryx.size(),"four articulated legs")
+	expect(view.moving.wing.size()==2*view.moving.bird.size(),"two animated wings")
+	var peer := Machine.new(sand,2)
+	peer.spawn(group.home+Vector2(1.,2.))
+	peer.v = Vector3.BACK*12.
+	view.step(sand,wild,eyes,[m,peer])
+	expect(group.alarm==sand.clock,"nearby peer startles the animals")
+	var tail := 0
+	var finite := true
+	for i in 60:
+		sand.clock = i*.42
+		sand.sample_air()
+		view.step(sand,wild,eyes,[m])
+		for poses in view.moving.values():
+			for pose in poses:
+				finite = finite and pose.is_finite() and absf(pose.basis.determinant())>.00001
+		if i==7:
+			expect(view.moving.oryx[0].origin.distance_to(original[0].oryx[0].origin)>10.,"herd runs")
+			expect(view.moving.bird[0].origin.y>original[0].bird[0].origin.y+2.,"flock takes flight")
+		tail = maxi(tail,view.last_frame[1].centers.size())
+	expect(finite and tail>0 and tail<=Life.PUFFS*Life.WHIRLS,"bounded, finite animation")
+	expect(view.moving.oryx[0].origin.distance_to(original[0].oryx[0].origin)<1.,"grazing resumes")
+	expect(not sand.tiles and not sand.edits,"no new track data")
+	expect(view.nearby(original[0].oryx[0].origin)=="","no badge at drop")
+	expect(view.nearby(view.chart.active[KEY].landmarks[0][1].origin)!="","discovery label")
+	sand.storm = true
+	view.step(sand,wild,eyes,[m])
+	expect(not (view.moving.has("balloon0") or view.moving.has("balloon1") or view.moving.has("balloon2")),"grounded in storms")
+	view.clear()
+	expect(view.groups.is_empty() and view.last_frame.is_empty() and not view.wings.playing,"clear")
+	view.free()
+
+
+func run():
+	var sand := Sand.new(0)
+	var wild := Drops.scout(sand)
+	streaming(sand,wild)
+	rocks(sand,wild)
+	animation(sand,wild)
+	print("Living desert: %d checks, %d failures"%[checks,failures])
+	quit(1 if failures else 0)

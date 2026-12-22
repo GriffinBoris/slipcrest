@@ -529,6 +529,10 @@ func dashboard(i: int, size: Vector2):
 	elif game.event.kind:
 		badge = game.Events.NAMES[game.event.kind].to_upper()
 	txt(Vector2(width - 33, 54), badge, 24, PAPER, DISPLAY, 2, 3)
+	if game.life:
+		var nearby: String = game.life.nearby(m.p)
+		if nearby:
+			txt(Vector2(width - 33, 82), nearby.to_upper(), 19, PAPER, DISPLAY, 2, 2)
 	var x := width - 78
 	txt(Vector2(x, h - 51), "%03d" % roundi(m.speed() * MPH), 88, PAPER, DISPLAY, 2, 5)
 	txt(Vector2(width - 74, h - 52), "MPH", 20, PAPER, DISPLAY, 0, 3)

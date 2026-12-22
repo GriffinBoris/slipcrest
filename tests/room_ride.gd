@@ -90,6 +90,13 @@ func run():
 	await until(func(): return b.session.peers.size() == 1 and b.sand.strokes.size() > 0)
 	for i in 4:
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+	var same := 0
+	for key in a.landscape.active:
+		var here = a.landscape.active[key]
+		var there = b.landscape.active.get(key)
+		if there and here.landmarks==there.landmarks and here.rocks==there.rocks and here.title==there.title:
+			same += 1
+	expect(same>8 and same==a.landscape.active.size(), "room shares landmarks and rock boundaries")
 	expect(b.sand.shifted > 0., "other rider's contacts affect local sand")
 	b.pause_ride()
 	b.press(-2, "down")

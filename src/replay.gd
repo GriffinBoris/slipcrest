@@ -91,7 +91,8 @@ func record(game):
 	var time: float = game.sand.clock
 	if frames and time - frames.back()[0] < 1. / RATE - .0001:
 		return
-	frames.append([time, snapshot(), spray_snapshot(game), game.hunt.snapshot() if game.get("hunt") else []])
+	frames.append([time, snapshot(), spray_snapshot(game), game.hunt.snapshot() if game.get("hunt") else [],
+		game.life.last_frame if game.get("life") else []])
 	while frames.size() > 1 and time - frames[0][0] > WINDOW:
 		frames.pop_front()
 
@@ -138,6 +139,8 @@ func close(game):
 			cam.fov = original[i][1]
 			cam.cull_mask = original[i][2]
 		game.hunt.show(game,game.hunt.snapshot())
+		if game.life:
+			game.life.display(game.life.last_frame)
 		display_spray(game, live_spray)
 		live_spray.clear()
 		spray_frame = -1
@@ -224,6 +227,8 @@ func update(game, dt: float):
 	var sample := a if blend < .5 else b
 	if sample != spray_frame:
 		game.hunt.show(game,frames[sample][3])
+		if game.life:
+			game.life.display(frames[sample][4])
 		display_spray(game, frames[sample][2])
 		spray_frame = sample
 	var body: Node3D = nodes[index[focus]]

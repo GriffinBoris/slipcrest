@@ -129,6 +129,8 @@ var panels := []
 var riders := []
 var fields := []
 var outposts: Node3D
+var life
+var landscape := preload("res://src/desert_map.gd").new()
 var cameras := []
 var look_inputs := []
 var plumes := []
@@ -224,6 +226,8 @@ func _ready():
 		outposts = preload("res://src/outposts.gd").new()
 		desert.add_child(outposts)
 		outposts.sync(sand)
+		life = preload("res://src/living_desert.gd").new()
+		desert.add_child(life)
 	desert.add_child(tow)
 	desert.add_child(rescue)
 	desert.add_child(event)
@@ -367,6 +371,9 @@ func resize():
 func clear():
 	hud_owner = Keys.NONE
 	hunt.clear()
+	landscape = preload("res://src/desert_map.gd").new()
+	if life:
+		life.clear()
 	replay.reset()
 	event.stop()
 	bay.visible = false
@@ -741,6 +748,8 @@ func pause_ride():
 		replay.close(self)
 	stop_rumble()
 	hunt.freeze(true)
+	if life:
+		life.wings.stream_paused = true
 	if session is GroupRide:
 		session.freeze_motors(true)
 	mode = Mode.PAUSE
@@ -757,6 +766,8 @@ func resume():
 		return
 	mode = Mode.RIDE
 	hunt.freeze(false)
+	if life:
+		life.wings.stream_paused = false
 	if session is GroupRide:
 		session.freeze_motors(false)
 	for engine in motors:
@@ -1320,10 +1331,14 @@ func advance(dt: float, inputs: Array):
 	if group:
 		session.step_peers(self, dt)
 	var pair := session.pair(self) if session.playing and not group else riders
+	var free := not training and event.kind == Events.FREE
+	if free:
+		landscape.follow(sand,wild,pair)
 	if session.playing and not session.link.hosting:
 		session.controls = inputs[0]
 		if inputs[0].size() >= 8:
 			look_inputs[0] = [inputs[0][6], inputs[0][7]]
+		session.prediction.landscape = landscape if free else null
 		session.prediction.step(pair, inputs[0], air_assist, session.last_pose > 0)
 		_rumble(0, riders[0], session.last_impact, dt)
 		session.last_impact = riders[0].impact
@@ -1345,7 +1360,9 @@ func advance(dt: float, inputs: Array):
 		m.clutch_pressed = a.size() >= 9 and a[8] and m.manual
 		var previous_impact := m.impact
 		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
-		if (compact or group) and event.kind == Events.FREE and not training and (group or not session.playing):
+		if free:
+			landscape.contact(m)
+		if free and (compact or group) and (group or not session.playing):
 			boundary(m)
 		if i >= active:
 			continue
@@ -1424,6 +1441,8 @@ func update_scene(dt: float):
 		tow.sync(session.pair(self) if session.playing else riders)
 	slough.sync(sand, riders, dt)
 	hunt.render(self)
+	if life and not training and event.kind == Events.FREE:
+		life.sync(self)
 	for i in active:
 		var m: Machine = riders[i]
 		rigs[i].sync()

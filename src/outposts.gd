@@ -34,7 +34,7 @@ func _ready():
 		var count := 11 if index == 3 else 4
 		for j in count:
 			var angle := j * 2.39996
-			var p := origin + Vector2(-25., 38.) + Vector2.from_angle(angle) * sqrt(j) * 5.2
+			var p := origin + Vector2(-43. if index == 0 else -25., 38.) + Vector2.from_angle(angle) * sqrt(j) * 5.2
 			_palm(p, rng.randf_range(4.3, 9.4), rng)
 
 

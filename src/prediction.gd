@@ -17,6 +17,7 @@ var acceleration := Vector3.ZERO
 var shift := [Vector3.ZERO, Vector3.ZERO]
 var rotation := [Quaternion.IDENTITY, Quaternion.IDENTITY]
 var stored := []
+var landscape
 
 
 func reset_body():
@@ -92,6 +93,8 @@ func _drive(m: Machine, sample: PackedByteArray):
 	m.predicting = true
 	m.step(DT, a[0], a[1], a[2], a[3], a[4], a[5])
 	m.predicting = false
+	if landscape:
+		landscape.contact(m)
 	for j in jets.size():
 		if m.wheels[j].contact:
 			m.wheels[j].roost = jets[j]

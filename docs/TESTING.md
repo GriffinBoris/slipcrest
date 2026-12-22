@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 47 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 48 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.22.0
+## Reference checks for v0.23.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -12,6 +12,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/sand_lab.gd` | 36 | Seeded terrain, tread shapes and displaced volume, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/power_turn.gd` | 58 | Partial versus full throttle on six machines, steering at speed, lifting to recover, Freestyle scoring, outside banks in both directions, settling and sand volume |
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
+| `tests/living.gd` | 51 | Seeded placement, both viewport orders, eviction, all drops, pillar and arch clearance for six vehicles, wildlife, storms and cleanup |
 | `tests/hunt.gd` | 63 | Six hits and escapes, recovery, attack timing, packet validation, split-screen toggles, vibration curves, cue routing and cleanup |
 | `tests/audio.gd` | 136 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
@@ -80,7 +81,7 @@ On seed zero, drive straight on Salt Flats with all-terrain tires and automatic 
 
 On a level deforming lane, a 75 mph entry followed by 1.7 seconds of full steering and throttle changed the velocity direction by 39.1° across the six vehicles, up from 25.8°. With the rear brake, mean peak sideslip at half and full stick was about 20° and 31°. The sand tests prescribe wheel loads on a soft bed. At 49 mph with 17.9 mph of lateral slip and the same tread overspeed, the mean settled cut changed from 5.2 to 8.5 inches and moved 2.4 times the volume per unit distance.
 
-Start the GriffLab game relay on localhost port 18765 and run `tools/godot --headless --max-fps 120 -s tests/room_ride.gd` to exercise real room creation, browser selection, ten game instances, a full-room rejection, creator departure during a tow, a paused selection and a replacement. The optional `-- --internet` argument uses an unlisted production ride. This uses twelve connections during the run, so respect the relay opening limit.
+Start the GriffLab game relay on localhost port 18765 and run `tools/godot --headless --max-fps 120 -s tests/room_ride.gd` to exercise real room creation, browser selection, ten game instances, matching landmarks and rock boundaries, a full-room rejection, creator departure during a tow, a paused selection and a replacement. The optional `-- --internet` argument uses an unlisted production ride. This uses twelve connections during the run, so respect the relay opening limit.
 
 To exercise the private pair service on one machine, run `tools/godot --headless -s tests/friend_ride.gd -- --internet`. This opt-in test opens a real invitation and compares the match number before accepting. Routine CI needs no relay.
 
@@ -135,6 +136,8 @@ After importing the project, run `tools/listen` with graphics, FFmpeg, Python 3 
 The test checks for generator underruns, silent gaps, clipping, a working mute and separate stereo channels. It measures the normalized autocorrelation of the first difference of each channel at delays between 0.65 seconds and four seconds, with enough overlapping audio for comparison. A value near one indicates the same recording playing again. This check can catch repeated background detail even in a steady engine note. Listen as well to judge the timbre and transitions.
 
 ## Sandworm preview
+
+Run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/valley.avi" -s tests/desert_preview.gd` on a graphics device to ride through the opening at Launch Valley, startle a flock and scrub the recorded animation. Append `-- --split --sunset` for the paired ride. The check uses demo mode. Inspect the turn, legs, wingbeats, moving shadows, gaps between pillars and the return from replay.
 
 Run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/breach.avi" -s tests/breach.gd -- --escape` with a graphics device for a normal-speed escape. Substitute `--split` for paired attacks or omit the arguments after the script path for a single hit. Check the moving sand, the orange warning, jaw opening and closure, the crest of the arc and falling material. Seven checks cover contact, playback and removing the encounter during a ride. The optional room test also checks remote warnings, strike locations and live cancellation.
 
