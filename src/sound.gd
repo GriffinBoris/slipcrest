@@ -8,9 +8,12 @@ const SOURCES = [
 	preload("res://assets/audio/scrub.wav"),
 	preload("res://assets/audio/land.wav")
 ]
+const LIGHT_IDLE = preload("res://assets/audio/light_idle.wav")
+const HEAVY_IDLE = preload("res://assets/audio/heavy_idle.wav")
+const IDLES := [LIGHT_IDLE, SOURCES[0], HEAVY_IDLE, LIGHT_IDLE, SOURCES[0], HEAVY_IDLE]
 const EXHAUST := [
 	preload("res://assets/audio/single.wav"),
-	preload("res://assets/audio/single.wav"),
+	preload("res://assets/audio/quad.wav"),
 	preload("res://assets/audio/flatfour.wav"),
 	preload("res://assets/audio/twin.wav"),
 	preload("res://assets/audio/triple.wav"),
@@ -24,6 +27,10 @@ const CUES = [
 	preload("res://assets/audio/bypass.wav"), preload("res://assets/audio/scatter.wav"),
 	preload("res://assets/audio/bark.wav")
 ]
+const TRUCK_SURGES := [
+	preload("res://assets/audio/surge_a.wav"), preload("res://assets/audio/surge_b.wav")
+]
+var next_surge := 0
 var cues: Array[AudioStreamPlayer] = []
 var last_gear := 0
 var manifold := 0.
@@ -33,13 +40,14 @@ var takeup := 0.
 var previous_boost := 0.
 var doppler := 1.
 var lane := 0
-var pressure_wave := 0.
+var effort := 0.
+var cut_time := 0.
 var last_land := 0.
 var frozen := false
 const IDLE_PERIOD := 2304
 const MID_PERIOD := 1378
 const HIGH_PERIOD := 700
-const EXHAUST_PERIOD := [1960, 1960, 980, 490, 980, 980]
+const EXHAUST_PERIOD := [1960, 1960, 1960, 980, 1960, 1960]
 var players: Array[AudioStreamPlayer] = []
 var voices: Array[Voice] = []
 var rng := RandomNumberGenerator.new()
@@ -58,8 +66,9 @@ func setup(kind: int, side: int):
 	quad = kind != 0
 	exhaust = clampi(exhaust, 0, 2)
 	var sources := SOURCES + [EXHAUST[kind], SOIL]
-	# Cycle lengths match tools/sound.py and tools/exhaust.py. An exhaust group is two
-	# single-cylinder firings or one complete multi-cylinder pattern.
+	sources[0] = IDLES[kind]
+	# The reference rates in tools/exhaust.py align passages without locking
+	# every pressure peak to an identical phase.
 	var periods := [IDLE_PERIOD, MID_PERIOD, HIGH_PERIOD, 0, 0, 0, EXHAUST_PERIOD[kind], 0]
 	rng.randomize()
 	for i in sources.size():
@@ -104,7 +113,7 @@ static func buses() -> void:
 	# Decode once during loading so joining a second rider and changing
 	# vehicles cannot stall the running generator on its first audio block.
 	if DisplayServer.get_name() != "headless":
-		for wav in SOURCES + EXHAUST + [SOIL]:
+		for wav in SOURCES + [LIGHT_IDLE, HEAVY_IDLE] + EXHAUST + [SOIL]:
 			if wav != SOURCES[LAND]:
 				Voice.prepare(wav)
 		for wav in EXHAUST:
@@ -176,22 +185,29 @@ func accents(m, dt: float, on: bool, pitch: float):
 			play_cue(SHIFT,.22 + .19 * previous_load,rate)
 			takeup = .12
 		if gas - previous_load > .31 and not throttle_latch:
-			play_cue(INTAKE,.25 + .33 * gas,rate * (.79 + .32 * smoothstep(1700.,7000.,m.rpm)))
+			if m.kind == m.TRUCK and m.rpm < 4200.:
+				cues[INTAKE].stream = TRUCK_SURGES[next_surge]
+				next_surge = 1 - next_surge
+				play_cue(INTAKE, .48 * gas, .94 + .18 * smoothstep(1400.,4200.,m.rpm))
+			else:
+				if cues[INTAKE].stream != CUES[INTAKE]:
+					cues[INTAKE].stream = CUES[INTAKE]
+				play_cue(INTAKE,.11 + .11 * gas,rate * (.79 + .32 * smoothstep(1700.,7000.,m.rpm)))
 			throttle_latch = true
 		if throttle_latch and gas < .23:
 			if m.rpm > 3600. and previous_load > .25:
 				if m.kind == m.UTV and previous_boost > .19:
-					play_cue(VALVE,.58,rate)
+					play_cue(VALVE,.29,rate)
 				else:
-					play_cue(POP,[.28,.43,.31][exhaust],rate)
+					play_cue(POP,[.17,.28,.21][exhaust],rate)
 			throttle_latch = false
 		if gas > .72:
 			throttle_latch = true
 		if m.grounded and scatter_time <= 0.:
 			var edge := clampf(.4*m.surface_pulse + .55*m.side_load + .35*m.sand_work,0.,1.)
 			if edge > .23 and (m.v.length() > 4. or m.wheels.back().slip > 7.):
-				play_cue(STONES,rng.randf_range(.19,.35)*edge,rng.randf_range(.66,1.17))
-				scatter_time = rng.randf_range(.31,.96) * (1.14 - .48 * edge)
+				play_cue(STONES,rng.randf_range(.065,.16)*edge,rng.randf_range(.51,1.25))
+				scatter_time = rng.randf_range(.49,1.42) * (1.14 - .39 * edge)
 	last_gear = m.gear
 	previous_boost = maxf(m.boost,previous_boost - dt * 1.4)
 
@@ -218,27 +234,35 @@ func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 	var rev := smoothstep(1650., 3820., rpm)
 	var high := smoothstep(4190., 6480., rpm)
 	var load := .53 if m.clutch_pressed else (1. if m.grounded else .71)
-	var power: float = (manifold * .61 + .32) * load
-	power *= 1. - .27 * smoothstep(.0,.095,takeup)
-	# Independent slow intake pulsation under load keeps long pulls alive.
-	pressure_wave = fposmod(pressure_wave + dt * (6.4 + rpm*.0016 + drift*1.1),TAU)
-	power *= 1. + .046 * sin(pressure_wave) * manifold
+	# Axle torque changes with wheelspin and grade even at constant throttle.
+	# Smooth the impulses so contact jitter doesn't become audio crackle.
+	var capacity: float = m.mass * m.pull * m.wheels.back().radius
+	var torque := clampf(absf(m.shaft_torque) / maxf(1., capacity), 0., 1.)
+	effort = lerpf(effort, torque if m.grounded else 0., 1. - exp(-dt * 12.))
+	var power: float = (.23 + manifold * (.64 + .17 * effort)) * load
+	power *= 1. - .25 * smoothstep(.0,.095,takeup)
+	# At the drivetrain's fuel cut, miss short, irregular firing groups.
+	cut_time -= dt
+	if rpm > 9330. and manifold > .75 and cut_time <= 0.:
+		cut_time = rng.randf_range(.09, .17)
+	if cut_time > .075:
+		power *= 1. - .63 * smoothstep(9330., 10250., rpm)
 	if m.gear_wait > .11:
-		power *= .66
+		power *= .57
 	var speed := clampf(m.v.length() / 32., 0., 1.24)
-	pitch *= 1. + drift * lerpf(.029,.009,rev) + .0025*sin(pressure_wave)
+	var tuning := pitch
+	pitch *= 1. + drift * lerpf(.022,.007,rev)
 	var firing := pitch * lerpf((rpm + 1100.) / 136., rpm / 120., high)
-	# The larger engines emphasize the pressure pulses over the common
-	# mechanical recording. A quieter intake leaves room for the long pipe.
-	var mechanical: float = [.84, .78, .63, .79, .62, .47][m.kind] * [1., .93, .83][exhaust]
-	gain(0, mechanical * sqrt(1. - rev) * (.64 + .2*manifold), minf(firing * IDLE_PERIOD / 44100., 2.), dt)
-	gain(
-		1,
-		mechanical * sqrt(rev * (1. - high)) * power,
-		clampf(firing * MID_PERIOD / 44100., .34, 2.),
-		dt
-	)
-	gain(2, mechanical * sqrt(high) * power * .78, maxf(firing * HIGH_PERIOD / 44100., .35), dt)
+	# Idle recordings are already near their natural rate. Keep valve
+	# chatter audible on lift while the loaded exhaust falls away.
+	var idle_speed := firing * IDLE_PERIOD / 44100. / lerpf(tuning,1.,.42)
+	var mechanical: float = [.74, .61, .46, .66, .54, .35][m.kind] * [1., .93, .83][exhaust]
+	var intake := (.36 + .57 * manifold) * load * (.60 if m.gear_wait > .11 else 1.)
+	gain(0, sqrt(1. - rev) * (.66 + .16*manifold), minf(idle_speed, 1.88), dt)
+	gain(1, mechanical * sqrt(rev * (1. - high)) * intake,
+		clampf(firing * MID_PERIOD / 44100., .44, 2.), dt)
+	gain(2, mechanical * sqrt(high) * intake * .69,
+		maxf(firing * HIGH_PERIOD / 44100., .41), dt)
 	var wind_speed := clampf((m.v - m.sand.air).length() / 32., 0., 1.28)
 	gain(3, wind_speed * (.14 + .16*wind_speed) * texture_level, .69 + wind_speed * .54, dt)
 	gain(
@@ -251,13 +275,14 @@ func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 		.86 + speed * .36,
 		dt
 	)
-	var pipe: float = [.47, .55, .65, .53, .70, .78][m.kind] * [1., 1.23, 1.18][exhaust]
-	var pressure := power + (.27 if m.kind == m.TRUCK else .155)
+	var pipe: float = [.91, .92, .95, .82, .83, .96][m.kind] * [1., 1.23, 1.18][exhaust]
+	var pressure := power + .08
 	if m.kind == m.UTV:
 		# The intake hiss in this bank follows manifold pressure,
 		# including the pressure retained across a quick shift.
 		pressure = .77 * power + .12 + .34 * m.boost
-	gain(6, pipe * pressure, firing / 45., dt)
+	var outlet := lerpf(.34, 1., smoothstep(1450., 3290., rpm))
+	gain(6, pipe * pressure * outlet, maxf(.49, firing / 45.), dt)
 	# Low, irregular contact noise follows the displaced material. Airborne
 	# wheels can still rev, but have no surface to drive this layer.
 	var drag: float = 0.

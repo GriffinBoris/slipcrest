@@ -18,6 +18,15 @@ def peak_match(samples, rate):
     return np.max(corr[lags] / np.maximum(norm, 1e-10))
 
 
+def strongest_tone(samples, rate):
+    """Median energy in the loudest 15 Hz band, in overlapping 200 ms frames."""
+    n = rate // 5
+    frames = np.lib.stride_tricks.sliding_window_view(samples, n)[::n // 4]
+    power = abs(np.fft.rfft(frames * np.hanning(n))) ** 2
+    bands = power[:, :-2] + power[:, 1:-1] + power[:, 2:]
+    return np.median(bands.max(1) / np.maximum(power.sum(1), 1e-10))
+
+
 def check(path):
     with wave.open(path) as audio:
         assert audio.getnchannels() == 2 and audio.getsampwidth() == 2
@@ -37,6 +46,10 @@ def check(path):
         score = max(peak_match(channel, rate) for channel in segment.T)
         print(f"{name:>5}   peak waveform match {score:.3f}")
         assert score < .70, f"{name} repeats a recorded passage"
+        if name == "high":
+            share = strongest_tone(segment.mean(axis=1), rate)
+            print(f"        strongest tone {share:.1%} of power")
+            assert share < .40, "a single whistle dominates the sustained engine"
         frames = rate // 50
         blocks = segment[:len(segment) // frames * frames].reshape(-1, frames, 2)
         assert np.std(blocks, axis=1).min() > .004, f"{name} dropout"

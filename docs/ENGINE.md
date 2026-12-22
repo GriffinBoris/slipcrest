@@ -134,11 +134,13 @@ Both cameras see the riders and their spray. The seed and fixed-step clock drive
 
 ## Sound
 
-`tools/sound.py` follows exhaust harmonics in selected takes from the original motorcycle recording and resamples the takes at equal increments of crank angle. This removes acceleration and gear changes baked into the recording. The mono sample banks ship with the game. Keep them at 44.1 kHz, 16-bit PCM in the importer. The landing sound can use compression because it plays once per impact.
+`tools/exhaust.py` reads selected excerpts of seven [CC0 recordings](CREDITS.md). It tracks an exhaust harmonic in accelerating sections to remove baked-in speed changes. A soft spectral equalizer tames persistent resonances. For each sustained layer a 32-unit echo-state network learns to predict the next frame of log power across 14 bands. At render time it feeds back its predictions with sampled training residuals, limits the gain changes and applies the new envelopes to overlapping frames of the original waveform. The recording supplies phase and fine detail. The two short V8 throttle attacks use direct edits.
 
-`src/voice.gd` decodes the banks once. Each rider streams new passages into seven Godot audio generators. Engine and exhaust splices line up on whole firing cycles. Noise sources use equal-power crossfades. Splices run in sample time, so a slower graphics frame does not change the timing of the joins. The generator queues source samples. Pitch, gain and stereo position operate downstream so changes in throttle and load reach the output immediately.
+Only mono WAVs ship. Keep the streaming banks at 44.1 kHz, 16-bit PCM. The network runs offline and the game needs no ML runtime. `tools/sound.py` supplies common WAV output and generates wind, tire and landing noise.
 
-`src/sound.gd` blends idle, midrange and high RPM with a synthesized exhaust for each vehicle. The engine and exhaust follow a common firing rate. A shift reduces power briefly. Wind responds to speed and gusts. The tire scrape rises with wheel load and sinkage, and sliding grit follows wheelspin. The two riders have independent random sequences and separate stereo positions. Pausing freezes all playback, including impacts. The mixer uses its own random generators so it cannot affect the physics simulation.
+`src/voice.gd` decodes the banks once. Each rider streams new passages into seven Godot audio generators. Engine splices overlap for two nominal periods with partial power compensation for changing phase. Noise sources use equal-power crossfades. Splices run in sample time, so a slower graphics frame does not change the timing of the joins. The generator queues source samples. Pitch, gain and stereo position operate downstream so changes in throttle and load reach the output immediately.
+
+`src/sound.gd` picks one of three idle recordings and blends the midrange and high RPM layers with a distinct exhaust bank for each vehicle. The exhaust follows RPM and smoothed axle torque. Near the fuel cut it misses short groups of pulses. Shifts reduce power briefly. The truck alternates attack samples only when the throttle opens at low revs. Wind responds to speed and gusts. The tire scrape rises with wheel load and sinkage, and sliding grit follows wheelspin. The two riders have independent random sequences and separate stereo positions. Pausing freezes all playback, including impacts. The mixer uses its own random generators so it cannot affect the physics simulation.
 
 ## Dune Playground
 
@@ -148,7 +150,7 @@ The new district blends a second height grid into the original landscape. `tools
 
 `src/replay.gd` samples the displayed nodes at up to 30 Hz after the wheels, grips, rider and crash handoff have been posed. The 12-second buffer resets at a manual recovery or launch. The replay inspector freezes physics, stores the live poses and cameras, then interpolates the saved transforms at the playback cursor. An airborne pilot can detach into world space. Replay stores poses in parent space and reconstructs the pilot after the chassis so a rewind can cross reattachment. Exit restores both views and the exact live transforms. The buffer keeps compact draw samples of both riders’ spray and a single copy of the shared stream. Replay uses the nearest captured sample so recycled particle indices cannot streak across the frame. The live batches return on exit. Wind, track geometry and lamp states stay at the paused instant. No second physics run is involved. Best-run ghosts only store chassis poses at 12 Hz in a separate file and do not participate in contacts or scoring.
 
-`src/bay.gd` builds the workshop from reusable primitive meshes and materials. Showroom rigs use a level support plane. The main simulation owns chassis motion on the dunes. The steering rack, wheel compression, hub and tire transforms remain per vehicle. Turbo pressure follows revs and throttle load. The audio mixer reads that pressure from the drivetrain. Engine notes use a shared source recording with independent cylinder pulses and exhaust filtering for each machine.
+`src/bay.gd` builds the workshop from reusable primitive meshes and materials. Showroom rigs use a level support plane. The main simulation owns chassis motion on the dunes. The steering rack, wheel compression, hub and tire transforms remain per vehicle. Turbo pressure follows revs and throttle load. The audio mixer reads that pressure from the drivetrain. The fitted collector filters the selected exhaust before playback.
 
 ## Asset pipeline
 
@@ -168,7 +170,6 @@ python3 tools/racing_kit.py
 blender --background --factory-startup -P tools/mx450.py
 python3 tools/terrain.py
 python3 tools/parks.py
-python3 tools/exhaust.py
 blender --background --factory-startup -P tools/rider.py
 blender --background --factory-startup -P tools/equipment.py
 blender --background --factory-startup -P tools/motorsport.py
@@ -176,8 +177,7 @@ blender --background --factory-startup -P tools/heavy.py
 blender --background --factory-startup -P tools/running_gear.py
 blender --background --factory-startup -P tools/hardware.py
 
-curl -fL https://cdn.freesound.org/previews/450/450020_612689-hq.mp3 -o build/onboard.mp3
-ffmpeg -y -i build/onboard.mp3 -ar 44100 -ac 1 -f f32le build/onboard.dat
+python3 tools/exhaust.py --fetch  # omit --fetch to reuse build/recordings
 python3 tools/sound.py
 python3 tools/soil_sound.py
 tools/check
@@ -213,4 +213,4 @@ The shell uses a crown, hooked mandibles, tapered articulated rings and ballisti
 
 Internet rooms carry a separate 316-byte, 4 Hz visual frame only during a hunt. It starts with an invalid vehicle ID so older riders ignore it. The relay forwards it without adding it to the sand history. Receivers validate timing, distance and span, expire stale poses, and draw at most two nearby attacks. These frames never apply remote impulses.
 
-The mixer follows engine load, gear engagement, tire contact and relative velocity. One-shot cues use separate player channels and are paused and muted with the engine. A master limiter catches simultaneous impacts. Run `python3 tools/foley.py` with NumPy to regenerate the eight sound effects.
+The mixer follows engine load, gear engagement, tire contact and relative velocity. One-shot cues use separate player channels and are paused and muted with the engine. A master limiter catches simultaneous impacts. Run `python3 tools/foley.py` with NumPy to regenerate the nine sound effects.

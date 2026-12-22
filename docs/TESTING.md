@@ -2,7 +2,7 @@
 
 Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 48 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.24.0
+## Reference checks for v0.25.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -14,7 +14,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
 | `tests/living.gd` | 51 | Seeded placement, both viewport orders, eviction, all drops, pillar and arch clearance for six vehicles, wildlife, storms and cleanup |
 | `tests/hunt.gd` | 63 | Six hits and escapes, recovery, attack timing, packet validation, split-screen toggles, vibration curves, cue routing and cleanup |
-| `tests/audio.gd` | 136 | Source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
+| `tests/audio.gd` | 168 | Six exhaust waveforms, load, V8 attacks, source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |
@@ -133,7 +133,16 @@ Run the packaged game with `-- --verify` to exercise all three layouts. Add `--h
 
 After importing the project, run `tools/listen` with graphics, FFmpeg, Python 3 and NumPy. It captures the game mixer directly to `build/listen.wav` with fixed telemetry. The bike idles for six seconds, holds midrange until 12 seconds and holds 7,620 rpm until 22 seconds. It digs until 31 seconds, runs beside another identical bike until 40 seconds, then mutes. The step changes are intentional. Use `tools/capture` for ordinary acceleration, gear changes and landings.
 
-The test checks for generator underruns, silent gaps, clipping, a working mute and separate stereo channels. It measures the normalized autocorrelation of the first difference of each channel at delays between 0.65 seconds and four seconds, with enough overlapping audio for comparison. A value near one indicates the same recording playing again. This check can catch repeated background detail even in a steady engine note. Listen as well to judge the timbre and transitions.
+The test checks for generator underruns, silent gaps, clipping, a working mute and separate stereo channels. It measures the normalized autocorrelation of the first difference of each channel at delays between 0.65 seconds and four seconds, with enough overlapping audio for comparison. A value near one indicates the same recording playing again. This check can catch repeated background detail even in a steady engine note. The high RPM hold also fails if the loudest 15 Hz band accounts for 40% or more of the power in the median 200 ms frame. Listen as well to judge the timbre and transitions.
+
+For an A/B test, use the same throttle, RPM, gear and speed trace for all six engines.
+
+```bash
+tools/godot --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/pulls.avi" -s tests/engine_pull.gd
+ffmpeg -loglevel error -y -i build/pulls.avi -vn -c:a pcm_s16le build/pulls.wav
+```
+
+Check for zero mixer skips. Each engine gets nine seconds with two upshifts, sustained throttle, lift and a blip. The order is MX, ATV, Sand Rail, Dune Twin, Turbo UTV and Trophy Truck. The input trace is fixed while the mixer chooses different passages each run.
 
 ## Sandworm preview
 

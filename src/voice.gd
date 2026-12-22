@@ -59,15 +59,15 @@ func _init(wav: AudioStreamWAV, cycle: int, seed_value: int, exhaust := 0):
 	source = prepare(wav, exhaust)
 	rng.seed = seed_value
 	period = maxi(cycle, 1)
-	overlap = (cycle if cycle > 0 else 1232)
+	overlap = (cycle * 2 if cycle > 0 else 1232)
 	maximum = floori(wav.mix_rate * .32 / period) * period
 	weights.resize(overlap)
 	for i in overlap:
 		var f := smoothstep(0., float(overlap - 1), float(i))
 		var pair := Vector2(1. - f, f)
-		# Correlated engine cycles add in phase. Wind and grit are noise,
-		# so use equal power for those transitions.
-		weights[i] = pair if cycle else pair.normalized()
+		# Recorded firings have only partial correlation. Compensate
+		# for the dip in power when the two takes are out of phase.
+		weights[i] = pair.lerp(pair.normalized(), .72) if cycle else pair.normalized()
 
 
 func connect_player(player: AudioStreamPlayer, rate: int):

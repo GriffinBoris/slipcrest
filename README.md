@@ -11,7 +11,7 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Sand Rail 1600 | A long-wheelbase buggy with a full cage, live dashboard and a belted driver. |
 | Dune Twin 350 | A light, high-revving sport quad. Try paddle tires on a steep climb. |
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
-| Trophy Truck | A heavy desert truck with a long-travel suspension and a cross-plane V8 exhaust note. |
+| Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
 ## Play
 
@@ -36,6 +36,10 @@ bash "$HOME/install-slipcrest.sh"
 ```
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
+
+## Engine audio in 0.25.0
+
+The six vehicles have distinct exhaust sounds built from [real recordings](docs/CREDITS.md). Try a climb at steady throttle and listen for the engine working harder as the tires bite. Open the throttle from idle in the Trophy Truck to hear the V8 revs. The engine variations are generated offline and ship with the game.
 
 ## Living desert in 0.23.0
 

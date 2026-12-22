@@ -29,8 +29,14 @@ func test():
 		+ [0]
 	)
 	for i in banks.size():
-		if i != Sound.LAND and i != 7:
+		if i != Sound.LAND:
 			check_bank(banks[i], periods[i])
+	check_bank(Sound.LIGHT_IDLE, Sound.IDLE_PERIOD)
+	check_bank(Sound.HEAVY_IDLE, Sound.IDLE_PERIOD)
+	var banks_used := {}
+	for bank in Sound.EXHAUST:
+		banks_used[bank.data] = true
+	expect(banks_used.size() == 6, "six distinct exhaust waveforms")
 	var ground := Sand.new(275251)
 	Sound.buses()
 	for kind in 6:
@@ -66,6 +72,7 @@ func check_motor(ground: Sand, kind: int):
 	motor.exhaust = kind % 3
 	root.add_child(motor)
 	motor.setup(kind, kind % 2)
+	expect(motor.voices[0].source == Voice.prepare(Sound.IDLES[kind]), "correct idle")
 	expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
 	expect(
 		motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
@@ -90,12 +97,26 @@ func check_motor(ground: Sand, kind: int):
 		expect(
 			motor.players[6].volume_linear > pressure * 1.3, "turbo pressure drives the intake"
 		)
+	var unloaded := motor.players[6].volume_linear
+	machine.shaft_torque = machine.mass * machine.pull * machine.wheels.back().radius
+	motor.mix_engine(machine, .5, true)
+	expect(motor.players[6].volume_linear > unloaded * 1.08, "load changes the exhaust at fixed RPM")
 	machine.gear_wait = .15
 	motor.mix_engine(machine, .5, true)
 	expect(motor.players[2].volume_linear < power * .75, "shifting softens exhaust")
 	machine.rpm = 6240.
 	motor.mix_engine(machine, .5, true)
 	expect(motor.players[2].pitch_scale < pitch * .90, "pitch follows engine speed")
+	if kind == Machine.TRUCK:
+		machine.rpm = 1400.
+		for i in 2:
+			machine.throttle = 0.
+			motor.mix_engine(machine, .5, true)
+			machine.throttle = 1.
+			motor.mix_engine(machine, .05, true)
+			expect(motor.cues[Sound.INTAKE].stream == Sound.TRUCK_SURGES[i], "alternate V8 attacks")
+			motor.mix_engine(machine, .5, true)
+			expect(motor.next_surge == 1 - i, "steady throttle cannot trigger a new attack")
 	machine.impact = .86
 	motor.mix_engine(machine, .016, true)
 	expect(motor.players[Sound.LAND].playing, "landing triggers its own sound")

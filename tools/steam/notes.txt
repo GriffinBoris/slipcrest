@@ -1,3 +1,3 @@
-Install this version once to enable mandatory updates.
-Future updates must finish before your next ride.
-Local play works offline when no newer release is known.
+All six vehicles have new exhaust sounds from real recordings.
+Listen for the engine working harder on a climb.
+Quieter throttle, turbo and gravel effects leave room for the engine.
