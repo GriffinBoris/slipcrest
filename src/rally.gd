@@ -454,7 +454,7 @@ func draw(ui, size: Vector2, menu := false):
 			ui.txt(Vector2(size.x*.5,156.),"%s   FINISH      /      %s   CANCEL" % [key,undo],24,ui.YELLOW,ui.DISPLAY,1,4)
 		return
 	var x := size.x - 334.
-	var y := 244. if menu else 126.
+	var y := 244. if menu else 94.
 	var ids := standings()
 	var count := ids.size() if menu or phase == RESULTS else mini(3, ids.size())
 	var title: String = TYPES[kind].to_upper()
@@ -473,7 +473,8 @@ func draw(ui, size: Vector2, menu := false):
 		var who := extra.name_for(room,id) if id!=room.you else "You"
 		if kind==DRAG:
 			who = "P%d" % (room.seats.get(id,0)+1)
-		ui.txt(Vector2(x+17., y+62.+30.*i), "%02d   %s" % [i+1,who], 18, hue)
+		var entry := "%02d   %s" % [i+1,who]
+		ui.txt(Vector2(x+17., y+62.+30.*i), entry, ui.fit(entry,ui.body,18,151.), hue)
 		if kind == DRAG and roster[id] > 0.:
 			ui.txt(Vector2(x+103.,y+62.+30.*i),"%d MPH" % trap.get(id,0),16,ui.DIM)
 		ui.txt(Vector2(x+278., y+62.+30.*i), label(roster[id]), 20, hue, ui.body, 2)
@@ -482,6 +483,11 @@ func draw(ui, size: Vector2, menu := false):
 	if phase == OPEN:
 		var text := "PAUSE   /   JOIN" if not playing else ("PAUSE   /   START" if owner == room.you else "WAITING FOR START")
 		ui.txt(Vector2(x+148., y+86.+30.*count), text, 23, ui.CYAN, ui.DISPLAY, 1, 4)
+	var rider = g.riders[0]
+	if rider.disabled > 0.:
+		return
+	if (rider.bogged or g.tow.attached) and not (kind == RESCUE and phase == LIVE):
+		return
 	if playing and phase in [COUNT, LIVE] and elapsed <= .75:
 		ui.txt(Vector2(size.x*.5, 252.), str(ceili(-elapsed)) if elapsed < 0. else "GO", 108, ui.YELLOW, ui.DISPLAY, 1, 6)
 		return
@@ -496,7 +502,7 @@ func draw(ui, size: Vector2, menu := false):
 	var pos := Vector2(85. if delta.dot(camera.basis.x)<0. else size.x-85.,size.y*.49)
 	if not camera.is_position_behind(target):
 		pos = camera.unproject_position(target) * size / camera.get_viewport().get_visible_rect().size
-		pos = pos.clamp(Vector2(92.,130.),size-Vector2(92.,212.))
+		pos = pos.clamp(Vector2(92.,215.),size-Vector2(92.,212.))
 	if pos.x >= x-69. and pos.y < y+141.+30.*count:
 		pos.y = y+141.+30.*count
 	var range_ft := roundi(Vector2(g.riders[0].p.x,g.riders[0].p.z).distance_to(point)/.3048)

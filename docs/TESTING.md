@@ -2,15 +2,25 @@
 
 Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 56 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
+## Continuous sand deformation
+
+Run `tools/godot --headless -s tests/dynamic_sand.gd` to compare the sand rail coasting, rolling on the throttle, accelerating hard and reversing. The test measures the rear contact immediately after the cut, then samples the settled line. Eight powered passes repeat the original line with no brake or drift inputs. Each pass uses the same ground samples after settling. A separate test rolls the same tire slowly across level floors 0.5, 2, 5 and 10 metres below the original surface. Check the moved volume, fresh cuts, parked wheels and discontinuities alongside the existing repeated passes and burnout.
+
+For a driving check, cross loose sand in Launch Valley without braking. Watch **RUT** above the odometer as you coast, accelerate, then return along your own line. Cross the bank sideways and let it settle. With the front brake held at rest, steer a standing burnout in an arc. The camera should keep the selected view.
+
+For multiplayer, `tests/friend_pose.gd` places a rider on a shared floor 16 metres below the survey. The receiver accepts the matching pose, rejects a false depth and rejects the same underground position on untouched sand. `tests/room_state.gd` checks the revision on live and historical sweeps. It also restores a single camp patch containing a 16-metre pit, a 3.5-metre bank and a 25 mm groove. A malformed height must leave the receiver’s ground untouched. `tests/prediction.gd` checks the guest depth display during delayed and repeated input.
+
 ## Sand rail and menu checks
 
-Run `tools/godot --headless -s tests/rail_slide.gd` to simulate two loaded slides over the same excavated bowl. The report lists median, 95th and 99th percentile tick times in microseconds. Compare runs on an idle machine. The timing depends on the hardware. The assertions verify wheel travel, high-frequency vibration, hard landings, resets and tile seams.
+Run `tools/godot --headless -s tests/rail_slide.gd` to start a six-second sand rail run at 98 mph. After 34 simulation ticks, keep full throttle, drift and full steering held together through the rest of the run. The test verifies that tracks stay near the driven path, displaced sand retains its volume and the queue of unstable sand cells shrinks after release. It then runs two loaded slides over the same excavated bowl. The report lists median, 95th and 99th percentile tick times in microseconds. Compare runs on an idle machine. The timing depends on the hardware. The assertions verify wheel travel, high-frequency vibration, hard landings, resets and tile seams.
 
-Run `tools/godot --disable-render-loop --fixed-fps 30 --audio-driver Dummy -s tests/copper_entry.gd` on a graphical display to exercise controller navigation, Workshop access, the ride menu and the return to the main garage.
+For the same input on a keyboard, hold **W**, then press and hold **Shift** and **D**. The `tests/bindings.gd` suite also checks the combination after rebinding the throttle.
+
+Run `tools/godot --disable-render-loop --fixed-fps 30 --audio-driver Dummy -s tests/copper_entry.gd` on a graphical display for 23 checks of controller navigation through the mode grids, ride setup, Workshop, in-ride menus and return to the main garage.
 
 ## Open Desert validation
 
-`tests/open_desert.gd` covers signed tile seams, menu navigation, preferences, adaptive graphics, spray detail, travel, a powered tow, service, daily and salvage rewards, race ordering, tag and infection ownership, stunt scoring and a spectator disconnect. The launcher suite covers bounded network retries and separate archive, network and self-test errors.
+The 135 checks in `tests/open_desert.gd` cover signed tile seams, keyboard navigation of the solo and split-screen modes, preferences, adaptive graphics, spray detail, travel, a powered tow, service, daily and salvage rewards, race ordering, tag and infection ownership, stunt scoring and a spectator disconnect. The launcher suite covers bounded network retries and separate archive, network and self-test errors.
 
 Run `tools/godot --headless -s tests/crowd.gd` to time 250 local physics steps with nine simulated peers at 30 Hz. Optionally set `SLIPCREST_P95_MS` to enforce a machine-specific budget. It omits rendering and the cost of simulating the other nine machines.
 
@@ -130,7 +140,7 @@ Run `tools/handling` after `tools/check` to record the in-game examples to `buil
 
 ## Check lighting and deformation on the GPU
 
-Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. Thirty checks verify the sand scans, wind controls, deferred outer track updates, inner spacing, contact positions, gravel and foliage bindings and per-view origin after moving one rider. A guest launch also checks that a visual correction leaves both physics poses intact. The other 20 checks read back elevation, packing and buried floor data from both views, including a seam and a full rolling-window wrap. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
+Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. The 131 checks cover split-screen allocation and release, guest corrections, terrain shading and per-view elevation, packing and buried floor data across seams and a rolling-window wrap. A GPU test fills unused layers with a deep cut, then samples 56 positions across a 280 m row. Only the two assigned tracks should appear. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
 
 ## Review the rendered game
 
@@ -142,9 +152,9 @@ With graphics hardware and FFmpeg, run `tools/capture`. This creates snapshots, 
 - **45.9–56.4 seconds** — Holding the nose down over the first crest triggers a crash. Check initial separation, the rider following the surface, independent motion of the bike, then the transfer back to a seated rider.
 - `build/media/ride.avi` retains the same Launch Valley inputs as the 0.2.0 rehearsal for comparison. The simulation has changed, so the trajectory may differ slightly.
 
-For a targeted shadow and wind check run `tools/godot --audio-driver Dummy -s tests/wind.gd` with a 1920 × 1080 framebuffer. This reproduces the Wild Dunes hillside on seed 275251, five seconds into a top and bottom ride. It compares nearby and distant shading with the sun shadows disabled. It also checks that an unchanged clock freezes dust and that advancing the gust moves dust in each view. Inspect `build/Wild-Dunes.png` for any recurring bands or abrupt changes of detail.
+For a targeted shadow and wind check run `tools/godot --audio-driver Dummy -s tests/wind.gd` with a 1920 × 1080 framebuffer. This reproduces the Wild Dunes hillside on seed 275251, five seconds into a top and bottom ride. It compares nearby and distant shading with the sun shadows disabled. It also checks that an unchanged clock freezes dust and that advancing the gust moves dust in each view. Inspect `build/Wild-Dunes.png` for any recurring bands or abrupt changes of detail. The test also isolates terrain shadows in a fixed sunlit patch in Launch Valley, shifts the terrain grid under a stationary camera and verifies the foliage texture has mipmaps.
 
-Run the packaged game with `-- --verify` to exercise all three layouts. Add `--headless` before the first `--` to check embedded data without graphics. Confirm the process exits successfully and prints `SLIPCREST READY`. The probe does not load or change the player's preferences.
+Run the packaged game with `-- --verify` to exercise all three layouts. Add `--headless` before the first `--` to check embedded data without graphics. Confirm the process exits successfully and prints `SLIPCREST READY`. The probe starts each layout on fresh ground and checks takeoff, height and landing on both Launch Valley jumps. The first landing sits lower, so the probe allows 1.35 seconds of flight there and 1.2 seconds on the second jump. It does not load or change the player's preferences.
 
 ## Listen for repeats
 

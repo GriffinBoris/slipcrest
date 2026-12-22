@@ -54,8 +54,6 @@ func travel_angle(m, dt: float, facing: Vector3, planar: Vector3) -> float:
 
 
 func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner = null) -> void:
-	if m.digging and not partner and mode != 2 and orbit.length() < .1:
-		orbit = Vector2(.34, -.26)
 	var dir: Vector3 = m.basis.z
 	var speed: float = m.v.length()
 	var planar := Vector3(m.v.x, 0., m.v.z)

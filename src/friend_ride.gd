@@ -355,19 +355,13 @@ func hud(ui, size: Vector2):
 		label = "PAUSED    /    " + distance
 	elif Time.get_ticks_msec() - last_pose > 1500:
 		label = "WAITING FOR RIDER"
-	var game = ui.game
-	if (not game.tow.attached and not m.bogged and not link.paused and not m.digging
-			and m.disabled <= 0. and remote.disabled <= 0. and delta.length() <= game.tow.MAX_DISTANCE
-			and maxf(m.v.length(), remote.v.length()) < game.tow.MAX_SPEED):
-		ui.slash(size.x * .5 - 100, size.y - 117, 200, 42, Color("121b23d9"))
-		ui.txt(Vector2(size.x * .5, size.y - 88), ui.tow_key(0) + "    ATTACH STRAP", 22, ui.PAPER, ui.DISPLAY, 1)
-	var x := size.x * .5
+	var x := size.x - 200.
 	ui.slash(x - 168, 26, 336, 44, Color("08111bca"))
 	var p := Vector2(x - 137, 48)
-	ui.draw_circle(p, 15., ui.CYAN)
+	ui.disc(p, 15., ui.CYAN)
 	if feet > 4:
 		var cross := bearing.orthogonal() * 7.
-		ui.draw_colored_polygon(PackedVector2Array(
+		ui.solid(PackedVector2Array(
 			[p + bearing * 11., p - bearing * 7. + cross, p - bearing * 4., p - bearing * 7. - cross]
 		), ui.INK)
 	ui.txt(Vector2(x + 12, 56), label, 21, ui.CYAN, ui.DISPLAY, 1)

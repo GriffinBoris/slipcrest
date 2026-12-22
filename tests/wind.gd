@@ -24,6 +24,48 @@ func difference(a: Image, b: Image, rect: Rect2i) -> float:
 	return 255. * sum / (rect.get_area() * .25)
 
 
+# In Launch Valley a coarser shadow mesh used to draw a comb across
+# sunlit sand. Move just the streaming origin, leaving camera, rider
+# and sun fixed. Compare the same bare patch in each capture.
+func check_sand():
+	game.garage()
+	game.layout = 0
+	game.selection = [0,1]
+	game.world_seed = 0
+	game.sand.reseed(0)
+	game.site = 0
+	game.launch()
+	game.ui.visible = false
+	game.prefs.scale = .85
+	game.resize()
+	game.riders[0].spawn(Vector2.ZERO)
+	game.cameras[0].initialized = false
+	game.update_scene(0.)
+	var field = game.fields[0]
+	var region := Rect2i(1450,481,450,179)
+	var first := await frame()
+	field.caster.visible = false
+	var off := await frame()
+	field.caster.visible = true
+	field.sync(game.riders[0].p+Vector3(.195,0.,.07))
+	var moved := await frame()
+	var change := difference(first,moved,region)
+	var marks := 0
+	for y in range(region.position.y,region.end.y):
+		for x in range(region.position.x,region.end.x):
+			if off.get_pixel(x,y).g-first.get_pixel(x,y).g>15./255.:
+				marks += 1
+	var fraction := float(marks)/region.get_area()
+	print("Sand shadow outliers ",fraction,"  scrolling difference ",change)
+	failed = failed or fraction>.01 or change>2.
+	for kind in ["palm","tree","bush"]:
+		var material: ShaderMaterial = game.life.meshes[kind].mesh.surface_get_material(1)
+		var atlas: Texture2D = material.get_shader_parameter("sprays")
+		if atlas.get_size()!=Vector2(1024,1024) or not atlas.get_image().has_mipmaps():
+			printerr("Missing foliage mipmaps for ",kind)
+			failed = true
+
+
 func play():
 	root.size = Vector2i(1920, 1080)
 	game = load("res://src/main.tscn").instantiate()
@@ -65,6 +107,7 @@ func play():
 		var motion := difference(still, moved, area)
 		print("Viewport ", i, " paused ", drift, " blowing ", motion)
 		failed = failed or motion <= drift + .018
+	await check_sand()
 	game.free()
 	await create_timer(.2).timeout
 	if not failed:

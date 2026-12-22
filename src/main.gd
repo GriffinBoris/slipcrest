@@ -264,10 +264,6 @@ func _ready():
 			panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(panel)
 			panels.append(panel)
-			var terrain := Field.new()
-			desert.add_child(terrain)
-			terrain.setup(sand, 2 << i)
-			fields.append(terrain)
 	ui.game = self
 	add_child(ui)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
@@ -354,7 +350,26 @@ func switch_world(world: Sand):
 		field.revision = -1
 
 
+# Online play can use the second camera slot with a single visible view.
+# Terrain buffers, on the other hand, belong only to active local views.
+func sync_terrain_views():
+	while fields.size() > active:
+		var terrain = fields.pop_back()
+		desert.receivers.erase(terrain)
+		terrain.free()
+	while fields.size() < active:
+		var terrain := Field.new()
+		desert.add_child(terrain)
+		terrain.setup(sand, 2 << fields.size())
+		fields.append(terrain)
+		if desert.climate >= 0:
+			terrain.atmosphere(desert.climate)
+			desert.receivers.append(terrain)
+
+
 func resize():
+	if not panels.is_empty():
+		sync_terrain_views()
 	prefs.apply_scale(self)
 	var full := get_viewport().get_visible_rect().size
 	if mode == Mode.REPLAY and replay.live and not views.is_empty():
@@ -372,14 +387,16 @@ func resize():
 		views[i].render_target_update_mode = (
 			SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 		)
+		panels[i].visible = visible
+		if not visible:
+			views[i].size = Vector2i(2, 2)
+			continue
 		# Match the actual panel pixels. Scaling twice made a 1080p Performance
 		# ride fall as low as 805 x 453 even though telemetry said 68%.
 		var pixels := Vector2(get_window().size) * sz / full
 		views[i].size = Vector2i(pixels.ceil())
 		panels[i].position = Vector2(sz.x * i, 0) if layout == 1 else Vector2(0, sz.y * i)
 		panels[i].size = sz
-		panels[i].visible = visible
-		fields[i].visible = visible
 		cameras[i].slot_aspect = sz.aspect()
 
 
@@ -401,6 +418,8 @@ func clear():
 	if slough:
 		slough.clear()
 	stop_rumble()
+	for engine in motors:
+		engine.stop()
 	for list in [motors, rigs, plumes]:
 		for item in list:
 			item.free()
@@ -581,21 +600,14 @@ func overview() -> int:
 	var labels := rows()
 	if cursor >= labels.size():
 		return -1
-	if labels[cursor] == "Activity":
+	if labels[cursor] in ["Activity","Drop zone"]:
 		if activity == Events.DRAG:
 			return PARK_START + 5
 		if activity == Events.CLIMB:
 			return PARK_START
 		if activity == Events.SPRINT:
 			return 0
-	if labels[cursor] == "Drop zone":
-		if activity == Events.DRAG:
-			return PARK_START + 5
-		if activity == Events.CLIMB:
-			return PARK_START
-		if activity == Events.SPRINT:
-			return 0
-		if activity == Events.CUSTOM:
+		if activity == Events.CUSTOM or labels[cursor] == "Activity":
 			return -1
 		return site
 	if labels[cursor] == "Dune seed":
@@ -623,7 +635,8 @@ func orbit_menu():
 		bay.orbit(cam, menu_time, riders[0])
 		return
 	var zone := overview()
-	if zone != lookout:
+	var changed := zone != lookout
+	if changed:
 		lookout = zone
 		for rig in rigs:
 			rig.visible = zone < 0
@@ -632,7 +645,8 @@ func orbit_menu():
 	if zone >= 0:
 		var xz := start_at(zone)
 		var ground := Vector3(xz.x, sand.base(xz.x, xz.y), xz.y)
-		fields[0].sync(ground)
+		if changed:
+			fields[0].sync(ground)
 		fields[0].wind_at(sand.airflow(menu_time))
 		var ray := Vector3(.22 * sin(menu_time * .155), 0., 1.).normalized()
 		var look := ground + ray * 96.
@@ -1091,6 +1105,8 @@ func press(id: int, cmd: String):
 		return
 	var d := -1 if cmd == "left" else 1
 	var label: String = list[cursor]
+	if mode == Mode.GARAGE and home.picking() and label in Events.NAMES:
+		label = "Ride"
 	if not cmd in ["left", "right", "ok"]:
 		return
 	if value(label) == "" and cmd != "ok":
@@ -1211,7 +1227,7 @@ func press(id: int, cmd: String):
 			else:
 				launch()
 		"Screen":
-			layout = 3 - layout if home.page == "Split screen" else posmod(layout + d, 3)
+			layout = 3 - layout if home.page in ["Split screen","Ride setup"] and layout else posmod(layout + d, 3)
 			if not layout and activity == Events.FOLLOW:
 				activity = Events.FREE
 			if site == MARKED and not marked_available():
@@ -1315,6 +1331,9 @@ func shutdown(code := 0):
 	set_physics_process(false)
 	set_process_input(false)
 	# Give the mixer time to release its paused audio streams before the tree exits.
+	if life:
+		life.wings.stream_paused = false
+		life.wings.stop()
 	for engine in motors:
 		engine.stop()
 	if motors:
@@ -1578,12 +1597,13 @@ func _process(dt: float):
 	elif mode == Mode.REPLAY:
 		replay.update(self, minf(dt, .06))
 	elif mode == Mode.RIDE:
-		prefs.tick(self,dt)
+		prefs.present(self)
 		update_scene(minf(dt, .08))
 	elif (
 		mode in [Mode.GARAGE, Mode.SHOP, Mode.JOIN]
 		or (mode == Mode.HELP and from_mode == Mode.GARAGE)
 	):
+		prefs.present(self)
 		menu_time += dt
 		orbit_menu()
 	status_time = maxf(0, status_time - dt)

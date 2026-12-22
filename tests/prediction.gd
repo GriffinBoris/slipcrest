@@ -35,6 +35,7 @@ func run():
 	var backlog := 0
 	var poses := 0
 	var predicted := false
+	var gauge_error := 0.
 	var early := false
 	var shown: Vector3 = local.p
 	var last_move := Vector3.ZERO
@@ -76,7 +77,12 @@ func run():
 			# The delivery schedule advances in fixed ticks. A loaded test
 			# runner can take over 250 ms to simulate a much shorter gap,
 			# which would incorrectly exercise the reconnect path.
+			var delta: float = (data.decode_u32(State.CLOCK + 4) - pred.host_tick) * DT
+			var depth := data.decode_float(State.HEADER + State.Pose.byte_count(a.riders[0]) + 4 * State.Pose.rut_word)
+			var expected_gauge := lerpf(local.rut_gauge, depth, 1. - exp(-8. * delta))
 			b.session._snapshot(b, data, roundi((t + 1) * DT * 1000.))
+			if t > 40:
+				gauge_error = maxf(gauge_error, absf(local.rut_gauge - expected_gauge))
 			valid = valid and pred.host_tick == data.decode_u32(State.CLOCK + 4)
 			if t > 40:
 				correction = maxf(correction, before.distance_to(local.p + pred.shift[0]))
@@ -118,9 +124,10 @@ func run():
 	print("  Peak relative error %.3f m, step change %.3f m, backward ticks %d" % [spacing_error, spacing_jump, reversals])
 	expect(spacing_error < .40, "close riders stay aligned across delayed snapshots")
 	expect(reversals == 0 and spacing_jump < .075, "no backward corrections or sudden relative jumps")
+	expect(gauge_error < .00001, "guest readout samples each confirmed cut once")
 	expect(early, "guest responds before the host receives throttle")
 	expect(predicted, "predict suspension in moving sand before all cuts arrive")
-	expect(valid and poses > 100 and pred.ack > 620, "bounded v6 inputs and poses all applied")
+	expect(valid and poses > 100 and pred.ack > 620, "bounded inputs and poses all applied")
 	expect(raw > .002 and correction < .0001 and worst_change < .12, "no instantaneous reconciliation jump")
 	expect(covered > 25. and gap < 3. and stale == 0 and max_step < .7, "bounded tracking and uninterrupted motion")
 	expect(largest <= 4 and backlog < 28, "pace bunched sand traffic across frames")

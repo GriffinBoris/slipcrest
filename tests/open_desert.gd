@@ -37,6 +37,48 @@ func game():
 	return g
 
 
+func mode_picker():
+	var g = game()
+	g.press(-2,"ok")
+	var picker = g.home.Picker
+	for mode in [picker.SOLO,picker.SPLIT]:
+		var reached := {"Ride":true}
+		for _pass in 6:
+			g.press(-2,"down")
+			for _step in 6:
+				g.press(-2,"right")
+				reached[g.rows()[g.cursor]] = true
+		for id in mode:
+			expect(reached.has(id),"D-pad reaches "+id)
+		if g.layout:
+			break
+		expect(not reached.has("Follow the leader"),"solo hides two-rider modes")
+		choose(g,"Custom race")
+		expect(g.mode == g.Mode.GARAGE and g.status_time>0.,"no accidental launch of an empty race")
+		g.cursor = g.rows().find("Ride")
+		g.press(-2,"right")
+		g.press(-2,"next_tab")
+		expect(g.home.page=="Ride setup" and g.activity==g.Events.SPRINT,"set up selected sprint")
+		g.press(-2,"back")
+		expect(g.rows()[g.cursor]=="Valley sprint","return focus to the selected mode")
+		g.press(-2,"ok")
+		expect(g.mode==g.Mode.RIDE and g.event.kind==g.Events.SPRINT,"grid launches the selected event")
+		g.garage()
+		choose(g,"Multiplayer")
+		choose(g,"Split screen")
+	choose(g,"Ride setup")
+	choose(g,"Screen")
+	expect(g.layout==2 and "Rider 2" in g.home.items(g),"split setup keeps the second rider")
+	choose(g,"Screen")
+	expect(g.layout==1,"split layout wraps without switching to solo")
+	g.press(-2,"back")
+	choose(g,"Follow the leader")
+	expect(g.mode==g.Mode.JOIN,"leader mode waits for a second input")
+	g.press(3,"ok")
+	expect(g.active==2 and g.event.kind==g.Events.FOLLOW,"second pad starts leader mode")
+	g.free()
+
+
 func menu_and_map():
 	var g = game()
 	g.press(-2,"ok")
@@ -255,6 +297,33 @@ func budget():
 	g.cursor = 4
 	g.prefs.press(g,"left")
 	expect(g.prefs.scale==1. and view.msaa_3d==Viewport.MSAA_2X and g.desert.env.ssao_enabled,"native restores all effects")
+	g.demo = false
+	for i in 12:
+		g.prefs.tick(g,.20)
+	expect(g.prefs.scale==1. and not g.prefs.fallback,"Native remains an explicit choice")
+	g.prefs.press(g,"right")
+	g.mode=g.Mode.GARAGE
+	g.prefs.tick(g,.30)
+	g.prefs.tick(g,.016)
+	expect(not g.prefs.fallback,"one loading spike cannot degrade the garage")
+	for i in 6:
+		g.prefs.tick(g,.20)
+	expect(g.prefs.fallback and view.scaling_3d_scale<=.71,"sustained 5 FPS in the garage lightens the scene")
+	expect(not g.desert.env.glow_enabled and g.desert.key.directional_shadow_max_distance==42.,"bound expensive lighting")
+	g.mode=g.Mode.RIDE
+	g.prefs.apply_scale(g)
+	expect(view.scaling_3d_scale<=.71,"the first ride inherits the garage fallback")
+	for i in 600:
+		g.prefs.tick(g,.016)
+	expect(not g.prefs.fallback and g.prefs.scale==g.prefs.BALANCED,"stable recovery through Balanced")
+	for i in 6:
+		g.prefs.tick(g,.20)
+	expect(g.prefs.fallback,"a slow ride can also recover from 5 FPS")
+	g.prefs.press(g,"left")
+	expect(not g.prefs.fallback and view.scaling_3d_scale==1.,"manual Native clears fallback")
+	g.prefs.press(g,"left")
+	expect(g.prefs.values[4]==g.prefs.PERFORMANCE and view.scaling_3d_scale<=.71,"Performance is available from the controller")
+	g.demo = true
 	g.views.erase(view)
 	view.free()
 	var spray := preload("res://src/spray.gd").new()
@@ -289,6 +358,7 @@ func garage_camera():
 func run():
 	garage_camera()
 	budget()
+	mode_picker()
 	patches()
 	menu_and_map()
 	rescue()

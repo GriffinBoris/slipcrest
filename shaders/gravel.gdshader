@@ -1,8 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
 #include "res://shaders/surface.gdshaderinc"
-uniform int outer = 45;
-uniform int inner = 63;
 varying vec3 stone;
 
 // Each player gets the same individual stones at any common world position.
@@ -12,16 +10,14 @@ varying vec3 stone;
 
 void vertex(){
 	vec2 origin=MODEL_MATRIX[3].xz;
-	int outer_count=outer*outer;
-	bool clod=INSTANCE_ID>=outer_count;
-	int n=clod?INSTANCE_ID-outer_count:INSTANCE_ID;
-	int width=clod?inner:outer;
+	bool clod=INSTANCE_CUSTOM.w>.5;
+	float width=INSTANCE_CUSTOM.z;
 	float spacing=clod?.081:.87;
-	vec2 cell=floor(origin/spacing)+vec2(float(n%width),float(n/width))-float(width/2);
+	vec2 cell=floor(origin/spacing)+INSTANCE_CUSTOM.xy;
 	vec2 seed=cell+floor(phase*52.)+(clod?vec2(98.,-107.):vec2(688.,593.));
 	vec2 p=(cell+vec2(grain(seed),grain(seed+24.)))*spacing;
 	float dist=length(p-origin);
-	float fall=1.-smoothstep(.32,.46,dist/(float(width)*spacing));
+	float fall=1.-smoothstep(.32,.46,dist/(width*spacing));
 	float cut=offset(p);
 	float h=0.;
 	float amount=grain(seed+92.);
@@ -37,7 +33,7 @@ void vertex(){
 		float scoured=(1.-smoothstep(.0006,.003,abs(cut)))*
 			smoothstep(.46,.83,noise((p+phase)*1.427)*.68+.47*amount);
 		if(cut>.004 || scoured>.05){
-			float contact=textureLod(density_grid,patch_uv(p),0.).r;
+			float contact=pressure_at(p);
 			float rim=smoothstep(.004,.041,cut)*(1.-contact);
 			radius=(.006+.016*amount*amount)*rim;
 			radius+=scoured*amount*(.0098+.011*shoulder+.013*debris)*(1.-.72*road)*(1.-contact);
@@ -70,7 +66,7 @@ void vertex(){
 		h+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist);
 		if(bed.cover>.001){
 			float top=bed_height(p,bed,dist);
-			float clean=1.-textureLod(density_grid,patch_uv(p),0.).r;
+			float clean=1.-pressure_at(p);
 			h+=top*clean*(1.-smoothstep(.001,.017,abs(cut)));
 			stone=mix(stone,stone*mix(vec3(.76,.92,1.19),vec3(1.06,.89,.79),bed.ore),bed.cover);
 		}

@@ -15,6 +15,13 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
+## New in 0.30.0
+
+- **Cut deeper ruts.** Roll, accelerate, reverse or slide to move sand. Follow your own tracks to dig deeper and watch **RUT** for the depth beneath your rear tires. Holding both triggers still lets you do a standing burnout.
+- **Find a ride faster.** Choose a mode from the new grid. Race objectives, online room details and airtime each have space on the HUD.
+- **Ride smoother.** The garage and HUD take less work to draw. Heavy drifts spread sand settling across frames, and distant dunes no longer reuse unrelated tracks. For slower devices, try **Settings → Preferences → Frame target → Performance**.
+- **Update the whole group.** All riders need the same version to share the new terrain physics. Private camps now preserve deeper ruts and taller banks when friends rejoin.
+
 ## Play
 
 Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/latest) for your machine. Local rides work offline and need no Godot install.
@@ -25,11 +32,14 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 Use the D-pad or arrow keys to move, left and right to adjust a choice, **A / Enter** to select and **B / Esc** to go back.
 
-- **Single Player → Start ride** puts you on the dunes. Choose **Ride setup** for activities, drop zones, weather, seed and sandworms.
+- **Single Player** opens the mode grid. Press **A / Enter** on **Free ride** to explore or choose an event. Press **RB / E** on a dune event to open **Ride setup** with that event selected. Choose your vehicle, drop zone, weather, seed and sandworms there. The bottom row includes **Workshop**.
 - **Multiplayer → Online free ride** lets you create a room, browse public rides or enter a four-digit code.
-- **Multiplayer → Split screen** lets you choose a layout and two vehicles. Select **Start ride** and have the second player press A on a different controller or M for the arrow keys.
-- **Settings → Preferences → Frame target** offers Native rendering or an adaptive frame target. Native uses the full display resolution. Adaptive can scale down to 85% in solo and 80% in split-screen.
+- **Multiplayer → Split screen** opens the shared modes. In **Ride setup**, choose the layout and both vehicles. When the ride starts, have the second player press **A** on another controller or **M** for the arrow keys.
+- **Settings → Preferences → Frame target** shows the current FPS, display resolution, 3D scale and GPU. Native locks full resolution. Adaptive targets normally scale down to 85% in solo and 80% in split-screen. If the garage or a ride stays below about 16 FPS, adaptive mode temporarily cuts shadow and sand detail and scales the 3D scene to 50–70%. The menus and HUD stay sharp.
+- Choose **Performance** under **Frame target** to keep that lighter setting. The separate **Settings → Graphics** option controls lighting effects.
 - For delivery, motocross, parks and private competitions see the [events guide](COPPER-RUN.md).
+
+During a ride, the current objective sits near the top. The online room and rider count have their own space on the right. Airtime, drift and landing messages appear lower down in each rider’s view.
 
 ## SteamOS quick install
 
@@ -48,7 +58,7 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Rides and events in 0.29.1
+## Rides and events
 
 - **Single Player → Delivery route** starts at Copper Wells. Select **Red Basin MX** or **Parks & games** from Single Player to go directly to those activities.
 - **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. Choose **Map → Return to garage** after leaving the room.
@@ -58,7 +68,7 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 - Find six parts marked by yellow crates with blue flags. Each pays 60 CR. Land the daily airtime target for 75 CR once per UTC day. Drive five free-ride miles with a vehicle to unlock Midnight for it, or recover all six parts to unlock it across the garage. Choose liveries in **Workshop → Performance lab**. All vehicles remain available.
 - With **Wear & heat** on, impacts can bend suspension and sliding wears tires independently. An overheated motor cuts out briefly. Ease off to cool it or stop and service the vehicle. A manual clutch release under throttle helps break traction.
 - Use the shoulder buttons or Q and E for tabs. **Preferences** includes input curves, air response, countersteer, master volume, HUD styles, callsigns and a cockpit mirror for the UTV, rail and truck on a single screen. Adaptive graphics targets 60, 45 or 30 FPS. Native keeps a fixed scale. Enable telemetry to see frame time, local physics time, scale and queued contact packets.
-- A four-digit room now supports [ten challenges, spectating and shared pins](docs/FRIENDS.md#riding-together-in-open-desert). Try the same build on all clients. This preview does not require a relay upgrade.
+- A four-digit room now supports [ten challenges, spectating and shared pins](docs/FRIENDS.md#riding-together-in-open-desert). Use the same build on all clients so everyone sees the same tire tracks. The existing relay works with this release.
 
 ## Living Sands in 0.27.0
 
@@ -186,7 +196,7 @@ This build reads tracks from 0.9 and 0.10. Older builds cannot read a desert aft
 
 - **Drift at Salt Flats.** Build up to about 40 mph, turn and tap **A** to kick the rear out. Hold **A + RT** to keep sliding under power. Steer the other way to switch sides, or release A and unwind the steering to straighten out. Lifting off RT lets the rear brake slow you down. Free ride shows the drift angle. In Freestyle, sideways travel earns points.
 - **Climb Wall Run.** Snap **RT** open halfway up the face. The rear tire spins and throws sand while you keep gaining speed. Try the same hill with a gradual squeeze or paddle tires for more grip.
-- **Dig in Launch Valley.** Stop and hold **RT + LT**. Steer while holding both triggers to sweep a curved trench around the front wheels. Release LT and keep RT down to drive out. If the axle gets buried, use **Y** or have the other rider pull you out.
+- **Carve a trench in Launch Valley.** Coast across loose sand, then accelerate back along your tracks. Watch **RUT** above the odometer to see how deep the rear tires cut. Slide across the trench to push up a bank, or reverse through it to dig deeper.
 
 ## Air tricks
 
@@ -202,7 +212,7 @@ Timing changes with takeoff pitch, vehicle and wheel speed. **Assisted** helps l
 
 ## Dune Playground
 
-For a quick two-player race, choose **Multiplayer → Split screen → Layout → Side by side**, **Player 1 → Turbo UTV** and **Player 2 → Trophy Truck**. Select **Ride setup → Activity → Half-mile drag**, go back to the top and press **Start event**. After the other player joins, hold RT through the countdown. Keep the flags on either side of you.
+For a quick two-player race, highlight **Half-mile drag** in **Multiplayer → Split screen**. Press **RB / E** and choose **Layout → Side by side**, **Player 1 → Turbo UTV** and **Player 2 → Trophy Truck**. Return to the top and press **Start event**. After the other player joins, hold RT through the countdown. Keep the flags on either side of you.
 
 | Activity | Goal |
 |---|---|
@@ -244,7 +254,7 @@ Choose **Workshop** in the garage. In split-screen select the rider first. Chang
 
 - **Tires** — All terrain for mixed ground, Paddle for loose sand or Hardpack for lower rolling resistance.
 - **Motor** — Stock, Torque, High rev, Big bore for low-end pull or Race build for peak power.
-- **Power** — Standard, Mellow, Race, Holeshot for a quick response or Unlimited for maximum output.
+- **Power** — Standard, Mellow, Race, Holeshot for a quick response or Unlimited for maximum output. On the rail, UTV and truck, Unlimited also shortens the first five gears for a stronger pull through loose sand. Sixth gear stays the same.
 - **Suspension** — Standard, Plush for longer travel or Firm for less movement under braking and acceleration.
 - **Pressure** — Standard, Low for a broader footprint and more flotation, or High to dig further into loose sand.
 
@@ -266,13 +276,15 @@ For a bigger descent, select **Drop zone → High Divide**. Ride out along the c
 
 Try a **whip** on a long jump. In Assisted mode hold A and steer sideways for about a second, then release both to line up the landing.
 
-Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark and ride your own line. A tire sinks deeper on the first pass. The floor of the rut packs down, so you can carry more speed on the next pass. Both riders can feel that change.
+Try **Mark start** on a soft stretch of sand. Accelerate, come back to your mark and ride your own line. The floor packs down as the rut deepens. Both riders can feel the firmer bottom and the raised banks.
 
 A tire sliding broadside plows a ridge of sand ahead of its sidewall. Catching that bank can throw the rider. In the air, tap **LB** or **RB** for a small roll correction and release early to level out.
 
 Snap the throttle open on loose sand. The rear tire spins faster than the bike travels, throwing a fan of sand before it hooks up. Roll the throttle on gently or fit paddle tires for a cleaner launch. For a **rolling burnout**, overlap RT and LT at low speed, then release LT. Keep your thumb off the rear brake.
 
-To dig, stop on sand and hold **both triggers**. The front brake holds while the rear tires spin. Watch the depth in inches, then release the brake and keep the throttle open to climb out. Follow the tracks back to see the cut and the banks of displaced sand. Try crossing the other player's ruts at an angle. Holding a burnout for too long can bury the driven axle. On a steep slip face, a heavily loaded tire can start a small slide. Wind gradually softens old tracks as you ride.
+Every loaded tire moves sand as it rolls, spins or slides. **RUT** shows the deepest rear contact in inches below the original surface. Repeat a line to cut deeper. Packed or damp sand resists the tread, loose banks fall back in and a wheel that loses contact stops cutting.
+
+For a **standing burnout**, hold **RT + LT** or **W + S** at rest. The front brake holds while the rear tires spin. Steer to sweep an arc, then release the brake and keep the throttle open to climb out. Try crossing the other player's ruts at an angle. Holding a burnout for too long can bury the driven axle. On a steep slip face, a heavily loaded tire can start a small slide. Wind gradually softens old tracks as you ride.
 
 For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Feather the stick to balance. Ease off or tap the rear brake to lower the front tire. Holding all the way back will throw you over the rear axle. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. Drivers in the rail, UTV and truck stay inside their cages. Wait about four seconds to respawn or press Y to recover now.
 
@@ -283,7 +295,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Action | Gamepad | First keyboard layout | Second keyboard layout |
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
-| Burnout / dig from rest | RT + LT | W + S | ↑ + ↓ |
+| Standing burnout / pivot | RT + LT | W + S | ↑ + ↓ |
 | Steer on the ground or yaw in the air | Left stick left / right | A / D | ← / → |
 | Nose up / down | Left stick down / up | Q / E | I / K |
 | Lean or roll in air | LB / RB | Z / X | J / L |

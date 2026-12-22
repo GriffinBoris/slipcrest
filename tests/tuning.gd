@@ -35,6 +35,9 @@ func check():
 					m.motor == motor and m.power == power and m.watts > 0. and m.pull > 0.,
 					"motor + map %d/%d/%d" % [kind, motor, power]
 				)
+		var wide := Machine.new(sand, kind, [0, Machine.Motor.RACE_BUILD, Machine.Power.UNLIMITED])
+		expect(wide.ratios.back() == Machine.RATIOS.back(), "top gear preserved for model %d" % kind)
+		expect((wide.ratios[1] > Machine.RATIOS[1]) == wide.caged(), "low gears match chassis for model %d" % kind)
 		var stock := sprint(sand, kind, Machine.Motor.STOCK, Machine.Power.STANDARD)
 		var quick := sprint(sand, kind, Machine.Motor.BIG_BORE, Machine.Power.HOLESHOT)
 		var fast := sprint(sand, kind, Machine.Motor.RACE_BUILD, Machine.Power.UNLIMITED)

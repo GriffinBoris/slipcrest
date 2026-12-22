@@ -1,20 +1,14 @@
-extends Node2D
+extends "res://src/overlay_canvas.gd"
 const BOLD=preload("res://assets/fonts/BarlowCondensed-BlackItalic.ttf")
 const WHITE=Color("fff9ec")
 const ACCENT=Color("ff6433")
-const INK=Color("0e171d")
 var typeface:=FontVariation.new()
 var showcase
 var hints:=0.
-var ramp:=GradientTexture2D.new()
 
 func _ready():
 	typeface.base_font=preload("res://assets/fonts/Outfit.ttf")
 	typeface.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("weight"):570}
-	var grad:=Gradient.new()
-	grad.colors=PackedColorArray([Color("060d1200"),Color("060d12df")])
-	ramp.gradient=grad
-	ramp.fill_to=Vector2(0,1)
 
 func label(at: Vector2, text: String, size: int, color:=WHITE, font: Font=typeface):
 	draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
@@ -33,9 +27,34 @@ func _draw():
 	if d.play.screen>0:
 		menu(d,s)
 		return
+	var minimal: bool=d.g.prefs.values[6]==1
+	if intro or not minimal:
+		gradient(0,h-165,w,165,Color("060d1200"),Color("060d12df"),false)
 	if not intro:
+		var m=d.g.riders[0]
+		if d.g.prefs.values[6]==2:
+			box(0,h-167,w,167,Color("050a12c9"))
 		instruments(d,s)
-	draw_texture_rect(ramp,Rect2(0,h-155,w,155),false)
+		if minimal:
+			txt(Vector2(w-34,h-36),"%03d MPH"%roundi(m.speed()*MPH),38,PAPER,DISPLAY,2,5)
+		else:
+			speedometer(m,s)
+			var style=d.play.style
+			var note: String=style.tricks if style.flash>0. else ""
+			if m.air>.22:
+				note=""
+			elif style.pending>0:
+				note="HOLD THE LANDING"
+			if m.disabled>0.:
+				note=("Y" if on_pad else "R")+"   RESPAWN"
+			if not d.paused:
+				feedback(m,s,note)
+			label(Vector2(36,h-61),d.play.FLEET[d.play.car].to_upper()+"    /    %d PTS"%int(style.score),29,PAPER,BOLD)
+			var keys:="Menu    Map and events" if on_pad else "M   Map       P   Games       T   Workshop       O   Online"
+			if hints>0.:
+				keys=mode+"    /    "+detail+"     •     "+("Menu    Options" if on_pad else "Esc    Options")
+			label(Vector2(36,h-29),keys,18,DIM)
+		d.g.prefs.diagnostic(self,s)
 	if d.paused:
 		draw_rect(Rect2(Vector2.ZERO,s),Color("07111b60"))
 		draw_string(BOLD,Vector2(0,h*.49),"RIDERS STILL LIVE" if d.online.live else "PAUSED",HORIZONTAL_ALIGNMENT_CENTER,w,76,white)
@@ -43,7 +62,7 @@ func _draw():
 	if intro:
 		for j in 3:
 			var p:=Vector2(58+j*13,h-79)
-			draw_colored_polygon(PackedVector2Array([p,p+Vector2(8,0),p+Vector2(13,-11),p+Vector2(5,-11)]),ACCENT)
+			solid(PackedVector2Array([p,p+Vector2(8,0),p+Vector2(13,-11),p+Vector2(5,-11)]),ACCENT)
 		label(Vector2(107,h-77),"SLIPCREST      /      "+d.film.LOCATIONS[d.film.stops].to_upper(),17)
 		label(Vector2(53,h-29),"RIDING TOUR",51,white,BOLD)
 		var left:=w-269.
@@ -51,20 +70,13 @@ func _draw():
 		label(Vector2(left+22,h-52),key,20,INK)
 		label(Vector2(left+102,h-50),"RIDE",30,WHITE,BOLD)
 		draw_rect(Rect2(0,h-4,w*d.film.ticks/float(d.film.LENGTH),4),ACCENT)
-	else:
-		var mph: int=roundi(d.g.riders[0].speed()*.621371)
-		label(Vector2(54,h-32),"%03d"%mph,63,white,BOLD)
-		label(Vector2(150,h-34),"MPH",17)
-		label(Vector2(w-380,h-42),"MENU    /    Map • Games • Workshop • Online" if on_pad else "M  Map    P  Games    T  Workshop    O  Online",15)
 	var x:=w*.5-292.
-	if intro or hints>0. or d.paused:
+	if intro or d.paused:
 		label(Vector2(x,h-62),mode+"      /      "+detail,21,white)
 		var tips:="L  Light      F  Detail      H  Hide UI      Space  Pause      F11  Fullscreen"
 		if on_pad:
 			tips="LS  Light     D-pad →  Detail     View  Hide UI     RS  Pause" if intro or d.paused else "LS  Light     View  Hide UI     RS  Pause"
 		label(Vector2(x,h-33),tips,17,Color("f5e6d4"))
-	else:
-		label(Vector2(x,h-39),"RT  Throttle      LT  Brake      X  Camera      Y  Recover" if on_pad else "W A S D  Ride       Shift  Drift       C  Camera       R  Recover",19)
 
 const MUTED=Color('b2c1be')
 const DARK=Color('101c20f5')
@@ -144,13 +156,13 @@ func menu(d,s:Vector2):
 		var line:=PackedVector2Array()
 		for point in job.legs[j].get_baked_points():
 			line.append(map_point(point,origin,scale_px))
-		draw_polyline(line,INK,7.,true)
-		draw_polyline(line,ACCENT if job.stage==j and j<3 else (MINT if j==3 else Color("edcf9c")),3.,true)
+		stroke(line,INK,7.,true)
+		stroke(line,ACCENT if job.stage==j and j<3 else (MINT if j==3 else Color("edcf9c")),3.,true)
 	var lap:=PackedVector2Array()
 	for gate in p.Circuit.COUNT+1:
 		lap.append(map_point(p.Circuit.gate(gate),origin,scale_px))
-	draw_polyline(lap,INK,7.,true)
-	draw_polyline(lap,ACCENT,3.,true)
+	stroke(lap,INK,7.,true)
+	stroke(lap,ACCENT,3.,true)
 	var mx_at:=map_point(p.Circuit.CENTER,origin,scale_px)
 	draw_rect(Rect2(mx_at+Vector2(-61,-16),Vector2(122,31)),INK)
 	label(mx_at+Vector2(-51,6),"Red Basin MX",16,WHITE)
@@ -159,23 +171,23 @@ func menu(d,s:Vector2):
 		var dx:=-163. if j==2 else 14.
 		draw_rect(Rect2(pos+Vector2(dx,-16),Vector2(146,31)),INK)
 		label(pos+Vector2(dx+9.,6.),job.LABEL[j],17,WHITE)
-		draw_circle(pos,12.,ACCENT if j==job.target() else WHITE)
+		disc(pos,12.,ACCENT if j==job.target() else WHITE)
 		label(pos+Vector2(-5,6),str(j+1),16,INK)
 	var m=d.g.riders[0]
 	var here:=map_point(Vector2(m.p.x,m.p.z),origin,scale_px)
 	if Rect2(origin,Vector2.ONE*scale_px).has_point(here):
-		draw_circle(here,7.,INK)
-		draw_circle(here,5.,MINT)
+		disc(here,7.,INK)
+		disc(here,5.,MINT)
 		draw_line(here,here+Vector2(m.basis.z.x,m.basis.z.z)*18.,MINT,4.,true)
 	if d.online.live:
 		for peer in d.g.session.peers.values():
 			var v:Vector3=peer.model.p
 			var q:=map_point(Vector2(v.x,v.z),origin,scale_px)
 			if Rect2(origin,Vector2.ONE*scale_px).has_point(q):
-				draw_circle(q,7.,INK)
-				draw_circle(q,5.,Color("6abaff"))
+				disc(q,7.,INK)
+				disc(q,5.,Color("6abaff"))
 	if not job.tagging:
-		draw_circle(map_point(job.truck_pos,origin,scale_px),4.,Color("ffca6b"))
+		disc(map_point(job.truck_pos,origin,scale_px),4.,Color("ffca6b"))
 	label(origin+Vector2(0,34+scale_px),"MINT   Rider           GOLD   Service truck           ORANGE   Delivery route",16,WHITE)
 	var note:String=TASK[p.row-1] if p.row>=1 and p.row<=4 else job.objective()
 	label(Vector2(x+40,top+619),note,19,MINT)
@@ -225,7 +237,12 @@ func instruments(d,s:Vector2):
 		var session=d.g.session
 		var race=session.rally
 		var room=session.room
-		sub="ONLINE    /    "+room.invite+"    •    %d / 10 RIDERS"%room.seats.size()
+		room_plate(s,room)
+		sub="ONLINE"
+		if not race.owner:
+			sub="ONLINE    /    FREE RIDE"
+			title="Open Online to pick a challenge"
+			arrow=false
 		if race.owner:
 			arrow=false
 			sub+="    •    "+race.TYPES[race.kind].to_upper()
@@ -262,13 +279,14 @@ func instruments(d,s:Vector2):
 					if race.extra.grace>0.:title+="   •   Shield %.1f"%race.extra.grace
 		if room.recovering:title="Reconnecting…"
 		elif d.g.status_time>0. and not race.owner:title=d.g.status
-	if r.sprint and r.passed==6:title=r.objective()
+	if r.sprint and r.passed==6 and not d.online.live:title=r.objective()
 	var w:=maxf(367.,typeface.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+48.)
 	w=maxf(w,typeface.get_string_size(sub,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+48.)
+	w=minf(w,s.x*.5-94.)
 	draw_rect(Rect2(41,34,w,85),Color('0c171ce5'))
 	draw_rect(Rect2(41,34,4,85),ACCENT)
-	label(Vector2(63,66),sub,15,MINT)
-	label(Vector2(63,99),title,22,WHITE)
+	label(Vector2(63,66),sub,fit(sub,typeface,17,w-43),CYAN)
+	label(Vector2(63,99),title,fit(title,typeface,23,w-43),WHITE)
 	if r.progress>0.:
 		draw_rect(Rect2(42,115,w*r.progress/r.HOLD,5),MINT)
 	if arrow:
@@ -277,14 +295,10 @@ func instruments(d,s:Vector2):
 		var dir:=Vector2(m.basis.z.x,m.basis.z.z)
 		var angle:=dir.angle_to(v)
 		var ray:=Vector2.UP.rotated(angle)
-		draw_circle(center,27.,Color("0c171cde"))
-		draw_colored_polygon(PackedVector2Array([center+ray*17.,center-ray*11.+ray.orthogonal()*12.,center-ray*6.,center-ray*11.-ray.orthogonal()*12.]),ACCENT)
-	draw_rect(Rect2(s.x-368,34,326,85),Color('0c171ce5'))
-	label(Vector2(s.x-347,66),p.FLEET[p.car].to_upper()+"    /    %d PTS"%int(p.style.score),16,MUTED)
-	var action:String=p.style.tricks if p.style.flash>0. else "Peak   %d MPH"%roundi(p.top)
-	if m.flying:action="AIR     /     %d°   %d°   %d°"%[roundi(rad_to_deg(p.style.rotation.x)),roundi(rad_to_deg(p.style.rotation.y)),roundi(rad_to_deg(p.style.rotation.z))]
-	elif p.style.pending>0:action="Hold the landing"
-	label(Vector2(s.x-347,102),action,27,WHITE,BOLD)
+		disc(center,27.,Color("0c171cde"))
+		solid(PackedVector2Array([center+ray*17.,center-ray*11.+ray.orthogonal()*12.,center-ray*6.,center-ray*11.-ray.orthogonal()*12.]),ACCENT)
+	if not d.online.live and d.g.prefs.values[6]!=1:
+		txt(Vector2(s.x-37,61),"PEAK   %d MPH"%roundi(p.top),25,WHITE,DISPLAY,2,4)
 
 func online_value(d,row:int)->String:
 	var net=d.online

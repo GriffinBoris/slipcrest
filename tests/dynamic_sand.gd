@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Machine = preload("res://src/machine.gd")
 const Sand = preload("res://src/sand.gd")
 const DT := 1. / 120.
 const CELL := Sand.PITCH
@@ -56,9 +57,97 @@ func _initialize():
 	var repeated := sweep(s, 45., 6., .0, .60, 3)
 	expect(repeated.z > first.z * 1.3, "another pass digs through the refill")
 	expect(repeated.w > first.w * 1.1, "old banks receive fresh sand")
+	everyday_tracks(s)
+	deep_tracks(s)
 	burnout(s)
 	print("Dynamic sand: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+# Use real suspension and drivetrain input. A rolling tire should move sand
+# even without a throttle snap, brake hold or steering input.
+func everyday_tracks(s: Pad):
+	var depths: Array[float] = []
+	for gas in [0., .45, 1., -1.]:
+		s.reseed(0)
+		depths.append(rail_pass(s, gas, PackedVector3Array()))
+	print("  Settled rail depth, coast / roll-on / full / reverse (m) ", depths)
+	expect(minf(depths[0], depths[1]) > .065, "coasting and part throttle cut loose sand")
+	expect(depths[2] > depths[1] * 1.2, "wheelspin deepens the rolling line")
+	expect(depths[3] > .04, "reverse cuts a track")
+
+	# Sample the same ground each time, including when the wheels start
+	# following a bank to one side of their original track.
+	s.reseed(0)
+	var path := PackedVector3Array()
+	var laps: Array[float] = []
+	for lap in 8:
+		laps.append(rail_pass(s, 1., path))
+	print("  Settled depth at the first pass footprints (m) ", laps)
+	expect(laps.back() > laps.front() * 1.3, "ordinary laps deepen the same rut")
+	expect(laps.back() > laps[3], "the settled line keeps yielding after four passes")
+
+
+func rail_pass(s: Pad, gas: float, path: PackedVector3Array) -> float:
+	var m := Machine.new(s, Machine.RAIL)
+	m.spawn(Vector2.ZERO)
+	m.v.z = 15. if gas >= 0. else -1.
+	m.gear = 2 if gas >= 0. else 1
+	for wheel in m.wheels:
+		wheel.speed = m.v.z / wheel.radius
+	var first := path.is_empty()
+	var ordinary := true
+	var error := 0.
+	for tick in 156:
+		m.step(DT, maxf(0., gas), maxf(0., -gas), 0., 0., 0., false)
+		var cut := 0.
+		for wheel in m.wheels:
+			if not wheel.front and wheel.contact:
+				cut = maxf(cut, -s.offset(wheel.hit.x, wheel.hit.z))
+		error = maxf(error, absf(m.rut_depth - cut))
+		var rear: Machine.Tire = m.wheels.back()
+		ordinary = ordinary and not m.digging and not m.bogged and m.disabled <= 0.
+		if first and rear.contact and tick > 14 and tick < 135:
+			path.append(rear.hit)
+		s.settle(DT)
+	expect(error < .00001 and m.rut_gauge > .01, "live depth follows the rear contact")
+	expect(path.size() > 70 and ordinary, "ordinary driving leaves a line")
+	for tick in 1200:
+		if s.in_flight.is_empty() and s.avalanches.is_empty() and s.slides.is_empty():
+			break
+		s.settle(DT)
+	var depth := 0.
+	for point in path:
+		depth -= s.offset(point.x, point.z)
+	expect(s.avalanches.is_empty() and s.in_flight.is_empty() and s.slides.is_empty(), "driving debris settles")
+	expect(absf(volume(s)) < .00001, "driving conserves sand at throttle %.2f" % gas)
+	return depth / maxi(1, path.size())
+
+
+# Give the same slow, unpowered tread a level floor at different depths.
+# Inspect the fresh cut before material can fall in from outside the fixture.
+func deep_tracks(s: Pad):
+	var cuts: Array[float] = []
+	for depth: float in [.5, 2., 5., 10.]:
+		s.reseed(0)
+		for z in range(-10, 11):
+			for x in range(-10, 11):
+				s.add(Vector2i(x, z), -depth, 0., false)
+		var initial := volume(s)
+		var last := Vector3.ZERO
+		for tick in 24:
+			var pos := last + Vector3.BACK * .10 * DT
+			s.imprint(pos, last, .23, 1., 0., DT, 0., .34, .1 / .34, Vector2.DOWN)
+			last = pos
+		cuts.append(-s.pixel(0, 0) - depth)
+		expect(absf(volume(s) - initial) < .000001, "deep rolling cut moves the same volume into banks")
+	print("  Slow rolling cut at 0.5, 2, 5 and 10 m (m) ", cuts)
+	expect(cuts.min() > .001 and cuts.back() > cuts.front() * .5, "fresh floors keep yielding at depth")
+	s.reseed(0)
+	s.imprint(Vector3.ZERO, Vector3.ZERO, .23, 1., 0., DT)
+	s.imprint(Vector3.RIGHT * 3., Vector3.ZERO, .23, 1., 12., DT)
+	s.imprint(Vector3.BACK * .08, Vector3.ZERO, .23, 0., 12., DT)
+	expect(s.touched == 0 and not s.tiles, "idle, teleports and unloaded wheels leave no cut")
 
 
 # Return excavated and lifted litres per metre, mean depth and bank height.

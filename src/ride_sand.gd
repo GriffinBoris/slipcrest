@@ -48,7 +48,7 @@ func imprint(
 		return Vector3.ZERO
 	var delta := Vector2(last.x - pos.x, last.z - pos.z)
 	var length := delta.length() / PITCH
-	if length > 22. or (length < .025 and slip < 1.) or load_ratio <= 0.:
+	if not moving_contact(length, slip, load_ratio):
 		return Vector3.ZERO
 	var i := pending.size()
 	if i >= STRIDE * MAX_HITS:

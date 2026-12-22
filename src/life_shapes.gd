@@ -1,6 +1,6 @@
 extends "res://src/outposts.gd"
-# Offline mesh builder. Never attached to the scene tree. Reuse the same
-# pole, tent and frond construction as the existing manned outposts.
+# Build shared landmark meshes once, before streaming starts. Reuse the
+# pole, tent and plant construction from the manned outposts.
 var library := {}
 var random := RandomNumberGenerator.new()
 var paint := StandardMaterial3D.new()
@@ -38,20 +38,8 @@ func build() -> Dictionary:
 	lights.generate_normals()
 	lights.set_material(glow)
 	library["lamp"] = lights.commit()
-	batch.clear()
-	_palm(Vector2.ZERO,7.6,random)
-	var trunk: Mesh = fixtures.back().mesh
-	trunk.surface_set_material(0,paint)
-	library["palm"] = trunk
-	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	acacia()
-	save("tree")
-	for j in 13:
-		var at := Vector3.RIGHT.rotated(Vector3.UP,j*2.4)*random.randf_range(.1,.81)
-		var tip := at+Vector3.UP*random.randf_range(.34,1.22)
-		_pole(Vector3.DOWN*.16,tip,.033,ROPE)
-		clump(tip,Vector3(.47,.36,.46),Color("87834b").darkened(random.randf()*.31))
-	save("bush")
+	for kind in ["palm","tree","bush"]:
+		library[kind] = Plants.plant(kind)
 	for i in 3:
 		balloon(i)
 		save("balloon"+str(i))
@@ -122,37 +110,6 @@ func _arch():
 			ring.append(crown + d*r + Vector3.UP * random.randf_range(-.22,.22))
 		strip(last,ring,Color("e3e3e3"))
 		last = ring
-
-
-func clump(p: Vector3, extent: Vector3, hue: Color):
-	var last := PackedVector3Array()
-	for j in 5:
-		var ring := PackedVector3Array()
-		var a := PI*(j*.25-.5)
-		for k in 8:
-			var r := cos(a)*random.randf_range(.78,1.18)
-			var v := Vector3(r*cos(TAU*k/8.),sin(a),r*sin(TAU*k/8.))
-			ring.append(p + extent*v)
-		strip(last,ring,hue.darkened((4.-j)*.09))
-		last = ring
-
-
-func acacia():
-	var fork := Vector3(.47,2.,.13)
-	_pole(Vector3.DOWN*1.4,fork,.278,ROPE)
-	for i in 9:
-		var out := Vector3.RIGHT.rotated(Vector3.UP,i*2.39996)
-		var joint := fork + out*random.randf_range(.78,2.1)+Vector3.UP*random.randf_range(.38,1.1)
-		_pole(fork,joint,.142,ROPE)
-		for j in 3:
-			var tip := joint + out.rotated(Vector3.UP,random.randf_range(-1.4,1.4))*random.randf_range(.6,2.5)
-			tip.y += random.randf_range(.94,1.61)
-			_pole(joint,tip,.065,Color("584434"))
-			var color := Color("606733").lerp(Color("a3984d"),random.randf()*.86)
-			clump(tip,Vector3(1.34,.63,1.24),color)
-			for k in 2:
-				var sprig := tip+Vector3.RIGHT.rotated(Vector3.UP,random.randf()*TAU)*1.18
-				clump(sprig,Vector3(.55,.33,.56),color.darkened(random.randf()*.26))
 
 
 func balloon(which: int):

@@ -9,6 +9,11 @@ const SIZE := 450
 const CHUNK := 394
 const LIMIT := 8
 const CODEC := 0xD2
+const SHALLOW := 2.8
+# The upper bit of the chunk number selects half-float heights. Older
+# readers reject that number as out of range instead of decoding a bad bed.
+const WIDE := 0x80
+const MAX_OFFSET := 2. * preload("res://src/friend_pose.gd").ALTITUDE_LIMIT
 var outgoing := {}
 var assembling := {}
 var sweep := 0
@@ -80,17 +85,28 @@ static func encode(layers: Array) -> Array:
 			heights.resize(side,side,Image.INTERPOLATE_BILINEAR)
 			density.resize(side,side,Image.INTERPOLATE_BILINEAR)
 		var cells := side*side
+		var high := heights.get_data().to_float32_array()
+		var wide := false
+		for h in high:
+			if absf(h) > SHALLOW:
+				wide = true
+				break
+		# Preserve small ripples next to a deep trench without enlarging
+		# regular track packets or changing the on-disk save.
 		var raw := PackedByteArray()
-		raw.resize(cells*2)
-		var high := heights.get_data()
+		var start := cells * (2 if wide else 1)
+		raw.resize(start + cells)
 		var pack := density.get_data()
 		for i in cells:
-			var h := high.decode_float(4*i)
-			raw.encode_s8(i,roundi(signf(h)*sqrt(minf(1.,absf(h)/2.8))*127.))
-			raw[cells+i] = pack[i] & 0xf0
+			var h := high[i]
+			if wide:
+				raw.encode_half(i*2, h)
+			else:
+				raw.encode_s8(i, roundi(signf(h) * sqrt(absf(h) / SHALLOW) * 127.))
+			raw[start+i] = pack[i] & 0xf0
 		var data := raw.compress(FileAccess.COMPRESSION_ZSTD)
 		if data.size() <= CHUNK*LIMIT:
-			return [side,data]
+			return [side, data, WIDE if wide else 0]
 	return []
 
 
@@ -134,7 +150,7 @@ func extend(session, out: PackedByteArray):
 		if encoded.is_empty():
 			return
 		sweep = (sweep+1) & 255
-		outgoing[id] = [key,encoded[0],encoded[1],0,sweep]
+		outgoing[id] = [key,encoded[0],encoded[1],0,sweep,encoded[2]]
 	var tx: Array = outgoing[id]
 	var data: PackedByteArray = tx[2]
 	var n: int = tx[3]
@@ -144,7 +160,7 @@ func extend(session, out: PackedByteArray):
 	out.encode_s16(46,tx[0].y)
 	out[49] = CODEC
 	out[50] = tx[1]
-	out[51] = n
+	out[51] = n | tx[5]
 	out.encode_u16(52,data.size())
 	out[54] = tx[4]
 	for j in mini(CHUNK,data.size()-n*CHUNK):
@@ -167,30 +183,39 @@ func receive(g, id: int, packet: PackedByteArray):
 	if terrain.tiles.has(key) or terrain.archived.has(key) or saved.has(key):
 		return
 	var side := packet[50]
-	var n := packet[51]
+	var wide := (packet[51] & WIDE) != 0
+	var n := packet[51] & ~WIDE
 	var count := packet.decode_u16(52)
 	if side not in [128,64,32,24] or count<1 or count>CHUNK*LIMIT or n*CHUNK>=count:
 		return
 	if n==0:
-		assembling = {"key":key,"seq":packet[54],"side":side,"length":count,"bytes":PackedByteArray()}
+		assembling = {"key":key,"seq":packet[54],"side":side,"wide":wide,"length":count,"bytes":PackedByteArray()}
 	if not assembling or assembling.key!=key or assembling.seq!=packet[54] or assembling.side!=side or assembling.length!=count:
 		return
 	var bytes: PackedByteArray = assembling.bytes
-	if bytes.size()!=n*CHUNK:
+	if assembling.wide != wide or bytes.size()!=n*CHUNK:
 		return
 	bytes.append_array(packet.slice(56,56+mini(CHUNK,count-bytes.size())))
 	if bytes.size()!=count:
 		return
 	assembling.clear()
 	var cells := side*side
-	var raw := bytes.decompress(cells*2,FileAccess.COMPRESSION_ZSTD)
-	if raw.size()!=cells*2:
+	var start := cells * (2 if wide else 1)
+	var raw := bytes.decompress(start + cells,FileAccess.COMPRESSION_ZSTD)
+	if raw.size()!=start + cells:
 		return
 	var patch := Image.create(side,side,false,Image.FORMAT_RF)
-	var density := Image.create_from_data(side,side,false,Image.FORMAT_R8,raw.slice(cells))
+	var density := Image.create_from_data(side,side,false,Image.FORMAT_R8,raw.slice(start))
 	for i in cells:
-		var q := clampf(raw.decode_s8(i)/127.,-1.,1.)
-		patch.set_pixel(i%side,i/side,Color(q*absf(q)*2.8,0.,0.))
+		var h: float
+		if wide:
+			h = raw.decode_half(i*2)
+			if not is_finite(h) or absf(h) > MAX_OFFSET:
+				return
+		else:
+			var q := clampf(raw.decode_s8(i)/127.,-1.,1.)
+			h = q * absf(q) * SHALLOW
+		patch.set_pixel(i%side,i/side,Color(h,0.,0.))
 	if side < Sand.TILE:
 		patch.resize(Sand.TILE,Sand.TILE,Image.INTERPOLATE_BILINEAR)
 		density.resize(Sand.TILE,Sand.TILE,Image.INTERPOLATE_BILINEAR)

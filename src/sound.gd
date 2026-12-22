@@ -115,7 +115,10 @@ func set_frozen(paused: bool):
 
 
 func stop():
+	# The audio thread needs a chance to retire paused generators when a
+	# rider leaves the pause menu for another vehicle or the garage.
 	for player in players + cues:
+		player.stream_paused = false
 		player.stop()
 
 

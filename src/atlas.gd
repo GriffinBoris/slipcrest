@@ -300,14 +300,16 @@ func draw(ui,s: Vector2):
 		var pos := project(rows[i][1])
 		if not Rect2(602,92,896,696).has_point(pos):
 			continue
-		ui.draw_circle(pos,9.,ui.INK)
-		ui.draw_circle(pos,6.,ui.CYAN if not i else (ui.YELLOW if not rows[i][2] else ui.PAPER))
+		ui.disc(pos,9.,ui.INK)
+		ui.disc(pos,6.,ui.CYAN if not i else (ui.YELLOW if not rows[i][2] else ui.PAPER))
 	if is_instance_of(g.session,g.GroupRide):
 		for rider in g.session.peers.values():
 			var pos := project(flat(rider.model))
 			if Rect2(602,92,896,696).has_point(pos):
-				ui.draw_circle(pos,7.,ui.ORANGE)
-	ui.draw_arc(Vector2(1050,440),19.,0.,TAU,48,ui.YELLOW,3.,true)
+				ui.disc(pos,7.,ui.ORANGE)
+	for i in 32:
+		var origin := Vector2(1050,440)
+		ui.draw_line(origin + 19.*Vector2.from_angle(i*TAU/32.),origin + 19.*Vector2.from_angle((i+1)*TAU/32.),ui.YELLOW,3.,true)
 	ui.txt(Vector2(1050,403),rows[index][0],26,ui.PAPER,ui.body,1,5)
 	ui.txt(Vector2(1484,774),"%.1f MI ACROSS" % (span/1609.344),22,ui.PAPER,ui.DISPLAY,2,4)
 	var hint := "↑ ↓  Place      ‹ ›  Zoom      A / Enter  Pin      B / Esc  Back"
@@ -331,4 +333,4 @@ func guide(ui, size: Vector2, i: int):
 			label = "QUAD   /   "+label if delta.length()>9.14 else g.controls.hint(g.controls.slots[0],"tow")+"    ATTACH"
 		else:
 			label = "PULL   /   %d FT LEFT" % ceili(maxf(0.,18.3-goal.distance_to(origin))/.3048)
-	ui.txt(Vector2(x,243. if g.rear_view.view and g.session.playing else 205.),("◀   " if relative>.46 else "")+label+("   ▶" if relative<-.46 else ""),25,ui.YELLOW,ui.DISPLAY,1,4)
+	ui.txt(Vector2(x,257. if g.rear_view.view else 205.),("◀   " if relative>.46 else "")+label+("   ▶" if relative<-.46 else ""),25,ui.YELLOW,ui.DISPLAY,1,4)

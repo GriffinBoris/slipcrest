@@ -83,7 +83,9 @@ func _ready() -> void:
 	key.shadow_enabled = true
 	# Distant dunes already have the sun horizon. Concentrate the four
 	# shadow cascades near the tires to avoid streaks on grazing slopes.
-	key.light_angular_distance = .64
+	# Use filtered shadow maps with a bounded kernel. The contact-hardening
+	# search was especially expensive when sand filled the garage view.
+	key.light_angular_distance = 0.
 	key.shadow_bias = .041
 	key.shadow_normal_bias = .84
 	key.directional_shadow_max_distance = 90.
@@ -91,15 +93,24 @@ func _ready() -> void:
 	key.directional_shadow_split_2 = .148
 	key.directional_shadow_split_3 = .394
 	key.directional_shadow_blend_splits = true
-	key.shadow_blur = 1.16
+	key.shadow_blur = 1.36
 	key.look_at(-Vector3(1., .608, 1.), Vector3.UP)
 
 
-func quality(high: bool, full_detail := true) -> void:
+func quality(high: bool, full_detail := true, economy := false, district := false) -> void:
 	env.ssao_enabled = high and full_detail
 	env.ssil_enabled = high and full_detail
-	env.glow_enabled = high
-	key.directional_shadow_max_distance = 94. if high and full_detail else 74.
+	env.glow_enabled = high and not economy
+	if not full_detail:
+		env.volumetric_fog_enabled = false
+	# Baked dune horizons take over beyond the two local shadow cascades.
+	var short_range := economy or district
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if short_range else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	key.directional_shadow_split_1 = .195 if short_range else .066
+	if short_range:
+		key.directional_shadow_max_distance = 42. if economy else 51.
+	else:
+		key.directional_shadow_max_distance = 94. if high and full_detail else 74.
 
 
 # Fixed presets use baked horizons. The day cycle traces its own sun path.

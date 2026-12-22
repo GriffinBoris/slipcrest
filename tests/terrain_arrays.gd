@@ -104,6 +104,58 @@ func check_art(field: Field):
 		printerr("FAIL foliage has stale wind or position")
 
 
+# Run the production sampler across an entire row of the near and far
+# windows. Simulate stale GPU data by filling unused layers with a real cut.
+# The page lookup must reject every copy while keeping the two valid tracks.
+func check_track_row(field: Field):
+	var world := field.model
+	var image := world.get_tile(Vector2i(-2, 3))
+	image.fill(Color(-.17,0,0))
+	world.get_tile(Vector2i(17,3)).fill(Color(-.17,0,0))
+	field.sync(Vector3.ZERO)
+	var bogus := field.blank[0].duplicate() as Image
+	bogus.fill(Color(-.17,0,0))
+	var far_bogus := field.distant.blank.duplicate() as Image
+	far_bogus.fill(Color(-.17,0,0))
+	for x in range(-10,11):
+		var layer := Field.slot(Vector2i(x,3))
+		if not field.occupied.has(layer):
+			field.cuts.update_layer(bogus,layer)
+	for x in range(-14,14):
+		var layer := field.distant.slot(Vector2i(x,1))
+		if not field.distant.occupied.has(layer):
+			field.distant.atlas.update_layer(far_bogus,layer)
+	var view := SubViewport.new()
+	view.size = Vector2i(56,2)
+	root.add_child(view)
+	var probe := ColorRect.new()
+	probe.size = view.size
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """shader_type canvas_item;
+#include "res://shaders/surface.gdshaderinc"
+void fragment(){
+	vec2 at = vec2((floor(UV.x*56.)-27.5)*5.,17.5);
+	COLOR = vec4(step(.001,abs(offset(at))),0.,0.,1.);
+}"""
+	for key in ["cuts","distant_cuts","cell_pitch","patch_count","distant_count",
+			"track_layers","track_origin","patch_center"]:
+		mat.set_shader_parameter(key,field.material.get_shader_parameter(key))
+	probe.material = mat
+	view.add_child(probe)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var result := view.get_texture().get_image()
+	for x in range(-28,28):
+		checks += 1
+		var cut := result.get_pixel(x+28,0).r > .5
+		if cut != (x in [-2,17]):
+			failures += 1
+			printerr("FAIL unexpected track row at ",x," cut ",cut)
+	view.free()
+
+
 func run():
 	if DisplayServer.get_name() == "headless":
 		printerr("Run this test with a graphics device")
@@ -112,6 +164,10 @@ func run():
 	var g = Game.instantiate()
 	g.demo = true
 	root.add_child(g)
+	checks += 1
+	if g.fields.size() != 1 or g.views[1].size != Vector2i(2, 2) or g.panels[1].visible:
+		failures += 1
+		printerr("FAIL solo allocated split terrain or render target")
 	g.layout = 1
 	g.launch()
 	g.set_process(false)
@@ -187,9 +243,15 @@ func run():
 	await RenderingServer.frame_post_draw
 	check(g.fields[0], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	check_floor(g.fields[0], Vector2i.ZERO, Vector2i(0, 26), true)
+	await check_track_row(g.fields[1])
 	# A guest launches and renders once before the partner exists. A partial
 	# display transform must never survive that frame or the next one.
+	var split_field: WeakRef = weakref(g.fields[1])
 	g.garage()
+	checks += 1
+	if g.fields.size() != 1 or split_field.get_ref() or g.views[1].render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		failures += 1
+		printerr("FAIL split terrain survived return to garage")
 	g.session.link.mine = g.session.profile(g)
 	g.session.link.theirs = g.session.link.mine
 	g.session.link.prepare_world(g.session.link.mine, 0, 0, 0)

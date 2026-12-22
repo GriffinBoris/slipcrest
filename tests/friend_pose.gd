@@ -44,6 +44,7 @@ func _initialize():
 		hostile(local, remote)
 		relocate(local, remote)
 		spin_in_place(local, remote)
+	deep_floor()
 	landscapes()
 	print("Friend pose: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -188,6 +189,26 @@ func spin_in_place(local: Machine, remote: Machine):
 		w.hit.x += 6.
 	ok = Pose.apply(remote, Pose.encode(local), .86)
 	expect(ok and touched == remote.sand.touched and remote.p.x > 4., label + "bounded catch-up")
+
+
+func deep_floor():
+	var a := Lane.new()
+	var b := Lane.new()
+	var local := Machine.new(a)
+	var remote := Machine.new(b)
+	for z in range(-45, 46):
+		for x in range(-23, 24):
+			a.add(Vector2i(x, z), -16., 0., false)
+			b.add(Vector2i(x, z), -16., 0., false)
+	local.spawn(Vector2.ZERO)
+	local.step(DT, .3, 0., 0., 0., 0., false)
+	var frame := Pose.encode(local)
+	expect(local.rut_depth > 15. and Pose.apply(remote, frame, 1.), "rider visible in a shared deep trench")
+	expect(remote.p == local.p and remote.rut_depth == local.rut_depth, "shared depth survives pose encoding")
+	local.rut_depth = 60.
+	expect(not Pose.apply(remote, Pose.encode(local), 1.), "reject invented depth on a real floor")
+	b.reseed(0)
+	expect(not Pose.apply(remote, frame, 1.), "reject a buried chassis on uncut sand")
 
 
 func landscapes():

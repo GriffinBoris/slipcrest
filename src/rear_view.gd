@@ -46,7 +46,7 @@ func draw(ui, size: Vector2):
 	if not view:
 		return
 	var m = ui.game.riders[0]
-	var y := 136. if ui.game.session.playing else 18.
+	var y := 18.
 	var x := size.x*.5 - 147.
 	ui.box(x-6.,y-5.,306.,96.,ui.INK)
 	ui.draw_texture_rect(view.get_texture(),Rect2(x,y,-294.,86.),false)

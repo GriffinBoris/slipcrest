@@ -7,6 +7,9 @@ const RPM_PER_RAD := 60. / TAU
 const IDLE := 1400. / RPM_PER_RAD
 # Combined gearbox and final drive. 120 Hz simulation uses rad/s internally.
 const RATIOS := [0., 29.5, 20.35, 14.42, 10.65, 8.04, 6.27]
+# Wider spread for the high-output rail, UTV and truck. Shorter low
+# gears carry the extra load of moving sand. Sixth stays unchanged.
+const WIDE_RATIOS := [0., 38., 26.5, 17., 11.8, 8.7, 6.27]
 # Save-compatible indices. Each motor changes the rotating assembly, torque
 # peak and final drive. A map selects output, throttle rise and launch slip.
 enum Motor { STOCK, TORQUE, HIGH_REV, BIG_BORE, RACE_BUILD }
@@ -72,6 +75,7 @@ var wheel_reaction := 0.
 var wheelbase: float
 var pull: float
 var watts: float
+var ratios := RATIOS
 var gearing: float
 var throttle_rate: float
 var torque_peak: float
@@ -144,8 +148,11 @@ var gear_wait := 0.
 var pitch_input := 0.
 var lean_input := 0.
 var air_assist := true
+# Front brake anchor for a standing burnout. Kept in the shared rider pose.
+# This constrains the chassis only. Every wheel uses the same sand solver.
 var digging := false
 var rut_depth := 0.
+var rut_gauge := 0.
 var sand_work := 0.
 var dust_load := 0.
 var surface_pulse := 0.
@@ -201,6 +208,7 @@ func _init(terrain: Sand, model = MX, setup_values: Array = []):
 	tire = parts[0]
 	motor = parts[1]
 	power = parts[2]
+	ratios = WIDE_RATIOS if power == Power.UNLIMITED and caged() else RATIOS
 	suspension = parts[3]
 	pressure = parts[4]
 	footprint = [1., 1.14, .91][pressure]
@@ -352,6 +360,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	breakout = 0.
 	digging = false
 	rut_depth = 0.
+	rut_gauge = 0.
 	bogged = false
 	bog_level = 0.
 	settled_demand = 0.
@@ -488,10 +497,10 @@ func shift(direction: int) -> bool:
 	if not manual or disabled > 0. or gear_wait > 0. or absi(direction) != 1:
 		return false
 	var selected := gear + direction
-	if selected < 1 or selected >= RATIOS.size():
+	if selected < 1 or selected >= ratios.size():
 		return false
 	var axle := maxf(absf(_axle_rate()), absf(v.dot(basis.z)) / wheels.back().radius)
-	if direction < 0 and axle * RATIOS[selected] * gearing * RPM_PER_RAD > 10250.:
+	if direction < 0 and axle * ratios[selected] * gearing * RPM_PER_RAD > 10250.:
 		return false
 	gear = selected
 	gear_wait = .145 if direction > 0 else .115
@@ -503,6 +512,11 @@ func _axle_rate() -> float:
 	return (axle + wheels[-2].speed) * .5 if quad else axle
 
 
+# Only filter the display. Replayed prediction ticks must not advance it.
+func sample_rut(dt: float):
+	rut_gauge = lerpf(rut_gauge, rut_depth, 1. - exp(-dt * 8.))
+
+
 # Apply combustion torque to the engine rotor, then solve a friction clutch
 # between that rotor and the rear axle. Limit the transmitted impulse both by
 # the clutch plates and the impulse that would exactly synchronize the shafts.
@@ -510,7 +524,7 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 	var axle := _axle_rate()
 	var radius: float = wheels.back().radius
 	var slip := axle * radius - forward_speed
-	var ratio: float = RATIOS[gear] * gearing
+	var ratio: float = ratios[gear] * gearing
 	var axle_rpm := absf(axle * ratio) * RPM_PER_RAD
 	if not manual and not clutch_pressed and gear_wait <= 0. and grounded:
 		# A spinning axle can hit redline at walking speed. Keep the
@@ -521,7 +535,7 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 		elif axle_rpm < 4620. and gear > 1:
 			gear -= 1
 			gear_wait = .145
-		ratio = RATIOS[gear] * gearing
+		ratio = ratios[gear] * gearing
 	var demand := absf(throttle)
 	var launch := smoothstep(.0, .22, demand)
 	# Separate the clutch under overrun and ease it during a shift.
@@ -538,8 +552,8 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 	# churning the hill. Never add speed directly to the chassis.
 	if grounded and not digging and drift < .05 and brake < .1 and not clutch_pressed:
 		var reserve := smoothstep(.67, .99, throttle)
-		capacity *= 1. + .14 * reserve + .28 * climb_load
-		torque_limit *= 1. + .04 * reserve + .16 * climb_load
+		capacity *= 1. + .14 * reserve + .32 * climb_load
+		torque_limit *= 1. + .04 * reserve + .18 * climb_load
 	if not quad:
 		# Meter the MX's surge when climbing a firm grade or lifting.
 		# Holding the bars back can still roll the bike over.
@@ -710,7 +724,7 @@ func step(
 	var cornering: float = (8.3 if quad else 9.15) - 1.2 * wheels.front().loose
 	var max_lock := minf(.595, ratio * 1.1 / (1. + magnitude * .021))
 	var curvature := minf(tan(max_lock) / wheelbase, cornering / maxf(1., magnitude * magnitude))
-	curvature *= 1. + turn_in * (.83 + pace * (.64 if quad else .11))
+	curvature *= 1. + turn_in * (.83 + pace * (.64 if quad else .11 + .18 * press * pace))
 	curvature *= 1. + (1. - drift) * (.30 - .15 * pace) * (1. if quad else .63)
 	var yaw_target := clampf(steering * forward_speed * curvature, -2.13, 2.13)
 	var scrub_angle := .021 * smoothstep(4., 13., magnitude) * (1. + drift)
@@ -730,7 +744,7 @@ func step(
 	var nose := Vector3(basis.z.x, 0., basis.z.z).normalized()
 	var leftward := Vector3.UP.cross(nose)
 	slip_angle = atan2(v.dot(leftward), maxf(2., v.dot(nose))) if grounded else 0.
-	var engage := smoothstep(.05, .63, absf(bar_input)) * smoothstep(2.5, 6., forward_speed)
+	var engage := smoothstep(.05, .58, absf(bar_input)) * smoothstep(2.5, 6., forward_speed)
 	engage *= 1. - smoothstep(.08, .46, brake)
 	if digging or rear_balance:
 		slide_control = 0.
@@ -802,9 +816,15 @@ func step(
 	for w in wheels:
 		var arm: Vector3 = basis * w.anchor
 		var center := p + arm
-		# The rail's wide, low-pressure tyres span several cells on each side
-		# of the wheel centre. Keep narrow tyres on their original contact.
 		var floor_y := sand.tire_height(center.x, center.z) if kind == RAIL else sand.height(center.x, center.z)
+		# The bike's wider rear tyre follows the narrow groove cut by the
+		# front. At speed its shoulders also support the load. Average the
+		# displaced layer across the tread, preserving the grade beneath it.
+		if not quad and not w.front and magnitude > 1.:
+			var shoulder: Vector3 = basis.x * (w.width * footprint * .5)
+			var edges := sand.offset(center.x - shoulder.x, center.z - shoulder.z)
+			edges += sand.offset(center.x + shoulder.x, center.z + shoulder.z)
+			floor_y += (edges * .5 - sand.offset(center.x, center.z)) * .5 * smoothstep(1., 12., magnitude)
 		# A round tyre first meets the high lip of a hole. Use a short rolling arc
 		# to prevent a deep rut rising all the way through the axle in one tick.
 		if breakout > 0. and not digging:
@@ -918,6 +938,10 @@ func step(
 			w.strike = maxf(w.strike, strike)
 			worst_v = maxf(worst_v, -norm_speed)
 			var progressive := 1. + .116 * maxf(0., -norm_speed - 2.)
+			# The narrow bike tire sinks into its own trench on landing.
+			# Sand closing behind the tire damps the first rebound.
+			if not quad and closing > 0. and touchdown > 0.:
+				progressive += .35 * w.loose * smoothstep(.0, .20, touchdown)
 			if wear:
 				# A bottomed damper takes permanent set. Only this corner
 				# loses support. Grip wears with sustained shear, not speed.
@@ -949,11 +973,6 @@ func step(
 			if wear:
 				w.tread_loss = minf(1.,w.tread_loss+dt*.006*smoothstep(3.,28.,absf(slip)+absf(side))*minf(1.,load/load_per))
 			var trench := smoothstep(.004, .135, depth)
-			if driven:
-				# On a tilted axle the footprint can be on the wall while
-				# the hub is over the pit. Read the actual tread for the HUD.
-				var cut_here := -sand.offset(w.hit.x, w.hit.z) if digging else depth
-				rut_depth = maxf(rut_depth, cut_here)
 			# Loose sand builds thrust more gradually. Once up to speed the
 			# tire rides higher. Each front wheel cuts its own line in turns.
 			var loose: float = w.loose
@@ -962,7 +981,10 @@ func step(
 			if driven:
 				mu += [.125, .18, .3, .153, .251, .24][kind] * smoothstep(.1, .9, throttle)
 			var bite := .71 - .39 * loose
-			var resistance := .035 + .049 * loose + .45 * plow + .034 * trench
+			# A wheel tracing an existing rut rolls on its packed floor.
+			# Only the portion crossing the wall pushes a fresh wedge.
+			var cross_rut := smoothstep(.15, 3., absf(side))
+			var resistance := .035 + .049 * loose + .45 * plow + (.011 + .023 * cross_rut) * trench
 			resistance += loose * .048 * smoothstep(.42, 3., absf(side))
 			var side_grip := 1.29 - .31 * loose + .65 * plow
 			var bridge := cohesion * (1. - .74 * smoothstep(.7, 7., absf(slip) + absf(side)))
@@ -1036,8 +1058,10 @@ func step(
 				mu *= 1. - .18 * power_oversteer
 				lateral *= 1. - .86 * power_oversteer
 				if quad:
-					# Rear drive on a tight turn leaves less bite across the tread.
-					lateral *= 1. - .32 * turn_in * press * maxf(throttle, 0.)
+					# The rear follows a separate line in a tight turn. At speed,
+					# a long chassis tracks more of the front tire's packed groove.
+					var loss := .32 - .09 * pace * smoothstep(1.95, 2.6, wheelbase)
+					lateral *= 1. - loss * turn_in * press * maxf(throttle, 0.)
 				# Spinning through a turn leaves less continuous tread in
 				# the bed. Recovery grows as the tire planes at speed.
 				var breakaway := .08 + .113 * press
@@ -1115,6 +1139,11 @@ func step(
 				# Let it reach available traction at less slip.
 				traction.x *= 1. + climb_load * .39
 			traction.x = clampf(traction.x, -spare, spare)
+			# Driven lugs repeatedly breaking the leading edge reduce the
+			# side force the newly raised shoulder can support.
+			if driven:
+				var strip := smoothstep(3., 13., slip) * powerslide
+				wedge *= 1. - .12 * strip * loose
 			traction.y -= (
 				signf(side) * wedge * (1. - drift * .38 - powerslide * .14 - .43 * power_oversteer if driven else 1.)
 			)
@@ -1141,20 +1170,17 @@ func step(
 			w.plow = clampf((plow * 2.2 + .58 * loose) * load / load_per, 0., 1.6)
 			work += w.plow * smoothstep(.1, 3.8, magnitude + w.slip) / wheels.size()
 			pulse = maxf(pulse, absf(load - w.force) / load_per * .52 + absf(sink_rate) * .29)
-			if load > 10. and (surface_v.length_squared() > .14 or w.slip > 1.):
+			# Send the same physical contact to the bed on every pass.
+			# Power only adds scoop when the driven tread outruns the ground.
+			if load > 0.:
 				var powered := 0.
-				if driven and slip > 0. and not clutch_pressed:
-					var attack := maxf(spinup, maxf(front_hold, climb_load))
-					if digging:
-						attack = 1.
-					if not fronts:
-						attack = maxf(attack, smoothstep(.12, .56, basis.z.y))
-					# A spinning lug keeps cutting after the initial rev dies down.
-					var rip := smoothstep(6., 15., slip) * smoothstep(.68, 1., throttle) * smoothstep(1., 6., magnitude)
-					attack = maxf(attack, rip * (.59 + .41 * loose) * (1. - .94 * pace) * smoothstep(.045, .33, absf(steering)))
-					powered = maxf(attack, maxf(powerslide, power_oversteer)) * smoothstep(.19, .86, throttle)
-					if not digging:
-						powered *= .17 + .83 * smoothstep(.45, 4., magnitude)
+				if driven and not clutch_pressed and slip * throttle > 0.:
+					# The more the tread slips relative to its travel, the more
+					# of the contact patch can carry sand away with the lugs.
+					var fraction := absf(slip) / maxf(.1, absf(slip) + absf(along))
+					var pickup := .32 + .68 * smoothstep(.08, .8, fraction)
+					var transfer := maxf(maxf(spinup, climb_load), maxf(powerslide, power_oversteer))
+					powered = absf(throttle) * maxf(pickup, transfer)
 				w.roost = sand.imprint(
 					w.hit,
 					w.previous if old else w.hit,
@@ -1175,6 +1201,9 @@ func step(
 					powered,
 					3 if tire == 1 and w.front else tire
 				)
+			# Measure after the cut, at the footprint rather than the hub.
+			if driven:
+				rut_depth = maxf(rut_depth, -sand.offset(w.hit.x, w.hit.z))
 			w.previous = w.hit
 		else:
 			w.sink = 0.
@@ -1211,6 +1240,8 @@ func step(
 			wheel_reaction -= iw * (w.speed - previous_rate) / dt
 	pivot = 0.
 	grounded = contacts > 0
+	if not predicting:
+		sample_rut(dt)
 	sand_work = lerpf(sand_work, work, 1. - exp(-dt * 17.))
 	surface_pulse = maxf(minf(pulse, 1.), surface_pulse - dt * 4.) if grounded else 0.
 	stunt = ""
@@ -1223,7 +1254,11 @@ func step(
 			var tilt := basis.y.dot(up)
 			# Yaw alone is recoverable. A hard impact on the roof or flank
 			# still crashes, and a buried tire can still roll the chassis.
-			if worst_v > 5. and tilt < .56:
+			# A steep nose-first impact can bury the bike's front wheel
+			# before the rear shares the load. Use the local slope so that
+			# following a steep landing face or landing yawed stays safe.
+			var nose_first := not quad and fronts == contacts and basis.z.dot(up) < -.62
+			if (worst_v > 5. and tilt < .56) or (nose_first and worst_v > 8.5):
 				_crash(v, spin)
 				return
 			touchdown = .24
@@ -1339,8 +1374,11 @@ func step(
 			# A hard rear-axle landing under power can pitch the chassis
 			# straight over. Move the rider farther forward as it climbs.
 			var threat := smoothstep(.19, .46, rise) * smoothstep(10., 22., magnitude)
+			# The bike balances on a single rear contact. Catch its rise
+			# a little earlier as it climbs the packed groove.
+			var neutral := .085 if quad else .066
 			var correction := clampf(
-				(rise - .085) * (19. + threat * 19.) - local.x * (3.2 + 3.7 * threat),
+				(rise - neutral) * (19. + threat * 19.) - local.x * (3.2 + 3.7 * threat),
 				0.,
 				12. + threat * 15.
 			)

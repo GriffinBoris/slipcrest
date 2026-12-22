@@ -12,6 +12,7 @@ uniform sampler2D shoal_albedo : repeat_enable, filter_linear_mipmap_anisotropic
 uniform sampler2D shoal_n : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float ring_scale=1.;
+uniform bool economy=false;
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/aggregate.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
@@ -96,18 +97,24 @@ float broken_bank(vec2 p, float delta){
 
 void vertex(){
 	vec2 c=MODEL_MATRIX[3].xz;
-	float step_size=VERTEX.y;
-	vec2 rel=VERTEX.xz-c;
+	// The depth mesh skips every other vertex. Anchor it to its own
+	// lattice so its triangles cannot alternate across the visible sand.
+	float step_size=abs(VERTEX.y);
+	bool caster=VERTEX.y<0.;
+	float pitch=caster?2.*step_size:step_size;
+	vec2 a=(floor(c/pitch)+round((VERTEX.xz-c)/pitch))*pitch;
+	vec2 rel=a-c;
 	float scale_ring=step_size>=64.*cell_pitch ? max(.75,ring_scale) : ring_scale;
 	float edge=max(abs(rel.x),abs(rel.y))/(step_size*scale_ring);
 	// Each outer strip morphs to its neighbour after the inner seam.
 	// Match the 192 / 224 / 224 / 192 / 144 widths in Field.clipmap.
 	if(step_size<cell_pitch*.75 || (step_size>cell_pitch*3. && step_size<cell_pitch*5.))edge*=.75;
 	else if(step_size<cell_pitch*3.)edge*=144./224.;
-	vec2 a=floor(c/step_size)*step_size+rel;
-	float big=step_size*2.;
-	vec2 b=(floor(c/big)+floor(rel/big+.5))*big;
-	vec2 p=mix(a,b,smoothstep(52.,71.,edge));
+	// Collapse odd world cells onto their even neighbour. The last
+	// two cells already match the next ring, even mid-way through a snap.
+	float big=pitch*2.;
+	vec2 b=floor(a/big)*big;
+	vec2 p=mix(a,b,smoothstep(52.,70.,edge));
 	groove=offset(p);
 	// Match Sand.tire_height on churned sand, including across atlas tiles.
 	// Use the same filtered height in the colour and shadow passes.
@@ -148,7 +155,7 @@ void vertex(){
 		float blend=1.-smoothstep(32.,106.,span);
 		h+=(deposit.x*grade.x-grade.y)*blend;
 		soft_layer=mix(.5,mix(.08,deposit.y,grade.x),blend);
-		vec2 r=vec2(max(.11,step_size*.67),0.);
+		vec2 r=vec2(max(.11,span*.012/ring_scale),0.);
 		slope+=blend*grade.x*vec2(sheet(p-r.xy).x-sheet(p+r.xy).x,
 		                   sheet(p-r.yx).x-sheet(p+r.yx).x)/(2.*r.x);
 	}
@@ -170,18 +177,27 @@ void vertex(){
 		float south=contact_level(p+r.yx,span);
 		slope+=vec2(west-east,north-south)*(.40/r.x)*(1.-smoothstep(10.,21.,span));
 	}
-	if(span<19.){
+	// The depth mesh cannot resolve individual grains. Keep actual ruts,
+	// deposits and banks in both passes, and the short waves in colour.
+	if(!caster && !economy && span<19.){
 		Bed bed=bed_at(p,d,h-groove,debris);
-		float clean=(1.-smoothstep(.001,.017,abs(groove)))*(1.-textureLod(density_grid,patch_uv(p),0.).r);
+		float clean=(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p));
 		if(bed.cover>.001)h+=clean*bed_height(p,bed,span);
-		if(bed.cover<.999){
-			vec4 form=ripple_field(wind(p),log2(max(1.,span*1.04)));
+		if(bed.cover<.999 && clean>0.){
+			float spacing=max(1.,span*1.48/ring_scale);
+			vec4 form=ripple_field(wind(p),log2(spacing));
 			float crust=clean*(1.-bed.cover)*(1.-smoothstep(6.,18.8,span));
 			h+=form.z*strength*(.61+.73*soft_layer)*crust;
-			h+=irregular(wind(p),log2(max(5.,span*3.7)))*crust;
+			if(spacing<23.)h+=irregular(wind(p),log2(max(5.,spacing*7.)))*crust*(1.-smoothstep(9.,23.,spacing));
 		}
 	}
 	if(span<29.)h+=broken_bank(p,groove)*(1.-smoothstep(11.,29.,span));
+	// A coarse shadow triangle bridges small troughs. Recess only the
+	// sand caster, increasing clearance with the sampling footprint.
+	if(caster){
+		float reach=span/ring_scale;
+		h-=.002+.045*smoothstep(1.,13.,reach)+.09*smoothstep(13.,65.,reach);
+	}
 	local_ground=p-c;
 	wp=vec3(p.x,h,p.y);
 	VERTEX=wp;
@@ -210,7 +226,9 @@ void fragment(){
 	// An area estimate alone resolves impossible detail on grazing slopes.
 	float texel=mix(sqrt(abs(dx.x*dy.y-dx.y*dy.x)),footprint,.42);
 	float coarse=1.-smoothstep(.016,.086,mix(texel,footprint,.44));
-	float fine=1.-smoothstep(.002,.011,texel);
+	// Keep one-pixel flecks out of the spatial upscaler, particularly
+	// at grazing angles where the two derivatives differ the most.
+	float fine=1.-smoothstep(.0018,.009,mix(texel,footprint,.35));
 	vec2 slope=vec2(0.);
 	float cut=groove;
 	float compact=0.;
@@ -230,8 +248,10 @@ void fragment(){
 		}
 		if(weight>0.){
 			vec3 uvw=patch_uv(p);
-			compact=textureLod(density_grid,uvw,0.).r*weight;
-			floor_state=textureLod(substrate_grid,uvw,0.).rg*weight;
+			if(uvw.z>=0.){
+				compact=textureLod(density_grid,uvw,0.).r*weight;
+				floor_state=textureLod(substrate_grid,uvw,0.).rg*weight;
+			}
 		}
 		lip=clamp((dot(edge,vec4(.25))-cut)*mix(18.,37.,weight),-.68,1.);
 	}
@@ -350,7 +370,7 @@ void fragment(){
 		grain_tint+=rough*(pocket.z*.513+.031*ravine);
 	}
 	if(show_sand && near_grain>.001){
-		vec3 bed=minerals(q*.49,wx*.49,wy*.49);
+		vec3 bed=minerals(q*.49,wx*.66,wy*.66);
 		float loose=clamp(.86-.6*contact+.45*bank+.29*fill-.41*wet,.22,1.31);
 		float scuff=near_grain*loose*(.52+.27*soft_layer);
 		bump+=(bed.x*across-bed.y*downwind)*scuff*.391;
@@ -358,9 +378,9 @@ void fragment(){
 	}
 	// Wind-sorted, coarser mineral clusters. Ruts concentrate darker
 	// ballast on the scarp, leaving fine material in the compacted bed.
-	if(show_sand && fine>0.){
+	if(!economy && show_sand && fine>0.){
 		vec2 uv=q*1.817;
-		vec3 scatter=minerals(uv,wx*1.817,wy*1.817);
+		vec3 scatter=minerals(uv,wx*2.52,wy*2.52);
 		float quartz=fine*(1.-.65*wet)*(1.-.54*contact);
 		float shade=smoothstep(.025,.153,-scatter.z);
 		grain_tint+=quartz*(scatter.z*1.22-.122*shade);
@@ -467,12 +487,12 @@ void fragment(){
 	// Resolve pebble shoulders and tiny contact shadows in sand only.
 	// Project loose grains over a fracture without hardening a track.
 	float occluded=rock_shade;
-	if(show_sand && dist<45. && texel<.065 && face.x<.93){
+	if(!economy && show_sand && dist<45. && texel<.065 && face.x<.93){
 		float fresnel=(1.-smoothstep(12.,44.,dist))*(1.-smoothstep(.012,.064,texel));
 		float skin=clamp(.31+.69*clean+.62*bank-.31*compact,0.,1.)*fresnel;
 		vec2 sun_uv=vec2(dot(across,key_ray.xz),dot(downwind,key_ray.xz));
 		sun_uv/=max(.001,length(sun_uv));
-		SandLight grains=grains_light(q,wx,wy,sun_uv,log2(max(1.,texel*1016.)));
+		SandLight grains=grains_light(q,wx*1.42,wy*1.42,sun_uv,log2(max(1.,texel*1290.)));
 		sand*=max(vec3(.52),vec3(1.)+skin*grains.tint);
 		occluded+=skin*clamp((grains.shade-.14*abs(key_ray.y))*3.1,.0,.7);
 		grain_tint*=1.-skin*clamp(grains.pit*2.46,-.17,.47)*.49-.47*occluded;
@@ -480,9 +500,11 @@ void fragment(){
 		bump+=(across*grains.slope.x+downwind*grains.slope.y)*skin;
 		// Use the geometry normal for the largest edges, especially on
 		// raised banks, without flattening the wind relief at a distance.
-		vec3 geom=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
+		// Use derivatives taken before divergence, also on Vulkan.
+		vec3 area=cross(vec3(dx.x,vertical.x,dx.y),vec3(dy.x,vertical.y,dy.y));
+		vec3 geom=mat3(VIEW_MATRIX)*area*inversesqrt(max(1.e-16,dot(area,area)));
 		if(dot(geom,NORMAL)<0.)geom=-geom;
-		NORMAL=normalize(mix(NORMAL,geom,.17*skin));
+		NORMAL=normalize(mix(NORMAL,geom,(.045+.125*bank)*skin));
 	}
 	float bed_rough=.87;
 	if(cap>.001){

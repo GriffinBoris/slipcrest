@@ -31,6 +31,10 @@ var blank: Array[Image] = [
 	Image.create(SIDE, SIDE, false, Image.FORMAT_RGH)
 ]
 var occupied := {}
+# One compact lookup per view. Zero means untouched, n+1 points to layer n.
+# Near and distant maps are stacked so every material shares a single sampler.
+var addresses := Image.create(distant.WIDTH, W + distant.WIDTH, false, Image.FORMAT_RF)
+var track_layers: ImageTexture
 var origin := Vector2i(10000000, 10000000)
 
 
@@ -59,24 +63,29 @@ static func clipmap(lean := false, shadows := false) -> ArrayMesh:
 		var half := width / 2
 		var hole := previous / 4
 		previous = width
-		var start := p.size()
 		var s := Sand.PITCH * .25 * (1 << (level + 2))
+		# Keep the seam vertices, skip the unused interior of each ring.
+		# One row of offsets is enough to stitch to the row above.
+		var row := PackedInt32Array()
+		row.resize(width + 1)
 		for iz in range(-half, half + 1):
+			var left_top := 0
 			for ix in range(-half, half + 1):
-				p.append(Vector3(ix * s * stride, s, iz * s * stride))
-				if ix == half or iz == half:
+				if absi(ix) < hole and absi(iz) < hole:
 					continue
-				if (
-					level >= -1
-					and ix >= -hole
-					and ix < hole
-					and iz >= -hole
-					and iz < hole
-				):
-					continue
-				var a := start + (iz + half) * (width + 1) + ix + half
-				var b := a + width + 1
-				idx.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
+				var top := row[ix + half]
+				var here := p.size()
+				row[ix + half] = here
+				p.append(Vector3(ix * s * stride, -s if shadows else s, iz * s * stride))
+				if (ix > -half and iz > -half
+						and (ix <= -hole or ix > hole or iz <= -hole or iz > hole)):
+					idx.append(left_top)
+					idx.append(top)
+					idx.append(here - 1)
+					idx.append(top)
+					idx.append(here)
+					idx.append(here - 1)
+				left_top = top
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = p
@@ -161,6 +170,8 @@ func setup(world: Sand, layer: int) -> void:
 	if distant.setup() != OK:
 		push_error("Distant track atlas allocation failed")
 		return
+	track_layers = ImageTexture.create_from_image(addresses)
+	bind_surface("track_layers", track_layers)
 	bind_surface("distant_cuts", distant.atlas)
 	bind_surface("distant_count", float(distant.WIDTH))
 	bind_surface("cuts", cuts)
@@ -240,7 +251,7 @@ static func slot(key: Vector2i) -> int:
 	return posmod(key.x, W) + W * posmod(key.y, W)
 
 
-func _upload(key: Vector2i):
+func _upload(key: Vector2i) -> bool:
 	var layer := slot(key)
 	var result: Array[Image] = []
 	for j in 2:
@@ -254,9 +265,11 @@ func _upload(key: Vector2i):
 			var area := Rect2i(0, 0, 1 if i else Sand.TILE, 1 if j else Sand.TILE)
 			for channel in blank.size():
 				result[channel].blit_rect(other[channel], area, Vector2i(i, j) * Sand.TILE)
+	var changed := not occupied.has(layer)
 	if result.is_empty():
-		if not occupied.has(layer):
-			return
+		if changed:
+			return false
+		changed = true
 		occupied.erase(layer)
 		result = blank
 	else:
@@ -264,6 +277,23 @@ func _upload(key: Vector2i):
 	cuts.update_layer(result[0], layer)
 	density.update_layer(result[1], layer)
 	substrate.update_layer(result[2], layer)
+	return changed
+
+
+func _index_tracks():
+	addresses.fill(Color.BLACK)
+	for layer in occupied:
+		var point: Vector2i = occupied[layer] - origin
+		addresses.set_pixelv(point, Color(layer+1,0,0))
+	var far_area := Rect2i(distant.origin, Vector2i.ONE * distant.WIDTH)
+	for layer in distant.occupied:
+		var key: Vector2i = distant.occupied[layer]
+		# Nearby groups may still be waiting for their first downsample.
+		if far_area.has_point(key) and not distant.deferred.has(key):
+			var point := key - distant.origin
+			addresses.set_pixel(point.x,point.y+W,Color(layer+1,0,0))
+	track_layers.update(addresses)
+	bind_surface("track_origin", Vector4i(origin.x,origin.y,distant.origin.x,distant.origin.y))
 
 
 func sync(pos: Vector3) -> void:
@@ -274,7 +304,7 @@ func sync(pos: Vector3) -> void:
 	var next := center - Vector2i(W / 2, W / 2)
 	var reset := revision != model.revision
 	plants.sync(model, Vector2(pos.x,pos.z),reset)
-	distant.sync(model, center, reset)
+	var reindex: bool = distant.sync(model, center, reset) or reset or next != origin
 	if reset:
 		revision = model.revision
 		bind_surface("weather", model.weather_texture())
@@ -301,4 +331,7 @@ func sync(pos: Vector3) -> void:
 		if edges & 4 and area.has_point(changed-Vector2i.ONE):
 			updates[changed-Vector2i.ONE] = true
 	for key in updates:
-		_upload(key)
+		if _upload(key):
+			reindex = true
+	if reindex:
+		_index_tracks()

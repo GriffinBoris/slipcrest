@@ -43,24 +43,33 @@ func tile(world: Sand, key: Vector2i, reduced: Dictionary) -> Image:
 	return target
 
 
-func _upload(world: Sand, key: Vector2i, reduced: Dictionary):
+func _upload(world: Sand, key: Vector2i, reduced: Dictionary) -> bool:
 	var target := tile(world, key, reduced)
 	var layer := slot(key)
 	if target:
+		var changed := not occupied.has(layer)
 		occupied[layer] = key
 		atlas.update_layer(target, layer)
-	elif occupied.erase(layer):
+		return changed
+	if occupied.erase(layer):
 		atlas.update_layer(blank, layer)
+		return true
+	return false
 
 
-func sync(world: Sand, center: Vector2i, reset: bool):
+func sync(world: Sand, center: Vector2i, reset: bool) -> bool:
 	var next := group(center) - Vector2i(WIDTH / 2, WIDTH / 2)
 	var area := Rect2i(next, Vector2i(WIDTH, WIDTH))
+	var moved := reset or origin != next
+	# While the rider is in the same 10 m group, deferred tiles are
+	# still entirely covered by the near texture. Leave that queue alone.
+	if not moved and world.dirty.is_empty():
+		return false
 	var updates := deferred
 	deferred = {}
 	if reset:
 		updates.clear()
-	if reset or origin != next:
+	if moved:
 		var previous := Rect2i(origin, area.size)
 		origin = next
 		for y in WIDTH:
@@ -84,8 +93,9 @@ func sync(world: Sand, center: Vector2i, reset: bool):
 		var delta: Vector2i = (key - group(center)).abs()
 		if maxi(delta.x, delta.y) <= 3:
 			deferred[key] = true
-		else:
-			_upload(world, key, reduced)
+		elif _upload(world, key, reduced):
+			moved = true
+	return moved
 
 
 static func group(key: Vector2i) -> Vector2i:

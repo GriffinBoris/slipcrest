@@ -89,7 +89,7 @@ static func tune(m:Machine,v:Array):
 		m.com+=.038
 
 static func redline(m:Machine)->float:
-	return 10250./m.RPM_PER_RAD*m.wheels.back().radius/(m.RATIOS[6]*m.gearing)*2.2369363
+	return 10250./m.RPM_PER_RAD*m.wheels.back().radius/(m.ratios[6]*m.gearing)*2.2369363
 
 func install():
 	var v:Array=builds[car]

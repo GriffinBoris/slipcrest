@@ -53,6 +53,7 @@ func batch(multi: MultiMesh, mesh: Mesh, dust := false):
 
 
 func clear():
+	wings.stream_paused = false
 	wings.stop()
 	for multi in meshes.values():
 		multi.visible_instance_count = 0

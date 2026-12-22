@@ -4,7 +4,7 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 
-All riders should install 0.27.0 or newer for challenges and camps. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
+Everyone needs the same build to share terrain. Slipcrest 0.30.0 changes how the game sends tire contacts and deep ruts. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
 ## Internet rooms
 
@@ -25,7 +25,7 @@ Select **Multiplayer → Online races & tag** to create a private ride or enter 
 
 ### Riding together in Open Desert
 
-Use matching 0.29.1 clients to test new activities. Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
+Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
 - **Pause → Desert map** lets you share a pin. Select a friend's pin and press A or Enter to follow it. Pin your current position to clear your route. The map does not move your vehicle during multiplayer.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
@@ -61,7 +61,7 @@ Race time is capped at 150 seconds. Scores are timed on each rider's machine and
 
 The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, seed, weather, drop zone and creator position. Next time, choose **Multiplayer → Online free ride → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
 
-The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles with compressed height and compaction. A sparse tile can retain all 128 × 128 samples. Dense tiles can be reduced to 24 × 24 samples to stay within the room message budget. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
+The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles with compressed height and compaction. Deep pits and high banks use extra height precision. A sparse tile can retain all 128 × 128 samples. Dense tiles can be reduced to 24 × 24 samples to stay within the room message budget. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
 
 ### Optional sandworms
 

@@ -81,6 +81,55 @@ func full_room_sand():
 	expect(complete and sand.hits.count(9.) > sand.hits.count(0.), "busy room keeps all four tracks of the latest sweep")
 
 
+func restored_cuts(g):
+	var host := Group.Camp.new()
+	var guest := Group.Camp.new()
+	var source := Group.Ground.new(0)
+	var key := Vector2i(3, 2)
+	var cell := key * source.TILE + Vector2i(10, 25)
+	source.add(cell, -16., .72, false)
+	source.add(cell + Vector2i.RIGHT, 3.5, 0., false)
+	source.add(cell + Vector2i.DOWN, -.025, 0., false)
+	host.saved[key] = [source.encoded_patch(key), source.patch_bytes(key)]
+	host.reopen = true
+	g.riders[0].spawn(Vector2.ZERO)
+	var session := {"peers": {2: {"model": g.riders[0]}}}
+	var room = g.session.room
+	room.you = 2
+	var packet := PackedByteArray()
+	for chunk in Group.Camp.LIMIT:
+		host.extend(session, packet)
+		if packet.size() != Group.Camp.SIZE:
+			break
+		guest.receive(g, 1, packet)
+		if not host.outgoing:
+			break
+	expect(guest.saved.has(key), "deep camp patch fits the existing room budget")
+	expect(absf(g.sand.pixel(cell.x, cell.y) + 16.) < .01, "reopened camp keeps deep floor")
+	expect(absf(g.sand.pixel(cell.x + 1, cell.y) - 3.5) < .01, "reopened camp keeps high bank")
+	expect(absf(g.sand.pixel(cell.x, cell.y + 1) + .025) < .001, "small ruts next to deep cuts retain precision")
+	if guest.saved.has(key):
+		expect(g.sand.packing[key].get_pixel(10, 25).r > .65, "reopened floor retains compaction")
+	# A non-finite height cannot change any of the recipient's terrain.
+	var raw := PackedByteArray()
+	raw.resize(24 * 24 * 3)
+	raw.encode_half(0, NAN)
+	var bad := raw.compress(FileAccess.COMPRESSION_ZSTD)
+	packet.resize(Group.Camp.SIZE)
+	packet.encode_u16(42, 2)
+	packet.encode_s16(44, key.x + 1)
+	packet.encode_s16(46, key.y)
+	packet[49] = Group.Camp.CODEC
+	packet[50] = 24
+	packet[51] = Group.Camp.WIDE
+	packet.encode_u16(52, bad.size())
+	for i in bad.size():
+		packet[56+i] = bad[i]
+	guest.receive(g, 1, packet)
+	expect(not g.sand.tiles.has(key + Vector2i.RIGHT), "reject non-finite camp data before installing a patch")
+	room.you = 1
+
+
 func run():
 	full_room_sand()
 	browser()
@@ -118,6 +167,23 @@ func run():
 	room.room.incoming.append(bad)
 	room.tick(g)
 	expect(first.p == original, "reject invalid pose before applying")
+	var old := packet(room, 2, Vector2(19., 0.), 2)
+	old.encode_u32(18, Pose.PREVIOUS_MAGIC | 2)
+	room._frame(g, old)
+	expect(room.warned_version and first.p == original, "warn once and ignore incompatible riders")
+	# The relay replays recent terrain with sender zero, including after a
+	# rider has left. Reuse a valid sweep so the header is the only difference.
+	var bed = room.ground
+	bed.imprint(Vector3(19., 0., .08), Vector3(19., 0., 0.), .23, 1., 0., DT)
+	old[0] = 0
+	old[14] = 1
+	old.append_array(bed.pending)
+	bed.pending.clear()
+	room._frame(g, old)
+	expect(bed.strokes.is_empty(), "previous sand solver cannot replay into this room")
+	old.encode_u32(18, Pose.MAGIC | 2)
+	room._frame(g, old)
+	expect(bed.strokes.size() == 1, "current sweep accepted from room history")
 	expect(room.teleport(g,2) and local.p.distance_to(first.p) >= 6., "clear arrival")
 	room.room.seats.erase(2)
 	room.room.seats[12] = 1
@@ -133,6 +199,7 @@ func run():
 	room.room.seats = {1:0}
 	room.tick(g)
 	expect(room.peers.is_empty() and room.playing, "keep riding when everyone leaves")
+	restored_cuts(g)
 	g.garage()
 	expect(g.sand == offline and not g.session.playing, "offline terrain restored")
 	g.free()

@@ -214,8 +214,8 @@ func draw(ui, s: Vector2):
 	for k in hp.size():
 		hp[k] = graph + hp[k]*Vector2(592./96.,-160./peak.x)
 		torque[k] = graph + torque[k]*Vector2(592./96.,-160./peak.y)
-	ui.draw_polyline(hp,ui.ORANGE,3.,true)
-	ui.draw_polyline(torque,ui.CYAN,3.,true)
+	ui.stroke(hp,ui.ORANGE,3.,true)
+	ui.stroke(torque,ui.CYAN,3.,true)
 	ui.txt(graph+Vector2(0.,26.),"1,400",17,ui.DIM)
 	ui.txt(graph+Vector2(592.,26.),"10,040 RPM",17,ui.DIM,ui.body,2)
 	ui.txt(graph+Vector2(0.,61.),"%d HP"%roundi(peak.x),28,ui.ORANGE,ui.DISPLAY)

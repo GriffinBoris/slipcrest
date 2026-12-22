@@ -1,52 +1,11 @@
-extends Node2D
-const DISPLAY = preload("res://assets/fonts/BarlowCondensed-BlackItalic.ttf")
-var body := FontVariation.new()
-const PAPER = Color("f7f4ec")
-const INK = Color("101820")
-const DIM = Color("b6bec5")
-const ORANGE = Color("ff561d")
-const CYAN = Color("4ad9ff")
-const YELLOW = Color("ffcf50")
-const SHADOW = Color("100c12ab")
+extends "res://src/overlay_canvas.gd"
 var game
-const MPH := .621371192
-const MILES := 1. / 1609.344
-const FEET := 1. / .3048
-const INCHES := 1. / .0254
 
 
 func _ready():
 	# The variable font starts at weight 100. 480 holds up at couch distance.
 	body.base_font = preload("res://assets/fonts/Outfit.ttf")
 	body.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 480}
-
-
-func txt(p: Vector2, s: String, px: int, c := PAPER, f: Font = body, align := 0, out := 0):
-	if align:
-		p.x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * align * .5
-	if out:
-		draw_string_outline(f, p.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, out, SHADOW)
-	draw_string(f, p.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
-
-
-func box(x: float, y: float, w: float, h: float, c: Color):
-	draw_rect(Rect2(x, y, w, h), c)
-
-
-func slash(x: float, y: float, w: float, h: float, c: Color, cut := 11.):
-	draw_colored_polygon(
-		PackedVector2Array(
-			[Vector2(x + cut, y), Vector2(x + w, y), Vector2(x + w - cut, y + h), Vector2(x, y + h)]
-		),
-		c
-	)
-
-
-func gradient(x: float, y: float, w: float, h: float, a: Color, b: Color, horizontal := true):
-	var p := PackedVector2Array(
-		[Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)]
-	)
-	draw_polygon(p, PackedColorArray([a, b, b, a] if horizontal else [a, a, b, b]))
 
 
 func mark(x: float, y: float, scale_factor: float):
@@ -79,26 +38,15 @@ func _draw():
 				var f := minf(panel.size.x / 820., panel.size.y / 592.) / scale_factor
 				f = minf(f, 1.03)
 				draw_set_transform(panel.position, 0, Vector2.ONE * f * scale_factor)
-				if is_instance_of(game.session,game.GroupRide) and game.session.watching:
-					game.session.hud(self,panel.size/(scale_factor*f))
-				elif game.prefs.values[6]==1:
-					txt(Vector2(36.,panel.size.y/(scale_factor*f)-36.),"%03d MPH" % roundi(game.riders[i].speed()*MPH),38,PAPER,DISPLAY,0,5)
-					if i==0 and is_instance_of(game.session,game.GroupRide):
-						game.session.hud(self,panel.size/(scale_factor*f))
-				else:
-					if game.prefs.values[6]==2:
-						box(0,panel.size.y/(scale_factor*f)-167.,panel.size.x/(scale_factor*f),167.,Color("050a12c9"))
-					dashboard(i, panel.size / (scale_factor * f))
-				if not (is_instance_of(game.session,game.GroupRide) and game.session.watching):
-					game.atlas.guide(self,panel.size/(scale_factor*f),i)
+				ride_panel(i, panel.size / (scale_factor * f))
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * scale_factor)
 			game.rear_view.draw(self,size)
-		game.prefs.diagnostic(self,size)
 		if game.active == 2:
 			if game.layout == 1:
 				box(size.x * .5 - 2, 0, 4, size.y, INK)
 			else:
 				box(0, size.y * .5 - 2, size.x, 4, INK)
+		game.prefs.diagnostic(self,size)
 	elif game.mode == game.Mode.REPLAY:
 		replay_bar(size)
 	elif game.mode == game.Mode.WALK:
@@ -132,11 +80,15 @@ func _draw():
 	if game.mode == game.Mode.GARAGE and (game.updates.opened or game.updates.locked()):
 		game.updates.draw(self, size)
 	elif game.status_time > 0:
-		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
-		if game.mode == game.Mode.RIDE and game.session.playing:
-			level = 200. if game.tow.attached or game.riders[0].bogged else 111.
-		if game.mode == game.Mode.RIDE and (game.rear_view.view or (game.active==1 and (game.riders[0].air>.12 or game.riders[0].landing_time>0.))):
-			level = size.y-181.
+		if game.mode == game.Mode.RIDE:
+			# Keep notices out of the room, objective, trick and mirror areas.
+			var level := size.y - 160.
+			if game.active == 2:
+				level = size.y*.5 - 133. if game.layout == 2 else size.y - 225.
+			var px := fit(game.status,body,25,size.x-590.)
+			txt(Vector2(size.x*.5,level),game.status,px,YELLOW,body,1,5)
+			return
+		var level := 87.
 		if game.mode == game.Mode.PAUSE and is_instance_of(game.session, game.GroupRide):
 			txt(Vector2(88., size.y-21.),game.status,21,YELLOW,body,0,3)
 		else:
@@ -165,6 +117,15 @@ func menu(s: Vector2, paused: bool):
 			var tip: String = game.prefs.TIPS[game.cursor]
 			txt(Vector2(710,362),game.prefs.LABELS[game.cursor].to_upper(),54,CYAN,DISPLAY)
 			txt(Vector2(712,410),tip,21,PAPER)
+			if game.cursor in [4,5] and not game.views.is_empty():
+				var size := get_window().size
+				var scale: float = game.views[0].scaling_3d_scale
+				var info := "%d FPS     %d × %d     3D  %d%%" % [
+					roundi(1000./game.prefs.smooth),size.x,size.y,roundi(scale*100.)]
+				if game.prefs.fallback:
+					info += "     AUTO PERFORMANCE"
+				txt(Vector2(712,473),info,23,CYAN,DISPLAY)
+				txt(Vector2(712,510),RenderingServer.get_video_adapter_name().left(60),19,DIM)
 	elif paused:
 		box(0, 0, s.x, h, Color("060b1264"))
 		mark(83, 57, 1.)
@@ -183,7 +144,8 @@ func menu(s: Vector2, paused: bool):
 			var room = game.session.room
 			box(s.x - 540., 48., 465., 174., Color("0c141ff2"))
 			box(s.x - 540., 48., 6., 174., ORANGE)
-			txt(Vector2(s.x - 508., 93.), room.title.to_upper(), 37, PAPER, DISPLAY)
+			var name: String = room.title.to_upper()
+			txt(Vector2(s.x - 508., 93.), name, fit(name,DISPLAY,37,303.), PAPER, DISPLAY)
 			txt(Vector2(s.x - 103., 91.), "%d / 10" % room.seats.size(), 24, CYAN, body, 2)
 			txt(Vector2(s.x - 508., 150.), "RIDE CODE", 23, DIM)
 			txt(Vector2(s.x - 103., 162.), room.invite, 56, PAPER, DISPLAY, 2)
@@ -426,6 +388,65 @@ func help(s: Vector2):
 	txt(Vector2(x, y + 747), "Esc / Menu    Pause       F11    Fullscreen       Enter    Join as Keyboard 1       M    Join as Keyboard 2", 21, DIM)
 
 
+func ride_panel(i: int, size: Vector2):
+	var m = game.riders[i]
+	var width := size.x
+	var h := size.y
+	var minimal: bool = game.prefs.values[6] == 1
+	if is_instance_of(game.session, game.GroupRide) and game.session.watching:
+		game.session.hud(self, size)
+		return
+	if minimal:
+		txt(Vector2(width-34,h-36),"%03d MPH" % roundi(m.speed()*MPH),38,PAPER,DISPLAY,2,5)
+	else:
+		if game.prefs.values[6] == 2:
+			box(0,h-167,width,167,Color("050a12c9"))
+		dashboard(i,size)
+	# Objectives, recovery and human players remain visible on Minimal.
+	if game.session.playing:
+		game.session.hud(self,size)
+	game.hunt.warning(self,i,width)
+	if game.active == 2:
+		partner_marker(i,size)
+	if m.disabled > 0:
+		var key: String = game.controls.hint(game.controls.slots[i], "reset")
+		slash(width * .5 - 179, maxf(90., h * .195), 358, 62, Color("141c25ed"))
+		txt(
+			Vector2(width * .5, maxf(90., h * .195) + 42),
+			"%s   RESPAWN    /    %.1f S" % [key, m.disabled],
+			33,
+			PAPER,
+			DISPLAY,
+			1
+		)
+		return
+	if game.event.kind:
+		contest(i, size)
+	elif game.training or game.tow.attached or m.bogged:
+		recovery(i, width)
+	if not game.event.kind and not game.training:
+		game.atlas.guide(self,size,i)
+		if can_attach(i):
+			feedback(m,size,tow_key(i)+"    ATTACH STRAP")
+			return
+	if not minimal and not (game.training or game.tow.attached or m.bogged or game.event.ended):
+		feedback(m,size)
+
+
+func can_attach(i: int) -> bool:
+	var m = game.riders[i]
+	if game.tow.attached or m.bogged or m.digging or m.disabled > 0.:
+		return false
+	var other
+	if game.active == 2:
+		other = game.riders[1-i]
+	elif game.session.playing and not is_instance_of(game.session,game.GroupRide) and not game.session.link.paused:
+		other = game.session.remote
+	return (other != null and other.disabled <= 0.
+			and m.p.distance_squared_to(other.p) <= game.tow.MAX_DISTANCE * game.tow.MAX_DISTANCE
+			and maxf(m.v.length_squared(), other.v.length_squared()) < game.tow.MAX_SPEED * game.tow.MAX_SPEED)
+
+
 func dashboard(i: int, size: Vector2):
 	var m = game.riders[i]
 	var hue := ORANGE if i == 0 else CYAN
@@ -440,63 +461,9 @@ func dashboard(i: int, size: Vector2):
 		number = int(room.seats.get(room.you,0)) + 1
 	txt(Vector2(58, 59), "P%d" % number, 27, PAPER if not i else INK, DISPLAY, 1)
 	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
-	if game.session.playing:
-		game.session.hud(self, size)
-	game.hunt.warning(self,i,width)
-	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
-	if game.event.kind==game.Events.FREE:
-		for j in game.atlas.Points.SITES.size():
-			var dist := Vector2(m.p.x,m.p.z)-Vector2(game.atlas.Points.SITES[j])
-			if dist.length()<107. or (j==2 and absf(dist.x)<52. and dist.y>=0. and dist.y<408.):
-				badge = game.atlas.Points.NAMES[j].to_upper()
-	if game.training:
-		badge = "TOW RESCUE"
-	elif game.event.kind:
-		badge = game.Events.NAMES[game.event.kind].to_upper()
-	txt(Vector2(width - 33, 54), badge, 24, PAPER, DISPLAY, 2, 3)
-	if game.life:
-		var nearby: String = game.life.nearby(m.p)
-		if nearby:
-			txt(Vector2(width - 33, 82), nearby.to_upper(), 19, PAPER, DISPLAY, 2, 2)
-	var x := width - 78
-	txt(Vector2(x, h - 51), "%03d" % roundi(m.speed() * MPH), 88, PAPER, DISPLAY, 2, 5)
-	txt(Vector2(width - 74, h - 52), "MPH", 20, PAPER, DISPLAY, 0, 3)
-	for k in 21:
-		var col: Color = (hue if k < 17 else YELLOW) if k * 490 < m.rpm else Color("ffffff54")
-		slash(width - 234 + k * 9.65, h - 38, 12, 11, col, 5.)
-	slash(width - 252, h - 102, 49, 46, hue)
-	txt(
-		Vector2(width - 228, h - 69),
-		"R" if m.throttle < -.12 else str(m.gear),
-		31,
-		PAPER if not i else INK,
-		DISPLAY,
-		1
-	)
-	if m.manual:
-		txt(
-			Vector2(width - 226, h - 108),
-			"CLUTCH" if m.clutch_pressed else "MAN",
-			17,
-			YELLOW,
-			DISPLAY,
-			1,
-			3
-		)
-	if m.wear:
-		var color := YELLOW if m.temperature >= 113. or m.damage > .28 else PAPER
-		var state := "%d°F   /   %d%% HEALTH" % [roundi(m.temperature * 1.8 + 32.), roundi((1.-m.damage)*100.)]
-		txt(Vector2(width-36,h-155),state,20,color,DISPLAY,2,3)
-		var tyres := ""
-		for w in m.wheels:
-			tyres += "%02d  " % roundi(100.*(1.-maxf(w.bend,w.tread_loss)))
-		txt(Vector2(width-36,h-183),"COOLING   /   %.1f S"%m.cutout if m.cutout>0. else "TIRES   "+tyres,19,YELLOW if m.cutout>0. else DIM,DISPLAY,2,3)
-	if m.kind == m.UTV or m.induction == 1:
-		var turbo := clampf(m.boost, 0., 1.)
-		txt(Vector2(width - 181, h - 119), "BOOST", 16, CYAN, DISPLAY, 0, 3)
-		box(width - 127, h - 130, 92, 9, Color("ffffff54"))
-		if turbo > .001:
-			box(width - 127, h - 130, 92 * turbo, 9, CYAN)
+	if not game.session.playing:
+		location(m,width)
+	speedometer(m, size, hue)
 	var camera: String = game.CAMS[game.cameras[i].mode]
 	if game.cameras[i].mode == 2 and m.caged():
 		camera = "Cockpit"
@@ -510,101 +477,53 @@ func dashboard(i: int, size: Vector2):
 		0,
 		3
 	)
-	if m.disabled > 0:
-		var key: String = game.controls.hint(game.controls.slots[i], "reset")
-		slash(width * .5 - 179, h * .195, 358, 62, Color("141c25ed"))
-		txt(
-			Vector2(width * .5, h * .195 + 42),
-			"%s   RESPAWN    /    %.1f S" % [key, m.disabled],
-			33,
-			PAPER,
-			DISPLAY,
-			1
-		)
+
+
+func location(m, width: float):
+	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
+	if not game.training and game.event.kind == game.Events.FREE:
+		for j in game.atlas.Points.SITES.size():
+			var dist := Vector2(m.p.x,m.p.z)-Vector2(game.atlas.Points.SITES[j])
+			if dist.length_squared()<107.*107. or (j==2 and absf(dist.x)<52. and dist.y>=0. and dist.y<408.):
+				badge = game.atlas.Points.NAMES[j].to_upper()
+	if game.training:
+		badge = "TOW RESCUE"
 	elif game.event.kind:
-		contest(i, size)
-	elif game.training or game.tow.attached or m.bogged:
-		recovery(i, width)
-	elif m.stunt:
-		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
-		txt(Vector2(width * .5, 110), m.stunt.to_upper(), 35, YELLOW, DISPLAY, 1)
-	elif m.drift_angle() > 0.:
-		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
-		txt(
-			Vector2(width * .5, 110),
-			"DRIFT   %d°" % roundi(rad_to_deg(m.drift_angle())),
-			35,
-			YELLOW,
-			DISPLAY,
-			1
-		)
-	elif m.digging:
-		slash(width * .5 - 129, 71, 258, 53, Color("121b23d9"))
-		txt(
-			Vector2(width * .5, 110),
-			"DIG    %.1f IN" % (m.rut_depth * INCHES),
-			34,
-			YELLOW,
-			DISPLAY,
-			1
-		)
-	elif m.front_hold > .44 and m.wheels.back().contact and m.wheels.back().slip > 4.:
-		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
-		txt(Vector2(width * .5, 110), "BURNOUT", 35, YELLOW, DISPLAY, 1)
-	elif m.air > .22:
-		var rise := 60. if game.rear_view.view else 0.
-		slash(width * .5 - 110, 71+rise, 220, 53, Color("121b23d9"))
-		txt(Vector2(width * .5, 110+rise), "AIR   %.2f S" % m.air, 36, PAPER, DISPLAY, 1)
-	elif m.landing_time > 0 and m.last_air > .49:
-		var msg := "%.0f FT    /    %.2f S" % [m.last_distance * FEET, m.last_air]
-		var rise := 60. if game.rear_view.view else 0.
-		slash(width * .5 - 134, 71+rise, 268, 50, Color("141c25e8"))
-		txt(
-			Vector2(width * .5, 107+rise),
-			msg,
-			32,
-			YELLOW if m.last_air >= m.best_air else PAPER,
-			DISPLAY,
-			1
-		)
-	if game.active == 2:
-		var cam = game.cameras[i]
-		var other = game.riders[1 - i]
-		var delta: Vector3 = other.p - m.p
-		var target: Vector3 = other.p + Vector3.UP * 1.56
-		var point := Vector2(width if delta.dot(cam.basis.x) > 0 else 0., h * .5)
-		if not cam.is_position_behind(target):
-			point = cam.unproject_position(target) * size / Vector2(game.views[i].size)
-		if absf(point.x - width * .5) < 65. and absf(point.y - h * .5) < 125.:
-			point.y = h * .5 - 126.
-		var low := 190 if game.event.kind or game.training or game.tow.attached or m.bogged else 151
-		point = point.clamp(Vector2(79, low), size - Vector2(79, 132))
-		var distance := (
-			("%d FT" % roundi(delta.length() * FEET))
-			if delta.length() < 304.8
-			else ("%.1f MI" % (delta.length() * MILES))
-		)
-		var text := "P%d   %s" % [2 - i, distance]
-		var buried: bool = other.bogged and not game.tow.attached
-		if buried:
-			text = "STUCK   " + distance
-		var color := YELLOW if buried else (CYAN if not i else ORANGE)
-		slash(point.x - 69, point.y - 23, 138, 31, color, 6.)
-		txt(point, text, 19, INK if not i or buried else PAPER, DISPLAY, 1)
-		if (
-			not game.training
-			and not game.event.kind
-			and not game.tow.attached
-			and not m.bogged
-			and not m.digging
-			and m.disabled <= 0.
-			and other.disabled <= 0.
-			and delta.length() <= game.tow.MAX_DISTANCE
-			and maxf(m.v.length(), other.v.length()) < game.tow.MAX_SPEED
-		):
-			var hint := tow_key(i) + "    ATTACH STRAP"
-			slash(width * .5 - 100, h - 117, 200, 42, Color("121b23d9"))
-			txt(Vector2(width * .5, h - 88), hint, 22, PAPER, DISPLAY, 1)
+		badge = game.Events.NAMES[game.event.kind].to_upper()
+	txt(Vector2(width - 33, 54), badge, 24, PAPER, DISPLAY, 2, 3)
+	if game.life and not game.training and not game.event.kind:
+		var nearby: String = game.life.nearby(m.p)
+		if nearby:
+			txt(Vector2(width - 33, 82), nearby.to_upper(), 19, PAPER, DISPLAY, 2, 2)
+
+
+func partner_marker(i: int, size: Vector2):
+	var m = game.riders[i]
+	var width := size.x
+	var h := size.y
+	var cam = game.cameras[i]
+	var other = game.riders[1 - i]
+	var delta: Vector3 = other.p - m.p
+	var target: Vector3 = other.p + Vector3.UP * 1.56
+	var point := Vector2(width if delta.dot(cam.basis.x) > 0 else 0., h * .5)
+	if not cam.is_position_behind(target):
+		point = cam.unproject_position(target) * size / Vector2(game.views[i].size)
+	if absf(point.x - width * .5) < 65. and absf(point.y - h * .5) < 125.:
+		point.y = h * .5 - 126.
+	var low := 195 if game.event.kind or game.training or game.tow.attached or m.bogged else 156
+	point = point.clamp(Vector2(79, low), size - Vector2(79, 200 if m.wear else 152))
+	var distance := (
+		("%d FT" % roundi(delta.length() * FEET))
+		if delta.length() < 304.8
+		else ("%.1f MI" % (delta.length() * MILES))
+	)
+	var text := "P%d   %s" % [2 - i, distance]
+	var buried: bool = other.bogged and not game.tow.attached
+	if buried:
+		text = "STUCK   " + distance
+	var color := YELLOW if buried else (CYAN if not i else ORANGE)
+	slash(point.x - 69, point.y - 23, 138, 31, color, 6.)
+	txt(point, text, 19, INK if not i or buried else PAPER, DISPLAY, 1)
 
 
 func tow_key(i: int) -> String:
@@ -612,7 +531,12 @@ func tow_key(i: int) -> String:
 	return game.controls.hint(slot, "tow")
 
 
+func objective_y() -> float:
+	return 126. if game.rear_view.view else 78.
+
+
 func recovery(i: int, width: float):
+	var top := objective_y()
 	var event = game.rescue
 	var slot: int = game.controls.slots[i]
 	var retry: String = game.controls.hint(slot, "reset")
@@ -654,22 +578,22 @@ func recovery(i: int, width: float):
 		)
 	else:
 		return
-	slash(x - 208, 74, 416, 81, Color("101922e9"), 14.)
-	slash(x - 200, 75, 6, 79, hue, 14.)
-	txt(Vector2(x, 111), title, 32, hue, DISPLAY, 1)
+	slash(x - 208, top, 416, 81, Color("101922e9"), 14.)
+	slash(x - 200, top+1, 6, 79, hue, 14.)
+	txt(Vector2(x, top+37), title, fit(title,DISPLAY,32,377.), hue, DISPLAY, 1)
 	if meter:
 		for j in 15:
 			slash(
 				x - 168 + 12 * j,
-				126,
+				top+52,
 				12,
 				12,
 				hue if j < game.tow.tension * 15. else Color("ffffff46"),
 				4.
 			)
-		txt(Vector2(x + 91, 140), caption, 20, PAPER, DISPLAY, 1)
+		txt(Vector2(x + 91, top+66), caption, fit(caption,DISPLAY,20,160.), PAPER, DISPLAY, 1)
 	else:
-		txt(Vector2(x, 140), caption, 19, PAPER, DISPLAY, 1)
+		txt(Vector2(x, top+66), caption, fit(caption,DISPLAY,19,378.), PAPER, DISPLAY, 1)
 
 
 func replay_bar(s: Vector2):
@@ -714,12 +638,13 @@ func contest(i: int, size: Vector2):
 	var r = e.run[i]
 	var x := size.x * .5
 	var y := size.y
+	var top := objective_y()
 	var label := ""
 	var detail := ""
 	var hue := CYAN
 	var cam = game.cameras[i]
 	if e.countdown > 0.:
-		txt(Vector2(x, y * .39), str(ceili(e.countdown)), 116, YELLOW, DISPLAY, 1, 6)
+		txt(Vector2(x, maxf(y*.39,top+186.)), str(ceili(e.countdown)), 108, YELLOW, DISPLAY, 1, 6)
 		label = game.Events.NAMES[e.kind].to_upper()
 		detail = [
 			"",
@@ -739,11 +664,7 @@ func contest(i: int, size: Vector2):
 		detail = "P1   %s   PLACE   •   PAUSE TO SAVE" % game.controls.hint(game.controls.slots[0], "gate")
 	elif e.kind == e.STYLE:
 		label = "%d PTS    /    %02d S" % [roundi(r.score), maxi(0, ceili(e.limit - e.clock))]
-		detail = (
-			r.tricks
-			if r.flash > 0.
-			else ("AIR   %.2f S" % m.air if m.air > .15 else "DRIFT  •  WHEELIE  •  LAND A TRICK")
-		)
+		detail = r.tricks if r.flash > 0. else "DRIFT  •  WHEELIE  •  LAND A TRICK"
 	elif r.finished:
 		label = "FINISH     %.2f S" % r.finished
 		detail = "P%d   /   %d S LEFT" % [2 - i, ceili(e.limit - e.clock)]
@@ -766,20 +687,20 @@ func contest(i: int, size: Vector2):
 			detail += "    /    BEST  %.2f S" % e.records[e.record_id]
 		if r.invalid:
 			detail += "   /   UNRANKED"
-		var center := Vector2(x - 204, 112.)
+		var center := Vector2(x - 204, top+39.)
 		box(center.x - 30., center.y - 30., 60., 60., Color("0c1821db"))
 		var arrow := PackedVector2Array()
 		for p in [Vector2(0, -20), Vector2(17, 16), Vector2(0, 9), Vector2(-17, 16)]:
 			arrow.append(center + p.rotated(angle))
-		draw_colored_polygon(arrow, YELLOW)
+		solid(arrow, YELLOW)
 		# Map a world target to the local viewport, even when the next
 		# flagged crest is hidden behind the current dune.
 		var at := Vector3(goal.x, game.sand.height(goal.x, goal.y) + 6., goal.y)
 		if not cam.is_position_behind(at) and feet > 53:
 			var point: Vector2 = cam.unproject_position(at) * size / Vector2(game.views[i].size)
-			point.y = clampf(point.y - 25., 175., y - 174.)
+			point.y = clampf(point.y - 25., top+108., y - 198.)
 			if point.x > 36 and point.x < size.x - 36:
-				draw_colored_polygon(
+				solid(
 					PackedVector2Array(
 						[point + Vector2(-14, -13), point + Vector2(14, -13), point + Vector2(0, 4)]
 					),
@@ -797,10 +718,10 @@ func contest(i: int, size: Vector2):
 			txt(Vector2(x, y - 126), result, 25, YELLOW, DISPLAY, 1, 4)
 	if e.ended:
 		hue = YELLOW
-	slash(x - 164, 73, 328, 79, Color("0f1b26e8"), 12.)
-	slash(x - 161, 73, 6, 79, hue, 12.)
-	txt(Vector2(x, 109), label, 30, hue, DISPLAY, 1)
-	txt(Vector2(x, 136), detail, 17, PAPER, DISPLAY, 1)
+	slash(x - 164, top, 328, 79, Color("0f1b26e8"), 12.)
+	slash(x - 161, top, 6, 79, hue, 12.)
+	txt(Vector2(x, top+36), label, fit(label,DISPLAY,30,294.), hue, DISPLAY, 1)
+	txt(Vector2(x, top+63), detail, fit(detail,DISPLAY,19,294.), PAPER, DISPLAY, 1)
 
 
 func riders_panel(size: Vector2):

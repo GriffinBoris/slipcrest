@@ -93,6 +93,10 @@ func rocks(sand, wild):
 func animation(sand, wild):
 	var view := Life.new()
 	root.add_child(view)
+	for kind in ["tree","palm","bush"]:
+		var mesh: Mesh = view.meshes[kind].mesh
+		expect(mesh==preload("res://src/desert_plants.gd").plant(kind),"shared "+kind+" geometry")
+		expect(mesh.get_surface_count()==2,"independent bark and leaf passes for "+kind)
 	var m := Machine.new(sand,0)
 	m.spawn(Vector2.ZERO)
 	var eyes := [Vector2.ZERO]

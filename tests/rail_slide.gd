@@ -25,7 +25,50 @@ func volume(s: Sand) -> float:
 	return amount * s.PITCH * s.PITCH
 
 
+func full_lock():
+	var s := Sand.new()
+	var rail := Machine.new(s,Machine.RAIL,[1,4,4,0,0])
+	rail.spawn(Vector2(-5.,-145.))
+	rail.v.z = 44.
+	rail.gear = 4
+	for wheel in rail.wheels:
+		wheel.speed = 44. / wheel.radius
+	var path := PackedVector2Array()
+	var yaw := 0.
+	var samples: Array[int] = []
+	for i in 720:
+		var start := Time.get_ticks_usec()
+		rail.step(DT,1.,0.,1. if i>=34 else 0.,0.,0.,i>=34)
+		s.settle(DT)
+		samples.append(Time.get_ticks_usec()-start)
+		path.append(Vector2(rail.p.x,rail.p.z))
+		if rail.speed() > 100.:
+			yaw = maxf(yaw,rail.drift_angle())
+		if i%2:
+			s.dirty.clear()
+	samples.sort()
+	print("Full lock tick µs p50/p95/p99 ", samples[360],"/",samples[684],"/",samples[712],
+		"  tiles ",s.tiles.size(),"  drift ",rad_to_deg(yaw))
+	expect(rail.p.is_finite() and yaw > .26,"drift under full power at highway speed")
+	expect(s.tiles.size()>15 and absf(volume(s))<.0001,"physical tracks conserve mass")
+	# A tile can receive airborne sand beyond the tires. A second copy of
+	# the turn across a 120 m texture window must never enter the solver.
+	var farthest := 0.
+	for key: Vector2i in s.tiles:
+		var point := (Vector2(key)+Vector2(.5,.5))*s.SPAN
+		var nearest := INF
+		for pos in path:
+			nearest = minf(nearest,point.distance_squared_to(pos))
+		farthest = maxf(farthest,sqrt(nearest))
+	expect(farthest<30.,"full-lock tracks follow the driven route")
+	var pending := s.avalanches.size()
+	for i in 480:
+		s.settle(DT)
+	expect(s.avalanches.size()<pending and absf(volume(s))<.0001,"deferred sand settles without losing volume")
+
+
 func run():
+	full_lock()
 	var s := Sand.new()
 	var rail := Machine.new(s,Machine.RAIL,[1,3,3])
 	var rig := Rig.new()

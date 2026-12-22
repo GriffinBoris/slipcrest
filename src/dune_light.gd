@@ -163,19 +163,11 @@ func start(manual: bool):
 		works.render_live(g,0.)
 
 func quality():
+	if not reduced:
+		g.prefs.fallback=false
+	g.prefs.district_view=true
 	g.prefs.scale=g.prefs.BALANCED if reduced else 1.
 	g.prefs.apply_scale(g)
-	# The baked horizon already shades distant crests. Spend the live
-	# shadow passes on the bike and immediate surroundings.
-	var sun: DirectionalLight3D=g.desert.key
-	if reduced:
-		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_split_1=.195
-		sun.directional_shadow_max_distance=51.
-	else:
-		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		sun.directional_shadow_split_1=.066
-		sun.directional_shadow_max_distance=94.
 
 func apply_light():
 	g.weather=1 if late else 0
@@ -348,6 +340,8 @@ func _physics_process(dt):
 func _process(dt):
 	if not hud or ending:
 		return
+	if driving and reduced and get_tree().current_scene==self:
+		g.prefs.present(g)
 	if online.active:
 		var was_online:=online.live
 		online.tick(dt)

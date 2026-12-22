@@ -1,6 +1,7 @@
 extends "res://src/camp.gd"
 # Scenery off the launch corridors. One copy serves both riders. Root
 # positions are sampled from each seeded surface when the world changes.
+const Plants = preload("res://src/desert_plants.gd")
 const Machine = preload("res://src/machine.gd")
 const RUST := Color("96492a")
 const ZINC := Color("b6b7aa")
@@ -109,35 +110,13 @@ func _beacon(at: Vector2, index: int, color: Color):
 
 
 func _palm(at: Vector2, height: float, rng: RandomNumberGenerator):
-	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bend := Vector3(rng.randf_range(-1., 1.), 0., rng.randf_range(-.67, .67))
-	var tip := Vector3.DOWN
-	for i in 16:
-		var u := (i + 1.) / 16.
-		var high := bend * (u * u) + Vector3.UP * (height * u)
-		_pole(tip, high, .255 - .098 * u, Color("6b4832") if i % 2 else Color("876449"))
-		_pole(high - Vector3.UP * .085, high, .28 - .098 * u, ROPE)
-		tip = high
-	for i in 24:
-		var reach := rng.randf_range(1.86, 3.04)
-		var dir := Vector3.RIGHT.rotated(Vector3.UP, i * 2.39996)
-		var side := dir.cross(Vector3.UP)
-		var crown := 1. - i / 23.
-		var hue := Color("686e33").lerp(Color("879143"), rng.randf())
-		if i > 19:
-			hue = Color("99713c")
-		var last := tip
-		for j in 12:
-			var u := (j + 1.) / 12.
-			var pos := tip + dir * u * reach * (1. - .6 * crown * crown)
-			pos += Vector3.UP * (u * (1.26 + crown * 2.43) - u * u * 2.52)
-			var half := (.12 + .45 * sin(u * PI)) * rng.randf_range(.78, 1.1)
-			_quad(last - side * .031, pos - side * .018, pos + side * .018, last + side * .031, ROPE)
-			for sign_x: float in [-1., 1.]:
-				var blade := (side * sign_x + dir * .48 - Vector3.UP * .59) * half
-				_quad(last, pos, pos + blade * .97, last.lerp(pos, .23) + blade, hue.darkened(.17 * (1. - u)))
-			last = pos
-	_place(at)
+	var palm := MeshInstance3D.new()
+	palm.mesh = Plants.plant("palm")
+	palm.position = Vector3(at.x,0.,at.y)
+	palm.rotation.y = rng.randf()*TAU
+	palm.scale = Vector3.ONE*(height/Plants.HEIGHT)
+	add_child(palm)
+	fixtures.append(palm)
 
 
 func sync(world: Sand):

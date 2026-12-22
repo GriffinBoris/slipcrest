@@ -129,7 +129,9 @@ func warning(ui, i: int, width: float):
 	var locked := w.age >= Worm.LOCK
 	var hue: Color = ui.ORANGE if locked else ui.YELLOW
 	var x := minf(180.,width*.5)
-	var y := 110.
+	var m = ui.game.riders[i]
+	var blocked: bool = m.bogged or m.disabled > 0. or ui.game.tow.attached
+	var y := 206. if blocked and width < 1130. else 110.
 	ui.box(x - 147.,y - 26.,294.,44.,Color("10161dd9"))
 	ui.txt(Vector2(x,y+4.),"SANDWORM   /   DODGE!" if locked else "SANDWORM   /   TRACKING",23,hue,ui.DISPLAY,1)
 	ui.box(x-147.,y+15.,294.*(Worm.BITE-w.age)/(Worm.BITE-Worm.TRACK),4.,hue)

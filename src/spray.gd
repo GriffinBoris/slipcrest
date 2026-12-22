@@ -32,6 +32,7 @@ var origin := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var thrust := [0., 0., 0., 0.]
 var sideways := [0., 0., 0., 0.]
 var jet_fraction := 0.
+var front_share := 0.
 var hold := [0., 0.]
 var sand_budget := [0., 0.]
 
@@ -145,6 +146,9 @@ func reset(m):
 # A coasting, locked or unloaded tyre cannot launch a powered fan.
 func loaded_wheels(m) -> float:
 	var pickup := 0.
+	# Compute the front share once for both the dust and grit streams.
+	var rolling := smoothstep(.18, 2., Vector2(m.v.x, m.v.z).length())
+	front_share = rolling * minf(.62, .10 + .32 * m.brake + m.skid * .062 + .32 * m.wheels[0].strike)
 	var driving: bool = not m.clutch_pressed and absf(m.throttle) > .06
 	for i in m.wheels.size():
 		var tire = m.wheels[i]
@@ -188,16 +192,13 @@ func wheel(m, jet := false) -> int:
 			return 3
 		return rear
 	# Front tyres raise light fans during braking and landing.
-	var front: bool = (
-		not m.digging
-		and rng.randf() < minf(.62, .10 + m.skid * .062 + .32 * m.brake + .32 * m.wheels[0].strike)
-	)
+	var front := rng.randf() < front_share
 	var i := 0 if front else rear
 	if m.quad:
 		i += rng.randi() & 1
 		if contact[i] == null:
 			i = i ^ 1
-	if contact[i] == null and not m.digging:
+	if contact[i] == null and front_share > 0.:
 		i = rear if front else 0
 		if m.quad and contact[i] == null:
 			i = i ^ 1
@@ -271,7 +272,7 @@ func spray(m, dt: float, intensity: float, roost: float):
 		kick += m.basis.x * scatter * sheet * (1.4+2.8*absf(sideways[i]))
 		# A lug releases grit over part of its rotation. The body of
 		# the fan stays low, with faster particles clearing the bank.
-		if tip > 0. and m.digging:
+		if tip > 0.:
 			var opening: float = .34 * tip * (1. - .46 * tire.moisture)
 			kick = kick.rotated(m.basis.x, opening * rng.randf_range(-.64, .7))
 			kick += m.basis.x * scatter * opening * 3.1
@@ -328,8 +329,8 @@ func spray(m, dt: float, intensity: float, roost: float):
 				bounced = 1
 				p.y = floor_y + .018
 				vel = tangent * .52 + n * minf(1.4, .25 + approach * .21)
+				# A skip changes speed and size without restarting the lifetime.
 				size *= .57
-				age = 0.
 		grit_points[count] = p
 		grit_velocity[count] = vel
 		grit_size[count] = size
@@ -488,9 +489,8 @@ func sync(m, dt: float, fresh:=true):
 				# The finest grains entrained by a moving tire retain some
 				# forward velocity, filling the space behind its contact.
 				vel += m.v * fast * rng.randf_range(.05, .26)
-				if m.digging:
-					vel = vel.rotated(m.basis.x, (.14 - .27 * (j + .5) / count) * pickup)
-					vel += m.basis.x * side * pickup * .88
+				vel = vel.rotated(m.basis.x, (.14 - .27 * (j + .5) / count) * thrust[i])
+				vel += m.basis.x * side * thrust[i] * .88
 				vel.y += rng.randf_range(.52, 1.43)
 			else:
 				vel *= rng.randf_range(.61, 1.04)

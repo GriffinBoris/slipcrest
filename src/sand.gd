@@ -25,6 +25,7 @@ var archived := {}
 var legacy_cold := {}
 var cold_bytes := 0
 var edits := 0
+var settled_edits := 0
 const ZERO := 0.
 const REPOSE := .655 * PITCH
 const NEIGHBOURS := [
@@ -516,6 +517,7 @@ func reseed(seed_value: int):
 	legacy_cold.clear()
 	cold_bytes = 0
 	edits = 0
+	settled_edits = 0
 	resume_wind()
 	packing.clear()
 	substrate.clear()
@@ -1286,7 +1288,8 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 	tile.set_pixel(x, y, Color(value, 0, 0))
 	if pressure != 0. or amount > .00025 or value < -.006:
 		var layer: Image = packing[patch]
-		var density := layer.get_pixel(x, y).r
+		var packed_before := layer.get_pixel(x, y).r
+		var density := packed_before
 		if previous < -.006 or value < -.006:
 			var below: Image = substrate[patch]
 			var floor_data := below.get_pixel(x, y)
@@ -1306,7 +1309,8 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 			density *= maxf(0., 1. + pressure)
 		elif amount > 0. and density > 0.:
 			density *= maxf(0., 1. - amount * 26.)
-		layer.set_pixel(x, y, Color(density, 0., 0.))
+		if density != packed_before:
+			layer.set_pixel(x, y, Color(density, 0., 0.))
 	if enqueue and absf(value) > (.021 if grouped else .012):
 		wake(key)
 
@@ -1474,8 +1478,10 @@ func clear_bed():
 # A repeated slump touches the same bed samples hundreds of times.
 func rock(cell: Vector2i) -> float:
 	var cached: float = bed.get(cell,INF)
-	if cached != INF:
-		return cached
+	return cached if cached != INF else _sample_rock(cell)
+
+
+func _sample_rock(cell: Vector2i) -> float:
 	if bed_order.size() == 65536:
 		var evicted := bed_order[bed_slot]
 		bed.erase(evicted)
@@ -1508,7 +1514,9 @@ func settle(dt: float, budget := 88):
 		fly()
 	var pending := avalanches.size()
 	grouped = pending > (480 if grouped else 1280)
-	busy = pending > (5600 if busy else 10600)
+	# Keep the coarser queue until the last large banks have drained.
+	# Reverting early wakes adjacent cells again on the very next pass.
+	busy = pending > (3000 if busy else 10600)
 	budget += mini(61, pending / 14) + mini(58, maxi(0, pending - 18500) / 180)
 	# Avoid repeatedly reactivating a large slope for sub-centimetre
 	# movement while both riders are cutting fresh tracks at speed.
@@ -1532,14 +1540,24 @@ func settle(dt: float, budget := 88):
 			if front.undercut:
 				budget += 64
 				break
-	# A deep wet wall can require eight expensive transfers per visit.
-	# Bound work by the number of buried faces as well as visited cells.
-	# Leave the rest on the FIFO and catch up when the roost subsides.
-	# Count operations, never wall time, so replay and host agree.
+	# A rail at full lock may already have made several thousand writes
+	# this tick. Pay for those first and defer some bank relaxation. The
+	# FIFO keeps every visit and catches up between slides. Count writes
+	# rather than elapsed time so network replays make the same decision.
+	if grouped and not in_flight.is_empty():
+		var fresh := edits - settled_edits
+		budget -= mini(budget*2/3, maxi(0, fresh-1200)/33)
+	# A downhill bank can still be moving long after the tires leave.
+	# Limit transfers as well as visits, even after the last grain lands.
+	# Deep wet cuts need extra profile and substrate reads per edge.
 	var end := mini(queue.size(), cursor + budget)
-	var buried_edges := 0
-	var edge_budget := 224 + mini(256,pending/72) if grouped and not in_flight.is_empty() else 1000000
-	while cursor < end and buried_edges < edge_budget:
+	var work := 0
+	var limit := 1000000
+	# A landing can briefly wake a couple of thousand cells. Keep
+	# those shoulders responsive while the rear tires are crossing.
+	if pending > 3000:
+		limit = (440 if in_flight.is_empty() else 280) + mini(210,pending/90)
+	while cursor < end and work < limit:
 		var k := queue[cursor]
 		cursor += 1
 		avalanches.erase(k)
@@ -1548,13 +1566,18 @@ func settle(dt: float, budget := 88):
 		var x := k.x & 127
 		var y := k.y & 127
 		var nearby: Image
+		var density: Image
 		if x>0 and y>0 and x<127 and y<127:
-			nearby = tiles.get(Vector2i(k.x>>7,k.y>>7))
+			var patch := Vector2i(k.x>>7,k.y>>7)
+			nearby = tiles.get(patch)
+			if nearby:
+				density = packing[patch]
 		var offset0 := nearby.get_pixel(x,y).r if nearby else pixel(k.x, k.y)
 		# Most neighbours have the same offset in a deep furrow. Delay
 		# evaluating the procedural bed until an edge can actually move.
 		var h0 := INF
 		var level := 0.
+		var moved := false
 		for dir: Vector2i in NEIGHBOURS:
 			var n: Vector2i = k + dir
 			var offset1 := nearby.get_pixel(x+dir.x,y+dir.y).r if nearby else pixel(n.x, n.y)
@@ -1563,9 +1586,15 @@ func settle(dt: float, budget := 88):
 			if absf(offset1 - offset0) < .012 + wake_limit:
 				continue
 			if h0 == INF:
-				h0 = rock(k)
+				# A slide revisits the same bed many times. Stay on the
+				# resident data for hits without changing transfer order.
+				h0 = bed.get(k, INF)
+				if h0 == INF:
+					h0 = _sample_rock(k)
 				level = h0 + offset0
-			var h1 := rock(n)
+			var h1: float = bed.get(n, INF)
+			if h1 == INF:
+				h1 = _sample_rock(n)
 			var diff := level - (h1 + offset1)
 			# Eight downhill directions avoid diamond-shaped banks. Diagonal
 			# neighbours span sqrt(2) as much horizontal distance.
@@ -1579,8 +1608,8 @@ func settle(dt: float, budget := 88):
 			# first. Read the donor only after finding an unstable pair.
 			var donor := k if diff > 0. else n
 			if maxf(offset0,offset1) < -.22:
-				buried_edges += 1
-			var compact := _packed(donor.x, donor.y)
+				work += 1
+			var compact := density.get_pixel(donor.x & 127,donor.y & 127).r if density else _packed(donor.x, donor.y)
 			if excess < wake_limit + .0042 * compact:
 				continue
 			var bond := _bond(donor, offset0 if diff > 0. else offset1)
@@ -1597,16 +1626,26 @@ func settle(dt: float, budget := 88):
 			var flux := signf(diff) * minf(transfer_limit, excess * .405 + .00055) * strength
 			add(k, -flux, 0., false)
 			add(n, flux, 0., false)
-			wake(k)
+			work += 1
+			if not moved:
+				wake(k)
+				moved = true
 			wake(n)
 			level -= flux
 			offset0 -= flux
+	settled_edits = edits
 	if cursor == queue.size():
 		queue.clear()
 		cursor = 0
 	elif cursor >= 2048 and cursor > queue.size() / 2:
 		queue = queue.slice(cursor)
 		cursor = 0
+
+
+static func moving_contact(length: float, slip: float, load_ratio: float) -> bool:
+	# Discard jumps in the contact point (respawn or a discontinuous pose)
+	# and sub-millimetre suspension noise at rest. Spinning in place counts.
+	return load_ratio > 0. and length <= 22. and (length >= .01 or slip >= .5)
 
 
 # Sweep between loaded contacts. A rolling wheel moves sand laterally. Under
@@ -1635,7 +1674,7 @@ func imprint(
 	var b := Vector2(pos.x, pos.z) / PITCH
 	var axis := b - a
 	var length := axis.length()
-	if length > 22. or (length < .025 and slip < 1.) or load_ratio <= 0.:
+	if not moving_contact(length, slip, load_ratio):
 		return Vector3.ZERO
 	var forward := heading.normalized()
 	if forward.is_zero_approx():
@@ -1672,7 +1711,7 @@ func imprint(
 	# revisit their own loose refill and each extra revolution takes less.
 	var spin := slip * dt / sqrt(1. + slip * slip / 3025.)
 	var scoop := smoothstep(1.2, 18., absf(shear))
-	var digging := 1. - smoothstep(.2, 2.2, length)
+	var dwell := 1. - smoothstep(.2, 2.2, length)
 	# A rolling tread squeezes a berm out to each side. Sliding cuts a
 	# broader channel. A spinning tire can still excavate a packed floor.
 	var slide := smoothstep(.38, 4.8, absf(lateral_slip))
@@ -1683,7 +1722,11 @@ func imprint(
 	rake *= (.58 + .42 * loose) * (1. - .32 * plunge)
 	var blade := (.012 + .0009 * minf(15., slip)) * travel
 	blade *= (.64 + .96 * loose + .36 * slide) * (1. + .49 * plunge)
-	blade += spin * (.014 + .045 * digging)
+	# As the contact rolls through loose sand, a plug of grains travels
+	# under the tread before spilling to the sides. A crosswise sidewall
+	# already sweeps this volume into its leading bank.
+	blade *= 1. + .40 * loose * (1. - slide) * (1. - plunge) * (1. - .85 * scoop)
+	blade += spin * (.014 + .045 * dwell)
 	# Take a thicker slice when lugs have broken the crust. Even at
 	# full slip the amount removed still depends on load and footprint.
 	blade += loaded * (spin * lerpf(.036, .021, auger) + travel * .013) * (.6 + .63 * loose)
@@ -1701,6 +1744,18 @@ func imprint(
 	blade *= 1.+powder*(.13*slide+.19*loaded+.11*plunge)
 	var bite := (.16 + .24 * loose + .11 * slide + .12 * loaded)
 	blade *= lerpf(1. + .16 * auger * (1. - lip), (1. + bite) * coverage, sweep)
+	# At high lateral speed a point crosses the contact patch in a few
+	# milliseconds. Limit the thickness mobilised by that one sweep to the
+	# buried sidewall plus a yielding shoulder. Successive passes can still
+	# excavate the same spot, and a stationary burnout keeps its full bite.
+	var broadside := smoothstep(6.,14.,absf(lateral_slip))
+	if broadside > 0. and length > 3.:
+		var bite_depth := sink + radius*(.19 + .13*plunge + .075*caught)
+		var force_depth := blade * stress
+		var excess := force_depth - bite_depth
+		if excess > 0.:
+			var crossing := smoothstep(24.,38.,length*PITCH/maxf(.0001,dt))
+			blade -= crossing * broadside * excess * (excess / (.045 + excess)) / stress
 	# Sample the uncut sheet under the patch once, then account for the
 	# exposed depth of each lug separately. Rapid shear weakens a wet crust.
 	var soils := profile(pos.x, pos.z, _fresh(pos.x, pos.z))
@@ -1733,6 +1788,7 @@ func imprint(
 	var imprint_strength := roll * (1. - smoothstep(2.48, 4.75, phase_rate))
 	var wheel_phase := rotation * teeth
 	var forward_roll := signf(omega)
+	var depth_scale := 1. / (radius * (1. + 3. * scoop))
 	var removed := 0.
 	var balance := 0.
 	for z in range(ceili(minf(a.y, b.y) - margin.y), floori(maxf(a.y, b.y) + margin.y) + 1):
@@ -1764,7 +1820,9 @@ func imprint(
 					var stagger := clampf(track * 3., -1., 1.) * 1.32 - absf(track) * 1.34
 					lug += imprint_strength * (.49 if tread_type == 0 else .24) * cos(arc + stagger)
 			var used := maxf(0., -pixel(x, z))
-			var resistance := 1. + used * (7. - scoop * 5.2)
+			# Overburden only resists the tyre within its loaded footprint.
+			# Excavating a deeper line exposes fresh material under the floor.
+			var resistance := 1. + used * (6. - 3.3 * scoop) / (1. + used * depth_scale)
 			var wet := soils.y * .06
 			if used > soils.x * .50:
 				var cover := smoothstep(.012, .079, _floor_at(x, z) - used)
@@ -1787,7 +1845,7 @@ func imprint(
 	var pickup := 0.
 	if omega * shear > 0.:
 		pickup = smoothstep(2.5, 9.5, absf(shear)) * (.45 + .55 * loose) * (1. - .74 * slide)
-	var eject := removed * maxf(churn * (.41 + .44 * digging), pickup * (.60 + .25 * digging))
+	var eject := removed * maxf(churn * (.41 + .44 * dwell), pickup * (.60 + .25 * dwell))
 	# Spill along the sides on a rolling pass. Entrained sand mostly
 	# leaves the pit when the tread is spinning much faster than travel.
 	eject += (removed - eject) * loaded * (.32 + .27 * auger)
@@ -1848,12 +1906,12 @@ func imprint(
 		var packet := Parcel.new()
 		var release := grains.randf()
 		var speed := minf(9., .96 + .37 * absf(shear) + .82 * slide) * lerpf(.74, 1.23, release)
-		speed = lerpf(speed, minf(6.3, .82 + .14 * absf(shear)), digging)
+		speed = lerpf(speed, minf(6.3, .82 + .14 * absf(shear)), dwell)
 		# A dense core falls back near the cut. A smaller share leaves
 		# nearer tread speed and carries loose sand over the low bank.
 		var tip := minf(13.2, .93 + .61 * absf(shear))
-		var crest := smoothstep(.63 * digging, 1., release)
-		speed = lerpf(speed, tip * lerpf(.64 - .31 * digging, 1.24, crest), pickup)
+		var crest := smoothstep(.63 * dwell, 1., release)
+		speed = lerpf(speed, tip * lerpf(.64 - .31 * dwell, 1.24, crest), pickup)
 		var side := grains.randf_range(-.195, .195) * speed + clampf(lateral_slip * .74, -5.7, 5.7)
 		# Let the sidewall carry a fan of sand sideways under power.
 		side += rake * clampf(lateral_slip * .87, -6., 6.) * (.46 + release)
@@ -1899,8 +1957,8 @@ func imprint(
 		if not bank_side.is_zero_approx():
 			var reach := (rad + 1.8 + 1.4 * sorted + minf(4., absf(lateral_slip) * .45)) * PITCH
 			peel_bank(Vector2(pos.x, pos.z), -bank_side, reach, rake * minf(1., stress))
-	if digging * scoop > .5 and stress > .28:
-		_undercut(Vector2(pos.x, pos.z), across, width, digging * scoop)
+	if dwell * scoop > .5 and stress > .28:
+		_undercut(Vector2(pos.x, pos.z), across, width, dwell * scoop)
 	if length >= .13 or slip >= 2.:
 		_release(pos, width, loose, stress, absf(shear))
 	shifted += removed * PITCH * PITCH

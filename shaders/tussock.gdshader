@@ -16,7 +16,7 @@ void vertex(){
 	float pressure=0.;
 	if(d<90.){
 		delta=offset(p);
-		pressure=textureLod(density_grid,patch_uv(p),0.).r*coverage(p);
+		pressure=pressure_at(p)*coverage(p);
 	}
 	// A tire can fold the tuft or bury its crown under a fresh bank.
 	scale*=1.-smoothstep(.014,.094,abs(delta)+pressure*.093);

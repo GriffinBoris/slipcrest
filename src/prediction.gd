@@ -146,6 +146,13 @@ func reconcile(pair: Array, tow, data: PackedByteArray, continuous: bool) -> boo
 	# arrival time. Limit the trend so a single impact cannot launch a
 	# nearby rider across the camera. Gravity takes over in flight.
 	var interval := (tick - host_tick) * DT
+	# The guest replays controls without stamping speculative tracks.
+	# Read the actual host cut once before replaying any of those ticks.
+	var driver: Machine = pair[0]
+	if continuous:
+		driver.sample_rut(interval)
+	else:
+		driver.rut_gauge = driver.rut_depth
 	if not continuous or other.parked or other.disabled > 0. or interval > .15:
 		acceleration = Vector3.ZERO
 	elif interval > 0.:

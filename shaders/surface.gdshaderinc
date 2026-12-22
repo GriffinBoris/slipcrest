@@ -8,6 +8,8 @@ uniform sampler2D horizon_tex : repeat_enable, filter_linear;
 uniform sampler2DArray cuts : repeat_disable, filter_linear;
 uniform sampler2DArray substrate_grid : repeat_disable, filter_linear;
 uniform sampler2DArray density_grid : repeat_disable, filter_linear;
+uniform sampler2D track_layers : repeat_disable, filter_nearest;
+uniform ivec4 track_origin;
 uniform float patch_count;
 uniform sampler2DArray distant_cuts : repeat_disable, filter_linear;
 uniform float distant_count;
@@ -84,14 +86,24 @@ float base(vec2 p){
 	}
 	return h;
 }
+// Texture arrays are recycled on the CPU. Only read an explicitly mapped
+// world tile. Clamping an invalid layer or wrapping a coordinate would
+// project a previous skid down a row of unrelated sand.
+float track_layer(ivec2 at,int count,int row){
+	if(any(lessThan(at,ivec2(0))) || any(greaterThanEqual(at,ivec2(count))))return -1.;
+	return texelFetch(track_layers,at+ivec2(0,row),0).r-1.;
+}
 vec3 patch_uv(vec2 p){
-	float side=float(textureSize(cuts,0).x);
-	vec2 at=p/(cell_pitch*(side-1.));
-	vec2 key=mod(floor(at),patch_count);
-	return vec3((fract(at)*(side-1.)+.5)/side,key.x+patch_count*key.y);
+	vec2 at=p/(cell_pitch*128.);
+	float layer=track_layer(ivec2(floor(at))-track_origin.xy,int(patch_count),0);
+	return vec3((fract(at)*128.+.5)/129.,layer);
+}
+float pressure_at(vec2 p){
+	vec3 uv=patch_uv(p);
+	return uv.z<0.?0.:textureLod(density_grid,uv,0.).r;
 }
 float coverage(vec2 p){
-	// Stop before the toroidal cache repeats, fading with the actual camera rig.
+	// Fade into the coarser layer before the edge of the high resolution window.
 	vec2 d=abs(p-patch_center);
 	float border=max(d.x,d.y)/(cell_pitch*128.*patch_count);
 	return 1.-smoothstep(.357,.451,border);
@@ -102,17 +114,23 @@ float distant_coverage(vec2 p){
 }
 float offset(vec2 p){
 	float weight=coverage(p);
-	if(weight>=1.)return textureLod(cuts,patch_uv(p),0.).r;
+	float near_cut=0.;
+	if(weight>0.){
+		vec3 uv=patch_uv(p);
+		if(uv.z>=0.)near_cut=textureLod(cuts,uv,0.).r;
+		if(weight>=1.)return near_cut;
+	}
 	float outer=distant_coverage(p);
 	if(outer<=0.)return 0.;
-	// Half a reduced texel aligns the filtered samples with the centre
-	// of the original 4x4 block. The last row is shared across layers.
+	// Align to the centre of each 4x4 block of original samples.
 	vec2 at=(p-1.5*cell_pitch)/(cell_pitch*256.);
-	vec2 key=mod(floor(at),distant_count);
-	vec3 uv=vec3((fract(at)*64.+.5)/65.,key.x+distant_count*key.y);
-	float value=textureLod(distant_cuts,uv,0.).r*outer;
-	if(weight<=0.)return value;
-	return mix(value,textureLod(cuts,patch_uv(p),0.).r,weight);
+	float layer=track_layer(ivec2(floor(at))-track_origin.zw,int(distant_count),int(patch_count));
+	float far_cut=0.;
+	if(layer>=0.){
+		vec3 uv=vec3((fract(at)*64.+.5)/65.,layer);
+		far_cut=textureLod(distant_cuts,uv,0.).r*outer;
+	}
+	return mix(far_cut,near_cut,weight);
 }
 
 // An integer hash stays stable across the many kilometres of moving clipmap.

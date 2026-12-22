@@ -6,7 +6,7 @@ const NAMES := ["Scout","Sierra","Raven","Strider","Flint","Arrow","Atlas","Come
 const LEVELS := [
 	["Precise","Linear","Quick","Sharp"], ["Progressive","Linear","Quick","Instant"],
 	["Smooth","Standard","Fast"], ["Manual","Light","Strong"],
-	["Native","60 FPS","45 FPS","30 FPS"], ["Off","On"], ["Full","Minimal","Contrast"],
+	["Native","60 FPS","45 FPS","30 FPS","Performance"], ["Off","On"], ["Full","Minimal","Contrast"],
 	["Mute","10%","20%","30%","40%","50%","60%","70%","80%","90%","100%"], NAMES,
 	["Off","On"]
 ]
@@ -15,7 +15,7 @@ const TIPS := [
 	"Shape trigger response. Instant delivers full power sooner.",
 	"Scale pitch, roll and yaw authority during a jump.",
 	"Help catch a slide as you release the steering stick.",
-	"Adaptive resolution keeps menus sharp. Native locks the 3D scale.",
+	"Native locks resolution. Performance cuts 3D load and keeps text sharp.",
 	"Show FPS, frame time, render scale and the incoming sand queue.",
 	"Select the full dash, a small speed readout or high contrast.",
 	"The volume of all game sounds on this device.",
@@ -28,6 +28,11 @@ var previous := 0
 const BALANCED := .85
 const SPLIT_FLOOR := .80
 const FULL := .94
+const PERFORMANCE := 4
+var fallback := false
+var district_view := false
+var stalled := 0
+var last_frame_us := 0
 var scale := 1.
 var period := 0.
 var frames := 0
@@ -68,6 +73,10 @@ func press(g, cmd: String):
 		values[k] = posmod(values[k]+(-1 if cmd=="left" else 1),LEVELS[k].size())
 		if k==4:
 			scale = 1.
+			fallback = false
+			stalled = 0
+			frames = 0
+			period = 0.
 			fast = 0
 			slow = 0
 			recovery_delay = 0.
@@ -92,27 +101,53 @@ func control(input: Array, m) -> Array:
 
 
 func apply_scale(g):
-	# A split ride may have ended below the solo minimum.
-	if g.mode == g.Mode.RIDE:
+	var light: bool = fallback or (values[4]==PERFORMANCE and (not district_view or scale<1.))
+	if light:
+		# Keep the 2D canvas native. Limit the 3D cost on large TVs as well.
+		scale = clampf(810. / maxf(1.,g.get_window().size.y),.5,.70)
+	else:
 		scale = maxf(scale,SPLIT_FLOOR if g.active==2 else BALANCED)
-	var active_scale := scale if g.mode==g.Mode.RIDE else 1.
 	for view in g.views:
-		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if active_scale < 1. else Viewport.SCALING_3D_MODE_BILINEAR
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1. else Viewport.SCALING_3D_MODE_BILINEAR
 		view.fsr_sharpness = 1.35
-		view.scaling_3d_scale = active_scale
-		view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if active_scale < 1. or not g.high else Viewport.SCREEN_SPACE_AA_DISABLED
-		view.msaa_3d = Viewport.MSAA_2X if g.high and active_scale >= 1. else Viewport.MSAA_DISABLED
+		view.scaling_3d_scale = scale
+		view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if scale < 1. or not g.high else Viewport.SCREEN_SPACE_AA_DISABLED
+		view.msaa_3d = Viewport.MSAA_2X if g.high and scale >= 1. else Viewport.MSAA_DISABLED
 		view.mesh_lod_threshold = (1. if g.high else 1.65) / (view.scaling_3d_scale*view.scaling_3d_scale)
-	var full_detail: bool = g.high and active_scale >= FULL
+	var full_detail: bool = g.high and scale >= FULL
 	for field in g.fields:
 		field.detail(not full_detail)
-	g.desert.budget = active_scale
-	g.desert.quality(g.high, full_detail)
+		field.material.set_shader_parameter("economy",light)
+	g.desert.budget = scale
+	g.desert.quality(g.high,full_detail,light,district_view and scale<1.)
+
+
+# Physics catch-up can cap delta on a very slow GPU. Measure actual time
+# between presented frames, ignoring a focus change or a long load.
+func present(g):
+	var now := Time.get_ticks_usec()
+	var dt := (now - last_frame_us) * .000001
+	last_frame_us = now
+	if dt>1. or not g.get_window().has_focus():
+		stalled = 0
+		return
+	tick(g,dt)
 
 
 func tick(g, dt: float):
-	if dt<=0. or dt>.15 or g.views.is_empty():
+	if dt<=0. or g.views.is_empty():
 		return
+	var adaptive: bool = values[4]>0 and values[4]<PERFORMANCE and (district_view or not g.demo)
+	if adaptive and not fallback:
+		# One expensive shader compilation should never force this tier.
+		stalled = stalled+1 if dt>.060 else 0
+		if stalled>=6:
+			fallback = true
+			fast = 0
+			slow = 0
+			stalled = 0
+			apply_scale(g)
+			print("Slipcrest performance fallback ",g.get_window().size," scale ",scale," GPU ",RenderingServer.get_video_adapter_name())
 	frames += 1
 	period += dt
 	if period < .8:
@@ -121,7 +156,20 @@ func tick(g, dt: float):
 	var elapsed := period
 	period = 0.
 	frames = 0
-	if not values[4] or g.demo:
+	if not adaptive:
+		return
+	if fallback:
+		# Recover only with sustained headroom. Return through Balanced
+		# so the next frame does not have to rebuild all effects at once.
+		fast = fast+1 if smooth<20. else 0
+		if fast>=10:
+			fallback = false
+			fast = 0
+			scale = BALANCED
+			recovery_delay = 30.
+			apply_scale(g)
+		return
+	if district_view:
 		return
 	recovery_delay = maxf(0., recovery_delay - elapsed)
 	var target := 1000./float([60,60,45,30][values[4]])
@@ -189,5 +237,9 @@ func diagnostic(ui, size: Vector2):
 		var g = ui.game
 		var queue: int = g.sand.strokes.size() if is_instance_of(g.session,g.GroupRide) else 0
 		var report := "%d FPS     %.1f MS     PHYS %.1f MS     %d%%     SOIL %d" % [roundi(1000./smooth),smooth,physics_us*.001,roundi(scale*100.),queue]
-		ui.box(size.x*.5-249.,size.y-48.,498.,38.,Color("07111cea"))
-		ui.txt(Vector2(size.x*.5,size.y-22.),report,20,ui.CYAN,ui.DISPLAY,1)
+		var top := size.y - 48.
+		if g.active == 2:
+			# Centre the shared readout on the divider, clear of both riders.
+			top = size.y-303. if g.layout == 1 else size.y*.5-19.
+		ui.box(size.x*.5-249.,top,498.,38.,Color("07111cea"))
+		ui.txt(Vector2(size.x*.5,top+26.),report,20,ui.CYAN,ui.DISPLAY,1)

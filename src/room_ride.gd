@@ -24,6 +24,7 @@ var partner := 0
 var picking := false
 var watching := 0
 var restoring := false
+var warned_version := false
 var arrival := 0.
 var launch_offset := Vector2.ZERO
 
@@ -153,6 +154,7 @@ func new_ground(seed_value: int) -> RideSand:
 
 
 func spawn_riders(g):
+	warned_version = false
 	var seat: int = room.seats[room.you]
 	launch_offset = Vector2((seat % 5 - 2) * 6., -(seat / 5) * 8.)
 	if camp.reopen and g.inside_area(camp.anchor):
@@ -277,6 +279,14 @@ func _frame(g, data: PackedByteArray):
 		return
 	var end := 318 if build[0] == 0 else 462
 	if data.size() < end or (data.size() - end) % Ground.STRIDE:
+		return
+	# A historical frame has no rider and bypasses Pose.apply. Never replay
+	# its tire strokes through a different version of the sand solver.
+	var header := data.decode_u32(18)
+	if header != (Pose.MAGIC | build[0]):
+		if id and not warned_version and header == (Pose.PREVIOUS_MAGIC | build[0]):
+			warned_version = true
+			g.notify_user("Rider on a different version    /    Update both games")
 		return
 	if not id:
 		var center := Vector3(data.decode_float(26), 0., data.decode_float(34))
@@ -608,13 +618,14 @@ func hud(ui, size: Vector2):
 	if watching:
 		ui.txt(Vector2(size.x*.5,size.y-63.),"WATCHING   /   "+rally.extra.name_for(room,watching)+"      •      PAUSE TO RETURN",28,ui.YELLOW,ui.DISPLAY,1,4)
 	rally.draw(ui,size)
-	var x := size.x * .5
-	ui.box(x - 219., 28., 438., 49., Color("10161ddb"))
-	ui.txt(Vector2(x - 199., 60.), room.title.to_upper(), 26, ui.PAPER, ui.DISPLAY)
-	ui.txt(Vector2(x + 20., 60.), "%d/10" % room.seats.size(), 22, ui.CYAN)
-	ui.txt(Vector2(x + 198., 60.), room.invite, 25, ui.PAPER, ui.body, 2)
+	ui.room_plate(size,room)
 	var camera: Camera3D = ui.game.cameras[0]
+	# Keep rider labels clear of objectives and the standings, even in a full room.
 	var occupied: Array[Rect2] = []
+	if rally.owner:
+		var rows := rally.roster.size() if rally.phase == rally.RESULTS else mini(3,rally.roster.size())
+		occupied.append(Rect2(size.x-345,88,345,110+30*rows))
+		occupied.append(Rect2(size.x*.5-268,80,536,190))
 	for id in peers:
 		var m: Machine = peers[id].model
 		var point := m.p + Vector3.UP * 2.2
@@ -622,10 +633,11 @@ func hud(ui, size: Vector2):
 			continue
 		var at := camera.unproject_position(point) * size / camera.get_viewport().get_visible_rect().size
 		var rect := Rect2(at - Vector2(61., 15.), Vector2(122., 30.))
-		if at.y < 138. or at.y > size.y - 160. or at.x < 32. or at.x > size.x - 32.:
+		if at.y < 190. or at.y > size.y - 205. or at.x < 64. or at.x > size.x - 64.:
 			continue
 		if occupied.any(func(r): return rect.intersects(r)):
 			continue
 		occupied.append(rect)
 		ui.box(rect.position.x, rect.position.y, 122., 30., Color("0b121bd4"))
-		ui.txt(at + Vector2(0., 8.), rally.extra.name_for(room,id), 19, ui.CYAN, ui.DISPLAY, 1)
+		var name := rally.extra.name_for(room,id)
+		ui.txt(at + Vector2(0., 8.), name, ui.fit(name,ui.DISPLAY,19,114.), ui.CYAN, ui.DISPLAY, 1)

@@ -130,7 +130,10 @@ func stop():
 # Times and ghost transforms are specific to a terrain revision. Keep the
 # earlier entries intact, including the unchanged Salt Flats record.
 static func record_key(mode: int) -> String:
-	return str(mode) + ("-r3" if mode in [SPRINT, CLIMB, CUSTOM] else "")
+	# Only user-built routes can cross the reshaped open dunes.
+	if mode == CUSTOM:
+		return str(mode) + "-r4"
+	return str(mode) + ("-r3" if mode in [SPRINT, CLIMB] else "")
 
 
 # ConfigFile serializes decimal seconds. An accumulated 120 Hz clock can

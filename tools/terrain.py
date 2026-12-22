@@ -135,14 +135,14 @@ def limit_slopes(h):
             transfer = .4*(dif-np.clip(dif,-2.38,2.38))
             h+=transfer-np.roll(transfer,-1,axis=axis)
 
-def secondary(h, trials=26200):
+def secondary(h, trials=31200):
     """Isolated smaller crescents in open troughs, preserving the big brinks."""
     rng = np.random.default_rng(783734)
     # Avoid the formed jump lines and the park's western transition.
     starts = [(1130, 928), (-828, -1104), (-1990, 2106), (-5216, 7240), (44, 1148)]
     base = h.copy()
     count = 0
-    for _ in range(trials):
+    for attempt in range(trials):
         i, j = rng.integers(0, N, size=2)
         x0, z0 = ((int(a) + N//2) % N - N//2 for a in (j, i))
         x0 *= STEP
@@ -159,6 +159,10 @@ def secondary(h, trials=26200):
         half = rise * rng.uniform(3.4, 5.6)
         angle = rng.uniform(-.91, .34)
         r = int(np.ceil(max(half * 1.5, 6.8 * rise) / STEP))
+        # Keep the original 26,200 candidates and their order, including
+        # around the prepared road, Six Pack and jump approaches.
+        if attempt >= 26200 and abs(x0) < 550 + r*STEP and abs(z0-225) < 640 + r*STEP:
+            continue
         line = np.arange(-r, r+1)
         xy = np.ix_((i+line) % N, (j+line) % N)
         x, z = line[None,:]*STEP, line[:,None]*STEP
@@ -197,6 +201,16 @@ def transport(h):
                         (-4096,0,1080,1060),(1130,928,55,205),(-828,-1104,55,205),
                         (-1990,2106,55,205),(-5216,7240,55,205),(44,1148,55,205)]:
         mask *= smooth(0,88,np.maximum(abs(x-px)-rx,abs(z-pz)-rz))
+    # Lift existing brinks relative to a local basin floor. Extending the
+    # same seeded crescent pass fills gaps without moving the old crests.
+    # Smooth across the periodic boundary, then reapply the slope limit.
+    floor = h.copy()
+    for distance in (1, 2, 4, 8, 16):
+        for axis in (0, 1):
+            floor = (np.roll(floor,distance,axis) + 2*floor + np.roll(floor,-distance,axis)) * .25
+    raised = h + np.float32(.05) * (h-floor)
+    limit_slopes(raised)
+    h += mask * (raised-h)
     before = h.copy()
     # Use broad, spatially varying fetch to interrupt long lines of brinks.
     supply = .67 + .18*sin(133*x*tau/SIZE+1.7*sin(56*z*tau/SIZE)) + .15*cos(119*z*tau/SIZE-76*x*tau/SIZE)
