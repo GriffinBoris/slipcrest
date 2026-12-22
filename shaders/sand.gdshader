@@ -145,6 +145,12 @@ void vertex(){
 	local_ground=p-c;
 	wp=vec3(p.x,h,p.y);
 	VERTEX=wp;
+	// Refraction over sun-baked distant crests. Keep the contact
+	// surface untouched, and freeze the shimmer with the desert clock.
+	if(span>105. && dust_front.w>0.){
+		float ripple=textureLod(cloud_cells,p*.0042+air_mass.xy*.007,1.).r-.5;
+		VERTEX.y+=ripple*dust_front.w*smoothstep(105.,450.,span)*min(1.65,span*.0028);
+	}
 	ambient_cut=contact_occlusion(wp);
 	NORMAL=normalize(vec3(slope.x,1.,slope.y));
 	TANGENT=normalize(vec3(1.,-slope.x,0.));

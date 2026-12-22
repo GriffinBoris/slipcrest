@@ -51,6 +51,15 @@ var front_hold := 0.
 var tow_load := 0.
 var engine_omega := IDLE
 var boost := 0.
+var induction := 0
+var paddle := 1.
+var coupling := 0.
+var bump_rate := 1.
+var rebound_rate := 1.
+var livery := 0
+var wear := false
+var damage := 0.
+var temperature := 75.
 var manual := false
 var clutch_pressed := false
 var clutch := 0.
@@ -253,6 +262,51 @@ func _init(terrain: Sand, model = MX, setup_values: Array = []):
 		for end in [-1., 1.]:
 			shell.append(Vector3(side * body_radius * .58, .23 - com, end * body_reach * .74))
 			shell.append(Vector3(side * body_radius * .69, roof - com, end * body_reach * .5))
+
+
+# Applied once, before the first spawn. All multipliers are relative to
+# this model's five base components. A recovery keeps the selected parts.
+func equip(options: Array):
+	induction = options[0]
+	var scale_power: float = [1., 1.32, 1.21][induction]
+	watts *= scale_power
+	pull *= sqrt(scale_power)
+	gearing *= [1., 1.19, .854][options[1]]
+	coupling = [0., 10., 68.][options[2]] if quad else 0.
+	bump_rate = [1., .82, 1.21][options[3]]
+	rebound_rate = [1., .79, 1.24][options[4]]
+	if tire == 1:
+		paddle = [1., .82, 1.25][options[5]]
+	wear = bool(options[6])
+	livery = options[7]
+
+
+func crank_torque(omega: float) -> float:
+	var band := clampf(omega / torque_peak, .0, 1.)
+	return watts * (.79 + .21 * band * (2. - band)) / maxf(omega, torque_peak)
+
+
+func delivery(pressure_ratio: float) -> float:
+	if induction == 2:
+		return .925 + .075 * pressure_ratio
+	if induction == 1:
+		return .727 + .273 * pressure_ratio
+	return .745 + .255 * pressure_ratio if kind == UTV else 1.
+
+
+# Predicted steady-state crank output, before clutch, gearing and tire loss.
+func dyno(revs: float) -> Vector2:
+	var omega := revs / RPM_PER_RAD
+	var pressure_ratio := smoothstep(1800., 5100., revs)
+	if induction == 2:
+		pressure_ratio = smoothstep(800., 3000., revs)
+	var torque := crank_torque(omega) * delivery(pressure_ratio) * (1. - smoothstep(9330.,10250.,revs))
+	return Vector2(torque * omega / 745.7, torque * .737562)
+
+
+func service():
+	temperature = 75.
+	damage = 0.
 
 
 func caged() -> bool:
@@ -466,9 +520,7 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 	clutch = 0. if clutch_pressed else move_toward(clutch, launch * shift_load, dt * 15.)
 	var reverse_limit := clampf(.76 + forward_speed * .105, 0., .72) if reverse else 1.
 	var coupled := axle * (1. if overrun else signf(throttle)) * ratio
-	var band := clampf(engine_omega / torque_peak, .0, 1.)
-	var torque_curve := .79 + .21 * band * (2. - band)
-	var capacity := watts * torque_curve / maxf(engine_omega, torque_peak)
+	var capacity := crank_torque(engine_omega)
 	var torque_limit := mass * pull * radius / ratio
 	# Spare full-load output feeds the axle, including the energy lost
 	# churning the hill. Never add speed directly to the chassis.
@@ -484,17 +536,24 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 		var load_cut := 1. - .26 * maxf(hard, float(rear_balance))
 		capacity *= load_cut
 		torque_limit *= load_cut
-	if kind == UTV:
+	if kind == UTV or induction:
 		# Normalized manifold pressure builds with exhaust flow under
 		# load. A shift retains compressor inertia while a fully lifted
 		# throttle vents pressure through the bypass valve.
 		var exhaust := demand * smoothstep(1800., 5100., rpm)
 		var target_pressure := exhaust * (.18 + .82 * clutch)
 		var response := 5.7 if target_pressure > boost else (9.1 if demand < .18 else 3.4)
+		if induction == 2:
+			target_pressure = demand * smoothstep(800., 3000., rpm)
+			response = 28.
 		boost = lerpf(boost, target_pressure, 1. - exp(-dt * response))
-		var delivery := .745 + .255 * boost
-		capacity *= delivery
-		torque_limit *= delivery
+		var output := delivery(boost)
+		capacity *= output
+		torque_limit *= output
+	if wear:
+		var reduce := 1. - .36 * smoothstep(113., 142., temperature) - damage * .38
+		capacity *= reduce
+		torque_limit *= reduce
 	var rpm_target := maxf(coupled + 155. * demand, IDLE + demand * 320.)
 	if clutch_pressed:
 		rpm_target = IDLE + demand * 925.
@@ -534,6 +593,12 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 func step(
 	dt: float, gas: float, stopping: float, turn: float, pitch: float, roll: float, slide: bool
 ) -> void:
+	if wear:
+		var heat := absf(throttle) * (1.2 + 4.2 * smoothstep(3400.,9000.,rpm) + 1.7 * boost)
+		if disabled > 0.:
+			heat = 0.
+		var cooling := (.027 + .0025 * minf(45., v.length())) * (temperature - 61.)
+		temperature = clampf(temperature + dt * (heat - cooling), 61., 149.)
 	if disabled > 0.:
 		_tumble(dt)
 		disabled -= dt
@@ -692,6 +757,13 @@ func step(
 	impact = maxf(0., impact - dt * 2.55)
 	landing_time = maxf(0., landing_time - dt)
 	var drive := _drive(dt, forward_speed, reverse, corner_load)
+	if coupling > 0.:
+		# Equal and opposite coupling impulses conserve rear axle momentum.
+		var left_rear: Tire = wheels[-2]
+		var right_rear: Tire = wheels[-1]
+		var exchange := (left_rear.speed - right_rear.speed) * .5 * (1. - exp(-coupling * dt))
+		left_rear.speed -= exchange
+		right_rear.speed += exchange
 	wheel_reaction = 0.
 	var force := Vector3.DOWN * mass * G - v * v.length() * air_drag
 	var moment := Vector3.ZERO
@@ -769,7 +841,13 @@ func step(
 				var edge: Vector3 = (
 					center + left * signf(cross_speed) * (w.width * footprint * .5 + .095)
 				)
-				ridge = smoothstep(.015, .136, sand.offset(edge.x, edge.z))
+				# Measure the bank relative to the trench floor. Two wheels
+				# at the same map height can meet different resistance if
+				# one is running at the bottom of a deep cut.
+				var lip_height := sand.offset(edge.x, edge.z)
+				var floor_depth := minf(.13, maxf(0., -sand.offset(center.x, center.z) - .075))
+				var bite_time := 1. - smoothstep(6.,18.,magnitude)
+				ridge = smoothstep(.015, .136, lip_height + .84 * floor_depth * bite_time)
 			var pressure_side: float = cut * (.64 + .34 * w.loose + .52 * ridge)
 			w.caught = lerpf(w.caught, pressure_side, 1. - exp(-dt * (11. if cut > 0. else 7.)))
 			var old_sink: float = w.sink
@@ -793,6 +871,10 @@ func step(
 			# The loaded tire floats up again on wet crust or a compacted line.
 			var give: float = w.loose * w.loose * (1. - cohesion) * floatation
 			yield_depth *= (1. + .31 * give) * (1. - .22 * cohesion)
+			# Backfill compacts under the contact patch before the firm
+			# layer carries the wheel. A light pass can float across it.
+			var fill := smoothstep(.048, .13, sand.offset(center.x, center.z)) * (1. - smoothstep(6., 18., magnitude))
+			yield_depth += fill * give * smoothstep(.16, 1.14, stress) * .048
 			yield_depth += w.caught * (.032 + .058 * w.loose)
 			yield_depth += .063 * w.loose * smoothstep(2., 9., -approach)
 			yield_depth = minf(yield_depth, minf(radius * .39, maxf(0., sag - gap)))
@@ -811,7 +893,7 @@ func step(
 			worst_v = maxf(worst_v, -norm_speed)
 			var progressive := 1. + .116 * maxf(0., -norm_speed - 2.)
 			load = clampf(
-				stiffness * (sag + w.compression) - damping * closing * progressive,
+				stiffness * (sag + w.compression) - damping * closing * progressive * (bump_rate if closing < 0. else rebound_rate),
 				0.,
 				load_per * 25.
 			)
@@ -856,10 +938,10 @@ func step(
 			# The round hardpack profile rolls easily and resists a drift.
 			if tire == 1:
 				if driven:
-					mu += .06 + .27 * loose + .085 * trench
-					bite = .81
-					shear = 1.44
-					resistance += .019
+					mu += .06 + .27 * loose * paddle + .085 * trench
+					bite = .81 * sqrt(paddle)
+					shear = 1.44 * paddle
+					resistance += .019 * paddle * paddle
 					side_grip *= .79
 				else:
 					side_grip *= 1.10
@@ -1111,6 +1193,8 @@ func step(
 			landing_time = 2.25
 			launch_count += 1
 			impact = clampf(worst_v / 11., .12, 1.)
+			if wear:
+				damage = minf(1., damage + .18 * smoothstep(8., 16., worst_v))
 		flying = false
 		air = 0
 		peak = 0
@@ -1550,6 +1634,8 @@ func _crash(incoming: Vector3, rotation: Vector3):
 	crash_count += 1
 	crash_velocity = incoming
 	crash_spin = rotation
+	if wear:
+		damage = minf(1., damage + .24)
 	var line := Vector2(incoming.x, incoming.z)
 	if line.length() > 3. and incoming.dot(basis.z) < 0.:
 		crash_yaw = atan2(incoming.x, incoming.z)

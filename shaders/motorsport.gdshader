@@ -23,6 +23,7 @@ instance uniform float pickup = 0.;
 instance uniform vec4 profile = vec4(0.);
 varying vec3 pos;
 varying vec3 axis;
+#include "res://shaders/graphics.gdshaderinc"
 void vertex(){
     pos=VERTEX;
     axis=NORMAL;
@@ -111,7 +112,8 @@ void fragment(){
     // a smooth highlight on the plastic and break it up on sanded hardware.
     speckle+=.23*mill*polish;
     vec3 clay=vec3(.335,.203,.101)*(1.+.22*fleck+.17*fines);
-    vec3 surface=mix(base*speckle,clay,dust);
+    base=team_ink(base,pos);
+	vec3 surface=mix(base*speckle,clay,dust);
     ALBEDO=surface*(.4+.6*cavity);
     METALLIC=metal*(1.-dust);
     ROUGHNESS=clamp(rough+.069*fines+.074*fleck+.18*mill*polish+dust*.48,.16,.965);

@@ -1,0 +1,310 @@
+extends SceneTree
+
+const Game = preload("res://src/main.tscn")
+const Room = preload("res://src/room_ride.gd")
+const Rally = preload("res://src/rally.gd")
+const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/sand.gd")
+const SkyWorld = preload("res://src/desert.gd")
+const DT := 1./120.
+const FILE := "res://build/living-sands-test.cfg"
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(ok: bool, description: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ",description)
+		failures += 1
+
+
+class Flat extends Sand:
+	func base(_x: float, _z: float) -> float:
+		return 0.
+
+	func sheet(_x: float, _z: float) -> Vector2:
+		return Vector2(0.,.93)
+
+
+func banks():
+	var s := Flat.new()
+	for y in range(-6,7):
+		for x in range(-4,8):
+			s.add(Vector2i(x,y),.21 if x < 0 else -.12,0.,false)
+	s.peel_bank(Vector2(6.*Sand.PITCH,0.),Vector2.RIGHT,7.*Sand.PITCH,1.)
+	expect(s.slides.size()==1 and s.slides[0].last>s.clock,"unsupported bank waits before failure")
+	var before := volume(s)
+	for i in 8:
+		s.settle(DT)
+	expect(s.slid==0.,"delayed slab")
+	for i in 66:
+		s.settle(DT)
+	expect(s.slid>.00001,"fractured bank moves after unloading")
+	expect(absf(volume(s)-before)<.000001,"slab conserves volume")
+	s.reseed(6)
+	expect(not s.slides and s.slid==0.,"no stale failures on new seed")
+
+
+func volume(s) -> float:
+	var total := 0.
+	for key in s.tiles:
+		for h in s.tiles[key].get_data().to_float32_array():
+			total += h
+	return total * Sand.PITCH * Sand.PITCH
+
+
+func weather():
+	var s := Sand.new(3)
+	var d := SkyWorld.new()
+	root.add_child(d)
+	var m := Machine.new(s)
+	for t in [0.,64.,79.,132.,800.]:
+		s.clock = t
+		d.conditions(5,.1,[m])
+		s.sample_air()
+		var v := (s.airflow(t+.05).x-s.airflow(t-.05).x)*10.
+		expect(absf(v-s.wind_frame.z)<.027,"continuous integrated wind")
+		if t == 79. or t == 800.:
+			expect(s.air.length()>11. and d.front.y>.95 and d.lamp_needed,"gust front, fog and lamps")
+			expect(d.env.fog_density>.006,"visibility reduced")
+		elif t==132.:
+			expect(d.front.y==0. and s.air.length()<8.,"storm clears")
+	d.conditions(0,0.,[m])
+	expect(not s.fronts and d.front==Vector4.ZERO,"fixed preset stays clear")
+	d.free()
+
+
+func garage():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.mode = g.Mode.SHOP
+	g.selection[0] = 4
+	g.customize("Motor",1)
+	g.customize("Build slot",1)
+	expect(g.value("Motor")=="Stock" and g.value("Build slot")=="Build B","independent build slot")
+	g.customize("Tires",1)
+	g.customize("Performance lab",1)
+	expect(g.pit.lab and "Rebound" in g.rows(),"lab via workshop")
+	for item in g.pit.LABELS:
+		g.customize(item,1)
+	var m = g.riders[0]
+	expect(m.wear and m.paddle<1. and m.coupling>0. and m.livery==1,"setup reaches chassis")
+	expect(m.dyno(6800.).x > Machine.new(g.sand,4).dyno(6800.).x,"dyno reflects installed turbo")
+	g.close_shop()
+	g.customize("Build slot",-1)
+	expect(g.value("Motor")=="Torque" and not g.riders[0].wear,"first build kept its motor")
+	g.customize("Build slot",1)
+	g.demo = false
+	g.store_path = FILE
+	expect(g.save_stats(),"save build slots")
+	g.demo = true
+	g.free()
+	g = Game.instantiate()
+	g.store_path = FILE
+	root.add_child(g)
+	g.demo = true
+	expect(g.value("Build slot")=="Build B" and g.riders[0].wear,"load advanced setup")
+	g.launch()
+	g.advance(DT,[[0.,0.,0.,0.,0.,false]])
+	for n in 10:
+		var site = g.landscape.active.values()[n]
+		g.riders[0].p = Vector3(site.center.x,0.,site.center.y)
+		g.riders[0].grounded = true
+		g.pit.track(g,.25)
+		g.pit.track(g,.25)
+	expect(g.pit.book[0].places.size()==10,"unique discoveries")
+	g.pit.save_book(g.config)
+	g.pit.load_book(g.config)
+	expect(g.pit.book[0].places.size()==10 and g.pit.book[1].places.is_empty(),"separate journals")
+	g.garage()
+	g.mode = g.Mode.SHOP
+	g.customize("Livery",-1)
+	g.customize("Livery",-1)
+	expect(g.value("Livery")=="Ember","landmark unlock")
+	g.free()
+	DirAccess.remove_absolute(FILE)
+	var s := Flat.new()
+	for k in 6:
+		var rider := Machine.new(s,k,[1,4,3,1,1])
+		rider.equip([2,1,2,2,2,2,1,3])
+		rider.spawn(Vector2.ZERO)
+		for i in 120:
+			rider.step(DT,.8,0.,.12,0.,0.,false)
+			s.settle(DT)
+		expect(rider.p.is_finite() and rider.v.length()>1. and rider.boost>0.,"tuned launch %d"%k)
+		rider.damage = .5
+		rider.temperature = 145.
+		rider.spawn(Vector2.ZERO)
+		expect(rider.damage==.5,"restart keeps wear")
+		rider.service()
+		expect(rider.temperature<90. and rider.damage==0.,"service")
+		s.reseed(0)
+
+
+func player(id: int):
+	var g = Game.instantiate()
+	g.demo = true
+	g.store_path = FILE
+	root.add_child(g)
+	g.menu_pad = -2
+	g.session = Room.new()
+	var link = g.session.room
+	link.hosting = true
+	link._notice('{"you":%d,"world":"000000000005","code":"0050","name":"Quiet Valley","public":false}'%id)
+	link._notice('{"roster":[[1,0],[2,1],[3,2]]}')
+	g.session.tick(g)
+	return g
+
+
+func send(a,b):
+	var frame := PackedByteArray([a.session.room.you,0])
+	frame.append_array(a.session.rally.packet(a))
+	b.session._frame(b,frame)
+
+
+func confirm(g, label: String):
+	g.pause_ride()
+	g.cursor = g.rows().find(label)
+	expect(g.cursor>=0,"menu "+label)
+	g.press(-2,"ok")
+
+
+func group():
+	var a = player(1)
+	var b = player(2)
+	var c = player(3)
+	var ra: Rally = a.session.rally
+	var rb: Rally = b.session.rally
+	var other: Vector3 = c.riders[0].p
+	a.sand.clock = 62.
+	confirm(a,"Challenge")
+	expect(ra.marking,"set a starting line")
+	a.riders[0].spawn(Vector2(0.,99.))
+	a.press(-2,"gate")
+	expect(ra.phase==Rally.OPEN and ra.held(),"controller finish opens round")
+	send(a,b)
+	send(a,c)
+	expect(absf(b.sand.sky_offset-62.)<.1,"late join synchronizes sky")
+	confirm(b,"Join challenge")
+	send(b,a)
+	expect(ra.roster.size()==2 and rb.held(),"two ready")
+	confirm(a,"Start challenge")
+	send(a,b)
+	send(a,c)
+	expect(rb.phase==Rally.COUNT and not c.session.rally.playing and c.riders[0].p==other,"spectator undisturbed")
+	for tick in 490:
+		ra.step(a,DT)
+		rb.step(b,DT)
+		if tick%40==0:
+			send(a,b)
+			send(b,a)
+	expect(ra.phase==Rally.LIVE and rb.phase==Rally.LIVE and not rb.held(),"synchronized start")
+	b.riders[0].p.z = 104.
+	rb.step(b,DT)
+	send(b,a)
+	a.riders[0].p.z = 104.
+	ra.step(a,.22)
+	send(a,b)
+	expect(ra.phase==Rally.RESULTS and rb.phase==Rally.RESULTS and ra.standings()[0]==2,"first gate crossing wins")
+	ra.step(a,DT)
+	ra.step(a,DT)
+	expect(a.pit.book[0].rounds==1,"log once")
+	confirm(a,"Rematch")
+	send(a,b)
+	expect(rb.phase==Rally.OPEN and not rb.playing,"rematch is opt-in")
+	confirm(b,"Join challenge")
+	b.session.discontinuity(b)
+	expect(not rb.playing,"teleport withdraws")
+	var bad: PackedByteArray = ra.packet(a)
+	bad.encode_float(25,NAN)
+	rb.clear()
+	rb.receive(b,1,bad)
+	expect(not rb.owner,"reject nonfinite course")
+	send(a,b)
+	b.session.room.seats.erase(1)
+	rb.step(b,DT)
+	expect(not rb.owner and b.session.playing,"organizer disconnect resumes free ride")
+	ra.clear()
+	ra.kind = Rally.JUMP
+	confirm(a,"Challenge")
+	ra.phase = Rally.LIVE
+	a.riders[0].grounded = false
+	ra.step(a,.4)
+	a.riders[0].p.z += 23.
+	a.riders[0].grounded = true
+	ra.step(a,DT)
+	expect(is_equal_approx(ra.score,23.),"clean landing")
+	ra.clear()
+	ra.kind = Rally.CROWN
+	confirm(a,"Challenge")
+	ra.phase = Rally.LIVE
+	ra.step(a,.25)
+	expect(ra.score==.25,"king scores inside ring")
+	ra.clear()
+	ra.kind = Rally.DRAG
+	confirm(a,"Challenge")
+	a.riders[0].spawn(Vector2(0.,201.))
+	confirm(a,"Set finish")
+	ra.phase = Rally.LIVE
+	a.riders[0].p.z = 209.
+	a.riders[0].v.z = 24.
+	ra.step(a,.24)
+	expect(ra.score>0. and roundi(ra.trap_mph)==54,"speed trap uses actual finish velocity")
+	ra.clear()
+	ra.kind = Rally.RESCUE
+	confirm(a,"Challenge")
+	a.riders[0].spawn(Vector2(0.,300.))
+	confirm(a,"Set finish")
+	confirm(a,"Start challenge")
+	expect(ra.phase==Rally.OPEN,"rescue needs partner")
+	ra.clear()
+	camp(a,c)
+	for g in [a,b,c]:
+		g.garage()
+		g.free()
+
+
+func camp(a,c):
+	var saved = a.session.camp
+	var key := Vector2i(0,0)
+	var point := Vector2i(30,30)
+	for x in range(20,50):
+		for y in range(20,50):
+			a.sand.add(Vector2i(x,y),-.43)
+	expect(saved.save(a),"private checkpoint")
+	expect(not c.session.camp.save(c),"guest cannot replace host checkpoint")
+	var world: PackedByteArray = Room.Camp.read_world(a)
+	expect(world==a.session.room.world,"checkpoint stores world ID")
+	saved.profile = Room.Camp.location(a)
+	saved.reopen = true
+	var fresh := Room.Ground.new()
+	expect(saved.restore(fresh) and absf(fresh.pixel(point.x,point.y)+.43)<.001,"restore full host surface")
+	var peer := Room.Rider.new()
+	peer.model = c.riders[0]
+	a.session.peers[3] = peer
+	send(a,c)
+	expect(absf(c.sand.pixel(30,30)+.43)<.025,"returning guest receives nearby patch")
+	c.sand.add(point,-.13)
+	var h: float = c.sand.pixel(30,30)
+	saved.delivered.clear()
+	send(a,c)
+	expect(c.sand.pixel(30,30)==h,"never overwrite current tracks")
+	var store = a.Trails.new(saved.profile)
+	DirAccess.remove_absolute(store.path_for(0))
+	DirAccess.remove_absolute(store.directory)
+	DirAccess.remove_absolute(saved.profile)
+
+
+func run():
+	banks()
+	weather()
+	garage()
+	group()
+	print("Living Sands: %d checks, %d failures"%[checks,failures])
+	quit(1 if failures else 0)

@@ -2,6 +2,7 @@
 // air_mass.xy is the integrated advection in metres, z is the condensation
 // threshold and w is attenuation of direct sunlight under the densest cells.
 global uniform sampler2D cloud_cells : repeat_enable, filter_linear_mipmap;
+global uniform vec4 dust_front;
 global uniform vec4 air_mass;
 global uniform vec3 key_ray;
 const float CLOUD_BASE=820.;

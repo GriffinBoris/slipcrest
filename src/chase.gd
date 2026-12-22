@@ -13,6 +13,8 @@ var shake := true
 var pull_view := 0.
 var breach := 0.
 var head_travel := 0.
+var previous_speed := 0.
+var surge := 0.
 var head_lean := 0.
 var partner_offset := Vector3.ZERO
 
@@ -58,6 +60,13 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 	var speed: float = m.v.length()
 	var planar := Vector3(m.v.x, 0., m.v.z)
 	var rail: bool = m.caged()
+	var forward: float = planar.dot(dir)
+	if initialized and shake and dt > 0. and m.grounded and m.disabled <= 0.:
+		var load := clampf((forward - previous_speed) / (dt * 12.), -1., 1.)
+		surge = lerpf(surge, load, 1. - exp(-dt * 5.))
+	else:
+		surge = move_toward(surge, 0., dt * 4.) if initialized and shake else 0.
+	previous_speed = forward
 	var yaw := atan2(dir.x, dir.z)
 	# The projected nose changes direction at vertical. Steer the camera
 	# with travel through tricks and keep its heading on a vertical hop.
@@ -143,7 +152,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 			if initialized and shake
 			else 0.
 		)
-		position = m.p + m.basis * (eye + Vector3(head_lean, head_travel, 0.))
+		position = m.p + m.basis * (eye + Vector3(head_lean, head_travel, -.043 * surge))
 		var nose: float = 0. if not m.grounded and speed > 5. else dir.y
 		var ahead := (
 			facing
@@ -156,7 +165,7 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		rotate_z(head_lean * .55)
 		fov = 88. if slot_aspect < 2. else 72.
 	else:
-		var back: float = (6.12 if wide else 4.02) + .66 * normal
+		var back: float = (6.12 if wide else 4.02) + .66 * normal + .28 * surge
 		var vertical: float = (2.13 if wide else 1.48) + .36 * normal + elevation
 		if rail:
 			back += 2.22 if m.kind == m.TRUCK else 1.38
@@ -195,5 +204,6 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		position = pos
 		look_at(target, Vector3.UP)
 		fov = (57. + normal * 8.) * split_factor if slot_aspect < 2.4 else 40. + normal * 4.
+		fov += surge * 1.6
 		fov = lerpf(fov, maxf(fov, 83. if slot_aspect < 2.4 else 66.), frame)
 	initialized = true

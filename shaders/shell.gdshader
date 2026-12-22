@@ -9,6 +9,7 @@ uniform mat4 rest;
 uniform vec4 race_colour: source_color = vec4(0.);
 uniform float buildup : hint_range(0.,1.) = 0.;
 varying vec3 local;
+#include "res://shaders/graphics.gdshaderinc"
 void vertex(){
 	local=(rest*vec4(VERTEX,1.)).xyz;
 }
@@ -30,6 +31,7 @@ void fragment(){
 	float stripe=fract(3.2*local.y+1.66*local.z);
 	enamel=mix(enamel,vec3(.027,.032,.034),smoothstep(.77,.79,stripe)*.84);
 	enamel=mix(enamel,vec3(.82,.59,.215),smoothstep(.90,.93,stripe)*(1.-smoothstep(.955,.972,stripe)));
+	enamel=team_ink(enamel,local);
 	base=mix(base,enamel,mask);
 	rough=mix(rough,.26+.43*soil,mask)+.051*fleck;
 	float metal=grey*(1.-smoothstep(.055,.092,luma))*smoothstep(.012,.045,luma)*.32;

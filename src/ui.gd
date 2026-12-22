@@ -122,7 +122,10 @@ func _draw():
 		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
 		if game.mode == game.Mode.RIDE and game.session.playing:
 			level = 200. if game.tow.attached or game.riders[0].bogged else 111.
-		txt(Vector2(size.x * .5, level), game.status, 26, YELLOW, body, 1, 5)
+		if game.mode == game.Mode.PAUSE and is_instance_of(game.session, game.GroupRide):
+			txt(Vector2(88., size.y-21.),game.status,21,YELLOW,body,0,3)
+		else:
+			txt(Vector2(size.x * .5, level), game.status, 26, YELLOW, body, 1, 5)
 
 
 func menu(s: Vector2, paused: bool):
@@ -149,6 +152,7 @@ func menu(s: Vector2, paused: bool):
 		)
 		txt(Vector2(75, 177), "RIDE MENU" if online else "PAUSED", 94, PAPER, DISPLAY)
 		if online:
+			game.session.rally.draw(self, s, true)
 			var room = game.session.room
 			box(s.x - 540., 48., 465., 174., Color("0c141ff2"))
 			box(s.x - 540., 48., 6., 174., ORANGE)
@@ -160,7 +164,8 @@ func menu(s: Vector2, paused: bool):
 	elif shop:
 		mark(88, 63, 1.1)
 		txt(Vector2(177, 86), "SLIPCREST     /     GARAGE", 21, PAPER)
-		txt(Vector2(76, 192), "WORKSHOP", 112, PAPER, DISPLAY)
+		var page := "PERFORMANCE" if game.pit.lab else ("RIDER LOG" if game.pit.log_open else "WORKSHOP")
+		txt(Vector2(76, 192), page, 104, PAPER, DISPLAY)
 		var pilot: int = game.mechanic
 		var hue := ORANGE if pilot == 0 else CYAN
 		slash(88, 224, 74, 6, hue, 3.)
@@ -245,18 +250,24 @@ func menu(s: Vector2, paused: bool):
 		elif label == "Updates":
 			var highlight: bool = game.updates.phase in ["available", "ready"]
 			txt(Vector2(562, y + base - 1), v, 21, CYAN if highlight and not chosen else PAPER, body, 2)
+		elif online and label != "Challenge" and label == game.session.rally.action(game.session.room.you):
+			txt(Vector2(576, y+base-1),v,20,PAPER if chosen else CYAN,body,2)
 		elif v:
 			txt(Vector2(519, y + base - 1), v, 21 if small else 23, PAPER, body, 2)
 			txt(Vector2(544, y + base - 1), "‹  ›", 23, PAPER if chosen else DIM)
 	var hint := "↑ ↓   Select      ‹ ›   Change      Enter / A   Confirm"
 	if shop:
-		hint = "‹ ›   Change      Esc / B   Save and return"
+		hint = "Esc / B   Workshop" if game.pit.lab or game.pit.log_open else "‹ ›   Change      Esc / B   Save and return"
 	elif list[game.cursor] in ["Swap vehicle", "Swap P1", "Swap P2"]:
 		hint = "‹ ›   Choose      A / Enter   Swap here at a stop      B / Esc   Cancel"
+	elif list[game.cursor] == "Save camp":
+		hint = "Replace your private checkpoint   /   Reopen later in Play Online"
 	elif list[game.cursor] == "Updates":
 		hint = "A / Enter   Check for updates and manage downloads"
 	elif list[game.cursor] == "Ride with friend":
 		hint = "A / Enter   Create, browse or join a ride"
+	elif online and list[game.cursor] == game.session.rally.action(game.session.room.you):
+		hint = game.session.rally.hint(game.session.room.you)
 	elif list[game.cursor] == "Teleport to rider":
 		hint = "A / Enter   Choose a rider to meet on the sand"
 	elif list[game.cursor] == "Sandworms":
@@ -279,7 +290,7 @@ func menu(s: Vector2, paused: bool):
 		hint = (
 			"Dusk ride takes three minutes from sunset to full night."
 			if game.weather == 4
-			else "Day cycle lasts 12 minutes. The sun and moon follow your desert clock."
+			else "12-minute day cycle   /   Watch for a dust front after sunrise."
 			if game.weather == 5
 			else "‹ ›   Day, sunset, night, sandstorm, dusk ride or day cycle"
 		)
@@ -377,7 +388,16 @@ func specs(s: Vector2):
 	var y := s.y - 172.
 	var chosen: String = game.rows()[game.cursor]
 	var hint := "Changes are saved for this rider and vehicle."
-	if chosen in game.PARTS:
+	if game.pit.lab or game.pit.log_open:
+		game.pit.draw(self,s)
+		return
+	if chosen == "Build slot":
+		hint = "Three saved setups per rider and vehicle."
+	elif chosen == "Performance lab":
+		hint = "Tune this build and preview estimated output."
+	elif chosen == "Rider log":
+		hint = "Records, landmarks and livery unlocks."
+	elif chosen in game.PARTS:
 		var part: int = game.PARTS.find(chosen)
 		var index: int = game.builds[game.mechanic][m.kind][part]
 		hint = game.NOTES[part][index]
@@ -558,13 +578,19 @@ func dashboard(i: int, size: Vector2):
 			1,
 			3
 		)
-	if m.kind == m.UTV:
+	if m.wear:
+		var color := YELLOW if m.temperature >= 113. or m.damage > .28 else PAPER
+		var state := "%d°F   /   %d%% HEALTH" % [roundi(m.temperature * 1.8 + 32.), roundi((1.-m.damage)*100.)]
+		txt(Vector2(width-36,h-155),state,20,color,DISPLAY,2,3)
+	if m.kind == m.UTV or m.induction == 1:
 		var turbo := clampf(m.boost, 0., 1.)
 		txt(Vector2(width - 181, h - 119), "BOOST", 16, CYAN, DISPLAY, 0, 3)
 		box(width - 127, h - 130, 92, 9, Color("ffffff54"))
 		if turbo > .001:
 			box(width - 127, h - 130, 92 * turbo, 9, CYAN)
 	var camera: String = game.CAMS[game.cameras[i].mode]
+	if game.cameras[i].mode == 2 and m.caged():
+		camera = "Cockpit"
 	txt(Vector2(34, h - 59), "%.2f MI" % (m.total * MILES), 35, PAPER, DISPLAY, 0, 4)
 	txt(
 		Vector2(35, h - 28),

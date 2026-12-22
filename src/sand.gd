@@ -311,6 +311,37 @@ func _undercut(center: Vector2, side: Vector2, width: float, spin: float):
 		slides.append(fan)
 
 
+# A bank can stay up while the tire supports it. Once unloaded, move a
+# curved slab from the overhanging shoulder into the trench in small steps.
+# Storing a future start time on a regular front also preserves a pending
+# failure when saving mid-slide. No volume is reserved or created here.
+func peel_bank(at: Vector2, inward: Vector2, reach: float, energy: float):
+	if slides.size() >= MAX_FRONTS - 3 or energy < .22:
+		return
+	for fan in slides:
+		if fan.undercut and fan.position.distance_squared_to(at) < .18:
+			return
+	var lip := at - inward * reach
+	var drop := height(lip.x, lip.y) - height(at.x, at.y)
+	if drop < .057 + .37 * reach:
+		return
+	var soil := strata(lip.x, lip.y)
+	var mobile := (1. - .76 * soil.y * soil.z) * (.48 + .52 * soil.x)
+	var strength := smoothstep(.27, 1.04, drop / reach) * energy * mobile
+	if strength < .095:
+		return
+	var fan := Slough.new()
+	fan.position = lip
+	fan.direction = inward
+	fan.speed = .54 + .68 * sqrt(strength)
+	fan.width = .32 + .44 * strength
+	fan.last = clock + .092 + .215 * (1. - mobile)
+	fan.strength = minf(1.5, strength * 1.6)
+	fan.duration = reach / fan.speed
+	fan.undercut = true
+	slides.append(fan)
+
+
 func _flow(slide: Slough, dt: float) -> bool:
 	slide.age += dt
 	if slide.age >= slide.duration:
@@ -380,7 +411,12 @@ func _flow(slide: Slough, dt: float) -> bool:
 				continue
 		var cover := 1. - smoothstep(.39, 1.1, absf(float(i) / half))
 		var mobile := (1. - _packed(a.x, a.y)) * (1. - .85 * _bond(a, source))
-		var skin := (.0085 if slide.undercut else .014 * entrain) * slide.strength * fade * cover
+		# A fractured shoulder breaks unevenly across the face. A grain
+		# that has settled before release stays put (head tested above).
+		var slab := .0085
+		if slide.undercut and slide.width >= .31:
+			slab = .018 + .007 * sin(a.x * .53 + sin(a.y * .37) + phase.x)
+		var skin := (slab if slide.undercut else .014 * entrain) * slide.strength * fade * cover
 		skin *= mobile
 		# Some grains fall out of the moving sheet at each step. A packed
 		# shoulder captures more than a loose bed. The remainder builds a
@@ -419,6 +455,7 @@ func _init(seed_value: int = 0):
 
 
 func reseed(seed_value: int):
+	sky_offset = 0.
 	slides.clear()
 	release_time = 0.
 	slid = 0.
@@ -489,15 +526,41 @@ func reseed(seed_value: int):
 # Integrated downwind and lateral travel (xy) and their derivatives (zw).
 # One gust history for physics, blowing sand, tire spray and audio. Only
 # simulation time advances this history, so pauses and split views agree.
+# The day cycle carries a seeded gust front. Integrate its smooth ramp
+# analytically so grains, sky and replay have no jump when the wind shifts.
+var fronts := false
+var sky_offset := 0.
+
+
+func front_age(t: float) -> float:
+	return fposmod(t + sky_offset - 52. - float(world_seed % 69) + 340., 720.) - 340.
+
+
+func _wind_ramp(t: float) -> float:
+	if t > 16.:
+		return t - 8.
+	if t <= 0.:
+		return 0.
+	var u := t / 16.
+	return 16. * u * u * u * (1. - u * .5)
+
+
 func airflow(t: float) -> Vector4:
 	var a := .74 * t + phase.x
 	var b := 1.63 * t + phase.y
 	var c := .51 * t + phase.y
 	var d := 1.13 * t + phase.x
+	var pace := 13.8 if storm else 4.1
+	var extra := 0.
+	if fronts:
+		var age := front_age(t)
+		pace += 10.3 * (smoothstep(0., 16., age) - smoothstep(0., 16., age - 48.))
+		var cycles := floorf((t + sky_offset - 52. - float(world_seed % 69) + 340.) / 720.)
+		extra = 10.3 * (cycles * 48. + _wind_ramp(age) - _wind_ramp(age - 48.))
 	return Vector4(
-		(13.8 if storm else 4.1) * t + 2.6 * sin(a) + .66 * sin(b),
+		(13.8 if storm else 4.1) * t + extra + 2.6 * sin(a) + .66 * sin(b),
 		2.05 * sin(c) + .45 * sin(d),
-		(13.8 if storm else 4.1) + 1.924 * cos(a) + 1.0758 * cos(b),
+		pace + 1.924 * cos(a) + 1.0758 * cos(b),
 		1.0455 * cos(c) + .5085 * cos(d)
 	)
 
@@ -1545,7 +1608,7 @@ func imprint(
 	# Build a broken windrow on the outside of the curve from that same
 	# cut. The normal settling pass slumps its steep faces into the rut.
 	var rolling_lip := rake > .015
-	var ridge_mass := removed * rake * slide * (.22 + .13 * loose)
+	var ridge_mass := removed * rake * slide * (.22 + .13 * loose + .105 * lip)
 	eject *= 1. - .29 * rake * slide
 	ridge_mass = minf(ridge_mass, (removed - eject) * .8)
 	var berm := removed - eject - ridge_mass
@@ -1635,6 +1698,11 @@ func imprint(
 		packet.update = clock
 		in_flight.append(packet)
 		tossed += eject
+	if rake * slide > .26 and stress > .34:
+		var bank_side := across * signf(wall.dot(across))
+		if not bank_side.is_zero_approx():
+			var reach := (rad + 1.8 + 1.4 * sorted + minf(4., absf(lateral_slip) * .45)) * PITCH
+			peel_bank(Vector2(pos.x, pos.z), -bank_side, reach, rake * minf(1., stress))
 	if digging * scoop > .5 and stress > .28:
 		_undercut(Vector2(pos.x, pos.z), across, width, digging * scoop)
 	if length >= .13 or slip >= 2.:

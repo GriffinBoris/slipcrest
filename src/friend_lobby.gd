@@ -11,6 +11,7 @@ var code := ""
 var state := "choose"
 var message := ""
 var choice := 0
+var has_camp := false
 var cursor := 0
 var _draft := " ".repeat(16)
 var _pad := false
@@ -63,7 +64,7 @@ func press(cmd: String) -> String:
 			if back:
 				return "cancel"
 			if cmd in ["up", "down"]:
-				choice = posmod(choice + (1 if cmd == "down" else -1), 4 if group() else 2)
+				choice = posmod(choice + (1 if cmd == "down" else -1), (5 if has_camp else 4) if group() else 2)
 				message = ""
 			elif cmd in ["left", "right"] and choice < 2 and (choice == 0 or INTERNET in addresses) and addresses.size() > 1:
 				var delta := 1 if cmd == "right" else -1
@@ -82,6 +83,8 @@ func press(cmd: String) -> String:
 					loaded = false
 					selected_code = ""
 					return "browse"
+				if group() and choice == 4 and has_camp:
+					return "camp"
 				if group() and choice == 3:
 					return "public"
 				state = "entry"
@@ -305,8 +308,11 @@ func _online(ui, x: float, y: float):
 	if state == "choose":
 		var labels := ["CREATE RIDE", "JOIN WITH CODE", "BROWSE RIDES", "CREATE PUBLIC RIDE"]
 		var values := ["Code only", "4 digits", "Live list", "Listed"]
-		for i in 4:
-			var top := y + 304. + 81. * i
+		if has_camp:
+			labels.append("REOPEN CAMP")
+			values.append("New code")
+		for i in labels.size():
+			var top := y + 280. + 77. * i
 			var active := i == choice
 			ui.box(x, top, WIDTH - 24., 72., ui.ORANGE if active else Color("23303dc7"))
 			if active:
@@ -317,7 +323,8 @@ func _online(ui, x: float, y: float):
 			"Enter the four digits from another rider’s pause menu.",
 			"Find a live public ride. Join as soon as a spot opens.",
 			"Anyone browsing public rides can join this session."]
-		ui.txt(Vector2(x, y + 675.), details[choice], 23, ui.PAPER)
+		details.append("Reopen your last private checkpoint with a new code.")
+		ui.txt(Vector2(x, y + 696.), details[choice], 23, ui.PAPER)
 		if choice < 2 and addresses.size() > 1:
 			ui.txt(Vector2(x, y + 726.), "‹  ›    Internet   /   Change network or use private pair", 22, ui.CYAN)
 	elif state == "browse":

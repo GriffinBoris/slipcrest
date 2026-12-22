@@ -16,6 +16,7 @@ SUITES = [
     ("sand", "tests/sand_lab.gd", "Sand"),
     ("handling", "tests/handling.gd", "Handling"),
     ("living", "tests/living.gd", "Living desert"),
+    ("living_sands", "tests/living_sands.gd", "Living Sands"),
     ("hunt", "tests/hunt.gd", "Hunt"),
     ("audio", "tests/audio.gd", "Audio"),
     ("drivetrain", "tests/drivetrain.gd", "Drivetrain"),

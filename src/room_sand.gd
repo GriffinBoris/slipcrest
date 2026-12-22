@@ -33,7 +33,9 @@ func receive(data: PackedByteArray, start: int, center: Vector3):
 		return
 	# Reuse the same bounds for LAN and internet. A pose may only mark
 	# the sand near its wheels, even in a public session.
-	var bytes := PackedByteArray()
+	# Validate in place. Nine four-wheelers used to allocate and copy
+	# over 4,000 tiny byte arrays a second just for checking the stream.
+	var focus := Vector2(center.x, center.z)
 	var at := start
 	var last_sweep := start
 	for i in STEPS:
@@ -42,14 +44,12 @@ func receive(data: PackedByteArray, start: int, center: Vector3):
 			return
 		if count:
 			last_sweep = at
-		bytes.append_array(PackedByteArray([count, 0, 0, 0, 0]))
 		for j in count:
 			var pos := Vector2(data.decode_float(at), data.decode_float(at + 4))
-			if pos.distance_squared_to(Vector2(center.x, center.z)) > 144.:
+			if pos.distance_squared_to(focus) > 144. or not valid_cut(data, at):
 				return
-			bytes.append_array(data.slice(at, at + STRIDE))
 			at += STRIDE
-	if at != data.size() or not valid(bytes):
+	if at != data.size():
 		return
 	if strokes.size() >= 512:
 		strokes.pop_front()
@@ -60,13 +60,14 @@ func receive(data: PackedByteArray, start: int, center: Vector3):
 func drain_contacts(focus: Vector3):
 	# Bound catch-up after joining. Very distant tracks use fewer sweeps.
 	var budget := 12
+	var flush := strokes.size() > 18
 	while budget > 0 and strokes:
 		var batch: PackedByteArray = strokes[0][0]
 		if stroke_index == 0:
 			var point := Vector2(batch.decode_float(0), batch.decode_float(4))
 			# Under load keep the last complete set of wheels. Sampling every
 			# other contact would repeatedly omit one side of a four-wheeler.
-			if strokes.size() > 12 or point.distance_squared_to(Vector2(focus.x, focus.z)) > 160000.:
+			if flush or strokes.size() > 12 or point.distance_squared_to(Vector2(focus.x, focus.z)) > 160000.:
 				stroke_index = strokes[0][1]
 		while stroke_index < batch.size() and budget > 0:
 			_cut(batch, stroke_index)

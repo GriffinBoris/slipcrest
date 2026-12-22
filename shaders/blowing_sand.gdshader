@@ -47,10 +47,11 @@ void vertex(){
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63+phase)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);
-	if(climate==3){
-		opacity=visible*envelope*(.43+.39*mask)*(.67+.44*b);
-		depth*=2.25;
-		lift+=spacing*.217*bow;
+	float storm=climate==3?1.:dust_front.y;
+	if(storm>0.){
+		opacity=mix(opacity,visible*envelope*(.43+.39*mask)*(.67+.44*b),storm);
+		depth*=1.+1.25*storm;
+		lift+=spacing*.217*bow*storm;
 	}
 	float y=floor_y+lift+depth*(.66+.26*bow-UV.y);
 	VERTEX=vec3(p.x,y,p.y);

@@ -13,6 +13,7 @@ uniform float buildup : hint_range(0.,1.) = 0.;
 varying vec3 local;
 varying vec3 facing;
 
+#include "res://shaders/graphics.gdshaderinc"
 void vertex(){
 	local = VERTEX;
 	facing = NORMAL;
@@ -33,6 +34,7 @@ void fragment(){
 		*(.23+.77*coarse) + .17*(1.-valley);
 	dye *= 1.+.037*grain;
 	dye = mix(dye,vec3(.068,.055,.041),.66*blast*coarse);
+	dye=team_ink(dye,local);
 	ALBEDO = mix(dye,vec3(.335,.203,.101)*(1.+.144*grain),sand)*(.47+.53*valley);
 	ALBEDO *= open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	AO = valley;

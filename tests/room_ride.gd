@@ -149,6 +149,29 @@ func run():
 		await process_frame
 	expect(await until(func(): return clients.all(func(g): return g.session.peers.size() == 9)), "each rider sees nine others")
 	print("Ten players attached")
+	# An invitation and a score travel through the live protocol alongside
+	# all nine other peers. Keep one active tow and eight spectators.
+	a.session.rally.kind = a.session.Rally.JUMP
+	a.session.rally.place(a)
+	a.session.rally.delay = 0.
+	a.session.rally.step(a,1./120.)
+	expect(await until(func(): return clients.all(func(g): return g.session.rally.owner==1)), "room-wide invitation")
+	b.session.rally.press(b,"ok")
+	b.session.rally.delay = 0.
+	b.session.rally.step(b,1./120.)
+	expect(await until(func(): return a.session.rally.roster.size()==2), "join is opt-in")
+	a.session.rally.press(a,"ok")
+	a.session.rally.delay = 0.
+	a.session.rally.step(a,1./120.)
+	expect(await until(func(): return b.session.rally.phase==2), "room countdown")
+	for g in [a,b]:
+		g.session.rally.elapsed = -.001
+		g.session.rally.step(g,1./120.)
+	a.session.rally.score = 23.4
+	a.session.rally.delay = 0.
+	a.session.rally.step(a,1./120.)
+	expect(await until(func(): return absf(b.session.rally.roster.get(1,0.)-23.4)<.01), "room score")
+	expect(not clients[5].session.rally.playing and b.tow.attached,"spectator free, tow unaffected")
 	var extra = player(2)
 	join_room(extra, code)
 	expect(await until(func(): return extra.lobby.message.contains("full")), "room full")
@@ -161,6 +184,8 @@ func run():
 	expect(a.sand == previous, "restore offline world")
 	leave_ride(a)
 	expect(await until(func(): return b.session.peers.size() == 8), "creator can quit while rider menu is open")
+	b.session.rally.step(b,1./120.)
+	expect(not b.session.rally.owner, "owner departure ends event only")
 	expect(not b.tow.attached and not b.session.partner, "strap released on departure")
 	b.press(-2, "ok")
 	expect(b.session.target == 0 and b.mode == b.Mode.PAUSE, "target gone cannot teleport to wrong rider")

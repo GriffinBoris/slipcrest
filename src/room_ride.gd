@@ -7,6 +7,12 @@ const Rig = preload("res://src/rig.gd")
 const Spray = preload("res://src/spray.gd")
 const Motor = preload("res://src/sound.gd")
 const Worm = preload("res://src/sandworm.gd")
+const Rally = preload("res://src/rally.gd")
+var rally := Rally.new()
+var markers: Node3D
+var marked_round := 0
+const Camp = preload("res://src/room_camp.gd")
+var camp := Camp.new()
 var worm_delay := 0.
 var sent_worm := false
 var room := Room.new()
@@ -33,6 +39,8 @@ class Rider:
 	var rig: Rig
 	var spray: Spray
 	var motor: Motor
+	var graphics := -1
+	var number := 0
 
 	func clear():
 		if rig:
@@ -87,7 +95,17 @@ func _init():
 
 
 func press(g, action: String):
-	if action == "browse":
+	if action in ["host","public","camp","join","browse"]:
+		camp = Camp.new()
+	if action == "camp":
+		var world := Camp.read_world(g)
+		if world.is_empty():
+			g.lobby.message = "Camp save unavailable"
+			return
+		camp.reopen = true
+		camp.profile = Camp.location(g)
+		room.connect_room("RIDE %s code %s" % [Room.GAME,world.hex_encode()])
+	elif action == "browse":
 		room.connect_room("FIND " + Room.GAME)
 	elif action in ["host", "public"]:
 		var zone: int = 0 if g.site == g.MARKED else g.site
@@ -114,13 +132,19 @@ func press(g, action: String):
 
 func new_ground(seed_value: int) -> RideSand:
 	ground = Ground.new(seed_value)
+	if camp.reopen and not camp.restore(ground):
+		camp.reopen = false
+		room.stop("Camp save unreadable. Your offline tracks are safe.")
 	return ground
 
 
 func spawn_riders(g):
 	var seat: int = room.seats[room.you]
 	launch_offset = Vector2((seat % 5 - 2) * 6., -(seat / 5) * 8.)
-	g.riders[0].spawn(origin + launch_offset)
+	if camp.reopen and g.inside_area(camp.anchor):
+		g.riders[0].spawn(camp.anchor, camp.heading)
+	else:
+		g.riders[0].spawn(origin + launch_offset)
 	room.mine = profile(g)
 	if g.cameras:
 		g.cameras[0].initialized = false
@@ -139,6 +163,11 @@ func close(g):
 	for rider in peers.values():
 		rider.clear()
 	peers.clear()
+	if markers:
+		markers.free()
+		markers = null
+	marked_round = 0
+	rally.clear()
 	picking = false
 	partner = 0
 	super.close(g)
@@ -172,6 +201,8 @@ func tick(g, _dt := 1. / 60.):
 				partner = 0
 			peers[id].clear()
 			peers.erase(id)
+			camp.delivered.erase(id)
+			rally.liveries.erase(id)
 			g.notify_user("Rider left    /    %d online" % room.seats.size())
 	for packet in room.incoming:
 		if packet is Vector2i:
@@ -187,6 +218,11 @@ func tick(g, _dt := 1. / 60.):
 func _frame(g, data: PackedByteArray):
 	var id := data.decode_u16(0)
 	if id == room.you or (id and not room.seats.has(id)):
+		return
+	if data.size() in [Rally.SIZE + 2, Camp.SIZE + 2] and data.decode_u32(2) == Rally.MAGIC:
+		rally.receive(g, id, data.slice(2, Rally.SIZE + 2))
+		if data.size() == Camp.SIZE + 2:
+			camp.receive(g, id, data.slice(2))
 		return
 	if data.size() == Worm.NET_SIZE + 2 and data.decode_u32(2) == Worm.MAGIC:
 		if id and peers.has(id):
@@ -229,6 +265,7 @@ func _frame(g, data: PackedByteArray):
 		else:
 			g.notify_user("Rider %02d joined" % (int(room.seats[id]) + 1))
 		rider = Rider.new()
+		rider.number = id
 		rider.build = build
 		rider.model = machine
 		rider.changed = now
@@ -248,6 +285,7 @@ func _frame(g, data: PackedByteArray):
 func step_peers(g, dt: float):
 	var now := Time.get_ticks_msec()
 	var local: Machine = g.riders[0]
+	rally.step(g, dt)
 	ground.drain_contacts(local.p)
 	arrival = maxf(0., arrival - dt)
 	for rider: Rider in peers.values():
@@ -258,8 +296,14 @@ func step_peers(g, dt: float):
 		# several fixed steps, and snap only at explicit discontinuities.
 		m.p += velocity * dt
 		m.p = m.p.lerp(rider.position + m.v * minf(.18, age), 1. - exp(-dt * 15.))
-		m.basis = m.basis.slerp(rider.rotation, 1. - exp(-dt * 21.)).orthonormalized()
-		if arrival <= 0. and age < .35:
+		# Extrapolate air tricks in the world frame for at most two
+		# pose intervals. Filter on the sphere across the wrap at 180°.
+		var target_basis := rider.rotation
+		if not m.grounded and m.disabled <= 0. and m.spin.length_squared() > .001:
+			var rate := m.spin.limit_length(7.)
+			target_basis = rider.rotation.rotated(rate.normalized(), rate.length() * minf(age, .067))
+		m.basis = m.basis.slerp(target_basis, 1. - exp(-dt * 21.)).orthonormalized()
+		if arrival <= 0. and age < .35 and not rally.held():
 			local.collide(m)
 	if partner and not g.tow.attached:
 		unhook(g)
@@ -314,7 +358,34 @@ func append_worms(g,poses: Array):
 	poses.append_array(nearby.slice(0,2))
 
 
+# Reuse the race pylons without touching local event progress or records.
+func _course(g):
+	var token := rally.serial if rally.owner and rally.kind != Rally.JUMP else 0
+	if marked_round == token:
+		return
+	marked_round = token
+	if markers:
+		markers.free()
+		markers = null
+	if token == 0:
+		return
+	var flags = g.Events.new()
+	markers = flags
+	g.desert.add_child(flags)
+	flags.origin = rally.start
+	flags.course.append(rally.goal)
+	if rally.race():
+		flags.width = 37.
+		flags.add_gate(0,g.sand,true)
+	else:
+		flags.width = 13.
+		for j in 4:
+			flags.origin = rally.goal + Vector2.from_angle(j * PI / 4.)
+			flags.add_gate(0,g.sand,false)
+
+
 func render(g, dt: float):
+	_course(g)
 	var at: Vector3 = g.riders[0].p
 	var near := peers.values()
 	near.sort_custom(func(a,b): return a.model.p.distance_squared_to(at) < b.model.p.distance_squared_to(at))
@@ -327,6 +398,10 @@ func render(g, dt: float):
 				continue
 			created = true
 		rider.present(g, dt, distance, i < 2 and distance < 90.)
+		var style: int = rally.liveries.get(rider.number,0)
+		if rider.rig and rider.graphics != style:
+			rider.graphics = style
+			rider.rig.graphics(style)
 
 
 func _strap(g, ends: Vector2i):
@@ -387,6 +462,7 @@ func command(g, cmd: String):
 
 
 func discontinuity(g):
+	rally.interrupted(g)
 	g.hunt.reset(0)
 	epoch += 1
 	arrival = .65
@@ -437,6 +513,7 @@ func teleport(g, id: int) -> bool:
 
 
 func hud(ui, size: Vector2):
+	rally.draw(ui,size)
 	var x := size.x * .5
 	ui.box(x - 219., 28., 438., 49., Color("10161ddb"))
 	ui.txt(Vector2(x - 199., 60.), room.title.to_upper(), 26, ui.PAPER, ui.DISPLAY)

@@ -106,6 +106,8 @@ const HAZE_ENERGY := [.545, .542, .104, .664]
 const SCATTER := [.081, .245, .026, .16]
 var climate := -1
 var storm_time := 0.
+var front := Vector4.ZERO
+var shimmer := true
 const DUSK_LENGTH := 180.
 var dusk_time := 0.
 var sky_stamp := -1.
@@ -154,6 +156,7 @@ func conditions(index: int, dt: float, riders: Array) -> void:
 	for m in riders:
 		if m and m.sand:
 			m.sand.storm = index == 3
+			m.sand.fronts = index == CYCLE
 	var changed := index != climate
 	if changed:
 		climate = index
@@ -170,10 +173,13 @@ func conditions(index: int, dt: float, riders: Array) -> void:
 		if index == 4:
 			begin_dusk()
 	var terrain = riders[0].sand if not riders.is_empty() else null
+	front = Vector4.ZERO
 	if index == 4:
 		_dusk(dt)
 	elif index == CYCLE:
-		_cycle(terrain.clock if terrain else cycle_time + dt)
+		_cycle(terrain.clock + terrain.sky_offset if terrain else cycle_time + dt)
+		if terrain:
+			_front(terrain.front_age(terrain.clock))
 	elif changed:
 		_fixed(index)
 	if index == 3:
@@ -182,6 +188,24 @@ func conditions(index: int, dt: float, riders: Array) -> void:
 		env.fog_density = DENSITY[index] * (1. + .224 * pulse)
 		key.light_energy = ENERGY[index] * (1. - .17 * pulse)
 	_air(terrain)
+
+
+# X is signed front distance, Y local optical thickness, Z wall
+# visibility, W heat shimmer. The dry lee gradually clears after passage.
+func _front(age: float):
+	var veil := smoothstep(-5., 12., age) * (1. - smoothstep(43., 76., age))
+	var wall := smoothstep(-49., -24., age) * (1. - smoothstep(42., 74., age))
+	front = Vector4(-age * 23., veil, wall, 0.)
+	if wall <= 0.:
+		return
+	var gust := .88 + .12 * sin(age * .73 + 1.41 * sin(age * .32))
+	key.light_energy *= 1. - .67 * veil
+	key.light_color = key.light_color.lerp(Color("ffbb79"), veil)
+	env.fog_density = lerpf(env.fog_density, .0104 * gust, veil)
+	env.fog_light_color = env.fog_light_color.lerp(Color("e9aa70"), veil)
+	env.fog_sun_scatter = lerpf(env.fog_sun_scatter, .18, veil)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color("ffd6ae"), veil)
+	lamp_needed = lamp_needed or veil > .47
 
 
 func _fixed(index: int):
@@ -246,6 +270,9 @@ func _air(terrain):
 	cloud_state = Vector4(drift.x, drift.y, threshold, depth)
 	if DisplayServer.get_name() == "headless":
 		return
+	if shimmer and env.ssao_enabled and climate in [0, CYCLE]:
+		front.w = smoothstep(.18, .73, sun_dir.y) * (1. - front.y)
+	RenderingServer.global_shader_parameter_set("dust_front", front)
 	RenderingServer.global_shader_parameter_set("air_mass", cloud_state)
 	RenderingServer.global_shader_parameter_set("key_ray", key.basis.z)
 	sky_mat.set_shader_parameter("solar", sun_dir)

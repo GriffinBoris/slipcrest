@@ -1,8 +1,8 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 48 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 49 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.26.0
+## Reference checks for v0.27.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -30,6 +30,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/hill_spray.gd` | 21 | Visible uphill roost at 20 and 60 fps, both directions of a powerslide and wheel contact selection |
 | `tests/digging.gd` | 29 | Long burnout, conserved airborne and settled material, front axle pivot, curved tracks and breakout |
 | `tests/strata.gd` | 54 | Wet and dry contacts, persistent buried floors, legacy saves, clump skipping, volume and widening slides |
+| `tests/living_sands.gd` | 78 | Bank failure, gust velocity, boost and wear, build recall, two rider logs, five room activities, camp save, restore and reduced-detail transfer |
 | `tests/day_cycle.gd` | 48 | Sunrise to moonlight, moving cloud coordinates, lighting transitions, shared weather, pause and clock wrap |
 | `tests/stance.gd` | 63 | Grip and boot contact, fixed limb lengths, jump posture, braking, landing, detached replay transforms, rider mesh dimensions, printed kit and independent wear |
 | `tests/hardware.gd` | 48 | Wheel and brake phase, joint travel, scale, coatings and material response on all six machines |
@@ -81,7 +82,7 @@ On seed zero, drive straight on Salt Flats with all-terrain tires and automatic 
 
 On a level deforming lane, a 75 mph entry followed by 1.7 seconds of full steering and throttle changed the velocity direction by 39.1° across the six vehicles, up from 25.8°. With the rear brake, mean peak sideslip at half and full stick was about 20° and 31°. The sand tests prescribe wheel loads on a soft bed. At 49 mph with 17.9 mph of lateral slip and the same tread overspeed, the mean settled cut changed from 5.2 to 8.5 inches and moved 2.4 times the volume per unit distance.
 
-Start the GriffLab game relay on localhost port 18765 and run `tools/godot --headless --max-fps 120 -s tests/room_ride.gd` to exercise real room creation, browser selection, ten game instances, matching landmarks and rock boundaries, a full-room rejection, creator departure during a tow, a paused selection and a replacement. The optional `-- --internet` argument uses an unlisted production ride. This uses twelve connections during the run, so respect the relay opening limit.
+Start the GriffLab game relay on localhost port 18765 and run `tools/godot --headless --max-fps 120 -s tests/room_ride.gd` to exercise real room creation, browser selection, ten game instances, matching landmarks and rock boundaries, a full-room rejection, creator departure during a tow, a paused selection, a replacement, room invitations, countdown, live scores and spectators. The optional `-- --internet` argument uses an unlisted production ride. This uses twelve connections during the run, so respect the relay opening limit.
 
 To exercise the private pair service on one machine, run `tools/godot --headless -s tests/friend_ride.gd -- --internet`. This opt-in test opens a real invitation and compares the match number before accepting. Routine CI needs no relay.
 

@@ -127,6 +127,7 @@ func _release(sand: Sand, riders: Array):
 # staggered 30 Hz update using the same integrator as Sand.fly(). Never
 # advance the real parcel or add a second hand-authored deposit.
 func _parcels(sand: Sand):
+	grit_frame = SprayFrame.new()
 	core_frame = SprayFrame.new()
 	for packet in sand.in_flight:
 		var volume := packet.amount * Sand.PITCH * Sand.PITCH
@@ -155,6 +156,16 @@ func _parcels(sand: Sand):
 		var seed := Color(phase, -1. - packet.moisture, age * .5, opacity)
 		core_frame.add(at, Vector3(span, width, 1.), seed)
 		core_frame.headings.append(velocity)
+		# Dense, freshly detached pieces travel with the actual mass
+		# parcel, then fragment into its dust. Wet clods cohere longer.
+		var life := .22 + .48 * packet.moisture
+		if age < life and volume > .000024 and grit_frame.centers.size() < GRAINS / 2:
+			var scale_r := clampf(pow(volume, .3333) * 37., .9, 4.5)
+			scale_r *= 1. - smoothstep(.42 * life, life, age)
+			var wobble := sin(phase * TAU + age * 18.)
+			var dims := Vector3(1. + .24 * wobble, .93, 1. - .24 * wobble) * scale_r
+			var tint := Color("e9ae71").lerp(Color("895732"), .29 * phase + .67 * packet.moisture)
+			grit_frame.add(at, dims, tint)
 		if core_frame.centers.size() == MAX_PARCELS:
 			break
 	core_frame.draw(core)
@@ -181,10 +192,10 @@ func sync(sand: Sand, riders: Array, dt: float):
 	if not sand.slides.is_empty() or not observed.is_empty():
 		_release(sand, riders)
 	if pulses.is_empty():
+		grit_frame.draw(grit)
 		return
 	var count := 0
 	dust_frame = SprayFrame.new()
-	grit_frame = SprayFrame.new()
 	for pulse in pulses:
 		var age := stamp - pulse.birth
 		if age >= .52:

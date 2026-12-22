@@ -43,6 +43,16 @@ func pulse(m: Machine, previous_impact: float, dt: float, setting: int) -> Vecto
 	previous_load = lerpf(previous_load, load, 1. - exp(-dt * 11.))
 	var grain := (.026 * load + .11 * rough + .09 * edge) * roll
 	var weight := (.018 * load + .052 * rough + .08 * edge) * roll
+	# Crust chatters through the small motor, a loaded sidewall
+	# sends a slower thump. Suppress both near walking speed.
+	var catch := 0.
+	var soft := 0.
+	for wheel: Machine.Tire in m.wheels:
+		if wheel.contact:
+			catch = maxf(catch, minf(1., wheel.caught))
+			soft = maxf(soft, wheel.loose)
+	grain *= 1.23 - .46 * soft
+	weight += roll * (.057 * catch + .023 * soft * rough)
 	var goal := Vector2(grain + spin * .104, weight + .024 * spin)
 	texture = texture.lerp(goal, 1. - exp(-dt * 26.))
 	if delay > 0. or texture.length() * gain < .017:

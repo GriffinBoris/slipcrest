@@ -37,6 +37,17 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Living Sands in 0.27.0
+
+**Race a friend up any dune.** In a four-digit room, stop at the base, open **Pause → Challenge**, choose **Hill climb** and confirm. Ride at least 100 ft and press **D-pad right** or **F** at the summit. Your friend chooses **Pause → Join challenge**. When everyone is ready, select **Start challenge**. Rematch on the churned-up hill or keep riding. [All five challenges and shared saves](docs/FRIENDS.md#room-challenges)
+
+- Set **Weather → Day cycle** for a seeded dust front in the first two minutes after the start of a fresh desert clock. Watch the wind lift sand and the headlights come on. Fixed Day stays clear. Turning off Shake also disables heat shimmer and acceleration camera motion while riding.
+- Slide under throttle into loose sand. An unsupported edge can fail after the tire has left. Loose fill yields under load and the sidewalls catch deep ruts at low speed. Heavy clumps in the spray follow moving sand parcels.
+- In **Workshop → Build slot**, pick A, B or C for each vehicle and rider. Slots remember parts, paint and advanced tuning. **Performance lab** has turbo and supercharger kits, short or tall gearing, rear differential coupling on four-wheelers, independent bump and rebound, paddle size and team graphics. Fit Paddle tires to change paddle size. The dyno estimates steady-state engine output before clutch and tire losses. Each line scales to its own peak.
+- Enable **Wear & heat** in the lab for optional power loss from overheating, hard landings and crashes. Back off to cool down or stop below 3 mph and use **Pause → Service vehicle**. Wear lasts for the current vehicle instance. The original Private pair and LAN modes use base workshop settings.
+- Ride within roughly 110 ft of named sites in free ride. Check **Workshop → Rider log** for discoveries, miles, speed, airtime, drift duration and room finishes. Three discoveries unlock Glacier graphics and ten unlock Ember. Pick a design in **Performance lab → Livery**.
+- The creator of an unlisted four-digit room can use **Pause → Save camp** and **Play Online → Reopen camp** to return with a fresh invite code. Saved terrain stays on the creator's machine. Friends receive a reduced-detail surface near them as they ride.
+
 ## Engine audio in 0.26.0
 
 Each vehicle has its own engine sounds from idle through full throttle. Listen for the MX 450’s sharp revs, the utility quad’s lower beat, the Sand Rail’s boxer growl and the Dune Twin’s high rasp. In the Turbo UTV, compare the short hiss after a tap with the longer release after a climb. The Trophy Truck alternates two V8 throttle hits. The [recorded and generated sounds](docs/CREDITS.md) ship with the game and work offline.

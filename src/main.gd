@@ -97,6 +97,7 @@ var event := Events.new()
 var weather := 0
 var replay := Replay.new()
 var bay := Bay.new()
+var pit := preload("res://src/pit.gd").new()
 var menu_pad := Keys.LEFT
 var trophies := 0
 var rescue_times := [0., 0., 0.]
@@ -217,6 +218,7 @@ func _ready():
 		rescue_times[0] = rescue_best
 		for k in [1, 2]:
 			rescue_times[k] = config.get_value("stats", "rescue%d" % k, 0.)
+	pit.load_book(config)
 	if world_seed:
 		sand.reseed(world_seed)
 	restore_tracks()
@@ -271,8 +273,13 @@ func _ready():
 
 
 func save_stats() -> bool:
-	if demo or session.playing:
+	if demo:
 		return true
+	pit.save_book(config)
+	if session.playing:
+		# Only the local journal changes during an online ride. All garage
+		# and world values still come from the pre-session snapshot.
+		return config.save(store_path) == OK
 	config.set_value("game", "layout", return_layout if training else layout)
 	config.set_value("game", "site", site)
 	config.set_value("game", "seed", world_seed)
@@ -369,6 +376,8 @@ func resize():
 
 
 func clear():
+	for row in pit.book:
+		row.drifting = 0.
 	hud_owner = Keys.NONE
 	hunt.clear()
 	landscape = preload("res://src/desert_map.gd").new()
@@ -404,6 +413,8 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false, guest :
 		)
 	var parts: Array = builds[slot][model] if guest.is_empty() else Array(guest.slice(1, 6))
 	var m := Machine.new(sand, model, [] if training or preview_pair else parts)
+	if guest.is_empty() and not training and not preview_pair and (not session.playing or session is GroupRide):
+		m.equip(pit.settings(self, slot, model))
 	m.air_assist = air_assist
 	m.spawn(where, yaw)
 	var trim: Array = [0, 0, 0, 0] if training or preview_pair else trims[slot][model]
@@ -421,6 +432,7 @@ func create_player(i: int, where: Vector2, yaw: float, preview := false, guest :
 	rig.showroom = mode == Mode.SHOP
 	rig.setup(m, slot == 1)
 	rig.paint(trim[1])
+	rig.graphics(m.livery)
 	rig.rims(trim[2])
 	rig.headlights(weather > 0 and mode != Mode.SHOP and (weather != SkyWorld.CYCLE or desert.lamp_needed))
 	rig.sync()
@@ -776,17 +788,24 @@ func resume():
 
 func rows() -> Array:
 	if mode == Mode.SHOP:
+		if pit.lab:
+			return pit.LABELS + ["Back to workshop"]
+		if pit.log_open:
+			return ["Back to workshop"]
 		var list := ["Rider"] if layout else []
 		return (
-			list + ["Vehicle"] + PARTS + TRIM + ["Walk around", "Badges", "Restore stock", "Done"]
+			list + ["Vehicle"] + PARTS + TRIM + ["Build slot", "Performance lab", "Rider log", "Walk around", "Badges", "Restore stock", "Done"]
 		)
 	if mode == Mode.PAUSE:
+		var service := ["Service vehicle"] if riders.any(func(m): return m.wear) else []
 		if session.playing:
-			return ["Resume"] + (["Teleport to rider", "Sandworms"] if session is GroupRide else []) + ["Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Vibration", "Audio", "Controls", "Quit"]
+			if session is GroupRide and session.room.you == 1 and not session.room.listed:
+				service.append("Save camp")
+			return ["Resume"] + (["Teleport to rider", session.rally.action(session.room.you), "Sandworms"] if session is GroupRide else []) + service + ["Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Vibration", "Audio", "Controls", "Quit"]
 		var list := ["Resume"]
 		if not training and event.kind == Events.FREE:
 			list += ["Swap P1", "Swap P2"] if active == 2 else ["Swap vehicle"]
-		list += ["Restart line", "Garage"]
+		list += ["Restart line", "Garage"] + service
 		if active == 2:
 			list.append("Split")
 		if training:
@@ -837,6 +856,10 @@ func rows() -> Array:
 
 
 func value(label: String) -> String:
+	if session is GroupRide and label == session.rally.action(session.room.you):
+		return session.rally.status(session.room.you)
+	if label == "Build slot" or label in pit.LABELS:
+		return pit.value(self,label)
 	if label in TRIM:
 		var slot := TRIM.find(label)
 		return FINISHES[slot][trims[mechanic][selection[mechanic]][slot]]
@@ -896,6 +919,9 @@ func value(label: String) -> String:
 
 
 func close_shop():
+	if pit.lab or pit.log_open:
+		pit.edit(self,"Back to workshop",0)
+		return
 	mode = Mode.GARAGE
 	cursor = rows().find("Workshop")
 	showcase()
@@ -903,6 +929,8 @@ func close_shop():
 
 
 func customize(label: String, direction: int):
+	if pit.edit(self,label,direction):
+		return
 	if label == "Done":
 		close_shop()
 		return
@@ -911,6 +939,7 @@ func customize(label: String, direction: int):
 	elif label == "Vehicle":
 		selection[mechanic] = posmod(selection[mechanic] + direction, RIDES.size())
 	elif label == "Restore stock":
+		pit.reset(self)
 		builds[mechanic][selection[mechanic]] = [0, 0, 0, 0, 0]
 		trims[mechanic][selection[mechanic]] = [0, 0, 0, 0]
 	elif label == "Walk around":
@@ -964,11 +993,11 @@ func press(id: int, cmd: String):
 	if mode == Mode.FRIEND:
 		if id == menu_pad or id < 0 or cmd in ["back", "pause"]:
 			var action := lobby.press(cmd)
-			if action in ["join","host","public","browse"] and lobby.online() and updates.online_check_due():
+			if action in ["join","host","public","browse","camp"] and lobby.online() and updates.online_check_due():
 				garage()
 				updates.check(true)
 				return
-			if action in ["join", "host", "public", "browse"] and lobby.state != "browse":
+			if action in ["join", "host", "public", "browse", "camp"] and lobby.state != "browse":
 				session.link.stop()
 				session = GroupRide.new() if lobby.group() else FriendRide.new()
 				if session is GroupRide:
@@ -992,6 +1021,13 @@ func press(id: int, cmd: String):
 		elif cmd == "hud":
 			hud = not hud
 		elif idx >= 0 and idx < active:
+			if session is GroupRide and session.playing and cmd in ["gate","undo"]:
+				if session.rally.marking and cmd == "gate":
+					session.rally.place(self)
+				elif session.rally.marking:
+					session.rally.clear()
+					notify_user("Start removed")
+				return
 			if session.playing and cmd in ["tow", "shift_up", "shift_down"]:
 				session.command(self, cmd)
 				return
@@ -1063,11 +1099,23 @@ func press(id: int, cmd: String):
 		return
 	if value(label) == "" and cmd != "ok":
 		return
+	if mode == Mode.PAUSE and session is GroupRide and label == session.rally.action(session.room.you):
+		session.rally.press(self, cmd)
+		return
 	if mode == Mode.SHOP:
 		menu_pad = id
 		customize(label, d)
 		return
 	match label:
+		"Save camp":
+			notify_user("Camp saved   /   Play Online to reopen" if session.camp.save(self) else "Could not save camp")
+		"Service vehicle":
+			if riders.any(func(m): return m.wear and (m.v.length() > 1.3 or m.disabled > 0.)):
+				notify_user("Stop below 3 mph to service")
+			else:
+				for m in riders:
+					m.service()
+				notify_user("Service complete")
 		"Swap vehicle", "Swap P1", "Swap P2":
 			var slot := 1 if label == "Swap P2" else 0
 			if cmd == "ok":
@@ -1079,6 +1127,7 @@ func press(id: int, cmd: String):
 				updates.show()
 		"Ride with friend":
 			lobby = Lobby.new()
+			lobby.has_camp = not GroupRide.Camp.read_world(self).is_empty()
 			lobby.addresses = [Lobby.INTERNET, Lobby.DIRECT] + FriendRide.Link.addresses()
 			menu_pad = id
 			mode = Mode.FRIEND
@@ -1114,6 +1163,8 @@ func press(id: int, cmd: String):
 		"Retry event", "Reset course":
 			launch()
 		"Workshop":
+			pit.lab = false
+			pit.log_open = false
 			mode = Mode.SHOP
 			mechanic = 0
 			cursor = 0 if layout else 1
@@ -1364,6 +1415,8 @@ func advance(dt: float, inputs: Array):
 			look_inputs[i][1] = a[7]
 		m.clutch_pressed = a.size() >= 9 and a[8] and m.manual
 		var previous_impact := m.impact
+		if group and session.rally.held():
+			continue
 		m.step(dt, a[0], a[1], a[2], a[3], a[4], a[5])
 		if free:
 			landscape.contact(m)
@@ -1376,6 +1429,8 @@ func advance(dt: float, inputs: Array):
 			mileage += m.v.length() * dt
 			best_run = maxf(best_run, m.max_speed)
 			best = maxf(best, m.best_air)
+	if not training:
+		pit.track(self,dt)
 	if pair.size() == 2:
 		pair[0].collide(pair[1])
 	hunt.step(self,dt)
@@ -1435,6 +1490,7 @@ func update_scene(dt: float):
 	var guest := session.playing and not session.link.hosting and session.remote != null
 	if guest:
 		session.prediction.present(session.pair(self))
+	desert.shimmer = shake
 	desert.conditions(weather, dt, riders)
 	if weather == SkyWorld.CYCLE:
 		for rig in rigs:

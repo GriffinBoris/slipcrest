@@ -91,6 +91,28 @@ vec3 skyline(vec3 background, vec3 dir, float phi, float alt, vec3 beam, float g
 	return mix(background,peaks,range_data.a);
 }
 
+// View ray through the approaching wall of lofted dust. Taper the
+// billows with height, letting the sun shine through the thinnest curls.
+vec3 haboob(vec3 sky, vec3 ray){
+	float along=dot(ray.xz,vec2(.357,-.934));
+	float distance_to_front=max(0.,dust_front.x)/max(.04,along);
+	float lateral=dot(ray.xz,vec2(.934,.357))*clamp(distance_to_front,140.,1600.);
+	vec2 uv=vec2(lateral,ray.y*max(155.,distance_to_front))*.0019;
+	uv.y-=air_mass.y*.00031;
+	float billow=textureLod(cloud_cells,uv,1.).r;
+	float curl=textureLod(cloud_cells,uv*2.73+billow*.047,1.).r;
+	float grit=textureLod(cloud_cells,uv*8.71+curl*.026,1.).r;
+	float density=billow*.58+curl*.32+grit*.10;
+	float top=54.+max(0.,density-.17)*235.;
+	float cap=1.-smoothstep(top*.56,top*1.06,ray.y*max(130.,distance_to_front));
+	float face=smoothstep(.04,.35,along)*(1.-smoothstep(750.,1900.,distance_to_front));
+	float dust=mix(cap*face,1.-smoothstep(.08,.82,ray.y)*.5,dust_front.y);
+	float glint=pow(max(0.,dot(ray,solar)),4.);
+	vec3 sand=mix(vec3(.217,.091,.046),vec3(.81,.417,.167),density);
+	sand+=vec3(.55,.28,.117)*glint*(1.-density);
+	return mix(sky,sand,clamp(dust*dust_front.z*(.77+.34*density),0.,.985));
+}
+
 void sky(){
 	vec3 dir=EYEDIR;
 	float phi=atan(dir.x,dir.z);
@@ -162,6 +184,7 @@ void sky(){
 		vec3 beam=night>.65?lunar:solar;
 		col=clouds_over(col,POSITION,dir,beam,gold,night);
 		col=skyline(col,dir,phi,alt,beam,gold,night);
+		if(dust_front.z>.001)col=haboob(col,dir);
 		if(climate>=4)floor_color=mix(mix(vec3(.40,.215,.112),vec3(.19,.073,.052),gold),vec3(.008,.011,.019),night);
 	}
 	COLOR=mix(floor_color,min(col,vec3(16.)),smoothstep(-.31,-.045,alt));

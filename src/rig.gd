@@ -258,6 +258,9 @@ func setup(m: Machine, second: bool) -> void:
 			var library := mx if mx and name_part not in ["Ribbed", "Scoop"] else kit
 			var wheel_mesh := part_from(library, name_part, axle, true)
 			wheel_mesh.scale = tire_scale
+			if name_part == "Scoop":
+				var proud := 1. + (m.paddle - 1.) * .14
+				wheel_mesh.scale *= Vector3(1., proud, proud)
 			if name_part == cover or name_part == tread:
 				rubber.append(wheel_mesh)
 		# Raised lettering and molded ribs must deform with the casing.
@@ -360,6 +363,15 @@ func paint(index: int) -> void:
 		mat.set_shader_parameter("finish", tint if tint.a > 0. else body_finishes[mat])
 	for mat in skins:
 		mat.set_shader_parameter("race_colour", tint)
+
+
+func graphics(style: int):
+	if finishes.has("heavy_print"):
+		finishes.heavy_print.set_shader_parameter("graphics", style)
+	for mat in body_finishes:
+		mat.set_shader_parameter("graphics", style)
+	for mat in skins:
+		mat.set_shader_parameter("graphics", style)
 
 
 func rims(index: int) -> void:

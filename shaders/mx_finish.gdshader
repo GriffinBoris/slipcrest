@@ -15,6 +15,7 @@ varying vec3 axis;
 varying vec2 uv;
 varying float height;
 
+#include "res://shaders/graphics.gdshaderinc"
 void vertex(){
 	part = VERTEX;
 	axis = NORMAL;
@@ -135,6 +136,7 @@ void fragment(){
 	float clay = clamp((.042+.093*lower)*sand+.113*freckle*lower
 		+buildup*settled*(.074+.797*sand+.514*freckle),0.,.86);
 	vec3 earth = vec3(.377,.219,.117)*(1.+.235*fleck);
+	base=team_ink(base,part);
 	ALBEDO = mix(base,earth,clay)*(.238+.762*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	AO = cavity;
 	AO_LIGHT_AFFECT = .47;

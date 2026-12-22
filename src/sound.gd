@@ -55,6 +55,7 @@ var lane := 0
 var effort := 0.
 var cut_time := 0.
 var last_land := 0.
+var last_bump := 0.
 var frozen := false
 const IDLE_PERIOD := 2304
 const MID_PERIOD := 1764
@@ -332,4 +333,17 @@ func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 		thump.pitch_scale = (.57 if crash else (.78 if quad else 1.0)) * rng.randf_range(.91,1.08)
 		thump.volume_linear = (.81 if crash else m.impact * .69) * attenuation
 		thump.play()
+	elif on and m.grounded and last_land <= 0. and m.impact < .09:
+		# Isolate the attack of a deep bump stop. Shorter and brighter
+		# than landing, with a cooldown across the two axles.
+		var bump := 0.
+		for w in m.wheels:
+			if w.contact:
+				bump = maxf(bump, w.strike)
+		if bump > .58 and last_bump < .32 and m.v.length() > 4.:
+			last_land = .26
+			thump.pitch_scale = rng.randf_range(1.31,1.63) if quad else rng.randf_range(1.62,1.88)
+			thump.volume_linear = .17 * bump * attenuation
+			thump.play()
+		last_bump = bump
 	previous = 1. if crash else m.impact

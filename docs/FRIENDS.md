@@ -4,7 +4,7 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and workshop upgrades under **Rider 1**.
 
-Both riders should install 0.24.0 or newer. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
+All riders should install 0.27.0 or newer for challenges and camps. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
 
 ## Internet rooms
 
@@ -18,6 +18,31 @@ Choose **Play Online** in the garage. Each room has ten seats including the crea
 Codes are reusable and easy to guess. Anyone who knows the code can enter an unlisted room. Use **Private pair** below when you want to approve the other person. A room ends when its last rider disconnects. A rider can return with the same code while someone else stays. A relay restart ends all current rooms.
 
 Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. Distant tracks are sampled less often and the exact shape of settled sand can vary between machines. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
+
+### Room challenges
+
+Use four-digit Internet rooms for these. The organizer can be any rider. One challenge runs at a time and everyone else can keep riding.
+
+1. Open **Pause → Challenge**. Use left and right to choose a type and **A** or **Enter** to confirm.
+2. For a climb, drag or rescue, that marks your start. Ride 100 ft or more and press **Place gate** (default **D-pad right** or **F**) or choose **Pause → Set finish**. **Undo gate** cancels the start. You'll line up back at the start. Jumps and hill control open immediately.
+3. Friends choose **Pause → Join challenge**. For a race this puts their vehicles on the grid. Once everyone is in, the organizer selects **Pause → Start challenge** for a four-second countdown. Open invitations time out after two minutes.
+4. Check the standings in the ride menu. The organizer can offer a **Rematch** on the same line for 25 seconds after the results. Riders opt in again. Resetting, swapping or teleporting withdraws your active entry. If the organizer leaves, everyone can keep riding.
+
+| Challenge | How to score |
+|---|---|
+| Hill climb | Fastest finish between the flags. Watch the remaining elevation as you climb. |
+| Drag race | Fastest finish with speed at the finish line in mph. |
+| Long jump | Land the longest clean jump anywhere in 60 seconds. |
+| King of the hill | Earn uncontested time within 43 ft of the marker over 60 seconds. |
+| Tow rescue | Cross the finish with your strap attached to another entrant. Both riders must join. Line up nearby and use Tow / Release to connect. |
+
+Race time is capped at 150 seconds. Scores are timed on each rider's machine and shared with the room. These are friendly standings. They grant no credits and leave solo course times alone.
+
+### Reopen a camp
+
+The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, seed, weather, drop zone and creator position. Next time, choose **Play Online → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
+
+The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles at lower resolution. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
 
 ### Optional sandworms
 
@@ -51,7 +76,7 @@ Use **W / S** to accelerate and brake, **A / D** to steer, **Shift** for the rea
 - Use **Pause → Swap vehicle**, choose with left or right, then press **A** or **Enter**. The new machine starts at rest where you were. It uses your workshop setup. Your friend stays in the ride and sees the change.
 - In a room, match the rider number above a vehicle to the teleport list. In paired rides follow the cyan arrow. Pausing takes your feet off the controls and slows your vehicle. Your friend can keep riding and can still bump or pull you.
 - In paired play, the guest responds to steering and throttle immediately and reconciles with the host as updates arrive. Contact with another vehicle, a taut strap or a deep rut can still cause a correction. During a long interruption the vehicles stop predicting until the link catches up.
-- Each Internet or LAN ride starts on fresh sand. Both riders can change it. Leaving restores your offline tracks, garage and records. The shared tracks last for this ride only. Scored events and replays remain local.
+- New rides start on fresh sand unless you reopen a camp. Leaving restores your offline tracks and garage. Your rider log keeps room milestones. Private pair and LAN use the base workshop parts and trim. Advanced tuning and room challenges are available in four-digit rooms.
 
 ## Try a recovery
 

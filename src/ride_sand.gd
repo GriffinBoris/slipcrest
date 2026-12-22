@@ -119,6 +119,18 @@ func finish(pair: Array):
 		partial = PackedByteArray()
 
 
+static func valid_cut(batch: PackedByteArray, at: int) -> bool:
+	var h := batch.decode_half(at + 14)
+	var dx := batch.decode_half(at + 8)
+	var dz := batch.decode_half(at + 10)
+	return (
+		absf(batch.decode_float(at)) <= LIMIT and absf(batch.decode_float(at + 4)) <= LIMIT
+		and dx * dx + dz * dz < .75 and h >= 0. and h <= 64.
+		and absf(batch.decode_half(at + 20)) <= 320. and absf(batch.decode_half(at + 22)) <= 200.
+		and batch[at + 12] >= 20 and batch[at + 13] >= 80 and batch[at + 29] <= 4
+	)
+
+
 static func valid(batch: PackedByteArray) -> bool:
 	var at := 0
 	for tick in STEPS:
@@ -129,16 +141,7 @@ static func valid(batch: PackedByteArray) -> bool:
 		if at + count * STRIDE > batch.size():
 			return false
 		for j in count:
-			var h := batch.decode_half(at + 14)
-			var dx := batch.decode_half(at + 8)
-			var dz := batch.decode_half(at + 10)
-			if not (absf(batch.decode_float(at)) <= LIMIT and absf(batch.decode_float(at + 4)) <= LIMIT):
-				return false
-			if not (dx * dx + dz * dz < .75 and h >= 0. and h <= 64.):
-				return false
-			if not (absf(batch.decode_half(at + 20)) <= 320. and absf(batch.decode_half(at + 22)) <= 200.):
-				return false
-			if batch[at + 12] < 20 or batch[at + 13] < 80 or batch[at + 29] > 4:
+			if not valid_cut(batch, at):
 				return false
 			at += STRIDE
 	return at == batch.size()
