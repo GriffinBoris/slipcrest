@@ -159,6 +159,27 @@ class LauncherTest(unittest.TestCase):
             else:
                 self.assertEqual(current.resolve(), old)
 
+    def test_download_retries_are_bounded(self):
+        fetch = runpy.run_path(str(LAUNCHER))["fetch"]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("subprocess.run") as run:
+            output = Path(tmp) / "feed"
+            output.write_bytes(b"ok")
+            fetch("https://example.invalid", output, 32, 12)
+            args = run.call_args.args[0]
+            self.assertEqual(args[args.index("--retry") + 1], "2")
+            self.assertLess(run.call_args.kwargs["timeout"], 24)
+
+    def test_download_failure_reasons(self):
+        worker = runpy.run_path(str(LAUNCHER))["worker"]
+        for exc, reason in [(ValueError("Archive digest mismatch"), "archive"),
+                            (subprocess.TimeoutExpired(["curl"], 20), "network"),
+                            (subprocess.CalledProcessError(1, ["game"]), "probe")]:
+            with mock.patch.dict(worker.__globals__, {"state": mock.Mock(),
+                                                      "download": mock.Mock(side_effect=exc)}), \
+                 mock.patch("sys.stderr"):
+                worker(Path("."), "download", OLD)
+                worker.__globals__["state"].assert_called_once_with(Path("."), "failed", reason=reason)
+
     def test_probe_preserves_other_preloads(self):
         probe_environment = runpy.run_path(str(LAUNCHER))["probe_environment"]
         with mock.patch.dict(os.environ, LD_PRELOAD="a.so /steamrt32/gameoverlayrenderer.so:b.so"):

@@ -5,7 +5,7 @@ const OPTIONS := [
 	["Factory", "Turbo kit", "Supercharger"], ["Standard","Short","Tall"],
 	["Open", "Limited slip", "Locked"], ["Standard","Soft","Firm"],
 	["Standard","Quick","Slow"], ["Standard","Shallow","Deep"],
-	["Off","On"], ["Factory","Saffron","Glacier","Ember"]
+	["Off","On"], ["Factory","Saffron","Glacier","Ember","Midnight"]
 ]
 const NOTES := [
 	"Turbo builds with revs. A blower pulls from down low.",
@@ -100,8 +100,16 @@ func edit(g, title: String, direction: int) -> bool:
 		var n: int = OPTIONS[index].size()
 		if index == 7:
 			var found: int = book[i].places.size()
-			n = 2 + int(found>=3) + int(found>=10)
-		setup[index] = posmod(setup[index]+direction,n)
+			var unlocked := [0,1]
+			if found>=3:
+				unlocked.append(2)
+			if found>=10:
+				unlocked.append(3)
+			if g.atlas.xp[model]>=8046.72 or g.atlas.parts==63:
+				unlocked.append(4)
+			setup[index] = unlocked[posmod(unlocked.find(setup[index])+direction,unlocked.size())]
+		else:
+			setup[index] = posmod(setup[index]+direction,n)
 		g.config.set_value("tune",_key(g,i,model),setup)
 	else:
 		return false
@@ -179,11 +187,15 @@ func draw(ui, s: Vector2):
 	if g.rows()[g.cursor] == "Livery":
 		ui.txt(pos,"TEAM GRAPHICS",34,ui.PAPER,ui.DISPLAY)
 		ui.txt(pos+Vector2(580.,0.),value(g,"Livery").to_upper(),29,ui.CYAN,ui.DISPLAY,2)
-		for k in 4:
-			var p := pos + Vector2(0.,60.+56.*k)
-			var unlocked: bool = book[g.mechanic].places.size()>=[0,0,3,10][k]
+		for k in OPTIONS[7].size():
+			var p := pos + Vector2(0.,55.+49.*k)
+			var unlocked: bool = book[g.mechanic].places.size()>=[0,0,3,10,0][k]
+			var requirement := "%d LANDMARKS" % [0,0,3,10,0][k]
+			if k==4:
+				unlocked = g.atlas.xp[m.kind]>=8046.72 or g.atlas.parts==63
+				requirement = "5 MI OR ALL 6 PARTS"
 			ui.txt(p,OPTIONS[7][k].to_upper(),26,ui.PAPER,ui.DISPLAY)
-			ui.txt(p+Vector2(577.,0.),"AVAILABLE" if unlocked else "%d LANDMARKS" % [0,0,3,10][k],18,ui.CYAN if unlocked else ui.DIM,ui.body,2)
+			ui.txt(p+Vector2(577.,0.),"AVAILABLE" if unlocked else requirement,18,ui.CYAN if unlocked else ui.DIM,ui.body,2)
 		ui.txt(pos+Vector2(0.,318.),"Walk around the workshop for a closer look.",21,ui.PAPER)
 		return
 	var hp := PackedVector2Array()

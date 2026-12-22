@@ -22,6 +22,8 @@ var epoch := 0
 var target := 0
 var partner := 0
 var picking := false
+var watching := 0
+var restoring := false
 var arrival := 0.
 var launch_offset := Vector2.ZERO
 
@@ -41,6 +43,10 @@ class Rider:
 	var motor: Motor
 	var graphics := -1
 	var number := 0
+	var detail_delay := 0.
+	var anchors:=PackedVector3Array()
+	var setup_key:=[]
+	var expedition:=false
 
 	func clear():
 		if rig:
@@ -54,17 +60,24 @@ class Rider:
 			motor.queue_free()
 			motor = null
 
-	func present(g, dt: float, distance: float, audible: bool):
+	func present(g, dt: float, distance: float, audible: bool, rank:=0):
 		if not rig:
 			rig = Rig.new()
 			g.desert.add_child(rig)
 			rig.setup(model, true)
 			rig.paint(build[7])
+			if expedition and g.session.rally.copper and g.session.rally.copper.works:
+				g.session.rally.copper.works.expedition(rig)
 			rig.rims(build[8])
 			rig.headlights(g.weather > 0 and (g.weather != 5 or g.desert.lamp_needed))
 		rig.visible = distance < 1100.
 		if rig.visible:
-			rig.sync()
+			detail_delay -= dt
+			if distance<62. or detail_delay<=0.:
+				rig.sync()
+				detail_delay = .055 if distance<205. else .19
+			else:
+				rig.transform = Transform3D(model.basis,model.p)
 			rig.dust(model.dust_load)
 			if g.weather == 5:
 				rig.headlights(g.desert.lamp_needed)
@@ -72,7 +85,8 @@ class Rider:
 			if not spray:
 				spray = Spray.new()
 				g.desert.add_child(spray)
-			spray.sync(model, dt)
+			spray.distance_budget(distance,rank,not g.high or g.prefs.scale < .82)
+			spray.sync(model, dt, Time.get_ticks_msec()-seen<=220)
 		elif spray:
 			spray.free()
 			spray = null
@@ -86,7 +100,7 @@ class Rider:
 			motor.exhaust = build[9]
 			motor.setup(model.kind, -1)
 		if motor:
-			motor.spatial(g.riders[0],model,g.cameras[0].basis.x,dt)
+			motor.spatial(g.session.focus(g),model,g.cameras[0].basis.x,dt)
 			motor.mix_engine(model, dt, audible and g.audio_on, .48 / (1. + distance * .09))
 
 
@@ -176,6 +190,28 @@ func close(g):
 
 func tick(g, _dt := 1. / 60.):
 	room.poll()
+	if room.recovering and not restoring:
+		restoring = true
+		g.tow.release()
+		partner = 0
+		remote = null
+		watching = 0
+		picking = false
+		for peer in peers.values():
+			peer.clear()
+		peers.clear()
+		rally.extra.pins.clear()
+		rally.extra.names.clear()
+		rally.liveries.clear()
+		rally.clear()
+		g.notify_user("Connection lost   /   Rejoining "+room.invite)
+	if room.rejoined:
+		restoring = false
+		room.rejoined = false
+		camp.reopen = false
+		arrival = 1.
+		epoch += 1
+		g.notify_user("Reconnected   /   "+room.title)
 	if not room.phase:
 		if playing:
 			var why := room.reason
@@ -201,8 +237,14 @@ func tick(g, _dt := 1. / 60.):
 				partner = 0
 			peers[id].clear()
 			peers.erase(id)
-			camp.delivered.erase(id)
+			if watching==id:
+				watching = 0
+				if g.cameras:
+					g.cameras[0].initialized = false
+			camp.forget(id)
 			rally.liveries.erase(id)
+			rally.extra.names.erase(id)
+			rally.extra.pins.erase(id)
 			g.notify_user("Rider left    /    %d online" % room.seats.size())
 	for packet in room.incoming:
 		if packet is Vector2i:
@@ -245,11 +287,31 @@ func _frame(g, data: PackedByteArray):
 	var now := Time.get_ticks_msec()
 	var replace := not rider or build != rider.build
 	var machine: Machine
+	var spec:Array=[]
+	if rally.copper:
+		var info:Array=rally.copper.syncs.get(id,[])
+		if info and info[0]==data[12] and mini(info[1][0],5)==build[0]:
+			spec=info[1]
+			if rider and spec!=rider.setup_key:replace=true
+		elif rider and not replace:
+			spec=rider.setup_key
+	# Poses arrive more often than garage settings. Wait for the first
+	# matching beacon before building a rig, avoiding a visible stock vehicle
+	# and a second allocation. Still process valid tire strokes in order.
+	if replace and ((rally.copper and not spec) or (rider and now-rider.changed<(240 if rally.copper else 1000))):
+		if data.size()>end:
+			var probe:Machine=rider.model if rider else null
+			if not probe or probe.kind!=build[0]:
+				probe=Machine.new(ground,build[0],Array(build.slice(1,6)))
+			if Pose.apply(probe,data.slice(18,end),1.,true):
+				ground.receive(data,end,Vector3(data.decode_float(26),0.,data.decode_float(34)))
+		return
 	if replace:
-		if rider and now - rider.changed < 1000:
-			return
 		machine = Machine.new(ground, build[0], Array(build.slice(1, 6)))
 		machine.manual = bool(build[6])
+		if spec:
+			machine.equip([spec[7],0,0,0,0,0,0,spec[8]])
+			rally.copper.Drives.tune(machine,spec)
 	else:
 		machine = rider.model
 	var old := machine.p
@@ -265,6 +327,8 @@ func _frame(g, data: PackedByteArray):
 		else:
 			g.notify_user("Rider %02d joined" % (int(room.seats[id]) + 1))
 		rider = Rider.new()
+		rider.setup_key=spec
+		rider.expedition=not spec.is_empty() and spec[0]==6
 		rider.number = id
 		rider.build = build
 		rider.model = machine
@@ -273,6 +337,13 @@ func _frame(g, data: PackedByteArray):
 	machine.disabled = minf(6., data[13] / 30.)
 	rider.position = machine.p
 	rider.rotation = machine.basis
+	# Terrain strokes stay at their original world coordinates. Only the
+	# visual nozzle follows the smoothed hub between incoming poses.
+	if rider.anchors.size()!=machine.wheels.size():
+		rider.anchors.resize(machine.wheels.size())
+	for i in machine.wheels.size():
+		var wheel:Machine.Tire=machine.wheels[i]
+		if wheel.contact:rider.anchors[i]=(wheel.hit-machine.p)*machine.basis
 	if rider.epoch == data[12] and old.distance_to(machine.p) < 8.:
 		machine.p = old
 		machine.basis = old_basis
@@ -303,6 +374,9 @@ func step_peers(g, dt: float):
 			var rate := m.spin.limit_length(7.)
 			target_basis = rider.rotation.rotated(rate.normalized(), rate.length() * minf(age, .067))
 		m.basis = m.basis.slerp(target_basis, 1. - exp(-dt * 21.)).orthonormalized()
+		for i in rider.anchors.size():
+			var wheel:Machine.Tire=m.wheels[i]
+			if wheel.contact:wheel.hit=m.p+m.basis*rider.anchors[i]
 		if arrival <= 0. and age < .35 and not rally.held():
 			local.collide(m)
 	if partner and not g.tow.attached:
@@ -344,7 +418,7 @@ func stop_worm():
 
 func append_worms(g,poses: Array):
 	var now := Time.get_ticks_msec()
-	var at: Vector3 = g.riders[0].p
+	var at: Vector3 = focus(g).p
 	var nearby := []
 	for rider: Rider in peers.values():
 		var elapsed := (now - rider.worm_seen)*.001
@@ -360,6 +434,7 @@ func append_worms(g,poses: Array):
 
 # Reuse the race pylons without touching local event progress or records.
 func _course(g):
+	if rally.copper:return
 	var token := rally.serial if rally.owner and rally.kind != Rally.JUMP else 0
 	if marked_round == token:
 		return
@@ -373,10 +448,14 @@ func _course(g):
 	markers = flags
 	g.desert.add_child(flags)
 	flags.origin = rally.start
+	if rally.kind==Rally.COURSE:
+		for gate in rally.extra.flags:
+			flags.course.append(gate)
 	flags.course.append(rally.goal)
 	if rally.race():
-		flags.width = 37.
-		flags.add_gate(0,g.sand,true)
+		flags.width = 13. if rally.kind==Rally.COURSE else 37.
+		for i in flags.course.size():
+			flags.add_gate(i,g.sand,i==flags.course.size()-1)
 	else:
 		flags.width = 13.
 		for j in 4:
@@ -386,7 +465,7 @@ func _course(g):
 
 func render(g, dt: float):
 	_course(g)
-	var at: Vector3 = g.riders[0].p
+	var at: Vector3 = focus(g).p
 	var near := peers.values()
 	near.sort_custom(func(a,b): return a.model.p.distance_squared_to(at) < b.model.p.distance_squared_to(at))
 	var created := false
@@ -397,7 +476,7 @@ func render(g, dt: float):
 			if distance > 1100. or created:
 				continue
 			created = true
-		rider.present(g, dt, distance, i < 2 and distance < 90.)
+		rider.present(g, dt, distance, i < 2 and distance < 90., i)
 		var style: int = rally.liveries.get(rider.number,0)
 		if rider.rig and rider.graphics != style:
 			rider.graphics = style
@@ -471,6 +550,10 @@ func discontinuity(g):
 		g.cameras[0].initialized = false
 
 
+func focus(g):
+	return peers[watching].model if watching and peers.has(watching) else g.riders[0]
+
+
 func pick(g, cmd: String):
 	var ids := peers.keys()
 	ids.sort()
@@ -481,6 +564,15 @@ func pick(g, cmd: String):
 			target = ids.front() if cmd == "down" else ids.back()
 		else:
 			target = ids[posmod(ids.find(target) + (1 if cmd == "down" else -1), ids.size())]
+	elif cmd=="cam" and target and peers.has(target):
+		if rally.playing or partner:
+			g.notify_user("Leave the challenge or tow to spectate")
+			return
+		watching = target
+		picking = false
+		if g.cameras:
+			g.cameras[0].initialized = false
+		g.resume()
 	elif cmd == "ok" and target and peers.has(target):
 		teleport(g, target)
 
@@ -513,6 +605,8 @@ func teleport(g, id: int) -> bool:
 
 
 func hud(ui, size: Vector2):
+	if watching:
+		ui.txt(Vector2(size.x*.5,size.y-63.),"WATCHING   /   "+rally.extra.name_for(room,watching)+"      •      PAUSE TO RETURN",28,ui.YELLOW,ui.DISPLAY,1,4)
 	rally.draw(ui,size)
 	var x := size.x * .5
 	ui.box(x - 219., 28., 438., 49., Color("10161ddb"))
@@ -527,11 +621,11 @@ func hud(ui, size: Vector2):
 		if not camera.is_position_in_frustum(point) or point.distance_to(camera.global_position) > 190.:
 			continue
 		var at := camera.unproject_position(point) * size / camera.get_viewport().get_visible_rect().size
-		var rect := Rect2(at - Vector2(25., 15.), Vector2(50., 30.))
+		var rect := Rect2(at - Vector2(61., 15.), Vector2(122., 30.))
 		if at.y < 138. or at.y > size.y - 160. or at.x < 32. or at.x > size.x - 32.:
 			continue
 		if occupied.any(func(r): return rect.intersects(r)):
 			continue
 		occupied.append(rect)
-		ui.box(rect.position.x, rect.position.y, 50., 30., Color("0b121bd4"))
-		ui.txt(at + Vector2(0., 8.), "P%d" % (int(room.seats[id]) + 1), 22, ui.CYAN, ui.DISPLAY, 1)
+		ui.box(rect.position.x, rect.position.y, 122., 30., Color("0b121bd4"))
+		ui.txt(at + Vector2(0., 8.), rally.extra.name_for(room,id), 19, ui.CYAN, ui.DISPLAY, 1)

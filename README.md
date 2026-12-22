@@ -1,5 +1,7 @@
 # Slipcrest
 
+**Copper Run is in the garage.** From **Start Ride**, press **Down** once and **A** or **Enter**. Ride the delivery loop, race Red Basin MX, tune seven vehicles and invite friends with a four-digit code. See the [Copper Run guide](COPPER-RUN.md) for locations and controls.
+
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
 Ride solo, split the screen, or share a desert with up to nine friends. Pick one of thirteen drop zones, tune your vehicle and carve a line through the sand.
@@ -39,9 +41,21 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
+## Copper Run and Open Desert in 0.28.0
+
+- **Copper Run** starts at Copper Wells. Windblown patches of sand break up the longer ridges. Tire contact and suspension follow deposited sand, worn channels, gravel and hardpack. The finest grains affect appearance only.
+- Select **Menu → Online** inside Copper Run for a private ride with up to ten people. Everyone needs the same version and mode. **Map → Return to garage** brings you back after leaving the online ride.
+- For split-screen use the regular garage’s **Screen** setting and **Start Ride**. Existing free-ride saves stay separate from the Copper Run workshop and MX times.
+- **Pause → Desert map** in free ride. Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
+- **Recovery call** sends a solo rider to a buried quad. Stop within 30 ft and use the tow binding. Ease forward and pull the quad 60 ft to earn 125 CR. The optional **Winch** reels in slack under low tension. The map saves your best recovery time.
+- Find six parts marked by yellow crates with blue flags. Each pays 60 CR. Land the daily airtime target for 75 CR once per UTC day. Drive five free-ride miles with a vehicle to unlock Midnight for it, or recover all six parts to unlock it across the garage. Choose liveries in **Workshop → Performance lab**. All vehicles remain available.
+- With **Wear & heat** on, impacts can bend suspension and sliding wears tires independently. An overheated motor cuts out briefly. Ease off to cool it or stop and service the vehicle. A manual clutch release under throttle helps break traction.
+- Use the shoulder buttons or Q and E for tabs. **Preferences** includes input curves, air response, countersteer, master volume, HUD styles, callsigns and a cockpit mirror for the UTV, rail and truck on a single screen. Adaptive graphics targets 60, 45 or 30 FPS. Native keeps a fixed scale. Enable telemetry to see frame time, local physics time, scale and queued contact packets.
+- A four-digit room now supports [ten challenges, spectating and shared pins](docs/FRIENDS.md#riding-together-in-open-desert). Try the same build on all clients. This preview does not require a relay upgrade.
+
 ## Living Sands in 0.27.0
 
-**Race a friend up any dune.** In a four-digit room, stop at the base, open **Pause → Challenge**, choose **Hill climb** and confirm. Ride at least 100 ft and press **D-pad right** or **F** at the summit. Your friend chooses **Pause → Join challenge**. When everyone is ready, select **Start challenge**. Rematch on the churned-up hill or keep riding. [All five challenges and shared saves](docs/FRIENDS.md#room-challenges)
+**Race a friend up any dune.** In a four-digit room, stop at the base, open **Pause → Challenge**, choose **Hill climb** and confirm. Ride at least 100 ft and press **D-pad right** or **F** at the summit. Your friend chooses **Pause → Join challenge**. When everyone is ready, select **Start challenge**. Rematch on the churned-up hill or keep riding. [Room challenges and shared saves](docs/FRIENDS.md#room-challenges)
 
 - Set **Weather → Day cycle** for a seeded dust front in the first two minutes after the start of a fresh desert clock. Watch the wind lift sand and the headlights come on. Fixed Day stays clear. Turning off Shake also disables heat shimmer and acceleration camera motion while riding.
 - Slide under throttle into loose sand. An unsupported edge can fail after the tire has left. Loose fill yields under load and the sidewalls catch deep ruts at low speed. Heavy clumps in the spray follow moving sand parcels.

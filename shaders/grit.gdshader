@@ -24,11 +24,20 @@ void vertex(){
 	// scatter as the clump breaks up, lose momentum and lag in its wake.
 	vec3 dr=u*2.-1.;
 	float drag=(1.-.66*wet)*(1.-chip);
-	float spread=.026+age*(.48+.035*length(v))/(1.+1.3*age);
-	vec3 scatter=dr*spread;
+	float launch_speed=length(v);
+	float spread=.019+age*(.54+.026*launch_speed)/(1.+1.4*age);
+	// Split each packet along a fan on the axle side of the roost.
+	vec3 wing=vec3(-v.z,0.,v.x)/max(.4,length(v.xz));
+	vec3 scatter=(dr*vec3(.84,.61,.84)+wing*dr.x*.87)*spread;
 	scatter-=v*(.132*age*age*(1.-grit));
+	// Fast dry packets shed three coarse chips. Use packet age so freezing
+	// and scrubbing the replay reproduce the same shape without an emitter.
+	float fracture=smoothstep(.035,.18,age)*(1.-smoothstep(.29,.52,age));
+	fracture*=(1.-.79*wet)*smoothstep(3.,11.,launch_speed)*step(.5,i)*(1.-step(3.5,i));
+	scatter+=fracture*(dr*vec3(.075,.092,.075)-v*(.045*age));
 	vec3 center=MODELVIEW_MATRIX[3].xyz+(mat3(VIEW_MATRIX)*scatter)*drag;
-	float size=mix(.00153+.0029*grit*grit,.0052+.0016*grit,chip);
+	float size=mix(.00142+.0037*grit*grit,.0067+.0031*grit,chip);
+	size*=1.+fracture*(1.16+.84*grit);
 	size*=sqrt(mass)*mix(1.,1.14,wet)*COLOR.a*smoothstep(.59,2.64,-center.z);
 	// Align the camera-facing grain to its projected motion and keep the
 	// shutter short even when the rear wheel spins at the limiter.
@@ -38,7 +47,7 @@ void vertex(){
 	float speed=length(travel);
 	vec2 dir=travel/max(.01,speed);
 	vec2 across=vec2(-dir.y,dir.x);
-	float shutter=min((.78+1.28*u.y)*size,.00093*speed);
+	float shutter=min((1.17+1.75*u.y)*size,.00165*speed);
 	float nearby=smoothstep(.9,2.9,-center.z);
 	COLOR.a=(.82-.13*shutter/max(.0001,size))*nearby;
 	center.xy+=dir*(corner.y*(size+shutter))+across*(corner.x*size*.78);
@@ -46,8 +55,8 @@ void vertex(){
 	NORMAL=vec3(0.,0.,1.);
 	UV=corner;
 	float glint=.5+.5*sin(dot(dr,vec3(6.95,8.45,4.86))+age*(28.+grit*15.));
-	COLOR.rgb=mix(vec3(.236,.119,.044),vec3(.84,.49,.22),.12+.67*grit+.21*glint);
-	COLOR.rgb*=mix(1.,.51,wet)*(1.-.24*chip);
+	COLOR.rgb=mix(vec3(.164,.073,.032),vec3(.645,.395,.19),.12+.67*grit+.21*glint);
+	COLOR.rgb*=mix(1.,.51,wet)*(1.-.30*chip-.23*fracture);
 }
 
 void fragment(){

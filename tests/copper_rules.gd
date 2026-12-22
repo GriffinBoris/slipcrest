@@ -1,0 +1,122 @@
+extends SceneTree
+const Job=preload("res://src/copper_run.gd")
+const Play=preload("res://src/field_games.gd")
+const Sand=preload("res://src/sand.gd")
+const Events=preload("res://src/events.gd")
+const Machine=preload("res://src/machine.gd")
+const DT=1./120.
+var checks:=0
+var failures:=0
+func test(ok:bool,why:String):
+	checks+=1
+	if not ok:
+		failures+=1
+		printerr("FAIL ",why)
+func _initialize():
+	var r=Job.new()
+	var s=Sand.new()
+	s.haul=r
+	test(r.main_length>2100. and r.main_length<2400.,"route length")
+	for i in 4:
+		var line=r.legs[i]
+		var bad:=0
+		var worst:=0.
+		for n in int(line.get_baked_length()):
+			var p:Vector2=line.sample_baked(n)
+			var b:Vector2=line.sample_baked(n+1)
+			if r.track(p.x,p.y)<.935:bad+=1
+			worst=maxf(worst,absf(s.base(p.x,p.y)-s.base(b.x,b.y)))
+		test(not bad,"map agrees with road "+str(i))
+		print("leg ",i," maximum grade ",snapped(worst,.01))
+	test(r.track(0.,0.)<.85,"free desert")
+	var on=s.sheet(15.94,42.)
+	s.haul=null
+	test(on.y<s.sheet(15.94,42.).y,"firmer lane")
+	s.haul=r
+	r.work(Job.STOPS[1],0.,true,.84)
+	r.work(Job.STOPS[1],3.,true,.1)
+	test(r.progress==0. and r.stage==0,"must stop")
+	r.work(Job.STOPS[1],0.,false,2.)
+	test(r.stage==0,"no air repair")
+	r.work(Job.STOPS[2],0.,true,1.3)
+	test(r.stage==0,"enforce order")
+	for i in 3:
+		r.clock+=2.
+		r.work(Job.STOPS[Job.PLAN[i]],0.,true,1.28)
+		test(r.stage==i+1,"delivery "+str(i))
+	var saved=r.best
+	test(is_finite(saved) and r.laps==1,"save fastest ride")
+	r.reset()
+	r.clean=false
+	for q in Job.PLAN:r.work(Job.STOPS[q],0.,true,1.21)
+	test(r.laps==2 and r.best==saved,"travel excluded")
+	r.reset()
+	var p=r.truck_pos
+	var f=r.truck_dir
+	r.traffic(.1,p+f*14.,Vector2.ZERO)
+	test(r.waiting and r.truck_speed<8.,"truck yields to parked rider")
+	r.traffic(.1,p+f*25.,-f*6.)
+	test(r.waiting,"oncoming")
+	r.traffic(.1,p+f.orthogonal()*12.,Vector2.ZERO)
+	test(not r.waiting,"passes well clear")
+	var games:=Play.new()
+	games.route=r
+	games.reset_tag()
+	games.tag_step(DT,r.truck_pos,Vector2.ZERO,4.)
+	test(games.swaps==0,"jumped over truck")
+	games.tag_step(DT,r.truck_pos,Vector2.ZERO,1.)
+	test(games.swaps==1 and not games.chase,"pass tag")
+	for i in 270:games.tag_step(DT,r.truck_pos,Vector2.ZERO,1.)
+	test(games.swaps==1,"tag shield")
+	for i in 70:games.tag_step(DT,r.truck_pos,Vector2.ZERO,1.)
+	test(games.swaps==2 and games.chase,"tag back")
+	games.reset_tag()
+	games.result=""
+	var limit:=0.
+	for i in 7210:
+		games.tag_step(DT,Play.ORIGIN,Vector2.ZERO,1.)
+		limit=maxf(limit,r.truck_pos.distance_to(Play.ORIGIN))
+	test(limit<=Play.RADIUS,"bounded opponent")
+	test(games.tag_left==0. and not games.result.is_empty(),"finish game")
+	var total:=games.swaps
+	games.tag_step(.1,r.truck_pos,Vector2.ZERO,0.)
+	test(total==games.swaps,"no tags after time")
+	var ev=Events.new()
+	var rider=Machine.new(s,0,[])
+	rider.spawn(Job.STOPS[3])
+	var run=Events.Run.new()
+	rider.flying=true
+	rider.grounded=false
+	rider.spin=Vector3(-TAU,0.,0.)
+	for i in 120:ev.style(run,rider,DT)
+	rider.flying=false
+	rider.touchdown=.5
+	rider.grounded=true
+	ev.style(run,rider,DT)
+	test(run.score==0. and run.pending>=900.,"pending")
+	for i in 39:ev.style(run,rider,DT)
+	test(run.score>=900. and run.tricks.begins_with("BACKFLIP"),"landed backflip")
+	run.pending=1000.
+	rider.disabled=1.
+	ev.style(run,rider,DT)
+	test(run.pending==0.,"crash clears score at risk")
+	ev.free()
+	var best:=0
+	for gas in [.6,.8,1.]:
+		s.reseed(0)
+		r.reset()
+		r.sprint=true
+		rider=Machine.new(s,0,[])
+		Play.tune(rider,Play.DEFAULT)
+		rider.spawn(Job.STOPS[3])
+		for n in 2400:
+			rider.step(DT,gas if rider.speed()<84. else 0.,0.,0.,0.,0.,false)
+			s.settle(DT)
+			s.wind_near([rider])
+			r.work(Vector2(rider.p.x,rider.p.z),rider.v.length(),rider.grounded and rider.disabled<=0.,DT)
+			if rider.p.z>770.:break
+		print("Six Pack ",gas, " ",r.passed," gates ",r.air," air ",rider.crash_count," falls, end ",rider.p)
+		best=maxi(best,r.passed)
+	test(best==6,"can complete six linked jumps")
+	print("Copper rules: ",checks," checks, ",failures," failures")
+	quit(1 if failures else 0)

@@ -6,6 +6,7 @@ const RUST := Color("96492a")
 const ZINC := Color("b6b7aa")
 const SUN := Color("f2b239")
 var panels := StandardMaterial3D.new()
+var siding := ShaderMaterial.new()
 var fixtures := []
 var rotors: Array[Node3D] = []
 var seed_id := -1
@@ -16,6 +17,9 @@ func _ready():
 	panels.vertex_color_is_srgb = true
 	panels.cull_mode = BaseMaterial3D.CULL_DISABLED
 	panels.roughness = .73
+	siding.shader = preload("res://shaders/siding.gdshader")
+	siding.set_shader_parameter("grain",preload("res://assets/sand/grain.jpg"))
+	district()
 	for i in [0, 1, 4]:
 		var place: Vector2 = Machine.SITES[i]
 		_mill(place + Vector2(23. if i == 0 else -46., 47. + i * 8.), i * .79)
@@ -148,3 +152,163 @@ func sync(world: Sand):
 func _process(dt: float):
 	for i in rotors.size():
 		rotors[i].rotate_z(dt * (.62 + .065 * i))
+
+
+const District = preload("res://src/district.gd")
+const GLASS := Color("264955")
+const CEMENT := Color("978d7a")
+var crates := []
+
+
+# Assemble all static details on each foundation into one draw call.
+func block(c: Vector3, size: Vector3, tint: Color):
+	var r := Vector3.RIGHT * size.x * .5
+	var v := Vector3.UP * size.y * .5
+	var u := Vector3.BACK * size.z * .5
+	for n in 2:
+		_quad(c+r+v+u,c+r-v+u,c+r-v-u,c+r+v-u,tint)
+		_quad(c+r+v+u,c+r+v-u,c-r+v-u,c-r+v+u,tint)
+		_quad(c+r+v+u,c-r+v+u,c-r-v+u,c+r-v+u,tint)
+		r = -r
+		u = -u
+		v = -v
+
+
+func signs(parent: Node3D, words: String, height: float, scale_factor: float, angle: float):
+	var label := Label3D.new()
+	label.text = words
+	label.font = preload("res://assets/fonts/BarlowCondensed-BlackItalic.ttf")
+	label.font_size = 96
+	label.pixel_size = scale_factor
+	label.outline_size = 12
+	label.modulate = Color("ffe4ac")
+	label.position = Vector3(0,height,0)
+	label.rotation.y = angle
+	label.visibility_range_end = 155.
+	parent.add_child(label)
+
+
+func district():
+	for i in District.SHOPS.size():
+		var lot: Vector2 = District.SHOPS[i]
+		var color: Color = [RUST,OCEAN,DUCK,ZINC,RUST][i]
+		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+		block(Vector3(0,1.64,0),Vector3(11.6,4.5,9.6),color)
+		for face in [-1.,1.]:
+			for k in range(-19,20):
+				block(Vector3(k*.3,1.8,face*4.82),Vector3(.045,4.,.047),color.darkened(.19))
+			block(Vector3(0,.25,face*4.86),Vector3(11.8,.6,.18),CEMENT)
+			block(Vector3(0,3.66,face*4.87),Vector3(11.9,.12,.23),ZINC)
+			for dx in [-5.6,5.6]:
+				_pole(Vector3(dx,0.,face*4.98),Vector3(dx,3.85,face*4.98),.1,IRON)
+			for vent in range(3):
+				var x := vent*2.25-2.25
+				block(Vector3(x,2.6,face*4.9),Vector3(1.9,.76,.15),IRON)
+				for blade in 6:
+					block(Vector3(x,2.32+.112*blade,face*5.),Vector3(1.78,.054,.13),ZINC)
+			for j in 3:
+				var x := 1.2+j*1.09
+				block(Vector3(x,.45,face*5.5),Vector3(1.,1.24,.79),IRON)
+				for k in 7:
+					block(Vector3(x,.17+k*.13,face*5.91),Vector3(.83,.07,.085),color.lightened(.12))
+		for k in range(-16,17):
+			block(Vector3(5.81,1.8,k*.29),Vector3(.05,4.,.042),color.darkened(.22))
+		block(Vector3(0,3.98,0),Vector3(12.5,.23,10.4),IRON)
+		block(Vector3(-2.,4.55,-2.),Vector3(2.,1.,2.),ZINC)
+		for k in 8:
+			block(Vector3(-2.,4.24+.075*k,-3.03),Vector3(1.7,.042,.07),IRON)
+		for side: float in [-1.,1.]:
+			block(Vector3(5.98,1.72,side*2.7),Vector3(.3,1.85,3.16),DUCK)
+			block(Vector3(6.15,1.72,side*2.7),Vector3(.075,1.6,2.96),GLASS)
+			block(Vector3(6.2,1.72,side*2.7),Vector3(.1,1.7,.075),ZINC)
+			_pole(Vector3(6.45,-1.,side*4.55),Vector3(6.45,3.22,side*4.55),.092)
+		block(Vector3(6.18,3.26,0),Vector3(1.5,.14,9.8),color.lightened(.22))
+		block(Vector3(5.93,1.15,0),Vector3(.35,2.4,1.28),IRON)
+		block(Vector3(5.96,4.4,0),Vector3(.14,1.52,8.8),IRON)
+		var b := _place(District.GARAGE + lot)
+		b.material_override = siding
+		b.rotation.y = PI if lot.x>0. else 0.
+		signs(b,["PARTS","SERVICE","FUEL","CAFE","POST"][i],4.4,.012,PI*.5)
+		b.get_child(-1).position.x = 6.048
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.,1.]:
+		for z: float in [-5.,5.]:
+			_pole(Vector3(5.*side,-1.,z),Vector3(5.*side,5.4,z),.18,ZINC)
+			for i in 4:
+				_pole(Vector3(5.*side,.35*i,z),Vector3(5.*side,.35*i+.25,z),.19,SUN if i%2 else IRON)
+		for z: int in [-3,3]:
+			block(Vector3(5*side,1.,z),Vector3(.97,2.25,.85),FLAME)
+			block(Vector3(4.5*side,1.5,z),Vector3(.06,.47,.61),GLASS)
+		block(Vector3(side*4.5,5.2,0),Vector3(.22,.16,8.),DUCK)
+	block(Vector3(0,5.68,0),Vector3(12.,.67,12.),OCEAN)
+	block(Vector3(0,5.43,0),Vector3(12.1,.125,12.1),SUN)
+	var awning := _place(District.GARAGE)
+	awning.material_override = siding
+	for z in [-3.1,3.1]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0,4.82,z)
+		lamp.omni_range = 10.
+		lamp.light_color = Color("ffd3a0")
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 75.
+		poles.append(lamp)
+		awning.add_child(lamp)
+	signs(awning,"COPPER  WELLS    /    SERVICE",6.42,.009,PI)
+	awning.get_child(-1).position.z = -5.9
+	for j in District.CRUSHERS.size():
+		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var height := 13. if j else 21.
+		for level in range(0,int(height)-3,4):
+			for side: float in [-1.,1.]:
+				for face: float in [-1.,1.]:
+					var foot := Vector3(3.*side,level,3.*face)
+					_pole(foot-Vector3.UP,foot+Vector3.UP*4.,.24,RUST)
+					_pole(foot,Vector3(-3.*side,level+4.,3.*face),.095,ZINC)
+					_pole(foot,Vector3(3.*side,level+4.,-3.*face),.095,ZINC)
+			block(Vector3(0,level+4.,0),Vector3(7.,.24,7.),IRON)
+		for i in 16:
+			var a := TAU*i/16.
+			var b := TAU*(i+1)/16.
+			var r := Vector3(sin(a),0.,cos(a))
+			var q := Vector3(sin(b),0.,cos(b))
+			_quad(r*.95+Vector3.UP*4.,q*.95+Vector3.UP*4.,q*2.8+Vector3.UP*8.,r*2.8+Vector3.UP*8.,RUST)
+			_quad(r*2.8+Vector3.UP*8.,q*2.8+Vector3.UP*8.,q*2.8+Vector3.UP*height,r*2.8+Vector3.UP*height,CEMENT)
+			_pole(r*2.85+Vector3.UP*8.,r*2.85+Vector3.UP*height,.067,IRON)
+		block(Vector3(0,height,0),Vector3(7.3,.45,7.3),SUN)
+		block(Vector3(0,height+1.55,0),Vector3(4.,2.8,4.),RUST)
+		block(Vector3(0,height+2.,0),Vector3(4.1,.75,4.1),GLASS)
+		_place(District.MINE + District.CRUSHERS[j]).material_override = siding
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for line in [[Vector3(-17,20,-11),Vector3(-17,13,11)],[Vector3(-17,13,11),Vector3(17,13,11)]]:
+		var normal: Vector3 = (line[1]-line[0]).cross(Vector3.UP).normalized()
+		for side: float in [-1.,1.]:
+			var a: Vector3 = line[0]+side*normal
+			var b: Vector3 = line[1]+side*normal
+			_pole(a,b,.18,RUST)
+			_pole(a+Vector3.UP,b+Vector3.UP,.09,SUN)
+			for i in 20:
+				var p := a.lerp(b,i*.05)
+				_pole(p,a.lerp(b,(i+1)*.05)+Vector3.UP,.068)
+				_pole(p,p-normal*side*2.,.19,ZINC)
+	_place(District.MINE)
+	for j in 6:
+		for side: float in [-1.,1.]:
+			_beacon(District.PARK+Vector2(8.*side,34.+57.*j),j,FLAME if side>0. else DUCK)
+		batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+		block(Vector3(0,.36,0),Vector3(1.3,.97,1.04),SUN)
+		for side: float in [-.51,.51]:
+			block(Vector3(side,.39,0),Vector3(.11,1.,1.11),IRON)
+		_pole(Vector3.ZERO,Vector3.UP*3.8,.05)
+		_quad(Vector3.UP*3.8,Vector3(1.16,3.8,0),Vector3(1.16,3.1,0),Vector3.UP*3.1,OCEAN)
+		crates.append(_place(Vector2.ZERO))
+
+
+func salvage(g):
+	if not g.atlas.caches:
+		return
+	for i in crates.size():
+		var at: Vector2 = g.atlas.caches[i]
+		var item: Node3D = crates[i]
+		item.visible = g.atlas.local(g) and not (g.atlas.parts&(1<<i))
+		if item.visible and (item.position.x!=at.x or item.position.z!=at.y):
+			item.position = Vector3(at.x,g.sand.base(at.x,at.y),at.y)

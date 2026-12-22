@@ -55,6 +55,17 @@ def field():
     exposure = np.clip(.83-.26*wide+.19*channels, .16, 1.16)
     bed = .050*np.tanh(.82*mounds) + .051*pile + .034*lip*exposure
     bed += .006*exposure*np.tanh(sweep(band(.79, .302, .25)))
+    # A migrating wind shadow interrupts longer ridges. Erode the
+    # stoss side and let grains accumulate in lee pockets. Short and
+    # long hops share each upwind debit and conserve mean elevation.
+    available = np.clip(.64+.36*channels-.18*mounds,.05,1.)
+    for i in range(14):
+        rear = np.roll(bed, 5, 0)
+        shadow = np.clip((np.roll(bed,11,0)-bed-.014)/.073,0,1)
+        flux = available*(1-shadow)*np.clip(.0018+.059*(bed-rear),0,.0046)
+        long_hop = flux * np.clip(.34+1.9*(bed-rear)+.18*mounds,0,1)
+        shear = 2 if i<9 else -3
+        bed += np.roll(flux-long_hop,(3,shear),(0,1)) + np.roll(long_hop,(9,-1),(0,1))-flux
     bed -= bed.mean()
     # Relax steep faces to remove needle-like spikes along crest intersections.
     for _ in range(12):

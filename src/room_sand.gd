@@ -54,7 +54,8 @@ func receive(data: PackedByteArray, start: int, center: Vector3):
 	if strokes.size() >= 512:
 		strokes.pop_front()
 		stroke_index = 0
-	strokes.append([data.slice(start), last_sweep - start])
+	# Hold the immutable packet until its final sweep is applied.
+	strokes.append([data, start, last_sweep])
 
 
 func drain_contacts(focus: Vector3):
@@ -64,11 +65,12 @@ func drain_contacts(focus: Vector3):
 	while budget > 0 and strokes:
 		var batch: PackedByteArray = strokes[0][0]
 		if stroke_index == 0:
-			var point := Vector2(batch.decode_float(0), batch.decode_float(4))
+			stroke_index = strokes[0][1]
+			var point := Vector2(batch.decode_float(stroke_index), batch.decode_float(stroke_index+4))
 			# Under load keep the last complete set of wheels. Sampling every
 			# other contact would repeatedly omit one side of a four-wheeler.
 			if flush or strokes.size() > 12 or point.distance_squared_to(Vector2(focus.x, focus.z)) > 160000.:
-				stroke_index = strokes[0][1]
+				stroke_index = strokes[0][2]
 		while stroke_index < batch.size() and budget > 0:
 			_cut(batch, stroke_index)
 			stroke_index += STRIDE

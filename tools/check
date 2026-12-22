@@ -58,7 +58,13 @@ SUITES = [
     ("prediction", "tests/prediction.gd", "Prediction"),
     ("bindings", "tests/bindings.gd", "Bindings"),
     ("power_turn", "tests/power_turn.gd", "Power turn"),
+    ("open_desert", "tests/open_desert.gd", "Open Desert"),
     ("updates", "tests/updates.gd", "Updates"),
+    ("contact_depth", "tests/contact_depth.gd", "Contact depth"),
+    ("copper_bed", "tests/copper_bed.gd", "Copper bed"),
+    ("copper_profile", "tests/copper_profile.gd", "Copper profile"),
+    ("copper_rules", "tests/copper_rules.gd", "Copper rules"),
+    ("basin_ride", "tests/basin_ride.gd", "Basin ride"),
 ]
 
 

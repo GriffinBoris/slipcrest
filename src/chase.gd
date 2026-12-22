@@ -207,3 +207,22 @@ func follow(m, dt: float, orbit: Vector2, look_back: bool, fall = null, partner 
 		fov += surge * 1.6
 		fov = lerpf(fov, maxf(fov, 83. if slot_aspect < 2.4 else 66.), frame)
 	initialized = true
+
+
+# The rider stays in focus. Close lenses have a finite depth of field,
+# while the normal ride view must leave the next dune legible.
+func portrait(subject: float):
+	if subject <= 0.:
+		attributes = null
+		return
+	if not attributes:
+		attributes = CameraAttributesPractical.new()
+	var lens: CameraAttributesPractical = attributes
+	var close := 1.-smoothstep(1.7,3.9,subject)
+	lens.dof_blur_far_enabled = true
+	lens.dof_blur_far_distance = subject+lerpf(1.14,.34,close)
+	lens.dof_blur_far_transition = lerpf(19.,4.7,close)
+	lens.dof_blur_near_enabled = true
+	lens.dof_blur_near_distance = maxf(.12,subject*.64)
+	lens.dof_blur_near_transition = .57*subject
+	lens.dof_blur_amount = .056+.116*close

@@ -33,6 +33,22 @@ func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 
 
 func check_art(field: Field):
+	var common = field.material.get_shader_parameter("contact_bed")
+	checks+=1
+	if (not common or common != Field.Sand.ContactBed.survey()
+			or field.gravel.get_shader_parameter("contact_bed")!=common
+			or field.drift.get_shader_parameter("contact_bed")!=common):
+		failures+=1
+		printerr("FAIL surface, gravel and drifting sand use different heights")
+	for key in ["aggregate_map","relief_map"]:
+		var layers: TextureLayered = field.material.get_shader_parameter(key)
+		checks+=1
+		if (not layers or layers.get_width()!=2048 or layers.get_height()!=2048
+				or layers.get_layers()!=5 or not layers.has_mipmaps()
+				or field.gravel.get_shader_parameter(key)!=layers
+				or field.caster.material_override!=field.material):
+			failures+=1
+			printerr("FAIL missing or unshared ground layers ",key)
 	var flow: Texture2D = field.material.get_shader_parameter("flow_tex")
 	checks += 1
 	if not flow or flow.get_width() != 256 or flow.get_height() != 256:
@@ -53,7 +69,19 @@ func check_art(field: Field):
 		printerr("FAIL moving stones read a stale region")
 	checks += 1
 	var points: PackedVector3Array = field.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	if not is_equal_approx(points[1].x - points[0].x, Field.Sand.PITCH * .5):
+	# The quarter-pitch ring is nested inside the existing half-pitch ring.
+	var next := (Field.NEAR_GRID + 1) * (Field.NEAR_GRID + 1)
+	if not is_equal_approx(points[next+1].x - points[next].x, Field.Sand.PITCH * .5):
+		failures += 1
+		printerr("FAIL half pitch ring")
+	for key in ["shoal_n","shoal_albedo","shoal_h","silt_n","silt_albedo","silt_h"]:
+		var scan: Texture2D = field.material.get_shader_parameter(key)
+		checks += 1
+		if not scan or scan.get_width()!=2048 or scan.get_height()!=2048:
+			failures += 1
+			printerr("FAIL missing bed scan ",key)
+	checks += 1
+	if not is_equal_approx(points[1].x - points[0].x, Field.Sand.PITCH * .25):
 		failures += 1
 		printerr("FAIL inner terrain spacing")
 	var fine: Texture2D = field.material.get_shader_parameter("mineral_relief")

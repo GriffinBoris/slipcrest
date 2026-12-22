@@ -5,42 +5,40 @@ uniform vec4 footprints[12];
 uniform int vehicles;
 varying float ambient_cut;
 
-// Blend two fields in different directions, with a wandering interface
-// between young ripples and older wind-scoured beds. There is no repeating
-// carrier parallel to the dune ridge. Keep all coordinates world anchored.
-vec4 ripple_field(vec2 q, float lod){
-	vec2 j=textureLod(wind_forms,q*.0123+vec2(.37,.62),3.9).ba;
-	vec2 k=textureLod(wind_forms,q*.0401-vec2(.17,.33),4.7).ba;
-	vec2 sweep=vec2(noise(q*.184),noise(q*.149+39.));
-	// A wandering wind shadow leaves smooth openings in the ripple field.
-	vec2 gust=vec2(noise(q*.057+12.4),noise(q*.083-21.7));
-	vec2 r=q+1.84*sweep+.36*(j+k)+4.7*gust;
-	vec2 curl=vec2(noise(.53*r+sweep),noise(.41*r-26.));
-	r+=.32*curl;
-	vec2 crosswind=vec2(.801*r.x+.598*r.y,.801*r.y-.598*r.x);
-	vec4 a=textureLod(wind_forms,r*.0878,lod);
-	vec4 b=textureLod(wind_forms,crosswind*.1167+.157,lod+.35);
-	float loading=noise(.292*q+sweep*.57);
-	float cover=smoothstep(.11,.86,loading*.54+.88*sweep.x-.21*sweep.y);
-	float shear=smoothstep(.29,.69,.65*sweep.y+.35*gust.x+.24*(curl.y-.5)+.182*(k.y-.92));
-	vec2 slope_a=(a.rg-.5)*vec2(.75,1.03);
-	vec2 slope_b=(b.rg-.5)*vec2(.99,1.373);
-	slope_b=vec2(.801*slope_b.x-.598*slope_b.y,.598*slope_b.x+.801*slope_b.y);
-	vec2 comb=mix(slope_a,slope_b,shear);
-	float z=(mix(a.b,b.b,shear)-.5)*.060;
-	float hollow=1.-mix(a.a,b.a,shear);
-	// Blow-outs split the longer ranks into short pockets. Limit the
-	// steepest facets in a compressed patch under a low sun.
-	float scour=noise(q*vec2(.93,1.14)+sweep*2.41);
-	float pocket=smoothstep(.22,.66,.48*gust.y+.34*curl.x+.39*loading-.16*gust.x);
-	float mass=(.065+.82*cover)*smoothstep(.08,.62,scour+.087)*mix(.13,1.18,pocket);
-	// Material gathers on the lee shoulder. The elevation channel is
-	// sampled by the clipmap as well as the lighting pass.
-	float drift=smoothstep(.19,.83,loading*.66+sweep.x*.48);
-	mass*=.86+.37*drift;
-	z*=1.25;
-	comb*=inversesqrt(1.+4.85*dot(comb,comb));
-	return vec4(comb,z,hollow)*mass;
+// Draw short ripple groups instead of continuing one ridge across the slope.
+// A new wind direction drifts through successive patches over older deposits.
+vec4 ripple_patch(vec2 pos,vec2 key,float lod,float stream){
+	float scale=.058+.091*grain(key+740.);
+	float angle=stream+(grain(key-115.)-.5)*1.41;
+	mat2 turn=turn_by(angle);
+	vec2 uv=(turn*pos)*scale+vec2(grain(key+623.),grain(key-887.));
+	vec4 form=textureLod(wind_forms,uv,max(0.,lod+log2(scale*10.24)));
+	vec2 gradient=transpose(turn)*((form.rg-.5)*vec2(.75,1.03))*(scale/.0878);
+	float age=(.51+.58*grain(key-915.))*inversesqrt(max(.87,scale*10.8));
+	return vec4(gradient,(form.b-.5)*.078,1.-form.a)*age;
+}
+vec4 ripple_field(vec2 q,float lod){
+	vec2 sweep=vec2(noise(q*.21+11.4),noise(q*.139-32.))-.5;
+	vec2 gust=vec2(noise(q*.060+12.4),noise(q*.094-21.7))-.5;
+	vec2 r=q+1.39*sweep+3.04*gust;
+	vec2 bend=vec2(noise(.74*r+sweep),noise(.67*r-26.))-.5;
+	vec2 eddy=vec2(noise(r*1.82+3.2*bend),noise(r*1.47-2.8*bend))-.5;
+	r+=.38*bend+.115*eddy;
+	// Patches turn and fork across a varying local wind. The angle changes
+	// per site, never through multiplying world position by a local phase.
+	Patches grid=patches_at((q+.83*sweep+1.72*gust+vec2(.24,-.64))*.338);
+	vec4 form=ripple_patch(r,grid.a,lod,noise(grid.a*.314+7.)-.5)*grid.weight.x
+		+ripple_patch(r,grid.b,lod,noise(grid.b*.314+7.)-.5)*grid.weight.y
+		+ripple_patch(r,grid.c,lod,noise(grid.c*.314+7.)-.5)*grid.weight.z;
+	float wind=noise(r*.292+sweep*.87+195.);
+	float patch=noise(q*vec2(.834,1.13)+2.13*sweep+47.);
+	float scatter=noise(q*.144+vec2(117.,48.)+.67*gust);
+	float exposed=smoothstep(.26,.72,scatter*.66+wind*.34+.51*gust.y-.29*sweep.x);
+	float fan=smoothstep(.15,.72,patch*.72+wind*.31+.23*bend.x);
+	float scour=smoothstep(.02,.74,.56+.63*eddy.y-.34*eddy.x-.52*bend.y);
+	float mass=(.07+.95*exposed)*(.12+.93*fan)*(.18+.88*scour);
+	form.xy*=inversesqrt(1.+4.4*dot(form.xy,form.xy));
+	return form*mass;
 }
 
 // A soft sky shadow left by the displayed chassis and hubs. Evaluating at

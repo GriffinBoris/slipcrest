@@ -1,7 +1,10 @@
 extends RefCounted
 
 # World XZ in metres. A fine, shared, sparse layer sits on the periodic base.
+const ContactBed = preload("res://src/contact_bed.gd")
 const Parks = preload("res://src/parks.gd")
+const MX=preload("res://src/basin_mx.gd")
+const District = preload("res://src/district.gd")
 const N := 4096
 const STEP := 4.0
 const PERIOD := N * STEP
@@ -45,6 +48,12 @@ var in_flight: Array[Parcel] = []
 var tossed := 0.
 var shifted := 0.
 var clock := 0.
+var haul: RefCounted:
+	set(value):
+		if haul!=value:
+			haul=value
+			bed.clear()
+			profiles.clear()
 var wind_frame := Vector4.ZERO
 var air := Vector3.ZERO
 const DOWNWIND := Vector3(-.357, 0., .934)
@@ -96,6 +105,29 @@ var relief_map: ImageTexture
 static var flow_map := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8,
 	FileAccess.get_file_as_bytes("res://assets/sand/windfield.bin"))
 var flow_tex: ImageTexture
+static var drift_map := Image.create_from_data(512,512,false,Image.FORMAT_RGBA8,
+	FileAccess.get_file_as_bytes("res://assets/sand/drifts.bin"))
+static var drift_tex: ImageTexture
+
+static func drift_texture() -> ImageTexture:
+	if not drift_tex:
+		var image:=drift_map.duplicate() as Image
+		image.generate_mipmaps()
+		drift_tex=ImageTexture.create_from_image(image)
+	return drift_tex
+
+# A second, independent bed. The quarter-turn warp and integer axes differ
+# from the fast ripples, and close exactly on the full desert period.
+static func _shelf(u:float,v:float) -> Color:
+	var i:=floori(u)
+	var j:=floori(v)
+	var l:=i&511
+	var r:=(i+1)&511
+	var t:=j&511
+	var b:=(j+1)&511
+	return drift_map.get_pixel(l,t).lerp(drift_map.get_pixel(r,t),u-i).lerp(
+		drift_map.get_pixel(l,b).lerp(drift_map.get_pixel(r,b),u-i),v-j)
+
 
 
 # A packet carries the excavated volume of a portion of tread. The visible
@@ -109,6 +141,19 @@ class Parcel:
 	var age := 0.
 	var moisture := 0.
 	var bounced := false
+	# How much cross section is exposed per unit volume. A rounded dry
+	# fragment decelerates faster than a heavy plug of damp tread.
+	var fineness := -1.
+
+	func acceleration(wind:Vector3) -> Vector3:
+		# The shallow skim across an intact crust still carries the mixed
+		# fraction. Sort sizes only when a sidewall opens up a deep bed.
+		if fineness<0.:
+			var mix_v:=velocity-wind*.13
+			return Vector3.DOWN*9.81-mix_v*((.12-.049*moisture)*mix_v.length())
+		var relative := velocity - wind * (.064+.132*fineness)
+		var area := (.079+.082*fineness)*(1.-.41*moisture)
+		return Vector3.DOWN*9.81 - relative*(area*relative.length())
 
 
 # The wind visits one interleaved strip of a patch at a time, independent of
@@ -202,7 +247,7 @@ func _strip(record: WindPatch, patches: int):
 	# can soften a bank, but can never remove it in a single pass.
 	var gust := clampf(.28 + air.length() * .174, .36, 1.57)
 	var interval := maxf(4., patches * (128. / 120.))
-	var rate := minf(.295, (1. - exp(-interval / 72.)) * gust)
+	var rate := minf(.34, (1. - exp(-interval / 72.)) * gust * (1.+.28*smoothstep(4.,8.,air.length())))
 	var dz := 2 + floori(gust * 2.)
 	var dx := roundi(dz * air.x / maxf(.8, air.z))
 	var row := record.strip * 73
@@ -230,7 +275,7 @@ func _strip(record: WindPatch, patches: int):
 			if not peer:
 				continue
 			compact = packing[k]
-			dirty[k] = true
+			dirty[k] = ALL_EDGES
 			x &= 127
 			y &= 127
 		var other := peer.get_pixel(x, y).r
@@ -250,7 +295,7 @@ func _strip(record: WindPatch, patches: int):
 		add(b, flux, 0., false)
 		moved += absf(flux)
 	if moved > 0.:
-		dirty[key] = true
+		dirty[key] = ALL_EDGES
 		blown += moved * PITCH * PITCH
 
 
@@ -274,9 +319,9 @@ func _release(pos: Vector3, width: float, loose: float, stress: float, shear: fl
 	var slide := Slough.new()
 	slide.position = at + downhill.normalized() * (width * .5 + .05)
 	slide.direction = downhill.normalized()
-	slide.width = clampf(.17 + width, .26, .54)
+	slide.width = clampf(.17 + width + .14*strength*loose, .26, .66)
 	slide.strength = strength
-	slide.duration = .63 + strength * 1.96
+	slide.duration = .63 + strength * (1.96 + .79*smoothstep(.66,.95,loose))
 	slide.speed = .67 + strength * .89
 	slide.last = clock
 	slides.append(slide)
@@ -647,7 +692,17 @@ func light_texture() -> ImageTexture:
 func base(x: float, z: float) -> float:
 	var edge := maxf(maxf(x - Parks.X, absf(z)), 755. + (Parks.X - x - 866.) * (267. / 156.))
 	if edge >= 1022.:
-		return _dunes(x, z)
+		var h0 := _dunes(x,z)
+		if haul and absf(x-149.)<94. and absf(z+123.)<174.:
+			return MX.surface(Vector2(x,z),h0)
+		# Grade a smooth takeoff and a rounded backslope. Match the
+		# visible bed in surface.gdshaderinc, including the lateral taper.
+		if absf(x)<12. and z>30. and z<65.:
+			var rise := .55*smoothstep(30.,42.,z)*(1.-smoothstep(53.,65.,z))
+			return h0+rise*(1.-smoothstep(4.,12.,absf(x)))
+		if x>=-536. and x<=426. and z>=-326. and z<=810. and (x < -120. or x>249.):
+			return District.shape(Vector2(x,z),self,h0)
+		return h0
 	var h := park_floor(x, z)
 	if edge <= 755.:
 		return h
@@ -723,6 +778,20 @@ func offset(x: float, z: float) -> float:
 	var fz := z / PITCH
 	var i := floori(fx)
 	var j := floori(fz)
+	# Within a tile all four bilinear taps share the same image. Only
+	# borrow across boundaries on the last row or column.
+	var a := i & 127
+	var b := j & 127
+	if a<127 and b<127:
+		var key := Vector2i(i>>7,j>>7)
+		var surface_image: Image = tiles.get(key)
+		if not surface_image and archived.has(key):
+			surface_image = _cold_channel(key,0)
+		if not surface_image:
+			return 0.
+		return lerpf(
+			lerpf(surface_image.get_pixel(a,b).r,surface_image.get_pixel(a+1,b).r,fx-i),
+			lerpf(surface_image.get_pixel(a,b+1).r,surface_image.get_pixel(a+1,b+1).r,fx-i),fz-j)
 	return lerpf(
 		lerpf(pixel(i, j), pixel(i + 1, j), fx - i),
 		lerpf(pixel(i, j + 1), pixel(i + 1, j + 1), fx - i),
@@ -812,7 +881,7 @@ func _wind_bed(x: float, z: float, flow: Color) -> float:
 	var mz := wrapf(z, -8192., 8192.) if absf(z) > 8192. else z
 	var margin := maxf(absf(mx), absf(mz - 174.) - 420.)
 	if margin < 10.:
-		strength *= .30 + .70 * smoothstep(1.7, 6.7, margin)
+		strength *= .18 + .82 * smoothstep(2.6, 6.7, margin)
 		strength *= smoothstep(2.8, 8.5, maxf(absf(mx), absf(mz)))
 	elif absf(mx - 1130.) < 9. or absf(mx + 828.) < 9. or absf(mx + 1990.) < 9. or absf(mx + 5216.) < 9. or absf(mx - 44.) < 9.:
 		for i in range(1, 6):
@@ -830,7 +899,18 @@ func _wind_bed(x: float, z: float, flow: Color) -> float:
 	var low := _ridge(191.*(a - dz) + 147.*(b + dx) + 177., 219.*(b + dx) - 151.*(a - dz) + 359.)
 	var deposit := clampf(1. + .69 * flow.b - .47 * flow.a, .21, 1.36)
 	var bank := clampf(.64 + .59 * flow.a - .18 * flow.b, .14, 1.18)
-	return strength * .00125 * (high * deposit + low * bank)
+	var swell:=0.
+	if haul:
+		# Crosswind plus an independent, slower bend prevents the underlying
+		# drift from resurfacing intact at its nominal 68 metre period.
+		var u:=(a+2.45*dz+.32*flow.b)*.5
+		var v:=(b-2.45*dx+.32*flow.a)*.5
+		var shelf:=_shelf(211.*u-117.*v+37.,117.*u+211.*v+291.)
+		var pocket:=smoothstep(.075,.93,shelf.a+.23*flow.b-.18*flow.a)
+		deposit*=.16+.89*pocket
+		bank*=.31+.49*pocket+.19*clampf(.5+flow.r,0.,1.)
+		swell=(shelf.r*255.-128.)*(.87+.19*flow.b-.16*flow.a)
+	return strength*.00125*(high*deposit+low*bank+swell)
 
 
 # Hard salt is covered by a much thinner, firmer layer of loose sand.
@@ -852,9 +932,26 @@ func sheet(x: float, z: float) -> Vector2:
 	var curl := cos(2743. * u + 2292. * v + 1.47 * swell + 2.2 * flow.a)
 	var chop := sin(6113. * v - 1032. * u + 1.87 * curl + fold)
 	var height_m := (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness)
+	if haul:
+		height_m*=.45+.47*smoothstep(-.42,.55,flow.b-.68*flow.a)
 	if absf(x - 11469.) < 109.:
 		height_m *= 1. - .86 * playa(x, z)
-	return Vector2(height_m + _wind_bed(x, z, flow), softness)
+	var road := District.ground(x,z) if x< -140. or x>250. else 0.
+	var pad:=road
+	var press:=0.
+	var mx:=0.
+	var d:=8.
+	if haul:
+		d=8.*(1.-haul.track(x,z))
+		if absf(x-149.)<58. and absf(z+123.)<138.:
+			mx=MX.prepared(Vector2(x,z))
+			road=maxf(road,.52*mx)
+		road=maxf(road,.82*(1.-smoothstep(2.8,5.4,d)))
+		press=(1.-smoothstep(.08,.49,absf(d-1.12)))*.035
+	var top:=(height_m+_wind_bed(x,z,flow))*(1.-.94*road)-press
+	if pad>0. or d<5.4 or mx>0. or absf(x-11469.)<109.:
+		top+=ContactBed.lift(x,z,d,pad,mx,playa(x,z))
+	return Vector2(top,lerpf(softness,.08,road))
 
 
 func height(x: float, z: float) -> float:
@@ -903,7 +1000,8 @@ func drift(x: float, z: float) -> float:
 
 func _fresh(x: float, z: float) -> float:
 	var zone := drift(x, z)
-	return lerpf(sheet(x, z).y, .995 if zone > 0. else .08, .69 * absf(zone))
+	var value := lerpf(sheet(x, z).y, .995 if zone > 0. else .08, .69 * absf(zone))
+	return lerpf(value,.08,District.ground(x,z)) if x< -140. or x>250. else value
 
 
 # A thin dry sheet rests on denser wind-packed strata. A second, longer
@@ -1053,7 +1151,7 @@ func _make_room():
 		cold_bytes -= archived[oldest].size()
 		archived.erase(oldest)
 		legacy_cold.erase(oldest)
-		dirty[oldest] = true
+		dirty[oldest] = ALL_EDGES
 
 
 func _cold_channel(key: Vector2i, channel: int) -> Image:
@@ -1076,8 +1174,15 @@ func _unpack(key: Vector2i) -> Image:
 	return pair[0]
 
 
-func get_tile(key: Vector2i) -> Image:
-	dirty[key] = true
+# A neighbouring clipmap tile borrows the first row/column. Interior
+# edits need one upload, not four. Direct image access dirties all seams.
+const EDGE_X := 1
+const EDGE_Y := 2
+const ALL_EDGES := 7
+
+
+func get_tile(key: Vector2i, edges := ALL_EDGES) -> Image:
+	dirty[key] = edges | int(dirty.get(key,0))
 	edits += 1
 	var im: Image = tiles.get(key)
 	if im:
@@ -1135,9 +1240,16 @@ func add(key: Vector2i, amount: float, pressure := 0., enqueue := true):
 	if absf(amount) < .000000001:
 		return
 	var patch := Vector2i(key.x >> 7, key.y >> 7)
-	var tile := get_tile(patch)
 	var x := key.x & 127
 	var y := key.y & 127
+	var edges := (ALL_EDGES if y==0 else EDGE_X) if x==0 else (EDGE_Y if y==0 else 0)
+	var tile: Image
+	if not edges and dirty.has(patch):
+		tile = tiles.get(patch)
+	if tile:
+		edits += 1
+	else:
+		tile = get_tile(patch,edges)
 	var previous := tile.get_pixel(x, y).r
 	var value := previous + amount
 	tile.set_pixel(x, y, Color(value, 0, 0))
@@ -1269,9 +1381,7 @@ func fly():
 		if t >= .032:
 			var p := packet.pos
 			var v := packet.velocity
-			var relative := v - air * GRIT_WIND
-			var drag := relative * ((.12 - .049 * packet.moisture) * relative.length())
-			var dv := (Vector3.DOWN * 9.81 - drag) * t
+			var dv := packet.acceleration(air) * t
 			var q := p + (v + .5 * dv) * t
 			packet.age += t
 			var gap := q.y - height(q.x, q.z)
@@ -1301,6 +1411,7 @@ func fly():
 						packet.amount *= skip
 						landed -= packet.amount
 						packet.bounced = true
+						if packet.fineness>=0.:packet.fineness = lerpf(packet.fineness,1.,.55)
 						packet.pos = Vector3(hit.x, height(hit.x, hit.z) + .018, hit.z)
 						packet.velocity = tangent * .52 + n * minf(1.4, .25 + approach * .21)
 						packet.update = clock
@@ -1376,12 +1487,19 @@ func settle(dt: float, budget := 88):
 		var k := queue[cursor]
 		cursor += 1
 		avalanches.erase(k)
-		var offset0 := pixel(k.x, k.y)
+		# The whole 3x3 stencil usually lives on one resident patch.
+		# Look up cold layers through pixel() to preserve archive ordering.
+		var x := k.x & 127
+		var y := k.y & 127
+		var nearby: Image
+		if x>0 and y>0 and x<127 and y<127:
+			nearby = tiles.get(Vector2i(k.x>>7,k.y>>7))
+		var offset0 := nearby.get_pixel(x,y).r if nearby else pixel(k.x, k.y)
 		var h0 := rock(k)
 		var level := h0 + offset0
 		for dir: Vector2i in NEIGHBOURS:
 			var n: Vector2i = k + dir
-			var offset1 := pixel(n.x, n.y)
+			var offset1 := nearby.get_pixel(x+dir.x,y+dir.y).r if nearby else pixel(n.x, n.y)
 			# The underlying slope is stable. Reject pairs that cannot
 			# exceed the threshold before loading their base heights.
 			if absf(offset1 - offset0) < .012 + wake_limit:
@@ -1512,6 +1630,10 @@ func imprint(
 	# still depends on shear, and a dry loose bed yields more than crust.
 	var sweep := smoothstep(.05, 1.9, length)
 	var coverage := maxf(1., 1.89 * length / (length + patch))
+	# A soft pocket shears below the lugs and drags extra material to
+	# the downhill shoulder. Route the entire cut through the mass budget.
+	var powder := smoothstep(.68,.97,loose)*(1.-smoothstep(2.6,7.,length))
+	blade *= 1.+powder*(.13*slide+.19*loaded+.11*plunge)
 	var bite := (.16 + .24 * loose + .11 * slide + .12 * loaded)
 	blade *= lerpf(1. + .16 * auger * (1. - lip), (1. + bite) * coverage, sweep)
 	# Sample the uncut sheet under the patch once, then account for the
@@ -1628,7 +1750,7 @@ func imprint(
 		.5 + .22 * balance / (removed * rad) + .29 * tanh(lateral_slip * .36) * left.dot(across),
 		.09, .91
 	)
-	var shove := berm * minf(.52, .36 * caught + .16 * engaged) * transverse * slide
+	var shove := berm * minf(.69, .36 * caught + .16 * engaged+.22*powder*caught) * transverse * slide
 	if shove > .000001:
 		# Sand rolls around the ends of the buried sidewall. Give the bow
 		# a parabolic pressure profile across the loaded chord. Normalise
@@ -1689,6 +1811,15 @@ func imprint(
 			packet.spread = across * (.68 + .66 * loose + slide) + axis * length * .36
 		# Damp aggregates release in a tighter fan. Their lower drag per
 		# unit volume is applied in flight. Loose dry grains spread more.
+		# Shear along the outside of the tread creates a low sheet. The
+		# lug tips release the faster fraction on a steeper ballistic path.
+		# Reuse the sampled release so replay and remote cuts spend no RNG.
+		var split:=loaded*maxf(smoothstep(.075,.24,buried),smoothstep(.15,.64,rake))
+		if split>0.:
+			var heel := (1.-smoothstep(.08,.54,release))*loaded
+			packet.fineness = lerpf(.5,clampf(.28+.47*release+.24*loose-.28*damp,0.,1.),split)
+			kick.y *= 1.-heel*.43*split
+			kick += Vector3(left.x,0.,left.y)*side*(.23*heel+.16*rake)*split
 		packet.moisture = damp
 		kick *= 1. - .081 * damp
 		packet.spread *= 1. - .52 * damp

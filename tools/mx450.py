@@ -537,7 +537,54 @@ def spine():
     tube(a, b, 0.03, "Anodized", 20)
     for t in (0.1, 0.9):
         band(a, b, t, 0.032, 0.014, "wire")
-    finish("MxPower", ao=0.134)
+    # Replace the smooth radiator face with folded matrix fins. Hoses carry
+    # crimped collars and braided runs, all on the sprung chassis.
+    for s in SIDES:
+        a, b = V((s*.116,.602,.305)), V((s*.116,.865,.332))
+        for i in range(12):
+            d = X*(i-5.5)*.00785 + Z*.039
+            pipe([a.lerp(b,.054+j*.0144)+d+X*(.0024 if j%2 else -.0024) for j in range(63)],
+                 .00078, "wire", 5)
+        for y,z in [(.609,.305),(.866,.332)]:
+            bolt((s*.17,y,z), X*s,.0065)
+        a,b=V((s*.132,.575,.285)),V((s*.142,.561,.151))
+        for j in range(28):
+            band(a,b,(j+.5)/28,.01465,.0016,"rib")
+        for j in (.09,.88):
+            band(a,b,j,.0156,.0105,"Titanium")
+            bolt(a.lerp(b,j)+s*X*.014,s*X,.0039)
+        # Threaded service caps and plugged gallery along the cylinder.
+        a=V((s*.124,.626,.125))
+        b=a+X*s*.013
+        tube(a,b,.019,"wire",24)
+        band(a,b,.9,.017,.008,"Titanium")
+        bolt(b+X*s*.002,X*s,.009,"Anodized")
+        for j in range(4):
+            y=.521+j*.013
+            tube((s*.116,y,.014),(s*.116,y+.019,.139),.0014,"Cast",8)
+        hose([(s*.109,.639,.06),(s*.136,.607,.026),(s*.135,.571,.01),
+              (s*.145,.498,-.008),(s*.132,.475,-.08)],.0054,"wire",12)
+        for j in range(2):
+            bolt((s*.136,.602-.066*j,.023-.021*j),s*X,.004)
+        # Anodized end plugs and a castellated preload ring.
+        if s == 1:
+            a=V((.078,.672,-.206))
+            b=V((.078,.821,-.113))
+            for j in range(6):
+                band(a,b,.68+.024*j,.032,.0017,"Cast")
+            bolt(b,(b-a).normalized(),.012)
+    # Heat shield with four slotted stand-offs at the rear can.
+    for z in (-.556,-.797):
+        x,y,_ = muff(z)
+        for j in range(6):
+            q=tau*j/6
+            n=V((cos(q),sin(q),0))
+            p=V((x+.057*cos(q),y+.072*sin(q),z))
+            bolt(p,n,.0032)
+    for j in range(9):
+        z=-.81-j*.004
+        can([(z,.055),(z-.0014,.055)],"wire")
+    finish("MxPower", bevel=.00062, ao=0.158)
 
 
 def fender(stations, m):
@@ -731,7 +778,45 @@ def plastics():
     )
     for j in range(-3, 4):
         tube((j * 0.017, 0.452, -0.391), (j * 0.017, 0.714, -0.43), 0.0035, "rubber", 7)
-    finish("Bodywork", ao=0.083)
+    for s in SIDES:
+        # Two-piece seat cover with a real welt and cross-stitches.
+        edge=[V((s*w*.84,y+h*.741,z)) for z,y,w,h,_ in saddle]
+        for a,b in zip(edge,edge[1:]):
+            count=max(2,round((a-b).length/.011))
+            for i in range(count):
+                p=a.lerp(b,(i+.25)/count)
+                tube(p+X*s*.002+Y*.002,p+X*s*.003+Y*.002+Z*.005,.00086,"cowl",5)
+        # Dzus fasteners on quarter panels, with a recessed six-sided socket.
+        for z,y,x in [(-.399,.761,.175),(-.329,.87,.161)]:
+            bolt((s*x,y,z),s*X,.0078,"wire")
+    # A compact roll of trail tools on the rear fender. Rounded gussets,
+    # pinched webbing, zipper teeth and twin cambuckles share the existing
+    # seats and hardware materials, so there are no new texture maps.
+    section([(-1.026,1.134,.067,.015,0),(-1.019,1.136,.085,.027,0),
+             (-.999,1.142,.091,.038,0),(-.964,1.142,.094,.041,0),
+             (-.932,1.14,.09,.04,0),(-.886,1.137,.093,.043,0),
+             (-.838,1.135,.094,.043,0),(-.802,1.131,.089,.04,0),
+             (-.762,1.126,.089,.029,0),(-.747,1.126,.065,.021,0)],"Vinyl",.44)
+    for s in SIDES:
+        side=[(s*.088,1.133,-.757),(s*.092,1.137,-.831),
+              (s*.094,1.141,-.897),(s*.091,1.144,-.946),
+              (s*.094,1.147,-.987),(s*.082,1.144,-1.016),(0.,1.143,-1.027)]
+        pipe(side,.0034,"wire",9)
+        pipe([(x,y+.006,z) for x,y,z in side],.0017,"Anodized",8)
+        for i in range(24):
+            z=-.78-i*.009
+            tube((s*.092,1.132+(.78+z)*(-.065),z),(s*.096,1.132+(.78+z)*(-.065),z),.0014,"Cast",5)
+        for z,y in [(-.97,1.185),(-.808,1.176)]:
+            box((s*.079,y-.007,z),(.05,.008,.023),"rubber",rot(-s*.25,"Z"))
+            box((s*.097,y-.052,z),(.009,.083,.023),"rubber",rot(s*.06,"Z"))
+            bolt((s*.098,y-.095,z),Y,.005)
+        box((s*.036,1.183,-.89),(.014,.006,.063),"Carbon")
+    for z,y in [(-.97,1.185),(-.808,1.176)]:
+        box((0.,y,z),(.144,.006,.023),"rib")
+        box((.02,y+.006,z),(.038,.009,.03),"Cast")
+        box((.021,y+.01,z),(.031,.006,.023),"Guide")
+        tube((.032,y+.015,z-.015),(.032,y+.015,z+.015),.0038,"Spoke",9)
+    finish("Bodywork", ao=0.098)
 
 
 def bars():
@@ -930,6 +1015,16 @@ def suspension():
         for t in (0.092, 0.403):
             bolt(a.lerp(b, t) + X * s * 0.036, s * X, 0.009)
         bolt(a, Y, 0.014, "Anodized")
+        # Machining grooves, dust wipers and preload marks.
+        for i in range(15):
+            band(a,b,.445+i*.0048,.02965,.0011,"Titanium")
+        for i in range(5):
+            band(a,b,.733+i*.011,.0295,.003,"rib")
+        for j in (.062,.14,.366,.451):
+            band(a,b,j,.0305,.0036,"Magnesium")
+        for j in range(8):
+            u=V((cos(j*tau/8),0,sin(j*tau/8)))
+            bolt(a+u*.024+Y*.002,Y,.0031,"wire")
     finish("Clamp", ao=0.049)
     for s in SIDES:
         x = s * 0.104
@@ -1100,7 +1195,7 @@ def wheels():
         (0.431, 0.633),
         (0.385, 0.627),
     ]
-    ring_x(arc + [(-x, r) for x, r in reversed(arc[1:])], "Dirt", 88)
+    ring_x(arc + [(-x, r) for x, r in reversed(arc[1:])], "Dirt", 144)
     for s in SIDES:
         for r in (0.646, 0.779, 0.791, 0.803):
             x = 0.484 if r > 0.78 else 0.493 if r > 0.65 else 0.457
@@ -1115,6 +1210,13 @@ def wheels():
         for i in range(72):
             m = rot(tau * i / 72)
             tube(m @ V((s * 0.486, 0.801, -0.014)), m @ V((s * 0.444, 0.85, 0.025)), 0.006, "Dirt", 6)
+    for s in SIDES:
+        # Fine mould ribs on sidewalls, below the usable knobby tread.
+        for j in range(122):
+            m=rot(tau*j/122)
+            a=m @ V((s*.497,.739,-.014))
+            b=m @ V((s*.492,.774,.011))
+            tube(a,b,.0027,"Dirt",5)
     finish("MXcasing", ao=0.136)
     # Machined channel, stepped hub, spoke flanges, crossed wire spokes,
     # brass nipples and valve stem. The brake and sprocket are separate.

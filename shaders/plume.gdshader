@@ -36,7 +36,9 @@ void fragment(){
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
 	float path=clamp((VERTEX.z-view.z/view.w)/max(.01,rad)+chord,0.,2.*chord);
 	float density=smoothstep(0.,.88,thickness)*smoothstep(0.,.31,body);
-	float tau=path*density*seed.w*mix(1.16,.65,jet);
+	float tau=path*density*seed.w*mix(1.02,.49,jet);
+	// Keep thin gaps between grains on the edge of the moving sheet.
+	tau*=mix(1.,.44+smoothstep(-.24,.25,fine+.51*detail),jet);
 	if(packet>.5){
 		tau*=mix(.53,1.34,smoothstep(.265,.66,.5+noise));
 		tau*=.33+1.27*smoothstep(-.24,.18,turbulence(fold*22.+curl*.33));
@@ -62,11 +64,11 @@ void fragment(){
 	float towards=dot(shell,sun);
 	float cover=sqrt(max(0.,towards*towards+1.-dot(shell,shell)))-towards;
 	float transmission=exp(-max(0.,cover)*(.86+1.36*jet)*density);
-	vec3 fill=mix(vec3(.52,.283,.134),vec3(.355,.162,.065),jet);
-	vec3 tint=mix(vec3(.82,.497,.232),vec3(.687,.345,.136),jet);
+	vec3 fill=mix(vec3(.53,.34,.215),vec3(.392,.224,.107),jet);
+	vec3 tint=mix(vec3(.76,.54,.344),vec3(.61,.371,.177),jet);
 	if(packet>.5){
-		fill=vec3(.153,.067,.024);
-		tint=vec3(.39,.18,.074);
+		fill=vec3(.197,.112,.062);
+		tint=vec3(.441,.263,.144);
 		transmission*=1.-.63*(-1.-seed.y);
 	}
 	ALBEDO=mix(fill,tint,transmission)*clamp(.86+.84*noise,.42,1.29);
@@ -77,6 +79,6 @@ void light(){
 	// Forward scattering gives backlit fines a soft golden edge. Keep
 	// skylight in the umbra, including other lobes of this plume.
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),5.);
-	float scatter=.36+.75*through;
+	float scatter=.29+1.06*through;
 	DIFFUSE_LIGHT+=LIGHT_COLOR*(scatter/PI)*mix(ATTENUATION,sqrt(ATTENUATION),.45);
 }

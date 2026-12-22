@@ -4,7 +4,7 @@ extends RefCounted
 # same 13 vertices for individual coarse grains and angular pieces of crust.
 static var shard: ArrayMesh
 const OUTER := 45
-const INNER := 63
+const INNER := 95
 
 
 static func stone() -> ArrayMesh:
@@ -45,6 +45,7 @@ static func scatter(layer: int, bounds: AABB, material: ShaderMaterial) -> Multi
 		bed.set_instance_transform(i, Transform3D.IDENTITY)
 	area.multimesh = bed
 	material.shader = preload("res://shaders/gravel.gdshader")
+	preload("res://src/ground_material.gd").bind(material)
 	material.set_shader_parameter("outer", OUTER)
 	material.set_shader_parameter("inner", INNER)
 	area.material_override = material

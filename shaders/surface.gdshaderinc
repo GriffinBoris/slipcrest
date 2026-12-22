@@ -1,6 +1,7 @@
 #include "res://shaders/clouds.gdshaderinc"
 uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D flow_tex : repeat_enable, filter_linear;
+uniform sampler2D drift_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
@@ -46,7 +47,7 @@ vec3 geology(vec2 p){
 	}
 	return data;
 }
-float base(vec2 p){
+float undisturbed(vec2 p){
 	float weight=park_mix(p);
 	float local=0.;
 	if(weight>0.){
@@ -55,6 +56,33 @@ float base(vec2 p){
 	}
 	vec3 delta=weather_at(p);
 	return mix(textureLod(height_tex,(p+delta.xy+2.)/16384.,0.).r*511.9921875-128.+delta.z,local,weight);
+}
+float yard(vec2 p){
+	vec2 d=p-(p.x<0.?vec2(-214.,-238.):vec2(338.,370.));
+	return (p.x<0.?1.:.79)*(1.-smoothstep(p.x<0.?39.:36.,69.,length(d)));
+}
+#include "res://shaders/basin.gdshaderinc"
+float base(vec2 p){
+	float h=undisturbed(p);
+	if(haul_roads && abs(p.x-149.)<94. && abs(p.y+123.)<174.)return basin_height(p,h);
+	if(abs(p.x)<12. && p.y>30. && p.y<65.){
+		float rise=.55*smoothstep(30.,42.,p.y)*(1.-smoothstep(53.,65.,p.y));
+		return h+rise*(1.-smoothstep(4.,12.,abs(p.x)));
+	}
+	if(p.x<-536.||p.x>426.||p.y< -326.||p.y>810.||(p.x>=-120.&&p.x<=249.))return h;
+	vec2 site=p.x<0.?vec2(-214.,-238.):vec2(338.,370.);
+	float d=distance(site,p);
+	if(d<88.)return mix(undisturbed(site),h,smoothstep(43.,88.,d));
+	vec2 off=p-vec2(-484.,390.);
+	if(abs(off.x)<52. && off.y> -30. && off.y<420.){
+		float lane=(1.-smoothstep(11.,52.,abs(off.x)))*smoothstep(-30.,12.,off.y)*(1.-smoothstep(365.,420.,off.y));
+		float section=clamp(floor((off.y-18.)/57.),0.,5.);
+		float y=off.y-18.-section*57.;
+		float lip=smoothstep(0.,16.,y)*(1.-smoothstep(16.,27.,y));
+		float land=smoothstep(27.,38.,y)*(1.-smoothstep(38.,56.,y));
+		return mix(h,undisturbed(vec2(-484.,390.))+(lip+.67*land)*(2.9+.34*section),lane);
+	}
+	return h;
 }
 vec3 patch_uv(vec2 p){
 	float side=float(textureSize(cuts,0).x);
@@ -126,7 +154,7 @@ float relief_gain(vec2 p){
 	float pad=min(min(max(d0.x,d0.y),max(d1.x,d1.y)),
 	              min(max(d2.x,d2.y),min(max(d3.x,d3.y),max(d4.x,d4.y))));
 	pad=min(pad,max(abs(q.x),abs(q.y)));
-	return smoothstep(2.8,8.5,pad)*mix(.30,1.,smoothstep(1.7,6.7,edge))*(1.-park_mix(p))*(1.-playa(p));
+	return smoothstep(2.8,8.5,pad)*mix(.18,1.,smoothstep(2.6,6.7,edge))*(1.-park_mix(p))*(1.-playa(p));
 }
 // Same two world-wrapped noise bands as Sand.flow_at. RG bends the
 // wind, B accumulates mobile sand and A exposes the older banks.
@@ -151,12 +179,28 @@ vec4 relief_sample(vec2 p,float lod){
 	float bank=clamp(.64+.59*flow.a-.18*flow.b,.14,1.18);
 	vec4 hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod));
 	vec4 lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99));
-	float h=(deposit*(hi.r*255.-128.)+bank*(lo.r*255.-128.))*.00125;
+	float swell=0.;
+	vec2 slope=vec2(0.);
+	if(haul_roads){
+		// Keep the crosswind and slower warp in sync with Sand._wind_bed.
+		vec2 broad=(p+phase+vec2(d.y,-d.x)*2.45+5.12*flow.ba)/16384.;
+		vec2 uv=vec2(dot(broad,vec2(211.,-117.)),dot(broad,vec2(117.,211.)));
+		vec4 shelf=textureLod(drift_tex,uv+vec2(37.5,291.5)/512.,max(0.,lod-2.07));
+		float pocket=smoothstep(.075,.93,shelf.a+.23*flow.b-.18*flow.a);
+		deposit*=.16+.89*pocket;
+		bank*=.31+.49*pocket+.19*clamp(.5+flow.r,0.,1.);
+		float load=.87+.19*flow.b-.16*flow.a;
+		swell=(shelf.r*255.-128.)*load;
+		vec2 gradient=(shelf.gb*255.-128.)/396.;
+		slope=load*(vec2(211.,-117.)*gradient.x+vec2(117.,211.)*gradient.y)/241.27;
+	}
+	float h=(deposit*(hi.r*255.-128.)+bank*(lo.r*255.-128.)+swell)*.00125;
 	vec2 da=(hi.gb*255.-128.)/224.;
 	vec2 db=(lo.gb*255.-128.)/224.;
 	vec2 sx=vec2(479.,181.)*da.x+vec2(-181.,479.)*da.y;
 	vec2 sy=vec2(191.,147.)*db.x+vec2(-151.,219.)*db.y;
-	return vec4(h,(sx*deposit+bank*sy)/512.,deposit*hi.a+.33*bank*lo.a)*relief_gain(p);
+	slope+=(sx*deposit+bank*sy)/512.;
+	return vec4(h,slope,deposit*hi.a+.33*bank*lo.a)*relief_gain(p)*(1.-.94*yard(p));
 }
 float grounded_sheet(vec2 p,float span){
 	return relief_sample(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span));
@@ -170,7 +214,8 @@ vec2 sheet(vec2 p){
 	float swell=sin(1753.*t.y-732.*t.x+1.61*fold+.76*pocket+3.1*flow.b);
 	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell+2.2*flow.a);
 	float chop=sin(6113.*t.y-1032.*t.x+1.87*curl+fold);
-	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p)),softness);
+	float cover=haul_roads?.45+.47*smoothstep(-.42,.55,flow.b-.68*flow.a):1.;
+	return vec2(cover*(.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p))*(1.-.94*yard(p)),mix(softness,.08,yard(p)));
 }
 
 // Alternative to the fixed noon and dusk horizons when the direction

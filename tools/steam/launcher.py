@@ -75,8 +75,9 @@ def fetch(url, dest, size, seconds):
         "curl", "-q", "--fail", "--location", "--silent", "--show-error",
         "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5",
         "--connect-timeout", "6", "--max-time", str(seconds),
+        "--retry", "2", "--retry-delay", "1", "--retry-max-time", "7",
         "--max-filesize", str(size), "--output", str(dest), url,
-    ], check=True)
+    ], check=True, timeout=seconds + 8)
     if dest.stat().st_size > size:
         raise ValueError("Oversized download")
 
@@ -170,12 +171,17 @@ def worker(work, action, installed):
             check(work, installed)
         else:
             download(work, installed)
-    except subprocess.CalledProcessError as exc:
-        print("Slipcrest update process failed", exc.returncode, file=sys.stderr)
-        state(work, "offline" if action == "check" else "failed")
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        # Distinguish an unavailable feed from a broken game executable.
+        reason = "network" if exc.cmd[0] == "curl" else "probe"
+        print("Slipcrest update error", reason, exc, file=sys.stderr)
+        state(work, "offline" if action == "check" else "failed", reason=reason)
     except Exception as exc:
         print("Slipcrest update error", exc, file=sys.stderr)
-        state(work, "failed")
+        reason = "archive" if isinstance(exc, (ValueError, tarfile.TarError)) else "storage"
+        if str(exc) == "Self-test failed":
+            reason = "probe"
+        state(work, "failed", reason=reason)
 
 
 def artwork(build):

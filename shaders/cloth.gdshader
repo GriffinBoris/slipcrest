@@ -26,7 +26,16 @@ void fragment(){
 	float rib=sin(yarn.y*.31+.15*cos(yarn.x))*(1.-smoothstep(2.,7.,pixel));
 	float flow=sin(uv.x*127.+uv.y*55.+mineral*6.);
 	vec3 panel=printed ? print_color(uv,tint.rgb) : tint.rgb;
-	float tension=1.-.16*(1.-COLOR.r);
+	float tension=1.-.39*(1.-COLOR.r);
+	// Stretch-knit perforations and a different weave angle on each panel.
+	vec2 st=(pos.xy+vec2(.57,-.14)*pos.z)*vec2(324.,258.);
+	st.x+=.5*mod(floor(st.y),2.);
+	vec2 holes=fract(st)-.5;
+	float w=length(fwidth(pos))*210.;
+	float pore=(1.-smoothstep(.105,.272,length(holes)))*(1.-smoothstep(.34,1.15,w));
+	float fuzz=texture(wear,vec2(pos.x*.83+pos.z,pos.y*6.81)).g;
+	float fold=clamp((fuzz-.094)*12.,-.54,1.);
+	panel*=.93+.10*fold-.45*pore;
 	vec3 dye=panel*(.87+.106*grain+.22*weave+.06*rib+.037*flow);
 	NORMAL_MAP=vec3(.5,.5,1.);
 	if(printed){
@@ -39,12 +48,21 @@ void fragment(){
 	float grit=smoothstep(.133,.171,mineral*.6+fleck*.4);
 	float sides=.22+.31*abs(axis.x)+.39*max(0.,-axis.z);
 	float cuffs=smoothstep(.15,.37,-pos.y)*(trousers?1.:.14);
-	float dust=(.17+.83*grit)*(.037+buildup*(sides*(trousers?.81:.34)+.18*cuffs));
+	float dust=(.13+.87*grit)*((trousers?.11:.038)+buildup*(sides*(trousers?.81:.34)+.18*cuffs));
 	ALBEDO=mix(dye,vec3(.31,.168,.072)*(1.+.32*grain),dust)*COLOR.rgb*tension;
-	AO=.4+.6*COLOR.r;
+	AO=.155+.845*COLOR.r;
+	AO_LIGHT_AFFECT=.51;
+	// Preserve the base compression folds. Perturb the surface across the
+	// stretched knit instead of pumping contrast into the print.
+	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
+	vec3 u=cross(dy,NORMAL),v=cross(NORMAL,dx);
+	float det=dot(dx,u);
+	float h=grain*.000109+weave*.000052+fold*.00036-.00026*pore;
+	vec3 gradient=sign(det)*(dFdx(h)*u+dFdy(h)*v)/max(abs(det),1.e-8);
+	NORMAL=normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19)));
 	ROUGHNESS=clamp(.76+.055*grain-.07*weave,.54,.97);
-	RIM=.116;
+	RIM=.056;
 	RIM_TINT=.78;
-	SPECULAR=.21;
+	SPECULAR=.11;
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

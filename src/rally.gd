@@ -5,9 +5,13 @@ extends RefCounted
 # for friendly competition only and cannot grant credits or edit saves.
 const MAGIC := 0x314353fe
 const SIZE := 316
-const RATE := .32
-const TYPES := ["Hill climb", "Drag race", "Long jump", "King of the hill", "Tow rescue"]
-enum { CLIMB, DRAG, JUMP, CROWN, RESCUE }
+const CampCodec := preload('res://src/room_camp.gd').CODEC
+const RATE := .235
+const TYPES := ["Hill climb", "Drag race", "Long jump", "King of the hill", "Tow rescue", "Tag", "Infection", "Convoy", "Stunt jam", "Gate race", "Red Basin MX"]
+enum { CLIMB, DRAG, JUMP, CROWN, RESCUE, TAG, INFECTION, CONVOY, STUNT, COURSE, MOTO }
+var copper
+var circuit:=preload("res://src/basin_mx.gd").new()
+var extra := preload("res://src/room_play.gd").new()
 enum { FREE, OPEN, COUNT, LIVE, RESULTS }
 var kind := CLIMB
 var phase := FREE
@@ -57,13 +61,21 @@ func status(me: int) -> String:
 
 
 func hint(me: int) -> String:
+	if marking and kind==COURSE:
+		return "Use Place gate along your line. Pause to set the finish."
 	if marking:
 		return "Ride to the finish   /   Place it here, at least 100 ft from the start."
 	if not owner:
 		return ["Set start here, then ride to the summit.", "Set start here, then ride to the finish.",
 			"Land the longest clean jump in 60 seconds, anywhere.",
 			"Hold this hill for 60 seconds. Only uncontested time counts.",
-			"Mark start and destination. Tow a teammate across the finish."][kind]
+			"Mark start and destination. Tow a teammate across the finish.",
+			"Bump another rider to pass it on. Most time free wins.",
+			"The starter is infected. Touch to spread. Survive the longest.",
+			"Stay within 120 ft of the moving leader. Ride above 10 mph.",
+			"Land spins, ride wheelies and link slides for 60 seconds.",
+			"Mark a start. Place up to 16 gates as you ride, then mark a finish.",
+			"Race two laps through the banked circuit."][kind]
 	if phase == OPEN:
 		if me == owner:
 			return "Start a 4-second countdown when everyone is ready."
@@ -72,14 +84,15 @@ func hint(me: int) -> String:
 
 
 func race() -> bool:
-	return kind in [DRAG, CLIMB, RESCUE]
+	return kind in [DRAG, CLIMB, RESCUE, COURSE, MOTO]
 
 
 func duration() -> float:
 	return 150. if race() else 60.
 
 
-func clear():
+func clear(rematch := false):
+	extra.reset(rematch)
 	phase = FREE
 	owner = 0
 	playing = false
@@ -128,6 +141,9 @@ func place(g):
 			g.notify_user("Ride to the finish   /   Pause to set the gate")
 			return
 	goal = at
+	if kind==COURSE and (not extra.flags or extra.flags[-1].distance_to(at)<15.24):
+		g.notify_user("Place a gate, then ride 50 ft to the finish")
+		return
 	if race() and start.distance_to(goal) < 30.48:
 		g.notify_user("Place the finish at least 100 ft away")
 		return
@@ -135,7 +151,7 @@ func place(g):
 
 
 func open(g):
-	clear()
+	clear(kind==COURSE)
 	owner = g.session.room.you
 	serial = randi_range(1, 2147483647)
 	phase = OPEN
@@ -144,8 +160,10 @@ func open(g):
 
 func enroll(g):
 	var room = g.session.room
-	if race():
-		var unit := (goal - start).normalized()
+	if copper and kind in [TAG,MOTO]:
+		copper.position(self)
+	elif race():
+		var unit: Vector2 = ((extra.flags[0] if kind==COURSE and extra.flags else goal) - start).normalized()
 		var yaw := atan2(unit.x, unit.y)
 		var lane := Vector2(unit.y, -unit.x)
 		var seat: int = room.seats[room.you]
@@ -170,7 +188,7 @@ func enroll(g):
 func press(g, cmd: String):
 	if cmd != "ok":
 		if not owner and not marking:
-			kind = posmod(kind + (1 if cmd == "right" else -1), TYPES.size())
+			kind = posmod(kind + (1 if cmd == "right" else -1), MOTO)
 		return
 	var me: int = g.session.room.you
 	if not owner:
@@ -184,7 +202,7 @@ func press(g, cmd: String):
 		else:
 			g.resume()
 	elif phase == OPEN:
-		if kind == RESCUE and roster.size() < 2:
+		if kind in [RESCUE,TAG,INFECTION,CONVOY] and roster.size() < 2:
 			g.notify_user("Wait for a teammate to join")
 			return
 		phase = COUNT
@@ -203,7 +221,7 @@ func press(g, cmd: String):
 
 
 func held() -> bool:
-	return playing and race() and phase in [OPEN, COUNT]
+	return playing and (race() or (copper and kind==TAG)) and phase in [OPEN, COUNT]
 
 
 # One compact, repeated beacon under the relay's 40 Hz budget with the
@@ -227,7 +245,8 @@ func packet(g) -> PackedByteArray:
 	out.encode_float(37, goal.y)
 	out[41] = g.riders[0].livery
 	out[48] = clampi(roundi(trap_mph),0,255)
-	g.session.camp.extend(g.session,out)
+	extra.write(g,self,out)
+	if copper and out.size()==SIZE:copper.write(out,self)
 	return out
 
 
@@ -235,7 +254,9 @@ func receive(g, id: int, data: PackedByteArray):
 	var room = g.session.room
 	if not id or not room.seats.has(id) or id == room.you or data.size() != SIZE or data.decode_u32(0) != MAGIC:
 		return
-	if data[41] < 4:
+	if copper and (data[49]==CampCodec or not copper.read(id,data)):return
+	extra.rider_info(g,id,data)
+	if data[41] < 5:
 		liveries[id] = data[41]
 	var day := data.decode_float(4)
 	if id == room.seats.keys().min() and day >= 0. and day <= 720. and g.weather == 5:
@@ -255,6 +276,8 @@ func receive(g, id: int, data: PackedByteArray):
 		return
 	if not (time >= -4.1 and time <= 151. and result >= 0. and result < 4096.):
 		return
+	if type==MOTO and not copper:return
+	if copper and type not in copper.KINDS:return
 	if id == host:
 		# Concurrent invitations converge on the older seat. A live
 		# challenge cannot be displaced by another incoming invitation.
@@ -264,10 +287,14 @@ func receive(g, id: int, data: PackedByteArray):
 		var b := Vector2(data.decode_float(33), data.decode_float(37))
 		if not a.is_finite() or not b.is_finite() or not g.inside_area(a) or not g.inside_area(b):
 			return
-		if type in [DRAG, CLIMB, RESCUE] and a.distance_to(b) < 30.47:
+		if type in [DRAG, CLIMB, RESCUE, COURSE] and a.distance_to(b) < 30.47:
 			return
 		if owner != host or token != serial:
+			var flags := extra.course(g,data) if type==COURSE else PackedVector2Array()
+			if type==COURSE and flags.is_empty():
+				return
 			clear()
+			extra.flags = flags
 			owner = host
 			serial = token
 			kind = type
@@ -277,6 +304,9 @@ func receive(g, id: int, data: PackedByteArray):
 				g.notify_user("%s   /   Join from the ride menu" % TYPES[kind])
 		if type != kind or state < phase or a != start or b != goal:
 			return
+		if type in [TAG,INFECTION]:
+			extra.tags(room,data)
+			if copper and type==TAG:copper.scoreboard(self,data)
 		sync_age = 0.
 		if phase != state and (state == COUNT or phase < COUNT or state == RESULTS):
 			elapsed = time
@@ -287,7 +317,8 @@ func receive(g, id: int, data: PackedByteArray):
 		return
 	if data[16]:
 		seen[id] = 0.
-		roster[id] = result
+		if not (copper and type==TAG and roster.has(id)):
+			roster[id] = result
 		trap[id] = data[48]
 	else:
 		roster.erase(id)
@@ -329,7 +360,11 @@ func step(g, dt: float):
 	if elapsed < 0.:
 		return
 	phase = LIVE
-	if playing:
+	if kind in [TAG,INFECTION]:
+		extra.contacts(g,self,dt)
+	if copper and kind==TAG:
+		copper.score_tag(self,dt)
+	elif playing:
 		_score(g, dt)
 		roster[me] = score
 		trap[me] = roundi(trap_mph)
@@ -342,10 +377,17 @@ func step(g, dt: float):
 
 
 func _score(g, dt: float):
+	if extra.score(g,self,dt):
+		return
 	var m = g.riders[0]
 	var at := Vector2(m.p.x, m.p.z)
 	if m.disabled > 0.:
 		flight = false
+		return
+	if kind==MOTO:
+		if not circuit.done:
+			circuit.advance(at,dt,m.disabled<=0.)
+			if circuit.done:score=circuit.elapsed
 		return
 	if kind == JUMP:
 		if not flight and not m.grounded:
@@ -371,11 +413,11 @@ func _score(g, dt: float):
 		return
 	if score > 0.:
 		return
-	var nose := (goal - start).normalized()
+	var nose: Vector2 = (goal - (extra.flags[-1] if kind==COURSE and extra.flags else start)).normalized()
 	var dist := at - goal
 	var before := crossed
 	crossed = dist.dot(nose) >= 0.
-	if before or not crossed or absf(dist.cross(nose)) > 37.:
+	if before or not crossed or absf(dist.cross(nose)) > (13. if kind==COURSE else 37.):
 		return
 	if kind == RESCUE and (not g.tow.attached or not roster.has(g.session.partner)):
 		return
@@ -395,6 +437,8 @@ func standings() -> Array:
 
 
 func label(value: float) -> String:
+	if kind==STUNT:
+		return "%d PTS" % roundi(value)
 	if kind == JUMP:
 		return "%d FT" % roundi(value / .3048)
 	return "—" if race() and value <= 0. else "%.2f S" % value
@@ -426,7 +470,10 @@ func draw(ui, size: Vector2, menu := false):
 	for i in count:
 		var id: int = ids[i]
 		var hue: Color = ui.CYAN if id == room.you else ui.PAPER
-		ui.txt(Vector2(x+17., y+62.+30.*i), "%02d     P%d" % [i+1, int(room.seats.get(id,0))+1], 20, hue)
+		var who := extra.name_for(room,id) if id!=room.you else "You"
+		if kind==DRAG:
+			who = "P%d" % (room.seats.get(id,0)+1)
+		ui.txt(Vector2(x+17., y+62.+30.*i), "%02d   %s" % [i+1,who], 18, hue)
 		if kind == DRAG and roster[id] > 0.:
 			ui.txt(Vector2(x+103.,y+62.+30.*i),"%d MPH" % trap.get(id,0),16,ui.DIM)
 		ui.txt(Vector2(x+278., y+62.+30.*i), label(roster[id]), 20, hue, ui.body, 2)
@@ -438,10 +485,13 @@ func draw(ui, size: Vector2, menu := false):
 	if playing and phase in [COUNT, LIVE] and elapsed <= .75:
 		ui.txt(Vector2(size.x*.5, 252.), str(ceili(-elapsed)) if elapsed < 0. else "GO", 108, ui.YELLOW, ui.DISPLAY, 1, 6)
 		return
-	if not playing or kind == JUMP or phase == RESULTS or (race() and score > 0.):
+	if playing and phase==LIVE and kind>=TAG:
+		ui.txt(Vector2(size.x*.5,151.),extra.cue(g,self),25,ui.YELLOW,ui.DISPLAY,1,4)
+	if not playing or kind in [JUMP,TAG,INFECTION,CONVOY,STUNT] or phase == RESULTS or (race() and score > 0.):
 		return
 	var camera: Camera3D = g.cameras[0]
-	var target := Vector3(goal.x, g.sand.height(goal.x,goal.y)+3., goal.y)
+	var point := extra.target(self)
+	var target := Vector3(point.x, g.sand.height(point.x,point.y)+3., point.y)
 	var delta := target - camera.position
 	var pos := Vector2(85. if delta.dot(camera.basis.x)<0. else size.x-85.,size.y*.49)
 	if not camera.is_position_behind(target):
@@ -449,7 +499,7 @@ func draw(ui, size: Vector2, menu := false):
 		pos = pos.clamp(Vector2(92.,130.),size-Vector2(92.,212.))
 	if pos.x >= x-69. and pos.y < y+141.+30.*count:
 		pos.y = y+141.+30.*count
-	var range_ft := roundi(Vector2(g.riders[0].p.x,g.riders[0].p.z).distance_to(goal)/.3048)
+	var range_ft := roundi(Vector2(g.riders[0].p.x,g.riders[0].p.z).distance_to(point)/.3048)
 	ui.txt(pos, "◆", 32, ui.YELLOW, ui.body, 1, 4)
 	var distance := "%d FT" % range_ft
 	if kind == CLIMB:

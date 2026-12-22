@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Pass GAME_RELAY and optionally RELAY_PYTHON for the existing GriffLab relay.
+# Each test gets its own loopback server and per-IP connection quota.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/aeolian
+: "${GAME_RELAY:?set GAME_RELAY to the path to game_relay/server.py}"
+run_case() (
+    local name="$1" log="build/aeolian/$1.log" server="build/aeolian/$1-server.log"
+    "${RELAY_PYTHON:-python3}" -B "$GAME_RELAY" --bind 127.0.0.1 --port 18765 >"$server" 2>&1 &
+    local pid=$!
+    trap 'kill -TERM "$pid" 2>/dev/null || true;wait "$pid" || true' EXIT
+    for ((i=0;i<50;i++));do
+        if grep -q 'listening on 127.0.0.1:18765' "$server";then break;fi
+        sleep .1
+    done
+    grep -q 'listening on 127.0.0.1:18765' "$server" || { tail "$server";exit 1; }
+    local args=(--headless --max-fps 120)
+    if [[ "$name" == copper_menu ]];then args=(--audio-driver Dummy --disable-vsync --quit-after 1600);fi
+    tools/godot "${args[@]}" -s "tests/$name.gd" >"$log" 2>&1 || { tail -15 "$log";exit 1; }
+    tail -3 "$log"
+    if grep -E 'ERROR:|FAIL |WARNING:' "$log";then exit 1;fi
+    if [[ "$name" == copper_* ]];then grep -qE '^COPPER (MENU|ONLINE) [1-9][0-9]* checks, 0 failures' "$log";fi
+)
+if (($#==0));then set -- copper_crowd room_ride room_camp copper_online copper_menu;fi
+for test in "$@";do run_case "$test";done

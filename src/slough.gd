@@ -57,10 +57,10 @@ func _ready():
 	_batch(core, cloud, MAX_PARCELS, true)
 	add_child(Spray.shadow_cloud(core))
 	var clump := SphereMesh.new()
-	clump.radius = .007
-	clump.height = .011
-	clump.radial_segments = 5
-	clump.rings = 1
+	clump.radius = .0046
+	clump.height = .0071
+	clump.radial_segments = 8
+	clump.rings = 3
 	var pigment := StandardMaterial3D.new()
 	pigment.vertex_color_use_as_albedo = true
 	pigment.roughness = .91
@@ -134,21 +134,21 @@ func _parcels(sand: Sand):
 		if volume < .000002:
 			continue
 		var dt := clampf(sand.clock - packet.update, 0., .03334)
-		var w := packet.velocity - sand.air * Sand.GRIT_WIND
-		var drag := w * ((.12 - .049 * packet.moisture) * w.length())
-		var dv := (Vector3.DOWN * 9.81 - drag) * dt
+		var dv := packet.acceleration(sand.air) * dt
 		var at := packet.pos + (packet.velocity + .5 * dv) * dt
 		var velocity := packet.velocity + dv
 		var age := packet.age + dt
 		# Air drag and the lateral spread at launch diffuse the packet.
 		# Optical depth scales with volume per projected area.
 		var dry := 1. - packet.moisture
-		var width := .108 + .93 * packet.spread.length() * Sand.PITCH
-		width += age * (.21 + .46 * dry)
+		var width := .076 + .89 * packet.spread.length() * Sand.PITCH
+		width += age * (.138 + .34 * dry + .16 * (packet.fineness if packet.fineness>=0. else .5))
 		if packet.bounced:
 			width *= .61
 		var span := width + .029 * velocity.length()
-		var opacity := minf(2.2, 630. * volume / (span * width))
+		# Stretched dry tufts break up as they climb out of the slipstream.
+		var fade := 1.-.69*dry*smoothstep(.19,.67,age)
+		var opacity := minf(1.48, 409. * volume / (span * width))*fade
 		if opacity < .013:
 			continue
 		# The sign of y marks a dense parcel, as opposed to entrained dust.
@@ -164,7 +164,7 @@ func _parcels(sand: Sand):
 			scale_r *= 1. - smoothstep(.42 * life, life, age)
 			var wobble := sin(phase * TAU + age * 18.)
 			var dims := Vector3(1. + .24 * wobble, .93, 1. - .24 * wobble) * scale_r
-			var tint := Color("e9ae71").lerp(Color("895732"), .29 * phase + .67 * packet.moisture)
+			var tint := Color("b48555").lerp(Color("613c21"), .29 * phase + .67 * packet.moisture)
 			grit_frame.add(at, dims, tint)
 		if core_frame.centers.size() == MAX_PARCELS:
 			break

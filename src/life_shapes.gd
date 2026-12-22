@@ -14,6 +14,7 @@ func build() -> Dictionary:
 	paint.roughness = .81
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	rock.shader = preload("res://shaders/mesa.gdshader")
+	preload("res://src/ground_material.gd").bind(rock)
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	lights.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_arch()

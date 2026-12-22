@@ -5,9 +5,13 @@ extends RefCounted
 const Trails = preload("res://src/trails.gd")
 const Sand = preload("res://src/sand.gd")
 const Link = preload("res://src/friend_link.gd")
-const OFFSET := 50
 const SIZE := 450
-const GRID := 20
+const CHUNK := 394
+const LIMIT := 8
+const CODEC := 0xD2
+var outgoing := {}
+var assembling := {}
+var sweep := 0
 var profile := ""
 var reopen := false
 var saved := {}
@@ -57,60 +61,102 @@ func restore(ground) -> bool:
 	anchor = store.marks[0][0]
 	heading = store.marks[0][1]
 	for key in ground.tiles:
-		saved[key] = true
+		saved[key] = [ground.encoded_patch(key),ground.patch_bytes(key)]
 	for key in ground.archived:
-		saved[key] = true
+		saved[key] = [ground.archived[key],ground.patch_bytes(key)]
 	return true
 
 
-# The relay never retains a non-vehicle frame up to 460 bytes. Use spare
-# space on the existing challenge beacon. A rider in range receives a
-# low-pass version of a saved patch once. Live tire sweeps take priority.
+# Use the existing short, unretained room beacon. Quantize signed height
+# with a square-root curve for fine tracks and keep tire compaction. Sparse
+# patches often fit at 128x128. Bound the cost of dense, churned ground.
+static func encode(layers: Array) -> Array:
+	for side: int in [128,64,32,24]:
+		var heights: Image = layers[0]
+		var density: Image = layers[1]
+		if side != Sand.TILE:
+			heights = heights.duplicate()
+			density = density.duplicate()
+			heights.resize(side,side,Image.INTERPOLATE_BILINEAR)
+			density.resize(side,side,Image.INTERPOLATE_BILINEAR)
+		var cells := side*side
+		var raw := PackedByteArray()
+		raw.resize(cells*2)
+		var high := heights.get_data()
+		var pack := density.get_data()
+		for i in cells:
+			var h := high.decode_float(4*i)
+			raw.encode_s8(i,roundi(signf(h)*sqrt(minf(1.,absf(h)/2.8))*127.))
+			raw[cells+i] = pack[i] & 0xf0
+		var data := raw.compress(FileAccess.COMPRESSION_ZSTD)
+		if data.size() <= CHUNK*LIMIT:
+			return [side,data]
+	return []
+
+
+func forget(id: int):
+	outgoing.erase(id)
+	delivered.erase(id)
+
+
 func extend(session, out: PackedByteArray):
 	if not reopen or not saved or not session.peers:
 		return
 	var peers: Array = session.peers.keys()
 	var id: int = peers[index % peers.size()]
 	index += 1
-	var at: Vector3 = session.peers[id].model.p
-	var center := Vector2i(floori(at.x/Sand.SPAN),floori(at.z/Sand.SPAN))
 	if not delivered.has(id):
 		delivered[id] = {}
+		outgoing.erase(id)
 	var sent: Dictionary = delivered[id]
-	var best := 101
-	var key := center
-	for z in range(-10,11):
-		for x in range(-10,11):
-			var dist := x*x+z*z
-			if dist >= best:
-				continue
-			var candidate := center + Vector2i(x,z)
-			if saved.has(candidate) and not sent.has(candidate):
-				key = candidate
-				best = dist
-	if best == 101:
-		return
-	sent[key] = true
-	var layers: Array = session.ground.read_patch(key)
-	if layers.is_empty():
-		return
-	var reduced: Image = layers[0].duplicate()
-	reduced.generate_mipmaps()
-	reduced.resize(GRID,GRID,Image.INTERPOLATE_TRILINEAR)
+	if not outgoing.has(id):
+		var at: Vector3 = session.peers[id].model.p
+		var center := Vector2i(floori(at.x/Sand.SPAN),floori(at.z/Sand.SPAN))
+		var best := 101
+		var key := center
+		for z in range(-10,11):
+			for x in range(-10,11):
+				var dist := x*x+z*z
+				if dist >= best:
+					continue
+				var candidate := center + Vector2i(x,z)
+				if saved.has(candidate) and not sent.has(candidate):
+					key = candidate
+					best = dist
+		if best == 101:
+			return
+		var source: Array = saved[key]
+		var layers: Array = Sand.images(source[0].decompress(source[1],FileAccess.COMPRESSION_ZSTD))
+		sent[key] = true
+		if layers.is_empty():
+			return
+		var encoded := encode(layers)
+		if encoded.is_empty():
+			return
+		sweep = (sweep+1) & 255
+		outgoing[id] = [key,encoded[0],encoded[1],0,sweep]
+	var tx: Array = outgoing[id]
+	var data: PackedByteArray = tx[2]
+	var n: int = tx[3]
 	out.resize(SIZE)
 	out.encode_u16(42,id)
-	out.encode_s16(44,key.x)
-	out.encode_s16(46,key.y)
-	for y in GRID:
-		for x in GRID:
-			var h := reduced.get_pixel(x,y).r
-			var code := signf(h)*sqrt(minf(1.,absf(h)/1.8))
-			out.encode_s8(OFFSET+y*GRID+x,roundi(code*127.))
+	out.encode_s16(44,tx[0].x)
+	out.encode_s16(46,tx[0].y)
+	out[49] = CODEC
+	out[50] = tx[1]
+	out[51] = n
+	out.encode_u16(52,data.size())
+	out[54] = tx[4]
+	for j in mini(CHUNK,data.size()-n*CHUNK):
+		out[56+j] = data[n*CHUNK+j]
+	tx[3] += 1
+	if tx[3]*CHUNK >= data.size():
+		outgoing.erase(id)
 
 
 func receive(g, id: int, packet: PackedByteArray):
 	var room = g.session.room
-	if packet.size()!=SIZE or id!=1 or room.listed or packet.decode_u16(42)!=room.you:
+	if packet.size()!=SIZE or id!=1 or room.listed or packet.decode_u16(42)!=room.you or packet[49]!=CODEC:
 		return
 	var key := Vector2i(packet.decode_s16(44),packet.decode_s16(46))
 	var terrain = g.sand
@@ -120,11 +166,34 @@ func receive(g, id: int, packet: PackedByteArray):
 		return
 	if terrain.tiles.has(key) or terrain.archived.has(key) or saved.has(key):
 		return
-	var patch := Image.create(GRID,GRID,false,Image.FORMAT_RF)
-	for y in GRID:
-		for x in GRID:
-			var q := clampf(packet.decode_s8(OFFSET+y*GRID+x)/127.,-1.,1.)
-			patch.set_pixel(x,y,Color(q*absf(q)*1.8,0.,0.))
-	patch.resize(Sand.TILE,Sand.TILE,Image.INTERPOLATE_BILINEAR)
+	var side := packet[50]
+	var n := packet[51]
+	var count := packet.decode_u16(52)
+	if side not in [128,64,32,24] or count<1 or count>CHUNK*LIMIT or n*CHUNK>=count:
+		return
+	if n==0:
+		assembling = {"key":key,"seq":packet[54],"side":side,"length":count,"bytes":PackedByteArray()}
+	if not assembling or assembling.key!=key or assembling.seq!=packet[54] or assembling.side!=side or assembling.length!=count:
+		return
+	var bytes: PackedByteArray = assembling.bytes
+	if bytes.size()!=n*CHUNK:
+		return
+	bytes.append_array(packet.slice(56,56+mini(CHUNK,count-bytes.size())))
+	if bytes.size()!=count:
+		return
+	assembling.clear()
+	var cells := side*side
+	var raw := bytes.decompress(cells*2,FileAccess.COMPRESSION_ZSTD)
+	if raw.size()!=cells*2:
+		return
+	var patch := Image.create(side,side,false,Image.FORMAT_RF)
+	var density := Image.create_from_data(side,side,false,Image.FORMAT_R8,raw.slice(cells))
+	for i in cells:
+		var q := clampf(raw.decode_s8(i)/127.,-1.,1.)
+		patch.set_pixel(i%side,i/side,Color(q*absf(q)*2.8,0.,0.))
+	if side < Sand.TILE:
+		patch.resize(Sand.TILE,Sand.TILE,Image.INTERPOLATE_BILINEAR)
+		density.resize(Sand.TILE,Sand.TILE,Image.INTERPOLATE_BILINEAR)
 	terrain.get_tile(key).copy_from(patch)
+	terrain.packing[key].copy_from(density)
 	saved[key] = true

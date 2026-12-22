@@ -133,6 +133,7 @@ var outposts: Node3D
 var life
 var landscape := preload("res://src/desert_map.gd").new()
 var cameras := []
+var rear_view := preload("res://src/rear_view.gd").new()
 var look_inputs := []
 var plumes := []
 var motors := []
@@ -161,6 +162,8 @@ var status_time := 0.
 var store_path := "user://riders.cfg"
 var demo := false
 var closing := false
+var atlas := preload("res://src/atlas.gd").new()
+var prefs := preload("res://src/preferences.gd").new()
 var config := ConfigFile.new()
 
 
@@ -219,6 +222,7 @@ func _ready():
 		for k in [1, 2]:
 			rescue_times[k] = config.get_value("stats", "rescue%d" % k, 0.)
 	pit.load_book(config)
+	atlas.load_data(config)
 	if world_seed:
 		sand.reseed(world_seed)
 	restore_tracks()
@@ -237,12 +241,13 @@ func _ready():
 	rescue.visible = false
 	desert.quality(high)
 	EngineSound.buses()
+	if not demo:
+		prefs.read(config)
 	if DisplayServer.get_name() != "headless":
 		slough = Slough.new()
 		desert.add_child(slough)
 		for i in 2:
 			var view := SubViewport.new()
-			view.msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
 			view.world_3d = get_viewport().world_3d
 			view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			add_child(view)
@@ -275,6 +280,8 @@ func _ready():
 func save_stats() -> bool:
 	if demo:
 		return true
+	prefs.store(config)
+	atlas.save(config)
 	pit.save_book(config)
 	if session.playing:
 		# Only the local journal changes during an online ride. All garage
@@ -347,6 +354,7 @@ func switch_world(world: Sand):
 
 
 func resize():
+	prefs.apply_scale(self)
 	var full := get_viewport().get_visible_rect().size
 	if mode == Mode.REPLAY and replay.live and not views.is_empty():
 		panels[0].size = full
@@ -363,7 +371,6 @@ func resize():
 		views[i].render_target_update_mode = (
 			SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 		)
-		views[i].msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
 		var scale_factor := (
 			minf(1.35 if high else 1., get_window().size.x / full.x) * (1. if high else .74)
 		)
@@ -376,6 +383,9 @@ func resize():
 
 
 func clear():
+	prefs.open = false
+	rear_view.reset()
+	atlas.clear()
 	for row in pit.book:
 		row.drifting = 0.
 	hud_owner = Keys.NONE
@@ -498,6 +508,7 @@ func swap_vehicle(i: int):
 
 
 func garage():
+	prefs.open = false
 	clear()
 	session.close(self)
 	if session is GroupRide:
@@ -637,6 +648,7 @@ func orbit_menu():
 
 func launch(driver := 0):
 	clear()
+	atlas.generate(world_seed)
 	if joining_rescue:
 		joining_rescue = false
 		return_layout = layout
@@ -683,6 +695,8 @@ func launch(driver := 0):
 			var across := (1 if not i else -1) * 1.86 if active == 2 else 0.
 			create_player(i, start_at(site) + Vector2(across, 0.), 0.)
 	desert.conditions(weather, 0., riders)
+	if outposts:
+		outposts.salvage(self)
 	status_time = 0.
 	hunt.begin(self)
 	update_scene(1. / 60.)
@@ -705,6 +719,8 @@ func recover(i: int, start := false):
 		riders[i].spawn(session.origin + Vector2(2.2 if session.link.hosting else -2.2, 0))
 	elif start and markers:
 		riders[i].spawn(markers[i][0], markers[i][1])
+	elif start and atlas.drop!=null:
+		riders[i].spawn(atlas.drop + Vector2(4*i,0.))
 	elif start:
 		riders[i].spawn(
 			start_at(site) + Vector2((1 if not i else -1) * 1.86 if active == 2 else 0., 0)
@@ -755,6 +771,10 @@ func stop_rumble():
 
 
 func pause_ride():
+	if session is GroupRide and session.watching:
+		session.watching = 0
+		if cameras:
+			cameras[0].initialized = false
 	hud_owner = Keys.NONE
 	if mode == Mode.REPLAY:
 		replay.close(self)
@@ -776,7 +796,10 @@ func pause_ride():
 func resume():
 	if controls.reconnect >= 0:
 		return
+	prefs.open = false
+	atlas.open = false
 	mode = Mode.RIDE
+	prefs.apply_scale(self)
 	hunt.freeze(false)
 	if life:
 		life.wings.stream_paused = false
@@ -787,77 +810,17 @@ func resume():
 
 
 func rows() -> Array:
-	if mode == Mode.SHOP:
-		if pit.lab:
-			return pit.LABELS + ["Back to workshop"]
-		if pit.log_open:
-			return ["Back to workshop"]
-		var list := ["Rider"] if layout else []
-		return (
-			list + ["Vehicle"] + PARTS + TRIM + ["Build slot", "Performance lab", "Rider log", "Walk around", "Badges", "Restore stock", "Done"]
-		)
-	if mode == Mode.PAUSE:
-		var service := ["Service vehicle"] if riders.any(func(m): return m.wear) else []
-		if session.playing:
-			if session is GroupRide and session.room.you == 1 and not session.room.listed:
-				service.append("Save camp")
-			return ["Resume"] + (["Teleport to rider", session.rally.action(session.room.you), "Sandworms"] if session is GroupRide else []) + service + ["Swap vehicle", "Restart line", "Leave ride", "Air steering", "Graphics", "Shake", "Vibration", "Audio", "Controls", "Quit"]
-		var list := ["Resume"]
-		if not training and event.kind == Events.FREE:
-			list += ["Swap P1", "Swap P2"] if active == 2 else ["Swap vehicle"]
-		list += ["Restart line", "Garage"] + service
-		if active == 2:
-			list.append("Split")
-		if training:
-			list[1] = "Retry rescue"
-			list.append("Swap roles")
-		elif event.kind == Events.BUILD:
-			list[1] = "Reset course"
-			list.append("Save and race")
-		elif event.timed():
-			list[1] = "Retry event"
-			if event.is_race() and active == 1:
-				list.append("Ghost")
-		else:
-			list.append("Mark start")
-			if event.kind == Events.FREE:
-				list += ["Map size", "Sandworms"]
-		return (
-			list
-			+ [
-				"Replay / Photo",
-				"Weather",
-				"Air steering",
-				"Graphics",
-				"Shake",
-				"Vibration",
-				"Audio",
-				"Controls",
-				"Quit"
-			]
-		)
-	var list := ["Ride", "Screen", "Ride with friend", "Tow rescue", "Rider 1"]
-	if layout:
-		list.append("Rider 2")
-	return (
-		list
-		+ [
-			"Workshop",
-			"Activity",
-			"Drop zone",
-			"Weather",
-			"Dune seed",
-			"Sandworms",
-			"Controls"
-		]
-		+ (["Updates"] if updates.enabled() else [])
-		+ ["Quit"]
-	)
+	return preload("res://src/ride_menu.gd").rows(self)
 
 
 func value(label: String) -> String:
+	if prefs.open:
+		var idx := prefs.LABELS.find(label)
+		return prefs.LEVELS[idx][prefs.values[idx]] if idx>=0 and idx<prefs.values.size() else ""
 	if session is GroupRide and label == session.rally.action(session.room.you):
 		return session.rally.status(session.room.you)
+	if label=="Winch":
+		return "Reeling" if tow.winding else "Off"
 	if label == "Build slot" or label in pit.LABELS:
 		return pit.value(self,label)
 	if label in TRIM:
@@ -1018,11 +981,18 @@ func press(id: int, cmd: String):
 		var idx := controls.slots.find(id)
 		if cmd == "pause":
 			pause_ride()
+		elif session is GroupRide and session.watching:
+			return
 		elif cmd == "hud":
 			hud = not hud
 		elif idx >= 0 and idx < active:
 			if session is GroupRide and session.playing and cmd in ["gate","undo"]:
-				if session.rally.marking and cmd == "gate":
+				if session.rally.marking and session.rally.kind==session.rally.COURSE and cmd=="gate":
+					session.rally.extra.mark(self,session.rally)
+				elif session.rally.marking and cmd=="undo" and session.rally.extra.flags:
+					session.rally.extra.flags.resize(session.rally.extra.flags.size()-1)
+					notify_user("Last gate removed")
+				elif session.rally.marking and cmd == "gate":
 					session.rally.place(self)
 				elif session.rally.marking:
 					session.rally.clear()
@@ -1040,7 +1010,7 @@ func press(id: int, cmd: String):
 				elif cmd == "undo" or cmd == "back":
 					notify_user(event.undo())
 			if cmd == "tow" and not event.timed():
-				var msg := tow.toggle(riders, idx)
+				var msg := tow.toggle([riders[0],atlas.stranded] if atlas.stranded else riders, idx)
 				if not training or not tow.attached:
 					notify_user(msg)
 				else:
@@ -1072,8 +1042,18 @@ func press(id: int, cmd: String):
 		elif cmd == "back":
 			garage()
 		return
+	if mode==Mode.PAUSE and atlas.open:
+		atlas.press(self,cmd)
+		return
 	if mode == Mode.PAUSE and session is GroupRide and session.picking:
 		session.pick(self, cmd)
+		return
+	cursor = clampi(cursor,0,rows().size()-1)
+	if cmd in ["prev_tab","next_tab"]:
+		prefs.tab(self,cmd)
+		return
+	if prefs.open:
+		prefs.press(self,cmd)
 		return
 	var list := rows()
 	if cmd == "up" or cmd == "down":
@@ -1107,6 +1087,30 @@ func press(id: int, cmd: String):
 		customize(label, d)
 		return
 	match label:
+		"Copper Run":
+			# Always enter through the garage update check. The district has
+			# its own workshop and never replaces a free-ride terrain save.
+			if mode != Mode.GARAGE or demo or cmd != "ok" or get_tree().current_scene != self:
+				return
+			if not save_stats():
+				notify_user("Could not save the garage")
+				return
+			var tree := get_tree()
+			tree.set_meta("copper_input",id)
+			if tree.change_scene_to_file("res://src/dune_light.tscn") != OK:
+				tree.remove_meta("copper_input")
+				notify_user("Could not open Copper Run")
+		"Desert map":
+			atlas.show(self)
+		"Recovery call", "Cancel call":
+			atlas.dispatch(self)
+		"Winch":
+			tow.winding = not tow.winding
+			resume()
+		"Preferences":
+			prefs.open = true
+			prefs.previous = cursor
+			cursor = 0
 		"Save camp":
 			notify_user("Camp saved   /   Play Online to reopen" if session.camp.save(self) else "Could not save camp")
 		"Service vehicle":
@@ -1368,15 +1372,17 @@ func _notification(what):
 func _physics_process(dt: float):
 	if demo:
 		return
-	if mode != Mode.RIDE:
+	if mode != Mode.RIDE or (session is GroupRide and session.watching):
 		if session.playing:
 			advance(dt, [session.parked_input(riders[0])])
 		return
 	hold_hud(dt)
 	var inputs := []
 	for i in active:
-		inputs.append(controls.poll(i, riders[i].manual, event.kind == Events.BUILD))
+		inputs.append(prefs.control(controls.poll(i, riders[i].manual, event.kind == Events.BUILD),riders[i]))
+	var stamp := Time.get_ticks_usec()
 	advance(dt, inputs)
+	prefs.physics_us = lerpf(prefs.physics_us,Time.get_ticks_usec()-stamp,.04)
 
 
 func advance(dt: float, inputs: Array):
@@ -1401,7 +1407,7 @@ func advance(dt: float, inputs: Array):
 		_falls(pair, dt)
 		return
 	if tow.attached:
-		tow.step(session.pair(self) if group else pair, dt)
+		tow.step([riders[0],atlas.stranded] if atlas.stranded else (session.pair(self) if group else pair), dt)
 		if not tow.attached and tow.reason:
 			if session.playing and not group:
 				session.announce(self, tow.reason)
@@ -1431,6 +1437,8 @@ func advance(dt: float, inputs: Array):
 			best = maxf(best, m.best_air)
 	if not training:
 		pit.track(self,dt)
+		if free:
+			atlas.step(self,dt)
 	if pair.size() == 2:
 		pair[0].collide(pair[1])
 	hunt.step(self,dt)
@@ -1499,7 +1507,10 @@ func update_scene(dt: float):
 	if training:
 		rescue.sync(sand.clock)
 	if tow.attached:
-		tow.sync(session.pair(self) if session.playing else riders)
+		tow.sync([riders[0],atlas.stranded] if atlas.stranded else (session.pair(self) if session.playing else riders))
+	if atlas.harness:
+		atlas.harness.sync()
+	var watching: bool = session is GroupRide and session.watching!=0 and session.peers.has(session.watching)
 	slough.sync(sand, riders, dt)
 	hunt.render(self)
 	if life and not training and event.kind == Events.FREE:
@@ -1510,18 +1521,28 @@ func update_scene(dt: float):
 		rigs[i].dust(m.dust_load)
 		if falls[i] != null:
 			falls[i].pose(rigs[i])
+		plumes[i].detail(not high or prefs.scale < .82 or watching)
 		plumes[i].sync(m, dt)
 		if motors[i].players.is_empty() and Engine.get_frames_drawn() >= sound_start_frame:
 			motors[i].setup(m.kind, i if active == 2 else -1)
 		motors[i].mix_engine(m, dt, audio_on)
+		if watching:
+			var remote = session.focus(self)
+			fields[i].sync(remote.p)
+			cameras[i].follow(remote,dt,Vector2.ZERO,false)
+			continue
 		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
-		var partner = (session.remote if session.playing else riders[1 - i]) if training or tow.attached else null
+		var partner = atlas.stranded if atlas.stranded and tow.attached else ((session.remote if session.playing else riders[1 - i]) if training or tow.attached else null)
 		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
+	rear_view.sync(self, dt, watching)
 	if session.playing and (session.remote or session is GroupRide):
 		session.render(self, dt)
 	# Update only after both front ends and wheel carriers have moved.
+	var scenery=landscape if life and not training and event.kind == Events.FREE else null
 	for i in active:
-		fields[i].contact(rigs)
+		var field=fields[i]
+		field.contact(rigs)
+		field.outcrops.update(scenery, field.position, field.material, field.gravel)
 	sand.dirty.clear()
 	if guest:
 		session.prediction.restore(session.pair(self))
@@ -1543,6 +1564,7 @@ func _process(dt: float):
 	elif mode == Mode.REPLAY:
 		replay.update(self, minf(dt, .06))
 	elif mode == Mode.RIDE:
+		prefs.tick(self,dt)
 		update_scene(minf(dt, .08))
 	elif (
 		mode in [Mode.GARAGE, Mode.SHOP, Mode.JOIN]

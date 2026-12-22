@@ -38,6 +38,7 @@ var reason := ""
 var span := 0.
 var pull := 0.
 var resting := 0.
+var winding := false
 var overload := 0.
 var pair := []
 var pins := [Vector3.ZERO, Vector3.ZERO]
@@ -62,6 +63,7 @@ func release() -> void:
 	pull = 0.
 	overload = 0.
 	resting = 0.
+	winding = false
 	span = 0.
 	reason = ""
 
@@ -161,6 +163,11 @@ func step(riders: Array, dt: float) -> void:
 	var arm_a: Vector3 = a.basis * pins[0]
 	var arm_b: Vector3 = b.basis * pins[1]
 	_route(a, a.p + arm_a, b.p + arm_b)
+	if winding:
+		if span<1.6 or resting<=1.5:
+			winding = false
+		elif tension<.7 and maxf(a.v.length(),b.v.length())<3.:
+			resting = maxf(1.5,resting - dt*.67)
 	var extension := span - resting
 	if extension > maxf(.86, resting * .41):
 		_unhook("Tow strap snapped  •  Reconnect at rest")

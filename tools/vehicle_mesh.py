@@ -103,8 +103,8 @@ def bake(mesh,reach):
     tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],[f.vertices[:] for f in mesh.polygons])
     attr=mesh.color_attributes.new(name='Cavity',type='BYTE_COLOR',domain='POINT')
     rays=[]
-    for i in range(10):
-        z=(i+.5)/10
+    for i in range(40):
+        z=(i+.5)/40
         r=(1.-z*z)**.5
         rays.append(V((r*cos(i*2.39996),r*sin(i*2.39996),z)))
     for v in mesh.vertices:
@@ -113,7 +113,7 @@ def bake(mesh,reach):
         for d in rays:
             t=tree.ray_cast(v.co+v.normal*.001,q@d,reach)[3]
             if t is not None: score+=(1.-t/reach)*d.z
-        shade=max(.19,1.-score/5.35)
+        shade=max(.19,1.-score/20.8)
         attr.data[v.index].color=(shade,shade,shade,1.)
 
 def finish(name,bevel=0,origin=(0,0,0),ao=.185):
@@ -130,7 +130,7 @@ def finish(name,bevel=0,origin=(0,0,0),ao=.185):
     bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
     if bevel:
         edges=[e for e in bm.edges if e.is_manifold and e.calc_face_angle()>.85]
-        bmesh.ops.bevel(bm,geom=edges,offset=bevel,segments=1,affect='EDGES',clamp_overlap=True)
+        bmesh.ops.bevel(bm,geom=edges,offset=bevel,segments=2,affect='EDGES',clamp_overlap=True)
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()

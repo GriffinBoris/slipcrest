@@ -79,8 +79,21 @@ func _draw():
 				var f := minf(panel.size.x / 820., panel.size.y / 592.) / scale_factor
 				f = minf(f, 1.03)
 				draw_set_transform(panel.position, 0, Vector2.ONE * f * scale_factor)
-				dashboard(i, panel.size / (scale_factor * f))
+				if is_instance_of(game.session,game.GroupRide) and game.session.watching:
+					game.session.hud(self,panel.size/(scale_factor*f))
+				elif game.prefs.values[6]==1:
+					txt(Vector2(36.,panel.size.y/(scale_factor*f)-36.),"%03d MPH" % roundi(game.riders[i].speed()*MPH),38,PAPER,DISPLAY,0,5)
+					if i==0 and is_instance_of(game.session,game.GroupRide):
+						game.session.hud(self,panel.size/(scale_factor*f))
+				else:
+					if game.prefs.values[6]==2:
+						box(0,panel.size.y/(scale_factor*f)-167.,panel.size.x/(scale_factor*f),167.,Color("050a12c9"))
+					dashboard(i, panel.size / (scale_factor * f))
+				if not (is_instance_of(game.session,game.GroupRide) and game.session.watching):
+					game.atlas.guide(self,panel.size/(scale_factor*f),i)
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * scale_factor)
+			game.rear_view.draw(self,size)
+		game.prefs.diagnostic(self,size)
 		if game.active == 2:
 			if game.layout == 1:
 				box(size.x * .5 - 2, 0, 4, size.y, INK)
@@ -122,6 +135,8 @@ func _draw():
 		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.
 		if game.mode == game.Mode.RIDE and game.session.playing:
 			level = 200. if game.tow.attached or game.riders[0].bogged else 111.
+		if game.mode == game.Mode.RIDE and (game.rear_view.view or (game.active==1 and (game.riders[0].air>.12 or game.riders[0].landing_time>0.))):
+			level = size.y-181.
 		if game.mode == game.Mode.PAUSE and is_instance_of(game.session, game.GroupRide):
 			txt(Vector2(88., size.y-21.),game.status,21,YELLOW,body,0,3)
 		else:
@@ -132,13 +147,25 @@ func menu(s: Vector2, paused: bool):
 	var h := s.y
 	var shop: bool = game.mode == game.Mode.SHOP
 	var online: bool = paused and is_instance_of(game.session, game.GroupRide) and game.session.playing
+	if game.atlas.open and game.controls.reconnect<0:
+		game.atlas.draw(self,s)
+		return
 	if online and game.session.picking and game.controls.reconnect < 0:
 		riders_panel(s)
 		return
 	gradient(0, 0, s.x * .66, h, Color("0a1118fb"), Color("0a111800"))
 	gradient(0, 0, s.x * .39, h, Color("0c121ae8"), Color("0c121a00"))
 	gradient(0, h - 200, s.x, 200, Color("080b1000"), Color("080b10c1"), false)
-	if paused:
+	if game.prefs.open:
+		box(0,0,s.x,h,Color("08121ccc"))
+		mark(87,50,1.)
+		txt(Vector2(166,74),"SETUP   /   DEVICE",23,PAPER)
+		txt(Vector2(76,175),"PREFERENCES",88,PAPER,DISPLAY)
+		if game.cursor < game.prefs.values.size():
+			var tip: String = game.prefs.TIPS[game.cursor]
+			txt(Vector2(710,362),game.prefs.LABELS[game.cursor].to_upper(),54,CYAN,DISPLAY)
+			txt(Vector2(712,410),tip,21,PAPER)
+	elif paused:
 		box(0, 0, s.x, h, Color("060b1264"))
 		mark(83, 57, 1.)
 		txt(
@@ -196,15 +223,15 @@ func menu(s: Vector2, paused: bool):
 				4
 			)
 	var list: Array = game.rows()
+	game.cursor = clampi(game.cursor,0,list.size()-1)
 	var start: float = (211 if paused else (281 if shop else 217)) + (h - 900.) * .38
-	var groups := ["Rider 1", "Activity", "Controls"] if not paused and not shop else (["Air steering"] if paused else [])
-	var step := minf(55., floorf((h - start - 93. - groups.size() * 14.) / list.size()))
+	var bounds: Vector2i = game.prefs.draw_tabs(self,list,start)
+	start += 87.
+	var step := minf(62., floorf((h - start - 103.) / maxi(1,bounds.y-bounds.x)))
 	var base := step * .5 + 7.
 	var small := step < 42.
-	for i in list.size():
-		if list[i] in groups:
-			start += 14.
-		var y := start + step * i
+	for i in range(bounds.x,bounds.y):
+		var y := start + step * (i-bounds.x)
 		var chosen: bool = i == game.cursor
 		var label: String = list[i]
 		var v: String = game.value(label)
@@ -243,7 +270,9 @@ func menu(s: Vector2, paused: bool):
 				PAPER if chosen else Color("e1e6ed"),
 				DISPLAY
 			)
-		if label == "Ride with friend":
+		if label == "Copper Run":
+			txt(Vector2(576, y + base - 1), "Solo + online", 21, PAPER if chosen else CYAN, body, 2)
+		elif label == "Ride with friend":
 			txt(Vector2(576, y + base - 1), "1 – 10 riders", 21, PAPER if chosen else CYAN, body, 2)
 		elif label == "Teleport to rider":
 			txt(Vector2(576, y + base - 1), "View list   ›", 20, PAPER if chosen else CYAN, body, 2)
@@ -255,6 +284,9 @@ func menu(s: Vector2, paused: bool):
 		elif v:
 			txt(Vector2(519, y + base - 1), v, 21 if small else 23, PAPER, body, 2)
 			txt(Vector2(544, y + base - 1), "‹  ›", 23, PAPER if chosen else DIM)
+	if game.prefs.open:
+		txt(Vector2(89,h-57),"‹  ›    Change        B / Esc    Save and return",21,PAPER)
+		return
 	var hint := "↑ ↓   Select      ‹ ›   Change      Enter / A   Confirm"
 	if shop:
 		hint = "Esc / B   Workshop" if game.pit.lab or game.pit.log_open else "‹ ›   Change      Esc / B   Save and return"
@@ -269,7 +301,15 @@ func menu(s: Vector2, paused: bool):
 	elif online and list[game.cursor] == game.session.rally.action(game.session.room.you):
 		hint = game.session.rally.hint(game.session.room.you)
 	elif list[game.cursor] == "Teleport to rider":
-		hint = "A / Enter   Choose a rider to meet on the sand"
+		hint = "Choose a rider, then A / Enter to travel or X / C to watch."
+	elif list[game.cursor] == "Copper Run":
+		hint = "Enter / A   Ride the route, race Red Basin MX or tune a 4×4."
+	elif list[game.cursor] == "Desert map":
+		hint = "Pick a rider’s pin or share your own." if online else "Pin a stop, find salvage or fast travel to a drop."
+	elif list[game.cursor] == "Recovery call":
+		hint = "Find a stranded quad and tow it 60 ft for 125 CR."
+	elif list[game.cursor] == "Winch":
+		hint = "Reel the strap in at low speed. It stops when the line is tight."
 	elif list[game.cursor] == "Sandworms":
 		var pad: String = game.controls.hint(0,"hud")
 		var key: String = game.controls.hint(game.Keys.LEFT,"hud")
@@ -302,6 +342,12 @@ func menu(s: Vector2, paused: bool):
 		hint = "‹ ›   Choose distance     Enter / A   Start rescue"
 	elif list[game.cursor] == "Mark start":
 		hint = "Park both axles on sand. Return via Drop zone → Marked line."
+	elif list[game.cursor]=="Desert map":
+		hint = "Share a waypoint with the room" if online else "Plan a route, fast travel or find salvage"
+	elif list[game.cursor]=="Recovery call":
+		hint = "Tow a buried quad 60 ft for 125 CR"
+	elif list[game.cursor]=="Winch":
+		hint = "Reel in slowly under tension. Stops when loaded."
 	elif paused:
 		hint = "Enter / A   Select      Esc / B   Resume"
 	txt(Vector2(89, h - 57), hint, 21, Color("d4dde4"))
@@ -537,13 +583,18 @@ func dashboard(i: int, size: Vector2):
 	var number := i + 1
 	if game.session.playing and is_instance_of(game.session, game.GroupRide):
 		var room = game.session.room
-		number = int(room.seats[room.you]) + 1
+		number = int(room.seats.get(room.you,0)) + 1
 	txt(Vector2(58, 59), "P%d" % number, 27, PAPER if not i else INK, DISPLAY, 1)
 	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
 	if game.session.playing:
 		game.session.hud(self, size)
 	game.hunt.warning(self,i,width)
 	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
+	if game.event.kind==game.Events.FREE:
+		for j in game.atlas.Points.SITES.size():
+			var dist := Vector2(m.p.x,m.p.z)-Vector2(game.atlas.Points.SITES[j])
+			if dist.length()<107. or (j==2 and absf(dist.x)<52. and dist.y>=0. and dist.y<408.):
+				badge = game.atlas.Points.NAMES[j].to_upper()
 	if game.training:
 		badge = "TOW RESCUE"
 	elif game.event.kind:
@@ -582,6 +633,10 @@ func dashboard(i: int, size: Vector2):
 		var color := YELLOW if m.temperature >= 113. or m.damage > .28 else PAPER
 		var state := "%d°F   /   %d%% HEALTH" % [roundi(m.temperature * 1.8 + 32.), roundi((1.-m.damage)*100.)]
 		txt(Vector2(width-36,h-155),state,20,color,DISPLAY,2,3)
+		var tyres := ""
+		for w in m.wheels:
+			tyres += "%02d  " % roundi(100.*(1.-maxf(w.bend,w.tread_loss)))
+		txt(Vector2(width-36,h-183),"COOLING   /   %.1f S"%m.cutout if m.cutout>0. else "TIRES   "+tyres,19,YELLOW if m.cutout>0. else DIM,DISPLAY,2,3)
 	if m.kind == m.UTV or m.induction == 1:
 		var turbo := clampf(m.boost, 0., 1.)
 		txt(Vector2(width - 181, h - 119), "BOOST", 16, CYAN, DISPLAY, 0, 3)
@@ -643,13 +698,15 @@ func dashboard(i: int, size: Vector2):
 		slash(width * .5 - 112, 71, 224, 53, Color("121b23d9"))
 		txt(Vector2(width * .5, 110), "BURNOUT", 35, YELLOW, DISPLAY, 1)
 	elif m.air > .22:
-		slash(width * .5 - 110, 71, 220, 53, Color("121b23d9"))
-		txt(Vector2(width * .5, 110), "AIR   %.2f S" % m.air, 36, PAPER, DISPLAY, 1)
+		var rise := 60. if game.rear_view.view else 0.
+		slash(width * .5 - 110, 71+rise, 220, 53, Color("121b23d9"))
+		txt(Vector2(width * .5, 110+rise), "AIR   %.2f S" % m.air, 36, PAPER, DISPLAY, 1)
 	elif m.landing_time > 0 and m.last_air > .49:
 		var msg := "%.0f FT    /    %.2f S" % [m.last_distance * FEET, m.last_air]
-		slash(width * .5 - 134, 71, 268, 50, Color("141c25e8"))
+		var rise := 60. if game.rear_view.view else 0.
+		slash(width * .5 - 134, 71+rise, 268, 50, Color("141c25e8"))
 		txt(
-			Vector2(width * .5, 107),
+			Vector2(width * .5, 107+rise),
 			msg,
 			32,
 			YELLOW if m.last_air >= m.best_air else PAPER,
@@ -902,8 +959,8 @@ func riders_panel(size: Vector2):
 	box(x, y, 7, 790, ORANGE)
 	txt(Vector2(x + 45, y + 60), room.title.to_upper() + "    /    " + room.invite, 23, CYAN)
 	txt(Vector2(x + 818, y + 60), "%d / 10" % room.seats.size(), 23, PAPER, body, 2)
-	txt(Vector2(x + 42, y + 137), "TELEPORT TO RIDER", 67, PAPER, DISPLAY)
-	txt(Vector2(x + 46, y + 180), "Land on open sand near their vehicle.", 23, DIM)
+	txt(Vector2(x + 42, y + 137), "RIDERS", 67, PAPER, DISPLAY)
+	txt(Vector2(x + 46, y + 180), "Teleport to open sand or follow a rider with the camera.", 23, DIM)
 	var ids: Array = group.peers.keys()
 	ids.sort()
 	if not ids:
@@ -919,7 +976,7 @@ func riders_panel(size: Vector2):
 		if Time.get_ticks_msec() - peer.seen > 1400:
 			unit = "Waiting"
 		box(x + 45, top, 773., 49., ORANGE if active else Color("1c2a38"))
-		txt(Vector2(x + 67, top + 35), "RIDER  %02d" % (1 + int(room.seats[id])), 28, PAPER, DISPLAY)
+		txt(Vector2(x + 67, top + 35), group.rally.extra.name_for(room,id).to_upper(), 25, PAPER, DISPLAY)
 		txt(Vector2(x + 273, top + 33), game.RIDES[peer.model.kind], 23, PAPER)
 		txt(Vector2(x + 792, top + 33), unit, 23, PAPER if active else CYAN, body, 2)
-	txt(Vector2(x + 45, y + 751), "↑ ↓   Select       A / Enter   Teleport       B / Esc   Back", 22, DIM)
+	txt(Vector2(x + 45, y + 751), "↑ ↓   Select       A   Teleport       X / C   Watch       B   Back", 22, DIM)

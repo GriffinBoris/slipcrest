@@ -32,7 +32,7 @@ func play():
 	game.press(-2, "pause")
 	await shot("pause")
 	game.garage()
-	game.cursor = 1
+	game.cursor = game.rows().find("Screen")
 	game.press(-2, "right")
 	await shot("twogarage")
 	game.cursor = 0
@@ -42,7 +42,7 @@ func play():
 	run_for(270)
 	await shot("pair")
 	game.pause_ride()
-	game.cursor = 3
+	game.cursor = game.rows().find("Split")
 	game.press(-2, "ok")
 	game.resume()
 	await shot("stack")

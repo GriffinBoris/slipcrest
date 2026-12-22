@@ -27,6 +27,12 @@ const MESSAGES := {
 	"failed": "Check your connection and retry. Your installed game is unchanged.",
 	"space": "Free some storage on this device, then try again."
 }
+const REASONS := {
+	"network": "Download interrupted. Check your connection and retry.",
+	"archive": "The update failed validation. Retry for a fresh copy.",
+	"storage": "Couldn’t write the update. Check free space and folder access.",
+	"probe": "The new build failed its test ride. Your installed game is safe."
+}
 var folder := ""
 var web: HTTPRequest
 var current: String = ProjectSettings.get_setting("application/config/version", "")
@@ -174,6 +180,8 @@ func apply_status(status):
 	phase = "failed"
 	if status is Dictionary and status.get("phase") in HEADINGS:
 		phase = status.phase
+	if phase=="failed" and status is Dictionary and status.get("reason") is String:
+		error = REASONS.get(status.reason,"")
 	if phase in PENDING or (phase == "rollback" and status.has("version")):
 		var version = status.get("version",latest)
 		var changes = status.get("notes",notes)

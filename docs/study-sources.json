@@ -1,0 +1,37 @@
+[
+  [
+    "assets/study/afternoon.hdr",
+    "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/lonely_road_afternoon_puresky_4k.hdr",
+    "e4ab180cedef85b2eab00564bd209a03"
+  ],
+  [
+    "assets/study/shoal_n.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandy_gravel_02/sandy_gravel_02_nor_gl_2k.jpg",
+    "795860c61dd2ae8fb06c90f7cf2a7e39"
+  ],
+  [
+    "assets/study/shoal_albedo.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandy_gravel_02/sandy_gravel_02_diff_2k.jpg",
+    "0ae7373189752d85642f589c12093ec2"
+  ],
+  [
+    "assets/study/shoal_h.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/sandy_gravel_02/sandy_gravel_02_disp_2k.jpg",
+    "80a407836815156ed536f1ece7f042a1"
+  ],
+  [
+    "assets/study/silt_n.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_sand/red_sand_nor_gl_2k.jpg",
+    "9cfede9a012e8530c0034ba0d16543d1"
+  ],
+  [
+    "assets/study/silt_albedo.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_sand/red_sand_diff_2k.jpg",
+    "2b3c5fd8aaa0b1cc354ece7f7068cd72"
+  ],
+  [
+    "assets/study/silt_h.jpg",
+    "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_sand/red_sand_disp_2k.jpg",
+    "5c3711f6d7cb8237c4dd060e0042a58d"
+  ]
+]

@@ -15,6 +15,24 @@ var seats := {}
 var directory := []
 var incoming := []
 var arrived := false
+var retry_at := 0
+var retries := 0
+var recovering := false
+var rejoined := false
+
+
+func interrupt() -> bool:
+	if not you or not invite or retries>=3:
+		return false
+	if ws:
+		ws.close(-1)
+		ws = null
+	incoming.clear()
+	recovering = true
+	phase = "retry"
+	retry_at = Time.get_ticks_msec() + 650*(1<<retries)
+	retries += 1
+	return true
 
 
 func connect_room(opening: String):
@@ -28,7 +46,7 @@ func connect_room(opening: String):
 	ws.outbound_buffer_size = 65536
 	ws.max_queued_packets = 1024
 	last_heard = Time.get_ticks_msec()
-	if ws.connect_to_url(endpoint) != OK:
+	if ws.connect_to_url(endpoint) != OK and not interrupt():
 		stop("Could not contact the ride server.")
 
 
@@ -39,17 +57,21 @@ func enter(code: String):
 
 
 func send_text(message: String):
-	if not ws or ws.send_text(message) != OK:
+	if recovering and not ws:
+		return
+	if (not ws or ws.send_text(message) != OK) and not interrupt():
 		stop("Ride connection interrupted.")
 
 
 func send_frame(data: PackedByteArray):
 	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN and ws.get_current_outbound_buffered_amount() < 24576:
-		if ws.put_packet(data) != OK:
+		if not recovering and ws.put_packet(data) != OK and not interrupt():
 			stop("Ride connection interrupted.")
 
 
 func stop(why := ""):
+	recovering = false
+	retry_at = 0
 	if ws:
 		ws.close(-1)
 		ws = null
@@ -65,10 +87,13 @@ func _notice(text: String):
 	if data.has("rides") and phase == "browse":
 		directory = data.rides
 		arrived = true
-	elif data.has("you") and not you:
+	elif data.has("you") and (not you or (recovering and phase=="connecting")):
 		var raw: PackedByteArray = str(data.world).hex_decode()
 		if not valid_world(raw):
 			stop("Incompatible ride settings.")
+			return
+		if recovering and (data.code!=invite or raw!=world or data.name!=title):
+			stop("The original room has closed.")
 			return
 		world = raw
 		you = int(data.you)
@@ -83,16 +108,24 @@ func _notice(text: String):
 			stop("Ride closed.")
 			return
 		seats = members
+		if recovering:
+			rejoined = true
+			recovering = false
+			retries = 0
 		phase = "riding"
 	elif data.has("strap") and you:
 		incoming.append(Vector2i(int(data.strap[0]), int(data.strap[1])))
 
 
 func poll():
+	if phase=="retry" and Time.get_ticks_msec()>=retry_at:
+		connect_room("ENTER %s %s" % [GAME,invite])
 	if not ws:
 		return
 	ws.poll()
 	if ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+		if ws.get_close_code()<4000 and (recovering or phase=="riding") and interrupt():
+			return
 		var why: String = {
 			4001:"Ride not found. Check the code.", 4002:"Session expired. Please reconnect.",
 			4004:"Server busy. Try again in a moment.", 4005:"This ride needs a compatible game version.",
@@ -101,7 +134,8 @@ func poll():
 		stop(why)
 		return
 	if phase != "riding" and Time.get_ticks_msec() - last_heard > 16000:
-		stop("Ride server did not respond.")
+		if not interrupt():
+			stop("Ride server did not respond.")
 		return
 	if ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return

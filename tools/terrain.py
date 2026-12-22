@@ -182,6 +182,56 @@ def secondary(h, trials=26200):
     print("Secondary crescents", count, "coverage above 30 cm", round(np.mean(h > base+.3)*100, 2), "%")
 
 
+def transport(h):
+    """Fixed wind seasons on the periodic 4 m bed, before light baking.
+
+    Transfer a thin layer at each step. Flow accelerates over a stoss slope
+    and separates behind a brink. Short hops stop in its wind shadow. Use
+    paired fluxes so that each landing has an equal upwind debit.
+    """
+    a = ((np.arange(N,dtype="f")+N//2)%N-N//2)*STEP
+    x,z = a[None,:],a[:,None]
+    # Exclude prepared roads, start lines and the timing strip transitions.
+    mask = smooth(52,150,np.maximum(abs(x),abs(z-162)-388))
+    for px,pz,rx,rz in [(-214,-238,90,110),(338,370,93,90),(-484,540,62,268),
+                        (-4096,0,1080,1060),(1130,928,55,205),(-828,-1104,55,205),
+                        (-1990,2106,55,205),(-5216,7240,55,205),(44,1148,55,205)]:
+        mask *= smooth(0,88,np.maximum(abs(x-px)-rx,abs(z-pz)-rz))
+    before = h.copy()
+    # Use broad, spatially varying fetch to interrupt long lines of brinks.
+    supply = .67 + .18*sin(133*x*tau/SIZE+1.7*sin(56*z*tau/SIZE)) + .15*cos(119*z*tau/SIZE-76*x*tau/SIZE)
+    for dx,dz in [(-1,3),(-1,2),(1,3),(-2,3),(-1,3),(-1,2),(1,3),(-1,3)]:
+        def up(field, k=1):
+            return np.roll(field,(k*dz,k*dx),(0,1))
+        fetch = np.float32(STEP*np.hypot(dx,dz))
+        rise = (h-up(h))/fetch
+        shade = np.maximum(-rise, (up(h,3)-h)/(3*fetch))
+        carry = supply * mask * (.096+.48*np.clip(rise,-.16,.49)) * (1-smooth(.035,.27,shade))
+        # Long hops from higher exposed shoulders. Suppress transport both ways at a pad.
+        fraction = .18+.54*smooth(.012,.35,rise)
+        for k,part in [(1,1-fraction),(2,fraction)]:
+            mass = carry * part * up(mask,-k)
+            h += up(mass,k)-mass
+        for axis in (0,1):
+            d = h-np.roll(h,1,axis)
+            slide = .41*(d-np.clip(d,-2.38,2.38))*mask*np.roll(mask,1,axis)
+            h += np.roll(slide,-1,axis)-slide
+    d = h-before
+    error = d.mean(dtype=np.float64)
+    assert abs(error)<1e-6 and np.isfinite(h).all()
+    assert np.all(d[mask==0]==0)
+    print("Wind transport, mean signed error",error,"m, changes",np.percentile(d,[0,5,50,95,100]))
+
+
+def twilight(h):
+    occ=h.copy()
+    for i in range(10):
+        k=1<<i
+        np.maximum(occ,np.roll(occ,(-k,-k),(0,1))-np.float32(STEP*.162*k),out=occ)
+    shade=np.clip((occ-h)*38,0,255)
+    return shade.reshape(2048,2,2048,2).mean((1,3)).astype("u1")
+
+
 def horizon(h):
     # A parallel sun from (1, 0.608, 1). Prefix maxima along the light ray
     # find the height of the highest intervening ridge. Near shadows use real geometry.
@@ -202,9 +252,13 @@ if __name__ == '__main__':
     limit_slopes(ground)
     ground = np.rint((ground+128)*128)/128-128
     secondary(ground)
+    # Start each wind season from the same stored 1/128 m survey.
+    ground=np.rint((ground+128.)*128.)/128.-128.
+    transport(ground)
     assert ground.min()>-128 and ground.max()<384
     slope=np.hypot(*np.gradient(ground,STEP))
     print('Height range',ground.min(),ground.max(),'slope',np.percentile(slope,[50,98,100]))
     quant = np.rint((ground+128)*128).astype('<u2')
     quant.tofile(OUT/'erg.bin')
     horizon(quant.astype('f')/128-128).tofile(OUT/'horizon.bin')
+    twilight(quant.astype('f')/128-128).tofile(OUT/'twilight.bin')

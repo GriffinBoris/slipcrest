@@ -19,6 +19,18 @@ Codes are reusable and easy to guess. Anyone who knows the code can enter an unl
 
 Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. Distant tracks are sampled less often and the exact shape of settled sand can vary between machines. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
 
+### Copper Run
+
+Select **Copper Run** in the garage, open the menu and use the **Online** tab to create a private ride or enter a four-digit code. See [the riding guide](../COPPER-RUN.md) for Copper Run activities. Regular rooms and Copper Run rooms use different vehicle and ground data. Everyone must enter the same mode.
+
+### Riding together in Open Desert
+
+Use matching 0.28.0 clients to test new activities. Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
+
+- **Pause → Desert map** lets you share a pin. Select a friend's pin and press A or Enter to follow it. Pin your current position to clear your route. The map does not move your vehicle during multiplayer.
+- **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
+- After a temporary connection loss, the game makes up to three attempts to rejoin the same ride. The room must still exist and have a free seat. Your vehicle stays where you left it. A successful reconnect gives you a new rider ID and clears towing and your challenge entry. If the creator reconnects, that new seat cannot replace the creator's camp.
+
 ### Room challenges
 
 Use four-digit Internet rooms for these. The organizer can be any rider. One challenge runs at a time and everyone else can keep riding.
@@ -35,6 +47,13 @@ Use four-digit Internet rooms for these. The organizer can be any rider. One cha
 | Long jump | Land the longest clean jump anywhere in 60 seconds. |
 | King of the hill | Earn uncontested time within 43 ft of the marker over 60 seconds. |
 | Tow rescue | Cross the finish with your strap attached to another entrant. Both riders must join. Line up nearby and use Tow / Release to connect. |
+| Tag | Avoid being the carrier. Bump another entrant to hand it off, then allow two seconds before the next transfer. |
+| Infection | Avoid infected riders. Contact spreads the infection. Most time uninfected wins. |
+| Convoy | Stay within 120 ft of the moving organizer. Both earn time while riding together. |
+| Stunt jam | Land spins and jumps, hold wheelies and slide under control for 60 seconds. |
+| Gate race | Visit each gate in order before crossing the finish line. |
+
+For **Gate race**, choose a start, ride at least 50 ft and use your bound **Place gate** button. Repeat for up to 16 gates. Use **Undo** to remove the last gate. Finish at least 50 ft past the last gate and at least 100 ft from the start with **Pause → Set finish**. Invite riders and start the countdown.
 
 Race time is capped at 150 seconds. Scores are timed on each rider's machine and shared with the room. These are friendly standings. They grant no credits and leave solo course times alone.
 
@@ -42,7 +61,7 @@ Race time is capped at 150 seconds. Scores are timed on each rider's machine and
 
 The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, seed, weather, drop zone and creator position. Next time, choose **Play Online → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
 
-The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles at lower resolution. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
+The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles with compressed height and compaction. A sparse tile can retain all 128 × 128 samples. Dense tiles can be reduced to 24 × 24 samples to stay within the room message budget. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
 
 ### Optional sandworms
 

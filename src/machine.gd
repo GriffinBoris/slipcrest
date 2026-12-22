@@ -58,6 +58,9 @@ var bump_rate := 1.
 var rebound_rate := 1.
 var livery := 0
 var wear := false
+var cutout := 0.
+var kick := 0.
+var clutch_held := false
 var damage := 0.
 var temperature := 75.
 var manual := false
@@ -171,6 +174,9 @@ class Tire:
 	var lateral_slip := 0.
 	var plow := 0.
 	var grit := 0.
+	var sidewall := 0.
+	var bend := 0.
+	var tread_loss := 0.
 	var caught := 0.
 	var side_force := 0.
 	var strike := 0.
@@ -305,6 +311,10 @@ func dyno(revs: float) -> Vector2:
 
 
 func service():
+	cutout = 0.
+	for w in wheels:
+		w.bend = 0.
+		w.tread_loss = 0.
 	temperature = 75.
 	damage = 0.
 
@@ -350,6 +360,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 	front_hold = 0.
 	tow_load = 0.
 	clutch_pressed = false
+	clutch_held = false
 	boost = 0.
 	clutch = 0.
 	engine_omega = IDLE
@@ -409,6 +420,7 @@ func spawn(pos: Vector2, yaw := 0.) -> void:
 		w.side_force = 0.
 		w.strike = 0.
 		w.force = 0
+		w.sidewall = 0.
 		w.steer = 0
 
 
@@ -551,7 +563,7 @@ func _drive(dt: float, forward_speed: float, reverse: bool, corner_load: float) 
 		capacity *= output
 		torque_limit *= output
 	if wear:
-		var reduce := 1. - .36 * smoothstep(113., 142., temperature) - damage * .38
+		var reduce := 0. if cutout>0. else 1. - .36 * smoothstep(113., 142., temperature) - damage * .38
 		capacity *= reduce
 		torque_limit *= reduce
 	var rpm_target := maxf(coupled + 155. * demand, IDLE + demand * 320.)
@@ -599,6 +611,11 @@ func step(
 			heat = 0.
 		var cooling := (.027 + .0025 * minf(45., v.length())) * (temperature - 61.)
 		temperature = clampf(temperature + dt * (heat - cooling), 61., 149.)
+		if temperature>=146.:
+			cutout = 4.
+		if cutout>0.:
+			temperature = maxf(80.,temperature-7.6*dt)
+			cutout = maxf(0.,cutout-dt)
 	if disabled > 0.:
 		_tumble(dt)
 		disabled -= dt
@@ -643,6 +660,10 @@ func step(
 	# drawbar load. A fast opening or clutch dump shears it first. Keep
 	# this memory in the driveline so shifting gears cannot retrigger it.
 	var demand := 0. if clutch_pressed else maxf(throttle, 0.)
+	if clutch_held and not clutch_pressed and manual and grounded:
+		kick = smoothstep(4800.,8700.,rpm)*demand
+	clutch_held = clutch_pressed
+	kick = maxf(0.,kick-dt*3.9)
 	spinup = smoothstep(.19, .50, demand - settled_demand) * smoothstep(.32, .83, demand)
 	# Estimate the load along the actual climb, independent of chassis
 	# pitch, rut walls and cross-slope camber. The engine's power limit
@@ -807,7 +828,7 @@ func step(
 		var gap := ((center.y - floor_y) * n.y - float(w.radius)) / maxf(.45, n.dot(basis.y))
 		var old: bool = w.contact
 		w.contact = gap < sag and basis.y.dot(n) > .18
-		w.steer = steer if w.front else 0.
+		w.steer = (steer if w.front else 0.) + (.042*w.bend*signf(w.anchor.x if quad else w.anchor.z) if wear else 0.)
 		var load := 0.
 		var radius: float = w.radius
 		var driven: bool = not w.front
@@ -873,7 +894,10 @@ func step(
 			yield_depth *= (1. + .31 * give) * (1. - .22 * cohesion)
 			# Backfill compacts under the contact patch before the firm
 			# layer carries the wheel. A light pass can float across it.
-			var fill := smoothstep(.048, .13, sand.offset(center.x, center.z)) * (1. - smoothstep(6., 18., magnitude))
+			var surface_cut := sand.offset(center.x,center.z)
+			var powder := smoothstep(.67,.97,w.loose)*(1.-cohesion)*(1.-smoothstep(4.,14.,magnitude))
+			yield_depth += .029*powder*smoothstep(.32,1.5,stress)*smoothstep(.4,4.8,spin_speed)
+			var fill := smoothstep(.048, .13, surface_cut) * (1. - smoothstep(6., 18., magnitude))
 			yield_depth += fill * give * smoothstep(.16, 1.14, stress) * .048
 			yield_depth += w.caught * (.032 + .058 * w.loose)
 			yield_depth += .063 * w.loose * smoothstep(2., 9., -approach)
@@ -892,8 +916,14 @@ func step(
 			w.strike = maxf(w.strike, strike)
 			worst_v = maxf(worst_v, -norm_speed)
 			var progressive := 1. + .116 * maxf(0., -norm_speed - 2.)
+			if wear:
+				# A bottomed damper takes permanent set. Only this corner
+				# loses support. Grip wears with sustained shear, not speed.
+				if gap< -travel and norm_speed< -7.:
+					w.bend = minf(1.,w.bend+smoothstep(7.,17.,-norm_speed)*dt*6.)
+				progressive *= 1.-.43*w.bend
 			load = clampf(
-				stiffness * (sag + w.compression) - damping * closing * progressive * (bump_rate if closing < 0. else rebound_rate),
+				stiffness * (sag + w.compression) * (1.-.31*w.bend) - damping * closing * progressive * (bump_rate if closing < 0. else rebound_rate),
 				0.,
 				load_per * 25.
 			)
@@ -911,7 +941,11 @@ func step(
 			var along := surface_v.dot(fwd)
 			var side := surface_v.dot(left)
 			var slip: float = w.speed * radius - along
-			var depth: float = maxf(0., -sand.offset(center.x, center.z))
+			var depth: float = maxf(0.,-surface_cut)
+			var carcass := clampf(side*.22,-1.,1.)*minf(1.,load/load_per)
+			w.sidewall = lerpf(w.sidewall,carcass,1.-exp(-dt*19.))
+			if wear:
+				w.tread_loss = minf(1.,w.tread_loss+dt*.006*smoothstep(3.,28.,absf(slip)+absf(side))*minf(1.,load/load_per))
 			var trench := smoothstep(.004, .135, depth)
 			if driven:
 				# On a tilted axle the footprint can be on the wall while
@@ -934,6 +968,12 @@ func step(
 			bite += .14 * bridge
 			side_grip += .15 * bridge
 			var shear := 1.
+			if wear:
+				mu *= 1.-.19*w.tread_loss
+				side_grip *= 1.-.28*w.tread_loss
+			if driven:
+				bite *= 1.-.22*kick-.092*powder*smoothstep(2.,14.,absf(slip))
+				shear += .27*kick
 			# Paddles scoop more loose sand under power but scrub sideways.
 			# The round hardpack profile rolls easily and resists a drift.
 			if tire == 1:

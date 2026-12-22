@@ -74,6 +74,18 @@ void fragment(){
 	float coat = 0.;
 	vec3 p = part;
 	float cavity = clamp(COLOR.r,.12,1.);
+	// Mask worn edges with the normal arc per unit of surface length.
+	// A remote fairing cannot sparkle from an unresolved micro scratch.
+	float archive = length(fwidth(part));
+	float arc = clamp(length(fwidth(axis)) / max(.003,archive) * .006,0.,1.);
+	float close_view = 1.-smoothstep(.003,.024,archive);
+	vec2 rub_uv = vec2(p.z+p.x*.583,p.y+p.x*.136);
+	float pores=clamp((texture(grit,rub_uv*13.69).g-.11)*27.,-1.,1.);
+	float sandblast=texture(grit,rub_uv*1.54+pores*.002).g;
+	float haze=smoothstep(.084,.192,sandblast);
+	float hairline=texture(grit,rub_uv*vec2(.311,7.63)+vec2(.1,.23)*p.z).g;
+	float gouge=close_view*smoothstep(.168,.224,hairline)*smoothstep(.4,1.,haze);
+	float etch=close_view*smoothstep(.183,.24,sandblast)*(.68+.32*pores);
 	vec2 grain = p.zy + vec2(.774,-.447)*p.x;
 	float mineral = texture(grit,grain*2.88).r;
 	float fleck = clamp((texture(grit,grain*13.).g-.117)*20.,-.84,.84);
@@ -87,11 +99,16 @@ void fragment(){
 	if((trim > 0 && trim <= 8) || trim == 14){
 		vec3 layer = texture(ink,uv).rgb;
 		vec3 graphite = vec3(.007,.009,.014);
-		vec3 ivory = vec3(.925,.914,.874);
-		vec3 gold = vec3(.986,.469,.013);
+		vec3 ivory = vec3(.716,.699,.635);
+		vec3 gold = vec3(.72,.345,.032);
 		vec3 color = (trim == 8 || trim == 14) ? vec3(.925,.043,.006) : base;
 		vec3 pigment = graphite*max(0.,1.-dot(layer,vec3(1.)))+
-			layer.r*color+layer.g*ivory+layer.b*gold;
+			layer.r*color*vec3(.764,.506,.28)+layer.g*ivory+layer.b*gold;
+		// A clear film over printed vinyl with a slightly raised outline.
+		float border=clamp(length(fwidth(layer))*.39,0.,1.);
+		relief+=.000056*layer.r+.000079*layer.g+.000073*layer.b;
+		pigment*=1.-.08*border;
+		pigment=mix(pigment,graphite,clamp((etch*.3+gouge*.88)*(.27+arc),0.,.80));
 		float cut = 1.;
 		if(trim == 8){
 			vec2 st = abs(uv-vec2(.375,.875))*vec2(8.,16.);
@@ -108,7 +125,9 @@ void fragment(){
 		base = mix(base,graphite,clamp(nick*(.17+1.46*contact),0.,.98));
 		metallic *= 1.-cut;
 		rough += .043+.071*scuff+.088*contact+.033*fleck;
-		coat = cut*.364;
+		coat = cut*(.19+.18*haze);
+		rough+=.103+.064*haze;
+		relief+=pores*.000028-.00014*gouge;
 		relief += sweep*.00021*contact;
 	}else if(trim == 9 || trim == 10){
 		// Bias-cut carbon guard and grippy grain on the stitched vinyl seat.
@@ -130,19 +149,34 @@ void fragment(){
 			base *= mix(vec3(1.),vec3(.564,.613,.854),heat*.64);
 		}
 	}
+	if(trim==0)base*=vec3(.76,.49,.35);
+	// The factory-applied heat tint on the silencer gives way to
+	// circumferential brushed bands, scratches and bright rivet heads.
+	if(trim==8 || trim==11 || trim==12 || trim==13){
+		float polished=smoothstep(.12,.93,haze)*arc;
+		vec3 alloy=mix(vec3(.222,.234,.249),vec3(.56,.533,.50),.38+.34*pores+.24*haze);
+		base=mix(base,alloy,(trim==8?.026:.39)*close_view);
+		base=mix(base,vec3(.589,.607,.626),.41*polished);
+		rough=mix(rough,.202+.107*pores,polished);
+		rough+=.092*haze;
+		relief+=pores*.000064+etch*.00012;
+	}
 	float lower = 1.-smoothstep(.26,1.17,height);
 	float settled = .055+.56*lower+.18*max(0.,axis.y)+.34*(1.-cavity);
 	float freckle = smoothstep(.153,.222,mineral+.028*fleck+.023*scuff);
 	float clay = clamp((.042+.093*lower)*sand+.113*freckle*lower
 		+buildup*settled*(.074+.797*sand+.514*freckle),0.,.86);
-	vec3 earth = vec3(.377,.219,.117)*(1.+.235*fleck);
+	float tarnish = (1.-cavity)*.72+pow(lower,2.)*.38;
+	float spots=clamp(.72*haze+.56*etch+.18*pores,0.,1.);
+	clay=clamp(clay+spots*tarnish*.24+(.036+.15*lower)*gouge,0.,.81);
+	vec3 earth = vec3(.302,.168,.081)*(1.+.34*fleck+.24*pores);
 	base=team_ink(base,part);
-	ALBEDO = mix(base,earth,clay)*(.238+.762*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
+	ALBEDO = mix(base,earth,clay)*(.12+.88*cavity*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	AO = cavity;
 	AO_LIGHT_AFFECT = .47;
 	ROUGHNESS = clamp(rough+.47*clay+.052*fleck,.166,.928);
 	METALLIC = metallic*(1.-clay);
-	SPECULAR = .428;
+	SPECULAR = .36;
 	CLEARCOAT = coat*(1.-clay);
 	CLEARCOAT_ROUGHNESS = .269+.096*scuff+.366*clay;
 	// Derivatives in camera space keep the fine relief attached to the

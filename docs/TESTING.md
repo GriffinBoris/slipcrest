@@ -1,6 +1,16 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 49 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 55 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+
+## Open Desert validation
+
+`tests/open_desert.gd` covers signed tile seams, menu navigation, preferences, adaptive graphics, spray detail, travel, a powered tow, service, daily and salvage rewards, race ordering, tag and infection ownership, stunt scoring and a spectator disconnect. The launcher suite covers bounded network retries and separate archive, network and self-test errors.
+
+Run `tools/godot --headless -s tests/crowd.gd` to time 250 local physics steps with nine simulated peers at 30 Hz. Optionally set `SLIPCREST_P95_MS` to enforce a machine-specific budget. It omits rendering and the cost of simulating the other nine machines.
+
+With a test game relay bound to loopback on port 18765, run `tools/godot --headless --max-fps 120 -s tests/room_ride.gd` followed by `tools/godot --headless --max-fps 120 -s tests/room_camp.gd`. The latter creates a private camp in the ignored build directory, restores the pit, measures a guest tire crossing it, then interrupts and reconnects the guest.
+
+For a matched motion capture, run `tools/godot --audio-driver Dummy --fixed-fps 30 --write-movie "$PWD/build/ride.avi" -s tests/ride.gd` from a graphical session. The script exercises the original solo S-turn, then two split layouts. Check all three flight times, camera clearance, hand and foot contact, crashes, and the engine log. Fixed-rate movie capture is unsuitable as a frame rate benchmark.
 
 ## Reference checks for v0.27.0
 

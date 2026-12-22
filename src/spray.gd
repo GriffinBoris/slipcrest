@@ -20,6 +20,9 @@ var grit_age := PackedFloat32Array()
 var clumps := PackedFloat32Array()
 var skipped := PackedByteArray()
 var active := 0
+# Spectators see the same wheel impulses. Limit cosmetic work with distance.
+var stream_scale := 1.
+var grit_limit := MAX_GRIT
 var emit_budget := 0.
 var revision := -1
 var previous := Vector3.ZERO
@@ -35,16 +38,16 @@ var sand_budget := [0., 0.]
 
 # Each patch has four vertices per fragment. The shader separates them
 # in world space using the velocity, age and cohesion of the parent.
-static var aggregate: ArrayMesh
+static var clusters := {}
 
 
-static func grit_cluster() -> ArrayMesh:
-	if aggregate:
-		return aggregate
+static func grit_cluster(grains := GRAINS_PER_PACKET) -> ArrayMesh:
+	if clusters.has(grains):
+		return clusters[grains]
 	var corners := [Vector2(-1., -1.), Vector2(1., -1.), Vector2(1., 1.), Vector2(-1., 1.)]
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
-	for i in GRAINS_PER_PACKET:
+	for i in grains:
 		for p: Vector2 in corners:
 			vertices.append(Vector3(p.x, p.y, i))
 		for index in [0, 1, 2, 0, 2, 3]:
@@ -53,13 +56,14 @@ static func grit_cluster() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_INDEX] = indices
-	aggregate = ArrayMesh.new()
+	var aggregate := ArrayMesh.new()
 	aggregate.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/grit.gdshader")
 	# The sub-pixel grain fringe resolves over the shared dust volumes.
 	mat.render_priority = 1
 	aggregate.surface_set_material(0, mat)
+	clusters[grains] = aggregate
 	return aggregate
 
 
@@ -106,6 +110,19 @@ static func shadow_cloud(batch: MultiMesh) -> MultiMeshInstance3D:
 	shade.material_override.shader = preload("res://shaders/dust_shadow.gdshader")
 	return shade
 
+
+# Keep the same ballistic packets and deposits at both detail levels.
+# Only the number of sub-pixel grains drawn around each packet changes.
+func detail(reduced: bool):
+	var shape := grit_cluster(16 if reduced else GRAINS_PER_PACKET)
+	if grit_mesh.mesh != shape:
+		grit_mesh.mesh = shape
+
+
+func distance_budget(distance:float, rank:int, lean:=false):
+	stream_scale = (1.-.82*smoothstep(14.,106.,distance))/(1.+.43*maxi(0,rank-1))
+	grit_limit = maxi(66,roundi(MAX_GRIT*stream_scale))
+	detail(lean or rank>0 or distance>24.)
 
 func reset(m):
 	rng.seed = m.sand.world_seed ^ hash(m.p)
@@ -226,10 +243,11 @@ func impulse(m, i: int, intensity: float, side: float) -> Vector3:
 func spray(m, dt: float, intensity: float, roost: float):
 	if intensity > 0.:
 		var curtain := maxf(m.power_oversteer, m.powerslide) * roost
-		emit_budget = minf(93., emit_budget + dt * (intensity * 845. + roost * 495. + curtain * 635.))
+		emit_budget = minf(93., emit_budget + dt * stream_scale * (intensity * 845. + roost * 495. + curtain * 635.))
 	else:
 		emit_budget = 0.
-	var count_new := mini(int(emit_budget), MAX_GRIT - active)
+	var count_new := clampi(int(emit_budget),0,grit_limit-active)
+	emit_budget = minf(emit_budget,count_new+1.)
 	for j in count_new:
 		emit_budget -= 1.
 		var i := wheel(m)
@@ -244,12 +262,18 @@ func spray(m, dt: float, intensity: float, roost: float):
 		# Mix the faster grains riding the lug tips into the denser spray.
 		# Even a slow frame samples both parts of the fan.
 		var tip: float = thrust[i]
-		var scale_speed := rng.randf_range(.52, 1.22 + .23 * tip)
+		var packet_size := rng.randf()
+		var scale_speed := rng.randf_range(.55, 1.18 + .16 * tip)
+		# A low sliding sheet separates from the high-speed tips. Large
+		# damp fragments have a narrow spread and land close to the cut.
+		var sheet := smoothstep(.56,.98,packet_size)
+		kick.y *= 1.-.48*sheet
+		kick += m.basis.x * scatter * sheet * (1.4+2.8*absf(sideways[i]))
 		# A lug releases grit over part of its rotation. The body of
 		# the fan stays low, with faster particles clearing the bank.
 		if tip > 0. and m.digging:
 			var opening: float = .34 * tip * (1. - .46 * tire.moisture)
-			kick = kick.rotated(m.basis.x, opening * rng.randf_range(-1., 1.))
+			kick = kick.rotated(m.basis.x, opening * rng.randf_range(-.64, .7))
 			kick += m.basis.x * scatter * opening * 3.1
 		grit_velocity[active] = (
 			kick.limit_length(13.5) * scale_speed
@@ -263,7 +287,7 @@ func spray(m, dt: float, intensity: float, roost: float):
 		grit_velocity[active] *= 1. - .16 * clumps[active]
 		grit_age[active] = dt * (lag - 1.)
 		grit_size[active] = (
-			.49 + .28 * tip + (1.58 + .52 * tire.loose) * pow(rng.randf(), 2.9 - .7 * tip)
+			.49 + .28 * tip + (1.58 + .52 * tire.loose) * pow(packet_size, 2.9 - .7 * tip)
 		)
 		grit_size[active] *= 1. + .61 * clumps[active] + .29 * absf(sideways[i])
 		active += 1
@@ -277,9 +301,10 @@ func spray(m, dt: float, intensity: float, roost: float):
 		if age > lifetime:
 			continue
 		var vel := grit_velocity[i]
-		var relative: Vector3 = vel - m.sand.air * m.sand.GRIT_WIND
+		var fraction := 1.-smoothstep(.48,2.7,grit_size[i])
+		var relative: Vector3 = vel - m.sand.air * (.064+.16*fraction)
 		var step := minf(dt, age)
-		var drag := (.12 - .049 * clumps[i]) * relative.length()
+		var drag := (.073+.105*fraction)*(1.-.41*clumps[i]) * relative.length()
 		var dv := (Vector3.DOWN * 9.81 - relative * drag) * step
 		var p := grit_points[i] + (vel + .5 * dv) * step
 		vel += dv
@@ -416,7 +441,7 @@ static func arc_point(puff: Array) -> Vector3:
 	return puff[0] + (velocity + Vector3.DOWN * 4.905 * age) * flight
 
 
-func sync(m, dt: float):
+func sync(m, dt: float, fresh:=true):
 	if m.sand.revision != revision or m.p.distance_squared_to(previous) > 400.:
 		reset(m)
 	previous = m.p
@@ -424,26 +449,27 @@ func sync(m, dt: float):
 		return
 	for i in hold.size():
 		hold[i] = maxf(0., hold[i] - dt)
-	if m.disabled > 0. and m.scrub_velocity.length_squared() > 1.:
+	if fresh and m.disabled > 0. and m.scrub_velocity.length_squared() > 1.:
 		var incoming: Vector3 = m.scrub_velocity
 		if m.disabled > m.CRASH_TIME - .095:
 			incoming = m.crash_velocity
 		scrape(1, m.body_contact, incoming, dt)
 	var intensity := clampf(m.v.length() * .018 + m.skid * .066 + .41 * m.sand_work, 0., 1.)
-	var pickup := loaded_wheels(m)
+	var pickup := loaded_wheels(m) if fresh else 0.
+	if not fresh:contact.fill(null)
 	var roost := pickup
 	for tire in m.wheels:
 		if tire.contact:
 			roost = maxf(roost, tire.strike)
 	intensity = maxf(intensity, roost)
-	var on: bool = m.grounded and m.disabled <= 0. and intensity > .055
+	var on: bool = fresh and m.grounded and m.disabled <= 0. and intensity > .055
 	spray(m, dt, intensity if on else 0., roost)
 	if on:
 		# At speed the camera passes a released grain in a tenth of a
 		# second. Trade drifting dust for frequent, short granular jets.
 		var fast := smoothstep(8., 24., m.v.length()) * smoothstep(.05, .54, pickup)
 		var share := minf(.9, .72 * pickup + .63 * fast)
-		pending += dt * (14. + intensity * 89. + roost * 29. + fast * 75.)
+		pending += dt * maxf(.32,stream_scale) * (14. + intensity * 89. + roost * 29. + fast * 75.)
 		var count := int(pending)
 		pending -= count
 		for j in count:
@@ -499,21 +525,25 @@ func sync(m, dt: float):
 		if puff[8]:
 			var arc := arc_point(puff)
 			var span: float = (
-				(.182 + .23 * puff[7] + (1.17 + 1.27 * puff[7]) * age) * (.83 + .41 * puff[6])
+				(.127 + .23 * puff[7] + (.75 + 1.13 * puff[7]) * age) * (.83 + .41 * puff[6])
 			)
-			var opacity := density * (.79 + .09 * float(puff[7])) * (1. - smoothstep(.28, 1., f))
+			var opacity := density * (.46 + .27 * float(puff[7])) * (1. - smoothstep(.28, 1., f))
 			if puff[1].y < age * 9.81 and arc.y < m.sand.height(arc.x, arc.z):
 				seeds[i] = null
 				continue
 			clouds.add(arc, Vector3(span * 1.31, span, 1.), Color(-puff[5], puff[6], f, opacity))
 			continue
-		var radius: float = .154 + (1.32 + .91 * puff[6]) * sqrt(f) * density
+		var radius: float = .157 + (1.07 + .85 * puff[6]) * sqrt(f) * density
 		# Integrate the gust over the life of the fine dust. Coarse grains
 		# above follow a ballistic path with much less wind coupling.
 		var delta: Vector4 = m.sand.wind_frame - m.sand.airflow(m.sand.clock - age)
 		var travel: Vector3 = m.sand.DOWNWIND * delta.x + m.sand.CROSSWIND * delta.y
-		var drift := travel * (.33 * smoothstep(0., .72, age)) + Vector3.DOWN * .19 * age
-		var point: Vector3 = puff[0] + puff[1] * ((1. - exp(-2.66 * age)) / 2.66) + drift
-		var alpha := (1. - f) * (1. - f) * density * .123 * float(puff[7])
+		var drift := travel * (.51 * smoothstep(0., .72, age)) + Vector3.DOWN * .24 * age
+		# Fines peel off the low edge of the fan and roll into the wake.
+		# This uses puff age, so a pause or replay never advances the curl.
+		var eddy:float=TAU*puff[6]+age*4.17
+		drift+=((m.sand.CROSSWIND*sin(eddy)) + Vector3.UP*cos(eddy))*.19*age
+		var point: Vector3 = puff[0] + puff[1] * ((1. - exp(-3.74 * age)) / 3.74) + drift
+		var alpha := (1. - f) * (1. - f) * density * .078 * float(puff[7])
 		clouds.add(point, Vector3(radius * 1.22, radius, 1.), Color(puff[5], puff[6], f, alpha))
 	clouds.draw(multimesh)

@@ -30,7 +30,7 @@ static func verify(game):
 					# A primed buffer can have joins even if mixing stalled on a layout switch.
 					ok = ok and voice.joins > 0 and voice.playback.get_playback_position() > 0.
 			for m in game.riders:
-				print("  Rider distance %.1f m, best flight %.2f s" % [m.total, m.best_air])
+				print("  Rider distance %.1f m, best flight %.2f s, last jump %.2f m, crashes %d" % [m.total, m.best_air, m.last_distance, m.crash_count])
 				# The first two smaller Launch Valley jumps land within seven seconds.
 				ok = ok and m.total > 120. and m.best_air > .85 and m.best_air < 1.2
 				ok = ok and m.last_distance > 22. and m.crash_count == 0

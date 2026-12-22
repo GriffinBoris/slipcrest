@@ -8,13 +8,15 @@ varying vec3 stone;
 // Each player gets the same individual stones at any common world position.
 // The first population sits on scoured flats, the second only appears in
 // broken banks. A fresh deposit buries gravel and tire pressure crushes clods.
+#include "res://shaders/ground.gdshaderinc"
+
 void vertex(){
 	vec2 origin=MODEL_MATRIX[3].xz;
 	int outer_count=outer*outer;
 	bool clod=INSTANCE_ID>=outer_count;
 	int n=clod?INSTANCE_ID-outer_count:INSTANCE_ID;
 	int width=clod?inner:outer;
-	float spacing=clod?.124:.92;
+	float spacing=clod?.081:.87;
 	vec2 cell=floor(origin/spacing)+vec2(float(n%width),float(n/width))-float(width/2);
 	vec2 seed=cell+floor(phase*52.)+(clod?vec2(98.,-107.):vec2(688.,593.));
 	vec2 p=(cell+vec2(grain(seed),grain(seed+24.)))*spacing;
@@ -26,40 +28,66 @@ void vertex(){
 	float radius=0.;
 	float colour=grain(seed-33.);
 	float level=0.;
+	float d=lane_distance(p);
+	float debris=talus(p,dist);
+	float strip=1.-smoothstep(2.35,4.16,d);
+	float shoulder=smoothstep(2.32,3.53,d)*(1.-smoothstep(4.5,6.51,d));
+	float road=max(strip,basin_track(p));
 	if(clod){
-		if(cut>.004){
+		float scoured=(1.-smoothstep(.0006,.003,abs(cut)))*
+			smoothstep(.46,.83,noise((p+phase)*1.427)*.68+.47*amount);
+		if(cut>.004 || scoured>.05){
 			float contact=textureLod(density_grid,patch_uv(p),0.).r;
 			float rim=smoothstep(.004,.041,cut)*(1.-contact);
-			radius=(.009+.028*amount*amount)*rim;
-			h=base(p)+(sheet(p).x+grounded_sheet(p,length(p-patch_center)))+cut;
+			radius=(.006+.016*amount*amount)*rim;
+			radius+=scoured*amount*(.0098+.011*shoulder+.013*debris)*(1.-.72*road)*(1.-contact);
+			level=-.17;
+			h=base(p);
 		}
-		stone=mix(vec3(.276,.136,.064),vec3(.62,.361,.178),colour);
+		stone=mix(vec3(.112,.061,.029),vec3(.54,.354,.185),colour);
+		if(colour>.933)stone=vec3(.65,.558,.42);
 	}else{
 		float cluster=noise((p+phase)*.067)*.43+.38*noise((p+phase)*.287)+.19*noise(p*1.3);
 		float present=smoothstep(.48,.70,cluster+.10*amount);
 		h=base(p);
 		present*=1.-smoothstep(14.,42.,h);
+		present=max(present,smoothstep(.27,.68,cluster)*(.86*shoulder+.29*yard(p)));
+		present*=1.-.91*road;
 		present*=1.-max(playa(p),park_mix(p));
 		present*=1.-smoothstep(.009,.069,abs(cut));
 		// A clear run down the starting line.
 		present*=.37+.63*smoothstep(2.,9.,max(abs(p.x),abs(p.y-135.)-255.));
-		radius=(.023+.095*amount*amount)*present;
-		h+=(sheet(p).x+grounded_sheet(p,length(p-patch_center)))+cut;
-		level=-.137;
+		present=max(present,debris*(1.-smoothstep(.004,.031,abs(cut))));
+		radius=(.023+(.095+.145*debris)*amount*amount)*present;
+		level=-.11-.17*grain(seed+17.);
 		stone=mix(vec3(.184,.105,.061),vec3(.48,.329,.195),colour);
 		if(colour>.92)stone=vec3(.493,.408,.293);
 	}
 	radius*=fall;
 	if(radius>.0007){
+		vec2 grade=road_grade(p,d);
+		Bed bed=bed_at(p,d,h,debris);
+		h+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist);
+		if(bed.cover>.001){
+			float top=bed_height(p,bed,dist);
+			float clean=1.-textureLod(density_grid,patch_uv(p),0.).r;
+			h+=top*clean*(1.-smoothstep(.001,.017,abs(cut)));
+			stone=mix(stone,stone*mix(vec3(.76,.92,1.19),vec3(1.06,.89,.79),bed.ore),bed.cover);
+		}
 		float a=TAU*grain(seed-7.);
 		vec2 turn=vec2(cos(a),sin(a));
 		vec3 v=VERTEX;
+		// Undercut individual corners. A shared seed keeps each vertex
+		// at the same point for every triangle and both split views.
+		float chip=grain(seed+round(v.xz*18.));
+		v.xz*=.74+.45*chip;
+		v.y+=.23*(chip-.5);
 		v.x*=.46+.68*grain(seed+46.);
 		v.y*=.47+grain(seed-82.);
 		v.xz=vec2(dot(v.xz,turn),dot(v.xz,vec2(-turn.y,turn.x)));
 		v.x+=v.y*(grain(seed+69.)-.5)*.72;
 		v.y+=level;
-		stone*=.47+.54*smoothstep(-.22,.55,v.y);
+		stone*=.34+.68*smoothstep(-.18,.48,v.y);
 		stone*=open_shade(vec3(p.x,h,p.y));
 		NORMAL=normalize(vec3(v.x,.45+v.y,v.z));
 		VERTEX=vec3(p.x-origin.x,h,p.y-origin.y)+radius*v;
@@ -75,7 +103,14 @@ void fragment(){
 	vec3 p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
 	float grains=noise(p.xz*68.+p.y*23.);
 	float sparkle=noise(p.xz*167.+p.y*57.);
-	ALBEDO=stone*(.71+.37*grains+.24*sparkle);
-	ROUGHNESS=.69+.23*sparkle;
+	vec2 uv=vec2(p.x+.36*p.z-.18*p.y,p.z-.84*p.y)*2.85;
+	vec4 rock=texture(aggregate_map,vec3(uv,CLIFF));
+	vec4 worn=texture(relief_map,vec3(uv,CLIFF));
+	vec3 micro=vec3(worn.x-.5,.0,worn.y-.5);
+	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*micro*.82);
+	ALBEDO=stone*(.72+.33*grains+.19*sparkle)*mix(vec3(1.),strata_tint(rock.rgb,CLIFF),.64);
+	ALBEDO*=.61+.42*worn.a;
+	AO=worn.a;
+	ROUGHNESS=clamp(.40+.36*rock.a+.19*sparkle,.48,.98);
 	SPECULAR=.26;
 }

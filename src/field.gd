@@ -8,13 +8,19 @@ const FINE_GRID := 224
 const W := 24
 const SIDE := Sand.TILE + 1
 static var rings: ArrayMesh
+static var reduced: ArrayMesh
+static var shade_rings: ArrayMesh
+static var shade_reduced: ArrayMesh
+var caster: MeshInstance3D
 var model: Sand
 var revision := -1
 var material: ShaderMaterial
 var drift := ShaderMaterial.new()
+var plants:=preload("res://src/undergrowth.gd").new()
 var grass := ShaderMaterial.new()
 var scrub := ShaderMaterial.new()
 var gravel := ShaderMaterial.new()
+var outcrops := preload("res://src/ground_material.gd").new()
 var cuts := Texture2DArray.new()
 var distant := preload("res://src/distant_tracks.gd").new()
 var density := Texture2DArray.new()
@@ -31,28 +37,35 @@ var origin := Vector2i(10000000, 10000000)
 # The 3.75 m centre covers the axles of the long-wheelbase truck at rest.
 # At half cell spacing, bilinear interpolation can describe individual rut
 # walls between the stored samples. The volume and contact grid are unchanged.
-static func clipmap() -> ArrayMesh:
+static func clipmap(lean := false, shadows := false) -> ArrayMesh:
 	var p := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var previous := 0
-	for level in range(-1, 13):
+	# The depth pass samples the identical displacement shader with one
+	# quad per four visible quads. Leave off the six outer rings beyond
+	# 135/180 m where precomputed dune horizons already take over.
+	var stride := 2 if shadows else 1
+	for level in range(-2, 7 if shadows else 13):
 		var width := GRID
-		if level == -1 or level == 2:
+		if level <= -1 or level == 2:
 			width = NEAR_GRID
 		elif level in [0, 1]:
 			width = FINE_GRID
+		if lean:
+			width = width*3/4
+		width /= stride
 		var half := width / 2
 		var hole := previous / 4
 		previous = width
 		var start := p.size()
-		var s := Sand.PITCH * .5 * (1 << (level + 1))
+		var s := Sand.PITCH * .25 * (1 << (level + 2))
 		for iz in range(-half, half + 1):
 			for ix in range(-half, half + 1):
-				p.append(Vector3(ix * s, s, iz * s))
+				p.append(Vector3(ix * s * stride, s, iz * s * stride))
 				if ix == half or iz == half:
 					continue
 				if (
-					level >= 0
+					level >= -1
 					and ix >= -hole
 					and ix < hole
 					and iz >= -hole
@@ -86,13 +99,23 @@ func setup(world: Sand, layer: int) -> void:
 	layers = layer
 	if not rings:
 		rings = clipmap()
+		reduced = clipmap(true)
+		shade_rings = clipmap(false,true)
+		shade_reduced = clipmap(true,true)
 	mesh = rings
 	custom_aabb = AABB(Vector3(-7600, -160, -7600), Vector3(15200, 580, 15200))
 	material = ShaderMaterial.new()
 	material.shader = preload("res://shaders/sand.gdshader")
+	preload("res://src/ground_material.gd").bind(material)
 	material.set_shader_parameter("wind_forms", preload("res://assets/sand/ripples.png"))
 	material.set_shader_parameter("mineral_grains", preload("res://assets/sand/grain.jpg"))
 	material.set_shader_parameter("mineral_relief", preload("res://assets/sand/minerals.jpg"))
+	material.set_shader_parameter("silt_albedo",preload("res://assets/study/silt_albedo.jpg"))
+	material.set_shader_parameter("silt_n",preload("res://assets/study/silt_n.jpg"))
+	material.set_shader_parameter("silt_h",preload("res://assets/study/silt_h.jpg"))
+	material.set_shader_parameter("shoal_albedo",preload("res://assets/study/shoal_albedo.jpg"))
+	material.set_shader_parameter("shoal_n",preload("res://assets/study/shoal_n.jpg"))
+	material.set_shader_parameter("shoal_h",preload("res://assets/study/shoal_h.jpg"))
 	# Two populations of world-anchored wisps, each with a 21x21 window.
 	# Both views reconstruct identical cells wherever their windows overlap.
 	var dust := MultiMeshInstance3D.new()
@@ -110,11 +133,14 @@ func setup(world: Sand, layer: int) -> void:
 	drift.shader = preload("res://shaders/blowing_sand.gdshader")
 	dust.material_override = drift
 	add_child(dust)
-	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, grass))
-	add_child(preload("res://src/undergrowth.gd").cluster(layer, custom_aabb, scrub, true))
+	plants.setup(layer,custom_aabb,grass,scrub,self)
 	add_child(preload("res://src/gravel.gd").scatter(layer, custom_aabb, gravel))
+	var height_data:=Sand.ContactBed.survey()
+	for mat in [material,gravel,drift]:
+		mat.set_shader_parameter("contact_bed",height_data)
 	bind_surface("height_tex", model.texture())
 	bind_surface("relief_tex", model.relief_texture())
+	bind_surface("drift_tex", Sand.drift_texture())
 	bind_surface("flow_tex", model.flow_texture())
 	bind_surface("horizon_tex", model.shadow_texture())
 	bind_surface("twilight_tex", model.twilight_texture())
@@ -141,6 +167,14 @@ func setup(world: Sand, layer: int) -> void:
 	bind_surface("patch_count", float(W))
 	bind_surface("cell_pitch", Sand.PITCH)
 	material_override = material
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	caster = MeshInstance3D.new()
+	caster.layers = layer
+	caster.mesh = shade_rings
+	caster.material_override = material
+	caster.custom_aabb = AABB(Vector3(-185.,-160.,-185.),Vector3(370.,580.,370.))
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(caster)
 
 
 # Sky occlusion under a body and its tires. Use the displayed axles, including
@@ -173,6 +207,17 @@ func bind_surface(key: StringName, value: Variant):
 	grass.set_shader_parameter(key, value)
 	scrub.set_shader_parameter(key, value)
 	gravel.set_shader_parameter(key, value)
+
+
+func detail(lean: bool):
+	# Retain all 15 rings including the finer display mesh at the tires.
+	# Only the radius of each transition changes, including the last
+	# ring which still reaches past the far clip plane on both axes.
+	var target := reduced if lean else rings
+	if mesh!=target:
+		mesh = target
+		caster.mesh = shade_reduced if lean else shade_rings
+		material.set_shader_parameter("ring_scale",.75 if lean else 1.)
 
 
 func atmosphere(index: int):
@@ -226,6 +271,7 @@ func sync(pos: Vector3) -> void:
 	var center := Vector2i(floori(pos.x / Sand.SPAN), floori(pos.z / Sand.SPAN))
 	var next := center - Vector2i(W / 2, W / 2)
 	var reset := revision != model.revision
+	plants.sync(model, Vector2(pos.x,pos.z),reset)
 	distant.sync(model, center, reset)
 	if reset:
 		revision = model.revision
@@ -243,9 +289,14 @@ func sync(pos: Vector3) -> void:
 					updates[key] = true
 	# Also refresh the neighbours that borrow a row or a column.
 	for changed: Vector2i in model.dirty:
-		for delta: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]:
-			var key := changed + delta
-			if area.has_point(key):
-				updates[key] = true
+		var edges: int = model.dirty[changed]
+		if area.has_point(changed):
+			updates[changed] = true
+		if edges & Sand.EDGE_X and area.has_point(changed+Vector2i.LEFT):
+			updates[changed+Vector2i.LEFT] = true
+		if edges & Sand.EDGE_Y and area.has_point(changed+Vector2i.UP):
+			updates[changed+Vector2i.UP] = true
+		if edges & 4 and area.has_point(changed-Vector2i.ONE):
+			updates[changed-Vector2i.ONE] = true
 	for key in updates:
 		_upload(key)

@@ -40,9 +40,10 @@ func _ready() -> void:
 	sky_mat.shader = preload("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("clouds", preload("res://assets/sky/dusk.hdr"))
 	sky_mat.set_shader_parameter("daylight", preload("res://assets/sky/daylight.hdr"))
+	sky_mat.set_shader_parameter("afternoon", preload("res://assets/study/afternoon.hdr"))
 	sky_mat.set_shader_parameter("ranges", preload("res://assets/sky/ranges.png"))
 	env.sky.sky_material = sky_mat
-	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_512
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color("90b8ef")
@@ -51,10 +52,10 @@ func _ready() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	# Leave room for sand glare and polished metal without clipping gear.
-	env.tonemap_exposure = 1.04
-	env.tonemap_agx_contrast = 1.49
+	env.tonemap_exposure = 1.10
+	env.tonemap_agx_contrast = 1.48
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.044
+	env.adjustment_saturation = .938
 	env.fog_enabled = true
 	env.fog_density = .00055
 	env.fog_light_color = Color("c7c4ca")
@@ -62,11 +63,15 @@ func _ready() -> void:
 	env.fog_sun_scatter = .081
 	env.fog_sky_affect = .0
 	env.ssao_enabled = true
-	env.ssao_radius = .84
+	env.ssao_radius = .51
+	env.ssil_radius = 2.14
+	env.ssil_intensity = 1.11
+	env.ssil_sharpness = .68
+	env.ssil_normal_rejection = .72
 	env.ssao_power = 1.82
-	env.ssao_intensity = 2.02
+	env.ssao_intensity = 3.05
 	env.glow_enabled = true
-	env.glow_intensity = .156
+	env.glow_intensity = .092
 	env.glow_bloom = .003
 	we.environment = env
 	add_child(we)
@@ -78,21 +83,23 @@ func _ready() -> void:
 	key.shadow_enabled = true
 	# Distant dunes already have the sun horizon. Concentrate the four
 	# shadow cascades near the tires to avoid streaks on grazing slopes.
-	key.shadow_bias = .10
-	key.shadow_normal_bias = 1.13
+	key.light_angular_distance = .64
+	key.shadow_bias = .041
+	key.shadow_normal_bias = .84
 	key.directional_shadow_max_distance = 90.
-	key.directional_shadow_split_1 = .056
+	key.directional_shadow_split_1 = .066
 	key.directional_shadow_split_2 = .148
 	key.directional_shadow_split_3 = .394
 	key.directional_shadow_blend_splits = true
-	key.shadow_blur = 1.41
+	key.shadow_blur = 1.16
 	key.look_at(-Vector3(1., .608, 1.), Vector3.UP)
 
 
-func quality(high: bool) -> void:
-	env.ssao_enabled = high
+func quality(high: bool, full_detail := true) -> void:
+	env.ssao_enabled = high and full_detail
+	env.ssil_enabled = high and full_detail
 	env.glow_enabled = high
-	key.directional_shadow_max_distance = 114. if high else 74.
+	key.directional_shadow_max_distance = 94. if high and full_detail else 74.
 
 
 # Fixed presets use baked horizons. The day cycle traces its own sun path.
@@ -108,6 +115,7 @@ var climate := -1
 var storm_time := 0.
 var front := Vector4.ZERO
 var shimmer := true
+var budget := 1.
 const DUSK_LENGTH := 180.
 var dusk_time := 0.
 var sky_stamp := -1.
@@ -187,6 +195,17 @@ func conditions(index: int, dt: float, riders: Array) -> void:
 		var pulse := sin(.68 * storm_time + 1.7 * sin(.22 * storm_time))
 		env.fog_density = DENSITY[index] * (1. + .224 * pulse)
 		key.light_energy = ENERGY[index] * (1. - .17 * pulse)
+	# Use near-field light shafts only in suspended dust and night air.
+	# Distant extinction remains governed by the horizon fog.
+	var thickness := maxf(front.y,1. if index==3 else (.14 if lamp_needed else 0.))
+	var fog := env.ssao_enabled and budget>=.82 and thickness>.01
+	if env.volumetric_fog_enabled!=fog:
+		env.volumetric_fog_enabled = fog
+	if fog:
+		env.volumetric_fog_length = 105.
+		env.volumetric_fog_density = .0022*thickness
+		env.volumetric_fog_albedo = Color("bcd3ea").lerp(Color("ffca93"),thickness)
+		env.volumetric_fog_anisotropy = .43
 	_air(terrain)
 
 
@@ -218,6 +237,19 @@ func _fixed(index: int):
 	env.fog_density = DENSITY[index]
 	env.fog_light_energy = HAZE_ENERGY[index]
 	env.fog_sun_scatter = SCATTER[index]
+	if index in [0,1]:
+		var late := index == 1
+		key.light_color = Color("ffba81" if late else "ffdfbb")
+		key.light_energy = 2.89 if late else 3.28
+		env.ambient_light_color = Color("aabed8" if late else "b0ccec")
+		env.ambient_light_sky_contribution = .68
+		env.ambient_light_energy = .41 if late else .356
+		env.fog_density = .00221 if late else .00102
+		env.fog_light_color = Color("ffca92" if late else "e0e3eb")
+		env.fog_light_energy = .54 if late else .685
+		env.fog_sun_scatter = .19 if late else .118
+	else:
+		env.ambient_light_sky_contribution = .335
 
 
 # Eight minutes of daylight and four of night. The accelerated clock is
@@ -264,7 +296,7 @@ func _air(terrain):
 		drift = Vector2(-.357, .934) * distance + terrain.phase * 9.7
 		drift += Vector2(.934, .357) * (flow.y * 4.1 + 28. * sin(terrain.clock * .041))
 		threshold += .038 * sin(terrain.clock * .034 + .37 * terrain.phase.x)
-	var depth := .69 * smoothstep(.05, .36, key.basis.z.y)
+	var depth := (.14 if climate < 2 else .69) * smoothstep(.05, .36, key.basis.z.y)
 	if climate == 3:
 		depth = 0.
 	cloud_state = Vector4(drift.x, drift.y, threshold, depth)

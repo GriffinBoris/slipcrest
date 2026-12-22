@@ -33,7 +33,7 @@ float gust(int x,int y,int scale) {
 void start(){
     for(int y=0;y<side;y++) for(int x=0;x<side;x++){
         bed[y][x]=.015f*hash(x,y)+.021f*gust(x,y,8);
-        hop[y][x]=4.87f+1.66f*gust(x,y,128)+.58f*gust(x,y,32);
+        hop[y][x]=5.36f+2.24f*gust(x,y,128)+.72f*gust(x,y,32);
         shear[y][x]=1.32f*gust(wrap(x+375),y,256)+.56f*gust(x,y,64);
         flurry[y][x]=.315f+.126f*gust(wrap(x+129),y,128)+.087f*gust(x,y,64);
     }
@@ -42,11 +42,14 @@ void step(int k) {
     // Incoming saltating grains hit a windward slope more often than a
     // sheltered face. Send the excess splash to four downwind neighbours.
     // Signed flux is the perturbation around uniform background transport.
-    float direction=.35f*std::sin(k*.084f);
+    float direction=.46f*std::sin(k*.084f)+.28f*std::sin(k*.047f);
     for(int y=0;y<side;y++) for(int x=0;x<side;x++){
         float h=bed[y][x];
         float pitch=(bed[wrap(y+1)][x]-bed[wrap(y-1)][x])*.5f;
-        float q=flurry[y][x]*std::clamp(pitch,-.055f,.128f);
+        // Upwind crests intercept incoming splash and starve the lee.
+        float shadow=std::max(bed[wrap(y-5)][x]-h,.42f*(bed[wrap(y-14)][x]-h));
+        float exposed=1.f-.79f*std::clamp(shadow*.86f,0.f,1.f);
+        float q=flurry[y][x]*std::clamp(pitch,-.055f,.128f)*exposed;
         float run=hop[y][x]+.52f*std::clamp(h,-1.f,1.f);
         float across=3.f+direction+shear[y][x];
         int a=int(across), b=int(run);
@@ -76,7 +79,7 @@ unsigned char encode(float a) {
 } // namespace
 int main(){
     start();
-    for(int k=0;k<88;k++) step(k);
+    for(int k=0;k<104;k++) step(k);
     double sum=0.,rms=0.;
     for(int y=0;y<side;y++) for(int x=0;x<side;x++){
         float h=bed[y][x];

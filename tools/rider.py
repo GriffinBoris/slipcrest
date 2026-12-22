@@ -40,7 +40,12 @@ for entry in [
     ("shell", "ece9df", 0.28),
     ("carbon", "10121b", 0.32),
     ("stripe", "ff420f", 0.26),
-    ("iridium", "fc8d11", 0.086, 0.91),
+    ("iridium", "c88838", 0.078, 0.955),
+    ("webbing", "252837", 0.83),
+    ("leather", "342f30", 0.56),
+    ("ceramic", "b8c4c7", 0.27, 0.66),
+    ("hydration", "31566a", 0.49),
+    ("thread", "ae9875", 0.69),
     ("amber", "ffbe37", 0.32),
     ("trim", "939494", 0.33, 0.67),
     ("kit", "272732", 0.81),
@@ -56,8 +61,8 @@ def occlusion(mesh):
     tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [f.vertices[:] for f in mesh.polygons])
     attr = mesh.color_attributes.new(name="Occlusion", type="BYTE_COLOR", domain="POINT")
     rays = []
-    for i in range(24):
-        z = (i + 0.5) / 24
+    for i in range(48):
+        z = (i + 0.5) / 48
         r = sqrt(1 - z * z)
         rays.append(Vector((r * cos(i * 2.39996), r * sin(i * 2.39996), z)))
     for v in mesh.vertices:
@@ -68,7 +73,7 @@ def occlusion(mesh):
             hit = tree.ray_cast(start, q @ d, 0.079)[3]
             if hit is not None:
                 score += (1 - hit / 0.079) * d.z
-        tint = max(0.18, 1 - score / 12)
+        tint = max(0.18, 1 - score / 24)
         attr.data[v.index].color = (tint, tint, tint, 1)
 
 
@@ -261,6 +266,11 @@ def jersey(row, a):
     fold += 0.005 * crease((y - 0.372 - 0.10 * sin(a - 0.34)) / 0.023) * (0.45 + 0.55 * abs(s))
     fold += 0.004 * crease((y - 0.406 + 0.12 * sin(a + 0.74)) / 0.014) * (0.5 + 0.5 * abs(s))
     fold += 0.004 * (sin(a * 15 + y * 16) + 0.55 * sin(29 * a - y * 28)) * (0.34 + 0.66 * abs(s))
+    # Short compression folds split outwards at the edge of the chest shield.
+    for j in range(4):
+        weight = bell((abs(s) - .76) * 4.2)
+        fold += weight * .0069 * crease((y - .138 - .036*j - .064*cos(a*2+.4*j) - .012*sin(5*a+j))/ .0095)
+    fold += .0052*crease((y-.46+.062*cos(3*a)-.055*s)/.011)*yoke
     fold *= limit((y - 0.062) * 45) * limit((0.538 - y) * 29)
     # Draw tighter diagonally toward the neck.
     seam = 0.0037 * bell((abs(x) + y * 0.94 - 0.587) / 0.007) * high
@@ -357,9 +367,9 @@ def torso():
             (0.533, 0.096, 0.074, 0.012),
             (0.539, 0.083, 0.066, 0.016),
         ],
-        0.0061,
+        0.0038,
     )
-    ring(rows, 80, "kit", jersey, lambda r, u: (7 + u * 2034, 14 + (0.539 - r[0]) * 812 / 0.481))
+    ring(rows, 120, "kit", jersey, lambda r, u: (7 + u * 2034, 14 + (0.539 - r[0]) * 812 / 0.481))
     # Deep padded collar, diagonal binding and balaclava under the helmet.
     loft(
         [
@@ -384,6 +394,85 @@ def torso():
         n=56,
         warp=lambda x, y, z, a: (x, y - 0.018 * max(0, cos(a)) - 0.014 * sin(a) ** 2, z + 0.009),
     )
+    # Low-profile rally hydration harness. Each strap follows the
+    # garment on the same pivot. A bound edge rolls over each shoulder.
+    for s in (-1,1):
+        course = [(s*x,y,z) for x,y,z in [
+            (.141,.194,.049),(.138,.24,.053),(.130,.281,.076),(.126,.328,.105),
+            (.117,.368,.120),(.115,.402,.123),(.118,.459,.11),(.118,.498,.079),
+            (.116,.518,.046),(.112,.525,.007),(.111,.514,-.061),
+            (.116,.47,-.114),(.106,.405,-.146),(.11,.334,-.152),
+            (.128,.265,-.121),(.127,.207,-.067),(.148,.186,-.017),(.141,.194,.037)]]
+        hose(course,(.023,.005),"webbing",12,(1,0,0),.36)
+        for side in (-1,1):
+            seam=[(x+side*.021,y,z) for x,y,z in course]
+            hose(seam,.0023,"leather",7)
+        pad((s*.119,.399,.126),(.056,.052,.017),"carbon")
+        for y in (.379,.416):
+            pad((s*.119,y,.136),(.049,.005,.006),"mold")
+        pad((s*.119,.399,.139),(.036,.025,.005),"webbing")
+        pad((s*.117,.454,.109),(.037,.008,.006),"thread")
+        hose([(s*.128,.24,.066),(s*.16,.232,.04),(s*.163,.227,-.049),
+              (s*.131,.234,-.106)],(.018,.005),"webbing",10,(0,1,0),.4)
+        # Centre the load at the sternum. A short buckle bridges the two
+        # straps, covering the compressed fold across the chest.
+        hose([(s*.136,.284,.068),(s*.106,.285,.097),(s*.081,.285,.112),
+              (s*.034,.284,.121),(s*.01,.284,.121)], (.012,.003),"webbing",10,(0,1,0),.38)
+        pad((s*.014,.285,.123),(.035,.031,.012),"carbon")
+        pad((s*.021,.285,.129),(.005,.019,.005),"mold")
+        # Reflective bartacks at the strap join.
+        for j in range(5):
+            x=s*(.101+j*.008)
+            hose([(x,.397,.142),(x+s*.005,.402,.142)],.00087,"thread",6)
+    # Roll-top bladder and a curved top welt, moved by the jacket bone.
+    pad((0.,.345,-.156),(.215,.304,.067),"webbing",.52)
+    pad((0.,.353,-.186),(.193,.258,.032),"leather",.49)
+    for side in (-1,1):
+        hose([(side*x,y,z) for x,y,z in [(0,.474,-.191),(.067,.466,-.192),
+             (.089,.442,-.195),(.094,.375,-.198),(.087,.258,-.19),(.054,.22,-.182)]],
+             .003,"carbon",9)
+        for j in range(3):
+            y=.278+.045*j
+            pad((side*.071,y,-.203),(.044,.022,.006),"webbing")
+        hose([(side*.081,.433,-.204),(side*.027,.409,-.207)],.004,"thread",7)
+    hose([(.104,.456,-.139),(.123,.514,-.067),(.133,.531,.025),(.14,.504,.081),
+          (.148,.461,.125),(.154,.401,.139),(.151,.367,.145),(.128,.339,.148),
+          (.093,.333,.15),(.062,.342,.15),(.046,.357,.148)],.0062,"hydration",12)
+    hose([(.063,.341,.15),(.047,.357,.148),(.043,.366,.148)],.009,"mold",12)
+    pad((.044,.369,.148),(.024,.018,.012),"stripe")
+    for j in range(3):
+        def neck(a):
+            return (.073*sin(a),.527+.009*j+.008*cos(3*a+j*.3),.011+.078*cos(a))
+        hose([neck(i*TAU/52) for i in range(53)],.004,"knit",9)
+    # Pack bellows, compression loops and a physical slip pocket for the
+    # number panel. The front zipper terminates just below the rolled rim.
+    for s in (-1,1):
+        cord=[(s*x,y,z) for x,y,z in (
+            (.058,.216,-.183),(.085,.235,-.191),(.099,.302,-.190),
+            (.101,.388,-.186),(.088,.45,-.193),(.062,.465,-.196))]
+        hose(cord,.0055,"stripe",9)
+        for y in (.274,.372):
+            strap=[(s*.108,y,-.148),(s*.109,y,-.177),
+                   (s*.101,y,-.201),(s*.082,y,-.211),(s*.061,y,-.211)]
+            hose(strap,(.0105,.0026),"webbing",8,(0,1,0),.28)
+            pad((s*.083,y,-.211),(.027,.029,.008),"mold")
+            pad((s*.083,y,-.217),(.014,.018,.005),"trim")
+            pad((s*.081,y,-.22),(.009,.016,.003),"webbing")
+        hose([(s*.082,.273,-.215),(s*.061,.30,-.212),
+              (s*.064,.348,-.21),(s*.082,.372,-.215)],.0021,"amber",7)
+        for k in range(10):
+            y=.279+.0104*k
+            hose([(s*.052,y,-.206),(s*.052,y+.0056,-.206)],.00078,"thread",5)
+        # Retroreflective bars are split at the access zipper.
+        hose([(s*.077,.259,-.205),(s*.057,.25,-.208),(s*.009,.25,-.207)],
+             (.005,.002),"shell",9,(0,1,0),.5)
+        hose([(s*.075,.24,-.201),(s*.056,.232,-.205),(s*.009,.232,-.204)],
+             (.003,.002),"stripe",8,(0,1,0),.5)
+    pad((0.,.317,-.204),(.119,.101,.007),"leather")
+    hose([(-.067,.401,-.204),(0.,.398,-.208),(.067,.401,-.204)],.0036,"mold",9)
+    pad((.041,.399,-.211),(.018,.009,.008),"trim")
+    hose([(.041,.399,-.213),(.037,.37,-.217),(.046,.37,-.217),(.043,.399,-.213)],
+         .0017,"stripe",7)
     end("Jacket")
 
 
@@ -1025,7 +1114,7 @@ def helmet():
         return (
             (0.123 + depth) * sin(theta),
             0.005 + h * 0.046 + notch - 0.005 * abs(theta) ** 3,
-            0.044 + (0.122 + depth) * cos(theta) + 0.002 * h,
+            0.044 + (0.122 + depth) * cos(theta) + 0.002 * h + .0065*(1.-min(1.,h*h)),
         )
 
     layers = [
@@ -1053,7 +1142,7 @@ def helmet():
     ]
     ring(
         layers,
-        64,
+        112,
         ["knit", "carbon", "stripe", "stripe", "stripe", "amber", "carbon", "carbon", "carbon"]
         + ["iridium"] * (len(layers) - 10),
         goggles,
@@ -1299,6 +1388,38 @@ def helmet():
             [0.003, 0.005, 0.005, 0.003],
             "carbon",
         )
+    # Recessed intakes on the wrapped cheek rather than a flat
+    # painted dark stripe. Wrist, bar and neck attachements stay intact.
+    for side in (-1,1):
+        def cheek(t,v):
+            a=side*(.49+t*.79)
+            r=(-.121+.048*t+.027*v,.104+.010*t,.124,.224-.011*t)
+            x,y,z=shape(r,a)
+            return Vector((x+side*.005, y+.002*sin(t*pi), z+.005))
+        # Individual fins with contrasting lips spanning the dark recess.
+        for k in range(12):
+            u=k/12
+            hose([cheek(u,v) for v in (0.,.5,1.)],(.006,.0035),"carbon",7,(0,0,1),.32)
+        for v in (-.09,1.065):
+            hose([cheek(j/16,v) for j in range(17)],.0035,"mold",7)
+        for j in range(6):
+            u=j*.16+.03
+            hose([cheek(u+.045*v,v)+Vector((side*.004,0,.003)) for v in (0.,.4,1.)],.00145,"mold",6)
+        # Tear-off film cartridges, protective tabs and axle pins
+        # sit outside the goggle frame between the lens and the elastic.
+        x=side*.124
+        hose([(x,-.025,.112),(x,-.021,.112),(x,.033,.108),(x,.039,.108)],
+             [.009,.013,.013,.009],"mold",16)
+        for y in (-.022,.029):
+            pad((x,y,.112),(.026,.009,.026),"carbon",.73)
+        for j in range(4):
+            pad((side*.136,.009-j*.006,.111),(.004,.003,.018),"leather")
+        for v in (-.36,.36):
+            hose([band((v,.0032), side*(1.25+i*.025)) for i in range(72)],.0008,"thread",5)
+        for j in range(3):
+            q=1.47+j*.052
+            hose([band((v,.005),side*q) for v in (-.46,.0,.46)],.0024,"mold",6)
+        hose([goggles((.91,.0074),side*i*pi/49) for i in range(50)],.0016,"leather",7)
     end("Helmet")
 
 

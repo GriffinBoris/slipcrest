@@ -15,6 +15,8 @@ var airborne := MultiMesh.new()
 var moving := {}
 var last_frame := []
 var wings := AudioStreamPlayer.new()
+var water_job
+var visitors=Wildlife.new({"key":Vector2i(1,1),"seed_id":596,"center":Vector2(24.,42.),"yaw":0.,"wildlife":2},[])
 
 
 func _ready():
@@ -162,6 +164,18 @@ func step(terrain, wild: Vector2, eyes: Array, riders: Array, sound := false, st
 			balloon(site,terrain)
 		if site.whirlwind and dust.centers.size() < WHIRLS*PUFFS:
 			whirl(dust,site,terrain,eyes)
+	if water_job and Atlas.distance_sq(Vector2(23.,42.),eyes)<118.*118.:
+		var t:float=water_job.clock
+		for k in 3:
+			var drink:float=smoothstep(0.,1.,water_job.water)*smoothstep(1.5,10.+1.92*k,t-water_job.mill_time)
+			var ease:float=drink*(1.-water_job.retreat)
+			var dst:=Vector2(22.26+1.26*k,40.19-.32*(k%2))
+			var start:=Vector2(27.32+2.3*k,26.3-2.81*k)
+			var pt:=start.lerp(dst,ease)
+			var facing:=atan2(dst.x-start.x,dst.y-start.y)*(1.-smoothstep(.89,1.,ease))
+			var walk:float=sin(ease*PI)
+			facing+=PI*smoothstep(.05,.63,water_job.retreat)
+			visitors.oryx(self,terrain,pt,facing,t*8.+k*2.,walk*.54,clampf(water_job.retreat,0.,1.),t+2.2*k)
 	last_frame = [moving,dust]
 	display(last_frame)
 

@@ -4,6 +4,7 @@ extends RefCounted
 # change a location. Negative IDs are reserved for authored drop corridors.
 const Machine = preload("res://src/machine.gd")
 const Parks = preload("res://src/parks.gd")
+const District = preload("res://src/district.gd")
 const CELL := 176.
 const RANGE := 510.
 const KEEP := 618.
@@ -62,6 +63,12 @@ static func distance_sq(p: Vector2, eyes: Array) -> float:
 
 
 func protected(p: Vector2) -> bool:
+	if absf(p.x-149.)<90. and absf(p.y+123.)<168.:return true
+	if p.distance_squared_to(District.GARAGE)<10000. or p.distance_squared_to(District.MINE)<10000.:
+		return true
+	var park := p-District.PARK
+	if absf(park.x)<54. and park.y>-80. and park.y<475.:
+		return true
 	for a: Vector2 in anchors:
 		var local := p-a
 		if local.length_squared() < 118.*118. or (absf(local.x)<39. and local.y>0. and local.y<180.):
@@ -149,6 +156,25 @@ func populate(site: Site, terrain):
 func _add(site: Site, terrain, kind: String, p: Vector2, yaw: float, size: float):
 	if site.key.y != -1000000 and protected(p):
 		return
+	if terrain.haul:
+		if terrain.haul.track(p.x,p.y)>.16:return
+		if absf(p.x-149.)<80. and absf(p.y+123.)<157.:return
+	if kind in ["tree","palm","bush"]:
+		# Choose a nearby runoff pocket, not a point on the skyline.
+		var best:=INF
+		var foot:=p
+		for j in 5:
+			var q:=p+Vector2.from_angle(yaw+2.4*j)*sqrt(j)*3.4
+			if terrain.haul and terrain.haul.track(q.x,q.y)>.16:continue
+			if site.key.y!=-1000000 and protected(q):continue
+			var y:float=terrain.base(q.x,q.y)
+			var uphill:float=terrain.base(q.x+3.,q.y-8.)-y
+			var cost:=y-.52*clampf(uphill,-2.,2.)+.32*j
+			if cost<best:
+				best=cost
+				foot=q
+		p=foot
+		if best>60. and kind=="palm":kind="tree"
 	var point := Vector3(p.x,terrain.base(p.x,p.y),p.y)
 	var frame := Basis(Vector3.UP,yaw)
 	if kind in ["tent","shelter"]:
@@ -217,6 +243,17 @@ func refresh(terrain, eyes: Array) -> bool:
 func follow(terrain, wild: Vector2, riders: Array):
 	if world_seed != terrain.world_seed:
 		reset(terrain,wild)
+	# A long ride calls this at 120 Hz. Reuse the active district
+	# between cell crossings and skip both transient position arrays.
+	var same := riders.size()==centers.size()
+	if same:
+		for i in riders.size():
+			var p: Vector3 = riders[i].p
+			if Vector2i(floori(p.x/51.),floori(p.z/51.))!=centers[i]:
+				same = false
+				break
+		if same:
+			return
 	var eyes := []
 	for rider in riders:
 		eyes.append(Vector2(rider.p.x,rider.p.z))
@@ -226,8 +263,11 @@ func follow(terrain, wild: Vector2, riders: Array):
 func contact(m: Machine):
 	# Resolve the deepest contact once per tick so a seam between columns
 	# can't multiply an impact. Keep tangential speed on glancing blows.
-	var depth := 0.
-	var normal := Vector3.ZERO
+	var shove := District.obstacle(Vector2(m.p.x,m.p.z))
+	var depth := shove.length()
+	if depth>0. and m.p.y>m.sand.base(m.p.x,m.p.z)+5.:
+		depth = 0.
+	var normal := Vector3(shove.x,0.,shove.y).normalized()
 	for site: Site in nearby_rocks:
 		if Vector2(m.p.x,m.p.z).distance_squared_to(site.center) > 60.*60.:
 			continue

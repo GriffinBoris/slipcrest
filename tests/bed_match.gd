@@ -1,0 +1,87 @@
+extends SceneTree
+
+# Read the real shader back on a regular grid at full contact resolution.
+# R and B store signed bed height in millimetres. G is the contact survey.
+const Sand = preload("res://src/sand.gd")
+const Job = preload("res://src/copper_run.gd")
+const SIZE:=Vector2i(256,32)
+const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(191,-182),
+	Vector2(171,-240),Vector2(337,337),Vector2(11469,-600),Vector2(-137,-86)]
+var failures:=0
+
+func _initialize():
+	root.unfocusable=true
+	run.call_deferred()
+
+func run():
+	var world:=Sand.new()
+	var job:=Job.new()
+	world.haul=job
+	var target:=SubViewport.new()
+	target.size=SIZE
+	target.disable_3d=true
+	target.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	root.add_child(target)
+	var plane:=ColorRect.new()
+	plane.size=SIZE
+	target.add_child(plane)
+	var mat:=ShaderMaterial.new()
+	mat.shader=Shader.new()
+	mat.shader.code="""
+shader_type canvas_item;
+render_mode unshaded;
+#include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/grade.gdshaderinc"
+uniform vec2 anchor;
+
+void fragment(){
+	vec2 p=anchor+(floor(FRAGCOORD.xy)-vec2(128.,16.))*.03125;
+	float d=lane_distance(p);
+	vec2 grade=road_grade(p,d);
+	float top=rolling_bed(p,d,0.);
+	float h=(sheet(p).x+grounded_sheet(p,0.))*grade.x-grade.y+top;
+	float mm=floor(h*1000.+32768.5);
+	COLOR=vec4(mod(mm,256.),top*1000.+128.,floor(mm/256.),255.)/255.;
+}
+"""
+	plane.material=mat
+	mat.set_shader_parameter("contact_bed",Sand.ContactBed.survey())
+	mat.set_shader_parameter("haul_roads",true)
+	mat.set_shader_parameter("road_map",job.texture())
+	mat.set_shader_parameter("flow_tex",world.flow_texture())
+	mat.set_shader_parameter("relief_tex",world.relief_texture())
+	mat.set_shader_parameter("drift_tex",Sand.drift_texture())
+	mat.set_shader_parameter("phase",world.phase)
+	var checks:=0
+	for site:Vector2 in SITES:
+		mat.set_shader_parameter("anchor",site)
+		for i in 3:
+			await process_frame
+			RenderingServer.force_draw(false,1./30.)
+		var photo:=target.get_texture().get_image()
+		var error:=Vector2.ZERO
+		var valid:=0
+		for j in SIZE.y:
+			for i in SIZE.x:
+				var point:=site+Vector2(i-128,j-16)*.03125
+				var x:=point.x
+				var z:=point.y
+				var h:=world.sheet(x,z).x
+				var lift:=Sand.ContactBed.lift(x,z,8.*(1.-job.track(x,z)),Sand.District.ground(x,z),
+					Sand.MX.prepared(point),world.playa(x,z))
+				var sample:=photo.get_pixel(i,j)
+				var elevation:=roundf(sample.r*255.)+256.*roundf(sample.b*255.)-32768.
+				var observed:=Vector2(elevation,sample.g*255.-128.)
+				var expected:=Vector2(h,lift)*1000.
+				var delta:=(expected-observed).abs()
+				error=error.max(delta)
+				valid+=1
+		print("  ",site," ",valid," points    max error mm (bed, survey) ",error)
+		checks+=1
+		if valid!=SIZE.x*SIZE.y or error.x>2. or error.y>1.5:
+			failures+=1
+			printerr("FAIL survey mismatch at ",site)
+	target.queue_free()
+	await process_frame
+	print("Bed match: ",checks," checks, ",failures," failures")
+	quit(int(failures>0))

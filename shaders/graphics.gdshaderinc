@@ -21,6 +21,11 @@ vec3 team_ink(vec3 base, vec3 p){
 		b=vec3(.92,.087,.022);
 		broad*=.64+.36*smoothstep(.1,.7,fract((u+p.y)*7.));
 	}
+	if(graphics==4){
+		a=vec3(.011,.018,.060);
+		b=vec3(.51,.13,.98);
+		broad=max(broad,.88*smoothstep(.4,.5,s));
+	}
 	float coverage=1.-smoothstep(.026,.091,fwidth(u));
 	return mix(mix(base,a,broad*.89*coverage),b,thin*.96*coverage);
 }

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords, blend_mix, depth_draw_never, cull_disabled, unshaded;
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/grade.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 flow;
 varying vec4 puff;
@@ -43,7 +44,11 @@ void vertex(){
 	float width=sqrt(.68+projection*projection*(1.07+2.79*b));
 	vec2 axis=right*width;
 	vec2 p=pos+axis*spacing*(UV.x-.5);
-	float floor_y=base(p)+offset(p)+(sheet(p).x+grounded_sheet(p,length(p-patch_center)));
+	float span=length(p-patch_center);
+	float d=lane_distance(p);
+	vec2 grade=road_grade(p,d);
+	float floor_y=base(p)+offset(p)+(sheet(p).x+grounded_sheet(p,span))*grade.x-grade.y;
+	floor_y+=rolling_bed(p,d,span);
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63+phase)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);

@@ -31,10 +31,10 @@ func _cold_channel(key: Vector2i, channel: int) -> Image:
 	return samples[key][channel]
 
 
-func get_tile(key: Vector2i) -> Image:
+func get_tile(key: Vector2i, edges := ALL_EDGES) -> Image:
 	if samples:
 		samples.erase(key)
-	return super.get_tile(key)
+	return super.get_tile(key, edges)
 
 
 func imprint(

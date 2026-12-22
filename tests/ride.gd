@@ -41,14 +41,14 @@ func drive():
 	if tick == 881:
 		record.append(game.riders[0].best_air)
 		game.garage()
-		game.cursor = 1
+		game.cursor = game.rows().find("Screen")
 		game.press(-2, "right")
 		game.cursor = 0
 		game.press(-2, "ok")
 		game.press(-3, "ok")
 	if tick == 1657:
 		game.pause_ride()
-		game.cursor = 3
+		game.cursor = game.rows().find("Split")
 		game.press(-2, "ok")
 		game.resume()
 	if tick == 2121:

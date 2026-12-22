@@ -1,0 +1,268 @@
+extends SceneTree
+
+const Game = preload("res://src/main.tscn")
+const Sand = preload("res://src/sand.gd")
+const Group = preload("res://src/room_ride.gd")
+const Atlas = preload("res://src/atlas.gd")
+const Prefs = preload("res://src/preferences.gd")
+const DT := 1./120.
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(ok: bool, title: String):
+	checks += 1
+	if not ok:
+		printerr("FAIL ",title)
+		failures += 1
+
+
+func choose(g,label: String):
+	g.cursor = g.rows().find(label)
+	expect(g.cursor>=0,"menu "+label)
+	g.press(-2,"ok")
+
+
+func game():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.menu_pad = -2
+	g.selection[0] = 4
+	g.controls.slots[0] = -2
+	return g
+
+
+func menu_and_map():
+	var g = game()
+	g.press(-2,"next_tab")
+	expect(g.rows()[g.cursor]=="Activity","controller desert tab")
+	choose(g,"Preferences")
+	g.press(-2,"right")
+	g.press(-2,"next_tab")
+	expect(g.rows()[g.cursor]=="Frame target","display tab")
+	var cfg := ConfigFile.new()
+	g.prefs.store(cfg)
+	var prefs := Prefs.new()
+	prefs.read(cfg)
+	expect(prefs.values[0]==2,"device preferences survive restart")
+	g.press(-2,"back")
+	g.launch()
+	var m = g.riders[0]
+	var controls := [1.,0.,.25,0.,0.,false,Vector2.ONE,false,true]
+	var shaped: Array = g.prefs.control(controls,m)
+	expect(shaped[2]>.25 and shaped[8] and controls[2]==.25,"steering curve preserves raw input and clutch")
+	var atlas = g.atlas
+	g.pause_ride()
+	choose(g,"Desert map")
+	g.press(-2,"down")
+	g.press(-2,"ok")
+	expect(atlas.has_pin and atlas.pin==atlas.Points.SITES[0] and g.mode==g.Mode.RIDE,"pin a destination")
+	g.pause_ride()
+	choose(g,"Desert map")
+	g.press(-2,"down")
+	g.press(-2,"cam")
+	expect(g.area_center==atlas.Points.SITES[0] and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
+	m.spawn(Vector2.ZERO)
+	g.recover(0,true)
+	expect(atlas.flat(m).distance_to(g.area_center)<.3,"restart uses new drop")
+	var garage: Vector2 = atlas.Points.GARAGE
+	m.spawn(garage)
+	m.wear = true
+	m.damage = .42
+	m.wheels[0].bend = .66
+	m.wheels[-1].tread_loss = .31
+	m.temperature = 147.
+	m.step(DT,1.,0.,0.,0.,0.,false)
+	expect(m.cutout>0. and m.wheels[0].bend>.5,"thermal cutout and damaged wheel survive driving")
+	atlas.sample = 0.
+	atlas.step(g,DT)
+	expect(m.cutout==0. and m.wheels[0].bend==0. and m.wheels[-1].tread_loss==0. and m.damage==0.,"automatic service")
+	var park: Vector2 = atlas.Points.PARK
+	for i in 6:
+		var at := park + Vector2(0,18.+57.*i)
+		expect(g.sand.base(at.x,at.y+16.)-g.sand.base(at.x,at.y)>2.8,"jump face %d"%i)
+	expect(atlas.caches.size()==6,"six seeded parts")
+	var old: int = g.event.credits
+	m.spawn(atlas.caches[0])
+	m.grounded = true
+	m.last_air = 1.6
+	m.landing_time = 2.
+	atlas.daily = -1
+	for i in 2:
+		atlas.sample = 0.
+		atlas.step(g,DT)
+	expect(atlas.parts==1 and g.event.credits==old+135,"daily and salvage rewards once")
+	atlas.save(cfg)
+	var restored := Atlas.new()
+	restored.load_data(cfg)
+	expect(restored.parts==1 and restored.daily==atlas.day,"save discoveries")
+	g.garage()
+	g.free()
+
+
+func rescue():
+	var g = game()
+	g.launch()
+	g.pause_ride()
+	choose(g,"Recovery call")
+	var atlas = g.atlas
+	expect(atlas.stranded!=null and g.mode==g.Mode.RIDE,"generate stranded quad")
+	if atlas.stranded:
+		var m=g.riders[0]
+		m.spawn(atlas.origin+Vector2(0.,6.))
+		for t in 30:
+			g.advance(DT,[[0.,0.,0.,0.,0.,false]])
+		g.press(-2,"tow")
+		expect(g.tow.attached,"attach at the recovery site")
+		var old: int = g.event.credits
+		if g.tow.attached:
+			g.pause_ride()
+			choose(g,"Winch")
+			expect(g.tow.winding,"engage winch")
+			for i in 1500:
+				g.advance(DT,[[minf(.53,i/370.),0.,0.,0.,0.,false]])
+				if not atlas.stranded or not g.tow.attached:
+					break
+			if atlas.stranded:
+				print("Recovery diagnostic ",g.status," bogged ",atlas.stranded.bogged," distance ",atlas.flat(atlas.stranded).distance_to(atlas.origin))
+			expect(not atlas.stranded and not g.tow.attached and atlas.calls==1 and g.event.credits==old+125,"tow 60 ft under own power")
+	g.garage()
+	g.free()
+
+
+func participant(id: int):
+	var g=game()
+	g.session=Group.new()
+	var link=g.session.room
+	link.hosting=true
+	link._notice('{"you":%d,"world":"000000000005","code":"0050","name":"Quiet Valley","public":false}'%id)
+	link._notice('{"roster":[[1,0],[2,1]]}')
+	g.session.tick(g)
+	return g
+
+
+func multi():
+	var a=participant(1)
+	var b=participant(2)
+	var r=a.session.rally
+	var other=b.session.rally
+	a.prefs.values[8]=2
+	a.atlas.has_pin=true
+	a.atlas.pin=Vector2(77.,0.)
+	r.kind=r.COURSE
+	r.place(a)
+	for i in 3:
+		a.riders[0].spawn(Vector2(0.,25.*(i+1)))
+		a.press(-2,"gate")
+	a.riders[0].spawn(Vector2(0.,100.))
+	r.place(a)
+	var data: PackedByteArray=r.packet(a)
+	other.receive(b,1,data)
+	expect(other.extra.flags.size()==3 and other.phase==r.OPEN and other.extra.flags==r.extra.flags,"course beacon")
+	expect(other.extra.pins.get(1)==a.atlas.pin and other.extra.names.get(1)=="Raven","callsign and waypoint")
+	data.encode_float(61,NAN)
+	expect(other.extra.course(b,data).is_empty(),"reject invalid checkpoint")
+	a.riders[0].spawn(Vector2(0.,100.))
+	r._score(a,DT)
+	expect(r.score==0. and r.extra.next==0,"cannot skip checkpoints")
+	for i in 3:
+		a.riders[0].spawn(Vector2(0.,25.*(i+1)))
+		r._score(a,DT)
+	expect(r.extra.next==3,"pass ordered checkpoints")
+	var peer:=Group.Rider.new()
+	peer.model=b.riders[0]
+	peer.seen=Time.get_ticks_msec()
+	a.session.peers[2]=peer
+	for kind in [r.TAG,r.INFECTION,r.CONVOY,r.STUNT]:
+		r.clear()
+		r.kind=kind
+		r.place(a)
+		r.roster[2]=0.
+		r.phase=r.LIVE
+		peer.model.p=a.riders[0].p+Vector3.RIGHT*2.
+		if kind in [r.TAG,r.INFECTION]:
+			r.extra.contacts(a,r,DT)
+			expect(r.extra.carrier==1 and not r.extra.sick.has(2),"tag grace period")
+			r.extra.contacts(a,r,2.1)
+			other.receive(b,1,r.packet(a))
+			expect(other.extra.carrier==2 if kind==r.TAG else other.extra.sick.has(2),"share tag state")
+		elif kind==r.CONVOY:
+			r._score(a,.2)
+			expect(r.score==0.,"no convoy score while parked")
+			peer.model.v=Vector3.BACK*8.
+			a.riders[0].v=peer.model.v
+			r._score(a,.2)
+			expect(r.score>.19,"convoy in motion")
+		else:
+			a.riders[0].grounded=false
+			r._score(a,.7)
+			expect(r.score==0.,"unlanded stunt")
+			a.riders[0].grounded=true
+			r._score(a,DT)
+			expect(r.score>=31.,"clean landing")
+	r.clear()
+	a.session.target=2
+	a.session.pick(a,"cam")
+	expect(a.session.focus(a)==peer.model,"spectate")
+	a.session.room._notice('{"roster":[[1,0]]}')
+	a.session.tick(a)
+	expect(not a.session.watching and not a.session.peers and a.session.playing,"spectated rider leaves")
+	for g in [a,b]:
+		g.garage()
+		g.free()
+
+
+func patches():
+	var s:=Sand.new()
+	s.add(Vector2i(3,4),-.1)
+	expect(s.dirty[Vector2i.ZERO]==0,"interior only needs one upload")
+	s.add(Vector2i(0,3),-.1)
+	expect(s.dirty[Vector2i.ZERO]==s.EDGE_X,"borrowed column")
+	s.add(Vector2i(2,0),-.1)
+	expect(s.dirty[Vector2i.ZERO]==3,"combine row and column")
+	s.add(Vector2i.ZERO,-.1)
+	expect(s.dirty[Vector2i.ZERO]==s.ALL_EDGES,"borrowed corner")
+	s.add(Vector2i(-128,-125),-.1)
+	expect(s.dirty[Vector2i(-1,-1)]==s.EDGE_X,"negative edge")
+
+
+func budget():
+	var g = game()
+	g.launch()
+	var view := SubViewport.new()
+	g.views.append(view)
+	g.demo = false
+	for frame in 160:
+		g.prefs.tick(g,.05)
+	g.demo = true
+	expect(is_equal_approx(g.prefs.scale,.68) and view.msaa_3d==Viewport.MSAA_DISABLED,"slow GPU budget stops at the floor")
+	expect(not g.desert.env.ssao_enabled and g.desert.key.directional_shadow_max_distance==74.,"far shadows and AO scale with the budget")
+	g.cursor = 4
+	g.prefs.press(g,"left")
+	expect(g.prefs.scale==1. and view.msaa_3d==Viewport.MSAA_2X and g.desert.env.ssao_enabled,"native restores all effects")
+	g.views.erase(view)
+	view.free()
+	var spray := preload("res://src/spray.gd").new()
+	g.add_child(spray)
+	var near_mesh := spray.grit_mesh.mesh
+	spray.grit_mesh.visible_instance_count = 9
+	spray.detail(true)
+	expect(spray.grit_mesh.mesh.surface_get_array_len(0)==64 and spray.grit_mesh.visible_instance_count==9,"distant roost keeps physical packet count")
+	spray.detail(false)
+	expect(spray.grit_mesh.mesh==near_mesh and near_mesh.surface_get_array_len(0)==192,"near grains return without rebuilding")
+	g.free()
+
+
+func run():
+	budget()
+	patches()
+	menu_and_map()
+	rescue()
+	multi()
+	print("Open Desert: %d checks, %d failures"%[checks,failures])
+	quit(1 if failures else 0)

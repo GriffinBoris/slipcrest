@@ -119,6 +119,8 @@ func event(e: InputEvent) -> Array:
 				JOY_BUTTON_X: "cam",
 				JOY_BUTTON_LEFT_STICK: "tow",
 				JOY_BUTTON_BACK: "hud",
+				JOY_BUTTON_LEFT_SHOULDER: "prev_tab",
+				JOY_BUTTON_RIGHT_SHOULDER: "next_tab",
 				JOY_BUTTON_DPAD_DOWN: "down",
 				JOY_BUTTON_DPAD_UP: "up",
 				JOY_BUTTON_DPAD_LEFT: "left",
@@ -145,6 +147,8 @@ func event(e: InputEvent) -> Array:
 			else LEFT
 		)
 		match code:
+			KEY_Q: cmd = "prev_tab"
+			KEY_E: cmd = "next_tab"
 			KEY_UP, KEY_W:
 				cmd = "up"
 			KEY_DOWN, KEY_S:

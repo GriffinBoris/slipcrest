@@ -20,6 +20,7 @@ uniform float buildup : hint_range(0.,1.) = 0.;
 // Wheel-local contact direction, loaded deflection and free sidewall width.
 // Hubs and body parts retain the zero default, including on a shared material.
 instance uniform float pickup = 0.;
+instance uniform vec2 scrub = vec2(0.);
 instance uniform vec4 profile = vec4(0.);
 varying vec3 pos;
 varying vec3 axis;
@@ -37,7 +38,9 @@ void vertex(){
         float compression=profile.z*shoulder;
         float patch_shift=min(max(0.,1.-down),compression);
         VERTEX.yz+=profile.xy*(radius*patch_shift*sidewall);
-        VERTEX.x*=1.+sidewall*(profile.w+.85*compression);
+        VERTEX.x*=1.+sidewall*(profile.w+1.22*compression);
+        VERTEX.x-=scrub.x*sidewall*shoulder*1.27;
+        VERTEX.yz*=1.-.036*scrub.y*smoothstep(.92,1.,radius);
     }
 }
 void fragment(){
@@ -95,10 +98,15 @@ void fragment(){
         rough+=.034+.121*scuff+.039*band;
     }
     if(rubber){
-        base=max(base,vec3(.024,.023,.023))*(.98+.16*fleck);
+        base=max(base,vec3(.013,.013,.012))*(.84+.21*fleck);
+        // Dust collects under the lip of a knob. Leave the crowns
+        // exposed, even at high wheel speed, with rubber along each edge.
+        float contact_edge=smoothstep(.91,1.,radius);
+        float packing=clamp(.46*fines+.64*grit_mask+.51*(1.-cavity),0.,1.);
+        dust=clamp(dust*(.61+.49*packing-.37*contact_edge)+.05*packing,.0,.72);
         rough=.695+.072*pockets;
     }else if(relief){
-        base=vec3(.218,.203,.18);
+        base=vec3(.091,.085,.075);
         rough=.66;
     }
     if(fabric){
@@ -114,7 +122,13 @@ void fragment(){
     vec3 clay=vec3(.335,.203,.101)*(1.+.22*fleck+.17*fines);
     base=team_ink(base,pos);
 	vec3 surface=mix(base*speckle,clay,dust);
-    ALBEDO=surface*(.4+.6*cavity);
+    float abrasion=clamp(abs(scrub.x)*11.+scrub.y,0.,1.);
+    surface*=1.+abrasion*.22*smoothstep(.76,.91,radius);
+    if(tire && !rubber && !relief){
+        surface=mix(surface,vec3(.2,.146,.084),.122*grit_mask);
+        surface*=.75+.19*fleck;
+    }
+    ALBEDO=surface*(.22+.78*cavity*cavity);
     METALLIC=metal*(1.-dust);
     ROUGHNESS=clamp(rough+.069*fines+.074*fleck+.18*mill*polish+dust*.48,.16,.965);
     SPECULAR=rubber ? .31 : .42;

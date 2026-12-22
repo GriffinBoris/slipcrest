@@ -24,7 +24,7 @@ func play():
 	game.wild = game.Drops.scout(game.sand)
 	game.showcase()
 	await shot("sand-rail")
-	game.press(-2, "down")
+	game.cursor = game.rows().find("Screen")
 	game.press(-2, "right")
 	game.cursor = game.rows().find("Dune seed")
 	await shot("overlook")

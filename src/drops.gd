@@ -26,7 +26,21 @@ static func scout(sand) -> Vector2:
 		var roll: float = h - sand.base(x, z + 42.)
 		if roll < 1. or drop < 13.:
 			continue
-		var score: float = h * .31 + drop + roll - camber * 108. - absf(grade - .19) * 42.
+		# Seek a smooth acceleration lane before the steeper roll-over.
+		var score: float = h*.24+minf(drop,38.)-absf(roll-4.)*1.32-camber*99.-absf(grade-.09)*42.
+		# A high start can hide a cliff or side drop just after the crest.
+		# Score the landing corridor against the newly transported terrain.
+		if score<=best:continue
+		var previous:=h
+		var prior_grade:=grade
+		for along in range(12,124,12):
+			var forward:float=sand.base(x,z+along)
+			var side:float=absf(sand.base(x-11.,z+along)-sand.base(x+11.,z+along))
+			var next_grade:=(previous-forward)/12.
+			score-=maxf(0.,side-4.)*.34+maxf(0.,absf(next_grade)-.49)*9.
+			score-=maxf(0.,absf(prior_grade-next_grade)-.25)*8.
+			prior_grade=next_grade
+			previous=forward
 		if score > best:
 			start = Vector2(x, z)
 			best = score
