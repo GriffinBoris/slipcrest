@@ -31,6 +31,9 @@ func test():
 	for i in banks.size():
 		if i != Sound.LAND:
 			check_bank(banks[i], periods[i])
+	check_bank(Sound.UTV_IDLE, Sound.IDLE_PERIOD)
+	check_bank(Sound.UTV_MID, Sound.UTV_MID_PERIOD)
+	check_bank(Sound.UTV_HIGH, Sound.UTV_HIGH_PERIOD)
 	check_bank(Sound.LIGHT_IDLE, Sound.IDLE_PERIOD)
 	check_bank(Sound.HEAVY_IDLE, Sound.IDLE_PERIOD)
 	var banks_used := {}
@@ -73,6 +76,10 @@ func check_motor(ground: Sand, kind: int):
 	root.add_child(motor)
 	motor.setup(kind, kind % 2)
 	expect(motor.voices[0].source == Voice.prepare(Sound.IDLES[kind]), "correct idle")
+	var turbo := kind == Machine.UTV
+	expect(motor.voices[1].source == Voice.prepare(Sound.UTV_MID if turbo else Sound.SOURCES[1]), "midrange")
+	expect(motor.voices[2].source == Voice.prepare(Sound.UTV_HIGH if turbo else Sound.SOURCES[2]), "top end")
+	expect(motor.cues[Sound.INTAKE].stream == (Sound.UTV_ATTACK if turbo else Sound.CUES[Sound.INTAKE]), "intake")
 	expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
 	expect(
 		motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
@@ -107,6 +114,8 @@ func check_motor(ground: Sand, kind: int):
 	machine.rpm = 6240.
 	motor.mix_engine(machine, .5, true)
 	expect(motor.players[2].pitch_scale < pitch * .90, "pitch follows engine speed")
+	if kind == Machine.UTV:
+		check_turbo(motor, machine)
 	if kind == Machine.TRUCK:
 		machine.rpm = 1400.
 		for i in 2:
@@ -131,6 +140,33 @@ func check_motor(ground: Sand, kind: int):
 	# Let the mixer see the stop before its players are unregistered.
 	await process_frame
 	motor.free()
+
+
+func check_turbo(motor: Sound, machine: Machine):
+	var attacks := []
+	var vents := []
+	for high in [false, true]:
+		machine.rpm = 6500. if high else 1500.
+		machine.throttle = 0.
+		machine.boost = 0.
+		motor.mix_engine(machine, .8, true)
+		machine.throttle = 1.
+		machine.boost = .95 if high else .32
+		motor.mix_engine(machine, .1, true)
+		attacks.append(motor.cues[Sound.INTAKE].volume_linear)
+		machine.rpm = 6500.
+		motor.mix_engine(machine, .3, true)
+		machine.throttle = 0.
+		motor.mix_engine(machine, .03, true)
+		expect(motor.cues[Sound.VALVE].playing, "turbo vents on lift")
+		vents.append(motor.cues[Sound.VALVE].volume_linear)
+	expect(attacks[1] < attacks[0] * .4, "reopening at high RPM softens the intake")
+	expect(vents[1] > 2. * vents[0], "release level follows retained boost")
+	machine.throttle = 1.
+	motor.mix_engine(machine, 1.3, true)
+	machine.throttle = 0.
+	motor.mix_engine(machine, .03, true)
+	expect(motor.cues[Sound.VALVE].volume_linear > 1.5 * vents[1], "short bursts vent more quietly")
 
 
 func check_bank(wav: AudioStreamWAV, period: int):

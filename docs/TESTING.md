@@ -14,7 +14,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
 | `tests/living.gd` | 51 | Seeded placement, both viewport orders, eviction, all drops, pillar and arch clearance for six vehicles, wildlife, storms and cleanup |
 | `tests/hunt.gd` | 63 | Six hits and escapes, recovery, attack timing, packet validation, split-screen toggles, vibration curves, cue routing and cleanup |
-| `tests/audio.gd` | 168 | Six exhaust waveforms, load, V8 attacks, source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
+| `tests/audio.gd` | 206 | Vehicle-specific intake, midrange and high RPM, exhaust waveforms, turbo pressure, load, V8 attacks, source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |

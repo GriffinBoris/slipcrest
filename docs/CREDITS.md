@@ -11,10 +11,11 @@ All game data ships with the game. These credits identify the authors and the ch
 | [Motorcycle recording 450020](https://freesound.org/people/kyles/sounds/450020/) | kyles on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Idle, midrange and high RPM intake layers. |
 | [Motorcycle Accelerate and Cruise](https://freesound.org/people/brucehep/sounds/724078/) | brucehep on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Acceleration and steady running for exhaust layers. |
 | [S007 Engine High Rev Mono](https://freesound.org/people/P%C3%B3l/sounds/385932/) | Pól on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Rough high RPM exhaust texture. |
-| [Car Engine Outside RPMHigh](https://freesound.org/people/GiocoSound/sounds/401551/) | GiocoSound on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | High RPM layers for the Dune Twin and Turbo UTV. |
+| [Car Engine Outside RPMHigh](https://freesound.org/people/GiocoSound/sounds/401551/) | GiocoSound on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | High RPM layer for the Dune Twin and the original Turbo UTV mix. |
 | [V8 engine rev](https://freesound.org/people/overmedium/sounds/651534/) | overmedium on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Two throttle attacks on the Trophy Truck. |
 | [Harley Davidson Sportster, Idling with Engine Revs](https://freesound.org/people/demodave/sounds/502690/) | demodave on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Low idle and truck rumble. |
 | [Engine On 2](https://freesound.org/people/Romano.Tercero/sounds/484764/) | Romano.Tercero on Freesound | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Light engine idle and valve noise. |
+| Turbo UTV Deep engine | ElevenLabs Sound Effects | Generated on a paid Starter plan for the private preview | Six edited layers for idle, midrange, high RPM, loaded exhaust, throttle onset and turbo release. |
 | [Outfit](https://github.com/google/fonts/tree/main/ofl/outfit) and [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) | The Outfit and Barlow project authors | SIL Open Font License 1.1 | Included with both OFL notices. |
 | [Godot Engine](https://godotengine.org/license/) | Godot contributors | MIT | See the bundled GODOT-LICENSE.txt and the [engine third-party notices](https://github.com/godotengine/godot/blob/4.7-stable/COPYRIGHT.txt). |
 
