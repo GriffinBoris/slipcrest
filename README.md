@@ -48,7 +48,7 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Rides and events in 0.29.0
+## Rides and events in 0.29.1
 
 - **Single Player → Delivery route** starts at Copper Wells. Select **Red Basin MX** or **Parks & games** from Single Player to go directly to those activities.
 - **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. Choose **Map → Return to garage** after leaving the room.

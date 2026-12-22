@@ -1,6 +1,6 @@
 # Delivery and event field notes
 
-Slipcrest 0.29.0 starts in the garage. Choose **Single Player → Delivery route** to enter `src/dune_light.tscn` after the update check. The district has its own workshop profile and uses the regular vehicle solver. The garage keeps ownership of the free-ride save.
+Slipcrest 0.29.1 starts in the garage. Choose **Single Player → Delivery route** to enter `src/dune_light.tscn` after the update check. The district has its own workshop profile and uses the regular vehicle solver. The garage keeps ownership of the free-ride save.
 
 ## Land and motion
 

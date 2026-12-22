@@ -268,7 +268,26 @@ func budget():
 	g.free()
 
 
+func garage_camera():
+	var g = game()
+	for world in [0,74105,1,91812,275251,427415]:
+		g.sand.reseed(world)
+		var at := Vector3(6340,g.sand.height(6340,-1496)+.8,-1496)
+		for radius in [4.98,6.7,7.53,9.6,9.6*1.29]:
+			var minimum := INF
+			for sample in 36:
+				g.menu_time = float(sample)
+				var ray := Basis(Vector3.UP,1.31+.21*sin(g.menu_time*.18)).z
+				var eye: Vector3 = g.garage_eye(at,ray,radius)
+				for i in range(4,17):
+					var point := at.lerp(eye,i/16.)
+					minimum = minf(minimum,point.y-g.sand.height(point.x,point.z))
+			expect(minimum>.12,"unobstructed garage lens and sightline %s / %s" % [world,radius])
+	g.free()
+
+
 func run():
+	garage_camera()
 	budget()
 	patches()
 	menu_and_map()

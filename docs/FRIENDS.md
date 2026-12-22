@@ -25,7 +25,7 @@ Select **Multiplayer → Online races & tag** to create a private ride or enter 
 
 ### Riding together in Open Desert
 
-Use matching 0.29.0 clients to test new activities. Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
+Use matching 0.29.1 clients to test new activities. Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
 - **Pause → Desert map** lets you share a pin. Select a friend's pin and press A or Enter to follow it. Pin your current position to clear your route. The map does not move your vehicle during multiplayer.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.

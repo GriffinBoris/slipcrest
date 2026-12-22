@@ -603,6 +603,18 @@ func overview() -> int:
 	return -1
 
 
+# A long two-vehicle orbit can put the camera behind the ridge. Clear
+# the near plane and the intervening crest without moving either vehicle.
+func garage_eye(at: Vector3, ray: Vector3, radius: float) -> Vector3:
+	var rise := .68 + .22 * sin(menu_time * .22)
+	for i in range(2, 9):
+		var t := i * .125
+		var point := at + ray * (radius * t)
+		var surface := sand.height(point.x,point.z)
+		rise = maxf(rise,(surface - at.y + .12) / t + .58)
+	return at + ray * radius + Vector3.UP * rise
+
+
 func orbit_menu():
 	if cameras.is_empty():
 		return
@@ -639,7 +651,7 @@ func orbit_menu():
 	var radius := (6.7 if rail else 4.98) if solo else (9.6 if rail else 7.53)
 	if riders[0].kind == 5 or (not solo and riders[1].kind == 5):
 		radius *= 1.29
-	var eye := at + ray * radius + Vector3.UP * (.68 + .22 * sin(menu_time * .22))
+	var eye := garage_eye(at,ray,radius)
 	var target := at + Vector3.UP * .01
 	cam.position = eye
 	cam.fov = 32. if solo else 36.
