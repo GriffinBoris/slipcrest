@@ -22,24 +22,18 @@ func _initialize():
 
 
 func test():
-	var banks := Sound.SOURCES + Sound.EXHAUST + [Sound.SOIL]
-	var periods := (
-		[Sound.IDLE_PERIOD, Sound.MID_PERIOD, Sound.HIGH_PERIOD, 0, 0, 0]
-		+ Sound.EXHAUST_PERIOD
-		+ [0]
-	)
-	for i in banks.size():
-		if i != Sound.LAND:
-			check_bank(banks[i], periods[i])
-	check_bank(Sound.UTV_IDLE, Sound.IDLE_PERIOD)
-	check_bank(Sound.UTV_MID, Sound.UTV_MID_PERIOD)
-	check_bank(Sound.UTV_HIGH, Sound.UTV_HIGH_PERIOD)
-	check_bank(Sound.LIGHT_IDLE, Sound.IDLE_PERIOD)
-	check_bank(Sound.HEAVY_IDLE, Sound.IDLE_PERIOD)
-	var banks_used := {}
-	for bank in Sound.EXHAUST:
-		banks_used[bank.data] = true
-	expect(banks_used.size() == 6, "six distinct exhaust waveforms")
+	for bank in [Sound.ROAD[0], Sound.ROAD[1], Sound.SOIL]:
+		check_bank(bank, 0)
+	for group in [Sound.IDLES, Sound.MIDS, Sound.HIGHS, Sound.EXHAUST, Sound.ATTACKS]:
+		var banks_used := {}
+		for bank in group:
+			banks_used[bank.data] = true
+		expect(banks_used.size() == 6, "six distinct waveforms per engine layer")
+	for kind in 6:
+		check_bank(Sound.IDLES[kind], Sound.IDLE_PERIOD)
+		check_bank(Sound.MIDS[kind], Sound.MID_PERIOD)
+		check_bank(Sound.HIGHS[kind], Sound.HIGH_PERIOD)
+		check_bank(Sound.EXHAUST[kind], Sound.EXHAUST_PERIOD[kind])
 	var ground := Sand.new(275251)
 	Sound.buses()
 	for kind in 6:
@@ -76,10 +70,9 @@ func check_motor(ground: Sand, kind: int):
 	root.add_child(motor)
 	motor.setup(kind, kind % 2)
 	expect(motor.voices[0].source == Voice.prepare(Sound.IDLES[kind]), "correct idle")
-	var turbo := kind == Machine.UTV
-	expect(motor.voices[1].source == Voice.prepare(Sound.UTV_MID if turbo else Sound.SOURCES[1]), "midrange")
-	expect(motor.voices[2].source == Voice.prepare(Sound.UTV_HIGH if turbo else Sound.SOURCES[2]), "top end")
-	expect(motor.cues[Sound.INTAKE].stream == (Sound.UTV_ATTACK if turbo else Sound.CUES[Sound.INTAKE]), "intake")
+	expect(motor.voices[1].source == Voice.prepare(Sound.MIDS[kind]), "midrange")
+	expect(motor.voices[2].source == Voice.prepare(Sound.HIGHS[kind]), "top end")
+	expect(motor.cues[Sound.INTAKE].stream == Sound.ATTACKS[kind], "intake")
 	expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
 	expect(
 		motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"

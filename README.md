@@ -37,9 +37,9 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Engine audio in 0.25.0
+## Engine audio in 0.26.0
 
-The six vehicles have distinct exhaust sounds built from [real recordings](docs/CREDITS.md). Try a climb at steady throttle and listen for the engine working harder as the tires bite. Open the throttle from idle in the Trophy Truck to hear the V8 revs. The engine variations are generated offline and ship with the game.
+Each vehicle has its own engine sounds from idle through full throttle. Listen for the MX 450’s sharp revs, the utility quad’s lower beat, the Sand Rail’s boxer growl and the Dune Twin’s high rasp. In the Turbo UTV, compare the short hiss after a tap with the longer release after a climb. The Trophy Truck alternates two V8 throttle hits. The [recorded and generated sounds](docs/CREDITS.md) ship with the game and work offline.
 
 ## Living desert in 0.23.0
 

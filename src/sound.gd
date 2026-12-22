@@ -1,41 +1,45 @@
 extends Node
 const Machine = preload("res://src/machine.gd")
 const Voice = preload("res://src/voice.gd")
-const SOURCES = [
-	preload("res://assets/audio/idle.wav"),
-	preload("res://assets/audio/clutch.wav"),
-	preload("res://assets/audio/roar.wav"),
-	preload("res://assets/audio/wind.wav"),
-	preload("res://assets/audio/scrub.wav"),
+# In Machine order. Each engine gets its own complete set of moving layers.
+const ROAD := [
+	preload("res://assets/audio/wind.wav"), preload("res://assets/audio/scrub.wav"),
 	preload("res://assets/audio/land.wav")
 ]
-const LIGHT_IDLE = preload("res://assets/audio/light_idle.wav")
-const HEAVY_IDLE = preload("res://assets/audio/heavy_idle.wav")
-const UTV_IDLE = preload("res://assets/audio/utv_idle.wav")
-const UTV_MID = preload("res://assets/audio/utv_clutch.wav")
-const UTV_HIGH = preload("res://assets/audio/utv_roar.wav")
-const UTV_ATTACK = preload("res://assets/audio/utv_bark.wav")
-const UTV_MID_PERIOD := 1764
-const UTV_HIGH_PERIOD := 980
-const IDLES := [LIGHT_IDLE, SOURCES[0], HEAVY_IDLE, LIGHT_IDLE, UTV_IDLE, HEAVY_IDLE]
+const IDLES := [
+	preload("res://assets/audio/mx_idle.wav"), preload("res://assets/audio/atv_idle.wav"),
+	preload("res://assets/audio/rail_idle.wav"), preload("res://assets/audio/twin_idle.wav"),
+	preload("res://assets/audio/utv_idle.wav"), preload("res://assets/audio/truck_idle.wav")
+]
+const MIDS := [
+	preload("res://assets/audio/mx_mid.wav"), preload("res://assets/audio/atv_mid.wav"),
+	preload("res://assets/audio/rail_mid.wav"), preload("res://assets/audio/twin_mid.wav"),
+	preload("res://assets/audio/utv_clutch.wav"), preload("res://assets/audio/truck_mid.wav")
+]
+const HIGHS := [
+	preload("res://assets/audio/mx_high.wav"), preload("res://assets/audio/atv_high.wav"),
+	preload("res://assets/audio/rail_high.wav"), preload("res://assets/audio/twin_high.wav"),
+	preload("res://assets/audio/utv_roar.wav"), preload("res://assets/audio/truck_high.wav")
+]
 const EXHAUST := [
-	preload("res://assets/audio/single.wav"),
-	preload("res://assets/audio/quad.wav"),
-	preload("res://assets/audio/flatfour.wav"),
-	preload("res://assets/audio/twin.wav"),
-	preload("res://assets/audio/utv_triple.wav"),
-	preload("res://assets/audio/v8.wav")
+	preload("res://assets/audio/mx_pipe.wav"), preload("res://assets/audio/atv_pipe.wav"),
+	preload("res://assets/audio/rail_pipe.wav"), preload("res://assets/audio/twin_pipe.wav"),
+	preload("res://assets/audio/utv_triple.wav"), preload("res://assets/audio/truck_pipe.wav")
+]
+const ATTACKS := [
+	preload("res://assets/audio/mx_attack.wav"), preload("res://assets/audio/atv_attack.wav"),
+	preload("res://assets/audio/rail_attack.wav"), preload("res://assets/audio/twin_attack.wav"),
+	preload("res://assets/audio/utv_bark.wav"), preload("res://assets/audio/surge_a.wav")
 ]
 const SOIL = preload("res://assets/audio/soil.wav")
 const LAND := 5
 enum { SHIFT, POP, VALVE, STONES, INTAKE }
 const CUES = [
 	preload("res://assets/audio/dogbox.wav"), preload("res://assets/audio/overrun.wav"),
-	preload("res://assets/audio/utv_bypass.wav"), preload("res://assets/audio/scatter.wav"),
-	preload("res://assets/audio/bark.wav")
+	preload("res://assets/audio/utv_bypass.wav"), preload("res://assets/audio/scatter.wav")
 ]
 const TRUCK_SURGES := [
-	preload("res://assets/audio/surge_a.wav"), preload("res://assets/audio/surge_b.wav")
+	ATTACKS[Machine.TRUCK], preload("res://assets/audio/surge_b.wav")
 ]
 var next_surge := 0
 var cues: Array[AudioStreamPlayer] = []
@@ -53,8 +57,8 @@ var cut_time := 0.
 var last_land := 0.
 var frozen := false
 const IDLE_PERIOD := 2304
-const MID_PERIOD := 1378
-const HIGH_PERIOD := 700
+const MID_PERIOD := 1764
+const HIGH_PERIOD := 980
 const EXHAUST_PERIOD := [1960, 1960, 1960, 980, 1960, 1960]
 var players: Array[AudioStreamPlayer] = []
 var voices: Array[Voice] = []
@@ -73,16 +77,8 @@ var exhaust := 0
 func setup(kind: int, side: int):
 	quad = kind != 0
 	exhaust = clampi(exhaust, 0, 2)
-	var sources := SOURCES + [EXHAUST[kind], SOIL]
-	sources[0] = IDLES[kind]
-	# The reference rates in tools/exhaust.py align passages without locking
-	# every pressure peak to an identical phase.
+	var sources := [IDLES[kind], MIDS[kind], HIGHS[kind]] + ROAD + [EXHAUST[kind], SOIL]
 	var periods := [IDLE_PERIOD, MID_PERIOD, HIGH_PERIOD, 0, 0, 0, EXHAUST_PERIOD[kind], 0]
-	if kind == Machine.UTV:
-		sources[1] = UTV_MID
-		sources[2] = UTV_HIGH
-		periods[1] = UTV_MID_PERIOD
-		periods[2] = UTV_HIGH_PERIOD
 	rng.randomize()
 	for i in sources.size():
 		var player := AudioStreamPlayer.new()
@@ -96,10 +92,7 @@ func setup(kind: int, side: int):
 			var voice := Voice.new(sources[i], periods[i], rng.randi(), exhaust if i == 6 else 0)
 			voices.append(voice)
 			voice.connect_player(player, sources[i].mix_rate)
-	var effects := CUES.duplicate()
-	if kind == Machine.UTV:
-		effects[INTAKE] = UTV_ATTACK
-	for wav in effects:
+	for wav in CUES + [ATTACKS[kind]]:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		player.stream = wav
@@ -129,9 +122,8 @@ static func buses() -> void:
 	# Decode once during loading so joining a second rider and changing
 	# vehicles cannot stall the running generator on its first audio block.
 	if DisplayServer.get_name() != "headless":
-		for wav in SOURCES + IDLES + [UTV_MID, UTV_HIGH] + EXHAUST + [SOIL]:
-			if wav != SOURCES[LAND]:
-				Voice.prepare(wav)
+		for wav in IDLES + MIDS + HIGHS + EXHAUST + [ROAD[0], ROAD[1], SOIL]:
+			Voice.prepare(wav)
 		for wav in EXHAUST:
 			Voice.prepare(wav, 1)
 			Voice.prepare(wav, 2)
@@ -205,20 +197,15 @@ func accents(m, dt: float, on: bool, pitch: float):
 			play_cue(SHIFT,.22 + .19 * previous_load,rate)
 			takeup = .12
 		if gas - previous_load > .31 and not throttle_latch:
-			if m.kind == m.UTV:
-				# A fresh launch gets the full snap. Reopening a spinning engine
-				# should not sound like a jump from idle.
-				var opening := smoothstep(2100., 5700., m.rpm)
-				var snap := (.22 + .29 * gas) * lerpf(1., .26, opening)
-				play_cue(INTAKE, snap, rate * lerpf(.93, 1.22, opening))
-			elif m.kind == m.TRUCK and m.rpm < 4200.:
+			# Reopening at speed should not trigger a second full launch.
+			var opening := smoothstep(2100., 5700., m.rpm)
+			if m.kind == m.TRUCK and m.rpm < 4200.:
 				cues[INTAKE].stream = TRUCK_SURGES[next_surge]
 				next_surge = 1 - next_surge
 				play_cue(INTAKE, .48 * gas, .94 + .18 * smoothstep(1400.,4200.,m.rpm))
 			else:
-				if cues[INTAKE].stream != CUES[INTAKE]:
-					cues[INTAKE].stream = CUES[INTAKE]
-				play_cue(INTAKE,.11 + .11 * gas,rate * (.79 + .32 * smoothstep(1700.,7000.,m.rpm)))
+				var snap := (.22 + .29 * gas) * lerpf(1., .26, opening)
+				play_cue(INTAKE, snap, rate * lerpf(.93, 1.22, opening))
 			throttle_latch = true
 		if throttle_latch and gas < .23:
 			if m.rpm > 3600. and previous_load > .25:
@@ -242,22 +229,33 @@ func accents(m, dt: float, on: bool, pitch: float):
 	previous_boost = maxf(m.boost,previous_boost - dt * 1.4)
 
 
-# The turbo triple has its own transition out of idle and a quieter top end.
-# All four pitched layers use the same firing rate, including during shifts.
-func mix_utv(m, firing: float, idle_speed: float, rpm: float, intake: float, power: float, dt: float):
-	var scale := clampf(firing / 45., .45, 2.25)
+# The gain curves place the emphasis on the low exhaust. The two-stroke
+# comes on pipe later and the truck retains more body at cruising speed.
+const MID_GAIN := [.66, .70, .61, .59, .69, .65]
+const TOP_GAIN := [.56, .30, .46, .34, .35, .62]
+const PIPE_GAIN := [1.02, 1.04, 1.00, .98, 1.04, 1.01]
+const MID_RATE := [31., 27., 24., 37., 22., 23.]
+const HIGH_RATE := [54., 45., 39., 57., 45., 37.]
+const PIPE_RATE := [48., 44., 40., 48., 45., 40.]
+
+
+func mix_motor(m, firing: float, idle_speed: float, rpm: float, intake: float, power: float, dt: float):
+	var k: int = m.kind
 	var engaged := smoothstep(1500., 3200., rpm)
 	var running := smoothstep(2350., 5100., rpm)
-	var top_end := smoothstep(4100., 8130., rpm)
+	var top_end := smoothstep(5300. if k == Machine.TWIN else 4100., 8130., rpm)
 	var fill := smoothstep(.12, .71, manifold)
 	gain(0, .66 * sqrt(1. - engaged), minf(1.62, idle_speed), dt)
-	gain(1, .69 * sqrt(engaged * (1. - running * .93)) * (.66 + .36 * fill),
-		clampf(firing / 22., .7, 2.), dt)
-	gain(2, .35 * sqrt(top_end) * intake * (.48 + .52 * fill), scale * (1. + drift * .004), dt)
-	var pressure: float = .79 * power + .13 + .30 * m.boost
+	var middle: float = MID_GAIN[k] * sqrt(engaged * (1. - running * .93)) * (.66 + .36 * fill)
+	gain(1, middle, clampf(firing / MID_RATE[k], .7, 2.), dt)
+	var upper: float = TOP_GAIN[k] * sqrt(top_end) * intake * (.48 + .52 * fill)
+	gain(2, upper, clampf(firing / HIGH_RATE[k], .45, 2.25) * (1. + drift * .004), dt)
+	var pressure := power + .12
+	if k == Machine.UTV:
+		pressure = .79 * power + .13 + .30 * m.boost
 	var outlet := lerpf(.27, 1., running) * (1. - .19 * smoothstep(0., .095, takeup))
-	var pipe: float = 1.04 * [1., 1.23, 1.18][exhaust]
-	gain(6, pipe * pressure * outlet, scale, dt)
+	var pipe: float = PIPE_GAIN[k] * [1., 1.23, 1.18][exhaust]
+	gain(6, pipe * pressure * outlet, clampf(firing / PIPE_RATE[k], .45, 2.25), dt)
 
 
 func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
@@ -305,18 +303,7 @@ func mix_engine(m, dt: float, on: bool, attenuation := 1.) -> void:
 	# chatter audible on lift while the loaded exhaust falls away.
 	var idle_speed := firing * IDLE_PERIOD / 44100. / lerpf(tuning,1.,.42)
 	var intake := (.36 + .57 * manifold) * load * (.60 if m.gear_wait > .11 else 1.)
-	if m.kind == m.UTV:
-		mix_utv(m, firing, idle_speed, rpm, intake, power, dt)
-	else:
-		var mechanical: float = [.74, .61, .46, .66, .54, .35][m.kind] * [1., .93, .83][exhaust]
-		gain(0, sqrt(1. - rev) * (.66 + .16*manifold), minf(idle_speed, 1.88), dt)
-		gain(1, mechanical * sqrt(rev * (1. - high)) * intake,
-			clampf(firing * MID_PERIOD / 44100., .44, 2.), dt)
-		gain(2, mechanical * sqrt(high) * intake * .69,
-			maxf(firing * HIGH_PERIOD / 44100., .41), dt)
-		var pipe: float = [.91, .92, .95, .82, .83, .96][m.kind] * [1., 1.23, 1.18][exhaust]
-		var outlet := lerpf(.34, 1., smoothstep(1450., 3290., rpm))
-		gain(6, pipe * (power + .08) * outlet, maxf(.49, firing / 45.), dt)
+	mix_motor(m, firing, idle_speed, rpm, intake, power, dt)
 	var wind_speed := clampf((m.v - m.sand.air).length() / 32., 0., 1.28)
 	gain(3, wind_speed * (.14 + .16*wind_speed) * texture_level, .69 + wind_speed * .54, dt)
 	gain(
