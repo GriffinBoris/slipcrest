@@ -116,7 +116,12 @@ cp "$RELEASE_ARCHIVE" "${@: -2:1}"
 MOCK
 mkdir "$work/update"
 cp update.json "$work/update/release.json"
-python3 -I "$new/steam/launcher.py" --worker download "$work/update" 0.0.1
+# An unavailable overlay produces an ld.so error like Steam's mismatched
+# 32-bit overlay. It must be absent from the headless game's output.
+LD_PRELOAD="$work/steamrt64/gameoverlayrenderer.so:$work/steamrt32/gameoverlayrenderer.so" \
+    python3 -I "$new/steam/launcher.py" --worker download "$work/update" 0.0.1 2>"$work/worker.log"
+grep -F 'gameoverlayrenderer.so' "$work/worker.log" >/dev/null
+if grep -F 'gameoverlayrenderer.so' "$work/update/verify.log"; then exit 1; fi
 grep -F '"phase": "ready"' "$work/update/state.json"
 cmp "$new/Slipcrest.x86_64" "$work/update/stage/Slipcrest.x86_64"
 [[ $(readlink "$root/current") == "$new" && ! -e "$work/unexpected-steam-call" ]]

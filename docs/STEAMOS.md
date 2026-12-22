@@ -14,6 +14,16 @@ Use **Enter** and **Esc** on a keyboard. For a manual check, open **Garage → U
 
 **Offline play.** When GitHub is unreachable and the game has no record of a newer build, press **B** for local play, including solo, split screen and LAN. Internet rides need a successful check. If the game has already found an update, relaunching offline still requires that update. Reconnect and retry.
 
+## Reinstall Slipcrest
+
+**Updating from 0.27.0 or earlier?** The old launcher can misread a Steam overlay warning as a failed game test. If you see **Update interrupted** after the download, use the installer below once. Version 0.27.1 runs the test without the overlay and keeps it available during rides.
+
+1. Save and exit Slipcrest. Keep Steam open and signed in. Leave the managed Slipcrest shortcut in your library.
+2. Use the two commands under [One-time setup](#one-time-setup). The installer checks the new build, reuses the existing shortcut and removes superseded managed builds. Your saves, controls and tracks stay in place.
+3. Wait for **Installed Slipcrest**. Return to Gaming Mode and open **Library → Non-Steam → Slipcrest**. Check the version under **Garage → Updates**. Future updates can use the controller again.
+
+**For a fresh copy of the same version** — If the current build is damaged, exit the game. In Desktop Mode, open Dolphin, press **Ctrl+L**, enter `~/.local/share/gitops/slipcrest/` and move just the `versions` folder to Trash. Then run the installer below. Leave `save-backups` and the separate Godot save folder alone. Keep the old folder in Trash until the game starts.
+
 ## One-time setup
 
 Versions through 0.18.2 lack the updater. Run the installer below once for each older copy or a new machine. Keep Steam signed in and Slipcrest closed. If you already have SSH access to that SteamOS user, you can run the same two lines **in the SSH session** while the machine stays in Gaming Mode.
