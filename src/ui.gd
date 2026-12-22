@@ -116,7 +116,7 @@ func _draw():
 		help(size)
 	else:
 		join(size)
-	if game.mode == game.Mode.GARAGE and game.updates.opened:
+	if game.mode == game.Mode.GARAGE and (game.updates.opened or game.updates.locked()):
 		game.updates.draw(self, size)
 	elif game.status_time > 0:
 		var level := size.y * .5 - 10. if game.mode == game.Mode.RIDE and game.layout == 2 else 87.

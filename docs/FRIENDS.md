@@ -4,7 +4,7 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and workshop upgrades under **Rider 1**.
 
-On managed SteamOS copies from 0.19.0 onward, use **Garage → Updates** to compare versions. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
+Both riders should install 0.24.0 or newer. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
 
 ## Internet rooms
 

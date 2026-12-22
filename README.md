@@ -24,7 +24,9 @@ In the garage use the D-pad or arrow keys to move up and down. Change a setting 
 
 ## SteamOS quick install
 
-**Controller updates from 0.19.0 onward** — Open Slipcrest in Gaming Mode. From **Start ride** press **D-pad up twice → A** to open **Updates**. Press **A** to download, then **A** on **Restart & Play** after verification. **B** skips or cancels. Both riders should update before riding together.
+**Required updates from 0.24.0** — Slipcrest checks for a stable release at startup. On SteamOS, press **A** to download a required update and **A** on **Restart & Play** after verification. **B** exits to Steam during a required update. An active ride can finish. If GitHub is unreachable, local play is available when no newer version is known. Internet play needs a successful check. Standalone Mac and Linux builds link to the release for manual installation.
+
+**Moving from 0.19.0–0.23.0** — Both riders should update once from Gaming Mode. From **Start ride**, press **↑ ↑ A** to open **Updates**, then **A** to download and **A** on **Restart & Play**.
 
 **First install or upgrading from 0.18.2 or earlier** — Keep Steam signed in and exit Slipcrest. Run these lines once per machine in Desktop Mode’s Konsole or an existing SSH session. This installs the launcher, shortcut and artwork.
 

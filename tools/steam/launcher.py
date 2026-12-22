@@ -297,7 +297,7 @@ def launch(work, args):
                     game, build = trial(build, work, info, args)
                 except Exception as exc:
                     print("Slipcrest kept the previous version", exc, file=sys.stderr)
-                    state(work, "rollback")
+                    state(work, "rollback", **info)
                     game = start(build, work, args)
                 else:
                     installed = info["version"]
@@ -309,7 +309,6 @@ def launch(work, args):
             cmd = work / "command"
             if cmd.is_file():
                 action = cmd.read_text()
-                cmd.unlink()
             if action:
                 stop(task, group=True)
                 task = None
@@ -326,6 +325,10 @@ def launch(work, args):
                     task = subprocess.Popen([sys.executable, "-I", str(build / "steam/launcher.py"),
                                              "--worker", action, str(work), installed],
                                             start_new_session=True)
+                # Acknowledge only after publishing the new state. Otherwise
+                # the game can read a previous "current" response and start
+                # a ride while a new mandatory check is still in flight.
+                cmd.unlink(missing_ok=True)
                 action = ""
             time.sleep(.08)
     finally:

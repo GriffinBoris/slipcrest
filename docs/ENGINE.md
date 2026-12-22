@@ -199,9 +199,11 @@ The Blender generator in `tools/hardware.py` produces the six vehicle kits and r
 
 ## SteamOS update lifecycle
 
-The managed shortcut keeps a shell entry point outside the version directories. It launches a Python supervisor from the active release. The supervisor owns an exclusive install lock and gives the game a private session directory. Each launch checks the public stable release in a worker. The garage reads progress and offers check, download and cancel commands. A local keyboard or controller confirmation after saving exits the game with code 42. Ordinary quit and network packets cannot trigger the handoff.
+The managed shortcut keeps a shell entry point outside the version directories. It launches a Python supervisor from the active release. The supervisor owns an exclusive install lock and gives the game a private session directory. Each launch checks the public stable release in a worker. The garage waits for a result, displays progress and sends check and download commands. B exits SteamOS play during a required update. The worker publishes a new state before acknowledging each request, so the game cannot reuse the previous result. A local keyboard or controller confirmation after saving exits the game with code 42. Ordinary quit and network packets cannot trigger the handoff.
 
 The worker reads the small `update.json` asset, checks numeric version ordering, constructs a versioned GitHub URL and verifies the size and SHA-256 of the archive. Both files come from the same release publisher. The worker bounds extraction, rejects links and runs the staged game's headless probe. On restart the old build stays active until the new game draws frames and reports the expected embedded version. The supervisor validates the shortcut ID, refreshes the art, switches the current symlink atomically and retires the previous managed directory. If startup fails it relaunches the prior build. Saves, bindings and tracks live outside these directories.
+
+Exported copies check the latest stable release at startup and at 15-minute intervals in the garage. The game stores a confirmed newer version in `user://required-version` until a successful current check or completed installation. Offline local play is available without a known update. Online actions recheck a stale or offline status before opening a connection. Active sessions do not poll for releases. Standalone exports use an HTTPS request for the same manifest and offer a fixed GitHub release link. Editor runs and verification probes skip startup checks.
 
 ## Sandworm hunts
 

@@ -2,14 +2,17 @@
 
 ## Update in Gaming Mode
 
-Once both machines have the managed SteamOS install of **0.19.0 or newer**, each rider can update from their own controller.
+**Already on 0.19.0–0.23.0?** Each player needs to install 0.24.0 or newer once using the existing controller updater. Launch Slipcrest, select **Updates** from the garage with **↑ ↑ A** from **Start ride**, press **A** to download, then press **A** on **Restart & Play**. Older releases can still skip their own prompt.
 
-1. Launch **Slipcrest** from **Library → Non-Steam**. The garage checks GitHub for a stable release. To check manually, start on **Start ride**, press **D-pad up twice**, then **A** on **Updates**.
-2. Review the new version, download size and changes. Press **A** to download. Press **B** to skip or cancel. You can always ride offline.
-3. Wait for the test to finish. Press **A** on **Restart & Play** to save and reopen Slipcrest. Press **A** to continue after it opens. Steam stays open. Use **B** to postpone the restart until later in the same session. Exiting the game discards an unapplied download.
-4. Before starting a friend ride, compare the installed versions in **Updates**. Keyboard players can use the arrow keys, Enter and Esc.
+**From 0.24.0 onward**, the game checks the latest stable release before you play. It checks again in the garage after 15 minutes. You can finish a ride in progress.
 
-If a check fails, choose **Try Again** or return to the garage. An interrupted download leaves the current game installed. If the new game fails to start, the launcher reopens the previous build. Once the new garage opens successfully, the launcher refreshes your artwork and removes the replaced build. Your game data lives outside both builds.
+1. With a current build, the garage opens automatically. When **Update required** appears, review the notes and press **A** to download. **B** exits to Steam and discards any unfinished update.
+2. After verification, press **A** on **Restart & Play**. The game saves, reopens and checks that the new garage starts. Press **A** to continue. Steam stays open.
+3. If something goes wrong, select **Try Again**. The old installation stays in place until the new build starts, the launcher refreshes the artwork and the switch succeeds. A failed attempt still requires an update. The launcher then removes the replaced build after a successful switch.
+
+Use **Enter** and **Esc** on a keyboard. For a manual check, open **Garage → Updates → Check Again**.
+
+**Offline play.** When GitHub is unreachable and the game has no record of a newer build, press **B** for local play, including solo, split screen and LAN. Internet rides need a successful check. If the game has already found an update, relaunching offline still requires that update. Reconnect and retry.
 
 ## One-time setup
 
@@ -29,7 +32,7 @@ Find **Slipcrest** in **Library → Non-Steam**. Choose a regular Gamepad layout
 - **Repair or upgrade from an older build** — Download and run the latest installer again. The installer reuses the shortcut, verifies all four grid images and the icon, then removes older managed game builds only after the new launcher passes. It leaves your saves alone.
 - **Several Steam accounts** — Use the numeric folder name for the account signed in to Steam, for example `bash "$HOME/install-slipcrest.sh" 12345678`. The installer lists available userdata folders if you omit the number.
 - **Existing manual shortcut** — If you already added Slipcrest yourself, remove that shortcut in Steam before using the managed installer. Your game data lives elsewhere.
-- **Manual install or other Linux desktops** — Extract the [x86-64 Linux archive](https://github.com/GriffinBoris/slipcrest/releases/latest), run `./play.sh` or add `Slipcrest.x86_64` as a non-Steam game with the `--fullscreen` launch option. Leave compatibility tools off. A Vulkan-capable GPU is required. All five images are under `art/`. The in-game updater requires the managed SteamOS shortcut.
+- **Manual install or other Linux desktops** — Extract the [x86-64 Linux archive](https://github.com/GriffinBoris/slipcrest/releases/latest), run `./play.sh` or add `Slipcrest.x86_64` as a non-Steam game with the `--fullscreen` launch option. Leave compatibility tools off. A Vulkan-capable GPU is required. All five images are under `art/`. Standalone Linux and Mac builds check the same feed. Choose **Open Release** to download the new build, then quit and replace the old copy. In-game installation requires the managed SteamOS shortcut.
 
 ## Ride together
 

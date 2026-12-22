@@ -2,7 +2,7 @@
 
 Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 48 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
-## Reference checks for v0.23.0
+## Reference checks for v0.24.0
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
@@ -43,7 +43,7 @@ Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
 | `tests/friend_pose.gd` | 126 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
-| `tests/updates.gd` | 25 | Controller navigation, release prompts, progress, cancel, defer, retry, restart and peer build warnings |
+| `tests/updates.gd` | 64 | Mandatory startup check, controller and keyboard, offline relaunch, retry, rollback, version ordering, standalone feed and peer warnings |
 | `tests/bindings.gd` | 24 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
 | `tests/prediction.gd` | 12 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
@@ -61,7 +61,7 @@ On the Launch Valley start grid the reference test spins the wheels for eight se
 
 `tools/check` runs `python3 tests/steam-updates.py` in temporary homes with a synthetic game and download service. Check the successful handoff, corrupt archives, cancellation, offline use, downgrade refusal and rollback after a bad launch or changed shortcut. The Linux release job also runs `bash tests/steam-install` against the actual release archive, a temporary Steam account and saved data. It checks the installer, then stages the same archive and runs its game probe through the updater.
 
-On SteamOS, start an older managed build with the updater. Open Updates with the D-pad, cancel a download with B, retry, then restart with A. Confirm the controller still works, artwork is intact, the garage reports the new version and saved sand and settings remain. Disconnect the network and check that local play still starts.
+On SteamOS, start a managed 0.24.0 or newer copy with a newer stable release available. Try pressing A before the check finishes. Verify that the garage stays blocked. B should exit to Steam. Disconnect and relaunch to verify that a previously confirmed update is remembered. Reconnect, retry, download and restart with A. Confirm the controller still works, artwork is intact and saved sand and settings remain. Disconnect again on the current version and check that local play starts while Internet play requires a fresh check.
 
 ## Handling and multiplayer checks
 

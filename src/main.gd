@@ -172,7 +172,7 @@ func _ready():
 			builds[i].append([0, 0, 0, 0, 0])
 			trims[i].append([0, 0, 0, 0])
 	if not demo:
-		updates.connect_launcher()
+		updates.connect_launcher(self)
 		controls.binds.read(controls.Keys.FILE)
 		trails = Trails.new(store_path)
 		event_profile = store_path
@@ -831,7 +831,7 @@ func rows() -> Array:
 			"Sandworms",
 			"Controls"
 		]
-		+ (["Updates"] if updates.folder else [])
+		+ (["Updates"] if updates.enabled() else [])
 		+ ["Quit"]
 	)
 
@@ -951,18 +951,23 @@ func press(id: int, cmd: String):
 			else Window.MODE_WINDOWED
 		)
 		return
-	if mode == Mode.GARAGE:
-		updates.startup = false
-		if updates.opened:
-			if updates.press(cmd):
+	if mode == Mode.GARAGE and (updates.opened or updates.locked()):
+		match updates.press("back" if id<0 and cmd=="pause" else cmd):
+			"quit":
+				shutdown()
+			"restart":
 				if save_stats() and save_tracks():
 					shutdown(updates.RESTART)
 				else:
 					updates.error = "Couldn’t save your ride. Free some space and try again."
-			return
+		return
 	if mode == Mode.FRIEND:
 		if id == menu_pad or id < 0 or cmd in ["back", "pause"]:
 			var action := lobby.press(cmd)
+			if action in ["join","host","public","browse"] and lobby.online() and updates.online_check_due():
+				garage()
+				updates.check(true)
+				return
 			if action in ["join", "host", "public", "browse"] and lobby.state != "browse":
 				session.link.stop()
 				session = GroupRide.new() if lobby.group() else FriendRide.new()
@@ -1473,7 +1478,7 @@ func _process(dt: float):
 		return
 	if outposts:
 		outposts.sync(sand)
-	if updates.folder and (mode == Mode.GARAGE or not updates.sent_boot):
+	if mode == Mode.GARAGE:
 		updates.poll(dt, mode == Mode.GARAGE)
 	if mode == Mode.FRIEND or session.playing:
 		session.tick(self, dt)
