@@ -17,7 +17,10 @@ static func rows(g) -> Array:
 				"Rider log", "Walk around", "Badges", "Restore stock", "Done"]
 	if g.mode == g.Mode.PAUSE:
 		return paused(g) + RIDE_SETTINGS
-	var garage := ["Ride", "Copper Run", "Screen", "Ride with friend", "Tow rescue", "Rider 1"]
+	var garage := ["Single Player", "Multiplayer", "Split screen", "Settings", "Ride setup",
+			"Delivery route", "Red Basin MX", "Parks & games", "Online events",
+			"Ride", "Screen", "Ride with friend", "Tow rescue", "Rider 1", "Back",
+			"Graphics", "Vibration", "Shake", "Air steering", "Audio"]
 	if g.layout:
 		garage.append("Rider 2")
 	garage += ["Workshop", "Activity", "Drop zone", "Weather", "Dune seed",

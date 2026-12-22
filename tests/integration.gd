@@ -102,6 +102,8 @@ func test_garage():
 	expect(
 		g.builds[1][2] == [2, 0, 0, 2, 0] and g.builds[0][3] == [1, 1, 1, 1, 1], "separate saves"
 	)
+	g.home.enter(g,"Multiplayer")
+	g.home.enter(g,"Split screen")
 	g.press(-2, "ok")
 	g.press(-3, "ok")
 	expect(
@@ -223,6 +225,8 @@ func test_split():
 	root.add_child(g)
 	g.layout = 2
 	g.selection = [2, 3]
+	g.home.enter(g,"Multiplayer")
+	g.home.enter(g,"Split screen")
 	g.press(-2, "ok")
 	g.press(-3, "ok")
 	for m in g.riders:

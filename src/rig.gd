@@ -39,6 +39,10 @@ var slider_tubes: Node3D
 var monoshock: Node3D
 var axle_rest := []
 var casings := []
+# Visual travel and carcass response are local to this rig. Never feed a
+# rendered pose back into tyre forces, replay state or multiplayer snapshots.
+var hub_travel := PackedFloat32Array()
+var casing_load := PackedFloat32Array()
 var calipers: Array[Node3D] = []
 var chain: Array[Node3D] = []
 var chain_wrap: Node3D
@@ -292,6 +296,8 @@ func setup(m: Machine, second: bool) -> void:
 		stamp.scale = tire_scale
 		rubber.append(stamp)
 		casings.append(rubber)
+		hub_travel.append(0.)
+		casing_load.append(0.)
 		if m.quad:
 			var spring := part_from(kit, "Coil", frame)
 			pistons.append(spring)
@@ -496,7 +502,7 @@ func lean_to_grips(chest: Basis, seat: Vector3) -> Basis:
 
 # Only the two rubber meshes respond to pressure. Project the load into the
 # spinning wheel's local plane so the footprint stays on the bottom as it rolls.
-func tire_profile(i: int, wheel: Node3D, tire: Machine.Tire) -> void:
+func tire_profile(i: int, wheel: Node3D, tire: Machine.Tire, response: float) -> void:
 	var m := vehicle
 	var local_down := wheel.global_basis.transposed() * -m.basis.y
 	var bottom := Vector2(local_down.y, local_down.z).normalized()
@@ -504,6 +510,8 @@ func tire_profile(i: int, wheel: Node3D, tire: Machine.Tire) -> void:
 	if tire.contact:
 		load_ratio = tire.force * m.wheels.size() / (m.mass * Machine.G)
 	var flex: float = [.031, .075, .015][m.pressure] * minf(1.54, sqrt(maxf(0., load_ratio)))
+	casing_load[i] = lerpf(casing_load[i],flex,response)
+	flex = casing_load[i]
 	var free_width := (m.footprint - 1.) * .72 + .065*tire.bend
 	var profile := Vector4(bottom.x, bottom.y, flex, free_width)
 	for rubber in casings[i]:
@@ -532,8 +540,12 @@ func chain_line(rear: Vector3):
 		chain[i].get_child(0).position.y = phase * (-.016 if i == 0 else .016)
 
 
-func sync() -> void:
+func sync(dt := 0.) -> void:
 	var m := vehicle
+	# Absorb chatter at the contact threshold. Bound the offset to 2.5 cm
+	# on hard landings and reset immediately on seeks and teleports.
+	var snap := dt <= 0. or dt > .1 or m.parked or showroom or position.distance_squared_to(m.p) > 64.
+	var response := 1. if snap else 1. - exp(-34. * dt)
 	transform = Transform3D(m.basis, m.p)
 	var braking := m.brake > .11
 	if brake_state != braking and finishes.has("stop"):
@@ -561,8 +573,10 @@ func sync() -> void:
 			# Align each stationary wheel with the surface directly under it.
 			# There is no dynamic suspension solve until the rider sets off.
 			var patch: Vector3 = m.p + m.basis * (tire.anchor - Vector3.UP * tire.radius)
-			var rise := m.sand.height(patch.x, patch.z) - patch.y - .006
+			var rise := m.sand.tire_height(patch.x, patch.z) - patch.y - .006
 			delta = clampf(rise / maxf(.5, m.basis.y.y), -m.sag, m.travel - m.sag)
+		hub_travel[i] = clampf(lerpf(hub_travel[i],delta,response),delta-.025,delta+.025)
+		delta = hub_travel[i]
 		compress += delta
 		var loc: Vector3 = tire.anchor + Vector3.UP * (m.com + delta)
 		if tire.front and not m.quad:
@@ -614,7 +628,7 @@ func sync() -> void:
 			links[i][4].scale = Vector3.ONE * up.y
 		obj.position = obj.get_parent_node_3d().to_local(frame.to_global(loc))
 		obj.basis = tires[i][1] * Basis(Vector3.RIGHT, tire.angle)
-		tire_profile(i, obj, tire)
+		tire_profile(i, obj, tire, response)
 		if m.quad:
 			# Parent turns with the knuckle, the saddle must not spin.
 			calipers[i].position = obj.position

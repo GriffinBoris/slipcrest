@@ -79,15 +79,15 @@ void grain_light(inout SandLight light,vec2 q,vec2 site,float w,vec2 dx,vec2 dy,
 	vec3 tint;
 	if(g.coarse){
 		n=textureGrad(shoal_n,g.uv,gx,gy).rg-.5;
-		tint=(textureGrad(shoal_albedo,g.uv,gx,gy).rgb-vec3(.602,.451,.321))*2.36;
+		tint=(textureGrad(shoal_albedo,g.uv,gx,gy).rgb-vec3(.602,.451,.321))*1.65;
 		shade=textureLod(shoal_h,side,lod+1.03).r-.498-height;
 	}else{
 		n=textureGrad(silt_n,g.uv,gx,gy).rg-.5;
-		tint=(textureGrad(silt_albedo,g.uv,gx,gy).rgb-vec3(.504,.351,.273))*3.44;
+		tint=(textureGrad(silt_albedo,g.uv,gx,gy).rgb-vec3(.504,.351,.273))*1.96;
 		shade=textureLod(silt_h,side,lod+1.38).r-.483-height;
 	}
 	float clast=g.coarse?smoothstep(.022,.36,height):0.;
-	light.slope+=transpose(g.turn)*vec2(n.x,-n.y)*w*(1.04+.58*clast);
+	light.slope+=transpose(g.turn)*vec2(n.x,-n.y)*w*(.74+.35*clast);
 	light.tint+=tint*w;
 	light.shade+=shade*w;
 	light.pit-=height*w;

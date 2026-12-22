@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 SUITES = [
     ("checks", "tests/check.gd", "Slipcrest"),
+    ("rail_slide", "tests/rail_slide.gd", "Rail slide"),
     ("dynamics", "tests/dynamics.gd", "Dynamics"),
     ("integration", "tests/integration.gd", "Integration"),
     ("sand", "tests/sand_lab.gd", "Sand"),

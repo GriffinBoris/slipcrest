@@ -324,7 +324,7 @@ func render(g, dt: float):
 	var rig = g.rigs[1]
 	rig.visible = distance < 1200.
 	if rig.visible:
-		rig.sync()
+		rig.sync(dt)
 		if g.falls[1] != null:
 			g.falls[1].pose(rig)
 		rig.dust(remote.dust_load)

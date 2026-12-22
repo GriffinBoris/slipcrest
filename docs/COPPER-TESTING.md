@@ -1,6 +1,6 @@
-# Copper Run field notes
+# Delivery and event field notes
 
-Slipcrest 0.28.0 starts at the regular garage. Choose **Copper Run** to enter `src/dune_light.tscn` after the update check. The district has its own workshop profile and uses the regular vehicle solver. The garage keeps ownership of the free-ride save.
+Slipcrest 0.29.0 starts in the garage. Choose **Single Player → Delivery route** to enter `src/dune_light.tscn` after the update check. The district has its own workshop profile and uses the regular vehicle solver. The garage keeps ownership of the free-ride save.
 
 ## Land and motion
 
@@ -67,9 +67,9 @@ GROUND_STILLS="$PWD/build/depth/regions" tools/godot --audio-driver Dummy --disa
 GROUND_STILLS="$PWD/build/depth/qa" tools/godot --audio-driver Dummy --disable-render-loop --fixed-fps 30 -s tests/ground_detail.gd
 tools/godot --audio-driver Dummy --disable-render-loop --disable-vsync --fixed-fps 30 -s tests/ground_benchmark.gd
 tools/earth-view field-stills
-tools/package both
+tools/package all
 ```
 
 The room acceptance tests require the GriffLab game relay checkout and its Python requirements. Set `GAME_RELAY` to the absolute path of `games/game_relay/server.py` and `RELAY_PYTHON` to the environment's Python. Run `tools/check-copper-rooms` from a graphical session. Each suite starts its own relay on 127.0.0.1 port 18765 and stops it on exit. Use `tools/check-copper-rooms copper_online` for the three-client ride only. The ten-client run does not draw ten cameras. Measure the client separately with `tests/crowd.gd`. Real wireless conditions, a remote relay and two physical Steam Machines require separate testing.
 
-For performance, run the ground benchmark above without other heavy work. In the packaged game, open Copper Run from the garage and ride through the service yard and onto the dunes. Fixed-step screenshots cannot measure graphics performance.
+For performance, run the ground benchmark above without other heavy work. In the packaged game, choose Single Player → Delivery route and ride through the service yard and onto the dunes. Fixed-step screenshots cannot measure graphics performance.

@@ -10,6 +10,12 @@ static func verify(game):
 		for layout in [0, 1, 2]:
 			game.garage()
 			game.layout = layout
+			if layout:
+				game.press(-2, "down")
+				game.press(-2, "ok")
+				game.press(-2, "down")
+				game.press(-2, "down")
+			game.press(-2, "ok")
 			game.press(-2, "ok")
 			if layout:
 				game.press(-3, "ok")
@@ -55,6 +61,7 @@ static func verify(game):
 		game.selection = [4, 5]
 		game.activity = game.Events.DRAG
 		game.weather = 4
+		game.cursor = game.rows().find("Ride")
 		game.press(-2, "ok")
 		game.press(-3, "ok")
 		for tick in 964:

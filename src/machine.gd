@@ -802,7 +802,9 @@ func step(
 	for w in wheels:
 		var arm: Vector3 = basis * w.anchor
 		var center := p + arm
-		var floor_y := sand.height(center.x, center.z)
+		# The rail's wide, low-pressure tyres span several cells on each side
+		# of the wheel centre. Keep narrow tyres on their original contact.
+		var floor_y := sand.tire_height(center.x, center.z) if kind == RAIL else sand.height(center.x, center.z)
 		# A round tyre first meets the high lip of a hole. Use a short rolling arc
 		# to prevent a deep rut rising all the way through the axle in one tick.
 		if breakout > 0. and not digging:

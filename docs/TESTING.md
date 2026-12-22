@@ -1,6 +1,12 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 55 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 56 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+
+## Sand rail and menu checks
+
+Run `tools/godot --headless -s tests/rail_slide.gd` to simulate two loaded slides over the same excavated bowl. The report lists median, 95th and 99th percentile tick times in microseconds. Compare runs on an idle machine. The timing depends on the hardware. The assertions verify wheel travel, high-frequency vibration, hard landings, resets and tile seams.
+
+Run `tools/godot --disable-render-loop --fixed-fps 30 --audio-driver Dummy -s tests/copper_entry.gd` on a graphical display to exercise controller navigation, Workshop access, the ride menu and the return to the main garage.
 
 ## Open Desert validation
 

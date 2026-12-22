@@ -1,6 +1,6 @@
 # Slipcrest
 
-**Copper Run is in the garage.** From **Start Ride**, press **Down** once and **A** or **Enter**. Ride the delivery loop, race Red Basin MX, tune seven vehicles and invite friends with a four-digit code. See the [Copper Run guide](COPPER-RUN.md) for locations and controls.
+Choose **Single Player** to ride solo or **Multiplayer** for online and split-screen rides. **Workshop** is on the main menu, with quick access from solo and split-screen setup.
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
@@ -19,10 +19,17 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 
 Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/latest) for your machine. Local rides work offline and need no Godot install.
 
+- **Windows x64** — [Download the portable ZIP](https://github.com/GriffinBoris/slipcrest/releases/latest/download/Slipcrest-Windows-x86_64.zip), extract all files and open Slipcrest.exe. See [Windows setup](docs/WINDOWS.md).
 - **macOS** — Unzip and open `Slipcrest.app`. The universal build has a local ad hoc signature and has not been notarized by Apple. If macOS blocks the downloaded copy, the source works with Godot 4.7 as described below.
 - **SteamOS** — Use the [quick install](#steamos-quick-install) below. For other Linux x86-64 desktops, extract the archive and run `./play.sh`. The game requires Vulkan.
 
-In the garage use the D-pad or arrow keys to move up and down. Change a setting with left and right. Choose **Screen** to switch between Solo, Side by side and Top & bottom. Pick a vehicle for each rider and a drop zone. Confirm **Start ride** with A or Enter. A second rider can join with A on another gamepad or M for the arrow keys. You can mix gamepads and keyboard.
+Use the D-pad or arrow keys to move, left and right to adjust a choice, **A / Enter** to select and **B / Esc** to go back.
+
+- **Single Player → Start ride** puts you on the dunes. Choose **Ride setup** for activities, drop zones, weather, seed and sandworms.
+- **Multiplayer → Online free ride** lets you create a room, browse public rides or enter a four-digit code.
+- **Multiplayer → Split screen** lets you choose a layout and two vehicles. Select **Start ride** and have the second player press A on a different controller or M for the arrow keys.
+- **Settings → Preferences → Frame target** offers Native rendering or an adaptive frame target. Native uses the full display resolution. Adaptive can scale down to 85% in solo and 80% in split-screen.
+- For delivery, motocross, parks and private competitions see the [events guide](COPPER-RUN.md).
 
 ## SteamOS quick install
 
@@ -41,11 +48,11 @@ bash "$HOME/install-slipcrest.sh"
 
 See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or you already have a manual shortcut.
 
-## Copper Run and Open Desert in 0.28.0
+## Rides and events in 0.29.0
 
-- **Copper Run** starts at Copper Wells. Windblown patches of sand break up the longer ridges. Tire contact and suspension follow deposited sand, worn channels, gravel and hardpack. The finest grains affect appearance only.
-- Select **Menu → Online** inside Copper Run for a private ride with up to ten people. Everyone needs the same version and mode. **Map → Return to garage** brings you back after leaving the online ride.
-- For split-screen use the regular garage’s **Screen** setting and **Start Ride**. Existing free-ride saves stay separate from the Copper Run workshop and MX times.
+- **Single Player → Delivery route** starts at Copper Wells. Select **Red Basin MX** or **Parks & games** from Single Player to go directly to those activities.
+- **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. Choose **Map → Return to garage** after leaving the room.
+- The delivery and racing area keeps its own builds and MX times. Open **Menu → Workshop** there or use **T** on a keyboard. Free ride and split-screen share the main Workshop.
 - **Pause → Desert map** in free ride. Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
 - **Recovery call** sends a solo rider to a buried quad. Stop within 30 ft and use the tow binding. Ease forward and pull the quad 60 ft to earn 125 CR. The optional **Winch** reels in slack under low tension. The map saves your best recovery time.
 - Find six parts marked by yellow crates with blue flags. Each pays 60 CR. Land the daily airtime target for 75 CR once per UTC day. Drive five free-ride miles with a vehicle to unlock Midnight for it, or recover all six parts to unlock it across the garage. Choose liveries in **Workshop → Performance lab**. All vehicles remain available.
@@ -62,7 +69,7 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 - In **Workshop → Build slot**, pick A, B or C for each vehicle and rider. Slots remember parts, paint and advanced tuning. **Performance lab** has turbo and supercharger kits, short or tall gearing, rear differential coupling on four-wheelers, independent bump and rebound, paddle size and team graphics. Fit Paddle tires to change paddle size. The dyno estimates steady-state engine output before clutch and tire losses. Each line scales to its own peak.
 - Enable **Wear & heat** in the lab for optional power loss from overheating, hard landings and crashes. Back off to cool down or stop below 3 mph and use **Pause → Service vehicle**. Wear lasts for the current vehicle instance. The original Private pair and LAN modes use base workshop settings.
 - Ride within roughly 110 ft of named sites in free ride. Check **Workshop → Rider log** for discoveries, miles, speed, airtime, drift duration and room finishes. Three discoveries unlock Glacier graphics and ten unlock Ember. Pick a design in **Performance lab → Livery**.
-- The creator of an unlisted four-digit room can use **Pause → Save camp** and **Play Online → Reopen camp** to return with a fresh invite code. Saved terrain stays on the creator's machine. Friends receive a reduced-detail surface near them as they ride.
+- The creator of an unlisted four-digit room can use **Pause → Save camp** and **Multiplayer → Online free ride → Reopen camp** to return with a fresh invite code. Saved terrain stays on the creator's machine. Friends receive a reduced-detail surface near them as they ride.
 
 ## Engine audio in 0.26.0
 
@@ -73,12 +80,12 @@ Each vehicle has its own engine sounds from idle through full throttle. Listen f
 Choose **Free ride → Launch Valley**. When you see the windmill, bear right toward the sandstone arch. Watch the oryx raise their heads, listen for a flock taking off and drive between the pillars. A place name appears beneath the drop zone as you approach. Try **Pause → Replay / Photo** to follow the birds from another angle.
 
 - Explore all thirteen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
-- **Garage → Dune seed** changes the landscape. Return to the same seed to find the same named places. Ride with the same game version online so the whole room gets matching landmarks. Each machine animates animals locally in response to nearby riders.
+- **Ride setup → Dune seed** changes the landscape. Return to the same seed to find the same named places. Ride with the same game version online so the whole room gets matching landmarks. Each machine animates animals locally in response to nearby riders.
 - Arch pillars and big rock spires can deflect a vehicle. Wildlife, small rocks, vegetation and camp props are passable. The new scenery is exclusive to Free ride. Timed courses, Freestyle and rescue keep their existing routes.
 
 ## Sandworm hunts in 0.22.0
 
-**Garage → Sandworms** turns on the hunt for free ride. You can also change **Pause → Sandworms** during a ride. Hold **View** on a controller or **H** on keyboard for about one second to switch during a ride. A tap still toggles the HUD. The shortcut follows your HUD binding. Turning it off cancels an incoming attack. Worms are off by default.
+**Ride setup → Sandworms** turns on the hunt for free ride. You can also change **Pause → Sandworms** during a ride. Hold **View** on a controller or **H** on keyboard for about one second to switch during a ride. A tap still toggles the HUD. The shortcut follows your HUD binding. Turning it off cancels an incoming attack. Worms are off by default.
 
 - Watch for a moving ridge and listen for a low rumble. Heavy throttle and churning tires bring the next worm sooner.
 - When the warning turns **orange**, change your line. The worm has committed to where it expects you to be. Dodge its mouth to escape. A hit throws the vehicle and uses the usual recovery controls.
@@ -88,7 +95,7 @@ Choose **Free ride → Launch Valley**. When you see the windmill, bear right to
 
 ## Ride together in 0.21.0
 
-- **Play Online → Create ride** starts an unlisted ride immediately. Send the four digits in the ride menu to friends. Select **Join with code** to enter them. Anyone with the code can join.
+- **Multiplayer → Online free ride → Create ride** starts an unlisted ride immediately. Send the four digits in the ride menu to friends. Select **Join with code** to enter them. Anyone with the code can join.
 - **Create public ride** lists a generated name and current rider count under **Browse rides**. There are ten seats in total. The creator can leave and the room stays open until the last rider leaves.
 - **Pause → Teleport to rider** lists vehicles and distances. Select a rider to arrive on clear sand near them. These rooms keep running while the menu is open.
 - **Compact** free ride is 5.1 miles across, half the original width and length, centered on your drop zone. In offline free ride use **Pause → Map size → Open** for unrestricted travel. Events, saved lines and the two-player Private pair and LAN modes keep the original coordinates.
@@ -107,7 +114,7 @@ Look for wind pumps, pennants, palms and patches of desert scrub around the drop
 ## Closer riding in 0.18.2
 
 - **Update both copies before joining.** The guest responds to your inputs locally, then blends in corrections as the host confirms them. The host still decides collisions, tow forces, crashes and tire cuts. Both riders see the same tracks.
-- **Try a keyboard ride.** Open **Controls** from the garage or pause menu. Choose a driving action with the arrows or D-pad, press Enter or A, then press a new key or button. Conflicts swap automatically. Scroll to the last row to restore the defaults.
+- **Try a keyboard ride.** Open **Settings → Controls** from the garage or pause menu. Choose a driving action with the arrows or D-pad, press Enter or A, then press a new key or button. Conflicts swap automatically. Scroll to the last row to restore the defaults.
 - **Cross the wind.** Ride off the graded start at Launch Valley. Areas of bare sand alternate with banks, pockets and ripples. The wind changes the height and softness under your wheels. Your saved tracks still load on top of the new ground.
 
 ## Wind-shaped sand in 0.17.0
@@ -122,7 +129,7 @@ Look for wind pumps, pennants, palms and patches of desert scrub around the drop
 - **Ride the same ruts.** Both players should update. Dig a hole on the MX, move over, and have a friend run one front wheel through it. The changed surface affects suspension and grip. Vehicles can bump each other, too.
 - **Pull a friend out.** Stop within 30 ft, click the left stick or press T to attach, then ease onto the throttle. Either rider can release. Internet and LAN rides share tracks until you leave. Your offline tracks return afterward.
 - **Look back from a ridge.** The outer layer keeps tracks visible out to roughly 475 ft in clear sight. Smaller dunes fill some of the broadest gaps between ridges.
-- **Play Online** supports four-digit rooms and the original two-player connections. [Invite codes, LAN and what syncs](docs/FRIENDS.md).
+- **Multiplayer → Online free ride** supports four-digit rooms and the original two-player connections. [Invite codes, LAN and what syncs](docs/FRIENDS.md).
 - **Swap vehicle** in the pause menu during free ride. Use left and right to choose, then A or Enter to confirm. You keep your location and tracks. Local split screen has separate choices for each player. Swapping releases the tow line and restarts the replay buffer.
 - **Dig a line.** Roll across a patch, then spin the tire in your own tracks. The tread breaks up the packed surface. Look for the lighter shoulders, shadow in the rut and loose grains falling back in. Slower tires sink further into dry sand.
 - **Land sideways.** A wheels-first landing in the Sand Rail can skid and straighten out. Landing on the cage or catching a buried wheel can still roll you.
@@ -195,7 +202,7 @@ Timing changes with takeoff pitch, vehicle and wheel speed. **Assisted** helps l
 
 ## Dune Playground
 
-For a quick two-player race, choose **Screen → Side by side**, **Rider 1 → Turbo UTV** and **Rider 2 → Trophy Truck**. Select **Activity → Half-mile drag**, go back to the top and press **Start event**. After the other player joins, hold RT through the countdown. Keep the flags on either side of you.
+For a quick two-player race, choose **Multiplayer → Split screen → Layout → Side by side**, **Player 1 → Turbo UTV** and **Player 2 → Trophy Truck**. Select **Ride setup → Activity → Half-mile drag**, go back to the top and press **Start event**. After the other player joins, hold RT through the countdown. Keep the flags on either side of you.
 
 | Activity | Goal |
 |---|---|
@@ -269,7 +276,7 @@ To dig, stop on sand and hold **both triggers**. The front brake holds while the
 
 For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Feather the stick to balance. Ease off or tap the rear brake to lower the front tire. Holding all the way back will throw you over the rear axle. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. Drivers in the rail, UTV and truck stay inside their cages. Wait about four seconds to respawn or press Y to recover now.
 
-Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces resolution and turns off the more expensive effects.
+Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces geometry and effects costs while retaining the selected resolution policy.
 
 These are the defaults. Each keyboard layout has its own bindings. Gamepads share one button layout. Sticks and triggers keep their analog functions. Menu navigation, workshop inspection and replay use fixed controls. During a solo or online ride, use either keyboard layout or a gamepad to take control. In split screen each rider keeps the device they joined with.
 
@@ -310,9 +317,11 @@ tools/check
 tools/godot
 ```
 
-Install matching Godot export templates to run `tools/package linux` or, on a Mac, `tools/package both`. Packages appear under `build/dist`. The [SteamOS install notes](docs/STEAMOS.md) cover registration and artwork. See the [simulation notes](docs/ENGINE.md), [validation and capture instructions](docs/TESTING.md) and [asset credits](docs/CREDITS.md).
+Install matching Godot export templates to run `tools/package linux`, `tools/package windows` or, on a Mac, `tools/package all`. Packages appear under `build/dist`. The [SteamOS install notes](docs/STEAMOS.md) cover registration and artwork. See the [simulation notes](docs/ENGINE.md), [validation and capture instructions](docs/TESTING.md) and [asset credits](docs/CREDITS.md).
 
 
 ## Build and release
 
-[GitHub Actions](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) builds on pull requests, pushes to main and manual runs. A matching `vX.Y.Z` tag also publishes a GitHub release. Before tagging, set both version fields in `export_presets.cfg` and `config/version` in `project.godot`. Write one to three release highlights of up to 72 characters each in `tools/steam/notes.txt`. The package step generates `update.json` for the in-game updater. The runner verifies Godot 4.7 downloads, tests the game, exports Linux and macOS, then exercises the installer and updater with a temporary Steam account fixture on Linux. Only the tag publication job can write releases.
+[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/tests.yml) and [Build Slipcrest](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. The tests job only needs the Godot editor.
+
+Before tagging, set both version fields in `export_presets.cfg` and `config/version` in `project.godot`. Write one to three release highlights of up to 72 characters each in `tools/steam/notes.txt`. The package step generates `update.json` for Gaming Mode. A matching `vX.Y.Z` tag runs tests and packaging concurrently. Publishing requires the full suite and all three platform checks. Only the publication job can write releases.

@@ -163,6 +163,7 @@ var store_path := "user://riders.cfg"
 var demo := false
 var closing := false
 var atlas := preload("res://src/atlas.gd").new()
+var home := preload("res://src/garage.gd").new()
 var prefs := preload("res://src/preferences.gd").new()
 var config := ConfigFile.new()
 
@@ -371,10 +372,10 @@ func resize():
 		views[i].render_target_update_mode = (
 			SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 		)
-		var scale_factor := (
-			minf(1.35 if high else 1., get_window().size.x / full.x) * (1. if high else .74)
-		)
-		views[i].size = Vector2i((sz * scale_factor).ceil())
+		# Match the actual panel pixels. Scaling twice made a 1080p Performance
+		# ride fall as low as 805 x 453 even though telemetry said 68%.
+		var pixels := Vector2(get_window().size) * sz / full
+		views[i].size = Vector2i(pixels.ceil())
 		panels[i].position = Vector2(sz.x * i, 0) if layout == 1 else Vector2(0, sz.y * i)
 		panels[i].size = sz
 		panels[i].visible = visible
@@ -508,6 +509,7 @@ func swap_vehicle(i: int):
 
 
 func garage():
+	home.reset()
 	prefs.open = false
 	clear()
 	session.close(self)
@@ -1049,6 +1051,8 @@ func press(id: int, cmd: String):
 		session.pick(self, cmd)
 		return
 	cursor = clampi(cursor,0,rows().size()-1)
+	if mode == Mode.GARAGE and not prefs.open and home.press(self,cmd):
+		return
 	if cmd in ["prev_tab","next_tab"]:
 		prefs.tab(self,cmd)
 		return
@@ -1087,7 +1091,7 @@ func press(id: int, cmd: String):
 		customize(label, d)
 		return
 	match label:
-		"Copper Run":
+		"Delivery route", "Red Basin MX", "Parks & games", "Online events":
 			# Always enter through the garage update check. The district has
 			# its own workshop and never replaces a free-ride terrain save.
 			if mode != Mode.GARAGE or demo or cmd != "ok" or get_tree().current_scene != self:
@@ -1097,9 +1101,11 @@ func press(id: int, cmd: String):
 				return
 			var tree := get_tree()
 			tree.set_meta("copper_input",id)
+			tree.set_meta("copper_start",label)
 			if tree.change_scene_to_file("res://src/dune_light.tscn") != OK:
 				tree.remove_meta("copper_input")
-				notify_user("Could not open Copper Run")
+				tree.remove_meta("copper_start")
+				notify_user("Could not open the ride")
 		"Desert map":
 			atlas.show(self)
 		"Recovery call", "Cancel call":
@@ -1112,7 +1118,7 @@ func press(id: int, cmd: String):
 			prefs.previous = cursor
 			cursor = 0
 		"Save camp":
-			notify_user("Camp saved   /   Play Online to reopen" if session.camp.save(self) else "Could not save camp")
+			notify_user("Camp saved   /   Reopen in Online free ride" if session.camp.save(self) else "Could not save camp")
 		"Service vehicle":
 			if riders.any(func(m): return m.wear and (m.v.length() > 1.3 or m.disabled > 0.)):
 				notify_user("Stop below 3 mph to service")
@@ -1140,13 +1146,9 @@ func press(id: int, cmd: String):
 			replay.open(self, id)
 		"Activity":
 			activity = posmod(activity + d, Events.NAMES.size())
-			if activity == Events.CUSTOM and not world_seed in event.worlds:
+			while ((activity == Events.CUSTOM and not world_seed in event.worlds)
+					or (activity == Events.FOLLOW and not layout)):
 				activity = posmod(activity + d, Events.NAMES.size())
-			if activity == Events.FOLLOW and not layout:
-				layout = 1
-				if site == MARKED and not marked_available():
-					site = 0
-				showcase()
 		"Weather":
 			weather = posmod(weather + d, WEATHER.size())
 			desert.begin_dusk()
@@ -1197,7 +1199,7 @@ func press(id: int, cmd: String):
 			else:
 				launch()
 		"Screen":
-			layout = posmod(layout + d, 3)
+			layout = 3 - layout if home.page == "Split screen" else posmod(layout + d, 3)
 			if not layout and activity == Events.FOLLOW:
 				activity = Events.FREE
 			if site == MARKED and not marked_available():
@@ -1517,11 +1519,11 @@ func update_scene(dt: float):
 		life.sync(self)
 	for i in active:
 		var m: Machine = riders[i]
-		rigs[i].sync()
+		rigs[i].sync(dt)
 		rigs[i].dust(m.dust_load)
 		if falls[i] != null:
 			falls[i].pose(rigs[i])
-		plumes[i].detail(not high or prefs.scale < .82 or watching)
+		plumes[i].detail(not high or prefs.scale < prefs.FULL or watching)
 		plumes[i].sync(m, dt)
 		if motors[i].players.is_empty() and Engine.get_frames_drawn() >= sound_start_frame:
 			motors[i].setup(m.kind, i if active == 2 else -1)

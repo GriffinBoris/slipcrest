@@ -115,6 +115,20 @@ func run():
 	g.layout = 1
 	g.launch()
 	g.set_process(false)
+	# Rendering should only be scaled once, even on Performance. The panel
+	# uses canvas units and the viewport must use the real window pixels.
+	g.high = false
+	g.prefs.scale = .80
+	g.resize()
+	for view in g.views:
+		checks += 1
+		if (absi(view.size.x*2-root.size.x)>2 or absi(view.size.y-root.size.y)>1
+				or not is_equal_approx(view.scaling_3d_scale,.80)):
+			failures += 1
+			printerr("FAIL split rendering scaled twice ",view.size," ",root.size)
+	g.high = true
+	g.prefs.scale = 1.
+	g.resize()
 	# The positions sent to both views are the actual rendered tire hubs.
 	var original: PackedVector4Array = g.fields[0].material.get_shader_parameter("footprints")
 	for field in g.fields:

@@ -134,7 +134,7 @@ func tick(dt:float):
 	if not live:
 		entered=true
 		if game.world_seed!=0 or game.site!=0 or game.weather>1 or s.room.listed:
-			stop("Use a private Copper Run code")
+			stop("Use a private race or tag code")
 			return
 		live=true
 		status="Ride open"
@@ -229,9 +229,9 @@ func read(id:int,data:PackedByteArray)->bool:
 		# A mismatched late join must never disconnect an existing group.
 		var link=game.session.room
 		if id<link.you and compatible.is_empty():
-			link.stop("Different build. Use matching Copper Run games.")
+			link.stop("Different build. Choose Online races & tag.")
 		else:
-			status="One rider needs the matching Copper Run build"
+			status="One rider needs the same Slipcrest version"
 		return false
 	var vals:=Array(data.slice(221,230))
 	vals.append(0)

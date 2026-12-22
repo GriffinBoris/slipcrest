@@ -5,8 +5,9 @@ cd "$(dirname "$0")/../build/dist"
 [[ $(uname -sm) == "Linux x86_64" && $EUID != 0 ]] || exit 1
 export LC_ALL=C
 archive=$PWD/Slipcrest-SteamOS-x86_64.tar.gz
-sha256sum "${archive##*/}" install-steamos.sh update.json Slipcrest-macOS.zip | diff -u SHA256SUMS -
+sha256sum "${archive##*/}" install-steamos.sh update.json Slipcrest-macOS.zip Slipcrest-Windows-x86_64.zip | diff -u SHA256SUMS -
 unzip -tq Slipcrest-macOS.zip
+unzip -tq Slipcrest-Windows-x86_64.zip
 version=$(tar -xOzf "$archive" VERSION)
 grep -Fx "application/version=\"$version\"" ../../export_presets.cfg
 digest=$(sha256sum "$archive" | cut -d' ' -f1)

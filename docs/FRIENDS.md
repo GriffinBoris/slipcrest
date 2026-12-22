@@ -2,13 +2,13 @@
 
 ![An MX 450 and a Turbo UTV on Star Pass](friends.png)
 
-Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and workshop upgrades under **Rider 1**.
+Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 
 All riders should install 0.27.0 or newer for challenges and camps. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. A compatible build difference allows you to continue riding.
 
 ## Internet rooms
 
-Choose **Play Online** in the garage. Each room has ten seats including the creator. You can ride immediately, even while waiting for others.
+Choose **Multiplayer → Online free ride** in the garage. Each room has ten seats including the creator. You can ride immediately, even while waiting for others.
 
 1. Pick your machine, drop zone, weather and seed. **Create ride** starts an unlisted session. **Create public ride** adds the session to the public browser.
 2. Share the four digits shown above the ride and in the pause menu. Friends select **Join with code**, type the four digits or use left/right to move and up/down to change each digit, then press **A** or **Enter**. Keep leading zeros.
@@ -19,13 +19,13 @@ Codes are reusable and easy to guess. Anyone who knows the code can enter an unl
 
 Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. Distant tracks are sampled less often and the exact shape of settled sand can vary between machines. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
 
-### Copper Run
+### Online races and tag
 
-Select **Copper Run** in the garage, open the menu and use the **Online** tab to create a private ride or enter a four-digit code. See [the riding guide](../COPPER-RUN.md) for Copper Run activities. Regular rooms and Copper Run rooms use different vehicle and ground data. Everyone must enter the same mode.
+Select **Multiplayer → Online races & tag** to create a private ride or enter a four-digit code. See [the riding guide](../COPPER-RUN.md) for Copper Run activities. Regular rooms and Copper Run rooms use different vehicle and ground data. Everyone must enter the same mode.
 
 ### Riding together in Open Desert
 
-Use matching 0.28.0 clients to test new activities. Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
+Use matching 0.29.0 clients to test new activities. Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
 - **Pause → Desert map** lets you share a pin. Select a friend's pin and press A or Enter to follow it. Pin your current position to clear your route. The map does not move your vehicle during multiplayer.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
@@ -59,7 +59,7 @@ Race time is capped at 150 seconds. Scores are timed on each rider's machine and
 
 ### Reopen a camp
 
-The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, seed, weather, drop zone and creator position. Next time, choose **Play Online → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
+The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, seed, weather, drop zone and creator position. Next time, choose **Multiplayer → Online free ride → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
 
 The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles with compressed height and compaction. A sparse tile can retain all 128 × 128 samples. Dense tiles can be reduced to 24 × 24 samples to stay within the room message budget. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
 
@@ -69,7 +69,7 @@ On 0.22.0 or later, switch **Sandworms** on in the garage or an internet room’
 
 ## Private pair
 
-On either of the top two rows in **Play Online**, press left or right until **Private pair** appears. This two-player mode keeps the original invitation flow.
+On either of the top two rows in **Multiplayer → Online free ride**, press left or right until **Private pair** appears. This two-player mode keeps the original invitation flow.
 
 1. The host picks the drop zone, weather and dune seed. Choose **Create ride**.
 2. Send the eight digits privately. The invite works once and expires after five minutes.

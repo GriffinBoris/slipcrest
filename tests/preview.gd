@@ -24,6 +24,7 @@ func play():
 	root.add_child(game)
 	await shot("garage")
 	game.press(-2, "ok")
+	game.press(-2, "ok")
 	await shot("start")
 	run_for(339)
 	await shot("wheels")
@@ -35,7 +36,7 @@ func play():
 	game.cursor = game.rows().find("Screen")
 	game.press(-2, "right")
 	await shot("twogarage")
-	game.cursor = 0
+	game.cursor = game.rows().find("Ride")
 	game.press(-2, "ok")
 	await shot("join")
 	game.press(-3, "ok")

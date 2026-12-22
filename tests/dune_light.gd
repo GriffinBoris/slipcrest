@@ -54,7 +54,7 @@ func run():
 	key(KEY_ENTER)
 	expect(demo.driving and demo.pad==-2,"enter from keyboard")
 	expect(demo.g.cameras[0].attributes==null,"restore lens")
-	expect(demo.reduced and demo.g.prefs.scale<.78,"balanced on free ride")
+	expect(demo.reduced and is_equal_approx(demo.g.prefs.scale,.85),"balanced on free ride")
 	key(KEY_W)
 	for f in 105:
 		await physics_frame
@@ -68,6 +68,10 @@ func run():
 	key(KEY_C)
 	await grab("mounted")
 	key(KEY_ESCAPE)
+	expect(demo.paused and demo.play.screen==1,"escape opens ride menu")
+	key(KEY_UP)
+	key(KEY_UP)
+	key(KEY_ENTER)
 	expect(not demo.driving and demo.film.ticks==0,"film restart")
 	button(JOY_BUTTON_A)
 	expect(demo.driving and demo.pad==0,"controller entry")
@@ -89,8 +93,9 @@ func run():
 	button(JOY_BUTTON_START)
 	expect(demo.play.screen==1 and demo.paused,"controller map")
 	button(JOY_BUTTON_DPAD_UP)
+	button(JOY_BUTTON_DPAD_UP)
 	button(JOY_BUTTON_A)
-	expect(not demo.driving,"controller return")
+	expect(not demo.driving,"controller tour")
 	expect(not demo.reduced,"independent film graphics choice")
 	demo.film.ticks=demo.film.LENGTH-1
 	await physics_frame

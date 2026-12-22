@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
-# Isolated GitHub-hosted macOS worker. Both exports use the same editor and resources.
+# Isolated GitHub-hosted macOS worker. Tests only need the editor.
 set -euo pipefail
 cd "${RUNNER_TEMP:?Use the GitHub Actions macOS runner}"
+mode=${1:-package}
+[[ "$mode" == package || "$mode" == tests ]]
 base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable/Godot_v4.7-stable
 fetch() {
     curl --fail --location --silent --show-error --retry 4 "${base}_$1" -o "$1"
     printf '%s  %s\n' "$2" "$1" | shasum -a 256 -c -
 }
 fetch macos.universal.zip a6708c336f690e0dd8abd3d587d661707f4f33ed436946a3ec000d2fb497fd6c
-fetch export_templates.tpz 9714459dc071907c0f3d5f17d608faf69e7cda21331fc5d39c4503ffa4e99eec
 ditto -x -k macos.universal.zip .
 editor="$PWD/Godot.app/Contents/MacOS/Godot"
-templates="$HOME/Library/Application Support/Godot/export_templates/4.7.stable"
-mkdir -p "$templates"
-unzip -jo export_templates.tpz templates/{version.txt,linux_release.x86_64,macos.zip} -d "$templates"
+if [[ "$mode" == package ]]; then
+    fetch export_templates.tpz 9714459dc071907c0f3d5f17d608faf69e7cda21331fc5d39c4503ffa4e99eec
+    templates="$HOME/Library/Application Support/Godot/export_templates/4.7.stable"
+    mkdir -p "$templates"
+    unzip -jo export_templates.tpz templates/{version.txt,linux_release.x86_64,macos.zip,windows_release_x86_64.exe} -d "$templates"
+fi
 "$editor" --version
 printf 'GODOT=%s\n' "$editor" >>"$GITHUB_ENV"

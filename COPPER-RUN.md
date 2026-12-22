@@ -1,8 +1,8 @@
-# Slipcrest  /  Copper Run
+# Slipcrest delivery, motocross and games
 
-In Slipcrest 0.28.0, select **Copper Run** one row below **Start Ride**. Press **A** or **Enter** to ride directly out of Copper Wells. Choose **Map → Return to garage** to switch back to regular Slipcrest. Leave any private online ride first. For local split-screen choose **Screen** and **Start Ride** in the regular garage.
+Select **Single Player → Delivery route** to ride out of Copper Wells, **Red Basin MX** for a timed race or **Parks & games** to pick an activity. Press **Menu** or **Esc** to open the ride menu. Open **Workshop** there to change your build. Use **Map → Return to garage** to leave after exiting any private room. Local split-screen is under **Multiplayer → Split screen** in the garage.
 
-The first run can pause while shaders compile. Riding starts on Balanced at 76% internal resolution. You can change it while paused. The optional tour starts in Ultra.
+First use can pause while shaders compile. Balanced uses 85% internal resolution with spatial upscaling. Choose Native under **Settings → Preferences → Frame target** before starting to use Ultra or change quality while paused.
 
 ## Where to feel the new ground
 
@@ -38,12 +38,12 @@ At Copper Wells, ride slowly across the truck lanes. The tires follow the raised
 | Toggle overlay | H | View |
 | Balanced or Ultra | F | D-pad right while paused or watching the tour |
 | Fullscreen | F11 | System controls |
-| Watch tour | Esc from a solo ride | Map → Watch the tour |
+| Watch tour | Map → Watch the tour | Map → Watch the tour |
 | Return to garage | Map → Return to garage or Esc from the tour | Map → Return to garage or Menu from the tour |
 
 ## Ride with friends
 
-1. Everyone needs the same Copper Run build. Start a ride, open **Online** and choose **Create private ride**. Give your friends the four digits at the top right. Keep the code private. It is the only gate to the room.
+1. Everyone needs the same version of Slipcrest. Open **Multiplayer → Online races & tag** and choose **Create private ride**. Give your friends the four digits at the top right. Keep the code private. It is the only gate to the room.
 2. Friends select **Enter invite code** and type all four digits including any leading zero. On a controller, press left or right to choose a digit and up or down to change it. Confirm with A or Enter.
 3. Up to ten people can ride, one per machine. **Find a rider** moves you behind the selected player in free ride. Left and right cycle the targets. Each rider keeps their own controls and workshop.
 4. On **Open challenge**, use left or right to choose Rider tag, Red Basin MX or Stunt jam. Confirm to invite the room. Others select **Join challenge** and the organizer selects **Start challenge**. The organizer can select **Close challenge** to return everyone to free ride. Anyone arriving after the countdown can watch or ride around. Open Online for the leaderboard.
@@ -53,7 +53,7 @@ In **Rider tag**, one person starts as it. Get close enough to bump another ride
 
 Opening a panel parks your controls. In a room the world and clock keep moving. Tuning and rider travel are locked for active competitors. The solo delivery jumps and games are available after leaving the room. Only the two daylight presets are shared when creating a room.
 
-Online play uses the existing GriffLab relay through an outbound secure WebSocket. No account or port setup is needed. Copper Run has its own rooms. Both riders must select Copper Run before entering a code.
+Online play uses the existing GriffLab relay through an outbound secure WebSocket. No account or port setup is needed. Private competition rooms are separate from online free ride. Make sure everyone selects **Online races & tag** before entering the code.
 
 ## Play
 
@@ -77,6 +77,6 @@ The district includes a service truck, oryx, birds, a wind pump, an ore loader a
 
 ## Source and verification
 
-From a source checkout, run `tools/godot --headless --import` once and `tools/godot` to play. Use `tools/check` for the regression suite, `tools/package both` to create local packages and `tools/check-copper-rooms` for multiplayer using a local relay. See [the testing notes](docs/COPPER-TESTING.md) for commands and limitations.
+From a source checkout, run `tools/godot --headless --import` once and `tools/godot` to play. Use `tools/check` for the regression suite, `tools/package all` to create local packages and `tools/check-copper-rooms` for multiplayer using a local relay. See [the testing notes](docs/COPPER-TESTING.md) for commands and limitations.
 
 See the bundled asset credits for the ground and sand scans, sky, fonts, models and recordings.

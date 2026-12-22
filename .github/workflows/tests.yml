@@ -1,0 +1,25 @@
+name: Slipcrest tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Godot without export templates
+        run: tools/ci-godot tests
+      - name: Run gameplay and updater tests
+        env:
+          SLIPCREST_TEST_JOBS: 3
+        run: tools/check

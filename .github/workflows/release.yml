@@ -10,6 +10,12 @@ permissions:
   contents: read
 
 jobs:
+  # Tags verify the exact source revision in parallel with packaging.
+  # Ordinary pushes and pull requests already trigger the separate tests workflow.
+  tests:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/tests.yml
+
   build:
     runs-on: macos-15
     timeout-minutes: 35
@@ -25,10 +31,8 @@ jobs:
           grep -Fx "application/short_version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
       - name: Install verified Godot editor and templates
         run: tools/ci-godot
-      - name: Test, export both platforms and verify the Mac app
-        env:
-          SLIPCREST_TEST_JOBS: 3
-        run: tools/package both
+      - name: Package SteamOS, macOS and Windows
+        run: tools/package all
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: slipcrest
@@ -52,8 +56,46 @@ jobs:
       - name: Verify downloads and exercise SteamOS setup in a temporary home
         run: bash tests/steam-install
 
+  mac:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: slipcrest
+      - name: Verify the packaged Mac application
+        run: |
+          ditto -x -k Slipcrest-macOS.zip app
+          codesign --verify --deep --strict app/Slipcrest.app
+          app/Slipcrest.app/Contents/MacOS/Slipcrest --headless --quit-after 360 -- --verify >verify.log 2>&1
+          grep -Fx 'SLIPCREST READY' verify.log
+          if grep 'ERROR:' verify.log; then cat verify.log; exit 1; fi
+
+  windows:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: slipcrest
+      - name: Run the Windows build on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -LiteralPath Slipcrest-Windows-x86_64.zip -DestinationPath app
+          $game = (Resolve-Path 'app/Slipcrest/Slipcrest.exe').Path
+          $log = Join-Path $PWD 'verify.log'
+          $process = Start-Process -FilePath $game -ArgumentList @('--headless','--log-file',('"' + $log + '"'),'--quit-after','360','--','--verify') -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log }
+          if ($process.ExitCode -ne 0 -or !(Test-Path $log)) { throw 'The Windows application failed to start.' }
+          if (!(Select-String -Path $log -SimpleMatch 'SLIPCREST READY' -Quiet) -or (Select-String -Path $log -SimpleMatch 'ERROR:' -Quiet)) {
+            throw 'Windows failed the riding checks.'
+          }
+
   release:
-    needs: steam
+    needs: [tests, steam, mac, windows]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -71,5 +113,5 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Slipcrest ${GITHUB_REF_NAME#v}" --generate-notes \
-            --notes 'In Gaming Mode, open **Updates** in the garage. First install or coming from 0.18.2 or earlier? [Run the one-time SteamOS setup](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature.' \
-            Slipcrest-SteamOS-x86_64.tar.gz Slipcrest-macOS.zip install-steamos.sh update.json SHA256SUMS
+            --notes 'For Windows x64, extract the Windows ZIP and open Slipcrest.exe next to Slipcrest.pck. In Gaming Mode, open **Updates** in the garage. First SteamOS install or coming from 0.18.2 or earlier? [Run the one-time SteamOS setup](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature.' \
+            Slipcrest-SteamOS-x86_64.tar.gz Slipcrest-macOS.zip Slipcrest-Windows-x86_64.zip install-steamos.sh update.json SHA256SUMS

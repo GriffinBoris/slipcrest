@@ -38,12 +38,13 @@ func drive():
 	tick += 1
 	if tick == 121:
 		game.press(-2, "ok")
+		game.press(-2, "ok")
 	if tick == 881:
 		record.append(game.riders[0].best_air)
 		game.garage()
 		game.cursor = game.rows().find("Screen")
 		game.press(-2, "right")
-		game.cursor = 0
+		game.cursor = game.rows().find("Ride")
 		game.press(-2, "ok")
 		game.press(-3, "ok")
 	if tick == 1657:

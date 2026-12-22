@@ -25,6 +25,9 @@ const TIPS := [
 var values := [1,1,1,0,1,0,0,10,0,0]
 var open := false
 var previous := 0
+const BALANCED := .85
+const SPLIT_FLOOR := .80
+const FULL := .94
 var scale := 1.
 var period := 0.
 var frames := 0
@@ -89,12 +92,18 @@ func control(input: Array, m) -> Array:
 
 
 func apply_scale(g):
+	# A split ride may have ended below the solo minimum.
+	if g.mode == g.Mode.RIDE:
+		scale = maxf(scale,SPLIT_FLOOR if g.active==2 else BALANCED)
 	var active_scale := scale if g.mode==g.Mode.RIDE else 1.
 	for view in g.views:
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if active_scale < 1. else Viewport.SCALING_3D_MODE_BILINEAR
+		view.fsr_sharpness = 1.35
 		view.scaling_3d_scale = active_scale
-		view.msaa_3d = Viewport.MSAA_2X if g.high and active_scale >= .91 else Viewport.MSAA_DISABLED
+		view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if active_scale < 1. or not g.high else Viewport.SCREEN_SPACE_AA_DISABLED
+		view.msaa_3d = Viewport.MSAA_2X if g.high and active_scale >= 1. else Viewport.MSAA_DISABLED
 		view.mesh_lod_threshold = (1. if g.high else 1.65) / (view.scaling_3d_scale*view.scaling_3d_scale)
-	var full_detail: bool = g.high and active_scale >= .82
+	var full_detail: bool = g.high and active_scale >= FULL
 	for field in g.fields:
 		field.detail(not full_detail)
 	g.desert.budget = active_scale
@@ -120,15 +129,15 @@ func tick(g, dt: float):
 	fast = fast+1 if smooth<=target*1.025 else 0
 	var next := scale
 	if slow >= 2:
-		next = maxf(.68,scale-.08)
+		next = maxf(SPLIT_FLOOR if g.active==2 else BALANCED,scale-.08)
 		# Crossing a tier reconfigures render targets. Avoid switching back
 		# every few seconds when the cheaper tier just meets the target.
-		if (scale >= .82 and next < .82) or (scale >= .91 and next < .91):
+		if (scale >= FULL and next < FULL) or scale >= 1.:
 			recovery_delay = 30.
 	elif fast >= 7:
 		next = minf(1.,scale+.04)
 		if recovery_delay > 0. and smooth > target * .80:
-			if (scale < .82 and next >= .82) or (scale < .91 and next >= .91):
+			if (scale < FULL and next >= FULL) or next >= 1.:
 				return
 	else:
 		return
@@ -148,17 +157,14 @@ func tabs(g, rows: Array) -> Array:
 		return [["PARTS","STYLE","GARAGE"],[0,rows.find("Gearbox"),rows.find("Build slot")]]
 	if g.mode==g.Mode.PAUSE:
 		return [["RIDE","SETTINGS"],[0,rows.find("Air steering")]]
-	return [["PLAY","DESERT","SYSTEM"],[0,rows.find("Activity"),rows.find("Controls")]]
+	return [["GARAGE"],[0]]
 
 
 func tab(g, cmd: String):
 	var list: Array = g.rows()
 	var stops: Array = tabs(g,list)[1]
 	var page := stops.bsearch(g.cursor,false)-1
-	var old: String = list[g.cursor]
 	g.cursor = stops[posmod(page + (1 if cmd=="next_tab" else -1), stops.size())]
-	if g.mode==g.Mode.GARAGE and "Tow rescue" in [old,list[g.cursor]]:
-		g.showcase()
 
 
 func draw_tabs(ui, list: Array, y: float) -> Vector2i:

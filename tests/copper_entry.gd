@@ -39,16 +39,50 @@ func run():
 	await scene_changed
 	var garage=current_scene
 	garage.store_path="res://build/entry-test.cfg"
-	expect(garage.mode==garage.Mode.GARAGE and garage.rows()[0]=="Ride","original garage default")
+	expect(garage.mode==garage.Mode.GARAGE and garage.rows()[0]=="Single Player","single player default")
 	var seed_before=garage.world_seed
-	pad(JOY_BUTTON_DPAD_DOWN)
-	expect(garage.rows()[garage.cursor]=="Copper Run","one down from Start Ride")
 	await draw("garage")
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_A)
+	expect(garage.home.page=="Multiplayer","multiplayer menu")
+	await draw("multi")
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_A)
+	expect(garage.home.page=="Split screen","local co-op")
+	await draw("split")
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_A)
+	expect(garage.mode==garage.Mode.SHOP,"split workshop")
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_A)
+	expect(garage.mode==garage.Mode.SHOP,"main workshop")
+	await draw("workshop")
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_A)
+	expect(garage.home.page=="Single Player" and garage.layout==0,"solo resets split")
+	await draw("solo")
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_DPAD_UP)
+	pad(JOY_BUTTON_A)
+	expect(garage.mode==garage.Mode.SHOP,"single player workshop")
+	pad(JOY_BUTTON_B)
+	pad(JOY_BUTTON_DPAD_DOWN)
+	pad(JOY_BUTTON_DPAD_DOWN)
+	for i in 3:
+		pad(JOY_BUTTON_DPAD_DOWN)
+	expect(garage.rows()[garage.cursor]=="Delivery route","select delivery")
 	pad(JOY_BUTTON_A)
 	await scene_changed
 	var ride=current_scene
 	ride.pause_on_focus_loss=false
-	expect(ride.driving and ride.pad==0,"controller handed to Copper Run")
+	expect(ride.driving and ride.pad==0,"controller handed to delivery")
 	expect(ride.play.storage=="user://copper-garage.json","separate workshop loaded")
 	ride.play.storage="res://build/entry-test.json"
 	await draw("ride")
@@ -62,6 +96,31 @@ func run():
 	expect(current_scene.mode==current_scene.Mode.GARAGE and not current_scene.demo,"regular garage restored")
 	var saved:=ConfigFile.new()
 	expect(saved.load("res://build/entry-test.cfg")==OK and saved.get_value("game","seed")==seed_before,"free ride seed retained")
-	expect(not has_meta("copper_input"),"launch handoff consumed")
+	expect(not has_meta("copper_input") and not has_meta("copper_start"),"launch handoff consumed")
+	# Every alternative start must enter its own activity on the same pad.
+	for name in ["Red Basin MX", "Parks & games", "Online events"]:
+		garage=current_scene
+		garage.store_path="res://build/entry-test.cfg"
+		var online: bool = name=="Online events"
+		if online:
+			pad(JOY_BUTTON_DPAD_DOWN)
+		pad(JOY_BUTTON_A)
+		var pos: int = garage.home.items(garage).find(name)
+		expect(pos>=0,"destination visible " + name)
+		if pos<0:break
+		for i in pos:
+			pad(JOY_BUTTON_DPAD_DOWN)
+		pad(JOY_BUTTON_A)
+		await scene_changed
+		ride=current_scene
+		ride.play.storage="res://build/entry-test.json"
+		ride.pause_on_focus_loss=false
+		await draw("destination-"+str(pos))
+		if name=="Red Basin MX":
+			expect(ride.play.activity==ride.Play.MX and not ride.paused,"direct MX start")
+		else:
+			expect(ride.paused and ride.play.screen==(4 if online else 2),"direct menu " + name)
+		ride.return_to_garage()
+		await scene_changed
 	print("Copper entry: ",checks," checks, ",failures," failures")
 	current_scene.shutdown(int(failures>0))

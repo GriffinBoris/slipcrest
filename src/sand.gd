@@ -39,6 +39,13 @@ const NEIGHBOURS := [
 ]
 var bed := {}
 var profiles := {}
+var loose_bed := {}
+# Evict one cell per miss instead of dropping every active wheel's cache
+# together on a long slide. These rings only contain immutable seed data.
+var bed_order: Array[Vector2i] = []
+var profile_order: Array[Vector2i] = []
+var bed_slot := 0
+var profile_slot := 0
 var avalanches := {}
 var grouped := false
 var busy := false
@@ -52,8 +59,7 @@ var haul: RefCounted:
 	set(value):
 		if haul!=value:
 			haul=value
-			bed.clear()
-			profiles.clear()
+			clear_bed()
 var wind_frame := Vector4.ZERO
 var air := Vector3.ZERO
 const DOWNWIND := Vector3(-.357, 0., .934)
@@ -513,8 +519,7 @@ func reseed(seed_value: int):
 	resume_wind()
 	packing.clear()
 	substrate.clear()
-	bed.clear()
-	profiles.clear()
+	clear_bed()
 	dirty.clear()
 	in_flight.clear()
 	avalanches.clear()
@@ -958,6 +963,22 @@ func height(x: float, z: float) -> float:
 	return base(x, z) + sheet(x, z).x + offset(x, z)
 
 
+# Support the casing over a patch, not a single loose clod. At cell centres
+# the four half-pitch samples form a 1:2:1 tent in both axes. Keep the fine
+# deformation grid intact for mass transport, persistence and network edits.
+func tire_height(x: float, z: float) -> float:
+	var level := height(x,z)
+	if tiles.is_empty() and archived.is_empty():
+		return level
+	var center := offset(x,z)
+	var amount := smoothstep(.058,.11,absf(center))
+	if amount <= 0.:
+		return level
+	const D := PITCH * .5
+	var patch := (offset(x-D,z-D)+offset(x+D,z-D)+offset(x-D,z+D)+offset(x+D,z+D)) * .25
+	return level + (patch - center) * amount
+
+
 func _packed(i: int, j: int) -> float:
 	var key := Vector2i(i >> 7, j >> 7)
 	var layer: Image = packing.get(key)
@@ -999,8 +1020,12 @@ func drift(x: float, z: float) -> float:
 
 
 func _fresh(x: float, z: float) -> float:
+	return _looseness(x,z,sheet(x,z).y)
+
+
+func _looseness(x: float, z: float, softness: float) -> float:
 	var zone := drift(x, z)
-	var value := lerpf(sheet(x, z).y, .995 if zone > 0. else .08, .69 * absf(zone))
+	var value := lerpf(softness, .995 if zone > 0. else .08, .69 * absf(zone))
 	return lerpf(value,.08,District.ground(x,z)) if x< -140. or x>250. else value
 
 
@@ -1024,11 +1049,17 @@ func _bond(cell: Vector2i, cut: float) -> float:
 		return 0.
 	var layer: Vector2 = profiles.get(cell, Vector2.ZERO)
 	if layer.x == 0.:
-		if profiles.size() >= 16384:
-			profiles.clear()
+		if profile_order.size() == 32768:
+			profiles.erase(profile_order[profile_slot])
+			profile_order[profile_slot] = cell
+			profile_slot = (profile_slot + 1) & 32767
+		else:
+			profile_order.append(cell)
 		var x := cell.x * PITCH
 		var z := cell.y * PITCH
-		layer = profile(x, z, _fresh(x, z))
+		# The bank solver already sampled this cell to test the grade.
+		var fresh := _looseness(x,z,loose_bed[cell]) if loose_bed.has(cell) else _fresh(x,z)
+		layer = profile(x, z, fresh)
 		profiles[cell] = layer
 	var firm := smoothstep(.50 * layer.x, 1.53 * layer.x, -cut)
 	if firm <= .0:
@@ -1430,15 +1461,34 @@ func fly():
 	in_flight.resize(alive)
 
 
+func clear_bed():
+	bed.clear()
+	loose_bed.clear()
+	profiles.clear()
+	bed_order.clear()
+	profile_order.clear()
+	bed_slot = 0
+	profile_slot = 0
+
+
 # A repeated slump touches the same bed samples hundreds of times.
 func rock(cell: Vector2i) -> float:
-	if bed.has(cell):
-		return bed[cell]
-	if bed.size() > 49152:
-		bed.clear()
+	var cached: float = bed.get(cell,INF)
+	if cached != INF:
+		return cached
+	if bed_order.size() == 65536:
+		var evicted := bed_order[bed_slot]
+		bed.erase(evicted)
+		loose_bed.erase(evicted)
+		bed_order[bed_slot] = cell
+		bed_slot = (bed_slot + 1) & 65535
+	else:
+		bed_order.append(cell)
 	var x := cell.x * PITCH
 	var z := cell.y * PITCH
-	var h := base(x, z) + sheet(x, z).x
+	var surface := sheet(x,z)
+	loose_bed[cell] = surface.y
+	var h := base(x, z) + surface.x
 	bed[cell] = h
 	return h
 
@@ -1482,8 +1532,14 @@ func settle(dt: float, budget := 88):
 			if front.undercut:
 				budget += 64
 				break
+	# A deep wet wall can require eight expensive transfers per visit.
+	# Bound work by the number of buried faces as well as visited cells.
+	# Leave the rest on the FIFO and catch up when the roost subsides.
+	# Count operations, never wall time, so replay and host agree.
 	var end := mini(queue.size(), cursor + budget)
-	while cursor < end:
+	var buried_edges := 0
+	var edge_budget := 224 + mini(256,pending/72) if grouped and not in_flight.is_empty() else 1000000
+	while cursor < end and buried_edges < edge_budget:
 		var k := queue[cursor]
 		cursor += 1
 		avalanches.erase(k)
@@ -1495,8 +1551,10 @@ func settle(dt: float, budget := 88):
 		if x>0 and y>0 and x<127 and y<127:
 			nearby = tiles.get(Vector2i(k.x>>7,k.y>>7))
 		var offset0 := nearby.get_pixel(x,y).r if nearby else pixel(k.x, k.y)
-		var h0 := rock(k)
-		var level := h0 + offset0
+		# Most neighbours have the same offset in a deep furrow. Delay
+		# evaluating the procedural bed until an edge can actually move.
+		var h0 := INF
+		var level := 0.
 		for dir: Vector2i in NEIGHBOURS:
 			var n: Vector2i = k + dir
 			var offset1 := nearby.get_pixel(x+dir.x,y+dir.y).r if nearby else pixel(n.x, n.y)
@@ -1504,6 +1562,9 @@ func settle(dt: float, budget := 88):
 			# exceed the threshold before loading their base heights.
 			if absf(offset1 - offset0) < .012 + wake_limit:
 				continue
+			if h0 == INF:
+				h0 = rock(k)
+				level = h0 + offset0
 			var h1 := rock(n)
 			var diff := level - (h1 + offset1)
 			# Eight downhill directions avoid diamond-shaped banks. Diagonal
@@ -1517,7 +1578,11 @@ func settle(dt: float, budget := 88):
 			# A packed wall resists shearing. Loose fill on top can slough
 			# first. Read the donor only after finding an unstable pair.
 			var donor := k if diff > 0. else n
+			if maxf(offset0,offset1) < -.22:
+				buried_edges += 1
 			var compact := _packed(donor.x, donor.y)
+			if excess < wake_limit + .0042 * compact:
+				continue
 			var bond := _bond(donor, offset0 if diff > 0. else offset1)
 			excess -= .0042 * compact + .010 * bond
 			if excess < wake_limit:

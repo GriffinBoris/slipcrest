@@ -39,8 +39,14 @@ func game():
 
 func menu_and_map():
 	var g = game()
+	g.press(-2,"ok")
+	choose(g,"Ride setup")
+	g.press(-2,"down")
+	expect(g.rows()[g.cursor]=="Activity","solo ride setup")
+	g.press(-2,"back")
+	g.press(-2,"back")
 	g.press(-2,"next_tab")
-	expect(g.rows()[g.cursor]=="Activity","controller desert tab")
+	expect(g.home.page=="Settings","controller settings shortcut")
 	choose(g,"Preferences")
 	g.press(-2,"right")
 	g.press(-2,"next_tab")
@@ -236,11 +242,15 @@ func budget():
 	g.launch()
 	var view := SubViewport.new()
 	g.views.append(view)
+	g.prefs.scale=.8
+	g.prefs.apply_scale(g)
+	expect(is_equal_approx(view.scaling_3d_scale,.85),"split scale cannot leak into solo")
 	g.demo = false
+	g.prefs.scale=1.
 	for frame in 160:
 		g.prefs.tick(g,.05)
 	g.demo = true
-	expect(is_equal_approx(g.prefs.scale,.68) and view.msaa_3d==Viewport.MSAA_DISABLED,"slow GPU budget stops at the floor")
+	expect(is_equal_approx(g.prefs.scale,.85) and view.msaa_3d==Viewport.MSAA_DISABLED and view.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and view.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA,"slow GPU budget stops at the floor")
 	expect(not g.desert.env.ssao_enabled and g.desert.key.directional_shadow_max_distance==74.,"far shadows and AO scale with the budget")
 	g.cursor = 4
 	g.prefs.press(g,"left")

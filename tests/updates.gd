@@ -176,6 +176,7 @@ func run():
 	button(JOY_BUTTON_B)
 	g.cursor = 0
 	button(JOY_BUTTON_A)
+	button(JOY_BUTTON_A)
 	expect(g.mode==g.Mode.RIDE,"offline ride works")
 	g.garage()
 	state("current")

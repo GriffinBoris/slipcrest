@@ -64,6 +64,7 @@ func _ready():
 		var settings:=ConfigFile.new()
 		if settings.load(g.store_path)==OK:
 			g.prefs.read(settings)
+			ride_reduced = g.prefs.values[4] != 0
 			g.audio_on=settings.get_value("game","audio",true)
 			g.air_assist=settings.get_value("game","air_assist",true)
 			g.vibration=clampi(int(settings.get_value("game","vibration",2)),0,3)
@@ -85,6 +86,18 @@ func _ready():
 		get_tree().remove_meta("copper_input")
 		if pad<0:pad=-2
 	start(from_garage)
+	if from_garage and get_tree().has_meta("copper_start"):
+		var destination: String = get_tree().get_meta("copper_start")
+		get_tree().remove_meta("copper_start")
+		match destination:
+			"Red Basin MX":
+				play.visit(Play.MX)
+				g.update_scene(0.)
+				works.render_live(g,0.)
+			"Parks & games":
+				panel(2)
+			"Online events":
+				panel(4)
 	if "--test-ride" in OS.get_cmdline_user_args():
 		test_ride.call_deferred()
 
@@ -150,7 +163,7 @@ func start(manual: bool):
 		works.render_live(g,0.)
 
 func quality():
-	g.prefs.scale=.76 if reduced else 1.
+	g.prefs.scale=g.prefs.BALANCED if reduced else 1.
 	g.prefs.apply_scale(g)
 	# The baked horizon already shades distant crests. Spend the live
 	# shadow passes on the bike and immediate surroundings.
@@ -267,8 +280,7 @@ func _input(e: InputEvent):
 		if paused:
 			pause(false)
 		elif driving:
-			if online.active:panel(4)
-			else:start(false)
+			panel(4 if online.active else 1)
 		else:
 			return_to_garage()
 		return

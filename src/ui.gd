@@ -205,23 +205,8 @@ func menu(s: Vector2, paused: bool):
 		gradient(0, 0, s.x, 219, Color("090f18a1"), Color("090f1800"), false)
 		specs(s)
 	else:
-		mark(87, 50, 1.)
-		txt(Vector2(168, 74), "GARAGE", 23, PAPER)
-		txt(Vector2(595, 74), "%d CR" % game.event.credits, 22, CYAN, body, 2)
-		txt(Vector2(73, 178), "SLIPCREST", 116, PAPER, DISPLAY)
-		if game.best > 0.:
-			txt(
-				Vector2(s.x - 74, 74),
-				(
-					"PERSONAL BEST     %.2f S AIR    /    %d MPH"
-					% [game.best, roundi(game.best_run * MPH)]
-				),
-				21,
-				PAPER,
-				body,
-				2,
-				4
-			)
+		game.home.draw(self,s)
+		return
 	var list: Array = game.rows()
 	game.cursor = clampi(game.cursor,0,list.size()-1)
 	var start: float = (211 if paused else (281 if shop else 217)) + (h - 900.) * .38
@@ -241,44 +226,10 @@ func menu(s: Vector2, paused: bool):
 		else:
 			box(83, y, 518, step - 4., Color("131e29af"))
 		var x := 110 if chosen else 96
-		if label == "Ride":
-			txt(
-				Vector2(x, y + base + 1),
-				"START RIDE" if not game.activity else "START EVENT",
-				32,
-				PAPER,
-				DISPLAY
-			)
-			for n in 2:
-				draw_polyline(
-					PackedVector2Array(
-						[
-							Vector2(548 + n * 11, y + base - 19),
-							Vector2(557 + n * 11, y + base - 8),
-							Vector2(548 + n * 11, y + base + 2)
-						]
-					),
-					PAPER,
-					3.6,
-					true
-				)
-		else:
-			txt(
-				Vector2(x, y + base),
-				"PLAY ONLINE" if label == "Ride with friend" else label.to_upper(),
-				25 if small else 28,
-				PAPER if chosen else Color("e1e6ed"),
-				DISPLAY
-			)
-		if label == "Copper Run":
-			txt(Vector2(576, y + base - 1), "Solo + online", 21, PAPER if chosen else CYAN, body, 2)
-		elif label == "Ride with friend":
-			txt(Vector2(576, y + base - 1), "1 – 10 riders", 21, PAPER if chosen else CYAN, body, 2)
-		elif label == "Teleport to rider":
+		txt(Vector2(x, y + base), label.to_upper(), 25 if small else 28,
+				PAPER if chosen else Color("e1e6ed"), DISPLAY)
+		if label == "Teleport to rider":
 			txt(Vector2(576, y + base - 1), "View list   ›", 20, PAPER if chosen else CYAN, body, 2)
-		elif label == "Updates":
-			var highlight: bool = game.updates.phase in ["available", "ready"]
-			txt(Vector2(562, y + base - 1), v, 21, CYAN if highlight and not chosen else PAPER, body, 2)
 		elif online and label != "Challenge" and label == game.session.rally.action(game.session.room.you):
 			txt(Vector2(576, y+base-1),v,20,PAPER if chosen else CYAN,body,2)
 		elif v:
@@ -293,17 +244,11 @@ func menu(s: Vector2, paused: bool):
 	elif list[game.cursor] in ["Swap vehicle", "Swap P1", "Swap P2"]:
 		hint = "‹ ›   Choose      A / Enter   Swap here at a stop      B / Esc   Cancel"
 	elif list[game.cursor] == "Save camp":
-		hint = "Replace your private checkpoint   /   Reopen later in Play Online"
-	elif list[game.cursor] == "Updates":
-		hint = "A / Enter   Check for updates and manage downloads"
-	elif list[game.cursor] == "Ride with friend":
-		hint = "A / Enter   Create, browse or join a ride"
+		hint = "Replace your private checkpoint   /   Reopen in Online free ride"
 	elif online and list[game.cursor] == game.session.rally.action(game.session.room.you):
 		hint = game.session.rally.hint(game.session.room.you)
 	elif list[game.cursor] == "Teleport to rider":
 		hint = "Choose a rider, then A / Enter to travel or X / C to watch."
-	elif list[game.cursor] == "Copper Run":
-		hint = "Enter / A   Ride the route, race Red Basin MX or tune a 4×4."
 	elif list[game.cursor] == "Desert map":
 		hint = "Pick a rider’s pin or share your own." if online else "Pin a stop, find salvage or fast travel to a drop."
 	elif list[game.cursor] == "Recovery call":
@@ -318,12 +263,6 @@ func menu(s: Vector2, paused: bool):
 		hint = "Controller feedback   /   Separate from camera shake"
 	elif list[game.cursor] == "Map size":
 		hint = "Compact    /    5.1 miles across      Open    /    Full desert"
-	elif list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity):
-		hint = (
-			"‹ ›   Choose an activity      ↑   Back to Start"
-			if list[game.cursor] == "Activity"
-			else "Enter / A   Start"
-		)
 	elif list[game.cursor] == "Replay / Photo":
 		hint = "Watch the last 12 seconds or capture a photo."
 	elif list[game.cursor] == "Weather":
@@ -334,96 +273,11 @@ func menu(s: Vector2, paused: bool):
 			if game.weather == 5
 			else "‹ ›   Day, sunset, night, sandstorm, dusk ride or day cycle"
 		)
-	elif list[game.cursor] == "Dune seed":
-		hint = "‹ ›   Adjust      A / Enter   New desert"
-	elif list[game.cursor] == "Workshop":
-		hint = "Enter / A    Tune tires, pressure, power and suspension"
-	elif list[game.cursor] == "Tow rescue":
-		hint = "‹ ›   Choose distance     Enter / A   Start rescue"
 	elif list[game.cursor] == "Mark start":
 		hint = "Park both axles on sand. Return via Drop zone → Marked line."
-	elif list[game.cursor]=="Desert map":
-		hint = "Share a waypoint with the room" if online else "Plan a route, fast travel or find salvage"
-	elif list[game.cursor]=="Recovery call":
-		hint = "Tow a buried quad 60 ft for 125 CR"
-	elif list[game.cursor]=="Winch":
-		hint = "Reel in slowly under tension. Stops when loaded."
 	elif paused:
 		hint = "Enter / A   Select      Esc / B   Resume"
 	txt(Vector2(89, h - 57), hint, 21, Color("d4dde4"))
-	if (
-		not paused
-		and not shop
-		and (list[game.cursor] == "Activity" or (list[game.cursor] == "Ride" and game.activity))
-	):
-		var k: int = game.activity
-		var best: String = ""
-		var key: String = game.Events.record_key(k)
-		if key in game.event.records:
-			best = (
-				("BEST    %d PTS" if k == game.Events.STYLE else "BEST    %.2f S")
-				% game.event.records[key]
-			)
-		elif k == game.Events.FOLLOW:
-			best = "TWO RIDERS    /    10 FLAGS"
-		txt(Vector2(s.x - 74, h - 148), best, 23, YELLOW, DISPLAY, 2, 4)
-		txt(Vector2(s.x - 74, h - 92), game.Events.NAMES[k].to_upper(), 56, PAPER, DISPLAY, 2, 4)
-		txt(Vector2(s.x - 74, h - 52), game.Events.HELP[k], 21, PAPER, body, 2, 4)
-	elif not paused and not shop and list[game.cursor] == "Tow rescue":
-		var best := (
-			"FIRST ATTEMPT"
-			if not game.rescue_best
-			else "%d CLEARED     /     BEST    %.2f S" % [game.rescue_count, game.rescue_best]
-		)
-		txt(Vector2(s.x - 74, h - 146), best, 22, YELLOW, DISPLAY, 2, 3)
-		txt(Vector2(s.x - 74, h - 92), "PULL THE QUAD FREE", 57, PAPER, DISPLAY, 2, 4)
-		txt(
-			Vector2(s.x - 74, h - 52),
-			"Hook up and tow the quad %d ft through the flags." % [30, 90, 180][game.rescue_length],
-			22,
-			PAPER,
-			body,
-			2,
-			3
-		)
-	elif not paused and not shop and game.overview() >= 0:
-		var zone: int = game.overview()
-		var xz: Vector2 = game.start_at(zone)
-		var rise: float = game.sand.base(xz.x, xz.y) - game.sand.base(xz.x, xz.y + 180.)
-		txt(Vector2(s.x - 74, h - 102), game.place_name(zone).to_upper(), 59, PAPER, DISPLAY, 2, 4)
-		txt(
-			Vector2(s.x - 74, h - 64),
-			(
-				"SEED   %06d      /      %d FT   %s   IN   590 FT"
-				% [game.world_seed, roundi(absf(rise) * FEET), "DROP" if rise > 0 else "CLIMB"]
-			),
-			21,
-			PAPER,
-			body,
-			2,
-			3
-		)
-	elif not paused and not shop:
-		var title: String = "01    /    " + game.RIDES[game.selection[0]]
-		if game.layout:
-			title += "        02    /    " + game.RIDES[game.selection[1]]
-		txt(Vector2(s.x - 72, h - 86), title, 33, PAPER, DISPLAY, 2, 3)
-		txt(
-			Vector2(s.x - 72, h - 52),
-			(
-				game.LAYOUTS[game.layout].to_upper()
-				if game.layout
-				else (
-					game.DESCRIPTIONS[game.selection[0]]
-					+ "     /     "
-					+ game.Events.NAMES[game.activity].to_upper()
-				)
-			),
-			18,
-			PAPER,
-			body,
-			2
-		)
 	if game.controls.reconnect >= 0:
 		join(s)
 

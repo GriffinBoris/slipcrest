@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Usage: tools/package [linux|mac|both]
+# Usage: tools/package [linux|mac|windows|all]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-target=${1:-both}
-case "$target" in mac|linux|both) ;; *) echo "Usage: tools/package [linux|mac|both]" >&2; exit 2 ;; esac
+target=${1:-all}
+case "$target" in mac|linux|windows|all|both) ;; *) echo "Usage: tools/package [linux|mac|windows|all]" >&2; exit 2 ;; esac
 version=$(sed -n 's/^application\/version="\(.*\)"$/\1/p' export_presets.cfg)
 [[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
 grep -Fx "config/version=\"$version\"" project.godot
-tools/check
-mkdir -p build/dist build/linux build/mac
+# Standalone builds import assets even when no tests have run.
+mkdir -p build/dist build/linux build/mac build/windows/Slipcrest
+touch build/.gdignore
+tools/godot --headless --import >build/package-import.log 2>&1 || { tail -50 build/package-import.log; exit 1; }
+if grep 'ERROR:' build/package-import.log; then exit 1; fi
+files=()
 package_data() {
     mkdir -p "$1/art" "$1/notices"
     cp assets/fonts/*OFL.txt assets/GODOT-LICENSE.txt docs/CREDITS.md "$1/notices/"
@@ -24,7 +28,7 @@ release_build() {
         exit 1
     fi
 }
-if [[ "$target" != mac ]]; then
+if [[ "$target" != mac && "$target" != windows ]]; then
     release_build Linux
     cp tools/play.sh build/linux/
     printf '%s\n' "$version" >build/linux/VERSION
@@ -44,23 +48,29 @@ helper = runpy.run_path("tools/steam/launcher.py")
 info = helper["manifest"](Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path("tools/steam/notes.txt"))
 helper["write"](Path("build/dist/update.json"), info)
 PYTHON
+    files+=(Slipcrest-SteamOS-x86_64.tar.gz install-steamos.sh update.json)
 fi
-if [[ "$target" != linux ]]; then
+if [[ "$target" != linux && "$target" != windows ]]; then
     release_build macOS
     codesign --force --sign - --timestamp=none build/Slipcrest.app
-    codesign --verify --strict build/Slipcrest.app
-    build/Slipcrest.app/Contents/MacOS/Slipcrest --headless --quit-after 360 -- --verify >build/mac-release.log 2>&1
-    grep 'SLIPCREST READY' build/mac-release.log
-    if grep -q 'ERROR:' build/mac-release.log; then cat build/mac-release.log; exit 1; fi
     package_data build/mac
     ditto build/Slipcrest.app build/mac/Slipcrest.app
     ditto -c -k --norsrc build/mac build/dist/Slipcrest-macOS.zip
+    files+=(Slipcrest-macOS.zip)
 fi
-(
-    cd build/dist
-    files=()
-    if [[ $target != mac ]]; then files+=(Slipcrest-SteamOS-x86_64.tar.gz install-steamos.sh update.json); fi
-    if [[ $target != linux ]]; then files+=(Slipcrest-macOS.zip); fi
-    shasum -a 256 "${files[@]}" >SHA256SUMS
-)
+if [[ "$target" == all || "$target" == windows ]]; then
+    release_build Windows
+    dir=build/windows/Slipcrest
+    test -s "$dir/Slipcrest.exe" && test -s "$dir/Slipcrest.pck" || exit 1
+    package_data "$dir"
+    cp docs/WINDOWS.md "$dir/START-HERE.txt"
+    archive=Slipcrest-Windows-x86_64.zip
+    # Always write a fresh archive. Do not merge with an old installation.
+    temp=$(mktemp -d "$PWD/build/windows.XXXXXXXX")
+    trap 'rmdir "$temp"' EXIT
+    (cd build/windows && COPYFILE_DISABLE=1 zip -q -4 -X -r "$temp/$archive" Slipcrest -x '*/.DS_Store' '*/._*')
+    mv "$temp/$archive" "build/dist/$archive"
+    files+=("$archive")
+fi
+(cd build/dist && shasum -a 256 "${files[@]}" >SHA256SUMS)
 ls -lh build/dist

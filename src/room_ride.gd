@@ -74,7 +74,7 @@ class Rider:
 		if rig.visible:
 			detail_delay -= dt
 			if distance<62. or detail_delay<=0.:
-				rig.sync()
+				rig.sync(dt if distance<62. else 0.)
 				detail_delay = .055 if distance<205. else .19
 			else:
 				rig.transform = Transform3D(model.basis,model.p)
@@ -85,7 +85,7 @@ class Rider:
 			if not spray:
 				spray = Spray.new()
 				g.desert.add_child(spray)
-			spray.distance_budget(distance,rank,not g.high or g.prefs.scale < .82)
+			spray.distance_budget(distance,rank,not g.high or g.prefs.scale < g.prefs.FULL)
 			spray.sync(model, dt, Time.get_ticks_msec()-seen<=220)
 		elif spray:
 			spray.free()

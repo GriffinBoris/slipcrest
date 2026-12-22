@@ -52,7 +52,9 @@ static func clipmap(lean := false, shadows := false) -> ArrayMesh:
 		elif level in [0, 1]:
 			width = FINE_GRID
 		if lean:
-			width = width*3/4
+			# Preserve pitch at the tyres and the outer skyline. Spend fewer
+			# vertices on sub-pixel relief between them.
+			width = width/2 if level < 6 else width*3/4
 		width /= stride
 		var half := width / 2
 		var hole := previous / 4
@@ -217,7 +219,7 @@ func detail(lean: bool):
 	if mesh!=target:
 		mesh = target
 		caster.mesh = shade_reduced if lean else shade_rings
-		material.set_shader_parameter("ring_scale",.75 if lean else 1.)
+		material.set_shader_parameter("ring_scale",.5 if lean else 1.)
 
 
 func atmosphere(index: int):

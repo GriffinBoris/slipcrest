@@ -98,7 +98,8 @@ void vertex(){
 	vec2 c=MODEL_MATRIX[3].xz;
 	float step_size=VERTEX.y;
 	vec2 rel=VERTEX.xz-c;
-	float edge=max(abs(rel.x),abs(rel.y))/(step_size*ring_scale);
+	float scale_ring=step_size>=64.*cell_pitch ? max(.75,ring_scale) : ring_scale;
+	float edge=max(abs(rel.x),abs(rel.y))/(step_size*scale_ring);
 	// Each outer strip morphs to its neighbour after the inner seam.
 	// Match the 192 / 224 / 224 / 192 / 144 widths in Field.clipmap.
 	if(step_size<cell_pitch*.75 || (step_size>cell_pitch*3. && step_size<cell_pitch*5.))edge*=.75;
@@ -108,6 +109,14 @@ void vertex(){
 	vec2 b=(floor(c/big)+floor(rel/big+.5))*big;
 	vec2 p=mix(a,b,smoothstep(52.,71.,edge));
 	groove=offset(p);
+	// Match Sand.tire_height on churned sand, including across atlas tiles.
+	// Use the same filtered height in the colour and shadow passes.
+	float blend_patch=smoothstep(.058,.11,abs(groove))*coverage(p);
+	if(blend_patch>0.){
+		vec2 d=vec2(.5,-.5)*cell_pitch;
+		float avg=.25*(offset(p+d.xx)+offset(p+d.xy)+offset(p+d.yx)+offset(p+d.yy));
+		groove=mix(groove,avg,blend_patch);
+	}
 	float h=base(p)+groove;
 	vec3 layer=geology(p);
 	face=layer.yz;
@@ -198,9 +207,10 @@ void fragment(){
 	vec2 wx=vec2(dot(dx,across),dot(dx,downwind));
 	vec2 wy=vec2(dot(dy,across),dot(dy,downwind));
 	float footprint=max(length(dx),length(dy));
-	float texel=sqrt(abs(dx.x*dy.y-dx.y*dy.x));
+	// An area estimate alone resolves impossible detail on grazing slopes.
+	float texel=mix(sqrt(abs(dx.x*dy.y-dx.y*dy.x)),footprint,.42);
 	float coarse=1.-smoothstep(.016,.086,mix(texel,footprint,.44));
-	float fine=1.-smoothstep(.004,.024,texel);
+	float fine=1.-smoothstep(.002,.011,texel);
 	vec2 slope=vec2(0.);
 	float cut=groove;
 	float compact=0.;
@@ -304,10 +314,10 @@ void fragment(){
 	if(span>0.){
 		float exposure=abs(dot(NORMAL,mat3(VIEW_MATRIX)*vec3(across.x,0.,across.y)));
 		float streaks=soft(stone*.055+drift*4.1+mantle*.68);
-		vec2 locus=vec2(stone.x*.087+streaks*.42,wp.y*.347+stone.y*.031+iron*.873);
+		vec2 locus=vec2(stone.x*.087+streaks*.42,wp.y*.163+stone.y*.057+iron*.873+mantle*.81);
 		float beds=soft(locus+mineral*.68);
-		float comb=soft(locus*vec2(2.47,4.09)+beds*.42);
-		float ridge=.033+.115*smoothstep(.025,.49,exposure);
+		float comb=soft(locus*vec2(2.47,2.19)+beds*.42)*(1.-smoothstep(.21,.97,texel));
+		float ridge=.021+.069*smoothstep(.025,.49,exposure);
 		ridge*=.28+.72*smoothstep(.26,.76,band*.61+mineral*.53);
 		float scour=span*clean*(1.-face.x);
 		grain_tint+=scour*((streaks*.089+beds*ridge)+comb*ridge*.54);
@@ -328,7 +338,7 @@ void fragment(){
 	// Mottled, wind-packed slip faces and rougher loose sand. Stagger
 	// filters so larger grains pass through to the middle distance.
 	float ruffle=1.-smoothstep(.11,1.21,texel);
-	float near_grain=1.-smoothstep(.025,.15,texel);
+	float near_grain=1.-smoothstep(.017,.080,texel);
 	float sparkle=0.;
 	if(show_sand && ruffle>.001){
 		float ravine=soft(stone*.091+drift*3.);
@@ -371,8 +381,12 @@ void fragment(){
 	if(coarse>0.){
 		// Small clumps, sub-pebble grains and the occasional sun glint.
 		float clump=noise(q*vec2(16.,22.)+streak*2.)-.5;
-		float fleck=noise(q*64.)-.5;
-		float quartz=noise(q*114.+vec2(3.,7.))-.5;
+		float fleck=0.;
+		float quartz=0.;
+		if(fine>0.){
+			fleck=(noise(q*64.)-.5)*(1.-smoothstep(.004,.009,footprint));
+			quartz=(noise(q*114.+vec2(3.,7.))-.5)*(1.-smoothstep(.002,.005,footprint));
+		}
 		vec2 grit=vec2(fleck,quartz);
 		// Loose clods keep a granular edge. The pressure map burnishes
 		// the bottom of the rut even after wind has softened its profile.
@@ -380,7 +394,7 @@ void fragment(){
 		bump+=(coarse*vec2(clump,-clump)*.053+fine*grit*.156)*loose;
 		grain_tint+=coarse*clump*.055+fine*(fleck*.131+quartz*.108);
 		// Sparse mineral fragments at millimetre scale, fixed to the ground.
-		float small=1.-smoothstep(.0018,.009,footprint);
+		float small=1.-smoothstep(.001,.003,footprint);
 		if(small>0.){
 			vec2 sub=q*246.+vec2(fleck,quartz)*1.7;
 			float dark=grain(floor(sub));
@@ -453,8 +467,8 @@ void fragment(){
 	// Resolve pebble shoulders and tiny contact shadows in sand only.
 	// Project loose grains over a fracture without hardening a track.
 	float occluded=rock_shade;
-	if(show_sand && dist<67. && face.x<.93){
-		float fresnel=1.-smoothstep(19.,66.,dist);
+	if(show_sand && dist<45. && texel<.065 && face.x<.93){
+		float fresnel=(1.-smoothstep(12.,44.,dist))*(1.-smoothstep(.012,.064,texel));
 		float skin=clamp(.31+.69*clean+.62*bank-.31*compact,0.,1.)*fresnel;
 		vec2 sun_uv=vec2(dot(across,key_ray.xz),dot(downwind,key_ray.xz));
 		sun_uv/=max(.001,length(sun_uv));

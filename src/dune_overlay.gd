@@ -45,7 +45,7 @@ func _draw():
 			var p:=Vector2(58+j*13,h-79)
 			draw_colored_polygon(PackedVector2Array([p,p+Vector2(8,0),p+Vector2(13,-11),p+Vector2(5,-11)]),ACCENT)
 		label(Vector2(107,h-77),"SLIPCREST      /      "+d.film.LOCATIONS[d.film.stops].to_upper(),17)
-		label(Vector2(53,h-29),"COPPER RUN",51,white,BOLD)
+		label(Vector2(53,h-29),"RIDING TOUR",51,white,BOLD)
 		var left:=w-269.
 		draw_rect(Rect2(left,h-86,213,53),ACCENT)
 		label(Vector2(left+22,h-52),key,20,INK)
@@ -55,7 +55,7 @@ func _draw():
 		var mph: int=roundi(d.g.riders[0].speed()*.621371)
 		label(Vector2(54,h-32),"%03d"%mph,63,white,BOLD)
 		label(Vector2(150,h-34),"MPH",17)
-		label(Vector2(w-331,h-42),"MENU    /    Map • Games • Tune • Online" if on_pad else "M  Map    P  Games    T  Tune    O  Online",15)
+		label(Vector2(w-380,h-42),"MENU    /    Map • Games • Workshop • Online" if on_pad else "M  Map    P  Games    T  Workshop    O  Online",15)
 	var x:=w*.5-292.
 	if intro or hints>0. or d.paused:
 		label(Vector2(x,h-62),mode+"      /      "+detail,21,white)
@@ -86,7 +86,7 @@ func menu(d,s:Vector2):
 	if page!=3:draw_rect(Rect2(Vector2.ZERO,s),Color('06111582'))
 	draw_rect(Rect2(x,top,578.,802.),DARK)
 	draw_rect(Rect2(x,top,5.,802.),ACCENT)
-	label(Vector2(x+30,top+39),"SLIPCREST     /     COPPER RUN",17,MUTED)
+	label(Vector2(x+30,top+39),"SLIPCREST     /     RIDE MENU",17,MUTED)
 	label(Vector2(x+411,top+39),"LB     /     RB" if pad else "Q     /     E",17,MUTED)
 	for k in 4:
 		var dx:float=x+30.+[0.,100.,222.,406.][k]
@@ -310,7 +310,7 @@ func online_menu(d,s:Vector2,top:float):
 	if not net.active:
 		label(origin+Vector2(43,66),"PRIVATE RIDE     /     UP TO 10",18,MINT)
 		label(origin+Vector2(43,143),"RIDE TOGETHER",55,WHITE,BOLD)
-		label(origin+Vector2(43,200),"Everyone needs the same Copper Run build.",23)
+		label(origin+Vector2(43,200),"Everyone needs the same Slipcrest version.",23)
 		label(origin+Vector2(43,235),"Use a four-digit code to share a fresh stretch of dunes.",21,MUTED)
 		if net.entering:
 			for i in 4:

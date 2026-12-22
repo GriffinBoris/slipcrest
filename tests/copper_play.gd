@@ -105,7 +105,7 @@ func run():
 		await process_frame
 		expect(g.riders[0].p.is_finite() and g.riders[0].p.y> -12.,"valid park spawn")
 	hit(KEY_ESCAPE)
-	expect(not demo.driving and game.screen==0,"back to tour")
+	expect(demo.driving and game.screen==1,"escape opens the ride menu")
 	print("COPPER PLAY ",checks," checks, ",failures," failures")
 	demo.ending=true
 	demo.other_motor.stop()
