@@ -1,10 +1,11 @@
 extends SceneTree
 
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
 # A level lane keeps slope and wind out of the comparison. Retain per-wheel
 # deformation, load transfer, production controller mapping and clutch logic.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Controls = preload("res://src/input/controls.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Controls = preload("res://src/input/RideControls.cs")
 const DT := 1. / 120.
 const PAD := 6
 const SPEED := 75. * .44704
@@ -13,14 +14,7 @@ var checks := 0
 var controls := Controls.new()
 
 
-class Lane:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .78)
+const Lane = preload("res://tests/fixtures/SteerResponseLane.cs")
 
 
 func expect(ok: bool, kind: int, label: String):
@@ -72,7 +66,7 @@ func _initialize():
 
 func run(s: Lane, kind: int, turn: float, slide: bool) -> Dictionary:
 	s.reseed(0)
-	var m := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
 	m.v.z = SPEED
 	for tire in m.wheels:
@@ -85,7 +79,7 @@ func run(s: Lane, kind: int, turn: float, slide: bool) -> Dictionary:
 		if i == 48 or i == 228:
 			lever(slide and i == 48)
 		Input.flush_buffered_events()
-		var a := controls.poll(0)
+		var a = controls.poll(0)
 		m.step(DT, a[0], a[1], a[2], a[3], a[4], a[5])
 		s.settle(DT)
 		var course := -atan2(m.v.x, m.v.z)

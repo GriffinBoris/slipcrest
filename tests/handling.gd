@@ -1,8 +1,13 @@
 extends SceneTree
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Controls = preload("res://src/input/controls.gd")
-const Events = preload("res://src/gameplay/events.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RaceRunApi = load("res://src/gameplay/RaceRun.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Controls = preload("res://src/input/RideControls.cs")
+const Events = preload("res://src/gameplay/RideEvents.cs")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
@@ -10,15 +15,7 @@ var checks := 0
 
 # Use the production wheel, displacement, packing and avalanche solvers.
 # Remove the dune grade here so gravity cannot disguise tire resistance.
-class Patch:
-	extends Sand
-	var soft := .94
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., soft)
+const Patch = preload("res://tests/fixtures/HandlingPatch.cs")
 
 
 func expect(ok: bool, label: String):
@@ -36,7 +33,7 @@ func _initialize():
 		test_spin(patch, kind)
 		roll(patch, kind)
 		braked_corner(patch, kind)
-	for kind in [Machine.MX, Machine.UTILITY]:
+	for kind in [spec.MachineMx, spec.MachineUtility]:
 		slide_transition(patch, kind)
 	pad_tap(patch)
 	variable_slide(patch)
@@ -54,7 +51,7 @@ func _initialize():
 
 
 func rolling(s: Sand, kind: int, speed: float) -> Machine:
-	var m := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
 	m.v.z = speed
 	for w in m.wheels:
@@ -64,7 +61,7 @@ func rolling(s: Sand, kind: int, speed: float) -> Machine:
 
 func coast(s: Sand, kind: int) -> Vector3:
 	var m := rolling(s, kind, 12.)
-	var start := s.shifted
+	var start = s.shifted
 	var sink := 0.
 	for i in 300:
 		m.step(DT, 0., 0., 0., 0., 0., false)
@@ -199,7 +196,7 @@ func slide_transition(s: Patch, kind: int):
 	s.reseed(0)
 	var m := rolling(s, kind, 20.)
 	var event := Events.new()
-	var run := Events.Run.new()
+	var run = RaceRunApi.new()
 	var label := "model %d " % kind
 	var opposite := 0
 	for i in 720:
@@ -243,7 +240,7 @@ func pad_tap(s: Patch):
 	s.reseed(0)
 	s.soft = .78
 	for id in controls.slots:
-		var m := rolling(s, Machine.MX, 20.)
+		var m := rolling(s, spec.MachineMx, 20.)
 		m.p.x += 12. if id == 6 else -12.
 		riders.append(m)
 		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, .76)  # Leave the rear brake as the only slide input.
@@ -261,7 +258,7 @@ func pad_tap(s: Patch):
 		Input.flush_buffered_events()
 		for slot in 2:
 			var m: Machine = riders[slot]
-			var a := controls.poll(slot)
+			var a = controls.poll(slot)
 			m.step(DT, a[0], a[1], a[2], a[3], a[4], a[5])
 			peak[slot] = maxf(peak[slot], absf(sideslip(m)))
 		s.settle(DT)
@@ -289,7 +286,7 @@ func variable_slide(s: Patch):
 	for soft in [.14, .78]:
 		s.reseed(0)
 		s.soft = soft
-		var m := rolling(s, Machine.MX, 20.)
+		var m := rolling(s, spec.MachineMx, 20.)
 		var peak := 0.
 		for i in 241:
 			m.step(DT, .72, 0., 1. if i > 24 else 0., 0., 0., i > 90)
@@ -315,7 +312,7 @@ func high_speed(s: Patch):
 	var partial := 0.
 	for stick in [.5, 1.]:
 		s.reseed(0)
-		var m := rolling(s, Machine.MX, 33.)
+		var m := rolling(s, spec.MachineMx, 33.)
 		for tick in 275:
 			m.step(DT, .84, 0., stick if tick > 34 else 0., 0., 0., false)
 			s.settle(DT)
@@ -351,7 +348,7 @@ func landing(s: Patch):
 func skid(s: Patch, direction: float, speed: float, soft := .86):
 	s.reseed(0)
 	s.soft = soft
-	var m := rolling(s, Machine.MX, 1.)
+	var m := rolling(s, spec.MachineMx, 1.)
 	m.v.x = direction * speed
 	var grabbed := 0.
 	for i in 120:
@@ -362,7 +359,7 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 			break
 	var cut := 0.
 	var bank := 0.
-	var net := s.tossed
+	var net = s.tossed
 	for im in s.tiles.values():
 		for h in im.get_data().to_float32_array():
 			cut = maxf(cut, -h)
@@ -381,7 +378,7 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 		m.crash_count
 	)
 	expect(
-		absf(net * Sand.PITCH * Sand.PITCH) < .00001,
+		absf(net * spec.SandPitch * spec.SandPitch) < .00001,
 		"side push conserves sand in flight and on ground"
 	)
 	if soft < .2:
@@ -398,9 +395,9 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 
 
 func crest(demand: float):
-	var s := Sand.new(275251)
-	var m := Machine.new(s)
-	m.spawn(preload("res://src/gameplay/drops.gd").scout(s))
+	var s = SandApi.Create(275251)
+	var m = MachineApi.Create(s)
+	m.spawn(preload("res://src/gameplay/Drops.cs").scout(s))
 	m.v = m.basis.z * 24.
 	for w in m.wheels:
 		w.speed = 24. / w.radius
@@ -413,10 +410,10 @@ func crest(demand: float):
 # Repeat the two-player High graphics stress run independently of frame
 # rate. Check pending work instead of expecting a particular CPU speed.
 func paired_descent():
-	var s := Sand.new(275251)
-	var start: Vector2 = preload("res://src/gameplay/drops.gd").scout(s)
-	var rail := Machine.new(s, Machine.RAIL, [1, 0, 0, 0])
-	var twin := Machine.new(s, Machine.TWIN)
+	var s = SandApi.Create(275251)
+	var start: Vector2 = preload("res://src/gameplay/Drops.cs").scout(s)
+	var rail = MachineApi.Create(s, spec.MachineRail, [1, 0, 0, 0])
+	var twin = MachineApi.Create(s, spec.MachineTwin)
 	rail.spawn(start + Vector2(1.86, 0.))
 	twin.spawn(start - Vector2(1.86, 0.))
 	var peak := 0
@@ -429,11 +426,11 @@ func paired_descent():
 	print("  Split descent peak pending ", peak, " final ", s.pending_slopes)
 	expect(minf(rail.total, twin.total) > 175., "both riders complete the descent")
 	expect(peak > 1280 and peak < 26000, "busy tracks share slope checks")
-	var net := s.tossed
+	var net = s.tossed
 	for tile in s.tiles.values():
 		for h in tile.get_data().to_float32_array():
 			net += h
-	expect(absf(net * Sand.PITCH * Sand.PITCH) < .00001, "grouped transfers conserve material")
+	expect(absf(net * spec.SandPitch * spec.SandPitch) < .00001, "grouped transfers conserve material")
 	for i in 1200:
 		s.settle(DT)
 		if s.in_flight.is_empty() and s.pending_slopes == 0:

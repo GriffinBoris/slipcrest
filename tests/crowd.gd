@@ -1,11 +1,14 @@
 extends SceneTree
+
+static var FriendPoseApi = load("res://src/network/FriendPose.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Ten vehicles cutting into one district. Time the client only, including
 # receipt of nine simulated peers. Does not measure any GPU work.
 
-const Group = preload("res://src/network/room_ride.gd")
+const Group = preload("res://src/network/RoomRide.cs")
 const Game = preload("res://src/main.tscn")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Soil = preload("res://src/simulation/multiplayer/room_sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Soil = preload("res://src/simulation/multiplayer/RoomSand.cs")
 const DT := 1./120.
 
 
@@ -44,7 +47,7 @@ func run():
 		var kind: int = [5,2,1,3,0,4,5,0,1][j]
 		var terrain=Soil.new()
 		terrain.authority=true
-		var m = Machine.new(terrain,kind)
+		var m = MachineApi.Create(terrain,kind)
 		m.spawn(g.session.origin + Vector2(((j+1)%5-2)*6.,-((j+1)/5)*8.))
 		if slides:launch(m)
 		others.append(m)
@@ -66,7 +69,7 @@ func run():
 			if m.sand.collect():
 				var data:=PackedByteArray([j+2,0])
 				var build:=PackedByteArray([m.kind,0,0,0,0,0,0,0,0,0])
-				data.append_array(m.sand.packet(build,Group.Pose.encode(m),0,0.))
+				data.append_array(m.sand.packet(build,FriendPoseApi.encode(m),0,0.))
 				frames.append(data)
 		# Deliver a short network stall in order, followed by a burst.
 		if slides and step>=80 and step<92:

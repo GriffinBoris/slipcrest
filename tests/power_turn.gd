@@ -1,21 +1,17 @@
 extends SceneTree
 
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Events = preload("res://src/gameplay/events.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RaceRunApi = load("res://src/gameplay/RaceRun.cs")
+
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Events = preload("res://src/gameplay/RideEvents.cs")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
 
 
-class Basin:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .74)
+const Basin = preload("res://tests/fixtures/PowerTurnBasin.cs")
 
 
 func expect(ok: bool, label: String):
@@ -27,9 +23,9 @@ func expect(ok: bool, label: String):
 
 func corner(ground: Basin, kind: int, gas: float, speed := 11.) -> Dictionary:
 	ground.reseed(0)
-	var m := Machine.new(ground, kind)
+	var m = MachineApi.Create(ground, kind)
 	var events := Events.new()
-	var run := Events.Run.new()
+	var run = RaceRunApi.new()
 	m.spawn(Vector2.ZERO)
 	m.v.z = speed
 	m.gear = 1 + int(speed / 10.)
@@ -80,8 +76,8 @@ func carve(ground: Basin, load: float, direction: float) -> Dictionary:
 	for tick in 540:
 		if tick == 0 or tick == 539:
 			for i in range(-24, 25):
-				var at := left * float(i) * direction * Sand.PITCH
-				var d := ground.height(at.x, at.y)
+				var at = left * float(i) * direction * spec.SandPitch
+				var d = ground.height(at.x, at.y)
 				if tick == 0:
 					before = maxf(before, d)
 				else:
@@ -91,11 +87,11 @@ func carve(ground: Basin, load: float, direction: float) -> Dictionary:
 						inside = maxf(inside, d)
 					sunk = maxf(sunk, -d)
 		ground.settle(DT)
-	var mass := ground.tossed
+	var mass = ground.tossed
 	for image in ground.tiles.values():
 		for value in image.get_data().to_float32_array():
 			mass += value
-	expect(absf(mass * Sand.PITCH * Sand.PITCH) < .00001, "all displaced sand accounted for")
+	expect(absf(mass * spec.SandPitch * spec.SandPitch) < .00001, "all displaced sand accounted for")
 	return {"bank": out, "inside": inside, "depth": sunk, "slump": before - out, "volume": ground.shifted}
 
 

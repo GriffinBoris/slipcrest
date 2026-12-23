@@ -1,10 +1,11 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 const Game=preload("res://src/main.tscn")
-const Lobby=preload("res://src/delivery/copper_room.gd")
-const Drives=preload("res://src/delivery/field_games.gd")
-const Job=preload("res://src/delivery/copper_run.gd")
-const MX=preload("res://src/gameplay/basin_mx.gd")
-const R=preload("res://src/gameplay/rally.gd")
+const Lobby=preload("res://src/delivery/CopperRoom.cs")
+const Drives=preload("res://src/delivery/FieldGames.cs")
+const MX=preload("res://src/gameplay/BasinMx.cs")
 var checks:=0
 var bad:=0
 var clients:=[]
@@ -35,7 +36,7 @@ func _physics_process(dt):
 		var g=c.game
 		var drive:Array=gas if driving==g.session.room.you else g.session.parked_input(g.riders[0])
 		g.advance(dt,[drive])
-		Job.tick(c.route, g, dt)
+		CopperRunApi.tick(c.route, g, dt)
 	return false
 
 func rider(code:="",index:=0):
@@ -47,8 +48,8 @@ func rider(code:="",index:=0):
 	g.launch()
 	var p=Drives.new()
 	var c=Lobby.new()
-	var job=Job.create()
-	Job.attach(job, g)
+	var job=CopperRunApi.create()
+	CopperRunApi.attach(job, g)
 	p.init(g,job,null)
 	p.car=index
 	p.builds[index][1]=5
@@ -138,9 +139,9 @@ func go():
 	b.change(0,0)
 	if not await until(func():return p.rally.roster.size()==2,"two ready"):return finish()
 	a.change(0,0)
-	if not await until(func():return q.rally.phase==R.LIVE and q.rally.extra.carrier==host,"countdown and first carrier"):return finish()
+	if not await until(func():return q.rally.phase==spec.RallyLive and q.rally.extra.carrier==host,"countdown and first carrier"):return finish()
 	var c=rider(code,1)
-	if not await until(func():return c.live and c.game.session.rally.phase==R.LIVE,"late spectator"):return finish()
+	if not await until(func():return c.live and c.game.session.rally.phase==spec.RallyLive,"late spectator"):return finish()
 	check(not c.game.session.rally.playing and not p.rally.roster.has(c.game.session.room.you),"spectator cannot enter live game")
 	if not await until(func():return p.rally.extra.grace<=0.,"shield expires"):return finish()
 	var target:Vector3=a.game.riders[0].p
@@ -151,18 +152,18 @@ func go():
 	leave(b)
 	if not await until(func():return p.rally.extra.carrier==host and p.rally.roster.size()==1,"departing carrier removed"):return finish()
 	a.change(0,0)
-	if not await until(func():return c.game.session.rally.phase==R.RESULTS,"results"):return finish()
+	if not await until(func():return c.game.session.rally.phase==spec.RallyResults,"results"):return finish()
 	p.rally.clear()
 	if not await until(func():return c.game.session.rally.owner==0,"return to free ride"):return finish()
 	a.event=1
 	a.change(0,0)
 	var r=c.game.session.rally
-	if not await until(func():return r.kind==R.MOTO and r.owner==host,"MX invitation"):return finish()
+	if not await until(func():return r.kind==spec.RallyMoto and r.owner==host,"MX invitation"):return finish()
 	c.change(0,0)
 	if not await until(func():return p.rally.roster.size()==2,"MX ready"):return finish()
 	check(a.game.riders[0].p.distance_to(c.game.riders[0].p)>4.,"separate lane assignments")
 	a.change(0,0)
-	if not await until(func():return r.phase==R.LIVE and p.rally.phase==R.LIVE,"MX start"):return finish()
+	if not await until(func():return r.phase==spec.RallyLive and p.rally.phase==spec.RallyLive,"MX start"):return finish()
 	check(absf(p.rally.elapsed-r.elapsed)<.32,"start clock")
 	leave(a)
 	if not await until(func():return r.owner==0 and c.live,"organizer exit keeps ride open"):return finish()

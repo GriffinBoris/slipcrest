@@ -1,10 +1,15 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var EngineSoundApi = load("res://src/audio/EngineSound.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
 const Game = preload("res://src/main.tscn")
 const Worm = preload("res://src/gameplay/Sandworm.cs")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Pad = preload("res://src/input/ControllerFeedback.cs")
-const Sound = preload("res://src/audio/sound.gd")
+const Sound = preload("res://src/audio/EngineSound.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -22,7 +27,7 @@ func expect(ok: bool, detail: String):
 
 
 func encounter(sand, kind: int):
-	var m := Machine.new(sand,kind)
+	var m = MachineApi.Create(sand,kind)
 	m.spawn(Vector2.ZERO)
 	var w := Worm.new()
 	w.Rng.seed = kind + 7
@@ -49,7 +54,7 @@ func encounter(sand, kind: int):
 
 
 func haptics(sand):
-	var m := Machine.new(sand)
+	var m = MachineApi.Create(sand)
 	m.spawn(Vector2.ZERO)
 	m.sand_work = 1.
 	m.surface_pulse = 1.
@@ -85,8 +90,8 @@ func haptics(sand):
 func audio(sand):
 	var motor := Sound.new()
 	root.add_child(motor)
-	motor.setup(Machine.UTV,-1)
-	var m := Machine.new(sand,Machine.UTV)
+	motor.setup(spec.MachineUtv,-1)
+	var m = MachineApi.Create(sand,spec.MachineUtv)
 	m.spawn(Vector2.ZERO)
 	motor.mix_engine(m,.1,true)
 	m.throttle = 1.
@@ -95,21 +100,21 @@ func audio(sand):
 	m.sand_work = 1.4
 	m.v.z = 18.
 	motor.mix_engine(m,.21,true)
-	expect(motor.cues[Sound.INTAKE].playing and motor.cues[Sound.STONES].playing,"throttle onset and grit")
+	expect(motor.cues[spec.EngineSoundIntake].playing and motor.cues[spec.EngineSoundStones].playing,"throttle onset and grit")
 	m.throttle = 0.
 	m.gear += 1
 	motor.mix_engine(m,.02,true)
-	expect(motor.cues[Sound.VALVE].playing and motor.cues[Sound.SHIFT].playing,"boost dump and gear click")
+	expect(motor.cues[spec.EngineSoundValve].playing and motor.cues[spec.EngineSoundShift].playing,"boost dump and gear click")
 	var playbacks := []
 	for player in motor.players + motor.cues:
 		if player.playing:
 			playbacks.append(weakref(player.get_stream_playback()))
 	motor.set_frozen(true)
-	expect(motor.cues[Sound.SHIFT].stream_paused,"cues pause")
+	expect(motor.cues[spec.EngineSoundShift].stream_paused,"cues pause")
 	motor.set_frozen(false)
 	motor.mix_engine(m,.2,false)
 	expect(motor.cues.all(func(c):return not c.playing),"cues obey mute")
-	var other := Machine.new(sand,Machine.TRUCK)
+	var other = MachineApi.Create(sand,spec.MachineTruck)
 	other.spawn(Vector2(10.,0.))
 	other.v.x = -26.
 	motor.spatial(m,other,Vector3.RIGHT,.4)
@@ -131,11 +136,11 @@ func audio(sand):
 
 
 func run():
-	var sand := Sand.new(92)
+	var sand = SandApi.Create(92)
 	for i in 6:
 		encounter(sand,i)
 	haptics(sand)
-	Sound.buses()
+	EngineSoundApi.buses()
 	await audio(sand)
 	var g = Game.instantiate()
 	g.demo = true
@@ -171,7 +176,7 @@ func run():
 	g.resume()
 	g.garage()
 	expect(g.hunt.hunters.is_empty(),"hunters cleaned up")
-	g.activity = g.Events.SPRINT
+	g.activity = spec.RideEventsSprint
 	g.launch()
 	expect(g.hunt.hunters.is_empty(),"timed event remains fair")
 	g.free()

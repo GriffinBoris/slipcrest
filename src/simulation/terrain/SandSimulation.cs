@@ -17,8 +17,6 @@ public partial class SandSimulation : RefCounted
     private readonly Queue<Vector2I> _bedOrder = new();
     private readonly Dictionary<Vector2I, Vector2> _profiles = new();
     private readonly Queue<Vector2I> _profileOrder = new();
-    private static readonly StringName HeightAt = "_bed_height";
-    private static readonly StringName ProfileAt = "_bed_profile";
     private ulong _owner;
     private int _lastRow = int.MinValue;
     private long _rowHash;

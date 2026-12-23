@@ -1,9 +1,13 @@
 extends SceneTree
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # A loaded slide through the same corrugated, previously excavated bowl.
 # Benchmark the actual 120 Hz loop. The timing report is informational.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
 const DT := 1./120.
 var failures := 0
 var checks := 0
@@ -18,16 +22,16 @@ func _initialize():
 	run.call_deferred()
 
 func volume(s: Sand) -> float:
-	var amount := s.tossed
+	var amount = s.tossed
 	for tile in s.tiles.values():
 		for h in tile.get_data().to_float32_array():
 			amount += h
-	return amount * s.PITCH * s.PITCH
+	return amount * spec.SandPitch * spec.SandPitch
 
 
 func full_lock():
 	var s := Sand.new()
-	var rail := Machine.new(s,Machine.RAIL,[1,4,4,0,0])
+	var rail = MachineApi.Create(s,spec.MachineRail,[1,4,4,0,0])
 	rail.spawn(Vector2(-5.,-145.))
 	rail.v.z = 44.
 	rail.gear = 4
@@ -55,13 +59,13 @@ func full_lock():
 	# the turn across a 120 m texture window must never enter the solver.
 	var farthest := 0.
 	for key: Vector2i in s.tiles:
-		var point := (Vector2(key)+Vector2(.5,.5))*s.SPAN
+		var point = (Vector2(key)+Vector2(.5,.5))*spec.SandSpan
 		var nearest := INF
 		for pos in path:
 			nearest = minf(nearest,point.distance_squared_to(pos))
 		farthest = maxf(farthest,sqrt(nearest))
 	expect(farthest<30.,"full-lock tracks follow the driven route")
-	var pending := s.pending_slopes
+	var pending = s.pending_slopes
 	for i in 480:
 		s.settle(DT)
 	expect(s.pending_slopes<pending and absf(volume(s))<.0001,"deferred sand settles without losing volume")
@@ -70,7 +74,7 @@ func full_lock():
 func run():
 	full_lock()
 	var s := Sand.new()
-	var rail := Machine.new(s,Machine.RAIL,[1,3,3])
+	var rail = MachineApi.Create(s,spec.MachineRail,[1,3,3])
 	var rig := Rig.new()
 	root.add_child(rig)
 	rig.setup(rail,false)
@@ -109,7 +113,7 @@ func run():
 			if i%2==0:
 				rig.sync(2.*DT)
 				for j in 4:
-					var wheel: Machine.Tire = rail.wheels[j]
+					var wheel: Tire = rail.wheels[j]
 					var hub: Node3D = rig.tires[j][0]
 					var lift: float = rig.to_local(hub.global_position).y-wheel.anchor.y
 					max_gap = maxf(max_gap,absf(lift-wheel.compression))
@@ -142,7 +146,7 @@ func run():
 	expect(rig.hub_travel[0]>=rail.travel-.0251,"hard landing follows the full stroke")
 	s.reseed(0)
 	for x in [0,128,-128]:
-		var at: float = x*s.PITCH
+		var at: float = x*spec.SandPitch
 		s.add(Vector2i(x,0),.20)
 		expect(absf(s.tire_height(at,0.)-s.height(at,0.)+.15)<.0001,"isolated clod across a tile boundary")
 		s.add(Vector2i(x,0),-.2)

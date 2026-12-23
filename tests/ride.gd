@@ -1,4 +1,6 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 # Reproducible game capture. Only the inputs and menu choices are scripted.
 const DT = 1. / 120.
 var game
@@ -22,7 +24,7 @@ func start():
 
 
 func measure():
-	if game.mode != game.Mode.RIDE:
+	if game.mode != spec.RideGameModeRide:
 		return
 	for i in game.active:
 		var rig = game.rigs[i]
@@ -55,7 +57,7 @@ func drive():
 	if tick == 2121:
 		game.press(-3, "cam")
 		game.press(-3, "cam")
-	if game.mode == game.Mode.RIDE:
+	if game.mode == spec.RideGameModeRide:
 		var curve := 0.
 		var nose := 0.
 		var lean := 0.

@@ -1,4 +1,5 @@
 extends "res://tests/copper_online.gd"
+
 # Ten real WebSockets on the loopback relay. Exercise every option in the
 # roster, host transfer and a burst of exits while the score is live.
 func full(expected:int)->bool:
@@ -9,7 +10,7 @@ func full(expected:int)->bool:
 func agree(count:int)->bool:
 	for c in clients:
 		var r=c.game.session.rally
-		if r.roster.size()!=count or r.phase!=R.LIVE:return false
+		if r.roster.size()!=count or r.phase!=spec.RallyLive:return false
 	return true
 
 func go():
@@ -42,6 +43,6 @@ func go():
 	var successor=clients[0]
 	successor.event=2
 	successor.change(0,0)
-	if not await until(func():return b.game.session.rally.owner==successor.game.session.room.you and b.game.session.rally.kind==R.STUNT,"new organizer can open stunt jam"):return finish()
+	if not await until(func():return b.game.session.rally.owner==successor.game.session.room.you and b.game.session.rally.kind==spec.RallyStunt,"new organizer can open stunt jam"):return finish()
 	print("CROWD COMPLETE")
 	finish()

@@ -1,6 +1,9 @@
 extends SceneTree
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -8,15 +11,7 @@ var failures := 0
 
 # Hold the grade and the initial sand constant. The front wheel still
 # leaves a compacted rut for the rear to shear on every pass.
-class Patch:
-	extends Sand
-	var soft := .56
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., soft)
+const Patch = preload("res://tests/fixtures/TractionPatch.cs")
 
 
 func expect(ok: bool, label: String):
@@ -40,7 +35,7 @@ func _initialize():
 
 func new_run(s: Patch, kind: int, rolling := false, tire := 0) -> Machine:
 	s.reseed(0)
-	var m := Machine.new(s, kind, [tire])
+	var m = MachineApi.Create(s, kind, [tire])
 	m.spawn(Vector2.ZERO)
 	if rolling:
 		m.v.z = 11.
@@ -55,7 +50,7 @@ func new_run(s: Patch, kind: int, rolling := false, tire := 0) -> Machine:
 func advance(m: Machine, gas: float, brake := 0.) -> float:
 	m.step(DT, gas, brake, 0., 0., 0., false)
 	m.sand.settle(DT)
-	var w: Machine.Tire = m.wheels.back()
+	var w: Tire = m.wheels.back()
 	return w.speed * w.radius - m.v.z
 
 
@@ -65,7 +60,7 @@ func launch(s: Patch, kind: int):
 	var peak := 0.
 	var pulling := 0
 	for i in 90:
-		var prior := m.v.z
+		var prior = m.v.z
 		var slip := advance(m, 1.)
 		peak = maxf(peak, slip)
 		if slip > 5. and m.v.z > prior + DT and m.wheels.back().contact:
@@ -92,7 +87,7 @@ func burnout(s: Patch, kind: int, rolling: bool):
 	else:
 		expect(m.digging and absf(m.p.z) < .05 and m.rut_depth > .065, label + "dig in place")
 		expect(slip > 15. and m.gear <= 3, label + "no shift into highway gears at rest")
-	var z := m.p.z
+	var z = m.p.z
 	for i in 300:
 		slip = advance(m, 1.)
 	expect(m.p.z - z > 8. and m.crash_count == 0, label + "drives out on brake release")
@@ -100,7 +95,7 @@ func burnout(s: Patch, kind: int, rolling: bool):
 
 
 func opening(s: Patch, gradual: bool, rolling: bool, tire := 0) -> float:
-	var m := new_run(s, Machine.MX, rolling, tire)
+	var m := new_run(s, spec.MachineMx, rolling, tire)
 	if rolling:
 		for i in 60:
 			advance(m, .12)
@@ -131,14 +126,14 @@ func response(s: Patch):
 
 func brake_and_clutch(s: Patch):
 	s.soft = .56
-	var m := new_run(s, Machine.MX)
+	var m := new_run(s, spec.MachineMx)
 	for i in 90:
 		m.step(DT, 1., 1., 0., 0., 0., true)
 		s.settle(DT)
 	expect(not m.digging and absf(m.wheels.back().speed) < 1., "rear brake holds the axle")
 	m.recover()
 	expect(m.spinup == 0. and m.settled_demand == 0. and m.front_hold == 0., "release on reset")
-	m = new_run(s, Machine.MX)
+	m = new_run(s, spec.MachineMx)
 	m.manual = true
 	m.clutch_pressed = true
 	for i in 90:

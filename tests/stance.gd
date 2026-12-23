@@ -1,10 +1,13 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Rider contact and articulation in the shipped meshes at real steering limits.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Tumble = preload("res://src/rendering/vehicles/Tumble.cs")
-const Replay = preload("res://src/camera/replay.gd")
+const Replay = preload("res://src/camera/RideReplay.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -37,7 +40,7 @@ func test_race_kit(sand: Sand):
 	# flipped V axis can silently put helmet graphics on the jersey.
 	var riders: Array[Rig] = []
 	for slot in 2:
-		var m := Machine.new(sand, Machine.MX)
+		var m = MachineApi.Create(sand, spec.MachineMx)
 		m.spawn(Vector2.ZERO)
 		var r := Rig.new()
 		root.add_child(r)
@@ -95,12 +98,12 @@ func test_race_kit(sand: Sand):
 
 
 func test_rig(sand: Sand, kind: int):
-	var m := Machine.new(sand, kind)
+	var m = MachineApi.Create(sand, kind)
 	m.spawn(Vector2(88., -57.), .55)
 	var r := Rig.new()
 	root.add_child(r)
 	r.setup(m, kind % 2 == 1)
-	var j := r.joints
+	var j = r.joints
 	var rest: Transform3D = j.Jacket.transform
 	var mount: Vector3 = j.SoleL.position
 	var stretch := 0.
@@ -173,12 +176,12 @@ func test_rig(sand: Sand, kind: int):
 
 func test_flight():
 	var sand := Sand.new()
-	var m := Machine.new(sand, Machine.MX)
+	var m = MachineApi.Create(sand, spec.MachineMx)
 	m.spawn(Vector2.ZERO)
 	var r := Rig.new()
 	root.add_child(r)
 	r.setup(m, false)
-	var j := r.joints
+	var j = r.joints
 	var start: float = j.Jacket.position.y
 	var prepare := 0.
 	var high := start
@@ -216,8 +219,7 @@ func test_flight():
 	expect(leap < .045, "no hip snap within a sixtieth of a second")
 	r.sync()
 	var replay := Replay.new()
-	var game := {"rigs": [r], "sand": sand}
-	replay.record(game)
+	replay.history.Record(sand.clock, [r], null, [], null)
 	var hand: Vector3 = j.GripL.global_position
 	var head: Vector3 = j.Helmet.global_position
 	m._crash(m.v, m.spin)
@@ -237,7 +239,7 @@ func test_flight():
 	r.sync()
 	tumble.Pose(r.stance)
 	var fallen: Vector3 = j.Helmet.global_position
-	replay.record(game)
+	replay.history.Record(sand.clock, [r], null, [], null)
 	replay.history.DisplayPose(0, 1, 0.)
 	expect(
 		r.pilot.top_level and head.distance_to(j.Helmet.global_position) < .001,
@@ -262,7 +264,7 @@ func test_history():
 	var rigs := [model]
 	for i in 801:
 		model.position.x = i
-		history.Record(i / 30., rigs, null, [i], [])
+		history.Record(i / 30., rigs, null, [i], null)
 	expect(history.Count in [360, 361], "rolling replay reuses a bounded window")
 	expect(history.Last - history.First <= 12.0001, "discard expired poses")
 	expect(not history.Due(history.Last + DT), "skip frames above the sample rate")
@@ -273,7 +275,7 @@ func test_history():
 	expect(history.Hunt(near)[0] == 781, "effect frame uses the nearest pose")
 	history.RestoreLive()
 	expect(model.position.x == 900. and not history.Open, "restore the unsampled live pose")
-	history.Record(0., rigs, null, [0], [])
+	history.Record(0., rigs, null, [0], null)
 	expect(history.Count == 1 and history.First == 0., "reset on a backwards world clock")
 	history.Cut()
 	expect(history.Count == 0 and history.Seek(0.) == -1, "a ride cut leaves no prior frames")

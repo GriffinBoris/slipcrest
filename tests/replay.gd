@@ -1,5 +1,7 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
 # Renderer-only tests. Production inputs and recorded transforms, no profile writes.
 const DT := 1. / 120.
 const GO := [1., 0., 0., 0., 0., false]
@@ -72,7 +74,7 @@ func run():
 	g.demo = true
 	g.event_profile = "res://build/060/render-test.cfg"
 	root.add_child(g)
-	g.activity = g.Events.CLIMB
+	g.activity = spec.RideEventsClimb
 	g.selection = [4, 5]
 	g.weather = 4
 	act("Ride")
@@ -155,7 +157,7 @@ func run():
 	act("Done")
 	g.layout = 2
 	g.weather = 0
-	g.activity = g.Events.DRAG
+	g.activity = spec.RideEventsDrag
 	act("Ride")
 	g.press(-3, "ok")
 	for n in 2820:

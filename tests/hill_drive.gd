@@ -1,22 +1,15 @@
 extends SceneTree
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
+
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
 
 
 # Preserve compaction, excavation and wheel feedback on a uniform grade.
-class Hill:
-	extends Sand
-	var grade := .38
-	var loose := .83
-
-	func base(_x: float, z: float) -> float:
-		return z * grade
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., loose)
+const Hill = preload("res://tests/fixtures/HillDriveHill.cs")
 
 
 func expect(ok: bool, message: String):
@@ -41,7 +34,7 @@ func _initialize():
 	s.loose = .83
 	for rear_brake in [true, false]:
 		s.reseed(0)
-		var m := Machine.new(s)
+		var m = MachineApi.Create(s)
 		m.spawn(Vector2.ZERO)
 		var peak := 0.
 		for i in 90:
@@ -55,20 +48,20 @@ func _initialize():
 
 func climb(s: Hill, speed: float, gradual := false) -> float:
 	s.reseed(0)
-	var m := Machine.new(s)
+	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
-	var line := m.basis.z
+	var line = m.basis.z
 	m.v = line * speed
 	m.gear = 1 if speed < 1. else (2 if speed < 13. else (3 if speed < 18. else 4))
 	for w in m.wheels:
 		w.speed = speed / w.radius
-	var rear: Machine.Tire = m.wheels.back()
+	var rear: Tire = m.wheels.back()
 	var peak := 0.
 	var settled := 0.
 	var pulling := 0
 	var kick := 0.
 	for tick in 360:
-		var prior := m.v.dot(line)
+		var prior = m.v.dot(line)
 		m.step(DT, minf(1., tick / 240.) if gradual else 1., 0., 0., 0., 0., false)
 		s.settle(DT)
 		var slip: float = rear.speed * rear.radius - m.v.dot(line)
@@ -79,7 +72,7 @@ func climb(s: Hill, speed: float, gradual := false) -> float:
 				pulling += 1
 		if tick >= 240:
 			settled += slip / 120.
-	var end := m.v.dot(line)
+	var end = m.v.dot(line)
 	var label := "grade %.2f speed %.0f soft %.2f easy %s " % [s.grade, speed, s.loose, gradual]
 	print("  ", label, "peak %.1f settled %.1f end %.1f" % [peak, settled, end])
 	expect(not m.crash_count and m.p.is_finite(), label + "stable")

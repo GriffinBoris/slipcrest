@@ -1,5 +1,7 @@
 extends SceneTree
-const Link = preload("res://src/network/friend_link.gd")
+
+static var FriendLinkApi = load("res://src/network/FriendLink.cs")
+const Link = preload("res://src/network/FriendLink.cs")
 var checks := 0
 var failures := 0
 
@@ -17,11 +19,11 @@ func _initialize():
 
 func run():
 	for ip in ["100.64.0.1", "100.127.121.192", "192.168.1.128", "10.10.3.10", "172.18.5.2"]:
-		expect(Link.unpack(Link.digits(ip) + "000012") == ip, "round trip " + ip)
+		expect(FriendLinkApi.unpack(FriendLinkApi.digits(ip) + "000012") == ip, "round trip " + ip)
 	for ip in ["0.0.0.0", "255.255.255.255", "172.32.1.1", "100.63.0.1", "100.128.0.1", "8.8.8.8", "::1"]:
-		expect(Link.unpack(Link.digits(ip) + "123456").is_empty(), "private addresses only")
+		expect(FriendLinkApi.unpack(FriendLinkApi.digits(ip) + "123456").is_empty(), "private addresses only")
 	for code in ["", "123", "9999999999999999", "0000000h00000001", "+123456789012345"]:
-		expect(Link.unpack(code).is_empty(), "invalid invite rejected")
+		expect(FriendLinkApi.unpack(code).is_empty(), "invalid invite rejected")
 	var a := Link.new()
 	var b := Link.new()
 	var mx := PackedByteArray([0, 1, 3, 3, 0, 0, 0, 2, 1, 0])
@@ -29,10 +31,10 @@ func run():
 	for i in 10:
 		var bad := truck.duplicate()
 		bad[i] = 255
-		expect(not Link.valid_ride(bad), "reject unknown part")
-	expect(not Link.valid_world(PackedByteArray([1, 0, 0, 0, 7, 0])), "no remote save-specific drops")
-	expect(not Link.valid_world(PackedByteArray([0, 0, 0, 0, 0, 6])), "unknown weather")
-	expect(not Link.valid_world(PackedByteArray([0, 0, 0, 0, 14, 0])), "unknown park")
+		expect(not FriendLinkApi.valid_ride(bad), "reject unknown part")
+	expect(not FriendLinkApi.valid_world(PackedByteArray([1, 0, 0, 0, 7, 0])), "no remote save-specific drops")
+	expect(not FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 0, 6])), "unknown weather")
+	expect(not FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 14, 0])), "unknown park")
 	expect(a.host("127.0.0.1", mx, 242700, 12, 3), "local listener")
 	var bad_guest := Link.new()
 	var bad_pin := "%06d" % ((int(a.invite.right(6)) + 1) % 1000000)

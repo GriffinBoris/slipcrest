@@ -1,9 +1,12 @@
 extends SceneTree
+
+static var EngineSoundApi = load("res://src/audio/EngineSound.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # A repeatable throttle sweep for A/B listening. All six stock engines
 # see identical input, including two upshifts, sustained load and lift.
-const Sound = preload("res://src/audio/sound.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Sound = preload("res://src/audio/EngineSound.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const FPS := 60
 const LENGTH := 9
 var ticks := 0
@@ -18,7 +21,7 @@ func _initialize():
 
 
 func start():
-	Sound.buses()
+	EngineSoundApi.buses()
 	process_frame.connect(run)
 
 
@@ -34,7 +37,7 @@ func run():
 			print("Six engine pulls, mixer skips ", skips)
 			quit(0 if skips == 0 else 1)
 			return
-		model = Machine.new(Sand.new(), index)
+		model = MachineApi.Create(Sand.new(), index)
 		model.spawn(Vector2.ZERO)
 		model.sand.air = Vector3.ZERO
 		motor = Sound.new()

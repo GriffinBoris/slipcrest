@@ -1,0 +1,145 @@
+#nullable disable
+using Godot;
+using GArray = Godot.Collections.Array;
+using System.Globalization;
+using Slipcrest.Gameplay;
+
+namespace Slipcrest.Runtime;
+
+public partial class RideProbe : RefCounted
+{
+
+    // Build verification runs inside a shipped binary. Exercise the embedded data
+    // and both players without loading, modifying or saving player settings.
+    public static async void verify(RideGame game)
+    {
+        SceneTree tree = game.GetTree();
+        bool ok = game.sand.field.HeightBytes == Sand.N * Sand.N * 2;
+        if (ok)
+        {
+            foreach (int layout in new int[] { 0, 1, 2 })
+            {
+                // Measure each layout on the same untracked run-up. Garage normally
+                // keeps the previous riders' ruts, including their cuts on the lips.
+                game.sand.reseed(game.world_seed);
+                game.garage();
+                game.layout = layout;
+                if (layout != 0)
+                {
+                    game.press(-2, "down");
+                    game.press(-2, "ok");
+                    game.press(-2, "down");
+                    game.press(-2, "down");
+                }
+                game.press(-2, "ok");
+                game.press(-2, "ok");
+                if (layout != 0)
+                {
+                    game.press(-3, "ok");
+                }
+                int frames = 0;
+                long time = (long)Time.GetTicksUsec();
+                GArray throttle = new GArray { 1.0, 0.0, 0.0, 0.0, 0.0, false };
+                GArray landings = new GArray { 0, 0 };
+                for (int tick = 0; tick < 840; tick++)
+                {
+                    game.advance(1.0 / 120.0, new GArray { throttle, throttle });
+                    for (int i = 0; i < game.riders.Count; i++)
+                    {
+                        Machine m = game.riders[i].As<Machine>();
+                        int jump = landings[i].AsInt32();
+                        if (m.launch_count == jump)
+                        {
+                            continue;
+                        }
+                        // The lower landing on the first lip adds airtime for the quad.
+                        // Verify both takeoffs and landings on the actual course.
+                        bool valid = jump < 2 && m.launch_count == jump + 1 && Math.Abs(m.jump_origin.Z - new GArray { 42.0, 89.0 }[jump].AsDouble()) < 8.0 && Math.Abs(m.p.Z - new GArray { 68.0, 115.0 }[jump].AsDouble()) < 10.0 && m.last_peak < 3.0 && m.last_air < (jump == 0 ? 1.35 : 1.2);
+                        if (!valid)
+                        {
+                            GD.Print("Unexpected jump ", jump + 1, " from ", m.jump_origin, " to ", m.p);
+                            ok = false;
+                        }
+                        landings[i] = m.launch_count;
+                    }
+                    if (tick % 4 == 0 && !(game.views.Count == 0))
+                    {
+                        await game.ToSignal(tree, "process_frame");
+                        frames += 1;
+                    }
+                }
+                double f = frames * 1000000.0 / Math.Max(1, (int)((long)Time.GetTicksUsec() - time));
+                GD.Print("Ride ", RideGame.LAYOUTS[layout].AsString(), " frames ", frames, string.Format(CultureInfo.InvariantCulture, " rate {0:F1}", f));
+                foreach (Variant engineValue in game.motors)
+                {
+                    EngineSound engine = engineValue.As<EngineSound>();
+                    GD.Print("  Mixer streams ", engine.voices.Count, " skips ", engine.skips());
+                    ok = ok && engine.voices.Count == 7;
+                    foreach (Variant voiceValue in engine.voices)
+                    {
+                        MotorVoice voice = voiceValue.As<MotorVoice>();
+                        // A primed buffer can have joins even if mixing stalled on a layout switch.
+                        ok = ok && voice.joins > 0 && voice.playback.GetPlaybackPosition() > 0.0;
+                    }
+                }
+                foreach (Variant mValue in game.riders)
+                {
+                    Machine m = mValue.As<Machine>();
+                    GD.Print(string.Format(CultureInfo.InvariantCulture, "  Rider distance {0:F1} m, best flight {1:F2} s, last jump {2:F2} m, crashes {3}", m.total, m.best_air, m.last_distance, m.crash_count));
+                    // The first two smaller Launch Valley jumps land within seven seconds.
+                    ok = ok && m.total > 120.0 && m.best_air > .85 && m.launch_count == 2;
+                    ok = ok && m.last_distance > 22.0 && m.crash_count == 0;
+                }
+                ok = ok && game.active == (layout != 0 ? 2 : 1);
+            }
+            game.garage();
+            game.cursor = game.rows().IndexOf("Tow rescue");
+            game.press(-2, "ok");
+            game.press(-3, "ok");
+            GArray idle = new GArray { 0.0, 0.0, 0.0, 0.0, 0.0, false };
+            GArray pull = new GArray { 1.0, 0.0, 0.0, 0.0, 0.0, false };
+            ok = ok && game.training && game.riders[1].As<Machine>().bogged;
+            for (int tick = 0; tick < 540; tick++)
+            {
+                if (tick == 60)
+                {
+                    game.press(-3, "tow");
+                }
+                game.advance(1.0 / 120.0, new GArray { tick >= 90 ? pull : idle, idle });
+                if (tick % 4 == 0 && !(game.views.Count == 0))
+                {
+                    await game.ToSignal(tree, "process_frame");
+                }
+            }
+            ok = ok && game.rescue.finished && game.tow.attached && !game.riders[1].As<Machine>().bogged;
+            GD.Print("Rescue completed ", game.rescue.finished, string.Format(CultureInfo.InvariantCulture, " in {0:F2} s", game.rescue.elapsed));
+            game.garage();
+            game.layout = 1;
+            game.selection = new GArray { 4, 5 };
+            game.activity = RideEvents.DRAG;
+            game.weather = 4;
+            game.cursor = game.rows().IndexOf("Ride");
+            game.press(-2, "ok");
+            game.press(-3, "ok");
+            for (int tick = 0; tick < 964; tick++)
+            {
+                game.advance(1.0 / 120.0, new GArray { pull, pull });
+                if (tick % 8 == 0 && !(game.views.Count == 0))
+                {
+                    await game.ToSignal(tree, "process_frame");
+                }
+            }
+            foreach (Variant rValue in game.@event.run)
+            {
+                RaceRun r = rValue.As<RaceRun>();
+                ok = ok && r.sixty > 0.0 && r.sixty < 4.6;
+                GD.Print(string.Format(CultureInfo.InvariantCulture, "Salt Flats 0-60 mph  {0:F2} s", r.sixty));
+            }
+            ok = ok && game.@event.run.Count == 2 && game.riders[0].As<Machine>().kind == 4 && game.riders[1].As<Machine>().kind == 5;
+        }
+        game.garage();
+        GD.Print(ok ? "SLIPCREST READY" : "SLIPCREST CHECK FAILED");
+        await game.ToSignal(tree.CreateTimer(.25), "timeout");
+        tree.Quit(ok ? 0 : 1);
+    }
+}

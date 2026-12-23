@@ -1,33 +1,21 @@
 extends SceneTree
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Trails = preload("res://src/storage/trails.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var ParcelApi = load("res://src/simulation/terrain/Parcel.cs")
+static var TrailStoreApi = load("res://src/storage/TrailStore.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
-const AREA := Sand.PITCH * Sand.PITCH
+static var AREA: float = spec.SandPitch * spec.SandPitch
 var checks := 0
 var failures := 0
 
 
 # Set only the initial grade and material. Use the shared production bed,
 # wheel, impact and slope solvers for all volume and pressure transfers.
-class Pad:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return .0
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(.0, .88)
-
-	func profile(_x: float, _z: float, _fresh_value: float) -> Vector2:
-		return Vector2(.15, .0)
+const Pad = preload("res://tests/fixtures/AvalanchePad.cs")
 
 
-class Toe:
-	extends Pad
-	var obstacle := .0
-
-	func base(_x: float, z: float) -> float:
-		return maxf(.0, -z * .59) + (obstacle if z > .128 else .0)
+const Toe = preload("res://tests/fixtures/AvalancheToe.cs")
 
 
 func expect(condition: bool, label: String):
@@ -51,7 +39,7 @@ func _initialize():
 
 
 func volume(s: Sand) -> float:
-	var total := s.tossed
+	var total = s.tossed
 	for tile in s.tiles.values():
 		for amount in tile.get_data().to_float32_array():
 			total += amount
@@ -119,7 +107,7 @@ func yield_rate(s: Pad):
 
 
 func packet(s: Pad, p: Vector3, v: Vector3, wet: float):
-	var piece := Sand.Parcel.new()
+	var piece = ParcelApi.new()
 	piece.pos = p
 	piece.velocity = v
 	piece.amount = .058
@@ -142,7 +130,7 @@ func impact(s: Pad):
 		for x in range(-1, 13):
 			for z in range(-3, 4):
 				var amount := maxf(.0, s.pixel(x, z))
-				moment += x * Sand.PITCH * amount
+				moment += x * spec.SandPitch * amount
 				mass += amount
 		distances.append(moment / maxf(.000001, mass))
 		expect((s.pixel(1, 0) < .0) == (wet == .0), "dry splash scours the impact point")
@@ -166,13 +154,13 @@ func runout(obstacle: float):
 	s.obstacle = obstacle
 	var p := Vector3(0., 0., -2.35)
 	s.imprint(p, p - Vector3.RIGHT * .20, .25, 1.25, 3., DT, 1., .33, 15., Vector2.RIGHT, .0, .0, .95)
-	var store := Trails.new("res://build/runout-%d.cfg" % OS.get_process_id())
+	var store = TrailStoreApi.Create("res://build/runout-%d.cfg" % OS.get_process_id())
 	var next := Toe.new()
 	next.obstacle = obstacle
 	for tick in 140:
 		s.settle(DT)
 	expect(s.slides.size() == 1, "wheel releases a travelling fan")
-	var edits := s.edits
+	var edits = s.edits
 	s.settle(.0)
 	expect(s.edits == edits, "paused slide holds")
 	expect(store.save(s, []) and store.restore(next), "resume active front near the dune toe")

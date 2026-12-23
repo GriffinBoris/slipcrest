@@ -46,4 +46,22 @@ legs=[[a,(-214,-194)]+walk((-205,-166),(12,4))+[b],
       walk((-181,214),(-474,321))+[(-484,362),(-484,390)]]
 for i,leg in enumerate(legs):
     print(i,leg,round(sum(math.dist(p,q) for p,q in zip(leg,leg[1:]))))
-Path('src/delivery/roads.gd').write_text('extends RefCounted\n# Generated from terrain elevations by tools/grade.py\nconst LEGS = [\n'+''.join('\t['+', '.join('Vector2(%s,%s)'%p for p in points)+'],\n' for points in legs)+']\n')
+def leg_source(points):
+    vectors = ",\n            ".join(f"new Vector2({x}, {z})" for x, z in points)
+    return "        new GArray\n        {\n            " + vectors + "\n        }"
+
+source = """using Godot;
+using GArray = Godot.Collections.Array;
+
+namespace Slipcrest.Runtime;
+
+public partial class Roads : RefCounted
+{
+    // Generated from terrain elevations by tools/grade.py
+    public static readonly GArray LEGS = new GArray
+    {
+""" + ",\n".join(map(leg_source, legs)) + """
+    };
+}
+"""
+Path("src/delivery/Roads.cs").write_text(source, encoding="utf-8")

@@ -1577,7 +1577,7 @@ def truck_bed():
 
 def truck_tail(s):
     # Smoke-tinted lens, molded perimeter light guide and separate reverse
-    # optics. The stop material remains driven by the brake channel in rig.gd.
+    # optics. The stop material remains driven by the brake channel in VehicleRig.cs.
     def p(x, y, z):
         return (s * x, y, z)
 

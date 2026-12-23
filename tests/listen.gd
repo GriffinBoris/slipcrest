@@ -1,12 +1,16 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var EngineSoundApi = load("res://src/audio/EngineSound.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Capture long steady conditions through the production audio mixer. Pin
 # wheel and engine telemetry so changes in terrain cannot hide repetition.
-const Sound = preload("res://src/audio/sound.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Sound = preload("res://src/audio/EngineSound.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 60.
 var frame := 0
-var bike := Machine.new(Sand.new())
+var bike = MachineApi.Create(Sand.new())
 var engines: Array[Sound] = []
 var skips := 0
 
@@ -16,7 +20,7 @@ func _initialize():
 
 
 func start():
-	Sound.buses()
+	EngineSoundApi.buses()
 	bike.spawn(Vector2.ZERO)
 	bike.sand.air = Vector3.ZERO
 	setup(false)
@@ -31,7 +35,7 @@ func setup(pair: bool):
 	for i in (2 if pair else 1):
 		var engine := Sound.new()
 		root.add_child(engine)
-		engine.setup(Machine.MX, i if pair else -1)
+		engine.setup(spec.MachineMx, i if pair else -1)
 		engines.append(engine)
 
 

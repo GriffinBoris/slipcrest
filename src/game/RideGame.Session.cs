@@ -1,0 +1,153 @@
+#nullable disable
+using Godot;
+using GArray = Godot.Collections.Array;
+using Slipcrest.Camera;
+
+namespace Slipcrest.Runtime;
+
+public partial class RideGame
+{
+    public void launch() => launch(0);
+    public void launch(int driver)
+    {
+        clear();
+        atlas.generate(world_seed);
+        if (joining_rescue)
+        {
+            joining_rescue = false;
+            return_layout = layout;
+            layout = Math.Max(layout, 1);
+            training = true;
+            free_world = sand;
+            switch_world(new Sand());
+        }
+        if (training)
+        {
+            // Each attempt has its own fresh pit. Never cut into a free ride.
+            if (sand.clock > 0.0 || !(sand.tiles.Count == 0))
+            {
+                sand.reseed(0);
+            }
+            Vector2 start = new GArray { Vector2.Zero, Parks.SITES[1].AsVector2(), Parks.SITES[4].AsVector2() }[rescue_length].AsVector2();
+            rescue.Reset(driver, sand.soil, start, rescue_length);
+        }
+        else if (site == MARKED)
+        {
+            markers = saved_marks.Duplicate(true);
+        }
+        mode = RideGame.Mode.RIDE;
+        // Cold shaders can block the first draw for seconds. Let the new views
+        // render before starting buffers that need refilling on the main thread.
+        sound_start_frame = Engine.GetFramesDrawn() + 2;
+        active = layout == 0 ? 1 : 2;
+        if (!training)
+        {
+            Vector2 at = start_at(site);
+            area_center = at;
+            double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : 0.0;
+            if (activity == RideEvents.CUSTOM && !@event.worlds.ContainsKey(world_seed))
+            {
+                activity = RideEvents.BUILD;
+            }
+            if (activity == RideEvents.FOLLOW && active < 2)
+            {
+                activity = RideEvents.FREE;
+            }
+            @event.prepare(activity, at, angle, sand, active);
+            @event.load_ghost(event_profile, sand);
+        }
+        desert.begin_dusk();
+        resize();
+        for (int i = 0; i < active; i++)
+        {
+            if (training)
+            {
+                create_player(i, rescue.Spawn(i), 0.0);
+                if (i != driver)
+                {
+                    riders[i].As<Machine>().bury_for_rescue();
+                }
+            }
+            else if (new GArray { RideEvents.SPRINT, RideEvents.CLIMB, RideEvents.CUSTOM, RideEvents.BUILD, RideEvents.DRAG }.Contains(@event.kind))
+            {
+                double offset = active == 2 ? (i == 0 ? 2.25 : -2.25) : 0.0;
+                double angle = @event.direction;
+                create_player(i, @event.origin + new Vector2((float)Math.Cos(angle), (float)(-Math.Sin(angle))) * (float)offset, angle);
+            }
+            else if (markers.Count != 0)
+            {
+                create_player(i, markers[i].AsGodotArray()[0].AsVector2(), markers[i].AsGodotArray()[1].AsDouble());
+            }
+            else
+            {
+                double across = active == 2 ? (i == 0 ? 1 : -1) * 1.86 : 0.0;
+                create_player(i, start_at(site) + new Vector2((float)across, 0.0f), 0.0);
+            }
+        }
+        desert.conditions(weather, 0.0, riders);
+        if (outposts != null)
+        {
+            outposts.salvage(this);
+        }
+        status_time = 0.0;
+        hunt.begin(this);
+        update_scene(1.0 / 60.0);
+        save_stats();
+    }
+
+    public void recover(int i) => recover(i, false);
+    public void recover(int i, bool start)
+    {
+        hunt.reset(i);
+        if (session.playing)
+        {
+            session.command(this, start ? "restart" : "reset");
+            return;
+        }
+        tow.release();
+        if (@event.timed() && @event.ended)
+        {
+            launch();
+            return;
+        }
+        if (training)
+        {
+            launch(rescue.driver);
+            return;
+        }
+        if (start && session.playing)
+        {
+            riders[i].As<Machine>().spawn(session.origin + new Vector2((float)(session.link.hosting ? 2.2 : -2.2), 0));
+        }
+        else if (start && markers.Count != 0)
+        {
+            riders[i].As<Machine>().spawn(markers[i].AsGodotArray()[0].AsVector2(), markers[i].AsGodotArray()[1].AsDouble());
+        }
+        else if (start && !atlas.drop.VariantType.Equals(Variant.Type.Nil))
+        {
+            riders[i].As<Machine>().spawn(atlas.drop.AsVector2() + new Vector2(4 * i, 0.0f));
+        }
+        else if (start)
+        {
+            riders[i].As<Machine>().spawn(start_at(site) + new Vector2((float)(active == 2 ? (i == 0 ? 1 : -1) * 1.86 : 0.0), 0));
+        }
+        else
+        {
+            riders[i].As<Machine>().recover();
+        }
+        Vector3 p = riders[i].As<Machine>().p;
+        @event.recover(i, new Vector2(p.X, p.Z));
+        replay.discontinuity();
+        clear_fall(i);
+        if (!(cameras.Count == 0))
+        {
+            cameras[i].As<ChaseCamera>().initialized = false;
+        }
+    }
+
+    public void notify_user(string msg)
+    {
+        status = msg;
+        status_time = 1.8;
+    }
+}

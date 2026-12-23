@@ -1,9 +1,13 @@
 extends SceneTree
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Sweep every suspension to its mechanical stops in both steering directions.
 # Verify wheel and steering transforms independently of the driving tests.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 var checks := 0
 var failures := 0
 
@@ -28,13 +32,13 @@ func run():
 
 
 func sweep(ground: Sand, model: int):
-	var m := Machine.new(ground, model, [model % 3, 0, 0, 0, model % 3])
+	var m = MachineApi.Create(ground, model, [model % 3, 0, 0, 0, model % 3])
 	m.spawn(Vector2.ZERO)
 	m.parked = false
 	var rig := Rig.new()
 	root.add_child(rig)
 	rig.setup(m, false)
-	var kit := rig.frame.get_node(Rig.DETAILS[model]) as MeshInstance3D
+	var kit := rig.frame.get_node(spec.VehicleRigDetails[model]) as MeshInstance3D
 	expect(kit != null and kit.mesh.get_surface_count() >= 4, model, "chassis kit")
 	var before := []
 	for saddle in rig.calipers:
@@ -54,7 +58,7 @@ func sweep(ground: Sand, model: int):
 		rig.sync()
 		for i in m.wheels.size():
 			var wheel: Node3D = rig.tires[i][0]
-			var tire: Machine.Tire = m.wheels[i]
+			var tire: Tire = m.wheels[i]
 			var caliper: Node3D = rig.calipers[i]
 			var word: MeshInstance3D = rig.casings[i].back()
 			var unit := Vector3(tire.width, tire.radius, tire.radius)

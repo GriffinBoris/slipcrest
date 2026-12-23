@@ -1,10 +1,13 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RideSandApi = load("res://src/simulation/multiplayer/RideSand.cs")
+static var RideStateApi = load("res://src/network/RideState.cs")
 const Game = preload("res://src/main.tscn")
-const Link = preload("res://src/network/friend_link.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Terrain = preload("res://src/simulation/multiplayer/ride_sand.gd")
-const State = preload("res://src/network/ride_state.gd")
-const Stream = preload("res://src/simulation/multiplayer/sand_stream.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Terrain = preload("res://src/simulation/multiplayer/RideSand.cs")
+const Stream = preload("res://src/simulation/multiplayer/SandStream.cs")
 const DT := 1. / 120.
 const GAS := [1., 0., 0., 0., 0., false]
 const DIG := [1., 1., 0., 0., 0., false]
@@ -41,7 +44,7 @@ func make_player(model: int):
 func request(a, b, controls: Array):
 	var commands: Array = b.session.commands
 	var action: int = commands.front() if commands else 0
-	var packet := State.request(controls, b.air_assist, action, b.session.serial + int(action > 0), b.session.link.soil)
+	var packet = RideStateApi.request(controls, b.air_assist, action, b.session.serial + int(action > 0), b.session.link.soil)
 	a.session._request(a, packet, Time.get_ticks_msec())
 
 
@@ -53,9 +56,9 @@ func sync_pair(a, b):
 			return false
 	if not stream.drain(b.sand):
 		return false
-	var packet := State.snapshot(a.session.pair(a), a.tow, b.session.link.mine,
+	var packet = RideStateApi.snapshot(a.session.pair(a), a.tow, b.session.link.mine,
 		a.session.serial, a.session.notice, a.session.message)
-	if packet.size() + Link.HEADER + 14 > Link.MTU:
+	if packet.size() + spec.FriendLinkHeader + 14 > spec.FriendLinkMtu:
 		return false
 	b.session.last_pose = 0
 	b.session._snapshot(b, packet, Time.get_ticks_msec())
@@ -93,19 +96,19 @@ func contact_wire():
 	expected.encode_half(14, 1.2349)
 	expected.encode_half(20, -3.2478)
 	expected.encode_half(22, 2.6789)
-	expect(payload.size() == Terrain.STRIDE and payload == expected, "native and Godot contact encoding match")
+	expect(payload.size() == spec.RideSandStride and payload == expected, "native and Godot contact encoding match")
 	var batch := PackedByteArray([1, 0, 0, 0, 0])
 	batch.append_array(payload)
 	batch.resize(batch.size() + 15)
-	expect(Terrain.valid(batch) and not Terrain.valid(batch.slice(0,-1)), "only complete batches are accepted")
+	expect(RideSandApi.valid(batch) and not RideSandApi.valid(batch.slice(0,-1)), "only complete batches are accepted")
 	batch.encode_half(5 + 20, NAN)
-	expect(not Terrain.valid(batch), "reject non-finite shear before applying any cut")
+	expect(not RideSandApi.valid(batch), "reject non-finite shear before applying any cut")
 
 
 func run():
 	contact_wire()
-	var a = make_player(Machine.MX)
-	var b = make_player(Machine.RAIL)
+	var a = make_player(spec.MachineMx)
+	var b = make_player(spec.MachineRail)
 	a.session.link.hosting = true
 	a.session.link.theirs = b.session.link.mine
 	b.session.link.theirs = a.session.link.mine
@@ -117,7 +120,7 @@ func run():
 	guest.spawn(Vector2(0., -6.))
 	var frames := true
 	for i in 210:
-		if not step(a, b, DIG, State.REST):
+		if not step(a, b, DIG, spec.RideStateRest):
 			frames = false
 	expect(frames, "all digging frames decode")
 	expect(matches(a.sand, b.sand), "identical height, pressure, buried floor and generator state after digging")
@@ -130,7 +133,7 @@ func run():
 	guest.spawn(Vector2(at.x - guest.wheels[0].anchor.x, at.z - 3.65))
 	var lowest := 0.
 	for i in 55:
-		if not step(a, b, State.REST, GAS):
+		if not step(a, b, spec.RideStateRest, GAS):
 			frames = false
 		for wheel in guest.wheels:
 			if wheel.contact:
@@ -144,14 +147,14 @@ func run():
 	guest.spawn(Vector2(15., 0.))
 	sync_pair(a, b)
 	b.press(-2, "tow")
-	request(a, b, State.REST)
-	request(a, b, State.REST)
+	request(a, b, spec.RideStateRest)
+	request(a, b, spec.RideStateRest)
 	expect(a.tow.attached, "one guest hook request despite repeated datagrams")
 	expect(sync_pair(a, b) and b.tow.attached, "guest sees attachment")
 	expect(b.tow.pins[0].distance_to(a.tow.pins[1]) < .002 and b.tow.pair[0] == b.riders[0], "local ends of strap match")
 	host.p.z += .58
 	host.v.z = .88
-	step(a, b, GAS, State.REST)
+	step(a, b, GAS, spec.RideStateRest)
 	expect(a.tow.pull > 0. and guest.v.z > 0., "tension accelerates guest")
 	expect(absf(a.tow.pull - b.tow.pull) < 5. and b.tow.tension > 0., "both see force")
 	a.press(-2, "tow")
@@ -161,18 +164,18 @@ func run():
 	guest.spawn(Vector2(22.75, 0.))
 	host.v.x = 4.
 	guest.v.x = -1.
-	expect(step(a, b, State.REST, State.REST), "impact frame decodes")
+	expect(step(a, b, spec.RideStateRest, spec.RideStateRest), "impact frame decodes")
 	expect(guest.v.x > -.6 and host.impact > 0., "glancing contact transfers momentum")
 	expect(guest.v.distance_to(b.riders[0].v) < .001, "one collision impulse on each screen")
 	guest._crash(Vector3(0., 0., 6.), Vector3.ZERO)
 	expect(sync_pair(a, b) and b.riders[0].disabled > 3., "crash and respawn clock")
 	b.press(-2, "reset")
-	step(a, b, State.REST, State.REST)
+	step(a, b, spec.RideStateRest, spec.RideStateRest)
 	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
 	a.pause_ride()
-	var travel := guest.total
+	var travel = guest.total
 	for i in 26:
-		step(a, b, State.REST, GAS)
+		step(a, b, spec.RideStateRest, GAS)
 	expect(guest.total > travel + .4 and matches(a.sand, b.sand), "guest keeps driving while host menu open")
 	a.garage()
 	b.garage()
@@ -190,12 +193,12 @@ func ordering():
 	a.authority = true
 	var b := Terrain.new()
 	var stream := Stream.new()
-	var pair := [Machine.new(a, Machine.TRUCK), Machine.new(a, Machine.TRUCK)]
+	var pair := [MachineApi.Create(a, spec.MachineTruck), MachineApi.Create(a, spec.MachineTruck)]
 	for tick in 12:
 		for i in 8:
 			a.imprint(Vector3(i, 0., .1 * tick), Vector3(i, 0., .1 * (tick-1)), .31, 1., 9., DT)
 		a.finish(pair)
-	expect(a.history[1].size() + Link.HEADER + 4 <= Link.MTU, "eight wheel batch fits a datagram")
+	expect(a.history[1].size() + spec.FriendLinkHeader + 4 <= spec.FriendLinkMtu, "eight wheel batch fits a datagram")
 	expect(stream.receive(3, a.history[3]) and stream.drain(b) and stream.missing and b.ticks == 0, "wait for missing batch")
 	expect(stream.receive(1, a.history[1]) and stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
 	var broken: PackedByteArray = a.history[2].duplicate()
@@ -221,12 +224,7 @@ func ordering():
 	expect(tx.sent_batches.size() == 5 and a.history.is_empty(), "acknowledged batches retire")
 
 
-class Recorder extends Link:
-	var sent_batches := []
-
-	func send(kind: int, payload := PackedByteArray()):
-		if kind == SOIL:
-			sent_batches.append(payload.decode_u32(0))
+const Recorder = preload("res://tests/fixtures/SharedGroundRecorder.cs")
 
 
 func revisit():
@@ -254,7 +252,7 @@ func powered_banks():
 	var host := Terrain.new()
 	host.authority = true
 	var guest := Terrain.new()
-	var pair := [Machine.new(host), Machine.new(host)]
+	var pair := [MachineApi.Create(host), MachineApi.Create(host)]
 	var velocity := Vector3(4., 0., 10.)
 	var replayed := true
 	for i in range(-40, 200):
@@ -263,6 +261,6 @@ func powered_banks():
 			host.imprint(p, p - velocity * DT, .26, 1.25, 21.08, DT, .2 * i,
 				.34, 26. / .34, Vector2.DOWN, 16., velocity.x, .86, 0., .42, .072, 1.)
 		host.finish(pair)
-		if host.ticks % Terrain.STEPS == 0:
+		if host.ticks % spec.RideSandSteps == 0:
 			replayed = replayed and guest.replay_batch(host.batches, host.history[host.batches])
 	expect(replayed and host.shifted > 0. and matches(host, guest), "powered slide banks settle identically on the guest")

@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Runtime;
 using Slipcrest.Rendering.Effects;
 using GArray = Godot.Collections.Array;
 
@@ -16,7 +17,9 @@ public partial class ReplayHistory : RefCounted
         internal double Time;
         internal Transform3D[] Pose;
         internal ReplayParticles? Spray;
-        internal GArray? Hunt, Life;
+        internal GArray? Hunt;
+        internal DesertFrame? Life;
+        internal bool HasLife;
     }
 
     private readonly Frame[] _frames = new Frame[Capacity];
@@ -37,7 +40,7 @@ public partial class ReplayHistory : RefCounted
     // any packet still visible to a replay seek.
     public ReplayParticles ParticleBuffer() => FrameAt(Count).Spray ??= new();
     public GArray Hunt(int index) => FrameAt(index).Hunt!;
-    public GArray Life(int index) => FrameAt(index).Life!;
+    internal DesertFrame? Life(int index) => FrameAt(index).HasLife ? FrameAt(index).Life : null;
     public Vector3 Focus(int slot) => _nodes[_roots[slot]].Position;
 
     public void Reset()
@@ -52,7 +55,8 @@ public partial class ReplayHistory : RefCounted
     private void Expire()
     {
         ref var frame = ref _frames[_start];
-        frame.Hunt = frame.Life = null;
+        frame.Hunt = null;
+        frame.HasLife = false;
         _start = (_start + 1) % Capacity;
         Count--;
     }
@@ -79,7 +83,7 @@ public partial class ReplayHistory : RefCounted
 
     public bool Due(double time) => Count == 0 || time < Last || time - Last >= Interval;
 
-    public void Record(double time, GArray rigs, ReplayParticles? spray, GArray hunt, GArray life)
+    public void Record(double time, GArray rigs, ReplayParticles? spray, GArray hunt, LivingDesert? life)
     {
         if (_nodes.Length == 0) Bind(rigs);
         if (time < Last) Cut();
@@ -89,7 +93,8 @@ public partial class ReplayHistory : RefCounted
         frame.Time = time;
         frame.Spray = spray;
         frame.Hunt = hunt;
-        frame.Life = life;
+        frame.HasLife = life != null;
+        if (life != null) (frame.Life ??= new()).CopyFrom(life.Live);
         frame.Pose ??= new Transform3D[_nodes.Length];
         for (int i = 0; i < _nodes.Length; i++)
         {

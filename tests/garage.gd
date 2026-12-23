@@ -1,4 +1,6 @@
 extends SceneTree
+
+static var DropsApi = load("res://src/gameplay/Drops.cs")
 var game
 
 
@@ -21,7 +23,7 @@ func play():
 	game.selection = [2, 3]
 	game.world_seed = 74105
 	game.sand.reseed(game.world_seed)
-	game.wild = game.Drops.scout(game.sand)
+	game.wild = DropsApi.scout(game.sand)
 	game.showcase()
 	await shot("sand-rail")
 	game.home.enter(game,"Multiplayer")

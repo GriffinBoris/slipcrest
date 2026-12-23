@@ -1,7 +1,11 @@
 extends SceneTree
 
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -9,12 +13,7 @@ var failures := 0
 
 # Keep suspension and tire contact intact. Isolate the new relief by
 # removing large dunes and existing long waves from this test lane.
-class Lane extends Sand:
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(x: float, z: float) -> Vector2:
-		return Vector2(wind_bed(x, z), .7)
+const Lane = preload("res://tests/fixtures/ReliefLane.cs")
 
 
 func expect(ok: bool, label: String):
@@ -26,10 +25,10 @@ func expect(ok: bool, label: String):
 
 func _initialize():
 	check_variation()
-	var s := Sand.new(644)
+	var s = SandApi.Create(644)
 	expect(s.field.ReliefBytes == 1024 * 1024 * 4, "one packed height, slope and shelter field")
-	var twin := Sand.new(644)
-	var other := Sand.new(805)
+	var twin = SandApi.Create(644)
+	var other = SandApi.Create(805)
 	var agreement := true
 	var wrap := true
 	var delta := 0.
@@ -38,11 +37,11 @@ func _initialize():
 	var steps := 0.
 	var last := 0.
 	for i in 2000:
-		var x := -24.72 + i * Sand.PITCH
-		var z := 781.6 + i * Sand.PITCH
-		var h := s.wind_bed(x, z)
+		var x = -24.72 + i * spec.SandPitch
+		var z = 781.6 + i * spec.SandPitch
+		var h = s.wind_bed(x, z)
 		agreement = agreement and h == twin.wind_bed(x, z)
-		wrap = wrap and absf(h - s.wind_bed(x + Sand.PERIOD, z - Sand.PERIOD)) < .000001
+		wrap = wrap and absf(h - s.wind_bed(x + spec.SandPeriod, z - spec.SandPeriod)) < .000001
 		delta += absf(other.wind_bed(x, z) - h)
 		bottom = minf(h, bottom)
 		top = maxf(h, top)
@@ -55,8 +54,8 @@ func _initialize():
 	expect(bottom < -.064 and top > .064 and steps > 5., "distinct crests and hollows at wheel scale")
 	expect(s.wind_bed(11469., 100.) == 0. and s.wind_bed(12288., 0.) == 0., "graded flats and riding park")
 	var cell := Vector2i(993, -373)
-	var p := Vector2(cell) * Sand.PITCH
-	var h := s.height(p.x, p.y)
+	var p = Vector2(cell) * spec.SandPitch
+	var h = s.height(p.x, p.y)
 	expect(is_equal_approx(s.rock(cell), h), "the bank solver rests on the same bed")
 	s.add(cell, -.18, .85, false)
 	expect(absf(s.height(p.x, p.y) - h + .18) < .00001 and s.rock(cell) == h, "ruts subtract from actual ridge height")
@@ -71,7 +70,7 @@ func _initialize():
 
 func cross_ridges(s: Lane, model: int):
 	s.reseed(644)
-	var m := Machine.new(s, model)
+	var m = MachineApi.Create(s, model)
 	m.spawn(Vector2(78., 21.))
 	m.v.z = 23.
 	m.parked = false
@@ -103,7 +102,7 @@ func check_variation():
 		Vector2(-147., 191.) * (16384. / (191.*219. + 151.*147.))
 	]
 	for seed_value in [0, 644, 527901]:
-		var sand := Sand.new(seed_value)
+		var sand = SandApi.Create(seed_value)
 		var worst := 0.
 		for delta: Vector2 in shifts:
 			var xx := 0.
@@ -112,8 +111,8 @@ func check_variation():
 			for j in 1500:
 				var x := 372.12 + 5.48 * (j % 43)
 				var z := -918.77 + 6.31 * floori(j / 43.)
-				var a := sand.wind_bed(x, z)
-				var b := sand.wind_bed(x + delta.x, z + delta.y)
+				var a = sand.wind_bed(x, z)
+				var b = sand.wind_bed(x + delta.x, z + delta.y)
 				xx += a*a
 				yy += b*b
 				xy += a*b

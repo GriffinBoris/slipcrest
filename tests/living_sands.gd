@@ -1,11 +1,19 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RoomCampApi = load("res://src/network/RoomCamp.cs")
+static var RoomRiderApi = load("res://src/network/RoomRider.cs")
+static var RoomSandApi = load("res://src/simulation/multiplayer/RoomSand.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+static var TrailStoreApi = load("res://src/storage/TrailStore.cs")
+
 const Game = preload("res://src/main.tscn")
-const Room = preload("res://src/network/room_ride.gd")
-const Rally = preload("res://src/gameplay/rally.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const SkyWorld = preload("res://src/rendering/terrain/desert.gd")
+const Room = preload("res://src/network/RoomRide.cs")
+const Rally = preload("res://src/gameplay/Rally.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const SkyWorld = preload("res://src/rendering/terrain/DesertSky.cs")
 const DT := 1./120.
 const FILE := "res://build/living-sands-test.cfg"
 var checks := 0
@@ -23,12 +31,7 @@ func expect(ok: bool, description: String):
 		failures += 1
 
 
-class Flat extends Sand:
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0.,.93)
+const Flat = preload("res://tests/fixtures/LivingSandsFlat.cs")
 
 
 func banks():
@@ -36,7 +39,7 @@ func banks():
 	for y in range(-6,7):
 		for x in range(-4,8):
 			s.add(Vector2i(x,y),.21 if x < 0 else -.12,0.,false)
-	s.peel_bank(Vector2(6.*Sand.PITCH,0.),Vector2.RIGHT,7.*Sand.PITCH,1.)
+	s.peel_bank(Vector2(6.*spec.SandPitch,0.),Vector2.RIGHT,7.*spec.SandPitch,1.)
 	expect(s.slides.size()==1 and s.slides[0].last>s.clock,"unsupported bank waits before failure")
 	var before := volume(s)
 	for i in 8:
@@ -55,19 +58,19 @@ func volume(s) -> float:
 	for key in s.tiles:
 		for h in s.tiles[key].get_data().to_float32_array():
 			total += h
-	return total * Sand.PITCH * Sand.PITCH
+	return total * spec.SandPitch * spec.SandPitch
 
 
 func weather():
-	var s := Sand.new(3)
+	var s = SandApi.Create(3)
 	var d := SkyWorld.new()
 	root.add_child(d)
-	var m := Machine.new(s)
+	var m = MachineApi.Create(s)
 	for t in [0.,64.,79.,132.,800.]:
 		s.clock = t
 		d.conditions(5,.1,[m])
 		s.sample_air()
-		var v := (s.airflow(t+.05).x-s.airflow(t-.05).x)*10.
+		var v = (s.airflow(t+.05).x-s.airflow(t-.05).x)*10.
 		expect(absf(v-s.wind_frame.z)<.027,"continuous integrated wind")
 		if t == 79. or t == 800.:
 			expect(s.air.length()>11. and d.front.y>.95 and d.lamp_needed,"gust front, fog and lamps")
@@ -83,7 +86,7 @@ func garage():
 	var g = Game.instantiate()
 	g.demo = true
 	root.add_child(g)
-	g.mode = g.Mode.SHOP
+	g.mode = spec.RideGameModeShop
 	g.selection[0] = 4
 	g.customize("Motor",1)
 	g.customize("Build slot",1)
@@ -91,11 +94,11 @@ func garage():
 	g.customize("Tires",1)
 	g.customize("Performance lab",1)
 	expect(g.pit.lab and "Rebound" in g.rows(),"lab via workshop")
-	for item in g.pit.LABELS:
+	for item in spec.WorkshopLabels:
 		g.customize(item,1)
 	var m = g.riders[0]
 	expect(m.wear and m.paddle<1. and m.coupling>0. and m.livery==1,"setup reaches chassis")
-	expect(m.dyno(6800.).x > Machine.new(g.sand,4).dyno(6800.).x,"dyno reflects installed turbo")
+	expect(m.dyno(6800.).x > MachineApi.Create(g.sand,4).dyno(6800.).x,"dyno reflects installed turbo")
 	g.close_shop()
 	g.customize("Build slot",-1)
 	expect(g.value("Motor")=="Torque" and not g.riders[0].wear,"first build kept its motor")
@@ -123,7 +126,7 @@ func garage():
 	g.pit.load_book(g.config)
 	expect(g.pit.book[0].places.size()==10 and g.pit.book[1].places.is_empty(),"separate journals")
 	g.garage()
-	g.mode = g.Mode.SHOP
+	g.mode = spec.RideGameModeShop
 	g.customize("Livery",-1)
 	g.customize("Livery",-1)
 	expect(g.value("Livery")=="Ember","landmark unlock")
@@ -131,7 +134,7 @@ func garage():
 	DirAccess.remove_absolute(FILE)
 	var s := Flat.new()
 	for k in 6:
-		var rider := Machine.new(s,k,[1,4,3,1,1])
+		var rider = MachineApi.Create(s,k,[1,4,3,1,1])
 		rider.equip([2,1,2,2,2,2,1,3])
 		rider.spawn(Vector2.ZERO)
 		for i in 120:
@@ -187,7 +190,7 @@ func group():
 	expect(ra.marking,"set a starting line")
 	a.riders[0].spawn(Vector2(0.,99.))
 	a.press(-2,"gate")
-	expect(ra.phase==Rally.OPEN and ra.held(),"controller finish opens round")
+	expect(ra.phase==spec.RallyOpen and ra.held(),"controller finish opens round")
 	send(a,b)
 	send(a,c)
 	expect(absf(b.sand.sky_offset-62.)<.1,"late join synchronizes sky")
@@ -197,27 +200,27 @@ func group():
 	confirm(a,"Start challenge")
 	send(a,b)
 	send(a,c)
-	expect(rb.phase==Rally.COUNT and not c.session.rally.playing and c.riders[0].p==other,"spectator undisturbed")
+	expect(rb.phase==spec.RallyCount and not c.session.rally.playing and c.riders[0].p==other,"spectator undisturbed")
 	for tick in 490:
 		ra.step(a,DT)
 		rb.step(b,DT)
 		if tick%40==0:
 			send(a,b)
 			send(b,a)
-	expect(ra.phase==Rally.LIVE and rb.phase==Rally.LIVE and not rb.held(),"synchronized start")
+	expect(ra.phase==spec.RallyLive and rb.phase==spec.RallyLive and not rb.held(),"synchronized start")
 	b.riders[0].p.z = 104.
 	rb.step(b,DT)
 	send(b,a)
 	a.riders[0].p.z = 104.
 	ra.step(a,.22)
 	send(a,b)
-	expect(ra.phase==Rally.RESULTS and rb.phase==Rally.RESULTS and ra.standings()[0]==2,"first gate crossing wins")
+	expect(ra.phase==spec.RallyResults and rb.phase==spec.RallyResults and ra.standings()[0]==2,"first gate crossing wins")
 	ra.step(a,DT)
 	ra.step(a,DT)
 	expect(a.pit.book[0].rounds==1,"log once")
 	confirm(a,"Rematch")
 	send(a,b)
-	expect(rb.phase==Rally.OPEN and not rb.playing,"rematch is opt-in")
+	expect(rb.phase==spec.RallyOpen and not rb.playing,"rematch is opt-in")
 	confirm(b,"Join challenge")
 	b.session.discontinuity(b)
 	expect(not rb.playing,"teleport withdraws")
@@ -231,9 +234,9 @@ func group():
 	rb.step(b,DT)
 	expect(not rb.owner and b.session.playing,"organizer disconnect resumes free ride")
 	ra.clear()
-	ra.kind = Rally.JUMP
+	ra.kind = spec.RallyJump
 	confirm(a,"Challenge")
-	ra.phase = Rally.LIVE
+	ra.phase = spec.RallyLive
 	a.riders[0].grounded = false
 	ra.step(a,.4)
 	a.riders[0].p.z += 23.
@@ -241,28 +244,28 @@ func group():
 	ra.step(a,DT)
 	expect(is_equal_approx(ra.score,23.),"clean landing")
 	ra.clear()
-	ra.kind = Rally.CROWN
+	ra.kind = spec.RallyCrown
 	confirm(a,"Challenge")
-	ra.phase = Rally.LIVE
+	ra.phase = spec.RallyLive
 	ra.step(a,.25)
 	expect(ra.score==.25,"king scores inside ring")
 	ra.clear()
-	ra.kind = Rally.DRAG
+	ra.kind = spec.RallyDrag
 	confirm(a,"Challenge")
 	a.riders[0].spawn(Vector2(0.,201.))
 	confirm(a,"Set finish")
-	ra.phase = Rally.LIVE
+	ra.phase = spec.RallyLive
 	a.riders[0].p.z = 209.
 	a.riders[0].v.z = 24.
 	ra.step(a,.24)
 	expect(ra.score>0. and roundi(ra.run.TrapMph)==54,"speed trap uses actual finish velocity")
 	ra.clear()
-	ra.kind = Rally.RESCUE
+	ra.kind = spec.RallyRescue
 	confirm(a,"Challenge")
 	a.riders[0].spawn(Vector2(0.,300.))
 	confirm(a,"Set finish")
 	confirm(a,"Start challenge")
-	expect(ra.phase==Rally.OPEN,"rescue needs partner")
+	expect(ra.phase==spec.RallyOpen,"rescue needs partner")
 	ra.clear()
 	camp(a,c)
 	for g in [a,b,c]:
@@ -279,13 +282,13 @@ func camp(a,c):
 			a.sand.add(Vector2i(x,y),-.43)
 	expect(saved.save(a),"private checkpoint")
 	expect(not c.session.camp.save(c),"guest cannot replace host checkpoint")
-	var world: PackedByteArray = Room.Camp.read_world(a)
+	var world: PackedByteArray = RoomCampApi.read_world(a)
 	expect(world==a.session.room.world,"checkpoint stores world ID")
-	saved.profile = Room.Camp.location(a)
+	saved.profile = RoomCampApi.location(a)
 	saved.reopen = true
-	var fresh := Room.Ground.new()
+	var fresh = RoomSandApi.new()
 	expect(saved.restore(fresh) and absf(fresh.pixel(point.x,point.y)+.43)<.001,"restore full host surface")
-	var peer := Room.Rider.new()
+	var peer = RoomRiderApi.new()
 	peer.model = c.riders[0]
 	a.session.peers[3] = peer
 	send(a,c)
@@ -295,7 +298,7 @@ func camp(a,c):
 	saved.delivered.clear()
 	send(a,c)
 	expect(c.sand.pixel(30,30)==h,"never overwrite current tracks")
-	var store = a.Trails.new(saved.profile)
+	var store = TrailStoreApi.Create(saved.profile)
 	DirAccess.remove_absolute(store.path_for(0))
 	DirAccess.remove_absolute(store.directory)
 	DirAccess.remove_absolute(saved.profile)

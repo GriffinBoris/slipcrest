@@ -1,5 +1,7 @@
 extends Node2D
 
+static var hud_labels = preload("res://src/ui/HudLabels.cs").new()
+
 var body := FontVariation.new()
 const DISPLAY = preload("res://assets/fonts/BarlowCondensed-BlackItalic.ttf")
 const PAPER = Color("f7f4ec")
@@ -100,7 +102,7 @@ func cockpit(m, size: Vector2, hue: Color):
 		var issue: String=m.fault()
 		var status: String=issue if issue else "%d°F     /     %d%% HEALTH" % [roundi(m.temperature*1.8+32.),roundi((1.-m.damage)*100.)]
 		txt(Vector2(x+249.,y-9.),status,20,YELLOW if issue else PAPER,DISPLAY,2,3)
-	elif m.kind==m.UTV or m.induction:
+	elif m.kind==hud_labels.MachineUtv or m.induction:
 		box(x+113.,y-18.,139.,9.,Color("ffffff54"))
 		box(x+113.,y-18.,139.*clampf(m.boost,0.,1.),9.,CYAN)
 		txt(Vector2(x+101.,y-8.),"BOOST",16,CYAN,DISPLAY,2,3)
@@ -145,7 +147,7 @@ func speedometer(m, size: Vector2, hue := ORANGE):
 			tyres += "%02d  " % roundi(100.*(1.-maxf(w.bend,w.tread_loss)))
 		var issue: String = m.fault()
 		txt(Vector2(width-36,h-183),issue if issue else "TIRES   "+tyres,19,YELLOW if issue else DIM,DISPLAY,2,3)
-	if m.kind == m.UTV or m.induction == 1:
+	if m.kind == hud_labels.MachineUtv or m.induction == 1:
 		var turbo := clampf(m.boost, 0., 1.)
 		txt(Vector2(width - 181, h - 119), "BOOST", 16, CYAN, DISPLAY, 0, 3)
 		box(width - 127, h - 130, 92, 9, Color("ffffff54"))

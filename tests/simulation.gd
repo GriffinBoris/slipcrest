@@ -1,7 +1,10 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Boundaries where the fixed-step simulation exchanges data with Godot.
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Timeline = preload("res://src/simulation/multiplayer/InputTimeline.cs")
 const Riders = preload("res://src/simulation/multiplayer/RiderWorld.cs")
 const DT := 1. / 120.
@@ -45,7 +48,7 @@ func contacts():
 	expect(original.size() == s.pending_slopes, "save includes every outstanding slope")
 	s.reseed(10)
 	expect(not s.pending_slopes and s.soil.Samples == 0, "no work carried across seeds")
-	var a := s.folds
+	var a = s.folds
 	s.reseed(10)
 	expect(a == s.folds, "parallel terrain generation reproduces the seed")
 
@@ -70,24 +73,24 @@ func tile_ownership():
 	s.dirty.clear()
 	s.add(cell, -.01, .0, false)
 	expect(absf(s.pixel(cell.x, cell.y) - .20) < .00001, "correction replaces cached height")
-	expect(absf(s.packed(cell.x * s.PITCH, cell.y * s.PITCH) - .72) < .005, "correction preserves density")
-	expect(s.dirty[key] == Sand.EDGE_X, "only the edited seam is scheduled")
+	expect(absf(s.packed(cell.x * spec.SandPitch, cell.y * spec.SandPitch) - .72) < .005, "correction preserves density")
+	expect(s.dirty[key] == spec.SandEdgeX, "only the edited seam is scheduled")
 
 
 func working_set():
 	var s := Sand.new()
 	# A sequence of repeated rail slides spans about 140 modified patches.
 	for i in 150:
-		s.add(Vector2i(i * Sand.TILE, 0), -.125, .75, false)
+		s.add(Vector2i(i * spec.SandTile, 0), -.125, .75, false)
 	var loaded: int = s.soil.PageLoads
 	for i in 500:
-		s.pixel(i * Sand.TILE, -Sand.TILE)
+		s.pixel(i * spec.SandTile, -spec.SandTile)
 	for i in 150:
-		s.pixel(i * Sand.TILE, 0)
+		s.pixel(i * spec.SandTile, 0)
 	expect(s.soil.PageLoads == loaded, "unmodified terrain leaves the working set intact")
 	var original := s.encoded_patch(Vector2i.ZERO)
 	for i in range(150, 220):
-		s.add(Vector2i(i * Sand.TILE, 0), .016, 0., false)
+		s.add(Vector2i(i * spec.SandTile, 0), .016, 0., false)
 	loaded = s.soil.PageLoads
 	expect(is_equal_approx(s.pixel(0, 0), -.125) and s.soil.PageLoads == loaded + 1, "bounded cache reloads an evicted patch")
 	expect(s.encoded_patch(Vector2i.ZERO) == original, "cache turnover preserves every soil channel")
@@ -96,8 +99,8 @@ func working_set():
 func interrupted_landing():
 	# A crash can abort a step after the wheels bottom out but before
 	# integration. Its suspension impulses must not kick a fresh spawn.
-	var crashed := Machine.new(Sand.new(), Machine.RAIL)
-	var fresh := Machine.new(Sand.new(), Machine.RAIL)
+	var crashed = MachineApi.Create(Sand.new(), spec.MachineRail)
+	var fresh = MachineApi.Create(Sand.new(), spec.MachineRail)
 	crashed.physics.BumpStop(Vector3.ZERO, Vector3.UP, .1)
 	for m in [crashed, fresh]:
 		m.spawn(Vector2.ZERO)

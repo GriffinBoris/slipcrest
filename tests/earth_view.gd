@@ -1,5 +1,6 @@
 extends SceneTree
-const Job = preload("res://src/delivery/copper_run.gd")
+
+static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 # Use identical locations, 120 Hz input and live renderers for both passes.
 const DT:=1./120.
 func _initialize():
@@ -9,10 +10,10 @@ func run():
 	var g=preload("res://src/main.tscn").instantiate()
 	g.demo=true
 	root.add_child(g)
-	var seq=preload("res://src/delivery/dispatch_tour.gd").new()
-	var job=Job.create()
-	Job.attach(job, g)
-	var works=preload('res://src/delivery/works.gd').new()
+	var seq=preload("res://src/delivery/DispatchTour.cs").new()
+	var job=CopperRunApi.create()
+	CopperRunApi.attach(job, g)
+	var works=preload('res://src/delivery/Works.cs').new()
 	g.desert.add_child(works)
 	works.start(g,job)
 	seq.setup(g,job,works)
@@ -38,7 +39,7 @@ func run():
 			var pull:=1. if (n>=9 and n<116) or n>=390 else 0.
 			var brake:=1. if (n>=9 and n<54) else 0.
 			g.advance(DT,[[pull,brake,0.,0.,0.,false]])
-			Job.tick(job, g, DT)
+			CopperRunApi.tick(job, g, DT)
 			max_mass=maxf(max_mass,g.sand.tossed)
 		g.update_scene(1./30.)
 		works.render_live(g,1./30.)

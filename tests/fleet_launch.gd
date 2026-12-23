@@ -1,5 +1,7 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
 # Six identical roll-outs in Launch Valley. Production physics at 120 Hz,
 # player camera after two closer angles to inspect suspension and tire shear.
 const DT := 1. / 120.
@@ -49,7 +51,7 @@ func run():
 				cam.look_at(target)
 				cam.fov = 36.
 			await RenderingServer.frame_post_draw
-		print(game.RIDES[kind], " distance ", m.total, " m, crashes ", m.crash_count)
+		print(spec.RideGameRides[kind], " distance ", m.total, " m, crashes ", m.crash_count)
 		ok = ok and m.total > 8. and m.crash_count == 0
 		for engine in game.motors:
 			engine.stop()

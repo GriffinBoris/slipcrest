@@ -1,7 +1,10 @@
 extends SceneTree
-const Machine := preload("res://src/simulation/vehicles/machine.gd")
-const Tow := preload("res://src/simulation/vehicles/tow.gd")
-const Sand := preload("res://src/simulation/terrain/sand.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+const Machine := preload("res://src/simulation/vehicles/Machine.cs")
+const Tow := preload("res://src/simulation/vehicles/Tow.cs")
+const Sand := preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -20,7 +23,7 @@ func check(ok: bool, label: String):
 
 func run():
 	attachment()
-	for kind in [Machine.MX, Machine.UTILITY, Machine.RAIL, Machine.TWIN]:
+	for kind in [spec.MachineMx, spec.MachineUtility, spec.MachineRail, spec.MachineTwin]:
 		recover_with_rail(kind)
 	print("Towing: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
@@ -28,8 +31,8 @@ func run():
 
 func attachment():
 	var sand := Sand.new()
-	var a := Machine.new(sand, Machine.RAIL)
-	var b := Machine.new(sand, Machine.UTILITY)
+	var a = MachineApi.Create(sand, spec.MachineRail)
+	var b = MachineApi.Create(sand, spec.MachineUtility)
 	var pair := [a, b]
 	var line := Tow.new()
 	root.add_child(line)
@@ -54,7 +57,7 @@ func attachment():
 	for i in 2:
 		var intended: Vector3 = pair[i].p + pair[i].basis * line.pins[i]
 		check(line.eyes[i].global_position.distance_to(intended) < .001, "eye stays on chassis")
-	var start := a.p
+	var start = a.p
 	line.step(pair, DT)
 	check(a.p == start and a.v == Vector3.ZERO and b.v == Vector3.ZERO, "no kick from slack")
 	line.toggle(pair, 0)
@@ -65,14 +68,15 @@ func attachment():
 	line.toggle(pair, 0)
 	a.p.z += .66
 	a.v.z = 1.
-	var before := a.v * a.mass + b.v * b.mass
+	var before = a.v * a.mass + b.v * b.mass
 	start = a.p
-	var end := b.p
+	var end = b.p
 	line.step(pair, DT)
 	check(a.p == start and b.p == end, "line applies impulses without moving either body")
 	check(a.tow_load > 0. and b.tow_load > 0. and b.v.z > 0., "both drawbars loaded")
+	check(absf(b.v.length() * b.mass - line.pull * DT) < .001, "one tow impulse per fixed step")
 	check(a.spin.length() > .0001, "off-center drawbar creates a reaction torque")
-	var after := a.v * a.mass + b.v * b.mass
+	var after = a.v * a.mass + b.v * b.mass
 	check(after.distance_to(before) < .001, "equal and opposite momentum")
 	check(line.tension > 0. and line.tension <= 1., "normalized load")
 	a.v.z = -15.
@@ -94,12 +98,12 @@ func attachment():
 
 func recover_with_rail(kind: int):
 	var sand := Sand.new()
-	var a := Machine.new(sand, Machine.RAIL)
-	var b := Machine.new(sand, kind)
+	var a = MachineApi.Create(sand, spec.MachineRail)
+	var b = MachineApi.Create(sand, kind)
 	a.spawn(Vector2(0., 6.5))
 	b.spawn(Vector2.ZERO)
 	b.bury_for_rescue()
-	var origin := b.p
+	var origin = b.p
 	var pair := [a, b]
 	var line := Tow.new()
 	root.add_child(line)
@@ -109,7 +113,7 @@ func recover_with_rail(kind: int):
 		sand.settle(DT)
 	check(b.bogged and absf(b.p.z - origin.z) < .1, "immobilized at rest")
 	line.toggle(pair, kind % 2)
-	var stable := line.attached
+	var stable = line.attached
 	var peak := 0.
 	var highest := 0.
 	var freed := -1
@@ -127,7 +131,7 @@ func recover_with_rail(kind: int):
 		if tick % 40 == 0:
 			line.sync(pair)
 	check(stable and a.crash_count + b.crash_count == 0, "stable under load")
-	check(highest >= .52 and peak <= Tow.MAX_FORCE, "enough load to extract but force limited")
+	check(highest >= .52 and peak <= spec.TowMaxForce, "enough load to extract but force limited")
 	check(freed > 0 and not b.bogged and b.p.z > origin.z + 2., "real tow out of the pit")
 	line.release()
 	check(a.tow_load == 0. and b.tow_load == 0., "manual release clears assistance")

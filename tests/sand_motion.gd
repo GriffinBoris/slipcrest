@@ -1,19 +1,14 @@
 extends SceneTree
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
 
 
-class Face:
-	extends Sand
-	var grade := .59
-
-	func base(_x: float, z: float) -> float:
-		return -grade * z
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .94)
+const Face = preload("res://tests/fixtures/SandMotionFace.cs")
 
 
 func expect(ok: bool, message: String):
@@ -38,14 +33,14 @@ func run():
 
 
 func drifts():
-	var s := Sand.new(241)
+	var s = SandApi.Create(241)
 	var deepest := 0.
 	var firmest := 1.
 	var slope := 0.
 	for i in 1440:
 		var x := 205. + i * .38
 		var z := -851. + i * .53
-		var zone := s.drift(x, z)
+		var zone = s.drift(x, z)
 		if zone > .87:
 			deepest = maxf(deepest, s.looseness(x, z))
 		if zone < -.87:
@@ -54,8 +49,8 @@ func drifts():
 	expect(deepest > .92 and firmest < .19, "loose ribbons alternate with firm crust")
 	expect(slope < .105, "softness is coherent across a tire")
 	expect(s.drift(6., 188.) == 0., "training line remains stable")
-	expect(is_equal_approx(s.drift(-481., 721.), s.drift(-481. + Sand.PERIOD, 721.)), "seam")
-	var initial := s.drift(-551., 920.)
+	expect(is_equal_approx(s.drift(-481., 721.), s.drift(-481. + spec.SandPeriod, 721.)), "seam")
+	var initial = s.drift(-551., 920.)
 	s.reseed(103)
 	expect(absf(s.drift(-551., 920.) - initial) > .02, "seed changes footing")
 
@@ -68,11 +63,11 @@ func cut(s: Sand, x: float, z: float, loose: float):
 
 
 func volume(s: Sand) -> float:
-	var total := s.tossed
+	var total = s.tossed
 	for tile in s.tiles.values():
 		for depth in tile.get_data().to_float32_array():
 			total += depth
-	return total * Sand.PITCH * Sand.PITCH
+	return total * spec.SandPitch * spec.SandPitch
 
 
 func cascade():
@@ -130,7 +125,7 @@ func weather():
 	for tick in 120 * 72:
 		s.settle(DT)
 	var mid := relief(s)
-	var shift := s.blown
+	var shift = s.blown
 	for tick in 120:
 		s.settle(0.)
 	expect(mid == relief(s) and s.blown == shift, "paused wind does not edit ground")
@@ -155,7 +150,10 @@ func nearby():
 	s.get_tile(first)
 	s.get_tile(second)
 	s.resume_wind()
-	var observers := [{"p": Vector3(2., 0., 2.)}, {"p": Vector3(106., 0., 76.)}]
+	var factory = load("res://src/simulation/vehicles/Machine.cs")
+	var observers := [factory.Create(s), factory.Create(s)]
+	observers[0].p = Vector3(2., 0., 2.)
+	observers[1].p = Vector3(106., 0., 76.)
 	for tick in 120 * 19:
 		s.settle(DT)
 		s.wind_near(observers)
@@ -169,16 +167,18 @@ func nearby():
 
 func dust():
 	var s := Face.new()
-	var view := preload("res://src/rendering/effects/slough.gd").new()
+	var view := preload("res://src/rendering/effects/SandPlumes.cs").new()
 	root.add_child(view)
-	var watchers := [{"p": Vector3(2., 0., 2.)}]
+	var observer = load("res://src/simulation/vehicles/Machine.cs").Create(s)
+	observer.p = Vector3(2., 0., 2.)
+	var watchers := [observer]
 	cut(s, 2.5, 2.5, .98)
 	for tick in 60:
 		s.settle(DT)
 		if tick % 4 == 3:
 			view.sync(s, watchers, 4. * DT)
-	var active := view.pulses.size()
-	expect(active > 0 and active <= view.CAP, "dust comes from the active front")
+	var active = view.pulses.size()
+	expect(active > 0 and active <= spec.SandPlumesCap, "dust comes from the active front")
 	var quantity := volume(s)
 	view.sync(s, watchers, DT)
 	expect(view.pulses.size() == active, "repeated view does not emit twice")
@@ -187,6 +187,7 @@ func dust():
 	expect(view.pulses.is_empty() and view.grit.visible_instance_count == 0, "clear old effects")
 	for tick in 120:
 		s.settle(DT)
-		view.sync(s, [{"p": Vector3(0., 0., 80.)}], DT)
+		observer.p = Vector3(0., 0., 80.)
+		view.sync(s, watchers, DT)
 	expect(view.pulses.is_empty(), "distant slope does not emit")
 	view.free()

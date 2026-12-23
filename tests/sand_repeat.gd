@@ -1,9 +1,10 @@
 extends SceneTree
 
+static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
+
 # Sample the production height functions at scattered world coordinates.
 # At each of the original tile periods a repeated bed would score +1.
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Job = preload("res://src/delivery/copper_run.gd")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const SIZE := Vector2i(160,128)
 var failures:=0
 
@@ -36,7 +37,7 @@ func bed_profile(world:Sand,points:PackedVector2Array,shift:Vector2)->PackedFloa
 
 func physical():
 	var world:=Sand.new()
-	world.haul=Job.create()
+	world.haul=CopperRunApi.create()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=987118
 	var points:=PackedVector2Array()

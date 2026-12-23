@@ -1,7 +1,9 @@
 extends SceneTree
-const Lobby = preload("res://src/ui/friend_lobby.gd")
-const Link = preload("res://src/network/friend_link.gd")
-const Controls = preload("res://src/input/controls.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var FriendLinkApi = load("res://src/network/FriendLink.cs")
+const Lobby = preload("res://src/ui/FriendLobby.cs")
+const Controls = preload("res://src/input/RideControls.cs")
 const SAMPLE := "0167772161000010" # 10.0.0.1 and a PIN with leading zeros.
 var checks := 0
 var failures := 0
@@ -91,7 +93,7 @@ func keyboard():
 	expect(l.press("ok") == "" and l.code == "" and l.message != "", "no silent padding")
 	l.digit(0)
 	expect(l.message == "" and l.press("ok") == "join", "submit the complete code")
-	expect(l.code == SAMPLE and Link.unpack(l.code) == "10.0.0.1", "keep leading zeros")
+	expect(l.code == SAMPLE and FriendLinkApi.unpack(l.code) == "10.0.0.1", "keep leading zeros")
 	l.state = "entry"
 	l.message = "Check all four groups of digits."
 	l.press("left")
@@ -171,7 +173,7 @@ func layout(size: Vector2):
 
 func online():
 	var l := Lobby.new()
-	l.addresses = [Lobby.INTERNET, "192.168.1.1"]
+	l.addresses = [spec.FriendLobbyInternet, "192.168.1.1"]
 	expect(l.online() and l.press("ok") == "host", "default internet")
 	l.press("down")
 	l.press("right")

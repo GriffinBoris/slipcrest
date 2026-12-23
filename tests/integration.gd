@@ -1,6 +1,8 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 const Game = preload("res://src/main.tscn")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
 const DT := 1. / 120.
 const SAVE := "res://build/test-workshop.cfg"
 var checks := 0
@@ -45,7 +47,7 @@ func test_garage():
 	var original: float = g.sand.height(peak.x, peak.y)
 	g.sand.add(Vector2i(2, 4), .244)
 	change(g, "Dune seed")
-	expect(g.wild != ridge and g.site == g.Drops.WILD, "changing seed selects a new starting ridge")
+	expect(g.wild != ridge and g.site == spec.DropsWild, "changing seed selects a new starting ridge")
 	expect(g.world_seed == 2 and g.sand.world_seed == 2, "seed selector")
 	expect(g.sand.tiles.is_empty() and g.sand.pending_slopes == 0, "clean terrain on reseed")
 	expect(
@@ -58,7 +60,7 @@ func test_garage():
 		change(g, "Rider 1", "left")
 	change(g, "Rider 2")
 	change(g, "Workshop", "ok")
-	expect(g.mode == g.Mode.SHOP and g.selection == [3, 2], "shop at selected vehicles")
+	expect(g.mode == spec.RideGameModeShop and g.selection == [3, 2], "shop at selected vehicles")
 	for item in ["Tires", "Motor", "Power", "Suspension", "Pressure"]:
 		change(g, item)
 	var quad = g.riders[0]

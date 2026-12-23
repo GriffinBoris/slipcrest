@@ -1,8 +1,11 @@
 extends SceneTree
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Events = preload("res://src/gameplay/events.gd")
-const Parks = preload("res://src/simulation/terrain/parks.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RaceRunApi = load("res://src/gameplay/RaceRun.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Events = preload("res://src/gameplay/RideEvents.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -17,7 +20,7 @@ func expect(ok: bool, message: String):
 
 func _initialize():
 	var s := Sand.new()
-	for model in [Machine.MX, Machine.UTILITY, Machine.TWIN]:
+	for model in [spec.MachineMx, spec.MachineUtility, spec.MachineTwin]:
 		wheelie(s, model, false)
 		wheelie(s, model, true)
 	for assisted in [false, true]:
@@ -33,7 +36,7 @@ func _initialize():
 
 func wheelie(s: Sand, model: int, catch_it: bool):
 	s.reseed(0)
-	var m := Machine.new(s, model)
+	var m = MachineApi.Create(s, model)
 	m.spawn(Vector2.ZERO)
 	var peak := 0.
 	var supported := 0
@@ -68,18 +71,18 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 
 # Free fall isolates the controls from takeoff bank and drivetrain reaction.
 func isolate(s: Sand, assisted: bool, input: Vector3):
-	var m := Machine.new(s)
+	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	m.air_assist = assisted
 	m.basis = Basis.IDENTITY
 	m.p.y += 72.
-	var takeoff_x := m.p.x
+	var takeoff_x = m.p.x
 	m.v.z = 23.
 	var rotation := Vector3.ZERO
 	var cross_rate := 0.
 	for i in 283:
 		m.step(DT, 0., 0., input.y, input.x, input.z, false)
-		var local := m.basis.transposed() * m.spin
+		var local = m.basis.transposed() * m.spin
 		rotation += local * DT
 		cross_rate = maxf(cross_rate, local.cross(input).length())
 	var label := "assisted %s input %s " % [assisted, input]
@@ -92,17 +95,17 @@ func isolate(s: Sand, assisted: bool, input: Vector3):
 
 func wall_run(s: Sand, input: Vector3):
 	s.reseed(0)
-	var m := Machine.new(s)
-	m.spawn(Parks.SITES[0])
+	var m = MachineApi.Create(s)
+	m.spawn(spec.ParksSites[0])
 	var event := Events.new()
-	var run := Events.Run.new()
+	var run = RaceRunApi.new()
 	var onset := -1
 	var bank := 0.
 	var duration := 1.58 if input.x else 1.92
 	for i in 1450:
 		# Ignore suspension skips on the climb. Commit only once the
 		# bike clears the finish gate and stays airborne for 17 ticks.
-		if onset < 0 and m.p.z >= Parks.SITES[0].y + 108. and m.air >= .14:
+		if onset < 0 and m.p.z >= spec.ParksSites[0].y + 108. and m.air >= .14:
 			onset = i
 		var pressing := onset >= 0 and (i - onset) * DT < duration
 		var stick := input if pressing else Vector3.ZERO

@@ -330,6 +330,8 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
+The local 0.32.0 development build runs the game in C# and keeps three GDScript files for drawing the HUD. The public 0.31.1 release predates this migration.
+
 Start with the [source map and architecture](docs/ARCHITECTURE.md). Development requires **Godot 4.7 stable .NET**, **.NET SDK 10** and Python 3. The checkout includes prepared meshes, textures, audio and height data. Set `GODOT` to the editor executable if it lives outside the usual search paths.
 
 ```sh

@@ -1,9 +1,12 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var RideSandApi = load("res://src/simulation/multiplayer/RideSand.cs")
+
 const Game = preload("res://src/main.tscn")
-const Link = preload("res://src/network/friend_link.gd")
-const Relay = preload("res://src/network/relay_link.gd")
-const Update = preload("res://src/storage/updates.gd")
+const Link = preload("res://src/network/FriendLink.cs")
+const Relay = preload("res://src/network/RelayLink.cs")
+const Update = preload("res://src/storage/GameUpdates.cs")
 var checks := 0
 var failures := 0
 var dir := ""
@@ -58,7 +61,7 @@ func exit_only(problem: String):
 	u.poll(.5,true)
 	expect(u.locked() and u.opened and u.press("back")=="quit" and u.opened,"exit instead of skip during "+problem)
 	button(JOY_BUTTON_START)
-	expect(g.mode==g.Mode.GARAGE and u.opened and not g.closing,"pause does not bypass "+problem)
+	expect(g.mode==spec.RideGameModeGarage and u.opened and not g.closing,"pause does not bypass "+problem)
 
 
 func standalone():
@@ -97,12 +100,12 @@ func run():
 	expect("Updates" in g.rows() and u.current == Link.new().release and u.current != "", "managed version")
 	button(JOY_BUTTON_A)
 	keyboard(KEY_ENTER)
-	expect(g.mode==g.Mode.GARAGE and u.opened and not g.closing,"no start before first check")
+	expect(g.mode==spec.RideGameModeGarage and u.opened and not g.closing,"no start before first check")
 	state("checking")
 	exit_only("checking")
 	button(JOY_BUTTON_DPAD_DOWN)
 	keyboard(KEY_ENTER)
-	expect(g.cursor==0 and g.mode==g.Mode.GARAGE,"cannot race the check")
+	expect(g.cursor==0 and g.mode==spec.RideGameModeGarage,"cannot race the check")
 	state("available")
 	expect(u.opened and u.latest=="1.2.3" and u.notes.size()==1,"required release notes")
 	button(JOY_BUTTON_A)
@@ -160,7 +163,7 @@ func run():
 	expect(u.opened,"manual check screen")
 	keyboard(KEY_ESCAPE)
 	expect(not u.opened and not g.closing,"escape returns when current")
-	u.checked_at = Time.get_ticks_msec()-u.RECHECK_MS
+	u.checked_at = Time.get_ticks_msec()-spec.GameUpdatesRecheckMs
 	u.poll(.5,true)
 	expect(command()=="check" and u.locked(),"stale garage rechecks")
 	state("offline")
@@ -170,14 +173,14 @@ func run():
 	g.cursor = g.rows().find("Ride with friend")
 	button(JOY_BUTTON_A)
 	button(JOY_BUTTON_A)
-	expect(g.mode==g.Mode.GARAGE and u.locked() and command()=="check","no internet ride without successful check")
+	expect(g.mode==spec.RideGameModeGarage and u.locked() and command()=="check","no internet ride without successful check")
 	state("offline")
 	u.poll(.5,true)
 	button(JOY_BUTTON_B)
 	g.cursor = 0
 	button(JOY_BUTTON_A)
 	button(JOY_BUTTON_A)
-	expect(g.mode==g.Mode.RIDE,"offline ride works")
+	expect(g.mode==spec.RideGameModeRide,"offline ride works")
 	g.garage()
 	state("current")
 	u.poll(.5,true)
@@ -186,7 +189,7 @@ func run():
 	standalone()
 	var link := Relay.new()
 	link.phase = "riding"
-	var header := PackedByteArray([83, 67, Link.VERSION, Link.BUILD])
+	var header := PackedByteArray([83, 67, spec.FriendLinkVersion, spec.FriendLinkBuild])
 	link._binary(header + "go here!".to_ascii_buffer())
 	expect(link.peer_release.is_empty(), "only version numbers are accepted")
 	link._binary(header + "1.2.3".to_ascii_buffer())
@@ -198,7 +201,7 @@ func run():
 	g.session.next_send = Time.get_ticks_msec() + 1000
 	g.session.remote = g.riders[0]
 	var original = g.sand
-	g.sand = g.session.RideSand.new(0)
+	g.sand = RideSandApi.Create(0)
 	g.session.tick(g)
 	expect("1.2.3" in g.status and "Update both" in g.status, "visible mismatch warning")
 	g.sand = original

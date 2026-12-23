@@ -1,9 +1,14 @@
 extends SceneTree
-const Atlas = preload("res://src/world/desert_map.gd")
-const Life = preload("res://src/world/living_desert.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Drops = preload("res://src/gameplay/drops.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var DropsApi = load("res://src/gameplay/Drops.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Atlas = preload("res://src/world/DesertMap.cs")
+const Life = preload("res://src/world/LivingDesert.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Drops = preload("res://src/gameplay/Drops.cs")
 const KEY := Vector2i(0,-1000000)
 var checks := 0
 var failures := 0
@@ -28,7 +33,7 @@ func streaming(sand, wild):
 	var negative := Vector2(-1928.,-3989.)
 	a.refresh(sand,[Vector2.ZERO,negative])
 	b.refresh(sand,[negative,Vector2.ZERO])
-	var equal := a.active.size() == b.active.size()
+	var equal = a.active.size() == b.active.size()
 	for key in a.active:
 		var left = a.active[key]
 		var right = b.active.get(key)
@@ -58,8 +63,8 @@ func streaming(sand, wild):
 		a.refresh(sand,[a.anchors[i]])
 		var site = a.active[Vector2i(i,-1000000)]
 		expect(site.wildlife and site.landmarks.size()>0,"landmarks for drop %d"%i)
-	var other := Sand.new(711)
-	a.reset(other,Drops.scout(other))
+	var other = SandApi.Create(711)
+	a.reset(other,DropsApi.scout(other))
 	a.refresh(other,[Vector2.ZERO])
 	expect(a.active[KEY].landmarks!=props,"new seed changes placement")
 
@@ -71,7 +76,7 @@ func rocks(sand, wild):
 	var arch: Transform3D = atlas.active[KEY].landmarks[0][1]
 	var frame := arch.basis.orthonormalized()
 	for i in 6:
-		var m := Machine.new(sand,i)
+		var m = MachineApi.Create(sand,i)
 		m.basis = frame
 		var clear := true
 		for k in range(-15,16):
@@ -95,18 +100,18 @@ func animation(sand, wild):
 	root.add_child(view)
 	for kind in ["tree","palm","bush"]:
 		var mesh: Mesh = view.meshes[kind].mesh
-		expect(mesh==preload("res://src/world/desert_plants.gd").plant(kind),"shared "+kind+" geometry")
+		expect(mesh==preload("res://src/world/DesertPlants.cs").plant(kind),"shared "+kind+" geometry")
 		expect(mesh.get_surface_count()==2,"independent bark and leaf passes for "+kind)
-	var m := Machine.new(sand,0)
+	var m = MachineApi.Create(sand,0)
 	m.spawn(Vector2.ZERO)
 	var eyes := [Vector2.ZERO]
 	view.step(sand,wild,eyes,[m])
-	var original: Array = view.last_frame
+	var original: Dictionary = view.moving
 	var group = view.groups[KEY]
 	expect(group.alarm < 0. and view.moving.oryx.size()>=3,"quiet start")
 	expect(view.moving.shin.size()==4*view.moving.oryx.size(),"four articulated legs")
 	expect(view.moving.wing.size()==2*view.moving.bird.size(),"two animated wings")
-	var peer := Machine.new(sand,2)
+	var peer = MachineApi.Create(sand,2)
 	peer.spawn(group.home+Vector2(1.,2.))
 	peer.v = Vector3.BACK*12.
 	view.step(sand,wild,eyes,[m,peer])
@@ -121,25 +126,25 @@ func animation(sand, wild):
 			for pose in poses:
 				finite = finite and pose.is_finite() and absf(pose.basis.determinant())>.00001
 		if i==7:
-			expect(view.moving.oryx[0].origin.distance_to(original[0].oryx[0].origin)>10.,"herd runs")
-			expect(view.moving.bird[0].origin.y>original[0].bird[0].origin.y+2.,"flock takes flight")
-		tail = maxi(tail,view.last_frame[1].Count)
-	expect(finite and tail>0 and tail<=Life.PUFFS*Life.WHIRLS,"bounded, finite animation")
-	expect(view.moving.oryx[0].origin.distance_to(original[0].oryx[0].origin)<1.,"grazing resumes")
+			expect(view.moving.oryx[0].origin.distance_to(original.oryx[0].origin)>10.,"herd runs")
+			expect(view.moving.bird[0].origin.y>original.bird[0].origin.y+2.,"flock takes flight")
+		tail = maxi(tail,view.DustCount)
+	expect(finite and tail>0 and tail<=spec.LivingDesertPuffs*spec.LivingDesertWhirls,"bounded, finite animation")
+	expect(view.moving.oryx[0].origin.distance_to(original.oryx[0].origin)<1.,"grazing resumes")
 	expect(not sand.tiles and not sand.edits,"no new track data")
-	expect(view.nearby(original[0].oryx[0].origin)=="","no badge at drop")
+	expect(view.nearby(original.oryx[0].origin)=="","no badge at drop")
 	expect(view.nearby(view.chart.active[KEY].landmarks[0][1].origin)!="","discovery label")
 	sand.storm = true
 	view.step(sand,wild,eyes,[m])
 	expect(not (view.moving.has("balloon0") or view.moving.has("balloon1") or view.moving.has("balloon2")),"grounded in storms")
 	view.clear()
-	expect(view.groups.is_empty() and view.last_frame.is_empty() and not view.wings.playing,"clear")
+	expect(view.groups.is_empty() and view.moving.is_empty() and view.DustCount == 0 and not view.wings.playing,"clear")
 	view.free()
 
 
 func run():
-	var sand := Sand.new(0)
-	var wild := Drops.scout(sand)
+	var sand = SandApi.Create(0)
+	var wild = DropsApi.scout(sand)
 	streaming(sand,wild)
 	rocks(sand,wild)
 	animation(sand,wild)

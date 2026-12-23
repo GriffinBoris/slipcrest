@@ -1,12 +1,15 @@
 extends SceneTree
 
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
-const Slough = preload("res://src/rendering/effects/slough.gd")
-const Replay = preload("res://src/camera/replay.gd")
+const Slough = preload("res://src/rendering/effects/SandPlumes.cs")
+const Replay = preload("res://src/camera/RideReplay.cs")
 const DT := 1. / 120.
-const CELL := Sand.PITCH * Sand.PITCH
+static var CELL: float = spec.SandPitch * spec.SandPitch
 var checks := 0
 var failures := 0
 
@@ -46,7 +49,7 @@ func contact(s: Sand):
 		var travel := signf(speed) * 10.
 		var last := at - Vector3.BACK * travel * DT
 		var shear := speed - travel
-		var kick := s.imprint(
+		var kick = s.imprint(
 			at, last, .21, 1., absf(shear), DT, 0., .34, speed / .34, Vector2.DOWN, shear, 0., .92
 		)
 		lifted.append(s.tossed / s.shifted * CELL)
@@ -57,7 +60,7 @@ func contact(s: Sand):
 
 func burnout(s: Sand):
 	s.reseed(0)
-	var bike := Machine.new(s)
+	var bike = MachineApi.Create(s)
 	bike.spawn(Vector2.ZERO)
 	var plume := Spray.new()
 	root.add_child(plume)
@@ -117,7 +120,7 @@ func burnout(s: Sand):
 
 
 func volume(s: Sand) -> float:
-	var total := s.tossed
+	var total = s.tossed
 	for tile in s.tiles.values():
 		for h in tile.get_data().to_float32_array():
 			total += h
@@ -126,7 +129,7 @@ func volume(s: Sand) -> float:
 
 func launch(s: Sand, gas: float) -> Vector2:
 	s.reseed(0)
-	var bike := Machine.new(s)
+	var bike = MachineApi.Create(s)
 	bike.spawn(Vector2.ZERO)
 	var plume := Spray.new()
 	root.add_child(plume)
@@ -145,13 +148,13 @@ func launch(s: Sand, gas: float) -> Vector2:
 # then release it when it lands. A backward seek only swaps the draw samples.
 func stream(s: Sand):
 	s.reseed(0)
-	var bike := Machine.new(s)
+	var bike = MachineApi.Create(s)
 	bike.spawn(Vector2.ZERO)
 	var spray := Spray.new()
 	var bank := Slough.new()
 	root.add_child(spray)
 	root.add_child(bank)
-	var game := {"slough": bank, "plumes": [spray]}
+	var plumes := [spray]
 	var replay := Replay.new()
 	for i in 164:
 		bike.step(DT, 1., 1., 0., 0., 0., false)
@@ -161,10 +164,10 @@ func stream(s: Sand):
 			bank.sync(s, [bike, bike], 4. * DT)
 	var packets: int = bank.core_frame.Count
 	var live: int = spray.Active
-	var sand_before := s.tossed
+	var sand_before = s.tossed
 	expect(packets > 50 and packets <= s.in_flight.size(), "one shared stream of physical packets")
 	expect(live * spray.GrainsPerPacket > 20000, "high shear drives the dense grain spray")
-	var frame := replay.spray_snapshot(game)
+	var frame := replay.spray_snapshot(bank, plumes, null)
 	var first: Vector3 = bank.core_frame.Center(0)
 	var age: float = spray.PacketAge(0)
 	spray.Sync(bike.physics, bike.sand.soil, bike.sand.revision, 0., true)
@@ -183,8 +186,8 @@ func stream(s: Sand):
 			spray.Spray(bike.physics, bike.sand.soil, DT * 4., 0., 0.)
 			bank.sync(s, [bike], DT * 4.)
 	expect(bank.core.visible_instance_count == 0 and spray.Active == 0, "settled stream clears")
-	var settled := replay.spray_snapshot(game)
-	replay.display_spray(game, frame)
+	var settled := replay.spray_snapshot(bank, plumes, null)
+	replay.display_spray(bank, plumes, frame)
 	expect(
 		bank.core.visible_instance_count == packets and spray.GritMesh.visible_instance_count == live,
 		"rewind restores visible packets"
@@ -193,7 +196,7 @@ func stream(s: Sand):
 		bank.core_frame.Count == 0 and spray.Active == 0 and s.in_flight.is_empty(),
 		"rewind leaves live state untouched"
 	)
-	replay.display_spray(game, settled)
+	replay.display_spray(bank, plumes, settled)
 	expect(
 		bank.core.visible_instance_count == 0 and spray.GritMesh.visible_instance_count == 0,
 		"restoring live samples clears replay"

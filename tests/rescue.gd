@@ -1,4 +1,6 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 # Two uncut pulls with different drivers. Rehearse the production controller
 # actions. Only advance the game with inputs, never move a vehicle by script.
 const Game = preload("res://src/main.tscn")
@@ -65,7 +67,7 @@ func frame_step():
 			await create_timer(.28).timeout
 			quit(0 if passed else 1)
 			return
-	if game.mode != game.Mode.RIDE:
+	if game.mode != spec.RideGameModeRide:
 		return
 	var inputs := [IDLE, IDLE]
 	var pilot: int = game.rescue.driver

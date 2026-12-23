@@ -1,10 +1,12 @@
 extends "res://tests/shared_ground.gd"
 
+static var FriendPoseApi = load("res://src/network/FriendPose.cs")
+
 # Deterministic two-way delay with skipped packets, camera-visible frame
 # corrections and both sets of tires working a few metres apart.
 func run():
-	var a = make_player(Machine.RAIL)
-	var b = make_player(Machine.RAIL)
+	var a = make_player(spec.MachineRail)
+	var b = make_player(spec.MachineRail)
 	a.session.link.hosting = true
 	a.session.link.theirs = b.session.link.mine
 	b.session.link.theirs = a.session.link.mine
@@ -43,13 +45,13 @@ func run():
 	for t in 672:
 		var input := [1., 1. if t < 100 else 0., .045 if t >= 240 and t < 339 else 0., 0., 0., false]
 		if t < 24:
-			input = State.REST
+			input = spec.RideStateRest
 		b.advance(DT, [input])
 		if t == 28:
 			early = local.throttle > 0. and partner.throttle == 0.
 		if t % 4 == 0 and t % 68 != 0:
-			var p := State.request(input, false, 0, 0, stream)
-			pred.append_history(p)
+			var p = RideStateApi.request(input, false, 0, 0, stream)
+			p = pred.append_history(p)
 			outgoing.append([t + [5, 3, 8, 4][(t / 4) % 4], p])
 		while outgoing and outgoing[0][0] <= t:
 			a.session._request(a, outgoing.pop_front()[1], Time.get_ticks_msec())
@@ -67,8 +69,8 @@ func run():
 			a.session.link.soil.sent = sent
 			cuts.append([t + [6, 13, 3, 5][sent % 4], sent])
 		if t % 5 == 0 and t % 85 != 55:
-			var packet := State.snapshot(a.session.pair(a), a.tow, b.session.link.mine, 0, 0, 0, a.session.prediction.ack, a.sand.ticks)
-			valid = valid and packet.size() + Link.HEADER + 14 <= Link.MTU
+			var packet = RideStateApi.snapshot(a.session.pair(a), a.tow, b.session.link.mine, 0, 0, 0, a.session.prediction.ack, a.sand.ticks)
+			valid = valid and packet.size() + spec.FriendLinkHeader + 14 <= spec.FriendLinkMtu
 			incoming.append([t + [5, 10, 4, 7, 4][(t / 5) % 5], packet])
 		while incoming and incoming[0][0] <= t:
 			var before: Vector3 = local.p + pred.timeline.LocalShift
@@ -77,13 +79,13 @@ func run():
 			# The delivery schedule advances in fixed ticks. A loaded test
 			# runner can take over 250 ms to simulate a much shorter gap,
 			# which would incorrectly exercise the reconnect path.
-			var delta: float = (data.decode_u32(State.CLOCK + 4) - pred.host_tick) * DT
-			var depth := data.decode_float(State.HEADER + State.Pose.byte_count(a.riders[0]) + 4 * State.Pose.RUT_WORD)
+			var delta: float = (data.decode_u32(spec.RideStateClock + 4) - pred.host_tick) * DT
+			var depth := data.decode_float(spec.RideStateHeader + FriendPoseApi.byte_count(a.riders[0]) + 4 * spec.FriendPoseRutWord)
 			var expected_gauge := lerpf(local.rut_gauge, depth, 1. - exp(-8. * delta))
 			b.session._snapshot(b, data, roundi((t + 1) * DT * 1000.))
 			if t > 40:
 				gauge_error = maxf(gauge_error, absf(local.rut_gauge - expected_gauge))
-			valid = valid and pred.host_tick == data.decode_u32(State.CLOCK + 4)
+			valid = valid and pred.host_tick == data.decode_u32(spec.RideStateClock + 4)
 			if t > 40:
 				correction = maxf(correction, before.distance_to(local.p + pred.timeline.LocalShift))
 				raw = maxf(raw, old.distance_to(local.p))
@@ -140,14 +142,14 @@ func run():
 		b.advance(DT, [GAS])
 	var frozen: Vector3 = local.p
 	b.advance(DT, [GAS])
-	expect(frozen == local.p and pred.timeline.Stored <= pred.MAX_LEAD, "stop extrapolation on outage")
-	var bad := State.request(GAS, false, 0, 0, stream)
-	pred.append_history(bad)
+	expect(frozen == local.p and pred.timeline.Stored <= spec.PredictionMaxLead, "stop extrapolation on outage")
+	var bad = RideStateApi.request(GAS, false, 0, 0, stream)
+	bad = pred.append_history(bad)
 	var ack: int = a.session.prediction.ack
 	bad[20] = 255
-	expect(State.controls(bad).is_empty(), "reject invalid throttle inside redundant history")
+	expect(RideStateApi.controls(bad).is_empty(), "reject invalid throttle inside redundant history")
 	bad.resize(21)
-	expect(State.controls(bad).is_empty() and a.session.prediction.ack == ack, "reject truncated sample")
+	expect(RideStateApi.controls(bad).is_empty() and a.session.prediction.ack == ack, "reject truncated sample")
 	a.free()
 	b.free()
 	print("Prediction: %d checks, %d failures" % [checks, failures])

@@ -1,10 +1,14 @@
 extends SceneTree
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
 
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
-const CELL := Sand.PITCH
-const AREA := CELL * CELL
+static var CELL: float = spec.SandPitch
+static var AREA := CELL * CELL
 var checks := 0
 var failures := 0
 
@@ -12,17 +16,7 @@ var failures := 0
 # A level bed makes the comparison independent of engine tuning. Every pass
 # has the same load, tire and material. The actual track and all airborne
 # material use the production solver at the normal simulation rate.
-class Pad:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return .0
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(.0, .90)
-
-	func profile(_x: float, _z: float, _fresh_value: float) -> Vector2:
-		return Vector2(.18, .54)
+const Pad = preload("res://tests/fixtures/DynamicSandPad.cs")
 
 
 func expect(condition: bool, label: String):
@@ -33,7 +27,7 @@ func expect(condition: bool, label: String):
 
 
 func volume(s: Sand) -> float:
-	var net := s.tossed
+	var net = s.tossed
 	for tile in s.tiles.values():
 		for h in tile.get_data().to_float32_array():
 			net += h
@@ -89,7 +83,7 @@ func everyday_tracks(s: Pad):
 
 
 func rail_pass(s: Pad, gas: float, path: PackedVector3Array) -> float:
-	var m := Machine.new(s, Machine.RAIL)
+	var m = MachineApi.Create(s, spec.MachineRail)
 	m.spawn(Vector2.ZERO)
 	m.v.z = 15. if gas >= 0. else -1.
 	m.gear = 2 if gas >= 0. else 1
@@ -105,7 +99,7 @@ func rail_pass(s: Pad, gas: float, path: PackedVector3Array) -> float:
 			if not wheel.front and wheel.contact:
 				cut = maxf(cut, -s.offset(wheel.hit.x, wheel.hit.z))
 		error = maxf(error, absf(m.rut_depth - cut))
-		var rear: Machine.Tire = m.wheels.back()
+		var rear: Tire = m.wheels.back()
 		ordinary = ordinary and not m.digging and not m.bogged and m.disabled <= 0.
 		if first and rear.contact and tick > 14 and tick < 135:
 			path.append(rear.hit)
@@ -166,7 +160,7 @@ func sweep(s: Pad, speed: float, shear: float, slip: float, drive: float, passes
 		var last := Vector3.ZERO
 		for tick in ticks:
 			var pos := last + Vector3.BACK * speed * DT
-			var prior := s.tossed
+			var prior = s.tossed
 			s.imprint(
 				pos, last, .23, 1., absf(shear) + absf(slip) * 1.27, DT, omega * tick * DT,
 				radius, omega, heading, shear, slip, .90, .0, caught, .062 + .055 * caught, drive
@@ -191,10 +185,10 @@ func sweep(s: Pad, speed: float, shear: float, slip: float, drive: float, passes
 		var floor_y := .0
 		var shoulder := .0
 		for x in range(-24, 25):
-			var h := s.pixel(x, z)
+			var h = s.pixel(x, z)
 			floor_y = minf(floor_y, h)
 			shoulder = maxf(shoulder, h)
-		if absi(z - Sand.TILE) <= 12:
+		if absi(z - spec.SandTile) <= 12:
 			seam = minf(seam, -floor_y)
 		depth -= floor_y
 		bank += shoulder
@@ -217,12 +211,12 @@ func burnout(s: Pad):
 		s.settle(DT)
 		if tick == 239:
 			first = -s.pixel(0, 0)
-	var cut := -s.pixel(0, 0)
+	var cut = -s.pixel(0, 0)
 	expect(cut > first + .15 and s.shifted > .275, "continued spin deepens the pit under load")
 	expect(absf(volume(s)) < .000001 and s.tossed > .0, "burnout accounts for every packet")
 	for tick in 720:
 		s.settle(DT)
-	var floor_y := -s.pixel(0, 0)
+	var floor_y = -s.pixel(0, 0)
 	expect(floor_y > .4 and floor_y < cut, "dry lips refill part of the excavation")
 	expect(absf(volume(s)) < .000001 and s.in_flight.is_empty(), "burnout volume returns to bed")
 	var patch := Vector2i.ZERO

@@ -1,7 +1,9 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 # Optional integration run against a real directory. Default to localhost.
 const Game = preload("res://src/main.tscn")
-const Room = preload("res://src/network/room_link.gd")
+const Room = preload("res://src/network/RoomLink.cs")
 var checks := 0
 var failures := 0
 var clients := []
@@ -12,7 +14,7 @@ var public_test := false
 func _initialize():
 	public_test = "--internet" in OS.get_cmdline_user_args()
 	if public_test:
-		endpoint = Room.ENDPOINT
+		endpoint = spec.RoomLinkEndpoint
 	run.call_deferred()
 
 
@@ -62,8 +64,8 @@ func reconcile(a,b):
 	var repair=a.sand.repair
 	var guest:Vector3=b.riders[0].p
 	var center:=Vector2(guest.x+16.,guest.z)
-	var square:=Vector2i((center/repair.STEP).floor())
-	var origin:Vector2i=square*repair.BLOCK
+	var square:=Vector2i((center/spec.RoomRepairStep).floor())
+	var origin:Vector2i=square*spec.RoomRepairBlock
 	for j in range(1,32,3):
 		for i in range(1,32,3):
 			var cell:=origin+Vector2i(i,j)
@@ -131,7 +133,7 @@ func run():
 	b.press(-2, "ok")
 	expect(b.session.picking and b.session.target == 1, "target chosen by ID")
 	b.press(-2, "ok")
-	expect(b.mode == b.Mode.RIDE and b.riders[0].p.distance_to(a.riders[0].p) > 5., "safe adjacent arrival")
+	expect(b.mode == spec.RideGameModeRide and b.riders[0].p.distance_to(a.riders[0].p) > 5., "safe adjacent arrival")
 	# Connect the new visual-only frame without touching vehicle authority.
 	for g in clients:
 		g.pause_ride()
@@ -179,7 +181,7 @@ func run():
 	print("Ten players attached")
 	# An invitation and a score travel through the live protocol alongside
 	# all nine other peers. Keep one active tow and eight spectators.
-	a.session.rally.kind = a.session.Rally.JUMP
+	a.session.rally.kind = spec.RallyJump
 	a.session.rally.place(a)
 	a.session.rally.delay = 0.
 	a.session.rally.step(a,1./120.)
@@ -216,7 +218,7 @@ func run():
 	expect(not b.session.rally.owner, "owner departure ends event only")
 	expect(not b.tow.attached and not b.session.partner, "strap released on departure")
 	b.press(-2, "ok")
-	expect(b.session.target == 0 and b.mode == b.Mode.PAUSE, "target gone cannot teleport to wrong rider")
+	expect(b.session.target == 0 and b.mode == spec.RideGameModePause, "target gone cannot teleport to wrong rider")
 	b.press(-2, "back")
 	b.cursor = b.rows().find("Swap vehicle")
 	b.press(-2, "right")

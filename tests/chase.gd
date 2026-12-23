@@ -1,21 +1,16 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Chase = preload("res://src/camera/ChaseCamera.cs")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Parks = preload("res://src/simulation/terrain/parks.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
 
 
-class Ramp:
-	extends Sand
-
-	func base(_x: float, z: float) -> float:
-		return .63 * z
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .77)
+const Ramp = preload("res://tests/fixtures/ChaseRamp.cs")
 
 
 func expect(ok: bool, label: String):
@@ -53,8 +48,8 @@ func camera(mode: int, aspect := 16. / 9.) -> Chase:
 # Measure through the launch, flight and landing in a 30 fps render loop.
 func ride(site: int):
 	var s := Sand.new()
-	var m := Machine.new(s)
-	m.spawn(Parks.SITES[site])
+	var m = MachineApi.Create(s)
+	m.spawn(spec.ParksSites[site])
 	var views := []
 	for aspect in [16. / 9., 8. / 9., 32. / 9.]:
 		for mode in [0, 1]:
@@ -71,7 +66,7 @@ func ride(site: int):
 		if tick % 4:
 			continue
 		var angle := rad_to_deg(atan2(m.v.y, Vector2(m.v.x, m.v.z).length()))
-		var climbing := m.grounded and m.v.length() > 8. and angle > (17. if site == 0 else 8.)
+		var climbing = m.grounded and m.v.length() > 8. and angle > (17. if site == 0 else 8.)
 		if climbing:
 			samples += 1
 			slope_sum += angle
@@ -90,7 +85,7 @@ func ride(site: int):
 				var p := cam.to_local(hub - Vector3.UP * w.radius)
 				var y := .5 + .5 * p.y / p.z / tan(deg_to_rad(cam.fov * .5))
 				bottom = maxf(bottom, y if p.z < -cam.near else INF)
-	var place: String = Parks.PLACES[site]
+	var place: String = spec.ParksPlaces[site]
 	expect(m.launch_count > 0 and not m.crash_count and samples > 20, place + " climb and land")
 	for i in views.size():
 		aim[i] /= maxi(1, samples)
@@ -108,7 +103,7 @@ func ride(site: int):
 
 func steep_ramp(mode: int):
 	var s := Ramp.new()
-	var m := Machine.new(s)
+	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	var cam := camera(mode)
 	cam.Follow(m.physics, m.sand.soil, DT, Vector2.ZERO, false, null, null)
@@ -134,7 +129,7 @@ func steep_ramp(mode: int):
 # Isolate camera response by posing a full revolution, including the
 # vertical singularity at low speed and the sustained speed of a real jump.
 func flip(mode: int):
-	var m := Machine.new(Sand.new())
+	var m = MachineApi.Create(Sand.new())
 	var cam := camera(mode)
 	for speed in [1., 25.]:
 		m.spawn(Vector2.ZERO)
@@ -153,8 +148,8 @@ func flip(mode: int):
 
 func tow_and_crash():
 	var s := Sand.new()
-	var m := Machine.new(s, Machine.RAIL)
-	var partner := Machine.new(s, Machine.UTILITY)
+	var m = MachineApi.Create(s, spec.MachineRail)
+	var partner = MachineApi.Create(s, spec.MachineUtility)
 	m.spawn(Vector2(0., 6.))
 	partner.spawn(Vector2.ZERO)
 	var cam := camera(0, 8. / 9.)

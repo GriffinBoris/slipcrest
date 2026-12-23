@@ -8,24 +8,24 @@ public partial class SandSimulation
 {
     private const double Pitch = SoilGrid.Pitch;
     private TerrainField? _surface;
-    private GodotObject Owner => GodotObject.InstanceFromId(_owner)!;
+    private Runtime.Sand Owner => (Runtime.Sand)GodotObject.InstanceFromId(_owner)!;
     public void BindSurface(TerrainField? field) => _surface = field;
 
     private double BedAt(Vector2I cell)
     {
-        if (_surface == null) return Owner.Call(HeightAt, cell).AsDouble();
+        if (_surface == null) return Owner._bed_height(cell);
         double x = cell.X * Pitch, z = cell.Y * Pitch;
         return _surface.Base(x, z) + _surface.Surface(x, z).X;
     }
 
     private Vector2 LayerAt(Vector2I cell)
     {
-        if (_surface == null) return Owner.Call(ProfileAt, cell).AsVector2();
+        if (_surface == null) return Owner._bed_profile(cell);
         double x = cell.X * Pitch, z = cell.Y * Pitch;
         return _surface.Profile(x, z, _surface.Loose(x, z, _surface.Surface(x, z).Y));
     }
 
-    internal double Base(double x, double z) => _surface?.Base(x, z) ?? Owner.Call("base", x, z).AsDouble();
+    internal double Base(double x, double z) => _surface?.Base(x, z) ?? Owner.@base(x, z);
     public double Pixel(Vector2I cell) => _grid.Height(cell);
     public double PackedCell(Vector2I cell) => _grid.Pressure(cell);
     public double Packed(double x, double z) => Sample(x, z, Channel.Pressure);
@@ -51,7 +51,7 @@ public partial class SandSimulation
     }
 
     private double Level(double x, double z) => _surface == null
-        ? Owner.Call("_base_level", x, z).AsDouble() : _surface.Base(x, z) + _surface.Surface(x, z).X;
+        ? Owner._base_level(x, z) : _surface.Base(x, z) + _surface.Surface(x, z).X;
 
     public double Height(double x, double z) => Level(x, z) + Sample(x, z);
 
@@ -78,8 +78,8 @@ public partial class SandSimulation
 
     public Vector4 Layers(double x, double z, double cut)
     {
-        double fresh = _surface == null ? Owner.Call("_fresh", x, z).AsDouble() : _surface.Loose(x, z, _surface.Surface(x, z).Y);
-        var layer = _surface?.Profile(x, z, fresh) ?? Owner.Call("profile", x, z, fresh).AsVector2();
+        double fresh = _surface == null ? Owner._fresh(x, z) : _surface.Loose(x, z, _surface.Surface(x, z).Y);
+        var layer = _surface?.Profile(x, z, fresh) ?? Owner.profile(x, z, fresh);
         return Material(fresh, layer, cut, Sample(x, z, Channel.Buried), Sample(x, z, Channel.Pressure));
     }
 

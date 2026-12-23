@@ -1,9 +1,15 @@
 extends SceneTree
 
-const Sound = preload("res://src/audio/sound.gd")
-const Voice = preload("res://src/audio/voice.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var EngineSoundApi = load("res://src/audio/EngineSound.cs")
+static var EngineVoiceApi = load("res://src/audio/EngineVoice.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var MotorVoiceApi = load("res://src/audio/MotorVoice.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+
+const Sound = preload("res://src/audio/EngineSound.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 var checks := 0
 var failures := 0
 var generator: WeakRef
@@ -22,20 +28,20 @@ func _initialize():
 
 
 func test():
-	for bank in [Sound.ROAD[0], Sound.ROAD[1], Sound.SOIL]:
+	for bank in [spec.EngineSoundRoad[0], spec.EngineSoundRoad[1], spec.EngineSoundSoil]:
 		check_bank(bank, 0)
-	for group in [Sound.IDLES, Sound.MIDS, Sound.HIGHS, Sound.EXHAUST, Sound.ATTACKS]:
+	for group in [spec.EngineSoundIdles, spec.EngineSoundMids, spec.EngineSoundHighs, spec.EngineSoundExhaust, spec.EngineSoundAttacks]:
 		var banks_used := {}
 		for bank in group:
 			banks_used[bank.data] = true
 		expect(banks_used.size() == 6, "six distinct waveforms per engine layer")
 	for kind in 6:
-		check_bank(Sound.IDLES[kind], Sound.IDLE_PERIOD)
-		check_bank(Sound.MIDS[kind], Sound.MID_PERIOD)
-		check_bank(Sound.HIGHS[kind], Sound.HIGH_PERIOD)
-		check_bank(Sound.EXHAUST[kind], Sound.EXHAUST_PERIOD[kind])
-	var ground := Sand.new(275251)
-	Sound.buses()
+		check_bank(spec.EngineSoundIdles[kind], spec.EngineSoundIdlePeriod)
+		check_bank(spec.EngineSoundMids[kind], spec.EngineSoundMidPeriod)
+		check_bank(spec.EngineSoundHighs[kind], spec.EngineSoundHighPeriod)
+		check_bank(spec.EngineSoundExhaust[kind], spec.EngineSoundExhaustPeriod[kind])
+	var ground = SandApi.Create(275251)
+	EngineSoundApi.buses()
 	for kind in 6:
 		await check_motor(ground, kind)
 	# The mixer retires playbacks asynchronously, especially on shared CI
@@ -54,11 +60,11 @@ func test():
 
 
 func check_motor(ground: Sand, kind: int):
-	var machine := Machine.new(ground, kind)
+	var machine = MachineApi.Create(ground, kind)
 	machine.spawn(Vector2.ZERO)
-	var dry: PackedVector2Array = Voice.EngineVoice.Inspect(Sound.EXHAUST[kind], 0)
-	var sport: PackedVector2Array = Voice.EngineVoice.Inspect(Sound.EXHAUST[kind], 1)
-	var deep: PackedVector2Array = Voice.EngineVoice.Inspect(Sound.EXHAUST[kind], 2)
+	var dry: PackedVector2Array = EngineVoiceApi.Inspect(spec.EngineSoundExhaust[kind], 0)
+	var sport: PackedVector2Array = EngineVoiceApi.Inspect(spec.EngineSoundExhaust[kind], 1)
+	var deep: PackedVector2Array = EngineVoiceApi.Inspect(spec.EngineSoundExhaust[kind], 2)
 	expect(
 		sport.size() == dry.size() and deep.size() == dry.size(),
 		"exhaust maintains cycle length"
@@ -69,11 +75,11 @@ func check_motor(ground: Sand, kind: int):
 	motor.exhaust = kind % 3
 	root.add_child(motor)
 	motor.setup(kind, kind % 2)
-	expect(motor.voices[0].source == Sound.IDLES[kind], "correct idle")
-	expect(motor.voices[1].source == Sound.MIDS[kind], "midrange")
-	expect(motor.voices[2].source == Sound.HIGHS[kind], "top end")
-	expect(motor.cues[Sound.INTAKE].stream == Sound.ATTACKS[kind], "intake")
-	expect(motor.voices[5].source == Sound.EXHAUST[kind] and motor.voices[5].collector == kind % 3, "fitted collector")
+	expect(motor.voices[0].source == spec.EngineSoundIdles[kind], "correct idle")
+	expect(motor.voices[1].source == spec.EngineSoundMids[kind], "midrange")
+	expect(motor.voices[2].source == spec.EngineSoundHighs[kind], "top end")
+	expect(motor.cues[spec.EngineSoundIntake].stream == spec.EngineSoundAttacks[kind], "intake")
+	expect(motor.voices[5].source == spec.EngineSoundExhaust[kind] and motor.voices[5].collector == kind % 3, "fitted collector")
 	expect(
 		motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
 	)
@@ -88,16 +94,16 @@ func check_motor(ground: Sand, kind: int):
 	machine.throttle = 1.
 	machine.rpm = 7650.
 	motor.mix_engine(machine, .5, true)
-	var power := motor.players[2].volume_linear
-	var pitch := motor.players[2].pitch_scale
-	if kind == Machine.UTV:
-		var pressure := motor.players[6].volume_linear
+	var power = motor.players[2].volume_linear
+	var pitch = motor.players[2].pitch_scale
+	if kind == spec.MachineUtv:
+		var pressure = motor.players[6].volume_linear
 		machine.boost = 1.
 		motor.mix_engine(machine, .5, true)
 		expect(
 			motor.players[6].volume_linear > pressure * 1.3, "turbo pressure drives the intake"
 		)
-	var unloaded := motor.players[6].volume_linear
+	var unloaded = motor.players[6].volume_linear
 	machine.shaft_torque = machine.mass * machine.pull * machine.wheels.back().radius
 	motor.mix_engine(machine, .5, true)
 	expect(motor.players[6].volume_linear > unloaded * 1.08, "load changes the exhaust at fixed RPM")
@@ -107,28 +113,28 @@ func check_motor(ground: Sand, kind: int):
 	machine.rpm = 6240.
 	motor.mix_engine(machine, .5, true)
 	expect(motor.players[2].pitch_scale < pitch * .90, "pitch follows engine speed")
-	if kind == Machine.UTV:
+	if kind == spec.MachineUtv:
 		check_turbo(motor, machine)
-	if kind == Machine.TRUCK:
+	if kind == spec.MachineTruck:
 		machine.rpm = 1400.
 		for i in 2:
 			machine.throttle = 0.
 			motor.mix_engine(machine, .5, true)
 			machine.throttle = 1.
 			motor.mix_engine(machine, .05, true)
-			expect(motor.cues[Sound.INTAKE].stream == Sound.TRUCK_SURGES[i], "alternate V8 attacks")
+			expect(motor.cues[spec.EngineSoundIntake].stream == spec.EngineSoundTruckSurges[i], "alternate V8 attacks")
 			motor.mix_engine(machine, .5, true)
 			expect(motor.next_surge == 1 - i, "steady throttle cannot trigger a new attack")
 	machine.impact = .86
 	motor.mix_engine(machine, .016, true)
-	expect(motor.players[Sound.LAND].playing, "landing triggers its own sound")
-	retiring.append(weakref(motor.players[Sound.LAND].get_stream_playback()))
+	expect(motor.players[spec.EngineSoundLand].playing, "landing triggers its own sound")
+	retiring.append(weakref(motor.players[spec.EngineSoundLand].get_stream_playback()))
 	motor.set_frozen(true)
 	expect(motor.players.all(func(item): return item.stream_paused), "all streams pause")
 	motor.set_frozen(false)
 	motor.mix_engine(machine, 1., false)
 	expect(motor.players[2].volume_linear < .0001, "mute silences the engine")
-	expect(not motor.players[Sound.LAND].playing, "mute silences impacts")
+	expect(not motor.players[spec.EngineSoundLand].playing, "mute silences impacts")
 	motor.stop()
 	# Let the mixer see the stop before its players are unregistered.
 	await process_frame
@@ -146,20 +152,20 @@ func check_turbo(motor: Sound, machine: Machine):
 		machine.throttle = 1.
 		machine.boost = .95 if high else .32
 		motor.mix_engine(machine, .1, true)
-		attacks.append(motor.cues[Sound.INTAKE].volume_linear)
+		attacks.append(motor.cues[spec.EngineSoundIntake].volume_linear)
 		machine.rpm = 6500.
 		motor.mix_engine(machine, .3, true)
 		machine.throttle = 0.
 		motor.mix_engine(machine, .03, true)
-		expect(motor.cues[Sound.VALVE].playing, "turbo vents on lift")
-		vents.append(motor.cues[Sound.VALVE].volume_linear)
+		expect(motor.cues[spec.EngineSoundValve].playing, "turbo vents on lift")
+		vents.append(motor.cues[spec.EngineSoundValve].volume_linear)
 	expect(attacks[1] < attacks[0] * .4, "reopening at high RPM softens the intake")
 	expect(vents[1] > 2. * vents[0], "release level follows retained boost")
 	machine.throttle = 1.
 	motor.mix_engine(machine, 1.3, true)
 	machine.throttle = 0.
 	motor.mix_engine(machine, .03, true)
-	expect(motor.cues[Sound.VALVE].volume_linear > 1.5 * vents[1], "short bursts vent more quietly")
+	expect(motor.cues[spec.EngineSoundValve].volume_linear > 1.5 * vents[1], "short bursts vent more quietly")
 
 
 func check_bank(wav: AudioStreamWAV, period: int):
@@ -167,9 +173,9 @@ func check_bank(wav: AudioStreamWAV, period: int):
 		wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.stereo and wav.mix_rate == 44100,
 		"uncompressed mono source " + wav.resource_path
 	)
-	var a := Voice.new(wav, period, 731).bank
-	var source: PackedVector2Array = Voice.EngineVoice.Inspect(wav, 0)
-	var b := Voice.new(wav, period, 129).bank
+	var a = MotorVoiceApi.Create(wav, period, 731).bank
+	var source: PackedVector2Array = EngineVoiceApi.Inspect(wav, 0)
+	var b = MotorVoiceApi.Create(wav, period, 129).bank
 	var seamless := true
 	var different := 0
 	var starts := {}

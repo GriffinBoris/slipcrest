@@ -33,7 +33,7 @@ public partial class SandSimulation
     private Vector2 Profile(double x, double z)
     {
         if (_surface != null) return _surface.Profile(x, z, _surface.Loose(x, z, _surface.Surface(x, z).Y));
-        return Owner.Call("profile", x, z, Owner.Call("_fresh", x, z)).AsVector2();
+        return Owner.profile(x, z, Owner._fresh(x, z));
     }
 
     // A spinning tread can keep cutting at rest. A discontinuous pose cannot

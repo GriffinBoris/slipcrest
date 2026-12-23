@@ -1,6 +1,9 @@
 extends SceneTree
-const Play=preload("res://src/delivery/field_games.gd")
-const MX=Play.Circuit
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
+const Play=preload("res://src/delivery/FieldGames.cs")
+const MX=preload("res://src/gameplay/BasinMx.cs")
 const PATH="res://build/copper-test-garage.json"
 var failures:=0
 var checks:=0
@@ -12,19 +15,19 @@ func check(ok:bool,notice:String):
 
 func _initialize():
 	var g:=Play.new()
-	var c:=g.circuit
-	var axis:=MX.tangent(1)
-	var next:=MX.gate(1)
-	for offset in [0.,MX.WIDTH+1.]:
+	var c = g.circuit
+	var axis = BasinMxApi.tangent(1)
+	var next = BasinMxApi.gate(1)
+	for offset in [0.,spec.BasinMxWidth+1.]:
 		var p:Vector2=next+axis.orthogonal()*offset
 		c.Reset(p-axis*7.)
 		check(not c.Advance(p+axis*7.,.01,true),"teleport")
 		check(not c.Advance(p-axis,.01,true),"wrong direction")
 		check(not c.Advance(p+axis,.01,offset>0.),"bypassed flag or invalid pose")
-	c.Reset(MX.grid(2))
-	for i in range(1,MX.TOTAL+1):
-		axis=MX.tangent(i)
-		next=MX.gate(i)
+	c.Reset(BasinMxApi.grid(2))
+	for i in range(1,spec.BasinMxTotal+1):
+		axis=BasinMxApi.tangent(i)
+		next=BasinMxApi.gate(i)
 		c.Advance(next-axis,2.,true)
 		check(c.Advance(next+axis,.5,true),"gate %d"%i)
 	check(c.done and absf(c.elapsed-79.75)<.001,"interpolated finish time")
@@ -46,7 +49,7 @@ func _initialize():
 		check(other.car==6 and is_equal_approx(other.circuit.best,79.75),"selection and MX record")
 		for i in other.builds.size():
 			check(other.builds[i][1]==i and other.builds[i][2]==7-i,"independent vehicle %d"%i)
-		var invalid:=other.builds.duplicate(true)
+		var invalid = other.builds.duplicate(true)
 		for value in [-1,8,1.2,null,"1",true]:
 			invalid[3][1]=value
 			var file:=FileAccess.open(PATH,FileAccess.WRITE)

@@ -15,6 +15,7 @@ public partial class EngineVoice : RefCounted
     private readonly RandomNumberGenerator _random = new();
     private float[] _source = [];
     private Vector2[] _weights = [];
+    private Vector2[] _block = [];
     private int _maximum;
     public int Period { get; private set; }
     public int Overlap => _weights.Length;
@@ -65,6 +66,7 @@ public partial class EngineVoice : RefCounted
         _random.Seed = (ulong)seed;
         Period = Max(cycle, 1);
         _maximum = (int)Floor(wav.MixRate * .32 / Period) * Period;
+        _block = new Vector2[_maximum];
         _weights = new Vector2[cycle > 0 ? cycle * 2 : 1232];
         for (int i = 0; i < Overlap; ++i)
         {
@@ -76,14 +78,16 @@ public partial class EngineVoice : RefCounted
 
     // Each block contains a whole number of firings. Blend only the overlap
     // to avoid repeating a short loop at constant RPM.
-    public Vector2[] Next()
+    // The generated audio stream copies these samples during PushBuffer.
+    // A voice can reuse the same storage on every refill, including short blocks.
+    internal ReadOnlySpan<Vector2> NextBlock()
     {
         int count = _random.RandiRange((_maximum / Period + 1) / 2, _maximum / Period) * Period;
         int stop = (_source.Length - count - Overlap) / Period;
         int start = _random.RandiRange(0, stop) * Period;
         if (Last >= 0 && Abs(Last - start) < _maximum)
             start = (start + stop / 2 * Period) % ((stop + 1) * Period);
-        var block = new Vector2[count];
+        var block = _block.AsSpan(0, count);
         for (int i = 0; i < count; ++i)
         {
             float x = _source[start + i];
@@ -97,5 +101,9 @@ public partial class EngineVoice : RefCounted
         return block;
     }
 
+#if DEBUG
+    // Script tests keep independent copies for sample comparison.
+    public Vector2[] Next() => NextBlock().ToArray();
+#endif
     public int Maximum => _maximum;
 }

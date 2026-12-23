@@ -1,5 +1,7 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
 # Exercise the same scene switch in both directions without touching a rider's
 # saved workshop. Run in the editor build with a graphical display.
 var failures:=0
@@ -39,7 +41,7 @@ func run():
 	await scene_changed
 	var garage=current_scene
 	garage.store_path="res://build/entry-test.cfg"
-	expect(garage.mode==garage.Mode.GARAGE and garage.rows()[0]=="Single Player","single player default")
+	expect(garage.mode==spec.RideGameModeGarage and garage.rows()[0]=="Single Player","single player default")
 	var seed_before=garage.world_seed
 	await draw("garage")
 	pad(JOY_BUTTON_DPAD_DOWN)
@@ -54,13 +56,13 @@ func run():
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	pad(JOY_BUTTON_A)
-	expect(garage.mode==garage.Mode.SHOP,"split workshop")
+	expect(garage.mode==spec.RideGameModeShop,"split workshop")
 	pad(JOY_BUTTON_B)
 	pad(JOY_BUTTON_B)
 	pad(JOY_BUTTON_B)
 	pad(JOY_BUTTON_DPAD_DOWN)
 	pad(JOY_BUTTON_A)
-	expect(garage.mode==garage.Mode.SHOP,"main workshop")
+	expect(garage.mode==spec.RideGameModeShop,"main workshop")
 	await draw("workshop")
 	pad(JOY_BUTTON_B)
 	pad(JOY_BUTTON_DPAD_UP)
@@ -71,7 +73,7 @@ func run():
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	pad(JOY_BUTTON_A)
-	expect(garage.mode==garage.Mode.SHOP,"single player workshop")
+	expect(garage.mode==spec.RideGameModeShop,"single player workshop")
 	pad(JOY_BUTTON_B)
 	for i in 3:
 		pad(JOY_BUTTON_DPAD_DOWN)
@@ -91,7 +93,7 @@ func run():
 	pad(JOY_BUTTON_A)
 	await scene_changed
 	await draw("return")
-	expect(current_scene.mode==current_scene.Mode.GARAGE and not current_scene.demo,"regular garage restored")
+	expect(current_scene.mode==spec.RideGameModeGarage and not current_scene.demo,"regular garage restored")
 	var saved:=ConfigFile.new()
 	expect(saved.load("res://build/entry-test.cfg")==OK and saved.get_value("game","seed")==seed_before,"free ride seed retained")
 	expect(not has_meta("copper_input") and not has_meta("copper_start"),"launch handoff consumed")
@@ -118,7 +120,7 @@ func run():
 		ride.pause_on_focus_loss=false
 		await draw("destination-"+str(pos))
 		if name=="Red Basin MX":
-			expect(ride.play.activity==ride.Play.MX and not ride.paused,"direct MX start")
+			expect(ride.play.activity==spec.FieldGamesMx and not ride.paused,"direct MX start")
 		else:
 			expect(ride.paused and ride.play.screen==(4 if online else 2),"direct menu " + name)
 		ride.return_to_garage()

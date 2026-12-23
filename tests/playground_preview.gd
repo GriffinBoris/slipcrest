@@ -1,6 +1,7 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 # Menu and controller rehearsal at 30 fps. No teleports or physics overrides.
-const E = preload("res://src/gameplay/events.gd")
 const DT := 1. / 120.
 var game
 var frame := 0
@@ -58,7 +59,7 @@ func step():
 			snap("truck")
 		78:
 			select_item("Done")
-			game.activity = E.CLIMB
+			game.activity = spec.RideEventsClimb
 			game.cursor = game.rows().find("Activity")
 		88:
 			snap("start")
@@ -103,9 +104,9 @@ func step():
 			)
 			game.garage()
 			game.layout = 0
-			game.site = game.PARK_START + 2
+			game.site = spec.RideGameParkStart + 2
 			game.selection[0] = 0
-			game.activity = E.STYLE
+			game.activity = spec.RideEventsStyle
 			game.weather = 1
 			select_item("Ride")
 		708:
@@ -119,8 +120,8 @@ func step():
 			distance = game.riders[0].total
 			game.garage()
 			game.weather = 2
-			game.activity = E.FREE
-			game.site = game.PARK_START + 4
+			game.activity = spec.RideEventsFree
+			game.site = spec.RideGameParkStart + 4
 			game.selection = [5, 4]
 			game.layout = 2
 			select_item("Ride")
@@ -154,7 +155,7 @@ func step():
 			await create_timer(.36).timeout
 			quit(0 if good else 1)
 			return
-	if game.mode == game.Mode.RIDE:
+	if game.mode == spec.RideGameModeRide:
 		var orbit := Vector2.ZERO
 		if frame >= 663 and frame < 846:
 			orbit = (

@@ -1,6 +1,9 @@
 extends SceneTree
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -17,16 +20,16 @@ func _initialize():
 	var s := Sand.new()
 	deep_cut(s)
 	for side in [-1., 1.]:
-		pivot(s, Machine.MX, side)
-	pivot(s, Machine.UTILITY, 1.)
-	pivot(s, Machine.TRUCK, -1.)
+		pivot(s, spec.MachineMx, side)
+	pivot(s, spec.MachineUtility, 1.)
+	pivot(s, spec.MachineTruck, -1.)
 	print("Digging: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 
 # Count both the height field and the fraction still in flight.
 func bed(s: Sand) -> Vector3:
-	var total := s.tossed
+	var total = s.tossed
 	var low := 0.
 	var high := 0.
 	for tile in s.tiles.values():
@@ -34,12 +37,12 @@ func bed(s: Sand) -> Vector3:
 			total += h
 			low = minf(low, h)
 			high = maxf(high, h)
-	return Vector3(-low, high, total * Sand.PITCH * Sand.PITCH)
+	return Vector3(-low, high, total * spec.SandPitch * spec.SandPitch)
 
 
 func deep_cut(s: Sand):
 	s.reseed(0)
-	var m := Machine.new(s)
+	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	var first := 0.
 	for i in 2880:
@@ -82,13 +85,13 @@ func deep_cut(s: Sand):
 
 func pivot(s: Sand, kind: int, side: float):
 	s.reseed(0)
-	var m := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
 	var label := "model %d direction %.0f " % [kind, side]
 	var nose: Vector3 = m.p + m.basis.z * m.wheels.front().anchor.z
 	var rear: Vector3 = m.p + m.basis.z * m.wheels.back().anchor.z
 	var sweep := PackedVector3Array()
-	var hold := 480 if kind == Machine.MX else 105
+	var hold := 480 if kind == spec.MachineMx else 105
 	for i in hold + 192:
 		m.step(DT, 1., 1., side if i >= hold else 0., 0., 0., false)
 		s.settle(DT)
@@ -112,7 +115,7 @@ func pivot(s: Sand, kind: int, side: float):
 		if s.offset(point.x, point.z) < -.025:
 			cuts += 1
 	expect(cuts >= 4, label + "rear tire excavates a curved trench")
-	var start := m.p
+	var start = m.p
 	for i in 348:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		s.settle(DT)

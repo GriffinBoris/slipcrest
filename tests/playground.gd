@@ -1,6 +1,9 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var RaceSessionApi = load("res://src/gameplay/RaceSession.cs")
+static var RideEventsApi = load("res://src/gameplay/RideEvents.cs")
 const Game = preload("res://src/main.tscn")
-const E = preload("res://src/gameplay/events.gd")
 const DT := 1. / 120.
 const IDLE := [0., 0., 0., 0., 0., false]
 const GO := [1., 0., 0., 0., 0., false]
@@ -51,12 +54,12 @@ func run():
 	var parsed := ConfigFile.new()
 	expect(parsed.parse(cfg.encode_to_text()) == OK, "read a legacy sprint time")
 	var restored: float = parsed.get_value("playground", "record")
-	expect(E.Session.Seconds(restored) == E.Session.Seconds(time), "an equal time keeps its ghost")
-	expect(E.Session.Seconds(time - DT) < E.Session.Seconds(restored), "a faster tick wins")
+	expect(RaceSessionApi.Seconds(restored) == RaceSessionApi.Seconds(time), "an equal time keeps its ghost")
+	expect(RaceSessionApi.Seconds(time - DT) < RaceSessionApi.Seconds(restored), "a faster tick wins")
 	var g = game()
 	var ev = g.event
 	select_item(g, "Activity", "right")
-	expect(g.activity == E.SPRINT, "choose Valley sprint")
+	expect(g.activity == spec.RideEventsSprint, "choose Valley sprint")
 	select_item(g, "Ride")
 	expect(ev.is_race() and ev.course.size() == 5, "sprint gates")
 	drive(g, 1.)
@@ -69,28 +72,28 @@ func run():
 	drive(g, 22.)
 	expect(ev.ended and ev.run[0].next == 5 and ev.credits == 125, "solo sprint pays on finish")
 	print("Sprint  ", ev.message)
-	var best: float = ev.records.get(E.record_key(E.SPRINT), 0.)
+	var best: float = ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.)
 	g.press(-2, "reset")
 	expect(ev.countdown > 2.9 and ev.ghost_samples.size() > 40, "retry loads recorded best")
 	g.garage()
-	g.activity = E.CLIMB
+	g.activity = spec.RideEventsClimb
 	g.layout = 2
 	select_item(g, "Ride")
 	g.press(-3, "ok")
-	expect(g.active == 2 and ev.kind == E.CLIMB and g.layout == 2, "split climb")
+	expect(g.active == 2 and ev.kind == spec.RideEventsClimb and g.layout == 2, "split climb")
 	drive(g, 16.)
 	expect(ev.ended and ev.run[0].finished > 0. and ev.run[1].finished > 0., "two complete climbs")
 	print("Climb  ", ev.message, " ", ev.run[0].rise, " ", ev.run[1].rise)
 	expect(ev.run[0].rise > 32. and ev.run[1].rise > 32., "real elevation gain")
 	expect(
-		ev.records.get(E.record_key(E.SPRINT), 0.) == best and ev.credits == 325,
+		ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best and ev.credits == 325,
 		"each route keeps its record"
 	)
 	g.pause_ride()
 	select_item(g, "Retry event")
 	expect(ev.countdown == 3. and ev.run[0].next == 0, "fresh countdown")
 	g.garage()
-	g.activity = E.DRAG
+	g.activity = spec.RideEventsDrag
 	g.selection = [4, 5]
 	select_item(g, "Ride")
 	g.press(-3, "ok")
@@ -113,7 +116,7 @@ func run():
 		expect(r.sixty > 0. and r.sixty < 5. and r.trap > 105., "0-60 and trap %d" % i)
 	g.garage()
 	g.selection = [0, 1]
-	g.activity = E.STYLE
+	g.activity = spec.RideEventsStyle
 	g.layout = 0
 	g.launch()
 	drive(g, 16.)
@@ -121,7 +124,7 @@ func run():
 	drive(g, 48., IDLE)
 	expect(ev.ended and ev.records.get("3", 0.) > 0., "freestyle final")
 	g.garage()
-	g.activity = E.FOLLOW
+	g.activity = spec.RideEventsFollow
 	g.layout = 1
 	select_item(g, "Ride")
 	g.press(-3, "ok")
@@ -140,7 +143,7 @@ func run():
 	print("Follow  ", ev.message, "  ", ev.run[0].next, "  ", ev.run[1].next)
 	g.garage()
 	g.layout = 0
-	g.activity = E.BUILD
+	g.activity = spec.RideEventsBuild
 	select_item(g, "Ride")
 	g.press(-2, "gate")
 	expect(ev.course.is_empty(), "reject accidental start tap")
@@ -166,11 +169,11 @@ func run():
 		)
 		g.pause_ride()
 		select_item(g, "Save and race")
-		expect(ev.kind == E.CUSTOM and ev.course.size() == 2, "saved course becomes active")
+		expect(ev.kind == spec.RideEventsCustom and ev.course.size() == 2, "saved course becomes active")
 		drive(g, 13.)
 		expect(ev.ended and ev.run[0].finished > 0., "complete saved race")
 	g.garage()
-	g.activity = E.FREE
+	g.activity = spec.RideEventsFree
 	select_item(g, "Weather", "left")
 	expect(g.weather == 5 and g.value("Weather") == "Day cycle", "wrap to the solar cycle")
 	select_item(g, "Weather", "left")
@@ -182,9 +185,9 @@ func run():
 	select_item(g, "Exhaust", "right")
 	expect(g.trims[0][0] == [1, 4, 1, 1], "vehicle finish")
 	select_item(g, "Walk around")
-	expect(g.mode == g.Mode.WALK, "inspect vehicle")
+	expect(g.mode == spec.RideGameModeWalk, "inspect vehicle")
 	g.press(-2, "back")
-	expect(g.mode == g.Mode.SHOP, "leave showroom")
+	expect(g.mode == spec.RideGameModeShop, "leave showroom")
 	var earned: int = ev.credits
 	select_item(g, "Badges")
 	expect(ev.credits == earned - 300 and g.trophies == 1, "spend earned credits")
@@ -234,13 +237,13 @@ func run():
 	expect(
 		(
 			g.event.credits == bank
-			and g.event.records.get(E.record_key(E.SPRINT), 0.) == best
+			and g.event.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best
 			and g.world_seed in g.event.worlds
 		),
 		"persistent rewards and route"
 	)
 	g.free()
-	for key in [E.record_key(E.SPRINT), E.record_key(E.CLIMB), E.record_key(E.CUSTOM) + "-0", "7"]:
+	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsClimb), RideEventsApi.record_key(spec.RideEventsCustom) + "-0", "7"]:
 		DirAccess.remove_absolute(
 			ProjectSettings.globalize_path(profile.get_basename() + "-ghost-" + str(key) + ".dat")
 		)

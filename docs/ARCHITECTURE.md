@@ -6,9 +6,12 @@ Open `project.godot` in Godot 4.7 .NET and `Slipcrest.sln` in your C# editor. Us
 
 | Task | Entry point under `src/` | Responsibility |
 | --- | --- | --- |
-| Start a ride | `main.tscn` → `main.gd` | Scene lifetime, input slots, ride clock, shared world and split views |
+| Start a ride | `main.tscn` → `RideGame.cs` | Scene lifetime, initialization, saves and shutdown |
+| Follow a frame | `game/RideGame.Physics.cs` and `game/RideGame.Presentation.cs` | Fixed steps, terrain settlement, view updates and rendering |
+| Start or change vehicles | `game/RideGame.Session.cs` and `game/RideGame.Players.cs` | Launch, recovery, player slots and shared views |
+| Route an action | `game/RideGame.Controls.cs`, `RideGame.Commands.cs` and `RideGame.MenuActions.cs` | Input events and command handling for the active mode |
 | Read rider input | `input/DriverInput.cs` and `DriverInput.Bindings.cs` | Poll physical controls, apply response curves and validate both keyboard layouts and pad bindings |
-| Tune a vehicle | `simulation/vehicles/machine.gd` | Typed interface for menus, input and saved vehicle state. Loadouts are applied in `VehicleDynamics.Setup.cs` |
+| Tune a vehicle | `simulation/vehicles/Machine.cs` | Typed interface for menus, input and saved vehicle state. Loadouts are applied in `VehicleDynamics.Setup.cs` |
 | Change the solver | `simulation/vehicles/VehicleDynamics.Tick.cs` | One fixed step, from controls through wheel forces to landing, integration and recovery. `RecoveryStrap.cs` solves towing |
 | Change the surface | `simulation/terrain/TerrainField.cs` | Seeded survey, wind relief, shelter, material profiles and source images |
 | Move sand | `simulation/terrain/SandSimulation.Tick.cs` | Advance the wind, moving banks, airborne grains and slope queue in a fixed order |
@@ -17,7 +20,7 @@ Open `project.godot` in Godot 4.7 .NET and `Slipcrest.sln` in your C# editor. Us
 | Synchronize terrain | `simulation/multiplayer/SweepStream.cs` | Contact encoding and replay. `RoomContacts.cs` schedules sweeps and `PatchRepair.cs` blends quiet patches |
 | Encode vehicles | `network/PoseCodec.cs` and `RideCodec.cs` | Fixed packet layout, range checks, contact validation and atomic updates |
 | Replay a two-rider dig | `simulation/multiplayer/SweepStream.Batches.cs` and `SandChannel.cs` | Capture the wind tile and contact order, buffer missing packets and spread catch-up over frames |
-| Connect players | `network/room_ride.gd` and `network/friend_ride.gd` | Room membership, session state, transport and message routing |
+| Connect players | `network/RoomRide.cs` and `network/FriendRide.cs` | Room membership, session state, transport and message routing |
 | Time a race or score a trick | `gameplay/RaceSession.cs` and `RaceRun.cs` | Gate crossings, race clock, record persistence, freestyle scoring and results |
 | Change a room challenge | `gameplay/ChallengeSession.cs` and its `.Riders.cs` and `.Beacons.cs` parts | Countdown, stale players, finish, scoring, tag transfer and packet validation for all eleven room challenges |
 | Place the rider or practice a tow | `gameplay/DropScout.cs`, `gameplay/RescueTrial.cs` | Seeded ridge selection, loaded tow detection, finish gate and restart |
@@ -33,7 +36,7 @@ Open `project.godot` in Godot 4.7 .NET and `Slipcrest.sln` in your C# editor. Us
 | Change presentation | `ui/`, `camera/`, `audio/` | Menus, HUD, viewpoints, replay and sound |
 | Save terrain | `storage/TrailArchive.cs`, `simulation/terrain/SandSimulation.Checkpoint.cs` | Staged writes, block checks, legacy formats and restoring the entire sand simulation |
 | Change controls or saves | `input/` and `storage/` | Bindings, controller feedback, preferences, trails and updates |
-| Verify an exported game | `probe.gd` | The packaged executable runs the probe with `--headless --quit-after 360 -- --verify` |
+| Verify an exported game | `RideProbe.cs` | The packaged executable runs the probe with `--headless --quit-after 360 -- --verify` |
 
 ## State and ownership
 
@@ -59,9 +62,9 @@ A ride owns one sand world and a machine for each local rider. At 120 Hz the gam
 
 ### Script boundaries
 
-The simulation uses dense arrays for frequently updated entities and has no external ECS dependency. Body, road, sand and challenge data stay in the managed assembly during fixed steps. The GDScript scene adapters still provide references to local and remote bodies, switch scenes and dispatch UI actions. Driving controls, tuning and scoring are C# responsibilities.
+C# owns both scene entry points. `RideGame.cs` and the partial files in `game/` share a single scene node. `delivery/CopperGame.cs` starts district rides. The simulation uses dense arrays for frequently updated entities and has no external ECS dependency. The audio, world, camera, room, storage and update code also runs in C#.
 
-The migration is ongoing. Outside the menus, GDScript still owns ride orchestration in `main.gd`, lobby and connection lifetimes, room checkpoint transport, some weather and world placement rules, assembly of scenery and vehicle nodes, audio playback, user settings and the update process. `machine.gd` and `sand.gd` expose existing scene and save APIs. Change the corresponding C# owner when adding physics.
+The three runtime GDScript files draw the interface in `ui/ui.gd`, `ui/overlay_canvas.gd` and `ui/dune_overlay.gd`. Keep input decisions and state transitions in the C# owners. Existing script-facing method and property names use snake case so the HUD and test scripts can call them directly. The `tests/` directory includes GDScript harnesses and C# fixtures. Only Debug builds compile the fixtures.
 
 For district builds, call `TuneField` once after `Setup` and `Equip`. The local driver and the remote model use this same path. Frame properties on the scene adapter are read-only. For a custom room course, add and undo gates through `ChallengeSession`. A packed array returned to GDScript is a copy.
 

@@ -12,6 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
-    <Compile Include="tests/ManagedMetrics.cs" Condition="'$(Configuration)' == 'Debug'" />
+    <Compile Include="tests/**/*.cs" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 </Project>

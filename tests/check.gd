@@ -1,8 +1,11 @@
 extends SceneTree
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Keys = preload("res://src/input/controls.gd")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RideControlsApi = load("res://src/input/RideControls.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
 const Game = preload("res://src/main.tscn")
 const DT = 1. / 120.
 var checks := 0
@@ -23,7 +26,7 @@ func expect(ok: bool, description: String):
 func run():
 	var t = Time.get_ticks_msec()
 	var s = Sand.new()
-	expect(s.field.HeightBytes == Sand.N * Sand.N * 2, "whole height map loaded")
+	expect(s.field.HeightBytes == spec.SandN * spec.SandN * 2, "whole height map loaded")
 	test_surface(s)
 	test_ridge_parking(s)
 	for quad in [false, true]:
@@ -44,17 +47,17 @@ func run():
 
 func test_surface(s):
 	expect(
-		is_equal_approx(s.height(-.5, 3.), s.height(Sand.PERIOD - .5, 3.)),
+		is_equal_approx(s.height(-.5, 3.), s.height(spec.SandPeriod - .5, 3.)),
 		"seamless east-west wrap"
 	)
 	expect(
-		is_equal_approx(s.height(-111., -11.77), s.height(-111., Sand.PERIOD - 11.77)),
+		is_equal_approx(s.height(-111., -11.77), s.height(-111., spec.SandPeriod - 11.77)),
 		"seamless north-south wrap"
 	)
 	for x in [-10., 0., 10.]:
 		var before: float = s.height(x, 10.)
 		var contact := Vector3(x, before, 10.)
-		var other := Machine.new(s, true)
+		var other = MachineApi.Create(s, true)
 		for i in 6:
 			s.imprint(contact + Vector3.BACK * .11, contact - Vector3.BACK * .11, .23, 1., 7., DT)
 		expect(other.sand.height(x, 10.) < before - .025, "shared displacement across tile edge")
@@ -72,9 +75,9 @@ func test_surface(s):
 
 func test_ridge_parking(s: Sand):
 	for model in 6:
-		var m := Machine.new(s, model)
+		var m = MachineApi.Create(s, model)
 		var lifted := 0.
-		for start in Machine.SITES:
+		for start in spec.MachineSites:
 			m.spawn(start)
 			for w in m.wheels:
 				var foot: Vector3 = m.p + m.basis * (w.anchor - Vector3.UP * w.radius)
@@ -83,13 +86,13 @@ func test_ridge_parking(s: Sand):
 
 
 func test_flight(s, quad):
-	var m = Machine.new(s, quad)
+	var m = MachineApi.Create(s, quad)
 	var count = s.touched
 	m.spawn(Vector2.ZERO)
 	m.p.y += 40
 	m.basis = Basis.IDENTITY
 	m.step(DT, 0., 0., 0., 0., 0., false)
-	expect(absf(m.v.y + Machine.G * DT) < .00001, "free fall")
+	expect(absf(m.v.y + spec.MachineG * DT) < .00001, "free fall")
 	for i in 45:
 		m.step(DT, .4, 0., .7, .8, -.67, false)
 	expect(m.air > .37 and not m.grounded, "in flight")
@@ -101,13 +104,13 @@ func test_flight(s, quad):
 	m.basis = Basis(Vector3.RIGHT, PI)
 	m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled > 0, "inverted landing triggers crash")
-	for i in ceili(Machine.CRASH_TIME / DT) + 2:
+	for i in ceili(spec.MachineCrashTime / DT) + 2:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled <= 0 and m.basis.y.y > .92, "auto recovery")
 
 
 func test_controls(s, quad):
-	var m = Machine.new(s, quad)
+	var m = MachineApi.Create(s, quad)
 	m.spawn(Vector2(-4., 0.))
 	for i in 218:
 		m.step(DT, 1., 0., 0., 0., 0., false)
@@ -131,7 +134,7 @@ func test_controls(s, quad):
 
 func test_jumps(quad):
 	var s = Sand.new()
-	var m = Machine.new(s, quad)
+	var m = MachineApi.Create(s, quad)
 	m.spawn(Vector2.ZERO)
 	var rig = Rig.new()
 	root.add_child(rig)
@@ -206,8 +209,8 @@ func test_jumps(quad):
 
 
 func test_rest(quad):
-	for pos in Machine.SITES:
-		var m = Machine.new(Sand.new(), quad)
+	for pos in spec.MachineSites:
+		var m = MachineApi.Create(Sand.new(), quad)
 		m.spawn(pos)
 		var start = m.p
 		for i in 360:
@@ -220,7 +223,7 @@ func test_rest(quad):
 
 func test_earthworks(quad):
 	var s := Sand.new()
-	var m := Machine.new(s, quad)
+	var m = MachineApi.Create(s, quad)
 	m.spawn(Vector2.ZERO)
 	var depth := 0.
 	for i in 960:
@@ -234,7 +237,7 @@ func test_earthworks(quad):
 	)
 	expect(s.tossed > .0 and s.shifted > .08, "wheel throws excavated sand")
 	expect(absf(m.p.z) < .1 and absf(m.p.x) < .1, "front brake holds while digging")
-	var before := m.rut_depth
+	var before = m.rut_depth
 	# Let the disturbed slope settle when the source of shear stops.
 	for i in 840:
 		s.settle(DT)
@@ -243,7 +246,7 @@ func test_earthworks(quad):
 	var depth_after := 0.
 	for img in s.tiles.values():
 		for value in img.get_data().to_float32_array():
-			balance += value * s.PITCH * s.PITCH
+			balance += value * spec.SandPitch * spec.SandPitch
 			peak = maxf(peak, value)
 			depth_after = maxf(depth_after, -value)
 	print(
@@ -267,7 +270,7 @@ func test_airline(quad):
 	var s := Sand.new()
 	var xs := []
 	for assist in [false, true]:
-		var m := Machine.new(s, quad)
+		var m = MachineApi.Create(s, quad)
 		m.air_assist = assist
 		m.spawn(Vector2.ZERO)
 		m.p += Vector3.UP * 30.
@@ -283,8 +286,8 @@ func test_airline(quad):
 
 func test_impact():
 	var s = Sand.new()
-	var a = Machine.new(s)
-	var b = Machine.new(s, true)
+	var a = MachineApi.Create(s)
+	var b = MachineApi.Create(s, true)
 	a.p = Vector3.ZERO
 	b.p = Vector3(.34, 0, 0)
 	a.v = Vector3(2., 0, 0)
@@ -309,7 +312,7 @@ func test_impact():
 
 
 func test_grains():
-	var m = Machine.new(Sand.new())
+	var m = MachineApi.Create(Sand.new())
 	m.spawn(Vector2.ZERO)
 	var spray = preload("res://src/rendering/effects/WheelSpray.cs").new()
 	root.add_child(spray)
@@ -343,16 +346,16 @@ func test_menus():
 	var key = InputEventKey.new()
 	key.pressed = true
 	key.physical_keycode = KEY_M
-	expect(g.controls.event(key) == [Keys.RIGHT, "ok"], "second keyboard join")
-	expect(Keys.axis(.11) == 0 and Keys.axis(1.) > .99, "analog dead zone")
+	expect(g.controls.event(key) == [spec.RideControlsRight, "ok"], "second keyboard join")
+	expect(RideControlsApi.axis(.11) == 0 and RideControlsApi.axis(1.) > .99, "analog dead zone")
 	g.press(3, "ok")
 	expect(g.home.page == "Single Player","solo options")
 	g.press(3, "ok")
-	expect(g.mode == g.Mode.RIDE and g.active == 1 and g.controls.slots[0] == 3, "solo")
+	expect(g.mode == spec.RideGameModeRide and g.active == 1 and g.controls.slots[0] == 3, "solo")
 	g.device_changed(3, false)
-	expect(g.mode == g.Mode.PAUSE and g.controls.reconnect == 0, "device loss pauses")
+	expect(g.mode == spec.RideGameModePause and g.controls.reconnect == 0, "device loss pauses")
 	g.press(4, "ok")
-	expect(g.mode == g.Mode.RIDE and g.controls.slots[0] == 4, "device reassigned")
+	expect(g.mode == spec.RideGameModeRide and g.controls.slots[0] == 4, "device reassigned")
 	g.garage()
 	g.press(-2, "down")
 	expect(g.rows()[g.cursor]=="Multiplayer", "multiplayer below single player")
@@ -363,15 +366,15 @@ func test_menus():
 	expect(g.home.page == "Split screen" and g.layout == 1,"split screen setup")
 	g.press(1, "ok")
 	g.press(1, "ok")
-	expect(g.mode == g.Mode.JOIN, "same pad cannot join twice")
+	expect(g.mode == spec.RideGameModeJoin, "same pad cannot join twice")
 	g.device_changed(1, false)
-	expect(g.mode == g.Mode.GARAGE, "lost player during join")
+	expect(g.mode == spec.RideGameModeGarage, "lost player during join")
 	if g.home.page == "":
 		g.home.enter(g,"Multiplayer")
 		g.home.enter(g,"Split screen")
 	g.press(3, "ok")
 	g.press(6, "ok")
-	expect(g.mode == g.Mode.RIDE and g.layout == 1 and g.active == 2, "side by side")
+	expect(g.mode == spec.RideGameModeRide and g.layout == 1 and g.active == 2, "side by side")
 	expect(g.riders[0].sand == g.riders[1].sand, "one terrain per game")
 	for i in 154:
 		g.advance(DT, [[.8, 0., 0., 0., 0., false], [0., 0., 0., 0., 0., false]])
@@ -389,15 +392,15 @@ func test_menus():
 	g.cursor = g.rows().find("Restart line")
 	g.press(3, "ok")
 	expect(
-		g.mode == g.Mode.RIDE and g.riders[0].p.distance_to(p) < .3 and g.riders[0].speed() == 0,
+		g.mode == spec.RideGameModeRide and g.riders[0].p.distance_to(p) < .3 and g.riders[0].speed() == 0,
 		"restart at mark"
 	)
 	g.device_changed(3, false)
 	g.device_changed(6, false)
-	g.press(Keys.LEFT, "ok")
-	expect(g.mode == g.Mode.PAUSE, "wait for both riders to return")
-	g.press(Keys.RIGHT, "ok")
-	expect(g.mode == g.Mode.RIDE, "both pads replaced")
+	g.press(spec.RideControlsLeft, "ok")
+	expect(g.mode == spec.RideGameModePause, "wait for both riders to return")
+	g.press(spec.RideControlsRight, "ok")
+	expect(g.mode == spec.RideGameModeRide, "both pads replaced")
 	g.store_path = "res://build/testing-riders.cfg"
 	g.demo = false
 	g.best = 2.54

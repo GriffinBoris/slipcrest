@@ -1,8 +1,11 @@
 extends SceneTree
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Parks = preload("res://src/simulation/terrain/parks.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Desert = preload("res://src/rendering/terrain/desert.gd")
+
+static var constants = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Desert = preload("res://src/rendering/terrain/DesertSky.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -31,11 +34,11 @@ func run():
 
 
 func terrain():
-	var s := Sand.new(412)
+	var s = SandApi.Create(412)
 	for spec in [["park", 2], ["park_light", 4], ["twilight", 1]]:
 		var file := FileAccess.open("res://assets/sand/" + spec[0] + ".bin", FileAccess.READ)
-		expect(file and file.get_length() == Parks.SIZE * Parks.SIZE * spec[1], spec[0])
-	for p in Parks.SITES:
+		expect(file and file.get_length() == constants.ParksSize * constants.ParksSize * spec[1], spec[0])
+	for p in constants.ParksSites:
 		expect(s.support(p.x, p.y).y > .945, "safe start at " + str(p))
 		var corners := 0.
 		for i in 2:
@@ -43,52 +46,52 @@ func terrain():
 				corners += s.base(p.x + i, p.y + j)
 		expect(absf(s.base(p.x + .5, p.y + .5) - .25 * corners) < .00001, "bilinear contact")
 	for border: float in [-1022., -866., 755., 1022.]:
-		var x := Parks.X + border
+		var x = constants.ParksX + border
 		expect(absf(s.base(x + .002, 31.) - s.base(x - .002, 31.)) < .015, "edge continuity")
-	var wall := Parks.SITES[0]
-	var climb := s.base(wall.x, wall.y + 108.) - s.base(wall.x, wall.y)
+	var wall = constants.ParksSites[0]
+	var climb = s.base(wall.x, wall.y + 108.) - s.base(wall.x, wall.y)
 	expect(climb > 32. and climb < 35., "hill climb elevation gain")
-	var bowl := Parks.SITES[1]
-	var low := s.base(bowl.x, bowl.y + 135.)
-	var drop := s.base(bowl.x, bowl.y) - low
+	var bowl = constants.ParksSites[1]
+	var low = s.base(bowl.x, bowl.y + 135.)
+	var drop = s.base(bowl.x, bowl.y) - low
 	expect(drop > 44. and drop < 48., "bowl descent")
 	expect(s.base(bowl.x, bowl.y + 276.) - low > 39., "opposite rim of Titan Bowl")
-	var canyon := Parks.SITES[3]
+	var canyon = constants.ParksSites[3]
 	for side in [-1., 1.]:
-		var lift := s.base(canyon.x + side * 108., canyon.y) - s.base(canyon.x, canyon.y)
+		var lift = s.base(canyon.x + side * 108., canyon.y) - s.base(canyon.x, canyon.y)
 		expect(lift > 31., "solid canyon wall")
-	var flat := Parks.SITES[5]
+	var flat = constants.ParksSites[5]
 	for side: float in [-32., 0., 32.]:
 		var peak := 0.
-		var x := flat.x + side
+		var x = flat.x + side
 		for i in 1281:
 			peak = maxf(peak, absf(s.height(x, flat.y + i) - 71.))
 		expect(peak < .096, "level half mile plus braking area")
-	var camp := Parks.SITES[4]
+	var camp = constants.ParksSites[4]
 	expect(s.base(camp.x + 18., camp.y + 40.) - s.base(camp.x, camp.y + 40.) > 4., "camp ledge")
 
 
 func atmosphere():
 	var world := Desert.new()
 	root.add_child(world)
-	var s := Sand.new(4466)
-	var riders := [Machine.new(s), Machine.new(s)]
+	var s = SandApi.Create(4466)
+	var riders := [MachineApi.Create(s), MachineApi.Create(s)]
 	world.conditions(0, 0., riders)
-	var sun := world.key.basis.z.y
-	var gust := s.airflow(10.).z
+	var sun = world.key.basis.z.y
+	var gust = s.airflow(10.).z
 	world.conditions(1, 0., riders)
 	expect(world.key.basis.z.y < sun * .4, "low sunset angle")
 	world.conditions(2, 0., riders)
 	expect(world.key.light_energy < .65 and world.env.fog_light_energy < .18, "moonlight")
 	world.conditions(3, DT, riders)
 	expect(s.airflow(10.).z > gust + 8. and s.storm, "wind changes in the contact model")
-	var haze := world.env.fog_density
+	var haze = world.env.fog_density
 	world.conditions(3, .83, riders)
 	expect(world.env.fog_density > .008 and world.env.fog_density != haze, "storm visibility")
 	world.conditions(0, 0., riders)
 	expect(not s.storm and is_equal_approx(s.airflow(10.).z, gust), "clear air restored")
 	world.conditions(4, 66., riders)
-	var low := world.key.basis.z.y
+	var low = world.key.basis.z.y
 	expect(low < .16 and world.key.light_energy > 1.5, "low sun during a dusk ride")
 	world.conditions(4, 0., riders)
 	expect(world.dusk_time == 66., "pausing freezes the dusk clock")
@@ -115,31 +118,31 @@ func spin_pit():
 	expect(slipping > 5 and s.slid > .0001, "loose pit walls slip under wheelspin")
 	for tick in 600:
 		s.settle(DT)
-	var volume := s.tossed
+	var volume = s.tossed
 	for tile in s.tiles.values():
 		for d in tile.get_data().to_float32_array():
 			volume += d
-	expect(absf(volume * Sand.PITCH * Sand.PITCH) < .000001, "pit slippage conserves sand")
+	expect(absf(volume * constants.SandPitch * constants.SandPitch) < .000001, "pit slippage conserves sand")
 	expect(s.slides.is_empty() and s.in_flight.is_empty(), "pit settles after spin stops")
 
 
 func ride(site: int, coast := false):
 	var s := Sand.new()
-	var m := Machine.new(s)
-	var start := Parks.SITES[site]
+	var m = MachineApi.Create(s)
+	var start = constants.ParksSites[site]
 	m.spawn(start)
 	var distance := 108. if site == 0 else 470.
-	var label: String = Parks.PLACES[site] + (" coast" if coast else " full power")
+	var label: String = constants.ParksPlaces[site] + (" coast" if coast else " full power")
 	var landings := [66., 118., 190., 245., 345.]
 	var on_line := true
 	for tick in 4200:
 		# Roll off after the apex of the fifth jump to settle the rear.
 		# The other pass stays at full throttle all the way through.
-		var lift := coast and m.launch_count == 4 and m.air > .3 and m.v.y < 0.
-		var before := m.launch_count
+		var lift = coast and m.launch_count == 4 and m.air > .3 and m.v.y < 0.
+		var before = m.launch_count
 		m.step(DT, 0. if lift else 1., 0., 0., 0., 0., false)
 		s.settle(DT)
-		var progress := m.p.z - start.y
+		var progress = m.p.z - start.y
 		if site == 2 and m.launch_count > before:
 			if before < landings.size():
 				on_line = on_line and m.last_air > .9 and absf(progress - landings[before]) < 15.

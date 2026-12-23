@@ -1,4 +1,6 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 # Loopback-only two-client acceptance test. Explicitly pace simulated
 # inputs, including reconnect waits, to respect the real relay limits.
 const Game = preload("res://src/main.tscn")
@@ -35,7 +37,7 @@ func player(n):
 	root.add_child(g)
 	g.selection[0]=4
 	g.room_endpoint=link
-	g.site=g.PARK_START+5
+	g.site=spec.RideGameParkStart+5
 	g.weather=5
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2,"ok")

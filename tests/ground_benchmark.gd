@@ -1,5 +1,6 @@
 extends SceneTree
-const Job = preload("res://src/delivery/copper_run.gd")
+
+static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 
 # Fixed input, per-frame time and weather. Run with --disable-render-loop
 # so each sample includes one real GPU draw, even in a hidden desktop window.
@@ -15,7 +16,7 @@ func _initialize():
 func draw():
 	for tick in 4:
 		g.advance(DT,[[.57,0.,0.,0.,0.,false]])
-		Job.tick(demo.route, g, DT)
+		CopperRunApi.tick(demo.route, g, DT)
 	g.update_scene(4.*DT)
 	demo.works.render_live(g,4.*DT)
 	RenderingServer.force_draw(false,4.*DT)

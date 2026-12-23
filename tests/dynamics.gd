@@ -1,7 +1,10 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Drive the production solver at the same fixed rate as the game.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
@@ -27,9 +30,9 @@ func _initialize():
 
 func test_launch(kind: int):
 	var sand := Sand.new()
-	var m := Machine.new(sand, kind)
+	var m = MachineApi.Create(sand, kind)
 	m.spawn(Vector2.ZERO)
-	expect(m.kind == kind and m.wheels.size() == (2 if kind == Machine.MX else 4), "wheel set")
+	expect(m.kind == kind and m.wheels.size() == (2 if kind == spec.MachineMx else 4), "wheel set")
 	var starter := 0
 	var flight := 0.
 	for i in 2400:
@@ -45,7 +48,7 @@ func test_launch(kind: int):
 
 func test_balance(kind: int):
 	var sand := Sand.new()
-	var m := Machine.new(sand, kind)
+	var m = MachineApi.Create(sand, kind)
 	m.spawn(Vector2.ZERO)
 	var nose := 0
 	var tail := 0
@@ -64,7 +67,7 @@ func test_balance(kind: int):
 		sand.settle(DT)
 		if m.stunt == "":
 			continue
-		var wheelie := m.stunt == "Wheelie"
+		var wheelie = m.stunt == "Wheelie"
 		if wheelie:
 			nose += 1
 		else:
@@ -76,10 +79,10 @@ func test_balance(kind: int):
 			if wheel.front == wheelie:
 				raised = raised and not wheel.contact and wheel.force == 0.
 				var axle: Vector3 = wheel.anchor + Vector3.UP * wheel.compression
-				if kind == Machine.MX and wheel.front:
+				if kind == spec.MachineMx and wheel.front:
 					axle.z -= .19 * wheel.compression
-				var center := m.p + m.basis * axle
-				var gap := (
+				var center = m.p + m.basis * axle
+				var gap: float = (
 					(center.y - sand.height(center.x, center.z)) * sand.normal(center.x, center.z).y
 				)
 				gap -= wheel.radius
@@ -91,7 +94,7 @@ func test_balance(kind: int):
 			elif wheel.force > 0.:
 				loaded = true
 		raised = raised and m.grounded and loaded
-	if kind == Machine.RAIL:
+	if kind == spec.MachineRail:
 		expect(nose == 0 and tail == 0, "long wheelbase stays planted")
 	else:
 		expect(nose > 60 and tail > 40, "sustained wheelie and stoppie " + str(kind))
@@ -103,9 +106,9 @@ func test_balance(kind: int):
 
 func test_crash(kind: int):
 	var s := Sand.new()
-	var m := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
-	if kind == Machine.RAIL:
+	if kind == spec.MachineRail:
 		# A roof impact exercises the roll cage.
 		m.basis = Basis(Vector3.RIGHT, PI)
 		m.p.y += 1.7
@@ -116,10 +119,10 @@ func test_crash(kind: int):
 		if m.disabled > 0.:
 			break
 	expect(m.crash_count == 1 and m.crash_velocity.length() > 12., "crash captures momentum")
-	expect(m.disabled == Machine.CRASH_TIME and m.stunt == "", "single release tick")
-	var start := m.p
-	var incoming := m.crash_velocity
-	var moved := s.shifted
+	expect(m.disabled == spec.MachineCrashTime and m.stunt == "", "single release tick")
+	var start = m.p
+	var incoming = m.crash_velocity
+	var moved = s.shifted
 	var peak := 0.
 	var scrub := false
 	for i in 300:
@@ -141,9 +144,9 @@ func test_crash(kind: int):
 
 func test_options(kind: int):
 	var terrain := Sand.new()
-	var stock := Machine.new(terrain, kind)
-	var trail := Machine.new(terrain, kind, [2, 2, 1, 1])
-	var sprint := Machine.new(terrain, kind, [1, 1, 2, 2])
+	var stock = MachineApi.Create(terrain, kind)
+	var trail = MachineApi.Create(terrain, kind, [2, 2, 1, 1])
+	var sprint = MachineApi.Create(terrain, kind, [1, 1, 2, 2])
 	expect(trail.sag > stock.sag and sprint.stiffness > stock.stiffness, "spring options")
 	expect(trail.gearing < stock.gearing and sprint.gearing > stock.gearing, "final drive options")
 	expect(trail.pull < stock.pull and sprint.pull > stock.pull, "power map options")
@@ -161,8 +164,8 @@ func test_options(kind: int):
 
 func test_collision():
 	var s := Sand.new()
-	var a := Machine.new(s, Machine.MX)
-	var b := Machine.new(s, Machine.RAIL)
+	var a = MachineApi.Create(s, spec.MachineMx)
+	var b = MachineApi.Create(s, spec.MachineRail)
 	a.spawn(Vector2.ZERO)
 	b.spawn(Vector2(0., 2.55), PI)
 	a.v.z = 19.

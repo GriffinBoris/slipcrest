@@ -1,4 +1,6 @@
 extends "res://tests/copper_play.gd"
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
 # Graphical loop through both local and network menus on the real scene.
 const PATH="res://build/aeolian/menu-profile.json"
 func run():
@@ -29,7 +31,7 @@ func run():
 	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_A)
 	await photo("aeolian/start")
-	expect(play.activity==play.MX,"park from menu")
+	expect(play.activity==spec.FieldGamesMx,"park from menu")
 	demo.pause(true)
 	demo.hud.visible=false
 	var cam:Camera3D=g.cameras[0]

@@ -1,4 +1,7 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var DropsApi = load("res://src/gameplay/Drops.cs")
 # Two reproducible control inputs. Start at riding speed in Wild Dunes, then
 # take the first training jump from rest and use a short airborne roll input.
 const DT := 1. / 120.
@@ -20,8 +23,8 @@ func start():
 	root.add_child(game)
 	game.world_seed = 275251
 	game.sand.reseed(game.world_seed)
-	game.wild = game.Drops.scout(game.sand)
-	game.site = game.Drops.WILD
+	game.wild = DropsApi.scout(game.sand)
+	game.site = spec.DropsWild
 	game.launch()
 	var m = game.riders[0]
 	m.v = m.basis.z * 24.

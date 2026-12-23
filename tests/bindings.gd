@@ -1,7 +1,9 @@
 extends SceneTree
 
-const Controls = preload("res://src/input/controls.gd")
-const Map = preload("res://src/input/bindings.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
+const Controls = preload("res://src/input/RideControls.cs")
+const Map = preload("res://src/input/KeyBindings.cs")
 var checks := 0
 var failures := 0
 
@@ -39,23 +41,23 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	var c: Controls = g.controls
-	var b := c.binds
+	var b = c.binds
 	var file := "user://test-bindings-%d.cfg" % OS.get_process_id()
 	b.read(file)
 	g.cursor = g.rows().find("Controls")
 	g.dispatch_input(key(KEY_ENTER))
 	g.dispatch_input(key(KEY_ENTER))
-	expect(g.mode == g.Mode.HELP and b.capturing, "open editor from keyboard")
+	expect(g.mode == spec.RideGameModeHelp and b.capturing, "open editor from keyboard")
 	g.dispatch_input(key(KEY_F11))
 	expect(b.capturing and b.mapping[0][0] == KEY_W, "reserve fullscreen")
 	g.dispatch_input(key(KEY_Y))
 	expect(not b.capturing and b.mapping[0][0] == KEY_Y, "bind throttle")
-	b.row = Map.ACTIONS.find("tow")
+	b.row = spec.KeyBindingsActions.find("tow")
 	g.dispatch_input(key(KEY_ENTER))
 	g.dispatch_input(key(KEY_O))
 	expect(b.mapping[1][11] == KEY_T, "swap conflict across keyboard halves")
 	b.begin(2)
-	b.row = Map.ACTIONS.find("cam")
+	b.row = spec.KeyBindingsActions.find("cam")
 	g.dispatch_input(pad(JOY_BUTTON_A))
 	g.dispatch_input(pad(JOY_BUTTON_Y))
 	expect(c.ride_event(pad(JOY_BUTTON_Y), true) == [2, "cam"], "reassigned pad camera command")
@@ -67,17 +69,17 @@ func run():
 	saved.read(file)
 	expect(saved.mapping == b.mapping, "physical keys and pad survive restart")
 	g.dispatch_input(key(KEY_ESCAPE))
-	expect(g.mode == g.Mode.GARAGE, "fixed back command still works")
+	expect(g.mode == spec.RideGameModeGarage, "fixed back command still works")
 	g.launch()
 	c.slots[0] = 2
 	g.dispatch_input(key(KEY_W))
 	expect(c.slots[0] == 2, "old key no longer takes over")
 	g.dispatch_input(key(KEY_Y))
-	expect(c.slots[0] == Controls.LEFT, "keyboard takes over from pad")
+	expect(c.slots[0] == spec.RideControlsLeft, "keyboard takes over from pad")
 	Input.parse_input_event(key(KEY_Y))
 	Input.parse_input_event(key(KEY_4))
 	Input.flush_buffered_events()
-	var pressed := c.poll(0)
+	var pressed = c.poll(0)
 	expect(pressed[0] == 1. and pressed[6].x == 1., "mapped physical throttle and camera held together")
 	Input.parse_input_event(key(KEY_4, false))
 	Input.parse_input_event(key(KEY_SHIFT))
@@ -92,15 +94,15 @@ func run():
 	Input.flush_buffered_events()
 	expect(c.poll(0)[0] == 0., "release throttle")
 	g.dispatch_input(key(KEY_UP))
-	expect(c.slots[0] == Controls.RIGHT, "second keyboard layout works solo")
-	expect(c.ride_event(key(KEY_O), false) == [Controls.LEFT, "tow"], "tow follows binding")
-	expect(c.hint(Controls.RIGHT, "reset") == "T", "recovery prompt follows swap")
-	c.slots = [Controls.LEFT, Controls.RIGHT]
+	expect(c.slots[0] == spec.RideControlsRight, "second keyboard layout works solo")
+	expect(c.ride_event(key(KEY_O), false) == [spec.RideControlsLeft, "tow"], "tow follows binding")
+	expect(c.hint(spec.RideControlsRight, "reset") == "T", "recovery prompt follows swap")
+	c.slots = [spec.RideControlsLeft, spec.RideControlsRight]
 	c.ride_event(pad(JOY_BUTTON_Y), false)
-	expect(c.slots == [Controls.LEFT, Controls.RIGHT], "no takeover across split view")
+	expect(c.slots == [spec.RideControlsLeft, spec.RideControlsRight], "no takeover across split view")
 	# The live toggle shares the HUD control. Neither route can capture
 	# another device's release or override the custom layout.
-	var hud_key: int = b.mapping[0][Map.ACTIONS.find("hud")]
+	var hud_key: int = b.mapping[0][spec.KeyBindingsActions.find("hud")]
 	g.dispatch_input(key(hud_key))
 	g.hold_hud(.15)
 	g.dispatch_input(key(hud_key,false))
@@ -109,7 +111,7 @@ func run():
 	g.hold_hud(.88)
 	g.dispatch_input(key(hud_key,false))
 	expect(g.worms and not g.hud and g.hunt.hunters.size() == 1,"hold switches hunts while riding")
-	var hud_button: int = b.mapping[2][Map.ACTIONS.find("hud")]
+	var hud_button: int = b.mapping[2][spec.KeyBindingsActions.find("hud")]
 	g.dispatch_input(pad(hud_button))
 	g.hold_hud(.52)
 	g.dispatch_input(key(hud_key,false))
@@ -125,7 +127,7 @@ func run():
 	expect(not g.worms and not g.hud,"pause cancels a pending hold")
 	g.garage()
 	g.menu_pad = 2
-	g.mode = g.Mode.FRIEND
+	g.mode = spec.RideGameModeFriend
 	g.lobby.state = "entry"
 	g.lobby.addresses = ["Internet"]
 	g.dispatch_input(key(KEY_KP_8))
@@ -133,15 +135,15 @@ func run():
 	digit.unicode = 53
 	g.dispatch_input(digit)
 	expect(g.lobby._draft.begins_with("85"), "keypad and number row in gamepad lobby")
-	b.row = Map.ACTIONS.size()
+	b.row = spec.KeyBindingsActions.size()
 	b.navigate("ok")
 	saved.read(file)
-	expect(saved.mapping == Map.DEFAULTS, "restore every layout and save")
+	expect(saved.mapping == spec.KeyBindingsDefaults, "restore every layout and save")
 	var cfg := ConfigFile.new()
 	cfg.set_value("keyboard1", "gas", KEY_ESCAPE)
 	cfg.save(file)
 	saved.read(file)
-	expect(saved.mapping == Map.DEFAULTS, "invalid settings cannot unbind pause")
+	expect(saved.mapping == spec.KeyBindingsDefaults, "invalid settings cannot unbind pause")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	g.free()
 	print("Bindings: %d checks, %d failures" % [checks, failures])

@@ -1,7 +1,10 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+static var SloughApi = load("res://src/simulation/terrain/Slough.cs")
 const Game = preload("res://src/main.tscn")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Trails = preload("res://src/storage/trails.gd")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 const HOLD := [0., 0., 0., 0., 0., false]
 const GO := [1., 0., 0., 0., 0., false]
@@ -75,8 +78,8 @@ func run():
 	expect(s.packing.has(key) and s.packing[key].get_data() == packed, "exact tire compaction")
 	expect(g.saved_marks.size() == 1 and g.builds[0][1][4] == 2, "marker and pressure")
 	select_item(g, "Drop zone", "left")
-	expect(g.site == g.MARKED, "select previous marked start")
-	if g.site == g.MARKED:
+	expect(g.site == spec.RideGameMarked, "select previous marked start")
+	if g.site == spec.RideGameMarked:
 		select_item(g, "Ride")
 		var vehicle = g.riders[0]
 		var foot: Vector3 = vehicle.p - vehicle.basis.y * vehicle.com
@@ -112,7 +115,7 @@ func run():
 func rescue(g):
 	select_item(g, "Tow rescue")
 	g.press(-2, "ok")
-	expect(g.mode == g.Mode.JOIN and g.joining_rescue, "rescue needs a second player")
+	expect(g.mode == spec.RideGameModeJoin and g.joining_rescue, "rescue needs a second player")
 	g.press(-3, "ok")
 	expect(g.training and g.riders[1].bogged and g.riders[0].kind == 2, "buried practice setup")
 	var left := InputEventJoypadButton.new()
@@ -175,16 +178,16 @@ func damage_check(store):
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_buffer(bytes.slice(0, bytes.size() - 3))
 		f.close()
-		var blank := Sand.new(12345)
+		var blank = SandApi.Create(12345)
 		expect(
 			not store.restore(blank) and blank.tiles.is_empty(),
 			"corrupt tail cannot restore partial terrain"
 		)
-		for seed_id in range(14 - Trails.KEEP, 15):
+		for seed_id in range(14 - spec.TrailStoreKeep, 15):
 			blank.reseed(seed_id)
 			blank.add(Vector2i(-3, 130), -.04, .6)
 			expect(store.save(blank, []), "new save")
-		expect(DirAccess.get_files_at(store.directory).size() == Trails.KEEP, "bounded storage")
+		expect(DirAccess.get_files_at(store.directory).size() == spec.TrailStoreKeep, "bounded storage")
 		blank.reseed(14)
 		expect(
 			store.restore(blank) and is_equal_approx(blank.pixel(-3, 130), -.04), "negative tiles"
@@ -209,12 +212,12 @@ func long_ride(store):
 	var first := original.get_data()
 	var compact := packing.get_data()
 	for i in 40:
-		world.add(Vector2i(i * Sand.TILE + 72, 84), .00305, 0., false)
+		world.add(Vector2i(i * spec.SandTile + 72, 84), .00305, 0., false)
 	expect(world.tiles.size() == 8 and world.archived.size() == 33, "bounded active sand")
 	expect(world.read_patch(key)[0].get_data() == first and world.archived.has(key),
 		"camera can view distant tracks without changing physics")
 	world.soil.RestoreWind([[Vector2i(39, 0), world.clock + 20., 56]], 0, 0)
-	var front := Sand.Slough.new()
+	var front = SloughApi.new()
 	front.direction = Vector2.DOWN
 	front.position = Vector2(5., 8.)
 	front.duration = .82
@@ -242,7 +245,7 @@ func long_ride(store):
 	world.reseed(0)
 	expect(store.restore(world) and is_equal_approx(world.pixel(cell.x, cell.y), -.162),
 		"second pass digs into older saved terrain")
-	expect(world.cold_bytes > 0 and world.packed(cell.x * Sand.PITCH, cell.y * Sand.PITCH) > .79,
+	expect(world.cold_bytes > 0 and world.packed(cell.x * spec.SandPitch, cell.y * spec.SandPitch) > .79,
 		"second pass hardens the existing floor")
 	world.reseed(0)
 	expect(world.cold_bytes == 0 and world.archived.is_empty(), "seed clears cold cache")
@@ -251,7 +254,7 @@ func long_ride(store):
 func legacy_tracks(store):
 	# The old five-field header is followed by independently compressed
 	# signed height + density images, with no saved slide or wind state.
-	var world := Sand.new(993)
+	var world = SandApi.Create(993)
 	world.add(Vector2i(19, 4), -.08, .53, false)
 	var key := Vector2i.ZERO
 	var height: PackedByteArray = world.tiles[key].get_data()

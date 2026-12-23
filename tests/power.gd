@@ -1,7 +1,9 @@
 extends SceneTree
 
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 const MPH := 2.2369363
 var checks := 0
@@ -10,14 +12,7 @@ var failures := 0
 
 # Keep the full deformable surface and wheel feedback, flattening only
 # the underlying hills and initial soil variation for comparable runs.
-class Patch:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .56)
+const Patch = preload("res://tests/fixtures/PowerPatch.cs")
 
 
 func expect(ok: bool, label: String):
@@ -47,7 +42,7 @@ func _initialize():
 # three-second average smooths individual tyre and gearshift transients.
 func measure(track: Sand, k: int, setting: int, ticks: int, report: bool) -> Dictionary:
 	track.reseed(0)
-	var m = Machine.new(track, k, [0, 0, setting, 0, 0])
+	var m = MachineApi.Create(track, k, [0, 0, setting, 0, 0])
 	m.spawn(Vector2.ZERO)
 	var t30 := 0.
 	var t60 := 0.
@@ -113,7 +108,7 @@ func run_checks():
 			expect(valley.flights >= 1 and not valley.crashes, label + "jump and land")
 		var track := Patch.new()
 		track.reseed(0)
-		var m = Machine.new(track, k)
+		var m = MachineApi.Create(track, k)
 		m.spawn(Vector2.ZERO)
 		expect(m.caged() == (k in [2, 4, 5]), label + "cage")
 		expect(not m.manual and not m.shift(1), label + "automatic by default")

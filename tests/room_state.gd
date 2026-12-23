@@ -1,10 +1,15 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var FriendPoseApi = load("res://src/network/FriendPose.cs")
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var RoomCampApi = load("res://src/network/RoomCamp.cs")
+static var RoomSandApi = load("res://src/simulation/multiplayer/RoomSand.cs")
+
 const Game = preload("res://src/main.tscn")
-const Group = preload("res://src/network/room_ride.gd")
-const Pose = preload("res://src/network/friend_pose.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Lobby = preload("res://src/ui/friend_lobby.gd")
+const Group = preload("res://src/network/RoomRide.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Lobby = preload("res://src/ui/FriendLobby.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -23,7 +28,7 @@ func _initialize():
 
 func browser():
 	var lobby := Lobby.new()
-	lobby.addresses = [Lobby.INTERNET, Lobby.DIRECT]
+	lobby.addresses = [spec.FriendLobbyInternet, spec.FriendLobbyDirect]
 	expect(lobby.press("ok") == "host", "code-only by default")
 	lobby.press("up")
 	expect(lobby.press("ok") == "public", "public is opt-in")
@@ -41,23 +46,23 @@ func browser():
 
 
 func packet(group, id: int, position: Vector2, model: int) -> PackedByteArray:
-	var m := Machine.new(group.ground, model)
+	var m = MachineApi.Create(group.ground, model)
 	m.spawn(position)
 	var data := PackedByteArray([id,0,model,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0])
-	data.append_array(Pose.encode(m))
+	data.append_array(FriendPoseApi.encode(m))
 	return data
 
 
 func full_room_sand():
-	var sand := preload("res://src/simulation/multiplayer/room_sand.gd").new(0)
+	var sand = RoomSandApi.Create(0)
 	var hits := []
 	var frame := PackedByteArray()
-	frame.resize(18 + 16 * sand.STRIDE)
+	frame.resize(18 + 16 * spec.RideSandStride)
 	frame.fill(0)
 	for tick in 4:
 		frame[14 + tick] = 4
 		for wheel in 4:
-			var i := 18 + (tick * 4 + wheel) * sand.STRIDE
+			var i = 18 + (tick * 4 + wheel) * spec.RideSandStride
 			frame.encode_float(i, 2. * tick + wheel)
 			frame[i + 12] = 70
 			frame[i + 13] = 125
@@ -76,24 +81,27 @@ func full_room_sand():
 
 
 func restored_cuts(g):
-	var host := Group.Camp.new()
-	var guest := Group.Camp.new()
-	var source := Group.Ground.new(0)
+	var host = RoomCampApi.new()
+	var guest = RoomCampApi.new()
+	var source = RoomSandApi.Create(0)
 	var key := Vector2i(3, 2)
-	var cell := key * source.TILE + Vector2i(10, 25)
+	var cell = key * spec.SandTile + Vector2i(10, 25)
 	source.add(cell, -16., .72, false)
 	source.add(cell + Vector2i.RIGHT, 3.5, 0., false)
 	source.add(cell + Vector2i.DOWN, -.025, 0., false)
 	host.saved[key] = [source.encoded_patch(key), source.patch_bytes(key)]
 	host.reopen = true
 	g.riders[0].spawn(Vector2.ZERO)
-	var session := {"peers": {2: {"model": g.riders[0]}}}
+	var session := Group.new()
+	var peer := preload("res://src/network/RoomRider.cs").new()
+	peer.model = g.riders[0]
+	session.peers[2] = peer
 	var room = g.session.room
 	room.you = 2
 	var packet := PackedByteArray()
-	for chunk in Group.Camp.LIMIT:
-		host.extend(session, packet)
-		if packet.size() != Group.Camp.SIZE:
+	for chunk in spec.RoomCampLimit:
+		packet = host.extend(session, packet)
+		if packet.size() != spec.RoomCampSize:
 			break
 		guest.receive(g, 1, packet)
 		if not host.outgoing:
@@ -109,13 +117,13 @@ func restored_cuts(g):
 	raw.resize(24 * 24 * 3)
 	raw.encode_half(0, NAN)
 	var bad := raw.compress(FileAccess.COMPRESSION_ZSTD)
-	packet.resize(Group.Camp.SIZE)
+	packet.resize(spec.RoomCampSize)
 	packet.encode_u16(42, 2)
 	packet.encode_s16(44, key.x + 1)
 	packet.encode_s16(46, key.y)
-	packet[49] = Group.Camp.CODEC
+	packet[49] = spec.RoomCampCodec
 	packet[50] = 24
-	packet[51] = Group.Camp.WIDE
+	packet[51] = spec.RoomCampWide
 	packet.encode_u16(52, bad.size())
 	for i in bad.size():
 		packet[56+i] = bad[i]
@@ -137,8 +145,8 @@ func run():
 	room.room.hosting = true
 	room.room._notice('{"you":1,"world":"000000000000","code":"0032","name":"Red Gulch","public":false}')
 	room.room._notice('{"roster":[[1,0]]}')
-	room.tick(g)
-	expect(g.mode == g.Mode.RIDE and room.playing and room.ground != offline, "solo creator rides immediately")
+	room.tick(g, 1.0 / 60.0)
+	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
 	expect(g.inside_area(Vector2(4000., 300.)) and not g.inside_area(Vector2(4200.,0.)), "half-width district")
 	var local: Machine = g.riders[0]
 	local.p.x = 4100.
@@ -152,17 +160,17 @@ func run():
 		var frame := packet(room,i,Vector2(i * 9.,0.), i%6)
 		expect(frame.size() == (318 if i%6 == 0 else 462), "fixed frame length")
 		room.room.incoming.append(frame)
-	room.tick(g)
+	room.tick(g, 1.0 / 60.0)
 	expect(room.peers.size() == 9 and not room.peers.has(11), "ten total, reject unknown sender")
 	var first: Machine = room.peers[2].model
-	var original := first.p
+	var original = first.p
 	var bad := packet(room,2,Vector2(19.,0.),2)
 	bad.encode_float(26,NAN)
 	room.room.incoming.append(bad)
-	room.tick(g)
+	room.tick(g, 1.0 / 60.0)
 	expect(first.p == original, "reject invalid pose before applying")
 	var old := packet(room, 2, Vector2(19., 0.), 2)
-	old.encode_u32(18, Pose.PREVIOUS_MAGIC | 2)
+	old.encode_u32(18, spec.FriendPosePreviousMagic | 2)
 	room._frame(g, old)
 	expect(room.warned_version and first.p == original, "warn once and ignore incompatible riders")
 	# The relay replays recent terrain with sender zero, including after a
@@ -174,7 +182,7 @@ func run():
 	old.append_array(bed.stream.Drain(4))
 	room._frame(g, old)
 	expect(bed.backlog == 0, "previous sand solver cannot replay into this room")
-	old.encode_u32(18, Pose.MAGIC | 2)
+	old.encode_u32(18, spec.FriendPoseMagic | 2)
 	room._frame(g, old)
 	expect(bed.backlog == 1, "current sweep accepted from room history")
 	expect(room.teleport(g,2) and local.p.distance_to(first.p) >= 6., "clear arrival")
@@ -183,14 +191,14 @@ func run():
 	room.target = 2
 	room.room.incoming.append(packet(room,12,Vector2(34.,25.),5))
 	room.room.incoming.append(packet(room,2,Vector2(31.,21.),1))
-	room.tick(g)
+	room.tick(g, 1.0 / 60.0)
 	expect(room.target == 0 and not room.teleport(g,2), "disconnect invalidates target")
 	expect(room.peers.size() == 9 and room.peers.has(12) and not room.peers.has(2), "seat reuse cannot revive old rider")
 	for i in 8:
 		g.advance(DT, [[1.,0.,0.,0.,0.,false]])
 	expect(room.ground.contacts.CutBytes == 0 and room.ground.ticks == 8, "one frame per four local ticks")
 	room.room.seats = {1:0}
-	room.tick(g)
+	room.tick(g, 1.0 / 60.0)
 	expect(room.peers.is_empty() and room.playing, "keep riding when everyone leaves")
 	restored_cuts(g)
 	g.garage()

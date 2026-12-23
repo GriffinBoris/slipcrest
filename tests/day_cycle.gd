@@ -1,8 +1,12 @@
 extends SceneTree
-const Desert = preload("res://src/rendering/terrain/desert.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Camp = preload("res://src/world/camp.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Desert = preload("res://src/rendering/terrain/DesertSky.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Camp = preload("res://src/world/DesertCamp.cs")
 var checks := 0
 var failures := 0
 
@@ -23,21 +27,21 @@ func run():
 	root.add_child(sky)
 	var camp := Camp.new()
 	sky.add_child(camp)
-	var s := Sand.new(887)
-	var pair := [Machine.new(s), Machine.new(s)]
+	var s = SandApi.Create(887)
+	var pair := [MachineApi.Create(s), MachineApi.Create(s)]
 	pair[1].p.x = 1780.
 	var noon := Vector3.ZERO
 	var morning := Vector3.ZERO
 	for instant: float in [0., 166., 390., 402., 480., 527., 641., 658., 720.]:
 		s.clock = instant
 		s.sample_air()
-		sky.conditions(Desert.CYCLE, .25, pair)
-		var dir := sky.key.basis.z
+		sky.conditions(spec.DesertSkyCycle, .25, pair)
+		var dir = sky.key.basis.z
 		expect(dir.is_finite() and is_equal_approx(dir.length(), 1.), "valid key light")
 		expect(sky.moon_dir.is_equal_approx(-sky.sun_dir), "opposing moon")
-		expect(sky.cycle_time == fposmod(instant, Desert.CYCLE_LENGTH), "time follows saved world")
-		var airflow := sky.cloud_state
-		sky.conditions(Desert.CYCLE, 0., pair)
+		expect(sky.cycle_time == fposmod(instant, spec.DesertSkyCycleLength), "time follows saved world")
+		var airflow = sky.cloud_state
+		sky.conditions(spec.DesertSkyCycle, 0., pair)
 		expect(sky.cloud_state == airflow and sky.key.basis.z == dir, "frozen while paused")
 		match int(instant):
 			0:
@@ -57,13 +61,13 @@ func run():
 				expect(sky.sun_dir.x < 0. and sky.sun_dir.y > 0., "sun rises opposite sunset")
 			720:
 				expect(morning.is_equal_approx(dir), "continuous loop")
-	var old := sky.cloud_state
+	var old = sky.cloud_state
 	s.clock += 20.
 	s.sample_air()
 	sky.conditions(0, 0., pair)
 	expect(not sky.lamp_needed and not camp.poles[0].visible, "return to normal daylight")
 	expect(old.distance_to(sky.cloud_state) > 133., "upper wind drives cloud projection")
-	var day := sky.cloud_state
+	var day = sky.cloud_state
 	sky.conditions(0, 0., [pair[1]])
 	expect(day == sky.cloud_state, "switching camera cannot move shadows")
 	s.reseed(885)

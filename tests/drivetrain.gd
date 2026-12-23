@@ -1,20 +1,16 @@
 extends SceneTree
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
 
 
 # Controlled level test bed. Keep production deformation and compaction.
-class Patch:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .91)
+const Patch = preload("res://tests/fixtures/DrivetrainPatch.cs")
 
 
 func expect(ok: bool, label: String):
@@ -38,8 +34,8 @@ func _initialize():
 
 func test_rotor(s: Sand, kind: int):
 	s.reseed(0)
-	var m := Machine.new(s, kind, [0, 0, 0, 0])
-	var heavy := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind, [0, 0, 0, 0])
+	var heavy = MachineApi.Create(s, kind)
 	heavy.engine_inertia *= 3.
 	for vehicle in [m, heavy]:
 		vehicle.spawn(Vector2.ZERO)
@@ -52,18 +48,18 @@ func test_rotor(s: Sand, kind: int):
 			vehicle.step(DT, 1., 0., 0., 0., 0., false)
 	expect(m.rpm > heavy.rpm + 100., "larger flywheel gains speed more slowly")
 	expect(m.clutch > .95 and m.shaft_torque > 0., "drive through clutch")
-	var before := m.engine_omega
+	var before = m.engine_omega
 	for tick in 60:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.clutch == 0. and m.shaft_torque == 0., "clutch disengages at idle")
-	expect(m.engine_omega < before and m.engine_omega >= Machine.IDLE, "closed throttle decay")
+	expect(m.engine_omega < before and m.engine_omega >= spec.MachineIdle, "closed throttle decay")
 
 
 func test_flight(s: Sand, kind: int):
 	var pitch: Array[float] = []
 	var z: Array[float] = []
 	for mode in 3:
-		var m := Machine.new(s, kind)
+		var m = MachineApi.Create(s, kind)
 		m.spawn(Vector2.ZERO)
 		m.p.y += 28.
 		m.v.z = 18.
@@ -71,7 +67,7 @@ func test_flight(s: Sand, kind: int):
 		m.grounded = false
 		m.air_assist = false
 		m.engine_omega = 700.
-		m.rpm = m.engine_omega * Machine.RPM_PER_RAD
+		m.rpm = m.engine_omega * spec.MachineRpmPerRad
 		for w in m.wheels:
 			w.speed = 35.
 		for tick in 20:
@@ -94,7 +90,7 @@ func test_pressure(s: Sand, kind: int):
 	var travel: Array[float] = []
 	for inflation in [1, 0, 2]:
 		s.reseed(0)
-		var m := Machine.new(s, kind, [0, 0, 0, 0, inflation])
+		var m = MachineApi.Create(s, kind, [0, 0, 0, 0, inflation])
 		m.spawn(Vector2.ZERO)
 		m.v.z = 10.
 		for w in m.wheels:
@@ -113,7 +109,7 @@ func test_pressure(s: Sand, kind: int):
 
 func test_rescue(s: Sand, kind: int):
 	s.reseed(0)
-	var m := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO, .41)
 	s.add(Vector2i(118, -90), -.03)
 	m.bury_for_rescue()
@@ -121,9 +117,9 @@ func test_rescue(s: Sand, kind: int):
 	for patch in s.tiles.values():
 		for h in patch.get_data().to_float32_array():
 			net += h
-	expect(absf(net * Sand.PITCH * Sand.PITCH) < .00001, "rescue pit redistributes volume")
+	expect(absf(net * spec.SandPitch * spec.SandPitch) < .00001, "rescue pit redistributes volume")
 	expect(is_equal_approx(s.pixel(118, -90), -.03), "unrelated sand remains")
-	var start := m.p
+	var start = m.p
 	for tick in 120:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		s.settle(DT)
@@ -133,7 +129,7 @@ func test_rescue(s: Sand, kind: int):
 	var direction := Basis(Vector3.UP, .41).z
 	for tick in 240:
 		m.tow_load = .68
-		m.v += direction * (DT * m.tow_load * .8 * Machine.G)
+		m.v += direction * (DT * m.tow_load * .8 * spec.MachineG)
 		m.step(DT, 0., 0., 0., 0., 0., false)
 		s.settle(DT)
 		if tick == 0:
@@ -145,7 +141,7 @@ func test_rescue(s: Sand, kind: int):
 
 func test_bog():
 	var s := Sand.new()
-	var m := Machine.new(s, Machine.UTILITY)
+	var m = MachineApi.Create(s, spec.MachineUtility)
 	m.spawn(Vector2.ZERO)
 	for tick in 2280:
 		m.step(DT, 1., 1., 0., 0., 0., false)

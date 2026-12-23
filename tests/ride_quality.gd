@@ -1,11 +1,14 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
 const Game=preload("res://src/main.tscn")
-const Machine=preload("res://src/simulation/vehicles/machine.gd")
-const Soil=preload("res://src/simulation/multiplayer/room_sand.gd")
-const Group=preload("res://src/network/room_ride.gd")
-const Rig=preload("res://src/rendering/vehicles/rig.gd")
-const Prefs=preload("res://src/storage/preferences.gd")
+const Machine=preload("res://src/simulation/vehicles/Machine.cs")
+const Soil=preload("res://src/simulation/multiplayer/RoomSand.cs")
+const Group=preload("res://src/network/RoomRide.cs")
+const Rig=preload("res://src/rendering/vehicles/VehicleRig.cs")
+const Prefs=preload("res://src/storage/RidePreferences.cs")
 const DT:=1./120.
 var failures:=0
 var checks:=0
@@ -23,7 +26,7 @@ func _initialize():
 
 
 func garage(g):
-	g.mode=g.Mode.SHOP
+	g.mode=spec.RideGameModeShop
 	g.customize("Performance lab",1)
 	for model in 6:
 		g.selection[0]=model
@@ -79,7 +82,7 @@ func garage(g):
 
 func hot_clutch():
 	# A stationary driven axle on a stand gives a repeatable slip load.
-	var m:=Machine.new(Soil.new(),Machine.RAIL)
+	var m = MachineApi.Create(Soil.new(),spec.MachineRail)
 	m.equip([0,0,0,0,0,0,1,0])
 	m.manual=true
 	m.throttle=1.
@@ -99,10 +102,10 @@ func settings(g):
 	prefs.scale=1.
 	prefs.apply_scale(g)
 	expect(is_equal_approx(view.scaling_3d_scale,.85),"garage is cheaper")
-	g.mode=g.Mode.RIDE
+	g.mode=spec.RideGameModeRide
 	prefs.apply_scale(g)
 	expect(view.scaling_3d_scale==1.,"full quality can return on launch")
-	for i in range(prefs.SHADOWS,prefs.AA+1):
+	for i in range(spec.RidePreferencesShadows,spec.RidePreferencesAa+1):
 		g.cursor=i
 		prefs.press(g,"right")
 	expect(g.desert.key.directional_shadow_max_distance==42. and prefs.light_spray,"effects are independently adjustable")
@@ -112,7 +115,7 @@ func settings(g):
 	var other:=Prefs.new()
 	other.read(cfg)
 	expect(other.values==prefs.values,"device settings persist")
-	g.mode=g.Mode.GARAGE
+	g.mode=spec.RideGameModeGarage
 	prefs.measuring=true
 	for i in 58:
 		prefs.observe(g,.38 if i==12 else .046)
@@ -132,11 +135,11 @@ func settings(g):
 
 func packet(id:int, x:float) -> PackedByteArray:
 	var frame:=PackedByteArray()
-	frame.resize(18+Soil.STRIDE*4)
+	frame.resize(18+spec.RideSandStride*4)
 	frame.encode_u16(0,id)
 	for j in 4:
 		frame[14+j]=1
-		var at:=18+j*Soil.STRIDE
+		var at = 18+j*spec.RideSandStride
 		frame.encode_float(at,x)
 		frame.encode_float(at+4,j*.1)
 		frame[at+12]=65
@@ -174,7 +177,7 @@ func bank_budget():
 		var at:=-13.-i*.65
 		var data:=packet(i+2,at)
 		for j in 4:
-			var start:=18+j*Soil.STRIDE
+			var start = 18+j*spec.RideSandStride
 			data.encode_half(start+10,-.10)
 			data.encode_half(start+14,1.2)
 			data.encode_half(start+20,14.)
@@ -187,11 +190,11 @@ func bank_budget():
 	near.drain_contacts(Vector3(-15.,0.,0.))
 	expect(soil.contacts.BankPasses>0 and not soil.bank_only and soil.shifted>0.,"distant cuts leave real banks")
 	expect(not near.contacts.BankPasses and not near.bank_only,"near contacts keep airborne transfer")
-	var volume:=soil.tossed
+	var volume = soil.tossed
 	for tile in soil.tiles.values():
 		for height in tile.get_data().to_float32_array():
 			volume+=height
-	expect(absf(volume*Soil.PITCH*Soil.PITCH)<.000001,"remote banks conserve cut volume")
+	expect(absf(volume*spec.SandPitch*spec.SandPitch)<.000001,"remote banks conserve cut volume")
 
 
 func correction(g):
@@ -201,11 +204,11 @@ func correction(g):
 	room.room.hosting=true
 	room.room._notice('{"you":2,"world":"000000000000","code":"0042","name":"Low Sun","public":true}')
 	room.room._notice('{"roster":[[1,0],[2,1],[3,2]]}')
-	room.tick(g)
+	room.tick(g, 1.0 / 60.0)
 	var guest=room.ground
 	var leader:=Soil.new()
 	var pos:Vector3=g.riders[0].p+Vector3(-10.,0.,0.)
-	var square:=Vector2i((Vector2(pos.x,pos.z)/leader.repair.STEP).floor())
+	var square:=Vector2i((Vector2(pos.x,pos.z)/spec.RoomRepairStep).floor())
 	var origin:=square*32
 	var tile:=Vector2i(origin.x>>7,origin.y>>7)
 	leader.get_tile(tile).fill(Color(-.24,0.,0.))
@@ -213,12 +216,18 @@ func correction(g):
 	guest.get_tile(tile).fill(Color(-.20,0.,0.))
 	leader.repair.touch(Vector2(pos.x,pos.z),0.)
 	leader.clock=1.
-	var mock={"ground":leader,"room":{"you":1,"seats":{1:0,2:1}},"peers":{2:{"model":g.riders[0]}}}
-	var data:=room.rally.packet(g)
-	leader.repair.extend(mock,data)
-	expect(data.size()==450 and data[49]==leader.repair.CODE,"fits existing beacon")
-	var bad:=data.duplicate()
-	bad.encode_u32(50,Group.Pose.PREVIOUS_MAGIC)
+	var mock := Group.new()
+	mock.ground = leader
+	mock.room.you = 1
+	mock.room.seats = {1:0, 2:1}
+	var peer := preload("res://src/network/RoomRider.cs").new()
+	peer.model = g.riders[0]
+	mock.peers[2] = peer
+	var data = room.rally.packet(g)
+	data = leader.repair.extend(mock, data)
+	expect(data.size()==450 and data[49]==spec.RoomRepairCode,"fits existing beacon")
+	var bad = data.duplicate()
+	bad.encode_u32(50,spec.FriendPosePreviousMagic)
 	guest.repair.receive(g,1,bad)
 	expect(guest.repair.change==null,"incompatible correction ignored")
 	bad=data.duplicate()
@@ -249,7 +258,7 @@ func correction(g):
 	guest.repair.receive(g,1,data)
 	expect(guest.repair.change!=null,"quiet track accepts a later sample")
 	room.room._notice('{"roster":[[2,1],[3,2]]}')
-	room.tick(g)
+	room.tick(g, 1.0 / 60.0)
 	expect(not guest.repair.change and not guest.repair.source,"no late repair after leader leaves")
 	g.garage()
 

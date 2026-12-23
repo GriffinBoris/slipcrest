@@ -1,4 +1,7 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var DropsApi = load("res://src/gameplay/Drops.cs")
 # Use the real garage and riding code to show a loaded rail, a sport quad
 # and the same seeded valley in solo and both two-player layouts.
 const DT := 1. / 120.
@@ -20,8 +23,8 @@ func setup():
 	game.layout = 1
 	game.world_seed = 74105
 	game.sand.reseed(game.world_seed)
-	game.wild = game.Drops.scout(game.sand)
-	game.site = game.Drops.WILD
+	game.wild = DropsApi.scout(game.sand)
+	game.site = spec.DropsWild
 	game.showcase()
 	physics_frame.connect(drive)
 
@@ -36,7 +39,7 @@ func finish_run():
 	for m in game.riders:
 		print(
 			"  ",
-			game.RIDES[m.kind],
+			spec.RideGameRides[m.kind],
 			" speed ",
 			int(m.max_speed * .621371),
 			" mph, distance ",
@@ -77,7 +80,7 @@ func drive():
 		game.press(-2, "cam")
 	if tick == 2444:
 		game.press(-2, "cam")
-	if game.mode == game.Mode.RIDE:
+	if game.mode == spec.RideGameModeRide:
 		var orbit := Vector2.ZERO
 		if tick < 1500:
 			orbit = (

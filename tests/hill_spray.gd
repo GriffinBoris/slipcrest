@@ -1,10 +1,12 @@
 extends SceneTree
 
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
 const Chase = preload("res://src/camera/ChaseCamera.cs")
-const Parks = preload("res://src/simulation/terrain/parks.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -38,8 +40,8 @@ func run():
 # advancing the bike over a metre at once. Exclude airborne coasting.
 func climb(s: Sand, stride: int):
 	s.reseed(0)
-	var m := Machine.new(s)
-	m.spawn(Parks.SITES[0])
+	var m = MachineApi.Create(s)
+	m.spawn(spec.ParksSites[0])
 	var camera := Chase.new()
 	var spray := Spray.new()
 	root.add_child(camera)
@@ -100,8 +102,8 @@ func climb(s: Sand, stride: int):
 # released grains so old dust on the approach cannot affect the result.
 func powerslide(s: Sand, side: float):
 	s.reseed(0)
-	var m := Machine.new(s)
-	m.spawn(Parks.SITES[5])
+	var m = MachineApi.Create(s)
+	m.spawn(spec.ParksSites[5])
 	m.v = m.basis.z * 20.
 	for tire in m.wheels:
 		tire.speed = 20. / tire.radius
@@ -117,7 +119,7 @@ func powerslide(s: Sand, side: float):
 		spray.Sync(m.physics, m.sand.soil, m.sand.revision, DT * 4., true)
 		if m.powerslide < .8 or absf(m.wheels.back().lateral_slip) < 2.:
 			continue
-		var left := m.basis.x.slide(Vector3.UP).normalized()
+		var left = m.basis.x.slide(Vector3.UP).normalized()
 		for puff in spray.DustCapacity:
 			if spray.IsJet(puff) and spray.JetAge(puff) < 4. * DT:
 				outward += left.dot(spray.JetVelocity(puff)) * side
@@ -130,12 +132,12 @@ func powerslide(s: Sand, side: float):
 # Reproduce one loaded rear wheel and vary only the signs of the shear,
 # wheel motion and sidewall catch, independently of throttle-map tuning.
 func isolated_wheel(s: Sand):
-	var m := Machine.new(s)
+	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	var rear = m.wheels.back()
 	rear.contact = true
 	rear.hit = Vector3(0., s.height(0., -.74), -.74)
-	rear.force = m.mass * Machine.G
+	rear.force = m.mass * spec.MachineG
 	rear.speed = 55.
 	rear.roost = Vector3(0., 4., -5.)
 	rear.shear = 11.
@@ -151,7 +153,7 @@ func isolated_wheel(s: Sand):
 	m.throttle = 1.
 	rear.force = 0.
 	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no arc after liftoff")
-	rear.force = m.mass * Machine.G
+	rear.force = m.mass * spec.MachineG
 	rear.roost = Vector3.ZERO
 	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "a wheel over a void throws no sand")
 	m.powerslide = 1.
@@ -174,7 +176,7 @@ func isolated_wheel(s: Sand):
 
 # Only the loaded wheel on an uneven crest can feed the dense arc.
 func one_sided(s: Sand):
-	var m := Machine.new(s, Machine.TWIN)
+	var m = MachineApi.Create(s, spec.MachineTwin)
 	m.spawn(Vector2.ZERO)
 	var spray := Spray.new()
 	root.add_child(spray)
@@ -182,7 +184,7 @@ func one_sided(s: Sand):
 	for i in [2, 3]:
 		var axle = m.wheels[i]
 		axle.contact = true
-		axle.force = m.mass * Machine.G * .5
+		axle.force = m.mass * spec.MachineG * .5
 		axle.shear = 7.
 		axle.speed = 30.
 		axle.roost = Vector3(0., 4., -5.)

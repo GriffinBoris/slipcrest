@@ -1,8 +1,10 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
 const Far = preload("res://src/rendering/terrain/TrackAtlas.cs")
-const WIDTH = preload("res://src/rendering/terrain/field.gd").FAR_WIDTH
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var WIDTH: int = spec.GroundMeshFarWidth
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 var checks := 0
 var failures := 0
 
@@ -24,13 +26,13 @@ func _initialize():
 	sand.get_tile(west).fill(Color(-.25, 0., 0.))
 	sand.get_tile(origin).set_pixel(0, 0, Color(-.8, 0., 0.))
 	sand.get_tile(Vector2i.UP).fill(Color(.17, 0., 0.))
-	var edits := sand.edits
+	var edits = sand.edits
 	var old := sand.encoded_patch(west)
 	var reduced := {}
 	var a: Image = Far.Reduce(sand.soil, west, reduced)
 	var b: Image = Far.Reduce(sand.soil, origin, reduced)
 	var c: Image = Far.Reduce(sand.soil, -Vector2i.ONE, reduced)
-	var side := Sand.TILE / 2
+	var side = spec.SandTile / 2
 	expect(is_equal_approx(a.get_pixel(side - 1, 0).r, -.25), "archived negative patch")
 	expect(is_equal_approx(b.get_pixel(0, 0).r, -.05), "a one-cell rut survives the four-by-four filter")
 	expect(a.get_pixel(side, 0) == b.get_pixel(0, 0), "seam across east edge")

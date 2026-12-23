@@ -1,9 +1,12 @@
 extends SceneTree
 
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var ContactBedApi = load("res://src/simulation/terrain/ContactBed.cs")
+
 # Run with graphics to verify both views and all three texture arrays, including the
 # borrowed samples on seams and reuse of a layer after a full window's travel.
 const Game = preload("res://src/main.tscn")
-const Field = preload("res://src/rendering/terrain/field.gd")
+const Field = preload("res://src/rendering/terrain/GroundMesh.cs")
 var failures := 0
 var checks := 0
 
@@ -18,8 +21,8 @@ func check(field: Field, pos: Vector2i, point: Vector2i, cut: float, compaction:
 		checks += 1
 		if cut != 0. or compaction != 0.: failures += 1
 		return
-	var h := field.cuts.get_layer_data(i).get_pixelv(point).r
-	var d := field.density.get_layer_data(i).get_pixelv(point).r
+	var h = field.cuts.get_layer_data(i).get_pixelv(point).r
+	var d = field.density.get_layer_data(i).get_pixelv(point).r
 	checks += 1
 	if absf(h - cut) > .000001 or absf(d - compaction) > .005:
 		failures += 1
@@ -28,7 +31,7 @@ func check(field: Field, pos: Vector2i, point: Vector2i, cut: float, compaction:
 
 func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 	var layer: int = field.tracks.Layer(pos, false)
-	var sample := field.substrate.get_layer_data(layer).get_pixelv(point) if layer >= 0 else Color.BLACK
+	var sample = field.substrate.get_layer_data(layer).get_pixelv(point) if layer >= 0 else Color.BLACK
 	var floor_depth := .185 if present else 0.
 	var pressure := .73 if present else 0.
 	checks += 1
@@ -40,7 +43,7 @@ func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 func check_art(field: Field):
 	var common = field.material.get_shader_parameter("contact_bed")
 	checks+=1
-	if (not common or common != Field.Sand.ContactBed.survey()
+	if (not common or common != ContactBedApi.survey()
 			or field.gravel.get_shader_parameter("contact_bed")!=common
 			or field.drift.get_shader_parameter("contact_bed")!=common):
 		failures+=1
@@ -75,8 +78,8 @@ func check_art(field: Field):
 	checks += 1
 	var points: PackedVector3Array = field.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	# The quarter-pitch ring is nested inside the existing half-pitch ring.
-	var next := (Field.NEAR_GRID + 1) * (Field.NEAR_GRID + 1)
-	if not is_equal_approx(points[next+1].x - points[next].x, Field.Sand.PITCH * .5):
+	var next = (spec.GroundMeshNearGrid + 1) * (spec.GroundMeshNearGrid + 1)
+	if not is_equal_approx(points[next+1].x - points[next].x, spec.SandPitch * .5):
 		failures += 1
 		printerr("FAIL half pitch ring")
 	for key in ["shoal_n","shoal_albedo","shoal_h","silt_n","silt_albedo","silt_h"]:
@@ -86,7 +89,7 @@ func check_art(field: Field):
 			failures += 1
 			printerr("FAIL missing bed scan ",key)
 	checks += 1
-	if not is_equal_approx(points[1].x - points[0].x, Field.Sand.PITCH * .25):
+	if not is_equal_approx(points[1].x - points[0].x, spec.SandPitch * .25):
 		failures += 1
 		printerr("FAIL inner terrain spacing")
 	var fine: Texture2D = field.material.get_shader_parameter("mineral_relief")
@@ -113,8 +116,8 @@ func check_art(field: Field):
 # windows. Simulate stale GPU data by filling unused layers with a real cut.
 # The page lookup must reject every copy while keeping the two valid tracks.
 func check_track_row(field: Field):
-	var world := field.model
-	var image := world.get_tile(Vector2i(-2, 3))
+	var world = field.model
+	var image = world.get_tile(Vector2i(-2, 3))
 	image.fill(Color(-.17,0,0))
 	world.get_tile(Vector2i(17,3)).fill(Color(-.17,0,0))
 	field.sync(Vector3.ZERO)
@@ -123,11 +126,11 @@ func check_track_row(field: Field):
 	var far_bogus := Image.create(65,65,false,Image.FORMAT_RF)
 	far_bogus.fill(Color(-.17,0,0))
 	for x in range(-10,11):
-		var layer := posmod(x,Field.W) + 3*Field.W
+		var layer = posmod(x,spec.GroundMeshW) + 3*spec.GroundMeshW
 		if field.tracks.Unused(layer,false):
 			field.cuts.update_layer(bogus,layer)
 	for x in range(-14,14):
-		var layer := posmod(x,Field.FAR_WIDTH) + Field.FAR_WIDTH
+		var layer = posmod(x,spec.GroundMeshFarWidth) + spec.GroundMeshFarWidth
 		if field.tracks.Unused(layer,true):
 			field.tracks.Distant.update_layer(far_bogus,layer)
 	var view := SubViewport.new()
@@ -231,7 +234,7 @@ func run():
 		check_floor(field, Vector2i.ZERO, Vector2i(0, 26), true)
 		check_floor(field, Vector2i.LEFT, Vector2i(128, 26), true)
 	s.dirty.clear()
-	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
+	g.fields[0].sync(Vector3(spec.GroundMeshW * spec.SandSpan, 0., 0.))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var far = g.fields[0].tracks
@@ -245,15 +248,15 @@ func run():
 		printerr("FAIL near cuts redundantly uploaded to the far atlas")
 	for field in g.fields:
 		check_art(field)
-	check(g.fields[0], Vector2i(Field.W, 0), Vector2i.ZERO, 0., 0.)
+	check(g.fields[0], Vector2i(spec.GroundMeshW, 0), Vector2i.ZERO, 0., 0.)
 	check(g.fields[1], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
-	check_floor(g.fields[0], Vector2i(Field.W, 0), Vector2i(0, 26), false)
+	check_floor(g.fields[0], Vector2i(spec.GroundMeshW, 0), Vector2i(0, 26), false)
 	check_floor(g.fields[1], Vector2i.ZERO, Vector2i(0, 26), true)
 	# These pages have identical wrapped coordinates but different world
 	# addresses. Neither eye may overwrite the other's track.
-	var remote := Vector2i(Field.W, 0)
-	s.add(remote * Field.Sand.TILE, -.081, .5, false)
-	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
+	var remote := Vector2i(spec.GroundMeshW, 0)
+	s.add(remote * spec.SandTile, -.081, .5, false)
+	g.fields[0].sync(Vector3(spec.GroundMeshW * spec.SandSpan, 0., 0.))
 	g.fields[1].sync(Vector3.ZERO)
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -272,12 +275,12 @@ func run():
 	await check_track_row(g.fields[1])
 	# Four seam neighbours per edit fill all 576 layers in a disjoint
 	# window. The second camera must split its pool without disturbing P1.
-	var middle := 4 * Field.W
-	var edge := Field.W / 2
+	var middle = 4 * spec.GroundMeshW
+	var edge = spec.GroundMeshW / 2
 	for z in range(-edge + 1, edge, 2):
 		for x in range(-edge + 1, edge, 2):
-			s.add(Vector2i(middle + x, z) * Field.Sand.TILE, -.123, .41, false)
-	g.fields[1].sync(Vector3(middle * Field.Sand.SPAN, 0., 0.))
+			s.add(Vector2i(middle + x, z) * spec.SandTile, -.123, .41, false)
+	g.fields[1].sync(Vector3(middle * spec.SandSpan, 0., 0.))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	checks += 1

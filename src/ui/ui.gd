@@ -1,4 +1,7 @@
 extends "res://src/ui/overlay_canvas.gd"
+
+static var RideControlsApi = load("res://src/input/RideControls.cs")
+static var RoomRideApi = load("res://src/network/RoomRide.cs")
 var game
 
 
@@ -27,9 +30,9 @@ func _draw():
 	var scale_factor := minf(screen.x / 1600., screen.y / 900.)
 	var size := screen / scale_factor
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * scale_factor)
-	if game.mode == game.Mode.FRIEND:
+	if game.mode == hud_labels.RideGameModeFriend:
 		game.lobby.draw(self, size)
-	elif game.mode == game.Mode.RIDE:
+	elif game.mode == hud_labels.RideGameModeRide:
 		if game.views.is_empty():
 			return
 		if game.hud:
@@ -47,13 +50,13 @@ func _draw():
 			else:
 				box(0, size.y * .5 - 2, size.x, 4, INK)
 		game.prefs.diagnostic(self,size)
-	elif game.mode == game.Mode.REPLAY:
+	elif game.mode == hud_labels.RideGameModeReplay:
 		replay_bar(size)
-	elif game.mode == game.Mode.WALK:
+	elif game.mode == hud_labels.RideGameModeWalk:
 		gradient(0, size.y - 128, size.x, 128, Color("08111b00"), Color("08111bea"), false)
 		txt(
 			Vector2(68, size.y - 69),
-			"WORKSHOP     /     " + game.RIDES[game.riders[0].kind].to_upper(),
+			"WORKSHOP     /     " + hud_labels.RideGameRides[game.riders[0].kind].to_upper(),
 			32,
 			PAPER,
 			DISPLAY,
@@ -69,18 +72,18 @@ func _draw():
 			0,
 			3
 		)
-	elif game.mode in [game.Mode.GARAGE, game.Mode.SHOP]:
+	elif game.mode in [hud_labels.RideGameModeGarage, hud_labels.RideGameModeShop]:
 		menu(size, false)
-	elif game.mode == game.Mode.PAUSE:
+	elif game.mode == hud_labels.RideGameModePause:
 		menu(size, true)
-	elif game.mode == game.Mode.HELP:
+	elif game.mode == hud_labels.RideGameModeHelp:
 		help(size)
 	else:
 		join(size)
-	if game.mode == game.Mode.GARAGE and (game.updates.opened or game.updates.locked()):
+	if game.mode == hud_labels.RideGameModeGarage and (game.updates.opened or game.updates.locked()):
 		game.updates.draw(self, size)
 	elif game.status_time > 0:
-		if game.mode == game.Mode.RIDE:
+		if game.mode == hud_labels.RideGameModeRide:
 			# Keep notices out of the room, objective, trick and mirror areas.
 			var level := size.y - 160.
 			if game.active == 2:
@@ -89,7 +92,7 @@ func _draw():
 			txt(Vector2(size.x*.5,level),game.status,px,YELLOW,body,1,5)
 			return
 		var level := 87.
-		if game.mode == game.Mode.PAUSE and is_instance_of(game.session, game.GroupRide):
+		if game.mode == hud_labels.RideGameModePause and is_instance_of(game.session, RoomRideApi):
 			txt(Vector2(88., size.y-21.),game.status,21,YELLOW,body,0,3)
 		else:
 			txt(Vector2(size.x * .5, level), game.status, 26, YELLOW, body, 1, 5)
@@ -97,8 +100,8 @@ func _draw():
 
 func menu(s: Vector2, paused: bool):
 	var h := s.y
-	var shop: bool = game.mode == game.Mode.SHOP
-	var online: bool = paused and is_instance_of(game.session, game.GroupRide) and game.session.playing
+	var shop: bool = game.mode == hud_labels.RideGameModeShop
+	var online: bool = paused and is_instance_of(game.session, RoomRideApi) and game.session.playing
 	if game.atlas.open and game.controls.reconnect<0:
 		game.atlas.draw(self,s)
 		return
@@ -114,10 +117,10 @@ func menu(s: Vector2, paused: bool):
 		txt(Vector2(166,74),"SETUP   /   DEVICE",23,PAPER)
 		txt(Vector2(76,175),"PREFERENCES",88,PAPER,DISPLAY)
 		if game.cursor < game.prefs.values.size():
-			var tip: String = game.prefs.TIPS[game.cursor]
-			txt(Vector2(710,362),game.prefs.LABELS[game.cursor].to_upper(),54,CYAN,DISPLAY)
+			var tip: String = hud_labels.RidePreferencesTips[game.cursor]
+			txt(Vector2(710,362),hud_labels.RidePreferencesLabels[game.cursor].to_upper(),54,CYAN,DISPLAY)
 			txt(Vector2(712,410),tip,21,PAPER)
-			if (game.cursor in [4,5] or game.cursor>=game.prefs.SHADOWS) and not game.views.is_empty():
+			if (game.cursor in [4,5] or game.cursor>=hud_labels.RidePreferencesShadows) and not game.views.is_empty():
 				var size := get_window().size
 				var scale: float = game.views[0].scaling_3d_scale
 				var info := "%d FPS     %d × %d     3D  %d%%" % [
@@ -140,7 +143,7 @@ func menu(s: Vector2, paused: bool):
 			Vector2(164, 79),
 			(
 				"SLIPCREST    /    "
-				+ ("TOW RESCUE" if game.training else game.Events.NAMES[game.event.kind].to_upper())
+				+ ("TOW RESCUE" if game.training else hud_labels.RideEventsNames[game.event.kind].to_upper())
 			),
 			21,
 			PAPER
@@ -167,7 +170,7 @@ func menu(s: Vector2, paused: bool):
 		slash(88, 224, 74, 6, hue, 3.)
 		txt(
 			Vector2(177, 235),
-			"RIDER  %02d      /      %s" % [pilot + 1, game.DESCRIPTIONS[game.selection[pilot]]],
+			"RIDER  %02d      /      %s" % [pilot + 1, hud_labels.RideGameDescriptions[game.selection[pilot]]],
 			21,
 			PAPER
 		)
@@ -226,7 +229,7 @@ func menu(s: Vector2, paused: bool):
 		hint = "Reel the strap in at low speed. It stops when the line is tight."
 	elif list[game.cursor] == "Sandworms":
 		var pad: String = game.controls.hint(0,"hud")
-		var key: String = game.controls.hint(game.Keys.LEFT,"hud")
+		var key: String = game.controls.hint(hud_labels.RideControlsLeft,"hud")
 		hint = "Free ride   /   Hold %s or %s to toggle. Dodge on orange." % [pad,key]
 	elif list[game.cursor] == "Vibration":
 		hint = "Controller feedback   /   Separate from camera shake"
@@ -266,10 +269,10 @@ func specs(s: Vector2):
 		hint = "Tune this build and preview estimated output."
 	elif chosen == "Rider log":
 		hint = "Records, landmarks and livery unlocks."
-	elif chosen in game.PARTS:
-		var part: int = game.PARTS.find(chosen)
+	elif chosen in hud_labels.RideGameParts:
+		var part: int = hud_labels.RideGameParts.find(chosen)
 		var index: int = game.builds[game.mechanic][m.kind][part]
-		hint = game.NOTES[part][index]
+		hint = hud_labels.RideGameNotes[part][index]
 	elif chosen == "Vehicle":
 		hint = [
 			"Light on the ground and quick to rotate.",
@@ -297,8 +300,8 @@ func specs(s: Vector2):
 	elif chosen == "Restore stock":
 		hint = "Reset this vehicle for rider %d." % (game.mechanic + 1)
 	gradient(0, y - 36, s.x, 208, Color("09162200"), Color("091622cc"), false)
-	txt(Vector2(s.x - 70, 105), game.RIDES[m.kind].to_upper(), 56, PAPER, DISPLAY, 2, 4)
-	txt(Vector2(s.x - 70, 141), game.DESCRIPTIONS[m.kind], 21, PAPER, body, 2, 3)
+	txt(Vector2(s.x - 70, 105), hud_labels.RideGameRides[m.kind].to_upper(), 56, PAPER, DISPLAY, 2, 4)
+	txt(Vector2(s.x - 70, 141), hud_labels.RideGameDescriptions[m.kind], 21, PAPER, body, 2, 3)
 	box(x, y, 660, 2, Color("ffffff80"))
 	var headings := ["ENGINE", "WEIGHT + RIDER", "BUMP TRAVEL"]
 	var metrics := [
@@ -311,7 +314,7 @@ func specs(s: Vector2):
 		# Compare the requested thrust ceiling and trigger ramp separately.
 		headings[1] = "PULL VS STOCK"
 		headings[2] = "FULL THROTTLE"
-		metrics[1] = "%+d%%" % roundi((m.pull / m.DRAWBAR[m.kind] - 1.) * 100.)
+		metrics[1] = "%+d%%" % roundi((m.pull / hud_labels.MachineDrawbar[m.kind] - 1.) * 100.)
 		metrics[2] = "%d MS" % roundi(ceilf(120. / m.throttle_rate) * 1000. / 120.)
 	for k in 3:
 		txt(Vector2(x + k * 225, y + 33), headings[k], 17, PAPER, body, 0, 3)
@@ -330,7 +333,7 @@ func join(s: Vector2):
 	if game.joining_rescue and not lost:
 		title = "TOW RESCUE   /   JOIN"
 	txt(Vector2(x, y - 55), title, 89, PAPER, DISPLAY, 1)
-	var device: String = game.Keys.label(game.controls.slots[0])
+	var device: String = RideControlsApi.label(game.controls.slots[0])
 	if not lost:
 		var prompt := (
 			(
@@ -342,7 +345,7 @@ func join(s: Vector2):
 		)
 		txt(Vector2(x, y + 6), prompt, 27, CYAN, body, 1)
 	slash(x - 446, y + 51, 892, 79, ORANGE)
-	var keys := "M for Keyboard 2" if game.Keys.RIGHT not in game.controls.slots else "Enter for Keyboard 1"
+	var keys := "M for Keyboard 2" if hud_labels.RideControlsRight not in game.controls.slots else "Enter for Keyboard 1"
 	txt(Vector2(x, y + 101), "Press A on another pad or " + keys, 30, PAPER, body, 1)
 	txt(Vector2(x, y + 188), "Backspace / B    Return to garage", 22, DIM, body, 1)
 
@@ -354,13 +357,13 @@ func help(s: Vector2):
 	box(0, 0, s.x, s.y, Color("091018f3"))
 	mark(x, y + 18, 1.)
 	txt(Vector2(x + 78, y + 52), "RIDER CONTROLS", 55, PAPER, DISPLAY)
-	txt(Vector2(x + 1303, y + 47), "DRIVING   /   %02d  OF  %02d" % [b.row + 1, b.LABELS.size()+1], 23, CYAN, DISPLAY, 2)
+	txt(Vector2(x + 1303, y + 47), "DRIVING   /   %02d  OF  %02d" % [b.row + 1, hud_labels.KeyBindingsLabels.size()+1], 23, CYAN, DISPLAY, 2)
 	var centers := [589., 864., 1154.]
 	for j in 3:
 		var name: String = ["KEYBOARD 1", "KEYBOARD 2", "GAMEPAD"][j]
 		txt(Vector2(x + centers[j], y + 102), name, 26, ORANGE if j == b.col else DIM, DISPLAY, 1)
 	txt(Vector2(x + 15, y + 102), "ACTION", 26, DIM, DISPLAY)
-	var count: int = b.LABELS.size() + 1
+	var count: int = hud_labels.KeyBindingsLabels.size() + 1
 	var first := clampi(b.row - 6, 0, count - 13)
 	for i in range(first, first + 13):
 		var top := y + 117. + (i - first) * 39.
@@ -371,7 +374,7 @@ func help(s: Vector2):
 			slash(x if restore else x + centers[b.col] - 133., top, 1290 if restore else 266, 37, ORANGE)
 		else:
 			box(x, top + 37, 1290, 1, Color("ffffff22"))
-		var label: String = "Restore all driving defaults" if restore else b.LABELS[i]
+		var label: String = "Restore all driving defaults" if restore else hud_labels.KeyBindingsLabels[i]
 		txt(Vector2(x + 16, top + 27), label, 23, PAPER if chosen else DIM)
 		if restore:
 			continue
@@ -400,7 +403,7 @@ func ride_panel(i: int, size: Vector2):
 	var width := size.x
 	var h := size.y
 	var minimal: bool = game.prefs.values[6] == 1
-	if is_instance_of(game.session, game.GroupRide) and game.session.watching:
+	if is_instance_of(game.session, RoomRideApi) and game.session.watching:
 		game.session.hud(self, size)
 		return
 	if minimal:
@@ -447,11 +450,11 @@ func can_attach(i: int) -> bool:
 	var other
 	if game.active == 2:
 		other = game.riders[1-i]
-	elif game.session.playing and not is_instance_of(game.session,game.GroupRide) and not game.session.link.paused:
+	elif game.session.playing and not is_instance_of(game.session,RoomRideApi) and not game.session.link.paused:
 		other = game.session.remote
 	return (other != null and other.disabled <= 0.
-			and m.p.distance_squared_to(other.p) <= game.tow.MAX_DISTANCE * game.tow.MAX_DISTANCE
-			and maxf(m.v.length_squared(), other.v.length_squared()) < game.tow.MAX_SPEED * game.tow.MAX_SPEED)
+			and m.p.distance_squared_to(other.p) <= hud_labels.TowMaxDistance * hud_labels.TowMaxDistance
+			and maxf(m.v.length_squared(), other.v.length_squared()) < hud_labels.TowMaxSpeed * hud_labels.TowMaxSpeed)
 
 
 func dashboard(i: int, size: Vector2):
@@ -463,18 +466,18 @@ func dashboard(i: int, size: Vector2):
 	gradient(0, h - 168, width, 168, Color("080c1200"), Color("080c1297"), false)
 	slash(30, 29, 59, 40, hue, 8.)
 	var number := i + 1
-	if game.session.playing and is_instance_of(game.session, game.GroupRide):
+	if game.session.playing and is_instance_of(game.session, RoomRideApi):
 		var room = game.session.room
 		number = int(room.seats.get(room.you,0)) + 1
 	txt(Vector2(58, 59), "P%d" % number, 27, PAPER if not i else INK, DISPLAY, 1)
-	txt(Vector2(101, 57), game.RIDES[m.kind], 27, PAPER, DISPLAY, 0, 3)
+	txt(Vector2(101, 57), hud_labels.RideGameRides[m.kind], 27, PAPER, DISPLAY, 0, 3)
 	if not game.session.playing:
 		location(m,width)
 	if game.cameras[i].mode==2 and not game.cameras[i].rear and m.disabled<=0.:
 		cockpit(m,size,hue)
 	else:
 		speedometer(m, size, hue)
-	var camera: String = game.CAMS[game.cameras[i].mode]
+	var camera: String = hud_labels.RideGameCams[game.cameras[i].mode]
 	if game.cameras[i].mode == 2 and m.caged():
 		camera = "Cockpit"
 	txt(Vector2(34, h - 59), "%.2f MI" % (m.total * MILES), 35, PAPER, DISPLAY, 0, 4)
@@ -491,15 +494,15 @@ func dashboard(i: int, size: Vector2):
 
 func location(m, width: float):
 	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
-	if not game.training and game.event.kind == game.Events.FREE:
-		for j in game.atlas.Points.SITES.size():
-			var dist := Vector2(m.p.x,m.p.z)-Vector2(game.atlas.Points.SITES[j])
+	if not game.training and game.event.kind == hud_labels.RideEventsFree:
+		for j in hud_labels.DistrictSites.size():
+			var dist := Vector2(m.p.x,m.p.z)-Vector2(hud_labels.DistrictSites[j])
 			if dist.length_squared()<107.*107. or (j==2 and absf(dist.x)<52. and dist.y>=0. and dist.y<408.):
-				badge = game.atlas.Points.NAMES[j].to_upper()
+				badge = hud_labels.DistrictNames[j].to_upper()
 	if game.training:
 		badge = "TOW RESCUE"
 	elif game.event.kind:
-		badge = game.Events.NAMES[game.event.kind].to_upper()
+		badge = hud_labels.RideEventsNames[game.event.kind].to_upper()
 	txt(Vector2(width - 33, 54), badge, 24, PAPER, DISPLAY, 2, 3)
 	if game.life and not game.training and not game.event.kind:
 		var nearby: String = game.life.nearby(m.p)
@@ -655,7 +658,7 @@ func contest(i: int, size: Vector2):
 	var cam = game.cameras[i]
 	if e.countdown > 0.:
 		txt(Vector2(x, maxf(y*.39,top+186.)), str(ceili(e.countdown)), 108, YELLOW, DISPLAY, 1, 6)
-		label = game.Events.NAMES[e.kind].to_upper()
+		label = hud_labels.RideEventsNames[e.kind].to_upper()
 		detail = [
 			"",
 			"THROUGH ALL FIVE GATES",
@@ -669,16 +672,16 @@ func contest(i: int, size: Vector2):
 	elif e.ended:
 		label = e.message
 		detail = "+%d CR    /    %s   RETRY" % [e.last_score, game.controls.hint(game.controls.slots[i], "reset")]
-	elif e.kind == e.BUILD:
+	elif e.kind == hud_labels.RideEventsBuild:
 		label = "%02d / 24   GATES" % e.course.size()
 		detail = "P1   %s   PLACE   •   PAUSE TO SAVE" % game.controls.hint(game.controls.slots[0], "gate")
-	elif e.kind == e.STYLE:
+	elif e.kind == hud_labels.RideEventsStyle:
 		label = "%d PTS    /    %02d S" % [roundi(r.score), maxi(0, ceili(e.limit - e.clock))]
 		detail = r.tricks if r.flash > 0. else "DRIFT  •  WHEELIE  •  LAND A TRICK"
 	elif r.finished:
 		label = "FINISH     %.2f S" % r.finished
 		detail = "P%d   /   %d S LEFT" % [2 - i, ceili(e.limit - e.clock)]
-	elif e.kind == e.FOLLOW and (not i or r.next == e.course.size()):
+	elif e.kind == hud_labels.RideEventsFollow and (not i or r.next == e.course.size()):
 		label = "%02d / 10     %.1f S" % [r.next, e.limit - e.clock]
 		detail = "PICK A LINE   •   KEEP MOVING" if not i else "FOLLOW P1"
 	else:
@@ -687,11 +690,11 @@ func contest(i: int, size: Vector2):
 		var feet := roundi(delta.length() * FEET)
 		var facing := Vector2(-cam.basis.z.x, -cam.basis.z.z)
 		var angle := facing.angle_to(delta)
-		var gates: int = e.FLAGS if e.kind == e.FOLLOW else e.course.size()
+		var gates: int = hud_labels.RideEventsFlags if e.kind == hud_labels.RideEventsFollow else e.course.size()
 		label = "%02d / %02d    •    %d FT" % [r.next + 1, gates, feet]
 		var clock: float = e.clock if e.limit <= 0 else maxf(0., e.limit - e.clock)
 		detail = "%.2f S" % clock
-		if e.kind == e.CLIMB:
+		if e.kind == hud_labels.RideEventsClimb:
 			detail += "    /    %d FT UP" % roundi(r.rise * FEET)
 		elif e.record_id in e.records:
 			detail += "    /    BEST  %.2f S" % e.records[e.record_id]
@@ -716,7 +719,7 @@ func contest(i: int, size: Vector2):
 					),
 					YELLOW
 				)
-	if e.kind == e.DRAG and e.countdown <= 0.:
+	if e.kind == hud_labels.RideEventsDrag and e.countdown <= 0.:
 		if not e.ended and not r.finished:
 			label = (
 				"%.2f S     •     %d FT"
@@ -762,6 +765,6 @@ func riders_panel(size: Vector2):
 			unit = "Waiting"
 		box(x + 45, top, 773., 49., ORANGE if active else Color("1c2a38"))
 		txt(Vector2(x + 67, top + 35), group.rally.extra.name_for(room,id).to_upper(), 25, PAPER, DISPLAY)
-		txt(Vector2(x + 273, top + 33), game.RIDES[peer.model.kind], 23, PAPER)
+		txt(Vector2(x + 273, top + 33), hud_labels.RideGameRides[peer.model.kind], 23, PAPER)
 		txt(Vector2(x + 792, top + 33), unit, 23, PAPER if active else CYAN, body, 2)
 	txt(Vector2(x + 45, y + 751), "↑ ↓   Select       A   Teleport       X / C   Watch       B   Back", 22, DIM)

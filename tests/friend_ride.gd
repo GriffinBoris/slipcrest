@@ -1,4 +1,6 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 const Game = preload("res://src/main.tscn")
 var internet := "--internet" in OS.get_cmdline_user_args()
 var checks := 0
@@ -27,11 +29,11 @@ func player(kind: int, seed_number: int):
 	g.trims[0][kind] = [0, 2, 1, 2]
 	g.site = 5
 	g.layout = 1
-	g.activity = g.Events.STYLE
+	g.activity = spec.RideEventsStyle
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2, "ok")
 	if internet:
-		g.lobby.addresses = [g.Lobby.DIRECT]
+		g.lobby.addresses = [spec.FriendLobbyDirect]
 	else:
 		g.lobby.addresses = ["127.0.0.1"]
 	return g
@@ -50,7 +52,7 @@ func run():
 			if a.lobby.state != "opening":
 				break
 		expect(a.lobby.code.length() == 8, "relay issues a short code")
-	expect(a.mode == a.Mode.FRIEND and a.lobby.state == "hosting", "invite from garage")
+	expect(a.mode == spec.RideGameModeFriend and a.lobby.state == "hosting", "invite from garage")
 	b.press(-2, "down")
 	b.press(-2, "ok")
 	for digit in a.lobby.code:
@@ -70,9 +72,9 @@ func run():
 		if a.session.playing and b.session.playing:
 			break
 	for g in [a, b]:
-		expect(g.mode == g.Mode.RIDE and g.active == 1 and g.riders.size() == 1, "one local camera")
+		expect(g.mode == spec.RideGameModeRide and g.active == 1 and g.riders.size() == 1, "one local camera")
 		expect(g.site == 0 and g.world_seed == 56902 and g.weather == 1, "same drop, seed and sky")
-		expect(g.layout == 0 and g.activity == g.Events.FREE, "free ride on full screen")
+		expect(g.layout == 0 and g.activity == spec.RideEventsFree, "free ride on full screen")
 		expect(g.sand not in original, "fresh session ground")
 	if not failures:
 		expect(a.session.remote.kind == 4 and b.session.remote.kind == 0, "independent vehicles")
@@ -99,7 +101,7 @@ func run():
 		expect(a.session.link.peer_release == b.updates.current and b.session.link.peer_release == a.updates.current, "exchange release numbers")
 		expect(not b.sand.tiles.is_empty(), "guest sees tire changes")
 		a.press(-2, "pause")
-		expect(a.mode == a.Mode.PAUSE and b.mode == b.Mode.RIDE, "local pause")
+		expect(a.mode == spec.RideGameModePause and b.mode == spec.RideGameModeRide, "local pause")
 		var shared = a.sand
 		a.cursor = a.rows().find("Swap vehicle")
 		a.press(-2, "right")
@@ -122,8 +124,8 @@ func run():
 				break
 		for i in 2:
 			var g = [a, b][i]
-			expect(g.mode == g.Mode.GARAGE and g.sand == original[i], "restore garage and world")
-			expect(g.activity == g.Events.STYLE and g.layout == 1, "restore layout and activity")
+			expect(g.mode == spec.RideGameModeGarage and g.sand == original[i], "restore garage and world")
+			expect(g.activity == spec.RideEventsStyle and g.layout == 1, "restore layout and activity")
 			expect(g.selection[0] == (0 if i == 0 else 4), "garage selection restored")
 			expect(g.session.link.socket == null and g.mileage == 0., "no lingering session or stats")
 	for g in [a, b]:

@@ -1,0 +1,535 @@
+#nullable disable
+using Godot;
+using GArray = Godot.Collections.Array;
+using System.Globalization;
+using Slipcrest.Input;
+using static Slipcrest.Runtime.RideCollections;
+
+namespace Slipcrest.Runtime;
+
+public partial class RidePreferences : RefCounted
+{
+    // Device-local choices. Neither the room creator nor a downloaded world
+    // changes the player's input curve, audio mix or rendering budget.
+    public static readonly GArray LABELS = new GArray
+    {
+        "Steering",
+        "Throttle",
+        "Air response",
+        "Countersteer",
+        "Frame target",
+        "Telemetry",
+        "HUD",
+        "Master volume",
+        "Ride name",
+        "Mirrors",
+        "Shadows",
+        "Terrain",
+        "Vegetation",
+        "Particles",
+        "Anti-aliasing",
+        "Back"
+    };
+    public static readonly GArray NAMES = new GArray
+    {
+        "Scout",
+        "Sierra",
+        "Raven",
+        "Strider",
+        "Flint",
+        "Arrow",
+        "Atlas",
+        "Comet",
+        "Echo",
+        "Tango",
+        "Nova",
+        "Duster",
+        "Mesa",
+        "Bandit",
+        "Luna",
+        "Delta"
+    };
+    public static readonly GArray LEVELS = new GArray
+    {
+        new GArray { "Precise", "Linear", "Quick", "Sharp" },
+        new GArray { "Progressive", "Linear", "Quick", "Instant" },
+        new GArray { "Smooth", "Standard", "Fast" },
+        new GArray { "Manual", "Light", "Strong" },
+        new GArray { "Native", "60 FPS", "45 FPS", "30 FPS", "Performance" },
+        new GArray { "Off", "On" },
+        new GArray { "Full", "Minimal", "Contrast" },
+        new GArray { "Mute", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" },
+        NAMES,
+        new GArray { "Off", "On" },
+        new GArray { "Auto", "Short", "Full", "Off" },
+        new GArray { "Auto", "Light", "Full" },
+        new GArray { "Auto", "Near", "Full" },
+        new GArray { "Auto", "Light", "Full" },
+        new GArray { "Auto", "FXAA", "MSAA 2x", "Off" }
+    };
+    public static readonly GArray TIPS = new GArray
+    {
+        "Adjust the steering curve. Full stick still reaches full lock.",
+        "Shape trigger response. Instant delivers full power sooner.",
+        "Scale pitch, roll and yaw authority during a jump.",
+        "Help catch a slide as you release the steering stick.",
+        "Native locks resolution. Performance cuts 3D load and keeps text sharp.",
+        "Show FPS, frame time, render scale and the incoming sand queue.",
+        "Select the full dash, a small speed readout or high contrast.",
+        "The volume of all game sounds on this device.",
+        "Share a callsign with your room. Your number identifies your seat.",
+        "Cockpit mirror in a rail, truck or UTV. Single screen only.",
+        "Short keeps nearby shadows. Off keeps the baked dune shading.",
+        "Light draws fewer triangles. Tire contact stays at full detail.",
+        "Near limits distant grass and scrub while keeping landmarks.",
+        "Light reduces visible grit. Displaced sand stays in the simulation.",
+        "FXAA smooths edges. MSAA 2x keeps fine silhouettes sharp."
+    };
+    public GArray values = new GArray { 1, 1, 1, 0, 1, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0 };
+    public bool open = false;
+    public int previous = 0;
+    public const double BALANCED = .85;
+    public const double SPLIT_FLOOR = .80;
+    public const double FULL = .94;
+    public const int PERFORMANCE = 4;
+    public bool fallback = false;
+    public bool district_view = false;
+    public int stalled = 0;
+    public long last_frame_us = 0;
+    public double scale = 1.0;
+    public double period = 0.0;
+    public int frames = 0;
+    public double smooth = 16.66;
+    public int slow = 0;
+    public int fast = 0;
+    public double recovery_delay = 0.0;
+    public double physics_us = 0.0;
+    public const int SHADOWS = 10;
+    public const int TERRAIN = 11;
+    public const int VEGETATION = 12;
+    public const int PARTICLES = 13;
+    public const int AA = 14;
+    public string device = "";
+    public double baseline_ms = 0.0;
+    public bool measuring = false;
+    public int warmup = 0;
+    public float[] samples = Array.Empty<float>();
+    public float[] tail = Array.Empty<float>();
+    public double slow_ms = 0.0;
+    public int spikes = 0;
+    public double history_time = 0.0;
+    public bool light_spray = false;
+    public bool calibrated_light = false;
+
+    // The live garage doubles as a short hardware probe. Ignore initial pipeline
+    // compilation and any time spent unfocused. Keep explicit settings intact.
+    public void prepare(RideGame g)
+    {
+        if (g.demo || DisplayServer.GetName() == "headless")
+        {
+            return;
+        }
+        device = string.Format(CultureInfo.InvariantCulture, "{0} / {1} / {2}", RenderingServer.GetVideoAdapterName(), RenderingServer.GetCurrentRenderingDriverName(), g.GetWindow().Size);
+        if (g.config.GetValue("render_test", "device", "").AsString() == device)
+        {
+            baseline_ms = g.config.GetValue("render_test", "ms", 0.0).AsDouble();
+        }
+        measuring = baseline_ms <= 0.0 && new GArray { 1, 2, 3 }.Contains(values[4].AsInt32());
+        calibrated_light = baseline_ms > 37.0;
+        if (new GArray { 1, 2, 3 }.Contains(values[4].AsInt32()))
+        {
+            scale = measuring || baseline_ms > 18.0 ? BALANCED : 1.0;
+            fallback = calibrated_light;
+        }
+    }
+
+    public void observe(RideGame g, double dt)
+    {
+        double ms = dt * 1000.0;
+        Append(ref tail, (float)ms);
+        history_time += dt;
+        if (history_time >= 3.0 || tail.Length >= 360)
+        {
+            Array.Sort(tail);
+            slow_ms = tail[Math.Min(tail.Length - 1, (int)Math.Floor((double)(.99 * tail.Length)))];
+            spikes = 0;
+            foreach (float duration in tail)
+            {
+                if (duration > Math.Max(33.34, tail[tail.Length / 2] * 1.75))
+                {
+                    spikes += 1;
+                }
+            }
+            tail = [];
+            history_time = 0.0;
+        }
+        if (!measuring || g.mode != RideGame.Mode.GARAGE || g.updates.opened)
+        {
+            return;
+        }
+        // Six consecutive slow presents trigger fallback in tick(). Measure
+        // before that switch, never save a cheaper frame as the original cost.
+        warmup += 1;
+        if (warmup > 10 && !fallback)
+        {
+            Append(ref samples, (float)ms);
+        }
+        if (dt > .060 && stalled >= 5 && !fallback)
+        {
+            baseline_ms = ms;
+        }
+        else if (samples.Length >= 48 && !fallback)
+        {
+            Array.Sort(samples);
+            baseline_ms = samples[samples.Length / 2];
+        }
+        else
+        {
+            return;
+        }
+        measuring = false;
+        calibrated_light = baseline_ms > 37.0;
+        if (calibrated_light)
+        {
+            fallback = true;
+            apply_scale(g);
+        }
+        else if (baseline_ms <= 17.1)
+        {
+            scale = 1.0;
+        }
+        g.config.SetValue("render_test", "device", device);
+        g.config.SetValue("render_test", "ms", baseline_ms);
+        g.save_stats();
+        GD.Print("Garage benchmark ", device, "  ", Mathf.Snapped(baseline_ms, .1), " ms");
+    }
+
+    public void read(ConfigFile cfg)
+    {
+        for (int i = 0; i < values.Count; i++)
+        {
+            Variant v = cfg.GetValue("preferences", LABELS[i].AsString(), values[i].AsInt32());
+            if (v.VariantType == Variant.Type.Int)
+            {
+                values[i] = Math.Clamp(v.AsInt32(), 0, LEVELS[i].AsGodotArray().Count - 1);
+            }
+        }
+        mix();
+    }
+
+    public void store(ConfigFile cfg)
+    {
+        for (int i = 0; i < values.Count; i++)
+        {
+            cfg.SetValue("preferences", LABELS[i].AsString(), values[i].AsInt32());
+        }
+    }
+
+    public void mix()
+    {
+        AudioServer.SetBusVolumeDb(0, (float)Mathf.LinearToDb(Math.Max(.00001, values[7].AsInt32() * .1)));
+        AudioServer.SetBusMute(0, values[7].AsInt32() == 0);
+    }
+
+    public void press(RideGame g, string cmd)
+    {
+        if (cmd is "up" or "down")
+        {
+            g.cursor = Mathf.PosMod(g.cursor + (cmd == "down" ? 1 : -1), LABELS.Count);
+        }
+        else if ((cmd is "back" or "pause") || (cmd == "ok" && g.cursor == values.Count))
+        {
+            open = false;
+            g.cursor = previous;
+            g.save_stats();
+        }
+        else if ((cmd is "ok" or "left" or "right") && g.cursor < values.Count)
+        {
+            int k = g.cursor;
+            values[k] = Mathf.PosMod(values[k].AsInt32() + (cmd == "left" ? -1 : 1), LEVELS[k].AsGodotArray().Count);
+            if (k >= SHADOWS || k == 4)
+            {
+                measuring = false;
+            }
+            if (k >= SHADOWS)
+            {
+                apply_scale(g);
+            }
+            if (k == 4)
+            {
+                scale = 1.0;
+                fallback = false;
+                stalled = 0;
+                frames = 0;
+                period = 0.0;
+                fast = 0;
+                slow = 0;
+                recovery_delay = 0.0;
+                apply_scale(g);
+            }
+            if (k == 7)
+            {
+                mix();
+            }
+        }
+    }
+
+    public GArray control(GArray input, Machine m)
+    {
+        if (values[0].AsInt32() == 1 && values[1].AsInt32() == 1 && values[2].AsInt32() == 1 && values[3].AsInt32() == 0)
+        {
+            return input;
+        }
+        return DriverInput.Shape(input, m.physics, values[0].AsInt32(), values[1].AsInt32(), values[2].AsInt32(), values[3].AsInt32());
+    }
+
+    public void apply_scale(RideGame g)
+    {
+        bool light = fallback || (values[4].AsInt32() == PERFORMANCE && (!district_view || scale < 1.0));
+        if (light)
+        {
+            // Keep the 2D canvas native. Limit the 3D cost on large TVs as well.
+            scale = Math.Clamp(810.0 / Math.Max(1.0, g.GetWindow().Size.Y), .5, .70);
+        }
+        else
+        {
+            scale = Math.Max(scale, g.active == 2 ? SPLIT_FLOOR : BALANCED);
+        }
+        // Limit the orbit scene independently. Panel pixels and vehicle meshes
+        // stay unchanged. The ride restores its own budget when launched.
+        bool orbit = new GArray { RideGame.Mode.GARAGE, RideGame.Mode.SHOP, RideGame.Mode.JOIN }.Contains(g.mode) && !district_view;
+        double draw_scale = orbit && new GArray { 1, 2, 3 }.Contains(values[4].AsInt32()) ? Math.Min(scale, BALANCED) : scale;
+        int aa = values[AA].AsInt32();
+        bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= 1.0);
+        bool fast_aa = aa == 1 || (aa == 0 && !multi);
+        foreach (Variant viewValue in g.views)
+        {
+            SubViewport view = viewValue.As<SubViewport>();
+            view.Scaling3DMode = draw_scale < 1.0 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
+            view.FsrSharpness = 1.35f;
+            view.Scaling3DScale = (float)draw_scale;
+            view.ScreenSpaceAA = fast_aa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+            view.Msaa3D = multi ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled;
+            view.MeshLodThreshold = (float)((g.high ? 1.0 : 1.65) / (view.Scaling3DScale * view.Scaling3DScale));
+        }
+        bool full_detail = g.high && draw_scale >= FULL;
+        bool lean = values[TERRAIN].AsInt32() == 1 || (values[TERRAIN].AsInt32() == 0 && !full_detail);
+        light_spray = values[PARTICLES].AsInt32() == 1 || (values[PARTICLES].AsInt32() == 0 && !full_detail);
+        foreach (Variant fieldValue in g.fields)
+        {
+            GroundMesh field = fieldValue.As<GroundMesh>();
+            field.detail(lean);
+            field.material.SetShaderParameter("balanced", lean);
+            field.material.SetShaderParameter("economy", values[TERRAIN].AsInt32() == 1 || (light && values[TERRAIN].AsInt32() == 0));
+            field.material.SetShaderParameter("pixel_filter", draw_scale >= 1.0 ? 1.0 : 1.18);
+            field.plants.reduced = values[VEGETATION].AsInt32() == 1 || (values[VEGETATION].AsInt32() == 0 && (light || !g.high));
+        }
+        g.desert.budget = draw_scale;
+        g.desert.quality(g.high, full_detail, light, district_view && scale < 1.0);
+        DirectionalLight3D sun = g.desert.key;
+        sun.ShadowEnabled = values[SHADOWS].AsInt32() != 3;
+        bool @short = values[SHADOWS].AsInt32() == 1 || (values[SHADOWS].AsInt32() == 0 && !full_detail);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(@short ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
+        if (@short)
+        {
+            sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+            sun.DirectionalShadowSplit1 = .195f;
+            sun.DirectionalShadowMaxDistance = 42.0f;
+        }
+        else if (values[SHADOWS].AsInt32() == 2)
+        {
+            sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+            sun.DirectionalShadowSplit1 = .066f;
+            sun.DirectionalShadowMaxDistance = 94.0f;
+        }
+    }
+
+    // Physics catch-up can cap delta on a very slow GPU. Measure actual time
+    // between presented frames, ignoring a focus change or a long load.
+    public void present(RideGame g)
+    {
+        long now = (long)Time.GetTicksUsec();
+        double dt = (now - last_frame_us) * .000001;
+        last_frame_us = now;
+        if (dt > 1.0 || !g.GetWindow().HasFocus())
+        {
+            stalled = 0;
+            return;
+        }
+        if (dt > 0.0)
+        {
+            observe(g, dt);
+        }
+        tick(g, dt);
+    }
+
+    public void tick(RideGame g, double dt)
+    {
+        if (dt <= 0.0 || g.views.Count == 0)
+        {
+            return;
+        }
+        bool adaptive = values[4].AsInt32() > 0 && values[4].AsInt32() < PERFORMANCE && (district_view || !g.demo);
+        if (adaptive && !fallback)
+        {
+            // One expensive shader compilation should never force this tier.
+            stalled = dt > .060 ? stalled + 1 : 0;
+            if (stalled >= 6)
+            {
+                fallback = true;
+                fast = 0;
+                slow = 0;
+                stalled = 0;
+                apply_scale(g);
+                GD.Print("Slipcrest performance fallback ", g.GetWindow().Size, " scale ", scale, " GPU ", RenderingServer.GetVideoAdapterName());
+            }
+        }
+        frames += 1;
+        period += dt;
+        if (period < .8)
+        {
+            return;
+        }
+        smooth = 1000.0 * period / frames;
+        double elapsed = period;
+        period = 0.0;
+        frames = 0;
+        if (!adaptive)
+        {
+            return;
+        }
+        if (fallback)
+        {
+            // Recover only with sustained headroom. Return through Balanced
+            // so the next frame does not have to rebuild all effects at once.
+            fast = smooth < 20.0 ? fast + 1 : 0;
+            if (fast >= 10 && (!calibrated_light || smooth < 14.0))
+            {
+                fallback = false;
+                fast = 0;
+                scale = BALANCED;
+                recovery_delay = 30.0;
+                apply_scale(g);
+            }
+            return;
+        }
+        if (district_view || (measuring && g.mode == RideGame.Mode.GARAGE))
+        {
+            return;
+        }
+        recovery_delay = Math.Max(0.0, recovery_delay - elapsed);
+        double target = 1000.0 / new GArray { 60, 60, 45, 30 }[values[4].AsInt32()].AsInt32();
+        slow = smooth > target * 1.10 ? slow + 1 : 0;
+        fast = smooth <= target * 1.025 ? fast + 1 : 0;
+        double next = scale;
+        if (slow >= 3 && smooth > Math.Max(35.0, target * 1.60) && scale <= BALANCED && baseline_ms > 0.0)
+        {
+            fallback = true;
+            fast = 0;
+            slow = 0;
+            apply_scale(g);
+            return;
+        }
+        if (slow >= 2)
+        {
+            next = Math.Max(g.active == 2 ? SPLIT_FLOOR : BALANCED, scale - .08);
+            // Crossing a tier reconfigures render targets. Avoid switching back
+            // every few seconds when the cheaper tier just meets the target.
+            if ((scale >= FULL && next < FULL) || scale >= 1.0)
+            {
+                recovery_delay = 30.0;
+            }
+        }
+        else if (fast >= 7)
+        {
+            next = Math.Min(1.0, scale + .04);
+            if (recovery_delay > 0.0 && smooth > target * .80)
+            {
+                if ((scale < FULL && next >= FULL) || next >= 1.0)
+                {
+                    return;
+                }
+            }
+        }
+        else
+        {
+            return;
+        }
+        fast = 0;
+        slow = 0;
+        if (!Mathf.IsEqualApprox(scale, next))
+        {
+            scale = next;
+            apply_scale(g);
+        }
+    }
+
+    public GArray tabs(RideGame g, GArray rows)
+    {
+        if (open)
+        {
+            return new GArray { new GArray { "HANDLING", "DISPLAY", "PROFILE", "DETAIL" }, new GArray { 0, 4, 8, 10 } };
+        }
+        if (g.mode == RideGame.Mode.SHOP)
+        {
+            if (g.pit.lab || g.pit.log_open)
+            {
+                return new GArray { new GArray { "WORKSHOP" }, new GArray { 0 } };
+            }
+            return new GArray { new GArray { "PARTS", "STYLE", "GARAGE" }, new GArray { 0, rows.IndexOf("Gearbox"), rows.IndexOf("Build slot") } };
+        }
+        if (g.mode == RideGame.Mode.PAUSE)
+        {
+            return new GArray { new GArray { "RIDE", "SETTINGS" }, new GArray { 0, rows.IndexOf("Air steering") } };
+        }
+        return new GArray { new GArray { "GARAGE" }, new GArray { 0 } };
+    }
+
+    public void tab(RideGame g, string cmd)
+    {
+        GArray list = g.rows();
+        GArray stops = tabs(g, list)[1].AsGodotArray();
+        int page = stops.TakeWhile(stop => stop.AsInt32() <= g.cursor).Count() - 1;
+        g.cursor = stops[Mathf.PosMod(page + (cmd == "next_tab" ? 1 : -1), stops.Count)].AsInt32();
+    }
+
+    public Vector2I draw_tabs(Node2D ui, GArray list, double y)
+    {
+        RideGame g = ui.Get("game").As<RideGame>();
+        GArray data = tabs(g, list);
+        GArray stops = data[1].AsGodotArray();
+        int page = stops.TakeWhile(stop => stop.AsInt32() <= g.cursor).Count() - 1;
+        double w = 519.0 / stops.Count;
+        for (int i = 0; i < stops.Count; i++)
+        {
+            double x = 83.0 + i * w;
+            bool active = page == i;
+            ui.Call("box", x, y, w - 3.0, 40.0, active ? new Color("152330e8") : new Color("101822ca"));
+            ui.Call("box", x, y + 38.0, w - 3.0, 3.0, active ? ui.Get("CYAN").AsColor() : new Color("384853"));
+            ui.Call("txt", new Vector2((float)(x + w * .5), (float)(y + 27.0)), data[0].AsGodotArray()[i], 21, active ? ui.Get("CYAN").AsColor() : ui.Get("DIM").AsColor(), ui.Get("DISPLAY").As<Font>(), 1);
+        }
+        if (stops.Count > 1)
+        {
+            ui.Call("txt", new Vector2(86.0f, (float)(y + 67.0)), "LB   /   RB      Switch tabs      •      Q   /   E", 18, ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 0, 3);
+        }
+        return new Vector2I(stops[page].AsInt32(), page + 1 < stops.Count ? stops[page + 1].AsInt32() : list.Count);
+    }
+
+    public void diagnostic(Node2D ui, Vector2 size)
+    {
+        if (values[5].AsInt32() != 0)
+        {
+            RideGame g = ui.Get("game").As<RideGame>();
+            int queue = g.session is RoomRide ? ((RoomSand)g.sand).backlog : 0;
+            string report = string.Format(CultureInfo.InvariantCulture, "{0} FPS   {1:F1} MS   P99 {2:F1}   PHYS {3:F1}   {4}%   SOIL {5}", (int)Math.Round((double)(1000.0 / smooth), MidpointRounding.AwayFromZero), smooth, slow_ms, physics_us * .001, (int)Math.Round((double)(scale * 100.0), MidpointRounding.AwayFromZero), queue);
+            double top = size.Y - 48.0;
+            if (g.active == 2)
+            {
+                // Centre the shared readout on the divider, clear of both riders.
+                top = g.layout == 1 ? size.Y - 303.0 : size.Y * .5 - 19.0;
+            }
+            ui.Call("box", size.X * .5 - 284.0, top, 568.0, 38.0, new Color("07111cea"));
+            ui.Call("txt", new Vector2((float)(size.X * .5), (float)(top + 26.0)), report, 18, ui.Get("CYAN").AsColor(), ui.Get("DISPLAY").As<Font>(), 1);
+        }
+    }
+}

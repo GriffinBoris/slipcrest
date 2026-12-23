@@ -1,4 +1,6 @@
 extends SceneTree
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
 var demo
 var count := 0
 var bad := 0
@@ -97,7 +99,7 @@ func run():
 	button(JOY_BUTTON_A)
 	expect(not demo.driving,"controller tour")
 	expect(not demo.reduced,"independent film graphics choice")
-	demo.film.ticks=demo.film.LENGTH-1
+	demo.film.ticks=spec.DispatchTourLength-1
 	await physics_frame
 	for i in 10:
 		await process_frame

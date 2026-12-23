@@ -1,9 +1,13 @@
 extends SceneTree
 
+static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
+static var ContactBedApi = load("res://src/simulation/terrain/ContactBed.cs")
+static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
+static var DistrictApi = load("res://src/simulation/terrain/District.cs")
+
 # Read the real shader back on a regular grid at full contact resolution.
 # R and B store signed bed height in millimetres. G is the contact survey.
-const Sand = preload("res://src/simulation/terrain/sand.gd")
-const Job = preload("res://src/delivery/copper_run.gd")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const SIZE:=Vector2i(256,32)
 const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(191,-182),
 	Vector2(171,-240),Vector2(337,337),Vector2(11469,-600),Vector2(-137,-86)]
@@ -15,7 +19,7 @@ func _initialize():
 
 func run():
 	var world:=Sand.new()
-	var job:=Job.create()
+	var job = CopperRunApi.create()
 	world.haul=job
 	var target:=SubViewport.new()
 	target.size=SIZE
@@ -45,7 +49,7 @@ void fragment(){
 }
 """
 	plane.material=mat
-	mat.set_shader_parameter("contact_bed",Sand.ContactBed.survey())
+	mat.set_shader_parameter("contact_bed",ContactBedApi.survey())
 	mat.set_shader_parameter("haul_roads",true)
 	mat.set_shader_parameter("road_map",job.Texture())
 	mat.set_shader_parameter("flow_tex",world.flow_texture())
@@ -67,8 +71,8 @@ void fragment(){
 				var x:=point.x
 				var z:=point.y
 				var h:=world.sheet(x,z).x
-				var lift:=Sand.ContactBed.lift(x,z,8.*(1.-job.track(x,z)),Sand.District.ground(x,z),
-					Sand.MX.prepared(point),world.playa(x,z))
+				var lift = ContactBedApi.lift(x,z,8.*(1.-job.track(x,z)),DistrictApi.ground(x,z),
+					BasinMxApi.prepared(point),world.playa(x,z))
 				var sample:=photo.get_pixel(i,j)
 				var elevation:=roundf(sample.r*255.)+256.*roundf(sample.b*255.)-32768.
 				var observed:=Vector2(elevation,sample.g*255.-128.)

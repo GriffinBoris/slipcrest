@@ -1,20 +1,15 @@
 extends SceneTree
 
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
+
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
 
 
-class Pad:
-	extends Sand
-
-	func base(_x: float, _z: float) -> float:
-		return 0.
-
-	func sheet(_x: float, _z: float) -> Vector2:
-		return Vector2(0., .83)
+const Pad = preload("res://tests/fixtures/TerrainResponsePad.cs")
 
 
 func expect(condition: bool, label: String):
@@ -26,11 +21,11 @@ func expect(condition: bool, label: String):
 
 func _initialize():
 	var s := Pad.new()
-	for kind in [Machine.RAIL, Machine.UTV, Machine.TRUCK]:
+	for kind in [spec.MachineRail, spec.MachineUtv, spec.MachineTruck]:
 		for yaw in [-42., 42., 61.]:
 			land(s, kind, yaw)
 	s.reseed(0)
-	var m := Machine.new(s, Machine.RAIL)
+	var m = MachineApi.Create(s, spec.MachineRail)
 	m.spawn(Vector2.ZERO)
 	m.p.y += .38
 	m.v.y = -9.
@@ -49,7 +44,7 @@ func _initialize():
 
 func land(s: Pad, kind: int, yaw: float):
 	s.reseed(0)
-	var m := Machine.new(s, kind)
+	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO, deg_to_rad(yaw))
 	m.p.y += 1.
 	m.v = Vector3(0., -6., 31.)
@@ -76,15 +71,15 @@ func churn(s: Pad):
 	s.reseed(0)
 	for i in 4:
 		s.imprint(Vector3.ZERO, Vector3(0., 0., -.08), .24, 1., .1, DT)
-	var compressed := s.packed(0., 0.)
+	var compressed = s.packed(0., 0.)
 	for i in 5:
 		s.imprint(Vector3.ZERO, Vector3.ZERO, .24, 1., 28., DT, .0, .35, 80.,
 			Vector2.DOWN, 28., .0, .83, .0, .0, .10, 1.)
-	var churned := s.packed(0., 0.)
+	var churned = s.packed(0., 0.)
 	print("Packing %.3f rolling, %.3f after shear" % [compressed, churned])
 	expect(compressed > .50 and churned < compressed * .55, "spin loosens packed grains")
-	var amount := s.tossed
+	var amount = s.tossed
 	for tile in s.tiles.values():
 		for h in tile.get_data().to_float32_array():
 			amount += h
-	expect(absf(amount * Sand.PITCH * Sand.PITCH) < .000001, "churning conserves volume")
+	expect(absf(amount * spec.SandPitch * spec.SandPitch) < .000001, "churning conserves volume")

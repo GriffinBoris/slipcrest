@@ -1,9 +1,13 @@
 extends SceneTree
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Validate the imported rigid bodies in chassis coordinates, including the
 # surfaces actually seen by the two workshop and cockpit cameras.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 var checks := 0
 var failures := 0
 
@@ -21,15 +25,15 @@ func _initialize():
 
 func run():
 	var sand := Sand.new()
-	inspect_vehicle(sand, Machine.UTV, "UTV")
-	inspect_vehicle(sand, Machine.TRUCK, "Truck")
+	inspect_vehicle(sand, spec.MachineUtv, "UTV")
+	inspect_vehicle(sand, spec.MachineTruck, "Truck")
 	print("Heavy detail: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
 
 func inspect_vehicle(sand: Sand, kind: int, label: String):
 	# The firmest option has the highest upper wheel stop on these machines.
-	var m := Machine.new(sand, kind, [0, 0, 0, 2, 0])
+	var m = MachineApi.Create(sand, kind, [0, 0, 0, 2, 0])
 	m.spawn(Vector2.ZERO)
 	m.parked = false
 	var rig := Rig.new()
@@ -56,8 +60,8 @@ func inspect_vehicle(sand: Sand, kind: int, label: String):
 	if print_index >= 0:
 		inspect_print(body, print_index, label, kind)
 	for front in [false, true]:
-		var wheel: Machine.Tire = m.wheels[0 if front else 2]
-		var lock := (.526 if kind == Machine.UTV else .493) if front else 0.
+		var wheel: Tire = m.wheels[0 if front else 2]
+		var lock := (.526 if kind == spec.MachineUtv else .493) if front else 0.
 		var clear := cleared(samples, wheel, m.travel - m.sag, lock)
 		expect(clear, label, ("front" if front else "rear") + " arch clears tire at full bump")
 
@@ -65,12 +69,12 @@ func inspect_vehicle(sand: Sand, kind: int, label: String):
 	var other := Rig.new()
 	root.add_child(other)
 	other.setup(m, true)
-	var paint: ShaderMaterial = rig.finishes[Rig.BODY_TAG[kind]]
-	var other_paint: ShaderMaterial = other.finishes[Rig.BODY_TAG[kind]]
+	var paint: ShaderMaterial = rig.finishes[spec.VehicleRigBodyTag[kind]]
+	var other_paint: ShaderMaterial = other.finishes[spec.VehicleRigBodyTag[kind]]
 	var stock: Color = other_paint.get_shader_parameter("finish")
 	rig.paint(3)
 	rig.dust(.82)
-	expect(paint.get_shader_parameter("finish") == Rig.PAINTS[3] and
+	expect(paint.get_shader_parameter("finish") == spec.VehicleRigPaints[3] and
 		other_paint.get_shader_parameter("finish") == stock, label, "per-player body paint")
 	if print_index >= 0:
 		var vinyl := body.get_surface_override_material(print_index) as ShaderMaterial
@@ -105,7 +109,7 @@ func inspect_print(body: MeshInstance3D, index: int, label: String, kind: int):
 		var n := normals[i]
 		var t := uv[i]
 		if t.y < .31:
-			aligned = aligned and n.x * signf(p.x) > .85 and (t.x > .5) == (kind == Machine.TRUCK)
+			aligned = aligned and n.x * signf(p.x) > .85 and (t.x > .5) == (kind == spec.MachineTruck)
 			left = left or p.x > .74
 			right = right or p.x < -.74
 		if p.y > 1.8:
@@ -116,7 +120,7 @@ func inspect_print(body: MeshInstance3D, index: int, label: String, kind: int):
 	expect(roof and tail, label, "roof and rear plates face the chase camera")
 
 
-func cleared(samples: PackedVector3Array, wheel: Machine.Tire, rise: float, lock: float) -> bool:
+func cleared(samples: PackedVector3Array, wheel: Tire, rise: float, lock: float) -> bool:
 	# Reflect the left and right tests into one half-space. Test the swept
 	# cylinder at steering lock and between locks, including the shoulders.
 	var side := absf(wheel.anchor.x)

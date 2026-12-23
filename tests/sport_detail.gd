@@ -1,9 +1,13 @@
 extends SceneTree
+const Tire = preload("res://src/simulation/vehicles/Tire.cs")
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 
 # Exercise the actual glTF surfaces, mapped vinyl and rim-to-tire assembly.
-const Machine = preload("res://src/simulation/vehicles/machine.gd")
-const Rig = preload("res://src/rendering/vehicles/rig.gd")
-const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const SHEET = preload("res://assets/rides/sport_print.png")
 var checks := 0
 var failures := 0
@@ -22,9 +26,9 @@ func _initialize():
 
 func run():
 	var sand := Sand.new()
-	for model in [Machine.UTILITY, Machine.RAIL, Machine.TWIN]:
+	for model in [spec.MachineUtility, spec.MachineRail, spec.MachineTwin]:
 		exercise(sand, model)
-	var parts := Rig.SPORT.instantiate()
+	var parts = spec.VehicleRigSport.instantiate()
 	for label in ["Trail", "Hardpack", "Scoop", "Ribbed"]:
 		var tread := parts.find_child(label, true, false) as MeshInstance3D
 		var r := extent(tread.mesh)
@@ -49,7 +53,7 @@ func extent(mesh: Mesh) -> Vector2:
 func exercise(sand: Sand, model: int):
 	var label: String = ["Utility", "RailCarrier", "TwinCarrier"][model - 1]
 	var tag: String = ["PrintAtv", "PrintRail", "PrintTwin"][model - 1]
-	var m := Machine.new(sand, model, [0, 0, 0, 2, 1])
+	var m = MachineApi.Create(sand, model, [0, 0, 0, 2, 1])
 	m.spawn(Vector2(5., 36.), .37)
 	m.parked = false
 	var r := Rig.new()
@@ -76,13 +80,13 @@ func exercise(sand: Sand, model: int):
 	r.paint(3)
 	r.rims(2)
 	r.dust(.72)
-	expect(coat != other_coat and coat.get_shader_parameter("finish") == Rig.PAINTS[3]
+	expect(coat != other_coat and coat.get_shader_parameter("finish") == spec.VehicleRigPaints[3]
 		and other_coat.get_shader_parameter("finish") == original, label + " independent paint")
 	expect(coat.get_shader_parameter("printed") and coat.get_shader_parameter("ink") == SHEET,
 		label + " retains ink after repaint")
 	expect(absf(coat.get_shader_parameter("buildup") - .72) < .003
 		and peer.dirt_step == 0, label + " local dust")
-	expect(r.finishes.gold_tire.get_shader_parameter("finish") == Rig.RIMS[2],
+	expect(r.finishes.gold_tire.get_shader_parameter("finish") == spec.VehicleRigRims[2],
 		label + " replaceable beadlock color")
 	r.paint(0)
 	expect(coat.get_shader_parameter("finish") == original, label + " restores factory print")
@@ -108,7 +112,7 @@ func exercise(sand: Sand, model: int):
 			for k in m.wheels.size():
 				var wheel: Node3D = r.tires[k][0]
 				var rim := wheel.get_node("BeadHub") as MeshInstance3D
-				var tire: Machine.Tire = m.wheels[k]
+				var tire: Tire = m.wheels[k]
 				var local := wheel.global_transform.affine_inverse() * hull.global_transform
 				for point in positions:
 					var v := local * point

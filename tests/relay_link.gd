@@ -1,6 +1,8 @@
 extends SceneTree
 
-const Relay = preload("res://src/network/relay_link.gd")
+static var spec = preload("res://tests/RideFixtures.cs").new()
+
+const Relay = preload("res://src/network/RelayLink.cs")
 var checks := 0
 var failures := 0
 
@@ -31,7 +33,7 @@ func _initialize():
 	expect(host.phase == "hosting" and host.invite == "00289938", "leading zeros in invite")
 	host._notice("REQUEST 0037")
 	expect(host.phase == "approve" and host.address == "0037", "host must approve")
-	var hello := PackedByteArray([83, 67, Relay.VERSION, Relay.HELLO]) + kit
+	var hello := PackedByteArray([83, 67, spec.FriendLinkVersion, spec.FriendLinkHello]) + kit
 	host._binary(hello)
 	expect(host.phase == "approve" and host.theirs.is_empty(), "ignore early packets")
 	host.phase = "syncing"
@@ -49,10 +51,10 @@ func _initialize():
 	guest._notice("WAIT 0037")
 	expect(guest.phase == "starting" and guest.address == host.address, "same match number")
 	guest._notice("READY")
-	var start := PackedByteArray([83, 67, Relay.VERSION, Relay.START]) + host.world + kit
+	var start = PackedByteArray([83, 67, spec.FriendLinkVersion, spec.FriendLinkStart]) + host.world + kit
 	guest._binary(start)
 	expect(guest.phase == "riding" and guest.world == host.world, "guest loads host world")
-	guest._binary(PackedByteArray([83, 67, Relay.VERSION, Relay.LEAVE]))
+	guest._binary(PackedByteArray([83, 67, spec.FriendLinkVersion, spec.FriendLinkLeave]))
 	expect(guest.phase == "", "remote exit closes ride")
 	print("Relay link: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
