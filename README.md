@@ -15,7 +15,7 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.31.0
+## New in 0.31.1
 
 - In **Workshop → Performance lab**, try **Compression** and **Rebound** to see one corner of the chassis take a bump. Use **Front PSI** and **Rear PSI** to change the contact patch, then compare power and torque with the gray stock curves. Each build slot remembers its own settings.
 - Try a pass across soft sand, then drive along your own tracks. Rolling tires pack the line. Spinning tires tear it open. Loose shoulders can collapse, and wind picks up dry sand from exposed edges.

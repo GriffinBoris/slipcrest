@@ -4,7 +4,7 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 
-Everyone needs the same build to share terrain. The 0.31.0 contact solver uses a different packet revision from 0.30.0. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
+Everyone needs the same build to share terrain. The 0.31.1 contact solver uses a different packet revision from 0.30.0. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
 ## Internet rooms
 

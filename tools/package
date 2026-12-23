@@ -33,9 +33,23 @@ package_data() {
     mkdir -p "$1/docs"
     cp docs/*.md docs/friends.png "$1/docs/"
 }
+# Godot 4.7 may report dummy textures during headless editor shutdown.
+# Only the known post-savepack teardown message is nonfatal. Packaged
+# apps still have to launch without any errors on all three platforms.
+check_export_log() {
+    awk '
+        /\[ DONE \].*savepack/ { packed = 1 }
+        packed && /^ERROR: 2 RID allocations of type .PN13RendererDummy14TextureStorage12DummyTextureE. were leaked at exit[.]$/ {
+            print "Editor shutdown only: " $0 > "/dev/stderr"
+            next
+        }
+        /ERROR:/ { print > "/dev/stderr"; failed = 1 }
+        END { exit failed }
+    ' "$1"
+}
 release_build() {
     local log="build/$1-export.log"
-    if ! tools/godot --headless --export-release "$1" "$stage/$2" >"$log" 2>&1 || grep -q 'ERROR:' "$log"; then
+    if ! tools/godot --headless --export-release "$1" "$stage/$2" >"$log" 2>&1 || ! check_export_log "$log"; then
         tail -70 "$log"
         exit 1
     fi
