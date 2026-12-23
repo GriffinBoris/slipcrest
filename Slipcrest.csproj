@@ -1,0 +1,17 @@
+<Project Sdk="Godot.NET.Sdk/4.7.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- SteamOS can launch the numerical solver without a system ICU package. -->
+    <InvariantGlobalization Condition="'$(RuntimeIdentifier)' == 'linux-x64'">true</InvariantGlobalization>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Optimize>true</Optimize>
+    <DebugType Condition="'$(Configuration)' == 'ExportRelease'">none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <Compile Include="tests/ManagedMetrics.cs" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+</Project>

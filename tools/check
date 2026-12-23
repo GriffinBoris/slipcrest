@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run Godot once per suite. Keep import and the shipping probe exclusive."""
+from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
@@ -9,64 +10,81 @@ from threading import Lock
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
-SUITES = [
-    ("checks", "tests/check.gd", "Slipcrest"),
-    ("rail_slide", "tests/rail_slide.gd", "Rail slide"),
-    ("dynamics", "tests/dynamics.gd", "Dynamics"),
-    ("integration", "tests/integration.gd", "Integration"),
-    ("sand", "tests/sand_lab.gd", "Sand"),
-    ("handling", "tests/handling.gd", "Handling"),
-    ("living", "tests/living.gd", "Living desert"),
-    ("living_sands", "tests/living_sands.gd", "Living Sands"),
-    ("hunt", "tests/hunt.gd", "Hunt"),
-    ("audio", "tests/audio.gd", "Audio"),
-    ("drivetrain", "tests/drivetrain.gd", "Drivetrain"),
-    ("towing", "tests/towing.gd", "Towing"),
-    ("motion", "tests/sand_motion.gd", "Sand motion"),
-    ("sessions", "tests/sessions.gd", "Sessions"),
-    ("power", "tests/power.gd", "Power"),
-    ("playground", "tests/playground.gd", "Playground"),
-    ("district", "tests/district.gd", "District"),
-    ("freeride", "tests/freeride.gd", "Freeride"),
-    ("traction", "tests/traction.gd", "Traction"),
-    ("roost", "tests/roost.gd", "Roost"),
-    ("chase", "tests/chase.gd", "Chase"),
-    ("hill_drive", "tests/hill_drive.gd", "Hill drive"),
-    ("hill_spray", "tests/hill_spray.gd", "Hill spray"),
-    ("digging", "tests/digging.gd", "Digging"),
-    ("strata", "tests/strata.gd", "Strata"),
-    ("day_cycle", "tests/day_cycle.gd", "Day cycle"),
-    ("stance", "tests/stance.gd", "Rider"),
-    ("hardware", "tests/hardware.gd", "Hardware"),
-    ("mx450", "tests/mx450.gd", "MX 450"),
-    ("avalanche", "tests/avalanche.gd", "Avalanche"),
-    ("sport_detail", "tests/sport_detail.gd", "Sport detail"),
-    ("heavy_detail", "tests/heavy_detail.gd", "Heavy detail"),
-    ("tuning", "tests/tuning.gd", "Tuning"),
-    ("steer_response", "tests/steer_response.gd", "Steer response"),
-    ("dynamic_sand", "tests/dynamic_sand.gd", "Dynamic sand"),
-    ("distant_tracks", "tests/distant_tracks.gd", "Distant tracks"),
-    ("relief", "tests/relief.gd", "Wind relief"),
-    ("terrain_response", "tests/terrain_response.gd", "Terrain response"),
-    ("swaps", "tests/swaps.gd", "Swaps"),
-    ("friend_link", "tests/friend_link.gd", "Friend link"),
-    ("friend_lobby", "tests/friend_lobby.gd", "Friend lobby"),
-    ("room_state", "tests/room_state.gd", "Room state"),
-    ("friend_pose", "tests/friend_pose.gd", "Friend pose"),
-    ("friend_ride", "tests/friend_ride.gd", "Friend ride"),
-    ("relay_link", "tests/relay_link.gd", "Relay link"),
-    ("shared_ground", "tests/shared_ground.gd", "Shared ground"),
-    ("prediction", "tests/prediction.gd", "Prediction"),
-    ("bindings", "tests/bindings.gd", "Bindings"),
-    ("power_turn", "tests/power_turn.gd", "Power turn"),
-    ("open_desert", "tests/open_desert.gd", "Open Desert"),
-    ("updates", "tests/updates.gd", "Updates"),
-    ("contact_depth", "tests/contact_depth.gd", "Contact depth"),
-    ("copper_bed", "tests/copper_bed.gd", "Copper bed"),
-    ("copper_profile", "tests/copper_profile.gd", "Copper profile"),
-    ("copper_rules", "tests/copper_rules.gd", "Copper rules"),
-    ("basin_ride", "tests/basin_ride.gd", "Basin ride"),
-]
+# File stem and expected report title. The default run includes every group.
+SUITES = {
+    "core": {
+        "simulation": "Simulation",
+        "check": "Slipcrest",
+        "ride_quality": "Ride quality",
+        "integration": "Integration",
+        "sessions": "Sessions",
+        "bindings": "Bindings",
+        "updates": "Updates",
+    },
+    "vehicles": {
+        "rail_slide": "Rail slide",
+        "dynamics": "Dynamics",
+        "handling": "Handling",
+        "drivetrain": "Drivetrain",
+        "towing": "Towing",
+        "power": "Power",
+        "traction": "Traction",
+        "hill_drive": "Hill drive",
+        "tuning": "Tuning",
+        "steer_response": "Steer response",
+        "power_turn": "Power turn",
+        "swaps": "Swaps",
+    },
+    "terrain": {
+        "sand_lab": "Sand",
+        "sand_motion": "Sand motion",
+        "roost": "Roost",
+        "hill_spray": "Hill spray",
+        "digging": "Digging",
+        "strata": "Strata",
+        "avalanche": "Avalanche",
+        "dynamic_sand": "Dynamic sand",
+        "distant_tracks": "Distant tracks",
+        "relief": "Wind relief",
+        "terrain_response": "Terrain response",
+        "contact_depth": "Contact depth",
+    },
+    "multiplayer": {
+        "friend_link": "Friend link",
+        "friend_lobby": "Friend lobby",
+        "room_state": "Room state",
+        "friend_pose": "Friend pose",
+        "friend_ride": "Friend ride",
+        "relay_link": "Relay link",
+        "shared_ground": "Shared ground",
+        "prediction": "Prediction",
+    },
+    "gameplay": {
+        "living": "Living desert",
+        "living_sands": "Living Sands",
+        "hunt": "Hunt",
+        "playground": "Playground",
+        "district": "District",
+        "freeride": "Freeride",
+        "day_cycle": "Day cycle",
+        "open_desert": "Open Desert",
+    },
+    "presentation": {
+        "audio": "Audio",
+        "chase": "Chase",
+        "stance": "Rider",
+        "hardware": "Hardware",
+        "mx450": "MX 450",
+        "sport_detail": "Sport detail",
+        "heavy_detail": "Heavy detail",
+    },
+    "delivery": {
+        "copper_bed": "Copper bed",
+        "copper_profile": "Copper profile",
+        "copper_rules": "Copper rules",
+        "basin_ride": "Basin ride",
+    },
+}
 
 
 def run(name, args, marker=None):
@@ -89,9 +107,9 @@ LAN_PORT = Lock()
 
 
 def suite(case):
-    name, script, title = case
+    name, title = case
     marker = rf"^{re.escape(title)}: [0-9]+ checks, 0 failures"
-    args = ["--script", script]
+    args = ["--script", f"tests/{name}.gd"]
     if name == "audio":
         args.insert(0, "--verbose")
     if name in {"friend_ride", "friend_link"}:
@@ -99,19 +117,30 @@ def suite(case):
             output = run(name, args, marker)
     else:
         output = run(name, args, marker)
-    if name == "checks":
+    if name == "check":
         return output.strip()
     return next(line for line in output.splitlines() if line.startswith(title + ":"))
 
 
 if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("groups", nargs="*", help="Run selected groups. Available groups include " + ", ".join(SUITES))
+    groups = set(parser.parse_args().groups or SUITES)
+    unknown = groups.difference(SUITES)
+    if unknown:
+        parser.error(f"Unknown test groups {sorted(unknown)}. Choose from {', '.join(SUITES)}.")
+    cases = [case for group, suites in SUITES.items() if group in groups for case in suites.items()]
     BUILD.mkdir(exist_ok=True)
     (BUILD / ".gdignore").touch()
-    subprocess.run(["python3", "tests/steam-updates.py"], cwd=ROOT, check=True)
+    if "core" in groups:
+        subprocess.run(["python3", "tests/steam-updates.py"], cwd=ROOT, check=True)
+    subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo"], cwd=ROOT, check=True)
     run("import", ["--single-threaded-scene", "--import"])
     workers = int(os.environ.get("SLIPCREST_TEST_JOBS", "1"))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for report in pool.map(suite, SUITES):
+        for report in pool.map(suite, cases):
             print(report, flush=True)
-    run("verify", ["--quit-after", "360", "--", "--verify"], "^SLIPCREST READY$")
-    print("SLIPCREST READY")
+    if "core" in groups:
+        run("verify", ["--quit-after", "360", "--", "--verify"], "^SLIPCREST READY$")
+        print("SLIPCREST READY")
+    print(f"Passed {len(cases)} headless suites.")

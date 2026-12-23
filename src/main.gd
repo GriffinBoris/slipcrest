@@ -1,25 +1,25 @@
 extends Node
-const Sand = preload("res://src/sand.gd")
-const Machine = preload("res://src/machine.gd")
-const Rig = preload("res://src/rig.gd")
-const Field = preload("res://src/field.gd")
-const SkyWorld = preload("res://src/desert.gd")
-const Chase = preload("res://src/chase.gd")
-const Spray = preload("res://src/spray.gd")
-const Slough = preload("res://src/slough.gd")
-const EngineSound = preload("res://src/sound.gd")
-const Keys = preload("res://src/controls.gd")
-const Interface = preload("res://src/ui.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Field = preload("res://src/rendering/terrain/field.gd")
+const SkyWorld = preload("res://src/rendering/terrain/desert.gd")
+const Chase = preload("res://src/camera/ChaseCamera.cs")
+const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
+const Slough = preload("res://src/rendering/effects/slough.gd")
+const EngineSound = preload("res://src/audio/sound.gd")
+const Keys = preload("res://src/input/controls.gd")
+const Interface = preload("res://src/ui/ui.gd")
 const LAYOUTS = ["Solo", "Side by side", "Top & bottom"]
-const Drops = preload("res://src/drops.gd")
-const Tumble = preload("res://src/tumble.gd")
-const Tow = preload("res://src/tow.gd")
-const Rescue = preload("res://src/rescue.gd")
-const Trails = preload("res://src/trails.gd")
-const Events = preload("res://src/events.gd")
-const Parks = preload("res://src/parks.gd")
-const Replay = preload("res://src/replay.gd")
-const Bay = preload("res://src/bay.gd")
+const Drops = preload("res://src/gameplay/drops.gd")
+const Tumble = preload("res://src/rendering/vehicles/Tumble.cs")
+const Tow = preload("res://src/simulation/vehicles/tow.gd")
+const Rescue = preload("res://src/gameplay/RescueTrial.cs")
+const Trails = preload("res://src/storage/trails.gd")
+const Events = preload("res://src/gameplay/events.gd")
+const Parks = preload("res://src/simulation/terrain/parks.gd")
+const Replay = preload("res://src/camera/replay.gd")
+const Bay = preload("res://src/rendering/vehicles/bay.gd")
 const WEATHER := ["Day", "Sunset", "Night", "Sandstorm", "Dusk ride", "Day cycle"]
 const TRIM := ["Gearbox", "Paint", "Wheels", "Exhaust"]
 const FINISHES := [
@@ -74,11 +74,11 @@ const NOTES = [
 	]
 ]
 const CAMS = ["Chase", "Wide", "Helmet"]
-const Lobby = preload("res://src/friend_lobby.gd")
-const FriendRide = preload("res://src/friend_ride.gd")
+const Lobby = preload("res://src/ui/friend_lobby.gd")
+const FriendRide = preload("res://src/network/friend_ride.gd")
 enum Mode { GARAGE, JOIN, RIDE, PAUSE, HELP, SHOP, REPLAY, WALK, FRIEND }
 var lobby := Lobby.new()
-const GroupRide = preload("res://src/room_ride.gd")
+const GroupRide = preload("res://src/network/room_ride.gd")
 var session := FriendRide.new()
 var room_endpoint := GroupRide.Room.ENDPOINT
 const HALF_WIDTH := 4096.
@@ -97,7 +97,7 @@ var event := Events.new()
 var weather := 0
 var replay := Replay.new()
 var bay := Bay.new()
-var pit := preload("res://src/pit.gd").new()
+var pit := preload("res://src/ui/pit.gd").new()
 var menu_pad := Keys.LEFT
 var trophies := 0
 var rescue_times := [0., 0., 0.]
@@ -124,16 +124,16 @@ var rescue_count := 0
 var desert := SkyWorld.new()
 var controls := Keys.new()
 var ui := Interface.new()
-var updates := preload("res://src/updates.gd").new()
+var updates := preload("res://src/storage/updates.gd").new()
 var views := []
 var panels := []
 var riders := []
 var fields := []
 var outposts: Node3D
 var life
-var landscape := preload("res://src/desert_map.gd").new()
+var landscape := preload("res://src/world/desert_map.gd").new()
 var cameras := []
-var rear_view := preload("res://src/rear_view.gd").new()
+var rear_view := preload("res://src/camera/rear_view.gd").new()
 var look_inputs := []
 var plumes := []
 var motors := []
@@ -144,11 +144,12 @@ var markers := []
 var high := true
 var audio_on := true
 var shake := true
-const Feedback = preload("res://src/feedback.gd")
+const Feedback = preload("res://src/input/ControllerFeedback.cs")
+const VIBRATION_LABELS := ["Off", "Light", "Adaptive", "Strong"]
 var feedback := [Feedback.new(), Feedback.new()]
 var vibration := 2
 var worms := false
-var hunt := preload("res://src/hunt.gd").new()
+var hunt := preload("res://src/gameplay/hunt.gd").new()
 var air_assist := true
 var hud := true
 var hud_owner := Keys.NONE
@@ -162,10 +163,28 @@ var status_time := 0.
 var store_path := "user://riders.cfg"
 var demo := false
 var closing := false
-var atlas := preload("res://src/atlas.gd").new()
-var home := preload("res://src/garage.gd").new()
-var prefs := preload("res://src/preferences.gd").new()
+var atlas := preload("res://src/ui/atlas.gd").new()
+var home := preload("res://src/ui/garage.gd").new()
+var prefs := preload("res://src/storage/preferences.gd").new()
 var config := ConfigFile.new()
+
+
+# Compile first-use vehicle and terrain methods during loading. Keep the
+# throwaway contact patch out of saves, shared worlds and the ride clock.
+static var simulation_warm := false
+
+
+static func _warm_simulation():
+	if simulation_warm:
+		return
+	var patch := Sand.new()
+	var bike := Machine.new(patch)
+	bike.spawn(Vector2.ZERO)
+	const DT := 1. / 120.
+	for i in 18:
+		bike.step(DT, .9, 0., .12, 0., 0., false)
+		patch.settle(DT)
+	simulation_warm = true
 
 
 func _ready():
@@ -230,10 +249,11 @@ func _ready():
 	wild = Drops.scout(sand)
 	add_child(desert)
 	if DisplayServer.get_name() != "headless":
-		outposts = preload("res://src/outposts.gd").new()
+		_warm_simulation()
+		outposts = preload("res://src/world/outposts.gd").new()
 		desert.add_child(outposts)
 		outposts.sync(sand)
-		life = preload("res://src/living_desert.gd").new()
+		life = preload("res://src/world/living_desert.gd").new()
 		desert.add_child(life)
 	desert.add_child(tow)
 	desert.add_child(rescue)
@@ -244,6 +264,7 @@ func _ready():
 	EngineSound.buses()
 	if not demo:
 		prefs.read(config)
+		prefs.prepare(self)
 	if DisplayServer.get_name() != "headless":
 		slough = Slough.new()
 		desert.add_child(slough)
@@ -360,7 +381,7 @@ func sync_terrain_views():
 	while fields.size() < active:
 		var terrain := Field.new()
 		desert.add_child(terrain)
-		terrain.setup(sand, 2 << fields.size())
+		terrain.setup(sand, 2 << fields.size(), fields[0].tracks if fields else null)
 		fields.append(terrain)
 		if desert.climate >= 0:
 			terrain.atmosphere(desert.climate)
@@ -408,7 +429,7 @@ func clear():
 		row.drifting = 0.
 	hud_owner = Keys.NONE
 	hunt.clear()
-	landscape = preload("res://src/desert_map.gd").new()
+	landscape = preload("res://src/world/desert_map.gd").new()
 	if life:
 		life.clear()
 	replay.reset()
@@ -632,7 +653,7 @@ func orbit_menu():
 		return
 	var cam = cameras[0]
 	if mode == Mode.SHOP:
-		bay.orbit(cam, menu_time, riders[0])
+		bay.orbit(cam, menu_time, riders[0],pit.lab or pit.log_open)
 		return
 	var zone := overview()
 	var changed := zone != lookout
@@ -688,7 +709,8 @@ func launch(driver := 0):
 		# Each attempt has its own fresh pit. Never cut into a free ride.
 		if sand.clock > 0. or not sand.tiles.is_empty():
 			sand.reseed(0)
-		rescue.reset(driver, sand, rescue_length)
+		var start: Vector2 = [Vector2.ZERO, Parks.SITES[1], Parks.SITES[4]][rescue_length]
+		rescue.Reset(driver, sand.soil, start, rescue_length)
 	elif site == MARKED:
 		markers = saved_marks.duplicate(true)
 	mode = Mode.RIDE
@@ -710,7 +732,7 @@ func launch(driver := 0):
 	resize()
 	for i in active:
 		if training:
-			create_player(i, rescue.origin + Vector2(0., Rescue.LEAD if i == driver else 0.), 0.)
+			create_player(i, rescue.Spawn(i), 0.)
 			if i != driver:
 				riders[i].bury_for_rescue()
 		elif event.kind in [Events.SPRINT, Events.CLIMB, Events.CUSTOM, Events.BUILD, Events.DRAG]:
@@ -793,7 +815,7 @@ func device_changed(id: int, connected: bool):
 
 func stop_rumble():
 	for i in active:
-		feedback[i].reset()
+		feedback[i].Reset()
 		if not demo and controls.slots[i] >= 0:
 			Input.stop_joy_vibration(controls.slots[i])
 
@@ -838,7 +860,7 @@ func resume():
 
 
 func rows() -> Array:
-	return preload("res://src/ride_menu.gd").rows(self)
+	return preload("res://src/ui/ride_menu.gd").rows(self)
 
 
 func value(label: String) -> String:
@@ -861,7 +883,7 @@ func value(label: String) -> String:
 		"Sandworms":
 			return "On" if worms else "Off"
 		"Vibration":
-			return Feedback.LABELS[vibration]
+			return VIBRATION_LABELS[vibration]
 		"Map size":
 			return "Compact" if compact else "Open"
 		"Updates":
@@ -935,6 +957,9 @@ func customize(label: String, direction: int):
 		trims[mechanic][selection[mechanic]] = [0, 0, 0, 0]
 	elif label == "Walk around":
 		mode = Mode.WALK
+		if rigs:
+			rigs[0].test_travel=0.
+			rigs[0].sync()
 		bay.walk_start()
 		return
 	elif label == "Badges":
@@ -1018,7 +1043,7 @@ func press(id: int, cmd: String):
 				if session.rally.marking and session.rally.kind==session.rally.COURSE and cmd=="gate":
 					session.rally.extra.mark(self,session.rally)
 				elif session.rally.marking and cmd=="undo" and session.rally.extra.flags:
-					session.rally.extra.flags.resize(session.rally.extra.flags.size()-1)
+					session.rally.run.UndoGate()
 					notify_user("Last gate removed")
 				elif session.rally.marking and cmd == "gate":
 					session.rally.place(self)
@@ -1256,7 +1281,7 @@ func press(id: int, cmd: String):
 			toggle_hunt()
 		"Vibration":
 			stop_rumble()
-			vibration = posmod(vibration+d, Feedback.LABELS.size())
+			vibration = posmod(vibration+d, VIBRATION_LABELS.size())
 			save_stats()
 		"Map size":
 			compact = not compact
@@ -1433,7 +1458,7 @@ func advance(dt: float, inputs: Array):
 		session.controls = inputs[0]
 		if inputs[0].size() >= 8:
 			look_inputs[0] = [inputs[0][6], inputs[0][7]]
-		session.prediction.landscape = landscape if free else null
+		session.prediction.landscape = landscape.obstacles if free else null
 		session.prediction.step(pair, inputs[0], air_assist, session.last_pose > 0)
 		_rumble(0, riders[0], session.last_impact, dt)
 		session.last_impact = riders[0].impact
@@ -1477,7 +1502,7 @@ func advance(dt: float, inputs: Array):
 	hunt.step(self,dt)
 	if event.tick(dt, riders, sand, event_profile):
 		save_stats()
-	if training and rescue.tick(dt, riders, tow):
+	if training and rescue.Tick(dt, riders[0].physics, riders[1].physics, tow.attached, tow.tension):
 		event.credits += 100 * (rescue_length + 1)
 		rescue_count += 1
 		if rescue_best == 0. or rescue.elapsed < rescue_best:
@@ -1497,7 +1522,7 @@ func advance(dt: float, inputs: Array):
 func _rumble(i: int, m: Machine, previous_impact: float, dt: float):
 	var slot: int = controls.slots[i]
 	if mode == Mode.RIDE and not demo and slot >= 0:
-		var pulse: Vector3 = feedback[i].pulse(m,previous_impact,dt,vibration)
+		var pulse: Vector3 = feedback[i].Pulse(m.physics, previous_impact, dt, vibration)
 		if pulse.z > 0.:
 			Input.start_joy_vibration(slot,pulse.x,pulse.y,pulse.z)
 
@@ -1510,15 +1535,17 @@ func _falls(pair: Array, dt: float):
 		elif not m.caged():
 			if falls[i] == null:
 				rigs[i].sync()
-				falls[i] = Tumble.new(rigs[i], m)
-			falls[i].advance(dt)
-			if i < plumes.size() and falls[i].dust_velocity.length_squared() > 1.:
-				plumes[i].rider_contact(falls[i].dust_at, falls[i].dust_velocity, dt)
+				falls[i] = Tumble.new()
+				falls[i].Launch(rigs[i].stance, m.physics, m.sand.soil)
+			falls[i].Advance(dt)
+			if i < plumes.size() and falls[i].DustVelocity.length_squared() > 1.:
+				plumes[i].RiderContact(falls[i].DustAt, falls[i].DustVelocity, dt)
 
 
 func clear_fall(i: int):
 	if falls[i] != null:
-		falls[i].release(rigs[i])
+		rigs[i].stance.Reattach()
+		rigs[i].sync()
 		falls[i] = null
 		if not cameras.is_empty():
 			cameras[i].initialized = false
@@ -1538,7 +1565,7 @@ func update_scene(dt: float):
 			rig.headlights(desert.lamp_needed)
 	event.sync(riders[0].p)
 	if training:
-		rescue.sync(sand.clock)
+		rescue.Sync(sand.clock)
 	if tow.attached:
 		tow.sync([riders[0],atlas.stranded] if atlas.stranded else (session.pair(self) if session.playing else riders))
 	if atlas.harness:
@@ -1553,20 +1580,20 @@ func update_scene(dt: float):
 		rigs[i].sync(dt)
 		rigs[i].dust(m.dust_load)
 		if falls[i] != null:
-			falls[i].pose(rigs[i])
-		plumes[i].detail(not high or prefs.scale < prefs.FULL or watching)
-		plumes[i].sync(m, dt)
+			falls[i].Pose(rigs[i].stance)
+		plumes[i].Detail(prefs.light_spray or watching)
+		plumes[i].Sync(m.physics, m.sand.soil, m.sand.revision, dt, true)
 		if motors[i].players.is_empty() and Engine.get_frames_drawn() >= sound_start_frame:
 			motors[i].setup(m.kind, i if active == 2 else -1)
 		motors[i].mix_engine(m, dt, audio_on)
 		if watching:
 			var remote = session.focus(self)
 			fields[i].sync(remote.p)
-			cameras[i].follow(remote,dt,Vector2.ZERO,false)
+			cameras[i].Follow(remote.physics, remote.sand.soil, dt, Vector2.ZERO, false, null, null)
 			continue
-		fields[i].sync(falls[i].center() if falls[i] != null else m.p)
+		fields[i].sync(falls[i].Center() if falls[i] != null else m.p)
 		var partner = atlas.stranded if atlas.stranded and tow.attached else ((session.remote if session.playing else riders[1 - i]) if training or tow.attached else null)
-		cameras[i].follow(m, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner)
+		cameras[i].Follow(m.physics, m.sand.soil, dt, look_inputs[i][0], look_inputs[i][1], falls[i], partner.physics if partner else null)
 	rear_view.sync(self, dt, watching)
 	if session.playing and (session.remote or session is GroupRide):
 		session.render(self, dt)
@@ -1605,6 +1632,8 @@ func _process(dt: float):
 	):
 		prefs.present(self)
 		menu_time += dt
+		if mode==Mode.SHOP:
+			pit.preview(self,dt)
 		orbit_menu()
 	status_time = maxf(0, status_time - dt)
 	ui.queue_redraw()

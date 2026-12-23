@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const DT := 1. / 120.
 const CELL := Sand.PITCH
 const AREA := CELL * CELL
@@ -113,13 +113,13 @@ func rail_pass(s: Pad, gas: float, path: PackedVector3Array) -> float:
 	expect(error < .00001 and m.rut_gauge > .01, "live depth follows the rear contact")
 	expect(path.size() > 70 and ordinary, "ordinary driving leaves a line")
 	for tick in 1200:
-		if s.in_flight.is_empty() and s.avalanches.is_empty() and s.slides.is_empty():
+		if s.in_flight.is_empty() and s.pending_slopes == 0 and s.slides.is_empty():
 			break
 		s.settle(DT)
 	var depth := 0.
 	for point in path:
 		depth -= s.offset(point.x, point.z)
-	expect(s.avalanches.is_empty() and s.in_flight.is_empty() and s.slides.is_empty(), "driving debris settles")
+	expect(s.pending_slopes == 0 and s.in_flight.is_empty() and s.slides.is_empty(), "driving debris settles")
 	expect(absf(volume(s)) < .00001, "driving conserves sand at throttle %.2f" % gas)
 	return depth / maxi(1, path.size())
 
@@ -180,9 +180,9 @@ func sweep(s: Pad, speed: float, shear: float, slip: float, drive: float, passes
 			shallowest = minf(shallowest, -s.pixel(0, z))
 		for tick in 540:
 			s.settle(DT)
-			if s.in_flight.is_empty() and s.avalanches.is_empty():
+			if s.in_flight.is_empty() and s.pending_slopes == 0:
 				break
-		expect(s.in_flight.is_empty() and s.avalanches.is_empty(), "the line comes to rest")
+		expect(s.in_flight.is_empty() and s.pending_slopes == 0, "the line comes to rest")
 		expect(absf(volume(s)) < .000001, "deposition conserves the swept volume")
 	var depth := .0
 	var bank := .0

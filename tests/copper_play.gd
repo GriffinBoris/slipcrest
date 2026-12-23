@@ -93,7 +93,7 @@ func run():
 	await photo("tag")
 	expect(game.activity==5 and r.tagging and demo.works.ring.visible,"tag flags")
 	expect(demo.works.support.global_basis.y.y>.85,"truck upright")
-	expect(game.tag_left<60.,"clock started")
+	expect(game.stats.Remaining<60.,"clock started")
 	hit(KEY_M)
 	pad(JOY_BUTTON_RIGHT_SHOULDER)
 	pad(JOY_BUTTON_A)

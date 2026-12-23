@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Controls = preload("res://src/controls.gd")
-const Map = preload("res://src/bindings.gd")
+const Controls = preload("res://src/input/controls.gd")
+const Map = preload("res://src/input/bindings.gd")
 var checks := 0
 var failures := 0
 

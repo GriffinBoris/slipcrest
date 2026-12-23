@@ -1,0 +1,76 @@
+# Where to work on Slipcrest
+
+Open `project.godot` in Godot 4.7 .NET and `Slipcrest.sln` in your C# editor. Use .NET SDK 10 and Python 3. From a fresh checkout, run `tools/check` to build the assembly, import assets and test the game. For a quick iteration after a C# edit, run `dotnet build Slipcrest.csproj` and then `tools/godot --headless -s tests/simulation.gd`.
+
+## Start here
+
+| Task | Entry point under `src/` | Responsibility |
+| --- | --- | --- |
+| Start a ride | `main.tscn` → `main.gd` | Scene lifetime, input slots, ride clock, shared world and split views |
+| Read rider input | `input/DriverInput.cs` and `DriverInput.Bindings.cs` | Poll physical controls, apply response curves and validate both keyboard layouts and pad bindings |
+| Tune a vehicle | `simulation/vehicles/machine.gd` | Typed interface for menus, input and saved vehicle state. Loadouts are applied in `VehicleDynamics.Setup.cs` |
+| Change the solver | `simulation/vehicles/VehicleDynamics.Tick.cs` | One fixed step, from controls through wheel forces to landing, integration and recovery. `RecoveryStrap.cs` solves towing |
+| Change the surface | `simulation/terrain/TerrainField.cs` | Seeded survey, wind relief, shelter, material profiles and source images |
+| Move sand | `simulation/terrain/SandSimulation.Tick.cs` | Advance the wind, moving banks, airborne grains and slope queue in a fixed order |
+| Change deformation | `simulation/terrain/SandSimulation.cs` | The `.Imprint.cs` and `.Contact.cs` parts move volume across cells. `SoilGrid.cs` batches reads and writes |
+| Change online prediction | `simulation/multiplayer/` | `RiderWorld.cs` advances remote poses. `InputTimeline.Prediction.cs` handles replay, corrections and display offsets |
+| Synchronize terrain | `simulation/multiplayer/SweepStream.cs` | Contact encoding and replay. `RoomContacts.cs` schedules sweeps and `PatchRepair.cs` blends quiet patches |
+| Encode vehicles | `network/PoseCodec.cs` and `RideCodec.cs` | Fixed packet layout, range checks, contact validation and atomic updates |
+| Replay a two-rider dig | `simulation/multiplayer/SweepStream.Batches.cs` and `SandChannel.cs` | Capture the wind tile and contact order, buffer missing packets and spread catch-up over frames |
+| Connect players | `network/room_ride.gd` and `network/friend_ride.gd` | Room membership, session state, transport and message routing |
+| Time a race or score a trick | `gameplay/RaceSession.cs` and `RaceRun.cs` | Gate crossings, race clock, record persistence, freestyle scoring and results |
+| Change a room challenge | `gameplay/ChallengeSession.cs` and its `.Riders.cs` and `.Beacons.cs` parts | Countdown, stale players, finish, scoring, tag transfer and packet validation for all eleven room challenges |
+| Place the rider or practice a tow | `gameplay/DropScout.cs`, `gameplay/RescueTrial.cs` | Seeded ridge selection, loaded tow detection, finish gate and restart |
+| Change the district | `delivery/DeliveryRoute.cs`, `DeliveryRoute.Roads.cs` | Bake the road field, advance delivery and jump objectives, yield to traffic and resolve collisions |
+| Change park activities | `delivery/FieldSession.cs`, `gameplay/BasinCircuit.cs` | Truck tag, launch timing, lap splits and directed gate crossings |
+| Persist the district workshop | `storage/FieldGarage.cs` | Validate the seven builds and store the selected vehicle and best lap time |
+| Add an event | `gameplay/` or `delivery/` | Shared events and free ride rules, or the delivery route rooted at `dune_light.tscn` |
+| Add or draw scenery | `world/` and `rendering/` | Population and placement, then terrain, vehicles and effects. GPU code lives in `shaders/` at the project root |
+| Draw tracks | `rendering/terrain/TrackAtlas.cs` | Shared texture layers, per-camera visibility, seams and distance filtering |
+| Change an encounter | `gameplay/Sandworm.cs` | Targeting, breach, damage and replication. `rendering/effects/WormMotion.cs` draws the same path in replays |
+| Animate riders and wheels | `rendering/vehicles/RunningGear.cs`, `RiderStance.cs`, `Tumble.cs` | Suspension travel, grips and pegs, crash constraints, release and reattachment |
+| Change the camera | `camera/ChaseCamera.cs` | Slope tracking, helmet and chase views, orbit, crash and tow framing |
+| Change presentation | `ui/`, `camera/`, `audio/` | Menus, HUD, viewpoints, replay and sound |
+| Save terrain | `storage/TrailArchive.cs`, `simulation/terrain/SandSimulation.Checkpoint.cs` | Staged writes, block checks, legacy formats and restoring the entire sand simulation |
+| Change controls or saves | `input/` and `storage/` | Bindings, controller feedback, preferences, trails and updates |
+| Verify an exported game | `probe.gd` | The packaged executable runs the probe with `--headless --quit-after 360 -- --verify` |
+
+## State and ownership
+
+A ride owns one sand world and a machine for each local rider. At 120 Hz the game reads controls, steps the vehicles, resolves interactions and settles the shared ground. Distances are metres, time is seconds and angles use radians. The HUD converts display units. Rendering can run at a different rate and two cameras can view the same ride. During graphical startup the game exercises one isolated tire patch so the .NET runtime compiles the common vehicle and sand methods before the first ride. That patch never enters saves or multiplayer.
+
+### Fixed steps and saves
+
+`VehicleDynamics` owns a chassis and its tires. Configure it once, then call `Tick` for every live or replayed step. A tire sees material displaced earlier in the same tick. Keep this order when changing suspension or traction. `ControllerFeedback.cs` reads the resulting contacts without advancing physics.
+
+`SandSimulation.Pages.cs` owns the height, packing and buried-floor images and their compressed archives. `SoilGrid` keeps up to 192 modified pages in a 27 MiB working set shared by the riders. Reads of untouched ground do not displace edited pages. Each batch publishes changed channels before eviction, then records the affected seams. Reading a cold page for a camera or suspension query leaves the wind schedule unchanged. Use `GetTile` immediately before a direct edit so the solver invalidates its cached copy. The trail file stores world coordinates, compressed layers, pending slopes, airborne grains and the wind schedule.
+
+`TerrainField` shares immutable survey data across worlds. The parallel seed generator writes independent rows and uses a fixed summation order within a row. A custom test surface can override the base height, sheet or material profile. Production wheels sample C# directly. Terrain writes and scene changes stay on the simulation thread.
+
+### Components and rendering
+
+- `RiderWorld` keeps observation, motion and pose arrays indexed by relay ID. Update them after collision and tow impulses, then run one prediction step. Remove the entity when its rider leaves.
+- `GrainWorld` keeps movement and load in parallel arrays. It compacts settled parcels in order. Save and replay code request snapshots explicitly. `SprayFrame` projects live grains between physics updates.
+- `VegetationWorld` caches up to 512 cells per world and supplies both views. `WorldContacts` uses packed ranges of obstacle spheres for collision checks.
+- `TrackAtlas` shares near and far texture pools across both cameras. Each camera owns its lookup table. A layer stays assigned to its absolute world coordinate until both views release it. If two dense windows exhaust the pool, one view allocates independent layers. The shared `SandDetail` lookup contains procedural noise inputs only.
+- `WheelSpray` shares a mesh for each detail level and batches grit into one MultiMesh buffer per rider. Cosmetics read the tire impulses. Only the physical grains deposit soil.
+- `ReplayHistory` stores 12 seconds of transforms in a circular buffer, with the matching spray, wildlife and sandworm poses. It reuses transform arrays and the `ReplayParticles` storage as old frames expire. A hard reset releases the node bindings. A cut drops the old timeline while retaining the rig.
+- `EngineVoice` prepares the audio banks and overlapping engine segments. Godot owns stream playback and shutdown.
+
+### Script boundaries
+
+The simulation uses dense arrays for frequently updated entities and has no external ECS dependency. Body, road, sand and challenge data stay in the managed assembly during fixed steps. The GDScript scene adapters still provide references to local and remote bodies, switch scenes and dispatch UI actions. Driving controls, tuning and scoring are C# responsibilities.
+
+The migration is ongoing. Outside the menus, GDScript still owns ride orchestration in `main.gd`, lobby and connection lifetimes, room checkpoint transport, some weather and world placement rules, assembly of scenery and vehicle nodes, audio playback, user settings and the update process. `machine.gd` and `sand.gd` expose existing scene and save APIs. Change the corresponding C# owner when adding physics.
+
+For district builds, call `TuneField` once after `Setup` and `Equip`. The local driver and the remote model use this same path. Frame properties on the scene adapter are read-only. For a custom room course, add and undo gates through `ChallengeSession`. A packed array returned to GDScript is a copy.
+
+## Verification
+
+- `tools/check` runs gameplay, persistence, multiplayer and updater checks. Use a group such as `tools/check vehicles terrain` for a focused run.
+- `tools/benchmark --cpu-only --long-room` measures heavy slides and a sustained ten-rider simulation.
+- `tools/benchmark --soak-seconds 36` also measures frame times and memory on the local GPU.
+- `GAME_RELAY=/path/to/game_relay/server.py tools/check-copper-rooms` starts disposable loopback rooms. Set `RELAY_PYTHON` to the relay environment's Python if needed. The menu test launches the guest itself.
+- `tools/package all` on macOS exports all platforms with their own runtime. The Linux solver uses invariant globalization so SteamOS can start it without a system ICU package. The Steam installer test also checks the Gaming Mode extraction limits. Temporary outputs belong under `build/`.
+
+See [simulation details](ENGINE.md) and [test recipes](TESTING.md) for deeper checks.

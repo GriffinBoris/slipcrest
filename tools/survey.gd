@@ -1,7 +1,7 @@
 extends SceneTree
 # Sample the undeformed seed for the service roads at 4 m spacing.
 func _initialize():
-	var s=preload('res://src/sand.gd').new()
+	var s=preload('res://src/simulation/terrain/sand.gd').new()
 	var arr=PackedFloat32Array()
 	for z in range(-360,861,4):
 		for x in range(-600,501,4):

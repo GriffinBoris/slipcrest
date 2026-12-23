@@ -1,7 +1,7 @@
 extends SceneTree
 # Optional integration run against a real directory. Default to localhost.
 const Game = preload("res://src/main.tscn")
-const Room = preload("res://src/room_link.gd")
+const Room = preload("res://src/network/room_link.gd")
 var checks := 0
 var failures := 0
 var clients := []
@@ -56,6 +56,32 @@ func leave_ride(g):
 	g.free()
 
 
+# Introduce a small replica error in an existing rut. Exercise the real
+# beacon, relay and receiver with no extra application-level message.
+func reconcile(a,b):
+	var repair=a.sand.repair
+	var guest:Vector3=b.riders[0].p
+	var center:=Vector2(guest.x+16.,guest.z)
+	var square:=Vector2i((center/repair.STEP).floor())
+	var origin:Vector2i=square*repair.BLOCK
+	for j in range(1,32,3):
+		for i in range(1,32,3):
+			var cell:=origin+Vector2i(i,j)
+			a.sand.add(cell,-.09,.55,false)
+			b.sand.add(cell,-.04,.10,false)
+	repair.touch(center,a.sand.clock-1.)
+	a.session.rally.extra.alternate=false
+	a.session.rally.delay=0.
+	a.session.rally.step(a,1./120.)
+	var received:bool=await until(func(): return b.sand.repair.source==1 and b.sand.repair.origin==origin)
+	expect(received,"relay delivers settled terrain beacon")
+	for j in 16:
+		b.sand.drain_contacts(guest)
+	var sample:=origin+Vector2i(16,16)
+	var h:float=b.sand.pixel(sample.x,sample.y)
+	expect(h<-.055 and h>-.09 and b.sand._packed(sample.x,sample.y)>.25,"replica converges without snapping")
+
+
 func run():
 	var a = player(0)
 	var previous = a.sand
@@ -87,7 +113,7 @@ func run():
 		a.advance(1./120.,[[1.,0.,0.,0.,0.,false]])
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
 		await process_frame
-	await until(func(): return b.session.peers.size() == 1 and b.sand.strokes.size() > 0)
+	await until(func(): return b.session.peers.size() == 1 and b.sand.backlog > 0)
 	for i in 4:
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
 	var same := 0
@@ -98,6 +124,8 @@ func run():
 			same += 1
 	expect(same>8 and same==a.landscape.active.size(), "room shares landmarks and rock boundaries")
 	expect(b.sand.shifted > 0., "other rider's contacts affect local sand")
+	if not public_test:
+		await reconcile(a,b)
 	b.pause_ride()
 	b.press(-2, "down")
 	b.press(-2, "ok")
@@ -110,7 +138,7 @@ func run():
 		g.cursor = g.rows().find("Sandworms")
 		g.press(-2,"right")
 		g.resume()
-		g.hunt.hunters[0].age = -1.65
+		g.hunt.hunters[0].Age = -1.65
 	for _tick in 8:
 		for g in clients:
 			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
@@ -118,7 +146,7 @@ func run():
 	expect(await until(func(): return a.session.peers[2].worm and b.session.peers[1].worm), "both receive warning poses")
 	var shown := []
 	a.session.append_worms(a,shown)
-	expect(shown.size() == 1 and shown[0][2].distance_to(b.hunt.hunters[0].strike) < .3, "same strike point")
+	expect(shown.size() == 1 and shown[0][2].distance_to(b.hunt.hunters[0].Strike) < .3, "same strike point")
 	a.pause_ride()
 	a.cursor = a.rows().find("Sandworms")
 	a.press(-2,"left")

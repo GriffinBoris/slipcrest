@@ -1,9 +1,9 @@
 extends SceneTree
 
-const Sound = preload("res://src/sound.gd")
-const Voice = preload("res://src/voice.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const Sound = preload("res://src/audio/sound.gd")
+const Voice = preload("res://src/audio/voice.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 var checks := 0
 var failures := 0
 var generator: WeakRef
@@ -56,9 +56,9 @@ func test():
 func check_motor(ground: Sand, kind: int):
 	var machine := Machine.new(ground, kind)
 	machine.spawn(Vector2.ZERO)
-	var dry := Voice.prepare(Sound.EXHAUST[kind])
-	var sport := Voice.prepare(Sound.EXHAUST[kind], 1)
-	var deep := Voice.prepare(Sound.EXHAUST[kind], 2)
+	var dry: PackedVector2Array = Voice.EngineVoice.Inspect(Sound.EXHAUST[kind], 0)
+	var sport: PackedVector2Array = Voice.EngineVoice.Inspect(Sound.EXHAUST[kind], 1)
+	var deep: PackedVector2Array = Voice.EngineVoice.Inspect(Sound.EXHAUST[kind], 2)
 	expect(
 		sport.size() == dry.size() and deep.size() == dry.size(),
 		"exhaust maintains cycle length"
@@ -69,11 +69,11 @@ func check_motor(ground: Sand, kind: int):
 	motor.exhaust = kind % 3
 	root.add_child(motor)
 	motor.setup(kind, kind % 2)
-	expect(motor.voices[0].source == Voice.prepare(Sound.IDLES[kind]), "correct idle")
-	expect(motor.voices[1].source == Voice.prepare(Sound.MIDS[kind]), "midrange")
-	expect(motor.voices[2].source == Voice.prepare(Sound.HIGHS[kind]), "top end")
+	expect(motor.voices[0].source == Sound.IDLES[kind], "correct idle")
+	expect(motor.voices[1].source == Sound.MIDS[kind], "midrange")
+	expect(motor.voices[2].source == Sound.HIGHS[kind], "top end")
 	expect(motor.cues[Sound.INTAKE].stream == Sound.ATTACKS[kind], "intake")
-	expect(motor.voices[5].source == [dry, sport, deep][kind % 3], "fitted collector")
+	expect(motor.voices[5].source == Sound.EXHAUST[kind] and motor.voices[5].collector == kind % 3, "fitted collector")
 	expect(
 		motor.voices.size() == 7 and motor.players.size() == 8, "seven streams and one impact"
 	)
@@ -167,29 +167,30 @@ func check_bank(wav: AudioStreamWAV, period: int):
 		wav.format == AudioStreamWAV.FORMAT_16_BITS and not wav.stereo and wav.mix_rate == 44100,
 		"uncompressed mono source " + wav.resource_path
 	)
-	var a := Voice.new(wav, period, 731)
-	var b := Voice.new(wav, period, 129)
+	var a := Voice.new(wav, period, 731).bank
+	var source: PackedVector2Array = Voice.EngineVoice.Inspect(wav, 0)
+	var b := Voice.new(wav, period, 129).bank
 	var seamless := true
 	var different := 0
 	var starts := {}
 	var lengths := {}
 	var aligned := true
 	for i in 48:
-		var previous := a.tail
-		var segment := a.next_segment()
-		var other := b.next_segment()
+		var previous: int = a.Tail
+		var segment: PackedVector2Array = a.Next()
+		var other: PackedVector2Array = b.Next()
 		if segment != other:
 			different += 1
-		starts[a.last] = true
+		starts[a.Last] = true
 		lengths[segment.size()] = true
-		aligned = aligned and a.last % a.period == 0 and segment.size() % a.period == 0
+		aligned = aligned and a.Last % a.Period == 0 and segment.size() % a.Period == 0
 		if i:
 			# Both sides of the splice must retain their exact source
 			# samples and continue into the next sample without a jump.
-			seamless = seamless and segment[0] == a.source[previous]
-			seamless = seamless and segment[a.overlap - 1] == a.source[a.last + a.overlap - 1]
-			seamless = seamless and segment[-1] == a.source[a.tail - 1]
-	expect(seamless and a.joins == 47, "continuous source across each splice")
+			seamless = seamless and segment[0] == source[previous]
+			seamless = seamless and segment[a.Overlap - 1] == source[a.Last + a.Overlap - 1]
+			seamless = seamless and segment[-1] == source[a.Tail - 1]
+	expect(seamless and a.Joins == 47, "continuous source across each splice")
 	expect(aligned, "whole firing cycles")
 	expect(different > 40, "riders use independent sequences")
 	expect(starts.size() > 16 and lengths.size() > 2, "irregular starts and durations")

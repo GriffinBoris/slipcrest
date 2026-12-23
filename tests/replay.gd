@@ -43,7 +43,7 @@ func spray_state() -> Array:
 	var meshes := [g.slough.core, g.slough.dust, g.slough.grit]
 	for plume in g.plumes:
 		meshes.append(plume.multimesh)
-		meshes.append(plume.grit_mesh)
+		meshes.append(plume.GritMesh)
 	var sample := []
 	for mesh: MultiMesh in meshes:
 		var n := mesh.visible_instance_count
@@ -60,6 +60,14 @@ func spray_state() -> Array:
 
 
 func run():
+	if DisplayServer.get_name() == "headless":
+		push_error("Replay requires a graphics device")
+		quit(1)
+		return
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/060")) != OK:
+		push_error("Could not prepare the replay test output directory")
+		quit(1)
+		return
 	g = load("res://src/main.tscn").instantiate()
 	g.demo = true
 	g.event_profile = "res://build/060/render-test.cfg"
@@ -75,8 +83,12 @@ func run():
 	expect(g.event.ended and g.event.fresh_best, "record first climb")
 	var ghost_path: String = g.event.ghost_path(g.event_profile)
 	g.press(-2, "reset")
+	expect(g.event.ghost and not g.event.ghost.visible, "hide the ghost at the shared start")
+	# Start a second behind the best run. A quarter-second delay can put
+	# both vehicles inside the overlap guard when racing through the same ruts.
+	var delay := ceili((g.event.countdown + 1.) / DT)
 	for n in 924:
-		g.advance(DT, [GO if n > 390 else HOLD])
+		g.advance(DT, [GO if n > delay else HOLD])
 		if n % 4 == 0:
 			await process_frame
 	await snap("ghost")
@@ -108,16 +120,16 @@ func run():
 	# same recorded clock as the player's attempt, independent of its seed.
 	var peak := 0
 	var when := 0.
-	for frame in g.replay.frames:
-		var count: int = frame[2][1].points.size()
+	for i in g.replay.history.Count:
+		var count: int = g.replay.history.Spray(i).Count(0)
 		if count > peak:
 			peak = count
-			when = frame[0]
+			when = g.replay.history.TimeAt(i)
 	g.replay.cursor = when
 	await next_frame()
 	var fan := spray_state()
-	expect(peak > 0 and g.plumes[0].grit_mesh.visible_instance_count == peak, "recorded launch")
-	g.replay.cursor = g.replay.frames.front()[0]
+	expect(peak > 0 and g.plumes[0].GritMesh.visible_instance_count == peak, "recorded launch")
+	g.replay.cursor = g.replay.history.First
 	await next_frame()
 	expect(spray_state() != fan, "earlier frame releases launch particles")
 	g.replay.cursor = when
@@ -159,7 +171,7 @@ func run():
 	spray = spray_state()
 	act("Replay / Photo")
 	g.press(-3, "cam")
-	g.replay.cursor = g.replay.frames.back()[0] - .4
+	g.replay.cursor = g.replay.history.Last - .4
 	await snap("truck-scrub")
 	expect(g.replay.focus == 1 and not g.panels[1].visible, "full-screen second rider replay")
 	g.press(-2, "back")

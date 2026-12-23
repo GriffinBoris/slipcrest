@@ -5,7 +5,7 @@ extends RefCounted
 # and both players without loading, modifying or saving player settings.
 static func verify(game):
 	var tree: SceneTree = game.get_tree()
-	var ok: bool = game.sand.data.size() == game.Sand.N * game.Sand.N * 2
+	var ok: bool = game.sand.field.HeightBytes == game.Sand.N * game.Sand.N * 2
 	if ok:
 		for layout in [0, 1, 2]:
 			# Measure each layout on the same untracked run-up. Garage normally

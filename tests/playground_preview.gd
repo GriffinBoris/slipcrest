@@ -1,6 +1,6 @@
 extends SceneTree
 # Menu and controller rehearsal at 30 fps. No teleports or physics overrides.
-const E = preload("res://src/events.gd")
+const E = preload("res://src/gameplay/events.gd")
 const DT := 1. / 120.
 var game
 var frame := 0

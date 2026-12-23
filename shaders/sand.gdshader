@@ -13,6 +13,20 @@ uniform sampler2D shoal_n : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float ring_scale=1.;
 uniform bool economy=false;
+uniform bool balanced=false;
+uniform sampler2D sand_table : repeat_enable, filter_linear;
+
+// Integer sites match grain() around the origin. Filtering the four values
+// in hardware replaces four rounds of integer hashing per noise sample.
+// Keep the world-sized hashes for unbounded high-frequency grain and chips.
+vec4 site_data(vec2 site){
+	return texelFetch(sand_table,(ivec2(site)+ivec2(512))&ivec2(1023),0);
+}
+float bed_noise(vec2 p){
+	vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
+	return textureLod(sand_table,(floor(p)+f+512.5)/1024.,0.).r;
+}
+uniform float pixel_filter=1.;
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/aggregate.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
@@ -43,10 +57,10 @@ float drift_zone(vec2 p) {
 // Irregular crests form where a stretched triangular noise field folds.
 // No periodic carrier. Two wind directions deform and erode each other.
 float lobe(vec2 origin, vec2 v){
-	float angle=TAU*grain(origin);
+	vec2 gradient=site_data(origin).gb*2.-1.;
 	float k=max(.5-dot(v,v),0.);
 	k*=k;
-	return k*k*dot(vec2(cos(angle),sin(angle)),v);
+	return k*k*dot(gradient,v);
 }
 float soft(vec2 p){
 	vec2 cell=floor(p+dot(p,vec2(.3660254)));
@@ -72,9 +86,9 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 	vec3 w=vec3(max(0.,1.-t.x-t.y),t);
 	w=w*w*(3.-2.*w);
 	w*=inversesqrt(max(.0001,dot(w,w)));
-	vec2 u=uv+vec2(grain(a),grain(a+197.));
-	vec2 v=uv+vec2(grain(b),grain(b+197.));
-	vec2 r=uv+vec2(grain(c),grain(c+197.));
+	vec2 u=uv+site_data(a).ra;
+	vec2 v=uv+site_data(b).ra;
+	vec2 r=uv+site_data(c).ra;
 	vec3 average=vec3(.502,.498,.3725);
 	vec3 p=vec3(textureGrad(mineral_relief,u,dx,dy).rg,textureGrad(mineral_grains,u,dx,dy).g)-average;
 	vec3 q=vec3(textureGrad(mineral_relief,v,dx,dy).rg,textureGrad(mineral_grains,v,dx,dy).g)-average;
@@ -179,14 +193,14 @@ void vertex(){
 	}
 	// The depth mesh cannot resolve individual grains. Keep actual ruts,
 	// deposits and banks in both passes, and the short waves in colour.
-	if(!caster && !economy && span<19.){
+	if(!caster && !economy && span<(balanced?9.:19.)){
 		Bed bed=bed_at(p,d,h-groove,debris);
 		float clean=(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p));
 		if(bed.cover>.001)h+=clean*bed_height(p,bed,span);
 		if(bed.cover<.999 && clean>0.){
 			float spacing=max(1.,span*1.48/ring_scale);
 			vec4 form=ripple_field(wind(p),log2(spacing));
-			float crust=clean*(1.-bed.cover)*(1.-smoothstep(6.,18.8,span));
+			float crust=clean*(1.-bed.cover)*(1.-smoothstep(balanced?3.5:6.,balanced?9.:18.8,span));
 			h+=form.z*strength*(.61+.73*soft_layer)*crust;
 			if(spacing<23.)h+=irregular(wind(p),log2(max(5.,spacing*7.)))*crust*(1.-smoothstep(9.,23.,spacing));
 		}
@@ -222,13 +236,18 @@ void fragment(){
 	vec2 vertical=vec2(dFdx(wp.y),dFdy(wp.y));
 	vec2 wx=vec2(dot(dx,across),dot(dx,downwind));
 	vec2 wy=vec2(dot(dy,across),dot(dy,downwind));
-	float footprint=max(length(dx),length(dy));
+	// The longest axis of the projected pixel also includes wall height.
+	// A diagonal grazing view can span more than either screen derivative.
+	float xx=dot(dx,dx)+vertical.x*vertical.x;
+	float yy=dot(dy,dy)+vertical.y*vertical.y;
+	float xy=dot(dx,dy)+vertical.x*vertical.y;
+	float footprint=pixel_filter*sqrt(.5*(xx+yy+sqrt(max(0.,(xx-yy)*(xx-yy)+4.*xy*xy))));
 	// An area estimate alone resolves impossible detail on grazing slopes.
 	float texel=mix(sqrt(abs(dx.x*dy.y-dx.y*dy.x)),footprint,.42);
-	float coarse=1.-smoothstep(.016,.086,mix(texel,footprint,.44));
+	float coarse=1.-smoothstep(.012,.069,mix(texel,footprint,.72));
 	// Keep one-pixel flecks out of the spatial upscaler, particularly
 	// at grazing angles where the two derivatives differ the most.
-	float fine=1.-smoothstep(.0018,.009,mix(texel,footprint,.35));
+	float fine=1.-smoothstep(.0017,.007,mix(texel,footprint,.68));
 	vec2 slope=vec2(0.);
 	float cut=groove;
 	float compact=0.;
@@ -296,24 +315,24 @@ void fragment(){
 	// Only wide, irregular mineral deposits survive in the far field.
 	// Rotate and bend their coordinates independently of the ripples.
 	vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
-	float wash=noise(stone*.0021);
-	vec2 drift=vec2(wash-.5,noise(q*.0031)-.5);
-	float iron=noise(q*.0077+drift*1.7);
-	float detail=(1.-smoothstep(88.,420.,dist))*(1.-smoothstep(.11,1.14,texel));
+	float wash=bed_noise(stone*.0021);
+	vec2 drift=vec2(wash-.5,bed_noise(q*.0031)-.5);
+	float iron=bed_noise(q*.0077+drift*1.7);
+	float detail=(balanced ? 1.-smoothstep(65.,220.,dist) : 1.-smoothstep(88.,420.,dist))*(1.-smoothstep(.11,1.14,texel));
 	float streak=0.;
 	float band=.5;
 	float patch=0.;
 	if(detail>0.){
 		vec2 local=q+drift*13.;
-		band=noise(local*vec2(.046,.137)+wash*11.);
-		streak=noise(local*vec2(.157,.376)+band*1.71)-.5;
-		float lamina=noise(local*vec2(.051,.41)+vec2(iron*8.,band*1.84))-.5;
-		float crest=noise(local*vec2(.41,.083)+band)-.5;
+		band=bed_noise(local*vec2(.046,.137)+wash*11.);
+		streak=bed_noise(local*vec2(.157,.376)+band*1.71)-.5;
+		float lamina=bed_noise(local*vec2(.051,.41)+vec2(iron*8.,band*1.84))-.5;
+		float crest=bed_noise(local*vec2(.41,.083)+band)-.5;
 		patch=mix(crest,lamina,strength)*detail;
 	}
 	// Low-contrast, wind-scoured sand sheets retain detail at distance.
-	float mantle=noise((stone+drift*62.)*.018+iron*1.55);
-	float mineral=noise(stone*.052+vec2(mantle,iron)*2.36);
+	float mantle=bed_noise((stone+drift*62.)*.018+iron*1.55);
+	float mineral=bed_noise(stone*.052+vec2(mantle,iron)*2.36);
 	float variation=((mantle-.5)*.223+(mineral-.5)*.134)*(1.-smoothstep(2.,12.,footprint));
 	float lightness=clamp(.394+variation+(wash-.5)*.304+(iron-.5)*.183+patch*.076+wp.y*.00129,0.,1.);
 	// Warm iron-rich sand sits low, pale quartz is sorted onto the brinks.
@@ -331,6 +350,7 @@ void fragment(){
 	// follows elevation contours while crosswind breaks up the edges.
 	float grain_tint=1.+patch*.138+detail*((band-.5)*.169+streak*.107);
 	float span=1.-smoothstep(.64,4.47,texel);
+	if(balanced)span*=1.-smoothstep(95.,290.,dist);
 	if(span>0.){
 		float exposure=abs(dot(NORMAL,mat3(VIEW_MATRIX)*vec3(across.x,0.,across.y)));
 		float streaks=soft(stone*.055+drift*4.1+mantle*.68);
@@ -359,8 +379,11 @@ void fragment(){
 	// filters so larger grains pass through to the middle distance.
 	float ruffle=1.-smoothstep(.11,1.21,texel);
 	float near_grain=1.-smoothstep(.017,.080,texel);
+	if(balanced){
+		near_grain*=1.-smoothstep(14.,31.,dist);
+	}
 	float sparkle=0.;
-	if(show_sand && ruffle>.001){
+	if(show_sand && ruffle>.001 && !balanced){
 		float ravine=soft(stone*.091+drift*3.);
 		vec2 bend=vec2(mantle,iron)*.221;
 		vec3 pocket=minerals(q*.084+bend,wx*.084,wy*.084);
@@ -378,7 +401,7 @@ void fragment(){
 	}
 	// Wind-sorted, coarser mineral clusters. Ruts concentrate darker
 	// ballast on the scarp, leaving fine material in the compacted bed.
-	if(!economy && show_sand && fine>0.){
+	if(!balanced && !economy && show_sand && fine>0.){
 		vec2 uv=q*1.817;
 		vec3 scatter=minerals(uv,wx*2.52,wy*2.52);
 		float quartz=fine*(1.-.65*wet)*(1.-.54*contact);
@@ -391,7 +414,7 @@ void fragment(){
 	float shelter=0.;
 	float ripples=1.-smoothstep(.052,.226,mix(texel,footprint,.27));
 	if(show_sand && ripples>0.){
-		float rate=log2(max(1.,mix(texel,footprint,.36)*97.));
+		float rate=log2(max(1.,mix(texel,footprint,.78)*112.));
 		vec4 form=ripple_field(q,rate);
 		float amount=ripples*clean*strength*(.61+.73*soft_layer);
 		bump+=(form.x*across+form.y*downwind)*amount;
@@ -487,8 +510,9 @@ void fragment(){
 	// Resolve pebble shoulders and tiny contact shadows in sand only.
 	// Project loose grains over a fracture without hardening a track.
 	float occluded=rock_shade;
-	if(!economy && show_sand && dist<45. && texel<.065 && face.x<.93){
-		float fresnel=(1.-smoothstep(12.,44.,dist))*(1.-smoothstep(.012,.064,texel));
+	float skin_end=balanced?9.:44.;
+	if(!economy && show_sand && dist<skin_end && texel<.065 && face.x<.93){
+		float fresnel=(1.-smoothstep(balanced?3.5:12.,skin_end,dist))*(1.-smoothstep(.012,.064,texel));
 		float skin=clamp(.31+.69*clean+.62*bank-.31*compact,0.,1.)*fresnel;
 		vec2 sun_uv=vec2(dot(across,key_ray.xz),dot(downwind,key_ray.xz));
 		sun_uv/=max(.001,length(sun_uv));
@@ -524,7 +548,7 @@ void fragment(){
 	NORMAL=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 	// Finer loose deposits catch more light. Tire-compacted floors stay
 	// darker and smooth while displaced shoulders expose fresh grains.
-	float clods=(noise(q*13.)-.5)*coarse;
+	float clods=coarse>0. ? (noise(q*13.)-.5)*coarse : 0.;
 	float tone=1.+(soft_layer-.5)*.104-mix(.32,.194,weight)*trench+bank*(.018+.54*clods);
 	// On a churned wall read back the grain-scale fracture edges across
 	// the cut. A pressed floor loses the brittle plates on its shoulders.

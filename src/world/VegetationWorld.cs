@@ -1,0 +1,129 @@
+using Godot;
+using Slipcrest.Simulation.Terrain;
+using static System.Math;
+using static Slipcrest.Simulation.MathEx;
+
+namespace Slipcrest.World;
+
+// Colonies belong to the survey. Each eye selects its own nearest plants
+// from the same bounded, deterministic population, even when riders separate.
+public partial class VegetationWorld : RefCounted
+{
+    private const int Cell = 24, MaxCells = 512;
+    private static readonly Vector2 Wind = new(-.357f, .934f);
+    private readonly record struct Plant(int Kind, Vector3 Position, Color Appearance);
+    private readonly Dictionary<Vector2I, Plant[]> _colonies = new();
+    private readonly Queue<Vector2I> _order = new();
+    private readonly RandomNumberGenerator _rng = new();
+    private readonly List<Plant> _plants = new(36);
+    private readonly float[][] _buffers = [[], []];
+    private static readonly Vector2I[] Visits =
+        (from z in Enumerable.Range(-7, 15)
+         from x in Enumerable.Range(-7, 15)
+         let d = z * z + x * x
+         where d <= 53
+         orderby d
+         select new Vector2I(x, z)).ToArray();
+
+    public int Cells => _colonies.Count;
+    public void Clear()
+    {
+        _colonies.Clear();
+        _order.Clear();
+    }
+
+    private static bool Open(TerrainField field, Vector2 p)
+    {
+        if (Abs(p.X - 12288) < 1024 && Abs(p.Y) < 1024 || Abs(p.X) < 6 && Abs(p.Y - 123) < 288
+            || Abs(p.X + 484) < 14 && Abs(p.Y - 575) < 215 || Abs(p.X - 149) < 62 && Abs(p.Y + 123) < 142) return false;
+        if (p.DistanceSquaredTo(new(-214, -238)) < 2240 || p.DistanceSquaredTo(new(338, 370)) < 2240) return false;
+        return field.Track(p.X, p.Y) <= .33;
+    }
+
+    private Plant[] Colony(TerrainField field, long seed, Vector2I key)
+    {
+        if (_colonies.TryGetValue(key, out var cached)) return cached;
+        if (_order.Count == MaxCells) _colonies.Remove(_order.Dequeue());
+        _order.Enqueue(key);
+        _plants.Clear();
+        _rng.Seed = (ulong)(seed * 9840357L ^ key.X * 73856093L ^ key.Y * 19349663L ^ 195298L);
+        for (int i = 0; i < 3; ++i)
+        {
+            var p = ((Vector2)key + new Vector2(_rng.Randf(), _rng.Randf())) * Cell;
+            if (!Open(field, p)) continue;
+            double h = field.Base(p.X, p.Y);
+            var ahead = p + Wind * 12;
+            var back = p - Wind * 12;
+            double h1 = field.Base(ahead.X, ahead.Y), h2 = field.Base(back.X, back.Y);
+            double high = field.Base(p.X + 9.0, p.Y) - field.Base(p.X - 9.0, p.Y);
+            double grade = new Vector2((float)(high / 18), (float)((h1 - h2) / 24)).Length();
+            double basin = Smooth(-1.3, 3.6, (h2 + h1) * .5 - h), lee = Smooth(-.1, 4, h2 - h);
+            double spring = 1 - Smooth(7, 33, p.DistanceTo(new(26, 42)));
+            double moisture = Clamp(.17 + .47 * basin + .3 * lee + .42 * field.Flow(p.X, p.Y).B + .37 * (1 - Smooth(15, 45, h)) + spring, 0, 1);
+            double cover = moisture * (1 - Smooth(.16, .44, grade));
+            if (_rng.Randf() > cover) continue;
+            var tangent = new Vector2((float)(h2 - h1), (float)high).Normalized();
+            var line = Wind.Lerp(Wind.Dot(tangent) > 0 ? tangent : -tangent, .48f).Normalized();
+            int count = _rng.RandiRange(3, 7 + (int)(cover * 6));
+            for (int j = 0; j < count; ++j)
+            {
+                bool woody = j == 0 || _rng.Randf() < .11;
+                var offset = line * _rng.Randfn(1.1f, 3.8f) + line.Orthogonal() * _rng.Randfn(0, 1.69f);
+                var q = p + offset;
+                if (!Open(field, q)) continue;
+                double bed = field.Base(q.X, q.Y);
+                if (Abs(h - bed) > .43 * offset.Length() + .12) continue;
+                bed += field.Surface(q.X, q.Y).X;
+                double size = _rng.RandfRange(.48f, 1.32f) * (.6 + .6 * moisture) * (1 - .48 * Smooth(2, 9, offset.Length()));
+                if (woody) size *= _rng.RandfRange(.63f, 1.05f);
+                var data = new Color(_rng.Randf(), (float)size, (float)moisture, _rng.Randf());
+                _plants.Add(new Plant(woody ? 1 : 0, new Vector3(q.X, (float)(bed - .03), q.Y), data));
+            }
+        }
+        return _colonies[key] = _plants.ToArray();
+    }
+
+    public Godot.Collections.Array Inspect(TerrainField field, long seed, Vector2I key)
+    {
+        var rows = new Godot.Collections.Array();
+        foreach (var p in Colony(field, seed, key))
+            rows.Add(new Godot.Collections.Array { p.Kind, new Transform3D(Basis.Identity, p.Position), p.Appearance });
+        return rows;
+    }
+
+    public void Draw(TerrainField field, long seed, Vector2I center, bool reduced, MultiMesh grass, MultiMesh scrub)
+    {
+        Span<int> capacity = stackalloc int[2] { grass.InstanceCount, scrub.InstanceCount };
+        Span<int> count = stackalloc int[2] { 0, 0 };
+        for (int i = 0; i < 2; i++)
+            if (_buffers[i].Length != capacity[i] * 16) _buffers[i] = new float[capacity[i] * 16];
+        var middle = ((Vector2)center + Vector2.One * .5f) * Cell;
+        foreach (var offset in Visits)
+        {
+            if (reduced && offset.LengthSquared() > 21) break;
+            foreach (var plant in Colony(field, seed, center + offset))
+            {
+                var k = plant.Kind;
+                if (count[k] >= capacity[k]) continue;
+                var p = plant.Position;
+                if (new Vector2(p.X, p.Z).DistanceSquaredTo(middle) > (k == 0 ? 11664 : 23104)) continue;
+                // Row-major 3x4 identity transform plus RGBA custom data.
+                var buffer = _buffers[k];
+                int j = count[k]++ * 16;
+                buffer[j] = buffer[j + 5] = buffer[j + 10] = 1;
+                buffer[j + 3] = p.X;
+                buffer[j + 7] = p.Y;
+                buffer[j + 11] = p.Z;
+                var color = plant.Appearance;
+                buffer[j + 12] = color.R;
+                buffer[j + 13] = color.G;
+                buffer[j + 14] = color.B;
+                buffer[j + 15] = color.A;
+            }
+        }
+        grass.Buffer = _buffers[0];
+        scrub.Buffer = _buffers[1];
+        grass.VisibleInstanceCount = count[0];
+        scrub.VisibleInstanceCount = count[1];
+    }
+}

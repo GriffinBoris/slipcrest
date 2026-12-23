@@ -1,4 +1,5 @@
 extends SceneTree
+const Job = preload("res://src/delivery/copper_run.gd")
 # Use identical locations, 120 Hz input and live renderers for both passes.
 const DT:=1./120.
 func _initialize():
@@ -8,10 +9,10 @@ func run():
 	var g=preload("res://src/main.tscn").instantiate()
 	g.demo=true
 	root.add_child(g)
-	var seq=preload("res://src/dispatch_tour.gd").new()
-	var job=preload('res://src/copper_run.gd').new()
-	job.bind(g)
-	var works=preload('res://src/works.gd').new()
+	var seq=preload("res://src/delivery/dispatch_tour.gd").new()
+	var job=Job.create()
+	Job.attach(job, g)
+	var works=preload('res://src/delivery/works.gd').new()
 	g.desert.add_child(works)
 	works.start(g,job)
 	seq.setup(g,job,works)
@@ -23,7 +24,7 @@ func run():
 	var max_mass:=0.
 	var c:Camera3D=g.cameras[0]
 	seq.spawn(Vector2(0.,-30.),0.)
-	spray.rng.seed=82679
+	spray.Seed(82679)
 	for n in 16:
 		g.update_scene(.033)
 		await RenderingServer.frame_post_draw
@@ -37,11 +38,11 @@ func run():
 			var pull:=1. if (n>=9 and n<116) or n>=390 else 0.
 			var brake:=1. if (n>=9 and n<54) else 0.
 			g.advance(DT,[[pull,brake,0.,0.,0.,false]])
-			job.tick(g,DT)
+			Job.tick(job, g, DT)
 			max_mass=maxf(max_mass,g.sand.tossed)
 		g.update_scene(1./30.)
 		works.render_live(g,1./30.)
-		max_grains=maxi(max_grains,spray.active)
+		max_grains=maxi(max_grains,spray.Active)
 		var p:Vector3=m.p
 		if n<144:
 			var side:=p+Vector3(-4.7-1.2*t,1.06+.35*t,-1.45-.54*t)
@@ -63,7 +64,7 @@ func run():
 			if preview:
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png(path.path_join("%03d.png"%n))
-		if n%30==12:print("frame ",n," height ",p.y," grains ",spray.active," volume ",g.sand.tossed)
+		if n%30==12:print("frame ",n," height ",p.y," grains ",spray.Active," volume ",g.sand.tossed)
 	var ok:bool=seq.min_eye>.16 and max_grains>100 and max_mass>0.
 	print("FIELD VIEW ","PASS" if ok else "FAIL"," minimum clearance ",seq.min_eye," peak grains ",max_grains," peak volume ",max_mass)
 	g.garage()

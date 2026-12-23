@@ -2,8 +2,8 @@ extends SceneTree
 
 # Read the real shader back on a regular grid at full contact resolution.
 # R and B store signed bed height in millimetres. G is the contact survey.
-const Sand = preload("res://src/sand.gd")
-const Job = preload("res://src/copper_run.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Job = preload("res://src/delivery/copper_run.gd")
 const SIZE:=Vector2i(256,32)
 const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(191,-182),
 	Vector2(171,-240),Vector2(337,337),Vector2(11469,-600),Vector2(-137,-86)]
@@ -15,7 +15,7 @@ func _initialize():
 
 func run():
 	var world:=Sand.new()
-	var job:=Job.new()
+	var job:=Job.create()
 	world.haul=job
 	var target:=SubViewport.new()
 	target.size=SIZE
@@ -47,10 +47,10 @@ void fragment(){
 	plane.material=mat
 	mat.set_shader_parameter("contact_bed",Sand.ContactBed.survey())
 	mat.set_shader_parameter("haul_roads",true)
-	mat.set_shader_parameter("road_map",job.texture())
+	mat.set_shader_parameter("road_map",job.Texture())
 	mat.set_shader_parameter("flow_tex",world.flow_texture())
 	mat.set_shader_parameter("relief_tex",world.relief_texture())
-	mat.set_shader_parameter("drift_tex",Sand.drift_texture())
+	mat.set_shader_parameter("drift_tex",world.drift_texture())
 	mat.set_shader_parameter("phase",world.phase)
 	var checks:=0
 	for site:Vector2 in SITES:

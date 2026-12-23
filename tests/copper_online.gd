@@ -1,10 +1,10 @@
 extends SceneTree
 const Game=preload("res://src/main.tscn")
-const Lobby=preload("res://src/copper_room.gd")
-const Drives=preload("res://src/field_games.gd")
-const Job=preload("res://src/copper_run.gd")
-const MX=preload("res://src/basin_mx.gd")
-const R=preload("res://src/rally.gd")
+const Lobby=preload("res://src/delivery/copper_room.gd")
+const Drives=preload("res://src/delivery/field_games.gd")
+const Job=preload("res://src/delivery/copper_run.gd")
+const MX=preload("res://src/gameplay/basin_mx.gd")
+const R=preload("res://src/gameplay/rally.gd")
 var checks:=0
 var bad:=0
 var clients:=[]
@@ -35,7 +35,7 @@ func _physics_process(dt):
 		var g=c.game
 		var drive:Array=gas if driving==g.session.room.you else g.session.parked_input(g.riders[0])
 		g.advance(dt,[drive])
-		c.route.tick(g,dt)
+		Job.tick(c.route, g, dt)
 	return false
 
 func rider(code:="",index:=0):
@@ -47,8 +47,8 @@ func rider(code:="",index:=0):
 	g.launch()
 	var p=Drives.new()
 	var c=Lobby.new()
-	var job=Job.new()
-	job.bind(g)
+	var job=Job.create()
+	Job.attach(job, g)
 	p.init(g,job,null)
 	p.car=index
 	p.builds[index][1]=5

@@ -1,6 +1,6 @@
 extends SceneTree
 const Game = preload("res://src/main.tscn")
-const E = preload("res://src/events.gd")
+const E = preload("res://src/gameplay/events.gd")
 const DT := 1. / 120.
 const IDLE := [0., 0., 0., 0., 0., false]
 const GO := [1., 0., 0., 0., 0., false]
@@ -51,8 +51,8 @@ func run():
 	var parsed := ConfigFile.new()
 	expect(parsed.parse(cfg.encode_to_text()) == OK, "read a legacy sprint time")
 	var restored: float = parsed.get_value("playground", "record")
-	expect(E.record_seconds(restored) == E.record_seconds(time), "an equal time keeps its ghost")
-	expect(E.record_seconds(time - DT) < E.record_seconds(restored), "a faster tick wins")
+	expect(E.Session.Seconds(restored) == E.Session.Seconds(time), "an equal time keeps its ghost")
+	expect(E.Session.Seconds(time - DT) < E.Session.Seconds(restored), "a faster tick wins")
 	var g = game()
 	var ev = g.event
 	select_item(g, "Activity", "right")

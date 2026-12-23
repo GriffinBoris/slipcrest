@@ -1,5 +1,5 @@
 extends SceneTree
-const Sand = preload("res://src/sand.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -91,7 +91,7 @@ func cascade():
 	for tick in 360:
 		s.settle(DT)
 		if not s.slides.is_empty():
-			var front := s.slides[0].position
+			var front: Vector2 = s.slides[0].position
 			advance = maxf(advance, front.y - before.y)
 			if advance > .5:
 				crest = maxf(crest, s.offset(front.x, front.y))
@@ -142,7 +142,7 @@ func weather():
 	expect(old > fresh * .08 and s.blown > .0001, "old tracks persist through multiple gusts")
 	expect(absf(volume(s)) < .000001, "cross-seam redistribution conserves sand")
 	s.reseed(0)
-	expect(s.blown == 0. and s.lanes.is_empty(), "new seed clears the wind index")
+	expect(s.blown == 0. and s.soil.ResidentCount == 0, "new seed clears the wind index")
 
 
 func nearby():
@@ -159,17 +159,17 @@ func nearby():
 	for tick in 120 * 19:
 		s.settle(DT)
 		s.wind_near(observers)
-	expect(s.records[first].strip == 0, "reloaded patches respect the initial hold")
+	expect(s.soil.WindState()[-2][2] == 0, "reloaded patches respect the initial hold")
 	for tick in 120 * 6:
 		s.settle(DT)
 		s.wind_near(observers)
-	expect(s.records[first].strip > 10, "nearby tracks receive extra erosion visits")
-	expect(s.records[second].strip > 10, "second player has the same erosion budget")
+	expect(s.soil.WindState()[-2][2] > 10, "nearby tracks receive extra erosion visits")
+	expect(s.soil.WindState()[-1][2] > 10, "second player has the same erosion budget")
 
 
 func dust():
 	var s := Face.new()
-	var view := preload("res://src/slough.gd").new()
+	var view := preload("res://src/rendering/effects/slough.gd").new()
 	root.add_child(view)
 	var watchers := [{"p": Vector3(2., 0., 2.)}]
 	cut(s, 2.5, 2.5, .98)

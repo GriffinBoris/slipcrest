@@ -1,7 +1,7 @@
 extends SceneTree
-const Lobby = preload("res://src/friend_lobby.gd")
-const Link = preload("res://src/friend_link.gd")
-const Controls = preload("res://src/controls.gd")
+const Lobby = preload("res://src/ui/friend_lobby.gd")
+const Link = preload("res://src/network/friend_link.gd")
+const Controls = preload("res://src/input/controls.gd")
 const SAMPLE := "0167772161000010" # 10.0.0.1 and a PIN with leading zeros.
 var checks := 0
 var failures := 0
@@ -10,7 +10,7 @@ var failures := 0
 # Keep the production fonts and placement math, recording the draw calls
 # instead of opening a graphics device or binding a network socket.
 class Paper:
-	extends "res://src/ui.gd"
+	extends "res://src/ui/ui.gd"
 	var labels: Array[String] = []
 	var numbers := ""
 	var columns := 0

@@ -1,4 +1,5 @@
 extends SceneTree
+const Job = preload("res://src/delivery/copper_run.gd")
 func _initialize():
 	root.unfocusable=true
 	run.call_deferred()
@@ -6,13 +7,13 @@ func run():
 	var g=preload("res://src/main.tscn").instantiate()
 	g.demo=true
 	root.add_child(g)
-	var reel=preload("res://src/dispatch_tour.gd").new()
+	var reel=preload("res://src/delivery/dispatch_tour.gd").new()
 	var route
 	var site
 	if "--original" not in OS.get_cmdline_user_args():
-		route=preload("res://src/copper_run.gd").new()
-		route.bind(g)
-		site=preload('res://src/works.gd').new()
+		route=Job.create()
+		Job.attach(route, g)
+		site=preload('res://src/delivery/works.gd').new()
 		g.desert.add_child(site)
 		site.start(g,route)
 	reel.setup(g,route,site)

@@ -1,6 +1,37 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It imports all resources, runs 56 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 58 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+
+Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
+
+For a focused run, use one or more groups. The full command without arguments still runs every group.
+
+| Command | Coverage |
+| --- | --- |
+| `tools/check core` | Simulation boundaries, integration, bindings, saves, updater and executable probe |
+| `tools/check vehicles terrain` | Chassis, controls, tuning, collisions and deformable sand |
+| `tools/check multiplayer` | Network state, prediction and shared ground |
+| `tools/check gameplay delivery` | World systems, events, route and race rules |
+| `tools/check presentation` | Audio, camera, rider and model checks |
+
+## Measure performance
+
+After importing with `tools/check`, close other heavy applications and run on a graphical desktop.
+
+```sh
+tools/benchmark --output build/reference.json
+tools/benchmark --compare build/reference.json --output build/candidate.json
+tools/benchmark --long-room --soak-seconds 300 --output build/soak.json
+tools/benchmark --cpu-only --max-tick-ms 24
+```
+
+The CPU probes time full-lock drifting, a rutted bowl and one client receiving nine simultaneous drifters at 30 Hz. The last probe queues 100 ms of traffic before releasing 27 poses. Its 250 local ticks exclude generating the other vehicles’ motion. Add `--long-room` to repeat with 720 ticks and 1,620 packets, then check that all unsettled sand comes to rest. CI uses a generous regression ceiling for shared hosts. A 120 Hz simulation has 8.33 ms per tick on the target device.
+
+The graphical run checks track ownership across texture-array wraps and compares moving dune shadows, then measures a fixed 1920 × 1080 window with VSync disabled. Use `--driver vulkan` or `--driver metal` where supported. The garage uses its own automatic scale. Solo, split and 98 mph sand rail runs request 85% scale. The test warms each view for 24 draws and advances two 120 Hz steps per ride frame. Timing includes scene updates and rendering, with a GPU sync at the boundaries. Average FPS describes throughput in this scripted run. The 1% low is the reciprocal of the mean duration of the slowest 1% of frames. A spike exceeds both 33.34 ms and twice the median.
+
+The JSON records peak draws and primitives, CPU and frame percentiles, and memory counters. Godot’s static memory counter excludes the managed heap. The debug build samples .NET heap size and full collection counts at each scene boundary without forcing collection. Subtract the starting `managed_allocated_mib` and `page_loads` counters from their final values to measure allocation volume and reloads of edited terrain pages. A soak repeats the six-second full-lock input over the same changing ground for the requested number of simulation seconds. It checks heap, texture, resource and terrain growth after a warm pass. Use the same hardware, renderer, settings and duration for comparisons. The command flags p95 increases over 25%, 1% low drops over 30%, draw increases over 15% and spike counts above twice the reference plus three. Retest borderline changes with the machine idle.
+
+`tests/ride_quality.gd` checks the six chassis, independent tire pressures, damper travel, dyno comparisons, optional failures and service, slow-device calibration, packet ordering, remote sand volume and correction safeguards. For a visual check, watch the workshop tires stay planted through the compression test, then drive the MX into a turn and brake. Hips and shoulders should respond to load while hands and feet stay attached. Try split screen and helmet view with camera movement disabled.
 
 ## Continuous sand deformation
 
@@ -32,25 +63,25 @@ For a matched motion capture, run `tools/godot --audio-driver Dummy --fixed-fps 
 
 | Suite | Checks | What it exercises |
 |---|---:|---|
-| `tests/check.gd` | 130 | Wheel contacts, sand transfer, controls, steering in flight, four jumps, brake and chain alignment, ridge parking, dust, collision impulses, recovery and device changes |
+| `tests/check.gd` | 133 | Wheel contacts, sand transfer, controls, steering in flight, four jumps, brake and chain alignment, ridge parking, dust, collision impulses, recovery and device changes |
 | `tests/dynamics.gd` | 85 | Four original vehicles, tuned parts, wheelies and stoppies with verified axle clearance, controlled rebound, scarred landings and cage impacts |
-| `tests/integration.gd` | 41 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
+| `tests/integration.gd` | 44 | Seed changes, workshop persistence, independent equipment, crash handoff, pausing, reposing a new rig mid-fall and two-player recovery |
 | `tests/sand_lab.gd` | 36 | Seeded terrain, tread shapes and displaced volume, seams, gust motion, downwind drag, airborne volume, changing banks, landing and impact particles |
 | `tests/power_turn.gd` | 58 | Partial versus full throttle on six machines, steering at speed, lifting to recover, Freestyle scoring, outside banks in both directions, settling and sand volume |
 | `tests/handling.gd` | 161 | Loose, firm and compacted sand, power delivery, steering, assisted roll, clump breakup, two virtual gamepads, powered slides, transitions, scoring, broadside catches and two simultaneous descents |
-| `tests/living.gd` | 51 | Seeded placement, both viewport orders, eviction, all drops, pillar and arch clearance for six vehicles, wildlife, storms and cleanup |
+| `tests/living.gd` | 57 | Seeded placement, both viewport orders, eviction, all drops, pillar and arch clearance for six vehicles, wildlife, storms and cleanup |
 | `tests/hunt.gd` | 63 | Six hits and escapes, recovery, attack timing, packet validation, split-screen toggles, vibration curves, cue routing and cleanup |
 | `tests/audio.gd` | 260 | Vehicle-specific intake, midrange and high RPM, exhaust waveforms, turbo pressure, load, V8 attacks, source format, splice continuity, timing, independent buffers, generator lifetime, shifting, impacts, pause and mute |
 | `tests/drivetrain.gd` | 106 | Tire pressure, rotor and clutch response, air pitch, soft ground, bogging and extraction |
 | `tests/towing.gd` | 40 | Attachment limits, momentum transfer, strain, release and towing each vehicle |
 | `tests/sand_motion.gd` | 26 | Loose pockets, moving banks, erosion, local weather after loading a full map and shared particles |
-| `tests/sessions.gd` | 58 | Save migration, file damage, hot and archived patches, legacy terrain, moving fronts and wind round trip, controller ownership and both rescue roles |
+| `tests/sessions.gd` | 59 | Save migration, file damage, hot and archived patches, legacy terrain, moving fronts and wind round trip, controller ownership and both rescue roles |
 | `tests/power.gd` | 126 | Six stock and Race launches, manual clutch, rev protection and turbo response |
 | `tests/playground.gd` | 41 | Sprint, climb, drag, freestyle, following a rider, course editing, medals, saves, extended tows |
 | `tests/district.gd` | 49 | New locations, grading, light transitions, spinning tire collapse and jumping |
 | `tests/freeride.gd` | 77 | Rear balance, brake recovery, loop-outs, both signs of all three rotation axes in both modes, four scored landings on Wall Run |
 | `tests/traction.gd` | 67 | Throttle snap, clutch dump, soil response, tire choice, brake bias, moving and stationary burnouts and traction recovery |
-| `tests/roost.gd` | 25 | Powered ejection, travel, deposition, volume balance, stationary front tire and particle response |
+| `tests/roost.gd` | 27 | Powered ejection, travel, deposition, volume balance, stationary front tire and particle response |
 | `tests/chase.gd` | 36 | Climb angles and visibility in all layouts, two chase modes, orbit, recovery, tow and flip stability |
 | `tests/hill_drive.gd` | 25 | Snap versus gentle throttle, rising speed during slip, grip recovery on a grade and brake priority |
 | `tests/hill_spray.gd` | 21 | Visible uphill roost at 20 and 60 fps, both directions of a powerslide and wheel contact selection |
@@ -58,25 +89,25 @@ For a matched motion capture, run `tools/godot --audio-driver Dummy --fixed-fps 
 | `tests/strata.gd` | 54 | Wet and dry contacts, persistent buried floors, legacy saves, clump skipping, volume and widening slides |
 | `tests/living_sands.gd` | 78 | Bank failure, gust velocity, boost and wear, build recall, two rider logs, five room activities, camp save, restore and reduced-detail transfer |
 | `tests/day_cycle.gd` | 48 | Sunrise to moonlight, moving cloud coordinates, lighting transitions, shared weather, pause and clock wrap |
-| `tests/stance.gd` | 63 | Grip and boot contact, fixed limb lengths, jump posture, braking, landing, detached replay transforms, rider mesh dimensions, printed kit and independent wear |
+| `tests/stance.gd` | 71 | Grip and boot contact, fixed limb lengths, jump posture, braking, landing, detached replay transforms, rider mesh dimensions, printed kit and independent wear |
 | `tests/hardware.gd` | 48 | Wheel and brake phase, joint travel, scale, coatings and material response on all six machines |
 | `tests/mx450.gd` | 36 | Wheel radii for each tire kit, steering and fork travel, shock mounts, paint reset, dust and lights |
 | `tests/avalanche.gd` | 42 | Bank pressure and direction, dry scour and damp impacts, thin-ridge collisions, runout, an opposing slope, conservation and restoration mid-slide |
 | `tests/sport_detail.gd` | 35 | Utility accessories, rail and sport quad trim, per-player paint, wheel dimensions and tire sets |
 | `tests/heavy_detail.gd` | 22 | Imported UTV and truck surfaces, printed panels, lighting, paint isolation and swept tire clearance |
-| `tests/tuning.gd` | 178 | Saved parts, rated power, throttle response, pull, launch acceleration and wheelspin |
+| `tests/tuning.gd` | 190 | Saved parts, rated power, throttle response, pull, launch acceleration and wheelspin |
 | `tests/steer_response.gd` | 48 | Controller input, front axle angle, changing direction at speed and drift adjustment |
-| `tests/dynamic_sand.gd` | 55 | Fast trenches, loose berms, slide volume, repeated passes and reload |
+| `tests/dynamic_sand.gd` | 114 | Fast trenches, loose berms, slide volume, repeated passes and reload |
 | `tests/friend_link.gd` | 44 | Loopback transport, code validation, acceptance, sequencing and disconnects |
 | `tests/friend_lobby.gd` | 81 | Keyboard and controller entry, requests and invite layouts |
-| `tests/friend_pose.gd` | 126 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
+| `tests/friend_pose.gd` | 130 | All vehicle snapshots, malformed packets, no extra cuts and visible roost |
 | `tests/updates.gd` | 64 | Mandatory startup check, controller and keyboard, offline relaunch, retry, rollback, version ordering, standalone feed and peer warnings |
-| `tests/bindings.gd` | 24 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
-| `tests/prediction.gd` | 12 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
+| `tests/bindings.gd` | 25 | Physical key presses, controller button swaps, saved layouts, split ownership, invite digits and prompts |
+| `tests/prediction.gd` | 13 | Two nearby rails, relative spacing, delayed and skipped packets, immediate input, correction size, terrain pacing, exact patch equality and connection stalls |
 | `tests/relief.gd` | 23 | Correlation across former repeat distances, physical ridge heights, repeatability, desert seams, buried surface and suspension response on all six vehicles |
-| `tests/distant_tracks.gd` | 10 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
-| `tests/shared_ground.gd` | 36 | Powered bank replay, both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
-| `tests/room_state.gd` | 30 | Full-room wheel sampling, directory selection, spawn bounds, full room, stale IDs, invalid frames, teleport and cleanup |
+| `tests/distant_tracks.gd` | 9 | Filtered ruts, raised berms, archived patches, negative coordinates and shared edges |
+| `tests/shared_ground.gd` | 39 | Powered bank replay, both riders crossing the same dig, byte comparisons, tow force, collisions, resets, pause and lost batches |
+| `tests/room_state.gd` | 39 | Full-room wheel sampling, directory selection, spawn bounds, full room, stale IDs, invalid frames, teleport and cleanup |
 | `tests/friend_ride.gd` | 30 | Two game instances, launch, motion, pause, disconnect and restoration |
 | `tests/relay_link.gd` | 21 | Invite and match number validation, approval, protocol versions and exits |
 | `tests/swaps.gd` | 35 | Solo and split screen changes, cancellation, upgrades and world continuity |
@@ -140,7 +171,7 @@ Run `tools/handling` after `tools/check` to record the in-game examples to `buil
 
 ## Check lighting and deformation on the GPU
 
-Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. The 131 checks cover split-screen allocation and release, guest corrections, terrain shading and per-view elevation, packing and buried floor data across seams and a rolling-window wrap. A GPU test fills unused layers with a deep cut, then samples 56 positions across a 280 m row. Only the two assigned tracks should appear. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
+Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. The 138 checks cover shared split-screen uploads and release, guest corrections, terrain shading and per-view elevation, packing and buried floor data across seams. Two cameras visit different patches with the same wrapped coordinates. A dense second window then forces an independent allocation and verifies that the first view retains its track. A GPU test fills unused layers with a deep cut, then samples 56 positions across a 280 m row. Only the two assigned tracks should appear. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
 
 ## Review the rendered game
 
@@ -206,6 +237,6 @@ The standing half-mile event uses firmer ground and measures instantaneous speed
 
 ## Dune Playground video
 
-Run `tools/playground` for a 30 fps recording of the workshop, a head-to-head climb, a replay, a sunset freestyle run and a night drive. The shorter `build/Slipcrest-060.mp4` shows three normal-speed excerpts. Run `tools/godot --audio-driver Dummy --fixed-fps 30 -s tests/replay.gd` after that for 15 additional rendering checks including tire shadows, the recorded ghost, restored spray on repeated seeks, a saved photo and split view restoration. Check both logs for renderer errors even if the assertions pass.
+Run `tools/playground` for a 30 fps recording of the workshop, a head-to-head climb, a replay, a sunset freestyle run and a night drive. The shorter `build/Slipcrest-060.mp4` shows three normal-speed excerpts. Run `tools/godot --audio-driver Dummy --fixed-fps 30 -s tests/replay.gd` after that for 16 additional rendering checks including tire shadows, the recorded ghost, restored spray on repeated seeks, a saved photo and split view restoration. Check both logs for renderer errors even if the assertions pass.
 
 For a motion comparison, run `tests/ride.gd` under Movie Maker at 30 fps on both builds. The same Launch Valley inputs load the rear tire, accelerate toward the lip, relax the suspension during flight, compress it on touchdown and hand the camera back to chase view. Compare the first nine seconds at matching timestamps. Faster machines reach each phase earlier. With the same inputs the first MX flight increased from 1.32 to 1.60 seconds. Both captures kept grip and peg errors below 0.000001 m.

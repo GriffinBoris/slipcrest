@@ -1,10 +1,10 @@
 extends SceneTree
 const Game = preload("res://src/main.tscn")
-const Link = preload("res://src/friend_link.gd")
-const Machine = preload("res://src/machine.gd")
-const Terrain = preload("res://src/ride_sand.gd")
-const State = preload("res://src/ride_state.gd")
-const Stream = preload("res://src/sand_stream.gd")
+const Link = preload("res://src/network/friend_link.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Terrain = preload("res://src/simulation/multiplayer/ride_sand.gd")
+const State = preload("res://src/network/ride_state.gd")
+const Stream = preload("res://src/simulation/multiplayer/sand_stream.gd")
 const DT := 1. / 120.
 const GAS := [1., 0., 0., 0., 0., false]
 const DIG := [1., 1., 0., 0., 0., false]
@@ -79,7 +79,31 @@ func matches(a: Terrain, b: Terrain) -> bool:
 	return true
 
 
+# The remote peer reads these fields using Godot's half-float codec.
+# Use values between representable steps and test both signs.
+func contact_wire():
+	var host := Terrain.new()
+	host.authority = true
+	var delta := Vector3(-.12346, 0., .20859)
+	host.imprint(Vector3.ZERO, delta, .26, 1.2349, 6., DT, 0., .34, 7., Vector2.UP, -3.2478, 2.6789)
+	var payload: PackedByteArray = host.stream.Drain(8)
+	var expected := payload.duplicate()
+	expected.encode_half(8, delta.x)
+	expected.encode_half(10, delta.z)
+	expected.encode_half(14, 1.2349)
+	expected.encode_half(20, -3.2478)
+	expected.encode_half(22, 2.6789)
+	expect(payload.size() == Terrain.STRIDE and payload == expected, "native and Godot contact encoding match")
+	var batch := PackedByteArray([1, 0, 0, 0, 0])
+	batch.append_array(payload)
+	batch.resize(batch.size() + 15)
+	expect(Terrain.valid(batch) and not Terrain.valid(batch.slice(0,-1)), "only complete batches are accepted")
+	batch.encode_half(5 + 20, NAN)
+	expect(not Terrain.valid(batch), "reject non-finite shear before applying any cut")
+
+
 func run():
+	contact_wire()
 	var a = make_player(Machine.MX)
 	var b = make_player(Machine.RAIL)
 	a.session.link.hosting = true

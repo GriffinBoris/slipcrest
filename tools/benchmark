@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Exercise one client at a time. Compare reports only on the same machine."""
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import os
+
+ROOT = Path(__file__).resolve().parent.parent
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--cpu-only", action="store_true", help="skip graphics checks")
+parser.add_argument("--long-room", action="store_true", help="add a six-second ten-rider slide and verify settling")
+parser.add_argument("--driver", choices=("metal", "vulkan", "d3d12"))
+parser.add_argument("--soak-seconds", type=int, default=0, help="extra simulated seconds over the same sand")
+parser.add_argument("--output", type=Path, default=ROOT / "build/benchmark.json")
+parser.add_argument("--compare", type=Path, help="previous report from the same configuration")
+parser.add_argument("--max-tick-ms", type=float, help="hard CPU p95 ceiling in milliseconds")
+args = parser.parse_args()
+if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver)):
+    parser.error("soak and driver options require graphics")
+baseline = json.loads(args.compare.read_text()) if args.compare else None
+report = {"format": 1, "platform": [platform.system(), platform.machine()],
+          "soak_seconds": args.soak_seconds, "scenes": {}, "cpu": {}}
+failures = []
+
+
+def probe(name, marker, *, graphics=False, extra=()):
+    print(f"Running {name}", flush=True)
+    cmd = ["tools/godot"]
+    if graphics:
+        cmd += ["--audio-driver", "Dummy", "--disable-vsync", "--resolution", "1920x1080"]
+        if args.driver:
+            cmd += ["--rendering-driver", args.driver]
+        if name == "frame_budget":
+            cmd += ["--disable-render-loop"]
+    else:
+        cmd += ["--headless"]
+    cmd += ["-s", f"tests/{name}.gd", *extra]
+    result = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            encoding="utf-8", errors="replace", timeout=360 + args.soak_seconds * 20,
+                            env={**os.environ, "SLIPCREST_SOAK_SECONDS": str(args.soak_seconds)})
+    output = result.stdout
+    if (result.returncode or marker not in output or
+            re.search(r"ERROR:|^FAIL |WARNING:", output, re.M)):
+        print(output)
+        raise SystemExit(f"{name} failed")
+    return output
+
+
+def records(output, prefix):
+    return [json.loads(line[len(prefix):]) for line in output.splitlines() if line.startswith(prefix)]
+
+
+subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo"], cwd=ROOT, check=True)
+rail = probe("rail_slide", "Rail slide: ")
+for name, label in (("full_lock", "Full lock"), ("basin", "Rail slide")):
+    match = re.search(label + r" tick µs p50/p95/p99 (\d+)/(\d+)/(\d+)", rail)
+    if not match:
+        raise SystemExit("Missing rail timings")
+    report["cpu"][name] = {f"p{p}_ms": int(t)/1000 for p, t in zip((50, 95, 99), match.groups())}
+crowd = probe("crowd", "CROWD ", extra=("--", "--drift"))
+report["cpu"]["room"] = records(crowd, "CROWD ")[0]
+if args.long_room:
+    long_run = probe("crowd", "CROWD ", extra=("--", "--sustain"))
+    report["cpu"]["room_sustained"] = records(long_run, "CROWD ")[0]
+for name, stats in report["cpu"].items():
+    print(f"{name} p95 {stats['p95_ms']:.2f} ms, p99 {stats['p99_ms']:.2f} ms")
+    if args.max_tick_ms and stats["p95_ms"] > args.max_tick_ms:
+        failures.append(f"{name} exceeded {args.max_tick_ms} ms at p95")
+if not args.cpu_only:
+    probe("terrain_arrays", "checks, 0 failures", graphics=True)
+    probe("wind", "WIND PASS", graphics=True)
+    rendered = probe("frame_budget", "Frame budget failures 0", graphics=True)
+    report["device"] = records(rendered, "DEVICE ")[0]
+    scenes = records(rendered, "BENCH ")
+    if [s["name"] for s in scenes] != ["garage", "solo", "split", "drift"] + (["soak"] if args.soak_seconds else []):
+        raise SystemExit("Incomplete graphics run")
+    for row in scenes:
+        report["scenes"][row["name"]] = row
+        print(f"{row['name']} {row['avg_fps']:.1f} FPS, 1% low {row['low_1_fps']:.1f}, "
+              f"p99 {row['p99_ms']:.1f} ms, {row['spikes']} spikes, {row['draws']} peak draws")
+if baseline:
+    for key in ("format", "platform", "device", "soak_seconds"):
+        if baseline.get(key) != report.get(key):
+            raise SystemExit(f"Incompatible reference {key}")
+    for category in ("cpu", "scenes"):
+        if set(baseline[category]) != set(report[category]):
+            raise SystemExit(f"Incompatible {category} scenarios")
+        for name, item in report[category].items():
+            ref = baseline[category][name]
+            if item.get("scale") != ref.get("scale"):
+                raise SystemExit(f"Different render scale for {name}")
+            if item["p95_ms"] > ref["p95_ms"] * 1.25:
+                failures.append(f"{name} p95 increased more than 25%")
+            if category == "scenes":
+                if item["low_1_fps"] < ref["low_1_fps"] * .70:
+                    failures.append(f"{name} 1% low fell more than 30%")
+                if item["draws"] > ref["draws"] * 1.15:
+                    failures.append(f"{name} draw count rose more than 15%")
+                if item["spikes"] > ref["spikes"] * 2 + 3:
+                    failures.append(f"{name} frame spikes increased")
+args.output.parent.mkdir(parents=True, exist_ok=True)
+args.output.write_text(json.dumps(report, indent=2) + "\n")
+print(f"Saved {args.output}")
+if failures:
+    raise SystemExit("\n".join(failures))

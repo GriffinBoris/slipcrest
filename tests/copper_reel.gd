@@ -47,11 +47,11 @@ func run():
 			var cut:Vector2=q+d.route.truck_dir*d.route.truck_speed*10.*clampf(q.length()/maxf(8.,m.v.length()),.25,1.)
 			var angle:=Vector2(m.basis.z.x,m.basis.z.z).angle_to(cut)
 			var turn:=0
-			if d.play.chase and absf(angle)>.07:turn=1 if angle>0. else -1
+			if d.play.stats.Chasing and absf(angle)>.07:turn=1 if angle>0. else -1
 			key(KEY_D,turn>0)
 			key(KEY_A,turn<0)
-			if n%10==0:print("Tag ",n," gap ",q.length()," bearing ",angle," swaps ",d.play.swaps)
-		if n>386:tagged=maxi(d.play.swaps,tagged)
+			if n%10==0:print("Tag ",n," gap ",q.length()," bearing ",angle," swaps ",d.play.stats.Tags)
+		if n>386:tagged=maxi(d.play.stats.Tags,tagged)
 		await RenderingServer.frame_post_draw
 	print("GAMES REEL ",scored," pts, ",tagged," tag switches")
 	d.ending=true

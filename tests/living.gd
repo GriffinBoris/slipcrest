@@ -1,9 +1,9 @@
 extends SceneTree
-const Atlas = preload("res://src/desert_map.gd")
-const Life = preload("res://src/living_desert.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Drops = preload("res://src/drops.gd")
+const Atlas = preload("res://src/world/desert_map.gd")
+const Life = preload("res://src/world/living_desert.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Drops = preload("res://src/gameplay/drops.gd")
 const KEY := Vector2i(0,-1000000)
 var checks := 0
 var failures := 0
@@ -95,7 +95,7 @@ func animation(sand, wild):
 	root.add_child(view)
 	for kind in ["tree","palm","bush"]:
 		var mesh: Mesh = view.meshes[kind].mesh
-		expect(mesh==preload("res://src/desert_plants.gd").plant(kind),"shared "+kind+" geometry")
+		expect(mesh==preload("res://src/world/desert_plants.gd").plant(kind),"shared "+kind+" geometry")
 		expect(mesh.get_surface_count()==2,"independent bark and leaf passes for "+kind)
 	var m := Machine.new(sand,0)
 	m.spawn(Vector2.ZERO)
@@ -123,7 +123,7 @@ func animation(sand, wild):
 		if i==7:
 			expect(view.moving.oryx[0].origin.distance_to(original[0].oryx[0].origin)>10.,"herd runs")
 			expect(view.moving.bird[0].origin.y>original[0].bird[0].origin.y+2.,"flock takes flight")
-		tail = maxi(tail,view.last_frame[1].centers.size())
+		tail = maxi(tail,view.last_frame[1].Count)
 	expect(finite and tail>0 and tail<=Life.PUFFS*Life.WHIRLS,"bounded, finite animation")
 	expect(view.moving.oryx[0].origin.distance_to(original[0].oryx[0].origin)<1.,"grazing resumes")
 	expect(not sand.tiles and not sand.edits,"no new track data")

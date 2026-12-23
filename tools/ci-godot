@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Isolated GitHub-hosted macOS worker. Tests only need the editor.
+# Isolated GitHub-hosted macOS worker. The workflow installs the .NET SDK. Tests skip export templates.
 set -euo pipefail
 cd "${RUNNER_TEMP:?Use the GitHub Actions macOS runner}"
 mode=${1:-package}
 [[ "$mode" == package || "$mode" == tests ]]
-base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable/Godot_v4.7-stable
+base=https://github.com/godotengine/godot-builds/releases/download/4.7-stable/Godot_v4.7-stable_mono
 fetch() {
     curl --fail --location --silent --show-error --retry 4 "${base}_$1" -o "$1"
-    printf '%s  %s\n' "$2" "$1" | shasum -a 256 -c -
+    printf '%s  %s\n' "$2" "$1" | shasum -a 512 -c -
 }
-fetch macos.universal.zip a6708c336f690e0dd8abd3d587d661707f4f33ed436946a3ec000d2fb497fd6c
+fetch macos.universal.zip a879c22c0e3c50ecb8ee09f5a931490c5ce7fd9cdf208353b04de3c020db946172a61536e112232c58a116d4897a1a9f6aa71696a3d305cc539656c0578c82fe
 ditto -x -k macos.universal.zip .
-editor="$PWD/Godot.app/Contents/MacOS/Godot"
+editor="$PWD/Godot_mono.app/Contents/MacOS/Godot"
 if [[ "$mode" == package ]]; then
-    fetch export_templates.tpz 9714459dc071907c0f3d5f17d608faf69e7cda21331fc5d39c4503ffa4e99eec
-    templates="$HOME/Library/Application Support/Godot/export_templates/4.7.stable"
+    fetch export_templates.tpz 637fb6f53f64557ac03aff8f635871c495b7530e86a3b961aa2d0d91c995c6b24f466c2b7399562625474ef6eba44c90c3de45db9b5d09a1b3c645711136b613
+    templates="$HOME/Library/Application Support/Godot/export_templates/4.7.stable.mono"
     mkdir -p "$templates"
     unzip -jo export_templates.tpz templates/{version.txt,linux_release.x86_64,macos.zip,windows_release_x86_64.exe} -d "$templates"
 fi

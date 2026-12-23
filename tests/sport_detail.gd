@@ -1,9 +1,9 @@
 extends SceneTree
 
 # Exercise the actual glTF surfaces, mapped vinyl and rim-to-tire assembly.
-const Machine = preload("res://src/machine.gd")
-const Rig = preload("res://src/rig.gd")
-const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const SHEET = preload("res://assets/rides/sport_print.png")
 var checks := 0
 var failures := 0
@@ -112,8 +112,8 @@ func exercise(sand: Sand, model: int):
 				var local := wheel.global_transform.affine_inverse() * hull.global_transform
 				for point in positions:
 					var v := local * point
-					var axial := absf(v.x) - tire.width * .51
-					var radial := Vector2(v.y, v.z).length() - tire.radius
+					var axial: float = absf(v.x) - tire.width * .51
+					var radial: float = Vector2(v.y, v.z).length() - tire.radius
 					clearance = minf(clearance, maxf(axial, radial))
 				seated = seated and rim.position.is_zero_approx() and rim.scale.is_equal_approx(
 					Vector3(tire.width, tire.radius, tire.radius))

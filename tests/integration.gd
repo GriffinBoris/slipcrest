@@ -1,7 +1,6 @@
 extends SceneTree
 const Game = preload("res://src/main.tscn")
-const Tumble = preload("res://src/tumble.gd")
-const Rig = preload("res://src/rig.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
 const DT := 1. / 120.
 const SAVE := "res://build/test-workshop.cfg"
 var checks := 0
@@ -48,7 +47,7 @@ func test_garage():
 	change(g, "Dune seed")
 	expect(g.wild != ridge and g.site == g.Drops.WILD, "changing seed selects a new starting ridge")
 	expect(g.world_seed == 2 and g.sand.world_seed == 2, "seed selector")
-	expect(g.sand.tiles.is_empty() and g.sand.avalanches.is_empty(), "clean terrain on reseed")
+	expect(g.sand.tiles.is_empty() and g.sand.pending_slopes == 0, "clean terrain on reseed")
 	expect(
 		absf(original - g.sand.height(peak.x, peak.y)) > .01, "seed changes the visible landscape"
 	)
@@ -143,7 +142,8 @@ func test_handoff(id: int):
 	if fall == null:
 		g.free()
 		return
-	var first: Vector3 = fall.center()
+	expect(fall.Points.size() == 17 and fall.Links.size() == 28, "complete released skeleton")
+	var first: Vector3 = fall.Center()
 	var rig = g.rigs[0]
 	var stretch := 0.
 	var buried := 0.
@@ -152,25 +152,25 @@ func test_handoff(id: int):
 		g.advance(DT, [[0., 0., 0., 0., 0., false]])
 		if n % 4:
 			continue
-		fall.pose(rig)
-		for edge in fall.links:
-			var a: Vector3 = fall.points[int(edge.x)]
-			var b: Vector3 = fall.points[int(edge.y)]
+		fall.Pose(rig.stance)
+		for edge in fall.Links:
+			var a: Vector3 = fall.Points[int(edge.x)]
+			var b: Vector3 = fall.Points[int(edge.y)]
 			stretch = maxf(stretch, absf(a.distance_to(b) - edge.z))
-		for k in Tumble.COUNT:
-			var p: Vector3 = fall.origin + fall.points[k]
+		for k in fall.Points.size():
+			var p: Vector3 = fall.Origin + fall.Points[k]
 			buried = maxf(buried, g.sand.height(p.x, p.z) - p.y)
 		if n == 100:
 			g.pause_ride()
-			var frozen: Vector3 = fall.center()
+			var frozen: Vector3 = fall.Center()
 			var t: float = rider.disabled
 			g._physics_process(.25)
-			fall.pose(rig)
+			fall.Pose(rig.stance)
 			var head: Transform3D = rig.joints.Helmet.global_transform
-			fall.pose(rig)
+			fall.Pose(rig.stance)
 			expect(
 				(
-					fall.center() == frozen
+					fall.Center() == frozen
 					and rider.disabled == t
 					and rig.joints.Helmet.global_transform == head
 				),
@@ -179,13 +179,13 @@ func test_handoff(id: int):
 			var other = Rig.new()
 			root.add_child(other)
 			other.setup(rider, false)
-			fall.pose(other)
+			fall.Pose(other.stance)
 			expect(other.joints.Helmet.global_transform == head, "new rig can join mid-fall")
 			other.free()
 			g.resume()
 		up = up or rig.pilot.top_level
 	expect(
-		up and fall.contacts > 10 and fall.center().distance_to(first) > 2.,
+		up and fall.Contacts > 10 and fall.Center().distance_to(first) > 2.,
 		"unseated rider travels into sand"
 	)
 	expect(buried < .015 and stretch < .055, "ground and bone limits")
@@ -197,7 +197,7 @@ func test_handoff(id: int):
 		" penetration ",
 		buried,
 		" slide ",
-		snappedf(fall.center().distance_to(first), .01)
+		snappedf(fall.Center().distance_to(first), .01)
 	)
 	if id == 1:
 		g.press(-2, "reset")

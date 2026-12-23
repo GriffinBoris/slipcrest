@@ -1,7 +1,7 @@
 extends SceneTree
-const Sand = preload("res://src/sand.gd")
-const Machine = preload("res://src/machine.gd")
-const Trails = preload("res://src/trails.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Trails = preload("res://src/storage/trails.gd")
 const DT := 1. / 120.
 const AREA := Sand.PITCH * Sand.PITCH
 var failures := 0
@@ -205,13 +205,13 @@ func busy_slopes():
 	s.add(Vector2i(-64, 51), .15)
 	s.settle(DT)
 	expect(s.busy and s.grouped, "coalesce extreme slope loads")
-	var pending := s.queue.slice(s.cursor)
+	var pending := s.pending_cells()
 	expect(store.save(s, []), "save pending slope checks")
 	s.reseed(0)
-	expect(store.restore(s) and s.busy and s.queue == pending, "resume every pending cell")
+	expect(store.restore(s) and s.busy and s.pending_cells() == pending, "resume every pending cell")
 	for tick in 360:
 		s.settle(DT)
-	expect(not s.busy and s.avalanches.is_empty() and absf(sum_mass(s)) < .000001,
+	expect(not s.busy and s.pending_slopes == 0 and absf(sum_mass(s)) < .000001,
 		"extreme queues drain without losing material")
 
 
@@ -238,7 +238,7 @@ func legacy():
 	expect(store.save(s, []), "write a mix of untouched old and newly covered patches")
 	s.reseed(221)
 	expect(store.restore(s) and s.encoded_patch(Vector2i.ZERO) == original, "legacy pass-through")
-	expect(s.in_flight.size() == 1 and not s.in_flight[0].bounced, "migrate a suspended packet")
+	expect(s.in_flight.size() == 1 and not s.in_flight.front().bounced, "migrate a suspended packet")
 	expect(is_equal_approx(s.pixel(0, 0), -.31), "legacy cold heights reactivate")
 	expect(s.buried_floor(0., 0.) == .0, "no invented earlier floor")
 	s.add(Vector2i.ZERO, .18, .0, false)

@@ -38,14 +38,14 @@ struct Grains {
 	bool coarse;
 };
 Grains grains_at(vec2 q,vec2 key){
-	bool coarse=grain(key+91.)<.43+.23*(noise(key*.39)-.5);
+	bool coarse=grain(key+91.)<.43+.23*(bed_noise(key*.39)-.5);
 	mat2 turn=turn_by(TAU*grain(key+77.));
 	float scale=(coarse?.483:.67)*(.81+.38*grain(key-72.));
 	vec2 uv=turn*q*scale+vec2(grain(key+37.),grain(key-43.));
 	return Grains(uv,turn,scale,coarse);
 }
 Patches sand_patches(vec2 q){
-	vec2 bend=vec2(noise(q*.39+16.2),noise(q*.28+38.7))-.5;
+	vec2 bend=vec2(bed_noise(q*.39+16.2),bed_noise(q*.28+38.7))-.5;
 	return patches_at((q+.43*bend)*1.072);
 }
 float grain_height(Grains g,float lod){

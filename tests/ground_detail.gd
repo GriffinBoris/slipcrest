@@ -1,4 +1,5 @@
 extends SceneTree
+const Job = preload("res://src/delivery/copper_run.gd")
 # Render the playable Copper Run scene, without changing the user profile.
 # Fixed sites include both a rider's sight line and near-ground grazing angles.
 const DT:=1./120.
@@ -33,7 +34,7 @@ func place(p:Vector2,axis:Vector2,tag:String,near_ground:=true,drive:=0):
 	demo.film.spawn(start,atan2(dir.x,dir.y))
 	for i in drive:
 		g.advance(DT,[[1.,1. if i<104 else 0.,0.,0.,0.,false]])
-		demo.route.tick(g,DT)
+		Job.tick(demo.route, g, DT)
 	var m=g.riders[0]
 	var eye:=p-dir*1.54+side*.135
 	var focus:=p+dir*.21

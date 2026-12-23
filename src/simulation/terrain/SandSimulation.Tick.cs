@@ -1,0 +1,108 @@
+using Godot;
+using static System.Math;
+using GArray = Godot.Collections.Array;
+
+namespace Slipcrest.Simulation.Terrain;
+
+public partial class SandSimulation
+{
+    private const double FreshTime = 20;
+    private long _settled;
+    public Vector4 WindFrame { get; private set; }
+    public Vector3 Air { get; set; }
+    public double Slid { get; private set; }
+    public double Blown { get; private set; }
+    public int Lane { get; set; }
+    public int LocalLane { get; set; }
+
+    public void ResumeWind()
+    {
+        Lane = LocalLane = 0;
+        foreach (var patch in _lanes)
+        {
+            patch.Strip = 0;
+            patch.Stamp = Clock + FreshTime;
+        }
+    }
+
+    public GArray WindState()
+    {
+        var state = new GArray();
+        foreach (var patch in _lanes)
+        {
+            using var row = new GArray { patch.Key, patch.Stamp, patch.Strip };
+            state.Add(row);
+        }
+        return state;
+    }
+
+    public void RestoreWind(GArray rows, int lane, int local)
+    {
+        foreach (var item in rows)
+        {
+            using var row = item.AsGodotArray();
+            if (!_resident.TryGetValue(row[0].AsVector2I(), out var patch)) continue;
+            patch.Stamp = row[1].AsDouble();
+            patch.Strip = row[2].AsInt32();
+        }
+        Lane = lane;
+        LocalLane = local;
+    }
+
+    internal long WindSeed { get; private set; }
+    private bool _storm, _fronts;
+    private double _skyOffset;
+
+    internal Vector4 WindSince(double age) =>
+        WindFrame - Airflow(Clock - age, _storm, _fronts, _skyOffset, WindSeed);
+
+    public void SampleAir(bool storm, bool fronts, double offset, long seed)
+    {
+        (_storm, _fronts, _skyOffset, WindSeed) = (storm, fronts, offset, seed);
+        WindFrame = Airflow(Clock, storm, fronts, offset, seed);
+        Air = new Vector3(-.357f, 0, .934f) * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
+    }
+
+    private void Strip(Patch patch, int patches)
+    {
+        if (Clock < patch.Stamp) return;
+        int row = patch.Strip * 73;
+        patch.Strip = (patch.Strip + 1) & 127;
+        if (patch.Strip == 0) patch.Stamp = Clock + Max(0, 4 - patches * (128.0 / 120));
+        Blown += Erode(patch.Key, row, patches, Air);
+    }
+
+    // Alternate between local riders, visiting 25 patches near each.
+    // The network stream records this key so replicas follow the same order.
+    public void WindAt(Vector2I key, int slots)
+    {
+        if (Clock < FreshTime || _lanes.Count < 96 || slots <= 0) return;
+        LocalLane = (LocalLane + 1) % (25 * slots);
+        int index = (LocalLane / slots * 7) % 25;
+        key += new Vector2I(index % 5 - 2, index / 5 - 2);
+        if (_resident.TryGetValue(key, out var patch)) Strip(patch, 25 * slots);
+    }
+
+    public void Settle(double dt, int budget, bool storm, bool fronts, double offset, long seed)
+    {
+        if (dt <= 0) return;
+        Clock += dt;
+        SampleAir(storm, fronts, offset, seed);
+        if (Clock >= FreshTime && _lanes.Count > 0)
+        {
+            Lane = (Lane + 1) % _lanes.Count;
+            Strip(_lanes[Lane], _lanes.Count);
+        }
+        if (_slides.Count > 0) Slid = Cascade(_slides, Clock, _survey.Phase.X, Slid);
+        if (_grains.Count > 0) Tossed = Fly(_grains, Clock, Air, Tossed);
+        bool undercut = false;
+        foreach (var front in _slides)
+        {
+            if (!front.undercut) continue;
+            undercut = true;
+            break;
+        }
+        Relax(dt, budget, _grains.Count > 0, _slides.Count > 0, undercut, Edits - _settled);
+        _settled = Edits;
+    }
+}

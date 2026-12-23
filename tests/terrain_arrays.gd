@@ -3,7 +3,7 @@ extends SceneTree
 # Run with graphics to verify both views and all three texture arrays, including the
 # borrowed samples on seams and reuse of a layer after a full window's travel.
 const Game = preload("res://src/main.tscn")
-const Field = preload("res://src/field.gd")
+const Field = preload("res://src/rendering/terrain/field.gd")
 var failures := 0
 var checks := 0
 
@@ -13,7 +13,11 @@ func _initialize():
 
 
 func check(field: Field, pos: Vector2i, point: Vector2i, cut: float, compaction: float):
-	var i := Field.slot(pos)
+	var i: int = field.tracks.Layer(pos, false)
+	if i < 0:
+		checks += 1
+		if cut != 0. or compaction != 0.: failures += 1
+		return
 	var h := field.cuts.get_layer_data(i).get_pixelv(point).r
 	var d := field.density.get_layer_data(i).get_pixelv(point).r
 	checks += 1
@@ -23,7 +27,8 @@ func check(field: Field, pos: Vector2i, point: Vector2i, cut: float, compaction:
 
 
 func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
-	var sample := field.substrate.get_layer_data(Field.slot(pos)).get_pixelv(point)
+	var layer: int = field.tracks.Layer(pos, false)
+	var sample := field.substrate.get_layer_data(layer).get_pixelv(point) if layer >= 0 else Color.BLACK
 	var floor_depth := .185 if present else 0.
 	var pressure := .73 if present else 0.
 	checks += 1
@@ -113,18 +118,18 @@ func check_track_row(field: Field):
 	image.fill(Color(-.17,0,0))
 	world.get_tile(Vector2i(17,3)).fill(Color(-.17,0,0))
 	field.sync(Vector3.ZERO)
-	var bogus := field.blank[0].duplicate() as Image
+	var bogus := Image.create(129,129,false,Image.FORMAT_RF)
 	bogus.fill(Color(-.17,0,0))
-	var far_bogus := field.distant.blank.duplicate() as Image
+	var far_bogus := Image.create(65,65,false,Image.FORMAT_RF)
 	far_bogus.fill(Color(-.17,0,0))
 	for x in range(-10,11):
-		var layer := Field.slot(Vector2i(x,3))
-		if not field.occupied.has(layer):
+		var layer := posmod(x,Field.W) + 3*Field.W
+		if field.tracks.Unused(layer,false):
 			field.cuts.update_layer(bogus,layer)
 	for x in range(-14,14):
-		var layer := field.distant.slot(Vector2i(x,1))
-		if not field.distant.occupied.has(layer):
-			field.distant.atlas.update_layer(far_bogus,layer)
+		var layer := posmod(x,Field.FAR_WIDTH) + Field.FAR_WIDTH
+		if field.tracks.Unused(layer,true):
+			field.tracks.Distant.update_layer(far_bogus,layer)
 	var view := SubViewport.new()
 	view.size = Vector2i(56,2)
 	root.add_child(view)
@@ -207,8 +212,14 @@ func run():
 	s.add(Vector2i(0, 26), -.185, .73, false)
 	s.add(Vector2i(0, 26), .083, 0., false)
 	s.add(Vector2i.LEFT, .06, 0., false)
-	for field in g.fields:
-		field.sync(Vector3.ZERO)
+	g.fields[0].sync(Vector3.ZERO)
+	var uploads: int = g.fields[0].tracks.Uploads
+	g.fields[1].sync(Vector3.ZERO)
+	checks += 1
+	if (g.fields[0].cuts != g.fields[1].cuts or g.fields[0].tracks.Addresses == g.fields[1].tracks.Addresses
+			or g.fields[1].tracks.Uploads != uploads):
+		failures += 1
+		printerr("FAIL split duplicates an upload or shares the camera page table")
 	await process_frame
 	await RenderingServer.frame_post_draw
 	for field in g.fields:
@@ -223,13 +234,13 @@ func run():
 	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var far = g.fields[0].distant
+	var far = g.fields[0].tracks
 	checks += 1
-	if far.deferred.has(Vector2i.ZERO) or far.occupied.get(far.slot(Vector2i.ZERO)) != Vector2i.ZERO:
+	if far.Deferred(Vector2i.ZERO) or far.Layer(Vector2i.ZERO,true)<0:
 		failures += 1
 		printerr("FAIL deferred track absent when leaving the near atlas")
 	checks += 1
-	if not g.fields[1].distant.deferred.has(Vector2i.ZERO):
+	if not g.fields[1].tracks.Deferred(Vector2i.ZERO):
 		failures += 1
 		printerr("FAIL near cuts redundantly uploaded to the far atlas")
 	for field in g.fields:
@@ -238,12 +249,43 @@ func run():
 	check(g.fields[1], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	check_floor(g.fields[0], Vector2i(Field.W, 0), Vector2i(0, 26), false)
 	check_floor(g.fields[1], Vector2i.ZERO, Vector2i(0, 26), true)
+	# These pages have identical wrapped coordinates but different world
+	# addresses. Neither eye may overwrite the other's track.
+	var remote := Vector2i(Field.W, 0)
+	s.add(remote * Field.Sand.TILE, -.081, .5, false)
+	g.fields[0].sync(Vector3(Field.W * Field.Sand.SPAN, 0., 0.))
+	g.fields[1].sync(Vector3.ZERO)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	checks += 1
+	if far.Layer(remote, false) == g.fields[1].tracks.Layer(Vector2i.ZERO, false):
+		failures += 1
+		printerr("FAIL distinct world pages occupy the same split-screen layer")
+	check(g.fields[0], remote, Vector2i.ZERO, -.081, .5)
+	check(g.fields[1], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
+	s.dirty.clear()
 	g.fields[0].sync(Vector3.ZERO)
 	await process_frame
 	await RenderingServer.frame_post_draw
 	check(g.fields[0], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	check_floor(g.fields[0], Vector2i.ZERO, Vector2i(0, 26), true)
 	await check_track_row(g.fields[1])
+	# Four seam neighbours per edit fill all 576 layers in a disjoint
+	# window. The second camera must split its pool without disturbing P1.
+	var middle := 4 * Field.W
+	var edge := Field.W / 2
+	for z in range(-edge + 1, edge, 2):
+		for x in range(-edge + 1, edge, 2):
+			s.add(Vector2i(middle + x, z) * Field.Sand.TILE, -.123, .41, false)
+	g.fields[1].sync(Vector3(middle * Field.Sand.SPAN, 0., 0.))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	checks += 1
+	if g.fields[0].cuts == g.fields[1].cuts:
+		failures += 1
+		printerr("FAIL full independent windows still sharing physical layers")
+	check(g.fields[1], Vector2i(middle + 1, 1), Vector2i.ZERO, -.123, .41)
+	check(g.fields[0], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	# A guest launches and renders once before the partner exists. A partial
 	# display transform must never survive that frame or the next one.
 	var split_field: WeakRef = weakref(g.fields[1])
@@ -258,10 +300,10 @@ func run():
 	g.session.begin(g)
 	var local: Vector3 = g.riders[0].p
 	var other: Vector3 = g.session.remote.p
-	g.session.prediction.shift[0] = Vector3(.2, 0., .03)
+	g.session.prediction.timeline.LocalShift = Vector3(.2, 0., .03)
 	g.update_scene(1. / 60.)
 	checks += 1
-	if not g.session.prediction.stored.is_empty() or local != g.riders[0].p or other != g.session.remote.p:
+	if g.session.prediction.timeline.Presented or local != g.riders[0].p or other != g.session.remote.p:
 		failures += 1
 		printerr("FAIL guest launch retained a visual correction in physics")
 	g.garage()

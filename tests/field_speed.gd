@@ -1,7 +1,7 @@
 extends SceneTree
-const Machine=preload("res://src/machine.gd")
-const Play=preload("res://src/field_games.gd")
-const Sand=preload("res://src/sand.gd")
+const Machine=preload("res://src/simulation/vehicles/machine.gd")
+const Play=preload("res://src/delivery/field_games.gd")
+const Sand=preload("res://src/simulation/terrain/sand.gd")
 func _initialize():
 	var sand=Sand.new()
 	for k in 7:

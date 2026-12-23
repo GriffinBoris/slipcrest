@@ -2,8 +2,8 @@ extends SceneTree
 
 # Sample the production height functions at scattered world coordinates.
 # At each of the original tile periods a repeated bed would score +1.
-const Sand = preload("res://src/sand.gd")
-const Job = preload("res://src/copper_run.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Job = preload("res://src/delivery/copper_run.gd")
 const SIZE := Vector2i(160,128)
 var failures:=0
 
@@ -36,7 +36,7 @@ func bed_profile(world:Sand,points:PackedVector2Array,shift:Vector2)->PackedFloa
 
 func physical():
 	var world:=Sand.new()
-	world.haul=Job.new()
+	world.haul=Job.create()
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=987118
 	var points:=PackedVector2Array()
@@ -72,6 +72,7 @@ void fragment(){
 }
 """
 	plane.material=mat
+	mat.set_shader_parameter("sand_table",preload("res://src/rendering/terrain/SandDetail.cs").CreateTable())
 	mat.set_shader_parameter("silt_h",preload("res://assets/study/silt_h.jpg"))
 	mat.set_shader_parameter("shoal_h",preload("res://assets/study/shoal_h.jpg"))
 	mat.set_shader_parameter("wind_forms",preload("res://assets/sand/ripples.png"))

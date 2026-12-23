@@ -124,6 +124,10 @@ LD_PRELOAD="$work/steamrt64/gameoverlayrenderer.so:$work/steamrt32/gameoverlayre
 grep -F 'gameoverlayrenderer.so' "$work/worker.log" >/dev/null
 if grep -F 'gameoverlayrenderer.so' "$work/update/verify.log"; then exit 1; fi
 grep -F '"phase": "ready"' "$work/update/state.json"
+# Confirm the updater preserved the complete solver on hosts without ICU.
+runtime=data_Slipcrest_linuxbsd_x86_64
+cmp "$new/$runtime/Slipcrest.dll" "$work/update/stage/$runtime/Slipcrest.dll"
+grep -Eq '"System.Globalization.Invariant":[[:space:]]*true' "$work/update/stage/$runtime/Slipcrest.runtimeconfig.json"
 cmp "$new/Slipcrest.x86_64" "$work/update/stage/Slipcrest.x86_64"
 [[ $(readlink "$root/current") == "$new" && ! -e "$work/unexpected-steam-call" ]]
 sha256sum -c --quiet "$work/preserved"

@@ -15,6 +15,14 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
+## New in 0.31.0
+
+- In **Workshop → Performance lab**, try **Compression** and **Rebound** to see one corner of the chassis take a bump. Use **Front PSI** and **Rear PSI** to change the contact patch, then compare power and torque with the gray stock curves. Each build slot remembers its own settings.
+- Try a pass across soft sand, then drive along your own tracks. Rolling tires pack the line. Spinning tires tear it open. Loose shoulders can collapse, and wind picks up dry sand from exposed edges.
+- The first garage visit measures frame time on the current GPU, driver and display size. Adaptive targets limit the garage to 85% 3D scale. The HUD stays at display resolution. Pick **Native** for full resolution or adjust shadows, terrain, vegetation, particles and anti-aliasing separately in **Preferences → Detail**.
+- In the helmet camera, look toward the exit of a slide and use the digital tachometer to time your next shift. Enable **Telemetry** to check frame time, slow frames and the number of waiting sand packets.
+- Online groups need matching builds. Nearby tracks get priority and small corrections blend into settled ground. See [Ride together](docs/FRIENDS.md).
+
 ## New in 0.30.0
 
 - **Cut deeper ruts.** Roll, accelerate, reverse or slide to move sand. Follow your own tracks to dig deeper and watch **RUT** for the depth beneath your rear tires. Holding both triggers still lets you do a standing burnout.
@@ -35,7 +43,7 @@ Use the D-pad or arrow keys to move, left and right to adjust a choice, **A / En
 - **Single Player** opens the mode grid. Press **A / Enter** on **Free ride** to explore or choose an event. Press **RB / E** on a dune event to open **Ride setup** with that event selected. Choose your vehicle, drop zone, weather, seed and sandworms there. The bottom row includes **Workshop**.
 - **Multiplayer → Online free ride** lets you create a room, browse public rides or enter a four-digit code.
 - **Multiplayer → Split screen** opens the shared modes. In **Ride setup**, choose the layout and both vehicles. When the ride starts, have the second player press **A** on another controller or **M** for the arrow keys.
-- **Settings → Preferences → Frame target** shows the current FPS, display resolution, 3D scale and GPU. Native locks full resolution. Adaptive targets normally scale down to 85% in solo and 80% in split-screen. If the garage or a ride stays below about 16 FPS, adaptive mode temporarily cuts shadow and sand detail and scales the 3D scene to 50–70%. The menus and HUD stay sharp.
+- **Settings → Preferences → Frame target** shows the current FPS, display resolution, 3D scale and GPU. Native locks full resolution. Adaptive targets normally scale down to 85% in solo and 80% in split-screen. On slower machines adaptive mode can lower shadow and sand detail and scale the 3D scene to 50–70%. The menus and HUD stay sharp.
 - Choose **Performance** under **Frame target** to keep that lighter setting. The separate **Settings → Graphics** option controls lighting effects.
 - For delivery, motocross, parks and private competitions see the [events guide](COPPER-RUN.md).
 
@@ -76,8 +84,8 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 
 - Set **Weather → Day cycle** for a seeded dust front in the first two minutes after the start of a fresh desert clock. Watch the wind lift sand and the headlights come on. Fixed Day stays clear. Turning off Shake also disables heat shimmer and acceleration camera motion while riding.
 - Slide under throttle into loose sand. An unsupported edge can fail after the tire has left. Loose fill yields under load and the sidewalls catch deep ruts at low speed. Heavy clumps in the spray follow moving sand parcels.
-- In **Workshop → Build slot**, pick A, B or C for each vehicle and rider. Slots remember parts, paint and advanced tuning. **Performance lab** has turbo and supercharger kits, short or tall gearing, rear differential coupling on four-wheelers, independent bump and rebound, paddle size and team graphics. Fit Paddle tires to change paddle size. The dyno estimates steady-state engine output before clutch and tire losses. Each line scales to its own peak.
-- Enable **Wear & heat** in the lab for optional power loss from overheating, hard landings and crashes. Back off to cool down or stop below 3 mph and use **Pause → Service vehicle**. Wear lasts for the current vehicle instance. The original Private pair and LAN modes use base workshop settings.
+- In **Workshop → Build slot**, pick A, B or C for each vehicle and rider. Slots remember parts, paint and advanced tuning. **Performance lab** has turbo and supercharger kits, short or tall gearing, rear differential coupling on four-wheelers, independent bump and rebound, paddle size and team graphics. Fit Paddle tires to change paddle size. The dyno estimates steady-state engine output before clutch and tire losses. Each metric shares one scale across both stock and tuned curves. The peak labels include RPM.
+- Enable **Wear & heat** in the lab for clutch fade, heat cutouts, failed dampers and engine damage. Lift to cool a hot clutch. For a failed damper or limp mode, stop below 3 mph and use **Pause → Service vehicle**. Wear lasts for the current vehicle instance. The original Private pair and LAN modes use base workshop settings.
 - Ride within roughly 110 ft of named sites in free ride. Check **Workshop → Rider log** for discoveries, miles, speed, airtime, drift duration and room finishes. Three discoveries unlock Glacier graphics and ten unlock Ember. Pick a design in **Performance lab → Livery**.
 - The creator of an unlisted four-digit room can use **Pause → Save camp** and **Multiplayer → Online free ride → Reopen camp** to return with a fresh invite code. Saved terrain stays on the creator's machine. Friends receive a reduced-detail surface near them as they ride.
 
@@ -322,18 +330,19 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
-Open `project.godot` in Godot 4.7 stable and run the main scene, or use the scripts below with Python 3 from a checkout. The GDScript project includes the prepared meshes, textures, audio and height data. Set `GODOT` to the full path of your editor binary if it is outside the usual search paths.
+Start with the [source map and architecture](docs/ARCHITECTURE.md). Development requires **Godot 4.7 stable .NET**, **.NET SDK 10** and Python 3. The checkout includes prepared meshes, textures, audio and height data. Set `GODOT` to the editor executable if it lives outside the usual search paths.
 
 ```sh
 tools/check
 tools/godot
 ```
 
-Install matching Godot export templates to run `tools/package linux`, `tools/package windows` or, on a Mac, `tools/package all`. Packages appear under `build/dist`. The [SteamOS install notes](docs/STEAMOS.md) cover registration and artwork. See the [simulation notes](docs/ENGINE.md), [validation and capture instructions](docs/TESTING.md) and [asset credits](docs/CREDITS.md).
+`tools/check` builds the C# simulation, imports the project and runs the tests. After changing C# you can run `dotnet build Slipcrest.csproj` before launching a scene or a single test. The Godot editor opens `project.godot` and C# editors can open `Slipcrest.sln`.
 
+Use matching **.NET export templates** with `tools/package linux`, `tools/package windows` or, on a Mac, `tools/package all`. Packages under `build/dist` include the runtime. Players can extract the entire package and play without installing an SDK. The [SteamOS install notes](docs/STEAMOS.md) cover registration and artwork. See the [simulation notes](docs/ENGINE.md), [validation instructions](docs/TESTING.md) and [asset credits](docs/CREDITS.md).
 
 ## Build and release
 
-[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/tests.yml) and [Build Slipcrest](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. The tests job only needs the Godot editor.
+[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/tests.yml) and [Build Slipcrest](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. Both workflows install the .NET SDK. The tests workflow skips export templates.
 
 Before tagging, set both version fields in `export_presets.cfg` and `config/version` in `project.godot`. Write one to three release highlights of up to 72 characters each in `tools/steam/notes.txt`. The package step generates `update.json` for Gaming Mode. A matching `vX.Y.Z` tag runs tests and packaging concurrently. Publishing requires the full suite and all three platform checks. Only the publication job can write releases.

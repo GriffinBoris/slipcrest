@@ -1,10 +1,10 @@
 extends SceneTree
 
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Spray = preload("res://src/spray.gd")
-const Chase = preload("res://src/chase.gd")
-const Parks = preload("res://src/parks.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
+const Chase = preload("res://src/camera/ChaseCamera.cs")
+const Parks = preload("res://src/simulation/terrain/parks.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -54,8 +54,8 @@ func climb(s: Sand, stride: int):
 		s.settle(DT)
 		if (tick + 1) % stride:
 			continue
-		spray.sync(m, DT * stride)
-		camera.follow(m, DT * stride, Vector2.ZERO, false)
+		spray.Sync(m.physics, m.sand.soil, m.sand.revision, DT * stride, true)
+		camera.Follow(m.physics, m.sand.soil, DT * stride, Vector2.ZERO, false, null, null)
 		var rear = m.wheels.back()
 		if m.v.length() < 20. or rear.force < m.mass * 3. or rear.shear < 3.:
 			continue
@@ -63,10 +63,10 @@ func climb(s: Sand, stride: int):
 		var nearby := 0
 		var first := INF
 		var top := 0.
-		for puff in spray.seeds:
-			if puff == null or not puff[8]:
+		for puff in spray.DustCapacity:
+			if not spray.IsJet(puff):
 				continue
-			var pos := Spray.arc_point(puff)
+			var pos: Vector3 = spray.JetArc(puff)
 			var view := camera.to_local(pos)
 			var half := -view.z * tan(deg_to_rad(camera.fov * .5))
 			if view.z > -1.2 or absf(view.x) > half * .88 or absf(view.y) > half:
@@ -80,7 +80,7 @@ func climb(s: Sand, stride: int):
 		height += top
 		if nearby >= 3 and first < .71:
 			continuous += 1
-		bounded = bounded and spray.active <= Spray.MAX_GRIT and spray.seeds.size() == Spray.COUNT
+		bounded = bounded and spray.Active <= spray.MaxGrit and spray.DustCapacity == 212 and spray.LiveDust <= spray.DustCapacity
 	var count := float(maxi(1, samples))
 	print(
 		(
@@ -114,13 +114,13 @@ func powerslide(s: Sand, side: float):
 		s.settle(DT)
 		if tick % 4 != 3:
 			continue
-		spray.sync(m, DT * 4.)
+		spray.Sync(m.physics, m.sand.soil, m.sand.revision, DT * 4., true)
 		if m.powerslide < .8 or absf(m.wheels.back().lateral_slip) < 2.:
 			continue
 		var left := m.basis.x.slide(Vector3.UP).normalized()
-		for puff in spray.seeds:
-			if puff != null and puff[8] and puff[2] < 4. * DT:
-				outward += left.dot(puff[1]) * side
+		for puff in spray.DustCapacity:
+			if spray.IsJet(puff) and spray.JetAge(puff) < 4. * DT:
+				outward += left.dot(spray.JetVelocity(puff)) * side
 				samples += 1
 	print("  Slide ", side, " fresh jets ", samples, " outward speed ", outward / maxi(1, samples))
 	expect(samples >= 20 and outward > 3. * samples, "powered slide casts grains outside the turn")
@@ -142,31 +142,31 @@ func isolated_wheel(s: Sand):
 	m.throttle = 1.
 	var spray := Spray.new()
 	root.add_child(spray)
-	expect(spray.loaded_wheels(m) > .5, "rear-only wheelie can throw sand")
+	expect(spray.LoadedWheels(m.physics, m.sand.soil) > .5, "rear-only wheelie can throw sand")
 	rear.shear = -11.
-	expect(spray.loaded_wheels(m) == 0., "no powered arc from braking slip")
+	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no powered arc from braking slip")
 	rear.shear = 11.
 	m.throttle = 0.
-	expect(spray.loaded_wheels(m) == 0., "no powered arc while coasting")
+	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no powered arc while coasting")
 	m.throttle = 1.
 	rear.force = 0.
-	expect(spray.loaded_wheels(m) == 0., "no arc after liftoff")
+	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no arc after liftoff")
 	rear.force = m.mass * Machine.G
 	rear.roost = Vector3.ZERO
-	expect(spray.loaded_wheels(m) == 0., "a wheel over a void throws no sand")
+	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "a wheel over a void throws no sand")
 	m.powerslide = 1.
 	for side: float in [-1., 1.]:
 		rear.lateral_slip = side * 5.
 		rear.roost = Vector3(side * 2., 3., -2.)
-		spray.loaded_wheels(m)
-		var kick := spray.impulse(m, 1, 1., 0.)
+		spray.LoadedWheels(m.physics, m.sand.soil)
+		var kick: Vector3 = spray.Impulse(m.physics, 1, 1., 0.)
 		expect(kick.x * side > 5. and kick.z < 0., "powered sidewall throws outward and back")
 	m.powerslide = 0.
 	m.rut_depth = .65
 	rear.hit.y -= .65
 	rear.roost = Vector3(0., 4., -5.)
-	spray.loaded_wheels(m)
-	var mouth := spray.source(m, 1, 0., 0.)
+	spray.LoadedWheels(m.physics, m.sand.soil)
+	var mouth: Vector3 = spray.Source(m.physics, 1, 0., 0.)
 	expect(mouth.y >= s.height(mouth.x, mouth.z), "buried tread clears the upper lip")
 	expect(s.touched == 0 and s.in_flight.is_empty(), "presentation creates no extra mass")
 	spray.free()
@@ -187,8 +187,8 @@ func one_sided(s: Sand):
 		axle.speed = 30.
 		axle.roost = Vector3(0., 4., -5.)
 		m.wheels[i ^ 1].force = 0.
-		var correct := spray.loaded_wheels(m) > .4
+		var correct: bool = spray.LoadedWheels(m.physics, m.sand.soil) > .4
 		for n in 24:
-			correct = correct and spray.wheel(m, true) == i
+			correct = correct and spray.Wheel(m.physics, true) == i
 		expect(correct, "all jets follow the loaded side of a quad")
 	spray.free()

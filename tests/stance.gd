@@ -1,10 +1,10 @@
 extends SceneTree
 # Rider contact and articulation in the shipped meshes at real steering limits.
-const Machine = preload("res://src/machine.gd")
-const Rig = preload("res://src/rig.gd")
-const Sand = preload("res://src/sand.gd")
-const Tumble = preload("res://src/tumble.gd")
-const Replay = preload("res://src/replay.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Tumble = preload("res://src/rendering/vehicles/Tumble.cs")
+const Replay = preload("res://src/camera/replay.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -27,6 +27,7 @@ func run():
 		test_rig(sand, kind)
 	test_race_kit(sand)
 	test_flight()
+	test_history()
 	print("Rider: %d checks, %d failures" % [checks, failures])
 	quit.call_deferred(1 if failures else 0)
 
@@ -196,7 +197,7 @@ func test_flight():
 		leap = maxf(leap, hip.distance_to(last))
 		last = hip
 		if m.grounded and m.launch_count == 0:
-			prepare = maxf(prepare, r.stance.prepare)
+			prepare = maxf(prepare, r.stance.Prepare)
 		if m.air > .24 and m.v.y > -2.5:
 			float_h = maxf(float_h, hip.y)
 		if m.air > .34 and m.v.y < -3.:
@@ -221,8 +222,9 @@ func test_flight():
 	var head: Vector3 = j.Helmet.global_position
 	m._crash(m.v, m.spin)
 	r.sync()
-	var tumble := Tumble.new(r, m)
-	tumble.pose(r)
+	var tumble := Tumble.new()
+	tumble.Launch(r.stance, m.physics, m.sand.soil)
+	tumble.Pose(r.stance)
 	expect(
 		hand.distance_to(j.GripL.global_position) < .001
 		and head.distance_to(j.Helmet.global_position) < .001,
@@ -230,23 +232,50 @@ func test_flight():
 	)
 	for tick in 32:
 		m.step(DT, 0., 0., 0., 0., 0., false)
-		tumble.advance(DT)
+		tumble.Advance(DT)
 		sand.settle(DT)
 	r.sync()
-	tumble.pose(r)
+	tumble.Pose(r.stance)
 	var fallen: Vector3 = j.Helmet.global_position
 	replay.record(game)
-	replay.display_pose(0, 1, 0.)
+	replay.history.DisplayPose(0, 1, 0.)
 	expect(
 		r.pilot.top_level and head.distance_to(j.Helmet.global_position) < .001,
 		"rewind to riding while paused mid-crash"
 	)
 	m.spawn(Vector2.ZERO)
-	tumble.release(r)
+	r.stance.Reattach()
+	r.sync()
 	expect(not r.pilot.top_level and j.Jacket.position.y == start, "reacquire the pilot")
-	replay.display_pose(0, 1, 1.)
+	replay.history.DisplayPose(0, 1, 1.)
 	expect(
 		not r.pilot.top_level and fallen.distance_to(j.Helmet.global_position) < .001,
 		"revisit a fall with the pilot reattached"
 	)
 	r.free()
+
+
+func test_history():
+	var history := preload("res://src/camera/ReplayHistory.cs").new()
+	var model := Node3D.new()
+	root.add_child(model)
+	var rigs := [model]
+	for i in 801:
+		model.position.x = i
+		history.Record(i / 30., rigs, null, [i], [])
+	expect(history.Count in [360, 361], "rolling replay reuses a bounded window")
+	expect(history.Last - history.First <= 12.0001, "discard expired poses")
+	expect(not history.Due(history.Last + DT), "skip frames above the sample rate")
+	model.position.x = 900.
+	history.CaptureLive()
+	var near: int = history.Seek(780.75 / 30.)
+	expect(is_equal_approx(model.position.x, 780.75), "interpolate across a wrapped history")
+	expect(history.Hunt(near)[0] == 781, "effect frame uses the nearest pose")
+	history.RestoreLive()
+	expect(model.position.x == 900. and not history.Open, "restore the unsampled live pose")
+	history.Record(0., rigs, null, [0], [])
+	expect(history.Count == 1 and history.First == 0., "reset on a backwards world clock")
+	history.Cut()
+	expect(history.Count == 0 and history.Seek(0.) == -1, "a ride cut leaves no prior frames")
+	history.Reset()
+	model.free()

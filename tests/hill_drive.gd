@@ -1,6 +1,6 @@
 extends SceneTree
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -71,7 +71,7 @@ func climb(s: Hill, speed: float, gradual := false) -> float:
 		var prior := m.v.dot(line)
 		m.step(DT, minf(1., tick / 240.) if gradual else 1., 0., 0., 0., 0., false)
 		s.settle(DT)
-		var slip := rear.speed * rear.radius - m.v.dot(line)
+		var slip: float = rear.speed * rear.radius - m.v.dot(line)
 		if tick < 120 and rear.force > 0.:
 			peak = maxf(peak, slip)
 			kick = maxf(kick, rear.roost.y)

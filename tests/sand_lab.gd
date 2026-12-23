@@ -1,8 +1,8 @@
 extends SceneTree
 
-const Sand = preload("res://src/sand.gd")
-const Spray = preload("res://src/spray.gd")
-const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
@@ -58,7 +58,7 @@ func check_weather():
 	terrain.reseed(37185)
 	expect(terrain.tiles.is_empty() and terrain.in_flight.is_empty(), "no previous cuts or packets")
 	expect(
-		terrain.avalanches.is_empty() and terrain.bed.is_empty(), "clears cache and collapse queue"
+		terrain.pending_slopes == 0 and terrain.soil.Samples == 0, "clears cache and collapse queue"
 	)
 	expect(terrain.revision != generation, "invalidates stationary views")
 	var repeated := terrain.imprint(at, at, .23, 1., 28., DT, 0., .31, 90., Vector2.DOWN, 28.)
@@ -126,16 +126,16 @@ func check_particles():
 	bike.spawn(Vector2.ZERO)
 	var plume := Spray.new()
 	root.add_child(plume)
-	plume.sync(bike, DT)
+	plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, DT, true)
 	var at := Vector3(0., terrain.height(0., 0.), 0.)
-	plume.rider_contact(at, Vector3.ZERO, DT)
-	expect(plume.active == 0, "still ragdoll emits no dust")
-	plume.rider_contact(at, Vector3(4., -6., 3.), DT)
-	plume.sync(bike, DT)
-	expect(plume.active > 0 and plume.active <= plume.MAX_GRIT, "impact spray")
+	plume.RiderContact(at, Vector3.ZERO, DT)
+	expect(plume.Active == 0, "still ragdoll emits no dust")
+	plume.RiderContact(at, Vector3(4., -6., 3.), DT)
+	plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, DT, true)
+	expect(plume.Active > 0 and plume.Active <= plume.MaxGrit, "impact spray")
 	terrain.reseed(0)
-	plume.sync(bike, DT)
-	expect(plume.active == 0 and plume.seeds.all(func(p): return p == null), "resets visible grit")
+	plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, DT, true)
+	expect(plume.Active == 0 and plume.LiveDust == 0, "resets visible grit")
 	plume.free()
 
 

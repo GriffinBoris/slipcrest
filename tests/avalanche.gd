@@ -1,6 +1,6 @@
 extends SceneTree
-const Sand = preload("res://src/sand.gd")
-const Trails = preload("res://src/trails.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Trails = preload("res://src/storage/trails.gd")
 const DT := 1. / 120.
 const AREA := Sand.PITCH * Sand.PITCH
 var checks := 0
@@ -113,7 +113,7 @@ func yield_rate(s: Pad):
 	for i in 120:
 		s.settle(DT)
 	expect(
-		s.avalanches.is_empty() and absf(volume(s) - .24 * AREA) < .0000001,
+		s.pending_slopes == 0 and absf(volume(s) - .24 * AREA) < .0000001,
 		"staged collapse settles without losing sand"
 	)
 

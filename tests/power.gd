@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const DT := 1. / 120.
 const MPH := 2.2369363
 var checks := 0

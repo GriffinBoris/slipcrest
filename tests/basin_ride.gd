@@ -1,7 +1,7 @@
 extends SceneTree
-const Job=preload("res://src/copper_run.gd")
-const Play=preload("res://src/field_games.gd")
-const Sand=preload("res://src/sand.gd")
+const Job=preload("res://src/delivery/copper_run.gd")
+const Play=preload("res://src/delivery/field_games.gd")
+const Sand=preload("res://src/simulation/terrain/sand.gd")
 const MX=Play.Circuit
 const Machine=Play.Machine
 const DT=1./120.
@@ -9,12 +9,12 @@ const DT=1./120.
 # normal throttle, brake and steering. No pose or wheel is written here.
 func _initialize():
 	var s=Sand.new()
-	s.haul=Job.new()
+	s.haul=Job.create()
 	var m:=Machine.new(s,0,[])
 	Play.tune(m,Play.DEFAULT)
-	var c:=MX.new()
+	var c:=MX.Run.new()
 	m.spawn(MX.grid(2))
-	c.reset(MX.grid(2))
+	c.Reset(MX.grid(2))
 	var worst:=0.
 	var airtime:=0.
 	for i in 120*119:
@@ -36,7 +36,7 @@ func _initialize():
 		s.settle(DT)
 		worst=maxf(worst,absf(radial.length()-42.))
 		airtime=maxf(airtime,m.air)
-		c.advance(Vector2(m.p.x,m.p.z),DT,m.disabled<=0.)
+		c.Advance(Vector2(m.p.x,m.p.z),DT,m.disabled<=0.)
 		if c.done or worst>20. or m.disabled>0.:break
 	print("Pilot passed ",c.passed," splits ",c.splits," max error ",worst," air ",airtime)
 	var criteria:=[c.done and c.passed==MX.TOTAL,c.splits.min()>0.,m.crash_count==0,

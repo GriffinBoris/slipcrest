@@ -1,10 +1,10 @@
 extends SceneTree
 
 const Game = preload("res://src/main.tscn")
-const Sand = preload("res://src/sand.gd")
-const Group = preload("res://src/room_ride.gd")
-const Atlas = preload("res://src/atlas.gd")
-const Prefs = preload("res://src/preferences.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Group = preload("res://src/network/room_ride.gd")
+const Atlas = preload("res://src/ui/atlas.gd")
+const Prefs = preload("res://src/storage/preferences.gd")
 const DT := 1./120.
 var checks := 0
 var failures := 0
@@ -207,6 +207,11 @@ func multi():
 	for i in 3:
 		a.riders[0].spawn(Vector2(0.,25.*(i+1)))
 		a.press(-2,"gate")
+	expect(r.extra.flags.size() == 3, "gate placement updates the live course")
+	a.press(-2, "undo")
+	expect(r.extra.flags.size() == 2, "undo removes the last live gate")
+	a.press(-2, "gate")
+	expect(r.extra.flags.size() == 3, "replacing a removed gate")
 	a.riders[0].spawn(Vector2(0.,100.))
 	r.place(a)
 	var data: PackedByteArray=r.packet(a)
@@ -293,7 +298,7 @@ func budget():
 		g.prefs.tick(g,.05)
 	g.demo = true
 	expect(is_equal_approx(g.prefs.scale,.85) and view.msaa_3d==Viewport.MSAA_DISABLED and view.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and view.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA,"slow GPU budget stops at the floor")
-	expect(not g.desert.env.ssao_enabled and g.desert.key.directional_shadow_max_distance==74.,"far shadows and AO scale with the budget")
+	expect(not g.desert.env.ssao_enabled and g.desert.key.directional_shadow_mode==DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and g.desert.key.directional_shadow_max_distance==42.,"far shadows and AO scale with the budget")
 	g.cursor = 4
 	g.prefs.press(g,"left")
 	expect(g.prefs.scale==1. and view.msaa_3d==Viewport.MSAA_2X and g.desert.env.ssao_enabled,"native restores all effects")
@@ -326,14 +331,14 @@ func budget():
 	g.demo = true
 	g.views.erase(view)
 	view.free()
-	var spray := preload("res://src/spray.gd").new()
+	var spray := preload("res://src/rendering/effects/WheelSpray.cs").new()
 	g.add_child(spray)
-	var near_mesh := spray.grit_mesh.mesh
-	spray.grit_mesh.visible_instance_count = 9
-	spray.detail(true)
-	expect(spray.grit_mesh.mesh.surface_get_array_len(0)==64 and spray.grit_mesh.visible_instance_count==9,"distant roost keeps physical packet count")
-	spray.detail(false)
-	expect(spray.grit_mesh.mesh==near_mesh and near_mesh.surface_get_array_len(0)==192,"near grains return without rebuilding")
+	var near_mesh: Mesh = spray.GritMesh.mesh
+	spray.GritMesh.visible_instance_count = 9
+	spray.Detail(true)
+	expect(spray.GritMesh.mesh.surface_get_array_len(0)==64 and spray.GritMesh.visible_instance_count==9,"distant roost keeps physical packet count")
+	spray.Detail(false)
+	expect(spray.GritMesh.mesh==near_mesh and near_mesh.surface_get_array_len(0)==192,"near grains return without rebuilding")
 	g.free()
 
 

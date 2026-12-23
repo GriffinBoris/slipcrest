@@ -18,21 +18,21 @@ vec4 ripple_patch(vec2 pos,vec2 key,float lod,float stream){
 	return vec4(gradient,(form.b-.5)*.078,1.-form.a)*age;
 }
 vec4 ripple_field(vec2 q,float lod){
-	vec2 sweep=vec2(noise(q*.21+11.4),noise(q*.139-32.))-.5;
-	vec2 gust=vec2(noise(q*.060+12.4),noise(q*.094-21.7))-.5;
+	vec2 sweep=vec2(bed_noise(q*.21+11.4),bed_noise(q*.139-32.))-.5;
+	vec2 gust=vec2(bed_noise(q*.060+12.4),bed_noise(q*.094-21.7))-.5;
 	vec2 r=q+1.39*sweep+3.04*gust;
-	vec2 bend=vec2(noise(.74*r+sweep),noise(.67*r-26.))-.5;
-	vec2 eddy=vec2(noise(r*1.82+3.2*bend),noise(r*1.47-2.8*bend))-.5;
+	vec2 bend=vec2(bed_noise(.74*r+sweep),bed_noise(.67*r-26.))-.5;
+	vec2 eddy=vec2(bed_noise(r*1.82+3.2*bend),bed_noise(r*1.47-2.8*bend))-.5;
 	r+=.38*bend+.115*eddy;
 	// Patches turn and fork across a varying local wind. The angle changes
 	// per site, never through multiplying world position by a local phase.
 	Patches grid=patches_at((q+.83*sweep+1.72*gust+vec2(.24,-.64))*.338);
-	vec4 form=ripple_patch(r,grid.a,lod,noise(grid.a*.314+7.)-.5)*grid.weight.x
-		+ripple_patch(r,grid.b,lod,noise(grid.b*.314+7.)-.5)*grid.weight.y
-		+ripple_patch(r,grid.c,lod,noise(grid.c*.314+7.)-.5)*grid.weight.z;
-	float wind=noise(r*.292+sweep*.87+195.);
-	float patch=noise(q*vec2(.834,1.13)+2.13*sweep+47.);
-	float scatter=noise(q*.144+vec2(117.,48.)+.67*gust);
+	vec4 form=ripple_patch(r,grid.a,lod,bed_noise(grid.a*.314+7.)-.5)*grid.weight.x
+		+ripple_patch(r,grid.b,lod,bed_noise(grid.b*.314+7.)-.5)*grid.weight.y
+		+ripple_patch(r,grid.c,lod,bed_noise(grid.c*.314+7.)-.5)*grid.weight.z;
+	float wind=bed_noise(r*.292+sweep*.87+195.);
+	float patch=bed_noise(q*vec2(.834,1.13)+2.13*sweep+47.);
+	float scatter=bed_noise(q*.144+vec2(117.,48.)+.67*gust);
 	float exposed=smoothstep(.26,.72,scatter*.66+wind*.34+.51*gust.y-.29*sweep.x);
 	float fan=smoothstep(.15,.72,patch*.72+wind*.31+.23*bend.x);
 	float scour=smoothstep(.02,.74,.56+.63*eddy.y-.34*eddy.x-.52*bend.y);

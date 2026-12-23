@@ -33,16 +33,16 @@ func start():
 	g.press(-2,"right")
 	g.layout = 1 if split else 0
 	g.launch()
-	g.hunt.hunters[0].rng.seed = 11
-	g.hunt.hunters[0].age = -5.15
+	g.hunt.hunters[0].Rng.seed = 11
+	g.hunt.hunters[0].Age = -5.15
 	if split:
-		g.hunt.hunters[1].rng.seed = 22
-		g.hunt.hunters[1].age = -6.
+		g.hunt.hunters[1].Rng.seed = 22
+		g.hunt.hunters[1].Age = -6.
 	process_frame.connect(run)
 
 
 func run():
-	var age: float = g.hunt.hunters[0].age
+	var age: float = g.hunt.hunters[0].Age
 	var gas := 1. if escape and age > -.85 and age < 3. else 0.
 	for _step in 4:
 		g.advance(DT,[[gas,0.,.66*gas,0.,0.,false],[0.,0.,0.,0.,0.,false]])

@@ -2,9 +2,9 @@ extends SceneTree
 
 # A level lane keeps slope and wind out of the comparison. Retain per-wheel
 # deformation, load transfer, production controller mapping and clutch logic.
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Controls = preload("res://src/controls.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Controls = preload("res://src/input/controls.gd")
 const DT := 1. / 120.
 const PAD := 6
 const SPEED := 75. * .44704

@@ -17,9 +17,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install Godot without export templates
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Godot .NET without export templates
         run: tools/ci-godot tests
       - name: Run gameplay and updater tests
         env:
           SLIPCREST_TEST_JOBS: 3
         run: tools/check
+      - name: Stress full-lock slides and a ten-rider network burst
+        run: tools/benchmark --cpu-only --max-tick-ms 24

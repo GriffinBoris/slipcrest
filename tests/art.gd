@@ -1,6 +1,6 @@
 extends SceneTree
 # Use game lighting and models for the library covers, in a separate viewport.
-const UI = preload("res://src/ui.gd")
+const UI = preload("res://src/ui/ui.gd")
 var game
 var canvas: SubViewport
 var overlay

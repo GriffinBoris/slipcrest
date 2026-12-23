@@ -1,5 +1,5 @@
 extends SceneTree
-const Play=preload("res://src/field_games.gd")
+const Play=preload("res://src/delivery/field_games.gd")
 const MX=Play.Circuit
 const PATH="res://build/copper-test-garage.json"
 var failures:=0
@@ -17,20 +17,20 @@ func _initialize():
 	var next:=MX.gate(1)
 	for offset in [0.,MX.WIDTH+1.]:
 		var p:Vector2=next+axis.orthogonal()*offset
-		c.reset(p-axis*7.)
-		check(not c.advance(p+axis*7.,.01),"teleport")
-		check(not c.advance(p-axis,.01),"wrong direction")
-		check(not c.advance(p+axis,.01,offset>0.),"bypassed flag or invalid pose")
-	c.reset(MX.grid(2))
+		c.Reset(p-axis*7.)
+		check(not c.Advance(p+axis*7.,.01,true),"teleport")
+		check(not c.Advance(p-axis,.01,true),"wrong direction")
+		check(not c.Advance(p+axis,.01,offset>0.),"bypassed flag or invalid pose")
+	c.Reset(MX.grid(2))
 	for i in range(1,MX.TOTAL+1):
 		axis=MX.tangent(i)
 		next=MX.gate(i)
-		c.advance(next-axis,2.)
-		check(c.advance(next+axis,.5),"gate %d"%i)
+		c.Advance(next-axis,2.,true)
+		check(c.Advance(next+axis,.5,true),"gate %d"%i)
 	check(c.done and absf(c.elapsed-79.75)<.001,"interpolated finish time")
 	check(absf(c.splits[0]+c.splits[1]-c.elapsed)<.001,"lap splits")
-	check(not c.advance(next+axis,.1),"finish locked")
-	c.reset(next)
+	check(not c.Advance(next+axis,.1,true),"finish locked")
+	c.Reset(next)
 	check(is_equal_approx(c.best,79.75) and c.passed==0,"record across restarts")
 	if not "--read" in OS.get_cmdline_user_args():
 		g.storage=PATH

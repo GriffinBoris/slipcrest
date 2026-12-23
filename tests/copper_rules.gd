@@ -1,9 +1,9 @@
 extends SceneTree
-const Job=preload("res://src/copper_run.gd")
-const Play=preload("res://src/field_games.gd")
-const Sand=preload("res://src/sand.gd")
-const Events=preload("res://src/events.gd")
-const Machine=preload("res://src/machine.gd")
+const Job=preload("res://src/delivery/copper_run.gd")
+const Play=preload("res://src/delivery/field_games.gd")
+const Sand=preload("res://src/simulation/terrain/sand.gd")
+const Events=preload("res://src/gameplay/events.gd")
+const Machine=preload("res://src/simulation/vehicles/machine.gd")
 const DT=1./120.
 var checks:=0
 var failures:=0
@@ -13,7 +13,8 @@ func test(ok:bool,why:String):
 		failures+=1
 		printerr("FAIL ",why)
 func _initialize():
-	var r=Job.new()
+	field_tuning()
+	var r=Job.create()
 	var s=Sand.new()
 	s.haul=r
 	test(r.main_length>2100. and r.main_length<2400.,"route length")
@@ -53,34 +54,33 @@ func _initialize():
 	r.reset()
 	var p=r.truck_pos
 	var f=r.truck_dir
-	r.traffic(.1,p+f*14.,Vector2.ZERO)
+	r.Traffic(.1,p+f*14.,Vector2.ZERO, null)
 	test(r.waiting and r.truck_speed<8.,"truck yields to parked rider")
-	r.traffic(.1,p+f*25.,-f*6.)
+	r.Traffic(.1,p+f*25.,-f*6., null)
 	test(r.waiting,"oncoming")
-	r.traffic(.1,p+f.orthogonal()*12.,Vector2.ZERO)
+	r.Traffic(.1,p+f.orthogonal()*12.,Vector2.ZERO, null)
 	test(not r.waiting,"passes well clear")
 	var games:=Play.new()
 	games.route=r
 	games.reset_tag()
 	games.tag_step(DT,r.truck_pos,Vector2.ZERO,4.)
-	test(games.swaps==0,"jumped over truck")
+	test(games.stats.Tags==0,"jumped over truck")
 	games.tag_step(DT,r.truck_pos,Vector2.ZERO,1.)
-	test(games.swaps==1 and not games.chase,"pass tag")
+	test(games.stats.Tags==1 and not games.stats.Chasing,"pass tag")
 	for i in 270:games.tag_step(DT,r.truck_pos,Vector2.ZERO,1.)
-	test(games.swaps==1,"tag shield")
+	test(games.stats.Tags==1,"tag shield")
 	for i in 70:games.tag_step(DT,r.truck_pos,Vector2.ZERO,1.)
-	test(games.swaps==2 and games.chase,"tag back")
+	test(games.stats.Tags==2 and games.stats.Chasing,"tag back")
 	games.reset_tag()
-	games.result=""
 	var limit:=0.
 	for i in 7210:
 		games.tag_step(DT,Play.ORIGIN,Vector2.ZERO,1.)
 		limit=maxf(limit,r.truck_pos.distance_to(Play.ORIGIN))
 	test(limit<=Play.RADIUS,"bounded opponent")
-	test(games.tag_left==0. and not games.result.is_empty(),"finish game")
-	var total:=games.swaps
+	test(games.stats.Remaining==0. and not games.stats.Result.is_empty(),"finish game")
+	var total: int = games.stats.Tags
 	games.tag_step(.1,r.truck_pos,Vector2.ZERO,0.)
-	test(total==games.swaps,"no tags after time")
+	test(total==games.stats.Tags,"no tags after time")
 	var ev=Events.new()
 	var rider=Machine.new(s,0,[])
 	rider.spawn(Job.STOPS[3])
@@ -120,3 +120,16 @@ func _initialize():
 	test(best==6,"can complete six linked jumps")
 	print("Copper rules: ",checks," checks, ",failures," failures")
 	quit(1 if failures else 0)
+
+func field_tuning():
+	var ground := Sand.new()
+	var stock := Machine.new(ground, Machine.TRUCK, [1,1,0,1,0])
+	var tuned := Machine.new(ground, Machine.TRUCK, [1,1,0,1,0])
+	Play.tune(tuned, [6,7,2,1,0,1,1,0,1,0])
+	test(is_equal_approx(tuned.throttle_rate, stock.throttle_rate*1.5), "launch response reaches the solver")
+	test(is_equal_approx(tuned.watts, stock.watts*1.5) and is_equal_approx(tuned.pull, stock.pull*1.5), "workshop power")
+	test(is_equal_approx(tuned.mass, stock.mass*1.12) and tuned.inertia.is_equal_approx(stock.inertia*1.12), "Expedition load")
+	test(is_equal_approx(tuned.stiffness, stock.stiffness*1.12) and is_equal_approx(tuned.damping, stock.damping*sqrt(1.12)), "Expedition suspension")
+	test(is_equal_approx(tuned.com, stock.com+.038) and is_equal_approx(tuned.air_drag, stock.air_drag*1.1), "Expedition chassis")
+	test(is_equal_approx(tuned.com+tuned.wheels[0].anchor.y, stock.com+stock.wheels[0].anchor.y), "raised center keeps tire contact")
+	test(is_equal_approx(Play.redline(tuned)*1.12, Play.redline(stock)) and stock.mass==1950., "independent gearing and base chassis")

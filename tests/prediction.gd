@@ -71,21 +71,21 @@ func run():
 			valid = valid and packet.size() + Link.HEADER + 14 <= Link.MTU
 			incoming.append([t + [5, 10, 4, 7, 4][(t / 5) % 5], packet])
 		while incoming and incoming[0][0] <= t:
-			var before: Vector3 = local.p + pred.shift[0]
+			var before: Vector3 = local.p + pred.timeline.LocalShift
 			old = local.p
 			var data: PackedByteArray = incoming.pop_front()[1]
 			# The delivery schedule advances in fixed ticks. A loaded test
 			# runner can take over 250 ms to simulate a much shorter gap,
 			# which would incorrectly exercise the reconnect path.
 			var delta: float = (data.decode_u32(State.CLOCK + 4) - pred.host_tick) * DT
-			var depth := data.decode_float(State.HEADER + State.Pose.byte_count(a.riders[0]) + 4 * State.Pose.rut_word)
+			var depth := data.decode_float(State.HEADER + State.Pose.byte_count(a.riders[0]) + 4 * State.Pose.RUT_WORD)
 			var expected_gauge := lerpf(local.rut_gauge, depth, 1. - exp(-8. * delta))
 			b.session._snapshot(b, data, roundi((t + 1) * DT * 1000.))
 			if t > 40:
 				gauge_error = maxf(gauge_error, absf(local.rut_gauge - expected_gauge))
 			valid = valid and pred.host_tick == data.decode_u32(State.CLOCK + 4)
 			if t > 40:
-				correction = maxf(correction, before.distance_to(local.p + pred.shift[0]))
+				correction = maxf(correction, before.distance_to(local.p + pred.timeline.LocalShift))
 				raw = maxf(raw, old.distance_to(local.p))
 			poses += 1
 		if t == 105:
@@ -140,7 +140,7 @@ func run():
 		b.advance(DT, [GAS])
 	var frozen: Vector3 = local.p
 	b.advance(DT, [GAS])
-	expect(frozen == local.p and pred.history.size() <= pred.MAX_LEAD, "stop extrapolation on outage")
+	expect(frozen == local.p and pred.timeline.Stored <= pred.MAX_LEAD, "stop extrapolation on outage")
 	var bad := State.request(GAS, false, 0, 0, stream)
 	pred.append_history(bad)
 	var ack: int = a.session.prediction.ack

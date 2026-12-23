@@ -1,0 +1,203 @@
+using Godot;
+using System.Runtime.InteropServices;
+using Slipcrest.Simulation.Terrain;
+using Slipcrest.Simulation.Vehicles;
+using static Slipcrest.Simulation.MathEx;
+using static System.Buffers.Binary.BinaryPrimitives;
+using static System.Math;
+
+namespace Slipcrest.Network;
+
+// The two largest simultaneous poses with transport headers take 1022
+// bytes of a 1024-byte datagram. Every field has a fixed word offset.
+// All supported export targets store floats in little-endian order.
+public partial class PoseCodec : RefCounted
+{
+    private const int FirstControl = 15, RideTime = 9, Rut = 15;
+    private const double Tolerance = 12;
+    private readonly record struct Channel<T>(float Min, float Max, Func<T, double> Read, Action<T, double> Write);
+
+    private static readonly Channel<VehicleDynamics>[] Controls =
+    [
+        new(-.6f,.6f,v=>v.Steer,(v,x)=>v.Steer=x),
+        new(-1,1,v=>v.BarInput,(v,x)=>v.BarInput=x),
+        new(-1,1,v=>v.Throttle,(v,x)=>v.Throttle=x),
+        new(0,1,v=>v.Brake,(v,x)=>v.Brake=x),
+        new(-1,1,v=>v.PitchInput,(v,x)=>v.PitchInput=x),
+        new(-1,1,v=>v.LeanInput,(v,x)=>v.LeanInput=x),
+        new(0,1,v=>v.Tuck,(v,x)=>v.Tuck=x),
+        new(0,1,v=>v.Impact,(v,x)=>v.Impact=x),
+        new(0,10400,v=>v.Rpm,(v,x)=>v.Rpm=x),
+        new(0,1e7f,v=>v.RideTime,(v,x)=>v.RideTime=x),
+        new(0,45,v=>v.Air,(v,x)=>v.Air=x),
+        new(0,1.85f,v=>v.Breakout,(v,x)=>v.Breakout=x),
+        new(0,1,v=>v.Dust,(v,x)=>v.Dust=x),
+        new(0,1.6f,v=>v.Work,(v,x)=>v.Work=x),
+        new(0,200,v=>v.Skid,(v,x)=>v.Skid=x),
+        new(0,1536,v=>v.RutDepth,(v,x)=>v.RutDepth=x),
+        new(0,1,v=>v.Powerslide,(v,x)=>v.Powerslide=x),
+        new(0,1,v=>v.Spinup,(v,x)=>v.Spinup=x),
+        new(0,1,v=>v.FrontHold,(v,x)=>v.FrontHold=x),
+        new(0,1,v=>v.ClimbLoad,(v,x)=>v.ClimbLoad=x),
+        new(0,1,v=>v.Boost,(v,x)=>v.Boost=x),
+        new(0,.155f,v=>v.ShiftDelay,(v,x)=>v.ShiftDelay=x),
+        new(0,1,v=>v.SurfacePulse,(v,x)=>v.SurfacePulse=x),
+        new(0,1.5f,v=>v.SideLoad,(v,x)=>v.SideLoad=x)
+    ];
+
+    private static readonly Channel<Tire>[] Wheel =
+    [
+        new(-.26f,.35f,w=>w.compression,(w,x)=>w.compression=x),
+        new(-Mathf.Pi,Mathf.Pi,w=>w.angle,(w,x)=>w.angle=x),
+        new(-46,280,w=>w.speed,(w,x)=>w.speed=x),
+        new(0,120000,w=>w.force,(w,x)=>w.force=x),
+        new(-280,280,w=>w.shear,(w,x)=>w.shear=x),
+        new(-200,200,w=>w.lateral_slip,(w,x)=>w.lateral_slip=x),
+        new(0,.19f,w=>w.sink,(w,x)=>w.sink=x),
+        new(0,1,w=>w.loose,(w,x)=>w.loose=x),
+        new(0,1,w=>w.moisture,(w,x)=>w.moisture=x),
+        new(0,1.5f,w=>w.caught,(w,x)=>w.caught=x),
+        new(0,1,w=>w.grit,(w,x)=>w.grit=x),
+        new(0,1,w=>w.strike,(w,x)=>w.strike=x)
+    ];
+
+    private static int FirstWheel => FirstControl + Controls.Length;
+    private static int WheelStride => 6 + Wheel.Length;
+    public static int Bytes(VehicleDynamics body) => 4 * (FirstWheel + WheelStride * body.Wheels.Length);
+
+    private static Vector3 Read(ReadOnlySpan<float> data, int i) => new(data[i], data[i + 1], data[i + 2]);
+    private static void Put(Span<float> data, int i, Vector3 v)
+    {
+        data[i] = v.X;
+        data[i + 1] = v.Y;
+        data[i + 2] = v.Z;
+    }
+
+    private static bool Valid<T>(Channel<T>[] fields, ReadOnlySpan<float> data)
+    {
+        for (int i = 0; i < fields.Length; ++i)
+            if (data[i] < fields[i].Min || data[i] > fields[i].Max) return false;
+        return true;
+    }
+
+    public static byte[] Encode(VehicleDynamics v, uint schema, Quaternion rotation)
+    {
+        byte[] data = new byte[Bytes(v)];
+        Write(v, schema, rotation, data);
+        return data;
+    }
+
+    internal static void Write(VehicleDynamics v, uint schema, Quaternion rotation, Span<byte> data)
+    {
+        var f = MemoryMarshal.Cast<byte, float>(data);
+        WriteUInt32LittleEndian(data, schema);
+        int flags = (v.Grounded && v.Disabled <= 0 ? 1 : 0) | (v.Parked ? 2 : 0)
+            | (v.Digging ? 4 : 0) | (v.ClutchPressed ? 8 : 0);
+        Put(f, 2, v.Position);
+        f[5] = rotation.X;
+        f[6] = rotation.Y;
+        f[7] = rotation.Z;
+        f[8] = rotation.W;
+        Put(f, 9, v.Velocity);
+        Put(f, 12, v.Spin);
+        for (int i = 0; i < Controls.Length; ++i) f[FirstControl + i] = (float)Controls[i].Read(v);
+        for (int i = 0; i < v.Wheels.Length; ++i)
+        {
+            int at = FirstWheel + WheelStride * i;
+            var w = v.Wheels[i];
+            if (w.contact)
+            {
+                flags |= 16 << i;
+                Put(f, at, w.hit);
+            }
+            Put(f, at + 3, w.roost);
+            for (int j = 0; j < Wheel.Length; ++j) f[at + 6 + j] = (float)Wheel[j].Read(w);
+        }
+        data[4] = (byte)flags;
+        data[5] = (byte)Round(Clamp(v.PowerOversteer, 0, 1) * 255, MidpointRounding.AwayFromZero);
+    }
+
+    public static bool Apply(VehicleDynamics v, SandSimulation sand, uint schema, byte[] data, double blend, bool checkOnly) =>
+        ApplySpan(v, sand, schema, data, blend, checkOnly);
+
+    internal static bool ApplySpan(VehicleDynamics v, SandSimulation sand, uint schema, ReadOnlySpan<byte> data, double blend, bool checkOnly)
+    {
+        if (data.Length != Bytes(v) || ReadUInt32LittleEndian(data) != schema || !(blend >= 0 && blend <= 1)) return false;
+        int flags = data[4], count = v.Wheels.Length;
+        if (data[6] != 0 || data[7] != 0 || flags >= (16 << count) || (flags >= 16 && (flags & 3) != 1)) return false;
+        ReadOnlySpan<float> f = MemoryMarshal.Cast<byte, float>(data);
+        foreach (float word in f[2..]) if (!float.IsFinite(word)) return false;
+        var p = Read(f, 2);
+        var q = new Quaternion(f[5], f[6], f[7], f[8]);
+        var velocity = Read(f, 9);
+        var spin = Read(f, 12);
+        if (Abs(p.X) > 32768 || Abs(p.Z) > 32768 || Abs(p.Y) > 768 || Abs(q.LengthSquared() - 1) > .001
+            || velocity.Length() > 130 || spin.Length() > 50 || !Valid(Controls, f[FirstControl..])) return false;
+        double clearance = p.Y - sand.Base(p.X, p.Z);
+        if (clearance > 384 || (clearance < -Tolerance && p.Y < sand.Height(p.X, p.Z) - Tolerance)) return false;
+        double rut = f[FirstControl + Rut];
+        bool depthOk = rut <= Tolerance;
+        q = q.Normalized();
+        var basis = new Basis(q);
+        double weight = v.Mass * 9.81 / count;
+        for (int i = 0; i < count; ++i)
+        {
+            var w = v.Wheels[i];
+            var fields = f[(FirstWheel + i * WheelStride)..];
+            var h = Read(fields, 0);
+            var roost = Read(fields, 3);
+            if (!Valid(Wheel, fields[6..]) || roost.Length() > 40 || fields[6] < -v.Sag - .0001
+                || fields[6] > v.Travel + .0001 || fields[8] > 75 / w.radius + .001
+                || fields[9] > 25 * weight + .1 || fields[12] > w.radius * .39 + .0001) return false;
+            if ((flags & (16 << i)) != 0)
+            {
+                // A contact precedes the pose by one physics tick. A deep
+                // trench must also exist on the receiving player's surface.
+                var hub = p + basis * (w.anchor + Vector3.Up * fields[6]);
+                if (h.DistanceTo(hub) > 2.25) return false;
+                if (Abs(h.Y - sand.Base(h.X, h.Z)) > Tolerance && Abs(h.Y - sand.Height(h.X, h.Z)) > Tolerance) return false;
+                if (!depthOk && !w.front) depthOk = rut <= -sand.Offset(h.X, h.Z) + 2.25;
+            }
+            else if (h != Vector3.Zero || fields[9] != 0 || roost != Vector3.Zero) return false;
+        }
+        if (!depthOk || checkOnly) return depthOk;
+
+        // Commit atomically once every wheel is valid. Poses never stamp sand.
+        bool reset = v.Position.DistanceTo(p) > 8;
+        double t = reset ? 1 : blend;
+        v.Position = t == 1 ? p : v.Position.Lerp(p, (float)t);
+        v.Orientation = t == 1 ? basis : new Basis(v.Orientation.GetRotationQuaternion().Slerp(q, (float)t).Normalized());
+        v.Velocity = velocity;
+        v.Spin = spin;
+        v.Grounded = (flags & 1) != 0;
+        v.Parked = (flags & 2) != 0;
+        v.Digging = (flags & 4) != 0;
+        v.ClutchPressed = (flags & 8) != 0;
+        v.PowerOversteer = Mix(v.PowerOversteer, data[5] / 255.0, t);
+        for (int i = 0; i < Controls.Length; ++i)
+        {
+            double value = f[FirstControl + i];
+            ref readonly var field = ref Controls[i];
+            field.Write(v, i == RideTime ? value : Mix(field.Read(v), value, t));
+        }
+        for (int i = 0; i < count; ++i)
+        {
+            var w = v.Wheels[i];
+            var fields = f[(FirstWheel + i * WheelStride)..];
+            var hit = Read(fields, 0);
+            bool old = w.contact && !reset;
+            w.contact = (flags & (16 << i)) != 0;
+            w.hit = old && w.contact && t < 1 ? w.hit.Lerp(hit, (float)t) : hit;
+            w.roost = Read(fields, 3);
+            w.steer = w.front ? v.Steer : 0;
+            double angle = w.angle, compression = w.compression;
+            for (int j = 0; j < Wheel.Length; ++j) Wheel[j].Write(w, fields[6 + j]);
+            w.slip = w.contact ? Abs(w.shear) + 1.27 * Abs(w.lateral_slip) : 0;
+            w.previous = hit;
+            if (t >= 1) continue;
+            w.compression = Mix(compression, w.compression, t);
+            w.angle = Mathf.Wrap(Mathf.LerpAngle(angle, w.angle, t), -PI, PI);
+        }
+        return true;
+    }
+}

@@ -1,9 +1,9 @@
 extends SceneTree
 # A repeatable throttle sweep for A/B listening. All six stock engines
 # see identical input, including two upshifts, sustained load and lift.
-const Sound = preload("res://src/sound.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const Sound = preload("res://src/audio/sound.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const FPS := 60
 const LENGTH := 9
 var ticks := 0

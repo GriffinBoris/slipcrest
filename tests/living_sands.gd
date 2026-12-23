@@ -1,11 +1,11 @@
 extends SceneTree
 
 const Game = preload("res://src/main.tscn")
-const Room = preload("res://src/room_ride.gd")
-const Rally = preload("res://src/rally.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const SkyWorld = preload("res://src/desert.gd")
+const Room = preload("res://src/network/room_ride.gd")
+const Rally = preload("res://src/gameplay/rally.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const SkyWorld = preload("res://src/rendering/terrain/desert.gd")
 const DT := 1./120.
 const FILE := "res://build/living-sands-test.cfg"
 var checks := 0
@@ -255,7 +255,7 @@ func group():
 	a.riders[0].p.z = 209.
 	a.riders[0].v.z = 24.
 	ra.step(a,.24)
-	expect(ra.score>0. and roundi(ra.trap_mph)==54,"speed trap uses actual finish velocity")
+	expect(ra.score>0. and roundi(ra.run.TrapMph)==54,"speed trap uses actual finish velocity")
 	ra.clear()
 	ra.kind = Rally.RESCUE
 	confirm(a,"Challenge")

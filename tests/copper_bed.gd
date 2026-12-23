@@ -1,8 +1,8 @@
 extends SceneTree
-const Sand=preload("res://src/sand.gd")
-const Job=preload("res://src/copper_run.gd")
-const Brush=preload("res://src/undergrowth.gd")
-const MX=preload("res://src/basin_mx.gd")
+const Sand=preload("res://src/simulation/terrain/sand.gd")
+const Job=preload("res://src/delivery/copper_run.gd")
+const Brush=preload("res://src/world/undergrowth.gd")
+const MX=preload("res://src/gameplay/basin_mx.gd")
 var checks:=0
 var fails:=0
 func test(ok:bool,why:String):
@@ -14,7 +14,7 @@ func test(ok:bool,why:String):
 func _initialize():
 	var world:=Sand.new()
 	var same:=Sand.new()
-	var job:=Job.new()
+	var job:=Job.create()
 	world.haul=job
 	same.haul=job
 	var plants:=0

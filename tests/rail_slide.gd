@@ -1,9 +1,9 @@
 extends SceneTree
 # A loaded slide through the same corrugated, previously excavated bowl.
 # Benchmark the actual 120 Hz loop. The timing report is informational.
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Rig = preload("res://src/rig.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
 const DT := 1./120.
 var failures := 0
 var checks := 0
@@ -61,10 +61,10 @@ func full_lock():
 			nearest = minf(nearest,point.distance_squared_to(pos))
 		farthest = maxf(farthest,sqrt(nearest))
 	expect(farthest<30.,"full-lock tracks follow the driven route")
-	var pending := s.avalanches.size()
+	var pending := s.pending_slopes
 	for i in 480:
 		s.settle(DT)
-	expect(s.avalanches.size()<pending and absf(volume(s))<.0001,"deferred sand settles without losing volume")
+	expect(s.pending_slopes<pending and absf(volume(s))<.0001,"deferred sand settles without losing volume")
 
 
 func run():
@@ -104,14 +104,14 @@ func run():
 			steps.append(a-t)
 			settle.append(b-a)
 			total.append(b-t)
-			peak = maxi(peak,s.avalanches.size())
+			peak = maxi(peak,s.pending_slopes)
 			yaw = maxf(yaw,absf(rail.slip_angle))
 			if i%2==0:
 				rig.sync(2.*DT)
 				for j in 4:
 					var wheel: Machine.Tire = rail.wheels[j]
 					var hub: Node3D = rig.tires[j][0]
-					var lift := rig.to_local(hub.global_position).y-wheel.anchor.y
+					var lift: float = rig.to_local(hub.global_position).y-wheel.anchor.y
 					max_gap = maxf(max_gap,absf(lift-wheel.compression))
 					if wheel.contact and rail.speed()>5.:
 						moving+=1

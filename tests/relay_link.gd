@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Relay = preload("res://src/relay_link.gd")
+const Relay = preload("res://src/network/relay_link.gd")
 var checks := 0
 var failures := 0
 

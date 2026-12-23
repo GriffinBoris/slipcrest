@@ -1,9 +1,9 @@
 extends SceneTree
-const Sand=preload("res://src/sand.gd")
-const Bed=preload("res://src/contact_bed.gd")
-const Route=preload("res://src/copper_run.gd")
-const Drives=preload("res://src/field_games.gd")
-const Machine=preload("res://src/machine.gd")
+const Sand=preload("res://src/simulation/terrain/sand.gd")
+const Bed=preload("res://src/simulation/terrain/contact_bed.gd")
+const Route=preload("res://src/delivery/copper_run.gd")
+const Drives=preload("res://src/delivery/field_games.gd")
+const Machine=preload("res://src/simulation/vehicles/machine.gd")
 const DT:=1./120.
 var checks:=0
 var fails:=0
@@ -50,12 +50,12 @@ func _initialize():
 	check(Bed.data.size()==256*256*4,"four contact surveys")
 	var world:=Sand.new()
 	var peer:=Sand.new()
-	var route:=Route.new()
+	var route:=Route.create()
 	var cell:=Vector2i(-5440,-6240)
 	var cached:=world.rock(cell)
 	world.haul=route
-	peer.haul=Route.new()
-	check(world.bed.is_empty(),"survey invalidates old support cache")
+	peer.haul=Route.create()
+	check(world.soil.Samples == 0,"survey invalidates old support cache")
 	for layer in 4:
 		var seamless:=true
 		for j in 90:

@@ -1,5 +1,5 @@
 extends SceneTree
-const Shots=preload("res://src/sequence.gd")
+const Shots=preload("res://tests/sequence.gd")
 func _initialize():
 	root.unfocusable=true
 	run.call_deferred()

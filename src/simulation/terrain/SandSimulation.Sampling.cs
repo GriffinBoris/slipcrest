@@ -1,0 +1,94 @@
+using Godot;
+using static System.Math;
+using static Slipcrest.Simulation.MathEx;
+
+namespace Slipcrest.Simulation.Terrain;
+
+public partial class SandSimulation
+{
+    private const double Pitch = SoilGrid.Pitch;
+    private TerrainField? _surface;
+    private GodotObject Owner => GodotObject.InstanceFromId(_owner)!;
+    public void BindSurface(TerrainField? field) => _surface = field;
+
+    private double BedAt(Vector2I cell)
+    {
+        if (_surface == null) return Owner.Call(HeightAt, cell).AsDouble();
+        double x = cell.X * Pitch, z = cell.Y * Pitch;
+        return _surface.Base(x, z) + _surface.Surface(x, z).X;
+    }
+
+    private Vector2 LayerAt(Vector2I cell)
+    {
+        if (_surface == null) return Owner.Call(ProfileAt, cell).AsVector2();
+        double x = cell.X * Pitch, z = cell.Y * Pitch;
+        return _surface.Profile(x, z, _surface.Loose(x, z, _surface.Surface(x, z).Y));
+    }
+
+    internal double Base(double x, double z) => _surface?.Base(x, z) ?? Owner.Call("base", x, z).AsDouble();
+    public double Pixel(Vector2I cell) => _grid.Height(cell);
+    public double PackedCell(Vector2I cell) => _grid.Pressure(cell);
+    public double Packed(double x, double z) => Sample(x, z, Channel.Pressure);
+    public double BuriedFloor(double x, double z) => Sample(x, z, Channel.Buried);
+    public double Offset(double x, double z) => Sample(x, z);
+    internal double Cover(double x, double z) => _survey.Cover(x, z);
+    internal double Salt(double x, double z) => x > 11360 ? _survey.Playa(x, z) : 0;
+
+    private enum Channel { Height, Pressure, Buried }
+    private double Sample(double x, double z, Channel channel = Channel.Height)
+    {
+        double u = x / Pitch, v = z / Pitch;
+        var cell = new Vector2I((int)Floor(u), (int)Floor(v));
+        double Read(Vector2I c) => channel switch
+        {
+            Channel.Height => _grid.Height(c),
+            Channel.Pressure => _grid.Pressure(c),
+            _ => _grid.FloorDepth(c)
+        };
+        double f = u - cell.X;
+        return Mix(Mix(Read(cell), Read(cell + Vector2I.Right), f),
+            Mix(Read(cell + Vector2I.Down), Read(cell + Vector2I.One), f), v - cell.Y);
+    }
+
+    private double Level(double x, double z) => _surface == null
+        ? Owner.Call("_base_level", x, z).AsDouble() : _surface.Base(x, z) + _surface.Surface(x, z).X;
+
+    public double Height(double x, double z) => Level(x, z) + Sample(x, z);
+
+    public double TireHeight(double x, double z)
+    {
+        double center = Sample(x, z);
+        double amount = Smooth(.058, .11, Abs(center));
+        double level = Level(x, z) + center;
+        if (amount == 0) return level;
+        const double d = Pitch * .5;
+        double patch = (Sample(x - d, z - d) + Sample(x + d, z - d) + Sample(x - d, z + d) + Sample(x + d, z + d)) * .25;
+        return level + (patch - center) * amount;
+    }
+
+    public Vector3 Normal(double x, double z, double d = .255) =>
+        new Vector3((float)(Height(x - d, z) - Height(x + d, z)), (float)(2 * d), (float)(Height(x, z - d) - Height(x, z + d))).Normalized();
+
+    public Vector3 Support(double x, double z)
+    {
+        const double d = .52;
+        return new Vector3((float)(Base(x - d, z) - Base(x + d, z)), (float)(2 * d),
+            (float)(Base(x, z - d) - Base(x, z + d))).Normalized();
+    }
+
+    public Vector4 Layers(double x, double z, double cut)
+    {
+        double fresh = _surface == null ? Owner.Call("_fresh", x, z).AsDouble() : _surface.Loose(x, z, _surface.Surface(x, z).Y);
+        var layer = _surface?.Profile(x, z, fresh) ?? Owner.Call("profile", x, z, fresh).AsVector2();
+        return Material(fresh, layer, cut, Sample(x, z, Channel.Buried), Sample(x, z, Channel.Pressure));
+    }
+
+    public static Vector4 Material(double fresh, Vector2 layer, double cut, double floor, double compact)
+    {
+        double cover = Smooth(.012, .079, cut + floor);
+        double firm = Smooth(.50 * layer.X, 1.53 * layer.X, -cut) * (1 - cover);
+        double wet = layer.Y * (.06 + .94 * Smooth(.72 * layer.X, layer.X + .30, -cut)) * (1 - .76 * cover);
+        double loose = fresh * (1 - .38 * firm) * (1 - .15 * wet * firm);
+        return new((float)(Mix(loose, 1, cover) * (1 - .82 * compact)), (float)wet, (float)firm, (float)compact);
+    }
+}

@@ -1,10 +1,10 @@
 extends SceneTree
 
 const Game = preload("res://src/main.tscn")
-const Group = preload("res://src/room_ride.gd")
-const Pose = preload("res://src/friend_pose.gd")
-const Machine = preload("res://src/machine.gd")
-const Lobby = preload("res://src/friend_lobby.gd")
+const Group = preload("res://src/network/room_ride.gd")
+const Pose = preload("res://src/network/friend_pose.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Lobby = preload("res://src/ui/friend_lobby.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -48,16 +48,9 @@ func packet(group, id: int, position: Vector2, model: int) -> PackedByteArray:
 	return data
 
 
-class ContactProbe extends "res://src/room_sand.gd":
-	var hits := []
-
-	func _cut(data: PackedByteArray, offset: int) -> Vector3:
-		hits.append(data.decode_float(offset))
-		return Vector3.ZERO
-
-
 func full_room_sand():
-	var sand := ContactProbe.new(0)
+	var sand := preload("res://src/simulation/multiplayer/room_sand.gd").new(0)
+	var hits := []
 	var frame := PackedByteArray()
 	frame.resize(18 + 16 * sand.STRIDE)
 	frame.fill(0)
@@ -73,12 +66,13 @@ func full_room_sand():
 			for peer in 9:
 				sand.receive(frame, 18, Vector3.ZERO)
 		sand.drain_contacts(Vector3.ZERO)
-	expect(sand.strokes.size() <= 12, "nine fully loaded vehicles cannot create a growing backlog")
-	var complete := sand.hits.size() > 0
-	for index in range(0, sand.hits.size(), 4):
-		var first: float = sand.hits[index]
-		complete = complete and sand.hits.slice(index, index + 4) == [first, first + 1., first + 2., first + 3.]
-	expect(complete and sand.hits.count(9.) > sand.hits.count(0.), "busy room keeps all four tracks of the latest sweep")
+		hits.append_array(Array(sand.contacts.AppliedX()))
+	expect(sand.backlog <= 12, "nine fully loaded vehicles cannot create a growing backlog")
+	var complete := hits.size() > 0
+	for index in range(0, hits.size(), 4):
+		var first: float = hits[index]
+		complete = complete and hits.slice(index, index + 4) == [first, first + 1., first + 2., first + 3.]
+	expect(complete and hits.count(9.) > hits.count(0.), "busy room keeps all four tracks of the latest sweep")
 
 
 func restored_cuts(g):
@@ -177,13 +171,12 @@ func run():
 	bed.imprint(Vector3(19., 0., .08), Vector3(19., 0., 0.), .23, 1., 0., DT)
 	old[0] = 0
 	old[14] = 1
-	old.append_array(bed.pending)
-	bed.pending.clear()
+	old.append_array(bed.stream.Drain(4))
 	room._frame(g, old)
-	expect(bed.strokes.is_empty(), "previous sand solver cannot replay into this room")
+	expect(bed.backlog == 0, "previous sand solver cannot replay into this room")
 	old.encode_u32(18, Pose.MAGIC | 2)
 	room._frame(g, old)
-	expect(bed.strokes.size() == 1, "current sweep accepted from room history")
+	expect(bed.backlog == 1, "current sweep accepted from room history")
 	expect(room.teleport(g,2) and local.p.distance_to(first.p) >= 6., "clear arrival")
 	room.room.seats.erase(2)
 	room.room.seats[12] = 1
@@ -195,7 +188,7 @@ func run():
 	expect(room.peers.size() == 9 and room.peers.has(12) and not room.peers.has(2), "seat reuse cannot revive old rider")
 	for i in 8:
 		g.advance(DT, [[1.,0.,0.,0.,0.,false]])
-	expect(room.ground.cuts.is_empty() and room.ground.ticks == 8, "one frame per four local ticks")
+	expect(room.ground.contacts.CutBytes == 0 and room.ground.ticks == 8, "one frame per four local ticks")
 	room.room.seats = {1:0}
 	room.tick(g)
 	expect(room.peers.is_empty() and room.playing, "keep riding when everyone leaves")

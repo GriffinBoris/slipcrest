@@ -1,9 +1,9 @@
 extends SceneTree
 # Validate the imported rigid bodies in chassis coordinates, including the
 # surfaces actually seen by the two workshop and cockpit cameras.
-const Machine = preload("res://src/machine.gd")
-const Rig = preload("res://src/rig.gd")
-const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 var checks := 0
 var failures := 0
 
@@ -120,10 +120,10 @@ func cleared(samples: PackedVector3Array, wheel: Machine.Tire, rise: float, lock
 	# Reflect the left and right tests into one half-space. Test the swept
 	# cylinder at steering lock and between locks, including the shoulders.
 	var side := absf(wheel.anchor.x)
-	var top := wheel.radius + rise
-	var r2 := wheel.radius * wheel.radius
-	var half := wheel.width * .5
-	var extent2 := r2 + half * half
+	var top: float = wheel.radius + rise
+	var r2: float = wheel.radius * wheel.radius
+	var half: float = wheel.width * .5
+	var extent2: float = r2 + half * half
 	var directions := PackedVector2Array()
 	for k in (9 if lock > 0. else 1):
 		directions.append(Vector2.from_angle(lock * (.25 * k - 1.)))

@@ -58,10 +58,10 @@ func ride():
 	if game.falls[0] != null:
 		var tumble = game.falls[0]
 		wreck += 1
-		contact = tumble.contacts
-		for link in tumble.links:
-			var a: Vector3 = tumble.points[int(link.x)]
-			var b: Vector3 = tumble.points[int(link.y)]
+		contact = tumble.Contacts
+		for link in tumble.Links:
+			var a: Vector3 = tumble.Points[int(link.x)]
+			var b: Vector3 = tumble.Points[int(link.y)]
 			stretch = maxf(stretch, absf(a.distance_to(b) - link.z))
 	if tick > 12 and (phase < 0 or phase > 12):
 		var eye: Vector3 = game.cameras[0].position

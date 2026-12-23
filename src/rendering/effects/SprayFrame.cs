@@ -1,0 +1,83 @@
+using Godot;
+using Slipcrest.Simulation.Terrain;
+using static System.Math;
+using static Slipcrest.Simulation.MathEx;
+
+namespace Slipcrest.Rendering.Effects;
+
+// Live lists are reused each draw. A replay slot owns a separate copy of
+// the active samples, independent of later emission and GPU transforms.
+public partial class SprayFrame : RefCounted
+{
+    private readonly record struct Sample(Vector3 Center, Vector3 Size, Color Data, Vector3 Heading);
+    private readonly List<Sample> _samples = new();
+    public int Count => _samples.Count;
+    public Vector3 Center(int index) => _samples[index].Center;
+
+    public void Clear() => _samples.Clear();
+
+    internal void CopyFrom(SprayFrame source)
+    {
+        _samples.Clear();
+        _samples.AddRange(source._samples);
+    }
+
+    public void add(Vector3 point, Vector3 size, Color data) => _samples.Add(new(point, size, data, default));
+
+    public void draw(MultiMesh mesh)
+    {
+        bool pigment = mesh.UseColors;
+        for (int i = 0; i < Count; ++i)
+        {
+            var sample = _samples[i];
+            var size = sample.Size;
+            var v = sample.Heading;
+            var basis = Basis.FromScale(size);
+            if (!v.IsZeroApprox())
+            {
+                basis = Basis.LookingAt(v, Abs(v.Normalized().Y) > .96 ? Vector3.Right : Vector3.Up);
+                basis.X *= size.X;
+                basis.Y *= size.Y;
+            }
+            mesh.SetInstanceTransform(i, new(basis, sample.Center));
+            if (pigment) mesh.SetInstanceColor(i, sample.Data);
+            else mesh.SetInstanceCustomData(i, sample.Data);
+        }
+        mesh.VisibleInstanceCount = Count;
+    }
+
+    // Predict from the staggered 30 Hz integrator without advancing the
+    // physical packets. Optical depth scales with volume per projected area.
+    public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit, int capacity, int gritLimit)
+    {
+        const double pitch = SoilGrid.Pitch;
+        for (int i = 0; i < grains.Count && Count < capacity; ++i)
+        {
+            ref readonly var load = ref grains.Loads[i];
+            double volume = load.Amount * pitch * pitch;
+            if (volume < .000002) continue;
+            ref readonly var m = ref grains.Movement[i];
+            double dt = Clamp(clock - m.Update, 0, .03334);
+            var dv = load.Acceleration(m.Velocity, air) * (float)dt;
+            var at = m.Position + (m.Velocity + .5f * dv) * (float)dt;
+            var velocity = m.Velocity + dv;
+            double age = m.Age + dt, dry = 1 - load.Moisture;
+            double width = .076 + .89 * load.Spread.Length() * pitch;
+            width += age * (.138 + .34 * dry + .16 * (load.Fineness >= 0 ? load.Fineness : .5));
+            if (load.Bounced) width *= .61;
+            double span = width + .029 * velocity.Length();
+            double opacity = Min(1.48, 409 * volume / (span * width)) * (1 - .69 * dry * Smooth(.19, .67, age));
+            if (opacity < .013) continue;
+            double phase = load.Amount * 111.71 % 1;
+            var seed = new Color((float)phase, (float)(-1 - load.Moisture), (float)(age * .5), (float)opacity);
+            _samples.Add(new(at, new((float)span, (float)width, 1), seed, velocity));
+            double life = .22 + .48 * load.Moisture;
+            if (age >= life || volume <= .000024 || grit.Count >= gritLimit) continue;
+            double scale = Clamp(Pow(volume, .3333) * 37, .9, 4.5) * (1 - Smooth(.42 * life, life, age));
+            float wobble = (float)(.24 * Sin(phase * Tau + age * 18));
+            var dims = new Vector3(1 + wobble, .93f, 1 - wobble) * (float)scale;
+            var tint = new Color(0xb48555ff).Lerp(new Color(0x613c21ff), (float)(.29 * phase + .67 * load.Moisture));
+            grit.add(at, dims, tint);
+        }
+    }
+}

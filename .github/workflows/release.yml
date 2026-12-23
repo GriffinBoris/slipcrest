@@ -29,7 +29,10 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           grep -Fx "application/version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
           grep -Fx "application/short_version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
-      - name: Install verified Godot editor and templates
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install verified Godot .NET editor and templates
         run: tools/ci-godot
       - name: Package SteamOS, macOS and Windows
         run: tools/package all
@@ -113,5 +116,7 @@ jobs:
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Slipcrest ${GITHUB_REF_NAME#v}" --generate-notes \
-            --notes 'For Windows x64, extract the Windows ZIP and open Slipcrest.exe next to Slipcrest.pck. In Gaming Mode, open **Updates** in the garage. First SteamOS install or coming from 0.18.2 or earlier? [Run the one-time SteamOS setup](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature.' \
+            --notes "See [what changed in this version](https://github.com/GriffinBoris/slipcrest/blob/$GITHUB_REF_NAME/README.md). Everyone in an online ride needs the same version.
+
+          For Windows x64, extract the Windows ZIP and open Slipcrest.exe with the extracted files and data folder beside it. In Gaming Mode, open **Updates** in the garage. First SteamOS install or coming from 0.18.2 or earlier? [Run the one-time SteamOS setup](https://github.com/GriffinBoris/slipcrest/blob/main/docs/STEAMOS.md). The Linux archive also works without Steam. The Mac app uses an ad hoc signature." \
             Slipcrest-SteamOS-x86_64.tar.gz Slipcrest-macOS.zip Slipcrest-Windows-x86_64.zip install-steamos.sh update.json SHA256SUMS

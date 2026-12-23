@@ -1,9 +1,9 @@
 extends SceneTree
 # Capture long steady conditions through the production audio mixer. Pin
 # wheel and engine telemetry so changes in terrain cannot hide repetition.
-const Sound = preload("res://src/sound.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
+const Sound = preload("res://src/audio/sound.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 const DT := 1. / 60.
 var frame := 0
 var bike := Machine.new(Sand.new())

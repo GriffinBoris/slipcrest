@@ -1,0 +1,373 @@
+extends Node3D
+# The course lives in world XZ. Crossings are swept over physics ticks, even
+# when two racers' HUDs are rendered at different resolutions.
+const Parks = preload("res://src/simulation/terrain/parks.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+enum { FREE, SPRINT, CLIMB, STYLE, FOLLOW, BUILD, CUSTOM, DRAG }
+const NAMES := [
+	"Free ride",
+	"Valley sprint",
+	"Hill climb",
+	"Freestyle",
+	"Follow the leader",
+	"Build a course",
+	"Custom race",
+	"Half-mile drag"
+]
+const HELP := [
+	"Choose a drop zone and explore together. Both riders share the same sand.",
+	"Race through five gates in Launch Valley. Beat your best ghost.",
+	"Climb Wall Run in 30 seconds. Reach the crest first or gain the most height.",
+	"Score for 60 seconds. Drift, hold a wheelie or land a trick.",
+	"P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
+	"Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
+	"Race through your saved gates in order. Change the route in Build a course.",
+	"Go flat out on the Salt Flats. Compare 0–60, finish time and trap speed."
+]
+const TRACE_HZ := 12.
+const LIMIT := 180.
+const FLAGS := 10
+const Run = preload("res://src/gameplay/RaceRun.cs")
+const Session = preload("res://src/gameplay/RaceSession.cs")
+var race := Session.new()
+var kind := FREE
+var clock: float:
+	get: return race.Clock
+var countdown := 0.
+var limit := 0.
+var origin := Vector2.ZERO
+var direction := 0.
+var course := PackedVector2Array()
+var worlds := {}
+var records := {}
+var credits := 0
+var gates := []
+var run := []
+var ended: bool:
+	get: return race.Ended
+var message := ""
+var record_id := ""
+var fresh_best: bool:
+	get: return race.FreshBest
+var ghost: Node3D
+var glass := StandardMaterial3D.new()
+var ghost_samples := []
+var last_score := 0
+var visible_ghost := true
+var width := 10.
+var race_seed := 0
+
+
+func restore(cfg: ConfigFile):
+	credits = maxi(0, int(cfg.get_value("playground", "credits", 0)))
+	var routes = cfg.get_value("playground", "routes", {})
+	if routes is Dictionary:
+		for key in routes:
+			var route = routes[key]
+			if route is PackedVector2Array and route.size() in range(3, 26):
+				var valid := true
+				for j in route.size():
+					if (
+						not route[j].is_finite()
+						or (j > 0 and route[j].distance_to(route[j - 1]) < 14.95)
+					):
+						valid = false
+				if valid:
+					worlds[key] = route
+	var stats = cfg.get_value("playground", "records", {})
+	if stats is Dictionary:
+		records = stats
+	visible_ghost = bool(cfg.get_value("playground", "ghost", true))
+
+
+func store(cfg: ConfigFile):
+	cfg.set_value("playground", "credits", credits)
+	cfg.set_value("playground", "records", records)
+	cfg.set_value("playground", "routes", worlds)
+	cfg.set_value("playground", "ghost", visible_ghost)
+
+
+func is_race() -> bool:
+	return kind in [SPRINT, CLIMB, CUSTOM, DRAG]
+
+
+func timed() -> bool:
+	return kind not in [FREE, BUILD]
+
+
+func stop():
+	for gate in gates:
+		gate.free()
+	gates.clear()
+	if ghost:
+		ghost.free()
+	ghost = null
+	ghost_samples.clear()
+	run.clear()
+	kind = FREE
+	course.clear()
+	countdown = 0.
+	race = Session.new()
+
+
+# Times and ghost transforms are specific to a terrain revision. Keep the
+# earlier entries intact, including the unchanged Salt Flats record.
+static func record_key(mode: int) -> String:
+	# Only user-built routes can cross the reshaped open dunes.
+	if mode == CUSTOM:
+		return str(mode) + "-r4"
+	return str(mode) + ("-r3" if mode in [SPRINT, CLIMB] else "")
+
+
+func prepare(mode: int, pos: Vector2, yaw: float, world, count: int):
+	stop()
+	race_seed = world.world_seed
+	kind = mode
+	origin = pos
+	direction = yaw
+	width = 11.
+	message = ""
+	last_score = 0
+	limit = 0.
+	if kind == FREE:
+		return
+	if kind == SPRINT:
+		origin = Vector2.ZERO
+		direction = 0.
+		width = 14.
+		limit = 90.
+		for p in [
+			Vector2(0, 58), Vector2(0, 135), Vector2(-2, 210), Vector2(-5, 312), Vector2(-9, 425)
+		]:
+			course.append(p)
+	elif kind == DRAG:
+		origin = Parks.SITES[5]
+		direction = 0.
+		width = 16.
+		limit = 60.
+		for z in [201.168, 402.336, 603.504, 804.672]:
+			course.append(origin + Vector2(0, z))
+	elif kind == CLIMB:
+		origin = Parks.SITES[0]
+		direction = 0.
+		width = 16.
+		limit = 30.
+		for z in [34., 72., 108.]:
+			course.append(origin + Vector2(0., z))
+	elif kind == CUSTOM:
+		limit = 180.
+		var saved: PackedVector2Array = worlds[race_seed]
+		origin = saved[0]
+		course = saved.slice(1)
+		var along := course[0] - origin
+		direction = atan2(along.x, along.y)
+	elif kind == STYLE:
+		limit = 60.
+	elif kind == FOLLOW:
+		width = 14.
+		limit = 90.
+	elif kind == BUILD:
+		width = 11.
+	countdown = 3. if timed() else 0.
+	record_id = record_key(kind)
+	if kind == CUSTOM:
+		# Use the on-disk route identity, including its start.
+		var points := PackedInt32Array()
+		for point in worlds[race_seed]:
+			points.append(roundi(point.x * 10.))
+			points.append(roundi(point.y * 10.))
+		record_id += "_%d_%d" % [race_seed, hash(points)]
+	race.Prepare(kind, origin, world.height(origin.x, origin.y), width, limit, course, count, record_id, records)
+	for i in count:
+		run.append(race.Rider(i))
+	for i in course.size():
+		add_gate(i, world, i == course.size() - 1)
+
+
+func place(point: Vector2, world) -> String:
+	if course.size() >= 24:
+		return "24 gate limit   •   Pause to save"
+	var previous := course[course.size() - 1] if course.size() else origin
+	if point.distance_to(previous) < 15.:
+		return "Leave 50 ft between gates"
+	course.append(point)
+	add_gate(course.size() - 1, world, false)
+	return "Gate %02d placed" % course.size()
+
+
+func undo() -> String:
+	if course.is_empty():
+		return "Ride out and place the first gate"
+	course.resize(course.size() - 1)
+	if gates:
+		gates.pop_back().free()
+	return "Last gate removed"
+
+
+func save_course() -> bool:
+	if course.size() < 2:
+		return false
+	var route := PackedVector2Array([origin])
+	route.append_array(course)
+	worlds[race_seed] = route
+	return true
+
+
+func heading(k: int) -> Vector2:
+	var from := origin if k == 0 else course[k - 1]
+	return from.direction_to(course[k])
+
+
+func add_gate(k: int, world, finish: bool):
+	if DisplayServer.get_name() == "headless":
+		return
+	var group := Node3D.new()
+	add_child(group)
+	gates.append(group)
+	var forward := heading(k)
+	var across := forward.orthogonal()
+	for side in [-1., 1.]:
+		var spot: Vector2 = course[k] + across * width * side
+		var stake := Node3D.new()
+		group.add_child(stake)
+		stake.position = Vector3(spot.x, world.height(spot.x, spot.y) - .4, spot.y)
+		stake.rotation.y = atan2(forward.x, forward.y)
+		var paint := Color("fff0bf") if finish else Color("ff541b")
+		if kind == FOLLOW and not finish:
+			paint = Color("33ccff")
+		var metal := Color("212633")
+		part(stake, Vector3(0, 2.9, 0), Vector3(.095, 5.8, .095), metal)
+		part(stake, Vector3(0, 1.12, 0), Vector3(.19, 1.68, .19), paint)
+		# Tall double-sided fabric pylons leave the flight path open.
+		part(stake, Vector3(0, 4.42, 0), Vector3(.93, 3.4, .07), paint)
+		for j in 3:
+			for dx in [-1., 1.]:
+				var band := part(
+					stake, Vector3(dx * .197, 3.4 + j * .67, 0), Vector3(.54, .17, .08), metal
+				)
+				band.rotation.z = -dx * .68
+		part(stake, Vector3(0, 5.94, 0), Vector3(.96, .11, .08), metal)
+		if finish:
+			for a in 4:
+				for b in 4:
+					if (a + b) % 2:
+						part(
+							stake,
+							Vector3((a - 1.5) * .23, 5.98 + b * .23, 0),
+							Vector3(.231, .231, .09),
+							metal
+						)
+			part(stake, Vector3(0, 6.32, 0), Vector3(.92, .92, .07), paint)
+
+
+func part(parent: Node3D, p: Vector3, size: Vector3, color: Color) -> Node3D:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = .38
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_OBJECT_DITHER
+	mat.distance_fade_min_distance = 2.
+	mat.distance_fade_max_distance = 4.
+	mesh.material = mat
+	node.position = p
+	parent.add_child(node)
+	return node
+
+
+func crossed(k: int, a: Vector2, b: Vector2) -> bool:
+	return Session.Crossed(course[k], heading(k), width, a, b)
+
+
+func recover(i: int, where: Vector2):
+	if timed() and not ended:
+		run[i].Recover(where, is_race())
+
+
+func style(r: Run, m: Machine, dt: float):
+	r.Style(m.physics, dt)
+
+
+func tick(dt: float, riders: Array, world, profile: String) -> bool:
+	if not timed() or ended:
+		return false
+	var done: bool = race.Tick(dt, riders[0].physics, riders[1].physics if riders.size() == 2 else null, world.soil)
+	limit = race.Limit
+	if kind == FOLLOW and course.size() < race.GateCount:
+		course.append(race.LastGate)
+		add_gate(course.size() - 1, world, course.size() == FLAGS)
+	if profile and race.HasGhost:
+		race.SaveGhost(ghost_path(profile))
+	if done:
+		message = race.Message
+		last_score = race.Reward
+		credits += last_score
+	return done
+
+
+func ghost_path(profile: String) -> String:
+	var key := record_key(kind) + ("-" + str(race_seed) if kind == CUSTOM else "")
+	return profile.get_basename() + "-ghost-" + key + ".dat"
+
+
+func load_ghost(profile: String, world):
+	if not profile or not visible_ghost or not is_race() or run.size() != 1:
+		return
+	var path := ghost_path(profile)
+	if not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file or file.get_length() > 256000:
+		return
+	var data = file.get_var()
+	if (
+		not data is Array
+		or data.size() != 3
+		or data[0] != record_id
+		or not data[1] is int
+		or data[1] not in range(6)
+	):
+		return
+	if not data[2] is Array or data[2].size() < 2 or data[2].size() > int(LIMIT * TRACE_HZ) + 2:
+		return
+	for pose in data[2]:
+		if not pose is Transform3D or not pose.is_finite():
+			return
+	ghost_samples = data[2].duplicate()
+	if DisplayServer.get_name() == "headless":
+		return
+	var machine := Machine.new(world, data[1])
+	machine.spawn(origin, direction)
+	var rig := Rig.new()
+	ghost = rig
+	add_child(ghost)
+	rig.setup(machine, false)
+	rig.sync()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.albedo_color = Color(.15, .91, 1., .088)
+	for mesh in ghost.find_children("*", "MeshInstance3D", true, false):
+		# Replace the per-surface finish so teardown never exposes stale
+		# layer overrides while removing the transparent vehicle.
+		for k in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(k, glass)
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.visible = false
+
+
+func sync(position_now: Vector3):
+	if ghost:
+		var n := clock * TRACE_HZ
+		var k := floori(n)
+		ghost.visible = (
+			not ended
+			and k + 1 < ghost_samples.size()
+			and ghost_samples[k].origin.distance_squared_to(position_now) > 6.
+		)
+		if ghost.visible:
+			ghost.transform = ghost_samples[k].interpolate_with(ghost_samples[k + 1], n - k)

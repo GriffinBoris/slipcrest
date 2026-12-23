@@ -1,8 +1,8 @@
 extends SceneTree
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Controls = preload("res://src/controls.gd")
-const Events = preload("res://src/events.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Controls = preload("res://src/input/controls.gd")
+const Events = preload("res://src/gameplay/events.gd")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
@@ -400,7 +400,7 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 func crest(demand: float):
 	var s := Sand.new(275251)
 	var m := Machine.new(s)
-	m.spawn(preload("res://src/drops.gd").scout(s))
+	m.spawn(preload("res://src/gameplay/drops.gd").scout(s))
 	m.v = m.basis.z * 24.
 	for w in m.wheels:
 		w.speed = 24. / w.radius
@@ -414,7 +414,7 @@ func crest(demand: float):
 # rate. Check pending work instead of expecting a particular CPU speed.
 func paired_descent():
 	var s := Sand.new(275251)
-	var start: Vector2 = preload("res://src/drops.gd").scout(s)
+	var start: Vector2 = preload("res://src/gameplay/drops.gd").scout(s)
 	var rail := Machine.new(s, Machine.RAIL, [1, 0, 0, 0])
 	var twin := Machine.new(s, Machine.TWIN)
 	rail.spawn(start + Vector2(1.86, 0.))
@@ -425,8 +425,8 @@ func paired_descent():
 		twin.step(DT, 1., 0., 0., 0., 0., false)
 		rail.collide(twin)
 		s.settle(DT)
-		peak = maxi(peak, s.avalanches.size())
-	print("  Split descent peak pending ", peak, " final ", s.avalanches.size())
+		peak = maxi(peak, s.pending_slopes)
+	print("  Split descent peak pending ", peak, " final ", s.pending_slopes)
 	expect(minf(rail.total, twin.total) > 175., "both riders complete the descent")
 	expect(peak > 1280 and peak < 26000, "busy tracks share slope checks")
 	var net := s.tossed
@@ -436,6 +436,6 @@ func paired_descent():
 	expect(absf(net * Sand.PITCH * Sand.PITCH) < .00001, "grouped transfers conserve material")
 	for i in 1200:
 		s.settle(DT)
-		if s.in_flight.is_empty() and s.avalanches.is_empty():
+		if s.in_flight.is_empty() and s.pending_slopes == 0:
 			break
-	expect(s.in_flight.is_empty() and s.avalanches.is_empty(), "both trails settle to rest")
+	expect(s.in_flight.is_empty() and s.pending_slopes == 0, "both trails settle to rest")

@@ -1,5 +1,5 @@
 extends SceneTree
-const Link = preload("res://src/friend_link.gd")
+const Link = preload("res://src/network/friend_link.gd")
 var checks := 0
 var failures := 0
 

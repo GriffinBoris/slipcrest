@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/aeolian
 : "${GAME_RELAY:?set GAME_RELAY to the path to game_relay/server.py}"
+dotnet build Slipcrest.csproj --nologo
 run_case() (
     local name="$1" log="build/aeolian/$1.log" server="build/aeolian/$1-server.log"
     "${RELAY_PYTHON:-python3}" -B "$GAME_RELAY" --bind 127.0.0.1 --port 18765 >"$server" 2>&1 &

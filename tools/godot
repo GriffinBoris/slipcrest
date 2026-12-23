@@ -2,8 +2,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 if [[ -n "${GODOT:-}" ]]; then exec "$GODOT" "$@"; fi
-for engine in godot4 godot /Applications/{Godot,Godot_mono}.app/Contents/MacOS/Godot; do
-    if command -v "$engine" >/dev/null; then exec "$engine" "$@"; fi
+for engine in /Applications/Godot_mono.app/Contents/MacOS/Godot /Applications/Godot.app/Contents/MacOS/Godot godot-mono godot4-mono godot4 godot; do
+    if command -v "$engine" >/dev/null && [[ $("$engine" --version) == 4.7.*.mono.* ]]; then exec "$engine" "$@"; fi
 done
-echo "Set GODOT to the full path to a Godot 4.7 executable." >&2
+echo "Set GODOT to the full path to a Godot 4.7 .NET executable." >&2
 exit 1

@@ -1,7 +1,7 @@
 extends SceneTree
 
-const Sand = preload("res://src/sand.gd")
-const Machine = preload("res://src/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -27,7 +27,7 @@ func expect(ok: bool, label: String):
 func _initialize():
 	check_variation()
 	var s := Sand.new(644)
-	expect(Sand.relief.size() == 1024 * 1024 * 4, "one packed height, slope and shelter field")
+	expect(s.field.ReliefBytes == 1024 * 1024 * 4, "one packed height, slope and shelter field")
 	var twin := Sand.new(644)
 	var other := Sand.new(805)
 	var agreement := true

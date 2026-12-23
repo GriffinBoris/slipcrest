@@ -1,9 +1,9 @@
 extends SceneTree
 # Exercise actual imported geometry, not just the nominal suspension inputs.
 # Articulation is in the bike rest frame, with +Z towards the nose.
-const Machine = preload("res://src/machine.gd")
-const Rig = preload("res://src/rig.gd")
-const Sand = preload("res://src/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
 var checks := 0
 var failures := 0
 

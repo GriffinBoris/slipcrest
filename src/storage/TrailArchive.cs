@@ -1,0 +1,118 @@
+using Godot;
+using Slipcrest.Simulation.Terrain;
+using FileAccess = Godot.FileAccess;
+using GArray = Godot.Collections.Array;
+using static Godot.FileAccess.CompressionMode;
+
+namespace Slipcrest.Storage;
+
+/// <summary>Version-one .sct stream. Publish only after every chunk has reached disk.</summary>
+public partial class TrailArchive : RefCounted
+{
+    private const int HeaderLimit = 16 << 20;
+
+    private static void Write(FileAccess file, int raw, byte[] compressed)
+    {
+        file.Store32((uint)raw);
+        file.Store32((uint)compressed.Length);
+        file.Store32(unchecked((uint)GD.Hash(compressed)));
+        file.StoreBuffer(compressed);
+    }
+
+    public static void Block(FileAccess file, byte[] data) => Write(file, data.Length, GD.Compress(data, Zstd));
+
+    private static byte[]? Read(FileAccess file, uint raw, int maxRaw)
+    {
+        if (raw < 1 || raw > maxRaw || file.GetPosition() + 8 > file.GetLength()) return null;
+        uint length = file.Get32();
+        uint hash = file.Get32();
+        if (length < 1 || length > maxRaw + 4096 || file.GetPosition() + length > file.GetLength()) return null;
+        var bytes = file.GetBuffer(length);
+        return bytes.Length == length && unchecked((uint)GD.Hash(bytes)) == hash ? bytes : null;
+    }
+
+    private static bool Stage(string path, uint magic, uint seed, SandSimulation sand, GArray anchors)
+    {
+        // Preserve the eviction order. Cold layers are already Zstd blocks.
+        using var keys = new GArray();
+        foreach (var key in sand.Archived.Keys) keys.Add(key);
+        foreach (var key in sand.Tiles.Keys) keys.Add(key);
+        byte[] info = sand.Capture(anchors, keys);
+        if (info.Length > HeaderLimit) return false;
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        if (file == null) return false;
+        file.Store32(magic);
+        file.Store32(seed);
+        Block(file, info);
+        foreach (var item in keys)
+        {
+            Vector2I key = item.AsVector2I();
+            Write(file, sand.PatchBytes(key), sand.EncodedPatch(key));
+            if (file.GetError() != Error.Ok) return false;
+        }
+        file.Flush();
+        return file.GetError() == Error.Ok;
+    }
+
+    public static bool Save(string location, uint magic, uint seed, SandSimulation sand, GArray anchors, int keep)
+    {
+        string path = ProjectSettings.GlobalizePath(location);
+        string folder = path.GetBaseDir();
+        if (DirAccess.MakeDirRecursiveAbsolute(folder) != Error.Ok) return false;
+        string stage = path + ".tmp";
+        if (!Stage(stage, magic, seed, sand, anchors) || DirAccess.RenameAbsolute(stage, path) != Error.Ok)
+        {
+            if (FileAccess.FileExists(stage)) DirAccess.RemoveAbsolute(stage);
+            return false;
+        }
+        // Only the six-digit trail names in this profile are eligible for rotation.
+        var old = new List<(string Path, ulong Time)>();
+        foreach (string name in DirAccess.GetFilesAt(folder))
+        {
+            if (name.Length != 10 || !name.EndsWith(".sct", StringComparison.Ordinal) ||
+                name.AsSpan(0, 6).ContainsAnyExceptInRange('0', '9')) continue;
+            string item = folder.PathJoin(name);
+            if (item != path) old.Add((item, FileAccess.GetModifiedTime(item)));
+        }
+        old.Sort((a, b) => b.Time.CompareTo(a.Time));
+        for (int i = Math.Max(0, keep - 1); i < old.Count; i++) DirAccess.RemoveAbsolute(old[i].Path);
+        return true;
+    }
+
+    public static GArray? Restore(string path, uint magic, uint seed, SandSimulation sand)
+    {
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        if (file == null || file.GetLength() < 20 || file.Get32() != magic || file.Get32() != seed) return null;
+        uint size = file.Get32();
+        var header = Read(file, size, HeaderLimit);
+        if (header == null) return null;
+        var raw = GD.Decompress(header, (int)size, Zstd);
+        var saved = new SandSimulation.Checkpoint();
+        if (raw.Length != size || !saved.Parse(raw, sand.MaxTiles, sand.MaxResident)) return null;
+
+        var seen = new HashSet<Vector2I>();
+        int cold = Math.Max(0, saved.Keys.Count - sand.ResidentLimit);
+        foreach (var value in saved.Keys)
+        {
+            if (value.VariantType != Variant.Type.Vector2I || file.GetPosition() + 4 > file.GetLength()) return null;
+            var key = value.AsVector2I();
+            if (!seen.Add(key)) return null;
+            uint count = file.Get32();
+            if (count is not (SandSimulation.Legacy or SandSimulation.Block)) return null;
+            var block = Read(file, count, (int)count);
+            if (block == null) return null;
+            var layer = GD.Decompress(block, (int)count, Zstd);
+            if (layer.Length != count) return null;
+            if (saved.Archived.Count < cold)
+            {
+                saved.Bytes += block.Length;
+                if (saved.Bytes > sand.MaxColdBytes) return null;
+                saved.Archived.Add((key, block, count == SandSimulation.Legacy));
+            }
+            else saved.Patches.Add(SandSimulation.Decode(key, layer, false));
+        }
+        if (file.GetPosition() != file.GetLength()) return null;
+        sand.Install(saved);
+        return saved.Marks;
+    }
+}

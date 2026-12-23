@@ -1,7 +1,7 @@
 extends SceneTree
 const Game = preload("res://src/main.tscn")
-const Sand = preload("res://src/sand.gd")
-const Trails = preload("res://src/trails.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Trails = preload("res://src/storage/trails.gd")
 const DT := 1. / 120.
 const HOLD := [0., 0., 0., 0., 0., false]
 const GO := [1., 0., 0., 0., 0., false]
@@ -63,14 +63,14 @@ func run():
 	var packed: PackedByteArray = s.packing[key].get_data()
 	var cells: int = s.tiles.size()
 	var air: int = s.in_flight.size()
-	var pending: int = s.avalanches.size()
+	var pending: int = s.pending_slopes
 	var t: float = s.clock
 	expect(air > 0 and cells > 0, "airborne grit and cut terrain during dig")
 	g.free()
 	g = load_game()
 	s = g.sand
 	expect(s.tiles.size() == cells and s.clock == t, "dunes restored")
-	expect(s.in_flight.size() == air and s.avalanches.size() == pending, "active sand restored")
+	expect(s.in_flight.size() == air and s.pending_slopes == pending, "active sand restored")
 	expect(s.tiles.has(key) and s.tiles[key].get_data() == heights, "exact signed heights")
 	expect(s.packing.has(key) and s.packing[key].get_data() == packed, "exact tire compaction")
 	expect(g.saved_marks.size() == 1 and g.builds[0][1][4] == 2, "marker and pressure")
@@ -213,7 +213,7 @@ func long_ride(store):
 	expect(world.tiles.size() == 8 and world.archived.size() == 33, "bounded active sand")
 	expect(world.read_patch(key)[0].get_data() == first and world.archived.has(key),
 		"camera can view distant tracks without changing physics")
-	world.records[Vector2i(39, 0)].strip = 56
+	world.soil.RestoreWind([[Vector2i(39, 0), world.clock + 20., 56]], 0, 0)
 	var front := Sand.Slough.new()
 	front.direction = Vector2.DOWN
 	front.position = Vector2(5., 8.)
@@ -229,13 +229,15 @@ func long_ride(store):
 	expect(store.restore(next), "restore compressed route")
 	expect(next.slides.size() == 1 and next.slides[0].undercut and next.slides[0].age == .18,
 		"resume slide in progress")
-	expect(next.grains.randf() == world.grains.randf() and next.records[Vector2i(39, 0)].strip == 56,
+	expect(next.grains.randf() == world.grains.randf() and next.soil.WindState().back() == [Vector2i(39, 0), world.clock + 20., 56],
 		"resume grain sequence and wind progress")
 	expect(next.archived.has(key) and is_equal_approx(next.pixel(cell.x, cell.y), -.122),
 		"revisit cold rut through physics")
-	expect(next.tiles[key].get_data() == first and next.packing[key].get_data() == compact,
-		"exact cold depth and packing")
+	var cold := next.read_patch(key)
+	expect(next.archived.has(key) and cold[0].get_data() == first and cold[1].get_data() == compact,
+		"exact cold depth and packing without changing the wind order")
 	next.add(cell, -.04, .31, false)
+	expect(next.tiles.has(key) and not next.archived.has(key), "a fresh cut reactivates the archived tile")
 	expect(store.save(next, []), "second pass saved at same timestamp")
 	world.reseed(0)
 	expect(store.restore(world) and is_equal_approx(world.pixel(cell.x, cell.y), -.162),

@@ -1,10 +1,10 @@
 extends SceneTree
 const Game = preload("res://src/main.tscn")
-const Worm = preload("res://src/sandworm.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Pad = preload("res://src/feedback.gd")
-const Sound = preload("res://src/sound.gd")
+const Worm = preload("res://src/gameplay/Sandworm.cs")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Pad = preload("res://src/input/ControllerFeedback.cs")
+const Sound = preload("res://src/audio/sound.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -25,27 +25,27 @@ func encounter(sand, kind: int):
 	var m := Machine.new(sand,kind)
 	m.spawn(Vector2.ZERO)
 	var w := Worm.new()
-	w.rng.seed = kind + 7
-	w.reset(.2)
+	w.Rng.seed = kind + 7
+	w.Reset(.2)
 	var target := Vector3.ZERO
 	for i in 940:
-		w.tick(m,DT)
+		w.Tick(m.physics, sand.soil, DT)
 		if i == 570:
-			target = w.strike
-	expect(w.caught and m.disabled > 0. and m.crash_count == 1, "one landed attack, model %d" % kind)
+			target = w.Strike
+	expect(w.Caught and m.disabled > 0. and m.crash_count == 1, "one landed attack, model %d" % kind)
 	expect(m.v.y > 5. and m.spin.length() > 1., "physical knockback")
-	expect(w.strike == target and w.age > Worm.BITE,"strike stays committed")
+	expect(w.Strike == target and w.Age > Worm.BiteTime(),"strike stays committed")
 	m.recover()
 	expect(m.disabled == 0., "reset works after a breach")
-	w.reset(.1)
+	w.Reset(.1)
 	for i in 630:
-		w.tick(m,DT)
-	var locked := w.strike
+		w.Tick(m.physics, sand.soil, DT)
+	var locked: Vector3 = w.Strike
 	m.spawn(Vector2(20.,0.))
 	for i in 650:
-		w.tick(m,DT)
-	expect(w.strike == locked and m.disabled == 0. and not w.caught,"swerve escapes")
-	expect(w.age < Worm.TRACK and not w.snapshot(), "attack ends and cools down")
+		w.Tick(m.physics, sand.soil, DT)
+	expect(w.Strike == locked and m.disabled == 0. and not w.Caught,"swerve escapes")
+	expect(w.Age < Worm.TrackingTime() and not w.Snapshot(), "attack ends and cools down")
 
 
 func haptics(sand):
@@ -58,28 +58,28 @@ func haptics(sand):
 	var peak := Vector3.ZERO
 	for i in 120:
 		m.v.z = i * .015
-		peak = peak.max(pad.pulse(m,0.,DT,2))
+		peak = peak.max(pad.Pulse(m.physics,0.,DT,2))
 	expect(peak.is_zero_approx(),"no buzz during idle or crawling")
 	m.wheels.back().force = m.mass * 9.
 	m.wheels.back().slip = 22.
 	m.wheels.back().contact = true
 	m.throttle = 1.
 	for i in 60:
-		peak = peak.max(pad.pulse(m,0.,DT,2))
+		peak = peak.max(pad.Pulse(m.physics,0.,DT,2))
 	expect(peak.x > .06 and peak.y < .04,"stationary burnout is a light high-frequency effect")
 	var fast := Vector3.ZERO
 	m.v.z = 24.
 	for i in 60:
-		fast = fast.max(pad.pulse(m,0.,DT,2))
+		fast = fast.max(pad.Pulse(m.physics,0.,DT,2))
 	expect(fast.x > peak.x and fast.y > peak.y,"speed and roughness increase texture")
 	m.grounded = false
-	expect(pad.pulse(m,0.,.3,2).is_zero_approx(),"no airborne throttle rumble")
+	expect(pad.Pulse(m.physics,0.,.3,2).is_zero_approx(),"no airborne throttle rumble")
 	m.impact = .98
-	var hit := pad.pulse(m,0.,DT,2)
+	var hit: Vector3 = pad.Pulse(m.physics,0.,DT,2)
 	expect(hit.y > .5 and hit.z > .1,"heavy landing has distinct weight")
-	expect(pad.pulse(m,.98,DT,2).is_zero_approx(),"held impact cannot retrigger")
-	expect(pad.pulse(m,0.,DT,0).is_zero_approx(),"Off suppresses all vibration")
-	expect(pad.pulse(m,0.,DT,1).y < hit.y and pad.pulse(m,0.,DT,3).y > hit.y,"scale selection")
+	expect(pad.Pulse(m.physics,.98,DT,2).is_zero_approx(),"held impact cannot retrigger")
+	expect(pad.Pulse(m.physics,0.,DT,0).is_zero_approx(),"Off suppresses all vibration")
+	expect(pad.Pulse(m.physics,0.,DT,1).y < hit.y and pad.Pulse(m.physics,0.,DT,3).y > hit.y,"scale selection")
 
 
 func audio(sand):
@@ -147,24 +147,24 @@ func run():
 	g.launch()
 	expect(g.hunt.hunters.size() == 2,"one hunter per split camera")
 	var w: Worm = g.hunt.hunters[0]
-	expect(w.age > g.hunt.hunters[1].age,"staggered attacks")
-	w.age = -1.75
+	expect(w.Age > g.hunt.hunters[1].Age,"staggered attacks")
+	w.Age = -1.75
 	g.hunt.step(g,DT)
-	var data := w.encode()
-	var pose := Worm.decode(data,g.riders[0].p)
-	expect(pose.size() == 4 and pose[1].is_equal_approx(w.start),"observer sees matching path")
+	var data: PackedByteArray = w.Encode()
+	var pose: Array = Worm.Decode(data,g.riders[0].p)
+	expect(pose.size() == 4 and pose[1].is_equal_approx(w.Start),"observer sees matching path")
 	data.encode_float(12,NAN)
-	expect(Worm.decode(data,g.riders[0].p).is_empty(),"non-finite path rejected")
-	expect(Worm.decode(w.encode(),Vector3(2000.,0.,0.)).is_empty(),"unrelated distant path rejected")
+	expect(Worm.Decode(data,g.riders[0].p).is_empty(),"non-finite path rejected")
+	expect(Worm.Decode(w.Encode(),Vector3(2000.,0.,0.)).is_empty(),"unrelated distant path rejected")
 	g.pause_ride()
-	var before := w.age
+	var before: float = w.Age
 	g.hunt.step(g,DT)
-	expect(before == w.age,"paused encounter does not advance")
+	expect(before == w.Age,"paused encounter does not advance")
 	g.cursor = g.rows().find("Sandworms")
 	g.press(-2,"ok")
 	expect(not g.worms and g.hunt.hunters.is_empty(),"live disable cancels both attacks")
 	g.press(-2,"left")
-	expect(g.hunt.hunters.size() == 2 and g.hunt.hunters[0].age < Worm.TRACK,"fresh grace period on enable")
+	expect(g.hunt.hunters.size() == 2 and g.hunt.hunters[0].Age < Worm.TrackingTime(),"fresh grace period on enable")
 	g.cursor = g.rows().find("Vibration")
 	g.press(-2,"left")
 	expect(g.vibration == 1 and g.shake,"feedback independent of camera")

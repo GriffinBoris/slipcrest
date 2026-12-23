@@ -4,7 +4,7 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 
-Everyone needs the same build to share terrain. Slipcrest 0.30.0 changes how the game sends tire contacts and deep ruts. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
+Everyone needs the same build to share terrain. The 0.31.0 contact solver uses a different packet revision from 0.30.0. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
 ## Internet rooms
 
@@ -17,7 +17,9 @@ Choose **Multiplayer → Online free ride** in the garage. Each room has ten sea
 
 Codes are reusable and easy to guess. Anyone who knows the code can enter an unlisted room. Use **Private pair** below when you want to approve the other person. A room ends when its last rider disconnects. A rider can return with the same code while someone else stays. A relay restart ends all current rooms.
 
-Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. Distant tracks are sampled less often and the exact shape of settled sand can vary between machines. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
+Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. When many packets arrive together, the game keeps each rider’s cuts in order and serves nearby riders first. In groups of five or more, a busy client can deposit distant ejecta into the banks immediately. Local tires always use the full solver.
+
+During online free rides, the lowest connected rider ID sends occasional height and compaction samples near other riders. The receiver gradually adjusts existing tracks, skipping fresh wheel marks and the ground within about 13 feet of the player. Rejoining clears stale work. Small differences in settled sand can remain. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
 
 ### Online races and tag
 

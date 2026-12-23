@@ -8,8 +8,12 @@ version=$(sed -n 's/^application\/version="\(.*\)"$/\1/p' export_presets.cfg)
 [[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
 grep -Fx "config/version=\"$version\"" project.godot
 # Standalone builds import assets even when no tests have run.
-mkdir -p build/dist build/linux build/mac build/windows/Slipcrest
+mkdir -p build/dist
+stage=$(mktemp -d "$PWD/build/package.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+mkdir -p "$stage/linux" "$stage/mac" "$stage/windows/Slipcrest"
 touch build/.gdignore
+dotnet build Slipcrest.csproj --nologo
 tools/godot --headless --import >build/package-import.log 2>&1 || { tail -50 build/package-import.log; exit 1; }
 if grep 'ERROR:' build/package-import.log; then exit 1; fi
 files=()
@@ -18,25 +22,36 @@ package_data() {
     cp assets/fonts/*OFL.txt assets/GODOT-LICENSE.txt docs/CREDITS.md "$1/notices/"
     cp art/*.png assets/mark.svg "$1/art/"
     cp README.md COPPER-RUN.md "$1/"
+    # Preserve the notices for the runtime actually published by Godot.
+    local runtime version_dir
+    runtime=$(find "$1" -name Slipcrest.runtimeconfig.json -print -quit)
+    test -s "$runtime"
+    version_dir=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runtimeOptions"]["includedFrameworks"][0]["version"])' "$runtime")
+    local package="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.$2/$version_dir"
+    cp "$package/LICENSE.TXT" "$1/notices/dotnet-license.txt"
+    cp "$package/THIRD-PARTY-NOTICES.TXT" "$1/notices/dotnet-third-party.txt"
     mkdir -p "$1/docs"
     cp docs/*.md docs/friends.png "$1/docs/"
 }
 release_build() {
     local log="build/$1-export.log"
-    if ! tools/godot --headless --export-release "$1" >"$log" 2>&1 || grep -q 'ERROR:' "$log"; then
+    if ! tools/godot --headless --export-release "$1" "$stage/$2" >"$log" 2>&1 || grep -q 'ERROR:' "$log"; then
         tail -70 "$log"
         exit 1
     fi
 }
 if [[ "$target" != mac && "$target" != windows ]]; then
-    release_build Linux
-    cp tools/play.sh build/linux/
-    printf '%s\n' "$version" >build/linux/VERSION
-    mkdir -p build/linux/steam
-    cp tools/steam/{install,shortcut-id.py,launcher.py} build/linux/steam/
-    chmod +x build/linux/Slipcrest.x86_64 build/linux/play.sh
-    package_data build/linux
-    COPYFILE_DISABLE=1 tar --format=ustar -C build/linux -czf build/dist/Slipcrest-SteamOS-x86_64.tar.gz Slipcrest.x86_64 play.sh README.md COPPER-RUN.md notices art docs VERSION steam/install steam/shortcut-id.py steam/launcher.py
+    release_build Linux linux/Slipcrest.x86_64
+    dir="$stage/linux"
+    runtime=data_Slipcrest_linuxbsd_x86_64
+    test -s "$dir/$runtime/Slipcrest.dll" && test -s "$dir/$runtime/libhostfxr.so" || exit 1
+    cp tools/play.sh "$dir/"
+    printf '%s\n' "$version" >"$dir/VERSION"
+    mkdir -p "$dir/steam"
+    cp tools/steam/{install,shortcut-id.py,launcher.py} "$dir/steam/"
+    chmod +x "$dir/Slipcrest.x86_64" "$dir/play.sh"
+    package_data "$dir" linux-x64
+    COPYFILE_DISABLE=1 tar --format=ustar -C "$dir" -czf build/dist/Slipcrest-SteamOS-x86_64.tar.gz Slipcrest.x86_64 "$runtime" play.sh README.md COPPER-RUN.md notices art docs VERSION steam/install steam/shortcut-id.py steam/launcher.py
     archive=build/dist/Slipcrest-SteamOS-x86_64.tar.gz
     digest=$(shasum -a 256 "$archive" | cut -d' ' -f1)
     sed -e "s/@VERSION@/$version/g" -e "s/@DIGEST@/$digest/g" tools/steam/download >build/dist/install-steamos.sh
@@ -51,25 +66,23 @@ PYTHON
     files+=(Slipcrest-SteamOS-x86_64.tar.gz install-steamos.sh update.json)
 fi
 if [[ "$target" != linux && "$target" != windows ]]; then
-    release_build macOS
-    codesign --force --sign - --timestamp=none build/Slipcrest.app
-    package_data build/mac
-    ditto build/Slipcrest.app build/mac/Slipcrest.app
-    ditto -c -k --norsrc build/mac build/dist/Slipcrest-macOS.zip
+    release_build macOS mac/Slipcrest.app
+    codesign --force --sign - --timestamp=none "$stage/mac/Slipcrest.app"
+    codesign --verify --deep --strict "$stage/mac/Slipcrest.app"
+    package_data "$stage/mac" osx-arm64
+    ditto -c -k --norsrc "$stage/mac" build/dist/Slipcrest-macOS.zip
     files+=(Slipcrest-macOS.zip)
 fi
 if [[ "$target" == all || "$target" == windows ]]; then
-    release_build Windows
-    dir=build/windows/Slipcrest
+    release_build Windows windows/Slipcrest/Slipcrest.exe
+    dir="$stage/windows/Slipcrest"
     test -s "$dir/Slipcrest.exe" && test -s "$dir/Slipcrest.pck" || exit 1
-    package_data "$dir"
+    test -s "$dir/data_Slipcrest_windows_x86_64/Slipcrest.dll"
+    package_data "$dir" win-x64
     cp docs/WINDOWS.md "$dir/START-HERE.txt"
     archive=Slipcrest-Windows-x86_64.zip
-    # Always write a fresh archive. Do not merge with an old installation.
-    temp=$(mktemp -d "$PWD/build/windows.XXXXXXXX")
-    trap 'rmdir "$temp"' EXIT
-    (cd build/windows && COPYFILE_DISABLE=1 zip -q -4 -X -r "$temp/$archive" Slipcrest -x '*/.DS_Store' '*/._*')
-    mv "$temp/$archive" "build/dist/$archive"
+    (cd "$stage/windows" && COPYFILE_DISABLE=1 zip -q -4 -X -r "$stage/$archive" Slipcrest -x '*/.DS_Store' '*/._*')
+    mv "$stage/$archive" "build/dist/$archive"
     files+=("$archive")
 fi
 (cd build/dist && shasum -a 256 "${files[@]}" >SHA256SUMS)

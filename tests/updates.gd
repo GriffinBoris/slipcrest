@@ -1,9 +1,9 @@
 extends SceneTree
 
 const Game = preload("res://src/main.tscn")
-const Link = preload("res://src/friend_link.gd")
-const Relay = preload("res://src/relay_link.gd")
-const Update = preload("res://src/updates.gd")
+const Link = preload("res://src/network/friend_link.gd")
+const Relay = preload("res://src/network/relay_link.gd")
+const Update = preload("res://src/storage/updates.gd")
 var checks := 0
 var failures := 0
 var dir := ""

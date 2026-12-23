@@ -1,9 +1,9 @@
 extends SceneTree
 
-const Pose = preload("res://src/friend_pose.gd")
-const Machine = preload("res://src/machine.gd")
-const Sand = preload("res://src/sand.gd")
-const Spray = preload("res://src/spray.gd")
+const Pose = preload("res://src/network/friend_pose.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -89,7 +89,7 @@ func ride(local: Machine, remote: Machine):
 			if src.contact:
 				matched = matched and src.hit == dst.hit and src.roost == dst.roost
 				matched = matched and is_equal_approx(src.slip, dst.slip)
-		peak = maxf(peak, spray.loaded_wheels(remote))
+		peak = maxf(peak, spray.LoadedWheels(remote.physics, remote.sand.soil))
 	spray.free()
 	expect(ok and matched, label + "30 Hz chassis, steering, suspension and wheel state")
 	expect(remote.sand.shifted == 0. and remote.sand.touched == 0, label + "no duplicate tracks at 75 mph")
@@ -136,7 +136,7 @@ func hostile(local: Machine, remote: Machine):
 	expect(not Pose.apply(remote, zero, 1.), label + "degenerate orientation")
 	for value in [NAN, -1., 1.1]:
 		ok = not Pose.apply(remote, packet, value) and ok
-	var last := packet.size() - (6 + Pose.WHEEL.size()) * 4
+	var last := packet.size() - Pose.WHEEL_WORDS * 4
 	for change in [[8, Pose.LIMIT + 1.], [32, 1.8], [last, local.p.x + 6.],
 			[last + 24, local.travel + .02], [last + 36, -1.], [last + 68, 1.1]]:
 		var bad := packet.duplicate()

@@ -1,8 +1,8 @@
 extends SceneTree
-const Sand = preload("res://src/sand.gd")
-const Machine = preload("res://src/machine.gd")
-const Keys = preload("res://src/controls.gd")
-const Rig = preload("res://src/rig.gd")
+const Sand = preload("res://src/simulation/terrain/sand.gd")
+const Machine = preload("res://src/simulation/vehicles/machine.gd")
+const Keys = preload("res://src/input/controls.gd")
+const Rig = preload("res://src/rendering/vehicles/rig.gd")
 const Game = preload("res://src/main.tscn")
 const DT = 1. / 120.
 var checks := 0
@@ -23,7 +23,7 @@ func expect(ok: bool, description: String):
 func run():
 	var t = Time.get_ticks_msec()
 	var s = Sand.new()
-	expect(s.data.size() == Sand.N * Sand.N * 2, "whole height map loaded")
+	expect(s.field.HeightBytes == Sand.N * Sand.N * 2, "whole height map loaded")
 	test_surface(s)
 	test_ridge_parking(s)
 	for quad in [false, true]:
@@ -255,7 +255,7 @@ func test_earthworks(quad):
 		)
 	)
 	expect(peak > .10 and depth_after > .24, "bank and pit remain")
-	expect(s.in_flight.is_empty() and s.avalanches.is_empty(), "settles to rest")
+	expect(s.in_flight.is_empty() and s.pending_slopes == 0, "settles to rest")
 	expect(absf(balance) < .00001 and absf(s.tossed) < .00001, "excavation equals deposited volume")
 	for i in 360:
 		m.step(DT, 1., 0., 0., 0., 0., false)
@@ -311,22 +311,22 @@ func test_impact():
 func test_grains():
 	var m = Machine.new(Sand.new())
 	m.spawn(Vector2.ZERO)
-	var spray = preload("res://src/spray.gd").new()
+	var spray = preload("res://src/rendering/effects/WheelSpray.cs").new()
 	root.add_child(spray)
-	spray.sync(m, 1. / 30.)
-	expect(spray.active == 0, "no spray at rest")
+	spray.Sync(m.physics, m.sand.soil, m.sand.revision, 1. / 30., true)
+	expect(spray.Active == 0, "no spray at rest")
 	for i in 168:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		if i % 4 == 0:
-			spray.sync(m, 1. / 30.)
-	expect(spray.active > 0 and spray.active <= spray.MAX_GRIT, "bounded spray under power")
+			spray.Sync(m.physics, m.sand.soil, m.sand.revision, 1. / 30., true)
+	expect(spray.Active > 0 and spray.Active <= spray.MaxGrit, "bounded spray under power")
 	m.p.y += 14.
 	for i in 84:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		if i % 4 == 0:
-			spray.sync(m, 1. / 30.)
+			spray.Sync(m.physics, m.sand.soil, m.sand.revision, 1. / 30., true)
 	expect(
-		spray.active == 0 and spray.grit_mesh.visible_instance_count == 0, "spray falls away in air"
+		spray.Active == 0 and spray.GritMesh.visible_instance_count == 0, "spray falls away in air"
 	)
 	spray.free()
 
