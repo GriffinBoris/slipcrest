@@ -4,7 +4,7 @@ Choose **Single Player** to ride solo or **Multiplayer** for online and split-sc
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Ride solo, split the screen, or share a desert with up to nine friends. Pick one of fourteen drop zones, tune your vehicle and carve a line through the sand.
+Ride solo, split the screen, or share a desert with up to nine friends. Pick one of seventeen drop zones, tune your vehicle and carve a line through the sand.
 
 | Vehicle | Ride |
 |---|---|
@@ -15,13 +15,23 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
+## New in 0.33.0
+
+Start in **Single Player → Ride setup → Free ride**. From Launch Valley, move **Drop zone** right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. You can start at all three in split screen too.
+
+- Take the Sand Rail west along the beach. Stay just above the foam where the cliffs pinch in, or dip a wheel in the surf. Look back from **Pause → Replay / Photo** to see your wakes.
+- Aim the UTV straight across the creek at Alder Flats. Turn around and try the crossing in your first set of ruts. Watch for trunks when you leave the open gap.
+- Ride north from Whaleback for the ocean. For a change of surface, start at Launch Valley and follow the orange posts into Sundial Canyon. Use **Pause → Desert map → Trails** to find 13 timed routes, each rideable in either direction.
+
+**Online free ride** supports up to ten riders. Update everyone to the same build. Selecting a coastal drop starts the group at **Razorback**. Ride north together, or use **Pause → Teleport to rider** once a friend is there. Heron Wash and Heron Fork remain local. See [Ride together](docs/FRIENDS.md) for room, camp and LAN instructions.
+
 ## New in 0.32.1
 
 Choose **Single Player → Heron Fork** or **Multiplayer → Split screen → Heron Fork** for a short race with two ways across. Pass between blue wave flags for the ford or orange ridge flags for the bank. Cross the next two gates of that color and aim for the checkered flags. Each rider can choose a different route. Compare your split at the exit, then retry against your best ghost.
 
 Choose **Single Player → Ride setup → Free ride** and set **Drop zone** to **Heron Wash**. Try the two flooded channels, launch off the bar, or stay dry around the outside. Split screen uses the same setup. Each wheel leaves a wake. Watch the ripples spread away from a turn in **Replay / Photo**, then cross the same channel again to feel your ruts.
 
-**Heron Wash and Heron Fork are local in this release.** If you host a network ride with the wash selected, everyone starts in Launch Valley. Leaving restores the wash selection and your local tracks. Update every rider to 0.32.1 before starting a shared ride.
+**Heron Wash and Heron Fork are local in this release.** If you host a network ride with the wash selected, everyone starts in Launch Valley. Leaving restores the wash selection and your local tracks. Update every rider to the same current version before starting a shared ride.
 
 The new C# runtime shares more work across the two views. Both players keep full tire contact, suspension and terrain simulation. See the [playground tests and roadmap](docs/PLAYGROUND.md) for measured results and current limits.
 
@@ -107,7 +117,7 @@ Each vehicle has its own engine sounds from idle through full throttle. Listen f
 
 Choose **Free ride → Launch Valley**. When you see the windmill, bear right toward the sandstone arch. Watch the oryx raise their heads, listen for a flock taking off and drive between the pillars. A place name appears beneath the drop zone as you approach. Try **Pause → Replay / Photo** to follow the birds from another angle.
 
-- Explore all fourteen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
+- Explore all seventeen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
 - **Ride setup → Dune seed** changes the landscape. Return to the same seed to find the same named places. Ride with the same game version online so the whole room gets matching landmarks. Each machine animates animals locally in response to nearby riders.
 - Arch pillars and big rock spires can deflect a vehicle. Wildlife, small rocks, vegetation and camp props are passable. The new scenery is exclusive to Free ride. Timed courses, Freestyle and rescue keep their existing routes.
 
@@ -340,7 +350,7 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
-Slipcrest 0.32.1 runs the game in C# and keeps three GDScript files for drawing the HUD.
+Slipcrest 0.33.0 runs the game in C# and keeps three GDScript files for drawing the HUD.
 
 Start with the [source map and architecture](docs/ARCHITECTURE.md). Development requires **Godot 4.7 stable .NET**, **.NET SDK 10** and Python 3. The checkout includes prepared meshes, textures, audio and height data. Set `GODOT` to the editor executable if it lives outside the usual search paths.
 
