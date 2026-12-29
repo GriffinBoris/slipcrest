@@ -154,8 +154,9 @@ public partial class SandSimulation
         }
     }
 
-    internal Patch Acquire(Vector2I key)
+    internal Patch Acquire(Vector2I key, out bool fresh)
     {
+        fresh = false;
         if (_resident.TryGetValue(key, out var patch)) return patch;
         if (_cold.ContainsKey(key))
         {
@@ -165,6 +166,7 @@ public partial class SandSimulation
         }
         else
         {
+            fresh = true;
             patch = new(key, Image.CreateEmpty(Side, Side, false, Image.Format.Rf),
                 Image.CreateEmpty(Side, Side, false, Image.Format.R8), Image.CreateEmpty(Side, Side, false, Image.Format.Rgh));
         }
@@ -184,6 +186,6 @@ public partial class SandSimulation
     {
         _grid.Invalidate(key);
         Commit(key, edges, 1);
-        return Acquire(key).Height;
+        return Acquire(key, out _).Height;
     }
 }

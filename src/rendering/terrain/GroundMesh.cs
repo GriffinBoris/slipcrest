@@ -235,10 +235,11 @@ public partial class GroundMesh : MeshInstance3D
             Vector3 axis = rig.GlobalBasis.Z;
             anchors[i] = new Vector4(p.X, p.Y, p.Z, (float)m.body_radius);
             anchors[i + 1] = new Vector4(axis.X, axis.Z, (float)(m.wheelbase * .71), (float)m.com);
-            for (int k = 0; k < m.wheels.Count; k++)
+            var wheels = m.physics.Wheels;
+            for (int k = 0; k < wheels.Length; k++)
             {
-                Vector3 hub = rig.tires[k].AsGodotArray()[0].As<Node3D>().GlobalPosition;
-                anchors[i + 2 + k] = new Vector4(hub.X, hub.Y, hub.Z, (float)m.wheels[k].As<Tire>().radius);
+                Vector3 hub = rig.gear.HubPosition(k);
+                anchors[i + 2 + k] = new Vector4(hub.X, hub.Y, hub.Z, (float)wheels[k].radius);
             }
             count += 1;
         }

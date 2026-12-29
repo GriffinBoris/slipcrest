@@ -267,7 +267,7 @@ public partial class LivingDesert : Node3D
         put(envelope, new Transform3D(rotation, new Vector3(p.X, (float)h, p.Y)));
     }
 
-    public void whirl(SprayFrame dust, DesertSite site, Sand terrain, GArray eyes)
+    private void whirl(SprayBuffer dust, DesertSite site, Sand terrain, GArray eyes)
     {
         double t = terrain.clock;
         double phase = site.seed_id % 405 * .148;

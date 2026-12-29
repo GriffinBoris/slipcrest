@@ -65,7 +65,10 @@ public partial class Workshop : RefCounted
     public long test_id = 0;
     public bool lab = false;
     public bool log_open = false;
-    public GArray book = new GArray { new GDict(), new GDict() };
+    private static readonly Variant DistanceKey = "distance", AirKey = "air", SpeedKey = "mph",
+        DriftKey = "drift", SlidingKey = "drifting";
+    private readonly GDict[] _journals = [new(), new()];
+    public GArray book => new() { _journals[0], _journals[1] };
     public double visit_delay = 0.0;
 
     public string _id(int i, int model)
@@ -181,7 +184,7 @@ public partial class Workshop : RefCounted
             }
             else if (index == 7)
             {
-                int found = book[i].AsGodotDictionary()["places"].AsGodotArray().Count;
+                int found = _journals[i]["places"].AsGodotArray().Count;
                 GArray unlocked = new GArray { 0, 1 };
                 if (found >= 3)
                 {
@@ -218,7 +221,7 @@ public partial class Workshop : RefCounted
         {
             string section = string.Format(CultureInfo.InvariantCulture, "journal{0}", i);
             Variant places = config.GetValue(section, "landmarks", Array.Empty<int>());
-            book[i] = new GDict
+            _journals[i] = new GDict
             {
                 ["places"] = places.VariantType == Variant.Type.PackedInt32Array ? ToValues(places.AsInt32Array()) : new GArray(),
                 ["distance"] = Math.Max(0.0, config.GetValue(section, "distance", 0.0).AsDouble()),
@@ -238,9 +241,9 @@ public partial class Workshop : RefCounted
             string section = string.Format(CultureInfo.InvariantCulture, "journal{0}", i);
             foreach (string key in new string[] { "distance", "air", "mph", "drift", "rounds" })
             {
-                config.SetValue(section, key, book[i].AsGodotDictionary()[key]);
+                config.SetValue(section, key, _journals[i][key]);
             }
-            config.SetValue(section, "landmarks", book[i].AsGodotDictionary()["places"].AsGodotArray().Select(v => v.AsInt32()).ToArray());
+            config.SetValue(section, "landmarks", _journals[i]["places"].AsGodotArray().Select(v => v.AsInt32()).ToArray());
         }
     }
 
@@ -250,12 +253,12 @@ public partial class Workshop : RefCounted
         for (int i = 0; i < g.active; i++)
         {
             Machine m = g.riders[i].As<Machine>();
-            GDict row = book[i].AsGodotDictionary();
-            row["distance"] = row["distance"].AsDouble() + dt * m.v.Length();
-            row["air"] = Math.Max(row["air"].AsDouble(), m.best_air);
-            row["mph"] = Math.Max(row["mph"].AsDouble(), m.speed() * .621371192);
-            row["drifting"] = m.drift_angle() > .18 && m.grounded && m.disabled <= 0.0 ? row["drifting"].AsDouble() + dt : 0.0;
-            row["drift"] = Math.Max(row["drift"].AsDouble(), row["drifting"].AsDouble());
+            GDict row = _journals[i];
+            row[DistanceKey] = row[DistanceKey].AsDouble() + dt * m.v.Length();
+            row[AirKey] = Math.Max(row[AirKey].AsDouble(), m.best_air);
+            row[SpeedKey] = Math.Max(row[SpeedKey].AsDouble(), m.speed() * .621371192);
+            row[SlidingKey] = m.drift_angle() > .18 && m.grounded && m.disabled <= 0.0 ? row[SlidingKey].AsDouble() + dt : 0.0;
+            row[DriftKey] = Math.Max(row[DriftKey].AsDouble(), row[SlidingKey].AsDouble());
             if (visit_delay > 0.0 || g.@event.kind != 0 || m.disabled > 0.0 || !m.grounded)
             {
                 continue;
@@ -294,7 +297,7 @@ public partial class Workshop : RefCounted
         ui.Call("box", at.X, at.Y, 6.0, 388.0, ui.Get("ORANGE").AsColor());
         if (log_open)
         {
-            GDict row = book[g.mechanic].AsGodotDictionary();
+            GDict row = _journals[g.mechanic];
             ui.Call("txt", pos, string.Format(CultureInfo.InvariantCulture, "RIDER  {0:D2}     /     CAREER", g.mechanic + 1), 34, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
             GArray labels = new GArray { "MILES", "TOP SPEED", "BEST AIR", "LONGEST DRIFT", "LANDMARKS", "ROOM FINISHES" };
             GArray values = new GArray
@@ -323,7 +326,7 @@ public partial class Workshop : RefCounted
             {
                 Vector2 p = pos + new Vector2(0.0f, 51 + 41 * k);
                 int landmarks = k == 2 ? 3 : k == 3 ? 10 : 0;
-                bool unlocked = book[g.mechanic].AsGodotDictionary()["places"].AsGodotArray().Count >= landmarks;
+                bool unlocked = _journals[g.mechanic]["places"].AsGodotArray().Count >= landmarks;
                 string requirement = $"{landmarks} LANDMARKS";
                 if (k == 4)
                 {

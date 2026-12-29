@@ -7,7 +7,7 @@ namespace Slipcrest.Audio;
 
 /// <summary>
 /// The same mono recordings feed all listeners. Only the independent splice
-/// cursors, overlap weights and random sequence belong to an individual voice.
+/// cursors and random sequence belong to an individual voice.
 /// </summary>
 public partial class EngineVoice : RefCounted
 {
@@ -15,7 +15,8 @@ public partial class EngineVoice : RefCounted
     private readonly RandomNumberGenerator _random = new();
     private float[] _source = [];
     private Vector2[] _weights = [];
-    private Vector2[] _block = [];
+    private static readonly Dictionary<int, Vector2[]> Fades = [];
+    [ThreadStatic] private static Vector2[]? _block;
     private int _maximum;
     public int Period { get; private set; }
     public int Overlap => _weights.Length;
@@ -66,20 +67,27 @@ public partial class EngineVoice : RefCounted
         _random.Seed = (ulong)seed;
         Period = Max(cycle, 1);
         _maximum = (int)Floor(wav.MixRate * .32 / Period) * Period;
-        _block = new Vector2[_maximum];
-        _weights = new Vector2[cycle > 0 ? cycle * 2 : 1232];
-        for (int i = 0; i < Overlap; ++i)
+        _weights = Weights(cycle);
+    }
+
+    private static Vector2[] Weights(int cycle)
+    {
+        if (Fades.TryGetValue(cycle, out var known)) return known;
+        var weights = new Vector2[cycle > 0 ? cycle * 2 : 1232];
+        for (int i = 0; i < weights.Length; ++i)
         {
-            double f = Smooth(0, Overlap - 1, i);
+            double f = Smooth(0, weights.Length - 1, i);
             var pair = new Vector2((float)(1 - f), (float)f);
-            _weights[i] = cycle > 0 ? pair.Lerp(pair.Normalized(), .72f) : pair.Normalized();
+            weights[i] = cycle > 0 ? pair.Lerp(pair.Normalized(), .72f) : pair.Normalized();
         }
+        return Fades[cycle] = weights;
     }
 
     // Each block contains a whole number of firings. Blend only the overlap
     // to avoid repeating a short loop at constant RPM.
     // The generated audio stream copies these samples during PushBuffer.
-    // A voice can reuse the same storage on every refill, including short blocks.
+    // Results remain valid until the next refill on this thread. PushBuffer
+    // copies them before another voice starts, so only one block is needed.
     internal ReadOnlySpan<Vector2> NextBlock()
     {
         int count = _random.RandiRange((_maximum / Period + 1) / 2, _maximum / Period) * Period;
@@ -87,6 +95,7 @@ public partial class EngineVoice : RefCounted
         int start = _random.RandiRange(0, stop) * Period;
         if (Last >= 0 && Abs(Last - start) < _maximum)
             start = (start + stop / 2 * Period) % ((stop + 1) * Period);
+        if (_block == null || _block.Length < _maximum) _block = new Vector2[_maximum];
         var block = _block.AsSpan(0, count);
         for (int i = 0; i < count; ++i)
         {

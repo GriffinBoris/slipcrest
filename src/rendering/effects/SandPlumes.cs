@@ -21,7 +21,8 @@ public partial class SandPlumes : Node3D
     public MultiMesh core = new MultiMesh();
     public MultiMesh dust = new MultiMesh();
     public MultiMesh grit = new MultiMesh();
-    public GArray pulses = new GArray();
+    private readonly SandPulse[] _pulses = new SandPulse[CAP];
+    public int PulseCount { get; private set; }
     public GDict observed = new GDict();
     public int revision = -1;
     public double stamp = -1.0;
@@ -66,7 +67,7 @@ public partial class SandPlumes : Node3D
 
     public void clear()
     {
-        pulses.Clear();
+        PulseCount = 0;
         observed.Clear();
         stamp = -1.0;
         core_frame.Clear();
@@ -130,11 +131,11 @@ public partial class SandPlumes : Node3D
                 pulse.energy = Math.Sqrt(fan.transport) * (1.0 - Mathf.SmoothStep(100.0, RANGE_SQ, dist));
                 pulse.energy *= 1.0 - .42 * Math.Abs(t);
                 pulse.turn = ((long)GD.Hash(new Vector3(q.X, (float)fan.age, q.Y)) & 65535) / 65535.0;
-                if (pulses.Count == CAP)
+                if (PulseCount == CAP)
                 {
-                    PopAt(pulses, 0).As<SandPulse>();
+                    Array.Copy(_pulses, 1, _pulses, 0, --PulseCount);
                 }
-                pulses.Add(pulse);
+                _pulses[PulseCount++] = pulse;
             }
         }
     }
@@ -168,22 +169,22 @@ public partial class SandPlumes : Node3D
         {
             _release(sand, riders);
         }
-        if (pulses.Count == 0)
+        if (PulseCount == 0)
         {
             grit_frame.draw(grit);
             return;
         }
         int count = 0;
         dust_frame.Clear();
-        foreach (Variant pulseValue in pulses)
+        for (int index = 0; index < PulseCount; index++)
         {
-            SandPulse pulse = pulseValue.As<SandPulse>();
+            var pulse = _pulses[index];
             double age = stamp - pulse.birth;
             if (age >= .52)
             {
                 continue;
             }
-            pulses[count] = pulse;
+            _pulses[count] = pulse;
             double f = age / .52;
             Vector3 point = pulse.origin + (float)age * (pulse.forward * .64f + pulse.gust);
             point.Y += (float)(.091 * f);
@@ -219,7 +220,7 @@ public partial class SandPlumes : Node3D
                 grit_frame.add(p, size_v, sand_tint.Lerp(new Color(0x774022ff), (float)(.64 * pulse.damp)));
             }
         }
-        pulses.Resize(count);
+        PulseCount = count;
         dust_frame.draw(dust);
         grit_frame.draw(grit);
     }

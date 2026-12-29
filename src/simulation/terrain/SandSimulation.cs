@@ -14,20 +14,23 @@ public partial class SandSimulation : RefCounted
 #endif
     private readonly Queue<Vector2I> _slopes = new();
     private readonly HashSet<Vector2I> _active = new();
-    private readonly Dictionary<Vector2I, double> _bed = new();
-    private readonly Queue<Vector2I> _bedOrder = new();
-    private readonly Dictionary<Vector2I, Vector2> _profiles = new();
-    private readonly Queue<Vector2I> _profileOrder = new();
+    private readonly GroundCache<double> _bed;
+    private readonly GroundCache<Vector2> _profiles;
     private ulong _owner;
     private int _lastRow = int.MinValue;
     private long _rowHash;
-    private int _capacity;
     public bool Flooded => _survey.Flooded;
     public bool Grouped { get; set; }
     public bool Busy { get; set; }
     public int Pending => _slopes.Count;
     public int Samples => _bed.Count;
     public Godot.Collections.Array<Vector2I> Snapshot() => new(_slopes);
+
+    public SandSimulation()
+    {
+        _bed = new(1024, 33, BedAt);
+        _profiles = new(512, 23, LayerAt);
+    }
 
     public void Reset(ulong owner)
     {
@@ -42,36 +45,19 @@ public partial class SandSimulation : RefCounted
 
     public void ClearBed()
     {
-        _capacity = 65536;
         _bed.Clear();
-        _bedOrder.Clear();
         _profiles.Clear();
-        _profileOrder.Clear();
     }
 
     public void Invalidate(Vector2I key) => _grid.Invalidate(key);
 
     // Grading and material are immutable for the lifetime of a survey.
-    public double Rock(Vector2I cell)
-    {
-        if (_bed.TryGetValue(cell, out double height)) return height;
-        if (_bed.Count == _capacity) _bed.Remove(_bedOrder.Dequeue());
-        _bedOrder.Enqueue(cell);
-        height = BedAt(cell);
-        _bed.Add(cell, height);
-        return height;
-    }
+    public double Rock(Vector2I cell) => _bed.Get(cell);
 
     public double Bond(Vector2I cell, double cut)
     {
         if (cut >= -.019) return 0;
-        if (!_profiles.TryGetValue(cell, out var layer))
-        {
-            if (_profiles.Count == 32768) _profiles.Remove(_profileOrder.Dequeue());
-            _profileOrder.Enqueue(cell);
-            layer = LayerAt(cell);
-            _profiles.Add(cell, layer);
-        }
+        var layer = _profiles.Get(cell);
         double firm = Smooth(.5 * layer.X, 1.53 * layer.X, -cut);
         if (firm == 0) return 0;
         double cover = Smooth(.012, .079, cut + _grid.FloorDepth(cell));
@@ -134,7 +120,6 @@ public partial class SandSimulation : RefCounted
         Grouped = pending > (Grouped ? 480 : 1280);
         Busy = pending > (Busy ? 3000 : 10600);
         if (pending == 0) return;
-        if (pending > 12000) _capacity = 262144;
         budget += Min(61, pending / 14) + Min(58, Max(0, pending - 18500) / 180);
         double wake = .0016 + .0074 * Smooth(1000, 6500, pending);
         double transfer = dt * (1.1 + 3.6 * Smooth(1600, 7500, pending));

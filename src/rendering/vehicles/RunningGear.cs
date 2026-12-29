@@ -47,6 +47,8 @@ public partial class RunningGear : RefCounted
         _drive = null;
     }
 
+    internal Vector3 HubPosition(int index) => _wheels[index].Hub.GlobalPosition;
+
     public void BindWheel(int i, Node3D hub, Basis rest, Node3D piston, Node3D caliper, Array rubber, Array arms)
     {
         _wheels[i] = new(hub, hub.GetParentNode3D(), rest, piston, caliper, Nodes<GeometryInstance3D>(rubber), Nodes<Node3D>(arms));

@@ -177,17 +177,17 @@ func dust():
 		s.settle(DT)
 		if tick % 4 == 3:
 			view.sync(s, watchers, 4. * DT)
-	var active = view.pulses.size()
+	var active = view.PulseCount
 	expect(active > 0 and active <= spec.SandPlumesCap, "dust comes from the active front")
 	var quantity := volume(s)
 	view.sync(s, watchers, DT)
-	expect(view.pulses.size() == active, "repeated view does not emit twice")
+	expect(view.PulseCount == active, "repeated view does not emit twice")
 	expect(quantity == volume(s), "visual grains never duplicate deposited volume")
 	view.clear()
-	expect(view.pulses.is_empty() and view.grit.visible_instance_count == 0, "clear old effects")
+	expect(view.PulseCount == 0 and view.grit.visible_instance_count == 0, "clear old effects")
 	for tick in 120:
 		s.settle(DT)
 		observer.p = Vector3(0., 0., 80.)
 		view.sync(s, watchers, DT)
-	expect(view.pulses.is_empty(), "distant slope does not emit")
+	expect(view.PulseCount == 0, "distant slope does not emit")
 	view.free()

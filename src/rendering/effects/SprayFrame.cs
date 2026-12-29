@@ -5,9 +5,24 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Rendering.Effects;
 
+// Expose live grain samples to script probes without binding every bank
+// in the replay ring to a separate Godot object.
+public partial class SprayFrame : RefCounted
+{
+    internal readonly SprayBuffer Buffer = new();
+    public int Count => Buffer.Count;
+    public Vector3 Center(int index) => Buffer.Center(index);
+    public void Clear() => Buffer.Clear();
+    public void add(Vector3 point, Vector3 size, Color data) => Buffer.add(point, size, data);
+    public void draw(MultiMesh mesh) => Buffer.draw(mesh);
+    public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit,
+        int capacity, int gritLimit, bool flooded, double skyOffset = 0) =>
+        Buffer.Project(grains, clock, air, grit.Buffer, capacity, gritLimit, flooded, skyOffset);
+}
+
 // Live lists are reused each draw. A replay slot owns a separate copy of
 // the active samples, independent of later emission and GPU transforms.
-public partial class SprayFrame : RefCounted
+internal sealed class SprayBuffer
 {
     private readonly record struct Sample(Vector3 Center, Vector3 Size, Color Data, Vector3 Heading);
     private readonly List<Sample> _samples = new();
@@ -16,7 +31,7 @@ public partial class SprayFrame : RefCounted
 
     public void Clear() => _samples.Clear();
 
-    internal void CopyFrom(SprayFrame source)
+    internal void CopyFrom(SprayBuffer source)
     {
         _samples.Clear();
         _samples.AddRange(source._samples);
@@ -48,7 +63,7 @@ public partial class SprayFrame : RefCounted
 
     // Predict from the staggered 30 Hz integrator without advancing the
     // physical packets. Optical depth scales with volume per projected area.
-    public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit, int capacity, int gritLimit, bool flooded, double skyOffset = 0)
+    public void Project(GrainWorld grains, double clock, Vector3 air, SprayBuffer grit, int capacity, int gritLimit, bool flooded, double skyOffset = 0)
     {
         const double pitch = SoilGrid.Pitch;
         for (int i = 0; i < grains.Count && Count < capacity; ++i)

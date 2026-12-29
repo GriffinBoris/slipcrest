@@ -45,7 +45,9 @@ public partial class ReplayHistory : RefCounted
 
     public void Reset()
     {
-        Array.Clear(_frames);
+        // Release all scene bindings and references to hunt events. Retain
+        // only the ring's own transform, life and particle buffers.
+        Cut();
         _nodes = [];
         _roots = [];
         _live = null;
@@ -98,7 +100,8 @@ public partial class ReplayHistory : RefCounted
         frame.Hunt = hunt;
         frame.HasLife = life != null;
         if (life != null) (frame.Life ??= new()).CopyFrom(life.Live);
-        frame.Pose ??= new Transform3D[_nodes.Length];
+        if (frame.Pose == null || frame.Pose.Length < _nodes.Length)
+            frame.Pose = new Transform3D[_nodes.Length];
         for (int i = 0; i < _nodes.Length; i++)
         {
             var node = _nodes[i];

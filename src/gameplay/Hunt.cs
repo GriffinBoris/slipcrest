@@ -128,8 +128,13 @@ public partial class Hunt : RefCounted
         }
     }
 
+    private readonly GArray _quiet = new();
+
+    public Hunt() => _quiet.MakeReadOnly();
+
     public GArray snapshot()
     {
+        if (hunters.Count == 0) return _quiet;
         GArray poses = new GArray();
         foreach (Variant wValue in hunters)
         {

@@ -117,6 +117,13 @@ public partial class EngineSound : Node
     public static readonly GArray HIGH_RATE = new GArray { 54.0, 45.0, 39.0, 57.0, 45.0, 37.0 };
     public static readonly GArray PIPE_RATE = new GArray { 48.0, 44.0, 40.0, 48.0, 45.0, 40.0 };
 
+    private static ReadOnlySpan<double> ModelPitch => [1.0, .749, .60, 1.27, .93, .61];
+    private static ReadOnlySpan<double> MotorPitch => [1.0, .87, 1.115, .82, 1.068];
+    private static ReadOnlySpan<double> ExhaustGain => [1.0, 1.23, 1.18];
+    private static ReadOnlySpan<double> PopGain => [.17, .28, .21];
+    private readonly List<MotorVoice> _loops = new(7);
+    private readonly List<AudioStreamPlayer> _channels = new(8);
+
     public void setup(int kind, int side)
     {
         quad = kind != 0;
@@ -131,6 +138,7 @@ public partial class EngineSound : Node
             player.VolumeDb = -80.0f;
             player.Bus = side >= 0 ? new GArray { "Main left", "Main right" }[side].AsString() : "Master";
             players.Add(player);
+            _channels.Add(player);
             if (i == LAND)
             {
                 player.Stream = sources[i].As<AudioStreamWav>();
@@ -139,6 +147,7 @@ public partial class EngineSound : Node
             {
                 MotorVoice voice = new MotorVoice(sources[i].As<AudioStreamWav>(), periods[i].AsInt32(), (int)rng.Randi(), i == 6 ? exhaust : 0);
                 voices.Add(voice);
+                _loops.Add(voice);
                 voice.connect_player(player, sources[i].As<AudioStreamWav>().MixRate);
             }
         }
@@ -245,7 +254,7 @@ public partial class EngineSound : Node
 
     public void gain(int i, double level, double hz, double dt)
     {
-        AudioStreamPlayer a = players[i].As<AudioStreamPlayer>();
+        var a = _channels[i];
         a.VolumeLinear = (float)Mathf.Lerp(a.VolumeLinear, level * volume, 1.0 - Math.Exp(-dt * 19.0));
         a.PitchScale = (float)Mathf.Lerp(a.PitchScale, hz * doppler, 1.0 - Math.Exp(-dt * 18.0));
     }
@@ -339,7 +348,7 @@ public partial class EngineSound : Node
                     }
                     else
                     {
-                        play_cue(POP, new GArray { .17, .28, .21 }[exhaust].AsDouble(), rate);
+                        play_cue(POP, PopGain[exhaust], rate);
                     }
                 }
                 throttle_latch = false;
@@ -380,7 +389,7 @@ public partial class EngineSound : Node
             pressure = .79 * power + .13 + .30 * m.boost;
         }
         double outlet = Mathf.Lerp(.27, 1.0, running) * (1.0 - .19 * Mathf.SmoothStep(0.0, .095, takeup));
-        double pipe = PIPE_GAIN[k].AsDouble() * new GArray { 1.0, 1.23, 1.18 }[exhaust].AsDouble();
+        double pipe = PIPE_GAIN[k].AsDouble() * ExhaustGain[exhaust];
         gain(6, pipe * pressure * outlet, Math.Clamp(firing / PIPE_RATE[k].AsDouble(), .45, 2.25), dt);
     }
 
@@ -391,11 +400,7 @@ public partial class EngineSound : Node
         {
             return;
         }
-        foreach (Variant voiceValue in voices)
-        {
-            MotorVoice voice = voiceValue.As<MotorVoice>();
-            voice.refill();
-        }
+        foreach (var voice in _loops) voice.refill();
         hold -= dt;
         if (hold <= 0.0)
         {
@@ -407,7 +412,7 @@ public partial class EngineSound : Node
         texture_level = Mathf.Lerp(texture_level, texture_target, 1.0 - Math.Exp(-dt * 5.0));
         volume = on ? .701 * attenuation : 0.0;
         last_land = Math.Max(0.0, last_land - dt);
-        double pitch = new GArray { 1.0, .749, .60, 1.27, .93, .61 }[m.kind].AsDouble() * new GArray { 1.0, .87, 1.115, .82, 1.068 }[m.motor].AsDouble();
+        double pitch = ModelPitch[m.kind] * MotorPitch[m.motor];
         accents(m, dt, on, pitch);
         double rpm = m.disabled <= 0.0 ? m.rpm : 1320.0;
         // All three recording bands follow one engine speed. A gear change

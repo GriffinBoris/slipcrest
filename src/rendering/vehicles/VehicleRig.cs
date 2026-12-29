@@ -101,6 +101,8 @@ public partial class VehicleRig : Node3D
     public bool light_state = false;
     public bool brake_state = false;
     public int dirt_step = 0;
+    private static readonly StringName Buildup = "buildup";
+    private readonly List<ShaderMaterial> _dustSurfaces = new();
     // The GLBs group many independent leaf meshes. Keep immutable mesh
     // resources and rest transforms only. Each ride owns its own materials,
     // nodes and moving parts, including split-screen twins.
@@ -202,6 +204,7 @@ public partial class VehicleRig : Node3D
                     rim_finishes[coat] = source.AlbedoColor;
                 }
                 finishes[key] = coat;
+                _dustSurfaces.Add(coat);
             }
             part.SetSurfaceOverrideMaterial(i, finishes[key].As<ShaderMaterial>());
         }
@@ -241,6 +244,7 @@ public partial class VehicleRig : Node3D
                     skin.SetShaderParameter("dust", SAND);
                     part.SetSurfaceOverrideMaterial(k, skin);
                     skins.Add(skin);
+                    _dustSurfaces.Add(skin);
                 }
             }
         }
@@ -597,21 +601,7 @@ public partial class VehicleRig : Node3D
             return;
         }
         dirt_step = step;
-        foreach (Variant matValue in new GArray(finishes.Values))
-        {
-            ShaderMaterial mat = matValue.As<ShaderMaterial>();
-            mat.SetShaderParameter("buildup", step / 255.0);
-        }
-        foreach (Variant matValue in skins)
-        {
-            ShaderMaterial mat = matValue.As<ShaderMaterial>();
-            mat.SetShaderParameter("buildup", step / 255.0);
-        }
-        foreach (Variant matValue in new GArray(outfit.Values))
-        {
-            ShaderMaterial mat = matValue.As<ShaderMaterial>();
-            mat.SetShaderParameter("buildup", step / 255.0);
-        }
+        foreach (var mat in _dustSurfaces) mat.SetShaderParameter(Buildup, step / 255.0);
     }
 
     // Share materials within one rider. Separate instances let the two outfits
@@ -674,6 +664,7 @@ public partial class VehicleRig : Node3D
         mat.SetShaderParameter("tint", tint);
         mat.SetShaderParameter("wear", SAND);
         outfit[key] = mat;
+        _dustSurfaces.Add(mat);
         return mat;
     }
 

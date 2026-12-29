@@ -65,7 +65,8 @@ A ride owns one sand world and a machine for each local rider. At 120 Hz the gam
 ### Components and rendering
 
 - `RiderWorld` keeps observation, motion and pose arrays indexed by relay ID. Update them after collision and tow impulses, then run one prediction step. Remove the entity when its rider leaves.
-- `GrainWorld` keeps movement and load in parallel arrays. It compacts settled parcels in order. Save and replay code request snapshots explicitly. `SprayFrame` projects live grains between physics updates.
+- `GroundCache` holds the untouched bed height and soil layer for recently visited cells in fixed arrays. A collision discards a clean sample and never an edit, so the ground stays identical whatever the cache size. `SoilGrid` reuses up to 24 sets of page buffers.
+- `GrainWorld` keeps movement and load in parallel arrays. It compacts settled parcels in order. Save and replay code request snapshots explicitly. `SprayFrame` projects live grains between physics updates and exposes them to tests. Replay slots hold plain `SprayBuffer` copies.
 - `VegetationWorld` caches up to 512 cells per world and supplies both views. `WorldContacts` uses packed ranges of obstacle spheres for collision checks.
 - `TrackAtlas` shares near and far texture pools across both cameras. Each camera owns its lookup table. A layer stays assigned to its absolute world coordinate until both views release it. If two dense windows exhaust the pool, one view allocates independent layers. The shared `SandDetail` lookup contains procedural noise inputs only.
 - `WheelSpray` shares a mesh for each detail level and batches grit into one MultiMesh buffer per rider. Cosmetics read the tire impulses. Only the physical grains deposit soil.

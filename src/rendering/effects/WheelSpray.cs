@@ -21,7 +21,7 @@ public partial class WheelSpray : MultiMeshInstance3D
     private Vector3 _previous;
     private readonly Packet[] _packets = new Packet[Capacity];
     private readonly bool[] _skipped = new bool[Capacity];
-    private readonly SprayFrame _clouds = new();
+    private readonly SprayBuffer _clouds = new();
     public MultiMesh GritMesh { get; } = new();
     public int Active { get; private set; }
 

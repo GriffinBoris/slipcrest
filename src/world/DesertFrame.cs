@@ -12,7 +12,7 @@ internal sealed class DesertFrame
         Species.Select((key, i) => (key, i)).ToDictionary(entry => entry.key, entry => entry.i);
 
     private readonly List<Transform3D>[] _groups = Array.ConvertAll(Species, _ => new List<Transform3D>());
-    internal readonly SprayFrame Dust = new();
+    internal readonly SprayBuffer Dust = new();
 
     internal void Clear()
     {

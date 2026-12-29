@@ -260,3 +260,20 @@ The full [traversal checks](TESTING.md#traverse-sundial-canyon) covered about 16
 - A ten-client test used a copy of the existing room service on loopback. Each player saw all nine others at the beach. A two-client test at the creek measured an average 10 mm difference during a burnout. Once tires left the patch, the two cuts settled to 62.7 mm. After reopening the camp a guest teleported from Razorback and received a 61.7 mm cut. These runs do not measure wide-area latency.
 - On the Apple M4 at 1920 × 1080, Metal, High with render scale 0.85, the four coastal drives averaged 64.1, 63.9, 48.2 and 72.1 FPS for beach, creek, split and Whaleback respectively. Split p95 was 22.6 ms and p99 was 26.9 ms. The sustained ten-rider simulation took 1.69 ms per tick at p95. A second coastal run on Performance with scale 0.70 averaged 88.2, 89.4, 66.4 and 103.4 FPS. Split p95 and p99 were 16.15 and 20.00 ms there.
 - Next, rework the high dunes inland of the coast. Measure the slopes and landings before the appearance pass. Trace slow frames on split view and the first trip through the forest. High still misses 60 FPS on the dual view.
+
+## December 29, 2026 · Whaleback dunes and allocations
+
+- **Dunes.** The survey of 39,668 open sand samples found 5,001 slopes above 28°, a maximum of 31.74° and 616 sharp crests. All six vehicles rode the main descent at 18 m/s without leaving the ground. Flat out they reached 42 to 50 m/s with jumps up to 73 m. All 36 drives between Razorback and the beach finished without a crash. Metal and Vulkan each matched the simulated coast at 211,968 samples.
+- **Same ground, less garbage.** With and without the new caches, all six vehicles produced identical hashes of motion and terrain over four surfaces. Allocation per frame fell from 102 to 51 KiB in split screen, 159 to 71 KiB in the long drift and 98 to 46 KiB in coastal split screen.
+- **Frame times.** These are averages of three runs in varied order on the Apple M4 at 1920 × 1080, Metal, High at scale 0.85. "Before" is `0bd0877`.
+
+| Scene | Before FPS | Now FPS | Before p99 | Now p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Split screen | 47.8 | 47.3 | 23.4 ms | 23.9 ms |
+| Beach | 66.6 | 66.3 | 19.8 ms | 16.8 ms |
+| Creek | 65.4 | 65.2 | 28.3 ms | 27.6 ms |
+| Coastal split screen | 49.7 | 49.8 | 40.2 ms | 22.1 ms |
+| Whaleback | 74.3 | 71.3 | 14.9 ms | 23.7 ms |
+
+- **What got worse.** The dunes and sky cost 2 to 3 FPS at Whaleback. The benchmark now runs 8 garbage collections instead of 17, but one of about 20 ms lands in the Whaleback scene. The longest pause before was about 15 ms.
+- Next, find what survives into that long collection. Average split-screen frame rate is limited by terrain shading, which this pass did not change.

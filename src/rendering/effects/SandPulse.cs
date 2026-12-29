@@ -3,7 +3,7 @@ using Godot;
 
 namespace Slipcrest.Runtime;
 
-public partial class SandPulse : RefCounted
+internal struct SandPulse
 {
     public double birth;
     public Vector3 origin;

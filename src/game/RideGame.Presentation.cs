@@ -56,19 +56,23 @@ public partial class RideGame
         for (int i = 0; i < active; i++)
         {
             Machine m = riders[i].As<Machine>();
-            rigs[i].As<VehicleRig>().sync(dt);
-            rigs[i].As<VehicleRig>().dust(m.dust_load);
-            if (falls[i].As<Tumble>() != null)
+            var rig = rigs[i].As<VehicleRig>();
+            var fall = falls[i].As<Tumble>();
+            var plume = plumes[i].As<WheelSpray>();
+            var motor = motors[i].As<EngineSound>();
+            rig.sync(dt);
+            rig.dust(m.dust_load);
+            if (fall != null)
             {
-                falls[i].As<Tumble>().Pose(rigs[i].As<VehicleRig>().stance);
+                fall.Pose(rig.stance);
             }
-            plumes[i].As<WheelSpray>().Detail(prefs.light_spray || watching);
-            plumes[i].As<WheelSpray>().Sync(m.physics, m.sand.soil, m.sand.revision, dt, true);
-            if (motors[i].As<EngineSound>().players.Count == 0 && Engine.GetFramesDrawn() >= sound_start_frame)
+            plume.Detail(prefs.light_spray || watching);
+            plume.Sync(m.physics, m.sand.soil, m.sand.revision, dt, true);
+            if (motor.players.Count == 0 && Engine.GetFramesDrawn() >= sound_start_frame)
             {
-                motors[i].As<EngineSound>().setup(m.kind, active == 2 ? i : -1);
+                motor.setup(m.kind, active == 2 ? i : -1);
             }
-            motors[i].As<EngineSound>().mix_engine(m, dt, audio_on);
+            motor.mix_engine(m, dt, audio_on);
             if (watching)
             {
                 Machine remote = ((RoomRide)session).focus(this);
@@ -76,9 +80,10 @@ public partial class RideGame
                 cameras[i].As<ChaseCamera>().Follow(remote.physics, remote.sand.soil, dt, Vector2.Zero, false, null, null);
                 continue;
             }
-            fields[i].As<GroundMesh>().sync(falls[i].As<Tumble>() != null ? falls[i].As<Tumble>().Center() : m.p);
+            fields[i].As<GroundMesh>().sync(fall != null ? fall.Center() : m.p);
             Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : riders[1 - i].As<Machine>()) : null);
-            cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look_inputs[i].AsGodotArray()[0].AsVector2(), look_inputs[i].AsGodotArray()[1].AsBool(), falls[i].As<Tumble>(), partner != null ? partner.physics : null);
+            using var look = look_inputs[i].AsGodotArray();
+            cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look[0].AsVector2(), look[1].AsBool(), fall, partner != null ? partner.physics : null);
         }
         _ocean?.Sync(this, sand.clock);
         rear_view.sync(this, dt, watching);

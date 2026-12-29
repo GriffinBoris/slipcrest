@@ -21,6 +21,29 @@ internal sealed class SoilGrid
     private readonly Queue<Vector2I> _fifo = new(HotTiles);
     private readonly List<Page> _changed = new(HotTiles);
     private SandSimulation _world = null!;
+    // Keep at most 24 used planes between rides. Every new cache entry
+    // consumes one spare, even when existing edits require an image read.
+    private readonly Stack<Planes> _free = new(24);
+
+    private readonly record struct Planes(byte[] Height, byte[] Pressure, byte[] Floor);
+
+    private Planes Load(SandSimulation.Patch patch, bool fresh)
+    {
+        bool reuse = _free.TryPop(out var planes);
+        if (!fresh)
+            return new(patch.Height.GetData(), patch.Pressure.GetData(), patch.Below.GetData());
+        if (!reuse)
+            return new(new byte[Side * Side * 4], new byte[Side * Side], new byte[Side * Side * 4]);
+        Array.Clear(planes.Height);
+        Array.Clear(planes.Pressure);
+        Array.Clear(planes.Floor);
+        return planes;
+    }
+
+    private void Recycle(Page page)
+    {
+        if (_free.Count < 24) _free.Push(page.Data);
+    }
 
 #if DEBUG
     internal long PageLoads { get; private set; }
@@ -29,6 +52,8 @@ internal sealed class SoilGrid
     public void Reset(SandSimulation owner)
     {
         _world = owner;
+        foreach (var page in _pages.Values)
+            if (page != null) Recycle(page);
         _pages.Clear();
         _fifo.Clear();
         _changed.Clear();
@@ -36,11 +61,12 @@ internal sealed class SoilGrid
 
     internal static int Index(Vector2I cell) => ((cell.Y & 127) << 7) | (cell.X & 127);
 
-    internal sealed class Page(Vector2I key, Image height, Image density, Image substrate, bool readOnly)
+    private sealed class Page(Vector2I key, Image height, Image density, Image substrate, bool readOnly, Planes data)
     {
-        private readonly byte[] _height = height.GetData();
-        private readonly byte[] _pressure = density.GetData();
-        private readonly byte[] _floor = substrate.GetData();
+        internal readonly Planes Data = data;
+        private byte[] _height => Data.Height;
+        private byte[] _pressure => Data.Pressure;
+        private byte[] _floor => Data.Floor;
         internal readonly bool ReadOnly = readOnly;
         internal int Writes;
         internal bool Hot;
@@ -127,7 +153,9 @@ internal sealed class SoilGrid
     {
         if (!_pages.TryGetValue(key, out var page)) return;
         _pages[key] = null; // Reserve its queue position until the next lookup.
-        if (page is { Writes: > 0 }) page.Publish(_world);
+        if (page == null) return;
+        if (page.Writes > 0) page.Publish(_world);
+        Recycle(page);
     }
 
     private Page? Lookup(Vector2I key, bool write)
@@ -136,13 +164,10 @@ internal sealed class SoilGrid
         if (page != null && (!write || !page.ReadOnly)) return page;
         // Acquiring a cold tile can evict another tile. Invalidate is
         // synchronous so a compressed archive always sees the latest edits.
-        var patch = write ? _world.Acquire(key) : _world.Inspect(key);
+        bool fresh = false;
+        var patch = write ? _world.Acquire(key, out fresh) : _world.Inspect(key);
         if (patch == null) return null;
-        page = new Page(key, patch.Height, patch.Pressure, patch.Below, patch.Temporary);
-#if DEBUG
-        PageLoads++;
-#endif
-        patch.ReleaseTemporary();
+        if (page != null) Recycle(page);
         if (!known)
         {
             if (_fifo.Count == HotTiles)
@@ -162,11 +187,16 @@ internal sealed class SoilGrid
             }
             _fifo.Enqueue(key);
         }
+        page = new Page(key, patch.Height, patch.Pressure, patch.Below, patch.Temporary, Load(patch, fresh));
+#if DEBUG
+        PageLoads++;
+#endif
+        patch.ReleaseTemporary();
         _pages[key] = page;
         return page;
     }
 
-    internal Page? Read(Vector2I cell) => Lookup(new Vector2I(cell.X >> 7, cell.Y >> 7), false);
+    private Page? Read(Vector2I cell) => Lookup(new Vector2I(cell.X >> 7, cell.Y >> 7), false);
     internal double Height(Vector2I cell) => Read(cell)?.Height(Index(cell)) ?? 0;
     internal double Pressure(Vector2I cell) => Read(cell)?.Pressure(Index(cell)) ?? 0;
     internal double FloorDepth(Vector2I cell) => Read(cell)?.FloorDepth(Index(cell)) ?? 0;
