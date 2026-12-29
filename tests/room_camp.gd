@@ -9,6 +9,7 @@ const DT := 1.0/120.
 const TEST := "res://build/room-integration-"
 var due := 0
 var checks := 0
+var coast := OS.get_environment("SLIPCREST_TEST_COAST") == "1"
 
 
 func pace():
@@ -37,7 +38,7 @@ func player(n):
 	root.add_child(g)
 	g.selection[0]=4
 	g.room_endpoint=link
-	g.site=14 if OS.get_environment("SLIPCREST_TEST_WASH")=="1" else spec.RideGameParkStart+5
+	g.site=16 if coast else 14 if OS.get_environment("SLIPCREST_TEST_WASH")=="1" else spec.RideGameParkStart+5
 	g.weather=5
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2,"ok")
@@ -76,10 +77,14 @@ func run():
 	var b=player(2)
 	join(b,code)
 	check(await wait_until(func(): return b.session.playing),"friend joined")
-	if a.site==14:
-		a.riders[0].spawn(Vector2(12868.,231.))
+	var flooded:bool = a.site==14 or coast
+	if coast:
+		check(a.site == 2 and b.site == 2,"online coast fallback agreed")
+	if flooded:
+		var ford := Vector2(216.,-2318.) if coast else Vector2(12868.,231.)
+		a.riders[0].spawn(ford)
 		a.session.discontinuity(a)
-		b.riders[0].spawn(Vector2(12860.,231.))
+		b.riders[0].spawn(ford-Vector2(8.,0.))
 		b.session.discontinuity(b)
 	var stamp := Time.get_ticks_msec()
 	var error := 0.
@@ -88,7 +93,7 @@ func run():
 		pace()
 		a.advance(DT,[[1.,1.,0.,0.,0.,false]])
 		b.advance(DT,[[0.,0.,0.,0.,0.,false]])
-		if a.site==14:
+		if flooded:
 			var tire:Vector3=a.riders[0].wheels[-1].hit
 			var gap:=absf(a.sand.offset(tire.x,tire.z)-b.sand.offset(tire.x,tire.z))
 			error+=gap
@@ -99,7 +104,7 @@ func run():
 	var depth: float=a.sand.offset(p.x,p.z)
 	print("Cut under power ",depth," m, mirrored ",b.sand.offset(p.x,p.z))
 	check(depth<-.06,"cut real pit under power")
-	if a.site==14:
+	if flooded:
 		print("Live cut mean/peak %.1f/%.1f mm"%[error*1000./220.,high*1000.])
 		check(error/220.<.060,"active wet cut stays close throughout the burnout")
 		# Measure the same spot after the last tire stroke clears the network.
@@ -134,6 +139,24 @@ func run():
 	b=player(2)
 	join(b,a.session.room.invite)
 	check(await wait_until(func(): return b.session.playing),"fresh friend joined restored room")
+	if coast:
+		# Restored patches stream around the guest. Start at the relay's
+		# drop and use the pause menu to reach the host at the creek.
+		check(b.site == 2 and b.riders[0].p.distance_to(a.riders[0].p)>500., "guest starts inland")
+		for i in 120:
+			pace()
+			a.advance(DT,[[0.,0.,0.,0.,0.,false]])
+			b.advance(DT,[[0.,0.,0.,0.,0.,false]])
+			await process_frame
+			if b.session.peers.has(1) and b.session.peers[1].model.p.z < -2200.:
+				break
+		b.pause_ride()
+		b.press(-2,"down")
+		b.press(-2,"ok")
+		check(b.session.picking and b.session.target == 1,"select coastal host")
+		b.press(-2,"ok")
+		var gap:float = b.riders[0].p.distance_to(a.riders[0].p)
+		check(b.mode == spec.RideGameModeRide and gap>5. and gap<22., "arrive by the creek")
 	var replicated:=0.
 	stamp=Time.get_ticks_msec()
 	for i in 650:

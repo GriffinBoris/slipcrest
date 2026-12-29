@@ -9,10 +9,12 @@ var failures := 0
 var clients := []
 var endpoint := "ws://127.0.0.1:18765/game-relay/v1"
 var public_test := false
+var coast := false
 
 
 func _initialize():
 	public_test = "--internet" in OS.get_cmdline_user_args()
+	coast = not public_test and OS.get_environment("SLIPCREST_TEST_COAST") == "1"
 	if public_test:
 		endpoint = spec.RoomLinkEndpoint
 	run.call_deferred()
@@ -31,7 +33,7 @@ func player(n: int):
 	root.add_child(g)
 	g.selection[0] = n % 6
 	g.room_endpoint = endpoint
-	if n == 0 and not public_test: g.site = 14
+	if n == 0 and not public_test: g.site = 15 if coast else 14
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2, "ok")
 	clients.append(g)
@@ -88,8 +90,10 @@ func reconcile(a,b):
 func run():
 	var a = player(0)
 	var previous = a.sand
-	var wash := not public_test and OS.get_environment("SLIPCREST_TEST_WASH") == "1"
-	if not public_test:
+	var wash := not public_test and not coast and OS.get_environment("SLIPCREST_TEST_WASH") == "1"
+	if coast:
+		expect(a.lobby.coastal_launch, "identify coastal departure before connecting")
+	elif not public_test:
 		expect(a.lobby.dry_launch != wash, "tell host about local drop fallback before connecting")
 	if not public_test:
 		a.press(-2, "up") # public
@@ -115,7 +119,9 @@ func run():
 		printerr("FAIL join ", b.lobby.message)
 		quit(1)
 		return
-	if wash:
+	if coast:
+		expect(a.site == 2 and b.site == 2, "coast parties stage at Razorback")
+	elif wash:
 		expect(a.site == 14 and b.site == 14 and absf(b.riders[0].p.x-12868.)<25., "both riders launch at Heron Wash")
 		expect(a.sand.field.Flooded and b.sand.field.Flooded, "development relay admits wet physics")
 	elif not public_test:
@@ -128,13 +134,22 @@ func run():
 	await until(func(): return b.session.peers.size() == 1 and b.sand.backlog > 0)
 	for i in 4:
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
-	var same := 0
-	for key in a.landscape.active:
-		var here = a.landscape.active[key]
-		var there = b.landscape.active.get(key)
-		if there and here.landmarks==there.landmarks and here.rocks==there.rocks and here.title==there.title:
-			same += 1
-	expect(same>8 and same==a.landscape.active.size(), "room shares landmarks and rock boundaries")
+	# Each rider streams around their own seat. At Razorback one site
+	# lies just past the 510 m boundary for seat 1, inside it for seat 0.
+	for pair in [[a,b],[b,a]]:
+		var local=pair[0]
+		var other=pair[1]
+		var eye:=Vector2(other.riders[0].p.x,other.riders[0].p.z)
+		var same := 0
+		var outside := 0
+		for key in local.landscape.active:
+			var here = local.landscape.active[key]
+			var there = other.landscape.active.get(key)
+			if there and here.landmarks==there.landmarks and here.rocks==there.rocks and here.title==there.title:
+				same += 1
+			elif not there and here.center.distance_to(eye)>spec.DesertMapRange:
+				outside += 1
+		expect(same>8 and same+outside==local.landscape.active.size(), "all shared landmarks and rock boundaries agree")
 	expect(b.sand.shifted > 0., "other rider's contacts affect local sand")
 	if not public_test:
 		await reconcile(a,b)
@@ -165,7 +180,7 @@ func run():
 	a.resume()
 	expect(await until(func(): return not b.session.peers[1].worm), "live disable clears remote warning")
 	# Leave a known, level gap and confirm both peers see a single strap.
-	var strap := Vector2(12868.,232.) if wash else Vector2.ZERO
+	var strap := Vector2(0.,-2562.) if coast else Vector2(12868.,232.) if wash else Vector2.ZERO
 	a.riders[0].spawn(strap)
 	b.riders[0].spawn(strap-Vector2(0.,6.))
 	for g in clients:
@@ -184,11 +199,24 @@ func run():
 		printerr("FAIL reach ten")
 		quit(1)
 		return
+	if coast:
+		var lab = preload("res://tests/CoastalFixture.cs")
+		for i in range(2,10):
+			var other = clients[i]
+			other.riders[0].spawn(lab.Strand(9.*(i-1), 13.))
+			other.session.discontinuity(other)
 	for i in 12:
 		for g in clients:
 			g.advance(1./120.,[[.6,0.,.1,0.,0.,false]])
 		await process_frame
 	expect(await until(func(): return clients.all(func(g): return g.session.peers.size() == 9)), "each rider sees nine others")
+	if coast:
+		var group_at_sea := func():
+			for g in clients:
+				for peer in g.session.peers.values():
+					if peer.model.p.z > -2400.: return false
+			return true
+		expect(await until(group_at_sea), "all ten clients see nine riders on the beach")
 	print("Ten players attached")
 	# An invitation and a score travel through the live protocol alongside
 	# all nine other peers. Keep one active tow and eight spectators.
@@ -223,7 +251,9 @@ func run():
 	b.session.target = 1
 	a.garage()
 	expect(a.sand == previous, "restore offline world")
-	if not public_test:
+	if coast:
+		expect(a.site == 15, "beach selection survives departure")
+	elif not public_test:
 		expect(a.site == 14 and a.sand.field.Flooded, "local wash drop survives room exit")
 	leave_ride(a)
 	expect(await until(func(): return b.session.peers.size() == 8), "creator can quit while rider menu is open")

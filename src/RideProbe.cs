@@ -160,6 +160,33 @@ public partial class RideProbe : RefCounted
                 GD.Print(string.Format(CultureInfo.InvariantCulture, "Salt Flats 0-60 mph  {0:F2} s", r.sixty));
             }
             ok = ok && game.@event.run.Count == 2 && game.riders[0].As<Machine>().kind == 4 && game.riders[1].As<Machine>().kind == 5;
+
+            // Exercise the coast in the shipped data, including a real
+            // powered crossing. Missing optional render payloads also fail
+            // the headless platform checks before a build can go live.
+            game.garage();
+            game.layout = 0;
+            game.weather = 0;
+            game.site = CoastDrops.First + 1;
+            game.activity = RideEvents.FREE;
+            game.selection[0] = 2;
+            game.launch();
+            rail = game.riders[0].As<Machine>();
+            submerged = 0;
+            for (int tick = 0; tick < 1800 && rail.p.Z < -2286; ++tick)
+            {
+                game.advance(1.0 / 120.0, approach);
+                var tire = rail.physics.Wheels[0];
+                if (tire.contact && tire.moisture > .85 && tire.hit.Y < -.05) ++submerged;
+            }
+            var open = Simulation.Terrain.Coast.Exposure(0, -2604);
+            var lee = Simulation.Terrain.Coast.Exposure(-530, -2652);
+            bool optics = Godot.FileAccess.FileExists("res://assets/sand/spindrift.bin") &&
+                Godot.FileAccess.FileExists("res://assets/sand/sunlight.bin") &&
+                Godot.FileAccess.FileExists("res://assets/sand/surf.bin");
+            GD.Print("Kestrel Coast wet ticks ", submerged, ", position ", rail.p, ", crest exposure ", open.Y, "/", lee.Y);
+            ok = ok && rail.p.IsFinite() && rail.p.Z >= -2286 && rail.crash_count == 0 &&
+                submerged > 20 && open.Y > .98 && lee.Y < .5 && optics;
         }
         game.garage();
         GD.Print(ok ? "SLIPCREST READY" : "SLIPCREST CHECK FAILED");

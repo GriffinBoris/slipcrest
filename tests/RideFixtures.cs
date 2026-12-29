@@ -15,6 +15,7 @@ public partial class RideFixtures : RefCounted
     public byte[] ContactBedData => ContactBed.data;
     public GArray CopperRunPlan => CopperRun.PLAN;
     public GArray CopperRunStops => CopperRun.STOPS;
+    public double DesertMapRange => DesertMap.RANGE;
     public int DesertSkyCycle => DesertSky.CYCLE;
     public double DesertSkyCycleLength => DesertSky.CYCLE_LENGTH;
     public int DispatchTourLength => DispatchTour.LENGTH;
