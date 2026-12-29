@@ -136,6 +136,11 @@ public partial class RideGame
             prefs.present(this);
             update_scene(Math.Min(dt, .08));
         }
+        else if (mode == Mode.FRIEND && (lookout >= 0 || lobby.preview()))
+        {
+            menu_time += dt;
+            orbit_menu();
+        }
         else if (new GArray { RideGame.Mode.GARAGE, RideGame.Mode.SHOP, RideGame.Mode.JOIN }.Contains(mode) || (mode == RideGame.Mode.HELP && from_mode == RideGame.Mode.GARAGE))
         {
             prefs.present(this);

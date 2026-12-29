@@ -187,6 +187,18 @@ public partial class RideGame
                 return;
             }
         }
+        if (active == 1 && (mode == Mode.RIDE || (mode == Mode.PAUSE && !prefs.open &&
+            controls.reconnect < 0 && session is not RoomRide { picking: true })) && controls.binds.driver.MapKey(@event))
+        {
+            if (mode == Mode.PAUSE && atlas.open) resume();
+            else
+            {
+                if (mode == Mode.RIDE) pause_ride();
+                cursor = rows().IndexOf("Desert map");
+                atlas.show(this);
+            }
+            return;
+        }
         if (mode == RideGame.Mode.RIDE && hud_owner != RideControls.NONE && controls.released_hud(@event, hud_owner))
         {
             hud_owner = RideControls.NONE;

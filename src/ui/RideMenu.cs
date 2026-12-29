@@ -37,64 +37,44 @@ public partial class RideMenu : RefCounted
 
     public static GArray paused(RideGame g)
     {
-        GArray list = new GArray { "Resume" };
-        GArray service = g.riders.Any(item => new Func<Machine, bool>((m) => { return m.wear; })(item.As<Machine>())) ? new GArray { "Service vehicle" } : new GArray();
+        var list = new GArray { "Resume", "Desert map" };
+        bool wear = g.riders.Any(item => item.As<Machine>().wear);
         if (g.session.playing)
         {
-            if (g.session is RoomRide)
+            if (g.session is RoomRide room)
             {
-                RoomLink room = ((RoomRide)g.session).room;
-                list += new GArray { "Teleport to rider", ((RoomRide)g.session).rally.action(room.you), "Desert map", "Sandworms" };
-                if (room.you == 1 && !room.listed)
-                {
-                    service.Add("Save camp");
-                }
+                list += new GArray { "Teleport to rider", room.rally.action(room.room.you), "Sandworms" };
+                if (room.room.you == 1 && !room.room.listed) list.Add("Save camp");
             }
-            return list + service + new GArray { "Swap vehicle", "Restart line", "Leave ride" };
+            if (wear) list.Add("Service vehicle");
+            return list + new GArray { "Swap vehicle", "Restart line", "Leave ride" };
         }
-        if (!g.training && g.@event.kind == RideEvents.FREE)
+
+        bool free = !g.training && g.@event.kind == RideEvents.FREE;
+        if (free)
         {
             list += g.active == 2 ? new GArray { "Swap P1", "Swap P2" } : new GArray { "Swap vehicle" };
         }
-        list += new GArray { "Restart line", "Garage" } + service;
-        if (g.active == 2)
-        {
-            list.Add("Split");
-        }
-        if (g.training)
-        {
-            list[1] = "Retry rescue";
-            list.Add("Swap roles");
-        }
-        else if (g.@event.kind == RideEvents.BUILD)
-        {
-            list[1] = "Reset course";
-            list.Add("Save and race");
-        }
+        list.Add(g.training ? "Retry rescue" : g.@event.kind == RideEvents.BUILD ? "Reset course" :
+            g.@event.timed() ? "Retry event" : "Restart line");
+        if (wear) list.Add("Service vehicle");
+        if (g.active == 2) list.Add("Split");
+        if (g.training) list.Add("Swap roles");
+        else if (g.@event.kind == RideEvents.BUILD) list.Add("Save and race");
         else if (g.@event.timed())
         {
-            list[1] = "Retry event";
-            if (g.@event.is_race() && g.active == 1)
-            {
-                list.Add("Ghost");
-            }
+            if (g.@event.is_race() && g.active == 1) list.Add("Ghost");
         }
         else
         {
             list.Add("Mark start");
-            if (g.@event.kind == RideEvents.FREE)
+            if (free)
             {
-                list += new GArray { "Map size", "Sandworms", "Desert map" };
-                if (g.active == 1)
-                {
-                    list.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
-                }
-                if (g.tow.attached)
-                {
-                    list.Add("Winch");
-                }
+                list += new GArray { "Map size", "Sandworms" };
+                if (g.active == 1) list.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
+                if (g.tow.attached) list.Add("Winch");
             }
         }
-        return list + new GArray { "Replay / Photo", "Weather" };
+        return list + new GArray { "Replay / Photo", "Weather", "Garage" };
     }
 }

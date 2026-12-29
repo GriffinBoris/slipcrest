@@ -157,8 +157,13 @@ public partial class GarageMenu : RefCounted
         GArray ids = g.rows();
         string action = ids[g.cursor].AsString();
         GArray visible = items(g);
-        if (picking() && visible.Contains(action))
+        if (picking() && (visible.Contains(action) || action == "Drop zone"))
         {
+            if (action == "Drop zone")
+            {
+                if (cmd is "left" or "right") return false;
+                if (cmd == "ok") cmd = "down";
+            }
             if (cmd is "up" or "down" or "left" or "right")
             {
                 if (action == "Tow rescue" && (cmd is "left" or "right"))
@@ -171,7 +176,7 @@ public partial class GarageMenu : RefCounted
                 {
                     g.showcase();
                 }
-                int focus = ModePicker.activity(g, target);
+                int focus = target == "Drop zone" ? RideEvents.FREE : ModePicker.activity(g, target);
                 if (focus >= 0 && !ModePicker.locked(g, target))
                 {
                     g.activity = focus;
@@ -248,7 +253,7 @@ public partial class GarageMenu : RefCounted
         if (picking())
         {
             ModePicker.draw(ui, s, visible, selected, HINTS.GetValueOrDefault(selected, "").AsString());
-            if (ModePicker.activity(g, selected) >= 0 || (selected is "Tow rescue" or "Ride setup" or "Workshop"))
+            if (ModePicker.activity(g, selected) >= 0 || (selected is "Tow rescue" or "Ride setup" or "Workshop" or "Drop zone"))
             {
                 vehicle_info(ui, s, selected);
             }
@@ -267,19 +272,9 @@ public partial class GarageMenu : RefCounted
             {
                 y += 33.0;
             }
-            if (chosen)
-            {
-                ui.Call("slash", 73, y, 552, height, ui.Get("ORANGE").AsColor());
-                ui.Call("slash", 625, y, 16, height, ui.Get("ORANGE").AsColor());
-            }
-            else if (large || online)
-            {
-                ui.Call("slash", 73, y, 552, height, new Color("142433da"));
-            }
-            else
-            {
-                ui.Call("box", 89, y + height - 1.0, 510, 1, new Color("d3e0f632"));
-            }
+            Color ink = ui.Get(chosen ? "INK" : "PAPER").AsColor();
+            if (large || online)
+                ui.Call("box", 79, y, 540, height, ui.Get(chosen ? "ORANGE" : "SLATE").AsColor());
             string title = TITLES.GetValueOrDefault(id, id).AsString();
             string value = g.value(id);
             if (id == "Ride")
@@ -292,20 +287,20 @@ public partial class GarageMenu : RefCounted
             }
             if (online)
             {
-                ui.Call("txt", new Vector2(107, (float)(y + 47)), title.ToUpperInvariant(), 40, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-                ui.Call("txt", new Vector2(108, (float)(y + 81)), HINTS[id].AsString(), 20, chosen ? ui.Get("PAPER").AsColor() : ui.Get("DIM").AsColor());
-                y += 119.0;
+                ui.Call("txt", new Vector2(100, (float)(y + 47)), title.ToUpperInvariant(), 40, ink, ui.Get("DISPLAY").As<Font>());
+                ui.Call("txt", new Vector2(100, (float)(y + 81)), HINTS[id], 20, chosen ? ink : ui.Get("DIM").AsColor());
+                y += 115;
                 continue;
             }
-            double @base = y + height * .5 + (large ? 15.0 : 9.0);
-            ui.Call("txt", new Vector2(107, (float)@base), title.ToUpperInvariant(), large ? 49 : 30, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-            if (!string.IsNullOrEmpty(value))
+            if (large)
             {
-                ui.Call("txt", new Vector2(586, (float)(@base - 1)), value, 22, chosen ? ui.Get("PAPER").AsColor() : ui.Get("CYAN").AsColor(), ui.Get("body").As<Font>(), 2);
+                ui.Call("txt", new Vector2(100, (float)(y + 60)), title.ToUpperInvariant(), 49, ink, ui.Get("DISPLAY").As<Font>());
+                ui.Call("txt", new Vector2(592, (float)(y + 59)), "›", 51, ink, ui.Get("body").As<Font>(), 2);
             }
-            else if (chosen && (id is "Single Player" or "Multiplayer" or "Settings" or "Workshop" or "Ride"))
+            else
             {
-                ui.Call("txt", new Vector2(585, (float)@base), "›", large ? 53 : 33, ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 2);
+                if (value != "" && id != "Updates") value = $"‹   {value}   ›";
+                ui.Call("menu_choice", 79, y, 540, height, title, value, chosen, id == "Drop zone");
             }
             y += height + (large ? 10.0 : 5.0);
         }
@@ -316,9 +311,7 @@ public partial class GarageMenu : RefCounted
         }
         if (selected == "Drop zone" && g.activity == RideEvents.FREE)
         {
-            hint = g.site >= CoastDrops.First ? CoastDrops.Guide[g.site - CoastDrops.First] : g.site == RideGame.PARK_START + Parks.WASH
-                ? "Cross both channels or follow the dry bank around the wash."
-                : "Try Heron Wash for mud and shallow water.";
+            hint = CoastDrops.Description(g.site);
         }
         if (page != "Multiplayer")
         {

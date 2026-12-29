@@ -16,7 +16,6 @@ public partial class DeliveryRoute
     internal readonly byte[] RoadMap = new byte[Side * Side];
     public double main_length { get; private set; }
     public Godot.Collections.Array<Curve2D> legs { get; } = new();
-    public ImageTexture? paper { get; private set; }
 
     public void Build(GArray knots, Vector2[] stops, int[] order, string[] messages)
     {
@@ -89,22 +88,4 @@ public partial class DeliveryRoute
     }
 
     public Vector2 heading(double distance) => along(distance - 1.7).DirectionTo(along(distance + 1.7));
-
-    public void Chart(SandSimulation sand)
-    {
-        if (paper != null) return;
-        var low = new Color("26373b");
-        var high = new Color("887259");
-        using var map = Image.CreateEmpty(256, 256, false, Image.Format.Rgb8);
-        for (int j = 0; j < 256; j++)
-        for (int i = 0; i < 256; i++)
-        {
-            double x = i * 4 - 575, z = j * 4 - 337;
-            double altitude = sand.Base(x, z), sun = sand.Base(x - 5, z - 4) - altitude;
-            var ink = low.Lerp(high, (float)Clamp((altitude - 4) / 53, 0, 1));
-            double band = Smooth(5.2, 6, Mathf.PosMod(altitude, 6.0));
-            map.SetPixel(i, j, ink * (float)(.91 + .105 * Clamp(sun, -3, 3) + .19 * band));
-        }
-        paper = ImageTexture.CreateFromImage(map);
-    }
 }

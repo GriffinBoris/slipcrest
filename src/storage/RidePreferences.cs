@@ -502,19 +502,7 @@ public partial class RidePreferences : RefCounted
         GArray data = tabs(g, list);
         GArray stops = data[1].AsGodotArray();
         int page = stops.TakeWhile(stop => stop.AsInt32() <= g.cursor).Count() - 1;
-        double w = 519.0 / stops.Count;
-        for (int i = 0; i < stops.Count; i++)
-        {
-            double x = 83.0 + i * w;
-            bool active = page == i;
-            ui.Call("box", x, y, w - 3.0, 40.0, active ? new Color("152330e8") : new Color("101822ca"));
-            ui.Call("box", x, y + 38.0, w - 3.0, 3.0, active ? ui.Get("CYAN").AsColor() : new Color("384853"));
-            ui.Call("txt", new Vector2((float)(x + w * .5), (float)(y + 27.0)), data[0].AsGodotArray()[i], 21, active ? ui.Get("CYAN").AsColor() : ui.Get("DIM").AsColor(), ui.Get("DISPLAY").As<Font>(), 1);
-        }
-        if (stops.Count > 1)
-        {
-            ui.Call("txt", new Vector2(86.0f, (float)(y + 67.0)), "LB   /   RB      Switch tabs      •      Q   /   E", 18, ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 0, 3);
-        }
+        ui.Call("menu_tabs", data[0], page, y);
         return new Vector2I(stops[page].AsInt32(), page + 1 < stops.Count ? stops[page + 1].AsInt32() : list.Count);
     }
 

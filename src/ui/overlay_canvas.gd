@@ -5,16 +5,140 @@ static var hud_labels = preload("res://src/ui/HudLabels.cs").new()
 var body := FontVariation.new()
 const DISPLAY = preload("res://assets/fonts/BarlowCondensed-BlackItalic.ttf")
 const PAPER = Color("f7f4ec")
-const INK = Color("101820")
-const DIM = Color("b6bec5")
-const ORANGE = Color("ff561d")
-const CYAN = Color("4ad9ff")
-const YELLOW = Color("ffcf50")
+const INK = Color("0a141e")
+const SLATE = Color("142432")
+const EDGE = Color("2a3b47")
+const DIM = Color("acbdc4")
+const ORANGE = Color("ff6228")
+const CYAN = Color("54dcf6")
+const YELLOW = Color("ffd880")
 const SHADOW = Color("100c12ab")
 const MPH := .621371192
 const MILES := 1. / 1609.344
 const FEET := 1. / .3048
 const INCHES := 1. / .0254
+
+
+func _ready():
+	# The variable font starts at weight 100. 480 holds up at couch distance.
+	body.base_font = preload("res://assets/fonts/Outfit.ttf")
+	body.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 480}
+
+
+func mark(x: float, y: float, scale_factor: float):
+	for k in 3:
+		slash(
+			x + k * 18 * scale_factor,
+			y,
+			30 * scale_factor,
+			25 * scale_factor,
+			ORANGE,
+			18 * scale_factor
+		)
+
+
+# Both game scenes use the same 1600 × 900 design space. Wider views
+# preserve the left rail and move the secondary panel to the right.
+const MENU_X := 79.
+const MENU_W := 540.
+const MENU_TOP := 208.
+const MENU_LIST := MENU_TOP + 76.
+
+
+func menu_backdrop(s: Vector2, darken := false):
+	gradient(0, 0, s.x * .66, s.y, Color("0a1118fb"), Color("0a111800"))
+	gradient(0, 0, s.x * .39, s.y, Color("0c121ae8"), Color("0c121a00"))
+	gradient(0, s.y - 200, s.x, 200, Color("080b1000"), Color("080b10c1"), false)
+	if darken:
+		box(0, 0, s.x, s.y, Color("060b1264"))
+
+
+func ride_header(context: String, live: bool):
+	mark(83, 56, 1.)
+	var stamp := "SLIPCREST    /    " + context.to_upper()
+	txt(Vector2(166, 78), stamp, fit(stamp, body, 21, 495.), PAPER)
+	txt(Vector2(75, 174), "RIDE MENU", 93, PAPER, DISPLAY)
+	if live:
+		txt(Vector2(616, 171), "LIVE", 21, CYAN, DISPLAY, 2)
+
+
+func ride_code(s: Vector2, room):
+	box(s.x - 540., 48., 465., 174., Color("0c141ff2"))
+	box(s.x - 540., 48., 6., 174., ORANGE)
+	var name: String = room.title.to_upper()
+	txt(Vector2(s.x - 508., 93.), name, fit(name,DISPLAY,37,303.), PAPER, DISPLAY)
+	txt(Vector2(s.x - 103., 91.), "%d / 10" % room.seats.size(), 24, CYAN, body, 2)
+	txt(Vector2(s.x - 508., 150.), "RIDE CODE", 23, DIM)
+	txt(Vector2(s.x - 103., 162.), room.invite, 56, PAPER, DISPLAY, 2)
+	txt(Vector2(s.x - 508., 199.), ("PUBLIC" if room.listed else "UNLISTED") + "    /    Ride stays live", 20, DIM)
+
+
+func rider_header(size: Vector2, number: int, vehicle: String, hue: Color):
+	var width := size.x
+	var h := size.y
+	gradient(0, 0, width, 116, Color("08111b86"), Color("08111b00"), false)
+	gradient(0, h - 168, width, 168, Color("080c1200"), Color("080c1297"), false)
+	slash(30, 29, 59, 40, hue, 8.)
+	txt(Vector2(58, 59), "P%d" % number, 27, INK, DISPLAY, 1)
+	txt(Vector2(101, 57), vehicle.to_upper(), 27, PAPER, DISPLAY, 0, 3)
+
+
+func ride_gauges(m, size: Vector2, camera, hue: Color):
+	if camera.mode == 2 and not camera.rear and m.disabled <= 0.:
+		cockpit(m, size, hue)
+	else:
+		speedometer(m, size, hue)
+
+
+func ride_distance(m, size: Vector2, mode: int, detail: String):
+	var camera: String = hud_labels.RideGameCams[mode]
+	if mode == 2 and m.caged(): camera = "Cockpit"
+	txt(Vector2(34, size.y - 59), "%.2f MI" % (m.total * MILES), 35, PAPER, DISPLAY, 0, 4)
+	txt(Vector2(35, size.y - 28), camera.to_upper() + "    /    " + detail, 18, PAPER, body, 0, 3)
+
+
+func menu_tabs(labels: Array, page: int, y: float):
+	var w := MENU_W / labels.size()
+	for i in labels.size():
+		var x := MENU_X + w * i
+		var shade := CYAN if i == page else DIM
+		box(x, y, w - 3., 38., SLATE if i == page else INK)
+		box(x, y + 36., w - 3., 3., CYAN if i == page else EDGE)
+		var px := fit(labels[i], DISPLAY, 22, w - 15.)
+		txt(Vector2(x + w * .5, y + 26.), labels[i], px, shade, DISPLAY, 1)
+	if labels.size() > 1:
+		txt(Vector2(MENU_X + 3., y + 62.), "LB / RB    Switch tabs    Q / E", 18, DIM, body, 0, 3)
+
+
+func menu_spacing(s: Vector2, count: int, top := MENU_LIST) -> float:
+	return minf(62., floorf((s.y - top - 105.) / maxi(1, count)))
+
+
+func menu_footer(s: Vector2, message: String, controls := "A / Enter   Select       B / Esc   Resume"):
+	var w := s.x - 2. * MENU_X
+	box(MENU_X, s.y - 93., w, 1., Color("aecbd33f"))
+	var right := body.get_string_size(controls, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	txt(Vector2(MENU_X, s.y - 49.), message, fit(message, body, 21, w - right - 50.), PAPER, body, 0, 3)
+	txt(Vector2(s.x - MENU_X, s.y - 49.), controls, 20, DIM, body, 2, 3)
+
+
+func map_header(size: Vector2, region: String, title: String, has_trails: bool, trails: bool):
+	box(0, 0, size.x, size.y, Color("080f19fc"))
+	mark(75, 53, .92)
+	txt(Vector2(153, 75), "FIELD GUIDE     /     " + region, 20, CYAN)
+	txt(Vector2(70, 149), title, fit(title, DISPLAY, 74, 475.), PAPER, DISPLAY)
+	txt(Vector2(75, 195), "PLACES", 27, DIM if trails else PAPER, DISPLAY)
+	if has_trails:
+		txt(Vector2(192, 195), "TRAILS", 27, PAPER if trails else DIM, DISPLAY)
+		txt(Vector2(538, 193), "LB / RB     •     Q / E", 18, DIM, body, 2)
+	box(75, 206, 463, 2, EDGE)
+	box(193 if trails else 75, 204, 79, 5, ORANGE)
+
+
+func map_footer(message: String):
+	box(74, 821, 1436, 2, EDGE)
+	txt(Vector2(74, 864), message, fit(message, body, 22, 1230.), PAPER)
+	txt(Vector2(1510, 864), "B / Esc   Back", 22, DIM, body, 2)
 
 
 # The HUD redraws every frame. Canvas primitives batch without uploading and
@@ -79,21 +203,16 @@ func box(x: float, y: float, w: float, h: float, c: Color):
 
 
 # Use the same focus, spacing and drop selector in the garage and on a ride.
-func fitted(s: String, face: Font, px: int, limit: float) -> int:
-	var width := face.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	return px if width <= limit else maxi(14, floori(px * limit / width))
-
-
 func menu_choice(x: float, y: float, w: float, h: float, label: String, value: String, active: bool, selector := false):
-	box(x, y, w, h, ORANGE if active else Color("142432"))
+	box(x, y, w, h, ORANGE if active else SLATE)
 	if selector and not active:
 		box(x, y, 4., h, CYAN)
 	var space := minf(w * .52, body.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x)
 	var cap := label.to_upper()
-	var px := fitted(cap, DISPLAY, mini(32, roundi(h * .6)), w - 58 - space)
+	var px := fit(cap, DISPLAY, mini(32, roundi(h * .6)), w - 58 - space)
 	txt(Vector2(x + 21, y + h * .5 + px * .34), cap, px, INK if active else PAPER, DISPLAY)
 	if not value.is_empty():
-		px = fitted(value, body, 23, space)
+		px = fit(value, body, 23, space)
 		var shade := INK if active else (CYAN if selector else DIM)
 		txt(Vector2(x + w - 22, y + h * .5 + px * .34), value, px, shade, body, 2)
 

@@ -131,7 +131,16 @@ public partial class RideGame
         if (cmd == "up" || cmd == "down")
         {
             string previous_label = list[cursor].AsString();
-            cursor = Mathf.PosMod(cursor + (cmd == "down" ? 1 : -1), list.Count);
+            // Up from Resume reaches the exit, even in a room. Only tab
+            // commands change pages while paused, as in Copper Run.
+            int first = 0, end = list.Count;
+            if (mode == Mode.PAUSE)
+            {
+                int settings = list.IndexOf("Air steering");
+                if (cursor < settings) end = settings;
+                else first = settings;
+            }
+            cursor = first + Mathf.PosMod(cursor - first + (cmd == "down" ? 1 : -1), end - first);
             if (mode == RideGame.Mode.GARAGE && new GArray { previous_label, list[cursor] }.Contains("Tow rescue"))
             {
                 showcase();

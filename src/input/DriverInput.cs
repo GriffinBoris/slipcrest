@@ -84,6 +84,11 @@ public partial class DriverInput : RefCounted
         _ => false
     };
 
+    // M is a map shortcut unless the player bound it to a driving action.
+    // In split screen M still confirms the second keyboard's menus.
+    internal bool MapKey(InputEvent input) => input is InputEventKey { Pressed: true, Echo: false } key &&
+        Code(key) == Key.M && !_codes[0].Contains((int)Key.M) && !_codes[1].Contains((int)Key.M);
+
     public GArray Command(InputEvent input, bool solo, GArray slots)
     {
         int id = None, at = -1;

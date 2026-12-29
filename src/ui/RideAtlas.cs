@@ -73,6 +73,7 @@ public partial class RideAtlas : RefCounted
     {
         ResetTrails();
         _relief.Clear();
+        _courseLines = null;
         road = 0;
         trails = returning = false;
         _target = -1;
@@ -280,6 +281,12 @@ public partial class RideAtlas : RefCounted
         index = 0;
         zoom = 0;
         rows = new GArray { new GArray { "Current position", flat(g.riders[0].As<Machine>()), false } };
+        _courseLines = null;
+        if (g.training || g.@event.kind != RideEvents.FREE)
+        {
+            OpenCourse(g);
+            return;
+        }
         // Keep the coast on the first page even when nine riders share pins.
         for (int k = 0; k < CoastDrops.Count; k++)
             if (local(g) || g.inside_area(CoastDrops.Sites[k]))

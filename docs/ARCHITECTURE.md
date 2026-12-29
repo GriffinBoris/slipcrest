@@ -11,6 +11,8 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Start a ride | `main.tscn` → `RideGame.cs` | Scene lifetime, initialization, saves and shutdown |
 | Follow a frame | `game/RideGame.Physics.cs` and `game/RideGame.Presentation.cs` | Fixed steps, terrain settlement, view updates and rendering |
 | Start or change vehicles | `game/RideGame.Session.cs` and `game/RideGame.Players.cs` | Launch, recovery, player slots and shared views |
+| Shared ride interface | `ui/overlay_canvas.gd`, `ui/RideMenu.cs`, `delivery/CopperGame.Menu.cs` | One drawing scale, type system, vehicle instruments and tab layout. Both C# controllers keep the map below Resume. |
+| Maps and route previews | `ui/RideAtlas.*.cs`, `ui/ReliefMap.cs` | The same relief, projection, clipped lines and player markers support desert trails, delivery stops and active gates. Course inspection never repositions a vehicle. |
 | Route an action | `game/RideGame.Controls.cs`, `RideGame.Commands.cs` and `RideGame.MenuActions.cs` | Input events and command handling for the active mode |
 | Read rider input | `input/DriverInput.cs` and `DriverInput.Bindings.cs` | Poll physical controls, apply response curves and validate both keyboard layouts and pad bindings |
 | Tune a vehicle | `simulation/vehicles/Machine.cs` | Typed interface for menus, input and saved vehicle state. Loadouts are applied in `VehicleDynamics.Setup.cs` |

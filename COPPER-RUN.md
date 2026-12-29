@@ -1,6 +1,6 @@
 # Slipcrest delivery, motocross and games
 
-Select **Single Player → Delivery route** to ride out of Copper Wells, **Red Basin MX** for a timed race or **Parks & games** to pick an activity. Press **Menu** or **Esc** to open the ride menu. Open **Workshop** there to change your build. Use **Map → Return to garage** to leave after exiting any private room. Local split-screen is under **Multiplayer → Split screen** in the garage.
+Select **Single Player → Delivery route** to ride out of Copper Wells, **Red Basin MX** for a timed race or **Parks & games** to pick an activity. Press **Menu** or **Esc** to open the ride menu. Open **Workshop** there to change your build. Press up from **Resume** for **Return to garage** or **Leave ride**. On 0.33.2 use **Map → Return to garage** after exiting the room. Local split-screen is under **Multiplayer → Split screen** in the garage.
 
 First use can pause while shaders compile. Balanced uses 85% internal resolution with spatial upscaling. Choose Native under **Settings → Preferences → Frame target** before starting to use Ultra or change quality while paused.
 
@@ -12,19 +12,22 @@ At Copper Wells, ride slowly across the truck lanes. The tires follow the raised
 
 ## First ride
 
-1. Follow the poles and orange direction arrow. The green arrow on the map shows your position.
+1. Follow the poles and orange direction arrow. The blue arrow on the map shows your position.
 2. Stop within 26 ft of Redwind Mill's service lane for just over a second. The crew fits the belt. The windmill turns, water runs and the trough fills. Back away slowly and watch the oryx approach.
 3. Continue to Iron Cut. Stop to collect ore samples and watch the loading pile disappear. Take the samples back to Copper Wells. Shortcuts count. Fast travel skips the time record. The whole surveyed service loop is about 1.4 miles.
-4. Open **Games** for Red Basin MX, the jump line, bowl, wall, ridge, speed test or truck tag. Switch to **Workshop** to tune the vehicle. Use **Map** to resume the delivery from any stop.
+4. Open **Games** for Red Basin MX, the jump line, bowl, wall, ridge, speed test or truck tag. Switch to **Workshop** to tune the vehicle. In **Ride → Map**, use **A / Enter** for a waypoint and **X / C** to travel to a stop when riding solo. Choose Current position to clear a waypoint.
 
 ## Controls
 
 | Action | Keyboard | Xbox layout |
 |---|---|---|
 | Ride or confirm | Enter | A |
-| Map and menu | M or Tab | Menu / Start |
+| Ride menu | Esc or Tab | Menu / Start |
+| Map | M | Menu, Down, A |
+| Zoom | Left or Right | D-pad left or right |
+| Pin / travel solo | Enter / C | A / X |
 | Games or workshop shortcut | P or T | Menu, then RB or LB |
-| Online shortcut | O | Menu, then LB from Map |
+| Online shortcut | O | Menu, then LB from Ride |
 | Switch menu tabs | Q and E or Tab | LB and RB |
 | Select row and change tuning | Arrow keys | D-pad |
 | Close menu | Esc | B or Menu |
@@ -38,16 +41,16 @@ At Copper Wells, ride slowly across the truck lanes. The tires follow the raised
 | Toggle overlay | H | View |
 | Balanced or Ultra | F | D-pad right while paused or watching the tour |
 | Fullscreen | F11 | System controls |
-| Watch tour | Map → Watch the tour | Map → Watch the tour |
-| Return to garage | Map → Return to garage or Esc from the tour | Map → Return to garage or Menu from the tour |
+| Watch tour | Ride → Watch the tour | Ride → Watch the tour |
+| Return to garage | Esc, Up, Enter | Menu, Up, A |
 
 ## Ride with friends
 
-1. Everyone needs the same version of Slipcrest. Open **Multiplayer → Online races & tag** and choose **Create private ride**. Give your friends the four digits at the top right. Keep the code private. It is the only gate to the room.
-2. Friends select **Enter invite code** and type all four digits including any leading zero. On a controller, press left or right to choose a digit and up or down to change it. Confirm with A or Enter.
-3. Up to ten people can ride, one per machine. **Find a rider** moves you behind the selected player in free ride. Left and right cycle the targets. Each rider keeps their own controls and workshop.
+1. Everyone needs the same version of Slipcrest. Open **Multiplayer → Online races & tag** and choose **Create ride**. Give your friends the four digits at the top right. Keep the code private. It is the only gate to the room.
+2. Friends select **Join with code** and type all four digits including any leading zero. On a controller, press left or right to choose a digit and up or down to change it. Confirm with A or Enter.
+3. Up to ten people can ride, one per machine. **Teleport to rider** moves you behind the selected player in free ride. Left and right cycle the targets. Each rider keeps their own controls and workshop.
 4. On **Open challenge**, use left or right to choose Rider tag, Red Basin MX or Stunt jam. Confirm to invite the room. Others select **Join challenge** and the organizer selects **Start challenge**. The organizer can select **Close challenge** to return everyone to free ride. Anyone arriving after the countdown can watch or ride around. Open Online for the leaderboard.
-5. **Leave ride** returns to solo play. Other riders keep the room if the creator leaves. If the organizer leaves, the current challenge ends and someone else can start the next one.
+5. Select **Online → Return to solo** to ride solo, or **Ride → Leave ride** to return to the garage. Other riders keep the room if the creator leaves. If the organizer leaves, the current challenge ends and someone else can start the next one.
 
 In **Rider tag**, one person starts as it. Get close enough to bump another rider to pass it on. The new carrier has a two-second cooldown. Keep inside the flags. Most seconds free in one minute wins. **Stunt jam** scores linked tricks for one minute. **Red Basin MX** uses the same circuit as solo with separate grid slots and a 150-second limit. During a race, Recover returns you to your last gate with the clock still running.
 

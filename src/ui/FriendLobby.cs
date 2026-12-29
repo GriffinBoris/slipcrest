@@ -60,20 +60,22 @@ public partial class FriendLobby : RefCounted
         message = "";
     }
 
-    public bool online()
-    {
-        return !(addresses.Count == 0) && new GArray { INTERNET, DIRECT }.Contains(addresses[Mathf.PosMod(address_index, addresses.Count)]);
-    }
+    private string SelectedAddress => addresses.Count == 0
+        ? string.Empty
+        : addresses[Mathf.PosMod(address_index, addresses.Count)].AsString();
 
-    public bool group()
-    {
-        return online() && addresses[address_index].AsString() == INTERNET;
-    }
+    public bool online() => SelectedAddress is INTERNET or DIRECT;
 
-    public int length()
+    public bool group() => SelectedAddress == INTERNET;
+
+    public bool preview() => state == "choose" && choice is -1 or 0 or 3 && group();
+
+    public int length() => SelectedAddress switch
     {
-        return group() ? 4 : (online() ? 8 : 16);
-    }
+        INTERNET => 4,
+        DIRECT => 8,
+        _ => 16
+    };
 
     public void digit(int n)
     {
@@ -342,6 +344,13 @@ public partial class FriendLobby : RefCounted
         if (group() && !(state is "approve" or "starting" or "hosting"))
         {
             _online(ui, x, y);
+            if (preview() && ui.Get("game").As<RideGame>() is RideGame host)
+            {
+                ui.Call("txt", new Vector2(size.X - 80, size.Y - 91), RideGame.PlaceName(zone).ToUpperInvariant(),
+                    38, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>(), 2, 4);
+                ui.Call("txt", new Vector2(size.X - 80, size.Y - 54), RideGame.RIDES[host.selection[0].AsInt32()],
+                    22, ui.Get("CYAN").AsColor(), ui.Get("body").As<Font>(), 2, 3);
+            }
             return;
         }
         ui.Call("mark", x, y + 69.0, 1.08);
@@ -491,9 +500,8 @@ public partial class FriendLobby : RefCounted
             }
             string detail = choice switch
             {
-                -1 when coastal_launch => CoastDrops.Guide[zone - CoastDrops.First],
-                -1 => "Choose where everyone starts when you create a ride.",
-                0 or 3 when dry_launch => "Heron Wash is local. Choose another drop above.",
+                -1 => CoastDrops.Description(zone),
+                0 or 3 when dry_launch => "Heron Wash is local. This ride starts in Launch Valley.",
                 0 => $"Start at {drop}. Share the four-digit code with friends.",
                 1 => "Enter the four digits from your friend's pause menu.",
                 2 => "Choose a public ride with a free seat.",
@@ -525,10 +533,8 @@ public partial class FriendLobby : RefCounted
                 GArray row = rides[i].AsGodotArray();
                 double top = y + 289.0 + (i - first) * 65.0;
                 bool active = i == at;
-                ui.Call("box", x, top, WIDTH - 24.0, 59.0, active ? ui.Get("ORANGE").AsColor() : new Color("23303dc7"));
-                ui.Call("txt", new Vector2((float)(x + 26.0), (float)(top + 41.0)), row[1].AsString().ToUpperInvariant(), 32, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-                string label = row[2].AsInt32() < 10 ? string.Format(CultureInfo.InvariantCulture, "{0} / 10", row[2].AsInt32()) : "FULL";
-                ui.Call("txt", new Vector2((float)(x + WIDTH - 47.0), (float)(top + 39.0)), label, 23, !active ? ui.Get("CYAN").AsColor() : ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 2);
+                string label = row[2].AsInt32() < 10 ? $"{row[2].AsInt32()} / 10" : "FULL";
+                ui.Call("menu_choice", x, top, WIDTH - 24, 59, row[1], label, active);
             }
             if (at < 0 && rides.Count != 0)
             {

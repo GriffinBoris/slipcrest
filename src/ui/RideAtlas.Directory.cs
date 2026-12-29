@@ -14,36 +14,26 @@ public partial class RideAtlas
     {
         var g = ui.Get("game").As<RideGame>();
         var pen = new AtlasInk(ui);
-        pen.Plate(0, 0, size.X, size.Y, new Color(0x080f19fc));
-        ui.Call("mark", 75, 53, .92);
-        pen.Label(153, 75, $"FIELD GUIDE     /     {g.world_seed:000000}", 20, Cyan);
-        pen.Label(70, 149, trails ? "SUNDIAL CANYON" : "DESERT MAP", trails ? 65 : 74, Paper, true);
-        if (_available != 0)
-        {
-            pen.Label(75, 195, "PLACES", 27, trails ? Dim : Paper, true);
-            pen.Label(192, 195, "TRAILS", 27, trails ? Paper : Dim, true);
-            pen.Label(538, 193, "Q / E     •     LB / RB", 18, Dim, align: 2);
-            pen.Plate(75, 206, 463, 2, Edge);
-            pen.Plate(trails ? 193 : 75, 204, 79, 5, Copper);
-        }
+        ui.Call("map_header", size, $"{g.world_seed:000000}", trails ? "SUNDIAL CANYON" : CourseView ? "COURSE MAP" : "DESERT MAP", _available != 0, trails);
         var m = g.riders[0].As<Machine>();
         if (trails) DrawTrailList(pen, g, m);
-        else DrawPlaces(pen, m);
+        else DrawPlaces(pen, m, CourseView);
         DrawRelief(pen, g);
-        pen.Plate(74, 821, 1436, 2, Edge);
-        string fast = TravelAvailable(g)
-            ? "       X / C   Fast travel" : "";
-        string hints = trails
-            ? "↑ ↓   Trail       ← →   Zoom       Y / R   Reverse       A / Enter   Pin start"
-            : "↑ ↓   Place       ← →   Zoom       A / Enter   " + (index == 0 ? "Clear pin" : "Pin");
-        pen.Label(74, 864, hints + fast, 22, Paper, maxWidth: 1230);
-        pen.Label(1510, 864, "B / Esc   Back", 22, Dim, align: 2);
+        bool travel = TravelAvailable(g);
+        string hints = CourseView ? "↑ ↓   Place       ← →   Zoom       A / Enter   " + (zoom == 1 ? "Overview" : "Inspect") : trails
+            ? "↑ ↓   Trail       ← →   Zoom       Y / R   Reverse       A / Enter   Pin start" + (travel ? "       X / C   Fast travel" : "")
+            : PlaceHints(travel);
+        ui.Call("map_footer", hints);
     }
 
-    private void DrawPlaces(AtlasInk pen, Machine m)
+    private string PlaceHints(bool travel) =>
+        "↑ ↓   Place       ← →   Zoom       A / Enter   " + (index == 0 ? "Clear pin" : "Pin") +
+        (travel ? "       X / C   Fast travel" : "");
+
+    private void DrawPlaces(AtlasInk pen, Machine m, bool focused = false)
     {
         int start = Clamp(index - 4, 0, Max(0, rows.Count - 9));
-        int top = _available == 0 ? 183 : 232;
+        const int top = 232;
         var origin = rows[0].AsGodotArray()[1].AsVector2();
         if (rows.Count > 9)
         {
@@ -57,11 +47,13 @@ public partial class RideAtlas
             var entry = rows[j].AsGodotArray();
             bool selected = j == index;
             pen.Plate(74, y, 464, 42, selected ? Copper : Slate);
-            if (j >= 1 && j <= CoastDrops.Count && !selected) pen.Plate(74, y, 4, 42, Cyan);
+            if (!focused && j >= 1 && j <= CoastDrops.Count && !selected) pen.Plate(74, y, 4, 42, Cyan);
             pen.Label(91, y + 30, entry[0].AsString().ToUpperInvariant(), 25, selected ? Black : Paper, true, maxWidth: 332);
-            float miles = entry[1].AsVector2().DistanceTo(origin) / Mile;
-            pen.Label(523, y + 28, Invariant($"{miles:F1} MI"), 18, selected ? Black : Dim, align: 2);
+            float meters = entry[1].AsVector2().DistanceTo(origin);
+            string distance = j == 0 ? "YOU" : meters < Mile * .25f ? Invariant($"{meters / Foot:F0} FT") : Invariant($"{meters / Mile:F1} MI");
+            pen.Label(523, y + 28, distance, 18, selected ? Black : Dim, align: 2);
         }
+        if (focused) return;
         string dailyLabel = day == daily ? "COMPLETE" : Invariant($"{daily_air:F1} S AIR     +75 CR");
         pen.Label(74, 687, $"DAILY    /    {dailyLabel}", 27, Amber, true);
         string vehicle = RideGame.RIDES[m.kind].AsString().ToUpperInvariant();

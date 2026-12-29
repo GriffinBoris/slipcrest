@@ -116,7 +116,7 @@ func run():
 		a.press(-2, "up")
 		a.press(-2, "right")
 		a.press(-2, "ok")
-		expect(a.lobby.coastal_launch and a.lobby.zone == 15 and a.site == 0, "choose Kestrel from Online free ride only")
+		expect(a.lobby.coastal_launch and a.lobby.zone == 15 and a.overview()==15 and a.site == 0, "choose Kestrel from Online free ride only")
 	elif not public_test:
 		expect(a.lobby.dry_launch != wash, "tell host about local drop fallback before connecting")
 	if not public_test:
@@ -191,6 +191,8 @@ func run():
 		await reconcile(a,b)
 	b.pause_ride()
 	b.press(-2, "down")
+	b.press(-2, "down")
+	expect(b.rows()[b.cursor]=="Teleport to rider","rider list follows the map")
 	b.press(-2, "ok")
 	expect(b.session.picking and b.session.target == 1, "target chosen by ID")
 	b.press(-2, "ok")
@@ -281,6 +283,8 @@ func run():
 	leave_ride(extra)
 	b.pause_ride()
 	b.press(-2, "down")
+	b.press(-2, "down")
+	expect(b.rows()[b.cursor]=="Teleport to rider","rider list follows the map")
 	b.press(-2, "ok")
 	b.session.target = 1
 	a.garage()

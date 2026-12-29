@@ -17,7 +17,9 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 
 ## In development
 
-- Host at the coast directly from **Multiplayer → Online free ride → Drop zone**. From **Create ride** press **RB / E** once to switch from Launch Valley to Kestrel Beach. In an existing online free ride use **Pause → Desert map → Places** and press **X / C** on a named destination to travel. The three coastal stops are at the top.
+- In **Single Player** and **Split screen**, go up from **Free ride** to choose a drop. Preview the terrain, confirm the place, then confirm Free ride to start.
+- Open the ride menu with **Start / Esc**. **Map** is directly below Resume and **Return to garage** is one press up. Use **M** to toggle the map when riding in a single view with the default keys. The game shows the current region after you travel. In a race the same map shows the course and gates.
+- Host at the coast directly from **Multiplayer → Online free ride → Drop zone**. From **Create ride** press **RB / E** once to switch from Launch Valley to Kestrel Beach. In an existing online free ride use **Pause → Map → Places** and press **X / C** on a named destination to travel. The three coastal stops are at the top.
 - Ride the same stretch of Sundial Canyon a few times. Graded trails now cut more deeply over filled washes than over shallow sandstone. Loose material piles up along the ruts.
 
 ## New in 0.33.2
@@ -94,9 +96,9 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 ## Rides and events
 
 - **Single Player → Delivery route** starts at Copper Wells. Select **Red Basin MX** or **Parks & games** from Single Player to go directly to those activities.
-- **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. Choose **Map → Return to garage** after leaving the room.
+- **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. In the development build, choose **Pause → Leave ride** for the garage or **Online → Return to solo** to stay in Copper Run.
 - The delivery and racing area keeps its own builds and MX times. Open **Menu → Workshop** there or use **T** on a keyboard. Free ride and split-screen share the main Workshop.
-- **Pause → Desert map** in free ride. Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
+- Open **Pause → Map** in free ride (**Desert map** on 0.33.2). Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
 - **Recovery call** sends a solo rider to a buried quad. Stop within 30 ft and use the tow binding. Ease forward and pull the quad 60 ft to earn 125 CR. The optional **Winch** reels in slack under low tension. The map saves your best recovery time.
 - Find six parts marked by yellow crates with blue flags. Each pays 60 CR. Land the daily airtime target for 75 CR once per UTC day. Drive five free-ride miles with a vehicle to unlock Midnight for it, or recover all six parts to unlock it across the garage. Choose liveries in **Workshop → Performance lab**. All vehicles remain available.
 - With **Wear & heat** on, impacts can bend suspension and sliding wears tires independently. An overheated motor cuts out briefly. Ease off to cool it or stop and service the vehicle. A manual clutch release under throttle helps break traction.
@@ -141,7 +143,7 @@ Choose **Free ride → Launch Valley**. When you see the windmill, bear right to
 - **Multiplayer → Online free ride → Create ride** starts an unlisted ride immediately. Send the four digits in the ride menu to friends. Select **Join with code** to enter them. Anyone with the code can join.
 - **Create public ride** lists a generated name and current rider count under **Browse rides**. There are ten seats in total. The creator can leave and the room stays open until the last rider leaves.
 - **Pause → Teleport to rider** lists vehicles and distances. Select a rider to arrive on clear sand near them. These rooms keep running while the menu is open.
-- **Compact** free ride is 5.1 miles across, half the original width and length, centered on your drop zone. In offline free ride use **Pause → Map size → Open** for unrestricted travel. Events, saved lines and the two-player Private pair and LAN modes keep the original coordinates.
+- **Compact** free ride is 5.1 miles across, half the original width and length, centered on your drop zone. New offline profiles start on Open. To change an older choice use **Pause → Map size → Open**. Events, saved lines and the two-player Private pair and LAN modes keep the original coordinates.
 - [Room guide, controller instructions and two-player options](docs/FRIENDS.md)
 
 ## Power slides and living dunes in 0.20.1

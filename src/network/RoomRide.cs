@@ -138,7 +138,7 @@ public partial class RoomRide : FriendRide
         {
             g.cameras[0].As<ChaseCamera>().initialized = false;
         }
-        g.notify_user(string.Format(CultureInfo.InvariantCulture, "{0}    /    Code  {1}", room.title, room.invite));
+        if (!g.hud) g.notify_user($"{room.title}    /    Code  {room.invite}");
     }
 
     public void unhook(RideGame g)

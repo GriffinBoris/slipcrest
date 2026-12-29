@@ -6,8 +6,6 @@ namespace Slipcrest.Runtime;
 // Godot exposes instance properties to GDScript. Read the live C# constants here.
 public partial class HudLabels : RefCounted
 {
-    public Vector2 BasinMxCenter => BasinMx.CENTER;
-    public int BasinMxCount => BasinMx.COUNT;
     public int BasinMxTotal => BasinMx.TOTAL;
     public GArray CopperRoomGroups => CopperRoom.GROUPS;
     public double CopperRunHold => CopperRun.HOLD;
@@ -16,14 +14,11 @@ public partial class HudLabels : RefCounted
     public GArray CopperRunWork => CopperRun.WORK;
     public int DispatchTourLength => DispatchTour.LENGTH;
     public GArray DispatchTourLocations => DispatchTour.LOCATIONS;
-    public GArray DistrictNames => District.NAMES;
-    public GArray DistrictSites => District.SITES;
     public GArray FieldGamesFleet => FieldGames.FLEET;
     public GArray FieldGamesGuide => FieldGames.GUIDE;
     public GArray FieldGamesHints => FieldGames.HINTS;
     public GArray FieldGamesMenu => FieldGames.MENU;
     public int FieldGamesMx => FieldGames.MX;
-    public GArray FieldGamesTrim => FieldGames.TRIM;
     public GArray KeyBindingsLabels => KeyBindings.LABELS;
     public GArray MachineDrawbar => Machine.DRAWBAR;
     public int MachineUtv => Machine.UTV;

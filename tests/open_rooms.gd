@@ -48,7 +48,7 @@ func leave(g):
 
 func map(g,check_rows:=true):
 	g.pause_ride()
-	g.cursor=g.rows().find("Desert map")
+	g.press(-2,"down")
 	g.press(-2,"ok")
 	if not check_rows: return
 	expect(g.atlas.open and not g.atlas.trails,"directly into places")
@@ -93,6 +93,7 @@ func away():
 		b.press(-2,"cam")
 		var m=b.riders[0]
 		expect(not b.atlas.open and b.session.epoch==1 and m.p.z< -2500. and m.v.length()<.1,"coast arrival")
+		expect(b.atlas.location(b,0)=="Kestrel Beach","the HUD follows travel without changing the spawn")
 		b.boundary(m)
 		expect(m.p.z< -2500. and b.area_center==Vector2.ZERO and b.session.origin==origin,"no recentering or snap back")
 		b.session.command(b,"restart")
@@ -151,6 +152,7 @@ func grid(seed:int):
 			var m=g.riders[0]
 			var p:=Vector2(m.p.x,m.p.z)
 			expect(not g.atlas.open and g.session.epoch==seat+1 and p.distance_to(g.start_at(zone))<40.,"seat %d on drop %d"%[seat,zone])
+			expect(g.atlas.location(g,0)==g.place_name(zone),"arrival label matches place")
 			for q in points: spacing=minf(spacing,p.distance_to(q))
 			points.append(p)
 			dry=dry and survey.Depth(g.sand,p)<=.08

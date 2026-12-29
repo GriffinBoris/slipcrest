@@ -15,6 +15,7 @@ internal sealed class ReliefMap
     private ImageTexture? _texture;
     private Vector2 _center;
     private float _span;
+    private Vector2[][]? _routes;
     private byte[]? _rgb;
     private float[]? _height;
     internal readonly List<(int Id, Vector2[] Path)> Lines = [];
@@ -26,6 +27,7 @@ internal sealed class ReliefMap
     internal void Clear()
     {
         _span = 0;
+        _routes = null;
         _height = null;
         _rgb = null;
         _texture = null;
@@ -58,9 +60,10 @@ internal sealed class ReliefMap
 
     private static byte Byte(float c) => (byte)Clamp(c, 0, 255);
 
-    internal ImageTexture Draw(TerrainField field, Vector2 center, float span)
+    internal ImageTexture Draw(TerrainField field, Vector2 center, float span, Vector2[][]? routes = null)
     {
-        if (_texture != null && _center == center && _span == span) return _texture;
+        if (_texture != null && _center == center && _span == span && _routes == routes) return _texture;
+        _routes = routes;
         _span = span;
         _center = center;
         var height = _height ??= new float[Stride * (Height + 2)];
@@ -161,22 +164,22 @@ internal sealed class ReliefMap
         Lines.Clear();
         var points = new List<Vector2>();
         Vector2 Project(Vector2 p) => Frame.GetCenter() + (p - _center) * (Frame.Size.X / _span);
-        for (int id = 0; id < SundialTrail.All.Length; id++)
+        for (int id = 0; id < (_routes?.Length ?? SundialTrail.All.Length); id++)
         {
-            var road = SundialTrail.All[id];
-            var start = Project(road.Start);
-            for (int i = 1; i < road.Path.Length; i++)
+            var path = _routes?[id] ?? SundialTrail.All[id].Path;
+            var start = Project(path[0]);
+            for (int i = 1; i < path.Length; i++)
             {
-                var end = Project(road.Path[i]);
+                var end = Project(path[i]);
                 float from = 0, to = 1;
                 if (Clip(start, end - start, ref from, ref to))
                 {
                     if (points.Count == 0) points.Add(start.Lerp(end, from));
                     var next = start.Lerp(end, to);
-                    if (points[^1].DistanceSquaredTo(next) > 3 || to < 1 || i == road.Path.Length - 1)
+                    if (points[^1].DistanceSquaredTo(next) > 3 || to < 1 || i == path.Length - 1)
                         points.Add(next);
                 }
-                if (to < 1 || i == road.Path.Length - 1 || !Frame.Grow(-5).HasPoint(end))
+                if (to < 1 || i == path.Length - 1 || !Frame.Grow(-5).HasPoint(end))
                 {
                     if (points.Count > 1) Lines.Add((id, points.ToArray()));
                     points.Clear();

@@ -154,6 +154,7 @@ func run():
 				break
 		b.pause_ride()
 		b.press(-2,"down")
+		b.press(-2,"down")
 		b.press(-2,"ok")
 		check(b.session.picking and b.session.target == 1,"select coastal host")
 		b.press(-2,"ok")

@@ -100,6 +100,7 @@ public partial class RideGame
 
     public int overview()
     {
+        if (mode == Mode.FRIEND && lobby.preview()) return lobby.zone;
         if (mode != RideGame.Mode.GARAGE)
         {
             return -1;

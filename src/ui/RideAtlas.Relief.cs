@@ -24,7 +24,7 @@ public partial class RideAtlas
         pen.Ui.DrawColoredPolygon(_arrow, color);
     }
 
-    private void DrawRelief(AtlasInk pen, RideGame g)
+    private void DrawRelief(AtlasInk pen, RideGame g, CopperGame? district = null)
     {
         var frame = ReliefMap.Frame;
         var ui = pen.Ui;
@@ -44,13 +44,18 @@ public partial class RideAtlas
             pen.Plate(590, 80 + i * 90, 920, 1, grid);
         }
 
-        foreach (var (id, path) in _relief.Lines)
-            if (Listed(id)) ui.DrawPolyline(path, Keyline, trails ? 6 : 4, true);
-        foreach (var (id, path) in _relief.Lines)
+        if (district != null) DistrictRoutes(pen, district);
+        else if (CourseView) DrawCourse(pen, g);
+        else
         {
-            if (!Listed(id)) continue;
-            var ink = (_book.Personal & (1 << id)) != 0 ? Cyan : Trace;
-            ui.DrawPolyline(path, ink, trails ? 2.8f : 1.7f, true);
+            foreach (var (id, path) in _relief.Lines)
+                if (Listed(id)) ui.DrawPolyline(path, Keyline, trails ? 6 : 4, true);
+            foreach (var (id, path) in _relief.Lines)
+            {
+                if (!Listed(id)) continue;
+                var ink = (_book.Personal & (1 << id)) != 0 ? Cyan : Trace;
+                ui.DrawPolyline(path, ink, trails ? 2.8f : 1.7f, true);
+            }
         }
         if (trails)
         {
@@ -90,8 +95,11 @@ public partial class RideAtlas
                 pen.Dot(pos, 5, row[2].AsBool() ? Paper : Amber);
             }
             var cursor = project(rows[index].AsGodotArray()[1].AsVector2());
-            ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Black, 6, true);
-            ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Amber, 3, true);
+            if (frame.Grow(-24).HasPoint(cursor))
+            {
+                ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Black, 6, true);
+                ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Amber, 3, true);
+            }
         }
 
         if (!trails && span > 4000)
@@ -113,15 +121,20 @@ public partial class RideAtlas
                 pen.Dot(remote, 5, Amber);
             }
         }
+        if (g.session.playing && g.session is not RoomRide && g.session.remote is Machine partner)
+        {
+            var pos = project(flat(partner));
+            Arrow(pen, pos, new Vector2(partner.basis.Z.X, partner.basis.Z.Z).Normalized(), Amber);
+        }
         for (int i = g.active - 1; i >= 0; i--)
         {
             var m = i == 0 ? player : g.riders[i].As<Machine>();
             if (trails && project(flat(m)).DistanceTo(project(Entry)) < 32) continue;
             Arrow(pen, project(flat(m)), new Vector2(m.basis.Z.X, m.basis.Z.Z).Normalized(), i == 0 ? Cyan : Amber);
         }
-        if (has_pin)
+        if (district != null ? district.waypoint > 0 : has_pin)
         {
-            var waypoint = project(pin);
+            var waypoint = project(district != null ? district.map_place(district.waypoint) : pin);
             if (frame.Grow(-12).HasPoint(waypoint)) ui.DrawArc(waypoint, 10, 0, Mathf.Tau, 24, Amber, 3, true);
         }
         if (trails)

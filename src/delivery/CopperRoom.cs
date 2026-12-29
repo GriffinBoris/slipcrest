@@ -95,19 +95,19 @@ public partial class CopperRoom : RefCounted
     {
         if (!active)
         {
-            return new GArray { "Create private ride", "Enter invite code" };
+            return new GArray { "Create ride", "Join with code" };
         }
         if (!live)
         {
             return new GArray { "Cancel connection" };
         }
         Rally r = ((RoomRide)game.session).rally;
-        GArray rows = new GArray { r.owner != 0 ? r.action(((RoomRide)game.session).room.you) : "Open challenge", "Find a rider" };
+        GArray rows = new GArray { r.owner != 0 ? r.action(((RoomRide)game.session).room.you) : "Open challenge", "Teleport to rider" };
         if (r.owner == ((RoomRide)game.session).room.you)
         {
             rows.Add("Close challenge");
         }
-        rows.Add("Leave ride");
+        rows.Add("Return to solo");
         return rows;
     }
 

@@ -68,7 +68,13 @@ public partial class ModePicker : RefCounted
         int count = items.Count - ACTIONS.Count;
         int paired = Paired(items);
         int rows = count - paired / 2;
+        // The drop selector sits above the grid. Confirm returns to the
+        // one-press Free ride tile without starting a session unexpectedly.
+        if (action == "Drop zone")
+            return cmd == "up" ? ACTIONS[0].AsString() : "Ride";
         int index = items.IndexOf(action);
+        if ((cmd == "up" && index is 0 or 1) || (cmd == "down" && index >= count))
+            return "Drop zone";
         bool footer = index >= count;
         int row = footer ? rows : index < paired ? index / 2 : index - paired / 2;
         int column = footer ? index - count : index < paired ? index % 2 : 0;
@@ -112,7 +118,7 @@ public partial class ModePicker : RefCounted
             foreach (int side in new[] { -1, 1 })
             {
                 var tint = side > 0 ? ui.Get("ORANGE").AsColor() : col;
-                if (col == ui.Get("PAPER").AsColor()) tint = col;
+                if (col == ui.Get("INK").AsColor()) tint = col;
                 ui.Call("stroke", new Vector2[]
                 {
                     p + new Vector2(0, 17), p + new Vector2(0, 9), p + new Vector2(side * 14, 2),
@@ -194,11 +200,18 @@ public partial class ModePicker : RefCounted
     public static void draw(Node2D ui, Vector2 s, GArray items, string selected, string hint)
     {
         RideGame g = ui.Get("game").As<RideGame>();
-        double y = 202.0 + (s.Y - 900.0) * .35;
+        double y = 192.0 + (s.Y - 900.0) * .35;
+        var ink = ui.Get("INK").AsColor();
+        var white = ui.Get("PAPER").AsColor();
+        var cyan = ui.Get("CYAN").AsColor();
+        var plate = ui.Get("SLATE").AsColor();
+        string start = g.place_name(g.site);
+        ui.Call("menu_choice", 79, y, 678, 57, "Drop zone", $"‹   {start}   ›", selected == "Drop zone", true);
+        y += 68;
         int cols = items.Count - ACTIONS.Count;
         int paired = Paired(items);
-        double pitch = 470.0 / (cols - paired / 2);
-        Color muted = new Color("c4d1d7");
+        double pitch = 413.0 / (cols - paired / 2);
+        Color muted = ui.Get("DIM").AsColor();
         for (int i = 0; i < cols; i++)
         {
             string id = items[i].AsString();
@@ -210,33 +223,34 @@ public partial class ModePicker : RefCounted
             double w = wide ? 678.0 : 334.0;
             string title = id == "Ride" ? "Free ride" : id;
             string description = unavailable ? "Save a course first" : SUBTITLE.GetValueOrDefault(id, "").AsString();
-            ui.Call("slash", x, top, w, pitch - 7, active ? ui.Get("ORANGE").AsColor() : new Color("0e1c29e8"));
+            if (id == "Ride") description = start;
+            ui.Call("box", x, top, w, pitch - 6, active ? ui.Get("ORANGE").AsColor() : plate);
             if (id == "Tow rescue")
             {
                 description = "Pull your partner free";
-                ui.Call("txt", new Vector2((float)(x + w - 31), (float)(top + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ui.Get("PAPER").AsColor() : ui.Get("CYAN").AsColor(), ui.Get("body").As<Font>(), 2);
+                ui.Call("txt", new Vector2((float)(x + w - 31), (float)(top + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ink : cyan, ui.Get("body").As<Font>(), 2);
             }
             if (id == "Heron Fork")
             {
                 var font = ui.Get("DISPLAY").As<Font>();
-                var mutedInk = new Color("102330");
+                var mutedInk = ink;
                 string mark = RideEvents.record_key(RideEvents.HERON);
                 string Best(string line, string suffix) => g.@event.records.TryGetValue(mark + suffix, out var time)
                     ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:F2}", line, time.AsDouble()) : line;
                 ui.Call("txt", new Vector2((float)(x + w - 182), (float)(top + 43)), Best("FORD", "-ford"), 23, active ? mutedInk : ui.Get("CYAN").AsColor(), font, 2);
-                ui.Call("txt", new Vector2((float)(x + w - 30), (float)(top + 43)), Best("BANK", "-bank"), 23, active ? ui.Get("PAPER").AsColor() : ui.Get("ORANGE").AsColor(), font, 2);
+                ui.Call("txt", new Vector2((float)(x + w - 30), (float)(top + 43)), Best("BANK", "-bank"), 23, active ? ink : ui.Get("ORANGE").AsColor(), font, 2);
             }
-            icon(ui, new Vector2((float)(x + 43), (float)(top + 36)), id, active ? ui.Get("PAPER").AsColor() : (unavailable ? ui.Get("DIM").AsColor() : ui.Get("CYAN").AsColor()));
-            ui.Call("txt", new Vector2((float)(x + 81), (float)(top + 34)), title.ToUpperInvariant(), 31, unavailable && !active ? ui.Get("DIM").AsColor() : ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-            ui.Call("txt", new Vector2((float)(x + 82), (float)(top + 57)), description, 19, active ? ui.Get("PAPER").AsColor() : muted);
+            icon(ui, new Vector2((float)(x + 43), (float)(top + 31)), id, active ? ink : (unavailable ? muted : cyan));
+            ui.Call("txt", new Vector2((float)(x + 81), (float)(top + 30)), title.ToUpperInvariant(), 30, active ? ink : unavailable ? muted : white, ui.Get("DISPLAY").As<Font>());
+            ui.Call("txt", new Vector2((float)(x + 82), (float)(top + 51)), description, 18, active ? ink : muted);
         }
-        y += 480.0;
+        y += 423.0;
         for (int i = 0; i < ACTIONS.Count; i++)
         {
             double x = 79.0 + i * 230.0;
             bool active = ACTIONS[i].AsString() == selected;
-            ui.Call("slash", x, y, 218, 54, active ? ui.Get("ORANGE").AsColor() : new Color("162536da"), 8.0);
-            ui.Call("txt", new Vector2((float)(x + 109), (float)(y + 36)), ACTIONS[i].AsString().ToUpperInvariant(), 26, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>(), 1);
+            ui.Call("box", x, y, 218, 54, active ? ui.Get("ORANGE").AsColor() : plate);
+            ui.Call("txt", new Vector2((float)(x + 109), (float)(y + 36)), ACTIONS[i].AsString().ToUpperInvariant(), 26, active ? ink : white, ui.Get("DISPLAY").As<Font>(), 1);
         }
         int kind = activity(g, selected);
         if (kind >= 0)
@@ -247,9 +261,12 @@ public partial class ModePicker : RefCounted
                 hint = "Choose Build a course and save a route on this landscape to unlock the race.";
             }
         }
+        if (selected == "Drop zone") hint = CoastDrops.Description(g.site);
+        if (selected == "Ride") hint = $"Start at {start}. Press ↑ to change the drop zone.";
         ui.Call("txt", new Vector2(87, s.Y - 105), hint, 21, ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 0, 3);
         string help = kind < 0 || locked(g, selected) ? "A / Enter    Select" : "A / Enter    Ride";
-        if (selected == "Tow rescue")
+        if (selected == "Drop zone") help = "← →   Change drop         A / Enter    Done";
+        else if (selected == "Tow rescue")
         {
             help += "         ←  →    Distance";
         }

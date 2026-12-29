@@ -22,6 +22,14 @@ A fresh checkout imported in 119.1 s on the same machine. Preloading 79 texture 
 
 After freeing the last game scene in a headless suite, call `preload("res://tests/fixtures/scene_cleanup.gd").finish(self, status)` and return. This lets local references go before the engine drains managed finalizers. Tests that inspect the scene tree after cleanup can await `drain(self)` and quit themselves. If Godot reports a fatal native crash and stalls, the runner allows three seconds for a backtrace, stops that process and reports the test as failed. The same error, warning and success checks apply on a normal exit.
 
+## Map and menu consistency
+
+The Open Desert and Open rooms suites exercise one-press starts, the drop selector, map position, independent tab wrapping, the single-view M shortcut, split keyboard ownership, gate inspection and location changes after travel. When checking screens, set a separate game data directory so the test has a fresh garage. Use a foreground graphics device for the following checks.
+
+- Run `SLIPCREST_ENTRY_STILLS=1 tools/godot --audio-driver Dummy --disable-render-loop --disable-vsync --max-fps 120 -s tests/copper_entry.gd`. Compare the garage, split, workshop, solo, delivery, MX, games and online screenshots at 1600 × 900 and 1280 × 800.
+- Run `tools/godot --audio-driver Dummy --disable-render-loop --disable-vsync --max-fps 120 -s tests/copper_play.gd` to check map zoom, pinning without moving, fast travel, the working mill, menu transitions and activity resets.
+- With the relay paths set, run `tools/check-copper-rooms copper_menu` for two processes, controller and keyboard invites, live maps and safe return to solo. Check for the final test summary and no engine errors.
+
 ## Wear the Sundial trails
 
 Run `tools/godot --headless -s tests/sundial.gd` after building. The suite surveys the 13 centerlines every 3 m, checks both contact solvers on stone, salt, gravel and dune sand, then measures traffic and sustained wheelspin. Run with `-- --stress` and again with `-- --stress --reverse` to drive all 13 trails in both directions with six vehicles. Test new grades with fixed inputs before changing controller gains.

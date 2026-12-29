@@ -2,7 +2,7 @@
 
 ## Ride Kestrel Coast
 
-Choose **Free ride → Drop zone**. Starting at Launch Valley, go right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. These three starts work in local split-screen. For a longer ride, head north from Razorback and ride over the high dunes to the water. The ocean follows the north side of the world. The warmer desert and canyon are still connected to the south.
+In a development build, highlight **Free ride** under **Single Player** or **Multiplayer → Split screen**. Press up once to see **Drop zone**, then look at the landscape on the right. Confirm the place and press **A / Enter** once more to ride. Starting at Launch Valley, go right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. These three starts work in local split-screen. For a longer ride, head north from Razorback and ride over the high dunes to the water. The ocean follows the north side of the world. The warmer desert and canyon are still connected to the south.
 
 Follow the firm strand west with the surf on your right. At the gap in the first dune, turn inland and follow the water into the marsh. At Alder Flats follow the drop heading to cross the creek under power, then try the same crossing in the ruts. The mud is deep enough to bog a spinning tire. Sustained submersion brings just that rider back to firm ground and releases a tow.
 
@@ -12,15 +12,21 @@ For a fast beach run, stay on the sand past the creek. Half a kilometre west of 
 
 Try the open gap straight ahead of the Alder Flats start before weaving through the woods. The pale trees have forked trunks. The taller pines favor high ground. Grass, reeds and ferns bend beneath the vehicle. A tire can go through a fern, but a glancing hit on a trunk turns the chassis and a hard hit can eject the rider.
 
-**Online free ride in development** has a Drop zone row above Create ride. Use **RB / E** to change it without leaving Create ride, or move up and choose with left and right. Confirm **Create ride** and share the code. You can also use **Pause → Desert map → Places** in an existing free ride. Select a coastal stop and press **X / C** to travel there.
+**Online free ride in development** has a Drop zone row above Create ride. Use **RB / E** to change it without leaving Create ride, or move up and choose with left and right. Confirm **Create ride** and share the code. You can also use **Pause → Map → Places** in an existing free ride. Select a coastal stop and press **X / C** to travel there.
 
 On **0.33.2**, select a coastal drop in Single Player by highlighting Free ride and pressing **RB / E**, then back out to Multiplayer and create the room. The group starts at Razorback. Ride north together. The flooded east district and Heron Fork remain local.
+
+## Ride menu in development
+
+Press **Menu / Start** or **Esc**. The first two rows are **Resume** and **Map**. Press up from Resume for **Return to garage** or **Leave ride**. The ride keeps moving in a live room. Switch tabs with the shoulder buttons or **Q / E**. In a single view, press **M** to open or close the map directly if it is free in both key layouts.
+
+Use the same map controls for the desert and Copper Run. Press **A / Enter** to pin a stop or clear the pin at Current position. Use **X / C** to travel when shown. Each district keeps its own roads and events. A solo race or tow rescue shows the start and gates. Inspect the course with **A / Enter** without moving a vehicle. The ford is blue and the bank is orange in Heron Fork.
 
 ## Ride Sundial Canyon
 
 Start in **Free ride → Launch Valley**. Bear right from the starting line toward the numbered board and go through the sandstone arch. Follow the orange posts. At the first fork climb The Staircase for the high rim, or take the channel through Sundial Canyon. The 13 gravel trails cover 13.615 km in total. Continue straight past the last valley sprint marker for a long sandy jump through the walls. Its outer shoulders have steeper takeoffs. Use identical builds for all riders.
 
-**Pause → Desert map → Trails** uses E or RB to switch tabs. Choose a trail, change the zoom with left or right and press R or Y to reverse the start. Enter or A places a waypoint. C or X takes both local riders there, facing down the trail. The place list keeps its own zoom. Online, use a pin to meet at a timed trailhead. Travel is available at named drops on the Places tab.
+**Pause → Map → Trails** uses E or RB to switch tabs. Choose a trail, change the zoom with left or right and press R or Y to reverse the start. Enter or A places a waypoint. C or X takes both local riders there, facing down the trail. The place list keeps its own zoom. Online, use a pin to meet at a timed trailhead. Travel is available at named drops on the Places tab.
 
 Ride through the first 12 metres to start timing. The last 12 metres are also clear of the clock so you can turn at a junction. Stay within 15 m of the trail. A reset, tow, swap, crash or shortcut cancels the time. Personal bests are separate for each vehicle and direction. Finish all 13 on your profile to unlock the Sundial paint and kit in the workshop. The crew count combines the trails ridden this outing on the same screen or in a room. Teammates cannot change your personal journal. The three-byte stamp travels in the existing free-ride beacon and a late joiner learns the current count from other riders.
 

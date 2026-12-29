@@ -15,6 +15,13 @@ internal static class CoastDrops
         "Find the creek in the woods. Low ground holds water and deep mud.",
         "Descend the open sand toward the coast."
     ];
+    internal static string Description(int site) => Contains(site) ? Guide[site - First] : site switch
+    {
+        Parks.WashDrop => "Cross both channels or follow the dry bank around the wash.",
+        0 => "Follow the orange trail posts, or choose Kestrel Beach for the ocean.",
+        _ => "Find surf at Kestrel Beach and wooded mud at Alder Flats."
+    };
+
     internal static bool Contains(int site) => site >= First && site < First + Count;
 
     // One order for Ride setup and the multiplayer drop selector. A saved

@@ -47,9 +47,21 @@ func mode_picker():
 	g.press(-2,"ok")
 	var picker = ModePickerApi
 	for mode in [spec.ModePickerSolo,spec.ModePickerSplit]:
+		g.press(-2,"up")
+		expect(g.rows()[g.cursor]=="Drop zone","up to drop from Free ride")
+		g.press(-2,"right")
+		expect(g.site==15 and g.value("Drop zone")=="Kestrel Beach","direct Kestrel selection in solo and split")
+		g.press(-2,"ok")
+		expect(g.rows()[g.cursor]=="Ride" and g.mode==spec.RideGameModeGarage,"return to one-press Free ride")
+		g.press(-2,"right")
+		g.press(-2,"up")
+		g.press(-2,"left")
+		expect(g.site==0 and g.activity==spec.RideEventsFree,"drop zone leaves the fixed course first")
+		g.press(-2,"down")
 		var reached := {"Ride":true}
-		for _pass in 7:
+		for _pass in 8:
 			g.press(-2,"down")
+			if g.rows()[g.cursor]=="Drop zone": continue
 			for _step in 6:
 				g.press(-2,"right")
 				reached[g.rows()[g.cursor]] = true
@@ -81,6 +93,49 @@ func mode_picker():
 	expect(g.mode==spec.RideGameModeJoin,"leader mode waits for a second input")
 	g.press(3,"ok")
 	expect(g.active==2 and g.event.kind==spec.RideEventsFollow,"second pad starts leader mode")
+	g.free()
+
+
+func course_map():
+	var g = game()
+	var key := InputEventKey.new()
+	key.keycode = KEY_M
+	key.physical_keycode = KEY_M
+	key.pressed = true
+	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsHeron,spec.RideEventsDrag,spec.RideEventsClimb,spec.RideEventsBuild,spec.RideEventsStyle]:
+		g.activity=mode
+		g.launch()
+		var m=g.riders[0]
+		var pos:Vector3=m.p
+		var clock:float=g.event.clock
+		g.dispatch_input(key)
+		expect(g.mode==spec.RideGameModePause and g.atlas.open and g.cursor==1, "direct M map %d"%mode)
+		if mode==spec.RideEventsFree:
+			g.dispatch_input(key)
+			expect(g.mode==spec.RideGameModeRide and not g.atlas.open,"M toggles back to riding")
+		else:
+			var names:Array=g.atlas.rows.map(func(row):return row[0])
+			expect(names.slice(0,2)==["Current position","Start"],"course opens at rider %d"%mode)
+			if mode==spec.RideEventsHeron:
+				expect(names.size()==9 and names.slice(2,4)==["Ford gate 1","Bank gate 1"] and names[-1]=="Finish","both paths and one finish")
+			g.press(-2,"next_tab")
+			g.press(-2,"down")
+			g.press(-2,"cam")
+			g.press(-2,"ok")
+			expect(g.atlas.open and not g.atlas.trails and g.atlas.zoom==1 and not g.atlas.has_pin,"read-only course detail")
+			expect(m.p==pos and g.event.clock==clock,"viewing a race never advances or moves a rider")
+			g.press(-2,"back")
+			expect(not g.atlas.open and g.cursor==1 and g.rows()[1]=="Desert map","back returns to Map")
+			g.press(-2,"back")
+		g.garage()
+	g.layout=1
+	g.launch()
+	g.dispatch_input(key)
+	expect(g.mode==spec.RideGameModeRide,"M stays available to the second keyboard in split screen")
+	g.pause_ride()
+	g.press(-2,"down")
+	g.press(-2,"ok")
+	expect(g.atlas.open,"same controller position in split")
 	g.free()
 
 
@@ -122,6 +177,14 @@ func menu_and_map():
 	expect(shaped[2]>.25 and shaped[8] and controls[2]==.25,"steering curve preserves raw input and clutch")
 	var atlas = g.atlas
 	g.pause_ride()
+	g.press(-2,"up")
+	expect(g.rows()[g.cursor]=="Garage","up from resume stays on ride and returns to garage")
+	g.press(-2,"next_tab")
+	g.press(-2,"up")
+	expect(g.rows()[g.cursor]=="Quit","settings stays separate from ride")
+	g.press(-2,"prev_tab")
+	g.press(-2,"down")
+	expect(g.rows()[g.cursor]=="Desert map","map directly below resume")
 	var east := Vector2(13150.,0.)
 	expect(not g.compact and g.inside_area(east), "free ride starts open on a fresh profile")
 	choose(g,"Map size")
@@ -137,6 +200,7 @@ func menu_and_map():
 	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
 	g.press(-2,"cam")
 	expect(g.area_center==spec.DistrictSites[0] and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
+	expect(g.atlas.location(g,0)=="Copper Wells","HUD reads current location after fast travel")
 	m.spawn(Vector2.ZERO)
 	g.recover(0,true)
 	expect(RideAtlasApi.flat(m).distance_to(g.area_center)<.3,"restart uses new drop")
@@ -387,6 +451,7 @@ func run():
 	garage_camera()
 	budget()
 	mode_picker()
+	course_map()
 	patches()
 	menu_and_map()
 	rescue()

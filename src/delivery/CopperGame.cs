@@ -191,6 +191,8 @@ public partial class CopperGame : Node
         g.cameras[0].As<ChaseCamera>().portrait(0.0);
         g.cameras[0].As<ChaseCamera>().mode = 0;
         play.screen = 0;
+        waypoint = 0;
+        zoomed = false;
         if (other_motor != null)
         {
             other_motor.set_frozen(!driving);
@@ -295,7 +297,7 @@ public partial class CopperGame : Node
 
     public async void return_to_garage()
     {
-        if (ending || online.active)
+        if (ending)
         {
             return;
         }
@@ -305,6 +307,7 @@ public partial class CopperGame : Node
             return;
         }
         ending = true;
+        if (online.active) online.stop();
         g.stop_rumble();
         if (other_motor != null)
         {
@@ -381,6 +384,7 @@ public partial class CopperGame : Node
         if (e is InputEventKey)
         {
             key = (int)((InputEventKey)e).Keycode;
+            if (driving && play.screen == 0 && (Key)key == Key.M && !g.controls.binds.driver.MapKey(e)) return;
             pad = -2;
         }
         else if (e is InputEventJoypadButton)
@@ -410,7 +414,7 @@ public partial class CopperGame : Node
         }
         if (driving && !paused && (new GArray { (int)Key.Tab, (int)Key.M, (int)Key.T, (int)Key.P }.Contains(key) || (JoyButton)button == JoyButton.Start))
         {
-            panel((Key)key == Key.T ? 3 : ((Key)key == Key.P ? 2 : 1));
+            panel((Key)key switch { Key.T => Workshop, Key.P => Games, Key.M => Chart, _ => Ride });
             return;
         }
         if ((Key)key == Key.Escape || (JoyButton)button == JoyButton.Start)
@@ -421,7 +425,7 @@ public partial class CopperGame : Node
             }
             else if (driving)
             {
-                panel(online.active ? 4 : 1);
+                panel(Ride);
             }
             else
             {
@@ -525,6 +529,7 @@ public partial class CopperGame : Node
             g.advance(dt, new GArray { drive });
             CopperRun.tick(route, g, dt);
             play.step(dt);
+            CheckWaypoint();
         }
         else if (film.ticks < DispatchTour.LENGTH)
         {
@@ -548,6 +553,7 @@ public partial class CopperGame : Node
             online.tick(dt);
             if (online.live != was_online || !online.active)
             {
+                waypoint = 0;
                 late = g.weather == 1;
                 apply_light();
                 quality();
@@ -597,172 +603,6 @@ public partial class CopperGame : Node
         }
         hud.Set("hints", Math.Max(0.0, hud.Get("hints").AsDouble() - dt));
         hud.QueueRedraw();
-    }
-
-    public void panel(int page)
-    {
-        int old = play.screen;
-        if (page != 4)
-        {
-            online.entering = false;
-        }
-        if (page == 4)
-        {
-            g.menu_pad = pad;
-        }
-        play.screen = page;
-        play.row = 0;
-        // The workshop previews the assembled vehicle at its real location.
-        if (page == 1)
-        {
-            route.Chart(g.sand.soil);
-        }
-        if (old == 3 && page != 3)
-        {
-            play.save();
-            g.cameras[0].As<ChaseCamera>().initialized = false;
-            g.cameras[0].As<ChaseCamera>().portrait(0.0);
-            g.update_scene(0.0);
-        }
-        if (page == 3)
-        {
-            play.orbit = .76;
-        }
-        pause(page != 0);
-        hud.Visible = true;
-        hud.Set("hints", 2.8);
-        menu_hold = false;
-    }
-
-    public void navigate(int key, int button)
-    {
-        int page = play.screen;
-        if (page == 4 && online.entering)
-        {
-            invite_input(key, button);
-            return;
-        }
-        if ((Key)key == Key.O)
-        {
-            panel(page != 4 ? 4 : 0);
-            return;
-        }
-        if (new GArray { (int)Key.Escape, (int)Key.M }.Contains(key) || new GArray { (int)JoyButton.B, (int)JoyButton.Start }.Contains(button))
-        {
-            panel(0);
-            return;
-        }
-        if ((Key)key == Key.T)
-        {
-            panel(page != 3 ? 3 : 0);
-            return;
-        }
-        if ((Key)key == Key.P)
-        {
-            panel(page != 2 ? 2 : 0);
-            return;
-        }
-        if (new GArray { (int)Key.Tab, (int)Key.E }.Contains(key) || (JoyButton)button == JoyButton.RightShoulder)
-        {
-            panel(1 + page % 4);
-            return;
-        }
-        if ((Key)key == Key.Q || (JoyButton)button == JoyButton.LeftShoulder)
-        {
-            panel(1 + Mathf.PosMod(page - 2, 4));
-            return;
-        }
-        int size = new GArray
-        {
-            0,
-            hud.Get("ROWS").AsGodotArray().Count,
-            FieldGames.MENU.Count,
-            FieldGames.TRIM.Count,
-            page == 4 ? online.labels().Count : 0
-        }[page].AsInt32();
-        if (new GArray { (int)Key.Down, (int)Key.S }.Contains(key) || (JoyButton)button == JoyButton.DpadDown)
-        {
-            play.row = (play.row + 1) % size;
-            return;
-        }
-        if (new GArray { (int)Key.Up, (int)Key.W }.Contains(key) || (JoyButton)button == JoyButton.DpadUp)
-        {
-            play.row = Mathf.PosMod(play.row - 1, size);
-            return;
-        }
-        bool yes = new GArray { (int)Key.Enter, (int)Key.KpEnter }.Contains(key) || (JoyButton)button == JoyButton.A;
-        bool left = new GArray { (int)Key.Left, (int)Key.A }.Contains(key) || (JoyButton)button == JoyButton.DpadLeft;
-        bool right = new GArray { (int)Key.Right, (int)Key.D }.Contains(key) || (JoyButton)button == JoyButton.DpadRight;
-        if (page == 4)
-        {
-            if (left || right || yes)
-            {
-                online_choice(play.row, left ? -1 : (right ? 1 : 0));
-            }
-            return;
-        }
-        if (online.active && ((page == 1 && play.row != 0) || page == 2 || (page == 3 && online.locked())))
-        {
-            if (yes || left || right)
-            {
-                online.status = page == 3 ? "Finish or withdraw before tuning" : "Use room challenges while online";
-                panel(4);
-            }
-            return;
-        }
-        if (page == 3)
-        {
-            if (left || right || (yes && play.row == size - 1))
-            {
-                play.edit(left ? -1 : 1);
-                play.orbit = .76;
-            }
-            else if (yes)
-            {
-                panel(0);
-            }
-            return;
-        }
-        if (!yes)
-        {
-            return;
-        }
-        int sel = play.row;
-        if (page == 1 && sel == hud.Get("ROWS").AsGodotArray().Count - 1)
-        {
-            return_to_garage();
-            return;
-        }
-        panel(0);
-        if (page == 2)
-        {
-            play.visit(sel);
-        }
-        else if (sel == 0)
-        {
-            return;
-        }
-        else if (sel <= 4)
-        {
-            play.visit(sel == 4 ? 0 : 6);
-            if (new GArray { 2, 3 }.Contains(sel))
-            {
-                CopperRun.drop(route, g, sel - 1);
-            }
-        }
-        else if (sel == 5)
-        {
-            start(true);
-        }
-        else
-        {
-            start(false);
-        }
-        if (driving)
-        {
-            g.update_scene(0.0);
-            works.render_live(g, 0.0);
-        }
     }
 
     public void workshop_camera(double dt)
@@ -873,6 +713,7 @@ public partial class CopperGame : Node
         {
             if (delta == 0)
             {
+                waypoint = 0;
                 online.stop("Back in solo free ride");
                 apply_light();
                 quality();

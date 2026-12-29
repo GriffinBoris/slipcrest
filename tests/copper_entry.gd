@@ -54,6 +54,8 @@ func run():
 	expect(garage.home.page=="Split screen","local co-op")
 	await draw("split")
 	pad(JOY_BUTTON_DPAD_UP)
+	expect(garage.rows()[garage.cursor]=="Drop zone","one press to choose a drop")
+	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	pad(JOY_BUTTON_A)
 	expect(garage.mode==spec.RideGameModeShop,"split workshop")
@@ -71,11 +73,13 @@ func run():
 	expect(garage.home.page=="Single Player" and garage.layout==0,"solo resets split")
 	await draw("solo")
 	pad(JOY_BUTTON_DPAD_UP)
+	expect(garage.rows()[garage.cursor]=="Drop zone","one press to choose a drop")
+	pad(JOY_BUTTON_DPAD_UP)
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	pad(JOY_BUTTON_A)
 	expect(garage.mode==spec.RideGameModeShop,"single player workshop")
 	pad(JOY_BUTTON_B)
-	for i in 3:
+	for i in 4:
 		pad(JOY_BUTTON_DPAD_DOWN)
 	expect(garage.rows()[garage.cursor]=="Delivery route","select delivery")
 	pad(JOY_BUTTON_A)
@@ -88,7 +92,7 @@ func run():
 	await draw("ride")
 	pad(JOY_BUTTON_START)
 	pad(JOY_BUTTON_DPAD_UP)
-	expect(ride.play.screen==1 and ride.play.row==ride.hud.ROWS.size()-1,"return item reachable")
+	expect(ride.play.screen==1 and ride.play.row==ride.menu_rows().size()-1,"return item reachable")
 	await draw("menu")
 	pad(JOY_BUTTON_A)
 	await scene_changed

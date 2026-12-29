@@ -50,7 +50,14 @@ public partial class RideAtlas
 
     public void redraw(RideGame g)
     {
-        if (trails)
+        if (CourseView)
+        {
+            var extent = _bounds.Size;
+            double overview = Math.Max(145, Math.Max(extent.X * 1.35, extent.Y * 1.72));
+            center = zoom == 0 ? _bounds.GetCenter() : rows[index].AsGodotArray()[1].AsVector2();
+            span = zoom switch { 0 => overview, 1 => 110, _ => Math.Max(overview, 2800) };
+        }
+        else if (trails)
         {
             var bounds = Selection.Bounds;
             center = zoom switch { 0 => new Vector2(-100, 300), 1 => bounds.GetCenter(), _ => Entry };
@@ -81,7 +88,7 @@ public partial class RideAtlas
                 center = region;
             }
         }
-        chart = _relief.Draw(g.sand.field, center, (float)span);
+        chart = _relief.Draw(g.sand.field, center, (float)span, _courseLines);
         if (trails) _relief.Profile(g.sand.field, Selection, returning);
     }
 
@@ -111,6 +118,7 @@ public partial class RideAtlas
             else index = Mathf.PosMod(index + step, rows.Count);
         }
         else if (cmd == "reset" && trails) returning = !returning;
+        else if (CourseView && cmd == "ok") zoom = zoom == 1 ? 0 : 1;
         else if (cmd is "ok" or "cam")
         {
             var row = rows[index].AsGodotArray();
@@ -123,7 +131,7 @@ public partial class RideAtlas
                 _target = trails ? road : -1;
                 _targetReturn = returning;
                 g.resume();
-                g.notify_user(has_pin ? (g.session.playing ? "Shared pin   /   " : "Route   /   ") + title : "Waypoint cleared");
+                g.notify_user(has_pin ? (g.session is RoomRide ? "Shared pin   /   " : "Route   /   ") + title : "Waypoint cleared");
             }
             else if (TravelAvailable(g))
             {
@@ -145,7 +153,7 @@ public partial class RideAtlas
 
     private bool TravelAvailable(RideGame g)
     {
-        if (stranded != null || (!trails && !rows[index].AsGodotArray()[2].AsBool())) return false;
+        if (CourseView || stranded != null || (!trails && !rows[index].AsGodotArray()[2].AsBool())) return false;
         if (local(g)) return true;
         return !trails && !g.tow.attached && g.session is RoomRide { CanTravel: true };
     }
