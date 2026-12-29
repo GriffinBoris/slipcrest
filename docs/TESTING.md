@@ -24,12 +24,15 @@ tools/benchmark --compare build/reference.json --output build/candidate.json
 tools/benchmark --long-room --soak-seconds 300 --output build/soak.json
 tools/benchmark --cpu-only --max-tick-ms 24
 tools/benchmark --preset performance --output build/performance.json
+tools/benchmark --present --output build/display.json
 tools/benchmark --cycle --horizontal --output build/cycle.json
 tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 --disable-render-loop -s tests/split_profile.gd
 tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 --disable-render-loop -s tests/sky_views.gd
 ```
 
 The default graphics run uses the existing balanced scale. The optional `--preset native` and `--preset performance` exercise actual menu choices. Use `--horizontal` for top and bottom views or `--cycle` to measure a moving sky. Comparisons require matching options.
+
+By default the renderer draws every frame offscreen to measure available throughput. With `--present` the same script swaps each measured frame onto the current display. An operating system or display can cap this rate even with VSync disabled. The JSON records the reported refresh rate and VSync mode for these runs. Compare them on the same display. Both paths report median duration and the percentage of frames that took longer than 20 ms. This distinguishes persistent misses of a 60 Hz target from isolated hitches while allowing some scheduling jitter. Neither path measures input-to-photon latency.
 
 The split profile freezes both riders after 144 ticks. It measures the original shot, isolates rendering passes, then restores the shot. Compare draw calls, primitive counts and frame times. GPU time can be unavailable on Metal. The frame measurements include the wait between forced draws. Add `-- --quick` for only the full shot or `-- --wash --horizontal` for stacked views in the ford. Set `SLIPCREST_CAPTURE` to an existing directory plus a PNG filename. The sky check returns to daylight after visiting each preset. Set `SLIPCREST_SKIES` to an existing directory to keep the six frames.
 

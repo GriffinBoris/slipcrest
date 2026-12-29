@@ -16,13 +16,14 @@ parser.add_argument("--preset", choices=("balanced", "performance", "native"), d
                     help="use a fixed graphics budget for all ride scenarios")
 parser.add_argument("--horizontal", action="store_true", help="stack split views top and bottom")
 parser.add_argument("--cycle", action="store_true", help="test moving daylight and clouds")
+parser.add_argument("--present", action="store_true", help="swap each measured frame to the display, which can cap FPS")
 parser.add_argument("--driver", choices=("metal", "vulkan", "d3d12"))
 parser.add_argument("--soak-seconds", type=int, default=0, help="extra simulated seconds over the same sand")
 parser.add_argument("--output", type=Path, default=ROOT / "build/benchmark.json")
 parser.add_argument("--compare", type=Path, help="previous report from the same configuration")
 parser.add_argument("--max-tick-ms", type=float, help="hard CPU p95 ceiling in milliseconds")
 args = parser.parse_args()
-if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver or args.preset != "balanced" or args.horizontal or args.cycle)):
+if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver or args.preset != "balanced" or args.horizontal or args.cycle or args.present)):
     parser.error("soak and render options require graphics")
 baseline = json.loads(args.compare.read_text()) if args.compare else None
 report = {"format": 1, "platform": [platform.system(), platform.machine()],
@@ -84,17 +85,22 @@ if not args.cpu_only:
         options.append("--horizontal")
     if args.cycle:
         options.append("--cycle")
+    if args.present:
+        options.append("--present")
     rendered = probe("frame_budget", "Frame budget failures 0", graphics=True, extra=options)
-    if args.preset != "balanced" or args.horizontal or args.cycle:
+    if args.preset != "balanced" or len(options) > 2:
         report["render_options"] = options[1:]
     report["device"] = records(rendered, "DEVICE ")[0]
+    if args.present:
+        print(f"Presented to {report['device']['refresh_hz']:.2f} Hz display")
     scenes = records(rendered, "BENCH ")
     if [s["name"] for s in scenes] != ["garage", "solo", "split", "drift"] + (["soak"] if args.soak_seconds else []):
         raise SystemExit("Incomplete graphics run")
     for row in scenes:
         report["scenes"][row["name"]] = row
         print(f"{row['name']} {row['avg_fps']:.1f} FPS, 1% low {row['low_1_fps']:.1f}, "
-              f"p99 {row['p99_ms']:.1f} ms, {row['spikes']} spikes, {row['draws']} peak draws")
+              f"p95 {row['p95_ms']:.1f} ms, p99 {row['p99_ms']:.1f} ms, "
+              f"{row['over_20ms_pct']:.1f}% over 20 ms, {row['spikes']} spikes, {row['draws']} peak draws")
 if baseline:
     for key in ("format", "platform", "device", "soak_seconds", "render_options"):
         if baseline.get(key) != report.get(key):

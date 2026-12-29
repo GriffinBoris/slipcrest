@@ -1,6 +1,6 @@
 extends SceneTree
-# Standalone, uncapped, real renderer. Use tools/benchmark to control the
-# window size, disable automatic drawing and keep headless runs separate.
+# Standalone, real renderer. The optional swap includes display backpressure.
+# tools/benchmark controls the window size and disables automatic drawing.
 const STEP := 1./120.
 const CRUISE := [[.85,0.,.14,0.,0.,false],[.7,0.,-.1,0.,0.,false]]
 const FULL_LOCK := [[1.,0.,1.,0.,0.,true]]
@@ -8,6 +8,7 @@ const LAUNCH := [[1.,0.,0.,0.,0.,false]]
 const DRAW_LIMIT := {"garage":1450,"solo":1750,"split":4700,"drift":1800,"soak":1900}
 var g
 var failures:=0
+var present:=false
 var managed := preload("res://tests/ManagedMetrics.cs").new()
 
 
@@ -75,7 +76,7 @@ func section(label:String,frames:int):
 			g.menu_time+=STEP*2.
 			g.orbit_menu()
 		g.ui.queue_redraw()
-		RenderingServer.force_draw(false,STEP*2.)
+		RenderingServer.force_draw(present,STEP*2.)
 		if frame<0:
 			continue
 		peak_draws=maxi(peak_draws,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -92,7 +93,10 @@ func section(label:String,frames:int):
 	for i in low_count:
 		slow_us+=samples[frames-1-i]
 	var spikes:=0
+	var long_frames:=0
 	for duration in samples:
+		if duration>20000:
+			long_frames+=1
 		if duration>maxi(33340,2*samples[frames/2]):
 			spikes+=1
 	var row:={"name":label,"frames":frames,"scale":g.views[0].scaling_3d_scale,
@@ -100,6 +104,7 @@ func section(label:String,frames:int):
 		"mean_ms":elapsed*.001/frames,"p95_ms":samples[ceili(frames*.95)-1]*.001,
 		"p99_ms":samples[ceili(frames*.99)-1]*.001,"max_ms":samples[-1]*.001,
 		"spikes":spikes,"sim_p95_ms":simulation[ceili(frames*.95)-1]*.001,
+		"over_20ms_pct":100.*long_frames/frames,"median_ms":samples[frames/2]*.001,
 		"draws":peak_draws,"primitives":peak_primitives,"before":before,"after":after,
 		"edits":g.sand.edits,"cameras":g.active}
 	print("BENCH ",JSON.stringify(row))
@@ -128,6 +133,7 @@ func run():
 	g.set_process(false)
 	g.site=0
 	var args := OS.get_cmdline_user_args()
+	present="--present" in args
 	if "--cycle" in args:
 		g.weather=5
 		g.desert.conditions(g.weather,0.,g.riders)
@@ -137,9 +143,13 @@ func run():
 		g.prefs.values[4]=0
 	g.prefs.scale=1.
 	g.resize()
-	print("DEVICE ",JSON.stringify({"gpu":RenderingServer.get_video_adapter_name(),
+	var device:={"gpu":RenderingServer.get_video_adapter_name(),
 		"driver":RenderingServer.get_current_rendering_driver_name(),"resolution":str(root.size),
-		"godot":Engine.get_version_info().string,"high":g.high}))
+		"godot":Engine.get_version_info().string,"high":g.high}
+	if present:
+		device["refresh_hz"]=DisplayServer.screen_get_refresh_rate(root.current_screen)
+		device["vsync"]=DisplayServer.window_get_vsync_mode()
+	print("DEVICE ",JSON.stringify(device))
 	await section("garage",120)
 	g.prefs.scale=1. if "--native" in args else .85
 	g.launch()
