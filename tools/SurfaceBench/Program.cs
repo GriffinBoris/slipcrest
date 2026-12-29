@@ -58,7 +58,11 @@ foreach (var count in new[] {4, 40, 4000})
 static void Evaluate(ref Point p, ref Contact c)
 {
     var wash = Wash.Sample(p.X, p.Z, p.Bed);
-    c.Drag = wash.Resistance(c.Width, .33, c.Speed, 2100) * c.Speed + wash.Mud * .067 * 2100;
+    var wet = WheelImmersion.Measure(wash.Depth, p.Bed + .33, .33, c.Width, (c.Id & 1) == 0);
+    var drag = wet.Drag(c.Speed, -.8, .32, 2100);
+    c.Drag = -drag.Along + wash.Mud * .067 * 2100;
+    c.Side = drag.Across;
+    c.Lift = drag.Vertical + wet.Buoyancy;
 }
 record struct Point(double X, double Z, double Bed);
-record struct Contact(int Id, double Speed, double Width, double Drag);
+record struct Contact(int Id, double Speed, double Width, double Drag, double Side = 0, double Lift = 0);

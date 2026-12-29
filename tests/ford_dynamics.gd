@@ -26,6 +26,48 @@ func expect(ok: bool, label: String):
 		printerr("FAIL ",label)
 
 
+func skim(model: int, immersion: float, inside: bool) -> Vector3:
+	var s := Bed.new()
+	s.Depth = .6
+	s.reseed(0)
+	var m = MachineApi.Create(s,model)
+	m.spawn(START if inside else START+Vector2(400.,0.))
+	m.basis = Basis.IDENTITY
+	m.p.y = 44.+m.com+m.sag-immersion
+	m.grounded = false
+	m.parked = false
+	m.v = Vector3(2.,-.25,12.)
+	m.step(DT,0.,0.,0.,0.,0.,false)
+	expect(m.physics.Contacts==0 and m.rut_depth==0.,"an airborne tire cannot cut the bed")
+	return m.v
+
+
+func water_forces():
+	for bike in [false,true]:
+		var full := Bed.Immersion(-.4,1.,0.,bike)
+		var half := Bed.Immersion(0.,1.,0.,bike)
+		var lean := Bed.Immersion(-.4,1.,.85,bike)
+		var shallow := Bed.Immersion(0.,.04,0.,bike)
+		expect(full.y>0. and is_equal_approx(full.z,9810.*full.y),"buoyancy follows displaced volume")
+		expect(is_equal_approx(full.y,half.y*2.),"symmetric half immersion")
+		expect(lean.x<full.x and is_equal_approx(lean.y,full.y),"lean preserves enclosed volume")
+		expect(shallow.y>0. and shallow.y<half.y,"bed clips submerged volume")
+	for v in [Vector3(3.,-.4,17.),Vector3(-6.,3.,-11.),Vector3(.2,0.,0.),Vector3(0.,-8.,0.)]:
+		var clear := Bed.Pressure(v,.4,.10)
+		var trail := Bed.Pressure(v,0.,.10)
+		var filled := Bed.Pressure(v,0.,3.)
+		expect(clear.dot(v)<0. and trail.dot(v)<0.,"pressure dissipates energy")
+		expect(trail.length()<filled.length() and filled.length()<=clear.length(),"trailing tire sees refilling water")
+	for model in 6:
+		var outside := skim(model,.13,false)
+		var above := skim(model,-.02,true)
+		var edge := skim(model,.03,true)
+		var deep := skim(model,.13,true)
+		expect(outside.is_equal_approx(above),"no drag above water, rig %d"%model)
+		expect(deep.z<edge.z and edge.z<above.z and deep.x<edge.x,"skim slows both axes, rig %d"%model)
+		expect(deep.y>edge.y and edge.y>above.y,"fluid supports falling tire, rig %d"%model)
+
+
 func ride(model: int, tread: int, depth: float, speed: float, test: int) -> float:
 	var s := Bed.new()
 	s.Depth = depth
@@ -75,6 +117,7 @@ func ride(model: int, tread: int, depth: float, speed: float, test: int) -> floa
 
 func run():
 	var stress := "--stress" in OS.get_cmdline_user_args()
+	water_forces()
 	for model in 6:
 		var speeds := []
 		var distances := []

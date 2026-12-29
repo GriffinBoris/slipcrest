@@ -23,14 +23,4 @@ public readonly record struct Wash(double Mud, double Depth)
         double w = Clamp((Level + .73 - bed) / .68, 0, 1);
         return new(w * w * (3 - 2 * w), Max(0, Level - bed));
     }
-
-    // Force per m/s of tangential velocity. Cd includes the relief from
-    // wheel rotation and spray. Limit force by support on that wheel so
-    // an unloaded tire cannot flip the bike at a high-speed entry.
-    public double Resistance(double width, double radius, double speed, double load)
-    {
-        if (Depth <= 0 || speed <= 0) return 0;
-        double area = width * Min(radius, Depth);
-        return Min(.34 * load / speed, .5 * 1000 * .12 * area * speed);
-    }
 }

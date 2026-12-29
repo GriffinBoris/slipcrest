@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/simulation/terrain/Wash.cs" Link="Wash.cs"/>
+    <Compile Include="../../src/simulation/terrain/WheelImmersion.cs" Link="WheelImmersion.cs"/>
     <PackageReference Include="Arch" Version="2.1.0"/>
   </ItemGroup>
 </Project>

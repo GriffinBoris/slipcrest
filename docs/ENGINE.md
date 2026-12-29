@@ -126,6 +126,12 @@ The shape draws on [NHTSA’s distinction between peak and sliding braking frict
 
 The static reservoir still has no momentum or changing water volume of its own. The sediment model does not solve a fluid velocity field. The aggregate diameters, diffusion coefficient and drag response are gameplay assumptions. Compare measured displacements and coast-down times before changing them. The optional ninth value on a saved flying parcel retains its fineness. The reader also accepts the earlier six- and eight-value records.
 
+### Wheel immersion
+
+The solver clips three concentric bands of casing, shoulder and open tread against the water table and the current bed. It subtracts the open spoke cavity. Lean changes the vertical extent while preserving enclosed volume. Static lift uses 1,000 kg/m³ and 9.81 m/s². When the tire touches down, the normal component of buoyancy comes out of the spring load available for grip. A wheel that clears the bed can still displace water. Pressure opposes velocity at the center of the intercepted height, including chassis rotation at that lever.
+
+The [NASA water-depth tests](https://ntrs.nasa.gov/citations/20010057773) motivate the depth and speed dependence. [Following wheels in spray](https://ntrs.nasa.gov/citations/19660021919) motivate reducing exposure in the front wheel's path. We estimate the overlapping tread width from track, drift and transit time, with exponential refill at shallow-water wave speed. This uses the two contacts in the current tick. It has no history of a turn or of another rider's wake. The areas, drag coefficients and spray limits are approximations for this fleet. The model excludes body immersion, free-surface flow and hydroplaning.
+
 ### Visible water and wheel wakes
 
 The visual surface is separate from the water table used by physics. At 30 Hz `WakeHistory` samples submerged tread from each wheel, including wheels just clear of the bottom. Ground contact, slip, load and looseness drive the optical concentration of suspended sediment. There is no second transfer of material here. Speed, rotation, downward impact, width and immersion supply the wave impulse. A pulse stays at its emission point. Its axis follows the velocity of the wheel center, even when the driver slides sideways.
@@ -136,7 +142,7 @@ Each active frame packs live impulses into a [MultiMesh](https://docs.godotengin
 
 ## Heron Fork
 
-The first gate chooses a route for one rider. Both routes then cross two more planes of constant Z and converge at the checker. `HeronRun` owns the gate centers and half-widths used by both timing paths and the course mesh. Each fixed step interpolates the crossing position and time. A step over 4 m, a disabled rider or a backward pass cannot score. A miss leaves the same gate active. The third crossing records the exit split. The local record uses `8-wash1` for the best complete ghost at 12 Hz. Each route also stores the best time and the exit split belonging to that run. Local recovery disqualifies the time, even when it preserves the first two gates. A room reset returns to the rider's own slot with the clock running.
+The first gate chooses a route for one rider. Both routes then cross two more planes of constant Z and converge at the checker. `HeronRun` owns the gate centers and half-widths used by both timing paths and the course mesh. Each fixed step interpolates the crossing position and time. A step over 4 m, a disabled rider or a backward pass cannot score. A miss leaves the same gate active. The third crossing records the exit split. The local record uses `8-wash2` (leaving the earlier `8-wash1` run intact) for the best complete ghost at 12 Hz. Each route also stores the best time and the exit split belonging to that run. Local recovery disqualifies the time, even when it preserves the first two gates. A room reset returns to the rider's own slot with the clock running.
 
 The local activity uses ID 8. Room challenge 11 uses the same 316-byte beacon as the other open desert challenges. A client checks the district, start and finish before accepting an invitation. Grid slots alternate across the starting line. Each rider clocks their own finish, so results are for friendly play. There is no authoritative online leaderboard. Spectators do not join midway through a run.
 

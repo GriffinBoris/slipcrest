@@ -162,7 +162,7 @@ public partial class RideEvents : Node3D
     // earlier entries intact, including the unchanged Salt Flats record.
     public static string record_key(int mode)
     {
-        if (mode == HERON) return "8-wash1";
+        if (mode == HERON) return "8-wash2";
         // Only user-built routes can cross the reshaped open dunes.
         if (mode == CUSTOM)
         {

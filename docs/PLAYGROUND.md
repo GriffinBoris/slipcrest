@@ -6,7 +6,7 @@ In **Single Player → Ride setup**, select **Free ride** for Activity. Change *
 
 Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
 
-**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. The sediment in the tire throw settles into the bed. Spray, foam and wakes are cosmetic. The water has no moving volume, buoyancy, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
+**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. The sediment in the tire throw settles into the bed. Spray, foam and wakes are cosmetic. In development, partially submerged tires experience drag and buoyancy even when they clear the bed. The reservoir has no moving volume, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
 
 ### Race Heron Fork
 
@@ -73,7 +73,7 @@ For ten-player and camp tests, point `GAME_RELAY` to the local GriffLab checkout
 Pick one bounded, playable change per pass. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
 
 1. **Split-screen rendering.** Daylight reached the initial p95 goal. Target a sustained 16.67 ms per frame at unchanged scale. Profile terrain rings, moving weather and duplicate vegetation uploads. Inspect wheel contact, ruts, grass and the horizon.
-2. **Wet driving.** Measure the wetted area of partly submerged wheels and keep water resistance when a tire skips clear of the bed. Check buoyancy and side forces against the existing coast, slalom and braking traces. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.
+2. **Wet driving.** Keep checking the new wheel immersion model against the coast, slalom and braking traces. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.
 3. **Cooperative recovery.** The timed fork, personal ghost and spectator entry are playable. Test a stranded truck in the wet channel with a dry return. Compare extraction from both banks and preserve the shared bed.
 4. **Material and model pass.** Add a tire pickup and wash-off layer tied to distance traveled. Give the rail a working exposed axle and suspension detail. Check close, medium and distant silhouettes under the same lighting and draw budget.
 5. **Sound and fleet.** Tune engine load, drivetrain whine, splash entry and exit by ear at matched perceived volume. Prototype one lightweight rear-drive buggy only if its acceleration, turn-in, recovery and jump behavior add a distinct choice.
@@ -202,3 +202,11 @@ Each camera projects its field of view onto the horizontal plane. A vertex beyon
 The Performance run still missed the 16.67 ms budget at p95 and its 1% low was 37.7 FPS. The fixed native solo shot was about 38 ms after the lighting change. Check other hardware before generalizing. A Mac Vulkan run uses a translation layer and cannot establish SteamOS performance. [Testing instructions](TESTING.md) include the display and clipping checks.
 
 The first Vulkan solo run recorded two long frames and a 3.3 FPS 1% low. Repeating the route gave 71.2 FPS and a 59.5 FPS 1% low. One split spike persisted, with a 29.6 FPS 1% low. Keep cold and warm timings separate. The explicit four-channel contact lookup eliminated dynamic vector extraction diagnostics on the Mac Vulkan path.
+
+## December 29, 2026 · Wheel forces after 0.32.1
+
+A tire at full droop now starts slowing on entry while it still clears the bed. Support from displaced water unloads the tread. Lateral pressure acts when sliding or yawing. A rear wheel in line with its leader meets less water until the channel refills. Turning out of that line restores side drag. This is a local tire model over a fixed water table. Old Heron Fork records remain under their original key.
+
+Run `tools/godot --headless -s tests/ford_dynamics.gd -- --stress`. On M4 the 756 drives plus the immersion and airborne checks passed. The first version without the cleared channel pitched the bike over on six high-speed stops. The current version completed all stops, with a peak pitch of 10.26° and worst exit yaw rate of 0.111 rad/s. At 0.19 m water depth and 17 m/s entry, a coasting stock UTV retained 9.20 m/s after two seconds versus 7.94 in 0.32.1. Braking to 3 m/s took 19.68 m versus 16.78. Dry times and distances were unchanged. These are simulation comparisons, not instrumented measurements on real tires.
+
+All 54 wash crossings and 108 fork runs passed. The rail reached a 20.7° slide. A compatible loopback relay passed 31 ten-rider, 18 checkpoint and 26 race checks. The updated SurfaceBench now includes displaced volume and three-axis drag. At 40 contacts the packed loop took 787 ns per batch and Arch 772 ns, with zero measured allocations. This is a different workload from the original table.
