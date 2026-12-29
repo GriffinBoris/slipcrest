@@ -6,7 +6,7 @@ In **Single Player → Ride setup**, select **Free ride** for Activity. Change *
 
 Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
 
-**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. Spray, foam and wakes are cosmetic. The water has no moving volume, buoyancy, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
+**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. The sediment in the tire throw settles into the bed. Spray, foam and wakes are cosmetic. The water has no moving volume, buoyancy, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
 
 ## Reference comparison
 
@@ -67,7 +67,7 @@ For ten-player and camp tests, point `GAME_RELAY` to the local GriffLab checkout
 Pick one bounded, playable change per pass. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
 
 1. **Split-screen rendering.** Daylight reached the initial p95 goal. Target a sustained 16.67 ms per frame at unchanged scale. Profile terrain rings, moving weather and duplicate vegetation uploads. Inspect wheel contact, ruts, grass and the horizon.
-2. **Wet driving.** Run coast-down, slalom and brake-release tests at matched entry speeds. Compare all three treads and the dry bypass. Tune the depth curve with measured stopping distance and yaw recovery. Automate two riders crossing the same groove with latency.
+2. **Wet driving.** Run coast-down, slalom and brake-release tests at matched entry speeds. Compare all three treads and the dry bypass. Tune the depth curve with measured stopping distance and yaw recovery. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.
 3. **Make the crossing a game.** Add a timed fork with a risky shortcut, a dry return and a recoverable stuck truck. Start solo and with a partner, save a personal ghost locally and handle late joins without resetting the run.
 4. **Material and model pass.** Add a tire pickup and wash-off layer tied to distance traveled. Give the rail a working exposed axle and suspension detail. Check close, medium and distant silhouettes under the same lighting and draw budget.
 5. **Sound and fleet.** Tune engine load, drivetrain whine, splash entry and exit by ear at matched perceived volume. Prototype one lightweight rear-drive buggy only if its acceleration, turn-in, recovery and jump behavior add a distinct choice.
@@ -115,3 +115,22 @@ One split shot fell from 1,445 to 319 shadow draws. Blender combines rigid caste
 Next, pursue stable 60 FPS in both views, checking horizontal play, cloud motion and busy terrain. Verify locally on more hardware before extrapolating. [MX vs ATV Legends](https://mxvsatvlegends.thqnordic.com/) highlights variable hazards and trail choice, and [SnowRunner](https://www.focus-entmt.com/en/games/snowrunner) highlights cooperative recovery. Use those ideas to test the two lines at Heron Wash, with a shared cut and a timed alternate route designed around Slipcrest’s bed and vehicles.
 
 The stacked 85% cycle benchmark averaged 33.1 FPS split and 54.0 solo. It changes both orientation and weather, so measure each variable independently before choosing a fix. In a separate frozen shot at the ford, stacked daylight measured 22.26 ms median and 23.31 ms p95.
+
+
+## December 29, 2026 · Sediment and contact timing
+
+Every UTV tire stroke reached the second rider in a controlled test. Applying four strokes before one settling step changed the next stroke’s starting surface. Underwater clumps also felt wind and could ricochet. A four-tick offset between clocks produced a different landing, sometimes changing the local bed by several tire widths. Pacing alone increased mean wet error from 40.0 to 67.3 mm. Adding water drag, saturation and dispersed landing made the steady-delay reconstruction agree within 0.01 mm at the same stroke age. Timing and soil transport both matter.
+
+| Real inputs, 220 ticks | Mean live error before → after | Peak live error before → after | Mean at matched time after |
+| --- | ---: | ---: | ---: |
+| UTV, 8 ms one-way | 40.0 → 14.5 mm | 201 → 115 mm | <0.01 mm |
+| UTV, 67 ms one-way | 59.3 → 31.6 mm | 258 → 218 mm | <0.01 mm |
+| UTV, repeated 100 ms stalls | 96.3 → 40.4 mm | 926 → 187 mm | 32.3 mm |
+| Rail, 8 ms | 61.3 → 13.7 mm | 286 → 78 mm | <0.01 mm |
+| UTV on dry sand, 8 ms | 12.1 → 9.2 mm | 57 → 20 mm | 0.28 mm |
+
+The first two columns use the **same current contact point and wall tick** for both riders. The last column allows for the transport and batching delay. During stalls the comparison uses the nominal link delay, so the extra queue time still counts. The UTV sent 500 contacts before and 493 after the physics change. Each side applied every transmitted contact. The 30 Hz send rate and bytes per contact stayed fixed. There are still large instantaneous discrepancies under load. In a sweep over five stall phases for each of two vehicles, staggered catch-up averaged 34.0 mm live error. Immediate two-step recovery after four ticks averaged 40.9 mm.
+
+The local WebSocket camp test measured 17.6 mm mean and 129.9 mm peak error over the dig. At release the host and guest read 299 and 308 mm. Both reached 79 mm after two seconds. A returning guest received a 77 mm rut and made physical contact. Compared with the first Heron Wash pass, more material now falls back near the wheel. This difference warrants further testing of repeated crossings and wet grip. The 54 entries and rail slide passed, alongside 28 wet and 27 dry ten-rider checks and both camp tests. The new `tests/sediment.gd` and `tests/ford_sync.gd` are part of `tools/check`. Both riders must use the same build. Keep public infrastructure unchanged.
+
+The 61-suite check and 36-second M4 comparison against the sky revision passed. On the existing dry scenarios the new build averaged 68.5 FPS solo, 46.6 split and 74.9 during the soak. There was one split frame spike. The sustained room CPU p95 stayed at 1.70 ms. These runs check for regressions on the same routes. Measure the wash itself separately.

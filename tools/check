@@ -48,6 +48,7 @@ SUITES = {
         "relief": "Wind relief",
         "terrain_response": "Terrain response",
         "wash": "Heron Wash",
+        "sediment": "Sediment",
         "contact_depth": "Contact depth",
     },
     "multiplayer": {
@@ -58,6 +59,7 @@ SUITES = {
         "friend_ride": "Friend ride",
         "relay_link": "Relay link",
         "shared_ground": "Shared ground",
+        "ford_sync": "Ford sync",
         "prediction": "Prediction",
     },
     "gameplay": {

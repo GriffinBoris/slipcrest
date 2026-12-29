@@ -38,4 +38,39 @@ internal struct Load
         var relative = velocity - wind * (float)factor;
         return Vector3.Down * 9.81f - relative * (float)(area * relative.Length());
     }
+
+    // Optical prediction and the physical 30 Hz integrator must take the
+    // same path, including the fraction of the step below the waterline.
+    internal readonly Vector3 Predict(in Motion m, double dt, Vector3 wind, out Vector3 delta, out bool immersed)
+    {
+        const double densityRatio = 1.65, gravity = 9.81;
+        var p = m.Position;
+        var v = m.Velocity;
+        immersed = p.Y <= Wash.Level && Wash.Contains(p.X, p.Z);
+        if (!immersed)
+        {
+            var dv = Acceleration(v, wind) * (float)dt;
+            var q = p + (v + .5f * dv) * (float)dt;
+            delta = dv;
+            if (q.Y >= Wash.Level || p.Y <= Wash.Level || !Wash.Contains(q.X, q.Z)) return q;
+            float fraction = (p.Y - Wash.Level) / (p.Y - q.Y);
+            p = p.Lerp(q, fraction);
+            v += dv * fraction;
+            dt *= 1 - fraction;
+            immersed = true;
+        }
+
+        // Ferguson & Church (2004), natural grains in water at 20 C.
+        // A packet stands for disturbed 2–8 mm aggregates. Relax relative
+        // velocity toward terminal fall at submerged gravity. Integrating
+        // relaxation analytically keeps fast entry stable at 30 Hz.
+        double diameter = Fineness < 0 ? .005 : .008 - .006 * Fineness;
+        double fall = densityRatio * gravity * diameter * diameter
+            / (18e-6 + System.Math.Sqrt(.75 * densityRatio * gravity * diameter * diameter * diameter));
+        double time = fall * (1 + densityRatio) / (gravity * densityRatio);
+        double decay = System.Math.Exp(-dt / time);
+        var terminal = Vector3.Down * (float)fall;
+        delta = terminal + (v - terminal) * (float)decay - m.Velocity;
+        return p + terminal * (float)dt + (v - terminal) * (float)(time * (1 - decay));
+    }
 }

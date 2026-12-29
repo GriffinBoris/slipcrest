@@ -82,10 +82,17 @@ func run():
 		b.riders[0].spawn(Vector2(12860.,231.))
 		b.session.discontinuity(b)
 	var stamp := Time.get_ticks_msec()
+	var error := 0.
+	var high := 0.
 	for step in 220:
 		pace()
 		a.advance(DT,[[1.,1.,0.,0.,0.,false]])
 		b.advance(DT,[[0.,0.,0.,0.,0.,false]])
+		if a.site==14:
+			var tire:Vector3=a.riders[0].wheels[-1].hit
+			var gap:=absf(a.sand.offset(tire.x,tire.z)-b.sand.offset(tire.x,tire.z))
+			error+=gap
+			high=maxf(high,gap)
 		await process_frame
 	print("220 frames in ms ", Time.get_ticks_msec()-stamp)
 	var p: Vector3=a.riders[0].wheels[-1].hit
@@ -93,6 +100,8 @@ func run():
 	print("Cut under power ",depth," m, mirrored ",b.sand.offset(p.x,p.z))
 	check(depth<-.06,"cut real pit under power")
 	if a.site==14:
+		print("Live cut mean/peak %.1f/%.1f mm"%[error*1000./220.,high*1000.])
+		check(error/220.<.060,"active wet cut stays close throughout the burnout")
 		# Measure the same spot after the last tire stroke clears the network.
 		# Moving off the cut avoids pinning the surface under an idle wheel.
 		a.riders[0].spawn(Vector2(p.x+8.,p.z+2.))

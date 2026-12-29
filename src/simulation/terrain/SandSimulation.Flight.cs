@@ -37,14 +37,14 @@ public partial class SandSimulation
             {
                 var p = m.Position;
                 var v = m.Velocity;
-                var dv = load.Acceleration(v, wind) * (float)t;
-                var q = p + (v + .5f * dv) * (float)t;
+                var q = load.Predict(m, t, wind, out var dv, out bool immersed);
+                if (immersed) load.Moisture = 1;
                 m.Age += t;
                 m.Update = clock;
                 double gap = q.Y - Height(q.X, q.Z);
                 double run = new Vector2(q.X - p.X, q.Z - p.Z).Length();
                 double fraction = gap <= 0 || v.Y < 1 && gap < run * .9 ? Crossing(p, q, gap, run) : -1;
-                if (fraction >= 0 || m.Age >= 2)
+                if (fraction >= 0 || m.Age >= (immersed ? 8 : 2))
                 {
                     float f = fraction < 0 ? 1 : (float)fraction;
                     var hit = p.Lerp(q, f);
@@ -52,6 +52,12 @@ public partial class SandSimulation
                     var at = new Vector2(hit.X, hit.Z) / (float)Pitch;
                     double landed = load.Amount;
                     var spread = load.Spread;
+                    if (immersed && hit.Y <= Wash.Level)
+                    {
+                        SettleSediment(at, landed, spread, m.Age);
+                        tossed -= landed;
+                        continue;
+                    }
                     var n = Normal(hit.X, hit.Z, Pitch);
                     var tangent = incident.Slide(n);
                     bool skipped = false;

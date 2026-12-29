@@ -56,11 +56,21 @@ public partial class SandSimulation
             if (neighbour != key && !_resident.ContainsKey(neighbour)) continue;
             double other = _grid.Height(b), delta = value - other;
             if (delta * sign < .0002) continue;
-            double crust = _grid.Pressure(value > 0 ? a : b);
+            // The water column shields submerged sediment from air shear.
+            // A wet exposed lip resists entrainment but can still collect sand.
+            var donor = value > 0 ? a : b;
+            double shelter = 0;
+            if (Wash.Contains(donor.X * Pitch, donor.Y * Pitch))
+            {
+                var wet = Wash.Sample(donor.X * Pitch, donor.Y * Pitch, Rock(donor) + Max(value, other));
+                if (wet.Depth > 0) continue;
+                shelter = .9 * wet.Mud;
+            }
+            double crust = _grid.Pressure(donor);
             double cut = Max(value, other);
             double exposure = Smooth(.003, .086, cut);
             double lee = Smooth(.014, .16, -cut);
-            double flux = delta * rate * (1 - .77 * crust);
+            double flux = delta * rate * (1 - .77 * crust) * (1 - shelter);
             flux *= (1 + .38 * exposure * Smooth(.45, 1.45, gust)) * (1 - .42 * lee);
             if (cut < -.019) flux *= 1 - .89 * Bond(value > other ? a : b, cut);
             Transfer(a, -flux, enqueue: false);

@@ -40,7 +40,7 @@ public partial class RoomContacts : RefCounted
         return frame;
     }
 
-    private readonly record struct PacketInfo(byte[] Data, int Start, int Last, Vector2 Center, long Tick, ushort Sender);
+    private readonly record struct PacketInfo(byte[] Data, int Start, int Last, Vector2 Center, long Tick, ushort Sender, int Slot = 0);
     private const int Capacity = 512, LookAhead = 24;
     private readonly PacketInfo[] _queue = new PacketInfo[Capacity];
     private int _first;
@@ -131,6 +131,60 @@ public partial class RoomContacts : RefCounted
     public int Budget(int budget, bool airborne, int slopes) => Congested && airborne && slopes > 3000
         ? Min(budget, 22 + (int)Round(66 * Smooth(40000, 68000, slopes), MidpointRounding.AwayFromZero)) : budget;
 
+    private void Apply(SandSimulation soil, ReadOnlySpan<byte> contact)
+    {
+        var point = SweepStream.Point(contact);
+        _applied[_hits++] = point.X;
+        soil.Stream?.Repair?.Touch(point, soil.Clock);
+        SweepStream.Decode(soil, contact);
+    }
+
+    // At up to three remote riders the 12-contact budget covers one full
+    // solver step per rider. Pace those steps, including empty leading slots,
+    // so the bed can slump and detached grains can land between tire strokes.
+    // Leave history, distant cuts and large bursts on the priority path.
+    private bool Pace(SandSimulation soil, Vector2 eye)
+    {
+        if (Peers is < 1 or > 3 || Count > Peers * Steps || Cursor != 0) return false;
+        for (int i = 0; i < Count; ++i)
+        {
+            ref readonly var frame = ref At(i);
+            if (frame.Sender == 0 || _tick - frame.Tick > 16 ||
+                eye.DistanceSquaredTo(frame.Center) > 400 * 400) return false;
+        }
+
+        Span<ushort> seen = stackalloc ushort[3];
+        int n = 0;
+        for (int i = 0; i < Count && n < Peers; ++i)
+        {
+            var packet = At(i);
+            if (seen[..n].Contains(packet.Sender)) continue;
+            seen[n++] = packet.Sender;
+            int at = packet.Start, slot = packet.Slot;
+            // At most one extra step per 30 Hz interval after a stall. Stagger
+            // catch-up by sender and reserve four slots per unvisited rider.
+            bool catchUp = _tick - packet.Tick > Steps && _tick % Steps == packet.Sender % Steps;
+            int limit = _applied.Length - (Peers - n) * Wheels;
+            do
+            {
+                int end = at + packet.Data[14 + slot++] * Stride;
+                for (; at < end; at += Stride) Apply(soil, packet.Data.AsSpan(at, Stride));
+            }
+            while (catchUp && at < packet.Data.Length && slot == packet.Slot + 1 &&
+                   _hits + packet.Data[14 + slot] <= limit);
+
+            if (at < packet.Data.Length)
+            {
+                At(i) = packet with { Start = at, Slot = slot };
+                continue;
+            }
+            for (int j = i; j > 0; --j) At(j) = At(j - 1);
+            Pop();
+            --i;
+        }
+        return true;
+    }
+
     public void Drain(SandSimulation soil, Vector3 focus)
     {
         ++_tick;
@@ -138,6 +192,7 @@ public partial class RoomContacts : RefCounted
         if (Peers >= 4 && (Count > 5 || (soil.Pending > 12000 && Count >= 3))) _busyUntil = _tick + 30;
         int budget = Congested ? 10 : 12;
         var eye = new Vector2(focus.X, focus.Z);
+        if (Count == 0 || Pace(soil, eye)) return;
         bool flush = Count > 18;
         if (Cursor == 0) Prioritize(eye);
         while (budget > 0 && Count > 0)
@@ -152,10 +207,7 @@ public partial class RoomContacts : RefCounted
                     var sweep = new Vector2((float)ReadHalfLittleEndian(contact[8..]), (float)ReadHalfLittleEndian(contact[10..]));
                     soil.BankOnly = sweep.LengthSquared() > SoilGrid.Pitch * SoilGrid.Pitch;
                 }
-                var point = SweepStream.Point(contact);
-                _applied[_hits++] = point.X;
-                soil.Stream?.Repair?.Touch(point, soil.Clock);
-                SweepStream.Decode(soil, contact);
+                Apply(soil, contact);
                 Cursor += Stride;
                 --budget;
             }

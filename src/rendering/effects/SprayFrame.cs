@@ -58,8 +58,7 @@ public partial class SprayFrame : RefCounted
             if (volume < .000002) continue;
             ref readonly var m = ref grains.Movement[i];
             double dt = Clamp(clock - m.Update, 0, .03334);
-            var dv = load.Acceleration(m.Velocity, air) * (float)dt;
-            var at = m.Position + (m.Velocity + .5f * dv) * (float)dt;
+            var at = load.Predict(m, dt, air, out var dv, out _);
             var velocity = m.Velocity + dv;
             double age = m.Age + dt, dry = 1 - load.Moisture;
             double width = .076 + .89 * load.Spread.Length() * pitch;

@@ -42,6 +42,8 @@ The room protocol uses the existing WebSocket endpoint with a separate `slipcres
 
 Every rider simulates their own vehicle. A 30 Hz message contains a ten-byte profile, relocation counter, crash state, four wheel-contact counts, a validated pose and up to sixteen contact samples. The relay prepends a two-byte sender ID. At most 942 bytes cross the wire per frame per recipient. Extrapolation stops at 180 ms. Relocations reset visual smoothing. The relay owns tow membership, while each rider applies local vehicle forces.
 
+A live group of up to three peers can fit one complete step each into the 12-contact client budget. `RoomContacts.Pace` consumes those steps separately, including empty slots between wheel strokes. After a short stall each sender can catch up one extra step per packet interval. Sender ID staggers this work. A partial packet keeps its first unused byte and next step when a seat changes. Long queues, historical frames and larger groups use the existing priority and thinning path. The packet length is unchanged. The terrain solver header is now `0x53435050` before adding the model number. The preceding version cannot contribute cuts.
+
 The server retains up to 240 recent frames containing cuts per room. It marks replay frames with sender zero. Replay cannot create ghost riders. For distant or backlogged cuts, the client keeps the latest complete wheel sweep in each batch. This provides approximate shared terrain. It does not reconstruct the full history for late arrivals or guarantee identical settlement. Paired rides retain deterministic replay.
 
 ### Two-player private pair and LAN
@@ -107,6 +109,12 @@ A wind-deposited cap covers a denser layer. `Sand.profile` uses seed-dependent p
 ## Banks and moving sand
 
 A tire moves pressure toward the loaded sidewall and the rising tread. Its swept footprint spreads the leading berm over the buried chord with a normalized parabolic weight. Contact and deposit transfers debit the source cells before adding material at the destination. Airborne packets check up to six points along a near-ground segment to catch narrow banks. A dry impact can lift loose grains and carry them along its incoming direction. Moisture and packing limit the scour. Each slope front follows gravity projected onto its current heading, decelerates at the toe and can coast briefly across a flat patch. The stored grid, packet and front formats are unchanged. Save and restore use the same moving state as the next live tick.
+
+### Sediment in Heron Wash
+
+`Load.Predict` is shared by rendering and the 30 Hz grain integrator. Airborne parcels see wind drag up to the waterline. Inside the water the model treats a parcel as a cloud of mineral aggregates. The [Ferguson and Church settling relation](https://geoweb.uwyo.edu/geol5330/FergusonChurch_GrainSettling_JSR04.pdf) with density contrast 1.65, kinematic viscosity 10⁻⁶ m²/s and coefficients 18 and 1 sets terminal speed. The assumed effective diameter is 2–8 mm. An exponential approach to that velocity approximates how the surrounding water slows an incoming clump. Water saturates it and suppresses ricochet. The in-water impact spreads its volume over a separable tent that sums to one even across tile boundaries. The footprint depends on dispersion time, packet amount and launch spread. Wind cannot pick up material below the waterline. A damp exposed lip resists erosion.
+
+The static reservoir still has no momentum or changing water volume of its own. The sediment model does not solve a fluid velocity field. The aggregate diameters, diffusion coefficient and drag response are gameplay assumptions. Compare measured displacements and coast-down times before changing them. The optional ninth value on a saved flying parcel retains its fineness. The reader also accepts the earlier six- and eight-value records.
 
 ## Weather and storage
 

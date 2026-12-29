@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 59 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 61 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -48,6 +48,12 @@ Run `tools/godot --headless -s tests/dynamic_sand.gd` to compare the sand rail c
 For a driving check, cross loose sand in Launch Valley without braking. Watch **RUT** above the odometer as you coast, accelerate, then return along your own line. Cross the bank sideways and let it settle. With the front brake held at rest, steer a standing burnout in an arc. The camera should keep the selected view.
 
 For multiplayer, `tests/friend_pose.gd` places a rider on a shared floor 16 metres below the survey. The receiver accepts the matching pose, rejects a false depth and rejects the same underground position on untouched sand. `tests/room_state.gd` checks the revision on live and historical sweeps. It also restores a single camp patch containing a 16-metre pit, a 3.5-metre bank and a 25 mm groove. A malformed height must leave the receiver’s ground untouched. `tests/prediction.gd` checks the guest depth display during delayed and repeated input.
+
+### Water and delayed tracks
+
+Run `tools/godot --headless -s tests/sediment.gd` to check submerged fall speed, entry drag, wind shelter, seam mass and saving while material is still moving. `tools/godot --headless -s tests/ford_sync.gd` measures 220 ticks of real throttle and brake input. It compares depth at the driver's rear contact on the two beds, then repeats the comparison at the same stroke age, allowing for four-tick batches and a controlled transport delay. The stall case delays a packet by 100 ms and holds later packets in order. The suite checks the volume aloft and in the bed before and after release. It also exercises empty steps, roster changes and the separate historical path.
+
+With a compatible loopback relay, run `SLIPCREST_TEST_WASH=1 tools/check-copper-rooms room_ride room_camp`. The camp test samples live depth throughout a burnout and again after moving clear, saving, joining and reconnecting. It measures a real local socket route. Network conditions over the internet will differ.
 
 ## Sand rail and menu checks
 

@@ -16,6 +16,7 @@ public partial class SandSimulation
             ref readonly var m = ref _grains.Movement[i];
             ref readonly var load = ref _grains.Loads[i];
             using var item = new GArray { m.Position, m.Velocity, load.Amount, load.Spread, m.Update, m.Age, load.Moisture, load.Bounced };
+            if (load.Fineness >= 0) item.Add(load.Fineness);
             flying.Add(item);
         }
         using var fronts = new GArray();
@@ -83,7 +84,7 @@ public partial class SandSimulation
             {
                 if (parcel.VariantType != GType.Array) return false;
                 using var row = parcel.AsGodotArray();
-                if (row.Count is not (6 or 8) || !Vector(row[0]) || !Vector(row[1]) ||
+                if (row.Count is not (6 or 8 or 9) || !Vector(row[0]) || !Vector(row[1]) ||
                     !Number(row[2]) || !Point(row[3]) || !Number(row[4]) || !Number(row[5])) return false;
                 var motion = new Motion
                 {
@@ -93,11 +94,16 @@ public partial class SandSimulation
                     Age = row[5].AsDouble()
                 };
                 var load = new Load { Amount = row[2].AsDouble(), Spread = row[3].AsVector2(), Fineness = -1 };
-                if (row.Count == 8)
+                if (row.Count >= 8)
                 {
                     if (!Number(row[6]) || row[6].AsDouble() is < 0 or > 1 || row[7].VariantType != GType.Bool) return false;
                     load.Moisture = row[6].AsDouble();
                     load.Bounced = row[7].AsBool();
+                }
+                if (row.Count == 9)
+                {
+                    if (!Number(row[8]) || row[8].AsDouble() is < 0 or > 1) return false;
+                    load.Fineness = row[8].AsDouble();
                 }
                 Grains.Add((motion, load));
             }
