@@ -24,6 +24,7 @@ func expect(ok:bool, label:String):
 
 
 func run():
+	var children := root.get_child_count()
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	survey()
 	shelter()
@@ -35,7 +36,10 @@ func run():
 		else:
 			ford(id,412,.85)
 	shore(stress)
+	await process_frame
 	dispatch()
+	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
+	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Kestrel Coast: %d checks, %d failures" % [checks,failures])
 	quit(int(failures>0))
 

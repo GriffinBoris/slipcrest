@@ -377,6 +377,7 @@ func garage_camera():
 
 
 func run():
+	var children := root.get_child_count()
 	garage_camera()
 	budget()
 	mode_picker()
@@ -384,5 +385,7 @@ func run():
 	menu_and_map()
 	rescue()
 	multi()
+	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
+	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Open Desert: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)

@@ -314,9 +314,12 @@ func camp(a,c):
 
 
 func run():
+	var children := root.get_child_count()
 	banks()
 	weather()
 	garage()
 	group()
+	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
+	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Living Sands: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)

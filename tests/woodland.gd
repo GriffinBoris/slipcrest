@@ -24,6 +24,15 @@ func expect(ok:bool, label:String):
 
 
 func run():
+	var children := root.get_child_count()
+	exercise()
+	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
+	expect(root.get_child_count() == children, "all game scenes left the tree")
+	print("Alder Flats: %d checks, %d failures" % [checks,failures])
+	quit(int(failures>0))
+
+
+func exercise():
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var library:MeshLibrary = load("res://assets/ground/woodland.res")
 	expect(library.get_item_list().size()==16,"two tree meshes per variant and four clumps")
@@ -38,8 +47,6 @@ func run():
 		for id in 6:
 			strike(sand, id, trunk)
 		cross(seed_id,stress)
-	print("Alder Flats: %d checks, %d failures" % [checks,failures])
-	quit(int(failures>0))
 
 
 func survey(sand, seed_id:int) -> Vector4:

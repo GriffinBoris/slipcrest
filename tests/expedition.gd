@@ -191,9 +191,11 @@ func crew():
 
 
 func run():
+	var children := root.get_child_count()
 	solo()
 	split()
 	crew()
-	await process_frame
+	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
+	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Expedition: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
