@@ -127,17 +127,25 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.site=0
+	var args := OS.get_cmdline_user_args()
+	if "--cycle" in args:
+		g.weather=5
+		g.desert.conditions(g.weather,0.,g.riders)
+	if "--performance" in args:
+		g.prefs.values[4]=4
+	elif "--native" in args:
+		g.prefs.values[4]=0
 	g.prefs.scale=1.
 	g.resize()
 	print("DEVICE ",JSON.stringify({"gpu":RenderingServer.get_video_adapter_name(),
 		"driver":RenderingServer.get_current_rendering_driver_name(),"resolution":str(root.size),
 		"godot":Engine.get_version_info().string,"high":g.high}))
 	await section("garage",120)
-	g.prefs.scale=.85
+	g.prefs.scale=1. if "--native" in args else .85
 	g.launch()
 	await section("solo",180)
 	g.garage()
-	g.layout=1
+	g.layout=2 if "--horizontal" in args else 1
 	g.launch()
 	await section("split",120)
 	g.garage()

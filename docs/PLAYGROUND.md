@@ -66,7 +66,7 @@ For ten-player and camp tests, point `GAME_RELAY` to the local GriffLab checkout
 
 Pick one bounded, playable change per pass. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
 
-1. **Split-screen rendering.** Profile each eye with a matched camera. Compare shadow casters, terrain rings and duplicate vegetation uploads. Target a 10% improvement in p95 frame time at unchanged scale. Inspect wheel contact, ruts, grass and the horizon.
+1. **Split-screen rendering.** Daylight reached the initial p95 goal. Target a sustained 16.67 ms per frame at unchanged scale. Profile terrain rings, moving weather and duplicate vegetation uploads. Inspect wheel contact, ruts, grass and the horizon.
 2. **Wet driving.** Run coast-down, slalom and brake-release tests at matched entry speeds. Compare all three treads and the dry bypass. Tune the depth curve with measured stopping distance and yaw recovery. Automate two riders crossing the same groove with latency.
 3. **Make the crossing a game.** Add a timed fork with a risky shortcut, a dry return and a recoverable stuck truck. Start solo and with a partner, save a personal ghost locally and handle late joins without resetting the run.
 4. **Material and model pass.** Add a tire pickup and wash-off layer tied to distance traveled. Give the rail a working exposed axle and suspension detail. Check close, medium and distant silhouettes under the same lighting and draw budget.
@@ -97,3 +97,21 @@ The standard performance routes are the same dry routes on all four runs. The fi
 - The real renderer was inspected at the drop, each ford, the bar, the exit and split view. The filtered wind field replaced the first version's visibly repeating waves. The audio tests cover signal controls and lifetime. Speaker quality, Valve hardware and a remote internet route are untested.
 - Paired replay reproduced encoded terrain exactly. With a local WebSocket relay, 13 Python tests and the 28-check ten-rider ride passed. After a native shutdown crash, sockets are now disposed explicitly and the room harness drains queued frees. Three consecutive ten-rider runs passed with clean exits. The cause of the original native crash is unconfirmed.
 - The 17-check wet camp run saw a 487 mm cut on the host and 382 mm on the guest under throttle. Two seconds after moving clear those values settled to 361 and 362 mm. The restored guest received a 339 mm cut, drove through it and rejoined after interruption. Another save taken directly under load restored within 5 mm. **Next multiplayer priority** is the active cutting gap. Measure stroke age and correction latency before changing send rate. Distinguish a moving contact from a settled patch and verify continued mass conservation.
+
+## December 29, 2026 · Two cameras and one sky
+
+The first split-screen pass surpassed the 10% frame-time goal in daylight. On the same M4 and Metal Forward+ at 1920 × 1080, compare Heron Wash `65076e9` to the moving shadow meshes and cached daylight. The routes, number of riders, sun, foliage and render scale were held fixed **within each pair**. Each cell is one uncapped run. The 70% baseline used a detached checkout with the new benchmark controls copied in.
+
+| Route and scale | Mean FPS before → after | 1% low FPS before → after | p95 ms before → after | Peak draws before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Solo, 85% | 55.2 → 66.1 | 43.3 → 52.5 | 20.26 → 17.15 | 691 → 359 |
+| Split, 85% | 35.7 → 45.3 | 22.9 → 27.7 | 30.97 → 23.84 | 2,307 → 1,173 |
+| 36 s drift, 85% | 61.1 → 72.3 | 43.3 → 50.6 | 19.81 → 16.96 | 567 → 334 |
+| Solo, Performance | 71.5 → 90.5 | 62.1 → 75.6 | 15.27 → 12.70 | 693 → 361 |
+| Split, Performance | 43.8 → 58.9 | 27.6 → 35.6 | 26.84 → 18.61 | 2,322 → 1,179 |
+
+One split shot fell from 1,445 to 319 shadow draws. Blender combines rigid casters in the frame of the moving part and skips numerically tiny bevels. Tires that deform still cast from the visible surface. Rigid batching alone took split p95 to 29.50 ms. References to [camera position in a sky shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/sky_shader.html) force radiance updates even if a preset replaces the result with a panorama. Daylight, low sun and storm now use the same panorama math without that dependency. The camera-relative cloud layer remains in night, dusk and cycling weather. The rendered sky test visits all six skies and checks both views on return. The 36-second comparison passed, with sustained ten-rider simulation p95 of 1.70 ms. GPU timestamp queries were unavailable on this Metal run. Frame times include CPU work.
+
+Next, pursue stable 60 FPS in both views, checking horizontal play, cloud motion and busy terrain. Verify locally on more hardware before extrapolating. [MX vs ATV Legends](https://mxvsatvlegends.thqnordic.com/) highlights variable hazards and trail choice, and [SnowRunner](https://www.focus-entmt.com/en/games/snowrunner) highlights cooperative recovery. Use those ideas to test the two lines at Heron Wash, with a shared cut and a timed alternate route designed around Slipcrest’s bed and vehicles.
+
+The stacked 85% cycle benchmark averaged 33.1 FPS split and 54.0 solo. It changes both orientation and weather, so measure each variable independently before choosing a fix. In a separate frozen shot at the ford, stacked daylight measured 22.26 ms median and 23.31 ms p95.

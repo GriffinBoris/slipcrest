@@ -61,8 +61,17 @@ func run():
 	g.set_process(false)
 	g.layout = 2 if "--horizontal" in args else 1
 	g.site = 14 if "--wash" in args else 0
+	if "--cycle" in args:
+		g.weather=5
+	if "--performance" in args:
+		g.prefs.values[4]=4
 	g.prefs.scale = .85
 	g.launch()
+	if "--wash" in args:
+		for i in 2:
+			g.riders[i].spawn(Vector2(12866.+i*4.,227.))
+			g.riders[i].v.z=12.
+			g.cameras[i].initialized=false
 	for view in g.views:
 		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(),true)
 	for frame in 72:

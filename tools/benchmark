@@ -12,14 +12,18 @@ ROOT = Path(__file__).resolve().parent.parent
 parser = ArgumentParser(description=__doc__)
 parser.add_argument("--cpu-only", action="store_true", help="skip graphics checks")
 parser.add_argument("--long-room", action="store_true", help="add a six-second ten-rider slide and verify settling")
+parser.add_argument("--preset", choices=("balanced", "performance", "native"), default="balanced",
+                    help="use a fixed graphics budget for all ride scenarios")
+parser.add_argument("--horizontal", action="store_true", help="stack split views top and bottom")
+parser.add_argument("--cycle", action="store_true", help="test moving daylight and clouds")
 parser.add_argument("--driver", choices=("metal", "vulkan", "d3d12"))
 parser.add_argument("--soak-seconds", type=int, default=0, help="extra simulated seconds over the same sand")
 parser.add_argument("--output", type=Path, default=ROOT / "build/benchmark.json")
 parser.add_argument("--compare", type=Path, help="previous report from the same configuration")
 parser.add_argument("--max-tick-ms", type=float, help="hard CPU p95 ceiling in milliseconds")
 args = parser.parse_args()
-if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver)):
-    parser.error("soak and driver options require graphics")
+if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver or args.preset != "balanced" or args.horizontal or args.cycle)):
+    parser.error("soak and render options require graphics")
 baseline = json.loads(args.compare.read_text()) if args.compare else None
 report = {"format": 1, "platform": [platform.system(), platform.machine()],
           "soak_seconds": args.soak_seconds, "scenes": {}, "cpu": {}}
@@ -33,7 +37,7 @@ def probe(name, marker, *, graphics=False, extra=()):
         cmd += ["--audio-driver", "Dummy", "--disable-vsync", "--resolution", "1920x1080"]
         if args.driver:
             cmd += ["--rendering-driver", args.driver]
-        if name == "frame_budget":
+        if name in ("frame_budget", "sky_views"):
             cmd += ["--disable-render-loop"]
     else:
         cmd += ["--headless"]
@@ -74,7 +78,15 @@ if not args.cpu_only:
     (ROOT / "build").mkdir(exist_ok=True)
     probe("terrain_arrays", "checks, 0 failures", graphics=True)
     probe("wind", "WIND PASS", graphics=True)
-    rendered = probe("frame_budget", "Frame budget failures 0", graphics=True)
+    probe("sky_views", "Sky failures 0", graphics=True)
+    options = ["--", "--" + args.preset]
+    if args.horizontal:
+        options.append("--horizontal")
+    if args.cycle:
+        options.append("--cycle")
+    rendered = probe("frame_budget", "Frame budget failures 0", graphics=True, extra=options)
+    if args.preset != "balanced" or args.horizontal or args.cycle:
+        report["render_options"] = options[1:]
     report["device"] = records(rendered, "DEVICE ")[0]
     scenes = records(rendered, "BENCH ")
     if [s["name"] for s in scenes] != ["garage", "solo", "split", "drift"] + (["soak"] if args.soak_seconds else []):
@@ -84,7 +96,7 @@ if not args.cpu_only:
         print(f"{row['name']} {row['avg_fps']:.1f} FPS, 1% low {row['low_1_fps']:.1f}, "
               f"p99 {row['p99_ms']:.1f} ms, {row['spikes']} spikes, {row['draws']} peak draws")
 if baseline:
-    for key in ("format", "platform", "device", "soak_seconds"):
+    for key in ("format", "platform", "device", "soak_seconds", "render_options"):
         if baseline.get(key) != report.get(key):
             raise SystemExit(f"Incompatible reference {key}")
     for category in ("cpu", "scenes"):

@@ -9,7 +9,9 @@ public partial class DesertSky : Node3D
 {
     public DirectionalLight3D key = new DirectionalLight3D();
     public Environment env = new Environment();
-    public ShaderMaterial sky_mat = new ShaderMaterial();
+    private readonly ShaderMaterial _panorama = new(), _weather = new();
+    private ShaderMaterial sky_mat;
+    private Vector3 _lastSun, _lastMoon;
     public const int CYCLE = 5;
     public const double CYCLE_LENGTH = 720.0;
     public static readonly Vector3 MOON = new Vector3(1.0f, .608f, 1.0f);
@@ -68,11 +70,16 @@ public partial class DesertSky : Node3D
         WorldEnvironment we = new WorldEnvironment();
         env.BackgroundMode = Environment.BGMode.Sky;
         env.Sky = new Sky();
-        sky_mat.Shader = GD.Load<Shader>("res://shaders/sky.gdshader");
-        sky_mat.SetShaderParameter("clouds", GD.Load<Resource>("res://assets/sky/dusk.hdr"));
-        sky_mat.SetShaderParameter("daylight", GD.Load<Resource>("res://assets/sky/daylight.hdr"));
-        sky_mat.SetShaderParameter("afternoon", GD.Load<Resource>("res://assets/study/afternoon.hdr"));
-        sky_mat.SetShaderParameter("ranges", GD.Load<Texture2D>("res://assets/sky/ranges.png"));
+        _panorama.Shader = GD.Load<Shader>("res://shaders/panorama.gdshader");
+        _panorama.SetShaderParameter("afternoon", GD.Load<Texture2D>("res://assets/study/afternoon.hdr"));
+        _weather.Shader = GD.Load<Shader>("res://shaders/sky.gdshader");
+        foreach (var sky in new[] { _panorama, _weather })
+        {
+            sky.SetShaderParameter("clouds", GD.Load<Texture2D>("res://assets/sky/dusk.hdr"));
+            sky.SetShaderParameter("daylight", GD.Load<Texture2D>("res://assets/sky/daylight.hdr"));
+            sky.SetShaderParameter("ranges", GD.Load<Texture2D>("res://assets/sky/ranges.png"));
+        }
+        sky_mat = _panorama;
         env.Sky.SkyMaterial = sky_mat;
         env.Sky.RadianceSize = Sky.RadianceSizeEnum.Size512;
         env.Sky.ProcessMode = Sky.ProcessModeEnum.Incremental;
@@ -221,6 +228,15 @@ public partial class DesertSky : Node3D
         if (changed)
         {
             climate = index;
+            // Reading POSITION anywhere in a sky invalidates radiance as
+            // each camera moves. Only the drifting deck needs parallax.
+            var target = index is 0 or 1 or 3 ? _panorama : _weather;
+            if (sky_mat != target)
+            {
+                sky_mat = target;
+                env.Sky.SkyMaterial = sky_mat;
+                _lastSun = _lastMoon = Vector3.Zero;
+            }
             sky_mat.SetShaderParameter("climate", index);
             sun_dir = new Vector3(1.0f, (float)(index == 1 ? .162 : .608), 1.0f).Normalized();
             moon_dir = MOON.Normalized();
@@ -405,7 +421,17 @@ public partial class DesertSky : Node3D
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);
-        sky_mat.SetShaderParameter("solar", sun_dir);
-        sky_mat.SetShaderParameter("lunar", moon_dir);
+        // Global wind and cloud shadows still follow every simulation
+        // step. A material write also schedules a cubemap update.
+        if (_lastSun != sun_dir)
+        {
+            sky_mat.SetShaderParameter("solar", sun_dir);
+            _lastSun = sun_dir;
+        }
+        if (sky_mat == _weather && _lastMoon != moon_dir)
+        {
+            sky_mat.SetShaderParameter("lunar", moon_dir);
+            _lastMoon = moon_dir;
+        }
     }
 }
