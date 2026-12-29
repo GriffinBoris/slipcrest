@@ -2,10 +2,15 @@ using static System.Math;
 
 namespace Slipcrest.Simulation.Terrain;
 
-/// <summary>Static water table over the evolving bed. All distances in metres.
+/// <summary>Water over the evolving bed. All distances in metres.
 /// Use contact height, including each rider's ruts. Never sample the GPU.</summary>
 public readonly record struct Wash(double Mud, double Depth)
 {
+    public double Surface { get; init; } = Level;
+    public double Beach { get; init; }
+    public double Slick { get; init; }
+    public double Moisture => Max(Mud, Max(Slick, Beach));
+
     public const int X = 12868, Z = 260, Level = 44, Radius = 148;
     public const double Aspect = 1.45;
     public static bool Contains(double x, double z)

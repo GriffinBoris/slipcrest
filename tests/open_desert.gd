@@ -95,6 +95,12 @@ func menu_and_map():
 	expect(g.site==14 and g.value("Drop zone")=="Heron Wash","controller reaches wash from first zone")
 	g.press(-2,"right")
 	expect(g.site==0,"drop zones wrap back to launch valley")
+	for place in ["Kestrel Beach","Alder Flats","Whaleback Dunes","The Great Sea"]:
+		g.press(-2,"right")
+		expect(g.value("Drop zone")==place,"controller reaches "+place)
+	for i in 4:
+		g.press(-2,"left")
+	expect(g.site==0,"return to launch after the coast")
 	g.press(-2,"back")
 	g.press(-2,"back")
 	g.press(-2,"next_tab")

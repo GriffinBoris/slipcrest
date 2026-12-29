@@ -44,7 +44,7 @@ public partial class RideGame
         {
             Vector2 at = start_at(site);
             area_center = at;
-            double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : 0.0;
+            double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : CoastDrops.Heading(site);
             if (activity == RideEvents.CUSTOM && !@event.worlds.ContainsKey(world_seed))
             {
                 activity = RideEvents.BUILD;
@@ -82,7 +82,8 @@ public partial class RideGame
             else
             {
                 double across = active == 2 ? (i == 0 ? 1 : -1) * 1.86 : 0.0;
-                create_player(i, start_at(site) + new Vector2((float)across, 0.0f), 0.0);
+                float yaw = CoastDrops.Heading(site);
+                create_player(i, CoastDrops.Lane(start_at(site), yaw, (float)across), yaw);
             }
         }
         desert.conditions(weather, 0.0, riders);
@@ -135,7 +136,8 @@ public partial class RideGame
         }
         else if (start)
         {
-            riders[i].As<Machine>().spawn(start_at(site) + new Vector2((float)(active == 2 ? (i == 0 ? 1 : -1) * 1.86 : 0.0), 0));
+            float yaw = CoastDrops.Heading(site);
+            riders[i].As<Machine>().spawn(CoastDrops.Lane(start_at(site), yaw, active == 2 ? (i == 0 ? 1.86f : -1.86f) : 0), yaw);
         }
         else
         {

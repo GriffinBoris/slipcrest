@@ -168,7 +168,7 @@ public partial class DesertMap : RefCounted
         {
             Vector2 center = ((Vector2)key + new Vector2(.5f, .5f)) * (float)CELL;
             site.center = center + new Vector2(rng.RandfRange(-.36f, .36f), rng.RandfRange(-.36f, .36f)) * (float)CELL;
-            if (@protected(site.center))
+            if (site.center.Y < -1850 || @protected(site.center))
             {
                 return null;
             }

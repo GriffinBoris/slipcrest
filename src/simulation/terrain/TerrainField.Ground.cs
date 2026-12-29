@@ -85,6 +85,11 @@ public partial class TerrainField
 
     public double Base(double x, double z)
     {
+        if (z < Coast.Start)
+        {
+            double shore = Coast.Height(x, z);
+            return z <= Coast.Blend ? shore : Mix(shore, Dunes(x, z), Smooth(Coast.Blend, Coast.Start, z));
+        }
         if (x is > 11266 and < 13310 && Abs(z) < 1022)
         {
             double edge = Edge(x, z);
@@ -135,6 +140,9 @@ public partial class TerrainField
         // natural survey can cross a gravel seam in Launch Valley.
         var strata = natural ? Sundial(x, z) : default;
         double firm = Max(Ground(x, z), Max(strata.X, .79 * (1 - Smooth(2.8, 5.4, 12 * (1 - strata.Y)))));
-        return Mix(Mix(softness, zone > 0 ? .995 : .08, .69 * Abs(zone)), .08, firm);
+        double sand = Mix(Mix(softness, zone > 0 ? .995 : .08, .69 * Abs(zone)), .08, firm);
+        if (!natural || z >= Coast.Blend) return sand;
+        var type = Coast.Sample(x, z).X;
+        return Mix(Mix(sand, .055, Smooth(.025, .83, -type)), .59, Smooth(.12, .82, type));
     }
 }

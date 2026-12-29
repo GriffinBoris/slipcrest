@@ -51,11 +51,12 @@ public partial class WheelSpray
                 }
             }
             // Reconstruct from the same contact pose for local and network riders.
-            double depth = sand.Flooded ? Wash.Sample(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink).Depth : 0;
+            var water = sand.Water(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink);
+            double depth = water.Depth;
             if (depth > 0)
             {
                 _spray[i] = Smooth(.003, .13, depth);
-                at.Y = Max(at.Y, Wash.Level + .025f);
+                at.Y = Max(at.Y, (float)water.Surface + .025f);
                 _frontShare = Max(_frontShare, .54 * rolling * _spray[i]);
                 pickup = Max(pickup, .76 * _spray[i] * Smooth(1, 14, m.Velocity.Length()));
             }
@@ -197,7 +198,7 @@ public partial class WheelSpray
             if (v.Y < .4)
             {
                 double floor = sand.Height(p.X, p.Z);
-                if (packet.Water && p.Y <= Wash.Level) continue;
+                if (packet.Water && p.Y <= Surf.Waterline(p.X, p.Z, sand.SeaClock, sand.Flooded)) continue;
                 if (p.Y <= floor)
                 {
                     // One skip for a sufficiently fast, dry, glancing impact.

@@ -49,6 +49,7 @@ SUITES = {
         "relief": "Wind relief",
         "terrain_response": "Terrain response",
         "wash": "Heron Wash",
+        "coast": "Kestrel Coast",
         "sediment": "Sediment",
         "wake": "Wake history",
         "contact_depth": "Contact depth",

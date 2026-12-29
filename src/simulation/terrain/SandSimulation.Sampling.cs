@@ -31,6 +31,12 @@ public partial class SandSimulation
     public double Packed(double x, double z) => Sample(x, z, Channel.Pressure);
     public double BuriedFloor(double x, double z) => Sample(x, z, Channel.Buried);
     public double Offset(double x, double z) => Sample(x, z);
+    internal bool Coastal => _surface != null;
+
+    internal Wash Water(double x, double z, double bed) =>
+        z < Coast.Blend && _surface != null ? Coast.Water(x, z, bed, SeaClock) :
+        Flooded ? Wash.Sample(x, z, bed) : default;
+
     internal double Cover(double x, double z) => _survey.Cover(x, z);
     internal double Salt(double x, double z) => _survey.Playa(x, z);
 
@@ -79,11 +85,26 @@ public partial class SandSimulation
             (float)(Base(x, z - d) - Base(x, z + d))).Normalized();
     }
 
-    public Vector4 Layers(double x, double z, double cut)
+    public Vector4 Layers(double x, double z, double cut) =>
+        TireLayers(x, z, cut, z < Coast.Blend && _surface != null ? Water(x, z, Level(x, z) + cut) : default);
+
+    internal Vector4 TireLayers(double x, double z, double cut, Wash water)
     {
         double fresh = _surface == null ? Owner._fresh(x, z) : _surface.Loose(x, z, _surface.Surface(x, z).Y);
         var layer = _surface?.Profile(x, z, fresh) ?? Owner.profile(x, z, fresh);
-        return Material(fresh, layer, cut, Sample(x, z, Channel.Buried), Sample(x, z, Channel.Pressure));
+        var layers = Material(fresh, layer, cut, Sample(x, z, Channel.Buried), Sample(x, z, Channel.Pressure));
+        if (z < Coast.Blend && water.Moisture > 0)
+        {
+            // Compaction persists below rewetted material. A berm is still
+            // easier to cut than an undisturbed section of the same beach.
+            double fill = Smooth(.008, .078, cut);
+            double packed = Mix(.16, .55, fill) * (1 - .68 * layers.W);
+            double peat = .94 * (1 - .32 * layers.W) * (1 - .17 * layers.Z);
+            layers.X = (float)Mix(Mix(layers.X, packed, water.Beach), peat, water.Mud);
+            layers.Y = (float)Max(layers.Y, Max(water.Mud, .9 * water.Beach));
+            layers.Z = (float)Max(layers.Z, water.Beach * (1 - fill));
+        }
+        return layers;
     }
 
     public static Vector4 Material(double fresh, Vector2 layer, double cut, double floor, double compact)

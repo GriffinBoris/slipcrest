@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 66 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 67 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -13,6 +13,19 @@ For a focused run, use one or more groups. The full command without arguments st
 | `tools/check multiplayer` | Network state, prediction and shared ground |
 | `tools/check gameplay delivery` | World systems, events, route and race rules |
 | `tools/check presentation` | Audio, camera, rider and model checks |
+
+## Cross Kestrel Coast
+
+Run `tools/godot --headless -s tests/coast.gd -- --stress` for all six rigs across three seeds and throttle settings. Check the split-screen return from deep water and the fallback from an underwater start. Use `tools/godot --audio-driver Dummy --disable-vsync -s tests/coast_match.gd` on a real GPU. Repeat with `--rendering-driver vulkan` to compare CPU and shader levels at strip boundaries, the crest, the ocean and the transition inland. Rebuild the shipped survey with `python3 tools/coast.py` and the short-wave texture with `python3 tools/surf.py`. Both require NumPy.
+
+`tools/benchmark --coast --long-room --output build/shore.json` adds four 240-frame drives after the regular scenes. The third drive has one camera at the surf and one at the creek. These are uncapped runs with the GPU synchronized before and after each section. Use `--present` for the cost of actually swapping frames. Compare only identical option sets and hardware. The first M4 Metal development run at 1920×1080 and scale 0.85, before adding tree geometry, measured the following.
+
+| Scene | Mean FPS | p95 ms | p99 ms | Peak draws |
+|---|---:|---:|---:|---:|
+| Kestrel Beach | 69.1 | 15.6 | 15.8 | 276 |
+| Alder Flats | 72.5 | 15.2 | 21.1 | 309 |
+| Beach and creek split | 52.9 | 20.1 | 36.7 | 603 |
+| Whaleback Dunes | 76.2 | 14.1 | 14.3 | 288 |
 
 ## Traverse Sundial Canyon
 

@@ -51,14 +51,17 @@ public partial class SandSimulation
 
     internal long WindSeed { get; private set; }
     private bool _storm, _fronts;
-    private double _skyOffset;
+    // The beacons synchronize a 12-minute cycle for the sky and ocean.
+    // Keep ages, settling and checkpoint times on the local tick clock.
+    internal double SeaClock => Clock + SkyOffset;
+    internal double SkyOffset { get; set; }
 
     internal Vector4 WindSince(double age) =>
-        WindFrame - Airflow(Clock - age, _storm, _fronts, _skyOffset, WindSeed);
+        WindFrame - Airflow(Clock - age, _storm, _fronts, SkyOffset, WindSeed);
 
     public void SampleAir(bool storm, bool fronts, double offset, long seed)
     {
-        (_storm, _fronts, _skyOffset, WindSeed) = (storm, fronts, offset, seed);
+        (_storm, _fronts, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
         WindFrame = Airflow(Clock, storm, fronts, offset, seed);
         Air = new Vector3(-.357f, 0, .934f) * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
     }

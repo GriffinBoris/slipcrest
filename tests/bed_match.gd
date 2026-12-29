@@ -12,7 +12,9 @@ const Field=preload("res://src/simulation/terrain/TerrainField.cs")
 const SIZE:=Vector2i(256,32)
 const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(191,-182),
 	Vector2(171,-240),Vector2(337,337),Vector2(11469,-600),Vector2(-137,-86),
-	Vector2(-344,642),Vector2(-127,576),Vector2(-910,-545),Vector2(-998,-642)]
+	Vector2(-344,642),Vector2(-127,576),Vector2(-910,-545),Vector2(-998,-642),
+	Vector2(0,-2562),Vector2(216,-2350),Vector2(-828,-1950),Vector2(-4092,-2340),
+	Vector2(4092,-2450),Vector2(-8184,-1973),Vector2(0,-1536),Vector2(-144,-2510)]
 var failures:=0
 
 func _initialize():

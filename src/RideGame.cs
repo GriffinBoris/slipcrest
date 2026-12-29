@@ -117,8 +117,19 @@ public partial class RideGame : Node
     public double rescue_best = 0.0;
     public int rescue_count = 0;
     private WashSurface _wash;
-    internal void WaterOptics(bool enabled) => _wash?.SetOptics(enabled);
-    internal void WaterAt(double time) => _wash?.Display(time);
+    private CoastalWater _ocean;
+    internal void WaterOptics(bool enabled)
+    {
+        _wash?.SetOptics(enabled);
+        _ocean?.SetOptics(enabled);
+    }
+    internal void WaterAt(double time)
+    {
+        _wash?.Display(time);
+        time += sand.sky_offset;
+        _ocean?.Sync(this, time);
+        foreach (var field in fields) field.As<GroundMesh>().TimeSurf(time);
+    }
     public DesertSky desert = new DesertSky();
     public RideControls controls = new RideControls();
     public Node2D ui;
@@ -248,7 +259,7 @@ public partial class RideGame : Node
             weather = Math.Clamp(config.GetValue("game", "weather", 0).AsInt32(), 0, WEATHER.Count - 1);
             trophies = Math.Clamp(config.GetValue("playground", "badges", 0).AsInt32(), 0, 3);
             world_seed = Math.Clamp(config.GetValue("game", "seed", world_seed).AsInt32(), 0, 999999);
-            site = Math.Clamp(config.GetValue("game", "site", 0).AsInt32(), 0, PARK_START + Parks.SITES.Count - 1);
+            site = Math.Clamp(config.GetValue("game", "site", 0).AsInt32(), 0, CoastDrops.First + CoastDrops.Count - 1);
             high = config.GetValue("game", "high", true).AsBool();
             compact = config.GetValue("game", "compact", true).AsBool();
             air_assist = config.GetValue("game", "air_assist", true).AsBool();
@@ -286,6 +297,9 @@ public partial class RideGame : Node
             desert.AddChild(life);
             _wash = new WashSurface();
             desert.AddChild(_wash);
+            _ocean = new CoastalWater();
+            desert.AddChild(_ocean);
+            _ocean.Setup(sand);
         }
         desert.AddChild(tow);
         desert.AddChild(rescue);

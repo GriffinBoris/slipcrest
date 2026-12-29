@@ -72,6 +72,8 @@ internal sealed class ReliefMap
         // read immutable managed arrays, never mutable pages or textures.
         _ = field.Base(401, 420);
         _ = TerrainField.ParkFloor(12288, 0);
+        _ = Coast.Bed;
+        _ = Coast.Layers;
         bool flooded = field.Flooded;
         Parallel.For(0, Height + 2, Workers, y =>
         {
@@ -103,6 +105,21 @@ internal sealed class ReliefMap
                 float r = 41 + 105 * low + 78 * high + 79 * salt;
                 float g = 64 + 41 * low + 70 * high + 85 * salt;
                 float b = 64 + 9 * low + 40 * high + 68 * salt;
+                if (z < Coast.Start)
+                {
+                    var coast = Coast.Sample(u, z);
+                    float leaf = Clamp(coast.X * 1.3f, 0, 1);
+                    r = Mathf.Lerp(r, 43, leaf);
+                    g = Mathf.Lerp(g, 86, leaf);
+                    b = Mathf.Lerp(b, 57, leaf);
+                    if (h < 0)
+                    {
+                        float shallows = 1 - Mathf.SmoothStep(0, 10, -h);
+                        r = 22 + 26 * shallows;
+                        g = 54 + 85 * shallows;
+                        b = 77 + 60 * shallows;
+                    }
+                }
                 if (flooded && h < Wash.Level && Wash.Contains(u, z))
                 {
                     r = 21; g = 147; b = 169;

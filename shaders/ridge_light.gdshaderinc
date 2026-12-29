@@ -1,3 +1,4 @@
+#include "res://shaders/coast.gdshaderinc"
 // The map stores the height reached by a ray from the ridge above the
 // surface, not a black stain on the material. High branches can clear a
 // shadow that still covers a fallen block. Sun and fill stay independent.
@@ -8,8 +9,13 @@ varying float rim_visibility;
 float ridge_visibility(vec3 world, float rise){
 	vec2 delta=world.xz-vec2(0.,512.);
 	float edge=max(abs(delta.x),abs(delta.y));
-	if(edge>=2038. || ridge_sun.y==0.)return 1.;
-	vec2 uv=(delta+vec2(2049.,6145.))/vec2(4096.,8192.);
+	bool coast=world.z< -1536.;
+	if((edge>=2038. && !coast) || ridge_sun.y==0.)return 1.;
+	vec2 uv=(delta+vec2(2049.,6145.))/vec2(4096.,14336.);
+	if(coast){
+		uv=coast_uv(world.xz);
+		edge=mix(1710.,2038.,smoothstep(-1960.,-1536.,world.z));
+	}
 	vec2 reach=textureLod(ridge_atlas,uv,0.).rg;
 	vec2 depth=reach*reach*63.50097656-max(0.,rise);
 	vec2 shade=smoothstep(vec2(.075),vec2(1.98),depth);

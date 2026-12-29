@@ -1,4 +1,5 @@
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/coast.gdshaderinc"
 uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D flow_tex : repeat_enable, filter_linear;
 uniform sampler2D drift_tex : repeat_enable, filter_linear_mipmap;
@@ -22,6 +23,17 @@ uniform sampler2D twilight_tex : repeat_enable, filter_linear;
 uniform vec2 phase;
 uniform float cell_pitch;
 vec3 weather_at(vec2 p){
+	// At the seaward blend, a hardware-filtered seed map can move the
+	// slope by a centimetre. Interpolate the four displacement controls
+	// with full precision here, including the wrapped edge.
+	if(p.y < -1320. && p.y > -1960. && textureSize(weather,0).x>1){
+		vec2 q=p/64.;
+		vec2 f=fract(q);
+		ivec2 a=ivec2(floor(q))&ivec2(255);
+		ivec2 b=(a+ivec2(1))&ivec2(255);
+		return mix(mix(texelFetch(weather,a,0).xyz,texelFetch(weather,ivec2(b.x,a.y),0).xyz,f.x),
+		           mix(texelFetch(weather,ivec2(a.x,b.y),0).xyz,texelFetch(weather,b,0).xyz,f.x),f.y);
+	}
 	return textureLod(weather,(p+32.)/16384.,0.).xyz;
 }
 float park_mix(vec2 p){
@@ -30,12 +42,12 @@ float park_mix(vec2 p){
 	return 1.-smoothstep(755.,1022.,edge);
 }
 vec2 park_uv(vec2 p){
-	return (p-vec2(12288.,0.)+1024.5)/vec2(2048.,4096.);
+	return (p-vec2(12288.,0.)+1024.5)/vec2(2048.,7168.);
 }
-// Lower atlas half. Topography is signed relief relative to the erg.
+// Second atlas section. Topography is signed relief relative to the erg.
 // Blue records bedrock exposure, alpha an inverse trail distance.
 vec2 sundial_uv(vec2 p){
-	return (p+vec2(2049.,5633.))/vec2(4096.,8192.);
+	return (p+vec2(2049.,5633.))/vec2(4096.,14336.);
 }
 bool in_canyon(vec2 p){
 	return all(lessThan(abs(p-vec2(0.,512.)),vec2(2044.)));
@@ -52,6 +64,18 @@ vec4 geology(vec2 p){
 	float occ=0.;
 	float gold=climate==1?1.:0.;
 	if(climate==4)gold=evening.x*(1.-evening.y);
+	if(p.y < -1536.){
+		vec4 reach=textureLod(park_light,coast_uv(p),0.);
+		vec2 depths=min(vec2(1.),reach.rg*reach.rg*18.926);
+		float cover=mix(depths.r,depths.g,gold);
+		if(p.y> -1960.){
+			vec2 uv=(p+weather_at(p).xy+2.)/16384.;
+			float far_shade=textureLod(horizon_tex,uv,0.).r;
+			if(gold>0.)far_shade=mix(far_shade,textureLod(twilight_tex,uv,0.).r,gold);
+			cover=mix(cover,far_shade,smoothstep(-1960.,-1536.,p.y));
+		}
+		return vec4(cover,clamp(-coast_material(reach).x,0.,1.),0.,0.);
+	}
 	float interior=1.-smoothstep(1710.,2038.,max(abs(p.x),abs(p.y-512.)));
 	if(weight<1. && interior<1.){
 		vec2 uv=(p+weather_at(p).xy+2.)/16384.;
@@ -82,6 +106,15 @@ float undisturbed(vec2 p){
 		if(weight>=1.)return local;
 	}
 	vec3 delta=weather_at(p);
+	if(p.y < -1320. && p.y > -1960.){
+		vec2 q=(p+delta.xy)*.25;
+		vec2 f=fract(q);
+		ivec2 a=ivec2(floor(q))&ivec2(4095);
+		ivec2 b=(a+ivec2(1))&ivec2(4095);
+		float h=mix(mix(texelFetch(height_tex,a,0).r,texelFetch(height_tex,ivec2(b.x,a.y),0).r,f.x),
+		            mix(texelFetch(height_tex,ivec2(a.x,b.y),0).r,texelFetch(height_tex,b,0).r,f.x),f.y);
+		return h*511.9921875-128.+delta.z;
+	}
 	return mix(textureLod(height_tex,(p+delta.xy+2.)/16384.,0.).r*511.9921875-128.+delta.z,local,weight);
 }
 float yard(vec2 p){
@@ -90,6 +123,12 @@ float yard(vec2 p){
 }
 #include "res://shaders/basin.gdshaderinc"
 float base(vec2 p){
+	if(p.y < -1536.){
+		if(p.y<= -3072.)return -24.;
+		float coast=textureLod(park_height,coast_uv(p),0.).r*255.99609375-96.;
+		if(p.y<= -1960.)return coast;
+		return mix(coast,undisturbed(p),smoothstep(-1960.,-1536.,p.y));
+	}
 	float h=undisturbed(p)+canyon_height(p);
 	if(haul_roads && abs(p.x-149.)<94. && abs(p.y+123.)<174.)return basin_height(p,h);
 	if(abs(p.x)<12. && p.y>30. && p.y<65.){
@@ -190,6 +229,10 @@ float playa(vec2 p){
 // 1.25 mm increments. GB are the derivatives of that surface, A is
 // shelter measured by following the terrain in eight directions.
 float relief_gain(vec2 p){
+	if(p.y < -1960.){
+		vec2 zone=coast_material(textureLod(park_light,coast_uv(p),0.));
+		return (1.-.98*smoothstep(.03,.82,abs(zone.x)))*smoothstep(-12.,46.,zone.y);
+	}
 	vec2 q=mod(p+8192.,16384.)-8192.;
 	float edge=max(abs(q.x),abs(q.y-174.)-420.);
 	vec2 d0=abs(q-vec2(1130.,928.));

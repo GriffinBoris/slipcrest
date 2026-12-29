@@ -17,7 +17,7 @@ public partial class FriendLobby : RefCounted
     public string message = "";
     public int choice = 0;
     public bool has_camp = false;
-    public bool dry_launch;
+    public bool dry_launch, coastal_launch;
     public int cursor = 0;
     public string _draft = string.Concat(Enumerable.Repeat(" ", 16));
     public bool _pad = false;
@@ -335,6 +335,7 @@ public partial class FriendLobby : RefCounted
                 {
                     note = "Host with the drop zone and weather you chose in the garage.";
                 }
+                if (coastal_launch) note = "Coastal rooms start at Razorback. Ride north to the sea.";
                 if (dry_launch) note = "Heron Wash is local. Hosting starts in Launch Valley.";
                 hint = "↑ ↓   Select      ";
                 if (addresses.Count > 1)
@@ -474,6 +475,7 @@ public partial class FriendLobby : RefCounted
                 "Anyone browsing public rides can join this session."
             };
             details.Add("Reopen your last private checkpoint with a new code.");
+            if (coastal_launch && choice is 0 or 3) note = "Hosting at Razorback. Ride north to the sea.";
             if (dry_launch && choice is 0 or 3) note = "Heron Wash is local. Hosting in Launch Valley.";
             ui.Call("txt", new Vector2((float)x, (float)(y + 696.0)), details[choice].AsString(), 23, ui.Get("PAPER").AsColor());
             if (choice < 2 && addresses.Count > 1)

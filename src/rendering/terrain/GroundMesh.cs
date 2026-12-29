@@ -301,9 +301,14 @@ public partial class GroundMesh : MeshInstance3D
         revision = -1;
     }
 
+    private static readonly StringName SurfSeconds = "surf_seconds";
+    internal void TimeSurf(double seconds) =>
+        material.SetShaderParameter(SurfSeconds, (float)(seconds % Simulation.Terrain.Surf.Period));
+
     public void sync(Vector3 pos)
     {
         wind_at(model.wind_frame);
+        if (pos.Z < -1440) TimeSurf(model.soil.SeaClock);
         Position = new Vector3(pos.X, 0, pos.Z);
         bind_surface(PatchCenterUniform, new Vector2(pos.X, pos.Z));
         Vector2I center = new Vector2I((int)Math.Floor((double)(pos.X / Sand.SPAN)), (int)Math.Floor((double)(pos.Z / Sand.SPAN)));

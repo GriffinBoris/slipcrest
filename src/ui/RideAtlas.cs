@@ -244,6 +244,10 @@ public partial class RideAtlas : RefCounted
         for (int i = 0; i < 48; i++)
         {
             Vector2 at = flat(m) + Vector2.FromAngle((float)(rng.Randf() * Math.Tau)) * rng.RandfRange(80.0f, 225.0f);
+            // Leave room to bury the stranded chassis without placing
+            // it below the moving waterline or on a bare offshore reef.
+            if (at.Y < Simulation.Terrain.Coast.Blend &&
+                (g.sand.height(at.X, at.Y) < .71 || Simulation.Terrain.Coast.Sample(at.X, at.Y).X < -.2)) continue;
             if (!g.inside_area(at) || g.sand.normal(at.X, at.Y, 1.0).Y < .986 || g.landscape.obstacles.Obstacle(at).LengthSquared() > 0.0)
             {
                 continue;
@@ -293,7 +297,7 @@ public partial class RideAtlas : RefCounted
                 rows.Add(new GArray { District.NAMES[j].AsString(), District.SITES[j].AsVector2(), true });
             }
         }
-        for (int i = 0; i < RideGame.PARK_START + Parks.PLACES.Count; i++)
+        for (int i = 0; i < CoastDrops.First + CoastDrops.Count; i++)
         {
             if (i == RideGame.MARKED || (i == Parks.WashDrop && !g.sand.field.Flooded))
             {

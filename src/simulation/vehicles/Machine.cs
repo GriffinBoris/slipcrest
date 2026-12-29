@@ -700,6 +700,7 @@ public partial class Machine : RefCounted
     public void spawn(Vector2 pos) => spawn(pos, 0.0);
     public void spawn(Vector2 pos, double yaw)
     {
+        _stranding = default;
         physics.Spawn(sand.soil, pos, yaw);
     }
 

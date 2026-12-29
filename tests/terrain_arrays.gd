@@ -215,7 +215,7 @@ func run():
 	for key in ["park_height","park_light"]:
 		var survey:Texture2D = second_world.park_texture() if key=="park_height" else second_world.light_texture()
 		checks+=1
-		if (survey.get_size()!=Vector2(2048,4096)
+		if (survey.get_size()!=Vector2(2048,7168)
 				or survey!=g.fields[0].material.get_shader_parameter(key)
 				or survey!=g.fields[1].material.get_shader_parameter(key)):
 			failures+=1

@@ -316,7 +316,7 @@ public partial class GarageMenu : RefCounted
         }
         if (selected == "Drop zone" && g.activity == RideEvents.FREE)
         {
-            hint = g.site == RideGame.PARK_START + Parks.WASH
+            hint = g.site >= CoastDrops.First ? CoastDrops.Guide[g.site - CoastDrops.First] : g.site == RideGame.PARK_START + Parks.WASH
                 ? "Cross both channels or follow the dry bank around the wash."
                 : "Try Heron Wash for mud and shallow water.";
         }

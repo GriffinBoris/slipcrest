@@ -3,9 +3,11 @@ extends SceneTree
 # tools/benchmark controls the window size and disables automatic drawing.
 const STEP := 1./120.
 const CRUISE := [[.85,0.,.14,0.,0.,false],[.7,0.,-.1,0.,0.,false]]
+const CROSSING := [[.85,0.,0.,0.,0.,false],[.87,0.,0.,0.,0.,false]]
 const FULL_LOCK := [[1.,0.,1.,0.,0.,true]]
 const LAUNCH := [[1.,0.,0.,0.,0.,false]]
-const DRAW_LIMIT := {"garage":1450,"solo":1750,"split":4700,"drift":1800,"soak":1900}
+const DRAW_LIMIT := {"garage":1450,"solo":1750,"split":4700,"drift":1800,"soak":1900,
+	"beach":1750,"creek":1750,"coast_split":4700,"whaleback":1750}
 var g
 var failures:=0
 var present:=false
@@ -47,6 +49,7 @@ func section(label:String,frames:int):
 	var samples:=PackedInt64Array()
 	var simulation:=PackedInt64Array()
 	var ride:=label!="garage"
+	var coastal:=label in ["beach","creek","coast_split","whaleback"]
 	var drift:=label in ["drift","soak"]
 	var before:Dictionary
 	var start:=0
@@ -65,7 +68,7 @@ func section(label:String,frames:int):
 			if drift and frame%360==0:
 				line_up()
 			for k in 2:
-				var input:=CRUISE
+				var input:=CROSSING if coastal else CRUISE
 				if drift:
 					input=FULL_LOCK if frame%360>=17 else LAUNCH
 				g.advance(STEP,input)
@@ -107,6 +110,11 @@ func section(label:String,frames:int):
 		"over_20ms_pct":100.*long_frames/frames,"median_ms":samples[frames/2]*.001,
 		"draws":peak_draws,"primitives":peak_primitives,"before":before,"after":after,
 		"edits":g.sand.edits,"cameras":g.active}
+	if coastal:
+		var m=g.riders[0]
+		row["end"]=[m.p.x,m.p.y,m.p.z]
+		row["falls"]=m.crash_count
+		check(g.sand.edits>4000,"active coast deformation")
 	print("BENCH ",JSON.stringify(row))
 	check(peak_draws>0 and peak_draws<=DRAW_LIMIT[label],label+" draw calls")
 	check(g.riders[0].p.is_finite() and g.fields.size()==g.active,"valid rider and terrain count")
@@ -170,6 +178,22 @@ func run():
 	if seconds>0:
 		await section("soak",seconds*60)
 	g.garage()
+	if "--coast" in args:
+		# Approach the foam, cross the same mud as the vehicle tests and
+		# then render both districts at once with independent cameras.
+		for district in ["beach","creek","coast_split","whaleback"]:
+			g.site=15 if district=="beach" else 17 if district=="whaleback" else 16
+			g.layout=(2 if "--horizontal" in args else 1) if district=="coast_split" else 0
+			g.selection[0]=2
+			g.selection[1]=4
+			g.sand.reseed(412)
+			g.launch()
+			if g.active==2:
+				g.riders[1].spawn(Vector2(0,-2562),-1.786)
+				g.cameras[1].initialized=false
+				g.update_scene(STEP*2.)
+			await section(district,240)
+			g.garage()
 	g.free()
 	await create_timer(.3).timeout
 	print("Frame budget failures ",failures)

@@ -8,7 +8,10 @@ uniform int climate;
 // A far mountain profile is a depth and normal field, separate from
 // the playable dunes. Fog fills the lower passes and separates the belts.
 vec3 skyline(vec3 background, vec3 dir, float phi, float alt, vec3 beam, float gold, float night){
-	if(alt>.215 || alt<-.025)return background;
+	// The mountain chain terminates against the coastal plain. This is
+	// a fixed compass bearing, shared by the sky and its reflection map.
+	float inland=smoothstep(-.12,.28,dir.z);
+	if(alt>.215 || alt<-.025 || inland==0.)return background;
 	vec2 uv=vec2(.134+phi/TAU,1.-(alt*1.185+.031)/.287);
 	vec4 range_data=textureLod(ranges,uv,.42);
 	if(range_data.a<.002)return background;
@@ -29,5 +32,5 @@ vec3 skyline(vec3 background, vec3 dir, float phi, float alt, vec3 beam, float g
 	mist+=mix(vec3(.206,.157,.12),vec3(.57,.215,.09),gold)*forward*(1.-night);
 	vec3 peaks=mix(body,mist,clamp(haze+.08+.13*forward,0.,1.));
 	peaks=mix(peaks,background,.095*depth+.23*forward);
-	return mix(background,peaks,range_data.a);
+	return mix(background,peaks,range_data.a*inland);
 }

@@ -30,7 +30,12 @@ func streaming(sand, wild):
 	var b := Atlas.new()
 	a.reset(sand,wild)
 	b.reset(sand,wild)
-	var negative := Vector2(-1928.,-3989.)
+	# Compare two land cells, then check that the old far-north cell
+	# is clear of offshore desert props.
+	var offshore := Vector2(-1928.,-3989.)
+	a.refresh(sand,[offshore])
+	expect(a.active.is_empty(),"open water contains no desert fauna or rocks")
+	var negative := Vector2(-3989.,-928.)
 	a.refresh(sand,[Vector2.ZERO,negative])
 	b.refresh(sand,[negative,Vector2.ZERO])
 	var equal = a.active.size() == b.active.size()

@@ -29,14 +29,14 @@ public readonly record struct WheelImmersion(double Height, double Volume, doubl
     // the casing, shoulder and tread bands in mx450.py and motorsport.py.
     // The lugs have open spaces and the spoke cavity fills freely.
     public static WheelImmersion Measure(double depth, double hubY, double radius, double width,
-        bool bike, double axleY = 0)
+        bool bike, double axleY = 0, double level = Wash.Level)
     {
         if (depth <= 0) return default;
         double flank = .5 * width / radius;
         // Match the projected vertical extent as a wheel leans. Scale the
         // water slab into upright coordinates, preserving enclosed volume.
         double aspect = Sqrt(Max(flank * flank, 1 - (1 - flank * flank) * axleY * axleY));
-        double top = (Wash.Level - hubY) / aspect;
+        double top = (level - hubY) / aspect;
         double hi = Min(radius, top), lo = Max(-radius, top - depth / aspect);
         if (hi <= lo) return default;
 

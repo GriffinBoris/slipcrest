@@ -36,6 +36,10 @@ void vertex(){
 	float mask=noise(start*.028+phase*.81);
 	float density=(.34+.85*gust)*(.45+.78*crest)*lee*smoothstep(.14,.7,mask+.17*b);
 	float opacity=visible*envelope*density*(.09+.062*a);
+	if(pos.y< -1960.){
+		vec2 zone=coast_material(textureLod(park_light,coast_uv(pos),0.));
+		opacity*=smoothstep(.45,1.85,h)*(1.-smoothstep(.13,.74,abs(zone.x)));
+	}
 	// Project the span of a horizontal dust cloud onto its tangent.
 	// This has finite width even looking directly into the wind.
 	vec2 radial=pos-CAMERA_POSITION_WORLD.xz;

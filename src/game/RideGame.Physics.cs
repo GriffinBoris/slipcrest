@@ -100,6 +100,8 @@ public partial class RideGame
                 continue;
             }
             m.step(dt, a[0].AsDouble(), a[1].AsDouble(), a[2].AsDouble(), a[3].AsDouble(), a[4].AsDouble(), a[5].AsBool());
+            if (m.p.Z < Simulation.Terrain.Coast.Blend && m.SeekShore(dt))
+                ReturnToShore(i, m);
             if (free)
             {
                 landscape.contact(m);

@@ -192,7 +192,16 @@ func group():
 	a.press(-2,"gate")
 	expect(ra.phase==spec.RallyOpen and ra.held(),"controller finish opens round")
 	send(a,b)
+	# Fixed-sky riders also need the correct surf phase on late join.
+	c.weather=0
+	c.sand.clock=704.
 	send(a,c)
+	var coast=preload("res://tests/CoastalFixture.cs").new()
+	for i in 24:
+		var p=Vector2(i-14,-2604+i*.81)
+		expect(absf(coast.Depth(c.sand,p)-coast.Depth(a.sand,p))<.001,"late shore phase under fixed lighting")
+	expect(c.sand.clock==704.,"sky sync preserves sediment clock")
+	c.weather=5
 	expect(absf(b.sand.sky_offset-62.)<.1,"late join synchronizes sky")
 	confirm(b,"Join challenge")
 	send(b,a)

@@ -140,6 +140,7 @@ public partial class TerrainField : RefCounted
     }
 
     public double Cover(double x, double z) =>
+        z < Coast.Start ? Coast.Cover(x, z) :
         x > 11266 && x < 13310 && Abs(z) < 1022 ? Edge(x, z) * (1 - Playa(x, z)) : 1 - LakeCrust(x, z);
 
     public Color Flow(double x, double z)
@@ -226,6 +227,14 @@ public partial class TerrainField : RefCounted
         double seam = Sin(243 * u + 119 * v + 1.47 * Sin(58 * v - 77 * u));
         double basin = Cos(51 * u - 108 * v + 1.61 * seam);
         double damp = (.16 + .78 * Smooth(-.68, .93, basin)) * (1 - Playa(x, z));
-        return new Vector2((float)(.054 + .16 * fresh + .034 * seam), (float)damp);
+        double thickness = .054 + .16 * fresh + .034 * seam;
+        if (z < Coast.Blend)
+        {
+            var zone = Coast.Sample(x, z);
+            double peat = Smooth(.1, .83, zone.X);
+            thickness = Mix(thickness, .12 + .038 * seam, peat);
+            damp = Mix(damp, 1, Max(peat, 1 - Smooth(10, 46, zone.Y)));
+        }
+        return new Vector2((float)thickness, (float)damp);
     }
 }

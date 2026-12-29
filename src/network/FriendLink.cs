@@ -141,7 +141,12 @@ public partial class FriendLink : RefCounted
     // Keep the saved-world codec independent of the live server's drop list.
     internal virtual bool WashSupported => false;
     internal bool Accepts(byte[] raw) => valid_world(raw) && (raw[4] != Parks.WashDrop || WashSupported);
-    internal int Launch(int site) => site == RideGame.MARKED || (site == Parks.WashDrop && !WashSupported) ? 0 : site;
+    // Current relays recognize Razorback as the nearest inland departure.
+    internal int Launch(int site)
+    {
+        if (site is >= CoastDrops.First and < CoastDrops.First + CoastDrops.Count) return 2;
+        return site == RideGame.MARKED || (site == Parks.WashDrop && !WashSupported) ? 0 : site;
+    }
 
     public bool prepare_world(byte[] profile, int seed_number, int zone, int sky)
     {

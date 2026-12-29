@@ -110,6 +110,8 @@ public partial class SandSimulation
             }
         }
         var soils = Profile(pos.X, pos.Z);
+        var water = pos.Z < Coast.Blend && _surface != null ? Water(pos.X, pos.Z, pos.Y + sink) : default;
+        blade *= 1 - .57 * water.Beach;
         double dry = loose * (1 - .45 * soils.Y) * (1 - .64 * Smooth(1.2, 4.2, length));
         double agitation = Smooth(.21, .92, Max(scoop, slide * .54));
         double press = travel * Min(1.6, stress) * (.55 - .15 * dry) * (1 - agitation);
@@ -134,7 +136,7 @@ public partial class SandSimulation
         var (removed, balance, damp) = Cut(a, b, axis, margin, soils, patch, rad, blade * stress,
             press, force, tread, radius, slip, rotation, omega, scoop);
         if (removed < .0000001) return default;
-        damp /= removed;
+        damp = Max(damp / removed, Max(water.Mud, .83 * water.Beach));
 
         // Split exactly the mass removed among the raised outer lip, side
         // berms and the airborne stream. No visual particle adds volume.
@@ -194,7 +196,7 @@ public partial class SandSimulation
         }
         _grid.Flush();
         var kick = eject > .00000001 ? Launch(pos, forward, axis, across, length, eject, shear, lateral,
-            slide, dwell, pickup, rake, loaded, plunge, omega, radius, loose, damp, cover) : Vector3.Zero;
+            slide, dwell, pickup, rake, loaded, plunge, omega, radius, loose, damp, Max(cover, water.Mud)) : Vector3.Zero;
         var at = new Vector2(pos.X, pos.Z);
         if (rake * slide > .26 && stress > .34 && Significant(outer))
             Peel(_slides, Clock, at, -outer, shelf * Pitch, rake * Min(1, stress));

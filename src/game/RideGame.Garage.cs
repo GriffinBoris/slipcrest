@@ -70,6 +70,7 @@ public partial class RideGame
 
     public string place_name(int zone)
     {
+        if (zone >= CoastDrops.First) return CoastDrops.Names[zone - CoastDrops.First];
         if (zone >= PARK_START)
         {
             return Parks.PLACES[zone - PARK_START].AsString();
@@ -83,6 +84,7 @@ public partial class RideGame
 
     public Vector2 start_at(int zone)
     {
+        if (zone >= CoastDrops.First) return CoastDrops.Sites[zone - CoastDrops.First];
         if (zone >= PARK_START)
         {
             return Parks.SITES[zone - PARK_START].AsVector2();
@@ -185,14 +187,18 @@ public partial class RideGame
             }
             fields[0].As<GroundMesh>().wind_at(sand.airflow(menu_time));
             Vector3 menuRay = new Vector3((float)(.22 * Math.Sin(menu_time * .155)), 0.0f, 1.0f).Normalized();
+            menuRay = menuRay.Rotated(Vector3.Up, CoastDrops.Heading(zone));
             Vector3 look = ground + menuRay * 96.0f;
             cam.Far = 5400.0f;
             cam.Fov = 51.0f;
             cam.Position = ground + Vector3.Up * 14.0f - menuRay * 9.0f;
             look.Y = (float)(Mathf.Lerp(ground.Y, sand.@base(look.X, look.Z), .53) - 4.0);
             cam.LookAt(look, Vector3.Up);
+            if (xz.Y < -1440) fields[0].As<GroundMesh>().TimeSurf(menu_time);
+            _ocean.Display(menu_time, xz.Y < -750);
             return;
         }
+        _ocean.Display(menu_time, false);
         fields[0].As<GroundMesh>().wind_at(sand.airflow(menu_time));
         Vector3 at = riders[0].As<Machine>().p + Vector3.Up * .26f;
         bool solo = riders.Count == 1;

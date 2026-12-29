@@ -1,5 +1,13 @@
 # Slipcrest playground
 
+## Ride Kestrel Coast on the development branch
+
+Choose **Free ride → Drop zone**. Starting at Launch Valley, go right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. These three starts work in local split-screen. For a longer ride, head north from Razorback and ride over the high dunes to the water. The ocean follows the north side of the world. The warmer desert and canyon are still connected to the south.
+
+Follow the firm strand west with the surf on your right. At the gap in the first dune, turn inland and follow the water into the marsh. At Alder Flats follow the drop heading to cross the creek under power, then try the same crossing in the ruts. The mud is deep enough to bog a spinning tire. Sustained submersion brings just that rider back to firm ground and releases a tow.
+
+The public build remains 0.32.1. The existing room service recognizes Razorback as the nearest starting point. Use matching development clients to ride north together. The Heron Wash restriction is separate.
+
 ## Ride Sundial Canyon on the development branch
 
 Start in **Free ride → Launch Valley**. Bear right from the starting line toward the numbered board and go through the sandstone arch. Follow the orange posts. At the first fork climb The Staircase for the high rim, or take the channel through Sundial Canyon. The 13 gravel trails cover 13.615 km in total. Continue straight past the last valley sprint marker for a long sandy jump through the walls. Its outer shoulders have steeper takeoffs. These changes are local to the development branch. Use identical builds for all riders.
@@ -81,7 +89,7 @@ For ten-player and camp tests, point `GAME_RELAY` to the local GriffLab checkout
 
 ## Next passes
 
-Pick one bounded, playable change per pass. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
+Focus first on the connected map, graphics, handling and performance. Compare the beach, mud crossing, dune approach and two separate cameras before and after adding woodland, rocks or water effects. Leave smaller activities and additions to the fleet for later. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
 
 1. **Split-screen rendering.** Daylight reached the initial p95 goal. Target a sustained 16.67 ms per frame at unchanged scale. Profile terrain rings, moving weather and duplicate vegetation uploads. Inspect wheel contact, ruts, grass and the horizon.
 2. **Wet driving.** Keep checking the new wheel immersion model against the coast, slalom and braking traces. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.

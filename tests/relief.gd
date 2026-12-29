@@ -41,7 +41,7 @@ func _initialize():
 		var z = 781.6 + i * spec.SandPitch
 		var h = s.wind_bed(x, z)
 		agreement = agreement and h == twin.wind_bed(x, z)
-		wrap = wrap and absf(h - s.wind_bed(x + spec.SandPeriod, z - spec.SandPeriod)) < .000001
+		wrap = wrap and absf(h - s.wind_bed(x + spec.SandPeriod, z + spec.SandPeriod)) < .000001
 		delta += absf(other.wind_bed(x, z) - h)
 		bottom = minf(h, bottom)
 		top = maxf(h, top)
@@ -51,6 +51,7 @@ func _initialize():
 	print("  Across 2,000 samples: %.2f inches low to high, %.2f mm mean step" % [(top-bottom)/.0254, steps*.5])
 	expect(agreement and delta/2000. > .025, "seeded variation and deterministic joins")
 	expect(wrap, "integer wind transforms wrap in both directions")
+	expect(s.wind_bed(333., -3348.) == 0., "open sea has no wind-shaped sand relief")
 	expect(bottom < -.064 and top > .064 and steps > 5., "distinct crests and hollows at wheel scale")
 	expect(s.wind_bed(11469., 100.) == 0. and s.wind_bed(12288., 0.) == 0., "graded flats and riding park")
 	var cell := Vector2i(993, -373)

@@ -177,7 +177,11 @@ public partial class Sand : RefCounted
     // The day cycle carries a seeded gust front. Integrate its smooth ramp
     // analytically so grains, sky and replay have no jump when the wind shifts.
     public bool fronts = false;
-    public double sky_offset = 0.0;
+    public double sky_offset
+    {
+        get => soil.SkyOffset;
+        set => soil.SkyOffset = value;
+    }
     // A neighbouring clipmap tile borrows the first row/column. Interior
     // edits need one upload, not four. Direct image access dirties all seams.
     public const int EDGE_X = 1;

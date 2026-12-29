@@ -31,6 +31,7 @@ uniform float pixel_filter=1.;
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/aggregate.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
+#include "res://shaders/coastal_soil.gdshaderinc"
 
 varying vec3 wp;
 varying vec2 local_ground;
@@ -214,6 +215,10 @@ void vertex(){
 		// Restrict the finest relief to where vertices can sample it. The normal
 		// function continues gradually outward until the projected spacing is tiny.
 		strength=(1.-smoothstep(.18,.59,length(slope)))*(1.-.88*playa(p));
+		if(p.y< -1960.){
+			vec2 zone=coast_material(textureLod(park_light,coast_uv(p),0.));
+			strength*=smoothstep(3.,43.,zone.y)*(1.-smoothstep(.08,.66,abs(zone.x)));
+		}
 		// Raise actual vertices. Fade short waves into their mean height
 		// before reaching the widest triangles. Keep this continuous across
 		// levels so the same world coordinate has the same height at a seam.
@@ -359,7 +364,9 @@ void fragment(){
 	// The loose cap goes first. Live banks and cuts must still expose the
 	// movable, moist substrate, including ruts received over the network.
 	float cap=ground.cover*(1.-smoothstep(.002,.052,abs(cut)))*(1.-.61*contact);
-	bool show_sand=cap<.989;
+	vec2 coast=vec2(0.,384.);
+	if(p.y< -1960.)coast=coast_material(textureLod(park_light,coast_uv(p),0.));
+	bool show_sand=cap<.989 && abs(coast.x)<.76;
 	// Only wide, irregular mineral deposits survive in the far field.
 	// Rotate and bend their coordinates independently of the ripples.
 	vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
@@ -514,6 +521,18 @@ void fragment(){
 		red=mix(red,vec3(.71,.385,.225),limestone);
 		red*=.78+.21*streaks+.22*shale-.27*seam;
 		float rock=face.x*(.54+.46*(1.-strength));
+		if(p.y< -1960.){
+			// Marine stacks expose dark fractured rock. Salt, iron and
+			// marine growth leave bands through the tidal range.
+			float layers=bed_noise(vec2(.119*uv.x,2.71*level+.35*rust));
+			float stripe=smoothstep(.53,.81,.46*layers+.31*shale+.23*rust);
+			float spray=1.-smoothstep(.3,2.16,wp.y+.38*shale+.81*bed);
+			vec3 basalt=mix(vec3(.057,.053,.046),vec3(.179,.138,.106),silica);
+			basalt=mix(basalt,vec3(.19,.172,.146),.55*limestone+.27*stripe);
+			red=basalt*(.68+.54*streaks+.29*shale-.47*seam-.28*stripe);
+			red=mix(red,red*vec3(.31,.46,.33),spray);
+			rock=smoothstep(.034,.55,-coast.x+.15*(streaks-.5)+.074*(shale-.5));
+		}
 		float coverage=rock*(1.-smoothstep(53.,147.,dist))*clean;
 		if(coverage>.001){
 			Outcrop wall=cliff_surface(vec3(at.x,wp.y,at.y),mat3(INV_VIEW_MATRIX)*NORMAL,
@@ -593,6 +612,19 @@ void fragment(){
 		shelter*=1.-cap;
 		sparkle*=1.-cap*.78;
 	}
+	float shore_gloss=0.;
+	if(p.y< -1960. && (wp.y<1.85 || abs(coast.x)>.026)){
+		ShoreSkin skin=shore_skin(coast,wp,dx,dy,dist,cut,contact,length(slope),mineral,mantle,coarse,
+			sand,bump-slope*.97,bed_rough);
+		sand=skin.colour;
+		bump=slope*.97+skin.slope;
+		bed_rough=skin.roughness;
+		shore_gloss=skin.gloss;
+		occluded=max(occluded,skin.occlusion);
+		float peat=smoothstep(.09,.68,coast.x);
+		grain_tint=mix(grain_tint,1.,peat*.92);
+		bed_normal=normalize(bed_normal+peat*.39*(TANGENT*skin.slope.x-BINORMAL*skin.slope.y));
+	}
 	grain_normal=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 	NORMAL=bed_normal;
 	// Finer loose deposits catch more light. Tire-compacted floors stay
@@ -631,6 +663,10 @@ void fragment(){
 	ALBEDO=sand*clamp(grain_tint,.20,1.88)*max(.085,tone);
 	ROUGHNESS=clamp(bed_rough-.036*bank-.204*contact-.27*wet-.31*sparkle,.31,.97);
 	SPECULAR=.228+.18*wet;
+	if(shore_gloss>0.){
+		ROUGHNESS=mix(ROUGHNESS,max(.136,bed_rough-.07*contact),shore_gloss);
+		SPECULAR=mix(SPECULAR,.49,shore_gloss);
+	}
 	// Saturated silt darkens and picks up a wet sheen as ruts reach
 	// the water table. Match Wash.Sample on the actual displaced mesh.
 	if(flooded && abs(p.x-12868.)<148. && wp.y<44.73){

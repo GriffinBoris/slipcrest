@@ -37,15 +37,20 @@ func run():
 func check_weather():
 	var terrain = SandApi.Create(37185)
 	var before = terrain.folds.duplicate()
-	var sample = terrain.base(4381.25, -2385.75)
+	# The previous sample now lies under the coastal survey. Exercise the
+	# same seeded generator there and a complete dry tile further south.
+	var sample = terrain._dunes(4381.25, -2385.75)
+	var inland = terrain.base(4381.25, 2385.75)
 	var wind = terrain.phase
 	var launch = terrain.base(1.5, 210.)
 	expect(
-		absf(sample - terrain.base(4381.25 - spec.SandPeriod, -2385.75 + spec.SandPeriod)) < .00001,
+		absf(sample - terrain._dunes(4381.25 - spec.SandPeriod, -2385.75 + spec.SandPeriod)) < .00001,
 		"seeded dunes still meet at periodic boundaries"
 	)
+	expect(absf(inland - terrain.base(4381.25 - spec.SandPeriod, 2385.75 + spec.SandPeriod)) < .00001,
+		"whole inland surface meets at periodic boundaries")
 	terrain.reseed(37965)
-	expect(absf(sample - terrain.base(4381.25, -2385.75)) > .3, "new seed changes geometry")
+	expect(absf(sample - terrain._dunes(4381.25, -2385.75)) > .3, "new seed changes geometry")
 	expect(terrain.phase != wind, "new seed changes wind")
 	expect(launch == terrain.base(1.5, 210.), "launch approach preserved")
 	terrain.reseed(37185)

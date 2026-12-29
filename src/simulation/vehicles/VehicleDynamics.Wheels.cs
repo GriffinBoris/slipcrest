@@ -101,6 +101,8 @@ public partial class VehicleDynamics
         Contacts = Fronts = 0;
         Reaction = RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = 0;
         Dust = dust;
+        if (position.Z < Coast.Blend && position.Y < 2 && sand.Coastal)
+            Ford(position, basis, v, spin, sand.SeaClock);
         double leftWake = 0, rightWake = 0;
         foreach (var w in _wheels)
         {
@@ -112,7 +114,7 @@ public partial class VehicleDynamics
             var n = contactNormal.Lerp(plane, .69f).Normalized();
             double radius = w.radius;
             double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, n.Dot(basis.Y));
-            var wash = sand.Flooded ? Wash.Sample(center.X, center.Z, floor) : default;
+            var wash = sand.Water(center.X, center.Z, floor);
             WheelImmersion wet = default;
             double lead = w.anchor.X < 0 ? rightWake : leftWake;
             bool old = w.contact;
@@ -134,8 +136,8 @@ public partial class VehicleDynamics
                 double surfaceCut = sand.Offset(center.X, center.Z);
                 Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
                 double oldSink = w.sink;
-                var layers = sand.Layers(center.X, center.Z, surfaceCut);
-                if (wash.Mud > 0)
+                var layers = sand.TireLayers(center.X, center.Z, surfaceCut, wash);
+                if (wash.Mud > 0 && center.Z >= Coast.Blend)
                 {
                     layers.X = (float)Mix(layers.X, .91, wash.Mud);
                     layers.Y = (float)Mix(layers.Y, 1, wash.Mud);
@@ -203,6 +205,7 @@ public partial class VehicleDynamics
                     }
                     grip.Y *= (float)(1 - loss);
                 }
+                if (wash.Slick > 0) grip *= (float)(1 - .36 * wash.Slick);
                 w.side_force = SideForce;
                 BankLoad = Max(BankLoad, Wall * Min(1, relative));
                 push = grip.X;
@@ -255,7 +258,7 @@ public partial class VehicleDynamics
         Vector3 velocity, Vector3 spin)
     {
         var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
-        var wet = WheelImmersion.Measure(wash.Depth, hubY, tire.radius, tire.width, !_quad, axle.Y);
+        var wet = WheelImmersion.Measure(wash.Depth, hubY, tire.radius, tire.width, !_quad, axle.Y, wash.Surface);
         if (tire.front || lead <= 0 || wet.Height <= 0 || _speed <= 0) return wet;
         var front = _wheels[tire.anchor.X < 0 ? 1 : 0];
         double transit = Wheelbase / _speed;

@@ -11,21 +11,23 @@ public partial class TerrainField
     private static readonly Lazy<byte[]> Canyon = new(() => Read("sundial", Side * Side * 2));
     private static readonly Lazy<byte[]> CanyonLayers = new(() => Read("sundial_light", Side * Side * 4));
 
-    // Both surveys use the same samplers. The original park occupies the
-    // top half. Each half has an untouched perimeter wider than the filter.
-    private static Image Atlas(Image.Format format, byte[] park, byte[] canyon)
+    // Keep all three districts on the existing two samplers. Each long
+    // coastal strip borrows one column from its neighbor on both sides.
+    private static Image Atlas(Image.Format format, byte[] park, byte[] canyon, byte[] shore)
     {
-        var atlas = Image.CreateEmpty(Side, Side * 2, false, format);
+        var atlas = Image.CreateEmpty(Side, Side * 2 + Coast.Rows * Coast.Pages, false, format);
         using var top = Image.CreateFromData(Side, Side, false, format, park);
         using var bottom = Image.CreateFromData(Side, Side, false, format, canyon);
         var rect = new Rect2I(0, 0, Side, Side);
         atlas.BlitRect(top, rect, default);
         atlas.BlitRect(bottom, rect, new Vector2I(0, Side));
+        using var coast = Image.CreateFromData(Side, Coast.Rows * Coast.Pages, false, format, shore);
+        atlas.BlitRect(coast, new Rect2I(0, 0, Side, Coast.Rows * Coast.Pages), new Vector2I(0, Side * 2));
         return atlas;
     }
 
-    public Image ParkImage() => Atlas(Image.Format.R16, Park.Value, Canyon.Value);
-    public Image LightImage() => Atlas(Image.Format.Rgba8, Read("park_light", Side * Side * 4), CanyonLayers.Value);
+    public Image ParkImage() => Atlas(Image.Format.R16, Park.Value, Canyon.Value, Coast.Bed);
+    public Image LightImage() => Atlas(Image.Format.Rgba8, Read("park_light", Side * Side * 4), CanyonLayers.Value, Coast.Layers);
 
     private static bool InCanyon(double x, double z) => Abs(x) < 2044 && Abs(z - 512) < 2044;
 
@@ -67,6 +69,13 @@ public partial class TerrainField
     // shoulders. The depth tends to infinity in unbounded dune sand.
     internal static double SedimentDepth(double x, double z)
     {
+        if (z < Coast.Start)
+        {
+            var type = Coast.Sample(x, z).X;
+            if (type < -.01) return ThinCover + .14 * (1 + type) / -type;
+            if (type > .1) return .19 + .31 * (1 - type) / type;
+            return double.PositiveInfinity;
+        }
         if (!InCanyon(x, z)) return double.PositiveInfinity;
         var bed = Sundial(x, z);
         double road = .69 * (1 - Smooth(2.8, 5.4, 12 * (1 - bed.Y)));
