@@ -5,6 +5,8 @@ uniform vec2 transition;
 uniform bool shadow_card=false;
 global uniform vec3 key_ray;
 #define THIN_LEAVES
+// One smooth normal spans the whole crown. A sheen on it draws a pale stripe.
+#define CROWN_CARD
 #include "res://shaders/ridge_light.gdshaderinc"
 varying vec3 pick;
 varying vec4 weights;
@@ -19,7 +21,12 @@ void vertex(){
 	float height=length(MODEL_MATRIX[1].xyz);
 	vec3 center=origin+vec3(0.,height*9.75,0.);
 	vec3 toward=normalize(CAMERA_POSITION_WORLD-center);
-	if(shadow_card) toward=normalize(vec3(key_ray.x,0.,key_ray.z));
+	if(shadow_card){
+		toward=normalize(vec3(key_ray.x,0.,key_ray.z));
+		// Slide down the ray: the ground shadow stays put, and the card no
+		// longer cuts a bright seam through the crown it belongs to.
+		center-=key_ray*(4.3*width);
+	}
 	vec3 up=vec3(0.,1.,0.);
 	vec3 side=normalize(cross(up,toward)+vec3(.00001,0.,0.));
 	vec3 front=cross(side,up);
@@ -38,7 +45,8 @@ void vertex(){
 	UV.x=.5+.7032*(UV.x-.5);
 	vec3 at=center+offset;
 	VERTEX=at;
-	vec3 n=normalize(.54*front+side*(local.x*.27)+up*(.72-local.y*.038));
+	// Round the crown so its sunward flank and top separate from the shade.
+	vec3 n=normalize(.50*front+side*(local.x*.36)+up*(.34-local.y*.050));
 	NORMAL=n;
 	float d=distance(origin.xz,CAMERA_POSITION_WORLD.xz);
 	float fade=smoothstep(transition.x,transition.y,d);
@@ -54,9 +62,9 @@ void fragment(){
 	vec4 col=texture(crowns,vec3(UV,pick.x));
 	if(weights.x>.001)col=mix(col,texture(crowns,vec3(UV,pick.y)),weights.x);
 	if(weights.y>.001)col=mix(col,texture(crowns,vec3(above,pick.z)),weights.y);
-	ALBEDO=col.rgb*exposure*1.14;
+	ALBEDO=col.rgb*exposure;
 	ROUGHNESS=.89;
-	SPECULAR=.12;
+	SPECULAR=.03;
 	float cover=weights.z*weights.w;
 	ALPHA=col.a*cover;
 	ALPHA_SCISSOR_THRESHOLD=.365;

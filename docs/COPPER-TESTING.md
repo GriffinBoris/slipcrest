@@ -15,7 +15,7 @@ Slipcrest starts in the garage. Choose **Single Player → Delivery route** to e
 
 The wheels and mesh both sample a second, independently generated bed in `assets/sand/drifts.bin` (1 MiB). The bake in `tools/drift_bed.py` transfers material over 44 steps with two wind directions. Its channels hold the signed height, two slopes and shelter mask. A crosswind and a slower bend change the locations of the deposits. The mask lets younger ridges collect in patches. The same field ships to both riders and needs no network messages.
 
-For the fine skin, each triangle of the warped sampling grid blends three overlapping patches. Each patch has a fixed orientation, offset and scale. Height, normals, colour and shadow use the same projection. Short ripple groups follow a separate wind field. The seed stays fixed when the camera moves. `tests/sand_repeat.gd` checks height correlations at the grain, ripple and bed tile offsets. It also rejects flat surfaces.
+For the fine skin, each triangle of the warped sampling grid blends three overlapping patches. Each patch has a fixed orientation, offset and scale. Height, normals, colour and shadow use the same projection. The wind ripples use the same lattice with one prevailing direction. The seed stays fixed when the camera moves. `tests/sand_repeat.gd` checks height correlations at the grain, ripple and bed tile offsets. It also rejects flat surfaces.
 
 ## Ground materials
 

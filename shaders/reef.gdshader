@@ -21,7 +21,7 @@ void fragment(){
 	vec3 geom=normalize(cross(dx,dy));
 	vec3 norm=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
 	if(dot(geom,norm)<0.)geom=-geom;
-	norm=normalize(mix(norm,geom,.54));
+	norm=normalize(mix(norm,geom,.21));
 	vec2 across=vec2(wp.x+.57*wp.z,.93*wp.z-.46*wp.x);
 	vec2 coord=vec2(across.x,wp.y-.17*across.y);
 	float mass=texture(cloud_cells,coord*.00631).r;
@@ -40,11 +40,15 @@ void fragment(){
 		perturb+=marks.slope*close*.74;
 		loss+=.67*marks.occlusion*close;
 	}
+	Joints joints=rock_joints(wp,norm,dx,dy);
+	perturb+=joints.slope;
 	float sun=clamp(UV.y,.18,1.);
 	float meadow=smoothstep(.37,.72,norm.y)*smoothstep(4.,14.,wp.y)*smoothstep(.11,.87,mass+.54*iron);
-	vec3 basalt=mix(vec3(.033,.031,.028),vec3(.154,.116,.085),smoothstep(.15,.83,.47*iron+.53*mass));
+	vec3 basalt=mix(vec3(.036,.035,.034),vec3(.139,.121,.098),smoothstep(.15,.83,.47*iron+.53*mass));
 	basalt=mix(basalt,vec3(.085,.119,.046),meadow*.92);
 	basalt*=mix(vec3(1.),vec3(.34,.41,.34),wet);
+	basalt*=(1.-.55*joints.crack)*(1.+.42*joints.tone);
+	loss=min(.85,loss+.45*joints.crack);
 	ALBEDO=basalt*mix(vec3(.27),max(tint,vec3(.076)),.82)*(.42+.68*sun)*(.91+.37*fractures);
 	NORMAL=normalize(mat3(VIEW_MATRIX)*(norm+perturb*.94));
 	SPECULAR=.18+.21*wet;

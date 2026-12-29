@@ -29,10 +29,14 @@ void light(){
 	vec3 lamp=LIGHT_COLOR*(gain*ATTENUATION/PI);
 #ifdef THIN_LEAVES
 	// A leaf transmits diffuse light to the shaded side.
-	DIFFUSE_LIGHT+=lamp*(max(0.,nl+.26)/1.5876+max(0.,-nl)*vec3(.37,.46,.18));
+	// Sun caught by the rest of the canopy reaches every leaf as a green fill.
+	if(LIGHT_IS_DIRECTIONAL)DIFFUSE_LIGHT+=LIGHT_COLOR*(gain/PI)*vec3(.072,.085,.050);
+	DIFFUSE_LIGHT+=lamp*(max(0.,nl+.26)/1.76+max(0.,-nl)*vec3(.46,.55,.17));
 #else
 	DIFFUSE_LIGHT+=lamp*max(0.,nl);
 #endif
+#ifndef CROWN_CARD
 	float gloss=pow(max(0.,dot(NORMAL,normalize(LIGHT+VIEW))),mix(32.,7.,ROUGHNESS));
 	SPECULAR_LIGHT+=lamp*(.042*gloss*max(0.,nl));
+#endif
 }

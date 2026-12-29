@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/lacquer.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish: source_color;
@@ -75,7 +76,7 @@ void fragment(){
     vec2 streak_uv=vec2(pos.z*.129+pos.x*.164,pos.y*.77+.024*pos.z);
     float streak=texture(grit,streak_uv).r;
     float exposure=(1.-smoothstep(.29,1.8,pos.y))*(.49+.51*abs(axis.x));
-    float wear=paint ? .86 : tire ? .09 : .34;
+    float wear=paint ? .58 : tire ? .09 : .34;
     float scuff=smoothstep(.147,.198,streak);
     sand+=wear*(.038+.10*band+.167*exposure)*(.23+grit_mask+scuff*.32);
     float dust=clamp(sand*(1.-lamp),0.,.82);
@@ -121,6 +122,12 @@ void fragment(){
     speckle+=.23*mill*polish;
     vec3 clay=vec3(.335,.203,.101)*(1.+.22*fleck+.17*fines);
     base=team_ink(base,pos);
+    float flake=0.;
+    if(paint){
+        // Dark and saturated coats carry aluminium flake. Ivory stays solid.
+        flake=.62*(1.-smoothstep(.12,.45,min(base.r,min(base.g,base.b))));
+        base=pigment_flop(base,normalize(NORMAL),VIEW,.35)*(1.+.42*flake);
+    }
 	vec3 surface=mix(base*speckle,clay,dust);
     float abrasion=clamp(abs(scrub.x)*11.+scrub.y,0.,1.);
     surface*=1.+abrasion*.22*smoothstep(.76,.91,radius);
@@ -129,13 +136,15 @@ void fragment(){
         surface*=.75+.19*fleck;
     }
     ALBEDO=surface*(.22+.78*cavity*cavity);
-    METALLIC=metal*(1.-dust);
-    ROUGHNESS=clamp(rough+.069*fines+.074*fleck+.18*mill*polish+dust*.48,.16,.965);
+    METALLIC=max(metal,flake)*(1.-dust);
+    // Polished metal and glass stay polished between the grains of dust.
+    float smoothness=1.-(.34*polish+.52*(1.-metal)*smoothstep(.78,.9,gloss));
+    ROUGHNESS=clamp(rough*smoothness+(.069*fines+.074*fleck)*(paint?.4:.8)+.18*mill*polish+dust*.48,.045,.965);
     SPECULAR=rubber ? .31 : .42;
     AO=cavity;
     // A shallow height derivative avoids requiring authored tangents on each
     // generated fastener. The map is filtered at grazing angles and at range.
-    float height=(fleck+.49*fines)*(.000043+(rubber?.00012:0.)+.00008*dust)
+    float height=(fleck+.49*fines)*((paint?.000009:.000043)+(rubber?.00012:0.)+.00008*dust)
                   +polish*mill*.000023;
     vec3 du=dFdx(VERTEX), dv=dFdy(VERTEX);
     vec3 u=cross(dv,NORMAL), v=cross(NORMAL,du);
@@ -146,7 +155,7 @@ void fragment(){
     float pitch=(pos.x+pos.y*.3)*495.;
     float lens=1.-(.18+.17*cos(pitch))*(1.-smoothstep(.67,3.,fwidth(pitch)));
     EMISSION=lamp*finish.rgb*lens;
-    CLEARCOAT=(paint ? .41 : .018)*(1.-dust);
-    CLEARCOAT_ROUGHNESS=clamp(.23+.046*fleck+.47*dust,.16,.87);
+    CLEARCOAT=paint ? 1.-.86*dust : .018*(1.-dust);
+    CLEARCOAT_ROUGHNESS=paint ? film_roughness(dust,scuff) : clamp(.23+.046*fleck+.47*dust,.16,.87);
     ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

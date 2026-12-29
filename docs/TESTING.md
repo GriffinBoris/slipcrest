@@ -73,7 +73,7 @@ python3 tools/branches.py
 dotnet build Slipcrest.csproj
 tools/godot --headless -s tools/coast_materials.gd
 tools/godot --headless --editor --import
-tools/godot --resolution 640x768 --audio-driver Dummy --disable-vsync --disable-render-loop -s tools/stand_bake.gd
+tools/godot --audio-driver Dummy -s tools/stand_bake.gd
 tools/godot --headless --editor --import
 ```
 

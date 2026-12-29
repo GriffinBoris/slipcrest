@@ -149,6 +149,7 @@ public partial class GroundMesh : MeshInstance3D
         }
         material.SetShaderParameter("sand_table", sand_table);
         material.SetShaderParameter("wind_forms", GD.Load<Texture2D>("res://assets/sand/ripples.png"));
+        material.SetShaderParameter("wind_crests", GD.Load<Texture2D>("res://assets/sand/crests.png"));
         material.SetShaderParameter("mineral_grains", GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
         material.SetShaderParameter("mineral_relief", GD.Load<Texture2D>("res://assets/sand/minerals.jpg"));
         material.SetShaderParameter("silt_albedo", GD.Load<Texture2D>("res://assets/study/silt_albedo.jpg"));

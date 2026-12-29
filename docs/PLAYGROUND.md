@@ -277,3 +277,23 @@ The full [traversal checks](TESTING.md#traverse-sundial-canyon) covered about 16
 
 - **What got worse.** The dunes and sky cost 2 to 3 FPS at Whaleback. The benchmark now runs 8 garbage collections instead of 17, but one of about 20 ms lands in the Whaleback scene. The longest pause before was about 15 ms.
 - Next, find what survives into that long collection. Average split-screen frame rate is limited by terrain shading, which this pass did not change.
+
+## December 29, 2026 · Sand, paint, woodland and water
+
+- **Sand.** Long wind ripples that fork and pinch out replace the swirling relief. Three sizes carry the texture from the front tire to the skyline.
+- **Vehicles.** Panels have metal flake under a glossy clear film, with deeper colour and a sharp reflected horizon. Bare metal and carbon are smoother.
+- **Woodland.** Leaves and needles are finer, conifers taper to a point, and sunlight passes through the crowns. Ground cover is denser. Tree positions and trunk collisions are unchanged.
+- **Water and rock.** Wavelets are crisp, foam breaks into cells and the sun glitters near the shore. Coastal rock splits into jointed blocks.
+- **Frame times.** Averages of three runs on the Apple M4 at 1920 × 1080, Metal, High at scale 0.85. "Before" is `528360c`.
+
+| Scene | Before FPS | Now FPS |
+| --- | ---: | ---: |
+| Solo | 67.1 | 66.9 |
+| Split screen | 47.3 | 47.8 |
+| Beach | 66.3 | 66.3 |
+| Creek | 65.2 | 64.6 |
+| Coastal split screen | 49.8 | 49.6 |
+| Whaleback | 71.3 | 71.5 |
+
+- **Checks.** All 71 headless suites passed, and the visible bed still matches the physics bed. Captures covered all weather presets except the running clock, and the Native and Performance settings. The build has not been played by hand or measured on other graphics hardware.
+- Next, replace the blurred close texture on the scanned bluffs, and soften the hard line where the forest meets open sand.

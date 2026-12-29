@@ -3,7 +3,9 @@ extends SceneTree
 # Project the original tree forms from eight directions and from above.
 # The far pass can share the same silhouette, shape variation and colours.
 const Fixture = preload("res://tests/ForestFixture.cs")
-const TILE := Vector2i(320,384)
+# Each view covers 5:6 of the scene and is stored in a square array layer.
+const VIEW := Vector2i(1280,1536)
+const TILE := Vector2i(512,512)
 const DIRECTION := 8
 const MODELS := 6
 const HEIGHT := 20.
@@ -20,7 +22,7 @@ func bake():
 		quit(0 if meshes==OK else 1)
 		return
 	var scene := SubViewport.new()
-	scene.size=TILE*2
+	scene.size=VIEW
 	scene.transparent_bg=true
 	scene.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	root.add_child(scene)
@@ -38,13 +40,13 @@ void fragment(){
 	float alpha=1.;
 	if(UV2.x>=0.){
 		vec4 grain=texture(sprays,vec3(UV,UV2.x));
-		albedo=COLOR.rgb*(.17+1.42*grain.r)+vec3(.028,.026,.002)*grain.g*grain.r;
+		albedo=COLOR.rgb*(.34+1.72*grain.r)+vec3(.028,.026,.002)*grain.g*grain.r;
 		albedo=mix(albedo,vec3(.207,.118,.046)*grain.r,grain.b);
 		alpha=grain.a;
 	}
 	vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
 	float depth=abs(dot(n,vec3(0.,1.,0.)));
-	ALBEDO=albedo*(.62+.42*depth);
+	ALBEDO=albedo*(.70+.34*depth);
 	ALPHA=alpha;
 	ALPHA_SCISSOR_THRESHOLD=.43;
 }

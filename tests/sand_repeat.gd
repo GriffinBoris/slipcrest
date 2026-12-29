@@ -76,9 +76,9 @@ void fragment(){
 	mat.set_shader_parameter("sand_table",preload("res://src/rendering/terrain/SandDetail.cs").CreateTable())
 	mat.set_shader_parameter("silt_h",preload("res://assets/study/silt_h.jpg"))
 	mat.set_shader_parameter("shoal_h",preload("res://assets/study/shoal_h.jpg"))
-	mat.set_shader_parameter("wind_forms",preload("res://assets/sand/ripples.png"))
+	mat.set_shader_parameter("wind_crests",preload("res://assets/sand/crests.png"))
 	var base:=[]
-	var periods:=[Vector2(1./.67,0.),Vector2(.81,.586)/.483,Vector2(1./.0878,0.),Vector2(.801,.598)/.1167]
+	var periods:=[Vector2(1./.67,0.),Vector2(.81,.586)/.483,Vector2(5.3,0.),Vector2(0.,5.3)]
 	for shift:Vector2 in [Vector2.ZERO]+periods:
 		mat.set_shader_parameter("study_shift",shift)
 		for frame in 2:

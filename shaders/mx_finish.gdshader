@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/lacquer.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish : source_color;
@@ -72,6 +73,7 @@ void fragment(){
 	float rough = 1.-gloss;
 	float metallic = metal;
 	float coat = 0.;
+	float film = .4;
 	vec3 p = part;
 	float cavity = clamp(COLOR.r,.12,1.);
 	// Mask worn edges with the normal arc per unit of surface length.
@@ -125,7 +127,9 @@ void fragment(){
 		base = mix(base,graphite,clamp(nick*(.17+1.46*contact),0.,.98));
 		metallic *= 1.-cut;
 		rough += .043+.071*scuff+.088*contact+.033*fleck;
-		coat = cut*(.19+.18*haze);
+		// Moulded plastic under a thick, gloss vinyl wrap.
+		coat = cut*(.92-.24*haze);
+		film = .5*haze+.6*contact;
 		rough+=.103+.064*haze;
 		relief+=pores*.000028-.00014*gouge;
 		relief += sweep*.00021*contact;
@@ -135,7 +139,8 @@ void fragment(){
 		float visibility = 1.-smoothstep(.52,3.,max(fwidth(twill.x),fwidth(twill.y)));
 		float weave = visibility*sin(twill.x+twill.y)*sin(twill.x-twill.y);
 		base *= 1.+.36*weave;
-		coat = trim == 9 ? .52 : 0.;
+		coat = trim == 9 ? 1. : 0.;
+		film = .1;
 		rough += .083*weave+.054*fleck;
 		relief += weave*.000074;
 	}else{
@@ -171,14 +176,15 @@ void fragment(){
 	clay=clamp(clay+spots*tarnish*.24+(.036+.15*lower)*gouge,0.,.81);
 	vec3 earth = vec3(.302,.168,.081)*(1.+.34*fleck+.24*pores);
 	base=team_ink(base,part);
+	if(coat>.5)base=pigment_flop(base,normalize(NORMAL),VIEW,.3);
 	ALBEDO = mix(base,earth,clay)*(.12+.88*cavity*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	AO = cavity;
 	AO_LIGHT_AFFECT = .47;
-	ROUGHNESS = clamp(rough+.47*clay+.052*fleck,.166,.928);
+	ROUGHNESS = clamp(rough*(1.-.30*metallic)+.47*clay+.052*fleck,.08,.928);
 	METALLIC = metallic*(1.-clay);
 	SPECULAR = .36;
 	CLEARCOAT = coat*(1.-clay);
-	CLEARCOAT_ROUGHNESS = .269+.096*scuff+.366*clay;
+	CLEARCOAT_ROUGHNESS = film_roughness(clay,film);
 	// Derivatives in camera space keep the fine relief attached to the
 	// casting without a second normal atlas or tangents on every fastener.
 	relief += fleck*.000086*clay;

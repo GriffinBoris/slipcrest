@@ -185,7 +185,7 @@ public partial class VehicleRig : Node3D
                     coat.SetShaderParameter("rubber", (tag is "rubber" or "rib" or "Dirt") && wheel);
                     coat.SetShaderParameter("relief", tag == "woven" && wheel);
                     coat.SetShaderParameter("fabric", !wheel && (tag is "woven" or "canvas"));
-                    coat.SetShaderParameter("paint", body || (tag is "cowl" or "ceramic" or "amber" or "lagoon" or "ink" or "cherry"));
+                    coat.SetShaderParameter("paint", body || (tag is "cowl" or "ceramic" or "amber" or "lagoon" or "ink" or "cherry" or "carbon"));
                     if (key == "led")
                     {
                         coat.SetShaderParameter("lamp", .36);

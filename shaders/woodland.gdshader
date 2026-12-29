@@ -61,8 +61,11 @@ void fragment(){
 		vec3 side=cross(up,NORMAL);
 		NORMAL=normalize(NORMAL+1.52*(side*(relief.x-.5)-up*(relief.y-.5)));
 	}else{
-		vec4 leaf=textureGrad(sprays,vec3(uv,UV2.x),dx,dy);
-		vec3 colour=COLOR.rgb*(.17+1.42*leaf.r);
+		// Bias towards the finer mip. Coverage is tested, not blended.
+		vec4 leaf=textureGrad(sprays,vec3(uv,UV2.x),dx*.55,dy*.55);
+		// Leaves scatter skylight through the crown. Lift the pigment so open
+		// shade stays green rather than falling to a silhouette.
+		vec3 colour=COLOR.rgb*(.34+1.72*leaf.r);
 		colour+=vec3(.028,.026,.002)*leaf.g*leaf.r;
 		ALBEDO=mix(colour,vec3(.207,.118,.046)*leaf.r,leaf.b);
 		if(understory){
@@ -74,7 +77,7 @@ void fragment(){
 		ROUGHNESS=.84;
 		SPECULAR=.18;
 		float span=768.*length(abs(dx)+abs(dy));
-		threshold=mix(.54,.31,smoothstep(1.,10.,span));
+		threshold=mix(.50,.36,smoothstep(2.,18.,span));
 		cover=leaf.a*opacity;
 	}
 	ALPHA=cover;

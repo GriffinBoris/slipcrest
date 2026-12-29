@@ -75,21 +75,24 @@ def shoot(p, axis, light):
         f = u(.024,1.)
         tilt = (-1 if i%2 else 1)*u(.26,1.4)*(1.-.48*f)
         start=p+axis*f
-        end=start+axis*direction(tilt)*u(.13,.48)
+        end=start+axis*direction(tilt)*u(.13,.34)
         t=u(.6,1.23)*light*(.76+.31*f)
-        stalk(start,end,u(.00145,.0046),rgba(t,.25+.28*f),.07)
+        stalk(start,end,u(.0019,.0038),rgba(t,.25+.28*f),.07)
         if i%3==0:
             stalk(end*.47+start*.53, end,.00118,rgba(t*1.34,.63),.18)
 
 
 def branch(pine, variant):
+    # Foliage hugs each limb and leaves open sky between them. The gaps are
+    # wide enough to survive the mips used across a clearing, so a spray never
+    # closes up into one large leaf.
     base=complex(.5,.994)
     height=.751 if pine else .727
     axis=complex(u(-.07,.07),-height)
     turn=u(-.23,-.11) if variant else u(.06,.18)
     def center(t):
         return base+axis*t+turn*t*(1-t)
-    count=19 if pine else 15
+    count=15 if pine else 13
     for n in range(count):
         t=n/count
         shaft(center(t),center(t+1/count),.027*(1-t*.87),.84)
@@ -97,7 +100,7 @@ def branch(pine, variant):
     for n in range(1,count):
         t=(n+u(-.24,.24))/count
         side=1 if n%2 else -1
-        angle=side*(1.-t*.4)*u(.7,1.46)
+        angle=side*(1.-t*.4)*u(.86,1.22)
         spread=(.33 if pine else .307)*u(.76,1.14)*(1.-.58*t**2)
         a=center(t)
         b=a+direction(angle-pi*.5)*spread
@@ -107,29 +110,31 @@ def branch(pine, variant):
         shaft(m,b,.0061,lit)
         limbs.append((a,m,b,lit))
     for n,(a,m,b,lit) in enumerate(limbs):
-        for j in range(2,11 if pine else 12):
-            t=j*.1
+        steps=19 if pine else 15
+        for j in range(2,steps):
+            t=j/(steps-1)
             start=a*(1-t)**2+m*2*t*(1-t)+b*t*t
             tilt=(-1 if j%2 else 1)*u(.38,1.19)
             facing=(b-a)/abs(b-a)
-            v=facing*direction(tilt)*u(.061,.128)*(.84+.17*t)
+            v=facing*direction(tilt)*(u(.030,.060) if pine else u(.022,.058))*(1.12-.42*t)
             tip=start+v
             light=lit*(.69+.54*t)
             if pine:
                 shoot(start,v,light)
-                if j in (6,8,10):
+                if j in (7,10,13):
                     shoot(start,.9*v*direction(-tilt*.66),light*.86)
             else:
                 shaft(start,start+.7*v,.0028,.65)
-                leaf(start+v*.61,u(.064,.129),tilt+phase(facing),light)
-                leaf(start+.31*v,u(.058,.117),phase(v)-tilt*1.37,light*u(.76,1.17))
-    for n in range(8):
-        t=u(.83,1.)
+                leaf(start+v*.31,u(.036,.063),phase(v)-tilt*1.37,light*u(.60,.93))
+                leaf(start+v*.54,u(.034,.058),phase(v)+u(.7,1.3),light*u(.72,1.1))
+                leaf(start+v*.83,u(.038,.067),tilt+phase(facing),light*u(.86,1.2))
+    for n in range(10 if pine else 13):
+        t=u(.83,1.) if pine else u(.7,1.)
         v=direction(-pi*.5+u(-.88,.88))
         if pine:
-            shoot(center(t),v*.126,u(.54,.86))
+            shoot(center(t),v*.082,u(.54,.86))
         else:
-            leaf(center(t),u(.1,.169),phase(v),u(.58,.95))
+            leaf(center(t)+v*u(.0,.07),u(.041,.072),phase(v),u(.58,.95))
 
 
 def blade(root, h, x, bend, width, lit, dry):

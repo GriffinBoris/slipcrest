@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/lacquer.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D details : hint_normal, filter_linear_mipmap_anisotropic;
@@ -32,7 +33,7 @@ void fragment(){
 	enamel=mix(enamel,vec3(.027,.032,.034),smoothstep(.77,.79,stripe)*.84);
 	enamel=mix(enamel,vec3(.82,.59,.215),smoothstep(.90,.93,stripe)*(1.-smoothstep(.955,.972,stripe)));
 	enamel=team_ink(enamel,local);
-	base=mix(base,enamel,mask);
+	base=mix(base,pigment_flop(enamel,normalize(NORMAL),VIEW,.7)*1.25,mask);
 	rough=mix(rough,.26+.43*soil,mask)+.051*fleck;
 	float metal=grey*(1.-smoothstep(.055,.092,luma))*smoothstep(.012,.045,luma)*.32;
 	float clay=patina*.224;
@@ -46,7 +47,7 @@ void fragment(){
 	NORMAL_MAP=texture(details,UV).rgb;
 	NORMAL_MAP_DEPTH=clamp(1.08-.51*clay,.62,1.08);
 	SPECULAR=.36;
-	CLEARCOAT=mask*.58*(1.-min(.95,clay));
-	CLEARCOAT_ROUGHNESS=.215+.37*clay;
+	CLEARCOAT=mask*(1.-.86*min(1.,clay));
+	CLEARCOAT_ROUGHNESS=film_roughness(clay,scuff);
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

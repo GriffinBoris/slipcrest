@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/lacquer.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // Screen printed rally panels, with UV islands for the physical plaques,
@@ -34,12 +35,12 @@ void fragment(){
 		*(.23+.77*coarse) + .17*(1.-valley);
 	dye *= 1.+.037*grain;
 	dye = mix(dye,vec3(.068,.055,.041),.66*blast*coarse);
-	dye=team_ink(dye,local);
+	dye=pigment_flop(team_ink(dye,local),normalize(NORMAL),VIEW,.55);
 	ALBEDO = mix(dye,vec3(.335,.203,.101)*(1.+.144*grain),sand)*(.47+.53*valley);
 	ALBEDO *= open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	AO = valley;
-	METALLIC = metal*(1.-sand);
+	METALLIC = max(metal,.42*(1.-smoothstep(.12,.45,min(dye.r,min(dye.g,dye.b)))))*(1.-sand);
 	ROUGHNESS = clamp(1.-gloss+.044*grain+.25*blast+.4*sand,.19,.94);
-	CLEARCOAT = .46*(1.-sand);
-	CLEARCOAT_ROUGHNESS = .24+.41*sand;
+	CLEARCOAT = 1.-.86*sand;
+	CLEARCOAT_ROUGHNESS = film_roughness(sand,blast);
 }

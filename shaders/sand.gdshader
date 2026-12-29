@@ -413,31 +413,16 @@ void fragment(){
 	// Fluvial stains fill the lee of the low cross-beds. The sorting
 	// follows elevation contours while crosswind breaks up the edges.
 	float grain_tint=1.+patch*.138+detail*((band-.5)*.169+streak*.107);
-	float span=1.-smoothstep(.64,4.47,texel);
-	if(balanced)span*=1.-smoothstep(95.,290.,dist);
-	if(span>0.){
-		float exposure=abs(dot(NORMAL,mat3(VIEW_MATRIX)*vec3(across.x,0.,across.y)));
-		float streaks=soft(stone*.055+drift*4.1+mantle*.68);
-		vec2 locus=vec2(stone.x*.087+streaks*.42,wp.y*.163+stone.y*.057+iron*.873+mantle*.81);
-		float beds=soft(locus+mineral*.68);
-		float comb=soft(locus*vec2(2.47,2.19)+beds*.42)*(1.-smoothstep(.21,.97,texel));
-		float ridge=.021+.069*smoothstep(.025,.49,exposure);
-		ridge*=.28+.72*smoothstep(.26,.76,band*.61+mineral*.53);
-		float scour=span*clean*(1.-face.x);
-		grain_tint+=scour*((streaks*.089+beds*ridge)+comb*ridge*.54);
-		// Broken, irregular hollows. Keep the fine saltation field at its
-		// own physical scale instead of magnifying it on remote dunes.
-		vec2 scar=vec2(streaks,comb)-.41*vec2(beds,streaks);
-		bump+=scar*scour*(.014+.014*exposure)*smoothstep(50.,185.,dist);
-	}
 	// Carry the slopes and hollows of the deposits through to the lighting.
 	// At long range the pixel footprint filters ridges into broad lobes.
-	float relief_weight=1.-smoothstep(62.,147.,length(local_ground));
+	float relief_weight=1.-smoothstep(23.,88.,length(local_ground));
 	float shelter_bed=0.;
 	if(relief_weight>0.){
 		vec4 bed=relief_sample(p,log2(max(1.,mix(texel,footprint,.26)*32.)));
-		bump-=bed.yz*relief_weight*(.48+.52*strength);
-		shelter_bed=min(1.,bed.w)*relief_weight;
+		// The bed's own height still bends the silhouette. Light only its broad
+		// lobes, so the small eddies stay underneath the wind ripples.
+		bump-=bed.yz*relief_weight*(.15+.26*strength);
+		shelter_bed=min(1.,bed.w)*relief_weight*(.22+.36*strength);
 	}
 	// Mottled, wind-packed slip faces and rougher loose sand. Stagger
 	// filters so larger grains pass through to the middle distance.
@@ -476,14 +461,38 @@ void fragment(){
 	// The fine ridges go flat where tires cut, smear or cover them.
 	// Filter over the projected footprint as each ridge drops below a pixel.
 	float shelter=0.;
-	float ripples=1.-smoothstep(.052,.226,mix(texel,footprint,.27));
-	if(show_sand && ripples>0.){
-		float rate=log2(max(1.,mix(texel,footprint,.78)*112.));
-		vec4 form=ripple_field(q,rate);
-		float amount=ripples*clean*strength*(.61+.73*soft_layer);
-		bump+=(form.x*across+form.y*downwind)*amount;
-		shelter=clamp(form.w*amount,0.,.61);
-		grain_tint*=1.-.19*shelter;
+	vec2 comb_slope=vec2(0.);
+	float ripples=1.-smoothstep(.036,.115,texel);
+	if(show_sand){
+		// Wind keeps combing a dune until the slope starts to avalanche.
+		float open=clean*smoothstep(.015,.27,strength)*(.72+.42*soft_layer);
+		if(ripples>0.){
+			vec4 form=crests_seen(q,RIPPLE,wx,wy);
+			float amount=ripples*open*ripple_cover(q);
+			comb_slope+=form.xy*amount;
+			bump+=(form.x*across+form.y*downwind)*amount*1.34;
+			shelter=clamp(form.w*amount,0.,.61);
+			grain_tint*=1.+amount*(form.z*5.4-.17*form.w);
+		}
+		// Coarser ridges stand farther apart. Bring them up as the hand-wide
+		// ripples below them fall under a pixel, so a slope keeps its grain
+		// all the way back to the skyline.
+		float ridges=smoothstep(4.,11.,dist)*(1.-smoothstep(.24,.95,texel));
+		if(ridges>0.){
+			vec4 form=crests_seen(q,MEGARIPPLE,wx,wy);
+			float amount=ridges*open*mix(.17,.66,smoothstep(7.,46.,dist))*(.32+.68*smoothstep(.31,.63,mantle));
+			comb_slope+=form.xy*amount;
+			bump+=(form.x*across+form.y*downwind)*amount;
+			shelter=max(shelter,form.w*amount*.52);
+			grain_tint*=1.+amount*(form.z*1.32-.10*form.w);
+		}
+		float sheets=smoothstep(31.,120.,dist)*(1.-smoothstep(1.6,6.4,texel));
+		if(sheets>0.){
+			vec4 form=crests_seen(q,SANDSHEET,wx,wy);
+			float amount=sheets*open*(.18+.42*smoothstep(.36,.66,wash));
+			bump+=(form.x*across+form.y*downwind)*amount;
+			grain_tint*=1.+amount*form.z*.17;
+		}
 	}
 	if(coarse>0.){
 		// Small clumps, sub-pebble grains and the occasional sun glint.
@@ -552,6 +561,12 @@ void fragment(){
 			if(p.y< -1960.)wall=cliff_surface(wp,n,px,py,mantle,mineral,estuary_map,estuary_map,vec3(10.,11.,2.));
 			else wall=cliff_surface(vec3(at.x,wp.y,at.y),n,px,py,mantle,mineral,aggregate_map,relief_map,vec3(CLIFF,CLIFF,2.7));
 			red*=mix(vec3(1.),wall.tint,coverage);
+			if(p.y< -1960.){
+				Joints joints=rock_joints(wp,n,px,py);
+				wall.slope+=joints.slope;
+				red*=mix(1.,(1.-.55*joints.crack)*(1.+.42*joints.tone),coverage);
+				wall.occlusion=min(.85,wall.occlusion+.45*joints.crack);
+			}
 			NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*wall.slope*coverage);
 			rock_shade=wall.occlusion*coverage;
 		}
@@ -645,8 +660,8 @@ void fragment(){
 		grain_tint=mix(grain_tint,1.,peat*.92);
 		bed_normal=normalize(bed_normal+peat*.39*(TANGENT*skin.slope.x-BINORMAL*skin.slope.y));
 	}
-	sand*=1.-.38*forest_light.x;
-	occluded=max(occluded,forest_light.x);
+	sand*=1.-.24*forest_light.x;
+	occluded=max(occluded,.5*forest_light.x);
 	grain_normal=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 	// Restore the lee and stoss grades where a clipmap triangle spans
 	// both sides of a coastal ridge. The visible crest and its cast shadow
@@ -730,6 +745,9 @@ void fragment(){
 		}
 	}
 	AO=(1.-trench*.24-.35*max(0.,lip))*(1.-.67*face.y)*(1.+.22*min(bend_light,0.));
+	// Open shade is not flat: the lee of each ripple turns away from the
+	// brighter half of the sky. This only reaches the indirect light.
+	AO*=.93-clamp(1.15*comb_slope.y+.4*comb_slope.x,-.07,.34);
 	AO=clamp(AO*(1.-.74*occluded)*(1.-.54*shelter_bed)*(1.-.56*cavity)*(1.-.79*ambient_cut)*(1.-.76*shelter),.043,1.);
 	// Glints are part of the light pass, so they respect light angle,
 	// occlusion and headlights. No emissive sparkle on a dark night.
@@ -744,6 +762,8 @@ void light(){
 		if(climate==3) visibility=mix(visibility,1.,.56);
 	}
 	float cosine=max(0.,dot(grain_normal,LIGHT));
+	// Sunlit crowns pass a little warm light down to the forest floor.
+	if(LIGHT_IS_DIRECTIONAL)DIFFUSE_LIGHT+=LIGHT_COLOR*vec3(.060,.064,.042)*branch_shadow/PI;
 	// Loose grains scatter light back toward the source. Packed tracks
 	// have a narrower sheen, strongest along a raking headlight.
 	float pressure=1.-smoothstep(.56,.842,ROUGHNESS);

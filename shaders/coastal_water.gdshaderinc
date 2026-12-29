@@ -4,7 +4,7 @@
 #include "res://shaders/coastal_wakes.gdshaderinc"
 uniform sampler2D shelf : repeat_disable, filter_linear;
 uniform sampler2D inlet : repeat_disable, filter_linear;
-uniform sampler2D spectrum : repeat_enable, filter_linear_mipmap;
+uniform sampler2D spectrum : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D water_depth : hint_depth_texture, repeat_disable, filter_nearest;
 #ifdef WATER_OPTICS
 uniform sampler2D sunlight : repeat_enable, filter_linear_mipmap;
@@ -82,11 +82,13 @@ void fragment(){
 	vec2 angle=turn*q;
 	vec4 swell=texture(spectrum,(turn*angle)*.098+vec2(2.,-9.)*phase);
 	vec4 long_sea=texture(spectrum,p/831.+phase*vec2(.0,-6.));
-	vec2 bend=(swell.rg-.5)*.118;
+	// Drift the wavelets a hand's width with the swell. Any more folds their
+	// crests into swirls and the surface reads as marble.
+	vec2 bend=(swell.rg-.5)*.012;
 	vec4 broad=texture(spectrum,q-vec2(-9.,51.)*phase+bend);
 	vec4 fine=texture(spectrum,angle*2.93-vec2(31.,91.)*phase);
-	vec2 ripple=(broad.rg-.5)+.49*transpose(turn)*(fine.rg-.5);
-	float calm=mix(.063,.295,sea*(.16+.84*exposure.y));
+	vec2 ripple=(broad.rg-.5)+.62*transpose(turn)*(fine.rg-.5);
+	float calm=mix(.055,.43,sea*(.16+.84*exposure.y));
 	vec2 chop=macro_slope.xy+calm*ripple;
 	// Evaluate the swell in metres beyond the dense part of the grid.
 	// Phases and derivatives are independent of the view and triangle size.
@@ -152,8 +154,8 @@ void fragment(){
 	float is_reef=(1.-smoothstep(5.,26.,shore.x))*sea;
 	float wind=.64*(cells-.5)+.54*(swell.b-.5)+.43*(long_sea.b-.5);
 	float froth=conditions.y*smoothstep(.011,.88,conditions.x+wind);
-	float lace=smoothstep(.28,.81,bubbles+.36*broad.b+.31*cells);
-	float streak=smoothstep(.12,.85,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
+	float lace=smoothstep(.43,.74,bubbles+.36*broad.b+.31*cells);
+	float streak=smoothstep(.27,.78,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
 	float edge=(1.-smoothstep(.009,.25,depth))*sea;
 	float foam=froth*(.12+.94*lace)+edge*streak*(.86-.64*is_reef);
 	if(is_reef>.001){
@@ -187,8 +189,8 @@ void fragment(){
 	foam=mix(foam,.94,churn*(.21+.74*washout));
 	float path=min(thickness,min(depth/max(.33,incidence),12.));
 	float silt=smoothstep(.19,.84,marsh);
-	vec3 light_water=vec3(.019,.196,.174);
-	vec3 deep_water=vec3(.004,.039,.068);
+	vec3 light_water=vec3(.021,.137,.131);
+	vec3 deep_water=vec3(.004,.031,.054);
 	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,depth));
 	sea_color+=vec3(.003,.035,.027)*max(0.,conditions.x)*sea;
 	sea_color+=vec3(.004,.119,.115)*bar;
@@ -198,9 +200,13 @@ void fragment(){
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
 	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b);
-	ROUGHNESS=mix(mix(.122,.241,smoothstep(54.,630.,span)),.72,foam);
+	// Crisp facets glint near the shore. Farther out the unresolved waves
+	// spread the same sunlight over a broad, rough lane.
+	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);
 	SPECULAR=mix(.36,.17,foam);
 	float alpha=smoothstep(.0006,.031,depth);
+	// Sea haze: let the sky through before the mesh ends at the horizon.
+	alpha*=1.-.62*smoothstep(1500.,9000.,span);
 #ifdef WATER_OPTICS
 	// Refract toward the bottom. Reject the foreground and use the
 	// undistorted background if the ray exits this camera's frame.

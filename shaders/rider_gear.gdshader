@@ -129,8 +129,8 @@ void fragment(){
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	ROUGHNESS=mix(clamp(rough+.15*scuffs+.038*grit,.055,.97),.91,dust);
 	METALLIC=metal*(1.-dust);
-	CLEARCOAT=(shell?.43:0.)*(1.-dust);
-	CLEARCOAT_ROUGHNESS=.147+scuffs*.19+dust*.41;
+	CLEARCOAT=(shell?1.:0.)*(1.-dust);
+	CLEARCOAT_ROUGHNESS=.045+scuffs*.11+dust*.45;
 	AO=clamp(.12+.88*COLOR.r,0.,1.);
 	AO_LIGHT_AFFECT=.45;
 	if(lens){

@@ -48,13 +48,13 @@ internal sealed class BankPlants
             bool water = ground < .255f && zone.Y > 55;
             float cover = CoastalForest.Noise(center.X * .114f, center.Y * .107f, 7608);
             float meadow = CoastalForest.Noise(center.X * .048f, center.Y * .076f, 358);
-            float density = water ? .81f : marsh ? .56f : .28f;
+            float density = water ? .86f : marsh ? .83f : .43f;
             if (marsh && !water && ground < .61f) density *= .61f;
             if (!marsh) density *= 1 - Mathf.SmoothStep(85, 144, zone.Y);
-            if (Rand() > density * Mathf.SmoothStep(.19f, .72f, cover * .63f + meadow * .37f)) continue;
+            if (Rand() > density * Mathf.SmoothStep(.12f, .57f, cover * .63f + meadow * .37f)) continue;
             float habitat = CoastalForest.Habitat(center.X, center.Y);
             int kind = water ? 2 : !marsh ? 0 : habitat > .41f && Rand() < .58f ? 3 : Rand() < .83f ? 1 : 0;
-            int shoots = (int)(Rand() * 10) + (water ? 8 : 6);
+            int shoots = (int)(Rand() * 11) + (water ? 9 : 8);
             float scale = (.63f + .75f * Rand()) * (kind == 1 ? .57f : kind == 0 ? .77f : .92f);
             float high = kind == 2 ? 1.41f : kind == 3 ? .89f : .83f;
             float light = (.68f + Rand() * .48f) * (1 - .3f * habitat);

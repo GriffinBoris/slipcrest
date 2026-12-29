@@ -169,11 +169,13 @@ internal sealed class StandMeshes
                 float a = phase + (k + Range(-.28f, .28f)) * Tau / count;
                 float y = height + Range(-.31f, .31f);
                 float t = Mathf.Clamp((y - skirt) / (16.7f - skirt), 0, 1);
-                float reach = (.38f + 3.07f * Pow(1 - t, .64f)) * Range(.69f, 1.19f) * whorl;
+                // Snow load and age draw the lower limbs down. The crown tapers
+                // to one leader instead of ending in a tuft.
+                float reach = (.13f + 3.32f * Pow(1 - t, .82f)) * Range(.74f, 1.19f) * whorl;
                 var root = Center(y);
                 var dir = Direction(a);
                 var side = Vector3.Up.Cross(dir);
-                float rise = Range(-.14f, .27f) + .42f * t;
+                float rise = Range(-.20f, .13f) - .13f * (1 - t) + .66f * t * t;
                 bool dead = y < skirt + Range(-.92f, 1.3f) || (_rng.NextSingle() < .045f && j < 14);
                 var outer = (dir + Vector3.Up * rise) * reach;
                 float bend = Range(-.32f, .03f);
@@ -185,10 +187,10 @@ internal sealed class StandMeshes
                     continue;
                 }
                 if (_lod == 0) Stem([root, elbow, end], .046f * whorl, .008f, 4);
-                float lit = Range(.72f, 1.31f) * (.69f + .42f * t);
+                float lit = Range(.78f, 1.26f) * (.66f + .52f * t);
                 float warm = Range(.78f, 1.27f);
                 var green = new Color(.056f * warm, .116f, .039f) * lit;
-                float size = Min(1.53f, .57f * reach + .41f);
+                float size = Min(1.53f, .60f * reach + .25f);
                 for (int l = 0; l < 7; l++)
                 {
                     int sign = l % 2 == 0 ? 1 : -1;
@@ -205,11 +207,22 @@ internal sealed class StandMeshes
                     if (_lod != 0 && l is not (2 or 5 or 6)) continue;
                     float width = s * (_lod == 0 ? 1.17f : 1.86f);
                     if (_lod != 0) { s *= 1.34f; at -= dir * .26f; }
-                    Spray(at, axis * s, span * width, normal, l % 2, green, -.125f * s, _lod == 0 && l % 2 == 0);
+                    Spray(at, axis * s, span * width, normal, l % 2, green * Sky(progress), -.125f * s, _lod == 0 && l % 2 == 0);
                 }
             }
         }
+        var tip = Center(15.3f);
+        var fresh = new Color(.066f, .131f, .044f);
+        for (int j = 0; j < 4; j++)
+        {
+            var side = Direction(phase + j * PI / 4);
+            Spray(tip, Vector3.Up * (1.52f - .09f * j), side * .74f, (Vector3.Up + side.Cross(Vector3.Up)).Normalized(), j % 2, fresh, 0, false);
+        }
     }
+
+    // Light reaching a spray through the foliage outside it. The impostors
+    // project these colours, so the crown keeps its depth at any distance.
+    private static float Sky(float outward) => .42f + .74f * Mathf.SmoothStep(.12f, .92f, outward);
 
     private void Alder()
     {
@@ -255,7 +268,7 @@ internal sealed class StandMeshes
                     float radius = Range(1.21f, 1.91f) * size;
                     if (_lod != 0 && b % 2 == 1 && b != 7) continue;
                     if (_lod != 0) radius *= 1.17f;
-                    Spray(at, a * radius, across * (radius * 1.26f), n, 2 + b % 2, leaf, .123f * radius, _lod == 0 && b % 2 == 0);
+                    Spray(at, a * radius, across * (radius * 1.26f), n, 2 + b % 2, leaf * Sky(.31f + .62f * new Vector2(at.X, at.Z).Length() / 3.3f + .25f * t), .123f * radius, _lod == 0 && b % 2 == 0);
                 }
             }
         }

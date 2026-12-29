@@ -149,5 +149,12 @@ void sky(){
 	col=skyline(col,dir,phi,alt,beam,gold,night);
 	if(dust_front.z>.001)col=haboob(col,dir);
 	if(climate>=4)floor_color=mix(mix(vec3(.40,.215,.112),vec3(.19,.073,.052),gold),vec3(.008,.011,.019),night);
-	COLOR=mix(floor_color,min(col,vec3(16.)),smoothstep(-.31,-.045,alt));
+	// Mirrors and lacquer need a real horizon. The desert floor meets the sky
+	// within a couple of degrees in the reflection map, brightest far away.
+	float seam=smoothstep(-.31,-.045,alt);
+	if(AT_CUBEMAP_PASS){
+		seam=smoothstep(-.052,-.012,alt);
+		floor_color*=mix(.78,1.34,exp(4.6*min(0.,alt)));
+	}
+	COLOR=mix(floor_color,min(col,vec3(16.)),seam);
 }

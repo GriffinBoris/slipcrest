@@ -5,40 +5,65 @@ uniform vec4 footprints[12];
 uniform int vehicles;
 varying float ambient_cut;
 
-// Draw short ripple groups instead of continuing one ridge across the slope.
-// A new wind direction drifts through successive patches over older deposits.
-vec4 ripple_patch(vec2 pos,vec2 key,float lod,float stream){
-	float scale=.058+.091*grain(key+740.);
-	float angle=stream+(grain(key-115.)-.5)*1.41;
-	mat2 turn=turn_by(angle);
-	vec2 uv=(turn*pos)*scale+vec2(grain(key+623.),grain(key-887.));
-	vec4 form=textureLod(wind_forms,uv,max(0.,lod+log2(scale*10.24)));
-	vec2 gradient=transpose(turn)*((form.rg-.5)*vec2(.75,1.03))*(scale/.0878);
-	float age=(.51+.58*grain(key-915.))*inversesqrt(max(.87,scale*10.8));
-	return vec4(gradient,(form.b-.5)*.078,1.-form.a)*age;
+// Transverse wind ripples grown by tools/ripples.py. One tile holds 32 crests
+// and serves every scale. RG are slopes, B is height in fifths of a wavelength
+// and A is the sky left open between neighbouring crests.
+uniform sampler2D wind_crests : repeat_enable, filter_linear_mipmap_anisotropic;
+const float RIPPLE=5.3;      // Metres per tile: crests a hand apart.
+const float MEGARIPPLE=37.;  // Coarse-grained ridges just over a metre apart.
+const float SANDSHEET=241.;  // Low protodunes that carry the far slopes.
+
+// Each patch keeps the same prevailing wind, give or take a few degrees, so
+// crests run on across a boundary and fork there instead of swirling.
+struct Crest {
+	mat2 turn;
+	vec2 uv;
+	float scale;
+};
+Crest crest_at(vec2 pos,vec2 key,float tile){
+	mat2 turn=turn_by((grain(key-115.)-.5)*.42);
+	float scale=(.84+.37*grain(key+740.))/tile;
+	return Crest(turn,(turn*pos)*scale+vec2(grain(key+623.),grain(key-887.)),scale);
 }
+vec4 crest_form(Crest c,vec4 form){
+	return vec4(transpose(c.turn)*(form.rg-.502)*1.28,(form.b-.502)*.2/(32.*c.scale),1.-form.a);
+}
+vec4 crest_near(vec2 pos,vec2 key,float tile,float lod){
+	Crest c=crest_at(pos,key,tile);
+	return crest_form(c,textureLod(wind_crests,c.uv,max(0.,lod+log2(c.scale*10.24))));
+}
+vec4 crest_seen(vec2 pos,vec2 key,float tile,vec2 dx,vec2 dy){
+	Crest c=crest_at(pos,key,tile);
+	return crest_form(c,textureGrad(wind_crests,c.uv,c.turn*dx*c.scale,c.turn*dy*c.scale));
+}
+// The wind bends over tens of wavelengths. Never fold it within a few.
+vec2 crest_bend(vec2 q,float tile){
+	vec2 at=q/tile;
+	return q+tile*.17*(vec2(bed_noise(at*.83+11.4),bed_noise(at*.71-32.))-.5);
+}
+vec4 crests_seen(vec2 q,float tile,vec2 dx,vec2 dy){
+	vec2 r=crest_bend(q,tile);
+	Patches grid=patches_at(r/tile*1.37+vec2(.24,-.64)*tile);
+	vec4 form=vec4(0.);
+	if(grid.weight.x>.01)form+=grid.weight.x*crest_seen(r,grid.a,tile,dx,dy);
+	if(grid.weight.y>.01)form+=grid.weight.y*crest_seen(r,grid.b,tile,dx,dy);
+	if(grid.weight.z>.01)form+=grid.weight.z*crest_seen(r,grid.c,tile,dx,dy);
+	return form;
+}
+// Ripples cover open sand in broad fields and die out where it is too soft or
+// too sheltered. Keep whole groups of crests together.
+float ripple_cover(vec2 q){
+	float field=bed_noise(q*.047+vec2(117.,48.));
+	float gust=bed_noise(q*vec2(.21,.33)+field*2.1+47.);
+	return .10+.90*smoothstep(.30,.62,.63*field+.37*gust);
+}
+// The vertex bed and the pixel normal read the same crests.
 vec4 ripple_field(vec2 q,float lod){
-	vec2 sweep=vec2(bed_noise(q*.21+11.4),bed_noise(q*.139-32.))-.5;
-	vec2 gust=vec2(bed_noise(q*.060+12.4),bed_noise(q*.094-21.7))-.5;
-	vec2 r=q+1.39*sweep+3.04*gust;
-	vec2 bend=vec2(bed_noise(.74*r+sweep),bed_noise(.67*r-26.))-.5;
-	vec2 eddy=vec2(bed_noise(r*1.82+3.2*bend),bed_noise(r*1.47-2.8*bend))-.5;
-	r+=.38*bend+.115*eddy;
-	// Patches turn and fork across a varying local wind. The angle changes
-	// per site, never through multiplying world position by a local phase.
-	Patches grid=patches_at((q+.83*sweep+1.72*gust+vec2(.24,-.64))*.338);
-	vec4 form=ripple_patch(r,grid.a,lod,bed_noise(grid.a*.314+7.)-.5)*grid.weight.x
-		+ripple_patch(r,grid.b,lod,bed_noise(grid.b*.314+7.)-.5)*grid.weight.y
-		+ripple_patch(r,grid.c,lod,bed_noise(grid.c*.314+7.)-.5)*grid.weight.z;
-	float wind=bed_noise(r*.292+sweep*.87+195.);
-	float patch=bed_noise(q*vec2(.834,1.13)+2.13*sweep+47.);
-	float scatter=bed_noise(q*.144+vec2(117.,48.)+.67*gust);
-	float exposed=smoothstep(.26,.72,scatter*.66+wind*.34+.51*gust.y-.29*sweep.x);
-	float fan=smoothstep(.15,.72,patch*.72+wind*.31+.23*bend.x);
-	float scour=smoothstep(.02,.74,.56+.63*eddy.y-.34*eddy.x-.52*bend.y);
-	float mass=(.07+.95*exposed)*(.12+.93*fan)*(.18+.88*scour);
-	form.xy*=inversesqrt(1.+4.4*dot(form.xy,form.xy));
-	return form*mass;
+	vec2 r=crest_bend(q,RIPPLE);
+	Patches grid=patches_at(r/RIPPLE*1.37+vec2(.24,-.64)*RIPPLE);
+	return ripple_cover(q)*(crest_near(r,grid.a,RIPPLE,lod)*grid.weight.x
+		+crest_near(r,grid.b,RIPPLE,lod)*grid.weight.y
+		+crest_near(r,grid.c,RIPPLE,lod)*grid.weight.z);
 }
 
 // A soft sky shadow left by the displayed chassis and hubs. Evaluating at
