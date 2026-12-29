@@ -92,17 +92,35 @@ void fragment(){
 	// Phases and derivatives are independent of the view and triangle size.
 	float handoff=(1.-macro_slope.z)*sea;
 	vec2 px=abs(dFdx(p)),py=abs(dFdy(p));
+	float whitecap=0.;
+	float offshore=smoothstep(83.,223.,span);
 	if(handoff>.001){
 		vec2 o=vec2(p.x,p.y+2580.);
 		vec3 kx=vec3(-.034,.090,-.248),kz=vec3(.127,.233,.388);
 		vec3 front=kx*o.x+kz*o.y-vec3(130.,181.,244.)*(phase*TAU)+vec3(0.,2.1,1.7);
 		vec3 strain=max(px.x*abs(kx)+px.y*kz,
 		                py.x*abs(kx)+py.y*kz);
-		vec3 grad=cos(front)*vec3(.51+.33*sin(front.x),.275,.14)*(1.-smoothstep(vec3(.72),vec3(2.7),strain));
-		float coast=1.-smoothstep(57.,154.,span);
+		vec3 resolved=1.-smoothstep(vec3(.72),vec3(2.7),strain);
+		vec3 grad=cos(front)*vec3(.51+.33*sin(front.x),.275,.14)*resolved;
+
 		vec2 train=vec2(dot(grad,kx),dot(grad,kz));
 		vec2 breakers=.25*(long_sea.rg-.5)+.21*transpose(turn)*(swell.rg-.5);
-		chop+=handoff*exposure.y*mix(breakers,.096*(swell.rg-.5)-train,coast);
+		// Distribute a wind sea over the long swell. Beyond the shoaling
+		// waves the opposing wave trains have lost phase coherence.
+		float mixed=smoothstep(54.,222.,span);
+		chop+=handoff*exposure.y*mix(.096*(swell.rg-.5)-train,1.2*breakers,mixed);
+		if(offshore>0.){
+			vec2 deviation=(long_sea.rg-.5)*.019;
+			vec2 fetch=(p+vec2(.29*p.y,-.19*p.x))/vec2(1797.,525.);
+			vec3 sea_state=textureLod(spectrum,fetch-phase*vec2(1.,11.)+deviation,
+				clamp(log2(max(.001,max(px.x,py.x)*.6+max(px.y,py.y)*1.8)),0.,10.)).rgb-.5;
+			chop+=handoff*offshore*exposure.y*sea_state.rg*vec2(.041,.134);
+			float compression=.73*sea_state.g+.52*(long_sea.g-.5)+.41*sea_state.b+.2*(swell.b-.5);
+			float local=smoothstep(.233,.43,compression);
+			float resolve=1.-smoothstep(3.,29.,max(px.y,py.y));
+			whitecap=handoff*exposure.y*offshore*mix(.005,.216*local,resolve);
+		}
+
 	}
 	float churn=0.,suspension=0.;
 	if(wake_mask!=0 && span<80.){
@@ -148,6 +166,23 @@ void fragment(){
 		foam+=is_reef*shore.y*shore.y*ricochet;
 	}
 	foam=clamp(foam,0.,.97)*(1.-smoothstep(208.,740.,span));
+	float bar=0.;
+	if(offshore>.0 && span<2400. && p.y> -3012. && p.y< -2200. && sea>.04){
+		vec2 uv=coast_uv(p);
+		float floor_y=textureLod(shelf,uv,0.).r*255.99609375-96.;
+		float distance_inland=coast_material(textureLod(inlet,uv,0.)).y;
+		float sea_floor=smoothstep(.02,.63,-floor_y);
+		float energy=sea*exposure.y*offshore*(1.-smoothstep(1460.,2400.,span))*
+			(1.-smoothstep(-1.,12.,distance_inland));
+		bar=energy*(1.-smoothstep(1.,12.,-floor_y));
+		float pulse=-.034*p.x+.127*(p.y+2580.)-130.*phase*TAU;
+		float swell_level=.5+.5*sin(pulse+4.1*(long_sea.b-.5));
+		float unresolved=smoothstep(3.,18.,max(px.y,py.y));
+		float spill=mix(.047+.46*smoothstep(.36,.92,swell_level),.196,unresolved);
+		float shallows=(1.-smoothstep(1.45,3.6,-floor_y))*sea_floor;
+		foam+=energy*spill*shallows*(.87+.54*(long_sea.b-.5));
+	}
+	foam=clamp(foam+whitecap,0.,.97);
 	float washout=smoothstep(.24,.96,.63*lace+.27*broad.b+.44*cells+.32*fine.a);
 	foam=mix(foam,.94,churn*(.21+.74*washout));
 	float path=min(thickness,min(depth/max(.33,incidence),12.));
@@ -156,6 +191,7 @@ void fragment(){
 	vec3 deep_water=vec3(.004,.039,.068);
 	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,depth));
 	sea_color+=vec3(.003,.035,.027)*max(0.,conditions.x)*sea;
+	sea_color+=vec3(.004,.119,.115)*bar;
 	vec3 bog_color=mix(vec3(.145,.078,.033),vec3(.037,.042,.018),smoothstep(.03,.51,depth));
 	vec3 tint=mix(sea_color,bog_color,silt);
 	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);

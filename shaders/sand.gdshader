@@ -648,6 +648,34 @@ void fragment(){
 	sand*=1.-.38*forest_light.x;
 	occluded=max(occluded,forest_light.x);
 	grain_normal=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
+	// Restore the lee and stoss grades where a clipmap triangle spans
+	// both sides of a coastal ridge. The visible crest and its cast shadow
+	// still use the displaced geometry. Fade at the inland survey boundary.
+	if(p.y< -1740. && p.y> -2730. && abs(coast.x)<.68 && coast.y>162.){
+		float crest=smoothstep(162.,350.,coast.y)*(1.-smoothstep(-1960.,-1740.,p.y))
+			*(1.-smoothstep(.14,.68,abs(coast.x)))*(1.-cap);
+		float signal=smoothstep(12.,49.,dist)*(1.-smoothstep(1.71,6.2,texel))*crest;
+		vec3 grade=NORMAL;
+		if(signal>.001){
+			vec2 uv=coast_uv(p);
+			vec2 off=vec2(.72)/vec2(2048.,7168.);
+			vec2 derived=vec2(textureLod(park_height,uv-vec2(off.x,0.),0.).r-
+				textureLod(park_height,uv+vec2(off.x,0.),0.).r,
+				textureLod(park_height,uv-vec2(0.,off.y),0.).r-
+				textureLod(park_height,uv+vec2(0.,off.y),0.).r)*(255.99609375/2.88);
+			vec3 corrected=mat3(VIEW_MATRIX)*normalize(vec3(derived.x,1.,derived.y));
+			grade=normalize(mix(NORMAL,corrected,signal));
+			grain_normal=normalize(grain_normal+grade-NORMAL);
+		}
+		vec3 world_grade=mat3(INV_VIEW_MATRIX)*grade;
+		// Angled winds sweep a pale strip up to the break. The freshly
+		// disturbed avalanching face still holds a little moisture.
+		float slide=smoothstep(.294,.494,length(world_grade.xz));
+		float scar=crest*slide*(1.-smoothstep(.61,2.74,texel));
+		float pale=clamp(.86*bend_light,0.,1.)*crest*(1.-slide);
+		sand*=vec3(1.)+pale*vec3(.032,.068,.086)
+			-scar*vec3(.132,.224,.269)*(.36+.8*mantle+.46*streak);
+	}
 	NORMAL=bed_normal;
 	// Finer loose deposits catch more light. Tire-compacted floors stay
 	// darker and smooth while displaced shoulders expose fresh grains.

@@ -23,14 +23,34 @@ public partial class DesertSky : Node3D
     public Vector3 moon_dir = MOON.Normalized();
     public static ImageTexture weather_map = default;
     // Fixed presets use baked horizons. The day cycle traces its own sun path.
-    public static readonly GArray SUN = new GArray { "fff0df", "ffad72", "99bdff", "ffcb86" };
-    public static readonly GArray ENERGY = new GArray { 3.06, 2.06, .40, 1.22 };
-    public static readonly GArray FILL = new GArray { "90b8ef", "c3a7c3", "8daaff", "edb584" };
-    public static readonly GArray AMBIENT = new GArray { .409, .39, .122, .57 };
-    public static readonly GArray HAZE = new GArray { "c7c4ca", "f29074", "778dc5", "efac6c" };
-    public static readonly GArray DENSITY = new GArray { .00055, .00072, .00058, .0137 };
-    public static readonly GArray HAZE_ENERGY = new GArray { .545, .542, .104, .664 };
-    public static readonly GArray SCATTER = new GArray { .081, .245, .026, .16 };
+    // Clear air picks up sky radiance over long sightlines. Local dust
+    // replaces it with the warm scattering of the suspended particles.
+    private readonly record struct Haze(Color Tint, float Density, float Energy, float Scatter, float Aerial)
+    {
+        public Haze Mix(Haze other, float t) => new(Tint.Lerp(other.Tint, t),
+            Mathf.Lerp(Density, other.Density, t), Mathf.Lerp(Energy, other.Energy, t),
+            Mathf.Lerp(Scatter, other.Scatter, t), Mathf.Lerp(Aerial, other.Aerial, t));
+    }
+
+    private static readonly Haze Day = new(new Color("8bacd0"), .000274f, .557f, .095f, .29f);
+    private static readonly Haze Amber = new(new Color("f5b08a"), .000603f, .48f, .227f, .24f);
+    private static readonly Haze Night = new(new Color("778dc5"), .00058f, .104f, .026f, 0);
+    private static readonly Haze Storm = new(new Color("efac6c"), .0137f, .664f, .16f, 0);
+
+    private void Atmosphere(Haze air)
+    {
+        env.FogLightColor = air.Tint;
+        env.FogDensity = air.Density;
+        env.FogLightEnergy = air.Energy;
+        env.FogSunScatter = air.Scatter;
+        env.FogAerialPerspective = air.Aerial;
+    }
+
+    private static readonly Color[] Sun = [new("fff0df"), new("ffad72"), new("99bdff"), new("ffcb86")];
+    private static readonly Color[] Fill = [new("90b8ef"), new("c3a7c3"), new("8daaff"), new("edb584")];
+    private static readonly double[] Energy = [3.06, 2.06, .40, 1.22];
+    private static readonly double[] Ambient = [.409, .39, .122, .57];
+
     public int climate = -1;
     public double storm_time = 0.0;
     public Vector4 front = Vector4.Zero;
@@ -96,10 +116,7 @@ public partial class DesertSky : Node3D
         env.AdjustmentEnabled = true;
         env.AdjustmentSaturation = .938f;
         env.FogEnabled = true;
-        env.FogDensity = .00055f;
-        env.FogLightColor = new Color("c7c4ca");
-        env.FogLightEnergy = .545f;
-        env.FogSunScatter = .081f;
+        Atmosphere(Day);
         env.FogSkyAffect = .0f;
         env.SsaoEnabled = true;
         env.SsaoRadius = .51f;
@@ -191,15 +208,12 @@ public partial class DesertSky : Node3D
         double moon = Mathf.SmoothStep(104.0, 156.0, dusk_time);
         sun_dir = new Vector3(1.0f, (float)slope, 1.0f).Normalized();
         key.LookAt(-new Vector3(1.0f, (float)Mathf.Lerp(Math.Max(.015, slope), .608, moon), 1.0f), Vector3.Up);
-        key.LightColor = new Color(SUN[0].AsString()).Lerp(new Color(SUN[1].AsString()), (float)gold).Lerp(new Color(SUN[2].AsString()), (float)night);
-        key.LightEnergy = (float)(Mathf.Lerp(ENERGY[0].AsDouble(), ENERGY[1].AsDouble(), gold) * (1.0 - .975 * sink) * (1.0 - moon));
-        key.LightEnergy += (float)(ENERGY[2].AsDouble() * moon);
-        env.AmbientLightColor = new Color(FILL[0].AsString()).Lerp(new Color(FILL[1].AsString()), (float)gold).Lerp(new Color(FILL[2].AsString()), (float)night);
-        env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(AMBIENT[0].AsDouble(), AMBIENT[1].AsDouble(), gold), AMBIENT[2].AsDouble(), night);
-        env.FogLightColor = new Color(HAZE[0].AsString()).Lerp(new Color(HAZE[1].AsString()), (float)gold).Lerp(new Color(HAZE[2].AsString()), (float)night);
-        env.FogDensity = (float)Mathf.Lerp(Mathf.Lerp(DENSITY[0].AsDouble(), DENSITY[1].AsDouble(), gold), DENSITY[2].AsDouble(), night);
-        env.FogLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(HAZE_ENERGY[0].AsDouble(), HAZE_ENERGY[1].AsDouble(), gold), HAZE_ENERGY[2].AsDouble(), night);
-        env.FogSunScatter = (float)Mathf.Lerp(Mathf.Lerp(SCATTER[0].AsDouble(), SCATTER[1].AsDouble(), gold), SCATTER[2].AsDouble(), night);
+        key.LightColor = Sun[0].Lerp(Sun[1], (float)gold).Lerp(Sun[2], (float)night);
+        key.LightEnergy = (float)(Mathf.Lerp(Energy[0], Energy[1], gold) * (1.0 - .975 * sink) * (1.0 - moon));
+        key.LightEnergy += (float)(Energy[2] * moon);
+        env.AmbientLightColor = Fill[0].Lerp(Fill[1], (float)gold).Lerp(Fill[2], (float)night);
+        env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(Ambient[0], Ambient[1], gold), Ambient[2], night);
+        Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
         foreach (Variant receiverValue in receivers)
         {
             var receiver = receiverValue.AsGodotObject();
@@ -230,6 +244,7 @@ public partial class DesertSky : Node3D
         if (changed)
         {
             climate = index;
+            env.AmbientLightSkyContribution = index is 0 or 1 ? .68f : .335f;
             _horizonBlend = index == 1 ? 1 : 0;
             // Reading POSITION anywhere in a sky invalidates radiance as
             // each camera moves. Only the drifting deck needs parallax.
@@ -284,8 +299,8 @@ public partial class DesertSky : Node3D
         {
             storm_time += dt;
             double pulse = Math.Sin(.68 * storm_time + 1.7 * Math.Sin(.22 * storm_time));
-            env.FogDensity = (float)(DENSITY[index].AsDouble() * (1.0 + .224 * pulse));
-            key.LightEnergy = (float)(ENERGY[index].AsDouble() * (1.0 - .17 * pulse));
+            env.FogDensity = (float)(Storm.Density * (1.0 + .224 * pulse));
+            key.LightEnergy = (float)(Energy[index] * (1.0 - .17 * pulse));
         }
         // Use near-field light shafts only in suspended dust and night air.
         // Distant extinction remains governed by the horizon fog.
@@ -320,6 +335,7 @@ public partial class DesertSky : Node3D
         key.LightEnergy *= (float)(1.0 - .67 * veil);
         key.LightColor = key.LightColor.Lerp(new Color("ffbb79"), (float)veil);
         env.FogDensity = (float)Mathf.Lerp(env.FogDensity, .0104 * gust, veil);
+        env.FogAerialPerspective *= 1 - (float)veil;
         env.FogLightColor = env.FogLightColor.Lerp(new Color("e9aa70"), (float)veil);
         env.FogSunScatter = (float)Mathf.Lerp(env.FogSunScatter, .18, veil);
         env.AmbientLightColor = env.AmbientLightColor.Lerp(new Color("ffd6ae"), (float)veil);
@@ -329,31 +345,13 @@ public partial class DesertSky : Node3D
     public void _fixed(int index)
     {
         key.LookAt(-new Vector3(1.0f, (float)(index == 1 ? .162 : .608), 1.0f), Vector3.Up);
-        key.LightColor = new Color(SUN[index].AsString());
-        key.LightEnergy = (float)ENERGY[index].AsDouble();
-        env.AmbientLightColor = new Color(FILL[index].AsString());
-        env.AmbientLightEnergy = (float)AMBIENT[index].AsDouble();
-        env.FogLightColor = new Color(HAZE[index].AsString());
-        env.FogDensity = (float)DENSITY[index].AsDouble();
-        env.FogLightEnergy = (float)HAZE_ENERGY[index].AsDouble();
-        env.FogSunScatter = (float)SCATTER[index].AsDouble();
-        if (new GArray { 0, 1 }.Contains(index))
-        {
-            bool late = index == 1;
-            key.LightColor = new Color(late ? "ffba81" : "ffdfbb");
-            key.LightEnergy = (float)(late ? 2.89 : 3.28);
-            env.AmbientLightColor = new Color(late ? "aabed8" : "b0ccec");
-            env.AmbientLightSkyContribution = .68f;
-            env.AmbientLightEnergy = (float)(late ? .41 : .356);
-            env.FogDensity = (float)(late ? .00221 : .00102);
-            env.FogLightColor = new Color(late ? "ffca92" : "e0e3eb");
-            env.FogLightEnergy = (float)(late ? .54 : .685);
-            env.FogSunScatter = (float)(late ? .19 : .118);
-        }
-        else
-        {
-            env.AmbientLightSkyContribution = .335f;
-        }
+        bool day = index == 0;
+        bool late = index == 1;
+        key.LightColor = day ? new Color("ffdfbb") : late ? new Color("ffba81") : Sun[index];
+        key.LightEnergy = day ? 3.28f : late ? 2.89f : (float)Energy[index];
+        env.AmbientLightColor = day ? new Color("b0ccec") : late ? new Color("aabed8") : Fill[index];
+        env.AmbientLightEnergy = day ? .356f : late ? .41f : (float)Ambient[index];
+        Atmosphere(index switch { 0 => Day, 1 => Amber, 2 => Night, _ => Storm });
     }
 
     // Eight minutes of daylight and four of night. The accelerated clock is
@@ -375,14 +373,11 @@ public partial class DesertSky : Node3D
         // Switch hemispheres only with the direct light extinguished.
         Vector3 ray = altitude >= -.022 ? sun_dir : moon_dir;
         key.LookAt(-ray, Vector3.Up);
-        key.LightColor = new Color(SUN[0].AsString()).Lerp(new Color(SUN[1].AsString()), (float)gold).Lerp(new Color(SUN[2].AsString()), (float)night);
-        key.LightEnergy = (float)(Mathf.Lerp(2.87, ENERGY[1].AsDouble(), gold) * visible + .455 * moon);
-        env.AmbientLightColor = new Color(FILL[0].AsString()).Lerp(new Color(FILL[1].AsString()), (float)gold).Lerp(new Color(FILL[2].AsString()), (float)night);
+        key.LightColor = Sun[0].Lerp(Sun[1], (float)gold).Lerp(Sun[2], (float)night);
+        key.LightEnergy = (float)(Mathf.Lerp(2.87, Energy[1], gold) * visible + .455 * moon);
+        env.AmbientLightColor = Fill[0].Lerp(Fill[1], (float)gold).Lerp(Fill[2], (float)night);
         env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(.435, .39, gold), .147, night);
-        env.FogLightColor = new Color(HAZE[0].AsString()).Lerp(new Color(HAZE[1].AsString()), (float)gold).Lerp(new Color(HAZE[2].AsString()), (float)night);
-        env.FogDensity = (float)Mathf.Lerp(Mathf.Lerp(.00051, .00073, gold), .00067, night);
-        env.FogLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(.58, .48, gold), .125, night);
-        env.FogSunScatter = (float)Mathf.Lerp(Mathf.Lerp(.085, .23, gold), .031, night);
+        Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
         lamp_needed = altitude < .19;
         foreach (Variant receiverValue in receivers)
         {

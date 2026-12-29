@@ -52,14 +52,171 @@ def ridges(rng, cycles, length, amplitude, curve, grit):
     return amplitude * (shape + .21 * grit)
 
 
+# Razorback, Whaleback and the swale through Alder Flats share this meridian.
+SADDLE_X = -828
+
+
+def spurs(terrain, small, fine):
+    # Shorter transverse trains cross the long ridges. Wind deflection
+    # at an exposed shoulder splits the brink and feeds a pair of horns.
+    # The adjacent trough is scoured to pay for each deposit.
+    rng = np.random.default_rng(5564)
+    for _ in range(1470):
+        x0 = rng.uniform(-SPAN / 2, SPAN / 2)
+        z0 = rng.uniform(-2335, -1620)
+        if abs(x0 - SADDLE_X) < 37 and z0 < -1880:
+            continue
+        height = rng.uniform(2.4, 8.7)
+        half = height * rng.uniform(5.2, 11.5)
+        r = half * 1.85 + 4 * height
+        offset = (X[0] - x0 + SPAN / 2) % SPAN - SPAN / 2
+        cols = np.flatnonzero(abs(offset) < r)
+        rows = np.flatnonzero(abs(Z[:, 0] - z0) < r)
+        part = np.ix_(rows, cols)
+        x = offset[cols][None, :]
+        z = Z[rows] - z0
+        a = rng.normal(-0.44, 0.38)
+        c, s = np.cos(a), np.sin(a)
+        u = (c * x + s * z) / half
+        v = (c * z - s * x) / height
+        u = u + 0.038 * small[part] + 0.025 * fine[part]
+        slip = v - ((1.1 + 0.84 * rng.random()) * u * u + 0.28 * small[part] + 0.098 * fine[part])
+        reach = np.maximum(0.0, 1.0 - u * u)
+        cut = np.maximum(-0.251 * slip, 0.61 * slip)
+        k = np.clip((reach - cut) * 4.25, 0.0, 1.0)
+        bank = np.maximum(0.0, reach - cut) * k * (2 - k)
+        trough = np.maximum(0.0, reach - 0.107 * (slip + 2.65) ** 2) ** 2
+        supply = trough.sum(dtype=np.float64)
+        if supply > 0:
+            flux = bank.sum(dtype=np.float64) / supply
+            terrain[part] += 0.79 * height * (bank - trough * flux)
+
+
+def dune_chain(sand, x0, z0, angle, span, height, direction, rng, rough, *, round_crown=False):
+    # Work in coordinates along the axis and normal to each dune. A
+    # curling brink, erosion saddles and transverse cuts split long
+    # faces. In either wind regime the stoss side is the longer climb.
+    c, s = np.cos(angle), np.sin(angle)
+    radius = 1.32 * span + 6 * height
+    offset = (X[0] - x0 + SPAN / 2) % SPAN - SPAN / 2
+    cols = np.flatnonzero(abs(offset) < radius)
+    rows = np.flatnonzero(abs(Z[:, 0] - z0) < radius)
+    if rows.size == 0:
+        return
+    part = np.ix_(rows, cols)
+    x = offset[cols][None, :]
+    z = Z[rows] - z0
+    u, v = x * c + z * s, (z * c - x * s) * direction
+    # Long axis curvature includes a change of fetch near the tips.
+    a, b, d, e = rng.uniform(-np.pi, np.pi, 4)
+    t = u / span
+    bend = min(31, span * 0.09) * (np.sin(3.3 * t + a) - np.sin(a))
+    bend += min(14, height * 0.22) * (np.sin(8.1 * t + b) - np.sin(b))
+    bend += min(6, height * 0.12) * (np.sin(18 * t + d) - np.sin(d))
+    bend += min(2.5, height * 0.04) * rough[part]
+    crest = v - bend
+    r = np.abs(t)
+    keel = height * (1 - r**1.77)
+    saddle = np.maximum(0.0, np.sin(10 * t + e) - 0.38 * np.cos(4.5 * t + d)) ** 2
+    keel -= height * 0.18 * np.minimum(1, saddle) * smooth(0.0, 0.33, r)
+    keel += min(2.4, 0.064 * height) * np.sin(18 * t + b)
+    up = rng.uniform(0.152, 0.281)
+    down = rng.uniform(0.536, 0.644)
+    # Large summits weather into narrow, rideable rounded crests.
+    soften = min(height * 0.021, 0.8)
+    if round_crown:
+        soften += 4.46 * np.exp(-((u / 40) ** 2))
+    gap = (up + down) * crest
+    head = np.maximum(-up * crest, down * crest)
+    face = keel - head - np.maximum(0.0, soften - abs(gap)) ** 2 * (0.25 / soften)
+    # Round the foot, leaving a narrow break at the crown.
+    width = min(6.5, height * 0.32)
+    old = sand[part]
+    sand[part] = np.maximum(old, face) + np.maximum(0.0, width - abs(old - face)) ** 2 * (
+        0.25 / width
+    )
+
+
+def oblique(large, warp, small, fine):
+    rng = np.random.default_rng(333033)
+    rise = np.zeros_like(large)
+    # Open a long north-facing descent with a pair of crossing ridges
+    # at the foot. The central saddle looks down toward the forest.
+    dune_chain(rise, SADDLE_X, -1953, 0.314, 685, 64, -1, rng, fine, round_crown=True)
+    for ridge in [
+        (-1054, -2156, 0.53, 370, 36, 1),
+        (-582, -2159, -0.49, 329, 37, -1),
+        (-303, -2002, 0.47, 455, 53, 1),
+        (338, -1850, -0.91, 570, 49, -1),
+        (96, -2001, -0.53, 211, 19, -1),
+        (-1357, -1819, -0.82, 426, 39, 1),
+        (815, -2036, 0.8, 531, 56, -1),
+    ]:
+        dune_chain(rise, *ridge, rng, fine)
+    # A belt of oblique ridges and smaller transverse spurs between them.
+    for count, low, high in ((48, 34, 62), (191, 11, 32), (928, 3.8, 14)):
+        for _ in range(count):
+            center = rng.uniform(-SPAN / 2, SPAN / 2)
+            depth = rng.uniform(-2200, -1520)
+            if low > 30 and -1450 < center < 1020:
+                continue
+            axis = rng.uniform(0.17, 0.98) * (1 if rng.random() < 0.67 else -1)
+            height = rng.uniform(low, high)
+            span = height * rng.uniform(4.2, 11.8)
+            dune_chain(
+                rise, center, depth, axis, span, height, 1 if rng.random() < 0.35 else -1, rng, fine
+            )
+    for ridge in [
+        (-817, -2117, 0.17, 121, 17, -1),
+        (-874, -2231, 0.59, 223, 21, 1),
+        (-808, -2350, 0.34, 146, 12, 1),
+        (-635, -2064, 0.91, 114, 16, 1),
+        (-791, -2043, 0.73, 114, 19, -1),
+        (-273, -2147, 0.81, 115, 17, 1),
+        (-1051, -2079, -0.67, 246, 39, 1),
+    ]:
+        dune_chain(rise, *ridge, rng, fine)
+    terrain = (
+        23 + 9 * large + 6.8 * warp + rise + 2.38 * small + 0.67 * fine + 0.128 * field(26, 12)
+    )
+    spurs(terrain, small, fine)
+    # A saddle carries a chute across the run-out of the main face.
+    # Redistribute the sand over the foot of two smaller transverse dunes.
+    meridian = X - SADDLE_X + np.sin((Z + 2056) / 51) * 6
+    apron = (
+        (1 - smooth(23, 91, abs(meridian))) * smooth(1982, 2079, -Z) * (1 - smooth(2320, 2418, -Z))
+    )
+    wash = (1 - smooth(10, 58, abs(meridian))) * (1 - smooth(25, 78, abs(Z + 1951)))
+    relax(terrain, apron, (1, 2, 3, 5, 7, 9, 6, 4, 3, 2, 1))
+    relax(terrain, wash, (1, 2, 3, 4, 5, 5, 4, 3, 2, 1))
+    return terrain + 0.22 * apron * fine
+
+
+def relax(terrain, reach, steps):
+    # Each pair shares the same signed transfer. Bound both ends to
+    # avoid pulling sand in or losing it at the rim of the saddle.
+    rows, cols = np.nonzero(reach)
+    part = np.s_[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1]
+    h, weight = terrain[part], reach[part]
+    for step in steps:
+        gap = np.minimum(weight[step:], weight[:-step])
+        flux = 0.237 * (h[step:] - h[:-step]) * gap
+        h[:-step] += flux
+        h[step:] -= flux
+
+
 def sand_sea(large, small, fine):
     warp = field(23, 270, 227)
     shear = 32 * warp + 5 * small
     back = ridges(.83, -17, 382, 18, shear, small)
     comb = ridges(1.52, -32, 195, 9.4, .51 * shear + 19 * large, small)
     arm = ridges(-.4, 16, 143, 6.1, .4 * shear - 25 * large, fine)
-    return (49 + 15 * large + 8 * warp + back + mix(comb, arm, smooth(-.46, .62, warp))
-            + 2.75 * small + .68 * fine + .15 * field(26, 12))
+    foredunes = (49 + 15 * large + 8 * warp + back + mix(comb, arm, smooth(-.46, .62, warp))
+                 + 2.75 * small + .68 * fine + .15 * field(26, 12))
+    backdunes = oblique(large, warp, small, fine)
+    # Keep the sheltered wetland and southern join intact.
+    exposed = smooth(308, 480, Z - beach_line(X)) * (1 - smooth(-1740, -1540, Z))
+    return mix(foredunes, backdunes, .93 * exposed)
 
 
 def headlands(h, d, small, fine, grain):

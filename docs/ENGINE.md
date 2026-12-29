@@ -100,6 +100,14 @@ The [shoreline and foam techniques in *From Shore to Horizon*](https://media.gdc
 
 A wheel samples the water surface relative to the actual deformed bed. Packed tidal sand offers more support than a loose berm. Saturated peat has a finite cut depth and loses shear strength under slip. The submerged engine and body use two partial hulls with different clearances, projected widths and enclosed volumes for each vehicle. Drag opposes the local velocity at each point of application. These are gameplay estimates, with no measured hull coefficients. The bed deforms and particles settle under the waves. Water does not redistribute in response to the displaced material. Deep-water recovery remembers each rider’s last stable landing and searches for a suitable beach if the previous spot is unusable.
 
+### Whaleback Dunes
+
+Behind the wetland, `oblique` in `tools/coast.py` builds long curving ridges from a fixed seed, then crosses them with shorter transverse spurs. Each ridge climbs gradually on its windward side and drops down a steeper slip face. Spurs take their sand from the trough beside them. The form follows the oblique dunes in the [Oregon DOGAMI dune survey](https://pubs.oregon.gov/dogami/og/OBv35n05.pdf#page=11). On open sand 13% of the surveyed slopes exceed 28°, and the steepest is 31.7°. A smoothed saddle at X −828 leaves a rideable descent from the drop zone. A gap through Alder Flats continues that line to the ford and the beach.
+
+Past 12 m the sand shader reads the slope from the survey, so a ridge narrower than a distant terrain triangle still shades as a sharp crest. Slip faces are slightly darker than the windward sand. Neither effect changes the ground under a wheel.
+
+`DesertSky.cs` keeps one set of haze values for each kind of light and blends between them. Clear air is thinner than in 0.33.2 and takes some of its color from the sky. A dust front replaces it with warm scattering. Offshore, the water shader fades from ordered swell into irregular chop with scattered whitecaps, and waves break over the shallow bars.
+
 ### Kestrel headlands
 
 Rocky headlands, stacks and benches interrupt the long strand, inspired by the [Oregon nearshore habitats survey](https://swap.oregon.gov/key-habitat/nearshore-key-habitats/). The cross sections in `tools/coast.py` intersect tilted joint planes and expose a stepped cap. Three local erosion passes remove unsupported peaks and narrow pits. Between the two capes the main beach has a clear through line from 9 to 22 m inland. Small pines grow where the terrace above the shore is stable enough to hold a root ball.

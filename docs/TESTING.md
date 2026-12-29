@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. The runner uses one worker per pair of logical CPUs, up to three. Set `SLIPCREST_TEST_JOBS=1` for a serial run. The two LAN tests share a lock for their UDP port. It builds the C# assembly, imports all resources, runs 70 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. A clean import can take up to 20 minutes before the test runner stops it. Each suite and the ride probe in `tools/check` retain a 10-minute limit. On timeout, check the last 40 log lines in the job output. The script also fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. The runner uses one worker per pair of logical CPUs, up to three. Set `SLIPCREST_TEST_JOBS=1` for a serial run. The two LAN tests share a lock for their UDP port. It builds the C# assembly, imports all resources, runs 71 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. A clean import can take up to 20 minutes before the test runner stops it. Each suite and the ride probe in `tools/check` retain a 10-minute limit. On timeout, check the last 40 log lines in the job output. The script also fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -56,6 +56,8 @@ Run `tools/godot --headless -s tests/open_rooms.gd` for the six departure areas,
 | Whaleback Dunes | 76.2 | 14.1 | 14.3 | 288 |
 
 ### Woodland
+
+Run `tools/godot --headless -s tests/whaleback.gd -- --stress` after changing the dunes, the woodland or landing forces. It surveys the slip faces, sends all six vehicles down the main descent at trail speed and flat out, then drives the 1.6 km between Razorback and the beach in both directions on three seeds. At trail speed no vehicle may leave the ground on the descent. The run takes about 100 seconds.
 
 Run `tools/godot --headless -s tests/woodland.gd -- --stress` to check 18 ford approaches with scenery, both sides of the chassis against bark, high clearances, hard impacts, seed variation and cache eviction. Run `tools/godot --audio-driver Dummy --disable-vsync -s tests/terrain_arrays.gd` to compare both cameras across a canopy cell boundary.
 

@@ -63,7 +63,16 @@ internal sealed class CoastalForest
         float lane = x - 216 + 15 * Mathf.Sin((z + 2350) * .027f) * Mathf.SmoothStep(40, 90, Mathf.Abs(z + 2320));
         float crossing = Mathf.SmoothStep(7, 18, Mathf.Abs(lane));
         float trail = Mathf.SmoothStep(4, 11, Mathf.Abs(x + 19 * Mathf.Sin(z * .036f)));
-        return crossing * trail * Mathf.SmoothStep(.28f, .63f, .68f * stand + .32f * edge);
+        // Groundwater and drifting sand keep the wind gap below Whaleback
+        // open. Mature trees give way to young stands along its two banks.
+        float swale = 1;
+        if (Mathf.Abs(x + 828) < 43)
+        {
+            float bank = x + 828 - 4.6f * Mathf.Sin((z + 2390) * .035f)
+                + 1.1f * Mathf.Cos((z + 2320) * .051f);
+            swale = Mathf.SmoothStep(8.2f, 19 + 10 * edge, Mathf.Abs(bank));
+        }
+        return swale * crossing * trail * Mathf.SmoothStep(.28f, .63f, .68f * stand + .32f * edge);
     }
 
     internal Tree[] At(Vector2I cell)
