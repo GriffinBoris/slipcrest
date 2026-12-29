@@ -87,6 +87,9 @@ func reconcile(a,b):
 func run():
 	var a = player(0)
 	var previous = a.sand
+	var wash := not public_test and OS.get_environment("SLIPCREST_TEST_WASH") == "1"
+	if wash:
+		a.site = 14
 	if not public_test:
 		a.press(-2, "up") # public
 	a.press(-2, "ok")
@@ -111,6 +114,8 @@ func run():
 		printerr("FAIL join ", b.lobby.message)
 		quit(1)
 		return
+	if wash:
+		expect(a.site == 14 and b.site == 14 and absf(b.riders[0].p.x-12868.)<25., "both riders launch at Heron Wash")
 	for i in 16:
 		a.advance(1./120.,[[1.,0.,0.,0.,0.,false]])
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
@@ -155,8 +160,9 @@ func run():
 	a.resume()
 	expect(await until(func(): return not b.session.peers[1].worm), "live disable clears remote warning")
 	# Leave a known, level gap and confirm both peers see a single strap.
-	a.riders[0].spawn(Vector2.ZERO)
-	b.riders[0].spawn(Vector2(0., -6.))
+	var strap := Vector2(12868.,232.) if wash else Vector2.ZERO
+	a.riders[0].spawn(strap)
+	b.riders[0].spawn(strap-Vector2(0.,6.))
 	for g in clients:
 		g.session.discontinuity(g)
 	for _step in 16:
@@ -233,5 +239,7 @@ func run():
 	expect(await until(func(): return replacement.session.peers.has(2) and replacement.session.peers[2].model.kind == 2), "late joiner sees replacement vehicle")
 	for g in clients.duplicate():
 		leave_ride(g)
+	# Allow queued frees from the last client to drain before engine teardown.
+	await create_timer(.3).timeout
 	print("Room ride: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

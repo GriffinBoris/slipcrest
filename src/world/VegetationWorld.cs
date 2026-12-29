@@ -40,6 +40,29 @@ public partial class VegetationWorld : RefCounted
         return field.Track(p.X, p.Y) <= .33;
     }
 
+    // Small, connected stands of grass and scrub on the capillary fringe.
+    // Use the same density budget, tire flattening and distance fade as dry plants.
+    private void Bank(TerrainField field, Vector2I key)
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            var p = ((Vector2)key + new Vector2(_rng.Randf(), _rng.Randf())) * Cell;
+            if (Abs(p.X-Wash.X) < 8 || Abs(field.Base(p.X,p.Y)-Wash.Level-.25) > .44) continue;
+            int count = _rng.RandiRange(8, 18);
+            var direction = Vector2.FromAngle(_rng.Randf() * Mathf.Tau);
+            for (int j = 0; j < count; j++)
+            {
+                var q = p + direction * _rng.Randfn(0, 2.1f) + direction.Orthogonal() * _rng.Randfn(0, .82f);
+                double y = field.Base(q.X,q.Y) + field.Surface(q.X,q.Y).X;
+                if (y < Wash.Level-.08 || y > Wash.Level+.93) continue;
+                bool woody = y > Wash.Level+.22 && _rng.Randf() < .19;
+                float size = _rng.RandfRange(.76f, 1.81f);
+                var variation = new Color(_rng.Randf(), size, _rng.RandfRange(.83f, 1.25f), _rng.Randf());
+                _plants.Add(new(woody ? 1 : 0, new(q.X,(float)y-.032f,q.Y), variation));
+            }
+        }
+    }
+
     private Plant[] Colony(TerrainField field, long seed, Vector2I key)
     {
         if (_colonies.TryGetValue(key, out var cached)) return cached;
@@ -47,6 +70,11 @@ public partial class VegetationWorld : RefCounted
         _order.Enqueue(key);
         _plants.Clear();
         _rng.Seed = (ulong)(seed * 9840357L ^ key.X * 73856093L ^ key.Y * 19349663L ^ 195298L);
+        if (Abs(key.X*Cell+Cell/2-Wash.X)<106 && Abs(key.Y*Cell+Cell/2-Wash.Z)<86)
+        {
+            Bank(field,key);
+            return _colonies[key] = _plants.ToArray();
+        }
         for (int i = 0; i < 3; ++i)
         {
             var p = ((Vector2)key + new Vector2(_rng.Randf(), _rng.Randf())) * Cell;

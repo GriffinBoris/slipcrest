@@ -45,6 +45,7 @@ public partial class RideGame
             atlas.harness.sync();
         }
         bool watching = session is RoomRide && ((RoomRide)session).watching != 0 && ((RoomRide)session).peers.ContainsKey(((RoomRide)session).watching);
+        _wash?.Sync(this, watching);
         slough.sync(sand, riders, dt);
         hunt.render(this);
         if (life != null && !training && @event.kind == RideEvents.FREE)

@@ -4,7 +4,7 @@ Choose **Single Player** to ride solo or **Multiplayer** for online and split-sc
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Ride solo, split the screen, or share a desert with up to nine friends. Pick one of thirteen drop zones, tune your vehicle and carve a line through the sand.
+Ride solo, split the screen, or share a desert with up to nine friends. Pick one of fourteen drop zones, tune your vehicle and carve a line through the sand.
 
 | Vehicle | Ride |
 |---|---|
@@ -14,6 +14,10 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Dune Twin 350 | A light, high-revving sport quad. Try paddle tires on a steep climb. |
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
+
+## Local playground preview
+
+Choose **Single Player → Ride setup → Free ride** and set **Drop zone** to **Heron Wash**. Try the two flooded channels, launch off the bar, or stay dry around the outside. Split screen uses the same setup. Online hosting at this drop needs the corresponding GriffLab relay change. See [playground tests and roadmap](docs/PLAYGROUND.md) for the local setup and current limits.
 
 ## New in 0.31.1
 
@@ -97,7 +101,7 @@ Each vehicle has its own engine sounds from idle through full throttle. Listen f
 
 Choose **Free ride → Launch Valley**. When you see the windmill, bear right toward the sandstone arch. Watch the oryx raise their heads, listen for a flock taking off and drive between the pillars. A place name appears beneath the drop zone as you approach. Try **Pause → Replay / Photo** to follow the birds from another angle.
 
-- Explore all thirteen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
+- Explore all fourteen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
 - **Ride setup → Dune seed** changes the landscape. Return to the same seed to find the same named places. Ride with the same game version online so the whole room gets matching landmarks. Each machine animates animals locally in response to nearby riders.
 - Arch pillars and big rock spires can deflect a vehicle. Wildlife, small rocks, vegetation and camp props are passable. The new scenery is exclusive to Free ride. Timed courses, Freestyle and rescue keep their existing routes.
 

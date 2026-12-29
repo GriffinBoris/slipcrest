@@ -144,7 +144,7 @@ public partial class WheelSpray : MultiMeshInstance3D
             _buffer[k + 11] = p.Position.Z;
             _buffer[k + 12] = p.Size * .19f;
             _buffer[k + 13] = p.Moisture;
-            _buffer[k + 14] = (float)((p.Size * 37.71) % 1);
+            _buffer[k + 14] = (float)((p.Size * 37.71) % 1) + (p.Water ? 1 : 0);
             _buffer[k + 15] = (float)(1 - Smooth(lifetime - .21, lifetime, p.Age));
             _buffer[k + 16] = p.Velocity.X;
             _buffer[k + 17] = p.Velocity.Y;

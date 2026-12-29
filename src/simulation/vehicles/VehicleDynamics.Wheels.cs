@@ -131,6 +131,12 @@ public partial class VehicleDynamics
                 Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
                 double oldSink = w.sink;
                 var layers = sand.Layers(center.X, center.Z, surfaceCut);
+                var wash = Wash.Sample(center.X, center.Z, floor);
+                if (wash.Mud > 0)
+                {
+                    layers.X = (float)Mix(layers.X, .91, wash.Mud);
+                    layers.Y = (float)Mix(layers.Y, 1, wash.Mud);
+                }
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
@@ -158,11 +164,29 @@ public partial class VehicleDynamics
                 var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, w.area, plow, load, cohesion,
                     sand.Cover(center.X, center.Z), sand.Salt(center.X, center.Z), plane, w.tread_loss,
                     (contactNormal - plane).Dot(left), w.side_force, w.caught, basis.Z, engine);
+                if (wash.Mud > 0)
+                {
+                    // Hardpack tires clog first. Retain crawl traction when
+                    // crossing the lip and let a sliding axle break away.
+                    double loss = wash.Mud * (_tread == 2 ? .41 : _tread == 1 ? .25 : .31);
+                    grip.X *= (float)(1 - loss * (.63 + .37 * Smooth(1, 9, Abs(slip))));
+                    grip.Y *= (float)(1 - loss);
+                }
                 w.side_force = SideForce;
                 BankLoad = Max(BankLoad, Wall * Min(1, relative));
                 push = grip.X;
-                double rolling = Clamp(along * 2, -1, 1) * load * Resistance;
+                double rolling = Clamp(along * 2, -1, 1) * load * (Resistance + .067 * wash.Mud);
                 var tire = fwd * (float)(push - rolling) + left * grip.Y;
+                if (wash.Depth > 0)
+                {
+                    var planar = surfaceV.Slide(n);
+                    // The wetted cross-section acts above the contact patch.
+                    // Do not put the whole bow-wave load on the front brake lever.
+                    var drag = -planar * (float)wash.Resistance(w.width * footprint, radius, planar.Length(), load);
+                    double centerOfPressure = Min(radius, .5 * wash.Depth);
+                    Force += drag;
+                    Moment += (leg - n * (float)(radius - centerOfPressure)).Cross(drag);
+                }
                 Force += n * (float)load + tire;
                 double lever = radius * Mix(.53, 1, Min(1, Wall));
                 Moment += leg.Cross(n * (float)load) + (leg - n * (float)lever).Cross(tire);
@@ -175,7 +199,7 @@ public partial class VehicleDynamics
                 Pulse = Max(Pulse, Abs(load - w.force) / _leg.Load * .52 + Abs(rate) * .29);
                 if (load > 0)
                     w.roost = sand.Imprint(w.hit, old ? w.previous : w.hit, w.width * w.footprint,
-                        relative * Shear / w.area, w.slip, _dt, w.angle, radius, w.speed, new(fwd.X, fwd.Z),
+                        relative * Shear * (1 + .34 * wash.Mud) / w.area, w.slip, _dt, w.angle, radius, w.speed, new(fwd.X, fwd.Z),
                         slip, side, w.loose, strike, w.caught, w.sink, driven ? Powered(slip, along, clutchPressed) : 0,
                         _tread == 1 && w.front ? 3 : _tread);
                 if (driven) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z));

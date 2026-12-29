@@ -142,7 +142,8 @@ public partial class DesertMap : RefCounted
             Vector2 start = anchors[index].AsVector2();
             double side = index % 2 == 0 ? -1.0 : 1.0;
             site.center = start + new Vector2((float)(side * rng.RandfRange(42.0f, 58.0f)), rng.RandfRange(71.0f, 98.0f));
-            site.style = new GArray { ARCH, STEPPE, NEEDLES, GROVE, NEEDLES, CAMP, ARCH, SCREE, NEEDLES, STEPPE, ARCH, GROVE, SCREE }[index].AsInt32();
+            site.style = new GArray { ARCH, STEPPE, NEEDLES, GROVE, NEEDLES, CAMP, ARCH, SCREE, NEEDLES, STEPPE, ARCH, GROVE, SCREE, GROVE }[index].AsInt32();
+            if (index == Machine.SITES.Count + 1 + Parks.WASH) site.center = start + new Vector2(-66, 73);
             site.yaw = side * .48;
             site.wildlife = new GArray { 0, 1, 3, 5, 6, 9, 11 }.Contains(index) ? 2 : 1;
             site.balloon = new GArray { 0, 3, 5, 6, 9 }.Contains(index);

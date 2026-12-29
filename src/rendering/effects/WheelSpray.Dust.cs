@@ -61,7 +61,7 @@ public partial class WheelSpray
             bool jet = _jetFraction >= 1 && pickup > 0;
             if (jet) _jetFraction--;
             int i = Wheel(m, jet);
-            if (!_contact[i].HasValue) continue;
+            if (!_contact[i].HasValue || _spray[i] > .06) continue;
             double wet = m.Wheels[i].moisture;
             float side = _rng.RandfRange(-1, 1);
             var vel = Impulse(m, i, intensity, side * (jet ? .43 : 1));

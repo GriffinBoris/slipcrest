@@ -47,6 +47,7 @@ SUITES = {
         "distant_tracks": "Distant tracks",
         "relief": "Wind relief",
         "terrain_response": "Terrain response",
+        "wash": "Heron Wash",
         "contact_depth": "Contact depth",
     },
     "multiplayer": {

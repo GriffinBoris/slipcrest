@@ -8,6 +8,8 @@ namespace Slipcrest.Rendering.Effects;
 
 public partial class WheelSpray
 {
+    private readonly double[] _spray = new double[4];
+
     // Sample signed shear before the next wheel impulse. A coasting, locked
     // or unloaded tire cannot produce a powered fan.
     public double LoadedWheels(VehicleDynamics m, SandSimulation sand)
@@ -19,7 +21,7 @@ public partial class WheelSpray
         for (int i = 0; i < m.Wheels.Length; i++)
         {
             var tire = m.Wheels[i];
-            _thrust[i] = _sideways[i] = 0;
+            _spray[i] = _thrust[i] = _sideways[i] = 0;
             if (!tire.contact || tire.force < 5)
             {
                 _contact[i] = null;
@@ -47,6 +49,15 @@ public partial class WheelSpray
                     at.Y += (float)(deep * tire.radius * 1.16);
                     at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z) + .033);
                 }
+            }
+            // Reconstruct from the same contact pose for local and network riders.
+            double depth = Wash.Sample(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink).Depth;
+            if (depth > 0)
+            {
+                _spray[i] = Smooth(.003, .13, depth);
+                at.Y = Max(at.Y, Wash.Level + .025f);
+                _frontShare = Max(_frontShare, .54 * rolling * _spray[i]);
+                pickup = Max(pickup, .76 * _spray[i] * Smooth(1, 14, m.Velocity.Length()));
             }
             _origin[i] = _contact[i] is Vector3 last && last.DistanceSquaredTo(at) <= 25 ? last : at;
             _contact[i] = at;
@@ -147,8 +158,18 @@ public partial class WheelSpray
             velocity *= (float)(1 - .16 * tire.moisture);
             double size = .49 + .28 * tip + (1.58 + .52 * tire.loose) * Pow(packet, 2.9 - .7 * tip);
             size *= 1 + .61 * tire.moisture + .29 * Abs(_sideways[i]) + .43 * heavy;
+            bool water = _spray[i] > 0 && _rng.Randf() < .96 * _spray[i];
+            if (water)
+            {
+                float fan = Min(8, m.Velocity.Length() * .31f + (float)Abs(tire.shear) * .12f);
+                float side = m.Quad ? Sign(tire.anchor.X) : Sign(scatter);
+                velocity = m.Velocity.Slide(Vector3.Up) * (tire.front ? .32f : .11f)
+                    + left * (fan * (side * .59f + scatter * .42f))
+                    + Vector3.Up * (float)(.5 + fan * (.21 + .76 * packet));
+                size = .83 + 1.6 * packet;
+            }
             _skipped[Active] = false;
-            _packets[Active++] = new(origin, velocity, (float)size, (float)tire.moisture, (float)(dt * (lag - 1)));
+            _packets[Active++] = new(origin, velocity, (float)size, (float)tire.moisture, (float)(dt * (lag - 1)), water);
         }
     }
 
@@ -176,6 +197,7 @@ public partial class WheelSpray
             if (v.Y < .4)
             {
                 double floor = sand.Height(p.X, p.Z);
+                if (packet.Water && p.Y <= Wash.Level) continue;
                 if (p.Y <= floor)
                 {
                     // One skip for a sufficiently fast, dry, glancing impact.
@@ -191,7 +213,7 @@ public partial class WheelSpray
                 }
             }
             _skipped[count] = skipped;
-            _packets[count++] = new(p, v, size, wet, (float)age);
+            _packets[count++] = new(p, v, size, wet, (float)age, packet.Water);
         }
         Active = count;
         Draw(_packets.AsSpan(0, count), _lifetime);

@@ -582,6 +582,18 @@ void fragment(){
 	ALBEDO=sand*clamp(grain_tint,.20,1.88)*max(.085,tone);
 	ROUGHNESS=clamp(bed_rough-.036*bank-.204*contact-.27*wet-.31*sparkle,.31,.97);
 	SPECULAR=.228+.18*wet;
+	// Saturated silt darkens and picks up a wet sheen as ruts reach
+	// the water table. Match Wash.Sample on the actual displaced mesh.
+	if(abs(p.x-12868.)<148. && wp.y<44.73){
+		vec2 delta=(p-vec2(12868.,260.))*vec2(1.,1.45);
+		if(dot(delta,delta)<148.*148.){
+			float mud=1.-smoothstep(44.05,44.73,wp.y);
+			float film=1.-smoothstep(44.,44.25,wp.y+.055*(mantle-.5));
+			ALBEDO*=mix(vec3(1.),vec3(.165,.184,.193),mud);
+			ROUGHNESS=mix(ROUGHNESS,.45-.24*film,mud);
+			SPECULAR+=.24*film;
+		}
+	}
 	AO=(1.-trench*.24-.35*max(0.,lip))*(1.-.67*face.y)*(1.+.22*min(bend_light,0.));
 	AO=clamp(AO*(1.-.74*occluded)*(1.-.54*shelter_bed)*(1.-.56*cavity)*(1.-.79*ambient_cut)*(1.-.76*shelter),.043,1.);
 	// Glints are part of the light pass, so they respect light angle,

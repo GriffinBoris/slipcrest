@@ -172,6 +172,22 @@ func run():
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
 	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
+	# Reuse the live pair after a recovery. Both tires cut into the wet bed,
+	# then ride up onto the central bar. No extra messages for water.
+	host.spawn(Vector2(12865.,211.))
+	guest.spawn(Vector2(12871.,211.))
+	var wet := false
+	var cut := 0.
+	for i in 180:
+		if not step(a, b, GAS, GAS):
+			frames = false
+		for wheel in guest.wheels:
+			if wheel.contact and wheel.moisture>.96 and wheel.hit.y<43.9:
+				wet = true
+				cut = maxf(cut,-b.sand.offset(wheel.hit.x,wheel.hit.z))
+	expect(frames and wet and cut>.01, "guest feels and cuts wet ground")
+	expect(matches(a.sand,b.sand), "identical replayed wash floor, pressure and ruts")
+	expect(guest.p.distance_to(b.riders[0].p)<.001,"guest tracks the wet chassis")
 	a.pause_ride()
 	var travel = guest.total
 	for i in 26:

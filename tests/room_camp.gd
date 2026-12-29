@@ -37,7 +37,7 @@ func player(n):
 	root.add_child(g)
 	g.selection[0]=4
 	g.room_endpoint=link
-	g.site=spec.RideGameParkStart+5
+	g.site=14 if OS.get_environment("SLIPCREST_TEST_WASH")=="1" else spec.RideGameParkStart+5
 	g.weather=5
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2,"ok")
@@ -76,6 +76,11 @@ func run():
 	var b=player(2)
 	join(b,code)
 	check(await wait_until(func(): return b.session.playing),"friend joined")
+	if a.site==14:
+		a.riders[0].spawn(Vector2(12868.,231.))
+		a.session.discontinuity(a)
+		b.riders[0].spawn(Vector2(12860.,231.))
+		b.session.discontinuity(b)
 	var stamp := Time.get_ticks_msec()
 	for step in 220:
 		pace()
@@ -85,9 +90,23 @@ func run():
 	print("220 frames in ms ", Time.get_ticks_msec()-stamp)
 	var p: Vector3=a.riders[0].wheels[-1].hit
 	var depth: float=a.sand.offset(p.x,p.z)
-	var current: float=a.sand.clock
-	print("Cut before save ",depth," m, mirrored ",b.sand.offset(p.x,p.z))
+	print("Cut under power ",depth," m, mirrored ",b.sand.offset(p.x,p.z))
 	check(depth<-.06,"cut real pit under power")
+	if a.site==14:
+		# Measure the same spot after the last tire stroke clears the network.
+		# Moving off the cut avoids pinning the surface under an idle wheel.
+		a.riders[0].spawn(Vector2(p.x+8.,p.z+2.))
+		a.session.discontinuity(a)
+		for step in 240:
+			pace()
+			a.advance(DT,[[0.,0.,0.,0.,0.,false]])
+			b.advance(DT,[[0.,0.,0.,0.,0.,false]])
+			await process_frame
+		depth = a.sand.offset(p.x,p.z)
+		var remote_depth:float = b.sand.offset(p.x,p.z)
+		print("Settled cut ",depth," m, mirrored ",remote_depth)
+		check(depth<-.06 and absf(depth-remote_depth)<.05,"settled wet bed within two inches")
+	var current: float=a.sand.clock
 	save(a)
 	check(a.status.contains("Camp saved"),"save from the ride menu")
 	a.garage()
@@ -149,5 +168,7 @@ func run():
 	for g in [a,b]:
 		g.garage()
 		g.free()
+	# Allow queued frees from the last client to drain before engine teardown.
+	await create_timer(.3).timeout
 	print("Checkpoint integration: ",checks," checks, ",errors," failures")
 	quit(1 if errors else 0)

@@ -2,6 +2,8 @@
 
 Open `project.godot` in Godot 4.7 .NET and `Slipcrest.sln` in your C# editor. Use .NET SDK 10 and Python 3. From a fresh checkout, run `tools/check` to build the assembly, import assets and test the game. For a quick iteration after a C# edit, run `dotnet build Slipcrest.csproj` and then `tools/godot --headless -s tests/simulation.gd`.
 
+See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact model, rendering, relay changes and profiling decisions.
+
 ## Start here
 
 | Task | Entry point under `src/` | Responsibility |

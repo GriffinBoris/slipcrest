@@ -34,17 +34,23 @@ public partial class RoomLink : FriendLink
         {
             return false;
         }
-        if (ws != null)
-        {
-            ws.Close(-1);
-            ws = null;
-        }
+        CloseSocket();
         incoming.Clear();
         recovering = true;
         phase = "retry";
         retry_at = (int)((long)Time.GetTicksMsec() + 650 * (1 << retries));
         retries += 1;
         return true;
+    }
+
+    // Release the native socket while the networking backend is still live.
+    // Waiting for a finalizer is unreliable during a simultaneous room exit.
+    private void CloseSocket()
+    {
+        if (ws == null) return;
+        ws.Close(-1);
+        ws.Dispose();
+        ws = null;
     }
 
     public void connect_room(string opening)
@@ -56,6 +62,7 @@ public partial class RoomLink : FriendLink
         {
             phase = "browse";
         }
+        CloseSocket();
         ws = new WebSocketPeer();
         ws.InboundBufferSize = 1048576;
         ws.OutboundBufferSize = 65536;
@@ -101,11 +108,7 @@ public partial class RoomLink : FriendLink
     {
         recovering = false;
         retry_at = 0;
-        if (ws != null)
-        {
-            ws.Close(-1);
-            ws = null;
-        }
+        CloseSocket();
         phase = "";
         reason = why;
         incoming.Clear();

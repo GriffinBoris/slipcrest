@@ -37,7 +37,7 @@ public partial class ReplayParticles : RefCounted
 // replay retains neither full-size GPU buffers nor per-frame allocations.
 internal sealed class SpraySnapshot
 {
-    internal readonly record struct Packet(Vector3 Position, Vector3 Velocity, float Size, float Moisture, float Age);
+    internal readonly record struct Packet(Vector3 Position, Vector3 Velocity, float Size, float Moisture, float Age, bool Water = false);
     internal Packet[] Packets = [];
     internal readonly SprayFrame Dust = new();
     internal double Lifetime;

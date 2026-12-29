@@ -1,8 +1,13 @@
 """Bake the east district's metre grid and paired sun horizons (NumPy only)."""
+from argparse import ArgumentParser
 from pathlib import Path
 
 import numpy as np
 from numpy import sin, cos
+
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--park-only", action="store_true", help="leave the independent open desert twilight survey alone")
+args = parser.parse_args()
 
 OUT = Path(__file__).resolve().parents[1] / "assets/sand"
 rng = np.random.default_rng(566403)
@@ -111,6 +116,25 @@ h = blend(h, camp, (1 - smooth(48, 156, abs(dx))) * (1 - smooth(85, 234, abs(s -
 shore = np.maximum(abs(x + 819), abs(z) - 620)
 salt = 71 + .04 * sin(.022 * z) + .017 * a + .012 * c
 h = blend(h, salt, 1 - smooth(39, 182, shore))
+# Heron Wash. The water table sits at 44 m. A raised central gravel bar
+# separates two crossings. Follow the bar west to skirt the deeper fork.
+# The dry rim encloses the entire rendered water patch, even at low LOD.
+dx, dz = x - 580, z - 260
+radius = np.hypot(dx, 1.45 * dz)
+edge = np.hypot(dx + .25 * dz + 8 * c, 1.52 * dz + 9 * b + 4 * d)
+edge += 6 * c + 2.4 * d + 1.2 * e
+bed = 43.64 + .086 * d + .045 * e + .13 * c + .12 * sin(.053 * dx)
+bed += .74 * smooth(46, 83, edge) + 1.76 * smooth(75, 121, edge)
+bar = dz - 3 - 5 * sin(dx * .092) - .14 * dx + 2.2 * e
+bed += (1.28 + .28 * c) * bell(bar, 10 + 2 * d) * (1 - smooth(9, 47, dx))
+bed += 1.36 * bell(dx + 18, 9) * bell(bar - 2, 6)
+bed += .84 * bell(dx + 59, 16) * bell(dz + 11, 41)
+rim = smooth(90, 132, radius)
+bed += rim * (4 + 1.8 * b + 1.25 * c + .6 * d) + 2.4 * bell(edge - 104, 17) * smooth(17, 55, abs(dx))
+limit = 1 - smooth(152, 221, radius)
+h = blend(h, bed, limit)
+rock *= 1 - limit
+
 raw = np.rint((128 + h) * 128).astype("<u2")
 raw.tofile(OUT / "park.bin")
 h = raw.astype(np.float32) / 128 - 128
@@ -133,6 +157,9 @@ for spacing in (3, 7, 16, 32):
     occlusion += np.clip((average - h) / spacing, 0, 1)
 light = np.stack([horizon(.608), horizon(.162), rock * 255, occlusion * 63], axis=-1)
 light.astype("u1").tofile(OUT / "park_light.bin")
+
+if args.park_only:
+    raise SystemExit(0)
 
 # Low-angle shadows also reach far beyond the riders on the legacy dunes.
 # Store at 8 m pitch with a filtered transition at the penumbra.

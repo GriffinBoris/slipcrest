@@ -447,7 +447,8 @@ public partial class EngineSound : Node
         mix_motor(m, firing, idle_speed, rpm, intake, power, dt);
         double wind_speed = Math.Clamp((m.v - m.sand.air).Length() / 32.0, 0.0, 1.28);
         gain(3, wind_speed * (.14 + .16 * wind_speed) * texture_level, .69 + wind_speed * .54, dt);
-        gain(4, m.grounded ? Math.Min(.36, .09 * speed + m.skid * .032 + .26 * Mathf.SmoothStep(4.0, 35.0, Math.Abs(m.wheels[m.wheels.Count - 1].As<Tire>().slip))) : 0.0, .86 + speed * .36, dt);
+        double water = MixWater(m, dt);
+        gain(4, m.grounded ? (1 - .9 * water) * Math.Min(.36, .09 * speed + m.skid * .032 + .26 * Mathf.SmoothStep(4.0, 35.0, Math.Abs(m.wheels[m.wheels.Count - 1].As<Tire>().slip))) : 0.0, .86 + speed * .36, dt);
         // Low, irregular contact noise follows the displaced material. Airborne
         // wheels can still rev, but have no surface to drive this layer.
         double drag = 0.0;
@@ -456,7 +457,7 @@ public partial class EngineSound : Node
             double contact = Math.Max(Mathf.SmoothStep(.4, 8.0, m.v.Length()), Mathf.SmoothStep(3.0, 18.0, Math.Abs(m.wheels[m.wheels.Count - 1].As<Tire>().slip)));
             drag = Math.Min(.66, m.sand_work * .39 + m.surface_pulse * .24 + m.side_load * .28) * contact;
         }
-        gain(7, drag * texture_level, .68 + .49 * speed + .13 * Math.Min(1.0, m.skid * .3), dt);
+        gain(7, drag * texture_level * (1 - .72 * water), .68 - .17 * water + .49 * speed + .13 * Math.Min(1.0, m.skid * .3), dt);
         AudioStreamPlayer thump = players[LAND].As<AudioStreamPlayer>();
         if (!on && thump.Playing)
         {

@@ -314,6 +314,12 @@ public partial class GarageMenu : RefCounted
         {
             hint = ModePicker.explain(g, g.activity);
         }
+        if (selected == "Drop zone" && g.activity == RideEvents.FREE)
+        {
+            hint = g.site == RideGame.PARK_START + Parks.WASH
+                ? "Cross both channels or follow the dry bank around the wash."
+                : "Try Heron Wash for mud and shallow water.";
+        }
         if (page != "Multiplayer")
         {
             ui.Call("txt", new Vector2(87, (float)(s.Y - 112.0)), hint, 22, ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 0, 3);

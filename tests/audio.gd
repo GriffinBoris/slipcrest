@@ -135,6 +135,20 @@ func check_motor(ground: Sand, kind: int):
 	motor.mix_engine(machine, 1., false)
 	expect(motor.players[2].volume_linear < .0001, "mute silences the engine")
 	expect(not motor.players[spec.EngineSoundLand].playing, "mute silences impacts")
+	var dry_cues:int = motor.cues.size()
+	machine.spawn(Vector2(12868.,228.))
+	machine.v.z = 12.
+	for tick in 10:
+		machine.step(1./120.,.65,0.,0.,0.,0.,false)
+	motor.mix_engine(machine,.2,true)
+	var water = motor.cues.back()
+	expect(motor.cues.size()==dry_cues+1 and water.playing and water.volume_linear>.01, "crossing produces spray audio")
+	motor.set_frozen(true)
+	expect(water.stream_paused and water.bus == motor.players[0].bus,"spray follows pause and rider bus")
+	motor.set_frozen(false)
+	machine.spawn(Vector2.ZERO)
+	motor.mix_engine(machine,1.,true)
+	expect(not water.playing, "water bed retires on dry ground")
 	motor.stop()
 	# Let the mixer see the stop before its players are unregistered.
 	await process_frame

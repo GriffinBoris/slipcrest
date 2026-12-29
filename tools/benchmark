@@ -70,6 +70,8 @@ for name, stats in report["cpu"].items():
     if args.max_tick_ms and stats["p95_ms"] > args.max_tick_ms:
         failures.append(f"{name} exceeded {args.max_tick_ms} ms at p95")
 if not args.cpu_only:
+    # The wind check saves a PNG even when the report goes outside the repo.
+    (ROOT / "build").mkdir(exist_ok=True)
     probe("terrain_arrays", "checks, 0 failures", graphics=True)
     probe("wind", "WIND PASS", graphics=True)
     rendered = probe("frame_budget", "Frame budget failures 0", graphics=True)

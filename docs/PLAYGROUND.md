@@ -1,0 +1,99 @@
+# Slipcrest playground
+
+## Ride Heron Wash
+
+In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. For a local room test, set the drop before hosting and use a compatible relay. Select the same build on every device.
+
+Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
+
+**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. Spray, foam and wakes are cosmetic. The water has no moving volume, buoyancy, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
+
+## Reference comparison
+
+Checked December 29, 2026. [Steam](https://store.steampowered.com/app/2388210/Dune_Field/) lists Dune Field as upcoming for Q1 2027. The comparison uses its [developer page](https://dunefieldgame.com/) and Steam screenshots. The images support art direction observations. Handling, audio quality, latency, actual map measurements, final vehicle count and frame rates in that game remain unverified. All timings here come from Slipcrest.
+
+| Area | Slipcrest checkpoint f8203b0 | Dune Field public material | What to test in Slipcrest |
+| --- | --- | --- | --- |
+| Driving | 120 Hz rigid chassis, independent wheel speed, axle slip, suspension travel, aerial torque, power slides and recovery | Force-based sand tires, visible suspension, high speed landings, wheel and pedal support | Brake release, steady-radius turn, drift recovery and landing across three surfaces in the same vehicle |
+| Ground | Height changes, compaction, displaced banks, slumping, wind and saved ruts shared between riders | Persistent tracks, thrown sand settling back onto slopes, drifting dust and wet shoreline | Mass balance, repeat crossings and the time a cut takes to settle in each material |
+| World and play | 13 drops plus a saved mark, an 8.192 km square riding boundary per start, parks, delivery, races, tag, course building and towing | Advertised 33,000 km² island with coast, mountain crossings, dune regions, long rallies, medals, ghosts and split times | Dense connected routes with decisions every few hundred yards. Time a dry bypass against a short submerged line |
+| Vehicles and assets | Six base choices including a bike, two quads, rail, UTV and truck. Workshop builds, pressure and suspension | Three named vehicles on the site, buggy, trophy truck and Dune Spider. Cutaway silhouette and exposed mechanical parts are easy to read | Improve one rail corner with real linkage travel, tire squirm, CV boots, dust seals and LODs. Compare from chase and replay views before building another vehicle |
+| Style and graphics | Warm desert palette, wind relief, procedural vegetation and real 3D tracks. At speed the midground can flatten | Strong tire shadows, distinct paint and bare-metal surfaces, layered dust and shallow water with foam in store images | Preserve contrast at distance. Lock cameras and compare low sun, noon and low settings at native output resolution |
+| Sound | Per-vehicle engine recordings with load, intake, exhaust and surface layers | Developer describes engine, gearbox, turbo and tire response driven by simulation | Record matched passes at idle, lift, slip and re-entry. Compare at equal loudness, check repetition, mute, spatial cues and underruns |
+| Multiplayer | Split screen and ten-player rooms, tow straps, collisions, persistent camps, predicted poses and terrain correction | Ten online drivers, AI backfill, browser and code entry, course editor | Late join into a churned crossing, dropped packets, spectator cameras, departure during a tow and two different frame rates |
+| Performance | Godot 4.7 .NET with a custom C# solver. Split screen doubles view work | Advertised VR, wheel support and optional RTX upscaling. No matched hardware measurements | Measure CPU ticks separately from rendering, compare two views against one and check SteamOS and Windows when available |
+
+## Change boundaries
+
+- The local tag `checkpoint/pre-playground-0.32.0` preserves the clean C# runtime at `f8203b0c5dfe57d7f2d41d8c5fa7ba8029a260de`. The development branch is `codex/offroad-playground`. Inspect the original independently with `git worktree add --detach ../slipcrest-reference checkpoint/pre-playground-0.32.0`. The tag covers source and tracked assets. It does not capture saves or installed builds.
+- `python3 tools/parks.py --park-only` bakes the metre grid and corresponding horizons. CPU and GPU use the same height data. `Wash.Sample` handles saturation and immersion. The drag model uses speed squared, projected wetted area and a wheel-load ceiling. Putting drag at the wetted section's center helps prevent the rear axle lifting when the front hits water. Keep ordered front and rear contacts since one reads the other's work.
+- `WashSurface` draws a single depth-tested plane. Wind ripples reuse the existing noise field and wakes use rider poses. `VegetationWorld` fills bands of the bank using existing plant batches. Wheel spray reuses the replay particle budget. The splash bed is generated once, routed with the rider and muted outside the crossing.
+- The additional drop is index 14. The local GriffLab branch `codex/heron-wash` accepts that index, still rejects the reserved marked line and out-of-range drops, and keeps the same message size. **Before public rollout**, deploy the compatible relay through the usual review process and verify cross-version handling. The existing relay rejects hosting zone 14. There is no live deployment in this trial.
+
+## How to choose a runtime
+
+Keep Godot and C# for the next passes. The checkpoint contains arrays, bounded caches and ordered contact loops. It has no Arch package reference. [Arch](https://github.com/genaray/Arch) is isolated to the optional benchmark in `tools/SurfaceBench`. The test links the real water sample and drag function. Both layouts use identical inputs, verify every result by ID and measure nine interleaved rounds after warm-up. It excludes Godot calls, dynamic entity creation and the rest of vehicle integration.
+
+| Contacts per tick | Packed arrays | Arch 2.1.0 |
+| --- | ---: | ---: |
+| 4 | 8.0 ns | 14.3 ns |
+| 40 | 72.9 ns | 70.5 ns |
+| 4,000 | 7,416 ns | 7,165 ns |
+
+.NET 10.0.9 on Arm64, zero measured thread allocations for both. At room size the observed difference is a few nanoseconds. That cannot explain millisecond frame costs. Test Arch again for large independent populations if a profile identifies query or lifecycle overhead. Batch contact inputs only where order is immaterial. Collect changed indices in a contiguous buffer for each renderer upload.
+
+[Godot Jolt](https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html) and [BEPUphysics 2](https://github.com/bepu/bepuphysics2) are candidates for a rigid-body workload such as loose rocks, trailer constraints and a pileup. Changing the project physics setting would leave the custom tire solver untouched. Compare the same recorded inputs, center-of-mass motion, constraint error, contact ordering, CPU p95, allocations, save restore and network reconciliation before adopting either. Keep experiments isolated from the production assembly until a win survives an end-to-end test.
+
+## Reproduce locally
+
+From a clean game checkout with Godot 4.7 .NET, .NET 10 and Python 3, run the commands below sequentially. Use the real graphics driver for the two rendered tests. No Steam login, network service or paid tool is needed for offline rides.
+
+```bash
+SLIPCREST_TEST_JOBS=4 tools/check
+tools/godot --headless -s tests/wash.gd -- --stress
+tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 \
+  --disable-render-loop -s tests/wash_view.gd
+tools/benchmark --long-room --soak-seconds 36 --max-tick-ms 8.333 \
+  --output build/qa/playground/candidate.json
+dotnet run -c Release --project tools/SurfaceBench
+```
+
+Create the checkpoint’s screenshot directory with `mkdir -p build`. Run the benchmark on the checkpoint under identical conditions, save its report outside that checkout and pass `--compare /path/to/reference.json` in the candidate run. Use three alternating runs when a difference is near the noise floor. Store timings in milliseconds, 1% lows, draw counts and spikes. Separate compile and first draw stalls from warm runs. The optional Arch project restores a NuGet package. The game has no new runtime library dependency.
+
+For ten-player and camp tests, point `GAME_RELAY` to the local GriffLab checkout on `codex/heron-wash` and `RELAY_PYTHON` to Python with that checkout's relay requirements. Run `SLIPCREST_TEST_WASH=1 tools/check-copper-rooms room_ride room_camp`. This starts loopback servers only. Run again without the flag to cover the existing starts. Leave the live service alone during development.
+
+## Next passes
+
+Pick one bounded, playable change per pass. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
+
+1. **Split-screen rendering.** Profile each eye with a matched camera. Compare shadow casters, terrain rings and duplicate vegetation uploads. Target a 10% improvement in p95 frame time at unchanged scale. Inspect wheel contact, ruts, grass and the horizon.
+2. **Wet driving.** Run coast-down, slalom and brake-release tests at matched entry speeds. Compare all three treads and the dry bypass. Tune the depth curve with measured stopping distance and yaw recovery. Automate two riders crossing the same groove with latency.
+3. **Make the crossing a game.** Add a timed fork with a risky shortcut, a dry return and a recoverable stuck truck. Start solo and with a partner, save a personal ghost locally and handle late joins without resetting the run.
+4. **Material and model pass.** Add a tire pickup and wash-off layer tied to distance traveled. Give the rail a working exposed axle and suspension detail. Check close, medium and distant silhouettes under the same lighting and draw budget.
+5. **Sound and fleet.** Tune engine load, drivetrain whine, splash entry and exit by ear at matched perceived volume. Prototype one lightweight rear-drive buggy only if its acceleration, turn-in, recovery and jump behavior add a distinct choice.
+6. **Device and networking pass.** Validate Linux Vulkan and Windows alongside Metal, with controller and keyboard. Exercise packet delay, seat changes, departures and save migration. Test physical Steam hardware only when requested. Keep updates local until explicitly authorized.
+
+## December 29, 2026 · Heron Wash
+
+Apple M4, Metal Forward+, Godot 4.7 .NET, High, output 1920 × 1080, 85% 3D scale. Uncapped editor builds with dummy audio. Run order was checkpoint, wash, wash, checkpoint in a clean worktree. The old checkout needed its screenshot folder created before the wind probe. The two changes of direction give a rough estimate of variation. More samples are needed before claiming a speedup.
+
+| Scenario | Checkpoint 1 | Wash 1 | Wash 2 | Checkpoint 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Garage FPS | 62.2 | 60.5 | 60.3 | 58.8 |
+| Solo FPS | 58.9 | 56.9 | 57.4 | 56.1 |
+| Split FPS | 37.9 | 36.8 | 37.3 | 35.3 |
+| Split 1% low FPS | 24.7 | 22.8 | 31.5 | 17.8 |
+| Drift FPS | 65.5 | 63.5 | 63.4 | 62.9 |
+| Drift 1% low FPS | 40.6 | 38.4 | 33.5 | 37.7 |
+| 36 s drift FPS | 65.2 | 63.3 | 62.1 | 62.2 |
+| Full lock CPU p95 ms | 1.355 | 1.645 | 1.619 | 1.524 |
+| Basin CPU p95 ms | 0.570 | 0.575 | 0.607 | 0.587 |
+| Short room CPU p95 ms | 1.480 | 1.923 | 1.568 | 1.689 |
+| Sustained room CPU p95 ms | 1.691 | 1.699 | 1.821 | 1.653 |
+
+The standard performance routes are the same dry routes on all four runs. The first candidate missed the short-room relative p95 limit. The repeat passed the comparison. Both stayed under 8.33 ms at p95, but short spikes above a tick still occur. Investigate full-lock work and the split-view draw peak of 2,308 compared to 691 solo. The new route has no equivalent in the original build. Its 519-frame rail run measured 15.91 ms median and 19.62 ms p95 for advance, presentation and forced draw submission, excluding still captures and the wait for the next frame. Those measurements are not presented FPS.
+
+- All 59 headless suites passed. The 54 scripted entries cover six vehicles, three seeds and three throttle settings. A rail entering at 33 m/s with full throttle, rear brake and steering peaked at 35° of wet slip without crashing. A separate build of both park surveys reproduced the tracked files byte for byte.
+- The real renderer was inspected at the drop, each ford, the bar, the exit and split view. The filtered wind field replaced the first version's visibly repeating waves. The audio tests cover signal controls and lifetime. Speaker quality, Valve hardware and a remote internet route are untested.
+- Paired replay reproduced encoded terrain exactly. With a local WebSocket relay, 13 Python tests and the 28-check ten-rider ride passed. After a native shutdown crash, sockets are now disposed explicitly and the room harness drains queued frees. Three consecutive ten-rider runs passed with clean exits. The cause of the original native crash is unconfirmed.
+- The 17-check wet camp run saw a 487 mm cut on the host and 382 mm on the guest under throttle. Two seconds after moving clear those values settled to 361 and 362 mm. The restored guest received a 339 mm cut, drove through it and rejoined after interruption. Another save taken directly under load restored within 5 mm. **Next multiplayer priority** is the active cutting gap. Measure stroke age and correction latency before changing send rate. Distinguish a moving contact from a settled patch and verify continued mass conservation.

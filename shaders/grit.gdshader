@@ -16,7 +16,8 @@ void vertex(){
 	vec3 v=INSTANCE_CUSTOM.xyz;
 	float age=INSTANCE_CUSTOM.w;
 	float mass=COLOR.r*5.263;
-	float wet=COLOR.g;
+	bool water=COLOR.b>=1.;
+	float wet=water ? .15 : COLOR.g;
 	vec3 u=sample_grain(i+COLOR.b*37.93);
 	float grit=fract(dot(u,vec3(1.79,2.41,3.63)));
 	float chip=step(i,.5);
@@ -37,6 +38,7 @@ void vertex(){
 	scatter+=fracture*(dr*vec3(.075,.092,.075)-v*(.045*age));
 	vec3 center=MODELVIEW_MATRIX[3].xyz+(mat3(VIEW_MATRIX)*scatter)*drag;
 	float size=mix(.00142+.0037*grit*grit,.0067+.0031*grit,chip);
+	if(water)size*=1.68;
 	size*=1.+fracture*(1.16+.84*grit);
 	size*=sqrt(mass)*mix(1.,1.14,wet)*COLOR.a*smoothstep(.59,2.64,-center.z);
 	// Align the camera-facing grain to its projected motion and keep the
@@ -57,6 +59,10 @@ void vertex(){
 	float glint=.5+.5*sin(dot(dr,vec3(6.95,8.45,4.86))+age*(28.+grit*15.));
 	COLOR.rgb=mix(vec3(.164,.073,.032),vec3(.645,.395,.19),.12+.67*grit+.21*glint);
 	COLOR.rgb*=mix(1.,.51,wet)*(1.-.30*chip-.23*fracture);
+	if(water){
+		COLOR.rgb=mix(vec3(.25,.55,.52),vec3(1.4,1.52,1.57),.42*grit+.58*glint);
+		COLOR.a*=.72;
+	}
 }
 
 void fragment(){

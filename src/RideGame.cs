@@ -116,6 +116,7 @@ public partial class RideGame : Node
     public int return_layout = 0;
     public double rescue_best = 0.0;
     public int rescue_count = 0;
+    private WashSurface _wash;
     public DesertSky desert = new DesertSky();
     public RideControls controls = new RideControls();
     public Node2D ui;
@@ -281,6 +282,8 @@ public partial class RideGame : Node
             outposts.sync(sand);
             life = new LivingDesert();
             desert.AddChild(life);
+            _wash = new WashSurface();
+            desert.AddChild(_wash);
         }
         desert.AddChild(tow);
         desert.AddChild(rescue);
