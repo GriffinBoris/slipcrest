@@ -28,6 +28,7 @@ tools/benchmark --present --output build/display.json
 tools/benchmark --cycle --horizontal --output build/cycle.json
 tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 --disable-render-loop -s tests/split_profile.gd
 tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 --disable-render-loop -s tests/sky_views.gd
+tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 --disable-render-loop -s tests/terrain_visibility.gd
 ```
 
 The default graphics run uses the existing balanced scale. The optional `--preset native` and `--preset performance` exercise actual menu choices. Use `--horizontal` for top and bottom views or `--cycle` to measure a moving sky. Comparisons require matching options.
@@ -35,6 +36,8 @@ The default graphics run uses the existing balanced scale. The optional `--prese
 By default the renderer draws every frame offscreen to measure available throughput. With `--present` the same script swaps each measured frame onto the current display. An operating system or display can cap this rate even with VSync disabled. The JSON records the reported refresh rate and VSync mode for these runs. Compare them on the same display. Both paths report median duration and the percentage of frames that took longer than 20 ms. This distinguishes persistent misses of a 60 Hz target from isolated hitches while allowing some scheduling jitter. Neither path measures input-to-photon latency.
 
 The split profile freezes both riders after 144 ticks. It measures the original shot, isolates rendering passes, then restores the shot. Compare draw calls, primitive counts and frame times. GPU time can be unavailable on Metal. The frame measurements include the wait between forced draws. Add `-- --quick` for only the full shot or `-- --wash --horizontal` for stacked views in the ford. Set `SLIPCREST_CAPTURE` to an existing directory plus a PNG filename. The sky check returns to daylight after visiting each preset. Set `SLIPCREST_SKIES` to an existing directory to keep the six frames.
+
+The terrain visibility check uses the production terrain shader and compiles a second copy with its view rejection disabled. Each of six camera poses runs in solo, vertical split and horizontal split. It freezes moving props and shadows and excludes temporal indirect lighting. Hiding the terrain must change each layout's chase image. A mismatch over one 8-bit level anywhere, or a mean difference over 0.0001, fails. Set `QA_SURFACE` to an existing absolute directory to save failing pairs. Repeat with `--rendering-driver vulkan` before `-s` on machines that support both renderers.
 
 The CPU probes time full-lock drifting, a rutted bowl and one client receiving nine simultaneous drifters at 30 Hz. The last probe queues 100 ms of traffic before releasing 27 poses. Its 250 local ticks exclude generating the other vehicles’ motion. Add `--long-room` to repeat with 720 ticks and 1,620 packets, then check that all unsettled sand comes to rest. CI uses a generous regression ceiling for shared hosts. A 120 Hz simulation has 8.33 ms per tick on the target device.
 

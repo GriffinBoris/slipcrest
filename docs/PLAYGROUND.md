@@ -184,3 +184,21 @@ The level-bed experiment initially recorded 22 crashes in 108 neutral-rider brak
 | Trophy Truck | 12.6 m | 21.5 m | 18.5 m | 17.1 m |
 
 The distinction between 38 and 57 cm is small for most vehicles. The contact-only drag ceiling still hides the effect of partially submerged wheels above the bottom. Check the next model against these distances, side-slip recovery and high-speed entries.
+
+## December 29, 2026 · Terrain visibility after the release candidate
+
+In the fixed native solo shot the complete surface took 49.0 ms per frame. Replacing the terrain fragment shader with a flat color brought that to 16.3 ms. Removing visible rigs saved less than a millisecond in the same shot. This directed the next work toward the ground.
+
+Each camera projects its field of view onto the horizontal plane. A vertex beyond the projection and a full triangle of margin can skip surface evaluation regardless of dune height. The independent shadow mesh stays intact. Near-vertical cameras keep the full grid. Direct lights still see scanned grains, exposed rock and wind ripples. Indirect lighting now samples the terrain and displaced rut walls so the renderer can skip microscopic grain work in its normal prepass. This changes the shading of fine detail. The camera optimization alone matched all 18 frozen reference views exactly in the first controlled comparison on both Metal and Vulkan on the M4. Adding the missing-ground control produced 17 exact Metal pairs and a maximum difference of one 8-bit level. All 18 Vulkan pairs still matched exactly.
+
+| M4, 1920 × 1080 | Mean FPS before → after | p95 ms before → after |
+| --- | ---: | ---: |
+| 85% solo | 66.1 → 71.5 | 16.85 → 15.48 |
+| 85% side by side | 45.5 → 50.2 | 24.37 → 21.93 |
+| 85% solo, 36-second drift | 73.3 → 77.2 | 16.76 → 15.92 |
+| 85% side by side, frames presented at 120 Hz | 46.8 → 49.1 | 23.26 → 22.38 |
+| Performance side by side | 58.9 → 65.1 | 18.61 → 17.00 |
+
+The Performance run still missed the 16.67 ms budget at p95 and its 1% low was 37.7 FPS. The fixed native solo shot was about 38 ms after the lighting change. Check other hardware before generalizing. A Mac Vulkan run uses a translation layer and cannot establish SteamOS performance. [Testing instructions](TESTING.md) include the display and clipping checks.
+
+The first Vulkan solo run recorded two long frames and a 3.3 FPS 1% low. Repeating the route gave 71.2 FPS and a 59.5 FPS 1% low. One split spike persisted, with a 29.6 FPS 1% low. Keep cold and warm timings separate. The explicit four-channel contact lookup eliminated dynamic vector extraction diagnostics on the Mac Vulkan path.

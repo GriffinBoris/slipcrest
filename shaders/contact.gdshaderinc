@@ -52,6 +52,13 @@ vec3 race_lines(vec2 p,float lane){
 	float line=1.-smoothstep(2.,8.5,abs(path+.96));
 	return vec3(min(.95,line*(.61+.14*sweep)+groove*.28),(.016*edge-.047*groove)*(.84+.24*sweep),groove);
 }
+// The packed channels match the four height grids in ContactBed. Keep
+// component selection explicit for Vulkan backends without dynamic extract.
+float surface_sample(vec2 uv,float lod,float layer){
+	vec4 h=textureLod(contact_bed,uv,lod);
+	float value=layer==GRAVEL?h.r:(layer==CLAY?h.g:(layer==CRUST?h.b:h.a));
+	return (value*255.-128.)*.000375;
+}
 float contact_lift(vec2 p,float d,float pad,float mx,float salt,float span){
 	if(pad+mx+salt<=0. && d>=5.4)return 0.;
 	float layer=GRAVEL;
@@ -84,8 +91,8 @@ float contact_lift(vec2 p,float d,float pad,float mx,float salt,float span){
 	// Full contact data under both axles. As triangles widen, filter by
 	// distance continuously, including vertices shared between LOD rings.
 	float lod=max(0.,log2(max(1.,(span-2.8)*1.3)));
-	float a=(textureLod(contact_bed,uv.a,lod)[int(layer)]*255.-128.)*.000375;
-	float b=(textureLod(contact_bed,uv.b,lod)[int(uv.second)]*255.-128.)*.000375;
+	float a=surface_sample(uv.a,lod,layer);
+	float b=surface_sample(uv.b,lod,uv.second);
 	float w=uv.blend;
 	w=smoothstep(.075,.925,w+(b-a)*13.*w*(1.-w));
 	float mass=layer==CRUST?.009:.027+.015*ore+.018*shoulder;
