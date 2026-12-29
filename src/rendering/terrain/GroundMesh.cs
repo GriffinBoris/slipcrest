@@ -47,10 +47,10 @@ public partial class GroundMesh : MeshInstance3D
         var idx = new List<int>();
         int previous = 0;
         // The depth pass samples the identical displacement shader with one
-        // quad per four visible quads. Leave off the six outer rings beyond
-        // 135/180 m where precomputed dune horizons already take over.
+        // quad per four visible quads. Two coarse outer rings project
+        // long cliff shadows onto moving riders at low sun angles.
         int stride = shadows ? 2 : 1;
-        for (int level = -2; level < (shadows ? 7 : 13); level++)
+        for (int level = -2; level < (shadows ? 9 : 13); level++)
         {
             int width = GRID;
             if (level <= -1 || level == 2)
@@ -199,7 +199,7 @@ public partial class GroundMesh : MeshInstance3D
         caster.Layers = (uint)layer;
         caster.Mesh = shade_rings;
         caster.MaterialOverride = material;
-        caster.CustomAabb = new Aabb(new Vector3(-185.0f, -160.0f, -185.0f), new Vector3(370.0f, 580.0f, 370.0f));
+        caster.CustomAabb = new Aabb(new Vector3(-732, -160, -732), new Vector3(1464, 580, 1464));
         caster.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         AddChild(caster);
     }

@@ -72,7 +72,9 @@ public partial class TerrainField : RefCounted
             for (int i = 0; i < Size; i++)
             {
                 var coord = new Vector2(i < 128 ? i : i - Size, j < 128 ? j : j - Size) * 64;
-                double weight = 1;
+                // Preserve the grade on surveyed traverses. Wind still
+                // changes dunes beyond the foothills and sand at tyre scale.
+                double weight = Smooth(1670, 2160, Max(Abs(coord.X), Abs(coord.Y - 512)));
                 for (int a = 0; a < shelters.Length; a++)
                 {
                     double near = a == 0 ? 332 : a == 4 ? 190 : 106;
@@ -131,9 +133,14 @@ public partial class TerrainField : RefCounted
     private static double Wrap(double x) => x - 16384 * Floor((x + 8192) / 16384);
     private static double Edge(double x, double z) =>
         Smooth(755, 1022, Max(Max(x - 12288, Abs(z)), 755 + (12288 - x - 866) * (267.0 / 156)));
-    public double Playa(double x, double z) => 1 - Smooth(33, 109, Max(Abs(x - 11469), Abs(z) - 620));
+    public double Playa(double x, double z)
+    {
+        if (x > 11360) return 1 - Smooth(33, 109, Max(Abs(x - 11469), Abs(z) - 620));
+        return LakeCrust(x, z);
+    }
+
     public double Cover(double x, double z) =>
-        x > 11266 && x < 13310 && Abs(z) < 1022 ? Edge(x, z) * (1 - Playa(x, z)) : 1;
+        x > 11266 && x < 13310 && Abs(z) < 1022 ? Edge(x, z) * (1 - Playa(x, z)) : 1 - LakeCrust(x, z);
 
     public Color Flow(double x, double z)
     {
@@ -197,7 +204,7 @@ public partial class TerrainField : RefCounted
         double chop = Sin(6113 * v - 1032 * u + 1.87 * curl + fold);
         double height = (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness);
         if (_surveyed) height *= .45 + .47 * Smooth(-.42, .55, flow.B - .68 * flow.A);
-        if (Abs(x - 11469) < 109) height *= 1 - .86 * Playa(x, z);
+        height *= 1 - .86 * Playa(x, z);
         return new Vector2((float)(height + ReliefAt(x, z, flow)), (float)softness);
     }
 
@@ -210,7 +217,7 @@ public partial class TerrainField : RefCounted
         double lobe = Cos(112 * u + 61 * v + 1.8 * Sin(73 * v - 29 * u));
         double patch = .71 * stripe + .42 * lobe + .16 * Sin(317 * u + 115 * v + 2.4 * stripe);
         double result = (2 * Smooth(-.84, .84, patch) - 1) * Smooth(0, 116, edge);
-        return Abs(x - 11469) < 109 ? Mix(result, -1, Playa(x, z)) : result;
+        return Mix(result, -1, Playa(x, z));
     }
 
     public Vector2 Profile(double x, double z, double fresh)

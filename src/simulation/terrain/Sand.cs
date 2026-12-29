@@ -101,11 +101,13 @@ public partial class Sand : RefCounted
     }
     public static readonly Vector3 DOWNWIND = new Vector3(-.357f, 0.0f, .934f);
     public static readonly Vector3 CROSSWIND = new Vector3(.934f, 0.0f, .357f);
-    public ImageTexture horizon;
-    public ImageTexture surface;
-    public ImageTexture park_surface;
-    public ImageTexture park_light;
-    public ImageTexture twilight;
+    // Immutable survey textures are shared across rescue, room and solo
+    // worlds. Deformation pages and the seeded weather remain per-world.
+    private static ImageTexture horizon;
+    private static ImageTexture surface;
+    private static ImageTexture park_surface;
+    private static ImageTexture park_light;
+    private static ImageTexture twilight;
     public bool storm = false;
     public GDict tiles;
     // The signed volume and the amount of packed sand are independent. The
@@ -144,9 +146,9 @@ public partial class Sand : RefCounted
     public Vector4[] folds = Array.Empty<Vector4>();
     public ImageTexture weather;
     public Vector2 phase = Vector2.Zero;
-    public ImageTexture relief_map;
-    public ImageTexture flow_tex;
-    public ImageTexture drift_tex;
+    private static ImageTexture relief_map;
+    private static ImageTexture flow_tex;
+    private static ImageTexture drift_tex;
     // The wind visits one interleaved strip of a patch at a time, independent of
     // the viewport. The lag before erosion preserves crisp just-laid tread.
     public const double FRESH_TIME = 20.0;
@@ -186,6 +188,7 @@ public partial class Sand : RefCounted
     public Sand(int seed_value) : this(seed_value, customSurface: false) { }
 
     // Derived surfaces can opt into their own bed and material sampling.
+    private readonly bool _customSurface;
     protected Sand(int seed_value, bool customSurface)
     {
         archived = soil.Archived;
@@ -194,6 +197,7 @@ public partial class Sand : RefCounted
         substrate = soil.Substrate;
         dirty = soil.Dirty;
         soil.Limits(RESIDENT, MAX_TILES, MAX_COLD_BYTES);
+        _customSurface = customSurface;
         soil.BindSurface(customSurface ? null : field);
         soil.BindContact(grains, in_flight, slides, field);
         reseed(seed_value);
@@ -285,7 +289,8 @@ public partial class Sand : RefCounted
     {
         if (surface == null)
         {
-            surface = ImageTexture.CreateFromImage(field.HeightImage());
+            using var image = field.HeightImage();
+            surface = ImageTexture.CreateFromImage(image);
         }
         return surface;
     }
@@ -294,7 +299,8 @@ public partial class Sand : RefCounted
     {
         if (park_surface == null)
         {
-            park_surface = ImageTexture.CreateFromImage(field.ParkImage());
+            using var image = field.ParkImage();
+            park_surface = ImageTexture.CreateFromImage(image);
         }
         return park_surface;
     }
@@ -304,7 +310,8 @@ public partial class Sand : RefCounted
         if (twilight == null)
         {
             byte[] bytes = FileAccess.GetFileAsBytes("res://assets/sand/twilight.bin");
-            twilight = ImageTexture.CreateFromImage(Image.CreateFromData(2048, 2048, false, Image.Format.R8, bytes));
+            using var image = Image.CreateFromData(2048, 2048, false, Image.Format.R8, bytes);
+            twilight = ImageTexture.CreateFromImage(image);
         }
         return twilight;
     }
@@ -313,8 +320,9 @@ public partial class Sand : RefCounted
     {
         if (park_light == null)
         {
-            byte[] bytes = FileAccess.GetFileAsBytes("res://assets/sand/park_light.bin");
-            park_light = ImageTexture.CreateFromImage(Image.CreateFromData(Parks.SIZE, Parks.SIZE, false, Image.Format.Rgba8, bytes));
+            using var image = field.LightImage();
+            park_light = ImageTexture.CreateFromImage(image);
+            RenderingServer.GlobalShaderParameterSet("ridge_atlas", park_light);
         }
         return park_light;
     }
@@ -348,7 +356,7 @@ public partial class Sand : RefCounted
     {
         if (relief_map == null)
         {
-            Image image = field.ReliefImage();
+            using var image = field.ReliefImage();
             image.GenerateMipmaps();
             relief_map = ImageTexture.CreateFromImage(image);
         }
@@ -359,7 +367,7 @@ public partial class Sand : RefCounted
     {
         if (drift_tex == null)
         {
-            Image image = field.DriftImage();
+            using var image = field.DriftImage();
             image.GenerateMipmaps();
             drift_tex = ImageTexture.CreateFromImage(image);
         }
@@ -370,7 +378,8 @@ public partial class Sand : RefCounted
     {
         if (flow_tex == null)
         {
-            flow_tex = ImageTexture.CreateFromImage(field.FlowImage());
+            using var image = field.FlowImage();
+            flow_tex = ImageTexture.CreateFromImage(image);
         }
         return flow_tex;
     }
@@ -441,7 +450,7 @@ public partial class Sand : RefCounted
 
     public double _looseness(double x, double z, double softness)
     {
-        return field.Loose(x, z, softness);
+        return field.Loose(x, z, softness, !_customSurface);
     }
 
     public virtual Vector2 profile(double x, double z, double fresh)
@@ -532,7 +541,8 @@ public partial class Sand : RefCounted
         if (horizon == null)
         {
             byte[] bytes = FileAccess.GetFileAsBytes("res://assets/sand/horizon.bin");
-            horizon = ImageTexture.CreateFromImage(Image.CreateFromData(N, N, false, Image.Format.R8, bytes));
+            using var image = Image.CreateFromData(N, N, false, Image.Format.R8, bytes);
+            horizon = ImageTexture.CreateFromImage(image);
         }
         return horizon;
     }

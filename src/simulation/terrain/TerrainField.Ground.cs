@@ -12,7 +12,6 @@ public partial class TerrainField
     private static readonly Lazy<byte[]> Park = new(() => Read("park", Side * Side * 2));
     private static readonly Vector2 Garage = new(-214, -238), Mine = new(338, 370), Jumps = new(-484, 390);
     private byte[] _roads = [];
-    public Image ParkImage() => Image.CreateFromData(Side, Side, false, Image.Format.R16, Park.Value);
 
     public void Survey(Slipcrest.Delivery.DeliveryRoute? route)
     {
@@ -20,17 +19,9 @@ public partial class TerrainField
         _surveyed = route != null;
     }
 
-    public static double ParkFloor(double x, double z)
-    {
-        double u = x - 11264, v = z + 1024;
-        int i = (int)Floor(u) + (int)Floor(v) * Side;
-        var data = Park.Value;
-        double Sample(int n) => data[2 * n] | data[2 * n + 1] << 8;
-        double Row(int n) => Mix(Sample(n), Sample(n + 1), u - Floor(u));
-        return Mix(Row(i), Row(i + Side), v - Floor(v)) / 128 - 128;
-    }
+    public static double ParkFloor(double x, double z) => SurveyHeight(Park.Value, x - 11264, z + 1024) - 128;
 
-    internal double Track(double x, double z) => _surveyed ? TrackMap(_roads, x, z) : 0;
+    internal double Track(double x, double z) => Max(1 - Trail(x, z) / 8, _surveyed ? TrackMap(_roads, x, z) : 0);
 
     internal static double TrackMap(byte[] map, double x, double z)
     {
@@ -99,7 +90,7 @@ public partial class TerrainField
             double edge = Edge(x, z);
             if (edge < 1) return edge <= 0 ? ParkFloor(x, z) : Mix(ParkFloor(x, z), Dunes(x, z), edge);
         }
-        double h = Dunes(x, z);
+        double h = Dunes(x, z) + ReliefChange(x, z);
         if (_surveyed && Abs(x - 149) < 94 && Abs(z + 123) < 174) return Basin(new((float)x, (float)z), h);
         if (Abs(x) < 12 && z is > 30 and < 65)
             return h + .55 * Smooth(30, 42, z) * (1 - Smooth(53, 65, z)) * (1 - Smooth(4, 12, Abs(x)));
@@ -111,27 +102,39 @@ public partial class TerrainField
     public Vector2 Surface(double x, double z)
     {
         var natural = Sheet(x, z);
-        double pad = Ground(x, z), road = pad, press = 0, mx = 0, d = 8;
+        var strata = Sundial(x, z);
+        double pad = Ground(x, z), road = Max(pad, .95 * strata.X), press = 0, mx = 0;
+        double d = Min(8, 12 * (1 - strata.Y));
         if (_surveyed)
         {
-            d = 8 * (1 - Track(x, z));
+            d = Min(d, 8 * (1 - TrackMap(_roads, x, z)));
             if (Abs(x - 149) < 58 && Abs(z + 123) < 138)
             {
                 mx = Prepared(new((float)x, (float)z));
                 road = Max(road, .52 * mx);
             }
+        }
+        if (d < 5.4)
+        {
             road = Max(road, .82 * (1 - Smooth(2.8, 5.4, d)));
             press = (1 - Smooth(.08, .49, Abs(d - 1.12))) * .035;
         }
         double top = natural.X * (1 - .94 * road) - press;
-        if (pad > 0 || d < 5.4 || mx > 0 || Abs(x - 11469) < 109)
-            top += Lift(x, z, d, pad, mx, Playa(x, z));
+        double salt = Playa(x, z);
+        if (pad > 0 || d < 5.4 || mx > 0 || salt > 0)
+            top += Lift(x, z, d, pad, mx, salt);
         return new((float)top, (float)Mix(natural.Y, .08, road));
     }
 
-    public double Loose(double x, double z, double softness)
+    public double Loose(double x, double z, double softness) => Loose(x, z, softness, true);
+
+    internal double Loose(double x, double z, double softness, bool natural)
     {
         double zone = Drift(x, z);
-        return Mix(Mix(softness, zone > 0 ? .995 : .08, .69 * Abs(zone)), .08, Ground(x, z));
+        // A supplied surface owns its own grade. Only a wheel using the
+        // natural survey can cross a gravel seam in Launch Valley.
+        var strata = natural ? Sundial(x, z) : default;
+        double firm = Max(Ground(x, z), Max(strata.X, .79 * (1 - Smooth(2.8, 5.4, 12 * (1 - strata.Y)))));
+        return Mix(Mix(softness, zone > 0 ? .995 : .08, .69 * Abs(zone)), .08, firm);
     }
 }

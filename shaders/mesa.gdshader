@@ -3,10 +3,12 @@ render_mode cull_disabled;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
+#include "res://shaders/ridge_light.gdshaderinc"
 varying vec3 world;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
+	rim_visibility=ridge_visibility(world,world.y-MODEL_MATRIX[3].y);
 }
 
 void fragment() {

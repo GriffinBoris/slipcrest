@@ -1,5 +1,9 @@
 # Slipcrest playground
 
+## Ride Sundial Canyon on the development branch
+
+Start in **Free ride → Launch Valley**. Bear right from the starting line toward the numbered board and go through the sandstone arch. Follow the orange posts. At the first fork climb The Staircase for the high rim, or take the channel through Sundial Canyon. The 13 gravel trails cover 13.615 km in total. Continue straight past the last valley sprint marker for a long sandy jump through the walls. Its outer shoulders have steeper takeoffs. These changes are local to the development branch. Use identical builds for all riders.
+
 ## Ride Heron Wash
 
 In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. In 0.32.1 the flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.
@@ -56,6 +60,9 @@ From a clean game checkout with Godot 4.7 .NET, .NET 10 and Python 3, run the co
 
 ```bash
 SLIPCREST_TEST_JOBS=4 tools/check
+tools/godot --headless -s tests/sundial.gd -- --stress
+tools/godot --headless -s tests/sundial.gd -- --stress --reverse
+tools/godot --audio-driver Dummy --disable-render-loop -s tests/bed_match.gd
 tools/godot --headless -s tests/wash.gd -- --stress
 tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 \
   --disable-render-loop -s tests/wash_view.gd
@@ -210,3 +217,11 @@ A tire at full droop now starts slowing on entry while it still clears the bed. 
 Run `tools/godot --headless -s tests/ford_dynamics.gd -- --stress`. On M4 the 756 drives plus the immersion and airborne checks passed. The first version without the cleared channel pitched the bike over on six high-speed stops. The current version completed all stops, with a peak pitch of 10.26° and worst exit yaw rate of 0.111 rad/s. At 0.19 m water depth and 17 m/s entry, a coasting stock UTV retained 9.20 m/s after two seconds versus 7.94 in 0.32.1. Braking to 3 m/s took 19.68 m versus 16.78. Dry times and distances were unchanged. These are simulation comparisons, not instrumented measurements on real tires.
 
 All 54 wash crossings and 108 fork runs passed. The rail reached a 20.7° slide. A compatible loopback relay passed 31 ten-rider, 18 checkpoint and 26 race checks. The updated SurfaceBench now includes displaced volume and three-axis drag. At 40 contacts the packed loop took 787 ns per batch and Arch 772 ns, with zero measured allocations. This is a different workload from the original table.
+
+## December 29, 2026 · First canyon survey
+
+The new survey covers a 4 × 4 km tile around Launch Valley. A finite layer of loose material covers graded gravel, exposed sandstone and the salt pan. A fixed-wheel excavation removed 18.42 mm over exposed rock, 30.68 mm over salt and 120.69 mm over graded gravel before exhausting the available supply. Both the full wheel and the compressed multiplayer bank reached the same depths. These depths are gameplay material parameters. The GPU and CPU bed heights agreed within 1.71 mm over 90,112 samples.
+
+The M4 1080p Metal run at 85% scale went from 71.5 to 66.9 mean FPS solo and 50.2 to 46.6 side by side. The new solo and split p95 values were 17.3 and 24.0 ms. Sustained ten-rider physics took 1.64 ms p95. This graphics cost remains a priority. The first long drift failed its 96 MiB managed heap growth limit. Reusing complete, zero-filled staging images for near tracks and the distant reduction cut 36-second allocations from 206 to 133 MiB. Heap growth reached 85 MiB in the repeat. A second-chance cache for batched tire edits then cut page loads from 385 to 325 on a separate 42-second headless run. The final pose and edit count matched at 8,314,172 edits. A separate cold-image wind reader saved only eight more loads and was left out.
+
+The full [traversal checks](TESTING.md#traverse-sundial-canyon) covered about 162.7 km of projected progress in 156 drives. Every vehicle reached both ends of every trail without a scenery impact or a crash. The largest deviations from the centerline were 2.48 m outbound and 4.22 m on return. These tests use a look-ahead driver that brakes before tight corners. They do not establish how easily a player can spot the correct turn.

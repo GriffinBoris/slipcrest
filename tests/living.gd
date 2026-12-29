@@ -134,6 +134,13 @@ func animation(sand, wild):
 	expect(not sand.tiles and not sand.edits,"no new track data")
 	expect(view.nearby(original.oryx[0].origin)=="","no badge at drop")
 	expect(view.nearby(view.chart.active[KEY].landmarks[0][1].origin)!="","discovery label")
+	var outcrop := preload("res://src/world/DesertSite.cs").new()
+	for seed_value in [-2147483648,-2,-1,0,1,2]:
+		outcrop.seed_id=seed_value
+		var key := "balloon%d"%((seed_value & 0xffffffff)%3)
+		var count:int=view.moving.get(key,[]).size()
+		view.balloon(outcrop,sand)
+		expect(view.moving.get(key,[]).size()==count+1,"valid balloon batch for %d"%seed_value)
 	sand.storm = true
 	view.step(sand,wild,eyes,[m])
 	expect(not (view.moving.has("balloon0") or view.moving.has("balloon1") or view.moving.has("balloon2")),"grounded in storms")

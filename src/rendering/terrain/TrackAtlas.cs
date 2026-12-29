@@ -28,6 +28,11 @@ public partial class TrackAtlas : RefCounted
         internal readonly Dictionary<Vector2I, Page> Pages = [];
         internal readonly SortedSet<int> Free = new(Enumerable.Range(0, side * side));
         internal readonly Image.Format[] Formats = channels;
+        // UpdateLayer consumes a complete image. Keep one set of staging
+        // channels per pool, including the extra border texels, instead of
+        // allocating three Godot objects for every dirty page every frame.
+        internal readonly Image[] Staging = Array.ConvertAll(channels,
+            format => Image.CreateEmpty(tile, tile, false, format));
         internal readonly Texture2DArray[] Textures = new Texture2DArray[channels.Length];
         internal int Uploads;
 
@@ -130,6 +135,7 @@ public partial class TrackAtlas : RefCounted
     private readonly float[] _indices = new float[Far * (Near + Far)];
     private readonly byte[] _bytes = new byte[Far * (Near + Far) * 4];
     private readonly Dictionary<Vector2I, Image> _reduced = [];
+    private readonly List<Image> _scratch = [];
     private readonly Image _table = Image.CreateEmpty(Far, Near + Far, false, Image.Format.Rf);
     public ImageTexture Addresses { get; private set; } = null!;
     public Texture2DArray Cuts => _near.Pool.Textures[0];
@@ -169,7 +175,8 @@ public partial class TrackAtlas : RefCounted
     }
 
     private static Image[]? Assemble(SandSimulation model, Vector2I key,
-        bool far, Image.Format[] formats, Dictionary<Vector2I, Image> reduced)
+        bool far, Dictionary<Vector2I, Image> reduced,
+        Image[]? staging = null, List<Image>? scratch = null)
     {
         int step = far ? 2 : 1, side = far ? Small : Tile;
         Image[]? images = null;
@@ -179,7 +186,18 @@ public partial class TrackAtlas : RefCounted
                 var offset = new Vector2I(i, j);
                 var cell = key * step + offset;
                 if (!model.HasPatch(cell)) continue;
-                images ??= Array.ConvertAll(formats, f => Image.CreateEmpty(side * step + 1, side * step + 1, false, f));
+                if (images == null)
+                {
+                    if (staging == null)
+                        images = [Image.CreateEmpty(side * step + 1, side * step + 1, false, Image.Format.Rf)];
+                    else
+                    {
+                        images = staging;
+                        // A missing neighbor is exactly zero in every
+                        // channel. Transparent white is a 1 m mound in RF.
+                        foreach (var image in images) image.Fill(default);
+                    }
+                }
                 var rect = new Rect2I(0, 0, i == step ? 1 : side, j == step ? 1 : side);
                 if (far && reduced.TryGetValue(cell, out var cached))
                 {
@@ -189,7 +207,21 @@ public partial class TrackAtlas : RefCounted
                 var patch = model.Inspect(cell)!;
                 if (far)
                 {
-                    var height = (Image)patch.Height.Duplicate();
+                    // Far patches are reused within a frame when a seam
+                    // borrows a row. A dense teleport may need more than
+                    // the hot set, release those extra wrappers after use.
+                    int index = reduced.Count;
+                    Image height;
+                    if (scratch != null && index < scratch.Count)
+                    {
+                        height = scratch[index];
+                        height.CopyFrom(patch.Height);
+                    }
+                    else
+                    {
+                        height = (Image)patch.Height.Duplicate();
+                        scratch?.Add(height);
+                    }
                     height.Resize(Small * 2, Small * 2, Image.Interpolation.Bilinear);
                     height.Resize(Small, Small, Image.Interpolation.Bilinear);
                     reduced.Add(cell, height);
@@ -211,7 +243,7 @@ public partial class TrackAtlas : RefCounted
     {
         var cache = new Dictionary<Vector2I, Image>();
         foreach (var pair in reduced) cache.Add(pair.Key.AsVector2I(), pair.Value.As<Image>());
-        var result = Assemble(model, key, true, [Image.Format.Rf], cache);
+        var result = Assemble(model, key, true, cache);
         foreach (var pair in cache) reduced[pair.Key] = pair.Value;
         return result?[0];
     }
@@ -234,19 +266,16 @@ public partial class TrackAtlas : RefCounted
             }
             if (!pool.Pages.TryGetValue(key, out var page) || page.Uploaded != revision)
             {
-                var images = Assemble(model, key, far, pool.Formats, _reduced);
+                var images = Assemble(model, key, far, _reduced, pool.Staging, _scratch);
                 if (images == null)
                 {
                     view.Remove(key);
                     continue;
                 }
                 page = pool.Claim(key);
-                for (int i = 0; i < images.Length; ++i)
-                {
-                    using var image = images[i];
-                    if (page != null) pool.Textures[i].UpdateLayer(image, page.Slot);
-                }
                 if (page == null) return false;
+                for (int i = 0; i < images.Length; ++i)
+                    pool.Textures[i].UpdateLayer(images[i], page.Slot);
                 page.Uploaded = revision;
                 pool.Uploads++;
             }
@@ -277,7 +306,11 @@ public partial class TrackAtlas : RefCounted
             }
         }
         bool fits = Upload(_near, model, version) && Upload(_far, model, version);
-        foreach (var image in _reduced.Values) image.Dispose();
+        if (_scratch.Count > 64)
+        {
+            for (int i = 64; i < _scratch.Count; i++) _scratch[i].Dispose();
+            _scratch.RemoveRange(64, _scratch.Count - 64);
+        }
         _reduced.Clear();
         if (!fits)
         {

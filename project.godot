@@ -39,6 +39,14 @@ dust_front={
 "value": Vector4(0, 0, 0, 0)
 }
 
+ridge_atlas={
+"type": "sampler2D",
+"value": ""
+}
+ridge_sun={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 cloud_cells={
 "type": "sampler2D",
 "value": ""

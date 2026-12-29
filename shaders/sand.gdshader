@@ -38,6 +38,7 @@ varying float groove;
 varying float soft_layer;
 varying float shadow;
 varying vec2 face;
+varying float trail;
 varying float strength;
 varying float horizon_blend;
 varying float bend_light;
@@ -160,6 +161,10 @@ void vertex(){
 	// Never trim the independent light-space caster to the rider's view.
 	if(!caster && outside_view(p-CAMERA_POSITION_WORLD.xz,4.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX)){
 		VERTEX=vec3(p.x,0.,p.y);
+	}else if(caster && step_size>3.){
+		// The two outlying shadow rings need only the immutable survey.
+		// Leave the inner seam at the same elevation as the regular caster.
+		VERTEX=vec3(p.x,base(p)-.137,p.y);
 	}else{
 		groove=offset(p);
 		// Match Sand.tire_height on churned sand, including across atlas tiles.
@@ -171,7 +176,8 @@ void vertex(){
 			groove=mix(groove,avg,blend_patch);
 		}
 		float h=base(p)+groove;
-		vec3 layer=geology(p);
+		vec4 layer=geology(p);
+		trail=layer.w;
 		face=layer.yz;
 		shadow=climate==5?solar_horizon(p,h-groove):layer.x;
 		cloud=shade_at(vec3(p.x,h,p.y));
@@ -192,8 +198,8 @@ void vertex(){
 		vec2 basin=vec2(17.,0.);
 		float hollow=base(p+basin.xy)+base(p-basin.xy)+base(p+basin.yx)+base(p-basin.yx)-4.*(h-groove);
 		bend_light=clamp(-hollow/14.,-1.,1.);
-		float d=span<132.?lane_distance(p):8.;
-		vec2 grade=span<132.?road_grade(p,d):vec2(1.,0.);
+		float d=span<132.?trail_distance(p,trail):8.;
+		vec2 grade=span<132.?trail_grade(p,d,in_canyon(p)?face.x:0.):vec2(1.,0.);
 		if(span<107.){
 			vec2 deposit=sheet(p);
 			float zone=mix(drift_zone(p),-1.,playa(p));
@@ -344,7 +350,12 @@ void fragment(){
 	// walls. Keep sub-centimetre grain normals for sun and headlights so
 	// the normal prepass need not run the scan and saltation samplers.
 	vec3 bed_normal=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
-	Bed ground=bed_at(p,lane_distance(p),wp.y-groove,debris);
+	// The high resolution rings resolve the trail field. At distance the
+	// projected texel footprint grows, so fetch the survey at the pixel
+	// instead of losing thin, winding trails between the vertices.
+	float trace=trail;
+	if(dist>31.)trace=mix(trace,sundial(p).y,smoothstep(31.,90.,dist));
+	Bed ground=bed_at(p,trail_distance(p,trace),wp.y-groove,debris);
 	// The loose cap goes first. Live banks and cuts must still expose the
 	// movable, moist substrate, including ruts received over the network.
 	float cap=ground.cover*(1.-smoothstep(.002,.052,abs(cut)))*(1.-.61*contact);

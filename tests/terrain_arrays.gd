@@ -211,6 +211,15 @@ func run():
 					failures += 1
 					printerr("FAIL shadow detached from hub")
 	var s = g.sand
+	var second_world=preload("res://src/simulation/terrain/Sand.cs").new()
+	for key in ["park_height","park_light"]:
+		var survey:Texture2D = second_world.park_texture() if key=="park_height" else second_world.light_texture()
+		checks+=1
+		if (survey.get_size()!=Vector2(2048,4096)
+				or survey!=g.fields[0].material.get_shader_parameter(key)
+				or survey!=g.fields[1].material.get_shader_parameter(key)):
+			failures+=1
+			printerr("FAIL unshared or incomplete survey ",key)
 	s.add(Vector2i.ZERO, -.017, .67, false)
 	s.add(Vector2i(0, 26), -.185, .73, false)
 	s.add(Vector2i(0, 26), .083, 0., false)

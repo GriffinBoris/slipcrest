@@ -3,6 +3,8 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using Slipcrest.World;
+using Slipcrest.Gameplay;
+using Slipcrest.Simulation.Terrain;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -55,6 +57,7 @@ public partial class DesertMap : RefCounted
     public int world_seed = -1;
     public int revision = 0;
     public WorldContacts obstacles = new WorldContacts();
+    internal readonly Trailside Trails = new();
     public FastNoiseLite regional = new FastNoiseLite();
 
     public DesertMap()
@@ -67,6 +70,7 @@ public partial class DesertMap : RefCounted
         active.Clear();
         obstacles.Clear();
         centers.Clear();
+        Trails.Reset();
         anchors = Machine.SITES + new GArray { wild } + Parks.SITES;
         if (!terrain.field.Flooded) anchors.RemoveAt(Machine.SITES.Count + 1 + Parks.WASH);
         world_seed = terrain.world_seed;
@@ -119,7 +123,7 @@ public partial class DesertMap : RefCounted
             }
         }
         // Keep the marked drag strip, tow approach and start of the sprint clear.
-        if (Math.Abs(p.X) < 54.0 && Math.Abs(p.Y - 190.0) < 330.0)
+        if (Math.Abs(p.X) < 54.0 && p.Y is > -140 and < 954)
         {
             return true;
         }
@@ -146,6 +150,16 @@ public partial class DesertMap : RefCounted
             site.style = new GArray { ARCH, STEPPE, NEEDLES, GROVE, NEEDLES, CAMP, ARCH, SCREE, NEEDLES, STEPPE, ARCH, GROVE, SCREE, GROVE }[index].AsInt32();
             if (index == Machine.SITES.Count + 1 + Parks.WASH) site.center = start + new Vector2(-66, 73);
             site.yaw = side * .48;
+            if (index == 0)
+            {
+                // Move the window along the grade for each seed. The
+                // pillars always straddle the approach from Launch Valley.
+                var gate = SundialTrail.All[0];
+                float station = 53 + .55f * (site.center.Y - 84);
+                site.center = gate.At(station);
+                var forward = gate.Forward(station);
+                site.yaw = Mathf.Atan2(forward.X, forward.Y);
+            }
             site.wildlife = new GArray { 0, 1, 3, 5, 6, 9, 11 }.Contains(index) ? 2 : 1;
             site.balloon = new GArray { 0, 3, 5, 6, 9 }.Contains(index);
             site.whirlwind = new GArray { 0, 1, 2, 4, 7, 8, 10, 12 }.Contains(index);
@@ -242,6 +256,15 @@ public partial class DesertMap : RefCounted
         {
             return;
         }
+        if (kind is "arch" or "spire")
+        {
+            // Outcrops extend past the 12 m raster clearance. Use the
+            // full station geometry when placing these few large sites.
+            bool gate = site.key == new Vector2I(0, -1000000) && kind == "arch";
+            float reach = 6f + (kind == "arch" ? 27f : 7f) * (float)size;
+            if (!gate && !SundialTrail.Clear(p, reach)) return;
+        }
+        else if (TerrainField.Trail(p.X, p.Y) < 7) return;
         if (terrain.haul != null)
         {
             if (terrain.haul.track(p.X, p.Y) > .16)
@@ -261,7 +284,7 @@ public partial class DesertMap : RefCounted
             for (int j = 0; j < 5; j++)
             {
                 Vector2 q = p + Vector2.FromAngle((float)(yaw + 2.4 * j)) * (float)Math.Sqrt(j) * 3.4f;
-                if (terrain.haul != null && terrain.haul.track(q.X, q.Y) > .16)
+                if (TerrainField.Trail(q.X, q.Y) < 7 || terrain.haul != null && terrain.haul.track(q.X, q.Y) > .16)
                 {
                     continue;
                 }
@@ -391,6 +414,7 @@ public partial class DesertMap : RefCounted
                 obstacles.Add(site.center, site.rocks);
             }
         }
+        if (eyes.Count > 0) Trails.Refresh(terrain, eyes, obstacles);
         revision += 1;
         return true;
     }

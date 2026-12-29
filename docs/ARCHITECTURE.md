@@ -16,6 +16,7 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Tune a vehicle | `simulation/vehicles/Machine.cs` | Typed interface for menus, input and saved vehicle state. Loadouts are applied in `VehicleDynamics.Setup.cs` |
 | Change the solver | `simulation/vehicles/VehicleDynamics.Tick.cs` | One fixed step, from controls through wheel forces to landing, integration and recovery. `RecoveryStrap.cs` solves towing |
 | Change the surface | `simulation/terrain/TerrainField.cs` | Seeded survey, wind relief, shelter, material profiles and source images |
+| Shape Sundial Canyon | `../tools/sundial.py`, `simulation/terrain/TerrainField.Sundial.cs`, `gameplay/SundialTrail.cs`, `world/Trailside.cs` | Bake relief and directional horizons, read trail stations, place signs and physical outcrops |
 | Move sand | `simulation/terrain/SandSimulation.Tick.cs` | Advance the wind, moving banks, airborne grains and slope queue in a fixed order |
 | Change deformation | `simulation/terrain/SandSimulation.cs` | The `.Imprint.cs` and `.Contact.cs` parts move volume across cells. `SoilGrid.cs` batches reads and writes |
 | Change online prediction | `simulation/multiplayer/` | `RiderWorld.cs` advances remote poses. `InputTimeline.Prediction.cs` handles replay, corrections and display offsets |

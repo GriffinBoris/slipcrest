@@ -98,6 +98,14 @@ public partial class SandSimulation : RefCounted
         if (_active.Add(cell)) _slopes.Enqueue(cell);
     }
 
+    // Limit the donor before dividing material among recipients. A
+    // post-write clamp would manufacture grains, especially on a slope.
+    private double Supply(Vector2I cell, double offset, double request)
+    {
+        if (offset - request >= -TerrainField.ThinCover) return request;
+        return Min(request, SupportDepth(cell.X * Pitch, cell.Y * Pitch, offset));
+    }
+
     private void Transfer(Vector2I cell, double amount, double pressure = 0, bool enqueue = true, bool bank = false)
     {
         if (Abs(amount) < 1e-9) return;
@@ -174,7 +182,8 @@ public partial class SandSimulation : RefCounted
                 if (excess < wake) continue;
                 double mobile = Smooth(.004, .055, donorDepth) * (1 - compact) * (1 - bond);
                 double strength = (1 - .32 * compact) * (1 - .49 * bond) * (1 + .09 * mobile);
-                double flux = Sign(diff) * Min(transfer, excess * .405 + .00055) * strength;
+                double flux = Sign(diff) * Supply(donor, donorDepth, Min(transfer, excess * .405 + .00055) * strength);
+                if (Abs(flux) < 1e-9) continue;
                 Transfer(cell, -flux, enqueue: false);
                 Transfer(other, flux, enqueue: false);
                 work++;

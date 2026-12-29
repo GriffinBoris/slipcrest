@@ -17,6 +17,7 @@ public partial class DesertSky : Node3D
     public static readonly Vector3 MOON = new Vector3(1.0f, .608f, 1.0f);
     public double cycle_time = 0.0;
     public bool lamp_needed = false;
+    private float _horizonBlend;
     public Vector4 cloud_state = Vector4.Zero;
     public Vector3 sun_dir = MOON.Normalized();
     public Vector3 moon_dir = MOON.Normalized();
@@ -182,6 +183,7 @@ public partial class DesertSky : Node3D
         dusk_time = Math.Min(DUSK_LENGTH, dusk_time + dt);
         double gold = .34 + .66 * Mathf.SmoothStep(0.0, 64.0, dusk_time);
         double night = Mathf.SmoothStep(60.0, DUSK_LENGTH, dusk_time);
+        _horizonBlend = (float)(gold * (1 - night));
         double sink = Mathf.SmoothStep(58.0, 111.0, dusk_time);
         double slope = Mathf.Lerp(.608, .162, gold) - .23 * sink;
         // After the disc sinks, the cold night key grows into the moon's
@@ -228,6 +230,7 @@ public partial class DesertSky : Node3D
         if (changed)
         {
             climate = index;
+            _horizonBlend = index == 1 ? 1 : 0;
             // Reading POSITION anywhere in a sky invalidates radiance as
             // each camera moves. Only the drifting deck needs parallax.
             var target = index is 0 or 1 or 3 ? _panorama : _weather;
@@ -421,6 +424,9 @@ public partial class DesertSky : Node3D
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);
+        // The moving sun uses real cascades instead of fixed horizons.
+        var ridge = new Vector2(_horizonBlend, climate == CYCLE ? 0 : climate == 3 ? .44f : 1);
+        RenderingServer.GlobalShaderParameterSet("ridge_sun", ridge);
         // Global wind and cloud shadows still follow every simulation
         // step. A material write also schedules a cubemap update.
         if (_lastSun != sun_dir)

@@ -144,6 +144,10 @@ public partial class VehicleDynamics
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
                 w.sink = Sink(oldSink, gap, w.width, w.area, radius, motion.Dot(n), w.loose, cohesion, w.speed, surfaceCut, w.caught, driven);
+                // Hard rock supports a tire as soon as the overlying
+                // sediment is exhausted, including in a refilled rut.
+                if (w.sink - surfaceCut > TerrainField.ThinCover)
+                    w.sink = Min(w.sink, sand.SupportDepth(center.X, center.Z, surfaceCut));
                 gap += w.sink / Max(.65, n.Dot(basis.Y));
                 w.compression = Clamp(-gap, -_leg.Sag, _leg.Travel);
                 var leg = arm + basis.Y * (float)w.compression;

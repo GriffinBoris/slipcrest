@@ -215,8 +215,8 @@ public partial class SandPlumes : Node3D
                 double r = pulse.energy * (1.30 + .78 * Math.Cos(a * 2.0)) * (1.0 - Mathf.SmoothStep(.14, .25, age));
                 r *= 1.0 + .51 * pulse.damp;
                 Vector3 size_v = new Vector3(1.0f, (float)(.75 + .34 * Math.Sin(a)), 1.18f) * (float)r;
-                Color sand_tint = new Color("834122").Lerp(new Color("eeb875"), (float)(.5 + .5 * Math.Sin(a)));
-                grit_frame.add(p, size_v, sand_tint.Lerp(new Color("774022"), (float)(.64 * pulse.damp)));
+                Color sand_tint = new Color(0x834122ff).Lerp(new Color(0xeeb875ff), (float)(.5 + .5 * Math.Sin(a)));
+                grit_frame.add(p, size_v, sand_tint.Lerp(new Color(0x774022ff), (float)(.64 * pulse.damp)));
             }
         }
         pulses.Resize(count);

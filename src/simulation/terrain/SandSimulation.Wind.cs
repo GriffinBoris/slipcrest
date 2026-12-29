@@ -73,6 +73,7 @@ public partial class SandSimulation
             double flux = delta * rate * (1 - .77 * crust) * (1 - shelter);
             flux *= (1 + .38 * exposure * Smooth(.45, 1.45, gust)) * (1 - .42 * lee);
             if (cut < -.019) flux *= 1 - .89 * Bond(value > other ? a : b, cut);
+            flux = sign * Supply(donor, cut, Abs(flux));
             Transfer(a, -flux, enqueue: false);
             Transfer(b, flux, enqueue: false);
             moved += Abs(flux);

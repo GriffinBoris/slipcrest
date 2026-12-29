@@ -32,7 +32,10 @@ public partial class SandSimulation
     public double BuriedFloor(double x, double z) => Sample(x, z, Channel.Buried);
     public double Offset(double x, double z) => Sample(x, z);
     internal double Cover(double x, double z) => _survey.Cover(x, z);
-    internal double Salt(double x, double z) => x > 11360 ? _survey.Playa(x, z) : 0;
+    internal double Salt(double x, double z) => _survey.Playa(x, z);
+
+    internal double SupportDepth(double x, double z, double offset) => _surface == null
+        ? double.PositiveInfinity : Max(0, TerrainField.SedimentDepth(x, z) + offset);
 
     private enum Channel { Height, Pressure, Buried }
     private double Sample(double x, double z, Channel channel = Channel.Height)

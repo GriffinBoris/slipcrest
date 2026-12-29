@@ -18,7 +18,7 @@ struct BedsUV {
 	float ridge;
 };
 BedsUV bed_projection(vec2 p,float layer,float ore,float wear){
-	if(layer==CRUST)p.x-=11469.;
+	if(layer==CRUST)p.x-=p.x<0.?-910.:11469.;
 	float sx=sin(.179*p.x+.121*p.y);
 	float sz=cos(.203*p.y-.082*p.x);
 	float bx=sin(.863*p.x-.439*p.y+1.84*sz);

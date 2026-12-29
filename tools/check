@@ -66,6 +66,7 @@ SUITES = {
     },
     "gameplay": {
         "living": "Living desert",
+        "sundial": "Sundial",
         "living_sands": "Living Sands",
         "hunt": "Hunt",
         "playground": "Playground",

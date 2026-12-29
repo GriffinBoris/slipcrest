@@ -11,6 +11,7 @@ public partial class LivingDesert : Node3D
 {
     public const int WHIRLS = 4;
     public const int PUFFS = 56;
+    private static readonly string[] Balloons = ["balloon0", "balloon1", "balloon2"];
     public DesertMap chart = new DesertMap();
     public int placed = -1;
     public GDict groups = new GDict();
@@ -122,6 +123,7 @@ public partial class LivingDesert : Node3D
                 _scenery[kind].Poses.Add(pose);
             }
         }
+        foreach (var (kind, pose) in chart.Trails.Visible) _scenery[kind].Poses.Add(pose);
         foreach (var (mesh, poses) in _scenery.Values)
         {
             if (poses.Count > mesh.InstanceCount) mesh.InstanceCount = poses.Count * 2;
@@ -260,7 +262,9 @@ public partial class LivingDesert : Node3D
         double h = terrain.@base(p.X, p.Y) + 33.0 + 8.0 * Math.Sin(.073 * t + phase);
         p += new Vector2((float)(18.0 * Math.Sin(t * .039 + phase)), (float)(18.0 * Math.Cos(t * .054 + phase)));
         Basis rotation = new Basis(Vector3.Up, (float)(t * .025 + phase)) * new Basis(Vector3.Back, (float)(.036 * Math.Sin(t * .51 + phase)));
-        put("balloon" + (site.seed_id % 3).ToString(), new Transform3D(rotation, new Vector3(p.X, (float)h, p.Y)));
+        // Randi supplies all 32 bits, including the sign bit in a saved site.
+        string envelope = Balloons[unchecked((uint)site.seed_id) % Balloons.Length];
+        put(envelope, new Transform3D(rotation, new Vector3(p.X, (float)h, p.Y)));
     }
 
     public void whirl(SprayFrame dust, DesertSite site, Sand terrain, GArray eyes)

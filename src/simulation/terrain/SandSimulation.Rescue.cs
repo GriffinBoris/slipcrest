@@ -25,7 +25,8 @@ public partial class SandSimulation
                 double target = -depth + Max(0, new Vector2(a, (float)b).Length() - .15) * .59;
                 if (target < 0)
                 {
-                    double cut = Max(0, _grid.Height(key) - target);
+                    double height = _grid.Height(key);
+                    double cut = Supply(key, height, Max(0, height - target));
                     Transfer(key, -cut);
                     amount += cut;
                 }

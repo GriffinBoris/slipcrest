@@ -55,7 +55,8 @@ public partial class SandSimulation
                     }
                 }
                 var cell = new Vector2I(x, z);
-                double used = Max(0, -_grid.Height(cell));
+                double offset = _grid.Height(cell);
+                double used = Max(0, -offset);
                 double resistance = 1 + used * (6 - 3.3 * scoop) / (1 + used * depthScale);
                 double wet = soil.Y * .06;
                 if (used > soil.X * .50)
@@ -66,7 +67,7 @@ public partial class SandSimulation
                     wet *= 1 - .76 * cover;
                     resistance += firm * (.31 + .78 * wet) * (1 - .68 * scoop);
                 }
-                double amount = load * profile * lug / resistance;
+                double amount = Supply(cell, offset, load * profile * lug / resistance);
                 Transfer(cell, -amount, pressure * profile * (.32 + .68 * lug));
                 removed += amount;
                 moment += amount * side;
@@ -93,7 +94,8 @@ public partial class SandSimulation
             {
                 var cell = Nearest(point + across * j);
                 double weight = 1 - .72 * j * j / (half * half);
-                double amount = cut * weight / (1 + Min(2, Max(0, -_grid.Height(cell)) * 3));
+                double offset = _grid.Height(cell);
+                double amount = Supply(cell, offset, cut * weight / (1 + Min(2, Max(0, -offset) * 3)));
                 Transfer(cell, -amount, pressure * weight, bank: true);
                 removed += amount;
             }
@@ -115,8 +117,9 @@ public partial class SandSimulation
         return volume;
     }
 
-    private static Vector2I Nearest(Vector2 p) => new((int)Round(p.X, MidpointRounding.AwayFromZero),
-        (int)Round(p.Y, MidpointRounding.AwayFromZero));
+    // Resolve ties toward the same grid direction on both sides of
+    // zero. Rounding outward makes a half-cell sweep skip the origin.
+    private static Vector2I Nearest(Vector2 p) => new((int)Floor((double)p.X + .5), (int)Floor((double)p.Y + .5));
 
     private void Splat(Vector2 at, double amount)
     {
@@ -171,8 +174,9 @@ public partial class SandSimulation
         else
         {
             var cell = Nearest(at);
-            double mobile = (1 - _grid.Pressure(cell)) * (1 - Bond(cell, _grid.Height(cell)));
-            double scour = Min(.013, amount * .32 * skid) * mobile;
+            double offset = _grid.Height(cell);
+            double mobile = (1 - _grid.Pressure(cell)) * (1 - Bond(cell, offset));
+            double scour = Supply(cell, offset, Min(.013, amount * .32 * skid) * mobile);
             if (scour > 0) Transfer(cell, -scour);
             double residual = speed * .19 * dry;
             double steps = Min(.32, residual * residual / (2 * 9.81 * .48)) / SoilGrid.Pitch;

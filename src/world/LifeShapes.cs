@@ -58,6 +58,7 @@ public partial class LifeShapes : Outposts
         }
         brush();
         save("tumbleweed");
+        TrailMeshes();
         return library;
     }
 

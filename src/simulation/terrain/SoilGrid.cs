@@ -43,6 +43,7 @@ internal sealed class SoilGrid
         private readonly byte[] _floor = substrate.GetData();
         internal readonly bool ReadOnly = readOnly;
         internal int Writes;
+        internal bool Hot;
         private int _edges, _single;
         private bool _packedChanged, _floorChanged;
 
@@ -111,6 +112,7 @@ internal sealed class SoilGrid
             }
             else
             {
+                Hot = true;
                 height.SetData(Side, Side, false, Image.Format.Rf, _height);
                 if (_packedChanged) density.SetData(Side, Side, false, Image.Format.R8, _pressure);
                 if (_floorChanged) substrate.SetData(Side, Side, false, Image.Format.Rgh, _floor);
@@ -146,6 +148,15 @@ internal sealed class SoilGrid
             if (_fifo.Count == HotTiles)
             {
                 var victim = _fifo.Dequeue();
+                // Give batches of tire edits a second chance. A camera or
+                // wind scan through old patches should not evict all four
+                // contact patches when the active footprint exceeds 192.
+                while (_pages[victim] is { Hot: true } recent)
+                {
+                    recent.Hot = false;
+                    _fifo.Enqueue(victim);
+                    victim = _fifo.Dequeue();
+                }
                 Invalidate(victim);
                 _pages.Remove(victim);
             }

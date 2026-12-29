@@ -163,6 +163,7 @@ public partial class SandSimulation
             double supply = Max(0, source + skin) * (.55 + .43 * mobile);
             double amount = slide.undercut ? Min(.47 * head, skin * 1.45 + .002 * cover * fade)
                 : Min(supply, Min(.67 * head, .034 * fade * cover));
+            amount = Supply(a, source, amount);
             if (amount <= .00005) continue;
             Transfer(a, -amount, enqueue: false);
             Transfer(b, amount, enqueue: false);

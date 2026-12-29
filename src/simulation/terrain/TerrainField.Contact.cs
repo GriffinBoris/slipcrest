@@ -32,7 +32,7 @@ public partial class TerrainField
             layer = Crust;
             cover = salt;
             size = 1.5;
-            x -= 11469;
+            x -= x < 0 ? -910 : 11469;
         }
         else if (mx > 0)
         {

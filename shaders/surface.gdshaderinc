@@ -30,26 +30,51 @@ float park_mix(vec2 p){
 	return 1.-smoothstep(755.,1022.,edge);
 }
 vec2 park_uv(vec2 p){
-	return (p-vec2(12288.,0.)+1024.5)/2048.;
+	return (p-vec2(12288.,0.)+1024.5)/vec2(2048.,4096.);
 }
-vec3 geology(vec2 p){
+// Lower atlas half. Topography is signed relief relative to the erg.
+// Blue records bedrock exposure, alpha an inverse trail distance.
+vec2 sundial_uv(vec2 p){
+	return (p+vec2(2049.,5633.))/vec2(4096.,8192.);
+}
+bool in_canyon(vec2 p){
+	return all(lessThan(abs(p-vec2(0.,512.)),vec2(2044.)));
+}
+vec2 sundial(vec2 p){
+	return in_canyon(p)?textureLod(park_light,sundial_uv(p),0.).ba:vec2(0.);
+}
+float canyon_height(vec2 p){
+	if(!in_canyon(p) || (abs(p.x)<270. && p.y> -280. && p.y<270.))return 0.;
+	return textureLod(park_height,sundial_uv(p),0.).r*511.9921875-256.;
+}
+vec4 geology(vec2 p){
 	float weight=park_mix(p);
 	float occ=0.;
 	float gold=climate==1?1.:0.;
 	if(climate==4)gold=evening.x*(1.-evening.y);
-	if(weight<1.){
+	float interior=1.-smoothstep(1710.,2038.,max(abs(p.x),abs(p.y-512.)));
+	if(weight<1. && interior<1.){
 		vec2 uv=(p+weather_at(p).xy+2.)/16384.;
 		occ=textureLod(horizon_tex,uv,0.).r;
 		if(gold>0.)occ=mix(occ,textureLod(twilight_tex,uv,0.).r,gold);
+	}
+	if(interior>0.){
+		vec4 strata=textureLod(park_light,sundial_uv(p),0.);
+		vec2 depths=min(vec2(1.),strata.rg*strata.rg*18.926);
+		return vec4(mix(occ,mix(depths.r,depths.g,gold),interior),strata.b,0.,strata.a);
 	}
 	vec3 data=vec3(occ,0.,0.);
 	if(weight>0.){
 		vec4 local=textureLod(park_light,park_uv(p),0.);
 		data=mix(data,vec3(mix(local.r,local.g,gold),local.ba),weight);
 	}
-	return data;
+	return vec4(data,0.);
 }
 float undisturbed(vec2 p){
+	// Generate() keeps all four vertices of every 64 m cell inside
+	// this footprint on the original survey, regardless of seed.
+	if(max(abs(p.x),abs(p.y-512.))<=1600.)
+		return textureLod(height_tex,(p+2.)/16384.,0.).r*511.9921875-128.;
 	float weight=park_mix(p);
 	float local=0.;
 	if(weight>0.){
@@ -65,7 +90,7 @@ float yard(vec2 p){
 }
 #include "res://shaders/basin.gdshaderinc"
 float base(vec2 p){
-	float h=undisturbed(p);
+	float h=undisturbed(p)+canyon_height(p);
 	if(haul_roads && abs(p.x-149.)<94. && abs(p.y+123.)<174.)return basin_height(p,h);
 	if(abs(p.x)<12. && p.y>30. && p.y<65.){
 		float rise=.55*smoothstep(30.,42.,p.y)*(1.-smoothstep(53.,65.,p.y));
@@ -156,7 +181,10 @@ vec2 wind(vec2 p){
 // Match Sand.sheet in the contact solver. The high-frequency optical grain
 // sits on this softer layer, which actually moves the hubs and suspension.
 float playa(vec2 p){
-	return 1.-smoothstep(33.,109.,max(abs(p.x-11469.),abs(p.y)-620.));
+	if(p.x>11360.)return 1.-smoothstep(33.,109.,max(abs(p.x-11469.),abs(p.y)-620.));
+	vec2 q=(p+vec2(910.,545.))*vec2(.69,1.);
+	q.y+=q.x*.13;
+	return 1.-smoothstep(67.,145.,length(q));
 }
 // Match Sand.wind_bed down to the half texel. R stores elevation in
 // 1.25 mm increments. GB are the derivatives of that surface, A is

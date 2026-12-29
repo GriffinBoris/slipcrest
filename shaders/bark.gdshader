@@ -1,5 +1,11 @@
 shader_type spatial;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap_anisotropic;
+#include "res://shaders/ridge_light.gdshaderinc"
+
+void vertex(){
+	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	rim_visibility=ridge_visibility(at,at.y-MODEL_MATRIX[3].y);
+}
 void fragment(){
 	float fibre=texture(grain,UV*vec2(1.9,.23)).g-.37;
 	float scale=texture(grain,UV.yx*vec2(.73,.41)).g-.37;
