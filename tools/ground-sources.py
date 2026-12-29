@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "docs/ground-sources.json"
 CACHE = ROOT / "build/ground/refs"
 SETS = ("gravel_ground_01", "red_dirt_mud_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
-COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark')
+COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark', 'seaside_rock')
 CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
 
 
@@ -19,20 +19,28 @@ def fetch(url, path):
                     "SlipcrestTerrainStudy/1.0 (Godot game terrain)", url, "-o", path], check=True)
 
 
-def discover(surfaces, resolution):
+def discover(surfaces, resolution, models=False):
     result = {}
     for surface in surfaces:
         spec = CACHE / (surface + ".json")
         if not spec.exists():
             fetch("https://api.polyhaven.com/files/" + surface, spec)
         doc = json.loads(spec.read_text())
-        result[surface] = {key: doc[key][resolution]["jpg"] for key in CHANNELS}
+        if models:
+            mesh = doc["gltf"][resolution]["gltf"]
+            result.update({surface + "/" + name: entry for name, entry in mesh.pop("include").items()})
+            result[surface + "/" + surface + ".gltf"] = mesh
+        else:
+            result[surface] = {key: doc[key][resolution]["jpg"] for key in CHANNELS}
     SOURCES.write_text(json.dumps(result,indent=2)+"\n")
 
 
 def download(spec):
-    name, channel, data = spec
-    path = CACHE / (name + "-" + channel + ".jpg")
+    name, data = spec
+    path = (CACHE / name).resolve()
+    if not path.is_relative_to(CACHE.resolve()):
+        raise ValueError(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists() or hashlib.md5(path.read_bytes()).hexdigest() != data["md5"]:
         fetch(data["url"], path)
     if path.stat().st_size != data["size"] or hashlib.md5(path.read_bytes()).hexdigest() != data["md5"]:
@@ -43,14 +51,22 @@ def download(spec):
 if __name__ == "__main__":
     opts=argparse.ArgumentParser(description=__doc__)
     opts.add_argument('--refresh',action='store_true', help='refresh the pinned source manifest')
-    opts.add_argument('--coast',action='store_true', help='fetch the Kestrel woodland instead')
+    group = opts.add_mutually_exclusive_group()
+    group.add_argument('--coast', action='store_true', help='fetch the Kestrel terrain and bark materials')
+    group.add_argument('--bluffs', action='store_true', help='fetch the two headland scans and associated maps')
     args = opts.parse_args()
     if args.coast:
         SOURCES = ROOT / "docs/coast-sources.json"
         CACHE = ROOT / "build/coast/refs"
+    if args.bluffs:
+        SOURCES = ROOT / "docs/bluff-sources.json"
+        CACHE = ROOT / "build/coast/basalt"
     CACHE.mkdir(parents=True,exist_ok=True)
     if args.refresh:
-        discover(COAST if args.coast else SETS, "1k" if args.coast else "2k")
+        sets = ("coastal_cliff_01", "coastal_cliff_04") if args.bluffs else (COAST if args.coast else SETS)
+        discover(sets, "1k" if args.coast else "2k", args.bluffs)
     sources=json.loads(SOURCES.read_text())
+    jobs = sources.items() if args.bluffs else [
+        (f"{key}-{channel}.jpg", spec) for key, table in sources.items() for channel, spec in table.items()]
     with ThreadPoolExecutor(max_workers=3) as pool:
-        list(pool.map(download, [(k,ch,d) for k,table in sources.items() for ch,d in table.items()]))
+        list(pool.map(download, jobs))

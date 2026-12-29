@@ -1,5 +1,6 @@
 using Godot;
 using Slipcrest.Camera;
+using Slipcrest.World;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
 
@@ -30,7 +31,8 @@ public partial class Machine
             (!_stranding.Landing.HasValue || at.DistanceSquaredTo(_stranding.Landing.Value) > 9))
         {
             if (sand.soil.Height(p.X, p.Z) > .52 && sand.soil.Support(p.X, p.Z).Y > .96f &&
-                sand.soil.Forest.Clear(at, (float)(physics.BodyReach + physics.BodyRadius)))
+                sand.soil.Forest.Clear(at, (float)(physics.BodyReach + physics.BodyRadius)) &&
+                BluffField.Clear(p, (float)(physics.BodyReach + physics.BodyRadius)))
                 _stranding.Landing = at;
         }
         double level = Surf.Level(p.X, p.Z, sand.soil.SeaClock);
@@ -62,7 +64,8 @@ public partial class Machine
                 if (Abs(offset) < 2) break;
             }
             if (Coast.Sample(x, z).X < -.12 || sand.soil.Height(x, z) < .52) continue;
-            if (sand.soil.Support(x, z).Y > .95f) return new(x, z);
+            if (sand.soil.Support(x, z).Y > .95f && sand.soil.Forest.Clear(new(x, z), 3)
+                && BluffField.Clear(new(x, 1.5f, z), 3)) return new(x, z);
         }
         return CoastDrops.Sites[0];
     }

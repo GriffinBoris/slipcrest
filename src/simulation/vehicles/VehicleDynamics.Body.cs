@@ -119,8 +119,8 @@ public partial class VehicleDynamics
         _body = new(pose.Basis, inertia, mass, reach, radius);
     }
 
-    // Fixed trunk against the chassis. An off-centre blow can rotate
-    // the vehicle away. Dissipate sliding along the bark without reversing
+    // Fixed obstacle against the chassis. An off-centre blow can rotate
+    // the vehicle away. Dissipate sliding along the surface without reversing
     // it and use the same release criterion as a chassis-to-chassis hit.
     internal void Strike(Vector3 normal, float lever)
     {

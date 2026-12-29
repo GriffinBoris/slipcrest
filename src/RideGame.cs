@@ -300,6 +300,7 @@ public partial class RideGame : Node
             _ocean = new CoastalWater();
             desert.AddChild(_ocean);
             _ocean.Setup(sand);
+            desert.AddChild(CoastalBluffs.Build(sand.park_texture()));
         }
         desert.AddChild(tow);
         desert.AddChild(rescue);

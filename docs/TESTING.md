@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 68 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 69 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -44,6 +44,25 @@ dotnet build Slipcrest.csproj
 tools/godot --headless -s tools/coast_materials.gd
 tools/godot --headless --editor --import
 tools/godot --resolution 640x768 --audio-driver Dummy --disable-vsync --disable-render-loop -s tools/stand_bake.gd
+tools/godot --headless --editor --import
+```
+
+### Headlands and beach clearance
+
+`tests/strand.gd` checks the beach at three distances from the tide, compares the spatial index to full triangle queries and strikes a wall and an undercut with each chassis. The extended sweep checks every third face of the eight shelves. Both directions together drive 22.56 km under power using a 120 Hz simulation with a 30 Hz steering loop. The reference runs used seeds 412 and 19. All six vehicles reached the end in each direction, with a maximum offset of 0.45 m from the intended line.
+
+```sh
+tools/godot --headless -s tests/strand.gd -- --stress
+tools/godot --headless -s tests/strand.gd -- --stress --west
+```
+
+The game includes the fitted geometry. Rebuild the scan intermediates only after changing the source models or their simplification. Blender 5.0.1 and NumPy were used for this bake. After any change to the main coastal survey, run the last three commands again. The fitter reads the quantized bed.
+
+```sh
+python3 tools/ground-sources.py --bluffs
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/bluff_mesh.py
+python3 tools/coast.py
+python3 tools/fit_bluffs.py
 tools/godot --headless --editor --import
 ```
 

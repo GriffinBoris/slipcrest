@@ -85,8 +85,24 @@ internal sealed class CoastalForest
                 float x = (a + .12f + .76f * Next()) * (Size / 5f);
                 float z = (b + .12f + .76f * Next()) * (Size / 5f);
                 var zone = Coast.Sample(x, z);
-                if (zone.Y < 41 || zone.X < -.01f) continue;
+                if (zone.Y < 41) continue;
                 float y = (float)Coast.Height(x, z);
+                if (zone.X < -.01f)
+                {
+                    // Salt spray and thin soil leave only scattered short
+                    // pines on the stable inland terraces, never on sea stacks.
+                    if (zone.Y < 59 || zone.X > -.71f || y < 10 ||
+                        Next() >= .19f + .52f * Habitat(x, z)) continue;
+                    if (Abs(Coast.Height(x + 1.4f, z) - y) > .86 ||
+                        Abs(Coast.Height(x - 1.4f, z) - y) > .86 ||
+                        Abs(Coast.Height(x, z + 1.4f) - y) > .86 ||
+                        Abs(Coast.Height(x, z - 1.4f) - y) > .86) continue;
+                    float shortPine = .31f + .35f * Next();
+                    _buffer.Add(new(new Vector3(x, y - .27f, z), shortPine,
+                        shortPine * (1.15f + .39f * Next()), Next() * Mathf.Tau,
+                        (int)(3 * Next()), .64f + .39f * Next()));
+                    continue;
+                }
                 if (y < .12f || y > 16) continue;
                 float peat = Mathf.SmoothStep(.16f, .82f, zone.X);
                 float shelter = (1 - Mathf.SmoothStep(7, 15, y)) * Mathf.SmoothStep(.12f, .72f, y);

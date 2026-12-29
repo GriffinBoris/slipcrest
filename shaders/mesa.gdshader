@@ -36,7 +36,7 @@ void fragment() {
 	float shade=0.;
 	float roughness=.93;
 	if(detail>.001){
-		Outcrop wall=cliff_surface(world,mat3(INV_VIEW_MATRIX)*n,dx,dy,block,rough);
+		Outcrop wall=cliff_surface(world,mat3(INV_VIEW_MATRIX)*n,dx,dy,block,rough,aggregate_map,relief_map,vec3(CLIFF,CLIFF,2.7));
 		clay*=mix(vec3(1.),wall.tint,detail);
 		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*wall.slope*detail);
 		shade=wall.occlusion*detail;

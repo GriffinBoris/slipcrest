@@ -50,6 +50,14 @@ public partial class WorldContacts : RefCounted
         float lever = float.NaN;
         if (p.Z is >= CoastalForest.Low and < CoastalForest.High && sand.Coastal)
             hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
+        if (sand.Coastal && BluffField.Near(p))
+        {
+            var query = new SurfaceProbe(p, body.Orientation.Z, (float)body.BodyReach,
+                (float)body.BodyRadius, hit, lever);
+            BluffField.Contact(ref query);
+            hit = query.Hit;
+            lever = query.Lever;
+        }
         if (hit.W <= 0) return;
         var normal = new Vector3(hit.X, hit.Y, hit.Z);
         if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z) < 2)

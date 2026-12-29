@@ -259,6 +259,14 @@ void vertex(){
 		local_ground=p-c;
 		wp=vec3(p.x,h,p.y);
 		VERTEX=wp;
+		// Replace only the distant solid rock with the two-metre survey.
+		// Moving sand, wet edges and the entire contact area stay live.
+		if(face.x>.012 && p.y< -1960. && ((p.x> -919. && p.x< -363.) || (p.x>401. && p.x<929.))){
+			float range=distance(p,MAIN_CAM_INV_VIEW_MATRIX[3].xz);
+			float crest=smoothstep(.045,.63,face.x)*smoothstep(25.,42.,range);
+			crest*=1.-smoothstep(1020.,1290.,range);
+			VERTEX.y-=max(0.,h-.28)*crest;
+		}
 		// Refraction over sun-baked distant crests. Keep the contact
 		// surface untouched, and freeze the shimmer with the desert clock.
 		if(span>105. && dust_front.w>0.){
@@ -528,16 +536,21 @@ void fragment(){
 			float layers=bed_noise(vec2(.119*uv.x,2.71*level+.35*rust));
 			float stripe=smoothstep(.53,.81,.46*layers+.31*shale+.23*rust);
 			float spray=1.-smoothstep(.3,2.16,wp.y+.38*shale+.81*bed);
-			vec3 basalt=mix(vec3(.057,.053,.046),vec3(.179,.138,.106),silica);
-			basalt=mix(basalt,vec3(.19,.172,.146),.55*limestone+.27*stripe);
-			red=basalt*(.68+.54*streaks+.29*shale-.47*seam-.28*stripe);
+			float ore=bed_noise(p*.314+.46*vec2(mantle,mineral));
+			float stain=bed_noise(p*.038+ore*.42);
+			vec3 basalt=mix(vec3(.033,.032,.031),vec3(.091,.068,.052),stain);
+			basalt=mix(basalt,vec3(.11,.108,.10),.22*limestone+.15*stripe);
+			red=basalt*(.41+.81*ore+.28*streaks+.21*shale-.23*seam-.12*stripe);
 			red=mix(red,red*vec3(.31,.46,.33),spray);
 			rock=smoothstep(.034,.55,-coast.x+.15*(streaks-.5)+.074*(shale-.5));
 		}
 		float coverage=rock*(1.-smoothstep(53.,147.,dist))*clean;
 		if(coverage>.001){
-			Outcrop wall=cliff_surface(vec3(at.x,wp.y,at.y),mat3(INV_VIEW_MATRIX)*NORMAL,
-				vec3(dx.x,vertical.x,dx.y),vec3(dy.x,vertical.y,dy.y),mantle,mineral);
+			vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
+			vec3 px=vec3(dx.x,vertical.x,dx.y),py=vec3(dy.x,vertical.y,dy.y);
+			Outcrop wall;
+			if(p.y< -1960.)wall=cliff_surface(wp,n,px,py,mantle,mineral,estuary_map,estuary_map,vec3(10.,11.,2.));
+			else wall=cliff_surface(vec3(at.x,wp.y,at.y),n,px,py,mantle,mineral,aggregate_map,relief_map,vec3(CLIFF,CLIFF,2.7));
 			red*=mix(vec3(1.),wall.tint,coverage);
 			NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*wall.slope*coverage);
 			rock_shade=wall.occlusion*coverage;

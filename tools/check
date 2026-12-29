@@ -50,6 +50,7 @@ SUITES = {
         "terrain_response": "Terrain response",
         "wash": "Heron Wash",
         "coast": "Kestrel Coast",
+        "strand": "Kestrel strand",
         "woodland": "Alder Flats",
         "sediment": "Sediment",
         "wake": "Wake history",

@@ -133,5 +133,32 @@
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_rough_1k.jpg",
       "md5": "f5ba950ee648056809153e0506f8a2e2"
     }
+  },
+  "seaside_rock": {
+    "Diffuse": {
+      "size": 954872,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaside_rock/seaside_rock_diff_1k.jpg",
+      "md5": "d719765f07b7e5ec40ef7acb9b718df5"
+    },
+    "Displacement": {
+      "size": 289531,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaside_rock/seaside_rock_disp_1k.jpg",
+      "md5": "8d9b1a6b4fcd4bb3c2fa340be143623c"
+    },
+    "nor_gl": {
+      "size": 1158486,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaside_rock/seaside_rock_nor_gl_1k.jpg",
+      "md5": "6a4f25d9acbf0376611f5e4c33a779d2"
+    },
+    "AO": {
+      "size": 666384,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaside_rock/seaside_rock_ao_1k.jpg",
+      "md5": "7b61c74aa986e6ca6ea52a9d5c427c04"
+    },
+    "Rough": {
+      "size": 379230,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/seaside_rock/seaside_rock_rough_1k.jpg",
+      "md5": "675e6f434f2261d91a21fa7dd621b116"
+    }
   }
 }

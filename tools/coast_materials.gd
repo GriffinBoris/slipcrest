@@ -2,7 +2,7 @@ extends SceneTree
 # Run python3 tools/ground-sources.py --coast first. The two columns per
 # material become separate GPU layers. This tool runs only during asset bake.
 const SIZE := 1024
-const SCANS := ["brown_mud_02","mud_forest","forrest_ground_01","tree_bark_03","pine_bark"]
+const SCANS := ["brown_mud_02","mud_forest","forrest_ground_01","tree_bark_03","pine_bark","seaside_rock"]
 
 
 func source(asset:String, channel:String) -> Image:

@@ -62,6 +62,121 @@ def sand_sea(large, small, fine):
             + 2.75 * small + .68 * fine + .15 * field(26, 12))
 
 
+def headlands(h, d, small, fine, grain):
+    # Long sections of open beach run past a raised cape. Detached ribs
+    # face back across the strand. Distances are relative to the swash
+    # line rather than to a rectangular boundary in the world.
+    stone = np.zeros_like(h)
+    formations = [
+        # X, inland, half width and depth, summit, alongshore shear
+        (-594, 133, 142, 83, 54, -.31), (-455, 106, 44, 55, 23, .31),
+        (-574, -102, 67, 62, 63, .37), (-492, -80, 36, 39, 39, -.12),
+        (-451, -61, 13, 24, 22, .41), (-655, -88, 31, 36, 27, .23),
+        (-405, -103, 16, 27, 13, -.27), (-784, -58, 48, 34, 26, -.51),
+        (695, 147, 174, 96, 57, .36), (534, 117, 62, 68, 33, .57),
+        (775, -79, 83, 46, 48, -.27), (676, -92, 32, 64, 29, .21),
+        (628, -115, 21, 46, 41, -.31), (586, -128, 15, 21, 23, .23),
+        (834, -64, 41, 28, 27, .51), (509, -33, 29, 18, 9, -.11),
+        (1530, -64, 97, 75, 39, .35), (1447, -112, 45, 43, 22, .56),
+        (-2178, 72, 136, 133, 39, -.24), (-2514, -122, 46, 60, 39, .37),
+        (3609, 43, 155, 180, 58, .44), (3486, -151, 28, 55, 24, -.16),
+        (-5964, 88, 137, 171, 62, -.16), (-6038, -155, 23, 37, 28, .11),
+    ]
+    fractures = field(131, 5, 6)
+    for k, (x, at, width, length, rise, skew) in enumerate(formations):
+        use = np.where(abs(X[0] - x) < width * 2 + length + 45)[0]
+        s = slice(use[0], use[-1] + 1)
+        v = d[:, s] - at
+        u = X[:, s] - x + skew * v
+        wind, grit = fine[:, s], grain[:, s]
+        a, b = small[:, s], fractures[:, s]
+        # Intersect joint planes before adding erosion. Fractures divide
+        # the larger face into vertical buttresses at two different scales.
+        size = min(width, length)
+        r = (u + 4 * a + 3 * wind) / width
+        t = (v - 4 * wind) / length
+        edge = np.maximum(np.abs(r + .14*t), np.abs(t - .11*r))
+        edge = np.maximum(edge, np.maximum(np.abs(.71*r + .78*t), np.abs(.69*r - .62*t)))
+        cut = np.abs(np.sin(.087 * u - .037 * v + 1.21 * a + .54 * wind + k))
+        crack = np.abs(np.sin(.29 * u + .135 * v + .69 * grit + wind + k))
+        block = 1 - smooth(.05, .49, cut)
+        joint = smooth(.17,.48,abs(.56*b + .14*grit + .3*a))
+        face = size * (1-edge) + 5.1*wind + 2.9*grit + 1.45*b - (2.31+4.1*joint)*block
+        # A wave-cut bench and dissected shallow skerries. Preserve the
+        # through line at the main beach even around the tallest stacks.
+        bench_width = np.clip(.39*size, 9, 27)
+        bench = smooth(-bench_width-9, -bench_width+6, face + 3*a + 4*grit)
+        shelf = .74 + 1.08*wind + .81*grit + .53*b - .63*block
+        shelf += 1.72 * smooth(-12, 0, face)
+        if abs(x) < 1000:
+            shore = smooth(22, 43, d[:, s]) if at>0 else smooth(4, 21, -d[:, s])
+            bench *= shore
+        else:
+            shore = 1.
+        # A tilted, broken roof, with a lower lip on the seaward side.
+        # The capes slope into the back dunes. Sea stacks have a steeper
+        # crown, widened joints and narrow bands of exposed rock below.
+        left = 1. - abs(r + .16 + .26*t)
+        right = 1. - abs(r - .42 - .31*t)
+        spire = np.maximum(left, right * .81) - .17*abs(t-.07)
+        detachment = smooth(.04, .28, crack)
+        top = (.21+.62*spire+.13*a+.11*wind+.11*grit)*rise
+        top += 2.04*b - rise*(.15*block+.053*(1-detachment))
+        split = abs(u-.32*v+.11*width+4*a+1.57*grit)
+        if at < 0:
+            # Slanted fin and the lower tooth beyond the main cleft.
+            top += rise*(.15*joint+.33*smooth(.65,.95,spire+.14*wind))
+            top *= .74 + .26*smooth(1,width*.32,split)
+            top *= .58 + .42*smooth(-.2,.53,.3-r-.31*t)
+            top -= min(4,rise*.08)*(1-crack)*block
+        if at>0:
+            inland = smooth(-.58, 1.14, t+.14*wind)
+            top = mix(top, .55*rise + 5*a + 2*wind + .77*grit, .64)
+            top *= (1 - .81*inland)
+            top += .32*rise*smooth(.32,.91,spire)*(1-inland)
+            top += 1.9*b + 3.81*wind + .15*rise*(joint-.54)
+            top *= 1-.24*block*abs(a)
+        # A resistant, dipping stratum caps the taller blocks. Their
+        # irregular edges remain sharp, but the upper terraces have room
+        # for a patch of soil and a few wind-stunted pines.
+        tilt = -.12*u + .086*v
+        if at > 0:
+            cap = rise*(.71-.19*inland) + tilt + 2.85*a + 1.12*wind + .35*grit
+        else:
+            cap = rise*(.93-.12*abs(t+.2)) + tilt + 4.8*a + 2.27*wind + .61*grit
+        top = np.maximum(2.6 + 1.46*grit, np.minimum(top, cap))
+        wall = smooth(-1.73, max(3.8, .17*rise), face)*shore
+        foot = np.maximum(h[:, s], mix(h[:, s], shelf, bench))
+        uplift = np.minimum(top, 4 + 1.73 * np.maximum(0,face) + 2*wind + .7*grit)
+        uplift = mix(uplift, top, .78)
+        # Erosion follows the joints into the harder parts of the core.
+        # Tilted fracture sets interrupt the cliff rather than forming
+        # uninterrupted horizontal bands.
+        step = 2.15 + 1.77*(a + 1)
+        split_height = uplift + 5*wind + .11*v
+        uplift -= .83 * step * (np.mod(split_height/step,1)-.5)
+        target = mix(foot, np.maximum(foot, uplift), wall)
+        # Sand aprons bury isolated outcrops, leaving streaks of basalt
+        # visible until they disappear under dry dunes.
+        exposure = smooth(.036, .8, target - h[:,s]) * (.75 + .25*detachment)
+        exposure = np.maximum(exposure, wall*(1-smooth(0,3,foot-top)))
+        stone[:, s] = np.maximum(stone[:, s], exposure)
+        h[:, s] = target
+    # Retreat thin remnants along open joints. A tall block must have
+    # support on at least three sides. Fill only isolated holes between
+    # high neighbours. Work on the raised part of the rock, sparing the
+    # tidal bench, sand, creek and all of their contact elevations.
+    j,i = np.nonzero((stone>.64) & (h>5.1))
+    weight = smooth(5.1,11.2,h[j,i]) * smooth(.64,.85,stone[j,i])
+    for _ in range(3):
+        ring = np.stack([h[j+v,i+u] for u,v in ((-1,-1),(0,-1),(1,-1),
+                         (-1,0),(1,0),(-1,1),(0,1),(1,1))],axis=1)
+        ring.sort(axis=1)
+        center = np.clip(h[j,i], ring[:,1]-1.5, ring[:,5]+1.24)
+        h[j,i] = mix(h[j,i], mix(center, .5*(ring[:,3]+ring[:,4]), .20), weight)
+    return stone
+
+
 def shore():
     large, small = field(3, 415, 320), field(13, 99, 57)
     fine, grain = field(21, 30, 24), field(52, 9, 7)
@@ -119,26 +234,7 @@ def shore():
     h += tongue * (9 + 6 * small + 4 * fine) + .19 * smooth(20, 75, shoulder) * grain
     humus *= 1 - smooth(.03, .45, tongue)
 
-    # Resistant ribs at each end of the main bay, then sea stacks left
-    # where a narrower strip was removed by wave action.
-    stone = np.zeros_like(h)
-    for x, at, width, length, rise, skew in [
-            (-538, 81, 101, 153, 31, -.19), (-608, -82, 57, 76, 22, .21),
-            (-520, -126, 37, 36, 13, -.14), (-438, -174, 22, 29, 14, .36),
-            (666, 53, 116, 207, 34, .47), (624, -174, 49, 48, 21, .21),
-            (784, -60, 36, 70, 8, .10), (1530, -64, 97, 75, 28, .35),
-            (-2178, 60, 95, 133, 26, -.24), (-2514, -122, 46, 60, 14, .37),
-            (3609, 43, 155, 180, 49, .44), (-5964, 88, 137, 171, 51, -.16)]:
-        use = np.where(np.abs(X[0] - x) < width * 2 + length)[0]
-        s = slice(use[0], use[-1] + 1)
-        u = X[:, s] - x + skew * (d[:, s] - at) + 6 * small[:, s] + 3 * fine[:, s]
-        edge = np.sqrt((u / width)**2 + ((d[:, s] - at) / length)**2)
-        edge += .14 * fine[:, s] + .054 * grain[:, s] + .036 * np.sin(u * .17) + .08 * small[:, s]
-        weight = 1 - smooth(.64, 1.36, edge)
-        cap = rise * (.86 + .21 * small[:, s] - .32 * edge)
-        cap += 1.64 * fine[:, s] + .51 * grain[:, s] + .36 * np.sin(u * .127)
-        h[:, s] = mix(h[:, s], np.maximum(h[:, s], cap), weight)
-        stone[:, s] = np.maximum(stone[:, s], weight)
+    stone = headlands(h, d, small, fine, grain)
     # Near the edge the seafloor is exactly flat. This also bounds the
     # vertical step where the finite survey gives way to open ocean.
     h = mix(-24, h, smooth(-3070, -3008, Z))
