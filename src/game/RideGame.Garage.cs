@@ -107,6 +107,7 @@ public partial class RideGame
         }
         if (new GArray { "Activity", "Drop zone" }.Contains(labels[cursor]))
         {
+            if (activity == RideEvents.HERON) return PARK_START + Parks.WASH;
             if (activity == RideEvents.DRAG)
             {
                 return PARK_START + 5;

@@ -99,6 +99,7 @@ public partial class RideFixtures : RefCounted
     public int RallyJump => Rally.JUMP;
     public int RallyLive => Rally.LIVE;
     public int RallyMoto => Rally.MOTO;
+    public int RallyHeron => Rally.HERON;
     public int RallyOpen => Rally.OPEN;
     public int RallyRescue => Rally.RESCUE;
     public int RallyResults => Rally.RESULTS;
@@ -110,6 +111,7 @@ public partial class RideFixtures : RefCounted
     public int RideEventsClimb => RideEvents.CLIMB;
     public int RideEventsCustom => RideEvents.CUSTOM;
     public int RideEventsDrag => RideEvents.DRAG;
+    public int RideEventsHeron => RideEvents.HERON;
     public int RideEventsFollow => RideEvents.FOLLOW;
     public int RideEventsFree => RideEvents.FREE;
     public int RideEventsSprint => RideEvents.SPRINT;

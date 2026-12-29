@@ -103,6 +103,7 @@ public partial class RideGame
         }
         else if (label == "Drop zone")
         {
+            if (activity == RideEvents.HERON) return "Heron Wash";
             if (activity == RideEvents.DRAG)
             {
                 return "Salt Flats";

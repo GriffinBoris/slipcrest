@@ -8,6 +8,12 @@ Start on the sand and compare three lines. Go straight across the two channels i
 
 **Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. The sediment in the tire throw settles into the bed. Spray, foam and wakes are cosmetic. The water has no moving volume, buoyancy, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
 
+### Race Heron Fork
+
+Select **Heron Fork** at the bottom of **Single Player** or **Multiplayer → Split screen**. Take the blue waves through the ford or turn right for the orange ridges. Each rider chooses at the first gate. Hold the line through two more gates and meet at the checker. The split at the third gate compares your time with the same point in your best completed run on that route. The ghost follows the fastest complete route overall. A missed gate can be retaken from the approach side. Recovery keeps you in the race but makes the time unranked. Use the reset control after the result to run again.
+
+In a compatible local room that includes Heron Wash, pause and select **Challenge → Heron Fork**. Other riders pause and choose **Join challenge**. The organizer selects **Start challenge**. Recovery in the room sends you back to your starting slot and the timer keeps running. Wait for a rematch to enter if you arrive after the countdown.
+
 ## Reference comparison
 
 Checked December 29, 2026. [Steam](https://store.steampowered.com/app/2388210/Dune_Field/) lists Dune Field as upcoming for Q1 2027. The comparison uses its [developer page](https://dunefieldgame.com/) and Steam screenshots. The images support art direction observations. Handling, audio quality, latency, actual map measurements, final vehicle count and frame rates in that game remain unverified. All timings here come from Slipcrest.
@@ -68,7 +74,7 @@ Pick one bounded, playable change per pass. Start with a trace or a failing driv
 
 1. **Split-screen rendering.** Daylight reached the initial p95 goal. Target a sustained 16.67 ms per frame at unchanged scale. Profile terrain rings, moving weather and duplicate vegetation uploads. Inspect wheel contact, ruts, grass and the horizon.
 2. **Wet driving.** Run coast-down, slalom and brake-release tests at matched entry speeds. Compare all three treads and the dry bypass. Tune the depth curve with measured stopping distance and yaw recovery. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.
-3. **Make the crossing a game.** Add a timed fork with a risky shortcut, a dry return and a recoverable stuck truck. Start solo and with a partner, save a personal ghost locally and handle late joins without resetting the run.
+3. **Cooperative recovery.** The timed fork, personal ghost and spectator entry are playable. Test a stranded truck in the wet channel with a dry return. Compare extraction from both banks and preserve the shared bed.
 4. **Material and model pass.** Add a tire pickup and wash-off layer tied to distance traveled. Give the rail a working exposed axle and suspension detail. Check close, medium and distant silhouettes under the same lighting and draw budget.
 5. **Sound and fleet.** Tune engine load, drivetrain whine, splash entry and exit by ear at matched perceived volume. Prototype one lightweight rear-drive buggy only if its acceleration, turn-in, recovery and jump behavior add a distinct choice.
 6. **Device and networking pass.** Validate Linux Vulkan and Windows alongside Metal, with controller and keyboard. Exercise packet delay, seat changes, departures and save migration. Test physical Steam hardware only when requested. Keep updates local until explicitly authorized.
@@ -112,7 +118,7 @@ The first split-screen pass surpassed the 10% frame-time goal in daylight. On th
 
 One split shot fell from 1,445 to 319 shadow draws. Blender combines rigid casters in the frame of the moving part and skips numerically tiny bevels. Tires that deform still cast from the visible surface. Rigid batching alone took split p95 to 29.50 ms. References to [camera position in a sky shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/sky_shader.html) force radiance updates even if a preset replaces the result with a panorama. Daylight, low sun and storm now use the same panorama math without that dependency. The camera-relative cloud layer remains in night, dusk and cycling weather. The rendered sky test visits all six skies and checks both views on return. The 36-second comparison passed, with sustained ten-rider simulation p95 of 1.70 ms. GPU timestamp queries were unavailable on this Metal run. Frame times include CPU work.
 
-Next, pursue stable 60 FPS in both views, checking horizontal play, cloud motion and busy terrain. Verify locally on more hardware before extrapolating. [MX vs ATV Legends](https://mxvsatvlegends.thqnordic.com/) highlights variable hazards and trail choice, and [SnowRunner](https://www.focus-entmt.com/en/games/snowrunner) highlights cooperative recovery. Use those ideas to test the two lines at Heron Wash, with a shared cut and a timed alternate route designed around Slipcrest’s bed and vehicles.
+Next, pursue stable 60 FPS in both views, checking horizontal play, cloud motion and busy terrain. Verify locally on more hardware before extrapolating. [MX vs ATV Legends](https://mxvsatvlegends.thqnordic.com/) highlights variable hazards and trail choice, and [SnowRunner](https://www.focus-entmt.com/en/games/snowrunner) highlights cooperative recovery. Heron Fork tests a timed route choice designed around Slipcrest’s wet bed and vehicles.
 
 The stacked 85% cycle benchmark averaged 33.1 FPS split and 54.0 solo. It changes both orientation and weather, so measure each variable independently before choosing a fix. In a separate frozen shot at the ford, stacked daylight measured 22.26 ms median and 23.31 ms p95.
 
@@ -134,3 +140,22 @@ The first two columns use the **same current contact point and wall tick** for b
 The local WebSocket camp test measured 17.6 mm mean and 129.9 mm peak error over the dig. At release the host and guest read 299 and 308 mm. Both reached 79 mm after two seconds. A returning guest received a 77 mm rut and made physical contact. Compared with the first Heron Wash pass, more material now falls back near the wheel. This difference warrants further testing of repeated crossings and wet grip. The 54 entries and rail slide passed, alongside 28 wet and 27 dry ten-rider checks and both camp tests. The new `tests/sediment.gd` and `tests/ford_sync.gd` are part of `tools/check`. Both riders must use the same build. Keep public infrastructure unchanged.
 
 The 61-suite check and 36-second M4 comparison against the sky revision passed. On the existing dry scenarios the new build averaged 68.5 FPS solo, 46.6 split and 74.9 during the soak. There was one split frame spike. The sustained room CPU p95 stayed at 1.70 ms. These runs check for regressions on the same routes. Measure the wash itself separately.
+
+## December 29, 2026 · Heron Fork
+
+The first runout dropped sharply after the finish and threw an MX rider in one of 24 approaches. A fan of gravel now carries the center of the crest down into the ravine. The new bake changes 11,839 metre samples between Z = 374 and 477 m. Both channels and the gravel bar retain their original heights. Repeating the bake produced byte-identical heights and horizons. The steering test also exposed a full-throttle ATV that ran 2.2 m wide. Leading the final turn earlier fixed the test line without changing the gate.
+
+All 108 runs through the actual steering, tire and bed models cleared the correct gates, surface and runout. The following times are full throttle on seed 0 from a fresh bed. They measure one scripted driver. A fresh launch in the game can give a different time due to countdown settling, starting lane, prior tracks or other riders.
+
+| Vehicle | Ford, s | Bank, s |
+| --- | ---: | ---: |
+| MX 450 | 10.48 | 10.14 |
+| ATV 700 | 11.25 | 10.22 |
+| Sand Rail 1600 | 10.58 | 10.38 |
+| Dune Twin 350 | 11.00 | 10.37 |
+| Turbo UTV | 10.80 | 10.73 |
+| Trophy Truck | 10.87 | 11.23 |
+
+At 30 displayed frames per second the solo, side-by-side and stacked runs all finished. The engine rendered 454, 454 and 529 frames respectively. The last pair swapped routes. This is a motion and replay test with a fixed clock. See [validation](TESTING.md#race-the-ford-against-the-bank) for reproduction and [the engine notes](ENGINE.md#heron-fork) for timing and recovery rules.
+
+The local relay passed 26 fork checks with two entrants and a late spectator. The rematch swapped routes. One rider recovered on the grid while the other continued. Ten riders at the wash passed 28 checks, followed by 18 camp and reconnect checks. On the M4, the usual 36-second comparison against the sediment pass passed the regression limits. Solo measured 64.8 FPS and split 43.8 FPS with a 26.03 ms p95 and 1,173 peak draws. Sustained room CPU p95 was 1.69 ms. The frame test drives the reference course. Use the fork test for this event's visuals.

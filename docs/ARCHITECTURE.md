@@ -24,7 +24,8 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Replay a two-rider dig | `simulation/multiplayer/SweepStream.Batches.cs` and `SandChannel.cs` | Capture the wind tile and contact order, buffer missing packets and spread catch-up over frames |
 | Connect players | `network/RoomRide.cs` and `network/FriendRide.cs` | Room membership, session state, transport and message routing |
 | Time a race or score a trick | `gameplay/RaceSession.cs` and `RaceRun.cs` | Gate crossings, race clock, record persistence, freestyle scoring and results |
-| Change a room challenge | `gameplay/ChallengeSession.cs` and its `.Riders.cs` and `.Beacons.cs` parts | Countdown, stale players, finish, scoring, tag transfer and packet validation for all eleven room challenges |
+| Change Heron Fork | `gameplay/HeronRun.cs` and `rendering/terrain/HeronFlags.cs` | Course geometry, route choice, splits and recovery shared by local races and room challenges. The flag shader follows the replay clock |
+| Change a room challenge | `gameplay/ChallengeSession.cs` and its `.Riders.cs` and `.Beacons.cs` parts | Countdown, stale players, finish, scoring, tag transfer and packet validation for all twelve room challenges |
 | Place the rider or practice a tow | `gameplay/DropScout.cs`, `gameplay/RescueTrial.cs` | Seeded ridge selection, loaded tow detection, finish gate and restart |
 | Change the district | `delivery/DeliveryRoute.cs`, `DeliveryRoute.Roads.cs` | Bake the road field, advance delivery and jump objectives, yield to traffic and resolve collisions |
 | Change park activities | `delivery/FieldSession.cs`, `gameplay/BasinCircuit.cs` | Truck tag, launch timing, lap splits and directed gate crossings |

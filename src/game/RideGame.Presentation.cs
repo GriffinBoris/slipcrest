@@ -32,6 +32,7 @@ public partial class RideGame
             }
         }
         @event.sync(riders[0].As<Machine>().p);
+        @event.ForkWind(sand.wind_frame, shake);
         if (training)
         {
             rescue.Sync(sand.clock);

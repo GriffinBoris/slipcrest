@@ -212,7 +212,7 @@ public partial class RideGame
         }
         else if (label == "Drop zone")
         {
-            if (new GArray { RideEvents.DRAG, RideEvents.CLIMB, RideEvents.SPRINT, RideEvents.CUSTOM }.Contains(activity))
+            if (RideEvents.FixedCourse(activity))
             {
                 notify_user("Fixed course   •   Choose Free ride to change the drop zone");
                 return;

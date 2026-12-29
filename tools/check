@@ -67,6 +67,7 @@ SUITES = {
         "living_sands": "Living Sands",
         "hunt": "Hunt",
         "playground": "Playground",
+        "heron_fork": "Heron Fork",
         "district": "District",
         "freeride": "Freeride",
         "day_cycle": "Day cycle",

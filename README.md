@@ -17,6 +17,8 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 
 ## Local playground preview
 
+Choose **Single Player → Heron Fork** or **Multiplayer → Split screen → Heron Fork** for a short race with two ways across. Pass between blue wave flags for the ford or orange ridge flags for the bank. Cross the next two gates of that color and aim for the checkered flags. Each rider can choose a different route. Compare your split at the exit, then retry against your best ghost.
+
 Choose **Single Player → Ride setup → Free ride** and set **Drop zone** to **Heron Wash**. Try the two flooded channels, launch off the bar, or stay dry around the outside. Split screen uses the same setup. Online hosting at this drop needs the corresponding GriffLab relay change. See [playground tests and roadmap](docs/PLAYGROUND.md) for the local setup and current limits.
 
 ## New in 0.31.1

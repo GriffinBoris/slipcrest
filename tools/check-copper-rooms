@@ -25,6 +25,7 @@ run_case() (
         copper_*) grep -qE '^COPPER (MENU|ONLINE) [1-9][0-9]* checks, 0 failures' "$log" ;;
         room_ride) grep -qE '^Room ride: [1-9][0-9]* checks, 0 failures' "$log" ;;
         room_camp) grep -qE '^Checkpoint integration: [1-9][0-9]* checks, 0 failures' "$log" ;;
+        room_heron) grep -qE '^Heron room: [1-9][0-9]* checks, 0 failures' "$log" ;;
     esac
 )
 if (($#==0));then set -- copper_crowd room_ride room_camp copper_online copper_menu;fi

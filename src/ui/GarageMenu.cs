@@ -364,7 +364,7 @@ public partial class GarageMenu : RefCounted
             string key = RideEvents.record_key(kind);
             if (g.@event.records.ContainsKey(key))
             {
-                detail = string.Format(kind == RideEvents.STYLE ? "BEST   %d PTS" : "BEST   %.2f S", g.@event.records[key]);
+                detail = string.Format(CultureInfo.InvariantCulture, kind == RideEvents.STYLE ? "BEST   {0:F0} PTS" : "BEST   {0:F2} S", g.@event.records[key].AsDouble());
             }
         }
         ui.Call("txt", new Vector2((float)(s.X - 80.0), (float)(s.Y - 91.0)), title.ToUpperInvariant(), 38, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>(), 2, 4);

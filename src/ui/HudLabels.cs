@@ -39,6 +39,7 @@ public partial class HudLabels : RefCounted
     public int RideEventsBuild => RideEvents.BUILD;
     public int RideEventsClimb => RideEvents.CLIMB;
     public int RideEventsDrag => RideEvents.DRAG;
+    public int RideEventsHeron => RideEvents.HERON;
     public int RideEventsFlags => RideEvents.FLAGS;
     public int RideEventsFollow => RideEvents.FOLLOW;
     public int RideEventsFree => RideEvents.FREE;

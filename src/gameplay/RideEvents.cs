@@ -5,6 +5,7 @@ using GDict = Godot.Collections.Dictionary;
 using FileAccess = Godot.FileAccess;
 using System.Globalization;
 using Slipcrest.Gameplay;
+using Slipcrest.Rendering.Terrain;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -19,6 +20,7 @@ public partial class RideEvents : Node3D
     public const int BUILD = 5;
     public const int CUSTOM = 6;
     public const int DRAG = 7;
+    public const int HERON = 8;
     public static readonly GArray NAMES = new GArray
     {
         "Free ride",
@@ -28,7 +30,8 @@ public partial class RideEvents : Node3D
         "Follow the leader",
         "Build a course",
         "Custom race",
-        "Half-mile drag"
+        "Half-mile drag",
+        "Heron Fork"
     };
     public static readonly GArray HELP = new GArray
     {
@@ -39,7 +42,8 @@ public partial class RideEvents : Node3D
         "P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
         "Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
         "Race through your saved gates in order. Change the route in Build a course.",
-        "Go flat out on the Salt Flats. Compare 0–60, finish time and trap speed."
+        "Go flat out on the Salt Flats. Compare 0–60, finish time and trap speed.",
+        "Pick blue for two water crossings or orange for the dry bank. Stay on your line to the checker."
     };
     public const double TRACE_HZ = 12.0;
     public const double LIMIT = 180.0;
@@ -59,6 +63,7 @@ public partial class RideEvents : Node3D
     public GDict records = new GDict();
     public int credits = 0;
     public GArray gates = new GArray();
+    public HeronFlags ForkFlags { get; private set; }
     public GArray run = new GArray();
     public bool ended
     {
@@ -119,14 +124,16 @@ public partial class RideEvents : Node3D
         cfg.SetValue("playground", "ghost", visible_ghost);
     }
 
+    public static bool FixedCourse(int mode) => mode is SPRINT or CLIMB or CUSTOM or DRAG or HERON;
+
     public bool is_race()
     {
-        return new GArray { SPRINT, CLIMB, CUSTOM, DRAG }.Contains(kind);
+        return FixedCourse(kind);
     }
 
     public bool timed()
     {
-        return !new GArray { FREE, BUILD }.Contains(kind);
+        return kind is not (FREE or BUILD);
     }
 
     public void stop()
@@ -137,6 +144,7 @@ public partial class RideEvents : Node3D
             gate.Free();
         }
         gates.Clear();
+        ForkFlags = null;
         if (ghost != null)
         {
             ghost.Free();
@@ -154,6 +162,7 @@ public partial class RideEvents : Node3D
     // earlier entries intact, including the unchanged Salt Flats record.
     public static string record_key(int mode)
     {
+        if (mode == HERON) return "8-wash1";
         // Only user-built routes can cross the reshaped open dunes.
         if (mode == CUSTOM)
         {
@@ -187,6 +196,14 @@ public partial class RideEvents : Node3D
             {
                 Append(ref course, p);
             }
+        }
+        else if (kind == HERON)
+        {
+            origin = HeronRun.Start;
+            direction = 0;
+            width = HeronRun.Width(0);
+            limit = 75;
+            course = HeronRun.MainLine();
         }
         else if (kind == DRAG)
         {
@@ -250,10 +267,10 @@ public partial class RideEvents : Node3D
         {
             run.Add(race.Rider(i));
         }
-        for (int i = 0; i < course.Length; i++)
-        {
-            add_gate(i, world, i == course.Length - 1);
-        }
+        if (kind == HERON) MarkFork(world);
+        else
+            for (int i = 0; i < course.Length; i++)
+                add_gate(i, world, i == course.Length - 1);
     }
 
     public string place(Vector2 point, Sand world)
@@ -300,8 +317,23 @@ public partial class RideEvents : Node3D
 
     public Vector2 heading(int k)
     {
+        if (kind == HERON) return Vector2.Down;
         Vector2 from = k == 0 ? origin : course[k - 1];
         return from.DirectionTo(course[k]);
+    }
+
+    public void MarkFork(Sand world)
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        ForkFlags = new HeronFlags();
+        ForkFlags.Build(world.soil);
+        gates.Add(ForkFlags);
+        AddChild(ForkFlags);
+    }
+
+    public void ForkWind(Vector4 flow, bool fullMotion)
+    {
+        ForkFlags?.WindAt(flow, fullMotion);
     }
 
     public void add_gate(int k, Sand world, bool finish)
@@ -380,7 +412,7 @@ public partial class RideEvents : Node3D
 
     public bool crossed(int k, Vector2 a, Vector2 b)
     {
-        return RaceSession.Crossed(course[k], heading(k), width, a, b);
+        return RaceSession.Crossed(course[k], heading(k), kind == HERON ? HeronRun.Width(k) : width, a, b);
     }
 
     public void recover(int i, Vector2 where)

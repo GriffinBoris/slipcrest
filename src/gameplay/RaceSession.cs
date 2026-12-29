@@ -11,7 +11,7 @@ namespace Slipcrest.Gameplay;
 public partial class RaceSession : RefCounted
 {
     // The values are part of saved route and best-time keys.
-    private enum Mode { Free, Sprint, Climb, Style, Follow, Build, Custom, Drag }
+    private enum Mode { Free, Sprint, Climb, Style, Follow, Build, Custom, Drag, Heron }
     private const int Flags = 10, TraceHz = 12;
     private const double MaxTime = 180;
     private readonly List<Vector2> _course = new(24);
@@ -32,7 +32,7 @@ public partial class RaceSession : RefCounted
     public string Message { get; private set; } = "";
     public int GateCount => _course.Count;
     public Vector2 LastGate => _course[^1];
-    private bool Ranked => _mode is Mode.Sprint or Mode.Climb or Mode.Custom or Mode.Drag;
+    private bool Ranked => _mode is Mode.Sprint or Mode.Climb or Mode.Custom or Mode.Drag or Mode.Heron;
 
     public void Prepare(int mode, Vector2 start, double height, double width, double limit, Vector2[] gates,
         int riders, string key, Godot.Collections.Dictionary records)
@@ -52,7 +52,8 @@ public partial class RaceSession : RefCounted
         Reward = 0;
         Message = "";
         _runs = new RaceRun[riders];
-        for (int i = 0; i < riders; i++) _runs[i] = new() { Last = start };
+        for (int i = 0; i < riders; i++)
+            _runs[i] = new() { Last = start, Fork = _mode == Mode.Heron ? new HeronRun() : null };
     }
 
     public RaceRun Rider(int slot) => _runs[slot];
@@ -81,27 +82,56 @@ public partial class RaceSession : RefCounted
     public static double Seconds(double seconds) => Round(seconds * 1_000_000, MidpointRounding.AwayFromZero) / 1_000_000;
     private static int Points(double value) => (int)Round(value, MidpointRounding.AwayFromZero);
 
-    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, SandSimulation world)
+    private bool ForkGate(RaceRun run, HeronRun fork, VehicleDynamics m, Vector2 at, double dt)
+    {
+        if (!fork.Cross(at, m.Disabled <= 0, Clock, dt)) return false;
+        run.next = fork.Next;
+        if (run.invalid) return true;
+        string key = fork.Key(_key);
+        if (fork.Next == HeronRun.Count - 1 && _records.TryGetValue(key + "-split", out var prior))
+        {
+            fork.HasDelta = true;
+            fork.SplitDelta = fork.Split - prior.AsDouble();
+        }
+        if (fork.Next == HeronRun.Count &&
+            (!_records.TryGetValue(key, out var best) || Seconds(fork.LastPass) < Seconds(best.AsDouble())))
+        {
+            _records[key] = Seconds(fork.LastPass);
+            _records[key + "-split"] = Seconds(fork.Split);
+            fork.LineBest = true;
+        }
+        return true;
+    }
+
+    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, SandSimulation world, double dt)
     {
         if (_mode == Mode.Climb && m.Grounded && m.Disabled <= 0 && Abs(at.X - _origin.X) <= _width)
             run.rise = Max(run.rise, world.Height(at.X, at.Y) - _height);
         if (Ranked && Clock <= MaxTime && run.Samples.Count <= Floor(Clock * TraceHz))
             run.Samples.Add(new(m.Orientation, m.Position));
-        int k = run.next;
-        if (k >= _course.Count || m.Disabled > 0) return;
-        var gate = _course[k];
-        var before = k == 0 ? _origin : _course[k - 1];
-        bool passed = _mode == Mode.Follow ? at.DistanceTo(gate) <= _width :
-            Crossed(gate, before.DirectionTo(gate), _width, run.Last, at);
-        if (!passed || ++run.next != (_mode == Mode.Follow ? Flags : _course.Count)) return;
-        run.finished = Clock;
+        if (run.Fork is { } fork)
+        {
+            if (!ForkGate(run, fork, m, at, dt) || fork.Next != HeronRun.Count) return;
+            run.finished = fork.LastPass;
+        }
+        else
+        {
+            int k = run.next;
+            if (k >= _course.Count || m.Disabled > 0) return;
+            var gate = _course[k];
+            var before = k == 0 ? _origin : _course[k - 1];
+            bool passed = _mode == Mode.Follow ? at.DistanceTo(gate) <= _width :
+                Crossed(gate, before.DirectionTo(gate), _width, run.Last, at);
+            if (!passed || ++run.next != (_mode == Mode.Follow ? Flags : _course.Count)) return;
+            run.finished = Clock;
+        }
         if (!Ranked) return;
         run.trap = new Vector2(m.Velocity.X, m.Velocity.Z).Length() * 2.2369363;
         Limit = Limit == 0 ? Clock + 12 : Min(Limit, Clock + 12);
         // A ConfigFile round trip can shift a stored double by one ULP.
         // Compare both times on the same microsecond clock.
         double best = _records.TryGetValue(_key, out var value) ? value.AsDouble() : double.PositiveInfinity;
-        double time = Seconds(Clock);
+        double time = Seconds(run.finished);
         if (run.invalid || time >= Seconds(best)) return;
         _records[_key] = time;
         FreshBest = true;
@@ -126,7 +156,7 @@ public partial class RaceSession : RefCounted
                 r.sixty = Clock;
             if (_mode == Mode.Style) r.Style(m, dt);
             else if (_mode == Mode.Follow && i == 0) Lead(r, m, at);
-            else Gate(r, m, at, sand);
+            else Gate(r, m, at, sand, dt);
             r.Last = at;
             complete &= r.finished > 0;
         }

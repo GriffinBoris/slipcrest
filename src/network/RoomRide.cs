@@ -604,6 +604,13 @@ public partial class RoomRide : FriendRide
         markers = flags;
         g.desert.AddChild(flags);
         flags.origin = rally.start;
+        if (rally.kind == Rally.HERON)
+        {
+            flags.kind = RideEvents.HERON;
+            flags.course = HeronRun.MainLine();
+            flags.MarkFork(g.sand);
+            return;
+        }
         if (rally.kind == Rally.COURSE)
         {
             foreach (Vector2 gate in rally.extra.flags)
@@ -634,6 +641,7 @@ public partial class RoomRide : FriendRide
     public override void render(RideGame g, double dt)
     {
         _course(g);
+        if (markers is RideEvents course) course.ForkWind(g.sand.wind_frame, g.shake);
         Vector3 at = focus(g).p;
         GArray near = new GArray(peers.Values);
         SortBy<RoomRider>(near, (a, b) => { return a.model.p.DistanceSquaredTo(at) < b.model.p.DistanceSquaredTo(at); });
@@ -705,6 +713,17 @@ public partial class RoomRide : FriendRide
         else if (cmd == "restart" || cmd == "reset")
         {
             unhook(g);
+            if (rally.playing && rally.kind == Rally.HERON && rally.phase is Rally.OPEN or Rally.COUNT or Rally.LIVE)
+            {
+                // The room clock keeps running. Recovery can only return
+                // to the grid, so resetting never skips a contested gate.
+                if (rally.score > 0) return;
+                var at = HeronRun.Start + Vector2.Right * HeronRun.GridLane(room.seats[room.you].AsInt32());
+                rally.run.Fork.Reset(at);
+                m.spawn(at);
+                Relocated(g);
+                return;
+            }
             if (cmd == "restart")
             {
                 m.spawn(origin + launch_offset);
@@ -755,6 +774,11 @@ public partial class RoomRide : FriendRide
     public void discontinuity(RideGame g)
     {
         rally.interrupted(g);
+        Relocated(g);
+    }
+
+    private void Relocated(RideGame g)
+    {
         g.hunt.reset(0);
         epoch += 1;
         arrival = .65;

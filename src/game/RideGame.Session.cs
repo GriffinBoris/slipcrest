@@ -54,6 +54,7 @@ public partial class RideGame
                 activity = RideEvents.FREE;
             }
             @event.prepare(activity, at, angle, sand, active);
+            if (@event.is_race()) area_center = @event.origin;
             @event.load_ghost(event_profile, sand);
         }
         desert.begin_dusk();
@@ -68,7 +69,7 @@ public partial class RideGame
                     riders[i].As<Machine>().bury_for_rescue();
                 }
             }
-            else if (new GArray { RideEvents.SPRINT, RideEvents.CLIMB, RideEvents.CUSTOM, RideEvents.BUILD, RideEvents.DRAG }.Contains(@event.kind))
+            else if (@event.is_race() || @event.kind == RideEvents.BUILD)
             {
                 double offset = active == 2 ? (i == 0 ? 2.25 : -2.25) : 0.0;
                 double angle = @event.direction;
@@ -115,9 +116,13 @@ public partial class RideGame
             launch(rescue.driver);
             return;
         }
-        if (start && session.playing)
+        if (@event.kind == RideEvents.HERON)
         {
-            riders[i].As<Machine>().spawn(session.origin + new Vector2((float)(session.link.hosting ? 2.2 : -2.2), 0));
+            var run = @event.run[i].As<Gameplay.RaceRun>();
+            if (run.finished > 0) return;
+            var point = run.Fork.Recover(start, active == 1 ? 0 : i == 0 ? 2.25f : -2.25f);
+            run.next = run.Fork.Next;
+            riders[i].As<Machine>().spawn(point);
         }
         else if (start && markers.Count != 0)
         {

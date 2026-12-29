@@ -48,7 +48,7 @@ func mode_picker():
 	var picker = ModePickerApi
 	for mode in [spec.ModePickerSolo,spec.ModePickerSplit]:
 		var reached := {"Ride":true}
-		for _pass in 6:
+		for _pass in 7:
 			g.press(-2,"down")
 			for _step in 6:
 				g.press(-2,"right")

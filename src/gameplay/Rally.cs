@@ -23,6 +23,7 @@ public partial class Rally : RefCounted
     public const int STUNT = 8;
     public const int COURSE = 9;
     public const int MOTO = 10;
+    public const int HERON = 11;
     public const int FREE = 0;
     public const int OPEN = 1;
     public const int COUNT = 2;
@@ -47,7 +48,8 @@ public partial class Rally : RefCounted
         "Convoy",
         "Stunt jam",
         "Gate race",
-        "Red Basin MX"
+        "Red Basin MX",
+        "Heron Fork"
     };
     public CopperRoom copper;
     public RoomPlay extra = new RoomPlay();
@@ -179,7 +181,8 @@ public partial class Rally : RefCounted
                 "Stay within 120 ft of the moving leader. Ride above 10 mph.",
                 "Land spins, ride wheelies and link slides for 60 seconds.",
                 "Mark a start. Place up to 16 gates as you ride, then mark a finish.",
-                "Race two laps through the banked circuit."
+                "Race two laps through the banked circuit.",
+                "Race Heron Wash. Take the blue ford or the orange bank."
             }[kind].AsString();
         }
         if (phase == OPEN)
@@ -245,6 +248,18 @@ public partial class Rally : RefCounted
             g.notify_user("Recover inside the district first");
             return;
         }
+        if (kind == HERON)
+        {
+            if (!HeronRun.Available(g.area_center, RideGame.HALF_WIDTH - 4))
+            {
+                g.notify_user("Start a ride in Heron Wash to run this challenge");
+                return;
+            }
+            start = HeronRun.Start;
+            goal = HeronRun.Finish;
+            open(g);
+            return;
+        }
         if (!marking)
         {
             start = at;
@@ -286,6 +301,15 @@ public partial class Rally : RefCounted
         {
             copper.position(this);
         }
+        else if (kind == HERON)
+        {
+            var ride = (RoomRide)g.session;
+            var at = HeronRun.Start + Vector2.Right * HeronRun.GridLane(room.seats[room.you].AsInt32());
+            ride.unhook(g);
+            ride.discontinuity(g);
+            g.riders[0].As<Machine>().spawn(at);
+            run.Fork.Reset(at);
+        }
         else if (race())
         {
             Vector2 unit = ((kind == COURSE && extra.flags.Length != 0 ? extra.flags[0] : goal) - start).Normalized();
@@ -321,7 +345,9 @@ public partial class Rally : RefCounted
         {
             if (owner == 0 && !marking)
             {
-                kind = Mathf.PosMod(kind + (cmd == "right" ? 1 : -1), MOTO);
+                int step = cmd == "right" ? 1 : -1;
+                do kind = Mathf.PosMod(kind + step, TYPES.Count);
+                while (kind == MOTO || (kind == HERON && !HeronRun.Available(g.area_center, RideGame.HALF_WIDTH - 4)));
             }
             return;
         }
@@ -602,6 +628,12 @@ public partial class Rally : RefCounted
             return;
         }
         ChaseCamera camera = g.cameras[0].As<ChaseCamera>();
+        if (kind == HERON && run.Fork.Line == 0 && !run.Fork.Missed)
+        {
+            ui.Call("fork_marker", camera, size, 82, run.Fork.Target, "FORD", ui.Get("CYAN"));
+            ui.Call("fork_marker", camera, size, 82, run.Fork.Alternate, "BANK", ui.Get("ORANGE"));
+            return;
+        }
         Vector2 point = extra.target(this);
         Vector3 target = new Vector3(point.X, (float)(g.sand.height(point.X, point.Y) + 3.0), point.Y);
         Vector3 delta = target - camera.Position;

@@ -116,6 +116,14 @@ A tire moves pressure toward the loaded sidewall and the rising tread. Its swept
 
 The static reservoir still has no momentum or changing water volume of its own. The sediment model does not solve a fluid velocity field. The aggregate diameters, diffusion coefficient and drag response are gameplay assumptions. Compare measured displacements and coast-down times before changing them. The optional ninth value on a saved flying parcel retains its fineness. The reader also accepts the earlier six- and eight-value records.
 
+## Heron Fork
+
+The first gate chooses a route for one rider. Both routes then cross two more planes of constant Z and converge at the checker. `HeronRun` owns the gate centers and half-widths used by both timing paths and the course mesh. Each fixed step interpolates the crossing position and time. A step over 4 m, a disabled rider or a backward pass cannot score. A miss leaves the same gate active. The third crossing records the exit split. The local record uses `8-wash1` for the best complete ghost at 12 Hz. Each route also stores the best time and the exit split belonging to that run. Local recovery disqualifies the time, even when it preserves the first two gates. A room reset returns to the rider's own slot with the clock running.
+
+The local activity uses ID 8. Room challenge 11 uses the same 316-byte beacon as the other open desert challenges. A client checks the district, start and finish before accepting an invitation. Grid slots alternate across the starting line. Each rider clocks their own finish, so results are for friendly play. There is no authoritative online leaderboard. Spectators do not join midway through a run.
+
+One mesh holds fourteen posts with sleeves and cloth. The cloth grid has a fixed stitched edge at U = 0 and a free outer edge. Bending and lateral contraction follow wind travel in the displayed frame. The printed waves, ridges and checks help distinguish gates by shape. The mesh is shared by both views and uses one surface. Pausing stops flutter, replay seeks sample wind at the cursor and closing restores live wind. Reduced motion scales the flutter to 28%. The markers have no rigid collisions.
+
 ## Weather and storage
 
 The solver and shader share a seed-dependent map of firm and loose pockets. Shear on steep slopes can start up to 18 local moving fronts. They redistribute existing material downhill, while `src/rendering/effects/SandPlumes.cs` draws bounded cosmetic grit and dust. A strip scheduler ages disturbed ground after 20 seconds and gives nearby tracks extra passes on larger maps. There is no elapsed weather while the game is closed.

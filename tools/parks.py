@@ -135,6 +135,15 @@ limit = 1 - smooth(152, 221, radius)
 h = blend(h, bed, limit)
 rock *= 1 - limit
 
+# A gravel fan under the finish lip. Carry the crest down the middle of the
+# ravine and let the original steep faces show through along both flanks.
+# The patch begins beyond the water boundary and leaves both channels intact.
+fall = soft(z - 377, 5) - soft(z - 442, 10)
+fan = 50.16 - .198 * fall + .28 * b + .24 * c + .09 * d
+span = abs(dx + 8 + 2.5 * c) / (1 + .006 * np.maximum(z - 377, 0))
+apron = smooth(373, 388, z) * (1 - smooth(434, 480, z)) * (1 - smooth(23, 61, span))
+h += apron * soft(fan - h, .54)
+
 raw = np.rint((128 + h) * 128).astype("<u2")
 raw.tofile(OUT / "park.bin")
 h = raw.astype(np.float32) / 128 - 128

@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using System.Globalization;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using static Slipcrest.Runtime.RideCollections;
@@ -22,7 +23,8 @@ public partial class ModePicker : RefCounted
         "Red Basin MX",
         "Parks & games",
         "Build a course",
-        "Custom race"
+        "Custom race",
+        "Heron Fork"
     } + ACTIONS;
     public static readonly GArray SPLIT = new GArray
     {
@@ -34,11 +36,13 @@ public partial class ModePicker : RefCounted
         "Half-mile drag",
         "Build a course",
         "Custom race",
-        "Tow rescue"
+        "Tow rescue",
+        "Heron Fork"
     } + ACTIONS;
     public static readonly GDict SUBTITLE = new GDict
     {
         ["Ride"] = "Open dunes",
+        ["Heron Fork"] = "Two lines, one finish",
         ["Valley sprint"] = "5 gates",
         ["Freestyle"] = "60 seconds",
         ["Hill climb"] = "30 seconds",
@@ -51,26 +55,31 @@ public partial class ModePicker : RefCounted
         ["Follow the leader"] = "Chase the trail"
     };
 
+    // Regular activities come in pairs, followed by the full-width
+    // recovery and fork cards, then three compact footer buttons.
+    private static int Paired(GArray items)
+    {
+        int rescue = items.IndexOf("Tow rescue");
+        return rescue >= 0 ? rescue : items.IndexOf("Heron Fork");
+    }
+
     public static string move(GArray items, string action, string cmd)
     {
         int count = items.Count - ACTIONS.Count;
+        int paired = Paired(items);
+        int rows = count - paired / 2;
         int index = items.IndexOf(action);
         bool footer = index >= count;
-        int row = footer ? 5 : index / 2;
-        int column = footer ? index - count : index % 2;
-        if (cmd == "up" || cmd == "down")
+        int row = footer ? rows : index < paired ? index / 2 : index - paired / 2;
+        int column = footer ? index - count : index < paired ? index % 2 : 0;
+        if (cmd is "up" or "down")
         {
-            row = Mathf.PosMod(row + (cmd == "down" ? 1 : -1), 6);
-            if (footer)
-            {
-                column = column == 2 ? 1 : 0;
-            }
+            row = Mathf.PosMod(row + (cmd == "down" ? 1 : -1), rows + 1);
+            if (footer) column = column == 2 ? 1 : 0;
         }
-        else
-        {
-            column = Mathf.PosMod(column + (cmd == "right" ? 1 : -1), footer ? 3 : 2);
-        }
-        return (row == 5 ? items[count + column] : items[Math.Min(row * 2 + column, count - 1)]).AsString();
+        else column = Mathf.PosMod(column + (cmd == "right" ? 1 : -1), footer ? 3 : 2);
+        int target = row == rows ? count + column : row < paired / 2 ? row * 2 + column : row + paired / 2;
+        return items[target].AsString();
     }
 
     public static bool locked(RideGame g, string id)
@@ -98,7 +107,20 @@ public partial class ModePicker : RefCounted
 
     public static void icon(Node2D ui, Vector2 p, string id, Color col)
     {
-        if (id == "Ride" || id == "Hill climb")
+        if (id == "Heron Fork")
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                var tint = side > 0 ? ui.Get("ORANGE").AsColor() : col;
+                if (col == ui.Get("PAPER").AsColor()) tint = col;
+                ui.Call("stroke", new Vector2[]
+                {
+                    p + new Vector2(0, 17), p + new Vector2(0, 9), p + new Vector2(side * 14, 2),
+                    p + new Vector2(side * 14, -8), p + new Vector2(0, -16)
+                }, tint, 3.5);
+            }
+        }
+        else if (id == "Ride" || id == "Hill climb")
         {
             int height = id == "Hill climb" ? 17 : 9;
             ui.Call("stroke", new Vector2[]
@@ -174,27 +196,39 @@ public partial class ModePicker : RefCounted
         RideGame g = ui.Get("game").As<RideGame>();
         double y = 202.0 + (s.Y - 900.0) * .35;
         int cols = items.Count - ACTIONS.Count;
+        int paired = Paired(items);
+        double pitch = 470.0 / (cols - paired / 2);
         Color muted = new Color("c4d1d7");
         for (int i = 0; i < cols; i++)
         {
             string id = items[i].AsString();
             bool active = id == selected;
             bool unavailable = locked(g, id);
-            double x = 79.0 + 344.0 * (i % 2);
-            double top = y + 94.0 * (i / 2);
-            bool wide = id == "Tow rescue";
+            bool wide = i >= paired;
+            double x = 79.0 + (wide ? 0 : 344.0 * (i % 2));
+            double top = y + pitch * (wide ? i - paired / 2 : i / 2);
             double w = wide ? 678.0 : 334.0;
             string title = id == "Ride" ? "Free ride" : id;
             string description = unavailable ? "Save a course first" : SUBTITLE.GetValueOrDefault(id, "").AsString();
-            ui.Call("slash", x, top, w, 85, active ? ui.Get("ORANGE").AsColor() : new Color("0e1c29e8"));
-            if (wide)
+            ui.Call("slash", x, top, w, pitch - 7, active ? ui.Get("ORANGE").AsColor() : new Color("0e1c29e8"));
+            if (id == "Tow rescue")
             {
                 description = "Pull your partner free";
-                ui.Call("txt", new Vector2((float)(x + w - 31), (float)(top + 51)), "‹   " + g.value(id) + "   ›", 23, active ? ui.Get("PAPER").AsColor() : ui.Get("CYAN").AsColor(), ui.Get("body").As<Font>(), 2);
+                ui.Call("txt", new Vector2((float)(x + w - 31), (float)(top + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ui.Get("PAPER").AsColor() : ui.Get("CYAN").AsColor(), ui.Get("body").As<Font>(), 2);
             }
-            icon(ui, new Vector2((float)(x + 43), (float)(top + 42)), id, active ? ui.Get("PAPER").AsColor() : (unavailable ? ui.Get("DIM").AsColor() : ui.Get("CYAN").AsColor()));
-            ui.Call("txt", new Vector2((float)(x + 81), (float)(top + 39)), title.ToUpperInvariant(), 31, unavailable && !active ? ui.Get("DIM").AsColor() : ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-            ui.Call("txt", new Vector2((float)(x + 82), (float)(top + 66)), description, 19, active ? ui.Get("PAPER").AsColor() : muted);
+            if (id == "Heron Fork")
+            {
+                var font = ui.Get("DISPLAY").As<Font>();
+                var mutedInk = new Color("102330");
+                string mark = RideEvents.record_key(RideEvents.HERON);
+                string Best(string line, string suffix) => g.@event.records.TryGetValue(mark + suffix, out var time)
+                    ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:F2}", line, time.AsDouble()) : line;
+                ui.Call("txt", new Vector2((float)(x + w - 182), (float)(top + 43)), Best("FORD", "-ford"), 23, active ? mutedInk : ui.Get("CYAN").AsColor(), font, 2);
+                ui.Call("txt", new Vector2((float)(x + w - 30), (float)(top + 43)), Best("BANK", "-bank"), 23, active ? ui.Get("PAPER").AsColor() : ui.Get("ORANGE").AsColor(), font, 2);
+            }
+            icon(ui, new Vector2((float)(x + 43), (float)(top + 36)), id, active ? ui.Get("PAPER").AsColor() : (unavailable ? ui.Get("DIM").AsColor() : ui.Get("CYAN").AsColor()));
+            ui.Call("txt", new Vector2((float)(x + 81), (float)(top + 34)), title.ToUpperInvariant(), 31, unavailable && !active ? ui.Get("DIM").AsColor() : ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
+            ui.Call("txt", new Vector2((float)(x + 82), (float)(top + 57)), description, 19, active ? ui.Get("PAPER").AsColor() : muted);
         }
         y += 480.0;
         for (int i = 0; i < ACTIONS.Count; i++)
