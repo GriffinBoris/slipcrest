@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 62 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 63 headless suites and verifies three riding layouts with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -54,6 +54,17 @@ For multiplayer, `tests/friend_pose.gd` places a rider on a shared floor 16 metr
 Run `tools/godot --headless -s tests/sediment.gd` to check submerged fall speed, entry drag, wind shelter, seam mass and saving while material is still moving. `tools/godot --headless -s tests/ford_sync.gd` measures 220 ticks of real throttle and brake input. It compares depth at the driver's rear contact on the two beds, then repeats the comparison at the same stroke age, allowing for four-tick batches and a controlled transport delay. The stall case delays a packet by 100 ms and holds later packets in order. The suite checks the volume aloft and in the bed before and after release. It also exercises empty steps, roster changes and the separate historical path.
 
 With a compatible loopback relay, run `SLIPCREST_TEST_WASH=1 tools/check-copper-rooms room_ride room_camp`. The camp test samples live depth throughout a burnout and again after moving clear, saving, joining and reconnecting. It measures a real local socket route. Network conditions over the internet will differ.
+
+### Water motion and replay
+
+Run `tools/godot --headless -s tests/wake.gd` for a real rail slide and a synthetic 40-wheel saturation test. The latter times the C# history sampler and packing loop. It excludes the engine transfer and GPU work. For a rendered slide, set `SLIPCREST_CAPTURE` to an existing output directory and run the following.
+
+```bash
+tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 \
+  --fixed-fps 30 --disable-render-loop -s tests/wake_view.gd -- --inspect --low
+```
+
+Use `--split`, `--light`, `--performance`, `--night`, `--afternoon`, `--over` or `--follow` to change the shot. The test reads the actual HDR field, checks the three signals, seeks before entry, rewinds to an exact captured frame, draws another paused frame and restores the live field byte for byte. It changes terrain detail and checks expiry. The first clear sample can be a brief hop. Frame percentiles include four 120 Hz simulation steps per display frame. The matched 60 Hz transit in `tests/wash_view.gd` uses two.
 
 ### Race the ford against the bank
 

@@ -49,6 +49,7 @@ SUITES = {
         "terrain_response": "Terrain response",
         "wash": "Heron Wash",
         "sediment": "Sediment",
+        "wake": "Wake history",
         "contact_depth": "Contact depth",
     },
     "multiplayer": {

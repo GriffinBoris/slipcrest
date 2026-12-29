@@ -324,6 +324,9 @@ public partial class RidePreferences : RefCounted
             field.material.SetShaderParameter("pixel_filter", draw_scale >= 1.0 ? 1.0 : 1.18);
             field.plants.reduced = values[VEGETATION].AsInt32() == 1 || (values[VEGETATION].AsInt32() == 0 && (light || !g.high));
         }
+        // The wet field is shared. Light terrain avoids the extra scene
+        // color copy per view while retaining wheel waves and sediment.
+        g.WaterOptics(values[TERRAIN].AsInt32() == 2 || (values[TERRAIN].AsInt32() == 0 && g.high && !light));
         g.desert.budget = draw_scale;
         g.desert.quality(g.high, full_detail, light, district_view && scale < 1.0);
         DirectionalLight3D sun = g.desert.key;

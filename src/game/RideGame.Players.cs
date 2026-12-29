@@ -110,6 +110,7 @@ public partial class RideGame
             life.clear();
         }
         replay.reset();
+        _wash?.Reset();
         @event.stop();
         bay.Visible = false;
         tow.release();

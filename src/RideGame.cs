@@ -117,6 +117,8 @@ public partial class RideGame : Node
     public double rescue_best = 0.0;
     public int rescue_count = 0;
     private WashSurface _wash;
+    internal void WaterOptics(bool enabled) => _wash?.SetOptics(enabled);
+    internal void WaterAt(double time) => _wash?.Display(time);
     public DesertSky desert = new DesertSky();
     public RideControls controls = new RideControls();
     public Node2D ui;
