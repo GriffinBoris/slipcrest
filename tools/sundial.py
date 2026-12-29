@@ -336,7 +336,17 @@ def relief(base, distance, width, target):
     rock *= 1 - chute
     # Let the trail join the existing lanes without a vertical kerb.
     track = 1 - np.clip(distance / 12., 0., 1.)
-    return delta, rock * weight, track
+    # Earthworks retain a compact wearing course over very different beds.
+    # A bench cut into the original bluff has less loose debris beneath it
+    # than a filled draw. Large joints accumulate deeper pockets of fines.
+    # Keep the pre-grading relief here so runtime contacts need no ray tests.
+    fill = smooth(-13., 5., -cut)
+    fan = smooth(-.67, .88, .69 * c + .52 * d + .38 * e + .27 * f + .55 * cleft)
+    deposit = .26 + .44 * fill + (.23 + .23 * fill) * fan
+    # Four-metre samples at 5 mm precision. Include a halo for the graded
+    # shoulders and bilinear lookups. Zeroes outside it compress well.
+    cover = np.where(distance <= 13., deposit, 0.)[::2, ::2]
+    return delta, rock * weight, track, cover
 
 
 def horizon(h, slope):
@@ -354,11 +364,13 @@ def bake(folder, proof):
     folder.mkdir(parents=True, exist_ok=True)
     base = desert()
     distance, width, target, routes = trails()
-    delta, rock, track = relief(base, distance, width, target)
+    delta, rock, track, cover = relief(base, distance, width, target)
     assert np.isfinite(delta).all() and abs(delta).max() < 255
     raw = np.rint(delta * 128 + 32768).astype("<u2")
     h = base + raw.astype("f") / 128 - 256
     raw.tofile(folder / "sundial.bin")
+    assert np.isfinite(cover).all() and 0 <= cover.min() <= cover.max() <= 1.275
+    np.rint(cover * 200).astype("u1").tofile(folder / "subgrade.bin")
     light = np.stack([horizon(h, .608), horizon(h, .162), rock * 255, track * 255], axis=-1)
     np.clip(np.rint(light), 0, 255).astype("u1").tofile(folder / "sundial_light.bin")
     with (folder / "trails.bin").open("wb") as dest:

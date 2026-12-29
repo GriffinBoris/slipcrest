@@ -22,6 +22,12 @@ A fresh checkout imported in 119.1 s on the same machine. Preloading 79 texture 
 
 After freeing the last game scene in a headless suite, call `preload("res://tests/fixtures/scene_cleanup.gd").finish(self, status)` and return. This lets local references go before the engine drains managed finalizers. Tests that inspect the scene tree after cleanup can await `drain(self)` and quit themselves. If Godot reports a fatal native crash and stalls, the runner allows three seconds for a backtrace, stops that process and reports the test as failed. The same error, warning and success checks apply on a normal exit.
 
+## Wear the Sundial trails
+
+Run `tools/godot --headless -s tests/sundial.gd` after building. The suite surveys the 13 centerlines every 3 m, checks both contact solvers on stone, salt, gravel and dune sand, then measures traffic and sustained wheelspin. Run with `-- --stress` and again with `-- --stress --reverse` to drive all 13 trails in both directions with six vehicles. Test new grades with fixed inputs before changing controller gains.
+
+For a repeatable rolling test, start on line 6 at 8 m/s with matching wheel speeds, apply 49% throttle for 94 ticks at 120 Hz and settle for 40 ticks. Preserve the ground for 12 passes. With seed 412, the truck left a 60 mm first cut and reached 165 mm after 12 passes. For sustained digs use full throttle and front brake at Sandstone Gate. The bike cut 448 mm in 8 seconds and raised a 97 mm bank. These are simulated distances in the height field. The on-screen gauge filters the contact depth over time.
+
 ## Cross Kestrel Coast
 
 Run `tools/godot --headless -s tests/coast.gd -- --stress` for all six rigs across three seeds and throttle settings. Check the split-screen return from deep water and the fallback from an underwater start. Use `tools/godot --audio-driver Dummy --disable-vsync -s tests/coast_match.gd` on a real GPU. Repeat with `--rendering-driver vulkan` to compare CPU and shader levels at strip boundaries, the crest, the ocean and the transition inland. Rebuild the shipped survey with `python3 tools/coast.py` and the short-wave texture with `python3 tools/surf.py`. Both require NumPy.

@@ -11,6 +11,9 @@ public partial class TerrainField
     private static readonly Lazy<byte[]> Canyon = new(() => Read("sundial", Side * Side * 2));
     private static readonly Lazy<byte[]> CanyonLayers = new(() => Read("sundial_light", Side * Side * 4));
 
+    private const int GradeSide = Side / 2;
+    private static readonly Lazy<byte[]> Subgrade = new(() => Read("subgrade", GradeSide * GradeSide));
+
     // Keep all three districts on the existing two samplers. Each long
     // coastal strip borrows one column from its neighbor on both sides.
     private static Image Atlas(Image.Format format, byte[] park, byte[] canyon, byte[] shore)
@@ -62,6 +65,19 @@ public partial class TerrainField
         return 1 - Smooth(67, 145, Sqrt(u * u + v * v));
     }
 
+    // The compact gravel at the top affects grip. The underlying cut or
+    // fill determines how far a spinning wheel can excavate. Four metres
+    // between soundings, with a continuous bed across every junction.
+    private static double RoadDepth(double x, double z)
+    {
+        var data = Subgrade.Value;
+        double u = (x + 2048) * .25, v = (z + 1536) * .25;
+        int n = (int)u + (int)v * GradeSide;
+        double f = u - (int)u;
+        double Row(int i) => Mix(data[i], data[i + 1], f);
+        return .005 * Mix(Row(n), Row(n + GradeSide), v - (int)v);
+    }
+
     internal const double ThinCover = .018;
 
     // Loose cover above hard sandstone, graded roadbed or evaporites.
@@ -78,11 +94,14 @@ public partial class TerrainField
         }
         if (!InCanyon(x, z)) return double.PositiveInfinity;
         var bed = Sundial(x, z);
-        double road = .69 * (1 - Smooth(2.8, 5.4, 12 * (1 - bed.Y)));
-        double exposure = Max(Max(bed.X, road), .91 * LakeCrust(x, z));
-        if (exposure <= 0) return double.PositiveInfinity;
+        double exposure = Max(bed.X, .91 * LakeCrust(x, z));
         double loose = 1 - exposure;
-        return ThinCover + loose * (.066 / exposure + .76 * loose);
+        double rock = exposure > 0 ? ThinCover + loose * (.066 / exposure + .76 * loose) : double.PositiveInfinity;
+        double road = 1 - Smooth(2.8, 5.4, 12 * (1 - bed.Y));
+        if (road <= 0) return rock;
+        // A trail crossing rock can't deepen it. Fade the fill constraint
+        // into the open dune on both shoulders, with no vertical ledge.
+        return Min(rock, Max(ThinCover, RoadDepth(x, z)) / road);
     }
 
     private static double SurveyHeight(byte[] data, double u, double v)
