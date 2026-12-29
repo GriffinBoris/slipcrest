@@ -21,10 +21,22 @@ func expect(condition: bool, label: String):
 
 
 func check():
+	var managed = preload("res://tests/ManagedMetrics.cs").new()
+	var children = root.get_child_count()
 	test_garage()
+	await process_frame
 	for id in [0, 1, 3]:
 		test_handoff(id)
+		await process_frame
 	test_split()
+	# Six complete games are created and freed in one headless run. Flush
+	# queued frees, then drain wrappers while the native bindings still exist.
+	# A second pass releases children formerly owned by those wrappers.
+	for pass_index in 2:
+		await process_frame
+		managed.DrainFinalizers()
+	await process_frame
+	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Integration: %d checks, %d failures" % [checks, errors])
 	quit(1 if errors else 0)
 

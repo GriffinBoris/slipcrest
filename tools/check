@@ -103,7 +103,14 @@ def run(name, args, marker=None):
     output = log.read_text(errors="replace")
     if (result.returncode or re.search(r"ERROR:|^FAIL |WARNING:", output, re.M)
             or (marker and not re.search(marker, output, re.M))):
-        print("\n".join(output.splitlines()[-80:]), flush=True)
+        # A long error cascade during shutdown can push the first failure
+        # (and the suite result) out of the tail of the CI log.
+        lines = output.splitlines()
+        if len(lines) > 100:
+            first = next((i for i, line in enumerate(lines) if re.search(r"ERROR:|^FAIL |WARNING:", line)), 0)
+            start = max(0, min(first - 10, len(lines) - 100))
+            lines = lines[start:start + 40] + [f"… {len(lines) - start - 100} lines omitted …"] + lines[-60:]
+        print("\n".join(lines), flush=True)
         raise SystemExit(f"{name} failed. See {log}.")
     return output
 
