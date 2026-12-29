@@ -23,6 +23,7 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Synchronize terrain | `simulation/multiplayer/SweepStream.cs` | Contact encoding and replay. `RoomContacts.cs` schedules sweeps and `PatchRepair.cs` blends quiet patches |
 | Encode vehicles | `network/PoseCodec.cs` and `RideCodec.cs` | Fixed packet layout, range checks, contact validation and atomic updates |
 | Replay a two-rider dig | `simulation/multiplayer/SweepStream.Batches.cs` and `SandChannel.cs` | Capture the wind tile and contact order, buffer missing packets and spread catch-up over frames |
+| Free ride starts | `network/RoomRide.Drops.cs`, `gameplay/CoastDrops.cs` | Resolve a named start before spawning, preserve the room identity and check landing space for travel |
 | Connect players | `network/RoomRide.cs` and `network/FriendRide.cs` | Room membership, session state, transport and message routing |
 | Time a race or score a trick | `gameplay/RaceSession.cs` and `RaceRun.cs` | Gate crossings, race clock, record persistence, freestyle scoring and results |
 | Change Heron Fork | `gameplay/HeronRun.cs` and `rendering/terrain/HeronFlags.cs` | Course geometry, route choice, splits and recovery shared by local races and room challenges. The flag shader follows the replay clock |

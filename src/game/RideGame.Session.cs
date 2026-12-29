@@ -43,7 +43,7 @@ public partial class RideGame
         if (!training)
         {
             Vector2 at = start_at(site);
-            area_center = at;
+            area_center = OpenRoom ? Vector2.Zero : at;
             double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : CoastDrops.Heading(site);
             if (activity == RideEvents.CUSTOM && !@event.worlds.ContainsKey(world_seed))
             {

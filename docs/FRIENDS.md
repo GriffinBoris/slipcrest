@@ -6,7 +6,9 @@ Each rider gets a full screen and their own camera. All players should [install 
 
 Everyone needs the same build to share terrain. Use 0.33.2 on every device for Kestrel Coast and Sundial Canyon. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
-For **Kestrel Coast**, use **Multiplayer → Online free ride**. A room created with Kestrel Beach, Alder Flats or Whaleback Dunes selected starts everyone at Razorback. Ride north through the dunes, or open **Pause → Teleport to rider** once a friend reaches the coast. If the host reopens a camp at the shore, the saved terrain streams to you as you approach. Split screen can start at the three coastal drops directly.
+**Kestrel Coast in the development build** can be picked directly under **Multiplayer → Online free ride**. Move up from **Create ride** to **Drop zone**. From Launch Valley press right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. Press **A / Enter** to return to Create ride and confirm again. Friends join at the same drop. The solo setting stays as you left it. Private pair and LAN still start at Razorback for a coastal selection.
+
+**On 0.33.2**, highlight **Single Player → Free ride**. Press **RB / E** for setup and go down three rows to **Drop zone**. From Launch Valley move right once to Kestrel Beach. Back out twice to the garage and create an online free ride. Everyone starts at Razorback. Ride north through the dunes, or use **Pause → Teleport to rider** once a friend is there. In **Pause → Desert map → Places** press up three times from Current position to find Kestrel Beach. Press **A / Enter** to share a pin. If you started too far away to see the coast, create a new room with the coastal selection.
 
 You can ride **Heron Wash** and race **Heron Fork** solo or in split screen. With that drop selected, creating a room, a private pair or a LAN ride starts everyone at Launch Valley. Choosing another supported drop still works. The east district stays dry during shared rides. Leaving restores your local drop and tracks.
 
@@ -33,7 +35,7 @@ Select **Multiplayer → Online races & tag** to create a private ride or enter 
 
 Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
-- **Pause → Desert map** lets you share a pin. Select a friend's pin and press A or Enter to follow it. Pin your current position to clear your route. The map does not move your vehicle during multiplayer.
+- **Pause → Desert map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. In development builds **X / C** takes you to a named drop on this tab. The three coastal drops are first, even if the room started in an eastern park. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
 - After a temporary connection loss, the game makes up to three attempts to rejoin the same ride. The room must still exist and have a free seat. Your vehicle stays where you left it. A successful reconnect gives you a new rider ID and clears towing and your challenge entry. If the creator reconnects, that new seat cannot replace the creator's camp.
 

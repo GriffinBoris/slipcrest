@@ -31,6 +31,10 @@ func browser():
 	lobby.addresses = [spec.FriendLobbyInternet, spec.FriendLobbyDirect]
 	expect(lobby.press("ok") == "host", "code-only by default")
 	lobby.press("up")
+	lobby.press("right")
+	expect(lobby.zone == 15 and lobby.press("ok") == "" and lobby.choice == 0, "choose beach in lobby without hosting")
+	lobby.press("up")
+	lobby.press("up")
 	expect(lobby.press("ok") == "public", "public is opt-in")
 	lobby.press("up")
 	expect(lobby.press("ok") == "browse", "browse from controller")
@@ -151,7 +155,8 @@ func run():
 	room.room._notice('{"roster":[[1,0]]}')
 	room.tick(g, 1.0 / 60.0)
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
-	expect(g.inside_area(Vector2(4000., 300.)) and not g.inside_area(Vector2(4200.,0.)), "half-width district")
+	expect(g.inside_area(Vector2(4200.,0.)) and g.inside_area(Vector2(-5216.,7240.)) and g.inside_area(Vector2(12868.,260.)), "all free ride districts share a room")
+	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
 	expect(not g.sand.field.Flooded and offline.field.Flooded, "network ride leaves local water untouched")
 	var here:Vector2 = g.area_center
 	g.area_center = Vector2(12868.,260.)
@@ -162,7 +167,10 @@ func run():
 	local.p.x = 4100.
 	local.v.x = 25.
 	g.boundary(local)
-	expect(local.p.x <= 4096. and local.v.x < 0., "edge contains a moving rider")
+	expect(local.p.x == 4100. and local.v.x == 25., "old compact edge is open online")
+	local.p.x = 30725.
+	g.boundary(local)
+	expect(local.p.x <= 30720. and local.v.x < 0., "far edge contains a moving rider")
 	local.spawn(Vector2.ZERO)
 	for i in range(2,12):
 		if i < 11:

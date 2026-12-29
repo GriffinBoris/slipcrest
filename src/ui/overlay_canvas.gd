@@ -78,6 +78,26 @@ func box(x: float, y: float, w: float, h: float, c: Color):
 	draw_rect(Rect2(x, y, w, h), c)
 
 
+# Use the same focus, spacing and drop selector in the garage and on a ride.
+func fitted(s: String, face: Font, px: int, limit: float) -> int:
+	var width := face.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return px if width <= limit else maxi(14, floori(px * limit / width))
+
+
+func menu_choice(x: float, y: float, w: float, h: float, label: String, value: String, active: bool, selector := false):
+	box(x, y, w, h, ORANGE if active else Color("142432"))
+	if selector and not active:
+		box(x, y, 4., h, CYAN)
+	var space := minf(w * .52, body.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x)
+	var cap := label.to_upper()
+	var px := fitted(cap, DISPLAY, mini(32, roundi(h * .6)), w - 58 - space)
+	txt(Vector2(x + 21, y + h * .5 + px * .34), cap, px, INK if active else PAPER, DISPLAY)
+	if not value.is_empty():
+		px = fitted(value, body, 23, space)
+		var shade := INK if active else (CYAN if selector else DIM)
+		txt(Vector2(x + w - 22, y + h * .5 + px * .34), value, px, shade, body, 2)
+
+
 # A compact first-person display occupies the existing right instrument
 # area, including narrow split-screen panels. Read the live chassis only.
 func cockpit(m, size: Vector2, hue: Color):

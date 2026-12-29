@@ -86,6 +86,8 @@ public partial class FriendRide : RefCounted
         }
     }
 
+    protected virtual int StartSite => link.world[4];
+
     public void begin(RideGame g)
     {
         // Start from a fresh instance of the same world. The session may never
@@ -112,7 +114,7 @@ public partial class FriendRide : RefCounted
         next_send = 0;
         last_pose = 0;
         g.world_seed = (int)BinaryPrimitives.ReadUInt32LittleEndian(link.world.AsSpan(0));
-        g.site = link.world[4];
+        g.site = StartSite;
         g.weather = link.world[5];
         g.activity = RideEvents.FREE;
         g.layout = 0;

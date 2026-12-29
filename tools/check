@@ -61,6 +61,7 @@ SUITES = {
         "friend_link": "Friend link",
         "friend_lobby": "Friend lobby",
         "room_state": "Room state",
+        "open_rooms": "Open rooms",
         "friend_pose": "Friend pose",
         "friend_ride": "Friend ride",
         "relay_link": "Relay link",

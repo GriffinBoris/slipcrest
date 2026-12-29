@@ -12,13 +12,15 @@ For a fast beach run, stay on the sand past the creek. Half a kilometre west of 
 
 Try the open gap straight ahead of the Alder Flats start before weaving through the woods. The pale trees have forked trunks. The taller pines favor high ground. Grass, reeds and ferns bend beneath the vehicle. A tire can go through a fern, but a glancing hit on a trunk turns the chassis and a hard hit can eject the rider.
 
-In 0.33.2 a shared ride with a coastal drop selected starts at Razorback. Ride north together. Only the flooded east district and Heron Fork are restricted to local play.
+**Online free ride in development** has a Drop zone row above Create ride. Use **RB / E** to change it without leaving Create ride, or move up and choose with left and right. Confirm **Create ride** and share the code. You can also use **Pause → Desert map → Places** in an existing free ride. Select a coastal stop and press **X / C** to travel there.
+
+On **0.33.2**, select a coastal drop in Single Player by highlighting Free ride and pressing **RB / E**, then back out to Multiplayer and create the room. The group starts at Razorback. Ride north together. The flooded east district and Heron Fork remain local.
 
 ## Ride Sundial Canyon
 
 Start in **Free ride → Launch Valley**. Bear right from the starting line toward the numbered board and go through the sandstone arch. Follow the orange posts. At the first fork climb The Staircase for the high rim, or take the channel through Sundial Canyon. The 13 gravel trails cover 13.615 km in total. Continue straight past the last valley sprint marker for a long sandy jump through the walls. Its outer shoulders have steeper takeoffs. Use identical builds for all riders.
 
-**Pause → Desert map → Trails** uses E or RB to switch tabs. Choose a trail, change the zoom with left or right and press R or Y to reverse the start. Enter or A places a waypoint. C or X takes both local riders there, facing down the trail. The place list keeps its own zoom. Online, pin a meeting point instead of travelling.
+**Pause → Desert map → Trails** uses E or RB to switch tabs. Choose a trail, change the zoom with left or right and press R or Y to reverse the start. Enter or A places a waypoint. C or X takes both local riders there, facing down the trail. The place list keeps its own zoom. Online, use a pin to meet at a timed trailhead. Travel is available at named drops on the Places tab.
 
 Ride through the first 12 metres to start timing. The last 12 metres are also clear of the clock so you can turn at a junction. Stay within 15 m of the trail. A reset, tow, swap, crash or shortcut cancels the time. Personal bests are separate for each vehicle and direction. Finish all 13 on your profile to unlock the Sundial paint and kit in the workshop. The crew count combines the trails ridden this outing on the same screen or in a room. Teammates cannot change your personal journal. The three-byte stamp travels in the existing free-ride beacon and a late joiner learns the current count from other riders.
 

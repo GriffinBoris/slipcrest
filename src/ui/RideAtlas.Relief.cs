@@ -89,9 +89,16 @@ public partial class RideAtlas
                 pen.Dot(pos, 8, Black);
                 pen.Dot(pos, 5, row[2].AsBool() ? Paper : Amber);
             }
-            var cursor = frame.GetCenter();
+            var cursor = project(rows[index].AsGodotArray()[1].AsVector2());
             ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Black, 6, true);
             ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Amber, 3, true);
+        }
+
+        if (!trails && span > 4000)
+        {
+            var coast = project(new Vector2(0, -3072));
+            if (frame.Grow(-28).HasPoint(coast))
+                pen.Label(Math.Clamp(coast.X, 790, 1370), coast.Y, "KESTREL COAST", 22, Cyan, true, 1, 4);
         }
 
         if (g.session is RoomRide room)

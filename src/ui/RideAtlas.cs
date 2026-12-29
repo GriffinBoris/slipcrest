@@ -280,6 +280,10 @@ public partial class RideAtlas : RefCounted
         index = 0;
         zoom = 0;
         rows = new GArray { new GArray { "Current position", flat(g.riders[0].As<Machine>()), false } };
+        // Keep the coast on the first page even when nine riders share pins.
+        for (int k = 0; k < CoastDrops.Count; k++)
+            if (local(g) || g.inside_area(CoastDrops.Sites[k]))
+                rows.Add(new GArray { CoastDrops.Names[k], CoastDrops.Sites[k], true });
         if (g.session is RoomRide)
         {
             foreach (Variant id in ((RoomRide)g.session).rally.extra.pins.Keys)
@@ -299,7 +303,7 @@ public partial class RideAtlas : RefCounted
                 rows.Add(new GArray { District.NAMES[j].AsString(), District.SITES[j].AsVector2(), true });
             }
         }
-        for (int i = 0; i < CoastDrops.First + CoastDrops.Count; i++)
+        for (int i = 0; i < CoastDrops.First; i++)
         {
             if (i == RideGame.MARKED || (i == Parks.WashDrop && !g.sand.field.Flooded))
             {

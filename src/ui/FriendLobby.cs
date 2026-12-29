@@ -17,7 +17,21 @@ public partial class FriendLobby : RefCounted
     public string message = "";
     public int choice = 0;
     public bool has_camp = false;
-    public bool dry_launch, coastal_launch;
+    public bool dry_launch { get; private set; }
+    public bool coastal_launch => CoastDrops.Contains(zone);
+    public int zone { get; private set; }
+    private bool _wash;
+    private bool _pairCoast, _pairWash;
+
+    internal void ChooseStart(int site, bool wash)
+    {
+        _wash = wash;
+        _pairCoast = CoastDrops.Contains(site);
+        _pairWash = site == Parks.WashDrop;
+        dry_launch = _pairWash && !wash;
+        zone = dry_launch || site == RideGame.MARKED ? 0 : site;
+    }
+
     public int cursor = 0;
     public string _draft = string.Concat(Enumerable.Repeat(" ", 16));
     public bool _pad = false;
@@ -84,7 +98,17 @@ public partial class FriendLobby : RefCounted
             }
             if (cmd is "up" or "down")
             {
-                choice = Mathf.PosMod(choice + (cmd == "down" ? 1 : -1), group() ? (has_camp ? 5 : 4) : 2);
+                int step = cmd == "down" ? 1 : -1;
+                // The drop row sits just above Create. Keep the two join
+                // actions in the same order on every network.
+                choice = group() ? Mathf.PosMod(choice + 1 + step, has_camp ? 6 : 5) - 1
+                    : Mathf.PosMod(choice + step, 2);
+                message = "";
+            }
+            else if (group() && (cmd is "prev_tab" or "next_tab" || (choice == -1 && cmd is "left" or "right")))
+            {
+                zone = CoastDrops.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false, _wash);
+                dry_launch = false;
                 message = "";
             }
             else if ((cmd is "left" or "right") && choice < 2 && (choice == 0 || addresses.Contains(INTERNET)) && addresses.Count > 1)
@@ -96,6 +120,11 @@ public partial class FriendLobby : RefCounted
             else if (cmd == "ok")
             {
                 message = "";
+                if (choice == -1)
+                {
+                    choice = 0;
+                    return "";
+                }
                 if (choice == 0)
                 {
                     if (addresses.Count == 0)
@@ -335,8 +364,8 @@ public partial class FriendLobby : RefCounted
                 {
                     note = "Host with the drop zone and weather you chose in the garage.";
                 }
-                if (coastal_launch) note = "Coastal rooms start at Razorback. Ride north to the sea.";
-                if (dry_launch) note = "Heron Wash is local. Hosting starts in Launch Valley.";
+                if (_pairCoast) note = "Coastal rooms start at Razorback. Ride north to the sea.";
+                if (_pairWash) note = "Heron Wash is local. Hosting starts in Launch Valley.";
                 hint = "↑ ↓   Select      ";
                 if (addresses.Count > 1)
                 {
@@ -448,40 +477,36 @@ public partial class FriendLobby : RefCounted
         string hint = "↑ ↓   Select       A / Enter   Open       B / Esc   Back";
         if (state == "choose")
         {
-            GArray labels = new GArray { "CREATE RIDE", "JOIN WITH CODE", "BROWSE RIDES", "CREATE PUBLIC RIDE" };
-            GArray values = new GArray { "Code only", "4 digits", "Live list", "Listed" };
-            if (has_camp)
+            float left = (float)x, top = (float)y;
+            string[] labels = ["Create ride", "Join with code", "Browse rides", "Create public ride", "Reopen camp"];
+            string[] values = ["Code only", "4 digits", "Public", "Listed", "New code"];
+            string drop = RideGame.PlaceName(zone);
+            note = "Online free ride    /    Up to 10 riders";
+            for (int i = -1; i < (has_camp ? 5 : 4); i++)
             {
-                labels.Add("REOPEN CAMP");
-                values.Add("New code");
+                float row = top + 274 + 66 * (i + 1) + (i == -1 ? 0 : 12);
+                bool active = choice == i;
+                ui.Call("menu_choice", left, row, 702, 60, i == -1 ? "Drop zone" : labels[i],
+                    i == -1 ? $"‹   {drop}   ›" : values[i], active, i == -1);
             }
-            for (int i = 0; i < labels.Count; i++)
+            string detail = choice switch
             {
-                double top = y + 280.0 + 77.0 * i;
-                bool active = i == choice;
-                ui.Call("box", x, top, WIDTH - 24.0, 72.0, active ? ui.Get("ORANGE").AsColor() : new Color("23303dc7"));
-                if (active)
-                {
-                    ui.Call("box", x - 10.0, top, 5.0, 72.0, ui.Get("ORANGE").AsColor());
-                }
-                ui.Call("txt", new Vector2((float)(x + 21.0), (float)(top + 48.0)), labels[i].AsString(), 36, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-                ui.Call("txt", new Vector2((float)(x + WIDTH - 49.0), (float)(top + 46.0)), values[i].AsString(), 23, active ? ui.Get("PAPER").AsColor() : ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 2);
-            }
-            GArray details = new GArray
-            {
-                "Anyone with the code can join. The ride stays off the list.",
-                "Enter the four digits from another rider’s pause menu.",
-                "Find a live public ride. Join as soon as a spot opens.",
-                "Anyone browsing public rides can join this session."
+                -1 when coastal_launch => CoastDrops.Guide[zone - CoastDrops.First],
+                -1 => "Choose where everyone starts when you create a ride.",
+                0 or 3 when dry_launch => "Heron Wash is local. Choose another drop above.",
+                0 => $"Start at {drop}. Share the four-digit code with friends.",
+                1 => "Enter the four digits from your friend's pause menu.",
+                2 => "Choose a public ride with a free seat.",
+                3 => $"Start at {drop}. Anyone browsing public rides can join.",
+                _ => "Return to your saved start and tracks with a new code."
             };
-            details.Add("Reopen your last private checkpoint with a new code.");
-            if (coastal_launch && choice is 0 or 3) note = "Hosting at Razorback. Ride north to the sea.";
-            if (dry_launch && choice is 0 or 3) note = "Heron Wash is local. Hosting in Launch Valley.";
-            ui.Call("txt", new Vector2((float)x, (float)(y + 696.0)), details[choice].AsString(), 23, ui.Get("PAPER").AsColor());
-            if (choice < 2 && addresses.Count > 1)
-            {
-                ui.Call("txt", new Vector2((float)x, (float)(y + 726.0)), "‹  ›    Internet   /   Change network or use private pair", 22, ui.Get("CYAN").AsColor());
-            }
+            ui.Call("txt", new Vector2(left, top + 716), detail, 22);
+            if (choice is 0 or 1 && addresses.Count > 1)
+                ui.Call("txt", new Vector2(left, top + 749), "← →   Network    /    Internet, private pair or LAN", 20, ui.Get("DIM").AsColor());
+            if (choice == -1)
+                hint = "← →   Change drop       A / Enter   Done       B / Esc   Back";
+            else if (choice is 0 or 3)
+                hint = "LB RB / Q E   Drop zone       A / Enter   Create       B / Esc   Back";
         }
         else if (state == "browse")
         {

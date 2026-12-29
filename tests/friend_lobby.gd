@@ -194,6 +194,8 @@ func online():
 		l.message = "0041" if state in ["starting", "approve"] else ""
 		l.draw(paper, paper.size)
 		expect(not paper.clipped, state + " internet fits")
+		if state == "choose":
+			expect("DROP ZONE" in paper.labels and "CREATE RIDE" in paper.labels, "host sees their start before creating a room")
 		if state in ["starting", "approve"]:
 			expect("0041" in paper.labels and "MATCH NUMBER" in paper.labels, "pairing number with leading zeros")
 		if state == "entry" or state == "hosting":

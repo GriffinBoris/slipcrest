@@ -144,7 +144,7 @@ public partial class FriendLink : RefCounted
     // Current relays recognize Razorback as the nearest inland departure.
     internal int Launch(int site)
     {
-        if (site is >= CoastDrops.First and < CoastDrops.First + CoastDrops.Count) return 2;
+        if (CoastDrops.Contains(site)) return CoastDrops.Gateway;
         return site == RideGame.MARKED || (site == Parks.WashDrop && !WashSupported) ? 0 : site;
     }
 

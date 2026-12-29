@@ -31,7 +31,7 @@ public partial class RideAtlas
         else DrawPlaces(pen, m);
         DrawRelief(pen, g);
         pen.Plate(74, 821, 1436, 2, Edge);
-        string fast = local(g) && stranded == null && (trails || rows[index].AsGodotArray()[2].AsBool())
+        string fast = TravelAvailable(g)
             ? "       X / C   Fast travel" : "";
         string hints = trails
             ? "↑ ↓   Trail       ← →   Zoom       Y / R   Reverse       A / Enter   Pin start"
@@ -45,12 +45,19 @@ public partial class RideAtlas
         int start = Clamp(index - 4, 0, Max(0, rows.Count - 9));
         int top = _available == 0 ? 183 : 232;
         var origin = rows[0].AsGodotArray()[1].AsVector2();
+        if (rows.Count > 9)
+        {
+            pen.Plate(546, top, 4, 410, Edge);
+            pen.Plate(546, top + 410f * start / rows.Count, 4, 410f * 9 / rows.Count, Cyan);
+            pen.Label(538, 666, $"{index + 1} / {rows.Count}", 19, Dim, align: 2);
+        }
         for (int j = start; j < Min(start + 9, rows.Count); j++)
         {
             int y = top + (j - start) * 46;
             var entry = rows[j].AsGodotArray();
             bool selected = j == index;
             pen.Plate(74, y, 464, 42, selected ? Copper : Slate);
+            if (j >= 1 && j <= CoastDrops.Count && !selected) pen.Plate(74, y, 4, 42, Cyan);
             pen.Label(91, y + 30, entry[0].AsString().ToUpperInvariant(), 25, selected ? Black : Paper, true, maxWidth: 332);
             float miles = entry[1].AsVector2().DistanceTo(origin) / Mile;
             pen.Label(523, y + 28, Invariant($"{miles:F1} MI"), 18, selected ? Black : Dim, align: 2);

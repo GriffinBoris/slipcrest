@@ -222,7 +222,7 @@ func menu(s: Vector2, paused: bool):
 	elif list[game.cursor] == "Teleport to rider":
 		hint = "Choose a rider, then A / Enter to travel or X / C to watch."
 	elif list[game.cursor] == "Desert map":
-		hint = "Pick a rider’s pin or share your own." if online else "Pin a stop, find salvage or fast travel to a drop."
+		hint = "Share a pin or fast travel to a named drop." if online else "Pin a stop, find salvage or fast travel to a drop."
 	elif list[game.cursor] == "Recovery call":
 		hint = "Find a stranded quad and tow it 60 ft for 125 CR."
 	elif list[game.cursor] == "Winch":

@@ -63,8 +63,23 @@ public partial class RideAtlas
         }
         else
         {
-            span = zoom switch { 0 => 2400, 1 => 650, _ => 17000 };
             center = rows[index].AsGodotArray()[1].AsVector2();
+            // Frame the waterline in the opening survey. Selecting a place
+            // reveals its approach. Region covers all named drops.
+            span = zoom switch
+            {
+                0 when index == 0 => Math.Clamp(2.8 * (center.Y + 3150), 2400, 30000),
+                0 => 2400,
+                1 => 650,
+                _ => 25000
+            };
+            if (zoom == 2)
+            {
+                var region = new Vector2(3500, 2200);
+                var offset = (center - region).Abs();
+                span = Math.Max(span, Math.Max(2.3 * offset.X, 3 * offset.Y));
+                center = region;
+            }
         }
         chart = _relief.Draw(g.sand.field, center, (float)span);
         if (trails) _relief.Profile(g.sand.field, Selection, returning);
@@ -110,15 +125,29 @@ public partial class RideAtlas
                 g.resume();
                 g.notify_user(has_pin ? (g.session.playing ? "Shared pin   /   " : "Route   /   ") + title : "Waypoint cleared");
             }
-            else if ((trails || row[2].AsBool()) && local(g) && stranded == null)
+            else if (TravelAvailable(g))
             {
-                Travel(g, goal);
+                if (local(g)) Travel(g, goal);
+                else
+                {
+                    if (!((RoomRide)g.session).TravelTo(g, goal)) return;
+                    has_pin = false;
+                    _target = -1;
+                    g.resume();
+                }
                 g.notify_user(title);
             }
             return;
         }
         else return;
         if (g.views.Count != 0) redraw(g);
+    }
+
+    private bool TravelAvailable(RideGame g)
+    {
+        if (stranded != null || (!trails && !rows[index].AsGodotArray()[2].AsBool())) return false;
+        if (local(g)) return true;
+        return !trails && !g.tow.attached && g.session is RoomRide { CanTravel: true };
     }
 
     private void Travel(RideGame g, Vector2 point)

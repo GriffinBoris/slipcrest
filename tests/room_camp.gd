@@ -45,9 +45,10 @@ func player(n):
 	return g
 
 
-func wait_until(ok: Callable):
+func wait_until(ok: Callable, owner=null):
 	for i in 960:
 		pace()
+		if owner and coast: owner.session.rally.step(owner, DT)
 		if ok.call():
 			return true
 		await process_frame
@@ -76,10 +77,10 @@ func run():
 	var base: Vector2=a.session.origin
 	var b=player(2)
 	join(b,code)
-	check(await wait_until(func(): return b.session.playing),"friend joined")
+	check(await wait_until(func(): return b.session.playing, a),"friend joined")
 	var flooded:bool = a.site==14 or coast
 	if coast:
-		check(a.site == 2 and b.site == 2,"online coast fallback agreed")
+		check(a.site == 16 and b.site == 16,"online creek departure agreed")
 	if flooded:
 		var ford := Vector2(216.,-2318.) if coast else Vector2(12868.,231.)
 		a.riders[0].spawn(ford)
@@ -130,6 +131,7 @@ func run():
 	await process_frame
 	a=player(1)
 	check(a.lobby.has_camp,"fresh game detects saved camp")
+	a.press(-2,"up") # drop selector
 	a.press(-2,"up")
 	check(a.lobby.choice==4,"camp is reachable with controller")
 	a.press(-2,"ok")
@@ -138,11 +140,11 @@ func run():
 	check(absf(a.sand.offset(p.x,p.z)-depth)<.001,"full rut restored at the host")
 	b=player(2)
 	join(b,a.session.room.invite)
-	check(await wait_until(func(): return b.session.playing),"fresh friend joined restored room")
+	check(await wait_until(func(): return b.session.playing, a),"fresh friend joined restored room")
 	if coast:
-		# Restored patches stream around the guest. Start at the relay's
-		# drop and use the pause menu to reach the host at the creek.
-		check(b.site == 2 and b.riders[0].p.distance_to(a.riders[0].p)>500., "guest starts inland")
+		# A guest starts on the original grid, separate from the host's saved
+		# position. Use the rider menu to approach the active cut.
+		check(b.site == 16 and b.riders[0].p.distance_to(a.riders[0].p)>10., "guest starts at Alder Flats")
 		for i in 120:
 			pace()
 			a.advance(DT,[[0.,0.,0.,0.,0.,false]])

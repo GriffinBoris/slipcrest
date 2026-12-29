@@ -66,7 +66,7 @@ public partial class RoomPlay : RefCounted
 
     public Vector2[] course(RideGame g, byte[] data)
     {
-        return ChallengeSession.Course(data, g.area_center, RideGame.HALF_WIDTH - 4.0);
+        return ChallengeSession.Course(data, g.area_center, g.AreaExtent);
     }
 
     public void mark(RideGame g, Rally r)

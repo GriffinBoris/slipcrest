@@ -68,7 +68,9 @@ public partial class RideGame
         orbit_menu();
     }
 
-    public string place_name(int zone)
+    public string place_name(int zone) => PlaceName(zone);
+
+    internal static string PlaceName(int zone)
     {
         if (zone >= CoastDrops.First) return CoastDrops.Names[zone - CoastDrops.First];
         if (zone >= PARK_START)

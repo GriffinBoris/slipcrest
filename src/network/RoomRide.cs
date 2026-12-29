@@ -44,10 +44,13 @@ public partial class RoomRide : FriendRide
         if (action is "host" or "public" or "camp" or "join" or "browse")
         {
             camp = new RoomCamp();
+            _coast = -1;
+            _waitUntil = 0;
+            _inspected = 0;
         }
         if (action == "camp")
         {
-            byte[] world = RoomCamp.read_world(g);
+            byte[] world = RoomCamp.ReadWorld(g, out _coast);
             if (!room.Accepts(world))
             {
                 g.lobby.message = "Camp save unavailable";
@@ -63,7 +66,9 @@ public partial class RoomRide : FriendRide
         }
         else if (action is "host" or "public")
         {
-            int zone = room.Launch(g.site);
+            int selected = rally.copper == null ? g.lobby.zone : g.site;
+            if (CoastDrops.Contains(selected)) _coast = selected;
+            int zone = room.Launch(selected);
             if (!room.prepare_world(profile(g), g.world_seed, zone, g.weather))
             {
                 return;
@@ -114,13 +119,19 @@ public partial class RoomRide : FriendRide
         warned_version = false;
         int seat = room.seats[room.you].AsInt32();
         launch_offset = new Vector2((float)((seat % 5 - 2) * 6.0), (float)(-(seat / 5) * 8.0));
+        if (CoastDrops.Contains(g.site))
+        {
+            float angle = CoastDrops.Heading(g.site);
+            launch_offset = Grid(seat, angle);
+            if (FindLanding(g, origin, angle, out var spot)) launch_offset = spot - origin;
+        }
         if (camp.reopen && g.inside_area(camp.anchor))
         {
             g.riders[0].As<Machine>().spawn(camp.anchor, camp.heading);
         }
         else
         {
-            g.riders[0].As<Machine>().spawn(origin + launch_offset);
+            g.riders[0].As<Machine>().spawn(origin + launch_offset, CoastDrops.Heading(g.site));
         }
         room.mine = profile(g);
         if (g.cameras.Count != 0)
@@ -227,6 +238,7 @@ public partial class RoomRide : FriendRide
         }
         if (!playing)
         {
+            if (WaitingForStart()) return;
             begin(g);
         }
         if (ground != null)
@@ -726,7 +738,7 @@ public partial class RoomRide : FriendRide
             }
             if (cmd == "restart")
             {
-                m.spawn(origin + launch_offset);
+                m.spawn(origin + launch_offset, CoastDrops.Heading(g.site));
             }
             else
             {
@@ -848,21 +860,7 @@ public partial class RoomRide : FriendRide
         {
             double angle = yaw + (i % 8) * Math.PI * .25;
             Vector2 p = new Vector2(other.p.X, other.p.Z) - new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle)) * (float)(8.0 + 5.0 * (i / 8));
-            if (ground.normal(p.X, p.Y, 1.0).Y < .85 || !g.inside_area(p))
-            {
-                continue;
-            }
-            bool clear = true;
-            foreach (Variant riderValue in new GArray(peers.Values))
-            {
-                RoomRider rider = riderValue.As<RoomRider>();
-                if (p.DistanceTo(new Vector2(rider.model.p.X, rider.model.p.Z)) < 6.0)
-                {
-                    clear = false;
-                    break;
-                }
-            }
-            if (clear)
+            if (ClearLanding(g, p))
             {
                 unhook(g);
                 g.riders[0].As<Machine>().spawn(p, yaw);

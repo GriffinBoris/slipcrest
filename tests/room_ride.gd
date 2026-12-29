@@ -33,7 +33,7 @@ func player(n: int):
 	root.add_child(g)
 	g.selection[0] = n % 6
 	g.room_endpoint = endpoint
-	if n == 0 and not public_test: g.site = 15 if coast else 14
+	if n == 0 and not public_test: g.site = 0 if coast else 14
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2, "ok")
 	clients.append(g)
@@ -51,6 +51,10 @@ func join_room(g, digits: String):
 func until(condition: Callable, seconds := 8.):
 	var end := Time.get_ticks_msec() + int(seconds * 1000.)
 	while not condition.call() and Time.get_ticks_msec() < end:
+		# Demo mode has no automatic 120 Hz physics. Keep the usual
+		# departure beacon running while a new rider loads the room.
+		if coast and clients.any(func(g): return not g.session.playing) and clients[0].session.playing:
+			clients[0].session.rally.step(clients[0], 1./120.)
 		await process_frame
 	return condition.call()
 
@@ -87,15 +91,36 @@ func reconcile(a,b):
 	expect(h<-.055 and h>-.09 and b.sand._packed(sample.x,sample.y)>.25,"replica converges without snapping")
 
 
+func travel(g, name:String):
+	var origin:Vector2 = g.area_center
+	var epoch:int = g.session.epoch
+	g.pause_ride()
+	g.cursor = g.rows().find("Desert map")
+	g.press(-2,"ok")
+	for i in g.atlas.rows.size():
+		if g.atlas.rows[g.atlas.index][0] == name: break
+		g.press(-2,"down")
+	var row:Array = g.atlas.rows[g.atlas.index]
+	expect(row[0]==name and g.atlas.rows[1][0]=="Kestrel Beach", "first page and destination "+name)
+	g.press(-2,"cam")
+	expect(g.mode==spec.RideGameModeRide and g.area_center==origin and g.session.epoch==epoch+1, "travel in the same room to "+name)
+	var p:Vector3 = g.riders[0].p
+	expect(Vector2(p.x,p.z).distance_to(row[1])<42., "land near "+name)
+
+
 func run():
 	var a = player(0)
 	var previous = a.sand
 	var wash := not public_test and not coast and OS.get_environment("SLIPCREST_TEST_WASH") == "1"
 	if coast:
-		expect(a.lobby.coastal_launch, "identify coastal departure before connecting")
+		a.press(-2, "up")
+		a.press(-2, "right")
+		a.press(-2, "ok")
+		expect(a.lobby.coastal_launch and a.lobby.zone == 15 and a.site == 0, "choose Kestrel from Online free ride only")
 	elif not public_test:
 		expect(a.lobby.dry_launch != wash, "tell host about local drop fallback before connecting")
 	if not public_test:
+		a.press(-2, "up") # drop zone
 		a.press(-2, "up") # public
 	a.press(-2, "ok")
 	if not await until(func(): return a.session.playing):
@@ -120,7 +145,8 @@ func run():
 		quit(1)
 		return
 	if coast:
-		expect(a.site == 2 and b.site == 2, "coast parties stage at Razorback")
+		expect(a.site == 15 and b.site == 15 and a.session.room.world[4] == 2, "beach departure through the original relay")
+		expect(a.riders[0].p.z < -2500. and b.riders[0].p.z < -2500., "both arrive on the sand")
 	elif wash:
 		expect(a.site == 14 and b.site == 14 and absf(b.riders[0].p.x-12868.)<25., "both riders launch at Heron Wash")
 		expect(a.sand.field.Flooded and b.sand.field.Flooded, "development relay admits wet physics")
@@ -134,8 +160,18 @@ func run():
 	await until(func(): return b.session.peers.size() == 1 and b.sand.backlog > 0)
 	for i in 4:
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
-	# Each rider streams around their own seat. At Razorback one site
-	# lies just past the 510 m boundary for seat 1, inside it for seat 0.
+	if coast:
+		# Sail past the old riding-area limit, then return to the region
+		# with generated inland landmarks. Leave the original drop intact.
+		for g in [a,b]:
+			travel(g,"Wall Run")
+			travel(g,"Razorback")
+		for i in 12:
+			for g in [a,b]: g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+			await process_frame
+		expect(await until(func(): return b.session.peers[1].epoch == 2 and a.session.peers[2].epoch == 2), "remote riders receive both relocations")
+	# Each seat streams a 510 m radius. Sites beyond the other rider's
+	# range may be absent from that view.
 	for pair in [[a,b],[b,a]]:
 		var local=pair[0]
 		var other=pair[1]
@@ -189,7 +225,7 @@ func run():
 		for g in clients:
 			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
 		await process_frame
-	expect(await until(func(): return a.session.peers[2].epoch == 2 and b.session.peers[1].epoch == 1), "both riders see restart positions")
+	expect(await until(func(): return a.session.peers[2].epoch == (4 if coast else 2) and b.session.peers[1].epoch == (3 if coast else 1)), "both riders see restart positions")
 	a.session.command(a,"tow")
 	expect(await until(func(): return a.tow.attached and b.tow.attached), "strap attached on both peers")
 	for n in range(2,10):
@@ -200,11 +236,9 @@ func run():
 		quit(1)
 		return
 	if coast:
-		var lab = preload("res://tests/CoastalFixture.cs")
 		for i in range(2,10):
 			var other = clients[i]
-			other.riders[0].spawn(lab.Strand(9.*(i-1), 13.))
-			other.session.discontinuity(other)
+			expect(other.site == 15 and other.riders[0].p.z < -2500., "late rider %d spawns at the beach" % i)
 	for i in 12:
 		for g in clients:
 			g.advance(1./120.,[[.6,0.,.1,0.,0.,false]])
@@ -252,7 +286,7 @@ func run():
 	a.garage()
 	expect(a.sand == previous, "restore offline world")
 	if coast:
-		expect(a.site == 15, "beach selection survives departure")
+		expect(a.site == 0, "online drop leaves the solo selection alone")
 	elif not public_test:
 		expect(a.site == 14 and a.sand.field.Flooded, "local wash drop survives room exit")
 	leave_ride(a)
@@ -269,6 +303,7 @@ func run():
 	var replacement = player(4)
 	join_room(replacement,code)
 	expect(await until(func(): return replacement.session.playing and b.session.room.seats.size() == 10), "new rider can take freed seat")
+	if coast: expect(replacement.site == 15, "the oldest remaining rider advertises the departure")
 	for i in 8:
 		for g in clients:
 			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])

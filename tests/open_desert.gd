@@ -122,13 +122,19 @@ func menu_and_map():
 	expect(shaped[2]>.25 and shaped[8] and controls[2]==.25,"steering curve preserves raw input and clutch")
 	var atlas = g.atlas
 	g.pause_ride()
+	var east := Vector2(13150.,0.)
+	expect(not g.compact and g.inside_area(east), "free ride starts open on a fresh profile")
+	choose(g,"Map size")
+	expect(g.compact and not g.inside_area(east), "compact edges still available on request")
+	choose(g,"Map size")
+	expect(not g.compact and g.inside_area(east) and not g.inside_area(Vector2(INF,0.)), "opening the map removes the compact edge")
 	choose(g,"Desert map")
-	g.press(-2,"down")
+	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
 	g.press(-2,"ok")
 	expect(atlas.has_pin and atlas.pin==spec.DistrictSites[0] and g.mode==spec.RideGameModeRide,"pin a destination")
 	g.pause_ride()
 	choose(g,"Desert map")
-	g.press(-2,"down")
+	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
 	g.press(-2,"cam")
 	expect(g.area_center==spec.DistrictSites[0] and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
 	m.spawn(Vector2.ZERO)

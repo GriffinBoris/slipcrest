@@ -15,15 +15,20 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
+## In development
+
+- Host at the coast directly from **Multiplayer → Online free ride → Drop zone**. From **Create ride** press **RB / E** once to switch from Launch Valley to Kestrel Beach. In an existing online free ride use **Pause → Desert map → Places** and press **X / C** on a named destination to travel. The three coastal stops are at the top.
+- Ride the same stretch of Sundial Canyon a few times. Graded trails now cut more deeply over filled washes than over shallow sandstone. Loose material piles up along the ruts.
+
 ## New in 0.33.2
 
-Start in **Single Player → Ride setup → Free ride**. From Launch Valley, move **Drop zone** right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. You can start at all three in split screen too.
+Highlight **Single Player → Free ride** and press **RB / E** to open Ride setup. Go down three rows to **Drop zone**. From Launch Valley, move **Drop zone** right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. You can start at all three in split screen too.
 
 - Take the Sand Rail west along the beach. Stay just above the foam where the cliffs pinch in, or dip a wheel in the surf. Look back from **Pause → Replay / Photo** to see your wakes.
 - Aim the UTV straight across the creek at Alder Flats. Turn around and try the crossing in your first set of ruts. Watch for trunks when you leave the open gap.
 - Ride north from Whaleback for the ocean. For a change of surface, start at Launch Valley and follow the orange posts into Sundial Canyon. Use **Pause → Desert map → Trails** to find 13 timed routes, each rideable in either direction.
 
-**Online free ride** supports up to ten riders. Update everyone to the same build. Selecting a coastal drop starts the group at **Razorback**. Ride north together, or use **Pause → Teleport to rider** once a friend is there. Heron Wash and Heron Fork remain local. See [Ride together](docs/FRIENDS.md) for room, camp and LAN instructions.
+**Online free ride** supports up to ten riders. Update everyone to the same build. On 0.33.2 set your coastal drop as above, back out twice to the garage and create the online ride. The group starts at **Razorback**. Ride north together, or use **Pause → Teleport to rider** once a friend is there. Heron Wash and Heron Fork remain local. See [Ride together](docs/FRIENDS.md) for room, camp and LAN instructions.
 
 ## New in 0.32.1
 

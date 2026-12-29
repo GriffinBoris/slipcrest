@@ -250,7 +250,7 @@ public partial class Rally : RefCounted
         }
         if (kind == HERON)
         {
-            if (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, RideGame.HALF_WIDTH - 4))
+            if (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, g.AreaExtent))
             {
                 g.notify_user("Start a ride in Heron Wash to run this challenge");
                 return;
@@ -348,7 +348,7 @@ public partial class Rally : RefCounted
                 int step = cmd == "right" ? 1 : -1;
                 do kind = Mathf.PosMod(kind + step, TYPES.Count);
                 while (kind == MOTO || (kind == HERON &&
-                    (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, RideGame.HALF_WIDTH - 4))));
+                    (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, g.AreaExtent))));
             }
             return;
         }
@@ -421,6 +421,7 @@ public partial class Rally : RefCounted
         else if (copper == null && @out.Length == SIZE && @out[49] == RoomPlay.EXT)
         {
             g.atlas.WriteTrails(@out);
+            RoomRide.AdvertiseStart(@out, g.site);
         }
         return @out;
     }
@@ -454,7 +455,7 @@ public partial class Rally : RefCounted
             g.sand.sky_offset += !offset_ready ? delta : Math.Clamp(delta * .12, -.03, .03);
             offset_ready = true;
         }
-        run.Receive(data, id, room.seats, copper != null, g.area_center, RideGame.HALF_WIDTH - 4.0, g.sand.field.Flooded);
+        run.Receive(data, id, room.seats, copper != null, g.area_center, g.AreaExtent, g.sand.field.Flooded);
         if (run.Invitation)
         {
             g.notify_user(string.Format(CultureInfo.InvariantCulture, "{0}   /   Join from the ride menu", TYPES[kind].AsString()));

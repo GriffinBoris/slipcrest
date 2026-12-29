@@ -98,10 +98,9 @@ public partial class RideGame
             bool wash = RoomLink.SupportsWash(room_endpoint);
             lobby = new FriendLobby
             {
-                has_camp = camp.Length != 0 && (camp[4] != Parks.WashDrop || wash),
-                dry_launch = site == Parks.WashDrop && !wash,
-                coastal_launch = site >= CoastDrops.First && site < CoastDrops.First + CoastDrops.Count
+                has_camp = camp.Length != 0 && (camp[4] != Parks.WashDrop || wash)
             };
+            lobby.ChooseStart(site, wash);
             lobby.addresses = new GArray { FriendLobby.INTERNET, FriendLobby.DIRECT } + FriendLink.addresses();
             menu_pad = id;
             mode = RideGame.Mode.FRIEND;
@@ -223,18 +222,7 @@ public partial class RideGame
                 notify_user("Fixed course   •   Choose Free ride to change the drop zone");
                 return;
             }
-            GArray choices = ToValues(Enumerable.Range(0, CoastDrops.First).ToArray());
-            for (int k = 0; k < CoastDrops.Count; k++) choices.Insert(1 + k, CoastDrops.First + k);
-            if (!marked_available())
-            {
-                choices.Remove(MARKED);
-            }
-            else
-            {
-                choices.Remove(MARKED);
-                choices.Add(MARKED);
-            }
-            site = choices[Mathf.PosMod(choices.IndexOf(site) + d, choices.Count)].AsInt32();
+            site = CoastDrops.Next(site, d, marked_available(), true);
         }
         else if (label == "Controls")
         {

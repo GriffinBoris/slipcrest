@@ -222,27 +222,38 @@ public partial class RideGame
         }
     }
 
+    // Rider poses and tire sweeps encode coordinates out to ±32768 m.
+    // Leave space for contacts, cameras and smoothing at the far perimeter.
+    // Everyone shares the same frame, even on a camp or a late join.
+    internal const double RoomHalfWidth = 30_720;
+    private bool OpenRoom => session is RoomRide { playing: true, rally.copper: null };
+    private double HalfWidth => OpenRoom ? RoomHalfWidth : HALF_WIDTH;
+    internal double AreaExtent => HalfWidth - 4.0;
+
     public bool inside_area(Vector2 p)
     {
+        if (!p.IsFinite()) return false;
+        if (!session.playing && !compact && !training && @event.kind == RideEvents.FREE) return true;
         Vector2 d = (p - area_center).Abs();
-        return Math.Max(d.X, d.Y) < HALF_WIDTH - 4.0;
+        return Math.Max(d.X, d.Y) < AreaExtent;
     }
 
     public void boundary(Machine m)
     {
         Vector3 relative = m.p - new Vector3(area_center.X, 0.0f, area_center.Y);
-        if (Math.Max(Math.Abs(relative.X), Math.Abs(relative.Z)) < HALF_WIDTH - 120.0)
+        double limit = HalfWidth;
+        if (Math.Max(Math.Abs(relative.X), Math.Abs(relative.Z)) < limit - 120.0)
         {
             return;
         }
         if (status_time < .3)
         {
-            notify_user("Edge of riding area    /    Turn back");
+            notify_user(session.playing ? "Edge of riding area    /    Turn back" : "Compact map edge    /    Pause → Map size → Open");
         }
         foreach (int axis in new int[] { 0, 2 })
         {
             double direction = Math.Sign(relative[axis]);
-            double gap = HALF_WIDTH - Math.Abs(relative[axis]);
+            double gap = limit - Math.Abs(relative[axis]);
             if (gap < 0.0)
             {
                 var component87451 = m.p;

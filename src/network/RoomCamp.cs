@@ -38,8 +38,11 @@ public partial class RoomCamp : RefCounted
         return System.IO.Path.ChangeExtension(g.store_path, null) + "-camp.cfg";
     }
 
-    public static byte[] read_world(RideGame g)
+    public static byte[] read_world(RideGame g) => ReadWorld(g, out _);
+
+    internal static byte[] ReadWorld(RideGame g, out int coast)
     {
+        coast = -1;
         ConfigFile meta = new ConfigFile();
         if (meta.Load(location(g)) != Error.Ok)
         {
@@ -54,6 +57,8 @@ public partial class RoomCamp : RefCounted
         {
             return Array.Empty<byte>();
         }
+        int start = meta.GetValue("camp", "coast", -1).AsInt32();
+        if (CoastDrops.Contains(start)) coast = start;
         return raw.AsByteArray();
     }
 
@@ -78,6 +83,7 @@ public partial class RoomCamp : RefCounted
         }
         ConfigFile meta = new ConfigFile();
         meta.SetValue("camp", "world", ((RoomRide)s).room.world);
+        if (CoastDrops.Contains(g.site)) meta.SetValue("camp", "coast", g.site);
         return meta.Save(path) == Error.Ok;
     }
 
