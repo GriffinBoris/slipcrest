@@ -43,6 +43,37 @@ public partial class SandPlumes : Node3D
         AddChild(item);
     }
 
+    // A handful of angular crumbs that travel together. Each is a skewed
+    // octahedron, so its facets catch the light as the group turns over.
+    private static ArrayMesh Clods()
+    {
+        RandomNumberGenerator rng = new RandomNumberGenerator();
+        rng.Seed = 6107;
+        SurfaceTool st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        st.SetSmoothGroup(uint.MaxValue);
+        for (int i = 0; i < 9; i++)
+        {
+            Vector3 at = new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()) * (i == 0 ? .0f : .0145f);
+            float size = .0033f * Mathf.Pow(rng.RandfRange(.42f, 1.0f), 1.5f) * (i == 0 ? 1.15f : 1.0f);
+            Vector3[] tip = new Vector3[6];
+            for (int j = 0; j < 6; j++)
+            {
+                Vector3 axis = Vector3.Zero;
+                axis[j / 2] = j % 2 == 0 ? 1.0f : -1.0f;
+                tip[j] = at + (axis * rng.RandfRange(.55f, 1.35f) + new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()) * .19f) * size;
+            }
+            for (int j = 0; j < 8; j++)
+            {
+                Vector3 a = tip[j & 1], b = tip[2 + (j >> 1 & 1)], c = tip[4 + (j >> 2 & 1)];
+                bool flip = (b - a).Cross(c - a).Dot(a + b + c - 3.0f * at) > 0.0;
+                foreach (Vector3 v in flip ? new Vector3[] { a, c, b } : new Vector3[] { a, b, c }) st.AddVertex(v);
+            }
+        }
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
     public override void _Ready()
     {
         QuadMesh cloud = new QuadMesh();
@@ -52,16 +83,13 @@ public partial class SandPlumes : Node3D
         _batch(dust, cloud, CAP, true);
         _batch(core, cloud, MAX_PARCELS, true);
         AddChild(WheelSpray.ShadowCloud(core));
-        SphereMesh clump = new SphereMesh();
-        clump.Radius = .0046f;
-        clump.Height = .0071f;
-        clump.RadialSegments = 8;
-        clump.Rings = 3;
+        ArrayMesh clump = Clods();
         StandardMaterial3D pigment = new StandardMaterial3D();
         pigment.VertexColorUseAsAlbedo = true;
+        pigment.VertexColorIsSrgb = true;
         pigment.Roughness = .91f;
         pigment.MetallicSpecular = .12f;
-        clump.Material = pigment;
+        clump.SurfaceSetMaterial(0, pigment);
         _batch(grit, clump, GRAINS, false);
     }
 

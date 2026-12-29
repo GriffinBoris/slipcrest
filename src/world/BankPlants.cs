@@ -50,7 +50,20 @@ internal sealed class BankPlants
             float meadow = CoastalForest.Noise(center.X * .048f, center.Y * .076f, 358);
             float density = water ? .86f : marsh ? .83f : .43f;
             if (marsh && !water && ground < .61f) density *= .61f;
-            if (!marsh) density *= 1 - Mathf.SmoothStep(85, 144, zone.Y);
+            // Beyond the beach only the dune toes beside a wood hold any grass.
+            // It thins out uphill, so the tree line has no hard edge.
+            if (!marsh)
+            {
+                float inland = Mathf.SmoothStep(85, 144, zone.Y), toe = 0;
+                if (inland > 0 && zone.Y > 160)
+                    for (int side = 0; side < 4; side++)
+                    {
+                        float away = 9 + 7 * (side % 2);
+                        var near = Coast.Sample(center.X + (side / 2 * 2 - 1) * 6, center.Y - away);
+                        toe = Max(toe, Mathf.SmoothStep(.02f, .4f, near.X) * (1.15f - .035f * away));
+                    }
+                density *= 1 - inland * (1 - toe);
+            }
             if (Rand() > density * Mathf.SmoothStep(.12f, .57f, cover * .63f + meadow * .37f)) continue;
             float habitat = CoastalForest.Habitat(center.X, center.Y);
             int kind = water ? 2 : !marsh ? 0 : habitat > .41f && Rand() < .58f ? 3 : Rand() < .83f ? 1 : 0;

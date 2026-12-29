@@ -226,7 +226,7 @@ Each camera draws fifteen concentric levels of terrain detail. The innermost ful
 
 Overlapping spheres approximate the large columns and arch crowns. A chassis capsule uses the deepest contact and retains tangential speed. The private pair prediction path resolves the same contact during resimulation. Thin edges can overlap visually. Smaller scenery and wildlife have no collision.
 
-The distant range is scenery outside the playable heightfield. `tools/ranges.cpp` projects three procedurally generated mountain belts into an angular field storing normals, distance and coverage. The sky shader shades it with the live sun or moon and haze. A 4K daylight panorama and AgX tone mapping control highlights and reflections. A small clump mesh in `src/world/Undergrowth.cs` repeats across a seed-dependent set of sheltered cells. Wind bends its blades, tire pressure flattens them and new banks cover them. Grass has no collision or separate save data.
+The distant range is scenery outside the playable heightfield. `tools/ranges.cpp` projects three procedurally generated mountain belts into an angular field storing normals, distance and coverage. The sky shader shades it with the live sun or moon and haze. A 4K daylight panorama and AgX tone mapping control highlights and reflections. `src/world/Undergrowth.cs` repeats bunchgrass, yucca and sage across a seed-dependent set of sheltered cells. Plants within 40 m of the camera's cell use a fine mesh. Farther plants and all shadows use a light one with the same outline. Wind bends its blades, tire pressure flattens them and new banks cover them. Grass has no collision or separate save data.
 
 Daylight, low sun and the dust storm use the position-independent `panorama.gdshader`. The other skies need camera position for parallax through the cloud deck. Splitting the shaders avoids regenerating a shared radiance cubemap on every camera movement in the fixed panorama modes. Both paths read the same distant mountain profile. Ground lighting and dust still read the live wind field.
 
@@ -306,6 +306,14 @@ The UTV and truck share a printed livery sheet. The rail, sport quad and utility
 `tools/branches.py` keeps open gaps between the limbs of a spray. They have to survive the mips used across a clearing, or the card closes up into one large leaf. `StandMeshes.cs` stores the skylight that reaches each spray in its vertex colour. The impostors are projected from those meshes, so near and distant crowns share their shading. The impostor has one smooth normal and must not use the leaf sheen, which would draw a pale stripe down the trunk. Its shadow card slides along the sun ray to keep the ground shadow in place without cutting through the crown.
 
 The short waves in `coastal_water.gdshaderinc` drift only a hand's width with the swell. Warping them farther folds the crests into a marble pattern. `rock_joints` in `outcrop.gdshaderinc` breaks coastal rock into staggered, tilted blocks. Most joints are closed, a few are weathered open, and the finer course appears only in patches.
+
+`turf.gdshader` draws grass blades and fallen leaves within 12.7 m of each camera, or 5.2 m on the lighter mesh. Every blade reads `grove_floor` in `coastal_soil.gdshaderinc`, the same mask that colours the ground under it, so grass stands where the soil is green and leaves lie where it is peat. The blades follow the stored cuts and flatten under tires. They have no collision.
+
+`DesertPlants.cs` builds palms, acacias and saltbush as closed tapered tubes with leaf cards from `tools/sprays.py`. `tools/foliage.gd` made the earlier 1024 px atlas and writes to the same file, so do not run it for the current plants. `LifeShapes.Rock.cs` generates arches, spires and boulders from thick beds separated by recessed seams.
+
+`ridge_light.gdshaderinc` accepts `SUNLIT_GROUND`, the colour of the ground in front of a rock face. It lifts shaded walls with bounced light, which the sky ambient alone leaves flat.
+
+`sky.gdshader` treats the moving cumulus as a height field standing on one flat base. Only the broad body is stepped along the ray. The lobes are finer than a step, so they are carved once afterwards on a dome. Sampling them inside the loop combs the edges. At night the exposure opens up and colour fades, while the moon stays dimmer than twilight.
 
 ## MX running gear
 

@@ -297,3 +297,26 @@ The full [traversal checks](TESTING.md#traverse-sundial-canyon) covered about 16
 
 - **Checks.** All 71 headless suites passed, and the visible bed still matches the physics bed. Captures covered all weather presets except the running clock, and the Native and Performance settings. The build has not been played by hand or measured on other graphics hardware.
 - Next, replace the blurred close texture on the scanned bluffs, and soften the hard line where the forest meets open sand.
+
+## December 29, 2026 · Plants, rock, sky and dust
+
+- **Bugs.** Palms and acacias have drawn without trunks or branches since the C# port, because an integer division collapsed every limb. The same mistake removed the twist from tow straps. Both are fixed. The dusk and clock skies no longer show a dotted seam behind the rider.
+- **Plants.** Desert trees, shrubs, yucca and bunchgrass are rebuilt. Grass and fallen leaves cover the woodland floor and flatten under tires.
+- **Rock.** Arches, spires and boulders have thick beds with recessed seams. The headlands stay sharp up close.
+- **Sky.** Day and afternoon use photographed cumulus. Night, dusk and the clock have drifting clouds with lit flanks. Moonlit ground is brighter and less saturated.
+- **Dust.** Roost breaks into streaks, grains and tumbling clods.
+- **Frame times.** Averages of three runs on the Apple M4 at 1920 × 1080, Metal, High at scale 0.85. "Before" is `e871ea8`.
+
+| Scene | Before FPS | Now FPS |
+| --- | ---: | ---: |
+| Solo | 66.9 | 67.5 |
+| Split screen | 47.8 | 47.2 |
+| Drift | 73.9 | 74.0 |
+| Beach | 66.3 | 66.3 |
+| Creek | 64.6 | 63.4 |
+| Coastal split screen | 49.6 | 48.7 |
+| Whaleback | 71.5 | 70.8 |
+
+- **What got worse.** The turf costs about 1 FPS at the creek and in coastal split screen. The new night sky adds 0.1 ms.
+- **Checks.** All 71 headless suites passed. The visible bed, coast and track textures still match the physics. Captures covered every weather preset and the Native, High and Performance settings. Shimmer in motion has not been checked, and the build has not been played by hand or measured on other graphics hardware.
+- Next, work on the wet creek banks, the animals and tents, and the aliasing along vehicle trim.

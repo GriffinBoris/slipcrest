@@ -16,7 +16,7 @@ public partial class VegetationWorld : RefCounted
     private readonly Queue<Vector2I> _order = new();
     private readonly RandomNumberGenerator _rng = new();
     private readonly List<Plant> _plants = new(36);
-    private readonly float[][] _buffers = [[], []];
+    private readonly float[][] _buffers = [[], [], [], []];
     private static readonly Vector2I[] Visits =
         (from z in Enumerable.Range(-7, 15)
          from x in Enumerable.Range(-7, 15)
@@ -126,22 +126,28 @@ public partial class VegetationWorld : RefCounted
         return rows;
     }
 
-    public void Draw(TerrainField field, long seed, Vector2I center, bool reduced, MultiMesh grass, MultiMesh scrub)
+    /// <summary>Close plants go to the fine mesh and its shadow twin. The rest,
+    /// or any that overflow the close batch, go to the light mesh.</summary>
+    public void Draw(TerrainField field, long seed, Vector2I center, bool reduced, MultiMesh[] near, MultiMesh[] shade, MultiMesh[] far)
     {
-        Span<int> capacity = stackalloc int[2] { grass.InstanceCount, scrub.InstanceCount };
-        Span<int> count = stackalloc int[2] { 0, 0 };
-        for (int i = 0; i < 2; i++)
-            if (_buffers[i].Length != capacity[i] * 16) _buffers[i] = new float[capacity[i] * 16];
+        Span<int> count = stackalloc int[4];
+        for (int i = 0; i < 4; i++)
+        {
+            int size = (i < 2 ? near[i] : far[i - 2]).InstanceCount * 16;
+            if (_buffers[i].Length != size) _buffers[i] = new float[size];
+        }
         var middle = ((Vector2)center + Vector2.One * .5f) * Cell;
         foreach (var offset in Visits)
         {
             if (reduced && offset.LengthSquared() > 21) break;
             foreach (var plant in Colony(field, seed, center + offset))
             {
-                var k = plant.Kind;
-                if (count[k] >= capacity[k]) continue;
                 var p = plant.Position;
-                if (new Vector2(p.X, p.Z).DistanceSquaredTo(middle) > (k == 0 ? 11664 : 23104)) continue;
+                float away = new Vector2(p.X, p.Z).DistanceSquaredTo(middle);
+                if (away > (plant.Kind == 0 ? 11664 : 23104)) continue;
+                int k = plant.Kind;
+                if (away > 1600 || count[k] * 16 >= _buffers[k].Length) k += 2;
+                if (count[k] * 16 >= _buffers[k].Length) continue;
                 // Row-major 3x4 identity transform plus RGBA custom data.
                 var buffer = _buffers[k];
                 int j = count[k]++ * 16;
@@ -156,9 +162,12 @@ public partial class VegetationWorld : RefCounted
                 buffer[j + 15] = color.A;
             }
         }
-        grass.Buffer = _buffers[0];
-        scrub.Buffer = _buffers[1];
-        grass.VisibleInstanceCount = count[0];
-        scrub.VisibleInstanceCount = count[1];
+        for (int i = 0; i < 2; i++)
+        {
+            near[i].Buffer = shade[i].Buffer = _buffers[i];
+            far[i].Buffer = _buffers[i + 2];
+            near[i].VisibleInstanceCount = shade[i].VisibleInstanceCount = count[i];
+            far[i].VisibleInstanceCount = count[i + 2];
+        }
     }
 }

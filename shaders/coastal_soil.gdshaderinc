@@ -29,6 +29,16 @@ vec3 estuary_tint(vec3 value){
 	return mix(albedo,albedo*albedo,.73);
 }
 
+// Where the woodland floor is open turf, bare peat or mud. The pixel shader and
+// the individual blades and fallen leaves standing on it share this mask.
+// X is the grove, Y green cover and Z mud.
+vec3 grove_floor(vec2 zone,float h,float mottling,float mantle,float fleck,float variegation){
+	float grove=smoothstep(.08,.68,zone.x+.63*variegation);
+	float mud=1.-smoothstep(.12,1.85,h+.67*variegation);
+	float green=smoothstep(.25,.62,mottling+.32*(mantle-.5)+.21*(fleck-.5))*(1.-mud);
+	return vec3(grove,green,mud);
+}
+
 struct ShoreSkin {
 	vec3 colour;
 	vec2 slope;
@@ -45,8 +55,9 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 	float grainy=mix(.5,bed_noise(p*4.71+fleck*1.8),coarse);
 	float variegation=.35*(fleck-.5)+.28*(mottling-.5)+.12*(grainy-.5)+.19*(mineral-.5);
 	float rock=smoothstep(.045,.74,-zone.x+.24*variegation);
-	float grove=smoothstep(.08,.68,zone.x+.63*variegation);
 	float h=pos.y+.098*variegation;
+	vec3 ground=grove_floor(zone,h,mottling,mantle,fleck,variegation);
+	float grove=ground.x;
 	float damp=1.-smoothstep(.17,1.14,h);
 	float tide=(1.-smoothstep(25.,135.,zone.y))*damp*(1.-rock)*(1.-grove);
 	float glaze=0.;
@@ -66,8 +77,8 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 		result.gloss=max(result.gloss,.51*damp*rock);
 	}
 	if(grove>0.){
-		float mud=1.-smoothstep(.12,1.85,h+.67*variegation);
-		float green=smoothstep(.32,.73,mottling+.32*(mantle-.5)+.21*(fleck-.5))*(1.-mud);
+		float mud=ground.z;
+		float green=ground.y;
 		float churn=max(pack,smoothstep(.002,.039,abs(cut)));
 		green*=1.-churn;
 		vec3 peat=mix(vec3(.132,.073,.036),vec3(.095,.104,.042),green);

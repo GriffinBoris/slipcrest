@@ -35,6 +35,14 @@ void light(){
 #else
 	DIFFUSE_LIGHT+=lamp*max(0.,nl);
 #endif
+#ifdef SUNLIT_GROUND
+	// Sand and water around a cliff are in full sun. They light the faces that
+	// the sun cannot reach, most of all the undersides.
+	if(LIGHT_IS_DIRECTIONAL){
+		float down=.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+		DIFFUSE_LIGHT+=LIGHT_COLOR*(SUNLIT_GROUND*(down/PI));
+	}
+#endif
 #ifndef CROWN_CARD
 	float gloss=pow(max(0.,dot(NORMAL,normalize(LIGHT+VIEW))),mix(32.,7.,ROUGHNESS));
 	SPECULAR_LIGHT+=lamp*(.042*gloss*max(0.,nl));

@@ -10,6 +10,11 @@ float grain(vec3 p){
 	p+=dot(p,p.yzx+33.33);
 	return fract((p.x+p.y)*p.z);
 }
+// Dark lanes and bright knots along the galactic band.
+float grain_cloud(vec3 dir){
+	vec2 band=vec2(dot(dir,normalize(vec3(.92,0.,.314))),dot(dir,vec3(.314,.581,-.92)));
+	return smoothstep(.30,.72,textureLod(cloud_cells,band*vec2(.31,.42)+.2,0.).r*.6+textureLod(cloud_cells,band*vec2(1.3,1.7),0.).r*.4);
+}
 float stars(vec3 dir,float scale){
 	vec3 q=dir*scale;
 	float n=grain(floor(q));
@@ -17,46 +22,78 @@ float stars(vec3 dir,float scale){
 	return smoothstep(.952,1.,n)*exp(-dot(offset,offset)*154.);
 }
 
-// Optical depth from a continuous cloud base. The rolling cap is
-// displaced along the view only at higher elevations. A single filtered
-// intersection at the horizon avoids a stack of repeated cloud outlines.
-vec3 clouds_over(vec3 clear, vec3 eye, vec3 ray, vec3 beam, float gold, float night){
-	float haze=smoothstep(.038,.213,ray.y);
+// The cumulus deck is a height field standing on one flat condensation
+// level. A ray either meets that dark base or climbs past it and strikes a
+// lit flank, so the clouds keep their volume without a dithered march.
+const float CLOUD_DEPTH=460.;
+const int CLOUD_STEPS=8;
+float cloud_body(vec2 p,float height,float region,float lod){
+	vec2 c=(p-air_mass.xy)/9180.;
+	vec2 b=vec2(.827*c.x+.563*c.y,.827*c.y-.563*c.x);
+	float water=textureLod(cloud_cells,c,lod).r*.723+textureLod(cloud_cells,b*2.642+.17,lod).r*.269;
+	return water+region-(.004+.235*height*height+.030*exp(-height*13.));
+}
+float billows(vec2 p,float lod){
+	float lobes=textureLod(cloud_cells,(p-air_mass.xy)*.00093,lod).r;
+	float curls=textureLod(cloud_cells,(p.yx-air_mass.yx)*.00291+.31,lod+.4).r;
+	return .118*(.5-abs(2.*lobes-1.)*1.7)+.082*(.38-abs(2.*curls-1.)*1.5);
+}
+vec3 clouds_over(vec3 clear,vec3 eye,vec3 ray,vec3 beam,float gold,float night){
+	float haze=smoothstep(.022,.15,ray.y);
 	if(haze<=0.)return clear;
-	vec2 rise=ray.xz/max(.033,ray.y);
-	vec2 lit=beam.xz/max(.17,beam.y);
-	float rim=pow(max(0.,dot(ray,beam)),7.);
-	float lod=clamp(log2(.23/max(.024,ray.y)),0.,3.);
-	vec2 x=eye.xz+(CLOUD_BASE+68.-eye.y)*rise;
-	float broad=cloud_water(x,lod);
-	float detail=textureLod(cloud_cells,(x-air_mass.xy)*.00127,lod+.25).r;
-	float upper=cloud_water(x+ray.xz*(broad-.57)*112.,lod);
-	float mass=mix(broad,upper,.54)+.137*(detail-.5);
-	float edge=mass-air_mass.z;
-	if(edge<=-.15)return clear;
-	// Viewed obliquely, the cloud presents a soft side as well as
-	// a base. Limit horizontal travel to the width of a single billow.
-	float column=0.;
-	float contour=0.;
-	for(int k=1;k<=4;k++){
-		float level=float(k)*.25;
-		float sample_mass=cloud_water(x+ray.xz*(level*154.),lod+.66)-air_mass.z;
-		float q=smoothstep(-.048,.096,sample_mass-.105*level*level);
-		contour=max(contour,q*level);
-		column+=q*.25;
+	float enter=(CLOUD_BASE-eye.y)/ray.y;
+	float leave=min((CLOUD_BASE+CLOUD_DEPTH-eye.y)/ray.y,enter+3100.);
+	float span=(leave-enter)/float(CLOUD_STEPS);
+	float lod=clamp(log2(span*length(ray.xz)*.055)-.35,0.,3.6);
+	vec2 q=eye.xz+ray.xz*enter;
+	vec2 c=(q-air_mass.xy)/9180.;
+	float region=textureLod(cloud_cells,vec2(.827*c.x+.563*c.y,.827*c.y-.563*c.x)*.384-.68,lod).r*.356-.184-air_mass.z;
+	// Only the broad body is stepped. The lobes are finer than a step, so
+	// they are carved once, on a dome that never stretches at the horizon.
+	float clear_path=1.;
+	float reach=0.;
+	float thick=-1.;
+	for(int k=0;k<=CLOUD_STEPS;k++){
+		float t=enter+span*float(k);
+		float level=(eye.y+ray.y*t-CLOUD_BASE)/CLOUD_DEPTH;
+		float body=cloud_body(eye.xz+ray.xz*t,level,region,lod);
+		float stop=clear_path*smoothstep(-.075,.075,body);
+		reach+=stop*t;
+		clear_path-=stop;
+		thick=max(thick,body);
 	}
-	float density=.70*smoothstep(-.044,.106,edge)+.30*column;
-	float cap=smoothstep(.015,.218,edge);
-	float occluder=cloud_water(x+lit*(32.+73.*cap),lod+.81);
-	float scatter=exp(-clamp(occluder-air_mass.z+.048,0.,.35)*9.6*(.34+cap));
-	float silver=.67*exp(-abs(edge)*19.)+.33*contour;
-	vec3 white=mix(mix(vec3(1.51,1.49,1.47),vec3(1.59,.571,.278),gold),
-	               vec3(.062,.088,.167),night);
-	vec3 dark=mix(mix(vec3(.285,.342,.445),vec3(.217,.128,.182),gold),
-	              vec3(.009,.015,.033),night);
-	vec3 colour=mix(dark,white,clamp(scatter*.68+.32*silver+.29*(detail-.45)+.17*contour,0.,1.));
-	colour+=white*(.28+.92*rim)*rim*silver;
-	return mix(clear,colour,density*haze*.63);
+	float solid=1.-clear_path;
+	if(solid<.004)return clear;
+	reach=(reach+.06*enter)/(solid+.06);
+	vec3 p=eye+ray*reach;
+	float height=clamp((p.y-CLOUD_BASE)/CLOUD_DEPTH,0.,1.);
+	vec2 dome=eye.xz+ray.xz*(CLOUD_BASE*1.9/(ray.y+.46));
+	float fine=mix(.34,1.,smoothstep(.03,.30,ray.y));
+	float billow=billows(dome,.35)*fine;
+	float cover=smoothstep(-.042,.066,thick+billow*.60);
+	if(cover<=0.)return clear;
+	float depth=max(0.,thick+billow*.5);
+	// Water between this point and the sun. A close sample shapes each lobe
+	// and a far one lets a tall cloud shade its own lee.
+	vec2 toward=beam.xz/max(.24,length(beam));
+	float climb=max(.1,beam.y);
+	float near=billows(dome+toward*70.,.7)*fine-billow;
+	float far=cloud_body(p.xz+toward*230.,height+230.*climb/CLOUD_DEPTH,region,lod+1.2);
+	float sun=exp(-7.5*max(0.,far+.03))*clamp(.78-5.2*near,.12,1.35);
+	float underside=1.-smoothstep(.0,.19,height);
+	sun*=mix(1.,.30+.24*gold,underside);
+	float through=exp(-depth*21.);
+	float rim=pow(max(0.,dot(ray,beam)),6.);
+	vec3 white=mix(mix(vec3(1.72,1.66,1.57),vec3(1.95,.70,.27),gold),vec3(.112,.146,.231),night);
+	vec3 shade=mix(mix(vec3(.335,.405,.520),vec3(.255,.158,.205),gold),vec3(.012,.019,.039),night);
+	vec3 crown=mix(mix(vec3(.60,.71,.86),vec3(.52,.285,.29),gold),vec3(.024,.036,.069),night);
+	vec3 colour=mix(shade,crown,clamp(height*1.5+.36*through+2.6*billow,0.,1.));
+	colour+=(white-shade)*sun*(.44+.56*through+.22*height);
+	// Thin vapour around the sun or moon scatters it straight at the eye.
+	colour+=white*rim*(.18+1.05*through)*mix(1.,.6,night);
+	float veil=mix(.985,.80,through*underside);
+	vec3 aerial=mix(clear,colour,exp(-reach*.000055));
+	return mix(clear,aerial,cover*haze*veil);
 }
 
 // View ray through the approaching wall of lofted dust. Taper the
@@ -85,45 +122,32 @@ void sky(){
 	vec3 dir=EYEDIR;
 	float phi=atan(dir.x,dir.z);
 	float alt=asin(clamp(dir.y,-1.,1.));
-	vec2 uv=vec2(.60+(phi-bearing)/TAU,.5-alt/PI);
-	vec3 env=texture(clouds,uv).rgb;
 	vec3 sun_dir=solar;
 	float chord=length(dir-sun_dir);
 	float glow=exp(-chord*3.2);
-	vec3 warm=vec3(1.,.674,.345);
-	// Separate the photographic sky from the game's sun. Sample a little
-	// higher through the desert haze and blend to one zenith at the pole.
-	vec2 sky_uv=vec2(uv.x+.11,.48-.314*max(0.,alt)-.007*smoothstep(.012,.19,alt));
-	sky_uv.y=max(.025,sky_uv.y);
-	vec3 photo=texture(daylight,sky_uv).rgb;
-	float cover=smoothstep(.315,.91,photo.r);
-	float elevation=max(0.,dir.y);
-	vec3 haze=mix(vec3(.78,.772,.759),warm*2.3,glow);
-	vec3 clear=mix(vec3(.046,.224,.53),vec3(.013,.063,.194),smoothstep(.07,.77,elevation));
-	vec3 sky_tint=mix(vec3(.095,.313,.809),vec3(.985,1.08,1.17),cover);
-	vec3 clouds_rgb=min(vec3(2.4),photo*sky_tint);
-	vec3 col=mix(clear,clouds_rgb,.78*(1.-smoothstep(.57,1.15,alt)));
-	// Blue high-altitude scatter and a warm, forward-peaked solar halo.
 	float mu=clamp(dot(dir,sun_dir),-1.,1.);
+	float theta=max(0.,alt);
+	// Clear desert air: pale and thick along the ground, deep overhead, with
+	// the haze brightest where it is looking back towards the sun.
+	vec3 col=mix(vec3(.196,.402,.700),vec3(.052,.142,.335),smoothstep(.03,.92,theta));
+	col=mix(col,vec3(.655,.800,1.020),exp(-theta*6.8)*.88);
+	col*=.90+.20*mu*mu;
 	float mie=.096/pow(max(.045,1.5329-1.46*mu),1.46);
-	col+=vec3(.046,.081,.147)*(.54+.46*mu*mu)+warm*mie*.36;
-	col=mix(col,haze,exp(-max(0.,alt)*13.4));
-	col+=warm*(.16*glow+1.21*exp(-chord*18.)+18.*(1.-smoothstep(.004,.0058,chord)));
+	col+=vec3(1.,.82,.60)*(mie*.30+.13*glow+1.21*exp(-chord*18.));
+	col+=vec3(18.,13.,8.)*(1.-smoothstep(.0045,.0062,chord));
 	vec3 floor_color=vec3(.40,.215,.112);
 	if(climate>=4){
+		// Low sun: gold along the sunward ground, a rose belt opposite it,
+		// and a clean blue zenith above both.
 		vec3 day=col;
-		// Violet upper sky, thin gold-lit cloud edges, pink anti-solar haze.
-		vec3 horizon=mix(vec3(.85,.29,.183),vec3(2.91,.926,.165),glow);
-		vec3 zenith=mix(vec3(.246,.125,.23),vec3(.047,.082,.235),smoothstep(.12,.86,alt));
-		col=mix(horizon,zenith,smoothstep(-.085,.498,alt));
-		vec3 dusk=env/(1.+.42*env);
-		float veil=smoothstep(.012,.25,alt)*(1.-smoothstep(.52,1.27,alt));
-		col+=dusk*vec3(.94,.384,.261)*veil;
-		cover*=smoothstep(.036,.21,alt)*(1.-smoothstep(.65,1.2,alt));
-		vec3 gold=mix(vec3(1.56,.543,.191),vec3(.31,.157,.18),cover);
-		col=mix(col,gold*(1.+glow),.28*cover);
-		col+=vec3(1.,.42,.095)*(.92*glow+3.1*exp(-chord*15.));
-		col+=vec3(22.,14.,7.)*(1.-smoothstep(.008,.0107,chord));
+		float sunward=.5+.5*mu;
+		vec3 horizon=mix(vec3(.63,.365,.340),vec3(1.72,.76,.255),pow(sunward,2.6));
+		vec3 middle=mix(vec3(.292,.262,.392),vec3(.86,.50,.318),pow(sunward,3.4));
+		vec3 zenith=vec3(.066,.112,.262);
+		col=mix(middle,zenith,smoothstep(.10,.88,theta));
+		col=mix(col,horizon,exp(-theta*7.2));
+		col+=vec3(1.,.47,.13)*(.62*glow+2.4*exp(-chord*15.));
+		col+=vec3(22.,14.,7.)*(1.-smoothstep(.0075,.0102,chord));
 		col=mix(day,col,evening.x);
 		floor_color=vec3(.19,.073,.052);
 	}
@@ -132,8 +156,9 @@ void sky(){
 		chord=length(dir-lunar);
 		glow=exp(-chord*3.2);
 		col=mix(vec3(.035,.061,.123),vec3(.0025,.004,.017),smoothstep(-.08,.59,alt));
+		float mottle=grain_cloud(dir);
 		float dust=exp(-6.*abs(dot(dir,normalize(vec3(.314,.581,-.92)))));
-		col+=vec3(.032,.037,.091)*dust*(.3+.7*env.b/(1.+env.b));
+		col+=vec3(.032,.037,.091)*dust*(.3+.7*mottle);
 		float star=(stars(dir,63.)+stars(dir,158.)*.7)*(.82+2.*dust);
 		col+=vec3(.85,.85,1.)*star*smoothstep(.005,.24,alt);
 		col+=vec3(.35,.56,1.)*(.073*glow+.236*exp(-chord*27.));

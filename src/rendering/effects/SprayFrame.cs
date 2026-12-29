@@ -53,6 +53,7 @@ internal sealed class SprayBuffer
                 basis = Basis.LookingAt(v, Abs(v.Normalized().Y) > .96 ? Vector3.Right : Vector3.Up);
                 basis.X *= size.X;
                 basis.Y *= size.Y;
+                basis.Z *= size.Z;
             }
             mesh.SetInstanceTransform(i, new(basis, sample.Center));
             if (pigment) mesh.SetInstanceColor(i, sample.Data);
@@ -80,11 +81,11 @@ internal sealed class SprayBuffer
             if (immersed) continue;
             var velocity = m.Velocity + dv;
             double age = m.Age + dt, dry = 1 - load.Moisture;
-            double width = .076 + .89 * load.Spread.Length() * pitch;
+            double width = .118 + 1.16 * load.Spread.Length() * pitch;
             width += age * (.138 + .34 * dry + .16 * (load.Fineness >= 0 ? load.Fineness : .5));
             if (load.Bounced) width *= .61;
-            double span = width + .029 * velocity.Length();
-            double opacity = Min(1.48, 409 * volume / (span * width)) * (1 - .69 * dry * Smooth(.19, .67, age));
+            double span = 1.22 * width + .037 * velocity.Length();
+            double opacity = Min(1.48, 560 * volume / (span * width)) * (1 - .69 * dry * Smooth(.19, .67, age));
             if (opacity < .013) continue;
             double phase = load.Amount * 111.71 % 1;
             var seed = new Color((float)phase, (float)(-1 - load.Moisture), (float)(age * .5), (float)opacity);
@@ -92,10 +93,11 @@ internal sealed class SprayBuffer
             double life = .22 + .48 * load.Moisture;
             if (age >= life || volume <= .000024 || grit.Count >= gritLimit) continue;
             double scale = Clamp(Pow(volume, .3333) * 37, .9, 4.5) * (1 - Smooth(.42 * life, life, age));
-            float wobble = (float)(.24 * Sin(phase * Tau + age * 18));
-            var dims = new Vector3(1 + wobble, .93f, 1 - wobble) * (float)scale;
-            var tint = new Color(0xb48555ff).Lerp(new Color(0x613c21ff), (float)(.29 * phase + .67 * load.Moisture));
-            grit.add(at, dims, tint);
+            // Broken crust tumbles about its own axis as the packet spreads.
+            var tumble = new Vector3((float)Cos(phase * Tau + age * 13), (float)Sin(phase * 39 + age * 9), (float)Sin(phase * Tau + age * 13));
+            var dims = Vector3.One * (float)(scale * (.72 + .9 * age + .3 * phase));
+            var tint = new Color(0xc39465ff).Lerp(new Color(0x613c21ff), (float)(.36 * phase + .6 * load.Moisture));
+            grit._samples.Add(new(at, dims, tint, tumble));
         }
     }
 }

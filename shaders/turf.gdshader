@@ -1,0 +1,115 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+// Blades of grass and fallen leaves on the woodland floor. Every tuft stands on
+// a fixed world cell, so both cameras of a split screen see the same plants.
+// The cover comes from the mask that colours the ground below them.
+#include "res://shaders/surface.gdshaderinc"
+uniform sampler2D sand_table : repeat_enable, filter_linear;
+uniform vec4 flow;
+uniform float reach=12.7;
+float bed_noise(vec2 p){
+	vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
+	return textureLod(sand_table,(floor(p)+f+512.5)/1024.,0.).r;
+}
+#include "res://shaders/ground.gdshaderinc"
+#include "res://shaders/coastal_soil.gdshaderinc"
+varying vec3 tint;
+varying float thin;
+const float SPACING=.35;
+
+void vertex(){
+	vec2 origin=MODEL_MATRIX[3].xz;
+	vec2 cell=floor(origin/SPACING)+INSTANCE_CUSTOM.xy;
+	vec3 part=VERTEX;
+	float index=part.z;
+	vec2 seed=cell+index*vec2(17.,43.)+vec2(311.,-87.);
+	vec2 loose=vec2(grain(seed),grain(seed+24.));
+	// Blades gather into tufts. Leaves settle anywhere in the cell.
+	vec2 heart=vec2(grain(cell+5.),grain(cell-71.));
+	vec2 p=(cell+mix(heart,loose,.52))*SPACING;
+	vec2 scattered=(cell+loose)*SPACING;
+	float dist=length((cell+.5)*SPACING-origin);
+	float fade=1.-smoothstep(.62,.98,dist/reach);
+	vec2 zone=coast_material(textureLod(park_light,coast_uv(p),0.));
+	VERTEX=vec3(0.);
+	NORMAL=vec3(0.,1.,0.);
+	float h=fade>.01 && zone.x>-.08 ? base(p) : 0.;
+	if(h>.05){
+		vec2 q=wind(p);
+		vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
+		float wash=bed_noise(stone*.0021);
+		vec2 drift=vec2(wash-.5,bed_noise(q*.0031)-.5);
+		float iron=bed_noise(q*.0077+drift*1.7);
+		float mantle=bed_noise((stone+drift*62.)*.018+iron*1.55);
+		float mineral=bed_noise(stone*.052+vec2(mantle,iron)*2.36);
+		float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
+		float mottling=bed_noise(p*.136+.38*fleck+mantle);
+		float variegation=.35*(fleck-.5)+.28*(mottling-.5)+.19*(mineral-.5);
+		vec3 floor_at=grove_floor(zone,h,mottling,mantle,fleck,variegation);
+		float pick=grain(seed+92.);
+		float size=grain(seed-33.);
+		float warm=grain(seed+7.);
+		// Far tufts have fewer, broader blades for the same cover.
+		float turf=floor_at.x*smoothstep(.10,.62,floor_at.y+.30*(grain(cell+19.)-.5));
+		bool blade=pick<turf;
+		float settled=grain(seed+61.);
+		float litter=floor_at.x*(1.-.8*floor_at.z);
+		// Most cells stay bare. Leave before reading tracks and dunes for them.
+		if(blade || settled<litter*.90){
+		vec2 crowns=vec2(0.);
+		vec2 uv=(p-canopy_window.xy)*canopy_window.z;
+		if(canopy_window.z>0. && max(abs(uv.x-.5),abs(uv.y-.5))<.49)crowns=textureLod(canopy,uv,0.).rg;
+		if(!blade)p=scattered;
+		float cut=offset(p);
+		float worn=smoothstep(.003,.055,abs(cut)+.10*pressure_at(p));
+		float d=lane_distance(p);
+		float ground=base(p);
+		vec2 grade=road_grade(p,d);
+		ground+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist);
+		float a=TAU*grain(seed-7.);
+		vec2 lean=vec2(cos(a),sin(a));
+		vec2 side=vec2(-lean.y,lean.x);
+		vec3 shape=vec3(0.);
+		if(blade){
+			// A blade bends outward and follows the gusts. Pressed grass lies flat.
+			float tall=(.060+.150*size*size+.10*mantle*grain(cell+47.))*fade*(1.-.36*crowns.r);
+			float gust=sin(dot(p,vec2(.39,.61))*1.7+TIME*1.9+warm*2.)*(.10+.05*flow.z);
+			float bow=mix(.34+.55*size,1.6,worn);
+			float up=part.y;
+			vec2 out_at=lean*(tall*bow*up*up)+vec2(-.357,.934)*(gust*tall*up*up);
+			float width=(INSTANCE_CUSTOM.z>.5?.0112:.0058)*(1.+.6*size)*(1.-pow(up,1.6))+.0002;
+			// Never thinner than a fraction of a pixel, or it breaks into dots.
+			width=max(width,.00068*dist*(1.-up*.8));
+			shape=vec3(out_at.x,tall*up*(1.-.86*worn)-.006,out_at.y);
+			shape.xz+=side*(part.x*width);
+			NORMAL=normalize(vec3(lean.x*.30+side.x*part.x*.35,1.,lean.y*.30+side.y*part.x*.35));
+			vec3 fresh=mix(vec3(.052,.098,.018),vec3(.132,.170,.040),warm);
+			tint=mix(fresh,vec3(.300,.235,.090),smoothstep(.86,1.1,size+.34*(fleck-.5)))*mix(.38,1.15,up);
+			thin=.62;
+		}else if(settled<litter*(.16+.74*smoothstep(.02,.40,crowns.g+.35*crowns.r))*(1.-worn)){
+			// Fallen leaves, curled at the edges and mostly flat on the peat.
+			float leaf=(.016+.026*size*size)*fade*(INSTANCE_CUSTOM.z>.5?1.35:1.);
+			float up=part.y;
+			float shape_width=sin(PI*clamp(up*.92+.05,0.,1.))*.46;
+			shape.xz=lean*((up-.5)*2.*leaf)+side*(part.x*shape_width*leaf);
+			float curl=.25+.75*warm;
+			shape.y=.004+leaf*curl*(.45*part.x*part.x*step(.01,shape_width)+.7*(up-.4)*(up-.4));
+			NORMAL=normalize(vec3(side.x*part.x*.5*curl,1.,side.y*part.x*.5*curl)+vec3(lean.x,0.,lean.y)*(up-.5)*.6);
+			tint=mix(vec3(.150,.072,.027),vec3(.420,.232,.070),warm*warm);
+			tint=mix(tint,vec3(.330,.300,.075),step(.90,size));
+			thin=.25;
+		}else shape=vec3(0.);
+		tint*=(1.-.24*crowns.r)*open_shade(vec3(p.x,ground,p.y));
+		if(shape!=vec3(0.))VERTEX=vec3(p.x-origin.x,ground-MODEL_MATRIX[3].y,p.y-origin.y)+shape;
+		}
+	}
+}
+
+void fragment(){
+	NORMAL=FRONT_FACING?NORMAL:-NORMAL;
+	if((mat3(INV_VIEW_MATRIX)*NORMAL).y<0.)NORMAL=-NORMAL;
+	ALBEDO=tint;
+	ROUGHNESS=.68;
+	SPECULAR=.24;
+	BACKLIGHT=tint*thin;
+}

@@ -64,7 +64,7 @@ func check_sand():
 	for kind in ["palm","tree","bush"]:
 		var material: ShaderMaterial = game.life.meshes[kind].mesh.surface_get_material(1)
 		var atlas: Texture2D = material.get_shader_parameter("sprays")
-		if atlas.get_size()!=Vector2(1024,1024) or not atlas.get_image().has_mipmaps():
+		if atlas.get_size()!=Vector2(2048,2048) or not atlas.get_image().has_mipmaps():
 			printerr("Missing foliage mipmaps for ",kind)
 			failed = true
 

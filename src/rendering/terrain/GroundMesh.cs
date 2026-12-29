@@ -26,6 +26,8 @@ public partial class GroundMesh : MeshInstance3D
     public ShaderMaterial material;
     public ShaderMaterial drift = new ShaderMaterial();
     private ForestView _woodland;
+    private Turf _turf;
+    private readonly ShaderMaterial _blades = new();
     public Undergrowth plants = new Undergrowth();
     public ShaderMaterial grass = new ShaderMaterial();
     public ShaderMaterial scrub = new ShaderMaterial();
@@ -180,10 +182,14 @@ public partial class GroundMesh : MeshInstance3D
         plants.setup(layer, CustomAabb, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
         ImageTexture height_data = ContactBed.survey();
-        foreach (ShaderMaterial mat in new ShaderMaterial[] { material, gravel, drift })
+        _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
+        _blades.SetShaderParameter("sand_table", sand_table);
+        GroundMaterial.bind(_blades);
+        foreach (ShaderMaterial mat in new ShaderMaterial[] { material, gravel, drift, _blades })
         {
             mat.SetShaderParameter("contact_bed", height_data);
         }
+        _turf = new Turf(this, _blades);
         bind_surface("height_tex", model.texture());
         bind_surface("relief_tex", model.relief_texture());
         bind_surface("drift_tex", model.drift_texture());
@@ -256,6 +262,7 @@ public partial class GroundMesh : MeshInstance3D
         grass.SetShaderParameter(key, value);
         scrub.SetShaderParameter(key, value);
         gravel.SetShaderParameter(key, value);
+        _blades.SetShaderParameter(key, value);
     }
 
     public void detail(bool lean)
@@ -285,6 +292,7 @@ public partial class GroundMesh : MeshInstance3D
     public void wind_at(Vector4 flow)
     {
         _woodland?.Wind(flow);
+        _blades.SetShaderParameter(FlowUniform, flow);
         drift.SetShaderParameter(FlowUniform, flow);
         grass.SetShaderParameter(FlowUniform, flow);
         scrub.SetShaderParameter(FlowUniform, flow);
@@ -314,7 +322,7 @@ public partial class GroundMesh : MeshInstance3D
 
     public void sync(Vector3 pos)
     {
-        if (_woodland == null && ForestView.Prepare(pos.Z)) _woodland = new ForestView(this);
+        if (_woodland == null && ForestView.Prepare(pos.Z)) _woodland = new ForestView(this, _blades);
         wind_at(model.wind_frame);
         if (pos.Z < -1440) TimeSurf(model.soil.SeaClock);
         Position = new Vector3(pos.X, 0, pos.Z);
@@ -323,6 +331,7 @@ public partial class GroundMesh : MeshInstance3D
         bool reset = revision != model.revision;
         plants.sync(model, new Vector2(pos.X, pos.Z), reset);
         _woodland?.Sync(model, new Vector2(pos.X, pos.Z), reset, plants.reduced);
+        _turf.Sync(pos.X, pos.Z, plants.reduced);
         if (reset)
         {
             revision = model.revision;

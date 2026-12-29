@@ -374,7 +374,7 @@ public partial class Tow : Node3D
             {
                 side = dir.Cross(Vector3.Up).Normalized();
             }
-            double f = i / (n - 1);
+            double f = i / (n - 1.0);
             double roll = (.56 + .22 * Math.Sin(f * 6.7)) * Mathf.SmoothStep(0.0, .14, Math.Min(f, 1.0 - f));
             side = side.Rotated(dir, (float)roll);
             Append(ref sides, side);
@@ -387,7 +387,7 @@ public partial class Tow : Node3D
             double s = face % 2 == 0 ? 1.0 : -1.0;
             for (int i = 0; i < n; i++)
             {
-                double y = i / (n - 1) * resting * 1.74;
+                double y = i / (n - 1.0) * resting * 1.74;
                 Vector3 normal = face < 2 ? normals[i] : sides[i];
                 Vector3 width = face < 2 ? sides[i] * .052f : normals[i] * .008f;
                 double extent = face < 2 ? .008 : .052;

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back,world_vertex_coords;
 #include "res://shaders/clouds.gdshaderinc"
+#define SUNLIT_GROUND vec3(.150,.150,.138)
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
@@ -44,7 +45,7 @@ void fragment(){
 	perturb+=joints.slope;
 	float sun=clamp(UV.y,.18,1.);
 	float meadow=smoothstep(.37,.72,norm.y)*smoothstep(4.,14.,wp.y)*smoothstep(.11,.87,mass+.54*iron);
-	vec3 basalt=mix(vec3(.036,.035,.034),vec3(.139,.121,.098),smoothstep(.15,.83,.47*iron+.53*mass));
+	vec3 basalt=mix(vec3(.052,.051,.050),vec3(.166,.147,.121),smoothstep(.15,.83,.47*iron+.53*mass));
 	basalt=mix(basalt,vec3(.085,.119,.046),meadow*.92);
 	basalt*=mix(vec3(1.),vec3(.34,.41,.34),wet);
 	basalt*=(1.-.55*joints.crack)*(1.+.42*joints.tone);

@@ -13,6 +13,7 @@ internal static class CoastalBluffs
         material.SetShaderParameter("rock_relief", GD.Load<Texture2D>(stone + "nor_gl.jpg"));
         material.SetShaderParameter("cavities", GD.Load<Texture2D>(stone + "arm.jpg"));
         material.SetShaderParameter("shelf", bed);
+        material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
         return material;
     }
 

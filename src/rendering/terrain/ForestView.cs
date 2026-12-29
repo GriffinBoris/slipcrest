@@ -118,9 +118,9 @@ internal sealed class ForestView
         }
     }
 
-    internal ForestView(GroundMesh parent)
+    internal ForestView(GroundMesh parent, ShaderMaterial blades)
     {
-        _light = new Canopy(parent.material);
+        _light = new Canopy(parent.material, blades);
         _woods.SetShaderParameter("crowns", _silhouettes!);
         var card = new QuadMesh { Size = new(12, 20), CenterOffset = new(0, 9.75f, 0) };
         _far = new(parent, card, _woods, false);

@@ -1,4 +1,6 @@
 extends SceneTree
+# Superseded by tools/sprays.py. Running this replaces the current plant atlas
+# with the older 1024 px one.
 # Rebuild with tools/godot --headless -s tools/foliage.gd, then reimport.
 # Four 512px sprays. Red stores the leaf light, green the waxy midrib,
 # blue the proportion of woody stem. All foliage colours are set in 3D.

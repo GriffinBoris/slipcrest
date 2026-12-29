@@ -31,8 +31,7 @@ public partial class LifeShapes : Outposts
         column(Vector3.Zero, 5.6, 19.0, .33);
         column(new Vector3(-1.0f, 0.0f, 2.0f), 4.2, 12.0, .85);
         save("spire", rock);
-        column(Vector3.Zero, 1.3, 1.57, .8);
-        column(new Vector3(1.5f, 0.0f, .3f), .8, .82, .5);
+        Boulders();
         save("stone", rock);
         _tent(Vector3.Zero, -1.0, DesertCamp.FLAME);
         save("tent");
@@ -96,77 +95,6 @@ public partial class LifeShapes : Outposts
             {
                 _quad(previous[j], previous[k], next[k], next[j], color);
             }
-        }
-    }
-
-    public void column(Vector3 at, double radius, double height, double tilt)
-    {
-        Vector3[] last = Array.Empty<Vector3>();
-        int n = 23;
-        double spin = random.Randf() * Math.Tau;
-        double phase = random.Randf() * Math.Tau;
-        GArray strata = new GArray
-        {
-            new GArray { -1.8, 1.19 },
-            new GArray { 0.0, 1.25 },
-            new GArray { .16, 1.01 },
-            new GArray { .26, .97 },
-            new GArray { .285, .89 },
-            new GArray { .47, .78 },
-            new GArray { .54, .76 },
-            new GArray { .56, .89 },
-            new GArray { .60, .91 },
-            new GArray { .67, .76 },
-            new GArray { .83, .7 },
-            new GArray { .88, .66 },
-            new GArray { .902, .86 },
-            new GArray { .974, .85 },
-            new GArray { 1.0, .71 },
-            new GArray { 1.02, .01 }
-        };
-        foreach (Variant rowValue in strata)
-        {
-            GArray row = rowValue.AsGodotArray();
-            double y = row[0].AsDouble() > 0 ? row[0].AsDouble() * height : row[0].AsDouble() * radius;
-            Vector3[] layer = Array.Empty<Vector3>();
-            for (int j = 0; j < n; j++)
-            {
-                double angle = Math.Tau * j / n;
-                Vector3 d = new Vector3((float)Math.Cos(angle), 0.0f, (float)Math.Sin(angle));
-                double factor = 1.0 + .11 * Math.Sin(angle * 5.0 + spin) + .16 * Math.Sin(angle * 3.0 + phase + y * .13) + .058 * Math.Sin(angle * 8.0 + spin);
-                Vector3 q = at + d * (float)radius * (float)row[1].AsDouble() * (float)factor;
-                q.X += (float)(tilt * y * .19);
-                q.Y += (float)(y + radius * (.045 * Math.Sin(angle * 4.0 + phase) + .085 * d.X));
-                Append(ref layer, q);
-            }
-            strip(last, layer, Colors.White.Darkened((float)(.12 + .09 * Math.Cos(y * 2.7))));
-            last = layer;
-        }
-    }
-
-    public void _arch()
-    {
-        foreach (double sign_x in new double[] { -1.0, 1.0 })
-        {
-            column(new Vector3((float)(sign_x * 14.0), 0.0f, 0.0f), 6.8, 19.3, -sign_x * .74);
-            column(new Vector3((float)(sign_x * 18.0), 0.0f, 1.0f), 6.2, 12.2, -sign_x * .6);
-            column(new Vector3((float)(sign_x * 22.0), 0.0f, -1.0f), 4.6, 7.5, sign_x * .56);
-        }
-        Vector3[] last = Array.Empty<Vector3>();
-        for (int i = 0; i < 41; i++)
-        {
-            double a = Math.PI * i / 40.0;
-            Vector3 crown = new Vector3((float)(Math.Cos(a) * 12.0), (float)(Math.Sin(a) * 12.0 + 5.0), (float)(Math.Sin(a * 4.0) * .6));
-            Vector3[] ring = Array.Empty<Vector3>();
-            for (int j = 0; j < 22; j++)
-            {
-                double b = Math.Tau * j / 22.0;
-                double r = 3.12 + 1.38 * Math.Abs(Math.Cos(a)) + .36 * Math.Sin(b * 4.0 + a * 3.0) + .31 * Math.Cos(b * 7.0 - a * 4.0);
-                Vector3 d = new Vector3((float)(Math.Cos(a) * Math.Cos(b)), (float)(Math.Sin(a) * Math.Cos(b)), (float)(Math.Sin(b) * 1.28));
-                Append(ref ring, crown + d * (float)r + Vector3.Up * random.RandfRange(-.22f, .22f));
-            }
-            strip(last, ring, new Color("e3e3e3"));
-            last = ring;
         }
     }
 

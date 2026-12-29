@@ -1,10 +1,9 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap;
+render_mode cull_disabled;
 uniform sampler2D sprays : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform vec4 air_mass;
 #define THIN_LEAVES
 #include "res://shaders/ridge_light.gdshaderinc"
-
 
 void vertex(){
 	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -17,13 +16,17 @@ void vertex(){
 }
 
 void fragment(){
-	vec4 leaf=texture(sprays,UV);
-	// Softer coverage threshold in the mip tail keeps distant crowns open.
-	float span=length(fwidth(UV))*1024.;
+	// Bias towards the finer mip. Coverage is tested, not blended, and a lower
+	// threshold in the mip tail keeps distant crowns from thinning out.
+	vec2 dx=dFdx(UV),dy=dFdy(UV);
+	vec4 leaf=textureGrad(sprays,UV,dx*.6,dy*.6);
+	float span=length(abs(dx)+abs(dy))*2048.;
 	ALPHA=leaf.a;
-	ALPHA_SCISSOR_THRESHOLD=mix(.54,.34,smoothstep(1.,12.,span));
-	vec3 blade=COLOR.rgb*(.31+leaf.r*1.04+leaf.g);
-	ALBEDO=mix(blade,vec3(.164,.093,.039)*leaf.r,leaf.b);
-	ROUGHNESS=.79;
-	SPECULAR=.18;
+	ALPHA_SCISSOR_THRESHOLD=mix(.5,.3,smoothstep(1.5,14.,span));
+	vec3 blade=COLOR.rgb*(.30+1.62*leaf.r*leaf.r+.22*leaf.g);
+	ALBEDO=mix(blade,vec3(.236,.150,.083)*leaf.r,leaf.b);
+	// The crown supplies the normal. Keep it on the lit side of either face.
+	NORMAL=normalize(FRONT_FACING?NORMAL:-NORMAL);
+	ROUGHNESS=.74;
+	SPECULAR=.22;
 }

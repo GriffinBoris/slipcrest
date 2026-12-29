@@ -37,6 +37,13 @@ public partial class DesertSky : Node3D
     private static readonly Haze Night = new(new Color("778dc5"), .00058f, .104f, .026f, 0);
     private static readonly Haze Storm = new(new Color("efac6c"), .0137f, .664f, .16f, 0);
 
+    // Eyes open up to moonlight, though it stays too dim for much colour.
+    private void Vision(double night)
+    {
+        env.TonemapExposure = (float)Mathf.Lerp(1.10, 2.25, night);
+        env.AdjustmentSaturation = (float)Mathf.Lerp(.938, .70, night);
+    }
+
     private void Atmosphere(Haze air)
     {
         env.FogLightColor = air.Tint;
@@ -48,8 +55,8 @@ public partial class DesertSky : Node3D
 
     private static readonly Color[] Sun = [new("fff0df"), new("ffad72"), new("99bdff"), new("ffcb86")];
     private static readonly Color[] Fill = [new("90b8ef"), new("c3a7c3"), new("8daaff"), new("edb584")];
-    private static readonly double[] Energy = [3.06, 2.06, .40, 1.22];
-    private static readonly double[] Ambient = [.409, .39, .122, .57];
+    private static readonly double[] Energy = [3.06, 2.06, .53, 1.22];
+    private static readonly double[] Ambient = [.409, .39, .22, .57];
 
     public int climate = -1;
     public double storm_time = 0.0;
@@ -214,6 +221,7 @@ public partial class DesertSky : Node3D
         env.AmbientLightColor = Fill[0].Lerp(Fill[1], (float)gold).Lerp(Fill[2], (float)night);
         env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(Ambient[0], Ambient[1], gold), Ambient[2], night);
         Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
+        Vision(night);
         foreach (Variant receiverValue in receivers)
         {
             var receiver = receiverValue.AsGodotObject();
@@ -351,6 +359,7 @@ public partial class DesertSky : Node3D
         key.LightEnergy = day ? 3.28f : late ? 2.89f : (float)Energy[index];
         env.AmbientLightColor = day ? new Color("b0ccec") : late ? new Color("aabed8") : Fill[index];
         env.AmbientLightEnergy = day ? .356f : late ? .41f : (float)Ambient[index];
+        Vision(index == 2 ? 1 : 0);
         Atmosphere(index switch { 0 => Day, 1 => Amber, 2 => Night, _ => Storm });
     }
 
@@ -374,10 +383,11 @@ public partial class DesertSky : Node3D
         Vector3 ray = altitude >= -.022 ? sun_dir : moon_dir;
         key.LookAt(-ray, Vector3.Up);
         key.LightColor = Sun[0].Lerp(Sun[1], (float)gold).Lerp(Sun[2], (float)night);
-        key.LightEnergy = (float)(Mathf.Lerp(2.87, Energy[1], gold) * visible + .455 * moon);
+        key.LightEnergy = (float)(Mathf.Lerp(2.87, Energy[1], gold) * visible + .53 * moon);
         env.AmbientLightColor = Fill[0].Lerp(Fill[1], (float)gold).Lerp(Fill[2], (float)night);
-        env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(.435, .39, gold), .147, night);
+        env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(.435, .39, gold), .22, night);
         Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
+        Vision(night);
         lamp_needed = altitude < .19;
         foreach (Variant receiverValue in receivers)
         {

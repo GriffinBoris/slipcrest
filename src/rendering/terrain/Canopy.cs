@@ -9,7 +9,7 @@ namespace Slipcrest.Rendering.Terrain;
 /// A half-metre texel follows the same 32 m cells as the actual trees.
 /// Time of day selects the projection in the shader, including during
 /// pause and replay. The close shadow map still draws individual branches.</summary>
-internal sealed class Canopy(ShaderMaterial ground)
+internal sealed class Canopy(params ShaderMaterial[] ground)
 {
     private const int Density = 2, Side = Size * Density * 8;
     private readonly byte[] _map = new byte[Side * Side * 2];
@@ -21,7 +21,7 @@ internal sealed class Canopy(ShaderMaterial ground)
     {
         if (center.Y * Size > High + Size * 5 || center.Y * Size < Low - Size * 5)
         {
-            if (!_empty) ground.SetShaderParameter("canopy_window", Vector3.Zero);
+            if (!_empty) Bind("canopy_window", Vector3.Zero);
             _empty = true;
             return;
         }
@@ -35,11 +35,16 @@ internal sealed class Canopy(ShaderMaterial ground)
         if (_texture == null)
         {
             _texture = ImageTexture.CreateFromImage(_staging);
-            ground.SetShaderParameter("canopy", _texture);
+            Bind("canopy", _texture);
         }
         else _texture.Update(_staging);
-        ground.SetShaderParameter("canopy_window", new Vector3(origin.X, origin.Y, (float)Density / Side));
+        Bind("canopy_window", new Vector3(origin.X, origin.Y, (float)Density / Side));
         _empty = false;
+    }
+
+    private void Bind(StringName key, Variant value)
+    {
+        foreach (var material in ground) material.SetShaderParameter(key, value);
     }
 
     private void Stamp(Vector2 position, in CoastalForest.Tree tree)
