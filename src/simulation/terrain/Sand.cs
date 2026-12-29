@@ -107,6 +107,7 @@ public partial class Sand : RefCounted
     private static ImageTexture surface;
     private static ImageTexture park_surface;
     private static ImageTexture park_light;
+    private static ImageTexture surf_exposure;
     private static ImageTexture twilight;
     public bool storm = false;
     public GDict tiles;
@@ -308,6 +309,17 @@ public partial class Sand : RefCounted
             park_surface = ImageTexture.CreateFromImage(image);
         }
         return park_surface;
+    }
+
+    public ImageTexture reef_texture()
+    {
+        if (surf_exposure == null)
+        {
+            using var image = Image.CreateFromData(Coast.Strip, Coast.Rows * Coast.Pages / 2,
+                false, Image.Format.Rg8, Coast.Reef);
+            surf_exposure = ImageTexture.CreateFromImage(image);
+        }
+        return surf_exposure;
     }
 
     public ImageTexture twilight_texture()

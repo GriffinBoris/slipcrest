@@ -13,7 +13,7 @@ public partial class CoastalWater : MeshInstance3D
     private static readonly StringName Centers = "wake_centers", Mask = "wake_mask";
     private const int MapSide = 512;
     private const float Density = 4;
-    private static ImageTexture? _spectrum;
+    private static ImageTexture? _spectrum, _sunlight;
     private WakeHistory? _history;
     private WakeField? _first, _second;
     private bool _record;
@@ -21,10 +21,19 @@ public partial class CoastalWater : MeshInstance3D
     private Vector4 _centers;
     private int _mask, _pages;
     public int WakeCount { get; private set; }
-    private readonly ShaderMaterial _water = new();
+    private readonly ShaderMaterial _water = new(), _spray = new();
+    private MultiMeshInstance3D _impacts = null!;
     private readonly PlaneMesh _grid = new() { Size = new Vector2(2, 2) };
     private bool? _optics;
-    private ImageTexture _bed = null!, _inlet = null!;
+    private ImageTexture _bed = null!, _inlet = null!, _reefs = null!;
+
+    private static ImageTexture LoadField(string name, int size, Image.Format format)
+    {
+        var pixels = Godot.FileAccess.GetFileAsBytes($"res://assets/sand/{name}.bin");
+        using var image = Image.CreateFromData(size, size, false, format, pixels);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
 
     internal void Setup(Sand terrain)
     {
@@ -34,15 +43,12 @@ public partial class CoastalWater : MeshInstance3D
         CastShadow = ShadowCastingSetting.Off;
         CustomAabb = new Aabb(-65536, -2, -65536, 131072, 4, 63576);
         Visible = false;
-        if (_spectrum == null)
-        {
-            var pixels = Godot.FileAccess.GetFileAsBytes("res://assets/sand/surf.bin");
-            using var image = Image.CreateFromData(1024, 1024, false, Image.Format.Rgba8, pixels);
-            image.GenerateMipmaps();
-            _spectrum = ImageTexture.CreateFromImage(image);
-        }
+        _spectrum ??= LoadField("surf", 1024, Image.Format.Rgba8);
         _bed = terrain.park_texture();
         _inlet = terrain.light_texture();
+        _reefs = terrain.reef_texture();
+        _impacts = BreakerSpray.Create(_spray);
+        AddChild(_impacts);
         SetOptics(true);
     }
 
@@ -50,11 +56,15 @@ public partial class CoastalWater : MeshInstance3D
     {
         if (_optics == full) return;
         _optics = full;
+        _impacts.Visible = full;
         _grid.SubdivideWidth = _grid.SubdivideDepth = full ? 255 : 171;
         _water.Shader = GD.Load<Shader>(full ? "res://shaders/ocean.gdshader" : "res://shaders/ocean_light.gdshader");
         _water.SetShaderParameter("shelf", _bed);
         _water.SetShaderParameter("inlet", _inlet);
+        _water.SetShaderParameter("reef_map", _reefs);
         _water.SetShaderParameter("spectrum", _spectrum!);
+        if (full)
+            _water.SetShaderParameter("sunlight", _sunlight ??= LoadField("sunlight", 512, Image.Format.Rg8));
         _water.SetShaderParameter("wake_scale", Density / MapSide);
         if (_first != null) _water.SetShaderParameter("wake_a", _first.Texture);
         if (_second != null) _water.SetShaderParameter("wake_b", _second.Texture);
@@ -65,7 +75,10 @@ public partial class CoastalWater : MeshInstance3D
     internal void Display(double time, bool visible)
     {
         if (Visible != visible) Visible = visible;
-        if (visible) _water.SetShaderParameter(TimeKey, (float)(time % Surf.Period));
+        if (!visible) return;
+        float seconds = (float)(time % Surf.Period);
+        _water.SetShaderParameter(TimeKey, seconds);
+        if (_optics == true) _spray.SetShaderParameter(TimeKey, seconds);
     }
 
     internal void Capture(RideGame game)

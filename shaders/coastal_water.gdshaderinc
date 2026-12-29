@@ -7,12 +7,14 @@ uniform sampler2D inlet : repeat_disable, filter_linear;
 uniform sampler2D spectrum : repeat_enable, filter_linear_mipmap;
 uniform sampler2D water_depth : hint_depth_texture, repeat_disable, filter_nearest;
 #ifdef WATER_OPTICS
+uniform sampler2D sunlight : repeat_enable, filter_linear_mipmap;
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
 #endif
 uniform float seconds;
 varying vec3 sea_point;
 varying vec3 macro_slope;
 varying vec4 conditions;
+varying vec2 exposure;
 varying float cloud_shadow;
 
 void vertex(){
@@ -27,7 +29,8 @@ void vertex(){
 	vec2 uv=coast_uv(p);
 	vec2 zone=coast_material(textureLod(inlet,uv,0.));
 	float bed=textureLod(shelf,uv,0.).r*255.99609375-96.;
-	vec3 wave=surf_at(p,bed,zone.y,seconds);
+	exposure=reef_exposure(p);
+	vec3 wave=wave_at(p,bed,zone.y,seconds,exposure);
 	// Stop displacing waves before neighbouring vertices are further
 	// apart than a quarter of their wavelength. The fragment normal
 	// carries the longer wave trains out to the optical horizon.
@@ -42,8 +45,8 @@ void vertex(){
 	}
 	conditions=vec4(wave.y*detail,wave.z,clamp(zone.x,0.,1.),1.-smoothstep(8.,87.,zone.y));
 	vec2 delta=vec2(.18,0.);
-	float east=surf_at(p+delta.xy,bed,zone.y,seconds).x;
-	float south=surf_at(p+delta.yx,bed,zone.y+.18,seconds).x;
+	float east=wave_at(p+delta.xy,bed,zone.y,seconds,exposure).x;
+	float south=wave_at(p+delta.yx,bed,zone.y+.18,seconds,exposure).x;
 	macro_slope=vec3((wave.xx-vec2(east,south))*(detail/.18),detail);
 	cloud_shadow=shade_at(sea_point);
 	VERTEX=sea_point;
@@ -83,7 +86,7 @@ void fragment(){
 	vec4 broad=texture(spectrum,q-vec2(-9.,51.)*phase+bend);
 	vec4 fine=texture(spectrum,angle*2.93-vec2(31.,91.)*phase);
 	vec2 ripple=(broad.rg-.5)+.49*transpose(turn)*(fine.rg-.5);
-	float calm=mix(.063,.295,sea);
+	float calm=mix(.063,.295,sea*(.16+.84*exposure.y));
 	vec2 chop=macro_slope.xy+calm*ripple;
 	// Evaluate the swell in metres beyond the dense part of the grid.
 	// Phases and derivatives are independent of the view and triangle size.
@@ -99,7 +102,7 @@ void fragment(){
 		float coast=1.-smoothstep(57.,154.,span);
 		vec2 train=vec2(dot(grad,kx),dot(grad,kz));
 		vec2 breakers=.25*(long_sea.rg-.5)+.21*transpose(turn)*(swell.rg-.5);
-		chop+=handoff*mix(breakers,.096*(swell.rg-.5)-train,coast);
+		chop+=handoff*exposure.y*mix(breakers,.096*(swell.rg-.5)-train,coast);
 	}
 	float churn=0.,suspension=0.;
 	if(wake_mask!=0 && span<80.){
@@ -124,26 +127,41 @@ void fragment(){
 	float fresnel=.0204+.9796*pow(1.-incidence,5.);
 	float cells=texture(spectrum,angle*.53+vec2(7.,-17.)*phase).b;
 	float bubbles=broad.a+.41*fine.a;
-	float froth=conditions.y*smoothstep(.064,.80,conditions.x+.52*(cells-.5)+.38*(swell.b-.5)+.45*(long_sea.b-.5));
-	float edge=(1.-smoothstep(.014,.32,depth))*sea;
-	float lace=smoothstep(.31,.82,bubbles+.39*broad.b+.27*cells);
-	float streak=smoothstep(.34,.76,.85*broad.b+.42*cells+.56*bubbles);
-	float foam=clamp(froth*(.21+.85*lace)+edge*streak,0.,.96);
-	foam*=1.-smoothstep(190.,800.,span);
+	// White water is born at steep crests and collision with rock.
+	// Short-lived bubbles are carried back out on the returning sheet.
+	// Distance comes from the survey even beyond the dense wave mesh.
+	vec2 shore=sea>.001 && span<740.?reef_exposure(p):vec2(95.,1.);
+	float is_reef=(1.-smoothstep(5.,26.,shore.x))*sea;
+	float wind=.64*(cells-.5)+.54*(swell.b-.5)+.43*(long_sea.b-.5);
+	float froth=conditions.y*smoothstep(.011,.88,conditions.x+wind);
+	float lace=smoothstep(.28,.81,bubbles+.36*broad.b+.31*cells);
+	float streak=smoothstep(.12,.85,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
+	float edge=(1.-smoothstep(.009,.25,depth))*sea;
+	float foam=froth*(.12+.94*lace)+edge*streak*(.86-.64*is_reef);
+	if(is_reef>.001){
+		float pulse=-.034*p.x+.127*(p.y+2580.)-130.*TAU*phase;
+		float return_wave=sin(pulse+.49*shore.x+1.45*wind);
+		float impact=.5+.5*sin(pulse+.13*shore.x+.32*return_wave);
+		float run=shore.x/(2.4+5.6*impact);
+		float carried=clamp(1.02-run*.53+wind+.38*(broad.b-.5)+.21*return_wave,0.,1.);
+		float ricochet=carried*(.13+.54*lace+.33*streak)+.31*streak*(1.-smoothstep(.5,3.,shore.x));
+		foam+=is_reef*shore.y*shore.y*ricochet;
+	}
+	foam=clamp(foam,0.,.97)*(1.-smoothstep(208.,740.,span));
 	float washout=smoothstep(.24,.96,.63*lace+.27*broad.b+.44*cells+.32*fine.a);
 	foam=mix(foam,.94,churn*(.21+.74*washout));
 	float path=min(thickness,min(depth/max(.33,incidence),12.));
 	float silt=smoothstep(.19,.84,marsh);
-	vec3 light_water=vec3(.026,.246,.215);
-	vec3 deep_water=vec3(.006,.057,.077);
+	vec3 light_water=vec3(.019,.196,.174);
+	vec3 deep_water=vec3(.004,.039,.068);
 	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,depth));
 	sea_color+=vec3(.003,.035,.027)*max(0.,conditions.x)*sea;
-	vec3 bog_color=mix(vec3(.20,.124,.055),vec3(.052,.054,.023),smoothstep(.03,.51,depth));
+	vec3 bog_color=mix(vec3(.145,.078,.033),vec3(.037,.042,.018),smoothstep(.03,.51,depth));
 	vec3 tint=mix(sea_color,bog_color,silt);
 	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
-	vec3 white=vec3(.85,.885,.81)*(.89+.11*fine.b);
+	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b);
 	ROUGHNESS=mix(mix(.122,.241,smoothstep(54.,630.,span)),.72,foam);
 	SPECULAR=mix(.36,.17,foam);
 	float alpha=smoothstep(.0006,.031,depth);
@@ -162,33 +180,61 @@ void fragment(){
 		float confidence=screen_margin(tap)*smoothstep(.002,.083,bottom)
 		              *(1.-smoothstep(.3,1.15,abs(depth-bottom)));
 		through=mix(textureLod(scene,SCREEN_UV,0.).rgb,textureLod(scene,tap,0.).rgb,confidence);
+		// Gather the focused sunlight at the visible point on the bed.
+		// A low sun, foam, suspended sediment and diffuse skies damp it.
+		if(span<53. && sea>.01 && depth<3. && depth>.018){
+			vec3 floor_p=sea_point+mat3(INV_VIEW_MATRIX)*mix(-delta,ray*along,confidence);
+			vec2 st=(floor_p.xz+depth*key_ray.xz*.68)/6.;
+			vec2 warp=.057*(broad.rg-.5)+.088*(swell.rg-.5);
+			float footprint=max(length(px),length(py));
+			float lod=clamp(log2(max(.001,footprint)*74.),0.,8.);
+			vec2 a=textureLod(sunlight,st+warp+phase*vec2(11.,-45.),lod).rg;
+			vec2 b=textureLod(sunlight,turn*st*.76-warp+phase*vec2(-7.,-34.),lod).rg;
+			vec2 focus=mix(a,b,.48)*4.-1.;
+			float power=mix(focus.r,focus.g,smoothstep(.41,1.55,depth));
+			float strength=.81*sea*(1.-silt)*(1.-cloud_shadow)*(1.-suspension)*shore.y
+				*smoothstep(.045,.65,depth)*(1.-smoothstep(1.8,3.,depth))
+				*(1.-smoothstep(26.,53.,span))*smoothstep(.11,.58,key_ray.y);
+			through*=1.+strength*power;
+		}
 	}
-	ALBEDO=mix(tint*(1.-transmission),white,foam)*shade;
+	ALBEDO=mix(tint*(1.-transmission)*(1.-fresnel),white,foam)*shade;
 	EMISSION=through*transmission*(1.-foam)*(1.-fresnel);
-	// Resolve the nearest reflected shore or vehicle. The environment
-	// remains visible when the ray misses or a camera edge occludes it.
+	// Replace just the incoming sky light. With this path the Fresnel
+	// term and the direct sun still come from the same wet surface.
 	vec3 reflected=reflect(-VIEW,NORMAL);
-	float weight=(1.-smoothstep(16.,48.,span))*smoothstep(.025,.17,fresnel)*(1.-foam);
-	if(weight>.03 && dot(up,reflected)>.012){
-		float travel=.26+.016*span;
-		for(int i=0;i<7;i++){
-			vec3 point=VERTEX+travel*reflected;
-			vec4 proj=PROJECTION_MATRIX*vec4(point,1.);
+	float weight=(1.-smoothstep(41.,142.,span))*smoothstep(.016,.145,fresnel)*(1.-foam);
+	RADIANCE=vec4(0.);
+	if(weight>.02 && dot(up,reflected)>.004){
+		// A light ray only needs a projection and one depth fetch per
+		// step. Correct the last step at the measured depth. Compare the
+		// height against the actual surface to reject submerged geometry.
+		vec4 base=PROJECTION_MATRIX*vec4(VERTEX,1.);
+		vec4 advance=PROJECTION_MATRIX*vec4(reflected,0.);
+		float travel=.27+.052*span;
+		float previous=0.;
+		for(int i=0;i<9;i++){
+			vec4 proj=base+travel*advance;
 			if(proj.w<.001)break;
 			vec2 tap=.5+.5*proj.xy/proj.w;
-			float confidence=weight*screen_margin(tap);
+			float confidence=weight*screen_margin(tap)*smoothstep(.004,.063,dot(up,reflected));
 			if(confidence<.002)break;
 			vec3 actual=view_hit(tap,INV_PROJECTION_MATRIX);
-			float margin=.13+.37*travel;
-			float gap=actual.z-point.z;
-			if(gap>=0. && gap<margin){
-				confidence*=smoothstep(.012,.18,dot(up,actual-VERTEX))*(1.-smoothstep(.39*margin,margin,gap));
-				EMISSION+=fresnel*confidence*textureLod(scene,tap,0.).rgb;
-				SPECULAR*=1.-confidence;
-				ALBEDO*=1.-fresnel*confidence;
+			float gap=actual.z+proj.w;
+			if(gap>=0.){
+				float stop=travel-clamp(gap/max(.12,advance.w),0.,travel-previous);
+				proj=base+stop*advance;
+				tap=.5+.5*proj.xy/proj.w;
+				actual=view_hit(tap,INV_PROJECTION_MATRIX);
+				float error=abs(actual.z+proj.w);
+				float width=.12+.24*stop;
+				confidence*=smoothstep(.008,.17,dot(up,actual-VERTEX))
+					*(1.-smoothstep(.46*width,width,error));
+				RADIANCE=vec4(textureLod(scene,tap,0.).rgb,confidence);
 				break;
 			}
-			travel=travel*1.82+.21;
+			previous=travel;
+			travel=travel*1.89+.22;
 		}
 	}
 	ALPHA=alpha;

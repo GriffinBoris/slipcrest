@@ -266,6 +266,58 @@ def settle(h, material):
     h[220:] = land
 
 
+def breakers(height, material):
+    # A 2 m survey of the wave-cut zone. Treat submerged skerries as
+    # partial obstacles. Follow each incoming direction across the
+    # periodic seam before combining the transmitted wave energies.
+    h = height[:ROWS//2]
+    basalt = 1 - smooth(.13, .451, material[:len(h)])
+    wall = smooth(-.59, .84, h) * basalt
+    rows, cols = np.nonzero(wall > .39)
+    # Squared Euclidean distance to exposed rock, first alongshore
+    # then across. Saturate at 48 cells.
+    square = np.full(h.shape, 48**2, "f")
+    for offset in range(48, -1, -1):
+        for side in (-offset, offset):
+            square[rows, (cols+side) % WIDTH] = offset**2
+    distance = square.copy()
+    for n in range(1, 49):
+        np.minimum(distance[n:], square[:-n] + n*n, out=distance[n:])
+        np.minimum(distance[:-n], square[n:] + n*n, out=distance[:-n])
+    edge = np.maximum(0., np.sqrt(distance)*PITCH-1.)
+    # The spread around the prevailing swell lets energy reach around
+    # the ends of a stack. A narrow opening cuts off oblique rays first.
+    # The wake recovers gradually with the distance from the obstruction.
+    blocked = np.zeros_like(wall)
+    total = 0
+    for yaw in np.linspace(-1.15, 1.15, 21):
+        dx = np.tan(yaw)
+        weight = np.exp(-((yaw+.164)/.63)**2)
+        decay = np.exp(-PITCH / (128 * np.cos(yaw)))
+        shade = np.zeros(WIDTH, "f")
+        for j in range(1, len(h)):
+            step = round(j*dx) - round((j-1)*dx)
+            shade = np.roll(np.maximum(shade,wall[j-1]), step)*decay
+            blocked[j] += shade*weight
+        total += weight
+    transmission = np.sqrt(1 - .935 * np.clip(blocked / total, 0, 1))
+    return np.stack((edge / 95, transmission), axis=-1)
+
+
+def impacts(ground, light, survey):
+    # Pick water cells on the outside of the emergent bench. The shorter
+    # the downslope vector, the more gently the shelf dissipates energy.
+    dz, dx = np.gradient(ground, PITCH)
+    grade = np.hypot(dx, dz)
+    edge, amplitude = survey[:, :, 0]*95, survey[:, :, 1]
+    j, i = np.nonzero((edge > .3) & (edge < 2.) & (amplitude > .41)
+                      & (ground < -.11) & (grade > .14))
+    scale = -(1 - np.exp(-2.6*grade[j, i])) / grade[j, i]
+    return np.stack((X[0, i], ground[j, i], Z[j, 0], dx[j, i]*scale,
+                     dz[j, i]*scale, amplitude[j, i],
+                     light[j, i, 3]*(512./255) - 128), axis=1).astype("<f4")
+
+
 def horizon(h, slope):
     shadow = h.copy()
     for i in range(10):
@@ -290,7 +342,11 @@ def bake(folder, proof):
     raw = np.rint((h + 96) * 256).astype("<u2")
     h = raw.astype("f") / 256 - 96
     rgba = np.stack((horizon(h, .608), horizon(h, .162), material * 255, exposure * 255), axis=-1)
-    for name, data in [("coast", raw), ("coast_light", np.clip(np.rint(rgba), 0, 255).astype("u1"))]:
+    light = np.clip(np.rint(rgba), 0, 255).astype("u1")
+    waves = breakers(h, light[:,:,2].astype("f") / 255)
+    impacts(h[:len(waves)], light, waves).tofile(folder / "spindrift.bin")
+    exposure = np.rint(np.clip(waves, 0, 1)*255).astype("u1")
+    for name, data in [("coast", raw), ("coast_light", light), ("breakers", exposure)]:
         with (folder / (name + ".bin")).open("wb") as out:
             for tile in strips(data):
                 tile.tofile(out)

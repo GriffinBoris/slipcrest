@@ -26,6 +26,7 @@ func expect(ok:bool, label:String):
 func run():
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	survey()
+	shelter()
 	for id in 6:
 		if stress:
 			for seed_id in [0,412,999999]:
@@ -73,6 +74,36 @@ func survey():
 		expect(absf(lab.Level(peat,t))<=.0141,"creek shelter")
 		expect(absf(level-lab.Level(tide,t+720))<.0001,"wave periodicity")
 	expect(hi-lo>.12 and lo<s.height(tide.x,tide.y) and hi>s.height(tide.x,tide.y),"moving intertidal boundary")
+
+
+func shelter():
+	# Integrate a full wave period at comparable depths on the open
+	# beach and behind the western stacks. Sample above Nyquist.
+	var coast = Sand.new()
+	var open := Vector2(0,-2604)
+	var lee := Vector2(-530,-2652)
+	var offshore := Vector2(-530,-2858)
+	expect(absf(coast.base(open.x,open.y)-coast.base(lee.x,lee.y))<.12,"paired sounding depth")
+	expect(lab.Exposure(open).y>.98 and lab.Exposure(open).x>75.,"unbroken approach")
+	expect(lab.Exposure(lee).y<.5 and lab.Exposure(lee).x<12.,"stack blocks swell")
+	expect(lab.Exposure(offshore).y>.97,"seaward exposure")
+	for x in [-8184,-4092,0,4092,8184,-530]:
+		for z in [-3072,-2740,-2652,-2306]:
+			var p := Vector2(x,z)
+			var e:Vector2 = lab.Exposure(p)
+			expect(e.is_equal_approx(lab.Exposure(p+Vector2(16368,0))),"exposure period")
+			expect(lab.Exposure(p+Vector2(.002,0)).distance_to(lab.Exposure(p-Vector2(.002,0)))<.01,
+				"exposure across atlas borders")
+	var swell := 0.
+	var cove := 0.
+	const SAMPLES := 720*8
+	for k in SAMPLES:
+		swell += pow(lab.Level(open,k*.125),2.)
+		cove += pow(lab.Level(lee,k*.125),2.)
+	var ratio := sqrt(cove/swell)
+	print("  RMS wave height, open %.3f m lee %.3f m (%.0f%%)" % [
+		sqrt(swell/SAMPLES),sqrt(cove/SAMPLES),ratio*100.])
+	expect(swell/SAMPLES>.04 and ratio>.30 and ratio<.57,"shelter without suppressing the tide")
 
 
 func ford(id:int, seed_id:int, throttle:float):

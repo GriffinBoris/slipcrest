@@ -13,14 +13,16 @@ internal static class Coast
     internal const int Rows = 768, Strip = 2048, Pages = 4;
     private const int Useful = Strip - 2, Period = Useful * Pages;
     internal const int Size = Rows * Pages * Strip;
-    private static readonly Lazy<byte[]> Heights = new(() => Load("coast", 2));
-    private static readonly Lazy<byte[]> Surface = new(() => Load("coast_light", 4));
+    private static readonly Lazy<byte[]> Heights = new(() => Load("coast", 2 * Size));
+    private static readonly Lazy<byte[]> Surface = new(() => Load("coast_light", 4 * Size));
+    private static readonly Lazy<byte[]> Tide = new(() => Load("breakers", Size));
+    internal static byte[] Reef => Tide.Value;
     internal static byte[] Bed => Heights.Value;
     internal static byte[] Layers => Surface.Value;
     private static byte[] Load(string name, int bytes)
     {
         var result = Godot.FileAccess.GetFileAsBytes($"res://assets/sand/{name}.bin");
-        return result.Length == Size * bytes ? result : throw new InvalidDataException(name);
+        return result.Length == bytes ? result : throw new InvalidDataException(name);
     }
 
     private static int Address(double x, double z, out double u, out double v)
@@ -55,6 +57,20 @@ internal static class Coast
         double Row(int n) => Mix(raw[n], raw[n + 4], u);
         double Channel(int n) => Mix(Row(n), Row(n + Strip * 4), v);
         return new((float)((Channel(i) - 128) / 127), (float)(Channel(i + 1) * (512.0 / 255) - 128));
+    }
+
+    // The wave-cut strip has half as many rows as the coast. Each sample
+    // stores metres to rock (0..95) and the transmitted amplitude (0..1).
+    internal static Vector2 Exposure(double x, double z)
+    {
+        if (z <= Shelf || z >= Shelf + Rows - 2) return new(95, 1);
+        int address = Address(x, z, out double u, out double v);
+        int page = address / (Strip * Rows);
+        int i = 2 * (address - page * Strip * (Rows / 2));
+        var raw = Reef;
+        double Row(int n) => Mix(raw[n], raw[n + 2], u);
+        double Value(int n) => Mix(Row(n), Row(n + 2 * Strip), v) / 255;
+        return new((float)(95 * Value(i)), (float)Value(i + 1));
     }
 
     // The upper shore drains quickly, whereas the fine substrate in a
