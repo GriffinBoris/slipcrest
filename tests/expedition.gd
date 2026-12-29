@@ -1,0 +1,199 @@
+extends SceneTree
+
+const Game = preload("res://src/main.tscn")
+const Atlas = preload("res://src/ui/RideAtlas.cs")
+const Group = preload("res://src/network/RoomRide.cs")
+const Fixture = preload("res://tests/SundialFixture.cs")
+var lab := Fixture.new()
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func game():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.menu_pad = -2
+	g.controls.slots[0] = -2
+	g.site = 0
+	return g
+
+
+func open(g):
+	g.pause_ride()
+	g.cursor = g.rows().find("Desert map")
+	expect(g.cursor >= 0, "map in pause menu")
+	g.press(-2, "ok")
+	g.press(-2, "next_tab")
+	expect(g.atlas.open and g.atlas.trails, "trail tab")
+
+
+func pose(m, id: int, reverse: bool, distance: float, speed := 40.):
+	var at: float = lab.Length(id) - distance if reverse else distance
+	var p := lab.Point(id, at)
+	var v := lab.Point(id, at + (-.5 if reverse else .5)) - lab.Point(id, at - (-.5 if reverse else .5))
+	v = v.normalized() * speed
+	m.p = Vector3(p.x, 70., p.y)
+	m.v = Vector3(v.x, 0., v.y)
+
+
+func ride(g, id: int, reverse := false, speed := 40.):
+	for i in ceili(lab.Length(id) / (speed * .05)) + 1:
+		pose(g.riders[0], id, reverse, i * speed * .05, speed)
+		g.atlas.step(g, .05)
+
+
+func solo():
+	var g = game()
+	g.launch()
+	var a = g.atlas
+	var m = g.riders[0]
+	open(g)
+	g.press(-2, "up")
+	expect(a.road == 12, "wrap to last trail")
+	g.press(-2, "reset")
+	g.press(-2, "right")
+	g.press(-2, "prev_tab")
+	expect(not a.trails and a.index == 0 and a.zoom == 0, "places retain selection")
+	g.press(-2, "next_tab")
+	expect(a.road == 12 and a.returning and a.zoom == 1, "return end and zoom retained")
+	g.press(-2, "ok")
+	expect(a.has_pin and a.pin == lab.Point(12, lab.Length(12)), "pin return end")
+	open(g)
+	g.press(-2, "cam")
+	expect(not a.open and not a.has_pin and g.area_center == a.pin, "fast travel")
+	var v: Vector2 = lab.Point(12, lab.Length(12) - 4.) - g.area_center
+	expect(Vector2(m.basis.z.x, m.basis.z.z).normalized().dot(v.normalized()) > .997, "aligned return drop")
+	for i in 21:
+		pose(m, 12, true, i * 2.)
+		a.step(g, .05)
+	expect(a.trail_id(0) == 12, "automatic countdown from chosen gate")
+	g.recover(0, true)
+	expect(a.trail_id(0) == -1 and Atlas.flat(m).distance_to(g.area_center) < .5, "cancel and retry")
+	for i in 101:
+		pose(m, 0, false, i * 2.)
+		a.step(g, .05)
+	expect(a.trail_id(0) == 0, "automatic start in free ride")
+	pose(m, 0, false, lab.Length(0) - 14.)
+	a.step(g, .05)
+	pose(m, 0, false, lab.Length(0) - 10.)
+	a.step(g, .05)
+	expect(a.trail_id(0) < 0 and a.trail_count == 0, "cannot jump to finish")
+	for id in lab.Count:
+		ride(g, id, id % 2 == 1)
+		var time: int = a.trail_best(id, id % 2 == 1, m.kind)
+		expect(absi(time - roundi((lab.Length(id) - 24) * 25)) < 6, "interpolated time %d" % id)
+		expect(a.trail_count == id + 1 and a.crew_count == id + 1, "collected %d" % id)
+		expect(a.has_sundial == (id == 12), "unlock only on full collection")
+	var original: int = a.trail_best(0, false, m.kind)
+	ride(g, 0, false, 28.)
+	expect(a.trail_best(0, false, m.kind) == original, "slower run keeps record")
+	ride(g, 0, false, 53.)
+	expect(a.trail_best(0, false, m.kind) < original, "quicker run sets record")
+	ride(g, 0, true)
+	expect(a.trail_best(0, true, m.kind) > 0 and a.trail_count == 13, "return clock is independent")
+	expect(a.trail_best(0, true, (m.kind + 1) % 6) == 0, "records isolated by machine")
+	var cfg := ConfigFile.new()
+	a.save(cfg)
+	var copy := Atlas.new()
+	copy.load_data(cfg)
+	expect(copy.has_sundial and copy.crew_count == 0 and copy.trail_best(0, true, m.kind) > 0, "personal journal only")
+	cfg.set_value("atlas", "sundial_v1", PackedInt32Array([-5, 77777]))
+	copy.load_data(cfg)
+	expect(copy.trail_count == 0, "incomplete save")
+	g.garage()
+	expect(a.trail_count == 13 and a.crew_count == 0, "crew checklist restarts on a fresh ride")
+	g.free()
+
+
+func split():
+	var g = game()
+	g.layout = 1
+	g.controls.slots[1] = -3
+	g.launch()
+	open(g)
+	g.press(-2, "cam")
+	var p := Atlas.flat(g.riders[0])
+	var q := Atlas.flat(g.riders[1])
+	expect(absf(p.distance_to(q) - 4.2) < .2 and p.lerp(q, .5).distance_to(lab.Point(0, 0)) < .4, "stagger split drops")
+	for i in 480:
+		pose(g.riders[0], 0, false, i * 2.)
+		pose(g.riders[1], 1, true, i * 2.)
+		g.atlas.step(g, .05)
+		if i == 40:
+			expect(g.atlas.trail_id(0) == 0 and g.atlas.trail_id(1) == 1, "independent runs")
+	expect(g.atlas.trail_count == 2 and g.atlas.crew_count == 2, "cooperative split collection")
+	g.garage()
+	g.free()
+
+
+func participant(id: int):
+	var g = game()
+	g.session = Group.new()
+	var link = g.session.room
+	link.hosting = true
+	link._notice('{"you":%d,"world":"000000000005","code":"0050","name":"Quiet Valley","public":false}' % id)
+	link._notice('{"roster":[[1,0],[2,1],[3,2]]}')
+	g.session.tick(g)
+	return g
+
+
+func beacon(g) -> PackedByteArray:
+	g.session.rally.extra.alternate = true
+	return g.session.rally.packet(g)
+
+
+func crew():
+	var a = participant(1)
+	var b = participant(2)
+	var late = participant(3)
+	ride(a, 5)
+	ride(b, 4, true)
+	var data := beacon(a)
+	expect(data.size() == 316 and data[189] != 0 and data.decode_u16(190) == 32, "same beacon size")
+	var r = b.session.rally
+	r.receive(b, 9, data)
+	r.receive(b, 2, data)
+	r.receive(b, 1, data.slice(0, 200))
+	var bad := data.duplicate()
+	bad.encode_u16(190, 65535)
+	r.receive(b, 1, bad)
+	bad = data.duplicate()
+	bad[49] = 0xd2
+	r.receive(b, 1, bad)
+	expect(b.atlas.crew_count == 1, "ignore observers, own, truncated, invalid and camp packets")
+	r.receive(b, 1, data)
+	r.receive(b, 1, data)
+	expect(b.atlas.crew_count == 2 and b.atlas.trail_count == 1, "idempotent team progress only")
+	late.session.rally.receive(late, 2, beacon(b))
+	expect(late.atlas.crew_count == 2 and late.atlas.trail_count == 0, "late join receives union, no unlock")
+	open(b)
+	var before := Atlas.flat(b.riders[0])
+	b.press(-2, "cam")
+	expect(b.atlas.open and before == Atlas.flat(b.riders[0]), "no online fast travel")
+	b.press(-2, "ok")
+	expect(b.atlas.has_pin, "share a trailhead")
+	for g in [a, b, late]:
+		g.session.close(g)
+		g.garage()
+		g.free()
+
+
+func run():
+	solo()
+	split()
+	crew()
+	await process_frame
+	print("Expedition: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

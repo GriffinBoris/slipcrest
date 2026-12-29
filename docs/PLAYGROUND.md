@@ -4,6 +4,10 @@
 
 Start in **Free ride → Launch Valley**. Bear right from the starting line toward the numbered board and go through the sandstone arch. Follow the orange posts. At the first fork climb The Staircase for the high rim, or take the channel through Sundial Canyon. The 13 gravel trails cover 13.615 km in total. Continue straight past the last valley sprint marker for a long sandy jump through the walls. Its outer shoulders have steeper takeoffs. These changes are local to the development branch. Use identical builds for all riders.
 
+**Pause → Desert map → Trails** uses E or RB to switch tabs. Choose a trail, change the zoom with left or right and press R or Y to reverse the start. Enter or A places a waypoint. C or X takes both local riders there, facing down the trail. The place list keeps its own zoom. Online, pin a meeting point instead of travelling.
+
+Ride through the first 12 metres to start timing. The last 12 metres are also clear of the clock so you can turn at a junction. Stay within 15 m of the trail. A reset, tow, swap, crash or shortcut cancels the time. Personal bests are separate for each vehicle and direction. Finish all 13 on your profile to unlock the Sundial paint and kit in the workshop. The crew count combines the trails ridden this outing on the same screen or in a room. Teammates cannot change your personal journal. The three-byte stamp travels in the existing free-ride beacon and a late joiner learns the current count from other riders.
+
 ## Ride Heron Wash
 
 In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. In 0.32.1 the flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.

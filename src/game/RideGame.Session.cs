@@ -100,6 +100,7 @@ public partial class RideGame
     public void recover(int i, bool start)
     {
         hunt.reset(i);
+        atlas.CancelTrail(i);
         if (session.playing)
         {
             session.command(this, start ? "restart" : "reset");
@@ -130,7 +131,7 @@ public partial class RideGame
         }
         else if (start && !atlas.drop.VariantType.Equals(Variant.Type.Nil))
         {
-            riders[i].As<Machine>().spawn(atlas.drop.AsVector2() + new Vector2(4 * i, 0.0f));
+            atlas.Place(riders[i].As<Machine>(), i, active);
         }
         else if (start)
         {

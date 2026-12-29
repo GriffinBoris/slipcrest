@@ -62,6 +62,7 @@ public partial class RideGame
             }
             session.prediction.landscape = free ? landscape.obstacles : null;
             session.prediction.step(pair, inputs[0].AsGodotArray(), air_assist, session.last_pose > 0);
+            if (free) atlas.StepTrails(this, dt);
             _rumble(0, riders[0].As<Machine>(), session.last_impact, dt);
             session.last_impact = riders[0].As<Machine>().impact;
             _falls(pair, dt);

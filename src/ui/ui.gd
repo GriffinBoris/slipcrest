@@ -472,7 +472,7 @@ func dashboard(i: int, size: Vector2):
 	txt(Vector2(58, 59), "P%d" % number, 27, PAPER if not i else INK, DISPLAY, 1)
 	txt(Vector2(101, 57), hud_labels.RideGameRides[m.kind], 27, PAPER, DISPLAY, 0, 3)
 	if not game.session.playing:
-		location(m,width)
+		location(m,width,i)
 	if game.cameras[i].mode==2 and not game.cameras[i].rear and m.disabled<=0.:
 		cockpit(m,size,hue)
 	else:
@@ -492,7 +492,7 @@ func dashboard(i: int, size: Vector2):
 	)
 
 
-func location(m, width: float):
+func location(m, width: float, i: int):
 	var badge: String = "CUSTOM LINE" if game.markers else game.place_name(game.site).to_upper()
 	if not game.training and game.event.kind == hud_labels.RideEventsFree:
 		for j in hud_labels.DistrictSites.size():
@@ -503,6 +503,8 @@ func location(m, width: float):
 		badge = "TOW RESCUE"
 	elif game.event.kind:
 		badge = hud_labels.RideEventsNames[game.event.kind].to_upper()
+	elif game.atlas.trail_id(i) >= 0:
+		badge = "SUNDIAL CANYON"
 	txt(Vector2(width - 33, 54), badge, 24, PAPER, DISPLAY, 2, 3)
 	if game.life and not game.training and not game.event.kind:
 		var nearby: String = game.life.nearby(m.p)
@@ -524,6 +526,8 @@ func partner_marker(i: int, size: Vector2):
 	if absf(point.x - width * .5) < 65. and absf(point.y - h * .5) < 125.:
 		point.y = h * .5 - 126.
 	var low := 195 if game.event.kind or game.training or game.tow.attached or m.bogged else 156
+	if game.atlas.trail_id(i) >= 0 and point.x < 430.:
+		low = 203
 	point = point.clamp(Vector2(79, low), size - Vector2(79, 200 if m.wear else 152))
 	var distance := (
 		("%d FT" % roundi(delta.length() * FEET))

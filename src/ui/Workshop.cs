@@ -32,7 +32,7 @@ public partial class Workshop : RefCounted
         new GArray { "Standard", "Quick", "Slow" },
         new GArray { "Standard", "Shallow", "Deep" },
         new GArray { "Off", "On" },
-        new GArray { "Factory", "Saffron", "Glacier", "Ember", "Midnight" },
+        new GArray { "Factory", "Saffron", "Glacier", "Ember", "Midnight", "Sundial" },
         new GArray { "0", "+1", "+2", "+3", "-3", "-2", "-1" },
         new GArray { "0", "+1", "+2", "+3", "-3", "-2", "-1" }
     };
@@ -195,6 +195,7 @@ public partial class Workshop : RefCounted
                 {
                     unlocked.Add(4);
                 }
+                if (g.atlas.has_sundial) unlocked.Add(5);
                 setup[index] = unlocked[Mathf.PosMod(unlocked.IndexOf(setup[index]) + direction, unlocked.Count)].AsInt32();
             }
             else
@@ -320,13 +321,19 @@ public partial class Workshop : RefCounted
             ui.Call("txt", pos + new Vector2(580.0f, 0.0f), value(g, "Livery").ToUpperInvariant(), 29, ui.Get("CYAN").AsColor(), ui.Get("DISPLAY").As<Font>(), 2);
             for (int k = 0; k < OPTIONS[7].AsGodotArray().Count; k++)
             {
-                Vector2 p = pos + new Vector2(0.0f, (float)(55.0 + 49.0 * k));
-                bool unlocked = book[g.mechanic].AsGodotDictionary()["places"].AsGodotArray().Count >= new GArray { 0, 0, 3, 10, 0 }[k].AsInt32();
-                string requirement = string.Format(CultureInfo.InvariantCulture, "{0} LANDMARKS", new GArray { 0, 0, 3, 10, 0 }[k].AsInt32());
+                Vector2 p = pos + new Vector2(0.0f, 51 + 41 * k);
+                int landmarks = k == 2 ? 3 : k == 3 ? 10 : 0;
+                bool unlocked = book[g.mechanic].AsGodotDictionary()["places"].AsGodotArray().Count >= landmarks;
+                string requirement = $"{landmarks} LANDMARKS";
                 if (k == 4)
                 {
                     unlocked = g.atlas.xp[m.kind] >= 8046.72 || g.atlas.parts == 63;
                     requirement = "5 MI OR ALL 6 PARTS";
+                }
+                if (k == 5)
+                {
+                    unlocked = g.atlas.has_sundial;
+                    requirement = $"CANYON TRAILS    {g.atlas.trail_count} / 13";
                 }
                 ui.Call("txt", p, OPTIONS[7].AsGodotArray()[k].AsString().ToUpperInvariant(), 26, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
                 ui.Call("txt", p + new Vector2(577.0f, 0.0f), unlocked ? "AVAILABLE" : requirement, 18, unlocked ? ui.Get("CYAN").AsColor() : ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 2);

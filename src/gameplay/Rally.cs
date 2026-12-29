@@ -418,6 +418,10 @@ public partial class Rally : RefCounted
         {
             copper.write(@out, this);
         }
+        else if (copper == null && @out.Length == SIZE && @out[49] == RoomPlay.EXT)
+        {
+            g.atlas.WriteTrails(@out);
+        }
         return @out;
     }
 
@@ -432,11 +436,12 @@ public partial class Rally : RefCounted
         {
             return;
         }
+        if (copper == null && data[49] == RoomPlay.EXT) g.atlas.ReadTrails(g, data);
         if (data[49] == RoomPlay.EXT && data[50] < RidePreferences.NAMES.Count)
         {
             extra.names[id] = RidePreferences.NAMES[data[50]].AsString();
         }
-        if (data[41] < 5)
+        if (data[41] < 6)
         {
             liveries[id] = data[41];
         }

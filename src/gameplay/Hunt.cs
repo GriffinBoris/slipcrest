@@ -204,17 +204,17 @@ public partial class Hunt : RefCounted
         show(g, poses);
     }
 
+    internal bool Warns(int i)
+    {
+        if (i >= hunters.Count) return false;
+        Sandworm w = hunters[i].As<Sandworm>();
+        return w.Age >= Sandworm.TrackingTime() && w.Age <= Sandworm.BiteTime() && !w.Caught;
+    }
+
     public void warning(Node2D ui, int i, double width)
     {
-        if (i >= hunters.Count)
-        {
-            return;
-        }
+        if (!Warns(i)) return;
         Sandworm w = hunters[i].As<Sandworm>();
-        if (w.Age < Sandworm.TrackingTime() || w.Age > Sandworm.BiteTime() || w.Caught)
-        {
-            return;
-        }
         bool locked = w.Age >= Sandworm.LockTime();
         Color hue = locked ? ui.Get("ORANGE").AsColor() : ui.Get("YELLOW").AsColor();
         double x = Math.Min(180.0, width * .5);

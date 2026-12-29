@@ -245,6 +245,7 @@ public partial class RideGame
             ((RoomRide)session).discontinuity(this);
         }
         hunt.reset(i);
+        atlas.CancelTrail(i);
         selection[i] = swap_choices[i].AsInt32();
         tow.release();
         replay.reset();

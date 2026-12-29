@@ -16,6 +16,7 @@ vec3 print_color(vec2 uv,vec3 tint_color) {
 	if(kit_style==2) {tint_color=vec3(.023,.46,.81); high_vis=vec3(.48,.92,.99);}
 	if(kit_style==3) {tint_color=vec3(.82,.06,.016); high_vis=vec3(.94,.47,.12);}
 	if(kit_style==4) {tint_color=vec3(.24,.052,.55); high_vis=vec3(.16,.85,.88); ink=vec3(.009,.013,.044);}
+	if(kit_style==5) {tint_color=vec3(.014,.27,.24); high_vis=vec3(.99,.21,.035); ink=vec3(.005,.032,.047); bone=vec3(.88,.71,.43);}
 	return ink*max(0.,1.-dot(coverage,vec3(1.)))+
 	    coverage.r*tint_color+coverage.g*bone+coverage.b*high_vis;
 }

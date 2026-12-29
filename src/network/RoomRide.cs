@@ -780,6 +780,7 @@ public partial class RoomRide : FriendRide
     private void Relocated(RideGame g)
     {
         g.hunt.reset(0);
+        g.atlas.CancelTrail(0);
         epoch += 1;
         arrival = .65;
         g.clear_fall(0);

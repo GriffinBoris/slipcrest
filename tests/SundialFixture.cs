@@ -57,12 +57,24 @@ public partial class SundialFixture : RefCounted
         using var riders = new GArray { rider };
         var nose = Ahead(5) - Ahead(0);
         rider.spawn(Ahead(0), Atan2(nose.X, nose.Y));
+        var timer = new TrailRun();
+        TrailRun.Result? finish = null;
         float station = reverse ? trail.Length : 0, peak = 0, progress = 0;
         double gas = 0, brake = 0, turn = 0;
         const double dt = 1.0 / 120;
         string Fail(string why) => $"{trail.Name} model {model} reverse {reverse}, {progress:0} m {rider.p}: {why}";
         for (int tick = 0; tick < (trail.Length / 4 + 20) * 120; tick++)
         {
+            if (tick % 6 == 0)
+            {
+                var position = new Vector2(rider.p.X, rider.p.Z);
+                var result = timer.Sample(position, new Vector2(rider.v.X, rider.v.Z).Length(), dt * 6);
+                if (result != null)
+                {
+                    if (finish != null) return Fail("duplicate finish");
+                    finish = result;
+                }
+            }
             if ((tick & 3) == 0)
             {
                 var p = new Vector2(rider.p.X, rider.p.Z);
@@ -72,6 +84,8 @@ public partial class SundialFixture : RefCounted
                 if (rider.crash_count != 0 || !p.IsFinite() || offset > 6) return Fail("lost line");
                 if (progress > trail.Length - 4.5f)
                 {
+                    if (finish is not { } pass || pass.Id != id || pass.Reverse != reverse ||
+                        !(pass.Seconds > 0 && pass.Seconds < tick * dt)) return Fail("missed timing line");
                     GD.Print($"Drive {id + 1:00} {model} {(reverse ? "return" : "out")} {progress:0} m {tick * dt:0.0} s max deviation {peak:0.00} m");
                     return "";
                 }
