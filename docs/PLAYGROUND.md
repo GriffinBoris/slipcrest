@@ -1,5 +1,7 @@
 # Slipcrest playground
 
+[December 29 progress, release status and remaining work](PLAYGROUND-STATUS-2026-12-29.md)
+
 ## Ride Kestrel Coast
 
 In a development build, highlight **Free ride** under **Single Player** or **Multiplayer → Split screen**. Press up once to see **Drop zone**, then look at the landscape on the right. Confirm the place and press **A / Enter** once more to ride. Starting at Launch Valley, go right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. These three starts work in local split-screen. For a longer ride, head north from Razorback and ride over the high dunes to the water. The ocean follows the north side of the world. The warmer desert and canyon are still connected to the south.
