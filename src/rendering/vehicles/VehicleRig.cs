@@ -48,6 +48,7 @@ public partial class VehicleRig : Node3D
     public GArray pistons = new GArray();
     public Machine vehicle;
     public bool showroom = false;
+    internal bool Ghost { get; init; }
     public double test_travel = 0.0;
     public double grip_error
     {
@@ -138,6 +139,7 @@ public partial class VehicleRig : Node3D
             part.VisibilityRangeEnd = (float)(wheel ? 52.0 : 38.0);
             part.VisibilityRangeEndMargin = 3.0f;
         }
+        if (!Ghost) VehicleShadows.Mount(part);
         mount.AddChild(part);
         for (int i = 0; i < part.Mesh.GetSurfaceCount(); i++)
         {
@@ -224,6 +226,7 @@ public partial class VehicleRig : Node3D
             {
                 continue;
             }
+            if (!Ghost) VehicleShadows.Mount(part);
             for (int k = 0; k < part.Mesh.GetSurfaceCount(); k++)
             {
                 StandardMaterial3D source = (StandardMaterial3D)part.Mesh.SurfaceGetMaterial(k);
@@ -250,6 +253,7 @@ public partial class VehicleRig : Node3D
             {
                 continue;
             }
+            if (!Ghost) VehicleShadows.Mount(part);
             for (int k = 0; k < part.Mesh.GetSurfaceCount(); k++)
             {
                 ShaderMaterial surface = _rider_material(part.Name, (StandardMaterial3D)part.Mesh.SurfaceGetMaterial(k), second);

@@ -91,4 +91,35 @@ func sweep(ground: Sand, model: int):
 		var coat := kit.get_surface_override_material(i) as ShaderMaterial
 		finished = finished and coat and absf(coat.get_shader_parameter("buildup") - .66) < .003
 	expect(finished, model, "kit materials collect the same dirt as the chassis")
+	check_shadows(rig,model)
 	rig.free()
+
+
+func check_shadows(rig: Node3D, model: int):
+	var valid := true
+	var before := 0
+	var after := 0
+	var shapes := 0
+	var gap := 0.
+	for part in rig.find_children("*", "MeshInstance3D", true, false):
+		var depth := part.get_node_or_null("Silhouette") as MeshInstance3D
+		if not depth:
+			continue
+		shapes+=1
+		valid = valid and part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		valid = valid and depth.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		valid = valid and depth.mesh.get_surface_count()==1 and depth.transform==Transform3D.IDENTITY
+		var source: AABB = part.mesh.get_aabb()
+		var proxy := depth.mesh.get_aabb()
+		gap = maxf(gap,maxf(source.position.distance_to(proxy.position),source.end.distance_to(proxy.end)))
+		for i in part.mesh.get_surface_count():
+			before+=part.mesh.surface_get_array_index_len(i)
+		after+=depth.mesh.surface_get_array_index_len(0)
+	print("  %d casters, %d -> %d triangles, max corner displacement %.4f m" % [shapes,before/3,after/3,gap])
+	expect(valid and gap<.015 and shapes>=19, model, "rigid parts shadow their own frame")
+	expect(before/3<300000,model,"avoid subpixel bevels on the chassis")
+	expect(after>0 and after<before*.3,model,"single-surface shadow budget")
+	for casing in rig.casings:
+		for i in 2:
+			expect(casing[i].cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_ON and
+				not casing[i].has_node("Silhouette"),model,"tire casts with its deformation shader")

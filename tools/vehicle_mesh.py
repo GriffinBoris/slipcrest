@@ -116,7 +116,7 @@ def bake(mesh,reach):
         shade=max(.19,1.-score/20.8)
         attr.data[v.index].color=(shade,shade,shade,1.)
 
-def finish(name,bevel=0,origin=(0,0,0),ao=.185):
+def finish(name,bevel=0,origin=(0,0,0),ao=.185,bevel_clearance=0):
     x,y,z=origin
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata([(a-x,b+z,c-y) for a,b,c in verts],[],faces)
@@ -130,6 +130,11 @@ def finish(name,bevel=0,origin=(0,0,0),ao=.185):
     bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
     if bevel:
         edges=[e for e in bm.edges if e.is_manifold and e.calc_face_angle()>.85]
+        if bevel_clearance:
+            # A tiny fastener can clamp every chamfer on the same mesh.
+            # Keep the cut on substantial edges with room at both ends.
+            edges = [e for e in edges if all(other.calc_length() > bevel_clearance
+                     for v in e.verts for other in v.link_edges)]
         bmesh.ops.bevel(bm,geom=edges,offset=bevel,segments=2,affect='EDGES',clamp_overlap=True)
     bm.to_mesh(mesh)
     bm.free()

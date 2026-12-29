@@ -584,7 +584,7 @@ def spine():
     for j in range(9):
         z=-.81-j*.004
         can([(z,.055),(z-.0014,.055)],"wire")
-    finish("MxPower", bevel=.00062, ao=0.158)
+    finish("MxPower", bevel=.00062, ao=0.158, bevel_clearance=.006)
 
 
 def fender(stations, m):

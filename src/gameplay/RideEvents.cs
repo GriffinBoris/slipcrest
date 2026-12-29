@@ -463,7 +463,7 @@ public partial class RideEvents : Node3D
         }
         Machine machine = new Machine(world, record[1].AsInt32());
         machine.spawn(origin, direction);
-        VehicleRig rig = new VehicleRig();
+        VehicleRig rig = new VehicleRig { Ghost = true };
         ghost = rig;
         AddChild(ghost);
         rig.setup(machine, false);

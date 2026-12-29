@@ -188,6 +188,7 @@ blender --background --factory-startup -P tools/motorsport.py
 blender --background --factory-startup -P tools/heavy.py
 blender --background --factory-startup -P tools/running_gear.py
 blender --background --factory-startup -P tools/hardware.py
+blender --background --factory-startup -P tools/vehicle_shadows.py
 
 python3 tools/exhaust.py --fetch  # omit --fetch to reuse build/recordings
 python3 tools/sound.py
@@ -208,6 +209,12 @@ Rebuild the extra parts with `blender --background --factory-startup -P tools/ru
 ## Vehicle hardware
 
 The Blender generator in `tools/hardware.py` produces the six vehicle kits and reusable moving parts in `assets/rides/hardware.glb`. The runtime rig attaches the castings, cooling systems, pipework and fittings to each chassis. Steering hardware follows the bars. Sidewalls, tire lettering and rotors spin with the wheel. Calipers track the uprights. Half-shafts use moving hub targets and the MX swingarm follows the rear axle. Visible engine parts and hoses are modeled as geometry. The drivetrain solver supplies rotation and suspension travel. It does not simulate individual pistons or hydraulic fluid.
+
+### Moving shadows
+
+After changing a rigid vehicle or pilot mesh, run `tools/vehicle_shadows.py` in Blender. The bake welds seams and reduces the opaque silhouette of each part in local coordinates. `VehicleShadows.cs` attaches the corresponding mesh under its moving parent. These children only cast shadows and inherit replay poses. The two tyre surfaces still cast directly with their deformed vertices. Ghosts use neither kind of shadow. Hardware tests compare the source and shadow bounds and geometry counts on all six vehicles.
+
+The MX engine build limits the 0.62 mm bevel to edges with enough clearance at both ends. Tiny features on the folded radiator and fasteners previously clamped the entire operation and produced thousands of microscopic triangles.
 
 ## SteamOS update lifecycle
 

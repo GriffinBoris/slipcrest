@@ -76,7 +76,10 @@ public partial class ReplayHistory : RefCounted
             _roots[i] = nodes.Count;
             nodes.Add(rig);
             var parts = rig.FindChildren("*", "Node3D", true, false);
-            foreach (var child in parts) nodes.Add((Node3D)child);
+            // Rigid shadow meshes inherit the recorded parent pose.
+            foreach (var child in parts)
+                if (child is not GeometryInstance3D { CastShadow: GeometryInstance3D.ShadowCastingSetting.ShadowsOnly })
+                    nodes.Add((Node3D)child);
         }
         _nodes = nodes.ToArray();
     }
