@@ -57,6 +57,14 @@ func check_art(field: Field):
 				or field.caster.material_override!=field.material):
 			failures+=1
 			printerr("FAIL missing or unshared ground layers ",key)
+	for item in [["coast",1024,1024,10],["sprigs",1024,1024,8],["stands",512,512,54]]:
+		var atlas:TextureLayered = load("res://assets/ground/%s.png"%item[0])
+		checks += 1
+		if (not atlas or atlas.get_width()!=item[1] or atlas.get_height()!=item[2]
+				or atlas.get_layers()!=item[3] or not atlas.has_mipmaps()
+				or (item[0]=="coast" and atlas!=field.material.get_shader_parameter("estuary_map"))):
+			failures += 1
+			printerr("FAIL coastal texture layers ",item[0]," ",[atlas.get_width(),atlas.get_height(),atlas.get_layers(),atlas.has_mipmaps()])
 	var flow: Texture2D = field.material.get_shader_parameter("flow_tex")
 	checks += 1
 	if not flow or flow.get_width() != 256 or flow.get_height() != 256:
@@ -162,6 +170,52 @@ void fragment(){
 			failures += 1
 			printerr("FAIL unexpected track row at ",x," cut ",cut)
 	view.free()
+
+
+# The shadow cache is per terrain view. Move one rider by a whole cell
+# and compare world-aligned texels where the two surveys overlap.
+func check_forest(fields):
+	var point := Vector3(246,2,-2350)
+	for field in fields:
+		field.sync(point)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var first:Texture2D=fields[0].material.get_shader_parameter("canopy")
+	var second:Texture2D=fields[1].material.get_shader_parameter("canopy")
+	checks += 1
+	if first==null or second==null or first==second or first.get_size()!=Vector2(512,512):
+		failures += 1
+		printerr("FAIL missing per-camera canopy image")
+		return
+	var original:=first.get_image()
+	var stable:Vector3 = fields[0].material.get_shader_parameter("canopy_window")
+	fields[1].sync(point+Vector3.RIGHT*32.)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var other:Vector3 = fields[1].material.get_shader_parameter("canopy_window")
+	checks += 1
+	if (other-stable!=Vector3(32,0,0) or stable!=fields[0].material.get_shader_parameter("canopy_window")
+			or stable.z!=1./256. or first.get_image().get_data()!=original.get_data()):
+		failures += 1
+		printerr("FAIL canopy moved between split views")
+	var current:=second.get_image()
+	var covered:=0
+	var mismatches:=0
+	for y in range(0,512,7):
+		for x in range(0,448,7):
+			var pixel:=original.get_pixel(64+x,y)
+			if pixel.r>.125 and pixel.g>.125: covered+=1
+			if pixel!=current.get_pixel(x,y): mismatches+=1
+	checks+=1
+	if covered<120 or mismatches!=0:
+		failures+=1
+		printerr("FAIL canopy cover ",covered," seams ",mismatches)
+	for field in fields:
+		field.sync(Vector3.ZERO)
+		checks+=1
+		if field.material.get_shader_parameter("canopy_window")!=Vector3.ZERO:
+			failures+=1
+			printerr("FAIL canopy survived leaving the coast")
 
 
 func run():
@@ -300,6 +354,7 @@ func run():
 	check(g.fields[0], Vector2i.ZERO, Vector2i.ZERO, -.017, .67)
 	# A guest launches and renders once before the partner exists. A partial
 	# display transform must never survive that frame or the next one.
+	await check_forest(g.fields)
 	var split_field: WeakRef = weakref(g.fields[1])
 	g.garage()
 	checks += 1
@@ -321,5 +376,10 @@ func run():
 	g.garage()
 	print("Terrain arrays: %d checks, %d failures" % [checks, failures])
 	g.free()
+	var gc=preload("res://tests/ManagedMetrics.cs").new()
+	for i in 2:
+		await process_frame
+		gc.DrainFinalizers()
+		await process_frame
 	await create_timer(.3).timeout
 	quit(1 if failures else 0)

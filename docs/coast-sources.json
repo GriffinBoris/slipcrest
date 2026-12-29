@@ -1,0 +1,137 @@
+{
+  "brown_mud_02": {
+    "Diffuse": {
+      "size": 527741,
+      "md5": "c3842f023e11a08c8cf521c947ce08c8",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_diff_1k.jpg"
+    },
+    "Displacement": {
+      "size": 195242,
+      "md5": "92cff9c81ea300a9b3a46dd066bbd5c8",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_disp_1k.jpg"
+    },
+    "nor_gl": {
+      "size": 1397011,
+      "md5": "880720109b4fe95652137b2243e41ca4",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_nor_gl_1k.jpg"
+    },
+    "AO": {
+      "size": 457983,
+      "md5": "c2770e81b3d8c52bff2bb4c3838f9fc7",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_ao_1k.jpg"
+    },
+    "Rough": {
+      "size": 422119,
+      "md5": "a9d397c45a366da1c62d78ca72340ab0",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_rough_1k.jpg"
+    }
+  },
+  "mud_forest": {
+    "Diffuse": {
+      "size": 952076,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_diff_1k.jpg",
+      "md5": "d3ea8fc962bbf54d66fc5723cd0096c1"
+    },
+    "Displacement": {
+      "size": 521145,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_disp_1k.jpg",
+      "md5": "8d668134dbed8d382643e5080ae0fedf"
+    },
+    "nor_gl": {
+      "size": 1480930,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_nor_gl_1k.jpg",
+      "md5": "6e2f0d15fdf402ca5221f63d0bfbeb60"
+    },
+    "AO": {
+      "size": 883387,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_ao_1k.jpg",
+      "md5": "82ebc4c779fd8537e2f7689731ffb1a3"
+    },
+    "Rough": {
+      "size": 251645,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_rough_1k.jpg",
+      "md5": "7e8295bca2f2e7fe13c09b9ab0d6f67d"
+    }
+  },
+  "forrest_ground_01": {
+    "Diffuse": {
+      "size": 833711,
+      "md5": "236e7d928f5e357a194fd92de189cbe4",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg"
+    },
+    "Displacement": {
+      "size": 321227,
+      "md5": "2ef1913c910da346874776055ae6cc83",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_disp_1k.jpg"
+    },
+    "nor_gl": {
+      "size": 1428763,
+      "md5": "ba4265df25aea293913d004b69ef9ab0",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg"
+    },
+    "AO": {
+      "size": 660492,
+      "md5": "e4bf07c1a9b664468b3ec419179ac8a8",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_ao_1k.jpg"
+    },
+    "Rough": {
+      "size": 257165,
+      "md5": "72dacf5b829cafc025f08ca64e92e5eb",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_rough_1k.jpg"
+    }
+  },
+  "tree_bark_03": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_diff_1k.jpg",
+      "md5": "7f09750a7529c52977f79dae90f1d713",
+      "size": 1046404
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_disp_1k.jpg",
+      "md5": "79ee79c012bd010c8a3faad0bbc2a63f",
+      "size": 350805
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_nor_gl_1k.jpg",
+      "md5": "1cd06150599a6202807f71f34ce8fe41",
+      "size": 1255491
+    },
+    "AO": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_ao_1k.jpg",
+      "md5": "a9d3cec6ba6480e9aa18817d391a53d4",
+      "size": 12644
+    },
+    "Rough": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/tree_bark_03/tree_bark_03_rough_1k.jpg",
+      "md5": "47a0470b02a4aa3f73b9a88dd75e77f0",
+      "size": 464563
+    }
+  },
+  "pine_bark": {
+    "Diffuse": {
+      "size": 837641,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_diff_1k.jpg",
+      "md5": "7bb38cccfc647aeaf2f5b6488c815e75"
+    },
+    "Displacement": {
+      "size": 422426,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_disp_1k.jpg",
+      "md5": "965ea98b37678a38fc6287c1beb1bc61"
+    },
+    "nor_gl": {
+      "size": 1178440,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_nor_gl_1k.jpg",
+      "md5": "7b971070fc986e517b5d2795cec0f4e0"
+    },
+    "AO": {
+      "size": 784749,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_ao_1k.jpg",
+      "md5": "84d55f7cd6b091853c5936b27119fd84"
+    },
+    "Rough": {
+      "size": 506697,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_rough_1k.jpg",
+      "md5": "f5ba950ee648056809153e0506f8a2e2"
+    }
+  }
+}

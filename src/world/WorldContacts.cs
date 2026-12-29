@@ -47,6 +47,9 @@ public partial class WorldContacts : RefCounted
         var shove = Obstacle(new(p.X, p.Z));
         if (!shove.IsZeroApprox() && p.Y > sand.Base(p.X, p.Z) + 5) shove = default;
         var hit = Deepest(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, shove);
+        float lever = float.NaN;
+        if (p.Z is >= CoastalForest.Low and < CoastalForest.High && sand.Coastal)
+            hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
         if (hit.W <= 0) return;
         var normal = new Vector3(hit.X, hit.Y, hit.Z);
         if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z) < 2)
@@ -55,6 +58,11 @@ public partial class WorldContacts : RefCounted
             normal = normal.Normalized();
         }
         body.Position += normal * Min(hit.W, 1);
+        if (float.IsFinite(lever))
+        {
+            body.Strike(normal, lever);
+            return;
+        }
         float speed = -body.Velocity.Dot(normal);
         if (speed <= 0) return;
         body.Velocity += normal * speed * 1.13f;

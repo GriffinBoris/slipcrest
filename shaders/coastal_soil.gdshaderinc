@@ -2,6 +2,32 @@
 // of live tire tracks while replacing dry ripples with clay and wet sand.
 #include "res://shaders/surf.gdshaderinc"
 uniform float surf_seconds;
+uniform sampler2D canopy : repeat_disable, filter_linear;
+uniform vec3 canopy_window;
+
+// The two channels contain root and sky occlusion and the density
+// viewed from above. Blend the projected crown into the last detailed
+// shadow cascade. A pair of samples spans the alder and taller pine.
+vec2 woodland_light(vec2 p, float fade, float mottling){
+	vec2 uv=(p-canopy_window.xy)*canopy_window.z;
+	float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+	if(edge>=.5 || canopy_window.z==0.)return vec2(0.);
+	float alpha=1.-smoothstep(.321,.491,edge);
+	float sky=textureLod(canopy,uv,0.).r;
+	float sunlight=0.;
+	if(fade>0.){
+		vec2 ray=key_ray.xz*(canopy_window.z/max(.28,key_ray.y));
+		float lower=textureLod(canopy,uv+ray*5.7,0.).g;
+		float upper=textureLod(canopy,uv+ray*10.2,0.).g;
+		sunlight=max(lower,upper)*(.72+.43*mottling)*fade;
+	}
+	return vec2(sky,sunlight)*alpha;
+}
+uniform sampler2DArray estuary_map : repeat_enable,filter_linear_mipmap_anisotropic;
+vec3 estuary_tint(vec3 value){
+	vec3 albedo=clamp(value/.42,vec3(.17),vec3(2.22));
+	return mix(albedo,albedo*albedo,.73);
+}
 
 struct ShoreSkin {
 	vec3 colour;
@@ -51,22 +77,34 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 		vec2 crag=vec2(0.);
 		float relief=1.-smoothstep(41.,110.,dist);
 		if(relief>0.){
-			// Cross the two scanned layers at different scales and use the
-			// high parts of the second layer to break up the first.
-			vec2 uv=p*.63+vec2(mottling,fleck)*.059;
-			vec2 st=drift_turn*p*.554+.112*vec2(mineral,mottling);
-			vec4 clay=textureGrad(relief_map,vec3(uv,CLAY),dx*.63,dy*.63);
-			vec4 litter=textureGrad(relief_map,vec3(st,SCREE),drift_turn*dx*.554,drift_turn*dy*.554);
-			float shift=.63*mottling+.37*fleck+.24*(litter.b-clay.b);
-			float weight=smoothstep(.29,.78,shift)*(.48-.28*mud);
-			vec4 albedo=textureGrad(aggregate_map,vec3(uv,CLAY),dx*.63,dy*.63);
-			vec4 twig=textureGrad(aggregate_map,vec3(st,SCREE),drift_turn*dx*.554,drift_turn*dy*.554);
+			// Two differently oriented scans with a height-sensitive
+			// transition. The wet edge exposes finer clay as organic
+			// debris is submerged or churned into the rut.
+			vec2 uv=p/1.30+vec2(mottling,fleck)*.043;
+			vec2 st=drift_turn*p/2.35+.112*vec2(mineral,mottling);
+			vec4 clay=textureGrad(estuary_map,vec3(uv,1.),dx/1.30,dy/1.30);
+			vec4 litter=textureGrad(estuary_map,vec3(st,3.),drift_turn*dx/2.35,drift_turn*dy/2.35);
+			float shift=.48*mottling+.25*fleck+.27*mineral+.43*(litter.b-clay.b);
+			float weight=smoothstep(.06,.68,shift-.48*mud-.28*churn);
+			vec4 albedo=textureGrad(estuary_map,vec3(uv,0.),dx/1.30,dy/1.30);
+			vec4 twig=textureGrad(estuary_map,vec3(st,2.),drift_turn*dx/2.35,drift_turn*dy/2.35);
 			float height=mix(clay.b,litter.b,weight);
-			vec3 tint=mix(strata_tint(albedo.rgb,CLAY),strata_tint(twig.rgb,SCREE),weight);
+			vec3 tint=mix(estuary_tint(albedo.rgb),estuary_tint(twig.rgb),weight);
+			vec2 micro=mix(clay.rg-.5,transpose(drift_turn)*(litter.rg-.5),weight);
 			float pit=1.-mix(clay.a,litter.a,weight);
-			a=relief*clamp(.91*pit+.52*(.46-height),-.07,.67);
-			peat*=mix(vec3(1.),max(vec3(.24),tint)*(1.-.35*a),relief*(.82-.36*pack));
-			crag=mix(clay.rg-.5,transpose(drift_turn)*(litter.rg-.5),weight)*1.39*relief;
+			if(green>.02){
+				vec2 mat_uv=p*.5+.187*vec2(mottling,mineral);
+				vec4 moss=textureGrad(estuary_map,vec3(mat_uv,5.),dx*.5,dy*.5);
+				vec4 leaf=textureGrad(estuary_map,vec3(mat_uv,4.),dx*.5,dy*.5);
+				float mossy=smoothstep(.0,.96,green+.6*(moss.b-height));
+				tint=mix(tint,estuary_tint(leaf.rgb),mossy);
+				micro=mix(micro,moss.rg-.5,mossy);
+				pit=mix(pit,1.-moss.a,mossy);
+				height=mix(height,moss.b,mossy);
+			}
+			a=relief*clamp(.92*pit+.53*(.46-height),-.07,.67);
+			peat*=mix(vec3(1.),max(vec3(.19),tint)*(1.-.44*a),relief*(.88-.43*pack));
+			crag=micro*1.72*relief;
 		}
 		float film=1.-smoothstep(-.03,.37,h+.12*variegation-.21*a-.039*churn);
 		float ooze=clamp(.45*mud+.56*film+.26*pack*mud+.14*a,0.,1.);

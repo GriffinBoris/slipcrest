@@ -249,6 +249,7 @@ public partial class Sand : RefCounted
         weather = null;
         revision += 1;
         world_seed = seed_value;
+        soil.Forest.Reset(seed_value);
         grains.Seed = (ulong)(seed_value ^ 0x3541);
         folds = field.Generate(seed_value, SHELTERS.Select(item => item.AsVector2()).ToArray());
         phase = field.Phase;

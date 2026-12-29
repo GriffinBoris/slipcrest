@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "docs/ground-sources.json"
 CACHE = ROOT / "build/ground/refs"
 SETS = ("gravel_ground_01", "red_dirt_mud_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
+COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark')
 CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
 
 
@@ -18,14 +19,14 @@ def fetch(url, path):
                     "SlipcrestTerrainStudy/1.0 (Godot game terrain)", url, "-o", path], check=True)
 
 
-def discover():
+def discover(surfaces, resolution):
     result = {}
-    for surface in SETS:
+    for surface in surfaces:
         spec = CACHE / (surface + ".json")
         if not spec.exists():
             fetch("https://api.polyhaven.com/files/" + surface, spec)
         doc = json.loads(spec.read_text())
-        result[surface] = {key: doc[key]["2k"]["jpg"] for key in CHANNELS}
+        result[surface] = {key: doc[key][resolution]["jpg"] for key in CHANNELS}
     SOURCES.write_text(json.dumps(result,indent=2)+"\n")
 
 
@@ -42,9 +43,14 @@ def download(spec):
 if __name__ == "__main__":
     opts=argparse.ArgumentParser(description=__doc__)
     opts.add_argument('--refresh',action='store_true', help='refresh the pinned source manifest')
+    opts.add_argument('--coast',action='store_true', help='fetch the Kestrel woodland instead')
+    args = opts.parse_args()
+    if args.coast:
+        SOURCES = ROOT / "docs/coast-sources.json"
+        CACHE = ROOT / "build/coast/refs"
     CACHE.mkdir(parents=True,exist_ok=True)
-    if opts.parse_args().refresh:
-        discover()
+    if args.refresh:
+        discover(COAST if args.coast else SETS, "1k" if args.coast else "2k")
     sources=json.loads(SOURCES.read_text())
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(download, [(k,ch,d) for k,table in sources.items() for ch,d in table.items()]))

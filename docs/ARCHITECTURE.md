@@ -34,6 +34,7 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Add an event | `gameplay/` or `delivery/` | Shared events and free ride rules, or the delivery route rooted at `dune_light.tscn` |
 | Add or draw scenery | `world/` and `rendering/` | Population and placement, then terrain, vehicles and effects. GPU code lives in `shaders/` at the project root |
 | North coast | `simulation/terrain/Coast.cs`, `Surf.cs`, `rendering/terrain/CoastalWater.cs` | Shared height and sediment survey, gravity waves, camera-centered water. `VehicleDynamics.Fording.cs` handles partial chassis immersion |
+| Alders, pines and bank plants | `world/CoastalForest.cs`, `BankPlants.cs`, `rendering/terrain/ForestView.cs` and `Canopy.cs` | The vehicle solver and both eyes share the same seed and trunk poses. Mesh batches and projected crowns belong to each camera |
 | Draw water | `rendering/terrain/WakeHistory.cs` and `WashSurface.cs` | Capture tire disturbances, replay them in a shared texture and bend a grid around each camera. The physics water table lives in `simulation/terrain/Wash.cs` |
 | Draw tracks | `rendering/terrain/TrackAtlas.cs` | Shared texture layers, per-camera visibility, seams and distance filtering |
 | Change an encounter | `gameplay/Sandworm.cs` | Targeting, breach, damage and replication. `rendering/effects/WormMotion.cs` draws the same path in replays |

@@ -42,6 +42,7 @@ varying vec2 face;
 varying float trail;
 varying float strength;
 varying float horizon_blend;
+varying float branch_shadow;
 varying float bend_light;
 varying float cloud;
 varying float debris;
@@ -613,6 +614,12 @@ void fragment(){
 		sparkle*=1.-cap*.78;
 	}
 	float shore_gloss=0.;
+	vec2 forest_light=vec2(0.);
+	if(p.y< -1888. && p.y> -2784. && coast.y>31.){
+		float fade=smoothstep(economy?22.:37.,economy?43.:65.,dist);
+		forest_light=woodland_light(p,fade,mantle);
+	}
+	branch_shadow=forest_light.y*.86;
 	if(p.y< -1960. && (wp.y<1.85 || abs(coast.x)>.026)){
 		ShoreSkin skin=shore_skin(coast,wp,dx,dy,dist,cut,contact,length(slope),mineral,mantle,coarse,
 			sand,bump-slope*.97,bed_rough);
@@ -625,6 +632,8 @@ void fragment(){
 		grain_tint=mix(grain_tint,1.,peat*.92);
 		bed_normal=normalize(bed_normal+peat*.39*(TANGENT*skin.slope.x-BINORMAL*skin.slope.y));
 	}
+	sand*=1.-.38*forest_light.x;
+	occluded=max(occluded,forest_light.x);
 	grain_normal=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 	NORMAL=bed_normal;
 	// Finer loose deposits catch more light. Tire-compacted floors stay
@@ -690,7 +699,7 @@ void light(){
 	float near_shadow=mix(ATTENUATION,1.,horizon_blend);
 	float visibility=ATTENUATION;
 	if(LIGHT_IS_DIRECTIONAL){
-		visibility=(1.-smoothstep(.022,.59,shadow))*near_shadow*(1.-cloud);
+		visibility=(1.-smoothstep(.022,.59,shadow))*min(near_shadow,1.-branch_shadow)*(1.-cloud);
 		if(climate==3) visibility=mix(visibility,1.,.56);
 	}
 	float cosine=max(0.,dot(grain_normal,LIGHT));

@@ -25,6 +25,7 @@ public partial class GroundMesh : MeshInstance3D
     public int revision = -1;
     public ShaderMaterial material;
     public ShaderMaterial drift = new ShaderMaterial();
+    private ForestView _woodland;
     public Undergrowth plants = new Undergrowth();
     public ShaderMaterial grass = new ShaderMaterial();
     public ShaderMaterial scrub = new ShaderMaterial();
@@ -140,6 +141,7 @@ public partial class GroundMesh : MeshInstance3D
         material = new ShaderMaterial();
         material.Shader = GD.Load<Shader>("res://shaders/sand.gdshader");
         GroundMaterial.bind(material);
+        material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
         if (sand_table == null)
         {
             sand_table = SandDetail.CreateTable();
@@ -239,6 +241,7 @@ public partial class GroundMesh : MeshInstance3D
             }
             count += 1;
         }
+        _woodland?.Contact(anchors,count);
         material.SetShaderParameter(FootprintsUniform, anchors);
         material.SetShaderParameter(VehiclesUniform, count);
     }
@@ -278,6 +281,7 @@ public partial class GroundMesh : MeshInstance3D
 
     public void wind_at(Vector4 flow)
     {
+        _woodland?.Wind(flow);
         drift.SetShaderParameter(FlowUniform, flow);
         grass.SetShaderParameter(FlowUniform, flow);
         scrub.SetShaderParameter(FlowUniform, flow);
@@ -307,6 +311,7 @@ public partial class GroundMesh : MeshInstance3D
 
     public void sync(Vector3 pos)
     {
+        if (_woodland == null && ForestView.Prepare(pos.Z)) _woodland = new ForestView(this);
         wind_at(model.wind_frame);
         if (pos.Z < -1440) TimeSurf(model.soil.SeaClock);
         Position = new Vector3(pos.X, 0, pos.Z);
@@ -314,6 +319,7 @@ public partial class GroundMesh : MeshInstance3D
         Vector2I center = new Vector2I((int)Math.Floor((double)(pos.X / Sand.SPAN)), (int)Math.Floor((double)(pos.Z / Sand.SPAN)));
         bool reset = revision != model.revision;
         plants.sync(model, new Vector2(pos.X, pos.Z), reset);
+        _woodland?.Sync(model, new Vector2(pos.X, pos.Z), reset, plants.reduced);
         if (reset)
         {
             revision = model.revision;

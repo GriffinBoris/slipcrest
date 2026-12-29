@@ -247,7 +247,8 @@ public partial class RideAtlas : RefCounted
             // Leave room to bury the stranded chassis without placing
             // it below the moving waterline or on a bare offshore reef.
             if (at.Y < Simulation.Terrain.Coast.Blend &&
-                (g.sand.height(at.X, at.Y) < .71 || Simulation.Terrain.Coast.Sample(at.X, at.Y).X < -.2)) continue;
+                (g.sand.height(at.X, at.Y) < .71 || Simulation.Terrain.Coast.Sample(at.X, at.Y).X < -.2 ||
+                 !g.sand.soil.Forest.Clear(at, 3))) continue;
             if (!g.inside_area(at) || g.sand.normal(at.X, at.Y, 1.0).Y < .986 || g.landscape.obstacles.Obstacle(at).LengthSquared() > 0.0)
             {
                 continue;

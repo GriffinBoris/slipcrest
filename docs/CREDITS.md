@@ -5,6 +5,11 @@ All game data ships with the game. These credits identify the authors and the ch
 | Work | Author or source | Terms | Use |
 |---|---|---|---|
 | [Quad Bike](https://tevy.dev/models/quad-bike) | Tevy | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | LOD 0 geometry, PBR textures, steering and axle anchors underneath the new utility body kit. Converted meshopt geometry and KTX2 textures into Godot-compatible GLBs. |
+| [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Wet clay on Alder Flats, 1.3 m source. |
+| [Mud Forest](https://polyhaven.com/a/mud_forest) | eye-candy.xyz, Poly Haven | [CC0](https://polyhaven.com/license) | Forest litter and dark organic soil, 2.35 m source. |
+| [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Moss and groundcover, 2 m source. |
+| [Tree Bark 03](https://polyhaven.com/a/tree_bark_03) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Alder bark, 1 m source. |
+| [Pine Bark](https://polyhaven.com/a/pine_bark) | Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Shore pine bark, 2 m source. |
 | [Gravel Ground 01](https://polyhaven.com/a/gravel_ground_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Graded road and workshop gravel, 3 m source. |
 | [Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Red Basin hardpack and berms, 1.5 m source. |
 | [Mud Cracked Dry 03](https://polyhaven.com/a/mud_cracked_dry_03) | Dario Barresi and Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Dry crust recoloured for the salt pan, 1.5 m source. |

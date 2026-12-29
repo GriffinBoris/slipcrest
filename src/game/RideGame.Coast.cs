@@ -29,7 +29,8 @@ public partial class Machine
         if (grounded && disabled == 0 && p.Y - com > .58 &&
             (!_stranding.Landing.HasValue || at.DistanceSquaredTo(_stranding.Landing.Value) > 9))
         {
-            if (sand.soil.Height(p.X, p.Z) > .52 && sand.soil.Support(p.X, p.Z).Y > .96f)
+            if (sand.soil.Height(p.X, p.Z) > .52 && sand.soil.Support(p.X, p.Z).Y > .96f &&
+                sand.soil.Forest.Clear(at, (float)(physics.BodyReach + physics.BodyRadius)))
                 _stranding.Landing = at;
         }
         double level = Surf.Level(p.X, p.Z, sand.soil.SeaClock);

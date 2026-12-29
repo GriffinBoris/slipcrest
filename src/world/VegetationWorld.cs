@@ -25,16 +25,22 @@ public partial class VegetationWorld : RefCounted
          orderby d
          select new Vector2I(x, z)).ToArray();
 
+    internal readonly BankPlants Banks = new();
     public int Cells => _colonies.Count;
     public void Clear()
     {
         _colonies.Clear();
+        Banks.Reset();
         _order.Clear();
     }
 
     private static bool Open(TerrainField field, Vector2 p)
     {
-        if (p.Y < -1960 && Coast.Sample(p.X, p.Y).Y < 34) return false;
+        if (p.Y < Coast.Blend)
+        {
+            var zone = Coast.Sample(p.X, p.Y);
+            if (zone.Y < 49 || zone.X > .16 || zone.X < -.23) return false;
+        }
         if (Abs(p.X - 12288) < 1024 && Abs(p.Y) < 1024 || Abs(p.X) < 6 && Abs(p.Y - 123) < 288
             || Abs(p.X + 484) < 14 && Abs(p.Y - 575) < 215 || Abs(p.X - 149) < 62 && Abs(p.Y + 123) < 142) return false;
         if (p.DistanceSquaredTo(new(-214, -238)) < 2240 || p.DistanceSquaredTo(new(338, 370)) < 2240) return false;

@@ -119,6 +119,33 @@ public partial class VehicleDynamics
         _body = new(pose.Basis, inertia, mass, reach, radius);
     }
 
+    // Fixed trunk against the chassis. An off-centre blow can rotate
+    // the vehicle away. Dissipate sliding along the bark without reversing
+    // it and use the same release criterion as a chassis-to-chassis hit.
+    internal void Strike(Vector3 normal, float lever)
+    {
+        var incoming = Velocity;
+        var rotation = Spin;
+        var arm = Orientation.Z * lever - normal * (float)BodyRadius;
+        double closing = -(Velocity + Spin.Cross(arm)).Dot(normal);
+        if (closing <= 0) return;
+        CaptureBody();
+        double Apply(Vector3 direction, double speed, double limit)
+        {
+            var moment = arm.Cross(direction);
+            var angular = _body.Angular(moment);
+            double magnitude = Min(limit, speed / (1 / Mass + moment.Dot(angular)));
+            Velocity += direction * (float)(magnitude / Mass);
+            Spin += angular * (float)magnitude;
+            return magnitude;
+        }
+        double impulse = Apply(normal, closing * 1.09, double.PositiveInfinity);
+        var slip = (Velocity + Spin.Cross(arm)).Slide(normal);
+        float speed = slip.Length();
+        if (speed > .001f) Apply(-slip / speed, speed, .26 * impulse);
+        ImpactFrom(impulse, closing, incoming, rotation);
+    }
+
     // Closest points of the two chassis capsules, followed by one equal
     // and opposite impulse. A negative result indicates no overlap.
     public double Collide(VehicleDynamics other)

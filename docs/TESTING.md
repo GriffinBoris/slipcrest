@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 67 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 68 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. The script fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -26,6 +26,26 @@ Run `tools/godot --headless -s tests/coast.gd -- --stress` for all six rigs acro
 | Alder Flats | 72.5 | 15.2 | 21.1 | 309 |
 | Beach and creek split | 52.9 | 20.1 | 36.7 | 603 |
 | Whaleback Dunes | 76.2 | 14.1 | 14.3 | 288 |
+
+### Woodland
+
+Run `tools/godot --headless -s tests/woodland.gd -- --stress` to check 18 ford approaches with scenery, both sides of the chassis against bark, high clearances, hard impacts, seed variation and cache eviction. Run `tools/godot --audio-driver Dummy --disable-vsync -s tests/terrain_arrays.gd` to compare both cameras across a canopy cell boundary.
+
+For a cold terrain traversal run `tools/godot --audio-driver Dummy --disable-vsync --disable-render-loop -s tests/woodland_stream.gd -- --pace`. A fresh process traverses 2.09 km from inland across the wood line. Remove `-- --pace` to test the same loads during a fast camera relocation. The 1,045 measurements time the production terrain update alone, excluding drawing, frame pacing and physics. On the M4 the first version spent 33.8 ms creating the woodland on approach. The shared materials and streamed assets measured 0.60 ms at p95, 2.17 ms at p99 and a 6.20 ms peak in the paced test.
+
+After adding the woodland, the same High benchmark as above reached 68.0, 65.9, 50.6 and 74.6 FPS respectively. The ten-rider sustained test measured 1.62 ms at p95. In the Performance preset at 70% scale the four shorter coastal drives averaged 95.7, 93.2, 68.3 and 108.4 FPS. The split showed 15.85 ms at p95 and 16.74 ms at p99. These figures describe developer hardware and individual runs.
+
+The game loads the baked library, packed material scans and silhouettes directly. Rebuild them after changing the generators with the following steps. The texture tools need Pillow and the source paths in `docs/coast-sources.json`.
+
+```sh
+python3 tools/ground-sources.py --coast
+python3 tools/branches.py
+dotnet build Slipcrest.csproj
+tools/godot --headless -s tools/coast_materials.gd
+tools/godot --headless --editor --import
+tools/godot --resolution 640x768 --audio-driver Dummy --disable-vsync --disable-render-loop -s tools/stand_bake.gd
+tools/godot --headless --editor --import
+```
 
 ## Traverse Sundial Canyon
 
