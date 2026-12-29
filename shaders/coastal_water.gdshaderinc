@@ -1,6 +1,7 @@
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/coast.gdshaderinc"
 #include "res://shaders/surf.gdshaderinc"
+#include "res://shaders/coastal_wakes.gdshaderinc"
 uniform sampler2D shelf : repeat_disable, filter_linear;
 uniform sampler2D inlet : repeat_disable, filter_linear;
 uniform sampler2D spectrum : repeat_enable, filter_linear_mipmap;
@@ -35,6 +36,10 @@ void vertex(){
 	float shape=1.-smoothstep(1.13,6.1,step_m);
 	float detail=1.-smoothstep(.82,2.87,step_m);
 	sea_point=vec3(p.x,wave.x*shape,p.y);
+	if(wake_mask!=0 && detail>0.){
+		vec3 page=wake_address(p);
+		if(page.z!=0.)sea_point.y+=detail*swell_height(page,vec2(0.));
+	}
 	conditions=vec4(wave.y*detail,wave.z,clamp(zone.x,0.,1.),1.-smoothstep(8.,87.,zone.y));
 	vec2 delta=vec2(.18,0.);
 	float east=surf_at(p+delta.xy,bed,zone.y,seconds).x;
@@ -96,6 +101,23 @@ void fragment(){
 		vec2 breakers=.25*(long_sea.rg-.5)+.21*transpose(turn)*(swell.rg-.5);
 		chop+=handoff*mix(breakers,.096*(swell.rg-.5)-train,coast);
 	}
+	float churn=0.,suspension=0.;
+	if(wake_mask!=0 && span<80.){
+		vec3 page=wake_address(p);
+		if(page.z!=0.){
+			// Travel follows the original wheel contact. Only the fine
+			// wind-borne surface streaks follow the background chop.
+			vec2 eddy=.48*ripple+.28*(swell.gb-.5);
+			vec3 response=read_wake(page,eddy);
+			float local=abs(page.z)*(1.-smoothstep(46.,80.,span));
+			vec2 step_m=vec2(.18,0.);
+			vec2 dx=vec2(swell_height(page,-step_m.xy)-swell_height(page,step_m.xy),
+				swell_height(page,-step_m.yx)-swell_height(page,step_m.yx));
+			chop+=dx*((1.-smoothstep(20.,63.,span))/.36);
+			churn=local*(1.-exp(-1.05*response.g));
+			suspension=local*(1.-exp(-1.23*response.b))*smoothstep(.012,.21,depth);
+		}
+	}
 	vec3 n=normalize(vec3(chop.x,1.,chop.y));
 	NORMAL=mat3(VIEW_MATRIX)*n;
 	float incidence=clamp(dot(NORMAL,VIEW),0.,1.);
@@ -108,6 +130,8 @@ void fragment(){
 	float streak=smoothstep(.34,.76,.85*broad.b+.42*cells+.56*bubbles);
 	float foam=clamp(froth*(.21+.85*lace)+edge*streak,0.,.96);
 	foam*=1.-smoothstep(190.,800.,span);
+	float washout=smoothstep(.24,.96,.63*lace+.27*broad.b+.44*cells+.32*fine.a);
+	foam=mix(foam,.94,churn*(.21+.74*washout));
 	float path=min(thickness,min(depth/max(.33,incidence),12.));
 	float silt=smoothstep(.19,.84,marsh);
 	vec3 light_water=vec3(.026,.246,.215);
@@ -116,6 +140,8 @@ void fragment(){
 	sea_color+=vec3(.003,.035,.027)*max(0.,conditions.x)*sea;
 	vec3 bog_color=mix(vec3(.20,.124,.055),vec3(.052,.054,.023),smoothstep(.03,.51,depth));
 	vec3 tint=mix(sea_color,bog_color,silt);
+	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);
+	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
 	vec3 white=vec3(.85,.885,.81)*(.89+.11*fine.b);
 	ROUGHNESS=mix(mix(.122,.241,smoothstep(54.,630.,span)),.72,foam);
@@ -125,7 +151,7 @@ void fragment(){
 	// Refract toward the bottom. Reject the foreground and use the
 	// undistorted background if the ray exits this camera's frame.
 	vec3 absorption=mix(vec3(1.08,.43,.29),vec3(3.2,4.54,6.51),silt);
-	vec3 transmission=exp(-path*absorption);
+	vec3 transmission=exp(-path*(absorption+vec3(2.7,3.8,4.6)*suspension));
 	vec3 through=vec3(0.);
 	if(path<11.){
 		vec3 ray=refract(-VIEW,NORMAL,.7502);
@@ -168,6 +194,6 @@ void fragment(){
 	ALPHA=alpha;
 #else
 	ALBEDO=mix(tint,white,foam)*shade;
-	ALPHA=alpha*clamp(.09+.91*(1.-exp(-path*mix(.86,5.,silt)))+.76*fresnel+foam,0.,1.);
+	ALPHA=alpha*clamp(.09+.91*(1.-exp(-path*(mix(.86,5.,silt)+suspension*4.)))+.76*fresnel+foam,0.,1.);
 #endif
 }

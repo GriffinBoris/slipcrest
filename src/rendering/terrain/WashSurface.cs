@@ -11,9 +11,7 @@ public partial class WashSurface : MeshInstance3D
     private static readonly StringName Seconds = "seconds", Active = "disturbed";
     private readonly ShaderMaterial _material = new();
     private WakeHistory? _history;
-    private SubViewport? _field;
-    private MultiMesh? _batch;
-    private float[]? _buffer;
+    private WakeField? _field;
     private double _displayed = double.NegativeInfinity;
     private bool _nearby;
     private Shader? _clear, _light;
@@ -46,7 +44,7 @@ public partial class WashSurface : MeshInstance3D
         _material.Shader = enabled ? _clear : _light;
         if (_field == null) return;
         _material.SetShaderParameter("field_scale", WakeHistory.Scale);
-        _material.SetShaderParameter("ripple_map", _field.GetTexture());
+        _material.SetShaderParameter("ripple_map", _field.Texture);
         _material.SetShaderParameter(Active, WakeCount != 0);
         if (double.IsFinite(_displayed)) _material.SetShaderParameter(Seconds, _displayed);
     }
@@ -56,33 +54,9 @@ public partial class WashSurface : MeshInstance3D
     private void Prepare()
     {
         _history = new();
-        _buffer = new float[WakeHistory.Batch * WakeHistory.Stride];
-        _field = new SubViewport
-        {
-            Name = "WakeField",
-            Disable3D = true,
-            TransparentBg = true,
-            UseHdr2D = true,
-            Size = new(WakeHistory.Width, WakeHistory.Height),
-            RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled
-        };
-        AddChild(_field);
-        _batch = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform2D,
-            UseCustomData = true,
-            Mesh = new QuadMesh { Size = Vector2.One },
-            InstanceCount = WakeHistory.Batch,
-            VisibleInstanceCount = 0,
-            CustomAabb = new Aabb(-Vector3.One, new(WakeHistory.Width + 2, WakeHistory.Height + 2, 2))
-        };
-        _field.AddChild(new MultiMeshInstance2D
-        {
-            Multimesh = _batch,
-            Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wake_field.gdshader") }
-        });
+        _field = new WakeField(this, "WakeField", new(WakeHistory.Width, WakeHistory.Height), WakeHistory.PixelsPerMetre);
         _material.SetShaderParameter("field_scale", WakeHistory.Scale);
-        _material.SetShaderParameter("ripple_map", _field.GetTexture());
+        _material.SetShaderParameter("ripple_map", _field.Texture);
     }
 
     public void Reset()
@@ -98,20 +72,7 @@ public partial class WashSurface : MeshInstance3D
     // cadence also covers low render rates and both split layouts.
     internal void Capture(RideGame game)
     {
-        if (!_nearby || _history == null || !_history.Due(game.sand.clock)) return;
-        for (int i = 0; i < game.active; ++i)
-            _history.Sample(game.riders[i].As<Machine>().physics);
-        if (!game.session.playing) return;
-        if (game.session is RoomRide room)
-        {
-            long now = (long)Time.GetTicksMsec();
-            foreach (var pair in room.peers)
-            {
-                var peer = pair.Value.As<RoomRider>();
-                if (now - peer.seen <= 220) _history.Sample(peer.model.physics);
-            }
-        }
-        else if (game.session.remote is { } other) _history.Sample(other.physics);
+        if (_nearby && _history != null) WakeField.Capture(_history, game, null);
     }
 
     public void Sync(RideGame game, bool watching)
@@ -131,12 +92,8 @@ public partial class WashSurface : MeshInstance3D
         if (_history == null || time == _displayed) return;
         _displayed = time;
         _material.SetShaderParameter(Seconds, time);
-        int count = _history.Write(time, _buffer!);
+        int count = _field!.Draw(_history, time, new(Wash.X, Wash.Z));
         if ((WakeCount > 0) != (count > 0)) _material.SetShaderParameter(Active, count != 0);
-        if (WakeCount != count) _batch!.VisibleInstanceCount = count;
         WakeCount = count;
-        if (count == 0) return;
-        _batch!.Buffer = _buffer!;
-        _field!.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 }

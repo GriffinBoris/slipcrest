@@ -231,7 +231,6 @@ public partial class RideReplay : RefCounted
             spray_frame = sample;
         }
         Vector3 center = history.Focus(focus) + Vector3.Up * .22f;
-        game.WaterAt(cursor);
         if (game.@event.ForkFlags != null) game.@event.ForkWind(game.sand.airflow(cursor), game.shake);
         game.fields[0].As<GroundMesh>().sync(center);
         game.fields[0].As<GroundMesh>().contact(game.rigs);
@@ -244,5 +243,6 @@ public partial class RideReplay : RefCounted
         cam.Position = cam.Position with { Y = (float)Math.Max(cam.Position.Y, game.sand.height(cam.Position.X, cam.Position.Z) + .28) };
         cam.LookAt(center, Vector3.Up);
         cam.Fov = 40.0f;
+        game.WaterAt(cursor);
     }
 }

@@ -6,6 +6,8 @@ Choose **Free ride → Drop zone**. Starting at Launch Valley, go right once for
 
 Follow the firm strand west with the surf on your right. At the gap in the first dune, turn inland and follow the water into the marsh. At Alder Flats follow the drop heading to cross the creek under power, then try the same crossing in the ruts. The mud is deep enough to bog a spinning tire. Sustained submersion brings just that rider back to firm ground and releases a tow.
 
+Try riding in and out of the shallow surf. The tread raises a pair of crests and the sand stirred up by the wheels hangs in the water. Watch it from above in **Pause → Replay / Photo**. You can also leave one player by the creek while the other follows the coastline.
+
 For a fast beach run, stay on the sand past the creek. Half a kilometre west of the start the beach narrows between the pine-topped cliff and the offshore stacks. Come back east along the wet edge and ride on beyond the start to the second pass. The ledges overhang the ground and can catch the roof of a truck.
 
 Try the open gap straight ahead of the Alder Flats start before weaving through the woods. The pale trees have forked trunks. The taller pines favor high ground. Grass, reeds and ferns bend beneath the vehicle. A tire can go through a fern, but a glancing hit on a trunk turns the chassis and a hard hit can eject the rider.

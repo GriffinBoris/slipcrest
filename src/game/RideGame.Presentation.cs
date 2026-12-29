@@ -80,7 +80,7 @@ public partial class RideGame
             Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : riders[1 - i].As<Machine>()) : null);
             cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look_inputs[i].AsGodotArray()[0].AsVector2(), look_inputs[i].AsGodotArray()[1].AsBool(), falls[i].As<Tumble>(), partner != null ? partner.physics : null);
         }
-        _ocean?.Sync(this, sand.soil.SeaClock);
+        _ocean?.Sync(this, sand.clock);
         rear_view.sync(this, dt, watching);
         if (session.playing && (session.remote != null || session is RoomRide))
         {

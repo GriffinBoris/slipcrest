@@ -110,7 +110,9 @@ public partial class SandSimulation
             }
         }
         var soils = Profile(pos.X, pos.Z);
-        var water = pos.Z < Coast.Blend && _surface != null ? Water(pos.X, pos.Z, pos.Y + sink) : default;
+        // Network sweeps carry horizontal positions only. Read the same
+        // deformed bed for local, authoritative and reconstructed contacts.
+        var water = pos.Z < Coast.Blend && _surface != null ? Water(pos.X, pos.Z, Height(pos.X, pos.Z)) : default;
         blade *= 1 - .57 * water.Beach;
         double dry = loose * (1 - .45 * soils.Y) * (1 - .64 * Smooth(1.2, 4.2, length));
         double agitation = Smooth(.21, .92, Max(scoop, slide * .54));
@@ -254,7 +256,22 @@ public partial class SandSimulation
         }
         kick *= (float)(1 - .081 * damp);
         spread *= (float)(1 - .52 * damp);
-        _grains.Launch(new(pos.X, (float)(surface + .046), pos.Z), kick, eject, spread, Clock, damp, fine);
+        const double lift = .046;
+        var point = new Vector3(pos.X, (float)(surface + lift), pos.Z);
+        double depth = Surf.Waterline(pos.X, pos.Z, Clock + SkyOffset, Flooded) - surface;
+        if (depth > 0)
+        {
+            // Wet soil caught between the lugs follows the rotating tread
+            // up to its release height. The chord points along actual slip.
+            var sweep = new Vector2(kick.X, kick.Z);
+            double wet = Smooth(.01, .12, depth) * Smooth(.7, 3.5, Abs(shear));
+            double rise = Mix(.022, lift, release);
+            double reach = Sqrt(Max(0, rise * (2 * radius - rise)));
+            var offset = sweep.Normalized() * (float)(reach * wet);
+            point.Y = (float)(surface + Mix(lift, rise, wet));
+            point += new Vector3(offset.X, 0, offset.Y);
+        }
+        _grains.Launch(point, kick, eject, spread, Clock, damp, fine);
         Tossed += eject;
         return kick;
     }

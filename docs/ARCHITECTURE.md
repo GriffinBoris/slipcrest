@@ -33,6 +33,7 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Persist the district workshop | `storage/FieldGarage.cs` | Validate the seven builds and store the selected vehicle and best lap time |
 | Add an event | `gameplay/` or `delivery/` | Shared events and free ride rules, or the delivery route rooted at `dune_light.tscn` |
 | Add or draw scenery | `world/` and `rendering/` | Population and placement, then terrain, vehicles and effects. GPU code lives in `shaders/` at the project root |
+| Wheel wakes | `rendering/terrain/WakeHistory.cs`, `WakeField.cs`, `CoastalWater.cs`, `WashSurface.cs` | Fixed tick wheel samples feed a bounded history. Local cameras, spectators and replay read world-space disturbance fields. |
 | North coast | `simulation/terrain/Coast.cs`, `Surf.cs`, `rendering/terrain/CoastalWater.cs` | Shared height and sediment survey, gravity waves, camera-centered water. `VehicleDynamics.Fording.cs` handles partial chassis immersion |
 | Sea cliffs | `world/BluffField.cs`, `SurfaceProbe.cs`, `rendering/terrain/CoastalBluffs.cs` | The same fitted triangles feed a static vertical collision index and the display mesh. Each eye sees the fine ground at contact distance and fixed rock silhouettes beyond it. |
 | Alders, pines and bank plants | `world/CoastalForest.cs`, `BankPlants.cs`, `rendering/terrain/ForestView.cs` and `Canopy.cs` | The vehicle solver and both eyes share the same seed and trunk poses. Mesh batches and projected crowns belong to each camera |

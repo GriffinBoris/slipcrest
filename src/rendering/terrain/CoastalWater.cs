@@ -1,5 +1,6 @@
 using Godot;
 using Slipcrest.Simulation.Terrain;
+using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -9,7 +10,17 @@ namespace Slipcrest.Runtime;
 public partial class CoastalWater : MeshInstance3D
 {
     private static readonly StringName TimeKey = "seconds";
+    private static readonly StringName Centers = "wake_centers", Mask = "wake_mask";
+    private const int MapSide = 512;
+    private const float Density = 4;
     private static ImageTexture? _spectrum;
+    private WakeHistory? _history;
+    private WakeField? _first, _second;
+    private bool _record;
+    private double _displayed = double.NegativeInfinity;
+    private Vector4 _centers;
+    private int _mask, _pages;
+    public int WakeCount { get; private set; }
     private readonly ShaderMaterial _water = new();
     private readonly PlaneMesh _grid = new() { Size = new Vector2(2, 2) };
     private bool? _optics;
@@ -44,6 +55,11 @@ public partial class CoastalWater : MeshInstance3D
         _water.SetShaderParameter("shelf", _bed);
         _water.SetShaderParameter("inlet", _inlet);
         _water.SetShaderParameter("spectrum", _spectrum!);
+        _water.SetShaderParameter("wake_scale", Density / MapSide);
+        if (_first != null) _water.SetShaderParameter("wake_a", _first.Texture);
+        if (_second != null) _water.SetShaderParameter("wake_b", _second.Texture);
+        _water.SetShaderParameter(Centers, _centers);
+        _water.SetShaderParameter(Mask, _mask);
     }
 
     internal void Display(double time, bool visible)
@@ -52,16 +68,84 @@ public partial class CoastalWater : MeshInstance3D
         if (visible) _water.SetShaderParameter(TimeKey, (float)(time % Surf.Period));
     }
 
+    internal void Capture(RideGame game)
+    {
+        if (_record && _history != null) WakeField.Capture(_history, game, game.sand.soil.SeaClock);
+    }
+
+    private void SetMask(int mask)
+    {
+        if (_mask == mask) return;
+        _mask = mask;
+        _water.SetShaderParameter(Mask, mask);
+    }
+
+    internal void Reset()
+    {
+        _record = false;
+        _history?.Clear();
+        WakeCount = _pages = 0;
+        _displayed = double.NegativeInfinity;
+        SetMask(0);
+    }
+
+    // Both eyes use one grid when they are close. Distant riders can
+    // each see their own section, even if one is following another peer.
+    // Move in whole texels to preserve the phase across camera changes.
+    private static Vector2 Snap(Vector2 p) => p.Snapped(8f);
+    private WakeField Prepare(string name, string sampler)
+    {
+        var field = new WakeField(this, name, new(MapSide, MapSide), Density);
+        _water.SetShaderParameter(sampler, field.Texture);
+        return field;
+    }
+
     internal void Sync(RideGame game, double time)
     {
         bool coast = false;
+        int pages = 0;
+        Vector2 a = default, b = default;
         for (int i = 0; i < game.active && i < game.cameras.Count; ++i)
         {
             var cam = game.cameras[i].As<Camera3D>();
             if (cam.Position.Z > -750 || cam.GlobalBasis.Z.Z < -.89f && cam.Position.Z > -1910) continue;
             coast = true;
-            break;
+            if (cam.Position.Z > Coast.Blend + 90 || cam.Position.Y > 135) continue;
+            var p = new Vector2(cam.Position.X, cam.Position.Z);
+            if (pages == 0) a = p;
+            else b = p;
+            ++pages;
         }
-        Display(time, coast);
+        Display(time + game.sand.sky_offset, coast);
+        _record = pages > 0;
+        if (!_record)
+        {
+            WakeCount = _pages = 0;
+            SetMask(0);
+            return;
+        }
+        _history ??= new WakeHistory();
+        if (pages == 2 && a.DistanceSquaredTo(b) < 48 * 48)
+        {
+            a = (a + b) * .5f;
+            pages = 1;
+        }
+        a = Snap(a);
+        b = pages == 2 ? Snap(b) : default;
+        var centers = new Vector4(a.X, a.Y, b.X, b.Y);
+        if (_displayed == time && _pages == pages && centers == _centers) return;
+        _pages = pages;
+        _displayed = time;
+        if (_centers != centers)
+        {
+            _centers = centers;
+            _water.SetShaderParameter(Centers, centers);
+        }
+        _first ??= Prepare("ShoreWake", "wake_a");
+        if (pages == 2) _second ??= Prepare("ShoreWakeFar", "wake_b");
+        int one = _first.Draw(_history, time, a);
+        int two = pages == 2 ? _second!.Draw(_history, time, b) : 0;
+        WakeCount = one + two;
+        SetMask((one > 0 ? 1 : 0) | (two > 0 ? 2 : 0));
     }
 }

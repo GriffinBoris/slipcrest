@@ -126,7 +126,13 @@ Run `tools/godot --headless -s tests/sediment.gd` to check submerged fall speed,
 
 With a compatible loopback relay, run `SLIPCREST_TEST_WASH=1 tools/check-copper-rooms room_ride room_camp`. The camp test samples live depth throughout a burnout and again after moving clear, saving, joining and reconnecting. It measures a real local socket route. Network conditions over the internet will differ.
 
+The sediment suite also compares 2,849 trajectories against an independent 30,720 Hz midpoint integration. Over one submerged 30 Hz step, maximum distance error measured 0.234 mm and maximum velocity error 0.00436 m/s. This measures numerical agreement for the assumed drag law. It does not validate the parameters against a field experiment. The sweep covers diameters from 2 to 8 mm, elevations from −90° to +90° and initial speeds through 25 m/s.
+
+Run `tools/godot --headless -s tests/ford_sync.gd -- --stress` for the UTV, rail and truck on the strand and in peat as well as the wash latency and stalling cases. The test checks mass, delivered contacts, active and settled cut, network errors and clearance between the truck tread and its trench.
+
 ### Water motion and replay
+
+Run `tools/godot --audio-driver Dummy --disable-vsync --resolution 1536x864 --fixed-fps 30 --disable-render-loop -s tests/shore_wake.gd`. Repeat with `-- --light`. Two riders drive the ocean and the creek simultaneously. The test reads the HDR impulses, moves each camera through a grid boundary, checks combined and separate views, switches terrain detail, pauses and rewinds, then restores the live state. Run with `--rendering-driver vulkan` before the script option to check Vulkan separately.
 
 Run `tools/godot --headless -s tests/wake.gd` for a real rail slide and a synthetic 40-wheel saturation test. The latter times the C# history sampler and packing loop. It excludes the engine transfer and GPU work. For a rendered slide, set `SLIPCREST_CAPTURE` to an existing output directory and run the following.
 
@@ -280,7 +286,7 @@ Run `tools/handling` after `tools/check` to record the in-game examples to `buil
 
 ## Check lighting and deformation on the GPU
 
-Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. The 138 checks cover shared split-screen uploads and release, guest corrections, terrain shading and per-view elevation, packing and buried floor data across seams. Two cameras visit different patches with the same wrapped coordinates. A dense second window then forces an independent allocation and verifies that the first view retains its track. A GPU test fills unused layers with a deep cut, then samples 56 positions across a 280 m row. Only the two assigned tracks should appear. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
+Run `tools/godot --audio-driver Dummy --script tests/terrain_arrays.gd` with graphics enabled. The 151 checks cover shared split-screen uploads and release, guest corrections, terrain shading and per-view elevation, packing and buried floor data across seams. Two cameras visit different patches with the same wrapped coordinates. A dense second window then forces an independent allocation and verifies that the first view retains its track. A GPU test fills unused layers with a deep cut, then samples 56 positions across a 280 m row. Only the two assigned tracks should appear. Use **Weather → Day cycle** for the moving sun and check an open ridge from both sides. In the helmet camera, neither rider should see their own shoulder guard in the middle of the screen. For a landing check, ride Launch Valley at full throttle, brake after the second jump and inspect both the contact points and the recovery in Replay / Photo.
 
 ## Review the rendered game
 

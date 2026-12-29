@@ -58,7 +58,11 @@ public partial class SprayFrame : RefCounted
             if (volume < .000002) continue;
             ref readonly var m = ref grains.Movement[i];
             double dt = Clamp(clock - m.Update, 0, .03334);
-            var at = load.Predict(m, dt, air, flooded, out var dv, out _, skyOffset);
+            var at = load.Predict(m, dt, air, flooded, out var dv, out bool immersed, skyOffset);
+            // Submerged grains continue to settle in the physical integrator.
+            // The wake field shades the suspension. Transparent air plumes
+            // would otherwise composite over the water on their way down.
+            if (immersed) continue;
             var velocity = m.Velocity + dv;
             double age = m.Age + dt, dry = 1 - load.Moisture;
             double width = .076 + .89 * load.Spread.Length() * pitch;

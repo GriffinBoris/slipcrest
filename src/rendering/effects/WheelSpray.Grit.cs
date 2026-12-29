@@ -159,7 +159,7 @@ public partial class WheelSpray
             velocity *= (float)(1 - .16 * tire.moisture);
             double size = .49 + .28 * tip + (1.58 + .52 * tire.loose) * Pow(packet, 2.9 - .7 * tip);
             size *= 1 + .61 * tire.moisture + .29 * Abs(_sideways[i]) + .43 * heavy;
-            bool water = _spray[i] > 0 && _rng.Randf() < .96 * _spray[i];
+            bool water = _spray[i] > 0 && _rng.Randf() < _spray[i];
             if (water)
             {
                 float fan = Min(8, m.Velocity.Length() * .31f + (float)Abs(tire.shear) * .12f);
@@ -198,7 +198,8 @@ public partial class WheelSpray
             if (v.Y < .4)
             {
                 double floor = sand.Height(p.X, p.Z);
-                if (packet.Water && p.Y <= Surf.Waterline(p.X, p.Z, sand.SeaClock, sand.Flooded)) continue;
+                if (p.Y < 1.55f && p.Z < Coast.Blend || sand.Flooded && Wash.Contains(p.X, p.Z))
+                    if (p.Y <= Surf.Waterline(p.X, p.Z, sand.SeaClock, sand.Flooded)) continue;
                 if (p.Y <= floor)
                 {
                     // One skip for a sufficiently fast, dry, glancing impact.

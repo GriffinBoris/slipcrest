@@ -112,6 +112,7 @@ public partial class RideGame
         }
         replay.reset();
         _wash?.Reset();
+        _ocean?.Reset();
         @event.stop();
         bay.Visible = false;
         tow.release();

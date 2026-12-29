@@ -67,6 +67,7 @@ public partial class RideGame
             session.last_impact = riders[0].As<Machine>().impact;
             _falls(pair, dt);
             _wash?.Capture(this);
+            _ocean?.Capture(this);
             return;
         }
         if (tow.attached)
@@ -165,6 +166,7 @@ public partial class RideGame
             sand.wind_near(riders);
         }
         _wash?.Capture(this);
+        _ocean?.Capture(this);
     }
 
     public void _rumble(int i, Machine m, double previous_impact, double dt)

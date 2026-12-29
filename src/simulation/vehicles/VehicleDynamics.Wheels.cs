@@ -222,10 +222,21 @@ public partial class VehicleDynamics
                 SandWork += w.plow * Smooth(.1, 3.8, Abs(_speed) + w.slip) / _wheels.Length;
                 Pulse = Max(Pulse, Abs(load - w.force) / _leg.Load * .52 + Abs(rate) * .29);
                 if (load > 0)
+                {
+                    double excavation = relative * Shear * (1 + .34 * wash.Mud) / w.area;
+                    // A wide tire resting on the lips of a wet rut can
+                    // still carry load even when its centre is clear.
+                    // Only the part reaching the bed can move material.
+                    if (wash.Depth > 0 && surfaceCut < -.09)
+                    {
+                        double clearance = w.hit.Y - sand.Height(w.hit.X, w.hit.Z);
+                        excavation *= 1 - Smooth(0, .018, clearance);
+                    }
                     w.roost = sand.Imprint(w.hit, old ? w.previous : w.hit, w.width * w.footprint,
-                        relative * Shear * (1 + .34 * wash.Mud) / w.area, w.slip, _dt, w.angle, radius, w.speed, new(fwd.X, fwd.Z),
+                        excavation, w.slip, _dt, w.angle, radius, w.speed, new(fwd.X, fwd.Z),
                         slip, side, w.loose, strike, w.caught, w.sink, driven ? Powered(slip, along, clutchPressed) : 0,
                         _tread == 1 && w.front ? 3 : _tread);
+                }
                 if (driven) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z));
                 w.previous = w.hit;
             }

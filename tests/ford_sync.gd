@@ -8,6 +8,8 @@ const DT := 1./120.
 const DIG := 220
 const WET := Vector2(12868.,231.)
 const DRY := Vector2(-5.,-145.)
+const CREEK := Vector2(216.,-2319.)
+const STRAND := Vector2(-413.,-2624.)
 var checks := 0
 var failures := 0
 
@@ -44,6 +46,7 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 	var aligned:=0.
 	var peak:=0.
 	var backlog:=0
+	var high_clearance:=0.
 	var active:=0.
 	var gap_at_release:=0.
 	for step in 540:
@@ -67,6 +70,7 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 		guest.settle(DT,88)
 		if step<DIG:
 			var depth:float=host.offset(p.x,p.z)
+			high_clearance=maxf(high_clearance,p.y-host.height(p.x,p.z))
 			history.append([p,depth])
 			var gap:=absf(depth-guest.offset(p.x,p.z))
 			error+=gap
@@ -85,7 +89,13 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 	aligned/=DIG-3-delay
 	print("  %s %d contacts, queue %d, mean/peak %.1f/%.1f mm, aligned %.2f mm, release %.1f mm, settled %.2f mm"%
 		[label,sent,backlog,1000.*error,1000.*peak,1000.*aligned,1000.*gap_at_release,1000.*settled_gap])
-	expect(active<-.08 and settled<-.04,label+" meaningful cut remains")
+	if kind==5 and start==WET:
+		print("  Maximum clearance at truck tread %.1f mm"%(1000.*high_clearance))
+		expect(high_clearance<.06,"truck cannot keep excavating below its tread")
+	if start==STRAND:
+		expect(active<-.025 and active>-.18 and settled<-.02,label+" packed beach supports a shallow rut")
+	else:
+		expect(active<-.08 and settled<-.04,label+" meaningful cut remains")
 	expect(not packets and sent>300 and received==sent and guest.backlog==0 and backlog<=4,label+" all cuts accounted for")
 	expect(absf(mass(host))<.000002 and absf(mass(guest))<.000002,label+" settled volume")
 	expect(error<(.065 if stalls else .045 if delay>1 else .025),label+" depth error under power")
@@ -146,5 +156,15 @@ func run():
 	drive("UTV stalls",WET,4,2,true)
 	drive("rail",WET,2,1,false)
 	drive("dry",DRY,4,1,false)
+	drive("truck",WET,5,1,false)
+	drive("peat",CREEK,4,2,true)
+	drive("packed strand",STRAND,4,2,true)
+	if "--stress" in OS.get_cmdline_user_args():
+		for vehicle in [1,3,5]:
+			drive("wet model %d stalls"%vehicle,WET,vehicle,2,true)
+			drive("wet model %d 67 ms"%vehicle,WET,vehicle,8,false)
+		for vehicle in [2,5]:
+			drive("peat model %d"%vehicle,CREEK,vehicle,2,true)
+			drive("packed strand model %d"%vehicle,STRAND,vehicle,2,true)
 	print("Ford sync: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)

@@ -63,16 +63,29 @@ internal struct Load
         }
 
         // Ferguson & Church (2004), natural grains in water at 20 C.
-        // A packet stands for disturbed 2–8 mm aggregates. Relax relative
-        // velocity toward terminal fall at submerged gravity. Integrating
-        // relaxation analytically keeps fast entry stable at 30 Hz.
+        // A packet stands for disturbed 2–8 mm aggregates. Calibrate
+        // quadratic drag from its terminal speed under submerged gravity.
+        // Split gravity around the exact drag-only velocity and distance
+        // solution. A fast tread ejection sheds much more speed per metre
+        // than a particle already settling near its terminal speed.
         double diameter = Fineness < 0 ? .005 : .008 - .006 * Fineness;
         double fall = densityRatio * gravity * diameter * diameter
             / (18e-6 + System.Math.Sqrt(.75 * densityRatio * gravity * diameter * diameter * diameter));
-        double time = fall * (1 + densityRatio) / (gravity * densityRatio);
-        double decay = System.Math.Exp(-dt / time);
-        var terminal = Vector3.Down * (float)fall;
-        delta = terminal + (v - terminal) * (float)decay - m.Velocity;
-        return p + terminal * (float)dt + (v - terminal) * (float)(time * (1 - decay));
+        const double submerged = gravity * densityRatio / (1 + densityRatio);
+        double drag = submerged / (fall * fall);
+        int steps = System.Math.Clamp((int)System.Math.Ceiling(dt * 89.999), 1, 12);
+        double h = dt / steps;
+        float kick = (float)(.5 * h * submerged);
+        var travel = Vector3.Zero;
+        for (int i = 0; i < steps; i++)
+        {
+            v.Y -= kick;
+            double r = drag * h * v.Length();
+            travel += v * (float)(h * (r > 1e-7 ? System.Math.Log(1 + r) / r : 1));
+            v /= (float)(1 + r);
+            v.Y -= kick;
+        }
+        delta = v - m.Velocity;
+        return p + travel;
     }
 }

@@ -126,8 +126,8 @@ public partial class RideGame : Node
     internal void WaterAt(double time)
     {
         _wash?.Display(time);
-        time += sand.sky_offset;
         _ocean?.Sync(this, time);
+        time += sand.sky_offset;
         foreach (var field in fields) field.As<GroundMesh>().TimeSurf(time);
     }
     public DesertSky desert = new DesertSky();
