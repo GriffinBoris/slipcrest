@@ -152,4 +152,4 @@ func run():
 		s.add(Vector2i(x,0),-.2)
 	rig.free()
 	print("Rail slide: %d checks, %d failures" % [checks,failures])
-	quit(int(failures>0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(failures>0))

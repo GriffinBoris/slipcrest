@@ -24,7 +24,7 @@ func _initialize():
 	pivot(s, spec.MachineUtility, 1.)
 	pivot(s, spec.MachineTruck, -1.)
 	print("Digging: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 # Count both the height field and the fraction still in flight.

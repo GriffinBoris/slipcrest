@@ -57,4 +57,4 @@ func _initialize():
 	guest._binary(PackedByteArray([83, 67, spec.FriendLinkVersion, spec.FriendLinkLeave]))
 	expect(guest.phase == "", "remote exit closes ride")
 	print("Relay link: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

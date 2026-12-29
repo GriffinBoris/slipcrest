@@ -211,4 +211,4 @@ func run():
 		DirAccess.remove_absolute(dir.path_join(file))
 	DirAccess.remove_absolute(dir)
 	print("Updates: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

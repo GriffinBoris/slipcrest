@@ -275,4 +275,4 @@ func run():
 	correction(g)
 	g.free()
 	print("Ride quality: %d checks, %d failures"%[checks,failures])
-	quit(int(failures>0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(failures>0))

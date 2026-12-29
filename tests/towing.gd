@@ -3,6 +3,7 @@ extends SceneTree
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine := preload("res://src/simulation/vehicles/Machine.cs")
+const Strap := preload("res://src/simulation/vehicles/RecoveryStrap.cs")
 const Tow := preload("res://src/simulation/vehicles/Tow.cs")
 const Sand := preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
@@ -23,10 +24,13 @@ func check(ok: bool, label: String):
 
 func run():
 	attachment()
+	await process_frame
 	for kind in [spec.MachineMx, spec.MachineUtility, spec.MachineRail, spec.MachineTwin]:
 		recover_with_rail(kind)
+		await process_frame
+	check(root.get_child_count() == 0, "all test tow lines were freed")
 	print("Towing: %d checks, %d failures" % [checks, failures])
-	quit(0 if failures == 0 else 1)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 0 if failures == 0 else 1)
 
 
 func attachment():
@@ -107,6 +111,7 @@ func recover_with_rail(kind: int):
 	var pair := [a, b]
 	var line := Tow.new()
 	root.add_child(line)
+	check(is_instance_of(line.strap, Strap), "the rail owns a fresh strap for model %d" % kind)
 	# Settle the buried vehicle without any help. Then only the rail accelerates.
 	for tick in 90:
 		b.step(DT, 0., 0., 0., 0., 0., false)

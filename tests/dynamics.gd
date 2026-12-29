@@ -25,7 +25,7 @@ func _initialize():
 		test_options(kind)
 	test_collision()
 	print("Dynamics: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func test_launch(kind: int):

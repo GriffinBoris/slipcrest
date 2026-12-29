@@ -31,11 +31,11 @@ func _initialize():
 			for k in count:
 				for setting in [0, 2]:
 					measure(track, k, setting, 3000 if track is Patch else 2400, true)
-		quit()
+		preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 0)
 		return
 	run_checks()
 	print("Power: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 # Horizontal speed avoids counting falling speed on a jump. The final

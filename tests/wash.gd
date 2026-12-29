@@ -37,7 +37,7 @@ func run():
 			crossing(start,model,412,.9)
 	drift()
 	print("Heron Wash: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 func crossing(start:Vector2, model:int, seed_id:int, throttle:float):
 	var s = SandApi.Create(seed_id)

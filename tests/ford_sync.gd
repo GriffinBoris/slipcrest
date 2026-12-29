@@ -167,4 +167,4 @@ func run():
 			drive("peat model %d"%vehicle,CREEK,vehicle,2,true)
 			drive("packed strand model %d"%vehicle,STRAND,vehicle,2,true)
 	print("Ford sync: %d checks, %d failures"%[checks,failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

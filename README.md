@@ -359,12 +359,12 @@ tools/check
 tools/godot
 ```
 
-`tools/check` builds the C# simulation, imports the project and runs the tests. After changing C# you can run `dotnet build Slipcrest.csproj` before launching a scene or a single test. The Godot editor opens `project.godot` and C# editors can open `Slipcrest.sln`.
+`tools/check` builds the C# simulation, imports the project and runs up to three headless suites at once. Use `tools/check multiplayer` for a targeted pass or `SLIPCREST_TEST_JOBS=1 tools/check` for a serial run. After changing C# you can run `dotnet build Slipcrest.csproj` before launching a scene or a single test. The Godot editor opens `project.godot` and C# editors can open `Slipcrest.sln`.
 
 Use matching **.NET export templates** with `tools/package linux`, `tools/package windows` or, on a Mac, `tools/package all`. Packages under `build/dist` include the runtime. Players can extract the entire package and play without installing an SDK. The [SteamOS install notes](docs/STEAMOS.md) cover registration and artwork. See the [simulation notes](docs/ENGINE.md), [validation instructions](docs/TESTING.md) and [asset credits](docs/CREDITS.md).
 
 ## Build and release
 
-[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/tests.yml) and [Build Slipcrest](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. Both workflows install the .NET SDK. The tests workflow skips export templates.
+[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/tests.yml) and [Build Slipcrest](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. Both workflows install the .NET SDK. The tests workflow skips export templates. Both jobs can reuse [imported textures](docs/TESTING.md#build-and-test-time). The Mac and Windows smoke jobs each download their own package. SteamOS checks the complete set of files, including archive checksums.
 
 Before tagging, set both version fields in `export_presets.cfg` and `config/version` in `project.godot`. Write one to three release highlights of up to 72 characters each in `tools/steam/notes.txt`. The package step generates `update.json` for Gaming Mode. A matching `vX.Y.Z` tag runs tests and packaging concurrently. Publishing requires the full suite and all three platform checks. Only the publication job can write releases.

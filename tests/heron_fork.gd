@@ -220,4 +220,4 @@ func run():
 	else:
 		descent(0,true,0,.96)
 	print("Heron Fork: %d checks, %d failures"%[checks,failed])
-	quit(1 if failed else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failed else 0)

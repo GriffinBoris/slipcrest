@@ -47,7 +47,7 @@ func _initialize():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory.path_join(name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 	print("Strata: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func sum_mass(s: Sand) -> float:

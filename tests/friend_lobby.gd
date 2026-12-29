@@ -57,7 +57,7 @@ func _initialize():
 	for size: Vector2 in [Vector2(1600, 900), Vector2(2100, 900), Vector2(1600, 1200)]:
 		layout(size)
 	print("Friend lobby: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func network():

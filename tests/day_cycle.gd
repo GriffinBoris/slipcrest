@@ -75,4 +75,4 @@ func run():
 	expect(day != sky.cloud_state, "seed dependent sky")
 	sky.free()
 	print("Day cycle: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

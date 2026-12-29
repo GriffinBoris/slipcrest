@@ -42,7 +42,7 @@ func run():
 	print(
 		"Slipcrest: %d checks, %d failures, %d ms" % [checks, failures, Time.get_ticks_msec() - t]
 	)
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func test_surface(s):

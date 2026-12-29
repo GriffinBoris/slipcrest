@@ -145,4 +145,4 @@ func run():
 	print("  %d drives, peak brake pitch %.2f degrees, peak exit yaw rate %.3f rad/s" %
 		[drives,rad_to_deg(asin(minf(1.,worst_pitch))),worst_yaw])
 	print("Ford dynamics: %d checks, %d failures" % [checks,failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

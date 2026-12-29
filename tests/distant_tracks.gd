@@ -43,4 +43,4 @@ func _initialize():
 		"rendering leaves physics, resident order and stored records intact")
 	expect(Far.Reduce(sand.soil, Vector2i(WIDTH, 0), {}) == null, "clear a reused layer over fresh sand")
 	print("Distant tracks: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

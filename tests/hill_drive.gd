@@ -43,7 +43,7 @@ func _initialize():
 			peak = maxf(peak, maxf(m.climb_load, m.spinup))
 		expect(peak == 0., "no surge under either brake")
 	print("Hill drive: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func climb(s: Hill, speed: float, gradual := false) -> float:

@@ -99,19 +99,40 @@ SUITES = {
 }
 
 
+def execute(args, log, timeout):
+    # A native fatal error can leave the editor in its crash handler for
+    # minutes. Keep the diagnostic and backtrace, then reap only that process.
+    with log.open("wb") as output, log.open("rb") as reader, subprocess.Popen(
+        ["tools/godot", "--headless", *args], cwd=ROOT, stdout=output, stderr=subprocess.STDOUT
+    ) as process:
+        end = monotonic() + timeout
+        tail = b""
+        while True:
+            try:
+                return process.wait(timeout=max(0, min(1, end - monotonic())))
+            except subprocess.TimeoutExpired:
+                if monotonic() >= end:
+                    process.kill()
+                    raise
+                chunk = tail + reader.read()
+                tail = chunk[-64:]
+                if b"ERROR: FATAL:" in chunk or b"handle_crash: Program crashed" in chunk:
+                    try:
+                        process.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                    return 1
+
+
 def run(name, args, marker=None, *, timeout=600):
     log = BUILD / (name + ".log")
     try:
-        with log.open("w") as stream:
-            result = subprocess.run(
-                ["tools/godot", "--headless", *args],
-                cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout,
-            )
+        code = execute(args, log, timeout)
     except subprocess.TimeoutExpired:
         print("\n".join(log.read_text(errors="replace").splitlines()[-40:]), flush=True)
         raise SystemExit(f"{name} timed out after {timeout}s. See {log}.") from None
     output = log.read_text(errors="replace")
-    if (result.returncode or re.search(r"ERROR:|^FAIL |WARNING:", output, re.M)
+    if (code or re.search(r"ERROR:|^FAIL |WARNING:|handle_crash: Program crashed", output, re.M)
             or (marker and not re.search(marker, output, re.M))):
         # A long error cascade during shutdown can push the first failure
         # (and the suite result) out of the tail of the CI log.
@@ -164,10 +185,17 @@ if __name__ == "__main__":
     print("Importing Godot resources…", flush=True)
     run("import", ["--single-threaded-scene", "--import"], timeout=1200)
     print(f"Imported Godot resources in {monotonic() - start:.1f}s.", flush=True)
-    workers = int(os.environ.get("SLIPCREST_TEST_JOBS", "1"))
+    # Keep room for Godot's worker threads and the editor on small machines.
+    default_jobs = max(1, min(3, (os.cpu_count() or 1) // 2))
+    workers = int(os.environ.get("SLIPCREST_TEST_JOBS", str(default_jobs)))
+    if workers < 1:
+        parser.error("SLIPCREST_TEST_JOBS must be at least 1")
+    start = monotonic()
+    print(f"Running {len(cases)} suites with {workers} workers.", flush=True)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for report in pool.map(suite, cases):
             print(report, flush=True)
+    print(f"Finished suites in {monotonic() - start:.1f}s.", flush=True)
     if "core" in groups:
         run("verify", ["--quit-after", "360", "--", "--verify"], "^SLIPCREST READY$")
         print("SLIPCREST READY")

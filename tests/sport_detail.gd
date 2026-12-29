@@ -38,7 +38,7 @@ func run():
 	expect(rim.x > .48 and rim.x < .54 and rim.y < .5, "rim clamp stays inside the casing")
 	parts.free()
 	print("Sport detail: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func extent(mesh: Mesh) -> Vector2:

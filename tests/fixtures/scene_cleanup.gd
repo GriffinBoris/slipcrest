@@ -1,5 +1,5 @@
 extends RefCounted
-# Use only in headless fixtures after their last game scene has been freed.
+# Call only after a headless suite has released its scenes and simulation fixtures.
 # Let Godot flush deferred releases before the managed wrappers disappear.
 # Children held by those wrappers become collectible on the second pass.
 static func drain(tree: SceneTree) -> void:
@@ -8,3 +8,10 @@ static func drain(tree: SceneTree) -> void:
 		await tree.process_frame
 		managed.DrainFinalizers()
 	await tree.process_frame
+
+
+# The caller returns immediately and releases its local references. Suspending
+# the test itself here would keep its last vehicle and terrain alive.
+static func finish(tree: SceneTree, status: int) -> void:
+	await drain(tree)
+	tree.quit(status)

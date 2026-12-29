@@ -61,7 +61,7 @@ func _initialize():
 	axis(JOY_AXIS_TRIGGER_RIGHT, 0.)
 	Input.flush_buffered_events()
 	print("Steer response: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func run(s: Lane, kind: int, turn: float, slide: bool) -> Dictionary:

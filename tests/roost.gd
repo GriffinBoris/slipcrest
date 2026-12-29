@@ -36,7 +36,7 @@ func run():
 	expect(hard.x > 3. and hard.x > 3. * gentle.x, "breaking traction lifts more sand")
 	expect(hard.y > 2. * gentle.y, "the visible burst follows wheelspin")
 	print("Roost: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 # Hold tyre dimensions, load, distance and slip constant. Changing the

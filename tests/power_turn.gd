@@ -127,4 +127,4 @@ func _initialize():
 		expect(cut.bank > cut.inside and cut.bank > .04, "raised outside bank under the next tire")
 		expect(cut.slump > .004 and cut.depth > .045, "loose bank slumps into a persistent rut")
 	print("Power turn: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

@@ -1,0 +1,29 @@
+name: Reuse imported textures
+description: Keep Godot's texture data between builds without sharing binaries, scenes or editor state.
+runs:
+  using: composite
+  steps:
+    - name: Fingerprint the checked-in texture sources and import settings
+      shell: bash
+      id: textures
+      run: |
+        # A release number by itself changes no texture. Include the engine
+        # pin and importer config so every other project change gets a fresh key.
+        fingerprint=$(
+          {
+            sed '/^config\/version=/d' project.godot
+            git ls-files -s -z -- tools/ci-godot .github/actions/texture-cache/action.yml \
+              'assets/*.png' 'assets/*.jpg' 'assets/*.hdr' 'assets/*.svg' \
+              'assets/*.png.import' 'assets/*.jpg.import' 'assets/*.hdr.import' 'assets/*.svg.import'
+          } | shasum -a 256 | cut -d' ' -f1
+        )
+        echo "key=slipcrest-textures-v1-$RUNNER_OS-$RUNNER_ARCH-$fingerprint" >> "$GITHUB_OUTPUT"
+    - name: Restore compressed textures and their Godot checksums
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        key: ${{ steps.textures.outputs.key }}
+        path: |
+          .godot/imported/*.png-*
+          .godot/imported/*.jpg-*
+          .godot/imported/*.hdr-*
+          .godot/imported/*.svg-*

@@ -58,4 +58,4 @@ func run():
 	expect(g.rows().find("Swap vehicle") == -1, "no mid-event machine swap")
 	g.free()
 	print("Swaps: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

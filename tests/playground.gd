@@ -249,4 +249,4 @@ func run():
 		)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
 	print("Playground: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

@@ -61,4 +61,4 @@ func _initialize():
 			monotone=monotone and absf(world.base(q.x,q.y)-BasinMxApi.surface(q,-10.))<.0001
 	test(monotone,"navigation and collision surface agree across full gate widths")
 	print("Copper bed: ",checks," checks, ",fails," failures")
-	quit(int(fails>0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(fails>0))

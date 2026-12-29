@@ -56,7 +56,7 @@ func test():
 	await process_frame
 	expect(generator.get_ref() != null, "the generator outlives players during their final fade")
 	print("Audio: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func check_motor(ground: Sand, kind: int):

@@ -34,12 +34,36 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install verified Godot .NET editor and templates
         run: tools/ci-godot
+      - uses: ./.github/actions/texture-cache
       - name: Package SteamOS, macOS and Windows
         run: tools/package all
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload SteamOS package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: slipcrest
-          path: build/dist/
+          name: slipcrest-steamos
+          path: |
+            build/dist/Slipcrest-SteamOS-x86_64.tar.gz
+            build/dist/install-steamos.sh
+            build/dist/update.json
+            build/dist/SHA256SUMS
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload macOS package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slipcrest-macos
+          path: |
+            build/dist/Slipcrest-macOS.zip
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload Windows package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slipcrest-windows
+          path: |
+            build/dist/Slipcrest-Windows-x86_64.zip
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
@@ -54,7 +78,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: slipcrest
+          pattern: slipcrest-*
+          merge-multiple: true
           path: build/dist
       - name: Verify downloads and exercise SteamOS setup in a temporary home
         run: bash tests/steam-install
@@ -66,7 +91,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: slipcrest
+          name: slipcrest-macos
       - name: Verify the packaged Mac application
         run: |
           ditto -x -k Slipcrest-macOS.zip app
@@ -82,7 +107,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: slipcrest
+          name: slipcrest-windows
       - name: Run the Windows build on Windows
         shell: pwsh
         run: |
@@ -107,7 +132,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: slipcrest
+          pattern: slipcrest-*
+          merge-multiple: true
       - name: Publish the verified downloads
         env:
           GH_TOKEN: ${{ github.token }}

@@ -22,6 +22,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install Godot .NET without export templates
         run: tools/ci-godot tests
+      - uses: ./.github/actions/texture-cache
       - name: Run gameplay and updater tests
         env:
           SLIPCREST_TEST_JOBS: 3

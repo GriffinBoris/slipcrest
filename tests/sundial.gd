@@ -83,4 +83,4 @@ func run():
 			expect(issue.is_empty(), issue)
 			await process_frame
 	print("Sundial: %d checks, %d failures" % [checks, failures])
-	quit(int(failures > 0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(failures > 0))

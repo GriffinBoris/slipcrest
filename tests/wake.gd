@@ -115,4 +115,4 @@ func run():
 	print("  ten riders, ",trail.Active," live impulses, %.1f us per sample and pack, %d B allocated"%[trail.WriteMicroseconds,trail.Allocated])
 	expect(trail.Allocated==0,"no per-frame allocations while sampling or packing")
 	print("Wake history: %d checks, %d failures"%[checks,failed])
-	quit(1 if failed else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failed else 0)

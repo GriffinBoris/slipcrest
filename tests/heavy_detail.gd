@@ -28,7 +28,7 @@ func run():
 	inspect_vehicle(sand, spec.MachineUtv, "UTV")
 	inspect_vehicle(sand, spec.MachineTruck, "Truck")
 	print("Heavy detail: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func inspect_vehicle(sand: Sand, kind: int, label: String):

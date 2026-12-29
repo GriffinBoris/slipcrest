@@ -46,7 +46,7 @@ func check():
 		expect(stock <= 210, "stock 0-30 mph within 1.75 s for model %d" % kind)
 		expect(quick < stock and fast < stock, "quicker launch on both builds for model %d" % kind)
 	print("Tuning: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func sprint(sand: Sand, kind: int, motor: int, power: int) -> int:

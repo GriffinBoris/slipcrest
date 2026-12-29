@@ -27,7 +27,7 @@ func run():
 	for option in 3:
 		sweep(terrain, option)
 	print("MX 450: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func outer_radius(mesh: Mesh) -> float:

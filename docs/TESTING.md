@@ -1,6 +1,6 @@
 # Validation
 
-Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. Use `SLIPCREST_TEST_JOBS=3 tools/check` to run three suites concurrently. It builds the C# assembly, imports all resources, runs 69 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. A clean import can take up to 20 minutes before the test runner stops it. Each suite and the ride probe in `tools/check` retain a 10-minute limit. On timeout, check the last 40 log lines in the job output. The script also fails on assertion failures, unexpected warnings and engine errors.
+Run `tools/check` on a clean checkout with Godot 4.7 .NET, .NET SDK 10 and Python 3. The runner uses one worker per pair of logical CPUs, up to three. Set `SLIPCREST_TEST_JOBS=1` for a serial run. The two LAN tests share a lock for their UDP port. It builds the C# assembly, imports all resources, runs 69 headless suites and verifies three riding layouts, all four Heron Fork gates, a tow rescue and a drag race with the same probe used inside the release executables. A clean import can take up to 20 minutes before the test runner stops it. Each suite and the ride probe in `tools/check` retain a 10-minute limit. On timeout, check the last 40 log lines in the job output. The script also fails on assertion failures, unexpected warnings and engine errors.
 
 Both `tools/check` and `tools/benchmark` rebuild the assembly. When running a single script directly, run `dotnet build Slipcrest.csproj` first after any C# edits. The [source map](ARCHITECTURE.md) describes the simulation boundaries. The focused `tests/simulation.gd` suite checks recovery after a suspension impact, reference tire cuts, seeded terrain, tile eviction, remote corrections, input history and rider ID reuse.
 
@@ -13,6 +13,14 @@ For a focused run, use one or more groups. The full command without arguments st
 | `tools/check multiplayer` | Network state, prediction and shared ground |
 | `tools/check gameplay delivery` | World systems, events, route and race rules |
 | `tools/check presentation` | Audio, camera, rider and model checks |
+
+## Build and test time
+
+Measure the import separately from the test loop. On one M4 with Godot 4.7 .NET and SDK 10.0.405, the 69 suites for 0.33.2 took 106.8 s in series and 40.6 s with three workers. The complete warm runs, including the build, probe and updater checks, took 116.7 s and 50.5 s. Keep timing benchmarks separate from both.
+
+A fresh checkout imported in 119.1 s on the same machine. Preloading 79 texture outputs and Godot checksum files reduced that to 4.9 s, excluding network transfer. All ten terrain array outputs matched byte for byte. The [cache action](../.github/actions/texture-cache/action.yml) keys those files to the engine installer, platform, texture sources, import settings and project configuration except the release number. The editor still imports the project and builds code locally. [GitHub cache scope](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) permits reuse from the default branch. A fresh tag may need a cold build.
+
+After freeing the last game scene in a headless suite, call `preload("res://tests/fixtures/scene_cleanup.gd").finish(self, status)` and return. This lets local references go before the engine drains managed finalizers. Tests that inspect the scene tree after cleanup can await `drain(self)` and quit themselves. If Godot reports a fatal native crash and stalls, the runner allows three seconds for a backtrace, stops that process and reports the test as failed. The same error, warning and success checks apply on a normal exit.
 
 ## Cross Kestrel Coast
 

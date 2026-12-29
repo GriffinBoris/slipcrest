@@ -103,4 +103,4 @@ func _initialize():
 		print("  Vehicle ",model," suspension difference ",snappedf(rms*1000.,.1)," mm RMS")
 		check(rms>.003 and rms<.066,"vehicle follows the surface "+str(model))
 	print("Contact depth: ",checks," checks, ",fails," failures")
-	quit(int(fails>0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(fails>0))

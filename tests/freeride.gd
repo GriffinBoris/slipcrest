@@ -31,7 +31,7 @@ func _initialize():
 	for axis in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
 		wall_run(s, axis)
 	print("Freeride: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func wheelie(s: Sand, model: int, catch_it: bool):

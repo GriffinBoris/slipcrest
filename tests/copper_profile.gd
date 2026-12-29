@@ -60,4 +60,4 @@ func _initialize():
 			check(clean.car==0 and clean.builds[0][1]==3,"skip invalid build")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	print("Copper profile: ",checks," checks, ",failures," failures")
-	quit(int(failures>0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(failures>0))

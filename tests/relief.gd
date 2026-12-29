@@ -66,7 +66,7 @@ func _initialize():
 	for model in 6:
 		cross_ridges(lane, model)
 	print("Wind relief: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func cross_ridges(s: Lane, model: int):

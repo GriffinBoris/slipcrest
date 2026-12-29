@@ -47,4 +47,4 @@ func _initialize():
 		airtime>.18,worst<spec.BasinMxWidth,c.elapsed<119.]
 	var failures:=criteria.count(false)
 	print("Basin ride: ",criteria.size()," checks, ",failures," failures")
-	quit(int(failures>0))
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(failures>0))

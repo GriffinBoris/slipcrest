@@ -33,7 +33,7 @@ func run():
 	isolated_wheel(s)
 	one_sided(s)
 	print("Hill spray: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 # Measure the arc inside the actual chase frustum, even with a slow frame

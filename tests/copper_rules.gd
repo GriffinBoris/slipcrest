@@ -124,7 +124,7 @@ func _initialize():
 		best=maxi(best,r.passed)
 	test(best==6,"can complete six linked jumps")
 	print("Copper rules: ",checks," checks, ",failures," failures")
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 func field_tuning():
 	var ground := Sand.new()

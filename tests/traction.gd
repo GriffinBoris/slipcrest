@@ -30,7 +30,7 @@ func _initialize():
 	response(patch)
 	brake_and_clutch(patch)
 	print("Traction: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
 func new_run(s: Patch, kind: int, rolling := false, tire := 0) -> Machine:
