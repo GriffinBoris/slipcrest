@@ -4,7 +4,7 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 
-Everyone needs the same build to share terrain. Use 0.33.0 on every device for Kestrel Coast and Sundial Canyon. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
+Everyone needs the same build to share terrain. Use 0.33.1 on every device for Kestrel Coast and Sundial Canyon. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
 For **Kestrel Coast**, use **Multiplayer → Online free ride**. A room created with Kestrel Beach, Alder Flats or Whaleback Dunes selected starts everyone at Razorback. Ride north through the dunes, or open **Pause → Teleport to rider** once a friend reaches the coast. If the host reopens a camp at the shore, the saved terrain streams to you as you approach. Split screen can start at the three coastal drops directly.
 

@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 from threading import Lock
+from time import monotonic
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -98,13 +99,17 @@ SUITES = {
 }
 
 
-def run(name, args, marker=None):
+def run(name, args, marker=None, *, timeout=600):
     log = BUILD / (name + ".log")
-    with log.open("w") as stream:
-        result = subprocess.run(
-            ["tools/godot", "--headless", *args],
-            cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=600,
-        )
+    try:
+        with log.open("w") as stream:
+            result = subprocess.run(
+                ["tools/godot", "--headless", *args],
+                cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout,
+            )
+    except subprocess.TimeoutExpired:
+        print("\n".join(log.read_text(errors="replace").splitlines()[-40:]), flush=True)
+        raise SystemExit(f"{name} timed out after {timeout}s. See {log}.") from None
     output = log.read_text(errors="replace")
     if (result.returncode or re.search(r"ERROR:|^FAIL |WARNING:", output, re.M)
             or (marker and not re.search(marker, output, re.M))):
@@ -153,7 +158,12 @@ if __name__ == "__main__":
     if "core" in groups:
         subprocess.run(["python3", "tests/steam-updates.py"], cwd=ROOT, check=True)
     subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo"], cwd=ROOT, check=True)
-    run("import", ["--single-threaded-scene", "--import"])
+    # Cold workers compress the complete terrain library for two GPU formats.
+    # Leave room in the 35-minute CI job for all suites and the CPU benchmark.
+    start = monotonic()
+    print("Importing Godot resources…", flush=True)
+    run("import", ["--single-threaded-scene", "--import"], timeout=1200)
+    print(f"Imported Godot resources in {monotonic() - start:.1f}s.", flush=True)
     workers = int(os.environ.get("SLIPCREST_TEST_JOBS", "1"))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for report in pool.map(suite, cases):

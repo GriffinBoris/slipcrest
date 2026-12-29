@@ -148,7 +148,7 @@ A tire moves pressure toward the loaded sidewall and the rising tread. Its swept
 
 ### The local water table
 
-Each ride has its own `TerrainField.Flooded` setting. Solo and split screen use the flooded east district. In 0.33.0 network sessions start on a dry bed even if a rider drives in from another park. They share the same underlying height survey. Rendering, foliage, wheel contacts, sediment, wind, the atlas and audio follow that world's setting. The original local world stays intact. The shipping probe rides the ford in every package. The test-only room variant requires the debug editor, a loopback WebSocket endpoint, an explicit test flag and a relay that admits the extra drop.
+Each ride has its own `TerrainField.Flooded` setting. Solo and split screen use the flooded east district. In 0.33.1 network sessions start on a dry bed even if a rider drives in from another park. They share the same underlying height survey. Rendering, foliage, wheel contacts, sediment, wind, the atlas and audio follow that world's setting. The original local world stays intact. The shipping probe rides the ford in every package. The test-only room variant requires the debug editor, a loopback WebSocket endpoint, an explicit test flag and a relay that admits the extra drop.
 
 ### Braking on a saturated bed
 

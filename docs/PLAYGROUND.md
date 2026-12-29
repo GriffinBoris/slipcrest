@@ -12,7 +12,7 @@ For a fast beach run, stay on the sand past the creek. Half a kilometre west of 
 
 Try the open gap straight ahead of the Alder Flats start before weaving through the woods. The pale trees have forked trunks. The taller pines favor high ground. Grass, reeds and ferns bend beneath the vehicle. A tire can go through a fern, but a glancing hit on a trunk turns the chassis and a hard hit can eject the rider.
 
-In 0.33.0 a shared ride with a coastal drop selected starts at Razorback. Ride north together. Only the flooded east district and Heron Fork are restricted to local play.
+In 0.33.1 a shared ride with a coastal drop selected starts at Razorback. Ride north together. Only the flooded east district and Heron Fork are restricted to local play.
 
 ## Ride Sundial Canyon
 
@@ -24,7 +24,7 @@ Ride through the first 12 metres to start timing. The last 12 metres are also cl
 
 ## Ride Heron Wash
 
-In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. In 0.33.0 the flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.
+In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. In 0.33.1 the flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.
 
 Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
 
@@ -56,7 +56,7 @@ Checked December 29, 2026. [Steam](https://store.steampowered.com/app/2388210/Du
 - The local tag `checkpoint/pre-playground-0.32.0` preserves the clean C# runtime at `f8203b0c5dfe57d7f2d41d8c5fa7ba8029a260de`. The development branch is `codex/offroad-playground`. Inspect the original independently with `git worktree add --detach ../slipcrest-reference checkpoint/pre-playground-0.32.0`. The tag covers source and tracked assets. It does not capture saves or installed builds.
 - `python3 tools/parks.py --park-only` bakes the metre grid and corresponding horizons. CPU and GPU use the same height data. `Wash.Sample` handles saturation and immersion. The drag model uses speed squared, projected wetted area and a wheel-load ceiling. Putting drag at the wetted section's center helps prevent the rear axle lifting when the front hits water. Keep ordered front and rear contacts since one reads the other's work.
 - `WashSurface` draws a displaced grid over the bed. It shares a four-second trail of waves, foam and sediment driven by tire contacts, including in replay. `VegetationWorld` fills bands of the bank using existing plant batches. Wheel spray reuses the replay particle budget. The splash bed is generated once, routed with the rider and muted outside the crossing.
-- The additional drop is index 14. The local GriffLab branch `codex/heron-wash` accepts that index, still rejects the reserved marked line and out-of-range drops, and keeps the same message size. The public relay accepts drops through 13. In 0.33.0 network sessions use a separate dry terrain field. A debug build with `SLIPCREST_TEST_WASH=1` can host drop 14 on a compatible loopback relay for integration tests. Release builds reject the extra network drop and flooded challenge invitations. The public relay is unchanged.
+- The additional drop is index 14. The local GriffLab branch `codex/heron-wash` accepts that index, still rejects the reserved marked line and out-of-range drops, and keeps the same message size. The public relay accepts drops through 13. In 0.33.1 network sessions use a separate dry terrain field. A debug build with `SLIPCREST_TEST_WASH=1` can host drop 14 on a compatible loopback relay for integration tests. Release builds reject the extra network drop and flooded challenge invitations. The public relay is unchanged.
 
 ## How to choose a runtime
 

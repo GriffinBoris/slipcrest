@@ -14,8 +14,11 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/linux" "$stage/mac" "$stage/windows/Slipcrest"
 touch build/.gdignore
 dotnet build Slipcrest.csproj --nologo
+start=$SECONDS
+echo "Importing Godot resources…"
 tools/godot --headless --import >build/package-import.log 2>&1 || { tail -50 build/package-import.log; exit 1; }
 if grep 'ERROR:' build/package-import.log; then exit 1; fi
+echo "Imported Godot resources in $((SECONDS - start))s."
 files=()
 package_data() {
     mkdir -p "$1/art" "$1/notices"

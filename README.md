@@ -15,7 +15,7 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.33.0
+## New in 0.33.1
 
 Start in **Single Player → Ride setup → Free ride**. From Launch Valley, move **Drop zone** right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. You can start at all three in split screen too.
 
@@ -350,7 +350,7 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
-Slipcrest 0.33.0 runs the game in C# and keeps three GDScript files for drawing the HUD.
+Slipcrest 0.33.1 runs the game in C# and keeps three GDScript files for drawing the HUD.
 
 Start with the [source map and architecture](docs/ARCHITECTURE.md). Development requires **Godot 4.7 stable .NET**, **.NET SDK 10** and Python 3. The checkout includes prepared meshes, textures, audio and height data. Set `GODOT` to the editor executable if it lives outside the usual search paths.
 
