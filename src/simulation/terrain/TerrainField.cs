@@ -7,6 +7,8 @@ namespace Slipcrest.Simulation.Terrain;
 /// <summary>Immutable survey inputs shared by rides. Wind coordinates match surface.gdshaderinc.</summary>
 public partial class TerrainField : RefCounted
 {
+    // Set once before a ride begins. Shared survey bytes stay immutable.
+    public bool Flooded { get; internal set; } = true;
     private const int Size = 256;
     private const double Scale = Tau / 16384;
     private static readonly byte[] Height = Read("erg", 4096 * 4096 * 2);

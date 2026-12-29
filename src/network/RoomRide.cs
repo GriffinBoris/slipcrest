@@ -48,7 +48,7 @@ public partial class RoomRide : FriendRide
         if (action == "camp")
         {
             byte[] world = RoomCamp.read_world(g);
-            if (world.Length == 0)
+            if (!room.Accepts(world))
             {
                 g.lobby.message = "Camp save unavailable";
                 return;
@@ -63,7 +63,7 @@ public partial class RoomRide : FriendRide
         }
         else if (action is "host" or "public")
         {
-            int zone = g.site == RideGame.MARKED ? 0 : g.site;
+            int zone = room.Launch(g.site);
             if (!room.prepare_world(profile(g), g.world_seed, zone, g.weather))
             {
                 return;

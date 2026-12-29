@@ -6,6 +6,9 @@ namespace Slipcrest.Runtime;
 // Godot exposes instance properties to GDScript. Read the live C# constants here.
 public partial class RideFixtures : RefCounted
 {
+    // Exercise the packet replay solver on both surfaces in memory. The
+    // release assembly omits this fixture and only admits dry network rides.
+    public void FloodBasin(Sand sand) => sand.field.Flooded = true;
     public Vector2 BasinMxCenter => BasinMx.CENTER;
     public int BasinMxTotal => BasinMx.TOTAL;
     public double BasinMxWidth => BasinMx.WIDTH;

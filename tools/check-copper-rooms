@@ -17,6 +17,7 @@ run_case() (
     done
     grep -q 'listening on 127.0.0.1:18765' "$server" || { tail "$server";exit 1; }
     local args=(--headless --max-fps 120)
+    if [[ "$name" == room_heron ]];then export SLIPCREST_TEST_WASH=1;fi
     if [[ "$name" == copper_menu ]];then args=(--audio-driver Dummy --disable-vsync --quit-after 1600);fi
     tools/godot "${args[@]}" -s "tests/$name.gd" >"$log" 2>&1 || { tail -15 "$log";exit 1; }
     tail -3 "$log"

@@ -1,4 +1,5 @@
 extends SceneTree
+const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Probe = preload("res://tests/WakeProbe.cs")
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const SandApi = preload("res://src/simulation/terrain/Sand.cs")
@@ -15,6 +16,33 @@ func expect(value:bool, label:String):
 func _initialize():
 	run.call_deferred()
 
+func skip() -> int:
+	# Start in free flight at 57 cm depth. The fully extended tires are
+	# above the bed and below the waterline. Then rise clear of the surface.
+	var water := Bed.new()
+	water.Depth = .57
+	water.reseed(0)
+	var rail = MachineApi.Create(water,2)
+	rail.spawn(Vector2(12868.,225.))
+	rail.p.y += .38
+	rail.v = Vector3(0.,3.9,14.)
+	for w in rail.wheels:
+		w.speed = 14./w.radius
+	var trail := Probe.new()
+	for i in 21:
+		rail.step(DT,0.,0.,0.,0.,0.,false)
+		water.settle(DT)
+		expect(not rail.grounded, "skimming tread stays clear of the bed")
+		if i==0:
+			trail.Sample(rail,water.clock,1)
+			expect(trail.Read(water.clock)==4, "all four free wheels make waves")
+			for j in trail.Active:
+				var hit := trail.Pulse(j)
+				expect(hit.z>0. and hit.w==0., "no silt without contact")
+	var total:int = trail.Count
+	expect(trail.Sample(rail,water.clock,1) and trail.Count==total,"wheels clear the surface")
+	return total
+
 func run():
 	var trail:=Probe.new()
 	var s:=SandApi.Create(412)
@@ -26,7 +54,7 @@ func run():
 	var first:=-1.
 	var last:=-1.
 	var wet:=0
-	var floating:=0
+	var floating:=skip()
 	var max_energy:=0.
 	var max_silt:=0.
 	var samples:=0

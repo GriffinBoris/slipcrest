@@ -51,7 +51,7 @@ public partial class EngineSound
     private double MixWater(Machine m, double dt)
     {
         double depth = 0, shear = 0;
-        if (Abs(m.p.X-Wash.X) < 188 && Abs(m.p.Z-Wash.Z) < 140)
+        if (m.sand.field.Flooded && Abs(m.p.X-Wash.X) < 188 && Abs(m.p.Z-Wash.Z) < 140)
         {
             _ = Foam.Value;
             foreach (var w in m.physics.Wheels)

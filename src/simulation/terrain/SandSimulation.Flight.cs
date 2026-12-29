@@ -37,7 +37,7 @@ public partial class SandSimulation
             {
                 var p = m.Position;
                 var v = m.Velocity;
-                var q = load.Predict(m, t, wind, out var dv, out bool immersed);
+                var q = load.Predict(m, t, wind, Flooded, out var dv, out bool immersed);
                 if (immersed) load.Moisture = 1;
                 m.Age += t;
                 m.Update = clock;

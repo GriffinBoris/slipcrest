@@ -94,8 +94,13 @@ public partial class RideGame
         }
         else if (label == "Ride with friend")
         {
-            lobby = new FriendLobby();
-            lobby.has_camp = !(RoomCamp.read_world(this).Length == 0);
+            var camp = RoomCamp.read_world(this);
+            bool wash = RoomLink.SupportsWash(room_endpoint);
+            lobby = new FriendLobby
+            {
+                has_camp = camp.Length != 0 && (camp[4] != Parks.WashDrop || wash),
+                dry_launch = site == Parks.WashDrop && !wash
+            };
             lobby.addresses = new GArray { FriendLobby.INTERNET, FriendLobby.DIRECT } + FriendLink.addresses();
             menu_pad = id;
             mode = RideGame.Mode.FRIEND;

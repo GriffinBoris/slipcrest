@@ -68,6 +68,7 @@ public partial class DesertMap : RefCounted
         obstacles.Clear();
         centers.Clear();
         anchors = Machine.SITES + new GArray { wild } + Parks.SITES;
+        if (!terrain.field.Flooded) anchors.RemoveAt(Machine.SITES.Count + 1 + Parks.WASH);
         world_seed = terrain.world_seed;
         regional.Seed = world_seed ^ SALT;
         regional.NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth;

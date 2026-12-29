@@ -15,11 +15,15 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## Local playground preview
+## New in 0.32.0
 
 Choose **Single Player → Heron Fork** or **Multiplayer → Split screen → Heron Fork** for a short race with two ways across. Pass between blue wave flags for the ford or orange ridge flags for the bank. Cross the next two gates of that color and aim for the checkered flags. Each rider can choose a different route. Compare your split at the exit, then retry against your best ghost.
 
-Choose **Single Player → Ride setup → Free ride** and set **Drop zone** to **Heron Wash**. Try the two flooded channels, launch off the bar, or stay dry around the outside. Split screen uses the same setup. Online hosting at this drop needs the corresponding GriffLab relay change. See [playground tests and roadmap](docs/PLAYGROUND.md) for the local setup and current limits.
+Choose **Single Player → Ride setup → Free ride** and set **Drop zone** to **Heron Wash**. Try the two flooded channels, launch off the bar, or stay dry around the outside. Split screen uses the same setup. Each wheel leaves a wake. Watch the ripples spread away from a turn in **Replay / Photo**, then cross the same channel again to feel your ruts.
+
+**Heron Wash and Heron Fork are local in this release.** If you host a network ride with the wash selected, everyone starts in Launch Valley. Leaving restores the wash selection and your local tracks. Update every rider to 0.32.0 before starting a shared ride.
+
+The new C# runtime shares more work across the two views. Both players keep full tire contact, suspension and terrain simulation. See the [playground tests and roadmap](docs/PLAYGROUND.md) for measured results and current limits.
 
 ## New in 0.31.1
 
@@ -336,7 +340,7 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
-The local 0.32.0 development build runs the game in C# and keeps three GDScript files for drawing the HUD. The public 0.31.1 release predates this migration.
+Slipcrest 0.32.0 runs the game in C# and keeps three GDScript files for drawing the HUD.
 
 Start with the [source map and architecture](docs/ARCHITECTURE.md). Development requires **Godot 4.7 stable .NET**, **.NET SDK 10** and Python 3. The checkout includes prepared meshes, textures, audio and height data. Set `GODOT` to the editor executable if it lives outside the usual search paths.
 

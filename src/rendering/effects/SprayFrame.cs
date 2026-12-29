@@ -48,7 +48,7 @@ public partial class SprayFrame : RefCounted
 
     // Predict from the staggered 30 Hz integrator without advancing the
     // physical packets. Optical depth scales with volume per projected area.
-    public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit, int capacity, int gritLimit)
+    public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit, int capacity, int gritLimit, bool flooded)
     {
         const double pitch = SoilGrid.Pitch;
         for (int i = 0; i < grains.Count && Count < capacity; ++i)
@@ -58,7 +58,7 @@ public partial class SprayFrame : RefCounted
             if (volume < .000002) continue;
             ref readonly var m = ref grains.Movement[i];
             double dt = Clamp(clock - m.Update, 0, .03334);
-            var at = load.Predict(m, dt, air, out var dv, out _);
+            var at = load.Predict(m, dt, air, flooded, out var dv, out _);
             var velocity = m.Velocity + dv;
             double age = m.Age + dt, dry = 1 - load.Moisture;
             double width = .076 + .89 * load.Spread.Length() * pitch;

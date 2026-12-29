@@ -7,6 +7,7 @@ namespace Slipcrest.Runtime;
 public partial class Parks : RefCounted
 {
     public const int WASH = 6;
+    public const int WashDrop = RideGame.PARK_START + WASH;
     // A contiguous district beyond the original sandbox. Each launch points +Z.
     public static readonly GArray SITES = new GArray
     {

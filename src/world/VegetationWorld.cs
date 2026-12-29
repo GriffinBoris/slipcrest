@@ -70,7 +70,7 @@ public partial class VegetationWorld : RefCounted
         _order.Enqueue(key);
         _plants.Clear();
         _rng.Seed = (ulong)(seed * 9840357L ^ key.X * 73856093L ^ key.Y * 19349663L ^ 195298L);
-        if (Abs(key.X*Cell+Cell/2-Wash.X)<106 && Abs(key.Y*Cell+Cell/2-Wash.Z)<86)
+        if (field.Flooded && Abs(key.X*Cell+Cell/2-Wash.X)<106 && Abs(key.Y*Cell+Cell/2-Wash.Z)<86)
         {
             Bank(field,key);
             return _colonies[key] = _plants.ToArray();

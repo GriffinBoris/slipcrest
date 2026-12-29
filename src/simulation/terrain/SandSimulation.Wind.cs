@@ -60,7 +60,7 @@ public partial class SandSimulation
             // A wet exposed lip resists entrainment but can still collect sand.
             var donor = value > 0 ? a : b;
             double shelter = 0;
-            if (Wash.Contains(donor.X * Pitch, donor.Y * Pitch))
+            if (Flooded && Wash.Contains(donor.X * Pitch, donor.Y * Pitch))
             {
                 var wet = Wash.Sample(donor.X * Pitch, donor.Y * Pitch, Rock(donor) + Max(value, other));
                 if (wet.Depth > 0) continue;

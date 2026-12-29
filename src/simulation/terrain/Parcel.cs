@@ -41,18 +41,18 @@ internal struct Load
 
     // Optical prediction and the physical 30 Hz integrator must take the
     // same path, including the fraction of the step below the waterline.
-    internal readonly Vector3 Predict(in Motion m, double dt, Vector3 wind, out Vector3 delta, out bool immersed)
+    internal readonly Vector3 Predict(in Motion m, double dt, Vector3 wind, bool flooded, out Vector3 delta, out bool immersed)
     {
         const double densityRatio = 1.65, gravity = 9.81;
         var p = m.Position;
         var v = m.Velocity;
-        immersed = p.Y <= Wash.Level && Wash.Contains(p.X, p.Z);
+        immersed = flooded && p.Y <= Wash.Level && Wash.Contains(p.X, p.Z);
         if (!immersed)
         {
             var dv = Acceleration(v, wind) * (float)dt;
             var q = p + (v + .5f * dv) * (float)dt;
             delta = dv;
-            if (q.Y >= Wash.Level || p.Y <= Wash.Level || !Wash.Contains(q.X, q.Z)) return q;
+            if (!flooded || q.Y >= Wash.Level || p.Y <= Wash.Level || !Wash.Contains(q.X, q.Z)) return q;
             float fraction = (p.Y - Wash.Level) / (p.Y - q.Y);
             p = p.Lerp(q, fraction);
             v += dv * fraction;

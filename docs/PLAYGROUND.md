@@ -2,7 +2,7 @@
 
 ## Ride Heron Wash
 
-In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. For a local room test, set the drop before hosting and use a compatible relay. Select the same build on every device.
+In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. In 0.32.0 the flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.
 
 Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
 
@@ -12,7 +12,7 @@ Start on the sand and compare three lines. Go straight across the two channels i
 
 Select **Heron Fork** at the bottom of **Single Player** or **Multiplayer → Split screen**. Take the blue waves through the ford or turn right for the orange ridges. Each rider chooses at the first gate. Hold the line through two more gates and meet at the checker. The split at the third gate compares your time with the same point in your best completed run on that route. The ghost follows the fastest complete route overall. A missed gate can be retaken from the approach side. Recovery keeps you in the race but makes the time unranked. Use the reset control after the result to run again.
 
-In a compatible local room that includes Heron Wash, pause and select **Challenge → Heron Fork**. Other riders pause and choose **Join challenge**. The organizer selects **Start challenge**. Recovery in the room sends you back to your starting slot and the timer keeps running. Wait for a rematch to enter if you arrive after the countdown.
+In the optional development build with a compatible loopback relay and `SLIPCREST_TEST_WASH=1`, pause and select **Challenge → Heron Fork**. Other riders pause and choose **Join challenge**. The organizer selects **Start challenge**. Recovery in the room sends you back to your starting slot and the timer keeps running. Wait for a rematch to enter if you arrive after the countdown.
 
 ## Reference comparison
 
@@ -34,7 +34,7 @@ Checked December 29, 2026. [Steam](https://store.steampowered.com/app/2388210/Du
 - The local tag `checkpoint/pre-playground-0.32.0` preserves the clean C# runtime at `f8203b0c5dfe57d7f2d41d8c5fa7ba8029a260de`. The development branch is `codex/offroad-playground`. Inspect the original independently with `git worktree add --detach ../slipcrest-reference checkpoint/pre-playground-0.32.0`. The tag covers source and tracked assets. It does not capture saves or installed builds.
 - `python3 tools/parks.py --park-only` bakes the metre grid and corresponding horizons. CPU and GPU use the same height data. `Wash.Sample` handles saturation and immersion. The drag model uses speed squared, projected wetted area and a wheel-load ceiling. Putting drag at the wetted section's center helps prevent the rear axle lifting when the front hits water. Keep ordered front and rear contacts since one reads the other's work.
 - `WashSurface` draws a displaced grid over the bed. It shares a four-second trail of waves, foam and sediment driven by tire contacts, including in replay. `VegetationWorld` fills bands of the bank using existing plant batches. Wheel spray reuses the replay particle budget. The splash bed is generated once, routed with the rider and muted outside the crossing.
-- The additional drop is index 14. The local GriffLab branch `codex/heron-wash` accepts that index, still rejects the reserved marked line and out-of-range drops, and keeps the same message size. **Before public rollout**, deploy the compatible relay through the usual review process and verify cross-version handling. The existing relay rejects hosting zone 14. There is no live deployment in this trial.
+- The additional drop is index 14. The local GriffLab branch `codex/heron-wash` accepts that index, still rejects the reserved marked line and out-of-range drops, and keeps the same message size. The public relay accepts drops through 13. In 0.32.0 network sessions use a separate dry terrain field. A debug build with `SLIPCREST_TEST_WASH=1` can host drop 14 on a compatible loopback relay for integration tests. Release builds reject the extra network drop and flooded challenge invitations. The public relay is unchanged.
 
 ## How to choose a runtime
 
@@ -73,7 +73,7 @@ For ten-player and camp tests, point `GAME_RELAY` to the local GriffLab checkout
 Pick one bounded, playable change per pass. Start with a trace or a failing driving case. Keep previous measurements and add a short dated result with hardware, change, test and next question. Only keep an optimization that improves the measured bottleneck without breaking the driving or visual checks.
 
 1. **Split-screen rendering.** Daylight reached the initial p95 goal. Target a sustained 16.67 ms per frame at unchanged scale. Profile terrain rings, moving weather and duplicate vegetation uploads. Inspect wheel contact, ruts, grass and the horizon.
-2. **Wet driving.** Run coast-down, slalom and brake-release tests at matched entry speeds. Compare all three treads and the dry bypass. Tune the depth curve with measured stopping distance and yaw recovery. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.
+2. **Wet driving.** Measure the wetted area of partly submerged wheels and keep water resistance when a tire skips clear of the bed. Check buoyancy and side forces against the existing coast, slalom and braking traces. Extend the delayed two-rider dig to tandem runs through one groove at different frame rates.
 3. **Cooperative recovery.** The timed fork, personal ghost and spectator entry are playable. Test a stranded truck in the wet channel with a dry return. Compare extraction from both banks and preserve the shared bed.
 4. **Material and model pass.** Add a tire pickup and wash-off layer tied to distance traveled. Give the rail a working exposed axle and suspension detail. Check close, medium and distant silhouettes under the same lighting and draw budget.
 5. **Sound and fleet.** Tune engine load, drivetrain whine, splash entry and exit by ear at matched perceived volume. Prototype one lightweight rear-drive buggy only if its acceleration, turn-in, recovery and jump behavior add a distinct choice.
@@ -167,3 +167,20 @@ The old wedge turned with the chassis and vanished on a hop. The new wake retain
 The first moving crest was too broad. Directing more energy across tire travel and reducing foam in the center preserved the separate tracks. The rendered check reproduced the saved surface exactly on rewind and resume in six configurations, including split, night and Light terrain. On the M4, the straight 519-frame crossing changed from 14.31 to 15.10 ms median and 18.32 to 18.98 ms p95. The 180-frame two-rider turn changed from 19.18 to 19.72 ms median and 22.20 to 24.61 ms p95 with full optics. Performance measured 15.56 ms median and 18.70 ms p95 on that turn. These are single runs on Metal, 1920 × 1080 output. Load and resolution vary by preset. The new visual detail costs some frame time. Keep measuring at speed and with a full group.
 
 The next contact question is whether submerged tread should lose all drag when it skips off the bottom. Measure that transition separately from the normal rolling and braking response. [Engine notes](ENGINE.md#visible-water-and-wheel-wakes) and [test instructions](TESTING.md#water-motion-and-replay) describe the limits and inputs.
+
+## December 29, 2026 · Stable playground and braking
+
+The 0.32.0 build keeps the flooded district local. On a loopback copy of the existing relay, ten riders joined after the host selected the wash and started in Launch Valley. The session passed 31 room checks and 16 checkpoint checks. The local-only fallback also applies to LAN and private pairs. With a separate development relay, the optional flooded session passed 31 room, 18 checkpoint and 26 Heron Fork checks.
+
+The level-bed experiment initially recorded 22 crashes in 108 neutral-rider braking runs. Saturated tread now loses grip when locked. The damper filters the slope of the wheel's own outgoing trench, and a front load spike cannot increase the drag ceiling beyond the static wheel share. Repeating all 432 coasts, stops, slaloms and brake releases produced zero crashes. All 72 dry control traces retained identical metrics. Another 324 stops on the bike and quads from 12–32 m/s had no crashes. The longest took 4.58 seconds to slow from 32 to 3 m/s. The real two-channel test passed 54 entries and the controlled rail slide reached 21.4 degrees. Both courses passed all 108 full-distance drives.
+
+| Stock tread, 17 to 3 m/s | Dry | Saturated lip | 19 cm water | 57 cm water |
+| --- | ---: | ---: | ---: | ---: |
+| MX 450 | 15.0 m | 19.4 m | 16.5 m | 16.2 m |
+| ATV 700 | 13.7 m | 19.9 m | 16.5 m | 16.3 m |
+| Sand Rail | 12.5 m | 20.0 m | 16.6 m | 16.1 m |
+| Dune Twin | 13.1 m | 19.3 m | 16.1 m | 15.9 m |
+| Turbo UTV | 12.5 m | 20.3 m | 16.8 m | 16.2 m |
+| Trophy Truck | 12.6 m | 21.5 m | 18.5 m | 17.1 m |
+
+The distinction between 38 and 57 cm is small for most vehicles. The contact-only drag ceiling still hides the effect of partially submerged wheels above the bottom. Check the next model against these distances, side-slip recovery and high-speed entries.

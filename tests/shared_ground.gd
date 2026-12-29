@@ -172,8 +172,26 @@ func run():
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
 	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
-	# Reuse the live pair after a recovery. Both tires cut into the wet bed,
-	# then ride up onto the central bar. No extra messages for water.
+	# Start a dry pass right through the low point. The release relay never
+	# enables water here, even when riding over from one of the other parks.
+	host.spawn(Vector2(12865.,222.))
+	guest.spawn(Vector2(12871.,222.))
+	var below := false
+	var saturated := false
+	for i in 16:
+		if not step(a,b,GAS,GAS):
+			frames = false
+		for wheel in guest.wheels:
+			if wheel.contact and wheel.hit.y<43.9:
+				below = true
+				saturated = saturated or wheel.moisture>.96
+	expect(frames and below and not saturated, "network basin stays dry below the local waterline")
+	expect(matches(a.sand,b.sand), "both dry peers cut identical ruts")
+
+	# Use the same in-memory packet handlers with development water enabled.
+	# Both riders cross the channels without additional network messages.
+	spec.FloodBasin(a.sand)
+	spec.FloodBasin(b.sand)
 	host.spawn(Vector2(12865.,211.))
 	guest.spawn(Vector2(12871.,211.))
 	var wet := false

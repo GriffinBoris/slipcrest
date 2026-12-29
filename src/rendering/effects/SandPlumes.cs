@@ -147,7 +147,7 @@ public partial class SandPlumes : Node3D
     {
         grit_frame.Clear();
         core_frame.Clear();
-        core_frame.Project(sand.in_flight, sand.clock, sand.air, grit_frame, MAX_PARCELS, GRAINS / 2);
+        core_frame.Project(sand.in_flight, sand.clock, sand.air, grit_frame, MAX_PARCELS, GRAINS / 2, sand.field.Flooded);
         core_frame.draw(core);
     }
 

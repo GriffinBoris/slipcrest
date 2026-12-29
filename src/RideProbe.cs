@@ -92,6 +92,30 @@ public partial class RideProbe : RefCounted
                 }
                 ok = ok && game.active == (layout != 0 ? 2 : 1);
             }
+            // Cross the new course in the packaged game. An export with a
+            // missing metre grid, dry local bed or inactive gates must fail.
+            game.garage();
+            game.layout = 0;
+            game.selection[0] = 2;
+            game.activity = RideEvents.HERON;
+            game.cursor = game.rows().IndexOf("Ride");
+            game.press(-2, "ok");
+            var rail = game.riders[0].As<Machine>();
+            var route = game.@event.run[0].As<RaceRun>();
+            int submerged = 0;
+            var approach = new GArray { new GArray { .90, 0.0, 0.0, 0.0, 0.0, false } };
+            for (int tick = 0; tick < 2160 && rail.p.Z < HeronRun.Finish.Y; tick++)
+            {
+                game.advance(1.0 / 120.0, approach);
+                var tire = rail.physics.Wheels[0];
+                if (tire.contact && tire.moisture > .96 && tire.hit.Y < Simulation.Terrain.Wash.Level - .05)
+                    submerged++;
+                if (tick % 12 == 0 && game.views.Count != 0)
+                    await game.ToSignal(tree, "process_frame");
+            }
+            GD.Print("Heron Fork gates ", route.Fork?.Next, ", wet ticks ", submerged, ", position ", rail.p);
+            ok = ok && route.Fork?.Line == HeronRun.Ford && route.Fork.Next == HeronRun.Count &&
+                submerged > 25 && rail.crash_count == 0;
             game.garage();
             game.cursor = game.rows().IndexOf("Tow rescue");
             game.press(-2, "ok");

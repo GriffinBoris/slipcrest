@@ -36,6 +36,7 @@ func run():
 	expect(not FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 0, 6])), "unknown weather")
 	expect(FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 14, 0])), "Heron Wash")
 	expect(not FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 15, 0])), "unknown park")
+	expect(not a.prepare_world(mx, 242700, 14, 3), "Heron Wash is only playable offline")
 	expect(a.host("127.0.0.1", mx, 242700, 12, 3), "local listener")
 	var bad_guest := Link.new()
 	var bad_pin := "%06d" % ((int(a.invite.right(6)) + 1) % 1000000)

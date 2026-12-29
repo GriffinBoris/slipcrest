@@ -138,13 +138,19 @@ public partial class FriendLink : RefCounted
         return data.Length == 6 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0)) <= 999999 && data[5] < 6 && data[4] != Drops.WILD + 1 && data[4] < Drops.WILD + 2 + Parks.SITES.Count;
     }
 
+    // Keep the saved-world codec independent of the live server's drop list.
+    internal virtual bool WashSupported => false;
+    internal bool Accepts(byte[] raw) => valid_world(raw) && (raw[4] != Parks.WashDrop || WashSupported);
+    internal int Launch(int site) => site == RideGame.MARKED || (site == Parks.WashDrop && !WashSupported) ? 0 : site;
+
     public bool prepare_world(byte[] profile, int seed_number, int zone, int sky)
     {
+        if ((uint)zone > byte.MaxValue || (uint)sky > byte.MaxValue) return false;
         Array.Resize(ref world, 6);
         BinaryPrimitives.WriteUInt32LittleEndian(world.AsSpan(0), (uint)seed_number);
         world[4] = (byte)zone;
         world[5] = (byte)sky;
-        return valid_world(world) && valid_ride(profile);
+        return Accepts(world) && valid_ride(profile);
     }
 
     public virtual bool host(string ip, byte[] profile, int seed_number, int zone, int sky)
@@ -328,7 +334,7 @@ public partial class FriendLink : RefCounted
             {
                 return;
             }
-            if (!valid_world(payload[0..6]) || !valid_ride(payload[6..]))
+            if (!Accepts(payload[0..6]) || !valid_ride(payload[6..]))
             {
                 return;
             }

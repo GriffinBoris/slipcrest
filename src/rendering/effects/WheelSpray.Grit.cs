@@ -51,7 +51,7 @@ public partial class WheelSpray
                 }
             }
             // Reconstruct from the same contact pose for local and network riders.
-            double depth = Wash.Sample(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink).Depth;
+            double depth = sand.Flooded ? Wash.Sample(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink).Depth : 0;
             if (depth > 0)
             {
                 _spray[i] = Smooth(.003, .13, depth);

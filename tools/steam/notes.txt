@@ -1,3 +1,3 @@
-Riding, scenery, sound and multiplayer now run in C#.
-Scenery reuses its buffers as you ride into new areas.
-Replay and engine audio reuse memory during longer rides.
+Explore Heron Wash solo or in split screen. Follow your own wakes.
+Race the ford or the dry bank in Heron Fork and beat your ghost.
+Smoother split screen. Update every rider for online play.

@@ -12,6 +12,7 @@ uniform sampler2D shoal_albedo : repeat_enable, filter_linear_mipmap_anisotropic
 uniform sampler2D shoal_n : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float ring_scale=1.;
+uniform bool flooded=true;
 uniform bool economy=false;
 uniform bool balanced=false;
 uniform sampler2D sand_table : repeat_enable, filter_linear;
@@ -584,7 +585,7 @@ void fragment(){
 	SPECULAR=.228+.18*wet;
 	// Saturated silt darkens and picks up a wet sheen as ruts reach
 	// the water table. Match Wash.Sample on the actual displaced mesh.
-	if(abs(p.x-12868.)<148. && wp.y<44.73){
+	if(flooded && abs(p.x-12868.)<148. && wp.y<44.73){
 		vec2 delta=(p-vec2(12868.,260.))*vec2(1.,1.45);
 		if(dot(delta,delta)<148.*148.){
 			float mud=1.-smoothstep(44.05,44.73,wp.y);

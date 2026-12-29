@@ -51,7 +51,7 @@ public partial class FriendRide : RefCounted
                 return;
             }
             link = lobby.online() ? new RelayLink() : new FriendLink();
-            if (link.host(lobby.addresses[lobby.address_index].AsString(), profile(g), g.world_seed, g.site == RideGame.MARKED ? 0 : g.site, g.weather))
+            if (link.host(lobby.addresses[lobby.address_index].AsString(), profile(g), g.world_seed, link.Launch(g.site), g.weather))
             {
                 lobby.code = link.invite;
                 lobby.state = link.phase;
@@ -118,6 +118,7 @@ public partial class FriendRide : RefCounted
         g.layout = 0;
         RideSand terrain = new_ground(g.world_seed);
         terrain.authority = link.hosting;
+        terrain.field.Flooded = g.site == Parks.WashDrop && link.WashSupported;
         g.switch_world(terrain);
         g.wild = Drops.scout(g.sand);
         g.controls.slots = new GArray { g.menu_pad, RideControls.NONE };

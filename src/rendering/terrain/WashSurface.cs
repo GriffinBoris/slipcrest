@@ -116,6 +116,7 @@ public partial class WashSurface : MeshInstance3D
 
     public void Sync(RideGame game, bool watching)
     {
+        if (!Visible) return;
         _nearby = watching && game.session is RoomRide room &&
             Position.DistanceSquaredTo(room.focus(game).p) < 400 * 400;
         for (int i = 0; i < game.active && !_nearby; ++i)

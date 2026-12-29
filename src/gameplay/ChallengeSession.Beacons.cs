@@ -108,7 +108,7 @@ public partial class ChallengeSession
 
     // Only roster members on this connection can advertise or complete a round.
     // A new invitation must pass all checks before the current round is cleared.
-    public void Receive(byte[] packet, int id, GDictionary seats, bool district, Vector2 center, double extent)
+    public void Receive(byte[] packet, int id, GDictionary seats, bool district, Vector2 center, double extent, bool flooded)
     {
         Invitation = Countdown = RingScores = false;
         if (packet.Length != Bytes || !seats.ContainsKey(id)) return;
@@ -139,7 +139,7 @@ public partial class ChallengeSession
             var start = Point(data[25..]);
             var goal = Point(data[33..]);
             if (!Inside(start, center, extent) || !Inside(goal, center, extent)) return;
-            if (mode == Mode.Heron && (start != HeronRun.Start || goal != HeronRun.Finish ||
+            if (mode == Mode.Heron && (!flooded || start != HeronRun.Start || goal != HeronRun.Finish ||
                 !HeronRun.Available(center, extent))) return;
             if (mode is Mode.Drag or Mode.Climb or Mode.Rescue or Mode.Course && start.DistanceTo(goal) < 30.47) return;
             if (Owner != host || Serial != token)

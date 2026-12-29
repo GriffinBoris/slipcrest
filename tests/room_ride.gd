@@ -31,6 +31,7 @@ func player(n: int):
 	root.add_child(g)
 	g.selection[0] = n % 6
 	g.room_endpoint = endpoint
+	if n == 0 and not public_test: g.site = 14
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2, "ok")
 	clients.append(g)
@@ -88,8 +89,8 @@ func run():
 	var a = player(0)
 	var previous = a.sand
 	var wash := not public_test and OS.get_environment("SLIPCREST_TEST_WASH") == "1"
-	if wash:
-		a.site = 14
+	if not public_test:
+		expect(a.lobby.dry_launch != wash, "tell host about local drop fallback before connecting")
 	if not public_test:
 		a.press(-2, "up") # public
 	a.press(-2, "ok")
@@ -116,6 +117,10 @@ func run():
 		return
 	if wash:
 		expect(a.site == 14 and b.site == 14 and absf(b.riders[0].p.x-12868.)<25., "both riders launch at Heron Wash")
+		expect(a.sand.field.Flooded and b.sand.field.Flooded, "development relay admits wet physics")
+	elif not public_test:
+		expect(a.site == 0 and b.site == 0, "local-only drop hosts in Launch Valley")
+		expect(not a.sand.field.Flooded and not b.sand.field.Flooded, "room agrees on dry district")
 	for i in 16:
 		a.advance(1./120.,[[1.,0.,0.,0.,0.,false]])
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
@@ -218,6 +223,8 @@ func run():
 	b.session.target = 1
 	a.garage()
 	expect(a.sand == previous, "restore offline world")
+	if not public_test:
+		expect(a.site == 14 and a.sand.field.Flooded, "local wash drop survives room exit")
 	leave_ride(a)
 	expect(await until(func(): return b.session.peers.size() == 8), "creator can quit while rider menu is open")
 	b.session.rally.step(b,1./120.)

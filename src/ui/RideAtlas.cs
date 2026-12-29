@@ -286,7 +286,7 @@ public partial class RideAtlas : RefCounted
         }
         for (int i = 0; i < RideGame.PARK_START + Parks.PLACES.Count; i++)
         {
-            if (i == RideGame.MARKED)
+            if (i == RideGame.MARKED || (i == Parks.WashDrop && !g.sand.field.Flooded))
             {
                 continue;
             }
