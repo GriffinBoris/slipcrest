@@ -68,7 +68,8 @@ void fragment(){
 		vec3 w=pow(abs(normalize(facing)),vec3(6.));
 		w=max(w/(w.x+w.y+w.z)-.06,0.);
 		w/=w.x+w.y+w.z;
-		vec3 q=local*(k==LAVA?.36:.43);
+		// Beds draw out the cracks of sandstone.
+		vec3 q=local*(k==LAVA?vec3(.36):k==SANDSTONE?vec3(.19,.62,.19):vec3(.43));
 		vec3 qx=dFdx(q),qy=dFdy(q),cx=vec3(0.),cy=vec3(0.),cz=vec3(0.),fx=vec3(.5),fy=vec3(.5),fz=vec3(.5);
 		if(w.x>0.){cx=textureGrad(scans,vec3(q.zy,layer),qx.zy,qy.zy).rgb;fx=textureGrad(form,vec3(q.zy,layer),qx.zy,qy.zy).rgb;}
 		if(w.y>0.){cy=textureGrad(scans,vec3(q.xz,layer),qx.xz,qy.xz).rgb;fy=textureGrad(form,vec3(q.xz,layer),qx.xz,qy.xz).rgb;}

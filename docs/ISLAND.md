@@ -10,7 +10,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Seven kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
+| Long Beach | 2360, -1300 … 1700 | Seven kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
 | The Blow | 900 … 2100, -1700 … 1300 | Open dunes that swallow the woods at their western edge. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
 | Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
@@ -20,7 +20,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
-| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. |
+| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans one at 760, 1762. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip and a hangar to drive through. |
 
 ## Survey files

@@ -63,12 +63,13 @@ void fragment(){
 	if(solid_rock){
 		// Rock has no unwrapping. Blend three projections of the same scan.
 		float layer=k==LAVA?6.:k==SANDSTONE?8.:7.;
-		float scale=k==LAVA?.36:k==SANDSTONE?.42:.45;
+		float scale=k==LAVA?.36:.45;
 		// One that hardly counts is not read.
 		vec3 w=pow(abs(normalize(facing)),vec3(6.));
 		w=max(w/(w.x+w.y+w.z)-.06,0.);
 		w/=w.x+w.y+w.z;
-		vec3 q=local*scale;
+		// Beds draw out the cracks of sandstone.
+		vec3 q=local*(k==SANDSTONE?vec3(.17,.60,.17):vec3(scale));
 		vec3 qx=dFdx(q),qy=dFdy(q),cx=vec3(0.),cy=vec3(0.),cz=vec3(0.),fx=vec3(.5),fy=vec3(.5),fz=vec3(.5);
 		if(w.x>0.){cx=textureGrad(scans,vec3(q.zy,layer),qx.zy,qy.zy).rgb;fx=textureGrad(form,vec3(q.zy,layer),qx.zy,qy.zy).rgb;}
 		if(w.y>0.){cy=textureGrad(scans,vec3(q.xz,layer),qx.xz,qy.xz).rgb;fy=textureGrad(form,vec3(q.xz,layer),qx.xz,qy.xz).rgb;}
@@ -90,7 +91,10 @@ void fragment(){
 			finish=mix(vec3(light),vec3(.33),.72)*2.35*mix(vec3(1.),vec3(1.02,.94,.90),wear*broad);
 			rough=.62+.3*fine;
 		}
-		else finish*=mix(vec3(1.),vec3(.62,.60,.57),wear*smoothstep(.45,.8,broad));
+		else{
+			if(k==SANDSTONE)finish*=.62+.80*texture(grain,vec2(local.y*.41+.05*broad,.37)).r;
+			finish*=mix(vec3(1.),vec3(.62,.60,.57),wear*smoothstep(.45,.8,broad));
+		}
 		finish*=tint*(.82+.36*broad);
 		if(k!=SALT){
 			// Rock stays dark and slimy as high as a tide reaches, see strewn.gdshader.

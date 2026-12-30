@@ -247,13 +247,13 @@ def beach(kit):
         collar(kit, f"beachrock{k}", p, 0.09, 0.8, 40 + k)
 
 
-def limb(kit, path, radius, seed, sides=11, twist=2.0):
+def limb(kit, path, radius, seed, sides=11, twist=2.0, bend=0.05, flat=1.0):
     """Wood that the sea has stripped: ribbed along the grain, and never round."""
     path, radius = np.asarray(path, "f8"), np.asarray(radius, "f8")
     way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     s = np.linspace(0, way[-1], max(6, int(way[-1] / 0.16)))
     line = np.stack([np.interp(s, way, path[:, k]) for k in range(3)], 1)
-    line = line + 0.05 * np.stack([noise(np.stack([s, 0 * s + k], -1), 1.0, seed + k, 2) for k in range(3)], 1) * smooth(0, 0.4, s)[:, None]
+    line = line + bend * np.stack([noise(np.stack([s, 0 * s + k], -1), 1.0, seed + k, 2) for k in range(3)], 1) * smooth(0, 0.4, s)[:, None]
     r = np.interp(s, way, radius)
     t = unit(np.gradient(line, axis=0))
     side = unit(np.cross(t, Y + 0.01 * X))
@@ -261,7 +261,7 @@ def limb(kit, path, radius, seed, sides=11, twist=2.0):
     a = np.linspace(0, 2 * np.pi, sides + 1)
     A = a[None] + (s / max(way[-1], 0.1) * twist)[:, None]
     lump = 1 + 0.20 * noise(np.stack([np.cos(a)[None] * 1.2 + 0 * A, np.sin(a)[None] * 1.2 + 0 * A, s[:, None] * 0.35 + 0 * A], -1), 0.7, seed + 9, 3)
-    p = line[:, None] + (side[:, None] * np.cos(A)[..., None] + up[:, None] * np.sin(A)[..., None]) * (r[:, None] * lump)[..., None]
+    p = line[:, None] + (side[:, None] * flat * np.cos(A)[..., None] + up[:, None] * np.sin(A)[..., None]) * (r[:, None] * lump)[..., None]
     f = grid(len(s), sides + 1)
     c = p.reshape(-1, 3)
     if ((c.reshape(p.shape) - line[:, None]) * lean(c, f).reshape(p.shape)).sum() < 0:

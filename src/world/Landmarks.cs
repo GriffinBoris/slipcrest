@@ -20,7 +20,9 @@ public partial class Landmarks : Node3D
         new("lava", new(-878.6f, -138.1f), .868f, 16),
         new("kite", new(60, 670), .35f, 55),
         new("saltworks", new(-1400, 2070), .12f, 75),
-        new("stacks", new(-2296, 1583), 0, 5)
+        new("stacks", new(-2296, 1583), 0, 5),
+        new("arch", new(760, 1762), -1.31f),
+        new("whale", new(2206, 1120), 1.37f)
     ];
 
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
