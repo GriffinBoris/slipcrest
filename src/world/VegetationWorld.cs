@@ -176,7 +176,7 @@ public partial class VegetationWorld : RefCounted
                 if (!Open(field, p)) continue;
                 double bed = field.Base(p.X, p.Y);
                 double slope = Max(Abs(field.Base(p.X + 2, p.Y) - bed), Abs(field.Base(p.X, p.Y + 2) - bed)) / 2;
-                if (slope > .42) continue;
+                if (slope > .42 || water.X > .15f && Channel(field, p, bed)) continue;
                 bool river = water.X > .3f && kindred < .25f + .45f * water.X;
                 int kind = kindred > (river ? 1 : .90f - .12f * water.X) ? Snag : river ? Tamarisk : Creosote;
                 float scale = kind == Snag ? .7f + .8f * size : (j == 0 ? .85f : .5f) + .55f * size;
@@ -191,6 +191,18 @@ public partial class VegetationWorld : RefCounted
                 }
             }
         }
+    }
+
+    // Floods scour the lowest part of a stream bed, and riders follow it.
+    private static bool Channel(TerrainField field, Vector2 p, double bed)
+    {
+        double banks = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            var side = p + Vector2.FromAngle(i * Mathf.Pi / 2) * 22;
+            banks += .25 * field.Base(side.X, side.Y);
+        }
+        return bed < banks - .12;
     }
 
     private void Stand(TerrainField field, int kind, Vector2 p, Color look) =>
