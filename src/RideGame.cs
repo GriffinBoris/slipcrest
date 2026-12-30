@@ -6,6 +6,7 @@ using Slipcrest.Camera;
 using Slipcrest.Gameplay;
 using Slipcrest.Input;
 using Slipcrest.Rendering.Terrain;
+using Slipcrest.Rendering.Effects;
 
 namespace Slipcrest.Runtime;
 
@@ -131,17 +132,25 @@ public partial class RideGame : Node
     public GameUpdates updates = new GameUpdates();
     public GArray views = new GArray();
     public GArray panels = new GArray();
-    public GArray riders = new GArray();
-    public GArray fields = new GArray();
+    // Typed and script-facing views share the same Godot array. The typed
+    // indexer avoids a finalizable Variant copy on each object read.
+    internal readonly Godot.Collections.Array<Machine> Riders = new();
+    public GArray riders => (GArray)Riders;
+    internal readonly Godot.Collections.Array<GroundMesh> Fields = new();
+    public GArray fields => (GArray)Fields;
     public LivingDesert life;
     public DesertMap landscape = new DesertMap();
-    public GArray cameras = new GArray();
+    internal readonly Godot.Collections.Array<ChaseCamera> Cameras = new();
+    public GArray cameras => (GArray)Cameras;
     public RearView rear_view = new RearView();
     internal readonly (Vector2 Pan, bool Rear)[] Look = new (Vector2, bool)[2];
-    public GArray plumes = new GArray();
-    public GArray motors = new GArray();
+    internal readonly Godot.Collections.Array<WheelSpray> Plumes = new();
+    public GArray plumes => (GArray)Plumes;
+    internal readonly Godot.Collections.Array<EngineSound> Motors = new();
+    public GArray motors => (GArray)Motors;
     public int sound_start_frame = 0;
-    public GArray rigs = new GArray();
+    internal readonly Godot.Collections.Array<VehicleRig> Rigs = new();
+    public GArray rigs => (GArray)Rigs;
     public int active = 1;
     public GArray markers = new GArray();
     public bool high = true;
@@ -196,6 +205,11 @@ public partial class RideGame : Node
             bike.step(DT, .9, 0.0, .12, 0.0, 0.0, false);
             patch.settle(DT);
         }
+        // The first recovery excavates both wheel ruts and their spoil bank.
+        // Run the same code on the disposable patch while the cover is up.
+        var quad = new Machine(patch, Machine.UTILITY);
+        quad.spawn(Vector2.Zero);
+        quad.bury_for_rescue();
         simulation_warm = true;
     }
 

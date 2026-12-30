@@ -7,16 +7,26 @@ var lab = preload("res://tests/IslandFixture.cs").new()
 # replace polling the keyboard with a repeatable throttle and steering.
 var throttle := 0.
 var driving := false
+var choosing := false
 var wake := 0
 var water
 var rear := false
 
 
 func advance():
-	if not driving or game.loading or game.mode != spec.RideGameModeRide:
+	if not driving or game.loading:
+		return
+	# The desktop can take focus while a queued window is running. Include
+	# the real pause/resume cost, but never measure an idle menu as a drive.
+	if not choosing and game.mode == spec.RideGameModePause:
+		print("FOCUS resumed at ", game.sand.clock)
+		game.resume()
+	if game.loading or game.mode != spec.RideGameModeRide:
 		return
 	var start := Time.get_ticks_usec()
+	var before: int = managed.ThreadBytes
 	game.advance(1./120., [[throttle, 0., 0., 0., 0., false, Vector2.ZERO, rear]])
+	physics_bytes += managed.ThreadBytes - before
 	ticks += 1
 	physics_us += Time.get_ticks_usec() - start
 	if water:
@@ -55,6 +65,7 @@ func crossing(label: String, at: Vector2, yaw: float, speed: float):
 	throttle = 0.
 	print("DRIVE ", label, " from ", at, " to ", m.p, " wakes ", wake)
 	check(wake > 0, label + " must enter water")
+	check(game.mode == spec.RideGameModeRide, label + " interrupted during the drive")
 	water = null
 
 
@@ -64,7 +75,7 @@ func run():
 	physics_frame.connect(advance)
 	game.selection[0] = spec.MachineRail
 	game.prefs.values[9] = 1
-	if "--native" in OS.get_cmdline_user_args():
+	if "--native" in OS.get_cmdline_user_args() or "--downshift" in OS.get_cmdline_user_args():
 		game.prefs.scale = 1.
 	game.launch()
 	var start := Time.get_ticks_usec()
@@ -76,9 +87,17 @@ func run():
 	throttle = 1.
 	await step("First throttle", "", "", 600, Callable(), 1.5)
 	throttle = 0.
+	if "--downshift" in OS.get_cmdline_user_args():
+		await step("Adaptive scale", "", "", 10, func():
+			game.prefs.scale = .92
+			game.prefs.apply_scale(game))
 	await crossing("River", Vector2(-640,-680), -PI/2., 16.)
+	if "--downshift" in OS.get_cmdline_user_args():
+		await step("Adaptive recovery", "", "", 10, func():
+			game.prefs.scale = .97
+			game.prefs.apply_scale(game))
 	await crossing("Lake", Vector2(1275,-548), -PI/2., 16.)
-	await crossing("Flats", Vector2(-120,-1300), PI, 19.)
+	await crossing("Flats", Vector2(-60,-1080), PI, 19.)
 	await crossing("Surf", lab.Strand(200.,45.), PI/2., 23.)
 	await place(DUNE)
 	for i in 3:
@@ -88,16 +107,24 @@ func run():
 			rear = true
 			await step("Look back")
 			rear = false
-	await step("Storm front", "", "", 60, func():
-		var storm: Vector2 = game.sand.storm_progress(0.)
-		game.sand.sky_offset = (1.-storm.x)*480.-storm.y/23.+40.-game.sand.clock)
+	# Bring the first front to the middle of its path (see living_sands.gd).
+	var storm: Vector2 = game.sand.storm_progress(game.sand.clock)
+	await step("Storm front", "", "", 60, func(): game.sand.sky_offset += (1. - storm.x)*480. - storm.y/23. + 65.)
 	check(game.desert.get_node("DustStorm").visible, "dust front shown")
 	game.sand.sky_offset = 0.
 	for index in [2,3,0]:
 		await step("Sky/%d" % index, "", "", 45, func(): game.weather = index)
+	# A fast GPU can have reached native resolution again by now.
+	if "--downshift" in OS.get_cmdline_user_args():
+		await step("Adaptive swaps", "", "", 10, func():
+			game.prefs.fast = 0
+			game.prefs.scale = .97
+			game.prefs.apply_scale(game))
 	for i in spec.RideGameRides.size():
+		choosing = true
 		await step("Pause", "pause")
 		await step("Choose swap", "right", "Swap vehicle")
+		choosing = false
 		await step("Swap/" + game.value("Swap vehicle"), "ok", "", 25)
 		if game.selection[0] == spec.MachineMx:
 			await step("Crash", "", "", 40, func(): game.riders[0].basis = Basis(Vector3.RIGHT, PI))

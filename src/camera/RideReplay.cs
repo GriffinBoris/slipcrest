@@ -3,6 +3,7 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
 using Slipcrest.Camera;
+using Slipcrest.Audio;
 using Slipcrest.Rendering.Effects;
 
 namespace Slipcrest.Runtime;
@@ -10,6 +11,13 @@ namespace Slipcrest.Runtime;
 public partial class RideReplay : RefCounted
 {
     public ReplayHistory history = new ReplayHistory();
+
+    // A swap starts a fresh recording on the same local channel. Its new
+    // engine owns the write cursor and reads only the samples it has written.
+    private readonly short[][] _recordings = new short[2][];
+    internal short[] Recording(int side) =>
+        _recordings[Math.Max(0, side)] ??= new short[2 * 12 * AudioBank.Rate];
+
     public bool live
     {
         get => history.Open;

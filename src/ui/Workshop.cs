@@ -149,7 +149,7 @@ public partial class Workshop : RefCounted
         }
         if (idx >= 8 && g.riders.Count != 0)
         {
-            var wheels = g.riders[0].As<Machine>().wheels;
+            var wheels = g.Riders[0].wheels;
             Tire tire = wheels[idx == 8 ? 0 : wheels.Count - 1].As<Tire>();
             return string.Format(CultureInfo.InvariantCulture, "{0:F1} PSI", tire.psi);
         }
@@ -261,7 +261,7 @@ public partial class Workshop : RefCounted
         visit_delay -= dt;
         for (int i = 0; i < g.active; i++)
         {
-            Machine m = g.riders[i].As<Machine>();
+            Machine m = g.Riders[i];
             var row = Journals[i];
             row.Distance += dt * m.v.Length();
             row.Air = Math.Max(row.Air, m.best_air);
@@ -299,7 +299,7 @@ public partial class Workshop : RefCounted
     public void draw(Node2D ui, Vector2 s)
     {
         RideGame g = ui.Get("game").As<RideGame>();
-        Machine m = g.riders[0].As<Machine>();
+        Machine m = g.Riders[0];
         Vector2 at = new Vector2((float)(s.X - 742.0), (float)(s.Y - 457.0));
         Vector2 pos = at + new Vector2(34.0f, 45.0f);
         ui.Call("box", at.X, at.Y, 670.0, 405.0, new Color("0a141eee"));
@@ -463,14 +463,14 @@ public partial class Workshop : RefCounted
 
     public void preview(RideGame g, double dt)
     {
-        if (g.rigs.Count == 0 || !g.rigs[0].As<VehicleRig>().showroom)
+        if (g.rigs.Count == 0 || !g.Rigs[0].showroom)
         {
             return;
         }
-        VehicleRig rig = g.rigs[0].As<VehicleRig>();
+        VehicleRig rig = g.Rigs[0];
         string title = g.rows()[g.cursor].AsString();
         bool active = title is "Suspension" or "Compression" or "Rebound";
-        Machine m = g.riders[0].As<Machine>();
+        Machine m = g.Riders[0];
         if (active && (test_id != (long)m.GetInstanceId() || title != preview_label))
         {
             suspension(m);

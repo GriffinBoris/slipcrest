@@ -23,20 +23,19 @@ public partial class RideGame
         }
         desert.shimmer = shake;
         desert.conditions(weather, dt, riders);
-        foreach (Variant item in rigs)
+        foreach (var rig in Rigs)
         {
-            var rig = item.As<VehicleRig>();
             rig.headlights(desert.lamps_at(rig.vehicle.p));
         }
         WarnOfStorm();
-        @event.sync(riders[0].As<Machine>().p);
+        @event.sync(Riders[0].p);
         if (training)
         {
             rescue.Sync(sand.clock);
         }
         if (tow.attached)
         {
-            tow.sync(atlas.stranded != null ? new GArray { riders[0].As<Machine>(), atlas.stranded } : (session.playing ? session.pair(this) : riders));
+            tow.sync(atlas.stranded != null ? new GArray { Riders[0], atlas.stranded } : (session.playing ? session.pair(this) : riders));
         }
         if (atlas.harness != null)
         {
@@ -51,11 +50,11 @@ public partial class RideGame
         }
         for (int i = 0; i < active; i++)
         {
-            Machine m = riders[i].As<Machine>();
-            var rig = rigs[i].As<VehicleRig>();
+            Machine m = Riders[i];
+            var rig = Rigs[i];
             var fall = falls[i].As<Tumble>();
-            var plume = plumes[i].As<WheelSpray>();
-            var motor = motors[i].As<EngineSound>();
+            var plume = Plumes[i];
+            var motor = Motors[i];
             rig.sync(dt);
             rig.wear(m.physics);
             if (fall != null)
@@ -72,14 +71,14 @@ public partial class RideGame
             if (watching)
             {
                 Machine remote = ((RoomRide)session).focus(this);
-                fields[i].As<GroundMesh>().sync(remote.p);
-                cameras[i].As<ChaseCamera>().Follow(remote.physics, remote.sand.soil, dt, Vector2.Zero, false, null, null);
+                Fields[i].sync(remote.p);
+                Cameras[i].Follow(remote.physics, remote.sand.soil, dt, Vector2.Zero, false, null, null);
                 continue;
             }
-            fields[i].As<GroundMesh>().sync(fall != null ? fall.Center() : m.p);
-            Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : riders[1 - i].As<Machine>()) : null);
+            Fields[i].sync(fall != null ? fall.Center() : m.p);
+            Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : Riders[1 - i]) : null);
             var look = Look[i];
-            cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
+            Cameras[i].Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
         }
         _ocean?.Sync(this, sand.clock);
         rear_view.sync(this, dt, watching);
@@ -90,9 +89,10 @@ public partial class RideGame
         // Update only after both front ends and wheel carriers have moved.
         for (int i = 0; i < active; i++)
         {
-            GroundMesh field = fields[i].As<GroundMesh>();
+            GroundMesh field = Fields[i];
             field.contact(rigs);
         }
+        trails?.Invalidate(sand.soil);
         sand.dirty.Clear();
         if (guest)
         {
@@ -124,6 +124,7 @@ public partial class RideGame
             LoadFrame(dt);
             return;
         }
+        if (trails is { Pending: true } && trails.PrepareBatch(sand.soil)) save_tracks();
         if (mode == RideGame.Mode.GARAGE)
         {
             updates.poll(dt, mode == RideGame.Mode.GARAGE);
@@ -140,7 +141,7 @@ public partial class RideGame
         }
         if (mode == RideGame.Mode.WALK && cameras.Count != 0)
         {
-            bay.walk(cameras[0].As<ChaseCamera>(), menu_pad, Math.Min(dt, .06), riders[0].As<Machine>());
+            bay.walk(Cameras[0], menu_pad, Math.Min(dt, .06), Riders[0]);
         }
         else if (mode == RideGame.Mode.REPLAY)
         {
@@ -156,7 +157,7 @@ public partial class RideGame
             menu_time += dt;
             orbit_menu();
         }
-        else if (new GArray { RideGame.Mode.GARAGE, RideGame.Mode.SHOP, RideGame.Mode.JOIN }.Contains(mode) || (mode == RideGame.Mode.HELP && from_mode == RideGame.Mode.GARAGE))
+        else if (mode is Mode.GARAGE or Mode.SHOP or Mode.JOIN || (mode == RideGame.Mode.HELP && from_mode == RideGame.Mode.GARAGE))
         {
             prefs.present(this);
             menu_time += dt;

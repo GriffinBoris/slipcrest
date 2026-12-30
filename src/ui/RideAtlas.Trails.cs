@@ -80,7 +80,7 @@ public partial class RideAtlas
             g.session is RoomRide room && (room.rally.playing || room.watching != 0);
         for (int i = 0; i < g.active; i++)
         {
-            var m = g.riders[i].As<Machine>();
+            var m = g.Riders[i];
             if (blocked || m.disabled > 0)
             {
                 CancelTrail(i);

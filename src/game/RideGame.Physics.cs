@@ -29,7 +29,7 @@ public partial class RideGame
         {
             if (session.playing)
             {
-                StepRide(dt, session.parked_input(riders[0].As<Machine>()));
+                StepRide(dt, session.parked_input(Riders[0]));
             }
             return;
         }
@@ -43,7 +43,7 @@ public partial class RideGame
 
     private GArray PollRider(int slot)
     {
-        var rider = riders[slot].As<Machine>();
+        var rider = Riders[slot];
         return prefs.control(controls.poll(slot, rider.manual, @event.kind == RideEvents.BUILD), rider);
     }
 
@@ -81,15 +81,15 @@ public partial class RideGame
             session.prediction.landscape = free ? landscape.obstacles : null;
             session.prediction.step(pair, first, air_assist, session.last_pose > 0);
             if (free) atlas.StepTrails(this, dt);
-            _rumble(0, riders[0].As<Machine>(), session.last_impact, dt);
-            session.last_impact = riders[0].As<Machine>().impact;
+            _rumble(0, Riders[0], session.last_impact, dt);
+            session.last_impact = Riders[0].impact;
             _falls(pair, dt);
             _ocean?.Capture(this);
             return;
         }
         if (tow.attached)
         {
-            tow.step(atlas.stranded != null ? new GArray { riders[0].As<Machine>(), atlas.stranded } : (group ? session.pair(this) : pair), dt);
+            tow.step(atlas.stranded != null ? new GArray { Riders[0], atlas.stranded } : (group ? session.pair(this) : pair), dt);
             if (!tow.attached && !string.IsNullOrEmpty(tow.reason))
             {
                 if (session.playing && !group)
@@ -105,7 +105,7 @@ public partial class RideGame
         for (int i = 0; i < pair.Count; i++)
         {
             GArray a = i >= active ? session.partner_input() : i == 0 ? first : second;
-            Machine m = pair[i].As<Machine>();
+            Machine m = ReferenceEquals(pair, riders) ? Riders[i] : pair[i].As<Machine>();
             if (i < active) ReadLook(i, a);
             m.clutch_pressed = a.Count >= 9 && a[8].AsBool() && m.manual;
             double previous_impact = m.impact;
@@ -149,7 +149,7 @@ public partial class RideGame
         {
             save_stats();
         }
-        if (training && rescue.Tick(dt, riders[0].As<Machine>().physics, riders[1].As<Machine>().physics, tow.attached, tow.tension))
+        if (training && rescue.Tick(dt, Riders[0].physics, Riders[1].physics, tow.attached, tow.tension))
         {
             @event.credits += 100 * (rescue_length + 1);
             rescue_count += 1;
@@ -196,7 +196,7 @@ public partial class RideGame
     {
         for (int i = 0; i < pair.Count; i++)
         {
-            Machine m = pair[i].As<Machine>();
+            Machine m = ReferenceEquals(pair, riders) ? Riders[i] : pair[i].As<Machine>();
             if (m.disabled <= 0.0)
             {
                 clear_fall(i);
@@ -205,9 +205,9 @@ public partial class RideGame
             {
                 if (falls[i].As<Tumble>() == null)
                 {
-                    rigs[i].As<VehicleRig>().sync();
+                    Rigs[i].sync();
                     falls[i] = _tumbles[i] ??= new Tumble();
-                    _tumbles[i].Launch(rigs[i].As<VehicleRig>().stance, m.physics, m.sand.soil);
+                    _tumbles[i].Launch(Rigs[i].stance, m.physics, m.sand.soil);
                 }
                 var fall = falls[i].As<Tumble>();
                 bool mark = sand.soil.Stream == null || (sand.soil.Stream.RoomForRider &&
@@ -215,7 +215,7 @@ public partial class RideGame
                 fall.Advance(dt, mark);
                 if (i < plumes.Count && fall.DustVelocity.LengthSquared() > 1.0)
                 {
-                    plumes[i].As<WheelSpray>().RiderContact(fall.DustAt, fall.DustVelocity, dt);
+                    Plumes[i].RiderContact(fall.DustAt, fall.DustVelocity, dt);
                 }
             }
         }
@@ -225,12 +225,12 @@ public partial class RideGame
     {
         if (falls[i].As<Tumble>() != null)
         {
-            rigs[i].As<VehicleRig>().stance.Reattach();
-            rigs[i].As<VehicleRig>().sync();
+            Rigs[i].stance.Reattach();
+            Rigs[i].sync();
             falls[i] = default(Variant);
             if (!(cameras.Count == 0))
             {
-                cameras[i].As<ChaseCamera>().initialized = false;
+                Cameras[i].initialized = false;
             }
         }
     }

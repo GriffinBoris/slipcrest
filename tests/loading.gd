@@ -23,6 +23,8 @@ func _initialize():
 	expect(not steps.Advance() and steps.Step == "finish" and steps.Progress == .875, "weights")
 	expect(steps.Advance() and steps.Progress == 1., "last action completes the queue")
 	expect(steps.Advance() and steps.Trace == "ab", "completion is idempotent")
+	expect(steps.ScriptLifetime(), "managed scripts outlive transient instances")
+	expect(steps.PreparedPages(), "prepare soil buffers once without touching the world")
 	var work = steps.PreviewWork()
 	expect(work[0] > 0 and work[0] <= 120 and work[2] <= 120, "initial and distant previews bound growth per draw")
 	expect(work[1] == 200, "both neighbouring squares finish while the cursor rests")

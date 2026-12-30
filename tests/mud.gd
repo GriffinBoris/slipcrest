@@ -116,14 +116,10 @@ func rut(kind: int):
 	expect(bed.height(at.x,at.z)<bed.Level-.01,NAMES[kind]+" rut fills with water")
 
 func run():
-	# Godot drops the script of a class with its last instance. When a collection
-	# does that while the next machine is being built, the engine aborts.
-	var spare := launch(0,MUD,0.)
 	for kind in 6:
 		slides(kind)
 		bog(kind)
 		rut(kind)
 		await process_frame
-	spare.clear()
 	print("Mud: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)

@@ -24,17 +24,28 @@ internal sealed class SoilGrid
     private SandSimulation _world = null!;
     // Keep at most 24 used planes between rides. Every new cache entry
     // consumes one spare, even when existing edits require an image read.
-    private readonly Stack<Planes> _free = new(24);
+    private const int Spares = 24;
+    private readonly Stack<Planes> _free = new(Spares);
 
     private readonly record struct Planes(byte[] Height, byte[] Pressure, byte[] Floor);
+
+    private static Planes Blank() =>
+        new(new byte[Side * Side * 4], new byte[Side * Side], new byte[Side * Side * 4]);
+
+    // Fill the existing spare slots behind the entry/travel cover. Do not
+    // sample the world, change the eviction order or grow the cache.
+    internal void Prepare()
+    {
+        int count = Math.Min(Spares, HotTiles - _pages.Count);
+        while (_free.Count < count) _free.Push(Blank());
+    }
 
     private Planes Load(SandSimulation.Patch patch, bool fresh)
     {
         bool reuse = _free.TryPop(out var planes);
         if (!fresh)
             return new(patch.Height.GetData(), patch.Pressure.GetData(), patch.Below.GetData());
-        if (!reuse)
-            return new(new byte[Side * Side * 4], new byte[Side * Side], new byte[Side * Side * 4]);
+        if (!reuse) return Blank();
         Array.Clear(planes.Height);
         Array.Clear(planes.Pressure);
         Array.Clear(planes.Floor);
@@ -43,7 +54,7 @@ internal sealed class SoilGrid
 
     private void Recycle(Page page)
     {
-        if (_free.Count < 24) _free.Push(page.Data);
+        if (_free.Count < Spares) _free.Push(page.Data);
     }
 
 #if DEBUG

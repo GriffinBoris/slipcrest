@@ -17,12 +17,30 @@ func _initialize():
 	run.call_deferred()
 
 
+# Keep the rider parked so this counts fixed work, independent of the
+# number of new terrain pages crossed or the speed of the machine.
+func steady_ticks(g):
+	const HOLD := [[0., 0., 0., 0., 0., false]]
+	var metrics := preload("res://tests/ManagedMetrics.cs").new()
+	g.selection[0] = spec.MachineRail
+	g.launch()
+	for i in 150:
+		g.advance(1./120., HOLD)
+	var start: int = metrics.ThreadBytes
+	for i in 150:
+		g.advance(1./120., HOLD)
+	var per_tick: int = (metrics.ThreadBytes - start) / 150
+	expect(per_tick < 900, "parked ride allocated %d bytes per tick" % per_tick)
+	g.garage()
+
+
 func run():
 	var g = Game.instantiate()
 	g.demo = true
 	root.add_child(g)
 	g.site = 0
 	g.activity = spec.RideEventsFree
+	steady_ticks(g)
 	for layout in [0, 1, 2]:
 		g.layout = layout
 		g.launch()

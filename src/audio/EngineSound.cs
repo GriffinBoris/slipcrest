@@ -57,7 +57,7 @@ public partial class EngineSound : Node
     {
         buses();
         _game = GetParent() as RideGame;
-        if (_game != null && !_game.session.playing) _history = new short[2 * 12 * AudioBank.Rate];
+        if (_game != null && !_game.session.playing) _history = _game.replay.Recording(side);
         _kind = kind;
         _side = side;
         _mix.Collector = exhaust;

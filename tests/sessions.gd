@@ -105,6 +105,7 @@ func run():
 	g.free()
 	damage_check(store)
 	long_ride(store)
+	short_pause(store)
 	legacy_tracks(store)
 	remove_test_files(store)
 	print("Sessions: %d checks, %d failures" % [checks, failures])
@@ -200,6 +201,30 @@ func remove_test_files(store):
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
 
 
+func short_pause(store):
+	var world := Sand.new()
+	for i in 24:
+		world.add(Vector2i(i * spec.SandTile, 0), -.1, 0., false)
+	# Dense tracks can exceed 16 KiB compressed even on a short ride.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	for i in 8:
+		var tile: Image = world.tiles[Vector2i(i, 0)]
+		for y in tile.get_height():
+			for x in tile.get_width():
+				tile.set_pixel(x, y, Color(rng.randf() * -.1, 0., 0.))
+	var steps := preload("res://tests/LoadingFixture.cs").new()
+	expect(steps.PartialSave(store, world), "one menu frame only prepares part of a long ride")
+	expect(store.save(world, []), "an immediate resume finishes the pending save")
+	world.sky_offset += .1
+	world.dirty.clear()
+	var metrics := preload("res://tests/ManagedMetrics.cs").new()
+	var allocated: int = metrics.AllocatedMiB
+	expect(store.save(world, []) and metrics.AllocatedMiB - allocated <= 1, "reuse dense trail blocks")
+	var restored := Sand.new()
+	expect(store.restore(restored) and restored.tiles.size() == 24, "a short pause preserves every tile")
+
+
 func long_ride(store):
 	var world := Sand.new()
 	world.resident_limit = 8
@@ -226,9 +251,20 @@ func long_ride(store):
 	world.slides.append(front)
 	world.grains.randf()
 	expect(store.save(world, []), "save both hot and cold sand")
+	# A second pause should only encode changed pages, even after the
+	# renderer has consumed the preceding batch of edits.
+	world.dirty.clear()
+	world.sky_offset += .1
+	var metrics := preload("res://tests/ManagedMetrics.cs").new()
+	var allocated: int = metrics.AllocatedMiB
+	expect(store.save(world, []) and metrics.AllocatedMiB - allocated <= 1, "reuse clean track blocks")
+	var last := Vector2i(39 * spec.SandTile + 72, 84)
+	world.add(last, -.04, .5, false)
+	expect(store.save(world, []), "save a new cut before the next draw")
 	var next := Sand.new()
 	next.resident_limit = 8
 	expect(store.restore(next), "restore compressed route")
+	expect(is_equal_approx(next.pixel(last.x,last.y),world.pixel(last.x,last.y)), "edited block replaces clean copy")
 	expect(next.slides.size() == 1 and next.slides[0].undercut and next.slides[0].age == .18,
 		"resume slide in progress")
 	expect(next.grains.randf() == world.grains.randf() and next.soil.WindState().back() == [Vector2i(39, 0), world.clock + 20., 56],

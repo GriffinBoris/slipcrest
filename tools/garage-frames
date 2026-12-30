@@ -15,7 +15,7 @@ tools/godot --path . --windowed --resolution 1440x810 --disable-vsync --audio-dr
     /^BEGIN / { loads = 0 }
     /^Loading resource:/ { loads++ }
     /^FRAME / { print $0, "loads", loads }
-    /^(LOAD |MEM |Render scale |(Garage|Ride) frames:|FAIL |DRIVE |ERROR:|SCRIPT ERROR:)/ { print }
+    /^(FOCUS |TRACE |ALLOC |LOAD |MEM |Render scale |(Garage|Ride) frames:|FAIL |DRIVE |ERROR:|SCRIPT ERROR:)/ { print }
     /ERROR:/ { failed = 1 }
     /^(Garage|Ride) frames: 0 failures/ { complete = 1 }
     END { exit failed || !complete }

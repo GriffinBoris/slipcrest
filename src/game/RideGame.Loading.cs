@@ -60,7 +60,11 @@ public partial class RideGame
             }
             _fade = Math.Max(0, _fade - (float)dt * 6);
             _cover!.Modulate = new Color(1, 1, 1, _fade);
-            if (_fade == 0) _cover.Visible = false;
+            if (_fade == 0)
+            {
+                _cover.Visible = false;
+                prefs.last_frame_us = (long)Time.GetTicksUsec();
+            }
             return;
         }
         if (!_drawn) return;
