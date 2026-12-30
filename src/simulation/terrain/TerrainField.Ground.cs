@@ -7,20 +7,9 @@ namespace Slipcrest.Simulation.Terrain;
 // The launch ramp and surveyed tracks must also match the vertex shader. Keep their geometry independent of the renderer and camera settings.
 public partial class TerrainField
 {
-    private const int Side = 2048;
     internal static readonly Vector2 Garage = new(-214, -238), Mine = new(338, 370), Jumps = new(-484, 390);
-    internal byte[]? HaulRoads;
 
-    internal double Track(double x, double z) => Max(1 - Trail(x, z) / 8, HaulRoads != null ? TrackMap(HaulRoads, x, z) : 0);
-
-    internal static double TrackMap(byte[] map, double x, double z)
-    {
-        double u = (x + 560) * 2, v = (z + 368) * 2;
-        if (u < 0 || v < 0 || u >= Side - 1 || v >= Side - 1) return 0;
-        int i = (int)v * Side + (int)u;
-        double f = u - (int)u;
-        return Mix(Mix(map[i], map[i + 1], f), Mix(map[i + Side], map[i + Side + 1], f), v - (int)v) / 255;
-    }
+    internal static double Track(double x, double z) => 1 - Trail(x, z) / 8;
 
     public static double Ground(double x, double z)
     {
@@ -46,33 +35,6 @@ public partial class TerrainField
         return Mix(h, Dunes(Jumps.X, Jumps.Y) + (lip + .67 * landing) * (2.9 + .34 * section), lane);
     }
 
-    private static double Radius(Vector2 v) => new Vector2(v.X, Max(0, Abs(v.Y) - 80)).Length();
-    internal static readonly Vector2 Center = new(149, -123);
-    public static double Prepared(Vector2 p) => 1 - Smooth(9.5, 15, Abs(Radius(p - Center) - 42));
-
-    public static double Basin(Vector2 p, double h)
-    {
-        var v = p - Center;
-        double radius = Radius(v);
-        if (radius >= 94) return h;
-        double lane = radius - 42, y = v.Y;
-        double camber = Smooth(-5, 13, lane) * (.32 + 3.14 * Smooth(59, 93, Abs(y)));
-        double track = 1 - Smooth(10.5, 18, Abs(lane));
-        double lip;
-        if (v.X > 0)
-        {
-            lip = 2.64 * Smooth(-24, -10, y) * (1 - Smooth(2, 21, y));
-            lip += 1.57 * Smooth(24, 34, y) * (1 - Smooth(37, 51, y));
-        }
-        else
-        {
-            double bump = .5 + .5 * Cos((y - 53) * (Tau / 10.5));
-            lip = .42 * bump * Smooth(-16, -4, y) * (1 - Smooth(49, 60, y));
-            lip += 1.82 * Smooth(-67, -50, y) * (1 - Smooth(-41, -24, y));
-        }
-        return Mix(15.4 + y * .013 + v.X * .008 + track * (lip + camber), h, Smooth(55, 94, radius));
-    }
-
     public double Base(double x, double z)
     {
         if (z < Coast.Start)
@@ -81,7 +43,6 @@ public partial class TerrainField
             return z <= Coast.Blend ? shore : Mix(shore, Dunes(x, z), Smooth(Coast.Blend, Coast.Start, z));
         }
         double h = Dunes(x, z) + ReliefChange(x, z);
-        if (HaulRoads != null && Abs(x - 149) < 94 && Abs(z + 123) < 174) return Basin(new((float)x, (float)z), h);
         if (Abs(x) < 12 && z is > 30 and < 65)
             return h + .55 * Smooth(30, 42, z) * (1 - Smooth(53, 65, z)) * (1 - Smooth(4, 12, Abs(x)));
         if (x is >= -536 and <= 426 && z is >= -326 and <= 810 && (x < -120 || x > 249))
@@ -93,17 +54,8 @@ public partial class TerrainField
     {
         var natural = Sheet(x, z);
         var strata = Sundial(x, z);
-        double pad = Ground(x, z), road = Max(pad, .95 * strata.X), press = 0, mx = 0;
+        double pad = Ground(x, z), road = Max(pad, .95 * strata.X), press = 0;
         double d = Min(8, 12 * (1 - strata.Y));
-        if (HaulRoads != null)
-        {
-            d = Min(d, 8 * (1 - TrackMap(HaulRoads, x, z)));
-            if (Abs(x - 149) < 58 && Abs(z + 123) < 138)
-            {
-                mx = Prepared(new((float)x, (float)z));
-                road = Max(road, .52 * mx);
-            }
-        }
         if (d < 5.4)
         {
             road = Max(road, .82 * (1 - Smooth(2.8, 5.4, d)));
@@ -111,8 +63,8 @@ public partial class TerrainField
         }
         double top = natural.X * (1 - .94 * road) - press;
         double salt = Playa(x, z);
-        if (pad > 0 || d < 5.4 || mx > 0 || salt > 0)
-            top += Lift(x, z, d, pad, mx, salt);
+        if (pad > 0 || d < 5.4 || salt > 0)
+            top += Lift(x, z, d, pad, salt);
         return new((float)top, (float)Mix(natural.Y, .08, road));
     }
 

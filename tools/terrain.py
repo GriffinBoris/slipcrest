@@ -7,8 +7,8 @@ steep faces slide. In the open east and south it builds dunes 40 to 70 m high
 with smaller ones riding on their backs. In the valley the sheet runs thin and
 separate crescents cross a bare floor.
 
-Launch Valley and the delivery roads around it are prepared ground with timed
-courses. launch_valley.npy keeps their heights, in the units of erg.bin.
+Launch Valley is prepared ground with timed courses. launch_valley.npy keeps its
+heights, in the units of erg.bin.
 """
 import sys
 from pathlib import Path

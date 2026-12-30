@@ -1,8 +1,7 @@
-#ifndef COPPER_SOIL_LAYERS
-#define COPPER_SOIL_LAYERS
+#ifndef SOIL_LAYERS
+#define SOIL_LAYERS
 const float GRAVEL = 0.;
-const float CLAY = 1.;
-const float CRUST = 2.;
-const float SCREE = 3.;
-const float CLIFF = 4.;
+const float CRUST = 1.;
+const float SCREE = 2.;
+const float CLIFF = 3.;
 #endif

@@ -14,7 +14,6 @@ public partial class TerrainField : RefCounted
     private static readonly byte[] Height = Read("erg", 4096 * 4096 * 2);
     private static readonly byte[] Relief = Read("relief", 1024 * 1024);
     private static readonly byte[] Wind = Read("windfield", Size * Size * 4);
-    private static readonly byte[] Banks = Read("drifts", 512 * 512 * 4);
 
     internal static byte[] Read(string name, int length)
     {
@@ -31,7 +30,6 @@ public partial class TerrainField : RefCounted
     public Image ReliefImage() => Image.CreateFromData(1024, 1024, false, Image.Format.R8, Relief);
     public Image LoamImage() => Image.CreateFromData(512, 512, false, Image.Format.Rgba8, Coast.Loam);
     public Image FlowImage() => Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, Wind);
-    public Image DriftImage() => Image.CreateFromData(512, 512, false, Image.Format.Rgba8, Banks);
 
     public static double Dunes(double x, double z)
     {
@@ -113,17 +111,7 @@ public partial class TerrainField : RefCounted
         double low = Ridge(191 * (a - dz) + 147 * (b + dx) + 177, 219 * (b + dx) - 151 * (a - dz) + 359);
         double deposit = Clamp(1 + .69 * flow.B - .47 * flow.A, .21, 1.36);
         double bank = Clamp(.64 + .59 * flow.A - .18 * flow.B, .14, 1.18);
-        double swell = 0;
-        if (HaulRoads != null)
-        {
-            double u = (a + 2.45 * dz + .32 * flow.B) * .5, v = (b - 2.45 * dx + .32 * flow.A) * .5;
-            var shelf = SampleMap(Banks, 512, 211 * u - 117 * v + 37, 117 * u + 211 * v + 291);
-            double pocket = Smooth(.075, .93, shelf.A + .23 * flow.B - .18 * flow.A);
-            deposit *= .16 + .89 * pocket;
-            bank *= .31 + .49 * pocket + .19 * Clamp(.5 + flow.R, 0, 1);
-            swell = (shelf.R * 255.0 - 128) * (.87 + .19 * flow.B - .16 * flow.A);
-        }
-        return loam + strength * .00125 * (high * deposit + low * bank + swell);
+        return loam + strength * .00125 * (high * deposit + low * bank);
     }
 
     public Vector2 Sheet(double x, double z)
@@ -137,7 +125,6 @@ public partial class TerrainField : RefCounted
         double curl = Cos(2743 * u + 2292 * v + 1.47 * swell + 2.2 * flow.A);
         double chop = Sin(6113 * v - 1032 * u + 1.87 * curl + fold);
         double height = (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness);
-        if (HaulRoads != null) height *= .45 + .47 * Smooth(-.42, .55, flow.B - .68 * flow.A);
         height *= 1 - .86 * Playa(x, z);
         return new Vector2((float)(height + ReliefAt(x, z, flow)), (float)softness);
     }

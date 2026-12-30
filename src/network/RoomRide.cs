@@ -66,7 +66,7 @@ public partial class RoomRide : FriendRide
         }
         else if (action is "host" or "public")
         {
-            int selected = rally.copper == null ? g.lobby.zone : g.site;
+            int selected = g.lobby.zone;
             if (RoomRide.UsesBeacon(selected)) _departure = selected;
             int zone = room.Launch(selected);
             if (!room.prepare_world(profile(g), zone, g.weather))
@@ -305,7 +305,7 @@ public partial class RoomRide : FriendRide
             if (data.Length == RoomCamp.SIZE + 2)
             {
                 byte[] beacon = data[2..];
-                if (ground != null && beacon[49] == RoomRepair.CODE && rally.copper == null)
+                if (ground != null && beacon[49] == RoomRepair.CODE)
                 {
                     ground.repair.receive(g, (int)id, beacon);
                 }
@@ -361,32 +361,14 @@ public partial class RoomRide : FriendRide
         long now = (long)Time.GetTicksMsec();
         bool replace = rider == null || !build.SequenceEqual(rider.build);
         Machine machine = default;
-        GArray spec = new GArray();
-        if (rally.copper != null)
-        {
-            GArray info = rally.copper.syncs.GetValueOrDefault(id, new GArray()).AsGodotArray();
-            if (info.Count != 0 && info[0].As<byte>() == data[12] && Math.Min(info[1].AsGodotArray()[0].AsInt32(), 5) == build[0])
-            {
-                spec = info[1].AsGodotArray();
-                if (rider != null && !spec.RecursiveEqual(rider.setup_key))
-                {
-                    replace = true;
-                }
-            }
-            else if (rider != null && !replace)
-            {
-                spec = rider.setup_key;
-            }
-        }
-        // Poses arrive more often than garage settings. Wait for the first
-        // matching beacon before building a rig, avoiding a visible stock vehicle
-        // and a second allocation. Still process valid tire strokes in order.
-        if (replace && ((rally.copper != null && spec.Count == 0) || (rider != null && now - rider.changed < (rally.copper != null ? 240 : 1000))))
+        // Rebuild a rig at most once a second, however fast a friend flips
+        // through the workshop. Still process valid tire strokes in order.
+        if (replace && rider != null && now - rider.changed < 1000)
         {
             if (data.Length > end)
             {
-                Machine probe = rider != null ? rider.model : null;
-                if (probe == null || probe.kind != build[0])
+                Machine probe = rider.model;
+                if (probe.kind != build[0])
                 {
                     probe = new Machine(ground, build[0], ToValues(build[1..6]));
                 }
@@ -401,11 +383,6 @@ public partial class RoomRide : FriendRide
         {
             machine = new Machine(ground, build[0], ToValues(build[1..6]));
             machine.manual = build[6] != 0;
-            if (spec.Count != 0)
-            {
-                machine.equip(new GArray { spec[7], 0, 0, 0, 0, 0, 0, spec[8] });
-                FieldGames.tune(machine, spec);
-            }
         }
         else
         {
@@ -433,8 +410,6 @@ public partial class RoomRide : FriendRide
                 g.notify_user(string.Format(CultureInfo.InvariantCulture, "Rider {0:D2} joined", room.seats[id].AsInt32() + 1));
             }
             rider = new RoomRider();
-            rider.setup_key = spec;
-            rider.expedition = !(spec.Count == 0) && spec[0].AsInt32() == 6;
             rider.number = (int)id;
             rider.build = build;
             rider.model = machine;
@@ -593,10 +568,6 @@ public partial class RoomRide : FriendRide
     // Reuse the race pylons without touching local event progress or records.
     public void _course(RideGame g)
     {
-        if (rally.copper != null)
-        {
-            return;
-        }
         int token = rally.owner != 0 && rally.kind != Rally.JUMP ? rally.serial : 0;
         if (marked_round == token)
         {

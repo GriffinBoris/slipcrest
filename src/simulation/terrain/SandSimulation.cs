@@ -43,7 +43,7 @@ public partial class SandSimulation : RefCounted
         ClearBed();
     }
 
-    public void ClearBed()
+    private void ClearBed()
     {
         _bed.Clear();
         _profiles.Clear();

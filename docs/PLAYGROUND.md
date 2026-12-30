@@ -10,7 +10,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | Kestrel Beach | Ride west along the strand. Stay above the foam where the headlands narrow the beach. |
 | Alder Flats | Use the open gap through the trees to cross the creek. Turn around and compare fresh mud with the ruts you made. |
 | Whaleback Dunes | Follow the open sand north to the coast. Check the far side of each crest before accelerating. |
-| Copper Wells | Pull into the center of town for service. The [delivery route](../COPPER-RUN.md) starts here in its own mode. |
+| Copper Wells | Pull into the center of town for service. Copper Cut and Razor Trail both leave from here. |
 | Iron Cut | Pass through the ore yard into Iron Gulch or follow the river north toward Heron Wash. |
 | Six Pack | Line up with the flags and link six jumps. Level the bike before each landing. |
 | Star Pass | Take a trail between the mesas or head south to the tablelands. |

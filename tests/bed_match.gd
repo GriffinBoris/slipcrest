@@ -1,15 +1,13 @@
 extends SceneTree
 
 static var ContactBedApi = load("res://src/simulation/terrain/ContactBed.cs")
-static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 
 # Read the real shader back on a regular grid at full contact resolution.
 # R and B store signed bed height in millimetres. G is the contact survey.
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Field=preload("res://src/simulation/terrain/TerrainField.cs")
 const SIZE:=Vector2i(256,32)
-const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(191,-182),
-	Vector2(171,-240),Vector2(337,337),Vector2(1330,-600),Vector2(1010,-560),Vector2(505,-520),Vector2(430,-1340),Vector2(150,-1920),Vector2(70,-2140),Vector2(-137,-86),
+const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(337,337),Vector2(1330,-600),Vector2(1010,-560),Vector2(505,-520),Vector2(430,-1340),Vector2(150,-1920),Vector2(70,-2140),Vector2(-137,-86),
 	Vector2(-344,642),Vector2(-127,576),Vector2(-910,-545),Vector2(-998,-642),
 	Vector2(0,-2562),Vector2(216,-2350),Vector2(-828,-1950),Vector2(-4092,-2340),
 	Vector2(4092,-2450),Vector2(-8184,-1973),Vector2(0,-1536),Vector2(-144,-2510)]
@@ -21,8 +19,6 @@ func _initialize():
 
 func run():
 	var world:=Sand.new()
-	var job = CopperRunApi.create()
-	world.haul=job
 	var target:=SubViewport.new()
 	target.size=SIZE
 	target.disable_3d=true
@@ -52,12 +48,9 @@ void fragment(){
 """
 	plane.material=mat
 	mat.set_shader_parameter("contact_bed",ContactBedApi.survey())
-	mat.set_shader_parameter("haul_roads",true)
 	mat.set_shader_parameter("region_layers",world.region_layers_texture())
-	mat.set_shader_parameter("road_map",job.Texture())
 	mat.set_shader_parameter("flow_tex",world.flow_texture())
 	mat.set_shader_parameter("relief_tex",world.relief_texture())
-	mat.set_shader_parameter("drift_tex",world.drift_texture())
 	mat.set_shader_parameter("loam_tex",world.loam_texture())
 	mat.set_shader_parameter("region_height",world.region_height_texture())
 	var checks:=0
@@ -76,9 +69,8 @@ void fragment(){
 				var z:=point.y
 				var h:=world.sheet(x,z).x
 				var trail: Vector2=Field.Sundial(x,z)
-				var d:=minf(8.*(1.-job.track(x,z)),12.*(1.-trail.y))
-				var lift = Field.Lift(x,z,d,Field.Ground(x,z),
-					Field.Prepared(point),world.playa(x,z))
+				var d:=minf(8.,12.*(1.-trail.y))
+				var lift = Field.Lift(x,z,d,Field.Ground(x,z),world.playa(x,z))
 				var sample:=photo.get_pixel(i,j)
 				var elevation:=roundf(sample.r*255.)+256.*roundf(sample.b*255.)-32768.
 				var observed:=Vector2(elevation,sample.g*255.-128.)

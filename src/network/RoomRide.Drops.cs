@@ -28,7 +28,7 @@ public partial class RoomRide
 
     private bool WaitingForStart()
     {
-        if (base.StartSite != Places.Razor || room.you == 1 || rally.copper != null) return false;
+        if (base.StartSite != Places.Razor || room.you == 1) return false;
         // As with tide and terrain repair, use the oldest surviving member.
         // An old or silent room can only delay departure briefly. Keep the
         // incoming poses and contact history for normal processing on launch.
@@ -97,7 +97,7 @@ public partial class RoomRide
         return false;
     }
 
-    internal bool CanTravel => playing && rally.copper == null && !rally.playing && !rally.marking &&
+    internal bool CanTravel => playing && !rally.playing && !rally.marking &&
         !room.recovering && !restoring && watching == 0 && partner == 0 && room.seats.ContainsKey(room.you);
 
     internal bool TravelTo(RideGame g, Vector2 destination)

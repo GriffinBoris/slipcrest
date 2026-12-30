@@ -63,8 +63,8 @@ public partial class Outposts : DesertCamp
         }
     }
 
-    // The pump at the start also drives the delivery trough. Pairs of rails
-    // and radio towers mark road junctions, river crossings and the salt run.
+    // Pumps stand near water. Pairs of rails and radio towers mark road
+    // junctions, river crossings and the salt run.
     internal static readonly Fixture[] Stops =
     [
         new(Kind.Mill, new(23, 47), -.44f),

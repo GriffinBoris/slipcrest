@@ -52,7 +52,6 @@ public partial class RideProbe : RefCounted
                     game.press(-2, "down");
                     game.press(-2, "ok");
                     game.press(-2, "down");
-                    game.press(-2, "down");
                 }
                 game.press(-2, "ok");
                 game.press(-2, "ok");

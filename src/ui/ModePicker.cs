@@ -17,10 +17,7 @@ public partial class ModePicker : RefCounted
         "Ride",
         "Valley sprint",
         "Freestyle",
-        "Delivery route",
         "Half-mile drag",
-        "Red Basin MX",
-        "Parks & games",
         "Build a course",
         "Custom race",
         "Heron Fork"
@@ -43,10 +40,7 @@ public partial class ModePicker : RefCounted
         ["Heron Fork"] = "Two lines, one finish",
         ["Valley sprint"] = "5 gates",
         ["Freestyle"] = "60 seconds",
-        ["Delivery route"] = "Haul cargo",
         ["Half-mile drag"] = "Standing start",
-        ["Red Basin MX"] = "2 laps",
-        ["Parks & games"] = "Tricks and tag",
         ["Build a course"] = "Place gates",
         ["Custom race"] = "Saved route",
         ["Follow the leader"] = "Chase the trail"
@@ -136,7 +130,7 @@ public partial class ModePicker : RefCounted
             ui.DrawLine(p + new Vector2(-18, 13), p + new Vector2(19, 13), col, 2.0f, true);
             ui.Call("disc", p + new Vector2(-10, -14), 4.0, col);
         }
-        else if (id == "Valley sprint" || id == "Custom race" || id == "Red Basin MX")
+        else if (id == "Valley sprint" || id == "Custom race")
         {
             ui.DrawLine(p + new Vector2(-12, 17), p + new Vector2(-12, -16), col, 3.0f, true);
             for (int j = 0; j < 3; j++)
@@ -149,19 +143,6 @@ public partial class ModePicker : RefCounted
                     }
                 }
             }
-            if (id == "Red Basin MX")
-            {
-                ui.DrawLine(p + new Vector2(-5, 14), p + new Vector2(16, 14), col, 3.0f, true);
-            }
-        }
-        else if (id == "Delivery route")
-        {
-            Vector2 a = p + new Vector2(0, -17);
-            Vector2 b = p + new Vector2(16, -9);
-            Vector2 c = p + new Vector2(-16, -9);
-            ui.Call("stroke", new Vector2[] { a, b, b + new Vector2(0, 18), p + new Vector2(0, 17), c + new Vector2(0, 18), c, a }, col, 2.8);
-            ui.Call("stroke", new Vector2[] { b, p, c }, col, 2.8);
-            ui.DrawLine(p, p + new Vector2(0, 17), col, 2.8f, true);
         }
         else if (id == "Build a course" || id == "Tow rescue")
         {
@@ -171,7 +152,7 @@ public partial class ModePicker : RefCounted
             ui.Call("disc", a, 5.0, col);
             ui.Call("disc", b, 5.0, col);
         }
-        else if (id == "Freestyle" || id == "Parks & games")
+        else if (id == "Freestyle")
         {
             Vector2[] points = Array.Empty<Vector2>();
             for (int k = 0; k < 11; k++)
@@ -218,24 +199,26 @@ public partial class ModePicker : RefCounted
             string description = unavailable ? "Save a course first" : SUBTITLE.GetValueOrDefault(id, "").AsString();
             if (id == "Ride") description = start;
             ui.Call("box", x, top, w, pitch - 6, active ? ui.Get("ORANGE").AsColor() : plate);
+            // Taller tiles keep the icon and both lines in the middle.
+            double line = top + Math.Max(0, (pitch - 82) / 2);
             if (id == "Tow rescue")
             {
                 description = "Pull your partner free";
-                ui.Call("txt", new Vector2((float)(x + w - 31), (float)(top + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ink : cyan, ui.Get("body").As<Font>(), 2);
+                ui.Call("txt", new Vector2((float)(x + w - 31), (float)(line + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ink : cyan, ui.Get("body").As<Font>(), 2);
             }
             if (id == "Heron Fork")
             {
                 var font = ui.Get("DISPLAY").As<Font>();
                 var mutedInk = ink;
                 string mark = RideEvents.record_key(RideEvents.HERON);
-                string Best(string line, string suffix) => g.@event.records.TryGetValue(mark + suffix, out var time)
-                    ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:F2}", line, time.AsDouble()) : line;
-                ui.Call("txt", new Vector2((float)(x + w - 182), (float)(top + 43)), Best("FORD", "-ford"), 23, active ? mutedInk : ui.Get("CYAN").AsColor(), font, 2);
-                ui.Call("txt", new Vector2((float)(x + w - 30), (float)(top + 43)), Best("BANK", "-bank"), 23, active ? ink : ui.Get("ORANGE").AsColor(), font, 2);
+                string Best(string name, string suffix) => g.@event.records.TryGetValue(mark + suffix, out var time)
+                    ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:F2}", name, time.AsDouble()) : name;
+                ui.Call("txt", new Vector2((float)(x + w - 182), (float)(line + 43)), Best("FORD", "-ford"), 23, active ? mutedInk : ui.Get("CYAN").AsColor(), font, 2);
+                ui.Call("txt", new Vector2((float)(x + w - 30), (float)(line + 43)), Best("BANK", "-bank"), 23, active ? ink : ui.Get("ORANGE").AsColor(), font, 2);
             }
-            icon(ui, new Vector2((float)(x + 43), (float)(top + 31)), id, active ? ink : (unavailable ? muted : cyan));
-            ui.Call("txt", new Vector2((float)(x + 81), (float)(top + 30)), title.ToUpperInvariant(), 30, active ? ink : unavailable ? muted : white, ui.Get("DISPLAY").As<Font>());
-            ui.Call("txt", new Vector2((float)(x + 82), (float)(top + 51)), description, 18, active ? ink : muted);
+            icon(ui, new Vector2((float)(x + 43), (float)(line + 31)), id, active ? ink : (unavailable ? muted : cyan));
+            ui.Call("txt", new Vector2((float)(x + 81), (float)(line + 30)), title.ToUpperInvariant(), 30, active ? ink : unavailable ? muted : white, ui.Get("DISPLAY").As<Font>());
+            ui.Call("txt", new Vector2((float)(x + 82), (float)(line + 51)), description, 18, active ? ink : muted);
         }
         y += 423.0;
         for (int i = 0; i < ACTIONS.Count; i++)

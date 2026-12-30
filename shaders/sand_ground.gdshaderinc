@@ -220,7 +220,7 @@ void vertex(){
 		vec2 basin=vec2(17.,0.);
 		float hollow=base(p+basin.xy)+base(p-basin.xy)+base(p+basin.yx)+base(p-basin.yx)-4.*(h-groove);
 		bend_light=clamp(-hollow/14.,-1.,1.);
-		float d=span<132.?trail_distance(p,trail):8.;
+		float d=span<132.?trail_distance(trail):8.;
 		vec2 grade=span<132.?trail_grade(p,d,in_canyon(p)?face:0.):vec2(1.,0.);
 		if(span<107.){
 			vec2 deposit=sheet(p);
@@ -264,7 +264,7 @@ void vertex(){
 		}
 		// Derive a continuous tangent at each grid point. Large quads on
 		// outer rings must not leave triangle-shaped facets in raking light.
-		if(span<21. && (d<5.7 || yard(p)>0. || basin_track(p)>0. || playa(p)>0.)){
+		if(span<21. && (d<5.7 || yard(p)>0. || playa(p)>0.)){
 			vec2 r=vec2(clamp(span*.011,.024,.12),0.);
 			float west=contact_level(p-r.xy,span);
 			float east=contact_level(p+r.xy,span);
@@ -443,7 +443,7 @@ void fragment(){
 	// instead of losing thin, winding trails between the vertices.
 	float trace=trail;
 	if(dist>31.)trace=mix(trace,sundial(p).y,smoothstep(31.,90.,dist));
-	Bed ground=bed_at(p,trail_distance(p,trace),wp.y-groove,debris);
+	Bed ground=bed_at(p,trail_distance(trace),wp.y-groove,debris);
 	// The loose cap goes first. Live banks and cuts must still expose the
 	// movable, moist substrate, including ruts received over the network.
 	float cap=ground.cover*(1.-smoothstep(.002,.052,abs(cut)))*(1.-.61*contact);

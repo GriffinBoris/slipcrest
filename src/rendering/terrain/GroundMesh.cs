@@ -198,7 +198,6 @@ public partial class GroundMesh : MeshInstance3D
         _turf = new Turf(this, _blades);
         bind_surface("height_tex", model.texture());
         bind_surface("relief_tex", model.relief_texture());
-        bind_surface("drift_tex", model.drift_texture());
         bind_surface("loam_tex", model.loam_texture());
         bind_surface("cliff_foot", model.cliff_texture());
         bind_surface("flow_tex", model.flow_texture());

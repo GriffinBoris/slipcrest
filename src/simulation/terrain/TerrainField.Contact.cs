@@ -4,12 +4,12 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Terrain;
 
-// Tire-sized relief. The four linear channels use the same half-texel
+// Tire-sized relief. The three linear channels use the same half-texel
 // offset and wrap as contact.gdshaderinc, even across negative coordinates.
 public partial class TerrainField
 {
-    private const int Gravel = 0, Clay = 1, Crust = 2, Scree = 3;
-    private static readonly byte[] Contacts = Read("contact", 256 * 256 * 4);
+    private const int Gravel = 0, Crust = 1, Scree = 2;
+    private static readonly byte[] Contacts = Read("contact", 256 * 256 * 3);
 
     public static byte[] ContactData() => Contacts;
 
@@ -17,37 +17,21 @@ public partial class TerrainField
     {
         double x = u * 256 - .5, z = v * 256 - .5;
         int i = (int)Floor(x), j = (int)Floor(z);
-        int l = (i & 255) * 4 + channel, r = ((i + 1) & 255) * 4 + channel;
-        int a = (j & 255) * 1024, b = ((j + 1) & 255) * 1024;
+        int l = (i & 255) * 3 + channel, r = ((i + 1) & 255) * 3 + channel;
+        int a = (j & 255) * 768, b = ((j + 1) & 255) * 768;
         return (Mix(Mix(Contacts[a + l], Contacts[a + r], x - i), Mix(Contacts[b + l], Contacts[b + r], x - i), z - j) - 128) * .000375;
     }
 
-    public static double Lift(double x, double z, double d, double pad, double mx, double salt)
+    public static double Lift(double x, double z, double d, double pad, double salt)
     {
-        if (pad + mx + salt == 0 && d >= 5.4) return 0;
+        if (pad + salt == 0 && d >= 5.4) return 0;
         int layer = Gravel;
-        double cover, ore = 0, wear = 0, shoulder = 0, size = 3, toe = 0, scuff = 0;
+        double cover, ore = 0, wear = 0, shoulder = 0, size = 3, toe = 0;
         if (salt > 0)
         {
             layer = Crust;
             cover = salt;
             size = 1.5;
-        }
-        else if (mx > 0)
-        {
-            layer = Clay;
-            cover = Smooth(0, .94, mx);
-            size = 1.5;
-            double lane = new Vector2((float)(x - 149), (float)Max(0, Abs(z + 123) - 80)).Length() - 42;
-            double path = lane + 1.43 * Sin(.047 * x + .036 * z) + .63 * Sin(.139 * z - .106 * x);
-            double sweep = Sin(.262 * z + .173 * x);
-            double crossing = Min(Abs(path + 2.47 + .23 * sweep), Abs(path - .89 + .49 * Cos(.154 * z - .121 * x)));
-            double groove = 1 - Smooth(.088, .395, crossing);
-            double edge = 1 - Smooth(.034, .226, Abs(crossing - .447));
-            double line = 1 - Smooth(2, 8.5, Abs(path + .96));
-            wear = Min(.95, line * (.61 + .14 * sweep) + groove * .28);
-            scuff = (.016 * edge - .047 * groove) * (.84 + .24 * sweep);
-            shoulder = Smooth(3.5, 8.5, Abs(lane));
         }
         else
         {
@@ -77,6 +61,6 @@ public partial class TerrainField
         double lens = .53 * pocket + .31 * crown + .16 * bx;
         double mass = layer == Crust ? .009 : .027 + .015 * ore + .018 * shoulder;
         double ridge = .022 * toe + .032 * shoulder;
-        return cover * (scuff + (Mix(a, b, w) + lens * mass) * (1 - .69 * wear) + ridge * (.79 + .32 * bx + .27 * crown));
+        return cover * ((Mix(a, b, w) + lens * mass) * (1 - .69 * wear) + ridge * (.79 + .32 * bx + .27 * crown));
     }
 }

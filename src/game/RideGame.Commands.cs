@@ -133,7 +133,7 @@ public partial class RideGame
         {
             string previous_label = list[cursor].AsString();
             // Up from Resume reaches the exit, even in a room. Only tab
-            // commands change pages while paused, as in Copper Run.
+            // commands change pages while paused.
             int first = 0, end = list.Count;
             if (mode == Mode.PAUSE)
             {

@@ -19,7 +19,6 @@ struct Scan {
 };
 constexpr Scan scans[] = {
     {"gravel_ground_01", 1.24f, 97.f},
-    {"red_dirt_mud_01", 1.f, 90.f},
     {"mud_cracked_dry_03", 1.f, 136.f},
     {"terrain_red_01", .91f, 145.f},
     {"rock_face_03", 1.f, 120.f}
@@ -99,7 +98,7 @@ void layer(const Scan &s, bool relief, FILE *out) {
 }
 int main() {
     for (bool relief : {false,true}) {
-        auto cmd=std::string("ffmpeg -v error -y -f rawvideo -pixel_format rgba -video_size 2048x10240 "
+        auto cmd=std::string("ffmpeg -v error -y -f rawvideo -pixel_format rgba -video_size 2048x8192 "
                              "-i - -frames:v 1 -compression_level 7 assets/ground/") +
                              (relief ? "relief.png" : "aggregate.png");
         auto *out=popen(cmd.c_str(),"w");

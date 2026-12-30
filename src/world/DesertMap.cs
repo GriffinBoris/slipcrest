@@ -296,17 +296,6 @@ public partial class DesertMap : RefCounted
             if (!gate && !Seat(site, terrain, kind, ref p, ref yaw, size, reach)) return;
         }
         else if (TerrainField.Trail(p.X, p.Y) < 7) return;
-        if (terrain.haul != null)
-        {
-            if (terrain.haul.track(p.X, p.Y) > .16)
-            {
-                return;
-            }
-            if (Math.Abs(p.X - 149.0) < 80.0 && Math.Abs(p.Y + 123.0) < 157.0)
-            {
-                return;
-            }
-        }
         if (kind is "tree" or "palm" or "bush")
         {
             // Choose a nearby runoff pocket, not a point on the skyline.
@@ -315,7 +304,7 @@ public partial class DesertMap : RefCounted
             for (int j = 0; j < 5; j++)
             {
                 Vector2 q = p + Vector2.FromAngle((float)(yaw + 2.4 * j)) * (float)Math.Sqrt(j) * 3.4f;
-                if (OnCourse(q) || TerrainField.Trail(q.X, q.Y) < 7 || terrain.haul != null && terrain.haul.track(q.X, q.Y) > .16)
+                if (OnCourse(q) || TerrainField.Trail(q.X, q.Y) < 7)
                 {
                     continue;
                 }

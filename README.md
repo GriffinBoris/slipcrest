@@ -35,7 +35,7 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone**, cho
 
 Race **Valley sprint**, compare a standing half mile at **Mirage Flats** or try the two lines through **Heron Fork**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. Release the controls before landing to let Assisted air steering help level the vehicle.
 
-For deliveries, Red Basin MX, truck tag and private competitions, see [Copper Run](COPPER-RUN.md). These activities have a separate workshop and save.
+In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
 ## Controls
 

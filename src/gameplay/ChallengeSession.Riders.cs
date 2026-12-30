@@ -88,16 +88,4 @@ public partial class ChallengeSession
             }
         }
     }
-
-    public void ScoreRing(int me, Vector2 center, double radius, double dt)
-    {
-        for (int i = 0; i < _count; i++)
-        {
-            ref readonly var r = ref _riders[i];
-            if (r.Disabled || r.Id == Carrier || !Roster.TryGetValue(r.Id, out var prior)) continue;
-            if (new Vector2(r.Position.X, r.Position.Z).DistanceTo(center) <= radius)
-                Roster[r.Id] = Min(60, prior.AsDouble() + dt);
-        }
-        Score = Roster.TryGetValue(me, out var score) ? score.AsDouble() : 0;
-    }
 }

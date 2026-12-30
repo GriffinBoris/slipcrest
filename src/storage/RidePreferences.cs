@@ -92,7 +92,6 @@ public partial class RidePreferences : RefCounted
     public const double FULL = .94;
     public const int PERFORMANCE = 4;
     public bool fallback = false;
-    public bool district_view = false;
     public int stalled = 0;
     public long last_frame_us = 0;
     public double scale = 1.0;
@@ -284,7 +283,7 @@ public partial class RidePreferences : RefCounted
 
     public void apply_scale(RideGame g)
     {
-        bool light = fallback || (values[4].AsInt32() == PERFORMANCE && (!district_view || scale < 1.0));
+        bool light = fallback || values[4].AsInt32() == PERFORMANCE;
         if (light)
         {
             // Keep the 2D canvas native. Limit the 3D cost on large TVs as well.
@@ -296,7 +295,7 @@ public partial class RidePreferences : RefCounted
         }
         // Limit the orbit scene independently. Panel pixels and vehicle meshes
         // stay unchanged. The ride restores its own budget when launched.
-        bool orbit = !district_view && g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
+        bool orbit = g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
         double draw_scale = orbit && Adaptive ? Math.Min(scale, BALANCED) : scale;
         int aa = values[AA].AsInt32();
         bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= 1.0);
@@ -327,7 +326,7 @@ public partial class RidePreferences : RefCounted
         // color copy per view while retaining wheel waves and sediment.
         g.WaterOptics(values[TERRAIN].AsInt32() == 2 || (values[TERRAIN].AsInt32() == 0 && g.high && !light));
         g.desert.budget = draw_scale;
-        g.desert.quality(g.high, full_detail, light, district_view && scale < 1.0);
+        g.desert.quality(g.high, full_detail, light);
         DirectionalLight3D sun = g.desert.key;
         sun.ShadowEnabled = values[SHADOWS].AsInt32() != 3;
         bool @short = values[SHADOWS].AsInt32() == 1 || (values[SHADOWS].AsInt32() == 0 && !full_detail);
@@ -374,7 +373,7 @@ public partial class RidePreferences : RefCounted
         {
             return;
         }
-        bool adaptive = Adaptive && (district_view || !g.demo);
+        bool adaptive = Adaptive && !g.demo;
         if (adaptive && !fallback)
         {
             // One expensive shader compilation should never force this tier.
@@ -418,7 +417,7 @@ public partial class RidePreferences : RefCounted
             }
             return;
         }
-        if (district_view || (measuring && g.mode == RideGame.Mode.GARAGE))
+        if (measuring && g.mode == RideGame.Mode.GARAGE)
         {
             return;
         }

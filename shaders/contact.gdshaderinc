@@ -38,46 +38,24 @@ BedsUV bed_projection(vec2 p,float layer,float ore,float wear){
 float lane_wear(float pad,float d){
 	return max(.16*pad,.71*(1.-smoothstep(.10,.71,abs(d-1.12))));
 }
-// Signed distance to the bank drives both wear and physical cuts.
-// These phases vary continuously across the straights and the corners.
-vec3 race_lines(vec2 p,float lane){
-	float path=lane+1.43*sin(.047*p.x+.036*p.y)+.63*sin(.139*p.y-.106*p.x);
-	float sweep=sin(.262*p.y+.173*p.x);
-	float left=abs(path+2.47+.23*sweep);
-	float right=abs(path-.89+.49*cos(.154*p.y-.121*p.x));
-	float crossing=min(left,right);
-	float groove=1.-smoothstep(.088,.395,crossing);
-	float edge=1.-smoothstep(.034,.226,abs(crossing-.447));
-	float line=1.-smoothstep(2.,8.5,abs(path+.96));
-	return vec3(min(.95,line*(.61+.14*sweep)+groove*.28),(.016*edge-.047*groove)*(.84+.24*sweep),groove);
-}
-// The packed channels match the four height grids in ContactBed. Keep
+// The packed channels match the three height grids in ContactBed. Keep
 // component selection explicit for Vulkan backends without dynamic extract.
 float surface_sample(vec2 uv,float lod,float layer){
-	vec4 h=textureLod(contact_bed,uv,lod);
-	float value=layer==GRAVEL?h.r:(layer==CLAY?h.g:(layer==CRUST?h.b:h.a));
+	vec3 h=textureLod(contact_bed,uv,lod).rgb;
+	float value=layer==GRAVEL?h.r:(layer==CRUST?h.g:h.b);
 	return (value*255.-128.)*.000375;
 }
-float contact_lift(vec2 p,float d,float pad,float mx,float salt,float span){
-	if(pad+mx+salt<=0. && d>=5.4)return 0.;
+float contact_lift(vec2 p,float d,float pad,float salt,float span){
+	if(pad+salt<=0. && d>=5.4)return 0.;
 	float layer=GRAVEL;
 	float cover=0.;
 	float ore=0.;
 	float wear=0.;
 	float shoulder=0.;
 	float toe=0.;
-	float scuff=0.;
 	if(salt>0.){
 		layer=CRUST;
 		cover=salt;
-	}else if(mx>0.){
-		layer=CLAY;
-		cover=smoothstep(0.,.94,mx);
-		float lane=length(vec2(p.x-149.,max(0.,abs(p.y+123.)-80.)))-42.;
-		vec3 line=race_lines(p,lane);
-		wear=line.x;
-		scuff=line.y;
-		shoulder=smoothstep(3.5,8.5,abs(lane));
 	}else{
 		cover=max(1.-smoothstep(2.8,5.4,d),smoothstep(.01,.81,pad));
 		if(cover<=0.)return 0.;
@@ -97,5 +75,5 @@ float contact_lift(vec2 p,float d,float pad,float mx,float salt,float span){
 	float mass=layer==CRUST?.009:.027+.015*ore+.018*shoulder;
 	float ridge=.022*toe+.032*shoulder;
 	float height=(mix(a,b,w)+uv.lens*mass*(1.-smoothstep(14.,38.,span)))*(1.-.69*wear);
-	return cover*(scuff+height+ridge*uv.ridge)*(1.-smoothstep(24.,55.,span));
+	return cover*(height+ridge*uv.ridge)*(1.-smoothstep(24.,55.,span));
 }

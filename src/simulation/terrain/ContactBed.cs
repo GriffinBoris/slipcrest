@@ -14,7 +14,7 @@ public partial class ContactBed : RefCounted
     {
         if (texture == null)
         {
-            using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, TerrainField.ContactData());
+            using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgb8, TerrainField.ContactData());
             image.GenerateMipmaps();
             texture = ImageTexture.CreateFromImage(image);
         }

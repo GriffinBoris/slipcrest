@@ -13,7 +13,6 @@ All game data ships with the game. These credits identify the authors and the ch
 | [Coastal Cliff 01](https://polyhaven.com/a/coastal_cliff_01) and [Coastal Cliff 04](https://polyhaven.com/a/coastal_cliff_04) | Rob Tuytel and Rico Cilliers, Poly Haven | [CC0](https://polyhaven.com/license) | Eight remeshed, contoured ledges around Kestrel Beach with 2K material maps. |
 | [Pine Bark](https://polyhaven.com/a/pine_bark) | Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Shore pine bark, 2 m source. |
 | [Gravel Ground 01](https://polyhaven.com/a/gravel_ground_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Graded road and workshop gravel, 3 m source. |
-| [Red Dirt Mud 01](https://polyhaven.com/a/red_dirt_mud_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Red Basin hardpack and berms, 1.5 m source. |
 | [Mud Cracked Dry 03](https://polyhaven.com/a/mud_cracked_dry_03) | Dario Barresi and Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Dry crust recoloured for the salt pan, 1.5 m source. |
 | [Terrain Red 01](https://polyhaven.com/a/terrain_red_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Loose shoulder aggregate, mine spoil and talus, 2 m source. |
 | [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi and Rico Cilliers, Poly Haven | [CC0](https://polyhaven.com/license) | Triplanar cliff faces, arches and loose stone, 2.7 m source. |

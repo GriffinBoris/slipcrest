@@ -2,7 +2,6 @@
 #include "res://shaders/coast.gdshaderinc"
 uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D flow_tex : repeat_enable, filter_linear;
-uniform sampler2D drift_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D loam_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
@@ -63,7 +62,6 @@ float yard(vec2 p){
 	vec2 d=p-(p.x<0.?vec2(-214.,-238.):vec2(338.,370.));
 	return (p.x<0.?1.:.79)*(1.-smoothstep(p.x<0.?39.:36.,69.,length(d)));
 }
-#include "res://shaders/basin.gdshaderinc"
 float coast_base(vec2 p){
 	return p.y<= -3072.?-24.:textureLod(region_height,coast_uv(p),0.).r*255.99609375-96.;
 }
@@ -75,7 +73,6 @@ float base(vec2 p){
 		return mix(coast,dunes(p),smoothstep(-1960.,-1536.,p.y));
 	}
 	float h=dunes(p)+canyon_height(p);
-	if(haul_roads && abs(p.x-149.)<94. && abs(p.y+123.)<174.)return basin_height(p,h);
 	if(abs(p.x)<12. && p.y>30. && p.y<65.){
 		float rise=.55*smoothstep(30.,42.,p.y)*(1.-smoothstep(53.,65.,p.y));
 		return h+rise*(1.-smoothstep(4.,12.,abs(p.x)));
@@ -210,18 +207,7 @@ float relief_sample(vec2 p,float lod){
 	float bank=clamp(.64+.59*flow.a-.18*flow.b,.14,1.18);
 	float hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod)).r;
 	float lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99)).r;
-	float swell=0.;
-	if(haul_roads){
-		// Keep the crosswind and slower warp in sync with TerrainField.ReliefAt.
-		vec2 broad=(p+vec2(d.y,-d.x)*2.45+5.12*flow.ba)/16384.;
-		vec2 uv=vec2(dot(broad,vec2(211.,-117.)),dot(broad,vec2(117.,211.)));
-		vec4 shelf=textureLod(drift_tex,uv+vec2(37.5,291.5)/512.,max(0.,lod-2.07));
-		float pocket=smoothstep(.075,.93,shelf.a+.23*flow.b-.18*flow.a);
-		deposit*=.16+.89*pocket;
-		bank*=.31+.49*pocket+.19*clamp(.5+flow.r,0.,1.);
-		swell=(shelf.r*255.-128.)*(.87+.19*flow.b-.16*flow.a);
-	}
-	return (deposit*(hi*255.-128.)+bank*(lo*255.-128.)+swell)*.00125*gain;
+	return (deposit*(hi*255.-128.)+bank*(lo*255.-128.))*.00125*gain;
 }
 // Match Coast.Soil. Hummocks, drains and roots on the woodland floor, then the
 // worn step where the turf ends above the water table. The trees are fixed to
@@ -270,8 +256,7 @@ vec2 sheet(vec2 p){
 	float swell=sin(1753.*t.y-732.*t.x+1.61*fold+.76*pocket+3.1*flow.b);
 	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell+2.2*flow.a);
 	float chop=sin(6113.*t.y-1032.*t.x+1.87*curl+fold);
-	float cover=haul_roads?.45+.47*smoothstep(-.42,.55,flow.b-.68*flow.a):1.;
-	return vec2(cover*(.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p))*(1.-.94*yard(p)),mix(softness,.08,yard(p)));
+	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p))*(1.-.94*yard(p)),mix(softness,.08,yard(p)));
 }
 
 // Alternative to the fixed noon and dusk horizons when the direction

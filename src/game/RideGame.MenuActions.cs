@@ -10,30 +10,7 @@ public partial class RideGame
 {
     private void HandleMenuChoice(int id, string cmd, string label, int d)
     {
-        if (label == "Delivery route" || label == "Red Basin MX" || label == "Parks & games" || label == "Online events")
-        {
-            // Always enter through the garage update check. The district has
-            // its own workshop and never replaces a free-ride terrain save.
-            if (mode != RideGame.Mode.GARAGE || demo || cmd != "ok" || GetTree().CurrentScene != this)
-            {
-                return;
-            }
-            if (!save_stats())
-            {
-                notify_user("Could not save the garage");
-                return;
-            }
-            SceneTree tree = GetTree();
-            tree.SetMeta("copper_input", id);
-            tree.SetMeta("copper_start", label);
-            if (tree.ChangeSceneToFile("res://src/dune_light.tscn") != Error.Ok)
-            {
-                tree.RemoveMeta("copper_input");
-                tree.RemoveMeta("copper_start");
-                notify_user("Could not open the ride");
-            }
-        }
-        else if (label == "Desert map")
+        if (label == "Desert map")
         {
             atlas.show(this);
         }

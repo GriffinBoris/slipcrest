@@ -22,8 +22,7 @@ public partial class Rally : RefCounted
     public const int CONVOY = 7;
     public const int STUNT = 8;
     public const int COURSE = 9;
-    public const int MOTO = 10;
-    public const int HERON = 11;
+    public const int HERON = 10;
     public const int OPEN = 1;
     public const int COUNT = 2;
     public const int LIVE = 3;
@@ -33,7 +32,6 @@ public partial class Rally : RefCounted
     // for friendly competition only and cannot grant credits or edit saves.
     public const int MAGIC = 0x314353fe;
     public const int SIZE = 316;
-    public const int CampCodec = RoomCamp.CODEC;
     public const double RATE = .235;
     public static readonly GArray TYPES = new GArray
     {
@@ -47,13 +45,10 @@ public partial class Rally : RefCounted
         "Convoy",
         "Stunt jam",
         "Gate race",
-        "Red Basin MX",
         "Heron Fork"
     };
-    public CopperRoom copper;
     public RoomPlay extra = new RoomPlay();
     public ChallengeSession run;
-    public BasinCircuit circuit;
     public int kind
     {
         get => run.Kind;
@@ -113,7 +108,6 @@ public partial class Rally : RefCounted
     public Rally()
     {
         run = extra.run;
-        circuit = run.Circuit;
         trap = run.Trap;
         roster = run.Roster;
     }
@@ -180,7 +174,6 @@ public partial class Rally : RefCounted
                 "Stay within 120 ft of the moving leader. Ride above 10 mph.",
                 "Land spins, ride wheelies and link slides for 60 seconds.",
                 "Mark a start. Place up to 16 gates as you ride, then mark a finish.",
-                "Race two laps through the banked circuit.",
                 "Race Heron Wash. Take the blue ford or the orange bank."
             }[kind].AsString();
         }
@@ -296,11 +289,7 @@ public partial class Rally : RefCounted
     public void enroll(RideGame g)
     {
         RoomLink room = ((RoomRide)g.session).room;
-        if (copper != null && new GArray { TAG, MOTO }.Contains(kind))
-        {
-            copper.position(this);
-        }
-        else if (kind == HERON)
+        if (kind == HERON)
         {
             var ride = (RoomRide)g.session;
             var at = HeronRun.Start + Vector2.Right * HeronRun.GridLane(room.seats[room.you].AsInt32());
@@ -346,8 +335,7 @@ public partial class Rally : RefCounted
             {
                 int step = cmd == "right" ? 1 : -1;
                 do kind = Mathf.PosMod(kind + step, TYPES.Count);
-                while (kind == MOTO || (kind == HERON &&
-                    (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, g.AreaExtent))));
+                while (kind == HERON && (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, g.AreaExtent)));
             }
             return;
         }
@@ -403,7 +391,7 @@ public partial class Rally : RefCounted
 
     public bool held()
     {
-        return playing && (race() || (copper != null && kind == TAG)) && new GArray { OPEN, COUNT }.Contains(phase);
+        return playing && race() && new GArray { OPEN, COUNT }.Contains(phase);
     }
 
     // One compact, repeated beacon under the relay's 40 Hz budget with the
@@ -413,11 +401,7 @@ public partial class Rally : RefCounted
     {
         byte[] @out = run.Beacon((uint)MAGIC, g.sand.clock + g.sand.sky_offset, g.riders[0].As<Machine>().livery, ((RoomRide)g.session).room.you, g.prefs.values[8].AsInt32(), g.atlas.has_pin, g.atlas.pin);
         @out = extra.extend(g, this, @out);
-        if (copper != null && @out.Length == SIZE)
-        {
-            copper.write(@out, this);
-        }
-        else if (copper == null && @out.Length == SIZE && @out[49] == RoomPlay.EXT)
+        if (@out.Length == SIZE && @out[49] == RoomPlay.EXT)
         {
             g.atlas.WriteTrails(@out);
             RoomRide.AdvertiseStart(@out, g.site);
@@ -432,11 +416,7 @@ public partial class Rally : RefCounted
         {
             return;
         }
-        if (copper != null && (data[49] == CampCodec || !copper.read(id, data)))
-        {
-            return;
-        }
-        if (copper == null && data[49] == RoomPlay.EXT) g.atlas.ReadTrails(g, data);
+        if (data[49] == RoomPlay.EXT) g.atlas.ReadTrails(g, data);
         if (data[49] == RoomPlay.EXT && data[50] < RidePreferences.NAMES.Count)
         {
             extra.names[id] = RidePreferences.NAMES[data[50]].AsString();
@@ -454,7 +434,7 @@ public partial class Rally : RefCounted
             g.sand.sky_offset += !offset_ready ? delta : Math.Clamp(delta * .12, -.03, .03);
             offset_ready = true;
         }
-        run.Receive(data, id, room.seats, copper != null, g.area_center, g.AreaExtent, g.sand.field.Flooded);
+        run.Receive(data, id, room.seats, g.area_center, g.AreaExtent, g.sand.field.Flooded);
         if (run.Invitation)
         {
             g.notify_user(string.Format(CultureInfo.InvariantCulture, "{0}   /   Join from the ride menu", TYPES[kind].AsString()));
@@ -462,10 +442,6 @@ public partial class Rally : RefCounted
         if (run.Countdown)
         {
             g.status_time = 0.0;
-        }
-        if (run.RingScores)
-        {
-            copper.scoreboard(this, data);
         }
     }
 
@@ -503,16 +479,11 @@ public partial class Rally : RefCounted
         {
             extra.contacts(g, this, dt);
         }
-        bool ring = copper != null && kind == TAG;
-        if (ring)
-        {
-            copper.score_tag(this, dt);
-        }
-        else if (playing)
+        if (playing)
         {
             _score(g, dt);
         }
-        run.CompleteTick(me, owner, playing && !ring);
+        run.CompleteTick(me, owner, playing);
     }
 
     public void _score(RideGame g, double dt)

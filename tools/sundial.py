@@ -254,7 +254,7 @@ def relief(base, distance, width, target):
     rock = np.maximum(rock, smooth(8, 34, cut) * smooth(3, 14, toe) * (1 - outside))
     rock *= smooth(-1.2, 5.7, toe)
 
-    # Preserve the delivery and MX loop and the nearby timing strip. Fade
+    # Preserve Launch Valley and the nearby timing strip. Fade
     # to the original dune field on all four sides, including distant LOD.
     edge = np.maximum(abs(X), abs(Z - 512))
     core = np.maximum(np.maximum(-342-X, X-420), np.maximum(-335-Z, Z-293))

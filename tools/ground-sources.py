@@ -9,7 +9,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "docs/ground-sources.json"
 CACHE = ROOT / "build/ground/refs"
-SETS = ("gravel_ground_01", "red_dirt_mud_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
+SETS = ("gravel_ground_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
 COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark', 'seaside_rock')
 CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
 

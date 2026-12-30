@@ -32,14 +32,14 @@ Grid blur(Grid h,double radius){
     return h;
 }
 int main(){
-    FILE *reader=popen("ffmpeg -v error -i assets/ground/relief.png -vf crop=2048:8192:0:0 "
+    FILE *reader=popen("ffmpeg -v error -i assets/ground/relief.png -vf crop=2048:6144:0:0 "
                        "-f rawvideo -pix_fmt rgba -","r");
     if(!reader)return 1;
-    std::vector<Byte> source(src*src*4), table(N*N*4);
+    std::vector<Byte> source(src*src*4), table(N*N*3);
     // Original width, contact radius, maximum clast relief. Layers match strata.
     struct Bed { double metres, radius, amplitude; };
-    const Bed beds[]={{3.,.039,.028},{1.5,.038,.034},{1.5,.028,.022},{2.,.041,.043}};
-    for(int layer=0;layer<4;++layer){
+    const Bed beds[]={{3.,.039,.028},{1.5,.028,.022},{2.,.041,.043}};
+    for(int layer=0;layer<3;++layer){
         if(fread(source.data(),1,source.size(),reader)!=source.size())return 2;
         Grid h(N*N);
         const auto &b=beds[layer];
@@ -67,7 +67,7 @@ int main(){
         mean=0;
         for(double v:h)mean+=v/h.size();
         for(int i=0;i<N*N;++i)
-            table[4*i+layer]=Byte(std::clamp(128.+std::round((h[i]-mean)/unit),0.,255.));
+            table[3*i+layer]=Byte(std::clamp(128.+std::round((h[i]-mean)/unit),0.,255.));
         const auto range=std::minmax_element(h.begin(),h.end());
         printf("channel %d, %5.1f to %5.1f mm\n",layer,1000*(*range.first-mean),1000*(*range.second-mean));
     }

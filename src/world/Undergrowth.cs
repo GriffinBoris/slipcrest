@@ -30,7 +30,6 @@ public partial class Undergrowth : RefCounted
     private readonly ShaderMaterial _landmarks = PlantBlocks.Material("trees"), _landmarkShade = PlantBlocks.Material("trees", true), _bushes = PlantBlocks.Material("scrub");
     private PlantView _dry, _bank, _woods, _woodShade, _groves, _groveShade, _brush;
     public long terrain_id = -1;
-    public bool surveyed = false;
 
     // Each clump contains a fan of folded yucca blades, silver leaves on woody
     // stems and an occasional flower spike. The shader varies the colony mix.
@@ -225,11 +224,6 @@ public partial class Undergrowth : RefCounted
         _brush = new(parent, (uint)layer, _bushes);
     }
 
-    public static GArray colony(Sand world, Vector2I key)
-    {
-        return world.vegetation.Inspect(world.field, world.world_seed, key);
-    }
-
     public void sync(Sand world, Vector2 eye, bool reset)
     {
         var plants = world.vegetation;
@@ -247,12 +241,11 @@ public partial class Undergrowth : RefCounted
         _groveShade.Sync(plants.Groves(world), eye);
         _brush.Sync(plants.Bushes(world), eye, reach);
         Vector2I key = (Vector2I)(eye / STEP).Floor();
-        if (!reset && (long)world.GetInstanceId() == terrain_id && surveyed == (world.haul != null) && key == center && reduced == last_reduced)
+        if (!reset && (long)world.GetInstanceId() == terrain_id && key == center && reduced == last_reduced)
         {
             return;
         }
         terrain_id = (long)world.GetInstanceId();
-        surveyed = world.haul != null;
         last_reduced = reduced;
         center = key;
         plants.Draw(world.field, world.world_seed, ((Vector2)key + Vector2.One * .5f) * STEP, _lists);

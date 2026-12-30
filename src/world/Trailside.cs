@@ -125,7 +125,7 @@ internal sealed class Trailside
             {
                 var p = toe + site.Along * Range(-5.7f, 5.7f) + left * Range(-4.1f, 4.1f);
                 float ride = (float)TerrainField.Trail(p.X, p.Y);
-                if (ride < 7 || field.Track(p.X, p.Y) > .16) continue;
+                if (ride < 7 || TerrainField.Track(p.X, p.Y) > .16) continue;
                 if (Abs(p.X) < 24 && p.Y is > -273 and < 655 ||
                     Abs(p.X + 484) < 28 && p.Y is > 343 and < 812) continue;
                 float y = Ground(p);

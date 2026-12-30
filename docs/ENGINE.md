@@ -23,12 +23,12 @@ Settlement advances the clock and wind, moves unstable banks, integrates airborn
 | `sundial.bin`, `sundial_light.bin` | Add the canyon height difference at 2 m spacing. The layer map holds two horizons, rock exposure and trail proximity. `subgrade.bin` constrains cuts into graded roads. |
 | `trails.bin` | Supply the centerlines used by route timing, map profiles and roadside markers. Stations measure horizontal distance. |
 | `coast.bin`, `coast_light.bin` | Read absolute height as raw / 256 − 96 m. The layer map carries lighting, material and signed shoreline distance. Blend with the inland bed between Z = −1960 and −1536 m. |
-| `windfield.bin`, `relief.bin`, `drifts.bin`, `loam.bin` | Vary the deposit, softness and woodland floor at smaller scales. `relief.bin` holds one height byte per cell. The shader moves the mesh with it and does not light it, because its lobes read as giant ripples from a distance. |
-| `contact.bin` | Provide tire-scale relief for gravel, clay, crust and scree. Match the wrapping and half-texel offset in `contact.gdshaderinc`. |
+| `windfield.bin`, `relief.bin`, `loam.bin` | Vary the deposit, softness and woodland floor at smaller scales. `relief.bin` holds one height byte per cell. The shader moves the mesh with it and does not light it, because its lobes read as giant ripples from a distance. |
+| `contact.bin` | Hold tire-scale relief for gravel, crust and scree, three bytes per cell at 0.375 mm per unit. Match the wrapping and half-texel offset in `contact.gdshaderinc`. |
 
 `TerrainField.RegionHeightImage` and `RegionLayersImage` append four coastal strips below the canyon rows. The GPU reads them as `region_height` and `region_layers`. Keep the region-specific decoding in `surface.gdshaderinc` consistent with `TerrainField.Sundial.cs` and `Coast.cs`. The two regions use different height scales.
 
-Copper Run attaches a `DeliveryRoute`. Its road map, Red Basin geometry and local deposits are enabled together on the CPU and through `haul_roads` in the ground shaders. Ordinary rides use the base survey. Both modes share the service yard, mine and Six Pack jump positions.
+Every ride uses this one survey. `TerrainField.District` grades the service yard, the ore yard and the Six Pack jumps into it, and `base` in `surface.gdshaderinc` repeats the same shapes.
 
 ## Water and crossings
 
@@ -83,15 +83,15 @@ python3 tools/trail_boards.py
 python3 tools/coast.py
 ```
 
-For the headlands, prepare the scan intermediates once with the [cliff recipe](TESTING.md#headlands-and-beach-clearance). After a coast change, run `python3 tools/fit_bluffs.py` and then `python3 tools/cliff_foot.py`. To regenerate the Copper Run road control points, run `tools/godot --headless -s tools/survey.gd` then `python3 tools/grade.py`. The latter rewrites `src/delivery/Roads.cs`. Check the delivery route before keeping it.
+For the headlands, prepare the scan intermediates once with the [cliff recipe](TESTING.md#headlands-and-beach-clearance). After a coast change, run `python3 tools/fit_bluffs.py` and then `python3 tools/cliff_foot.py`.
 
 | Output | Command |
 |---|---|
-| Loose relief, wind controls and banks | `python3 tools/relief.py`, `python3 tools/windfield.py`, `python3 tools/drift_bed.py` |
+| Loose relief and wind controls | `python3 tools/relief.py`, `python3 tools/windfield.py` |
 | Woodland soil and rock | `python3 tools/loam.py`, `python3 tools/crag.py` |
 | Surf and underwater light | `python3 tools/surf.py` |
 | Ripple crests | `python3 tools/ripples.py` |
-| Ground layers and contact heights | Follow [Ground materials](COPPER-TESTING.md#ground-materials) with C++17 and FFmpeg. |
+| Ground layers and contact heights | Follow [Ground materials](#ground-materials) with C++17 and FFmpeg. |
 | Coastal soil and bark | `python3 tools/ground-sources.py --coast` then `tools/godot --headless -s tools/coast_materials.gd` |
 | Cloud plate | `python3 tools/vapour.py` then `tools/godot -s tools/cumulus.gd` with a renderer |
 
@@ -102,6 +102,18 @@ c++ -O3 -std=c++17 tools/saltation.cpp -o build/saltation
 build/saltation | ffmpeg -v error -f rawvideo -pixel_format rgba -video_size 1024x1024 -i - -frames:v 1 -y assets/sand/ripples.png
 c++ -O3 -std=c++17 tools/ranges.cpp -o build/ranges
 build/ranges | ffmpeg -v error -f rawvideo -pixel_format rgba -video_size 8192x384 -i - -frames:v 1 -y assets/sky/ranges.png
+```
+
+### Ground materials
+
+Four Poly Haven scans supply the gravel, crust, scree and cliff layers of `aggregate.png` and `relief.png`. Each file stacks four 2048 × 2048 slices, and the import file tells Godot how to split them. `tools/ground-depth.cpp` filters the first three height planes at the scale of a tread contact patch, limits steep slopes and writes `contact.bin`. The ground mesh, gravel, sand settlement and wheels all read it.
+
+```sh
+python3 tools/ground-sources.py
+mkdir -p build/ground build/depth
+c++ -std=c++17 -O3 tools/ground-pack.cpp -o build/ground/pack && build/ground/pack
+c++ -std=c++17 -O3 tools/ground-depth.cpp -o build/depth/bake && build/depth/bake
+tools/godot --headless --import
 ```
 
 ### Vehicles, scenery and audio

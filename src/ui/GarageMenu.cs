@@ -13,22 +13,18 @@ public partial class GarageMenu : RefCounted
     public static readonly GDict PAGES = new GDict
     {
         ["Single Player"] = ModePicker.SOLO,
-        ["Multiplayer"] = new GArray { "Ride with friend", "Online events", "Split screen", "Back" },
+        ["Multiplayer"] = new GArray { "Ride with friend", "Split screen", "Back" },
         ["Split screen"] = ModePicker.SPLIT,
         ["Ride setup"] = new GArray { "Ride", "Activity", "Rider 1", "Drop zone", "Weather", "Sandworms", "Back" },
         ["Settings"] = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Air steering", "Audio", "Back" }
     };
     public static readonly GDict HINTS = new GDict
     {
-        ["Single Player"] = "Explore the dunes, race or take on a delivery.",
+        ["Single Player"] = "Explore the dunes, race or build a course.",
         ["Multiplayer"] = "Host a ride, join friends or share this screen.",
-        ["Ride with friend"] = "Create a room, enter a code or browse public rides.",
-        ["Online events"] = "Host or join a private race or game of tag.",
+        ["Ride with friend"] = "Host a room or join one. Ride, race and play tag together.",
         ["Split screen"] = "Two riders on this device. Choose a layout and vehicles.",
         ["Tow rescue"] = "Choose a distance, then pull your partner out of the sand.",
-        ["Delivery route"] = "Drive between the depot, pump house and mine.",
-        ["Red Basin MX"] = "Race the motocross circuit against the clock.",
-        ["Parks & games"] = "Pick a jump line, practice tricks or play tag.",
         ["Ride setup"] = "Choose an activity, starting point and conditions.",
         ["Workshop"] = "Change parts, paint and performance.",
         ["Preferences"] = "Adjust handling, frame target, HUD and sound.",
@@ -43,7 +39,6 @@ public partial class GarageMenu : RefCounted
         ["Rider 2"] = "Player 2",
         ["Screen"] = "Layout",
         ["Ride with friend"] = "Online free ride",
-        ["Online events"] = "Online races & tag",
         ["Shake"] = "Camera shake"
     };
     public string page = "";
@@ -70,10 +65,6 @@ public partial class GarageMenu : RefCounted
                 "Split screen",
                 "Settings",
                 "Ride setup",
-                "Delivery route",
-                "Red Basin MX",
-                "Parks & games",
-                "Online events",
                 "Ride",
                 "Screen",
                 "Ride with friend",

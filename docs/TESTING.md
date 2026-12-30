@@ -10,7 +10,7 @@ tools/check terrain gameplay
 SLIPCREST_TEST_JOBS=1 tools/check multiplayer
 ```
 
-With no arguments, `tools/check` runs every group. Choose from `core`, `vehicles`, `terrain`, `gameplay`, `multiplayer`, `presentation` and `delivery`. The runner builds, imports resources and starts a separate process per suite. Logs go to `build/<suite>.log`. The two LAN suites share a port and run one at a time. Core also runs the Steam update tests and the shipping probe.
+With no arguments, `tools/check` runs every group. Choose from `core`, `vehicles`, `terrain`, `gameplay`, `multiplayer` and `presentation`. The runner builds, imports resources and starts a separate process per suite. Logs go to `build/<suite>.log`. The two LAN suites share a port and run one at a time. Core also runs the Steam update tests and the shipping probe.
 
 After the first import, iterate on a single suite with a Debug build. Repeat the import after changing assets.
 
@@ -35,7 +35,7 @@ for suite in bed_match coast_match terrain_arrays terrain_visibility; do
 done
 ```
 
-The first two compare shader samples to the CPU survey. Check region offsets, decoding scales, texel centers and the inland blend if they differ. The other two exercise the texture arrays and compare terrain with and without view clipping. Set `QA_SURFACE` to an existing directory to save failed visibility pairs.
+The first two compare shader samples to the CPU survey. Check region offsets, decoding scales, texel centers and the inland blend if they differ. The other two exercise the texture arrays and compare terrain with and without view clipping. Set `QA_SURFACE` to an existing directory to save failed visibility pairs. `ground_detail` renders the yards, trails, pan and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures.
 
 For longer drives, pass game arguments after the second `--`.
 
@@ -83,11 +83,11 @@ Run `tools/listen` with FFmpeg installed. It captures the game mix, checks for m
 To exercise real sockets without contacting a public room, point the harness at a local copy of the relay. Set `RELAY_PYTHON` if it needs its own interpreter.
 
 ```sh
-GAME_RELAY=/path/to/game_relay/server.py tools/check-copper-rooms
-GAME_RELAY=/path/to/game_relay/server.py tools/check-copper-rooms room_heron
+GAME_RELAY=/path/to/game_relay/server.py tools/check-rooms
+GAME_RELAY=/path/to/game_relay/server.py tools/check-rooms room_heron
 ```
 
-The harness starts a fresh loopback server per case. The menu case needs a display. The separate Heron case enables `SLIPCREST_TEST_WASH=1` for a compatible Debug session.
+The harness starts a fresh loopback server per case. The separate Heron case enables `SLIPCREST_TEST_WASH=1` for a compatible Debug session.
 
 ## Before shipping
 

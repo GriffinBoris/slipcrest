@@ -2,8 +2,6 @@ extends SceneTree
 
 const Field = preload("res://src/simulation/terrain/TerrainField.cs")
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
-static var FieldGamesApi = load("res://src/delivery/FieldGames.cs")
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Sand=preload("res://src/simulation/terrain/Sand.cs")
 const Machine=preload("res://src/simulation/vehicles/Machine.cs")
@@ -25,10 +23,7 @@ const Lane = preload("res://tests/fixtures/ContactDepthLane.cs")
 func traverse(model:int,rough:bool)->PackedFloat32Array:
 	var surface:=Lane.new()
 	surface.surveyed=rough
-	var m = MachineApi.Create(surface,mini(model,spec.MachineTruck))
-	var setup=spec.FieldGamesDefault.duplicate()
-	setup[0]=model
-	FieldGamesApi.tune(m,setup)
+	var m = MachineApi.Create(surface,model)
 	m.spawn(Vector2(331.,317.))
 	m.v.z=14.
 	m.parked=false
@@ -46,23 +41,19 @@ func traverse(model:int,rough:bool)->PackedFloat32Array:
 	return report
 
 func _initialize():
-	check(spec.ContactBedData.size()==256*256*4,"four contact surveys")
+	check(spec.ContactBedData.size()==256*256*3,"three contact surveys")
 	var world:=Sand.new()
 	var peer:=Sand.new()
-	var route = CopperRunApi.create()
 	var cell:=Vector2i(-5440,-6240)
 	var cached:=world.rock(cell)
-	world.haul=route
-	peer.haul=CopperRunApi.create()
-	check(world.soil.Samples == 0,"survey invalidates old support cache")
-	for layer in 4:
+	for layer in 3:
 		var seamless:=true
 		for j in 90:
 			var u:float=sin(.314*j)
 			var v:float=cos(.717*j)
 			seamless=seamless and absf(Field.ContactSample(u,v,layer)-Field.ContactSample(u-1.,v+1.,layer))<.000001
 		check(seamless,"wrapped contact scan "+str(layer))
-	var sites:=[Vector2(-219.,-253.),Vector2(-214.,-257.),Vector2(191.,-181.),
+	var sites:=[Vector2(-219.,-253.),Vector2(-214.,-257.),Vector2(-344.,642.),
 		Vector2(332.,344.),Vector2(1330.,-600.)]
 	for site:Vector2 in sites:
 		var low:=INF
@@ -74,8 +65,7 @@ func _initialize():
 			var p:=site+Vector2(.01*j-3.,.43*sin(j*.016))
 			var x:=p.x
 			var z:=p.y
-			var h = Field.Lift(x,z,8.*(1.-route.track(x,z)),Field.Ground(x,z),
-				Field.Prepared(p),world.playa(x,z))
+			var h = Field.Lift(x,z,minf(8.,12.*(1.-Field.Sundial(x,z).y)),Field.Ground(x,z),world.playa(x,z))
 			low=minf(low,h)
 			high=maxf(high,h)
 			if j:worst=maxf(worst,absf(h-last))
@@ -91,8 +81,8 @@ func _initialize():
 	world.add(road_cell,-.17,.8,false)
 	check(absf(world.height(p.x,p.y)-undug+.17)<.00001,"rut retains its measured depth")
 	check(world.rock(road_cell)==undug and peer.height(p.x,p.y)==undug,"stamps do not alter permanent support")
-	check(is_finite(cached) and Field.Lift(0.,0.,8.,0.,0.,0.)==0.,"no contact tile outside survey")
-	for model in 7:
+	check(is_finite(cached) and Field.Lift(0.,0.,8.,0.,0.)==0.,"no contact tile outside survey")
+	for model in spec.MachineTruck+1:
 		var rough:=traverse(model,true)
 		var flat:=traverse(model,false)
 		var rms:=0.

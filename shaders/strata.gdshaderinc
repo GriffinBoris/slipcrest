@@ -10,7 +10,6 @@ uniform sampler2DArray relief_map : repeat_enable, filter_linear_mipmap_anisotro
 // supplies mineral colour, so there is no baked blue sky or directional light.
 vec3 strata_tint(vec3 tex, float layer){
 	vec3 mean=vec3(.574,.514,.409);
-	if(layer==CLAY)mean=vec3(.493,.327,.209);
 	if(layer==CRUST)mean=vec3(.813,.662,.507);
 	if(layer==SCREE)mean=vec3(.300,.243,.196);
 	if(layer==CLIFF)mean=vec3(.513,.412,.315);

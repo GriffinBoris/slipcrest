@@ -2,7 +2,6 @@
 using Godot;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
-using Slipcrest.Delivery;
 using Slipcrest.Rendering.Effects;
 
 namespace Slipcrest.Runtime;
@@ -38,8 +37,6 @@ public partial class LivingDesert : Node3D
     public int DustCount => Live.Dust.Count;
 #endif
     public AudioStreamPlayer wings = new AudioStreamPlayer();
-    public DeliveryRoute water_job;
-    public Wildlife visitors = new Wildlife(new DesertSite { key = new Vector2I(1, 1), seed_id = 596, center = new Vector2(24, 42), wildlife = 2 });
 
     public override void _Ready()
     {
@@ -335,22 +332,6 @@ public partial class LivingDesert : Node3D
             if (site.whirlwind && dust.Count < WHIRLS * PUFFS)
             {
                 whirl(dust, site, terrain, eyes);
-            }
-        }
-        if (water_job != null && DesertMap.distance_sq(new Vector2(23.0f, 42.0f), eyes) < 118.0 * 118.0)
-        {
-            double t = water_job.clock;
-            for (int k = 0; k < 3; k++)
-            {
-                double drink = Mathf.SmoothStep(0.0, 1.0, water_job.water) * Mathf.SmoothStep(1.5, 10.0 + 1.92 * k, t - water_job.mill_time);
-                double ease = drink * (1.0 - water_job.retreat);
-                Vector2 dst = new Vector2((float)(22.26 + 1.26 * k), (float)(40.19 - .32 * (k % 2)));
-                Vector2 start = new Vector2((float)(27.32 + 2.3 * k), (float)(26.3 - 2.81 * k));
-                Vector2 pt = start.Lerp(dst, (float)ease);
-                double facing = Math.Atan2(dst.X - start.X, dst.Y - start.Y) * (1.0 - Mathf.SmoothStep(.89, 1.0, ease));
-                double walk = Math.Sin(ease * Math.PI);
-                facing += Math.PI * Mathf.SmoothStep(.05, .63, water_job.retreat);
-                visitors.oryx(this, terrain, pt, facing, t * 8.0 + k * 2.0, walk * .54, Math.Clamp(water_job.retreat, 0.0, 1.0), t + 2.2 * k);
             }
         }
         Display(Live);

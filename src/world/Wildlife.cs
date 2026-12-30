@@ -162,7 +162,7 @@ public partial class Wildlife : RefCounted
         }
     }
 
-    public void oryx(LivingDesert view, Sand terrain, Vector2 p, double yaw, double beat, double speed, double alert, double phase)
+    private void oryx(LivingDesert view, Sand terrain, Vector2 p, double yaw, double beat, double speed, double alert, double phase)
     {
         Basis body = new Basis(Vector3.Up, (float)yaw);
         Vector3 head = body.Z;

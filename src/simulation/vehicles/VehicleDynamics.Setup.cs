@@ -142,33 +142,6 @@ public partial class VehicleDynamics
         Wear = wear;
     }
 
-    // Both local and remote workshop builds apply this once after Setup and Equip.
-    public void TuneField(int vehicle, int acceleration, int speed)
-    {
-        double launch = .8 + .1 * Clamp(acceleration, 0, 7);
-        double stretch = .8 + .1 * Clamp(speed, 0, 7);
-        Pull *= launch;
-        ThrottleRate *= launch;
-        Watts *= launch * Sqrt(stretch);
-        Gearing /= stretch;
-        if (vehicle != 6 || _kind != 5) return;
-
-        const double weight = 1.12, lift = .038;
-        Mass *= weight;
-        Inertia *= (float)weight;
-        Damping *= Sqrt(weight);
-        Stiffness *= weight;
-        Gearing *= weight;
-        AirDrag *= 1.1;
-        Com += lift;
-        // The Expedition body sits higher. Keep the contact patch and cage
-        // consistent with the new center of mass, including after a recovery.
-        foreach (var wheel in _wheels) wheel.anchor -= Vector3.Up * (float)lift;
-        Cage(BodyRadius, BodyReach, Com);
-    }
-
-    public double RedlineMph() => 10250 / RpmPerRad * _wheels[^1].radius / (_ratios[6] * Gearing) * 2.2369363;
-
     public void Inflate(int front, int rear)
     {
         foreach (var w in _wheels)

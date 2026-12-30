@@ -73,7 +73,6 @@ struct Bed {
 };
 
 Bed bed_at(vec2 p, float d, float elevation,float debris){
-	float mx=basin_track(p);
 	float salt=playa(p);
 	float pad=yard(p);
 	Bed b=Bed(GRAVEL,0.,0.,0.,0.);
@@ -84,21 +83,15 @@ Bed bed_at(vec2 p, float d, float elevation,float debris){
 	if(elevation<16. && abs(p.x)>6.){
 		float loose=noise(p*.067)*.52+.48*noise(p*.287);
 		float scoured=smoothstep(.592,.81,loose);
-		if(haul_roads)scoured*=smoothstep(15.,22.,abs(basin_lane(p)));
 		wash=.85*scoured*(1.-smoothstep(5.,16.,elevation))*smoothstep(6.,16.,abs(p.x));
 	}
-	if(mx+salt+pad+wash+debris<=0. && d>=6.1)return b;
+	if(salt+pad+wash+debris<=0. && d>=6.1)return b;
 	float wear=noise(p*.36+41.)-.5;
 	float speck=noise(p*1.54)-.5;
 	if(salt>0.){
 		b.layer=CRUST;
 		// Blown-in sand collects on parts of the pan between shell plates.
 		b.cover=salt*(1.-.71*smoothstep(.27,.71,wear+.39*speck+.44*noise(p*.126)));
-	}else if(mx>0.){
-		b.layer=CLAY;
-		vec3 line=race_lines(p,basin_lane(p));
-		b.pressed=clamp(.53*line.x+.29*line.z+.11*speck+.061*wear,0.,1.);
-		b.cover=smoothstep(.0,.94,mx);
 	}else{
 		b.wear=lane_wear(pad,d);
 		float width=3.64+wear*1.32+speck*.72;
@@ -129,7 +122,7 @@ float bed_height(vec2 p,Bed b,float span){
 	float rate=max(.010,span*.0091)*2048.;
 	float ha=textureLod(relief_map,vec3(uv.a,b.layer),log2(rate/metres(b.layer))).b;
 	float hb=textureLod(relief_map,vec3(uv.b,uv.second),log2(rate*.847/metres(uv.second))).b;
-	float depth=b.layer==CRUST?.036:(b.layer==CLAY?.032:mix(.037,.046,b.ore));
+	float depth=b.layer==CRUST?.036:mix(.037,.046,b.ore);
 	float lift=(mix(ha,hb,bed_mix(uv,ha,hb))-.5)*depth*(1.-b.pressed*.55);
 	return b.cover*clamp(lift,-.012,.012)*(1.-smoothstep(6.4,18.5,span));
 }

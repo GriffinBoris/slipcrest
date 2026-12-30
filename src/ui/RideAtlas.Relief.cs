@@ -84,7 +84,7 @@ public partial class RideAtlas
         pen.Ui.DrawColoredPolygon(_arrow, color);
     }
 
-    private void DrawRelief(AtlasInk pen, RideGame g, CopperGame? district = null)
+    private void DrawRelief(AtlasInk pen, RideGame g)
     {
         var frame = ReliefMap.Frame;
         var ui = pen.Ui;
@@ -104,8 +104,7 @@ public partial class RideAtlas
             pen.Plate(590, 80 + i * 90, 920, 1, grid);
         }
 
-        if (district != null) DistrictRoutes(pen, district);
-        else if (CourseView) DrawCourse(pen, g);
+        if (CourseView) DrawCourse(pen, g);
         else
         {
             foreach (var (id, path) in _relief.Lines)
@@ -160,7 +159,7 @@ public partial class RideAtlas
                 ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Black, 6, true);
                 ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Amber, 3, true);
             }
-            if (district == null && !CourseView) PlaceNames(pen, frame);
+            if (!CourseView) PlaceNames(pen, frame);
         }
 
         if (!trails && span > 4000)
@@ -195,9 +194,9 @@ public partial class RideAtlas
             if (trails && project(flat(m)).DistanceTo(project(Entry)) < 32) continue;
             Arrow(pen, project(flat(m)), new Vector2(m.basis.Z.X, m.basis.Z.Z).Normalized(), i == 0 ? Cyan : Amber);
         }
-        if (district != null ? district.waypoint > 0 : has_pin)
+        if (has_pin)
         {
-            var waypoint = project(district != null ? district.map_place(district.waypoint) : pin);
+            var waypoint = project(pin);
             if (frame.Grow(-12).HasPoint(waypoint)) ui.DrawArc(waypoint, 10, 0, Mathf.Tau, 24, Amber, 3, true);
         }
         if (trails)

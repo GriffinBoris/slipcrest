@@ -18,15 +18,14 @@ Paths are relative to `src/`. A filename without a directory shares the precedin
 | World | `world/DesertMap.cs`, `Trailside.cs`, `Outposts.cs`, `WorldContacts.cs` | Stream sites and reuse their placements for scenery and collisions. |
 | Vegetation | `world/VegetationWorld.cs`, `CoastalForest.cs`, `rendering/terrain/ForestView.cs` | Share plant placement and physical trunks while each camera selects detail. |
 | Events | `gameplay/RaceSession.cs`, `RaceRun.cs`, `HeronRun.cs`, `ChallengeSession*.cs` | Score local rides and validate challenge progress. |
-| Delivery | `dune_light.tscn`, `delivery/CopperGame.cs`, `DeliveryRoute*.cs`, `FieldSession.cs`, `gameplay/BasinCircuit.cs` | Run the shift, service truck, solo games and shared MX course. |
 | Multiplayer | `network/FriendRide.cs`, `RoomRide*.cs`, `simulation/multiplayer/` | Separate transport and session membership from prediction and contact replay. |
 | Presentation | `game/RideGame.Presentation.cs`, `rendering/`, `camera/`, `audio/` | Update rigs, cameras, terrain, effects, stereo mixing and replay. |
-| Storage | `storage/TrailStore.cs`, `TrailArchive.cs`, `FieldGarage.cs`, `RidePreferences.cs` | Manage track slots, checked archive blocks, district builds and device settings. |
+| Storage | `storage/TrailStore.cs`, `TrailArchive.cs`, `RidePreferences.cs` | Manage track slots, checked archive blocks and device settings. |
 | Export probe | `RideProbe.cs` | Exercise the packaged game with `--headless -- --verify`. |
 
 ## Ownership and order
 
-A local ride owns one sand simulation and one machine per rider. Both cameras see the same edits. Rescue practice and network sessions use separate sand instances. The immutable survey bytes and textures can outlive a session. Each ride owns its water setting, delivery roads, clock, edits and active grains.
+A local ride owns one sand simulation and one machine per rider. Both cameras see the same edits. Rescue practice and network sessions use separate sand instances. The immutable survey bytes and textures can outlive a session. Each ride owns its water setting, clock, edits and active grains.
 
 At 120 Hz, `StepRide` consumes the local controls or predicted input. Wheel order matters because a later contact can encounter an earlier cut. Keep deterministic work on simulation time, in metres, seconds and radians. Keep camera position, draw order and wall-clock timing out of that work.
 

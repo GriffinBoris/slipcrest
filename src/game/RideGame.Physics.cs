@@ -233,7 +233,7 @@ public partial class RideGame
     // Leave space for contacts, cameras and smoothing at the far perimeter.
     // Everyone shares the same frame, even on a camp or a late join.
     internal const double RoomHalfWidth = 30_720;
-    private bool OpenRoom => session is RoomRide { playing: true, rally.copper: null };
+    private bool OpenRoom => session is RoomRide { playing: true };
     private double HalfWidth => OpenRoom ? RoomHalfWidth : HALF_WIDTH;
     internal double AreaExtent => HalfWidth - 4.0;
 

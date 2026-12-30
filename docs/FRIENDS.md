@@ -10,7 +10,7 @@ Everyone needs the same build to share terrain. Use **Garage → Updates** to co
 
 You can ride **Heron Wash** and race **Heron Fork** solo or in split screen. With that drop selected, creating a room, a private pair or a LAN ride starts everyone at Launch Valley. Choosing another supported drop still works. The wash stays dry online. The sea and the creek at Alder Flats still have water. Leaving restores your local drop and tracks.
 
-**Pause → Map** is directly below **Resume**. Press up from Resume to **Leave ride**. In the delivery district the Online tab also has **Return to solo**, which lets you keep riding in Copper Run.
+**Pause → Map** is directly below **Resume**. Press up from Resume to **Leave ride**.
 
 ## Internet rooms
 
@@ -26,10 +26,6 @@ Codes are reusable and easy to guess. Anyone who knows the code can enter an unl
 Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. When many packets arrive together, the game keeps each rider’s cuts in order and serves nearby riders first. In groups of five or more, a busy client can deposit distant ejecta into the banks immediately. Local tires always use the full solver.
 
 During online free rides, the lowest connected rider ID sends occasional height and compaction samples near other riders. The receiver gradually adjusts existing tracks, skipping fresh wheel marks and the ground within about 13 feet of the player. Rejoining clears stale work. Small differences in settled sand can remain. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
-
-### Online races and tag
-
-Select **Multiplayer → Online races & tag** to create a private ride or enter a four-digit code. See [the riding guide](../COPPER-RUN.md) for Copper Run activities. Regular rooms and Copper Run rooms use different vehicle and ground data. Everyone must enter the same mode.
 
 ### Riding together in Open Desert
 

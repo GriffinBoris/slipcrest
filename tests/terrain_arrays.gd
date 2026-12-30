@@ -52,7 +52,7 @@ func check_art(field: Field):
 		var layers: TextureLayered = field.material.get_shader_parameter(key)
 		checks+=1
 		if (not layers or layers.get_width()!=2048 or layers.get_height()!=2048
-				or layers.get_layers()!=5 or not layers.has_mipmaps()
+				or layers.get_layers()!=4 or not layers.has_mipmaps()
 				or field.gravel.get_shader_parameter(key)!=layers
 				or field.caster.material_override!=field.material):
 			failures+=1

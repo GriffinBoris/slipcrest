@@ -23,7 +23,6 @@ public partial class RideAtlas
     internal static int Available(RideGame g)
     {
         if (!g.session.playing) return TrailBook.All;
-        if (g.session is RoomRide { rally.copper: not null }) return 0;
         int bits = 0;
         for (int i = 0; i < SundialTrail.All.Length; i++)
         {
@@ -78,7 +77,7 @@ public partial class RideAtlas
         double step = _trailSample;
         _trailSample = 0;
         bool blocked = stranded != null || g.tow.attached ||
-            g.session is RoomRide room && (room.rally.playing || room.rally.copper != null || room.watching != 0);
+            g.session is RoomRide room && (room.rally.playing || room.watching != 0);
         for (int i = 0; i < g.active; i++)
         {
             var m = g.riders[i].As<Machine>();

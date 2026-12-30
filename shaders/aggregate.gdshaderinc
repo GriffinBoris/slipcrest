@@ -12,7 +12,6 @@ Aggregate ground_light(vec2 p,Bed b,vec2 dx,vec2 dy,float dist,vec3 sun){
 	float fines=noise(p*2.75+.68*stain)-.5;
 	float polish=b.pressed;
 	vec3 base_colour=mix(vec3(.203,.150,.109),vec3(.230,.128,.073),b.ore);
-	if(b.layer==CLAY)base_colour=vec3(.308,.150,.081);
 	if(b.layer==CRUST)base_colour=vec3(.744,.615,.452);
 	base_colour*=1.+.33*stain+.19*fines;
 	base_colour*=1.-.49*polish;

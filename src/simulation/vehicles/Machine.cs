@@ -215,10 +215,6 @@ public partial class Machine : RefCounted
     {
         get => physics.ThrottleRate;
     }
-    public double air_drag
-    {
-        get => physics.AirDrag;
-    }
     public double sag
     {
         get => physics.Sag;

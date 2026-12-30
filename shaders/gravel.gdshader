@@ -47,7 +47,6 @@ void vertex(){
 	float debris=talus(p,dist,gap);
 	float strip=1.-smoothstep(2.35,4.16,d);
 	float shoulder=smoothstep(2.32,3.53,d)*(1.-smoothstep(4.5,6.51,d));
-	float road=max(strip,basin_track(p));
 	if(clod){
 		float scoured=(1.-smoothstep(.0006,.003,abs(cut)))*
 			smoothstep(.46,.83,noise(p*1.427)*.68+.47*amount);
@@ -55,7 +54,7 @@ void vertex(){
 			float contact=pressure_at(p);
 			float rim=smoothstep(.004,.041,cut)*(1.-contact);
 			radius=(.006+.016*amount*amount)*rim;
-			radius+=scoured*amount*(.0098+.011*shoulder+.013*debris)*(1.-.72*road)*(1.-contact);
+			radius+=scoured*amount*(.0098+.011*shoulder+.013*debris)*(1.-.72*strip)*(1.-contact);
 			level=-.17;
 			h=base(p);
 		}
@@ -67,7 +66,7 @@ void vertex(){
 		h=base(p);
 		present*=1.-smoothstep(14.,42.,h);
 		present=max(present,smoothstep(.27,.68,cluster)*(.86*shoulder+.29*yard(p)));
-		present*=1.-.91*road;
+		present*=1.-.91*strip;
 		present*=1.-playa(p);
 		present*=1.-smoothstep(.009,.069,abs(cut));
 		// A clear run down the starting line.

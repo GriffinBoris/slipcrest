@@ -8,6 +8,7 @@ public partial class TerrainField
 {
     // Two metres per sample. The raw bed stores a signed change to the erg,
     // so the inner field and the entire perimeter remain bit-identical.
+    private const int Side = 2048;
     private static readonly Lazy<byte[]> Canyon = new(() => Read("sundial", Side * Side * 2));
     private static readonly Lazy<byte[]> CanyonLayers = new(() => Read("sundial_light", Side * Side * 4));
 

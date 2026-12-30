@@ -26,33 +26,6 @@
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_ground_01/gravel_ground_01_rough_2k.jpg"
     }
   },
-  "red_dirt_mud_01": {
-    "Diffuse": {
-      "size": 3246646,
-      "md5": "60f9448199841fade37e2d9cbf137cf9",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_dirt_mud_01/red_dirt_mud_01_diff_2k.jpg"
-    },
-    "Displacement": {
-      "size": 714487,
-      "md5": "9124e8f63325e681785ecb2ed23426c2",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_dirt_mud_01/red_dirt_mud_01_disp_2k.jpg"
-    },
-    "nor_gl": {
-      "size": 3096204,
-      "md5": "fb25b38248e9da0a789bc3c91564a804",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_dirt_mud_01/red_dirt_mud_01_nor_gl_2k.jpg"
-    },
-    "AO": {
-      "size": 1211343,
-      "md5": "ac7e2e17700b828881421bb52dea35e0",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_dirt_mud_01/red_dirt_mud_01_ao_2k.jpg"
-    },
-    "Rough": {
-      "size": 2541902,
-      "md5": "0b53e313d2c283260762f94a4c366e0d",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_dirt_mud_01/red_dirt_mud_01_rough_2k.jpg"
-    }
-  },
   "mud_cracked_dry_03": {
     "Diffuse": {
       "size": 3910412,

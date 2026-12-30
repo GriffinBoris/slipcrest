@@ -6,7 +6,7 @@ using GDictionary = Godot.Collections.Dictionary;
 namespace Slipcrest.Gameplay;
 
 // Fields 42–47 and the extension starting at 49 are also used for terrain
-// repair and checkpoint fragments. The district appends data from byte 216.
+// repair and checkpoint fragments.
 public partial class ChallengeSession
 {
     private const int Bytes = 316, MaxGates = 16;
@@ -19,7 +19,6 @@ public partial class ChallengeSession
     public bool Playing { get; set; }
     public bool Invitation { get; private set; }
     public bool Countdown { get; private set; }
-    public bool RingScores { get; private set; }
     public GDictionary Pins { get; } = new();
 
     private static void PutPoint(Span<byte> at, Vector2 point)
@@ -108,9 +107,9 @@ public partial class ChallengeSession
 
     // Only roster members on this connection can advertise or complete a round.
     // A new invitation must pass all checks before the current round is cleared.
-    public void Receive(byte[] packet, int id, GDictionary seats, bool district, Vector2 center, double extent, bool flooded)
+    public void Receive(byte[] packet, int id, GDictionary seats, Vector2 center, double extent, bool flooded)
     {
-        Invitation = Countdown = RingScores = false;
+        Invitation = Countdown = false;
         if (packet.Length != Bytes || !seats.ContainsKey(id)) return;
         ReadOnlySpan<byte> data = packet;
         if (data[49] == Extension)
@@ -131,7 +130,6 @@ public partial class ChallengeSession
         }
         if (host == 0 || token == 0 || mode > Mode.Heron || stage is < Stage.Open or > Stage.Results || data[16] > 1) return;
         if (!(time >= -4.1 && time <= 151 && result >= 0 && result < 4096)) return;
-        if (district ? mode is not (Mode.Tag or Mode.Moto or Mode.Stunt) : mode == Mode.Moto) return;
         if (id == host)
         {
             // Simultaneous invitations choose the older seat. Preserve running rounds.
@@ -157,7 +155,6 @@ public partial class ChallengeSession
             }
             if (mode != _mode || stage < _stage || start != Start || goal != Goal) return;
             if (mode is Mode.Tag or Mode.Infection) Tags(data, seats);
-            RingScores = district && mode == Mode.Tag;
             _syncAge = 0;
             if (_stage != stage && (stage == Stage.Countdown || _stage < Stage.Countdown || stage == Stage.Results))
             {
@@ -170,7 +167,7 @@ public partial class ChallengeSession
         if (data[16] != 0)
         {
             Seen(id);
-            if (!(district && mode == Mode.Tag && Roster.ContainsKey(id))) Roster[id] = result;
+            Roster[id] = result;
             Trap[id] = (int)data[48];
         }
         else Roster.Remove(id);

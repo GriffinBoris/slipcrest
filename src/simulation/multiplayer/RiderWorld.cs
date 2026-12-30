@@ -22,9 +22,6 @@ public partial class RiderWorld : RefCounted
 
     // At most nine peers. A packed prefix also preserves a stable iteration
     // order when a player leaves and their old identifier is later reused.
-    internal Vector3 PositionAt(int index) => _pose[index].Origin;
-    internal Vector3 VelocityAt(int index) => _motion[index].Velocity;
-
     private int Slot(int id) => Array.IndexOf(_entities, id, 0, Count);
     public void Clear() => Count = 0;
 

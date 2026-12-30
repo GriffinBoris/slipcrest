@@ -22,8 +22,6 @@ public partial class RoomRider : RefCounted
     public int number = 0;
     public double detail_delay = 0.0;
     public Vector3[] anchors = Array.Empty<Vector3>();
-    public GArray setup_key = new GArray();
-    public bool expedition = false;
 
     public void clear()
     {
@@ -53,10 +51,6 @@ public partial class RoomRider : RefCounted
             g.desert.AddChild(rig);
             rig.setup(model, true);
             rig.paint(build[7]);
-            if (expedition && ((RoomRide)g.session).rally.copper != null && ((RoomRide)g.session).rally.copper.works != null)
-            {
-                ((RoomRide)g.session).rally.copper.works.expedition(rig);
-            }
             rig.rims(build[8]);
             rig.headlights(g.weather > 0 && (g.weather != 5 || g.desert.lamp_needed));
         }

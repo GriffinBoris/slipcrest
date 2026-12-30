@@ -48,8 +48,7 @@ public partial class Sand
         steps.Add("Shading the slopes", 2, () => relief_texture());
         steps.Add("Shaping the banks", 2, () => loam_texture());
         steps.Add("Setting the rock faces", 1, () => cliff_texture());
-        steps.Add("Mapping the wind", 2, () => drift_texture());
-        steps.Add("Tracing the currents", 1, () => flow_texture());
+        steps.Add("Mapping the wind", 1, () => flow_texture());
         steps.Add("Preparing dusk", 2, () => twilight_texture());
         steps.Add("Shading the sand", 2, () =>
         {

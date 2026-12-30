@@ -9,7 +9,7 @@ namespace Slipcrest.Gameplay;
 public partial class ChallengeSession : RefCounted
 {
     // Values are wire IDs. Keep them in the same order as the mode picker.
-    private enum Mode { Climb, Drag, Jump, Crown, Rescue, Tag, Infection, Convoy, Stunt, Course, Moto, Heron }
+    private enum Mode { Climb, Drag, Jump, Crown, Rescue, Tag, Infection, Convoy, Stunt, Course, Heron }
     private enum Stage { Free, Open, Countdown, Live, Results }
     private const int Capacity = 10;
     private readonly int[] _seen = new int[Capacity];
@@ -26,12 +26,11 @@ public partial class ChallengeSession : RefCounted
     public double Elapsed { get; set; }
     public double Score { get; set; }
     public double TrapMph { get; private set; }
-    public bool Race => _mode is Mode.Climb or Mode.Drag or Mode.Rescue or Mode.Course or Mode.Moto or Mode.Heron;
+    public bool Race => _mode is Mode.Climb or Mode.Drag or Mode.Rescue or Mode.Course or Mode.Heron;
     public double Duration => Race ? 150 : 60;
     public bool Closed { get; private set; }
     public bool LostOwner { get; private set; }
     public bool Credit { get; private set; }
-    public BasinCircuit Circuit { get; } = new();
     public HeronRun Fork { get; } = new();
     public Vector2[] Gates { get; set; } = [];
     public int Next { get; private set; }
@@ -156,9 +155,6 @@ public partial class ChallengeSession : RefCounted
         var at = new Vector2(m.Position.X, m.Position.Z);
         switch (_mode)
         {
-            case Mode.Moto:
-                if (!Circuit.done && Circuit.Advance(at, dt, true) && Circuit.done) Score = Circuit.elapsed;
-                return;
             case Mode.Jump:
                 if (!_flight && !m.Grounded)
                 {

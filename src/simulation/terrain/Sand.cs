@@ -3,7 +3,6 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using FileAccess = Godot.FileAccess;
-using Slipcrest.Delivery;
 using Slipcrest.Simulation.Terrain;
 using Slipcrest.World;
 
@@ -73,21 +72,6 @@ public partial class Sand : RefCounted
         get => soil.Clock;
         set => soil.Clock = value;
     }
-    private DeliveryRoute _haul;
-    public DeliveryRoute haul
-    {
-        get => _haul;
-        set
-        {
-            if (_haul != value)
-            {
-                _haul = value;
-                vegetation.Clear();
-                this.field.HaulRoads = value?.RoadMap;
-                clear_bed();
-            }
-        }
-    }
     public Vector4 wind_frame
     {
         get => soil.WindFrame;
@@ -132,7 +116,7 @@ public partial class Sand : RefCounted
     public RandomNumberGenerator grains = new RandomNumberGenerator();
     private static ImageTexture relief_map;
     private static ImageTexture flow_tex;
-    private static ImageTexture drift_tex, loam_tex, cliff_foot;
+    private static ImageTexture loam_tex, cliff_foot;
     // The wind visits one interleaved strip of a patch at a time, independent of
     // the viewport. The lag before erosion preserves crisp just-laid tread.
     public const double FRESH_TIME = 20.0;
@@ -370,17 +354,6 @@ public partial class Sand : RefCounted
         return cliff_foot;
     }
 
-    public ImageTexture drift_texture()
-    {
-        if (drift_tex == null)
-        {
-            using var image = field.DriftImage();
-            image.GenerateMipmaps();
-            drift_tex = ImageTexture.CreateFromImage(image);
-        }
-        return drift_tex;
-    }
-
     public ImageTexture flow_texture()
     {
         if (flow_tex == null)
@@ -556,11 +529,6 @@ public partial class Sand : RefCounted
     {
         soil.Deposit(at, amount, lateral);
         soil.Flush();
-    }
-
-    public void clear_bed()
-    {
-        soil.ClearBed();
     }
 
     public double _bed_height(Vector2I cell)

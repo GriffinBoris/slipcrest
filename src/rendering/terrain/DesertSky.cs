@@ -161,8 +161,8 @@ public partial class DesertSky : Node3D
         key.LookAt(-MOON, Vector3.Up);
     }
 
-    public void quality(bool high) => quality(high, true, false, false);
-    public void quality(bool high, bool full_detail, bool economy, bool district)
+    public void quality(bool high) => quality(high, true, false);
+    public void quality(bool high, bool full_detail, bool economy)
     {
         env.SsaoEnabled = high && full_detail;
         env.SsilEnabled = high && full_detail;
@@ -172,12 +172,11 @@ public partial class DesertSky : Node3D
             env.VolumetricFogEnabled = false;
         }
         // Baked dune horizons take over beyond the two local shadow cascades.
-        bool short_range = economy || district;
-        key.DirectionalShadowMode = short_range ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
-        key.DirectionalShadowSplit1 = (float)(short_range ? .195 : .066);
-        if (short_range)
+        key.DirectionalShadowMode = economy ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
+        key.DirectionalShadowSplit1 = (float)(economy ? .195 : .066);
+        if (economy)
         {
-            key.DirectionalShadowMaxDistance = (float)(economy ? 42.0 : 51.0);
+            key.DirectionalShadowMaxDistance = 42.0f;
         }
         else
         {

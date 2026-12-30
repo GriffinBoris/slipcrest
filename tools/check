@@ -96,12 +96,6 @@ SUITES = {
         "sport_detail": "Sport detail",
         "heavy_detail": "Heavy detail",
     },
-    "delivery": {
-        "copper_bed": "Copper bed",
-        "copper_profile": "Copper profile",
-        "copper_rules": "Copper rules",
-        "basin_ride": "Basin ride",
-    },
 }
 
 
