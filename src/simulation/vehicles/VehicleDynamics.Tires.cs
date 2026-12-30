@@ -197,11 +197,16 @@ public partial class VehicleDynamics
     private static double Shearing(double loose, double packed) =>
         Smooth(.10, .48, loose / (1 - .82 * packed) * (1 - .35 * packed));
 
+    // Bars turned while the front brake holds against the engine, to swing the
+    // tail round the nose.
+    private double Pivot => _frontHold * _turn.Press;
+
     // At a walk the front pushes a wedge ahead of it before the sand resists.
+    // Pressed on against its brake, it already stands behind one.
     private double Knee(double flow, bool driven)
     {
         ref readonly var hold = ref Holds[_kind];
-        double push = driven ? 0 : .45 * (1 - Smooth(3, 13, Abs(_speed)));
+        double push = driven ? 0 : .45 * (1 - Smooth(3, 13, Abs(_speed))) * (1 - Pivot);
         return Mix(hold.Knee, hold.Yield * (1 + push), flow);
     }
 
@@ -311,7 +316,8 @@ public partial class VehicleDynamics
     private double Sideways(in Patch p, double along, double mu, double bite)
     {
         double knee = Knee(p.Flow, p.Driven);
-        double across = Abs(p.Side) / (Max(2, Abs(along)) * knee);
+        double least = p.Driven ? 2 : 2 - 1.2 * Pivot;
+        double across = Abs(p.Side) / (Max(least, Abs(along)) * knee);
         // Firm ground lets go for good once the tire slides across it.
         double hold = Grip(across, Curve(p.Flow)) * (1 - .24 * (1 - p.Flow) * Smooth(2, 7, across));
         if (!p.Driven) return hold;
@@ -319,7 +325,10 @@ public partial class VehicleDynamics
         double drive = Abs(p.Slip) * bite / Max(.1, mu);
         double total = Sqrt(drive * drive + across * across);
         double share = Abs(p.Side) / Max(.01, Sqrt(p.Side * p.Side + p.Slip * p.Slip));
-        double sliding = Min(hold, Max(.3 - .1 * p.Mud, share * Min(1, total)));
+        // A spinning tread keeps cutting an edge into fresh sand to lean on.
+        // Swept round a braked nose it finds none and has only friction.
+        double edge = (.3 - .1 * p.Mud) * (1 - Pivot);
+        double sliding = Min(hold, Max(edge, share * Min(1, total)));
         return Mix(hold, sliding, spin * Smooth(.8, 3.6, total)) * (1 - .42 * _drift);
     }
 
@@ -347,6 +356,8 @@ public partial class VehicleDynamics
         if (driven) Driven(p, ref mu, ref bite);
         double support = Support(p);
         double budget = Budget = support * mu, sideBudget = support * grip;
+        // A turned front tire driven against its brake leans on its wedge as well.
+        if (!driven) sideBudget *= 1 + Pivot * Brake;
         double used = Sideways(p, along, mu, bite);
         double lateral = -Sign(side) * used * sideBudget;
 
@@ -396,8 +407,9 @@ public partial class VehicleDynamics
         double inertia = Flywheel(!driven);
         speed = Clamp(speed + (torque - push * radius) * _dt / inertia, -46, 75 / radius);
         double rearBrake = _drift * 580 * (1 - .81 * _turn.Slide);
-        // To swing the tail round, a rider lets the front roll along its arc.
-        double ease = 1 - .96 * _frontHold * _turn.Press;
+        // To swing the tail round, a rider lets the front roll along its arc
+        // and squeezes harder as the machine starts to run away.
+        double ease = 1 - Pivot * (.96 - .576 * Smooth(4, 8, _turn.GroundSpeed));
         double braking = driven ? brake * 340 * (1 - _frontHold) + rearBrake : brake * 480 * ease;
         braking *= BrakeStrength[_kind];
         return Mathf.MoveToward(speed, 0, _dt * (braking + (Abs(_throttle) > .1 ? .36 : 1.6)) / inertia);
