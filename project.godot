@@ -7,6 +7,9 @@ config/icon="res://assets/mark.svg"
 run/main_scene="res://src/main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
+[autoload]
+ScriptRoots="res://src/ScriptRoots.cs"
+
 [display]
 window/size/viewport_width=1600
 window/size/viewport_height=900

@@ -23,12 +23,13 @@ func check(ok: bool, label: String):
 
 
 func run():
+	var children := root.get_child_count()
 	attachment()
 	await process_frame
 	for kind in [spec.MachineMx, spec.MachineUtility, spec.MachineRail, spec.MachineTwin]:
 		recover_with_rail(kind)
 		await process_frame
-	check(root.get_child_count() == 0, "all test tow lines were freed")
+	check(root.get_child_count() == children, "all test tow lines were freed")
 	print("Towing: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 0 if failures == 0 else 1)
 

@@ -13,6 +13,23 @@ public partial class LoadingFixture : RefCounted
     public bool ReadyToDraw { get; set; }
     public bool Advance() => _steps.Advance();
 
+    // Never keep an instance across a collection. The finalizer releasing
+    // the previous script owner used to race the next native binding.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void Construct() => GC.KeepAlive(new Machine());
+
+    public bool ScriptLifetime()
+    {
+        for (int i = 0; i < 512; ++i)
+        {
+            Construct();
+            GC.Collect(0, GCCollectionMode.Forced, true);
+            Thread.SpinWait(i % 100 * 10);
+        }
+        GC.WaitForPendingFinalizers();
+        return ResourceLoader.HasCached("res://src/simulation/vehicles/Machine.cs");
+    }
+
     // Count work, not elapsed time. Empty squares need no renderer.
     public int[] PreviewWork()
     {
