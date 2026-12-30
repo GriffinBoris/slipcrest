@@ -5,7 +5,6 @@ uniform vec4 riders[12];
 uniform int vehicles;
 uniform bool understory=false;
 uniform float nearness=1.;
-global uniform vec3 key_ray;
 #define THIN_LEAVES
 #define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
 varying float crown_gain;

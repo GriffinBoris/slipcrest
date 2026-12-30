@@ -29,7 +29,7 @@ void fragment(){
 	float dust=max((1.-smoothstep(-.02,.55+.6*broad,local.y))*.75,
 		smoothstep(.55,.95,(mat3(INV_VIEW_MATRIX)*NORMAL).y)*.55)*(.35+.65*fine);
 	finish=mix(finish,vec3(.47,.31,.18),dust);
-	ALBEDO=finish*open_shade(world);
+	ALBEDO=finish*under_clouds(world);
 	METALLIC=.82*metal*(1.-worn)*(1.-dust);
 	ROUGHNESS=clamp(mix(.86,.43,metal)+.30*(fine-.5)+.35*worn+.3*dust,.2,1.);
 	SPECULAR=.35;

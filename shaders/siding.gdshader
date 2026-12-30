@@ -140,7 +140,7 @@ void fragment(){
 	vec2 slope=(scan.ba*2.-1.)*relief*(k==RUBBER||k==SAND?0.:1.3);
 	NORMAL=normalize(NORMAL+slope.x*t/max(1e-7,length(t))-slope.y*b/max(1e-7,length(b)));
 
-	ALBEDO=finish*mix(.80,1.,shelter)*open_shade(world);
+	ALBEDO=finish*mix(.80,1.,shelter)*under_clouds(world);
 	AO=shelter;
 	EMISSION=glow;
 	METALLIC=metal;

@@ -64,9 +64,11 @@ public partial class EngineSound
         _mix.Canyon = Max(rock.X, Max(TerrainField.Sundial(point.X + 34, point.Y).X, TerrainField.Sundial(point.X - 34, point.Y).X));
         _mix.Woods = trees;
         bool night = _game?.weather == 2 || _game?.weather == DesertSky.CYCLE && _game.desert.lamp_needed;
-        double storm = m.sand.storm ? 1 : m.sand.wind_frame.Y;
-        double wind = Smooth(2, 18, m.sand.air.Length()) * (1 - .64 * trees);
-        double rush = Smooth(3, 37, (m.v - m.sand.air).Length());
+        var air = m.sand.air_at(m.p);
+        double wind = Smooth(2, 18, air.Length()) * (1 - .64 * trees);
+        double rush = Smooth(3, 37, (m.v - air).Length());
+        // The front rumbles across the dunes well before it arrives.
+        double storm = Max(m.sand.veil(m.p), .6 * m.sand.soil.Front.Roar(m.p));
         double high = Smooth(30, 130, m.p.Y);
         Loop(Clip.Breeze, Bus.World, (.12 + .08 * high) * (1 - wind * .76), .88 + wind * .24);
         Loop(Clip.Wind, Bus.World, rush * (helmet ? .39 : .26), .78 + .45 * rush);

@@ -54,7 +54,7 @@ void fragment(){
 	float h=.00045*lap+.0011*broad+.00042*fine+.00005*weave;
 	vec3 bend=sign(det)*(dFdx(h)*r+dFdy(h)*s)/max(abs(det),1.e-7);
 	NORMAL=normalize(n-clamp(bend,vec3(-.35),vec3(.35)));
-	vec3 open=open_shade(world);
+	vec3 open=under_clouds(world);
 	ALBEDO=cloth*mix(.55,1.,COLOR.g)*open;
 	AO=COLOR.g*(FRONT_FACING?1.:.55);
 	ROUGHNESS=.80-.12*broad;

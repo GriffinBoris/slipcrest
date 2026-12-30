@@ -233,13 +233,17 @@ public partial class Sand : RefCounted
 
     public double front_age(double t)
     {
-        return SandSimulation.FrontAge(t, sky_offset, soil.WindSeed);
+        return StormFront.AgeAt(t + sky_offset, soil.WindSeed);
     }
 
     public Vector4 airflow(double t)
     {
-        return soil.Airflow(t, storm, fronts, sky_offset, soil.WindSeed);
+        return SandSimulation.Airflow(t, storm);
     }
+
+    public Vector4 flow_at(double t, Vector3 p) => soil.FlowAt(t, p);
+    public Vector3 air_at(Vector3 p) => soil.AirAt(p);
+    public double veil(Vector3 p) => soil.Veil(p);
 
     public void sample_air()
     {

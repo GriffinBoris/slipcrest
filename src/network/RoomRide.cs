@@ -624,7 +624,7 @@ public partial class RoomRide : FriendRide
     public override void render(RideGame g, double dt)
     {
         _course(g);
-        if (markers is RideEvents course) course.ForkWind(g.sand.wind_frame, g.shake);
+        if (markers is RideEvents course) course.ForkWind(g.sand, g.sand.clock, g.shake);
         Vector3 at = focus(g).p;
         GArray near = new GArray(peers.Values);
         SortBy<RoomRider>(near, (a, b) => { return a.model.p.DistanceSquaredTo(at) < b.model.p.DistanceSquaredTo(at); });

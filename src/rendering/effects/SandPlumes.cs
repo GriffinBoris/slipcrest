@@ -151,7 +151,7 @@ public partial class SandPlumes : Node3D
                 Vector3 tangent = new Vector3(fan.direction.X, 0.0f, fan.direction.Y).Slide(n).Normalized();
                 pulse.forward = tangent * (float)fan.speed;
                 pulse.across = tangent.Cross(n) * (float)(fan.width / spans);
-                pulse.gust = sand.air.Slide(n) * .115f;
+                pulse.gust = sand.air_at(pulse.origin).Slide(n) * .115f;
                 pulse.energy = Math.Sqrt(fan.transport) * (1.0 - Mathf.SmoothStep(100.0, RANGE_SQ, dist));
                 pulse.energy *= 1.0 - .42 * Math.Abs(t);
                 pulse.turn = ((long)GD.Hash(new Vector3(q.X, (float)fan.age, q.Y)) & 65535) / 65535.0;
@@ -172,7 +172,7 @@ public partial class SandPlumes : Node3D
     {
         grit_frame.Clear();
         core_frame.Clear();
-        core_frame.Project(sand.in_flight, sand.clock, sand.air, grit_frame, MAX_PARCELS, GRAINS / 2, sand.field.Flooded, sand.sky_offset);
+        core_frame.Project(sand.in_flight, sand.clock, sand.air, sand.soil.Front, grit_frame, MAX_PARCELS, GRAINS / 2, sand.field.Flooded, sand.sky_offset);
         core_frame.draw(core);
     }
 

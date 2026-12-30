@@ -14,6 +14,8 @@ Settlement advances the clock and wind, moves unstable banks, integrates airborn
 
 Wind visits one interleaved strip per tick, with extra visits near riders on long rides. The upwind rise and curvature of the survey shelter hollows and expose crests. Below 8 m/s grains creep slowly. Stronger gusts carry material downwind according to the excess shear. Cold patches sleep until a new edit brings them back.
 
+`StormFront` moves a dust storm down the wind at 23 m/s, once every 12 minutes, in every weather except the standing sandstorm. The first one passes the centre of the map two and a half to four minutes into a ride. Its gale, dust and travel at a point depend only on the clock, so replicas agree without extra messages. `Air` and `WindFrame` hold the steady wind. Use `AirAt`, `FlowAt` and `Veil` for anything with a position. A wind visit answers for all the gale since the last one, throws grains to both sides and leaves about a quarter of a rut near a rider.
+
 On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses the same wave phase as the water surface and samples intervening crests between visits. Water must cover both sides of a transfer. Short hops wear the edge of a rut and longer hops move sand across it. Wind and surf both debit the donor by the amount deposited. Standing water in Heron Wash has no wave transport.
 
 ## One survey
@@ -55,6 +57,8 @@ Trees, shrubs and grass are full meshes near the camera and relit cards beyond. 
 Desert plants follow the ground. `assets/sand/runoff.bin` marks where water gathers, where talus lies below a cliff and where moving sand stays bare. Shrubs group along dry streams, below the mesas and in the hollows between dunes.
 
 The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate and distant range profile. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
+
+`dust_storm.gdshader` draws the storm over the finished scene in each view, below the interface. Each ray closes in on the boiling face, then gathers dust behind it up to the scene depth. The mesh is hidden while no storm is out. `storm.gdshaderinc` repeats the curves of `StormFront`, and `storm_cast` darkens the ground, plants and cliffs that the wall shades. The one sun and sky dim with the dust around the local riders.
 
 `VehicleDynamics.Grime.cs` keeps six numbers per machine: dust, mud, how damp the mud is, the height still wet, the height of the last waterline and how much of that wash still shows. They advance on simulation time and nothing in the physics reads them. `grime.gdshaderinc` draws them on every vehicle and rider material. Each part stores its transform at rest as instance uniforms, so mud and waterlines follow the whole machine across part seams. A turning part uses the lowest height it passes through. A clean surface skips the texture reads. The replay records the values with each pose.
 
@@ -102,6 +106,7 @@ For the headlands, prepare the scan intermediates once with the [cliff recipe](T
 | Mud on machines and riders | `python3 tools/mud.py` |
 | Ground layers and contact heights | Follow [Ground materials](#ground-materials) with C++17 and FFmpeg. |
 | Coastal soil and bark | `python3 tools/ground-sources.py --coast` then `tools/godot --headless -s tools/coast_materials.gd` |
+| Storm face | `python3 tools/billow.py` |
 | Cloud plate | `python3 tools/vapour.py` then `tools/godot -s tools/cumulus.gd` with a renderer |
 
 The reference ripple field and distant ranges are raw RGBA streams. Preserve their dimensions when encoding.

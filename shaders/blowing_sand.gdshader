@@ -5,7 +5,7 @@ render_mode world_vertex_coords, blend_mix, depth_draw_never, cull_disabled, uns
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 flow;
 varying vec4 puff;
-varying float sun;
+varying vec2 lamp;    // sunlight and the storm around the wisp
 
 // Each cell repeatedly sheds a wisp. The material follows the integrated
 // gust, so a lull slows existing wisps without teleporting them. Cells are
@@ -17,7 +17,8 @@ void vertex(){
 	vec2 cell=floor(MODEL_MATRIX[3].xz/spacing)+vec2(float(n%21),float(n/21))-10.;
 	vec2 key=cell+(far_field?vec2(197.,-43.):vec2(0.));
 	float duration=spacing*(far_field?1.58:2.78)*(.8+.4*grain(key));
-	float life=flow.x/duration+grain(key+71.);
+	vec2 gale=storm_wind(cell*spacing);
+	float life=(flow.x+gale.x)/duration+grain(key+71.);
 	key+=vec2(-83.,273.)*floor(life);
 	float f=fract(life);
 	float a=grain(key+130.);
@@ -26,7 +27,7 @@ void vertex(){
 	vec2 pos=start+downwind*((f-.5)*duration)+across*(flow.y+.67*sin(f*5.+b*TAU));
 	float range=length(pos-CAMERA_POSITION_WORLD.xz)/spacing;
 	float visible=smoothstep(.6,1.8,range)*(1.-smoothstep(6.,8.,range));
-	float gust=smoothstep(1.4,6.8,flow.z);
+	float gust=smoothstep(1.4,6.8,flow.z+gale.y);
 	float envelope=smoothstep(.0,.28,f)*(1.-smoothstep(.53,1.,f));
 	float h=base(pos);
 	float rise=h-base(pos-downwind*spacing*.64);
@@ -56,7 +57,7 @@ void vertex(){
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);
-	float storm=climate==3?1.:dust_front.y;
+	float storm=climate==3?1.:storm_veil(pos);
 	if(storm>0.){
 		opacity=mix(opacity,visible*envelope*(.43+.39*mask)*(.67+.44*b),storm);
 		depth*=1.+1.25*storm;
@@ -65,7 +66,7 @@ void vertex(){
 	float y=floor_y+lift+depth*(.66+.26*bow-UV.y);
 	VERTEX=vec3(p.x,y,p.y);
 	float horizon=climate==5?solar_horizon(p,floor_y):geology(p).x;
-	sun=(1.-smoothstep(.018,.68,horizon))*(1.-shade_at(VERTEX));
+	lamp=vec2((1.-smoothstep(.018,.68,horizon))*(1.-shade_at(VERTEX)),climate==3?0.:storm);
 	puff=vec4(a,b,f,opacity);
 }
 void fragment(){
@@ -78,7 +79,8 @@ void fragment(){
 	float z=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float soft=smoothstep(0.,.36,VERTEX.z-view.z/view.w);
-	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),sun)*(.87+.33*fog);
+	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),lamp.x)*(.87+.33*fog);
+	ALBEDO*=mix(vec3(1.),vec3(.60,.50,.39),lamp.y);
 	if(climate==1) ALBEDO*=vec3(1.,.47,.26);
 	if(climate==2) ALBEDO*=vec3(.022,.051,.146);
 	if(climate>=4) ALBEDO*=mix(mix(vec3(1.),vec3(1.,.47,.26),evening.x),vec3(.022,.051,.146),evening.y);

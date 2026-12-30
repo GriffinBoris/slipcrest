@@ -66,19 +66,37 @@ func weather():
 	var d := SkyWorld.new()
 	root.add_child(d)
 	var m = MachineApi.Create(s)
-	for t in [0.,64.,79.,132.,800.]:
-		s.clock = t
-		d.conditions(5,.1,[m])
-		s.sample_air()
-		var v = (s.airflow(t+.05).x-s.airflow(t-.05).x)*10.
-		expect(absf(v-s.wind_frame.z)<.027,"continuous integrated wind")
-		if t == 79. or t == 800.:
-			expect(s.air.length()>11. and d.front.y>.95 and d.lamp_needed,"gust front, fog and lamps")
-			expect(d.env.fog_density>.006,"visibility reduced")
-		elif t==132.:
-			expect(d.front.y==0. and s.air.length()<8.,"storm clears")
-	d.conditions(0,0.,[m])
-	expect(not s.fronts and d.front==Vector4.ZERO,"fixed preset stays clear")
+	# The wall crosses the desert down the wind, so a point 460 m farther along
+	# meets the same storm twenty seconds later.
+	var near = Vector3.ZERO
+	var far = Vector3(-.357,0.,.934)*460.
+	for sky in [0,5]:
+		d.conditions(sky,.1,[m])
+		var arrival: float = -s.front_age(0.)
+		expect(s.fronts and arrival>=150. and arrival<240.,"a storm finds every ride within its first minutes")
+		for lap in [0.,720.]:
+			for age in [-40.,-10.,2.,12.,30.,58.,100.]:
+				s.clock = arrival+lap+age
+				d.conditions(sky,.1,[m])
+				for at in [near,far]:
+					var v = (s.flow_at(s.clock+.05,at).x-s.flow_at(s.clock-.05,at).x)*10.
+					expect(absf(v-s.flow_at(s.clock,at).z)<.03,"continuous integrated wind")
+				var inside: bool = age==12. or age==30.
+				expect(d.front.y==1.,"the wall is in sight")
+				if inside: expect(s.air_at(near).length()>14. and s.veil(near)>.95 and d.lamps_at(near),"gale, dust and lamps")
+				if age==-10. or age==100.: expect(s.air_at(near).length()<8. and s.veil(near)==0.,"clear air on both sides")
+				if age==12.: expect(s.veil(far)==0. and s.air_at(far).length()<8.,"the storm has not reached the next valley")
+				if age==30.: expect(s.veil(far)>.5,"and then it has")
+			expect(s.veil(Vector3(0.,0.,-2500.))==0.,"the beach stays clear")
+	s.clock = -s.front_age(0.)+30.
+	d.conditions(0,.1,[m])
+	var dim: float = d.key.light_energy
+	s.clock += 200.
+	d.conditions(0,.1,[m])
+	expect(d.veil==0. and d.key.light_energy>dim*4.,"daylight returns behind the storm")
+	d.conditions(3,.1,[m])
+	expect(not s.fronts and d.front.y==0.,"a standing sandstorm has no wall")
+	expect(s.flow_at(9.,far)==s.airflow(9.) and s.veil(far)==1.,"and blows the same everywhere")
 	d.free()
 
 

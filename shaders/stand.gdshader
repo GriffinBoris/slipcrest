@@ -9,7 +9,6 @@ uniform sampler2DArray form : repeat_disable,filter_linear_mipmap;
 uniform float far_scale=1.;
 uniform float nearness=1.;
 uniform bool shadow_card=false;
-global uniform vec3 key_ray;
 global uniform vec4 air_mass;
 #define THIN_LEAVES
 #define CROWN_CARD

@@ -1,7 +1,6 @@
 shader_type spatial;
 // Scanned bark wraps the trunk in whole repeats, so it closes without a seam.
 // Alpha marks the cut leaf bases of a palm, which are fibre instead of bark.
-global uniform vec3 key_ray;
 // The far form that continues this plant, and where. Zero keeps the mesh.
 uniform int plant=0;
 instance uniform float limit=0.;

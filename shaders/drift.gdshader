@@ -20,7 +20,7 @@ void fragment(){
 	float fine=texture(grain,UV*1.7).r;
 	float speck=texture(grain,UV.yx*4.3).g;
 	ALPHA=smoothstep(-.02,.075,high+.07*(fine-.5)+.05*(speck-.5));
-	ALBEDO=COLOR.rgb*(.74+.52*fine)*(.86+.28*broad)*mix(.80,1.,COLOR.a)*open_shade(world);
+	ALBEDO=COLOR.rgb*(.74+.52*fine)*(.86+.28*broad)*mix(.80,1.,COLOR.a)*under_clouds(world);
 	AO=COLOR.a;
 	ROUGHNESS=.96;
 	SPECULAR=.32;

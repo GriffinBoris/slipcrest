@@ -23,16 +23,14 @@ public partial class RideGame
         }
         desert.shimmer = shake;
         desert.conditions(weather, dt, riders);
-        if (weather == DesertSky.CYCLE)
+        foreach (Variant item in rigs)
         {
-            foreach (Variant rigValue in rigs)
-            {
-                VehicleRig rig = rigValue.As<VehicleRig>();
-                rig.headlights(desert.lamp_needed);
-            }
+            var rig = item.As<VehicleRig>();
+            rig.headlights(desert.lamps_at(rig.vehicle.p));
         }
+        WarnOfStorm();
         @event.sync(riders[0].As<Machine>().p);
-        @event.ForkWind(sand.wind_frame, shake);
+        @event.ForkWind(sand, sand.clock, shake);
         if (training)
         {
             rescue.Sync(sand.clock);

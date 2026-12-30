@@ -107,6 +107,7 @@ public partial class RideGame
                 CastShadow = source.CastShadow, CustomAabb = new Aabb(-Vector3.One, Vector3.One * 2)
             });
         }
+        desert.WarmStorm();
         return samples;
     }
 

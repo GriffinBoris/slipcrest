@@ -24,6 +24,8 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 
 Open **Pause → Map**. Weather, sandworms and map size are under **Pause → Desert**. On the map, move up or down to select a destination and left or right to change zoom. Switch between **Places** and **Trails** with the bumpers or **Q / E**. **A / Enter** pins a target. **X / C** travels when the map offers it. Local split-screen riders move together. During a race, inspect the course and gates here.
 
+Every 12 minutes a sandstorm rolls in from the coast and crosses the desert. You can see the wall coming, hear it and follow it on the map. Inside you get a gale, dim light and about a hundred metres of sight, and the storm fills in your tracks. It moves at 51 mph, so a fast machine can outrun it. The beach and the woods stay clear. Choose **Sandstorm** as the weather to ride in one that never passes.
+
 The 13 Sundial trails run in either direction. Select a trail and press **Y / R** to reverse the elevation profile and starting point. Ride into the trail from the junction. The clock starts 12 m in, so you can turn or line up at the sign. Stay within 15 m of the route and ride through the far timing line. Times are kept by vehicle and direction.
 
 ## Heron Fork

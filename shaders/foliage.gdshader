@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode cull_disabled;
 global uniform vec4 air_mass;
 #define THIN_LEAVES
-global uniform vec3 key_ray;
 // The far form that continues this plant, and where. Zero keeps the mesh.
 uniform int plant=0;
 instance uniform float limit=0.;

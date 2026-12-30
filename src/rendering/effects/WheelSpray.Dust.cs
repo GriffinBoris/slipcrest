@@ -176,7 +176,7 @@ public partial class WheelSpray
                 continue;
             }
             double radius = puff.Billow ? .55 + (2.3 + 1.9 * puff.Spread) * Pow(f, .62) : .157 + (1.07 + .85 * puff.Spread) * Sqrt(f) * density;
-            var delta = sand.WindSince(age);
+            var delta = sand.WindSince(age, puff.Start);
             var travel = Downwind * delta.X + Crosswind * delta.Y;
             var drift = travel * (float)(.51 * Smooth(0, .72, age)) + Vector3.Down * (float)(.24 * age);
             double eddy = Tau * puff.Spread + age * 4.17;

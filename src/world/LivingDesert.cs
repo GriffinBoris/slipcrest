@@ -371,7 +371,7 @@ public partial class LivingDesert : Node3D
             return;
         }
         Vector3 @base = new Vector3(p.X, (float)terrain.@base(p.X, p.Y), p.Y);
-        Vector3 air = terrain.air.LimitLength(8.0f);
+        Vector3 air = terrain.air_at(@base).LimitLength(8.0f);
         double scale_factor = terrain.storm ? 1.3 : .86 + .28 * Math.Sin(t * .25 + phase);
         for (int i = 0; i < PUFFS; i++)
         {
@@ -391,7 +391,7 @@ public partial class LivingDesert : Node3D
         // travels one cell before it fades, well outside its usual patch.
         Vector2 along = new Vector2(Sand.DOWNWIND.X, Sand.DOWNWIND.Z);
         Vector2 across = along.Orthogonal();
-        Vector4 wind = terrain.wind_frame;
+        Vector4 wind = terrain.flow_at(terrain.clock, new Vector3(site.center.X, 0, site.center.Y));
         for (int i = 0; i < 2; i++)
         {
             double offset = (site.seed_id % 179) + i * 43.0;

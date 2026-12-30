@@ -302,9 +302,9 @@ public partial class RideEvents : Node3D
         AddChild(ForkFlags);
     }
 
-    public void ForkWind(Vector4 flow, bool fullMotion)
+    public void ForkWind(Sand world, double time, bool fullMotion)
     {
-        ForkFlags?.WindAt(flow, fullMotion);
+        ForkFlags?.WindAt(world.flow_at(time, ForkFlags.Position), fullMotion);
     }
 
     public void add_gate(int k, Sand world, bool finish)

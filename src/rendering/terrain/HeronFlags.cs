@@ -49,7 +49,7 @@ public partial class HeronFlags : MeshInstance3D
         Mesh = banner.Bake();
         MaterialOverride = _cloth;
         ExtraCullMargin = 1;
-        WindAt(sand.WindFrame, true);
+        WindAt(sand.FlowAt(Position), true);
     }
 
     private sealed class Builder

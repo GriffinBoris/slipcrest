@@ -69,6 +69,24 @@ func weather():
 	expect(high < .012 and high < low * .75, "sandstorm scours an exposed crest first")
 	expect(absf(volume(s)) < 1.e-7, "storm volume")
 	s.Reset()
+	s.storm = false
+	# A wall of dust half a minute away, then its gale, then clear air again.
+	s.fronts = true
+	s.sky_offset = -30. - s.front_age(0.)
+	cut(s, CREST)
+	for i in 160:
+		s.add(Vector2i(128 * (i % 16), 128 * (i / 16)), -.001, 0., false)
+	var before := volume(s)
+	advance(s, 24)
+	var waiting := depth(s, CREST)
+	advance(s, 246)
+	var buried := depth(s, CREST)
+	print("  Before / after a passing storm (mm) ", waiting * 1000., " / ", buried * 1000.)
+	expect(waiting > .0195 and buried < .009, "a passing storm buries tracks nobody is near")
+	expect(absf(volume(s) - before) < 1.e-7, "passing storm volume")
+	s.fronts = false
+	s.sky_offset = 0.
+	s.Reset()
 	s.add(Vector2i.ZERO, -.18)
 	s.settle(DT)
 	expect(s.pixel(0, 0) > -.17, "a fresh steep wall collapses on the first tick")

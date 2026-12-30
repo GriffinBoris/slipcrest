@@ -16,7 +16,7 @@ void vertex(){
 	float weight=smoothstep(.016,.26,UV.x)*smoothstep(-.82,1.85,wp.y);
 	VERTEX.y-=3.26*(1.-weight)+min(8.,max(.9,wp.y*.53))*(1.-smoothstep(14.,25.,span));
 	VERTEX.y-=max(.0,wp.y)*smoothstep(1320.,1600.,span);
-	rim_visibility=ridge_visibility(wp,0.)*(1.-shade_at(wp));
+	rim_visibility=ridge_visibility(wp,0.)*(1.-cloud_shade(wp));
 }
 
 void fragment(){

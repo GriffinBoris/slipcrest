@@ -51,19 +51,31 @@ public partial class SandSimulation
 
     internal long WindSeed { get; private set; }
     internal bool Storm, FrontsEnabled;
+    internal StormFront Front { get; private set; }
     // The beacons synchronize a 12-minute cycle for the sky and ocean.
     // Keep ages, settling and checkpoint times on the local tick clock.
     internal double SeaClock => Clock + SkyOffset;
     internal double SkyOffset { get; set; }
 
-    internal Vector4 WindSince(double age) =>
-        WindFrame - Airflow(Clock - age, Storm, FrontsEnabled, SkyOffset, WindSeed);
+    // Air and WindFrame hold the steady wind. These add the storm at a point.
+    internal Vector4 FlowAt(Vector3 p) => FlowAt(Clock, p);
+    internal Vector4 FlowAt(double t, Vector3 p)
+    {
+        var front = FrontAt(t);
+        return Airflow(t, Storm) + new Vector4((float)front.Travel(p), 0, (float)front.Gust(p), 0);
+    }
+
+    internal Vector3 AirAt(Vector3 p) => Air + StormFront.Downwind * (float)Front.Gust(p);
+    internal Vector4 WindSince(double age, Vector3 p) => FlowAt(p) - FlowAt(Clock - age, p);
+    internal double Veil(Vector3 p) => Storm ? 1 : Front.Veil(p);
+    internal StormFront FrontAt(double t) => FrontsEnabled ? StormFront.At(t + SkyOffset, WindSeed) : default;
 
     public void SampleAir(bool storm, bool fronts, double offset, long seed)
     {
         (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
-        WindFrame = Airflow(Clock, storm, fronts, offset, seed);
-        Air = new Vector3(-.357f, 0, .934f) * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
+        WindFrame = Airflow(Clock, storm);
+        Front = FrontAt(Clock);
+        Air = StormFront.Downwind * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
     }
 
     private void Strip(Patch patch, int patches)
@@ -72,7 +84,7 @@ public partial class SandSimulation
         int row = patch.Strip * 73;
         patch.Strip = (patch.Strip + 1) & 127;
         if (patch.Strip == 0) patch.Stamp = Clock + Max(0, 4 - patches * (128.0 / 120));
-        Blown += Erode(patch, row, patches, Air);
+        Blown += Erode(patch, row, patches);
     }
 
     // Alternate between local riders, visiting 25 patches near each.
@@ -101,7 +113,7 @@ public partial class SandSimulation
         }
         if (_shore.Count > 0) Swash();
         if (_slides.Count > 0) Slid = Cascade(_slides, Clock, Slid);
-        if (_grains.Count > 0) Tossed = Fly(_grains, Clock, Air, Tossed);
+        if (_grains.Count > 0) Tossed = Fly(_grains, Clock, Tossed);
         bool undercut = false;
         foreach (var front in _slides)
         {

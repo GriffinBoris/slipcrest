@@ -18,7 +18,7 @@ void fragment(){
 	float dust=.018+.20*smoothstep(.42,.85,film)*(.4+.8*wipe);
 	float facing=clamp(dot(NORMAL,VIEW),0.,1.);
 	float mirror=.04+.96*pow(1.-facing,5.);
-	ALBEDO=vec3(.44,.33,.23)*dust*open_shade(world);
+	ALBEDO=vec3(.44,.33,.23)*dust*under_clouds(world);
 	ALPHA=clamp(dust+mirror,0.,1.);
 	// Old float glass is not quite flat.
 	NORMAL=normalize(NORMAL+vec3(film-.5,wipe-.5,0.)*.035);

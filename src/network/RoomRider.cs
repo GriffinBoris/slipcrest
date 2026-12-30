@@ -52,7 +52,7 @@ public partial class RoomRider : RefCounted
             rig.setup(model, true);
             rig.paint(build[7]);
             rig.rims(build[8]);
-            rig.headlights(g.weather > 0 && (g.weather != 5 || g.desert.lamp_needed));
+            rig.headlights(g.desert.lamps_at(model.p));
         }
         rig.Visible = distance < 1100.0;
         if (rig.Visible)
@@ -69,10 +69,7 @@ public partial class RoomRider : RefCounted
             }
             model.physics.Weather(model.sand.soil, dt);
             rig.wear(model.physics);
-            if (g.weather == 5)
-            {
-                rig.headlights(g.desert.lamp_needed);
-            }
+            rig.headlights(g.desert.lamps_at(model.p));
         }
         if (distance < 130.0)
         {

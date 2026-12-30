@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using Slipcrest.Simulation.Terrain;
 using GArray = Godot.Collections.Array;
 using Environment = Godot.Environment;
 
@@ -21,6 +22,8 @@ public partial class DesertSky : Node3D
     public double cycle_time = 0.0;
     public bool lamp_needed = false;
     private float _horizonBlend;
+    // Storm light from the last frame is still on the sun and sky.
+    private bool _dimmed;
     public Vector4 cloud_state = Vector4.Zero;
     public Vector3 sun_dir = MOON.Normalized();
     public Vector3 moon_dir = MOON.Normalized();
@@ -38,7 +41,7 @@ public partial class DesertSky : Node3D
     private static readonly Haze Day = new(new Color("8bacd0"), .000274f, .557f, .095f, .29f);
     private static readonly Haze Amber = new(new Color("f5b08a"), .000603f, .48f, .227f, .24f);
     private static readonly Haze Night = new(new Color("778dc5"), .00058f, .104f, .026f, 0);
-    private static readonly Haze Storm = new(new Color("efac6c"), .0137f, .664f, .16f, 0);
+    private static readonly Haze Dusty = new(new Color("efac6c"), .0137f, .664f, .16f, 0);
 
     // Eyes open up to moonlight, though it stays too dim for much colour.
     private void Vision(double night)
@@ -63,7 +66,13 @@ public partial class DesertSky : Node3D
 
     public int climate = -1;
     public double storm_time = 0.0;
+    // The front line, whether a storm is out, storms gone by and heat shimmer.
     public Vector4 front = Vector4.Zero;
+    // Dust in the air around the local riders, from none to one.
+    public double veil = 0.0;
+    internal StormFront Storm { get; private set; }
+    private MeshInstance3D _wall;
+    private ShaderMaterial _dust;
     public bool shimmer = true;
     public double budget = 1.0;
     public const double DUSK_LENGTH = 180.0;
@@ -142,6 +151,7 @@ public partial class DesertSky : Node3D
         we.Environment = env;
         AddChild(we);
         AddChild(key);
+        if (DisplayServer.GetName() != "headless") RaiseWall();
         key.LightColor = new Color("fff0df");
         key.LightEnergy = 3.06f;
         key.ShadowEnabled = true;
@@ -161,6 +171,29 @@ public partial class DesertSky : Node3D
         key.DirectionalShadowBlendSplits = true;
         key.ShadowBlur = .8f;
         key.LookAt(-MOON, Vector3.Up);
+    }
+
+    // One rectangle covers every view after the scene and its dust are drawn.
+    private void RaiseWall()
+    {
+        _dust = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/dust_storm.gdshader"), RenderPriority = 120 };
+        _dust.SetShaderParameter("billow", GD.Load<Texture2D>("res://assets/sky/billow.png"));
+        _wall = new MeshInstance3D
+        {
+            Name = "DustStorm",
+            Mesh = new QuadMesh { Size = Vector2.One * 2 },
+            MaterialOverride = _dust,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = new Aabb(new(-65536, -2048, -65536), new(131072, 4096, 131072)),
+            Visible = false
+        };
+        AddChild(_wall);
+    }
+
+    // Draw it once behind the loading cover. The next frame hides it again.
+    public void WarmStorm()
+    {
+        if (_wall != null) _wall.Visible = true;
     }
 
     public void quality(bool high) => quality(high, true, false);
@@ -194,11 +227,11 @@ public partial class DesertSky : Node3D
 
     public void _dusk(double dt)
     {
-        if (dt <= 0.0 && sky_stamp >= 0.0)
+        if (dt <= 0.0 && sky_stamp >= 0.0 && !_dimmed)
         {
             return;
         }
-        if (sky_stamp == DUSK_LENGTH)
+        if (sky_stamp == DUSK_LENGTH && !_dimmed)
         {
             return;
         }
@@ -235,6 +268,15 @@ public partial class DesertSky : Node3D
         }
     }
 
+    // A replay shows the sky and storm of its own moment, seen from its camera.
+    private (double Time, Vector3 At)? _replay;
+    public void replay(int index, GArray riders, double time, Vector3 at)
+    {
+        _replay = (time, at);
+        conditions(index, 0, riders);
+        _replay = null;
+    }
+
     public void conditions(int index, double dt, GArray riders)
     {
         foreach (Variant mValue in riders)
@@ -243,14 +285,14 @@ public partial class DesertSky : Node3D
             if (m != null && m.sand != null)
             {
                 m.sand.storm = index == 3;
-                m.sand.fronts = index == CYCLE;
+                m.sand.fronts = index != 3;
             }
         }
         bool changed = index != climate;
         if (changed)
         {
             climate = index;
-            env.AmbientLightSkyContribution = index is 0 or 1 ? .68f : .335f;
+            env.AmbientLightSkyContribution = OpenSky;
             _horizonBlend = index == 1 ? 1 : 0;
             // Reading POSITION anywhere in a sky invalidates radiance as
             // each camera moves, so neither of them does.
@@ -285,32 +327,37 @@ public partial class DesertSky : Node3D
         }
         Sand terrain = !(riders.Count == 0) ? riders[0].As<Machine>().sand : null;
         front = Vector4.Zero;
+        veil = 0;
         if (index == 4)
         {
             _dusk(dt);
         }
         else if (index == CYCLE)
         {
-            _cycle(terrain != null ? terrain.clock + terrain.sky_offset : cycle_time + dt);
-            if (terrain != null)
-            {
-                _front(terrain.front_age(terrain.clock));
-            }
+            _cycle(terrain != null ? (_replay?.Time ?? terrain.clock) + terrain.sky_offset : cycle_time + dt);
         }
-        else if (changed)
+        else if (changed || _dimmed)
         {
             _fixed(index);
+        }
+        _dimmed = false;
+        Storm = default;
+        if (terrain != null && index != 3)
+        {
+            terrain.sample_air();
+            Storm = terrain.soil.FrontAt(_replay?.Time ?? terrain.clock);
+            Spread(riders);
         }
         if (index == 3)
         {
             storm_time += dt;
             double pulse = Math.Sin(.68 * storm_time + 1.7 * Math.Sin(.22 * storm_time));
-            env.FogDensity = (float)(Storm.Density * (1.0 + .224 * pulse));
+            env.FogDensity = (float)(Dusty.Density * (1.0 + .224 * pulse));
             key.LightEnergy = (float)(Energy[index] * (1.0 - .17 * pulse));
         }
         // Use near-field light shafts only in suspended dust and night air.
         // Distant extinction remains governed by the horizon fog.
-        double thickness = Math.Max(front.Y, index == 3 ? 1.0 : (lamp_needed ? .14 : 0.0));
+        double thickness = Math.Max(veil, index == 3 ? 1.0 : (lamp_needed ? .14 : 0.0));
         bool fog = env.SsaoEnabled && budget >= .82 && thickness > .01;
         if (env.VolumetricFogEnabled != fog)
         {
@@ -326,27 +373,35 @@ public partial class DesertSky : Node3D
         _air(terrain);
     }
 
-    // X is signed front distance, Y local optical thickness, Z wall
-    // visibility, W heat shimmer. The dry lee gradually clears after passage.
-    public void _front(double age)
+    private float OpenSky => climate is 0 or 1 ? .68f : .335f;
+
+    // The wall is drawn at its place on the map. The one sun and sky that all
+    // views share dim with the dust around the local riders.
+    private void Spread(GArray riders)
     {
-        double veil = Mathf.SmoothStep(-5.0, 12.0, age) * (1.0 - Mathf.SmoothStep(43.0, 76.0, age));
-        double wall = Mathf.SmoothStep(-49.0, -24.0, age) * (1.0 - Mathf.SmoothStep(42.0, 74.0, age));
-        front = new Vector4((float)(-age * 23.0), (float)veil, (float)wall, 0.0f);
-        if (wall <= 0.0)
-        {
-            return;
-        }
-        double gust = .88 + .12 * Math.Sin(age * .73 + 1.41 * Math.Sin(age * .32));
-        key.LightEnergy *= (float)(1.0 - .67 * veil);
-        key.LightColor = key.LightColor.Lerp(new Color("ffbb79"), (float)veil);
-        env.FogDensity = (float)Mathf.Lerp(env.FogDensity, .0104 * gust, veil);
-        env.FogAerialPerspective *= 1 - (float)veil;
-        env.FogLightColor = env.FogLightColor.Lerp(new Color("e9aa70"), (float)veil);
-        env.FogSunScatter = (float)Mathf.Lerp(env.FogSunScatter, .18, veil);
-        env.AmbientLightColor = env.AmbientLightColor.Lerp(new Color("ffd6ae"), (float)veil);
-        lamp_needed = lamp_needed || veil > .47;
+        StormFront storm = Storm;
+        front = new Vector4((float)(storm.Age * StormFront.Speed), storm.Live ? 1 : 0, (float)storm.Passes, 0);
+        if (!storm.Live) return;
+        if (_replay is { } shot) veil = storm.Veil(shot.At);
+        else foreach (Variant rider in riders) veil += storm.Veil(rider.As<Machine>().p) / riders.Count;
+        Color light = key.LightColor * key.LightEnergy;
+        Color fill = env.AmbientLightColor * env.AmbientLightEnergy;
+        _dust?.SetShaderParameter("sunlight", new Vector3(light.R, light.G, light.B));
+        _dust?.SetShaderParameter("skylight", new Vector3(fill.R, fill.G, fill.B));
+        Color air = env.FogLightColor * env.FogLightEnergy;
+        _dust?.SetShaderParameter("haze", new Vector4(air.R, air.G, air.B, env.FogDensity));
+        env.AmbientLightSkyContribution = OpenSky * (1 - .7f * (float)veil);
+        if (veil <= 0) return;
+        _dimmed = true;
+        key.LightEnergy *= (float)(1 - .9 * veil);
+        key.LightColor = key.LightColor.Lerp(new Color("ffcf9c"), (float)veil);
+        // Dust spreads the light evenly, so the shade fills in.
+        env.AmbientLightEnergy *= 1 + 1.5f * (float)veil;
+        env.AmbientLightColor = env.AmbientLightColor.Lerp(new Color("e0c6a6"), (float)veil);
     }
+
+    /// <summary>Whether a rider at this point needs headlights.</summary>
+    public bool lamps_at(Vector3 p) => lamp_needed || Storm.Veil(p) > .47;
 
     public void _fixed(int index)
     {
@@ -358,7 +413,7 @@ public partial class DesertSky : Node3D
         env.AmbientLightColor = day ? new Color("b0ccec") : late ? new Color("aabed8") : Fill[index];
         env.AmbientLightEnergy = day ? .356f : late ? .41f : (float)Ambient[index];
         Vision(index == 2 ? 1 : 0);
-        Atmosphere(index switch { 0 => Day, 1 => Amber, 2 => Night, _ => Storm });
+        Atmosphere(index switch { 0 => Day, 1 => Amber, 2 => Night, _ => Dusty });
     }
 
     // Eight minutes of daylight and four of night. The accelerated clock is
@@ -403,8 +458,7 @@ public partial class DesertSky : Node3D
         if (terrain != null)
         {
             Vector4 flow = terrain.wind_frame;
-            // Integrated travel remains continuous through a gust. Use a steady
-            // upper wind through a storm transition, unlike saltating grit.
+            // The upper wind stays steady while a storm passes below.
             double distance = terrain.clock * 9.1 + (flow.X - terrain.clock * (terrain.storm ? 13.8 : 4.1)) * .82;
             drift = new Vector2(-.357f, .934f) * (float)distance;
             drift += new Vector2(.934f, .357f) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(terrain.clock * .041));
@@ -422,8 +476,9 @@ public partial class DesertSky : Node3D
         }
         if (shimmer && env.SsaoEnabled && new GArray { 0, CYCLE }.Contains(climate))
         {
-            front.W = (float)(Mathf.SmoothStep(.18, .73, sun_dir.Y) * (1.0 - front.Y));
+            front.W = (float)Mathf.SmoothStep(.18, .73, sun_dir.Y);
         }
+        _wall.Visible = front.Y > 0;
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);

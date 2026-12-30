@@ -25,7 +25,7 @@ public partial class SandSimulation
         return -1;
     }
 
-    public double Fly(GrainWorld world, double clock, Vector3 wind, double tossed)
+    public double Fly(GrainWorld world, double clock, double tossed)
     {
         int alive = 0;
         for (int i = 0; i < world.Count; ++i)
@@ -37,7 +37,7 @@ public partial class SandSimulation
             {
                 var p = m.Position;
                 var v = m.Velocity;
-                var q = load.Predict(m, t, wind, Flooded, out var dv, out bool immersed, SkyOffset);
+                var q = load.Predict(m, t, AirAt(m.Position), Flooded, out var dv, out bool immersed, SkyOffset);
                 if (immersed) load.Moisture = 1;
                 m.Age += t;
                 m.Update = clock;

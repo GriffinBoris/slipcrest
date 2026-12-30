@@ -58,11 +58,11 @@ public partial class WormMotion : RefCounted
                 if (when >= 0 || when < Track) continue;
                 var ridge = a + (a - b).Normalized() * (float)(-when * 9) + right * (float)(Sin(when * 3.2) * 1.6);
                 ridge.Y = (float)sand.Height(ridge.X, ridge.Z);
-                Cloud(dust, ridge, t - when + .055, .37, sand.Air, 4);
+                Cloud(dust, ridge, t - when + .055, .37, sand.AirAt(a), 4);
             }
         }
-        Cloud(dust, a, t + .13, size, sand.Air, 44);
-        Cloud(dust, b, t - Bite + .11, size, sand.Air, 44);
+        Cloud(dust, a, t + .13, size, sand.AirAt(a), 44);
+        Cloud(dust, b, t - Bite + .11, size, sand.AirAt(b), 44);
         dust.draw(mist);
         n = 0;
         for (int k = 0; k < 2; ++k)

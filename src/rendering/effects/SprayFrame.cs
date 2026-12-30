@@ -16,8 +16,11 @@ public partial class SprayFrame : RefCounted
     public void add(Vector3 point, Vector3 size, Color data) => Buffer.add(point, size, data);
     public void draw(MultiMesh mesh) => Buffer.draw(mesh);
     public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit,
-        int capacity, int gritLimit, bool flooded, double skyOffset = 0) =>
-        Buffer.Project(grains, clock, air, grit.Buffer, capacity, gritLimit, flooded, skyOffset);
+        int capacity, int gritLimit, bool flooded, double skyOffset) =>
+        Project(grains, clock, air, default, grit, capacity, gritLimit, flooded, skyOffset);
+    internal void Project(GrainWorld grains, double clock, Vector3 air, StormFront front, SprayFrame grit,
+        int capacity, int gritLimit, bool flooded, double skyOffset) =>
+        Buffer.Project(grains, clock, air, front, grit.Buffer, capacity, gritLimit, flooded, skyOffset);
 }
 
 // Live lists are reused each draw. A replay slot owns a separate copy of
@@ -75,7 +78,7 @@ internal sealed class SprayBuffer
 
     // Predict from the staggered 30 Hz integrator without advancing the
     // physical packets. Optical depth scales with volume per projected area.
-    public void Project(GrainWorld grains, double clock, Vector3 air, SprayBuffer grit, int capacity, int gritLimit, bool flooded, double skyOffset = 0)
+    public void Project(GrainWorld grains, double clock, Vector3 air, StormFront front, SprayBuffer grit, int capacity, int gritLimit, bool flooded, double skyOffset)
     {
         const double pitch = SoilGrid.Pitch;
         for (int i = 0; i < grains.Count && Count < capacity; ++i)
@@ -85,7 +88,8 @@ internal sealed class SprayBuffer
             if (volume < .000002) continue;
             ref readonly var m = ref grains.Movement[i];
             double dt = Clamp(clock - m.Update, 0, .03334);
-            var at = load.Predict(m, dt, air, flooded, out var dv, out bool immersed, skyOffset);
+            var wind = air + StormFront.Downwind * (float)front.Gust(m.Position);
+            var at = load.Predict(m, dt, wind, flooded, out var dv, out bool immersed, skyOffset);
             // Submerged grains continue to settle in the physical integrator.
             // The wake field shades the suspension. Transparent air plumes
             // would otherwise composite over the water on their way down.

@@ -171,4 +171,18 @@ public partial class RideGame
         status = msg;
         status_time = 1.8;
     }
+
+    // Once for each storm, as its wall comes within half a minute.
+    private void WarnOfStorm()
+    {
+        double due = sand.soil.Front.Due(riders[0].As<Machine>().p);
+        if (due is < 30 and > 20 && _stormDue >= 30 && mode == RideGame.Mode.RIDE)
+        {
+            notify_user("Sandstorm    /    30 seconds away");
+            status_time = 4;
+        }
+        _stormDue = due;
+    }
+
+    private double _stormDue;
 }

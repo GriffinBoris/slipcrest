@@ -6,32 +6,19 @@ namespace Slipcrest.Simulation.Terrain;
 
 public partial class SandSimulation
 {
-    public static double FrontAge(double seconds, double offset, long seed) =>
-        Mathf.PosMod(seconds + offset - 52 - seed % 69 + 340, 720.0) - 340;
-
-    private static double Ramp(double t)
-    {
-        if (t > 16) return t - 8;
-        if (t <= 0) return 0;
-        double u = t / 16;
-        return 16 * u * u * u * (1 - u * .5);
-    }
-
-    // XY accumulates wind displacement. ZW is its time derivative.
-    public Vector4 Airflow(double t, bool storm, bool fronts, double offset, long seed)
+    // The steady wind and its lulls. XY accumulates displacement along and across
+    // the wind. ZW is its time derivative.
+    public static Vector4 Airflow(double t, bool storm)
     {
         double a = .74 * t, b = 1.63 * t, c = .51 * t, d = 1.13 * t;
-        double speed = storm ? 13.8 : 4.1, pace = speed, extra = 0;
-        if (fronts)
-        {
-            double age = FrontAge(t, offset, seed);
-            pace += 10.3 * (Smooth(0, 16, age) - Smooth(0, 16, age - 48));
-            double cycles = Floor((t + offset - 52 - seed % 69 + 340) / 720);
-            extra = 10.3 * (cycles * 48 + Ramp(age) - Ramp(age - 48));
-        }
-        return new((float)(speed * t + extra + 2.6 * Sin(a) + .66 * Sin(b)), (float)(2.05 * Sin(c) + .45 * Sin(d)),
-            (float)(pace + 1.924 * Cos(a) + 1.0758 * Cos(b)), (float)(1.0455 * Cos(c) + .5085 * Cos(d)));
+        double speed = storm ? 13.8 : 4.1;
+        return new((float)(speed * t + 2.6 * Sin(a) + .66 * Sin(b)), (float)(2.05 * Sin(c) + .45 * Sin(d)),
+            (float)(speed + 1.924 * Cos(a) + 1.0758 * Cos(b)), (float)(1.0455 * Cos(c) + .5085 * Cos(d)));
     }
+
+    // Grains creep below the entrainment threshold, then saltation grows with the
+    // excess shear stress.
+    private static double Transport(double speed) => speed * (.000004 + .000011 * Max(0, speed * speed - 64));
 
     // Sample the same upwind rise and crest curvature as blowing_sand.
     private double Exposure(Vector2I key)
@@ -45,18 +32,36 @@ public partial class SandSimulation
 
     // Only the resident schedule erodes. Never thaw an archive on behalf
     // of an observer or pull material across a missing tile boundary.
-    private double Erode(Patch patch, int row, int patches, Vector3 air)
+    private double Erode(Patch patch, int row, int patches)
     {
         var key = patch.Key;
-        double speed = air.Length();
-        double gust = Clamp(.28 + speed * .174, .36, 1.57);
+        // A visit answers for all the wind since the last one, so a storm that
+        // crossed between two visits still moves its share.
         double interval = Max(4, patches * (128.0 / 120));
-        // A little creep below the entrainment threshold, then saltation
-        // grows with the excess shear stress.
-        double shear = Max(0, speed * speed - 64);
-        double rate = Min(.34, 1 - Exp(-interval * patch.Exposure * speed * (.000004 + .000011 * shear)));
+        double speed = Air.Length();
+        var center = new Vector3((float)((key.X + .5) * Side * Pitch), 0, (float)((key.Y + .5) * Side * Pitch));
+        double blown = Front.GaleSeconds(center, interval);
+        double moved = Hop(patch, row, Air, 0, Min(.34, 1 - Exp(-patch.Exposure * Transport(speed) * (interval - blown))));
+        if (blown > .01)
+        {
+            var air = Air + StormFront.Downwind * (float)StormFront.Force;
+            double load = patch.Exposure * Transport(air.Length()) * blown;
+            // Eddies throw the grains to both sides, so ruts that lie along the
+            // wind fill as well. Strong wind takes several short hops.
+            int hops = Clamp((int)Ceiling(load / .4), 1, 8);
+            for (int i = 0; i < hops; ++i)
+                moved += Hop(patch, row, air, (i + (row & 1)) % 3 - 1, Min(.34, 1 - Exp(-load / hops)));
+        }
+        _grid.Flush();
+        return moved * Pitch * Pitch;
+    }
+
+    private double Hop(Patch patch, int row, Vector3 air, int side, double rate)
+    {
+        var key = patch.Key;
+        double gust = Clamp(.28 + air.Length() * .174, .36, 1.57);
         int dz = 2 + (int)Floor(gust * 2);
-        int dx = (int)Round(dz * air.X / Max(.8, air.Z), MidpointRounding.AwayFromZero);
+        int dx = (int)Round(dz * air.X / Max(.8, air.Z), MidpointRounding.AwayFromZero) + side * dz;
         double moved = 0;
         var origin = key * SoilGrid.Side;
         for (int i = 0; i < SoilGrid.Side; ++i)
@@ -92,7 +97,6 @@ public partial class SandSimulation
             Transfer(b, flux, enqueue: false);
             moved += Abs(flux);
         }
-        _grid.Flush();
-        return moved * Pitch * Pitch;
+        return moved;
     }
 }

@@ -290,11 +290,14 @@ public partial class GroundMesh : MeshInstance3D
         bind_surface(EveningUniform, new Vector2((float)gold, (float)night));
     }
 
-    public void wind_at(Vector4 flow)
+    // Plants near the rider share one wind. The blowing sand finds the storm at
+    // each wisp, so it only needs the steady part.
+    public void wind_at(Vector4 steady) => wind_at(steady, steady);
+    public void wind_at(Vector4 steady, Vector4 flow)
     {
         _woodland?.Wind(flow);
         _blades.SetShaderParameter(FlowUniform, flow);
-        drift.SetShaderParameter(FlowUniform, flow);
+        drift.SetShaderParameter(FlowUniform, steady);
         grass.SetShaderParameter(FlowUniform, flow);
         scrub.SetShaderParameter(FlowUniform, flow);
     }
@@ -336,7 +339,7 @@ public partial class GroundMesh : MeshInstance3D
     public void sync(Vector3 pos)
     {
         if (_woodland == null && ForestView.Prepare(pos.Z)) _woodland = new ForestView(this, _blades);
-        wind_at(model.wind_frame);
+        wind_at(model.wind_frame, model.flow_at(model.clock, pos));
         if (pos.Z < -1440) TimeSurf(model.soil.SeaClock);
         var stand = new Vector2I(Mathf.FloorToInt(pos.X / 16), Mathf.FloorToInt(pos.Z / 16));
         if (stand != _stand)

@@ -217,6 +217,7 @@ public partial class WheelSpray
         if (intensity > 0) EmitGrit(m, dt, intensity, roost);
         else _budget = 0;
         _lifetime = 1.15 - Max(.56 * Smooth(9, 28, m.Velocity.Length()), Min(.5, m.Air));
+        var air = sand.AirAt(m.Position);
         int count = 0;
         for (int i = 0; i < Active; i++)
         {
@@ -226,7 +227,7 @@ public partial class WheelSpray
             var v = packet.Velocity;
             float size = packet.Size, wet = packet.Moisture;
             double fine = 1 - Smooth(.48, 2.7, size);
-            var relative = v - sand.Air * (float)(.064 + .29 * fine * (1 - .72 * wet));
+            var relative = v - air * (float)(.064 + .29 * fine * (1 - .72 * wet));
             float step = (float)Min(dt, age);
             double drag = (.073 + .105 * fine) * (1 - .41 * wet) * relative.Length();
             var dv = (Vector3.Down * (float)VehicleDynamics.Gravity - relative * (float)drag) * step;
