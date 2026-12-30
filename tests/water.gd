@@ -215,6 +215,33 @@ func sea(kind: int):
 	var idle = Coast.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
 
+# Flat out from the sand through the 1.6 m sets of Kestrel Beach, at eight moments
+# of a set. Whoever waits for a good one gets out.
+func breakers(kind: int):
+	var good := 0
+	for k in 8:
+		var out = Coast.new().PutToSea(kind,60.,22.,1.,0.,9.,false,PADDLES,9.*k+2.)
+		good += int(not out.lost and out.falls==0 and out.distance>100.)
+	print("  %s gets out through the big sets at %d moments of 8"%[NAMES[kind],good])
+	expect(good>=4,NAMES[kind]+" gets out through the big sets")
+
+# A tire and a skid plate meet the water little by little. A big jump into the
+# sea may jolt a bit more than one onto sand, never slam, and leaves some way.
+func land(kind: int):
+	var ride := launch(kind,3.,18.)
+	var m = ride[1]
+	m.p.y = LEVEL+m.com+2.
+	m.grounded = false
+	for w in m.wheels: w.compression = -w.sag
+	var hit := 0.
+	for i in 130:
+		var was: float = m.v.y
+		step(ride,1.)
+		hit = maxf(hit,1.+(m.v.y-was)/DT/9.81)
+	print("  %s lands on the sea from 2 m with %.1f g and keeps %.0f of 18 m/s"%[NAMES[kind],hit,m.v.length()])
+	expect(hit>3. and hit<7.5 and m.crash_count==0,NAMES[kind]+" lands softly on water, %.1f g"%hit)
+	expect(m.v.length()>8.,NAMES[kind]+" keeps way after a landing on water")
+
 func run():
 	for kind in 6:
 		rise(kind)
@@ -224,6 +251,8 @@ func run():
 		wade(kind)
 		wake(kind)
 		sea(kind)
+		breakers(kind)
+		land(kind)
 		await process_frame
 	print("Water: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)
