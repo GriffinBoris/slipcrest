@@ -67,10 +67,10 @@ public partial class CoastalFixture : RefCounted
     /// <summary>Ride straight out to sea. Returns the seconds and metres ridden
     /// past the last ground the tires touched, the speed at the end, and whether
     /// the machine was brought back to shore. A log gives one line per half second.</summary>
-    public Godot.Collections.Dictionary PutToSea(int model, float x, float speed, float gas, float turn, double seconds, bool log)
+    public Godot.Collections.Dictionary PutToSea(int model, float x, float speed, float gas, float turn, double seconds, bool log, int tread = 0)
     {
         using var sand = new Sand(7);
-        using var rider = Machine.Create(sand, model);
+        using var rider = Machine.Create(sand, model, new Godot.Collections.Array { tread });
         var start = Strand(x, 45);
         rider.spawn(start, PI);
         rider.v = new(0, 0, -speed);

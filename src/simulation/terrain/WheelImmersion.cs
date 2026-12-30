@@ -3,14 +3,23 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Terrain;
 
-/// <summary>The tire volume and projected areas between the moving bed and
-/// the free surface. All lengths in metres. Center is relative to the hub.
-/// Plan is the wet tread ahead of the hub, seen from above.</summary>
+/// <summary>The part of a tire between the moving bed and the free surface. All
+/// lengths in metres. Center is relative to the hub and Volume is what the tire
+/// displaces. Water meets the tread at the angle of the arc it is wet to, so
+/// Nose and Ramp are the integrals of sin² and sin·cos along that arc: how much
+/// of the speed the tread feels as drag and as lift. Lugs that turn push back
+/// along the same Ramp, and once the hub is under, the top of the tire undoes the
+/// work of its foot. Plan is the tread seen from below, one half of it, and Side
+/// the wet flank with the edges of the lugs.</summary>
 public readonly record struct WheelImmersion(double Height, double Volume, double Center,
-    double Front, double Side, double Plan)
+    double Nose, double Ramp, double Plan, double Side)
 {
-    public double Fraction { get; init; } = 1;
-    private const double Density = 1000;
+    internal const double Density = 1000;
+    // Machines are meant to sink. Of the outline of a tire, count only the rubber.
+    private const double Solid = .1;
+    // How deep a skin of water the lugs carry. How hard water resists a flat foot
+    // that comes down on it and a flank that is pushed across it.
+    private const double Lug = .016, Heave = .6, Keel = .28;
     public double Buoyancy => Density * 9.81 * Volume;
 
     // Exact area of a disc below ordinate y, measured from its centre.
@@ -23,9 +32,6 @@ public readonly record struct WheelImmersion(double Height, double Volume, doubl
 
     private static double Band(double radius, double low, double high) =>
         Segment(radius, high) - Segment(radius, low);
-
-    private static double Span(double radius, double low, double high) =>
-        Max(0, Min(radius, high) - Max(-radius, low));
 
     // Approximate the rounded shoulders with the area-weighted widths of
     // the casing, shoulder and tread bands in mx450.py and motorsport.py.
@@ -53,14 +59,13 @@ public readonly record struct WheelImmersion(double Height, double Volume, doubl
         double area = (casingWidth - shoulderWidth) * Band(shoulder, lo, hi)
                     + (shoulderWidth - treadWidth) * Band(crown, lo, hi)
                     + treadWidth * circle - casingWidth * rim;
-        double face = (casingWidth - shoulderWidth) * Span(shoulder, lo, hi)
-                    + (shoulderWidth - treadWidth) * Span(crown, lo, hi)
-                    + treadWidth * (hi - lo);
-        // The tread ahead of the hub planes on the water. Above the hub it
-        // turns back, so a drowned tire has no lift left.
-        double chord = Sqrt(Max(0, radius * radius - hi * hi));
-        return new((hi - lo) * aspect, Max(0, area) * width, .5 * (hi + lo) * aspect,
-            width * face, Max(0, circle - rim) * aspect, chord * width * face / (hi - lo));
+        double tread = width / (2 * radius);
+        // However little of it is wet, the lugs carry a skin of water up with them.
+        double skin = width * Lug * Min(1, (hi - lo) / (2 * Lug));
+        double plan = width * (hi < 0 ? Sqrt(radius * radius - hi * hi) : radius);
+        return new((hi - lo) * aspect, Solid * Max(0, area) * width, .5 * (hi + lo) * aspect,
+            tread * circle + skin, tread * Max(0, lo * lo - hi * hi), plan,
+            Max(0, circle - rim) * aspect + .15 * plan);
     }
 
     // Estimate how much of the trailing tire crosses the channel cleared by
@@ -71,46 +76,40 @@ public readonly record struct WheelImmersion(double Height, double Volume, doubl
         double overlap = Min(Min(width, rear), Max(0, .5 * (width + rear) - Abs(offset)));
         double missing = overlap / rear * Min(1, lead / Height);
         double fill = 1 - missing * Exp(-seconds * Sqrt(9.81 * lead) / (2 * width));
-        return this with { Fraction = fill, Volume = fill * Volume, Front = fill * Front, Side = fill * Side, Plan = fill * Plan };
+        return this with { Volume = fill * Volume, Nose = fill * Nose, Ramp = fill * Ramp, Plan = fill * Plan, Side = fill * Side };
     }
 
-    // Water thrown forward and down by the sloping tread at the waterline. The
-    // pressure follows the speed into that slope, so the same term slows a
-    // wading wheel, softens a landing and carries a fast tire on the surface.
-    // Sinking counts double, which stops a skimming machine from bouncing.
-    // A tread turning faster or slower than the water pushes like a paddle.
-    // Use static wheel share to round off impacts at speed.
-    public WaterPush Push(in Skim skim, double along, double across, double vertical, double tread, double share)
+    // The pressure on the tread grows with the speed of the water and with how
+    // squarely it strikes. A tire that stands deep meets it with a steep face and
+    // is mostly held back, a fast one runs on the flat of its foot. The flank is a
+    // rudder, with a side force that grows with speed and slip, and lugs that turn
+    // faster than the water passes push like paddles. Weight is the share the
+    // tire carries at rest.
+    public WaterPush Push(in Skim skim, double along, double across, double sinking, double tread, double weight)
     {
-        double flow = Sqrt(along * along + across * across);
-        double speed = Sqrt(flow * flow + vertical * vertical);
-        double level = Sqrt(Front * Front + Plan * Plan);
-        if (level <= 0) return default;
-        double rise = Front / level, flat = Plan / level;
-        double into = flow * rise - 2 * vertical * flat;
-        // A deep, narrow tire parts the water instead of riding on it.
-        double parted = 1 - .7 * Smooth(.4, .8, rise);
-        double pressure = .5 * Density * skim.Lift * parted * speed * into;
-        // Rising out of the water, only a weak suction holds the tire back.
-        if (into < 0) pressure *= .3;
-        pressure /= 1 + Abs(pressure) * level / (3.2 * share);
-        // Past a point the splash sheds, so no depth stops a wheel dead.
-        double drag = Max(0, pressure) * Front * skim.Drag;
-        drag /= (1 + drag / (.6 * share)) * Max(.01, flow);
-        double side = .5 * Density * skim.Keel * Side * flow;
-        side /= 1 + side * Abs(across) / (.6 * share);
+        double flow = Sqrt(along * along + across * across + sinking * sinking);
+        double q = .5 * Density * flow;
+        // A sliding flank leans on the water and has to push the heap along.
+        double lean = q * Keel * Side;
+        double drag = q * (skim.Drag * Abs(along) * Nose + skim.Lift * Max(0, sinking) * Ramp) + .6 * lean * Abs(across);
+        // Past a point the water parts and leaves a hole behind the tire.
+        double limit = drag / (.75 * weight);
+        drag /= Sqrt(1 + limit * limit);
         double over = tread - along;
-        double thrust = .5 * Density * skim.Paddle * level * over * Abs(over);
-        thrust /= 1 + Abs(thrust) / (.55 * share);
-        return new(thrust - drag * along, -(drag + side) * across, pressure * Plan, thrust);
+        // Lugs are cut to pull. A tire that turns too slowly slips through.
+        // What the rest of the wet arc churns up is lost.
+        double shove = .5 * Density * skim.Paddle * over * Max(over, -.15 * over);
+        return new(shove * Ramp - Sign(along) * drag, -lean * across,
+            Buoyancy + q * skim.Lift * Abs(along) * Ramp, q * Heave * Plan, shove * (Ramp + .5 * Nose));
     }
 }
 
-/// <summary>How a machine's tires meet the water: pressure under the tread,
-/// the part of it felt as drag, side grip of the flank and thrust of the
-/// spinning lugs.</summary>
-public readonly record struct Skim(double Lift, double Drag, double Keel, double Paddle);
+/// <summary>How a machine's tires meet the water, as shares of the dynamic
+/// pressure: lift under the tread, drag on its face and thrust of the turning
+/// lugs.</summary>
+public readonly record struct Skim(double Lift, double Drag, double Paddle);
 
-/// <summary>Force of the water on one tire in the wheel's own directions, with
-/// the thrust that also loads the axle.</summary>
-public readonly record struct WaterPush(double Along, double Across, double Vertical, double Thrust);
+/// <summary>Force of the water on one tire in the wheel's own directions. It is
+/// carried by Lift less Damping times the speed at which it rises. Load is what
+/// the axle feels.</summary>
+public readonly record struct WaterPush(double Along, double Across, double Lift, double Damping, double Load);

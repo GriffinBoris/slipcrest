@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Terrain;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
 
@@ -25,6 +26,7 @@ public partial class VehicleDynamics
     public double Wall { get; private set; }
     public double Bend { get; private set; }
     public double Strut { get; private set; }
+    public double Float { get; private set; }
 
     public void Chassis(int tread, double paddle, double load)
     {
@@ -82,8 +84,10 @@ public partial class VehicleDynamics
     // The wheel hangs between two springs, its leg and its own tire, so it is
     // solved in small steps with the body carried along. Lean is how much further
     // it is up than the other wheel on its axle, up how upright it meets the ground.
-    // Returns the mean push of the ground and leaves that of the leg in Strut.
-    private double Carry(Tire w, double reach, double leaving, double up, double lean)
+    // Water pushes on the same wheel, so the leg feels it as it feels the ground,
+    // and rising is how fast the body leaves it. Returns the mean push of the
+    // ground and leaves those of the leg and the water in Strut and Float.
+    private double Carry(Tire w, double reach, double leaving, double up, double lean, in WaterPush water, double rising)
     {
         const int Steps = 4;
         ref readonly var hub = ref Hubs[_kind];
@@ -94,10 +98,12 @@ public partial class VehicleDynamics
         double carried = (1 - hub.Mass / mass) / hub.Mass, give = carried + 1 / mass;
         double yielding = 2 * .4 * Sqrt(rubber * hub.Mass);
         double step = _dt / Steps, ground = 0, load = 0;
+        double wash = step * water.Damping / hub.Mass;
+        rising -= leaving / up;
         double x = w.compression, rate = w.hop;
         Bend = w.bend;
         double tired = _wear ? (1 - .43 * Bend) * (w.failure ? .42 : 1) : 1;
-        Strut = 0;
+        Strut = Float = 0;
         for (int i = 0; i < Steps; i++)
         {
             double squash = reach - x;
@@ -117,6 +123,18 @@ public partial class VehicleDynamics
             leg += weight * 100 * Pow(Max(0, deep - .7), 2) * Mix(1, Buffer, Clamp(-rate * 3, 0, 1));
             leg += rate * tired * firm * (rate > 0 ? w.bump : w.rebound);
             rate += step * (ground * up / hub.Mass - leg * give);
+            if (water.Lift > 0)
+            {
+                double body = leaving / up + rising;
+                double afloat = (rate + step * water.Lift / hub.Mass - wash * body) / (1 + wash);
+                double lift = water.Lift - water.Damping * (body + afloat);
+                // A tire that jumps out of the water is not held back by it.
+                if (lift > 0)
+                {
+                    rate = afloat;
+                    Float += lift / Steps;
+                }
+            }
             double end = Clamp(x + rate * step, -w.sag, w.travel);
             if (end != x + rate * step)
             {

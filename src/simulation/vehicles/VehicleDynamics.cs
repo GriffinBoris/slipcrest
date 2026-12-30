@@ -139,7 +139,8 @@ public partial class VehicleDynamics : RefCounted
         if (_throttle > .05 && grounded && _drift < .05 && _pitch > -.28)
         {
             double target = (LaunchSlip + .059 * Max(0, _speed)) * (.54 + .46 * Smooth(.13, .64, loose));
-            target += Max(8 * _spinup, 1.3 * _climb) + 14 * _frontHold + 7.6 * corner;
+            // Water gives way under the tread, so there a rider holds it wide open.
+            target += Max(8 * _spinup, 1.3 * _climb) + 14 * _frontHold + 7.6 * corner + 10 * Min(1, Buoyed);
             target -= .36 * _climb * (1 - _spinup) * Smooth(20, 30, _speed);
             requested *= 1 - Clamp(1 - 4.25 / pull, .63, .89) * Smooth(target, target + 3.9, slip);
         }
