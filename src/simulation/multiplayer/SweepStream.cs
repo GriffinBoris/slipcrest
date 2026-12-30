@@ -19,6 +19,9 @@ public partial class SweepStream : RefCounted
     public bool Overflow { get; set; }
     public PatchRepair? Repair { get; set; }
 
+    // Wheels and chassis take priority over marks from a thrown rider.
+    internal bool RoomForRider => Authority && _length < Stride * (Repair == null ? Capacity : 4);
+
     private static int Quantize(double x) => (int)Round(x, MidpointRounding.AwayFromZero);
     private static byte Pack(double x, int lower = 0) => (byte)Clamp(Quantize(x), lower, 255);
 

@@ -206,10 +206,13 @@ public partial class RideGame
                     falls[i] = _tumbles[i] ??= new Tumble();
                     _tumbles[i].Launch(rigs[i].As<VehicleRig>().stance, m.physics, m.sand.soil);
                 }
-                falls[i].As<Tumble>().Advance(dt);
-                if (i < plumes.Count && falls[i].As<Tumble>().DustVelocity.LengthSquared() > 1.0)
+                var fall = falls[i].As<Tumble>();
+                bool mark = sand.soil.Stream == null || (sand.soil.Stream.RoomForRider &&
+                    (session is not RoomRide || fall.Center().DistanceSquaredTo(m.p) < 9 * 9));
+                fall.Advance(dt, mark);
+                if (i < plumes.Count && fall.DustVelocity.LengthSquared() > 1.0)
                 {
-                    plumes[i].As<WheelSpray>().RiderContact(falls[i].As<Tumble>().DustAt, falls[i].As<Tumble>().DustVelocity, dt);
+                    plumes[i].As<WheelSpray>().RiderContact(fall.DustAt, fall.DustVelocity, dt);
                 }
             }
         }

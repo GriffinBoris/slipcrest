@@ -3,6 +3,7 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using Slipcrest.Camera;
 using Slipcrest.Rendering.Effects;
+using Slipcrest.Rendering.Vehicles;
 
 namespace Slipcrest.Runtime;
 
@@ -22,6 +23,36 @@ public partial class RoomRider : RefCounted
     public int number = 0;
     public double detail_delay = 0.0;
     public Vector3[] anchors = Array.Empty<Vector3>();
+
+    private Tumble _fall;
+
+    internal void StepFall(double dt)
+    {
+        if (rig == null || model.caged()) return;
+        if (model.disabled <= 0)
+        {
+            if (_fall == null) return;
+            _fall = null;
+            rig.stance.Reattach();
+            detail_delay = 0;
+            return;
+        }
+        if (!rig.Visible) return;
+        if (_fall == null)
+        {
+            rig.sync();
+            var body = model.physics;
+            body.CrashVelocity = model.v;
+            body.CrashSpin = model.spin;
+            body.CrashYaw = Math.Atan2(model.basis.Z.X, model.basis.Z.Z);
+            _fall = new Tumble();
+            _fall.Launch(rig.stance, body, model.sand.soil);
+        }
+        // Only the fallen rider's machine sends terrain strokes.
+        _fall.Advance(dt, false);
+        if (spray != null && _fall.DustVelocity.LengthSquared() > 1)
+            spray.RiderContact(_fall.DustAt, _fall.DustVelocity, dt);
+    }
 
     public void clear()
     {
@@ -67,6 +98,7 @@ public partial class RoomRider : RefCounted
             {
                 rig.Transform = new Transform3D(model.basis, model.p);
             }
+            _fall?.Pose(rig.stance);
             model.physics.Weather(model.sand.soil, dt);
             rig.wear(model.physics);
             rig.headlights(g.desert.lamps_at(model.p));
