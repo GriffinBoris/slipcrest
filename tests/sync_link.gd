@@ -10,8 +10,6 @@ const STALL := 260
 const START := Vector2(1330., -700.)
 const IDLE := [0., 0., 0., 0., 0., false]
 const CREEK := Vector2(1272., -548.)
-# Everyone parks where both tracks lie within the 120 m a room keeps repairing.
-const PARK := Vector2(1300., -590.)
 const PHASE := [0, 552, 804, 1080, END]
 const TAIL := 600
 
@@ -102,14 +100,10 @@ func room(id: int, kind: int):
 	return g
 
 
-func site(phase: int) -> Vector2:
-	return PARK if phase == 4 else CREEK if phase == 3 else START
-
-
 # Start each manoeuvre on a known patch. Exclude half a second after each
 # placement so a change of test site never becomes a measured pose error.
 func setup(m, phase: int):
-	m.spawn(site(phase))
+	m.spawn(CREEK if phase == 3 else START)
 	if phase == 1:
 		m.p += Vector3.UP * 2.
 		m.v = Vector3(0.,4.,13.)
@@ -155,7 +149,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var cuts := []
 	var phase := 0
 	var retained := [Vector2.ZERO,Vector2.ZERO]
-	var measured := [0,0]
+	var measured := [{},{}]
 	var last_input := -100
 	var controls := IDLE
 	var ready := false
@@ -178,8 +172,11 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				copy.spawn(START)
 			if not pair:
 				a.session.epoch = phase
+				# At parking, keep one observer at each site. Every saved
+				# contact must be measured within the 120 m interest radius.
 				for peer in peers:
-					peer[0].riders[0].spawn(site(phase)+Vector2(10.,0.))
+					var creek:bool=phase==3 or (t==END and peer[0]==b)
+					peer[0].riders[0].spawn((CREEK if creek else START)+Vector2(10.,0.))
 		var input := DIG if t < 135 else GAS if t < 804 or (t >= 1080 and t < END) else IDLE
 		if pair:
 			if t < END + 120:
@@ -309,9 +306,10 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				if stop>=0 and (t==stop+deadline or t==stop+2*deadline):
 					var index:=0 if t==stop+deadline else 1
 					var eye:Vector3=g.riders[0].p
-					for p in cuts:
+					for n in cuts.size():
+						var p: Vector3 = cuts[n]
 						if Vector2(p.x-eye.x,p.z-eye.z).length_squared()>120.*120.: continue
-						measured[index]+=1
+						measured[index][n]=true
 						var error:=Vector2(absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)),
 							absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
 						retained[index]=retained[index].max(error)
@@ -327,7 +325,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	else:
 		print("  ",tag," rest ",stop-END+1," residual ",retained[0]," twice ",retained[1]," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
 		expect(stop>=0 and stop<END+1200,tag+" sand stops")
-		expect(measured==[2*cuts.size(),2*cuts.size()],tag+" every cut sampled in range by both observers at both deadlines")
+		expect(measured[0].size()==cuts.size() and measured[1].size()==cuts.size(),tag+" every cut sampled in range at both deadlines")
 		expect(agrees(retained[1]),tag+" retained height and packing by twice the deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")
