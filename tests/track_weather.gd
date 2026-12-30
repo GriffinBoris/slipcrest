@@ -180,6 +180,13 @@ func resume():
 	expect(store.save(copy, []), "save in clear weather")
 	copy.storm = true
 	expect(store.save(copy, []) and store.restore(a) and a.storm, "save weather changes while paused")
+	var tracks := Sand.new()
+	tracks.resident_limit = 19
+	copy.resident_limit = tracks.resident_limit
+	for i in 23:
+		tracks.add(Vector2i(128 * i + 4, 12), -.003 * (i + 1), 0., false)
+	expect(store.save(tracks, []) and store.restore(copy) and same(tracks, copy),
+		"cold tiles and multiple compression batches preserve order and contents")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.path_for(0)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 
