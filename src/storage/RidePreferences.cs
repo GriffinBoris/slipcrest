@@ -89,7 +89,9 @@ public partial class RidePreferences : RefCounted
     public int previous = 0;
     public const double BALANCED = .85;
     public const double SPLIT_FLOOR = .80;
-    public const double FULL = .94;
+    // Switch full-detail shaders and automatic MSAA together. Otherwise
+    // recovering through 96% creates a third, unwarmed framebuffer layout.
+    public const double FULL = 1.0;
     public const int PERFORMANCE = 4;
     public bool fallback = false;
     public int stalled = 0;
@@ -303,7 +305,7 @@ public partial class RidePreferences : RefCounted
         bool orbit = g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
         double draw_scale = preview ?? (orbit && Adaptive ? Math.Min(scale, BALANCED) : scale);
         int aa = values[AA].AsInt32();
-        bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= 1.0);
+        bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= FULL);
         bool fast_aa = aa == 1 || (aa == 0 && !multi);
         foreach (Variant viewValue in g.views)
         {
@@ -449,7 +451,7 @@ public partial class RidePreferences : RefCounted
             next = Math.Max(g.active == 2 ? SPLIT_FLOOR : BALANCED, scale - .08);
             // Crossing a tier reconfigures render targets. Avoid switching back
             // every few seconds when the cheaper tier just meets the target.
-            if ((scale >= FULL && next < FULL) || scale >= 1.0)
+            if (scale >= FULL && next < FULL)
             {
                 recovery_delay = 30.0;
             }
@@ -459,7 +461,7 @@ public partial class RidePreferences : RefCounted
             next = Math.Min(1.0, scale + .04);
             if (recovery_delay > 0.0 && smooth > target * .80)
             {
-                if ((scale < FULL && next >= FULL) || next >= 1.0)
+                if (scale < FULL && next >= FULL)
                 {
                     return;
                 }

@@ -413,6 +413,9 @@ func budget():
 	g.prefs.scale=.8
 	g.prefs.apply_scale(g)
 	expect(is_equal_approx(view.scaling_3d_scale,.85),"split scale cannot leak into solo")
+	g.prefs.scale=.97
+	g.prefs.apply_scale(g)
+	expect(view.msaa_3d==Viewport.MSAA_DISABLED and not g.desert.env.ssao_enabled,"scaled recovery keeps one prepared detail and AA layout")
 	g.demo = false
 	g.prefs.scale=1.
 	for frame in 160:

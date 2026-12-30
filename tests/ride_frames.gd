@@ -81,6 +81,10 @@ func run():
 			game.prefs.scale = .92
 			game.prefs.apply_scale(game))
 	await crossing("Creek", Vector2(216,-2350), 0., 16.)
+	if "--downshift" in OS.get_cmdline_user_args():
+		await step("Adaptive recovery", "", "", 10, func():
+			game.prefs.scale = .97
+			game.prefs.apply_scale(game))
 	await crossing("Marsh", Vector2(0,-2405), 0., 19.)
 	await crossing("Wash", spec.WashCenter + Vector2(0,-56), 0., 23.)
 	await crossing("Surf", Vector2(0,-2554), PI, 18.)

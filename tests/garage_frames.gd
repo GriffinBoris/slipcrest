@@ -120,7 +120,7 @@ func step(label: String, cmd := "", row := "", frames := 10, action := Callable(
 	print("FRAME %s %.2f ms %s total %s" % [label, worst / 1000., detail, str(total)])
 	if worst > 50000:
 		failures += 1
-	if (label.begins_with("Swap/") or label == "Adaptive scale") and total[3] > 0:
+	if (label.begins_with("Swap/") or label.begins_with("Adaptive ")) and total[3] > 0:
 		printerr("FAIL draw pipelines compiled during ", label)
 		failures += 1
 
