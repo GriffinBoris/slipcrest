@@ -82,6 +82,7 @@ public partial class RideGame
         }
         _ocean?.Display(sand.clock + sand.sky_offset);
         _wakes?.Sync(this, sand.clock);
+        ShowLandmarks(sand.clock);
         rear_view.sync(this, dt, watching);
         if (session.playing && (session.remote != null || session is RoomRide))
         {

@@ -9,6 +9,10 @@ internal static class Sea
 {
     internal const double Range = .9;
 
+    /// <summary>The line a high tide leaves behind with what washes ahead of it.
+    /// Match HIGH_WATER in shaders/island.gdshaderinc.</summary>
+    internal const double High = Range + .2;
+
     internal static double Tide(double seconds) => Range * Sin(seconds % Swell.Period * (Tau / Swell.Period));
 
     /// <summary>How high the sea stood lately. Sand dries slower than water leaves.</summary>

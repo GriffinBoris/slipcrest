@@ -170,8 +170,8 @@ public partial class PoseCodec : RefCounted
         var spin = Read(f, 12);
         if (Abs(p.X) > 32768 || Abs(p.Z) > 32768 || Abs(p.Y) > 768 || Abs(q.LengthSquared() - 1) > .001
             || velocity.Length() > 130 || spin.Length() > 50 || !Valid(Controls, f[FirstControl..])) return false;
-        double clearance = p.Y - sand.Base(p.X, p.Z);
-        if (clearance > 384 || (clearance < -Tolerance && p.Y < sand.Height(p.X, p.Z) - Tolerance)) return false;
+        double clearance = p.Y - sand.Base(p.X, p.Z, p.Y);
+        if (clearance > 384 || (clearance < -Tolerance && p.Y < sand.Height(p.X, p.Z, p.Y) - Tolerance)) return false;
         double rut = f[FirstControl + Rut];
         bool depthOk = rut <= Tolerance;
         q = q.Normalized();
@@ -192,8 +192,8 @@ public partial class PoseCodec : RefCounted
                 // trench must also exist on the receiving player's surface.
                 var hub = p + basis * (w.anchor + Vector3.Up * fields[6]);
                 if (h.DistanceTo(hub) > 2.25) return false;
-                if (Abs(h.Y - sand.Base(h.X, h.Z)) > Tolerance && Abs(h.Y - sand.Height(h.X, h.Z)) > Tolerance) return false;
-                if (!depthOk && !w.front) depthOk = rut <= -sand.Offset(h.X, h.Z) + 2.25;
+                if (Abs(h.Y - sand.Base(h.X, h.Z, hub.Y)) > Tolerance && Abs(h.Y - sand.Height(h.X, h.Z, hub.Y)) > Tolerance) return false;
+                if (!depthOk && !w.front) depthOk = rut <= -sand.Offset(h.X, h.Z, hub.Y) + 2.25;
             }
             else if (h != Vector3.Zero || fields[9] != 0 || roost != Vector3.Zero) return false;
         }

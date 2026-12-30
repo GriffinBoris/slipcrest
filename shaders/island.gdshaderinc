@@ -65,6 +65,8 @@ vec2 shore_at(vec2 p){
 }
 // Match Sea.Tide and Sea.Mark.
 float sea_tide(float seconds){return .9*sin(mod(seconds,720.)*(TAU/720.));}
+// The line a high tide leaves behind, as Sea.High. Rock stays dark below it.
+const float HIGH_WATER=1.1;
 float tide_mark(float seconds){return max(sea_tide(seconds),sea_tide(seconds+675.));}
 
 // How far the key light stands above the skyline, in radians. `rise` is the

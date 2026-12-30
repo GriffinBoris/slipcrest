@@ -35,7 +35,7 @@ public partial class VehicleDynamics
             var arm = basis * tire.anchor;
             var hub = arm + basis.Y * (float)tire.compression;
             var at = Position + hub;
-            double bed = tire.contact ? tire.hit.Y + tire.sink : sand.Height(at.X, at.Z);
+            double bed = tire.contact ? tire.hit.Y + tire.sink : sand.Height(at.X, at.Z, at.Y);
             var wash = sand.Water(at.X, at.Z, bed);
             if (wash.Depth <= 0) continue;
             if (tire.front) fore = Max(fore, wash.Surface);

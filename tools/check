@@ -85,6 +85,9 @@ SUITES = {
         "freeride": "Freeride",
         "day_cycle": "Day cycle",
         "open_desert": "Open Desert",
+        "passage": "Passage",
+        "strewn": "Strewn",
+        "landmark_ride": "Landmark rides",
     },
     "presentation": {
         "audio": "Audio",

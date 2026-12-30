@@ -179,7 +179,7 @@ public partial class RunningGear : RefCounted
             else if (m.Parked)
             {
                 var patch = m.Position + m.Orientation * (tire.anchor - Vector3.Up * (float)tire.radius);
-                double rise = sand.TireHeight(patch.X, patch.Z) - patch.Y - .006;
+                double rise = sand.TireHeight(patch.X, patch.Z, m.Position.Y) - patch.Y - .006;
                 delta = Clamp(rise / Max(.5, m.Orientation.Y.Y), -tire.sag, tire.travel - tire.sag);
             }
             // Bound contact chatter without leaving a stale hub pose after landing.

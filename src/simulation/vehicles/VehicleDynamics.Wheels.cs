@@ -25,6 +25,9 @@ public partial class VehicleDynamics
     public double SandWork { get; private set; }
     public double Pulse { get; private set; }
 
+    // Rock, planks and concrete under a passage with a little dust on them.
+    private static readonly Vector4 Paved = new(.06f, 0, 1, .5f);
+
     // The mean depth of the mud under the tires in this tick, from 0 to 1.
     private double _mire;
 
@@ -42,7 +45,7 @@ public partial class VehicleDynamics
         {
             // Sand thrown up in a ridge is loose all through and falls away
             // under the tire that crosses it.
-            double raised = sand.Offset(x + ahead.X * i + span.X, z + ahead.Z * i + span.Z);
+            double raised = sand.Offset(x + ahead.X * i + span.X, z + ahead.Z * i + span.Z, center.Y);
             tread += raised > 0 ? raised * (1 - w.loose) : raised;
         }
         return surface + tread / Lugs;
@@ -62,7 +65,7 @@ public partial class VehicleDynamics
             var edge = center + left * Sign(speed) * (float)(w.width * footprint * .5 + .095);
             double floor = Min(.13, Max(0, -surfaceCut - .075));
             double bite = 1 - Smooth(6, 18, Abs(_speed));
-            double bank = sand.Offset(edge.X, edge.Z);
+            double bank = sand.Offset(edge.X, edge.Z, edge.Y);
             ridge = Smooth(.015, .136, bank + .84 * floor * bite);
             berm = Smooth(.015, .16, bank);
         }
@@ -195,11 +198,12 @@ public partial class VehicleDynamics
                 if (w.front) ++Fronts;
                 var fwd = basis.Z.Rotated(basis.Y, (float)w.steer).Slide(n).Normalized();
                 var left = n.Cross(fwd);
-                double surfaceCut = sand.Offset(center.X, center.Z);
+                bool paved = sand.Under(center.X, center.Z, center.Y);
+                double surfaceCut = paved ? 0 : sand.Offset(center.X, center.Z);
                 double berm = Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(),
                     w.speed * radius - motion.Dot(fwd), surfaceCut);
                 double oldSink = w.sink;
-                var layers = sand.TireLayers(center.X, center.Z, surfaceCut, wash);
+                var layers = paved ? Paved : sand.TireLayers(center.X, center.Z, surfaceCut, wash);
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
@@ -207,7 +211,7 @@ public partial class VehicleDynamics
                 // Hard rock supports a tire as soon as the overlying
                 // sediment is exhausted, including in a refilled rut.
                 if (w.sink - surfaceCut > TerrainField.ThinCover)
-                    w.sink = Min(w.sink, sand.SupportDepth(center.X, center.Z, surfaceCut));
+                    w.sink = Min(w.sink, paved ? TerrainField.ThinCover : sand.SupportDepth(center.X, center.Z, surfaceCut));
                 double bed = w.sink / Max(.65, up);
                 var leg = arm + basis.Y * (float)w.compression;
                 var surfaceV = motion;
@@ -244,9 +248,9 @@ public partial class VehicleDynamics
                 double mud = Slurry(wash);
                 _mire += mud / _wheels.Length;
                 var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow, mud,
-                    sand.Cover(center.X, center.Z), sand.Salt(center.X, center.Z), plane, w.tread_loss,
+                    paved ? 0 : sand.Cover(center.X, center.Z), paved ? 0 : sand.Salt(center.X, center.Z), plane, w.tread_loss,
                     (contactNormal - plane).Dot(left), w.side_force, w.caught, berm, basis.Z, engine);
-                grip *= (float)sand.Grip(center.X, center.Z, wash);
+                if (!paved) grip *= (float)sand.Grip(center.X, center.Z, wash);
                 w.side_force = SideForce;
                 BankLoad = Max(BankLoad, Wall * Min(1, borne));
                 push = grip.X;
@@ -277,7 +281,7 @@ public partial class VehicleDynamics
                     // Only the part reaching the bed can move material.
                     if (wash.Depth > 0 && surfaceCut < -.09)
                     {
-                        double clearance = w.hit.Y - sand.Height(w.hit.X, w.hit.Z);
+                        double clearance = w.hit.Y - sand.Height(w.hit.X, w.hit.Z, center.Y);
                         excavation *= 1 - Smooth(0, .018, clearance);
                     }
                     w.roost = sand.Imprint(w.hit, old ? w.previous : w.hit, w.width * w.footprint,
@@ -285,7 +289,7 @@ public partial class VehicleDynamics
                         slip, side, w.loose, strike, w.caught, w.sink, driven ? Powered(slip, along, clutchPressed) : 0,
                         _tread == 1 && w.front ? 3 : _tread);
                 }
-                if (driven) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z));
+                if (driven) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z, center.Y));
                 w.previous = w.hit;
             }
             else

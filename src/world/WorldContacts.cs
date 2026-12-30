@@ -20,7 +20,13 @@ public partial class WorldContacts : RefCounted
         float lever = float.NaN;
         if (sand.Field != null)
             hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
-        if (sand.Field is { } field)
+        if (sand.Field is { } ground)
+        {
+            Groundwork.Solids.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ref hit, ref lever);
+            Groundwork.Passage(p.X, p.Z)?.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ground.Base(p.X, p.Z), ref hit, ref lever);
+        }
+        // A passage has its own walls.
+        if (sand.Field is { } field && !sand.Under(p.X, p.Z, p.Y))
         {
             var query = new SurfaceProbe(p, body.Orientation.Z, (float)body.BodyReach,
                 (float)body.BodyRadius, hit, lever);
@@ -30,7 +36,7 @@ public partial class WorldContacts : RefCounted
         }
         if (hit.W <= 0) return;
         var normal = new Vector3(hit.X, hit.Y, hit.Z);
-        if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z) < 2)
+        if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z, p.Y) < 2)
         {
             normal.Y = 0;
             normal = normal.Normalized();

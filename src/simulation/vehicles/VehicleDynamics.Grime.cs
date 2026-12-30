@@ -28,7 +28,7 @@ public partial class VehicleDynamics
         foreach (var w in _wheels)
         {
             var hub = Position + Orientation * w.anchor;
-            var wash = sand.Moist(hub.X, hub.Z);
+            var wash = sand.Moist(hub.X, hub.Z, hub.Y);
             if (w.contact) _mire += Slurry(wash) / _wheels.Length;
             if (wash.Depth > 0) level = Max(level, wash.Surface);
         }

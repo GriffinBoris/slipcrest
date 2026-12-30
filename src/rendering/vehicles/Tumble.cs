@@ -88,7 +88,7 @@ public partial class Tumble : RefCounted
         for (int i = 0; i < Count; i++)
         {
             var at = Origin + Points[i];
-            lift = Max(lift, sand.Height(at.X, at.Z) + Radius[i] - at.Y);
+            lift = Max(lift, sand.Height(at.X, at.Z, Origin.Y) + Radius[i] - at.Y);
             _velocity[i] = travel * .91f + eject + rotation.Cross(Points[i] - Points[Core]);
         }
         // Correct a late impact once for the intact skeleton.
@@ -157,7 +157,7 @@ public partial class Tumble : RefCounted
             _velocity[i] *= (float)Exp(-dt * (.085 + .018 * _velocity[i].Length()));
             Points[i] += _velocity[i] * (float)dt;
             var at = Origin + Points[i];
-            _surface[i] = (float)(_sand.Height(at.X, at.Z) - Origin.Y + Radius[i]);
+            _surface[i] = (float)(_sand.Height(at.X, at.Z, at.Y + .5) - Origin.Y + Radius[i]);
         }
         for (int iteration = 0; iteration < 6; iteration++) Constrain();
         _angle = Axes();
@@ -170,7 +170,7 @@ public partial class Tumble : RefCounted
             {
                 Contacts++;
                 var at = Origin + Points[i];
-                var n = _sand.Normal(at.X, at.Z);
+                var n = _sand.Normal(at.X, at.Z, y: at.Y + .5);
                 if (_velocity[i].LengthSquared() > Max(1, DustVelocity.LengthSquared()))
                 {
                     DustVelocity = _velocity[i];

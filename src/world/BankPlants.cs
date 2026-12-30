@@ -129,6 +129,7 @@ internal sealed class BankPlants
             if (y < Level(p) + .3f) continue;
             bool alder = Rand() < .2f + .3f * (float)Island.Moisture(p.X, p.Y);
             float scale = (alder ? .72f : .78f) + .62f * size * size;
+            if (Groundwork.Covered(p.X, p.Y, .5f)) continue;
             _buffer.Add(new(new Vector3(p.X, y - .03f, p.Y), scale * (.92f + .3f * sun), scale, turn, .72f + .42f * sun, alder ? 5 : 4));
         }
     }
@@ -147,6 +148,7 @@ internal sealed class BankPlants
             if (rise < -.3f || kind == 2 && rise > .37f || kind != 2 && rise < .03f || Rand() < 4 * Island.Wear(p.X, p.Y)) continue;
             float height = patch.High * patch.Scale * (.63f + .48f * Rand());
             float size = patch.Scale * (.7f + .65f * Rand());
+            if (Groundwork.Covered(p.X, p.Y, .3f)) continue;
             _buffer.Add(new(new Vector3(p.X, y - .026f, p.Y), size, height, Rand() * Tau, patch.Sun * (.8f + .45f * Rand()), kind));
         }
     }

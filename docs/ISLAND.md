@@ -10,7 +10,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf, and bigger waves over the bars off Z = -1230, -410 and 910. The wreck of the *Calloway* lies at 2400, 380. |
+| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf, and bigger waves over the bars off Z = -1230, -410 and 910. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
 | The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
 | Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
@@ -21,7 +21,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
-| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. |
+| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans the Slot Run at 133, 1627. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 
 ## Survey files

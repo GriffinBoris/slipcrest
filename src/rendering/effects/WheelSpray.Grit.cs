@@ -59,7 +59,7 @@ public partial class WheelSpray
                     double deep = Smooth(.16, .65, m.RutDepth);
                     at += tire.roost.Slide(Vector3.Up).Normalized() * (float)(tire.radius * .68 * deep);
                     at.Y += (float)(deep * tire.radius * 1.16);
-                    at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z) + .033);
+                    at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z, m.Position.Y) + .033);
                 }
             }
             if (wet) at.Y = Max(at.Y, _stirs[i].At.Y);
@@ -208,13 +208,13 @@ public partial class WheelSpray
             bool skipped = _skipped[i];
             if (v.Y < .4)
             {
-                double floor = sand.Height(p.X, p.Z);
+                double floor = sand.Height(p.X, p.Z, p.Y + .3);
                 if (p.Y <= sand.WaterLevel(p.X, p.Z)) continue;
                 if (p.Y <= floor)
                 {
                     // One skip for a sufficiently fast, dry, glancing impact.
                     if (skipped || v.LengthSquared() < 14 || size * 23.17 % 1 >= .27 * (1 - wet)) continue;
-                    var n = sand.Normal(p.X, p.Z);
+                    var n = sand.Normal(p.X, p.Z, y: p.Y + .3);
                     double approach = -v.Dot(n);
                     var tangent = v.Slide(n);
                     if (approach < .35 || tangent.LengthSquared() < 3.24) continue;

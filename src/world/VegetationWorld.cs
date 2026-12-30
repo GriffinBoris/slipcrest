@@ -46,7 +46,7 @@ public partial class VegetationWorld : RefCounted
 
     // Dry ground with room for roots: no water, traffic, salt or bare rock.
     private static bool Open(Vector2 p) => Island.Height(p.X, p.Y) is > 2.4 and var h && h > Island.Standing(p.X, p.Y) + .4
-        && Island.Wear(p.X, p.Y) < .12 && Island.Share(p.X, p.Y, Soil.Salt) < .2;
+        && Island.Wear(p.X, p.Y) < .12 && Island.Share(p.X, p.Y, Soil.Salt) < .2 && !Groundwork.Covered(p.X, p.Y, 1);
 
     // How well plants of open country do: poorly on loose dunes, and never in the
     // shade of the woods or on young lava.
@@ -150,8 +150,11 @@ public partial class VegetationWorld : RefCounted
         }
     }
 
-    private void Stand(TerrainField field, int kind, Vector2 p, Color look) =>
+    private void Stand(TerrainField field, int kind, Vector2 p, Color look)
+    {
+        if (Groundwork.Covered(p.X, p.Y, .3f)) return;
         _plants.Add(new(kind, new(p.X, (float)(field.Base(p.X, p.Y) + field.Lift(p.X, p.Y) - .03), p.Y), look));
+    }
 
     public Godot.Collections.Array Inspect(TerrainField field, long seed, Vector2I key)
     {

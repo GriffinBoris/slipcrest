@@ -70,18 +70,18 @@ public partial class VehicleDynamics
         }
     }
 
-    public void Spawn(SandSimulation sand, Vector2 at, double yaw)
+    public void Spawn(SandSimulation sand, Vector2 at, double yaw, double y = double.PositiveInfinity)
     {
-        var normal = sand.Normal(at.X, at.Y);
+        var normal = sand.Normal(at.X, at.Y, y: y);
         var left = normal.Cross(new Basis(Vector3.Up, (float)yaw).Z).Normalized();
         Orientation = new(left, normal, left.Cross(normal));
-        Position = new Vector3(at.X, (float)sand.Height(at.X, at.Y), at.Y) + normal * (float)Com;
+        Position = new Vector3(at.X, (float)sand.Height(at.X, at.Y, y), at.Y) + normal * (float)Com;
         // A centre sample on a brink can leave all wheels hanging.
         double top = double.NegativeInfinity, bottom = double.PositiveInfinity;
         foreach (var w in _wheels)
         {
             var foot = Position + Orientation * (w.anchor - Vector3.Up * (float)w.radius);
-            double rise = sand.Height(foot.X, foot.Z) - foot.Y;
+            double rise = sand.Height(foot.X, foot.Z, y) - foot.Y;
             top = Max(top, rise);
             bottom = Min(bottom, rise);
         }
@@ -107,7 +107,7 @@ public partial class VehicleDynamics
         }
     }
 
-    private void RecoverAt(SandSimulation sand, double yaw) => Spawn(sand, new(Position.X, Position.Z), yaw);
+    private void RecoverAt(SandSimulation sand, double yaw) => Spawn(sand, new(Position.X, Position.Z), yaw, Position.Y);
     public void Recover(SandSimulation sand) => RecoverAt(sand, Disabled > 0 ? CrashYaw : Atan2(Orientation.Z.X, Orientation.Z.Z));
 
     public void Bury(SandSimulation sand)

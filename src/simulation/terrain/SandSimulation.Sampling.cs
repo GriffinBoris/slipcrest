@@ -36,10 +36,14 @@ public partial class SandSimulation
     public double PackedCell(Vector2I cell) => _grid.Pressure(cell);
     public double Packed(double x, double z) => Sample(x, z, Channel.Pressure);
     public double BuriedFloor(double x, double z) => Sample(x, z, Channel.Buried);
-    public double Offset(double x, double z) => Sample(x, z);
+    public double Offset(double x, double z, double y = double.PositiveInfinity) => Under(x, z, y) ? 0 : Sample(x, z);
 
-    internal Wash Water(double x, double z, double bed) =>
-        _surface == null ? Owner.water(x, z, bed) : Terrain.Water.At(x, z, bed, SeaClock);
+    /// <summary>Whether something at this height is on the floor of a passage.</summary>
+    internal bool Under(double x, double z, double y) => _surface != null && _surface.Under(x, z, y, out _);
+
+    // A stream on the hill does not fill the passage below it.
+    internal Wash Water(double x, double z, double bed) => _surface == null ? Owner.water(x, z, bed)
+        : Under(x, z, bed) ? default : Terrain.Water.At(x, z, bed, SeaClock);
     internal double WaterLevel(double x, double z) => WaterLevel(x, z, Clock);
     internal double WaterLevel(double x, double z, double clock) => _surface != null
         ? Terrain.Water.Level(x, z, clock + SkyOffset)
@@ -50,7 +54,7 @@ public partial class SandSimulation
     // Whether water or mud can lie here at all.
     internal bool Soggy(double x, double z) => _surface == null || Island.Soggy(x, z);
 
-    internal Wash Moist(double x, double z) => Soggy(x, z) ? Water(x, z, Height(x, z)) : default;
+    internal Wash Moist(double x, double z, double y = double.PositiveInfinity) => Soggy(x, z) ? Water(x, z, Height(x, z, y)) : default;
 
     /// <summary>The share of loose grains and of salt crust in the ground.</summary>
     internal double Cover(double x, double z) => _surface == null ? 1 : Island.Share(x, z, Soil.Sand);
@@ -86,23 +90,23 @@ public partial class SandSimulation
     }
 
     private double Level(double x, double z, double y = double.PositiveInfinity) => _surface == null
-        ? Owner._base_level(x, z) : _surface.Floor(x, z, y) + _surface.Lift(x, z);
+        ? Owner._base_level(x, z) : _surface.Under(x, z, y, out double floor) ? floor : _surface.Base(x, z) + _surface.Lift(x, z);
 
-    public double Height(double x, double z, double y = double.PositiveInfinity) => Level(x, z, y) + Sample(x, z);
+    public double Height(double x, double z, double y = double.PositiveInfinity) => Level(x, z, y) + Offset(x, z, y);
 
-    public double TireHeight(double x, double z)
+    public double TireHeight(double x, double z, double y = double.PositiveInfinity)
     {
-        double center = Sample(x, z);
+        double center = Offset(x, z, y);
         double amount = Smooth(.008, .045, Abs(center));
-        double level = Level(x, z) + center;
+        double level = Level(x, z, y) + center;
         if (amount == 0) return level;
         const double d = Pitch * .5;
         double patch = (Sample(x - d, z - d) + Sample(x + d, z - d) + Sample(x - d, z + d) + Sample(x + d, z + d)) * .25;
         return level + (patch - center) * amount;
     }
 
-    public Vector3 Normal(double x, double z, double d = .255) =>
-        new Vector3((float)(Height(x - d, z) - Height(x + d, z)), (float)(2 * d), (float)(Height(x, z - d) - Height(x, z + d))).Normalized();
+    public Vector3 Normal(double x, double z, double d = .255, double y = double.PositiveInfinity) =>
+        new Vector3((float)(Height(x - d, z, y) - Height(x + d, z, y)), (float)(2 * d), (float)(Height(x, z - d, y) - Height(x, z + d, y))).Normalized();
 
     // The normal under a tire, and the undug surface as the tire feels it. It
     // bridges stones and ripples shorter than its own contact.
@@ -111,8 +115,8 @@ public partial class SandSimulation
         const double d = .255;
         double west = Level(x - d, z, y), east = Level(x + d, z, y), north = Level(x, z - d, y), south = Level(x, z + d, y);
         level = .2 * Level(x, z, y) + .2 * (west + east + north + south);
-        return new Vector3((float)(west + Sample(x - d, z) - east - Sample(x + d, z)), (float)(2 * d),
-            (float)(north + Sample(x, z - d) - south - Sample(x, z + d))).Normalized();
+        return new Vector3((float)(west + Offset(x - d, z, y) - east - Offset(x + d, z, y)), (float)(2 * d),
+            (float)(north + Offset(x, z - d, y) - south - Offset(x, z + d, y))).Normalized();
     }
 
     public Vector3 Support(double x, double z, double y = double.PositiveInfinity)

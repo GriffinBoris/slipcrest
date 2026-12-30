@@ -34,7 +34,7 @@ public partial class RecoveryStrap : RefCounted
         {
             double f = i / (double)Segments;
             var p = start.Lerp(end, (float)f);
-            if (i > 0 && i < Segments) p.Y = (float)(sand.Height(p.X, p.Z) + .026);
+            if (i > 0 && i < Segments) p.Y = (float)(sand.Height(p.X, p.Z, p.Y) + .026);
             while (_count > 1)
             {
                 int prev = _count - 2;
@@ -103,7 +103,7 @@ public partial class RecoveryStrap : RefCounted
         Route(sand, start, end);
         double sag = Sqrt(Max(0, Resting - Span) * Max(.01, Span) * .375);
         var mid = start.Lerp(end, .5f);
-        double dip = Min(sag, Max(0, mid.Y - sand.Height(mid.X, mid.Z) - .05));
+        double dip = Min(sag, Max(0, mid.Y - sand.Height(mid.X, mid.Z, mid.Y) - .05));
         double bow = Sqrt(Max(0, sag * sag - dip * dip));
         var points = new Vector3[samples + 1];
         int section = 1;
@@ -114,7 +114,7 @@ public partial class RecoveryStrap : RefCounted
             double t = (f - _fraction[section - 1]) / (_fraction[section] - _fraction[section - 1]);
             double bend = 4 * f * (1 - f);
             var p = _path[section - 1].Lerp(_path[section], (float)t) + across * (float)(bow * bend);
-            if (i > 0 && i < samples) p.Y = (float)Max(sand.Height(p.X, p.Z) + .035, p.Y - bend * dip);
+            if (i > 0 && i < samples) p.Y = (float)Max(sand.Height(p.X, p.Z, start.Y) + .035, p.Y - bend * dip);
             points[i] = p - start;
         }
         return points;

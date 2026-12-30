@@ -34,8 +34,17 @@ public partial class TerrainField : RefCounted
 
     // The one place where ground can lie below ground. A tunnel floor belongs to
     // whatever is under the hill at this height, so the answer needs no memory.
-    // The Passage models replace this body. Wheels, bodies and cameras ask here.
-    internal double Floor(double x, double z, double y = double.PositiveInfinity) => Base(x, z);
+    // Wheels, bodies and cameras ask here.
+    internal double Floor(double x, double z, double y = double.PositiveInfinity) => Under(x, z, y, out double floor) ? floor : Base(x, z);
+
+    /// <summary>Whether something at this height is in a tunnel, a cutting or on a
+    /// deck, and the floor there. No sand lies on it that a wheel could move.</summary>
+    internal bool Under(double x, double z, double y, out double floor)
+    {
+        if (World.Groundwork.Passage(x, z) is { } passage) return passage.Below(x, y, z, Base(x, z), out floor, out _);
+        floor = 0;
+        return false;
+    }
 
     /// <summary>Long low swells of loose sand. X is their height in metres and Y
     /// how softly the grains lie, from 0 to 1. Matches swell() in the shader.</summary>

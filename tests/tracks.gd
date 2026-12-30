@@ -50,8 +50,8 @@ func ride(id: int, from: float, model: int):
 	for k in PIECE:
 		line.append(lab.Point(id, from + STEP * k))
 	# Loose sand can still throw a machine off its line. It may try once more, slower.
-	var r: Dictionary = lab.Ride(line, model, 12., 50.)
-	if not r.done or r.crashes > 0 or r.off > 9.: r = lab.Ride(line, model, 8., 60.)
+	var r: Dictionary = lab.Ride(line, model, 12., 50., false)
+	if not r.done or r.crashes > 0 or r.off > 9.: r = lab.Ride(line, model, 8., 60., false)
 	var name := "%s at %.0f m with model %d" % [lab.Label(id), from, model]
 	print("  %-46s %-4s %5.1f s  air %.2f  water %.2f  off %.1f  jolt %.1f" % [
 		name, "done" if r.done else "stop", r.seconds, r.air, r.wet, r.off, r.jolt])

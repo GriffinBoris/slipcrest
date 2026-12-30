@@ -20,6 +20,7 @@ public partial class Machine
     // works for a stopped or crashed machine as well as one under power.
     internal bool SeekShore(double dt)
     {
+        if (sand.soil.Under(p.X, p.Z, p.Y)) return false;
         var at = new Vector2(p.X, p.Z);
         double level = sand.soil.WaterLevel(p.X, p.Z), under = level - p.Y;
         if (grounded && disabled == 0 && !(_stranding.Landing?.DistanceSquaredTo(at) <= 9) && Landing(at))
@@ -36,7 +37,7 @@ public partial class Machine
         && sand.soil.Support(at.X, at.Y).Y > .93f && sand.soil.Forest.Clear(at, (float)(physics.BodyReach + physics.BodyRadius));
 
     /// <summary>Whether a rider who asks for a reset stands in water.</summary>
-    internal bool Afloat => sand.soil.WaterLevel(p.X, p.Z) > sand.soil.Height(p.X, p.Z) + .35;
+    internal bool Afloat => !sand.soil.Under(p.X, p.Z, p.Y) && sand.soil.WaterLevel(p.X, p.Z) > sand.soil.Height(p.X, p.Z) + .35;
 
     internal void ReturnToLand()
     {

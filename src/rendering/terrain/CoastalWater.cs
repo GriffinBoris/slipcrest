@@ -77,6 +77,8 @@ public partial class CoastalWater : MeshInstance3D
         for (int at = 0; at < side * (side - 1); at++)
         {
             if (Island.Pool(at) < -60 || at % side == side - 1 || Island.Pool(at + 1) < -60 || Island.Pool(at + side) < -60 || Island.Pool(at + side + 1) < -60) continue;
+            // The banks hide where the sheet runs on under them, but not beside a tunnel.
+            if (World.Groundwork.Open(at % side * 4 - Island.Half + 2, at / side * 4 - Island.Half + 2, 3)) continue;
             int a = Corner(at), b = Corner(at + 1), c = Corner(at + side), d = Corner(at + side + 1);
             order.AddRange([a, b, c, b, d, c]);
         }

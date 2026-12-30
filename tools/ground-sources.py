@@ -11,6 +11,8 @@ SOURCES = ROOT / "docs/ground-sources.json"
 CACHE = ROOT / "build/ground/refs"
 SETS = ("gravel_ground_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
 COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark', 'seaside_rock')
+LANDMARKS = ("rust_coarse_01", "rusty_metal_05", "rusty_metal_04", "rough_wood", "dirty_concrete", "worn_mossy_plasterwall", "dark_rock",
+             "rock_boulder_dry", "sandstone_cracks")
 CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
 
 
@@ -46,14 +48,19 @@ def download(spec):
 if __name__ == "__main__":
     opts=argparse.ArgumentParser(description=__doc__)
     opts.add_argument('--refresh',action='store_true', help='refresh the pinned source manifest')
-    opts.add_argument('--coast', action='store_true', help='fetch the shore, forest and bark materials')
+    group = opts.add_mutually_exclusive_group()
+    group.add_argument('--coast', action='store_true', help='fetch the shore, forest and bark materials')
+    group.add_argument('--landmarks', action='store_true', help='fetch the rust, timber, concrete and rock of the landmarks')
     args = opts.parse_args()
     if args.coast:
         SOURCES = ROOT / "docs/coast-sources.json"
         CACHE = ROOT / "build/coast/refs"
+    if args.landmarks:
+        SOURCES = ROOT / "docs/landmark-sources.json"
+        CACHE = ROOT / "build/landmarks/refs"
     CACHE.mkdir(parents=True,exist_ok=True)
     if args.refresh:
-        discover(COAST if args.coast else SETS, "1k" if args.coast else "2k")
+        discover(COAST if args.coast else LANDMARKS if args.landmarks else SETS, "1k" if args.coast or args.landmarks else "2k")
     sources=json.loads(SOURCES.read_text())
     jobs = [
         (f"{key}-{channel}.jpg", spec) for key, table in sources.items() for channel, spec in table.items()]

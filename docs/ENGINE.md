@@ -146,6 +146,23 @@ blender --background --factory-startup --python-exit-code 1 -P tools/oryx.py
 tools/godot --headless --import
 ```
 
+### Island landmarks
+
+Every script in `tools/landmarks` builds one landmark with the shapes in `kit.py` and writes `assets/landmarks/<name>.bin`. They need NumPy, a C compiler and the engine, but neither Blender nor a graphics card. `light.c` traces the skylight that each vertex sees, and the engine's mesh tool simplifies each part for the distance. That tool keeps every crease, so a second pass without normals makes the levels coarser than 10 cm, and `add(far=…)` takes a plainer choice of triangles by hand. `LandmarkModel` reads the file and `Landmarks` stands it on the ground. A draped part follows the ground vertex by vertex, and a placed part stands on it as a whole, so the survey can change without a new model. `scans.py` packs the material scans that `relic.gdshader` shows.
+
+```sh
+python3 tools/ground-sources.py --landmarks
+python3 tools/landmarks/scans.py
+python3 tools/landmarks/calloway.py
+tools/godot --windowed -s tests/landmark_view.gd -- site=calloway time beach:20,42,1.7:0,0,4
+```
+
+The last command shows a landmark under the game's sky and times it. `LANDMARK_STILLS` names a folder for the pictures and `ISLAND_SURVEY` one with the baked island.
+
+Tunnels are part of a landmark. `tunnel.py` describes each bore by stations with a floor width, a height and an arch, and lines it. `Passage` reads the same stations and answers with the floor, walls and roof that wheels, bodies and cameras meet. A point belongs to the bore or to the hill above by its height alone. A station without height is an open deck, like the jetty of the Old Saltworks. `Passage.Holes` lists where the ground has to open. `Holes` draws them as a map for the nearest landmark and only then puts a ground shader on that may discard, since such a shader costs more. Everything that asks the ground for its height passes its own height too, because a tunnel and the hill above it share the same place on the map. Without a height the answer is the ground as seen from above. What a machine runs into outside a bore is listed with `kit.solid` and `kit.rod` and lives in `LandmarkSolids`.
+
+`arch.py` lets a natural bridge grow out of both walls of the Slot Run. It joins the bridge to the surveyed canyon as one body, and `arch.gdshader` paints it with the functions that paint the walls. So change its sandstone together with `ground.gdshader`. `whale.py` lays bones on Long Beach. `stacks.py` clads the lumps that the survey has for the sea stacks. Run `arch.py`, `stacks.py` and `lava.py` again after a change to the survey under them. Banks of sand lie with the trade wind, so `banks()` has to know the yaw of its landmark. `nature.py` builds loose pieces: broken lava, sandstone, beach rock, driftwood, weed and salt. `Strewn` spreads them by rules that read the cover, slope and height of the ground, and `weed.py` draws the straps of the weed. The colour and wetness of the ground climb the foot of every piece and landmark in `foothold.gdshaderinc`, which reads them from the survey. All choices follow from the square of the map alone, so every rider meets the same stones. `Strewn.Raise` lays out the whole island at load. `Strewn.Look` then hangs the batches around the cameras, a few per frame, because the driver draws nothing at all once some ten thousand of them exist. The line of the tide is `Strewn.Tide` and must match the number in `strewn.gdshader` and `relic.gdshader`. To look at one kind of piece, add `strew=350` to the arguments of `landmark_view.gd` and point the camera at it with `label:@log0,6,1.7,.5`: the shape, the distance, the height of the eye and the direction. `landmark_shot.gd` takes pictures in the game itself, from any point in the plan of a landmark.
+
 ### Vehicles, scenery and audio
 
 Regenerate paint masks with `python3 tools/mx_print.py`, `python3 tools/heavy_print.py`, `python3 tools/sport_print.py` and `python3 tools/racing_kit.py`. Run Blender 5 in background mode for the relevant model. Rebuild moving shadows last so their local origins still match the rig.
