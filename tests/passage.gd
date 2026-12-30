@@ -39,6 +39,7 @@ func _initialize():
 	expect(r.hits > 2000 and r.bad == 0 and r.missed == 0, "solids find what a dense search finds")
 	expect(r.worst < .012, "to the depth it finds")
 	expect(r.bytes < 1000, "and allocate nothing")
+	expect(lab.Torn == 0, "every level of every model has its vertices")
 	if lab.Island():
 		for name in lab.Tunnels:
 			r = lab.Site(name)

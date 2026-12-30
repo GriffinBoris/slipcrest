@@ -92,6 +92,14 @@ void fragment(){
 		}
 		else finish*=mix(vec3(1.),vec3(.62,.60,.57),wear*smoothstep(.45,.8,broad));
 		finish*=tint*(.82+.36*broad);
+		if(k!=SALT){
+			// Rock stays dark and slimy as high as a tide reaches, see strewn.gdshader.
+			float line=world.y+.7*(broad-.5)+.3*(fine-.5);
+			float sea=1.-smoothstep(.85,1.75,line);
+			finish=mix(finish,vec3(.030,.034,.014)*(.6+fine),.6*(1.-smoothstep(.2,1.1,line)));
+			finish*=1.-.5*sea;
+			rough=mix(rough,.30+.25*fine,.8*sea);
+		}
 	}
 	else if(k==PLATE){
 		// Strakes of plate five and a half metres long lap one another.

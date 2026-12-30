@@ -9,7 +9,7 @@ namespace Slipcrest.World;
 /// the solids a machine runs into and named points. kit.py writes the file.</summary>
 internal sealed class LandmarkModel
 {
-    internal enum Seat : byte { Rigid, Draped, Lined, Cutting, Floor }
+    internal enum Seat : byte { Rigid, Draped, Lined, Cutting, Floor, Sea }
     internal enum Look : byte { Solid, Soft, Beam }
 
     internal sealed record Part(string Name, Seat Seat, Look Look, float Begin, float Range, Vector3[] Points, Vector3[] Normals,

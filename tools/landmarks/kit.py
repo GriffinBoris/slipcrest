@@ -20,13 +20,13 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 # Kinds of surface, in the order relic.gdshader tests them.
-(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED, BRINE, FLUTED) = range(19)
+(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED, BRINE, FLUTED, WEED) = range(20)
 # How a part stands: at the height of the anchor, with every vertex on the ground
 # below it or on the floor of a tunnel, or between both: metres above that floor
 # up to FIXED but never above the ground, and around TALL metres from the edge
 # of the ground. A
 # floor lies exactly where wheels meet it.
-RIGID, DRAPED, LINED, CUTTING, FLOOR = 0, 1, 2, 3, 4
+RIGID, DRAPED, LINED, CUTTING, FLOOR, SEA = 0, 1, 2, 3, 4, 5
 FIXED, TALL = 40.0, 41.0
 # Which shader draws a part.
 SOLID, SOFT, BEAM = 0, 1, 2
@@ -454,7 +454,7 @@ class Kit:
                 print(name, len(q["f"]), [(round(size, 4), len(index) // 3) for size, index in lods])
             while lods and lods[0][0] <= fine:
                 q["f"] = lods.pop(0)[1].reshape(-1, 3)
-            head, renamed = encode(name, part, q)
+            head, renamed = encode(name, part, q, lods)
             body += head + struct.pack("<i", len(lods))
             for size, index in lods:
                 body += struct.pack("<fi", size, len(index)) + pack_index(renamed[index])
@@ -649,10 +649,11 @@ def quantise(m):
                 n=unit(np.column_stack([d - np.where(d >= 0, t, -t), z])), uv=table[:, 3:5] / 65535 * uspan + ulo)
 
 
-def encode(name, part, q):
+def encode(name, part, q, lods):
     """Pack the vertices that are used in the order of their use. Returns the
     bytes and the new number of every old vertex."""
-    used, first = np.unique(q["f"].ravel(), return_index=True)
+    # A plain level may use a vertex that a finer one has lost.
+    used, first = np.unique(np.concatenate([q["f"].ravel()] + [index for _, index in lods]), return_index=True)
     used = used[np.argsort(first)]
     renamed = np.full(len(q["table"]), -1)
     renamed[used] = np.arange(len(used))

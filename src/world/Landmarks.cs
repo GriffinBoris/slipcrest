@@ -8,17 +8,19 @@ namespace Slipcrest.World;
 /// tools/landmarks.</summary>
 public partial class Landmarks : Node3D
 {
-    internal readonly record struct Site(string Model, Vector2 At, float Yaw);
+    /// <summary>Clear is the radius in which nothing loose may lie.</summary>
+    internal readonly record struct Site(string Model, Vector2 At, float Yaw, float Clear = 0);
 
     internal static readonly Site[] Sites =
     [
         new("calloway", new(2396, 380), .16f),
         new("lugger", new(2276, -720), 2.1f),
         new("lantern", new(2560, -2640), 2.5f),
-        new("battery", new(-2238.6f, -933.4f), .960f),
-        new("lava", new(-878.6f, -138.1f), .868f),
-        new("kite", new(60, 670), .35f),
-        new("saltworks", new(-1400, 2070), .12f)
+        new("battery", new(-2238.6f, -933.4f), .960f, 22),
+        new("lava", new(-878.6f, -138.1f), .868f, 16),
+        new("kite", new(60, 670), .35f, 55),
+        new("saltworks", new(-1400, 2070), .12f, 75),
+        new("stacks", new(-2296, 1583), 0, 5)
     ];
 
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
@@ -63,6 +65,27 @@ public partial class Landmarks : Node3D
         Solids.Settle();
     }
 
+    /// <summary>Spread the loose pieces of an area once the landmarks in it stand.</summary>
+    internal Strewn Strew(Rect2 area, Func<double, double, double> ground, Func<double, double, Strewn.Land> land)
+    {
+        var strewn = new Strewn { Name = "strewn" };
+        AddChild(strewn);
+        strewn.Raise(area, ground, land, Taken, Solids);
+        Solids.Settle();
+        return strewn;
+
+        bool Taken(double x, double z, float reach)
+        {
+            var at = new Vector2((float)x, (float)z);
+            foreach (var site in Sites)
+                if (site.Clear > 0 && at.DistanceTo(site.At) < site.Clear + reach) return true;
+            foreach (var passage in Passages)
+                foreach (var hole in passage.Holes)
+                    if (hole.Edge(x, z) < reach + 1) return true;
+            return Solids.Near(new((float)x, (float)ground(x, z), (float)z), reach);
+        }
+    }
+
     /// <summary>Banks of loose ground take the linear colour of the soil they lie on.</summary>
     internal void Raise(Site site, LandmarkModel model, Func<double, double, double> ground, Func<double, double, Color> soil)
     {
@@ -92,6 +115,7 @@ public partial class Landmarks : Node3D
             }
         }
         foreach (var pose in Poses(model, anchor, ground, passage)) Solids.Add(pose.Solid, pose.Pose);
+        if (model.Marks.TryGetValue("blowhole", out var vent)) root.AddChild(Spout(vent.At));
 
         Func<double, double, double> Below(LandmarkModel.Seat seat) => seat == LandmarkModel.Seat.Lined ? passage!.Foot : ground;
     }
@@ -108,6 +132,7 @@ public partial class Landmarks : Node3D
             if (placed.Contains(solid.Part))
                 foreach (var place in placed[solid.Part]) yield return (solid, Stand(place, anchor, below));
             else if (solid.Seat == LandmarkModel.Seat.Rigid) yield return (solid, anchor);
+            else if (solid.Seat == LandmarkModel.Seat.Sea) yield return (solid, anchor with { Origin = anchor.Origin with { Y = 0 } });
             else
             {
                 var p = anchor * solid.At;
@@ -137,11 +162,34 @@ public partial class Landmarks : Node3D
         }
     }
 
+    private ShaderMaterial? _spout;
+
+    // The puffs of the jet all start at the shaft. The shader moves them.
+    private MultiMeshInstance3D Spout(Vector3 at)
+    {
+        _spout = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/spout.gdshader"), RenderPriority = 1 };
+        var puffs = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = Vector2.One * 2 }, InstanceCount = 76 };
+        for (int i = 0; i < puffs.InstanceCount; i++) puffs.SetInstanceTransform(i, Transform3D.Identity);
+        return new MultiMeshInstance3D
+        {
+            Name = "spout", Multimesh = puffs, Position = at, MaterialOverride = _spout, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = new(-12, -2, -12, 24, 24, 24), VisibilityRangeEnd = 1500
+        };
+    }
+
     /// <summary>Turn what turns and light the lamps. The angle follows from the
     /// clock of the ride alone, so every rider sees the same beam.</summary>
     internal void Animate(double clock, float dusk)
     {
         foreach (var (node, rest, axis, rate) in _turning) node.Transform = rest * new Transform3D(new Basis(axis, (float)(clock * rate % Math.Tau)), Vector3.Zero);
+        if (_spout != null)
+        {
+            // Every wave of the swell pushes the water up the shaft, one harder than the other.
+            const double period = 9.5;
+            double wave = Math.Floor(clock / period), push = Math.Sin(wave * 2.4) * .5 + Math.Sin(wave * .77 + 1) * .5;
+            _spout.SetShaderParameter("age", (float)(clock - wave * period));
+            _spout.SetShaderParameter("force", (float)Math.Clamp(.62 + .45 * push, .22, 1));
+        }
         if (dusk == _dusk) return;
         _dusk = dusk;
         foreach (var paint in Paints.Values)
@@ -212,7 +260,8 @@ public partial class Landmarks : Node3D
             var point = part.Points[i];
             var p = anchor * point;
             double hill = part.Seat is LandmarkModel.Seat.Lined or LandmarkModel.Seat.Floor ? 0 : ground(p.X, p.Z), height = point.Y + hill;
-            if (part.Seat == LandmarkModel.Seat.Floor) height = passage!.Bed(p.X, p.Z);
+            if (part.Seat == LandmarkModel.Seat.Sea) height = point.Y;
+            else if (part.Seat == LandmarkModel.Seat.Floor) height = passage!.Bed(p.X, p.Z);
             else if (part.Seat != LandmarkModel.Seat.Draped)
             {
                 double floor = passage!.Foot(p.X, p.Z);

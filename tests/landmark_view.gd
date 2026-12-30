@@ -1,9 +1,10 @@
 extends SceneTree
 
 # Look at one landmark from given places and time it. Arguments after --:
-# site=calloway climate=0 sea=-.3 car=x,z,yaw time and shots label:x,z,height:x,z,height[:fov]
+# site=calloway or a place like site=-2200,1550 strew=500 climate=0 sea=-.3 car=x,z,yaw time and shots label:x,z,height:x,z,height[:fov]
 # in metres around its anchor. A label with an underscore in front counts heights
-# from the floor of a tunnel. LANDMARK_STILLS keeps the pictures.
+# from the floor of a tunnel. label:@log0,distance,height,angle looks at the largest
+# strewn piece of that shape. LANDMARK_STILLS keeps the pictures.
 # The game's balanced preset in split screen.
 const SCALE := .8
 const Stage = preload("res://tests/LandmarkStage.cs")
@@ -30,16 +31,19 @@ func run():
 	var shots := []
 	var cars := []
 	var timed := false
+	var strew := 0.
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("site="): site = arg.substr(5)
 		elif arg.begins_with("climate="): climate = int(arg.substr(8))
 		elif arg.begins_with("sea="): sea = float(arg.substr(4))
 		elif arg.begins_with("car="): cars.append(arg.substr(4).split(","))
+		elif arg.begins_with("strew="): strew = float(arg.substr(6))
 		elif arg == "time": timed = true
 		else: shots.append(arg.split(":"))
 	var stage = Stage.new()
 	root.add_child(stage)
 	stage.raise(site, climate, sea)
+	if strew: stage.strew(strew)
 	for car in cars:
 		stage.machine(float(car[0]), float(car[1]), float(car[2]), car[3] if car.size() > 3 else "UTV", car.size() > 4)
 	var camera := Camera3D.new()
@@ -49,14 +53,21 @@ func run():
 	camera.make_current()
 	root.msaa_3d = Viewport.MSAA_2X
 	for shot in shots:
-		var a = shot[1].split_floats(",")
-		var b = shot[2].split_floats(",")
 		camera.fov = float(shot[3]) if shot.size() > 3 else 60.
-		var under: bool = shot[0].begins_with("_")
-		camera.look_at_from_position(stage.point(a[0], a[1], a[2], under), stage.point(b[0], b[1], b[2], under))
+		if shot[1].begins_with("@"):
+			var way: PackedStringArray = shot[1].substr(1).split(",")
+			var at: Vector3 = stage.piece(way[0], strew)
+			var from: Vector3 = at + Vector3(sin(float(way[3])), 0, cos(float(way[3]))) * float(way[1])
+			from.y = maxf(stage.rise(from.x, from.z), at.y - 1.) + float(way[2])
+			camera.look_at_from_position(from, at + Vector3(0, .3, 0))
+		else:
+			var a = shot[1].split_floats(",")
+			var b = shot[2].split_floats(",")
+			var under: bool = shot[0].begins_with("_")
+			camera.look_at_from_position(stage.point(a[0], a[1], a[2], under), stage.point(b[0], b[1], b[2], under))
 		await draw(12)
 		if out:
-			root.get_texture().get_image().save_jpg(out.path_join(site + "_" + shot[0] + ("" if climate == 0 else "_c" + str(climate)) + ".jpg"), .92)
+			root.get_texture().get_image().save_jpg(out.path_join(site.replace(",", "_") + "_" + shot[0] + ("" if climate == 0 else "_c" + str(climate)) + ".jpg"), .92)
 		if timed:
 			await clock(stage, camera, site + " " + shot[0])
 	stage.free()
@@ -110,7 +121,7 @@ func clock(stage, camera, title):
 func parts(stage):
 	var plain := StandardMaterial3D.new()
 	plain.albedo_color = Color(.3, .15, .08)
-	var items: Array = stage.Landmarks.find_children("*", "MeshInstance3D", true, false)
+	var items: Array = stage.Landmarks.find_children("*", "GeometryInstance3D", true, false)
 	var kept: Array = items.map(func(item): return [item.material_override, item.cast_shadow])
 	# Taken in turn, so that a busy moment of the machine does not fall on one alone.
 	var modes := ["full", "no shadow", "plain shader", "plain, no shadow", "hidden"]

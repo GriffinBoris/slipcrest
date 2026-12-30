@@ -92,6 +92,7 @@ SUITES = {
         "open_desert": "Open Desert",
         "places": "Places",
         "passage": "Passage",
+        "strewn": "Strewn",
     },
     "presentation": {
         "audio": "Audio",

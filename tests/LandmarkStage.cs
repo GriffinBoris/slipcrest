@@ -10,7 +10,7 @@ public partial class LandmarkStage : Node3D
 {
     private const int Side = 4096;
     private readonly DesertSky _sky = new();
-    private byte[] _height = [], _tint = [];
+    private byte[] _height = [], _tint = [], _cover = [], _state = [], _shore = [];
     private Transform3D _anchor;
     public Landmarks Landmarks { get; private set; } = null!;
     private Landmarks.Site _site;
@@ -32,6 +32,43 @@ public partial class LandmarkStage : Node3D
         return new Color(_tint[n] / 255f, _tint[n + 1] / 255f, _tint[n + 2] / 255f).SrgbToLinear();
     }
 
+    internal Strewn.Land Land(double x, double z)
+    {
+        int at = Math.Clamp((int)Math.Round((x + 4096) / 4), 0, 2047) + 2048 * Math.Clamp((int)Math.Round((z + 4096) / 4), 0, 2047);
+        return new(Tint(x, z), _cover[8 * at] / 255f, _cover[8 * at + 4] / 255f, _cover[8 * at + 5] / 255f, _cover[8 * at + 6] / 255f,
+            _state[4 * at] / 255f, (_shore[2 * at] - 128) * 4, _tint[4 * at + 3] / 255f);
+    }
+
+    /// <summary>Everything that lies about within so many metres of the stage.</summary>
+    public int strew(double half)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Landmarks.Solids.Settle();
+        var strewn = Landmarks.Strew(new((float)(_site.At.X - half), (float)(_site.At.Y - half), (float)(2 * half), (float)(2 * half)), Ground, Land);
+        GD.Print($"strewn in {watch.ElapsedMilliseconds} ms, {strewn.GetChildCount()} batches, {Landmarks.Solids.Blocks.Count} solids");
+        return strewn.GetChildCount();
+    }
+
+    /// <summary>The largest of the pieces of one shape that lie near the stage.</summary>
+    public Vector3 piece(string name, double half)
+    {
+        string[] shapes = [.. new LandmarkModel("nature").Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).Select(part => part.Name)];
+        var found = Strewn.Find(shapes, new((float)(_site.At.X - half), (float)(_site.At.Y - half), (float)(2 * half), (float)(2 * half)), Ground, Land, (_, _, _) => false);
+        return found.Where(piece => shapes[piece.Shape] == name).OrderByDescending(piece => piece.Size).Select(piece => piece.Pose.Origin).FirstOrDefault(point(0, 0, 0, false));
+    }
+
+    /// <summary>How many pieces of each shape the whole island holds, and one of them.</summary>
+    public void tally()
+    {
+        string[] shapes = [.. new LandmarkModel("nature").Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).Select(part => part.Name)];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var found = Strewn.Find(shapes, new(-4096, -4096, 8192, 8192), Ground, Land, (_, _, _) => false);
+        GD.Print($"{found.Count} pieces on the island in {watch.ElapsedMilliseconds} ms");
+        foreach (var kind in found.GroupBy(piece => shapes[piece.Shape]).OrderBy(kind => kind.Key))
+            GD.Print($"  {kind.Key}: {kind.Count()}, largest at {kind.MaxBy(piece => piece.Size).Pose.Origin}");
+    }
+
+    /// <summary>A name is a landmark, or a place without one as x,z.</summary>
     public int raise(string name, int climate, double sea)
     {
         var folder = System.Environment.GetEnvironmentVariable("ISLAND_SURVEY");
@@ -39,18 +76,22 @@ public partial class LandmarkStage : Node3D
         {
             _height = File.ReadAllBytes(Path.Combine(folder, "height.bin"));
             _tint = File.ReadAllBytes(Path.Combine(folder, "tint.bin"));
+            _cover = File.ReadAllBytes(Path.Combine(folder, "cover.bin"));
+            _state = File.ReadAllBytes(Path.Combine(folder, "state.bin"));
+            _shore = File.ReadAllBytes(Path.Combine(folder, "shore.bin"));
         }
         AddChild(_sky);
         _sky.quality(true);
         _sky.conditions(climate, 0, []);
         // The shadows of the old desert's mountains do not belong here.
         RenderingServer.GlobalShaderParameterSet("ridge_sun", Vector2.Zero);
-        _site = Landmarks.Sites.First(site => site.Model == name);
+        var bare = name.Split(',');
+        _site = bare.Length == 2 ? new("", new(float.Parse(bare[0]), float.Parse(bare[1])), 0) : Landmarks.Sites.First(site => site.Model == name);
         _anchor = new(new Basis(Vector3.Up, _site.Yaw), new(_site.At.X, (float)Ground(_site.At.X, _site.At.Y), _site.At.Y));
         AddChild(Landmarks = new());
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        Landmarks.Raise(_site, new LandmarkModel(name), Ground, Tint);
-        Landmarks.Animate(2.2, climate == 2 ? 1 : climate == 1 ? .3f : 0);
+        if (bare.Length == 1) Landmarks.Raise(_site, new LandmarkModel(name), Ground, Tint);
+        Landmarks.Animate(1.4, climate == 2 ? 1 : climate == 1 ? .3f : 0);
         GD.Print($"{name} raised in {watch.ElapsedMilliseconds} ms");
         Bed(1, 0, 150);
         Bed(4, 150, 620);
@@ -122,6 +163,8 @@ public partial class LandmarkStage : Node3D
         if (under && Landmarks.Passages.Count > 0) return p with { Y = (float)(Landmarks.Passages[0].Foot(p.X, p.Z) + rise) };
         return p with { Y = Math.Max((float)Ground(p.X, p.Z), -.3f) + (float)rise };
     }
+
+    public float rise(double x, double z) => (float)Ground(x, z);
 
     /// <summary>A machine to judge the size by.</summary>
     public void machine(double x, double z, double yaw, string name, bool under)

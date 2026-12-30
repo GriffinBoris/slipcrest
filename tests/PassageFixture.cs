@@ -271,6 +271,10 @@ public partial class PassageFixture : RefCounted
         return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
     }
 
+    /// <summary>Triangles of all models and levels that name a vertex which is not there.</summary>
+    public int Torn => Landmarks.Sites.Select(site => site.Model).Append("nature").Sum(name => new LandmarkModel(name).Parts.Values.Sum(part =>
+        part.Levels.Select(level => level.Corners).Append(part.Corners).Sum(corners => corners.Length == 0 ? 1 : corners.Count(i => i < 0 || i >= part.Points.Length))));
+
     /// <summary>Every solid stands near the drawn part it belongs to and at a finite place.</summary>
     public Report Standing(string name)
     {

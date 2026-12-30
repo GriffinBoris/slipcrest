@@ -46,6 +46,21 @@ internal sealed class LandmarkSolids
         _squares = squares.ToDictionary(entry => entry.Key, entry => entry.Value.ToArray());
     }
 
+    /// <summary>Whether a solid stands within so many metres. A reach beyond the
+    /// margin of the squares may miss some.</summary>
+    internal bool Near(Vector3 at, float reach)
+    {
+        if (!_squares.TryGetValue((Square(at.X), Square(at.Z)), out var near)) return false;
+        foreach (int i in near)
+        {
+            var block = _blocks[i];
+            var p = (at - block.At) * block.Turn;
+            float limit = block.Radius + reach;
+            if (p.DistanceSquaredTo(p.Clamp(-block.Half, block.Half)) < limit * limit) return true;
+        }
+        return false;
+    }
+
     private static int Square(float at) => (int)Floor(at / Cell);
 
     /// <summary>Deepen a contact if a solid overlaps the capsule by more. Lever is the
