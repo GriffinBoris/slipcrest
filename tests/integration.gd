@@ -135,6 +135,7 @@ func test_handoff(id: int):
 	g.launch()
 	var rider = g.riders[0]
 	for n in 850:
+		# Thrown forward with the rear brake held, it goes over in the air.
 		g.advance(DT, [[1., 0., 0., 1. if n > 485 else 0., 0., n > 485 and rider.flying]])
 		if g.falls[0] != null:
 			break

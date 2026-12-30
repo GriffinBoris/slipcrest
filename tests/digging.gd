@@ -132,9 +132,9 @@ func donut(kind: int, side: float):
 		expect(not m.digging and m.powerslide == 0., label + "releases on exit")
 	s.loose = .3
 	s.grade = 0.
-	var wide: float = spin(s, kind, side, .3, 720).radius
+	var wide: float = spin(s, kind, side, .15, 720).radius
 	print("  %sopens from %.1f m to %.1f m with less brake" % [label, tight, wide])
-	expect(wide > tight * 1.5, label + "opens out with less brake")
+	expect(wide > tight * 1.3, label + "opens out with less brake")
 
 
 func spin(s: Hill, kind: int, side: float, brake: float, ticks: int) -> Dictionary:

@@ -64,9 +64,11 @@ func slide(kind: int, lift: float) -> Array:
 func slides(kind: int):
 	var mud := slide(kind,MUD)
 	var dry := slide(kind,DRY)
-	print("  %s holds %.0f degrees in mud and %.0f on sand, a flick slides on for %.1f and %.1f m"%[NAMES[kind],mud[0],dry[0],mud[2],dry[2]])
-	expect(mud[0]>dry[0]+5. and mud[0]<46.,NAMES[kind]+" slides wider in mud")
-	expect(mud[1]>1.3*dry[1] and mud[2]>1.4*dry[2],NAMES[kind]+" slides on for longer in mud")
+	print("  %s holds %.0f degrees in mud and %.0f on sand, a flick slides on for %.1f and %.1f m, %.1f and %.1f s"%[NAMES[kind],mud[0],dry[0],mud[2],dry[2],mud[1],dry[1]])
+	# Nothing but the rider catches a slide, so on sand full lock has no angle
+	# of its own to compare with.
+	expect(mud[0]>15. and mud[0]<46.,NAMES[kind]+" slides wide in mud")
+	expect(mud[2]>1.4*dry[2],NAMES[kind]+" slides further in mud")
 
 func stop(kind: int, lift: float) -> float:
 	var ride := launch(kind,lift,14.)

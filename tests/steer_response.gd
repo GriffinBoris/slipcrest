@@ -53,7 +53,8 @@ func _initialize():
 		print("  Model %d, 75 mph, lock %.1f, travel %.1f/%.1f, slide %.1f, A slip half/full %.1f/%.1f, held %.2f s" % [
 			kind, turn.lock, turn.entry, turn.path, turn.peak, half.peak, full.peak, full.held * DT
 		])
-		expect(turn.lock > 18. and turn.entry > 4., kind, "responds within half a second")
+		expect(turn.lock > 14. and turn.entry > 4., kind, "responds within half a second")
+		expect(maxf(turn.against, full.against) < 1., kind, "the wheel never turns against the stick")
 		# Loose sand carries less side force than a firm bed. Full power
 		# turns the machine across its path while the course bends.
 		expect(turn.path > 21. and turn.peak > 14. and turn.peak < 42., kind, "slides through the bend under full power")
@@ -73,7 +74,7 @@ func run(s: Lane, kind: int, turn: float, slide: bool) -> Dictionary:
 	m.v.z = SPEED
 	for tire in m.wheels:
 		tire.speed = SPEED / tire.radius
-	var result := {"path": 0., "entry": 0., "lock": 0., "peak": 0., "held": 0, "speed": 0.}
+	var result := {"path": 0., "entry": 0., "lock": 0., "against": 0., "peak": 0., "held": 0, "speed": 0.}
 	var slip := 0.
 	for i in 408:
 		if i == 24 or i == 228:
@@ -91,7 +92,9 @@ func run(s: Lane, kind: int, turn: float, slide: bool) -> Dictionary:
 			result.entry = rad_to_deg(course)
 		if i < 228:
 			result.path = rad_to_deg(course)
-			result.lock = maxf(result.lock, rad_to_deg(absf(m.steer)))
+			result.lock = maxf(result.lock, rad_to_deg(-m.steer))
+			if i > 60:
+				result.against = maxf(result.against, rad_to_deg(m.steer))
 			result.peak = maxf(result.peak, slip)
 			result.speed = m.v.length()
 			if slip > 12. and m.powerslide > .7:

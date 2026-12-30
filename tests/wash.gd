@@ -79,8 +79,10 @@ func drift():
 		rail.step(DT,1.,0.,.88 if tick>=48 else 0.,0.,0.,tick>=48)
 		s.settle(DT)
 		for wheel in rail.wheels:
-			if wheel.contact and wheel.hit.y < 8.92 and wheel.moisture>.96 and rail.v.length()>8.:
-				angle = maxf(angle,absf(rail.drift_angle()))
+			if wheel.contact and wheel.hit.y < 9.05 and wheel.moisture>.96 and rail.v.length()>8.:
+				# It skims the ford and touches down at the soaked edge. The drift
+				# gauge reads nothing until the rear is down, so read the tail itself.
+				angle = maxf(angle,absf(rail.slip_angle))
 				slip = maxf(slip,absf(wheel.lateral_slip))
 	print("  rail wet slide %.1f degrees, %.1f m/s lateral slip" % [rad_to_deg(angle),slip])
 	expect(rail.p.is_finite() and rail.crash_count==0, "controlled wet entry under power")

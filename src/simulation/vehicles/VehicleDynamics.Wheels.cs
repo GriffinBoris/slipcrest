@@ -49,13 +49,15 @@ public partial class VehicleDynamics
     }
 
     private double Sidewall(SandSimulation sand, Tire w, Vector3 center, Vector3 left, double footprint,
-        double speed, double planar, double surfaceCut)
+        double speed, double planar, double slip, double surfaceCut)
     {
-        // A tire has to be driven sideways for a while before it is dug in, so
-        // a quick slide skims and one held too long trips.
-        double cut = Smooth(.09, .65, Abs(speed) / Max(1, planar)) * Smooth(1.25, 12, Abs(speed));
+        // Every metre slid sideways digs the tire further in and every metre
+        // rolled lets it climb out, so a slow slide bites as surely as a fast one.
+        // A spinning tread keeps sweeping its own edge away.
+        double across = speed * speed / Sqrt(speed * speed + slip * slip + .01) * Smooth(.2, 1, Abs(speed)) * _dt;
+        double rolled = Sqrt(Max(0, planar * planar - speed * speed)) * _dt;
         double ridge = 0, berm = 0;
-        if (cut > 0)
+        if (across > 0)
         {
             var edge = center + left * Sign(speed) * (float)(w.width * footprint * .5 + .095);
             double floor = Min(.13, Max(0, -surfaceCut - .075));
@@ -64,8 +66,8 @@ public partial class VehicleDynamics
             ridge = Smooth(.015, .136, bank + .84 * floor * bite);
             berm = Smooth(.015, .16, bank);
         }
-        double pressure = cut * (.64 + .34 * w.loose + .52 * ridge);
-        w.caught = Mix(w.caught, pressure, 1 - Exp(-_dt * (cut > 0 ? 11 - 5.5 * w.loose : 7)));
+        double pressure = .64 + .34 * w.loose + .52 * ridge;
+        w.caught = (w.caught + across / .5 * pressure) / (1 + across / .5 + rolled / 1.3);
         return berm;
     }
 
@@ -194,7 +196,8 @@ public partial class VehicleDynamics
                 var fwd = basis.Z.Rotated(basis.Y, (float)w.steer).Slide(n).Normalized();
                 var left = n.Cross(fwd);
                 double surfaceCut = sand.Offset(center.X, center.Z);
-                double berm = Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
+                double berm = Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(),
+                    w.speed * radius - motion.Dot(fwd), surfaceCut);
                 double oldSink = w.sink;
                 var layers = sand.TireLayers(center.X, center.Z, surfaceCut, wash);
                 if (wash.Mud > 0 && center.Z >= Coast.Blend)
