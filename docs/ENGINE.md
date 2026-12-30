@@ -78,7 +78,7 @@ In larger rooms each rider drives locally. `RiderWorld` maintains peer motion, `
 
 `ReplayHistory` keeps 12 seconds of local poses, cameras and effects. Playback interpolates transforms and selects recorded spray samples over the paused ground. Exiting restores the live scene. Best-run ghosts use separate chassis samples at 12 Hz and have no contact or scoring role.
 
-`AudioBank` decodes the 116 shipped effects. Each vehicle has five loaded exhaust bands, overrun, intake and a starter. The engine blends bands with crank speed and load. Tire voices follow contact material, slip and immersion. The world mix responds to wind, shoreline, trees, wildlife and machinery. Camera direction controls stereo placement.
+`AudioBank` decodes the 82 shipped effects. Each vehicle has an idle, a starter and one bank of recorded pulls through the rev range. `tools/bake_engines.py` cuts the pulls into engine cycles and marks them in the low bits of the samples. `EngineVoice` plays the cycles that match the crank speed one after another, so pitch, texture and beat always come from the same moment of the same engine. A second voice an octave below adds weight to the bigger machines, and a shut throttle dulls the tone. Tire voices follow contact material, slip and immersion. The world mix responds to wind, shoreline, trees, wildlife and machinery. Camera direction controls stereo placement.
 
 `RideMixer` reuses a pool of 24 voices and mixes 512-frame stereo blocks for Engine, Ground, Body and World. Interface has a separate bus. Split screen pans the local mixes apart. Offline riders keep a rolling stereo sum of the four buses for replay. Network rides skip that history.
 

@@ -8,11 +8,13 @@ public partial class EngineSound
 {
     public static int LibraryCount() => AudioBank.Samples.Length;
     public static int SampleCount(int index) => AudioBank.Samples[index].Length;
-    public static AudioStreamWav Source(int kind, int band) => AudioBank.Wave((Clip)(kind * 8 + band));
+    public static AudioStreamWav Source(int kind, int band) => AudioBank.Wave((Clip)(kind * 3 + band));
     public int ActiveVoices() => _mix.Active;
     public double Level(string name) => _mix.Inspect(Enum.Parse<Clip>(name, true), false);
-    public double BandLevel(int index) => _mix.Inspect(Bank(index), false);
-    public double BandRate(int index) => _mix.Inspect(Bank(index), true);
+    public double Idle() => _mix.Inspect(Idling, false);
+    public double Start() => _mix.Inspect(Starter, false);
+    public double Pulling() => _mix.Motor.Gain.Length() / 1.41421356;
+    public double Beat() => _mix.Motor.Beat;
 
     // Exercise wraparound with three blocks and two blocks of history.
     public AudioStreamPlayer ReplaySample()
@@ -48,7 +50,7 @@ public partial class EngineSound
         {
             _volume = 1;
             _mix.Begin();
-            Ambience(m, dt, false);
+            Ambience(m, dt);
         }
         else Update(m, dt, true, 1, false);
         var result = new Vector2[frames];

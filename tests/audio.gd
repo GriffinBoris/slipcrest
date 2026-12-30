@@ -25,13 +25,13 @@ func test():
 	var count := AudioServer.bus_count
 	Sound.buses()
 	expect(AudioServer.bus_count == count, "loading twice does not duplicate buses")
-	expect(AudioServer.get_bus_effect(0, 0) is AudioEffectHardLimiter, "master limiter")
+	expect(AudioServer.get_bus_effect(0, 1) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 116, "complete sound library")
+	expect(Sound.LibraryCount() == 82, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
-	for band in 8:
+	for band in 3:
 		var banks := {}
 		for kind in 6:
 			var wav: AudioStreamWAV = Sound.Source(kind, band)
@@ -70,33 +70,36 @@ func motor_test(ground, kind: int):
 	var seed_state = ground.grains.state
 	machine.rpm = 1400.
 	motor.mix_engine(machine, .1, true)
-	expect(motor.BandLevel(0) > 0. and motor.BandLevel(7) > 0., "starter and idle")
+	expect(motor.Start() > 0. and motor.Idle() > 0. and motor.Pulling() == 0., "starter and idle")
 	machine.throttle = 1.
+	machine.rpm = 2600.
+	motor.mix_engine(machine, .5, true)
+	expect(motor.Idle() > 0. and motor.Pulling() > 0., "idle hands over to the pull")
 	machine.rpm = 7650.
 	motor.mix_engine(machine, .5, true)
-	expect(motor.BandLevel(3) > motor.BandLevel(4) and motor.BandLevel(4) > 0., "RPM crossfade")
-	var unloaded = motor.BandLevel(3)
+	expect(motor.Idle() == 0. and motor.Pulling() > .3, "the pull carries the revs alone")
+	var unloaded = motor.Pulling()
 	machine.shaft_torque = machine.mass * machine.pull * machine.wheels.back().radius
 	motor.mix_engine(machine, .5, true)
-	var power = motor.BandLevel(3)
+	var power = motor.Pulling()
 	expect(power > unloaded * 1.08, "load changes exhaust at fixed RPM")
-	var pitch = motor.BandRate(3)
+	var beat = motor.Beat()
 	machine.gear_wait = .15
 	motor.mix_engine(machine, .5, true)
-	expect(motor.BandLevel(3) < power * .75, "shifting softens exhaust")
+	expect(motor.Pulling() < power * .75, "shifting softens exhaust")
 	machine.rpm = 6240.
 	motor.mix_engine(machine, .5, true)
-	expect(motor.BandRate(3) < pitch * .90, "pitch follows engine speed")
+	expect(motor.Beat() < beat * .90, "pitch follows engine speed")
 	machine.gear_wait = 0.
 	machine.boost = .93
 	motor.mix_engine(machine, .7, true)
 	if kind == spec.MachineUtv:
-		expect(motor.Level("spool") > .05, "compressor follows boost")
+		expect(motor.Level("spool") > .01 and motor.Level("spool") < .1 * motor.Pulling(), "a faint compressor follows boost")
 	machine.throttle = 0.
 	motor.mix_engine(machine, .3, true)
-	expect(motor.BandLevel(5) > .1, "off-throttle crackle")
+	expect(motor.Pulling() < power * .75, "a shut throttle quiets the exhaust")
 	if kind == spec.MachineUtv:
-		expect(motor.Level("valve") > .1, "turbo vents on lift")
+		expect(motor.Level("valve") > .02 and motor.Level("valve") < .2, "turbo vents softly on lift")
 	machine.impact = .93
 	motor.mix_engine(machine, .016, true)
 	expect(motor.Level("light") + motor.Level("medium") + motor.Level("heavy") > .25, "weighted landing")
@@ -128,9 +131,40 @@ func motor_test(ground, kind: int):
 	motor.mix_engine(machine, .1, false)
 	motor.mix_engine(machine, .1, true, .32)
 	expect(motor.ActiveVoices() <= 6 and motor.Level("breeze") == 0., "nearby rider voice budget")
+	pitch_test(motor, machine, kind)
 	motor.stop()
 	await process_frame
 	motor.free()
+
+
+# The strongest repeat in the rendered engine must be the one its revs ask for.
+func pitch_test(motor, machine, kind: int):
+	machine.throttle = 1.
+	machine.gear_wait = 0.
+	machine.impact = 0.
+	for rpm in [4200., 8900.]:
+		machine.rpm = rpm
+		motor.Render(machine, 22050, false)
+		var beat: float = motor.Beat()
+		var samples: PackedVector2Array = motor.Render(machine, 22050, false)
+		var match_at := func(lag: float) -> float:
+			var sum := 0.
+			var a := 0.
+			var b := 0.
+			for i in range(0, 12000, 5):
+				var x := samples[i].x + samples[i].y
+				var y := samples[i + int(lag)].x + samples[i + int(lag)].y
+				sum += x * y
+				a += x * x
+				b += y * y
+			return sum / sqrt(a * b)
+		var cycle: float = [1, 1, 4, 2, 2, 4][kind] * 44100. / beat
+		var on := -1.
+		var off := -1.
+		for i in range(-8, 9):
+			on = maxf(on, match_at.call(cycle * (1. + i * .0025)))
+			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 1, 4, 2, 2, 4][kind]))
+		expect(on > .45 and on > off + .15, "machine %d repeats with its revs at %d: %.2f against %.2f" % [kind, rpm, on, off])
 
 
 func surroundings(ground):

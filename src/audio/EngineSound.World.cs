@@ -23,7 +23,7 @@ public partial class EngineSound
         return .64 * (_right.X * direction.X + _right.Z * direction.Y);
     }
 
-    private void Ambience(Machine m, double dt, bool helmet)
+    private void Ambience(Machine m, double dt)
     {
         var point = new Vector2(m.p.X, m.p.Z);
         var shore = Coast.Sample(point.X, point.Y);
@@ -66,12 +66,10 @@ public partial class EngineSound
         bool night = _game?.weather == 2 || _game?.weather == DesertSky.CYCLE && _game.desert.lamp_needed;
         var air = m.sand.air_at(m.p);
         double wind = Smooth(2, 18, air.Length()) * (1 - .64 * trees);
-        double rush = Smooth(3, 37, (m.v - air).Length());
         // The front rumbles across the dunes well before it arrives.
         double storm = Max(m.sand.veil(m.p), .6 * m.sand.soil.Front.Roar(m.p));
         double high = Smooth(30, 130, m.p.Y);
         Loop(Clip.Breeze, Bus.World, (.12 + .08 * high) * (1 - wind * .76), .88 + wind * .24);
-        Loop(Clip.Wind, Bus.World, rush * (helmet ? .39 : .26), .78 + .45 * rush);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
         Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
         Loop(Clip.Surf, Bus.World, .42 * beach, 1, Bearing(Vector2.Up, .35));
@@ -88,7 +86,7 @@ public partial class EngineSound
             night && marsh < .3 ? 0 : .17, 7, 23);
         Event(ref _weather, dt, Clip.Thunder, .38 * storm, 14, 40);
         Event(ref _camp, dt, Clip.Canvas, .26 * camp, 4, 12);
-        Event(ref _gust, dt, Clip.Crest, .24 * Max(high * wind, Smooth(2, 9, m.v.Y)), 5, 16);
+        Event(ref _gust, dt, Clip.Crest, .24 * high * wind, 5, 16);
     }
 
     private void Event(ref double timer, double dt, Clip clip, double level, double min, double max)
