@@ -13,6 +13,12 @@ uniform sampler2D shoal_n : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 // The grade of the finished bed as the ground part of its normal.
 uniform sampler2D bed_grade : repeat_disable, filter_linear_mipmap_anisotropic;
+const vec2 SURVEY=1./vec2(4096.,5632.);
+// Metres inside the edge of that survey.
+float surveyed(vec2 p){
+	vec2 inner=vec2(2044.,2812.)-abs(p-vec2(0.,-256.));
+	return min(inner.x,inner.y);
+}
 uniform float ring_scale=1.;
 uniform bool flooded=true;
 uniform bool economy=false;
@@ -196,7 +202,12 @@ void vertex(){
 		float radius=clamp(span*.016,mix(1.54,3.41,smoothstep(9.,71.,span)),41.);
 		radius=mix(radius,.94+.004*span,face);
 		vec2 e=vec2(max(radius,step_size*.58),0.);
-		vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
+		vec2 slope;
+		if(surveyed(p)>60.){
+			vec2 lie=textureLod(bed_grade,(p+vec2(2049.,3073.))*SURVEY,log2(max(1.,e.x))).rg*2.-1.;
+			slope=lie*inversesqrt(max(.01,1.-dot(lie,lie)));
+		}
+		else slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
 
 		soft_layer=.5;
 		// Use a wider horizon to separate exposed ridgelines from hollows.
@@ -257,14 +268,14 @@ void vertex(){
 		}
 		// The depth mesh cannot resolve individual grains. Keep actual ruts,
 		// deposits and banks in both passes, and the short waves in colour.
-		if(!caster && !economy && span<(balanced?9.:19.)){
+		if(!caster && !economy && span<(balanced?9.:12.)){
 			Bed bed=bed_at(p,d,h-groove,debris);
 			float clean=(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p));
 			if(bed.cover>.001)h+=clean*bed_height(p,bed,span);
 			if(bed.cover<.999 && clean>0.){
 				float spacing=max(1.,span*1.48/ring_scale);
 				vec4 form=ripple_field(wind(p),log2(spacing));
-				float crust=clean*(1.-bed.cover)*(1.-smoothstep(balanced?3.5:6.,balanced?9.:18.8,span));
+				float crust=clean*(1.-bed.cover)*(1.-smoothstep(balanced?3.5:5.,balanced?9.:12.,span));
 				h+=form.z*strength*(.61+.73*soft_layer)*crust;
 				if(spacing<23.)h+=irregular(wind(p),log2(max(5.,spacing*7.)))*crust*(1.-smoothstep(9.,23.,spacing));
 			}
@@ -329,13 +340,9 @@ void fragment(){
 	float fine=1.-smoothstep(.0017,.007,mix(texel,footprint,.68));
 	// The mesh only holds the grade between its own vertices. Past the reach of
 	// tracks and banks, light the surveyed bed at the pixel instead.
-	float survey=smoothstep(34.,96.,dist);
+	float survey=smoothstep(34.,96.,dist)*clamp(surveyed(p)*.02,0.,1.);
 	if(survey>0.){
-		vec2 inner=vec2(2044.,2812.)-abs(p-vec2(0.,-256.));
-		survey*=clamp(min(inner.x,inner.y)*.02,0.,1.);
-	}
-	if(survey>0.){
-		vec2 lie=texture(bed_grade,(p+vec2(2049.,3073.))/vec2(4096.,5632.)).rg*2.-1.;
+		vec2 lie=textureGrad(bed_grade,(p+vec2(2049.,3073.))*SURVEY,dx*SURVEY,dy*SURVEY).rg*2.-1.;
 		vec3 grade=mat3(VIEW_MATRIX)*vec3(lie.x,sqrt(max(.01,1.-dot(lie,lie))),lie.y);
 		NORMAL=normalize(mix(NORMAL,grade,survey));
 	}
