@@ -1,0 +1,56 @@
+# Slipcrest Island
+
+One new map replaces the desert. It is an island about 5.6 km across, loosely after K'gari and Fuerteventura. Riders roam it freely with friends. The reward for exploring is what you find: wrecks, tunnels, a crater bay, a lake in the dunes. Roughly five minutes separate one coast from the other.
+
+The old desert goes completely, with its code, data, tests and tools. Keep a piece only when the island uses it.
+
+## Frame
+
+Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey covers ±4096 m on both axes and nothing repeats. Outside it the seabed is 60 m down and the ocean runs to the horizon.
+
+| Place | X, Z | What is there |
+|---|---|---|
+| Long Beach | 2360, -1300 … 1700 | Seven kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
+| The Blow | 900 … 2100, -1700 … 1300 | Open dunes that swallow the woods at their western edge. |
+| Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
+| Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
+| Heron Flats | -120, -1500 | A shallow bay with mudflats and mangroves, which the tide covers. |
+| Fern River | -880, -150 … -140, -1100 | A stream you can drive in, through wet woods. |
+| The Cauldron | -1520, 120 | A volcano open to the sea on the west, with a black beach inside. You reach it over the rim, by skimming in from the sea, or through a lava tube. |
+| Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
+| Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
+| Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
+| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. |
+| Kite Field | 60, 670 | A grass plain with a disused airstrip and a hangar to drive through. |
+
+## Survey files
+
+`python3 tools/island/bake.py` writes `assets/island/` in about half a minute. `tools/island/shape.py` holds the landforms and `bake.py` the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+
+Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
+
+| File | Grid | Contents |
+|---|---|---|
+| `height.bin` | 4096², 2 m | u16, metres = raw / 128 - 64 |
+| `cover.bin` | 2048², 4 m | eight bytes: shares of sand, turf, litter, mud, lava, sandstone, salt, gravel. They add up to 255. |
+| `tint.bin` | 2048², 4 m | sRGB colour of the bare ground from afar, then track wear |
+| `state.bin` | 2048², 4 m | moisture, loose depth in 1/64 m, growth, spare |
+| `water.bin` | 2048², 4 m | u16 level of lakes and streams on the height scale, zero for none, then flow X and Z as signed bytes in 1/16 m/s |
+| `shore.bin` | 2048², 4 m | (raw - 128) · 4 metres inland, share of the ocean swell that reaches this point |
+
+A public repository keeps every version of a binary. Commit survey data at milestones only.
+
+## Rules
+
+1. **One ground.** Wheels, cameras, plants, sand, effects, shaders and the map screen read the same survey with the same filter. What is drawn is what is felt.
+2. **Material decides behaviour.** Grip, digging, sinking, dust, sound, wetness and looks come from the eight cover shares, not from coordinates. One table holds their numbers.
+3. **Time decides the rest.** Tide, swell, rain, floods and storms follow from the clock and the ride's seed in closed form, so every rider and replica agrees without extra messages.
+4. **Fine squares** (`Slab`, 0.25 m) replace the bed where a wheel has to feel ledges: the slots, Blackreach, tunnel mouths.
+5. **Passages** are ground below ground: a floor, walls and a roof along a curve. A wheel or camera inside one uses its floor instead of the hill above. The choice follows from height alone, so it needs no remembered state.
+6. **Nobody gets stuck.** The sea can be ridden into and skimmed across. A rider who sinks, or asks, returns to the last dry ground.
+7. **Forces, not scripts.** Nothing catches, plants or corrects a machine.
+8. No pattern that reads as a print on the ground. Ripples show up close only, and faintly.
+
+## Goals
+
+A split-screen frame on an Apple M4 costs no more than it does in 0.36.0. Loading stays behind the loading screen, with no first-use hitch. `tools/check` passes at every handover.

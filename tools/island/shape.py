@@ -1,0 +1,160 @@
+"""Shape Slipcrest Island on a 4 m grid: a breached volcano in the west, wet woods and a
+river to the north, dunes and a long beach in the east, painted sandstone in the south.
+
+World metres. x runs east and z runs south, as in the game. The formulas read more easily
+with y north, so Y = 150 - z. Row j, column i lies at x = -4096 + 4i, z = -4096 + 4j."""
+import ctypes, pathlib, subprocess, tempfile
+import numpy as np
+from PIL import Image, ImageDraw
+N, CELL, HALF = 2048, 4., 4096.
+OY = 150.
+HERE = pathlib.Path(__file__).parent
+lib = pathlib.Path(tempfile.mkdtemp()) / 'land.dylib'
+subprocess.run(['cc', '-O3', '-ffast-math', '-shared', '-fPIC', str(HERE / 'land.c'), '-o', str(lib)], check=True)
+C = ctypes.CDLL(str(lib))
+P=lambda a:a.ctypes.data_as(ctypes.c_void_p)
+f=lambda v:ctypes.c_float(v)
+axis = -HALF + CELL * np.arange(N)
+X, Z = np.meshgrid(axis, axis); X = X.astype(np.float32); Y = (OY - Z).astype(np.float32)
+def smooth(a,b,v):
+    t=np.clip((v-a)/(b-a),0,1); return t*t*(3-2*t)
+def mix(a,b,t): return a+(b-a)*t
+def bump(x,y,rx,ry=None,turn=0):
+    ry=ry or rx; c,s=np.cos(turn),np.sin(turn); u=(X-x)*c+(Y-y)*s; v=-(X-x)*s+(Y-y)*c
+    return np.exp(-(u/rx)**2-(v/ry)**2)
+_grid={}
+def noise(wave,seed,octaves=1,gain=.5):
+    out=np.zeros((N,N),np.float32); amp=1.;total=0.
+    for o in range(octaves):
+        w=wave/2**o; rng=np.random.default_rng(seed*131+o); g=rng.standard_normal((256,256)).astype(np.float32)
+        u=X/w+37.3*seed; v=Y/w+11.7*seed; i=np.floor(u).astype(int); j=np.floor(v).astype(int); a=u-i; b=v-j
+        a=a*a*a*(a*(a*6-15)+10); b=b*b*b*(b*(b*6-15)+10); i&=255; j&=255; k=(i+1)&255; l=(j+1)&255
+        out+=amp*(((g[j,i]*(1-a)+g[j,k]*a)*(1-b))+((g[l,i]*(1-a)+g[l,k]*a)*b)); total+=amp*amp; amp*=gain
+    return out/np.sqrt(total)
+def dist(mask):
+    m=np.ascontiguousarray(mask.astype(np.uint8)); out=np.empty((N,N),np.float32); C.distance(P(m),P(out),N); return out*CELL
+def blur(a,metres):
+    r=max(1,int(metres/CELL/2)); a=a.astype(np.float32)
+    for _ in range(3):
+        for ax in (0,1):
+            p=np.pad(a,[(r+1,r) if k==ax else (0,0) for k in (0,1)],mode='edge'); c=np.cumsum(p,axis=ax,dtype=np.float64)
+            a=((np.take(c,range(2*r+1,c.shape[ax]),axis=ax)-np.take(c,range(0,c.shape[ax]-2*r-1),axis=ax))/(2*r+1)).astype(np.float32)
+    return a
+
+COAST=[(-2.35,.95),(-2.05,1.45),(-1.65,1.93),(-1.2,2.1),(-.88,1.98),(-.66,1.62),(-.36,1.3),(-.02,1.26),(.3,1.5),(.48,1.92),(.9,2.18),(1.4,2.3),
+ (1.9,2.44),(2.14,2.32),(2.02,2.0),(2.12,1.5),(2.3,.9),(2.4,.2),(2.36,-.5),(2.17,-1.15),(1.87,-1.7),(1.5,-1.98),(1.15,-1.93),(.88,-2.16),(.48,-2.3),
+ (.16,-2.02),(-.2,-2.18),(-.6,-2.02),(-.85,-2.3),(-1.3,-2.2),(-1.55,-1.85),(-2.0,-1.75),(-2.3,-1.3),(-2.18,-.95),(-2.55,-.6),(-2.52,-.22),(-2.2,-.1),
+ (-1.98,-.1),(-1.8,-.24),(-1.52,-.25),(-1.3,-.1),(-1.24,.1),(-1.36,.28),(-1.6,.33),(-1.82,.2),(-2.02,.1),(-2.24,.14),(-2.5,.25),(-2.6,.6)]
+def curve(p):
+    p=np.array(p)*1000; out=[]
+    for i in range(len(p)):
+        a,b,c,d=p[i-1],p[i],p[(i+1)%len(p)],p[(i+2)%len(p)]
+        for t in np.arange(0,1,.1): out.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+    return np.array(out)
+line=curve(COAST)
+im=Image.new('L',(N,N)); d=ImageDraw.Draw(im)
+px=lambda q:[((x+HALF)/CELL,(OY-y+HALF)/CELL) for x,y in q]
+d.polygon(px(line),fill=1); m=np.array(im)
+sd=dist(m==0)-dist(m==1)               # metres inland
+hard=1-smooth(1400,2000,X)             # rock coasts are ragged, sand is smooth
+sd+=hard*(38*noise(330,3,3)+13*noise(80,4,2))+8*noise(700,5)*(1-hard)
+crater=(-1520.,30.)
+R=np.hypot(X-crater[0],Y-crater[1]); A=np.arctan2(Y-crater[1],X-crater[0])
+islet=(190-np.hypot((X-2560)/1.15,Y-2800)+26*noise(160,8,2))
+land=np.maximum(sd,islet)
+
+# How steep the shore is, by place.
+beach=smooth(1500,1900,X)*smooth(-1900,-1600,Y)
+cliffs=np.clip(smooth(-900,-1500,X)+smooth(-1500,-1850,Y)*smooth(1300,900,X)*smooth(-900,-500,X),0,1)*(1-beach)
+flats=np.clip(bump(-150,1650,760,560)*1.3,0,1)
+cove=smooth(.1,.9,noise(520,21,2))*.7   # pocket beaches between the headlands
+cliffs*=1-cove*(R>650)
+
+# The volcano: concave flanks, a sharp rim, a drowned floor open to the west.
+gap=np.exp(-((np.arctan2(np.sin(A-np.pi),np.cos(A-np.pi)))/.36)**2)
+rim=455+34*noise(420,31,2)
+out=np.exp(-np.maximum(0,R-rim)/520.)*(1-smooth(1500,2050,R))
+wall=np.clip(1-(rim-R)/215.,0,1); wall=wall**1.35
+cone=np.where(R>rim,out,np.minimum(out,wall))*(372+34*np.sin(2*A+.6)+26*noise(500,32,2))*(1-.97*gap*smooth(1500,300,R))
+hills=130*bump(-1150,1420,520,330,.5)+95*bump(-1750,1330,330)+118*bump(-650,-1010,250)+92*bump(-1150,-1430,330,250)+74*bump(-1880,-1160,240)+60*bump(-250,200,520,420)
+for cx,cy,r,h in ((-650,-1010,60,38),(-1880,-1160,55,26)):   # small cones with pits
+    hills-=h*np.exp(-(np.hypot(X-cx,Y-cy)/r)**2)
+inland=np.maximum(0,sd)
+base=(30*(1-np.exp(-inland/420.))+9*noise(900,41,3)*smooth(80,500,inland))*(1-.86*flats)
+raw=base+cone+hills*smooth(0,300,inland)*(1-.9*flats)
+raw+=smooth(30,200,raw)*(20*noise(330,42,5,.55))+smooth(10,60,inland)*(3.4*noise(120,43,4,.6))*(1-.8*flats)
+def along(points):
+    seg=np.full((N,N),1e9,np.float32)
+    for p,q in zip(np.array(points,float),np.array(points[1:],float)):
+        w=q-p; k=np.clip(((X-p[0])*w[0]+(Y-p[1])*w[1])/(w@w),0,1); seg=np.minimum(seg,np.hypot(X-p[0]-k*w[0],Y-p[1]-k*w[1]))
+    return seg
+# the river that drains the wet side, with two feeders
+RIVER=[(-880,300),(-760,430),(-640,470),(-560,640),(-400,760),(-330,930),(-190,1040),(-140,1250)]
+FEED=[(-1050,900),(-820,860),(-640,820),(-480,720)]
+way=np.minimum(along(RIVER),along(FEED)+25)
+raw=raw-(raw*.55)*np.exp(-(way/130.)**2)*smooth(0,250,inland)
+shore=mix(.045*inland+.75*np.maximum(0,inland-190),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
+raw=np.minimum(raw,np.maximum(0,shore)+1.2)
+raw=np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
+
+rain=(.45+1.3*smooth(900,-200,X)*smooth(-900,700,Y)+.8*smooth(120,300,raw)).astype(np.float32)
+soft=(5.5e-5*(1+.5*noise(300,51,2))*np.where(sd>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))).astype(np.float32).clip(3e-6)
+h=np.ascontiguousarray(raw.copy()); soft=np.ascontiguousarray(soft); rain=np.ascontiguousarray(rain)
+hold=np.ascontiguousarray(np.full((N,N),.95,np.float32)+.5*smooth(300,900,R)*0)
+for k in range(4):
+    C.erode(P(h),P(soft),P(rain),N,f(CELL),f(620.),5); C.slump(P(h),P(hold),N,f(CELL),12)
+
+# Painted sandstone: flat beds, stepped walls and slots along two joint sets.
+stone=smooth(.12,.5,bump(230,-1610,900,470,-.05)*smooth(20,160,inland))
+top=88+20*noise(700,61,2)+16*bump(450,-1750,300)
+u=X*.92+Y*.39+46*noise(300,62,2); v=-X*.39+Y*.92+46*noise(260,63,2)
+def slots(w,every,wide,seed):
+    k=np.floor(w/every); jitter=np.random.default_rng(seed).uniform(-.33,.33,4096)[(k.astype(int)+2048)&4095]
+    return np.exp(-((w-(k+.5+jitter)*every)/wide)**2)
+cut=np.maximum(slots(u,290,26,5),.92*slots(v,350,30,6)*smooth(-.4,.5,noise(420,64)))
+mesa=top*(1-.90*cut); mesa=np.minimum(mesa,1.25*inland*smooth(0,60,inland)+6)
+step=13.; q=mesa/step; mesa=step*(np.floor(q)+smooth(.45,1.,q-np.floor(q)))
+h=mix(h,mesa,stone).astype(np.float32)
+
+# Dunes, with their steep sides downwind of the trade wind from the east.
+D=512; z=np.full((D,D),7,np.int32); C.dunes(P(z),D,5,46,ctypes.c_float(.17)); z=np.roll(z[:,::-1],0,1).astype(np.float32)
+span=2350.; turn=-.32
+a=(X*np.cos(turn)+Y*np.sin(turn))/span*D; b=(-X*np.sin(turn)+Y*np.cos(turn))/span*D
+i=np.floor(a).astype(int); j=np.floor(b).astype(int); s=a-i; t=b-j; g=lambda j,i:z[j%D,i%D]
+sand=(g(j,i)*(1-s)+g(j,i+1)*s)*(1-t)+(g(j+1,i)*(1-s)+g(j+1,i+1)*s)*t
+sand=blur(sand,16)
+erg=smooth(500,1000,X+190*noise(600,71,2))*smooth(70,330,inland)*smooth(-1750,-1300,Y)*(1-smooth(1500,2000,Y))
+dune=(sand/np.percentile(sand,99))*46*(.75+.4*noise(800,72)).clip(.3,1.3)
+h=(h*(1-.55*erg)+erg*(17*smooth(60,700,inland)+dune)).astype(np.float32)
+
+# Lakes, a grass plain, and mud that the tide can cover.
+def level(mask,height): 
+    global h; h=mix(h,height,mask).astype(np.float32)
+lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
+glass=lake(1130,760,250,150,.5,81); level(smooth(1.9,1.1,glass),24); h-=7*smooth(1.03,.2,glass)
+reed=lake(-140,520,150,95,-.4,82); 
+plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83)); level(plain,31+1.5*noise(300,84,2))
+salt=smooth(1.25,.85,np.sqrt((((X+1330)*.87+(Y+1850)*.5)/330)**2+((-(X+1330)*.5+(Y+1850)*.87)/170)**2)+.12*noise(210,86,2)); level(salt,2.6)
+mud=smooth(.35,.8,flats)*smooth(-60,60,sd); level(mud*(sd<650),1.1+.9*noise(200,85,3)+.004*inland)
+hold=np.ascontiguousarray((.64+.9*stone+.6*smooth(1100,700,R)*(1-erg)).astype(np.float32)); h=np.ascontiguousarray(h.astype(np.float32)); C.slump(P(h),P(hold),N,f(CELL),24)
+
+# Below the tide: a shelf, the drowned crater, and a sandbar to the islet.
+tip=np.maximum(0,islet)
+isle=np.minimum(.55*tip,17+4*noise(120,91,2)); h=np.where(islet>0,isle,h)
+sea=np.maximum(0,-land); depth=-(.022*sea+.00002*sea**2+smooth(0,120,sea)*2.5)*mix(1,1.9,cliffs)
+pool=smooth(430,150,R); depth=np.minimum(depth,-34*pool)*1.
+spit=np.array([[2010,2400],[2170,2480],[2330,2610],[2470,2720]],float); seg=np.full((N,N),1e9,np.float32)
+for p,q in zip(spit,spit[1:]):
+    w=q-p; k=np.clip(((X-p[0])*w[0]+(Y-p[1])*w[1])/(w@w),0,1); seg=np.minimum(seg,np.hypot(X-p[0]-k*w[0],Y-p[1]-k*w[1]))
+bar=smooth(95,20,seg+20*noise(150,92)); depth=mix(depth,-.25+.35*noise(120,93),bar)
+tide=smooth(760,120,np.hypot(X+120,(Y-1960)*1.0)); depth=mix(depth,-.5+.42*noise(160,94,3),tide*(land<0)*smooth(700,200,sea))
+# stacks off the lava coast and the painted cliffs
+rng=np.random.default_rng(9); stack=np.zeros((N,N),np.float32)
+for cx,cy,n in ((-2690,-430,7),(-2300,-1540,6),(-2520,980,5),(620,-2460,6),(-1000,-2430,5)):
+    for _ in range(n):
+        x,y=cx+rng.normal()*110,cy+rng.normal()*95; r=rng.uniform(9,24); e=rng.uniform(12,38)
+        stack=np.maximum(stack,e*np.clip(1.25-(np.hypot(X-x,Y-y)+4*noise(30,95))/r,0,1)**.35)
+h=np.where((land<=0)&(islet<=0),np.where(stack>2,stack,depth),h).astype(np.float32)
+area=np.empty((N,N),np.float32); fill=np.empty((N,N),np.float32); hh=np.ascontiguousarray(h); C.rivers(P(hh),P(rain),P(area),P(fill),N,f(CELL))
+wet=smooth(1.0e5,6e5,area)*(h>.2)*(1-erg)*(1-stone); h-=2.2*wet*(R>600)
+way=np.minimum(along(RIVER),along(FEED)+6)

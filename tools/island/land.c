@@ -1,0 +1,94 @@
+// Terrain tools: distance, rivers, erosion, talus and dunes on square grids.
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <stdint.h>
+static const int DX[8]={1,1,0,-1,-1,-1,0,1}, DY[8]={0,1,1,1,0,-1,-1,-1};
+static const float DL[8]={1,1.41421356f,1,1.41421356f,1,1.41421356f,1,1.41421356f};
+static void edt1(const float*f,float*d,int*v,float*z,int n){
+	int k=0; v[0]=0; z[0]=-1e20f; z[1]=1e20f;
+	for(int q=1;q<n;q++){
+		float s;
+		do{ int r=v[k]; s=((f[q]+(float)q*q)-(f[r]+(float)r*r))/(2.f*(q-r)); }while(s<=z[k]&&--k>=0);
+		k++; v[k]=q; z[k]=s; z[k+1]=1e20f;
+	}
+	k=0; for(int q=0;q<n;q++){ while(z[k+1]<q)k++; d[q]=(float)(q-v[k])*(q-v[k])+f[v[k]]; }
+}
+// Distance in cells from every point to the nearest cell where mask is set.
+void distance(const uint8_t*mask,float*out,int n){
+	float*f=malloc(n*4),*d=malloc(n*4),*z=malloc((n+1)*4); int*v=malloc(n*4);
+	for(int x=0;x<n;x++){ for(int y=0;y<n;y++)f[y]=mask[y*n+x]?0:1e12f; edt1(f,d,v,z,n); for(int y=0;y<n;y++)out[y*n+x]=d[y]; }
+	for(int y=0;y<n;y++){ memcpy(f,out+y*n,n*4); edt1(f,d,v,z,n); for(int x=0;x<n;x++)out[y*n+x]=sqrtf(d[x]); }
+	free(f);free(d);free(z);free(v);
+}
+typedef struct{float k;int i;}Item;
+static Item*heap; static int hn;
+static void push(float k,int i){ int c=hn++; while(c){int p=(c-1)/2; if(heap[p].k<=k)break; heap[c]=heap[p]; c=p;} heap[c]=(Item){k,i}; }
+static Item pop(void){ Item t=heap[0],l=heap[--hn]; int c=0; for(;;){int a=2*c+1; if(a>=hn)break; if(a+1<hn&&heap[a+1].k<heap[a].k)a++; if(heap[a].k>=l.k)break; heap[c]=heap[a]; c=a;} heap[c]=l; return t; }
+// Where the water on every cell goes, in an order that visits the lower cell first.
+// fill is the surface of the lakes that would stand there.
+static int drain(const float*h,float*fill,int*to,float*len,int*order,int n){
+	int N=n*n,m=0; uint8_t*seen=calloc(N,1); heap=malloc(sizeof(Item)*(N+8)); hn=0;
+	for(int i=0;i<N;i++){ int x=i%n,y=i/n; to[i]=i; len[i]=1; fill[i]=h[i];
+		if(h[i]<=0||x==0||y==0||x==n-1||y==n-1){ seen[i]=1; push(h[i],i);} }
+	while(hn){ Item t=pop(); int i=t.i,x=i%n,y=i/n; order[m++]=i;
+		for(int d=0;d<8;d++){ int a=x+DX[d],b=y+DY[d]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a; if(seen[j])continue;
+			seen[j]=1; to[j]=i; len[j]=DL[d]; fill[j]=h[j]>t.k?h[j]:t.k+1e-4f; push(fill[j],j);} }
+	free(heap); free(seen);
+	// Prefer the steepest way down on open slopes.
+	for(int i=0;i<N;i++){ if(h[i]<=0||fill[i]>h[i]+1e-3f)continue; int x=i%n,y=i/n; float best=0; if(x==0||y==0||x==n-1||y==n-1)continue;
+		for(int d=0;d<8;d++){ int j=(y+DY[d])*n+x+DX[d]; float s=(fill[i]-fill[j])/DL[d]; if(s>best){best=s;to[i]=j;len[i]=DL[d];} } }
+	return m;
+}
+void rivers(const float*h,const float*rain,float*area,float*fill,int n,float cell){
+	int N=n*n; int*to=malloc(N*4),*order=malloc(N*4); float*len=malloc(N*4);
+	int m=drain(h,fill,to,len,order,n);
+	for(int i=0;i<N;i++)area[i]=rain[i]*cell*cell;
+	for(int k=m-1;k>=0;k--){ int i=order[k]; if(to[i]!=i)area[to[i]]+=area[i]; }
+	free(to);free(order);free(len);
+}
+// Rivers cut down in proportion to slope and the square root of what they carry.
+void erode(float*h,const float*soft,const float*rain,int n,float cell,float dt,int steps){
+	int N=n*n; int*to=malloc(N*4),*order=malloc(N*4); float*len=malloc(N*4),*fill=malloc(N*4),*area=malloc(N*4);
+	for(int s=0;s<steps;s++){
+		int m=drain(h,fill,to,len,order,n);
+		for(int i=0;i<N;i++)area[i]=rain[i]*cell*cell;
+		for(int k=m-1;k>=0;k--){ int i=order[k]; if(to[i]!=i)area[to[i]]+=area[i]; }
+		for(int k=0;k<m;k++){ int i=order[k],j=to[i]; if(i==j||h[i]<=0)continue;
+			float low=h[j]>0?h[j]:0; if(h[i]<=low)continue;
+			float f=soft[i]*dt*sqrtf(area[i])/(cell*len[i]); h[i]=(h[i]+f*low)/(1+f); }
+	}
+	free(to);free(order);free(len);free(fill);free(area);
+}
+// Loose ground slumps until no slope is steeper than it can hold.
+void slump(float*h,const float*hold,int n,float cell,int steps){
+	int N=n*n; float*d=malloc(N*4);
+	for(int s=0;s<steps;s++){ memset(d,0,N*4);
+		for(int y=1;y<n-1;y++)for(int x=1;x<n-1;x++){ int i=y*n+x; float worst=0; int w=0;
+			for(int k=0;k<8;k++){ int j=(y+DY[k])*n+x+DX[k]; float over=h[i]-h[j]-hold[i]*cell*DL[k]; if(over>worst){worst=over;w=j;} }
+			if(worst>0){ d[i]-=.25f*worst; d[w]+=.25f*worst; } }
+		for(int i=0;i<N;i++)h[i]+=d[i]; }
+	free(d);
+}
+// Werner's dunes. Slabs of sand hop downwind (+x), stay in the lee and avalanche.
+static uint32_t rs=2463534242u; static float rnd(void){ rs^=rs<<13; rs^=rs>>17; rs^=rs<<5; return rs*2.3283064e-10f; }
+static void settle(int*z,int n,int x,int y){
+	for(int g=0;g<60;g++){ int i=y*n+x,go=-1,best=2; int o=(int)(rnd()*4);
+		for(int k=0;k<4;k++){ int d=((k+o)&3)*2; int a=(x+DX[d]+n)%n,b=(y+DY[d]+n)%n; int s=z[i]-z[b*n+a]; if(s>best){best=s;go=b*n+a;} }
+		if(go<0)return; z[i]--; z[go]++; x=go%n; y=go/n; }
+}
+static void rise(int*z,int n,int x,int y){
+	for(int g=0;g<60;g++){ int i=y*n+x,go=-1,best=2; int o=(int)(rnd()*4);
+		for(int k=0;k<4;k++){ int d=((k+o)&3)*2; int a=(x+DX[d]+n)%n,b=(y+DY[d]+n)%n; int s=z[b*n+a]-z[i]; if(s>best){best=s;go=b*n+a;} }
+		if(go<0)return; z[go]--; z[i]++; x=go%n; y=go/n; }
+}
+void dunes(int*z,int n,int hop,int sweeps,float veer){
+	for(long t=0;t<(long)sweeps*n*n;t++){
+		int x=(int)(rnd()*n)%n,y=(int)(rnd()*n)%n,i=y*n+x; if(z[i]<=0)continue;
+		int shade=0; for(int k=1;k<26&&!shade;k++)if(z[y*n+(x-k+n)%n]-z[i]>k*.27f*2)shade=1; if(shade)continue;
+		z[i]--; rise(z,n,x,y);
+		int a=x,b=y;
+		for(int g=0;g<40;g++){ a=(a+hop)%n; float r=rnd(); if(r<veer)b=(b+1)%n; else if(r>1-veer)b=(b-1+n)%n;
+			int j=b*n+a; int lee=0; for(int k=1;k<26&&!lee;k++)if(z[b*n+(a-k+n)%n]-z[j]>k*.27f*2)lee=1;
+			if(lee||rnd()<(z[j]>0?.6f:.4f)){ z[j]++; settle(z,n,a,b); break; } } }
+}
