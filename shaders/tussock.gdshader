@@ -3,21 +3,19 @@ render_mode cull_disabled, diffuse_burley;
 #include "res://shaders/surface.gdshaderinc"
 uniform vec4 flow;
 uniform bool shrubs = false;
+instance uniform float limit=0.;
+#include "res://shaders/crossfade.gdshaderinc"
+varying flat float take;
 varying vec3 straw;
 
 void vertex(){
 	vec2 p=MODEL_MATRIX[3].xz;
 	float h=MODEL_MATRIX[3].y;
 	vec2 key=INSTANCE_CUSTOM.xw;
-	float d=length(p-patch_center);
-	float fade=shrubs ? smoothstep(98.,135.,d) : smoothstep(62.,91.,d);
-	float scale=(1.-fade)*INSTANCE_CUSTOM.y;
-	float delta=0.;
-	float pressure=0.;
-	if(d<90.){
-		delta=offset(p);
-		pressure=pressure_at(p)*coverage(p);
-	}
+	take=handover(distance(p,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit);
+	float scale=take<1.?INSTANCE_CUSTOM.y:0.;
+	float delta=offset(p);
+	float pressure=pressure_at(p)*coverage(p);
 	// A tire can fold the tuft or bury its crown under a fresh bank.
 	scale*=1.-smoothstep(.014,.094,abs(delta)+pressure*.093);
 	float reach=VERTEX.y*(shrubs ? .39 : 1.);
@@ -44,6 +42,7 @@ void vertex(){
 	straw*=open_shade(vec3(p.x,h,p.y));
 }
 void fragment(){
+	if(screen_door(FRAGCOORD.xy)<take)discard;
 	ALBEDO=straw;
 	ROUGHNESS=.84;
 	SPECULAR=.17;

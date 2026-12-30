@@ -1,5 +1,7 @@
 #nullable disable
 using Godot;
+using Slipcrest.Rendering.Terrain;
+using Slipcrest.World;
 using GArray = Godot.Collections.Array;
 using static Slipcrest.Runtime.RideCollections;
 
@@ -9,27 +11,31 @@ public partial class Undergrowth : RefCounted
 {
     // Dry bunchgrass grows in irregular colonies in sheltered low ground.
     // Sample shelter once per colony as cells stream, not for each blade vertex.
-    // Both cameras use the same seed and sample the same undeformed bed.
-    // Plants within 40 m of the camera's cell use the fine mesh. Farther ones
-    // and every shadow use a light mesh with the same outline.
-    private static readonly ArrayMesh[] Tussock = new ArrayMesh[2], Scrub = new ArrayMesh[2];
+    // Both cameras use the same seed and sample the same undeformed bed. Near
+    // plants are full meshes. Their far forms, and those of the coastal plants
+    // and trees, come from the shared squares in VegetationWorld.
+    private static ArrayMesh Tussock, Scrub;
+    public const float STEP = 9;
+    // The distance scale of the far forms at the lighter quality.
+    private const float LeanReach = .6f, ShadowReach = 105;
     public bool reduced = false;
     public bool last_reduced = false;
-    // Each clump contains a fan of folded yucca blades, silver leaves on woody
-    // stems and an occasional flower spike. The shader varies the colony mix.
-    public const double CELL = 24.0;
     public Vector2I center = new Vector2I(99999, 99999);
     public GArray batches = new GArray();
-    private readonly MultiMesh[] _near = new MultiMesh[2], _shade = new MultiMesh[2], _far = new MultiMesh[2];
+    private readonly PlantList[] _lists = [new(), new(), new(), new(), new()];
+    private readonly MultiMesh[] _near = new MultiMesh[VegetationWorld.Kinds];
+    private readonly ShaderMaterial _far = PlantBlocks.Material("scrub"), _trees = PlantBlocks.Material("trees"), _treeShade = PlantBlocks.Material("trees", true);
+    private PlantView _dry, _bank, _woods, _woodShade;
     public long terrain_id = -1;
     public bool surveyed = false;
 
-    public static ArrayMesh foliage(bool fine)
+    // Each clump contains a fan of folded yucca blades, silver leaves on woody
+    // stems and an occasional flower spike. The shader varies the colony mix.
+    public static ArrayMesh foliage()
     {
-        ref var tussock = ref Tussock[fine ? 1 : 0];
-        if (tussock != null)
+        if (Tussock != null)
         {
-            return tussock;
+            return Tussock;
         }
         RandomNumberGenerator rng = new RandomNumberGenerator();
         rng.Seed = 375153;
@@ -39,7 +45,7 @@ public partial class Undergrowth : RefCounted
         // A blade is an arched strip that narrows to a point.
         void Blade(Vector3 root, Vector3 reach, double tall, double droop, Vector3 width, float hue, float r)
         {
-            int j = points.Length, spans = fine ? 3 : 2;
+            int j = points.Length, spans = 3;
             for (int k = 0; k <= spans; k++)
             {
                 float t = (float)k / spans;
@@ -56,15 +62,13 @@ public partial class Undergrowth : RefCounted
                 Append(ref colors, tone);
                 Append(ref colors, new Color(tone.R * .84f, hue, r));
             }
-            foreach (int k in fine ? new[] { 0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6 } : new[] { 0, 1, 2, 2, 1, 3, 2, 3, 4 })
+            foreach (int k in new[] { 0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6 })
             {
                 Append(ref index, j + k);
             }
         }
 
-        int blades = fine ? 46 : 26;
-        float broad = fine ? 1 : 1.75f;
-        for (int i = 0; i < blades; i++)
+        for (int i = 0; i < 46; i++)
         {
             double a = i * 2.39996;
             Vector3 @out = new Vector3((float)Math.Cos(a), 0.0f, (float)Math.Sin(a));
@@ -73,18 +77,18 @@ public partial class Undergrowth : RefCounted
             double tall = rng.RandfRange(.40f, .86f) * (1.0 - .36 * r);
             Vector3 side = @out.Cross(Vector3.Up);
             Vector3 reach = @out * (.05f + r * .47f) + side * rng.RandfRange(-.12f, .12f);
-            Blade(root, reach, tall, .10 + .34 * r, side * rng.RandfRange(.0055f, .0125f) * broad, rng.Randf(), r);
+            Blade(root, reach, tall, .10 + .34 * r, side * rng.RandfRange(.0055f, .0125f), rng.Randf(), r);
         }
 
         // A few flowering culms stand clear of the leaves and carry seed.
-        for (int i = 0; i < (fine ? 7 : 3); i++)
+        for (int i = 0; i < 7; i++)
         {
             float a = i * 2.39996f + .8f;
             Vector3 @out = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), side = @out.Cross(Vector3.Up);
             float tall = rng.RandfRange(.82f, 1.12f), lean = rng.RandfRange(.08f, .30f);
             Vector3 root = @out * .04f - Vector3.Up * .05f;
-            Blade(root, @out * lean, tall, .06, side * .0034f * broad, .85f, .3f);
-            for (int k = 0; k < (fine ? 5 : 0); k++)
+            Blade(root, @out * lean, tall, .06, side * .0034f, .85f, .3f);
+            for (int k = 0; k < 5; k++)
             {
                 float t = .74f + .065f * k;
                 Vector3 at = root + @out * lean * (.32f * t + .68f * t * t) + Vector3.Up * tall * (t - .06f * t * t * t);
@@ -101,49 +105,24 @@ public partial class Undergrowth : RefCounted
         mesh_arrays[(int)Mesh.ArrayType.Vertex] = points;
         mesh_arrays[(int)Mesh.ArrayType.Color] = colors;
         mesh_arrays[(int)Mesh.ArrayType.Index] = index;
-        tussock = new ArrayMesh();
-        tussock.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, mesh_arrays);
-        return tussock;
+        Tussock = new ArrayMesh();
+        Tussock.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, mesh_arrays);
+        return Tussock;
     }
 
-    private MultiMesh Cluster(Node3D parent, int layer, Aabb bounds, ShaderMaterial material, ArrayMesh mesh, int capacity, GeometryInstance3D.ShadowCastingSetting shadow)
+    public static ArrayMesh brush()
     {
-        var plants = new MultiMesh
+        if (Scrub != null)
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = mesh,
-            UseCustomData = true,
-            InstanceCount = capacity,
-            VisibleInstanceCount = 0
-        };
-        parent.AddChild(new MultiMeshInstance3D
-        {
-            Layers = (uint)layer,
-            TopLevel = true,
-            CustomAabb = new Aabb(new Vector3(-26000.0f, bounds.Position.Y, -26000.0f), new Vector3(52000.0f, bounds.Size.Y, 52000.0f)),
-            Multimesh = plants,
-            MaterialOverride = material,
-            CastShadow = shadow
-        });
-        batches.Add(plants);
-        return plants;
-    }
-
-    public static ArrayMesh brush(bool fine)
-    {
-        ref var scrub = ref Scrub[fine ? 1 : 0];
-        if (scrub != null)
-        {
-            return scrub;
+            return Scrub;
         }
         RandomNumberGenerator rng = new RandomNumberGenerator();
         rng.Seed = 781530;
         SurfaceTool st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         // Yucca: a dense rosette of stiff folded swords over a skirt of dead ones.
-        int swords = fine ? 44 : 24;
-        float broad = fine ? 1 : 1.5f;
-        float[] span = fine ? [0, .16f, .62f, 1] : [0, .5f, 1], girth = fine ? [.62f, 1, .74f, 0] : [.8f, .86f, 0];
+        const int swords = 44;
+        float[] span = [0, .16f, .62f, 1], girth = [.62f, 1, .74f, 0];
         for (int i = 0; i < swords; i++)
         {
             float a = i * 2.39996f, rank = (i + .5f) / swords;
@@ -154,7 +133,7 @@ public partial class Undergrowth : RefCounted
             Vector3 root = @out * (.03f + .10f * rank) + Vector3.Up * (.10f - .13f * rank);
             Vector3 along = @out * Mathf.Cos(pitch) + Vector3.Up * Mathf.Sin(pitch);
             Vector3 lift = Vector3.Up.Slide(along).Normalized();
-            float wide = rng.RandfRange(.026f, .039f) * broad, hue = dead ? 1 : rng.Randf() * .62f;
+            float wide = rng.RandfRange(.026f, .039f), hue = dead ? 1 : rng.Randf() * .62f;
             float sag = dead ? .16f : .05f * rank;
             // The keel is the darker fold. Each half of the sword sees its own light.
             Vector3 At(float t) => root + along * length * t - Vector3.Up * sag * t * t;
@@ -188,12 +167,12 @@ public partial class Undergrowth : RefCounted
                 foreach (Vector3 v in new[] { At(t) - right * w0, At(t + .5f) - right * w1, At(t) + right * w0, At(t) + right * w0, At(t + .5f) - right * w1, At(t + .5f) + right * w1 }) st.AddVertex(v);
             }
 
-            int whorls = (i == 0 ? 13 : 9) / (fine ? 1 : 2);
+            int whorls = i == 0 ? 13 : 9;
             for (int j = 0; j < whorls; j++)
             {
-                float step = fine ? j : 2 * j + .5f, t = i == 0 ? .70f + .024f * step : .30f + .082f * step, turn = j * 1.9f + phi;
+                float t = i == 0 ? .70f + .024f * j : .30f + .082f * j, turn = j * 1.9f + phi;
                 Vector3 at = At(t), petal = right * Mathf.Cos(turn) + @out * Mathf.Sin(turn);
-                float size = broad * (i == 0 ? .085f * (1.1f - .055f * step) : rng.RandfRange(.10f, .155f) * (1.12f - .5f * t));
+                float size = i == 0 ? .085f * (1.1f - .055f * j) : rng.RandfRange(.10f, .155f) * (1.12f - .5f * t);
                 foreach (float sign in new[] { -1f, 1f })
                 {
                     Vector3 leaf = (petal * sign + Vector3.Up * .62f) * size, half = petal.Cross(Vector3.Up) * size * .27f;
@@ -208,23 +187,36 @@ public partial class Undergrowth : RefCounted
             }
         }
 
-        scrub = st.Commit();
-        return scrub;
+        Scrub = st.Commit();
+        return Scrub;
     }
 
     public void setup(int layer, Aabb bounds, ShaderMaterial grass, ShaderMaterial brush_mat, Node3D parent)
     {
-        for (int kind = 0; kind < 2; kind++)
+        for (int kind = 0; kind < VegetationWorld.Kinds; kind++)
         {
-            var material = kind == 0 ? grass : brush_mat;
-            material.Shader = GD.Load<Shader>("res://shaders/tussock.gdshader");
-            material.SetShaderParameter("shrubs", kind == 1);
-            ArrayMesh fine = kind == 0 ? foliage(true) : brush(true), light = kind == 0 ? foliage(false) : brush(false);
-            int close = kind == 0 ? 320 : 128, wide = kind == 0 ? 960 : 384;
-            _near[kind] = Cluster(parent, layer, bounds, material, fine, close, GeometryInstance3D.ShadowCastingSetting.Off);
-            _shade[kind] = Cluster(parent, layer, bounds, material, light, close, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
-            _far[kind] = Cluster(parent, layer, bounds, material, light, wide, GeometryInstance3D.ShadowCastingSetting.On);
+            var material = kind == 0 ? grass : kind == 1 ? brush_mat : null;
+            if (material != null)
+            {
+                material.Shader = GD.Load<Shader>("res://shaders/tussock.gdshader");
+                material.SetShaderParameter("shrubs", kind == 1);
+            }
+            _near[kind] = PlantList.Batch(kind switch { 0 => foliage(), 1 => brush(), 2 => DesertPlants.plant("creosote"), 3 => DesertPlants.plant("snag"), _ => DesertPlants.plant("tamarisk") });
+            var plants = new MultiMeshInstance3D
+            {
+                Layers = (uint)layer,
+                TopLevel = true,
+                Multimesh = _near[kind],
+                MaterialOverride = material
+            };
+            plants.SetInstanceShaderParameter("limit", VegetationWorld.Near[kind]);
+            parent.AddChild(plants);
+            batches.Add(_near[kind]);
         }
+        _dry = new(parent, (uint)layer, _far);
+        _bank = new(parent, (uint)layer, _far);
+        _woods = new(parent, (uint)layer, _trees);
+        _woodShade = new(parent, (uint)layer, _treeShade, ShadowReach, true);
     }
 
     public static GArray colony(Sand world, Vector2I key)
@@ -234,7 +226,18 @@ public partial class Undergrowth : RefCounted
 
     public void sync(Sand world, Vector2 eye, bool reset)
     {
-        Vector2I key = (Vector2I)(eye / (float)CELL).Floor();
+        var plants = world.vegetation;
+        float reach = reduced ? LeanReach : 1;
+        if (reduced != last_reduced)
+        {
+            foreach (var material in new[] { _far, _trees }) material.SetShaderParameter("far_scale", reach);
+            foreach (var material in new[] { _trees, _treeShade }) material.SetShaderParameter("nearness", reduced ? ForestView.LeanNear : 1);
+        }
+        _dry.Sync(plants.Dry(world), eye, reach);
+        _bank.Sync(plants.Bank(world), eye, reach);
+        _woods.Sync(plants.Woods(world), eye, reach);
+        _woodShade.Sync(plants.Woods(world), eye);
+        Vector2I key = (Vector2I)(eye / STEP).Floor();
         if (!reset && (long)world.GetInstanceId() == terrain_id && surveyed == (world.haul != null) && key == center && reduced == last_reduced)
         {
             return;
@@ -243,6 +246,7 @@ public partial class Undergrowth : RefCounted
         surveyed = world.haul != null;
         last_reduced = reduced;
         center = key;
-        world.vegetation.Draw(world.field, world.world_seed, key, reduced, _near, _shade, _far);
+        plants.Draw(world.field, world.world_seed, ((Vector2)key + Vector2.One * .5f) * STEP, _lists);
+        for (int i = 0; i < _lists.Length; i++) _lists[i].Commit(_near[i]);
     }
 }

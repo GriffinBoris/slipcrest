@@ -35,18 +35,30 @@ func run():
 func exercise():
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var library:MeshLibrary = load("res://assets/ground/woodland.res")
-	expect(library.get_item_list().size()==18,"two tree meshes per variant, four clumps and two shrubs")
+	expect(library.get_item_list().size()==12,"six trees, four clumps and two shrubs")
 	for id in 6:
-		var close:=library.get_item_mesh(id)
-		var middle:=library.get_item_mesh(6+id)
-		expect(close.get_aabb().size.y>8 and middle.get_aabb().size.y>8,"tree height")
-		expect(close.surface_get_array_index_len(0)>middle.surface_get_array_index_len(0),"simpler distant geometry")
+		expect(library.get_item_mesh(id).get_aabb().size.y>8,"tree height")
+	far_forms()
 	for seed_id in ([0,412,999999] if stress else [412]):
 		var sand = Sand.Create(seed_id)
 		var trunk := survey(sand, seed_id)
 		for id in 6:
 			strike(sand, id, trunk)
 		cross(seed_id,stress)
+
+
+# Every plant has nine stored views. The importer must cut the atlas into the
+# rows that the table of sizes counts on, or plants show each other's pictures.
+func far_forms():
+	var table := FileAccess.get_file_as_string("res://shaders/stand_forms.gdshaderinc")
+	var forms := table.get_slice("FORM_SIZE[",1).get_slice("]",0).to_int()
+	var layers := 0
+	for sheet in ["trees","scrub"]:
+		var paint: TextureLayered = load("res://assets/ground/%s.png"%sheet)
+		var shape: TextureLayered = load("res://assets/ground/%s_form.png"%sheet)
+		expect(paint.get_layers()==shape.get_layers(),"pigment and shape of the %s share layers"%sheet)
+		layers += paint.get_layers()
+	expect(forms==20 and layers==9*forms,"nine views of each far form")
 
 
 func survey(sand, seed_id:int) -> Vector4:

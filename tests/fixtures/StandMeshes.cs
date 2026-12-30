@@ -4,8 +4,8 @@ using GArray = Godot.Collections.Array;
 
 namespace Slipcrest.Rendering.Terrain;
 
-/// <summary>Six reusable, metre-scale coastal tree forms. Every level
-/// of detail grows the same skeleton and consumes the same random stream.</summary>
+/// <summary>Six reusable, metre-scale coastal tree forms and the plants under
+/// them. tools/stand_bake.gd draws the far form of each from these meshes.</summary>
 internal sealed class StandMeshes
 {
     private readonly List<Vector3> _points = new(5200);
@@ -14,14 +14,13 @@ internal sealed class StandMeshes
     private readonly List<Color> _tint = new(5200);
     private readonly List<int> _faces = new(9300);
     private readonly Random _rng;
-    private readonly int _variant, _lod;
+    private readonly int _variant;
     private readonly bool _pine;
 
-    private StandMeshes(int variant, int lod)
+    private StandMeshes(int variant)
     {
         _variant = variant;
         _pine = variant < 3;
-        _lod = lod;
         _rng = new Random(60154 + 374 * variant);
     }
 
@@ -137,7 +136,7 @@ internal sealed class StandMeshes
             float len = Range(.63f, 1.56f);
             var m = side * .41f + Vector3.Up * Range(.09f, .22f);
             var toe = side * len - Vector3.Up * Range(.12f, .32f);
-            if (_lod == 0) Stem([side * .09f + Vector3.Up * .55f, m, toe],
+            Stem([side * .09f + Vector3.Up * .55f, m, toe],
                 radius * (.74f + .14f * (j % 3)), .022f, 6);
         }
     }
@@ -156,7 +155,7 @@ internal sealed class StandMeshes
         trunk[1] = Center(.053f);
         trunk[2] = Center(.48f);
         for (int i = 3; i < trunk.Length; i++) trunk[i] = Center(1 + (i - 3) * 1.026f);
-        Stem(trunk, .228f, .027f, _lod == 0 ? 12 : 5, true);
+        Stem(trunk, .228f, .027f, 12, true);
         Roots(.23f);
         float phase = Range(0, Tau);
         float skirt = 2.5f + _variant * 1.39f;
@@ -185,10 +184,10 @@ internal sealed class StandMeshes
                 var end = root + outer;
                 if (dead)
                 {
-                    if (_lod == 0) Stem([root, root.Lerp(elbow, .78f)], .048f, .016f, 4);
+                    Stem([root, root.Lerp(elbow, .78f)], .048f, .016f, 4);
                     continue;
                 }
-                if (_lod == 0) Stem([root, elbow, end], .046f * whorl, .008f, 4);
+                Stem([root, elbow, end], .046f * whorl, .008f, 4);
                 float lit = Range(.78f, 1.26f) * (.66f + .52f * t);
                 float warm = Range(.78f, 1.27f);
                 var green = new Color(.056f * warm, .116f, .039f) * lit;
@@ -206,10 +205,7 @@ internal sealed class StandMeshes
                     var span = across.Rotated(axis.Normalized(), Range(-.9f, .9f));
                     var normal = (Vector3.Up + .47f * spread).Normalized();
                     float s = size * Range(.71f, 1.18f);
-                    if (_lod != 0 && l is not (2 or 5 or 6)) continue;
-                    float width = s * (_lod == 0 ? 1.17f : 1.86f);
-                    if (_lod != 0) { s *= 1.34f; at -= dir * .26f; }
-                    Spray(at, axis * s, span * width, normal, l % 2, green * Sky(progress), -.125f * s, _lod == 0 && l % 2 == 0);
+                    Spray(at, axis * s, span * (s * 1.17f), normal, l % 2, green * Sky(progress), -.125f * s, l % 2 == 0);
                 }
             }
         }
@@ -223,7 +219,7 @@ internal sealed class StandMeshes
     }
 
     // Light reaching a spray through the foliage outside it. The impostors
-    // project these colours, so the crown keeps its depth at any distance.
+    // take these colours, so the crown keeps its depth at any distance.
     private static float Sky(float outward) => .42f + .74f * Mathf.SmoothStep(.12f, .92f, outward);
 
     private void Alder()
@@ -232,7 +228,7 @@ internal sealed class StandMeshes
         var lean = Direction(bias);
         float split = 1.48f + (_variant - 3) * .77f;
         var fork = Vector3.Up * split + lean * .176f;
-        Stem([new(0, -.47f, 0), new(0, .07f, 0), lean * .065f + Vector3.Up * .68f, fork, fork + (Vector3.Up + lean * .3f) * .24f], .181f, .118f, _lod == 0 ? 12 : 7, true);
+        Stem([new(0, -.47f, 0), new(0, .07f, 0), lean * .065f + Vector3.Up * .68f, fork, fork + (Vector3.Up + lean * .3f) * .24f], .181f, .118f, 12, true);
         Roots(.197f);
         // Each fork reaches for a different opening in the canopy.
         int count = _variant == 4 ? 4 : 5;
@@ -246,7 +242,7 @@ internal sealed class StandMeshes
             var elbow = Direction(angle + .67f) * Range(.04f, .91f);
             Vector3 Leader(float t) => fork + axis * t + elbow * Sin(PI * t) + lean * .33f * t;
             // Start inside the bole, so the bark closes over the fork.
-            Stem([fork - Vector3.Up * .34f - lean * .02f, fork + axis * .03f, Leader(.21f), Leader(.49f), Leader(.74f), Leader(1)], j == 0 ? .150f : .118f, .018f, _lod == 0 ? 7 : 4);
+            Stem([fork - Vector3.Up * .34f - lean * .02f, fork + axis * .03f, Leader(.21f), Leader(.49f), Leader(.74f), Leader(1)], j == 0 ? .150f : .118f, .018f, 7);
             for (int i = 0; i < 10; i++)
             {
                 float t = .19f + i * .084f + Range(-.036f, .036f);
@@ -259,7 +255,7 @@ internal sealed class StandMeshes
                 var end = root + limb;
                 float warmth = Range(.79f, 1.23f);
                 var leaf = new Color(.086f * warmth, .142f, .036f) * Range(.70f, 1.20f) * (.62f + .47f * t);
-                if (_lod == 0) Stem([root, middle, end], .043f, .006f, 4);
+                Stem([root, middle, end], .043f, .006f, 4);
                 for (int b = 0; b < 8; b++)
                 {
                     float branch = b * 2.36f;
@@ -269,9 +265,7 @@ internal sealed class StandMeshes
                     var a = (r * Range(.48f, 1.22f) + ray * Range(.29f, .88f) + Vector3.Up * Range(-.55f, .93f)).Normalized();
                     var across = a.Cross(Vector3.Up).Normalized().Rotated(a, Range(-1.42f, 1.42f));
                     float radius = Range(1.21f, 1.91f) * size;
-                    if (_lod != 0 && b % 2 == 1 && b != 7) continue;
-                    if (_lod != 0) radius *= 1.17f;
-                    Spray(at, a * radius, across * (radius * 1.26f), n, 2 + b % 2, leaf * Sky(.31f + .62f * new Vector2(at.X, at.Z).Length() / 3.3f + .25f * t), .123f * radius, _lod == 0 && b % 2 == 0);
+                    Spray(at, a * radius, across * (radius * 1.26f), n, 2 + b % 2, leaf * Sky(.31f + .62f * new Vector2(at.X, at.Z).Length() / 3.3f + .25f * t), .123f * radius, b % 2 == 0);
                 }
             }
         }
@@ -337,14 +331,14 @@ internal sealed class StandMeshes
 
     internal static ArrayMesh Brush(bool alder)
     {
-        var bush = new StandMeshes(alder ? 9 : 8, 0);
+        var bush = new StandMeshes(alder ? 9 : 8);
         bush.Thicket(alder);
         return bush.Build();
     }
 
-    internal static ArrayMesh Tree(int variant, int lod)
+    internal static ArrayMesh Tree(int variant)
     {
-        var stand = new StandMeshes(variant, lod);
+        var stand = new StandMeshes(variant);
         if (stand._pine) stand.Pine();
         else stand.Alder();
         return stand.Build();
@@ -352,7 +346,7 @@ internal sealed class StandMeshes
 
     internal static ArrayMesh Cover(int tile)
     {
-        var grass = new StandMeshes(tile, 0);
+        var grass = new StandMeshes(tile);
         grass.Tuft(tile);
         return grass.Build();
     }

@@ -13,7 +13,6 @@ public partial class GroundMaterial : RefCounted
     // Load the small, shared shader programs with the rest of the terrain.
     // The much larger tree meshes and foliage atlases stream only at the coast.
     internal static readonly ShaderMaterial Branches = new() { Shader = GD.Load<Shader>("res://shaders/woodland.gdshader") };
-    internal static readonly ShaderMaterial DistantTrees = new() { Shader = GD.Load<Shader>("res://shaders/treeline.gdshader") };
     // A bounded set of nearby column bases feeds each view. Rebuild only when
     // the field crosses a 32 m cell or the set of streamed landmarks changes.
     public const int LIMIT = 24;

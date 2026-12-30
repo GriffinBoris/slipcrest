@@ -6,13 +6,16 @@ using static Slipcrest.World.CoastalForest;
 
 namespace Slipcrest.Rendering.Terrain;
 
-/// <summary>Visibility belongs to a camera. Tree positions and static
-/// meshes are shared. Upload one compact buffer per visible group.</summary>
+/// <summary>The trees and ground cover near one camera, as full meshes. Each
+/// hands over to its far form, which PlantBlocks shares between the cameras.</summary>
 internal sealed class ForestView
 {
-    private const int Detail = 2;
-    private static readonly StringName Flow = "flow";
-    private static TextureLayered? _sprigs, _silhouettes;
+    // Where a far form takes over, in metres. The lighter quality moves the
+    // trees in and leaves the small plants alone.
+    internal const float TreeNear = 28, CoverNear = 30, LeanNear = .62f;
+    private const float TreeFar = 2300;
+    private static readonly StringName Flow = "flow", Nearness = "nearness";
+    private static TextureLayered? _sprigs;
     private static MeshLibrary? _library;
     private static bool _queued, _ready;
 
@@ -26,8 +29,7 @@ internal sealed class ForestView
         if (!_queued && (z > -1000 || z < -3600)) return false;
         // Non-short-circuiting so every resource can start on the same frame.
         _ready = Fetch("res://assets/ground/woodland.res", ref _library, visible)
-            & Fetch("res://assets/ground/sprigs.png", ref _sprigs, visible)
-            & Fetch("res://assets/ground/stands.png", ref _silhouettes, visible);
+            & Fetch("res://assets/ground/sprigs.png", ref _sprigs, visible);
         _queued = true;
         return visible;
     }
@@ -46,11 +48,10 @@ internal sealed class ForestView
         return true;
     }
 
-    private readonly Batch[] _stands = new Batch[Variants * Detail + 6];
+    private readonly PlantList[] _lists = new PlantList[Variants + 6];
+    private readonly MultiMesh[] _batches = new MultiMesh[Variants + 6];
     private readonly ShaderMaterial _crown = Material(false), _grass = Material(true);
-    private readonly Batch _far, _shade;
     private readonly Canopy _light;
-    private readonly ShaderMaterial _woods = new() { Shader = GroundMaterial.DistantTrees.Shader };
     private Vector2I _back = new(int.MaxValue, int.MaxValue);
     private Vector2I _center = new(int.MaxValue, int.MaxValue);
     private bool _lean;
@@ -64,77 +65,31 @@ internal sealed class ForestView
         return mat;
     }
 
-    private sealed class Batch
+    /// <summary>The far trees of one cell of the forest.</summary>
+    internal static void Grow(CoastalForest forest, Vector2I cell, PlantList into)
     {
-        private float[] _data = new float[16 * 32];
-        private int _count, _last;
-        private readonly MultiMesh _multi;
-        internal Batch(GroundMesh parent, Mesh model, ShaderMaterial mat, bool shade, bool shadowOnly = false)
-        {
-            _multi = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseCustomData = true,
-                Mesh = model
-            };
-            var view = new MultiMeshInstance3D
-            {
-                Layers = parent.Layers,
-                TopLevel = true,
-                MaterialOverride = mat,
-                Multimesh = _multi,
-                CastShadow = shadowOnly ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly :
-                    shade ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
-            };
-            parent.AddChild(view);
-        }
-
-        internal void Push(in Transform3D pose, float light, int variant = 0)
-        {
-            int i = 16 * _count++;
-            if (i == _data.Length) Array.Resize(ref _data, i * 2);
-            var basis = pose.Basis;
-            _data[i] = basis.X.X; _data[i + 1] = basis.Y.X; _data[i + 2] = basis.Z.X;
-            _data[i + 3] = pose.Origin.X;
-            _data[i + 4] = basis.X.Y; _data[i + 5] = basis.Y.Y; _data[i + 6] = basis.Z.Y;
-            _data[i + 7] = pose.Origin.Y;
-            _data[i + 8] = basis.X.Z; _data[i + 9] = basis.Y.Z; _data[i + 10] = basis.Z.Z;
-            _data[i + 11] = pose.Origin.Z;
-            _data[i + 12] = light;
-            _data[i + 13] = variant;
-        }
-
-        internal void Commit()
-        {
-            if (_count != 0)
-            {
-                int size = _data.Length / 16;
-                if (_multi.InstanceCount != size) _multi.InstanceCount = size;
-                _multi.Buffer = _data;
-            }
-            if (_count != _last) _multi.VisibleInstanceCount = _count;
-            _last = _count;
-            _count = 0;
-        }
+        foreach (var tree in forest.Survey(cell)) Add(into, tree);
     }
+
+    private static void Add(PlantList into, in CoastalForest.Tree tree) => into.Add(tree.Frame,
+        new Color(tree.Shade, tree.Shade, tree.Shade), tree.Variant, tree.Neighbours, TreeNear, TreeFar);
 
     internal ForestView(GroundMesh parent, ShaderMaterial blades)
     {
         _light = new Canopy(parent.material, blades);
-        _woods.SetShaderParameter("crowns", _silhouettes!);
-        var card = new QuadMesh { Size = new(12, 20), CenterOffset = new(0, 9.75f, 0) };
-        _far = new(parent, card, _woods, false);
-        // Mid-range crowns cast one sun-facing silhouette per tree. Close
-        // enough to see individual branches, the real geometry takes over.
-        var shadow = new ShaderMaterial { Shader = _woods.Shader };
-        shadow.SetShaderParameter("crowns", _silhouettes!);
-        shadow.SetShaderParameter("shadow_card", true);
-        _shade = new(parent, card, shadow, false, true);
-        for (int i = 0; i < _stands.Length; i++)
+        for (int i = 0; i < _batches.Length; i++)
         {
-            int lod = i / Variants;
-            bool shrub = i >= Variants * Detail;
-            _stands[i] = new(parent, _library!.GetItemMesh(i), shrub ? _grass : _crown, lod == 0 || i >= Variants * Detail + 4);
+            bool shrub = i >= Variants;
+            _lists[i] = new();
+            _batches[i] = PlantList.Batch(_library!.GetItemMesh(i));
+            parent.AddChild(new MultiMeshInstance3D
+            {
+                Layers = parent.Layers,
+                TopLevel = true,
+                MaterialOverride = shrub ? _grass : _crown,
+                Multimesh = _batches[i],
+                CastShadow = !shrub || i >= Variants + 4 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+            });
         }
     }
 
@@ -152,83 +107,45 @@ internal sealed class ForestView
         _grass.SetShaderParameter(Flow, flow);
     }
 
-    private void Horizon(CoastalForest forest, Vector2I center, float inner)
-    {
-        var eye = ((Vector2)center + Vector2.One * .5f) * Size;
-        const int radius = 25;
-        int z0 = Max(Low / Size, center.Y - radius);
-        int z1 = Min(High / Size - 1, center.Y + radius);
-        for (int z = z0; z <= z1; z++)
-            for (int x = center.X - radius; x <= center.X + radius; x++)
-            {
-                var key = new Vector2I(x, z);
-                if ((key - center).LengthSquared() > radius * radius) continue;
-                foreach (var tree in forest.At(key))
-                {
-                    if (tree.Point.DistanceSquaredTo(eye) < inner * inner) continue;
-                    _far.Push(tree.Frame, tree.Shade, tree.Variant);
-                }
-            }
-        _far.Commit();
-    }
-
     internal void Sync(Sand terrain, Vector2 eye, bool invalidate, bool lean)
     {
-        var center = (Vector2I)(eye / 9).Floor();
+        const int step = 9;
+        var center = (Vector2I)(eye / step).Floor();
         if (center == _center && _lean == lean && !invalidate) return;
         _center = center;
-        bool change = invalidate || _lean != lean || _back.X == int.MaxValue;
+        if (_lean != lean) _crown.SetShaderParameter(Nearness, lean ? LeanNear : 1);
         _lean = lean;
-        var span = lean ? new Vector2(34, 49) : new Vector2(53, 70);
         var boundary = (Vector2I)(eye / Size).Floor();
-        if (change || boundary != _back)
+        if (invalidate || boundary != _back)
         {
             _back = boundary;
-            _woods.SetShaderParameter("transition", span);
-            _crown.SetShaderParameter("transition", span);
-            _grass.SetShaderParameter("transition", lean ? new Vector2(26, 35) : new Vector2(49, 66));
-            Horizon(terrain.soil.Forest, boundary, span.X - 31);
             _light.Survey(terrain.soil.Forest, boundary);
         }
-        eye = ((Vector2)center + Vector2.One * .5f) * 9;
-        float limit = span.Y + 16;
-        float near = lean ? 15 : 25;
+        eye = ((Vector2)center + Vector2.One * .5f) * step;
+        // The camera trails the rider and the list follows in steps.
+        const float slack = step * .75f + 7;
+        float limit = TreeNear * (lean ? LeanNear : 1) + slack;
         var forest = terrain.soil.Forest;
-        int x0 = Mathf.FloorToInt((eye.X - limit) / Size);
-        int x1 = Mathf.FloorToInt((eye.X + limit) / Size);
-        int z0 = Max(Low / Size, Mathf.FloorToInt((eye.Y - limit) / Size));
-        int z1 = Min(High / Size - 1, Mathf.FloorToInt((eye.Y + limit) / Size));
-        for (int z = z0; z <= z1; z++)
-            for (int x = x0; x <= x1; x++)
-            {
-                var key = new Vector2I(x, z);
-                foreach (var tree in forest.At(key))
-                {
-                    float d = eye.DistanceSquaredTo(tree.Point);
-                    if (d > limit * limit) continue;
-                    int level = d <= near * near ? 0 : 1;
-                    var frame = tree.Frame;
-                    _stands[level * Variants + tree.Variant].Push(frame, tree.Shade);
-                    if (level != 0) _shade.Push(frame, tree.Shade, tree.Variant);
-                }
-            }
+        var low = (Vector2I)((eye - Vector2.One * limit) / Size).Floor();
+        var high = (Vector2I)((eye + Vector2.One * limit) / Size).Floor();
+        for (int z = Max(Low / Size, low.Y); z <= Min(High / Size - 1, high.Y); z++)
+            for (int x = low.X; x <= high.X; x++)
+                foreach (var tree in forest.At(new(x, z)))
+                    if (eye.DistanceSquaredTo(tree.Point) <= limit * limit) Add(_lists[tree.Variant], tree);
         if (eye.Y > Low - 90 && eye.Y < High + 90)
         {
+            limit = CoverNear + slack;
             var c = (Vector2I)(eye / BankPlants.Size).Floor();
-            int range = lean ? 3 : 5;
-            int limit2 = lean ? 42 * 42 : 73 * 73;
+            int range = Mathf.CeilToInt(limit / BankPlants.Size);
             for (int j = -range; j <= range; j++)
                 for (int i = -range; i <= range; i++)
-                {
                     foreach (var clump in terrain.vegetation.Banks.At(c + new Vector2I(i, j), terrain.world_seed))
                     {
-                        float dist = eye.DistanceSquaredTo(new(clump.Foot.X, clump.Foot.Z));
-                        if (dist > limit2 || lean && clump.Kind == 1 && clump.Height < .53f) continue;
-                        _stands[Variants * Detail + clump.Kind].Push(clump.Frame, clump.Sun);
+                        if (eye.DistanceSquaredTo(new(clump.Foot.X, clump.Foot.Z)) > limit * limit) continue;
+                        var sun = new Color(clump.Sun, clump.Sun, clump.Sun);
+                        _lists[Variants + clump.Kind].Add(clump.Frame, sun, BankPlants.Form + clump.Kind, 0, CoverNear, BankPlants.Reach);
                     }
-                }
         }
-        foreach (var batch in _stands) batch.Commit();
-        _shade.Commit();
+        for (int i = 0; i < _batches.Length; i++) _lists[i].Commit(_batches[i]);
     }
 }

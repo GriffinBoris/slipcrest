@@ -9,6 +9,8 @@ public partial class DesertPlants : RefCounted
     // Shared, seeded meshes. Bark and foliage batch independently, so only
     // the leaves need a two-sided alpha test in the shadow pass.
     public const double HEIGHT = 7.6;
+    // The number of each far form in stand_forms.gdshaderinc.
+    internal static int Form(string kind) => kind switch { "palm" => 6, "tree" => 7, "bush" => 10, "creosote" => 11, "snag" => 12, "tamarisk" => 19, _ => 0 };
     private const int Acacia = 0, Saltbush = 2, Frond = 3;
     private const float Golden = 2.39996f;
     public static GDict meshes = new();
@@ -30,13 +32,19 @@ public partial class DesertPlants : RefCounted
         if (kind == "tree") Tree();
         else if (kind == "bush") Shrub();
         else if (kind == "palm") Palm();
+        else if (kind == "creosote") Creosote();
+        else if (kind == "snag") Snag();
+        else if (kind == "tamarisk") Tamarisk();
         var bark = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/bark.gdshader") };
         bark.SetShaderParameter("estuary_map", GroundMaterial.COAST);
+        bark.SetShaderParameter("plant", Form(kind));
         _wood.SetMaterial(bark);
         _wood.Index();
         var mesh = _wood.Commit();
+        if (kind == "snag") return mesh;
         var foliage = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/foliage.gdshader") };
         foliage.SetShaderParameter("sprays", GD.Load<Texture2D>("res://assets/ground/foliage.png"));
+        foliage.SetShaderParameter("plant", Form(kind));
         _leaves.SetMaterial(foliage);
         _leaves.Index();
         return _leaves.Commit(mesh);
@@ -195,6 +203,69 @@ public partial class DesertPlants : RefCounted
             var hue = new Color("80875a").Lerp(new Color("b3aa78"), _rng.Randf());
             if (i % 4 == 0) Bough(root, root + reach * .5f, .017f, .007f, new Color("7a6048"), 3, 5);
             Spray(Saltbush, root, reach, reach.Length() * .53f, hue, Span(.02, .18), Span(-1.2, 1.2));
+        }
+    }
+
+    /// <summary>Thin grey stems fan out of one crown and carry small dusty
+    /// leaves, so the sand shows through the foot of the bush.</summary>
+    private void Creosote()
+    {
+        _heart = new(0, .55f, 0);
+        _girth = new(1.05f, 1.0f, 1.05f);
+        for (int i = 0; i < 15; i++)
+        {
+            float lean = MathF.Sqrt((i + .5f) / 15);
+            var ray = Around(i * Golden);
+            var root = ray * (.10f * lean) + Vector3.Down * .10f;
+            var end = root + (ray * (.16f + .84f * lean) + Vector3.Up * (1.5f - .62f * lean)) * Span(.78, 1.08);
+            var stem = Bough(root, end, .021f, .006f, new Color("6f6153"), 4, 3, .16f);
+            for (int j = 0; j < 9; j++)
+            {
+                var hue = new Color("717848").Lerp(new Color("a59e68"), _rng.Randf());
+                var fan = ray.Rotated(Vector3.Up, j * 2.1f + Span(-.5, .5));
+                var reach = (fan * .8f + Vector3.Up * Span(.35, 1.1)).Normalized() * Span(.17, .34);
+                Spray(Acacia + j % 2, stem[1 + j % 4], reach, reach.Length() * .50f, hue, Span(0, .12), Span(-1.1, 1.1));
+            }
+        }
+    }
+
+    /// <summary>Slender arching stems with drooping grey-green plumes. It lines
+    /// dry riverbeds, where its roots reach the water below.</summary>
+    private void Tamarisk()
+    {
+        _heart = new(0, 1.5f, 0);
+        _girth = new(1.75f, 1.6f, 1.75f);
+        for (int i = 0; i < 14; i++)
+        {
+            float lean = MathF.Sqrt((i + .5f) / 14);
+            var ray = Around(i * Golden + .7f);
+            var root = ray * (.22f * lean) + Vector3.Down * .15f;
+            var end = root + (ray * (.25f + 1.05f * lean) + Vector3.Up * (2.95f - 1.35f * lean)) * Span(.82, 1.08);
+            var stem = Bough(root, end, .042f, .009f, new Color("6b4c3c"), 5, 4, .12f);
+            for (int j = 0; j < 13; j++)
+            {
+                var hue = new Color("7d8a62").Lerp(new Color("abb08a"), _rng.Randf());
+                var fan = ray.Rotated(Vector3.Up, j * 2.4f + Span(-.4, .4));
+                var reach = (fan + Vector3.Up * Span(.1, 1.1)).Normalized() * Span(.5, .95);
+                Spray(Frond, stem[1 + j % 5], reach, reach.Length() * .24f, hue, Span(.25, .7), Span(-1.1, 1.1));
+            }
+        }
+    }
+
+    /// <summary>A dead shrub: the wind has taken the bark, the twigs and one side.</summary>
+    private void Snag()
+    {
+        var bleached = new Color("a08c74");
+        for (int i = 0; i < 7; i++)
+        {
+            var ray = Around(i * .62f + Span(-.2, .2));
+            var root = ray * .05f + Vector3.Down * .14f;
+            var elbow = root + ray * Span(.25, .55) + Vector3.Up * Span(.28, .6);
+            var end = elbow + ray.Rotated(Vector3.Up, Span(-.8, .8)) * Span(.3, .75) + Vector3.Up * Span(-.05, .55);
+            var limb = Bough(root, elbow, .052f, .031f, bleached, 3, 5, .2f);
+            var tip = Bough(limb[^1], end, .030f, .008f, bleached.Lightened(.12f), 3, 4, .3f);
+            for (int j = 0; j < 2; j++)
+                Bough(tip[1 + j], tip[1 + j] + ray.Rotated(Vector3.Up, j == 0 ? .9f : -1.1f) * Span(.15, .4) + Vector3.Up * Span(.05, .3), .013f, .004f, bleached.Lightened(.2f), 2, 3, .3f);
         }
     }
 

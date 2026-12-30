@@ -17,7 +17,7 @@ internal sealed class CoastalForest
     private int _seed;
     private TerrainField? _ground;
 
-    internal readonly record struct Tree(Vector3 Foot, float Height, float Width, float Angle, int Variant, float Shade)
+    internal readonly record struct Tree(Vector3 Foot, float Height, float Width, float Angle, int Variant, float Shade, float Neighbours)
     {
         internal bool Pine => Variant < 3;
         internal float Radius => Width * (Pine ? .228f : .181f);
@@ -82,7 +82,18 @@ internal sealed class CoastalForest
         if (cell.Y * Size < Low || cell.Y * Size >= High) return [];
         if (_stands.TryGetValue(cell, out var trees)) return trees;
         if (_stands.Count == Capacity) _stands.Remove(_order.Dequeue());
+        trees = [.. Survey(cell)];
+        _stands.Add(cell, trees);
+        _order.Enqueue(cell);
+        return trees;
+    }
+
+    /// <summary>The trees of a cell without a place in the cache, valid until the
+    /// next call. The far forms read many thousands of cells once each.</summary>
+    internal List<Tree> Survey(Vector2I cell)
+    {
         _buffer.Clear();
+        if (cell.Y * Size < Low || cell.Y * Size >= High) return _buffer;
         for (int j = 0; j < 5; ++j)
             for (int i = 0; i < 5; ++i)
             {
@@ -111,7 +122,7 @@ internal sealed class CoastalForest
                     float shortPine = .31f + .35f * Next();
                     _buffer.Add(new(new Vector3(x, y - .27f, z), shortPine,
                         shortPine * (1.15f + .39f * Next()), Next() * Mathf.Tau,
-                        (int)(3 * Next()), .64f + .39f * Next()));
+                        (int)(3 * Next()), .64f + .39f * Next(), .1f));
                     continue;
                 }
                 if (y < .12f || y > 16) continue;
@@ -129,12 +140,9 @@ internal sealed class CoastalForest
                 float shade = .73f + .55f * Next();
                 // Roots go down into the bed, never over a hollow in it.
                 float seat = y + Min(0, _ground?.Sheet(x, z).X ?? 0) - .02f;
-                _buffer.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade));
+                _buffer.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade, density));
             }
-        trees = _buffer.ToArray();
-        _stands.Add(cell, trees);
-        _order.Enqueue(cell);
-        return trees;
+        return _buffer;
     }
 
     internal bool Clear(Vector2 at, float radius)

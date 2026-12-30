@@ -6,10 +6,19 @@ uniform vec4 flow;
 uniform vec4 riders[12];
 uniform int vehicles;
 uniform bool understory=false;
-uniform vec2 transition;
+uniform float nearness=1.;
+global uniform vec3 key_ray;
 #define THIN_LEAVES
+#define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
+varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
-varying float opacity;
+#include "res://shaders/crown.gdshaderinc"
+#include "res://shaders/crossfade.gdshaderinc"
+// The instance names the plant, the density of its neighbours and the distance
+// where the far form takes over. Its colour multiplies the one of the mesh.
+varying flat vec4 frame;
+varying flat float take;
+varying vec3 inside;
 
 void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
@@ -38,16 +47,20 @@ void vertex(){
 	float bend=(.061*tip*flutter+gust*(stiffness+.052*tip))*wind;
 	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(-.357*bend,.013*flutter*tip,.934*bend);
 	rim_visibility=ridge_visibility(at,at.y-root.y);
-	float span=distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz);
-	opacity=1.-smoothstep(transition.x,transition.y,span);
-	COLOR.rgb*=INSTANCE_CUSTOM.x;
+	take=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),INSTANCE_CUSTOM.z*nearness*(IN_SHADOW_PASS && !understory?SHADOW_SHARE:1.));
+	if(take>=1.)VERTEX=vec3(0.);
+	frame=vec4(INSTANCE_CUSTOM.xy,length(MODEL_MATRIX[0].xyz),MODEL_MATRIX[1].y);
+	inside=at-root;
 }
 
 void fragment(){
 	vec2 uv=UV;
 	vec2 dx=dFdx(uv);
 	vec2 dy=dFdy(uv);
-	float cover=opacity;
+	if(screen_door(FRAGCOORD.xy)<take)discard;
+	int id=int(frame.x+.5);
+	crown_gain=id>=13 && id<17?1.:crown_sun(id,inside,frame.zw,frame.y,key_ray);
+	float cover=1.;
 	float threshold=.43;
 	if(UV2.x<0.){
 		float layer=UV2.x< -1.5?8.:6.;
@@ -78,7 +91,7 @@ void fragment(){
 		SPECULAR=.18;
 		float span=768.*length(abs(dx)+abs(dy));
 		threshold=mix(.50,.36,smoothstep(2.,18.,span));
-		cover=leaf.a*opacity;
+		cover=leaf.a;
 		// A spray seen from its edge is a streak. The ones around it fill the gap.
 		vec3 flat_face=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
 		cover*=smoothstep(.10,.30,abs(dot(flat_face,VIEW)));
