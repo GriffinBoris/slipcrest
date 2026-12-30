@@ -111,6 +111,12 @@ func run():
 	game.sand.sky_offset = 0.
 	for index in [2,3,0]:
 		await step("Sky/%d" % index, "", "", 45, func(): game.weather = index)
+	# A fast GPU can have reached native resolution again by now.
+	if "--downshift" in OS.get_cmdline_user_args():
+		await step("Adaptive swaps", "", "", 10, func():
+			game.prefs.fast = 0
+			game.prefs.scale = .97
+			game.prefs.apply_scale(game))
 	for i in spec.RideGameRides.size():
 		choosing = true
 		await step("Pause", "pause")

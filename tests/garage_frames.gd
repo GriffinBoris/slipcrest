@@ -12,10 +12,8 @@ class EndProcess extends Node:
 		RenderingServer.frame_post_draw.connect(func(): draw = Time.get_ticks_usec() - begin)
 
 
-	func _process(dt):
+	func _process(_dt):
 		usec = Time.get_ticks_usec()
-		if not RenderingServer.render_loop_enabled:
-			RenderingServer.force_draw(true, dt)
 
 
 const Sources = [
