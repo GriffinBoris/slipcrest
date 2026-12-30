@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/team_ink.gdshaderinc"
+#include "res://shaders/silhouette.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 tint:source_color;
 uniform sampler2D wear:source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -59,7 +60,8 @@ void fragment(){
 	float det=dot(dx,u);
 	float h=grain*.000109+weave*.000052+fold*.00036-.00026*pore;
 	vec3 gradient=sign(det)*(dFdx(h)*u+dFdy(h)*v)/max(abs(det),1.e-8);
-	NORMAL=normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19)));
+	float edge=outline(normalize(NORMAL));
+	NORMAL=inside_outline(normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19))),VIEW,edge);
 	ROUGHNESS=clamp(.76+.055*grain-.07*weave,.54,.97);
 	RIM=.056;
 	RIM_TINT=.78;

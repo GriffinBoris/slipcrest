@@ -15,6 +15,7 @@ internal sealed class CoastalForest
     private readonly Queue<Vector2I> _order = [];
     private readonly List<Tree> _buffer = new(25);
     private int _seed;
+    private TerrainField? _ground;
 
     internal readonly record struct Tree(Vector3 Foot, float Height, float Width, float Angle, int Variant, float Shade)
     {
@@ -27,9 +28,10 @@ internal sealed class CoastalForest
 
     internal int Count => _stands.Count;
 
-    internal void Reset(int seed)
+    internal void Reset(int seed, TerrainField? ground = null)
     {
         _seed = seed;
+        _ground = ground;
         _stands.Clear();
         _order.Clear();
     }
@@ -125,7 +127,9 @@ internal sealed class CoastalForest
                 float radial = height * (.82f + .39f * Next());
                 float angle = Next() * Mathf.Tau;
                 float shade = .73f + .55f * Next();
-                _buffer.Add(new(new Vector3(x, y, z), height, radial, angle, type, shade));
+                // Roots go down into the bed, never over a hollow in it.
+                float seat = y + Min(0, _ground?.Sheet(x, z).X ?? 0) - .02f;
+                _buffer.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade));
             }
         trees = _buffer.ToArray();
         _stands.Add(cell, trees);

@@ -55,42 +55,5 @@ public partial class LifeShapes
             }
         }
         save("marker");
-        for (int kind = 0; kind < 3; kind++)
-        {
-            FallenRock(kind);
-            save(Trailside.Rocks[kind], rock);
-        }
-    }
-
-    // A jointed block with a split shoulder and an inclined crown. Each
-    // outcrop has its own silhouette, with irregular bevels at fracture lines.
-    private void FallenRock(int kind)
-    {
-        const int sides = 9;
-        Vector3[] last = [];
-        foreach (var (y, extent, tint) in new[] { (-.65f,.74f,.47f), (.03f,1f,.69f),
-            (.41f,.94f,.85f), (.48f,.87f,.68f), (.54f,.91f,.88f), (.84f,.74f,.91f),
-            (.96f,.63f,.97f) })
-        {
-            var ring = new Vector3[sides];
-            for (int i = 0; i < sides; i++)
-            {
-                float angle = i * Mathf.Tau / sides + .61f * kind;
-                var v = Vector2.FromAngle(angle);
-                float edge = 1 + .146f * Mathf.Sin(3 * angle + 2 * kind) + .077f * Mathf.Cos(4 * angle + y * 2);
-                var q = v * extent * edge;
-                float top = .18f * q.X - .14f * q.Y + .055f * Mathf.Sin(2.3f * angle + kind) * extent;
-                ring[i] = new(q.X - .16f * y, y + top, q.Y * (.74f + .094f * kind));
-            }
-            strip(last, ring, new Color(tint, tint, tint));
-            last = ring;
-        }
-        batch.SetColor(Colors.White);
-        for (int i = 0; i < sides; i++)
-        {
-            batch.AddVertex(last[i]);
-            batch.AddVertex(last[(i + 1) % sides]);
-            batch.AddVertex(new(-.16f, 1, 0));
-        }
     }
 }

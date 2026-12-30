@@ -15,8 +15,10 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## In development
+## New in 0.34.0
 
+- The whole desert and coast look new. Ride through the sandstone arch, stop at a tent camp and look up at the light coming through the canvas. Rocks and cliffs now sit in banks of sand and broken stone.
+- Try Alder Flats after a pass through the mud. The forest floor has hummocks, roots and puddles you can feel, and wet soil clods fly off the tires. Water sheets out to both sides when you hit a puddle fast.
 - In **Single Player** and **Split screen**, go up from **Free ride** to choose a drop. Preview the terrain, confirm the place, then confirm Free ride to start.
 - Open the ride menu with **Start / Esc**. **Map** is directly below Resume and **Return to garage** is one press up. Use **M** to toggle the map when riding in a single view with the default keys. The game shows the current region after you travel. In a race the same map shows the course and gates.
 - Host at the coast directly from **Multiplayer → Online free ride → Drop zone**. From **Create ride** press **RB / E** once to switch from Launch Valley to Kestrel Beach. In an existing online free ride use **Pause → Map → Places** and press **X / C** on a named destination to travel. The three coastal stops are at the top.
@@ -28,9 +30,9 @@ Highlight **Single Player → Free ride** and press **RB / E** to open Ride setu
 
 - Take the Sand Rail west along the beach. Stay just above the foam where the cliffs pinch in, or dip a wheel in the surf. Look back from **Pause → Replay / Photo** to see your wakes.
 - Aim the UTV straight across the creek at Alder Flats. Turn around and try the crossing in your first set of ruts. Watch for trunks when you leave the open gap.
-- Ride north from Whaleback for the ocean. For a change of surface, start at Launch Valley and follow the orange posts into Sundial Canyon. Use **Pause → Desert map → Trails** to find 13 timed routes, each rideable in either direction.
+- Ride north from Whaleback for the ocean. For a change of surface, start at Launch Valley and follow the orange posts into Sundial Canyon. Use **Pause → Map → Trails** to find 13 timed routes, each rideable in either direction.
 
-**Online free ride** supports up to ten riders. Update everyone to the same build. On 0.33.2 set your coastal drop as above, back out twice to the garage and create the online ride. The group starts at **Razorback**. Ride north together, or use **Pause → Teleport to rider** once a friend is there. Heron Wash and Heron Fork remain local. See [Ride together](docs/FRIENDS.md) for room, camp and LAN instructions.
+**Online free ride** supports up to ten riders. Update everyone to the same build. Everyone starts at the drop chosen above **Create ride**. Use **Pause → Teleport to rider** to catch up with a friend. Heron Wash and Heron Fork remain local. See [Ride together](docs/FRIENDS.md) for room, camp and LAN instructions.
 
 ## New in 0.32.1
 
@@ -98,7 +100,7 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 - **Single Player → Delivery route** starts at Copper Wells. Select **Red Basin MX** or **Parks & games** from Single Player to go directly to those activities.
 - **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. In the development build, choose **Pause → Leave ride** for the garage or **Online → Return to solo** to stay in Copper Run.
 - The delivery and racing area keeps its own builds and MX times. Open **Menu → Workshop** there or use **T** on a keyboard. Free ride and split-screen share the main Workshop.
-- Open **Pause → Map** in free ride (**Desert map** on 0.33.2). Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
+- Open **Pause → Map** in free ride. Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
 - **Recovery call** sends a solo rider to a buried quad. Stop within 30 ft and use the tow binding. Ease forward and pull the quad 60 ft to earn 125 CR. The optional **Winch** reels in slack under low tension. The map saves your best recovery time.
 - Find six parts marked by yellow crates with blue flags. Each pays 60 CR. Land the daily airtime target for 75 CR once per UTC day. Drive five free-ride miles with a vehicle to unlock Midnight for it, or recover all six parts to unlock it across the garage. Choose liveries in **Workshop → Performance lab**. All vehicles remain available.
 - With **Wear & heat** on, impacts can bend suspension and sliding wears tires independently. An overheated motor cuts out briefly. Ease off to cool it or stop and service the vehicle. A manual clutch release under throttle helps break traction.
@@ -357,7 +359,7 @@ The game saves rider settings, distance, speed, best airtime and rescue results 
 
 ## Work on the game
 
-Slipcrest 0.33.2 runs the game in C# and keeps three GDScript files for drawing the HUD.
+Slipcrest 0.34.0 runs the game in C# and keeps three GDScript files for drawing the HUD.
 
 Start with the [source map and architecture](docs/ARCHITECTURE.md). Development requires **Godot 4.7 stable .NET**, **.NET SDK 10** and Python 3. The checkout includes prepared meshes, textures, audio and height data. Set `GODOT` to the editor executable if it lives outside the usual search paths.
 

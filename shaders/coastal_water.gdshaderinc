@@ -9,6 +9,14 @@ uniform sampler2D water_depth : hint_depth_texture, repeat_disable, filter_neare
 #ifdef WATER_OPTICS
 uniform sampler2D sunlight : repeat_enable, filter_linear_mipmap;
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
+// Five taps over the pixels one ripple smears together. A mip chain of the whole
+// screen would cost more than the water itself.
+vec3 soft_scene(vec2 uv,float reach){
+	vec2 px=reach/vec2(textureSize(scene,0));
+	return .28*textureLod(scene,uv,0.).rgb
+		+.18*(textureLod(scene,uv+px*vec2(.35,1.),0.).rgb+textureLod(scene,uv-px*vec2(.35,1.),0.).rgb
+		+textureLod(scene,uv+px*vec2(1.,-.4),0.).rgb+textureLod(scene,uv-px*vec2(1.,-.4),0.).rgb);
+}
 #endif
 uniform float seconds;
 varying vec3 sea_point;
@@ -156,8 +164,15 @@ void fragment(){
 	float froth=conditions.y*smoothstep(.011,.88,conditions.x+wind);
 	float lace=smoothstep(.43,.74,bubbles+.36*broad.b+.31*cells);
 	float streak=smoothstep(.27,.78,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
-	float edge=(1.-smoothstep(.009,.25,depth))*sea;
+	// The film thins to nothing up a slope, and foam gathers in lace along it.
+	float ragged=depth+.075*sea*(cells-.5)+.045*sea*(bubbles-.62);
+	float edge=(1.-smoothstep(.02,.30,ragged))*smoothstep(-.012,.055,ragged)*sea;
 	float foam=froth*(.12+.94*lace)+edge*streak*(.86-.64*is_reef);
+	// Swell slops up standing rock and falls back as a ring of broken water. The
+	// view ray stops short wherever something stands in the sea.
+	float lap=.5+.5*sin(130.*TAU*phase+.31*p.x-.24*p.y+5.*(long_sea.b-.5));
+	float against=(1.-smoothstep(.10,.55+.95*lap,thickness+.5*(cells-.5)))*sea*(1.-smoothstep(60.,150.,span));
+	foam+=against*(.16+.74*lace)*(.45+.55*lap)*smoothstep(.01,.10,ragged);
 	if(is_reef>.001){
 		float pulse=-.034*p.x+.127*(p.y+2580.)-130.*TAU*phase;
 		float return_wave=sin(pulse+.49*shore.x+1.45*wind);
@@ -204,9 +219,9 @@ void fragment(){
 	// spread the same sunlight over a broad, rough lane.
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);
 	SPECULAR=mix(.36,.17,foam);
-	float alpha=smoothstep(.0006,.031,depth);
+	float alpha=smoothstep(.0,mix(.034,.115,sea),mix(depth,max(0.,ragged),sea));
 	// Sea haze: let the sky through before the mesh ends at the horizon.
-	alpha*=1.-.62*smoothstep(1500.,9000.,span);
+	alpha*=1.-smoothstep(700.,8600.,span);
 #ifdef WATER_OPTICS
 	// Refract toward the bottom. Reject the foreground and use the
 	// undistorted background if the ray exits this camera's frame.
@@ -253,6 +268,18 @@ void fragment(){
 		// height against the actual surface to reject submerged geometry.
 		vec4 base=PROJECTION_MATRIX*vec4(VERTEX,1.);
 		vec4 advance=PROJECTION_MATRIX*vec4(reflected,0.);
+		// Trees are far enough away that a ray which slips between their leaves
+		// still lands beside them on the screen. Read the picture there, over
+		// the area one ripple smears across, so a crown reflects as a whole
+		// instead of flickering between leaf and sky.
+		float blur=2.+7.*smoothstep(4.,60.,span);
+		float framed=0.;
+		if(advance.w>.02){
+			vec2 tap=.5+.5*advance.xy/advance.w;
+			float level=smoothstep(.004,.063,dot(up,reflected));
+			framed=screen_margin(tap);
+			RADIANCE=vec4(soft_scene(tap,blur),weight*framed*level);
+		}
 		float travel=.27+.052*span;
 		float previous=0.;
 		for(int i=0;i<9;i++){
@@ -272,7 +299,10 @@ void fragment(){
 				float width=.12+.24*stop;
 				confidence*=smoothstep(.008,.17,dot(up,actual-VERTEX))
 					*(1.-smoothstep(.46*width,width,error));
-				RADIANCE=vec4(textureLod(scene,tap,0.).rgb,confidence);
+				confidence*=mix(1.,framed,smoothstep(5.,26.,stop));
+				float sure=confidence/max(.001,weight);
+				vec3 near=textureLod(scene,tap,0.).rgb;
+				RADIANCE=vec4(mix(RADIANCE.rgb,near,max(sure,step(RADIANCE.a,.0))),max(RADIANCE.a,confidence));
 				break;
 			}
 			previous=travel;

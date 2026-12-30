@@ -84,11 +84,8 @@ public partial class SandPlumes : Node3D
         _batch(core, cloud, MAX_PARCELS, true);
         AddChild(WheelSpray.ShadowCloud(core));
         ArrayMesh clump = Clods();
-        StandardMaterial3D pigment = new StandardMaterial3D();
-        pigment.VertexColorUseAsAlbedo = true;
-        pigment.VertexColorIsSrgb = true;
-        pigment.Roughness = .91f;
-        pigment.MetallicSpecular = .12f;
+        ShaderMaterial pigment = new ShaderMaterial();
+        pigment.Shader = GD.Load<Shader>("res://shaders/clod.gdshader");
         clump.SurfaceSetMaterial(0, pigment);
         _batch(grit, clump, GRAINS, false);
     }
@@ -245,7 +242,8 @@ public partial class SandPlumes : Node3D
                 r *= 1.0 + .51 * pulse.damp;
                 Vector3 size_v = new Vector3(1.0f, (float)(.75 + .34 * Math.Sin(a)), 1.18f) * (float)r;
                 Color sand_tint = new Color(0x834122ff).Lerp(new Color(0xeeb875ff), (float)(.5 + .5 * Math.Sin(a)));
-                grit_frame.add(p, size_v, sand_tint.Lerp(new Color(0x774022ff), (float)(.64 * pulse.damp)));
+                Color crumb = sand_tint.Lerp(new Color(0x774022ff), (float)(.64 * pulse.damp));
+                grit_frame.add(p, size_v, crumb.Lerp(SprayBuffer.Peat, SprayBuffer.Loam(p)));
             }
         }
         PulseCount = count;

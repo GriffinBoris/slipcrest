@@ -34,7 +34,7 @@ public partial class SandSimulation
     internal bool Coastal => _surface != null;
 
     internal Wash Water(double x, double z, double bed) =>
-        z < Coast.Blend && _surface != null ? Coast.Water(x, z, bed, SeaClock) :
+        z < Coast.Blend && _surface != null ? Coast.Water(x, z, bed, bed < 1.85 ? Sample(x, z) : 0, SeaClock) :
         Flooded ? Wash.Sample(x, z, bed) : default;
 
     internal double Cover(double x, double z) => _survey.Cover(x, z);

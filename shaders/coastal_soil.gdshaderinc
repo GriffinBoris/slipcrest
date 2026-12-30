@@ -32,10 +32,12 @@ vec3 estuary_tint(vec3 value){
 // Where the woodland floor is open turf, bare peat or mud. The pixel shader and
 // the individual blades and fallen leaves standing on it share this mask.
 // X is the grove, Y green cover and Z mud.
-vec3 grove_floor(vec2 zone,float h,float mottling,float mantle,float fleck,float variegation){
+// Turf holds the high ground. Drains and the steep face of a bank stay bare.
+vec3 grove_floor(vec2 zone,float h,float mottling,float mantle,float fleck,float variegation,vec4 loam){
 	float grove=smoothstep(.08,.68,zone.x+.63*variegation);
-	float mud=1.-smoothstep(.12,1.85,h+.67*variegation);
-	float green=smoothstep(.25,.62,mottling+.32*(mantle-.5)+.21*(fleck-.5))*(1.-mud);
+	float bare=smoothstep(.30,.62,length(loam.yz));
+	float mud=1.-smoothstep(.12,1.85,h+.67*variegation+7.*loam.x);
+	float green=smoothstep(.25,.62,mottling+.32*(mantle-.5)+.21*(fleck-.5)+3.4*loam.x)*(1.-mud)*(1.-bare);
 	return vec3(grove,green,mud);
 }
 
@@ -48,7 +50,7 @@ struct ShoreSkin {
 };
 
 ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,float pack,
-		float slope,float mineral,float mantle,float coarse,vec3 sand,vec2 grain,float rough){
+		float slope,float mineral,float mantle,float coarse,vec3 sand,vec2 grain,float rough,vec4 loam){
 	vec2 p=pos.xz;
 	float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
 	float mottling=bed_noise(p*.136+.38*fleck+mantle);
@@ -56,7 +58,7 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 	float variegation=.35*(fleck-.5)+.28*(mottling-.5)+.12*(grainy-.5)+.19*(mineral-.5);
 	float rock=smoothstep(.045,.74,-zone.x+.24*variegation);
 	float h=pos.y+.098*variegation;
-	vec3 ground=grove_floor(zone,h,mottling,mantle,fleck,variegation);
+	vec3 ground=grove_floor(zone,h,mottling,mantle,fleck,variegation,loam);
 	float grove=ground.x;
 	float damp=1.-smoothstep(.17,1.14,h);
 	float tide=(1.-smoothstep(25.,135.,zone.y))*damp*(1.-rock)*(1.-grove);
@@ -83,7 +85,7 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 		green*=1.-churn;
 		vec3 peat=mix(vec3(.132,.073,.036),vec3(.095,.104,.042),green);
 		peat=mix(peat,vec3(.065,.033,.015),mud);
-		peat*=1.+1.24*variegation;
+		peat*=1.+1.24*variegation+clamp(4.*loam.x,-.22,.22);
 		float a=.0;
 		vec2 crag=vec2(0.);
 		float relief=1.-smoothstep(41.,110.,dist);

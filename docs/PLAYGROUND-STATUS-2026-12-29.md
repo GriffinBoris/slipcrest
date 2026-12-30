@@ -1,6 +1,6 @@
 # Slipcrest playground progress · December 29, 2026
 
-The stable updater serves [0.33.2](https://github.com/GriffinBoris/slipcrest/releases/tag/v0.33.2) at `471ef6f`. The local `codex/offroad-playground` branch adds build and test improvements (`62df3bf`), trail deformation (`70b702d`), online starts and travel (`1e8dd9a`), consistent ride menus (`f00f6a0`), and the Whaleback dunes, sky and allocation work that had been kept as separate prototypes. The original `checkpoint/pre-playground-0.32.0` remains at `f8203b0`.
+Version 0.34.0 collects the work below. It follows [0.33.2](https://github.com/GriffinBoris/slipcrest/releases/tag/v0.33.2) at `471ef6f` and adds build and test improvements (`62df3bf`), trail deformation (`70b702d`), online starts and travel (`1e8dd9a`), consistent ride menus (`f00f6a0`), the Whaleback dunes, sky and allocation work that had been kept as separate prototypes, and three passes over the graphics. The original `checkpoint/pre-playground-0.32.0` remains at `f8203b0`.
 
 ## What players have in 0.33.2
 
@@ -10,7 +10,7 @@ The stable updater serves [0.33.2](https://github.com/GriffinBoris/slipcrest/rel
 - **Gameplay.** Heron Wash and the ford/bank race at Heron Fork work solo and in split screen. Sundial has directional times by vehicle, crew progress and a workshop unlock. Existing races, tag, towing, tricks and the six-vehicle fleet predate this pass.
 - **Multiplayer.** The coast works in ten-seat online rooms. In 0.33.2, choosing a coastal start through solo setup puts the group at Razorback. Ride north. A distant room start can hide the beach beyond the old riding boundary. See the [version-specific directions](FRIENDS.md). Heron remains local on the public service.
 
-## Finished locally since 0.33.2
+## Added in 0.34.0
 
 | Report from play | Change on the branch |
 | --- | --- |
@@ -34,7 +34,7 @@ The stable updater serves [0.33.2](https://github.com/GriffinBoris/slipcrest/rel
 1. **World and rendering.** Improve draw distance, terrain transitions, weather and close-up asset quality. Expand the connected terrain with more varied natural lines, mountain routes, lagoon and mud areas.
 2. **Frame time and architecture.** Reduce split-screen terrain shading cost and forest entry spikes. Trace the remaining 20 ms garbage collection. The Arch comparison gave little benefit at room scale. Keep Godot and C# while measuring any future SIMD, threading, compute, Jolt or BEPU experiments against equivalent workloads.
 3. **Physics and materials.** Validate suspension, traction, high-speed steering, drivetrain, drift recovery, airborne controls, impacts and towing across the fleet. Expand granular flow, slope failure, erosion, sediment transport and moisture changes. Moving surf and wakes do not yet model full fluid transport. Mud pickup, drying and wash-off remain open.
-4. **Online and delivery.** Verify hosted tests and packaging with the new cache. Check real network delay, prediction and reconciliation, bandwidth, reconnection and shared terrain across devices. Heron hosting needs compatible public relay support. Test Windows, SteamOS, controllers and Steam Input in real play. The local changes still need a release.
+4. **Online and delivery.** Verify hosted tests and packaging with the new cache. Check real network delay, prediction and reconciliation, bandwidth, reconnection and shared terrain across devices. Heron hosting needs compatible public relay support. Test Windows, SteamOS, controllers and Steam Input in real play.
 5. **Vehicles, gameplay and sound.** Improve riders, working mechanical detail, vehicle variety, tuning, progression, freestyle areas, exploration rewards and cooperative recovery. Review engine, exhaust, drivetrain, wheel slip, terrain and spatial audio at matched loudness.
 
 See the [playground notes](PLAYGROUND.md) for the reference review, handling data and benchmark history, and [testing instructions](TESTING.md) for reproduction.

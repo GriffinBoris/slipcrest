@@ -5,6 +5,7 @@ render_mode cull_back,world_vertex_coords;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
+#include "res://shaders/tideline.gdshaderinc"
 uniform sampler2DArray estuary_map : repeat_enable,filter_linear_mipmap_anisotropic;
 varying vec3 wp;
 
@@ -26,7 +27,9 @@ void fragment(){
 	vec2 across=vec2(wp.x+.57*wp.z,.93*wp.z-.46*wp.x);
 	vec2 coord=vec2(across.x,wp.y-.17*across.y);
 	float mass=texture(cloud_cells,coord*.00631).r;
-	float wet=1.-smoothstep(.37,2.48,wp.y+.62*(mass-.5));
+	float barnacle=texture(cloud_cells,vec2(wp.x+.47*wp.y,wp.z-.86*wp.y)*.23).r;
+	vec3 tide=tideline(wp,norm,mass,barnacle);
+	float wet=max(tide.x,.55*(1.-smoothstep(.8,3.1,wp.y+.62*(mass-.5))));
 	float iron=texture(cloud_cells,coord*.0184+mass*.117).g;
 	float fractures=texture(cloud_cells,vec2(.025*across.y,.005*wp.y)+mass*.16).r;
 	vec3 p=wp+vec3(1.7*iron,2.64*fractures,.43*mass);
@@ -47,7 +50,7 @@ void fragment(){
 	float meadow=smoothstep(.37,.72,norm.y)*smoothstep(4.,14.,wp.y)*smoothstep(.11,.87,mass+.54*iron);
 	vec3 basalt=mix(vec3(.052,.051,.050),vec3(.166,.147,.121),smoothstep(.15,.83,.47*iron+.53*mass));
 	basalt=mix(basalt,vec3(.085,.119,.046),meadow*.92);
-	basalt*=mix(vec3(1.),vec3(.34,.41,.34),wet);
+	basalt=tide_stain(basalt*mix(1.,.72,wet),tide,barnacle);
 	basalt*=(1.-.55*joints.crack)*(1.+.42*joints.tone);
 	loss=min(.85,loss+.45*joints.crack);
 	ALBEDO=basalt*mix(vec3(.27),max(tint,vec3(.076)),.82)*(.42+.68*sun)*(.91+.37*fractures);

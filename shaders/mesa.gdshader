@@ -1,16 +1,21 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/footing.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
-#define SUNLIT_GROUND vec3(.205,.150,.098)
+#define SUNLIT_GROUND vec3(.130,.112,.090)
 #include "res://shaders/ridge_light.gdshaderinc"
 varying vec3 world;
-varying float rise;
+varying float over;
+varying float reach;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-	rise=world.y-MODEL_MATRIX[3].y;
+	float rise=world.y-MODEL_MATRIX[3].y;
+	over=world.y-base(world.xz);
+	// Pillars and arches stop far more sand than a boulder does.
+	reach=mix(.20,.55,smoothstep(2.6,5.5,length(VERTEX.xz)));
 	rim_visibility=ridge_visibility(world,rise);
 }
 
@@ -23,13 +28,16 @@ void fragment() {
 	// fractures and erosion interrupt it at several scales.
 	vec2 uv = vec2(world.x + world.z * .68, world.y + world.z * .25);
 	float block = texture(cloud_cells, uv*.053).r;
-	float rough = texture(cloud_cells, uv*.46).r;
-	float grit = texture(cloud_cells, uv*2.74).r;
+	// This projection stretches on a slope, so look straight down on those.
+	float slab=smoothstep(.40,.72,abs(facing.y));
+	float rough = mix(texture(cloud_cells,uv*.46).r,texture(cloud_cells,world.xz*.46).r,slab);
+	float grit = mix(texture(cloud_cells,uv*2.74).r,texture(cloud_cells,world.xz*2.74).r,slab);
 	float level = world.y + world.x*.06 + 2.1*(block-.5);
 	float band = texture(cloud_cells,vec2(uv.x*.0046,level*.021)).r;
 	float lamina = texture(cloud_cells,vec2(uv.x*.013+.4,level*.27+.05*rough)).r;
 	vec3 clay = mix(vec3(.345,.128,.066),vec3(.598,.268,.122),smoothstep(.22,.78,band));
 	clay = mix(clay,vec3(.690,.412,.236),smoothstep(.58,.72,band+.16*(lamina-.5))*.62);
+	clay=mix(vec3(dot(clay,vec3(.34,.56,.10))),clay,.84);
 	clay *= .70 + .30*rough + .20*grit;
 	clay *= mix(1.,.74+.52*lamina,1.-smoothstep(.05,.5,footprint));
 	float upright=1.-smoothstep(.35,.8,abs(facing.y));
@@ -49,18 +57,24 @@ void fragment() {
 	float roughness=.93;
 	if(detail>.001){
 		Outcrop wall=cliff_surface(world,facing,dx,dy,block,rough,aggregate_map,relief_map,vec3(CLIFF,CLIFF,2.7));
-		clay*=mix(vec3(1.),wall.tint,detail);
+		// The scan is as red as the strata. Take its shading, not its hue twice.
+		clay*=mix(vec3(1.),mix(vec3(dot(wall.tint,vec3(.27,.61,.12))),wall.tint,.38),detail);
 		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*wall.slope*detail*1.15);
 		shade=wall.occlusion*detail;
 		roughness=mix(roughness,.14+.81*wall.roughness,detail);
 	}
 	// Wind drops sand on every ledge, and banks it against the foot.
-	float lodged=smoothstep(.52,1.02,facing.y+.52*(rough-.5)+.30*(grit-.5)-.7*shade);
-	lodged=max(lodged,.6*(1.-smoothstep(-.35,.5,rise-1.1*(rough-.4)))*smoothstep(-1.7,-.5,rise));
-	clay=mix(clay,vec3(.560,.352,.196)*(.86+.24*grit),lodged*.82);
+	float lodged=smoothstep(.62,1.02,facing.y+.46*(rough-.5)+.13*(grit-.5)-.7*shade);
+	vec2 foot=footing(world.xz,over,reach,grit);
+	NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)*bank_normal(facing,foot.x),foot.x));
+	lodged=max(lodged,max(foot.x,.62*foot.y*(.55+.9*grit)));
+	clay=mix(clay,vec3(.560,.352,.196)*(.86+.24*grit),max(lodged*.82,foot.x));
 	shade*=1.-lodged;
 	roughness=mix(roughness-.10*varnish,.95,lodged);
-	ALBEDO=clay*COLOR.r;
+	// In a mountain's shade only blue sky lights the rock. The environment map
+	// still holds a sunlit desert below the horizon, so take that share away.
+	vec3 skylit=vec3(.74,.90,1.10)*(.60+.30*max(0.,facing.y));
+	ALBEDO=clay*mix(COLOR.r,1.,foot.x)*mix(skylit,vec3(1.),rim_visibility);
 	AO=(1.-shade)*mix(1.,COLOR.r,.5);
 	ROUGHNESS=roughness;
 	SPECULAR=.22;

@@ -29,6 +29,12 @@ internal sealed class SprayBuffer
     public int Count => _samples.Count;
     public Vector3 Center(int index) => _samples[index].Center;
 
+    // Alpha below one marks a wet lump. See clod.gdshader.
+    internal static readonly Color Peat = new(0x4a2f1d59);
+
+    internal static float Loam(Vector3 at) =>
+        at.Z < Coast.Blend ? (float)Smooth(.08, .50, Coast.Sample(at.X, at.Z).X) : 0;
+
     public void Clear() => _samples.Clear();
 
     internal void CopyFrom(SprayBuffer source)
@@ -95,8 +101,10 @@ internal sealed class SprayBuffer
             double scale = Clamp(Pow(volume, .3333) * 37, .9, 4.5) * (1 - Smooth(.42 * life, life, age));
             // Broken crust tumbles about its own axis as the packet spreads.
             var tumble = new Vector3((float)Cos(phase * Tau + age * 13), (float)Sin(phase * 39 + age * 9), (float)Sin(phase * Tau + age * 13));
-            var dims = Vector3.One * (float)(scale * (.72 + .9 * age + .3 * phase));
+            float loam = Loam(at);
+            var dims = Vector3.One * (float)(scale * (.72 + .9 * age + .3 * phase) * (1 + .75 * loam));
             var tint = new Color(0xc39465ff).Lerp(new Color(0x613c21ff), (float)(.36 * phase + .6 * load.Moisture));
+            tint = tint.Lerp(Peat.Darkened((float)(.45 * phase)), loam);
             grit._samples.Add(new(at, dims, tint, tumble));
         }
     }

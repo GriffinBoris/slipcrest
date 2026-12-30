@@ -223,7 +223,8 @@ public partial class DesertMap : RefCounted
             for (int i = 0; i < rng.RandiRange(1, 3); i++)
             {
                 Vector2 q = p + new Vector2((float)(i * 10.0), rng.RandfRange(-1.0f, 1.0f)).Rotated((float)(-site.yaw));
-                _add(site, terrain, i % 2 == 0 ? "tent" : "shelter", q, site.yaw, 1.0);
+                // Neighbours open toward each other.
+                _add(site, terrain, i % 2 == 0 ? "tent" : "shelter", q, site.yaw + (i % 2 == 0 ? Math.PI : 0), 1.0);
             }
             _add(site, terrain, "mast", p + new Vector2(-6.0f, 2.0f), site.yaw, 1.0);
             _add(site, terrain, "lamp", p + new Vector2(-6.0f, 2.0f), site.yaw, 1.0);
@@ -309,7 +310,7 @@ public partial class DesertMap : RefCounted
         }
         Vector3 point = new Vector3(p.X, (float)terrain.@base(p.X, p.Y), p.Y);
         Basis frame = new Basis(Vector3.Up, (float)yaw);
-        if (kind is "tent" or "shelter")
+        if (kind is "tent" or "shelter" or "stone")
         {
             Vector3 normal = new Vector3((float)(terrain.@base(p.X - 3.0, p.Y) - terrain.@base(p.X + 3.0, p.Y)), 6.0f, (float)(terrain.@base(p.X, p.Y - 3.0) - terrain.@base(p.X, p.Y + 3.0))).Normalized();
             frame = new Basis(new Quaternion(Vector3.Up, normal)) * frame;

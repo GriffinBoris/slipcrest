@@ -120,7 +120,10 @@ public partial class LivingDesert : Node3D
             foreach (var (kind, pose) in site.Landmarks)
             {
                 if ((kind is "bush" or "stone") && distance > 235.0 * 235.0) continue;
-                _scenery[kind].Poses.Add(pose);
+                // A batch draws every copy at one level of detail. Sites beyond
+                // the next few cells use the light version of the same model.
+                bool far = distance > 150.0 * 150.0 && _scenery.ContainsKey(kind + "_far");
+                _scenery[far ? kind + "_far" : kind].Poses.Add(pose);
             }
         }
         foreach (var (kind, pose) in chart.Trails.Visible) _scenery[kind].Poses.Add(pose);
@@ -293,7 +296,7 @@ public partial class LivingDesert : Node3D
             Vector3 tube = new Vector3((float)Math.Cos(angle), 0.0f, (float)Math.Sin(angle)) * (float)(.69 + f * f * 5.3);
             Vector3 center = @base + (tube + Vector3.Up * 24.0f * (float)f + air * (float)f * (float)f * 1.7f) * (float)scale_factor;
             double size = (3.8 + 10.0 * f) * scale_factor;
-            double depth = density * .34 * (1.0 - Mathf.SmoothStep(.44, 1.0, f));
+            double depth = density * .18 * (1.0 - Mathf.SmoothStep(.44, 1.0, f));
             dust.add(center, new Vector3((float)size, (float)size, 1.0f), new Color((float)Mathf.PosMod(i * .337, 1.0), (float)Mathf.PosMod(i * .855, 1.0), (float)f, (float)depth));
         }
     }

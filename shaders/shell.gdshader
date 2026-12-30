@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/lacquer.gdshaderinc"
+#include "res://shaders/silhouette.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D details : hint_normal, filter_linear_mipmap_anisotropic;
@@ -49,5 +50,9 @@ void fragment(){
 	SPECULAR=.36;
 	CLEARCOAT=mask*(1.-.86*min(1.,clay));
 	CLEARCOAT_ROUGHNESS=film_roughness(clay,scuff);
+	vec3 smooth_face=normalize(NORMAL);
+	float edge=outline(smooth_face);
+	CLEARCOAT*=film_outline(smooth_face,VIEW,edge);
+	NORMAL=inside_outline(smooth_face,VIEW,edge);
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

@@ -16,7 +16,7 @@ public partial class WheelSpray : MultiMeshInstance3D
     private readonly Vector3?[] _contact = new Vector3?[4];
     private readonly Vector3[] _origin = new Vector3[4];
     private readonly double[] _thrust = new double[4], _sideways = new double[4];
-    private double _streamScale = 1, _frontShare, _jetFraction, _pending, _budget, _lifetime;
+    private double _streamScale = 1, _loam, _frontShare, _jetFraction, _pending, _budget, _lifetime;
     private int _limit = Capacity, _revision = -1, _head;
     private Vector3 _previous;
     private readonly Packet[] _packets = new Packet[Capacity];
@@ -116,6 +116,7 @@ public partial class WheelSpray : MultiMeshInstance3D
         for (int i = 0; i < _hold.Length; i++) _hold[i] = Max(0, _hold[i] - dt);
         if (fresh && m.Disabled > 0 && m.Scrub.LengthSquared() > 1)
             Scrape(1, m.BodyContact, m.Disabled > 3.8 - .095 ? m.CrashVelocity : m.Scrub, dt);
+        _loam = SprayBuffer.Loam(m.Position);
         double intensity = Clamp(m.Velocity.Length() * .018 + m.Skid * .066 + .41 * m.Work, 0, 1);
         double pickup = fresh ? LoadedWheels(m, sand) : 0;
         if (!fresh) Array.Clear(_contact);

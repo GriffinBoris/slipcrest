@@ -964,7 +964,7 @@ public partial class Works : Outposts
         for (int j = 0; j < 3; j++)
         {
             Vector3 pit = at(point + new Vector2(-2.0f, (float)new GArray { -18.0, 14.0, 27.0 }[j].AsDouble())) - @base;
-            _tent(pit, -1.0, j == 1 ? JADE : PAINT);
+            Stand("tent", @base + pit, Math.PI, j == 1 ? JADE : PAINT);
             for (int i = 0; i < 3; i++)
             {
                 drum(pit.X + 3.4 + i * .67, pit.Z + 4.58, pit.Y, i % 2 == 0 ? PAINT : PIPE);

@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/lacquer.gdshaderinc"
+#include "res://shaders/silhouette.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish : source_color;
@@ -192,5 +193,8 @@ void fragment(){
 	vec3 u = cross(dv,NORMAL), v = cross(NORMAL,du);
 	float det = dot(du,u);
 	vec3 slope = sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),1e-8);
-	NORMAL = normalize(NORMAL-clamp(slope,vec3(-.23),vec3(.23)));
+	vec3 smooth_face = normalize(NORMAL);
+	float edge = outline(smooth_face);
+	NORMAL = inside_outline(normalize(NORMAL-clamp(slope,vec3(-.23),vec3(.23))),VIEW,edge);
+	CLEARCOAT *= film_outline(smooth_face,VIEW,edge);
 }

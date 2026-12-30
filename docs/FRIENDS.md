@@ -4,15 +4,13 @@
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 
-Everyone needs the same build to share terrain. Use 0.33.2 on every device for Kestrel Coast and Sundial Canyon. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
+Everyone needs the same build to share terrain. Use 0.34.0 on every device. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
-**Kestrel Coast in the development build** can be picked directly under **Multiplayer → Online free ride**. Move up from **Create ride** to **Drop zone**. From Launch Valley press right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. Press **A / Enter** to return to Create ride and confirm again. Friends join at the same drop. The solo setting stays as you left it. Private pair and LAN still start at Razorback for a coastal selection.
-
-**On 0.33.2**, highlight **Single Player → Free ride**. Press **RB / E** for setup and go down three rows to **Drop zone**. From Launch Valley move right once to Kestrel Beach. Back out twice to the garage and create an online free ride. Everyone starts at Razorback. Ride north through the dunes, or use **Pause → Teleport to rider** once a friend is there. In **Pause → Desert map → Places** press up three times from Current position to find Kestrel Beach. Press **A / Enter** to share a pin. If you started too far away to see the coast, create a new room with the coastal selection.
+**Kestrel Coast** can be picked directly under **Multiplayer → Online free ride**. Move up from **Create ride** to **Drop zone**. From Launch Valley press right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. Press **A / Enter** to return to Create ride and confirm again. Friends join at the same drop. The solo setting stays as you left it. Private pair and LAN still start at Razorback for a coastal selection.
 
 You can ride **Heron Wash** and race **Heron Fork** solo or in split screen. With that drop selected, creating a room, a private pair or a LAN ride starts everyone at Launch Valley. Choosing another supported drop still works. The east district stays dry during shared rides. Leaving restores your local drop and tracks.
 
-In development, **Pause → Map** is directly below **Resume**. Press up from Resume to **Leave ride**. In the delivery district the Online tab also has **Return to solo**, which lets you keep riding in Copper Run. These labels are different on 0.33.2.
+**Pause → Map** is directly below **Resume**. Press up from Resume to **Leave ride**. In the delivery district the Online tab also has **Return to solo**, which lets you keep riding in Copper Run.
 
 ## Internet rooms
 

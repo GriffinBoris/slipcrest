@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/team_ink.gdshaderinc"
+#include "res://shaders/silhouette.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 tint:source_color;
 uniform sampler2D wear:source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -141,5 +142,9 @@ void fragment(){
 		ROUGHNESS=max(ROUGHNESS,knitted?.78:.246);
 		ALBEDO*=mix(.61,1.,COLOR.r);
 		SPECULAR=knitted?.17:.41;
+		vec3 smooth_face=normalize(NORMAL);
+		float edge=outline(smooth_face);
+		CLEARCOAT*=film_outline(smooth_face,VIEW,edge);
+		NORMAL=inside_outline(smooth_face,VIEW,edge);
 	}
 }

@@ -70,7 +70,8 @@ func run():
 	root.add_child(g)
 	g.process_mode = Node.PROCESS_MODE_DISABLED
 	g.ui.hide()
-	var source := FileAccess.get_file_as_string("res://shaders/sand.gdshader")
+	var source := FileAccess.get_file_as_string("res://shaders/sand.gdshader").get_slice("#include",0) \
+		+ FileAccess.get_file_as_string("res://shaders/sand_ground.gdshaderinc")
 	reference = Shader.new()
 	reference.code = source.replace("!caster && outside_view(", "false && outside_view(")
 	if reference.code == source:

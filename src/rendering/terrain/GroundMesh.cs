@@ -24,6 +24,8 @@ public partial class GroundMesh : MeshInstance3D
     public Sand model;
     public int revision = -1;
     public ShaderMaterial material;
+    private static readonly Shader Dunes = GD.Load<Shader>("res://shaders/sand.gdshader");
+    private static readonly Shader Woods = GD.Load<Shader>("res://shaders/sand_woods.gdshader");
     public ShaderMaterial drift = new ShaderMaterial();
     private ForestView _woodland;
     private Turf _turf;
@@ -141,7 +143,15 @@ public partial class GroundMesh : MeshInstance3D
         Mesh = rings;
         CustomAabb = new Aabb(new Vector3(-7600, -160, -7600), new Vector3(15200, 580, 15200));
         material = new ShaderMaterial();
-        material.Shader = GD.Load<Shader>("res://shaders/sand.gdshader");
+        material.Shader = Dunes;
+        // Compile the woodland ground while the garage is up. It is never in view.
+        AddChild(new MeshInstance3D
+        {
+            Mesh = rings,
+            MaterialOverride = new ShaderMaterial { Shader = Woods },
+            CustomAabb = new Aabb(new Vector3(0, -9000, 0), Vector3.One),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
         GroundMaterial.bind(material);
         material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
         material.SetShaderParameter("reef_map", model.reef_texture());
@@ -193,6 +203,8 @@ public partial class GroundMesh : MeshInstance3D
         bind_surface("height_tex", model.texture());
         bind_surface("relief_tex", model.relief_texture());
         bind_surface("drift_tex", model.drift_texture());
+        bind_surface("loam_tex", model.loam_texture());
+        bind_surface("cliff_foot", model.cliff_texture());
         bind_surface("flow_tex", model.flow_texture());
         bind_surface("horizon_tex", model.shadow_texture());
         bind_surface("twilight_tex", model.twilight_texture());
@@ -263,6 +275,7 @@ public partial class GroundMesh : MeshInstance3D
         scrub.SetShaderParameter(key, value);
         gravel.SetShaderParameter(key, value);
         _blades.SetShaderParameter(key, value);
+        LifeShapes.rock.SetShaderParameter(key, value);
     }
 
     public void detail(bool lean)
@@ -320,11 +333,30 @@ public partial class GroundMesh : MeshInstance3D
     internal void TimeSurf(double seconds) =>
         material.SetShaderParameter(SurfSeconds, (float)(seconds % Simulation.Terrain.Surf.Period));
 
+    private Vector2I _stand = new(int.MaxValue, 0);
+
+    // Peat within reach of the loam bed, which fades out 150 m from the rider.
+    private static bool Wooded(Vector3 at)
+    {
+        if (at.Z > -1800) return false;
+        for (int j = -3; j <= 3; j++)
+            for (int i = -3; i <= 3; i++)
+                if (Simulation.Terrain.Coast.Sample(at.X + i * 45, at.Z + j * 45).X > .14f) return true;
+        return false;
+    }
+
     public void sync(Vector3 pos)
     {
         if (_woodland == null && ForestView.Prepare(pos.Z)) _woodland = new ForestView(this, _blades);
         wind_at(model.wind_frame);
         if (pos.Z < -1440) TimeSurf(model.soil.SeaClock);
+        var stand = new Vector2I(Mathf.FloorToInt(pos.X / 16), Mathf.FloorToInt(pos.Z / 16));
+        if (stand != _stand)
+        {
+            _stand = stand;
+            var ground = Wooded(pos) ? Woods : Dunes;
+            if (material.Shader != ground) material.Shader = ground;
+        }
         Position = new Vector3(pos.X, 0, pos.Z);
         bind_surface(PatchCenterUniform, new Vector2(pos.X, pos.Z));
         Vector2I center = new Vector2I((int)Math.Floor((double)(pos.X / Sand.SPAN)), (int)Math.Floor((double)(pos.Z / Sand.SPAN)));

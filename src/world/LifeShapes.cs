@@ -13,7 +13,9 @@ public partial class LifeShapes : Outposts
     public GDict library = new GDict();
     public RandomNumberGenerator random = new RandomNumberGenerator();
     public StandardMaterial3D paint = new StandardMaterial3D();
-    public ShaderMaterial rock = new ShaderMaterial();
+    // One rock for every landmark. The terrain binds its height maps to it, so
+    // sand can bank against the feet.
+    internal static readonly ShaderMaterial rock = new() { Shader = GD.Load<Shader>("res://shaders/mesa.gdshader") };
 
     public GDict build()
     {
@@ -22,23 +24,17 @@ public partial class LifeShapes : Outposts
         paint.VertexColorIsSrgb = true;
         paint.Roughness = .81f;
         paint.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-        rock.Shader = GD.Load<Shader>("res://shaders/mesa.gdshader");
         GroundMaterial.bind(rock);
         batch.Begin(Mesh.PrimitiveType.Triangles);
         lights.Begin(Mesh.PrimitiveType.Triangles);
-        _arch();
-        save("arch", rock);
-        column(Vector3.Zero, 5.6, 19.0, .33);
-        column(new Vector3(-1.0f, 0.0f, 2.0f), 4.2, 12.0, .85);
-        save("spire", rock);
-        Boulders();
-        save("stone", rock);
-        _tent(Vector3.Zero, -1.0, DesertCamp.FLAME);
-        save("tent");
-        _tent(Vector3.Zero, 1.0, DesertCamp.OCEAN);
-        save("shelter");
-        _tower(Vector3.Zero, false);
-        save("mast");
+        Landforms();
+        foreach (string reach in new[] { "", "_far" })
+        {
+            library["tent" + reach] = CampModels.Get("tent" + reach, FLAME);
+            library["shelter" + reach] = CampModels.Get("tent" + reach, OCEAN);
+            library["mast" + reach] = CampModels.Get("mast" + reach, FLAME);
+        }
+        _lamp(Vector3.Up * 8);
         glow.VertexColorUseAsAlbedo = true;
         glow.EmissionEnabled = true;
         glow.Emission = new Color("ff963d");

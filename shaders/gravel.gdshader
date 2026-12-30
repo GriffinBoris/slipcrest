@@ -25,7 +25,8 @@ void vertex(){
 	float colour=grain(seed-33.);
 	float level=0.;
 	float d=lane_distance(p);
-	float debris=talus(p,dist);
+	float gap;
+	float debris=talus(p,dist,gap);
 	float strip=1.-smoothstep(2.35,4.16,d);
 	float shoulder=smoothstep(2.32,3.53,d)*(1.-smoothstep(4.5,6.51,d));
 	float road=max(strip,basin_track(p));
@@ -59,11 +60,14 @@ void vertex(){
 		stone=mix(vec3(.184,.105,.061),vec3(.48,.329,.195),colour);
 		if(colour>.92)stone=vec3(.493,.408,.293);
 	}
+	// Stones below a sea cliff are chips of the same dark basalt.
+	if(p.y< -1960.)stone=mix(stone,vec3(.135,.118,.098)*(.55+.95*colour),.86*debris);
 	radius*=fall;
 	if(radius>.0007){
 		vec2 grade=road_grade(p,d);
 		Bed bed=bed_at(p,d,h,debris);
 		h+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist);
+		if(gap<2.9)h+=footing_bank(p,dist);
 		if(bed.cover>.001){
 			float top=bed_height(p,bed,dist);
 			float clean=1.-pressure_at(p);

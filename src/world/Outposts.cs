@@ -73,54 +73,24 @@ public partial class Outposts : DesertCamp
 
     public void _mill(Vector2 at, double phase)
     {
-        batch.Begin(Mesh.PrimitiveType.Triangles);
-        for (int i = 0; i < 4; i++)
+        var tower = new MeshInstance3D
         {
-            Vector3 radial = new Vector3(1.0f, 0.0f, 1.0f).Rotated(Vector3.Up, (float)(i * Math.PI * .5));
-            Vector3 side = radial.Rotated(Vector3.Up, (float)(Math.PI * .5));
-            Vector3 @base = radial * 1.88f + Vector3.Down * 2.4f;
-            Vector3 top = radial * .39f + Vector3.Up * 10.5f;
-            _pole(@base, top, .092, DesertCamp.ROPE);
-            for (int j = 0; j < 5; j++)
-            {
-                double u = (j + .8) / 5.8;
-                Vector3 a = @base.Lerp(top, (float)u);
-                Vector3 b = @base.Lerp(top, (float)(u + 1.0 / 5.8));
-                Vector3 c = side * a.Dot(radial) * .5f + Vector3.Up * a.Y;
-                Vector3 d = side * b.Dot(radial) * .5f + Vector3.Up * b.Y;
-                _pole(a, d, .032, RUST);
-                _pole(b, c, .032, DesertCamp.IRON);
-                _pole(b, d, .054, ZINC);
-            }
-        }
-        Vector3 hub = Vector3.Up * 11.15f;
-        _pole(Vector3.Up * 9.7f, hub, .21);
-        _pole(hub - Vector3.Back, hub + Vector3.Back * 4.3f, .10, DesertCamp.ROPE);
-        Vector3 fin = hub + Vector3.Back * 2.58f;
-        _quad(fin, fin + new Vector3(0.0f, 1.14f, 2.1f), fin + new Vector3(0.0f, -.69f, 2.1f), fin - Vector3.Up * .2f, RUST);
-        MeshInstance3D tower = _place(at);
-        tower.Rotation = tower.Rotation with { Y = -.44f };
-        batch.Begin(Mesh.PrimitiveType.Triangles);
-        for (int i = 0; i < 18; i++)
+            Mesh = CampModels.Get("mill", FLAME),
+            Position = new Vector3(at.X, 0, at.Y),
+            Rotation = new Vector3(0, -.44f, 0),
+            VisibilityRangeEnd = 580
+        };
+        var wheel = new MeshInstance3D
         {
-            Vector3 a = Vector3.Up.Rotated(Vector3.Back, (float)(i * Math.Tau / 18.0));
-            Vector3 b = a.Rotated(Vector3.Back, (float)(Math.Tau / 18.0));
-            Vector3 tip = a.Rotated(Vector3.Back, .286f);
-            _pole(a * 2.24f, b * 2.24f, .032, DesertCamp.ROPE);
-            if (i % 3 == 0)
-            {
-                _pole(Vector3.Zero, a * 2.24f, .046);
-            }
-            _quad(a * 1.12f, a * 2.88f, tip * 2.88f - Vector3.Back * .32f, tip * 1.12f - Vector3.Back * .12f, i % 6 == 0 ? DesertCamp.FLAME : ZINC);
-        }
-        _pole(-Vector3.Back * .26f, Vector3.Back * .32f, .32, RUST);
-        _finish(batch, panels);
-        Node3D rotor = (Node3D)GetChild(-1);
-        rotor.Reparent(tower, false);
-        rotor.Position = hub - Vector3.Back;
-        rotor.Rotation = rotor.Rotation with { Z = (float)phase };
-        rotors.Add(rotor);
-        batch.Clear();
+            Mesh = CampModels.Get("mill_rotor", FLAME),
+            Position = new Vector3(0, 11.15f, -1),
+            Rotation = new Vector3(0, 0, (float)phase),
+            VisibilityRangeEnd = 580
+        };
+        tower.AddChild(wheel);
+        AddChild(tower);
+        fixtures.Add(tower);
+        rotors.Add(wheel);
     }
 
     public void _beacon(Vector2 at, int index, Color color)

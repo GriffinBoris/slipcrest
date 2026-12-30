@@ -9,7 +9,7 @@ namespace Slipcrest.Rendering.Effects;
 public partial class WheelSpray
 {
     private readonly record struct Puff(Vector3 Start, Vector3 Velocity, double Age, double Life,
-        double Density, float Seed, float Spread, double Flow, bool Jet)
+        double Density, float Seed, float Spread, double Flow, bool Jet, bool Water = false)
     {
         internal Vector3 Arc => Start + (Velocity + Vector3.Down * (float)(4.905 * Age))
             * (float)(Age / (1 + .06 * Age * Velocity.Length()));
@@ -61,7 +61,12 @@ public partial class WheelSpray
             bool jet = _jetFraction >= 1 && pickup > 0;
             if (jet) _jetFraction--;
             int i = Wheel(m, jet);
-            if (!_contact[i].HasValue || _spray[i] > .06) continue;
+            if (!_contact[i].HasValue) continue;
+            if (_spray[i] > .06)
+            {
+                if (_rng.Randf() < .62f) EmitSheet(m, i, dt, (j + (double)_rng.Randf()) / count);
+                continue;
+            }
             double wet = m.Wheels[i].moisture;
             float side = _rng.RandfRange(-1, 1);
             var vel = Impulse(m, i, intensity, side * (jet ? .43 : 1));
@@ -82,10 +87,27 @@ public partial class WheelSpray
             double lag = (j + (double)_rng.RandfRange(.12f, .88f)) / count;
             var pos = Source(m, i, side, lag);
             double life = jet ? _rng.RandfRange(.84f, 1.18f) - fast * .43 : _rng.RandfRange(.89f, 1.96f) * (.97 + .24 * pickup - .32 * wet);
-            _puffs[_head] = new(pos, vel, dt * (lag - 1), life, intensity * (1 - (jet ? .19 : .79) * wet),
+            _puffs[_head] = new(pos, vel, dt * (lag - 1), life, intensity * (1 - (jet ? .19 : .79) * wet) * (1 - (jet ? .30 : .62) * _loam),
                 _rng.Randf(), _rng.Randf(), jet ? fast : 1.71 - .83 * roost, jet);
             _head = (_head + 1) % DustCount;
         }
+    }
+
+    // A tyre pushes a thin sheet of water out to each side before it breaks into
+    // the drops drawn as grit.
+    private void EmitSheet(VehicleDynamics m, int i, double dt, double lag)
+    {
+        var tire = m.Wheels[i];
+        float scatter = _rng.RandfRange(-1, 1), rise = _rng.Randf();
+        float fan = Min(8, m.Velocity.Length() * .31f + (float)Abs(tire.shear) * .12f);
+        float side = m.Quad ? Sign(tire.anchor.X) : Sign(scatter);
+        var velocity = m.Velocity.Slide(Vector3.Up) * (tire.front ? .30f : .09f)
+            + m.Orientation.X * (fan * (side * .55f + scatter * .30f))
+            + Vector3.Up * (.35f + fan * (.16f + .50f * rise));
+        double density = Min(1.9, (.55 + .17 * fan) * (.5 + .7 * _spray[i]));
+        _puffs[_head] = new(Source(m, i, scatter, lag), velocity, dt * (lag - 1), _rng.RandfRange(.34f, .66f),
+            density, _rng.Randf(), _rng.Randf(), .12, true, true);
+        _head = (_head + 1) % DustCount;
     }
 
     private void DrawDust(SandSimulation sand, double dt)
@@ -114,7 +136,7 @@ public partial class WheelSpray
                 }
                 double span = (.127 + .23 * puff.Flow + (.75 + 1.13 * puff.Flow) * age) * (.83 + .41 * puff.Spread);
                 double opacity = density * (.46 + .27 * puff.Flow) * (1 - Smooth(.28, 1, f));
-                _clouds.add(arc, new((float)(span * 1.31), (float)span, 1), new(-puff.Seed, puff.Spread, (float)f, (float)opacity));
+                _clouds.add(arc, new((float)(span * 1.31), (float)span, 1), new(-puff.Seed, puff.Spread + (puff.Water ? 2 : 0), (float)f, (float)opacity));
                 continue;
             }
             double radius = .157 + (1.07 + .85 * puff.Spread) * Sqrt(f) * density;

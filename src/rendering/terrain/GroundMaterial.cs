@@ -18,7 +18,7 @@ public partial class GroundMaterial : RefCounted
     internal static readonly ShaderMaterial DistantTrees = new() { Shader = GD.Load<Shader>("res://shaders/treeline.gdshader") };
     // A bounded set of nearby column bases feeds each view. Rebuild only when
     // the field crosses a 32 m cell or the set of streamed landmarks changes.
-    public const int LIMIT = 12;
+    public const int LIMIT = 24;
     public Vector2I region = new Vector2I(int.MaxValue, int.MaxValue);
     public int revision = -2;
     public int seed_id = -2;
@@ -66,6 +66,11 @@ public partial class GroundMaterial : RefCounted
                     else if (kind == "spire")
                     {
                         column(ref bases, origin, frame.Origin, 6.7 * scale);
+                    }
+                    else if (kind == "stone")
+                    {
+                        column(ref bases, origin, frame.Origin, 1.16 * scale);
+                        column(ref bases, origin, frame * new Vector3(1.62f, 0, .42f), .70 * scale);
                     }
                 }
             }

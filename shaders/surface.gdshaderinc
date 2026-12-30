@@ -4,6 +4,7 @@ uniform sampler2D height_tex : repeat_enable, filter_linear;
 uniform sampler2D flow_tex : repeat_enable, filter_linear;
 uniform sampler2D drift_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D loam_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D weather : repeat_enable, filter_linear;
 uniform sampler2D horizon_tex : repeat_enable, filter_linear;
 uniform sampler2DArray cuts : repeat_disable, filter_linear;
@@ -122,10 +123,13 @@ float yard(vec2 p){
 	return (p.x<0.?1.:.79)*(1.-smoothstep(p.x<0.?39.:36.,69.,length(d)));
 }
 #include "res://shaders/basin.gdshaderinc"
+float coast_base(vec2 p){
+	return p.y<= -3072.?-24.:textureLod(park_height,coast_uv(p),0.).r*255.99609375-96.;
+}
 float base(vec2 p){
 	if(p.y < -1536.){
 		if(p.y<= -3072.)return -24.;
-		float coast=textureLod(park_height,coast_uv(p),0.).r*255.99609375-96.;
+		float coast=coast_base(p);
 		if(p.y<= -1960.)return coast;
 		return mix(coast,undisturbed(p),smoothstep(-1960.,-1536.,p.y));
 	}
@@ -258,6 +262,8 @@ vec4 flow_at(vec2 p){
 	return (gust*1.42+front*1.04-1.23)*smoothstep(5.,17.,edge)*(1.-park_mix(p));
 }
 vec4 relief_sample(vec2 p,float lod){
+	float gain=relief_gain(p)*(1.-.94*yard(p));
+	if(gain<=0. || (p.y< -1960. && gain<.0201))return vec4(0.);
 	vec4 flow=flow_at(p);
 	vec2 d=vec2(2.2*flow.r+.44*flow.b,2.65*flow.g-.38*flow.a);
 	vec2 at=(p+phase+d)/16384.;
@@ -289,10 +295,43 @@ vec4 relief_sample(vec2 p,float lod){
 	vec2 sx=vec2(479.,181.)*da.x+vec2(-181.,479.)*da.y;
 	vec2 sy=vec2(191.,147.)*db.x+vec2(-151.,219.)*db.y;
 	slope+=(sx*deposit+bank*sy)/512.;
-	return vec4(h,slope,deposit*hi.a+.33*bank*lo.a)*relief_gain(p)*(1.-.94*yard(p));
+	return vec4(h,slope,deposit*hi.a+.33*bank*lo.a)*gain;
+}
+// Match Coast.Soil. Hummocks, drains and roots on the woodland floor, then the
+// worn step where the turf ends above the water table. The trees are fixed to
+// this ground, so the wind phase does not move it. X is height, YZ its
+// gradient and W the height before the step, which decides where water stands.
+// A caller south of the woods line can pass the soil type and height it has read.
+vec4 loam_at(vec2 p,float lod,float peat,float level){
+	float cover=smoothstep(.10,.62,peat);
+	if(cover==0.)return vec4(0.);
+	const mat2 near=mat2(vec2(.92,.38),vec2(-.38,.92));
+	const mat2 wide=mat2(vec2(.36,-.31),vec2(.31,.36));
+	vec4 a=textureLod(loam_tex,near*p/16.+.5/512.,max(0.,lod))*255.-128.;
+	vec4 b=textureLod(loam_tex,wide*p/16.+vec2(190.5,310.5)/512.,max(0.,lod-1.07))*255.-128.;
+	float h=(.62*a.r+.80*b.r)*.00125;
+	vec2 slope=(.62*(a.gb*near)+.80*(b.gb*wide))/224.;
+	float t=level+1.1*h-.38;
+	float edge=clamp((t+.022)/.044,0.,1.);
+	float worn=t>0.?1.-smoothstep(.25,1.1,t):1.-smoothstep(.10,.50,-t);
+	float step_height=.065*worn*(edge*edge*(6.-4.*edge)-1.);
+	slope*=1.+1.1*.065*worn*12.*edge*(1.-edge)/.044;
+	return cover*vec4(h+step_height,slope,h);
+}
+vec4 loam_sample(vec2 p,float lod){
+	if(p.y> -1960.)return vec4(0.);
+	return loam_at(p,lod,coast_material(textureLod(park_light,coast_uv(p),0.)).x,coast_base(p));
+}
+// Match Coast.Standing. Water lies level in the hollows of the low ground. A
+// rut has to be cut deeper before it reaches the same water table.
+float standing(float soil,float cut,float level,float grade){
+	float table=mix(.075,.022,1.-smoothstep(-.030,-.012,soil));
+	table=mix(table,.32,smoothstep(.50,1.75,level));
+	return -soil-cut-table-.2*smoothstep(.06,.15,grade)-.1*(1.-smoothstep(-.02,.05,level));
 }
 float grounded_sheet(vec2 p,float span){
-	return relief_sample(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span));
+	float lod=log2(max(1.,span*.38));
+	return (relief_sample(p,lod).x+loam_sample(p,lod).x)*(1.-smoothstep(44.,132.,span));
 }
 vec2 sheet(vec2 p){
 	vec4 flow=flow_at(p);

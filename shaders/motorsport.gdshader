@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/lacquer.gdshaderinc"
+#include "res://shaders/silhouette.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish: source_color;
@@ -150,12 +151,14 @@ void fragment(){
     vec3 u=cross(dv,NORMAL), v=cross(NORMAL,du);
     float det=dot(du,u);
     vec3 slope=sign(det)*(dFdx(height)*u+dFdy(height)*v)/max(abs(det),1e-8);
-    NORMAL=normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22)));
+    vec3 smooth_face=normalize(NORMAL);
+    float edge=outline(smooth_face);
+    NORMAL=inside_outline(normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22))),VIEW,edge);
     // Reflected ribbing behind the lens stays visible when the lights are on.
     float pitch=(pos.x+pos.y*.3)*495.;
     float lens=1.-(.18+.17*cos(pitch))*(1.-smoothstep(.67,3.,fwidth(pitch)));
     EMISSION=lamp*finish.rgb*lens;
-    CLEARCOAT=paint ? 1.-.86*dust : .018*(1.-dust);
+    CLEARCOAT=(paint ? 1.-.86*dust : .018*(1.-dust))*film_outline(smooth_face,VIEW,edge);
     CLEARCOAT_ROUGHNESS=paint ? film_roughness(dust,scuff) : clamp(.23+.046*fleck+.47*dust,.16,.87);
     ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

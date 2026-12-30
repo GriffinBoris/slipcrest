@@ -1,8 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/soil_tint.gdshaderinc"
 #define VIEW_DUST
 #include "res://shaders/dust_volume.gdshaderinc"
+
+// How much light from behind gets through to the eye.
+varying float thin;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
@@ -17,23 +21,27 @@ float turbulence(vec2 p){
 // The pattern is measured in metres, so a wide packet has more grains, not
 // larger ones. Mips average the finest scale away before it can shimmer.
 float thrown(vec2 p,out float relief){
-	vec2 metres=p*.5*diameter;
+	vec2 metres=p*.5*diameter*(1.+1.3*soil.x);
 	vec2 q=vec2(metres.x*.31,metres.y)+seed.xy*vec2(7.3,5.1)+vec2(-.22,.04)*seed.z;
 	float clump=turbulence(q*.83);
 	float strand=turbulence(vec2(q.x*1.7,q.y*2.9)+.21*clump);
 	float grains=turbulence(vec2(metres.x*2.2,metres.y*4.7)+seed.yx*3.7);
-	relief=clump+.62*strand+.30*grains;
+	float grit=turbulence(vec2(metres.x*5.1,metres.y*8.3)-seed.xy*2.3);
+	relief=clump+.62*strand+mix(.46,.22,soil.x)*grains+.24*grit;
 	// A long tail feeds each packet into the next one in the stream.
 	float r=dot(p*vec2(.93,1.),p*vec2(.93,1.));
 	float body=exp(-2.35*r)*(1.-smoothstep(.62,1.,r));
-	float torn=smoothstep(-.42+.60*r,.27+.42*r,relief);
-	return body*torn*(.72+.9*max(0.,grains+.18));
+	// Mud holds together in strings with clear gaps. Sand fades out as grain.
+	float torn=smoothstep(mix(-.43,-.06,soil.x)+.60*r,mix(.29,.09,soil.x)+.42*r,relief);
+	float speckle=mix(.40+1.55*max(0.,grains+.62*grit+.22),1.9,soil.x);
+	return body*torn*speckle;
 }
 
 void fragment(){
 	vec2 p=UV*2.-1.;
 	float jet=1.-step(0.,seed.x);
 	float packet=1.-step(0.,seed.y);
+	float water=step(1.5,seed.y);
 	float rad=.5*diameter.y;
 	float f=seed.z;
 	float depth=textureLod(scene_depth,SCREEN_UV,0.).r;
@@ -66,6 +74,9 @@ void fragment(){
 		tau=path*density*seed.w*mix(1.02,.49,jet);
 		// Keep thin gaps between grains on the edge of the moving sheet.
 		tau*=mix(1.,.44+smoothstep(-.24,.25,fine+.51*detail),jet);
+		// Damp ground gives up little dust. A sheet of water tears into holes.
+		tau*=1.-.45*soil.x*(1.-water);
+		tau*=mix(1.,3.6*smoothstep(-.04,.17,fine+.7*detail+.35*roll),water);
 	}
 	// Keep the sightline clear when a chase camera enters its own
 	// plume. Thin the nearby core gradually across an angular cone,
@@ -76,6 +87,7 @@ void fragment(){
 	float near_view=1.-smoothstep(5.64,8.1,-VERTEX.z);
 	tau*=1.-.918*center*near_view;
 	float alpha=1.-exp(-tau);
+	thin=mix(exp(-2.6*tau),1.,water);
 	// A light ray from the visible shell passes through more dust on
 	// the far side. In the core the sunlight is filtered to warm brown.
 	if(packet>.5){
@@ -89,21 +101,34 @@ void fragment(){
 	float transmission=exp(-max(0.,cover)*(.86+1.36*jet)*density);
 	vec3 fill=mix(vec3(.53,.34,.215),vec3(.392,.224,.107),jet);
 	vec3 tint=mix(vec3(.76,.54,.344),vec3(.61,.371,.177),jet);
+	// A tall column of dust shades itself all the way through.
+	float column=smoothstep(3.2,6.,diameter.y)*(1.-water);
+	fill*=1.-.42*column;
+	tint*=1.-.34*column;
 	if(packet>.5){
 		// Thick strands shade themselves, and thin ones let the sun through.
 		fill=vec3(.205,.116,.060);
 		tint=vec3(.520,.322,.178);
 		transmission=clamp(exp(-max(0.,cover)*1.15*density*seed.w)+.62*noise,0.,1.);
 		transmission*=1.-.63*(-1.-seed.y);
+		// Wet strings are lumpy. The thick parts stay dark and catch a sheen.
+		transmission=mix(transmission,smoothstep(-.12,.55,noise)*(.35+.65*transmission),soil.x);
 	}
+	fill=mix(fill,mix(vec3(.150,.105,.068),vec3(.034,.020,.011),packet),soil.x);
+	tint=mix(tint,mix(vec3(.330,.250,.175),vec3(.112,.066,.035),packet),soil.x);
+	fill=mix(fill,vec3(.105,.102,.098),soil.y);
+	tint=mix(tint,vec3(.330,.312,.285),soil.y);
+	fill=mix(fill,mix(vec3(.40,.49,.52),vec3(.17,.135,.095),.62*soil.x),water);
+	tint=mix(tint,mix(vec3(.93,.98,1.),vec3(.56,.47,.37),.62*soil.x),water);
 	ALBEDO=mix(fill,tint,transmission)*clamp(.86+.84*noise*(1.-.55*packet),.42,1.29);
 	ALBEDO*=weather;
 	ALPHA=alpha*smoothstep(.85,2.97,-VERTEX.z);
 }
 void light(){
-	// Forward scattering gives backlit fines a soft golden edge. Keep
-	// skylight in the umbra, including other lobes of this plume.
-	float through=pow(max(0.,dot(-VIEW,LIGHT)),5.);
+	// Forward scattering gives backlit fines a soft golden edge, while the thick
+	// middle of a cloud stays in its own shade. Keep skylight in the umbra,
+	// including other lobes of this plume.
+	float through=pow(max(0.,dot(-VIEW,LIGHT)),5.)*mix(.16,1.,thin);
 	float scatter=.29+1.06*through;
 	DIFFUSE_LIGHT+=LIGHT_COLOR*(scatter/PI)*mix(ATTENUATION,sqrt(ATTENUATION),.45);
 }

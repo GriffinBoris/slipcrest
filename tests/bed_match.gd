@@ -60,6 +60,8 @@ void fragment(){
 	mat.set_shader_parameter("flow_tex",world.flow_texture())
 	mat.set_shader_parameter("relief_tex",world.relief_texture())
 	mat.set_shader_parameter("drift_tex",world.drift_texture())
+	mat.set_shader_parameter("loam_tex",world.loam_texture())
+	mat.set_shader_parameter("park_height",world.park_texture())
 	mat.set_shader_parameter("phase",world.phase)
 	var checks:=0
 	for site:Vector2 in SITES:

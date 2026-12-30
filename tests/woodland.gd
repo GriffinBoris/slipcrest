@@ -59,6 +59,8 @@ func survey(sand, seed_id:int) -> Vector4:
 	var trunk := Vector4.ZERO
 	var safe := true
 	var clear_lane := true
+	var lifted := 0.
+	var sunk := 0.
 	for x in range(-5,6):
 		for y in range(-3,6):
 			var cell := center+Vector2i(x,y)
@@ -68,12 +70,18 @@ func survey(sand, seed_id:int) -> Vector4:
 			if trees != lab.Grove(other,cell): changed += 1
 			for t in trees:
 				var p := Vector2(t.x,t.z)
-				safe = safe and t.y>.119 and absf(t.y-sand.base(t.x,t.z))<.007 and not lab.Clear(sand,p,0.)
+				# The bed under a trunk rises and falls with the loam. Roots may go
+				# into a hummock but must never hang over a hollow.
+				var bed: float = sand.base(t.x,t.z)+sand.sheet(t.x,t.z).x
+				lifted = maxf(lifted,t.y-bed)
+				sunk = maxf(sunk,bed-t.y)
+				safe = safe and sand.base(t.x,t.z)>.119 and not lab.Clear(sand,p,0.)
 				if t.w>trunk.w and t.y>1.2: trunk=t
 	for i in 65:
 		clear_lane = clear_lane and lab.Clear(sand,Vector2(216,-2350+i),6.)
 	expect(count>110 and changed>25,"seeded woodland")
-	expect(safe,"grounded trunks with collision volumes")
+	print("  Trunks %.3f m above and %.3f m below the bed at worst" % [lifted,sunk])
+	expect(safe and lifted<.005 and sunk<.24,"grounded trunks with collision volumes")
 	expect(clear_lane,"open ford")
 	expect(trunk.w>.2,"mature tree for contact fixture")
 	# Explore beyond the cache in one eye, then come back in reverse.

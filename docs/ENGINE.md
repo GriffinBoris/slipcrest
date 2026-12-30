@@ -78,7 +78,7 @@ The ragdoll is a forward simulation. Rendering an existing state twice has no ef
 
 The game loads this generated base and a precomputed sun horizon. Every nonzero seed bends the ridges and changes local elevations with a periodic displacement field. A 256 × 256 grid of nine frequency bands drives both CPU contacts and the shader. Near the fixed starts the warp fades out. Seed zero selects the reference landscape. `src/gameplay/Drops.cs` scores 672 candidate spots per seed for elevation, downhill grade, side slope and runout. The Wild Dunes spawn and the garage preview use the same point.
 
-The base has 4,096 × 4,096 samples at 4 m intervals, quantized to 1/128 m vertically. It spans 16.384 km on each axis, with about 108 m between its highest and lowest points. `src/simulation/terrain/Sand.cs` and `shaders/sand.gdshader` sample the same heights. `horizon.bin` stores occlusion along the fixed afternoon sun direction, so distant ridges can shadow entire valleys. Regenerate it together with `erg.bin` if the elevation or lighting direction changes.
+The base has 4,096 × 4,096 samples at 4 m intervals, quantized to 1/128 m vertically. It spans 16.384 km on each axis, with about 108 m between its highest and lowest points. `src/simulation/terrain/Sand.cs` and `shaders/surface.gdshaderinc` sample the same heights. `horizon.bin` stores occlusion along the fixed afternoon sun direction, so distant ridges can shadow entire valleys. Regenerate it together with `erg.bin` if the elevation or lighting direction changes.
 
 Dune scale draws on [White Sands lidar measurements](https://www.mdpi.com/2072-4292/13/16/3084) and the larger relief of the [Imperial Sand Dunes](https://www.blm.gov/visit/imperial-sand-dunes). The landscape is procedural. The second pass places 13,959 small crescent dunes in gently sloping gaps. A broad local average defines the basin floor for a subtle lift to the crests. Across the 120 profiles in `tools/measure_dunes.py`, median ridge spacing went from 445 ft to 431 ft and median local relief from 39 ft to 40 ft. Launch Valley has four shaped lips about 1.8–2.4 m high. The separate stunt district retains longer jumps for aerial tricks. Custom races use a new record key because saved gates can cross reshaped dunes. Existing routes remain available. Built-in races keep their times and ghosts.
 
@@ -132,6 +132,28 @@ The simulation treats exposed bedrock, road base and salt as finite deposits. Fo
 
 Run `python3 tools/sundial.py` after changing the erg or path knots. Run `python3 tools/trail_boards.py` after moving or renaming a route. These offline tools use NumPy and Pillow, plus the included fonts. The game reads the baked data directly. Preserve trail order across saves and multiplayer builds.
 
+### Woodland floor
+
+`tools/loam.py` bakes a 512 × 512 RGBA8 tile, 16 m across, of hummocks, silted hollows and roots. `Coast.Soil` and `loam_at` blend two rotated copies under the trees. Tires, plants and tree trunks therefore stand on the drawn ground. Peat shows a small worn step where the turf ends above the water table. Still water fills the hollows on low, level ground and any rut cut down to the same table. `Coast.Standing` returns its depth to the tires, and `standing` in the shader draws it.
+
+Wet soil needs a guard that dry sand does not. A wheel spinning in place can stack a spike faster than the slopes settle, so `Tumble` rolls each new lump up to four steps downhill. It applies only on the coast. The desert solver is unchanged.
+
+The ground has two shaders with one body, `sand_ground.gdshaderinc`. `sand_woods.gdshader` defines `WOODLAND` and adds the forest floor. A hidden instance compiles it at startup so that the first ride into the trees does not stall.
+
+### Where rock meets ground and water
+
+Sand and broken stone bank against every standing rock. `GroundMaterial` passes up to 24 nearby pillars and boulders to the ground shader. `tools/cliff_foot.py` bakes the distance to the foot of the sea cliffs into `cliff_foot.bin`. `footing_bank` turns either distance into a drawn mound, tallest on the lee side. This mound is visual only and narrower than the clearance a machine keeps from the stone. The physics does not contain it, so do not widen it. `footing.gdshaderinc` carries the ground colour a short way up the rock.
+
+At the sea, `tideline.gdshaderinc` darkens wet stone and adds weed and barnacle bands at fixed levels. The water thins to a ragged film at its edge, and foam gathers where the view ray meets rock just under the surface.
+
+`silhouette.gdshaderinc` limits the grazing reflection on outline pixels of vehicles and gear. Without it, multisampling draws a row of white dots along curved trim.
+
+### Sculpted landmarks and camps
+
+`tools/landforms.py` sculpts the arch, the spire, the boulders and the trail rocks in Blender as solid distance fields. Each begins with the contact spheres in `DesertMap`, then beds, joints, fallen blocks and wind carve it. Change both together. Vertex normals and open-sky shading come from the full field, so the reduced mesh keeps its detail. `tools/camp.py` builds the tents, radio masts and windmills. It hangs the canvas with Blender’s cloth simulation. Do not end a node name in `_wheel`, because Godot imports it as a vehicle wheel.
+
+Landmarks are drawn in batches, and a batch uses one level of detail for every copy. Both tools therefore export a second mesh with the suffix `_far`, which `LivingDesert` selects for sites more than 150 m from every rider.
+
 ## Loose sand
 
 `python3 tools/relief.py` builds `assets/sand/relief.bin` with NumPy. A seeded spectrum of wind directions produces mounds, shorter ridges and a second population of crossing crests. Each surface bends the next. Pairwise relaxation takes the sharpest tips off the deposits. The 1024 × 1024 field occupies 4 MiB. R stores signed height about 128 at 1.25 mm per unit. GB store derivatives. A records the shelter of surrounding slopes in eight directions.
@@ -162,7 +184,7 @@ A tire moves pressure toward the loaded sidewall and the rising tread. Its swept
 
 ### The local water table
 
-Each ride has its own `TerrainField.Flooded` setting. Solo and split screen use the flooded east district. In 0.33.2 network sessions start on a dry bed even if a rider drives in from another park. They share the same underlying height survey. Rendering, foliage, wheel contacts, sediment, wind, the atlas and audio follow that world's setting. The original local world stays intact. The shipping probe rides the ford in every package. The test-only room variant requires the debug editor, a loopback WebSocket endpoint, an explicit test flag and a relay that admits the extra drop.
+Each ride has its own `TerrainField.Flooded` setting. Solo and split screen use the flooded east district. Network sessions start on a dry bed even if a rider drives in from another park. They share the same underlying height survey. Rendering, foliage, wheel contacts, sediment, wind, the atlas and audio follow that world's setting. The original local world stays intact. The shipping probe rides the ford in every package. The test-only room variant requires the debug editor, a loopback WebSocket endpoint, an explicit test flag and a relay that admits the extra drop.
 
 ### Braking on a saturated bed
 
@@ -286,6 +308,10 @@ blender --background --factory-startup -P tools/heavy.py
 blender --background --factory-startup -P tools/running_gear.py
 blender --background --factory-startup -P tools/hardware.py
 blender --background --factory-startup -P tools/vehicle_shadows.py
+blender --background --factory-startup -P tools/landforms.py
+blender --background --factory-startup -P tools/camp.py
+python3 tools/loam.py
+python3 tools/cliff_foot.py
 
 python3 tools/exhaust.py --fetch  # omit --fetch to reuse build/recordings
 python3 tools/sound.py

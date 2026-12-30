@@ -104,3 +104,48 @@ Joints rock_joints(vec3 p,vec3 normal,vec3 dx,vec3 dy){
 	vec2 slope=broad.xy+small.xy;
 	return Joints(a*slope.x+b*slope.y,clamp(broad.z+small.z,0.,1.),broad.w+small.w);
 }
+
+// Canyon walls are a stack of beds. Hard sandstone stands out over soft shale,
+// so each contact is either a sunlit ledge or a lip with shade below it. Filter
+// by the size of a pixel, which keeps the ledges at any distance they can show.
+struct Beds {
+	vec3 slope;
+	float shade;
+	float tone;
+};
+// X is how far a bed stands out, Y its change with height and Z the shade below
+// a lip.
+vec3 bed_course(float level,float size,float footprint){
+	float v=level/size;
+	float id=floor(v);
+	float f=v-id;
+	float here=block_hash(vec2(id,size*31.));
+	float over=block_hash(vec2(id+1.,size*31.));
+	float w=clamp(.09+1.3*footprint/size,.09,1.);
+	float t=clamp((f-1.+w)/w,0.,1.);
+	float s=t*t*(3.-2.*t);
+	float under=max(0.,over-here)*smoothstep(1.-w-.42,1.-.6*w,f)*(1.-.8*s);
+	return vec3(mix(here,over,s)-.5,(over-here)*6.*t*(1.-t)/(w*size),under)
+		*(1.-smoothstep(.30,.95,footprint/size));
+}
+Beds canyon_beds(vec3 p,float level,vec3 normal,float footprint){
+	float upright=1.-smoothstep(.55,.90,abs(normal.y));
+	if(upright<=0.)return Beds(vec3(0.),0.,0.);
+	vec2 along=abs(normal.x)>abs(normal.z)?vec2(p.z,1.):vec2(p.x,0.);
+	vec3 side=along.y>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
+	// Falls and gullies wear the ledges back in places.
+	vec4 wear=textureLod(cloud_cells,vec2(along.x*.0047+.31*along.y,level*.0031),2.);
+	vec4 chip=textureLod(cloud_cells,vec2(along.x*.043,level*.019+.5*along.y),2.);
+	float keep=mix(.35,1.25,smoothstep(.38,.62,wear.r+.35*(chip.r-.5)));
+	float bent=level+.9*(chip.g-.5)+3.1*(wear.g-.5);
+	vec3 total=vec3(0.);
+	for(int i=0;i<2;i++)
+		total+=bed_course(bent+3.7*float(i),i==0?7.3:1.9,footprint)*(i==0?vec3(1.,1.75,1.):vec3(1.,.42,.75));
+	total*=keep;
+	vec4 joint=joint_course(vec2(along.x+.09*level,bent),vec2(6.4,15.),vec2(wear.b-.5,chip.b-.5)*vec2(1.05,.30),footprint)
+		*(1.-smoothstep(.9,2.8,footprint));
+	vec3 slope=side*(joint.x*1.15)-vec3(0.,1.,0.)*clamp(total.y,-1.5,1.5);
+	slope-=normal*dot(normal,slope);
+	return Beds(slope*upright,clamp(1.25*total.z+.72*joint.z,0.,.86)*upright,
+		(.62*total.x+.13*joint.w)*mix(.45,1.,upright));
+}

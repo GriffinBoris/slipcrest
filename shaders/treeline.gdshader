@@ -62,7 +62,7 @@ void fragment(){
 	vec4 col=texture(crowns,vec3(UV,pick.x));
 	if(weights.x>.001)col=mix(col,texture(crowns,vec3(UV,pick.y)),weights.x);
 	if(weights.y>.001)col=mix(col,texture(crowns,vec3(above,pick.z)),weights.y);
-	ALBEDO=col.rgb*exposure;
+	ALBEDO=weathered(col.rgb)*exposure;
 	ROUGHNESS=.89;
 	SPECULAR=.03;
 	float cover=weights.z*weights.w;

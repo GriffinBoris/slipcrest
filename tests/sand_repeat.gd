@@ -62,8 +62,8 @@ func run():
 	target.add_child(plane)
 	var mat:=ShaderMaterial.new()
 	mat.shader=Shader.new()
-	var code:=FileAccess.get_file_as_string("res://shaders/sand.gdshader")
-	mat.shader.code="shader_type canvas_item;\nrender_mode unshaded;\n"+code.get_slice("void vertex()",0).split("\n",true,2)[2]+"""
+	var code:=FileAccess.get_file_as_string("res://shaders/sand_ground.gdshaderinc")
+	mat.shader.code="shader_type canvas_item;\nrender_mode unshaded;\n"+code.get_slice("void vertex()",0)+"""
 uniform vec2 study_shift;
 void fragment(){
 	vec2 id=floor(FRAGCOORD.xy);

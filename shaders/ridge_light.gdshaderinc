@@ -23,6 +23,16 @@ float ridge_visibility(vec3 world, float rise){
 	return 1.-cover*ridge_sun.y;
 }
 
+// Leaves in daylight are a dull, slightly blue green. Pull lime crowns and
+// orange bark back to that, and leave straw and dead leaves alone.
+vec3 weathered(vec3 c){
+	float green=smoothstep(.02,.40,(c.g-c.b)/max(.001,c.g))*(1.-smoothstep(.90,1.12,c.r/max(.001,c.g)));
+	float rust=smoothstep(1.35,2.1,c.r/max(.001,c.g));
+	float luma=dot(c,vec3(.27,.62,.11));
+	c=mix(c,vec3(c.r*.74,c.g*.86,c.b*1.06+.05*luma),green);
+	return mix(c,mix(vec3(luma*1.10,luma*.98,luma*.86),c,.52),rust);
+}
+
 void light(){
 	float gain=LIGHT_IS_DIRECTIONAL?rim_visibility:1.;
 	float nl=dot(NORMAL,LIGHT);
@@ -35,11 +45,17 @@ void light(){
 #else
 	DIFFUSE_LIGHT+=lamp*max(0.,nl);
 #endif
+#ifdef THIN_CLOTH
+	// Cloth always lies in its own shadow map, so sun that passes through it
+	// cannot be tested against that map.
+	DIFFUSE_LIGHT+=LIGHT_COLOR*THIN_CLOTH*(gain*(LIGHT_IS_DIRECTIONAL?1.:ATTENUATION)*max(0.,-nl)/PI);
+#endif
 #ifdef SUNLIT_GROUND
 	// Sand and water around a cliff are in full sun. They light the faces that
-	// the sun cannot reach, most of all the undersides.
+	// the sun cannot reach, most of all the undersides. In the shade of a
+	// mountain the sand is dark too.
 	if(LIGHT_IS_DIRECTIONAL){
-		float down=.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+		float down=(.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y)*mix(.12,1.,rim_visibility)*mix(.45,1.,ATTENUATION);
 		DIFFUSE_LIGHT+=LIGHT_COLOR*(SUNLIT_GROUND*(down/PI));
 	}
 #endif

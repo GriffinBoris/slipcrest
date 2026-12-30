@@ -76,7 +76,7 @@ internal sealed class BankPlants
                 float a = Rand() * Tau;
                 float radius = (water ? 1.69f : 2.82f) * Rand();
                 var p = center + new Vector2(Cos(a), Sin(a)) * radius;
-                float y = (float)Coast.Height(p.X, p.Y);
+                float y = (float)Coast.Ground(p.X, p.Y);
                 if (y < -.12f || kind == 2 && y > .37f || kind != 2 && y < .026f) continue;
                 float lane = Mathf.SmoothStep(2, 8, Abs(p.X - 216));
                 if (lane < .95f && Abs(p.Y + 2320) < 54 && Rand() > .14f + lane * .74f) continue;

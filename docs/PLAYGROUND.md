@@ -4,7 +4,7 @@
 
 ## Ride Kestrel Coast
 
-In a development build, highlight **Free ride** under **Single Player** or **Multiplayer → Split screen**. Press up once to see **Drop zone**, then look at the landscape on the right. Confirm the place and press **A / Enter** once more to ride. Starting at Launch Valley, go right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. These three starts work in local split-screen. For a longer ride, head north from Razorback and ride over the high dunes to the water. The ocean follows the north side of the world. The warmer desert and canyon are still connected to the south.
+Highlight **Free ride** under **Single Player** or **Multiplayer → Split screen**. Press up once to see **Drop zone**, then look at the landscape on the right. Confirm the place and press **A / Enter** once more to ride. Starting at Launch Valley, go right once for **Kestrel Beach**, twice for **Alder Flats** or three times for **Whaleback Dunes**. These three starts work in local split-screen. For a longer ride, head north from Razorback and ride over the high dunes to the water. The ocean follows the north side of the world. The warmer desert and canyon are still connected to the south.
 
 Follow the firm strand west with the surf on your right. At the gap in the first dune, turn inland and follow the water into the marsh. At Alder Flats follow the drop heading to cross the creek under power, then try the same crossing in the ruts. The mud is deep enough to bog a spinning tire. Sustained submersion brings just that rider back to firm ground and releases a tow.
 
@@ -14,11 +14,11 @@ For a fast beach run, stay on the sand past the creek. Half a kilometre west of 
 
 Try the open gap straight ahead of the Alder Flats start before weaving through the woods. The pale trees have forked trunks. The taller pines favor high ground. Grass, reeds and ferns bend beneath the vehicle. A tire can go through a fern, but a glancing hit on a trunk turns the chassis and a hard hit can eject the rider.
 
-**Online free ride in development** has a Drop zone row above Create ride. Use **RB / E** to change it without leaving Create ride, or move up and choose with left and right. Confirm **Create ride** and share the code. You can also use **Pause → Map → Places** in an existing free ride. Select a coastal stop and press **X / C** to travel there.
+**Online free ride** has a Drop zone row above Create ride. Use **RB / E** to change it without leaving Create ride, or move up and choose with left and right. Confirm **Create ride** and share the code. You can also use **Pause → Map → Places** in an existing free ride. Select a coastal stop and press **X / C** to travel there.
 
-On **0.33.2**, select a coastal drop in Single Player by highlighting Free ride and pressing **RB / E**, then back out to Multiplayer and create the room. The group starts at Razorback. Ride north together. The flooded east district and Heron Fork remain local.
+The flooded east district and Heron Fork remain local.
 
-## Ride menu in development
+## Ride menu
 
 Press **Menu / Start** or **Esc**. The first two rows are **Resume** and **Map**. Press up from Resume for **Return to garage** or **Leave ride**. The ride keeps moving in a live room. Switch tabs with the shoulder buttons or **Q / E**. In a single view, press **M** to open or close the map directly if it is free in both key layouts.
 
@@ -34,7 +34,7 @@ Ride through the first 12 metres to start timing. The last 12 metres are also cl
 
 ## Ride Heron Wash
 
-In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. In 0.33.2 the flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.
+In **Single Player → Ride setup**, select **Free ride** for Activity. Change **Drop zone** to **Heron Wash** and select **Ride**. From Launch Valley, one step left reaches the wash unless a saved mark comes first. The same drop is available from split-screen setup. The flooded district is available in solo and split screen. Hosting with this drop selected starts a network ride at Launch Valley without changing the saved selection. Network rides have a dry basin, including approaches from nearby parks. Select the same build on every device.
 
 Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
 
@@ -320,3 +320,28 @@ The full [traversal checks](TESTING.md#traverse-sundial-canyon) covered about 16
 - **What got worse.** The turf costs about 1 FPS at the creek and in coastal split screen. The new night sky adds 0.1 ms.
 - **Checks.** All 71 headless suites passed. The visible bed, coast and track textures still match the physics. Captures covered every weather preset and the Native, High and Performance settings. Shimmer in motion has not been checked, and the build has not been played by hand or measured on other graphics hardware.
 - Next, work on the wet creek banks, the animals and tents, and the aliasing along vehicle trim.
+
+## December 29, 2026 · Woodland floor, contact, landmarks and camps
+
+- **Forest floor.** Alder Flats has hummocks, silted hollows, roots and still water in the low spots. The tires feel all of it. Wet soil no longer stacks into spikes under a spinning wheel.
+- **Where things meet.** Sand and broken stone bank against pillars, boulders and sea cliffs. Rock at the shore is stained by the tide, and the water ends in a ragged film with foam around standing rock.
+- **Landmarks.** The arch, spires, boulders and trail rocks are sculpted in Blender from the shapes used for contact. The tents, radio masts and windmills are new models. The canvas is a cloth simulation, and daylight passes through it.
+- **Animals.** The oryx has a continuous body, a fur material and curved horns.
+- **Spray.** Tires throw dark clods from peat, crumbs that shine when wet, and sheets of water from puddles.
+- **Clean-up.** White dots no longer follow the edges of vehicles and gear. The dark band on the sea horizon is gone, and shaded rock is no longer orange.
+- **Frame times.** Averages on the Apple M4 at 1920 × 1080, Metal, High at scale 0.85. "Before" is `b8c2177` over two runs. A third was slow in every scene because the machine was busy, so it is left out. "Now" is three runs.
+
+| Scene | Before FPS | Now FPS |
+| --- | ---: | ---: |
+| Solo | 67.5 | 64.5 |
+| Split screen | 47.1 | 46.0 |
+| Drift | 73.8 | 71.6 |
+| Beach | 66.2 | 62.4 |
+| Creek | 63.1 | 60.4 |
+| Coastal split screen | 48.6 | 46.2 |
+| Whaleback | 70.2 | 69.5 |
+
+- **What got worse.** Every scene is slower, from 1% at Whaleback to 6% on the beach. The first ride into the woods still has one frame of about 44 ms. The worst there was about 25 ms before.
+- **Limits.** The banks against rock are drawn only. Tents, masts and windmills still have no contact.
+- **Checks.** All 71 headless suites, the woodland and coast stress runs and eight GPU comparisons passed. The build has not been played by hand or measured on other graphics hardware.
+- Next, win back the beach frame rate and remove the woodland hitch.

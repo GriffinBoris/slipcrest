@@ -80,6 +80,7 @@ void fragment(){
 		threshold=mix(.50,.36,smoothstep(2.,18.,span));
 		cover=leaf.a*opacity;
 	}
+	ALBEDO=weathered(ALBEDO);
 	ALPHA=cover;
 	ALPHA_SCISSOR_THRESHOLD=threshold;
 }

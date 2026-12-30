@@ -149,7 +149,7 @@ public partial class Sand : RefCounted
     public Vector2 phase = Vector2.Zero;
     private static ImageTexture relief_map;
     private static ImageTexture flow_tex;
-    private static ImageTexture drift_tex;
+    private static ImageTexture drift_tex, loam_tex, cliff_foot;
     // The wind visits one interleaved strip of a patch at a time, independent of
     // the viewport. The lag before erosion preserves crisp just-laid tread.
     public const double FRESH_TIME = 20.0;
@@ -250,7 +250,7 @@ public partial class Sand : RefCounted
         weather = null;
         revision += 1;
         world_seed = seed_value;
-        soil.Forest.Reset(seed_value);
+        soil.Forest.Reset(seed_value, field);
         grains.Seed = (ulong)(seed_value ^ 0x3541);
         folds = field.Generate(seed_value, SHELTERS.Select(item => item.AsVector2()).ToArray());
         phase = field.Phase;
@@ -378,6 +378,28 @@ public partial class Sand : RefCounted
             relief_map = ImageTexture.CreateFromImage(image);
         }
         return relief_map;
+    }
+
+    public ImageTexture loam_texture()
+    {
+        if (loam_tex == null)
+        {
+            using var image = field.LoamImage();
+            image.GenerateMipmaps();
+            loam_tex = ImageTexture.CreateFromImage(image);
+        }
+        return loam_tex;
+    }
+
+    public ImageTexture cliff_texture()
+    {
+        if (cliff_foot == null)
+        {
+            using var image = Image.CreateFromData(768, 512, false, Image.Format.R8,
+                FileAccess.GetFileAsBytes("res://assets/sand/cliff_foot.bin"));
+            cliff_foot = ImageTexture.CreateFromImage(image);
+        }
+        return cliff_foot;
     }
 
     public ImageTexture drift_texture()

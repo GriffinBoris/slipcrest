@@ -121,8 +121,33 @@ public partial class SandSimulation
     // zero. Rounding outward makes a half-cell sweep skip the origin.
     private static Vector2I Nearest(Vector2 p) => new((int)Floor((double)p.X + .5), (int)Floor((double)p.Y + .5));
 
+    // Wet soil dropped on a steep pile rolls off it. Without this a wheel
+    // spinning in one place stacks a spike faster than the slopes can settle.
+    // Dry dunes never pile that high, so they keep their tuned banks.
+    private Vector2 Tumble(Vector2 at)
+    {
+        for (int roll = 0; roll < 4; roll++)
+        {
+            var cell = Nearest(at);
+            double top = _grid.Height(cell), low = top - .057;
+            if (top < .09) break;
+            Vector2I way = default;
+            for (int i = 0; i < 4; i++)
+            {
+                double next = _grid.Height(cell + Neighbours[i] * 2);
+                if (next >= low) continue;
+                low = next;
+                way = Neighbours[i] * 2;
+            }
+            if (way == default) break;
+            at += way;
+        }
+        return at;
+    }
+
     private void Splat(Vector2 at, double amount)
     {
+        if (_surface != null && at.Y * Pitch < Coast.Blend) at = Tumble(at);
         var i = (Vector2I)at.Floor();
         var f = at - (Vector2)i;
         Transfer(i, amount * (1 - (double)f.X) * (1 - (double)f.Y));

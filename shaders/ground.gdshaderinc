@@ -2,20 +2,66 @@
 #include "res://shaders/strata.gdshaderinc"
 // Evaluate at shared mesh vertices. The same world-space falloff scatters
 // small fragments in the gravel pass and leaves bare sand under the arch.
-uniform vec4 columns[12];
+uniform vec4 columns[24];
 uniform int column_count=0;
-float talus(vec2 p,float span){
-	if(column_count==0 || span>55.)return 0.;
-	float nearest=8.;
+// Metres to the nearest foot of a sea cliff, up to five. See tools/cliff_foot.py.
+uniform sampler2D cliff_foot : repeat_disable, filter_linear, hint_default_black;
+float cliff_distance(vec2 p){
+	if(p.y< -2778. || p.y> -2270. || abs(p.x-(p.x<0.?-576.:692.))>190.)return 5.;
+	vec2 at=p-vec2(p.x<0.?-768.:500.-384.,-2780.);
+	return 5.-5.*textureLod(cliff_foot,at/vec2(768.,512.),0.).r;
+}
+// Rubble around standing rock. Also returns the clearance to the closest rock,
+// so the bank below is only worked out where there is one.
+float talus(vec2 p,float span,out float gap){
+	gap=9.;
+	if(span>62.)return 0.;
+	float cliff=cliff_distance(p);
+	gap=cliff<4.?0.:9.;
+	float nearest=1.1+1.35*cliff;
 	for(int i=0;i<column_count;i++){
 		vec4 post=columns[i];
 		vec2 delta=p-post.yz;
 		float r2=dot(delta,delta);
-		if(r2<441.)nearest=min(nearest,sqrt(r2)-post.w);
+		// A boulder sheds far less rubble than a pillar does.
+		if(r2<256.){
+			float clear=sqrt(r2)-post.w;
+			gap=min(gap,clear);
+			nearest=min(nearest,clear*mix(4.6,1.,smoothstep(1.8,3.6,post.w)));
+		}
 	}
-	if(nearest>7.)return 0.;
+	if(nearest>7. || span>55.)return 0.;
 	float toe=nearest+2.27*(noise(p*.48)-.5)+.83*(noise(p*1.55)-.5);
 	return (1.-smoothstep(-1.,5.38,toe))*(1.-smoothstep(35.,55.,span));
+}
+
+// Wind banks sand against the foot of standing rock, steepest at the rock and
+// tallest on the sheltered side. Only the drawn ground carries it. The bank is
+// narrower than the clearance a machine keeps from the stone.
+float footing_bank(vec2 p,float span){
+	float high=0.;
+	float cliff=cliff_distance(p);
+	if(cliff<4.){
+		float ragged=1.3*(noise(p*.41)-.5)+.5*(noise(p*1.7)-.5);
+		float t=clamp(1.-(cliff-.3+ragged)/(1.4+1.5*noise(p*.13+7.)),0.,1.);
+		high=t*t*(.34+.46*noise(p*.13+7.));
+	}
+	for(int i=0;i<column_count;i++){
+		vec4 post=columns[i];
+		vec2 delta=p-post.yz;
+		float size=smoothstep(.4,4.,post.w);
+		float wide=mix(.62,2.3,size);
+		float limit=post.w+wide+.5;
+		float r2=dot(delta,delta);
+		if(r2>limit*limit)continue;
+		float d=sqrt(r2);
+		vec2 out_dir=delta/max(d,.01);
+		float lee=.5+.5*dot(out_dir,vec2(-.357,.934));
+		float ragged=(noise(p*.83+post.yz)-.5)*mix(.30,1.1,size)+.22*(noise(p*2.9)-.5);
+		float t=clamp(1.-(d-post.w+.2+ragged)/(wide*(.62+.55*lee)),0.,1.);
+		high=max(high,t*t*mix(.17,.52,size)*(.60+.62*lee));
+	}
+	return high*(1.-smoothstep(44.,62.,span));
 }
 
 struct Bed {

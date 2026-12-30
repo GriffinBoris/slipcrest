@@ -35,6 +35,7 @@ void vertex(){
 	NORMAL=vec3(0.,1.,0.);
 	float h=fade>.01 && zone.x>-.08 ? base(p) : 0.;
 	if(h>.05){
+		vec4 loam=loam_sample(p,log2(max(1.,dist*.38)));
 		vec2 q=wind(p);
 		vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
 		float wash=bed_noise(stone*.0021);
@@ -45,7 +46,7 @@ void vertex(){
 		float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
 		float mottling=bed_noise(p*.136+.38*fleck+mantle);
 		float variegation=.35*(fleck-.5)+.28*(mottling-.5)+.19*(mineral-.5);
-		vec3 floor_at=grove_floor(zone,h,mottling,mantle,fleck,variegation);
+		vec3 floor_at=grove_floor(zone,h,mottling,mantle,fleck,variegation,loam);
 		float pick=grain(seed+92.);
 		float size=grain(seed-33.);
 		float warm=grain(seed+7.);

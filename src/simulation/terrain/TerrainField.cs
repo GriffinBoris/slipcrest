@@ -20,7 +20,7 @@ public partial class TerrainField : RefCounted
     private Vector2[] _shelters = [];
     private bool _surveyed;
 
-    private static byte[] Read(string name, int length)
+    internal static byte[] Read(string name, int length)
     {
         var data = Godot.FileAccess.GetFileAsBytes($"res://assets/sand/{name}.bin");
         if (data.Length != length) throw new InvalidDataException($"Invalid {name} survey");
@@ -33,6 +33,7 @@ public partial class TerrainField : RefCounted
     public int ReliefBytes => Relief.Length;
     public Image HeightImage() => Image.CreateFromData(4096, 4096, false, Image.Format.R16, Height);
     public Image ReliefImage() => Image.CreateFromData(1024, 1024, false, Image.Format.Rgba8, Relief);
+    public Image LoamImage() => Image.CreateFromData(512, 512, false, Image.Format.Rgba8, Coast.Loam);
     public Image FlowImage() => Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, Wind);
     public Image DriftImage() => Image.CreateFromData(512, 512, false, Image.Format.Rgba8, Banks);
 
@@ -159,8 +160,9 @@ public partial class TerrainField : RefCounted
 
     private double ReliefAt(double x, double z, Color flow)
     {
+        double loam = z < Coast.Blend ? Coast.Soil(x, z).X : 0;
         double strength = Cover(x, z);
-        if (strength == 0) return 0;
+        if (strength == 0 || z < Coast.Blend && strength < .0201) return loam;
         double mx = Wrap(x), mz = Wrap(z), margin = Max(Abs(mx), Abs(mz - 174) - 420);
         if (margin < 10)
         {
@@ -173,7 +175,7 @@ public partial class TerrainField : RefCounted
                 if (Abs(mx - _shelters[i].X) < 9)
                     strength *= Smooth(2.8, 8.5, Max(Abs(mx - _shelters[i].X), Abs(mz - _shelters[i].Y)));
         }
-        if (strength == 0) return 0;
+        if (strength == 0) return loam;
         double a = (x + _phase.X) / 16, b = (z + _phase.Y) / 16;
         double dx = (2.2 * flow.R + .44 * flow.B) / 16, dz = (2.65 * flow.G - .38 * flow.A) / 16;
         double high = Ridge(479 * (a + dx) + 181 * (b + dz), 479 * (b + dz) - 181 * (a + dx));
@@ -190,7 +192,7 @@ public partial class TerrainField : RefCounted
             bank *= .31 + .49 * pocket + .19 * Clamp(.5 + flow.R, 0, 1);
             swell = (shelf.R * 255.0 - 128) * (.87 + .19 * flow.B - .16 * flow.A);
         }
-        return strength * .00125 * (high * deposit + low * bank + swell);
+        return loam + strength * .00125 * (high * deposit + low * bank + swell);
     }
 
     public Vector2 Sheet(double x, double z)

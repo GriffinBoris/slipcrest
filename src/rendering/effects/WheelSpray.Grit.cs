@@ -170,7 +170,7 @@ public partial class WheelSpray
                 size = .83 + 1.6 * packet;
             }
             _skipped[Active] = false;
-            _packets[Active++] = new(origin, velocity, (float)size, (float)tire.moisture, (float)(dt * (lag - 1)), water);
+            _packets[Active++] = new(origin, velocity, (float)size, (float)Max(tire.moisture, .7 * _loam), (float)(dt * (lag - 1)), water);
         }
     }
 

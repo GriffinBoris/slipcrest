@@ -29,9 +29,11 @@ public partial class DesertCamp : Node3D
             for (int j = 0; j < 3; j++)
             {
                 Vector3 center = new Vector3((float)(18.0 * side), (float)HEIGHT, (float)(21.0 + 15.0 * j + 1.6 * side));
-                _tent(center, side, (j == 1) == (side > 0.0) ? FLAME : OCEAN);
+                Stand("tent", center, side < 0 ? Math.PI : 0, (j == 1) == (side > 0.0) ? FLAME : OCEAN);
             }
-            _tower(new Vector3((float)(18.0 * side), (float)HEIGHT, (float)(side < 0 ? 13.0 : 59.0)), side < 0.0);
+            var mast = new Vector3((float)(18.0 * side), (float)HEIGHT, (float)(side < 0 ? 13.0 : 59.0));
+            Stand(side < 0 ? "tall_mast" : "mast", mast, 0, FLAME);
+            _lamp(mast + Vector3.Up * (side < 0 ? 13 : 8));
         }
         foreach (double z in new double[] { 16.0, 38.0, 56.0 })
         {
@@ -118,76 +120,19 @@ public partial class DesertCamp : Node3D
         }
     }
 
-    public void _tent(Vector3 p, double sign_x, Color accent)
-    {
-        // The ridge frame is open to the lane. Four strips of striped waxed
-        // canvas dip between the battens and turn down into a narrow valance.
-        Vector3 x = Vector3.Right * (float)sign_x;
-        Vector3 z = Vector3.Back;
-        foreach (double i in new double[] { -1.0, 1.0 })
-        {
-            foreach (double j in new double[] { -1.0, 1.0 })
-            {
-                Vector3 post = p + x * (float)(i * 3.0) + z * (float)(j * 4.0);
-                _pole(post - Vector3.Up * .45f, post + Vector3.Up * 2.43f, .065);
-                _pole(post + Vector3.Up * 2.34f, p + z * (float)(4.0 * j) + Vector3.Up * 4.24f, .061);
-                if (i < 0)
-                {
-                    Vector3 panel = post + Vector3.Up * 2.21f;
-                    _quad(panel, panel - z * (float)(2.63 * j), panel - z * (float)(2.24 * j) * .51f - Vector3.Up * 2.22f, post, accent);
-                }
-            }
-        }
-        Vector3 a = p + 3.0f * x - 4.0f * z;
-        _quad(a, a + 8.0f * z, a + 8.0f * z + Vector3.Up * 2.42f, a + Vector3.Up * 2.42f, DUCK);
-        for (int j = 0; j < 10; j++)
-        {
-            Color color = new GArray { 0, 2, 7, 9 }.Contains(j) ? accent : DUCK;
-            Vector3 start = p + z * (float)(-4.37 + .874 * j);
-            foreach (double sign_d in new double[] { -1.0, 1.0 })
-            {
-                Vector3 last = start + Vector3.Up * 4.24f;
-                for (int strip = 1; strip < 6; strip++)
-                {
-                    double t = strip / 5.0;
-                    double h = 4.24 - 1.93 * t - .24 * Math.Sin(t * Math.PI);
-                    Vector3 v = start + x * (float)sign_d * (float)(3.42 * t) + Vector3.Up * (float)h;
-                    _quad(last, v, v + z * .874f, last + z * .874f, color);
-                    last = v;
-                }
-                _quad(last, last + z * .874f, last + z * .874f - Vector3.Up * .32f, last - Vector3.Up * .32f, color);
-            }
-        }
-        _pole(p - 4.0f * z + Vector3.Up * 4.22f, p + 4.0f * z + Vector3.Up * 4.22f, .082);
-    }
+    // The red obstruction light above a mast. Its lens glows, so it is drawn
+    // with the other lamps.
+    public void _lamp(Vector3 tip) => _pole(tip + Vector3.Up * 3.0f, tip + Vector3.Up * 3.42f, .149, LAMP);
 
-    public void _tower(Vector3 p, bool tall)
+    protected void Stand(string name, Vector3 at, double turn, Color accent)
     {
-        int extent = tall ? 13 : 8;
-        for (int level = 0; level < extent; level++)
+        AddChild(new MeshInstance3D
         {
-            Vector3 q = p + Vector3.Up * level;
-            double r = 1.25 - .078 * level;
-            for (int side = 0; side < 3; side++)
-            {
-                Vector3 dir = Vector3.Right.Rotated(Vector3.Up, (float)(Math.Tau * side / 3.0));
-                Vector3 a = q + dir * (float)r;
-                Vector3 b = q + dir.Rotated(Vector3.Up, (float)(Math.Tau / 3.0)) * (float)r;
-                Vector3 top = q + Vector3.Up + dir * (float)(r - .078);
-                _pole(a, top, .075, level % 4 < 2 ? FLAME : DUCK);
-                _pole(a, b, .044);
-                _pole(b, top, .031);
-            }
-        }
-        Vector3 tip = p + Vector3.Up * extent;
-        _pole(tip - Vector3.Up, tip + Vector3.Up * 3.0f, .104);
-        _pole(tip + Vector3.Up * 3.0f, tip + Vector3.Up * 3.42f, .149, LAMP);
-        _pole(tip - Vector3.Right * 1.3f, tip + Vector3.Right * 1.3f, .083);
-        foreach (double side in new double[] { -1.0, 1.0 })
-        {
-            Vector3 q = tip + Vector3.Right * (float)side * 1.2f;
-            _pole(q, q + Vector3.Up * 1.45f, .052, DUCK);
-        }
+            Mesh = CampModels.Get(name, accent),
+            Position = at,
+            Rotation = new Vector3(0, (float)turn, 0),
+            VisibilityRangeEnd = 580.0f
+        });
     }
 
     public void _festoon(double z)
