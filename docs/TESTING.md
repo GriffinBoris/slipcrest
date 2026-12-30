@@ -36,7 +36,9 @@ tools/godot --headless --audio-driver Dummy --script tests/sync_clock.gd
 tools/godot --headless --audio-driver Dummy --script tests/sync_records.gd
 ```
 
-The room cases cover crossing tracks, fresh joins, all 90 observer pairs, traffic and a full day cycle. The other scripts compare solo sand with one- and two-rider rooms, exercise delayed clocks and leader changes, and inject invalid terrain records. See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling method, percentiles and convergence checks.
+The room cases cover crossing tracks, fresh joins, a burst of lost frames for one observer, all 90 observer pairs, traffic and a full day cycle. The other scripts compare solo sand with one- and two-rider rooms, exercise delayed clocks and leader changes, and inject invalid terrain records. See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling method, percentiles and convergence checks.
+
+For the longer room sweep, run `tools/sync-patterns` after import. It uses four silent workers and 20 seeds for each of the 36 combinations of rider, loss and latency. Each process handles at most 12 trials. Use `tools/sync-patterns --patterns 100 --jobs 4` for percentage-point resolution per combination. The run fails if more than 1% of any combination misses the deadline or any trial misses twice the deadline. To replay truck pattern 7 alone, run `tools/godot --headless --audio-driver Dummy --script tests/sync_patterns.gd -- 120 5 5 7 8`. The arguments give latency in milliseconds, loss percentage, model, first seed and exclusive end seed.
 
 ## Ground and tracks
 
