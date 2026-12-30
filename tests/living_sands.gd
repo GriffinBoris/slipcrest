@@ -98,6 +98,7 @@ func weather():
 				if age==24.: expect(s.veil(far)>.5,"and then it has")
 				expect(s.veil(Vector3(beside.x,0.,beside.y))==0.,"it leaves a way around")
 			expect(s.veil(Vector3(-1520.,0.,120.))==0. and s.veil(Vector3(-2300.,0.,-950.))==0.,"the mountains stay clear")
+	for seed in [0,3,71]: expect(spec.StormFaults(seed)==0,"a storm is sound from the second it forms to its last")
 	for i in 3:
 		expect(paths[i][0].distance_to(paths[i+1][0])>100. or paths[i][1].dot(paths[i+1][1])<.98,"every storm goes its own way")
 	s.clock = 0.

@@ -140,6 +140,26 @@ public partial class RideFixtures : RefCounted
     public double RoomRepairStep => Simulation.Multiplayer.PatchRepair.Step;
     public int SandAllEdges => Sand.ALL_EDGES;
     public Vector3 SandDownwind => StormFront.Downwind;
+
+    /// <summary>Samples of every storm of ten hours that are not in range, from the second it
+    /// forms until the next one does, along its track and all over the map.</summary>
+    public int StormFaults(long seed)
+    {
+        int faults = 0;
+        for (double t = 0; t < 36000; t += .37)
+        {
+            var storm = StormFront.At(t, seed);
+            for (int i = 0; i < 4; i++)
+            {
+                var p = i < 2 ? storm.Point(i * 700 - 200, i * 300 - 150) : new((float)(t * 311 % 8000 - 4000), (float)(t * 173 * i % 8000 - 4000));
+                var at = new Vector3(p.X, 0, p.Y);
+                bool good = storm.Roar(at) is >= 0 and <= 1 && storm.Veil(at) is >= 0 and <= 1
+                    && storm.Gust(at) is >= 0 and <= StormFront.Force && !double.IsNaN(storm.Due(at)) && double.IsFinite(storm.Travel(at));
+                if (!good) faults++;
+            }
+        }
+        return faults;
+    }
     public int SandEdgeX => Sand.EDGE_X;
     public double SandPitch => Sand.PITCH;
     public int SandPlumesCap => SandPlumes.CAP;
