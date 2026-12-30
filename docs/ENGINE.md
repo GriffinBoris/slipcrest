@@ -46,6 +46,10 @@ Interactive startup advances weighted steps after draws. The engine requests res
 
 `TerrainField.GradeImage` samples the finished base at 2 m intervals, estimates slopes and bounds the contrast around a brink by nearby grades. The mipmapped RG8 texture supplies distant normals in the vertex shader. It keeps crests visible after the mesh becomes coarse. Wind ripples are a hand's width apart and fade out between 6 and 18 m from the camera. The distant dune shapes come from the survey.
 
+Trees, shrubs and grass are full meshes near the camera and relit cards beyond. A card blends two of eight baked views, or shows one of them per pixel when it is small, and takes the same sun and crown light as the mesh. Mesh and card swap through complementary dither patterns. `PlantBlocks` keeps the cards in fixed world squares that every view shares, and grows a few squares per frame. `Horizon` keeps large rocks, groves and shelters in view for up to two kilometres.
+
+Desert plants follow the ground. `assets/sand/runoff.bin` marks where water gathers, where talus lies below a cliff and where moving sand stays bare. Shrubs group along dry streams, below the mesas and in the hollows between dunes.
+
 The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate and distant range profile. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
 
 ## Networking and storage
@@ -111,5 +115,7 @@ done
 ```
 
 For foliage, run `python3 tools/branches.py`, `blender --background --factory-startup -P tools/boughs.py` and `python3 tools/sprays.py`. Reimport before running the windowed `tools/godot -s tools/stand_bake.gd`. If the bake writes plant views, pack them with `python3 tools/stands.py` and reimport the atlases.
+
+After a change of the terrain, rebuild the runoff map with `tools/godot --headless -s tools/runoff.gd && python3 tools/runoff.py`.
 
 The audio bake requires the selected private takes and `chosen.txt` in `build/eleven/takes2/`. With NumPy, SciPy and SoundFile installed, run `python3 tools/bake_audio.py` and reimport. Keep WAVs mono PCM16 at 44.1 kHz with import compression off. Long ambience and thunder use Ogg Vorbis. See [Credits](CREDITS.md).
