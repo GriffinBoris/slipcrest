@@ -538,8 +538,11 @@ void fragment(){
 		float open=clean*smoothstep(.015,.27,strength)*(.72+.42*soft_layer);
 		vec4 form=crests_seen(q,RIPPLE,wx,wy);
 		float amount=ripples*open*ripple_cover(q);
+		// A grazing sun multiplies the contrast of every bump. Take that back,
+		// so a ripple looks as faint on a turned slope as it does on the flat.
+		float even=clamp(2.5*dot(bed_normal,mat3(VIEW_MATRIX)*key_ray),.2,1.);
 		comb_slope=form.xy*amount*.2;
-		bump+=(form.x*across+form.y*downwind)*amount*.23;
+		bump+=(form.x*across+form.y*downwind)*amount*even*.22;
 		shelter=form.w*amount*.08;
 		grain_tint*=1.+amount*form.z*1.1;
 	}
