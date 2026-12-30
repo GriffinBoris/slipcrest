@@ -93,6 +93,42 @@ func crossing(ms: int, loss: int, at: Vector2):
 		g.free()
 
 
+# Fill the rotation with old tracks, then lose every early offer of one new rut.
+func burst():
+	var games:=[rider(1,3,Vector2.ZERO),rider(2,3,Vector2.ZERO),rider(3,3,Vector2.ZERO)]
+	var link:=Link.new(120,0,33)
+	link.stall=false
+	var writer=games[0].sand
+	var observer=games[1].sand
+	for y in 24:
+		for x in 32:
+			writer.add(Vector2i(x+1,y+1)*16,-.08,.5,false)
+	var cut:=2400
+	var received:=-1
+	var other:=-1
+	for t in cut+240:
+		travel(link,games,t)
+		if t==cut:
+			writer.add(Vector2i.ZERO,-.24,.5,false)
+		if tick(games[0]):
+			var frame:=packet(games[0])
+			if t<cut or t>=cut+64:
+				link.send(t,"writer",frame,1)
+			link.send(t,"writer",frame,2)
+		for i in [1,2]:
+			if tick(games[i]):
+				broadcast(link,games,i,t)
+		if t>=cut and other<0 and absf(games[2].sand.pixel(0,0)+.24)<.020:
+			other=t-cut
+		if t>=cut and received<0 and absf(observer.pixel(0,0)+.24)<.020 and absf(observer.packed(0.,0.)-.5)<.1:
+			received=t-cut
+	print("  64-tick blackout, new rut received after ",received," ticks")
+	expect(received>=64,"new rut survives loss of every early offer")
+	expect(other>=0 and other<received,"the other observer already got a reply")
+	for g in games:
+		g.free()
+
+
 func watching():
 	var games := [rider(1,2,Vector2.ZERO),rider(2,2,Vector2(450.,0.))]
 	var link := Link.new(120,2,121)
@@ -219,7 +255,9 @@ func ten(ms: int, loss: int, stall: bool):
 	expect(skew<.05 and games.all(func(g):return g.session.rally.offset_ready),"all ten clocks agree after lock")
 	for g in games:
 		g.free()
-	print("  ten riders, bytes ",bytes," upstream ",total," relay payload ",9*total," largest frame ",max_frame)
+	# The relay prepends the sender ID to each pose and beacon.
+	var relayed:=9*(total+2*10*(30+5))
+	print("  ten riders, bytes ",bytes," upstream ",total," relay payload ",relayed," largest frame ",max_frame)
 	expect(error.x<=.020 and error.y<=.1,"ten simultaneous tracks by deadline")
 	expect(pairs==90 and agrees,"all 90 peer appearances after one second")
 	expect(max_frame<=940 and total<=10*(30*940+5*450),"room byte envelope")
@@ -228,6 +266,7 @@ func ten(ms: int, loss: int, stall: bool):
 func run():
 	crossing(120,2,Vector2(4090.,-4090.))
 	crossing(250,5,Vector2(-4090.,4090.))
+	burst()
 	watching()
 	ten(120,2,false)
 	ten(250,5,true)

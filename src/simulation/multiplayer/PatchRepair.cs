@@ -197,10 +197,11 @@ public partial class PatchRepair : RefCounted
             if (b.Owner == _me)
             {
                 if (!b.Direct && !b.Visible || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
-                if (b.Weather && b.Offers != 0 && _now - b.Captured >= 96 && b.Send == 0)
+                if (b.Weather && b.Offers != 0 && _now - b.Captured >= 96)
                 {
+                    // A queued reply for the old surface must not block a new offer.
                     b.Tick = Max(_time, b.Tick + 1);
-                    b.Offers = 0;
+                    b.Offers = b.Send = 0;
                     b.Replied = 0;
                 }
                 if (_now - b.Started < Limit && (_now - b.Changed < Quiet || b.Queued > 0)) continue;
@@ -273,12 +274,18 @@ public partial class PatchRepair : RefCounted
         return used;
     }
 
-    // Give the loaded tread three early chances, the rest two. Once
-    // advertised, all squares rotate on equal terms to cover late arrivals.
-    private static int Priority(in Square b, bool offer)
+    private int Priority(in Square b, bool offer)
     {
-        if (!offer) return b.Tread ? 0 : b.Direct ? 1 : 2;
-        if (b.Offers == 3) return 9;
+        if (!offer)
+        {
+            // Ask once before retrying. A nearby backlog must not monopolize
+            // retries while a more distant revision waits for its first ask.
+            if (b.Need != 0) return b.Requested;
+            return b.Tread ? 0 : b.Direct ? 1 : 2;
+        }
+        // One request says nothing about the other observers. Repeat recent
+        // squares ahead of old tracks, but never displace an initial offer.
+        if (b.Offers == 3) return _now - b.Captured < 240 ? 8 : 9;
         return b.Tread ? b.Offers : 3 + 2 * b.Offers + (b.Direct ? 0 : 1);
     }
 
