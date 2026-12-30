@@ -48,8 +48,10 @@ void rivers(const float*h,const float*rain,float*area,float*fill,int n,float cel
 	for(int k=m-1;k>=0;k--){ int i=order[k]; if(to[i]!=i)area[to[i]]+=area[i]; }
 	free(to);free(order);free(len);
 }
-// Rivers cut down in proportion to slope and the square root of what they carry.
-void erode(float*h,const float*soft,const float*rain,int n,float cell,float dt,int steps){
+// Rivers cut down in proportion to slope and the square root of what they carry, while the soil
+// between them creeps downhill, creep square metres a step. The two together space the valleys.
+void erode(float*h,const float*soft,const float*rain,int n,float cell,float dt,int steps,float creep){
+	int passes=(int)ceilf(creep/(.2f*cell*cell)); float part=passes?creep/(passes*cell*cell):0;
 	int N=n*n; int*to=malloc(N*4),*order=malloc(N*4); float*len=malloc(N*4),*fill=malloc(N*4),*area=malloc(N*4);
 	for(int s=0;s<steps;s++){
 		int m=drain(h,fill,to,len,order,n);
@@ -58,6 +60,10 @@ void erode(float*h,const float*soft,const float*rain,int n,float cell,float dt,i
 		for(int k=0;k<m;k++){ int i=order[k],j=to[i]; if(i==j||h[i]<=0)continue;
 			float low=h[j]>0?h[j]:0; if(h[i]<=low)continue;
 			float f=soft[i]*dt*sqrtf(area[i])/(cell*len[i]); h[i]=(h[i]+f*low)/(1+f); }
+		for(int p=0;p<passes;p++){ memcpy(fill,h,N*4);
+			for(int y=1;y<n-1;y++)for(int x=1;x<n-1;x++){ int i=y*n+x; float v=fill[i],sum=0; if(v<=0)continue;
+				for(int k=0;k<8;k+=2){ float u=fill[(y+DY[k])*n+x+DX[k]]; if(u>0)sum+=u-v; }
+				h[i]=v+part*sum; } }
 	}
 	free(to);free(order);free(len);free(fill);free(area);
 }
