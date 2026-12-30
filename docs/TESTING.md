@@ -22,6 +22,18 @@ tools/godot --headless -- --verify
 
 The probe must print `SLIPCREST READY`. Check the log for script errors and warnings even when Godot exits successfully. Run the same probe on the exported executable before distributing a build.
 
+## Multiplayer sync
+
+After import, run the independent latency cases locally. Each covers all six machines, both loss rates, jitter, reordering, a stall and late entry. They can run side by side. They do not open sockets.
+
+```sh
+tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 40
+tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 120
+tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 250
+```
+
+See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling method, percentiles and convergence checks.
+
 ## Ground and tracks
 
 Run `sand_lab`, `simulation`, `strata`, `relief`, `contact_depth`, `wash` and `sundial` after changing the bed. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
