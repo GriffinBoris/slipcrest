@@ -10,7 +10,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Seven kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
+| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
 | The Blow | 900 … 2100, -1700 … 1300 | Open dunes that swallow the woods at their western edge. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
 | Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
