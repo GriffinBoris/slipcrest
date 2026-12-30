@@ -135,7 +135,7 @@ func test_handoff(id: int):
 	g.launch()
 	var rider = g.riders[0]
 	for n in 850:
-		g.advance(DT, [[1., 0., 0., 1. if n > 485 else 0., 0., false]])
+		g.advance(DT, [[1., 0., 0., 1. if n > 485 else 0., 0., n > 485 and rider.flying]])
 		if g.falls[0] != null:
 			break
 	var fall = g.falls[0]

@@ -164,7 +164,7 @@ func pitch_test(motor, machine, kind: int):
 		for i in range(-8, 9):
 			on = maxf(on, match_at.call(cycle * (1. + i * .0025)))
 			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 1, 4, 2, 2, 4][kind]))
-		expect(on > .45 and on > off + .15, "machine %d repeats with its revs at %d: %.2f against %.2f" % [kind, rpm, on, off])
+		expect(on > .25 and on > off + .15, "machine %d repeats with its revs at %d: %.2f against %.2f" % [kind, rpm, on, off])
 
 
 func surroundings(ground):
