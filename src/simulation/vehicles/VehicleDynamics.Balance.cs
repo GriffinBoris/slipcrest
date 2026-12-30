@@ -58,7 +58,9 @@ public partial class VehicleDynamics
         // Lean into the side force the ground really gives. Asking for the lean
         // of a level turn lays a machine flat when a slope holds less.
         var left = new Vector3(basis.X.X, 0, basis.X.Z).Normalized();
-        double lateral = (double)Force.Dot(left) / _mass * _follow;
+        // At a walk that force comes from the rider's own rocking, and following
+        // it would keep the machine swaying from side to side.
+        double lateral = (double)Force.Dot(left) / _mass * _follow * Smooth(.8, 4, Abs(_speed));
         ref readonly var poise = ref Poises[_kind];
         double aim = (-Atan(lateral / 9.81) + LeanInput * .16) * poise.Lean;
         double balance = Clamp(aim - bank, -.76, .76) * poise.Hold - local.Z * poise.Damp;
@@ -116,7 +118,7 @@ public partial class VehicleDynamics
         string stunt = "";
         if (canLift && Fronts == 0 && incline > .224 && _wheels[^1].force > 0) stunt = "Wheelie";
         if (canLift && Fronts > 0 && Fronts == Contacts && Brake > .1 && incline < -.25) stunt = "Stoppie";
-        AirHold = default;
+        Twist = _twisting = default;
         return stunt;
     }
 

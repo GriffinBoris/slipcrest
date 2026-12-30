@@ -43,7 +43,7 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 ## Rides and events
 
-Race **Valley sprint**, compare a standing half mile at **Mirage Flats** or try the two lines through **Heron Fork**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. Release the controls before landing to let Assisted air steering help level the vehicle.
+Race **Valley sprint**, compare a standing half mile at **Mirage Flats** or try the two lines through **Heron Fork**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
 
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
@@ -55,10 +55,10 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
 | Standing burnout / pivot | RT + LT | W + S | ↑ + ↓ |
-| Steer on the ground or yaw in the air | Left stick left / right | A / D | ← / → |
-| Nose up / down | Left stick down / up | Q / E | I / K |
-| Lean or roll in air | LB / RB | Z / X | J / L |
-| Rear brake / whip in air | A | Shift | P |
+| Steer on the ground, turn a little in the air | Left stick left / right | A / D | ← / → |
+| Weight back / forward, nose up / down in the air | Left stick down / up | Q / E | I / K |
+| Lean, or tilt sideways in the air | LB / RB | Z / X | J / L |
+| Rear brake; in the air, hold with a direction to throw a flip, spin or whip | A | Shift | P |
 | Power slide while steering | Full RT | W | ↑ |
 | Rear brake drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |

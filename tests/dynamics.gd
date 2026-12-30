@@ -210,8 +210,9 @@ func test_crash(kind: int):
 	var s := Sand.new()
 	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
+	# Only a throw with the rear brake held turns a machine right over in the air.
 	for i in 860:
-		m.step(DT, 1., 0., 0., 1. if i > 485 else 0., 0., false)
+		m.step(DT, 1., 0., 0., 1. if i > 485 else 0., 0., i > 485 and m.flying)
 		s.settle(DT)
 		if m.disabled > 0.:
 			break

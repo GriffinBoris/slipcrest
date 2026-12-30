@@ -247,11 +247,7 @@ public partial class Machine : RefCounted
         get => physics.RearBalance;
         set => physics.RearBalance = value;
     }
-    public Vector2 air_hold
-    {
-        get => physics.AirHold;
-        set => physics.AirHold = value;
-    }
+    public Vector3 twist => physics.Twist;
     public double touchdown
     {
         get => physics.Touchdown;
