@@ -32,15 +32,22 @@ float swell_heave(vec3 page){
 		+swell_height(page,vec2(-.29,-.12))+swell_height(page,vec2(.12,-.29)));
 }
 
-// A crest that turns away from the eye mirrors the horizon, never the ground.
+// Light that leaves a steep crest downward meets the next wave and comes up again.
+// Without this the back of a crest would mirror the ground under the sky.
 vec3 face_sky(vec3 normal,vec3 view,vec3 up){
 	vec3 ray=reflect(-view,normal);
-	return normalize(normalize(ray+up*max(0.,.02-dot(ray,up)))+view);
+	float rise=dot(ray,up);
+	return normalize(ray+up*(abs(rise)-rise)+view);
 }
+
+// Bubbles pile up only so far, and open into lace on the way down.
+float froth(float foam){ return .70*(1.-exp(-1.3*foam)); }
+// Fresh foam stands in heaps that shade each other. Lace is the net of bubbles.
+float heaped(float foam,float lace){ return mix(1.,.62+.46*smoothstep(.30,1.25,lace),1.43*froth(foam)); }
 
 // Height, then its two slopes.
 vec3 wake_relief(vec3 page,float reach){
 	vec2 e=vec2(reach,0.);
-	return vec3(swell_height(page,vec2(0.)),
-		vec2(swell_height(page,-e.xy)-swell_height(page,e.xy),swell_height(page,-e.yx)-swell_height(page,e.yx))/(2.*reach));
+	vec2 slope=vec2(swell_height(page,-e.xy)-swell_height(page,e.xy),swell_height(page,-e.yx)-swell_height(page,e.yx))/(2.*reach);
+	return vec3(swell_height(page,vec2(0.)),slope/(1.+.9*length(slope)));
 }

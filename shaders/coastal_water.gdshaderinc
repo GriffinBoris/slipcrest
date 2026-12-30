@@ -176,13 +176,13 @@ void fragment(){
 	vec2 shore=sea>.001 && span<740.?reef_exposure(p):vec2(95.,1.);
 	float is_reef=(1.-smoothstep(5.,26.,shore.x))*sea;
 	float wind=.64*(cells-.5)+.54*(swell.b-.5)+.43*(long_sea.b-.5);
-	float froth=conditions.y*smoothstep(.011,.88,conditions.x+wind);
+	float breaker=conditions.y*smoothstep(.011,.88,conditions.x+wind);
 	float lace=smoothstep(.43,.74,bubbles+.36*broad.b+.31*cells);
 	float streak=smoothstep(.27,.78,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
 	// The film thins to nothing up a slope, and foam gathers in lace along it.
 	float ragged=depth+.075*sea*(cells-.5)+.045*sea*(bubbles-.62);
 	float edge=(1.-smoothstep(.02,.30,ragged))*smoothstep(-.012,.055,ragged)*sea;
-	float foam=froth*(.12+.94*lace)+edge*streak*(.86-.64*is_reef);
+	float foam=breaker*(.12+.94*lace)+edge*streak*(.86-.64*is_reef);
 	// Close up the same bubbles are a net. It is dense along the lip of the sheet
 	// and in broken water, and opens into clear windows behind them.
 	float close=(1.-smoothstep(24.,85.,span))*(1.-is_reef);
@@ -190,7 +190,7 @@ void fragment(){
 	if(close>0.){
 		net=.95*broad.a+.75*fine.a+.30*(cells-.5);
 		float lip=smoothstep(-.004,.012,ragged)*(1.-smoothstep(.018,.075,ragged))*sea;
-		raft=clamp(1.05*froth+.72*edge*(.45+.75*streak)+.62*lip+.70*(1.-exp(-1.3*churn)),0.,1.35);
+		raft=clamp(1.05*breaker+.72*edge*(.45+.75*streak)+.62*lip+froth(churn),0.,1.35);
 		foam=mix(foam,.95*smoothstep(0.,.48,raft*1.16-(1.-net)),close);
 	}
 	// Swell slops up standing rock and falls back as a ring of broken water. The
@@ -240,8 +240,7 @@ void fragment(){
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
 	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
-	// Fresh foam stands in heaps that shade each other.
-	white*=mix(1.,.62+.46*smoothstep(.30,1.25,net),close*(1.-exp(-1.3*churn)));
+	white*=heaped(churn*close,net);
 	// Crisp facets glint near the shore. Farther out the unresolved waves
 	// spread the same sunlight over a broad, rough lane.
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);

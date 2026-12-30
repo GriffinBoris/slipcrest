@@ -30,8 +30,30 @@ func read_field() -> PackedByteArray:
 	RenderingServer.force_sync()
 	return field.get_texture().get_image().get_data()
 
+func look():
+	var args:=OS.get_cmdline_user_args()
+	if "--follow" in args: return
+	var eye:=Vector3(413.,20.,-1349.)
+	var at:=Vector3(428.,9.,-1370.)
+	if "--low" in args:
+		eye=Vector3(419.,11.4,-1355.)
+		at=Vector3(428.,9.5,-1371.)
+	if "--over" in args:
+		eye=Vector3(430.,36.,-1363.)
+		at=Vector3(430.,9.,-1369.)
+	g.cameras[0].look_at_from_position(eye,at)
+	g.cameras[0].fov=57.
+
+# The map follows the camera, so compare the same water from the same place.
+func see(time:float) -> PackedByteArray:
+	look()
+	g.WaterAt(time)
+	await process_frame
+	RenderingServer.force_draw(false,1./30.)
+	return read_field()
+
 func inspect():
-	var live:=read_field()
+	var live:PackedByteArray=await see(g.sand.clock)
 	var live_count:int=wakes.WakeCount
 	var m=g.riders[0]
 	var live_pos:Vector3=m.p
@@ -48,25 +70,16 @@ func inspect():
 	expect(wakes.WakeCount==0,"no future disturbance in the early frames")
 	r.cursor=sample_time
 	r.update(g,0.)
-	await process_frame
-	RenderingServer.force_draw(false,1./30.)
-	expect(wakes.WakeCount>0 and recorded==read_field(),"rewinding reproduces the live field byte for byte")
+	expect(wakes.WakeCount>0 and recorded==await see(r.cursor),"rewinding reproduces the live field byte for byte")
 	capture("replay")
 	var frozen:float=r.cursor
 	r.update(g,.08)
-	await process_frame
-	RenderingServer.force_draw(false,1./30.)
-	print("  paused ",frozen," -> ",r.cursor,", update ",field.render_target_update_mode,", unchanged ",recorded==read_field())
-	expect(r.cursor==frozen and recorded==read_field(),"pause freezes the ripple field")
+	expect(r.cursor==frozen and recorded==await see(r.cursor),"pause freezes the ripple field")
 	r.cursor+=1.6
 	r.update(g,0.)
-	await process_frame
-	RenderingServer.force_draw(false,1./30.)
-	expect(read_field()!=recorded,"silt and crests evolve after exit")
+	expect(recorded!=await see(r.cursor),"silt and crests evolve after exit")
 	r.close(g)
-	await process_frame
-	RenderingServer.force_draw(false,1./30.)
-	expect(wakes.WakeCount==live_count and live==read_field() and m.p==live_pos,"restore live wake and physics")
+	expect(live==await see(g.sand.clock) and wakes.WakeCount==live_count and m.p==live_pos,"restore live wake and physics")
 	var optical:bool=water.Optics
 	g.prefs.values[11]=1 if optical else 2
 	g.prefs.apply_scale(g)
@@ -127,17 +140,7 @@ func run():
 		var wet:=0
 		for w in m.wheels: wet+=int(w.contact and w.hit.y+w.sink<9.)
 		if first_exit==-1 and frame>=25 and not wet: first_exit=frame
-		if not "--follow" in args:
-			var eye:=Vector3(413.,20.,-1349.)
-			var at:=Vector3(428.,9.,-1370.)
-			if "--low" in args:
-				eye=Vector3(419.,11.4,-1355.)
-				at=Vector3(428.,9.5,-1371.)
-			if "--over" in args:
-				eye=Vector3(430.,36.,-1363.)
-				at=Vector3(430.,9.,-1369.)
-			g.cameras[0].look_at_from_position(eye,at)
-			g.cameras[0].fov=57.
+		look()
 		g.ui.queue_redraw()
 		var step_us:=Time.get_ticks_usec()-start
 		await process_frame
@@ -146,7 +149,7 @@ func run():
 		frames+=1
 		if verify and frame==37:
 			sample_time=g.sand.clock
-			recorded=read_field()
+			recorded=await see(sample_time)
 			var image:=field.get_texture().get_image()
 			var foam:=0.
 			var fines:=0.

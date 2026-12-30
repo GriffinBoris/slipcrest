@@ -54,9 +54,9 @@ internal partial class WakeField : Node3D
         internal bool Draw(WakeHistory history, double time, Vector2 center)
         {
             int count = history.Write(time, _buffer, center, Side, Density);
-            if (count > 0) Fill(count);
-            else Count = 0;
-            return count > 0;
+            if (count == 0) return false;
+            Fill(count);
+            return true;
         }
     }
 
@@ -73,7 +73,7 @@ internal partial class WakeField : Node3D
     private int _mask;
 
     /// <summary>Strokes drawn on both maps, and sheets in the air.</summary>
-    public int WakeCount => _first.Count + _second.Count;
+    public int WakeCount => ((_mask & 1) != 0 ? _first.Count : 0) + ((_mask & 2) != 0 ? _second.Count : 0);
     public int SheetCount => _sheets.VisibleInstanceCount;
 
     public override void _Ready()

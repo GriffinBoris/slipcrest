@@ -93,7 +93,7 @@ void fragment() {
 			vec3 disturbance = read_wake(page,wavelet*.55+vec2(a,b)*.05);
 			float local = 1.-smoothstep(70.,120.,away);
 			slope += wake_relief(page,.17+.004*away).yz*local;
-			churn = 1.15*disturbance.g*local;
+			churn = disturbance.g*local;
 			silt = local*(1.-exp(-1.6*disturbance.b))*smoothstep(.01,.19,depth);
 		}
 	}
@@ -105,7 +105,8 @@ void fragment() {
 	// leaves a thin broken line of them where the water ends.
 	float lace = clamp(.95*broad.a+.75*fine.a+.22*a,0.,1.);
 	float rim = smoothstep(.004,.016,depth)*(1.-smoothstep(.02,.065,depth+.02*b))*smoothstep(.35,.9,gust+.3*a);
-	float bubbles = max(churn,.42*rim);
+	float bubbles = max(froth(churn),.42*rim);
+	vec3 white = vec3(.82,.89,.85)*heaped(churn,.95*broad.a+.75*fine.a);
 	float foam = .92*smoothstep(.0,.46,bubbles*1.12-(1.-lace));
 #ifdef WATER_OPTICS
 	// Trace the transmitted ray to the estimated bed plane. Reject a
@@ -157,7 +158,7 @@ void fragment() {
 	float edge_alpha = smoothstep(.0,.014,depth);
 #ifdef WATER_OPTICS
 	vec3 tint = water*(1.-transmit);
-	ALBEDO = mix(tint,vec3(.82,.89,.85),foam)*open_shade(world);
+	ALBEDO = mix(tint,white,foam)*open_shade(world);
 	EMISSION = bed*transmit*(1.-foam)*(1.-fresnel);
 	// Short screen-space reflections on the banks and vehicle. Sky light
 	// supplies the fallback at grazing angles and outside this camera.
@@ -193,7 +194,7 @@ void fragment() {
 #else
 	// The light path keeps all wake channels and visual displacement.
 	// Direct blending avoids the full-screen copy for optical rays.
-	ALBEDO = mix(water,vec3(.82,.89,.85),foam)*open_shade(world);
+	ALBEDO = mix(water,white,foam)*open_shade(world);
 	ALPHA = edge_alpha*clamp(.15+.72*(1.-exp(-3.6*depth))+.32*fresnel+.29*silt+foam,0.,.96);
 #endif
 }
