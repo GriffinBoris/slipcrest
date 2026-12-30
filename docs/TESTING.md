@@ -44,7 +44,9 @@ For the longer room sweep, run `tools/sync-patterns` after import. It uses four 
 
 Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamics` and `tracks` after changing the survey, a material or the bed. `island` checks the survey, the tide and the way back to shore. `tracks` rides a piece of every track. Suites about one behaviour use the small synthetic grounds in `tests/fixtures`. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
 
-After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
+`surf_ride` meets small and big waves with all six machines, broadside and early over the top. After changing the waves run it with `swell`, and `sea_match`, which compares the picture with the physics.
+
+After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `surf_ride`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
 
 ```sh
 tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow drive stop turn kind=2,5
@@ -109,5 +111,5 @@ The harness starts a fresh loopback server per case. `SLIPCREST_TEST_COAST=1` st
 
 - Start from a cold launch. Check the cover, first ride, split screen, distant travel and return to the garage. Try a real pad for steering, vibration and reconnect.
 - Mark a line, cut a rut, restart and reopen the game. Check the heading and track. Try rescue practice and verify that the original line still loads.
-- Ford Fern River and ride into the surf in split screen. Inspect wheel wakes and spray during replay, then resume. Let a machine sink and check that it returns to dry ground.
+- Ford Fern River and ride into the surf in split screen. Watch a set curl over the reef at Blackreach from the beach, from the side and from below. Inspect wheel wakes and spray during replay, then resume. Let a machine sink and check that it returns to dry ground.
 - Check the [package instructions](../README.md#build-and-release), bundled notices and the probe on each target. The Linux installer test in `tests/steam-install` uses an actual archive and temporary Steam data.
