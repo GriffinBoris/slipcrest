@@ -294,18 +294,20 @@ def twilight(h):
     occ = h.copy()
     for i in range(10):
         k = 1 << i
-        np.maximum(occ, np.roll(occ, (-k, -k), (0, 1))-f32(STEP*.162*k), out=occ)
-    shade = np.clip((occ-h)*38, 0, 255)
-    return shade.reshape(2048, 2, 2048, 2).mean((1, 3)).astype('u1')
+        np.maximum(occ, np.roll(occ, (k, -k), (0, 1))-f32(STEP*.162*k), out=occ)
+    # At this sun the edge of a shadow runs along single samples. Blur the steps.
+    shade = np.clip((occ-h)*38, 0, 255).reshape(2048, 2, 2048, 2).mean((1, 3))
+    return soften(shade, 1).astype('u1')
 
 
 def horizon(h):
-    # A parallel sun from (1, 0.608, 1). Prefix maxima along the light ray
+    # A parallel sun from (1, 0.608, -1), over the sea, so that slip faces lie
+    # in half shade. Match DesertSky.Ray. Prefix maxima along the light ray
     # find the height of the highest intervening ridge. Near shadows use real geometry.
     occ = h.copy()
     for i in range(9):
         k = 1 << i
-        np.maximum(occ, np.roll(occ, (-k, -k), (0, 1))-f32(STEP*.608*k), out=occ)
+        np.maximum(occ, np.roll(occ, (k, -k), (0, 1))-f32(STEP*.608*k), out=occ)
     return np.rint(np.clip((occ-h)*56, 0, 255)).astype('u1')
 
 

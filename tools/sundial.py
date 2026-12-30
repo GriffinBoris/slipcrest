@@ -317,8 +317,8 @@ def horizon(h, slope):
     shadow = h.copy()
     for i in range(11):
         k = 1 << i
-        a = shadow[:-k, :-k]
-        np.maximum(a, shadow[k:, k:] - k * PITCH * slope, out=a)
+        a = shadow[k:, :-k]
+        np.maximum(a, shadow[:-k, k:] - k * PITCH * slope, out=a)
     # Square root encoding preserves centimetres near the contact and
     # leaves enough overhead for the crowns of trees and sandstone arches.
     return np.sqrt(np.maximum(0, shadow - h)) * 32

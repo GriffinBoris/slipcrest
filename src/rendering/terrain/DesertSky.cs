@@ -14,7 +14,10 @@ public partial class DesertSky : Node3D
     private Vector3 _lastSun, _lastMoon;
     public const int CYCLE = 5;
     public const double CYCLE_LENGTH = 720.0;
-    public static readonly Vector3 MOON = new Vector3(1.0f, .608f, 1.0f);
+    // The fixed sun and moon stand over the sea to the north-east and rake
+    // across the dunes. The baked horizons follow the same bearing.
+    private static Vector3 Ray(double slope) => new(1, (float)slope, -1);
+    public static readonly Vector3 MOON = Ray(.608);
     public double cycle_time = 0.0;
     public bool lamp_needed = false;
     private float _horizonBlend;
@@ -155,7 +158,7 @@ public partial class DesertSky : Node3D
         key.DirectionalShadowSplit3 = .394f;
         key.DirectionalShadowBlendSplits = true;
         key.ShadowBlur = 1.36f;
-        key.LookAt(-new Vector3(1.0f, .608f, 1.0f), Vector3.Up);
+        key.LookAt(-MOON, Vector3.Up);
     }
 
     public void quality(bool high) => quality(high, true, false, false);
@@ -207,8 +210,8 @@ public partial class DesertSky : Node3D
         // After the disc sinks, the cold night key grows into the moon's
         // direction. Both sun and moon shadows have a matching distant map.
         double moon = Mathf.SmoothStep(104.0, 156.0, dusk_time);
-        sun_dir = new Vector3(1.0f, (float)slope, 1.0f).Normalized();
-        key.LookAt(-new Vector3(1.0f, (float)Mathf.Lerp(Math.Max(.015, slope), .608, moon), 1.0f), Vector3.Up);
+        sun_dir = Ray(slope).Normalized();
+        key.LookAt(-Ray(Mathf.Lerp(Math.Max(.015, slope), .608, moon)), Vector3.Up);
         key.LightColor = Sun[0].Lerp(Sun[1], (float)gold).Lerp(Sun[2], (float)night);
         key.LightEnergy = (float)(Mathf.Lerp(Energy[0], Energy[1], gold) * (1.0 - .975 * sink) * (1.0 - moon));
         key.LightEnergy += (float)(Energy[2] * moon);
@@ -258,7 +261,7 @@ public partial class DesertSky : Node3D
                 _lastSun = _lastMoon = Vector3.Zero;
             }
             sky_mat.SetShaderParameter("climate", index);
-            sun_dir = new Vector3(1.0f, (float)(index == 1 ? .162 : .608), 1.0f).Normalized();
+            sun_dir = Ray(index == 1 ? .162 : .608).Normalized();
             moon_dir = MOON.Normalized();
             lamp_needed = index > 0;
             receivers.Clear();
@@ -346,7 +349,7 @@ public partial class DesertSky : Node3D
 
     public void _fixed(int index)
     {
-        key.LookAt(-new Vector3(1.0f, (float)(index == 1 ? .162 : .608), 1.0f), Vector3.Up);
+        key.LookAt(-Ray(index == 1 ? .162 : .608), Vector3.Up);
         bool day = index == 0;
         bool late = index == 1;
         key.LightColor = day ? new Color("ffdfbb") : late ? new Color("ffba81") : Sun[index];

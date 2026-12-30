@@ -487,7 +487,7 @@ def horizon(h, slope):
     shadow = h.copy()
     for i in range(10):
         k = 1 << i
-        np.maximum(shadow[:-k], np.roll(shadow[k:], -k, axis=1) - k * PITCH * slope, out=shadow[:-k])
+        np.maximum(shadow[k:], np.roll(shadow[:-k], -k, axis=1) - k * PITCH * slope, out=shadow[k:])
     return np.sqrt(np.maximum(0, shadow - h)) * 32
 
 
