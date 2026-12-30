@@ -77,9 +77,8 @@ public partial class RideGame
 
     private int CourseSite => activity switch
     {
-        RideEvents.HERON => Places.Heron,
-        RideEvents.DRAG => Places.Mirage,
-        RideEvents.SPRINT => Places.Launch,
+        RideEvents.DRAG => Places.Field,
+        RideEvents.SPRINT => Places.Blow,
         _ => site
     };
 
@@ -159,8 +158,8 @@ public partial class RideGame
             cam.Position = ground + Vector3.Up * 14.0f - menuRay * 9.0f;
             look.Y = (float)(Mathf.Lerp(ground.Y, sand.@base(look.X, look.Z), .53) - 4.0);
             cam.LookAt(look, Vector3.Up);
-            if (xz.Y < -1440) fields[0].As<GroundMesh>().TimeSurf(menu_time);
-            _ocean.Display(menu_time, xz.Y < -750);
+            fields[0].As<GroundMesh>().TimeSurf(menu_time);
+            _ocean.Display(menu_time, true);
             return;
         }
         _ocean.Display(menu_time, false);

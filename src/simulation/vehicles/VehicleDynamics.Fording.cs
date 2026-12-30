@@ -29,6 +29,8 @@ public partial class VehicleDynamics
     public double Buoyed { get; private set; }
     // The speed at which the water surface comes up under the machine.
     private double _swell;
+    // How the water moves over the ground.
+    private Vector3 _current;
 
     /// <summary>How deep the frame hangs in water at this level.</summary>
     internal double Draft(double level) => level - Position.Y + Com - Hulls[_kind].Clearance;
@@ -53,7 +55,7 @@ public partial class VehicleDynamics
             double depth = Clamp((i > 0 ? fore : aft) - position.Y - foot.Y, 0, height);
             if (depth <= 0) continue;
             var point = foot + basis.Y * (float)(.5 * depth);
-            var v = velocity + spin.Cross(point);
+            var v = velocity + spin.Cross(point) - _current;
             double x = v.Dot(basis.X), z = v.Dot(basis.Z);
             double speed = Sqrt(x * x + z * z);
             // Dynamic pressure on the foreshortened frontal area. Integrate

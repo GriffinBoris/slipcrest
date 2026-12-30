@@ -37,7 +37,7 @@ public partial class SandSimulation
             {
                 var p = m.Position;
                 var v = m.Velocity;
-                var q = load.Predict(m, t, AirAt(m.Position), Flooded, out var dv, out bool immersed, SkyOffset);
+                var q = load.Predict(m, t, AirAt(m.Position), this, out var dv, out bool immersed);
                 if (immersed) load.Moisture = 1;
                 m.Age += t;
                 m.Update = clock;
@@ -52,7 +52,7 @@ public partial class SandSimulation
                     var at = new Vector2(hit.X, hit.Z) / (float)Pitch;
                     double landed = load.Amount;
                     var spread = load.Spread;
-                    if (immersed && hit.Y <= Surf.Waterline(hit.X, hit.Z, clock + SkyOffset, Flooded))
+                    if (immersed && hit.Y <= WaterLevel(hit.X, hit.Z, clock))
                     {
                         SettleSediment(at, landed, spread, m.Age);
                         tossed -= landed;

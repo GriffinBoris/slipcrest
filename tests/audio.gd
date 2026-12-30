@@ -28,7 +28,7 @@ func test():
 	expect(AudioServer.get_bus_effect(0, 0) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 116, "complete sound library")
+	expect(Sound.LibraryCount() == 114, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
 	for band in 8:
@@ -140,22 +140,26 @@ func surroundings(ground):
 	motor.setup(0, -1)
 	for player in motor.players:
 		retiring.append(weakref(player.get_stream_playback()))
-	m.spawn(spec.PlaceAt(15))
+	m.spawn(spec.PlaceAt(spec.PlaceIds[0]))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("surf") > .01, "shoreline surf")
-	m.spawn(spec.PlaceAt(19))
+	m.spawn(spec.PlaceAt(spec.PlaceIds[11]))
 	motor.mix_engine(m, .1, true)
-	expect(motor.Level("workshop") > .01 and motor.Level("surf") == 0, "workshop inland")
-	m.spawn(spec.PlaceAt(21))
+	expect(motor.Level("generator") > .01 and motor.Level("surf") == 0, "camp inland")
+	m.spawn(Vector2(-400., -700.))
 	motor.mix_engine(m, .1, true)
-	expect(motor.Level("crusher") > .01, "ore yard")
-	m.spawn(spec.PlaceAt(18))
+	expect(motor.Level("leaves") > .01, "leaves in the woods")
+	m.spawn(Vector2(-492., -572.))
+	motor.mix_engine(m, .1, true)
+	expect(motor.Level("creek") > .01, "running stream")
+	m.spawn(spec.PlaceAt(spec.PlaceIds[9]))
 	m.v.z = 14.
 	for tick in 15:
 		m.step(1./120., .65, 0., 0., 0., 0., false)
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("salt") > .01, "salt crust contact")
-	m.spawn(spec.WashCenter + Vector2(0., -32.))
+	# The shallows of Glass Lake.
+	m.spawn(Vector2(1272., -548.))
 	m.v.z = 12.
 	for tick in 10:
 		m.step(1./120., .65, 0., 0., 0., 0., false)
@@ -164,7 +168,7 @@ func surroundings(ground):
 	m.v.z = 28.
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("plane") > .01, "high-speed water spray")
-	m.spawn(spec.PlaceAt(14))
+	m.spawn(spec.PlaceAt(spec.PlaceIds[2]))
 	m.v.z = 12.
 	for tick in 10:
 		m.step(1./120., .65, 0., 0., 0., 0., false)

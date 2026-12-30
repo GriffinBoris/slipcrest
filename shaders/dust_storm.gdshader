@@ -8,7 +8,7 @@ uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
 uniform vec3 sunlight;
 uniform vec3 skylight;
 uniform vec4 haze;
-const vec2 STORM_ACROSS=vec2(.934,.357);
+const vec2 STORM_ACROSS=vec2(-.3153,.949);
 const float THICK=.034;
 // Metres in front of the line that the lowest puffs reach, the end of the
 // tail, and a height above every crown.

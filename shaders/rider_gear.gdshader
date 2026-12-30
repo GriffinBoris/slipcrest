@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/island.gdshaderinc"
 #include "res://shaders/team_ink.gdshaderinc"
 #include "res://shaders/silhouette.gdshaderinc"
 #include "res://shaders/grime.gdshaderinc"
@@ -14,13 +15,8 @@ uniform bool knitted;
 uniform bool panel_patch;
 uniform sampler2D patch_mask : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D vista: filter_linear_mipmap, repeat_enable;
-uniform sampler2D range_profile: filter_linear_mipmap, repeat_enable;
-// Reflection from the same horizon profile and calibrated sky as the
-// environment. The mirrored film bends the horizon over the nose bridge.
-uniform sampler2D erg : repeat_enable, filter_linear;
-float dune(vec2 p){
-	return textureLod(erg,(p+2.)/16384.,0.).r*511.9921875-128.;
-}
+// Reflection from the same calibrated sky as the environment. The mirrored
+// film bends the horizon over the nose bridge.
 // Trace the local dune field only on the small number of goggle fragments.
 // Carry a signed clearance bracket to avoid marching through the crest.
 vec3 lens_light(vec3 ray, vec3 eye){
@@ -30,26 +26,24 @@ vec3 lens_light(vec3 ray, vec3 eye){
 	float alt=max(.0,a);
 	float v=alt<elev?.1595*alt/elev:.1595+(alt-elev)*(1.4113/(1.5708-elev));
 	vec3 sky=min(textureLod(vista,vec2(.6001+(phi-.785398)/TAU,.5-v/PI),2.).rgb,vec3(5.));
-	vec3 rocks=vec3(.105,.088,.072);
-	float hill=textureLod(range_profile,vec2(.134+phi/TAU,clamp(1.-(a*1.185+.031)/.287,.001,.999)),1.).a;
 	float day=smoothstep(.015,.21,key_ray.y);
-	vec3 env=mix(mix(sky,sky*vec3(.50,.63,.97),day)*1.45,rocks,hill*(1.-smoothstep(.14,.24,a)));
+	vec3 env=mix(sky,sky*vec3(.50,.63,.97),day)*1.45;
 	if(ray.y>.54)return env;
 	float last=.04;
 	float travel=.66;
 	for(int i=0;i<31;i++){
 		vec3 at=eye+ray*travel;
-		if(at.y<dune(at.xz)){
+		if(at.y<base(at.xz)){
 			for(int j=0;j<5;j++){
 				float mid=(travel+last)*.5;
 				at=eye+ray*mid;
-				if(at.y<dune(at.xz))travel=mid;
+				if(at.y<base(at.xz))travel=mid;
 				else last=mid;
 			}
 			vec2 p=(eye+ray*travel).xz;
 			vec2 r=vec2(2.,0.);
-			vec3 n=normalize(vec3(dune(p-r.xy)-dune(p+r.xy),4.,dune(p-r.yx)-dune(p+r.yx)));
-			vec3 bed=vec3(.42,.29,.176)*(.31+1.22*max(.0,dot(n,key_ray)));
+			vec3 n=normalize(vec3(base(p-r.xy)-base(p+r.xy),4.,base(p-r.yx)-base(p+r.yx)));
+			vec3 bed=linear_light(textureLod(island_tint,coarse_uv(p),0.).rgb)*.8*(.31+1.22*max(.0,dot(n,key_ray)));
 			return mix(bed,env,smoothstep(120.,550.,travel));
 		}
 		last=travel;

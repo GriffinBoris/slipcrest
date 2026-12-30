@@ -25,7 +25,7 @@ func _initialize():
 
 
 func run():
-	ride(20)
+	ride("East dunes", Vector2(1459., -712.))
 	for mode in [0, 1]:
 		steep_ramp(mode)
 		flip(mode)
@@ -43,12 +43,12 @@ func camera(mode: int, aspect := 16. / 9.) -> Chase:
 	return c
 
 
-# A single MX run per site drives both boom lengths and all three layouts.
+# A single MX run over real dunes drives both boom lengths and all three layouts.
 # Measure through the launch, flight and landing in a 30 fps render loop.
-func ride(site: int):
+func ride(place: String, start: Vector2):
 	var s := Sand.new()
 	var m = MachineApi.Create(s)
-	m.spawn(spec.PlaceAt(site))
+	m.spawn(start)
 	var views := []
 	for aspect in [16. / 9., 8. / 9., 32. / 9.]:
 		for mode in [0, 1]:
@@ -84,7 +84,6 @@ func ride(site: int):
 				var p := cam.to_local(hub - Vector3.UP * w.radius)
 				var y := .5 + .5 * p.y / p.z / tan(deg_to_rad(cam.fov * .5))
 				bottom = maxf(bottom, y if p.z < -cam.near else INF)
-	var place: String = spec.PlaceName(site)
 	expect(m.launch_count > 0 and not m.crash_count and samples > 20, place + " climb and land")
 	for i in views.size():
 		aim[i] /= maxi(1, samples)

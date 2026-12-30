@@ -18,15 +18,15 @@ public partial class RideAtlas
     public int crew_count => _book.Joint;
     public int trail_id(int slot) => _runs[slot].Id;
     public int trail_best(int id, bool reverse, int model) => _book.Best(id, reverse, model);
-    public bool has_sundial => _book.Personal == TrailBook.All;
+    public bool every_track => _book.Personal == TrailBook.All;
 
     internal static int Available(RideGame g)
     {
         if (!g.session.playing) return TrailBook.All;
         int bits = 0;
-        for (int i = 0; i < SundialTrail.All.Length; i++)
+        for (int i = 0; i < Trail.All.Length; i++)
         {
-            var bounds = SundialTrail.All[i].Bounds.Grow(TrailRun.Radius);
+            var bounds = Trail.All[i].Bounds.Grow(TrailRun.Radius);
             if (g.inside_area(bounds.Position) && g.inside_area(bounds.End)) bits |= 1 << i;
         }
         return bits;
@@ -58,7 +58,7 @@ public partial class RideAtlas
             m.spawn(Places.Lane(at, angle, 4 * i), angle);
             return;
         }
-        var trail = SundialTrail.All[_dropRoad];
+        var trail = Trail.All[_dropRoad];
         var front = _dropReverse ? -trail.Forward(trail.Length) : trail.Forward(0);
         var side = active == 2 ? (i == 0 ? 2.1f : -2.1f) : 0;
         m.spawn(Drop!.Value + front.Orthogonal() * side, Math.Atan2(front.X, front.Y));
@@ -93,9 +93,9 @@ public partial class RideAtlas
             if (previous == -1 && run.Id >= 0 && (Available(g) & (1 << run.Id)) == 0) run.Reset();
             if (done is { } finish)
             {
-                bool unlocked = has_sundial;
+                bool unlocked = every_track;
                 bool record = _book.Record(finish, m.kind);
-                string mark = !unlocked && has_sundial ? "SUNDIAL UNLOCKED" :
+                string mark = !unlocked && every_track ? "SUNDIAL UNLOCKED" :
                     record ? "PERSONAL BEST" : "FINISH";
                 _results[i] = $"{finish.Id + 1:00}   /   {Duration(finish.Seconds)}    {mark}";
                 _resultTime[i] = 3.6;
@@ -103,7 +103,7 @@ public partial class RideAtlas
             }
             else if (previous >= 0 && run.Id < 0)
             {
-                _results[i] = $"OFF TRAIL    /    {SundialTrail.All[previous].Name.ToUpperInvariant()}";
+                _results[i] = $"OFF TRACK    /    {Trail.All[previous].Name.ToUpperInvariant()}";
                 _resultTime[i] = 2.2;
             }
         }

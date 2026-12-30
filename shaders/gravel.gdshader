@@ -9,7 +9,7 @@ varying float crumb;
 // broken banks. A fresh deposit buries gravel and tire pressure crushes clods.
 // The largest stone of every three by three cells is drawn from a wider set, so
 // it is in view long before the small ones around it.
-#include "res://shaders/ground.gdshaderinc"
+#include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
 const vec2 STONES=vec2(688.,593.);
 vec2 largest(vec2 block){
@@ -43,57 +43,41 @@ void vertex(){
 	float radius=0.;
 	float colour=grain(seed-33.);
 	float level=0.;
-	float d=lane_distance(p);
-	float gap;
-	float debris=talus(p,dist,gap);
-	float strip=1.-smoothstep(2.35,4.16,d);
-	float shoulder=smoothstep(2.32,3.53,d)*(1.-smoothstep(4.5,6.51,d));
+	Land land=land_at(p);
+	float rocky=dot(land.hard,vec4(.9,.34,.12,1.));
+	vec3 earth=linear_light(textureLod(island_tint,coarse_uv(p),0.).rgb);
 	if(clod){
 		float scoured=(1.-smoothstep(.0006,.003,abs(cut)))*
 			smoothstep(.46,.83,noise(p*1.427)*.68+.47*amount);
 		if(cut>.004 || scoured>.05){
 			float contact=pressure_at(p);
-			float rim=smoothstep(.004,.041,cut)*(1.-contact);
+			// Dry dune sand runs back smooth. Only firmer soil leaves crumbs.
+			float rim=smoothstep(.004,.041,cut)*(1.-contact)*mix(.45,1.,crumble(land));
 			radius=(.006+.016*amount*amount)*rim;
-			radius+=scoured*amount*(.0098+.011*shoulder+.013*debris)*(1.-.72*strip)*(1.-contact);
+			radius+=scoured*amount*(.004+.020*rocky)*(1.-.6*land.wear)*(1.-contact);
 			level=-.17;
 			h=base(p);
 		}
-		stone=mix(vec3(.31,.195,.115),vec3(.56,.385,.22),colour);
-		if(colour>.933)stone=vec3(.65,.558,.42);
+		stone=earth*mix(.62,1.25,colour);
 	}else{
+		// Stones lie in loose drifts, and only here and there on open sand.
 		float cluster=noise(p*.067)*.43+.38*noise(p*.287)+.19*noise(p*1.3);
-		float present=smoothstep(.48,.70,cluster+.10*amount);
+		float present=max(.8*rocky*smoothstep(.22,.62,cluster+.2*amount),smoothstep(.60,.74,cluster+.10*amount)*land.soft.x*.6);
+		present*=(1.-.9*land.wear)*(1.-smoothstep(.009,.069,abs(cut)));
 		h=base(p);
-		present*=1.-smoothstep(14.,42.,h);
-		present=max(present,smoothstep(.27,.68,cluster)*(.86*shoulder+.29*yard(p)));
-		present*=1.-.91*strip;
-		present*=1.-playa(p);
-		present*=1.-smoothstep(.009,.069,abs(cut));
-		// A clear run down the starting line.
-		present*=.37+.63*smoothstep(2.,9.,max(abs(p.x),abs(p.y-135.)-255.));
-		present=max(present,debris*(1.-smoothstep(.004,.031,abs(cut))));
-		radius=(.023+(.095+.145*debris)*amount*amount)*present;
+		// The tide carries small stones away.
+		present*=1.-.8*land.soft.x*(1.-smoothstep(1.,3.,h));
+		radius=(.020+(.070+.150*rocky)*amount*amount)*present;
 		level=-.11-.17*grain(seed+17.);
-		stone=mix(vec3(.300,.196,.125),vec3(.570,.415,.268),colour);
-		if(colour>.90)stone=vec3(.590,.505,.385);
+		// Dark sand comes with dark stones.
+		vec3 rock=mix(vec3(.300,.215,.150),vec3(.520,.415,.300),colour)*clamp(2.4*dot(earth,vec3(.27,.61,.12)),.12,1.1);
+		stone=mix(rock,earth*mix(.75,1.7,colour),smoothstep(.1,.5,rocky));
 	}
-	// Stones below a sea cliff are chips of the same dark basalt.
-	if(p.y< -1960.)stone=mix(stone,vec3(.135,.118,.098)*(.55+.95*colour),.86*debris);
 	radius*=taken?0.:fall;
 	crumb=1.-smoothstep(.015,.06,radius);
 	if(radius>.0007){
-		vec2 grade=road_grade(p,d);
-		Bed bed=bed_at(p,d,h,debris);
-		h+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist);
-		if(gap<2.9)h+=footing_bank(p,dist);
-		if(bed.cover>.001){
-			float top=bed_height(p,bed,dist);
-			float clean=1.-pressure_at(p);
-			h+=top*clean*(1.-smoothstep(.001,.017,abs(cut)));
-			stone=mix(stone,stone*mix(vec3(.76,.92,1.19),vec3(1.06,.89,.79),bed.ore),bed.cover);
-		}
-		h+=lump_rise(p,grade.x,cut,dist);
+		vec2 cover=lump_cover(p,land,lean_at(p,2.))*(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));
+		h=surface_at(p,land,cut,dist)+lump_lift(p,cover,cut,crumble(land),dist,.03);
 		float a=TAU*grain(seed-7.);
 		vec2 turn=vec2(cos(a),sin(a));
 		vec3 v=VERTEX;

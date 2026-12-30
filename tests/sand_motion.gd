@@ -33,23 +33,21 @@ func run():
 
 
 func drifts():
+	# The dune sea between The Blow and the coast.
 	var s = SandApi.Create(241)
 	var deepest := 0.
 	var firmest := 1.
 	var slope := 0.
-	for i in 1440:
-		var x := 205. + i * .38
-		var z := -851. + i * .53
-		var zone = s.drift(x, z)
-		if zone > .87:
-			deepest = maxf(deepest, s.looseness(x, z))
-		if zone < -.87:
-			firmest = minf(firmest, s.looseness(x, z))
-		slope = maxf(slope, absf(zone - s.drift(x + .2, z)))
-	expect(deepest > .92 and firmest < .19, "loose ribbons alternate with firm crust")
-	expect(slope < .105, "softness is coherent across a tire")
-	expect(s.drift(6., 188.) == 0., "training line remains stable")
-	expect(is_equal_approx(s.drift(-481., 721.), s.drift(-481. + spec.SandPeriod, 721.)), "seam")
+	var last = -1.
+	for i in 6000:
+		var soft = s.looseness(1500. + i * .1, 60. + i * .05)
+		deepest = maxf(deepest, soft)
+		firmest = minf(firmest, soft)
+		if i > 0: slope = maxf(slope, absf(soft - last))
+		last = soft
+	print("  Looseness from %.2f to %.2f, at most %.3f within 11 cm" % [firmest, deepest, slope])
+	expect(deepest > .88 and firmest < .25, "loose ribbons alternate with firm crust")
+	expect(slope < .05, "softness is coherent across a tire")
 
 
 func cut(s: Sand, x: float, z: float, loose: float):

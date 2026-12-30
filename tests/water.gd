@@ -3,11 +3,11 @@ extends SceneTree
 # far it gets, how well it steers there, how it sinks and how it wades.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
-const Coast = preload("res://tests/CoastalFixture.cs")
+const Island = preload("res://tests/IslandFixture.cs")
 const Spray := preload("res://src/rendering/effects/WheelSpray.cs")
 const DT := 1./120.
 const LEVEL := 9.
-const START := Vector2(320.,-1340.)
+const START := Vector2.ZERO
 const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 var checks := 0
 var failures := 0
@@ -152,11 +152,11 @@ func rooster(kind: int):
 	expect(fast>6. and slow<.6*fast,NAMES[kind]+" trails a tall sheet at speed only")
 
 func sea(kind: int):
-	var out = Coast.new().PutToSea(kind,-300.,27.,1.,0.,14.,false)
+	var out = Island.new().PutToSea(kind,-300.,27.,1.,0.,14.,false)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
 	expect(out.distance>90. and out.falls==0,NAMES[kind]+" skims out to sea")
 	expect(not out.lost or out.speed<9.,NAMES[kind]+" returns to shore only after sinking")
-	var idle = Coast.new().PutToSea(kind,-300.,16.,0.,0.,12.,false)
+	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,12.,false)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
 
 func run():

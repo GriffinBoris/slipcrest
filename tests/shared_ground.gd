@@ -8,6 +8,8 @@ const Game = preload("res://src/main.tscn")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Terrain = preload("res://src/simulation/multiplayer/RideSand.cs")
 const Stream = preload("res://src/simulation/multiplayer/SandStream.cs")
+# Level, loose sand above Glass Lake.
+const SAND := Vector2(1376.,-740.)
 const DT := 1. / 120.
 const GAS := [1., 0., 0., 0., 0., false]
 const DIG := [1., 1., 0., 0., 0., false]
@@ -116,8 +118,8 @@ func run():
 	b.session.begin(b)
 	var host: Machine = a.riders[0]
 	var guest: Machine = a.session.remote
-	host.spawn(Vector2.ZERO)
-	guest.spawn(Vector2(0., -6.))
+	host.spawn(SAND)
+	guest.spawn(SAND + Vector2(0., -6.))
 	var frames := true
 	for i in 210:
 		if not step(a, b, DIG, spec.RideStateRest):
@@ -128,7 +130,7 @@ func run():
 	var depth: float = -b.sand.offset(at.x, at.z)
 	print("  Shared dig %.1f inches, %d terrain batches" % [depth / .0254, b.sand.applied])
 	expect(depth > .37, "guest sees deep hole at the host rear wheel")
-	host.spawn(Vector2(7., 0.))
+	host.spawn(SAND + Vector2(7., 0.))
 	# The rail straddles the centre line. Put the left tire on the hole.
 	guest.spawn(Vector2(at.x - guest.wheels[0].anchor.x, at.z - 3.65))
 	var lowest := 0.
@@ -143,8 +145,8 @@ func run():
 	expect(guest.p.distance_to(b.riders[0].p) < .001, "guest follows physical chassis")
 	expect(matches(a.sand, b.sand), "guest's tire cuts reach both screens")
 	expect(frames, "moving guest frames decode")
-	host.spawn(Vector2(15., 6.))
-	guest.spawn(Vector2(15., 0.))
+	host.spawn(SAND + Vector2(15., 6.))
+	guest.spawn(SAND + Vector2(15., 0.))
 	sync_pair(a, b)
 	b.press(-2, "tow")
 	request(a, b, spec.RideStateRest)
@@ -160,8 +162,8 @@ func run():
 	a.press(-2, "tow")
 	sync_pair(a, b)
 	expect(not a.tow.attached and not b.tow.attached, "host detaches both")
-	host.spawn(Vector2(22., 0.))
-	guest.spawn(Vector2(22.75, 0.))
+	host.spawn(SAND + Vector2(22., 0.))
+	guest.spawn(SAND + Vector2(22.75, 0.))
 	host.v.x = 4.
 	guest.v.x = -1.
 	expect(step(a, b, spec.RideStateRest, spec.RideStateRest), "impact frame decodes")
@@ -172,40 +174,23 @@ func run():
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
 	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
-	# Start a dry pass right through the low point. The release relay never
-	# enables water here, even when riding in from town.
-	host.spawn(spec.WashCenter + Vector2(-3,-38))
-	guest.spawn(spec.WashCenter + Vector2(3,-38))
-	var below := false
-	var saturated := false
-	for i in 16:
-		if not step(a,b,GAS,GAS):
-			frames = false
-		for wheel in guest.wheels:
-			if wheel.contact and wheel.hit.y<43.9:
-				below = true
-				saturated = saturated or wheel.moisture>.96
-	expect(frames and below and not saturated, "network basin stays dry below the local waterline")
-	expect(matches(a.sand,b.sand), "both dry peers cut identical ruts")
-
-	# Use the same in-memory packet handlers with development water enabled.
-	# Both riders cross the channels without additional network messages.
-	spec.FloodBasin(a.sand)
-	spec.FloodBasin(b.sand)
-	host.spawn(spec.WashCenter + Vector2(-3,-49))
-	guest.spawn(spec.WashCenter + Vector2(3,-49))
-	var wet := false
-	var cut := 0.
-	for i in 180:
-		if not step(a, b, GAS, GAS):
-			frames = false
-		for wheel in guest.wheels:
-			if wheel.contact and wheel.moisture>.96 and wheel.hit.y<43.9:
-				wet = true
-				cut = maxf(cut,-b.sand.offset(wheel.hit.x,wheel.hit.z))
-	expect(frames and wet and cut>.01, "guest feels and cuts wet ground")
-	expect(matches(a.sand,b.sand), "identical replayed wash floor, pressure and ruts")
-	expect(guest.p.distance_to(b.riders[0].p)<.001,"guest tracks the wet chassis")
+	# Side by side down a stream in the woods, then along the wet beach.
+	for line in [[Vector2(-498.,-578.), .72], [Vector2(2404.,102.5), PI]]:
+		var across := Vector2(cos(line[1]), -sin(line[1])) * 1.6
+		host.spawn(line[0] - across, line[1])
+		guest.spawn(line[0] + across, line[1])
+		var wet := false
+		var cut := 0.
+		for i in 180:
+			if not step(a, b, GAS, GAS):
+				frames = false
+			for wheel in guest.wheels:
+				if wheel.contact and wheel.moisture > .5:
+					wet = true
+					cut = maxf(cut, -b.sand.offset(wheel.hit.x, wheel.hit.z))
+		expect(frames and wet and cut > .01, "guest feels and cuts wet ground")
+		expect(matches(a.sand, b.sand), "identical wet floor, pressure and ruts")
+		expect(guest.p.distance_to(b.riders[0].p) < .001, "guest tracks the wet chassis")
 	a.pause_ride()
 	var travel = guest.total
 	for i in 26:

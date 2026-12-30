@@ -5,6 +5,8 @@ namespace Slipcrest.Runtime;
 
 public partial class RideAtlas
 {
+    // Metres across the frame that show the island from shore to shore.
+    private const double Whole = 7600;
     private readonly ReliefMap _relief = new();
     private int _available, _target = -1;
     private bool _targetReturn;
@@ -12,7 +14,7 @@ public partial class RideAtlas
     public bool trails { get; private set; }
     public int road { get; private set; }
     public bool returning { get; private set; }
-    private SundialTrail Selection => SundialTrail.All[road];
+    private Trail Selection => Trail.All[road];
     private Vector2 Entry => returning ? Selection.End : Selection.Start;
 
     private void OpenChart(RideGame g)
@@ -60,10 +62,10 @@ public partial class RideAtlas
         else if (trails)
         {
             var bounds = Selection.Bounds;
-            center = zoom switch { 0 => new Vector2(-100, 300), 1 => bounds.GetCenter(), _ => Entry };
+            center = zoom switch { 0 => Vector2.Zero, 1 => bounds.GetCenter(), _ => Entry };
             span = zoom switch
             {
-                0 => 4300,
+                0 => Whole,
                 1 => Math.Max(565, Math.Max(bounds.Size.X * 1.38, bounds.Size.Y * 1.85)),
                 _ => 385
             };
@@ -71,10 +73,10 @@ public partial class RideAtlas
         else
         {
             var target = _rows[index].At;
-            center = zoom == 0 ? new Vector2(0, -260) : target;
+            center = zoom == 0 ? Vector2.Zero : target;
             span = zoom switch
             {
-                0 => Math.Max(7800, Math.Max(Math.Abs(target.X) * 2.2, Math.Abs(target.Y + 260) * 2.8)),
+                0 => Math.Max(Whole, Math.Max(Math.Abs(target.X) * 2.2, Math.Abs(target.Y) * 2.8)),
                 1 => 2450,
                 _ => 650
             };

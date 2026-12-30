@@ -71,8 +71,8 @@ void vertex(){
 		// Low plants bend with the wind and spring back from the root.
 		if(id>=8){
 			float tip=max(0.,size.y*stretch.y+off.y);
-			float gust=sin(dot(root.xz,vec2(-.357,.934))*.46-TIME*1.3);
-			off.xz+=vec2(-.357,.934)*(tip*tip/(.6+tip)*(.10+.05*gust)*(.6+length(air_mass.zw)*.4));
+			float gust=sin(dot(root.xz,STORM_PATH)*.46-TIME*1.3);
+			off.xz+=STORM_PATH*(tip*tip/(.6+tip)*(.10+.05*gust)*(.6+length(air_mass.zw)*.4));
 		}
 		VERTEX=middle+off;
 		NORMAL=front;

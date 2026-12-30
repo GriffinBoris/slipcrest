@@ -4,7 +4,8 @@ varying vec4 seed;
 varying vec2 diameter;
 #ifdef VIEW_DUST
 varying vec3 weather;
-varying vec2 soil;
+varying vec3 soil;
+varying vec3 earth;
 #endif
 void vertex(){
 	seed=INSTANCE_CUSTOM;
@@ -27,7 +28,8 @@ void vertex(){
 	// Atmospheric illumination is coherent over an entire lobe. Sample
 	// at its centre instead of tracing cloud cover for every fragment.
 	weather=open_shade(MODEL_MATRIX[3].xyz);
-	soil=soil_at(MODEL_MATRIX[3].xyz);
+	soil=soil_at(MODEL_MATRIX[3].xz);
+	earth=dust_at(MODEL_MATRIX[3].xz);
 	// Fully faded volumes near the eye must not fill the screen.
 	culled=culled || mv[3].z>-.85;
 #endif

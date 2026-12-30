@@ -119,7 +119,6 @@ public partial class FriendRide : RefCounted
         g.layout = 0;
         RideSand terrain = new_ground();
         terrain.authority = link.hosting;
-        terrain.field.Flooded = g.site == Places.Heron && link.WashSupported;
         g.switch_world(terrain);
         g.controls.slots = new GArray { g.menu_pad, RideControls.NONE };
         origin = g.start_at(g.site);

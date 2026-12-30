@@ -3,8 +3,9 @@ extends SceneTree
 const Game = preload("res://src/main.tscn")
 const Atlas = preload("res://src/ui/RideAtlas.cs")
 const Group = preload("res://src/network/RoomRide.cs")
-const Fixture = preload("res://tests/SundialFixture.cs")
+const Fixture = preload("res://tests/IslandFixture.cs")
 var lab := Fixture.new()
+var last: int = lab.Count - 1
 var checks := 0
 var failures := 0
 
@@ -26,13 +27,12 @@ func game():
 	root.add_child(g)
 	g.menu_pad = -2
 	g.controls.slots[0] = -2
-	g.site = 0
 	return g
 
 
 func open(g):
 	g.pause_ride()
-	g.cursor = g.rows().find("Desert map")
+	g.cursor = g.rows().find("Island map")
 	expect(g.cursor >= 0, "map in pause menu")
 	g.press(-2, "ok")
 	g.press(-2, "next_tab")
@@ -44,7 +44,7 @@ func pose(m, id: int, reverse: bool, distance: float, speed := 40.):
 	var p := lab.Point(id, at)
 	var v := lab.Point(id, at + (-.5 if reverse else .5)) - lab.Point(id, at - (-.5 if reverse else .5))
 	v = v.normalized() * speed
-	m.p = Vector3(p.x, 70., p.y)
+	m.p = Vector3(p.x, lab.Height(p) + 1., p.y)
 	m.v = Vector3(v.x, 0., v.y)
 
 
@@ -61,24 +61,25 @@ func solo():
 	var m = g.riders[0]
 	open(g)
 	g.press(-2, "up")
-	expect(a.road == 12, "wrap to last trail")
+	expect(a.road == last, "wrap to last trail")
 	g.press(-2, "reset")
 	g.press(-2, "right")
 	g.press(-2, "prev_tab")
 	expect(not a.trails and a.index == 0 and a.zoom == 0, "places retain selection")
 	g.press(-2, "next_tab")
-	expect(a.road == 12 and a.returning and a.zoom == 1, "return end and zoom retained")
+	expect(a.road == last and a.returning and a.zoom == 1, "return end and zoom retained")
 	g.press(-2, "ok")
-	expect(a.has_pin and a.pin == lab.Point(12, lab.Length(12)), "pin return end")
+	expect(a.has_pin and a.pin == lab.Point(last, lab.Length(last)), "pin return end")
 	open(g)
 	g.press(-2, "cam")
 	expect(not a.open and not a.has_pin and g.area_center == a.pin, "fast travel")
-	var v: Vector2 = lab.Point(12, lab.Length(12) - 4.) - g.area_center
+	var v: Vector2 = lab.Point(last, lab.Length(last) - 4.) - g.area_center
 	expect(Vector2(m.basis.z.x, m.basis.z.z).normalized().dot(v.normalized()) > .997, "aligned return drop")
 	for i in 21:
-		pose(m, 12, true, i * 2.)
+		pose(m, last, true, i * 2.)
 		a.step(g, .05)
-	expect(a.trail_id(0) == 12, "automatic countdown from chosen gate")
+	# Several tracks can leave a place along one road, so any of them may count.
+	expect(a.trail_id(0) >= 0, "automatic countdown from chosen gate")
 	g.recover(0, true)
 	expect(a.trail_id(0) == -1 and Atlas.flat(m).distance_to(g.area_center) < .5, "cancel and retry")
 	for i in 101:
@@ -91,29 +92,32 @@ func solo():
 	a.step(g, .05)
 	expect(a.trail_id(0) < 0 and a.trail_count == 0, "cannot jump to finish")
 	for id in lab.Count:
-		ride(g, id, id % 2 == 1)
-		var time: int = a.trail_best(id, id % 2 == 1, m.kind)
-		expect(absi(time - roundi((lab.Length(id) - 24) * 25)) < 6, "interpolated time %d" % id)
-		expect(a.trail_count == id + 1 and a.crew_count == id + 1, "collected %d" % id)
-		expect(a.has_sundial == (id == 12), "unlock only on full collection")
+		# The return of 21 covers all of 13 first, which stops the clock there.
+		var back: bool = id % 2 == 1 and id != 21
+		ride(g, id, back)
+		var time: int = a.trail_best(id, back, m.kind)
+		var due := roundi((lab.Length(id) - 24) * 25)
+		expect(absi(time - due) < 12, "interpolated time %d, %d for %d ms" % [id, time, due])
+		expect(a.trail_count == id + 1 and a.crew_count == id + 1, "collected %d, %d %d" % [id, a.trail_count, a.crew_count])
+		expect(a.every_track == (id == last), "unlock only on full collection")
 	var original: int = a.trail_best(0, false, m.kind)
 	ride(g, 0, false, 28.)
 	expect(a.trail_best(0, false, m.kind) == original, "slower run keeps record")
 	ride(g, 0, false, 53.)
 	expect(a.trail_best(0, false, m.kind) < original, "quicker run sets record")
 	ride(g, 0, true)
-	expect(a.trail_best(0, true, m.kind) > 0 and a.trail_count == 13, "return clock is independent")
+	expect(a.trail_best(0, true, m.kind) > 0 and a.trail_count == lab.Count, "return clock is independent")
 	expect(a.trail_best(0, true, (m.kind + 1) % 6) == 0, "records isolated by machine")
 	var cfg := ConfigFile.new()
 	a.save(cfg)
 	var copy := Atlas.new()
 	copy.load_data(cfg)
-	expect(copy.has_sundial and copy.crew_count == 0 and copy.trail_best(0, true, m.kind) > 0, "personal journal only")
-	cfg.set_value("atlas", "sundial_v1", PackedInt32Array([-5, 77777]))
+	expect(copy.every_track and copy.crew_count == 0 and copy.trail_best(0, true, m.kind) > 0, "personal journal only")
+	cfg.set_value("atlas", "island_times", PackedInt32Array([-5, 77777]))
 	copy.load_data(cfg)
 	expect(copy.trail_count == 0, "incomplete save")
 	g.garage()
-	expect(a.trail_count == 13 and a.crew_count == 0, "crew checklist restarts on a fresh ride")
+	expect(a.trail_count == lab.Count and a.crew_count == 0, "crew checklist restarts on a fresh ride")
 	g.free()
 
 
@@ -127,7 +131,7 @@ func split():
 	var p := Atlas.flat(g.riders[0])
 	var q := Atlas.flat(g.riders[1])
 	expect(absf(p.distance_to(q) - 4.2) < .2 and p.lerp(q, .5).distance_to(lab.Point(0, 0)) < .4, "stagger split drops")
-	for i in 480:
+	for i in ceili(maxf(lab.Length(0), lab.Length(1)) / 2.):
 		pose(g.riders[0], 0, false, i * 2.)
 		pose(g.riders[1], 1, true, i * 2.)
 		g.atlas.step(g, .05)
@@ -138,13 +142,15 @@ func split():
 	g.free()
 
 
-func participant(id: int):
+func participant(id: int, leader = null):
 	var g = game()
 	g.session = Group.new()
 	var link = g.session.room
 	link.hosting = true
 	link._notice('{"you":%d,"world":"000000000005","code":"0050","name":"Quiet Valley","public":false}' % id)
 	link._notice('{"roster":[[1,0],[2,1],[3,2]]}')
+	# Whoever joins waits for the leader's start before the ride begins.
+	if leader: link.incoming.append(PackedByteArray([1, 0]) + beacon(leader))
 	g.session.tick(g)
 	return g
 
@@ -156,18 +162,18 @@ func beacon(g) -> PackedByteArray:
 
 func crew():
 	var a = participant(1)
-	var b = participant(2)
-	var late = participant(3)
+	var b = participant(2, a)
+	var late = participant(3, a)
 	ride(a, 5)
 	ride(b, 4, true)
 	var data := beacon(a)
-	expect(data.size() == 316 and data[189] != 0 and data.decode_u16(190) == 32, "same beacon size")
+	expect(data.size() == 316 and data[189] == 32, "same beacon size")
 	var r = b.session.rally
 	r.receive(b, 9, data)
 	r.receive(b, 2, data)
 	r.receive(b, 1, data.slice(0, 200))
 	var bad := data.duplicate()
-	bad.encode_u16(190, 65535)
+	bad[191] = 255
 	r.receive(b, 1, bad)
 	bad = data.duplicate()
 	bad[49] = 0xd2

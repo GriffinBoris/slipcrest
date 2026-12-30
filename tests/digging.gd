@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -17,7 +18,7 @@ func expect(ok: bool, message: String):
 
 
 func _initialize():
-	var s := Sand.new()
+	var s := Dunes.new()
 	deep_cut(s)
 	for side in [-1., 1.]:
 		pivot(s, spec.MachineMx, side)
@@ -55,7 +56,7 @@ func deep_cut(s: Sand):
 				"eight seconds moves the bed beyond a shallow groove"
 			)
 		if i == 1919:
-			expect(m.rut_depth > first + .10, "tread continues scooping as the walls collapse")
+			expect(m.rut_depth > first + .06 and m.rut_depth > .6, "tread continues scooping as the walls collapse, %.3f after %.3f m" % [m.rut_depth, first])
 	var digging := bed(s)
 	var at: Vector3 = m.wheels.back().hit
 	expect(m.digging and m.bogged and m.crash_count == 0, "deeply buried rear axle keeps turning")

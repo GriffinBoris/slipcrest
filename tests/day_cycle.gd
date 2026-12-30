@@ -6,7 +6,6 @@ static var SandApi = load("res://src/simulation/terrain/Sand.cs")
 const Desert = preload("res://src/rendering/terrain/DesertSky.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
-const Camp = preload("res://src/world/Outposts.cs")
 var checks := 0
 var failures := 0
 
@@ -25,8 +24,6 @@ func _initialize():
 func run():
 	var sky := Desert.new()
 	root.add_child(sky)
-	var camp := Camp.new()
-	sky.add_child(camp)
 	var s = SandApi.Create(887)
 	var pair := [MachineApi.Create(s), MachineApi.Create(s)]
 	pair[1].p.x = 1780.
@@ -49,13 +46,13 @@ func run():
 				expect(dir.x < 0. and not sky.lamp_needed, "first morning from the east")
 			166:
 				noon = dir
-				expect(noon.y > .85 and not camp.poles[0].visible, "daylight")
+				expect(noon.y > .85, "daylight")
 			390:
 				expect(dir.x > 0. and dir.y < .14 and sky.lamp_needed, "sundown headlights")
 			402:
 				expect(sky.key.light_energy < .65, "fading direct sun")
 			527:
-				expect(camp.poles[0].visible and sky.lamp_needed, "full night")
+				expect(sky.lamp_needed, "full night")
 				expect(dir.dot(noon) > .99 and sky.key.light_energy < .54, "moon shadows")
 			658:
 				expect(sky.sun_dir.x < 0. and sky.sun_dir.y > 0., "sun rises opposite sunset")
@@ -65,7 +62,7 @@ func run():
 	s.clock += 20.
 	s.sample_air()
 	sky.conditions(0, 0., pair)
-	expect(not sky.lamp_needed and not camp.poles[0].visible, "return to normal daylight")
+	expect(not sky.lamp_needed, "return to normal daylight")
 	expect(old.distance_to(sky.cloud_state) > 133., "upper wind drives cloud projection")
 	var day = sky.cloud_state
 	sky.conditions(0, 0., [pair[1]])

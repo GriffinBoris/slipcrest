@@ -15,7 +15,7 @@ BANK = Path('assets/audio')
 RATE = 44100
 RPM = dict(idle=1400, low=2750, mid=4600, high=7200, limit=9500, coast=5200, intake=5900)
 FIRINGS = dict(mx=1, atv=1, rail=4, twin=4, utv=3, truck=8)  # per two revolutions
-AMBIENCE = 'breeze wind gale blowing surf ocean creek marsh leaves day night generator crusher workshop'.split()
+AMBIENCE = 'breeze wind gale blowing surf ocean creek marsh leaves day night generator'.split()
 GROUND = 'spool chain belt sand_slow sand_fast carve packed salt rock gravel mud spin shallow deep plane shock rattle'.split()
 
 

@@ -40,7 +40,7 @@ internal sealed class Turf
 
     internal void Sync(float x, float z, bool lean)
     {
-        bool wooded = z is < -1880 and > -2800 && Grows(x, z);
+        bool wooded = Grows(x, z);
         if (_near.Visible != wooded) _near.Visible = wooded;
         bool ring = wooded && !lean;
         if (_far.Visible != ring) _far.Visible = ring;
@@ -52,11 +52,11 @@ internal sealed class Turf
     // The same survey decides the cover in the shader, with a little margin here.
     private static bool Grows(float x, float z)
     {
-        if (Coast.Sample(x, z).X > -.14f) return true;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 9; i++)
         {
-            var (sin, cos) = MathF.SinCos(i * MathF.PI / 4);
-            if (Coast.Sample(x + 10 * cos, z + 10 * sin).X > -.14f) return true;
+            var (sin, cos) = i == 8 ? (0, 0) : MathF.SinCos(i * MathF.PI / 4);
+            double u = x + 10 * cos, v = z + 10 * sin;
+            if (Island.Share(u, v, Soil.Turf) + Island.Share(u, v, Soil.Litter) > .08) return true;
         }
         return false;
     }

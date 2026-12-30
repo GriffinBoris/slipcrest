@@ -25,7 +25,7 @@ func difference(a: Image, b: Image, rect: Rect2i) -> float:
 	return 255. * sum / (rect.get_area() * .25)
 
 
-# In Launch Valley a coarser shadow mesh used to draw a comb across
+# A coarser shadow mesh used to draw a comb across
 # sunlit sand. Move just the streaming origin, leaving camera, rider
 # and sun fixed. Compare the same bare patch in each capture.
 func check_sand():
@@ -33,7 +33,7 @@ func check_sand():
 	game.layout = 0
 	game.selection = [0,1]
 	game.sand.Reset()
-	game.site = 0
+	game.site = 24
 	game.launch()
 	game.ui.visible = false
 	game.prefs.scale = .85
@@ -78,7 +78,7 @@ func play():
 	game.layout = 2
 	game.selection = [2, 3]
 	game.builds[0][2][0] = 1
-	game.site = 4
+	game.site = 34
 	game.launch()
 	game.set_process(false)
 	var go := [1., 0., 0., 0., 0., false]

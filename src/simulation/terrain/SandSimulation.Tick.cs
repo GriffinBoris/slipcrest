@@ -75,7 +75,7 @@ public partial class SandSimulation
         (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
         WindFrame = Airflow(SeaClock, storm);
         Front = FrontAt(Clock);
-        Air = StormFront.Downwind * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
+        Air = StormFront.Downwind * WindFrame.Z + StormFront.Crosswind * WindFrame.W;
     }
 
     private void Strip(Patch patch, int patches)

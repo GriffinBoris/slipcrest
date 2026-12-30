@@ -5,7 +5,7 @@ using static Slipcrest.Simulation.MathEx;
 namespace Slipcrest.Simulation.Terrain;
 
 /// <summary>
-/// A dust storm that builds over the coastal dunes and crosses the desert.
+/// A dust storm that builds over the eastern dunes and crosses the island.
 /// Its line lies straight across the wind and passes the centre of the map at
 /// age zero. Everything it does at a point follows from how long ago the line
 /// went by, so every rider and replica meets it at the same place.
@@ -16,10 +16,12 @@ public readonly record struct StormFront
     public const double Speed = 23, Force = 14, Period = 720;
     // Seconds for the gale to rise, hold and fall as it passes one point.
     private const double Rise = 8, Hold = 52, Fall = 24;
-    public static readonly Vector3 Downwind = new(-.357f, 0, .934f);
+    // The trade wind blows from the east-southeast and has laid the dunes of The Blow.
+    internal const double X = -.949, Z = -.3153;
+    public static readonly Vector3 Downwind = new((float)X, 0, (float)Z), Crosswind = new((float)Z, 0, (float)-X);
 
     // Whether any of its dust is over the map.
-    public bool Live => _blows && Age is > -83 and < 270;
+    public bool Live => _blows && Age is > -112 and < 250;
     private readonly bool _blows;
     public double Age { get; }
     // Storms since the ride began. Wind travel keeps adding up across them.
@@ -38,14 +40,14 @@ public readonly record struct StormFront
     }
 
     // Metres down the wind from the centre of the map.
-    private static double Along(Vector3 p) => p.X * -.357 + p.Z * .934;
+    private static double Along(Vector3 p) => p.X * X + p.Z * Z;
 
     /// <summary>Metres downwind of the map's centre to the wall and to the thin end of the tail.</summary>
     public (double Front, double Back) Reach => (Age * Speed, Age * Speed - 1370);
 
-    // The storm lifts its dust from the open dunes behind the beach and drops it
-    // again in the empty desert south of the map.
-    private static double Presence(double along) => Smooth(-1900, -1300, along) * (1 - Smooth(3200, 4400, along));
+    // The storm lifts its dust from the open dunes behind Long Beach and drops it
+    // again over the western sea.
+    private static double Presence(double along) => Smooth(-2500, -1700, along) * (1 - Smooth(2800, 3900, along));
 
     // The integral of a smooth step that takes the given time to rise.
     private static double Ramp(double t, double length)
@@ -66,7 +68,7 @@ public readonly record struct StormFront
     }
 
     /// <summary>Seconds until the wall reaches a point. Negative once it has.</summary>
-    public double Due(Vector3 p) => Live && Along(p) > -1600 ? Along(p) / Speed - Age : double.PositiveInfinity;
+    public double Due(Vector3 p) => Live && Along(p) > -2200 ? Along(p) / Speed - Age : double.PositiveInfinity;
 
     /// <summary>How loud the storm is at a point, from its wall to its trailing edge.</summary>
     public double Roar(Vector3 p)

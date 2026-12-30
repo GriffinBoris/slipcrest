@@ -54,11 +54,11 @@ internal sealed class WakeField
 
     // Use the physical tick clock for replay. The room's sky offset is
     // needed only to locate the moving surface at the time of impact.
-    internal static void Capture(WakeHistory history, RideGame game, double? seaTime)
+    internal static void Capture(WakeHistory history, RideGame game)
     {
         if (!history.Due(game.sand.clock)) return;
         for (int i = 0; i < game.active; ++i)
-            history.Sample(game.riders[i].As<Machine>().physics, seaTime);
+            history.Sample(game.riders[i].As<Machine>().physics, game.sand.soil);
         if (!game.session.playing) return;
         if (game.session is RoomRide room)
         {
@@ -66,10 +66,10 @@ internal sealed class WakeField
             foreach (var pair in room.peers)
             {
                 var peer = pair.Value.As<RoomRider>();
-                if (now - peer.seen <= 220) history.Sample(peer.model.physics, seaTime);
+                if (now - peer.seen <= 220) history.Sample(peer.model.physics, game.sand.soil);
             }
         }
-        else if (game.session.remote is { } other) history.Sample(other.physics, seaTime);
+        else if (game.session.remote is { } other) history.Sample(other.physics, game.sand.soil);
     }
 
     internal int Draw(WakeHistory history, double time, Vector2 center)

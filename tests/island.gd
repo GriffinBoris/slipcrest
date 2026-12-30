@@ -1,0 +1,199 @@
+extends SceneTree
+# The survey, the sea around it and the way back to shore.
+
+static var spec = preload("res://tests/RideFixtures.cs").new()
+const Game = preload("res://src/main.tscn")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const DT := 1. / 120.
+const GAS := [1., 0., 0., 0., 0., false]
+const PARK := [0., 0., 0., 0., 0., false]
+enum { SAND, TURF, LITTER, MUD, LAVA, STONE, SALT, GRAVEL }
+var lab := preload("res://tests/IslandFixture.cs").new()
+var checks := 0
+var failures := 0
+
+
+func _initialize():
+	run.call_deferred()
+
+
+func expect(ok: bool, label: String):
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func survey(s: Sand):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var whole := true
+	var smooth := true
+	var same := true
+	for i in 4000:
+		var p := Vector2(rng.randf_range(-4200., 4200.), rng.randf_range(-4200., 4200.))
+		whole = whole and absf(lab.Shares(p) - 1.) < .02
+		same = same and absf(s.base(p.x, p.y) - lab.Height(p)) < 1.5
+		# The ground has no step at the edge of a survey cell.
+		var cell := (p / 4.).round() * 4.
+		smooth = smooth and absf(s.base(cell.x - .002, p.y) - s.base(cell.x + .002, p.y)) < .03
+		smooth = smooth and absf(s.base(p.x, cell.y - .002) - s.base(p.x, cell.y + .002)) < .03
+	expect(whole, "materials cover the whole ground")
+	expect(smooth, "no seam between survey cells")
+	expect(same, "ground follows the survey")
+	for p in [Vector2(5000., 0.), Vector2(-9000., 4000.), Vector2(0., -4500.)]:
+		expect(lab.Height(p) < -40. and lab.Depth(s, p) > 40., "open sea beyond the survey")
+	var names := {}
+	for id in spec.PlaceIds:
+		var at: Vector2 = spec.PlaceAt(id)
+		var place: String = spec.PlaceName(id)
+		names[place] = true
+		var grade := Vector2(lab.Height(at + Vector2(2., 0.)) - lab.Height(at - Vector2(2., 0.)),
+			lab.Height(at + Vector2(0., 2.)) - lab.Height(at - Vector2(0., 2.))).length() / 4.
+		expect(lab.Height(at) > 1. and lab.Height(at) > lab.Standing(at) + .3, place + " starts on dry ground")
+		expect(grade < .45, place + " starts on ground that holds a machine, grade %.2f" % grade)
+	expect(names.size() == 13 and not names.has(""), "thirteen starts with their own names")
+	for id in [0, 7, 14, 15, 22, 99, -3]:
+		expect(spec.PlaceAt(id) == spec.PlaceAt(spec.PlaceIds[0]), "retired start %d leads to Long Beach" % id)
+
+
+func materials(s: Sand):
+	var most := {
+		SAND: Vector2(1376., -740.), TURF: Vector2(57., 675.), LITTER: Vector2(-400., -700.), MUD: Vector2(-60., -1100.),
+		LAVA: Vector2(-2120., 1500.), SALT: spec.PlaceAt(spec.PlaceIds[9])
+	}
+	for soil in most:
+		expect(lab.Share(most[soil], soil) > .5, "soil %d where the plan puts it, %.2f" % [soil, lab.Share(most[soil], soil)])
+	var wet: Vector2 = lab.Strand(130., 1.)
+	var dune: Vector2 = most[SAND]
+	var bog: Vector2 = most[MUD]
+	expect(lab.Moisture(wet) > .5 and lab.Moisture(dune) < .3, "wet at the waterline, dry in the dunes")
+	expect(lab.Bed(s, wet).x < lab.Bed(s, dune).x, "wet sand is firmer than dune sand")
+	expect(s.contact_layers(dune.x, dune.y, 0).y < .15, "dry sand above high tide")
+	expect(lab.Bed(s, bog).x > lab.Bed(s, most[TURF]).x, "mud gives way where turf holds")
+	# One ground, several colours of sand.
+	var gold := lab.Tint(dune)
+	var black := lab.Tint(spec.PlaceAt(spec.PlaceIds[12]))
+	expect(gold.r > gold.b + .1 and gold.get_luminance() > 2. * black.get_luminance(), "gold dunes, black ash")
+
+
+# The nearest water two metres deep.
+func afloat(from: Vector2) -> Vector2:
+	for r in range(10, 600, 10):
+		for i in 24:
+			var p := from + Vector2.from_angle(TAU * i / 24.) * r
+			if lab.Height(p) < -2.: return p
+	return from
+
+
+func tide(s: Sand):
+	var low := INF
+	var high := -INF
+	for i in 72:
+		var t := i * 10.
+		low = minf(low, lab.Tide(t))
+		high = maxf(high, lab.Tide(t))
+		expect(absf(lab.Tide(t) - lab.Tide(t + 720.)) < 1e-9, "one tide each day")
+	expect(low < -.85 and low > -1. and high > .85 and high < 1., "tide of about .9 m")
+	# The waterline walks up and down the beach.
+	var line: Vector2 = lab.Strand(130., 0.)
+	var dry := 0
+	var under := 0
+	for i in 72:
+		if lab.Level(line, i * 10.) > s.height(line.x, line.y): under += 1
+		else: dry += 1
+	expect(dry > 12 and under > 12, "the mean waterline is both dry and covered, %d and %d" % [dry, under])
+	var swing := func(p: Vector2) -> float:
+		var lo := INF
+		var hi := -INF
+		for i in 240:
+			var h: float = lab.Level(p, i * .1)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+		return hi - lo
+	var open: float = swing.call(Vector2(-2500., 1500.))
+	var beach: float = swing.call(Vector2(2700., 130.))
+	var bay: float = swing.call(afloat(spec.PlaceAt(spec.PlaceIds[4])))
+	var crater: float = swing.call(afloat(spec.PlaceAt(spec.PlaceIds[6])))
+	print("  Swell in 24 s: Blackreach %.2f m, Long Beach %.2f m, Heron Flats %.2f m, crater %.2f m" % [open, beach, bay, crater])
+	expect(open > .5 and beach > .3, "surf on the open shores")
+	expect(bay < .2 * beach and crater < .4 * beach, "calm water behind the spit and in the crater")
+	var lake := Vector2(1272., -548.)
+	expect(lab.Standing(lake) > 20. and absf(lab.Level(lake, 0.) - lab.Level(lake, 360.)) < .05, "the lake keeps its own level")
+	expect(lab.Depth(s, lake) > .1 and lab.Flow(lake).length() < .1, "water without a current in the lake")
+	expect(lab.Flow(Vector2(-492., -572.)).length() > .3, "the river runs")
+
+
+func dispatch():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	for id in [spec.PlaceIds[0], spec.PlaceIds[1], spec.PlaceIds[12]]:
+		g.site = id
+		g.launch()
+		# Steep dunes may leave no level spot in reach. The game then says so.
+		var found := 0
+		for i in 10:
+			g.atlas.calls = i
+			g.atlas.dispatch(g)
+			if not g.atlas.stranded: continue
+			found += 1
+			var at: Vector2 = g.atlas.origin
+			expect(lab.Height(at) > lab.Standing(at) + .5 and lab.Height(at) > 1.4,
+				"recovery call %d on dry land near %s" % [i, spec.PlaceName(id)])
+			g.atlas.dispatch(g)
+		expect(found > 7, "recovery calls near %s, %d of 10" % [spec.PlaceName(id), found])
+		g.garage()
+	g.free()
+
+
+func shore():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.layout = 1
+	var inland: Vector2 = lab.Strand(-300., 40.)
+	var sea: Vector2 = lab.Strand(-300., -40.) - inland
+	for model in [0, 5]:
+		g.selection[0] = model
+		g.selection[1] = 4
+		g.launch()
+		var m = g.riders[0]
+		var parked: Vector3 = g.riders[1].p
+		m.spawn(inland, atan2(sea.x, sea.y))
+		var wet := false
+		var back := false
+		var out := 0.
+		for tick in 30 * 120:
+			var before: Vector3 = m.p
+			g.advance(DT, [GAS if lab.Shore(Vector2(m.p.x, m.p.z)).x > -12. else PARK, PARK])
+			out = maxf(out, -lab.Shore(Vector2(before.x, before.z)).x)
+			for w in m.wheels: wet = wet or w.contact and w.moisture > .8
+			back = m.p.distance_to(before) > 6.
+			if back: break
+		var at := Vector2(m.p.x, m.p.z)
+		print("  model %d went %.0f m past the waterline and came back to %s, %.1f m up" % [model, out, at, lab.Height(at)])
+		expect(wet and out > 8., "rides into the sea")
+		expect(back and m.v.length() < .01, "sinking brings the rider back")
+		expect(lab.Depth(g.sand, at) < .05 and at.distance_to(inland) < 60., "to the dry ground it came from")
+		expect(g.riders[1].p.distance_to(parked) < .01, "the other rider stays put")
+	g.riders[0].spawn(Vector2(-3600., -3600.))
+	for tick in 4: g.advance(DT, [PARK, PARK])
+	var home := Vector2(g.riders[0].p.x, g.riders[0].p.z)
+	expect(lab.Depth(g.sand, home) < .05 and lab.Height(home) > .5, "even from open sea")
+	g.garage()
+	g.free()
+
+
+func run():
+	var children := root.get_child_count()
+	var s := Sand.new()
+	survey(s)
+	materials(s)
+	tide(s)
+	dispatch()
+	shore()
+	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
+	expect(root.get_child_count() == children, "all game scenes left the tree")
+	print("Island: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

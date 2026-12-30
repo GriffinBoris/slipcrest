@@ -1,11 +1,12 @@
 extends SceneTree
 # Check real aggregate flight, deposition, erosion and a paused save during
 # suspension. Heights are in metres. Signed volume includes material aloft.
-const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Pool = preload("res://tests/fixtures/FordPatch.cs")
 const Trail = preload("res://src/storage/TrailStore.cs")
 const DT := 1./120.
 const AREA := .0390625*.0390625
-const AT := Vector3(432.,8.94,-1370.)
+const AT := Vector3(4.96,8.94,3.)
+const DRY := Vector2(-560.,23.)
 var checks := 0
 var failures := 0
 
@@ -17,6 +18,13 @@ func expect(ok: bool, message: String):
 	if not ok:
 		failures+=1
 		printerr("FAIL ",message)
+
+# Sixty centimetres of still water. It ends 400 m from the origin.
+func pool():
+	var s := Pool.new()
+	s.Depth = .6
+	s.reseed(0)
+	return s
 
 func mass(s):
 	var amount:float=s.tossed
@@ -38,20 +46,20 @@ func drop(s, where: Vector3, velocity: Vector3, fine: float):
 	s.tossed+=.14
 
 func projection():
-	var s:=Sand.new()
+	var s=pool()
 	var frame:=preload("res://src/rendering/effects/SprayFrame.cs").new()
 	var grit:=preload("res://src/rendering/effects/SprayFrame.cs").new()
-	for p in [AT,Vector3(216.,-.12,-2320.),Vector3(-502.,-1.4,-2688.),Vector3(-502.,2.4,-2688.)]:
+	for p in [AT,Vector3(216.,8.88,-20.),Vector3(-102.,8.6,-88.),Vector3(-102.,12.4,-88.)]:
 		drop(s,p,Vector3(2.,-1.,0.),.5)
 	var before:float=mass(s)
-	frame.Project(s.in_flight,s.clock,Vector3.ZERO,grit,16,16,true,33.)
-	expect(frame.Count==1 and grit.Count==1,"draw only airborne material on the coast and wash")
+	frame.Project(s,grit,16,16)
+	expect(frame.Count==1 and grit.Count==1,"draw only airborne material over the water")
 	expect(s.in_flight.size()==4 and mass(s)==before,"projection never consumes suspended material")
 
 func flight():
-	var fine := Sand.new()
-	var coarse := Sand.new()
-	var gust := Sand.new()
+	var fine = pool()
+	var coarse = pool()
+	var gust = pool()
 	gust.storm=true
 	for s in [fine,coarse,gust]:
 		drop(s,AT,Vector3(1.1,0.,.1),0. if s==coarse else 1.)
@@ -66,7 +74,7 @@ func flight():
 	expect(f.moisture==1. and c.moisture==1.,"water saturates both grain sizes")
 	expect(c.pos.y<f.pos.y and c.velocity.y<-.32 and f.velocity.y>-.25 and f.velocity.y<-.13,
 		"finer aggregates settle more slowly")
-	var surface := Sand.new()
+	var surface = pool()
 	drop(surface,AT+Vector3.UP*.1,Vector3(3.,-3.,0.),.6)
 	for i in 4:
 		surface.settle(DT)
@@ -82,8 +90,8 @@ func flight():
 	expect(matches(fine,gust) and fine.tiles.size()>=2,"identical submerged deposits across seams")
 
 func restore():
-	var a:=Sand.new()
-	var b:=Sand.new()
+	var a=pool()
+	var b=pool()
 	var store=Trail.Create("res://build/test-sediment.cfg")
 	for i in 3:
 		drop(a,AT,Vector3(-1.8,.6,.7),[-1.,.27,.91][i])
@@ -100,9 +108,9 @@ func restore():
 
 func scour():
 	# A 20-second fresh-track grace period precedes the first wind pass.
-	var s:=Sand.new()
-	var d:=Sand.new()
-	for pair in [[s,Vector2(AT.x,AT.z)],[d,Vector2(-21.,23.)]]:
+	var s=pool()
+	var d=pool()
+	for pair in [[s,Vector2(AT.x,AT.z)],[d,DRY]]:
 		var bed=pair[0]
 		var center:=Vector2i(pair[1]/.0390625)
 		for x in range(-6,6):

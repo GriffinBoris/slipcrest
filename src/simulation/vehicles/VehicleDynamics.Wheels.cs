@@ -130,17 +130,17 @@ public partial class VehicleDynamics
         {
             var arm = basis * w.anchor;
             var center = position + arm;
-            var contactNormal = sand.Footing(center.X, center.Z, out double surface);
+            var contactNormal = sand.Footing(center.X, center.Y, center.Z, out double surface);
             double floor = FloorAt(sand, w, center, surface, basis, footprint);
-            var plane = sand.Support(center.X, center.Z);
+            var plane = sand.Support(center.X, center.Z, center.Y);
             var n = contactNormal.Lerp(plane, .69f).Normalized();
             double radius = w.radius;
             double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, n.Dot(basis.Y));
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
-                if (Max(fore, aft) == double.NegativeInfinity && center.Z < Coast.Blend)
-                    _swell = Surf.Rise(center.X, center.Z, v.X, v.Z, sand.SeaClock);
+                if (Max(fore, aft) == double.NegativeInfinity) _swell = sand.WaterRise(center.X, center.Z, v.X, v.Z);
+                _current = new(wash.Flow.X, 0, wash.Flow.Y);
                 if (w.front) fore = Max(fore, wash.Surface);
                 else aft = Max(aft, wash.Surface);
             }
@@ -171,11 +171,6 @@ public partial class VehicleDynamics
                 double berm = Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
                 double oldSink = w.sink;
                 var layers = sand.TireLayers(center.X, center.Z, surfaceCut, wash);
-                if (wash.Mud > 0 && center.Z >= Coast.Blend)
-                {
-                    layers.X = (float)Mix(layers.X, .91, wash.Mud);
-                    layers.Y = (float)Mix(layers.Y, 1, wash.Mud);
-                }
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
@@ -228,9 +223,9 @@ public partial class VehicleDynamics
                 double mud = Slurry(wash);
                 _mire += mud / _wheels.Length;
                 var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow, mud,
-                    sand.Cover(center.X, center.Z), SandSimulation.Salt(center.X, center.Z), plane, w.tread_loss,
+                    sand.Cover(center.X, center.Z), sand.Salt(center.X, center.Z), plane, w.tread_loss,
                     (contactNormal - plane).Dot(left), w.side_force, w.caught, berm, basis.Z, engine);
-                if (wash.Slick > 0) grip *= (float)(1 - .36 * wash.Slick);
+                grip *= (float)sand.Grip(center.X, center.Z, wash);
                 w.side_force = SideForce;
                 BankLoad = Max(BankLoad, Wall * Min(1, borne));
                 push = grip.X;
@@ -328,7 +323,7 @@ public partial class VehicleDynamics
         var hub = arm + basis.Y * (float)tire.compression;
         var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
         var lever = hub + Vector3.Up * (float)wet.Center;
-        var motion = velocity + spin.Cross(lever);
+        var motion = velocity + spin.Cross(lever) - _current;
         var left = new Vector3(axle.X, 0, axle.Z);
         left = left.LengthSquared() > .0001f ? left.Normalized() : Vector3.Right;
         var forward = left.Cross(Vector3.Up);

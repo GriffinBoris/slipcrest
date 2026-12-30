@@ -4,6 +4,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const DT := 1. / 120.
 const MPH := 2.2369363
 var checks := 0
@@ -27,7 +28,7 @@ func _initialize():
 	# builds. Run tools/godot --headless -s tests/power.gd -- --benchmark.
 	if OS.get_cmdline_user_args().has("--benchmark"):
 		var count := 6 if (Machine as Script).get_script_constant_map().has("TRUCK") else 4
-		for track in [Patch.new(), Sand.new()]:
+		for track in [Patch.new(), dunes()]:
 			for k in count:
 				for setting in [0, 2]:
 					measure(track, k, setting, 3000 if track is Patch else 2400, true)
@@ -90,6 +91,12 @@ func measure(track: Sand, k: int, setting: int, ticks: int, report: bool) -> Dic
 	}
 
 
+func dunes() -> Dunes:
+	var lane := Dunes.new()
+	lane.Tall = 2.2
+	return lane
+
+
 func run_checks():
 	for k in 6:
 		var label := "model %d " % k
@@ -101,10 +108,10 @@ func run_checks():
 		expect(stock.crashes + race.crashes == 0, label + "stable launches")
 		if k == 3:
 			# Full power after a long rear-first landing used to flip the Twin.
-			var attempt := measure(Sand.new(), k, 2, 2400, false)
+			var attempt := measure(dunes(), k, 2, 2400, false)
 			expect(attempt.flights >= 4 and not attempt.crashes, label + "rear landing on Race")
 		if k >= 4:
-			var valley := measure(Sand.new(), k, 0, 1200, false)
+			var valley := measure(dunes(), k, 0, 1200, false)
 			expect(valley.flights >= 1 and not valley.crashes, label + "jump and land")
 		var track := Patch.new()
 		track.reseed(0)

@@ -7,9 +7,9 @@ const Motion = preload("res://src/simulation/multiplayer/RiderWorld.cs")
 const END := 1440
 const JOIN := 180
 const STALL := 260
-const START := Vector2(-5., -145.)
+const START := Vector2(1376., -740.)
 const IDLE := [0., 0., 0., 0., 0., false]
-const CREEK := Vector2(216., -2338.)
+const CREEK := Vector2(1272., -548.)
 const PHASE := [0, 552, 804, 1080, END]
 const TAIL := 600
 

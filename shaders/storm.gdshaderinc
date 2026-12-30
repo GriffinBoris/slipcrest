@@ -6,12 +6,12 @@
 #define STORM
 global uniform vec4 dust_front;
 global uniform vec3 key_ray;
-const vec2 STORM_PATH=vec2(-.357,.934);
+const vec2 STORM_PATH=vec2(-.949,-.3153);
 const float STORM_SPEED=23.;
 const float STORM_FORCE=14.;
 const float STORM_TOP=430.;
 float storm_presence(float along){
-	return smoothstep(-1900.,-1300.,along)*(1.-smoothstep(3200.,4400.,along));
+	return smoothstep(-2500.,-1700.,along)*(1.-smoothstep(2800.,3900.,along));
 }
 float storm_veil(vec2 p){
 	if(dust_front.y==0.)return 0.;

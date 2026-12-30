@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Runtime;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
@@ -15,12 +16,8 @@ public partial class SprayFrame : RefCounted
     public void Clear() => Buffer.Clear();
     public void add(Vector3 point, Vector3 size, Color data) => Buffer.add(point, size, data);
     public void draw(MultiMesh mesh) => Buffer.draw(mesh);
-    public void Project(GrainWorld grains, double clock, Vector3 air, SprayFrame grit,
-        int capacity, int gritLimit, bool flooded, double skyOffset) =>
-        Project(grains, clock, air, default, grit, capacity, gritLimit, flooded, skyOffset);
-    internal void Project(GrainWorld grains, double clock, Vector3 air, StormFront front, SprayFrame grit,
-        int capacity, int gritLimit, bool flooded, double skyOffset) =>
-        Buffer.Project(grains, clock, air, front, grit.Buffer, capacity, gritLimit, flooded, skyOffset);
+    public void Project(Sand world, SprayFrame grit, int capacity, int gritLimit) =>
+        Buffer.Project(world.in_flight, world.clock, world.air, world.soil.Front, world.soil, grit.Buffer, capacity, gritLimit);
 }
 
 // Live lists are reused each draw. A replay slot owns a separate copy of
@@ -36,11 +33,19 @@ internal sealed class SprayBuffer
     internal static readonly Color Peat = new(0x4a2f1d59);
 
     internal static float Loam(Vector3 at) =>
-        at.Z < Coast.Blend ? (float)Smooth(.08, .50, Coast.Sample(at.X, at.Z).X) : 0;
+        (float)Min(1, Island.Share(at.X, at.Z, Soil.Litter) + .5 * Island.Share(at.X, at.Z, Soil.Turf));
 
-    // Clay from the wash, as clay_at in soil_tint.gdshaderinc.
+    // Clay from the mudflats, as clay_at in soil_tint.gdshaderinc.
     internal static readonly Color Clay = new(0x6a4c3266);
-    internal static float Clayey(Vector3 at, double wet) => at.Z < Coast.Blend ? 0 : (float)Smooth(.55, .92, wet);
+    internal static float Clayey(Vector3 at, double wet) => (float)(Smooth(.3, .9, wet) * Island.Share(at.X, at.Z, Soil.Mud));
+
+    // Crumbs have the colour of the ground they left, lighter dry and darker wet.
+    internal static Color Crumb(Vector3 at, double dark)
+    {
+        var ground = Island.Tint(at.X, at.Z).Lightened(.12f).Darkened((float)(.62 * dark));
+        ground.A = 1;
+        return ground;
+    }
 
     public void Clear() => _samples.Clear();
 
@@ -78,7 +83,7 @@ internal sealed class SprayBuffer
 
     // Predict from the staggered 30 Hz integrator without advancing the
     // physical packets. Optical depth scales with volume per projected area.
-    public void Project(GrainWorld grains, double clock, Vector3 air, StormFront front, SprayBuffer grit, int capacity, int gritLimit, bool flooded, double skyOffset)
+    public void Project(GrainWorld grains, double clock, Vector3 air, StormFront front, SandSimulation sand, SprayBuffer grit, int capacity, int gritLimit)
     {
         const double pitch = SoilGrid.Pitch;
         for (int i = 0; i < grains.Count && Count < capacity; ++i)
@@ -89,7 +94,7 @@ internal sealed class SprayBuffer
             ref readonly var m = ref grains.Movement[i];
             double dt = Clamp(clock - m.Update, 0, .03334);
             var wind = air + StormFront.Downwind * (float)front.Gust(m.Position);
-            var at = load.Predict(m, dt, wind, flooded, out var dv, out bool immersed, skyOffset);
+            var at = load.Predict(m, dt, wind, sand, out var dv, out bool immersed);
             // Submerged grains continue to settle in the physical integrator.
             // The wake field shades the suspension. Transparent air plumes
             // would otherwise composite over the water on their way down.
@@ -112,7 +117,7 @@ internal sealed class SprayBuffer
             var tumble = new Vector3((float)Cos(phase * Tau + age * 13), (float)Sin(phase * 39 + age * 9), (float)Sin(phase * Tau + age * 13));
             float loam = Loam(at), clay = Clayey(at, load.Moisture);
             var dims = Vector3.One * (float)(scale * (.72 + .9 * age + .3 * phase) * (1 + .75 * loam + .2 * clay));
-            var tint = new Color(0xc39465ff).Lerp(new Color(0x613c21ff), (float)(.36 * phase + .6 * load.Moisture));
+            var tint = Crumb(at, .36 * phase + .6 * load.Moisture);
             tint = tint.Lerp(Clay.Darkened((float)(.4 * phase)), clay).Lerp(Peat.Darkened((float)(.45 * phase)), loam);
             grit._samples.Add(new(at, dims, tint, tumble));
         }

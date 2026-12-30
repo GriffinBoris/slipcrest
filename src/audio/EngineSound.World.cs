@@ -23,32 +23,32 @@ public partial class EngineSound
         return .64 * (_right.X * direction.X + _right.Z * direction.Y);
     }
 
+    private static Vector2 Seaward(Vector2 at) => new(
+        Island.Shore(at.X - 12, at.Y).X - Island.Shore(at.X + 12, at.Y).X,
+        Island.Shore(at.X, at.Y - 12).X - Island.Shore(at.X, at.Y + 12).X);
+
     private void Ambience(Machine m, double dt, bool helmet)
     {
         var point = new Vector2(m.p.X, m.p.Z);
-        var shore = Coast.Sample(point.X, point.Y);
-        double sea = 1 - Smooth(30, 335, shore.Y);
-        double beach = 1 - Smooth(4, 96, shore.Y);
-        double wash = Near(point, new(Wash.X, Wash.Z), Wash.Radius);
-        double marsh = Max(wash, Smooth(.07, .67, shore.X));
-        double creek = wash * (1 - Smooth(.2, 7, m.p.Y - Wash.Level));
-        if (shore.X > .07)
+        // Metres to the waterline, and how much of the swell comes in there.
+        var shore = Island.Shore(point.X, point.Y);
+        double surf = .35 + .65 * shore.Y;
+        double sea = surf * (1 - Smooth(30, 335, Abs(shore.X)));
+        double beach = surf * (1 - Smooth(4, 96, Abs(shore.X)));
+        double creek = 0, marsh = 0;
+        // Listen out to 24 metres for moving water and wet ground.
+        for (int i = 0; i < 5; i++)
         {
-            // The creek follows the low peat bed, including bends well away
-            // from the drop. Listen out to 24 metres across the banks.
-            for (int i = -2; i <= 2; i++)
-            {
-                double bed = Coast.Height(point.X, point.Y + i * 12);
-                creek = Max(creek, (1 - Smooth(.05, .58, bed)) * (1 - .32 * Abs(i)) * (1 - beach));
-            }
+            var ear = point + (i == 0 ? default : Vector2.FromAngle(i * Mathf.Pi / 2) * 24);
+            double part = i == 0 ? 1 : .6;
+            creek = Max(creek, part * Smooth(.1, .9, Island.Flow(ear.X, ear.Y).Length()));
+            marsh = Max(marsh, part * Island.Moisture(ear.X, ear.Y) *
+                Min(1, 1.6 * (Island.Share(ear.X, ear.Y, Soil.Mud) + Island.Share(ear.X, ear.Y, Soil.Litter))));
         }
+        marsh = Smooth(.15, .7, marsh) * (1 - beach);
         double trees = 0;
-        if (marsh > 0 && shore.X > 0)
-        {
-            for (int i = -1; i <= 1; i++)
-                trees = Max(trees, CoastalForest.Habitat(point.X + i * 24, point.Y));
-            trees *= marsh;
-        }
+        for (int i = -1; i <= 1; i++)
+            trees = Max(trees, CoastalForest.Habitat(point.X + i * 24, point.Y));
         double camp = 0;
         if (_game?.life != null)
         {
@@ -58,10 +58,16 @@ public partial class EngineSound
         else
         {
             foreach (ref readonly var place in Places.All)
-                if (place.Landmark == DesertMap.CAMP) camp = Max(camp, Near(point, place.At + place.Offset, 118));
+                if (place.Camp) camp = Max(camp, Near(point, place.At, 118));
         }
-        var rock = TerrainField.Sundial(point.X, point.Y);
-        _mix.Canyon = Max(rock.X, Max(TerrainField.Sundial(point.X + 34, point.Y).X, TerrainField.Sundial(point.X - 34, point.Y).X));
+        // Walls close by give the engine back. Open rock does not.
+        double here = Island.Height(point.X, point.Y), walls = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            var side = Vector2.FromAngle(i * Mathf.Pi / 4) * 34;
+            walls = Max(walls, Min(Island.Height(point.X + side.X, point.Y + side.Y), Island.Height(point.X - side.X, point.Y - side.Y)) - here);
+        }
+        _mix.Canyon = Smooth(6, 22, walls);
         _mix.Woods = trees;
         bool night = _game?.weather == 2 || _game?.weather == DesertSky.CYCLE && _game.desert.lamp_needed;
         var air = m.sand.air_at(m.p);
@@ -74,15 +80,13 @@ public partial class EngineSound
         Loop(Clip.Wind, Bus.World, rush * (helmet ? .39 : .26), .78 + .45 * rush);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
         Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
-        Loop(Clip.Surf, Bus.World, .42 * beach, 1, Bearing(Vector2.Up, .35));
+        Loop(Clip.Surf, Bus.World, .42 * beach, 1, Bearing(Seaward(point), .35));
         Loop(Clip.Ocean, Bus.World, .28 * sea * (1 - .7 * beach), .93, -.23);
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);
         Loop(Clip.Leaves, Bus.World, .24 * trees, .89 + wind * .22);
         Loop(night ? Clip.Night : Clip.Day, Bus.World, (night ? .14 : .067) * (1 - Max(marsh, sea)));
         Loop(Clip.Generator, Bus.World, .19 * camp);
-        Loop(Clip.Crusher, Bus.World, .31 * Near(point, District.MINE, 150), 1, Bearing(District.MINE - point, .36));
-        Loop(Clip.Workshop, Bus.World, .28 * Near(point, District.GARAGE, 94), 1, Bearing(District.GARAGE - point, -.32));
 
         Event(ref _wildlife, dt, sea > .61 ? Clip.Gull : trees > .3 && !night ? Clip.Birds : marsh > .3 ? Clip.Frogs : Clip.Raven,
             night && marsh < .3 ? 0 : .17, 7, 23);

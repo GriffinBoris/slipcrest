@@ -36,14 +36,6 @@ func run():
 
 func check_weather():
 	var terrain = SandApi.Create(37185)
-	var sample = terrain._dunes(4381.25, -2385.75)
-	var inland = terrain.base(4381.25, 2385.75)
-	expect(
-		absf(sample - terrain._dunes(4381.25 - spec.SandPeriod, -2385.75 + spec.SandPeriod)) < .00001,
-		"dunes meet at periodic boundaries"
-	)
-	expect(absf(inland - terrain.base(4381.25 - spec.SandPeriod, 2385.75 + spec.SandPeriod)) < .00001,
-		"whole inland surface meets at periodic boundaries")
 	var at := Vector3(0., terrain.height(0., 0.), 0.)
 	var kick = terrain.imprint(at, at, .23, 1., 28., DT, 0., .31, 90., Vector2.DOWN, 28.)
 	expect(kick.z < 0. and kick.y > 0., "powered tread throws up and back")

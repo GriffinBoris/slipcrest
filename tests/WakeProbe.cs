@@ -10,6 +10,8 @@ namespace Slipcrest.Tests;
 public partial class WakeProbe : RefCounted
 {
     private readonly WakeHistory _history = new();
+    // One pixel per metre, over two kilometres of water.
+    private const int Wide = 2048;
     private readonly float[] _batch = new float[WakeHistory.Batch * WakeHistory.Stride];
     public int Count => _history.Count;
     public int Active { get; private set; }
@@ -22,11 +24,11 @@ public partial class WakeProbe : RefCounted
     public bool Sample(Machine rider, double time, int copies)
     {
         if (!_history.Due(time)) return false;
-        for (int i = 0; i < copies; ++i) _history.Sample(rider.physics);
+        for (int i = 0; i < copies; ++i) _history.Sample(rider.physics, rider.sand.soil);
         return true;
     }
 
-    public int Read(double time) => Active = _history.Write(time, _batch);
+    public int Read(double time) => Active = _history.Write(time, _batch, Vector2.Zero, new(Wide, Wide), 1);
 
     public Vector4 Pulse(int index)
     {
@@ -39,8 +41,7 @@ public partial class WakeProbe : RefCounted
     {
         if (index < 0 || index >= Active) return default;
         int k = index * WakeHistory.Stride;
-        return new Vector2(_batch[k + 3] / WakeHistory.Width - .5f,
-            _batch[k + 7] / WakeHistory.Height - .5f) / WakeHistory.Scale;
+        return new Vector2(_batch[k + 3], _batch[k + 7]) - Vector2.One * Wide * .5f;
     }
 
     public void Profile(Machine rider, double first)

@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode world_vertex_coords, blend_mix, depth_draw_never, cull_disabled, unshaded;
 #include "res://shaders/surface.gdshaderinc"
-#include "res://shaders/grade.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 flow;
 varying vec4 puff;
 varying vec2 lamp;    // sunlight and the storm around the wisp
+varying vec3 earth;
 
 // Each cell repeatedly sheds a wisp. The material follows the integrated
 // gust, so a lull slows existing wisps without teleporting them. Cells are
@@ -37,10 +37,10 @@ void vertex(){
 	float mask=noise(start*.028);
 	float density=(.34+.85*gust)*(.45+.78*crest)*lee*smoothstep(.14,.7,mask+.17*b);
 	float opacity=visible*envelope*density*(.09+.062*a);
-	if(pos.y< -1960.){
-		vec2 zone=coast_material(textureLod(region_layers,coast_uv(pos),0.));
-		opacity*=smoothstep(.45,1.85,h)*(1.-smoothstep(.13,.74,abs(zone.x)));
-	}
+	// Only dry, open sand lifts.
+	Land land=land_at(pos);
+	opacity*=smoothstep(.25,.85,land.soft.x)*(1.-smoothstep(.15,.45,textureLod(island_state,coarse_uv(pos),0.).r))*smoothstep(1.1,2.4,h);
+	earth=linear_light(textureLod(island_tint,coarse_uv(pos),0.).rgb)/vec3(.62,.38,.17);
 	// Project the span of a horizontal dust cloud onto its tangent.
 	// This has finite width even looking directly into the wind.
 	vec2 radial=pos-CAMERA_POSITION_WORLD.xz;
@@ -50,10 +50,7 @@ void vertex(){
 	vec2 axis=right*width;
 	vec2 p=pos+axis*spacing*(UV.x-.5);
 	float span=length(p-patch_center);
-	float d=lane_distance(p);
-	vec2 grade=road_grade(p,d);
-	float floor_y=base(p)+offset(p)+(sheet(p).x+grounded_sheet(p,span))*grade.x-grade.y;
-	floor_y+=rolling_bed(p,d,span);
+	float floor_y=surface_at(p,land,offset(p),span);
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
 	float bow=noise(p*.63)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);
@@ -65,8 +62,7 @@ void vertex(){
 	}
 	float y=floor_y+lift+depth*(.66+.26*bow-UV.y);
 	VERTEX=vec3(p.x,y,p.y);
-	float horizon=climate==5?solar_horizon(p,floor_y):geology(p).x;
-	lamp=vec2((1.-smoothstep(.018,.68,horizon))*(1.-shade_at(VERTEX)),climate==3?0.:storm);
+	lamp=vec2(skyline_sun(p,0.)*(1.-shade_at(VERTEX)),climate==3?0.:storm);
 	puff=vec4(a,b,f,opacity);
 }
 void fragment(){
@@ -79,7 +75,7 @@ void fragment(){
 	float z=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float soft=smoothstep(0.,.36,VERTEX.z-view.z/view.w);
-	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),lamp.x)*(.87+.33*fog);
+	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),lamp.x)*(.87+.33*fog)*earth;
 	ALBEDO*=mix(vec3(1.),vec3(.60,.50,.39),lamp.y);
 	if(climate==1) ALBEDO*=vec3(1.,.47,.26);
 	if(climate==2) ALBEDO*=vec3(.022,.051,.146);

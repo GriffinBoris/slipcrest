@@ -18,7 +18,7 @@ internal enum Clip
     Shock, Rattle, Bottom, Top, Light, Medium, Heavy, Sand_Hit, Rock_Hit, Metal_Hit, Fall,
     Gull, Raven, Birds, Frogs, Canvas, Flag, Crest, Tremor, Breach, Collapse, Wings,
     Click, Confirm, Back, Count, Gate, Finish, Record,
-    Thunder, Breeze, Wind, Gale, Blowing, Surf, Ocean, Creek, Marsh, Leaves, Day, Night, Generator, Crusher, Workshop
+    Thunder, Breeze, Wind, Gale, Blowing, Surf, Ocean, Creek, Marsh, Leaves, Day, Night, Generator
 }
 
 internal static class AudioBank

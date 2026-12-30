@@ -7,7 +7,8 @@ const CROSSING := [[.85,0.,0.,0.,0.,false],[.87,0.,0.,0.,0.,false]]
 const FULL_LOCK := [[1.,0.,1.,0.,0.,true]]
 const LAUNCH := [[1.,0.,0.,0.,0.,false]]
 const DRAW_LIMIT := {"garage":1450,"solo":1750,"split":4700,"drift":1800,"soak":1900,
-	"beach":1750,"creek":1750,"coast_split":4700,"whaleback":1750}
+	"beach":1750,"river":1750,"split_places":4700,"dunes":1750,"mud":1750,"lava":1750}
+const SCENES := {"beach":23,"river":28,"split_places":27,"dunes":24,"mud":27,"lava":31}
 var g
 var failures:=0
 var present:=false
@@ -27,7 +28,8 @@ func check(ok:bool, reason:String):
 
 func line_up():
 	var m=g.riders[0]
-	m.spawn(Vector2(-5.,-145.))
+	# Level loose sand at the foot of the high dunes.
+	m.spawn(Vector2(1376.,-740.))
 	m.v.z=44.
 	m.gear=4
 	for wheel in m.wheels:
@@ -49,7 +51,7 @@ func section(label:String,frames:int):
 	var samples:=PackedInt64Array()
 	var simulation:=PackedInt64Array()
 	var ride:=label!="garage"
-	var coastal:=label in ["beach","creek","coast_split","whaleback"]
+	var coastal:=label in SCENES
 	var drift:=label in ["drift","soak"]
 	var before:Dictionary
 	var start:=0
@@ -114,7 +116,7 @@ func section(label:String,frames:int):
 		var m=g.riders[0]
 		row["end"]=[m.p.x,m.p.y,m.p.z]
 		row["falls"]=m.crash_count
-		check(g.sand.edits>4000,"active coast deformation")
+		check(label=="lava" or g.sand.edits>4000,"active ground in "+label)
 	print("BENCH ",JSON.stringify(row))
 	check(peak_draws>0 and peak_draws<=DRAW_LIMIT[label],label+" draw calls")
 	check(g.riders[0].p.is_finite() and g.fields.size()==g.active,"valid rider and terrain count")
@@ -139,7 +141,7 @@ func run():
 	g.demo=true
 	root.add_child(g)
 	g.set_process(false)
-	g.site=0
+	g.site=23
 	var args := OS.get_cmdline_user_args()
 	present="--present" in args
 	if "--cycle" in args:
@@ -178,18 +180,17 @@ func run():
 	if seconds>0:
 		await section("soak",seconds*60)
 	g.garage()
-	if "--coast" in args:
-		# Approach the foam, cross the same mud as the vehicle tests and
-		# then render both districts at once with independent cameras.
-		for district in ["beach","creek","coast_split","whaleback"]:
-			g.site=15 if district=="beach" else 17 if district=="whaleback" else 16
-			g.layout=(2 if "--horizontal" in args else 1) if district=="coast_split" else 0
+	if "--places" in args:
+		# One view of each kind of ground, and two far apart at once.
+		for district in SCENES:
+			g.site=SCENES[district]
+			g.layout=(2 if "--horizontal" in args else 1) if district=="split_places" else 0
 			g.selection[0]=2
 			g.selection[1]=4
 			g.sand.reseed(412)
 			g.launch()
 			if g.active==2:
-				g.riders[1].spawn(Vector2(0,-2562),-1.786)
+				g.riders[1].spawn(Vector2(2341.,130.))
 				g.cameras[1].initialized=false
 				g.update_scene(STEP*2.)
 			await section(district,240)

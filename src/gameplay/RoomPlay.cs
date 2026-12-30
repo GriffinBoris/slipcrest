@@ -85,7 +85,6 @@ public partial class RoomPlay : RefCounted
 
     public Vector2 target(Rally r)
     {
-        if (r.kind == Rally.HERON) return run.Fork.Target;
         return r.kind == Rally.COURSE && next < flags.Length ? flags[next] : r.goal;
     }
 
@@ -121,15 +120,6 @@ public partial class RoomPlay : RefCounted
 
     public string cue(RideGame g, Rally r)
     {
-        if (r.kind == Rally.HERON)
-        {
-            var fork = run.Fork;
-            if (fork.Missed) return "MISSED GATE    /    TURN BACK";
-            if (fork.Line == 0) return fork.Label;
-            if (fork.Next == HeronRun.Count) return FormattableString.Invariant($"{fork.Label}    /    FINISH   {r.score:F2} S");
-            if (fork.Split > 0) return FormattableString.Invariant($"{fork.Label}    /    SPLIT   {fork.Split:F2} S");
-            return $"{fork.Label}    /    GATE {fork.Next + 1} OF {HeronRun.Count}";
-        }
         if (r.kind == Rally.COURSE)
         {
             return next < flags.Length ? string.Format(CultureInfo.InvariantCulture, "GATE {0} / {1}", next + 1, flags.Length) : "FINISH";

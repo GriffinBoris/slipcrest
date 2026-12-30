@@ -47,18 +47,12 @@ internal sealed class WakeHistory
         return (float)Sqrt(VehicleDynamics.Gravity * Tanh(k * Max(0, depth)) / k);
     }
 
-    internal void Sample(VehicleDynamics body, double? seaTime = null)
+    internal void Sample(VehicleDynamics body, SandSimulation ground)
     {
-        if (_thisFrame >= PerFrame) return;
-        if (seaTime.HasValue)
-        {
-            if (body.Position.Z > Coast.Blend + 5 || body.Position.Y is > 5 or < -4) return;
-        }
-        else if (Abs(body.Position.X - Wash.X) > Wash.Radius + 5 ||
-                 Abs(body.Position.Z - Wash.Z) > Wash.Radius / Wash.Aspect + 5) return;
+        if (_thisFrame >= PerFrame || !ground.Soggy(body.Position.X, body.Position.Z)) return;
         double share = body.Mass * VehicleDynamics.Gravity / body.Wheels.Length;
         double heft = Pow(share / 900, .33);
-        Bow(body, seaTime, heft);
+        Bow(body, ground, heft);
         foreach (var tire in body.Wheels)
         {
             var arm = body.Orientation * (tire.anchor + Vector3.Up * (float)tire.compression);
@@ -67,8 +61,7 @@ internal sealed class WakeHistory
             // A tire can plane over the bed with its tread still in the water.
             // Only a real ground contact contributes suspended solids.
             double bed = point.Y + (tire.contact ? tire.sink : 0);
-            double depth = seaTime is { } t ? Surf.Level(point.X, point.Z, t) - bed :
-                Wash.Sample(point.X, point.Z, bed).Depth;
+            double depth = ground.Water(point.X, point.Z, bed).Depth;
             if (depth < .003) continue;
             var velocity = body.Velocity + body.Spin.Cross(arm);
             var motion = new Vector2(velocity.X, velocity.Z);
@@ -97,10 +90,10 @@ internal sealed class WakeHistory
     }
 
     // A frame that ploughs through the water pushes a broad wave ahead of it.
-    private void Bow(VehicleDynamics body, double? seaTime, double heft)
+    private void Bow(VehicleDynamics body, SandSimulation ground, double heft)
     {
         var at = body.Position + body.Orientation.Z * (float)(.5 * body.Wheelbase);
-        double level = seaTime is { } t ? Surf.Level(at.X, at.Z, t) : Wash.Level;
+        double level = ground.WaterLevel(at.X, at.Z);
         double draft = body.Draft(level);
         var motion = new Vector2(body.Velocity.X, body.Velocity.Z);
         double speed = motion.Length();
@@ -119,14 +112,7 @@ internal sealed class WakeHistory
         if (Count < Capacity) ++Count;
     }
 
-    // The wash fits on a single fixed canvas. Both cameras on the coast
-    // sample the same impulses on smaller, movable sections of the grid.
-    internal const int Width = 960, Height = 672, Stride = 16;
-    internal const float PixelsPerMetre = 3.2f;
-    internal static Vector2 Scale => new(PixelsPerMetre / Width, PixelsPerMetre / Height);
-
-    internal int Write(double time, Span<float> target) =>
-        Write(time, target, new(Wash.X, Wash.Z), new(Width, Height), PixelsPerMetre);
+    internal const int Stride = 16;
 
     // Each instance has two affine rows, then foam, girth and reach, then age,
     // speed, energy and sediment.

@@ -21,7 +21,9 @@ public partial class TrailStore : RefCounted
     public TrailStore() { }
     public TrailStore(string profile)
     {
-        directory = System.IO.Path.ChangeExtension(profile, null) + "-tracks";
+        // Tracks of the desert stay where they were, in "-tracks". They are heights
+        // over another bed and must never open on this one.
+        directory = System.IO.Path.ChangeExtension(profile, null) + "-island";
     }
 
     public static TrailStore Create(string profile) => new(profile);

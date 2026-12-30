@@ -208,6 +208,8 @@ func correction(g):
 	room.room.hosting=true
 	room.room._notice('{"you":2,"world":"000000000000","code":"0042","name":"Low Sun","public":true}')
 	room.room._notice('{"roster":[[1,0],[2,1],[3,2]]}')
+	# Whoever joins waits for the leader's start before the ride begins.
+	room.room.incoming.append(PackedByteArray([1,0])+room.rally.packet(g))
 	room.tick(g, 1.0 / 60.0)
 	var guest=room.ground
 	var leader:=Soil.new()

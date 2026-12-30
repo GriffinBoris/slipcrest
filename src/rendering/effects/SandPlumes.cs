@@ -172,7 +172,7 @@ public partial class SandPlumes : Node3D
     {
         grit_frame.Clear();
         core_frame.Clear();
-        core_frame.Project(sand.in_flight, sand.clock, sand.air, sand.soil.Front, grit_frame, MAX_PARCELS, GRAINS / 2, sand.field.Flooded, sand.sky_offset);
+        core_frame.Project(sand, grit_frame, MAX_PARCELS, GRAINS / 2);
         core_frame.draw(core);
     }
 
@@ -240,8 +240,7 @@ public partial class SandPlumes : Node3D
                 double r = pulse.energy * (1.30 + .78 * Math.Cos(a * 2.0)) * (1.0 - Mathf.SmoothStep(.14, .25, age));
                 r *= 1.0 + .51 * pulse.damp;
                 Vector3 size_v = new Vector3(1.0f, (float)(.75 + .34 * Math.Sin(a)), 1.18f) * (float)r;
-                Color sand_tint = new Color(0x834122ff).Lerp(new Color(0xeeb875ff), (float)(.5 + .5 * Math.Sin(a)));
-                Color crumb = sand_tint.Lerp(new Color(0x774022ff), (float)(.64 * pulse.damp));
+                Color crumb = SprayBuffer.Crumb(p, .4 - .4 * Math.Sin(a) + .5 * pulse.damp);
                 grit_frame.add(p, size_v, crumb.Lerp(SprayBuffer.Peat, SprayBuffer.Loam(p)));
             }
         }

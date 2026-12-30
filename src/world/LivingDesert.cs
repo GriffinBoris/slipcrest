@@ -3,6 +3,7 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using Slipcrest.Rendering.Effects;
+using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -26,7 +27,7 @@ public partial class LivingDesert : Node3D
     private readonly Queue<Vector2I> _rim = new();
     private Vector2 _surveyed = Vector2.Inf;
     private sealed record Landmark(string Kind, Vector2 Center, Transform3D[] Poses, MultiMeshInstance3D Node);
-    private static float Limit(string kind) => kind switch { "arch" or "spire" => 2000, "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
+    private static float Limit(string kind) => kind switch { "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
     public MultiMesh airborne = new MultiMesh();
     internal readonly DesertFrame Live = new();
     private readonly List<DesertSite> _sites = new();
@@ -137,8 +138,6 @@ public partial class LivingDesert : Node3D
         }
         foreach (var landmarks in _skyline.Values)
             foreach (var landmark in landmarks) Stand(landmark, eyes);
-        foreach (var (kind, pose) in chart.Trails.Visible)
-            if (InReach(kind, pose, eyes)) _scenery[kind].Poses.Add(DesertPlants.Near(kind) > 0 ? pose : Sunk(pose, kind.StartsWith("route") ? 360 : 240, eyes));
         foreach (var (mesh, poses) in _scenery.Values)
         {
             if (poses.Count > mesh.InstanceCount) mesh.InstanceCount = poses.Count * 2;
@@ -321,7 +320,7 @@ public partial class LivingDesert : Node3D
                     group.animate(this, terrain, dist, riders);
                 }
             }
-            if (site.style is DesertMap.STEPPE or DesertMap.SCREE or DesertMap.ARCH)
+            if (site.style is DesertMap.STEPPE or DesertMap.SCREE)
             {
                 tumble(site, terrain, eyes);
             }
@@ -342,10 +341,6 @@ public partial class LivingDesert : Node3D
         double t = terrain.clock;
         double phase = site.seed_id % 331 * .15;
         Vector2 p = site.center;
-        if (site.key.Y == -1000000)
-        {
-            p = Places.All[site.key.X].At + new Vector2(22.0f, 193.0f);
-        }
         double h = terrain.@base(p.X, p.Y) + 33.0 + 8.0 * Math.Sin(.073 * t + phase);
         p += new Vector2((float)(18.0 * Math.Sin(t * .039 + phase)), (float)(18.0 * Math.Cos(t * .054 + phase)));
         Basis rotation = new Basis(Vector3.Up, (float)(t * .025 + phase)) * new Basis(Vector3.Back, (float)(.036 * Math.Sin(t * .51 + phase)));
@@ -359,10 +354,6 @@ public partial class LivingDesert : Node3D
         double t = terrain.clock;
         double phase = site.seed_id % 405 * .148;
         Vector2 origin = site.center;
-        if (site.key.Y == -1000000)
-        {
-            origin = Places.All[site.key.X].At + new Vector2(-42.0f, 211.0f);
-        }
         Vector2 p = origin + new Vector2((float)(41.0 * Math.Sin(t * .08 + phase)), (float)(26.0 * Math.Cos(t * .12 + phase)));
         double distance = Math.Sqrt(DesertMap.distance_sq(p, eyes));
         double density = Mathf.SmoothStep(9.0, 30.0, distance) * (1.0 - Mathf.SmoothStep(326.0, 475.0, distance));
@@ -389,7 +380,7 @@ public partial class LivingDesert : Node3D
     {
         // Advect thistles with the same integrated gusts as the sand. Each
         // travels one cell before it fades, well outside its usual patch.
-        Vector2 along = new Vector2(Sand.DOWNWIND.X, Sand.DOWNWIND.Z);
+        Vector2 along = new Vector2((float)StormFront.X, (float)StormFront.Z);
         Vector2 across = along.Orthogonal();
         Vector4 wind = terrain.flow_at(terrain.clock, new Vector3(site.center.X, 0, site.center.Y));
         for (int i = 0; i < 2; i++)

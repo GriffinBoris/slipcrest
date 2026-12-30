@@ -1,0 +1,125 @@
+using Godot;
+using static System.Math;
+
+namespace Slipcrest.Simulation.Terrain;
+
+// What the renderer needs of the survey. Everything here is worked out from the
+// survey while the game loads, so no picture of it can fall out of step.
+internal static partial class Island
+{
+    internal static Image HeightImage() => Image.CreateFromData(Fine, Fine, false, Image.Format.R16, Relief);
+    internal static Image StateImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, States);
+    internal static Image FlowImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rg8, Flows);
+    internal static Image LevelImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.R16, Bytes(Levels));
+    internal static Image ShoreImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rg16, Bytes(Shores));
+
+    internal static Image TintImage()
+    {
+        var image = Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, Tints);
+        image.GenerateMipmaps();
+        return image;
+    }
+
+    /// <summary>Sand, turf, litter and mud in one image. Lava, sandstone, salt and gravel in the other.</summary>
+    internal static Image[] CoverImages()
+    {
+        var parts = new Image[2];
+        Parallel.For(0, 2, k =>
+        {
+            var data = new byte[Coarse * Coarse * 4];
+            for (int i = 0, n = 4 * k; i < data.Length; i += 4, n += 8)
+                (data[i], data[i + 1], data[i + 2], data[i + 3]) = (Shares[n], Shares[n + 1], Shares[n + 2], Shares[n + 3]);
+            parts[k] = Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, data);
+            parts[k].GenerateMipmaps();
+        });
+        return parts;
+    }
+
+    private static byte[] Bytes(ushort[] data)
+    {
+        var raw = new byte[data.Length * 2];
+        Buffer.BlockCopy(data, 0, raw, 0, raw.Length);
+        return raw;
+    }
+
+    /// <summary>Lights the ground. The first image holds the normal of the bed, how
+    /// far it stands out from its surroundings and the open sky over it. The other
+    /// two hold the height of the horizon in eight directions from east by south,
+    /// which shades any slope for a sun in any place.</summary>
+    internal static Image[] LightImages()
+    {
+        const int reach = 8;
+        var land = new float[Coarse * Coarse];
+        Parallel.For(0, Coarse, row =>
+        {
+            for (int i = 0, n = 4 * row * Fine; i < Coarse; i++, n += 4)
+                land[row * Coarse + i] = Max(0, Raw(n) / 128f - 64);
+        });
+        byte[][] rims = [new byte[land.Length * 4], new byte[land.Length * 4]];
+        for (int k = 0; k < 8; k++) Horizon(land, rims[k / 4], k);
+
+        var light = new byte[Fine * Fine * 4];
+        Parallel.For(0, Fine, row =>
+        {
+            // Noise hides the steps of eight bits on long, low slopes.
+            uint noise = (uint)row * 2654435769u | 1;
+            int up = Max(row - 1, 0), down = Min(row + 1, Fine - 1), high = Max(row - reach, 0), low = Min(row + reach, Fine - 1);
+            for (int i = 0, at = row * Fine * 4; i < Fine; i++, at += 4)
+            {
+                float At(int x, int y) => Raw(2 * (Clamp(x, 0, Fine - 1) + y * Fine)) / 128f;
+                float x = (At(i - 1, row) - At(i + 1, row)) / 4, z = (At(i, up) - At(i, down)) / 4;
+                float scale = 127.5f / MathF.Sqrt(1 + x * x + z * z);
+                noise ^= noise << 13;
+                noise ^= noise >> 17;
+                noise ^= noise << 5;
+                light[at] = (byte)(127.5f + x * scale + (noise & 0xffff) / 65536f);
+                light[at + 1] = (byte)(127.5f + z * scale + (noise >> 16) / 65536f);
+                float bend = 4 * At(i, row) - At(i - reach, row) - At(i + reach, row) - At(i, high) - At(i, low);
+                light[at + 2] = (byte)(127.5f + 127 * Clamp(bend / 14, -1, 1));
+                float shut = 0;
+                int near = (Min(i / 2, Coarse - 1) + Min(row / 2, Coarse - 1) * Coarse) * 4;
+                foreach (var rim in rims)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float sine = MathF.Sin(rim[near + k] * (MathF.PI / 3 / 255));
+                        shut += sine * sine;
+                    }
+                light[at + 3] = (byte)(255 * (1 - shut / 8));
+            }
+        });
+        var grade = Image.CreateFromData(Fine, Fine, false, Image.Format.Rgba8, light);
+        grade.GenerateMipmaps();
+        return [grade, .. rims.Select(rim => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, rim))];
+    }
+
+    // Walk every line of the grid from its far end toward the viewer and keep the
+    // skyline seen so far. Points that sink below it can never matter again.
+    private static void Horizon(float[] land, byte[] into, int direction)
+    {
+        int dx = direction is 7 or 0 or 1 ? 1 : direction is 3 or 4 or 5 ? -1 : 0;
+        int dz = direction is >= 1 and <= 3 ? 1 : direction >= 5 ? -1 : 0;
+        float pitch = 4 * MathF.Sqrt(dx * dx + dz * dz);
+        int channel = direction & 3, lines = dx != 0 && dz != 0 ? 2 * Coarse - 1 : Coarse;
+        Parallel.For(0, lines, () => new (float T, float H)[Coarse], (line, _, crest) =>
+        {
+            // Start each line on the edge that the direction points at.
+            int x = dx > 0 ? Coarse - 1 : dx < 0 ? 0 : line, z = dz > 0 ? Coarse - 1 : dz < 0 ? 0 : line;
+            if (dx != 0 && dz != 0)
+            {
+                if (line < Coarse) z = line;
+                else x = line - Coarse + (dx > 0 ? 0 : 1);
+            }
+            int count = 0;
+            for (float t = 0; (uint)x < Coarse && (uint)z < Coarse; x -= dx, z -= dz, t += pitch)
+            {
+                float h = land[x + z * Coarse], slope = 0;
+                float To(int i) => (crest[i].H - h) / (t - crest[i].T);
+                while (count > 1 && To(count - 1) <= To(count - 2)) count--;
+                if (count > 0) slope = Max(0, To(count - 1));
+                crest[count++] = (t, h);
+                into[4 * (x + z * Coarse) + channel] = (byte)Min(255, MathF.Atan(slope) * (255 * 3 / MathF.PI));
+            }
+            return crest;
+        }, _ => { });
+    }
+}

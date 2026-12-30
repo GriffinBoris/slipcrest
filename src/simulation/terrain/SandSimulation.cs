@@ -19,7 +19,6 @@ public partial class SandSimulation : RefCounted
     private ulong _owner;
     private int _lastRow = int.MinValue;
     private long _rowHash;
-    public bool Flooded => _survey.Flooded;
     public bool Grouped { get; set; }
     public bool Busy { get; set; }
     public int Pending => _slopes.Count;

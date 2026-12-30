@@ -16,9 +16,9 @@ public partial class RideGame
         int count = joining_rescue || layout != 0 ? 2 : 1;
         if (_preparedViews < count)
         {
-            steps.Add("Growing the forest", 6, () => SurveyView(Places.Alder));
+            steps.Add("Growing the forest", 6, () => SurveyView(Places.River));
             steps.Add("Lighting the shoreline", 5, () => SurveyView(Places.Beach));
-            steps.Add("Filling the wash", 3, () => SurveyView(Places.Heron));
+            steps.Add("Reaching the slots", 3, () => SurveyView(Places.Slots));
             steps.Add("Preparing the night sky", 3, () => desert.conditions(2, 0, riders));
             steps.Add("Preparing wind and dust", 3, () => desert.conditions(3, 0, riders));
             steps.Add("Setting the light", 2, () => desert.conditions(weather, 0, riders));

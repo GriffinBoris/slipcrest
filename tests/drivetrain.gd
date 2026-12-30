@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -142,7 +143,7 @@ func test_rescue(s: Sand, kind: int):
 
 
 func test_bog():
-	var s := Sand.new()
+	var s := Dunes.new()
 	var m = MachineApi.Create(s, spec.MachineUtility)
 	m.spawn(Vector2.ZERO)
 	for tick in 2280:

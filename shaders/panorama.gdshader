@@ -1,7 +1,10 @@
 shader_type sky;
 // No camera-dependent cloud intersection in the two photographic skies or
 // the dust storm. Avoid invalidating a shared reflection map as views move.
-#include "res://shaders/skyline.gdshaderinc"
+uniform vec3 solar;
+uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
+uniform float bearing = .785398;
+uniform int climate;
 #include "res://shaders/cumulus.gdshaderinc"
 uniform sampler2D afternoon : filter_linear_mipmap, repeat_enable;
 
@@ -46,8 +49,6 @@ void sky(){
 		col=mix(film,haze_color,exp(-theta*13.5)*.75);
 		col+=vec3(1.,.751,.472)*(.48*exp(-chord*4.)+.82*exp(-chord*18.));
 		col+=vec3(10.,7.,4.5)*(1.-smoothstep(.0043,.0062,chord));
-		vec3 peaks=skyline(col,dir,phi,alt,solar,amber*.45,0.);
-		col=mix(col,peaks,.725*(1.-.33*rim));
 		floor_color=mix(vec3(.46,.295,.154),vec3(.222,.130,.087),amber);
 	}
 	COLOR=mix(floor_color,min(col,vec3(16.)),smoothstep(-.31,-.045,alt));

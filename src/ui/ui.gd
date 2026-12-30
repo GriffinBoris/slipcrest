@@ -155,9 +155,9 @@ func menu(s: Vector2, paused: bool):
 		var title := label
 		if label == "Teleport to rider":
 			v = "View list   ›"
-		elif label == "Desert map":
+		elif label == "Island map":
 			title = "Map"
-			v = "Course   ›" if game.training or game.event.kind else "Open desert   ›"
+			v = "Course   ›" if game.training or game.event.kind else "Open island   ›"
 		elif label == "Garage":
 			title = "Return to garage"
 		elif label == "Quit":
@@ -183,7 +183,7 @@ func menu(s: Vector2, paused: bool):
 		hint = game.session.rally.hint(game.session.room.you)
 	elif list[game.cursor] == "Teleport to rider":
 		hint = "Choose a rider, then {ok} to travel or {cam} to watch."
-	elif list[game.cursor] == "Desert map":
+	elif list[game.cursor] == "Island map":
 		if game.training or game.event.kind:
 			hint = "Inspect the course and your position."
 		elif online:
@@ -200,7 +200,7 @@ func menu(s: Vector2, paused: bool):
 	elif list[game.cursor] == "Vibration":
 		hint = "Controller feedback   /   Separate from camera shake"
 	elif list[game.cursor] == "Map size":
-		hint = "Compact    /    5.1 miles across      Open    /    Full desert"
+		hint = "Compact    /    The island      Open    /    The sea around it too"
 	elif list[game.cursor] == "Replay / Photo":
 		hint = "Watch the last 12 seconds or capture a photo."
 	elif list[game.cursor] == "Weather":
@@ -212,7 +212,7 @@ func menu(s: Vector2, paused: bool):
 			else "{sides}  Day, sunset, night, sandstorm, dusk ride or day cycle"
 		)
 	elif list[game.cursor] == "Mark start":
-		hint = "Park both axles on sand. Return via Drop zone → Marked line."
+		hint = "Park both axles on dry ground. Return via Drop zone → Marked line."
 	elif list[game.cursor] in ["Garage", "Leave ride"]:
 		hint = "Leave this ride and return to the garage."
 	elif paused:
@@ -226,7 +226,7 @@ func menu(s: Vector2, paused: bool):
 
 
 func menu_weight(label: String, paused: bool) -> float:
-	return 1.35 if paused and label in ["Resume", "Desert map"] else 1.
+	return 1.35 if paused and label in ["Resume", "Island map"] else 1.
 
 
 func specs(s: Vector2):
@@ -593,17 +593,6 @@ func replay_bar(s: Vector2):
 	)
 
 
-func fork_marker(cam: Camera3D, size: Vector2, top: float, goal: Vector2, text: String, ink: Color):
-	var at := Vector3(goal.x,game.sand.height(goal.x,goal.y)+6.5,goal.y)
-	if cam.is_position_behind(at):
-		return
-	var p := cam.unproject_position(at)*size/cam.get_viewport().get_visible_rect().size
-	p = p.clamp(Vector2(65.,top+128.),Vector2(size.x-65.,size.y-155.))
-	slash(p.x-52.,p.y-38.,104.,32.,Color("0b1620eb"),6.)
-	txt(p+Vector2(0,-14),text,23,ink,DISPLAY,1)
-	solid(PackedVector2Array([p+Vector2(-12,-6),p+Vector2(12,-6),p+Vector2(0,5)]),ink)
-
-
 func contest(i: int, size: Vector2):
 	var e = game.event
 	var m = game.riders[i]
@@ -631,13 +620,6 @@ func contest(i: int, size: Vector2):
 	elif e.ended:
 		label = e.message
 		detail = "+%d CR    /    %s   RETRY" % [e.last_score, game.controls.hint(game.controls.slots[i], "reset")]
-		if r.Fork and r.finished:
-			var result:String = r.Fork.Label
-			if r.invalid: result += "  UNRANKED"
-			elif r.Fork.LineBest: result += "  PB"
-			if game.active==2: result += "  %.2f S"%r.finished
-			else: result += "   +%d CR"%e.last_score
-			detail = "%s   /   %s RETRY" % [result,game.controls.hint(game.controls.slots[i],"reset")]
 	elif e.kind == hud_labels.RideEventsBuild:
 		label = "%02d / 24   GATES" % e.course.size()
 		detail = "P1   %s   PLACE   •   PAUSE TO SAVE" % game.controls.hint(game.controls.slots[0], "gate")
@@ -651,7 +633,7 @@ func contest(i: int, size: Vector2):
 		label = "%02d / 10     %.1f S" % [r.next, e.limit - e.clock]
 		detail = "PICK A LINE   •   KEEP MOVING" if not i else "FOLLOW P1"
 	else:
-		var goal: Vector2 = r.Fork.Target if r.Fork else e.course[r.next]
+		var goal: Vector2 = e.course[r.next]
 		var delta := goal - Vector2(m.p.x, m.p.z)
 		var feet := roundi(delta.length() * FEET)
 		var facing := Vector2(-cam.basis.z.x, -cam.basis.z.z)
@@ -662,38 +644,18 @@ func contest(i: int, size: Vector2):
 		detail = "%.2f S" % clock
 		if e.record_id in e.records:
 			detail += "    /    BEST  %.2f S" % e.records[e.record_id]
-		if r.Fork:
-			hue = CYAN if r.Fork.Line==1 else ORANGE if r.Fork.Line==2 else PAPER
-			label = r.Fork.Label if not r.Fork.Line else "%s   /   %s   •   %d FT"%[r.Fork.Label,r.Fork.Stage,feet]
-			detail = "%.2f S"%e.clock
-			if r.Fork.Split:
-				detail += "   /   SPLIT  %.2f"%r.Fork.Split
-				if r.Fork.HasDelta:
-					detail += "   %+.2f"%r.Fork.SplitDelta
-			elif e.record_id in e.records:
-				detail += "   /   BEST  %.2f S"%e.records[e.record_id]
 		if r.invalid:
 			detail += "   /   UNRANKED"
-		if r.Fork and r.Fork.Missed:
-			label = "MISSED GATE"
-			detail = "TURN BACK   /   %s RECOVER"%game.controls.hint(game.controls.slots[i],"reset")
-			hue = YELLOW
-		var choice:bool = r.Fork!=null and not r.Fork.Line and not r.Fork.Missed
-		if choice:
-			fork_marker(cam,size,top,r.Fork.Target,"FORD",CYAN)
-			fork_marker(cam,size,top,r.Fork.Alternate,"BANK",ORANGE)
 		var center := Vector2(x - 204, top+39.)
-		if not choice:
-			box(center.x - 30., center.y - 30., 60., 60., Color("0c1821db"))
+		box(center.x - 30., center.y - 30., 60., 60., Color("0c1821db"))
 		var arrow := PackedVector2Array()
 		for p in [Vector2(0, -20), Vector2(17, 16), Vector2(0, 9), Vector2(-17, 16)]:
 			arrow.append(center + p.rotated(angle))
-		if not choice:
-			solid(arrow, hue if r.Fork else YELLOW)
+		solid(arrow, YELLOW)
 		# Map a world target to the local viewport, even when the next
 		# flagged crest is hidden behind the current dune.
 		var at := Vector3(goal.x, game.sand.height(goal.x, goal.y) + 6., goal.y)
-		if not choice and not cam.is_position_behind(at) and feet > 53:
+		if not cam.is_position_behind(at) and feet > 53:
 			var point: Vector2 = cam.unproject_position(at) * size / Vector2(game.views[i].size)
 			point.y = clampf(point.y - 25., top+108., y - 198.)
 			if point.x > 36 and point.x < size.x - 36:
@@ -701,13 +663,13 @@ func contest(i: int, size: Vector2):
 					PackedVector2Array(
 						[point + Vector2(-14, -13), point + Vector2(14, -13), point + Vector2(0, 4)]
 					),
-					hue if r.Fork else YELLOW
+					YELLOW
 				)
 	if e.kind == hud_labels.RideEventsDrag and e.countdown <= 0.:
 		if not e.ended and not r.finished:
 			label = (
 				"%.2f S     •     %d FT"
-				% [e.clock, maxi(0, roundi((e.origin.y + 804.672 - m.p.z) * FEET))]
+				% [e.clock, maxi(0, roundi((e.origin.x + 804.672 - m.p.x) * FEET))]
 			)
 			detail = "0–60   %.2f S" % r.sixty if r.sixty else "0–60 MPH    /    LAUNCH"
 		elif r.finished:

@@ -138,22 +138,16 @@ public partial class FriendLink : RefCounted
         return data.Length == 6 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0)) <= 999999 && data[5] < 6;
     }
 
-    // Keep the saved-world codec independent of the live server's drop list.
-    internal virtual bool WashSupported => false;
-    internal bool Accepts(byte[] raw) => valid_world(raw) && (raw[4] != Places.Heron || WashSupported);
-    // Current relays recognize Razorback as the nearest inland departure.
-    internal int Launch(int site)
-    {
-        if (this is RoomLink && RoomRide.UsesBeacon(site)) return Places.Razor;
-        return site == Places.Heron && !WashSupported ? Places.Launch : Places.Get(site).Id;
-    }
+    // The public relay checks the first place IDs only. A room sends one of those
+    // and names its real start in the beacon.
+    internal int Launch(int site) => this is RoomLink ? Places.Relay : Places.Get(site).Id;
 
     public bool prepare_world(byte[] profile, int zone, int sky)
     {
         if ((uint)zone > byte.MaxValue || (uint)sky > byte.MaxValue) return false;
         // The directory still requires the original six-byte envelope.
-        world = [0, 0, 0, 0, (byte)Places.Get(zone).Id, (byte)sky];
-        return Accepts(world) && valid_ride(profile);
+        world = [0, 0, 0, 0, (byte)zone, (byte)sky];
+        return valid_world(world) && valid_ride(profile);
     }
 
     public virtual bool host(string ip, byte[] profile, int zone, int sky)
@@ -337,7 +331,7 @@ public partial class FriendLink : RefCounted
             {
                 return;
             }
-            if (!Accepts(payload[0..6]) || !valid_ride(payload[6..]))
+            if (!valid_world(payload[0..6]) || !valid_ride(payload[6..]))
             {
                 return;
             }

@@ -131,11 +131,9 @@ public partial class SandSimulation
         var key = patch.Key;
         patch.Stamp = Clock + FreshTime;
         patch.Exposure = Exposure(key);
-        if (Coastal && key.Y * Side * Pitch < Coast.Blend)
-        {
-            double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
-            if (Coast.Height(x, z) is > -1.5 and < 1.5 && Coast.Sample(x, z).Y < 64) _shore.Add(patch);
-        }
+        double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
+        // The strip between the lowest trough and the highest run-up.
+        if (_surface != null && Island.Height(x, z) is > -2.4 and < 2.4 && Island.Shore(x, z).X < 330) _shore.Add(patch);
         _resident.Add(key, patch);
         _lanes.Add(patch);
         Tiles[key] = patch.Height;

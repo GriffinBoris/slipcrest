@@ -3,7 +3,7 @@ extends SceneTree
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
-const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -17,7 +17,7 @@ func expect(ok: bool, message: String):
 
 
 func _initialize():
-	var s := Sand.new()
+	var s := Dunes.new()
 	for model in [spec.MachineMx, spec.MachineUtility, spec.MachineTwin]:
 		wheelie(s, model, false)
 		wheelie(s, model, true)
@@ -29,7 +29,7 @@ func _initialize():
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
-func wheelie(s: Sand, model: int, catch_it: bool):
+func wheelie(s: Dunes, model: int, catch_it: bool):
 	s.reseed(0)
 	var m = MachineApi.Create(s, model)
 	m.spawn(Vector2.ZERO)
@@ -65,7 +65,7 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 
 
 # Free fall isolates the controls from takeoff bank and drivetrain reaction.
-func isolate(s: Sand, assisted: bool, input: Vector3):
+func isolate(s: Dunes, assisted: bool, input: Vector3):
 	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	m.air_assist = assisted

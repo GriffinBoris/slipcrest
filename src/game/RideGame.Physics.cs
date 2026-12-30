@@ -75,7 +75,6 @@ public partial class RideGame
             _rumble(0, riders[0].As<Machine>(), session.last_impact, dt);
             session.last_impact = riders[0].As<Machine>().impact;
             _falls(pair, dt);
-            _wash?.Capture(this);
             _ocean?.Capture(this);
             return;
         }
@@ -106,12 +105,8 @@ public partial class RideGame
                 continue;
             }
             m.step(dt, a[0].AsDouble(), a[1].AsDouble(), a[2].AsDouble(), a[3].AsDouble(), a[4].AsDouble(), a[5].AsBool());
-            if (m.p.Z < Simulation.Terrain.Coast.Blend && m.SeekShore(dt))
-                ReturnToShore(i, m);
-            if (free || m.p.Z is >= World.CoastalForest.Low and < World.CoastalForest.High)
-            {
-                landscape.contact(m);
-            }
+            if (m.SeekShore(dt)) ReturnToShore(i, m);
+            landscape.contact(m);
             if (free && (compact || group) && (group || !session.playing))
             {
                 boundary(m);
@@ -170,7 +165,6 @@ public partial class RideGame
             sand.settle(dt);
             sand.wind_near(riders);
         }
-        _wash?.Capture(this);
         _ocean?.Capture(this);
     }
 

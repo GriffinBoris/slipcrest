@@ -60,16 +60,16 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.layout = 2 if "--horizontal" in args else 1
-	g.site = 14 if "--wash" in args else 0
+	g.site = 28 if "--river" in args else 23
 	if "--cycle" in args:
 		g.weather=5
 	if "--performance" in args:
 		g.prefs.values[4]=4
 	g.prefs.scale = .85
 	g.launch()
-	if "--wash" in args:
+	if "--river" in args:
 		for i in 2:
-			g.riders[i].spawn(g.start_at(14)+Vector2(-2.+i*4.,45.))
+			g.riders[i].spawn(g.start_at(28)+Vector2(-2.+i*4.,-45.))
 			g.riders[i].v.z=12.
 			g.cameras[i].initialized=false
 	for view in g.views:

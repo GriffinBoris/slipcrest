@@ -1,6 +1,7 @@
 using Godot;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
+using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.World;
 
@@ -8,7 +9,7 @@ namespace Slipcrest.World;
 /// A cell is independent of visit order, visibility, world origin and peers.</summary>
 internal sealed class CoastalForest
 {
-    internal const int Size = 32, Low = -2784, High = -1888;
+    internal const int Size = 32;
     internal const int Variants = 6;
     private const int Capacity = 3072;
     private readonly Dictionary<Vector2I, Tree[]> _stands = [];
@@ -56,30 +57,29 @@ internal sealed class CoastalForest
         return Mathf.Lerp(Row(j), Row(j + 1), b) * (1f / uint.MaxValue);
     }
 
-    // This region is planar and camera independent. Low corridors split
-    // mature stands and converge at the two natural water crossings.
+    /// <summary>How thickly trees stand here, from 0 to 1. Woods have clearings,
+    /// and grassland a few trees of its own. Tracks stay open.</summary>
     internal static float Habitat(float x, float z)
     {
+        double growth = Runtime.RideEvents.Runway(x, z) ? 0 : Island.Growth(x, z);
+        if (growth < .04) return 0;
+        double wood = Min(1, Island.Share(x, z, Soil.Litter) + .7 * Island.Share(x, z, Soil.Mud) + .16 * Island.Share(x, z, Soil.Turf));
         float stand = Noise(x * .016f, z * .021f, 215);
         float edge = Noise(x * .047f, z * .041f, 814);
-        float lane = x - 216 + 15 * Mathf.Sin((z + 2350) * .027f) * Mathf.SmoothStep(40, 90, Mathf.Abs(z + 2320));
-        float crossing = Mathf.SmoothStep(7, 18, Mathf.Abs(lane));
-        float trail = Mathf.SmoothStep(4, 11, Mathf.Abs(x + 19 * Mathf.Sin(z * .036f)));
-        // Groundwater and drifting sand keep the wind gap below Whaleback
-        // open. Mature trees give way to young stands along its two banks.
-        float swale = 1;
-        if (Mathf.Abs(x + 828) < 43)
-        {
-            float bank = x + 828 - 4.6f * Mathf.Sin((z + 2390) * .035f)
-                + 1.1f * Mathf.Cos((z + 2320) * .051f);
-            swale = Mathf.SmoothStep(8.2f, 19 + 10 * edge, Mathf.Abs(bank));
-        }
-        return swale * crossing * trail * Mathf.SmoothStep(.28f, .63f, .68f * stand + .32f * edge);
+        return (float)(growth * wood * (1 - Smooth(.02, .14, Island.Wear(x, z)))) * Mathf.SmoothStep(.22f, .57f, .68f * stand + .32f * edge);
+    }
+
+    // Most of the island has no trees. Look at a cell from afar before searching it.
+    private static bool Bare(Vector2I cell)
+    {
+        if (Max(Abs(cell.X + .5), Abs(cell.Y + .5)) * Size >= Island.Half) return true;
+        for (int i = 0; i < 25; i++)
+            if (Island.Growth((cell.X + i % 5 * .25) * Size, (cell.Y + i / 5 * .25) * Size) > .06) return false;
+        return true;
     }
 
     internal Tree[] At(Vector2I cell)
     {
-        if (cell.Y * Size < Low || cell.Y * Size >= High) return [];
         if (_stands.TryGetValue(cell, out var trees)) return trees;
         if (_stands.Count == Capacity) _stands.Remove(_order.Dequeue());
         trees = [.. Survey(cell)];
@@ -93,7 +93,7 @@ internal sealed class CoastalForest
     internal List<Tree> Survey(Vector2I cell)
     {
         _buffer.Clear();
-        if (cell.Y * Size < Low || cell.Y * Size >= High) return _buffer;
+        if (Bare(cell)) return _buffer;
         for (int j = 0; j < 5; ++j)
             for (int i = 0; i < 5; ++i)
             {
@@ -106,48 +106,29 @@ internal sealed class CoastalForest
                 }
                 float x = (a + .12f + .76f * Next()) * (Size / 5f);
                 float z = (b + .12f + .76f * Next()) * (Size / 5f);
-                var zone = Coast.Sample(x, z);
-                if (zone.Y < 41) continue;
-                float y = (float)Coast.Height(x, z);
-                if (zone.X < -.01f)
-                {
-                    // Salt spray and thin soil leave only scattered short
-                    // pines on the stable inland terraces, never on sea stacks.
-                    if (zone.Y < 59 || zone.X > -.71f || y < 10 ||
-                        Next() >= .19f + .52f * Habitat(x, z)) continue;
-                    if (Abs(Coast.Height(x + 1.4f, z) - y) > .86 ||
-                        Abs(Coast.Height(x - 1.4f, z) - y) > .86 ||
-                        Abs(Coast.Height(x, z + 1.4f) - y) > .86 ||
-                        Abs(Coast.Height(x, z - 1.4f) - y) > .86) continue;
-                    float shortPine = .31f + .35f * Next();
-                    _buffer.Add(new(new Vector3(x, y - .27f, z), shortPine,
-                        shortPine * (1.15f + .39f * Next()), Next() * Mathf.Tau,
-                        (int)(3 * Next()), .64f + .39f * Next(), .1f));
-                    continue;
-                }
-                if (y < .12f || y > 16) continue;
-                float peat = Mathf.SmoothStep(.16f, .82f, zone.X);
-                float shelter = (1 - Mathf.SmoothStep(7, 15, y)) * Mathf.SmoothStep(.12f, .72f, y);
-                float coastal = Mathf.SmoothStep(58, 112, zone.Y) * (1 - Mathf.SmoothStep(141, 163, zone.Y));
-                float density = Habitat(x, z) * shelter * (.82f * peat + .35f * coastal * (1 - peat));
-                if (Next() >= density) continue;
-                float pine = Mathf.Clamp(.11f + .79f * Mathf.SmoothStep(.72f, 2.15f, y) + .49f * (1 - peat), 0, 1);
-                bool conifer = Next() < pine;
+                float habitat = Habitat(x, z);
+                if (Next() >= .86f * habitat) continue;
+                float y = (float)Island.Height(x, z);
+                double level = Island.Standing(x, z), damp = Island.Moisture(x, z);
+                // Trees keep their feet out of lakes, streams and most of the tide.
+                if (y < (Island.Share(x, z, Soil.Mud) > .3 ? .1 : 1.1) || y < level + .25) continue;
+                if (Abs(Island.Height(x + 1.6, z) - y) > 1.3 || Abs(Island.Height(x, z + 1.6) - y) > 1.3) continue;
+                // Alder in the wet, pine on the slopes, and short pine in thin soil.
+                bool conifer = Next() < Mathf.Clamp(.95 - .9 * damp + .5 * Smooth(30, 120, y), .06, 1);
                 int type = (int)(Next() * 3) + (conifer ? 0 : 3);
-                float height = (.68f + .54f * Next() + .17f * Next()) * (.68f + .32f * Mathf.SmoothStep(67, 177, zone.Y));
+                float height = (.68f + .54f * Next() + .17f * Next()) * (.5f + .5f * Mathf.SmoothStep(.1f, .6f, habitat));
                 float radial = height * (.82f + .39f * Next());
                 float angle = Next() * Mathf.Tau;
                 float shade = .73f + .55f * Next();
                 // Roots go down into the bed, never over a hollow in it.
-                float seat = y + Min(0, _ground?.Sheet(x, z).X ?? 0) - .02f;
-                _buffer.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade, density));
+                float seat = y + Min(0, (float)(_ground?.Lift(x, z) ?? 0)) - .02f;
+                _buffer.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade, habitat));
             }
         return _buffer;
     }
 
     internal bool Clear(Vector2 at, float radius)
     {
-        if (at.Y < Low || at.Y >= High) return true;
         var low = (Vector2I)((at - Vector2.One * (radius + .5f)) / Size).Floor();
         var high = (Vector2I)((at + Vector2.One * (radius + .5f)) / Size).Floor();
         for (int j = low.Y; j <= high.Y; ++j)

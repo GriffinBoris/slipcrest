@@ -4,7 +4,28 @@ extends SceneTree
 # profile stays untouched. Set GROUND_STILLS to a folder to keep the pictures.
 const Game = preload("res://src/main.tscn")
 const DT := 1./120.
-const NORTH := Vector2(0,1)
+# Name, place, heading and how many ticks a machine drives there first.
+const SPOTS := [
+	["01_dune",Vector2(1376,-740),0.,0],
+	["02_dune_rut",Vector2(1376,-740),0.,128],
+	["03_dune_wide",Vector2(1430,-611),0.,0],
+	["04_beach_wet",Vector2(2410,102.5),0.,0],
+	["05_beach_rut",Vector2(2410,102.5),0.,128],
+	["06_black_ash",Vector2(-1300,1204),-1.57,0],
+	["07_black_ash_rut",Vector2(-1300,1204),-1.57,128],
+	["08_turf",Vector2(57,675),0.,0],
+	["09_turf_rut",Vector2(57,675),0.,146],
+	["10_litter",Vector2(-400,-700),0.,0],
+	["11_mud",Vector2(-60,-1100),PI,0],
+	["12_mud_rut",Vector2(-60,-1100),PI,128],
+	["13_lava",Vector2(-2120,1500),-1.57,0],
+	["14_lava_wide",Vector2(-2120,1500),-1.57,0],
+	["15_salt",Vector2(-1241,1840),-.5,0],
+	["16_sandstone",Vector2(424,1196),0.,0],
+	["17_sandstone_wide",Vector2(424,1196),0.,0],
+	["18_track",Vector2(-820,1050),2.3,0],
+	["19_river_wide",Vector2(-342,-762),-.37,0]
+]
 var g
 var out := OS.get_environment("GROUND_STILLS")
 var checks := 0
@@ -60,11 +81,6 @@ func place(p: Vector2, axis: Vector2, tag: String, near := true, drive := 0):
 		RenderingServer.force_draw(false,1./30.)
 	var photo := root.get_texture().get_image()
 	check(photo!=null and photo.get_width()>=1280,tag+" render")
-	if tag in ["08_salt","10_wall"]:
-		var field=g.fields[0]
-		var columns: int=field.material.get_shader_parameter("column_count")
-		check(columns==field.gravel.get_shader_parameter("column_count"),tag+" ground and stones use the same rock bases")
-		check((columns>0)==(tag=="10_wall"),tag+" nearby outcrop streaming")
 	if out:
 		check(photo.save_png(out.path_join(tag+".png"))==OK,tag+" capture")
 	check(is_finite(level) and is_equal_approx(level,g.sand.height(p.x,p.y)),tag+" view leaves contact height unchanged")
@@ -81,20 +97,9 @@ func run():
 	g.weather=0
 	g.launch()
 	g.ui.hide()
-	await place(Vector2(-214,-259),NORTH,"01_wells",false)
-	await place(Vector2(-217.35,-252),Vector2(.62,1),"02_yard")
-	await place(Vector2(-344,642),Vector2(.49,1),"03_trail")
-	await place(Vector2(-344,642),Vector2(.49,1),"04_trail_wide",false)
-	await place(Vector2(335.8,344),Vector2(-.36,1),"05_ore")
-	await place(Vector2(-137,-86),NORTH,"06_dunes")
-	await place(Vector2(2,-35),NORTH,"07_rut",true,128)
-	await place(Vector2(1332,-600),NORTH,"08_salt")
-	var arch=g.landscape.locate(Vector2i(0,-1000000),g.sand)
-	var along := Vector2(sin(arch.yaw),cos(arch.yaw))
-	await place(arch.center-along*28.,along,"09_arch",false)
-	await place(arch.center+Vector2(along.y,-along.x)*15.-along*6.9,along,"10_wall")
-	await place(Vector2(-214,-255),NORTH,"11_depot_cut",true,146)
-	check(captures==11,"rendered every view")
+	for spot in SPOTS:
+		await place(spot[1],Vector2(sin(spot[2]),cos(spot[2])),spot[0],not spot[0].ends_with("wide"),spot[3])
+	check(captures==SPOTS.size(),"rendered every view")
 	print("Ground detail: ",checks," checks, ",failed," failures")
 	g.garage()
 	await create_timer(.3).timeout

@@ -13,40 +13,52 @@ public partial class SandSimulation
 
     internal TerrainField? Field => _surface;
 
-    private double BedAt(Vector2I cell)
+    private double BedAt(Vector2I cell) => Level(cell.X * Pitch, cell.Y * Pitch);
+    private Vector2 LayerAt(Vector2I cell) => Layering(cell.X * Pitch, cell.Y * Pitch).Layer;
+
+    // How loose the undisturbed ground is, and where it turns firm and damp.
+    private (double Loose, Vector2 Layer) Layering(double x, double z)
     {
-        if (_surface == null) return Owner._bed_height(cell);
-        double x = cell.X * Pitch, z = cell.Y * Pitch;
-        return _surface.Base(x, z) + _surface.Surface(x, z).X;
+        if (_surface == null)
+        {
+            double fresh = Owner._fresh(x, z);
+            return (fresh, Owner.profile(x, z, fresh));
+        }
+        var bed = _surface.Read(x, z);
+        return (bed.Loose, bed.Layer);
     }
 
-    private Vector2 LayerAt(Vector2I cell)
-    {
-        if (_surface == null) return Owner._bed_profile(cell);
-        double x = cell.X * Pitch, z = cell.Y * Pitch;
-        return _surface.Profile(x, z, _surface.Loose(x, z, _surface.Surface(x, z).Y));
-    }
-
-    internal double Base(double x, double z) => _surface?.Base(x, z) ?? Owner.@base(x, z);
+    /// <summary>The surveyed bed without its finer relief. A height picks the
+    /// floor of a passage under it, see TerrainField.Floor.</summary>
+    internal double Base(double x, double z, double y = double.PositiveInfinity) =>
+        _surface?.Floor(x, z, y) ?? Owner.@base(x, z);
     public double Pixel(Vector2I cell) => _grid.Height(cell);
     public double PackedCell(Vector2I cell) => _grid.Pressure(cell);
     public double Packed(double x, double z) => Sample(x, z, Channel.Pressure);
     public double BuriedFloor(double x, double z) => Sample(x, z, Channel.Buried);
     public double Offset(double x, double z) => Sample(x, z);
-    internal bool Coastal => _surface != null;
 
     internal Wash Water(double x, double z, double bed) =>
-        z < Coast.Blend && _surface != null ? Coast.Water(x, z, bed, bed < 1.85 ? Sample(x, z) : 0, SeaClock) :
-        Flooded ? Wash.Sample(x, z, bed) : default;
+        _surface == null ? Owner.water(x, z, bed) : Terrain.Water.At(x, z, bed, SeaClock);
+    internal double WaterLevel(double x, double z) => WaterLevel(x, z, Clock);
+    internal double WaterLevel(double x, double z, double clock) => _surface != null
+        ? Terrain.Water.Level(x, z, clock + SkyOffset)
+        : Owner.water(x, z, -1000) is { Depth: > 0 } water ? water.Surface : double.NegativeInfinity;
+    internal double WaterRise(double x, double z, double vx, double vz) =>
+        _surface == null ? 0 : Terrain.Water.Rise(x, z, vx, vz, SeaClock);
 
     // Whether water or mud can lie here at all.
-    private bool Soggy(double x, double z) =>
-        z < Coast.Blend ? _surface != null : Flooded && Wash.Contains(x, z);
+    internal bool Soggy(double x, double z) => _surface == null || Island.Soggy(x, z);
 
     internal Wash Moist(double x, double z) => Soggy(x, z) ? Water(x, z, Height(x, z)) : default;
 
-    internal double Cover(double x, double z) => _survey.Cover(x, z);
-    internal static double Salt(double x, double z) => TerrainField.Playa(x, z);
+    /// <summary>The share of loose grains and of salt crust in the ground.</summary>
+    internal double Cover(double x, double z) => _surface == null ? 1 : Island.Share(x, z, Soil.Sand);
+    internal double Salt(double x, double z) => _surface == null ? 0 : Island.Share(x, z, Soil.Salt);
+
+    /// <summary>Friction of the material against firm dry sand.</summary>
+    internal double Grip(double x, double z, in Wash wash) =>
+        _surface == null ? 1 : Island.Ground(x, z).Grip * (1 - wash.Slick);
 
     internal double SupportDepth(double x, double z, double offset) => _surface == null
         ? double.PositiveInfinity : Max(0, TerrainField.SedimentDepth(x, z) + offset);
@@ -67,10 +79,10 @@ public partial class SandSimulation
             Mix(Read(cell + Vector2I.Down), Read(cell + Vector2I.One), f), v - cell.Y);
     }
 
-    private double Level(double x, double z) => _surface == null
-        ? Owner._base_level(x, z) : _surface.Base(x, z) + _surface.Surface(x, z).X;
+    private double Level(double x, double z, double y = double.PositiveInfinity) => _surface == null
+        ? Owner._base_level(x, z) : _surface.Floor(x, z, y) + _surface.Lift(x, z);
 
-    public double Height(double x, double z) => Level(x, z) + Sample(x, z);
+    public double Height(double x, double z, double y = double.PositiveInfinity) => Level(x, z, y) + Sample(x, z);
 
     public double TireHeight(double x, double z)
     {
@@ -88,41 +100,38 @@ public partial class SandSimulation
 
     // The normal under a tire, and the undug surface as the tire feels it. It
     // bridges stones and ripples shorter than its own contact.
-    internal Vector3 Footing(double x, double z, out double level)
+    internal Vector3 Footing(double x, double y, double z, out double level)
     {
         const double d = .255;
-        double west = Level(x - d, z), east = Level(x + d, z), north = Level(x, z - d), south = Level(x, z + d);
-        level = .2 * Level(x, z) + .2 * (west + east + north + south);
+        double west = Level(x - d, z, y), east = Level(x + d, z, y), north = Level(x, z - d, y), south = Level(x, z + d, y);
+        level = .2 * Level(x, z, y) + .2 * (west + east + north + south);
         return new Vector3((float)(west + Sample(x - d, z) - east - Sample(x + d, z)), (float)(2 * d),
             (float)(north + Sample(x, z - d) - south - Sample(x, z + d))).Normalized();
     }
 
-    public Vector3 Support(double x, double z)
+    public Vector3 Support(double x, double z, double y = double.PositiveInfinity)
     {
         const double d = .52;
-        return new Vector3((float)(Base(x - d, z) - Base(x + d, z)), (float)(2 * d),
-            (float)(Base(x, z - d) - Base(x, z + d))).Normalized();
+        return new Vector3((float)(Base(x - d, z, y) - Base(x + d, z, y)), (float)(2 * d),
+            (float)(Base(x, z - d, y) - Base(x, z + d, y))).Normalized();
     }
 
     public Vector4 Layers(double x, double z, double cut) =>
-        TireLayers(x, z, cut, z < Coast.Blend && _surface != null ? Water(x, z, Level(x, z) + cut) : default);
+        TireLayers(x, z, cut, Soggy(x, z) ? Water(x, z, Level(x, z) + cut) : default);
 
     internal Vector4 TireLayers(double x, double z, double cut, Wash water)
     {
-        double fresh = _surface == null ? Owner._fresh(x, z) : _surface.Loose(x, z, _surface.Surface(x, z).Y);
-        var layer = _surface?.Profile(x, z, fresh) ?? Owner.profile(x, z, fresh);
+        var (fresh, layer) = Layering(x, z);
         var layers = Material(fresh, layer, cut, Sample(x, z, Channel.Buried), Sample(x, z, Channel.Pressure));
-        if (z < Coast.Blend && water.Moisture > 0)
-        {
-            // Compaction persists below rewetted material. A berm is still
-            // easier to cut than an undisturbed section of the same beach.
-            double fill = Smooth(.008, .078, cut);
-            double packed = Mix(.16, .55, fill) * (1 - .68 * layers.W);
-            double peat = .94 * (1 - .32 * layers.W) * (1 - .17 * layers.Z);
-            layers.X = (float)Mix(Mix(layers.X, packed, water.Beach), peat, water.Mud);
-            layers.Y = (float)Max(layers.Y, Max(water.Mud, .9 * water.Beach));
-            layers.Z = (float)Max(layers.Z, water.Beach * (1 - fill));
-        }
+        if (water.Moisture <= 0) return layers;
+        // Compaction persists below rewetted material. A berm is still
+        // easier to cut than an undisturbed section of the same beach.
+        double fill = Smooth(.008, .078, cut);
+        double packed = Mix(.16, .55, fill) * (1 - .68 * layers.W);
+        double clay = .94 * (1 - .32 * layers.W) * (1 - .17 * layers.Z);
+        layers.X = (float)Mix(Mix(layers.X, packed, water.Beach), clay, water.Mud);
+        layers.Y = (float)Max(layers.Y, Max(water.Mud, .9 * water.Beach));
+        layers.Z = (float)Max(layers.Z, water.Beach * (1 - fill));
         return layers;
     }
 

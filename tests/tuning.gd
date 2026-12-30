@@ -5,6 +5,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Game = preload("res://src/main.tscn")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const SAVE := "res://build/test-tuning.cfg"
 const DT := 1. / 120.
 var checks := 0
@@ -24,7 +25,7 @@ func expect(ok: bool, label: String):
 
 func check():
 	test_shop()
-	var sand := Sand.new()
+	var sand := Dunes.new()
 	var legacy = MachineApi.Create(sand, 0, [2, 1, 2, 1])
 	expect(legacy.power == 2 and legacy.pressure == 0, "legacy four-slot setup")
 	var capped = MachineApi.Create(sand, 0, [8, 9, 8, 6, 5])

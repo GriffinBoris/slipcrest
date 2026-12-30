@@ -5,8 +5,8 @@ using static System.MathF;
 
 namespace Slipcrest.World;
 
-/// <summary>Seeded groundcover around wet hollows, sheltered dune faces
-/// and open strips of salt marsh. All coordinates are in metres.</summary>
+/// <summary>Seeded groundcover: reeds in shallow water, ferns and salal in the
+/// woods, and grass on open soil and behind the beaches.</summary>
 internal sealed class BankPlants
 {
     internal const int Size = 16;
@@ -38,6 +38,9 @@ internal sealed class BankPlants
         return (n >> 8) * (1f / 16777216);
     }
 
+    // Reeds follow the still water of a lake or stream, or else the mean sea.
+    private static float Level(Vector2 p) => (float)Island.Standing(p.X, p.Y) is > -60 and var level ? level : 0;
+
     internal Clump[] At(Vector2I cell, int seed)
     {
         if (_beds.TryGetValue(cell, out var line)) return line;
@@ -63,6 +66,9 @@ internal sealed class BankPlants
         }
     }
 
+    private static float Ground(Vector2 p) => (float)(Island.Height(p.X, p.Y) + Relief.Lift(p.X, p.Y));
+    private static readonly TerrainField Relief = new();
+
     private void Survey(Vector2I cell, int seed)
     {
         _buffer.Clear();
@@ -73,33 +79,21 @@ internal sealed class BankPlants
         for (int group = 0; group < 24; group++)
         {
             var center = corner + new Vector2(Rand(), Rand()) * Size;
-            var zone = Coast.Sample(center.X, center.Y);
-            if (zone.Y < 24 || zone.X < -.12f) continue;
-            float ground = (float)Coast.Height(center.X, center.Y);
-            if (ground < -.135f || ground > 14) continue;
-            bool marsh = zone.X > .23f;
-            bool water = ground < .255f && zone.Y > 55;
+            float ground = (float)Island.Height(center.X, center.Y);
+            if (ground < -.135f || Island.Wear(center.X, center.Y) > .2) continue;
+            float wood = (float)Island.Share(center.X, center.Y, Soil.Litter), mud = (float)Island.Share(center.X, center.Y, Soil.Mud);
+            float turf = (float)Island.Share(center.X, center.Y, Soil.Turf), growth = (float)Island.Growth(center.X, center.Y);
+            float level = Level(center);
+            bool water = ground < level + .255f && (level != 0 || mud > .3f);
+            if (ground < level - .3f || !water && ground < 1.4f) continue;
             float cover = CoastalForest.Noise(center.X * .114f, center.Y * .107f, 7608);
             float meadow = CoastalForest.Noise(center.X * .048f, center.Y * .076f, 358);
-            float density = water ? .86f : marsh ? .83f : .43f;
-            if (marsh && !water && ground < .61f) density *= .61f;
-            // Beyond the beach only the dune toes beside a wood hold any grass.
-            // It thins out uphill, so the tree line has no hard edge.
-            if (!marsh)
-            {
-                float inland = Mathf.SmoothStep(85, 144, zone.Y), toe = 0;
-                if (inland > 0 && zone.Y > 160)
-                    for (int side = 0; side < 4; side++)
-                    {
-                        float away = 9 + 7 * (side % 2);
-                        var near = Coast.Sample(center.X + (side / 2 * 2 - 1) * 6, center.Y - away);
-                        toe = Max(toe, Mathf.SmoothStep(.02f, .4f, near.X) * (1.15f - .035f * away));
-                    }
-                density *= 1 - inland * (1 - toe);
-            }
+            float density = water ? .86f : wood * growth * .83f + turf * (.2f + growth) + mud * .3f;
+            // Grass holds the lee of a beach that carries a little soil.
+            if (density < .1f) density = .5f * Mathf.SmoothStep(.02f, .3f, growth);
             if (Rand() > density * Mathf.SmoothStep(.12f, .57f, cover * .63f + meadow * .37f)) continue;
             float habitat = CoastalForest.Habitat(center.X, center.Y);
-            int kind = water ? 2 : !marsh ? 0 : habitat > .41f && Rand() < .58f ? 3 : Rand() < .83f ? 1 : 0;
+            int kind = water ? 2 : wood < .4f ? 0 : habitat > .41f && Rand() < .58f ? 3 : Rand() < .83f ? 1 : 0;
             int shoots = (int)(Rand() * 11) + (water ? 9 : 8);
             float scale = (.63f + .75f * Rand()) * (kind == 1 ? .57f : kind == 0 ? .77f : .92f);
             float high = kind == 2 ? 1.41f : kind == 3 ? .89f : .83f;
@@ -111,16 +105,14 @@ internal sealed class BankPlants
         {
             var p = corner + new Vector2(Rand(), Rand()) * Size;
             float pick = Rand(), size = Rand(), turn = Rand() * Tau, sun = Rand();
-            var zone = Coast.Sample(p.X, p.Y);
-            if (zone.Y < 74 || zone.X < .02f) continue;
             float habitat = CoastalForest.Habitat(p.X, p.Y);
             if (habitat < .10f) continue;
             float edge = Mathf.SmoothStep(.10f, .34f, habitat) * (1 - .62f * Mathf.SmoothStep(.58f, .95f, habitat));
             float patch = Mathf.SmoothStep(.30f, .62f, CoastalForest.Noise(p.X * .083f, p.Y * .091f, 2291));
             if (pick > edge * patch * .92f) continue;
-            float y = (float)Coast.Ground(p.X, p.Y);
-            if (y < .30f || y > 15) continue;
-            bool alder = Rand() < (y < 1.6f ? .46f : .20f);
+            float y = Ground(p);
+            if (y < Level(p) + .3f) continue;
+            bool alder = Rand() < .2f + .3f * (float)Island.Moisture(p.X, p.Y);
             float scale = (alder ? .72f : .78f) + .62f * size * size;
             _buffer.Add(new(new Vector3(p.X, y - .03f, p.Y), scale * (.92f + .3f * sun), scale, turn, .72f + .42f * sun, alder ? 5 : 4));
         }
@@ -136,12 +128,9 @@ internal sealed class BankPlants
             float a = Rand() * Tau;
             float radius = (kind == 2 ? 1.69f : 2.82f) * Rand();
             var p = patch.Center + new Vector2(Cos(a), Sin(a)) * radius;
-            float y = (float)Coast.Ground(p.X, p.Y);
-            if (y < -.12f || kind == 2 && y > .37f || kind != 2 && y < .026f) continue;
-            float lane = Mathf.SmoothStep(2, 8, Abs(p.X - 216));
-            if (lane < .95f && Abs(p.Y + 2320) < 54 && Rand() > .14f + lane * .74f) continue;
+            float y = Ground(p), rise = y - Level(p);
+            if (rise < -.3f || kind == 2 && rise > .37f || kind != 2 && rise < .03f || Rand() < 4 * Island.Wear(p.X, p.Y)) continue;
             float height = patch.High * patch.Scale * (.63f + .48f * Rand());
-            if (Abs(p.X - 216) < 4 && Abs(p.Y + 2320) < 54) height *= .36f;
             float size = patch.Scale * (.7f + .65f * Rand());
             _buffer.Add(new(new Vector3(p.X, y - .026f, p.Y), size, height, Rand() * Tau, patch.Sun * (.8f + .45f * Rand()), kind));
         }

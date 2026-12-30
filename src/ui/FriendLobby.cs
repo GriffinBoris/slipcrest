@@ -17,19 +17,9 @@ public partial class FriendLobby : RefCounted
     public string message = "";
     public int choice = 0;
     public bool has_camp = false;
-    public bool dry_launch { get; private set; }
-    public bool coastal_launch => zone is Places.Beach or Places.Whale or Places.Alder;
-    public int zone { get; private set; }
-    internal bool Wash { get; private set; }
-    private bool _pairWash;
+    public int zone { get; private set; } = Places.Beach;
 
-    internal void ChooseStart(int site, bool wash)
-    {
-        Wash = wash;
-        _pairWash = site == Places.Heron;
-        dry_launch = _pairWash && !wash;
-        zone = dry_launch || site == RideGame.MARKED ? 0 : site;
-    }
+    internal void ChooseStart(int site) => zone = site == RideGame.MARKED ? Places.Beach : site;
 
     public int cursor = 0;
     public string _draft = string.Concat(Enumerable.Repeat(" ", 16));
@@ -88,12 +78,6 @@ public partial class FriendLobby : RefCounted
         message = "";
     }
 
-    internal void MoveStart(int site)
-    {
-        zone = site;
-        dry_launch = false;
-    }
-
     public string press(string cmd)
     {
         bool back = cmd == "back" || cmd == "pause";
@@ -114,7 +98,7 @@ public partial class FriendLobby : RefCounted
             }
             else if (group() && (cmd is "prev_tab" or "next_tab" || (choice == -1 && cmd is "left" or "right")))
             {
-                MoveStart(Places.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false, Wash));
+                zone = Places.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false);
                 message = "";
             }
             else if ((cmd is "left" or "right") && choice < 2 && (choice == 0 || addresses.Contains(INTERNET)) && addresses.Count > 1)
@@ -378,7 +362,6 @@ public partial class FriendLobby : RefCounted
                 {
                     note = "Host with the drop zone and weather you chose in the garage.";
                 }
-                if (_pairWash) note = "Heron Wash is local. Hosting starts in Launch Valley.";
                 hint = "{vertical}  Select       ";
                 if (addresses.Count > 1)
                 {
@@ -505,7 +488,6 @@ public partial class FriendLobby : RefCounted
             string detail = choice switch
             {
                 -1 => Places.Get(zone).Guide,
-                0 or 3 when dry_launch => "Heron Wash is local. This ride starts in Launch Valley.",
                 0 => $"Start at {drop}. Share the four-digit code with friends.",
                 1 => "Enter the four digits from your friend's pause menu.",
                 2 => "Choose a public ride with a free seat.",

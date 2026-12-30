@@ -160,7 +160,7 @@ func run():
 	expect(pose.size() == 4 and pose[1].is_equal_approx(w.Start),"observer sees matching path")
 	data.encode_float(12,NAN)
 	expect(Worm.Decode(data,g.riders[0].p).is_empty(),"non-finite path rejected")
-	expect(Worm.Decode(w.Encode(),Vector3(2000.,0.,0.)).is_empty(),"unrelated distant path rejected")
+	expect(Worm.Decode(w.Encode(),g.riders[0].p+Vector3(2000.,0.,0.)).is_empty(),"unrelated distant path rejected")
 	g.pause_ride()
 	var before: float = w.Age
 	g.hunt.step(g,DT)

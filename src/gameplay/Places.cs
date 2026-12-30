@@ -1,52 +1,41 @@
 using Godot;
-using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.Runtime;
 
-internal readonly record struct Place(int Id, string Name, Vector2 At, float Heading, string Guide,
-    float Radius, int Landmark, Vector2 Offset, bool Herd = false, bool Balloon = false, bool Dust = false);
+internal readonly record struct Place(int Id, string Name, Vector2 At, float Heading, string Guide, float Radius,
+    bool Camp = false, bool Herd = false, bool Balloon = false, bool Dust = false);
 
 internal static class Places
 {
-    // IDs persist in profiles, camps and invitations. Never recycle a retired ID.
-    internal const int Launch = 0, Sea = 1, Razor = 2, Divide = 4, Pass = 5,
-        Heron = 14, Beach = 15, Alder = 16, Whale = 17, Mirage = 18, Wells = 19, Six = 20, Iron = 21, Whetstone = 22;
+    // IDs persist in profiles, camps and invitations. Never recycle a retired ID:
+    // 0 to 22 belonged to the desert and lead to the first place.
+    internal const int Beach = 23, Blow = 24, Lake = 25, Key = 26, Flats = 27, River = 28, Cauldron = 29,
+        Battery = 30, Reach = 31, Salt = 32, Slots = 33, Field = 34, Ash = 35;
+    /// <summary>What a room tells the public relay, which only knows the first IDs.</summary>
+    internal const int Relay = 2;
+    internal const float Half = 4096;
 
     private static readonly Place[] Table =
     [
-        new(Launch, "Launch Valley", Vector2.Zero, 0, "Follow the orange posts through the arch or ride straight over the jumps.",
-            300, DesertMap.ARCH, Slipcrest.Gameplay.SundialTrail.All[0].At(53), true, true, true),
-        new(Beach, "Kestrel Beach", new(0, -2563), -1.786f, "Follow the surf to the inlet, or cross the first dune for Alder Flats.",
-            160, DesertMap.CAMP, new(-96, 74)),
-        new(Alder, "Alder Flats", new(216, -2350), 0, "Find the creek in the woods. Low ground holds water and deep mud.",
-            220, DesertMap.STEPPE, new(58, 92), true),
-        new(Whale, "Whaleback Dunes", new(-828, -1950), Mathf.Pi, "Descend the open sand toward the coast.",
-            470, DesertMap.SCREE, new(-66, -96), Dust: true),
-        new(Wells, "Copper Wells", District.GARAGE - new Vector2(0, 38), 0, "Service your vehicle in the center of town.",
-            107, DesertMap.GROVE, new(-71, 89), true),
-        new(Iron, "Iron Cut", District.MINE - new Vector2(0, 42), 0, "Pass through the ore yard to reach Iron Gulch.",
-            107, DesertMap.SCREE, new(94, 91), Dust: true),
-        new(Six, "Six Pack", District.PARK + Vector2.Down, 0, "Line up with the flags and link six jumps.",
-            107, DesertMap.CAMP, new(66, 74), Balloon: true),
-        new(Pass, "Star Pass", new(44, 1148), 0, "Choose a trail between the mesas or head south to the tablelands.",
-            310, DesertMap.CAMP, new(71, 10), true, true),
-        new(Sea, "The Great Sea", new(1130, 928), 0, "Head east for long lines through open dunes.",
-            380, DesertMap.STEPPE, new(103, 55), true, Dust: true),
-        new(Razor, "Razorback", new(-828, -1105), 0, "Follow the ridge trail around the old lake.",
-            360, DesertMap.NEEDLES, new(60, 87), Dust: true),
-        new(Divide, "High Divide", new(-955, 1018), 0, "Take Sunset Rim along the western plateau.",
-            390, DesertMap.CAMP, new(-70, 84), Balloon: true),
-        new(Whetstone, "Whetstone Mesa", new(-1441, 962), 0, "Climb the stepped butte, thread the fins, or take the rock tongue down to Red Bluff.",
-            300, DesertMap.SCREE, new(26, -8)),
-        new(Mirage, "Mirage Flats", new(1330, -1180), 0, "Run the standing half mile south across the salt pan.",
-            200, DesertMap.SCREE, new(-191, -47), Dust: true),
-        new(Heron, "Heron Wash", new(Wash.X, Wash.Z - 78), 0, "Cross both channels or follow the dry bank around the wash.",
-            225, DesertMap.GROVE, new(-161, 40), true)
+        new(Beach, "Long Beach", new(2341, 130), 0, "Run the wet sand to the wreck, then climb into the dunes.", 260, true),
+        new(Blow, "The Blow", new(1687, 290), -.52f, "Climb the high dunes. The land drops away behind every crest.", 520, Dust: true),
+        new(Lake, "Glass Lake", new(1128, -420), Mathf.Pi, "Follow the white shore under the trees.", 270, true, true),
+        new(Key, "Lantern Key", new(1974, -2170), 2.25f, "Cross the sandbar to the lighthouse while the tide is low.", 380),
+        new(Flats, "Heron Flats", new(-60, -1038), Mathf.Pi, "Soft mud beside a still bay. Keep rolling or sink to the axles.", 330, true, true),
+        new(River, "Fern River", new(-342, -762), -.37f, "Ride up the stream through the wet woods.", 260, Herd: true),
+        new(Cauldron, "The Cauldron", new(-1339, 317), 2.62f, "A black beach inside a volcano. The sea comes in from the west.", 420),
+        new(Battery, "Battery Point", new(-2204, -874), Mathf.Pi, "Look for the old guns along the cliffs.", 330, true),
+        new(Reach, "Blackreach", new(-2165, 1514), -1.57f, "Pick a way down the broken lava to the surf.", 380),
+        new(Salt, "Old Saltworks", new(-1241, 1840), -.5f, "Flat out between the pans. Salt grips until it gets wet.", 330, true, Dust: true),
+        new(Slots, "Painted Slots", new(424, 1196), 0, "Find a canyon through the mesas to the south coast.", 420, Balloon: true),
+        new(Field, "Kite Field", new(57, 675), 0, "Use the old airstrip, or take a track in any direction.", 330, true, true, true),
+        new(Ash, "Ash Dunes", new(-1300, 1204), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;
-    internal static bool Contains(Vector2 point) =>
-        point.X is >= -2046 and <= 2046 && point.Y is >= -3072 and <= 2556;
+    internal static bool Contains(Vector2 point) => Mathf.Abs(point.X) < Half - 6 && Mathf.Abs(point.Y) < Half - 6;
+
+    internal static bool Has(int id) => Get(id).Id == id;
 
     internal static Place Get(int id)
     {
@@ -55,14 +44,12 @@ internal static class Places
         return Table[0];
     }
 
-    internal static int Next(int site, int step, bool marked, bool wash)
+    internal static int Next(int site, int step, bool marked)
     {
-        int count = Table.Length + (marked ? 1 : 0);
         int i = site == RideGame.MARKED ? Table.Length : 0;
         for (int j = 0; j < Table.Length; j++)
             if (Table[j].Id == site) i = j;
-        do i = Mathf.PosMod(i + step, count);
-        while (!wash && i < Table.Length && Table[i].Id == Heron);
+        i = Mathf.PosMod(i + step, Table.Length + (marked ? 1 : 0));
         return i == Table.Length ? RideGame.MARKED : Table[i].Id;
     }
 

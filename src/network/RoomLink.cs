@@ -16,19 +16,6 @@ public partial class RoomLink : FriendLink
     public WebSocketPeer ws;
     public string endpoint = ENDPOINT;
 
-    // A compatible development relay can exercise the upcoming flooded room.
-    // The shipped game and the current public relay share the dry district.
-    internal static bool SupportsWash(string url)
-    {
-#if DEBUG
-        return OS.GetEnvironment("SLIPCREST_TEST_WASH") == "1" &&
-            Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "ws" && uri.IsLoopback;
-#else
-        return false;
-#endif
-    }
-    internal override bool WashSupported => SupportsWash(endpoint);
-
     public string request = "";
     public int you = 0;
     public string title = "";
@@ -143,7 +130,7 @@ public partial class RoomLink : FriendLink
         else if (data.AsGodotDictionary().ContainsKey("you") && (you == 0 || (recovering && phase == "connecting")))
         {
             byte[] raw = Convert.FromHexString(data.AsGodotDictionary()["world"].AsString());
-            if (!Accepts(raw))
+            if (!valid_world(raw))
             {
                 stop("Incompatible ride settings.");
                 return;

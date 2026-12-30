@@ -17,7 +17,6 @@ public partial class RaceRun : RefCounted
     public Vector3 rotation { get; private set; }
     public double pending { get; set; }
     public bool invalid { get; private set; }
-    public HeronRun? Fork { get; internal set; }
     internal Vector2 Last;
     internal readonly List<Transform3D> Samples = new();
     private double _whip, _settle;
