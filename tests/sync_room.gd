@@ -5,9 +5,8 @@ extends "res://tests/sync_link.gd"
 const CORNER := Vector2(1375.,-740.)
 const CELL := Vector2i(35200,-18944)
 # Level black sand, west and south of the centre. A slip face would fill the cut again.
-# A crossing one metre east and four south of a tile corner, as at (1376, -736), leaves
-# a block of cells apart on any map. That is an open fault of the room, not of the ash.
-const ASH := Vector2(-1324.,1262.)
+# One metre east and four south of a tile corner the wheels cut two tiles at once.
+const ASH := Vector2(-1324.,1264.)
 
 func rider(id: int, count: int, at: Vector2):
 	var g = make_player(5)
@@ -272,6 +271,8 @@ func ten(ms: int, loss: int, stall: bool):
 
 
 func run():
+	# A few grains from a crossing can reach the other wheel's square late.
+	crossing(120,0,ASH)
 	crossing(120,2,CORNER)
 	crossing(250,5,ASH)
 	burst()
