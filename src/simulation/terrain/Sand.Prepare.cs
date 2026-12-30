@@ -12,8 +12,8 @@ public partial class Sand
         Task<Image>? bed = null, light = null, slopes = null, detail = null;
         steps.Add("Surveying the coast", 2, () =>
         {
-            if (park_surface == null) bed = Task.Run(field.ParkImage);
-            if (park_light == null) light = Task.Run(field.LightImage);
+            if (region_height == null) bed = Task.Run(field.RegionHeightImage);
+            if (region_layers == null) light = Task.Run(field.RegionLayersImage);
             if (grade == null) slopes = Task.Run(field.GradeImage);
             if (GroundMesh.sand_table == null) detail = Task.Run(SandDetail.TableImage);
         });
@@ -23,7 +23,7 @@ public partial class Sand
             if (bed == null) return true;
             if (!bed.IsCompleted) return false;
             using var image = bed.GetAwaiter().GetResult();
-            park_surface = ImageTexture.CreateFromImage(image);
+            region_height = ImageTexture.CreateFromImage(image);
             return true;
         });
         steps.Add("Lighting the canyons", 6, () =>
@@ -31,8 +31,8 @@ public partial class Sand
             if (light == null) return true;
             if (!light.IsCompleted) return false;
             using var image = light.GetAwaiter().GetResult();
-            park_light = ImageTexture.CreateFromImage(image);
-            RenderingServer.GlobalShaderParameterSet("ridge_atlas", park_light);
+            region_layers = ImageTexture.CreateFromImage(image);
+            RenderingServer.GlobalShaderParameterSet("ridge_atlas", region_layers);
             return true;
         });
         steps.Add("Sharpening the crests", 2, () =>

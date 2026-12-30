@@ -205,8 +205,8 @@ public partial class GroundMesh : MeshInstance3D
         bind_surface("flow_tex", model.flow_texture());
         bind_surface("horizon_tex", model.shadow_texture());
         bind_surface("twilight_tex", model.twilight_texture());
-        bind_surface("park_height", model.park_texture());
-        bind_surface("park_light", model.light_texture());
+        bind_surface("region_height", model.region_height_texture());
+        bind_surface("region_layers", model.region_layers_texture());
         tracks.Setup(shared);
         _bind_tracks();
         bind_surface("distant_count", FAR_WIDTH);

@@ -19,8 +19,8 @@ public partial class TerrainField
     private static Image Atlas(Image.Format format, byte[] canyon, byte[] shore) =>
         Image.CreateFromData(Side, Side + Coast.Rows * Coast.Pages, false, format, [.. canyon, .. shore]);
 
-    public Image ParkImage() => Atlas(Image.Format.R16, Canyon.Value, Coast.Bed);
-    public Image LightImage() => Atlas(Image.Format.Rgba8, CanyonLayers.Value, Coast.Layers);
+    public Image RegionHeightImage() => Atlas(Image.Format.R16, Canyon.Value, Coast.Bed);
+    public Image RegionLayersImage() => Atlas(Image.Format.Rgba8, CanyonLayers.Value, Coast.Layers);
 
     // The grade of the finished bed every two metres, from the open sea to the
     // southern rim. Distant ground is lit from its mips, so a crest stays sharp

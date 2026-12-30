@@ -102,8 +102,8 @@ public partial class Sand : RefCounted
     // worlds. Deformation pages and the seeded weather remain per-world.
     private static ImageTexture horizon;
     private static ImageTexture surface;
-    private static ImageTexture park_surface;
-    private static ImageTexture park_light;
+    private static ImageTexture region_height;
+    private static ImageTexture region_layers;
     private static ImageTexture grade;
     private static ImageTexture surf_exposure;
     private static ImageTexture twilight;
@@ -258,14 +258,14 @@ public partial class Sand : RefCounted
         return surface;
     }
 
-    public ImageTexture park_texture()
+    public ImageTexture region_height_texture()
     {
-        if (park_surface == null)
+        if (region_height == null)
         {
-            using var image = field.ParkImage();
-            park_surface = ImageTexture.CreateFromImage(image);
+            using var image = field.RegionHeightImage();
+            region_height = ImageTexture.CreateFromImage(image);
         }
-        return park_surface;
+        return region_height;
     }
 
     public ImageTexture grade_texture()
@@ -300,15 +300,15 @@ public partial class Sand : RefCounted
         return twilight;
     }
 
-    public ImageTexture light_texture()
+    public ImageTexture region_layers_texture()
     {
-        if (park_light == null)
+        if (region_layers == null)
         {
-            using var image = field.LightImage();
-            park_light = ImageTexture.CreateFromImage(image);
-            RenderingServer.GlobalShaderParameterSet("ridge_atlas", park_light);
+            using var image = field.RegionLayersImage();
+            region_layers = ImageTexture.CreateFromImage(image);
+            RenderingServer.GlobalShaderParameterSet("ridge_atlas", region_layers);
         }
-        return park_light;
+        return region_layers;
     }
 
     public virtual double @base(double x, double z)

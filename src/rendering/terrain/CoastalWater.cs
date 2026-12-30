@@ -44,8 +44,8 @@ public partial class CoastalWater : MeshInstance3D
         CustomAabb = new Aabb(-65536, -2, -65536, 131072, 4, 63576);
         Visible = false;
         _spectrum ??= LoadField("surf", 1024, Image.Format.Rgba8);
-        _bed = terrain.park_texture();
-        _inlet = terrain.light_texture();
+        _bed = terrain.region_height_texture();
+        _inlet = terrain.region_layers_texture();
         _reefs = terrain.reef_texture();
         _impacts = BreakerSpray.Create(_spray);
         AddChild(_impacts);

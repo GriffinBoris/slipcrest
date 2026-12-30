@@ -17,8 +17,8 @@ uniform float distant_count;
 uniform vec2 patch_center;
 uniform int climate;
 uniform vec2 evening;
-uniform sampler2D park_height : repeat_disable, filter_linear;
-uniform sampler2D park_light : repeat_disable, filter_linear;
+uniform sampler2D region_height : repeat_disable, filter_linear;
+uniform sampler2D region_layers : repeat_disable, filter_linear;
 uniform sampler2D twilight_tex : repeat_enable, filter_linear;
 uniform float cell_pitch;
 // Topography is signed relief relative to the erg. Blue records bedrock
@@ -30,11 +30,11 @@ bool in_canyon(vec2 p){
 	return all(lessThan(abs(p-vec2(0.,512.)),vec2(2044.)));
 }
 vec2 sundial(vec2 p){
-	return in_canyon(p)?textureLod(park_light,sundial_uv(p),0.).ba:vec2(0.);
+	return in_canyon(p)?textureLod(region_layers,sundial_uv(p),0.).ba:vec2(0.);
 }
 float canyon_height(vec2 p){
 	if(!in_canyon(p) || (abs(p.x)<270. && p.y> -280. && p.y<270.))return 0.;
-	return textureLod(park_height,sundial_uv(p),0.).r*511.9921875-256.;
+	return textureLod(region_height,sundial_uv(p),0.).r*511.9921875-256.;
 }
 // Height of the desert, before the canyon and the coast change it.
 float dunes(vec2 p){
@@ -54,7 +54,7 @@ vec3 geology(vec2 p){
 		if(gold>0.)occ=mix(occ,textureLod(twilight_tex,uv,0.).r,gold);
 		if(!shore && inland>=1.)return vec3(occ,0.,0.);
 	}
-	vec4 local=textureLod(park_light,shore?coast_uv(p):sundial_uv(p),0.);
+	vec4 local=textureLod(region_layers,shore?coast_uv(p):sundial_uv(p),0.);
 	vec2 depths=min(vec2(1.),local.rg*local.rg*18.926);
 	occ=mix(mix(depths.r,depths.g,gold),occ,inland);
 	return shore?vec3(occ,clamp(-coast_material(local).x,0.,1.),0.):vec3(occ,local.ba);
@@ -65,7 +65,7 @@ float yard(vec2 p){
 }
 #include "res://shaders/basin.gdshaderinc"
 float coast_base(vec2 p){
-	return p.y<= -3072.?-24.:textureLod(park_height,coast_uv(p),0.).r*255.99609375-96.;
+	return p.y<= -3072.?-24.:textureLod(region_height,coast_uv(p),0.).r*255.99609375-96.;
 }
 float base(vec2 p){
 	if(p.y < -1536.){
@@ -177,7 +177,7 @@ float playa(vec2 p){
 // shelter measured by following the terrain in eight directions.
 float relief_gain(vec2 p){
 	if(p.y < -1960.){
-		vec2 zone=coast_material(textureLod(park_light,coast_uv(p),0.));
+		vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
 		return (1.-.98*smoothstep(.03,.82,abs(zone.x)))*smoothstep(-12.,46.,zone.y);
 	}
 	vec2 q=mod(p+8192.,16384.)-8192.;
@@ -256,7 +256,7 @@ vec4 loam_at(vec2 p,float lod,float peat,float level){
 }
 vec4 loam_sample(vec2 p,float lod){
 	if(p.y> -1960.)return vec4(0.);
-	return loam_at(p,lod,coast_material(textureLod(park_light,coast_uv(p),0.)).x,coast_base(p));
+	return loam_at(p,lod,coast_material(textureLod(region_layers,coast_uv(p),0.)).x,coast_base(p));
 }
 // Match Coast.Standing. Water lies level in the hollows of the low ground. A
 // rut has to be cut deeper before it reaches the same water table.

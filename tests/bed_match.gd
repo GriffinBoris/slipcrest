@@ -55,13 +55,13 @@ void fragment(){
 	plane.material=mat
 	mat.set_shader_parameter("contact_bed",ContactBedApi.survey())
 	mat.set_shader_parameter("haul_roads",true)
-	mat.set_shader_parameter("park_light",world.light_texture())
+	mat.set_shader_parameter("region_layers",world.region_layers_texture())
 	mat.set_shader_parameter("road_map",job.Texture())
 	mat.set_shader_parameter("flow_tex",world.flow_texture())
 	mat.set_shader_parameter("relief_tex",world.relief_texture())
 	mat.set_shader_parameter("drift_tex",world.drift_texture())
 	mat.set_shader_parameter("loam_tex",world.loam_texture())
-	mat.set_shader_parameter("park_height",world.park_texture())
+	mat.set_shader_parameter("region_height",world.region_height_texture())
 	var checks:=0
 	for site:Vector2 in SITES:
 		mat.set_shader_parameter("anchor",site)

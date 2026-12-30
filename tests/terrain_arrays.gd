@@ -270,8 +270,8 @@ func run():
 					printerr("FAIL shadow detached from hub")
 	var s = g.sand
 	var second_world=preload("res://src/simulation/terrain/Sand.cs").new()
-	for key in ["park_height","park_light"]:
-		var survey:Texture2D = second_world.park_texture() if key=="park_height" else second_world.light_texture()
+	for key in ["region_height","region_layers"]:
+		var survey:Texture2D = second_world.region_height_texture() if key=="region_height" else second_world.region_layers_texture()
 		checks+=1
 		if (survey.get_size()!=Vector2(2048,5120)
 				or survey!=g.fields[0].material.get_shader_parameter(key)

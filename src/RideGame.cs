@@ -221,7 +221,7 @@ public partial class RideGame : Node
             steps.Add("Placing camps", 4, PrepareCamps);
             steps.Add("Bringing in wildlife", 5, () => desert.AddChild(life = new LivingDesert()));
             steps.Add("Filling the waterways", 5, PrepareWater);
-            steps.Add("Shaping the cliffs", 4, () => desert.AddChild(CoastalBluffs.Build(sand.park_texture())));
+            steps.Add("Shaping the cliffs", 4, () => desert.AddChild(CoastalBluffs.Build(sand.region_height_texture())));
         }
         steps.Add("Setting up the garage", 3, PrepareGarage);
         steps.Add("Tuning engines", 3, EngineSound.buses);

@@ -38,14 +38,14 @@ uniform float seconds;
 void fragment(){
 	vec2 p=at+floor(FRAGCOORD.xy*vec2(.5,1.))*.3125;
 	float h=base(p);
-	float inland=coast_material(textureLod(park_light,coast_uv(p),0.)).y;
+	float inland=coast_material(textureLod(region_layers,coast_uv(p),0.)).y;
 	float wave=surf_at(p,h,inland,seconds).x;
 	float mm=floor((mod(floor(FRAGCOORD.x),2.)<.5?10000.*(h+32.):100000.*(wave+2.))+.5);
 	COLOR=vec4(mod(mm,256.),mod(floor(mm/256.),256.),floor(mm/65536.),255.)/255.;
 }"""
 	canvas.material = mat
-	mat.set_shader_parameter("park_height", world.park_texture())
-	mat.set_shader_parameter("park_light", world.light_texture())
+	mat.set_shader_parameter("region_height", world.region_height_texture())
+	mat.set_shader_parameter("region_layers", world.region_layers_texture())
 	mat.set_shader_parameter("reef_map", world.reef_texture())
 	mat.set_shader_parameter("height_tex", world.texture())
 	var count := 0

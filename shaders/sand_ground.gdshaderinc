@@ -232,7 +232,7 @@ void vertex(){
 		// function continues gradually outward until the projected spacing is tiny.
 		strength=(1.-smoothstep(.18,.59,length(slope)))*(1.-.88*playa(p));
 		if(p.y< -1960.){
-			vec2 zone=coast_material(textureLod(park_light,coast_uv(p),0.));
+			vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
 			strength*=smoothstep(3.,43.,zone.y)*(1.-smoothstep(.08,.66,abs(zone.x)));
 		}
 		// Raise actual vertices. Fade short waves into their mean height
@@ -405,7 +405,7 @@ void fragment(){
 		rim_light=coarse*max(0.,-mean);
 	}
 	vec2 coast=vec2(0.,384.);
-	if(p.y< -1960.)coast=coast_material(textureLod(park_light,coast_uv(p),0.));
+	if(p.y< -1960.)coast=coast_material(textureLod(region_layers,coast_uv(p),0.));
 #ifdef WOODLAND
 	// The woodland bed carries its own relief at full strength, so hummocks and
 	// the worn bank keep their edges after the mesh gets too coarse for them.

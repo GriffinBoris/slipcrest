@@ -30,7 +30,7 @@ void vertex(){
 	vec2 scattered=(cell+loose)*SPACING;
 	float dist=length((cell+.5)*SPACING-origin);
 	float fade=1.-smoothstep(.62,.98,dist/reach);
-	vec2 zone=coast_material(textureLod(park_light,coast_uv(p),0.));
+	vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
 	float h=fade>.01 && zone.x>-.08 ? base(p) : 0.;
