@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Godot;
+using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.World;
 
@@ -8,7 +9,7 @@ namespace Slipcrest.World;
 /// the solids a machine runs into and named points. kit.py writes the file.</summary>
 internal sealed class LandmarkModel
 {
-    internal enum Seat : byte { Rigid, Draped }
+    internal enum Seat : byte { Rigid, Draped, Lined, Cutting, Floor }
     internal enum Look : byte { Solid, Soft, Beam }
 
     internal sealed record Part(string Name, Seat Seat, Look Look, float Begin, float Range, Vector3[] Points, Vector3[] Normals,
@@ -16,14 +17,17 @@ internal sealed class LandmarkModel
 
     /// <summary>A box grown by a radius. Without any half length it is a ball,
     /// and with one it is a capsule.</summary>
-    internal readonly record struct Solid(string Part, Vector3 At, Basis Turn, Vector3 Half, float Radius);
+    internal readonly record struct Solid(string Part, Seat Seat, Vector3 At, Basis Turn, Vector3 Half, float Radius);
 
-    internal readonly record struct Place(string Part, Vector2 At, float Yaw, float Scale, float Rise, float Lean);
+    internal readonly record struct Place(string Part, Vector2 At, float Yaw, float Scale, float Rise, float Lean, float Light);
 
     internal readonly Dictionary<string, Part> Parts = [];
     internal readonly Solid[] Solids;
     internal readonly Place[] Places;
     internal readonly Dictionary<string, (Vector3 At, Vector3 Toward)> Marks = [];
+    // In the plan of the landmark, like everything else here.
+    internal readonly Passage.Plan[] Bores;
+    internal readonly Passage.Hole[] Holes;
 
     internal LandmarkModel(string name)
     {
@@ -42,13 +46,27 @@ internal sealed class LandmarkModel
         for (int i = 0; i < Solids.Length; i++)
         {
             string part = read.Text();
+            var seat = (Seat)read.Byte();
             Vector3 at = read.Point(), x = read.Point(), y = read.Point(), z = read.Point();
-            Solids[i] = new(part, at, new Basis(x, y, z), read.Point(), read.Float());
+            Solids[i] = new(part, seat, at, new Basis(x, y, z), read.Point(), read.Float());
         }
         Places = new Place[read.Int()];
         for (int i = 0; i < Places.Length; i++)
-            Places[i] = new(read.Text(), new(read.Float(), read.Float()), read.Float(), read.Float(), read.Float(), read.Float());
+            Places[i] = new(read.Text(), new(read.Float(), read.Float()), read.Float(), read.Float(), read.Float(), read.Float(), read.Float());
         for (int n = read.Int(); n > 0; n--) Marks.Add(read.Text(), (read.Point(), read.Point()));
+        Bores = new Passage.Plan[read.Int()];
+        for (int i = 0; i < Bores.Length; i++)
+        {
+            string bore = read.Text();
+            var (first, last) = ((Passage.End)read.Byte(), (Passage.End)read.Byte());
+            var line = new Passage.Station[read.Int()];
+            for (int k = 0; k < line.Length; k++) line[k] = new(read.Float(), read.Float(), read.Float(), read.Float(), read.Float(), read.Float());
+            var relief = read.Plane(((line.Length - 1) * Passage.Along + 1) * (Passage.Across + 1), 2);
+            Bores[i] = new(bore, line, first, last, Array.ConvertAll(relief, value => (short)value / 1000f));
+        }
+        Holes = new Passage.Hole[read.Int()];
+        for (int i = 0; i < Holes.Length; i++)
+            Holes[i] = new(read.Float(), read.Float(), read.Float(), read.Float(), read.Float(), read.Float(), read.Float(), read.Float());
     }
 
     private static Part Shape(ref Reader read)

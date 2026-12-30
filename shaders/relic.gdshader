@@ -1,6 +1,8 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
-#define SUNLIT_GROUND vec3(.365,.385,.40)
+// The bright ground outside lights a wall only as far as the wall sees out.
+varying float outlook;
+#define SUNLIT_GROUND (outlook*vec3(.365,.385,.40))
 #include "res://shaders/ridge_light.gdshaderinc"
 // Everything built or stranded on the island. Vertex colour is a tint around
 // neutral grey with the skylight that reaches the vertex in alpha. UV is in
@@ -11,6 +13,8 @@ uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
 uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
+// The skylight at the place where a loose piece lies in a tunnel.
+instance uniform float within=1.;
 const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15;
 varying vec3 world;
 varying vec3 local;
@@ -28,7 +32,8 @@ void vertex(){
 	// Beyond the sun's shadow map, a place that sees little sky gets no sun.
 	float far=smoothstep(34.,60.,distance(world,CAMERA_POSITION_WORLD));
 	cloudy=under_clouds(world);
-	rim_visibility=ridge_visibility(world,VERTEX.y)*mix(1.,smoothstep(.10,.55,COLOR.a),far);
+	outlook=smoothstep(0.,.42,COLOR.a*within);
+	rim_visibility=ridge_visibility(world,VERTEX.y)*mix(1.,smoothstep(.10,.55,COLOR.a*within),far);
 }
 
 float hash(vec2 p){
@@ -39,7 +44,7 @@ void fragment(){
 	int k=int(kind+.5);
 	vec3 up=mat3(INV_VIEW_MATRIX)*NORMAL;
 	vec3 tint=COLOR.rgb*2.;
-	float open=COLOR.a;
+	float open=COLOR.a*within;
 	vec2 metres=UV;
 	vec2 ux=dFdx(metres),uy=dFdy(metres);
 	float broad=texture(grain,world.xz*.083+world.y*vec2(.11,.07)).r;
@@ -169,8 +174,11 @@ void fragment(){
 		rough=.62+.35*f.b;
 	}
 	else if(k==CEMENT){
-		vec3 scan=texture(scans,vec3(metres*.33,4.)).rgb;
-		vec3 f=texture(form,vec3(metres*.33,4.)).rgb;
+		// Two layings of the scan hide its repeat along a tunnel.
+		float other=smoothstep(.42,.58,broad);
+		vec2 q=metres*.33,r=metres.yx*vec2(.27,-.27)+.37;
+		vec3 scan=mix(texture(scans,vec3(q,4.)).rgb,texture(scans,vec3(r,4.)).rgb,other);
+		vec3 f=mix(texture(form,vec3(q,4.)).rgb,texture(form,vec3(r,4.)).rgb,other);
 		finish=scan*tint*vec3(1.16,1.10,1.02)*(.85+.3*fine);
 		// Rain washes soot and algae down from every edge.
 		float stain=smoothstep(.45,.78,run)*upright*(.35+.65*wear);

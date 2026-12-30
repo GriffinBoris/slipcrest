@@ -103,27 +103,30 @@ public partial class LandmarkStage : Node3D
         arrays[(int)Mesh.ArrayType.Index] = corners.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        var paint = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true, Roughness = .95f, MetallicSpecular = .2f, Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1Scale = Vector3.One * .5f,
-            AlbedoTexture = GD.Load<Texture2D>("res://assets/sand/grain.jpg"), AlbedoColor = new Color(2.2f, 2.85f, 4.4f)
-        };
+        var paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://tests/landmark_ground.gdshader") };
+        paint.SetShaderParameter("grain", GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
+        var holes = Landmarks.Passages.SelectMany(passage => passage.Holes).ToArray();
+        paint.SetShaderParameter("count", holes.Length);
+        paint.SetShaderParameter("holes", holes.Select(hole => new Vector4((float)hole.X, (float)hole.Z, (float)hole.TurnX, (float)hole.TurnZ)).ToArray());
+        paint.SetShaderParameter("shapes", holes.Select(hole => new Vector4((float)hole.Long, (float)hole.Wide, (float)hole.Round, 0)).ToArray());
         AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = paint });
     }
 
-    /// <summary>A point beside the landmark, this far above its ground.</summary>
-    public Vector3 point(double x, double z, double rise)
+    /// <summary>A point beside the landmark, this far above its ground or above the
+    /// floor of its tunnel.</summary>
+    public Vector3 point(double x, double z, double rise, bool under)
     {
         var p = _anchor * new Vector3((float)x, 0, (float)z);
+        if (under && Landmarks.Passages.Count > 0) return p with { Y = (float)(Landmarks.Passages[0].Foot(p.X, p.Z) + rise) };
         return p with { Y = Math.Max((float)Ground(p.X, p.Z), -.3f) + (float)rise };
     }
 
     /// <summary>A machine to judge the size by.</summary>
-    public void machine(double x, double z, double yaw, string name)
+    public void machine(double x, double z, double yaw, string name, bool under)
     {
         var body = new MeshInstance3D { Mesh = VehicleRig.catalog(VehicleRig.HEAVY)[name].AsGodotArray()[0].As<Mesh>() };
         AddChild(body);
         body.Transform = _anchor * new Transform3D(new Basis(Vector3.Up, (float)yaw), Vector3.Zero);
-        body.Position = point(x, z, .35);
+        body.Position = point(x, z, .35, under);
     }
 }

@@ -21,9 +21,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 # Kinds of surface, in the order relic.gdshader tests them.
 (PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK) = range(16)
-# How a part stands: at the height of the anchor, or with every vertex on the
-# ground below it.
-RIGID, DRAPED = 0, 1
+# How a part stands: at the height of the anchor, with every vertex on the ground
+# below it or on the floor of a tunnel, or between both: metres above that floor
+# up to FIXED but never above the ground, and at TALL the edge of the ground. A
+# floor lies exactly where wheels meet it.
+RIGID, DRAPED, LINED, CUTTING, FLOOR = 0, 1, 2, 3, 4
+FIXED, TALL = 5.0, 6.0
 # Which shader draws a part.
 SOLID, SOFT, BEAM = 0, 1, 2
 X, Y, Z = np.eye(3)
@@ -80,6 +83,7 @@ class Kit:
         self.origin, self.axes = np.zeros(3), np.eye(3)
         self.kind, self.age, self.tint = STEEL, 0.5, np.full(3, 0.5)
         self.parts, self.solids, self.places, self.marks = {}, [], [], []
+        self.bores, self.holes = [], []
         self.open = None
         self.part("main")
 
@@ -378,15 +382,18 @@ class Kit:
     def place(self, part, x, z, yaw=0.0, scale=1.0, rise=0.0, lean=0.0):
         """Stand a part on the ground at a point. Without any it stands at the
         anchor. Lean is the share of the slope that it follows."""
-        self.places.append((part, x, z, yaw, scale, rise, lean))
+        self.places.append((part, x, z, yaw, scale, rise, lean, 1.0))
 
     # Finish --------------------------------------------------------------
 
-    def bake(self, floor=0.0, ground=0.55, samples=96, bounces=2, albedo=0.30, extra=None):
-        """Skylight for every part that has none of its own."""
+    def bake(self, floor=0.0, ground=0.55, samples=96, bounces=2, albedo=0.30, extra=None, adapt=1.0, glow=None):
+        """Skylight for every part that has none of its own. Adapt below one lifts
+        the dark like an eye that has grown used to it. Glow adds light at points
+        with normals."""
         merged = {k: gather(v["blocks"]) for k, v in self.parts.items() if v["blocks"]}
         moving = {p[0] for p in self.places}
-        for group in ([k for k in merged if k not in moving], *[[k] for k in merged if k in moving]):
+        fixed = [k for k in merged if k not in moving]
+        for group in (fixed, *[[k] for k in merged if k in moving]):
             solid = [k for k in group if self.parts[k]["look"] == SOLID and self.parts[k]["shade"] and not self.parts[k]["begin"]]
             points = [merged[k]["p"] for k in solid]
             faces, base = [], 0
@@ -399,8 +406,26 @@ class Kit:
             with Tracer(np.vstack(points) if points else np.zeros((3, 3)), np.vstack(faces) if faces else np.zeros((1, 3), "i4")) as tracer:
                 for k in group:
                     m = merged[k]
-                    seen = tracer.light(m["p"], m["n"], floor, ground, samples, bounces, albedo)
+                    # The foot of a wall stands in the floor and would look out below it.
+                    spots = m["p"]
+                    if self.parts[k]["seat"] in (LINED, CUTTING):
+                        spots = np.where(((spots[:, 1] < 0.45) & (m["n"][:, 1] < 0.6))[:, None], spots * (1, 0, 1) + (0, 0.45, 0) + 0.10 * m["n"], spots)
+                    seen = tracer.light(spots, m["n"], floor, ground, samples, bounces, albedo)
+                    if glow is not None and k not in moving:
+                        seen = seen + glow(spots, m["n"])
+                    seen = np.minimum(1, seen) ** adapt
                     m["light"] = np.where(np.isnan(m["light"]), seen, m["light"])
+                if group is fixed:
+                    # What stands in a tunnel is as dark as its place.
+                    inside = [i for i, p in enumerate(self.places) if self.parts[p[0]]["seat"] == LINED]
+                    if inside:
+                        spots = np.array([(self.places[i][1], 0.7, self.places[i][2]) for i in inside])
+                        dim = np.mean([tracer.light(spots, np.tile(unit(n), (len(spots), 1)), floor, ground, samples * 2, bounces, albedo)
+                                       for n in ((0.7, 0.7, 0), (-0.7, 0.7, 0), (0, 0.7, 0.7), (0, 0.7, -0.7))], axis=0)
+                        if glow is not None:
+                            dim = dim + glow(spots, np.tile(Y, (len(spots), 1)))
+                        for i, light in zip(inside, dim):
+                            self.places[i] = (*self.places[i][:-1], min(1.0, float(light)) ** adapt)
         self.merged = {}
         for name, m in merged.items():
             size, part = self.parts[name]["chunk"], self.parts[name]
@@ -435,13 +460,19 @@ class Kit:
         text = lambda s: struct.pack("<B", len(s)) + s.encode()
         body += struct.pack("<i", len(self.solids))
         for part, centre, axes, half, radius in self.solids:
-            body += text(part) + np.concatenate([centre, axes.ravel(), half, [radius]]).astype("<f4").tobytes()
+            body += text(part) + struct.pack("<B", self.parts[part]["seat"]) + np.concatenate([centre, axes.ravel(), half, [radius]]).astype("<f4").tobytes()
         body += struct.pack("<i", len(self.places))
         for part, *numbers in self.places:
             body += text(part) + np.array(numbers, "<f4").tobytes()
         body += struct.pack("<i", len(self.marks))
         for name, at, toward in self.marks:
             body += text(name) + np.concatenate([at, toward]).astype("<f4").tobytes()
+        # Tunnels: stations, how both ends meet the ground, and the relief in millimetres.
+        body += struct.pack("<i", len(self.bores))
+        for bore in self.bores:
+            body += text(bore.name) + struct.pack("<BBi", bore.first, bore.last, len(bore.line)) + bore.line.astype("<f4").tobytes()
+            body += planes(np.round(bore.relief.ravel() * 1000).astype("<i2"))
+        body += struct.pack("<i", len(self.holes)) + np.array(self.holes, "<f4").tobytes()
         path = ROOT / "assets/landmarks" / (self.name + ".bin")
         path.write_bytes(b"SLM1" + struct.pack("<i", len(body)) + zlib.compress(bytes(body), 9))
         print(f"{self.name}: {len(shapes)} parts, {raw} triangles modelled, {counts.tolist()} by level, {vertices} vertices, {len(self.solids)} solids, {path.stat().st_size / 1024:.0f} KB", flush=True)

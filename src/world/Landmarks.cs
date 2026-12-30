@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.World;
 
@@ -13,7 +14,8 @@ public partial class Landmarks : Node3D
     [
         new("calloway", new(2396, 380), .16f),
         new("lugger", new(2276, -720), 2.1f),
-        new("lantern", new(2560, -2640), 2.5f)
+        new("lantern", new(2560, -2640), 2.5f),
+        new("battery", new(-2238.6f, -933.4f), .960f)
     ];
 
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
@@ -37,6 +39,8 @@ public partial class Landmarks : Node3D
     // What only shows after dark.
     private readonly List<Node3D> _night = [];
     private readonly List<SpotLight3D> _lamps = [];
+    internal readonly List<Passage> Passages = [];
+    internal readonly LandmarkSolids Solids = new();
     private float _dusk = -1;
 
     // Plates are thin, so both of their sides cast.
@@ -53,6 +57,7 @@ public partial class Landmarks : Node3D
     internal void Raise(Func<double, double, double> ground, Func<double, double, Color> soil)
     {
         foreach (var site in Sites) Raise(site, new LandmarkModel(site.Model), ground, soil);
+        Solids.Settle();
     }
 
     /// <summary>Banks of loose ground take the linear colour of the soil they lie on.</summary>
@@ -61,17 +66,43 @@ public partial class Landmarks : Node3D
         var anchor = Pose(site.At, site.Yaw, ground);
         var root = new Node3D { Name = site.Model, Transform = anchor };
         AddChild(root);
+        var passage = model.Bores.Length == 0 ? null : Dig(model, anchor, ground);
+        if (passage != null) Passages.Add(passage);
         var placed = model.Places.ToLookup(place => place.Part);
         foreach (var part in model.Parts.Values)
         {
             var laid = part;
-            if (part.Seat == LandmarkModel.Seat.Draped) laid = laid with { Points = Drape(part.Points, anchor, ground) };
+            bool stands = placed.Contains(part.Name);
+            if (part.Seat != LandmarkModel.Seat.Rigid && !stands) laid = laid with { Points = Drape(part, anchor, ground, passage) };
             if (part.Look == LandmarkModel.Look.Soft) laid = laid with { Shade = Match(part, anchor, soil) };
             var mesh = LandmarkModel.Mesh(laid);
             var shadow = part.Look == LandmarkModel.Look.Solid ? LandmarkModel.Shadow(laid) : null;
-            if (!placed.Contains(part.Name)) Hang(root, part, mesh, shadow, Transform3D.Identity);
+            if (!stands) Hang(root, part, mesh, shadow, Transform3D.Identity, 1);
             if (model.Marks.TryGetValue(part.Name, out var hub)) Turn((Node3D)root.GetChild(-1), part, hub);
-            foreach (var place in placed[part.Name]) Hang(root, part, mesh, shadow, anchor.AffineInverse() * Stand(place, anchor, ground));
+            foreach (var place in placed[part.Name]) Hang(root, part, mesh, shadow, anchor.AffineInverse() * Stand(place, anchor, Below(part.Seat)), place.Light);
+        }
+        foreach (var pose in Poses(model, anchor, ground, passage)) Solids.Add(pose.Solid, pose.Pose);
+
+        Func<double, double, double> Below(LandmarkModel.Seat seat) => seat == LandmarkModel.Seat.Lined ? passage!.Foot : ground;
+    }
+
+    /// <summary>Where the solids of a landmark stand. A headless game needs only these
+    /// and the tunnels.</summary>
+    internal static IEnumerable<(LandmarkModel.Solid Solid, Transform3D Pose)> Poses(LandmarkModel model, Transform3D anchor,
+        Func<double, double, double> ground, Passage? passage)
+    {
+        var placed = model.Places.ToLookup(place => place.Part);
+        foreach (var solid in model.Solids)
+        {
+            var below = solid.Seat == LandmarkModel.Seat.Lined ? passage!.Foot : ground;
+            if (placed.Contains(solid.Part))
+                foreach (var place in placed[solid.Part]) yield return (solid, Stand(place, anchor, below));
+            else if (solid.Seat == LandmarkModel.Seat.Rigid) yield return (solid, anchor);
+            else
+            {
+                var p = anchor * solid.At;
+                yield return (solid, anchor with { Origin = anchor.Origin with { Y = (float)below(p.X, p.Z) } });
+            }
         }
     }
 
@@ -114,7 +145,7 @@ public partial class Landmarks : Node3D
     }
 
     // Shadows fall beyond a hundred metres only from the baked light.
-    private static void Hang(Node3D root, LandmarkModel.Part part, Mesh mesh, Mesh? shadow, Transform3D pose)
+    private static void Hang(Node3D root, LandmarkModel.Part part, Mesh mesh, Mesh? shadow, Transform3D pose, float light)
     {
         var item = new MeshInstance3D
         {
@@ -126,6 +157,7 @@ public partial class Landmarks : Node3D
             VisibilityRangeEnd = part.Range,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
+        if (light < 1) item.SetInstanceShaderParameter("within", light);
         root.AddChild(item);
         if (shadow != null && part.Begin < 60)
             item.AddChild(new MeshInstance3D
@@ -156,15 +188,53 @@ public partial class Landmarks : Node3D
             return soil(p.X, p.Z) with { A = shade.A };
         })];
 
-    /// <summary>Lift each vertex by the ground below it.</summary>
-    private static Vector3[] Drape(Vector3[] points, Transform3D anchor, Func<double, double, double> ground)
+    // Heights in the model of a cutting, see kit.py.
+    private const double Fixed = 5, Tall = 6;
+
+    /// <summary>Lift each vertex by the ground below it or the floor of its tunnel.</summary>
+    private static Vector3[] Drape(LandmarkModel.Part part, Transform3D anchor, Func<double, double, double> ground, Passage? passage)
     {
-        var laid = new Vector3[points.Length];
-        for (int i = 0; i < points.Length; i++)
+        var laid = new Vector3[part.Points.Length];
+        Parallel.For(0, laid.Length, i =>
         {
-            var p = anchor * points[i];
-            laid[i] = points[i] with { Y = points[i].Y + (float)ground(p.X, p.Z) - anchor.Origin.Y };
-        }
+            var point = part.Points[i];
+            var p = anchor * point;
+            double hill = part.Seat is LandmarkModel.Seat.Lined or LandmarkModel.Seat.Floor ? 0 : ground(p.X, p.Z), height = point.Y + hill;
+            if (part.Seat == LandmarkModel.Seat.Floor) height = passage!.Bed(p.X, p.Z);
+            else if (part.Seat != LandmarkModel.Seat.Draped)
+            {
+                double floor = passage!.Foot(p.X, p.Z);
+                double held = floor + Math.Min(Math.Min(point.Y, Fixed), Math.Max(0, hill - floor));
+                height = part.Seat == LandmarkModel.Seat.Lined || point.Y <= 0 ? floor + point.Y
+                    : point.Y >= Tall ? hill + point.Y - Tall : held + Math.Max(0, point.Y - Fixed) * (hill - held);
+            }
+            laid[i] = point with { Y = (float)(height - anchor.Origin.Y) };
+        });
         return laid;
+    }
+
+    /// <summary>The tunnels of a landmark, moved from its plan to the map.</summary>
+    internal static Passage Dig(LandmarkModel model, Transform3D anchor, Func<double, double, double> ground)
+    {
+        (double X, double Z) Turned(double x, double z)
+        {
+            var p = anchor.Basis * new Vector3((float)x, 0, (float)z);
+            return (p.X, p.Z);
+        }
+        var plans = Array.ConvertAll(model.Bores, bore => bore with
+        {
+            Line = Array.ConvertAll(bore.Line, at =>
+            {
+                var (x, z) = Turned(at.X, at.Z);
+                return at with { X = x + anchor.Origin.X, Z = z + anchor.Origin.Z };
+            })
+        });
+        var holes = Array.ConvertAll(model.Holes, hole =>
+        {
+            var (x, z) = Turned(hole.X, hole.Z);
+            var (a, b) = Turned(hole.TurnX, hole.TurnZ);
+            return hole with { X = x + anchor.Origin.X, Z = z + anchor.Origin.Z, TurnX = a, TurnZ = b };
+        });
+        return new(plans, holes, ground);
     }
 }

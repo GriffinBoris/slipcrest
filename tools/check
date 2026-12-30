@@ -91,6 +91,7 @@ SUITES = {
         "day_cycle": "Day cycle",
         "open_desert": "Open Desert",
         "places": "Places",
+        "passage": "Passage",
     },
     "presentation": {
         "audio": "Audio",

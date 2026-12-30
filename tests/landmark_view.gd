@@ -2,7 +2,8 @@ extends SceneTree
 
 # Look at one landmark from given places and time it. Arguments after --:
 # site=calloway climate=0 sea=-.3 car=x,z,yaw time and shots label:x,z,height:x,z,height[:fov]
-# in metres around its anchor. LANDMARK_STILLS keeps the pictures.
+# in metres around its anchor. A label with an underscore in front counts heights
+# from the floor of a tunnel. LANDMARK_STILLS keeps the pictures.
 # The game's balanced preset in split screen.
 const SCALE := .8
 const Stage = preload("res://tests/LandmarkStage.cs")
@@ -40,7 +41,7 @@ func run():
 	root.add_child(stage)
 	stage.raise(site, climate, sea)
 	for car in cars:
-		stage.machine(float(car[0]), float(car[1]), float(car[2]), car[3] if car.size() > 3 else "UTV")
+		stage.machine(float(car[0]), float(car[1]), float(car[2]), car[3] if car.size() > 3 else "UTV", car.size() > 4)
 	var camera := Camera3D.new()
 	camera.near = .08
 	camera.far = 9000.
@@ -51,7 +52,8 @@ func run():
 		var a = shot[1].split_floats(",")
 		var b = shot[2].split_floats(",")
 		camera.fov = float(shot[3]) if shot.size() > 3 else 60.
-		camera.look_at_from_position(stage.point(a[0], a[1], a[2]), stage.point(b[0], b[1], b[2]))
+		var under: bool = shot[0].begins_with("_")
+		camera.look_at_from_position(stage.point(a[0], a[1], a[2], under), stage.point(b[0], b[1], b[2], under))
 		await draw(12)
 		if out:
 			root.get_texture().get_image().save_jpg(out.path_join(site + "_" + shot[0] + ("" if climate == 0 else "_c" + str(climate)) + ".jpg"), .92)
