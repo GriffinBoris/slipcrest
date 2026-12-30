@@ -1,3 +1,4 @@
+using Slipcrest.Runtime;
 using Slipcrest.Simulation.Terrain;
 using Godot;
 using GArray = Godot.Collections.Array<Godot.Image>;
@@ -36,20 +37,27 @@ public partial class TrackAtlas : RefCounted
         internal readonly Texture2DArray[] Textures = new Texture2DArray[channels.Length];
         internal int Uploads;
 
-        internal void Allocate()
+        internal void Allocate(LoadingSteps? steps)
         {
-            var copies = new GArray();
-            copies.Resize(Width * Width);
             for (int i = 0; i < Formats.Length; i++)
             {
-                using var blank = Image.CreateEmpty(tile, tile, false, Formats[i]);
-                for (int layer = 0; layer < copies.Count; ++layer) copies[layer] = blank;
-                Textures[i] = new Texture2DArray();
-                var error = Textures[i].CreateFromImages(copies);
-                if (error != Error.Ok) throw new InvalidOperationException($"Track atlas allocation failed ({error})");
+                int channel = i;
+                if (steps == null) AllocateChannel(channel);
+                else steps.Add("Preparing tyre tracks", 2, () => AllocateChannel(channel));
             }
-            copies.Clear();
-            ((Godot.Collections.Array)copies).Dispose();
+        }
+
+        private void AllocateChannel(int channel)
+        {
+            var copies = new GArray();
+            using var array = (Godot.Collections.Array)copies;
+            using var blank = Image.CreateEmpty(tile, tile, false, Formats[channel]);
+            copies.Resize(Width * Width);
+            for (int layer = 0; layer < copies.Count; ++layer) copies[layer] = blank;
+            var texture = new Texture2DArray();
+            var error = texture.CreateFromImages(copies);
+            if (error != Error.Ok) throw new InvalidOperationException($"Track atlas allocation failed ({error})");
+            Textures[channel] = texture;
         }
 
         internal Page? Claim(Vector2I key)
@@ -160,12 +168,12 @@ public partial class TrackAtlas : RefCounted
         else Allocate();
     }
 
-    private void Allocate()
+    internal void Allocate(LoadingSteps? steps = null)
     {
         _near.Pool = new Pool(Near, Tile + 1, Image.Format.Rf, Image.Format.R8, Image.Format.Rgh);
         _far.Pool = new Pool(Far, Small * 2 + 1, Image.Format.Rf);
-        _near.Pool.Allocate();
-        _far.Pool.Allocate();
+        _near.Pool.Allocate(steps);
+        _far.Pool.Allocate(steps);
     }
 
     public void Detach()

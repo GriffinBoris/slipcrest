@@ -21,6 +21,12 @@ public partial class SandDetail : RefCounted
 
     public static ImageTexture CreateTable()
     {
+        using var image = TableImage();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    internal static Image TableImage()
+    {
         var pixels = new byte[Side * Side * 4];
         Parallel.For(0, Side, new ParallelOptions { MaxDegreeOfParallelism = 4 }, row =>
         {
@@ -36,7 +42,6 @@ public partial class SandDetail : RefCounted
                 pixels[k + 3] = (byte)MathF.Round(255 * Grain(x + 197, y + 197));
             }
         });
-        using var image = Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, pixels);
-        return ImageTexture.CreateFromImage(image);
+        return Image.CreateFromData(Side, Side, false, Image.Format.Rgba8, pixels);
     }
 }

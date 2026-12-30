@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -8,11 +9,12 @@ public partial class Sand
     // Publish the finished images separately on the main thread.
     internal void Prepare(LoadingSteps steps)
     {
-        Task<Image>? bed = null, light = null;
+        Task<Image>? bed = null, light = null, detail = null;
         steps.Add("Surveying the coast", 2, () =>
         {
             if (park_surface == null) bed = Task.Run(field.ParkImage);
             if (park_light == null) light = Task.Run(field.LightImage);
+            if (GroundMesh.sand_table == null) detail = Task.Run(SandDetail.TableImage);
         });
         steps.Add("Raising the dunes", 4, () => texture());
         steps.Add("Shaping the riverbeds", 4, () =>
@@ -40,5 +42,13 @@ public partial class Sand
         steps.Add("Mapping the wind", 2, () => drift_texture());
         steps.Add("Tracing the currents", 1, () => flow_texture());
         steps.Add("Preparing dusk", 2, () => twilight_texture());
+        steps.Add("Shading the sand", 2, () =>
+        {
+            if (detail == null) return true;
+            if (!detail.IsCompleted) return false;
+            using var image = detail.GetAwaiter().GetResult();
+            GroundMesh.sand_table = ImageTexture.CreateFromImage(image);
+            return true;
+        });
     }
 }

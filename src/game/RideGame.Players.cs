@@ -5,6 +5,7 @@ using GDict = Godot.Collections.Dictionary;
 using System.Globalization;
 using Slipcrest.Camera;
 using Slipcrest.Rendering.Effects;
+using Slipcrest.Rendering.Terrain;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -25,7 +26,9 @@ public partial class RideGame
 
     // Online play can use the second camera slot with a single visible view.
     // Terrain buffers, on the other hand, belong only to active local views.
-    public void sync_terrain_views()
+    public void sync_terrain_views() => SyncTerrainViews(null);
+
+    private void SyncTerrainViews(TrackAtlas prepared)
     {
         while (fields.Count > active)
         {
@@ -37,7 +40,7 @@ public partial class RideGame
         {
             GroundMesh terrain = new GroundMesh();
             desert.AddChild(terrain);
-            terrain.setup(sand, 2 << fields.Count, fields.Count != 0 ? fields[0].As<GroundMesh>().tracks : null);
+            terrain.setup(sand, 2 << fields.Count, fields.Count != 0 ? fields[0].As<GroundMesh>().tracks : prepared);
             fields.Add(terrain);
             if (desert.climate >= 0)
             {

@@ -5,6 +5,7 @@ using System.Globalization;
 using Slipcrest.Camera;
 using Slipcrest.Gameplay;
 using Slipcrest.Input;
+using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -225,7 +226,12 @@ public partial class RideGame : Node
         steps.Add("Setting up the garage", 3, PrepareGarage);
         steps.Add("Tuning engines", 3, EngineSound.buses);
         if (render) steps.Add("Setting up cameras", 3, PrepareViews);
-        if (Interactive) steps.Add("Preparing the ground", 8, sync_terrain_views);
+        if (Interactive)
+        {
+            var tracks = new TrackAtlas();
+            tracks.Allocate(steps);
+            steps.Add("Preparing the ground", 8, () => SyncTerrainViews(tracks));
+        }
         steps.Add("Preparing the vehicle", 7, OpenGarage);
         if (Interactive)
         {
