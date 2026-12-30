@@ -52,6 +52,10 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 	for step in 540:
 		if step<DIG:
 			m.step(DT,1.,1.,0.,0.,0.,false)
+			# Wet clay lets the locked front wheels creep. Hold the machine,
+			# so the depth of one patch can be compared.
+			m.p=Vector3(start.x,m.p.y,start.y)
+			m.v=Vector3(0.,m.v.y,0.)
 			p=m.wheels[-1].hit
 		host.settle(DT,88)
 		if step<DIG and host.collect():

@@ -32,7 +32,7 @@ public partial class PoseCodec : RefCounted
         new(0,10400,v=>v.Rpm,(v,x)=>v.Rpm=x),
         new(0,1e7f,v=>v.RideTime,(v,x)=>v.RideTime=x),
         new(0,45,v=>v.Air,(v,x)=>v.Air=x),
-        new(0,1.85f,v=>v.Breakout,(v,x)=>v.Breakout=x),
+        new(0,1,v=>v.Dug,(v,x)=>v.Dug=x),
         new(0,1,v=>v.Dust,(v,x)=>v.Dust=x),
         new(0,1.6f,v=>v.Work,(v,x)=>v.Work=x),
         new(0,200,v=>v.Skid,(v,x)=>v.Skid=x),
@@ -231,7 +231,7 @@ public partial class PoseCodec : RefCounted
             double angle = w.angle, compression = w.compression;
             for (int j = 0; j < Wheel.Length; ++j) Wheel[j].Write(w, fields[6 + j]);
             w.slip = w.contact ? Abs(w.shear) + 1.27 * Abs(w.lateral_slip) : 0;
-            w.previous = hit;
+            w.previous = w.stand = hit;
             if (t >= 1) continue;
             w.compression = Mix(compression, w.compression, t);
             w.angle = Mathf.Wrap(Mathf.LerpAngle(angle, w.angle, t), -PI, PI);

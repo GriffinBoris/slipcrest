@@ -532,11 +532,11 @@ func recovery(i: int, width: float):
 			else "RELEASE BRAKES   •   HELP WITH THROTTLE"
 		)
 	elif game.riders[i].bogged:
-		title = "BOGGED    /    %.1f IN" % (game.riders[i].rut_depth * INCHES)
+		title = "BOGGED    /    %.1f IN" % (game.riders[i].rut_gauge * INCHES)
 		caption = (
-			"%s   TOW     /     %s   RECOVER" % [tow_key(i), retry]
+			"ROCK IT   /   %s   TOW   /   %s   RECOVER" % [tow_key(i), retry]
 			if game.active == 2 or game.session.playing
-			else "%s    RECOVER VEHICLE" % retry
+			else "ROCK IT OUT     /     %s   RECOVER" % retry
 		)
 	else:
 		return

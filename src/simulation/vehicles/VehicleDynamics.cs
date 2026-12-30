@@ -17,7 +17,7 @@ public partial class VehicleDynamics : RefCounted
     public double WheelInertia { get; set; }
     public double LaunchSlip { get; set; }
     private double _dt, _throttle, _speed, _mass, _frontHold, _pitch, _climb, _spinup, _drift;
-    private bool _digging, _wear;
+    private bool _wear;
 
     public double Omega { get; set; } = Idle;
     public double Boost { get; set; }
@@ -50,7 +50,7 @@ public partial class VehicleDynamics : RefCounted
     }
 
     public void BeginTick(double dt, double throttle, double speed, double mass, double frontHold,
-        double pitch, double climb, double spinup, double drift, bool digging, bool wear)
+        double pitch, double climb, double spinup, double drift, bool wear)
     {
         _dt = dt;
         _throttle = throttle;
@@ -61,7 +61,6 @@ public partial class VehicleDynamics : RefCounted
         _climb = climb;
         _spinup = spinup;
         _drift = drift;
-        _digging = digging;
         _wear = wear;
     }
 
@@ -98,7 +97,7 @@ public partial class VehicleDynamics : RefCounted
         double capacity = Crank(Omega, watts);
         double limit = _mass * pull * radius / ratio;
 
-        if (grounded && !_digging && _drift < .05 && brake < .1 && !disengaged)
+        if (grounded && _drift < .05 && brake < .1 && !disengaged)
         {
             double reserve = Smooth(.67, .99, _throttle);
             capacity *= 1 + .14 * reserve + .32 * _climb;
@@ -137,7 +136,7 @@ public partial class VehicleDynamics : RefCounted
         }
         double rpmTarget = disengaged ? Idle + demand * 925 : Max(coupled + 155 * demand, Idle + demand * 320);
         double requested = demand * limit * reverseLimit * 1.04;
-        if (_throttle > .05 && grounded && !_digging && _drift < .05 && _pitch > -.28)
+        if (_throttle > .05 && grounded && _drift < .05 && _pitch > -.28)
         {
             double target = (LaunchSlip + .059 * Max(0, _speed)) * (.54 + .46 * Smooth(.13, .64, loose));
             target += Max(8 * _spinup, 1.3 * _climb) + 14 * _frontHold + 7.6 * corner;

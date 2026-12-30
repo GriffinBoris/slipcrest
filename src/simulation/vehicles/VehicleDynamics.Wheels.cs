@@ -45,14 +45,7 @@ public partial class VehicleDynamics
             double raised = sand.Offset(x + ahead.X * i + span.X, z + ahead.Z * i + span.Z);
             tread += raised > 0 ? raised * (1 - w.loose) : raised;
         }
-        double level = surface + tread / Lugs;
-        if (_turn.Breakout > 0 && !_digging)
-        {
-            double dx = basis.Z.X * .155, dz = basis.Z.Z * .155;
-            double drop = w.radius - Sqrt(w.radius * w.radius - .155 * .155);
-            level = Max(level, Max(sand.Height(x + dx, z + dz), sand.Height(x - dx, z - dz)) - drop);
-        }
-        return level;
+        return surface + tread / Lugs;
     }
 
     private double Sidewall(SandSimulation sand, Tire w, Vector3 center, Vector3 left, double footprint,
@@ -74,6 +67,39 @@ public partial class VehicleDynamics
         double pressure = cut * (.64 + .34 * w.loose + .52 * ridge);
         w.caught = Mix(w.caught, pressure, 1 - Exp(-_dt * (cut > 0 ? 11 - 5.5 * w.loose : 7)));
         return berm;
+    }
+
+    // A locked tire stands on the spot it bit into. It gives a few centimetres
+    // like a spring and slides once it is pushed harder than friction holds.
+    // Driven against the brake it digs in behind a wedge of sand and holds more.
+    private Vector3 Stand(Tire w, Vector3 sliding, Vector3 motion, Vector3 normal)
+    {
+        double still = 1 - Smooth(1.5, 3, motion.Length());
+        // After a hop the old spot no longer counts.
+        if (still <= 0 || Budget <= 0 || w.stand.DistanceSquaredTo(w.hit) > .01f)
+        {
+            w.stand = w.hit;
+            return sliding;
+        }
+        const double Give = .03;
+        double limit = Budget * (1 + .7 * FrontHold);
+        var back = (w.stand - w.hit).Slide(normal) * (float)(limit / Give);
+        var hold = (back - motion * (float)(2 * limit)).LimitLength((float)limit);
+        w.stand = w.hit + back.LimitLength((float)limit) * (float)(Give / limit);
+        return sliding.Lerp(hold, (float)still);
+    }
+
+    // Keep track of the hole under the driven wheels. Whoever spins in one and
+    // gets nowhere is stuck. A front brake held on purpose digs for a while
+    // first, and settling into the hole does not count as leaving it.
+    private void ReadHole()
+    {
+        double pace = new Vector2(Velocity.X, Velocity.Z).Length();
+        Digging = FrontHold > .3 && Grounded && Abs(_wheels[^1].speed) * _wheels[^1].radius > 3 && pace < 2.3;
+        double deep = Smooth(.08, .4, RutDepth) * (1 - Smooth(1, 4, pace));
+        Dug = Mix(Dug, deep, 1 - Exp(-_dt * 4));
+        BogLevel = Clamp(BogLevel + _dt * (Excavation * Mix(.3, .085, FrontHold) - Min(2.4, Max(0, pace - .15) * 1.64)), 0, 1);
+        Bogged = BogLevel > (Bogged ? .53 : .90);
     }
 
     private double Powered(double slip, double along, bool clutchPressed)
@@ -236,6 +262,12 @@ public partial class VehicleDynamics
                 push = grip.X;
                 double rolling = Clamp(along * 2, -1, 1) * Purchase(load) * Resistance;
                 var tire = fwd * (float)(push - rolling) + left * grip.Y;
+                if (w.speed == 0 && Brake + _drift > .1)
+                {
+                    tire = Stand(w, tire, surfaceV.Slide(n), n);
+                    push = tire.Dot(fwd) + rolling;
+                }
+                else w.stand = w.hit;
                 var body = n * (float)load + basis.Y * (float)strut;
                 Force += body + tire;
                 double lever = radius * Mix(.53, 1, Min(1, Wall));

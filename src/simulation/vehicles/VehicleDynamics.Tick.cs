@@ -53,7 +53,7 @@ public partial class VehicleDynamics
 
     public double DriveAxle(double dt, double speed, bool reverse, double corner)
     {
-        BeginTick(dt, Throttle, speed, Mass, FrontHold, PitchInput, ClimbLoad, Spinup, Drift, Digging, Wear);
+        BeginTick(dt, Throttle, speed, Mass, FrontHold, PitchInput, ClimbLoad, Spinup, Drift, Wear);
         var rear = _wheels[^1];
         return Drive(AxleRate, rear.radius, Gearing, Pull, Watts, Grounded, Manual, ClutchPressed, reverse, Brake,
             Orientation.Z.Y, rear.loose, RearBalance, Induction, _kind == 4, corner, Temperature, Cutout > 0, Damage, Limp);
@@ -98,14 +98,13 @@ public partial class VehicleDynamics
         if (!thrown) RideTime += dt;
         double speed = Velocity.Dot(Orientation.Z);
         Controls(sand, Pose, Velocity, Spin, dt, gas, stop, turn, pitch, roll, slide, Grounded, ClutchPressed, Manual,
-            TowLoad, BogLevel, ThrottleRate, Mass, Tread);
+            TowLoad, ThrottleRate, Mass, Tread);
         Impact = Max(0, Impact - dt * 2.55);
         LandingTime = Max(0, LandingTime - dt);
 
         double drive = DriveAxle(dt, speed, Reverse, CornerLoad);
         Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length);
         StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
-        Pivot = 0;
         double blow = Ground(sand);
         // Water that carries the machine is ground to ride on, not a jump.
         bool riding = Contacts > 0 || Buoyed > .2;
@@ -181,10 +180,8 @@ public partial class VehicleDynamics
         // Keep the pre-impact momentum for ejection.
         var incoming = Velocity;
         var rotation = Spin;
-        Orientation = Integrate(Orientation, Velocity, local, Inertia, Moment, Force, Buried, Grounded, Pivot, _wheels[0].anchor.Z);
-        double escape = Min(2.4, new Vector2(Velocity.X, Velocity.Z).Length() * 1.64);
-        BogLevel = Clamp(BogLevel + _dt * (Excavation * .069 - escape), 0, 1);
-        Bogged = BogLevel > (Bogged ? .53 : .90);
+        Orientation = Integrate(Orientation, Velocity, local, Inertia, Moment, Force);
+        ReadHole();
         Position += Velocity * (float)_dt;
         if (Disabled > 0) return;
         Total += _dt * Velocity.Length();

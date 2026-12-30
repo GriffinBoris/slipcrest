@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 static var RideControlsApi = load("res://src/input/RideControls.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Rocking = preload("res://tests/fixtures/rocking.gd")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
 const Game = preload("res://src/main.tscn")
@@ -268,10 +269,16 @@ func test_earthworks(quad):
 	expect(peak > .10 and depth_after > .24, "bank and pit remain")
 	expect(s.in_flight.is_empty() and s.pending_slopes == 0, "settles to rest")
 	expect(absf(balance) < .00001 and absf(s.tossed) < .00001, "excavation equals deposited volume")
-	for i in 360:
-		m.step(DT, 1., 0., 0., 0., 0., false)
+	# Full throttle only digs on. Rocking works a way out of it.
+	var driver := Rocking.new()
+	var out := 0
+	while out < 960 and absf(m.p.z) < 2.5:
+		var way := driver.input(m, DT)
+		m.step(DT, way.x, way.y, 0., 0., 0., false)
 		s.settle(DT)
-	expect(m.p.z > 7 and m.crash_count == 0, "drive out of a settled rut")
+		out += 1
+	print("    rocked out of the settled rut in %.1f s" % (out * DT))
+	expect(out < 960 and m.crash_count == 0, "rock out of a settled rut")
 
 
 func test_airline(quad):

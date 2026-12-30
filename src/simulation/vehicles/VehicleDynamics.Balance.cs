@@ -72,20 +72,17 @@ public partial class VehicleDynamics
         Moment += basis.Z * inertia.Z * (float)balance * (float)(1 - .93 * trip);
         Moment += basis.Y * inertia.Y * (float)YawAcceleration(lateral / Max(4, _turn.GroundSpeed), local.Y);
 
-        if (Digging && Fronts > 0 && Contacts > Fronts)
-        {
-            var rear = _wheels[^1];
-            if (_quad && _wheels[2].force > rear.force) rear = _wheels[2];
-            double shove = Smooth(2, 15, rear.shear) * Smooth(0, .7, rear.force / _rest);
-            Pivot = BarInput * shove * (1 - .72 * Buried) * Smooth(.25, .9, Throttle) * Min(1.37, 1.66 / Wheelbase);
-            double torque = Clamp((Pivot - spin.Y) * 14, -10, 10) - (double)Moment.Y / inertia.Y;
-            var moment = Moment;
-            moment.Y = (float)(moment.Y + inertia.Y * Clamp(torque, -18, 18));
-            Moment = moment;
-        }
         var axis = basis.X * inertia.X;
-        Moment += axis * (float)(PitchInput * 4.2 - local.X * 1.55);
-        if (Fronts == 0 && !RearBalance && !Digging && Breakout <= 0 && v.Y < 2)
+        double weight = PitchInput;
+        if (!caged && FrontHold > 0)
+        {
+            // Holding the front brake with the rear spinning, a rider leans over
+            // the bars to pin the front and kicks the tail round with one leg.
+            weight = Min(1, weight + .8 * FrontHold);
+            Moment += basis.Y * (float)(500 * Clamp(1.8 * BarInput - local.Y, -1, 1) * FrontHold * Abs(BarInput) * footing);
+        }
+        Moment += axis * (float)(weight * 4.2 - local.X * 1.55);
+        if (Fronts == 0 && !RearBalance && v.Y < 2)
         {
             double rise = basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z));
             double threat = Smooth(.19, .46, rise) * Smooth(10, 22, Abs(_speed));
@@ -93,14 +90,8 @@ public partial class VehicleDynamics
             double correction = Clamp((rise - neutral) * (19 + threat * 19) - local.X * (3.2 + 3.7 * threat), 0, 12 + threat * 15);
             Moment += axis * (float)correction * (float)Smooth(.03, .16, rise) * (float)Smooth(-.6, -.08, PitchInput);
         }
-        if (Breakout > 0 && !Digging)
-        {
-            double lip = Max(0, basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z)) - .057);
-            double counter = Max(0, lip * 27 - local.X * 4.6);
-            Moment += axis * (float)counter * (float)Smooth(0, .7, Breakout) * (float)(1 + Min(0, PitchInput));
-        }
         double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1));
-        bool canLift = !caged && !Digging;
+        bool canLift = !caged;
         if (canLift && Contacts > Fronts && !clutchPressed && Throttle > .29 && Brake < .18 &&
             PitchInput < -.27 && (_speed > .55 || RearBalance)) RearBalance = true;
         else if (Fronts > 0 || !canLift) RearBalance = false;

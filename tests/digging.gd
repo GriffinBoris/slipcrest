@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Rocking = preload("res://tests/fixtures/rocking.gd")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -19,10 +20,9 @@ func expect(ok: bool, message: String):
 func _initialize():
 	var s := Sand.new()
 	deep_cut(s)
-	for side in [-1., 1.]:
-		pivot(s, spec.MachineMx, side)
-	pivot(s, spec.MachineUtility, 1.)
-	pivot(s, spec.MachineTruck, -1.)
+	for kind in 6:
+		swing(s, kind, -1. if kind % 2 else 1.)
+		way_out(s, kind)
 	print("Digging: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
@@ -45,25 +45,36 @@ func deep_cut(s: Sand):
 	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	var first := 0.
+	var held: Vector3
+	# The meter reads while the tire touches, and a tire this deep hops.
+	var depth := 0.
+	var error := 0.
 	for i in 2880:
 		m.step(DT, 1., 1., 0., 0., 0., false)
 		s.settle(DT)
+		var tire = m.wheels.back()
+		if tire.contact:
+			depth = m.rut_depth
+			error = absf(s.offset(tire.hit.x, tire.hit.z) + depth)
+		if i == 0:
+			held = m.wheels[0].hit
 		if i == 959:
-			first = m.rut_depth
+			first = depth
 			expect(
 				first > .46 and s.shifted > .16,
 				"eight seconds moves the bed beyond a shallow groove"
 			)
 		if i == 1919:
-			expect(m.rut_depth > first + .10, "tread continues scooping as the walls collapse")
+			expect(depth > first + .10, "tread continues scooping as the walls collapse")
 	var digging := bed(s)
-	var at: Vector3 = m.wheels.back().hit
 	expect(m.digging and m.bogged and m.crash_count == 0, "deeply buried rear axle keeps turning")
 	expect(
-		m.rut_depth > first + .18 and absf(s.offset(at.x, at.z) + m.rut_depth) < .055,
+		depth > first + .18 and error < .055,
 		"meter tracks the real depression under the tire"
 	)
-	expect(Vector2(m.p.x, m.p.z).length() < .04, "straight burnout holds position")
+	# The body tips back as the axle goes down. The braked tire stays put.
+	var slipped: Vector3 = (m.wheels[0].hit - held).slide(Vector3.UP)
+	expect(slipped.length() < .06, "straight burnout holds position")
 	expect(absf(digging.z) < .00001 and s.tossed > 0., "mass accounted for during digging")
 	for i in 840:
 		s.settle(DT)
@@ -71,7 +82,7 @@ func deep_cut(s: Sand):
 	print(
 		(
 			"  MX depth at 8 and 24 seconds %.1f, %.1f in. Settled %.1f in, volume error %.7f m3"
-			% [first * 39.37, m.rut_depth * 39.37, settled.x * 39.37, settled.z]
+			% [first * 39.37, depth * 39.37, settled.x * 39.37, settled.z]
 		)
 	)
 	expect(
@@ -80,40 +91,34 @@ func deep_cut(s: Sand):
 	)
 	expect(absf(settled.z) < .00001 and s.in_flight.is_empty(), "all the excavated sand lands")
 	m.recover()
-	expect(not m.bogged and not m.digging and m.pivot == 0., "recover clears the buried state")
+	expect(not m.bogged and not m.digging and m.bog_level == 0., "recover clears the buried state")
 
 
-func pivot(s: Sand, kind: int, side: float):
+# Spinning with the front brake on and the bars over drives the tail round the
+# nose. Nothing pins the nose, so it walks a little.
+func swing(s: Sand, kind: int, side: float):
 	s.reseed(0)
 	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
-	var label := "model %d direction %.0f " % [kind, side]
-	var nose: Vector3 = m.p + m.basis.z * m.wheels.front().anchor.z
-	var rear: Vector3 = m.p + m.basis.z * m.wheels.back().anchor.z
-	var sweep := PackedVector3Array()
-	var hold := 480 if kind == spec.MachineMx else 105
-	for i in hold + 192:
-		m.step(DT, 1., 1., side if i >= hold else 0., 0., 0., false)
-		s.settle(DT)
-		if i >= hold + 42 and i % 24 == 0:
-			sweep.append(m.wheels.back().hit)
-	var arc := -atan2(m.basis.z.x, m.basis.z.z) * side
-	var front: Vector3 = m.p + m.basis.z * m.wheels.front().anchor.z - nose
-	var back: Vector3 = m.p + m.basis.z * m.wheels.back().anchor.z - rear
-	print(
-		"  ",
-		label,
-		"swing %.1f deg, rear travel %.2f m" % [rad_to_deg(arc), back.slide(Vector3.UP).length()]
-	)
-	expect(m.digging and arc > .54 and arc < 2.3, label + "steers with throttle and front brake")
-	expect(
-		front.slide(Vector3.UP).length() < .25 and back.slide(Vector3.UP).length() > 1.3,
-		label + "rear swings about front axle"
-	)
+	var label := "model %d swing " % kind
+	var arc := 0.
+	var last := 0.
 	var cuts := 0
-	for point in sweep:
-		if s.offset(point.x, point.z) < -.025:
+	var ticks := 0
+	while ticks < 360 and arc < PI / 2.:
+		m.step(DT, 1., 1., side, 0., 0., false)
+		s.settle(DT)
+		var yaw := atan2(m.basis.z.x, m.basis.z.z)
+		arc -= wrapf(yaw - last, -PI, PI) * side
+		last = yaw
+		ticks += 1
+		var at: Vector3 = m.wheels.back().hit
+		if ticks % 24 == 0 and s.offset(at.x, at.z) < -.025:
 			cuts += 1
+	var walked := Vector2(m.p.x, m.p.z).length()
+	print("  %squarter turn in %.1f s, moved %.2f m" % [label, ticks * DT, walked])
+	expect(arc >= PI / 2., label + "steers with throttle and front brake")
+	expect(walked < 4. * m.wheelbase, label + "stays within four of its own lengths")
 	expect(cuts >= 4, label + "rear tire excavates a curved trench")
 	var start = m.p
 	for i in 348:
@@ -123,4 +128,35 @@ func pivot(s: Sand, kind: int, side: float):
 		m.crash_count == 0 and m.p.distance_to(start) > 7.,
 		label + "drives out in the new direction"
 	)
-	expect(not m.digging and m.pivot == 0. and m.powerslide == 0., label + "releases on exit")
+	expect(not m.digging and m.powerslide == 0., label + "releases on exit")
+
+
+# Ten seconds of spinning is deep enough to hold the heavy machines at full
+# throttle. A driver who rocks still gets out, on a pad and on a keyboard.
+func way_out(s: Sand, kind: int):
+	var label := "model %d " % kind
+	var times := PackedFloat64Array()
+	for way in 3:
+		s.reseed(0)
+		var m = MachineApi.Create(s, kind)
+		m.spawn(Vector2.ZERO)
+		for i in 1200:
+			m.step(DT, 1., 1., 0., 0., 0., false)
+			s.settle(DT)
+		var from := Vector2(m.p.x, m.p.z)
+		var driver := Rocking.new()
+		var ticks := 0
+		while ticks < 960 and from.distance_to(Vector2(m.p.x, m.p.z)) < 2.5:
+			var input := Vector2(1., 0.) if way == 0 else driver.input(m, DT, way == 2)
+			m.step(DT, input.x, input.y, 0., 0., 0., false)
+			s.settle(DT)
+			ticks += 1
+		times.append(ticks * DT)
+		if way == 0:
+			if kind >= spec.MachineRail:
+				expect(ticks == 960, label + "full throttle only digs on")
+		else:
+			expect(ticks < 960 and m.crash_count == 0, label + "rocks out of its own hole")
+	print("  %sout at full throttle %.1f s, rocking %.1f s, tapping keys %.1f s" % [
+		label, times[0], times[1], times[2]
+	])

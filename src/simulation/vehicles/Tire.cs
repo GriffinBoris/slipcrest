@@ -28,6 +28,8 @@ public partial class Tire : RefCounted
     public double shear { get; set; }
     public Vector3 hit { get; set; }
     public Vector3 previous { get; set; }
+    // Where a locked tire bit into the ground.
+    public Vector3 stand { get; set; }
     public Vector3 roost { get; set; }
     public double sink { get; set; }
     public double loose { get; set; }

@@ -49,7 +49,7 @@ public partial class VehicleDynamics
         Parked = RearBalance = Bogged = ClutchPressed = Digging = Flying = false;
         Stunt = "";
         Stoppie = Spinup = ClimbLoad = SlideControl = Powerslide = PowerOversteer = SlipAngle = 0;
-        Pivot = Drift = SettledDemand = FrontHold = BogLevel = TowLoad = Boost = Clutch = Shaft = 0;
+        Dug = Drift = SettledDemand = FrontHold = BogLevel = TowLoad = Boost = Clutch = Shaft = 0;
         Work = SurfacePulse = Skid = Air = Throttle = Brake = 0;
         AirHold = default;
         Reaction = _momentum = default;
@@ -86,7 +86,7 @@ public partial class VehicleDynamics
         Velocity = Spin = Scrub = CrashVelocity = CrashSpin = default;
         Grounded = Parked = true;
         Rest = BodyContact = Position;
-        Breakout = RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = _stranded = 0;
+        RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = _stranded = 0;
         Steer = BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
         ClutchHeld = false;
         Omega = Idle;
@@ -115,7 +115,6 @@ public partial class VehicleDynamics
         RutDepth = depth;
         BogLevel = 1;
         Bogged = true;
-        Breakout = 1.85;
         Parked = false;
     }
 

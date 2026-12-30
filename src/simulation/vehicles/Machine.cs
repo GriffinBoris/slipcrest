@@ -364,11 +364,6 @@ public partial class Machine : RefCounted
         get => physics.SlipAngle;
         set => physics.SlipAngle = value;
     }
-    public double pivot
-    {
-        get => physics.Pivot;
-        set => physics.Pivot = value;
-    }
     public double rpm
     {
         get => physics.Rpm;

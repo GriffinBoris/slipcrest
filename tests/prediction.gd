@@ -43,7 +43,8 @@ func run():
 	var last_move := Vector3.ZERO
 	var worst_change := 0.
 	for t in 672:
-		var input := [1., 1. if t < 100 else 0., .045 if t >= 240 and t < 339 else 0., 0., 0., false]
+		# Full throttle would only dig the pit deeper. Half of it pulls them out.
+		var input := [1. if t < 100 else .6, 1. if t < 100 else 0., .045 if t >= 240 and t < 339 else 0., 0., 0., false]
 		if t < 24:
 			input = spec.RideStateRest
 		b.advance(DT, [input])
