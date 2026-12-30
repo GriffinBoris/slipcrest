@@ -83,20 +83,27 @@ static void across(float*row,float*tmp,int n,float sway){
 	int s=(int)floorf(sway); float p=sway-s; for(int x=0;x<n;x++)tmp[x]=row[((x-s)%n+n)%n];
 	for(int x=0;x<n;x++)row[x]=tmp[x]+p*(tmp[(x-1+n)%n]-tmp[x]);
 }
+// The bed as the wind feels it: behind a crest the air parts from the sand and lands farther on.
+void lee(const float*h,int n,float sway,float*felt,float cell){
+	float*shade=malloc(n*4),*tmp=malloc(n*4); for(int x=0;x<n;x++)shade[x]=-1e3f;
+	for(int z=-60;z<n;z++){ const float*row=h+(size_t)((z+n)%n)*n; across(shade,tmp,n,sway);
+		for(int x=0;x<n;x++){ shade[x]=fmaxf(row[x],shade[x]-.2f*cell); if(z>=0)felt[z*n+x]=shade[x]; } }
+	free(shade);free(tmp);
+}
 // March the wind over the bed, from the first row to the last, once for each lateral drift in
-// cells per row. level is the lie of the bed at large and flux the sand in the air.
-void blow(float*h,int n,const float*winds,int turns,const float*supply,const float*level,float*flux,float cell){
-	float settle=1-expf(-cell/9),lift=1-expf(-cell/22),grip=6/cell,shadow=.21f*cell; float*f=malloc((size_t)n*n*4),*before=malloc(n*4),*shade=malloc(n*4),*tmp=malloc(n*4);
+// cells per row. load is the sand the wind can carry at every place, flux the sand in the air.
+// Within reach metres of a change the air has mostly taken up or dropped what it should.
+void blow(float*h,int n,const float*winds,int turns,const float*load,float*flux,float cell,float reach){
+	float settle=1-expf(-cell/(.6f*reach)),lift=1-expf(-cell/reach); float*f=malloc((size_t)n*n*4),*shade=malloc(n*4),*tmp=malloc(n*4);
 	for(int t=0;t<turns;t++){
-		memcpy(before,h+(size_t)(n-41)*n,n*4); for(int x=0;x<n;x++)shade[x]=-1e3f;
-		for(int z=-40;z<n;z++){ float*row=h+(size_t)((z+n)%n)*n; across(before,tmp,n,winds[t]); across(shade,tmp,n,winds[t]);
-			for(int x=0;x<n;x++)shade[x]=fmaxf(before[x],shade[x])-shadow;
-			if(z<0){ memcpy(before,row,n*4); continue; }
-			across(flux,tmp,n,winds[t]); memcpy(tmp,flux,n*4); for(int x=0;x<n;x++)flux[x]+=.04f*(tmp[(x-1+n)%n]+tmp[(x+1)%n]-2*tmp[x]);
-			for(int x=0;x<n;x++){ int i=z*n+x; float load=1+.22f*(row[x]-level[i])+grip*(row[x]-before[x]); load=row[x]>shade[x]?supply[i]*fminf(fmaxf(load,0),3.4f):0;
-				float gain=fminf((load-flux[x])*(load<flux[x]?settle:lift),row[x]*.5f*cell); flux[x]+=gain; before[x]=row[x]; row[x]-=gain/cell; } }
+		for(int x=0;x<n;x++)shade[x]=-1e3f;
+		for(int z=-60;z<n;z++){ float*row=h+(size_t)((z+n)%n)*n; across(shade,tmp,n,winds[t]); for(int x=0;x<n;x++)shade[x]-=.2f*cell;
+			if(z>=0){ across(flux,tmp,n,winds[t]); memcpy(tmp,flux,n*4); for(int x=0;x<n;x++)flux[x]+=.2f*(tmp[(x-1+n)%n]+tmp[(x+1)%n]-2*tmp[x]); }
+			for(int x=0;x<n;x++){ float was=row[x];
+				if(z>=0){ float full=was>=shade[x]?load[z*n+x]:0,gain=fminf((full-flux[x])*(full<flux[x]?settle:lift),was*.5f*cell); flux[x]+=gain; row[x]-=gain/cell; }
+				shade[x]=fmaxf(was,shade[x]); } }
 		slide(h,f,n,2,cell,.61f); }
-	free(f);free(before);free(shade);free(tmp);
+	free(f);free(shade);free(tmp);
 }
 // The easiest way for a machine from one cell to another. Climbing costs with the square
 // of the grade, so steep hills get switchbacks. fee is the price of the ground itself, never
