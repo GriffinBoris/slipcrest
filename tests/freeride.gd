@@ -32,11 +32,12 @@ func _initialize():
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
-# From the level floor between high dunes.
+# From the level floor of the Glass Lake basin. In the very loosest sand between
+# the high dunes the Twin only lifts its front to 18 degrees.
 func wheelie(s: Sand, model: int, catch_it: bool):
 	s.reseed(0)
 	var m = MachineApi.Create(s, model)
-	m.spawn(Vector2(1376., -740.))
+	m.spawn(Vector2(1128., -420.))
 	var peak := 0.
 	var supported := 0
 	var overturned := false

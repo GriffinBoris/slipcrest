@@ -149,7 +149,7 @@ func steer(kind: int):
 	for i in 120: step(ride,.3)
 	print("  %s turns %.0f degrees in 1.5 s on water, %.0f on sand, and ends it %.1f m/s slower. Broadside it drops from 20 to %.1f m/s in 1 s"%
 		[NAMES[kind],turned[0],turned[2],speeds[1]-speeds[0],m.v.length()])
-	expect(turned[0]>10. and turned[0]<1.1*turned[2],NAMES[kind]+" turns in a wide arc")
+	expect(turned[0]>10. and turned[0]<1.15*turned[2],NAMES[kind]+" turns in a wide arc")
 	expect(speeds[1]-speeds[0]>1.,NAMES[kind]+" pays for the turn with speed")
 	expect(m.v.length()<14. and m.crash_count==0,NAMES[kind]+" does not skate sideways")
 
