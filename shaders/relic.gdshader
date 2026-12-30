@@ -64,11 +64,15 @@ void fragment(){
 		// Rock has no unwrapping. Blend three projections of the same scan.
 		float layer=k==LAVA?6.:k==SANDSTONE?8.:7.;
 		float scale=k==LAVA?.36:k==SANDSTONE?.42:.45;
-		vec3 w=pow(abs(facing),vec3(5.));
+		// One that hardly counts is not read.
+		vec3 w=pow(abs(normalize(facing)),vec3(6.));
+		w=max(w/(w.x+w.y+w.z)-.06,0.);
 		w/=w.x+w.y+w.z;
 		vec3 q=local*scale;
-		vec3 cx=texture(scans,vec3(q.zy,layer)).rgb,cy=texture(scans,vec3(q.xz,layer)).rgb,cz=texture(scans,vec3(q.xy,layer)).rgb;
-		vec3 fx=texture(form,vec3(q.zy,layer)).rgb,fy=texture(form,vec3(q.xz,layer)).rgb,fz=texture(form,vec3(q.xy,layer)).rgb;
+		vec3 qx=dFdx(q),qy=dFdy(q),cx=vec3(0.),cy=vec3(0.),cz=vec3(0.),fx=vec3(.5),fy=vec3(.5),fz=vec3(.5);
+		if(w.x>0.){cx=textureGrad(scans,vec3(q.zy,layer),qx.zy,qy.zy).rgb;fx=textureGrad(form,vec3(q.zy,layer),qx.zy,qy.zy).rgb;}
+		if(w.y>0.){cy=textureGrad(scans,vec3(q.xz,layer),qx.xz,qy.xz).rgb;fy=textureGrad(form,vec3(q.xz,layer),qx.xz,qy.xz).rgb;}
+		if(w.z>0.){cz=textureGrad(scans,vec3(q.xy,layer),qx.xy,qy.xy).rgb;fz=textureGrad(form,vec3(q.xy,layer),qx.xy,qy.xy).rgb;}
 		finish=cx*w.x+cy*w.y+cz*w.z;
 		rough=fx.b*w.x+fy.b*w.y+fz.b*w.z;
 		vec3 a=vec3(fx.rg*2.-1.,0.)*w.x,b=vec3(fy.rg*2.-1.,0.)*w.y,c=vec3(fz.rg*2.-1.,0.)*w.z;

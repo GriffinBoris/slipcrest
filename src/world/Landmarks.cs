@@ -15,7 +15,8 @@ public partial class Landmarks : Node3D
         new("calloway", new(2396, 380), .16f),
         new("lugger", new(2276, -720), 2.1f),
         new("lantern", new(2560, -2640), 2.5f),
-        new("battery", new(-2238.6f, -933.4f), .960f)
+        new("battery", new(-2238.6f, -933.4f), .960f),
+        new("lava", new(-878.6f, -138.1f), .868f)
     ];
 
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
@@ -76,7 +77,8 @@ public partial class Landmarks : Node3D
             if (part.Seat != LandmarkModel.Seat.Rigid && !stands) laid = laid with { Points = Drape(part, anchor, ground, passage) };
             if (part.Look == LandmarkModel.Look.Soft) laid = laid with { Shade = Match(part, anchor, soil) };
             var mesh = LandmarkModel.Mesh(laid);
-            var shadow = part.Look == LandmarkModel.Look.Solid ? LandmarkModel.Shadow(laid) : null;
+            // Nothing lies below a tunnel floor.
+            var shadow = part.Look == LandmarkModel.Look.Solid && part.Seat != LandmarkModel.Seat.Floor ? LandmarkModel.Shadow(laid) : null;
             if (!stands) Hang(root, part, mesh, shadow, Transform3D.Identity, 1);
             if (model.Marks.TryGetValue(part.Name, out var hub)) Turn((Node3D)root.GetChild(-1), part, hub);
             foreach (var place in placed[part.Name]) Hang(root, part, mesh, shadow, anchor.AffineInverse() * Stand(place, anchor, Below(part.Seat)), place.Light);
@@ -159,7 +161,8 @@ public partial class Landmarks : Node3D
         };
         if (light < 1) item.SetInstanceShaderParameter("within", light);
         root.AddChild(item);
-        if (shadow != null && part.Begin < 60)
+        // The sun does not reach what lies deep in a tunnel.
+        if (shadow != null && part.Begin < 60 && light > .4f)
             item.AddChild(new MeshInstance3D
             {
                 Mesh = shadow, MaterialOverride = Dark.Value, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
@@ -189,7 +192,7 @@ public partial class Landmarks : Node3D
         })];
 
     // Heights in the model of a cutting, see kit.py.
-    private const double Fixed = 5, Tall = 6;
+    private const double Fixed = 40, Tall = 41;
 
     /// <summary>Lift each vertex by the ground below it or the floor of its tunnel.</summary>
     private static Vector3[] Drape(LandmarkModel.Part part, Transform3D anchor, Func<double, double, double> ground, Passage? passage)
@@ -204,9 +207,8 @@ public partial class Landmarks : Node3D
             else if (part.Seat != LandmarkModel.Seat.Draped)
             {
                 double floor = passage!.Foot(p.X, p.Z);
-                double held = floor + Math.Min(Math.Min(point.Y, Fixed), Math.Max(0, hill - floor));
                 height = part.Seat == LandmarkModel.Seat.Lined || point.Y <= 0 ? floor + point.Y
-                    : point.Y >= Tall ? hill + point.Y - Tall : held + Math.Max(0, point.Y - Fixed) * (hill - held);
+                    : point.Y > Fixed ? hill + point.Y - Tall : Math.Min(floor + point.Y, Math.Max(floor, hill));
             }
             laid[i] = point with { Y = (float)(height - anchor.Origin.Y) };
         });

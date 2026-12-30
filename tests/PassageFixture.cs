@@ -237,8 +237,8 @@ public partial class PassageFixture : RefCounted
                     var ahead = anchor.Basis * new Vector3((float)(dx / long_), 0, (float)(dz / long_));
                     // The first metres follow the hill as it is.
                     bool own = (i > 1 || bore.First != Passage.End.Hill) && (i < line.Length - 3 || bore.Last != Passage.End.Hill);
-                    if (k == 0 && own && passage.Floor(p.X + ahead.X, p.Z + ahead.Z, out double next, out _) && Abs(next - floor) > grade)
-                        (grade, steep) = (Abs(next - floor), new((float)line[i].X, (float)line[i].Z));
+                    if (k == 0 && own && passage.Floor(p.X + 3 * ahead.X, p.Z + 3 * ahead.Z, out double next, out _) && Abs(next - floor) / 3 > grade)
+                        (grade, steep) = (Abs(next - floor) / 3, new((float)line[i].X, (float)line[i].Z));
                     if (passage.Open(p.X, p.Z, out double lid)) continue;
                     double over = Ground(p.X, p.Z) - floor - high;
                     if (over < cover) (cover, bare) = (over, new((float)(line[i].X + dx * .5), (float)(line[i].Z + dz * .5)));
@@ -251,7 +251,7 @@ public partial class PassageFixture : RefCounted
                 if (last == Passage.End.Hill)
                 {
                     var p = anchor * new Vector3((float)end.X, 0, (float)end.Z);
-                    sill = Max(sill, Abs(passage.Foot(p.X, p.Z) - Ground(p.X, p.Z)));
+                    sill = Max(sill, Abs(passage.Bed(p.X, p.Z) - Ground(p.X, p.Z)));
                 }
         int count = 0;
         foreach (var part in model.Parts.Values)

@@ -183,16 +183,16 @@ def cutting(kit, bore, first, last, thick=0.5, lip=0.28):
         half = bore.at(bore.row(way))[:, 3]
         rows = []
         # In front, over the coping and down behind it.
-        shape = [(0, -0.3), (0, 1.7), (0, 3.4), (0, FIXED), (0, TALL - 0.02), (-0.05, TALL), (-0.05, TALL + lip), (thick, TALL + lip), (thick, FIXED - 0.5)]
+        shape = [(0, -0.3), (0, 1.7), (0, 3.4), (0, 5.0), (0, TALL - 0.02), (-0.05, TALL), (-0.05, TALL + lip), (thick, TALL + lip), (thick, 4.5)]
         for out, y in shape:
             x = bore.plan(bore.row(way), side * (half + out))
             rows.append(np.stack([x[:, 0], np.full(len(way), y), x[:, 1]], 1))
         for a, b in zip(rows[:-1], rows[1:]):
             q = np.stack([a, b], 1)
-            v = np.stack([a[:, 1], b[:, 1]], 1)
+            v = level(np.stack([a, b], 1).reshape(-1, 3))[:, 1].reshape(-1, 2)
             uv = np.stack([np.stack([way, way], 1), np.where(v[:, :1] == v[:, 1:], v + (0, thick), v)], -1)
             middle = bore.plan(bore.row(way), 0 * way)
-            mid = np.stack([middle[:, 0], np.full(len(way), TALL + 3), middle[:, 1]], 1)[:, None]
+            mid = np.stack([middle[:, 0], np.full(len(way), 9.0), middle[:, 1]], 1)[:, None]
             if a is rows[-2]:
                 mid = 2 * q.mean(1, keepdims=True) - mid
             if inward(q, mid) is None:
@@ -205,10 +205,10 @@ def headwall(kit, bore, way, wide, thick=0.88):
     origin, turn = bore.frame(way)
     with kit.at((origin[0], 0, origin[2]), turn):
         # Only what is in the open may light it, so it needs points between its ends.
-        x, y = np.meshgrid(np.linspace(-wide / 2, wide / 2, 25), np.linspace(FIXED, TALL + 0.1, 4), indexing="ij")
+        x, y = np.meshgrid(np.linspace(-wide / 2, wide / 2, 25), (5.0, TALL + 0.1), indexing="ij")
         for s in (-1, 1):
             p = np.stack([x, y, 0 * x + s * thick / 2], -1)
-            if inward(p, np.array((0, FIXED, 9.0 * s))) is None:
+            if inward(p, np.array((0, 20.0, 60.0 * s))) is None:
                 p = p[:, ::-1]
             kit.add(p, grid(*x.shape), p[..., :2])
         along = np.stack([np.linspace(-wide / 2 - 0.25, wide / 2 + 0.25, 25), np.full(25, TALL + 0.07), np.zeros(25)], 1)

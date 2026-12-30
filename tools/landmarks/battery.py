@@ -346,8 +346,8 @@ def battery():
 
     kit.part("gates", 0, LINED)
     kit.use(CEMENT, 0.8, GREY)
-    portal(kit, road, south, 9.4, FIXED + 0.3, facing=-1, deep=1.6)
-    portal(kit, road, north, 9.4, FIXED + 0.3, facing=1, deep=1.6)
+    portal(kit, road, south, 9.4, 5.3, facing=-1, deep=1.6)
+    portal(kit, road, north, 9.4, 5.3, facing=1, deep=1.6)
     for s, f in ((south, -1), (north, 1)):
         origin, turn = road.frame(s, turn=0 if f > 0 else np.pi)
         with kit.at((origin[0], 0, origin[2]), turn):

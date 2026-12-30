@@ -23,10 +23,11 @@ ROOT = Path(__file__).resolve().parents[2]
 (PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK) = range(16)
 # How a part stands: at the height of the anchor, with every vertex on the ground
 # below it or on the floor of a tunnel, or between both: metres above that floor
-# up to FIXED but never above the ground, and at TALL the edge of the ground. A
+# up to FIXED but never above the ground, and around TALL metres from the edge
+# of the ground. A
 # floor lies exactly where wheels meet it.
 RIGID, DRAPED, LINED, CUTTING, FLOOR = 0, 1, 2, 3, 4
-FIXED, TALL = 5.0, 6.0
+FIXED, TALL = 40.0, 41.0
 # Which shader draws a part.
 SOLID, SOFT, BEAM = 0, 1, 2
 X, Y, Z = np.eye(3)
@@ -395,7 +396,7 @@ class Kit:
         fixed = [k for k in merged if k not in moving]
         for group in (fixed, *[[k] for k in merged if k in moving]):
             solid = [k for k in group if self.parts[k]["look"] == SOLID and self.parts[k]["shade"] and not self.parts[k]["begin"]]
-            points = [merged[k]["p"] for k in solid]
+            points = [level(merged[k]["p"]) if self.parts[k]["seat"] == CUTTING else merged[k]["p"] for k in solid]
             faces, base = [], 0
             for k in solid:
                 faces.append(merged[k]["f"] + base)
@@ -408,6 +409,8 @@ class Kit:
                     m = merged[k]
                     # The foot of a wall stands in the floor and would look out below it.
                     spots = m["p"]
+                    if self.parts[k]["seat"] == CUTTING:
+                        spots = level(spots)
                     if self.parts[k]["seat"] in (LINED, CUTTING):
                         spots = np.where(((spots[:, 1] < 0.45) & (m["n"][:, 1] < 0.6))[:, None], spots * (1, 0, 1) + (0, 0.45, 0) + 0.10 * m["n"], spots)
                     seen = tracer.light(spots, m["n"], floor, ground, samples, bounces, albedo)
@@ -476,6 +479,11 @@ class Kit:
         path = ROOT / "assets/landmarks" / (self.name + ".bin")
         path.write_bytes(b"SLM1" + struct.pack("<i", len(body)) + zlib.compress(bytes(body), 9))
         print(f"{self.name}: {len(shapes)} parts, {raw} triangles modelled, {counts.tolist()} by level, {vertices} vertices, {len(self.solids)} solids, {path.stat().st_size / 1024:.0f} KB", flush=True)
+
+
+def level(p):
+    """A cutting as it stands where the ground lies six metres above the floor."""
+    return np.where(p[:, 1:2] > FIXED, p - (0, TALL - 6.0, 0), np.minimum(p, (np.inf, 6.0, np.inf)))
 
 
 # Geometry ----------------------------------------------------------------
