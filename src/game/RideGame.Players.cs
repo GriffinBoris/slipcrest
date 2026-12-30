@@ -143,7 +143,7 @@ public partial class RideGame
         falls = new GArray { default(Variant), default(Variant) };
         riders.Clear();
         markers.Clear();
-        look_inputs.Clear();
+        Array.Clear(Look);
     }
 
     public void create_player(int i, Vector2 where, double yaw) => create_player(i, where, yaw, false);
@@ -179,7 +179,6 @@ public partial class RideGame
             m.p = bay.Position + Vector3.Up * (float)m.com;
         }
         riders.Add(m);
-        look_inputs.Add(new GArray { Vector2.Zero, false });
         VehicleRig rig = new VehicleRig();
         desert.AddChild(rig);
         rig.showroom = mode == RideGame.Mode.SHOP;
@@ -222,7 +221,6 @@ public partial class RideGame
         clear_fall(i);
         create_player(i, where, yaw, false, guest);
         Machine replacement = PopAt(riders, riders.Count - 1).As<Machine>();
-        PopAt(look_inputs, look_inputs.Count - 1).AsGodotArray();
         if (motors.Count != 0)
         {
             motors[i].As<EngineSound>().stop();
@@ -257,7 +255,7 @@ public partial class RideGame
         tow.release();
         replay.reset();
         riders[i] = replace_player(i, riders[i].As<Machine>());
-        look_inputs[i] = new GArray { Vector2.Zero, false };
+        Look[i] = default;
         if (session.playing)
         {
             session.link.mine = session.profile(this);

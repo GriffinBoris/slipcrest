@@ -82,8 +82,8 @@ public partial class RideGame
             }
             fields[i].As<GroundMesh>().sync(fall != null ? fall.Center() : m.p);
             Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : riders[1 - i].As<Machine>()) : null);
-            using var look = look_inputs[i].AsGodotArray();
-            cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look[0].AsVector2(), look[1].AsBool(), fall, partner != null ? partner.physics : null);
+            var look = Look[i];
+            cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
         }
         _ocean?.Sync(this, sand.clock);
         rear_view.sync(this, dt, watching);

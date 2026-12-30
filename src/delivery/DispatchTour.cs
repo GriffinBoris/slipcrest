@@ -104,7 +104,7 @@ public partial class DispatchTour : RefCounted
             }
             gas = 1.0;
         }
-        g.advance(STEP, new GArray { new GArray { gas, 0.0, 0.0, 0.0, 0.0, false } });
+        g.StepRide(STEP, new GArray { gas, 0.0, 0.0, 0.0, 0.0, false });
         if (job != null)
         {
             CopperRun.tick(job, g, STEP);

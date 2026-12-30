@@ -187,7 +187,7 @@ public partial class FieldGames : RefCounted
         game.fields[0].As<GroundMesh>().sync(m.p);
         game.cameras[0].As<ChaseCamera>().initialized = false;
         game.cameras[0].As<ChaseCamera>().portrait(0.0);
-        game.look_inputs[0] = new GArray { Vector2.Zero, false };
+        game.Look[0] = default;
         if (!(game.motors[0].As<EngineSound>().players.Count == 0))
         {
             game.motors[0].As<EngineSound>().set_frozen(screen != 0);

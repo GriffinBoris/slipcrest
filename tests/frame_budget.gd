@@ -37,7 +37,7 @@ func line_up():
 
 func memory() -> Dictionary:
 	return {"heap_mib":int(Performance.get_monitor(Performance.MEMORY_STATIC))>>20,
-		"managed_allocated_mib":managed.AllocatedMiB, "page_loads":g.sand.soil.PageLoads,
+		"main_allocated_bytes":managed.ThreadBytes, "managed_allocated_mib":managed.AllocatedMiB, "page_loads":g.sand.soil.PageLoads,
 		"managed_mib":managed.HeapMiB, "managed_full_gc":managed.FullCollections,
 		"textures_mib":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)>>20,
 		"objects":int(Performance.get_monitor(Performance.OBJECT_COUNT)),

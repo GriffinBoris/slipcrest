@@ -27,7 +27,7 @@ public partial class RearView : RefCounted
     public void sync(RideGame g, double dt, bool watching)
     {
         Machine m = g.riders[0].As<Machine>();
-        if (g.prefs.values[9].AsInt32() == 0 || g.active != 1 || watching || !m.caged() || g.cameras[0].As<ChaseCamera>().mode != 2 || g.look_inputs[0].AsGodotArray()[1].AsBool() || m.disabled > 0.0 || !g.hud)
+        if (g.prefs.values[9].AsInt32() == 0 || g.active != 1 || watching || !m.caged() || g.cameras[0].As<ChaseCamera>().mode != 2 || g.Look[0].Rear || m.disabled > 0.0 || !g.hud)
         {
             if (view != null)
             {

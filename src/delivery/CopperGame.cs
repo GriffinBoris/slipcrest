@@ -526,7 +526,7 @@ public partial class CopperGame : Node
         if (driving)
         {
             GArray drive = paused ? g.session.parked_input(g.riders[0].As<Machine>()) : g.controls.poll(0);
-            g.advance(dt, new GArray { drive });
+            g.StepRide(dt, drive);
             CopperRun.tick(route, g, dt);
             play.step(dt);
             CheckWaypoint();

@@ -20,22 +20,34 @@ public partial class RideGame
         {
             if (session.playing)
             {
-                advance(dt, new GArray { session.parked_input(riders[0].As<Machine>()) });
+                StepRide(dt, session.parked_input(riders[0].As<Machine>()));
             }
             return;
         }
         hold_hud(dt);
-        GArray inputs = new GArray();
-        for (int i = 0; i < active; i++)
-        {
-            inputs.Add(prefs.control(controls.poll(i, riders[i].As<Machine>().manual, @event.kind == RideEvents.BUILD), riders[i].As<Machine>()));
-        }
+        var first = PollRider(0);
+        var second = active == 2 ? PollRider(1) : null;
         long stamp = (long)Time.GetTicksUsec();
-        advance(dt, inputs);
+        StepRide(dt, first, second);
         prefs.physics_us = Mathf.Lerp(prefs.physics_us, (long)Time.GetTicksUsec() - stamp, .04);
     }
 
-    public void advance(double dt, GArray inputs)
+    private GArray PollRider(int slot)
+    {
+        var rider = riders[slot].As<Machine>();
+        return prefs.control(controls.poll(slot, rider.manual, @event.kind == RideEvents.BUILD), rider);
+    }
+
+    // Scripted drives supply one array per rider. Live controls already have them.
+    public void advance(double dt, GArray inputs) =>
+        StepRide(dt, inputs[0].AsGodotArray(), active == 2 ? inputs[1].AsGodotArray() : null);
+
+    private void ReadLook(int slot, GArray input)
+    {
+        if (input.Count >= 8) Look[slot] = (input[6].AsVector2(), input[7].AsBool());
+    }
+
+    internal void StepRide(double dt, GArray first, GArray second = null)
     {
         if (@event.countdown > 0.0)
         {
@@ -55,13 +67,10 @@ public partial class RideGame
         }
         if (session.playing && !session.link.hosting)
         {
-            session.controls = inputs[0].AsGodotArray();
-            if (inputs[0].AsGodotArray().Count >= 8)
-            {
-                look_inputs[0] = new GArray { inputs[0].AsGodotArray()[6], inputs[0].AsGodotArray()[7] };
-            }
+            session.controls = first;
+            ReadLook(0, first);
             session.prediction.landscape = free ? landscape.obstacles : null;
-            session.prediction.step(pair, inputs[0].AsGodotArray(), air_assist, session.last_pose > 0);
+            session.prediction.step(pair, first, air_assist, session.last_pose > 0);
             if (free) atlas.StepTrails(this, dt);
             _rumble(0, riders[0].As<Machine>(), session.last_impact, dt);
             session.last_impact = riders[0].As<Machine>().impact;
@@ -87,13 +96,9 @@ public partial class RideGame
         }
         for (int i = 0; i < pair.Count; i++)
         {
-            GArray a = i < active ? inputs[i].AsGodotArray() : session.partner_input();
+            GArray a = i >= active ? session.partner_input() : i == 0 ? first : second;
             Machine m = pair[i].As<Machine>();
-            if (i < active && a.Count >= 8)
-            {
-                look_inputs[i].AsGodotArray()[0] = a[6];
-                look_inputs[i].AsGodotArray()[1] = a[7];
-            }
+            if (i < active) ReadLook(i, a);
             m.clutch_pressed = a.Count >= 9 && a[8].AsBool() && m.manual;
             double previous_impact = m.impact;
             if (group && ((RoomRide)session).rally.held())

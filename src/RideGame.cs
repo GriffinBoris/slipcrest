@@ -141,7 +141,7 @@ public partial class RideGame : Node
     public DesertMap landscape = new DesertMap();
     public GArray cameras = new GArray();
     public RearView rear_view = new RearView();
-    public GArray look_inputs = new GArray();
+    internal readonly (Vector2 Pan, bool Rear)[] Look = new (Vector2, bool)[2];
     public GArray plumes = new GArray();
     public GArray motors = new GArray();
     public int sound_start_frame = 0;

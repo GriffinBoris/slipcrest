@@ -141,7 +141,6 @@ public partial class FriendRide : RefCounted
         next_swap = 0;
         g.create_player(1, Places.Lane(origin, yaw, -lane), yaw, false, shown);
         remote = PopAt(g.riders, g.riders.Count - 1).As<Machine>();
-        PopAt(g.look_inputs, g.look_inputs.Count - 1).AsGodotArray();
         if (g.cameras.Count != 0)
         {
             g.cameras[0].As<ChaseCamera>().initialized = false;
