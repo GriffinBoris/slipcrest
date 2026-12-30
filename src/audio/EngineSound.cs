@@ -205,6 +205,12 @@ public partial class EngineSound : Node
 
     public static void buses()
     {
+        if (!AudioBank.Ready)
+        {
+            AudioBank.Prepare();
+            AudioServer.AddBus();
+            AudioServer.SetBusName(AudioServer.BusCount - 1, "Interface");
+        }
         // Decode once during loading so joining a second rider and changing
         // vehicles cannot stall the running generator on its first audio block.
         if (DisplayServer.GetName() != "headless")

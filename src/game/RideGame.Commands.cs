@@ -13,6 +13,7 @@ public partial class RideGame
         {
             return;
         }
+        MenuSound(cmd);
         if (cmd == "fullscreen")
         {
             GetWindow().Mode = GetWindow().Mode == Window.ModeEnum.Windowed ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
