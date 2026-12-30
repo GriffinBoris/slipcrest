@@ -36,7 +36,7 @@ void fragment(){
 	stone=mix(stone,dot(stone,vec3(.27,.61,.12))*vec3(1.07,.99,.88),.52);
 	stone=stone*1.62/(1.+.9*stone);
 	vec3 dx=dFdx(world),dy=dFdy(world);
-	vec3 up=mat3(INV_VIEW_MATRIX)*(FRONT_FACING?NORMAL:-NORMAL);
+	vec3 up=mat3(INV_VIEW_MATRIX)*NORMAL;
 	vec2 across=vec2(world.x*.83+world.z*.56,world.y);
 	vec4 mass=texture(cloud_cells,across*.0137);
 	float grit=texture(cloud_cells,vec2(world.x+.47*world.y,world.z-.86*world.y)*.17).r;

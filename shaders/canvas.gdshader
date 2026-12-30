@@ -24,7 +24,7 @@ void vertex(){
 }
 
 void fragment(){
-	vec3 n=FRONT_FACING?NORMAL:-NORMAL;
+	vec3 n=NORMAL;
 	vec3 facing=mat3(INV_VIEW_MATRIX)*n;
 	float footprint=max(length(dFdx(UV)),length(dFdy(UV)));
 	float broad=texture(grain,UV*vec2(.21,.33)).r;

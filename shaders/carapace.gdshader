@@ -19,7 +19,6 @@ void fragment() {
 	float streaks = texture(cloud_cells, vec2(grain.z * .83, (uv.x + uv.y) * .052) + .016 * dust).r;
 	float tone = .42 + .54 * pits + .33 * streaks + .38 * dust;
 	vec3 n = normalize(NORMAL);
-	if (!FRONT_FACING) { n = -n; }
 	vec3 dp = dFdx(VERTEX);
 	vec3 dq = dFdy(VERTEX);
 	vec3 r = cross(dq, n);

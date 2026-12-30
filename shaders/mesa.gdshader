@@ -20,7 +20,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 n = NORMAL;
 	vec3 facing=mat3(INV_VIEW_MATRIX)*n;
 	vec3 dx=dFdx(world), dy=dFdy(world);
 	float footprint=max(length(dx),length(dy));
