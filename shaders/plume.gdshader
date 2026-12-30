@@ -122,8 +122,8 @@ void fragment(){
 	float towards=dot(shell,sun);
 	float cover=sqrt(max(0.,towards*towards+1.-dot(shell,shell)))-towards;
 	float transmission=exp(-max(0.,cover)*(.86+1.36*jet)*density);
-	vec3 fill=mix(vec3(.53,.34,.215),vec3(.46,.290,.160),jet);
-	vec3 tint=mix(vec3(.76,.54,.344),vec3(.74,.500,.285),jet);
+	vec3 fill=mix(vec3(.560,.340,.196),vec3(.46,.290,.160),jet);
+	vec3 tint=mix(vec3(.80,.555,.335),vec3(.74,.500,.285),jet);
 	// A tall column of dust shades itself all the way through.
 	float column=smoothstep(3.2,6.,diameter.y)*(1.-water);
 	fill*=1.-.42*column;

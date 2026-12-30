@@ -9,13 +9,18 @@ namespace Slipcrest.Rendering.Effects;
 public partial class WheelSpray
 {
     private readonly record struct Puff(Vector3 Start, Vector3 Velocity, double Age, double Life,
-        double Density, float Seed, float Spread, double Flow, bool Jet, bool Water = false)
+        double Density, float Seed, float Spread, double Flow, bool Jet, bool Water = false, bool Billow = false)
     {
         internal Vector3 Arc => Start + (Velocity + Vector3.Down * (float)(4.905 * Age))
             * (float)(Age / (1 + .06 * Age * Velocity.Length()));
     }
 
+    // The last slots hold the trail that hangs behind a machine. It lives for
+    // seconds, so the busy stream off the tires must not overwrite it.
+    private const int Billows = 84, Bursts = DustCount - Billows;
     private readonly Puff[] _puffs = new Puff[DustCount];
+    private int _trail = Bursts;
+    private double _path;
     private readonly double[] _hold = new double[2], _scrape = new double[2];
     private static readonly Vector3 Downwind = new(-.357f, 0, .934f), Crosswind = new(.934f, 0, .357f);
 
@@ -38,7 +43,7 @@ public partial class WheelSpray
             var kick = push + normal + Vector3.Forward.Rotated(Vector3.Up, _rng.Randf() * Mathf.Tau) * 2.41f;
             var origin = at + kick.Slide(Vector3.Up) * .063f + Vector3.Up * .085f;
             _puffs[_head] = new(origin, kick, 0, _rng.RandfRange(.74f, 1.6f), intensity, _rng.Randf(), _rng.Randf(), 2.15, false);
-            _head = (_head + 1) % DustCount;
+            _head = (_head + 1) % Bursts;
             for (int i = 0; i < 9 && Active < Capacity; i++)
             {
                 _skipped[Active] = false;
@@ -92,7 +97,31 @@ public partial class WheelSpray
             double life = jet ? _rng.RandfRange(.84f, 1.18f) - fast * .43 : _rng.RandfRange(.89f, 1.96f) * (.97 + .24 * pickup - .32 * wet);
             _puffs[_head] = new(pos, vel, dt * (lag - 1), life, intensity * (1 - (jet ? .88 : .95) * damp) * (1 + (jet ? .7 * Abs(_sideways[i]) : 0)) * (1 - (jet ? .30 : .62) * _loam),
                 _rng.Randf(), _rng.Randf(), jet ? fast : 1.71 - .83 * roost, jet);
-            _head = (_head + 1) % DustCount;
+            _head = (_head + 1) % Bursts;
+        }
+        EmitTrail(m, dt, intensity, roost, fan + tail);
+    }
+
+    // Fines thrown clear of the tread hang in the air and drift off with the
+    // wind. Lay them down by distance, so the cloud is as thick at any speed.
+    private void EmitTrail(VehicleDynamics m, double dt, double intensity, double roost, double slide)
+    {
+        double pace = m.Velocity.Length();
+        _path += dt * Max(.32, _streamScale) * (Smooth(2.5, 9, pace) * Min(pace, 21) + 7 * roost + 9 * Min(1, slide));
+        while (_path >= 1.25)
+        {
+            _path -= 1.25;
+            int i = Wheel(m, _rng.Randf() < .7f);
+            if (!_contact[i].HasValue || _spray[i] > .06) continue;
+            double dry = 1 - Smooth(.22, .74, m.Wheels[i].moisture);
+            double density = Clamp(.34 + .5 * intensity + .3 * slide, 0, 1.15) * dry * (1 - .8 * _loam);
+            if (density < .05) continue;
+            float side = _rng.RandfRange(-1, 1);
+            var velocity = m.Velocity * _rng.RandfRange(.10f, .24f) + m.Orientation.X * (side * 1.3f + (float)_sideways[i] * 1.6f);
+            velocity.Y = _rng.RandfRange(.7f, 1.7f) + .9f * (float)roost;
+            _puffs[_trail] = new(Source(m, i, side, _rng.Randf()) + Vector3.Up * .16f, velocity, 0, _rng.RandfRange(3.1f, 5.4f),
+                density, _rng.Randf(), _rng.Randf(), 1, false, Billow: true);
+            if (++_trail == DustCount) _trail = Bursts;
         }
     }
 
@@ -112,7 +141,7 @@ public partial class WheelSpray
         if (tail) velocity = Rooster(m, i, scatter * .6f, rise);
         _puffs[_head] = new(Source(m, i, scatter, lag), velocity, dt * (lag - 1), tail ? _rng.RandfRange(.6f, 1.1f) : _rng.RandfRange(.34f, .66f),
             density, _rng.Randf(), _rng.Randf(), .12, true, true);
-        _head = (_head + 1) % DustCount;
+        _head = (_head + 1) % Bursts;
     }
 
     private void DrawDust(SandSimulation sand, double dt)
@@ -146,14 +175,15 @@ public partial class WheelSpray
                 else _clouds.add(arc, new((float)(span * 1.31), (float)span, 1), data);
                 continue;
             }
-            double radius = .157 + (1.07 + .85 * puff.Spread) * Sqrt(f) * density;
+            double radius = puff.Billow ? .55 + (2.3 + 1.9 * puff.Spread) * Pow(f, .62) : .157 + (1.07 + .85 * puff.Spread) * Sqrt(f) * density;
             var delta = sand.WindSince(age);
             var travel = Downwind * delta.X + Crosswind * delta.Y;
             var drift = travel * (float)(.51 * Smooth(0, .72, age)) + Vector3.Down * (float)(.24 * age);
             double eddy = Tau * puff.Spread + age * 4.17;
             drift += (Crosswind * (float)Sin(eddy) + Vector3.Up * (float)Cos(eddy)) * (float)(.19 * age);
             var point = puff.Start + puff.Velocity * (float)((1 - Exp(-3.74 * age)) / 3.74) + drift;
-            double alpha = (1 - f) * (1 - f) * density * .089 * puff.Flow * (.46 + .54 * Smooth(0, .09, age));
+            double alpha = puff.Billow ? .50 * density * Smooth(0, .22, age) * Pow(1 - f, 1.35)
+                : (1 - f) * (1 - f) * density * .089 * puff.Flow * (.46 + .54 * Smooth(0, .09, age));
             _clouds.add(point, new((float)(radius * 1.22), (float)radius, 1), new(puff.Seed, puff.Spread, (float)f, (float)alpha));
         }
         _clouds.draw(Multimesh);

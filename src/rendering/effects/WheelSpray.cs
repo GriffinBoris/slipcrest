@@ -10,7 +10,7 @@ namespace Slipcrest.Rendering.Effects;
 /// <summary>Cosmetic grains and dust. Only SandSimulation moves soil.</summary>
 public partial class WheelSpray : MultiMeshInstance3D
 {
-    private const int DustCount = 212, Capacity = 940, Grains = 48;
+    private const int DustCount = 296, Capacity = 940, Grains = 48;
     private static ArrayMesh? _full, _lean;
     private readonly RandomNumberGenerator _rng = new();
     private readonly Vector3?[] _contact = new Vector3?[4];
@@ -98,8 +98,9 @@ public partial class WheelSpray : MultiMeshInstance3D
     {
         _rng.Seed = (ulong)sand.WindSeed ^ (uint)GD.Hash(at);
         _revision = revision;
-        _budget = _pending = _jetFraction = 0;
+        _budget = _pending = _jetFraction = _path = 0;
         _head = Active = 0;
+        _trail = Bursts;
         Array.Clear(_contact);
         Array.Clear(_hold);
         Array.Clear(_scrape);

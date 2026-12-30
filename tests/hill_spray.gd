@@ -82,7 +82,7 @@ func climb(s: Sand, stride: int):
 		height += top
 		if nearby >= 3 and first < .71:
 			continuous += 1
-		bounded = bounded and spray.Active <= spray.MaxGrit and spray.DustCapacity == 212 and spray.LiveDust <= spray.DustCapacity
+		bounded = bounded and spray.Active <= spray.MaxGrit and spray.DustCapacity == 296 and spray.LiveDust <= spray.DustCapacity
 	var count := float(maxi(1, samples))
 	print(
 		(
