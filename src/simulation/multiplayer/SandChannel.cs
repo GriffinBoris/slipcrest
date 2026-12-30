@@ -25,7 +25,7 @@ public partial class SandChannel : RefCounted
     }
 
     // Keep six ticks in reserve at 30 packets/s and spread bursts over frames.
-    public bool Pump(SandSimulation soil, double dt, bool storm, bool fronts, double offset, long seed)
+    public bool Pump(SandSimulation soil, double dt, bool storm, bool fronts, double offset)
     {
         if (soil.Stream is not { } stream) return false;
         int ahead = _inbox.Count * Steps - stream.Ticks % Steps;
@@ -33,15 +33,15 @@ public partial class SandChannel : RefCounted
         _credit = Min(8, _credit + dt / StepTime * rate);
         int budget = (int)Floor(_credit);
         _credit -= budget;
-        return Drain(soil, budget, storm, fronts, offset, seed);
+        return Drain(soil, budget, storm, fronts, offset);
     }
 
-    public bool Drain(SandSimulation soil, int budget, bool storm, bool fronts, double offset, long seed)
+    public bool Drain(SandSimulation soil, int budget, bool storm, bool fronts, double offset)
     {
         if (soil.Stream is not { Authority: false } stream || stream.Applied != Played) return false;
         while (budget-- > 0 && _inbox.TryGetValue(Played + 1, out var batch))
         {
-            _cursor = stream.ReplayStep(soil, batch, _cursor, storm, fronts, offset, seed);
+            _cursor = stream.ReplayStep(soil, batch, _cursor, storm, fronts, offset);
             if (_cursor == batch.Length)
             {
                 _cursor = 0;

@@ -58,7 +58,7 @@ func packet(group, id: int, position: Vector2, model: int) -> PackedByteArray:
 
 
 func full_room_sand():
-	var sand = RoomSandApi.Create(0)
+	var sand = RoomSandApi.new()
 	var hits := []
 	var frame := PackedByteArray()
 	frame.resize(18 + 16 * spec.RideSandStride)
@@ -87,7 +87,7 @@ func full_room_sand():
 func restored_cuts(g):
 	var host = RoomCampApi.new()
 	var guest = RoomCampApi.new()
-	var source = RoomSandApi.Create(0)
+	var source = RoomSandApi.new()
 	var key := Vector2i(3, 2)
 	var cell = key * spec.SandTile + Vector2i(10, 25)
 	source.add(cell, -16., .72, false)

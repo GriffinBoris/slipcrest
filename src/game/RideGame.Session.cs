@@ -40,7 +40,7 @@ public partial class RideGame
             // Each attempt has its own fresh pit. Never cut into a free ride.
             if (sand.clock > 0.0 || !(sand.tiles.Count == 0))
             {
-                sand.reseed(0);
+                sand.Reset();
             }
             Vector2 start = Places.Get(rescue_length switch { 1 => Places.Sea, 2 => Places.Mirage, _ => Places.Launch }).At;
             rescue.Reset(driver, sand.soil, start, rescue_length);

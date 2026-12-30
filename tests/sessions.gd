@@ -1,7 +1,7 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Archive = preload("res://src/storage/TrailArchive.cs")
 static var SloughApi = load("res://src/simulation/terrain/Slough.cs")
 const Game = preload("res://src/main.tscn")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
@@ -177,19 +177,19 @@ func damage_check(store):
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_buffer(bytes.slice(0, bytes.size() - 3))
 		f.close()
-		var blank = SandApi.Create(0)
+		var blank = Sand.new()
 		expect(
 			not store.restore(blank) and blank.tiles.is_empty(),
 			"corrupt tail cannot restore partial terrain"
 		)
-		for seed_id in range(14 - spec.TrailStoreKeep, 15):
-			blank.reseed(seed_id)
+		for slot in range(14 - spec.TrailStoreKeep, 15):
+			blank.Reset()
 			blank.add(Vector2i(-3, 130), -.04, .6)
-			expect(store.save(blank, []), "new save")
+			expect(Archive.Save(store.path_for(slot), spec.TrailStoreMagic, slot, blank.soil, [], spec.TrailStoreKeep), "legacy slot")
 		expect(DirAccess.get_files_at(store.directory).size() == spec.TrailStoreKeep, "bounded storage")
-		blank.reseed(14)
+		blank.Reset()
 		expect(
-			store.restore(blank) and is_equal_approx(blank.pixel(-3, 130), -.04), "negative tiles"
+			store.restore(blank, 14) and is_equal_approx(blank.pixel(-3, 130), -.04), "negative tiles"
 		)
 
 
@@ -241,19 +241,19 @@ func long_ride(store):
 	next.add(cell, -.04, .31, false)
 	expect(next.tiles.has(key) and not next.archived.has(key), "a fresh cut reactivates the archived tile")
 	expect(store.save(next, []), "second pass saved at same timestamp")
-	world.reseed(0)
+	world.Reset()
 	expect(store.restore(world) and is_equal_approx(world.pixel(cell.x, cell.y), -.162),
 		"second pass digs into older saved terrain")
 	expect(world.cold_bytes > 0 and world.packed(cell.x * spec.SandPitch, cell.y * spec.SandPitch) > .79,
 		"second pass hardens the existing floor")
-	world.reseed(0)
-	expect(world.cold_bytes == 0 and world.archived.is_empty(), "seed clears cold cache")
+	world.Reset()
+	expect(world.cold_bytes == 0 and world.archived.is_empty(), "reset clears cold cache")
 
 
 func legacy_tracks(store):
 	# The old five-field header is followed by independently compressed
 	# signed height + density images, with no saved slide or wind state.
-	var world = SandApi.Create(993)
+	var world = Sand.new()
 	world.add(Vector2i(19, 4), -.08, .53, false)
 	var key := Vector2i.ZERO
 	var height: PackedByteArray = world.tiles[key].get_data()
@@ -261,11 +261,11 @@ func legacy_tracks(store):
 	var file := FileAccess.open(store.path_for(993), FileAccess.WRITE)
 	file.store_32(0x53435401)
 	file.store_32(993)
-	store._block(file, var_to_bytes([12., [], [key], [], []]))
-	store._block(file, height + packing)
+	Archive.Block(file, var_to_bytes([12., [], [key], [], []]))
+	Archive.Block(file, height + packing)
 	file.close()
-	world.reseed(993)
-	expect(store.restore(world), "open a 0.9 track file")
+	world.Reset()
+	expect(store.restore(world, 993), "open a 0.9 track file")
 	expect(
 		world.tiles.has(key) and world.tiles[key].get_data() == height
 		and world.packing[key].get_data() == packing and world.clock == 12.,

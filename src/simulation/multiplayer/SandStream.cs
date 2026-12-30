@@ -30,13 +30,13 @@ public partial class SandStream : RefCounted
 
     public bool pump(RideSand s, double dt)
     {
-        return channel.Pump(s.soil, dt, s.storm, s.fronts, s.sky_offset, s.world_seed);
+        return channel.Pump(s.soil, dt, s.storm, s.fronts, s.sky_offset);
     }
 
     public bool drain(RideSand s) => drain(s, 16);
     public bool drain(RideSand s, int budget)
     {
-        return channel.Drain(s.soil, budget, s.storm, s.fronts, s.sky_offset, s.world_seed);
+        return channel.Drain(s.soil, budget, s.storm, s.fronts, s.sky_offset);
     }
 
     public void acknowledge(RideSand s, int number, bool gap)

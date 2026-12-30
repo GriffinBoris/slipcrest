@@ -125,7 +125,9 @@ public partial class Sand : RefCounted
     }
     public TerrainField field = new TerrainField();
     public VegetationWorld vegetation = new VegetationWorld();
-    public int world_seed;
+    // The survey never changes. Fixtures also exercise other wind phases,
+    // vegetation layouts and grain sequences against that same bed.
+    public int world_seed => (int)soil.WindSeed;
     public int revision = 0;
     public RandomNumberGenerator grains = new RandomNumberGenerator();
     private static ImageTexture relief_map;
@@ -168,12 +170,16 @@ public partial class Sand : RefCounted
     public const int EDGE_X = 1;
     public const int ALL_EDGES = 7;
 
-    public Sand() : this(0) { }
-    public Sand(int seed_value) : this(seed_value, customSurface: false) { }
+    public Sand() : this(customSurface: false) { }
+#if DEBUG
+    public Sand(int seed) : this(customSurface: false, seed) { }
+    public static Sand Create(int seed) => new(seed);
+    public void reseed(int seed) => ResetBed(seed);
+#endif
 
     // Derived surfaces can opt into their own bed and material sampling.
     private readonly bool _customSurface;
-    protected Sand(int seed_value, bool customSurface)
+    private protected Sand(bool customSurface, int seed = 0)
     {
         archived = soil.Archived;
         tiles = soil.Tiles;
@@ -184,10 +190,9 @@ public partial class Sand : RefCounted
         _customSurface = customSurface;
         soil.BindSurface(customSurface ? null : field);
         soil.BindContact(grains, in_flight, slides, field);
-        reseed(seed_value);
+        ResetBed(seed);
     }
 
-    public static Sand Create(int seed_value) => new(seed_value);
     public void resume_wind()
     {
         soil.ResumeWind();
@@ -214,7 +219,9 @@ public partial class Sand : RefCounted
         soil.Peel(slides, clock, at, inward, reach, energy);
     }
 
-    public void reseed(int seed_value)
+    public void Reset() => ResetBed(0);
+
+    private void ResetBed(int seed)
     {
         vegetation.Clear();
         sky_offset = 0.0;
@@ -227,25 +234,24 @@ public partial class Sand : RefCounted
         tossed = 0.0;
         shifted = 0.0;
         revision += 1;
-        world_seed = seed_value;
-        soil.Forest.Reset(seed_value, field);
-        grains.Seed = (ulong)(seed_value ^ 0x3541);
-        sample_air();
+        soil.Forest.Reset(seed, field);
+        grains.Seed = (ulong)(seed ^ 0x3541);
+        soil.SampleAir(storm, fronts, sky_offset, seed);
     }
 
     public double front_age(double t)
     {
-        return SandSimulation.FrontAge(t, sky_offset, world_seed);
+        return SandSimulation.FrontAge(t, sky_offset, soil.WindSeed);
     }
 
     public Vector4 airflow(double t)
     {
-        return soil.Airflow(t, storm, fronts, sky_offset, world_seed);
+        return soil.Airflow(t, storm, fronts, sky_offset, soil.WindSeed);
     }
 
     public void sample_air()
     {
-        soil.SampleAir(storm, fronts, sky_offset, world_seed);
+        soil.SampleAir(storm, fronts, sky_offset, soil.WindSeed);
     }
 
     public ImageTexture texture()
@@ -577,7 +583,7 @@ public partial class Sand : RefCounted
     public void settle(double dt) => settle(dt, 88);
     public virtual void settle(double dt, int budget)
     {
-        soil.Settle(dt, budget, storm, fronts, sky_offset, world_seed);
+        soil.Settle(dt, budget, storm, fronts, sky_offset, soil.WindSeed);
     }
 
     // Sweep between loaded contacts. A rolling wheel moves sand laterally. Under

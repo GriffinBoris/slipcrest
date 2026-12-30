@@ -12,9 +12,9 @@ public partial class TrailStore : RefCounted
     public const int MAGIC = 0x53435401;
     public const int KEEP = 8;
     public GArray marks = new GArray();
-    public int saved_edits = -1;
-    public double saved_at = -1.0;
-    public int saved_seed = -1;
+    private int saved_edits = -1;
+    private double saved_at = -1.0;
+    private const int CurrentSlot = 0;
     public string directory = "";
 
     public TrailStore() { }
@@ -24,19 +24,14 @@ public partial class TrailStore : RefCounted
     }
 
     public static TrailStore Create(string profile) => new(profile);
-    public string path_for(int seed_value)
+    public string path_for(int slot)
     {
-        return directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "{0:D6}.sct", seed_value));
-    }
-
-    public void _block(FileAccess file, byte[] bytes)
-    {
-        TrailArchive.Block(file, bytes);
+        return directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "{0:D6}.sct", slot));
     }
 
     public bool save(Sand world, GArray anchors)
     {
-        if (saved_seed == world.world_seed && saved_edits == world.edits && saved_at == world.clock && marks.RecursiveEqual(anchors))
+        if (saved_edits == world.edits && saved_at == world.clock && marks.RecursiveEqual(anchors))
         {
             return true;
         }
@@ -44,24 +39,21 @@ public partial class TrailStore : RefCounted
         {
             return true;
         }
-        if (!TrailArchive.Save(path_for(world.world_seed), (uint)MAGIC, (uint)world.world_seed, world.soil, anchors, KEEP))
+        if (!TrailArchive.Save(path_for(CurrentSlot), MAGIC, CurrentSlot, world.soil, anchors, KEEP))
         {
             return false;
         }
         saved_edits = world.edits;
         saved_at = world.clock;
-        saved_seed = world.world_seed;
         marks = anchors.Duplicate(true);
         return true;
     }
 
-    public bool restore(Sand world) => RestoreArchive(world, world.world_seed);
-
     // An older profile names the last archive it rode. Read that file once
     // against the fixed survey and write subsequent edits to the current slot.
-    internal bool RestoreArchive(Sand world, int slot)
+    public bool restore(Sand world) => restore(world, CurrentSlot);
+    public bool restore(Sand world, int slot)
     {
-        saved_seed = -1;
         saved_at = -1.0;
         marks.Clear();
         string path = path_for(slot);
@@ -77,8 +69,7 @@ public partial class TrailStore : RefCounted
         world.revision += 1;
         world.sample_air();
         marks = restored;
-        saved_seed = slot;
-        saved_edits = world.edits;
+        saved_edits = slot == CurrentSlot ? world.edits : -1;
         saved_at = world.clock;
         return true;
     }

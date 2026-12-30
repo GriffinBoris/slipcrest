@@ -38,7 +38,7 @@ public partial class DispatchTour : RefCounted
         g.site = 0;
         g.weather = OS.GetCmdlineUserArgs().Contains("--sunset") ? 1 : 0;
         g.selection = new GArray { 0, 1 };
-        g.sand.reseed(0);
+        g.sand.Reset();
         g.launch();
         if (job != null)
         {

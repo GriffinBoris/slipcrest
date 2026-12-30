@@ -18,13 +18,11 @@ public partial class RoomSand : RideSand
         set => contacts.Peers = value;
     }
 
-    public RoomSand() : this(0) { }
-    public RoomSand(int seed_value) : base(seed_value)
+    public RoomSand()
     {
         stream.Repair = repair.patches;
     }
 
-    public static new RoomSand Create(int seed_value) => new(seed_value);
     public void clear_remote()
     {
         contacts.ClearRemote();

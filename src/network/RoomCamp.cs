@@ -99,7 +99,7 @@ public partial class RoomCamp : RefCounted
     public bool restore(Sand ground)
     {
         TrailStore store = new TrailStore(profile);
-        if (!store.RestoreArchive(ground, archive) || store.marks.Count != 1)
+        if (!store.restore(ground, archive) || store.marks.Count != 1)
         {
             return false;
         }

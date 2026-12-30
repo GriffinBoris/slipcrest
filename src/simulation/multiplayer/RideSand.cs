@@ -40,17 +40,15 @@ public partial class RideSand : Sand
         set => stream.Overflow = value;
     }
 
-    public RideSand() : this(0) { }
-    public RideSand(int seed_value) : base(seed_value)
+    public RideSand()
     {
         history = stream.History;
         soil.Stream = stream;
     }
 
-    public static new RideSand Create(int seed_value) => new(seed_value);
     public void finish(GArray pair)
     {
-        stream.Finish(soil, pair[0].As<Machine>().p, pair[1].As<Machine>().p, storm, fronts, sky_offset, world_seed);
+        stream.Finish(soil, pair[0].As<Machine>().p, pair[1].As<Machine>().p, storm, fronts, sky_offset);
     }
 
     public static bool valid(byte[] batch)
@@ -60,6 +58,6 @@ public partial class RideSand : Sand
 
     public bool replay_batch(int number, byte[] batch)
     {
-        return stream.ReplayBatch(soil, number, batch, storm, fronts, sky_offset, world_seed);
+        return stream.ReplayBatch(soil, number, batch, storm, fronts, sky_offset);
     }
 }

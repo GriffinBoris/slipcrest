@@ -22,9 +22,9 @@ public partial class SweepStream
     // Settle before choosing the wind lane. Transmit its tile even on an empty
     // tick so a guest always applies the same erosion as the host.
     public void Finish(SandSimulation soil, Vector3 first, Vector3 second,
-        bool storm, bool fronts, double offset, long seed)
+        bool storm, bool fronts, double offset)
     {
-        soil.Settle(StepTime, 88, storm, fronts, offset, seed);
+        soil.Settle(StepTime, 88, storm, fronts, offset, soil.WindSeed);
         var focus = soil.LocalLane % 2 == 0 ? second : first;
         var key = new Vector2I((int)Floor(focus.X / SpanMetres), (int)Floor(focus.Z / SpanMetres));
         soil.WindAt(key, 2);
@@ -42,25 +42,25 @@ public partial class SweepStream
     }
 
     public bool ReplayBatch(SandSimulation soil, int number, byte[] batch,
-        bool storm, bool fronts, double offset, long seed)
+        bool storm, bool fronts, double offset)
     {
         if (Authority || number != Applied + 1 || Ticks % Steps != 0 || !ValidBatch(batch)) return false;
         int cursor = 0;
         while (cursor < batch.Length)
-            cursor = ReplayStep(soil, batch, cursor, storm, fronts, offset, seed);
+            cursor = ReplayStep(soil, batch, cursor, storm, fronts, offset);
         return true;
     }
 
     // Only accept prevalidated batches. No second interop copy per tire.
     internal int ReplayStep(SandSimulation soil, ReadOnlySpan<byte> batch, int cursor,
-        bool storm, bool fronts, double offset, long seed)
+        bool storm, bool fronts, double offset)
     {
         var frame = batch[cursor..];
         var focus = new Vector2I(ReadInt16LittleEndian(frame[1..]), ReadInt16LittleEndian(frame[3..]));
         cursor += Header;
         for (int i = 0; i < frame[0]; i++, cursor += Stride)
             Decode(soil, batch[cursor..]);
-        soil.Settle(StepTime, 88, storm, fronts, offset, seed);
+        soil.Settle(StepTime, 88, storm, fronts, offset, soil.WindSeed);
         soil.WindAt(focus, 2);
         if (++Ticks % Steps == 0) Applied++;
         return cursor;

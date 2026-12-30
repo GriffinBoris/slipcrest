@@ -5,7 +5,7 @@ const Tire = preload("res://src/simulation/vehicles/Tire.cs")
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 static var ParcelApi = load("res://src/simulation/terrain/Parcel.cs")
-static var SandApi = load("res://src/simulation/terrain/Sand.cs")
+const Archive = preload("res://src/storage/TrailArchive.cs")
 static var TrailStoreApi = load("res://src/storage/TrailStore.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
@@ -59,7 +59,7 @@ func sum_mass(s: Sand) -> float:
 
 
 func bed_profile():
-	var s = SandApi.new()
+	var s = Sand.new()
 	var first = s.profile(-1240., 651., .88)
 	# North of the shelf the substrate is submerged. Compare dry tiles.
 	var seam = s.profile(-1240. + spec.SandPeriod, 651. + spec.SandPeriod, .88)
@@ -97,14 +97,14 @@ func floor_memory():
 	expect(s.archived.has(Vector2i.ZERO), "covered floor leaves the active set")
 	var raw = s.read_patch(Vector2i.ZERO)[2].get_data()
 	expect(store.save(s, []), "save archived foundation")
-	s.reseed(0)
+	s.Reset()
 	expect(store.restore(s) and s.archived.has(Vector2i.ZERO), "restore archived foundation")
 	expect(s.read_patch(Vector2i.ZERO)[2].get_data() == raw, "exact buried depth and density")
 	expect(s.strata(0., 0.).is_equal_approx(filled), "reactivated fill still carries the tire")
 	s.add(Vector2i.ZERO, -.13, .0, false)
 	expect(s.packed(0., 0.) > .79, "re-exposure recovers the earlier packed floor")
 	expect(s.strata(0., 0.).x < .21, "re-exposure restores support")
-	s.reseed(0)
+	s.Reset()
 	expect(s.substrate.is_empty() and s.strata(0., 0.) == top, "reset clears burial history")
 
 
@@ -130,7 +130,7 @@ func identical_pass(wet: float) -> Vector4:
 	var packet: Parcel = s.in_flight.back()
 	expect(absf(packet.moisture - wet) < .001, "throw carries the moisture of the cut")
 	expect(absf(sum_mass(s) - old) < .000001, "both dry and damp cuts preserve volume")
-	s.reseed(0)
+	s.Reset()
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			var level := -.443 if x == 0 and z == 0 else -.50
@@ -158,7 +158,7 @@ func impact(wet: float):
 		return
 	expect(packet.bounced and packet.amount < .02 and s.tossed > .0, "dry grains can skip")
 	expect(store.save(s, []), "save a partial rebound")
-	s.reseed(0)
+	s.Reset()
 	expect(store.restore(s), "load a partial rebound")
 	var resumed: Parcel = s.in_flight.front()
 	expect(resumed.bounced and resumed.moisture == wet, "rebound state persists")
@@ -201,7 +201,7 @@ func busy_slopes():
 	expect(s.busy and s.grouped, "coalesce extreme slope loads")
 	var pending = s.pending_cells()
 	expect(store.save(s, []), "save pending slope checks")
-	s.reseed(0)
+	s.Reset()
 	expect(store.restore(s) and s.busy and s.pending_cells() == pending, "resume every pending cell")
 	for tick in 360:
 		s.settle(DT)
@@ -211,7 +211,7 @@ func busy_slopes():
 
 func legacy():
 	# A 0.10 header with hot and cold 5-byte cells and a six-field parcel.
-	var s = SandApi.Create(221)
+	var s = Sand.new()
 	s.resident_limit = 1
 	var keys := [Vector2i.ZERO, Vector2i.RIGHT]
 	var packet := [Vector3.UP, Vector3.LEFT, .05, Vector2.ZERO, 1., .03]
@@ -219,18 +219,18 @@ func legacy():
 	var file := FileAccess.open(store.path_for(221), FileAccess.WRITE)
 	file.store_32(spec.TrailStoreMagic)
 	file.store_32(221)
-	store._block(file, var_to_bytes([1., [], keys, [], [packet], state]))
+	Archive.Block(file, var_to_bytes([1., [], keys, [], [packet], state]))
 	for key in keys:
 		var tile = s.get_tile(key)
 		tile.set_pixel(0, 0, Color(-.31, .0, .0))
-		store._block(file, tile.get_data() + s.packing[key].get_data())
+		Archive.Block(file, tile.get_data() + s.packing[key].get_data())
 	file.close()
-	s.reseed(221)
-	expect(store.restore(s), "read 0.10 hot and cold records")
+	s.Reset()
+	expect(store.restore(s, 221), "read 0.10 hot and cold records")
 	var original = s.encoded_patch(Vector2i.ZERO)
 	s.add(Vector2i.RIGHT * spec.SandTile, .085, .0, false)
 	expect(store.save(s, []), "write a mix of untouched old and newly covered patches")
-	s.reseed(221)
+	s.Reset()
 	expect(store.restore(s) and s.encoded_patch(Vector2i.ZERO) == original, "legacy pass-through")
 	expect(s.in_flight.size() == 1 and not s.in_flight.front().bounced, "migrate a suspended packet")
 	expect(is_equal_approx(s.pixel(0, 0), -.31), "legacy cold heights reactivate")

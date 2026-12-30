@@ -201,7 +201,7 @@ func run():
 	g.session.next_send = Time.get_ticks_msec() + 1000
 	g.session.remote = g.riders[0]
 	var original = g.sand
-	g.sand = RideSandApi.Create(0)
+	g.sand = RideSandApi.new()
 	g.session.tick(g)
 	expect("1.2.3" in g.status and "Update both" in g.status, "visible mismatch warning")
 	g.sand = original

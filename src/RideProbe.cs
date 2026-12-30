@@ -44,7 +44,7 @@ public partial class RideProbe : RefCounted
             {
                 // Measure each layout on the same untracked run-up. Garage normally
                 // keeps the previous riders' ruts, including their cuts on the lips.
-                game.sand.reseed(0);
+                game.sand.Reset();
                 game.garage();
                 game.layout = layout;
                 if (layout != 0)

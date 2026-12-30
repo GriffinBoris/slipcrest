@@ -464,7 +464,7 @@ public partial class RideGame : Node
         saved_marks = new GArray();
         if (trails != null && !demo)
         {
-            if (trails.RestoreArchive(sand, Math.Clamp(config.GetValue("game", "seed", 0).AsInt32(), 0, 999999)))
+            if (trails.restore(sand, Math.Clamp(config.GetValue("game", "seed", 0).AsInt32(), 0, 999999)))
             {
                 saved_marks = trails.marks.Duplicate(true);
             }
