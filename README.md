@@ -13,14 +13,15 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.35.0
+## New in 0.36.0
 
-- The desert is laid out again as one map. A dry river runs from the high ground to the ocean, with plateaus to the west and bigger dunes to the east.
-- Sand is looser. It slides down steep faces, drifts back into old tracks and piles up beside a spinning tire. Ripples show only up close, and distant dunes keep more of their shape.
-- Mud drags at the tires. Hit water fast enough and you skim across it, with a wake behind you and less steering.
-- Engines, tires, water, wind and wildlife have new recorded sounds.
-- Rides load behind a loading screen that prepares the effects first, so the first splash or slide no longer stutters.
-- Copper Run and Red Basin MX have been removed. Everyone in an online ride needs 0.35.0.
+- Sand gives way more. Machines slide wider, take longer to straighten and slow down sooner, and a thick trail of dust hangs behind them.
+- Every vehicle has its own suspension and springy tires. The rail, UTV and truck roll over on their cages and often drive away. Bikes and quads throw the rider and tumble on.
+- A sandstorm crosses the desert every 12 minutes. You see the wall coming, lose the light inside it and find your tracks buried when it has passed.
+- Whetstone Mesa opens at the western rim, with slickrock domes, fins, slots and a boulder garden.
+- Ground, water and plants have real depth. Mud builds up on machines and riders, dries, cracks and washes off in water.
+- Copper Wells, the ore yard, the oryx and the ravens are rebuilt. The pause menu has new pages, and you choose your start on the map.
+- Everyone in an online ride needs 0.36.0.
 
 ## Play
 
