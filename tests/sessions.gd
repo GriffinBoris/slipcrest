@@ -205,9 +205,22 @@ func short_pause(store):
 	var world := Sand.new()
 	for i in 24:
 		world.add(Vector2i(i * spec.SandTile, 0), -.1, 0., false)
+	# Dense tracks can exceed 16 KiB compressed even on a short ride.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	for i in 8:
+		var tile: Image = world.tiles[Vector2i(i, 0)]
+		for y in tile.get_height():
+			for x in tile.get_width():
+				tile.set_pixel(x, y, Color(rng.randf() * -.1, 0., 0.))
 	var steps := preload("res://tests/LoadingFixture.cs").new()
 	expect(steps.PartialSave(store, world), "one menu frame only prepares part of a long ride")
 	expect(store.save(world, []), "an immediate resume finishes the pending save")
+	world.sky_offset += .1
+	world.dirty.clear()
+	var metrics := preload("res://tests/ManagedMetrics.cs").new()
+	var allocated: int = metrics.AllocatedMiB
+	expect(store.save(world, []) and metrics.AllocatedMiB - allocated <= 1, "reuse dense trail blocks")
 	var restored := Sand.new()
 	expect(store.restore(restored) and restored.tiles.size() == 24, "a short pause preserves every tile")
 

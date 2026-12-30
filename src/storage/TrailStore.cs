@@ -34,8 +34,17 @@ public partial class TrailStore : RefCounted
 
     // Reuse the compressed bytes of unchanged resident patches between
     // pauses. An eviction or reset drops the key along with its three images.
-    // Even with 1,024 active patches retain at most 16 MiB per world.
+    // Share the budget across sparse sand and dense tracks. A per-patch
+    // cutoff would compress large patches twice on every pause.
     private readonly ConditionalWeakTable<SandSimulation.Patch, byte[]> _blocks = new();
+
+    private int _remaining;
+    private void BeginEncoding(SandSimulation sand)
+    {
+        Invalidate(sand);
+        _remaining = 16 << 20;
+        foreach (var block in _blocks) _remaining -= block.Value.Length;
+    }
 
     internal void Invalidate(SandSimulation sand)
     {
@@ -50,7 +59,7 @@ public partial class TrailStore : RefCounted
         var patch = sand.Inspect(key);
         if (_blocks.TryGetValue(patch, out var cached)) return cached;
         var data = sand.EncodedPatch(key);
-        if (data.Length <= 16 * 1024) _blocks.Add(patch, data);
+        if (Interlocked.Add(ref _remaining, -data.Length) >= 0) _blocks.Add(patch, data);
         return data;
     }
 
@@ -62,7 +71,7 @@ public partial class TrailStore : RefCounted
 
     internal bool BeginPause(SandSimulation sand)
     {
-        Invalidate(sand);
+        BeginEncoding(sand);
         _pending.Clear();
         foreach (var key in sand.Tiles.Keys) _pending.Enqueue(key.AsVector2I());
         return Pending;
@@ -73,6 +82,7 @@ public partial class TrailStore : RefCounted
         ulong until = Time.GetTicksUsec() + 2000;
         for (int i = 0; i < 12 && _pending.TryDequeue(out var key); ++i)
         {
+            if (_remaining <= 0) { _pending.Clear(); break; }
             Encode(sand, key);
             if (Time.GetTicksUsec() >= until) break;
         }
@@ -91,7 +101,7 @@ public partial class TrailStore : RefCounted
             return true;
         }
         var sand = world.soil;
-        Invalidate(sand);
+        BeginEncoding(sand);
         if (!TrailArchive.Save(path_for(CurrentSlot), MAGIC, CurrentSlot, sand, anchors, KEEP, key => Encode(sand, key)))
         {
             _blocks.Clear();
