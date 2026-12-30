@@ -21,6 +21,7 @@ SUITES = {
         "sessions": "Sessions",
         "bindings": "Bindings",
         "updates": "Updates",
+        "loading": "Loading",
     },
     "vehicles": {
         "rail_slide": "Rail slide",
