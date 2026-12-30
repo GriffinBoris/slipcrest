@@ -35,7 +35,7 @@ func make_player(model: int):
 	g.menu_pad = -2
 	g.session.link.mine = g.session.profile(g)
 	g.session.link.phase = "riding"
-	g.session.link.prepare_world(g.session.link.mine, 0, 0, 0)
+	g.session.link.prepare_world(g.session.link.mine, 0, 0)
 	return g
 
 
@@ -173,9 +173,9 @@ func run():
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
 	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
 	# Start a dry pass right through the low point. The release relay never
-	# enables water here, even when riding over from one of the other parks.
-	host.spawn(Vector2(12865.,222.))
-	guest.spawn(Vector2(12871.,222.))
+	# enables water here, even when riding in from town.
+	host.spawn(spec.WashCenter + Vector2(-3,-38))
+	guest.spawn(spec.WashCenter + Vector2(3,-38))
 	var below := false
 	var saturated := false
 	for i in 16:
@@ -192,8 +192,8 @@ func run():
 	# Both riders cross the channels without additional network messages.
 	spec.FloodBasin(a.sand)
 	spec.FloodBasin(b.sand)
-	host.spawn(Vector2(12865.,211.))
-	guest.spawn(Vector2(12871.,211.))
+	host.spawn(spec.WashCenter + Vector2(-3,-49))
+	guest.spawn(spec.WashCenter + Vector2(3,-49))
 	var wet := false
 	var cut := 0.
 	for i in 180:
