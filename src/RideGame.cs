@@ -225,7 +225,8 @@ public partial class RideGame : Node
         steps.Add("Setting up the garage", 3, PrepareGarage);
         steps.Add("Tuning engines", 3, EngineSound.buses);
         if (render) steps.Add("Setting up cameras", 3, PrepareViews);
-        steps.Add("Preparing the ground", 8, OpenGarage);
+        if (Interactive) steps.Add("Preparing the ground", 8, sync_terrain_views);
+        steps.Add("Preparing the vehicle", 7, OpenGarage);
         if (Interactive)
         {
             steps.Add("Lighting the garage", 6, WaitForDraws());
@@ -346,7 +347,7 @@ public partial class RideGame : Node
         {
             SubViewport view = new SubViewport();
             view.World3D = GetViewport().World3D;
-            view.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+            view.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
             AddChild(view);
             views.Add(view);
             ChaseCamera cam = new ChaseCamera();

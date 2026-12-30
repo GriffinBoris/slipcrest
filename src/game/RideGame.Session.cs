@@ -10,6 +10,20 @@ public partial class RideGame
     public void launch() => launch(0);
     public void launch(int driver)
     {
+        if (!Interactive || mode is Mode.RIDE or Mode.PAUSE)
+        {
+            BuildRide(driver);
+            update_scene(1.0 / 60.0);
+            return;
+        }
+        // The network handshake installs the other riders as soon as launch
+        // returns. Keep the local body available while the views are warming.
+        if (session.playing) BuildRide(driver);
+        PrepareRide(session.playing ? null : driver);
+    }
+
+    private void BuildRide(int driver)
+    {
         clear();
         if (joining_rescue)
         {
@@ -92,7 +106,6 @@ public partial class RideGame
         }
         status_time = 0.0;
         hunt.begin(this);
-        update_scene(1.0 / 60.0);
         save_stats();
     }
 

@@ -51,7 +51,18 @@ public partial class RideGame
         }
         RenderingServer.FramePostDraw -= OnDrawn;
         _steps = null;
+        if (mode == Mode.RIDE) _preparedViews = Math.Max(_preparedViews, active);
         _fade = 1;
+    }
+
+    private void CancelEntry()
+    {
+        if (_steps != null) RenderingServer.FramePostDraw -= OnDrawn;
+        _steps = null;
+        _samples?.Free();
+        _samples = null;
+        _fade = 0;
+        _cover!.Visible = false;
     }
 
     // Retain the requested resources so subsequent loads in constructors,

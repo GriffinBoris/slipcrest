@@ -72,7 +72,7 @@ public partial class RideGame
             {
                 motor.setup(m.kind, active == 2 ? i : -1);
             }
-            motor.mix_engine(m, dt, audio_on);
+            motor.mix_engine(m, dt, audio_on && !loading);
             if (watching)
             {
                 Machine remote = ((RoomRide)session).focus(this);
@@ -118,8 +118,16 @@ public partial class RideGame
         }
         if (loading)
         {
-            if (session.playing) session.tick(this, dt);
-            if (loading) LoadFrame(dt);
+            if (session.playing)
+            {
+                session.tick(this, dt);
+                if (!session.playing)
+                {
+                    CancelEntry();
+                    return;
+                }
+            }
+            LoadFrame(dt);
             return;
         }
         if (outposts != null)
@@ -133,6 +141,12 @@ public partial class RideGame
         if (mode == RideGame.Mode.FRIEND || session.playing)
         {
             session.tick(this, dt);
+            if (loading) return;
+        }
+        if (DistantTravel())
+        {
+            PrepareRide(null);
+            return;
         }
         if (mode == RideGame.Mode.WALK && cameras.Count != 0)
         {
