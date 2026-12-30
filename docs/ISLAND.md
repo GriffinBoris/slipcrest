@@ -22,7 +22,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
 | Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. |
-| Kite Field | 60, 670 | A grass plain with a disused airstrip and a hangar to drive through. |
+| Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 
 ## Survey files
 
@@ -37,10 +37,10 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 | `tint.bin` | 2048², 4 m | sRGB colour of the bare ground from afar, then track wear |
 | `state.bin` | 2048², 4 m | moisture, loose depth in 1/64 m, growth, spare |
 | `water.bin` | 2048², 4 m | u16 level of lakes and streams on the height scale, zero for none, then flow X and Z as signed bytes in 1/16 m/s |
-| `shore.bin` | 2048², 4 m | (raw - 128) · 4 metres inland, share of the ocean swell that reaches this point |
+| `shore.bin` | 2048², 4 m | u16 metres inland = raw / 16 - 2048, measured from the mean water line without stacks and pools, then the share of the ocean swell that reaches this point and a spare byte |
 | `tracks.bin` | list | i32 count, i32 points in each track, then X, Z and height of every point as f32, 2 m apart |
 
-The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. Races, the map screen and roadside things can follow them.
+The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
 
 A public repository keeps every version of a binary. Commit survey data at milestones only.
 
