@@ -49,6 +49,7 @@ public partial class RideGame
         {
             markers = saved_marks.Duplicate(true);
         }
+        if (fields.Count > 0) fields[0].As<GroundMesh>().plants.Preview = null;
         mode = RideGame.Mode.RIDE;
         // Cold shaders can block the first draw for seconds. Let the new views
         // render before starting buffers that need refilling on the main thread.

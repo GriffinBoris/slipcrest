@@ -9,6 +9,7 @@ public partial class RideAtlas
 {
     private readonly List<int> _starts = [];
     private int _entered;
+    private ulong _chartStart;
     public bool choosing { get; private set; }
     internal int Start => _starts[index];
 
@@ -35,12 +36,13 @@ public partial class RideAtlas
         }
         index = _entered = Math.Max(1, _starts.IndexOf(site, 1));
         choosing = true;
+        _chartStart = 0;
         if (g.views.Count != 0) redraw(g);
     }
 
     /// <summary>Move to the nearest place that way, or finish. Return true
     /// when the rider confirms rather than backing out.</summary>
-    internal bool PressStart(RideGame g, string cmd)
+    internal bool PressStart(string cmd)
     {
         if (cmd is "ok" or "back" or "pause")
         {
@@ -59,7 +61,6 @@ public partial class RideAtlas
                 "right" => Vector2.Right,
                 _ => Vector2.Zero
             });
-        if (g.views.Count != 0) redraw(g);
         return false;
     }
 

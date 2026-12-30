@@ -2,6 +2,7 @@
 using Godot;
 using GArray = Godot.Collections.Array;
 using Slipcrest.Camera;
+using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -35,17 +36,28 @@ public partial class RideGame
         showcase();
     }
 
+    private static readonly Vector2 Overlook = new(6340, -1496);
+    private Tween _previewFade;
+
+    private PlantPreview Neighbours(int zone)
+    {
+        bool marked = mode != Mode.FRIEND && marked_available();
+        bool wash = mode != Mode.FRIEND || lobby.Wash;
+        int current = zone < 0 ? site : zone;
+        Vector2 Next(int step) => start_at(Places.Next(current, step, marked, wash));
+        return new(zone < 0 ? start_at(site) : Next(-1), Next(1));
+    }
+
     public void showcase()
     {
         clear();
         lookout = -1;
-        Vector2 overlook = new Vector2(6340, -1496);
         if (mode == RideGame.Mode.SHOP)
         {
-            bay.show_vehicle(sand, overlook);
+            bay.show_vehicle(sand, Overlook);
             bay.award(trophies);
         }
-        create_player(0, overlook, -.94, true);
+        create_player(0, Overlook, -.94, true);
         desert.conditions(mode == RideGame.Mode.SHOP ? 0 : weather, 0.0, riders);
         rigs[0].As<VehicleRig>().headlights(desert.lamp_needed);
         bool pair_preview = mode == RideGame.Mode.GARAGE && rows()[cursor].AsString() == "Tow rescue";
@@ -56,14 +68,16 @@ public partial class RideGame
             {
                 pair *= 1.32f;
             }
-            create_player(1, overlook + pair, -.70, true);
+            create_player(1, Overlook + pair, -.70, true);
         }
         if (views.Count == 0)
         {
             return;
         }
-        fields[0].As<GroundMesh>().sync(riders[0].As<Machine>().p);
-        fields[0].As<GroundMesh>().contact(rigs);
+        var field = fields[0].As<GroundMesh>();
+        if (Interactive) field.plants.Preview = Neighbours(-1);
+        field.sync(riders[0].As<Machine>().p);
+        field.contact(rigs);
         cameras[0].As<ChaseCamera>().CullMask = (uint)(1 | 2 | 8 | 16);
         orbit_menu();
     }
@@ -115,7 +129,19 @@ public partial class RideGame
         return at + ray * (float)radius + Vector3.Up * (float)rise;
     }
 
-    public void orbit_menu()
+    // Keep the menu at full contrast as the distant plants fill in.
+    private void FadePreview()
+    {
+        var panel = panels[0].As<TextureRect>();
+        _previewFade?.Kill();
+        panel.SelfModulate = new Color(.7f, .7f, .7f);
+        _previewFade = panel.CreateTween();
+        _previewFade.TweenProperty(panel, "self_modulate", Colors.White, .22);
+    }
+
+    public void orbit_menu() => OrbitMenu(overview());
+
+    private void OrbitMenu(int zone)
     {
         if (cameras.Count == 0)
         {
@@ -127,10 +153,17 @@ public partial class RideGame
             bay.orbit(cam, menu_time, riders[0].As<Machine>(), pit.lab || pit.log_open);
             return;
         }
-        int zone = overview();
+        var field = fields[0].As<GroundMesh>();
         bool changed = zone != lookout;
+        if (!changed && field.plants.Preview.HasValue)
+            field.plants.sync(sand, new(field.Position.X, field.Position.Z), false);
         if (changed)
         {
+            if (Interactive)
+            {
+                field.plants.Preview = Neighbours(zone);
+                if (!loading) FadePreview();
+            }
             lookout = zone;
             foreach (Variant rigValue in rigs)
             {
@@ -139,7 +172,7 @@ public partial class RideGame
             }
             if (zone < 0)
             {
-                fields[0].As<GroundMesh>().sync(riders[0].As<Machine>().p);
+                field.sync(riders[0].As<Machine>().p);
             }
         }
         if (zone >= 0)
@@ -148,9 +181,9 @@ public partial class RideGame
             Vector3 ground = new Vector3(xz.X, (float)sand.@base(xz.X, xz.Y), xz.Y);
             if (changed)
             {
-                fields[0].As<GroundMesh>().sync(ground);
+                field.sync(ground);
             }
-            fields[0].As<GroundMesh>().wind_at(sand.airflow(menu_time));
+            field.wind_at(sand.airflow(menu_time));
             Vector3 menuRay = new Vector3((float)(.22 * Math.Sin(menu_time * .155)), 0.0f, 1.0f).Normalized();
             menuRay = menuRay.Rotated(Vector3.Up, Places.Get(zone).Heading);
             Vector3 look = ground + menuRay * 96.0f;
@@ -159,12 +192,12 @@ public partial class RideGame
             cam.Position = ground + Vector3.Up * 14.0f - menuRay * 9.0f;
             look.Y = (float)(Mathf.Lerp(ground.Y, sand.@base(look.X, look.Z), .53) - 4.0);
             cam.LookAt(look, Vector3.Up);
-            if (xz.Y < -1440) fields[0].As<GroundMesh>().TimeSurf(menu_time);
+            if (xz.Y < -1440) field.TimeSurf(menu_time);
             _ocean.Display(menu_time, xz.Y < -750);
             return;
         }
         _ocean.Display(menu_time, false);
-        fields[0].As<GroundMesh>().wind_at(sand.airflow(menu_time));
+        field.wind_at(sand.airflow(menu_time));
         Vector3 at = riders[0].As<Machine>().p + Vector3.Up * .26f;
         bool solo = riders.Count == 1;
         bool rail = riders[0].As<Machine>().caged() || (!solo && riders[1].As<Machine>().caged());

@@ -116,8 +116,18 @@ public partial class RideAtlas
         string scale = trails ? zoom switch { 0 => "CANYON", 1 => "ROUTE", _ => "TRAILHEAD" }
             : zoom switch { 0 => "OVERVIEW", 1 => "AREA", _ => "DETAIL" };
         if (!choosing) pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);
-        if (chart == null) return;
-        ui.DrawTextureRect(chart, frame, false);
+        if (chart == null && !choosing) return;
+        if (chart != null)
+        {
+            float alpha = 1;
+            if (choosing && !g.demo)
+            {
+                ulong now = Time.GetTicksMsec();
+                if (_chartStart == 0) _chartStart = now;
+                alpha = Math.Min(1, (now - _chartStart) / 160f);
+            }
+            ui.DrawTextureRect(chart, frame, false, new Color(1, 1, 1, alpha));
+        }
         var grid = new Color(0xd8d1a724);
         for (int i = 1; i < 8; i++)
         {
@@ -127,7 +137,7 @@ public partial class RideAtlas
 
         if (g.sand.soil.Front.Live) DrawStorm(ui, frame, g.sand.soil.Front);
         if (CourseView) DrawCourse(pen, g);
-        else
+        else if (chart != null)
         {
             foreach (var (id, path) in _relief.Lines)
                 if (Listed(id)) ui.DrawPolyline(path, Keyline, trails ? 6 : 4, true);
