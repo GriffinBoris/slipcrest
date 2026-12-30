@@ -88,7 +88,8 @@ public partial class RideAtlas
                 center = region;
             }
         }
-        chart = _relief.Draw(g.sand.field, center, (float)span, _courseLines);
+        if (g.demo || g.views.Count == 0) chart = _relief.Draw(g.sand.field, center, (float)span, _courseLines);
+        else _relief.Request(this, g.sand.field, center, (float)span, _courseLines);
         if (trails) _relief.Profile(g.sand.field, Selection, returning);
     }
 

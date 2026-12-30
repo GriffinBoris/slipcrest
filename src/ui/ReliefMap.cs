@@ -16,6 +16,7 @@ internal sealed class ReliefMap
     private Vector2 _center;
     private float _span;
     private Vector2[][]? _routes;
+    private int _request;
     private byte[]? _rgb;
     private float[]? _height;
     internal readonly List<(int Id, Vector2[] Path)> Lines = [];
@@ -26,6 +27,7 @@ internal sealed class ReliefMap
 
     internal void Clear()
     {
+        _request++;
         _span = 0;
         _routes = null;
         _height = null;
@@ -60,14 +62,40 @@ internal sealed class ReliefMap
 
     private static byte Byte(float c) => (byte)Clamp(c, 0, 255);
 
+    // Rapid panning can supersede a chart before its survey finishes. Only
+    // publish the newest result, and keep all texture work on the main thread.
+    internal async void Request(RideAtlas atlas, TerrainField field, Vector2 center, float span, Vector2[][]? routes)
+    {
+        int request = ++_request;
+        if (_texture != null && _center == center && _span == span && _routes == routes)
+        {
+            atlas.chart = _texture;
+            return;
+        }
+        atlas.chart = null;
+        var height = _height ?? new float[Stride * (Height + 2)];
+        var pixels = _rgb ?? new byte[Width * Height * 3];
+        _height = null;
+        _rgb = null;
+        await Task.Run(() => Survey(field, center, span, height, pixels));
+        if (request != _request || !GodotObject.IsInstanceValid(atlas)) return;
+        _height = height;
+        _rgb = pixels;
+        atlas.chart = Publish(center, span, routes, pixels);
+    }
+
     internal ImageTexture Draw(TerrainField field, Vector2 center, float span, Vector2[][]? routes = null)
     {
         if (_texture != null && _center == center && _span == span && _routes == routes) return _texture;
-        _routes = routes;
-        _span = span;
-        _center = center;
+        _request++;
         var height = _height ??= new float[Stride * (Height + 2)];
         var pixels = _rgb ??= new byte[Width * Height * 3];
+        Survey(field, center, span, height, pixels);
+        return Publish(center, span, routes, pixels);
+    }
+
+    private static void Survey(TerrainField field, Vector2 center, float span, float[] height, byte[] pixels)
+    {
         float cell = span / Width;
         float left = center.X - (Width - 1) * .5f * cell;
         float top = center.Y - (Height - 1) * .5f * cell;
@@ -135,6 +163,13 @@ internal sealed class ReliefMap
                 pixels[j + 2] = Byte(b * shade);
             }
         });
+    }
+
+    private ImageTexture Publish(Vector2 center, float span, Vector2[][]? routes, byte[] pixels)
+    {
+        _routes = routes;
+        _span = span;
+        _center = center;
         using var image = Image.CreateFromData(Width, Height, false, Image.Format.Rgb8, pixels);
         if (_texture == null) _texture = ImageTexture.CreateFromImage(image);
         else _texture.Update(image);
