@@ -20,7 +20,9 @@ Patches patches_at(vec2 p){
 	vec3 w=vec3(max(0.,1.-t.x-t.y),t);
 	w=w*w*(3.-2.*w);
 	w*=w;
-	return Patches(a,a+step_axis,a+step_axis.yx,w/max(.001,w.x+w.y+w.z));
+	// Let a faint corner run out, so its samples can be skipped.
+	w=max(vec3(0.),w/(w.x+w.y+w.z)-.07);
+	return Patches(a,a+step_axis,a+step_axis.yx,w/(w.x+w.y+w.z));
 }
 mat2 turn_by(float angle){
 	float c=cos(angle);
@@ -68,7 +70,7 @@ struct SandLight {
 	float pit;
 };
 void grain_light(inout SandLight light,vec2 q,vec2 site,float w,vec2 dx,vec2 dy,vec2 sun,float lod){
-	if(w<.002)return;
+	if(w<=0.)return;
 	Grains g=grains_at(q,site);
 	vec2 gx=g.turn*dx*g.scale;
 	vec2 gy=g.turn*dy*g.scale;

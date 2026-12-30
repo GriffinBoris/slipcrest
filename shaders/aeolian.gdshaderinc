@@ -43,9 +43,9 @@ vec4 crests_seen(vec2 q,float tile,vec2 dx,vec2 dy){
 	vec2 r=crest_bend(q,tile);
 	Patches grid=patches_at(r/tile*1.37+vec2(.24,-.64)*tile);
 	vec4 form=vec4(0.);
-	if(grid.weight.x>.01)form+=grid.weight.x*crest_seen(r,grid.a,tile,dx,dy);
-	if(grid.weight.y>.01)form+=grid.weight.y*crest_seen(r,grid.b,tile,dx,dy);
-	if(grid.weight.z>.01)form+=grid.weight.z*crest_seen(r,grid.c,tile,dx,dy);
+	if(grid.weight.x>0.)form+=grid.weight.x*crest_seen(r,grid.a,tile,dx,dy);
+	if(grid.weight.y>0.)form+=grid.weight.y*crest_seen(r,grid.b,tile,dx,dy);
+	if(grid.weight.z>0.)form+=grid.weight.z*crest_seen(r,grid.c,tile,dx,dy);
 	return form;
 }
 // Ripples cover open sand in broad fields and die out where it is too soft or
