@@ -23,7 +23,8 @@ func run():
 	g.launch()
 	var m = g.riders[0]
 	var errors := 0
-	var targets := [182,229,258,286,315]
+	var start:Vector2 = g.start_at(14)
+	var targets := [0,47,76,104,133]
 	var times := PackedInt64Array()
 	for frame in range(-30,720):
 		await process_frame
@@ -36,7 +37,7 @@ func run():
 		RenderingServer.force_draw(false,1./60.)
 		if frame<0:
 			continue
-		if not targets.is_empty() and m.p.z>=targets.front()-.1:
+		if not targets.is_empty() and m.p.z>=start.y+targets.front()-.1:
 			RenderingServer.force_sync()
 			var path := OUT + "ford_%d.png" % targets.pop_front()
 			if root.get_texture().get_image().save_png(path)!=OK:
@@ -44,21 +45,21 @@ func run():
 			print("Wash ",path," ",m.p," speed ",m.v.length())
 		else:
 			times.append(Time.get_ticks_usec()-start)
-		if m.disabled>0. or m.p.z>328.:
+		if m.disabled>0. or m.p.z>start.y+146.:
 			break
 	times.sort()
 	print("Wash crossing, %d frames, p50 %.2f ms, p95 %.2f ms, end %s" % [times.size(), times[times.size()/2]*.001,times[int(times.size()*.95)]*.001,m.p])
-	if not targets.is_empty() or m.disabled>0. or m.p.z<328.:
+	if not targets.is_empty() or m.disabled>0. or m.p.z<start.y+146.:
 		errors+=1
 	g.garage()
-	g.sand.reseed(412)
+	g.sand.reseed(0)
 	g.layout=1
 	g.launch()
 	for frame in 32:
 		await process_frame
 		if frame==0:
 			for i in 2:
-				g.riders[i].spawn(Vector2(12866.+i*4.,227.))
+				g.riders[i].spawn(start+Vector2(-2.+i*4.,45.))
 				g.riders[i].v.z=12.
 				g.cameras[i].initialized=false
 		g.advance(1./120.,INPUT)

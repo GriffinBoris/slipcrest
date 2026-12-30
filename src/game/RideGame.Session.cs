@@ -133,7 +133,7 @@ public partial class RideGame
         }
         if (@event.kind == RideEvents.HERON)
         {
-            var run = @event.run[i].As<Gameplay.RaceRun>();
+            var run = @event.run[i];
             if (run.finished > 0) return;
             var point = run.Fork.Recover(start, active == 1 ? 0 : i == 0 ? 2.25f : -2.25f);
             run.next = run.Fork.Next;

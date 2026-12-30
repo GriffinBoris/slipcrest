@@ -1,7 +1,7 @@
 extends SceneTree
 # Run at 30 rendered frames per second and four real 120 Hz ticks per draw.
 # Pass --fixed-fps 30, optionally with --write-movie for motion inspection.
-const Drive = preload("res://tests/fixtures/HeronDriver.gd")
+const Drive = preload("res://src/RideProbe.cs")
 const Spec = preload("res://tests/RideFixtures.cs")
 var g
 var out := OS.get_environment("SLIPCREST_CAPTURE")
@@ -98,20 +98,20 @@ func run():
 	expect(is_instance_valid(flags) and flags.Posts==14 and flags.mesh.get_surface_count()==1,
 		"fourteen course flags on one surface")
 	var frames:=0
-	var targets:=[158,186,215,235,260,288,319,363,381]
+	var targets:=[-102,-74,-45,-25,0,28,59,103,121]
 	var finished:=0
 	var active:int=g.active
 	for frame in 700:
 		for i in 4:
-			var controls:=[Drive.control(g.riders[0],bank)]
+			var controls:=[Drive.control(g.riders[0],bank,.9)]
 			if active==2:
-				controls.append(Drive.control(g.riders[1],not bank))
+				controls.append(Drive.control(g.riders[1],not bank,.9))
 			g.advance(1./120.,controls)
 		g.update_scene(1./30.)
 		g.ui.queue_redraw()
 		await process_frame
 		frames+=1
-		if targets and frame>4 and g.riders[0].p.z>=targets[0]:
+		if targets and frame>4 and g.riders[0].p.z-spec.WashCenter.y>=targets[0]:
 			capture("gate_%s"%targets.pop_front())
 		if g.event.ended:
 			finished+=1

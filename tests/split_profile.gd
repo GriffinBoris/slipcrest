@@ -69,7 +69,7 @@ func run():
 	g.launch()
 	if "--wash" in args:
 		for i in 2:
-			g.riders[i].spawn(Vector2(12866.+i*4.,227.))
+			g.riders[i].spawn(g.start_at(14)+Vector2(-2.+i*4.,45.))
 			g.riders[i].v.z=12.
 			g.cameras[i].initialized=false
 	for view in g.views:

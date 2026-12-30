@@ -2,7 +2,7 @@ extends SceneTree
 # Optional integration check. Run through tools/check-copper-rooms with the
 # loopback relay that accepts the Heron Wash drop. Never visit a public room.
 const Game = preload("res://src/main.tscn")
-const Drive = preload("res://tests/fixtures/HeronDriver.gd")
+const Drive = preload("res://src/RideProbe.cs")
 const DT := 1./120.
 const IDLE := [0.,0.,0.,0.,0.,false]
 var spec = preload("res://tests/RideFixtures.cs").new()
@@ -101,8 +101,8 @@ func run():
 	var resets:=0
 	for step in 2800:
 		pace()
-		host.advance(DT,[Drive.control(host.riders[0],false)])
-		guest.advance(DT,[Drive.control(guest.riders[0],true)])
+		host.advance(DT,[Drive.control(host.riders[0],false,.9)])
+		guest.advance(DT,[Drive.control(guest.riders[0],true,.9)])
 		if not late and a.run.Fork.Next>=1:
 			late=player(1)
 			join(late,code)
@@ -134,8 +134,8 @@ func run():
 		menu(host,"Start challenge")
 		for step in 1500:
 			pace()
-			host.advance(DT,[Drive.control(host.riders[0],true)])
-			guest.advance(DT,[Drive.control(guest.riders[0],false)])
+			host.advance(DT,[Drive.control(host.riders[0],true,.9)])
+			guest.advance(DT,[Drive.control(guest.riders[0],false,.9)])
 			late.advance(DT,[IDLE])
 			await process_frame
 			if b.run.Fork.Next>=2: break

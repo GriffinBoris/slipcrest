@@ -61,7 +61,7 @@ public partial class RideEvents : Node3D
     public int credits = 0;
     public GArray gates = new GArray();
     public HeronFlags ForkFlags { get; private set; }
-    public GArray run = new GArray();
+    public Godot.Collections.Array<RaceRun> run = [];
     public bool ended
     {
         get => race.Ended;
@@ -182,10 +182,7 @@ public partial class RideEvents : Node3D
             direction = 0.0;
             width = 14.0;
             limit = 90.0;
-            foreach (Vector2 p in new Vector2[] { new Vector2(0, 58), new Vector2(0, 135), new Vector2(-2, 210), new Vector2(-5, 312), new Vector2(-9, 425) })
-            {
-                Append(ref course, p);
-            }
+            course = [new(0, 58), new(0, 135), new(-2, 210), new(-5, 312), new(-9, 425)];
         }
         else if (kind == HERON)
         {
@@ -201,10 +198,8 @@ public partial class RideEvents : Node3D
             direction = 0.0;
             width = 16.0;
             limit = 60.0;
-            foreach (double z in new double[] { 201.168, 402.336, 603.504, 804.672 })
-            {
-                Append(ref course, origin + new Vector2(0, (float)z));
-            }
+            course = new Vector2[4];
+            for (int i = 0; i < course.Length; i++) course[i] = origin + Vector2.Down * (201.168f * (i + 1));
         }
         else if (kind == CUSTOM)
         {
@@ -395,7 +390,7 @@ public partial class RideEvents : Node3D
     {
         if (timed() && !ended)
         {
-            run[i].As<RaceRun>().Recover(where, is_race());
+            run[i].Recover(where, is_race());
         }
     }
 

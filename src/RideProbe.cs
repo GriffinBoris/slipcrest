@@ -3,11 +3,34 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
 using Slipcrest.Gameplay;
+using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.Runtime;
 
 public partial class RideProbe : RefCounted
 {
+
+    // The exported build and the test drives follow the same line using the
+    // actual heading and velocity. Never change the rig or the gate state.
+    public static GArray control(Machine m, bool bank, double gas = .9)
+    {
+        ReadOnlySpan<double> z = [-102, -75, -34, -2, 23, 89, 121];
+        ReadOnlySpan<double> x = bank ? [-29, -40, -54, -58, -54, -37, -39] : [-29, -18, -9, -6, -5, -24, -40];
+        double speed = Math.Max(4, m.v.Z);
+        double ahead = Math.Clamp(6 + speed * 1.03, 15, 42);
+        double station = m.p.Z - Wash.Z;
+        double target = x[^1];
+        for (int i = 1; i < z.Length; i++)
+        {
+            if (station + ahead >= z[i]) continue;
+            target = Mathf.Lerp(x[i - 1], x[i], (station + ahead - z[i - 1]) / (z[i] - z[i - 1]));
+            break;
+        }
+        double course = (Wash.X + target - m.p.X) / ahead;
+        double steer = (m.v.X / speed - course) * .81 + m.spin.Y * .19 + (m.basis.Z.X - course) * .63;
+        if (!bank && station is > -72 and < -13) gas *= .72;
+        return [gas, 0, Math.Clamp(steer, -.85, .85), 0, 0, false];
+    }
 
     // Build verification runs inside a shipped binary. Exercise the embedded data
     // and both players without loading, modifying or saving player settings.
@@ -87,7 +110,7 @@ public partial class RideProbe : RefCounted
                 ok = ok && game.active == (layout != 0 ? 2 : 1);
             }
             // Cross the new course in the packaged game. An export with a
-            // missing metre grid, dry local bed or inactive gates must fail.
+            // missing survey, dry local bed or inactive gates must fail.
             game.garage();
             game.layout = 0;
             game.selection[0] = 2;
@@ -95,11 +118,12 @@ public partial class RideProbe : RefCounted
             game.cursor = game.rows().IndexOf("Ride");
             game.press(-2, "ok");
             var rail = game.riders[0].As<Machine>();
-            var route = game.@event.run[0].As<RaceRun>();
+            var route = game.@event.run[0];
             int submerged = 0;
-            var approach = new GArray { new GArray { .90, 0.0, 0.0, 0.0, 0.0, false } };
+            var approach = new GArray { new GArray() };
             for (int tick = 0; tick < 2160 && rail.p.Z < HeronRun.Finish.Y; tick++)
             {
+                approach[0] = control(rail, false);
                 game.advance(1.0 / 120.0, approach);
                 var tire = rail.physics.Wheels[0];
                 if (tire.contact && tire.moisture > .96 && tire.hit.Y < Simulation.Terrain.Wash.Level - .05)
@@ -147,9 +171,8 @@ public partial class RideProbe : RefCounted
                     await game.ToSignal(tree, "process_frame");
                 }
             }
-            foreach (Variant rValue in game.@event.run)
+            foreach (var r in game.@event.run)
             {
-                RaceRun r = rValue.As<RaceRun>();
                 ok = ok && r.sixty > 0.0 && r.sixty < 4.6;
                 GD.Print(string.Format(CultureInfo.InvariantCulture, "Mirage Flats 0-60 mph  {0:F2} s", r.sixty));
             }
@@ -167,6 +190,7 @@ public partial class RideProbe : RefCounted
             game.launch();
             rail = game.riders[0].As<Machine>();
             submerged = 0;
+            approach[0] = new GArray { .9, 0, 0, 0, 0, false };
             for (int tick = 0; tick < 1800 && rail.p.Z < -2286; ++tick)
             {
                 game.advance(1.0 / 120.0, approach);

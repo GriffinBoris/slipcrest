@@ -69,7 +69,13 @@ func run():
 	g._physics_process(1.)
 	expect(ev.countdown == t, "countdown freezes")
 	g.resume()
-	drive(g, 22.)
+	# Aim at the next flag on the sloping valley floor.
+	for tick in 22 * 120:
+		if ev.ended: break
+		var rider = g.riders[0]
+		var gate: Vector2 = ev.course[ev.run[0].next]
+		var steer := clampf(.016 * (rider.p.x - gate.x) + .083 * rider.v.x, -.23, .23)
+		g.advance(DT, [[1., 0., steer, 0., 0., false]])
 	expect(ev.ended and ev.run[0].next == 5 and ev.credits == 125, "solo sprint pays on finish")
 	print("Sprint  ", ev.message)
 	var best: float = ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.)
