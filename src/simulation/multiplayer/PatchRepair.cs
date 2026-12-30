@@ -12,6 +12,9 @@ public partial class PatchRepair : RefCounted
     public const int Block = 16;
     public const double Step = Block * SoilGrid.Pitch;
     private const int Capacity = 8192, Quiet = 12, Limit = 1200;
+    // A buried machine digs nearly two metres in a minute. Someone who arrives
+    // later still needs that whole hole to pull it out.
+    private const double Reach = 3;
     private struct Square
     {
         internal Vector2I Key;
@@ -377,7 +380,7 @@ public partial class PatchRepair : RefCounted
             for (int j = 0; j < length; ++j)
             {
                 var cell = origin + new Vector2I(j & 15, j >> 4);
-                if (Abs(heights[j] - soil.Pixel(cell)) > 1 || !soil.ValidSurface(cell, ref heights[j])) return;
+                if (Abs(heights[j] - soil.Pixel(cell)) > Reach || !soil.ValidSurface(cell, ref heights[j])) return;
             }
             rows[count++] = (i, mask, length);
         }

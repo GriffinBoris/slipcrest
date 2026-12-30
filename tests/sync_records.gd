@@ -59,7 +59,7 @@ func invalid():
 		wrap.encode_u32(EXT+index,4294967295)
 		b.session._frame(b,wrap)
 		expect(not b.sand.tiles,"near-wrap clock rejected")
-	for value in [32767,-32768,32,-32]:
+	for value in [32767,-32768,96,-96]:
 		var bad:=patch(Vector2i.RIGHT,1,value)
 		b.session._frame(b,frame_with(a,empty+good+bad))
 		expect(not b.sand.tiles and not b.sand.repair.Received,"unsafe last record cancels frame")
@@ -73,12 +73,10 @@ func invalid():
 		expect(not b.sand.tiles,"trailing truncated block")
 	b.session._frame(b,frame_with(a,empty+good+second))
 	expect(b.sand.repair.Received==2 and absf(b.sand.pixel(0,0)+.256)<.001,"original revision survives hostile packets")
-	# A deep existing floor may receive an incremental change, even if the
-	# absolute offset is much larger than one metre.
-	b.sand.add(Vector2i.ZERO,-1.12,0.,false)
+	# The hole under a buried machine reaches someone who never saw it dug.
 	b.session._frame(b,frame_with(a,PackedByteArray([1,0])+offer(Vector2i.ZERO,45)))
 	b.session._frame(b,frame_with(a,empty+patch(Vector2i.ZERO,45,-66)))
-	expect(absf(b.sand.pixel(0,0)+2.112)<.002,"preserve a plausible deep cut")
+	expect(absf(b.sand.pixel(0,0)+2.112)<.002,"a late arrival gets the whole hole")
 	a.free()
 	b.free()
 
