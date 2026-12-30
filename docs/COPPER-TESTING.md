@@ -4,8 +4,8 @@ Slipcrest starts in the garage. Choose **Single Player → Delivery route** to e
 
 ## Land and motion
 
-- The wind pass in `tools/terrain.py` moves material downwind across a periodic four-metre survey. A slope that faces the wind sheds more sand. The next crest can shelter a landing. Paired transfers and slope relaxation preserve volume before quantization. Prepared launches and surveyed sites have masks. The horizon maps are baked from the final quantized heights.
-- `tools/relief.py` redistributes material across crossing deposits. Godot reads the same height channel for tire contact and the near mesh. `tools/saltation.cpp` creates the finer grains and branching ripple field with locally varying hops. The finest skin changes the near mesh and shading. It fades when cut, compacted or too small to resolve. Tire collisions use the bulk surface. This is a game approximation inspired by [USGS wind transport](https://pubs.usgs.gov/gip/deserts/eolian/) and [Durán, Claudin and Andreotti on ripple formation](https://arxiv.org/abs/1411.1959).
+- The [landscape bakes](ENGINE.md#landscape) produce the same dune field, canyon and coast for every ride. Attaching the delivery route enables haul roads and Red Basin.
+- `tools/relief.py` redistributes material across crossing deposits. Godot reads the same height channel for tire contact and the near mesh. `tools/saltation.cpp` and `tools/ripples.py` produce the near-surface detail and branching wind ripples. The finest skin changes the near mesh and shading. It fades when cut, compacted or too small to resolve. Tire collisions use the bulk surface. This is a game approximation inspired by [USGS wind transport](https://pubs.usgs.gov/gip/deserts/eolian/) and [Durán, Claudin and Andreotti on ripple formation](https://arxiv.org/abs/1411.1959).
 - The vehicle moves actual volume into airborne parcels, which fall, skip and settle. Tread shear and sideways plowing shape the spray. Smaller fractions couple more strongly to wind. Visual grains and dust add no mass. Old particles finish their flight if a peer stops reporting.
 - Vegetation clusters use immutable surveyed height, shelter, grade and water proximity. The cache is keyed by world and cell. Tire compression and fresh deposits affect the individual plant in the shader. Draw caps favor nearby plants. A lighter shadow mesh shares the visible displacement shader, with distant crests covered by baked horizons. All visible terrain rings stay in place.
 - The rider reads fork movement, chassis acceleration, yaw and lateral velocity on the ride clock. The knees and outside elbow brace in a bank. The head counter-rolls. Arm and leg endpoints stay on the controls and foot pegs. Repeated samples of the same tick do not advance motion. Resets discard inertia. Replay stores the solved transforms. The pack straps and pocket are attached to the jacket. The tool roll follows the MX tail. Rebuild the original Blender assets with `tools/rider.py` and `tools/mx450.py` in Blender background mode with factory startup.
@@ -15,13 +15,13 @@ Slipcrest starts in the garage. Choose **Single Player → Delivery route** to e
 
 The wheels and mesh both sample a second, independently generated bed in `assets/sand/drifts.bin` (1 MiB). The bake in `tools/drift_bed.py` transfers material over 44 steps with two wind directions. Its channels hold the signed height, two slopes and shelter mask. A crosswind and a slower bend change the locations of the deposits. The mask lets younger ridges collect in patches. The same field ships to both riders and needs no network messages.
 
-For the fine skin, each triangle of the warped sampling grid blends three overlapping patches. Each patch has a fixed orientation, offset and scale. Height, normals, colour and shadow use the same projection. The wind ripples use the same lattice with one prevailing direction. The seed stays fixed when the camera moves. `tests/sand_repeat.gd` checks height correlations at the grain, ripple and bed tile offsets. It also rejects flat surfaces.
+For the fine skin, each triangle of the warped sampling grid blends three overlapping patches. Each patch has a fixed orientation, offset and scale. Height, normals, colour and shadow use the same projection. The wind ripples use the same lattice with one prevailing direction. The patches stay fixed in world space as the camera moves. `tests/sand_repeat.gd` checks height correlations at the grain, ripple and bed tile offsets. It also rejects flat surfaces.
 
 ## Ground materials
 
 Five Poly Haven scans supply colour, roughness, OpenGL normals, displacement and ambient occlusion. The credits give the original areas and artists. The game shares two five-layer 2048 × 2048 texture arrays between views. Each slice has independent mip levels. The two compressed arrays occupy about 53.3 MiB per GPU format with mipmaps. The editor caches ASTC and BPTC versions. The desktop exports use BPTC. The raw source JPEGs stay out of the export.
 
-The ground mesh, gravel, sand settlement and wheels share a 256 KiB contact survey. `tools/ground-depth.cpp` filters four scans at the scale of a tread contact patch, limits steep slopes and packs signed heights at 0.375 mm per unit. `src/simulation/terrain/ContactBed.cs` and `shaders/contact.gdshaderinc` project the same two beds, worn channels, raised lips and irregular deposits. Red Basin has two winding racing lines. A longer wind deposit follows the shared dune field. Render distance changes only the visual sampling. The physics bed always uses full resolution.
+The ground mesh, gravel, sand settlement and wheels share a 256 KiB contact survey. `tools/ground-depth.cpp` filters four scans at the scale of a tread contact patch, limits steep slopes and packs signed heights at 0.375 mm per unit. `src/simulation/terrain/TerrainField.Contact.cs` and `shaders/contact.gdshaderinc` project the same two beds, worn channels, raised lips and irregular deposits. Red Basin has two winding racing lines. A longer wind deposit follows the shared dune field. Render distance changes only the visual sampling. The physics bed always uses full resolution.
 
 Live wheel edits are additive above this foundation. The contact survey stays deterministic and out of the save file and network stream. The finest visible crust still contributes up to 12 mm of extra mesh relief which disappears under tire cuts. Loose rock meshes are visual. The tire rides the underlying aggregate without computing a collision for each pebble. Copper room generation 2 requires matching builds to keep the physics on the same ground.
 
@@ -51,8 +51,7 @@ The workshop profile is a versioned JSON file limited to 4096 bytes. Values must
 Run from the project root. Each check is local. No internet tests or movie recording are part of these commands.
 
 ```bash
-tools/godot --headless --import
-SLIPCREST_TEST_JOBS=4 tools/check
+tools/check delivery
 tools/godot --headless -s tests/copper_profile.gd -- --write
 tools/godot --headless -s tests/copper_profile.gd -- --read
 tools/godot --headless -s tests/crowd.gd
