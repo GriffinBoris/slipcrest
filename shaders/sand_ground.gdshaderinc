@@ -110,6 +110,11 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 	return p*w.x+q*w.y+s*w.z;
 }
 
+// Dry sand runs back into a soft pile. Peat and mud hold together and break
+// into clods. X of the coastal material is the woodland floor.
+float crumble(float grove){
+	return mix(.28,1.,smoothstep(.05,.40,grove));
+}
 // Small, angular breaks above the conserved surface. Keep this
 // sub-centimetre roughness out of the wheel solver and the volume map.
 float broken_bank(vec2 p, float delta){
@@ -180,7 +185,7 @@ void vertex(){
 		groove=offset(p);
 		// Match Sand.tire_height on churned sand, including across atlas tiles.
 		// Use the same filtered height in the colour and shadow passes.
-		float blend_patch=smoothstep(.058,.11,abs(groove))*coverage(p);
+		float blend_patch=smoothstep(.008,.045,abs(groove))*coverage(p);
 		if(blend_patch>0.){
 			vec2 d=vec2(.5,-.5)*cell_pitch;
 			float avg=.25*(offset(p+d.xx)+offset(p+d.xy)+offset(p+d.yx)+offset(p+d.yy));
@@ -231,8 +236,9 @@ void vertex(){
 		// Restrict the finest relief to where vertices can sample it. The normal
 		// function continues gradually outward until the projected spacing is tiny.
 		strength=(1.-smoothstep(.18,.59,length(slope)))*(1.-.88*playa(p));
+		vec2 zone=vec2(0.);
 		if(p.y< -1960.){
-			vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
+			zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
 			strength*=smoothstep(3.,43.,zone.y)*(1.-smoothstep(.08,.66,abs(zone.x)));
 		}
 		// Raise actual vertices. Fade short waves into their mean height
@@ -280,7 +286,7 @@ void vertex(){
 				if(spacing<23.)h+=irregular(wind(p),log2(max(5.,spacing*7.)))*crust*(1.-smoothstep(9.,23.,spacing));
 			}
 		}
-		if(span<29.)h+=broken_bank(p,groove)*(1.-smoothstep(11.,29.,span));
+		if(span<29.)h+=broken_bank(p,groove)*crumble(zone.x)*(1.-smoothstep(11.,29.,span));
 #ifdef WOODLAND
 		// Lift the mesh to standing water. A wheel then sits in it, and the
 		// bank meets it on a level line.
@@ -352,13 +358,19 @@ void fragment(){
 	vec2 floor_state=vec2(0.);
 	float lip=0.;
 	float weight=coverage(p);
+	vec2 coast=vec2(0.,384.);
+	if(p.y< -1960.)coast=coast_material(textureLod(region_layers,coast_uv(p),0.));
+	float clod=crumble(coast.x);
 	if(distant_coverage(p)>0.){
-		vec2 d=vec2(cell_pitch*mix(2.1,.74,weight),0.);
+		// Read the slope of a sand bank across two cells. Single cells are heaps
+		// of grains that a real bank would not hold.
+		float reach=mix(1.55,.74,clod);
+		vec2 d=vec2(cell_pitch*mix(2.1,reach,weight),0.);
 		vec4 edge=vec4(offset(p-d.xy),offset(p+d.xy),offset(p-d.yx),offset(p+d.yx));
 		slope=(edge.xz-edge.yw)/(2.*d.x);
 		cut=offset(p);
 		if(cut>.0004){
-			float dim=1.-smoothstep(11.,29.,length(local_ground));
+			float dim=clod*(1.-smoothstep(11.,29.,length(local_ground)));
 			slope+=dim*vec2(
 				broken_bank(p-d.xy,edge.x)-broken_bank(p+d.xy,edge.y),
 				broken_bank(p-d.yx,edge.z)-broken_bank(p+d.yx,edge.w))/(2.*d.x);
@@ -370,7 +382,7 @@ void fragment(){
 				floor_state=textureLod(substrate_grid,uvw,0.).rg*weight;
 			}
 		}
-		lip=clamp((dot(edge,vec4(.25))-cut)*mix(18.,37.,weight),-.68,1.);
+		lip=clamp((dot(edge,vec4(.25))-cut)*mix(18.,20./(reach*reach),weight),-.68,1.);
 	}
 	float trench=smoothstep(.002,mix(.032,.051,weight),-cut);
 	float bank=smoothstep(.002,.037,cut);
@@ -404,8 +416,6 @@ void fragment(){
 		cavity=coarse*max(0.,mean);
 		rim_light=coarse*max(0.,-mean);
 	}
-	vec2 coast=vec2(0.,384.);
-	if(p.y< -1960.)coast=coast_material(textureLod(region_layers,coast_uv(p),0.));
 #ifdef WOODLAND
 	// The woodland bed carries its own relief at full strength, so hummocks and
 	// the worn bank keep their edges after the mesh gets too coarse for them.
@@ -640,10 +650,10 @@ void fragment(){
 		// above a more porous, rough shoulder, with a finer pressed floor.
 		vec2 flake=vec2(noise(wp.xy*48.+pebbles),noise(wp.zy*59.+fragments));
 		float broken=clamp(1.17*bank+.64*wall+.53*fill,0.,1.);
-		bump+=(vec2(fragments,pebbles)-.5)*amount*(.119+.43*loose);
-		bump+=fine*amount*(flake-.5)*(.085+.31*broken);
+		bump+=(vec2(fragments,pebbles)-.5)*amount*(.119+.43*loose)*clod;
+		bump+=fine*amount*(flake-.5)*(.085+.31*broken)*clod;
 		grain_tint+=fine*broken*amount*(flake.x+flake.y-1.)*.23;
-		grain_tint+=amount*((scatter-.5)*.25+.133*loose*(fracture-.46));
+		grain_tint+=clod*amount*((scatter-.5)*.25+.133*loose*(fracture-.46));
 	}
 	// Resolve pebble shoulders and tiny contact shadows in sand only.
 	// Project loose grains over a fracture without hardening a track.
@@ -756,7 +766,7 @@ void fragment(){
 		vec2 wall_uv=vec2(.77*q.x+.42*q.y,.49*q.x-.91*q.y+wp.y*.73);
 		vec4 lumps=textureGrad(wind_forms,wall_uv*.33,wx*.33,wy*.33);
 		float flake=disturbed*coarse*(1.-contact*.89)*smoothstep(.04,.76,length(slope)+bank*.34);
-		tone+=flake*((lumps.b-.5)*1.02-(1.-lumps.a)*.591);
+		tone+=clod*flake*((lumps.b-.5)*1.02-(1.-lumps.a)*.591);
 	}
 	// Light passes further into damp grains. A freshly exposed seam reads
 	// as dark ochre. The sides of a cut carry thin, broken mineral lenses.

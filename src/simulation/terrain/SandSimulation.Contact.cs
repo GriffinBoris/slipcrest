@@ -183,17 +183,26 @@ public partial class SandSimulation
 
     public void Flush() => _grid.Flush();
 
+    // Loose sand rains down over an area. Landing a whole parcel on one spot
+    // would leave a pointed cone that stands like a stone.
+    private void Rain(Vector2 at, double amount)
+    {
+        int count = Clamp((int)Ceiling(amount / .07), 1, 40);
+        for (int j = 0; j < count; j++)
+            Splat(at + Vector2.FromAngle((float)(j * 2.39996323)) * (float)(1.1 * Sqrt(j)), amount / count);
+    }
+
     public void Impact(Vector2 at, double amount, Vector2 span, Vector2 motion, double dry)
     {
         double speed = motion.Length(), skid = dry * Smooth(1.4, 6.7, speed);
         bool spread = Significant(span);
         if (skid < .015)
         {
-            Deposit(at, amount * (spread ? .42 : 1), false);
+            Rain(at, amount * (spread ? .42 : 1));
             if (spread)
             {
-                Deposit(at + span, amount * .29, false);
-                Deposit(at - span, amount * .29, false);
+                Rain(at + span, amount * .29);
+                Rain(at - span, amount * .29);
             }
         }
         else
@@ -212,10 +221,10 @@ public partial class SandSimulation
             var across = span.Lerp(wing * Max(.81f, Abs(span.Dot(wing))), (float)skid);
             double core = amount * (spread ? .42 : 1) * (1 - .66 * skid);
             double tail = amount * .20 * skid, side = (amount - core - tail) * .5;
-            Deposit(at, core, false);
-            Deposit(at + run * .41f + across, side, false);
-            Deposit(at + run * .41f - across, side, false);
-            Deposit(at + run, tail + scour, false);
+            Rain(at, core);
+            Rain(at + run * .41f + across, side);
+            Rain(at + run * .41f - across, side);
+            Rain(at + run, tail + scour);
         }
         _grid.Flush();
     }

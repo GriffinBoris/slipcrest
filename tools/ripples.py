@@ -39,12 +39,12 @@ def enlarge(field):
 # Growth varies between sheltered hollows and open sand. Each patch of noise
 # picks its own crests, and they fork where neighbouring patches meet.
 growth = .42 + noise(6, .17)
-veer = noise(5, .26)
-linear = -1.2 * (kx**2 + ky**2 - 1)**2 - .62 * kx**2
+veer = noise(5, .16)
+linear = -1.2 * (kx**2 + ky**2 - 1)**2 - 2.4 * kx**2
 step = .5
 decay = 1 / (1 - step * (linear - .2))
 bed = noise(90, .2)
-for _ in range(74):
+for _ in range(80):
     spectrum = np.fft.fft2(bed)
     # The local wind turns the preferred axis: an extra cross derivative.
     twist = np.fft.ifft2(-kx * ky * spectrum).real * veer

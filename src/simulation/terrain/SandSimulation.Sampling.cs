@@ -71,7 +71,7 @@ public partial class SandSimulation
     public double TireHeight(double x, double z)
     {
         double center = Sample(x, z);
-        double amount = Smooth(.058, .11, Abs(center));
+        double amount = Smooth(.008, .045, Abs(center));
         double level = Level(x, z) + center;
         if (amount == 0) return level;
         const double d = Pitch * .5;
