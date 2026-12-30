@@ -2,6 +2,7 @@ shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/lacquer.gdshaderinc"
 #include "res://shaders/silhouette.gdshaderinc"
+#include "res://shaders/grime.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish : source_color;
@@ -10,7 +11,6 @@ uniform sampler2D ink : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float metal;
 uniform float gloss;
 uniform int trim;
-uniform float buildup : hint_range(0.,1.) = 0.;
 
 varying vec3 part;
 varying vec3 axis;
@@ -167,24 +167,30 @@ void fragment(){
 		rough+=.092*haze;
 		relief+=pores*.000064+etch*.00012;
 	}
+	Grime g = gather(part,axis,cavity);
 	float lower = 1.-smoothstep(.26,1.17,height);
 	float settled = .055+.56*lower+.18*max(0.,axis.y)+.34*(1.-cavity);
 	float freckle = smoothstep(.153,.222,mineral+.028*fleck+.023*scuff);
 	float clay = clamp((.042+.093*lower)*sand+.113*freckle*lower
-		+buildup*settled*(.074+.797*sand+.514*freckle),0.,.86);
+		+g.dust*settled*(.074+.797*sand+.514*freckle),0.,.86);
 	float tarnish = (1.-cavity)*.72+pow(lower,2.)*.38;
 	float spots=clamp(.72*haze+.56*etch+.18*pores,0.,1.);
-	clay=clamp(clay+spots*tarnish*.24+(.036+.15*lower)*gouge,0.,.81);
+	clay=clamp(clay+spots*tarnish*.24+(.036+.15*lower)*gouge,0.,.81)*(1.-.75*g.wet);
 	vec3 earth = vec3(.302,.168,.081)*(1.+.34*fleck+.24*pores);
 	base=team_ink(base,part);
 	if(coat>.5)base=pigment_flop(base,normalize(NORMAL),VIEW,.3);
-	ALBEDO = mix(base,earth,clay)*(.12+.88*cavity*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
+	vec3 surface = mix(base,earth,clay);
+	rough = clamp(rough*(1.-.30*metallic)+.47*clay+.052*fleck,.08,.928);
+	metallic *= 1.-clay;
+	float shine = .36;
+	soak(g,max(clay,trim==10 ? .6 : 0.),surface,rough,metallic,shine);
+	ALBEDO = surface*(.12+.88*cavity*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	AO = cavity;
 	AO_LIGHT_AFFECT = .47;
-	ROUGHNESS = clamp(rough*(1.-.30*metallic)+.47*clay+.052*fleck,.08,.928);
-	METALLIC = metallic*(1.-clay);
-	SPECULAR = .36;
-	CLEARCOAT = coat*(1.-clay);
+	ROUGHNESS = rough;
+	METALLIC = metallic;
+	SPECULAR = shine;
+	CLEARCOAT = max(coat*(1.-clay),g.wet)*(1.-max(g.mud,g.film));
 	CLEARCOAT_ROUGHNESS = film_roughness(clay,film);
 	// Derivatives in camera space keep the fine relief attached to the
 	// casting without a second normal atlas or tangents on every fastener.
@@ -195,6 +201,6 @@ void fragment(){
 	vec3 slope = sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),1e-8);
 	vec3 smooth_face = normalize(NORMAL);
 	float edge = outline(smooth_face);
-	NORMAL = inside_outline(normalize(NORMAL-clamp(slope,vec3(-.23),vec3(.23))),VIEW,edge);
+	NORMAL = inside_outline(raised(normalize(NORMAL-clamp(slope,vec3(-.23),vec3(.23))),VERTEX,g.height),VIEW,edge);
 	CLEARCOAT *= film_outline(smooth_face,VIEW,edge);
 }

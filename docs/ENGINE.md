@@ -52,6 +52,10 @@ Desert plants follow the ground. `assets/sand/runoff.bin` marks where water gath
 
 The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate and distant range profile. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
 
+`VehicleDynamics.Grime.cs` keeps six numbers per machine: dust, mud, how damp the mud is, the height still wet, the height of the last waterline and how much of that wash still shows. They advance on simulation time and nothing in the physics reads them. `grime.gdshaderinc` draws them on every vehicle and rider material. Each part stores its transform at rest as instance uniforms, so mud and waterlines follow the whole machine across part seams. A turning part uses the lowest height it passes through. A clean surface skips the texture reads. The replay records the values with each pose.
+
+Only dust is sent over the network. `Weather` works out the mud and water on a remote machine from the received pose and the local ground. Riders who meet later can therefore see different mud on each other. A two-player guest does the same for its own machine, because prediction repeats ticks.
+
 ## Networking and storage
 
 A two-rider host records actual tire sweeps in solver order and sends four ticks per batch. Each tick includes the wind tile. The guest buffers gaps, validates batches and replays the decoded contacts in the same order. Prediction can smooth a displayed correction without writing that offset into the next physics step.
@@ -91,6 +95,7 @@ For the headlands, prepare the scan intermediates once with the [cliff recipe](T
 | Woodland soil and rock | `python3 tools/loam.py`, `python3 tools/crag.py` |
 | Surf and underwater light | `python3 tools/surf.py` |
 | Ripple crests | `python3 tools/ripples.py` |
+| Mud on machines and riders | `python3 tools/mud.py` |
 | Ground layers and contact heights | Follow [Ground materials](#ground-materials) with C++17 and FFmpeg. |
 | Coastal soil and bark | `python3 tools/ground-sources.py --coast` then `tools/godot --headless -s tools/coast_materials.gd` |
 | Cloud plate | `python3 tools/vapour.py` then `tools/godot -s tools/cumulus.gd` with a renderer |

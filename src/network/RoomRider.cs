@@ -67,7 +67,8 @@ public partial class RoomRider : RefCounted
             {
                 rig.Transform = new Transform3D(model.basis, model.p);
             }
-            rig.dust(model.dust_load);
+            model.physics.Weather(model.sand.soil, dt);
+            rig.wear(model.physics);
             if (g.weather == 5)
             {
                 rig.headlights(g.desert.lamp_needed);

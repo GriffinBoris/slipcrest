@@ -61,7 +61,9 @@ public partial class RideGame
             var plume = plumes[i].As<WheelSpray>();
             var motor = motors[i].As<EngineSound>();
             rig.sync(dt);
-            rig.dust(m.dust_load);
+            // A guest replays ticks, so its mud keeps display time instead.
+            if (guest) m.physics.Weather(m.sand.soil, dt);
+            rig.wear(m.physics);
             if (fall != null)
             {
                 fall.Pose(rig.stance);

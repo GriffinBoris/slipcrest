@@ -30,6 +30,7 @@ SUITES = {
         "slides": "Slides",
         "mud": "Mud",
         "water": "Water",
+        "grime": "Grime",
         "ford_dynamics": "Ford dynamics",
         "drivetrain": "Drivetrain",
         "towing": "Towing",

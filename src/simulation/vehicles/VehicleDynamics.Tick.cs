@@ -75,6 +75,8 @@ public partial class VehicleDynamics
     public void Tick(SandSimulation sand, double dt, double gas, double stop, double turn, double pitch,
         double roll, bool slide)
     {
+        // A predicted tick runs again after each correction.
+        if (!Predicting) Grime(dt);
         if (Wear) UpdateWear(dt);
         if (Disabled > 0)
         {

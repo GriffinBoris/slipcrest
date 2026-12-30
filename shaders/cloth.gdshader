@@ -2,11 +2,11 @@ shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/team_ink.gdshaderinc"
 #include "res://shaders/silhouette.gdshaderinc"
+#include "res://shaders/grime.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 tint:source_color;
 uniform sampler2D wear:source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool trousers=false;
-uniform float buildup=0.;
 varying vec3 pos;
 varying vec3 axis;
 void vertex(){
@@ -49,8 +49,14 @@ void fragment(){
 	float grit=smoothstep(.133,.171,mineral*.6+fleck*.4);
 	float sides=.22+.31*abs(axis.x)+.39*max(0.,-axis.z);
 	float cuffs=smoothstep(.15,.37,-pos.y)*(trousers?1.:.14);
-	float dust=(.13+.87*grit)*((trousers?.11:.038)+buildup*(sides*(trousers?.81:.34)+.18*cuffs));
-	ALBEDO=mix(dye,vec3(.31,.168,.072)*(1.+.32*grain),dust)*COLOR.rgb*tension;
+	Grime g=gather(pos,axis,COLOR.r);
+	float dust=(.13+.87*grit)*((trousers?.11:.038)+g.dust*(sides*(trousers?.81:.34)+.18*cuffs));
+	dye=mix(dye,vec3(.31,.168,.072)*(1.+.32*grain),dust);
+	float rough=clamp(.76+.055*grain-.07*weave,.54,.97);
+	float metallic=0.;
+	float shine=.11;
+	soak(g,1.,dye,rough,metallic,shine);
+	ALBEDO=dye*COLOR.rgb*tension;
 	AO=.155+.845*COLOR.r;
 	AO_LIGHT_AFFECT=.51;
 	// Preserve the base compression folds. Perturb the surface across the
@@ -61,10 +67,10 @@ void fragment(){
 	float h=grain*.000109+weave*.000052+fold*.00036-.00026*pore;
 	vec3 gradient=sign(det)*(dFdx(h)*u+dFdy(h)*v)/max(abs(det),1.e-8);
 	float edge=outline(normalize(NORMAL));
-	NORMAL=inside_outline(normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19))),VIEW,edge);
-	ROUGHNESS=clamp(.76+.055*grain-.07*weave,.54,.97);
+	NORMAL=inside_outline(raised(normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19))),VERTEX,g.height),VIEW,edge);
+	ROUGHNESS=rough;
 	RIM=.056;
 	RIM_TINT=.78;
-	SPECULAR=.11;
+	SPECULAR=shine;
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

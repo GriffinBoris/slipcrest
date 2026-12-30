@@ -2,6 +2,7 @@ shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/lacquer.gdshaderinc"
 #include "res://shaders/silhouette.gdshaderinc"
+#include "res://shaders/grime.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 finish: source_color;
@@ -18,7 +19,6 @@ uniform sampler2D ink : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool rubber;
 uniform bool relief;
 uniform bool fabric;
-uniform float buildup : hint_range(0.,1.) = 0.;
 // Wheel-local contact direction, loaded deflection and free sidewall width.
 // Hubs and body parts retain the zero default, including on a shared material.
 instance uniform float pickup = 0.;
@@ -54,6 +54,7 @@ void fragment(){
     float fine=texture(grit,p.yz*6.1+vec2(3.21,1.96)*p.x).g;
     float cavity=clamp(COLOR.r,.12,1.);
     float radius=length(pos.yz);
+    Grime g=gather(pos,axis,cavity);
     float ground=tire ? .39+.50*smoothstep(.705,.899,radius) : 1.-smoothstep(.182,1.015,pos.y);
     float pockets=1.-smoothstep(.882,.97,radius);
     // The scan has a narrow linear range. Preserve its mean through the mips
@@ -71,7 +72,7 @@ void fragment(){
     float band=tire ? ground : 1.-smoothstep(.18,1.68,pos.y);
     float settled=.07+.42*band+.16*max(0.,axis.y)+.4*(1.-cavity);
     if(tire)settled*=.32+.66*pockets;
-    sand+=buildup*settled*(.21+.79*grit_mask);
+    sand+=g.dust*settled*(.21+.79*grit_mask);
     // Windblown oxide streaks and wheel-blasted scuffs follow a panel,
     // unlike world-projected noise that would slide as the vehicle moves.
     vec2 streak_uv=vec2(pos.z*.129+pos.x*.164,pos.y*.77+.024*pos.z);
@@ -80,7 +81,7 @@ void fragment(){
     float wear=paint ? .58 : tire ? .09 : .34;
     float scuff=smoothstep(.147,.198,streak);
     sand+=wear*(.038+.10*band+.167*exposure)*(.23+grit_mask+scuff*.32);
-    float dust=clamp(sand*(1.-lamp),0.,.82);
+    float dust=clamp(sand*(1.-lamp),0.,.82)*(1.-.75*g.wet);
     float fleck=clamp((mineral-.15)*12.,-.65,.65);
     float speckle=1.+.112*fines+.14*fleck;
     // Blade wear follows the casting's local coordinates as the part moves.
@@ -105,7 +106,7 @@ void fragment(){
         // exposed, even at high wheel speed, with rubber along each edge.
         float contact_edge=smoothstep(.91,1.,radius);
         float packing=clamp(.46*fines+.64*grit_mask+.51*(1.-cavity),0.,1.);
-        dust=clamp(dust*(.61+.49*packing-.37*contact_edge)+.05*packing,.0,.72);
+        dust=clamp(dust*(.61+.49*packing-.37*contact_edge)+.05*packing*(1.-g.wet),.0,.72);
         rough=.695+.072*pockets;
     }else if(relief){
         base=vec3(.091,.085,.075);
@@ -136,12 +137,19 @@ void fragment(){
         surface=mix(surface,vec3(.2,.146,.084),.122*grit_mask);
         surface*=.75+.19*fleck;
     }
-    ALBEDO=surface*(.22+.78*cavity*cavity);
-    METALLIC=max(metal,flake)*(1.-dust);
+    float metallic=max(metal,flake)*(1.-dust);
     // Polished metal and glass stay polished between the grains of dust.
     float smoothness=1.-(.34*polish+.52*(1.-metal)*smoothstep(.78,.9,gloss));
-    ROUGHNESS=clamp(rough*smoothness+(.069*fines+.074*fleck)*(paint?.4:.8)+.18*mill*polish+dust*.48,.045,.965);
-    SPECULAR=rubber ? .31 : .42;
+    float polished=clamp(rough*smoothness+(.069*fines+.074*fleck)*(paint?.4:.8)+.18*mill*polish+dust*.48,.045,.965);
+    float shine=rubber ? .31 : .42;
+    // The road wipes the crowns of the tread as soon as the mud sets.
+    if(rubber)g.mud*=1.-(1.-.6*g.fresh)*smoothstep(.93,.99,radius);
+    g.mud*=1.-min(1.,lamp);
+    soak(g,fabric || relief ? 1. : rubber ? .8 : dust,surface,polished,metallic,shine);
+    ALBEDO=surface*(.22+.78*cavity*cavity);
+    METALLIC=metallic;
+    ROUGHNESS=polished;
+    SPECULAR=shine;
     AO=cavity;
     // A shallow height derivative avoids requiring authored tangents on each
     // generated fastener. The map is filtered at grazing angles and at range.
@@ -153,12 +161,12 @@ void fragment(){
     vec3 slope=sign(det)*(dFdx(height)*u+dFdy(height)*v)/max(abs(det),1e-8);
     vec3 smooth_face=normalize(NORMAL);
     float edge=outline(smooth_face);
-    NORMAL=inside_outline(normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22))),VIEW,edge);
+    NORMAL=inside_outline(raised(normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22))),VERTEX,g.height),VIEW,edge);
     // Reflected ribbing behind the lens stays visible when the lights are on.
     float pitch=(pos.x+pos.y*.3)*495.;
     float lens=1.-(.18+.17*cos(pitch))*(1.-smoothstep(.67,3.,fwidth(pitch)));
     EMISSION=lamp*finish.rgb*lens;
-    CLEARCOAT=(paint ? 1.-.86*dust : .018*(1.-dust))*film_outline(smooth_face,VIEW,edge);
+    CLEARCOAT=max(paint ? 1.-.86*dust : .018*(1.-dust),rubber ? 0. : g.wet)*(1.-max(g.mud,g.film))*film_outline(smooth_face,VIEW,edge);
     CLEARCOAT_ROUGHNESS=paint ? film_roughness(dust,scuff) : clamp(.23+.046*fleck+.47*dust,.16,.87);
     ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 }

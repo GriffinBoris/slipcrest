@@ -41,6 +41,8 @@ public partial class SandSimulation
     private bool Soggy(double x, double z) =>
         z < Coast.Blend ? _surface != null : Flooded && Wash.Contains(x, z);
 
+    internal Wash Moist(double x, double z) => Soggy(x, z) ? Water(x, z, Height(x, z)) : default;
+
     internal double Cover(double x, double z) => _survey.Cover(x, z);
     internal static double Salt(double x, double z) => TerrainField.Playa(x, z);
 

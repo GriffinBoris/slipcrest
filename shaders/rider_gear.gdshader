@@ -2,13 +2,13 @@ shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/team_ink.gdshaderinc"
 #include "res://shaders/silhouette.gdshaderinc"
+#include "res://shaders/grime.gdshaderinc"
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 tint:source_color;
 uniform sampler2D wear:source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rough;
 uniform float metal;
 uniform float fouling;
-uniform float buildup=0.;
 uniform bool lens;
 uniform bool knitted;
 uniform bool panel_patch;
@@ -82,7 +82,8 @@ void fragment(){
 	float cavity=1.-COLOR.r;
 	float impact=.35+.24*abs(outward.x)+.45*max(0.,-outward.z)+.32*max(0.,outward.y);
 	float soil=clamp(impact*(.19+.85*patina)+.48*cavity,0.,1.24);
-	float dust=min(.83,fouling*(.226+buildup)*soil);
+	Grime g=gather(panel,outward,COLOR.r);
+	float dust=min(.83,fouling*(.226+g.dust)*soil);
 	vec3 coat=printed ? print_color(UV,tint.rgb) : tint.rgb;
 	if(!printed && shell)coat*=.78;
 	if(panel_patch && panel.z<-.195){
@@ -121,14 +122,20 @@ void fragment(){
 		RADIANCE=vec4(return_light,.978);
 		dust*=.08;
 		scuffs*=.06;
+		g.mud*=.25;
+		g.film*=.2;
 	}
 	vec3 oxide=vec3(.34,.198,.096)*(1.+.24*grit+.16*scuffs);
 	coat=mix(coat,vec3(.22,.184,.134),(.073+.13*fouling)*scuffs);
-	ALBEDO=mix(coat,oxide,dust)*COLOR.rgb;
+	coat=mix(coat,oxide,dust);
+	float roughness=max(mix(clamp(rough+.15*scuffs+.038*grit,.055,.97),.91,dust),knitted?.78:.246);
+	float metallic=metal*(1.-dust);
+	float shine=knitted?.17:.41;
+	soak(g,knitted?1.:.25,coat,roughness,metallic,shine);
+	ALBEDO=coat*COLOR.rgb;
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
-	ROUGHNESS=mix(clamp(rough+.15*scuffs+.038*grit,.055,.97),.91,dust);
-	METALLIC=metal*(1.-dust);
-	CLEARCOAT=(shell?1.:0.)*(1.-dust);
+	METALLIC=metallic;
+	CLEARCOAT=(shell?1.:0.)*(1.-dust)*(1.-max(g.mud,g.film));
 	CLEARCOAT_ROUGHNESS=.045+scuffs*.11+dust*.45;
 	AO=clamp(.12+.88*COLOR.r,0.,1.);
 	AO_LIGHT_AFFECT=.45;
@@ -137,12 +144,12 @@ void fragment(){
 		METALLIC=.991;
 		CLEARCOAT=.22;
 	} else {
-		ROUGHNESS=max(ROUGHNESS,knitted?.78:.246);
+		ROUGHNESS=roughness;
 		ALBEDO*=mix(.61,1.,COLOR.r);
-		SPECULAR=knitted?.17:.41;
+		SPECULAR=shine;
 		vec3 smooth_face=normalize(NORMAL);
 		float edge=outline(smooth_face);
 		CLEARCOAT*=film_outline(smooth_face,VIEW,edge);
-		NORMAL=inside_outline(smooth_face,VIEW,edge);
+		NORMAL=inside_outline(raised(smooth_face,VERTEX,g.height),VIEW,edge);
 	}
 }

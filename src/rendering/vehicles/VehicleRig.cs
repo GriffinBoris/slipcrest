@@ -101,8 +101,12 @@ public partial class VehicleRig : Node3D
     public bool light_state = false;
     public bool brake_state = false;
     public int dirt_step = 0;
-    private static readonly StringName Buildup = "buildup";
+    private static readonly StringName Buildup = "buildup", Coat = "grime", Tide = "tide", Hub = "hub";
+    private static readonly StringName[] Rest = ["rest_x", "rest_y", "rest_z"];
+    private static readonly Texture2D MUD = GD.Load<Texture2D>("res://assets/rides/mud.png");
     private readonly List<ShaderMaterial> _dustSurfaces = new();
+    private Vector4 _coat;
+    private float _tide;
     // The GLBs group many independent leaf meshes. Keep immutable mesh
     // resources and rest transforms only. Each ride owns its own materials,
     // nodes and moving parts, including split-screen twins.
@@ -204,7 +208,7 @@ public partial class VehicleRig : Node3D
                     rim_finishes[coat] = source.AlbedoColor;
                 }
                 finishes[key] = coat;
-                _dustSurfaces.Add(coat);
+                Expose(coat, dash ? .2 : 1);
             }
             part.SetSurfaceOverrideMaterial(i, finishes[key].As<ShaderMaterial>());
         }
@@ -240,7 +244,7 @@ public partial class VehicleRig : Node3D
                     skin.SetShaderParameter("dust", SAND);
                     part.SetSurfaceOverrideMaterial(k, skin);
                     skins.Add(skin);
-                    _dustSurfaces.Add(skin);
+                    Expose(skin, 1);
                 }
             }
         }
@@ -478,6 +482,40 @@ public partial class VehicleRig : Node3D
         }
         _make_projectors();
         sync();
+        Seat();
+    }
+
+    // Mud, dust and water follow heights and distances on the whole machine.
+    // Give every part its place at rest once, as rows of its transform.
+    private void Seat()
+    {
+        var hubs = new Dictionary<Node, Vector2>();
+        var body = frame.GlobalTransform.AffineInverse();
+        foreach (Variant tire in tires)
+        {
+            var axle = tire.AsGodotArray()[0].As<Node3D>();
+            var at = body * axle.GlobalPosition;
+            hubs[axle] = new Vector2(at.Y, at.Z);
+        }
+        foreach (MeshInstance3D part in frame.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (part.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly) continue;
+            var rest = body * part.GlobalTransform;
+            for (int i = 0; i < 3; i++)
+                part.SetInstanceShaderParameter(Rest[i], new Vector4(rest.Basis.X[i], rest.Basis.Y[i], rest.Basis.Z[i], rest.Origin[i]));
+            // A turning part passes through every height around its hub.
+            for (Node mount = part; mount != frame; mount = mount.GetParent())
+                if (hubs.TryGetValue(mount, out var hub)) part.SetInstanceShaderParameter(Hub, hub);
+        }
+    }
+
+    private void Expose(ShaderMaterial surface, double splash)
+    {
+        Tire front = vehicle.wheels[0].As<Tire>(), rear = vehicle.wheels[vehicle.wheels.Count - 1].As<Tire>();
+        surface.SetShaderParameter("mud_map", MUD);
+        surface.SetShaderParameter("splash", splash);
+        surface.SetShaderParameter("axles", new Vector4(front.anchor.Z, rear.anchor.Z, (float)rear.radius, Math.Abs(rear.anchor.X)));
+        _dustSurfaces.Add(surface);
     }
 
     public void _make_projectors()
@@ -596,6 +634,39 @@ public partial class VehicleRig : Node3D
         foreach (var mat in _dustSurfaces) mat.SetShaderParameter(Buildup, step / 255.0);
     }
 
+    /// <summary>Mud, its dampness, the washed share and the height still wet,
+    /// then the height of the last waterline.</summary>
+    public void soil(Vector4 coat, double tide)
+    {
+        // Drying is slow. Write the materials only for a step that can show.
+        coat = (coat * 200).Round() / 200;
+        float line = Mathf.Round((float)tide * 200) / 200;
+        if (coat == _coat && line == _tide) return;
+        _coat = coat;
+        _tide = line;
+        foreach (var mat in _dustSurfaces)
+        {
+            mat.SetShaderParameter(Coat, coat);
+            mat.SetShaderParameter(Tide, line);
+        }
+    }
+
+    public void wear(VehicleDynamics m)
+    {
+        dust(m.Dust);
+        soil(new Vector4((float)m.Mud, (float)m.Damp, (float)m.Rinse, (float)m.Soak), m.Tide);
+    }
+
+    internal (int Dust, Vector4 Coat, float Tide) Worn
+    {
+        get => (dirt_step, _coat, _tide);
+        set
+        {
+            dust(value.Dust / 255.0);
+            soil(value.Coat, value.Tide);
+        }
+    }
+
     // Share materials within one rider. Separate instances let the two outfits
     // gather spray independently even when both wear the same colors.
     public ShaderMaterial _rider_material(StringName part, StandardMaterial3D source, bool second)
@@ -655,7 +726,8 @@ public partial class VehicleRig : Node3D
         mat.SetShaderParameter("tint", tint);
         mat.SetShaderParameter("wear", SAND);
         outfit[key] = mat;
-        _dustSurfaces.Add(mat);
+        // A cab keeps most of the spray off its driver.
+        Expose(mat, vehicle.caged() ? .3 : 1);
         return mat;
     }
 

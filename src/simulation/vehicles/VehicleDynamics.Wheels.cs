@@ -203,8 +203,7 @@ public partial class VehicleDynamics
                 if (_wear)
                     w.tread_loss = Min(1, w.tread_loss + _dt * .006 * Smooth(3, 28, Abs(slip) + Abs(side)) * Min(1, relative));
                 double plow = w.sink / radius;
-                // Standing water washes part of the slurry off the bed.
-                double mud = wash.Mud * (1 - .5 * Smooth(.04, .3, wash.Depth));
+                double mud = Slurry(wash);
                 _mire += mud / _wheels.Length;
                 var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow, mud,
                     sand.Cover(center.X, center.Z), SandSimulation.Salt(center.X, center.Z), plane, w.tread_loss,
@@ -266,6 +265,7 @@ public partial class VehicleDynamics
             w.angle = Mathf.Wrap(w.angle + w.speed * _dt, -PI, PI);
             if (driven && !w.contact) Reaction -= WheelInertia * (w.speed - previous) / _dt;
         }
+        _draft = Max(fore, aft) - position.Y + Com;
         if (Max(fore, aft) > position.Y - Com) Ford(basis, position, v, spin, fore, aft);
         Buoyed /= _mass * 9.81;
     }

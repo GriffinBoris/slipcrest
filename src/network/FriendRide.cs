@@ -478,7 +478,8 @@ public partial class FriendRide : RefCounted
             {
                 g.falls[1].As<Tumble>().Pose(rig.stance);
             }
-            rig.dust(remote.dust_load);
+            if (!link.hosting) remote.physics.Weather(remote.sand.soil, dt);
+            rig.wear(remote.physics);
         }
         bool stopped = link.paused || (long)Time.GetTicksMsec() - last_pose > 400;
         if (stopped && !link.hosting)

@@ -16,6 +16,7 @@ public partial class ReplayHistory : RefCounted
     {
         internal double Time;
         internal Transform3D[] Pose;
+        internal (int, Vector4, float)[] Grime;
         internal ReplayParticles? Spray;
         internal GArray? Hunt;
         internal DesertFrame? Life;
@@ -25,6 +26,8 @@ public partial class ReplayHistory : RefCounted
     private readonly Frame[] _frames = new Frame[Capacity];
     private Node3D[] _nodes = [];
     private int[] _roots = [];
+    private VehicleRig[] _rigs = [];
+    private (int, Vector4, float)[] _worn = [];
     private int _start;
     private Transform3D[]? _live;
     public int Count { get; private set; }
@@ -50,6 +53,7 @@ public partial class ReplayHistory : RefCounted
         Cut();
         _nodes = [];
         _roots = [];
+        _rigs = [];
         _live = null;
         _start = Count = 0;
     }
@@ -84,6 +88,7 @@ public partial class ReplayHistory : RefCounted
                     nodes.Add((Node3D)child);
         }
         _nodes = nodes.ToArray();
+        _rigs = rigs.Select(rig => rig.As<Node3D>()).OfType<VehicleRig>().ToArray();
     }
 
     public bool Due(double time) => Count == 0 || time < Last || time - Last >= Interval;
@@ -100,6 +105,7 @@ public partial class ReplayHistory : RefCounted
         frame.Hunt = hunt;
         frame.HasLife = life != null;
         if (life != null) (frame.Life ??= new()).CopyFrom(life.Live);
+        frame.Grime = Worn(frame.Grime);
         if (frame.Pose == null || frame.Pose.Length < _nodes.Length)
             frame.Pose = new Transform3D[_nodes.Length];
         for (int i = 0; i < _nodes.Length; i++)
@@ -113,8 +119,21 @@ public partial class ReplayHistory : RefCounted
         }
     }
 
+    private (int, Vector4, float)[] Worn((int, Vector4, float)[]? into)
+    {
+        if (into?.Length != _rigs.Length) into = new (int, Vector4, float)[_rigs.Length];
+        for (int i = 0; i < into.Length; i++) into[i] = _rigs[i].Worn;
+        return into;
+    }
+
+    private void Wear((int, Vector4, float)[] grime)
+    {
+        for (int i = 0; i < _rigs.Length; i++) _rigs[i].Worn = grime[i];
+    }
+
     public void CaptureLive()
     {
+        _worn = Worn(null);
         _live = new Transform3D[_nodes.Length];
         for (int i = 0; i < _nodes.Length; i++) _live[i] = _nodes[i].Transform;
     }
@@ -123,6 +142,7 @@ public partial class ReplayHistory : RefCounted
     {
         if (_live == null) return;
         for (int i = 0; i < _nodes.Length; i++) _nodes[i].Transform = _live[i];
+        Wear(_worn);
         _live = null;
     }
 
@@ -155,6 +175,8 @@ public partial class ReplayHistory : RefCounted
         DisplayPose(lo, hi, (float)blend);
         // Grains are compacted as they land. Interpolating their indices would
         // connect unrelated packets, so present the nearer sample unchanged.
-        return blend < .5 ? lo : hi;
+        int near = blend < .5 ? lo : hi;
+        Wear(FrameAt(near).Grime);
+        return near;
     }
 }
