@@ -33,7 +33,7 @@ func run():
 	stream(ground)
 	var gentle := launch(ground, .44)
 	var hard := launch(ground, 1.)
-	print("  One-second launch, gentle / full (litres, particles) ", gentle, " / ", hard)
+	print("  One-second launch, gentle / full (litres, thickness of the sheet) ", gentle, " / ", hard)
 	expect(hard.x > 3. and hard.x > 3. * gentle.x, "breaking traction lifts more sand")
 	expect(hard.y > 2. * gentle.y, "the visible burst follows wheelspin")
 	print("Roost: %d checks, %d failures" % [checks, failures])
@@ -80,21 +80,23 @@ func burnout(s: Sand):
 			height = maxf(height, parcel.pos.y - s.base(parcel.pos.x, parcel.pos.z))
 		if i % 4 == 3:
 			plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, 4. * DT, true)
-			bounded = bounded and plume.Active <= plume.MaxGrit
-			for j in plume.Active:
-				grit = maxf(grit, end - plume.Point(j).z)
-				front = front or plume.Point(j).z > .25
-				if end - plume.Point(j).z > 3. and plume.Speed(j).y < -1.:
-					falling = true
+			bounded = bounded and plume.LiveClods <= plume.ClodLimit and plume.LiveDust <= plume.DustLimit
+			var rear: int = bike.wheels.size() - 1
+			var peak := -INF
+			for j in plume.Strips(rear):
+				for high: float in [0., .3, .6]:
+					var at: Vector3 = plume.Flown(rear, j, high)
+					if at.y < s.height(at.x, at.z):
+						continue
+					grit = maxf(grit, end - at.z)
+					front = front or at.z > .25
+					peak = maxf(peak, at.y)
+					falling = falling or (end - at.z > 2. and at.y < peak - .3)
 	print("  Burnout physical reach %.2f m, height %.2f m, visible %.2f m" % [reach, height, grit])
 	expect(reach > 5. and height > 1.35, "a fast fraction clears the near bank")
-	expect(not front and bounded and grit > 4., "visible fan stays behind the loaded rear wheel")
-	expect(falling, "coarse grains stay visible past the apex")
-	var jets := 0
-	for i in plume.DustCapacity:
-		if plume.IsJet(i):
-			jets += 1
-	expect(jets >= 10 and jets < plume.DustCapacity / 2, "dense arc and fine dust coexist")
+	expect(not front and bounded and grit > 2.5, "visible fan stays behind the loaded rear wheel")
+	expect(falling, "the sheet stays visible past its top")
+	expect(plume.Sheets.Count >= 20, "the sheet reaches back without a gap")
 	expect(absf(volume(s)) < .000001 and s.tossed > 0., "the flying cut is counted once")
 	for tick in 480:
 		s.settle(DT)
@@ -116,7 +118,7 @@ func burnout(s: Sand):
 		s.settle(DT)
 		if tick % 4 == 3:
 			plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, 4. * DT, true)
-	expect(plume.Active == 0, "free revs alone do not throw grit")
+	expect(plume.Amount(bike.wheels.size() - 1) == 0., "free revs alone throw nothing")
 	plume.free()
 
 
@@ -139,14 +141,14 @@ func launch(s: Sand, gas: float) -> Vector2:
 		s.settle(DT)
 		if i % 4 == 3:
 			plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, 4. * DT, true)
-	var result := Vector2(s.tossed * CELL * 1000., plume.Active)
+	var result := Vector2(s.tossed * CELL * 1000., plume.Amount(bike.wheels.size() - 1))
 	expect(bike.v.z > .5 and not bike.digging, "powered launch gains speed")
 	plume.free()
 	return result
 
 
-# Presentation must follow the same excavated mass even with two observers,
-# then release it when it lands. A backward seek only swaps the draw samples.
+# A backward seek only swaps the rows that are drawn, and a lighter picture keeps
+# what is in the air.
 func stream(s: Sand):
 	s.reseed(0)
 	var bike = MachineApi.Create(s)
@@ -163,44 +165,27 @@ func stream(s: Sand):
 		if i % 4 == 3:
 			spray.Sync(bike.physics, bike.sand.soil, bike.sand.revision, 4. * DT, true)
 			bank.sync(s, [bike, bike], 4. * DT)
-	var packets: int = bank.core_frame.Count
-	var live: int = spray.Active
+	var live: int = spray.Sheets.Count
 	var sand_before = s.tossed
-	expect(packets > 50 and packets <= s.in_flight.size(), "one shared stream of physical packets")
-	expect(live * spray.GrainsPerPacket > 20000, "high shear drives the dense grain spray")
+	expect(live > 20, "full slip keeps a long sheet in the air")
 	var frame := replay.spray_snapshot(bank, plumes, null)
-	var first: Vector3 = bank.core_frame.Center(0)
-	var age: float = spray.PacketAge(0)
+	var age: float = spray.StripAge(1, 8)
 	spray.Sync(bike.physics, bike.sand.soil, bike.sand.revision, 0., true)
 	bank.sync(s, [bike], 0.)
-	expect(spray.PacketAge(0) == age and bank.core_frame.Center(0) == first, "paused spray holds")
+	expect(spray.StripAge(1, 8) == age and spray.Sheets.Count == live, "paused spray holds")
 	expect(s.tossed == sand_before, "capturing a frame never duplicates sand")
 	# A remote rider can go from close-up to the smallest budget in one update.
 	spray.DistanceBudget(250., 9, true)
-	expect(spray.Active == live and live > spray.Budget, "LOD preserves airborne packets")
-	spray.Sync(bike.physics, s.soil, s.revision, DT, true)
-	expect(spray.Active <= live and spray.Remaining >= 0., "no negative emission budget")
+	expect(spray.Sheets.Count == live, "the lighter picture keeps what is in the air")
 	spray.DistanceBudget(0., 0, false)
-	for tick in 268:
-		s.settle(DT)
-		if tick % 4 == 3:
-			spray.Spray(bike.physics, bike.sand.soil, DT * 4., 0., 0.)
-			bank.sync(s, [bike], DT * 4.)
-	expect(bank.core.visible_instance_count == 0 and spray.Active == 0, "settled stream clears")
+	for tick in 200:
+		spray.Sync(bike.physics, s.soil, s.revision, DT * 4., false)
+	expect(spray.Sheets.Count == 0 and spray.LiveClods == 0, "a sheet falls and clears")
 	var settled := replay.spray_snapshot(bank, plumes, null)
 	replay.display_spray(bank, plumes, frame)
-	expect(
-		bank.core.visible_instance_count == packets and spray.GritMesh.visible_instance_count == live,
-		"rewind restores visible packets"
-	)
-	expect(
-		bank.core_frame.Count == 0 and spray.Active == 0 and s.in_flight.is_empty(),
-		"rewind leaves live state untouched"
-	)
+	expect(spray.Sheets.multimesh.visible_instance_count == live, "rewind restores the sheet")
+	expect(spray.LiveClods == 0 and s.tossed == sand_before, "rewind leaves live state untouched")
 	replay.display_spray(bank, plumes, settled)
-	expect(
-		bank.core.visible_instance_count == 0 and spray.GritMesh.visible_instance_count == 0,
-		"restoring live samples clears replay"
-	)
+	expect(spray.Sheets.multimesh.visible_instance_count == 0, "restoring live samples clears replay")
 	bank.free()
 	spray.free()

@@ -42,10 +42,10 @@ func snap(label: String):
 # GPU transforms are read only by this integration test. Check both the
 # shared physical stream and each player's coarse and fine emissions.
 func spray_state() -> Array:
-	var meshes := [g.slough.core, g.slough.dust, g.slough.grit]
+	var meshes := [g.slough.dust.multimesh, g.slough.grit.multimesh]
 	for plume in g.plumes:
-		meshes.append(plume.multimesh)
-		meshes.append(plume.GritMesh)
+		for batch in [plume.Sheets, plume.Clods, plume.Dust]:
+			meshes.append(batch.multimesh)
 	var sample := []
 	for mesh: MultiMesh in meshes:
 		var n := mesh.visible_instance_count
@@ -136,7 +136,7 @@ func run():
 	g.replay.cursor = when
 	await next_frame()
 	var fan := spray_state()
-	expect(peak > 0 and g.plumes[0].GritMesh.visible_instance_count == peak, "recorded launch")
+	expect(peak > 0 and g.plumes[0].Sheets.multimesh.visible_instance_count == peak, "recorded launch")
 	g.replay.cursor = g.replay.history.First
 	await next_frame()
 	expect(spray_state() != fan, "earlier frame releases launch particles")

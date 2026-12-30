@@ -45,17 +45,6 @@ func drop(s, where: Vector3, velocity: Vector3, fine: float):
 	s.in_flight.Launch(where,velocity,.14,Vector2.ZERO,s.clock,0.,fine)
 	s.tossed+=.14
 
-func projection():
-	var s=pool()
-	var frame:=preload("res://src/rendering/effects/SprayFrame.cs").new()
-	var grit:=preload("res://src/rendering/effects/SprayFrame.cs").new()
-	for p in [AT,Vector3(216.,8.88,-20.),Vector3(-102.,8.6,-88.),Vector3(-102.,12.4,-88.)]:
-		drop(s,p,Vector3(2.,-1.,0.),.5)
-	var before:float=mass(s)
-	frame.Project(s,grit,16,16)
-	expect(frame.Count==1 and grit.Count==1,"draw only airborne material over the water")
-	expect(s.in_flight.size()==4 and mass(s)==before,"projection never consumes suspended material")
-
 func flight():
 	var fine = pool()
 	var coarse = pool()
@@ -126,7 +115,6 @@ func scour():
 func run():
 	var mismatch:String=preload("res://tests/SedimentFixture.cs").new().Check()
 	expect(mismatch.is_empty(),mismatch)
-	projection()
 	flight()
 	restore()
 	scour()

@@ -1,18 +1,31 @@
 shader_type spatial;
-render_mode cull_disabled;
-// Crumbs thrown by a tyre or shed by a sliding bank. Alpha carries how dry the
-// lump is, so fresh mud shines and sand stays dull.
+render_mode cull_disabled, world_vertex_coords;
+#include "res://shaders/clouds.gdshaderinc"
+// A lump of soil and its crumbs, solid and lit. UV and UV2.x hold where a crumb sits in
+// the handful, which opens as it flies. Custom data: how far it has opened, a chance,
+// how sticky the soil is and metres across the lump. Alpha carries how wet it is.
 varying vec3 grain_at;
+varying vec3 pigment;
+varying float wet;
 
 void vertex(){
-	grain_at=VERTEX*620.;
+	vec3 place=vec3(UV,UV2.x);
+	// Turn the handful its own way, so two of them never look alike.
+	float a=INSTANCE_CUSTOM.y*TAU,b=INSTANCE_CUSTOM.y*37.;
+	place=vec3(place.x*cos(a)-place.z*sin(a),place.y,place.x*sin(a)+place.z*cos(a));
+	place=vec3(place.x,place.y*cos(b)-place.z*sin(b),place.y*sin(b)+place.z*cos(b));
+	VERTEX+=place*INSTANCE_CUSTOM.x;
+	grain_at=VERTEX*430.;
+	wet=COLOR.a;
+	float tone=fract(INSTANCE_CUSTOM.y*7.+UV2.y*5.3);
+	// Broken faces show the darker, damper inside of the ground.
+	pigment=COLOR.rgb*mix(.55,1.15,tone)*mix(1.,.62,wet)*open_shade(VERTEX);
 }
 
 void fragment(){
 	vec3 pits=sin(grain_at.yzx*1.7+sin(grain_at.zxy*2.3)*1.2);
-	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(pits*.24));
-	ALBEDO=pow(COLOR.rgb,vec3(2.2))*(.86+.16*pits.x*pits.y);
-	float wet=1.-COLOR.a;
-	ROUGHNESS=mix(.93,.30,wet);
-	SPECULAR=mix(.14,.46,wet);
+	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(pits*.22));
+	ALBEDO=pigment*(.86+.16*pits.x*pits.y);
+	ROUGHNESS=mix(.95,.34,wet*wet);
+	SPECULAR=mix(.12,.5,wet*wet);
 }

@@ -11,7 +11,7 @@ namespace Slipcrest.Rendering.Effects;
 public partial class WormMotion : RefCounted
 {
     public static void Draw(double t, Vector3 a, Vector3 b, double size, SandSimulation sand,
-        MeshInstance3D head, MultiMesh claws, MultiMesh plates, MultiMesh mist, MultiMesh chunks)
+        MeshInstance3D head, MultiMesh claws, MultiMesh plates, SprayBatch mist, MultiMesh chunks)
     {
         double u = t / Bite;
         var p = Path(a, b, size, u);
@@ -49,7 +49,8 @@ public partial class WormMotion : RefCounted
             plates.SetInstanceTransform(n++, new(ring, Path(a, b, size, u)));
         }
         plates.VisibleInstanceCount = n;
-        using var dust = new SprayFrame();
+        mist.Clear();
+        Spoil.At(a, 0, out var colour);
         if (t < .68)
         {
             for (int i = 0; i < 12; ++i)
@@ -58,12 +59,12 @@ public partial class WormMotion : RefCounted
                 if (when >= 0 || when < Track) continue;
                 var ridge = a + (a - b).Normalized() * (float)(-when * 9) + right * (float)(Sin(when * 3.2) * 1.6);
                 ridge.Y = (float)sand.Height(ridge.X, ridge.Z);
-                Cloud(dust, ridge, t - when + .055, .37, sand.AirAt(a), 4);
+                Cloud(mist, colour, ridge, t - when + .055, .37, sand.AirAt(a), 4);
             }
         }
-        Cloud(dust, a, t + .13, size, sand.AirAt(a), 44);
-        Cloud(dust, b, t - Bite + .11, size, sand.AirAt(b), 44);
-        dust.draw(mist);
+        Cloud(mist, colour, a, t + .13, size, sand.AirAt(a), 44);
+        Cloud(mist, colour, b, t - Bite + .11, size, sand.AirAt(b), 44);
+        mist.Draw();
         n = 0;
         for (int k = 0; k < 2; ++k)
         {
@@ -84,7 +85,7 @@ public partial class WormMotion : RefCounted
         chunks.VisibleInstanceCount = n;
     }
 
-    private static void Cloud(SprayFrame frame, Vector3 origin, double t, double intensity, Vector3 wind, int total)
+    private static void Cloud(SprayBatch frame, Color colour, Vector3 origin, double t, double intensity, Vector3 wind, int total)
     {
         if (t <= 0 || t > 3.2) return;
         for (int i = 0; i < total; ++i)
@@ -97,8 +98,8 @@ public partial class WormMotion : RefCounted
             var p = launch + (dir * (float)(5 + v * 7) + Vector3.Up * (float)(2 + u * 8)) * (float)intensity * (float)(1 - Exp(-life * 1.49));
             p += wind * (float)life * .31f;
             float size = (float)((2.3 + 7.8 * Sqrt(f)) * intensity);
-            frame.add(p, new(size, size * (float)(1 + .47 * v), 1),
-                new((float)u, (float)v, (float)f, (float)(.92 * (1 - f) * Smooth(0, .13, life))));
+            if (frame.Full) return;
+            SprayBatch.Puff(frame.Add(), p, size, size * (1 + .47 * v), colour, u, v, f, 1.1 * (1 - f) * Smooth(0, .13, life));
         }
     }
 }

@@ -452,12 +452,12 @@ func budget():
 	view.free()
 	var spray := preload("res://src/rendering/effects/WheelSpray.cs").new()
 	g.add_child(spray)
-	var near_mesh: Mesh = spray.GritMesh.mesh
-	spray.GritMesh.visible_instance_count = 9
+	var near_mesh: Mesh = spray.Sheets.multimesh.mesh
+	spray.Sheets.multimesh.visible_instance_count = 9
 	spray.Detail(true)
-	expect(spray.GritMesh.mesh.surface_get_array_len(0)==64 and spray.GritMesh.visible_instance_count==9,"distant roost keeps physical packet count")
+	expect(spray.Sheets.multimesh.mesh.get_surface_count()<near_mesh.get_surface_count() and spray.Sheets.multimesh.visible_instance_count==9,"distant sheet has fewer slices, not fewer strips")
 	spray.Detail(false)
-	expect(spray.GritMesh.mesh==near_mesh and near_mesh.surface_get_array_len(0)==192,"near grains return without rebuilding")
+	expect(spray.Sheets.multimesh.mesh==near_mesh,"near slices return without rebuilding")
 	g.free()
 
 

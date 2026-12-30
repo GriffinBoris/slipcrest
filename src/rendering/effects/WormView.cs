@@ -11,23 +11,17 @@ public partial class WormView : Node3D
     public MultiMesh plates = new MultiMesh();
     public MultiMesh claws = new MultiMesh();
     public MeshInstance3D head = new MeshInstance3D();
-    public MultiMesh mist = new MultiMesh();
+    public SprayBatch mist = SprayBatch.Clouds(140);
     public MultiMesh chunks = new MultiMesh();
 
-    public void batch(Mesh mesh, MultiMesh multi, int count) => batch(mesh, multi, count, false);
-    public void batch(Mesh mesh, MultiMesh multi, int count, bool dust)
+    public void batch(Mesh mesh, MultiMesh multi, int count)
     {
         MultiMeshInstance3D renderer = new MultiMeshInstance3D();
         multi.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
-        multi.UseCustomData = dust;
         multi.Mesh = mesh;
         multi.InstanceCount = count;
         multi.VisibleInstanceCount = 0;
         renderer.Multimesh = multi;
-        if (dust)
-        {
-            renderer.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        }
         AddChild(renderer);
     }
 
@@ -38,11 +32,7 @@ public partial class WormView : Node3D
         AddChild(head);
         batch(WormShell.pieces["plate"].As<Mesh>(), plates, COUNT);
         batch(WormShell.pieces["hook"].As<Mesh>(), claws, 6);
-        QuadMesh puff = new QuadMesh();
-        ShaderMaterial dust = new ShaderMaterial();
-        dust.Shader = GD.Load<Shader>("res://shaders/plume.gdshader");
-        puff.Material = dust;
-        batch(puff, mist, 140, true);
+        AddChild(mist);
         SphereMesh clod = new SphereMesh();
         clod.RadialSegments = 5;
         clod.Rings = 1;

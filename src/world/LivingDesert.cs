@@ -28,7 +28,7 @@ public partial class LivingDesert : Node3D
     private Vector2 _surveyed = Vector2.Inf;
     private sealed record Landmark(string Kind, Vector2 Center, Transform3D[] Poses, MultiMeshInstance3D Node);
     private static float Limit(string kind) => kind switch { "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
-    public MultiMesh airborne = new MultiMesh();
+    public SprayBatch airborne = SprayBatch.Clouds(WHIRLS * PUFFS);
     internal readonly DesertFrame Live = new();
     private readonly List<DesertSite> _sites = new();
     private readonly MultiMesh[] _batches = new MultiMesh[DesertFrame.Species.Length];
@@ -56,7 +56,7 @@ public partial class LivingDesert : Node3D
                 continue;
             }
             MultiMesh multi = new MultiMesh();
-            batch(multi, library[key].As<Mesh>(), false, DesertPlants.Near(key.AsString()));
+            batch(multi, library[key].As<Mesh>(), DesertPlants.Near(key.AsString()));
             meshes[key] = multi;
             if (!DesertFrame.Species.Contains(key.AsString()))
             {
@@ -65,27 +65,17 @@ public partial class LivingDesert : Node3D
         }
         for (int i = 0; i < _batches.Length; i++)
             _batches[i] = meshes[DesertFrame.Species[i]].As<MultiMesh>();
-        QuadMesh puff = new QuadMesh();
-        ShaderMaterial dust = new ShaderMaterial();
-        dust.Shader = GD.Load<Shader>("res://shaders/plume.gdshader");
-        puff.Material = dust;
-        batch(airborne, puff, true);
+        AddChild(airborne);
     }
 
-    public void batch(MultiMesh multi, Mesh mesh) => batch(multi, mesh, false);
-    public void batch(MultiMesh multi, Mesh mesh, bool dust, float limit = 0)
+    public void batch(MultiMesh multi, Mesh mesh, float limit = 0)
     {
         multi.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
-        multi.UseCustomData = dust;
         multi.Mesh = mesh;
-        multi.InstanceCount = dust ? WHIRLS * PUFFS : 8;
+        multi.InstanceCount = 8;
         multi.VisibleInstanceCount = 0;
         MultiMeshInstance3D renderer = new MultiMeshInstance3D();
         renderer.Multimesh = multi;
-        if (dust)
-        {
-            renderer.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        }
         renderer.SetInstanceShaderParameter("limit", limit);
         AddChild(renderer);
     }
@@ -99,7 +89,8 @@ public partial class LivingDesert : Node3D
             MultiMesh multi = multiValue.As<MultiMesh>();
             multi.VisibleInstanceCount = 0;
         }
-        airborne.VisibleInstanceCount = 0;
+        airborne.Clear();
+        airborne.Draw();
         groups.Clear();
         chart = new DesertMap();
         placed = -1;
@@ -349,7 +340,7 @@ public partial class LivingDesert : Node3D
         put(envelope, new Transform3D(rotation, new Vector3(p.X, (float)h, p.Y)));
     }
 
-    private void whirl(SprayBuffer dust, DesertSite site, Sand terrain, GArray eyes)
+    private void whirl(SprayBatch.Rows dust, DesertSite site, Sand terrain, GArray eyes)
     {
         double t = terrain.clock;
         double phase = site.seed_id % 405 * .148;
@@ -363,6 +354,7 @@ public partial class LivingDesert : Node3D
         }
         Vector3 @base = new Vector3(p.X, (float)terrain.@base(p.X, p.Y), p.Y);
         Vector3 air = terrain.air_at(@base).LimitLength(8.0f);
+        Spoil.At(@base, 0, out var colour);
         double scale_factor = terrain.storm ? 1.3 : .86 + .28 * Math.Sin(t * .25 + phase);
         for (int i = 0; i < PUFFS; i++)
         {
@@ -371,8 +363,8 @@ public partial class LivingDesert : Node3D
             Vector3 tube = new Vector3((float)Math.Cos(angle), 0.0f, (float)Math.Sin(angle)) * (float)(.69 + f * f * 5.3);
             Vector3 center = @base + (tube + Vector3.Up * 24.0f * (float)f + air * (float)f * (float)f * 1.7f) * (float)scale_factor;
             double size = (3.8 + 10.0 * f) * scale_factor;
-            double depth = density * .18 * (1.0 - Mathf.SmoothStep(.44, 1.0, f));
-            dust.add(center, new Vector3((float)size, (float)size, 1.0f), new Color((float)Mathf.PosMod(i * .337, 1.0), (float)Mathf.PosMod(i * .855, 1.0), (float)f, (float)depth));
+            double depth = density * .22 * (1.0 - Mathf.SmoothStep(.44, 1.0, f));
+            SprayBatch.Puff(dust.Add(), center, size, size, colour, Mathf.PosMod(i * .337, 1.0), Mathf.PosMod(i * .855, 1.0), f, depth);
         }
     }
 

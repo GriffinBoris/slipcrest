@@ -14,12 +14,12 @@ internal sealed class DesertFrame
         Groups.Select((key, i) => (key, i)).ToDictionary(entry => entry.key, entry => entry.i);
 
     private readonly List<Transform3D>[] _groups = Array.ConvertAll(Groups, _ => new List<Transform3D>());
-    internal readonly SprayBuffer Dust = new();
+    internal readonly SprayBatch.Rows Dust = new();
 
     internal void Clear()
     {
         foreach (var batch in _groups) batch.Clear();
-        Dust.Clear();
+        Dust.Count = 0;
     }
 
     internal void Add(string key, Transform3D pose) => _groups[Slots[key]].Add(pose);
@@ -34,7 +34,7 @@ internal sealed class DesertFrame
         Dust.CopyFrom(source.Dust);
     }
 
-    internal void Draw(MultiMesh[] meshes, MultiMesh airborne)
+    internal void Draw(MultiMesh[] meshes, SprayBatch airborne)
     {
         for (int slot = 0; slot < Species.Length; slot++)
         {
@@ -46,7 +46,7 @@ internal sealed class DesertFrame
             mesh.VisibleInstanceCount = poses.Count;
         }
         DesertFauna.Bend(_groups[Slots["oryx"]], _groups[Slots["neck"]], _groups[Slots["upper"]], _groups[Slots["shin"]]);
-        Dust.draw(airborne);
+        airborne.Show(Dust);
     }
 
 #if DEBUG
