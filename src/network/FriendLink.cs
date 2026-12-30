@@ -22,7 +22,7 @@ public partial class FriendLink : RefCounted
     public const int PORT = 42963;
     public const int VERSION = 9;
     // Update with incompatible survey or solver changes, even between releases.
-    internal const ushort MapRevision = 2, PhysicsRevision = 2;
+    internal const ushort MapRevision = 2, PhysicsRevision = 3;
     internal uint Signature()
     {
         uint tag = 2166136261;

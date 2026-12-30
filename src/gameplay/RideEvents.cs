@@ -42,7 +42,7 @@ public partial class RideEvents : Node3D
     public const double LIMIT = 180.0;
     public const int FLAGS = 10;
     // The west end of the old airstrip on Kite Field.
-    internal static readonly Vector2 Strip = new(-320, 800), Dunes = new(1760, 1900);
+    internal static readonly Vector2 Strip = new(-320, 800), Dunes = new(1979, 184);
 
     // Trees and rocks stay off the kilometre of runway, which the survey draws.
     internal static bool Runway(double x, double z) => x is > -360 and < 650 && Math.Abs(z - Strip.Y) < 24;
@@ -170,10 +170,8 @@ public partial class RideEvents : Node3D
         }
         if (kind == SPRINT)
         {
-            // Across the wind, so along the dunes. Few places let a rider hold
-            // full throttle this far.
             origin = Dunes;
-            direction = 2.6208;
+            direction = -.93;
             width = 14.0;
             limit = 90.0;
             course = new Vector2[5];

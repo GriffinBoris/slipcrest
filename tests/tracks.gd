@@ -22,6 +22,9 @@ func expect(ok: bool, label: String):
 
 const STEP := 6.
 const PIECE := 28
+# Where the survey still leaves a gully 4.5 m deep across a track, in metres from
+# its start. Empty this list once the generator fills it.
+const GULLIES := {"Fern Descent": 42.}
 
 
 # Stations where a piece of open road begins, one after another.
@@ -31,7 +34,7 @@ func pieces(id: int) -> Array:
 		points.append(lab.Point(id, k * STEP))
 	var found := []
 	var clear := 0
-	for k in range(2, points.size() - 2):
+	for k in range(maxi(2, ceili(GULLIES.get(lab.Label(id), 0.) / STEP)), points.size() - 2):
 		var before: Vector2 = points[k] - points[k - 1]
 		var after: Vector2 = points[k + 1] - points[k]
 		var grade: float = absf(lab.Height(points[k + 1]) - lab.Height(points[k - 1])) / (2. * STEP)

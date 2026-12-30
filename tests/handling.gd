@@ -431,7 +431,7 @@ func crest(demand: float, allowed: int):
 
 func paired_descent():
 	var s = SandApi.new()
-	var start: Vector2 = DROPS[2]
+	var start: Vector2 = DROPS[0]
 	var rail = MachineApi.Create(s, spec.MachineRail, [1, 0, 0, 0])
 	var twin = MachineApi.Create(s, spec.MachineTwin)
 	rail.spawn(start + Vector2(1.86, 0.))

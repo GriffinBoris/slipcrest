@@ -8,9 +8,8 @@ const Trail = preload("res://src/storage/TrailStore.cs")
 static var Machine = load("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 const PITCH := .0390625
-# The top of a dune by the coast and the lee of another below The Blow.
-const CREST := Vector2i(419, 118) * 128 + Vector2i(64, 64)
-const HOLLOW := Vector2i(300, 100) * 128 + Vector2i(64, 64)
+var CREST := Island.Windswept(true)
+var HOLLOW := Island.Windswept(false)
 var checks := 0
 var failures := 0
 

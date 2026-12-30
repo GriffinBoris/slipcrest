@@ -3,17 +3,13 @@ river to the north, dunes and a long beach in the east, painted sandstone in the
 
 World metres. x runs east and z runs south, as in the game. The formulas read more easily
 with y north, so Y = 150 - z. Row j, column i lies at x = -4096 + 4i, z = -4096 + 4j."""
-import ctypes, pathlib, subprocess, tempfile
+import pathlib
 import numpy as np
 from PIL import Image, ImageDraw
 N, CELL, HALF = 2048, 4., 4096.
 OY = 150.
 HERE = pathlib.Path(__file__).parent
-lib = pathlib.Path(tempfile.mkdtemp()) / 'land.dylib'
-subprocess.run(['cc', '-O3', '-ffast-math', '-shared', '-fPIC', str(HERE / 'land.c'), '-o', str(lib)], check=True)
-C = ctypes.CDLL(str(lib))
-P=lambda a:a.ctypes.data_as(ctypes.c_void_p)
-f=lambda v:ctypes.c_float(v)
+from wind import C, P, f, field
 axis = -HALF + CELL * np.arange(N)
 X, Z = np.meshgrid(axis, axis); X = X.astype(np.float32); Y = (OY - Z).astype(np.float32)
 def smooth(a,b,v):
@@ -93,7 +89,7 @@ RIVER=[(-880,300),(-760,430),(-640,470),(-560,640),(-400,760),(-330,930),(-190,1
 FEED=[(-1050,900),(-820,860),(-640,820),(-480,720)]
 way=np.minimum(along(RIVER),along(FEED)+25)
 raw=raw-(raw*.55)*np.exp(-(way/130.)**2)*smooth(0,250,inland)
-shore=mix(.045*inland+.75*np.maximum(0,inland-190),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
+shore=mix(.045*inland+.13*np.maximum(0,inland-110),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
 raw=np.minimum(raw,np.maximum(0,shore)+1.2)
 raw=np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
 
@@ -118,26 +114,27 @@ q=climb*4; climb=(np.floor(q)+smooth(.35,.8,q-np.floor(q))*.86+.14*(q-np.floor(q
 mesa=np.minimum(floor,top)+np.maximum(0,top-floor)*climb; mesa=np.minimum(mesa,1.25*inland*smooth(0,60,inland)+6)
 h=mix(h,mesa,stone).astype(np.float32)
 
-# Dunes, with their steep sides downwind of the trade wind from the east.
-D=512; z=np.full((D,D),7,np.int32); C.dunes(P(z),D,5,46,ctypes.c_float(.17)); z=np.roll(z[:,::-1],0,1).astype(np.float32)
-span=2350.; turn=-.32
-a=(X*np.cos(turn)+Y*np.sin(turn))/span*D; b=(-X*np.sin(turn)+Y*np.cos(turn))/span*D
-i=np.floor(a).astype(int); j=np.floor(b).astype(int); s=a-i; t=b-j; g=lambda j,i:z[j%D,i%D]
-sand=(g(j,i)*(1-s)+g(j,i+1)*s)*(1-t)+(g(j+1,i)*(1-s)+g(j+1,i+1)*s)*t
-sand=blur(sand,9)
+# Dunes. The Blow takes the whole east, highest in its middle. Ash dunes lie on the lava plain.
 plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83))
-# The Blow takes the whole east, highest in its middle. Ash dunes lie on the lava plain.
 erg=smooth(60,480,X+230*noise(600,71,2)-260*bump(100,1500,420,500))*smooth(60,230,inland)*smooth(-1900,-1500,Y+90*noise(400,73,2))*(1-smooth(1750,2150,Y+90*noise(400,74,2)))
 ash=smooth(.42,.75,bump(-1420,-1120,520,330,.25)+.13*noise(260,75,2)); erg=np.maximum(erg*(1-stone)*(1-plain),ash)
-tall=(.72+.3*noise(800,72)).clip(.35,1.2)+.75*bump(1480,-150,560,820)+.15*ash
-dune=(sand/np.percentile(sand,99))*50*tall
-h=(h*(1-.55*erg)+erg*(17*smooth(60,700,inland)+dune)).astype(np.float32)
+lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
+glass=lake(1130,760,250,150,.5,81)
+def grow(x,z,n,great,sand,*how):
+    # The trade wind blows down the rows, from the north to the south and a little west.
+    at=slice(int((z+HALF)/CELL),int((z+HALF)/CELL)+n),slice(int((x+HALF)/CELL),int((x+HALF)/CELL)+n)
+    out=np.zeros_like(h); out[at]=field(great[at][::2,::2],sand[at][::2,::2],*how); return out
+gold=grow(-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*smooth(1.5,2.1,glass),11,(70,120,170))
+black=grow(-1936,760,256,np.full_like(h,.35),ash,4,(40,70,120))
+# Sand buries the gullies: only the broad lie of the land shows through it.
+buried=smooth(0,.6,np.maximum(erg,smooth(0,5,gold+black))); ragged=1+.45*noise(70,76,2)
+h=(mix(h,blur(h,150),buried)*(1-.55*erg)+erg*12*smooth(60,700,inland)+gold+black).astype(np.float32)
+ash=np.maximum(ash,smooth(.3,3.5,black*ragged)); erg=np.maximum(np.maximum(erg,smooth(.3,3.5,gold*ragged))*(1-stone),ash)
 
 # Lakes, a grass plain, and mud that the tide can cover.
 def level(mask,height): 
     global h; h=mix(h,height,mask).astype(np.float32)
-lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
-glass=lake(1130,760,250,150,.5,81); level(smooth(1.9,1.1,glass),24); h-=7*smooth(1.03,.2,glass)
+level(smooth(1.9,1.1,glass),24); h-=7*smooth(1.03,.2,glass)
 reed=lake(-140,520,150,95,-.4,82); 
 level(plain,31+1.5*noise(300,84,2))
 # the old airstrip across it, west to east

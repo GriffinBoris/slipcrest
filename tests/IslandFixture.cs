@@ -43,6 +43,27 @@ public partial class IslandFixture : RefCounted
         return new(low, z);
     }
 
+    /// <summary>The middle cell of the tile near The Blow that stands most in the
+    /// wind, or lies most in the lee of a crest.</summary>
+    public static Vector2I Windswept(bool crest)
+    {
+        var at = Places.Get(Places.Blow).At;
+        const double side = SoilGrid.Side * SoilGrid.Pitch, step = 8;
+        double best = double.NegativeInfinity;
+        Vector2I found = default;
+        for (int i = -80; i <= 80; i++)
+            for (int j = -80; j <= 80; j++)
+            {
+                var key = new Vector2I((int)(at.X / side) + i, (int)(at.Y / side) + j);
+                double x = (key.X + .5) * side, z = (key.Y + .5) * side, h = Island.Height(x, z);
+                double rise = h - Island.Height(x - step * StormFront.X, z - step * StormFront.Z);
+                double fall = h - Island.Height(x + step * StormFront.X, z + step * StormFront.Z);
+                double score = crest ? rise + fall : -rise - Abs(rise + fall);
+                if (score > best) (best, found) = (score, key);
+            }
+        return found * SoilGrid.Side + Vector2I.One * (SoilGrid.Side / 2);
+    }
+
     public int Count => Trail.All.Length;
     public double Metres => Trail.All.Sum(t => t.Length);
     public string Label(int id) => Trail.All[id].Name;
