@@ -33,7 +33,9 @@ void vertex(){
 	if(alive<=.002||force<=.02)place=base;
 	MODELVIEW_MATRIX=VIEW_MATRIX;
 	VERTEX=place;
-	drop=vec4(rand.xy,time,alive*(.74-.36*rand.x)*smoothstep(0.,.25,force));
+	// Lit by the vertex: the spray is as bright as something that faces the sky and the eye.
+	NORMAL=normalize(vec3(0.,1.,0.)+.6*normalize(INV_VIEW_MATRIX[3].xyz-base));
+	drop=vec4(rand.xy,time,alive*(.88-.40*rand.x)*smoothstep(0.,.25,force));
 }
 
 void fragment(){
@@ -47,6 +49,5 @@ void fragment(){
 	ALPHA=drop.w*smoothstep(.15,1.15,body)*(1.-smoothstep(.62,1.,length(q)));
 	// Thick water shades itself, spray and rims are bright.
 	ALBEDO=vec3(.86,.90,.92)*light_at*clamp(.86+.75*air-.22*q.y,.45,1.1);
-	NORMAL=normalize((VIEW_MATRIX*vec4(0.,1.,0.,0.)).xyz+VIEW*.6);
 	ROUGHNESS=1.;
 }
