@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      textures:
+        description: The calling workflow has already compressed the textures.
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -11,10 +16,15 @@ permissions:
   actions: read
 
 jobs:
+  textures:
+    if: ${{ !inputs.textures }}
+    uses: ./.github/workflows/textures.yml
+
   tests:
+    needs: textures
+    if: ${{ !failure() && !cancelled() }}
     runs-on: macos-15
-    # Leaves room to compress every texture when none can be reused.
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,6 +35,8 @@ jobs:
       - name: Install Godot .NET without export templates
         run: tools/ci-godot tests
       - uses: ./.github/actions/texture-cache
+        with:
+          shares: 'true'
       - name: Run gameplay and updater tests
         env:
           SLIPCREST_TEST_JOBS: 3
