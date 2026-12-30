@@ -1,6 +1,6 @@
 #nullable disable
 using Godot;
-using GArray = Godot.Collections.Array;
+using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -11,12 +11,86 @@ public partial class Outposts : DesertCamp
     public static readonly Color SUN = new Color("f2b239");
     public StandardMaterial3D panels = new StandardMaterial3D();
     public ShaderMaterial siding = new ShaderMaterial();
-    public GArray fixtures = new GArray();
-    public GArray rotors = new GArray();
-    public int seed_id = -1;
+    private readonly List<Node3D> fixtures = [];
+    internal readonly List<Node3D> rotors = [];
+    private bool seated;
     public static readonly Color GLASS = new Color("264955");
     public static readonly Color CEMENT = new Color("978d7a");
-    public GArray crates = new GArray();
+    private readonly List<Node3D> crates = [];
+
+    internal enum Kind { Mill, Tower, Rail, Wreck }
+    internal readonly record struct Fixture(Kind Kind, Vector2 At, float Yaw, string Sign = null)
+    {
+        internal Transform3D Pose(Sand sand)
+        {
+            float y = (float)sand.@base(At.X, At.Y);
+            var turn = new Basis(Vector3.Up, Yaw);
+            if (Kind is Kind.Wreck or Kind.Rail)
+            {
+                var up = new Vector3((float)(sand.@base(At.X - 2, At.Y) - sand.@base(At.X + 2, At.Y)),
+                    4, (float)(sand.@base(At.X, At.Y - 2) - sand.@base(At.X, At.Y + 2)));
+                turn = new Basis(new Quaternion(Vector3.Up, up.Normalized())) * turn;
+            }
+            if (Kind == Kind.Wreck)
+            {
+                y -= .57f;
+                turn *= new Basis(Vector3.Back, .21f);
+            }
+            return new(turn, new(At.X, y, At.Y));
+        }
+
+        internal Vector4[] Contacts(Sand sand)
+        {
+            var pose = Pose(sand);
+            Vector4 Ball(float x, float y, float z, float r)
+            {
+                var p = pose * new Vector3(x, y, z);
+                return new(p.X, p.Y, p.Z, r);
+            }
+            if (Kind == Kind.Wreck)
+                return [Ball(0, 1, -1.4f, 1), Ball(0, 1.2f, 0, 1.17f), Ball(0, 1, 1.4f, 1)];
+            if (Kind == Kind.Rail)
+            {
+                var rail = new Vector4[13];
+                for (int i = 0; i < rail.Length; i++) rail[i] = Ball(-3 + .5f * i, .79f, 0, .43f);
+                return rail;
+            }
+            bool pump = Kind == Kind.Mill;
+            var shaft = new Vector4[pump ? 11 : 14];
+            for (int i = 0; i < shaft.Length; i++)
+                shaft[i] = Ball(0, i + .5f, 0, pump ? 2 - .13f * i : 1.2f - .052f * i);
+            return shaft;
+        }
+    }
+
+    // The pump at the start also drives the delivery trough. Pairs of rails
+    // and radio towers mark road junctions, river crossings and the salt run.
+    internal static readonly Fixture[] Stops =
+    [
+        new(Kind.Mill, new(23, 47), -.44f),
+        new(Kind.Rail, new(-248, -244), Mathf.Pi / 2, "COPPER WELLS"),
+        new(Kind.Mill, new(-264, -218), -.53f),
+        new(Kind.Wreck, new(380, 402), .6f),
+        new(Kind.Rail, new(-495, 406), Mathf.Pi / 2, "SIX PACK"),
+        new(Kind.Tower, new(-988, 1002), -.4f),
+        new(Kind.Rail, new(-977, 1003), 0, "HIGH DIVIDE"),
+        new(Kind.Rail, new(70, 1170), Mathf.Pi, "STAR PASS"),
+        new(Kind.Mill, new(90, 1184), -.4f),
+        new(Kind.Tower, new(1118, 905), -.3f),
+        new(Kind.Mill, new(592, 185), -.37f),
+        new(Kind.Mill, new(461, -446), -.5f),
+        new(Kind.Wreck, new(452, -868), -.45f),
+        new(Kind.Rail, new(Wash.X + 81, Wash.Z - 88), Mathf.Pi, "HERON WASH"),
+        new(Kind.Mill, new(Wash.X + 91, Wash.Z - 81), -.48f),
+        new(Kind.Tower, new(1281, -1181), .7f),
+        new(Kind.Rail, new(1295, -1161), Mathf.Pi, "MIRAGE FLATS"),
+        new(Kind.Rail, new(1293, -376), Mathf.Pi, "1/2 MI"),
+        new(Kind.Wreck, new(1513, -1073), -.52f),
+        new(Kind.Mill, new(326, -1609), -.4f),
+        new(Kind.Tower, new(240, -2299), .8f),
+        new(Kind.Rail, new(227, -2296), Mathf.Pi, "ALDER FLATS"),
+        new(Kind.Tower, new(-118, -2495), -.55f)
+    ];
 
     public override void _Ready()
     {
@@ -27,41 +101,35 @@ public partial class Outposts : DesertCamp
         siding.Shader = GD.Load<Shader>("res://shaders/siding.gdshader");
         siding.SetShaderParameter("grain", GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
         district();
-        foreach (int i in new int[] { 0, 1, 4 })
+        foreach (var stop in Stops)
         {
-            Vector2 place = Places.Get(i).At;
-            _mill(place + new Vector2((float)(i == 0 ? 23.0 : -46.0), (float)(47.0 + i * 8.0)), i * .79);
-            if (i == 1)
+            if (stop.Kind == Kind.Mill)
+                _mill(stop.At, rotors.Count * .79);
+            else if (stop.Kind == Kind.Rail)
             {
-                _mill(place + new Vector2(-68.0f, 101.0f), 2.25);
-                _mill(place + new Vector2(-97.0f, 139.0f), 1.42);
+                batch.Begin(Mesh.PrimitiveType.Triangles);
+                for (int i = -1; i <= 1; i++)
+                    block(new(2.9f * i, .25f, 0), new(.21f, 2.6f, .21f), IRON);
+                block(new(0, 1.18f, 0), new(6, .65f, .26f), OCEAN);
+                block(new(0, .57f, 0), new(6, .19f, .26f), ZINC);
+                var board = _place(stop.At);
+                signs(board, stop.Sign, 1.18, .0065, 0);
+                board.GetChild<Node3D>(-1).Position += Vector3.Back * .14f;
             }
-        }
-        foreach (int i in new int[] { 2, 5 })
-        {
-            Vector2 place = Places.Get(i).At;
-            for (int j = 0; j < 5; j++)
+            else
             {
-                Vector2 p = place + new Vector2((float)(21.0 + 13.0 * Math.Sin(j * 1.26)), (float)(25.0 + 34.0 * j));
-                _beacon(p, j, i == 2 ? DesertCamp.FLAME : DesertCamp.OCEAN);
-            }
-        }
-        RandomNumberGenerator rng = new RandomNumberGenerator();
-        rng.Seed = 7183;
-        foreach (int index in new int[] { Places.Launch, Places.Wells, Places.Pass })
-        {
-            Vector2 origin = Places.Get(index).At;
-            int count = index == Places.Wells ? 11 : 4;
-            for (int j = 0; j < count; j++)
-            {
-                double angle = j * 2.39996;
-                Vector2 p = origin + new Vector2((float)(index == 0 ? -43.0 : -25.0), 38.0f) + Vector2.FromAngle((float)angle) * (float)Math.Sqrt(j) * 5.2f;
-                _palm(p, rng.RandfRange(4.3f, 9.4f), rng);
+                var mesh = stop.Kind == Kind.Tower ? CampModels.Get("tall_mast", FLAME) :
+                    VehicleRig.catalog(VehicleRig.HEAVY)["Truck"].AsGodotArray()[0].As<Mesh>();
+                var item = new MeshInstance3D { Mesh = mesh, VisibilityRangeEnd = stop.Kind == Kind.Tower ? 580 : 155 };
+                if (stop.Kind == Kind.Wreck)
+                    item.MaterialOverride = new StandardMaterial3D { AlbedoColor = RUST.Darkened(.23f), Roughness = .98f };
+                AddChild(item);
+                fixtures.Add(item);
             }
         }
     }
 
-    public MeshInstance3D _place(Vector2 at)
+    private MeshInstance3D _place(Vector2 at)
     {
         _finish(batch, panels);
         Node3D obj = (Node3D)GetChild(-1);
@@ -71,13 +139,12 @@ public partial class Outposts : DesertCamp
         return (MeshInstance3D)obj;
     }
 
-    public void _mill(Vector2 at, double phase)
+    private void _mill(Vector2 at, double phase)
     {
         var tower = new MeshInstance3D
         {
             Mesh = CampModels.Get("mill", FLAME),
             Position = new Vector3(at.X, 0, at.Y),
-            Rotation = new Vector3(0, -.44f, 0),
             VisibilityRangeEnd = 580
         };
         var wheel = new MeshInstance3D
@@ -111,37 +178,24 @@ public partial class Outposts : DesertCamp
         _place(at);
     }
 
-    public void _palm(Vector2 at, double height, RandomNumberGenerator rng)
-    {
-        MeshInstance3D palm = new MeshInstance3D();
-        palm.Mesh = DesertPlants.plant("palm");
-        palm.Position = new Vector3(at.X, 0.0f, at.Y);
-        palm.Rotation = palm.Rotation with { Y = (float)(rng.Randf() * Math.Tau) };
-        palm.Scale = Vector3.One * (float)(height / DesertPlants.HEIGHT);
-        AddChild(palm);
-        fixtures.Add(palm);
-    }
-
     public void sync(Sand world)
     {
-        if (seed_id == world.world_seed)
+        if (seated) return;
+        seated = true;
+        int districtCount = fixtures.Count - Stops.Length;
+        for (int i = 0; i < districtCount; i++)
         {
-            return;
+            var p = fixtures[i].Position;
+            fixtures[i].Position = p with { Y = (float)world.@base(p.X, p.Z) };
         }
-        seed_id = world.world_seed;
-        foreach (Variant itemValue in fixtures)
-        {
-            Node3D item = itemValue.As<Node3D>();
-            Vector3 p = item.Position;
-            item.Position = item.Position with { Y = (float)world.@base(p.X, p.Z) };
-        }
+        for (int i = 0; i < Stops.Length; i++) fixtures[districtCount + i].Transform = Stops[i].Pose(world);
     }
 
     public override void _Process(double dt)
     {
         for (int i = 0; i < rotors.Count; i++)
         {
-            rotors[i].As<Node3D>().RotateZ((float)(dt * (.62 + .065 * i)));
+            rotors[i].RotateZ((float)(dt * (.62 + .065 * i)));
         }
     }
 
@@ -179,10 +233,12 @@ public partial class Outposts : DesertCamp
 
     public void district()
     {
+        ReadOnlySpan<Color> colors = [RUST, OCEAN, DUCK, ZINC, RUST];
+        string[] names = ["PARTS", "SERVICE", "FUEL", "CAFE", "POST"];
         for (int i = 0; i < District.SHOPS.Count; i++)
         {
             Vector2 lot = District.SHOPS[i].AsVector2();
-            Color color = new GArray { RUST, DesertCamp.OCEAN, DesertCamp.DUCK, ZINC, RUST }[i].AsColor();
+            Color color = colors[i];
             batch.Begin(Mesh.PrimitiveType.Triangles);
             block(new Vector3(0, 1.64f, 0), new Vector3(11.6f, 4.5f, 9.6f), color);
             foreach (double face in new double[] { -1.0, 1.0 })
@@ -239,9 +295,9 @@ public partial class Outposts : DesertCamp
             MeshInstance3D b = _place(District.GARAGE + lot);
             b.MaterialOverride = siding;
             b.Rotation = b.Rotation with { Y = (float)(lot.X > 0.0 ? Math.PI : 0.0) };
-            signs(b, new GArray { "PARTS", "SERVICE", "FUEL", "CAFE", "POST" }[i].AsString(), 4.4, .012, Math.PI * .5);
-            var anchor13034 = b.GetChild<Node3D>(-1);
-            anchor13034.Position = anchor13034.Position with { X = (float)6.048 };
+            signs(b, names[i], 4.4, .012, Math.PI * .5);
+            var shopSign = b.GetChild<Node3D>(-1);
+            shopSign.Position = shopSign.Position with { X = (float)6.048 };
         }
         batch.Begin(Mesh.PrimitiveType.Triangles);
         foreach (double side in new double[] { -1.0, 1.0 })
@@ -277,8 +333,8 @@ public partial class Outposts : DesertCamp
             awning.AddChild(lamp);
         }
         signs(awning, "COPPER  WELLS    /    SERVICE", 6.42, .009, Math.PI);
-        var anchor14905 = awning.GetChild<Node3D>(-1);
-        anchor14905.Position = anchor14905.Position with { Z = (float)(-5.9) };
+        var serviceSign = awning.GetChild<Node3D>(-1);
+        serviceSign.Position = serviceSign.Position with { Z = (float)(-5.9) };
         for (int j = 0; j < District.CRUSHERS.Count; j++)
         {
             batch.Begin(Mesh.PrimitiveType.Triangles);
@@ -313,17 +369,14 @@ public partial class Outposts : DesertCamp
             _place(District.MINE + District.CRUSHERS[j].AsVector2()).MaterialOverride = siding;
         }
         batch.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (GArray line in new GArray[]
+        Vector3 corner = new(-17, 13, 11);
+        foreach (var (from, to) in new[] { (new Vector3(-17, 20, -11), corner), (corner, new Vector3(17, 13, 11)) })
         {
-            new GArray { new Vector3(-17, 20, -11), new Vector3(-17, 13, 11) },
-            new GArray { new Vector3(-17, 13, 11), new Vector3(17, 13, 11) }
-        })
-        {
-            Vector3 normal = (line[1].AsVector3() - line[0].AsVector3()).Cross(Vector3.Up).Normalized();
+            Vector3 normal = (to - from).Cross(Vector3.Up).Normalized();
             foreach (double side in new double[] { -1.0, 1.0 })
             {
-                Vector3 a = line[0].AsVector3() + (float)side * normal;
-                Vector3 b = line[1].AsVector3() + (float)side * normal;
+                Vector3 a = from + (float)side * normal;
+                Vector3 b = to + (float)side * normal;
                 _pole(a, b, .18, RUST);
                 _pole(a + Vector3.Up, b + Vector3.Up, .09, SUN);
                 for (int i = 0; i < 20; i++)
@@ -362,7 +415,7 @@ public partial class Outposts : DesertCamp
         for (int i = 0; i < crates.Count; i++)
         {
             Vector2 at = g.atlas.caches[i];
-            Node3D item = crates[i].As<Node3D>();
+            Node3D item = crates[i];
             item.Visible = g.atlas.local(g) && (g.atlas.parts & (1 << i)) == 0;
             if (item.Visible && (item.Position.X != at.X || item.Position.Z != at.Y))
             {

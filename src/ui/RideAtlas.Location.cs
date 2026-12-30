@@ -10,7 +10,7 @@ public partial class RideAtlas
     private static readonly (string Name, Vector2 Center, float Radius)[] Plateaus =
     [
         ("Sunset Mesa", new(-1530, -546), 407),
-        ("West Rim", new(-1580, 856), 418),
+        ("West Rim", new(-1580, 683), 418),
         ("South Table", new(-324, 1750), 405),
         ("Star Mesa", new(865, 1550), 320),
         ("Gate West", new(-190, 650), 135),

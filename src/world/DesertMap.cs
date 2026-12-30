@@ -40,6 +40,7 @@ public partial class DesertMap : RefCounted
     public int revision = 0;
     public WorldContacts obstacles = new WorldContacts();
     internal readonly Trailside Trails = new();
+    private readonly Vector4[][] _contacts = new Vector4[Outposts.Stops.Length][];
     public FastNoiseLite regional = new FastNoiseLite();
 
     public DesertMap()
@@ -53,6 +54,7 @@ public partial class DesertMap : RefCounted
         obstacles.Clear();
         _centers.Clear();
         Trails.Reset();
+        Array.Clear(_contacts);
         world_seed = terrain.world_seed;
         regional.Seed = world_seed ^ SALT;
         regional.NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
@@ -109,10 +111,26 @@ public partial class DesertMap : RefCounted
         return OnCourse(p);
     }
 
+    // Keep a continuous riding corridor along the river in tools/layout.py.
+    private static readonly Vector2[] River =
+    [
+        new(655, 520), new(590, 380), new(548, 190), new(600, -20), new(585, -250),
+        new(505, -450), new(455, -660), new(505, -880), new(470, -1090), new(430, -1230),
+        new(Wash.X, Wash.Z), new(372, -1465), new(270, -1600), new(215, -1760),
+        new(150, -1920), new(95, -2080), new(40, -2220), new(5, -2350), new(-14, -2425)
+    ];
+
     private static bool OnCourse(Vector2 p)
     {
-        Vector2 strip = p - Places.Get(Places.Mirage).At;
-        return Math.Abs(strip.X) < 64 && strip.Y is > -80 and < 1190 || Wash.Contains(p.X, p.Y);
+        if (Wash.Contains(p.X, p.Y) || TerrainField.Playa(p.X, p.Y) > .12) return true;
+        if (p.X is < -60 or > 710 || p.Y > River[0].Y || p.Y < River[^1].Y) return false;
+        for (int i = 1; i < River.Length; i++)
+        {
+            var a = River[i - 1];
+            var b = River[i];
+            if (p.Y >= b.Y) return Math.Abs(p.X - Mathf.Lerp(a.X, b.X, (p.Y - a.Y) / (b.Y - a.Y))) < 42;
+        }
+        return false;
     }
 
     // An arch or a spire stands on several metres of rock. Measure the ground
@@ -171,7 +189,6 @@ public partial class DesertMap : RefCounted
             if (place.Id == Places.Launch)
             {
                 var gate = SundialTrail.All[0];
-                site.center = gate.At(53);
                 var forward = gate.Forward(53);
                 site.yaw = Mathf.Atan2(forward.X, forward.Y);
             }
@@ -298,7 +315,7 @@ public partial class DesertMap : RefCounted
             for (int j = 0; j < 5; j++)
             {
                 Vector2 q = p + Vector2.FromAngle((float)(yaw + 2.4 * j)) * (float)Math.Sqrt(j) * 3.4f;
-                if (TerrainField.Trail(q.X, q.Y) < 7 || terrain.haul != null && terrain.haul.track(q.X, q.Y) > .16)
+                if (OnCourse(q) || TerrainField.Trail(q.X, q.Y) < 7 || terrain.haul != null && terrain.haul.track(q.X, q.Y) > .16)
                 {
                     continue;
                 }
@@ -350,6 +367,14 @@ public partial class DesertMap : RefCounted
                 double a = Math.PI * (i + 1) / 10.0;
                 sphere(site, pose, new Vector3((float)(Math.Cos(a) * 12.0), (float)(Math.Sin(a) * 12.0 + 5.0), (float)(Math.Sin(a * 4.0) * .6)), 3.4, size);
             }
+        }
+        else if (kind == "mast")
+        {
+            for (int i = 0; i < 9; i++) sphere(site, pose, new(0, i + .5f, 0), 1.1 - .07 * i, size);
+        }
+        else if (kind is "tent" or "shelter")
+        {
+            for (int i = -1; i <= 1; i++) sphere(site, pose, new(0, 1, 1.5f * i), 1.55, size);
         }
         else if (kind == "spire")
         {
@@ -419,6 +444,12 @@ public partial class DesertMap : RefCounted
             {
                 obstacles.Add(site.center, site.rocks);
             }
+        }
+        for (int i = 0; i < Outposts.Stops.Length; i++)
+        {
+            ref readonly var stop = ref Outposts.Stops[i];
+            if (distance_sq(stop.At, eyes) < 150 * 150)
+                obstacles.Add(stop.At, _contacts[i] ??= stop.Contacts(terrain));
         }
         if (eyes.Count > 0) Trails.Refresh(terrain, eyes, obstacles);
         revision += 1;

@@ -15,9 +15,9 @@ internal static class Places
     private static readonly Place[] Table =
     [
         new(Launch, "Launch Valley", Vector2.Zero, 0, "Follow the orange posts through the arch or ride straight over the jumps.",
-            300, DesertMap.ARCH, new(-43, 95), true, true, true),
+            300, DesertMap.ARCH, Slipcrest.Gameplay.SundialTrail.All[0].At(53), true, true, true),
         new(Beach, "Kestrel Beach", new(0, -2563), -1.786f, "Follow the surf to the inlet, or cross the first dune for Alder Flats.",
-            160, DesertMap.CAMP, new(-95, 76)),
+            160, DesertMap.CAMP, new(-96, 74)),
         new(Alder, "Alder Flats", new(216, -2350), 0, "Find the creek in the woods. Low ground holds water and deep mud.",
             220, DesertMap.STEPPE, new(58, 92), true),
         new(Whale, "Whaleback Dunes", new(-828, -1950), Mathf.Pi, "Descend the open sand toward the coast.",
@@ -27,19 +27,19 @@ internal static class Places
         new(Iron, "Iron Cut", District.MINE - new Vector2(0, 42), 0, "Pass through the ore yard to reach Iron Gulch.",
             107, DesertMap.SCREE, new(94, 91), Dust: true),
         new(Six, "Six Pack", District.PARK + Vector2.Down, 0, "Line up with the flags and link six jumps.",
-            107, DesertMap.CAMP, new(65, 65), Balloon: true),
+            107, DesertMap.CAMP, new(66, 74), Balloon: true),
         new(Pass, "Star Pass", new(44, 1148), 0, "Choose a trail between the mesas or head south to the tablelands.",
-            310, DesertMap.CAMP, new(69, 6), true, true),
+            310, DesertMap.CAMP, new(71, 10), true, true),
         new(Sea, "The Great Sea", new(1130, 928), 0, "Head east for long lines through open dunes.",
             380, DesertMap.STEPPE, new(103, 55), true, Dust: true),
         new(Razor, "Razorback", new(-828, -1105), 0, "Follow the ridge trail around the old lake.",
             360, DesertMap.NEEDLES, new(60, 87), Dust: true),
         new(Divide, "High Divide", new(-955, 1018), 0, "Take Sunset Rim along the western plateau.",
-            390, DesertMap.CAMP, new(-57, 85), Balloon: true),
+            390, DesertMap.CAMP, new(-70, 84), Balloon: true),
         new(Mirage, "Mirage Flats", new(1330, -1180), 0, "Run the standing half mile south across the salt pan.",
-            200, DesertMap.SCREE, new(-104, 86), Dust: true),
+            200, DesertMap.SCREE, new(-191, -47), Dust: true),
         new(Heron, "Heron Wash", new(Wash.X, Wash.Z - 78), 0, "Cross both channels or follow the dry bank around the wash.",
-            225, DesertMap.GROVE, new(-171, 66), true)
+            225, DesertMap.GROVE, new(-161, 40), true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;

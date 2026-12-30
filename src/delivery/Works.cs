@@ -25,7 +25,7 @@ public partial class Works : Outposts
     public Node3D servo;
     public MeshInstance3D counter;
     public Node3D pump;
-    public GArray buckets = new GArray();
+    private readonly List<MeshInstance3D> buckets = [];
     public StandardMaterial3D water_lamp;
     public Node3D mine_parts;
     public VehicleRig support;
@@ -55,7 +55,7 @@ public partial class Works : Outposts
         textile.Shader = GD.Load<Shader>("res://shaders/sock.gdshader");
         liquid.Shader = GD.Load<Shader>("res://shaders/trough.gdshader");
         liquid.SetShaderParameter("surface_pattern", GD.Load<Texture2D>("res://assets/sand/minerals.png"));
-        servo = g.outposts.rotors[0].As<Node3D>();
+        servo = g.outposts.rotors[0];
         g.outposts.SetProcess(false);
         obstacles.Clear();
         obstacles.Add(new Vector3(23.0f, 47.0f, 2.05f));
@@ -779,7 +779,7 @@ public partial class Works : Outposts
         Vector3 b = c + new Vector3(-6.5f, 6.34f, 0.0f);
         for (int i = 0; i < buckets.Count; i++)
         {
-            MeshInstance3D bin = buckets[i].As<MeshInstance3D>();
+            MeshInstance3D bin = buckets[i];
             double u = Mathf.PosMod(i / 12.0 + t * .152, 1.0);
             bin.Position = a.Lerp(b, (float)u);
             bin.Rotation = new Vector3((float)(-.162 + Mathf.SmoothStep(.93, 1.0, u) * 1.47), .762f, 0.0f);
@@ -855,7 +855,7 @@ public partial class Works : Outposts
         {
             Vector3 a = new Vector3((float)(-.823 + i * .33), 2.31f, .588f);
             _pole(a - Vector3.Back * .116f, a + Vector3.Back * .077f, .124, OIL);
-            _pole(a + Vector3.Back * .073f, a + Vector3.Back * .118f, .094, new GArray { 1, 2, 3, 4 }.Contains(i) ? CLOTH : Brass);
+            _pole(a + Vector3.Back * .073f, a + Vector3.Back * .118f, .094, i is >= 1 and <= 4 ? CLOTH : Brass);
         }
         Vector3 whip = new Vector3(-1.0f, 2.13f, -.92f);
         _pole(whip, whip + Vector3.Up * 1.45f, .013, OIL);
@@ -962,7 +962,7 @@ public partial class Works : Outposts
         begin();
         for (int j = 0; j < 3; j++)
         {
-            Vector3 pit = at(point + new Vector2(-2.0f, (float)new GArray { -18.0, 14.0, 27.0 }[j].AsDouble())) - @base;
+            Vector3 pit = at(point + new Vector2(-2.0f, (float)(j == 0 ? -18 : j == 1 ? 14 : 27))) - @base;
             Stand("tent", @base + pit, Math.PI, j == 1 ? JADE : PAINT);
             for (int i = 0; i < 3; i++)
             {

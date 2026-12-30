@@ -98,6 +98,21 @@ func rocks(sand):
 		expect(m.p==above,"air above pillars clear")
 
 
+func fixtures(sand):
+	var atlas := Atlas.new()
+	atlas.reset(sand)
+	var m = MachineApi.Create(sand,0)
+	for at:Vector2 in [Vector2(23,47),Vector2(1295,-1161),Vector2(380,402),Vector2(-988,1002)]:
+		atlas.refresh(sand,[at])
+		var point:=Vector3(at.x,sand.base(at.x,at.y)+.8,at.y)
+		m.p=point
+		atlas.contact(m)
+		expect(m.p!=point,"solid landmark at "+str(at))
+		m.p=point+Vector3.UP*20.
+		atlas.contact(m)
+		expect(m.p==point+Vector3.UP*20.,"air above landmark clear")
+
+
 func animation(sand):
 	var view := Life.new()
 	root.add_child(view)
@@ -156,6 +171,7 @@ func run():
 	var sand = SandApi.Create(0)
 	streaming(sand)
 	rocks(sand)
+	fixtures(sand)
 	animation(sand)
 	print("Living desert: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
