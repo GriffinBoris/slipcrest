@@ -4,6 +4,14 @@ extends SceneTree
 # including input, the scene tree, rendering and the next physics ticks.
 class EndProcess extends Node:
 	var usec: int
+	var begin: int
+	var draw: int
+
+	func _ready():
+		RenderingServer.frame_pre_draw.connect(func(): begin = Time.get_ticks_usec())
+		RenderingServer.frame_post_draw.connect(func(): draw = Time.get_ticks_usec() - begin)
+
+
 	func _process(_dt):
 		usec = Time.get_ticks_usec()
 
@@ -45,6 +53,7 @@ func memory(label: String):
 
 var physics_us := 0
 var ticks := 0
+var physics_bytes := 0
 
 
 func step(label: String, cmd := "", row := "", frames := 10, action := Callable(), seconds := 0.):
@@ -52,12 +61,22 @@ func step(label: String, cmd := "", row := "", frames := 10, action := Callable(
 	var worst := 0
 	var detail := ""
 	var counts := counters()
+	var tick_count := 0
+	var samples := 0
+	var soil = game.sand.soil
+	var tracks = game.fields[0].tracks
+	var view: RID = game.views[0].get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	physics_bytes = 0
 	print("BEGIN ", label)
+	managed.StartStep()
 	for i in frames:
 		physics_us = 0
 		ticks = 0
 		var before := counters()
-		var collections: int = managed.FullCollections
+		var uploads: int = tracks.Uploads
+		var pages: int = soil.PageLoads
+		managed.StartFrame()
 		var start := Time.get_ticks_usec()
 		if i == 0:
 			if action.is_valid():
@@ -70,20 +89,31 @@ func step(label: String, cmd := "", row := "", frames := 10, action := Callable(
 		var input := Time.get_ticks_usec() - start
 		await process_frame
 		var elapsed := Time.get_ticks_usec() - start
+		managed.EndFrame()
+		tick_count += ticks
+		samples += 1
 		var after := counters()
 		for j in Sources.size():
 			after[j] -= before[j]
-		if elapsed > 50000 or after[3] > 0 or after[4] > 0:
-			print("TRACE ", label, " ", i, " ", elapsed, " ", game.sand.clock, " ", after)
-		if elapsed > worst:
-			worst = elapsed
-			detail = "frame %d input %.2f process %.2f physics %.2f/%d collections %d pipelines %s" % [
-				i, input / 1000., (last.usec - start - input) / 1000., physics_us / 1000., ticks, managed.FullCollections - collections, str(after)]
+		var trace := elapsed > 50000 or after[3] > 0 or after[4] > 0
+		if trace or elapsed > worst:
+			var stats := "frame %d input %.2f process %.2f physics %.2f/%d %s draw %.2f setup %.2f view CPU/GPU %.2f/%.2f pages %d uploads %d pipelines %s" % [
+				i, input / 1000., (last.usec - start - input) / 1000., physics_us / 1000., ticks,
+				managed.FrameStats(), last.draw / 1000., RenderingServer.get_frame_setup_time_cpu(),
+				RenderingServer.viewport_get_measured_render_time_cpu(view),
+				RenderingServer.viewport_get_measured_render_time_gpu(view),
+				soil.PageLoads - pages, tracks.Uploads - uploads, str(after)]
+			if trace:
+				print("TRACE ", label, " ", elapsed, " ", game.sand.clock, " ", stats)
+			if elapsed > worst:
+				worst = elapsed
+				detail = stats
 		if seconds > 0 and game.sand.clock >= until:
 			break
 	var total := counters()
 	for j in Sources.size():
 		total[j] -= counts[j]
+	print("ALLOC ", label, " ", managed.StepStats(samples, tick_count, physics_bytes))
 	print("FRAME %s %.2f ms %s total %s" % [label, worst / 1000., detail, str(total)])
 	if worst > 50000:
 		failures += 1

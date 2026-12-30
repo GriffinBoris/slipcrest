@@ -13,7 +13,9 @@ func advance():
 	if not driving or game.loading or game.mode != spec.RideGameModeRide:
 		return
 	var start := Time.get_ticks_usec()
+	var before: int = managed.ThreadBytes
 	game.advance(1./120., [[throttle, 0., 0., 0., 0., false, Vector2.ZERO, rear]])
+	physics_bytes += managed.ThreadBytes - before
 	ticks += 1
 	physics_us += Time.get_ticks_usec() - start
 	if water:
@@ -85,7 +87,9 @@ func run():
 			rear = true
 			await step("Look back")
 			rear = false
-	await step("Storm front", "", "", 60, func(): game.sand.sky_offset = 4. - game.sand.front_age(game.sand.clock))
+	# Bring the first front to the middle of its path (see living_sands.gd).
+	var storm: Vector2 = game.sand.storm_progress(game.sand.clock)
+	await step("Storm front", "", "", 60, func(): game.sand.sky_offset += (1. - storm.x)*480. - storm.y/23. + 65.)
 	check(game.desert.get_node("DustStorm").visible, "dust front shown")
 	game.sand.sky_offset = 0.
 	for index in [2,3,0]:
