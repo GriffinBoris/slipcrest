@@ -35,7 +35,7 @@ func streaming(sand):
 	var offshore := Vector2(-3600.,-3600.)
 	a.refresh(sand,[offshore])
 	expect(a.active.is_empty(),"open water contains no fauna or rocks")
-	var negative := Vector2(-1300.,1204.)
+	var negative := Vector2(-1324.,1264.)
 	a.refresh(sand,[field,negative])
 	b.refresh(sand,[negative,field])
 	var equal = a.active.size() == b.active.size()

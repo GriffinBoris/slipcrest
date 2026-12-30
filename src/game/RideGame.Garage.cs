@@ -37,7 +37,7 @@ public partial class RideGame
     }
 
     // A level shoulder in the dunes with the mountains behind it.
-    private static readonly Vector2 Overlook = new(1226, 1016);
+    private static readonly Vector2 Overlook = new(1263, 973);
     private Tween _previewFade;
 
     private PlantPreview Neighbours(int zone)

@@ -42,7 +42,7 @@ public partial class RideAtlas : RefCounted
     public readonly Vector2[] caches =
     [
         new(2232, 590), new(1284, 980), new(1400, -700),
-        new(-2106, -824), new(-1406, 2152), new(288, 488)
+        new(-2088, -862), new(-1406, 2152), new(288, 488)
     ];
 
     public void load_data(ConfigFile cfg)

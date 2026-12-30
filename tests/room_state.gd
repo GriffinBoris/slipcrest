@@ -203,7 +203,7 @@ func run():
 	room.room._notice('{"roster":[[1,0]]}')
 	room.tick(g, 1.0 / 60.0)
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
-	expect(g.inside_area(Vector2(3000.,0.)) and g.inside_area(Vector2(-2165.,1514.)) and g.inside_area(Vector2(1974.,-2170.)), "the whole island shares a room")
+	expect(g.inside_area(Vector2(3000.,0.)) and g.inside_area(Vector2(-2165.,1514.)) and g.inside_area(Vector2(1999.,-2202.)), "the whole island shares a room")
 	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
 	var local: Machine = g.riders[0]
 	local.p.x = 4100.

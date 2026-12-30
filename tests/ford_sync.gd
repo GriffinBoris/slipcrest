@@ -6,11 +6,11 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Soil = preload("res://src/simulation/multiplayer/RoomSand.cs")
 const DT := 1./120.
 const DIG := 220
-# Fern River, a dune at The Blow, the mud of Heron Flats, the wet sand of Long
+# A level pool of Fern River, a dune at The Blow, the mud of Heron Flats, the wet sand of Long
 # Beach and the bed of Glass Lake.
-const WET := Vector2(-494.,-574.)
+const WET := Vector2(-528.,-532.)
 const DRY := Vector2(1689.,288.)
-const MUD := Vector2(-60.,-1100.)
+const MUD := Vector2(-75.,-1110.)
 const STRAND := Vector2(2404.,102.5)
 const LAKE := Vector2(1272.,-548.)
 var checks := 0

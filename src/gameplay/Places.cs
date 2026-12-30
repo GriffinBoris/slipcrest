@@ -17,19 +17,19 @@ internal static class Places
 
     private static readonly Place[] Table =
     [
-        new(Beach, "Long Beach", new(2341, 130), 0, "Run the wet sand to the wreck, then climb into the dunes.", 260, true),
-        new(Blow, "The Blow", new(1687, 290), -.52f, "Climb the high dunes. The land drops away behind every crest.", 520, Dust: true),
+        new(Beach, "Long Beach", new(2329, 134), 0, "Run the wet sand to the wreck, then climb into the dunes.", 260, true),
+        new(Blow, "The Blow", new(1492, -412), -1.31f, "Climb the high dunes. The land drops away behind every crest.", 520, Dust: true),
         new(Lake, "Glass Lake", new(1128, -420), Mathf.Pi, "Follow the white shore under the trees.", 270, true, true),
-        new(Key, "Lantern Key", new(1974, -2170), 2.25f, "Cross the sandbar to the lighthouse while the tide is low.", 380),
+        new(Key, "Lantern Key", new(1999, -2202), 2.25f, "Cross the sandbar to the lighthouse while the tide is low.", 380),
         new(Flats, "Heron Flats", new(-60, -1038), Mathf.Pi, "Soft mud beside a still bay. Keep rolling or sink to the axles.", 330, true, true),
-        new(River, "Fern River", new(-342, -762), -.37f, "Ride up the stream through the wet woods.", 260, Herd: true),
+        new(River, "Fern River", new(-357, -717), -.37f, "Ride up the stream through the wet woods.", 260, Herd: true),
         new(Cauldron, "The Cauldron", new(-1339, 317), 2.62f, "A black beach inside a volcano. The sea comes in from the west.", 420),
-        new(Battery, "Battery Point", new(-2204, -874), Mathf.Pi, "Look for the old guns along the cliffs.", 330, true),
+        new(Battery, "Battery Point", new(-2161, -879), Mathf.Pi, "Look for the old guns along the cliffs.", 330, true),
         new(Reach, "Blackreach", new(-2165, 1514), -1.57f, "Pick a way down the broken lava to the surf.", 380),
         new(Salt, "Old Saltworks", new(-1241, 1840), -.5f, "Flat out between the pans. Salt grips until it gets wet.", 330, true, Dust: true),
-        new(Slots, "Painted Slots", new(424, 1196), 0, "Find a canyon through the mesas to the south coast.", 420, Balloon: true),
+        new(Slots, "Painted Slots", new(433, 1136), 0, "Find a canyon through the mesas to the south coast.", 420, Balloon: true),
         new(Field, "Kite Field", new(57, 675), 0, "Use the old airstrip, or take a track in any direction.", 330, true, true, true),
-        new(Ash, "Ash Dunes", new(-1300, 1204), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true)
+        new(Ash, "Ash Dunes", new(-1324, 1264), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;

@@ -25,8 +25,12 @@ public partial class RideAtlas
         if (g.@event.kind != RideEvents.FREE) return RideEvents.NAMES[g.@event.kind].AsString();
         if (_runs[rider].Id >= 0) return Trail.All[_runs[rider].Id].Name;
         var at = flat(g.riders[rider].As<Machine>());
+        // The Blow and Glass Lake overlap. The nearer one names the ground.
+        float near = 1;
+        string here = "";
         foreach (ref readonly var place in Places.All)
-            if (at.DistanceSquaredTo(place.At) < place.Radius * place.Radius) return place.Name;
+            if (at.DistanceTo(place.At) / place.Radius is var share && share < near) (near, here) = (share, place.Name);
+        if (here != "") return here;
         var shore = Island.Shore(at.X, at.Y);
         if (shore.X < 0) return shore.X < -260 ? "Open sea" : "Off the shore";
         foreach (var (name, center, radius) in Regions)

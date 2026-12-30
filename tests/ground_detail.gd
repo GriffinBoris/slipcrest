@@ -11,8 +11,8 @@ const SPOTS := [
 	["03_dune_wide",Vector2(1430,-611),0.,0],
 	["04_beach_wet",Vector2(2410,102.5),0.,0],
 	["05_beach_rut",Vector2(2410,102.5),0.,128],
-	["06_black_ash",Vector2(-1300,1204),-1.57,0],
-	["07_black_ash_rut",Vector2(-1300,1204),-1.57,128],
+	["06_black_ash",Vector2(-1324,1264),-1.57,0],
+	["07_black_ash_rut",Vector2(-1324,1264),-1.57,128],
 	["08_turf",Vector2(57,675),0.,0],
 	["09_turf_rut",Vector2(57,675),0.,146],
 	["10_litter",Vector2(-400,-700),0.,0],
@@ -21,8 +21,8 @@ const SPOTS := [
 	["13_lava",Vector2(-2120,1500),-1.57,0],
 	["14_lava_wide",Vector2(-2120,1500),-1.57,0],
 	["15_salt",Vector2(-1241,1840),-.5,0],
-	["16_sandstone",Vector2(424,1196),0.,0],
-	["17_sandstone_wide",Vector2(424,1196),0.,0],
+	["16_sandstone",Vector2(433,1136),0.,0],
+	["17_sandstone_wide",Vector2(433,1136),0.,0],
 	["18_track",Vector2(-820,1050),2.3,0],
 	["19_river_wide",Vector2(-342,-762),-.37,0]
 ]

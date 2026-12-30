@@ -74,14 +74,17 @@ public partial class VehicleDynamics : RefCounted
         double axleRpm = Abs(axle * ratio) * RpmPerRad;
         if (!manual && !disengaged && ShiftDelay <= 0 && grounded)
         {
-            if (axleRpm > 8750 && Gear < 6 && (Gear < 3 || slip < 13))
+            // Three long pulls instead of six short ones. The engine is strong enough to start in second.
+            Gear += Gear & 1;
+            // Spinning wheels alone do not ask for the next one.
+            if (axleRpm > 9050 && Gear < 6 && _speed / radius * _ratios[Gear + 2] * gearing * RpmPerRad > 2100)
             {
-                Gear++;
+                Gear += 2;
                 ShiftDelay = .155;
             }
-            else if (axleRpm < 4620 && Gear > 1)
+            else if (axleRpm < 3900 && Gear > 2)
             {
-                Gear--;
+                Gear -= 2;
                 ShiftDelay = .145;
             }
             ratio = _ratios[Gear] * gearing;
@@ -94,7 +97,10 @@ public partial class VehicleDynamics : RefCounted
         double reverseLimit = reverse ? Clamp(.76 + _speed * .105, 0, .72) : 1;
         double direction = overrun ? 1 : Sign(_throttle);
         double coupled = axle * direction * ratio;
-        double capacity = Crank(Omega, watts);
+        // The converter of the automatic slips at low revs and locks up as they rise.
+        // It works like a shorter gear for torque and drag, without a shift to hear.
+        double converter = manual ? 1 : 1.45 - .45 * Smooth(5200, 7200, Rpm);
+        double capacity = Crank(Omega * converter, watts) * converter;
         double limit = _mass * pull * radius / ratio;
 
         if (grounded && _drift < .05 && brake < .1 && !disengaged)
@@ -147,7 +153,7 @@ public partial class VehicleDynamics : RefCounted
         // Resolve the clutch as a bounded impulse between crank and axle.
         double trim = (rpmTarget - Omega) * EngineInertia * 14;
         double burn = Clamp(requested + trim, 0, capacity * demand) * (1 - Smooth(9330, 10250, Rpm));
-        double friction = (Omega - Idle) * EngineInertia * (.35 + 3.85 * (1 - demand));
+        double friction = (Omega - Idle) * EngineInertia * (.35 + 3.85 * (1 - demand)) * converter * converter;
         Omega += (burn - friction) * _dt / EngineInertia;
         double axleInertia = WheelInertia * (_quad ? 2 : 1);
         double inverse = 1 / EngineInertia + ratio * ratio / axleInertia;

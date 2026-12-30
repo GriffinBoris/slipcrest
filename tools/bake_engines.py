@@ -3,8 +3,9 @@
 Run from the project root with numpy, scipy, soundfile and ffmpeg. Each bank in
 assets/audio/<machine>_pull.wav holds a few pulls through the rev range. The two
 low bits of a sample mark the cycles: 1 starts one that repeats the last one
-cleanly, 2 starts one to leave out. The game plays whichever cycles match the
-revs, so pitch, texture and beat always belong together.
+cleanly, 2 starts one to leave out, 3 starts a take. The game plays whichever cycles
+match the revs, so pitch, texture and beat always belong together. Each part of the
+range has one take and its colour is evened out, so the sound climbs without a leap.
 """
 import subprocess
 from pathlib import Path
@@ -23,18 +24,14 @@ RATE, SLOW, HOP = 44100, 8000, 160
 # decibels below 120 Hz and above 3 kHz. Idle adds its take and where it is steady.
 MACHINES = dict(
     mx=dict(beats=1, shelf=(2, -1), idle=('671044', 10, 21), pulls=[
-        ('mxlowb-0', 2.3, 5, 34, 80), ('mx_pull-0', .05, 6.2, 60, 190), ('mxb-0', 3.6, 8.9, 85, 200)]),
+        ('mxlowb-0', 2.3, 5, 34, 80), ('mx_pull-0', .05, 6.2, 60, 190)]),
     atv=dict(beats=1, shelf=(3, -2), idle=('379915', 2.2, 11.5), pulls=[
-        ('atvb-1', 0, 4.6, 34, 64), ('mxlowb-0', 2.3, 5, 34, 80), ('atv_pull-1', 1.3, 4, 45, 100)]),
-    rail=dict(beats=4, shelf=(4, -3), idle=('675200', 1.5, 9), pulls=[
-        ('675200', 10, 17, 60, 170), ('675200', 17.6, 31, 56, 170), ('railc-0', 2.4, 9.8, 55, 190), ('railc-1', 3.5, 7.2, 110, 260)]),
+        ('atvb-1', 0, 4.6, 34, 64), ('atv_pull-1', 1.3, 4, 45, 100)]),
+    rail=dict(beats=4, shelf=(4, -3), idle=('675200', 1.5, 9), pulls=[('railc-0', 2.4, 9.8, 55, 190)]),
     twin=dict(beats=2, shelf=(-3, 0), idle=('twinidle-1', .5, 7.5), pulls=[
-        ('724077', 1, 3.7, 30, 68), ('724077', 4, 8.4, 30, 75), ('724078', .9, 4.2, 30, 62),
-        ('twin_pull-0', 1.8, 7, 60, 130), ('twin_pull-1', 2.2, 6.8, 110, 260)]),
-    utv=dict(beats=2, shelf=(-2, 0), idle=('utvidle-1', .5, 7.5), pulls=[
-        ('utv_pull-0', 1.2, 6, 40, 210), ('utv_pull-1', .8, 5.2, 40, 215)]),
-    truck=dict(beats=4, shelf=(6, -2), idle=('truckidle-1', .5, 7.5), pulls=[
-        ('truckd-0', 3.5, 8.3, 60, 170), ('truckd-1', 1, 8, 60, 300), ('truckc-1', 1.5, 4.7, 45, 170), ('truckb-0', 2, 6.7, 45, 280)]))
+        ('724077', 1, 3.7, 30, 68), ('twin_pull-0', 1.8, 7, 60, 130)]),
+    utv=dict(beats=2, shelf=(-2, 0), idle=('utvidle-1', .5, 7.5), pulls=[('utv_pull-1', .8, 5.2, 40, 215)]),
+    truck=dict(beats=4, shelf=(6, -2), idle=('truckidle-1', .5, 7.5), pulls=[('truckb-0', 2, 6.7, 45, 280)]))
 
 
 def load(name, start, end, rate=RATE):
@@ -118,6 +115,31 @@ def tint(x, gain):
     return np.fft.irfft(np.fft.rfft(x) * 10 ** (gain / 20), len(x))
 
 
+def even(x, rate, wanted):
+    """Holds one colour from the bottom of a take to its top. Every band is at least as wide
+    as the beat, so it holds a harmonic at any revs and none swells as it passes through."""
+    n, hop = 4096, 1024
+    window = np.hanning(n + 1)[:n]
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(x, n), n)[::hop] * window
+    spectrum, freq = np.fft.rfft(frames), np.fft.rfftfreq(n, 1 / RATE)
+    speed = np.interp((np.arange(len(frames)) * hop - n / 2) / RATE, np.arange(len(rate)) * HOP / SLOW, rate)[:, None]
+    power = np.cumsum(np.pad(abs(spectrum) ** 2, ((0, 0), (1, 0))), 1)
+    middle = np.maximum(CENTRES[None], speed)
+    edges = [np.minimum(CENTRES / 1.3, middle - speed / 2), np.maximum(CENTRES * 1.3, middle + speed / 2)]
+    low, high = (np.array([np.interp(e / freq[1] + .5, np.arange(power.shape[1]), p) for e, p in zip(edge, power)]) for edge in edges)
+    tone = 10 * np.log10((high - low) / (edges[1] - edges[0]) + 1e-9)
+    tone = gaussian_filter1d(gaussian_filter1d(tone, .18 * RATE / hop, axis=0), 1, axis=1)
+    tone -= tone[:, (CENTRES > 80) & (CENTRES < 1500)].mean(1, keepdims=True)
+    gain = np.clip(wanted - tone, -14, 14)
+    bins = np.log(np.maximum(freq, 20))
+    spectrum *= 10 ** (np.array([np.interp(bins, np.log(CENTRES), g) for g in gain]) / 20)
+    out, total = np.zeros(len(frames) * hop + n), np.zeros(len(frames) * hop + n)
+    for i, frame in enumerate(np.fft.irfft(spectrum, n)):
+        out[i * hop:i * hop + n] += frame * window
+        total[i * hop:i * hop + n] += window ** 2
+    return (out / np.maximum(total, 1e-3))[n:n + len(x)]
+
+
 def average(x, marks, good):
     """One cycle of the take, whatever its revs."""
     y, phase = band(x, 30, 700), np.linspace(0, 1, 256, endpoint=False)
@@ -134,12 +156,13 @@ def bake(name, beats, shelf, idle, pulls):
     voicing = shelf[0] / (1 + (CENTRES / 120) ** 4) + shelf[1] / (1 + (3000 / CENTRES) ** 4)
     bank, first = [], None
     for x, tone, (take, start, end, low, high) in zip(takes, tones, pulls):
-        marks, fit = cut(x, beat(load(take, start, end, SLOW), low, high), beats)
+        rate = beat(load(take, start, end, SLOW), low, high)
+        marks, fit = cut(x, rate, beats)
         speed = 1 / np.diff(marks)
         good = (fit[1:] > .45) & (abs(speed / median_filter(speed, 9) - 1) < .1)
         # Takes differ in microphone and distance. Bring them to one colour and
         # start their cycles on the same pulse, so the voice can move between them.
-        x = steady(tint(x, np.clip(voice - tone, -15, 12) + voicing))
+        x = steady(even(tint(x, np.clip(voice - tone, -15, 12) + voicing), rate, voice + voicing))
         shape = average(x, marks, good)
         first = shape if first is None else first
         turn = np.fft.irfft(np.fft.rfft(first) * np.conj(np.fft.rfft(shape)), 256).argmax() / 256
@@ -148,6 +171,7 @@ def bake(name, beats, shelf, idle, pulls):
         x = np.round(5570 * np.clip(x, -5.8, 5.8)).astype(int) & ~3
         keep = starts > 0
         starts, good = starts[keep], good[keep]
+        x[0] |= 3
         x[starts] |= np.where(good, 1, 2)
         x[min(len(x) - 1, starts[-1] + marks[-1] - marks[-2])] |= 2
         bank.append(x)
@@ -156,6 +180,7 @@ def bake(name, beats, shelf, idle, pulls):
               f'{good.mean():4.0%} clean, repeat {np.median(fit):.2f}, turned {turn:+.2f}')
     sf.write(BANK / f'{name}_pull.wav', np.concatenate(bank).astype('<i2'), RATE, subtype='PCM_16')
     x = steady(band(load(*idle), 26, 9000)) if name not in ('mx', 'atv') else band(load(*idle), 26, 9000)
+    x = tint(x, np.clip(.7 * (voice - colour(x)), -10, 8) + voicing)
     sf.write(BANK / f'{name}_idle.wav', .91 * np.tanh(x / x.std() * .182), RATE, subtype='PCM_16')
 
 
