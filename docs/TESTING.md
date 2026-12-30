@@ -36,55 +36,35 @@ See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling met
 
 ## Ground and tracks
 
-Run `sand_lab`, `simulation`, `strata`, `relief`, `contact_depth`, `wash` and `sundial` after changing the bed. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
+Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamics` and `tracks` after changing the survey, a material or the bed. `island` checks the survey, the tide and the way back to shore. `tracks` rides a piece of every track. Suites about one behaviour use the small synthetic grounds in `tests/fixtures`. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
 
 Use a window with a real graphics driver for these comparisons. Run them sequentially.
 
 ```sh
-for suite in bed_match coast_match terrain_arrays terrain_visibility; do
+for suite in terrain_arrays shore_wake ground_detail; do
     tools/godot --audio-driver Dummy --windowed --resolution 1920x1080 \
         --disable-vsync --script "tests/$suite.gd" || exit 1
 done
 ```
 
-The first two compare shader samples to the CPU survey. Check region offsets, decoding scales, texel centers and the inland blend if they differ. The other two exercise the texture arrays and compare terrain with and without view clipping. Set `QA_SURFACE` to an existing directory to save failed visibility pairs. `ground_detail` renders the yards, trails, pan and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
+The first exercises the texture arrays. The second compares water around two riders far apart and in replay. `ground_detail` renders every ground material and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
 
-For longer drives, pass game arguments after the second `--`.
-
-```sh
-tools/godot --headless -s tests/sundial.gd -- --stress
-tools/godot --headless -s tests/sundial.gd -- --stress --reverse
-tools/godot --headless -s tests/coast.gd -- --stress
-tools/godot --headless -s tests/wash.gd -- --stress
-tools/godot --headless -s tests/strand.gd -- --stress
-tools/godot --headless -s tests/strand.gd -- --stress --west
-```
-
-## Headlands and beach clearance
-
-The checkout includes the fitted cliffs. To change the scan geometry, fetch the sources and simplify them with Blender 5. When only the coast changes, start at `coast.py`. Fitting reads the quantized bed and the foot mask reads the fitted geometry.
+`island_view` takes pictures of a place from the saddle, from low down and from the air. Name places after `--` or give a position and heading.
 
 ```sh
-python3 tools/ground-sources.py --bluffs
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/bluff_mesh.py
-python3 tools/coast.py
-python3 tools/fit_bluffs.py
-python3 tools/cliff_foot.py
-tools/godot --headless --import
+tools/godot -s tests/island_view.gd -- "The Blow" 1376,-740,0
 ```
-
-Run both strand drives and `coast_match`. Inspect the beach from below the ledges for floating rock and sand covering the overhangs. See [Engine](ENGINE.md#asset-pipeline) for the other bakes.
 
 ## Performance
 
 ```sh
 tools/benchmark --cpu-only --long-room
-tools/benchmark --preset balanced --coast --output build/baseline.json
+tools/benchmark --preset balanced --places --output build/baseline.json
 # After the change, on the same machine and driver
-tools/benchmark --preset balanced --coast --compare build/baseline.json
+tools/benchmark --preset balanced --places --compare build/baseline.json
 ```
 
-Use a quiet machine and keep the resolution, driver, preset and scenario flags identical. Compare tick and frame percentiles as well as average FPS. The CPU run includes full lock, a sand rail slide and a crowded room. The graphics run adds the garage, solo, split and drift scenes. `--coast` adds the beach, creek, both together and Whaleback Dunes. Use `--horizontal` for stacked views, `--present` to include display swaps or `--soak-seconds 36` for a longer drift.
+Use a quiet machine and keep the resolution, driver, preset and scenario flags identical. Compare tick and frame percentiles as well as average FPS. The CPU run includes full lock, a sand rail slide and a crowded room. The graphics run adds the garage, solo, split and drift scenes. `--places` adds the beach, river, dunes, mud and lava, and two places at once. Use `--horizontal` for stacked views, `--present` to include display swaps or `--soak-seconds 36` for a longer drift.
 
 Subtract each scene’s before counters from its after counters in the frame budget report. `main_allocated_bytes` counts managed allocations on the calling thread. `managed_allocated_mib` counts all managed threads in whole MiB. `managed_mib` estimates heap use at the sampling instant. A stable heap can still hide allocations and collections. These counters exclude Godot’s native allocations.
 
@@ -96,14 +76,14 @@ To exercise real sockets without contacting a public room, point the harness at 
 
 ```sh
 GAME_RELAY=/path/to/game_relay/server.py tools/check-rooms
-GAME_RELAY=/path/to/game_relay/server.py tools/check-rooms room_heron
+SLIPCREST_TEST_COAST=1 GAME_RELAY=/path/to/game_relay/server.py tools/check-rooms
 ```
 
-The harness starts a fresh loopback server per case. The separate Heron case enables `SLIPCREST_TEST_WASH=1` for a compatible Debug session.
+The harness starts a fresh loopback server per case. `SLIPCREST_TEST_COAST=1` starts from other places and fills the room.
 
 ## Before shipping
 
 - Start from a cold launch. Check the cover, first ride, split screen, distant travel and return to the garage. Try a real pad for steering, vibration and reconnect.
 - Mark a line, cut a rut, restart and reopen the game. Check the heading and track. Try rescue practice and verify that the original line still loads.
-- Cross Heron Wash in split screen. Take opposite branches of Heron Fork. Inspect wheel wakes and spray during replay, then resume.
+- Ford Fern River and ride into the surf in split screen. Inspect wheel wakes and spray during replay, then resume. Let a machine sink and check that it returns to dry ground.
 - Check the [package instructions](../README.md#build-and-release), bundled notices and the probe on each target. The Linux installer test in `tests/steam-install` uses an actual archive and temporary Steam data.

@@ -6,7 +6,7 @@ See [Architecture](ARCHITECTURE.md) for the source map and [Testing](TESTING.md)
 
 Physics runs at 120 Hz. Each step reads controls, applies the tow if attached, advances machines in slot order, resolves contacts and updates events. The simulation samples terrain directly. Tire loading, slip, drive torque and wheel speed determine the work done on the surface. A rolling wheel can harden the floor while a spinning wheel tears material loose. Keep contact order stable across live and replayed steps.
 
-The physical bed combines an immutable survey, a local sheet of loose material and signed edits. `GroundCache` caches clean samples. A 128 × 128 edit tile spans 5 m. Its channels store height change, compaction and the buried floor with its previous density. Compaction changes grip independently of displaced volume. Excavation can expose the packed layer again. The canyon survey limits digging at rock, road fill and salt.
+The physical bed combines an immutable survey, a local sheet of loose material and signed edits. `GroundCache` caches clean samples. A 128 × 128 edit tile spans 5 m. Its channels store height change, compaction and the buried floor with its previous density. Compaction changes grip independently of displaced volume. Excavation can expose the packed layer again. The survey stores how much loose material lies over rock, roots and salt, and no wheel digs deeper.
 
 `SoilGrid` works on the native channel bytes of up to 192 hot tiles. It publishes modified channels and marks seams for adjacent tiles. The solver keeps 1,024 resident tiles and compresses older edits. At 32,768 total tiles or 192 MiB of compressed data it drops the faintest of the 16 oldest archived patches, breaking ties by age. Peak absolute height change measures how much relief remains. A camera reading a cold patch leaves the solver’s eviction order and wind schedule alone.
 
@@ -14,53 +14,51 @@ Settlement advances the clock and wind, moves unstable banks, integrates airborn
 
 Wind visits one interleaved strip per tick, with extra visits near riders on long rides. The upwind rise and curvature of the survey shelter hollows and expose crests. Below 8 m/s grains creep slowly. Stronger gusts carry material downwind according to the excess shear. Cold patches sleep until a new edit brings them back.
 
-`StormFront` moves a dust storm down the wind at 23 m/s, once every 12 minutes, in every weather except the standing sandstorm. The first one passes the centre of the map two and a half to four minutes into a ride. Its gale, dust and travel at a point depend only on the clock, so replicas agree without extra messages. `Air` and `WindFrame` hold the steady wind. Use `AirAt`, `FlowAt` and `Veil` for anything with a position. A wind visit answers for all the gale since the last one, throws grains to both sides and leaves about a quarter of a rut near a rider.
+`StormFront` moves a dust storm down the wind at 23 m/s, once every 12 minutes, in every weather except the standing sandstorm. The first one passes the centre of the island two and a half to four minutes into a ride. Its gale, dust and travel at a point depend only on the clock, so replicas agree without extra messages. `Air` and `WindFrame` hold the steady wind. Use `AirAt`, `FlowAt` and `Veil` for anything with a position. A wind visit answers for all the gale since the last one, throws grains to both sides and leaves about a quarter of a rut near a rider.
 
-On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses the same wave phase as the water surface and samples intervening crests between visits. Water must cover both sides of a transfer. Short hops wear the edge of a rut and longer hops move sand across it. Wind and surf both debit the donor by the amount deposited. Standing water in Heron Wash has no wave transport.
+On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses the same wave phase as the water surface and samples intervening crests between visits. Water must cover both sides of a transfer. Short hops wear the edge of a rut and longer hops move sand across it. Wind and surf both debit the donor by the amount deposited. Lakes and streams have no wave transport.
 
 ## One survey
 
-`tools/layout.py` places river, plateaus, salt pans and trails. The three bakes use the same coordinates. North is negative Z. The addressable periodic dune field extends beyond the playable map. Use `Places.Contains` for map bounds and `Places.Get` for starts.
+`tools/island/shape.py` holds the landforms and `tools/island/bake.py` the materials, streams and tracks. Together they write `assets/island/` in under half a minute. [Slipcrest Island](ISLAND.md) describes the files. North is negative Z. Use `Places.Contains` for map bounds and `Places.Get` for starts.
 
-| Data in `assets/sand/` | What the readers do |
-|---|---|
-| `erg.bin` | Bilinearly sample the 4096 × 4096 base at 4 m intervals. Decode unsigned height as raw / 128 − 128 m. The bake preserves the prepared lanes in `tools/launch_valley.npy`. |
-| `horizon.bin`, `twilight.bin` | Supply distant shadows for the fixed sun directions. The sun and moon stand north-east, over the sea, so slip faces and canyon walls catch raking light. After changing `DesertSky.Ray`, bake `terrain.py`, `sundial.py` and `coast.py` again. |
-| `sundial.bin`, `sundial_light.bin` | Add the canyon height difference at 2 m spacing. The layer map holds two horizons, rock exposure and trail proximity. `subgrade.bin` constrains cuts into graded roads. |
-| `slickrock.bin` | Replace the bed over 512 × 512 m at 0.25 m spacing, where a wheel has to feel ledges and cracks. Each sample holds the height change in 1/512 m less 64, the share of bare rock, and the height of a boulder in 1/64 m. The ground mesh leaves boulders out, since they are models. |
-| `boulders.bin` | Place those models: shape, position, yaw and size. |
-| `trails.bin` | Supply the centerlines used by route timing, map profiles and roadside markers. Stations measure horizontal distance. |
-| `coast.bin`, `coast_light.bin` | Read absolute height as raw / 256 − 96 m. The layer map carries lighting, material and signed shoreline distance. Blend with the inland bed between Z = −1960 and −1536 m. |
-| `windfield.bin`, `relief.bin`, `loam.bin` | Vary the deposit, softness and woodland floor at smaller scales. `relief.bin` holds one height byte per cell. The shader moves the mesh with it and does not light it, because its lobes read as giant ripples from a distance. |
-| `contact.bin` | Hold tire-scale relief for gravel, crust and scree, three bytes per cell at 0.375 mm per unit. Match the wrapping and half-texel offset in `contact.gdshaderinc`. |
+`Island` maps those bytes once for every world. It reads heights through a quadratic spline over the 2 m grid and everything else in straight lines between the 4 m samples. `island.gdshaderinc` reads the same bytes from global textures with the same filters, so ground, water, plants, dust and models cannot disagree. Update both when a format changes.
 
-`TerrainField.RegionHeightImage` and `RegionLayersImage` append four coastal strips below the canyon rows. The GPU reads them as `region_height` and `region_layers`. Keep the region-specific decoding in `surface.gdshaderinc` consistent with `TerrainField.Sundial.cs` and `Coast.cs`. The two regions use different height scales.
+`Mixture` is the one table of materials. Each row holds the grip, looseness, loose depth, clay, relief and dust of a soil. The ground at a point is the mixture of the eight rows by the shares in `cover.bin`, so tires, the solver, dust and sound change together and gradually. Nothing else may ask where it is to decide how it behaves. The gold, white, rose and black sands differ only in `tint.bin`.
 
-Every ride uses this one survey. `TerrainField.District` grades the service yard, the ore yard and the Six Pack jumps into it, and `base` in `surface.gdshaderinc` repeats the same shapes.
+`TerrainField` adds what the survey is too coarse for: long swells and soft drifts in the dunes, hummocks in turf and woodland, and the stones, plates and blocks of `contact.bin`. Match its wrapping and half-texel offset in `contact.gdshaderinc`.
+
+`Island.Light` derives the lighting from the heights while the game loads: the normal of the bed, how far it stands out from its surroundings, the open sky above it and the horizon in eight directions. Any sun can use those horizons, so the day cycle needs no bake.
+
+A `Slab` replaces the bed over 512 × 512 m with four samples per metre, where a wheel has to feel ledges and cracks. Each sample holds the height change in 1/512 m less 64, the share of bare rock, and the height of a boulder in 1/64 m. Append it to `Slab.All` and add its corner to `slab_uv()` in `island.gdshaderinc`. The list is empty for now. Cells steeper than 1.6 to 1 that rise past the middle of a machine act as walls.
+
+`TerrainField.Base` is the height of the undisturbed ground. Wheels and cameras ask `TerrainField.Floor`, which also knows how high they are. A passage under a hill belongs there.
 
 ## Water and crossings
 
-`Wash.Sample` measures water above the edited bed at Heron Wash. `TerrainField.Flooded` controls both wet contact and presentation. Local rides flood the wash. Release network sessions use a dry wash. A compatible loopback relay can exercise wet rooms in Debug. The sea and coastal creek have their own water model in either case.
+`Water.At(x, z, bed, seconds)` answers every question about water: the level, depth, flow and wetness over a bed. The sea, lakes and streams all go through it. Rain and floods belong there too. `Water.Level` gives the free surface alone.
+
+`Sea` holds the tide and the waves in closed form. The tide rises and falls .9 m once in the 12 minutes of a day. Waves follow the distance to the shore in `shore.bin` and grow with the share of the swell that arrives, so they break on Blackreach and lie flat in Heron Flats. `surf.gdshaderinc` repeats them. Lakes and streams stand at the levels in `water.bin`. A stream pushes on tires and frames with its flow, like any other water force.
 
 Mud is a film of slurry over a sticky body. The `Mires` table in `VehicleDynamics.Tires.cs` gives each vehicle the friction of a clogged tread, the bite of lugs that spin fast enough to clear, the side grip and the suction at low speed. Clay holds a steep wall in `SandSimulation.Relax`, so ruts stay open and fill below the water table.
 
-Water pushes on every wet tire and on the frame. `WheelImmersion.Push` turns speed into pressure under the sloping tread, so a fast machine rides on the surface and settles as it slows. Spinning driven wheels add thrust. The `Skims` table in `VehicleDynamics.Fording.cs` sets this for each vehicle. A machine that water carries counts as grounded, and `SeekShore` returns it to land only once it sinks. `WakeHistory` records tires and bows on physics ticks. `WakeField` reconstructs waves for four seconds and the foam trail for eight, for the cameras and replay. Waves drawn on the GPU never drive a tire. `HeronRun` tests directed gate crossings and remembers the ford or bank separately for each rider.
+Water pushes on every wet tire and on the frame. `WheelImmersion.Push` turns speed into pressure under the sloping tread, so a fast machine rides on the surface and settles as it slows. Spinning driven wheels add thrust. The `Skims` table in `VehicleDynamics.Fording.cs` sets this for each vehicle. A machine that water carries counts as grounded, and `SeekShore` returns it to land only once it sinks. `WakeHistory` records tires and bows on physics ticks. `WakeField` reconstructs waves for four seconds and the foam trail for eight, for the cameras and replay. Waves drawn on the GPU never drive a tire.
 
 ## Loading and drawing
 
-Interactive startup advances weighted steps after draws. The engine requests resources in the background, warms an isolated suspension patch and prepares the audio library. `Sand.Prepare` builds survey images on workers and publishes textures in separate steps. `TrackAtlas` stages the edit channels. The garage and first ride draw behind the cover. The first use of an additional view prepares representative coast, forest, wash, weather and effect passes. Local replay also warms its camera. Distant travel lets the new view settle before the cover fades.
+Interactive startup advances weighted steps after draws. The engine requests resources in the background, warms an isolated suspension patch and prepares the audio library. `IslandMaps` builds the survey images on workers and publishes one texture per step. `TrackAtlas` stages the edit channels. The garage and first ride draw behind the cover. The first use of an additional view prepares representative beach, forest, lake, weather and effect passes. Local replay also warms its camera. Distant travel lets the new view settle before the cover fades.
 
-`GroundMesh.clipmap` builds concentric grids around each view. The visible loop runs from level −2 through 12. The shadow loop ends at 8 and skips alternate samples. The finest visible pitch is one quarter of the simulation cell size. `Concentric` takes the width of every ring from a table, and the mesh UV carries half that width so the shader knows where a strip collapses onto the lattice of the next one. The visible mesh can skip displacement outside the projected camera footprint. The independent shadow mesh must still account for off-screen terrain. Below full render scale the sun uses two short cascades in a 2048 px shadow map. Tree crowns cover that map many times over, so its size sets most of the shadow cost in the woods. Baked horizons and canopy light take over beyond the cascades.
+`GroundMesh.clipmap` builds concentric grids around each view. The visible loop runs from level −2 through 12. The shadow loop ends at 8 and skips alternate samples. The finest visible pitch is one quarter of the simulation cell size. `Concentric` takes the width of every ring from a table, and the mesh UV carries half that width so the shader knows where a strip collapses onto the lattice of the next one. The visible mesh can skip displacement outside the projected camera footprint. The independent shadow mesh must still account for off-screen terrain. Below full render scale the sun uses two short cascades in a 2048 px shadow map. Tree crowns cover that map many times over, so its size sets most of the shadow cost in the woods. The horizon maps and canopy light take over beyond the cascades.
 
-`TerrainField.GradeImage` samples the finished base at 2 m intervals, estimates slopes and bounds the contrast around a brink by nearby grades. The mipmapped RG8 texture supplies distant normals in the vertex shader. It keeps crests visible after the mesh becomes coarse. `lumps.gdshaderinc` gives open ground its depth. Weathered hollows cover loose sand, and clods cover mud, firm flats and broken banks. `tools/lumps.py` grows both height fields with their slopes and open sky. It grows the wind ripples on the hollows too, so they climb the windward side and die in the lee. Do not draw another pattern over them: anything that ignores the relief reads as a print on top of it. They move the mesh, the stones and the grass together, light the surface per pixel and shade each other along the sun, then fade out between 20 and 60 m so no pattern shows from afar. They are drawing only: tires still feel `TerrainField`. The shadow mesh hangs a little below the visible one, by a gap that follows its own vertex pitch. A smaller gap prints dots and rings of false shade on flat sand. Keep ripples and grain pits faint: lit any harder they turn into dark stripes and pock marks. The distant dune shapes come from the survey.
+The mipmapped normals of `Island.Light` keep crests visible after the mesh becomes coarse. `lumps.gdshaderinc` gives open ground its depth. Weathered hollows cover loose sand, and clods cover mud, firm flats and broken banks. `tools/lumps.py` grows both height fields with their slopes and open sky. It grows the wind ripples on the hollows too, so they climb the windward side and die in the lee. Do not draw another pattern over them: anything that ignores the relief reads as a print on top of it. They move the mesh, the stones and the grass together, light the surface per pixel and shade each other along the sun, then fade out between 20 and 60 m so no pattern shows from afar. They are drawing only: tires feel `TerrainField`. The shadow mesh hangs a little below the visible one, by a gap that follows its own vertex pitch. A smaller gap prints dots and rings of false shade on flat sand. Keep ripples and grain pits faint: lit any harder they turn into dark stripes and pock marks. The distant dune shapes come from the survey.
 
 Trees, shrubs and grass are full meshes near the camera and relit cards beyond. A card blends two of eight baked views, or shows one of them per pixel when it is small, and takes the same sun and crown light as the mesh. Mesh and card swap through complementary dither patterns. `PlantBlocks` keeps the cards in fixed world squares that every view shares, and grows a few squares per frame. `Horizon` keeps large rocks, groves and shelters in view for up to two kilometres.
 
-Desert plants follow the ground. `assets/sand/runoff.bin` marks where water gathers, where talus lies below a cliff and where moving sand stays bare. Shrubs group along dry streams, below the mesas and in the hollows between dunes.
+Plants follow the ground too. `growth` in `state.bin` sets how thickly they stand, and the shares decide which: trees on litter, tussocks on turf, scrub at the edge of the sand. Traffic keeps tracks bare.
 
-The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate and distant range profile. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
+The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
 
-`dust_storm.gdshader` draws the storm over the finished scene in each view, below the interface. Each ray closes in on the boiling face, then gathers dust behind it up to the scene depth. The mesh is hidden while no storm is out. `storm.gdshaderinc` repeats the curves of `StormFront`, and `storm_cast` darkens the ground, plants and cliffs that the wall shades. The one sun and sky dim with the dust around the local riders.
+`dust_storm.gdshader` draws the storm over the finished scene in each view, below the interface. Each ray closes in on the boiling face, then gathers dust behind it up to the scene depth. The mesh is hidden while no storm is out. `storm.gdshaderinc` repeats the curves of `StormFront`, and `storm_cast` darkens the ground and plants that the wall shades. The one sun and sky dim with the dust around the local riders.
 
 `VehicleDynamics.Grime.cs` keeps six numbers per machine: dust, mud, how damp the mud is, the height still wet, the height of the last waterline and how much of that wash still shows. They advance on simulation time and nothing in the physics reads them. `grime.gdshaderinc` draws them on every vehicle and rider material. Each part stores its transform at rest as instance uniforms, so mud and waterlines follow the whole machine across part seams. A turning part uses the lowest height it passes through. A clean surface skips the texture reads. The replay records the values with each pose.
 
@@ -70,7 +68,7 @@ Only dust is sent over the network. `Weather` works out the mud and water on a r
 
 A two-rider host records actual tire sweeps in solver order and sends four ticks per batch. Each tick includes the wind tile. The guest buffers gaps, validates batches and replays the decoded contacts in the same order. Prediction can smooth a displayed correction without writing that offset into the next physics step.
 
-In larger rooms each rider drives locally. `RiderWorld` maintains peer motion, `RoomContacts` schedules contacts and `PatchRepair` reconciles quiet patches. Treat the pose, challenge, contact and camp layouts as wire formats. Room departure IDs are independent of menu positions. Retired IDs fall back to Launch Valley.
+In larger rooms each rider drives locally. `RiderWorld` maintains peer motion, `RoomContacts` schedules contacts and `PatchRepair` reconciles quiet patches. Treat the pose, challenge, contact and camp layouts as wire formats. Room departure IDs are independent of menu positions. Retired IDs fall back to Long Beach.
 
 `TrailArchive` stages a checked header and compressed patch blocks before replacing a save. The checkpoint includes the clock, marked starts, active grains and slides, pending slopes, random state, wind progress and any non-default weather and sea phase. Reopened camps keep the original patch keys and stream the current height and compaction to late arrivals. The old slot field remains in the file. `TrailStore` reads the archive named by a legacy profile or camp and writes subsequent saves to slot zero. A restore from an older slot must still write the current slot even if the ride has not advanced.
 
@@ -78,7 +76,7 @@ In larger rooms each rider drives locally. `RiderWorld` maintains peer motion, `
 
 `ReplayHistory` keeps 12 seconds of local poses, cameras and effects. Playback interpolates transforms and selects recorded spray samples over the paused ground. Exiting restores the live scene. Best-run ghosts use separate chassis samples at 12 Hz and have no contact or scoring role.
 
-`AudioBank` decodes the 116 shipped effects. Each vehicle has five loaded exhaust bands, overrun, intake and a starter. The engine blends bands with crank speed and load. Tire voices follow contact material, slip and immersion. The world mix responds to wind, shoreline, trees, wildlife and machinery. Camera direction controls stereo placement.
+`AudioBank` decodes the 114 shipped effects. Each vehicle has five loaded exhaust bands, overrun, intake and a starter. The engine blends bands with crank speed and load. Tire voices follow contact material, slip and immersion. The world mix responds to wind, shoreline, trees, wildlife and machinery. Camera direction controls stereo placement.
 
 `RideMixer` reuses a pool of 24 voices and mixes 512-frame stereo blocks for Engine, Ground, Body and World. Interface has a separate bus. Split screen pans the local mixes apart. Offline riders keep a rolling stereo sum of the four buses for replay. Network rides skip that history.
 
@@ -88,21 +86,14 @@ Run from the repository root. Regeneration is optional. Make `build/` and put an
 
 ### Landscape
 
-After a layout change, run the following in order. Sundial reads the quantized base. The fitted cliff geometry and its ground mask depend on the coastal bed.
-
 ```sh
-python3 tools/terrain.py
-python3 tools/sundial.py
-python3 tools/slickrock.py
-python3 tools/trail_boards.py
-python3 tools/coast.py
+python3 tools/island/bake.py
 ```
 
-For the headlands, prepare the scan intermediates once with the [cliff recipe](TESTING.md#headlands-and-beach-clearance). After a coast change, run `python3 tools/fit_bluffs.py` and then `python3 tools/cliff_foot.py`.
+The bake needs NumPy, Pillow and a C compiler.
 
 | Output | Command |
 |---|---|
-| Loose relief and wind controls | `python3 tools/relief.py`, `python3 tools/windfield.py` |
 | Woodland soil and rock | `python3 tools/loam.py`, `python3 tools/crag.py` |
 | Surf and underwater light | `python3 tools/surf.py` |
 | Hollows, ripples and clods | `python3 tools/lumps.py` |
@@ -112,13 +103,11 @@ For the headlands, prepare the scan intermediates once with the [cliff recipe](T
 | Storm face | `python3 tools/billow.py` |
 | Cloud plate | `python3 tools/vapour.py` then `tools/godot -s tools/cumulus.gd` with a renderer |
 
-The reference ripple field and distant ranges are raw RGBA streams. Preserve their dimensions when encoding.
+The reference ripple field is a raw RGBA stream. Preserve its dimensions when encoding.
 
 ```sh
 c++ -O3 -std=c++17 tools/saltation.cpp -o build/saltation
 build/saltation | ffmpeg -v error -f rawvideo -pixel_format rgba -video_size 1024x1024 -i - -frames:v 1 -y assets/sand/ripples.png
-c++ -O3 -std=c++17 tools/ranges.cpp -o build/ranges
-build/ranges | ffmpeg -v error -f rawvideo -pixel_format rgba -video_size 8192x384 -i - -frames:v 1 -y assets/sky/ranges.png
 ```
 
 ### Ground materials
@@ -133,22 +122,11 @@ c++ -std=c++17 -O3 tools/ground-depth.cpp -o build/depth/bake && build/depth/bak
 tools/godot --headless --import
 ```
 
-### Slickrock
-
-A `Slab` is a square of fine ground. The CPU survey, the ground shader and the wheels read the same samples, so what is drawn is what is felt. `tools/slabs.py` holds what any slab needs: axes, noise, boulder rasters, the file format and the ridge light. `tools/slickrock.py` shapes one mesa with it. Domes, beds, joints, fins, potholes and the garden are lists at the top of that file. Pass `--proof plan.png` for a shaded plan.
-
-To add a slab, write its data with `slabs.write`, append it to `Slab.All` and add its corner to `slab_uv()` in `surface.gdshaderinc`. Cells steeper than 1.6 to 1 that rise past the middle of a machine act as walls. `slickrock.gdshaderinc` colours the deck and `boulder.gdshader` uses the same beds. Bare rock sets grip, digging and plants through `TerrainField.Sundial`.
-
-### Buildings and the oryx
-
-`tools/town.py` builds every shop, sign, ore tower and jump board with a light form for the distance. It bakes occlusion into the vertex colours, and `siding.gdshader` picks one of four scans by the kind stored in UV2. Panes and drifts are surfaces of their own, named after the shader that draws them. `tools/town_print.py` packs those scans and paints the signs. Both read the sign layout from `tools/town_layout.py`. When a building moves or changes size, update its solid in `District.cs`.
+### The oryx
 
 `tools/oryx.py` sculpts one closed skin and stores how far each vertex follows the neck and legs. `DesertFauna.Bend` writes the joints of each animal to a small texture, and `hide.gdshader` bends the skin. Keep the rest pose in both files the same.
 
 ```sh
-python3 tools/ground-sources.py --town
-python3 tools/town_print.py
-blender --background --factory-startup --python-exit-code 1 -P tools/town.py
 blender --background --factory-startup --python-exit-code 1 -P tools/oryx.py
 tools/godot --headless --import
 ```
@@ -158,13 +136,11 @@ tools/godot --headless --import
 Regenerate paint masks with `python3 tools/mx_print.py`, `python3 tools/heavy_print.py`, `python3 tools/sport_print.py` and `python3 tools/racing_kit.py`. Run Blender 5 in background mode for the relevant model. Rebuild moving shadows last so their local origins still match the rig.
 
 ```sh
-for model in mx450 rider equipment motorsport heavy running_gear hardware vehicle_shadows landforms camp; do
+for model in mx450 rider equipment motorsport heavy running_gear hardware vehicle_shadows camp; do
     blender --background --factory-startup --python-exit-code 1 -P "tools/$model.py" || exit 1
 done
 ```
 
 For foliage, run `blender --background --factory-startup -P tools/boughs.py`. It models every spray and draws its light, cover and normals. Reimport before running the windowed `tools/godot -s tools/stand_bake.gd`. If the bake writes plant views, pack them with `python3 tools/stands.py` and reimport the atlases.
-
-After a change of the terrain, rebuild the runoff map with `tools/godot --headless -s tools/runoff.gd && python3 tools/runoff.py`.
 
 The audio bake requires the selected private takes and `chosen.txt` in `build/eleven/takes2/`. With NumPy, SciPy and SoundFile installed, run `python3 tools/bake_audio.py` and reimport. Keep WAVs mono PCM16 at 44.1 kHz with import compression off. Long ambience and thunder use Ogg Vorbis. See [Credits](CREDITS.md).

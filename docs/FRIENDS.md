@@ -6,9 +6,7 @@ Each rider gets a full screen and their own camera. All players should [install 
 
 Everyone needs the same build to share terrain. Use **Garage → Updates** to compare versions. Internet rides require a successful stable release check. A known update must be installed before any ride, including a LAN ride. If a version warning appears, leave the ride, update both copies and create a new invite. Older builds can miss vehicles and tracks.
 
-**Kestrel Coast** can be picked directly under **Multiplayer → Online free ride**. Move up from **Create ride** to **Drop zone**. Press **A / Enter** to open the map, move up to **Kestrel Beach**, **Alder Flats** or **Whaleback Dunes** and confirm. This returns you to **Create ride**. Confirm again to start. Friends join at the same drop. The solo setting stays as you left it. Private pair and LAN still start at Razorback for a coastal selection.
-
-You can ride **Heron Wash** and race **Heron Fork** solo or in split screen. With that drop selected, creating a room, a private pair or a LAN ride starts everyone at Launch Valley. Choosing another supported drop still works. The wash stays dry online. The sea and the creek at Alder Flats still have water. Leaving restores your local drop and tracks.
+You can start anywhere on the island. Under **Multiplayer → Online free ride**, move up from **Create ride** to **Drop zone** and press **A / Enter** to open the map. Confirm a place to return to **Create ride**, then confirm again to start. Friends join at the same drop. The solo setting stays as you left it. Leaving restores your local drop and tracks.
 
 **Pause → Map** is directly below **Resume**. Press up from Resume to **Leave ride**.
 
@@ -27,11 +25,11 @@ Nearby riders exchange wheel contacts as they ride. A new arrival receives recen
 
 During online free rides, the lowest connected rider ID sends occasional height and compaction samples near other riders. The receiver gradually adjusts existing tracks, skipping fresh wheel marks and the ground within about 13 feet of the player. Rejoining clears stale work. Small differences in settled sand can remain. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
 
-### Riding together in Open Desert
+### Riding together
 
 Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
-- **Pause → Map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. **X / C** takes you to a named drop on this tab. The three coastal drops are first. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
+- **Pause → Map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. **X / C** takes you to a named drop on this tab. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
 - After a temporary connection loss, the game makes up to three attempts to rejoin the same ride. The room must still exist and have a free seat. Your vehicle stays where you left it. A successful reconnect gives you a new rider ID and clears towing and your challenge entry. If the creator reconnects, that new seat cannot replace the creator's camp.
 
@@ -63,7 +61,7 @@ Race time is capped at 150 seconds. Scores are timed on each rider's machine and
 
 ### Reopen a camp
 
-The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, weather, drop zone and creator position. Next time, choose **Multiplayer → Online free ride → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
+The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, clock, weather, drop zone and creator position. Next time, choose **Multiplayer → Online free ride → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
 
 The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles with compressed height and compaction. Deep pits and high banks use extra height precision. A sparse tile can retain all 128 × 128 samples. Dense tiles can be reduced to 24 × 24 samples to stay within the room message budget. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
 
