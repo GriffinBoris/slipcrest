@@ -38,6 +38,7 @@ func garage(g):
 		g.customize("Rear PSI",-1)
 		var m=g.riders[0]
 		expect(m.wheels[0].psi==front+1. and m.wheels[-1].psi==rear-1.,"independent axle pressure")
+		expect(g.value("Rear PSI")=="%.1f PSI" % m.wheels[-1].psi,"lab reads rear pressure")
 		expect(m.wheels[0].area<1. and m.wheels[-1].area>1.,"area follows inflation")
 		g.pit.sweep(m)
 		expect(g.pit.peak.x>0. and g.pit.peak_at.x>4000. and g.pit.curves[2]==g.pit.curves[0],"factory dyno")
