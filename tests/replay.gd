@@ -72,7 +72,7 @@ func run():
 		return
 	g = load("res://src/main.tscn").instantiate()
 	g.demo = true
-	g.event_profile = "res://build/060/render-test.cfg"
+	g.event_profile = "res://build/060/render-test-%d.cfg" % OS.get_process_id()
 	root.add_child(g)
 	g.activity = spec.RideEventsSprint
 	g.selection = [4, 5]
@@ -80,7 +80,10 @@ func run():
 	act("Ride")
 	for n in 3000:
 		if g.event.ended: break
-		g.advance(DT, [GO])
+		var rider = g.riders[0]
+		var gate: Vector2 = g.event.course[g.event.run[0].next]
+		var steer := clampf(.016 * (rider.p.x - gate.x) + .083 * rider.v.x, -.23, .23)
+		g.advance(DT, [[1., 0., steer, 0., 0., false]])
 		if n % 24 == 0:
 			await process_frame
 	expect(g.event.ended and g.event.fresh_best, "record first sprint")
