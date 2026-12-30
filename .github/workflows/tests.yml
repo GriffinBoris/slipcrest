@@ -21,10 +21,20 @@ jobs:
     uses: ./.github/workflows/textures.yml
 
   tests:
+    name: tests ${{ matrix.part }}
     needs: textures
     if: ${{ !failure() && !cancelled() }}
     runs-on: macos-15
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The second part takes every group the first leaves out, so a new group always runs.
+        include:
+          - part: riding
+            groups: core vehicles multiplayer
+          - part: world
+            groups: --except core vehicles multiplayer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -40,6 +50,7 @@ jobs:
       - name: Run gameplay and updater tests
         env:
           SLIPCREST_TEST_JOBS: 3
-        run: tools/check
+        run: tools/check ${{ matrix.groups }}
       - name: Stress full-lock slides and a ten-rider network burst
+        if: matrix.part == 'riding'
         run: tools/benchmark --cpu-only --max-tick-ms 24

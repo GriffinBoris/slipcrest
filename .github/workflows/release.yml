@@ -23,10 +23,15 @@ jobs:
     with:
       textures: true
 
+  # A free account runs five Mac jobs at a time: these three and the two test jobs.
   build:
+    name: build ${{ matrix.system }}
     needs: textures
     runs-on: macos-15
     timeout-minutes: 30
+    strategy:
+      matrix:
+        system: [linux, mac, windows]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,13 +50,15 @@ jobs:
       - uses: ./.github/actions/texture-cache
         with:
           shares: 'true'
-      - name: Package SteamOS, macOS and Windows
-        run: tools/package all
+      - name: Package the game
+        run: |
+          tools/package ${{ matrix.system }}
+          mv build/dist/SHA256SUMS build/dist/SHA256SUMS.${{ matrix.system }}
       - name: Collect the compressed textures for the next build
-        if: github.event_name != 'pull_request'
+        if: matrix.system == 'linux' && github.event_name != 'pull_request'
         run: tools/textures save "$RUNNER_TEMP/textures"
       - name: Keep them where later releases can read them
-        if: github.event_name != 'pull_request'
+        if: matrix.system == 'linux' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: textures
@@ -59,33 +66,11 @@ jobs:
           retention-days: 90
           compression-level: 1
           if-no-files-found: error
-      - name: Upload SteamOS package
+      - name: Upload the package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: slipcrest-steamos
-          path: |
-            build/dist/Slipcrest-SteamOS-x86_64.tar.gz
-            build/dist/install-steamos.sh
-            build/dist/update.json
-            build/dist/SHA256SUMS
-          retention-days: 3
-          compression-level: 0
-          if-no-files-found: error
-      - name: Upload macOS package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: slipcrest-macos
-          path: |
-            build/dist/Slipcrest-macOS.zip
-          retention-days: 3
-          compression-level: 0
-          if-no-files-found: error
-      - name: Upload Windows package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: slipcrest-windows
-          path: |
-            build/dist/Slipcrest-Windows-x86_64.zip
+          name: slipcrest-${{ matrix.system }}
+          path: build/dist
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
@@ -104,7 +89,9 @@ jobs:
           merge-multiple: true
           path: build/dist
       - name: Verify downloads and exercise SteamOS setup in a temporary home
-        run: bash tests/steam-install
+        run: |
+          (cd build/dist && cat SHA256SUMS.{linux,mac,windows} >SHA256SUMS)
+          bash tests/steam-install
 
   mac:
     needs: build
@@ -113,7 +100,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: slipcrest-macos
+          name: slipcrest-mac
       - name: Verify the packaged Mac application
         run: |
           ditto -x -k Slipcrest-macOS.zip app
@@ -161,6 +148,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          cat SHA256SUMS.{linux,mac,windows} >SHA256SUMS
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Slipcrest ${GITHUB_REF_NAME#v}" --generate-notes \

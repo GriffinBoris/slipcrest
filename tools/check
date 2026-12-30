@@ -175,10 +175,14 @@ def suite(case):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("groups", nargs="*", help="Run selected groups. Available groups include " + ", ".join(SUITES))
-    groups = set(parser.parse_args().groups or SUITES)
+    parser.add_argument("--except", dest="invert", action="store_true", help="Run every group but the named ones")
+    options = parser.parse_args()
+    groups = set(options.groups or SUITES)
     unknown = groups.difference(SUITES)
     if unknown:
         parser.error(f"Unknown test groups {sorted(unknown)}. Choose from {', '.join(SUITES)}.")
+    if options.invert:
+        groups = set(SUITES) - groups
     cases = [case for group, suites in SUITES.items() if group in groups for case in suites.items()]
     BUILD.mkdir(exist_ok=True)
     (BUILD / ".gdignore").touch()
