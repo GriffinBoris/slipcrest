@@ -97,7 +97,6 @@ public partial class RideGame : Node
     public GArray rescue_times = new GArray { 0.0, 0.0, 0.0 };
     public string event_profile = "";
     public int rescue_length = 0;
-    public int world_seed = 0;
     public int lookout = -1;
     public GArray falls = new GArray { default(Variant), default(Variant) };
     public int site = 0;
@@ -457,7 +456,7 @@ public partial class RideGame : Node
         saved_marks = new GArray();
         if (trails != null && !demo)
         {
-            if (trails.restore(sand))
+            if (trails.RestoreArchive(sand, Math.Clamp(config.GetValue("game", "seed", 0).AsInt32(), 0, 999999)))
             {
                 saved_marks = trails.marks.Duplicate(true);
             }
