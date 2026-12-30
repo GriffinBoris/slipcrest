@@ -58,6 +58,24 @@ func map(g,check_rows:=true):
 	expect("High Divide" in names and "Mirage Flats" in names and "Heron Wash" not in names,"dry starts share a world")
 
 
+func weather():
+	var a = room(1,0)
+	var b = room(2,0)
+	a.sand.clock = 154.
+	b.sand.clock = 2.
+	b.session.rally.receive(b,1,a.session.rally.packet(a))
+	for g in [a,b]:
+		g.desert.conditions(5,0.,g.riders)
+	expect(b.sand.clock==2. and b.sand.sky_offset==152., "late clock keeps local sediment age")
+	expect(a.sand.air_at(Vector3.ZERO)==b.sand.air_at(Vector3.ZERO) and a.sand.veil(Vector3.ZERO)>.4,
+		"the same wind and passing wall reach late arrivals")
+	expect(a.sand.flow_at(153.,Vector3.ZERO)==b.sand.flow_at(1.,Vector3.ZERO),
+		"wind history uses the beacon too")
+	expect(a.desert.cloud_state==b.desert.cloud_state, "cloud shadows share the wind clock")
+	leave(a)
+	leave(b)
+
+
 func away():
 	for zone in [0,3,4,6,8,13]:
 		var a=room(1,zone)
@@ -172,6 +190,7 @@ func grid(seed:int):
 
 
 func run():
+	weather()
 	departure()
 	await away()
 	for seed in [0,412,999999]: await grid(seed)

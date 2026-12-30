@@ -62,7 +62,7 @@ public partial class SandSimulation
     internal Vector4 FlowAt(double t, Vector3 p)
     {
         var front = FrontAt(t);
-        return Airflow(t, Storm) + new Vector4((float)front.Travel(p), 0, (float)front.Gust(p), 0);
+        return Airflow(t + SkyOffset, Storm) + new Vector4((float)front.Travel(p), 0, (float)front.Gust(p), 0);
     }
 
     internal Vector3 AirAt(Vector3 p) => Air + StormFront.Downwind * (float)Front.Gust(p);
@@ -73,7 +73,7 @@ public partial class SandSimulation
     public void SampleAir(bool storm, bool fronts, double offset, long seed)
     {
         (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
-        WindFrame = Airflow(Clock, storm);
+        WindFrame = Airflow(SeaClock, storm);
         Front = FrontAt(Clock);
         Air = StormFront.Downwind * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
     }

@@ -459,10 +459,11 @@ public partial class DesertSky : Node3D
         {
             Vector4 flow = terrain.wind_frame;
             // The upper wind stays steady while a storm passes below.
-            double distance = terrain.clock * 9.1 + (flow.X - terrain.clock * (terrain.storm ? 13.8 : 4.1)) * .82;
+            double time = terrain.soil.SeaClock;
+            double distance = time * 9.1 + (flow.X - time * (terrain.storm ? 13.8 : 4.1)) * .82;
             drift = new Vector2(-.357f, .934f) * (float)distance;
-            drift += new Vector2(.934f, .357f) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(terrain.clock * .041));
-            threshold += .038 * Math.Sin(terrain.clock * .034);
+            drift += new Vector2(.934f, .357f) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(time * .041));
+            threshold += .038 * Math.Sin(time * .034);
         }
         double depth = (climate < 2 ? .14 : .69) * Mathf.SmoothStep(.05, .36, key.Basis.Z.Y);
         if (climate == 3)
