@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Hill = preload("res://tests/fixtures/HillDriveHill.cs")
 const Rocking = preload("res://tests/fixtures/rocking.gd")
 const DT := 1. / 120.
 var checks := 0
@@ -21,7 +22,7 @@ func _initialize():
 	var s := Sand.new()
 	deep_cut(s)
 	for kind in 6:
-		swing(s, kind, -1. if kind % 2 else 1.)
+		donut(kind, -1. if kind % 2 else 1.)
 		way_out(s, kind)
 	print("Digging: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
@@ -94,41 +95,92 @@ func deep_cut(s: Sand):
 	expect(not m.bogged and not m.digging and m.bog_level == 0., "recover clears the buried state")
 
 
-# Spinning with the front brake on and the bars over drives the tail round the
-# nose. Nothing pins the nose, so it walks a little.
-func swing(s: Sand, kind: int, side: float):
+# Gas, front brake and full steer held for ten seconds. The tail swings round a
+# nose that nothing pins, so it wanders in a small circle, and the tail cuts a
+# ring round that.
+func donut(kind: int, side: float):
+	var label := "model %d donut " % kind
+	var ridden: bool = kind in [spec.MachineMx, spec.MachineUtility, spec.MachineTwin]
+	var room := 3. if ridden else 5.
+	var pace := 5. if ridden else 6.5
+	var tight := 0.
+	var s := Hill.new()
+	for ground in [[.82, 0.], [.3, 0.], [.82, .15]]:
+		s.loose = ground[0]
+		s.grade = ground[1]
+		var ride := spin(s, kind, side, 1., 1200)
+		print("  %son %s: nose within %.1f m, first turn %.1f s, then %.1f s, up to %.1f m/s" % [
+			label, ground, ride.radius, ride.first, TAU / ride.rate, ride.late
+		])
+		expect(ride.radius < room, label + "swings round its nose")
+		expect(ride.first < 6.5, label + "comes round from standstill")
+		expect(ride.rate > TAU / 5.5 and ride.rate < TAU / 2.3, label + "keeps turning")
+		expect(ride.late < pace, label + "does not run away")
+		if ground[0] > .5:
+			expect(ride.ring >= 11, label + "leaves a ring in the sand")
+		else:
+			tight = ride.radius
+		var m = ride.machine
+		var start: Vector3 = m.p
+		var ahead: Vector3 = m.basis.z
+		for i in 360:
+			m.step(DT, 1., 0., 0., 0., 0., false)
+			s.settle(DT)
+		var gone: Vector3 = (m.p - start).slide(Vector3.UP)
+		expect(m.crash_count == 0 and gone.length() > 7., label + "drives out")
+		expect(gone.normalized().dot(ahead) > .7, label + "leaves the way it points")
+		expect(not m.digging and m.powerslide == 0., label + "releases on exit")
+	s.loose = .3
+	s.grade = 0.
+	var wide: float = spin(s, kind, side, .3, 720).radius
+	print("  %sopens from %.1f m to %.1f m with less brake" % [label, tight, wide])
+	expect(wide > tight * 1.5, label + "opens out with less brake")
+
+
+func spin(s: Hill, kind: int, side: float, brake: float, ticks: int) -> Dictionary:
 	s.reseed(0)
 	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
-	var label := "model %d swing " % kind
 	var arc := 0.
 	var last := 0.
-	var cuts := 0
-	var ticks := 0
-	while ticks < 360 and arc < PI / 2.:
-		m.step(DT, 1., 1., side, 0., 0., false)
+	var ride := {machine = m, first = INF, late = 0., rate = 0., radius = 0., ring = 0}
+	var nose := PackedVector2Array()
+	var cuts := {}
+	for i in ticks:
+		m.step(DT, 1., brake, side, 0., 0., false)
 		s.settle(DT)
 		var yaw := atan2(m.basis.z.x, m.basis.z.z)
-		arc -= wrapf(yaw - last, -PI, PI) * side
+		var turned := -wrapf(yaw - last, -PI, PI) * side
 		last = yaw
-		ticks += 1
-		var at: Vector3 = m.wheels.back().hit
-		if ticks % 24 == 0 and s.offset(at.x, at.z) < -.025:
-			cuts += 1
-	var walked := Vector2(m.p.x, m.p.z).length()
-	print("  %squarter turn in %.1f s, moved %.2f m" % [label, ticks * DT, walked])
-	expect(arc >= PI / 2., label + "steers with throttle and front brake")
-	expect(walked < 4. * m.wheelbase, label + "stays within four of its own lengths")
-	expect(cuts >= 4, label + "rear tire excavates a curved trench")
-	var start = m.p
-	for i in 348:
-		m.step(DT, 1., 0., 0., 0., 0., false)
-		s.settle(DT)
-	expect(
-		m.crash_count == 0 and m.p.distance_to(start) > 7.,
-		label + "drives out in the new direction"
-	)
-	expect(not m.digging and m.powerslide == 0., label + "releases on exit")
+		arc += turned
+		if arc >= TAU:
+			ride.first = minf(ride.first, i * DT)
+		if i >= ticks * .6:
+			ride.late = maxf(ride.late, m.v.length())
+			ride.rate += turned / (ticks * .4 * DT)
+		var front: Vector3 = m.p + m.basis.z * m.wheels[0].anchor.z
+		if i % 6 == 0:
+			nose.append(Vector2(front.x, front.z))
+	# The middle of the smallest circle round the whole path, by stepping
+	# towards the farthest point ever more carefully.
+	var centre := nose[0]
+	for step in 100:
+		var far := centre
+		for at in nose:
+			if centre.distance_squared_to(at) > centre.distance_squared_to(far):
+				far = at
+		centre = centre.lerp(far, .5 * pow(.94, step))
+	for at in nose:
+		ride.radius = maxf(ride.radius, centre.distance_to(at))
+	# A trench somewhere behind the nose in each of twelve directions.
+	for step in 720:
+		var way := Vector2.from_angle(step * TAU / 720.)
+		for reach in range(4, 48):
+			var at := centre + way * reach * .15
+			if s.offset(at.x, at.y) < -.06:
+				cuts[step / 60] = true
+	ride.ring = cuts.size()
+	return ride
 
 
 # Ten seconds of spinning is deep enough to hold the heavy machines at full

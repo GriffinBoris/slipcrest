@@ -69,8 +69,9 @@ public partial class VehicleDynamics
         Spinup *= (1 - walking) * yielding;
         ClimbLoad *= yielding;
         SettledDemand = Mix(SettledDemand, demand, 1 - Exp(-dt * (demand > SettledDemand ? 2.15 : 9)));
+        // It ends as soon as the gas is let go, however long the engine takes.
         FrontHold = grounded && !lever && speed >= -1
-            ? Smooth(.35, .82, demand) * Smooth(.22, .86, Brake) * (1 - Smooth(10, 17, magnitude)) * (1 - relief) : 0;
+            ? Smooth(.35, .82, Min(demand, gas)) * Smooth(.1, .4, Brake) * (1 - Smooth(10, 17, magnitude)) * (1 - relief) : 0;
 
         // Steering rack movement is independent of yaw. A tire can scrub
         // across the surface before it has enough purchase to turn the body.
@@ -125,7 +126,8 @@ public partial class VehicleDynamics
     // this machine can hold, the rider unwinds them to where the front tire
     // trails along the path and leaves the rest to the player. Throttle and the
     // rear brake open that drift in loose sand and a shut throttle closes it.
-    // At a walk the wheel simply points where it is told.
+    // At a walk the wheel simply points where it is told, and so it does while
+    // the front brake holds the nose for the tail to swing round it.
     private double Bars(double steering, double rack, double speed, double mud, Vector3 front, Vector3 nose, Vector3 left, double yaw)
     {
         double limit = RackLimit[_kind];
@@ -140,6 +142,6 @@ public partial class VehicleDynamics
         _swing = steering * Holds[_kind].Swing * (1 - caught);
         double share = Mix(.9, .74, flow) * Pow(Abs(steering), Mix(.6, 1, Smooth(6, 26, speed)));
         double held = caster * _follow + Sign(steering) * Atan(Spend(share, Curve(flow)) * Knee(flow, false)) * (1 - caught);
-        return Clamp(Mix(steering * limit, held, Smooth(1.5, 5, speed)), -limit, limit);
+        return Clamp(Mix(steering * limit, held, Smooth(1.5, 5, speed) * (1 - FrontHold * Brake)), -limit, limit);
     }
 }
