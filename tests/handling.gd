@@ -414,8 +414,8 @@ func crest(demand: float, allowed: int):
 			s.settle(DT)
 		falls += 1 if m.crash_count > 0 else 0
 		metres += m.total / 6.
-	print("  Wild Dunes turn ", demand, " falls ", falls, " of 6, mean ", metres, " m")
-	expect(falls <= allowed and metres > 85., "Wild Dunes powered turn and landing")
+	print("  Open dunes turn ", demand, " falls ", falls, " of 6, mean ", metres, " m")
+	expect(falls <= allowed and metres > 85., "Open dunes powered turn and landing")
 
 
 func paired_descent():
