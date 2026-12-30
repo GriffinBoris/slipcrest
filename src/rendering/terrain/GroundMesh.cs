@@ -60,7 +60,7 @@ public partial class GroundMesh : MeshInstance3D
             {
                 width = NEAR_GRID;
             }
-            else if (new GArray { 0, 1 }.Contains(level))
+            else if (level is 0 or 1)
             {
                 width = FINE_GRID;
             }
@@ -77,8 +77,7 @@ public partial class GroundMesh : MeshInstance3D
             double s = Sand.PITCH * .25 * (1 << (level + 2));
             // Keep the seam vertices, skip the unused interior of each ring.
             // One row of offsets is enough to stitch to the row above.
-            int[] row = Array.Empty<int>();
-            Array.Resize(ref row, width + 1);
+            var row = new int[width + 1];
             for (int iz = -half; iz < half + 1; iz++)
             {
                 int left_top = 0;

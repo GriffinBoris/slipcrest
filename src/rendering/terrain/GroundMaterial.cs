@@ -1,6 +1,5 @@
 #nullable disable
 using Godot;
-using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
 
@@ -20,7 +19,9 @@ public partial class GroundMaterial : RefCounted
     public const int LIMIT = 24;
     public Vector2I region = new Vector2I(int.MaxValue, int.MaxValue);
     public int revision = -2;
-    public int seed_id = -2;
+    private readonly List<Vector4> _bases = new(LIMIT);
+    private readonly Vector4[] _columns = new Vector4[LIMIT];
+    private static readonly StringName ColumnCount = "column_count", Columns = "columns";
     public int count = -1;
 
     public static void bind(ShaderMaterial material)
@@ -33,17 +34,16 @@ public partial class GroundMaterial : RefCounted
     {
         Vector2I key = new Vector2I((int)Math.Floor((double)(center.X / 32.0)), (int)Math.Floor((double)(center.Z / 32.0)));
         int rev = chart != null ? chart.revision : -1;
-        if (rev == revision && key == region && (chart == null || seed_id == chart.world_seed))
+        if (rev == revision && key == region)
         {
             return;
         }
         region = key;
         revision = rev;
         Vector2 origin = ((Vector2)key + new Vector2(.5f, .5f)) * 32.0f;
-        Vector4[] bases = Array.Empty<Vector4>();
+        _bases.Clear();
         if (chart != null)
         {
-            seed_id = chart.world_seed;
             foreach (var site in chart.Sites.Values)
             {
                 if (site.rocks.Length == 0 || origin.DistanceSquaredTo(site.center) > 144.0 * 144.0)
@@ -55,45 +55,45 @@ public partial class GroundMaterial : RefCounted
                     float scale = frame.Basis.X.Length();
                     if (kind == "arch")
                     {
-                        foreach (double side in new double[] { -1.0, 1.0 })
+                        for (int side = -1; side <= 1; side += 2)
                         {
-                            column(ref bases, origin, frame * new Vector3((float)(side * 13.4), 0.0f, 0.0f), 7.3 * scale);
-                            column(ref bases, origin, frame * new Vector3((float)(side * 20.8), 0.0f, 0.0f), 5.7 * scale);
+                            Column(origin, frame * new Vector3((float)(side * 13.4), 0.0f, 0.0f), 7.3 * scale);
+                            Column(origin, frame * new Vector3((float)(side * 20.8), 0.0f, 0.0f), 5.7 * scale);
                         }
                     }
                     else if (kind == "spire")
                     {
-                        column(ref bases, origin, frame.Origin, 6.7 * scale);
+                        Column(origin, frame.Origin, 6.7 * scale);
                     }
                     else if (kind == "stone")
                     {
-                        column(ref bases, origin, frame.Origin, 1.16 * scale);
-                        column(ref bases, origin, frame * new Vector3(1.62f, 0, .42f), .70 * scale);
+                        Column(origin, frame.Origin, 1.16 * scale);
+                        Column(origin, frame * new Vector3(1.62f, 0, .42f), .70 * scale);
                     }
                 }
             }
         }
-        if (bases.Length == 0 && count == 0)
+        if (_bases.Count == 0 && count == 0)
         {
             return;
         }
         // Full size is required by Godot for a uniform array.
-        Array.Sort(bases, (a, b) => a.X.CompareTo(b.X));
-        count = Math.Min(LIMIT, bases.Length);
-        Array.Resize(ref bases, LIMIT);
-        foreach (ShaderMaterial mat in new ShaderMaterial[] { bed, gravel })
-        {
-            mat.SetShaderParameter("column_count", count);
-            mat.SetShaderParameter("columns", bases);
-        }
+        _bases.Sort(static (a, b) => a.X.CompareTo(b.X));
+        count = Math.Min(LIMIT, _bases.Count);
+        _bases.CopyTo(0, _columns, 0, count);
+        bed.SetShaderParameter(ColumnCount, count);
+        gravel.SetShaderParameter(ColumnCount, count);
+        using Variant columns = _columns;
+        bed.SetShaderParameter(Columns, columns);
+        gravel.SetShaderParameter(Columns, columns);
     }
 
-    public static void column(ref Vector4[] bases, Vector2 origin, Vector3 at, double radius)
+    private void Column(Vector2 origin, Vector3 at, double radius)
     {
         float distance = origin.DistanceSquaredTo(new Vector2(at.X, at.Z));
         if (distance < 98.0 * 98.0)
         {
-            Append(ref bases, new Vector4(distance, at.X, at.Z, (float)radius));
+            _bases.Add(new Vector4(distance, at.X, at.Z, (float)radius));
         }
     }
 }
