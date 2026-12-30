@@ -328,6 +328,13 @@ public partial class PassageFixture : RefCounted
 
     public string[] Bores(string name) => [.. new LandmarkModel(name).Bores.Select(bore => bore.Name)];
 
+    /// <summary>Pieces that stand on ground which a tunnel has cut away.</summary>
+    public int Floating => Groundwork.Sites.Where(site => site.Passage != null).Sum(site => site.Model.Places.Count(place =>
+    {
+        var p = Landmarks.Pose(site.Site.At, site.Site.Yaw, Ground) * new Vector3(place.At.X, 0, place.At.Y);
+        return site.Model.Parts[place.Part].Seat != LandmarkModel.Seat.Lined && Array.Exists(site.Passage!.Holes, hole => hole.Edge(p.X, p.Z) < 0);
+    }));
+
     /// <summary>Triangles of all models and levels that name a vertex which is not there.</summary>
     public int Torn => Landmarks.Sites.Select(site => site.Model).Append("nature").Sum(name => new LandmarkModel(name).Parts.Values.Sum(part =>
         part.Levels.Select(level => level.Corners).Append(part.Corners).Sum(corners => corners.Length == 0 ? 1 : corners.Count(i => i < 0 || i >= part.Points.Length))));

@@ -77,6 +77,7 @@ func run():
 # As in landmark_view.gd: the balanced preset, both halves from the same place.
 func clock(game, lens: Camera3D, title: String):
 	const SCALE := .8
+	Engine.max_fps = 0
 	for view in game.find_children("*", "SubViewport", true, false):
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var panes := []
@@ -100,18 +101,38 @@ func clock(game, lens: Camera3D, title: String):
 		panes.append(pane)
 	root.disable_3d = true
 	var landmarks: Node3D = game.find_child("landmarks", true, false)
-	var cost := [[], []]
-	var count := [0, 0]
-	for turn in 10:
-		landmarks.visible = turn % 2 == 0
-		await draw(10)
-		var start := Time.get_ticks_usec()
-		await draw(50)
-		cost[turn % 2].append((Time.get_ticks_usec() - start) / 50000.)
-		count[turn % 2] = RenderingServer.viewport_get_render_info(panes[0].get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	# With, without, and without on ground that cannot open, since the ground near a
+	# tunnel wears a dearer shader. The states take turns every few frames, so a busy
+	# moment of the machine falls on all of them, and the middle of the pairs counts.
+	var open: Shader = game.fields[0].material.shader
+	var whole: Shader = load("res://shaders/ground.gdshader")
+	var full := []
+	var own := []
+	var holes := []
+	var count := [0, 0, 0]
+	RenderingServer.render_loop_enabled = false
+	for turn in 37:
+		var spent := [0., 0., 0.]
+		for k in 3:
+			var state: int = (k + turn) % 3
+			landmarks.visible = state == 0
+			game.fields[0].material.shader = whole if state == 2 else open
+			await draw(2)
+			var start := Time.get_ticks_usec()
+			await draw(3)
+			spent[state] = (Time.get_ticks_usec() - start) / 3000.
+			count[state] = RenderingServer.viewport_get_render_info(panes[0].get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		# The first turns still build pipelines.
+		if turn < 4: continue
+		full.append(spent[0])
+		own.append(spent[0] - spent[1])
+		holes.append(spent[1] - spent[2])
+	RenderingServer.render_loop_enabled = true
 	landmarks.visible = true
-	for side in cost: side.sort()
-	print("%s: split frame %.2f ms, landmarks %.2f ms, %d triangles in a view" % [title, cost[0][1], cost[0][1] - cost[1][1], count[0] - count[1]])
+	for side in [full, own, holes]: side.sort()
+	print("%s: split frame %.2f ms, landmarks %.2f ms (%.2f to %.2f), holes %.2f ms, %d triangles in a view" % [
+		title, full[16], own[16], own[8], own[24], holes[16], count[0] - count[1]])
+	game.fields[0].material.shader = open
 	root.disable_3d = false
 	for pane in panes: pane.free()
 

@@ -402,7 +402,8 @@ def battery():
             if i < 20:
                 at = (x + s * (ROOM + 1.3 + abs(rng.normal(0, 1.1))), front_ + rng.uniform(-1.5, 9))
             else:
-                at = (x + rng.uniform(-7, 7), front_ - 1.4 - abs(rng.normal(0, 1.6)))
+                # Beyond the edge of the opening, where there is ground again.
+                at = (x + rng.uniform(-7, 7), front_ - 3.3 - abs(rng.normal(0, 1.6)))
             kit.place(f"scree{i % 4}", *at, rng.uniform(0, 6), rng.uniform(0.25, 1.25) * (1.25 if i % 7 == 0 else 0.7), -0.1, 0.8)
     kit.place("tube", ROOMS[1][0] + 3, ROOMS[1][1] - 11, 0.5, 1.0, 0.0, 1.0)
     for i in range(70):

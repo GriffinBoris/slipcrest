@@ -20,7 +20,7 @@ public partial class Landmarks : Node3D
         new("lava", new(-898, -136), .95f, 16),
         new("kite", new(60, 670), .35f, 55),
         new("saltworks", new(-1400, 2070), .12f, 75),
-        new("stacks", new(-2296, 1583), 0, 5),
+        new("stacks", new(-2296, 1588), 0, 5),
         new("arch", new(133, 1627), .46f),
         new("whale", new(2206, 1120), 1.37f)
     ];

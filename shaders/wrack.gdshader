@@ -27,7 +27,7 @@ void fragment(){
 	// Every strap has its own alpha, so that whole ones vanish where the weed is thin.
 	ALPHA_SCISSOR_THRESHOLD=mix(1.02,.3,COLOR.r);
 	// The lower sheet lies in the shadow of the upper one.
-	ALBEDO=scrap.rgb*mix(.42,.62,UV2.y)*mix(1.,.6,damp)*cloudy;
+	ALBEDO=scrap.rgb*mix(.62,1.05,UV2.y)*mix(vec3(1.12,1.,.86),vec3(.62),damp)*cloudy;
 	AO=mix(.6,1.,UV2.y);
 	ROUGHNESS=mix(.9,.55,damp);
 	SPECULAR=.25;

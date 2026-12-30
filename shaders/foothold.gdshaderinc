@@ -34,7 +34,7 @@ vec2 bank_at(vec3 face,float broad,float small){
 	float reach=mix(.045,.42,soak.y)*(.16+1.15*drift)*wind;
 	float ragged=over+reach*.8*(small-.5);
 	// What shows below the ground is the wall of a cutting. Only its lip is dirty.
-	return (1.-smoothstep(vec2(.12,.4)*reach,vec2(1.,2.6)*reach+vec2(0.,.15),vec2(ragged)))*smoothstep(-.55,-.1,over+.4*(small-.5));
+	return (1.-smoothstep(vec2(.12,.4)*reach,vec2(1.,2.6)*reach+vec2(0.,.15),vec2(ragged)))*smoothstep(-.10,.0,over+.12*(small-.5));
 }
 
 vec3 bank_normal(vec3 face,float cover){
@@ -50,7 +50,7 @@ void settle(inout vec3 finish,inout float rough,inout vec3 face,float broad,floa
 	float dirt=bank.y*(1.-bank.x)*smoothstep(.35,.75,small*.6+broad*.5);
 	finish=mix(finish,soil,max(bank.x,.55*dirt));
 	// The corner itself is damp and sees little sky.
-	float damp=soak.x*(1.-smoothstep(0.,.35+.4*broad,abs(over)));
+	float damp=soak.x*(1.-smoothstep(0.,.35+.4*broad,abs(over)))*step(-.1,over);
 	finish*=1.-.42*damp*(1.-bank.x);
 	finish*=1.-.26*bank.y*(1.-bank.x);
 	rough=mix(mix(rough,.42,.6*damp*(1.-bank.x)),mix(.93,.6,soak.x),max(bank.x,.5*dirt));

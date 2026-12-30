@@ -11,7 +11,7 @@ from kit import lean as lean_
 from nature import broken, joints, split
 
 DATA = Path(os.environ.get("ISLAND_SURVEY", ROOT / "assets/island"))
-ANCHOR = np.array((-2296.0, 1583.0))
+ANCHOR = np.array((-2296.0, 1588.0))
 # As dark as the flows of the headland.
 TINT = (0.27, 0.28, 0.31)
 # Middle, how far to look, and the character of each stack: how much higher than its
@@ -257,19 +257,26 @@ def drum(kit, centre, radius, long, turn, seed):
 def blowhole(kit):
     """A lip of spatter and broken crust around a shaft to a cave in the surf."""
     kit.part("lip", 700, DRAPED)
-    a, s = np.meshgrid(np.linspace(0, 2 * np.pi, 97), np.linspace(0, 1, 30), indexing="ij")
+    a, s = np.meshgrid(np.linspace(0, 2 * np.pi, 145), np.linspace(0, 1, 44), indexing="ij")
     ring = np.stack([np.cos(a), np.sin(a)], -1)
     # From the dark of the shaft over the lip and out to the rock.
-    r = np.interp(s, (0, 0.18, 0.40, 0.58, 1), (0.55, 0.95, 1.45, 2.10, 5.4))
-    y = np.interp(s, (0, 0.18, 0.36, 0.50, 0.66, 1), (0.03, 0.10, 0.72, 0.95, 0.50, -0.55))
-    block, crack = joints(a * 2.6, 870, 0.75)
-    rng = np.random.default_rng(871)
-    y = y * (1 + rng.uniform(-0.45, 0.18, 64)[block] * smooth(0.2, 0.5, s) * smooth(0, 0.3, np.minimum(a, 2 * np.pi - a)))
-    y = y - 0.10 * np.exp(-(crack / 0.05) ** 2) * smooth(0.3, 0.45, s) * smooth(1, 0.7, s)
+    r = np.interp(s, (0, 0.14, 0.32, 0.52, 1), (0.55, 0.95, 1.45, 2.20, 5.4))
+    y = np.interp(s, (0, 0.14, 0.28, 0.42, 0.60, 1), (0.03, 0.10, 0.70, 0.86, 0.42, -0.45))
     r = r * (1 + 0.20 * noise(ring * 1.6, 1.0, 872, 3))
     plan = ring * r[..., None]
-    y = y + (0.07 * noise(plan, 0.8, 873, 3) + 0.10 * noise(plan, 1.6, 874, 2)) * smooth(0.1, 0.35, s) * smooth(1.0, 0.8, s)
-    points, f = np.stack([plan[..., 0], y, plan[..., 1]], -1).reshape(-1, 3), grid(97, 30)
+    # The spray has broken the crust into plates, each with its own height and tilt.
+    rng = np.random.default_rng(871)
+    seeds = rng.uniform(-5.6, 5.6, (190, 2))
+    off = (plan + 0.12 * np.stack([noise(plan, 0.7, 875, 2), noise(plan, 0.7, 876, 2)], -1))[..., None, :] - seeds
+    far = np.linalg.norm(off, axis=-1)
+    near = np.argsort(far, -1)[..., :2]
+    first, second = (np.take_along_axis(far, near[..., k:k + 1], -1)[..., 0] for k in (0, 1))
+    own, lie = near[..., 0], np.take_along_axis(off, near[..., :1, None], -2)[..., 0, :]
+    plate = rng.uniform(-0.16, 0.13, 190)[own] + (lie * rng.normal(0, 0.16, (190, 2))[own]).sum(-1)
+    worn = smooth(0.12, 0.30, s) * smooth(1.0, 0.75, s)
+    y = y + (plate - 0.13 * np.exp(-((second - first) / 0.07) ** 2)) * worn
+    y = y + (0.05 * noise(plan, 0.6, 873, 3) + 0.10 * noise(plan, 1.6, 874, 2)) * smooth(0.1, 0.35, s) * smooth(1.0, 0.8, s)
+    points, f = np.stack([plan[..., 0], y, plan[..., 1]], -1).reshape(-1, 3), grid(145, 44)
     if lean(points, f)[:, 1].sum() < 0:
         f = f[:, ::-1]
     kit.use(LAVA, 0.15, TINT)

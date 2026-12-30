@@ -362,7 +362,7 @@ def wrack(kit):
                 f = f[:, ::-1]
             # The upper sheet shows another stretch of the picture the other way round.
             uv = np.stack([x / 2 + 0.37 * k + 0.53 * sheet, 0.5 + (0.5 if sheet == 0 else -0.5) * v * np.minimum(1, wide * swell / 0.45)], -1)
-            left = np.clip(0.60 + 1.1 * noise(plan, 0.7, 640 + k, 2) - 0.25 * np.abs(v), 0, 1) * smooth(0, 0.9, long / 2 - np.abs(x))
+            left = np.clip(0.60 + 1.1 * noise(plan, 0.7, 640 + k, 2) - 0.25 * np.abs(v), 0, 1) * smooth(0, 0.9, long / 2 - np.abs(x)) * smooth(1.0, 0.55, np.abs(v))
             kit.add(p, f, uv, tint=np.repeat(left.reshape(-1, 1), 3, 1), age=float(sheet))
 
     for k, (long, wide, high, sheets) in enumerate(((3.4, 0.62, 0.12, 2), (3.0, 0.44, 0.09, 2), (3.2, 0.20, 0.04, 1))):
@@ -375,7 +375,7 @@ def wrack(kit):
         kit.use(WEED, 0.5, (0.5, 0.5, 0.5))
         rng = np.random.default_rng(660 + k)
         for i in range(15):
-            long = 0.10 + 0.42 * rng.uniform() ** 2.2
+            long = 0.14 + 0.60 * rng.uniform() ** 2.2
             wide = long * rng.uniform(0.22, 0.9)
             c, t = np.array((rng.uniform(-1.5, 1.5), rng.normal(0, 0.62))), rng.uniform(0, 6.28)
             u, v = np.meshgrid(np.linspace(-1, 1, 4), np.linspace(-1, 1, 4), indexing="ij")
@@ -386,7 +386,7 @@ def wrack(kit):
             if lean(p, f)[:, 1].sum() < 0:
                 f = f[:, ::-1]
             uv = np.stack([rng.uniform() + u * long / 2, 0.5 + rng.uniform(-0.12, 0.12) + v * np.minimum(0.36, wide)], -1)
-            left = np.clip(1.05 - 0.85 * r ** 1.5, 0, 1)
+            left = np.clip(1.15 - 1.15 * r, 0, 1)
             kit.add(p, f, uv, tint=np.repeat(left.reshape(-1, 1), 3, 1), age=1.0)
 
 
