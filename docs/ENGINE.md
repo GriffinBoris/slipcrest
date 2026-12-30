@@ -27,6 +27,8 @@ On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses 
 | `erg.bin` | Bilinearly sample the 4096 × 4096 base at 4 m intervals. Decode unsigned height as raw / 128 − 128 m. The bake preserves the prepared lanes in `tools/launch_valley.npy`. |
 | `horizon.bin`, `twilight.bin` | Supply distant shadows for the fixed sun directions. The sun and moon stand north-east, over the sea, so slip faces and canyon walls catch raking light. After changing `DesertSky.Ray`, bake `terrain.py`, `sundial.py` and `coast.py` again. |
 | `sundial.bin`, `sundial_light.bin` | Add the canyon height difference at 2 m spacing. The layer map holds two horizons, rock exposure and trail proximity. `subgrade.bin` constrains cuts into graded roads. |
+| `slickrock.bin` | Replace the bed over 512 × 512 m at 0.25 m spacing, where a wheel has to feel ledges and cracks. Each sample holds the height change in 1/512 m less 64, the share of bare rock, and the height of a boulder in 1/64 m. The ground mesh leaves boulders out, since they are models. |
+| `boulders.bin` | Place those models: shape, position, yaw and size. |
 | `trails.bin` | Supply the centerlines used by route timing, map profiles and roadside markers. Stations measure horizontal distance. |
 | `coast.bin`, `coast_light.bin` | Read absolute height as raw / 256 − 96 m. The layer map carries lighting, material and signed shoreline distance. Blend with the inland bed between Z = −1960 and −1536 m. |
 | `windfield.bin`, `relief.bin`, `loam.bin` | Vary the deposit, softness and woodland floor at smaller scales. `relief.bin` holds one height byte per cell. The shader moves the mesh with it and does not light it, because its lobes read as giant ripples from a distance. |
@@ -91,6 +93,7 @@ After a layout change, run the following in order. Sundial reads the quantized b
 ```sh
 python3 tools/terrain.py
 python3 tools/sundial.py
+python3 tools/slickrock.py
 python3 tools/trail_boards.py
 python3 tools/coast.py
 ```
@@ -129,6 +132,12 @@ c++ -std=c++17 -O3 tools/ground-pack.cpp -o build/ground/pack && build/ground/pa
 c++ -std=c++17 -O3 tools/ground-depth.cpp -o build/depth/bake && build/depth/bake
 tools/godot --headless --import
 ```
+
+### Slickrock
+
+A `Slab` is a square of fine ground. The CPU survey, the ground shader and the wheels read the same samples, so what is drawn is what is felt. `tools/slabs.py` holds what any slab needs: axes, noise, boulder rasters, the file format and the ridge light. `tools/slickrock.py` shapes one mesa with it. Domes, beds, joints, fins, potholes and the garden are lists at the top of that file. Pass `--proof plan.png` for a shaded plan.
+
+To add a slab, write its data with `slabs.write`, append it to `Slab.All` and add its corner to `slab_uv()` in `surface.gdshaderinc`. Cells steeper than 1.6 to 1 that rise past the middle of a machine act as walls. `slickrock.gdshaderinc` colours the deck and `boulder.gdshader` uses the same beds. Bare rock sets grip, digging and plants through `TerrainField.Sundial`.
 
 ### Buildings and the oryx
 

@@ -46,6 +46,14 @@ public partial class WorldContacts : RefCounted
             hit = query.Hit;
             lever = query.Lever;
         }
+        if (sand.Field is { } field && Slab.At(p.X, p.Z) != null)
+        {
+            var query = new SurfaceProbe(p, body.Orientation.Z, (float)body.BodyReach,
+                (float)body.BodyRadius, hit, lever);
+            Slab.Contact(field, ref query);
+            hit = query.Hit;
+            lever = query.Lever;
+        }
         if (hit.W <= 0) return;
         var normal = new Vector3(hit.X, hit.Y, hit.Z);
         if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z) < 2)

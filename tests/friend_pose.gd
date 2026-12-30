@@ -230,7 +230,7 @@ func landscapes():
 				for j in m.wheels.size():
 					if m.wheels[j].contact:
 						ok = ok and m.wheels[j].hit == other.wheels[j].previous
-		expect(ok, "model %d all 13 starts" % kind)
+		expect(ok, "model %d every start" % kind)
 		var touched = terrain.touched
 		m.p.y += 6.
 		for i in 4:

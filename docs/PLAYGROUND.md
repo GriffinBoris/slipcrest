@@ -1,6 +1,6 @@
 # Riding the desert
 
-In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 13 starts share the same terrain and tracks.
+In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 14 starts share the same terrain and tracks.
 
 ## Find a line
 
@@ -17,6 +17,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | The Great Sea | Ride east into open dunes. Try the same climb with a gentle throttle and then with paddle tires. |
 | Razorback | Follow the ridge around Lost Lake. |
 | High Divide | Look for Sunset Rim along the western plateau. |
+| Whetstone Mesa | Follow the low line between the whalebacks. Climb the butte from its north side, then try the boulder garden from the easy eastern edge to the crawler line in the west. The rock tongue leads down to Red Bluff. |
 | Mirage Flats | Launch south across the salt pan. Choose **Half-mile drag** in the garage for a timed run. |
 | Heron Wash | Cross both channels or take the dry bank. Watch the wakes from **Replay / Photo**. |
 

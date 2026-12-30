@@ -43,12 +43,16 @@ public partial class TerrainField
             return z <= Coast.Blend ? shore : Mix(shore, Dunes(x, z), Smooth(Coast.Blend, Coast.Start, z));
         }
         double h = Dunes(x, z) + ReliefChange(x, z);
+        if (Slab.At(x, z) is { } slab) return h + slab.Rise(x, z);
         if (Abs(x) < 12 && z is > 30 and < 65)
             return h + .55 * Smooth(30, 42, z) * (1 - Smooth(53, 65, z)) * (1 - Smooth(4, 12, Abs(x)));
         if (x is >= -536 and <= 426 && z is >= -326 and <= 810 && (x < -120 || x > 249))
             return District(new((float)x, (float)z), h);
         return h;
     }
+
+    // The bed as the mesh shows it, before the boulders that stand on it.
+    internal double Drawn(double x, double z) => Base(x, z) - (Slab.At(x, z)?.Boulder(x, z) ?? 0);
 
     public Vector2 Surface(double x, double z)
     {

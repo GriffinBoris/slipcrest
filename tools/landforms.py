@@ -351,6 +351,15 @@ def rubble(kind):
     return build
 
 
+def fallen(kind):
+    """A block as large as a machine, for the garden on Whetstone Mesa."""
+
+    def build(p):
+        return boulder(p, (0, 0.10, 0), 0.95, 140 + 7 * kind, 10, 0.8)
+
+    return build
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     only = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
@@ -361,6 +370,7 @@ def main():
         ("blockA", rubble(0), (-1.5, -0.8, -1.5), (1.5, 1.5, 1.5), 0.026, 460, -0.6),
         ("blockB", rubble(1), (-1.5, -0.8, -1.5), (1.5, 1.5, 1.5), 0.026, 460, -0.6),
         ("blockC", rubble(2), (-1.5, -0.8, -1.5), (1.5, 1.5, 1.5), 0.026, 460, -0.6),
+        *((f"boulder{k}", fallen(k), (-1.5, -1.2, -1.5), (1.5, 1.4, 1.5), 0.022, 2600, -1.1) for k in range(4)),
     ]
     for part in parts:
         if not only or part[0] in only:

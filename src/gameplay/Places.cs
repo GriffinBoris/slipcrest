@@ -10,7 +10,7 @@ internal static class Places
 {
     // IDs persist in profiles, camps and invitations. Never recycle a retired ID.
     internal const int Launch = 0, Sea = 1, Razor = 2, Divide = 4, Pass = 5,
-        Heron = 14, Beach = 15, Alder = 16, Whale = 17, Mirage = 18, Wells = 19, Six = 20, Iron = 21;
+        Heron = 14, Beach = 15, Alder = 16, Whale = 17, Mirage = 18, Wells = 19, Six = 20, Iron = 21, Whetstone = 22;
 
     private static readonly Place[] Table =
     [
@@ -36,6 +36,8 @@ internal static class Places
             360, DesertMap.NEEDLES, new(60, 87), Dust: true),
         new(Divide, "High Divide", new(-955, 1018), 0, "Take Sunset Rim along the western plateau.",
             390, DesertMap.CAMP, new(-70, 84), Balloon: true),
+        new(Whetstone, "Whetstone Mesa", new(-1441, 962), 0, "Climb the stepped butte, thread the fins, or take the rock tongue down to Red Bluff.",
+            300, DesertMap.SCREE, new(26, -8)),
         new(Mirage, "Mirage Flats", new(1330, -1180), 0, "Run the standing half mile south across the salt pan.",
             200, DesertMap.SCREE, new(-191, -47), Dust: true),
         new(Heron, "Heron Wash", new(Wash.X, Wash.Z - 78), 0, "Cross both channels or follow the dry bank around the wash.",

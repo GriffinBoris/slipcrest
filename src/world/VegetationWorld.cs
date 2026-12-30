@@ -56,7 +56,7 @@ public partial class VegetationWorld : RefCounted
         if (Abs(p.X) < 6 && Abs(p.Y - 123) < 288
             || Abs(p.X + 484) < 14 && Abs(p.Y - 575) < 215 || Abs(p.X - 149) < 62 && Abs(p.Y + 123) < 142) return false;
         if (p.DistanceSquaredTo(TerrainField.Garage) < 2240 || p.DistanceSquaredTo(TerrainField.Mine) < 2240) return false;
-        return TerrainField.Track(p.X, p.Y) <= .33;
+        return TerrainField.Track(p.X, p.Y) <= .33 && !(Slab.At(p.X, p.Y)?.Rock(p.X, p.Y) > .25);
     }
 
     // Small, connected stands of grass and scrub on the capillary fringe.

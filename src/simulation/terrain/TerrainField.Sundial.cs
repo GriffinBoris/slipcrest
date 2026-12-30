@@ -109,7 +109,7 @@ public partial class TerrainField
         double f = u - (int)u;
         double Row(int k) => Mix(data[k], data[k + 4], f);
         float Sample(int k) => (float)(Mix(Row(k), Row(k + Side * 4), v - (int)v) / 255);
-        return new(Sample(n), Sample(n + 1));
+        return new((float?)Slab.At(x, z)?.Rock(x, z) ?? Sample(n), Sample(n + 1));
     }
 
     internal static double Trail(double x, double z) => 12 * (1 - Sundial(x, z).Y);

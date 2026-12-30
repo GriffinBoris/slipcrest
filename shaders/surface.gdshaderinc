@@ -18,6 +18,10 @@ uniform int climate;
 uniform vec2 evening;
 uniform sampler2D region_height : repeat_disable, filter_linear;
 uniform sampler2D region_layers : repeat_disable, filter_linear;
+// Fine ground for whole places, four samples per metre. The light holds the
+// normal of the bed, its bare rock and the open sky. See Slab.cs.
+uniform sampler2DArray slabs : repeat_disable, filter_linear;
+uniform sampler2DArray slab_light : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D twilight_tex : repeat_enable, filter_linear;
 uniform float cell_pitch;
 // Topography is signed relief relative to the erg. Blue records bedrock
@@ -25,11 +29,21 @@ uniform float cell_pitch;
 vec2 sundial_uv(vec2 p){
 	return (p+vec2(2049.,1537.))/vec2(4096.,10240.);
 }
+// Texture coordinates and layer of the slab at a point. The layer is negative outside.
+vec3 slab_uv(vec2 p){
+	vec2 at=p-vec2(-1728.,764.);
+	bool inside=all(greaterThanEqual(at,vec2(0.))) && all(lessThan(at,vec2(511.75)));
+	return vec3((at*4.+.5)/2048.,inside?0.:-1.);
+}
 bool in_canyon(vec2 p){
 	return all(lessThan(abs(p-vec2(0.,512.)),vec2(2044.)));
 }
 vec2 sundial(vec2 p){
-	return in_canyon(p)?textureLod(region_layers,sundial_uv(p),0.).ba:vec2(0.);
+	if(!in_canyon(p))return vec2(0.);
+	vec2 local=textureLod(region_layers,sundial_uv(p),0.).ba;
+	vec3 slab=slab_uv(p);
+	if(slab.z>=0.)local.x=textureLod(slab_light,slab,0.).b;
+	return local;
 }
 float canyon_height(vec2 p){
 	if(!in_canyon(p) || (abs(p.x)<270. && p.y> -280. && p.y<270.))return 0.;
@@ -54,6 +68,8 @@ vec3 geology(vec2 p){
 		if(!shore && inland>=1.)return vec3(occ,0.,0.);
 	}
 	vec4 local=textureLod(region_layers,shore?coast_uv(p):sundial_uv(p),0.);
+	vec3 slab=slab_uv(p);
+	if(slab.z>=0.)local.b=textureLod(slab_light,slab,0.).b;
 	vec2 depths=min(vec2(1.),local.rg*local.rg*18.926);
 	occ=mix(mix(depths.r,depths.g,gold),occ,inland);
 	return shore?vec3(occ,clamp(-coast_material(local).x,0.,1.),0.):vec3(occ,local.ba);
@@ -73,6 +89,8 @@ float base(vec2 p){
 		return mix(coast,dunes(p),smoothstep(-1960.,-1536.,p.y));
 	}
 	float h=dunes(p)+canyon_height(p);
+	vec3 slab=slab_uv(p);
+	if(slab.z>=0.)return h+textureLod(slabs,slab,0.).r*127.998046875-64.;
 	if(abs(p.x)<12. && p.y>30. && p.y<65.){
 		float rise=.55*smoothstep(30.,42.,p.y)*(1.-smoothstep(53.,65.,p.y));
 		return h+rise*(1.-smoothstep(4.,12.,abs(p.x)));

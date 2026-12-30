@@ -37,6 +37,7 @@ uniform float pixel_filter=1.;
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/aggregate.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
+#include "res://shaders/slickrock.gdshaderinc"
 #include "res://shaders/coastal_soil.gdshaderinc"
 #include "res://shaders/shore_sand.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
@@ -176,7 +177,12 @@ void vertex(){
 		radius=mix(radius,.94+.004*span,face);
 		vec2 e=vec2(max(radius,step_size*.58),0.);
 		vec2 slope;
-		if(surveyed(p)>60.){
+		vec3 slab=slab_uv(p);
+		if(slab.z>=0.){
+			vec2 lie=textureLod(slab_light,slab,log2(max(1.,4.*e.x))).rg*2.-1.;
+			slope=lie*inversesqrt(max(.01,1.-dot(lie,lie)));
+		}
+		else if(surveyed(p)>60.){
 			vec2 lie=textureLod(bed_grade,(p+vec2(2049.,3073.))*SURVEY,log2(max(1.,e.x))).rg*2.-1.;
 			slope=lie*inversesqrt(max(.01,1.-dot(lie,lie)));
 		}
@@ -316,6 +322,18 @@ void fragment(){
 		vec2 lie=textureGrad(bed_grade,(p+vec2(2049.,3073.))*SURVEY,dx*SURVEY,dy*SURVEY).rg*2.-1.;
 		vec3 grade=mat3(VIEW_MATRIX)*vec3(lie.x,sqrt(max(.01,1.-dot(lie,lie))),lie.y);
 		NORMAL=normalize(mix(NORMAL,grade,survey));
+	}
+	// Fine ground has its own light at any distance.
+	vec3 slab=slab_uv(p);
+	float slab_sky=1.;
+	float bald=0.; // Worn rock on a deck. Its walls stay part of the canyon.
+	if(slab.z>=0.){
+		vec4 fine_light=textureGrad(slab_light,slab,dx/512.,dy/512.);
+		vec2 lie=fine_light.rg*2.-1.;
+		NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(lie.x,sqrt(max(.01,1.-dot(lie,lie))),lie.y));
+		slab_sky=fine_light.a;
+		vec2 rim=min(slab.xy,1.-slab.xy)*512.;
+		bald=smoothstep(.50,.72,sqrt(max(.01,1.-dot(lie,lie))))*smoothstep(2.,24.,min(rim.x,rim.y));
 	}
 	vec2 slope=vec2(0.);
 	float cut=groove;
@@ -506,7 +524,7 @@ void fragment(){
 	// Use height as the vertical texture axis so near-vertical faces keep
 	// their strata right down to the scree, without climbing UV streaks.
 	float rock_shade=0.;
-	if(face>.001){
+	if(face>.001 && bald<1.){
 		vec2 at=p-vec2(12698.,-670.);
 		float level=wp.y+.048*at.x-.015*at.y+2.1*mantle+.51*mineral;
 		vec2 uv=vec2((at.x+.85*at.y)*.61,level);
@@ -563,6 +581,14 @@ void fragment(){
 		}
 		sand=mix(sand,red,rock);
 		bump+=rock*vec2(streaks-.5,shale-.5)*.42;
+	}
+	if(face>.001 && bald>0.){
+		Slickrock stone_bed=slickrock(wp,mat3(INV_VIEW_MATRIX)*NORMAL,vec3(dx.x,vertical.x,dx.y),vec3(dy.x,vertical.y,dy.y));
+		// Grains blow across the edge of a pocket and leave no outline.
+		float bare=bald*smoothstep(.22,.78,face+.5*(bed_noise(p*3.1)-.5)*coarse+.35*(mineral-.5));
+		sand=mix(sand,stone_bed.colour,bare);
+		NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*stone_bed.slope*bare*clean);
+		rock_shade=mix(rock_shade,stone_bed.shade,bare);
 	}
 	float salt=playa(p);
 	if(salt>0.){
@@ -767,7 +793,7 @@ void fragment(){
 		}
 	}
 	AO=(1.-trench*.24-.35*max(0.,lip))*(1.+.22*min(bend_light,0.));
-	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*ambient_cut)*lump.sky,.043,1.);
+	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*ambient_cut)*lump.sky*slab_sky,.043,1.);
 	// Glints are part of the light pass, so they respect light angle,
 	// occlusion and headlights. No emissive sparkle on a dark night.
 }

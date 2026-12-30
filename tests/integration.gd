@@ -52,7 +52,7 @@ func test_garage():
 		expect(g.site == id and not visited.has(id), "unique place " + str(id))
 		visited[id] = g.start_at(id)
 		change(g, "Drop zone")
-	expect(g.site == 0 and visited.size() == 13, "one circuit of all starts")
+	expect(g.site == 0 and visited.size() == spec.PlaceIds.size(), "one circuit of all starts")
 	for id in [-1, 3, 6, 8, 9, 10, 11, 12, 13, 255]:
 		expect(g.start_at(id) == Vector2.ZERO and g.place_name(id) == "Launch Valley", "retired drop " + str(id))
 	for n in 3:

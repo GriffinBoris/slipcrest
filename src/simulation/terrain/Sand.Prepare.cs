@@ -1,5 +1,6 @@
 using Godot;
 using Slipcrest.Rendering.Terrain;
+using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -10,11 +11,13 @@ public partial class Sand
     internal void Prepare(LoadingSteps steps)
     {
         Task<Image>? bed = null, light = null, slopes = null, detail = null;
+        Task<Image[]>? rock = null;
         steps.Add("Surveying the coast", 2, () =>
         {
             if (region_height == null) bed = Task.Run(field.RegionHeightImage);
             if (region_layers == null) light = Task.Run(field.RegionLayersImage);
             if (grade == null) slopes = Task.Run(field.GradeImage);
+            if (!Slabbed) rock = Task.Run(() => Slab.All.Select(slab => slab.Light(field)).ToArray());
             if (GroundMesh.sand_table == null) detail = Task.Run(SandDetail.TableImage);
         });
         steps.Add("Raising the dunes", 4, () => texture());
@@ -41,6 +44,13 @@ public partial class Sand
             if (!slopes.IsCompleted) return false;
             using var image = slopes.GetAwaiter().GetResult();
             grade = ImageTexture.CreateFromImage(image);
+            return true;
+        });
+        steps.Add("Splitting the slickrock", 2, () =>
+        {
+            if (rock == null) return true;
+            if (!rock.IsCompleted) return false;
+            LoadSlabs(new(rock.GetAwaiter().GetResult()));
             return true;
         });
         steps.Add("Tracing the horizon", 2, () => shadow_texture());

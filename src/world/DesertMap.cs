@@ -90,6 +90,7 @@ public partial class DesertMap : RefCounted
         {
             return true;
         }
+        if (Slab.At(p.X, p.Y) != null) return true;
         foreach (ref readonly var place in Places.All)
         {
             Vector2 local = p - place.At;

@@ -89,6 +89,7 @@ public partial class Sand : RefCounted
     private static ImageTexture region_height;
     private static ImageTexture region_layers;
     private static ImageTexture grade;
+    private static Texture2DArray slabs, slab_light;
     private static ImageTexture surf_exposure;
     private static ImageTexture twilight;
     public bool storm
@@ -278,6 +279,35 @@ public partial class Sand : RefCounted
             grade = ImageTexture.CreateFromImage(image);
         }
         return grade;
+    }
+
+    // Whether the fine ground is on the GPU. Its light takes a moment to work out,
+    // so loading gives it finished images.
+    internal static bool Slabbed => slab_light != null;
+
+    internal void LoadSlabs(Godot.Collections.Array<Image> light)
+    {
+        slabs = Stack(Slab.HeightImages());
+        slab_light = Stack(light);
+    }
+
+    private static Texture2DArray Stack(Godot.Collections.Array<Image> layers)
+    {
+        var texture = new Texture2DArray();
+        texture.CreateFromImages(layers);
+        return texture;
+    }
+
+    public Texture2DArray slab_texture()
+    {
+        if (!Slabbed) LoadSlabs(new(Slab.All.Select(slab => slab.Light(field))));
+        return slabs;
+    }
+
+    public Texture2DArray slab_light_texture()
+    {
+        slab_texture();
+        return slab_light;
     }
 
     public ImageTexture reef_texture()

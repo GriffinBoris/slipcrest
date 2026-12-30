@@ -83,7 +83,7 @@ func test_ridge_parking(s: Sand):
 			for w in m.wheels:
 				var foot: Vector3 = m.p + m.basis * (w.anchor - Vector3.UP * w.radius)
 				lifted = maxf(lifted, foot.y - s.height(foot.x, foot.z) - w.sag * m.basis.y.y)
-		expect(lifted < .015, "stock vehicle %d reaches the ground at all 13 starts" % model)
+		expect(lifted < .015, "stock vehicle %d reaches the ground at every start" % model)
 
 
 func test_flight(s, quad):

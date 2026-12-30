@@ -11,6 +11,8 @@ public partial class SandSimulation
     private Runtime.Sand Owner => (Runtime.Sand)GodotObject.InstanceFromId(_owner)!;
     public void BindSurface(TerrainField? field) => _surface = field;
 
+    internal TerrainField? Field => _surface;
+
     private double BedAt(Vector2I cell)
     {
         if (_surface == null) return Owner._bed_height(cell);

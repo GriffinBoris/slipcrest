@@ -10,7 +10,8 @@ const SIZE:=Vector2i(256,32)
 const SITES:=[Vector2(-214,-242),Vector2(-206,-170),Vector2(337,337),Vector2(1330,-600),Vector2(1010,-560),Vector2(505,-520),Vector2(430,-1340),Vector2(150,-1920),Vector2(70,-2140),Vector2(-137,-86),
 	Vector2(-344,642),Vector2(-127,576),Vector2(-910,-545),Vector2(-998,-642),
 	Vector2(0,-2562),Vector2(216,-2350),Vector2(-828,-1950),Vector2(-4092,-2340),
-	Vector2(4092,-2450),Vector2(-8184,-1973),Vector2(0,-1536),Vector2(-144,-2510)]
+	Vector2(4092,-2450),Vector2(-8184,-1973),Vector2(0,-1536),Vector2(-144,-2510),
+	Vector2(-1441,962),Vector2(-1532,1150),Vector2(-1612,1010),Vector2(-1350,850),Vector2(-1728,900)]
 var failures:=0
 
 func _initialize():
@@ -53,6 +54,8 @@ void fragment(){
 	mat.set_shader_parameter("relief_tex",world.relief_texture())
 	mat.set_shader_parameter("loam_tex",world.loam_texture())
 	mat.set_shader_parameter("region_height",world.region_height_texture())
+	mat.set_shader_parameter("slabs",world.slab_texture())
+	mat.set_shader_parameter("slab_light",world.slab_light_texture())
 	var checks:=0
 	for site:Vector2 in SITES:
 		mat.set_shader_parameter("anchor",site)

@@ -2,7 +2,7 @@
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Ride solo, split the screen, or share a desert with up to nine friends. Pick one of 13 starts on the same map. Follow the dry river from Iron Cut past Heron Wash to Alder Flats and the ocean. Head west for the plateau trails, east for the dunes of The Great Sea or northeast for the half mile at Mirage Flats.
+Ride solo, split the screen, or share a desert with up to nine friends. Pick one of 14 starts on the same map. Follow the dry river from Iron Cut past Heron Wash to Alder Flats and the ocean. Head west for the plateau trails, east for the dunes of The Great Sea or northeast for the half mile at Mirage Flats.
 
 | Vehicle | Ride |
 |---|---|

@@ -199,6 +199,8 @@ public partial class GroundMesh : MeshInstance3D
         bind_surface("twilight_tex", model.twilight_texture());
         bind_surface("region_height", model.region_height_texture());
         bind_surface("region_layers", model.region_layers_texture());
+        bind_surface("slabs", model.slab_texture());
+        bind_surface("slab_light", model.slab_light_texture());
         tracks.Setup(shared);
         _bind_tracks();
         bind_surface("distant_count", FAR_WIDTH);
@@ -265,6 +267,7 @@ public partial class GroundMesh : MeshInstance3D
         gravel.SetShaderParameter(key, value);
         _blades.SetShaderParameter(key, value);
         LifeShapes.rock.SetShaderParameter(key, value);
+        World.Boulders.Stone.SetShaderParameter(key, value);
     }
 
     public void detail(bool lean)

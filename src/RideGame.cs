@@ -320,6 +320,7 @@ public partial class RideGame : Node
         outposts = new Outposts();
         desert.AddChild(outposts);
         outposts.sync(sand);
+        desert.AddChild(Slipcrest.World.Boulders.Build());
     }
 
     private void PrepareWater()

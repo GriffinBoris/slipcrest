@@ -32,7 +32,7 @@ public partial class RideAtlas
 
     private void DrawPlaces(AtlasInk pen, Machine m, bool focused = false)
     {
-        int visible = focused ? 9 : Places.All.Length + 1;
+        int visible = focused ? 9 : 14;
         int pitch = focused ? 46 : 30;
         int start = Clamp(index - visible + 1, 0, Max(0, _rows.Count - visible));
         const int top = 232;

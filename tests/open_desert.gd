@@ -224,7 +224,7 @@ func menu_and_map():
 	var destinations := {}
 	for row in atlas.rows:
 		if row[2]: destinations[row[0]] = row[1]
-	expect(destinations.size() == 13, "all thirteen starts share the map")
+	expect(destinations.size() == spec.PlaceIds.size(), "all starts share the map")
 	for id in spec.PlaceIds:
 		expect(destinations.get(spec.PlaceName(id)) == spec.PlaceAt(id), "map destination %d" % id)
 	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
