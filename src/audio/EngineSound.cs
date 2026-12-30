@@ -15,7 +15,7 @@ public partial class EngineSound : Node
     private RideGame? _game;
     private Vector3 _right;
     private int _kind, _side, _gear;
-    private double _gas, _charge, _boost, _effort, _revs, _scatter, _impact, _bump, _landing;
+    private double _gas, _charge, _boost, _spin, _effort, _revs, _scatter, _impact, _bump, _landing;
     private bool _started, _clutch, _crash, _loaded, _frozen, _wet;
     private bool _running;
     public GArray players = new();
@@ -169,15 +169,20 @@ public partial class EngineSound : Node
         if (_started && _clutch != m.clutch_pressed) Hit(Clip.Clutch_In, .07);
         if (_kind == Machine.UTV)
         {
-            Loop(Clip.Spool, Bus.Engine, .035 * m.boost, .5 + .3 * m.boost, front);
+            // The wheel of the turbo takes a moment to spin up, and sings on as it runs down.
+            _spin += (m.boost - _spin) * (1 - Exp(-dt * (m.boost > _spin ? 2.2 : 1.5)));
+            Loop(Clip.Spool, Bus.Engine, .065 * _spin * _spin, .6 + _spin * (.4 + .5 * rpm / 9500), front);
             if (throttle > .23) _charge = Min(1.2, _charge + dt);
             if (_loaded && throttle < .18 && _boost > .19 && rpm > 3600)
             {
-                Hit(Clip.Valve, (.04 + .12 * _boost) * (.4 + .6 * _charge), 1.05 - .2 * _charge, front);
+                Hit(Clip.Valve, (.03 + .07 * _boost) * (.4 + .6 * _charge), 1.05 - .2 * _charge, front);
                 _charge = 0;
             }
             _boost = Max(m.boost, _boost - dt * 1.4);
         }
+        // The supercharger is geared to the crank and only works hard under load.
+        if (_kind == Machine.TRUCK)
+            Loop(Clip.Blower, Bus.Engine, .19 * Mathf.SmoothStep(1800, 7000, rpm) * (.2 + .8 * _gas), rpm / 8200, front);
         if (throttle > .65) _loaded = true;
         if (throttle < .18) _loaded = false;
         _started = true;
