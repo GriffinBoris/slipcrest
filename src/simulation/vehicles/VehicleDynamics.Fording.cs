@@ -49,17 +49,16 @@ public partial class VehicleDynamics
     private void Ford(Basis basis, Vector3 position, Vector3 velocity, Vector3 spin, double fore, double aft)
     {
         var hull = Hulls[_kind];
-        double height = .46 * Com + Com - hull.Clearance;
         for (int i = -1; i <= 1; i += 2)
         {
             var foot = Keel(basis, i);
-            double depth = Clamp((i > 0 ? fore : aft) - position.Y - foot.Y, 0, height);
+            double depth = Clamp((i > 0 ? fore : aft) - position.Y - foot.Y, 0, FrameHeight);
             if (depth <= 0) continue;
             var point = foot + basis.Y * (float)(.5 * depth);
             var v = velocity + spin.Cross(point);
             double x = v.Dot(basis.X), z = v.Dot(basis.Z), sinking = _swell - v.Y;
             var (plate, rake, along) = Plough(depth, i, basis, v);
-            double lift = .5 * hull.Volume * WheelImmersion.Density * Gravity * depth / height;
+            double lift = .5 * hull.Volume * WheelImmersion.Density * Gravity * depth / FrameHeight;
             lift += plate * Max(0, Abs(z) * rake + sinking / (1 + 4 * _dt * plate / _mass));
             double across = .5 * WheelImmersion.Density * v.Length() * .44 * FrameLength * depth;
             along /= 1 + 2 * _dt * along / _mass;
@@ -72,6 +71,8 @@ public partial class VehicleDynamics
     }
 
     private double FrameLength => .66 * Wheelbase;
+    // From the skid plate to the top of the engine.
+    private double FrameHeight => 1.46 * Com - Hulls[_kind].Clearance;
 
     // The middle of the skid plate under the front half of the frame or the rear.
     private Vector3 Keel(Basis basis, int half) =>
@@ -82,9 +83,10 @@ public partial class VehicleDynamics
     private (double Plate, double Rake, double Drag) Plough(double depth, int half, Basis basis, Vector3 motion)
     {
         double width = Hulls[_kind].Width, q = .5 * WheelImmersion.Density * motion.Length();
-        double plate = q * .16 * FrameLength * width * Min(1, depth / .15);
+        double plate = q * .16 * FrameLength * width * Min(1, depth / .3);
         // The nose curves up, so the deeper it goes the steeper it meets the water.
         double rake = Clamp((half > 0 ? .35 + depth : .1) + basis.Z.Y, 0, .7);
-        return (plate, rake, q * .1 * width * depth + plate * rake * rake);
+        // It enters with the low and narrow parts first. The blunt ones follow by degrees.
+        return (plate, rake, q * .1 * width * depth * Min(1, depth / FrameHeight) + plate * rake * rake);
     }
 }
