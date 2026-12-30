@@ -65,6 +65,7 @@ public partial class Hunt : RefCounted
                     AudioStreamWav source = sourceValue.As<AudioStreamWav>();
                     AudioStreamPlayer s = new AudioStreamPlayer();
                     s.Stream = source;
+                    s.Bus = "Body";
                     if (g.active == 2)
                     {
                         s.Bus = new GArray { "Main left", "Main right" }[i].AsString();

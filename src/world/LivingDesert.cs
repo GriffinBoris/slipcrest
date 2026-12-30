@@ -35,6 +35,7 @@ public partial class LivingDesert : Node3D
     public override void _Ready()
     {
         wings.Stream = GD.Load<AudioStreamWav>("res://assets/audio/wings.wav");
+        wings.Bus = "World";
         AddChild(wings);
         DesertFauna builder = new DesertFauna();
         GDict library = builder.build();

@@ -100,20 +100,20 @@ func audio(sand):
 	m.sand_work = 1.4
 	m.v.z = 18.
 	motor.mix_engine(m,.21,true)
-	expect(motor.cues[spec.EngineSoundIntake].playing and motor.cues[spec.EngineSoundStones].playing,"throttle onset and grit")
+	expect(motor.BandLevel(6) > 0 and (motor.Level("scatter") > 0 or motor.Level("roost") > 0),"throttle onset and grit")
 	m.throttle = 0.
 	m.gear += 1
 	motor.mix_engine(m,.02,true)
-	expect(motor.cues[spec.EngineSoundValve].playing and motor.cues[spec.EngineSoundShift].playing,"boost dump and gear click")
+	expect(motor.Level("valve") > 0 and motor.Level("shift") > 0,"boost dump and gear click")
 	var playbacks := []
-	for player in motor.players + motor.cues:
+	for player in motor.players:
 		if player.playing:
 			playbacks.append(weakref(player.get_stream_playback()))
 	motor.set_frozen(true)
-	expect(motor.cues[spec.EngineSoundShift].stream_paused,"cues pause")
+	expect(motor.players[2].stream_paused,"cues pause")
 	motor.set_frozen(false)
 	motor.mix_engine(m,.2,false)
-	expect(motor.cues.all(func(c):return not c.playing),"cues obey mute")
+	expect(motor.ActiveVoices() == 0,"cues obey mute")
 	var other = MachineApi.Create(sand,spec.MachineTruck)
 	other.spawn(Vector2(10.,0.))
 	other.v.x = -26.

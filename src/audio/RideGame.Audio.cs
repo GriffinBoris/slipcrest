@@ -10,7 +10,7 @@ public partial class RideGame
 
     internal void Cue(Clip sound, float rate = 1)
     {
-        if (!audio_on || !AudioBank.Ready || !IsInsideTree()) return;
+        if (!audio_on || !AudioBank.Ready || !IsInsideTree() || views.Count == 0) return;
         ref var player = ref (sound < Clip.Count ? ref _buttons : ref _raceSound);
         if (player == null)
         {

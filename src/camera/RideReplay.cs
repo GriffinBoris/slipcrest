@@ -111,6 +111,7 @@ public partial class RideReplay : RefCounted
     {
         if (live)
         {
+            foreach (Variant motor in game.motors) motor.As<EngineSound>().EndReplay();
             history.RestoreLive();
             for (int i = 0; i < game.cameras.Count; i++)
             {
@@ -222,6 +223,8 @@ public partial class RideReplay : RefCounted
         {
             playing = false;
         }
+        for (int i = 0; i < game.motors.Count; i++)
+            game.motors[i].As<EngineSound>().Replay(history.Last - cursor, speed, game.audio_on && playing && i == focus);
         int sample = history.Seek(cursor);
         if (sample != spray_frame)
         {

@@ -73,14 +73,8 @@ public partial class RideProbe : RefCounted
                 foreach (Variant engineValue in game.motors)
                 {
                     EngineSound engine = engineValue.As<EngineSound>();
-                    GD.Print("  Mixer streams ", engine.voices.Count, " skips ", engine.skips());
-                    ok = ok && engine.voices.Count == 7;
-                    foreach (Variant voiceValue in engine.voices)
-                    {
-                        MotorVoice voice = voiceValue.As<MotorVoice>();
-                        // A primed buffer can have joins even if mixing stalled on a layout switch.
-                        ok = ok && voice.joins > 0 && voice.playback.GetPlaybackPosition() > 0.0;
-                    }
+                    GD.Print("  Mixer streams ", engine.players.Count, " skips ", engine.skips());
+                    ok = ok && engine.players.Count == 4 && engine.Advancing;
                 }
                 foreach (Variant mValue in game.riders)
                 {
