@@ -74,7 +74,6 @@ internal sealed class ReliefMap
         // Open any lazy survey files on the calling thread. Workers below
         // read immutable managed arrays, never mutable pages or textures.
         _ = field.Base(401, 420);
-        _ = TerrainField.ParkFloor(12288, 0);
         _ = Coast.Bed;
         _ = Coast.Layers;
         bool flooded = field.Flooded;

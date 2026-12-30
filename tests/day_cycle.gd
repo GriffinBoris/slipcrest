@@ -6,7 +6,7 @@ static var SandApi = load("res://src/simulation/terrain/Sand.cs")
 const Desert = preload("res://src/rendering/terrain/DesertSky.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
-const Camp = preload("res://src/world/DesertCamp.cs")
+const Camp = preload("res://src/world/Outposts.cs")
 var checks := 0
 var failures := 0
 

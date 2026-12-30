@@ -139,10 +139,6 @@ public partial class DesertSky : Node3D
         we.Environment = env;
         AddChild(we);
         AddChild(key);
-        if (DisplayServer.GetName() != "headless")
-        {
-            AddChild(new DesertCamp());
-        }
         key.LightColor = new Color("fff0df");
         key.LightEnergy = 3.06f;
         key.ShadowEnabled = true;
