@@ -77,6 +77,7 @@ public partial class RideGame
 
     private void SettleViews()
     {
+        sand.soil.PreparePages();
         if (!training && @event.kind == RideEvents.FREE)
             landscape.follow(sand, session.playing && session.remote != null ? session.pair(this) : riders);
         foreach (Variant camera in cameras) camera.As<ChaseCamera>().initialized = false;

@@ -1,4 +1,5 @@
 using Godot;
+using System.Runtime.CompilerServices;
 using Slipcrest.Runtime;
 using Slipcrest.Rendering.Terrain;
 
@@ -15,7 +16,7 @@ public partial class LoadingFixture : RefCounted
 
     // Never keep an instance across a collection. The finalizer releasing
     // the previous script owner used to race the next native binding.
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Construct() => GC.KeepAlive(new Machine());
 
     public bool ScriptLifetime()
@@ -28,6 +29,19 @@ public partial class LoadingFixture : RefCounted
         }
         GC.WaitForPendingFinalizers();
         return ResourceLoader.HasCached("res://src/simulation/vehicles/Machine.cs");
+    }
+
+    public bool PreparedPages()
+    {
+        var sand = new Sand();
+        sand.add(Vector2I.Zero, -.02, 0, false);
+        sand.soil.PreparePages();
+        if (sand.tiles.Count != 1) return false;
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        sand.soil.PreparePages();
+        for (int i = 1; i <= 16; ++i)
+            sand.add(new Vector2I(i * Sand.TILE, 0), -.02, 0, false);
+        return sand.tiles.Count == 17 && GC.GetAllocatedBytesForCurrentThread() - start < 256 * 1024;
     }
 
     // Count work, not elapsed time. Empty squares need no renderer.

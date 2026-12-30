@@ -8,6 +8,7 @@ namespace Slipcrest.Simulation.Terrain;
 public partial class SandSimulation : RefCounted
 {
     private readonly SoilGrid _grid = new();
+    internal void PreparePages() => _grid.Prepare();
     internal readonly World.CoastalForest Forest = new();
 #if DEBUG
     public long PageLoads => _grid.PageLoads;
