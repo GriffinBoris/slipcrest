@@ -328,9 +328,10 @@ public partial class VehicleDynamics
     {
         var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
         var wet = WheelImmersion.Measure(wash.Depth, hubY, tire.radius, tire.width, !_quad, axle.Y, wash.Surface);
-        if (tire.front || lead <= 0 || wet.Height <= 0 || _speed <= 0) return wet;
+        double speed = velocity.Dot(basis.Z);
+        if (tire.front || lead <= 0 || wet.Height <= 0 || speed <= 0) return wet;
         var front = _wheels[tire.anchor.X < 0 ? 1 : 0];
-        double transit = Wheelbase / _speed;
+        double transit = Wheelbase / speed;
         double drift = velocity.Dot(basis.X) + .5 * spin.Dot(basis.Y) * (front.anchor.Z + tire.anchor.Z);
         double offset = front.anchor.X - tire.anchor.X - drift * transit;
         return wet.InWake(lead, front.width, tire.width, offset, transit);
@@ -341,22 +342,31 @@ public partial class VehicleDynamics
     // turn dissipative drag into propulsion. What lifts it goes through the leg.
     private WaterPush WaterLoad(Tire tire, WheelImmersion wet, Basis basis, Vector3 arm, Vector3 velocity, Vector3 spin)
     {
-        var hub = arm + basis.Y * (float)tire.compression;
-        var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
-        var lever = hub + Vector3.Up * (float)wet.Center;
+        var lever = arm + basis.Y * (float)tire.compression + Vector3.Up * (float)wet.Center;
         var motion = velocity + spin.Cross(lever);
-        var left = new Vector3(axle.X, 0, axle.Z);
-        left = left.LengthSquared() > .0001f ? left.Normalized() : Vector3.Right;
+        var left = Sideways(tire, basis);
         var forward = left.Cross(Vector3.Up);
-        // Scoops shovel water as they shovel sand, and a hardpack tread slips.
-        double lugs = _tread == 1 && !tire.front ? 1.8 * _paddle : _tread == 2 ? .6 : 1;
-        var push = wet.Push(Skims[_kind] with { Paddle = Skims[_kind].Paddle * lugs }, motion.Dot(forward), motion.Dot(left), _swell - motion.Y - tire.hop,
-            tire.speed * tire.radius, _rest);
+        var push = Stroke(tire, wet, motion, left, _swell - motion.Y - tire.hop);
         // A leaning tread throws the water to its low side.
         double across = push.Across + .6 * push.Lift * basis.Y.Dot(left);
         var force = forward * (float)push.Along + left * (float)across;
         Force += force;
         Moment += Braced(lever, force, basis);
         return push;
+    }
+
+    private static Vector3 Sideways(Tire tire, Basis basis)
+    {
+        var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
+        var left = new Vector3(axle.X, 0, axle.Z);
+        return left.LengthSquared() > .0001f ? left.Normalized() : Vector3.Right;
+    }
+
+    private WaterPush Stroke(Tire tire, in WheelImmersion wet, Vector3 motion, Vector3 left, double sinking)
+    {
+        // Scoops shovel water as they shovel sand, and a hardpack tread slips.
+        double lugs = _tread == 1 && !tire.front ? 1.8 * _paddle : _tread == 2 ? .6 : 1;
+        return wet.Push(Skims[_kind] with { Paddle = Skims[_kind].Paddle * lugs }, motion.Dot(left.Cross(Vector3.Up)), motion.Dot(left),
+            sinking, tire.speed * tire.radius, _rest);
     }
 }
