@@ -504,37 +504,17 @@ void fragment(){
 	// Filter over the projected footprint as each ridge drops below a pixel.
 	float shelter=0.;
 	vec2 comb_slope=vec2(0.);
-	float ripples=1.-smoothstep(.036,.115,texel);
-	if(show_sand){
+	// Ripples are a hand apart. Farther out the shape of the dunes has to do.
+	float ripples=(1.-smoothstep(.036,.115,texel))*(1.-smoothstep(9.,27.,dist));
+	if(show_sand && ripples>0.){
 		// Wind keeps combing a dune until the slope starts to avalanche.
 		float open=clean*smoothstep(.015,.27,strength)*(.72+.42*soft_layer);
-		if(ripples>0.){
-			vec4 form=crests_seen(q,RIPPLE,wx,wy);
-			float amount=ripples*open*ripple_cover(q);
-			comb_slope+=form.xy*amount;
-			bump+=(form.x*across+form.y*downwind)*amount*1.34;
-			shelter=clamp(form.w*amount,0.,.61);
-			grain_tint*=1.+amount*(form.z*5.4-.17*form.w);
-		}
-		// Coarser ridges stand farther apart. Bring them up as the hand-wide
-		// ripples below them fall under a pixel, so a slope keeps its grain
-		// all the way back to the skyline.
-		float ridges=smoothstep(4.,11.,dist)*(1.-smoothstep(.24,.95,texel));
-		if(ridges>0.){
-			vec4 form=crests_seen(q,MEGARIPPLE,wx,wy);
-			float amount=ridges*open*mix(.17,.66,smoothstep(7.,46.,dist))*(.32+.68*smoothstep(.31,.63,mantle));
-			comb_slope+=form.xy*amount;
-			bump+=(form.x*across+form.y*downwind)*amount;
-			shelter=max(shelter,form.w*amount*.52);
-			grain_tint*=1.+amount*(form.z*1.32-.10*form.w);
-		}
-		float sheets=smoothstep(31.,120.,dist)*(1.-smoothstep(1.6,6.4,texel));
-		if(sheets>0.){
-			vec4 form=crests_seen(q,SANDSHEET,wx,wy);
-			float amount=sheets*open*(.18+.42*smoothstep(.36,.66,wash));
-			bump+=(form.x*across+form.y*downwind)*amount;
-			grain_tint*=1.+amount*form.z*.17;
-		}
+		vec4 form=crests_seen(q,RIPPLE,wx,wy);
+		float amount=ripples*open*ripple_cover(q);
+		comb_slope=form.xy*amount;
+		bump+=(form.x*across+form.y*downwind)*amount*1.34;
+		shelter=clamp(form.w*amount,0.,.61);
+		grain_tint*=1.+amount*(form.z*5.4-.17*form.w);
 	}
 	if(coarse>0.){
 		// Small clumps, sub-pebble grains and the occasional sun glint.

@@ -6,12 +6,10 @@ uniform int vehicles;
 varying float ambient_cut;
 
 // Transverse wind ripples grown by tools/ripples.py. One tile holds 32 crests
-// and serves every scale. RG are slopes, B is height in fifths of a wavelength
+// a hand apart. RG are slopes, B is height in fifths of a wavelength
 // and A is the sky left open between neighbouring crests.
 uniform sampler2D wind_crests : repeat_enable, filter_linear_mipmap_anisotropic;
 const float RIPPLE=5.3;      // Metres per tile: crests a hand apart.
-const float MEGARIPPLE=37.;  // Coarse-grained ridges just over a metre apart.
-const float SANDSHEET=241.;  // Low protodunes that carry the far slopes.
 
 // Each patch keeps the same prevailing wind, give or take a few degrees, so
 // crests run on across a boundary and fork there instead of swirling.
