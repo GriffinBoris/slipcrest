@@ -53,7 +53,7 @@ px=lambda q:[((x+HALF)/CELL,(OY-y+HALF)/CELL) for x,y in q]
 d.polygon(px(line),fill=1); m=np.array(im)
 sd=dist(m==0)-dist(m==1)               # metres inland
 hard=1-smooth(1400,2000,X)             # rock coasts are ragged, sand is smooth
-sd+=hard*(38*noise(330,3,3)+13*noise(80,4,2))+8*noise(700,5)*(1-hard)
+sd+=hard*(38*noise(330,3,3)+13*noise(80,4,2))+8*noise(700,5)*(1-hard); sd=blur(sd,10)
 crater=(-1520.,30.)
 R=np.hypot(X-crater[0],Y-crater[1]); A=np.arctan2(Y-crater[1],X-crater[0])
 islet=(190-np.hypot((X-2560)/1.15,Y-2800)+26*noise(160,8,2))
@@ -89,16 +89,19 @@ RIVER=[(-880,300),(-760,430),(-640,470),(-560,640),(-400,760),(-330,930),(-190,1
 FEED=[(-1050,900),(-820,860),(-640,820),(-480,720)]
 way=np.minimum(along(RIVER),along(FEED)+25)
 raw=raw-(raw*.55)*np.exp(-(way/130.)**2)*smooth(0,250,inland)
-shore=mix(.045*inland+.13*np.maximum(0,inland-110),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
+# Sand coasts rise gently. In the west the mountains may start 190 m behind them.
+shore=mix(.045*inland+.13*np.maximum(0,inland-110)+.75*np.maximum(0,inland-190)*smooth(1200,500,X),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
 raw=np.minimum(raw,np.maximum(0,shore)+1.2)
 raw=np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
 
 rain=(.45+1.3*smooth(900,-200,X)*smooth(-900,700,Y)+.8*smooth(120,300,raw)).astype(np.float32)
 soft=(5.5e-5*(1+.6*noise(300,51,2)+.25*noise(60,52,2)).clip(.1)*np.where(sd>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))*(1-beach*smooth(420,250,inland))).astype(np.float32).clip(3e-6)
 h=np.ascontiguousarray(raw.copy()); soft=np.ascontiguousarray(soft); rain=np.ascontiguousarray(rain)
-hold=np.ascontiguousarray(np.full((N,N),.95,np.float32)+.5*smooth(300,900,R)*0)
+hold=np.ascontiguousarray(np.full((N,N),.95,np.float32))
 for k in range(4):
-    C.erode(P(h),P(soft),P(rain),N,f(CELL),f(620.),5); C.slump(P(h),P(hold),N,f(CELL),12)
+    C.erode(P(h),P(soft),P(rain),N,f(CELL),f(620.),5,f(4.)); C.slump(P(h),P(hold),N,f(CELL),12)
+# Rock shows through where the ground is steep.
+gy,gx=np.gradient(h,CELL); h=(h+smooth(.3,.8,np.hypot(gx,gy))*smooth(3,14,h)*1.1*noise(52,44,3,.55)).astype(np.float32)
 
 # Painted sandstone: flat beds, stepped walls and slots along two joint sets.
 stone=smooth(.12,.5,bump(90,-1610,840,470,-.05)*smooth(20,160,inland))
@@ -165,7 +168,16 @@ for cx,cy,n in ((-2690,-430,7),(-2300,-1540,6),(-2520,980,5),(620,-2460,6),(-100
     for _ in range(n):
         x,y=cx+rng.normal()*110,cy+rng.normal()*95; r=rng.uniform(9,24); e=rng.uniform(12,38)
         stack=np.maximum(stack,e*np.clip(1.25-(np.hypot(X-x,Y-y)+4*noise(30,95))/r,0,1)**.35)
-h=np.where((land<=0)&(islet<=0),np.where(stack>2,stack,depth),h).astype(np.float32)
+# Land and sea bed run on past each other a little and cross over along the coast itself,
+# so cliffs do not follow the grid.
+known=land>0; high=np.where(known,h,0)
+for _ in range(3):
+    near=lambda a:sum(np.roll(a,(j,i),(0,1)) for j in (-1,0,1) for i in (-1,0,1))
+    count=near(known.astype(np.float32)); high=np.where(known,high,near(np.where(known,high,0))/np.maximum(count,1)); known=count>0
+h=mix(mix(depth,stack,smooth(.5,3,stack)),high,smooth(-6,6,land)).astype(np.float32)
 area=np.empty((N,N),np.float32); fill=np.empty((N,N),np.float32); hh=np.ascontiguousarray(h); C.rivers(P(hh),P(rain),P(area),P(fill),N,f(CELL))
-gy,gx=np.gradient(h,CELL); wet=smooth(1.0e5,6e5,area)*(h>.2)*(1-erg)*(1-stone)*smooth(.015,.05,np.hypot(gx,gy))*(islet<=0)*(1-salt); h-=2.2*wet*(R>600)
+# Small streams have worn soft beds. Sand drinks them.
+gy,gx=np.gradient(h,CELL)
+wet=smooth(1.0e5,6e5,area)*(h>.2)*smooth(.3,0,np.maximum(erg,beach*smooth(420,250,inland)))*(1-stone)*smooth(.015,.05,np.hypot(gx,gy))*(islet<=0)*(1-salt)
+h-=1.3*np.minimum(1,3*blur(wet,20))*(R>600)*smooth(.2,1.5,h)
 way=np.minimum(along(RIVER),along(FEED)+6)

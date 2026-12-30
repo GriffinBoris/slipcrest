@@ -42,6 +42,8 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 
 The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
 
+Streams cut the mountains while the soil between them creeps downhill (`erode` in `land.c`). Together they space the valleys and round the spurs. Without the creep every trickle cuts a slot one cell wide. Sand drinks small streams, so the dunes and the long beach have no channels. Land and sea bed cross over along the coast itself, not along the grid.
+
 A public repository keeps every version of a binary. Commit survey data at milestones only.
 
 ## Rules
