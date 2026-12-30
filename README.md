@@ -4,7 +4,7 @@ Choose **Single Player** to ride solo or **Multiplayer** for online and split-sc
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Ride solo, split the screen, or share a desert with up to nine friends. Pick one of seventeen drop zones, tune your vehicle and carve a line through the sand.
+Ride solo, split the screen, or share a desert with up to nine friends. Pick one of 13 starts on the same map. Follow the dry river from Iron Cut past Heron Wash to Alder Flats and the ocean. Head west for the plateau trails, east for the dunes of The Great Sea or northeast for the half mile at Mirage Flats.
 
 | Vehicle | Ride |
 |---|---|
@@ -69,7 +69,7 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 Use the D-pad or arrow keys to move, left and right to adjust a choice, **A / Enter** to select and **B / Esc** to go back.
 
-- **Single Player** opens the mode grid. Press **A / Enter** on **Free ride** to explore or choose an event. Press **RB / E** on a dune event to open **Ride setup** with that event selected. Choose your vehicle, drop zone, weather, seed and sandworms there. The bottom row includes **Workshop**.
+- **Single Player** opens the mode grid. Press **A / Enter** on **Free ride** to explore or choose an event. Press **RB / E** on a dune event to open **Ride setup** with that event selected. Choose your vehicle, drop zone, weather and sandworms there. The bottom row includes **Workshop**.
 - **Multiplayer → Online free ride** lets you create a room, browse public rides or enter a four-digit code.
 - **Multiplayer → Split screen** opens the shared modes. In **Ride setup**, choose the layout and both vehicles. When the ride starts, have the second player press **A** on another controller or **M** for the arrow keys.
 - **Settings → Preferences → Frame target** shows the current FPS, display resolution, 3D scale and GPU. Native locks full resolution. Adaptive targets normally scale down to 85% in solo and 80% in split-screen. On slower machines adaptive mode can lower shadow and sand detail and scale the 3D scene to 50–70%. The menus and HUD stay sharp.
@@ -111,7 +111,7 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 
 **Race a friend up any dune.** In a four-digit room, stop at the base, open **Pause → Challenge**, choose **Hill climb** and confirm. Ride at least 100 ft and press **D-pad right** or **F** at the summit. Your friend chooses **Pause → Join challenge**. When everyone is ready, select **Start challenge**. Rematch on the churned-up hill or keep riding. [Room challenges and shared saves](docs/FRIENDS.md#room-challenges)
 
-- Set **Weather → Day cycle** for a seeded dust front in the first two minutes after the start of a fresh desert clock. Watch the wind lift sand and the headlights come on. Fixed Day stays clear. Turning off Shake also disables heat shimmer and acceleration camera motion while riding.
+- Set **Weather → Day cycle** for a dust front in the first two minutes after the start of a fresh desert clock. Watch the wind lift sand and the headlights come on. Fixed Day stays clear. Turning off Shake also disables heat shimmer and acceleration camera motion while riding.
 - Slide under throttle into loose sand. An unsupported edge can fail after the tire has left. Loose fill yields under load and the sidewalls catch deep ruts at low speed. Heavy clumps in the spray follow moving sand parcels.
 - In **Workshop → Build slot**, pick A, B or C for each vehicle and rider. Slots remember parts, paint and advanced tuning. **Performance lab** has turbo and supercharger kits, short or tall gearing, rear differential coupling on four-wheelers, independent bump and rebound, paddle size and team graphics. Fit Paddle tires to change paddle size. The dyno estimates steady-state engine output before clutch and tire losses. Each metric shares one scale across both stock and tuned curves. The peak labels include RPM.
 - Enable **Wear & heat** in the lab for clutch fade, heat cutouts, failed dampers and engine damage. Lift to cool a hot clutch. For a failed damper or limp mode, stop below 3 mph and use **Pause → Service vehicle**. Wear lasts for the current vehicle instance. The original Private pair and LAN modes use base workshop settings.
@@ -126,9 +126,9 @@ Each vehicle has its own engine sounds from idle through full throttle. Listen f
 
 Choose **Free ride → Launch Valley**. When you see the windmill, bear right toward the sandstone arch. Watch the oryx raise their heads, listen for a flock taking off and drive between the pillars. A place name appears beneath the drop zone as you approach. Try **Pause → Replay / Photo** to follow the birds from another angle.
 
-- Explore all seventeen drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
-- **Ride setup → Dune seed** changes the landscape. Return to the same seed to find the same named places. Ride with the same game version online so the whole room gets matching landmarks. Each machine animates animals locally in response to nearby riders.
-- Arch pillars and big rock spires can deflect a vehicle. Wildlife, small rocks, vegetation and camp props are passable. The new scenery is exclusive to Free ride. Timed courses, Freestyle and rescue keep their existing routes.
+- Explore all 13 drop zones and the open desert. Look for acacia stands and palm groves down low, rock spires on broken ground and tent camps on flatter sand. Dust devils, tumbleweeds and drifting balloons give you moving reference points.
+- **Pause → Desert map** shows the 13 starts, trails and salvage. Select a place to pin it or press **X / C** to travel there. Use **RB / E** to open the trail list.
+- Leave space around the arch pillars, rock spires, wind pumps and camp structures. Wildlife moves aside as you approach.
 
 ## Sandworm hunts in 0.22.0
 
@@ -154,7 +154,7 @@ Take the Turbo UTV into Launch Valley. At about 25 mph, steer most of the way in
 
 Turn around and cross the line you just carved. A spinning tire strips sand from the shoulder and piles it into an uneven bank on the outside of the turn. The edges settle back into the track and both riders can feel the result.
 
-Look for wind pumps, pennants, palms and patches of desert scrub around the drop zones. The landmarks are scenery you can pass through. There are more ridges between the big dunes. Timed events on the changed terrain start a new set of records, with the previous records kept in your save.
+Look for wind pumps, pennants, palms and patches of desert scrub around the drop zones. There are more ridges between the big dunes. Timed events on the changed terrain start a new set of records, with the previous records kept in your save.
 
 **Update both games before creating an invite.** Version 0.20.1 changes the terrain and how riders share the sand. [Ride with a friend](docs/FRIENDS.md)
 
@@ -203,7 +203,7 @@ Pick **MX 450 → Launch Valley** and choose daylight. With the bike stopped, ho
 
 - The rebuilt MX has moving fork tubes, a linked rear shock, new wheels and printed plastics. Try a paint change in the workshop. The rider has fitted gear, mirrored goggles and buckled boots.
 - The dense stream behind the tire follows the sand dug from the rut. Smaller grains scatter, dust filters the light and material settles back into the ground. Both players see the spray.
-- Wind ripples and scanned sand details break up the surface. Look for crushed ridges in the tread, broken edges along the banks and windblown grass in low pockets. Try **Wild Dunes** at sunset to see the distant ridges.
+- Wind ripples and scanned sand details break up the surface. Look for crushed ridges in the tread, broken edges along the banks and windblown grass in low pockets. Try **Whaleback Dunes** at sunset to see the distant ridges.
 
 Your existing rides, tracks and vehicle settings carry over. This release focuses on the MX and the environment. The other five machines keep their existing body models.
 
@@ -221,23 +221,23 @@ This build reads tracks from 0.9 and 0.10. Older builds cannot read a desert aft
 - **Read the sand.** A loose bank catches light differently from a packed rut. Ride the same line twice to feel the firmer floor. Compare a slow pass on knobs with a paddle tire, then spin the rear wheel to smear the prints.
 - **Come back later.** Mark your start, ride away, then return. Both riders share the same cuts. Pausing or exiting saves the heights, packing, moving sand and progress of local wind erosion. Track files from 0.9 still load.
 - **Look closer.** The MX has brake calipers, rotating discs, a sprocket and a chain that follows the suspension. On all six machines, wheel load and slip drive sand pickup, and airborne wheels can shed grit. The daylight sky, dune lighting, paint, metal and rider materials have been updated.
-- **Try a photo.** Start at Wild Dunes in Day or Sunset. Turn across the slope and open Replay / Photo to see the lip, displaced sand and tread marks from a low angle.
+- **Try a photo.** Start at Whaleback Dunes in Day or Sunset. Turn across the slope and open Replay / Photo to see the lip, displaced sand and tread marks from a low angle.
 
 ## Steering and jumps
 
 - **Carve at speed.** All six vehicles turn more sharply at speed. Ease the stick over to pick a line, or use full lock for a tighter turn.
 - **Choose your slide.** The rear brake no longer asks for a specific drift angle. Try the same corner with different amounts of steering, throttle and rear brake. Soft sand lets the rear step out farther. Unwind early to avoid catching a tire broadside.
-- **Ride the new dunes.** The desert keeps its full footprint with lower ridges and closer crests. Try the four smaller jumps in Launch Valley, then head to Kite Ridge or Wall Run for bigger air. Timed courses use fresh records and ghosts for the new terrain. Your earlier runs stay on disk.
+- **Ride the new dunes.** The desert keeps its full footprint with lower ridges and closer crests. Try the four smaller jumps in Launch Valley, then head to Six Pack for bigger air. Timed courses use fresh records and ghosts for the new terrain. Your earlier runs stay on disk.
 
 ## Sliding and digging
 
-- **Drift at Salt Flats.** Build up to about 40 mph, turn and tap **A** to kick the rear out. Hold **A + RT** to keep sliding under power. Steer the other way to switch sides, or release A and unwind the steering to straighten out. Lifting off RT lets the rear brake slow you down. Free ride shows the drift angle. In Freestyle, sideways travel earns points.
-- **Climb Wall Run.** Snap **RT** open halfway up the face. The rear tire spins and throws sand while you keep gaining speed. Try the same hill with a gradual squeeze or paddle tires for more grip.
+- **Drift at Mirage Flats.** Build up to about 40 mph, turn and tap **A** to kick the rear out. Hold **A + RT** to keep sliding under power. Steer the other way to switch sides, or release A and unwind the steering to straighten out. Lifting off RT lets the rear brake slow you down. Free ride shows the drift angle. In Freestyle, sideways travel earns points.
+- **Climb the dunes.** Head east from The Great Sea and try the same face with a gradual squeeze of the throttle, then with paddle tires.
 - **Carve a trench in Launch Valley.** Coast across loose sand, then accelerate back along your tracks. Watch **RUT** above the odometer to see how deep the rear tires cut. Slide across the trench to push up a bank, or reverse through it to dig deeper.
 
 ## Air tricks
 
-Try the **MX 450** on **Wall Run**. Keep the throttle open up the hill. Chase and Wide now tilt up the face and ease over the lip with you. At takeoff, try one of these moves.
+Try the **MX 450** at **Six Pack**. Keep the throttle open up the ramp. Chase and Wide now tilt up the face and ease over the lip with you. At takeoff, try one of these moves.
 
 | Move | How to ride it |
 |---|---|
@@ -254,23 +254,21 @@ For a quick two-player race, highlight **Half-mile drag** in **Multiplayer → S
 | Activity | Goal |
 |---|---|
 | Free ride | Ride any setup, shape the sand and tow one another. |
-| Half-mile drag | Race 2,640 ft on the Salt Flats. Each rider sees a 0–60 time and speed through the last gate. |
+| Half-mile drag | Race 2,640 ft at Mirage Flats. Each rider sees a 0–60 time and speed through the last gate. |
 | Valley sprint | Follow five gates across the jumps at Launch Valley. |
-| Hill climb | Get through three gates at Wall Run. If neither rider reaches the crest in 30 seconds, the highest climb inside the course wins. |
+| Heron Fork | Take the ford or the dry bank through three gates and rejoin at the finish. |
 | Freestyle | Score with drifts, clean landings, moving wheelies and stoppies over 60 seconds. Whips, spins, rolls and flips earn extra points. |
 | Follow the leader | P1 lays ten flags by riding. P2 follows them in order, with 15 more seconds after P1 places the last flag. |
 | Build a course | Pick a drop zone. P1 places up to 24 gates with D-pad right or F. Undo with D-pad left or Backspace. Leave roughly 50 ft between gates. After two gates, use **Pause → Save and race**. |
-| Custom race | Return to a saved course on this seed. Saving a new course replaces the previous one on that seed. |
+| Custom race | Race your last saved course. Saving a new one replaces it. |
 
 A finish earns credits. Spend them on the three display trophies under **Workshop → Badges**. All vehicles and tuning choices are available immediately. Use **Pause → Retry event** for a fresh countdown, or Y after an event ends. In solo timed races a cyan ghost shows the fastest recorded run. Recovering during the run disqualifies that attempt from the record. Toggle **Ghost** in the pause menu for the next attempt.
-
-Choose **Free ride** or **Freestyle** and try the six new **Drop zone** locations. Start on the lip of **Titan Bowl**, hit the five jumps at **Kite Ridge**, explore **Red Narrows**, or visit **Beacon Camp** at night. **Wall Run** and **Salt Flats** are open for practice. Tents, lights and flags are scenery. Tires follow the solid rock and sand under them.
 
 **Weather** is available in the garage and during a pause. Choose Day, Sunset, Night, Sandstorm, Dusk ride or Day cycle. Dusk ride goes from warm light to a starry sky in three minutes. Lights switch on automatically. Wind, dust and visibility change together in a storm.
 
 ## Tow rescue
 
-Choose **Tow rescue** in the garage, then join with a second controller. Use left and right to choose a 30 ft practice pull with a Sand Rail, a 90 ft pull out of Titan Bowl with a Turbo UTV, or a 180 ft haul through Beacon Camp with a Trophy Truck. Player two starts buried in a utility quad. Each challenge supplies stock machines and its own terrain, leaving free-ride setups and tracks alone.
+Choose **Tow rescue** in the garage, then join with a second controller. Use left and right to choose a 30 ft practice pull with a Sand Rail, a 90 ft pull at The Great Sea with a Turbo UTV, or a 180 ft haul across Mirage Flats with a Trophy Truck. Player two starts buried in a utility quad. Each challenge supplies stock machines and its own terrain, leaving free-ride setups and tracks alone.
 
 1. Either player clicks the **left stick** (T or U on the keyboard) to attach the strap. This starts the timer.
 2. The lead driver takes up slack and accelerates. The quad releases the brakes and can add throttle. Watch the tension bar and ease off if it turns orange.
@@ -281,7 +279,7 @@ In normal two-player free ride, drive within 30 ft and slow both vehicles below 
 
 ## Pick a line and tune your ride
 
-The first launch rolls a random **Dune seed**. Highlight **Drop zone** to scout the view, then use left and right to choose a start. **Wild Dunes** finds a different downhill line for each seed. The six original training and sightseeing locations keep familiar approaches. To get a new desert, highlight **Dune seed** and press A or Enter. Left and right step through adjacent seeds. Changing seeds selects Wild Dunes and restores the tracks for that seed if available. The game remembers the seed. Try 074105 for the descent in the preview.
+Highlight **Drop zone** and use left and right to scout the starts. Ride from Launch Valley through Copper Wells to Razorback, or choose High Divide to start on the western plateau.
 
 Watch for wind lifting loose sand off the ridges. Both players see the same gusts. The wind carries tire spray and tugs at airborne sand. Park on a crest to hear the wind between gusts.
 
@@ -325,7 +323,7 @@ For a **standing burnout**, hold **RT + LT** or **W + S** at rest. The front bra
 
 For a **wheelie**, roll forward, hold the throttle and pull the left stick back. Feather the stick to balance. Ease off or tap the rear brake to lower the front tire. Holding all the way back will throw you over the rear axle. For a **stoppie**, build speed, release the throttle, brake and push the stick forward. Use the bike or either quad. A hard impact can throw the rider clear and send the chassis tumbling independently. Drivers in the rail, UTV and truck stay inside their cages. Wait about four seconds to respawn or press Y to recover now.
 
-Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one on that seed. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces geometry and effects costs while retaining the selected resolution policy.
+Use **Pause → Mark start** on the ground to remember each rider’s position and heading. **Restart line** returns both riders to those spots at rest. The previous tracks stay in the sand. The garage offers **Drop zone → Marked line** for the matching rider count. A new mark replaces the previous one. Swap the split direction during a ride with **Pause → Split**. The Performance graphics option reduces geometry and effects costs while retaining the selected resolution policy.
 
 These are the defaults. Each keyboard layout has its own bindings. Gamepads share one button layout. Sticks and triggers keep their analog functions. Menu navigation, workshop inspection and replay use fixed controls. During a solo or online ride, use either keyboard layout or a gamepad to take control. In split screen each rider keeps the device they joined with.
 

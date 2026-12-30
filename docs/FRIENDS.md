@@ -16,7 +16,7 @@ You can ride **Heron Wash** and race **Heron Fork** solo or in split screen. Wit
 
 Choose **Multiplayer → Online free ride** in the garage. Each room has ten seats including the creator. You can ride immediately, even while waiting for others.
 
-1. Pick your machine, drop zone, weather and seed. **Create ride** starts an unlisted session. **Create public ride** adds the session to the public browser.
+1. Pick your machine, drop zone and weather. **Create ride** starts an unlisted session. **Create public ride** adds the session to the public browser.
 2. Share the four digits shown above the ride and in the pause menu. Friends select **Join with code**, type the four digits or use left/right to move and up/down to change each digit, then press **A** or **Enter**. Keep leading zeros.
 3. To find a public session instead, select **Browse rides**. Each row shows its generated name and rider count. Select a room with free seats and confirm. The list refreshes every three seconds.
 4. Open **Pause → Teleport to rider**. Choose a rider by number, machine and distance. Confirm to arrive at rest near them. A jump releases your tow. If the rider leaves or there is no safe landing spot, select another rider. The ride continues while you browse.
@@ -35,7 +35,7 @@ Select **Multiplayer → Online races & tag** to create a private ride or enter 
 
 Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
-- **Pause → Map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. **X / C** takes you to a named drop on this tab. The three coastal drops are first, even if the room started in an eastern park. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
+- **Pause → Map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. **X / C** takes you to a named drop on this tab. The three coastal drops are first. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
 - After a temporary connection loss, the game makes up to three attempts to rejoin the same ride. The room must still exist and have a free seat. Your vehicle stays where you left it. A successful reconnect gives you a new rider ID and clears towing and your challenge entry. If the creator reconnects, that new seat cannot replace the creator's camp.
 
@@ -67,7 +67,7 @@ Race time is capped at 150 seconds. Scores are timed on each rider's machine and
 
 ### Reopen a camp
 
-The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, seed, weather, drop zone and creator position. Next time, choose **Multiplayer → Online free ride → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
+The original creator of a **Create ride** session can choose **Pause → Save camp** to replace their local checkpoint. This saves the terrain, desert clock, weather, drop zone and creator position. Next time, choose **Multiplayer → Online free ride → Reopen camp** on that machine and share the new four-digit code. Friends start at the drop zone and can teleport to you. Save again before leaving to keep the next session's work.
 
 The creator loads full-resolution sand. While the creator is connected, older patches stream gradually to returning riders near their vehicles with compressed height and compaction. Deep pits and high banks use extra height precision. A sparse tile can retain all 128 × 128 samples. Dense tiles can be reduced to 24 × 24 samples to stay within the room message budget. Fine tracks and compaction can differ. Live wheel contacts take priority over the older snapshot. Camps do not save a roster, scores in progress or tow connections. Public rides cannot load or save a camp.
 
@@ -79,7 +79,7 @@ On 0.22.0 or later, switch **Sandworms** on in the garage or an internet room’
 
 On either of the top two rows in **Multiplayer → Online free ride**, press left or right until **Private pair** appears. This two-player mode keeps the original invitation flow.
 
-1. The host picks the drop zone, weather and dune seed. Choose **Create ride**.
+1. The host picks the drop zone and weather. Choose **Create ride**.
 2. Send the eight digits privately. The invite works once and expires after five minutes.
 3. The guest opens **Join with code** on **Private pair**. Type the digits or use the D-pad. Left and right move the cursor, up and down change a digit. Press **A** or **Enter** to join.
 4. Compare the four-digit **match number** on both screens. The host presses **A** or **Enter** to accept if the numbers match. If they differ, decline and create a fresh ride.

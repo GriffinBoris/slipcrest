@@ -17,7 +17,7 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Read rider input | `input/DriverInput.cs` and `DriverInput.Bindings.cs` | Poll physical controls, apply response curves and validate both keyboard layouts and pad bindings |
 | Tune a vehicle | `simulation/vehicles/Machine.cs` | Typed interface for menus, input and saved vehicle state. Loadouts are applied in `VehicleDynamics.Setup.cs` |
 | Change the solver | `simulation/vehicles/VehicleDynamics.Tick.cs` | One fixed step, from controls through wheel forces to landing, integration and recovery. `RecoveryStrap.cs` solves towing |
-| Change the surface | `simulation/terrain/TerrainField.cs` | Seeded survey, wind relief, shelter, material profiles and source images |
+| Change the surface | `simulation/terrain/TerrainField.cs` | Fixed survey, wind relief, material profiles and source images |
 | Shape Sundial Canyon | `../tools/sundial.py`, `simulation/terrain/TerrainField.Sundial.cs`, `gameplay/SundialTrail.cs`, `world/Trailside.cs` | Bake relief and directional horizons, read trail stations, place signs and physical outcrops |
 | Move sand | `simulation/terrain/SandSimulation.Tick.cs` | Advance the wind, moving banks, airborne grains and slope queue in a fixed order |
 | Change deformation | `simulation/terrain/SandSimulation.cs` | The `.Imprint.cs` and `.Contact.cs` parts move volume across cells. `SoilGrid.cs` batches reads and writes |
@@ -25,12 +25,12 @@ See the [playground notes](PLAYGROUND.md) for the C# checkpoint, wet contact mod
 | Synchronize terrain | `simulation/multiplayer/SweepStream.cs` | Contact encoding and replay. `RoomContacts.cs` schedules sweeps and `PatchRepair.cs` blends quiet patches |
 | Encode vehicles | `network/PoseCodec.cs` and `RideCodec.cs` | Fixed packet layout, range checks, contact validation and atomic updates |
 | Replay a two-rider dig | `simulation/multiplayer/SweepStream.Batches.cs` and `SandChannel.cs` | Capture the wind tile and contact order, buffer missing packets and spread catch-up over frames |
-| Free ride starts | `network/RoomRide.Drops.cs`, `gameplay/CoastDrops.cs` | Resolve a named start before spawning, preserve the room identity and check landing space for travel |
+| Free ride starts | `gameplay/Places.cs`, `network/RoomRide.Drops.cs` | Share stable IDs, names, headings and landmarks across the menu, map and room. Check landing space before travel |
 | Connect players | `network/RoomRide.cs` and `network/FriendRide.cs` | Room membership, session state, transport and message routing |
 | Time a race or score a trick | `gameplay/RaceSession.cs` and `RaceRun.cs` | Gate crossings, race clock, record persistence, freestyle scoring and results |
 | Change Heron Fork | `gameplay/HeronRun.cs` and `rendering/terrain/HeronFlags.cs` | Course geometry, route choice, splits and recovery shared by local races and room challenges. The flag shader follows the replay clock |
 | Change a room challenge | `gameplay/ChallengeSession.cs` and its `.Riders.cs` and `.Beacons.cs` parts | Countdown, stale players, finish, scoring, tag transfer and packet validation for all twelve room challenges |
-| Place the rider or practice a tow | `gameplay/DropScout.cs`, `gameplay/RescueTrial.cs` | Seeded ridge selection, loaded tow detection, finish gate and restart |
+| Practice a tow | `gameplay/RescueTrial.cs` | Loaded tow detection, finish gate and restart |
 | Change the district | `delivery/DeliveryRoute.cs`, `DeliveryRoute.Roads.cs` | Bake the road field, advance delivery and jump objectives, yield to traffic and resolve collisions |
 | Change park activities | `delivery/FieldSession.cs`, `gameplay/BasinCircuit.cs` | Truck tag, launch timing, lap splits and directed gate crossings |
 | Persist the district workshop | `storage/FieldGarage.cs` | Validate the seven builds and store the selected vehicle and best lap time |
@@ -60,9 +60,13 @@ A ride owns one sand world and a machine for each local rider. At 120 Hz the gam
 
 `SandSimulation.Pages.cs` owns the height, packing and buried-floor images and their compressed archives. `SoilGrid` keeps up to 192 modified pages in a 27 MiB working set shared by the riders. Reads of untouched ground do not displace edited pages. Each batch publishes changed channels before eviction, then records the affected seams. Reading a cold page for a camera or suspension query leaves the wind schedule unchanged. Use `GetTile` immediately before a direct edit so the solver invalidates its cached copy. The trail file stores world coordinates, compressed layers, pending slopes, airborne grains and the wind schedule.
 
-`TerrainField` shares immutable survey data across worlds. The parallel seed generator writes independent rows and uses a fixed summation order within a row. A custom test surface can override the base height, sheet or material profile. Production wheels sample C# directly. Terrain writes and scene changes stay on the simulation thread.
+`TerrainField` shares immutable survey data across worlds. `tools/layout.py` defines the trails, river, plateaus and salt pan used by the terrain bakes. A custom test surface can override the base height, sheet or material profile. Production wheels sample C# directly. Terrain writes and scene changes stay on the simulation thread.
+
+`Places` keeps IDs independent of menu order. Unknown and retired IDs resolve to Launch Valley. The first four bytes of new room descriptors are zero. Older saves use those bytes or the saved profile seed to find the previous track archive. New rides share one archive and one custom course.
 
 ### Components and rendering
+
+- `DesertMap` streams typed sites at cell crossings. `Outposts` places solid fixtures and their collision shapes from the same terrain transforms.
 
 - `RiderWorld` keeps observation, motion and pose arrays indexed by relay ID. Update them after collision and tow impulses, then run one prediction step. Remove the entity when its rider leaves.
 - `GroundCache` holds the untouched bed height and soil layer for recently visited cells in fixed arrays. A collision discards a clean sample and never an edit, so the ground stays identical whatever the cache size. `SoilGrid` reuses up to 24 sets of page buffers.
