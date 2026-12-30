@@ -55,7 +55,7 @@ public partial class VegetationWorld : RefCounted
         }
         if (Abs(p.X) < 6 && Abs(p.Y - 123) < 288
             || Abs(p.X + 484) < 14 && Abs(p.Y - 575) < 215 || Abs(p.X - 149) < 62 && Abs(p.Y + 123) < 142) return false;
-        if (p.DistanceSquaredTo(new(-214, -238)) < 2240 || p.DistanceSquaredTo(new(338, 370)) < 2240) return false;
+        if (p.DistanceSquaredTo(TerrainField.Garage) < 2240 || p.DistanceSquaredTo(TerrainField.Mine) < 2240) return false;
         return field.Track(p.X, p.Y) <= .33;
     }
 
@@ -111,8 +111,7 @@ public partial class VegetationWorld : RefCounted
             double high = field.Base(p.X + 9.0, p.Y) - field.Base(p.X - 9.0, p.Y);
             double grade = new Vector2((float)(high / 18), (float)((h1 - h2) / 24)).Length();
             double basin = Smooth(-1.3, 3.6, (h2 + h1) * .5 - h), lee = Smooth(-.1, 4, h2 - h);
-            double spring = 1 - Smooth(7, 33, p.DistanceTo(new(26, 42)));
-            double moisture = Clamp(.17 + .47 * basin + .3 * lee + .42 * field.Flow(p.X, p.Y).B + .4 * Water(p).X + .37 * (1 - Smooth(15, 45, h)) + spring, 0, 1);
+            double moisture = Clamp(.17 + .47 * basin + .3 * lee + .42 * field.Flow(p.X, p.Y).B + .4 * Water(p).X + .37 * (1 - Smooth(15, 45, h)), 0, 1);
             double cover = moisture * (1 - Smooth(.16, .44, grade)) * (1 - .8 * Water(p).Z);
             if (_rng.Randf() > cover) continue;
             var tangent = new Vector2((float)(h2 - h1), (float)high).Normalized();

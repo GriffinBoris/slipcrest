@@ -6,16 +6,33 @@ varying vec3 stone;
 // Each player gets the same individual stones at any common world position.
 // The first population sits on scoured flats, the second only appears in
 // broken banks. A fresh deposit buries gravel and tire pressure crushes clods.
+// The largest stone of every three by three cells is drawn from a wider set, so
+// it is in view long before the small ones around it.
 #include "res://shaders/ground.gdshaderinc"
+const vec2 STONES=vec2(688.,593.);
+vec2 largest(vec2 block){
+	vec2 best=vec2(0.);
+	float most=-1.;
+	for(int i=0;i<9;i++){
+		vec2 cell=block*3.+vec2(float(i%3),float(i/3));
+		float amount=grain(cell+STONES+92.);
+		if(amount>most){most=amount;best=cell;}
+	}
+	return best;
+}
 
 void vertex(){
 	vec2 origin=MODEL_MATRIX[3].xz;
-	bool clod=INSTANCE_CUSTOM.w>.5;
+	bool clod=INSTANCE_CUSTOM.w>.5 && INSTANCE_CUSTOM.w<1.5;
+	bool wide=INSTANCE_CUSTOM.w>1.5;
 	float width=INSTANCE_CUSTOM.z;
-	float spacing=clod?.081:.87;
+	float spacing=clod?.081:wide?2.61:.87;
 	vec2 cell=floor(origin/spacing)+INSTANCE_CUSTOM.xy;
-	vec2 seed=cell+(clod?vec2(98.,-107.):vec2(688.,593.));
-	vec2 p=(cell+vec2(grain(seed),grain(seed+24.)))*spacing;
+	bool taken=false;
+	if(wide)cell=largest(cell);
+	else if(!clod)taken=largest(floor(cell/3.))==cell;
+	vec2 seed=cell+(clod?vec2(98.,-107.):STONES);
+	vec2 p=(cell+vec2(grain(seed),grain(seed+24.)))*(clod?.081:.87);
 	float dist=length(p-origin);
 	float fall=1.-smoothstep(.32,.46,dist/(width*spacing));
 	float cut=offset(p);
@@ -62,7 +79,7 @@ void vertex(){
 	}
 	// Stones below a sea cliff are chips of the same dark basalt.
 	if(p.y< -1960.)stone=mix(stone,vec3(.135,.118,.098)*(.55+.95*colour),.86*debris);
-	radius*=fall;
+	radius*=taken?0.:fall;
 	if(radius>.0007){
 		vec2 grade=road_grade(p,d);
 		Bed bed=bed_at(p,d,h,debris);

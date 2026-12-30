@@ -13,6 +13,8 @@ public partial class Gravel : RefCounted
     public static MultiMesh scatter_mesh = default;
     public const int OUTER = 45;
     public const int INNER = 95;
+    // Few, large stones on a grid three times as wide.
+    public const int WIDE = 45;
 
     public static ArrayMesh stone()
     {
@@ -54,8 +56,8 @@ public partial class Gravel : RefCounted
         {
             return scatter_mesh;
         }
-        var offsets = new List<Color>(OUTER * OUTER + INNER * INNER);
-        foreach (int width in new int[] { OUTER, INNER })
+        var offsets = new List<Color>(OUTER * OUTER + INNER * INNER + WIDE * WIDE);
+        foreach (var (width, set) in new[] { (OUTER, 0), (INNER, 1), (WIDE, 2) })
         {
             int half = width / 2;
             for (int z = -half; z < half + 1; z++)
@@ -65,7 +67,7 @@ public partial class Gravel : RefCounted
                     Vector2 nearest = new Vector2(Math.Max(0, Math.Abs(x) - 1), Math.Max(0, Math.Abs(z) - 1));
                     if (nearest.LengthSquared() < .46 * .46 * width * width)
                     {
-                        offsets.Add(new Color(x, z, width, (float)(width == INNER ? 1.0 : 0.0)));
+                        offsets.Add(new Color(x, z, width, set));
                     }
                 }
             }
