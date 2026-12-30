@@ -128,7 +128,22 @@ func animation(sand):
 	var group = view.groups[KEY]
 	expect(group.alarm < 0. and view.moving.oryx.size()>=3,"quiet start")
 	expect(view.moving.shin.size()==4*view.moving.oryx.size(),"four articulated legs")
-	expect(view.moving.wing.size()==2*view.moving.bird.size(),"two animated wings")
+	expect(view.moving.wing.size()==2*view.moving.bird.size() and view.moving.hand.size()==view.moving.wing.size(),"two jointed wings")
+	expect(view.moving.perch.size()>=7 and view.moving.legs.size()==view.moving.perch.size(),"flock feeds on the ground")
+	# Every hop has to join the last. Nothing may jump between two frames.
+	var smooth := true
+	var last: Array = []
+	for i in 1400:
+		sand.clock = i/120.
+		view.step(sand,eyes,[m])
+		var stood: Array = view.moving.legs
+		for k in stood.size():
+			smooth = smooth and (last.is_empty() or stood[k].origin.distance_to(last[k].origin)<.05)
+		last = stood
+	expect(smooth,"birds hop without jumping")
+	sand.clock = 0.
+	view.step(sand,eyes,[m])
+	original = view.moving
 	var peer = MachineApi.Create(sand,2)
 	peer.spawn(group.home+Vector2(1.,2.))
 	peer.v = Vector3.BACK*12.
@@ -145,10 +160,11 @@ func animation(sand):
 				finite = finite and pose.is_finite() and absf(pose.basis.determinant())>.00001
 		if i==7:
 			expect(view.moving.oryx[0].origin.distance_to(original.oryx[0].origin)>10.,"herd runs")
-			expect(view.moving.bird[0].origin.y>original.bird[0].origin.y+2.,"flock takes flight")
+			expect(not view.moving.has("perch") and view.moving.bird[0].origin.y>original.perch[0].origin.y+2.,"flock takes flight")
 		tail = maxi(tail,view.DustCount)
 	expect(finite and tail>0 and tail<=spec.LivingDesertPuffs*spec.LivingDesertWhirls,"bounded, finite animation")
 	expect(view.moving.oryx[0].origin.distance_to(original.oryx[0].origin)<1.,"grazing resumes")
+	expect(view.moving.perch.size()==original.perch.size(),"flock lands")
 	expect(not sand.tiles and not sand.edits,"no new track data")
 	expect(view.nearby(original.oryx[0].origin)=="","no badge at drop")
 	expect(view.nearby(view.chart.active[KEY].landmarks[0][1].origin)!="","discovery label")

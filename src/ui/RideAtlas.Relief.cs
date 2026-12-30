@@ -95,7 +95,7 @@ public partial class RideAtlas
         if (!choosing) pen.Label(590, 61, title, 30, Paper, true, maxWidth: 545);
         string scale = trails ? zoom switch { 0 => "CANYON", 1 => "ROUTE", _ => "TRAILHEAD" }
             : zoom switch { 0 => "OVERVIEW", 1 => "AREA", _ => "DETAIL" };
-        pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);
+        if (!choosing) pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);
         if (chart == null) return;
         ui.DrawTextureRect(chart, frame, false);
         var grid = new Color(0xd8d1a724);

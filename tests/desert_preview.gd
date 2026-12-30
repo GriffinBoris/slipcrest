@@ -32,7 +32,7 @@ func start():
 		g.weather = 1
 	g.launch()
 	expect(g.life.meshes["oryx"].visible_instance_count>=3,"herd at launch")
-	expect(g.life.meshes["bird"].visible_instance_count>=7,"flock at launch")
+	expect(g.life.meshes["perch"].visible_instance_count>=7,"flock at launch")
 	process_frame.connect(run)
 
 
@@ -56,7 +56,7 @@ func run():
 func review():
 	if not split:
 		expect(closest<6. and g.riders[0].p.z>g.landscape.active[Vector2i(0,-1000000)].center.y+10.,"drive through the arch")
-	var key := "bird"
+	var key := "bird" # The soaring pair is always in this batch.
 	var mesh: MultiMesh = g.life.meshes[key]
 	var final: Transform3D = mesh.get_instance_transform(0)
 	g.pause_ride()

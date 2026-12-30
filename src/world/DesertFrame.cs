@@ -7,7 +7,7 @@ namespace Slipcrest.Runtime;
 internal sealed class DesertFrame
 {
     internal static readonly string[] Species =
-        ["oryx", "neck", "upper", "shin", "bird", "wing", "balloon0", "balloon1", "balloon2", "tumbleweed"];
+        ["oryx", "neck", "upper", "shin", "bird", "wing", "hand", "perch", "legs", "balloon0", "balloon1", "balloon2", "tumbleweed"];
     private static readonly Dictionary<string, int> Slots =
         Species.Select((key, i) => (key, i)).ToDictionary(entry => entry.key, entry => entry.i);
 
