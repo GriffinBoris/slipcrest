@@ -41,6 +41,8 @@ func run():
 	var a = player(0)
 	var b = player(4)
 	var original = [a.sand, b.sand]
+	a.classic = false
+	b.classic = false
 	a.site = 0
 	a.weather = 1
 	a.press(-2, "ok")
@@ -74,6 +76,7 @@ func run():
 		expect(g.site == 0 and g.sand.world_seed == 0 and g.weather == 1, "same drop, survey and sky")
 		expect(g.layout == 0 and g.activity == spec.RideEventsFree, "free ride on full screen")
 		expect(g.sand not in original, "fresh session ground")
+		expect(g.riders[0].classic and g.session.remote.classic and g.value("Driving") == "New, not online", "classic driving online")
 	if not failures:
 		expect(a.session.remote.kind == 4 and b.session.remote.kind == 0, "independent vehicles")
 		expect(a.session.remote.power == 3 and b.session.remote.motor == 3, "workshop choices")

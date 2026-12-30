@@ -16,7 +16,7 @@ public partial class GarageMenu : RefCounted
         ["Multiplayer"] = new GArray { "Ride with friend", "Split screen", "Back" },
         ["Split screen"] = ModePicker.SPLIT,
         ["Ride setup"] = new GArray { "Ride", "Activity", "Rider 1", "Drop zone", "Weather", "Sandworms", "Back" },
-        ["Settings"] = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Air steering", "Audio", "Back" }
+        ["Settings"] = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Driving", "Air steering", "Audio", "Back" }
     };
     public static readonly GDict HINTS = new GDict
     {
@@ -31,6 +31,7 @@ public partial class GarageMenu : RefCounted
         ["Updates"] = "Check for a new version of Slipcrest.",
         ["Settings"] = "Controls, display, handling and sound.",
         ["Sandworms"] = "Toggle sandworms in free ride.",
+        ["Driving"] = "Try the new driving physics against the classic one. Change it while you ride.",
         ["Graphics"] = "Select High or Performance. Set resolution in Preferences."
     };
     public static readonly GDict TITLES = new GDict
@@ -74,6 +75,7 @@ public partial class GarageMenu : RefCounted
                 "Graphics",
                 "Vibration",
                 "Shake",
+                "Driving",
                 "Air steering",
                 "Audio"
             };

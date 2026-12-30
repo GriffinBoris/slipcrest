@@ -11,7 +11,7 @@ Paths are relative to `src/`. A filename without a directory shares the precedin
 | Startup | `main.tscn`, `RideGame.cs`, `game/LoadingSteps.cs` | Restore the profile, prepare shared assets and build the garage. |
 | Launch and travel | `game/RideGame.Session.cs`, `RideGame.Prepare.cs`, `RideGame.Players.cs` | Set up riders, switch worlds and warm the active views. |
 | Input | `input/DriverInput.cs`, `KeyBindings.cs`, `game/RideGame.Controls.cs` | Read physical controls, apply bindings and route menu commands. |
-| Physics | `game/RideGame.Physics.cs`, `simulation/vehicles/VehicleDynamics.Tick.cs` | Step each machine, resolve interactions and settle the shared surface. |
+| Physics | `game/RideGame.Physics.cs`, `simulation/vehicles/VehicleDynamics.Tick.cs`, `VehicleDynamics.Ride.cs`, `VehicleDynamics.Roll.cs` | Step each machine on the classic or the new driving physics, resolve interactions and settle the shared surface. |
 | Ground | `simulation/terrain/TerrainField*.cs`, `SandSimulation*.cs`, `SoilGrid.cs` | Read the survey, move sand and publish changed cells. |
 | Water | `simulation/terrain/Wash.cs`, `Coast.cs`, `Swell.cs`, `Surf.cs`, `simulation/vehicles/VehicleDynamics.Stir.cs`, `rendering/terrain/WakeHistory.cs`, `WakeField.cs` | Compute water levels, and draw wakes and spray from the forces on each tire for live views and replay. |
 | Places and trails | `gameplay/Places.cs`, `SundialTrail.cs`, `TrailRun.cs`, `ui/RideAtlas*.cs` | Share start IDs and route geometry across travel, maps and timing. |

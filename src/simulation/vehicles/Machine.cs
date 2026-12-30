@@ -472,6 +472,13 @@ public partial class Machine : RefCounted
         get => physics.AirAssist;
         set => physics.AirAssist = value;
     }
+    // Whether the new driving physics knows this kind of machine yet.
+    public static bool renewed(int kind) => VehicleDynamics.Renewed(kind);
+    public bool classic
+    {
+        get => physics.Classic;
+        set => physics.Classic = value;
+    }
     // Front brake anchor for a standing burnout. Kept in the shared rider pose.
     // This constrains the chassis only. Every wheel uses the same sand solver.
     public bool digging
