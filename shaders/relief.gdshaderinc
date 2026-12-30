@@ -75,7 +75,7 @@ float bed_course(float level,float size,uint kind){
 float ledges(vec2 p,float beds,float span){
 	vec2 d=vec2(2.,0.);
 	vec2 rise=vec2(base(p+d.xy)-base(p-d.xy),base(p+d.yx)-base(p-d.yx));
-	float slope=length(rise)*.25,steep=beds*smoothstep(.8,1.6,slope)*(1.-.8*smoothstep(2.2,4.5,slope));
+	float slope=length(rise)*.25,steep=beds*smoothstep(.8,1.6,slope)*(1.-smoothstep(2.2,4.5,slope));
 	if(steep<.002)return 0.;
 	float level=base(p)+1.1*sin(.021*p.x+.013*p.y+1.3*sin(.017*p.y-.009*p.x))+.22*sin(.37*p.x+.29*p.y+1.7*sin(.21*p.y-.16*p.x));
 	float great=bed_course(level,6.1,1u);

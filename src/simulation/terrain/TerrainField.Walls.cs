@@ -13,7 +13,7 @@ public partial class TerrainField
     private static double Ledges(double x, double z, double beds)
     {
         // Full on a broken wall, faint again where it is all but sheer.
-        double slope = Island.Slope(x, z), steep = beds * Smooth(.8, 1.6, slope) * (1 - .8 * Smooth(2.2, 4.5, slope));
+        double slope = Island.Slope(x, z), steep = beds * Smooth(.8, 1.6, slope) * (1 - Smooth(2.2, 4.5, slope));
         if (steep < .002) return 0;
         double level = Island.Height(x, z) + 1.1 * Sin(.021 * x + .013 * z + 1.3 * Sin(.017 * z - .009 * x))
             + .22 * Sin(.37 * x + .29 * z + 1.7 * Sin(.21 * z - .16 * x));

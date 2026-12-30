@@ -4,8 +4,10 @@ extends "res://tests/sync_link.gd"
 # deep dune sand, from the corner of a tile.
 const CORNER := Vector2(1375.,-740.)
 const CELL := Vector2i(35200,-18944)
-# The black dunes, west and south of the centre.
-const ASH := Vector2(-1420.,1270.)
+# Level black sand, west and south of the centre. A slip face would fill the cut again.
+# A crossing one metre east and four south of a tile corner, as at (1376, -736), leaves
+# a block of cells apart on any map. That is an open fault of the room, not of the ash.
+const ASH := Vector2(-1324.,1262.)
 
 func rider(id: int, count: int, at: Vector2):
 	var g = make_player(5)

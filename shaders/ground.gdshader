@@ -141,13 +141,14 @@ void vertex(){
 			// A slip face lies loose all through. As TerrainField.Slip.
 			loose_layer=mix(rise.y,1.,(land.soft.x+.15*land.hard.w)*(1.-.8*land.wear)*smoothstep(.48,.61,length(slope)));
 			if(span<62.){
-				// A continuous tangent at each grid point. Large quads must not
-				// leave triangle-shaped facets in raking light.
-				vec2 r=vec2(max(clamp(span*.011,.03,.4),.55*mesh),0.);
-				slope+=vec2(ground_lift(p-r.xy,land,span).x-ground_lift(p+r.xy,land,span).x,
-					ground_lift(p-r.yx,land,span).x-ground_lift(p+r.yx,land,span).x)*((1.-smoothstep(32.,62.,span))/(2.*r.x));
-				float clean=span<38.?(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p)):0.;
+				// Stones and grass ask for the same lumps by the survey's slope.
 				relief_cover=lump_cover(p,land,slope);
+				// A continuous tangent at each grid point. Large quads must not
+				// leave triangle-shaped facets in raking light. A shadow needs none.
+				vec2 r=vec2(max(clamp(span*.011,.03,.4),.55*mesh),0.);
+				if(!caster)slope+=vec2(ground_lift(p-r.xy,land,span).x-rise.x,
+					ground_lift(p-r.yx,land,span).x-rise.x)*((1.-smoothstep(32.,62.,span))/r.x);
+				float clean=span<38.?(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p)):0.;
 				h+=lump_lift(p,relief_cover*clean,groove,crumble(land),span,caster?2.*mesh:mesh);
 			}
 		}
@@ -347,7 +348,7 @@ void fragment(){
 		track=ruts(p,1.2*texel);
 		worn=smoothstep(.03,.42,land.wear*(.8+.7*mineral))*(1.-smoothstep(.5,1.5,texel));
 	}
-	float line=worn*track.y*(1.+.5*(fleck-.5));
+	float line=worn*track.y*(1.+.5*(fleck-.5))*(1.-.6*(land.hard.x+land.hard.y));
 
 	// Loose grains shake off the rock and gather between the stones.
 	const float DRY=.87;
@@ -362,6 +363,8 @@ void fragment(){
 		float lightness=.394+(wash-.5)*.17+(iron-.5)*.12+(mantle-.5)*.07*(1.-smoothstep(2.,12.,footprint));
 		// Pale quartz is sorted onto the brinks. The iron-rich grains stay low.
 		lightness=clamp(lightness+.20*bend,0.,1.);
+		// Black sand has no iron to stain it. The same clouds would look like smears.
+		lightness=mix(.394,lightness,mix(.3,1.,smoothstep(.03,.24,earth.g)));
 		vec3 sand=mix(vec3(.316,.146,.056),vec3(.798,.551,.303),lightness)/vec3(.506,.306,.153);
 		sand=EARTH(0)*pow(sand,vec3(.85));
 		float basin=smoothstep(-.14,.73,-bend+.43*(iron-.54));
@@ -435,7 +438,7 @@ void fragment(){
 		// Bare soil shows where a tire has torn the sward.
 		float torn=max(contact,smoothstep(.004,.05,abs(cut)));
 		vec3 green=EARTH(1)*(1.+.25*(fleck-.5)+.25*(mantle-.5)+.6*open.shade);
-		green=mix(green,vec3(.21,.150,.088)*(1.+.5*open.shade),min(1.,1.1*line));
+		green=mix(green,vec3(.225,.150,.076)*(1.+.5*open.shade),min(1.,1.1*line));
 		green=mix(green,vec3(.098,.066,.038),.85*torn);
 		add_skin(look,soft.y,green*mix(vec3(1.),s.tint*(1.-.44*s.shade),close),
 			vec3(s.slope.x,0.,s.slope.y)*close+.55*open.lean,s.shade*close+1.3*open.shut,.88,.66);
@@ -477,15 +480,22 @@ void fragment(){
 		}
 		if(wall>.01){
 			Drift face=face_relief(crag_map,wp,dx,dy,vertical,up,dist,vec2(17.,83.),1.5,.42,1.);
-			Beds flows=canyon_beds(wp,wp.y+.03*p.x-.02*p.y+2.*mantle,up,mix(texel,footprint,.5),px,py);
-			vec3 bare=vec3(1.4+5.*face.shade+.7*flows.tone);
-			vec3 stand=2.2*face.lean+.8*flows.slope;
-			float deep=.95*face.shut+.6*flows.shade;
+			vec3 bare=vec3(1.4+5.*face.shade);
+			vec3 stand=2.2*face.lean;
+			float deep=.95*face.shut;
+			// Close by the beds are real ledges. Further off they are drawn.
+			float drawn=smoothstep(30.,90.,dist);
+			if(drawn>0.){
+				Beds flows=canyon_beds(wp,wp.y+.03*p.x-.02*p.y+2.*mantle,up,mix(texel,footprint,.5),px,py);
+				bare+=.7*drawn*flows.tone;
+				stand+=.8*drawn*flows.slope;
+				deep+=.6*drawn*flows.shade;
+			}
 			// Two metres of scan turn to blotches where a pixel holds a hand of them.
 			float skin_part=1.-smoothstep(.018,.055,texel);
 			if(skin_part>0.){
 				Outcrop skin=cliff_surface(wp,up,px,py,mantle,mineral,estuary_map,estuary_map,vec3(10.,11.,2.));
-				bare*=mix(vec3(1.),skin.tint,skin_part);
+				bare*=mix(vec3(1.),clamp(skin.tint,vec3(.3),vec3(1.45)),skin_part);
 				stand+=skin.slope*skin_part;
 				deep+=skin.occlusion*skin_part;
 			}
@@ -538,6 +548,13 @@ void fragment(){
 		pale*=1.+.35*open.shade-vec3(.20,.27,.36)*rock.shut;
 		vec3 lean=.25*rock.lean+.15*open.lean;
 		float shaded=.15*rock.shut;
+		// Wider plates, a stride across, hold the pan together from further off.
+		float broad=1.-smoothstep(.10,.36,texel);
+		if(broad>0.){
+			Skin s=stone_skin(p*.19+43.,CRUST,dx*.19,dy*.19);
+			pale*=1.-broad*vec3(.40,.50,.60)*s.shade;
+			lean+=.6*broad*vec3(s.slope.x,0.,s.slope.y);
+		}
 		if(close>0.){
 			Skin s=stone_skin(p,CRUST,dx,dy);
 			// Thin chalky tops, with warm dust in the open fissures.

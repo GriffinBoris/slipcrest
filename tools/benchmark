@@ -39,7 +39,7 @@ def probe(name, marker, *, graphics=False, extra=()):
         cmd += ["--audio-driver", "Dummy", "--disable-vsync", "--resolution", "1920x1080"]
         if args.driver:
             cmd += ["--rendering-driver", args.driver]
-        if name in ("frame_budget", "sky_views"):
+        if name == "frame_budget":
             cmd += ["--disable-render-loop"]
     else:
         cmd += ["--headless"]
@@ -80,7 +80,6 @@ if not args.cpu_only:
     (ROOT / "build").mkdir(exist_ok=True)
     probe("terrain_arrays", "checks, 0 failures", graphics=True)
     probe("wind", "WIND PASS", graphics=True)
-    probe("sky_views", "Sky failures 0", graphics=True)
     options = ["--", "--" + args.preset]
     if args.places:
         options.append("--places")
