@@ -65,6 +65,8 @@ func run():
 	if DisplayServer.get_name()=="headless":
 		quit(1)
 		return
+	# Only the explicit zero-delta draws below should advance the renderer.
+	RenderingServer.render_loop_enabled = false
 	g = preload("res://src/main.tscn").instantiate()
 	g.demo = true
 	root.add_child(g)
@@ -98,6 +100,11 @@ func run():
 			g.cameras[i].cull_mask = field.layers
 			g.desert.key.shadow_caster_mask |= field.layers
 		g.desert.env.ssil_enabled = false
+		# Let the new viewports and incremental sky finish before capturing
+		# the first pose. Even two draws of the same shader can differ here.
+		for i in 12:
+			await process_frame
+			RenderingServer.force_draw(false, 0.)
 		await compare("chase"+str(mode))
 		var cam = g.cameras[0]
 		for pose in POSES:
