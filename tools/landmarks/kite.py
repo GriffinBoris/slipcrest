@@ -146,11 +146,11 @@ def ends(kit):
 def slab(kit):
     """The concrete floor in bays, some of them broken up by grass."""
     rng = np.random.default_rng(3)
-    kit.part("bed", 420, DRAPED)
+    kit.part("bed", 260, DRAPED)
     x, z = np.meshgrid(np.linspace(-HALF + 0.42, HALF - 0.42, 13), np.linspace(-LONG / 2 - 2.58, LONG / 2 + 2.6, 25), indexing="ij")
     kit.use(CEMENT, 1.0, (0.30, 0.25, 0.18))
     kit.skin(np.stack([x, 0.022 + 0 * x, z], -1), 1.0, 0.0, np.stack([x, z], -1), back=False)
-    kit.part("slab", 420, DRAPED, chunk=24)
+    kit.part("slab", 260, DRAPED, chunk=24)
     for i in range(8):
         for j in range(15):
             if rng.uniform() < 0.06:
@@ -217,7 +217,7 @@ def inward(points, toward):
 
 def aeroplane(kit):
     """A small high wing machine, nose to -Z, on soft tyres and with one wing down."""
-    kit.part("plane", 420)
+    kit.part("plane", 160)
     # Fuselage sections: z, half width, bottom, top, how square.
     shape = np.array([(-2.42, 0.10, 1.08, 1.27), (-2.40, 0.22, 0.98, 1.37), (-2.35, 0.27, 0.92, 1.42), (-2.25, 0.36, 0.84, 1.50), (-1.55, 0.40, 0.76, 1.56), (-1.40, 0.41, 0.74, 1.60), (-0.95, 0.42, 0.70, 1.98), (-0.55, 0.42, 0.68, 2.16),
                       (0.55, 0.42, 0.70, 2.14), (1.2, 0.36, 0.80, 1.92), (2.4, 0.22, 0.98, 1.66), (3.6, 0.10, 1.13, 1.48), (4.15, 0.035, 1.20, 1.42)])

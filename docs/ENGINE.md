@@ -166,6 +166,8 @@ tools/godot --windowed -s tests/landmark_view.gd -- site=calloway time beach:20,
 
 The last command shows a landmark under the game's sky and times it. `LANDMARK_STILLS` names a folder for the pictures and `ISLAND_SURVEY` one with the baked island.
 
+Tunnels are part of a landmark. `tunnel.py` describes each bore by stations with a floor width, a height and an arch, and lines it. `Passage` reads the same stations and answers with the floor, walls and roof that wheels, bodies and cameras meet. A point belongs to the bore or to the hill above by its height alone. A station without height is an open deck, like the jetty of the Old Saltworks. `Passage.Holes` lists where the ground has to open, and `hole()` in `tests/landmark_ground.gdshader` cuts the same shape. What a machine runs into outside a bore is listed with `kit.solid` and `kit.rod` and lives in `LandmarkSolids`.
+
 ### Vehicles, scenery and audio
 
 Regenerate paint masks with `python3 tools/mx_print.py`, `python3 tools/heavy_print.py`, `python3 tools/sport_print.py` and `python3 tools/racing_kit.py`. Run Blender 5 in background mode for the relevant model. Rebuild moving shadows last so their local origins still match the rig.
