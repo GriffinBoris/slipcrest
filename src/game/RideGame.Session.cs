@@ -49,6 +49,7 @@ public partial class RideGame
         {
             markers = saved_marks.Duplicate(true);
         }
+        if (fields.Count > 0) fields[0].As<GroundMesh>().plants.Preview = null;
         mode = RideGame.Mode.RIDE;
         // Cold shaders can block the first draw for seconds. Let the new views
         // render before starting buffers that need refilling on the main thread.
@@ -109,6 +110,21 @@ public partial class RideGame
     public void recover(int i) => recover(i, false);
     public void recover(int i, bool start)
     {
+        // Whoever is down gets up where they lie. Unlike a recovery that ends
+        // neither a race nor a trail. A finished event starts over instead.
+        bool over = !session.playing && (training || (@event.timed() && @event.ended));
+        if (!start && !over && riders[i].As<Machine>().disabled > 0.0)
+        {
+            if (session.playing)
+            {
+                session.command(this, "reset");
+            }
+            else
+            {
+                riders[i].As<Machine>().get_up();
+            }
+            return;
+        }
         hunt.reset(i);
         atlas.CancelTrail(i);
         if (session.playing)

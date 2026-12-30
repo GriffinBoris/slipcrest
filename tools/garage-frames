@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The game uses user:// for both the player profile and the renderer caches.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+touch build/.gdignore
+private=$(mktemp -d)
+trap 'rm -rf "$private"' EXIT
+unset SLIPCREST_UPDATE_DIR
+export HOME="$private" XDG_DATA_HOME="$private/data" XDG_CACHE_HOME="$private/cache" SLIPCREST_COLD_HOME="$private"
+scene=garage
+if [[ ${1:-} == --ride ]]; then scene=ride; shift; fi
+tools/godot --path . --windowed --resolution 1440x810 --disable-vsync --audio-driver Dummy \
+    --verbose --script "tests/${scene}_frames.gd" -- "$@" 2>&1 | tee "build/$scene-frames.log" | awk '
+    /^BEGIN / { loads = 0 }
+    /^Loading resource:/ { loads++ }
+    /^FRAME / { print $0, "loads", loads }
+    /^(LOAD |MEM |Render scale |(Garage|Ride) frames:|FAIL |DRIVE |ERROR:|SCRIPT ERROR:)/ { print }
+    /ERROR:/ { failed = 1 }
+    /^(Garage|Ride) frames: 0 failures/ { complete = 1 }
+    END { exit failed || !complete }
+'

@@ -115,11 +115,11 @@ public partial class RelayLink : FriendLink
             phase = "syncing";
             if (hosting)
             {
-                send(FriendLink.START, world.Concat(mine).ToArray());
+                send(FriendLink.START, world.Concat(mine).Concat(revisions()).ToArray());
             }
             else
             {
-                send(FriendLink.HELLO, mine);
+                send(FriendLink.HELLO, mine.Concat(revisions()).ToArray());
             }
         }
         else
@@ -147,9 +147,15 @@ public partial class RelayLink : FriendLink
         byte[] payload = data[4..];
         if (phase == "syncing")
         {
-            if (hosting && kind == FriendLink.HELLO && FriendLink.valid_ride(payload))
+            if (hosting && kind == FriendLink.HELLO)
             {
-                theirs = payload;
+                if (payload.Length != 18 || !payload.AsSpan(10).SequenceEqual(revisions()) || !valid_ride(payload[..10]))
+                {
+                    stop(Incompatible);
+                    return;
+                }
+                peer_release = release;
+                theirs = payload[..10];
                 phase = "riding";
                 last_heard = (int)(long)Time.GetTicksMsec();
             }
@@ -159,7 +165,7 @@ public partial class RelayLink : FriendLink
                 _handle(kind, payload, (int)(long)Time.GetTicksMsec());
                 if (phase != "riding")
                 {
-                    stop("Incompatible ride. Update both games.");
+                    stop(Incompatible);
                 }
             }
         }

@@ -53,6 +53,8 @@ func packet(group, id: int, position: Vector2, model: int) -> PackedByteArray:
 	m.spawn(position)
 	var data := PackedByteArray([id,0,model,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0])
 	data.append_array(FriendPoseApi.encode(m))
+	data.append_array(group.room.revisions())
+	data.resize(data.size()+22)
 	return data
 
 
@@ -87,14 +89,15 @@ func restored_cuts(g):
 	var host = RoomCampApi.new()
 	var guest = RoomCampApi.new()
 	var source = RoomSandApi.new()
-	var key := Vector2i(3, 2)
+	# Deep dune sand near the ride.
+	var key := Vector2i(278, -146)
 	var cell = key * spec.SandTile + Vector2i(10, 25)
 	source.add(cell, -16., .72, false)
 	source.add(cell + Vector2i.RIGHT, 3.5, 0., false)
 	host.saved[key] = true
 	source.add(cell + Vector2i.DOWN, -.025, 0., false)
 	host.reopen = true
-	g.riders[0].spawn(Vector2.ZERO)
+	g.riders[0].spawn(Vector2(1375., -740.))
 	var session := Group.new()
 	session.ground = source
 	var peer := preload("res://src/network/RoomRider.cs").new()
@@ -163,8 +166,11 @@ func thrown(g, room):
 		var peer = room.peers[id]
 		var frame := packet(room, id, Vector2(id * 9., 0.), id)
 		frame[13] = 114
-		frame.encode_float(54, 9.)
+		frame.resize(frame.size()+30)
+		frame.encode_half(frame.size()-32,9.)
+		frame.encode_float(54, 1.)
 		room._frame(g, frame)
+		expect(peer.model.physics.CrashVelocity.x==9. and peer.model.v.x==1.,"owner launch differs from the rolling machine")
 		peer.present(g, DT, 30., false, 0)
 		var before: Vector3 = peer.rig.joints.Helmet.global_position
 		for tick in 90:
@@ -212,7 +218,7 @@ func run():
 		if i < 11:
 			room.room.seats[i] = i-1
 		var frame := packet(room,i,Vector2(i * 9.,0.), i%6)
-		expect(frame.size() == (318 if i%6 == 0 else 462), "fixed frame length")
+		expect(frame.size() == (348 if i%6 == 0 else 492), "fixed frame length")
 		room.room.incoming.append(frame)
 	room.tick(g, 1.0 / 60.0)
 	expect(room.peers.size() == 9 and not room.peers.has(11), "ten total, reject unknown sender")

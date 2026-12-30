@@ -18,6 +18,7 @@ internal sealed class RideMixer
     private int _write;
     private Vector2 _low;
     private float _echo, _damping, _duck = 1;
+    internal readonly EngineVoice Motor = new(), Chest = new();
     internal double Canyon, Woods, Pan;
     internal int Collector;
     internal int Capacity = Limit;
@@ -37,13 +38,31 @@ internal sealed class RideMixer
     {
         foreach (ref var v in _voices.AsSpan())
             if (v.Loop) v.Target = default;
+        Motor.Gain = Chest.Gain = default;
     }
 
     internal void Clear()
     {
         Array.Clear(_voices);
         Array.Clear(_delay);
+        Motor.Clear();
+        Chest.Clear();
         _low = default;
+    }
+
+    private Vector2 Place(double gain, double pan)
+    {
+        float side = (float)Clamp(Pan + pan, -.94, .94);
+        return new Vector2(MathF.Sqrt(1 - side), MathF.Sqrt(1 + side)) * (float)gain;
+    }
+
+    // Chest is the share of a second, dull voice an octave below the first.
+    internal void Drive(int kind, double beat, double gas, double gain, double pan, double chest)
+    {
+        (Motor.Kind, Motor.Pull, Motor.Beat, Motor.Gas) = (kind, AudioBank.Pulls[kind], beat, gas);
+        (Chest.Kind, Chest.Pull, Chest.Beat, Chest.Gas) = (kind, AudioBank.Pulls[kind], beat * .5, 0);
+        Motor.Gain = Place(gain, pan);
+        Chest.Gain = Place(gain * chest, pan);
     }
 
     internal void Play(Clip clip, Bus bus, double gain, double rate = 1, double pan = 0, bool loop = false)
@@ -91,8 +110,7 @@ internal sealed class RideMixer
                 Splice(ref v, n);
             }
         }
-        float side = (float)Clamp(Pan + pan, -.94, .94);
-        v.Target = new Vector2(MathF.Sqrt(1 - side), MathF.Sqrt(1 + side)) * (float)gain;
+        v.Target = Place(gain, pan);
         v.TargetRate = rate;
         if (!loop) v.Gain = v.Target;
     }
@@ -150,6 +168,8 @@ internal sealed class RideMixer
         foreach (var buffer in Output) Array.Clear(buffer, 0, count);
         foreach (ref var voice in _voices.AsSpan())
             if (voice.Live) Render(ref voice, count);
+        Motor.Render(Output[(int)Bus.Engine], count);
+        Chest.Render(Output[(int)Bus.Engine], count);
 
         // A brief engine dip makes impacts and controls audible. Reflections
         // come back from the opposite side of the canyon about 125 ms later.

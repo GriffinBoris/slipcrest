@@ -169,11 +169,15 @@ func run():
 	expect(step(a, b, spec.RideStateRest, spec.RideStateRest), "impact frame decodes")
 	expect(guest.v.x > -.6 and host.impact > 0., "glancing contact transfers momentum")
 	expect(guest.v.distance_to(b.riders[0].v) < .001, "one collision impulse on each screen")
-	guest._crash(Vector3(0., 0., 6.), Vector3.ZERO)
+	guest.v = Vector3(0., 0., 6.)
+	guest._crash(guest.v, Vector3.ZERO)
 	expect(sync_pair(a, b) and b.riders[0].disabled > 3., "crash and respawn clock")
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
-	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
+	expect(guest.disabled > 0. and not guest.can_rise, "the throw is seen out first")
+	for i in ceili(spec.MachineThrowTime * 120.):
+		step(a, b, spec.RideStateRest, spec.RideStateRest)
+	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest gets up on both")
 	# Side by side down a stream in the woods, then along the wet beach.
 	for line in [[Vector2(-498.,-578.), .72], [Vector2(2404.,102.5), PI]]:
 		var across := Vector2(cos(line[1]), -sin(line[1])) * 1.6

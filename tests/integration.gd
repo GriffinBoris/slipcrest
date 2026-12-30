@@ -205,11 +205,9 @@ func test_handoff(id: int):
 		" slide ",
 		snappedf(fall.Center().distance_to(first), .01)
 	)
-	if id == 1:
-		g.press(-2, "reset")
-	else:
-		for n in 96:
-			g.advance(DT, [[0., 0., 0., 0., 0., false]])
+	expect(rider.disabled > 0. and rider.can_rise, "waits for the rider")
+	g.press(-2, "reset")
+	g.advance(DT, [[0., 0., 0., 0., 0., false]])
 	rig.sync()
 	expect(
 		g.falls[0] == null and rider.disabled <= 0. and not rig.pilot.top_level, "reacquire rider"
@@ -246,6 +244,8 @@ func test_split():
 	expect(g.riders[0].disabled > 0. and g.falls[0] == null, "driver remains belted")
 	expect(g.riders[1].disabled > 0. and g.falls[1] != null, "simultaneous ejection")
 	g.press(-3, "reset")
+	for n in 30:
+		g.advance(DT, [[0., 0., 0., 0., 0., false], [0., 0., 0., 0., 0., false]])
 	expect(
 		g.riders[0].disabled > 0. and g.riders[1].disabled <= 0. and g.falls[1] == null,
 		"independent recovery"

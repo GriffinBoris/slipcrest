@@ -188,6 +188,19 @@ public partial class DesertSky : Node3D
         AddChild(_wall);
     }
 
+    // The low dust at the foot of the wall follows the ground.
+    public void SurveyGround(Sand sand)
+    {
+        if (_dust == null) return;
+        const int Width = 192;
+        const double Pitch = 32, Edge = Width * Pitch / 2;
+        var heights = new float[Width * Width];
+        for (int i = 0; i < heights.Length; i++)
+            heights[i] = (float)Math.Max(0, sand.height((i % Width + .5) * Pitch - Edge, (i / Width + .5) * Pitch - Edge));
+        var image = Image.CreateFromData(Width, Width, false, Image.Format.Rf, System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(heights).ToArray());
+        _dust.SetShaderParameter("ground", ImageTexture.CreateFromImage(image));
+    }
+
     // Draw it once behind the loading cover. The next frame hides it again.
     public void WarmStorm()
     {
@@ -326,7 +339,7 @@ public partial class DesertSky : Node3D
         veil = 0;
         if (index == 4)
         {
-            _dusk(dt);
+            _dusk(terrain is RideSand ? terrain.soil.SeaClock - dusk_time : dt);
         }
         else if (index == CYCLE)
         {
@@ -346,7 +359,7 @@ public partial class DesertSky : Node3D
         }
         if (index == 3)
         {
-            storm_time += dt;
+            storm_time = terrain is RideSand ? terrain.soil.SeaClock : storm_time + dt;
             double pulse = Math.Sin(.68 * storm_time + 1.7 * Math.Sin(.22 * storm_time));
             env.FogDensity = (float)(Dusty.Density * (1.0 + .224 * pulse));
             key.LightEnergy = (float)(Energy[index] * (1.0 - .17 * pulse));
@@ -376,7 +389,7 @@ public partial class DesertSky : Node3D
     private void Spread(GArray riders)
     {
         StormFront storm = Storm;
-        front = new Vector4((float)(storm.Age * StormFront.Speed), storm.Live ? 1 : 0, (float)storm.Passes, 0);
+        front = new Vector4((float)storm.Front, storm.Live ? (float)storm.Phase : 0, (float)storm.Birth, 0);
         if (!storm.Live) return;
         if (_replay is { } shot) veil = storm.Veil(shot.At);
         else foreach (Variant rider in riders) veil += storm.Veil(rider.As<Machine>().p) / riders.Count;
@@ -457,8 +470,8 @@ public partial class DesertSky : Node3D
             // The upper wind stays steady while a storm passes below.
             double time = terrain.soil.SeaClock;
             double distance = time * 9.1 + (flow.X - time * (terrain.storm ? 13.8 : 4.1)) * .82;
-            drift = new Vector2(-.357f, .934f) * (float)distance;
-            drift += new Vector2(.934f, .357f) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(time * .041));
+            drift = new Vector2(StormFront.Downwind.X, StormFront.Downwind.Z) * (float)distance;
+            drift += new Vector2(StormFront.Crosswind.X, StormFront.Crosswind.Z) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(time * .041));
             threshold += .038 * Math.Sin(time * .034);
         }
         double depth = (climate < 2 ? .14 : .69) * Mathf.SmoothStep(.05, .36, key.Basis.Z.Y);
@@ -477,6 +490,7 @@ public partial class DesertSky : Node3D
         }
         _wall.Visible = front.Y > 0;
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
+        RenderingServer.GlobalShaderParameterSet("dust_path", new Vector4(Storm.Path.X, Storm.Path.Z, (float)Storm.Centre, Math.Max(1, (float)Storm.Width)));
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);
         // Global wind and cloud shadows still follow every simulation

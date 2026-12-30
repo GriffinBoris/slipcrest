@@ -201,7 +201,7 @@ public partial class RideGame
     // show each place. Backing out returns the one the rider came in with.
     private void ChooseStart(string cmd)
     {
-        bool chosen = atlas.PressStart(this, cmd);
+        bool chosen = atlas.PressStart(cmd);
         if (mode == Mode.FRIEND)
         {
             lobby.ChooseStart(atlas.Start);

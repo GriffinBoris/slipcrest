@@ -73,7 +73,9 @@ func weather():
 	s.storm = false
 	# A wall of dust half a minute away, then its gale, then clear air again.
 	s.fronts = true
-	s.sky_offset = -30. - s.front_age(0.)
+	var spot := Vector3(CREST.x * PITCH, 0., CREST.y * PITCH)
+	while absf(s.storm_due(s.clock, spot) - 30.) > 1.:
+		s.sky_offset += 1.
 	cut(s, CREST)
 	for i in 160:
 		s.add(Vector2i(128 * (i % 16), 128 * (i / 16)), -.001, 0., false)
@@ -179,6 +181,13 @@ func resume():
 	expect(store.save(copy, []), "save in clear weather")
 	copy.storm = true
 	expect(store.save(copy, []) and store.restore(a) and a.storm, "save weather changes while paused")
+	var tracks := Sand.new()
+	tracks.resident_limit = 19
+	copy.resident_limit = tracks.resident_limit
+	for i in 23:
+		tracks.add(Vector2i(128 * i + 4, 12), -.003 * (i + 1), 0., false)
+	expect(store.save(tracks, []) and store.restore(copy) and same(tracks, copy),
+		"cold tiles and multiple compression batches preserve order and contents")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.path_for(0)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 

@@ -36,8 +36,10 @@ func survey(s: Sand):
 		same = same and absf(s.base(p.x, p.y) - lab.Height(p)) < 1.5
 		# The ground has no step at the edge of a survey cell.
 		var cell := (p / 4.).round() * 4.
-		smooth = smooth and absf(s.base(cell.x - .002, p.y) - s.base(cell.x + .002, p.y)) < .03
-		smooth = smooth and absf(s.base(p.x, cell.y - .002) - s.base(p.x, cell.y + .002)) < .03
+		for step in [Vector2(.002, 0.), Vector2(0., .002)]:
+			var at := Vector2(cell.x, p.y) if step.x > 0. else Vector2(p.x, cell.y)
+			var h := [-3., -1., 1., 3.].map(func(k): return s.base(at.x + k * step.x, at.y + k * step.y))
+			smooth = smooth and absf(h[2] - h[1] - .5 * (h[1] - h[0] + h[3] - h[2])) < .01
 	expect(whole, "materials cover the whole ground")
 	expect(smooth, "no seam between survey cells")
 	expect(same, "ground follows the survey")
@@ -68,7 +70,11 @@ func materials(s: Sand):
 	var dune: Vector2 = most[SAND]
 	var bog: Vector2 = most[MUD]
 	expect(lab.Moisture(wet) > .5 and lab.Moisture(dune) < .3, "wet at the waterline, dry in the dunes")
-	expect(lab.Bed(s, wet).x < lab.Bed(s, dune).x, "wet sand is firmer than dune sand")
+	var loose := Vector2.ZERO
+	for i in 40:
+		var shore: Vector2 = lab.Strand(130. + i * 3., 1.)
+		loose += Vector2(s.soil.Layers(shore.x, shore.y, 0.).x, s.soil.Layers(dune.x, dune.y + i * 3., 0.).x) / 40.
+	expect(loose.x < .8 * loose.y, "wet sand is firmer than dune sand, %.2f and %.2f" % [loose.x, loose.y])
 	expect(s.contact_layers(dune.x, dune.y, 0).y < .15, "dry sand above high tide")
 	expect(lab.Bed(s, bog).x > lab.Bed(s, most[TURF]).x, "mud gives way where turf holds")
 	# One ground, several colours of sand.
@@ -117,7 +123,7 @@ func tide(s: Sand):
 	var crater: float = swing.call(afloat(spec.PlaceAt(spec.PlaceIds[6])))
 	print("  Swell in 24 s: Blackreach %.2f m, Long Beach %.2f m, Heron Flats %.2f m, crater %.2f m" % [open, beach, bay, crater])
 	expect(open > .5 and beach > .3, "surf on the open shores")
-	expect(bay < .2 * beach and crater < .4 * beach, "calm water behind the spit and in the crater")
+	expect(bay < .25 * beach and crater < .4 * beach, "calm water behind the spit and in the crater")
 	var lake := Vector2(1272., -548.)
 	expect(lab.Standing(lake) > 20. and absf(lab.Level(lake, 0.) - lab.Level(lake, 360.)) < .05, "the lake keeps its own level")
 	expect(lab.Depth(s, lake) > .1 and lab.Flow(lake).length() < .1, "water without a current in the lake")

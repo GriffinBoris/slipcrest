@@ -7,9 +7,11 @@ const Motion = preload("res://src/simulation/multiplayer/RiderWorld.cs")
 const END := 1440
 const JOIN := 180
 const STALL := 260
-const START := Vector2(1376., -740.)
+const START := Vector2(1330., -700.)
 const IDLE := [0., 0., 0., 0., 0., false]
 const CREEK := Vector2(1272., -548.)
+# Everyone parks where both tracks lie within the 120 m a room keeps repairing.
+const PARK := Vector2(1300., -590.)
 const PHASE := [0, 552, 804, 1080, END]
 const TAIL := 600
 
@@ -19,6 +21,8 @@ class Link:
 	var loss: int
 	var queue := {}
 	var dropped := 0
+	var continuous := false
+	var stall := true
 	var reordered := 0
 	var latest := {}
 
@@ -28,11 +32,11 @@ class Link:
 		rng.seed = seed_value
 
 	func send(t: int, topic: String, data: PackedByteArray, number := 0):
-		if t < END and rng.randi_range(0, 99) < loss:
+		if (continuous or t < END) and rng.randi_range(0, 99) < loss:
 			dropped += 1
 			return
 		var due := t + roundi((delay + rng.randi_range(-28, 28)) * .12)
-		if due >= STALL and due < STALL + 240:
+		if stall and due >= STALL and due < STALL + 240:
 			due = STALL + 240
 		if due < latest.get(topic, 0):
 			reordered += 1
@@ -42,6 +46,8 @@ class Link:
 		queue[due].append([topic, data, number])
 
 class Errors:
+	# In the dust of the storm that is under way during the ride.
+	static var gale := Vector3.ZERO
 	var position := PackedFloat64Array()
 	var angle := PackedFloat64Array()
 	var sand := PackedFloat64Array()
@@ -57,8 +63,8 @@ class Errors:
 			body.p.distance_to(copy.p),
 			rad_to_deg(body.basis.get_rotation_quaternion().angle_to(copy.basis.get_rotation_quaternion())),
 			1000.*absf(a.offset(probe.x,probe.z)-b.offset(probe.x,probe.z)),
-			1000.*absf(wrapf(a.front_age(a.clock)-b.front_age(b.clock),-360.,360.)),
-			absf(a.veil(Vector3.ZERO)-b.veil(Vector3.ZERO))
+			1000.*absf(480.*(a.storm_progress(a.clock)-b.storm_progress(b.clock)).x+(a.storm_progress(a.clock)-b.storm_progress(b.clock)).y/23.),
+			absf(a.veil(gale)-b.veil(gale))
 		]
 		if done:
 			for i in values.size():
@@ -78,7 +84,7 @@ class Errors:
 		print("  ",label," n=",position.size()," m ",stats(position)," deg ",stats(angle),
 			" mm ",stats(sand)," ms ",stats(storm)," veil ",stats(veil)," end %.5f/%.5f/%.5f/%.5f/%.5f" % final)
 		if lock_ms:
-			print("  First beacon ms ",stats(lock_ms))
+			print("  First clock lock ms ",stats(lock_ms))
 
 
 func room(id: int, kind: int):
@@ -95,10 +101,14 @@ func room(id: int, kind: int):
 	return g
 
 
+func site(phase: int) -> Vector2:
+	return PARK if phase == 4 else CREEK if phase == 3 else START
+
+
 # Start each manoeuvre on a known patch. Exclude half a second after each
 # placement so a change of test site never becomes a measured pose error.
 func setup(m, phase: int):
-	m.spawn(CREEK if phase == 3 else START)
+	m.spawn(site(phase))
 	if phase == 1:
 		m.p += Vector3.UP * 2.
 		m.v = Vector3(0.,4.,13.)
@@ -113,7 +123,7 @@ func setup(m, phase: int):
 			w.speed = 16./w.radius
 
 
-func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_errors: Errors):
+func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_errors: Errors, pattern := 0):
 	var a = make_player(kind) if pair else room(1,kind)
 	var b = make_player(kind) if pair else room(2,kind)
 	var late = null if pair else room(3,kind)
@@ -128,21 +138,22 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var body = a.session.remote if pair else a.riders[0]
 	var copy = b.riders[0] if pair else MachineApi.Create(b.sand,kind)
 	var peers := [] if pair else [[b,copy,Motion.new(),errors,-1],[late,MachineApi.Create(late.sand,kind),Motion.new(),late_errors,-1]]
-	var link := Link.new(ms,loss,ms*1000+loss*10+kind)
+	var link := Link.new(ms,loss,pattern*7919+ms*1000+loss*10+kind)
+	var replies := Link.new(ms,loss,pattern*7919+ms*2000+loss*10+kind)
+	replies.continuous = true
+	link.continuous = not pair
 	var sender = a.session.link.soil
 	var receiver = b.session.link.soil
 	var pred = b.session.prediction
 	var pair_a = a.session.pair(a) if pair else []
 	var pair_b = b.session.pair(b) if pair else []
-	if not pair:
-		for peer in peers:
-			var observer = preload("res://src/network/RoomRider.cs").new()
-			observer.model = peer[0].riders[0]
-			a.session.peers[peer[0].session.room.you] = observer
 	var history := []
+	var dust: Vector2 = a.sand.storm_point(151.,0.,250.)
+	Errors.gale = Vector3(dust.x,0.,dust.y)
 	var probe := Vector3.ZERO
 	var cuts := []
 	var phase := 0
+	var retained := [Vector2.ZERO,Vector2.ZERO]
 	var last_input := -100
 	var controls := IDLE
 	var ready := false
@@ -151,8 +162,12 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var wet := false
 	var peak := 0.
 	var valid := true
-	var tag := "%s %d %d%% model %d" % ["pair" if pair else "room",ms,loss,kind]
-	for t in END + TAIL:
+	var tag := "%s %d %d%% model %d seed %d" % ["pair" if pair else "room",ms,loss,kind,pattern]
+	var stop:=-1
+	var deadline:=600 if ms==250 else 240
+	for t in END + 1200 + 2*deadline:
+		if t>=END+TAIL and (pair or (stop>=0 and t>stop+2*deadline)):
+			break
 		var now := roundi((t+1)*1000.*DT)
 		if t in PHASE:
 			phase = PHASE.find(t)
@@ -162,16 +177,20 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 			if not pair:
 				a.session.epoch = phase
 				for peer in peers:
-					peer[0].riders[0].spawn((CREEK if phase==3 else START)+Vector2(10.,0.))
+					peer[0].riders[0].spawn(site(phase)+Vector2(10.,0.))
 		var input := DIG if t < 135 else GAS if t < 804 or (t >= 1080 and t < END) else IDLE
 		if pair:
-			pred.step(pair_b,input,true,ready)
+			if t < END + 120:
+				pred.step(pair_b,input,true,ready)
 			if t%3 == 0:
 				link.send(t,"input",pred.append_history(RideStateApi.request(input,true,0,0,receiver)),t)
 		if not pair and t == JOIN:
 			for frame in history:
 				frame[0] = 0
 				late.session._frame(late,frame)
+		for msg in replies.queue.get(t,[]):
+			a.session._frame(a,msg[1])
+		replies.queue.erase(t)
 		for msg in link.queue.get(t,[]):
 			var data: PackedByteArray = msg[1]
 			match msg[0]:
@@ -191,11 +210,11 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 						var g = peer[0]
 						if g == late and msg[2] < JOIN:
 							continue
+						var first: bool = g == late and not g.session.rally.offset_ready
+						g.session._frame(g,data)
+						if first and g.session.rally.offset_ready:
+							late_errors.lock_ms.append((t-JOIN)*DT*1000.)
 						if msg[0] == "sky":
-							var first: bool = g == late and not g.session.rally.offset_ready
-							g.session._frame(g,data)
-							if first and g.session.rally.offset_ready:
-								late_errors.lock_ms.append((t-JOIN)*DT*1000.)
 							continue
 						var m = peer[1]
 						var world = peer[2]
@@ -204,7 +223,6 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 						if not Pose.apply(m,data.slice(18,end),1.):
 							valid = false
 							continue
-						g.sand.receive(data,end,m.p)
 						m.disabled = data[13]/30.
 						var continuous: bool = peer[4] == data[12] and old.origin.distance_to(m.p)<8.
 						peer[4] = data[12]
@@ -227,12 +245,12 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 			rolled = rolled or (phase == 2 and body.basis.y.y < -.5)
 			jumped = jumped or (phase == 1 and body.air > .32)
 			wet = wet or (phase == 3 and body.physics.Buoyed > .001)
-			peak = maxf(peak,a.sand.veil(Vector3.ZERO))
+			peak = maxf(peak,a.sand.veil(Errors.gale))
 		if pair:
 			if t < END + 120:
 				a.sand.finish(pair_a)
 			if t%5 == 0:
-				link.send(t,"pose",RideStateApi.snapshot(pair_a,a.tow,b.session.link.mine,0,0,0,a.session.prediction.ack,a.sand.ticks),a.sand.ticks)
+				link.send(t,"pose",a.session.snapshot(a),a.sand.ticks)
 			var retry: int = sender.channel.BeginSend(true,now)
 			if retry:
 				link.send(t,"soil",a.sand.history[retry],retry)
@@ -247,9 +265,15 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		else:
 			a.sand.settle(DT)
 			a.sand.wind_near(a.riders)
+			if t>=END-1 and stop<0 and not a.sand.pending_slopes and not a.sand.slides and a.sand.in_flight.is_empty():
+				stop=t
+				# Keep this same cut fresh through both measurements. Otherwise
+				# the storm starts a new edit on the distant first site at 20 s.
+				for g in [a,b,late]:
+					g.sand.resume_wind()
 			if a.sand.collect():
 				var frame := PackedByteArray([1,0])
-				frame.append_array(a.sand.packet(a.session.room.mine,Pose.encode(body),phase,body.disabled))
+				frame.append_array(a.session.frame(body))
 				link.send(t,"room",frame,t)
 				if t<JOIN:
 					history.append(frame.duplicate())
@@ -271,7 +295,21 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				g.sand.drain_contacts(g.riders[0].p)
 				g.sand.settle(DT)
 				g.sand.wind_near(g.riders)
-				if t < END and t-PHASE[phase] >= 60 and world.Count and (g!=late or g.session.rally.offset_ready):
+				if g.sand.collect():
+					var id: int = g.session.room.you
+					var reply := PackedByteArray([id,0])
+					reply.append_array(g.session.frame(g.riders[0]))
+					replies.send(t,str(id),reply,t)
+				if stop>=0 and t==maxi(END+TAIL-1,stop+deadline):
+					for p in cuts:
+						peer[3].sample(body,peer[1],p,true)
+				if stop>=0 and (t==stop+deadline or t==stop+2*deadline):
+					var index:=0 if t==stop+deadline else 1
+					for p in cuts:
+						var error:=Vector2(absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)),
+							absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
+						retained[index]=retained[index].max(error)
+				if t < END and t-PHASE[phase] >= 60 and world.Count and g.session.rally.offset_ready:
 					peer[3].sample(body,m,probe,false)
 	expect(rolled and jumped and wet and peak>.9 and cuts.size()>8,tag+" roll, jump, water, storm and ruts "+str([rolled,jumped,wet,peak,cuts.size()]))
 	expect(valid and not a.sand.overflow and link.dropped and link.reordered,tag+" valid through loss and reordering")
@@ -280,13 +318,19 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		for p in cuts:
 			errors.sample(body,copy,p,true)
 	else:
+		print("  ",tag," rest ",stop-END+1," residual ",retained[0]," twice ",retained[1]," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
+		expect(stop>=0 and stop<END+1200,tag+" sand stops")
+		expect(agrees(retained[1]),tag+" retained height and packing by twice the deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")
-			for p in cuts:
-				peer[3].sample(body,peer[1],p,true)
 		late.free()
 	a.free()
 	b.free()
+	return retained
+
+
+func agrees(error: Vector2) -> bool:
+	return error.x<=.020 and error.y<=.1
 
 
 func run():
@@ -298,11 +342,13 @@ func run():
 		var late := Errors.new()
 		for kind in 6:
 			drive(ms,loss,kind,true,pair,late)
-			drive(ms,loss,kind,false,group,late)
+			var retained=drive(ms,loss,kind,false,group,late)
+			expect(agrees(retained[0]),"model %d retained height and packing by deadline"%kind)
 		for row in [["pair",pair],["room",group],["late",late]]:
 			row[1].report("%s %d %d%%" % [row[0],ms,loss])
+			expect(row[1].storm[-1]<50,row[0]+" shared clock stays within 50 ms after lock")
 			var end: Array = row[1].final
-			expect(end[0]<.005 and end[1]<.1 and end[3]<ms+35, row[0]+" parked pose and clock recover")
-		expect(late.lock_ms.size()==6,"each late joiner locks to a beacon")
+			expect(end[0]<.005 and end[1]<.1 and end[3]<50 and end[2]<=20, row[0]+" parked pose and clock recover")
+		expect(late.lock_ms.size()==6,"each late joiner locks to the leader")
 	print("Sync link: %d checks, %d failures" % [checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

@@ -165,8 +165,7 @@ public partial class SandSimulation
                 : Min(supply, Min(.67 * head, .034 * fade * cover));
             amount = Supply(a, source, amount);
             if (amount <= .00005) continue;
-            Transfer(a, -amount, enqueue: false);
-            Transfer(b, amount, enqueue: false);
+            if (!Move(a, b, amount)) continue;
             if (amount > .018) Wake(b);
             transferred += amount;
         }

@@ -187,6 +187,8 @@ internal sealed class PlantBlocks(int cell, int side, float range, float soon, i
     internal bool Ready(Block block) => block.Next == side * side;
 }
 
+internal readonly record struct PlantPreview(Vector2 Previous, Vector2 Next);
+
 /// <summary>What one camera shows of a population.</summary>
 internal sealed class PlantView(Node3D parent, uint layers, Material material, float? range = null, bool shadow = false)
 {
@@ -195,6 +197,26 @@ internal sealed class PlantView(Node3D parent, uint layers, Material material, f
     private readonly List<Vector2I> _waiting = [];
     private Vector2 _last = Vector2.Inf;
     private float _reach;
+    private PlantPreview? _preview;
+    private readonly List<(Vector2I Key, PlantBlocks.Block Block)> _ahead = new(2);
+
+    // Retain just the square under each neighbouring starting point. The
+    // visible survey takes its own reference before we release the old pair.
+    private void Prepare(PlantPreview? preview)
+    {
+        foreach (var (key, _) in _ahead) _source!.Release(key);
+        _ahead.Clear();
+        _preview = preview;
+        if (preview is not { } pair || shadow) return;
+        Hold(pair.Previous);
+        Hold(pair.Next);
+
+        void Hold(Vector2 at)
+        {
+            var key = (Vector2I)(at / _source!.Size).Floor();
+            _ahead.Add((key, _source.Hold(key)));
+        }
+    }
 
     internal void Clear()
     {
@@ -204,26 +226,27 @@ internal sealed class PlantView(Node3D parent, uint layers, Material material, f
             early?.QueueFree();
             late?.QueueFree();
         }
+        Prepare(null);
         _held.Clear();
         _waiting.Clear();
         _last = Vector2.Inf;
     }
 
-    internal void Sync(PlantBlocks source, Vector2 eye, float reach = 1)
+    internal void Sync(PlantBlocks source, Vector2 eye, float reach = 1, PlantPreview? preview = null)
     {
         if (source != _source) Clear();
         _source = source;
         float moved = eye.DistanceTo(_last);
-        // Riding fills the squares at the rim a few cells at a time. After a
-        // jump to another place everything has to stand at once.
-        bool jump = moved > 400;
+        // A ride can start at the very point the garage was still filling.
+        bool jump = moved > 400 || _preview.HasValue && !preview.HasValue;
         if (moved > source.Size * .125f || reach != _reach)
         {
             _last = eye;
             _reach = reach;
             Survey(source, eye, (range ?? source.Range) * reach);
         }
-        int budget = jump ? int.MaxValue : PlantBlocks.Budget;
+        if (_preview != preview) Prepare(preview);
+        int budget = preview.HasValue ? 4 * PlantBlocks.Budget : jump ? int.MaxValue : PlantBlocks.Budget;
         while (_waiting.Count > 0 && budget > 0)
         {
             var key = _waiting[^1];
@@ -233,6 +256,8 @@ internal sealed class PlantView(Node3D parent, uint layers, Material material, f
             _waiting.RemoveAt(_waiting.Count - 1);
             _held[key] = (block, Show(block, block.Early, source.Soon), Show(block, block.Late, 0));
         }
+        foreach (var (key, block) in _ahead)
+            source.Grow(key, block, PlantBlocks.Budget);
     }
 
     private MultiMeshInstance3D? Show(PlantBlocks.Block block, MultiMesh? batch, float until)

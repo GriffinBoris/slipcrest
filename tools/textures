@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Hand compressed textures from one build to the next.
+
+save FOLDER  Copy the imported textures and a list of what each came from.
+load FOLDER  Put back the ones whose picture and import settings are unchanged.
+
+Godot notices an edited picture by itself, but not an edited import setting.
+Anything that differs is left out here, so Godot has to compress it again.
+"""
+from hashlib import sha256
+from pathlib import Path
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+IMPORTED = ROOT / ".godot/imported"
+KINDS = (".png", ".jpg", ".hdr", ".svg")
+
+
+def sources():
+    """Map each texture to its checked-in contents, settings and project-wide options."""
+    listing = subprocess.run(["git", "ls-files", "-s", "-z", "--", "assets", "tools/ci-godot"],
+                             cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    blobs = {}
+    for entry in filter(None, listing.split("\0")):
+        info, path = entry.split("\t", 1)
+        blobs[path] = info.split()[1]
+    project = (ROOT / "project.godot").read_text()
+    options = re.findall(r"^(?:textures/.*|\[importer_defaults\][^\[]*)", project, re.M)
+    shared = sha256("\n".join([blobs["tools/ci-godot"], *options]).encode()).hexdigest()
+    return {path: [blobs[path], blobs[path + ".import"], shared]
+            for path in blobs if path.endswith(KINDS) and path + ".import" in blobs}
+
+
+def outputs(path):
+    """The compressed files Godot names in a texture's import settings, and their checksum."""
+    names = set(re.findall(r'res://\.godot/imported/([^"/]+)', (ROOT / (path + ".import")).read_text()))
+    stems = {re.match(r".+-[0-9a-f]{32}", name)[0] for name in names}
+    return sorted(names | {stem + ".md5" for stem in stems})
+
+
+def save(folder):
+    folder.mkdir(parents=True)
+    kept = {}
+    for path, source in sources().items():
+        files = outputs(path)
+        if files and all((IMPORTED / name).is_file() for name in files):
+            for name in files:
+                shutil.copy2(IMPORTED / name, folder / name)
+            kept[path] = source
+    (folder / "sources.json").write_text(json.dumps(kept, indent=1))
+    print(f"Saved {len(kept)} textures.")
+
+
+def load(folder):
+    saved = json.loads((folder / "sources.json").read_text())
+    IMPORTED.mkdir(parents=True, exist_ok=True)
+    current, reused = sources(), 0
+    for path, source in current.items():
+        files = outputs(path)
+        if saved.get(path) == source and all((folder / name).is_file() for name in files):
+            for name in files:
+                shutil.copy2(folder / name, IMPORTED / name)
+            reused += 1
+    print(f"Reused {reused} of {len(current)} textures. Godot will compress the other {len(current) - reused}.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] not in ("save", "load"):
+        raise SystemExit(__doc__)
+    {"save": save, "load": load}[sys.argv[1]](Path(sys.argv[2]))

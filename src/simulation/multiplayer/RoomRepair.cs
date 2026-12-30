@@ -1,89 +1,133 @@
-#nullable disable
 using Godot;
-using GArray = Godot.Collections.Array;
-using GDict = Godot.Collections.Dictionary;
-using System.Buffers.Binary;
 using Slipcrest.Simulation.Multiplayer;
+using static System.Buffers.Binary.BinaryPrimitives;
+using static System.Math;
 
 namespace Slipcrest.Runtime;
 
-public partial class RoomRepair : RefCounted
+// Keep all traffic in the existing pose envelope. One echo per pose gives
+// each of nine followers a fresh round trip at least three times a second.
+internal sealed class RoomRepair
 {
-    public const int CODE = 0xd3;
-    public const int SIZE = 450;
-    public const int BLOCK = 32;
-    public const double STEP = BLOCK * Sand.PITCH;
-    public PatchRepair patches = new PatchRepair();
-    public int source
+    internal const int Header = 28, Budget = 480;
+    private struct Peer
     {
-        get => patches.Source;
+        internal int Id, Received, Watching;
+        internal uint Sent;
+        internal Vector2 Eye;
     }
-    public Vector2I origin
-    {
-        get => patches.Origin;
-    }
-    public Image change
-    {
-        get => patches.Change;
-    }
+    private readonly Peer[] _peers = new Peer[RoomLink.CAP];
+    private int _count, _next, _leader, _first;
+    private bool _alone;
+    internal const int WaitTicks = 180;
+    internal int Source => _leader;
+    internal bool Enter(int waited) => Ready || waited >= WaitTicks;
+    internal void Show() => _clock.Show();
+    internal bool Ready => _leader > 0 && (_leader == _me ? _alone || _count > 0 : _clock.Ready);
+    private int _me;
+    private readonly RideClock _clock = new();
 
-    public void touch(Vector2 at, double time)
+    internal void Roster(RoomLink room, PatchRepair repair)
     {
-        patches.Touch(at, time);
-    }
-
-    public byte[] extend(RoomRide session, byte[] @out)
-    {
-        RoomLink room = session.room;
-        if (!patches.Active || session.peers.Count == 0 || room.seats.Count == 0 || room.you != new GArray(room.seats.Keys).Min().AsInt32())
+        _first = _me = room.you;
+        _alone = room.seats.Count == 1;
+        foreach (var seat in room.seats.Keys) _first = Min(_first, seat.AsInt32());
+        for (int i = _count - 1; i >= 0; --i)
         {
-            return @out;
-        }
-        RoomSand bed = session.ground;
-        GArray ids = new GArray(session.peers.Keys);
-        Vector3 target = session.peers[ids[(int)(patches.Sequence % ids.Count)].AsInt32()].As<RoomRider>().model.p;
-        byte[] packet = patches.Extend(@out, bed.tiles, bed.packing, target, bed.clock, (uint)FriendPose.MAGIC, (byte)CODE);
-        return packet.Length == 0 ? @out : packet;
-    }
-
-    public void receive(RideGame g, int id, byte[] data)
-    {
-        RoomLink room = ((RoomRide)g.session).room;
-        if (data.Length != SIZE || data[49] != CODE || room.seats.Count == 0 || id != new GArray(room.seats.Keys).Min().AsInt32() || id == room.you)
-        {
-            return;
-        }
-        if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(50)) != FriendPose.MAGIC)
-        {
-            return;
-        }
-        Vector2I square = new Vector2I((int)BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(42)), (int)BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(44)));
-        if (!g.inside_area(((Vector2)square + new Vector2(.5f, .5f)) * (float)STEP))
-        {
-            return;
-        }
-        Sand bed = g.sand;
-        patches.Receive(data, id, g.riders[0].As<Machine>().p, bed.clock, bed.tiles, bed.packing);
-    }
-
-    public void check_roster(GDict seats)
-    {
-        if (source != 0 && !seats.ContainsKey(source))
-        {
-            patches.ForgetSource();
+            if (room.seats.ContainsKey(_peers[i].Id)) continue;
+            repair.Forget(_peers[i].Id);
+            _peers[i] = _peers[--_count];
         }
     }
 
-    public void apply_rows(RoomSand bed, Vector3 focus)
+    // Prefer the oldest running group, breaking close starts by seat ID.
+    // A suspended or slow-loading member follows the continuing ride on return.
+    private void Elect(int now)
     {
-        if (change == null)
+        int oldest = 0;
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (now - peer.Received <= 300) oldest = Max(oldest, (int)peer.Sent - peer.Received);
+        int leader = oldest <= 120 ? _me : int.MaxValue;
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (now - peer.Received <= 300 && (int)peer.Sent - peer.Received >= oldest - 120)
+                leader = Min(leader, peer.Id);
+        if (now < WaitTicks && oldest <= 120) leader = _first;
+        if (leader == _leader) return;
+        _leader = leader;
+        _clock.ChangeLeader();
+    }
+
+    internal void Step(RoomSand sand, int me)
+    {
+        Elect(sand.ticks);
+        if (sand.ticks >= WaitTicks) Show();
+        if (_clock.Ready && _leader != me)
+            sand.sky_offset = _clock.Step();
+        sand.repair.Advance(me, sand.ticks);
+    }
+
+    internal int Encode(RoomSand sand, int me, Vector3 at, Span<byte> dst)
+    {
+        WriteUInt32LittleEndian(dst[8..], (uint)sand.ticks);
+        WriteUInt32LittleEndian(dst[12..], (uint)Round((sand.clock + sand.sky_offset) * 120));
+        Span<Vector2> eyes = stackalloc Vector2[RoomLink.CAP];
+        for (int i = 0; i < _count; ++i)
         {
-            return;
+            ref var rider = ref _peers[i];
+            eyes[i] = rider.Watching == me ? new(at.X, at.Z) : rider.Eye;
+            if (rider.Watching == 0 || rider.Watching == me) continue;
+            for (int j = 0; j < _count; ++j)
+                if (_peers[j].Id == rider.Watching) eyes[i] = _peers[j].Eye;
         }
-        Vector2I key = new Vector2I(origin.X >> 7, origin.Y >> 7);
-        if (patches.Ready(focus, bed.tiles.ContainsKey(key)))
+        if (_count != 0)
         {
-            patches.ApplyRows(bed.get_tile(key), bed.packing[key].As<Image>());
+            ref var peer = ref _peers[_next++ % _count];
+            int wait = sand.ticks - peer.Received;
+            if (wait < 120)
+            {
+                WriteUInt16LittleEndian(dst[16..], (ushort)peer.Id);
+                WriteUInt16LittleEndian(dst[18..], (ushort)(peer.Sent + wait));
+            }
         }
+        WriteUInt32LittleEndian(dst[20..], sand.repair.Stamp);
+        int size = sand.repair.Encode(sand.soil, dst[Header..], eyes[.._count]);
+        WriteUInt16LittleEndian(dst[24..], (ushort)size);
+        return Header + size;
+    }
+
+    internal void Receive(RoomSand sand, int me, int sender, ReadOnlySpan<byte> src, Vector3 at, Vector3 focus)
+    {
+        int i = 0;
+        while (i < _count && _peers[i].Id != sender) ++i;
+        if (i == _peers.Length) return;
+        if (i == _count) _peers[_count++] = new() { Id = sender };
+        ref var peer = ref _peers[i];
+        uint tick = ReadUInt32LittleEndian(src[8..]);
+        uint sky = ReadUInt32LittleEndian(src[12..]);
+        uint stamp = ReadUInt32LittleEndian(src[20..]);
+        if (tick > int.MaxValue || sky > int.MaxValue || stamp > int.MaxValue) return;
+        if (tick > peer.Sent)
+        {
+            peer.Sent = tick;
+            peer.Received = sand.ticks;
+            peer.Eye = new(at.X, at.Z);
+            peer.Watching = ReadUInt16LittleEndian(src[26..]);
+            Elect(sand.ticks);
+            if (sender == _leader && ReadUInt16LittleEndian(src[16..]) == me)
+            {
+                int rtt = (sand.ticks - ReadUInt16LittleEndian(src[18..])) & 65535;
+                if (rtt <= 84)
+                {
+                    sand.repair.Retry = Clamp(rtt + 18, 40, 96);
+                    sand.repair.Align(stamp, rtt);
+                }
+                if (_clock.Observe(sand.ticks, rtt, sky, sand.clock))
+                {
+                    sand.sky_offset = _clock.Offset;
+                    sand.sample_air();
+                }
+            }
+        }
+        sand.repair.Receive(sand.soil, sender, src.Slice(Header, ReadUInt16LittleEndian(src[24..])), new(focus.X, focus.Z));
     }
 }

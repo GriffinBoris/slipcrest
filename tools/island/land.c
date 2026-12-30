@@ -93,13 +93,22 @@ void dunes(int*z,int n,int hop,int sweeps,float veer){
 			if(lee||rnd()<(z[j]>0?.6f:.4f)){ z[j]++; settle(z,n,a,b); break; } } }
 }
 // The easiest way for a machine from one cell to another. Climbing costs with the square
-// of the grade, so steep hills get switchbacks. fee is the price of the ground itself.
-int route(const float*h,const float*fee,int n,float cell,float grade,int from,int to,int*path,int most){
-	static const int RX[16]={1,1,0,-1,-1,-1,0,1,2,1,-1,-2,-2,-1,1,2}, RY[16]={0,1,1,1,0,-1,-1,-1,1,2,2,1,-1,-2,-2,-1};
-	int N=n*n; float*cost=malloc(N*4); int*back=malloc(N*4); heap=malloc(sizeof(Item)*(size_t)N*4); hn=0;
-	for(int i=0;i<N;i++){ cost[i]=1e30f; back[i]=-1; } cost[from]=0; push(0,from);
-	while(hn){ Item t=pop(); int i=t.i; if(t.k>cost[i])continue; if(i==to)break; int x=i%n,y=i/n;
-		for(int d=0;d<16;d++){ int a=x+RX[d],b=y+RY[d]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a; float l=cell*sqrtf((float)(RX[d]*RX[d]+RY[d]*RY[d])),g=(h[j]-h[i])/l/grade;
-			float c=t.k+l*(1+g*g*2+fmaxf(0,fabsf(g)-1.6f)*40)*.5f*(fee[i]+fee[j]); if(c<cost[j]&&hn<4*N-8){ cost[j]=c; back[j]=i; push(c,j);} } }
-	int m=0; for(int i=to;i>=0&&m<most;i=back[i])path[m++]=i; free(cost);free(back);free(heap); return m;
+// of the grade, so steep hills get switchbacks. fee is the price of the ground itself, never
+// below least. The way remembers its heading and turns at most an eighth of a circle with
+// every step, so no bend is tighter than about 15 m.
+int route(const float*h,const float*fee,int n,float cell,float grade,float least,int from,int to,int*path,int most){
+	static const int RX[16]={1,2,1,1,0,-1,-1,-2,-1,-2,-1,-1,0,1,1,2}, RY[16]={0,1,1,2,1,2,1,1,0,-1,-1,-2,-1,-2,-1,-1};
+	static const float TURN[3]={0,3,26};
+	int N=n*n,S=N*16; float*cost=malloc((size_t)S*4); unsigned char*back=malloc(S); heap=malloc(sizeof(Item)*(size_t)S*2); hn=0;
+	for(int i=0;i<S;i++)cost[i]=1e30f;
+	int tx=to%n,ty=to/n,goal=-1;
+	#define AHEAD(a,b) (cell*least*sqrtf((float)((a)-tx)*((a)-tx)+(float)((b)-ty)*((b)-ty)))
+	for(int d=0;d<16;d++){ cost[from*16+d]=0; back[from*16+d]=255; push(AHEAD(from%n,from/n),from*16+d); }
+	while(hn){ Item t=pop(); int i=t.i/16,d=t.i&15,x=i%n,y=i/n; float now=cost[t.i]; if(t.k>now+AHEAD(x,y)+.01f)continue; if(i==to){ goal=t.i; break; }
+		for(int e=-2;e<=2;e++){ int k=(d+e)&15,a=x+RX[k],b=y+RY[k]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a;
+			float l=cell*sqrtf((float)(RX[k]*RX[k]+RY[k]*RY[k])),g=(h[j]-h[i])/l/grade,c=l*(1+g*g*2+fmaxf(0,fabsf(g)-1.6f)*40);
+			if(k&1){ int u=(y+RY[k]/2)*n+x+RX[k]/2,v=(y+RY[k]-RY[k]/2)*n+x+RX[k]-RX[k]/2; c+=4*fabsf(.5f*(h[u]+h[v]-h[i]-h[j])); }
+			c=now+(c+TURN[abs(e)])*.5f*(fee[i]+fee[j]); int q=j*16+k; if(c<cost[q]&&hn<2*S-8){ cost[q]=c; back[q]=d; push(c+AHEAD(a,b),q); } } }
+	int m=0; while(goal>=0&&m<most){ path[m++]=goal/16; int d=goal&15,b=back[goal]; if(b==255)break; goal=(goal/16-RY[d]*n-RX[d])*16+b; }
+	free(cost);free(back);free(heap); return m;
 }

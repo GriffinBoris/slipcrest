@@ -43,6 +43,7 @@ func run():
 	var local=g.riders[0]
 	if slides:launch(local)
 	var others=[]
+	var sessions=[]
 	for j in 9:
 		var kind: int = [5,2,1,3,0,4,5,0,1][j]
 		var terrain=Soil.new()
@@ -51,6 +52,12 @@ func run():
 		m.spawn(g.session.origin + Vector2(((j+1)%5-2)*6.,-((j+1)/5)*8.))
 		if slides:launch(m)
 		others.append(m)
+		var session = Group.new()
+		session.ground=terrain
+		session.room.mine=PackedByteArray([kind,0,0,0,0,0,0,0,0,0])
+		session.room.you=j+2
+		session.room.seats=room.seats
+		sessions.append(session)
 	var peak:=0
 	var peak_backlog:=0
 	var peak_packets:=0
@@ -68,8 +75,7 @@ func run():
 			m.sand.settle(DT)
 			if m.sand.collect():
 				var data:=PackedByteArray([j+2,0])
-				var build:=PackedByteArray([m.kind,0,0,0,0,0,0,0,0,0])
-				data.append_array(m.sand.packet(build,FriendPoseApi.encode(m),0,0.))
+				data.append_array(sessions[j].frame(m))
 				frames.append(data)
 		# Deliver a short network stall in order, followed by a burst.
 		if slides and step>=80 and step<92:

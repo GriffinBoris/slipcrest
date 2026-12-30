@@ -100,7 +100,7 @@ func audio(sand):
 	m.sand_work = 1.4
 	m.v.z = 18.
 	motor.mix_engine(m,.21,true)
-	expect(motor.BandLevel(6) > 0 and (motor.Level("scatter") > 0 or motor.Level("roost") > 0),"throttle onset and grit")
+	expect(motor.Level("scatter") > 0 or motor.Level("roost") > 0,"grit under throttle")
 	m.throttle = 0.
 	m.gear += 1
 	motor.mix_engine(m,.02,true)

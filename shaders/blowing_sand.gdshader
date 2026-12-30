@@ -18,13 +18,14 @@ void vertex(){
 	vec2 key=cell+(far_field?vec2(197.,-43.):vec2(0.));
 	float duration=spacing*(far_field?1.58:2.78)*(.8+.4*grain(key));
 	vec2 gale=storm_wind(cell*spacing);
+	vec2 way=dust_front.y==0.?downwind:normalize(mix(downwind,dust_path.xy,smoothstep(0.,8.,gale.y)));
 	float life=(flow.x+gale.x)/duration+grain(key+71.);
 	key+=vec2(-83.,273.)*floor(life);
 	float f=fract(life);
 	float a=grain(key+130.);
 	float b=grain(key-94.);
 	vec2 start=(cell+vec2(a,b))*spacing;
-	vec2 pos=start+downwind*((f-.5)*duration)+across*(flow.y+.67*sin(f*5.+b*TAU));
+	vec2 pos=start+way*((f-.5)*duration)+across*(flow.y+.67*sin(f*5.+b*TAU));
 	float range=length(pos-CAMERA_POSITION_WORLD.xz)/spacing;
 	float visible=smoothstep(.6,1.8,range)*(1.-smoothstep(6.,8.,range));
 	float gust=smoothstep(1.4,6.8,flow.z+gale.y);
@@ -45,7 +46,7 @@ void vertex(){
 	// This has finite width even looking directly into the wind.
 	vec2 radial=pos-CAMERA_POSITION_WORLD.xz;
 	vec2 right=vec2(radial.y,-radial.x)/max(.01,length(radial));
-	float projection=dot(right,downwind);
+	float projection=dot(right,way);
 	float width=sqrt(.68+projection*projection*(1.07+2.79*b));
 	vec2 axis=right*width;
 	vec2 p=pos+axis*spacing*(UV.x-.5);

@@ -40,7 +40,7 @@ public partial class FordPatch : TestSurface
     {
         var wet = WheelImmersion.Measure(.6, .2, .36, .18, true)
             .InWake(.16, .18, .18, drift, transit);
-        var push = wet.Push(new(1.5, .6, .5, .4), velocity.Z, velocity.X, velocity.Y, velocity.Z, 1000);
-        return new((float)push.Across, (float)push.Vertical, (float)push.Along);
+        var push = wet.Push(new(.2, .15, .75), velocity.Z, velocity.X, -velocity.Y, velocity.Z, 1000);
+        return new((float)push.Across, (float)Max(0, push.Lift - push.Damping * velocity.Y), (float)push.Along);
     }
 }

@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Terrain;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
 
@@ -9,20 +10,23 @@ public partial class VehicleDynamics
     private static readonly double[] DrivenGrip = [.125, .18, .3, .153, .251, .24];
     private static readonly double[] BrakeStrength = [1, 1, 1.97, .76, 2.88, 8.76];
     private readonly record struct Turn(double Pace, double Press, double Rack,
-        double Oversteer, double Slide, double Walking, double Buried, double Breakout,
-        double Kick, double RearWeight, double GroundSpeed, bool Lever);
+        double Oversteer, double Slide, double Walking, double Kick,
+        double RearWeight, double GroundSpeed, bool Lever);
     private Turn _turn;
     // The weight each wheel carries at rest on level ground, all alike.
     private double _rest;
     private int _tread;
     private double _paddle, _powder;
     public double Excavation { get; private set; }
+    // What friction can hold along the tread in this tick.
+    public double Budget { get; private set; }
     public double SideForce { get; private set; }
     public double Resistance { get; private set; }
     public double Shear { get; private set; }
     public double Wall { get; private set; }
     public double Bend { get; private set; }
     public double Strut { get; private set; }
+    public double Float { get; private set; }
 
     public void Chassis(int tread, double paddle, double load)
     {
@@ -80,8 +84,10 @@ public partial class VehicleDynamics
     // The wheel hangs between two springs, its leg and its own tire, so it is
     // solved in small steps with the body carried along. Lean is how much further
     // it is up than the other wheel on its axle, up how upright it meets the ground.
-    // Returns the mean push of the ground and leaves that of the leg in Strut.
-    private double Carry(Tire w, double reach, double leaving, double up, double lean)
+    // Water pushes on the same wheel, so the leg feels it as it feels the ground,
+    // and rising is how fast the body leaves it. Returns the mean push of the
+    // ground and leaves those of the leg and the water in Strut and Float.
+    private double Carry(Tire w, double reach, double leaving, double up, double lean, in WaterPush water, double rising)
     {
         const int Steps = 4;
         ref readonly var hub = ref Hubs[_kind];
@@ -92,10 +98,12 @@ public partial class VehicleDynamics
         double carried = (1 - hub.Mass / mass) / hub.Mass, give = carried + 1 / mass;
         double yielding = 2 * .4 * Sqrt(rubber * hub.Mass);
         double step = _dt / Steps, ground = 0, load = 0;
+        double wash = step * water.Damping / hub.Mass;
+        rising -= leaving / up;
         double x = w.compression, rate = w.hop;
         Bend = w.bend;
         double tired = _wear ? (1 - .43 * Bend) * (w.failure ? .42 : 1) : 1;
-        Strut = 0;
+        Strut = Float = 0;
         for (int i = 0; i < Steps; i++)
         {
             double squash = reach - x;
@@ -115,6 +123,18 @@ public partial class VehicleDynamics
             leg += weight * 100 * Pow(Max(0, deep - .7), 2) * Mix(1, Buffer, Clamp(-rate * 3, 0, 1));
             leg += rate * tired * firm * (rate > 0 ? w.bump : w.rebound);
             rate += step * (ground * up / hub.Mass - leg * give);
+            if (water.Lift > 0)
+            {
+                double body = leaving / up + rising;
+                double afloat = (rate + step * water.Lift / hub.Mass - wash * body) / (1 + wash);
+                double lift = water.Lift - water.Damping * (body + afloat);
+                // A tire that jumps out of the water is not held back by it.
+                if (lift > 0)
+                {
+                    rate = afloat;
+                    Float += lift / Steps;
+                }
+            }
             double end = Clamp(x + rate * step, -w.sag, w.travel);
             if (end != x + rate * step)
             {
@@ -261,18 +281,21 @@ public partial class VehicleDynamics
         double kneading = Smooth(3, 18, Abs(p.Slip)) * (1 - Smooth(.25, 1.8, Abs(_speed)));
         double hole = Smooth(.085, .23, p.Depth) * Max(Smooth(.22, .54, p.Depth), Smooth(.18, .68, p.Loose));
         Excavation = Max(Excavation, kneading * hole / Sqrt(p.Area));
-        mu *= 1 - .84 * _turn.Buried;
-        if (p.Slip > 0 && !_digging && (_spinup > 0 || _climb > 0 || _frontHold > 0))
+        if (p.Slip > 0 && (_spinup > 0 || _climb > 0 || _frontHold > 0))
         {
             double sustained = _climb * (1 - _turn.Walking) * Clamp(1 - .22 / bite, 0, .74);
             double churn = Max(_spinup * (.47 + .43 * p.Loose), sustained);
             churn *= Smooth(.3, 2, p.Slip) * (.24 + .76 * Smooth(.065, .27, p.Loose));
             churn *= _tread == 1 ? .75 : 1 / Sqrt(p.Area);
             bite *= 1 - Min(.76, churn);
-            mu = Mix(mu * (1 - .12 * churn), .24, _frontHold);
+            mu *= 1 - .12 * churn;
         }
-        if (_digging) mu = .16;
-        else if (_turn.Breakout > .7) mu = Min(mu, .85);
+        // A tread that turns without getting anywhere shovels its own footing
+        // away. In a hole the walls run back in under it, so only a slow wheel
+        // finds hold there.
+        double still = Smooth(.7, .97, Abs(p.Slip) / (Abs(p.Slip) + _turn.GroundSpeed + .3));
+        double fill = Smooth(.16, .66, p.Depth);
+        mu *= 1 - .8 * still * fill * Smooth(3, 12, Abs(p.Slip));
     }
 
     // Share of the side grip used at a slip of so many knees, and the reverse.
@@ -323,7 +346,7 @@ public partial class VehicleDynamics
         var (mu, bite, grip) = Material(p, cover, salt, layers.W, plane.Y, treadLoss);
         if (driven) Driven(p, ref mu, ref bite);
         double support = Support(p);
-        double budget = support * mu, sideBudget = support * grip;
+        double budget = Budget = support * mu, sideBudget = support * grip;
         double used = Sideways(p, along, mu, bite);
         double lateral = -Sign(side) * used * sideBudget;
 
@@ -351,7 +374,7 @@ public partial class VehicleDynamics
             double yield = load * (1.32 - .59 * Smooth(.12, .25, forward.Dot(plane)));
             spare = Min(spare + .12 * _climb * load, Mix(budget, yield, Smooth(0, .48, _climb)));
         }
-        if (driven && slip > 0 && !_digging && _throttle > .5 && _turn.Breakout <= .7)
+        if (driven && slip > 0 && _throttle > .5)
         {
             double heel = Smooth(.5, 2.5, slip) * (1 - Smooth(8, 18, slip));
             heel *= 1 - Smooth(1.5, 5, Abs(side));
@@ -373,9 +396,10 @@ public partial class VehicleDynamics
         double inertia = Flywheel(!driven);
         speed = Clamp(speed + (torque - push * radius) * _dt / inertia, -46, 75 / radius);
         double rearBrake = _drift * 580 * (1 - .81 * _turn.Slide);
-        double braking = driven ? brake * 340 * (1 - _frontHold) + rearBrake : brake * 480;
+        // To swing the tail round, a rider lets the front roll along its arc.
+        double ease = 1 - .96 * _frontHold * _turn.Press;
+        double braking = driven ? brake * 340 * (1 - _frontHold) + rearBrake : brake * 480 * ease;
         braking *= BrakeStrength[_kind];
-        if (_digging && driven) braking = 0;
         return Mathf.MoveToward(speed, 0, _dt * (braking + (Abs(_throttle) > .1 ? .36 : 1.6)) / inertia);
     }
 }

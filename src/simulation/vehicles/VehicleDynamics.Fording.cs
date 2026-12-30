@@ -10,19 +10,21 @@ public partial class VehicleDynamics
     // The empty areas inside the frame flood. Approximate the submerged
     // engine, sump and side panels as two porous half hulls. The enclosed
     // volumes exclude tires, which already displace water independently.
-    private readonly record struct Hull(double Clearance, double Width, double Volume);
+    // Brace is the share of a nose dive that somebody hanging back can hold.
+    private readonly record struct Hull(double Clearance, double Width, double Volume, double Brace);
     private static readonly Hull[] Hulls =
     [
-        new(.31, .27, .043), new(.26, .53, .063), new(.33, .78, .121),
-        new(.21, .49, .056), new(.35, 1.04, .173), new(.42, 1.48, .46)
+        new(.31, .27, .028, .65), new(.26, .53, .041, .4), new(.33, .78, .078, 0),
+        new(.21, .49, .036, .4), new(.35, 1.04, .11, 0), new(.42, 1.48, .3, 0)
     ];
 
-    // Lift sets the speed at which each machine rises onto the water. Drag and
-    // Paddle decide how long the driven wheels can hold it there.
+    // What an open tread makes of the water. Weight, tire size and engine decide
+    // the rest: how fast each machine has to go to get on top and what it costs
+    // to stay there.
     private static readonly Skim[] Skims =
     [
-        new(2.2, 1, .6, .55), new(1.2, 1.05, 1.1, .35), new(1.5, 1.1, 1.3, .24),
-        new(1.1, 1, 1.1, .35), new(1.4, 1.05, 1.3, .28), new(1.4, 1.05, 1.2, .28)
+        new(.46, .22, .9), new(.24, .16, .75), new(.21, .15, .75),
+        new(.25, .16, .7), new(.22, .16, .85), new(.32, .2, 1.1)
     ];
 
     // The share of the weight carried by water in this tick.
@@ -35,19 +37,22 @@ public partial class VehicleDynamics
     /// <summary>How deep the frame hangs in water at this level.</summary>
     internal double Draft(double level) => level - Position.Y + Com - Hulls[_kind].Clearance;
 
-    // The rider sits back against the drag, so it cannot trip the machine.
-    private static Vector3 Braced(Vector3 lever, Vector3 force, Basis basis)
+    // Whoever sits in the open slides back and pushes against the bars as the
+    // water takes hold. That holds the nose up a little.
+    private Vector3 Braced(Vector3 lever, Vector3 force, Basis basis)
     {
         double dive = lever.Y * (force.X * basis.Z.X + force.Z * basis.Z.Z);
-        return lever.Cross(force) - basis.X * (float)(.75 * Max(0, dive));
+        return lever.Cross(force) - basis.X * (float)(Hulls[_kind].Brace * Max(0, dive));
     }
 
-    // Fore and aft give the water level at the two axles.
+    // Fore and aft give the water level at the two axles. The frame is an open
+    // cage that ploughs: a blunt body in the water, a keel when it slides, and a
+    // skid plate that rides up on the water at speed, nose first.
     private void Ford(Basis basis, Vector3 position, Vector3 velocity, Vector3 spin, double fore, double aft)
     {
         var hull = Hulls[_kind];
         double d = Com - hull.Clearance;
-        double length = .48 * Wheelbase;
+        double length = .66 * Wheelbase;
         double height = .46 * Com + d;
         for (int i = -1; i <= 1; i += 2)
         {
@@ -56,33 +61,21 @@ public partial class VehicleDynamics
             if (depth <= 0) continue;
             var point = foot + basis.Y * (float)(.5 * depth);
             var v = velocity + spin.Cross(point) - _current;
-            double x = v.Dot(basis.X), z = v.Dot(basis.Z);
-            double speed = Sqrt(x * x + z * z);
-            // Dynamic pressure on the foreshortened frontal area. Integrate
-            // each drag term implicitly so a fast landing cannot reverse v.
-            double area = (hull.Width * Abs(z) + length * Abs(x)) / Max(.01, speed);
-            double drag = 500 * .4 * .5 * depth * area * speed;
-            drag /= 1 + drag * speed / (.45 * _mass * 9.81);
-            // The skid plate rides up on the water at speed, nose first.
-            double wet = length * hull.Width * Min(1, depth / .15);
-            double rake = Max(.1, (i > 0 ? .3 : .12) + basis.Z.Y);
-            double plate = 500 * .3 * wet * z * z * rake;
-            plate /= 1 + plate / (_mass * 9.81);
-            double fall = v.Y - _swell;
-            double heave = 500 * 1.4 * wet * Abs(fall) + 500 * .3 * wet * Abs(z);
-            double lift = 9810 * .5 * hull.Volume * (depth / height) + plate;
-            var force = new Vector3(v.X, 0, v.Z) * (float)(-drag / (1 + 2 * _dt * drag / _mass));
-            force.Y = (float)(lift - fall * heave / (1 + 2 * _dt * heave / _mass));
+            double x = v.Dot(basis.X), z = v.Dot(basis.Z), sinking = _swell - v.Y;
+            double q = .5 * WheelImmersion.Density * v.Length();
+            double plate = q * .16 * length * hull.Width * Min(1, depth / .15);
+            // The nose curves up, so the deeper it goes the steeper it meets the water.
+            double rake = Clamp((i > 0 ? .35 + depth : .1) + basis.Z.Y, 0, .7);
+            double lift = .5 * hull.Volume * WheelImmersion.Density * Gravity * depth / height;
+            lift += plate * Max(0, Abs(z) * rake + sinking / (1 + 4 * _dt * plate / _mass));
+            double along = q * .1 * hull.Width * depth + plate * rake * rake;
+            double across = q * .44 * length * depth;
+            along /= 1 + 2 * _dt * along / _mass;
+            across /= 1 + 2 * _dt * across / _mass;
+            var force = Vector3.Up * (float)lift - basis.X * (float)(across * x) - basis.Z * (float)(along * z);
             Force += force;
             Moment += Braced(point, force, basis);
-            Buoyed += force.Y;
+            Buoyed += lift;
         }
-        // The flooded frame drags through the water as it turns and sinks level.
-        // The rider keeps the nose up for as long as the water carries it.
-        double under = Clamp((.5 * (fore + aft) - position.Y + d) / height, 0, 1);
-        double level = Max(under, .7 * Clamp(Buoyed / (_mass * 9.81), 0, 1));
-        var local = basis.Transposed() * spin;
-        Moment += basis * (Inertia * new Vector3((float)(level * (basis.Z.Y * 30 - local.X * 9)),
-            (float)(-under * local.Y * 1.5), (float)(under * (-basis.X.Y * 6 - local.Z * 3))));
     }
 }

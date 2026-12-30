@@ -32,7 +32,7 @@ public partial class PoseCodec : RefCounted
         new(0,10400,v=>v.Rpm,(v,x)=>v.Rpm=x),
         new(0,1e7f,v=>v.RideTime,(v,x)=>v.RideTime=x),
         new(0,45,v=>v.Air,(v,x)=>v.Air=x),
-        new(0,1.85f,v=>v.Breakout,(v,x)=>v.Breakout=x),
+        new(0,1,v=>v.Dug,(v,x)=>v.Dug=x),
         new(0,1,v=>v.Dust,(v,x)=>v.Dust=x),
         new(0,1.6f,v=>v.Work,(v,x)=>v.Work=x),
         new(0,200,v=>v.Skid,(v,x)=>v.Skid=x),
@@ -120,6 +120,39 @@ public partial class PoseCodec : RefCounted
         data[5] = (byte)Round(Clamp(v.PowerOversteer, 0, 1) * 255, MidpointRounding.AwayFromZero);
     }
 
+    // Two formerly reserved bytes rotate through the slow channels. Even
+    // two four-wheel bodies still fit the pair datagram.
+    internal static void Wear(VehicleDynamics v, Span<byte> pose, int sequence)
+    {
+        int page = sequence % (3 + v.Wheels.Length);
+        static int Unit(double x) => (int)Round(Clamp(x, 0, 1) * 63);
+        int bits;
+        if (page == 0) bits = Unit(v.Mud) | Unit(v.Damp) << 6;
+        else if (page == 1) bits = Unit(v.Rinse) | Unit(v.Damage) << 6 | (v.Limp ? 4096 : 0);
+        else if (page == 2) bits = Unit(v.Tide / 4) | Unit(v.Soak / 4) << 6;
+        else
+        {
+            var w = v.Wheels[page - 3];
+            bits = Unit(w.bend) | Unit(w.tread_loss) << 6 | (w.failure ? 4096 : 0);
+        }
+        WriteUInt16LittleEndian(pose[6..], (ushort)(bits | (page + 1) << 13));
+    }
+
+    private static void RestoreWear(VehicleDynamics v, int bits)
+    {
+        int page = bits >> 13;
+        double a = (bits & 63) / 63d, b = ((bits >> 6) & 63) / 63d;
+        bool failed = (bits & 4096) != 0;
+        if (page == 1) (v.Mud, v.Damp) = (a, b);
+        else if (page == 2) (v.Rinse, v.Damage, v.Limp) = (a, b, failed);
+        else if (page == 3) (v.Tide, v.Soak) = (a * 4, b * 4);
+        else if (page >= 4)
+        {
+            var w = v.Wheels[page - 4];
+            (w.bend, w.tread_loss, w.failure) = (a, b, failed);
+        }
+    }
+
     public static bool Apply(VehicleDynamics v, SandSimulation sand, uint schema, byte[] data, double blend, bool checkOnly) =>
         ApplySpan(v, sand, schema, data, blend, checkOnly);
 
@@ -127,7 +160,8 @@ public partial class PoseCodec : RefCounted
     {
         if (data.Length != Bytes(v) || ReadUInt32LittleEndian(data) != schema || !(blend >= 0 && blend <= 1)) return false;
         int flags = data[4], count = v.Wheels.Length;
-        if (data[6] != 0 || data[7] != 0 || flags >= (16 << count) || (flags >= 16 && (flags & 3) != 1)) return false;
+        int wear = ReadUInt16LittleEndian(data[6..]);
+        if ((wear >> 13) > count + 3 || flags >= (16 << count) || (flags >= 16 && (flags & 3) != 1)) return false;
         ReadOnlySpan<float> f = MemoryMarshal.Cast<byte, float>(data);
         foreach (float word in f[2..]) if (!float.IsFinite(word)) return false;
         var p = Read(f, 2);
@@ -165,6 +199,7 @@ public partial class PoseCodec : RefCounted
         }
         if (!depthOk || checkOnly) return depthOk;
 
+        RestoreWear(v, wear);
         // Commit atomically once every wheel is valid. Poses never stamp sand.
         bool reset = v.Position.DistanceTo(p) > 8;
         double t = reset ? 1 : blend;
@@ -192,11 +227,11 @@ public partial class PoseCodec : RefCounted
             w.contact = (flags & (16 << i)) != 0;
             w.hit = old && w.contact && t < 1 ? w.hit.Lerp(hit, (float)t) : hit;
             w.roost = Read(fields, 3);
-            w.steer = w.front ? v.Steer : 0;
+            w.steer = (w.front ? v.Steer : 0) + .042 * w.bend * Sign(v.Kind == 0 ? w.anchor.Z : w.anchor.X);
             double angle = w.angle, compression = w.compression;
             for (int j = 0; j < Wheel.Length; ++j) Wheel[j].Write(w, fields[6 + j]);
             w.slip = w.contact ? Abs(w.shear) + 1.27 * Abs(w.lateral_slip) : 0;
-            w.previous = hit;
+            w.previous = w.stand = hit;
             if (t >= 1) continue;
             w.compression = Mix(compression, w.compression, t);
             w.angle = Mathf.Wrap(Mathf.LerpAngle(angle, w.angle, t), -PI, PI);

@@ -86,17 +86,19 @@ public partial class RideAtlas
         pen.Ui.DrawColoredPolygon(_arrow, color);
     }
 
-    // The storm lies straight across the wind, from its wall to its tail.
+    // The dust of the storm, from its bowed wall to its tail.
     private void DrawStorm(Node2D ui, Rect2 frame, StormFront storm)
     {
-        var wind = new Vector2(StormFront.Downwind.X, StormFront.Downwind.Z);
-        var side = wind.Orthogonal() * 9000;
-        var (front, back) = storm.Reach;
-        var a = project(wind * (float)front);
-        var b = project(wind * (float)back);
-        var across = project(side) - project(Vector2.Zero);
         Vector2[] box = [frame.Position, new(frame.End.X, frame.Position.Y), frame.End, new(frame.Position.X, frame.End.Y)];
-        Vector2[] dust = [a - across, a + across, b + across, b - across], wall = [a - across, a + across];
+        const int Steps = 16;
+        var dust = new Vector2[2 * Steps + 2];
+        for (int i = 0; i <= Steps; i++)
+        {
+            double aside = storm.Width * .85 * (2.0 * i / Steps - 1);
+            dust[i] = project(storm.Point(aside, 0));
+            dust[^(i + 1)] = project(storm.Point(aside, Math.Clamp(storm.Front - storm.Birth, 1, 900)));
+        }
+        var wall = dust[..(Steps + 1)];
         foreach (var part in Geometry2D.IntersectPolygons(dust, box))
             if (part.Length > 2) ui.DrawColoredPolygon(part, new Color(0xd9a466a0));
         foreach (var line in Geometry2D.IntersectPolylineWithPolygon(wall, box))
@@ -114,8 +116,18 @@ public partial class RideAtlas
         string scale = trails ? zoom switch { 0 => "ISLAND", 1 => "ROUTE", _ => "TRAILHEAD" }
             : zoom switch { 0 => "OVERVIEW", 1 => "AREA", _ => "DETAIL" };
         if (!choosing) pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);
-        if (chart == null) return;
-        ui.DrawTextureRect(chart, frame, false);
+        if (chart == null && !choosing) return;
+        if (chart != null)
+        {
+            float alpha = 1;
+            if (choosing && !g.demo)
+            {
+                ulong now = Time.GetTicksMsec();
+                if (_chartStart == 0) _chartStart = now;
+                alpha = Math.Min(1, (now - _chartStart) / 160f);
+            }
+            ui.DrawTextureRect(chart, frame, false, new Color(1, 1, 1, alpha));
+        }
         var grid = new Color(0xd8d1a724);
         for (int i = 1; i < 8; i++)
         {
@@ -125,7 +137,7 @@ public partial class RideAtlas
 
         if (g.sand.soil.Front.Live) DrawStorm(ui, frame, g.sand.soil.Front);
         if (CourseView) DrawCourse(pen, g);
-        else
+        else if (chart != null)
         {
             foreach (var (id, path) in _relief.Lines)
                 if (Listed(id)) ui.DrawPolyline(path, Keyline, trails ? 6 : 4, true);

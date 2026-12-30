@@ -70,30 +70,21 @@ func leave_ride(g):
 	g.free()
 
 
-# Introduce a small replica error in an existing rut. Exercise the real
-# beacon, relay and receiver with no extra application-level message.
+# Exercise the request and reply over the same connection as the poses.
 func reconcile(a,b):
-	var repair=a.sand.repair
 	var guest:Vector3=b.riders[0].p
 	var center:=Vector2(guest.x+16.,guest.z)
 	var square:=Vector2i((center/spec.RoomRepairStep).floor())
-	var origin:Vector2i=square*spec.RoomRepairBlock
-	for j in range(1,32,3):
-		for i in range(1,32,3):
-			var cell:=origin+Vector2i(i,j)
-			a.sand.add(cell,-.09,.55,false)
-			b.sand.add(cell,-.04,.10,false)
-	repair.touch(center,a.sand.clock-1.)
-	a.session.rally.extra.alternate=false
-	a.session.rally.delay=0.
-	a.session.rally.step(a,1./120.)
-	var received:bool=await until(func(): return b.sand.repair.source==1 and b.sand.repair.origin==origin)
-	expect(received,"relay delivers settled terrain beacon")
-	for j in 16:
-		b.sand.drain_contacts(guest)
-	var sample:=origin+Vector2i(16,16)
-	var h:float=b.sand.pixel(sample.x,sample.y)
-	expect(h<-.055 and h>-.09 and b.sand._packed(sample.x,sample.y)>.25,"replica converges without snapping")
+	var cell:Vector2i=square*spec.RoomRepairBlock
+	a.sand.add(cell,-.09,.55,false)
+	var before:int=b.sand.repair.Received
+	var limit:=Time.get_ticks_msec()+8000
+	while Time.get_ticks_msec()<limit and b.sand.pixel(cell.x,cell.y)==0.:
+		for g in [a,b]:
+			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		await process_frame
+	expect(b.sand.repair.Received>before,"relay delivers requested block")
+	expect(absf(b.sand.pixel(cell.x,cell.y)+.09)<.02 and absf(b.sand._packed(cell.x,cell.y)-.55)<.1,"replica restores surface and pressure")
 
 
 func travel(g, name:String):

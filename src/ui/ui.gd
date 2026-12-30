@@ -394,12 +394,20 @@ func ride_panel(i: int, size: Vector2):
 	if game.active == 2:
 		partner_marker(i,size)
 	if m.disabled > 0:
+		if not m.can_rise:
+			return
 		var key: String = game.controls.hint(game.controls.slots[i], "reset")
+		var offer := "GET BACK UP"
+		if game.training:
+			offer = "RESTART RESCUE"
+		elif m.caged():
+			offer = "TURN IT OVER"
+		offer = "%s    %s" % [key, offer]
 		slash(width * .5 - 179, maxf(90., h * .195), 358, 62, Color("141c25ed"))
 		txt(
 			Vector2(width * .5, maxf(90., h * .195) + 42),
-			"%s   RESPAWN    /    %.1f S" % [key, m.disabled],
-			33,
+			offer,
+			fit(offer, DISPLAY, 33, 318.),
 			PAPER,
 			DISPLAY,
 			1
@@ -532,11 +540,11 @@ func recovery(i: int, width: float):
 			else "RELEASE BRAKES   •   HELP WITH THROTTLE"
 		)
 	elif game.riders[i].bogged:
-		title = "BOGGED    /    %.1f IN" % (game.riders[i].rut_depth * INCHES)
+		title = "BOGGED    /    %.1f IN" % (game.riders[i].rut_gauge * INCHES)
 		caption = (
-			"%s   TOW     /     %s   RECOVER" % [tow_key(i), retry]
+			"ROCK IT   /   %s   TOW   /   %s   RECOVER" % [tow_key(i), retry]
 			if game.active == 2 or game.session.playing
-			else "%s    RECOVER VEHICLE" % retry
+			else "ROCK IT OUT     /     %s   RECOVER" % retry
 		)
 	else:
 		return

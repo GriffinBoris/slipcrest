@@ -44,8 +44,8 @@ public partial class RideEvents : Node3D
     // The west end of the old airstrip on Kite Field.
     internal static readonly Vector2 Strip = new(-320, 800), Dunes = new(1760, 1900);
 
-    // Kept clear of trees and rocks until the survey draws the runway itself.
-    internal static bool Runway(double x, double z) => x - Strip.X is > -30 and < 950 && Math.Abs(z - Strip.Y) < 24;
+    // Trees and rocks stay off the kilometre of runway, which the survey draws.
+    internal static bool Runway(double x, double z) => x is > -360 and < 650 && Math.Abs(z - Strip.Y) < 24;
     public RaceSession race = new RaceSession();
     public int kind = FREE;
     public double clock

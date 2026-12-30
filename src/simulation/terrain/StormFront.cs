@@ -5,49 +5,100 @@ using static Slipcrest.Simulation.MathEx;
 namespace Slipcrest.Simulation.Terrain;
 
 /// <summary>
-/// A dust storm that builds over the eastern dunes and crosses the island.
-/// Its line lies straight across the wind and passes the centre of the map at
-/// age zero. Everything it does at a point follows from how long ago the line
-/// went by, so every rider and replica meets it at the same place.
-/// shaders/storm.gdshaderinc repeats these curves.
+/// A dust storm that forms somewhere over the eastern dunes, wanders across the
+/// island with a bowed wall and falls apart again. The next one comes from
+/// somewhere else and goes another way. Everything it does at a point follows from when its wall
+/// gets there, and that from the clock and the seed of the ride, so every rider
+/// and replica meets it at the same place. shaders/storm.gdshaderinc repeats
+/// these curves.
 /// </summary>
 public readonly record struct StormFront
 {
-    public const double Speed = 23, Force = 14, Period = 720;
+    public const double Speed = 23, Force = 14, Period = 480;
+    // Metres from where it forms to where the last of it settles, the depth of
+    // the dust behind the wall and how far its track swings to either side.
+    private const double Track = 3400, Depth = 1250, Sway = 180;
     // Seconds for the gale to rise, hold and fall as it passes one point.
-    private const double Rise = 8, Hold = 52, Fall = 24;
+    private const double Rise = 8, Hold = 34, Fall = 20;
+    // The storms go around the mountains, to the north over the flats or to the
+    // south over the canyons: the middle of the massif and how far they stay off.
+    private const double MassifX = -1250, MassifZ = -250, Berth = 1300;
     // The trade wind blows from the east-southeast and has laid the dunes of The Blow.
     internal const double X = -.949, Z = -.3153;
     public static readonly Vector3 Downwind = new((float)X, 0, (float)Z), Crosswind = new((float)Z, 0, (float)-X);
 
-    // Whether any of its dust is over the map.
-    public bool Live => _blows && Age is > -112 and < 250;
-    private readonly bool _blows;
-    public double Age { get; }
-    // Storms since the ride began. Wind travel keeps adding up across them.
-    public double Passes { get; }
+    /// <summary>Which storm of the ride it is, from one. Before the first there is none.</summary>
+    public int Pass { get; private init; }
+    /// <summary>Which way it goes, in the plane.</summary>
+    public Vector3 Path { get; private init; }
+    /// <summary>The middle of its track, measured to the left of the path, and half its width.</summary>
+    public double Centre { get; private init; }
+    public double Width { get; private init; }
+    /// <summary>How far along the path it forms, and the phase of its curves.</summary>
+    public double Birth { get; private init; }
+    public double Phase { get; private init; }
+    private double Start { get; init; }
+    private double Now { get; init; }
 
-    private StormFront(double age, double passes) => (Age, Passes, _blows) = (age, passes, true);
+    private static double First(long seed) => 90 + (double)(seed % 60);
+    private static int PassAt(double seconds, long seed) => 1 + (int)Floor((seconds - First(seed)) / Period);
 
-    private static double Phase(double seconds, long seed) => seconds - 150 - seed % 90 + 340;
+    public static StormFront At(double seconds, long seed) => Make(PassAt(seconds, seed), seed) with { Now = seconds };
 
-    public static double AgeAt(double seconds, long seed) => Mathf.PosMod(Phase(seconds, seed), Period) - 340;
-
-    public static StormFront At(double seconds, long seed)
+    private static StormFront Make(int pass, long seed)
     {
-        double phase = Phase(seconds, seed) / Period;
-        return new(AgeAt(seconds, seed), Floor(phase));
+        ulong state = (ulong)seed * 0x9E3779B97F4A7C15 ^ (ulong)pass * 0xD1B54A32D192ED03;
+        double Next()
+        {
+            state += 0x9E3779B97F4A7C15;
+            ulong z = (state ^ state >> 30) * 0xBF58476D1CE4E5B9;
+            z = (z ^ z >> 27) * 0x94D049BB133111EB;
+            return (z >> 11) * (1.0 / (1UL << 53));
+        }
+        // Where on the dunes it lifts off.
+        double x = 900 + 1000 * Next(), z = 2200 * Next() - 900, width = 750 + 550 * Next();
+        double dx = MassifX - x, dz = MassifZ - z;
+        double miss = Asin(Min(.95, (Berth + .35 * width) / Sqrt(dx * dx + dz * dz))) + .5 * Next();
+        double heading = Atan2(dz, dx) + (Next() < .5 ? miss : -miss);
+        var path = new Vector3((float)Cos(heading), 0, (float)Sin(heading));
+        double birth = x * path.X + z * path.Z, phase = .2 + 6 * Next();
+        double centre = x * path.Z - z * path.X - Sway * Sin(birth * .0013 + phase);
+        return new()
+        {
+            Pass = pass, Path = path, Centre = centre, Width = width, Birth = birth,
+            Phase = phase, Start = First(seed) + (pass - 1) * Period
+        };
     }
 
-    // Metres down the wind from the centre of the map.
-    private static double Along(Vector3 p) => p.X * X + p.Z * Z;
+    /// <summary>Metres its wall has come along the path.</summary>
+    public double Front => Birth + (Now - Start) * Speed;
+    // Whether any of its dust is in the air.
+    public bool Live => Pass > 0 && Now - Start < (Track + Depth) / Speed;
 
-    /// <summary>Metres downwind of the map's centre to the wall and to the thin end of the tail.</summary>
-    public (double Front, double Back) Reach => (Age * Speed, Age * Speed - 1370);
+    // The place of a point in the storm: along its path and off the middle of the track.
+    private (double Along, double Aside) Place(Vector3 p)
+    {
+        double along = p.X * Path.X + p.Z * Path.Z;
+        return (along, p.X * Path.Z - p.Z * Path.X - Centre - Sway * Sin(along * .0013 + Phase));
+    }
 
-    // The storm lifts its dust from the open dunes behind Long Beach and drops it
-    // again over the western sea.
-    private static double Presence(double along) => Smooth(-2500, -1700, along) * (1 - Smooth(2800, 3900, along));
+    // How far the wall hangs back to both sides, with a few bays and noses.
+    private double Sag(double aside)
+    {
+        double side = Min(1.5, Abs(aside) / Width);
+        return 230 * side * side + 42 * Sin(aside * .0057 + Phase) + 18 * Sin(aside * .0134 + 2.3 * Phase);
+    }
+
+    private double Growth(double along) => Smooth(0, 700, along - Birth) * (1 - Smooth(Track - 900, Track, along - Birth));
+    private double Presence(double along, double aside) => Growth(along) * (1 - Smooth(.55, 1, Abs(aside) / Width));
+
+    /// <summary>A point of the storm on the map, off the middle and behind the wall.</summary>
+    public Vector2 Point(double aside, double behind)
+    {
+        double along = Front - Sag(aside) - behind;
+        double across = Centre + aside + Sway * Sin(along * .0013 + Phase);
+        return new((float)(Path.X * along + Path.Z * across), (float)(Path.Z * along - Path.X * across));
+    }
 
     // The integral of a smooth step that takes the given time to rise.
     private static double Ramp(double t, double length)
@@ -63,42 +114,63 @@ public readonly record struct StormFront
     public double Veil(Vector3 p)
     {
         if (!Live) return 0;
-        double along = Along(p), behind = Age * Speed - along;
-        return Presence(along) * Smooth(-10, 150, behind) * (1 - Smooth(990, 1750, behind));
+        var (along, aside) = Place(p);
+        double behind = Front - Sag(aside) - along;
+        return Presence(along, aside) * Smooth(-60, 190, behind) * (1 - Smooth(560, Depth, behind));
     }
 
-    /// <summary>Seconds until the wall reaches a point. Negative once it has.</summary>
-    public double Due(Vector3 p) => Live && Along(p) > -2200 ? Along(p) / Speed - Age : double.PositiveInfinity;
+    /// <summary>Seconds until the wall reaches a point. Negative once it has, infinite if it never will.</summary>
+    public double Due(Vector3 p)
+    {
+        if (!Live) return double.PositiveInfinity;
+        var (along, aside) = Place(p);
+        return Presence(along, aside) > .2 ? (along + Sag(aside) - Front) / Speed : double.PositiveInfinity;
+    }
 
-    /// <summary>How loud the storm is at a point, from its wall to its trailing edge.</summary>
+    /// <summary>How loud the storm is at a point, all around it.</summary>
     public double Roar(Vector3 p)
     {
         if (!Live) return 0;
-        double along = Along(p), behind = Age * Speed - along;
-        return Presence(along) * (1 - Smooth(60, 1100, Max(-behind, behind - 1200)));
+        var (along, aside) = Place(p);
+        double behind = Front - Sag(aside) - along;
+        double away = Max(Max(-behind, behind - 700), Abs(aside) - .7 * Width);
+        return Growth(Clamp(along, Birth + 350, Front)) * (1 - Smooth(60, 1100, away));
     }
 
-    /// <summary>Wind added along the storm's path, in metres per second.</summary>
+    /// <summary>Wind added along its path, in metres per second.</summary>
     public double Gust(Vector3 p)
     {
         if (!Live) return 0;
-        double along = Along(p), age = Age - along / Speed;
-        return Force * Presence(along) * (Smooth(0, Rise, age) - Smooth(0, Fall, age - Hold));
+        var (along, aside) = Place(p);
+        double age = (Front - Sag(aside) - along) / Speed;
+        return Force * Presence(along, aside) * (Smooth(0, Rise, age) - Smooth(0, Fall, age - Hold));
     }
 
-    /// <summary>The integral of Gust in metres since the ride began.</summary>
+    /// <summary>The integral of Gust in metres since this storm formed.</summary>
     public double Travel(Vector3 p)
     {
-        if (!_blows) return 0;
-        double along = Along(p);
-        return Force * Presence(along) * (Passes * (Hold + .5 * (Fall - Rise)) + Blown(Age - along / Speed));
+        if (Pass <= 0) return 0;
+        var (along, aside) = Place(p);
+        return Force * Presence(along, aside) * Blown((Front - Sag(aside) - along) / Speed);
     }
 
-    /// <summary>Seconds of full gale that crossed a point during an interval that ends now.</summary>
-    public double GaleSeconds(Vector3 p, double interval)
+    /// <summary>Seconds of full gale from all storms that crossed a point during an
+    /// interval that ends now, and the way they blew.</summary>
+    public static (double Seconds, Vector3 Path) Gale(double seconds, long seed, Vector3 p, double interval)
     {
-        if (!_blows) return 0;
-        double along = Along(p), age = Age - along / Speed;
-        return Presence(along) * (Blown(age) - Blown(age - interval));
+        double sum = 0;
+        var path = Vector3.Zero;
+        for (int pass = Max(1, PassAt(seconds - interval, seed)); pass <= PassAt(seconds, seed); pass++)
+        {
+            var storm = Make(pass, seed) with { Now = seconds };
+            var (along, aside) = storm.Place(p);
+            double presence = storm.Presence(along, aside);
+            if (presence <= 0) continue;
+            double age = (storm.Front - storm.Sag(aside) - along) / Speed;
+            double blown = presence * (Blown(age) - Blown(age - interval));
+            sum += blown;
+            path += storm.Path * (float)blown;
+        }
+        return (sum, sum > 0 ? path.Normalized() : Downwind);
     }
 }

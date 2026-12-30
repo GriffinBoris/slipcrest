@@ -30,13 +30,25 @@ After import, run the independent latency cases locally. Each covers all six mac
 tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 40
 tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 120
 tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 250
+tools/godot --headless --audio-driver Dummy --script tests/sync_room.gd
+tools/godot --headless --audio-driver Dummy --script tests/sync_flow.gd
+tools/godot --headless --audio-driver Dummy --script tests/sync_clock.gd
+tools/godot --headless --audio-driver Dummy --script tests/sync_records.gd
 ```
 
-See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling method, percentiles and convergence checks.
+The room cases cover crossing tracks, fresh joins, a burst of lost frames for one observer, all 90 observer pairs, traffic and a full day cycle. The other scripts compare solo sand with one- and two-rider rooms, exercise delayed clocks and leader changes, and inject invalid terrain records. See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling method, percentiles and convergence checks.
+
+For the longer room sweep, run `tools/sync-patterns` after import. It uses four silent workers and 20 seeds for each of the 36 combinations of rider, loss and latency. Each process handles at most 12 trials. Use `tools/sync-patterns --patterns 100 --jobs 4` for percentage-point resolution per combination. The run fails if more than 1% of any combination misses the deadline or any trial misses twice the deadline. To replay truck pattern 7 alone, run `tools/godot --headless --audio-driver Dummy --script tests/sync_patterns.gd -- 120 5 5 7 8`. The arguments give latency in milliseconds, loss percentage, model, first seed and exclusive end seed.
 
 ## Ground and tracks
 
 Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamics` and `tracks` after changing the survey, a material or the bed. `island` checks the survey, the tide and the way back to shore. `tracks` rides a piece of every track. Suites about one behaviour use the small synthetic grounds in `tests/fixtures`. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
+
+After changing how water pushes on a machine run `water`, `ford_dynamics`, `wash`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
+
+```sh
+tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow drive stop turn kind=2,5
+```
 
 Use a window with a real graphics driver for these comparisons. Run them sequentially.
 
@@ -67,6 +79,12 @@ tools/benchmark --preset balanced --places --compare build/baseline.json
 Use a quiet machine and keep the resolution, driver, preset and scenario flags identical. Compare tick and frame percentiles as well as average FPS. The CPU run includes full lock, a sand rail slide and a crowded room. The graphics run adds the garage, solo, split and drift scenes. `--places` adds the beach, river, dunes, mud and lava, and two places at once. Use `--horizontal` for stacked views, `--present` to include display swaps or `--soak-seconds 36` for a longer drift.
 
 Subtract each scene’s before counters from its after counters in the frame budget report. `main_allocated_bytes` counts managed allocations on the calling thread. `managed_allocated_mib` counts all managed threads in whole MiB. `managed_mib` estimates heap use at the sampling instant. A stable heap can still hide allocations and collections. These counters exclude Godot’s native allocations.
+
+### First use
+
+After building, run `tools/garage-frames` and `tools/garage-frames --ride` separately on a quiet GPU. Each opens a silent 1440×810 window with a fresh private profile and renderer caches. Add `--native` at the end to test a switch to native resolution on ride entry. System driver caches are unchanged.
+
+The first sweep visits garage pages, start previews, map pins, both riders and paused vehicle swaps. The second drives through four water crossings, checks wake output and exercises cameras, weather, crashes, recovery and the sandworm. Each fails on a frame above 50 ms outside the loading cover or a new draw pipeline during a vehicle swap. Logs in `build/garage-frames.log` and `build/ride-frames.log` include verbose resource loads. Each row gives the slowest frame, time in the input action and scene processing, scripted physics time and tick count, full managed collections, then pipeline counts for that frame and the whole step (canvas, mesh, surface, draw, specialization). The remaining frame time includes rendering and scheduling. Memory snapshots report Godot native allocations, renderer memory and the managed heap separately.
 
 ## Sound and multiplayer
 

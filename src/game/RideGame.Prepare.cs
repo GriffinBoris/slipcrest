@@ -16,9 +16,7 @@ public partial class RideGame
         int count = joining_rescue || layout != 0 ? 2 : 1;
         if (_preparedViews < count)
         {
-            steps.Add("Growing the forest", 6, () => SurveyView(Places.River));
-            steps.Add("Lighting the shoreline", 5, () => SurveyView(Places.Beach));
-            steps.Add("Reaching the slots", 3, () => SurveyView(Places.Slots));
+            PreparePlaces(steps, SurveyView);
             steps.Add("Preparing the night sky", 3, () => desert.conditions(2, 0, riders));
             steps.Add("Preparing wind and dust", 3, () => desert.conditions(3, 0, riders));
             steps.Add("Setting the light", 2, () => desert.conditions(weather, 0, riders));
@@ -26,12 +24,10 @@ public partial class RideGame
         steps.Add("Settling the ground", 5, SettleViews);
         if (_preparedViews < count)
         {
+            // Adaptive quality can change MSAA and shadow layouts on leaving the garage.
+            PrepareVehicles(steps);
             steps.Add("Preparing spray and wildlife", 4, () => _samples = DrawBatches());
-            steps.Add("Clearing the view", 1, () =>
-            {
-                _samples!.Free();
-                _samples = null;
-            });
+            steps.Add("Clearing the view", 1, ClearSamples);
         }
         if (!session.playing && _replayViews < count)
         {
@@ -59,16 +55,22 @@ public partial class RideGame
 
     // Render representative terrain in the actual subviewports behind the
     // opaque cover. Neither the vehicles nor the simulation clock move.
-    private void SurveyView(int place)
+    private void SurveyView(Place start)
     {
+        var forward = Vector3.Back.Rotated(Vector3.Up, start.Heading);
+        // Look a short ride beyond the clearing where the vehicles spawn.
+        var ahead = start.At + new Vector2(forward.X, forward.Z) * 20;
         for (int i = 0; i < active; ++i)
         {
-            var point = Places.Get(place).At + new Vector2(i * 90, 0);
+            var point = ahead + new Vector2(i * 90, 0);
             var ground = new Vector3(point.X, (float)sand.@base(point.X, point.Y), point.Y);
             var camera = cameras[i].As<ChaseCamera>();
-            camera.Position = ground + new Vector3(0, 5, 9);
-            camera.LookAt(ground);
-            fields[i].As<GroundMesh>().sync(ground);
+            camera.Position = ground + Vector3.Up * 4 - forward * 6;
+            camera.LookAt(ground + forward * 12);
+            var field = fields[i].As<GroundMesh>();
+            field.plants.Preview = Neighbours(start.Id);
+            field.sync(ground);
+            field.plants.Preview = null;
         }
         _ocean.Sync(this, sand.clock);
     }
@@ -81,19 +83,30 @@ public partial class RideGame
         update_scene(1.0 / 60);
     }
 
-    // Inactive batches (e.g. a dry tyre's spray) otherwise compile on first
-    // use. Submit one instance of their real layout without editing live data.
+    // A live batch can still be out of view. Draw one of each layout
+    // in front of the camera, including shadow casters and dry tyre spray.
     private Node3D DrawBatches()
     {
         var samples = new Node3D();
         desert.AddChild(samples);
         var camera = cameras[0].As<ChaseCamera>();
         samples.Position = camera.Position - camera.Basis.Z * 3;
+        samples.AddChild(new WormView());
+        // Keep the woven texture and ImmediateMesh for the first recovery.
+        if (!tow.attached)
+        {
+            if (tow.ribbon == null) tow._make_gear();
+            tow.Position = samples.Position;
+            tow._draw_belt([Vector3.Zero, Vector3.Back], Vector3.Right);
+            tow.Visible = true;
+        }
+        var drawn = new HashSet<(Mesh, Material, GeometryInstance3D.ShadowCastingSetting, bool, bool)>();
         foreach (var node in desert.FindChildren("*", "MultiMeshInstance3D", true, false))
         {
             var source = (MultiMeshInstance3D)node;
             var batch = source.Multimesh;
-            if (batch?.Mesh == null || (batch.VisibleInstanceCount != 0 && batch.InstanceCount != 0)) continue;
+            if (batch?.Mesh == null || !drawn.Add((batch.Mesh, source.MaterialOverride, source.CastShadow,
+                batch.UseCustomData, batch.UseColors))) continue;
             var sample = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -107,8 +120,18 @@ public partial class RideGame
                 CastShadow = source.CastShadow, CustomAabb = new Aabb(-Vector3.One, Vector3.One * 2)
             });
         }
+        // The mirror has its own single-sample framebuffer even on MSAA rides.
+        if (active == 1) rear_view.Render(this, riders[0].As<Machine>());
         desert.WarmStorm();
         return samples;
+    }
+
+    private void ClearSamples()
+    {
+        _samples?.Free();
+        _samples = null;
+        if (!tow.attached) tow.Visible = false;
+        if (rear_view.view != null) rear_view.reset();
     }
 
     private bool DistantTravel()

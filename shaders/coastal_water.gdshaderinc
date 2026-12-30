@@ -54,7 +54,7 @@ void vertex(){
 	// with no mesh rings or separate low-detail water plane.
 	vec2 q=VERTEX.xz;
 	vec3 eye=CAMERA_POSITION_WORLD;
-	float spacing=46.+.94*abs(eye.y)+.24*max(0.,shore_at(clamp(eye.xz,-4090.,4090.)).x);
+	float spacing=46.+.94*abs(eye.y)+.24*clamp(shore_at(clamp(eye.xz,-4090.,4090.)).x,0.,512.);
 	vec2 p=eye.xz+q*spacing/(1.-.996*abs(q));
 	float bed=base(p);
 	vec2 shore=shore_at(p);
@@ -147,9 +147,9 @@ void fragment(){
 	float offshore=smoothstep(83.,223.,span);
 	if(handoff>.001){
 		// The open sea runs with the trade wind. Nearer in, the survey bends it.
-		vec2 o=vec2(dot(p,vec2(-.3153,.949)),dot(p,STORM_PATH));
+		vec2 o=vec2(dot(p,vec2(-.3153,.949)),dot(p,TRADE_WIND));
 		vec3 ka=vec3(-.034,.090,-.248),kb=vec3(.127,.233,.388);
-		vec3 kx=-.3153*ka+STORM_PATH.x*kb,kz=.949*ka+STORM_PATH.y*kb;
+		vec3 kx=-.3153*ka+TRADE_WIND.x*kb,kz=.949*ka+TRADE_WIND.y*kb;
 		vec3 front=ka*o.x+kb*o.y-vec3(130.,181.,244.)*(phase*TAU)+vec3(0.,2.1,1.7);
 		vec3 strain=max(px.x*abs(kx)+px.y*abs(kz),
 		                py.x*abs(kx)+py.y*abs(kz));

@@ -41,6 +41,11 @@ public partial class RearView : RefCounted
             return;
         }
         wait = .05;
+        Render(g, m);
+    }
+
+    internal void Render(RideGame g, Machine m)
+    {
         if (view == null)
         {
             view = new SubViewport();

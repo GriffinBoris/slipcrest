@@ -85,6 +85,17 @@ func run():
 	var best: float = ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.)
 	g.press(-2, "reset")
 	expect(ev.countdown > 2.9 and ev.ghost_samples.size() > 40, "retry loads recorded best")
+	# Getting up after a fall costs time. Only a recovery costs the ranking.
+	drive(g, 5.)
+	var fell: Vector3 = g.riders[0].p
+	var reached: int = ev.run[0].next
+	g.riders[0]._crash(Vector3.ZERO, Vector3.ZERO)
+	g.press(-2, "reset")
+	drive(g, spec.MachineThrowTime + DT, IDLE)
+	expect(g.riders[0].disabled == 0. and not ev.run[0].invalid and ev.run[0].next == reached
+		and g.riders[0].p.distance_to(fell) < 30., "getting up keeps the run and the place")
+	g.recover(0)
+	expect(ev.run[0].invalid and ev.run[0].next == reached, "a recovery keeps the gate and costs the ranking")
 	g.garage()
 	g.layout = 2
 	g.activity = spec.RideEventsDrag

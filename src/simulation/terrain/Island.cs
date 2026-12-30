@@ -22,7 +22,7 @@ internal static partial class Island
     private static readonly byte[] States = Read("state", Coarse * Coarse * 4);
     private static readonly byte[] Flows = new byte[Coarse * Coarse * 2];
     private static readonly ushort[] Levels = Pools(Read("water", Coarse * Coarse * 4));
-    private static readonly ushort[] Shores = Rounded(Read("shore", Coarse * Coarse * 2));
+    private static readonly ushort[] Shores = Coast(Read("shore", Coarse * Coarse * 4));
 
     internal static byte[] Read(string name, int length)
     {
@@ -114,12 +114,11 @@ internal static partial class Island
     /// <summary>Metres of loose material over whatever a wheel cannot dig.</summary>
     internal static double Loose(double x, double z) => new Spot(x, z).Of(States, 4, 1) / 64;
 
-    /// <summary>X is metres inland from the mean waterline, negative at sea and
-    /// at most about 510. Y is the share of the ocean swell that arrives.</summary>
+    /// <summary>X is metres inland from the mean waterline, negative at sea. Y is the share of the ocean swell that arrives.</summary>
     internal static Vector2 Shore(double x, double z)
     {
         var spot = new Spot(x, z);
-        return new((float)(spot.Of(Shores, 2, 0) / 64 - 512), (float)(spot.Of(Shores, 2, 1) / 65535));
+        return new((float)(spot.Of(Shores, 2, 0) / 16 - 2048), (float)(spot.Of(Shores, 2, 1) / 65535));
     }
 
     /// <summary>The level of a lake or stream at this point, even where the bed
@@ -177,37 +176,15 @@ internal static partial class Island
         return level;
     }
 
-    // The distances come in steps of four metres. Average them out, or every wave
-    // that follows the shore would walk up it in stairs.
-    private static ushort[] Rounded(byte[] shore)
+    // Two channels of sixteen bits, as the graphics card reads them.
+    private static ushort[] Coast(byte[] shore)
     {
-        var from = new ushort[shore.Length];
-        for (int i = 0; i < shore.Length; i += 2)
+        var level = new ushort[Coarse * Coarse * 2];
+        for (int i = 0; i < level.Length; i += 2)
         {
-            from[i] = (ushort)(shore[i] * 256);
-            from[i + 1] = (ushort)(shore[i + 1] * 257);
+            level[i] = (ushort)(shore[2 * i] | shore[2 * i + 1] << 8);
+            level[i + 1] = (ushort)(shore[2 * i + 2] * 257);
         }
-        const int reach = 2;
-        for (int pass = 0; pass < 4; pass++)
-        {
-            int step = pass % 2 == 0 ? 2 : 2 * Coarse, line = pass % 2 == 0 ? 2 * Coarse : 2;
-            var (read, into) = (from, new ushort[from.Length]);
-            Parallel.For(0, Coarse, row =>
-            {
-                for (int channel = 0; channel < 2; channel++)
-                {
-                    int start = row * line + channel, sum = 0;
-                    int At(int i) => read[start + Clamp(i, 0, Coarse - 1) * step];
-                    for (int i = -reach; i <= reach; i++) sum += At(i);
-                    for (int i = 0; i < Coarse; i++)
-                    {
-                        into[start + i * step] = (ushort)(sum / (2 * reach + 1));
-                        sum += At(i + reach + 1) - At(i - reach);
-                    }
-                }
-            });
-            from = into;
-        }
-        return from;
+        return level;
     }
 }

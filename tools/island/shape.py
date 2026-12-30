@@ -140,15 +140,23 @@ lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+(
 glass=lake(1130,760,250,150,.5,81); level(smooth(1.9,1.1,glass),24); h-=7*smooth(1.03,.2,glass)
 reed=lake(-140,520,150,95,-.4,82); 
 level(plain,31+1.5*noise(300,84,2))
-salt=smooth(1.25,.85,np.sqrt((((X+1330)*.87+(Y+1850)*.5)/330)**2+((-(X+1330)*.5+(Y+1850)*.87)/170)**2)+.12*noise(210,86,2)); level(salt,2.6)
-mud=smooth(.35,.8,flats)*smooth(-60,60,sd); level(mud*(sd<650),1.1+.9*noise(200,85,3)+.004*inland)
+# the old airstrip across it, west to east
+strip=smooth(75,14,np.abs(Y+650))*smooth(-440,-352,X)*smooth(720,635,X)
+row=h[int((OY+650+HALF)/CELL)]; level(strip,np.convolve(np.pad(row,60,'edge'),np.ones(121)/121,'valid').clip(30,32)[None,:])
+salt=smooth(1.25,.85,np.sqrt((((X+1290)*.87+(Y+1800)*.5)/500)**2+((-(X+1290)*.5+(Y+1800)*.87)/255)**2)+.12*noise(210,86,2)); level(salt,2.6)
+mud=smooth(.35,.8,flats)*smooth(-60,60,sd); camp=np.exp(-(np.hypot(X+60,Y-1190)/75)**4)
+level(mud*(sd<650),np.minimum(.75,-.4+.0031*inland)+.3*noise(200,85,3)+1.5*camp)
 hold=np.ascontiguousarray((.64+9*stone+.6*smooth(1100,700,R)*(1-erg)).astype(np.float32)); h=np.ascontiguousarray(h.astype(np.float32)); C.slump(P(h),P(hold),N,f(CELL),24)
+
+# The black beach inside the crater, on its south and east side.
+turned=np.degrees(np.arctan2(Y-crater[1],X-crater[0])); strand=smooth(-120,-95,turned)*smooth(30,5,turned)*smooth(520,420,R)
+h=np.where(sd>0,mix(h,np.minimum(h,.6+.07*inland+1.5*np.maximum(0,inland-55)),strand),h)
 
 # Below the tide: a shelf, the drowned crater, and a sandbar to the islet.
 tip=np.maximum(0,islet)
 isle=np.minimum(.55*tip,17+4*noise(120,91,2)); h=np.where(islet>0,isle,h)
 sea=np.maximum(0,-land); depth=-(.022*sea+.00002*sea**2+smooth(0,120,sea)*2.5)*mix(1,1.9,cliffs)
-pool=smooth(430,150,R); depth=np.minimum(depth,-34*pool)*1.
+pool=smooth(430,150,R); depth=np.minimum(depth,-np.minimum(34*pool,mix(.45*sea,.09*sea+.5*np.maximum(0,sea-45),strand))); depth=mix(depth,-60,smooth(3600,4040,np.maximum(np.abs(X),np.abs(Z))))
 spit=np.array([[2010,2400],[2170,2480],[2330,2610],[2470,2720]],float); seg=np.full((N,N),1e9,np.float32)
 for p,q in zip(spit,spit[1:]):
     w=q-p; k=np.clip(((X-p[0])*w[0]+(Y-p[1])*w[1])/(w@w),0,1); seg=np.minimum(seg,np.hypot(X-p[0]-k*w[0],Y-p[1]-k*w[1]))

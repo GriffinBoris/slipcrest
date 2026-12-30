@@ -49,7 +49,7 @@ float standing(vec2 p){return textureLod(island_level,coarse_uv(p),0.).r*511.992
 // Metres from the shoreline, negative at sea, then the share of the swell.
 vec2 shore_at(vec2 p){
 	vec2 s=textureLod(island_shore,coarse_uv(p),0.).rg;
-	return vec2(s.r*1023.984375-512.,s.g);
+	return vec2(s.r*4095.9375-2048.,s.g);
 }
 // Match Sea.Tide and Sea.Mark.
 float sea_tide(float seconds){return .9*sin(mod(seconds,720.)*(TAU/720.));}

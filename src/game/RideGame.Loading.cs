@@ -1,5 +1,6 @@
 using Godot;
 using Slipcrest.Audio;
+using Slipcrest.Camera;
 using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
@@ -9,6 +10,7 @@ public partial class RideGame
     private LoadingSteps? _steps;
     private Node2D? _cover;
     private float _fade;
+    private int _syncTicks;
     private bool _drawn;
     private void OnDrawn() => _drawn = true;
     private bool _initialized;
@@ -37,6 +39,25 @@ public partial class RideGame
     {
         if (_steps == null)
         {
+            if (_fade == 1 && session.playing && sand is RideSand ride)
+            {
+                bool ready = ride is RoomSand room ? room.Sync.Ready : session.link.hosting || ride.Sky.Ready;
+                if (!ready && session is RoomRide { warned_version: true })
+                {
+                    session.link.stop(FriendLink.Incompatible);
+                    session._lost(this);
+                    CancelEntry();
+                    return;
+                }
+                if (ride is RoomSand group ? !group.Sync.Enter(_syncTicks) : !ready && _syncTicks < RoomRepair.WaitTicks)
+                {
+                    _cover!.Set("stage", "Synchronizing with riders");
+                    return;
+                }
+                if (ride is RoomSand riding) riding.Sync.Show();
+                else ride.Sky.Show();
+                update_scene(0);
+            }
             _fade = Math.Max(0, _fade - (float)dt * 6);
             _cover!.Modulate = new Color(1, 1, 1, _fade);
             if (_fade == 0) _cover.Visible = false;
@@ -64,6 +85,7 @@ public partial class RideGame
         RenderingServer.FramePostDraw -= OnDrawn;
         _steps = null;
         if (mode == Mode.RIDE) _preparedViews = Math.Max(_preparedViews, active);
+        _syncTicks = 0;
         _fade = 1;
     }
 
@@ -71,8 +93,7 @@ public partial class RideGame
     {
         if (_steps != null) RenderingServer.FramePostDraw -= OnDrawn;
         _steps = null;
-        _samples?.Free();
-        _samples = null;
+        ClearSamples();
         _fade = 0;
         _cover!.Visible = false;
     }
@@ -164,6 +185,55 @@ public partial class RideGame
         }
     }
 
+    // Draw the actual material and mesh combinations, one per frame. Each
+    // sample lives only until its draw. The profile and player slots stay put.
+    private void PrepareVehicles(LoadingSteps steps)
+    {
+        int model = 0;
+        steps.Add("Preparing vehicles", 4, () =>
+        {
+            ClearSamples();
+            if (model == RIDES.Count) return true;
+            var machine = new Machine(sand, model, builds[0].AsGodotArray()[model].AsGodotArray());
+            var rider = riders[0].As<Machine>();
+            machine.p = rider.p;
+            machine.basis = rider.basis;
+            var sample = new VehicleRig();
+            desert.AddChild(_samples = sample);
+            sample.setup(machine, false);
+            sample.sync();
+            steps.Report(++model, RIDES.Count);
+            return false;
+        });
+    }
+
+    private void PreparePreviews(LoadingSteps steps)
+    {
+        PrepareVehicles(steps);
+        steps.Add("Opening the workshop", 2, () =>
+        {
+            bay.show_vehicle(sand, Overlook);
+            bay.orbit(cameras[0].As<ChaseCamera>(), 0, riders[0].As<Machine>(), false);
+        });
+        PreparePlaces(steps, start =>
+        {
+            bay.Visible = false;
+            OrbitMenu(start.Id);
+        });
+        steps.Add("Returning to the garage", 1, orbit_menu);
+    }
+
+    private static void PreparePlaces(LoadingSteps steps, Action<Place> visit)
+    {
+        int place = 0;
+        steps.Add("Scouting drop zones", 5, () =>
+        {
+            visit(Places.All[place++]);
+            steps.Report(place, Places.All.Length);
+            return place == Places.All.Length;
+        });
+    }
+
     // A change of materials can schedule more work on the following draw.
     // Wait for consecutive completed draws with stable pipeline counters.
     private static Func<bool> WaitForDraws()
@@ -174,7 +244,9 @@ public partial class RideGame
         {
             ulong count = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw)
                 + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSurface)
-                + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsMesh);
+                + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsMesh)
+                + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsCanvas)
+                + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSpecialization);
             stable = previous == count ? stable + 1 : 0;
             previous = count;
             return stable >= 2;

@@ -6,7 +6,9 @@ namespace Slipcrest.Runtime;
 
 public partial class RoomSand : RideSand
 {
-    public RoomRepair repair = new RoomRepair();
+    public PatchRepair repair = new PatchRepair();
+    internal RoomRepair Sync = new();
+    internal int Rider;
     public RoomContacts contacts = new RoomContacts();
     public int backlog
     {
@@ -20,14 +22,15 @@ public partial class RoomSand : RideSand
 
     public RoomSand()
     {
-        stream.Repair = repair.patches;
+        stream.Repair = repair;
     }
 
     public void clear_remote()
     {
         contacts.ClearRemote();
-        repair = new RoomRepair();
-        stream.Repair = repair.patches;
+        repair = new PatchRepair();
+        Sync = new();
+        stream.Repair = repair;
     }
 
     public bool collect()
@@ -49,12 +52,12 @@ public partial class RoomSand : RideSand
 
     public override void settle(double dt, int budget)
     {
+        if (Rider != 0) Sync.Step(this, Rider);
         base.settle(dt, contacts.Budget(budget, !in_flight.is_empty(), pending_slopes));
     }
 
     public void drain_contacts(Vector3 focus)
     {
-        repair.apply_rows(this, focus);
         contacts.Drain(soil, focus);
     }
 }

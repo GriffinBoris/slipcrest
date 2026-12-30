@@ -213,10 +213,16 @@ public partial class Sand : RefCounted
         soil.SampleAir(storm, fronts, sky_offset, seed);
     }
 
-    public double front_age(double t)
+    /// <summary>Which storm of the ride is under way and how many metres its wall has come.</summary>
+    public Vector2 storm_progress(double t)
     {
-        return StormFront.AgeAt(t + sky_offset, soil.WindSeed);
+        var storm = StormFront.At(t + sky_offset, soil.WindSeed);
+        return new(storm.Pass, (float)(storm.Front - storm.Birth));
     }
+    /// <summary>A point of that storm, off the middle of its track and behind its wall.</summary>
+    public Vector2 storm_point(double t, double aside, double behind) =>
+        StormFront.At(t + sky_offset, soil.WindSeed).Point(aside, behind);
+    public double storm_due(double t, Vector3 p) => StormFront.At(t + sky_offset, soil.WindSeed).Due(p);
 
     public Vector4 airflow(double t)
     {

@@ -50,6 +50,9 @@ public partial class RideAtlas
         while (!Listed(road));
     }
 
+    private static double OverviewSpan(Vector2 at) =>
+        Math.Max(7800, Math.Max(Math.Abs(at.X) * 2.2, Math.Abs(at.Y + 260) * 2.8));
+
     public void redraw(RideGame g)
     {
         if (CourseView)
@@ -76,11 +79,16 @@ public partial class RideAtlas
             center = zoom == 0 ? Vector2.Zero : target;
             span = zoom switch
             {
-                0 => Math.Max(Whole, Math.Max(Math.Abs(target.X) * 2.2, Math.Abs(target.Y) * 2.8)),
+                0 => OverviewSpan(target),
                 1 => 2450,
                 _ => 650
             };
         }
+        // Fit every start on one sheet. Moving the highlight changes only
+        // the cursor and camera, even if the survey is still in flight.
+        if (choosing)
+            foreach (var row in _rows)
+                if (row.Travel) span = Math.Max(span, OverviewSpan(row.At));
         if (g.demo || g.views.Count == 0) chart = _relief.Draw(g.sand.field, center, (float)span, _courseLines);
         else _relief.Request(this, g.sand.field, center, (float)span, _courseLines);
         if (trails) _relief.Profile(g.sand.field, Selection, returning);

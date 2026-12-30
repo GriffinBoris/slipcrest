@@ -83,24 +83,22 @@ public partial class EngineSound
         }
         for (int i = 0; i < levels.Length; i++)
         {
-            double gain = levels[i] / wheels.Length * (i >= Clip.Shallow - Clip.Sand_Slow ? .48 : .29);
+            double gain = levels[i] / wheels.Length * (i >= Clip.Shallow - Clip.Sand_Slow ? .2 : .16);
             Loop(Clip.Sand_Slow + i, Bus.Ground, gain, .74 + .48 * fast);
         }
         bool wetNow = water > (_wet ? .01 : .09);
-        if (wetNow != _wet && speed > 1.5) Hit(wetNow ? Clip.Entry : Clip.Exit, .2 + .48 * fast);
+        if (wetNow != _wet && speed > 1.5) Hit(wetNow ? Clip.Entry : Clip.Exit, .09 + .2 * fast);
         _wet = wetNow;
         _scatter -= dt;
         if (_scatter <= 0 && (edge > .21 || mud > .6 || m.sand_work > .38 && speed > 2) && m.grounded)
         {
             bool near = _mix.Between(0, 1) > .5;
             var sound = mud > .3 ? near ? Clip.Suction : Clip.Clods : near ? Clip.Roost : Clip.Scatter;
-            Hit(sound, .14 + .15 * Min(1, edge), 1, _mix.Between(-.55, .55), Bus.Ground);
+            Hit(sound, .06 + .07 * Min(1, edge), 1, _mix.Between(-.55, .55), Bus.Ground);
             _scatter = _mix.Between(.24, .83);
         }
 
-        Loop(Clip.Shock, Bus.Body, .21 * Min(1, m.surface_pulse) * roll);
-        Loop(Clip.Rattle, Bus.Body, .12 * (fast + Min(1, m.side_load)) * (m.grounded ? 1 : 0));
-        Loop(_kind is Machine.MX or Machine.TWIN ? Clip.Chain : Clip.Belt, Bus.Body, .076 * roll, .57 + fast);
+        Loop(Clip.Shock, Bus.Body, .06 * Min(1, m.surface_pulse) * roll);
         bool crash = m.disabled > 0;
         _landing -= dt;
         // A machine that ends up on its roof goes quiet without another blow.

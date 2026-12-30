@@ -399,15 +399,6 @@ public partial class Rally : RefCounted
         {
             liveries[id] = data[41];
         }
-        float day = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(4));
-        // The coastal swell follows the same 720-second beacon even
-        // under fixed lighting. Keep the local sediment clock untouched.
-        if (id == new GArray(room.seats.Keys).Min().AsInt32() && day >= 0.0 && day <= 720.0)
-        {
-            double delta = Mathf.Wrap(day - g.sand.clock - g.sand.sky_offset, -360.0, 360.0);
-            g.sand.sky_offset += !offset_ready ? delta : Math.Clamp(delta * .12, -.03, .03);
-            offset_ready = true;
-        }
         run.Receive(data, id, room.seats, g.area_center, g.AreaExtent);
         if (run.Invitation)
         {

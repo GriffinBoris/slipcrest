@@ -462,7 +462,7 @@ func garage_camera():
 	var g = game()
 	for world in [0,74105,1,91812,275251,427415]:
 		g.sand.reseed(world)
-		var at := Vector3(6340,g.sand.height(6340,-1496)+.8,-1496)
+		var at := Vector3(1226,g.sand.height(1226,1016)+.8,1016)
 		for radius in [4.98,6.7,7.53,9.6,9.6*1.29]:
 			var minimum := INF
 			for sample in 36:

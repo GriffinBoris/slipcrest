@@ -23,7 +23,7 @@ Codes are reusable and easy to guess. Anyone who knows the code can enter an unl
 
 Nearby riders exchange wheel contacts as they ride. A new arrival receives recent cuts. When many packets arrive together, the game keeps each rider’s cuts in order and serves nearby riders first. In groups of five or more, a busy client can deposit distant ejecta into the banks immediately. Local tires always use the full solver.
 
-During online free rides, the lowest connected rider ID sends occasional height and compaction samples near other riders. The receiver gradually adjusts existing tracks, skipping fresh wheel marks and the ground within about 13 feet of the player. Rejoining clears stale work. Small differences in settled sand can remain. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
+In an online free ride, the rider who last cut a patch of sand shares its height and compaction with nearby friends. Sand keeps sliding, blowing and washing into tracks. Your game receives the settled ground and later changes from its owner. Fresh ruts can look different for a few seconds, especially when you join a busy ride. The room also shares a weather clock, vehicle grime and damage. Each rider simulates their own vehicle and sees smoothed movement for others. For the original two-player host simulation and exact terrain replay, choose Private pair or LAN.
 
 ### Riding together
 

@@ -2,165 +2,492 @@ using Godot;
 using Slipcrest.Simulation.Terrain;
 using static System.Buffers.Binary.BinaryPrimitives;
 using static System.Math;
-using Tiles = Godot.Collections.Dictionary;
 
 namespace Slipcrest.Simulation.Multiplayer;
 
-/// <summary>Low-frequency convergence for the tracks thinned by a busy room.</summary>
+// The last wheel to write a square owns its settled surface. The room tick
+// and rider ID form one revision, independent of packet delivery order.
 public partial class PatchRepair : RefCounted
 {
-    private const int Block = 32, Side = 11, Capacity = 192;
-    private const float Step = (float)SoilGrid.Pitch * Block, Range = 55;
-    private readonly Dictionary<Vector2I, double> _recent = new(Capacity);
-    private readonly Vector2I[] _history = new Vector2I[Capacity];
-    private int _oldest, _roundRobin, _last = -1, _row;
-    public long Sequence { get; private set; }
-    public int Source { get; private set; }
-    public Vector2I Origin { get; private set; }
-    public Image? Change { get; private set; }
-    private Image? _density;
-    public bool Active => _recent.Count > 0;
-
-    private void Cancel()
+    public const int Block = 16;
+    public const double Step = Block * SoilGrid.Pitch;
+    private const int Capacity = 8192, Quiet = 12, Limit = 1200;
+    // A buried machine digs nearly two metres in a minute. Someone who arrives
+    // later still needs that whole hole to pull it out.
+    private const double Reach = 3;
+    private struct Square
     {
-        Change?.Dispose();
-        _density?.Dispose();
-        Change = _density = null;
+        internal Vector2I Key;
+        internal uint Tick;
+        internal ushort Owner;
+        internal int Changed, Started, Advertised, Requested, Replied, Queued, Captured;
+        internal bool Weather, Direct, Visible, Tread;
+        internal byte Need, Send, Offers;
+        internal bool Wide;
+        internal float Distance;
     }
 
-    public void ForgetSource()
+    private readonly Dictionary<Vector2I, int> _index = new(Capacity);
+    private readonly Square[] _blocks = new Square[Capacity];
+    // Immutable samples keep delayed requests and split replies on one revision
+    // while the writer continues to simulate water and wind.
+    private readonly short[] _surface = new short[Capacity * 256];
+    private int _next, _now;
+    private ushort _me;
+    private uint _time = 1;
+    internal uint Stamp => _time;
+    internal bool Local, Preview;
+    internal bool Active => _me != 0;
+    internal int Retry = 76;
+    public int Received { get; private set; }
+    public int Sent { get; private set; }
+    public int Pending { get; private set; }
+
+    internal void Advance(int id, int tick)
     {
-        Cancel();
-        Source = 0;
-        _last = -1;
+        _me = (ushort)id;
+        _time += (uint)Max(0, tick - _now);
+        _now = tick;
     }
 
-    public void Touch(Vector2 at, double time)
+    // Terrain order cannot run backwards when the sky changes source.
+    // Catch up once on joining an older room, never chase packet jitter.
+    internal void Align(uint stamp, int rtt)
     {
-        var square = (Vector2I)(at / Step).Floor();
-        if (Change != null && square * Block == Origin) Cancel();
-        if (!_recent.ContainsKey(square))
+        if (stamp > _time + 84 && stamp < int.MaxValue)
+            _time = stamp + (uint)(rtt / 2);
+    }
+
+    private ref Square Find(Vector2I key)
+    {
+        if (!_index.TryGetValue(key, out int slot))
         {
-            if (_recent.Count == Capacity)
+            slot = _next;
+            _next = (_next + 1) % Capacity;
+            if (_index.Count == Capacity) _index.Remove(_blocks[slot].Key);
+            _index.Add(key, slot);
+            _blocks[slot] = new() { Key = key };
+        }
+        return ref _blocks[slot];
+    }
+
+    private static Vector2I Key(Vector2I cell) => new(cell.X >> 4, cell.Y >> 4);
+    private static Vector2 Center(Vector2I key) => ((Vector2)key + Vector2.One * .5f) * (float)Step;
+
+    internal void Queue(Vector2I cell, int count)
+    {
+        if (_index.TryGetValue(Key(cell), out int i))
+            _blocks[i].Queued = Max(0, _blocks[i].Queued + count);
+    }
+
+    internal bool Moving(Vector2I cell)
+    {
+        if (!_index.TryGetValue(Key(cell), out int i)) return true;
+        ref var b = ref _blocks[i];
+        return b.Owner == _me && _now - b.Started < Limit;
+    }
+
+    // Move both sides together. Only a physical collapse can cross into a
+    // different writer's settled square. Wind and waves follow the owner.
+    internal bool CanMove(Vector2I cell, bool weather)
+    {
+        if (!_index.TryGetValue(Key(cell), out int i)) return true;
+        ref var b = ref _blocks[i];
+        return b.Owner == _me || b.Owner == 0 && !b.Direct ||
+            !weather && b.Owner != 0 && b.Need == 0 && _now - b.Changed > 120;
+    }
+
+    internal void Changed(Vector2I cell, double height, double pressure)
+    {
+        ref var b = ref Find(Key(cell));
+        if (b.Owner == 0)
+        {
+            b.Owner = _me;
+            b.Tick = _time;
+            b.Started = _now;
+        }
+        if (b.Offers == 0)
+        {
+            b.Visible |= Abs(height) >= .016 || pressure >= .07;
+            return;
+        }
+        if (b.Weather) return;
+        int value = _surface[_index[b.Key] * 256 + (cell.Y & 15) * 16 + (cell.X & 15)];
+        if (Abs((value >> 3) * .032 - height) > .018 || Abs((value & 7) / 7d - pressure) > .085)
+            b.Weather = true;
+    }
+
+    internal void Forget(int id)
+    {
+        for (int i = 0; i < _index.Count; ++i)
+            if (_blocks[i].Owner == id)
             {
-                _recent.Remove(_history[_oldest]);
-                _history[_oldest] = square;
-                _oldest = (_oldest + 1) % Capacity;
+                _blocks[i].Need = 0;
+                _blocks[i].Owner = 0;
+                _blocks[i].Direct = false;
             }
-            else _history[_recent.Count] = square;
-        }
-        _recent[square] = time;
     }
 
-    private static Vector2I Tile(Vector2I cell) => new(cell.X >> 7, cell.Y >> 7);
-    private static Vector2 Center(Vector2I square) => ((Vector2)square + new Vector2(.5f, .5f)) * Step;
-    private static int X(Vector2I cell, int i) => (cell.X & 127) + 1 + 3 * (i % Side);
-    private static int Z(Vector2I cell, int i) => (cell.Y & 127) + 1 + 3 * (i / Side);
-
-    // Select a recently disturbed, currently quiet block near this peer.
-    // Sequence advances even when the peer is too far away to help.
-    public byte[] Extend(byte[] packet, Tiles tiles, Tiles pressure, Vector3 target, double clock, uint magic, byte code)
+    // A preview never launches a second generation of grains or slides.
+    internal bool Write(Vector2I cell, double pressure)
     {
-        ushort seq = (ushort)Sequence++;
-        for (int attempt = 0; attempt < _recent.Count; ++attempt)
+        ref var b = ref Find(Key(cell));
+        if (Preview)
         {
-            _roundRobin = (_roundRobin + 1) % _recent.Count;
-            var square = _history[_roundRobin];
-            if (clock - _recent[square] < .40 || Center(square).DistanceSquaredTo(new(target.X, target.Z)) > Range * Range) continue;
-            var cell = square * Block;
-            var key = Tile(cell);
-            if (!tiles.TryGetValue(key, out var raster)) continue;
-            var height = raster.As<Image>();
-            var packing = pressure[key].As<Image>();
-            Array.Resize(ref packet, 450);
-            var data = packet.AsSpan();
-            WriteInt16LittleEndian(data[42..], (short)square.X);
-            WriteInt16LittleEndian(data[44..], (short)square.Y);
-            WriteUInt16LittleEndian(data[46..], seq);
-            data[49] = code;
-            WriteUInt32LittleEndian(data[50..], magic);
-            for (int i = 0; i < Side * Side; ++i)
+            if (b.Owner != 0 || b.Tick != 0) return false;
+            b.Direct = true;
+            return true;
+        }
+        if (!Local && b.Owner != 0 && b.Owner != _me && !CanMove(cell, false)) return false;
+        bool newCut = Local || b.Owner != _me;
+        if (newCut && (b.Owner != _me || b.Changed != _now || b.Offers != 0))
+        {
+            b = new() { Key = b.Key, Tick = Max(_time, b.Tick + 1), Owner = _me,
+                Queued = b.Queued, Started = _now, Direct = Local || b.Direct || b.Tick != 0, Tread = b.Tread };
+        }
+        if (Local)
+        {
+            b.Direct = true;
+            b.Tread |= pressure > .005;
+        }
+        if (_now - b.Changed >= Quiet) b.Started = _now;
+        b.Changed = _now;
+        return true;
+    }
+
+    private void Capture(SandSimulation soil, int index)
+    {
+        ref var b = ref _blocks[index];
+        var origin = b.Key * Block;
+        for (int j = 0; j < 256; ++j)
+        {
+            var cell = origin + new Vector2I(j & 15, j >> 4);
+            int height = (int)Round(soil.Pixel(cell) / .032);
+            int packed = (int)Round(soil.PackedCell(cell) * 7);
+            int value = (Clamp(height, -4096, 4095) << 3) | packed;
+            _surface[index * 256 + j] = (short)value;
+        }
+        b.Captured = _now;
+        b.Weather = false;
+        b.Visible = true;
+    }
+
+    private static void Put(Span<byte> dst, in Square b)
+    {
+        WriteInt16LittleEndian(dst, (short)b.Key.X);
+        WriteInt16LittleEndian(dst[2..], (short)b.Key.Y);
+        WriteUInt32LittleEndian(dst[4..], b.Tick);
+    }
+
+    private static Vector2I ReadKey(ReadOnlySpan<byte> src) => new(ReadInt16LittleEndian(src), ReadInt16LittleEndian(src[2..]));
+
+    // The first two counts delimit offers and requests. Any remaining
+    // records carry complete rows, so a loss never stalls other squares.
+    internal int Encode(SandSimulation soil, Span<byte> dst, ReadOnlySpan<Vector2> eyes)
+    {
+        int used = 2;
+        dst[..2].Clear();
+        Pending = 0;
+        if (_index.Count == 0 || eyes.IsEmpty) return used;
+        Span<int> offers = stackalloc int[8], requests = stackalloc int[12], replies = stackalloc int[12];
+        int n = 0, r = 0, s = 0;
+        for (int i = 0; i < _index.Count; ++i)
+        {
+            ref var b = ref _blocks[i];
+            if (b.Owner == _me)
             {
-                int x = X(cell, i), z = Z(cell, i);
-                SweepStream.HalfAt(data, 56 + 3 * i, height.GetPixel(x, z).R);
-                data[58 + 3 * i] = (byte)packing.GetPixel(x, z).R8;
+                if (!b.Direct && !b.Visible || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
+                if (b.Weather && b.Offers != 0 && _now - b.Captured >= 96)
+                {
+                    // A queued reply for the old surface must not block a new offer.
+                    b.Tick = Max(_time, b.Tick + 1);
+                    b.Offers = b.Send = 0;
+                    b.Replied = 0;
+                }
+                if (_now - b.Started < Limit && (_now - b.Changed < Quiet || b.Queued > 0)) continue;
             }
-            return packet;
+            if (b.Need != 0 || b.Send != 0) Pending++;
+            bool offer = b.Owner == _me && (b.Offers == 0 || _now - b.Advertised >= (b.Offers < 3 ? 12 : 54));
+            bool need = b.Need != 0 && (b.Requested == 0 || _now - b.Requested >= Retry);
+            if (!offer && !need && b.Send == 0) continue;
+            var center = Center(b.Key);
+            float range = float.PositiveInfinity;
+            foreach (var eye in eyes) range = Min(range, center.DistanceSquaredTo(eye));
+            if (range > 120 * 120 && b.Send == 0 && !need && _now - b.Changed > 600) continue;
+            b.Distance = range;
+            if (offer) Rank(offers, ref n, i, true);
+            if (need) Rank(requests, ref r, i, false);
+            if (b.Send != 0) Rank(replies, ref s, i, false);
         }
-        return [];
+        // Reserve room for the largest possible half on the next send.
+        if (s != 0 && _blocks[replies[0]].Wide)
+        {
+            n = Min(n, 2);
+            r = Min(r, 2);
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            ref var b = ref _blocks[offers[i]];
+            if (b.Offers == 0) Capture(soil, offers[i]);
+            Put(dst[used..], b);
+            used += 8;
+            b.Advertised = _now;
+            if (b.Offers < 3) ++b.Offers;
+            if (!b.Tread && b.Offers == 2) b.Offers = 3;
+            ++dst[0];
+        }
+        for (int i = 0; i < r; ++i)
+        {
+            ref var b = ref _blocks[requests[i]];
+            Put(dst[used..], b);
+            WriteUInt16LittleEndian(dst[(used + 8)..], b.Owner);
+            dst[used + 10] = b.Need;
+            used += 11;
+            b.Requested = _now;
+            ++dst[1];
+        }
+        Span<byte> scratch = stackalloc byte[3 * 256];
+        for (int i = 0; i < s && dst.Length - used > 10; ++i)
+        {
+            ref var b = ref _blocks[replies[i]];
+            int mask = b.Send;
+            int length = Pack(_surface.AsSpan(replies[i] * 256, 256), mask, scratch);
+            if (length + 11 > dst.Length - used && mask == 3)
+            {
+                mask = 1;
+                length = Pack(_surface.AsSpan(replies[i] * 256, 256), mask, scratch);
+            }
+            if (length + 11 > dst.Length - used)
+            {
+                if (length + 11 > dst.Length - 2 - n * 8 - r * 11) b.Wide = true;
+                continue;
+            }
+            Put(dst[used..], b);
+            dst[used + 8] = (byte)mask;
+            WriteUInt16LittleEndian(dst[(used + 9)..], (ushort)length);
+            scratch[..length].CopyTo(dst[(used + 11)..]);
+            used += 11 + length;
+            b.Send &= (byte)~mask;
+            b.Replied = _now;
+            ++Sent;
+        }
+        return used;
     }
 
-    public void Receive(byte[] packet, int sender, Vector3 focus, double clock, Tiles tiles, Tiles pressure)
+    private int Priority(in Square b, bool offer)
     {
-        if (packet.Length != 450) return;
-        var data = packet.AsSpan();
-        int seq = ReadUInt16LittleEndian(data[46..]);
-        int distance = (seq - _last) & 65535;
-        if (sender == Source && _last >= 0 && (distance == 0 || distance >= 32768)) return;
-        var square = new Vector2I(ReadInt16LittleEndian(data[42..]), ReadInt16LittleEndian(data[44..]));
-        double gap = Center(square).DistanceSquaredTo(new(focus.X, focus.Z));
-        if (gap < 16 || gap > Range * Range || clock - _recent.GetValueOrDefault(square, -1) < .35) return;
-        var cell = square * Block;
-        var key = Tile(cell);
-        if (!tiles.TryGetValue(key, out var raster)) return;
-        var layer = raster.As<Image>();
-        var pack = pressure[key].As<Image>();
-        Span<Vector2> correction = stackalloc Vector2[Side * Side];
-        bool changed = false;
-        // Reject the whole sample before publishing or advancing the sequence.
-        for (int i = 0; i < correction.Length; ++i)
+        if (!offer)
         {
-            int x = X(cell, i), z = Z(cell, i);
-            double delta = (double)ReadHalfLittleEndian(data[(56 + 3 * i)..]) - layer.GetPixel(x, z).R;
-            if (!double.IsFinite(delta) || Abs(delta) > 1) return;
-            double d = data[58 + 3 * i] / 255.0 - pack.GetPixel(x, z).R;
-            changed |= Abs(delta) > .002 || Abs(d) > .04;
-            correction[i] = new((float)Clamp(delta * .57, -.045, .045), (float)(d * .52));
+            // Ask once before retrying. A nearby backlog must not monopolize
+            // retries while a more distant revision waits for its first ask.
+            if (b.Need != 0) return b.Requested;
+            return b.Tread ? 0 : b.Direct ? 1 : 2;
         }
-        _last = seq;
-        Source = sender;
-        if (!changed) return;
-        Cancel();
-        Change = Image.CreateEmpty(Side, Side, false, Image.Format.Rf);
-        _density = Image.CreateEmpty(Side, Side, false, Image.Format.Rf);
-        for (int i = 0; i < correction.Length; ++i)
+        // One request says nothing about the other observers. Repeat recent
+        // squares ahead of old tracks, but never displace an initial offer.
+        if (b.Offers == 3)
         {
-            Change.SetPixel(i % Side, i / Side, new(correction[i].X, 0, 0));
-            _density.SetPixel(i % Side, i / Side, new(correction[i].Y, 0, 0));
+            int age = _now - b.Captured;
+            if (b.Replied == 0 && b.Send == 0 && age < 600) return b.Tread ? 3 : 7;
+            return age < 240 ? 8 : 9;
         }
-        Change.Resize(33, 33, Image.Interpolation.Bilinear);
-        _density.Resize(33, 33, Image.Interpolation.Bilinear);
-        Origin = cell;
-        _row = 0;
+        return b.Tread ? b.Offers : 3 + 2 * b.Offers + (b.Direct ? 0 : 1);
     }
 
-    public bool Ready(Vector3 focus, bool resident)
+    private void Rank(Span<int> order, ref int count, int index, bool offer)
     {
-        if (Change == null) return false;
-        if (resident && Center(Origin / Block).DistanceSquaredTo(new(focus.X, focus.Z)) >= 16) return true;
-        Cancel();
+        ref var b = ref _blocks[index];
+        int rank = Priority(b, offer), pos = count;
+        while (pos > 0)
+        {
+            ref var other = ref _blocks[order[pos - 1]];
+            int prior = Priority(other, offer);
+            if (prior < rank || prior == rank && (offer && other.Advertised != b.Advertised
+                ? other.Advertised < b.Advertised : other.Distance <= b.Distance)) break;
+            if (pos < order.Length) order[pos] = order[pos - 1];
+            --pos;
+        }
+        if (pos < order.Length) order[pos] = index;
+        count = Min(count + 1, order.Length);
+    }
+
+    private readonly Vector2[] _recent = new Vector2[20];
+    private readonly int[] _seen = new int[20];
+    private int _cursor, _saved, _last = -30;
+
+    private bool Nearby(Vector2 center, Vector2 eye)
+    {
+        if (_now - _last >= 30)
+        {
+            _recent[_cursor] = eye;
+            _seen[_cursor] = _now;
+            _cursor = (_cursor + 1) % _recent.Length;
+            _saved = Min(_saved + 1, _recent.Length);
+            _last = _now;
+        }
+        if (eye.DistanceSquaredTo(center) < 120 * 120) return true;
+        for (int i = 0; i < _saved; ++i)
+            if (_now - _seen[i] <= 600 && _recent[i].DistanceSquaredTo(center) < 120 * 120) return true;
         return false;
     }
 
-    // Fade the error at the block's edge. Apply only two rows per tick so
-    // neither the suspension nor the rendered surface sees a height step.
-    public void ApplyRows(Image tile, Image pack)
+    internal void Receive(SandSimulation soil, int sender, ReadOnlySpan<byte> src, Vector2 eye)
     {
-        if (Change == null || _density == null) return;
-        for (int j = 0; j < 2; ++j, ++_row)
+        if (src.Length < 2 || src[0] > 8 || src[1] > 12 || src[0] * 8 + src[1] * 11 + 2 > src.Length) return;
+        int at = 2;
+        for (int i = 0; i < src[0]; ++i, at += 8)
         {
-            int y = (Origin.Y & 127) + _row;
-            for (int i = 0; i < Block; ++i)
-            {
-                int x = (Origin.X & 127) + i;
-                double fade = Min(1, Min(Min(i + 1, Block - i), Min(_row + 1, Block - _row)) * .33333);
-                double h = tile.GetPixel(x, y).R + Change.GetPixel(i, _row).R * fade;
-                double d = pack.GetPixel(x, y).R + _density.GetPixel(i, _row).R * fade;
-                tile.SetPixel(x, y, new((float)h, 0, 0));
-                pack.SetPixel(x, y, new((float)Clamp(d, 0, 1), 0, 0));
-            }
+            var key = ReadKey(src[at..]);
+            uint tick = ReadUInt32LittleEndian(src[(at + 4)..]);
+            if (tick is 0 or > int.MaxValue || tick > _time + 240 || !Nearby(Center(key), eye)) continue;
+            ref var b = ref Find(key);
+            if (tick < b.Tick || tick == b.Tick && sender <= b.Owner) continue;
+            b = new() { Key = key, Owner = (ushort)sender, Tick = tick, Changed = _now, Need = 3 };
         }
-        if (_row < Block) return;
-        Cancel();
+        for (int i = 0; i < src[1]; ++i, at += 11)
+        {
+            if (ReadUInt16LittleEndian(src[(at + 8)..]) != _me || !_index.TryGetValue(ReadKey(src[at..]), out int j)) continue;
+            ref var b = ref _blocks[j];
+            if (b.Owner != _me || b.Offers == 0) continue;
+            uint requested = ReadUInt32LittleEndian(src[(at + 4)..]);
+            if (requested < b.Tick && _now - b.Advertised > 16)
+                b.Offers = 1;
+            if (requested == b.Tick && (b.Replied == 0 || _now - b.Replied > 32))
+                b.Send |= (byte)(src[at + 10] & 3);
+        }
+        if (at != src.Length) Install(soil, sender, src[at..], eye);
+    }
+
+    // Validate every requested record before publishing even the first row.
+    // At most twelve records fit the sender's reply list.
+    private readonly float[] _heights = new float[12 * 256];
+    private readonly byte[] _pressure = new byte[12 * 256];
+
+    private void Install(SandSimulation soil, int sender, ReadOnlySpan<byte> src, Vector2 eye)
+    {
+        Span<(int Slot, int Mask, int Length)> rows = stackalloc (int, int, int)[12];
+        int count = 0;
+        while (!src.IsEmpty)
+        {
+            if (src.Length < 11 || count == rows.Length) return;
+            int size = ReadUInt16LittleEndian(src[9..]), mask = src[8];
+            if (size == 0 || size + 11 > src.Length || mask is < 1 or > 3) return;
+            var record = src[..(11 + size)];
+            src = src[record.Length..];
+            if (!_index.TryGetValue(ReadKey(record), out int i)) continue;
+            ref var b = ref _blocks[i];
+            if (b.Owner != sender || (b.Need & mask) == 0 || b.Tick != ReadUInt32LittleEndian(record[4..])) continue;
+            if (!Nearby(Center(b.Key), eye))
+            {
+                // Stop retrying after the observer moves on. A later visit
+                // can request this same revision again.
+                b = new() { Key = b.Key };
+                continue;
+            }
+            int length = mask == 3 ? 256 : 128;
+            var heights = _heights.AsSpan(count * 256, length);
+            var pressure = _pressure.AsSpan(count * 256, length);
+            if (!Unpack(record[11..], heights, pressure)) return;
+            var origin = Origin(b.Key, mask);
+            for (int j = 0; j < length; ++j)
+            {
+                var cell = origin + new Vector2I(j & 15, j >> 4);
+                if (Abs(heights[j] - soil.Pixel(cell)) > Reach || !soil.ValidSurface(cell, ref heights[j])) return;
+            }
+            rows[count++] = (i, mask, length);
+        }
+        for (int j = 0; j < count; ++j)
+        {
+            var (slot, mask, length) = rows[j];
+            ref var b = ref _blocks[slot];
+            if ((b.Need & mask) == 0) continue;
+            soil.InstallRows(Origin(b.Key, mask), _heights.AsSpan(j * 256, length), _pressure.AsSpan(j * 256, length));
+            b.Need &= (byte)~mask;
+            ++Received;
+        }
+    }
+
+    private static Vector2I Origin(Vector2I key, int mask) => key * Block + new Vector2I(0, mask == 2 ? 8 : 0);
+
+    // 32 mm signed steps, three pressure bits, zero runs and a wide escape
+    // for deep cuts. Worst case per half is 384 bytes. No image readback.
+    private static int Pack(ReadOnlySpan<short> cells, int mask, Span<byte> dst)
+    {
+        if (mask != 3) cells = cells.Slice(mask == 1 ? 0 : 128, 128);
+        int n = cells.Length, used = 0;
+        for (int i = 0; i < n;)
+        {
+            int value = cells[i];
+            if (value == 0)
+            {
+                int end = i + 1;
+                while (end < Min(n, i + 16) && cells[end] == 0) ++end;
+                dst[used++] = (byte)(223 + end - i);
+                i = end;
+                continue;
+            }
+            int stride = i >= 16 && cells[i - 16] == value ? 16 : 1;
+            if (i >= stride && cells[i - stride] == value)
+            {
+                int end = i + 1;
+                while (end < Min(n, i + 9) && cells[end] == cells[end - stride]) ++end;
+                if (end - i >= 2)
+                {
+                    dst[used++] = (byte)((stride == 1 ? 238 : 214) + end - i);
+                    i = end;
+                    continue;
+                }
+            }
+            int h = value >> 3;
+            if (h is >= -13 and <= 13) dst[used++] = (byte)(value + 104);
+            else
+            {
+                dst[used++] = (byte)(248 + (value & 7));
+                WriteInt16LittleEndian(dst[used..], (short)Clamp(h, short.MinValue, short.MaxValue));
+                used += 2;
+            }
+            ++i;
+        }
+        return used;
+    }
+
+    private static bool Unpack(ReadOnlySpan<byte> src, Span<float> heights, Span<byte> pressure)
+    {
+        int n = 0, size = heights.Length;
+        for (int at = 0; at < src.Length; ++at)
+        {
+            int code = src[at];
+            if (n >= size) return false;
+            if (code is >= 224 and < 240)
+            {
+                int run = code - 223;
+                if (n + run > size) return false;
+                heights.Slice(n, run).Clear();
+                pressure.Slice(n, run).Clear();
+                n += run;
+                continue;
+            }
+            if (code is >= 216 and < 248)
+            {
+                int stride = code < 224 ? 16 : 1;
+                int run = (code & 7) + 2;
+                if (n < stride || n + run > size) return false;
+                for (int j = 0; j < run; ++j, ++n)
+                {
+                    heights[n] = heights[n - stride];
+                    pressure[n] = pressure[n - stride];
+                }
+                continue;
+            }
+            if (code >= 248)
+            {
+                if (at + 2 >= src.Length) return false;
+                heights[n] = ReadInt16LittleEndian(src[(at + 1)..]) * .032f;
+                at += 2;
+            }
+            else heights[n] = ((code >> 3) - 13) * .032f;
+            pressure[n++] = (byte)Round((code & 7) * (255d / 7));
+        }
+        return n == size;
     }
 }

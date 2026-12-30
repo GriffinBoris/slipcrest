@@ -61,15 +61,23 @@ func map(g,check_rows:=true):
 func weather():
 	var a = room(1,0)
 	var b = room(2,0)
+	b.session.room.incoming.append(PackedByteArray([1,0])+a.session.rally.packet(a))
+	b.session.tick(b)
 	a.sand.clock = 154.
 	b.sand.clock = 2.
-	b.session.rally.receive(b,1,a.session.rally.packet(a))
+	for tick in 4:
+		for g in [a,b]:
+			g.sand.collect()
+	a.session._frame(a,PackedByteArray([2,0])+b.session.frame(b.riders[0]))
+	b.session._frame(b,PackedByteArray([1,0])+a.session.frame(a.riders[0]))
 	for g in [a,b]:
 		g.desert.conditions(5,0.,g.riders)
 	expect(b.sand.clock==2. and b.sand.sky_offset==152., "late clock keeps local sediment age")
-	expect(a.sand.air_at(Vector3.ZERO)==b.sand.air_at(Vector3.ZERO) and a.sand.veil(Vector3.ZERO)>.4,
+	var cell: Vector2 = a.sand.storm_point(a.sand.clock,0.,200.)
+	var inside := Vector3(cell.x,0.,cell.y)
+	expect(a.sand.air_at(inside)==b.sand.air_at(inside) and a.sand.veil(inside)>.4 and a.sand.veil(inside)==b.sand.veil(inside),
 		"the same wind and passing wall reach late arrivals")
-	expect(a.sand.flow_at(153.,Vector3.ZERO)==b.sand.flow_at(1.,Vector3.ZERO),
+	expect(a.sand.flow_at(153.,inside)==b.sand.flow_at(1.,inside),
 		"wind history uses the beacon too")
 	expect(a.desert.cloud_state==b.desert.cloud_state, "cloud shadows share the wind clock")
 	leave(a)
@@ -121,6 +129,13 @@ func away():
 		expect(Vector2(m.p.x,m.p.z).distance_to(at)<40. and b.area_center==Vector2.ZERO and b.session.origin==origin,"no recentering or snap back")
 		b.session.command(b,"restart")
 		expect(Vector2(m.p.x,m.p.z).distance_to(origin)<19.,"restart uses original drop")
+		# A fall is no jump to another place, so nobody drops out of a challenge.
+		var epoch:int=b.session.epoch
+		m._crash(Vector3.ZERO,Vector3.ZERO)
+		b.press(-2,"reset")
+		for tick in ceili(spec.MachineThrowTime*120.)+1:
+			b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		expect(m.disabled==0. and b.session.epoch==epoch,"getting up online keeps the entry")
 		leave(a)
 		leave(b)
 		await process_frame

@@ -114,10 +114,10 @@ public partial class IslandFixture : RefCounted
     /// <summary>Ride straight out to sea. Returns the seconds and metres ridden
     /// past the last ground the tires touched, the speed at the end, and whether
     /// the machine was brought back to shore. A log gives one line per half second.</summary>
-    public GDict PutToSea(int model, float z, float speed, float gas, float turn, double seconds, bool log)
+    public GDict PutToSea(int model, float z, float speed, float gas, float turn, double seconds, bool log, int tread = 0)
     {
         using var sand = new Sand(7);
-        using var rider = Machine.Create(sand, model);
+        using var rider = Machine.Create(sand, model, new Godot.Collections.Array { tread });
         Vector2 start = Strand(z, 45), sea = Strand(z, -20) - start;
         rider.spawn(start, Atan2(sea.X, sea.Y));
         rider.v = new Vector3(sea.X, 0, sea.Y).Normalized() * speed;

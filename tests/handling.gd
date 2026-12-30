@@ -135,12 +135,12 @@ func roll(s: Patch, kind: int):
 		m.step(DT, 0., 0., 0., 0., 1. if tick < 56 else 0., false)
 		peak = maxf(peak, absf(atan2(m.basis.x.y, m.basis.y.y)))
 		speed = maxf(speed, absf(m.spin.dot(m.basis.z)))
-	expect(peak > .21 and peak < 1.1 and speed < 1.95, "controlled airborne roll rate")
+	expect(peak > .07 and peak < .5 and speed < 1.2, "in the air a rider tilts the machine only as far as the body reaches")
 	var bank := absf(atan2(m.basis.x.y, m.basis.y.y))
 	print("  Air roll degrees, peak ", rad_to_deg(peak), " after release ", rad_to_deg(bank))
-	# The assist eases a roll the rider lets go of. It must not stop it dead.
+	# The machine comes back as the rider does, without swinging past.
 	var rate := absf(m.spin.dot(m.basis.z))
-	expect(bank > .02 and bank < peak * .8 and rate < .8 and m.flying, "a released roll eases on its own")
+	expect(bank < peak * .25 and rate < .3 and m.flying, "a released roll comes back on its own")
 
 
 # Start straight and create slip with the same throttle, steering and rear

@@ -14,12 +14,16 @@ internal sealed class TrailRun
     internal int Id { get; private set; } = -1;
     internal bool Reverse { get; private set; }
     internal float Station { get; private set; }
-    internal double Time { get; private set; }
+    internal double Time => Id < 0 ? 0 : _clock - _left[Id]!.Value.At;
     internal float Offset { get; private set; }
     internal Trail Road => Trail.All[Id];
     internal float Covered => Reverse ? Road.Length - Station : Station;
     internal Vector2 Ahead(float distance) => Road.At(Station + (Reverse ? -distance : distance));
 
+    // When the rider last passed the gate at the start of each track, and which end that was.
+    private readonly record struct Departure(double At, bool Reverse);
+    private readonly Departure?[] _left = new Departure?[Trail.All.Length];
+    private double _clock;
     private Vector2 _last;
     private bool _moving;
     private float _speed;
@@ -28,7 +32,7 @@ internal sealed class TrailRun
     {
         Id = -1;
         _moving = false;
-        Time = 0;
+        Array.Clear(_left);
     }
 
     private static double Fraction(float a, float b, float line) =>
@@ -38,6 +42,7 @@ internal sealed class TrailRun
     // outgoing road. Joining the middle of a segment never starts a clock.
     private void Depart(Vector2 previous, Vector2 p, double dt)
     {
+        bool free = Id < 0;
         float closest = 10;
         for (int i = 0; i < Trail.All.Length; i++)
         {
@@ -47,43 +52,35 @@ internal sealed class TrailRun
             float lo = reverse ? road.Length - 32 : 0, hi = reverse ? road.Length : 32;
             float station = road.Project(p, lo, hi, out float offset);
             float now = reverse ? road.Length - station : station;
-            if (offset >= closest || now < Gate) continue;
+            if (offset >= 10 || now < Gate) continue;
             float last = road.Project(previous, lo, hi, out _);
             float before = reverse ? road.Length - last : last;
             if (before >= Gate) continue;
-            Id = i;
-            Reverse = reverse;
-            Station = station;
+            _left[i] = new(_clock - dt * (1 - Fraction(before, now, Gate)), reverse);
+            if (!free || offset >= closest) continue;
+            (Id, Reverse, Station) = (i, reverse, station);
             Offset = closest = offset;
-            Time = dt * (1 - Fraction(before, now, Gate));
         }
     }
 
     // Tracks can share a road out of a junction for hundreds of metres. Whoever
-    // turns off keeps the clock, on the track that turns off at the same place.
-    // Its gate lies a metre or two further or nearer, which the time so far pays.
-    private bool Fork(Vector2 p, double dt)
+    // turns off changes to the track that turns off there, and to the clock that
+    // started at its own gate.
+    private bool Fork(Vector2 p)
     {
-        var line = Road.At(Reverse ? Road.Length - Gate : Gate);
-        var gate = Reverse ? Road.End : Road.Start;
         float covered = Covered, closest = 10;
         int from = Id;
         for (int i = 0; i < Trail.All.Length; i++)
         {
+            if (i == from || _left[i] is not { } left) continue;
             var road = Trail.All[i];
-            bool reverse = gate.DistanceSquaredTo(road.End) < 18 * 18;
-            if (i == from || !reverse && gate.DistanceSquaredTo(road.Start) >= 18 * 18) continue;
-            float along = reverse ? road.Length - covered : covered;
+            float along = left.Reverse ? road.Length - covered : covered;
             float station = road.Project(p, along - 40, along + 40, out float offset);
             if (offset >= closest) continue;
-            (Id, Reverse, Station, Offset) = (i, reverse, station, offset);
-            closest = offset;
+            (Id, Reverse, Station) = (i, left.Reverse, station);
+            Offset = closest = offset;
         }
-        if (Id == from) return false;
-        float start = Reverse ? Road.Length : 0;
-        float early = Abs(Road.Project(line, start - 32, start + 32, out _) - start) - Gate;
-        Time = Time * (1 + early / Max(Gate, covered - Gate)) + dt;
-        return true;
+        return Id != from;
     }
 
     // At 20 Hz a 100 m/s vehicle travels 5 m between samples. Bound both
@@ -102,21 +99,21 @@ internal sealed class TrailRun
         _last = p;
         _speed = speed;
         _moving = true;
+        _clock += dt;
         if (!continuous)
         {
             Id = -1;
+            Array.Clear(_left);
             return null;
         }
-        if (Id < 0)
-        {
-            Depart(previous, p, dt);
-            return null;
-        }
+        bool riding = Id >= 0;
+        Depart(previous, p, dt);
+        if (!riding) return null;
         float before = Covered;
         float at = Road.Project(p, Station - 24, Station + 24, out float distance);
         if (distance > Radius || Abs(at - Station) > reach * 2 + 2)
         {
-            if (!Fork(p, dt)) Id = -1;
+            if (!Fork(p)) Id = -1;
             return null;
         }
         Station = at;
@@ -127,12 +124,8 @@ internal sealed class TrailRun
             return null;
         }
         float line = Road.Length - Gate;
-        if (Covered < line)
-        {
-            Time += dt;
-            return null;
-        }
-        var finish = new Result(Id, Reverse, Time + dt * Fraction(before, Covered, line));
+        if (Covered < line) return null;
+        var finish = new Result(Id, Reverse, Time - dt * (1 - Fraction(before, Covered, line)));
         Id = -1;
         return finish;
     }

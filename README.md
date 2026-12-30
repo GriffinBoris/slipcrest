@@ -17,7 +17,7 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 
 - Sand gives way more. Machines slide wider, take longer to straighten and slow down sooner, and a thick trail of dust hangs behind them.
 - Every vehicle has its own suspension and springy tires. The rail, UTV and truck roll over on their cages and often drive away. Bikes and quads throw the rider and tumble on.
-- A sandstorm crosses the desert every 12 minutes. You see the wall coming, lose the light inside it and find your tracks buried when it has passed.
+- Sandstorms form in different parts of the desert, wander across it and fall apart. You see the wall coming, lose the light inside it and find your tracks buried when it has passed. Or you ride around it.
 - Whetstone Mesa opens at the western rim, with slickrock domes, fins, slots and a boulder garden.
 - Ground, water and plants have real depth. Mud builds up on machines and riders, dries, cracks and washes off in water.
 - Copper Wells, the ore yard, the oryx and the ravens are rebuilt. The pause menu has new pages, and you choose your start on the map.
@@ -43,7 +43,7 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 ## Rides and events
 
-Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. Release the controls before landing to let Assisted air steering help level the vehicle.
+Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
 
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
@@ -55,10 +55,10 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
 | Standing burnout / pivot | RT + LT | W + S | ↑ + ↓ |
-| Steer on the ground or yaw in the air | Left stick left / right | A / D | ← / → |
-| Nose up / down | Left stick down / up | Q / E | I / K |
-| Lean or roll in air | LB / RB | Z / X | J / L |
-| Rear brake / whip in air | A | Shift | P |
+| Steer on the ground, turn a little in the air | Left stick left / right | A / D | ← / → |
+| Weight back / forward, nose up / down in the air | Left stick down / up | Q / E | I / K |
+| Lean, or tilt sideways in the air | LB / RB | Z / X | J / L |
+| Rear brake; in the air, hold with a direction to throw a flip, spin or whip | A | Shift | P |
 | Power slide while steering | Full RT | W | ↑ |
 | Rear brake drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |
@@ -86,7 +86,7 @@ Choose **Tow rescue** in the garage, then join with a second controller. Use lef
 3. Tow the quad through the checkered flags while still connected. The game saves your best time per course and your total number of rescues.
 4. Press **Y** to retry or **Pause → Swap roles** to start fresh with the other driver. Choose **Garage** to return to your ride.
 
-In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, press **Y** to recover.
+In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, rock back and forth to climb out or press **Y** to recover. After a crash you stay down until you press the same button.
 
 ## Replay and photos
 

@@ -27,15 +27,28 @@ public partial class RoomContacts : RefCounted
     }
 
     public byte[] Packet(byte[] build, byte[] pose, int epoch, double disabled)
+        => Packet(build, pose, epoch, disabled, []);
+
+    internal byte[] Packet(byte[] build, byte[] pose, int epoch, double disabled, ReadOnlySpan<byte> sync)
     {
-        byte[] frame = new byte[build.Length + 2 + Steps + pose.Length + CutBytes];
+        // Quiet ground takes priority over speculative replay. Keep entire
+        // recent wheel sets and preserve the relay's 30-byte frame buckets.
+        int size = (sync.Length + Stride - 1) / Stride * Stride;
+        int first = 0;
+        for (int slot = 0; slot < Steps && size + CutBytes - first > _cuts.Length; ++slot)
+        {
+            first += _counts[slot] * Stride;
+            _counts[slot] = 0;
+        }
+        byte[] frame = new byte[build.Length + 2 + Steps + pose.Length + size + CutBytes - first];
         build.CopyTo(frame, 0);
         int i = build.Length;
         frame[i++] = (byte)epoch;
         frame[i++] = (byte)Clamp(Ceiling(disabled * 30), 0, 255);
         _counts.CopyTo(frame, i);
         pose.CopyTo(frame, i + Steps);
-        _cuts.AsSpan(0, CutBytes).CopyTo(frame.AsSpan(i + Steps + pose.Length));
+        sync.CopyTo(frame.AsSpan(i + Steps + pose.Length));
+        _cuts.AsSpan(first, CutBytes - first).CopyTo(frame.AsSpan(i + Steps + pose.Length + size));
         CutBytes = 0;
         return frame;
     }
@@ -135,8 +148,10 @@ public partial class RoomContacts : RefCounted
     {
         var point = SweepStream.Point(contact);
         _applied[_hits++] = point.X;
-        soil.Stream?.Repair?.Touch(point, soil.Clock);
+        var repair = soil.Stream!.Repair!;
+        repair.Preview = true;
         SweepStream.Decode(soil, contact);
+        repair.Preview = false;
     }
 
     // At up to three remote riders the 12-contact budget covers one full

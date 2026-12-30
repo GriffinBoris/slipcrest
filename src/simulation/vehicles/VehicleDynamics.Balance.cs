@@ -11,11 +11,14 @@ public partial class VehicleDynamics
     // or a quad and leans it into the turn. Belted into a cab nobody can, so
     // there the springs and bars carry the roll and move load to the outside.
     // Legs is how well a rider on the pegs soaks up the pitching of the machine,
-    // the better the less it weighs.
-    private readonly record struct Poise(double Lean, double Hold, double Damp, double Legs);
+    // the better the less it weighs. Rise is what standing up adds
+    // to the height of the whole, in kilogram metres. On a bike the rider is
+    // half up already.
+    private readonly record struct Poise(double Lean, double Hold, double Damp, double Legs, double Rise);
     private static readonly Poise[] Poises =
     [
-        new(.92, 76, 10.9, 1), new(.14, 51, 6.1, 3), new(0, 26, 3, 0), new(.14, 44, 5, 4), new(0, 30, 3, 0), new(0, 28, 3, 0)
+        new(.92, 76, 10.9, 1, 16), new(.14, 51, 6.1, 3, 24), new(0, 26, 3, 0, 0),
+        new(.14, 44, 5, 4, 24), new(0, 30, 3, 0, 0), new(0, 28, 3, 0, 0)
     ];
 
     // The tires turn the machine and bring it back in line. The rider only
@@ -32,9 +35,18 @@ public partial class VehicleDynamics
         return acceleration;
     }
 
+    // Whoever leans moves the centre of mass, and everything the ground does to
+    // the wheels turns the machine about that new place. The harder it brakes
+    // or drives, the more the same lean lifts.
+    private void Shift(Basis basis, double ahead, double up)
+    {
+        var ground = Force + Vector3.Up * (float)(_mass * Gravity);
+        Moment -= (basis.Z * (float)ahead + basis.Y * (float)up).Cross(ground);
+    }
+
     // Resolve rider lean against the actual support plane and tire moments.
     public string Balance(SandSimulation sand, Transform3D pose, Vector3 v, Vector3 spin, Vector3 local,
-        Vector3 inertia, bool caged, bool clutchPressed)
+        Vector3 inertia, bool caged)
     {
         var basis = pose.Basis;
         SideLoad = Max(BankLoad, SideLoad - 4.1 * _dt);
@@ -46,7 +58,9 @@ public partial class VehicleDynamics
         // Lean into the side force the ground really gives. Asking for the lean
         // of a level turn lays a machine flat when a slope holds less.
         var left = new Vector3(basis.X.X, 0, basis.X.Z).Normalized();
-        double lateral = (double)Force.Dot(left) / _mass * _follow;
+        // At a walk that force comes from the rider's own rocking, and following
+        // it would keep the machine swaying from side to side.
+        double lateral = (double)Force.Dot(left) / _mass * _follow * Smooth(.8, 4, Abs(_speed));
         ref readonly var poise = ref Poises[_kind];
         double aim = (-Atan(lateral / 9.81) + LeanInput * .16) * poise.Lean;
         double balance = Clamp(aim - bank, -.76, .76) * poise.Hold - local.Z * poise.Damp;
@@ -72,20 +86,26 @@ public partial class VehicleDynamics
         Moment += basis.Z * inertia.Z * (float)balance * (float)(1 - .93 * trip);
         Moment += basis.Y * inertia.Y * (float)YawAcceleration(lateral / Max(4, _turn.GroundSpeed), local.Y);
 
-        if (Digging && Fronts > 0 && Contacts > Fronts)
-        {
-            var rear = _wheels[^1];
-            if (_quad && _wheels[2].force > rear.force) rear = _wheels[2];
-            double shove = Smooth(2, 15, rear.shear) * Smooth(0, .7, rear.force / _rest);
-            Pivot = BarInput * shove * (1 - .72 * Buried) * Smooth(.25, .9, Throttle) * Min(1.37, 1.66 / Wheelbase);
-            double torque = Clamp((Pivot - spin.Y) * 14, -10, 10) - (double)Moment.Y / inertia.Y;
-            var moment = Moment;
-            moment.Y = (float)(moment.Y + inertia.Y * Clamp(torque, -18, 18));
-            Moment = moment;
-        }
         var axis = basis.X * inertia.X;
-        Moment += axis * (float)(PitchInput * 4.2 - local.X * 1.55);
-        if (Fronts == 0 && !RearBalance && !Digging && Breakout <= 0 && v.Y < 2)
+        double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1));
+        double weight = PitchInput;
+        if (!caged && FrontHold > 0)
+        {
+            // Holding the front brake with the rear spinning, a rider leans over
+            // the bars to pin the front and kicks the tail round with one leg.
+            weight = Min(1, weight + .8 * FrontHold);
+            Moment += basis.Y * (float)(500 * Clamp(1.8 * BarInput - local.Y, -1, 1) * FrontHold * Abs(BarInput) * footing);
+        }
+        // With the tail high over the front wheel nobody keeps hanging over the
+        // bars. The hips go back.
+        weight -= 1.2 * Smooth(.4, .95, -incline) * Max(0, weight);
+        // To pull the front up a rider stands and hangs back, then sinks as it
+        // comes. From there arms and legs soak up the swing.
+        double raised = Smooth(.15, .45, incline);
+        double stand = weight > 0 ? weight : -1.6 * weight * (1 - raised);
+        Moment -= axis * (float)(local.X * (1.55 + (RearBalance ? 4 * raised : 0)));
+        Shift(basis, weight * .43 * inertia.X / _mass, stand * poise.Rise / _mass);
+        if (Fronts == 0 && v.Y < 2)
         {
             double rise = basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z));
             double threat = Smooth(.19, .46, rise) * Smooth(10, 22, Abs(_speed));
@@ -93,45 +113,12 @@ public partial class VehicleDynamics
             double correction = Clamp((rise - neutral) * (19 + threat * 19) - local.X * (3.2 + 3.7 * threat), 0, 12 + threat * 15);
             Moment += axis * (float)correction * (float)Smooth(.03, .16, rise) * (float)Smooth(-.6, -.08, PitchInput);
         }
-        if (Breakout > 0 && !Digging)
-        {
-            double lip = Max(0, basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z)) - .057);
-            double counter = Max(0, lip * 27 - local.X * 4.6);
-            Moment += axis * (float)counter * (float)Smooth(0, .7, Breakout) * (float)(1 + Min(0, PitchInput));
-        }
-        double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1));
-        bool canLift = !caged && !Digging;
-        if (canLift && Contacts > Fronts && !clutchPressed && Throttle > .29 && Brake < .18 &&
-            PitchInput < -.27 && (_speed > .55 || RearBalance)) RearBalance = true;
-        else if (Fronts > 0 || !canLift) RearBalance = false;
+        bool canLift = !caged;
+        RearBalance = canLift && Fronts == 0 && PitchInput < -.27;
         string stunt = "";
-        if (RearBalance)
-        {
-            var rear = _wheels[^1];
-            var hub = basis * (rear.anchor + Vector3.Up * (float)rear.compression);
-            var line = basis.X.Cross(Vector3.Up).Normalized();
-            double over = 1 - Smooth(-.11, .11, -hub.Dot(line));
-            double pull = Smooth(.26, 1, -PitchInput) * Smooth(.28, .91, Throttle);
-            double rate = 1.65 - (_quad ? 2.46 : 2.52) * pull + 1.5 * Max(Brake, Drift) + 1.8 * Max(0, PitchInput);
-            double rider = Clamp((rate - local.X) * 9 - (double)Moment.Dot(basis.X) / inertia.X * .92, -24, 24);
-            Moment += axis * (float)(rider * (1 - over) + over * (Max(Brake, Drift) * 9 - 4));
-            if (Fronts == 0 && incline > .224 && rear.force > 0) stunt = "Wheelie";
-        }
-        double target = 0;
-        if (canLift && _speed > .55 && Fronts > 0 && Brake > .32 && PitchInput > .26)
-        {
-            double effort = Smooth(.26, .98, PitchInput) * Smooth(.32, .93, Brake);
-            target = -(_quad ? .425 : .55) * effort * Smooth(.7, 4.6, _speed);
-        }
-        if (Abs(target) > .02 || Abs(Stoppie) > .01)
-        {
-            Stoppie = Mathf.MoveToward(Stoppie, target, _dt * 1.72);
-            double command = Clamp((incline - Stoppie) * 54 - local.X * 10.5, -10.5, 10.5);
-            double correction = command - (double)Moment.Dot(basis.X) / inertia.X;
-            Moment += axis * (float)Clamp(correction, -27, 27);
-            if (Fronts == Contacts && incline < -.25) stunt = "Stoppie";
-        }
-        AirHold = default;
+        if (canLift && Fronts == 0 && incline > .224 && _wheels[^1].force > 0) stunt = "Wheelie";
+        if (canLift && Fronts > 0 && Fronts == Contacts && Brake > .1 && incline < -.25) stunt = "Stoppie";
+        Twist = _twisting = default;
         return stunt;
     }
 

@@ -44,11 +44,30 @@ public partial class TrailArchive : RefCounted
         file.Store32(magic);
         file.Store32(seed);
         Block(file, info);
-        foreach (var item in keys)
+        // Pausing after a long ride can leave many live tiles to compress.
+        // Keep the simulation stopped and the file ordered. Only workers
+        // reading distinct resident images run together, in bounded batches.
+        int cold = sand.Archived.Count;
+        for (int i = 0; i < cold; ++i)
         {
-            Vector2I key = item.AsVector2I();
+            var key = keys[i].AsVector2I();
             Write(file, sand.PatchBytes(key), sand.EncodedPatch(key));
             if (file.GetError() != Error.Ok) return false;
+        }
+        const int batch = 16;
+        var tiles = new Vector2I[batch];
+        var buffers = new byte[batch][];
+        for (int start = cold; start < keys.Count; start += batch)
+        {
+            int count = Math.Min(batch, keys.Count - start);
+            for (int i = 0; i < count; ++i) tiles[i] = keys[start + i].AsVector2I();
+            Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 4 },
+                i => buffers[i] = sand.EncodedPatch(tiles[i]));
+            for (int i = 0; i < count; ++i)
+            {
+                Write(file, sand.PatchBytes(tiles[i]), buffers[i]);
+                if (file.GetError() != Error.Ok) return false;
+            }
         }
         file.Flush();
         return file.GetError() == Error.Ok;

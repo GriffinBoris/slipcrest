@@ -8,10 +8,10 @@ const DT := 1./120.
 const DIG := 220
 # Fern River, a dune at The Blow, the mud of Heron Flats, the wet sand of Long
 # Beach and the bed of Glass Lake.
-const WET := Vector2(-492.,-572.)
+const WET := Vector2(-494.,-574.)
 const DRY := Vector2(1689.,288.)
 const MUD := Vector2(-60.,-1100.)
-const STRAND := Vector2(2410.,102.5)
+const STRAND := Vector2(2404.,102.5)
 const LAKE := Vector2(1272.,-548.)
 var checks := 0
 var failures := 0
@@ -55,6 +55,10 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 	for step in 540:
 		if step<DIG:
 			m.step(DT,1.,1.,0.,0.,0.,false)
+			# Wet clay lets the locked front wheels creep. Hold the machine,
+			# so the depth of one patch can be compared.
+			m.p=Vector3(start.x,m.p.y,start.y)
+			m.v=Vector3(0.,m.v.y,0.)
 			p=m.wheels[-1].hit
 		host.settle(DT,88)
 		if step<DIG and host.collect():
