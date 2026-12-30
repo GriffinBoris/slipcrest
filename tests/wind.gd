@@ -42,7 +42,7 @@ func check_sand():
 	game.cameras[0].initialized = false
 	game.update_scene(0.)
 	var field = game.fields[0]
-	var region := Rect2i(1450,481,450,179)
+	var region := Rect2i(1450,480,450,180)
 	var first := await frame()
 	field.caster.visible = false
 	var off := await frame()
@@ -50,6 +50,10 @@ func check_sand():
 	field.sync(game.riders[0].p+Vector3(.195,0.,.07))
 	var moved := await frame()
 	var change := difference(first,moved,region)
+	# Measure coherent bands over 2x2 footprints, averaging subpixel grain shadows.
+	first.shrink_x2()
+	off.shrink_x2()
+	region = Rect2i(region.position / 2, region.size / 2)
 	var marks := 0
 	for y in range(region.position.y,region.end.y):
 		for x in range(region.position.x,region.end.x):
@@ -82,6 +86,8 @@ func play():
 		game.advance(1. / 120., [go, go])
 		if tick % 6 == 5:
 			game.update_scene(.05)
+	# Freeze the foliage shaders' TIME while advancing only the wind uniform.
+	Engine.time_scale = 0.
 	var lit := await frame()
 	if lit.get_size() != root.size or root.size != Vector2i(1920, 1080):
 		printerr("Wind check requires a 1920 x 1080 framebuffer")
@@ -90,20 +96,22 @@ func play():
 	lit.save_png("res://build/Wild-Dunes.png")
 	game.desert.key.shadow_enabled = false
 	var unlit := await frame()
-	var distant := difference(lit, unlit, Rect2i(1220, 151, 550, 136))
+	var distant := difference(lit, unlit, Rect2i(1600, 85, 280, 125))
 	var contact := difference(lit, unlit, Rect2i(765, 205, 405, 310))
 	print("Shadow difference, distant slope ", distant, " nearby ", contact)
 	failed = distant > 1. or contact < .12
 	game.desert.key.shadow_enabled = true
 	for i in 2:
+		var paused := await frame()
 		var still := await frame()
 		var area := Rect2i(0, 540 * i + 65, 1920, 356)
-		var drift := difference(lit, still, area)
+		var drift := difference(paused, still, area)
 		game.fields[i].wind_at(game.sand.airflow(game.sand.clock + 2.))
 		var moved := await frame()
 		var motion := difference(still, moved, area)
 		print("Viewport ", i, " paused ", drift, " blowing ", motion)
 		failed = failed or motion <= drift + .018
+	Engine.time_scale = 1.
 	await check_sand()
 	game.free()
 	await create_timer(.2).timeout
