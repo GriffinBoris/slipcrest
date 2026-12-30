@@ -20,11 +20,11 @@ public partial class WorldContacts : RefCounted
         float lever = float.NaN;
         if (sand.Field != null)
             hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
-        if (sand.Field is { } field && Slab.At(p.X, p.Z) != null)
+        if (sand.Field is { } field)
         {
             var query = new SurfaceProbe(p, body.Orientation.Z, (float)body.BodyReach,
                 (float)body.BodyRadius, hit, lever);
-            Slab.Contact(field, ref query);
+            field.Contact(ref query);
             hit = query.Hit;
             lever = query.Lever;
         }

@@ -58,12 +58,12 @@ public partial class DesertMap : RefCounted
         return d;
     }
 
-    /// <summary>Starts, tracks, the airstrip, pans and fine squares stay clear.</summary>
+    /// <summary>Starts, tracks, the airstrip and pans stay clear.</summary>
     public bool @protected(Vector2 p)
     {
         foreach (ref readonly var place in Places.All)
             if (p.DistanceSquaredTo(place.At) < 34 * 34) return true;
-        if (RideEvents.Runway(p.X, p.Y) || Slab.At(p.X, p.Y) != null) return true;
+        if (RideEvents.Runway(p.X, p.Y)) return true;
         if (Island.Share(p.X, p.Y, Soil.Salt) > .3) return true;
         for (int i = 0; i < 4; i++)
         {

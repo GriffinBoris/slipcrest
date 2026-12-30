@@ -57,8 +57,14 @@ public partial class SandSimulation
     internal double Salt(double x, double z) => _surface == null ? 0 : Island.Share(x, z, Soil.Salt);
 
     /// <summary>Friction of the material against firm dry sand.</summary>
-    internal double Grip(double x, double z, in Wash wash) =>
-        _surface == null ? 1 : Island.Ground(x, z).Grip * (1 - wash.Slick);
+    internal double Grip(double x, double z, in Wash wash)
+    {
+        if (_surface == null) return 1;
+        var soil = Island.Ground(x, z);
+        // Gravity already uses up most of what holds a slip face together.
+        double spent = soil.Drifts > .1 ? .46 * soil.Drifts * TerrainField.Slip(x, z) : 0;
+        return soil.Grip * (1 - wash.Slick) * (1 - spent);
+    }
 
     internal double SupportDepth(double x, double z, double offset) => _surface == null
         ? double.PositiveInfinity : Max(0, TerrainField.SedimentDepth(x, z) + offset);

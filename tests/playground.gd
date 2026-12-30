@@ -129,7 +129,10 @@ func run():
 	g.activity = spec.RideEventsStyle
 	g.layout = 0
 	g.launch()
-	drive(g, 16.)
+	# The beach is flat. Run with the wind over a high crest.
+	drive(g, 3.1)
+	g.riders[0].spawn(Vector2(1702., -278.), -.29)
+	for i in 13: drive(g, 1., toward(g.riders[0], Vector2(1619., 0.), 40.))
 	expect(ev.run[0].score > 250, "landings score points")
 	drive(g, 48., IDLE)
 	expect(ev.ended and ev.records.get("3", 0.) > 0., "freestyle final")

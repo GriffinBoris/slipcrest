@@ -69,6 +69,18 @@ internal sealed class BankPlants
     private static float Ground(Vector2 p) => (float)(Island.Height(p.X, p.Y) + Relief.Lift(p.X, p.Y));
     private static readonly TerrainField Relief = new();
 
+    // How deep a place lies below the ground a few metres around it.
+    private static float Hollow(Vector2 p)
+    {
+        double ring = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            var side = p + Vector2.FromAngle(i * Mathf.Pi / 2) * 5;
+            ring += .25 * Island.Height(side.X, side.Y);
+        }
+        return Mathf.SmoothStep(.12f, .6f, (float)(ring - Island.Height(p.X, p.Y)));
+    }
+
     private void Survey(Vector2I cell, int seed)
     {
         _buffer.Clear();
@@ -91,13 +103,16 @@ internal sealed class BankPlants
             float density = water ? .86f : wood * growth * .83f + turf * (.2f + growth) + mud * .3f;
             // Grass holds the lee of a beach that carries a little soil.
             if (density < .1f) density = .5f * Mathf.SmoothStep(.02f, .3f, growth);
+            // On lava, soil gathers only in the cracks and hollows.
+            float lava = (float)Island.Share(center.X, center.Y, Soil.Lava), crack = lava > .15f ? Hollow(center) : 1;
+            density *= Mathf.Lerp(1, crack, lava);
             if (Rand() > density * Mathf.SmoothStep(.12f, .57f, cover * .63f + meadow * .37f)) continue;
             float habitat = CoastalForest.Habitat(center.X, center.Y);
             int kind = water ? 2 : wood < .4f ? 0 : habitat > .41f && Rand() < .58f ? 3 : Rand() < .83f ? 1 : 0;
             int shoots = (int)(Rand() * 11) + (water ? 9 : 8);
             float scale = (.63f + .75f * Rand()) * (kind == 1 ? .57f : kind == 0 ? .77f : .92f);
             float high = kind == 2 ? 1.41f : kind == 3 ? .89f : .83f;
-            float light = (.68f + Rand() * .48f) * (1 - .3f * habitat);
+            float light = (.68f + Rand() * .48f) * (1 - .3f * habitat) * (1 - .5f * lava);
             _patches.Add(new(center, kind, shoots, scale, high, light, n));
         }
         // Salal and young alder close the edge of each stand. Riders push through.

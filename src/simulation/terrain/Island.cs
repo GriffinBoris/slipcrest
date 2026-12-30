@@ -17,9 +17,9 @@ internal static partial class Island
     private const double Edge = Half - 2;
 
     private static readonly byte[] Relief = Read("height", Fine * Fine * 2);
-    private static readonly byte[] Shares = Read("cover", Coarse * Coarse * 8);
     private static readonly byte[] Tints = Read("tint", Coarse * Coarse * 4);
     private static readonly byte[] States = Read("state", Coarse * Coarse * 4);
+    private static readonly byte[] Shares = Bare(Read("cover", Coarse * Coarse * 8));
     private static readonly byte[] Flows = new byte[Coarse * Coarse * 2];
     private static readonly ushort[] Levels = Pools(Read("water", Coarse * Coarse * 4));
     private static readonly ushort[] Shores = Coast(Read("shore", Coarse * Coarse * 4));
@@ -44,6 +44,13 @@ internal static partial class Island
         double Row(int k) => a * Raw(k) + b * Raw(k + 2) + c * Raw(k + 4);
         double p = .5 * (1 - g) * (1 - g), r = .5 * g * g;
         return (p * Row(n) + (1 - p - r) * Row(n + 2 * Fine) + r * Row(n + 4 * Fine)) / 128 - 64;
+    }
+
+    /// <summary>How steep the bed is, over four metres.</summary>
+    internal static double Slope(double x, double z)
+    {
+        double a = Height(x + 2, z) - Height(x - 2, z), b = Height(x, z + 2) - Height(x, z - 2);
+        return Sqrt(a * a + b * b) / 4;
     }
 
     private static int Raw(int at) => Relief[at] | Relief[at + 1] << 8;

@@ -69,6 +69,14 @@ internal sealed class CoastalForest
         return (float)(growth * wood * (1 - Smooth(.02, .14, Island.Wear(x, z)))) * Mathf.SmoothStep(.22f, .57f, .68f * stand + .32f * edge);
     }
 
+    // How far a place stands out over the ground some way around it, from 0 to 1.
+    private static float Exposed(double x, double z, double y)
+    {
+        const double far = 26;
+        double ring = Island.Height(x + far, z) + Island.Height(x - far, z) + Island.Height(x, z + far) + Island.Height(x, z - far);
+        return (float)Smooth(1, 6, y - .25 * ring);
+    }
+
     // Most of the island has no trees. Look at a cell from afar before searching it.
     private static bool Bare(Vector2I cell)
     {
@@ -112,11 +120,16 @@ internal sealed class CoastalForest
                 double level = Island.Standing(x, z), damp = Island.Moisture(x, z);
                 // Trees keep their feet out of lakes, streams and most of the tide.
                 if (y < (Island.Share(x, z, Soil.Mud) > .3 ? .1 : 1.1) || y < level + .25) continue;
-                if (Abs(Island.Height(x + 1.6, z) - y) > 1.3 || Abs(Island.Height(x, z + 1.6) - y) > 1.3) continue;
+                double slope = Island.Slope(x, z);
+                if (slope > .84 || Next() < Smooth(.45, .84, slope)) continue;
+                // Wind takes most of the trees that stand out on a ridge. The rest
+                // hold on in clumps and stay low.
+                float bare = Exposed(x, z, y);
+                if (Next() < bare * (Noise(x * .043f, z * .043f, 3391) < .58f ? 1 : .3f)) continue;
                 // Alder in the wet, pine on the slopes, and short pine in thin soil.
                 bool conifer = Next() < Mathf.Clamp(.95 - .9 * damp + .5 * Smooth(30, 120, y), .06, 1);
                 int type = (int)(Next() * 3) + (conifer ? 0 : 3);
-                float height = (.68f + .54f * Next() + .17f * Next()) * (.5f + .5f * Mathf.SmoothStep(.1f, .6f, habitat));
+                float height = (1 - .42f * bare) * (.68f + .54f * Next() + .17f * Next()) * (.5f + .5f * Mathf.SmoothStep(.1f, .6f, habitat));
                 float radial = height * (.82f + .39f * Next());
                 float angle = Next() * Mathf.Tau;
                 float shade = .73f + .55f * Next();

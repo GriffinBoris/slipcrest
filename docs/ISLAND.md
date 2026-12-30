@@ -51,7 +51,7 @@ A public repository keeps every version of a binary. Commit survey data at miles
 1. **One ground.** Wheels, cameras, plants, sand, effects, shaders and the map screen read the same survey with the same filter. What is drawn is what is felt.
 2. **Material decides behaviour.** Grip, digging, sinking, dust, sound, wetness and looks come from the eight cover shares, not from coordinates. One table holds their numbers.
 3. **Time decides the rest.** Tide, swell, rain, floods and storms follow from the clock and the ride's seed in closed form, so every rider and replica agrees without extra messages.
-4. **Fine squares** (`Slab`, 0.25 m) replace the bed where a wheel has to feel ledges: the slots, Blackreach, tunnel mouths.
+4. **Fine relief follows from the survey.** Swells, hummocks, stones and the ledges of a wall are worked out at a point from its height, slope and shares, alike for wheels and for the picture. There is no second survey to keep in step.
 5. **Passages** are ground below ground: a floor, walls and a roof along a curve. A wheel or camera inside one uses its floor instead of the hill above. The choice follows from height alone, so it needs no remembered state.
 6. **Nobody gets stuck.** The sea can be ridden into and skimmed across. A rider who sinks, or asks, returns to the last dry ground.
 7. **Forces, not scripts.** Nothing catches, plants or corrects a machine.

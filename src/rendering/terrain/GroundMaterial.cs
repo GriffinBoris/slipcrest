@@ -12,6 +12,8 @@ internal static class GroundMaterial
     public static readonly TextureLayered COAST = GD.Load<TextureLayered>("res://assets/ground/coast.png");
     private static readonly Texture2D Hollows = GD.Load<Texture2D>("res://assets/ground/hollows.png");
     private static readonly Texture2D Clods = GD.Load<Texture2D>("res://assets/ground/clods.png");
+    private static readonly Texture2D Drifts = GD.Load<Texture2D>("res://assets/sand/drifts.png");
+    private static readonly Texture2D Slides = GD.Load<Texture2D>("res://assets/sand/slides.png");
     // Load the small, shared shader programs with the rest of the terrain.
     internal static readonly ShaderMaterial Branches = new() { Shader = GD.Load<Shader>("res://shaders/woodland.gdshader") };
     public static void bind(ShaderMaterial material)
@@ -20,5 +22,7 @@ internal static class GroundMaterial
         material.SetShaderParameter("relief_map", RELIEF);
         material.SetShaderParameter("hollow_map", Hollows);
         material.SetShaderParameter("clod_map", Clods);
+        material.SetShaderParameter("drift_map", Drifts);
+        material.SetShaderParameter("slide_map", Slides);
     }
 }

@@ -8,11 +8,12 @@ const DT := 1./120.
 const DIG := 220
 # A level pool of Fern River, a dune at The Blow, the mud of Heron Flats, the wet sand of Long
 # Beach and the bed of Glass Lake.
-const WET := Vector2(-528.,-532.)
 const DRY := Vector2(1689.,288.)
 const MUD := Vector2(-75.,-1110.)
-const STRAND := Vector2(2404.,102.5)
 const LAKE := Vector2(1272.,-548.)
+static var Island = load("res://tests/IslandFixture.cs")
+var WET: Vector2 = Island.Pool(Vector2(-528.,-532.),.35,.4)
+var STRAND: Vector2 = Island.Strand(60.,8.)
 var checks := 0
 var failures := 0
 

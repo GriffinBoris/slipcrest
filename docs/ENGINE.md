@@ -30,7 +30,13 @@ On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses 
 
 `Island.Light` derives the lighting from the heights while the game loads: the normal of the bed, how far it stands out from its surroundings, the open sky above it and the horizon in eight directions. Any sun can use those horizons, so the day cycle needs no bake.
 
-A `Slab` replaces the bed over 512 × 512 m with four samples per metre, where a wheel has to feel ledges and cracks. Each sample holds the height change in 1/512 m less 64, the share of bare rock, and the height of a boulder in 1/64 m. Append it to `Slab.All` and add its corner to `slab_uv()` in `island.gdshaderinc`. The list is empty for now. Cells steeper than 1.6 to 1 that rise past the middle of a machine act as walls.
+Soil does not hold on a steep slope. `Island.Bare` changes the shares, the tint, the growth and the loose cover once, as the survey loads: rock shows above about 35 degrees, with scree below it. Grip, sound, plants, the map and the picture all read the result. Sand keeps its slip faces and gives way only to a wall.
+
+A slip face stands at the angle at which sand runs. `TerrainField.Slip` marks it from the slope of the bed. The sand there lies loose all through and holds a tire with about half its grip, so a machine needs a run-up to climb one and slides down it when it crosses.
+
+A track is worn into two ruts. The survey holds the wear in samples of four metres, far too coarse for a wheel line, so `Island.Line` stores the signed distance to the middle of the nearest track, which can be read between those samples without losing its shape. `TerrainField.Ruts` and `ruts` in `relief.gdshaderinc` turn it into the same pressed lines, crown and banks. Rock takes none.
+
+Where lava or sandstone stands up, `TerrainField.Ledges` steps its beds out of the wall. The survey must hold only the smooth wall, because its two metres would break a ledge into pleats. `ledges` in `relief.gdshaderinc` draws the same steps. A face steeper than 1.6 to 1 that rises past the middle of a machine stops it (`TerrainField.Contact`).
 
 `TerrainField.Base` is the height of the undisturbed ground. Wheels and cameras ask `TerrainField.Floor`, which also knows how high they are. A passage under a hill belongs there.
 
@@ -53,6 +59,8 @@ A garage camera can jump kilometres on each keypress. While previewing, each pla
 `GroundMesh.clipmap` builds concentric grids around each view. The visible loop runs from level −2 through 12. The shadow loop ends at 8 and skips alternate samples. The finest visible pitch is one quarter of the simulation cell size. `Concentric` takes the width of every ring from a table, and the mesh UV carries half that width so the shader knows where a strip collapses onto the lattice of the next one. The visible mesh can skip displacement outside the projected camera footprint. The independent shadow mesh must still account for off-screen terrain. Below full render scale the sun uses two short cascades in a 2048 px shadow map. Tree crowns cover that map many times over, so its size sets most of the shadow cost in the woods. The horizon maps and canopy light take over beyond the cascades.
 
 The mipmapped normals of `Island.Light` keep crests visible after the mesh becomes coarse. `lumps.gdshaderinc` gives open ground its depth. Weathered hollows cover loose sand, and clods cover mud, firm flats and broken banks. `tools/lumps.py` grows both height fields with their slopes and open sky. It grows the wind ripples on the hollows too, so they climb the windward side and die in the lee. Do not draw another pattern over them: anything that ignores the relief reads as a print on top of it. They move the mesh, the stones and the grass together, light the surface per pixel and shade each other along the sun, then fade out between 20 and 60 m so no pattern shows from afar. They are drawing only: tires feel `TerrainField`. The shadow mesh hangs a little below the visible one, by a gap that follows its own vertex pitch. A smaller gap prints dots and rings of false shade on flat sand. Keep ripples and grain pits faint: lit any harder they turn into dark stripes and pock marks. The distant dune shapes come from the survey.
+
+From about ten metres on, `drifts.gdshaderinc` lays one tile of real relief on the ground at three sizes: `drifts.png` for sand and soil, `crag.png` for rock. Each size filters itself, so the ground stays sharp at any distance and nothing swells up on approach. Do not fill the middle distance with interpolated noise again: it has no edges and reads as a blurred photo. The same relief decides where one material ends and the next begins. Slopes read their tile by height and one of sixteen fixed directions. Never measure a pattern along the exact fall line in world coordinates: a kilometre from the origin a turn of one degree shears it by 17 m.
 
 Trees, shrubs and grass are full meshes near the camera and relit cards beyond. A card blends two of eight baked views, or shows one of them per pixel when it is small, and takes the same sun and crown light as the mesh. Mesh and card swap through complementary dither patterns. `PlantBlocks` keeps the cards in fixed world squares that every view shares, and grows a few squares per frame. `Horizon` keeps large rocks, groves and shelters in view for up to two kilometres.
 
@@ -99,6 +107,7 @@ The bake needs NumPy, Pillow and a C compiler.
 | Woodland soil and rock | `python3 tools/loam.py`, `python3 tools/crag.py` |
 | Surf and underwater light | `python3 tools/surf.py` |
 | Hollows, ripples and clods | `python3 tools/lumps.py` |
+| Open sand and slip faces from afar | `python3 tools/drifts.py` |
 | Mud on machines and riders | `python3 tools/mud.py` |
 | Ground layers and contact heights | Follow [Ground materials](#ground-materials) with C++17 and FFmpeg. |
 | Coastal soil and bark | `python3 tools/ground-sources.py --coast` then `tools/godot --headless -s tools/coast_materials.gd` |

@@ -64,6 +64,34 @@ float rubble(vec2 p,vec3 amount,float lod){
 	}
 	return h;
 }
+// The beds that step out of a wall. Matches TerrainField.Ledges.
+float bed_course(float level,float size,uint kind){
+	float at=level/size,bed=floor(at),f=at-bed;
+	uint n=uint(int(bed))*2891336453u^kind*747796405u;
+	n=((n>>16u)^n)*2246822519u;
+	float hard=.45+.55*float((n>>16u)^n)*2.3283064e-10;
+	return .88*size*hard*(smoothstep(0.,.42,f)-f);
+}
+float ledges(vec2 p,float beds,float span){
+	vec2 d=vec2(2.,0.);
+	vec2 rise=vec2(base(p+d.xy)-base(p-d.xy),base(p+d.yx)-base(p-d.yx));
+	float slope=length(rise)*.25,steep=beds*smoothstep(.8,1.6,slope)*(1.-.8*smoothstep(2.2,4.5,slope));
+	if(steep<.002)return 0.;
+	float level=base(p)+1.1*sin(.021*p.x+.013*p.y+1.3*sin(.017*p.y-.009*p.x))+.22*sin(.37*p.x+.29*p.y+1.7*sin(.21*p.y-.16*p.x));
+	float great=bed_course(level,6.1,1u);
+	return steep*(great*(1.-smoothstep(90.,130.,span))+.7*bed_course(level+great,1.7,2u)*(1.-smoothstep(34.,62.,span)));
+}
+// The section of a worn track, blurred to the width of a pixel: X is its height as
+// a share of the ruts, Y is one in a rut. Matches TerrainField.Ruts.
+vec2 ruts(vec2 p,float blur){
+	float away=track_line(p)+.2*sin(.131*p.x+.087*p.y+1.3*sin(.049*p.y-.037*p.x));
+	float w=.55+blur;
+	float rut=max(0.,1.-(away-.82)*(away-.82)/(w*w)),bank=max(0.,1.-(away-1.75)*(away-1.75)/((w+.05)*(w+.05)));
+	rut*=rut*.55/w;
+	return vec2(.45*bank*bank*.55/w-rut,rut);
+}
+// How bare traffic has left this spot. The crown between the ruts keeps its cover.
+float trodden(vec2 p,float wear){return wear>.02?min(1.,wear*(.35+1.6*ruts(p,.12).y)):0.;}
 // X is the rise over the survey and Y how loose the ground is. The columns are
 // those of Mixture.cs. Short relief ends where the mesh cannot hold it.
 vec2 ground_lift(vec2 p,Land land,float span){
@@ -80,5 +108,14 @@ vec2 ground_lift(vec2 p,Land land,float span){
 	if(roots>.001 && span<132.)h+=roots*hummocks(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span));
 	if(span<55.)h+=rubble(p,vec3(land.hard.w,land.hard.z+.3*land.hard.y,land.hard.x),
 		max(0.,log2(max(1.,(span-2.8)*1.3))))*(1.-smoothstep(24.,55.,span));
-	return vec2(h*(1.-.7*land.wear),mix(clamp(loose,0.,1.),.12,.8*land.wear));
+	float beds=land.hard.x+land.hard.y;
+	if(beds>.3 && span<130.)h+=ledges(p,smoothstep(.3,.8,beds),span);
+	h*=1.-.7*land.wear;
+	float wear=land.wear;
+	if(wear>.02 && span<90.){
+		vec2 track=ruts(p,.01*span);
+		h+=.5*(dot(land.soft,vec4(.054,.05,.11,.12))+dot(land.hard,vec4(.03,.03,.04,.05)))*wear*track.x*(1.-smoothstep(50.,90.,span));
+		wear*=.6+.4*track.y;
+	}
+	return vec2(h,mix(clamp(loose,0.,1.),.12,.8*wear));
 }
