@@ -11,14 +11,14 @@ FALL, WELL = 112.0, 5.2
 
 
 def tube(kit):
-    line = curve([(-151, 0), (-130, 1), (-100, 13), (-52, 24), (0, 7), (46, -15), (88, -11), (126, 1), (162, 0)])
+    line = curve([(-162, 0), (-134, 1), (-100, 13), (-52, 24), (0, 7), (46, -15), (88, -11), (126, 1), (162, 0)])
     way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
     s = way / way[-1]
     wide = 5.0 + 0.75 * noise(np.stack([way, 0 * way], -1), 46, 3, 2)
     high = 6.6 + 0.7 * noise(np.stack([way, 0 * way], -1), 38, 8, 2)
     # Level below the fallen roof, then steadily down to the cinders.
-    first, last = 45.3, 100.9
-    fall = np.interp(way, [0, 24, way[-1] - 72, way[-1] - 34, way[-1]], [first, first + 0.4, last - 1.2, last - 0.6, last])
+    first, last = 39.6, 100.9
+    fall = np.interp(way, [0, 32, way[-1] - 72, way[-1] - 34, way[-1]], [first, first + 4.6, last - 1.2, last - 0.6, last])
     fall = np.convolve(np.pad(fall, 6, mode="edge"), np.ones(13) / 13, "valid")
     rise = (fall - (first + (last - first) * s)) * smooth(0, 6, way) * smooth(0, 6, way[-1] - way)
     middle = np.argmin(np.abs(line[:, 0] - FALL))
@@ -168,7 +168,7 @@ def lava():
     kit = Kit("lava", 31)
     bore, middle, heap = tube(kit)
     fall = Fall(bore.line[middle, :2])
-    low, high = 20.0, bore.way[-1] - 32.0
+    low, high = 27.0, bore.way[-1] - 32.0
     print("length", round(bore.way[-1], 1), "mouths", [np.round(bore.frame(s)[0], 1).tolist() for s in (low, high)], "hole", np.round(fall.at, 1))
     kit.part("walls", 0, LINED, chunk=30)
     kit.use(LAVA, 0.55, DARK_LAVA)
@@ -221,7 +221,7 @@ def lava():
             p = bore.plan(bore.row(t), rng.choice((-1, 1)) * (half + 1.5 + abs(rng.normal(0, 1.5))))
         kit.place(f"crag{i % 4}", p[0], p[1], rng.uniform(0, 6), rng.uniform(0.3, 1.3) * (2.4 if i % 8 == 0 else 1), -0.12, 0.8)
     kit.bake(floor=-0.4, samples=256, bounces=2, albedo=0.22, ground=0.25, adapt=0.38, glow=daylight(fall))
-    kit.write(0.035)
+    kit.write(0.05)
 
 
 if __name__ == "__main__":
