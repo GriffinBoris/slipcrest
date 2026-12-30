@@ -838,7 +838,9 @@ void light(){
 	vec3 ochre=mix(vec3(1.,.902,.815),vec3(1.),grazing);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;
 	float spec=pow(max(dot(normalize(VIEW+LIGHT),grain_normal),0.),mix(21.,91.,pressure));
-	float flash=smoothstep(.30,.48,1.-ROUGHNESS)*pow(max(dot(reflect(-LIGHT,grain_normal),VIEW),0.),7.);
+	// The wetter the ground, the tighter its glint. A broad one turns mud to milk.
+	float flash=smoothstep(.30,.48,1.-ROUGHNESS)*smoothstep(.05,.20,ROUGHNESS)
+		*pow(max(dot(reflect(-LIGHT,grain_normal),VIEW),0.),mix(56.,9.,smoothstep(.18,.55,ROUGHNESS)));
 	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*vec3(1.,.925,.73)*.078*flash;
 #ifdef WOODLAND
 	// Standing water returns the sun itself, not a broad sheen.
