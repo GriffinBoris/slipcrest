@@ -21,6 +21,9 @@ public partial class VehicleDynamics
     // Kilograms in a cubic metre of sand.
     private const double Density = 1600;
 
+    // How the springs of wheels in the air push the frame as they stretch.
+    private Vector3 _hanging;
+
     private void Roll(SandSimulation sand, double torque)
     {
         ref readonly var handling = ref Handlings[_kind];
@@ -33,7 +36,7 @@ public partial class VehicleDynamics
             r.speed += exchange;
         }
         Force = Vector3.Down * (float)(Mass * Gravity) - Velocity * Velocity.Length() * (float)AirDrag;
-        Moment = Surface = Reaction = default;
+        Moment = Surface = Reaction = _hanging = default;
         Contacts = Fronts = 0;
         RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = Excavation = 0;
         Buoyed = _mire = _swell = 0;
@@ -89,6 +92,7 @@ public partial class VehicleDynamics
                 Carry(w, double.NegativeInfinity, falling.Y, 1, bar, water, falling.Y - _swell);
                 var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + Vector3.Up * (float)Float;
                 Force += leg;
+                _hanging += leg;
                 Moment += hub.Cross(leg);
                 Grip(w, 0, 0, Crust, 0, 0, 0, default, default, drive - water.Load * radius, brake);
             }

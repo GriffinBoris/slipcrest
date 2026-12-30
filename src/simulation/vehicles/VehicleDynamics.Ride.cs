@@ -157,12 +157,14 @@ public partial class VehicleDynamics
         foreach (var w in _wheels) borne += w.force;
         borne += Max(0, _push.Y);
         double footing = Min(1, 1.5 * (borne / weight + Buoyed));
-        var ground = Force + Vector3.Up * (float)weight;
+        // All that pushes but the weight, the wind and wheels in the air.
+        var ground = Force + Vector3.Up * (float)weight + Velocity * Velocity.Length() * (float)AirDrag - _hanging;
 
-        // Weight: a rider leans as far to the front or the back as the stick says.
-        // What that leaves them they use against a nose or a tail that comes up, a
-        // hand's breadth for every degree or two. In a turn they sit so that both
-        // wheels carry, however hard these brake.
+        // Weight: a rider leans as far to the front or the back as the stick says,
+        // level with what they feel as down, so forward and low under power. What
+        // that leaves them they use against a nose or a tail that comes up, a hand's
+        // breadth for every degree or two. In a turn they sit so that both wheels
+        // carry, however hard these brake.
         var plane = Surface.Normalized();
         double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1)), rising = Spin.Cross(basis.Z).Dot(plane);
         double lift = incline - (_wheels[^1].compression - _wheels[0].compression) / Wheelbase;
@@ -170,7 +172,7 @@ public partial class VehicleDynamics
         double shift = handling.Reach * PitchInput + (1 - .75 * Abs(PitchInput)) * (4 * lift + .6 * rising)
             + Abs(BarInput) * Com * ground.Dot(basis.Z) / down;
         shift = Clamp(shift, -handling.Reach, handling.Reach);
-        Moment -= (basis.Z * (float)shift).Cross(ground);
+        Moment -= (basis.X.Cross(ground).Normalized() * (float)shift).Cross(ground);
 
         // Balance: a rider tips the machine into the push of the ground, so that it
         // neither falls into the turn nor out of it, and a little ahead of it into

@@ -290,6 +290,14 @@ func air():
 			"hands off with gas %.0f it lands on its wheels, nose at %.0f degrees" % [gas, still.nose])
 	var slant := jump(4., 26., 1., 0., .1)
 	expect(slant.rides and slant.swings == 0 and slant.air > 2., "a jump at a slight angle does not swing about")
+	# Full gas lifts the front on every crest. It must not go over backwards.
+	for wave in [[1., 40.], [2., 60.], [3., 60.]]:
+		var waves := Lane.new()
+		waves.tall = wave[0]
+		waves.spacing = wave[1]
+		var m = rolling(waves, 5., -24.)
+		for i in 1200: ride(waves, m, 1., 0., 0.)
+		expect(m.crash_count == 0, "full gas, hands off, over waves of %.0f m every %.0f m" % wave)
 
 
 # Everything at once, for four seconds.
