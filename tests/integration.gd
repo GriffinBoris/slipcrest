@@ -234,7 +234,8 @@ func test_split():
 		m.parked = false
 		m.basis = Basis(Vector3.RIGHT, PI)
 		m.p.y += 1.7
-		m.v = Vector3(0., -7., 13.)
+		# Hard enough to end the ride in a cage too.
+		m.v = Vector3(0., -14., 13.)
 	for n in 140:
 		g.advance(DT, [[0., 0., 0., 0., 0., false], [0., 0., 0., 0., 0., false]])
 	expect(g.riders[0].disabled > 0. and g.falls[0] == null, "driver remains belted")

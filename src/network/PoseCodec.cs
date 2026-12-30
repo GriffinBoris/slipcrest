@@ -94,7 +94,7 @@ public partial class PoseCodec : RefCounted
     {
         var f = MemoryMarshal.Cast<byte, float>(data);
         WriteUInt32LittleEndian(data, schema);
-        int flags = (v.Grounded && v.Disabled <= 0 ? 1 : 0) | (v.Parked ? 2 : 0)
+        int flags = (v.Grounded ? 1 : 0) | (v.Parked ? 2 : 0)
             | (v.Digging ? 4 : 0) | (v.ClutchPressed ? 8 : 0);
         Put(f, 2, v.Position);
         f[5] = rotation.X;

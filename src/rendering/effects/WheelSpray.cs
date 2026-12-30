@@ -115,7 +115,7 @@ public partial class WheelSpray : MultiMeshInstance3D
         _previous = m.Position;
         if (dt <= 0) return;
         for (int i = 0; i < _hold.Length; i++) _hold[i] = Max(0, _hold[i] - dt);
-        if (fresh && m.Disabled > 0 && m.Scrub.LengthSquared() > 1)
+        if (fresh && m.Scraping && m.Scrub.LengthSquared() > 1)
             Scrape(1, m.BodyContact, m.Disabled > 3.8 - .095 ? m.CrashVelocity : m.Scrub, dt);
         _loam = SprayBuffer.Loam(m.Position);
         double intensity = Clamp(m.Velocity.Length() * .018 + m.Skid * .066 + .41 * m.Work, 0, 1);

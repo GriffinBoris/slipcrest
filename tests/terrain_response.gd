@@ -34,11 +34,12 @@ func _initialize():
 	m.basis = Basis(Vector3.FORWARD, 1.3)
 	m.flying = true
 	m.air = .6
-	for i in 100:
+	# The cage takes it: the machine drops back onto its wheels by itself.
+	for i in 240:
 		m.step(DT, .0, .0, .0, .0, .0, false)
-		if m.crash_count:
-			break
-	expect(m.crash_count == 1, "hard flank impact still tumbles")
+	expect(m.crash_count == 0, "a hard flank landing is no scripted crash")
+	expect(m.basis.y.y > .95 and m.v.length() < 1., "it settles on its wheels")
+	expect(m.wheels.all(func(w): return w.contact), "every wheel is back on the sand")
 	churn(s)
 	print("Terrain response: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

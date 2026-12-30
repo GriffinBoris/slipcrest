@@ -106,7 +106,8 @@ func rail_pass(s: Pad, gas: float, path: PackedVector3Array) -> float:
 		s.settle(DT)
 	expect(error < .00001 and m.rut_gauge > .01, "live depth follows the rear contact")
 	expect(path.size() > 70 and ordinary, "ordinary driving leaves a line")
-	for tick in 1200:
+	# The walls of a rut several laps deep keep crumbling for up to 11 seconds.
+	for tick in 1500:
 		if s.in_flight.is_empty() and s.pending_slopes == 0 and s.slides.is_empty():
 			break
 		s.settle(DT)

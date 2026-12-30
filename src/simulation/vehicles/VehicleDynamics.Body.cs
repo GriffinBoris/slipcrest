@@ -14,7 +14,7 @@ public partial class VehicleDynamics
         Vector3 moment, Vector3 force, double buried, bool grounded, double pivot, double front)
     {
         var acceleration = (basis.Transposed() * moment - local.Cross(inertia * local)) / inertia;
-        Spin = basis * (local + acceleration * (float)_dt).LimitLength(7);
+        Spin = basis * (local + acceleration * (float)_dt).LimitLength(12);
         Velocity = velocity + force * (float)(_dt / _mass);
         if (Spin.LengthSquared() > .000001)
             basis = (new Basis(Spin.Normalized(), (float)(Spin.Length() * _dt)) * basis).Orthonormalized();

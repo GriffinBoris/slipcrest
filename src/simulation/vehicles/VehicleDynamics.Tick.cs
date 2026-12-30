@@ -77,14 +77,16 @@ public partial class VehicleDynamics
         // A predicted tick runs again after each correction.
         if (!Predicting) Grime(dt);
         if (Wear) UpdateWear(dt);
-        if (Disabled > 0)
+        // Without a rider the machine obeys the same forces, with nobody on
+        // the controls and nobody to balance it.
+        bool thrown = Disabled > 0;
+        if (thrown)
         {
-            CaptureBody();
-            Orientation = Tumble(sand, dt, AirDrag, Caged);
-            Impact = Max(0, Impact - dt * 2.55);
-            Disabled -= dt;
-            if (Disabled <= 0) RecoverAt(sand, CrashYaw);
-            return;
+            gas = turn = pitch = roll = 0;
+            // The engine stalls and drags the wheels to a stop.
+            stop = .35;
+            slide = false;
+            ClutchPressed = true;
         }
 
         ShiftDelay = Max(0, ShiftDelay - dt);
@@ -93,7 +95,7 @@ public partial class VehicleDynamics
             if (gas + stop < .02 && Position.IsEqualApprox(Rest) && Orientation.Y.Y > .65 && Velocity.IsZeroApprox()) return;
             Parked = false;
         }
-        RideTime += dt;
+        if (!thrown) RideTime += dt;
         double speed = Velocity.Dot(Orientation.Z);
         Controls(sand, Pose, Velocity, Spin, dt, gas, stop, turn, pitch, roll, slide, Grounded, ClutchPressed, Manual,
             TowLoad, BogLevel, ThrottleRate, Mass, Tread);
@@ -104,8 +106,10 @@ public partial class VehicleDynamics
         Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length);
         StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
         Pivot = 0;
+        double blow = Ground(sand);
         // Water that carries the machine is ground to ride on, not a jump.
-        Grounded = Contacts > 0 || Buoyed > .2;
+        bool riding = Contacts > 0 || Buoyed > .2;
+        Grounded = riding || Scraping;
         if (Contacts == 0)
         {
             Surface = Vector3.Up;
@@ -117,14 +121,15 @@ public partial class VehicleDynamics
         Stunt = "";
         Touchdown = Max(0, Touchdown - dt);
         var local = Orientation.Transposed() * Spin;
-        if (Grounded)
+        if (thrown) Flying = false;
+        else if (riding)
         {
             if (Flying && Air > .32 && !Land()) return;
             Flying = false;
             Air = Peak = 0;
             Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged, ClutchPressed);
         }
-        else
+        else if (!Scraping)
         {
             Stoppie = SideLoad = 0;
             RearBalance = false;
@@ -134,17 +139,23 @@ public partial class VehicleDynamics
             Air += dt;
             Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z) - Com);
         }
-        Ground(sand);
-        AdvanceBody(sand, local);
+        Force += _push;
+        Moment += _twist;
+        AdvanceBody(sand, local, blow);
+        if (!thrown) return;
+        // Whoever sits in a cage waits until it has stopped rolling.
+        if (!Caged || Disabled > dt || Velocity.Length() < 2) Disabled -= dt;
+        if (Disabled <= 0) RecoverAt(sand, CrashYaw);
     }
 
-    // Compare the chassis with the local landing face. Yaw alone is safe.
+    // Compare the chassis with the local landing face. Yaw alone is safe. A
+    // cage takes whatever comes and lets the machine roll.
     private bool Land()
     {
         var up = Surface.Normalized();
         double tilt = Orientation.Y.Dot(up);
         bool nose = !_quad && Fronts == Contacts && Orientation.Z.Dot(up) < -.62;
-        if ((LandingSpeed > 5 && tilt < .56) || (nose && LandingSpeed > 8.5))
+        if (!Caged && ((LandingSpeed > 5 && tilt < .56) || (nose && LandingSpeed > 8.5)))
         {
             Crash(Velocity, Spin);
             return false;
@@ -161,7 +172,11 @@ public partial class VehicleDynamics
         return true;
     }
 
-    private void AdvanceBody(SandSimulation sand, Vector3 local)
+    // No belts save a machine from a harder blow than this on cage or wheels,
+    // about a fall of seven metres.
+    private const double Violent = 12;
+
+    private void AdvanceBody(SandSimulation sand, Vector3 local, double blow)
     {
         // Keep the pre-impact momentum for ejection.
         var incoming = Velocity;
@@ -171,12 +186,19 @@ public partial class VehicleDynamics
         BogLevel = Clamp(BogLevel + _dt * (Excavation * .069 - escape), 0, 1);
         Bogged = BogLevel > (Bogged ? .53 : .90);
         Position += Velocity * (float)_dt;
+        if (Disabled > 0) return;
         Total += _dt * Velocity.Length();
         MaxSpeed = Max(MaxSpeed, Velocity.Length() * 3.6);
         double ground = sand.Height(Position.X, Position.Z);
         double clearance = Position.Y - ground;
         bool tipped = SideLoad > .24 && Orientation.Y.Dot(Surface.Normalized()) < .44;
-        if (clearance < 1.1 && (Orientation.Y.Y < .12 || tipped)) Crash(incoming, rotation);
+        bool over = clearance < 1.1 && (Orientation.Y.Y < .12 || tipped);
+        if (blow > Violent || (over && !Caged)) Crash(incoming, rotation);
+        // A cage rolls on until it lies still, on its side or on its roof.
+        bool still = Caged && Orientation.Y.Dot(sand.Support(Position.X, Position.Z)) < .5
+            && Velocity.Length() < .6 && Spin.Length() < .5;
+        _stranded = still ? _stranded + _dt : 0;
+        if (_stranded > .8) Strand(incoming, rotation);
         if (Stunt.Length > 0 && !Supported(sand, Pose, Stunt == "Wheelie")) Stunt = "";
     }
 }

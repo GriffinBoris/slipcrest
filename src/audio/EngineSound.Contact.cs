@@ -103,7 +103,8 @@ public partial class EngineSound
         Loop(_kind is Machine.MX or Machine.TWIN ? Clip.Chain : Clip.Belt, Bus.Body, .076 * roll, .57 + fast);
         bool crash = m.disabled > 0;
         _landing -= dt;
-        if (crash && !_crash)
+        // A machine that ends up on its roof goes quiet without another blow.
+        if (crash && !_crash && m.impact > .5)
         {
             Hit(surface is Clip.Rock or Clip.Gravel ? Clip.Rock_Hit : Clip.Sand_Hit, .86);
             Hit(_kind is Machine.MX or Machine.TWIN or Machine.UTILITY ? Clip.Fall : Clip.Metal_Hit, .54);

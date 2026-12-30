@@ -29,6 +29,7 @@ SUITES = {
         "handling": "Handling",
         "slides": "Slides",
         "suspension": "Suspension",
+        "rolling": "Rolling",
         "mud": "Mud",
         "water": "Water",
         "grime": "Grime",

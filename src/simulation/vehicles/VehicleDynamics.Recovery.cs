@@ -16,6 +16,8 @@ public partial class VehicleDynamics
     public Vector3 CrashSpin { get; set; }
     public double CrashYaw { get; set; }
     public double Disabled { get; set; }
+    // How long a caged machine has lain still the wrong way up.
+    private double _stranded;
 
     private void UpdateWear(double dt)
     {
@@ -84,7 +86,7 @@ public partial class VehicleDynamics
         Velocity = Spin = Scrub = CrashVelocity = CrashSpin = default;
         Grounded = Parked = true;
         Rest = BodyContact = Position;
-        Breakout = RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = 0;
+        Breakout = RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = _stranded = 0;
         Steer = BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
         ClutchHeld = false;
         Omega = Idle;
@@ -120,14 +122,21 @@ public partial class VehicleDynamics
     public void Crash(Vector3 incoming, Vector3 rotation)
     {
         if (Predicting || Disabled > 0) return;
+        if (Wear) Damage = Min(1, Damage + .24);
+        Impact = 1;
+        Strand(incoming, rotation);
+    }
+
+    // Nothing the driver does moves the machine any more, so offer a reset.
+    private void Strand(Vector3 incoming, Vector3 rotation)
+    {
+        if (Predicting || Disabled > 0) return;
         ++CrashCount;
         CrashVelocity = incoming;
         CrashSpin = rotation;
-        if (Wear) Damage = Min(1, Damage + .24);
         bool backwards = new Vector2(incoming.X, incoming.Z).Length() > 3 && incoming.Dot(Orientation.Z) < 0;
         CrashYaw = backwards ? Atan2(incoming.X, incoming.Z) : Atan2(Orientation.Z.X, Orientation.Z.Z);
         Disabled = 3.8;
-        Impact = 1;
         ReleaseControls();
     }
 
