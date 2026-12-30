@@ -1,33 +1,41 @@
-// Metres, radians, seconds. Match Surf.Elevation. The waves shoal on
-// the surveyed shelf. Actual crests, foam and tire immersion use this
-// same level while small cut channels change the instantaneous depth.
+// The sea along Kestrel Coast. Matches Surf, so crests, foam and tires share one
+// level, while small cut channels change the instantaneous depth.
+#include "res://shaders/swell.gdshaderinc"
 uniform sampler2D reef_map : repeat_disable, filter_linear;
-vec2 reef_exposure(vec2 p){
-	if(p.y<=-3072. || p.y>=-2306.)return vec2(95.,1.);
-	float x=mod(p.x*.5+4092.,8184.);
-	float strip=floor(x/2046.);
-	vec2 uv=vec2(x-2046.*strip+1.5,(p.y+3072.)*.5+384.*strip+.5)/vec2(2048.,1536.);
+
+// Metres to the nearest rock, and the share of the swell that gets past it.
+vec2 reef_exposure(vec2 p) {
+	if (p.y<=-3072. || p.y>=-2306.) return vec2(95.,1.);
+	float x = mod(p.x*.5+4092.,8184.);
+	float strip = floor(x/2046.);
+	vec2 uv = vec2(x-2046.*strip+1.5,(p.y+3072.)*.5+384.*strip+.5)/vec2(2048.,1536.);
 	return textureLod(reef_map,uv,0.).rg*vec2(95.,1.);
 }
 
-vec3 wave_at(vec2 p, float bed, float inland, float seconds, vec2 exposure){
-	float t=mod(seconds,720.)*(TAU/720.);
-	float energy=exposure.y*(1.-smoothstep(5.,64.,inland));
-	float lee=.009*sin(.61*p.x+1.18*p.y-328.*t)+.005*sin(-1.2*p.x+2.3*p.y-446.*t);
-	if(energy<=0.)return vec3(lee,0.,0.);
-	float bend=max(0.,inland+92.);
-	float y=p.y+2580.+.00251*bend*bend;
-	vec4 phases=vec4(-.034,.090,-.248,.387)*p.x+vec4(.127,.233,.388,.904)*y
-	    -vec4(130.,181.,244.,356.)*t+vec4(0.,2.1,1.7,.4);
-	vec4 wave=sin(phases);
-	float level=dot(wave,vec4(.51,.275,.14,.066))+.165*(wave.x*wave.x-.5);
-	level+=.167*(1.-smoothstep(.2,16.,exposure.x))*sin(phases.x+.39*exposure.x);
-	float cap=min(1.,.154+.408*max(0.,-bed));
-	float runup=(.029+.056*wave.y+.048*wave.x)*(1.-smoothstep(0.,.54,abs(bed)));
-	float breaker=energy*smoothstep(.045,.49,-bed)*(1.-smoothstep(1.4,3.5,-bed));
-	return vec3(mix(lee,level*cap+runup,energy),level,breaker);
+float lee_at(vec2 p, float seconds) {
+	float t = mod(seconds,720.)*(TAU/720.);
+	return .009*sin(.61*p.x+1.18*p.y-328.*t)+.005*sin(-1.2*p.x+2.3*p.y-446.*t);
 }
 
-vec3 surf_at(vec2 p, float bed, float inland, float seconds){
-	return wave_at(p,bed,inland,seconds,reef_exposure(p));
+// Height of the sets, past the reefs and into the inlets.
+float sets_at(vec2 p, float inland, float shelter) {
+	vec2 u = (vec2(p.x)-vec2(60.,-1180.))/vec2(420.,480.);
+	return (.8+dot(vec2(.8,1.4),exp(-u*u)))*shelter*(1.-smoothstep(5.,64.,inland));
+}
+
+// Metres to the shore along the path of the waves, and how it grows with x and z.
+vec3 run_at(vec2 p) {
+	vec4 n = vec4(5.,12.,24.,53.), a = n*(p.x*(TAU/16368.)), high = vec4(121.,-45.,18.,7.);
+	float far = -2580.-p.y, u = max(0.,far)/600., bend = 1./(1.+u*u), bow = dot(high,sin(a));
+	return vec3(far+bow*bend,dot(high*n,cos(a))*(TAU/16368.)*bend,-1.+bow*bend*bend*2.*u/600.);
+}
+
+// Slope comes back per metre of x and z.
+Swell surf_at(vec2 p, float bed, float height, float seconds, float soft) {
+	if (height<=.01) return Swell(lee_at(p,seconds),vec2(0.),0.,0.,0.);
+	vec3 run = run_at(p);
+	Swell s = swell_at(run.x,p.x,-bed,height,seconds,soft);
+	s.level += lee_at(p,seconds);
+	s.slope = s.slope.x*run.yz+vec2(s.slope.y,0.);
+	return s;
 }

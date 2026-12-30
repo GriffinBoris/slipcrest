@@ -181,7 +181,8 @@ func shore(stress:bool):
 		var peak := 0.
 		var speed := 0.
 		for tick in 1560:
-			g.advance(DT,[GAS,PARK])
+			# On the gas a light machine skims on and on. Shut it well out to sink.
+			g.advance(DT,[GAS if far>-2640. else PARK,PARK])
 			if m.p.z<far:
 				far = m.p.z
 				speed = m.v.length()

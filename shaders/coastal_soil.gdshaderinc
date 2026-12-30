@@ -65,7 +65,7 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 	float tide=(1.-smoothstep(25.,135.,zone.y))*damp*(1.-rock)*(1.-grove);
 	float glaze=0.;
 	if(h<.59 && zone.y<64.){
-		float stage=surf_at(p,h-cut,zone.y,surf_seconds).x;
+		float stage=surf_at(p,h-cut,sets_at(p,zone.y,reef_exposure(p).y),surf_seconds,0.).level;
 		// The previous high run leaves a sheen above the receding swash.
 		float margin=h-max(.046,.83*stage)-.085*variegation;
 		glaze=(1.-smoothstep(.003,.329,margin))*(1.-smoothstep(16.,68.,zone.y));

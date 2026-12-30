@@ -35,14 +35,14 @@ void vertex(){
 		// flight divides the wave period exactly, including replay seeks.
 		float age=mod(seconds-1.5*rand.x-.13*fine,1.5);
 		float launch=seconds-age;
-		vec3 wave=wave_at(p,bed.y,inland,launch,vec2(1.,transmission));
-		float lift=strength*smoothstep(.029,.91,wave.x);
+		float level=surf_at(p,bed.y,sets_at(p,inland,transmission),launch,0.).level;
+		float lift=strength*smoothstep(.029,.91,level);
 		float speed=(1.8+5.5*sqrt(lift))*(.89+.19*rand.y);
 		vec2 tangent=vec2(-side.y,side.x);
 		float time=age*(1.-.34*fine);
 		vec2 spread=side*(.43+.28*rand.z)+tangent*(rand.y-.5);
 		vec2 center=p+.58*side+1.55*spread*time;
-		float y=.31*wave.x+speed*time-4.905*time*time;
+		float y=.31*level+speed*time-4.905*time*time;
 		float fade=smoothstep(.0,.132,age)*(1.-smoothstep(1.03,1.5,age));
 		fade*=smoothstep(.02,.24,lift)*range_fade*smoothstep(-.11,.48,y);
 		float width=(1.34+1.92*lift+2.83*age)*(.8+.44*rand.z);
