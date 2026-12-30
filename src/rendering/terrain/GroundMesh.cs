@@ -152,6 +152,7 @@ public partial class GroundMesh : MeshInstance3D
         GroundMaterial.bind(material);
         material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
         material.SetShaderParameter("reef_map", model.reef_texture());
+        material.SetShaderParameter("bed_grade", model.grade_texture());
         if (sand_table == null)
         {
             sand_table = SandDetail.CreateTable();

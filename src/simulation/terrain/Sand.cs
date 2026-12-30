@@ -104,6 +104,7 @@ public partial class Sand : RefCounted
     private static ImageTexture surface;
     private static ImageTexture park_surface;
     private static ImageTexture park_light;
+    private static ImageTexture grade;
     private static ImageTexture surf_exposure;
     private static ImageTexture twilight;
     public bool storm = false;
@@ -265,6 +266,16 @@ public partial class Sand : RefCounted
             park_surface = ImageTexture.CreateFromImage(image);
         }
         return park_surface;
+    }
+
+    public ImageTexture grade_texture()
+    {
+        if (grade == null)
+        {
+            using var image = field.GradeImage();
+            grade = ImageTexture.CreateFromImage(image);
+        }
+        return grade;
     }
 
     public ImageTexture reef_texture()

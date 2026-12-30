@@ -11,6 +11,8 @@ uniform sampler2D silt_h : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_albedo : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_n : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
+// The grade of the finished bed as the ground part of its normal.
+uniform sampler2D bed_grade : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform float ring_scale=1.;
 uniform bool flooded=true;
 uniform bool economy=false;
@@ -325,6 +327,18 @@ void fragment(){
 	// Keep one-pixel flecks out of the spatial upscaler, particularly
 	// at grazing angles where the two derivatives differ the most.
 	float fine=1.-smoothstep(.0017,.007,mix(texel,footprint,.68));
+	// The mesh only holds the grade between its own vertices. Past the reach of
+	// tracks and banks, light the surveyed bed at the pixel instead.
+	float survey=smoothstep(34.,96.,dist);
+	if(survey>0.){
+		vec2 inner=vec2(2044.,2812.)-abs(p-vec2(0.,-256.));
+		survey*=clamp(min(inner.x,inner.y)*.02,0.,1.);
+	}
+	if(survey>0.){
+		vec2 lie=texture(bed_grade,(p+vec2(2049.,3073.))/vec2(4096.,5632.)).rg*2.-1.;
+		vec3 grade=mat3(VIEW_MATRIX)*vec3(lie.x,sqrt(max(.01,1.-dot(lie,lie))),lie.y);
+		NORMAL=normalize(mix(NORMAL,grade,survey));
+	}
 	vec2 slope=vec2(0.);
 	float cut=groove;
 	float compact=0.;
@@ -441,7 +455,7 @@ void fragment(){
 	float variation=((mantle-.5)*.223+(mineral-.5)*.134)*(1.-smoothstep(2.,12.,footprint));
 	float lightness=clamp(.394+variation+(wash-.5)*.304+(iron-.5)*.183+patch*.076+wp.y*.00129,0.,1.);
 	// Warm iron-rich sand sits low, pale quartz is sorted onto the brinks.
-	lightness=clamp(lightness+.218*bend_light,0.,1.);
+	lightness=clamp(lightness+.218*bend_light*(1.-.6*survey),0.,1.);
 	vec3 sand=mix(vec3(.316,.146,.056),vec3(.798,.551,.303),lightness);
 	sand*=shore_sand(p.y);
 	// Long cross-beds of coarse iron-rich material in sheltered hollows,
@@ -727,33 +741,14 @@ void fragment(){
 #ifdef WOODLAND
 	grain_normal=normalize(mix(grain_normal,bed_normal,puddle));
 #endif
-	// Restore the lee and stoss grades where a clipmap triangle spans
-	// both sides of a coastal ridge. The visible crest and its cast shadow
-	// still use the displaced geometry. Fade at the inland survey boundary.
-	if(p.y< -1740. && p.y> -2730. && abs(coast.x)<.68 && coast.y>162.){
-		float crest=smoothstep(162.,350.,coast.y)*(1.-smoothstep(-1960.,-1740.,p.y))
-			*(1.-smoothstep(.14,.68,abs(coast.x)))*(1.-cap);
-		float signal=smoothstep(12.,49.,dist)*(1.-smoothstep(1.71,6.2,texel))*crest;
-		vec3 grade=NORMAL;
-		if(signal>.001){
-			vec2 uv=coast_uv(p);
-			vec2 off=vec2(.72)/vec2(2048.,5120.);
-			vec2 derived=vec2(textureLod(park_height,uv-vec2(off.x,0.),0.).r-
-				textureLod(park_height,uv+vec2(off.x,0.),0.).r,
-				textureLod(park_height,uv-vec2(0.,off.y),0.).r-
-				textureLod(park_height,uv+vec2(0.,off.y),0.).r)*(255.99609375/2.88);
-			vec3 corrected=mat3(VIEW_MATRIX)*normalize(vec3(derived.x,1.,derived.y));
-			grade=normalize(mix(NORMAL,corrected,signal));
-			grain_normal=normalize(grain_normal+grade-NORMAL);
-		}
-		vec3 world_grade=mat3(INV_VIEW_MATRIX)*grade;
-		// Angled winds sweep a pale strip up to the break. The freshly
-		// disturbed avalanching face still holds a little moisture.
-		float slide=smoothstep(.294,.494,length(world_grade.xz));
-		float scar=crest*slide*(1.-smoothstep(.61,2.74,texel));
-		float pale=clamp(.86*bend_light,0.,1.)*crest*(1.-slide);
-		sand*=vec3(1.)+pale*vec3(.032,.068,.086)
-			-scar*vec3(.132,.224,.269)*(.36+.8*mantle+.46*streak);
+	// Wind sweeps a pale strip up to the brink. Sand that slid down the lee
+	// was buried until a moment ago and still holds a little moisture.
+	float drifted=(1.-cap)*(1.-face)*(1.-salt)*(1.-smoothstep(.14,.68,abs(coast.x)));
+	if(drifted>0.){
+		vec3 lie=mat3(INV_VIEW_MATRIX)*NORMAL;
+		float lee=smoothstep(.33,.52,length(lie.xz));
+		sand*=1.+drifted*(max(0.,bend_light)*(1.-lee)*vec3(.028,.058,.074)
+			-lee*vec3(.112,.186,.221)*(.36+.8*mantle+.46*streak));
 	}
 	NORMAL=bed_normal;
 	// Finer loose deposits catch more light. Tire-compacted floors stay

@@ -9,11 +9,12 @@ public partial class Sand
     // Publish the finished images separately on the main thread.
     internal void Prepare(LoadingSteps steps)
     {
-        Task<Image>? bed = null, light = null, detail = null;
+        Task<Image>? bed = null, light = null, slopes = null, detail = null;
         steps.Add("Surveying the coast", 2, () =>
         {
             if (park_surface == null) bed = Task.Run(field.ParkImage);
             if (park_light == null) light = Task.Run(field.LightImage);
+            if (grade == null) slopes = Task.Run(field.GradeImage);
             if (GroundMesh.sand_table == null) detail = Task.Run(SandDetail.TableImage);
         });
         steps.Add("Raising the dunes", 4, () => texture());
@@ -32,6 +33,14 @@ public partial class Sand
             using var image = light.GetAwaiter().GetResult();
             park_light = ImageTexture.CreateFromImage(image);
             RenderingServer.GlobalShaderParameterSet("ridge_atlas", park_light);
+            return true;
+        });
+        steps.Add("Sharpening the crests", 2, () =>
+        {
+            if (slopes == null) return true;
+            if (!slopes.IsCompleted) return false;
+            using var image = slopes.GetAwaiter().GetResult();
+            grade = ImageTexture.CreateFromImage(image);
             return true;
         });
         steps.Add("Tracing the horizon", 2, () => shadow_texture());

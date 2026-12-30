@@ -22,6 +22,59 @@ public partial class TerrainField
     public Image ParkImage() => Atlas(Image.Format.R16, Canyon.Value, Coast.Bed);
     public Image LightImage() => Atlas(Image.Format.Rgba8, CanyonLayers.Value, Coast.Layers);
 
+    // The grade of the finished bed every two metres, from the open sea to the
+    // southern rim. Distant ground is lit from its mips, so a crest stays sharp
+    // long after the mesh has grown too coarse to hold it.
+    private const int GradeRows = 2816;
+
+    public Image GradeImage()
+    {
+        const int reach = 3, margin = reach + 1, width = Side + 2 * margin, rows = GradeRows + 2 * margin;
+        var height = new float[rows * width];
+        Parallel.For(0, rows, row =>
+        {
+            for (int i = 0, at = row * width; i < width; i++)
+                height[at + i] = (float)Base(2 * (i - margin) - 2048, 2 * (row - margin) - 3072);
+        });
+
+        // The survey rounds a brink over two of its cells. Push each grade away
+        // from its surroundings, but never past the steepest or the flattest of
+        // them, so the break returns and level sand stays level.
+        float Brink(int at, int step)
+        {
+            float Grade(int n) => height[n - step] - height[n + step];
+            float here = Grade(at), low = here, high = here, sum = 0;
+            foreach (int next in stackalloc[] { -reach, reach, -reach * width, reach * width })
+            {
+                float side = Grade(at + next);
+                low = MathF.Min(low, side);
+                high = MathF.Max(high, side);
+                sum += side;
+            }
+            return Math.Clamp(here + 3 * (here - .25f * sum), low, high) / 4;
+        }
+        var grade = new byte[GradeRows * Side * 2];
+        Parallel.For(0, GradeRows, row =>
+        {
+            // Noise hides the steps of eight bits on long, low slopes.
+            uint noise = (uint)row * 2654435769u | 1;
+            for (int i = 0, at = row * Side * 2; i < Side; i++, at += 2)
+            {
+                int here = (row + margin) * width + i + margin;
+                float x = Brink(here, 1), z = Brink(here, width);
+                float scale = 127.5f / MathF.Sqrt(1 + x * x + z * z);
+                noise ^= noise << 13;
+                noise ^= noise >> 17;
+                noise ^= noise << 5;
+                grade[at] = (byte)(127.5f + x * scale + (noise & 0xffff) / 65536f);
+                grade[at + 1] = (byte)(127.5f + z * scale + (noise >> 16) / 65536f);
+            }
+        });
+        var image = Image.CreateFromData(Side, GradeRows, false, Image.Format.Rg8, grade);
+        image.GenerateMipmaps();
+        return image;
+    }
+
     private static bool InCanyon(double x, double z) => Abs(x) < 2044 && Abs(z - 512) < 2044;
 
     private static double ReliefChange(double x, double z)
