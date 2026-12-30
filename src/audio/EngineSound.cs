@@ -15,7 +15,7 @@ public partial class EngineSound : Node
     private RideGame? _game;
     private Vector3 _right;
     private int _kind, _side, _gear;
-    private double _gas, _charge, _boost, _effort, _cut, _scatter, _impact, _bump, _landing;
+    private double _gas, _charge, _boost, _effort, _revs, _scatter, _impact, _bump, _landing;
     private bool _started, _clutch, _crash, _loaded, _frozen, _wet, _grounded;
     private bool _running;
     public GArray players = new();
@@ -131,18 +131,15 @@ public partial class EngineSound : Node
     private void MotorSound(Machine m, double dt, bool helmet, bool remote)
     {
         double rpm = m.disabled > 0 ? 1400 : Clamp(m.rpm, 900, 11000);
+        // The ear follows the crank, not every slip of the clutch.
+        _revs = _started ? _revs + (rpm - _revs) * (1 - Exp(-dt * 20)) : rpm;
+        rpm = _revs;
         double throttle = Abs(m.throttle);
         double torque = Abs(m.shaft_torque) / Max(1, m.mass * m.pull * m.physics.Wheels[^1].radius);
         _effort += ((m.grounded ? Min(1, torque) : 0) - _effort) * (1 - Exp(-12 * dt));
         _gas += (throttle - _gas) * (1 - Exp(-dt * (throttle > _gas ? 15 : 8)));
         double power = (.38 + .49 * _gas + .22 * _effort + .17 * m.boost) * (m.clutch_pressed ? .74 : 1);
         if (m.gear_wait > .09) power *= .52;
-        _cut -= dt;
-        if (rpm > 9330 && _gas > .75)
-        {
-            if (_cut <= 0) _cut = _mix.Between(.087, .155);
-            if (_cut > .075) power *= .57;
-        }
         _hold -= dt;
         if (_hold <= 0)
         {
@@ -158,7 +155,7 @@ public partial class EngineSound : Node
         double along = _right.Dot(m.basis.Z);
         double rear = (helmet ? -.06 : -.15) - .32 * along;
         double front = .18 + .29 * along;
-        double pull = Mathf.SmoothStep(1900, 3400, rpm);
+        double pull = Mathf.SmoothStep(1650, 2750, rpm);
         Loop(Idling, Bus.Engine, .85 * pipe * Sqrt(1 - pull), beat / note.Idle, rear);
         _mix.Drive(_kind, beat * doppler, _gas * (2 - _gas), pipe * Sqrt(pull) * (.74 + .3 * Min(1, rpm / 8000)) * _volume, rear, note.Chest);
         if (remote) return;
