@@ -17,7 +17,7 @@ public partial class CopperGame
     {
         "Resume", "Map", "Teleport to rider", "Challenge", "Swap vehicle", "Leave ride"
     };
-    private static readonly GArray Places = new GArray { "Current position" } + CopperRun.LABEL + new GArray { "Red Basin MX" };
+    private static readonly GArray ChartRows = ["Current position", .. CopperRun.LABEL, "Red Basin MX"];
     public int waypoint { get; private set; }
     public bool zoomed { get; private set; }
 
@@ -27,7 +27,7 @@ public partial class CopperGame
         Games => FieldGames.MENU,
         Workshop => FieldGames.TRIM,
         Online => online.labels(),
-        Chart => Places,
+        Chart => ChartRows,
         _ => []
     };
 
@@ -35,7 +35,7 @@ public partial class CopperGame
     {
         0 => RideAtlas.flat(g.riders[0].As<Machine>()),
         5 => BasinMx.START,
-        _ => CopperRun.STOPS[index - 1].AsVector2()
+        _ => CopperRun.STOPS[index - 1]
     };
 
     private void CheckWaypoint()

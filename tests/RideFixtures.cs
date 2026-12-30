@@ -18,8 +18,8 @@ public partial class RideFixtures : RefCounted
     public int BasinMxTotal => BasinMx.TOTAL;
     public double BasinMxWidth => BasinMx.WIDTH;
     public byte[] ContactBedData => ContactBed.data;
-    public GArray CopperRunPlan => CopperRun.PLAN;
-    public GArray CopperRunStops => CopperRun.STOPS;
+    public int[] CopperRunPlan => CopperRun.PLAN;
+    public Vector2[] CopperRunStops => CopperRun.STOPS;
     public double DesertMapRange => DesertMap.RANGE;
     public int DesertSkyCycle => DesertSky.CYCLE;
     public double DesertSkyCycleLength => DesertSky.CYCLE_LENGTH;

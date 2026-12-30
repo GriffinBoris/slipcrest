@@ -8,10 +8,10 @@ public partial class HudLabels : RefCounted
 {
     public int BasinMxTotal => BasinMx.TOTAL;
     public GArray CopperRoomGroups => CopperRoom.GROUPS;
-    public double CopperRunHold => CopperRun.HOLD;
-    public GArray CopperRunLabel => CopperRun.LABEL;
-    public GArray CopperRunStops => CopperRun.STOPS;
-    public GArray CopperRunWork => CopperRun.WORK;
+    public double CopperRunHold => Delivery.DeliveryRoute.Hold;
+    public string CopperRunLabel(int stop) => CopperRun.LABEL[stop];
+    public Vector2 CopperRunStop(int stop) => CopperRun.STOPS[stop];
+    public string CopperRunWork(int stage) => CopperRun.WORK[stage];
     public int DispatchTourLength => DispatchTour.LENGTH;
     public GArray DispatchTourLocations => DispatchTour.LOCATIONS;
     public GArray FieldGamesFleet => FieldGames.FLEET;

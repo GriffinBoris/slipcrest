@@ -163,7 +163,7 @@ public partial class CopperRoom : RefCounted
             {
                 works.sand = game.sand;
             }
-            game.riders[0].As<Machine>().spawn(CopperRun.STARTS[0].AsVector2());
+            game.riders[0].As<Machine>().spawn(CopperRun.STARTS[0]);
             game.controls.slots[0] = game.menu_pad;
             play.activity = -1;
             play.install();
@@ -222,7 +222,7 @@ public partial class CopperRoom : RefCounted
                 works.ring.Visible = false;
             }
             play.activity = -1;
-            game.riders[0].As<Machine>().spawn(CopperRun.STARTS[0].AsVector2() + new Vector2((float)(((RoomRide)s).launch_offset.X * .71), (float)(((RoomRide)s).launch_offset.Y + 3.0)));
+            game.riders[0].As<Machine>().spawn(CopperRun.STARTS[0] + new Vector2((float)(((RoomRide)s).launch_offset.X * .71), (float)(((RoomRide)s).launch_offset.Y + 3.0)));
             play.install();
             game.controls.slots[0] = game.menu_pad;
         }

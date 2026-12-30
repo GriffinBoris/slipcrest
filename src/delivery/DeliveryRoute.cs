@@ -15,7 +15,7 @@ public partial class DeliveryRoute : RefCounted
     private string[] _messages = [];
     private bool _inAir;
     private double _lastZ;
-    private const double Hold = 1.18;
+    internal const double Hold = 1.18;
 
     public int stage { get; set; }
     public double progress { get; set; }

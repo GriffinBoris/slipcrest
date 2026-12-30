@@ -193,9 +193,9 @@ func instruments(d,s:Vector2):
 	elif r.sprint:
 		sub="FREESTYLE    /    SIX PACK"
 	elif r.stage<3:
-		var dist:float=here.distance_to(hud_labels.CopperRunStops[r.target()])
+		var dist:float=here.distance_to(hud_labels.CopperRunStop(r.target()))
 		if dist<8.:
-			title="Stop to unload" if m.speed()>7.99 else hud_labels.CopperRunWork[r.stage]+"…"
+			title="Stop to unload" if m.speed()>7.99 else hud_labels.CopperRunWork(r.stage)+"…"
 		else:
 			title+="    %d ft"%roundi(dist*3.28084)
 			arrow=true
@@ -253,7 +253,7 @@ func instruments(d,s:Vector2):
 	if d.waypoint and not d.online.locked():
 		pin = d.map_place(d.waypoint)
 		sub = "WAYPOINT    /    %d FT" % roundi(here.distance_to(pin) * FEET)
-		title = "Red Basin MX" if d.waypoint == 5 else hud_labels.CopperRunLabel[d.waypoint - 1]
+		title = "Red Basin MX" if d.waypoint == 5 else hud_labels.CopperRunLabel(d.waypoint - 1)
 		arrow = true
 	var w:=maxf(367.,body.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+48.)
 	w=maxf(w,body.get_string_size(sub,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+48.)

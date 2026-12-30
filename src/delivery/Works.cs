@@ -380,7 +380,7 @@ public partial class Works : Outposts
                 }
                 _pole(new Vector3((float)x, 0.0f, (float)z), new Vector3((float)x, 4.0f, (float)z), .046, DesertCamp.IRON);
             }
-            finish(at(CopperRun.STOPS[0].AsVector2()), enamel, 178.0);
+            finish(at(District.GARAGE), enamel, 178.0);
         }
         begin();
         foreach (double x in new double[] { -3.3, 3.3 })
@@ -404,11 +404,11 @@ public partial class Works : Outposts
         block(new Vector3(0, 6.46f, -5.7f), new Vector3(11.91f, 1.275f, .18f), new Color("213e41"));
         block(new Vector3(0, 7.11f, -5.7f), new Vector3(12.21f, .087f, .34f), Brass);
         block(new Vector3(0, 4.5f, -6.03f), new Vector3(5.15f, .7f, .14f), PAINT);
-        MeshInstance3D bay = finish(at(CopperRun.STOPS[0].AsVector2()));
+        MeshInstance3D bay = finish(at(District.GARAGE));
         type_on(bay, "DISPATCH    /    01", new Vector3(0, 4.51f, -6.124f), .393);
         foreach (int i in new int[] { -1, 1 })
         {
-            sock(CopperRun.STOPS[0].AsVector2() + new Vector2((float)(6.0 * i), -27.0f));
+            sock(District.GARAGE + new Vector2((float)(6.0 * i), -27.0f));
         }
         sock(new Vector2(10.0f, 48.0f));
         sock(new Vector2(331.0f, 342.0f));
@@ -444,7 +444,7 @@ public partial class Works : Outposts
 
     public void works()
     {
-        Vector3 c = at(CopperRun.STOPS[2].AsVector2());
+        Vector3 c = at(District.MINE);
         begin();
         // The discharge conveyor physically ends over the loading platform.
         for (int i = 0; i < 3; i++)
@@ -774,7 +774,7 @@ public partial class Works : Outposts
         water_lamp.Emission = started ? new Color("89ffb2") : new Color("ff6419");
         water_lamp.EmissionEnergyMultiplier = (float)(started ? 2.01 : .88 + .61 * Math.Sin(4.0 * t));
         mine_parts.Visible = route.stage < 2;
-        Vector3 c = at(CopperRun.STOPS[2].AsVector2());
+        Vector3 c = at(District.MINE);
         Vector3 a = c + new Vector3(-17.0f, 3.84f, -11.0f);
         Vector3 b = c + new Vector3(-6.5f, 6.34f, 0.0f);
         for (int i = 0; i < buckets.Count; i++)
