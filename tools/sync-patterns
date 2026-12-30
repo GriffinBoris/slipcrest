@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Exercise each vehicle and link independently, with short headless processes."""
+from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
+from itertools import product
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parent.parent
+SHARD = 12
+
+
+def run(job):
+    ms, loss, model, start, end = job
+    cmd = ["tools/godot", "--headless", "--audio-driver", "Dummy", "--script",
+           "tests/sync_patterns.gd", "--", *map(str, job)]
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=120)
+    trials = [line.split()[1:] for line in result.stdout.splitlines() if line.startswith("TRIAL ")]
+    valid = (result.returncode == 0 and "ERROR" not in result.stderr and
+             "checks, 0 failures" in result.stdout and
+             [int(row[0]) for row in trials] == list(range(start, end)))
+    if not valid:
+        print(job, result.stdout, result.stderr, flush=True)
+    return (ms, loss, model), trials, valid
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--patterns", type=int, default=20, help="per vehicle, latency and loss rate")
+    parser.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    if args.patterns < 1:
+        parser.error("need at least one pattern")
+    rows = {key: [] for key in product((40, 120, 250), (2, 5), range(6))}
+    jobs = [(*key, start, min(args.patterns, start + SHARD))
+            for key in rows for start in range(0, args.patterns, SHARD)]
+    failed = False
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for key, trials, valid in pool.map(run, jobs):
+            failed |= not valid
+            row = rows[key]
+            row.extend(trials)
+            if len(row) != args.patterns:
+                continue
+            misses = [int(trial[0]) for trial in row if trial[1] != "1"]
+            failed |= len(misses) * 100 > len(row) or any(trial[2] != "1" for trial in row)
+            maxima = [max(float(trial[i]) for trial in row) for i in range(3, 7)]
+            print("%3d ms %d%% model %d   %d/%d on time   worst %.3f mm %.4f   twice %.3f mm %.4f" %
+                  (*key, len(row)-len(misses), len(row), maxima[0]*1000, maxima[1], maxima[2]*1000,
+                   maxima[3]), "late seeds", misses, flush=True)
+    print(f"{len(rows)*args.patterns} room trials")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

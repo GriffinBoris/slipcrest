@@ -285,7 +285,12 @@ public partial class PatchRepair : RefCounted
         }
         // One request says nothing about the other observers. Repeat recent
         // squares ahead of old tracks, but never displace an initial offer.
-        if (b.Offers == 3) return _now - b.Captured < 240 ? 8 : 9;
+        if (b.Offers == 3)
+        {
+            int age = _now - b.Captured;
+            if (b.Replied == 0 && b.Send == 0 && age < 600) return b.Tread ? 3 : 7;
+            return age < 240 ? 8 : 9;
+        }
         return b.Tread ? b.Offers : 3 + 2 * b.Offers + (b.Direct ? 0 : 1);
     }
 

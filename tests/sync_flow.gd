@@ -49,7 +49,7 @@ func measure(s, center: Vector2i) -> Vector3:
 	return Vector3(low,high,slope)
 
 
-func compare(kind: String, at: Vector2, ms: int, loss: int):
+func compare(kind: String, at: Vector2, ms: int, loss: int, revisit := false):
 	var solo = make_player(5)
 	var one = rider(1,1,at)
 	var games := [rider(1,2,at),rider(2,2,at)]
@@ -74,7 +74,14 @@ func compare(kind: String, at: Vector2, ms: int, loss: int):
 		if kind=="swash":
 			if t==1999: break
 		elif kind=="wind":
+			if revisit and t==900:
+				games[1].riders[0].spawn(at+Vector2(450.,0.))
 			if t==3599:
+				if revisit:
+					var drift:Vector2=spec.SurfaceError(games[0].sand,games[1].sand,center,100)
+					print("  returning after storm ",ms," ms, before recovery ",drift)
+					expect(drift.x>.020,"wind changed the distant site while away")
+					games[1].riders[0].spawn(at)
 				for g in [solo,one,games[0],games[1]]:
 					g.sand.resume_wind()
 			if t==3599+deadline: break
@@ -96,6 +103,8 @@ func run():
 	for kind in ["wheel","pit","face","bank","undercut","grain","wind"]:
 		compare(kind,Vector2(40.,40.),120,2)
 		compare(kind,Vector2(40.,40.),250,5)
+	compare("wind",Vector2(40.,40.),120,2,true)
+	compare("wind",Vector2(40.,40.),250,5,true)
 	var coast=preload("res://tests/CoastalFixture.cs").new()
 	compare("swash",coast.Strand(0.,-8.),120,2)
 	compare("swash",coast.Strand(0.,-8.),250,5)

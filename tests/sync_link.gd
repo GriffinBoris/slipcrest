@@ -115,7 +115,7 @@ func setup(m, phase: int):
 			w.speed = 16./w.radius
 
 
-func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_errors: Errors):
+func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_errors: Errors, pattern := 0):
 	var a = make_player(kind) if pair else room(1,kind)
 	var b = make_player(kind) if pair else room(2,kind)
 	var late = null if pair else room(3,kind)
@@ -130,8 +130,8 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var body = a.session.remote if pair else a.riders[0]
 	var copy = b.riders[0] if pair else MachineApi.Create(b.sand,kind)
 	var peers := [] if pair else [[b,copy,Motion.new(),errors,-1],[late,MachineApi.Create(late.sand,kind),Motion.new(),late_errors,-1]]
-	var link := Link.new(ms,loss,ms*1000+loss*10+kind)
-	var replies := Link.new(ms,loss,ms*2000+loss*10+kind)
+	var link := Link.new(ms,loss,pattern*7919+ms*1000+loss*10+kind)
+	var replies := Link.new(ms,loss,pattern*7919+ms*2000+loss*10+kind)
 	replies.continuous = true
 	link.continuous = not pair
 	var sender = a.session.link.soil
@@ -143,8 +143,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var probe := Vector3.ZERO
 	var cuts := []
 	var phase := 0
-	var settled := 0.
-	var density := 0.
+	var retained := [Vector2.ZERO,Vector2.ZERO]
 	var last_input := -100
 	var controls := IDLE
 	var ready := false
@@ -153,11 +152,11 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var wet := false
 	var peak := 0.
 	var valid := true
-	var tag := "%s %d %d%% model %d" % ["pair" if pair else "room",ms,loss,kind]
+	var tag := "%s %d %d%% model %d seed %d" % ["pair" if pair else "room",ms,loss,kind,pattern]
 	var stop:=-1
 	var deadline:=600 if ms==250 else 240
-	for t in END + TAIL + 1200:
-		if t>=END+TAIL and (pair or (stop>=0 and t>stop+deadline)):
+	for t in END + 1200 + 2*deadline:
+		if t>=END+TAIL and (pair or (stop>=0 and t>stop+2*deadline)):
 			break
 		var now := roundi((t+1)*1000.*DT)
 		if t in PHASE:
@@ -258,6 +257,10 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 			a.sand.wind_near(a.riders)
 			if t>=END-1 and stop<0 and not a.sand.pending_slopes and not a.sand.slides and a.sand.in_flight.is_empty():
 				stop=t
+				# Keep this same cut fresh through both measurements. Otherwise
+				# the storm starts a new edit on the distant first site at 20 s.
+				for g in [a,b,late]:
+					g.sand.resume_wind()
 			if a.sand.collect():
 				var frame := PackedByteArray([1,0])
 				frame.append_array(a.session.frame(body))
@@ -290,12 +293,12 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				if t==END+TAIL-1:
 					for p in cuts:
 						peer[3].sample(body,peer[1],p,true)
-				if stop>=0 and t==stop+deadline:
+				if stop>=0 and (t==stop+deadline or t==stop+2*deadline):
+					var index:=0 if t==stop+deadline else 1
 					for p in cuts:
-						if absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)) > maxf(settled,.02):
-							print("  worst ",p," ",a.sand.offset(p.x,p.z)," ",g.sand.offset(p.x,p.z)," at ",t," rider ",g.session.room.you)
-						settled = maxf(settled,absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)))
-						density = maxf(density,absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
+						var error:=Vector2(absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)),
+							absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
+						retained[index]=retained[index].max(error)
 				if t < END and t-PHASE[phase] >= 60 and world.Count and g.session.rally.offset_ready:
 					peer[3].sample(body,m,probe,false)
 	expect(rolled and jumped and wet and peak>.9 and cuts.size()>8,tag+" roll, jump, water, storm and ruts "+str([rolled,jumped,wet,peak,cuts.size()]))
@@ -305,13 +308,19 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		for p in cuts:
 			errors.sample(body,copy,p,true)
 	else:
-		print("  ",tag," rest ",stop-END+1," residual ",settled," density ",density," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
-		expect(stop>=0 and stop<END+1200 and settled<=.020 and density<=.1,tag+" retained height and packing by deadline")
+		print("  ",tag," rest ",stop-END+1," residual ",retained[0]," twice ",retained[1]," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
+		expect(stop>=0 and stop<END+1200,tag+" sand stops")
+		expect(agrees(retained[1]),tag+" retained height and packing by twice the deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")
 		late.free()
 	a.free()
 	b.free()
+	return retained
+
+
+func agrees(error: Vector2) -> bool:
+	return error.x<=.020 and error.y<=.1
 
 
 func run():
@@ -323,7 +332,8 @@ func run():
 		var late := Errors.new()
 		for kind in 6:
 			drive(ms,loss,kind,true,pair,late)
-			drive(ms,loss,kind,false,group,late)
+			var retained=drive(ms,loss,kind,false,group,late)
+			expect(agrees(retained[0]),"model %d retained height and packing by deadline"%kind)
 		for row in [["pair",pair],["room",group],["late",late]]:
 			row[1].report("%s %d %d%%" % [row[0],ms,loss])
 			expect(row[1].storm[-1]<50,row[0]+" shared clock stays within 50 ms after lock")
