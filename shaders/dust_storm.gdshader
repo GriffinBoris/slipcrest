@@ -23,12 +23,15 @@ void vertex(){
 float lean(float y, float top){
 	return -120.*log(1.-clamp(y/top,0.,.995))-34.*exp(-pow((y-64.)/62.,2.));
 }
+// The height of the crowns along the wall.
+float crown(float across){
+	return STORM_TOP*(.60+.76*textureLod(cloud_cells,vec2(across*.00031,dust_front.x/STORM_SPEED*.0021),2.).r);
+}
 // The face at a point in the storm: across, up and back from the line. x is how
 // far back it stands there, yz its slope and w the light in its creases.
 vec4 face(vec3 q, float lod){
 	float age=dust_front.x/STORM_SPEED;
-	float swell=textureLod(cloud_cells,vec2(q.x*.00031,age*.0021),2.).r;
-	float top=STORM_TOP*(.60+.76*swell);
+	float top=crown(q.x);
 	// Big puffs climb slowly and small ones faster. Drawing the small ones along
 	// all three axes keeps the flanks of the big ones from smearing.
 	vec4 broad=textureLod(billow,(q.xy+vec2(0.,.45*q.z-age*4.1))/780.,lod+1.);
@@ -85,7 +88,8 @@ void fragment(){
 		last=inside;
 		inside=o.z+r.z*t-front.x;
 		if(inside>=0.){ found=true; break; }
-		stride=max(-inside*.8,2.+t*.006);
+		// Over a low crown the face lies far back. Do not leap past the next one.
+		stride=clamp(-inside*.8,2.+t*.006,40.+t*.02);
 		t+=stride;
 		if(t>=end)break;
 	}
@@ -113,6 +117,8 @@ void fragment(){
 		float thick=THICK*storm_presence(dust_front.x-q.z)*smoothstep(-6.-.5*stride,46.+.5*stride,deep)*(1.-smoothstep(990.,TAIL,q.z));
 		float gust=mix(1.,curtain(q,t),(skin?.3:1.)*(1.-smoothstep(120.,420.,t)));
 		thick*=gust;
+		// Only clear air stands above the crowns.
+		if(q.y>200.)thick*=1.-smoothstep(.93,1.22,q.y/crown(q.x));
 		float high=clamp(q.y/STORM_TOP,0.,1.);
 		float shallow=skin?exp(-gone*.0065):0.;
 		vec3 dust=mix(vec3(.45,.25,.125),vec3(.70,.47,.27),high);
