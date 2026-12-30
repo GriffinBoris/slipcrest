@@ -110,6 +110,21 @@ func motor_test(ground, kind: int):
 	expect(ground.grains.state == seed_state, "audio never advances the terrain random stream")
 	motor.Allocated(machine)
 	expect(motor.Allocated(machine) == 0, "no steady frame allocations")
+	var samples: PackedVector2Array = motor.Render(machine, 44100, false)
+	var energy := Vector2.ZERO
+	for sample in samples:
+		energy += sample * sample
+	expect(energy.is_finite() and minf(energy.x, energy.y) > 1., "both stereo channels have energy")
+	expect(energy[kind % 2] > 1.5 * energy[1 - kind % 2], "split screen favours the rider's side")
+	motor.set_frozen(true)
+	var replay: AudioStreamPlayer = motor.ReplaySample()
+	var history: AudioStreamWAV = replay.stream
+	expect(history.stereo and history.data.size() == 4096, "replay keeps the last two stereo blocks")
+	expect(replay.playing and replay.pitch_scale == .5 and motor.players[0].stream_paused, "slow replay leaves live mix paused")
+	retiring.append(weakref(replay.get_stream_playback()))
+	motor.PauseSample()
+	expect(not replay.playing, "scrubbing silences replay")
+	motor.set_frozen(false)
 	motor.mix_engine(machine, .1, false)
 	motor.mix_engine(machine, .1, true, .32)
 	expect(motor.ActiveVoices() <= 6 and motor.Level("breeze") == 0., "nearby rider voice budget")

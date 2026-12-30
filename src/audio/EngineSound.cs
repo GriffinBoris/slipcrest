@@ -49,7 +49,7 @@ public partial class EngineSound : Node
     {
         buses();
         _game = GetParent() as RideGame;
-        if (_game != null) _history = new short[2 * 12 * AudioBank.Rate];
+        if (_game != null && !_game.session.playing) _history = new short[2 * 12 * AudioBank.Rate];
         _kind = kind;
         _side = side;
         _mix.Collector = exhaust;
@@ -189,7 +189,7 @@ public partial class EngineSound : Node
         {
             _mix.Render(RideMixer.Block);
             for (int i = 0; i < _streams.Length; i++) _streams[i].PushBuffer(_mix.Output[i]);
-            if (!remote && _game != null) Remember();
+            if (!remote && _history.Length != 0) Remember();
         }
     }
 

@@ -11,9 +11,23 @@ public partial class EngineSound
     public static AudioStreamWav Source(int kind, int band) => AudioBank.Wave((Clip)(kind * 8 + band));
     public int ActiveVoices() => _mix.Active;
     public double Level(string name) => _mix.Inspect(Enum.Parse<Clip>(name, true), false);
-    public double Rate(string name) => _mix.Inspect(Enum.Parse<Clip>(name, true), true);
     public double BandLevel(int index) => _mix.Inspect(Bank(index), false);
     public double BandRate(int index) => _mix.Inspect(Bank(index), true);
+
+    // Exercise wraparound with three blocks and two blocks of history.
+    public AudioStreamPlayer ReplaySample()
+    {
+        _history = new short[4 * RideMixer.Block];
+        for (int i = 0; i < 3; i++)
+        {
+            _mix.Render(RideMixer.Block);
+            Remember();
+        }
+        Replay(.02, .5, true);
+        return _replay!;
+    }
+
+    public void PauseSample() => Replay(.02, .5, false);
 
     public long Allocated(Machine m)
     {
