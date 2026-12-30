@@ -244,7 +244,7 @@ def beach(kit):
             f = f[:, ::-1]
         kit.add(p, f, p[:, [0, 2]])
         kit.solid((0, -0.10, 0), (long / 2 * 0.80 - 0.1, 0.12, wide / 2 * 0.78 - 0.1), 0.12)
-        collar(kit, f"beachrock{k}", p, 0.09, 0.8, 40 + k)
+
 
 
 def limb(kit, path, radius, seed, sides=11, twist=2.0, bend=0.05, flat=1.0):

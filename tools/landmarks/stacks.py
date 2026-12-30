@@ -48,8 +48,9 @@ def stack(kit, at, k, middle, look, extra):
     away = np.array([np.interp(t % (2 * np.pi), even, foot, period=2 * np.pi) for t in toward]) * rng.uniform(0.84, 0.99, 8)
     lean_ = rng.uniform(0.03, 0.17, 8)
 
-    # Broad columns on broad stacks. Nobody can ride up to them.
-    count = round(2 * np.pi * mean / max(1.7, 0.155 * mean))
+    # Only the first stack is seen from close by. The others have broader blocks.
+    coarse = 1.0 if k == 0 else 1.4
+    count = round(2 * np.pi * mean / max(1.7, 0.155 * mean) / coarse)
     cuts = np.cumsum(rng.uniform(0.55, 1.5, count))
     cuts = cuts / cuts[-1] * 2 * np.pi
     first = np.roll(cuts, 1) - (np.arange(count) == 0) * 2 * np.pi
@@ -63,7 +64,7 @@ def stack(kit, at, k, middle, look, extra):
     low = -6.5
     levels = [low]
     while levels[-1] < crown - 1.0:
-        levels.append(levels[-1] + rng.uniform(0.8, 2.0))
+        levels.append(levels[-1] + rng.uniform(0.8, 2.0) * coarse)
     levels = np.array(levels[:-1])
     y = np.sort(np.concatenate([levels, levels[1:] - 0.09, [crown]]))
     tier = np.searchsorted(levels, y + 1e-6) - 1

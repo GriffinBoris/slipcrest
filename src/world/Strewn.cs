@@ -32,10 +32,10 @@ public partial class Strewn : Node3D
         new(["lava0", "lava1", "lava2"], 9, (at, _) => at.Land.Lava * Clump(at, 70, 1) * .75, .28f, 1.7f, .8f, .06f),
         new(["lava_heap"], 36, (at, _) => at.Land.Lava * Clump(at, 160, 2) * Below(at.Slope, .9), .7f, 1.5f, .7f, .1f),
         new(["lava_plate"], 20, (at, _) => at.Land.Lava * Clump(at, 90, 3) * Below(at.Slope, .45), .6f, 1.5f, 1, .05f),
-        new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Below(at.Slope, 1.1) * Above(at.Slope, .22) * (.25 + .6 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
+        new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Below(at.Slope, 1.1) * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
         new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f),
         new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true),
-        new(["beachrock0", "beachrock1"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .66), .8f, 1.7f, 1, .02f, .5f, true),
+        new(["beachrock0", "beachrock1"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .68) * .8, .8f, 1.7f, 1, .02f, .5f, true),
         new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true),
         new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true),
         new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Above(Field(at.X, at.Z, 34, 6), .36), .8f, 1.15f, 1, .004f, .12f, true, Tide - .06),
@@ -158,7 +158,7 @@ public partial class Strewn : Node3D
     });
 
     /// <summary>Lay out everything within an area. What a machine can run into joins
-    /// the solids, which the caller settles.</summary>
+    /// the solids, which the caller settles. Look then draws what is near.</summary>
     internal int Raise(Rect2 area, Func<double, double, double> ground, Func<double, double, Land> land, Func<double, double, float, bool> taken, LandmarkSolids solids)
     {
         var model = new LandmarkModel("nature");
@@ -170,33 +170,80 @@ public partial class Strewn : Node3D
                 // A wheel rolls over what is smaller.
                 if (solid.Seat == LandmarkModel.Seat.Rigid && (solid.Radius + solid.Half.Y) * piece.Size > .16f) solids.Add(solid, piece.Pose);
 
-        // Pieces far apart keep their own distance, and small ones end sooner than large ones.
+        // A batch has the detail of its nearest piece, so what lies close together has
+        // small ones. Small pieces end sooner than large ones.
+        var cells = Array.ConvertAll(shapes, part => Rules.First(rule => rule.Shapes.Contains(part.Name)).Cell);
         foreach (var group in pieces.GroupBy(piece =>
         {
-            // A batch has the detail of its nearest piece, so what lies close together has small ones.
-            float tile = shapes[piece.Shape].Range < 250 ? Tile / 2 : Tile;
+            float tile = cells[piece.Shape] < 5 ? Tile / 4 : cells[piece.Shape] < 18 ? Tile / 2 : Tile;
             return (piece.Shape, Small: piece.Size < .65f, Size: tile, X: (int)Floor(piece.Pose.Origin.X / tile), Z: (int)Floor(piece.Pose.Origin.Z / tile));
         }))
         {
             var part = shapes[group.Key.Shape];
             var lot = group.ToArray();
             var middle = new Vector3((group.Key.X + .5f) * group.Key.Size, lot[0].Pose.Origin.Y, (group.Key.Z + .5f) * group.Key.Size);
+            var where = ((int)Floor(middle.X / Region), (int)Floor(middle.Z / Region));
+            if (!_squares.TryGetValue(where, out var square)) _squares.Add(where, square = new());
             // What is flat casts no shadow worth drawing.
-            Hang(part, lot, middle, part.Range * (group.Key.Small ? .45f : 1) + group.Key.Size / 2, part.Name.StartsWith("wrack", StringComparison.Ordinal) ? Paints.Value.Weed : Paints.Value.Hard, part.Name[..4] is not "wrac" and not "crus");
-            if (!group.Key.Small && model.Parts.TryGetValue(part.Name + "_foot", out var foot)) Hang(foot, lot, middle, foot.Range + group.Key.Size / 2, Paints.Value.Soft, false);
+            square.Lots.Add(new(part, lot, middle, part.Range * (group.Key.Small ? .45f : 1) + group.Key.Size / 2,
+                part.Name.StartsWith("wrack", StringComparison.Ordinal) ? Paints.Value.Weed : Paints.Value.Hard, part.Name[..4] is not ("wrac" or "crus" or "beac")));
+            if (!group.Key.Small && model.Parts.TryGetValue(part.Name + "_foot", out var foot)) square.Lots.Add(new(foot, lot, middle, foot.Range + group.Key.Size / 2, Paints.Value.Soft, false));
         }
         return pieces.Count;
+    }
+
+    /// <summary>Pieces of one shape that are drawn together.</summary>
+    private readonly record struct Lot(LandmarkModel.Part Part, Piece[] Pieces, Vector3 Middle, float Range, Material Paint, bool Shadow);
+
+    // A square of the map. Its batches exist only while somebody is near, since the
+    // engine goes through all of them for each view and shadow, and the driver draws
+    // nothing at all once the whole island has more than some ten thousand.
+    private sealed class Square
+    {
+        internal readonly List<Lot> Lots = [];
+        internal Node3D? Root;
+        internal int Hung;
+    }
+
+    private const float Region = 256, Seen = 720, Gone = 900;
+    private readonly Dictionary<(int X, int Z), Square> _squares = [];
+
+    /// <summary>Hang what lies around the cameras and drop the rest. The budget is the
+    /// number of new batches, a few per frame during a ride. Returns how many are missing.</summary>
+    internal int Look(ReadOnlySpan<Vector3> eyes, int budget = int.MaxValue)
+    {
+        int missing = 0;
+        foreach (var ((x, z), square) in _squares)
+        {
+            float far = float.MaxValue;
+            foreach (var eye in eyes)
+            {
+                float dx = eye.X - Mathf.Clamp(eye.X, x * Region, (x + 1) * Region), dz = eye.Z - Mathf.Clamp(eye.Z, z * Region, (z + 1) * Region);
+                far = Math.Min(far, dx * dx + dz * dz);
+            }
+            if (far > Gone * Gone && square.Root != null)
+            {
+                square.Root.QueueFree();
+                (square.Root, square.Hung) = (null, 0);
+            }
+            if (far > Seen * Seen) continue;
+            if (square.Root == null) AddChild(square.Root = new());
+            for (; square.Hung < square.Lots.Count && budget > 0; budget--) Hang(square.Root, square.Lots[square.Hung++]);
+            missing += square.Lots.Count - square.Hung;
+        }
+        return missing;
     }
 
     private readonly Dictionary<string, Mesh> _meshes = [];
     private Mesh Mesh(LandmarkModel.Part part) => _meshes.TryGetValue(part.Name, out var mesh) ? mesh : _meshes[part.Name] = LandmarkModel.Mesh(part);
 
-    private void Hang(LandmarkModel.Part part, Piece[] lot, Vector3 middle, float range, Material paint, bool shadow)
+    private void Hang(Node3D home, in Lot batch)
     {
+        var (part, lot, middle, range, paint, shadow) = batch;
         bool hard = paint != Paints.Value.Soft;
         var copies = new MultiMesh
         {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Mesh(part), UseCustomData = hard, UseColors = !hard, InstanceCount = lot.Length
+            ResourceName = part.Name, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Mesh(part), UseCustomData = hard, UseColors = !hard, InstanceCount = lot.Length
         };
         for (int i = 0; i < lot.Length; i++)
         {
@@ -204,9 +251,11 @@ public partial class Strewn : Node3D
             if (hard) copies.SetInstanceCustomData(i, lot[i].Ground);
             else copies.SetInstanceColor(i, lot[i].Ground with { A = 1 });
         }
-        AddChild(new MultiMeshInstance3D
+        home.AddChild(new MultiMeshInstance3D
         {
-            Name = part.Name, Multimesh = copies, Position = middle, MaterialOverride = paint, VisibilityRangeEnd = range,
+            Multimesh = copies, Position = middle, MaterialOverride = paint, VisibilityRangeEnd = range,
+            // Broken rock hides a coarse outline, and small triangles cost more than their pixels.
+            LodBias = .4f,
             CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         });
     }

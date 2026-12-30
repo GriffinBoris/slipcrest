@@ -37,7 +37,7 @@ done
 
 The first two compare shader samples to the CPU survey. Check region offsets, decoding scales, texel centers and the inland blend if they differ. The other two exercise the texture arrays and compare terrain with and without view clipping. Set `QA_SURFACE` to an existing directory to save failed visibility pairs. `ground_detail` renders the yards, trails, pan and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
 
-The `passage` suite checks tunnels and landmark solids on plain functions. With `ISLAND_SURVEY` set to the folder of the baked island, it also checks every landmark on its own ground. The `strewn` suite checks where the rules lay loose pieces on a made-up coast and that each is as solid as it looks.
+The `passage` suite checks tunnels and landmark solids on plain functions. With `ISLAND_SURVEY` set to the folder of the baked island, it also checks every landmark on its own ground. The `strewn` suite checks where the rules lay loose pieces on a made-up coast that each is as solid as it looks, and that batches follow the cameras.
 
 For longer drives, pass game arguments after the second `--`.
 

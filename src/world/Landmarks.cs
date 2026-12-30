@@ -170,7 +170,7 @@ public partial class Landmarks : Node3D
     private MultiMeshInstance3D Spout(Vector3 at)
     {
         _spout = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/spout.gdshader"), RenderPriority = 1 };
-        var puffs = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = Vector2.One * 2 }, InstanceCount = 76 };
+        var puffs = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = Vector2.One * 2 }, InstanceCount = 60 };
         for (int i = 0; i < puffs.InstanceCount; i++) puffs.SetInstanceTransform(i, Transform3D.Identity);
         return new MultiMeshInstance3D
         {

@@ -14,6 +14,7 @@ public partial class LandmarkStage : Node3D
     private Transform3D _anchor;
     public Landmarks Landmarks { get; private set; } = null!;
     private Landmarks.Site _site;
+    private Strewn? _strewn;
 
     internal double Ground(double x, double z)
     {
@@ -45,8 +46,9 @@ public partial class LandmarkStage : Node3D
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Landmarks.Solids.Settle();
         var strewn = Landmarks.Strew(new((float)(_site.At.X - half), (float)(_site.At.Y - half), (float)(2 * half), (float)(2 * half)), Ground, Land);
-        GD.Print($"strewn in {watch.ElapsedMilliseconds} ms, {strewn.GetChildCount()} batches, {Landmarks.Solids.Blocks.Count} solids");
-        return strewn.GetChildCount();
+        GD.Print($"strewn in {watch.ElapsedMilliseconds} ms, {Landmarks.Solids.Blocks.Count} solids");
+        _strewn = strewn;
+        return Landmarks.Solids.Blocks.Count;
     }
 
     /// <summary>The largest of the pieces of one shape that lie near the stage.</summary>
@@ -162,6 +164,15 @@ public partial class LandmarkStage : Node3D
         var p = _anchor * new Vector3((float)x, 0, (float)z);
         if (under && Landmarks.Passages.Count > 0) return p with { Y = (float)(Landmarks.Passages[0].Foot(p.X, p.Z) + rise) };
         return p with { Y = Math.Max((float)Ground(p.X, p.Z), -.3f) + (float)rise };
+    }
+
+    /// <summary>What the game does for all of its cameras, all at once.</summary>
+    public void look(Vector3 from)
+    {
+        if (_strewn == null) return;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        _strewn.Look([from]);
+        GD.Print($"{_strewn.FindChildren("*", "MultiMeshInstance3D", true, false).Count} batches near, in {watch.ElapsedMilliseconds} ms");
     }
 
     public float rise(double x, double z) => (float)Ground(x, z);

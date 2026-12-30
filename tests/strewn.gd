@@ -25,6 +25,11 @@ func _initialize():
 	expect(r.middle == 0, "the middle of a canyon stays clear")
 	expect(r.foreign == 0, "lava lies on lava")
 	expect(r.weeds > 40 and r.line < .15, "weed lies along the line of the tide")
+	r = lab.Follow()
+	print("  follow ", r)
+	expect(r.before == 0 and r.few == 7, "a frame hangs no more than its budget")
+	expect(r.missing == 0 and r.near > 50 and r.both > r.near, "every camera has its surroundings")
+	expect(r.left == 0, "what everybody has left is dropped")
 	r = lab.Fill()
 	print("  fill ", r)
 	for name in r:

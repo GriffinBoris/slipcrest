@@ -62,6 +62,24 @@ public partial class StrewnFixture : RefCounted
         };
     }
 
+    /// <summary>Batches come a few at a time around a camera and go once it has left.</summary>
+    public Report Follow()
+    {
+        var strewn = new Strewn();
+        strewn.Raise(Area, Ground, Land, (_, _, _) => false, new());
+        int Hung() => strewn.FindChildren("*", "MultiMeshInstance3D", true, false).Count(node => !node.GetParent().IsQueuedForDeletion());
+        var here = new Vector3(-500, 5, 0);
+        int before = Hung(), missing = strewn.Look([here], 7), few = Hung(), turns = 0;
+        while (missing > 0 && turns++ < 10000) missing = strewn.Look([here], 7);
+        int near = Hung();
+        strewn.Look([here, new(1300, 5, 0)]);
+        int both = Hung();
+        strewn.Look([new(9000, 5, 9000)]);
+        int left = Hung();
+        strewn.Free();
+        return new() { ["before"] = before, ["few"] = few, ["missing"] = missing, ["near"] = near, ["both"] = both, ["left"] = left };
+    }
+
     /// <summary>Whether the solid parts of each shape fill what is drawn and no more.</summary>
     public Report Fill()
     {

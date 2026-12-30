@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled;
+render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled,vertex_lighting,shadows_disabled;
 #include "res://shaders/clouds.gdshaderinc"
 // The jet of a blowhole: puffs thrown up by one push of the swell. Each follows
 // its own arc from the age of the push alone, so a replay shows the same water.
@@ -22,7 +22,7 @@ void vertex(){
 	vec3 at=vec3(out_.x*slow+.35*cos(turn),speed*slow-4.6*time*time,out_.y*slow+.35*sin(turn))+vec3(.55,0.,.25)*time*time*.5;
 	float life=2.1*speed/9.8+.4;
 	float alive=smoothstep(0.,.10,time)*(1.-smoothstep(life*.65,life,time))*step(0.,at.y+.6);
-	float size=(.42+.80*time)*(.6+.8*rand.y)*(.6+.5*force);
+	float size=.86*(.42+.80*time)*(.6+.8*rand.y)*(.6+.5*force);
 	vec3 base=(MODEL_MATRIX*vec4(at,1.)).xyz;
 	light_at=open_shade(base);
 	// Rising water is drawn out along its way.
@@ -37,7 +37,8 @@ void vertex(){
 }
 
 void fragment(){
-	vec2 q=2.*UV-1.;
+	// The rim of a whole puff would be empty and still cost its pixels.
+	vec2 q=.86*(2.*UV-1.);
 	vec2 xy=drop.xy+.16*q-vec2(0.,.05*drop.z);
 	float turn=texture(cloud_cells,xy).r-.5;
 	float air=texture(cloud_cells,xy*7.3+.4*turn).r-.5;

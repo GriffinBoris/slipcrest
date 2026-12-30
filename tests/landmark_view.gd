@@ -65,6 +65,7 @@ func run():
 			var b = shot[2].split_floats(",")
 			var under: bool = shot[0].begins_with("_")
 			camera.look_at_from_position(stage.point(a[0], a[1], a[2], under), stage.point(b[0], b[1], b[2], under))
+		stage.look(camera.global_position)
 		await draw(12)
 		if out:
 			root.get_texture().get_image().save_jpg(out.path_join(site.replace(",", "_") + "_" + shot[0] + ("" if climate == 0 else "_c" + str(climate)) + ".jpg"), .92)
@@ -122,10 +123,13 @@ func parts(stage):
 	var plain := StandardMaterial3D.new()
 	plain.albedo_color = Color(.3, .15, .08)
 	var items: Array = stage.Landmarks.find_children("*", "GeometryInstance3D", true, false)
+	# Batches of loose pieces carry the name of their shape.
+	var called: Array = items.map(func(item): return item.multimesh.resource_name if item is MultiMeshInstance3D and item.multimesh.resource_name else str(item.name) + "/" + str(item.get_parent().name))
 	var kept: Array = items.map(func(item): return [item.material_override, item.cast_shadow])
 	# Taken in turn, so that a busy moment of the machine does not fall on one alone.
 	var modes := ["full", "no shadow", "plain shader", "plain, no shadow", "hidden"]
-	# LANDMARK_SHADERS names other forms of relic.gdshader to compare instead.
+	# LANDMARK_SHADERS names other forms of a shader to compare instead, such as
+	# strewn_flat.gdshader for strewn.gdshader.
 	var forms := {}
 	for file in OS.get_environment("LANDMARK_SHADERS").split(",", false):
 		var shader := Shader.new()
@@ -142,11 +146,11 @@ func parts(stage):
 			for i in items.size():
 				var paint = kept[i][0]
 				if mode.begins_with("plain") and kept[i][1] != 3: paint = plain
-				elif forms.has(mode) and paint is ShaderMaterial and paint.shader.resource_path.ends_with("relic.gdshader"):
+				elif forms.has(mode) and paint is ShaderMaterial and mode.begins_with(paint.shader.resource_path.get_file().get_basename() + "_"):
 					paint = swapped.get_or_add([mode, paint], paint.duplicate())
 					paint.shader = forms[mode]
 				items[i].material_override = paint
-				items[i].visible = mode != "hidden" and not (names.has(mode) and (str(items[i].name) + str(items[i].get_parent().name)).contains(mode)) and not (mode.ends_with("no shadow") and kept[i][1] == 3)
+				items[i].visible = mode != "hidden" and not (names.has(mode) and called[i].contains(mode)) and not (mode.ends_with("no shadow") and kept[i][1] == 3)
 			await draw(6)
 			if turn == 0 and OS.has_environment("LANDMARK_STILLS"):
 				root.get_child(-1).get_texture().get_image().save_jpg(OS.get_environment("LANDMARK_STILLS").path_join("form_" + mode + ".jpg"), .9)
