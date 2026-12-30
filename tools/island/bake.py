@@ -117,9 +117,14 @@ for way_ in WAYS:
     for _ in range(600):
         g = np.clip(np.abs(np.diff(y)) - limit * gap, 0, None) * np.sign(np.diff(y)); y[:-1] += .5 * g; y[1:] -= .5 * g
     tracks.append(pts)
-    for (x, z_), t, o in zip(pts, y, H2[q[1], q[0]] - y):
-        c, r = int((x + HALF) / 2), int((z_ + HALF) / 2); w = slice(r - 9, r + 10), slice(c - 9, c + 10); d = np.hypot(fine_axis[w[1]][None, :] - x, fine_axis[w[0]][:, None] - z_).astype(np.float32)
-        closer = d < side_[w]; side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, t, road[w]); gone[w] = np.where(closer, abs(o), gone[w])
+    # Measure to the line between two points, so a shoulder runs straight past the grid.
+    off = np.abs(H2[q[1], q[0]] - y)
+    for i in range(len(pts) - 1):
+        (x, z_), (dx, dz) = pts[i], pts[i + 1] - pts[i]
+        c, r = int((x + .5 * dx + HALF) / 2), int((z_ + .5 * dz + HALF) / 2); w = slice(r - 9, r + 10), slice(c - 9, c + 10)
+        px, pz = fine_axis[w[1]][None, :] - x, fine_axis[w[0]][:, None] - z_; t = np.clip((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1)
+        d = np.hypot(px - t * dx, pz - t * dz).astype(np.float32); closer = d < side_[w]
+        side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, y[i] + t * (y[i + 1] - y[i]), road[w]); gone[w] = np.where(closer, off[i] + t * (off[i + 1] - off[i]), gone[w])
 gy, gx = np.gradient(blur(h, 30), CELL); steep = np.maximum(finer(smooth(.08, .2, np.hypot(gx, gy))), smooth(.25, .8, gone)) * (1 - E2) * (stand == 0) * smooth(18, 13, side_); o = np.maximum(side_ - 3.4, 0)
 H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip(1.25 - side_ / 4.6, 0, 1)
 # Fords are shallow enough for a bike, and no track dips below the tide.

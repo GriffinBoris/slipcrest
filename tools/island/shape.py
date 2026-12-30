@@ -110,10 +110,11 @@ u=X*.92+Y*.39+46*noise(300,62,2); v=-X*.39+Y*.92+46*noise(260,63,2)
 def slots(w,every,seed):
     k=np.floor(w/every); jitter=np.random.default_rng(seed).uniform(-.33,.33,4096)[(k.astype(int)+2048)&4095]
     return np.abs(w-(k+.5+jitter)*every)
-# Slot canyons: a sandy floor that drains to the sea, then walls that climb in ledges.
+# Slot canyons: a sandy floor that drains to the sea, then steep walls. Their ledges
+# are finer than this grid and come from the height function in the game.
 far=np.minimum(slots(u,290,5),slots(v,350,6)+60*smooth(.4,-.4,noise(420,64))); wide=8+3.5*noise(90,65,2)
 floor=5+.026*np.maximum(0,inland-60)+.8*noise(60,66,2); climb=np.clip((far-wide)/22.,0,1)
-q=climb*4; climb=(np.floor(q)+smooth(.35,.8,q-np.floor(q))*.86+.14*(q-np.floor(q)))/4
+climb=.55*climb+.45*smooth(0,1,climb)
 mesa=np.minimum(floor,top)+np.maximum(0,top-floor)*climb; mesa=np.minimum(mesa,1.25*inland*smooth(0,60,inland)+6)
 h=mix(h,mesa,stone).astype(np.float32)
 
