@@ -235,6 +235,7 @@ public partial class RideGame : Node
         steps.Add("Preparing the vehicle", 7, OpenGarage);
         if (Interactive)
         {
+            PreparePreviews(steps);
             steps.Add("Lighting the garage", 6, WaitForDraws());
             BeginLoading(steps);
             return;
