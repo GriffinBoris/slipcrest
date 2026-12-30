@@ -66,29 +66,45 @@ func weather():
 	var d := SkyWorld.new()
 	root.add_child(d)
 	var m = MachineApi.Create(s)
-	# The wall crosses the desert down the wind, so a point 460 m farther along
-	# meets the same storm twenty seconds later.
-	var near = Vector3.ZERO
-	var far = Vector3(-.357,0.,.934)*460.
+	var paths := []
 	for sky in [0,5]:
 		d.conditions(sky,.1,[m])
-		var arrival: float = -s.front_age(0.)
-		expect(s.fronts and arrival>=150. and arrival<240.,"a storm finds every ride within its first minutes")
-		for lap in [0.,720.]:
-			for age in [-40.,-10.,2.,12.,30.,58.,100.]:
-				s.clock = arrival+lap+age
+		expect(s.fronts,"storms come with the weather")
+		for lap in range(1,5):
+			var now: Vector2 = s.storm_progress(0.)
+			var began: float = (lap-now.x)*480.-now.y/23.
+			expect(lap>1 or began>=90. and began<150.,"a storm finds every ride within its first minutes")
+			# The middle of the wall reaches one place and twenty seconds later another.
+			var arrival := began+65.
+			var here: Vector2 = s.storm_point(arrival,0.,0.)
+			var there: Vector2 = s.storm_point(arrival+20.,0.,0.)
+			var beside: Vector2 = s.storm_point(arrival,1500.,0.)
+			var near := Vector3(here.x,0.,here.y)
+			var far := Vector3(there.x,0.,there.y)
+			paths.append([here,(there-here).normalized()])
+			expect(absf(s.storm_due(arrival-15.,near)-15.)<.01 and is_inf(s.storm_due(arrival-15.,Vector3(beside.x,0.,beside.y))),"its warning reaches only those in its way")
+			for age in [-40.,-10.,2.,12.,24.,58.,100.]:
+				s.clock = arrival+age
 				d.conditions(sky,.1,[m])
 				for at in [near,far]:
 					var v = (s.flow_at(s.clock+.05,at).x-s.flow_at(s.clock-.05,at).x)*10.
 					expect(absf(v-s.flow_at(s.clock,at).z)<.03,"continuous integrated wind")
-				var inside: bool = age==12. or age==30.
-				expect(d.front.y==1.,"the wall is in sight")
-				if inside: expect(s.air_at(near).length()>14. and s.veil(near)>.95 and d.lamps_at(near),"gale, dust and lamps")
+				var inside: bool = age==12. or age==24.
+				if age<60.: expect(d.front.y>0.,"the wall is in sight")
+				if inside: expect(s.air_at(near).length()>13. and s.veil(near)>.95 and d.lamps_at(near),"gale, dust and lamps")
 				if age==-10. or age==100.: expect(s.air_at(near).length()<8. and s.veil(near)==0.,"clear air on both sides")
 				if age==12.: expect(s.veil(far)==0. and s.air_at(far).length()<8.,"the storm has not reached the next valley")
-				if age==30.: expect(s.veil(far)>.5,"and then it has")
+				if age==24.: expect(s.veil(far)>.5,"and then it has")
+				expect(s.veil(Vector3(beside.x,0.,beside.y))==0.,"it leaves a way around")
 			expect(s.veil(Vector3(0.,0.,-2500.))==0.,"the beach stays clear")
-	s.clock = -s.front_age(0.)+30.
+	for i in 3:
+		expect(paths[i][0].distance_to(paths[i+1][0])>100. or paths[i][1].dot(paths[i+1][1])<.98,"every storm goes its own way")
+	s.clock = 0.
+	var one: Vector2 = s.storm_progress(0.)
+	s.clock = (1.-one.x)*480.-one.y/23.+85.
+	var eye: Vector2 = s.storm_point(s.clock,0.,400.)
+	m.p = Vector3(eye.x,0.,eye.y)
+	var far: Vector3 = m.p
 	d.conditions(0,.1,[m])
 	var dim: float = d.key.light_energy
 	s.clock += 200.

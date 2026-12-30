@@ -65,8 +65,14 @@ public partial class SandSimulation
         return Airflow(t + SkyOffset, Storm) + new Vector4((float)front.Travel(p), 0, (float)front.Gust(p), 0);
     }
 
-    internal Vector3 AirAt(Vector3 p) => Air + StormFront.Downwind * (float)Front.Gust(p);
-    internal Vector4 WindSince(double age, Vector3 p) => FlowAt(p) - FlowAt(Clock - age, p);
+    internal Vector3 AirAt(Vector3 p) => Air + Front.Path * (float)Front.Gust(p);
+    internal Vector4 WindSince(double age, Vector3 p)
+    {
+        var then = FlowAt(Clock - age, p);
+        // Every storm counts its own travel from zero.
+        if (FrontAt(Clock - age).Pass != Front.Pass) then.X -= (float)FrontAt(Clock - age).Travel(p);
+        return FlowAt(p) - then;
+    }
     internal double Veil(Vector3 p) => Storm ? 1 : Front.Veil(p);
     internal StormFront FrontAt(double t) => FrontsEnabled ? StormFront.At(t + SkyOffset, WindSeed) : default;
 

@@ -72,7 +72,9 @@ func weather():
 	s.storm = false
 	# A wall of dust half a minute away, then its gale, then clear air again.
 	s.fronts = true
-	s.sky_offset = -30. - s.front_age(0.)
+	var spot := Vector3(CREST.x * PITCH, 0., CREST.y * PITCH)
+	while absf(s.storm_due(s.clock, spot) - 30.) > 1.:
+		s.sky_offset += 1.
 	cut(s, CREST)
 	for i in 160:
 		s.add(Vector2i(128 * (i % 16), 128 * (i / 16)), -.001, 0., false)

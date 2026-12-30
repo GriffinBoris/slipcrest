@@ -40,11 +40,11 @@ public partial class SandSimulation
         double interval = Max(4, patches * (128.0 / 120));
         double speed = Air.Length();
         var center = new Vector3((float)((key.X + .5) * Side * Pitch), 0, (float)((key.Y + .5) * Side * Pitch));
-        double blown = Front.GaleSeconds(center, interval);
+        var (blown, way) = FrontsEnabled ? StormFront.Gale(SeaClock, WindSeed, center, interval) : default;
         double moved = Hop(patch, row, Air, 0, Min(.34, 1 - Exp(-patch.Exposure * Transport(speed) * (interval - blown))));
         if (blown > .01)
         {
-            var air = Air + StormFront.Downwind * (float)StormFront.Force;
+            var air = Air + way * (float)StormFront.Force;
             double load = patch.Exposure * Transport(air.Length()) * blown;
             // Eddies throw the grains to both sides, so ruts that lie along the
             // wind fill as well. Strong wind takes several short hops.

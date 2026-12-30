@@ -214,7 +214,7 @@ public partial class RideGame : Node
         bool render = DisplayServer.GetName() != "headless";
         if (Interactive) PrepareAssets(steps);
         steps.Add("Restoring your ride", 4, ReadProfile);
-        steps.Add("Preparing the sky", 6, () => AddChild(desert));
+        steps.Add("Preparing the sky", 6, () => { AddChild(desert); desert.SurveyGround(sand); });
         if (render)
         {
             if (!Interactive) steps.Add("Preparing the suspension", 5, _warm_simulation);

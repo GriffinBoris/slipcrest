@@ -86,19 +86,19 @@ public partial class RideAtlas
         pen.Ui.DrawColoredPolygon(_arrow, color);
     }
 
-    // The storm lies straight across the wind, from its wall to its tail.
+    // The dust of the storm, from its bowed wall to its tail.
     private void DrawStorm(Node2D ui, Rect2 frame, StormFront storm)
     {
-        var wind = new Vector2(StormFront.Downwind.X, StormFront.Downwind.Z);
-        var side = wind.Orthogonal() * 9000;
-        var (front, back) = storm.Reach;
-        // Its dust begins inland of the coast.
-        if (front < -1550) return;
-        var a = project(wind * (float)front);
-        var b = project(wind * (float)Math.Max(back, -1600));
-        var across = project(side) - project(Vector2.Zero);
         Vector2[] box = [frame.Position, new(frame.End.X, frame.Position.Y), frame.End, new(frame.Position.X, frame.End.Y)];
-        Vector2[] dust = [a - across, a + across, b + across, b - across], wall = [a - across, a + across];
+        const int Steps = 16;
+        var dust = new Vector2[2 * Steps + 2];
+        for (int i = 0; i <= Steps; i++)
+        {
+            double aside = storm.Width * .85 * (2.0 * i / Steps - 1);
+            dust[i] = project(storm.Point(aside, 0));
+            dust[^(i + 1)] = project(storm.Point(aside, Math.Clamp(storm.Front - storm.Birth, 1, 900)));
+        }
+        var wall = dust[..(Steps + 1)];
         foreach (var part in Geometry2D.IntersectPolygons(dust, box))
             if (part.Length > 2) ui.DrawColoredPolygon(part, new Color(0xd9a466a0));
         foreach (var line in Geometry2D.IntersectPolylineWithPolygon(wall, box))

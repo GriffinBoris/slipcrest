@@ -17,7 +17,7 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 
 - Sand gives way more. Machines slide wider, take longer to straighten and slow down sooner, and a thick trail of dust hangs behind them.
 - Every vehicle has its own suspension and springy tires. The rail, UTV and truck roll over on their cages and often drive away. Bikes and quads throw the rider and tumble on.
-- A sandstorm crosses the desert every 12 minutes. You see the wall coming, lose the light inside it and find your tracks buried when it has passed.
+- Sandstorms form in different parts of the desert, wander across it and fall apart. You see the wall coming, lose the light inside it and find your tracks buried when it has passed. Or you ride around it.
 - Whetstone Mesa opens at the western rim, with slickrock domes, fins, slots and a boulder garden.
 - Ground, water and plants have real depth. Mud builds up on machines and riders, dries, cracks and washes off in water.
 - Copper Wells, the ore yard, the oryx and the ravens are rebuilt. The pause menu has new pages, and you choose your start on the map.

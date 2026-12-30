@@ -88,7 +88,7 @@ internal sealed class SprayBuffer
             if (volume < .000002) continue;
             ref readonly var m = ref grains.Movement[i];
             double dt = Clamp(clock - m.Update, 0, .03334);
-            var wind = air + StormFront.Downwind * (float)front.Gust(m.Position);
+            var wind = air + front.Path * (float)front.Gust(m.Position);
             var at = load.Predict(m, dt, wind, flooded, out var dv, out bool immersed, skyOffset);
             // Submerged grains continue to settle in the physical integrator.
             // The wake field shades the suspension. Transparent air plumes

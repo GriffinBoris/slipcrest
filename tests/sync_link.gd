@@ -59,7 +59,7 @@ class Errors:
 			body.p.distance_to(copy.p),
 			rad_to_deg(body.basis.get_rotation_quaternion().angle_to(copy.basis.get_rotation_quaternion())),
 			1000.*absf(a.offset(probe.x,probe.z)-b.offset(probe.x,probe.z)),
-			1000.*absf(wrapf(a.front_age(a.clock)-b.front_age(b.clock),-360.,360.)),
+			1000.*absf(480.*(a.storm_progress(a.clock)-b.storm_progress(b.clock)).x+(a.storm_progress(a.clock)-b.storm_progress(b.clock)).y/23.),
 			absf(a.veil(Vector3.ZERO)-b.veil(Vector3.ZERO))
 		]
 		if done:

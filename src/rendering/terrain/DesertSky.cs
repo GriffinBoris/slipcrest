@@ -190,6 +190,19 @@ public partial class DesertSky : Node3D
         AddChild(_wall);
     }
 
+    // The low dust at the foot of the wall follows the ground.
+    public void SurveyGround(Sand sand)
+    {
+        if (_dust == null) return;
+        const int Width = 192;
+        const double Pitch = 32, Edge = Width * Pitch / 2;
+        var heights = new float[Width * Width];
+        for (int i = 0; i < heights.Length; i++)
+            heights[i] = (float)Math.Max(0, sand.height((i % Width + .5) * Pitch - Edge, (i / Width + .5) * Pitch - Edge));
+        var image = Image.CreateFromData(Width, Width, false, Image.Format.Rf, System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(heights).ToArray());
+        _dust.SetShaderParameter("ground", ImageTexture.CreateFromImage(image));
+    }
+
     // Draw it once behind the loading cover. The next frame hides it again.
     public void WarmStorm()
     {
@@ -380,7 +393,7 @@ public partial class DesertSky : Node3D
     private void Spread(GArray riders)
     {
         StormFront storm = Storm;
-        front = new Vector4((float)(storm.Age * StormFront.Speed), storm.Live ? 1 : 0, (float)storm.Passes, 0);
+        front = new Vector4((float)storm.Front, storm.Live ? (float)storm.Phase : 0, (float)storm.Birth, 0);
         if (!storm.Live) return;
         if (_replay is { } shot) veil = storm.Veil(shot.At);
         else foreach (Variant rider in riders) veil += storm.Veil(rider.As<Machine>().p) / riders.Count;
@@ -481,6 +494,7 @@ public partial class DesertSky : Node3D
         }
         _wall.Visible = front.Y > 0;
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
+        RenderingServer.GlobalShaderParameterSet("dust_path", new Vector4(Storm.Path.X, Storm.Path.Z, (float)Storm.Centre, Math.Max(1, (float)Storm.Width)));
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);
         // The moving sun uses real cascades instead of fixed horizons.
