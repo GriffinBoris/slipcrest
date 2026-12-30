@@ -89,22 +89,43 @@ def cattail():
             blade(p,u(.37,.89),u(-.26,.26),u(.03,.27),u(.018,.036),u(.43,.87),u(.03,.22))
 
 
+def leaflet(root, along, width, lit):
+    """One toothed pinna, broad at the stem, with its tip swept up the frond."""
+    side = along*1j/abs(along)*(-1 if along.real < 0 else 1)
+    teeth = 13
+    def mid(f):
+        return root + along*f - 1j*abs(along)*.13*f*f
+    def half(f):
+        return width*min(1., .55+f*7)*(1-f**2.6)
+    upper, lower = [], []
+    for i in range(teeth):
+        for f, notch in ((i/teeth, .80), ((i+.72)/teeth, 1.)):
+            upper.append(mid(f) - side*half(f)*notch*(1.24 if f < .1 else 1))
+            lower.append(mid(f) + side*half(f)*notch)
+    tip = mid(1)
+    polygon(upper+[tip]+lower[::-1], rgba(lit*.80, .50, .10))
+    polygon(upper+[tip]+[mid(i/teeth) for i in range(teeth-1, -1, -1)], rgba(lit, .56, .10))
+    for i in range(1, teeth):
+        f = i/teeth
+        for edge in (upper, lower):
+            stalk(mid(f-.04), mid(f+.02)*.35+edge[2*i]*.65, width*.09, rgba(lit*.70, .42, .12))
+    stalk(root, mid(.93), width*.20, rgba(lit*1.22, .30, .42), .2)
+
+
 def fern():
+    """A sword fern frond: a single row of pinnae down either side."""
     def stem(t):
-        return complex(.5+.046*sin(t*5),.997-t*.914)
+        return complex(.5+.046*sin(t*5), .997-t*.914)
+    pairs = 31
+    for j in range(2*pairs, 4, -1):
+        t = j/(2*pairs+1)
+        reach = (.05+.37*sin(t*pi)**.66)*(1-t*.43)
+        lean = .15 + .62*t**2 + .62*t**8
+        along = complex((-1 if j % 2 else 1)*cos(lean), -sin(lean))*reach*u(.95, 1.04)
+        leaflet(stem(t), along, .0142*(1-.45*t)*u(.94, 1.05), u(.56, .82)*(.80+.24*t))
+    leaflet(stem(.98), complex(-.012, -.055), .008, .82)
     for j in range(43):
-        t=j/43
-        p=stem(t)
-        shaft(p,stem(t+1/43),.013*(1-t*.7),.9)
-        if j<3: continue
-        v=complex((-1 if j%2 else 1)*.412*sin(t*pi)**.66,-.163)*(1-t*.43)
-        shaft(p,p+v,.0049,.74)
-        light=u(.47,.78)
-        for i in range(2,27):
-            f=i/27
-            bud=p+v*f
-            d=v*direction((1 if i%2 else -1)*1.14)*.175*(1.-f*.58)
-            stalk(bud, bud+d, .014*(1.-f*.64),rgba(light*(.73+.29*f+u(.01,.17)),.48),.17)
+        shaft(stem(j/43), stem((j+1)/43), .013*(1-j/43*.7), .9)
 
 
 atlas = Image.open(out / "sprigs.png").convert('RGBA')
