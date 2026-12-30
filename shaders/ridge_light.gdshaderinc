@@ -39,8 +39,13 @@ vec3 weathered(vec3 c){
 	return mix(c,mix(vec3(luma*1.10,luma*.98,luma*.86),c,.52),rust);
 }
 
+// Share of the sunlight that a plant's own leaves let through to this point.
+#ifndef SUN_GAIN
+#define SUN_GAIN 1.
+#endif
+
 void light(){
-	float gain=LIGHT_IS_DIRECTIONAL?rim_visibility:1.;
+	float gain=LIGHT_IS_DIRECTIONAL?rim_visibility*SUN_GAIN:1.;
 	float nl=dot(NORMAL,LIGHT);
 	vec3 lamp=LIGHT_COLOR*(gain*ATTENUATION/PI);
 #ifdef THIN_LEAVES
