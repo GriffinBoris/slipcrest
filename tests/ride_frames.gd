@@ -4,13 +4,21 @@ extends "res://tests/garage_frames.gd"
 # replace polling the keyboard with a repeatable throttle and steering.
 var throttle := 0.
 var driving := false
+var choosing := false
 var wake := 0
 var water
 var rear := false
 
 
 func advance():
-	if not driving or game.loading or game.mode != spec.RideGameModeRide:
+	if not driving or game.loading:
+		return
+	# The desktop can take focus while a queued window is running. Include
+	# the real pause/resume cost, but never measure an idle menu as a drive.
+	if not choosing and game.mode == spec.RideGameModePause:
+		print("FOCUS resumed at ", game.sand.clock)
+		game.resume()
+	if game.loading or game.mode != spec.RideGameModeRide:
 		return
 	var start := Time.get_ticks_usec()
 	var before: int = managed.ThreadBytes
@@ -104,8 +112,10 @@ func run():
 	for index in [2,3,0]:
 		await step("Sky/%d" % index, "", "", 45, func(): game.weather = index)
 	for i in spec.RideGameRides.size():
+		choosing = true
 		await step("Pause", "pause")
 		await step("Choose swap", "right", "Swap vehicle")
+		choosing = false
 		await step("Swap/" + game.value("Swap vehicle"), "ok", "", 25)
 		if game.selection[0] == spec.MachineMx:
 			await step("Crash", "", "", 40, func(): game.riders[0].basis = Basis(Vector3.RIGHT, PI))
