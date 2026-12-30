@@ -60,9 +60,14 @@ public partial class RoomCamp : RefCounted
         slot = BinaryPrimitives.ReadInt32LittleEndian(settings);
         if (!FileAccess.FileExists(new TrailStore(location(g)).path_for(slot))) return [];
         settings.AsSpan(0, 4).Clear();
-        settings[4] = (byte)Places.Get(settings[4]).Id;
         int start = meta.GetValue("camp", "departure", meta.GetValue("camp", "coast", -1)).AsInt32();
-        if (RoomRide.UsesBeacon(start)) departure = start;
+        if (Places.Get(settings[4]).Id != settings[4] || start != -1 && !RoomRide.UsesBeacon(start))
+        {
+            // Keep the old tracks, but not the host's anchor at a retired start.
+            settings[4] = Places.Launch;
+            departure = Places.Launch;
+        }
+        else if (RoomRide.UsesBeacon(start)) departure = start;
         return settings;
     }
 

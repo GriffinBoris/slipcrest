@@ -125,7 +125,7 @@ public partial class RoomRide : FriendRide
             launch_offset = Grid(seat, angle);
             if (FindLanding(g, origin, angle, out var spot)) launch_offset = spot - origin;
         }
-        if (camp.reopen && g.inside_area(camp.anchor))
+        if (camp.reopen && _departure != Places.Launch && g.inside_area(camp.anchor))
         {
             g.riders[0].As<Machine>().spawn(camp.anchor, camp.heading);
         }

@@ -306,6 +306,17 @@ func camp(a,c):
 	saved.delivered.clear()
 	send(a,c)
 	expect(c.sand.pixel(30,30)==h,"never overwrite current tracks")
+	var metadata := ConfigFile.new()
+	expect(metadata.load(saved.profile)==OK,"camp metadata readable")
+	world[4]=8
+	metadata.set_value("camp","world",world)
+	metadata.save(saved.profile)
+	expect(RoomCampApi.read_world(a)[4]==0,"retired camp falls back to Launch Valley")
+	world[4]=2
+	metadata.set_value("camp","world",world)
+	metadata.set_value("camp","departure",255)
+	metadata.save(saved.profile)
+	expect(RoomCampApi.read_world(a)[4]==0,"invalid gateway falls back to Launch Valley")
 	var store = TrailStoreApi.Create(saved.profile)
 	DirAccess.remove_absolute(store.path_for(0))
 	DirAccess.remove_absolute(store.directory)
