@@ -20,7 +20,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-SIDE = 768
+SIDE = 1024
 ASSETS = Path(__file__).resolve().parents[1] / 'assets/ground'
 UP = Vector((0, 0, 1))
 rng = Random()
