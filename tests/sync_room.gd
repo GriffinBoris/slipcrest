@@ -264,6 +264,9 @@ func ten(ms: int, loss: int, stall: bool):
 
 
 func run():
+	# A few grains from a crossing can reach the other wheel's square late.
+	crossing(120,0,Vector2(-4094.,4084.))
+	crossing(250,5,Vector2(-4094.,4081.))
 	crossing(120,2,Vector2(4090.,-4090.))
 	crossing(250,5,Vector2(-4090.,4090.))
 	burst()

@@ -25,6 +25,7 @@ public partial class PatchRepair : RefCounted
         internal byte Need, Send, Offers;
         internal bool Wide;
         internal float Distance;
+        internal readonly bool Publishable => Direct || Visible;
     }
 
     private readonly Dictionary<Vector2I, int> _index = new(Capacity);
@@ -196,7 +197,7 @@ public partial class PatchRepair : RefCounted
             ref var b = ref _blocks[i];
             if (b.Owner == _me)
             {
-                if (!b.Direct && !b.Visible || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
+                if (!b.Publishable || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
                 if (b.Weather && b.Offers != 0 && _now - b.Captured >= 96)
                 {
                     // A queued reply for the old surface must not block a new offer.
@@ -341,7 +342,8 @@ public partial class PatchRepair : RefCounted
             uint tick = ReadUInt32LittleEndian(src[(at + 4)..]);
             if (tick is 0 or > int.MaxValue || tick > _time + 240 || !Nearby(Center(key), eye)) continue;
             ref var b = ref Find(key);
-            if (tick < b.Tick || tick == b.Tick && sender <= b.Owner) continue;
+            // A deposit too small to advertise cannot outrank a published cut.
+            if ((b.Owner != _me || b.Publishable) && (tick < b.Tick || tick == b.Tick && sender <= b.Owner)) continue;
             b = new() { Key = key, Owner = (ushort)sender, Tick = tick, Changed = _now, Need = 3 };
         }
         for (int i = 0; i < src[1]; ++i, at += 11)
