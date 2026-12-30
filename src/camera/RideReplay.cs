@@ -182,10 +182,13 @@ public partial class RideReplay : RefCounted
         string directory = ProjectSettings.GlobalizePath(game.demo ? "res://build/060" : "user://photos");
         DirAccess.MakeDirRecursiveAbsolute(directory);
         string file = directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "Slipcrest-{0}-{1}.png", (int)Time.GetUnixTimeFromSystem(), (long)Time.GetTicksMsec()));
-        Image output = game.views[0].As<SubViewport>().GetTexture().GetImage();
-        Error result = output.SavePng(file);
+        using Image output = game.views[0].As<SubViewport>().GetTexture().GetImage();
+        // Keep the viewport readback on the render thread. The captured image
+        // is private, so compression and file IO can run during playback.
+        Error result = game.demo ? output.SavePng(file) : await Task.Run(() => output.SavePng(file));
         last_photo = result == Error.Ok ? file : "";
         taking = false;
+        if (!GodotObject.IsInstanceValid(game)) return;
         game.notify_user(result == Error.Ok ? "Photo saved  •  Slipcrest / photos" : "Photo unavailable");
     }
 
