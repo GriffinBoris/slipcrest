@@ -85,6 +85,7 @@ func ride(model: int, tread: int, depth: float, speed: float, test: int) -> floa
 	var yaw := 0.
 	var valid := true
 	var cut := 0.
+	var carried := 0.
 	for i in ticks:
 		var gas := .60 if test in [SLALOM,RELEASE] else 0.
 		var brake := 1. if test==STOP else .7 if test==RELEASE and i<105 else 0.
@@ -95,11 +96,13 @@ func ride(model: int, tread: int, depth: float, speed: float, test: int) -> floa
 		pitch = maxf(pitch,absf(m.basis.z.y))
 		yaw = maxf(yaw,absf(m.spin.y))
 		cut = maxf(cut,m.rut_depth)
+		carried = maxf(carried,m.physics.Buoyed)
 		if not valid or m.disabled>0. or (test==STOP and m.v.length()<3.):
 			break
 
 	var name := "rig %d tread %d water %.2f m entry %.0f m/s drive %d" % [model,tread,depth,speed,test]
-	expect(valid and m.crash_count==0 and cut>.01,"upright with ruts "+name)
+	# A machine that the water carries leaves no ruts below it.
+	expect(valid and m.crash_count==0 and (cut>.01 or carried>.8 and speed>12.),"upright with ruts "+name)
 	if test==STOP:
 		worst_pitch = maxf(worst_pitch,pitch)
 		var distance:float = m.p.z-START.y
@@ -127,6 +130,7 @@ func run():
 			if stress:
 				for speed in [8.,28.]:
 					ride(model,0,depth,speed,COAST)
+			ride(model,0,depth,6.,SLALOM)
 			for tread in [0,1,2] if stress else [0]:
 				var stop := ride(model,tread,depth,17.,STOP)
 				if tread==0:

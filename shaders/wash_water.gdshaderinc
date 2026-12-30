@@ -12,7 +12,7 @@ varying vec2 local_pos;
 
 // A fixed shoreline with a denser grid near the current camera. Both
 // views sample the same world-space waves even on opposite banks.
-float displacement(float height) { return .135*tanh(height/.135); }
+float displacement(float height) { return .24*tanh(height/.24); }
 
 void vertex() {
 	vec2 extent = vec2(148.,148./1.45);

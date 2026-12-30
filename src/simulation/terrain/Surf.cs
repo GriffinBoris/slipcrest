@@ -42,6 +42,13 @@ internal static class Surf
         return flooded && Wash.Contains(x, z) ? Wash.Level : double.NegativeInfinity;
     }
 
+    // How fast the water comes up under something that moves across the waves.
+    internal static double Rise(double x, double z, double vx, double vz, double seconds)
+    {
+        const double ahead = .04;
+        return (Level(x + vx * ahead, z + vz * ahead, seconds + ahead) - Level(x, z, seconds)) / ahead;
+    }
+
     internal static double Level(double x, double z, double seconds) =>
         Elevation(x, z, Coast.Height(x, z), Coast.Sample(x, z).Y, seconds);
 }

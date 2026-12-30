@@ -111,10 +111,8 @@ func race(g, bank:=false):
 		if g.active==2: inputs.append(Drive.control(g.riders[1],not bank,.9))
 		g.advance(DT,inputs)
 		for i in g.active:
-			for w in g.riders[i].wheels:
-				if w.contact and w.hit.y+w.sink<Kind.WashLevel and absf(w.hit.z-Kind.WashCenter.y)<90.:
-					wet[i]+=1
-					break
+			# A quick rider skims most of the ford without touching the bed.
+			if g.riders[i].physics.Buoyed>0. and absf(g.riders[i].p.z-Kind.WashCenter.y)<90.: wet[i]+=1
 		if ev.ended: break
 	expect(ev.ended,"the race ended")
 	for i in g.active:

@@ -64,6 +64,47 @@ public partial class CoastalFixture : RefCounted
         return Fail("time limit");
     }
 
+    /// <summary>Ride straight out to sea. Returns the seconds and metres ridden
+    /// past the last ground the tires touched, the speed at the end, and whether
+    /// the machine was brought back to shore. A log gives one line per half second.</summary>
+    public Godot.Collections.Dictionary PutToSea(int model, float x, float speed, float gas, float turn, double seconds, bool log)
+    {
+        using var sand = new Sand(7);
+        using var rider = Machine.Create(sand, model);
+        var start = Strand(x, 45);
+        rider.spawn(start, PI);
+        rider.v = new(0, 0, -speed);
+        rider.gear = speed > 22 ? 5 : speed > 14 ? 4 : 2;
+        foreach (var w in rider.physics.Wheels) w.speed = speed / w.radius;
+        const double dt = 1.0 / 120;
+        double afloat = 0, low = 9, air = 0;
+        var left = Vector3.Zero;
+        bool lost = false;
+        string lines = "";
+        int tick = 0;
+        for (; tick < seconds * 120 && !lost && rider.crash_count == 0; ++tick)
+        {
+            double bed = sand.height(rider.p.X, rider.p.Z), level = Surf.Level(rider.p.X, rider.p.Z, sand.soil.SeaClock);
+            rider.step(dt, gas, 0, level - bed > 1 ? turn : 0, 0, 0, false);
+            bool deep = level - bed > 1.2;
+            if (deep)
+            {
+                if (afloat == 0) left = rider.p;
+                afloat += dt;
+                low = Min(low, rider.p.Y - level);
+                if (!rider.grounded) air += dt;
+            }
+            var before = rider.p;
+            var pace = rider.v.Length();
+            lost = rider.SeekShore(dt);
+            sand.settle(dt);
+            if (lost) { rider.p = before; rider.v = Vector3.Back * pace; }
+            if (log && tick % 60 == 59) lines += $" {rider.v.Length():0.0}/{level - bed:0.0}/{before.Y - level:+0.00;-0.00}{(rider.grounded ? "" : "a")}";
+        }
+        return new() { ["time"] = afloat, ["distance"] = afloat > 0 ? (rider.p - left).Length() : 0, ["speed"] = rider.v.Length(),
+            ["lost"] = lost, ["low"] = low, ["air"] = air, ["falls"] = rider.crash_count, ["log"] = lines, ["at"] = rider.p };
+    }
+
     public int RoomStart(FriendLink link, int site) => link.Launch(site);
     public double Depth(Sand sand, Vector2 p) => sand.soil.Water(p.X, p.Y, sand.height(p.X, p.Y)).Depth;
     public double Level(Vector2 p, double t) => Surf.Level(p.X, p.Y, t);

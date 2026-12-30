@@ -104,9 +104,10 @@ public partial class VehicleDynamics
         Contacts = Fronts = 0;
         Reaction = RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = 0;
         Dust = dust;
-        if (position.Z < Coast.Blend && position.Y < 2 && sand.Coastal)
-            Ford(position, basis, v, spin, sand.SeaClock);
+        Buoyed = 0;
         double leftWake = 0, rightWake = 0;
+        double fore = double.NegativeInfinity, aft = fore;
+        _swell = 0;
         foreach (var w in _wheels)
         {
             var arm = basis * w.anchor;
@@ -118,7 +119,15 @@ public partial class VehicleDynamics
             double radius = w.radius;
             double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, n.Dot(basis.Y));
             var wash = sand.Water(center.X, center.Z, floor);
+            if (wash.Depth > 0)
+            {
+                if (Max(fore, aft) == double.NegativeInfinity && center.Z < Coast.Blend)
+                    _swell = Surf.Rise(center.X, center.Z, v.X, v.Z, sand.SeaClock);
+                if (w.front) fore = Max(fore, wash.Surface);
+                else aft = Max(aft, wash.Surface);
+            }
             WheelImmersion wet = default;
+            double paddle = 0;
             double lead = w.anchor.X < 0 ? rightWake : leftWake;
             bool old = w.contact;
             w.contact = gap < _leg.Sag && basis.Y.Dot(n) > .18;
@@ -174,9 +183,11 @@ public partial class VehicleDynamics
                 if (wash.Depth > 0)
                 {
                     wet = Immersion(w, wash, position.Y + leg.Y, basis, lead, v, spin);
-                    // The spring carries both ground reaction and buoyancy.
-                    // Only the part of that load borne by the bed makes grip.
-                    load = Max(0, load - wet.Buoyancy * n.Y);
+                    // The spring carries both the ground and the water. Only
+                    // the part of that load borne by the bed makes grip, so a
+                    // tire that rides up on the water lets go of the ground.
+                    paddle = WaterLoad(w, wet, basis, arm, v, spin, out double lift);
+                    load = Max(0, load - Max(0, lift) * n.Y);
                 }
                 w.bend = Bend;
                 if (gap < -_leg.Travel) BumpStop(leg, face, -_leg.Travel - gap);
@@ -252,24 +263,25 @@ public partial class VehicleDynamics
                 w.sink = w.caught = w.side_force = w.loose = w.moisture = w.strike = 0;
                 w.compression = -_leg.Sag;
                 if (wash.Depth > 0)
-                    wet = Immersion(w, wash, position.Y + arm.Y + basis.Y.Y * w.compression, basis, lead, v, spin);
-            }
-            if (wet.Height > 0)
-            {
-                if (w.front)
                 {
-                    if (w.anchor.X < 0) rightWake = wet.Height;
-                    else leftWake = wet.Height;
+                    wet = Immersion(w, wash, position.Y + arm.Y + basis.Y.Y * w.compression, basis, lead, v, spin);
+                    paddle = WaterLoad(w, wet, basis, arm, v, spin, out _);
                 }
-                WaterLoad(w, wet, basis, arm, v, spin);
+            }
+            if (w.front && wet.Height > 0)
+            {
+                if (w.anchor.X < 0) rightWake = wet.Height;
+                else leftWake = wet.Height;
             }
             Pickup(w, load);
             w.force = load;
             double previous = w.speed;
-            w.speed = WheelSpeed(w.speed, engine * radius, push, radius, driven, brake);
+            w.speed = WheelSpeed(w.speed, engine * radius, push + paddle, radius, driven, brake);
             w.angle = Mathf.Wrap(w.angle + w.speed * _dt, -PI, PI);
             if (driven && !w.contact) Reaction -= WheelInertia * (w.speed - previous) / _dt;
         }
+        if (Max(fore, aft) > position.Y - Com) Ford(basis, position, v, spin, fore, aft);
+        Buoyed /= _mass * 9.81;
     }
 
     private WheelImmersion Immersion(Tire tire, Wash wash, double hubY, Basis basis, double lead,
@@ -288,9 +300,12 @@ public partial class VehicleDynamics
     // A tire can skim the water with the suspension at full extension.
     // Integrate fluid pressure at the same point used for the moment so
     // chassis rotation cannot turn dissipative drag into propulsion.
-    private void WaterLoad(Tire tire, WheelImmersion wet, Basis basis, Vector3 arm,
-        Vector3 velocity, Vector3 spin)
+    // Returns the thrust of the tread, which loads the axle.
+    private double WaterLoad(Tire tire, WheelImmersion wet, Basis basis, Vector3 arm,
+        Vector3 velocity, Vector3 spin, out double lift)
     {
+        lift = 0;
+        if (wet.Height <= 0) return 0;
         var hub = arm + basis.Y * (float)tire.compression;
         var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
         var lever = hub + Vector3.Up * (float)wet.Center;
@@ -298,10 +313,18 @@ public partial class VehicleDynamics
         var left = new Vector3(axle.X, 0, axle.Z);
         left = left.LengthSquared() > .0001f ? left.Normalized() : Vector3.Right;
         var forward = left.Cross(Vector3.Up);
-        var drag = wet.Drag(motion.Dot(forward), motion.Dot(left), motion.Y, _leg.Load);
-        var force = forward * (float)drag.Along + left * (float)drag.Across
-                    + Vector3.Up * (float)(drag.Vertical + wet.Buoyancy);
+        var push = wet.Push(Skims[_kind], motion.Dot(forward), motion.Dot(left), motion.Y - _swell,
+            tire.speed * tire.radius, _leg.Load);
+        lift = push.Vertical + wet.Buoyancy;
+        // A leaning tread throws the water to its low side.
+        double across = push.Across + .6 * Max(0, push.Vertical) * basis.Y.Dot(left);
+        var force = forward * (float)push.Along + left * (float)across + Vector3.Up * (float)lift;
         Force += force;
-        Moment += lever.Cross(force);
+        // The rider sits back against the drag, so it cannot trip the machine.
+        var moment = lever.Cross(force);
+        double dive = lever.Y * push.Along * forward.Dot(basis.Z);
+        Moment += moment - basis.X * (float)(.75 * Max(0, dive));
+        Buoyed += lift;
+        return push.Thrust;
     }
 }

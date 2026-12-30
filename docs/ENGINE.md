@@ -34,7 +34,7 @@ Copper Run attaches a `DeliveryRoute`. Its road map, Red Basin geometry and loca
 
 `Wash.Sample` measures water above the edited bed at Heron Wash. `TerrainField.Flooded` controls both wet contact and presentation. Local rides flood the wash. Release network sessions use a dry wash. A compatible loopback relay can exercise wet rooms in Debug. The sea and coastal creek have their own water model in either case.
 
-Wheel immersion affects traction and resistance. `WakeHistory` records disturbances on physics ticks. `WakeField` reconstructs visible waves, foam and sediment for the cameras and replay. Waves drawn on the GPU never drive a tire. `HeronRun` tests directed gate crossings and remembers the ford or bank separately for each rider.
+Water pushes on every wet tire and on the frame. `WheelImmersion.Push` turns speed into pressure under the sloping tread, so a fast machine rides on the surface and settles as it slows. Spinning driven wheels add thrust. The `Skims` table in `VehicleDynamics.Fording.cs` sets this for each vehicle. A machine that water carries counts as grounded, and `SeekShore` returns it to land only once it sinks. `WakeHistory` records tires and bows on physics ticks. `WakeField` reconstructs waves for four seconds and the foam trail for eight, for the cameras and replay. Waves drawn on the GPU never drive a tire. `HeronRun` tests directed gate crossings and remembers the ford or bank separately for each rider.
 
 ## Loading and drawing
 

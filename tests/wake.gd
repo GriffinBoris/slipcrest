@@ -32,7 +32,7 @@ func skip() -> int:
 	for i in 21:
 		rail.step(DT,0.,0.,0.,0.,0.,false)
 		water.settle(DT)
-		expect(not rail.grounded, "skimming tread stays clear of the bed")
+		expect(rail.physics.Contacts==0, "skimming tread stays clear of the bed")
 		if i==0:
 			trail.Sample(rail,water.clock,1)
 			expect(trail.Read(water.clock)==4, "all four free wheels make waves")
@@ -91,14 +91,14 @@ func run():
 	var crossing:int=trail.Read(first+.1)
 	expect(crossing>0 and crossing<live and trail.Center(0).y<latest.y-5.,"seek moves emission back up the channel")
 	expect(trail.Read(s.clock)==live and trail.Center(0)==latest,"live restoration")
-	expect(trail.Read(last+4.01)==0,"expiry")
+	expect(trail.Read(last+4.5)>0 and trail.Read(last+8.01)==0,"foam outlasts the waves and then goes")
 	expect(absf(trail.Speed(.001)-sqrt(.00981))<.0001,"long-wave limit")
 	expect(trail.Speed(.5)>trail.Speed(.1) and trail.Speed(100.)<1.94,"finite-depth speed")
 	var t:float=s.clock
 	expect(trail.Sample(m,t-1.,1) and trail.Count==0,"clock restart clears prior run")
 	trail.Clear()
 	# Worst case for the fixed buffer. Forty tires in the water continuously,
-	# for longer than an entire replay and all four seconds of visible decay.
+	# for longer than an entire replay and all eight seconds of visible decay.
 	m.spawn(Vector2(429.,-1373.))
 	for tick in 32:
 		m.step(DT,.8,0.,0.,0.,0.,false)
@@ -106,9 +106,9 @@ func run():
 	m.v.z=15.
 	for tick in 630:
 		trail.Sample(m,tick/30.,10)
-	expect(trail.Count==19280 and trail.Read(20.99)==4800,"bounded ring retains all forty tires")
+	expect(trail.Count>=25200 and trail.Count<=30100 and trail.Read(20.99)==6400,"bounded ring retains all forty tires")
 	var then:int=trail.Read(9.)
-	expect(then==4800 and trail.Pulse(0).x==0.,"full wake at oldest replay cursor")
+	expect(then==6400 and trail.Pulse(0).x==0.,"full wake at oldest replay cursor")
 	expect(not trail.Sample(m,629./30.,10),"duplicate time emits no impulses")
 	trail.Profile(m,21.)
 	print("  ",wet," wet samples, ",floating," free tread pulses, peak wave %.2f / silt %.2f"%[max_energy,max_silt])

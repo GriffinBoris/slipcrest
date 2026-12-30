@@ -3,7 +3,7 @@ using Slipcrest.Runtime;
 
 namespace Slipcrest.Rendering.Terrain;
 
-/// <summary>Accumulate the last four seconds of tire contacts in one additive
+/// <summary>Accumulate the last eight seconds of wakes in one additive
 /// draw. This work is independent of the render resolution and frame rate.</summary>
 internal sealed class WakeField
 {
@@ -31,6 +31,7 @@ internal sealed class WakeField
         _batch = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform2D,
+            UseColors = true,
             UseCustomData = true,
             Mesh = new QuadMesh { Size = Vector2.One },
             InstanceCount = WakeHistory.Batch,
@@ -44,6 +45,7 @@ internal sealed class WakeField
         });
         // A zero-energy stamp compiles the additive pass before first contact.
         _batch.SetInstanceTransform2D(0, Transform2D.Identity);
+        _batch.SetInstanceColor(0, new Color(0, 1, 1, 0));
         _batch.SetInstanceCustomData(0, new Color(0, 0, 0, 0));
         _batch.VisibleInstanceCount = 1;
         _field.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;

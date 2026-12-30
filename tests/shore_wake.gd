@@ -93,7 +93,7 @@ func inspect():
 	ride.prefs.values[11] = 2 if optics.ends_with("_light.gdshader") else 1
 	ride.prefs.apply_scale(ride)
 	expect(sea.material_override.shader.resource_path!=optics and shader("wake_mask")==3,"live quality change")
-	ride.WaterAt(t+4.1)
+	ride.WaterAt(t+8.1)
 	expect(sea.WakeCount==0 and shader("wake_mask")==0,"expire without a new physics sample")
 	ride.WaterAt(t)
 	await draw()

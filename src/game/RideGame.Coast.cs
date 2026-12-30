@@ -3,6 +3,7 @@ using Slipcrest.Camera;
 using Slipcrest.World;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
+using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Runtime;
 
@@ -16,9 +17,9 @@ public partial class Machine
 
     private Stranding _stranding;
 
-    // Remember a firm landing per rider. Transient green water over the
-    // bow does not trigger a recovery. This works for a stopped or crashed
-    // machine as well as one under power.
+    // Remember a firm landing per rider. Only sinking brings a machine back:
+    // one that still has speed is skimming or punching through a wave. This
+    // works for a stopped or crashed machine as well as one under power.
     internal bool SeekShore(double dt)
     {
         if (p.Y > 3.0)
@@ -37,8 +38,9 @@ public partial class Machine
         }
         double level = Surf.Level(p.X, p.Z, sand.soil.SeaClock);
         double under = level - p.Y;
-        _stranding.Flooding = Max(0, _stranding.Flooding + dt * (under > .015 ? 1 : -2));
-        if (under < .59 && _stranding.Flooding < .36) return false;
+        double carried = Smooth(4, 9, new Vector2(v.X, v.Z).Length());
+        _stranding.Flooding = Max(0, _stranding.Flooding + dt * (under > .08 ? 1 - carried : -2));
+        if (under < .59 + .6 * carried && _stranding.Flooding < .45) return false;
         var home = _stranding.Landing;
         if (!home.HasValue || at.DistanceSquaredTo(home.Value) > 150 * 150 ||
             sand.soil.Height(home.Value.X, home.Value.Y) < .44)

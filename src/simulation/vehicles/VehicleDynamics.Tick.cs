@@ -104,7 +104,13 @@ public partial class VehicleDynamics
             Touchdown, Grounded, Flying, Air);
         StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
         Pivot = 0;
-        Grounded = Contacts > 0;
+        // Water that carries the machine is ground to ride on, not a jump.
+        Grounded = Contacts > 0 || Buoyed > .2;
+        if (Contacts == 0)
+        {
+            Surface = Vector3.Up;
+            LandingSpeed = Max(0, -.6 * Velocity.Y);
+        }
         if (!Predicting) SampleRut(dt);
         Work = Mix(Work, SandWork, 1 - Exp(-dt * 17));
         SurfacePulse = Grounded ? Max(Min(Pulse, 1), SurfacePulse - dt * 4) : 0;

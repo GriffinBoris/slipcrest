@@ -8,7 +8,7 @@ namespace Slipcrest.Rendering.Effects;
 
 public partial class WheelSpray
 {
-    private readonly double[] _spray = new double[4];
+    private readonly double[] _spray = new double[4], _tail = new double[4];
 
     // Sample signed shear before the next wheel impulse. A coasting, locked
     // or unloaded tire cannot produce a powered fan.
@@ -21,10 +21,11 @@ public partial class WheelSpray
         for (int i = 0; i < m.Wheels.Length; i++)
         {
             var tire = m.Wheels[i];
-            _spray[i] = _thrust[i] = _sideways[i] = 0;
+            _spray[i] = _thrust[i] = _sideways[i] = _tail[i] = 0;
             if (!tire.contact || tire.force < 5)
             {
-                _contact[i] = null;
+                if (Skims(m, tire, sand, out var edge, out double cut)) pickup = Max(pickup, Splash(m, i, edge, cut, rolling));
+                else _contact[i] = null;
                 continue;
             }
             var at = tire.hit + Vector3.Up * (float)(tire.sink + .049);
@@ -53,18 +54,50 @@ public partial class WheelSpray
             // Reconstruct from the same contact pose for local and network riders.
             var water = sand.Water(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink);
             double depth = water.Depth;
-            if (depth > 0)
-            {
-                _spray[i] = Smooth(.003, .13, depth);
-                at.Y = Max(at.Y, (float)water.Surface + .025f);
-                _frontShare = Max(_frontShare, .54 * rolling * _spray[i]);
-                pickup = Max(pickup, .76 * _spray[i] * Smooth(1, 14, m.Velocity.Length()));
-            }
-            _origin[i] = _contact[i] is Vector3 last && last.DistanceSquaredTo(at) <= 25 ? last : at;
-            _contact[i] = at;
+            if (depth > 0) pickup = Max(pickup, Splash(m, i, new(at.X, Max(at.Y, (float)water.Surface + .025f), at.Z), depth, rolling));
+            else Place(i, at);
         }
         return pickup;
     }
+
+    private void Place(int i, Vector3 at)
+    {
+        _origin[i] = _contact[i] is Vector3 last && last.DistanceSquaredTo(at) <= 25 ? last : at;
+        _contact[i] = at;
+    }
+
+    // A tire on the water throws its spray from the waterline.
+    private static bool Skims(VehicleDynamics m, Tire tire, SandSimulation sand, out Vector3 edge, out double cut)
+    {
+        edge = m.Position + m.Orientation * (tire.anchor + Vector3.Up * (float)tire.compression);
+        cut = 0;
+        var water = sand.Water(edge.X, edge.Z, sand.Height(edge.X, edge.Z));
+        if (water.Depth <= 0) return false;
+        cut = Min(water.Depth, water.Surface - edge.Y + tire.radius);
+        edge.Y = (float)water.Surface + .025f;
+        return cut > .003 && cut < 2.2 * tire.radius;
+    }
+
+    // Sheets to the sides from every tire, and a tall tail behind a driven one
+    // that spins or skims.
+    private double Splash(VehicleDynamics m, int i, Vector3 at, double depth, double rolling)
+    {
+        var tire = m.Wheels[i];
+        double speed = m.Velocity.Length(), spin = Abs(tire.speed * tire.radius);
+        _spray[i] = Smooth(.003, .13, depth) * Smooth(.2, 3, Max(speed, spin));
+        if (!tire.front)
+        {
+            _tail[i] = Smooth(.003, .05, depth) * Max(Smooth(3, 16, spin - speed), .8 * Smooth(8, 20, speed));
+            _spray[i] = Max(_spray[i], _tail[i]);
+        }
+        _frontShare = Max(_frontShare, .54 * rolling * _spray[i]);
+        Place(i, at);
+        return Max(.76 * _spray[i] * Smooth(1, 14, speed), .9 * _tail[i]);
+    }
+
+    private Vector3 Rooster(VehicleDynamics m, int i, float scatter, float rise) =>
+        m.Velocity.Slide(Vector3.Up) * _rng.RandfRange(.10f, .30f) + m.Orientation.X * scatter * .9f
+        + Vector3.Up * (float)((2.2 + 6.6 * rise) * (.4 + .6 * _tail[i]));
 
     public int Wheel(VehicleDynamics m, bool jet)
     {
@@ -167,6 +200,7 @@ public partial class WheelSpray
                 velocity = m.Velocity.Slide(Vector3.Up) * (tire.front ? .32f : .11f)
                     + left * (fan * (side * .59f + scatter * .42f))
                     + Vector3.Up * (float)(.5 + fan * (.21 + .76 * packet));
+                if (_rng.Randf() < .8f * _tail[i]) velocity = Rooster(m, i, scatter, (float)packet);
                 size = .83 + 1.6 * packet;
             }
             _skipped[Active] = false;

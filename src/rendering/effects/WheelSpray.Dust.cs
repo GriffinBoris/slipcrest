@@ -105,7 +105,9 @@ public partial class WheelSpray
             + m.Orientation.X * (fan * (side * .55f + scatter * .30f))
             + Vector3.Up * (.35f + fan * (.16f + .50f * rise));
         double density = Min(1.9, (.55 + .17 * fan) * (.5 + .7 * _spray[i]));
-        _puffs[_head] = new(Source(m, i, scatter, lag), velocity, dt * (lag - 1), _rng.RandfRange(.34f, .66f),
+        bool tail = _rng.Randf() < .75f * _tail[i];
+        if (tail) velocity = Rooster(m, i, scatter * .6f, rise);
+        _puffs[_head] = new(Source(m, i, scatter, lag), velocity, dt * (lag - 1), tail ? _rng.RandfRange(.6f, 1.1f) : _rng.RandfRange(.34f, .66f),
             density, _rng.Randf(), _rng.Randf(), .12, true, true);
         _head = (_head + 1) % DustCount;
     }

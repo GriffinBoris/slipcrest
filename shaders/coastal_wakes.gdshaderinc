@@ -21,7 +21,7 @@ vec3 read_wake(vec3 page,vec2 offset){
 }
 
 float crest_height(float wave){
-	return .137*tanh(wave/.137);
+	return .24*tanh(wave/.24);
 }
 
 float swell_height(vec3 page,vec2 offset){

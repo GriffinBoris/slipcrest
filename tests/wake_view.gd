@@ -71,9 +71,9 @@ func inspect():
 	g.prefs.apply_scale(g)
 	expect(water.Optics!=optical and water.material_override.get_shader_parameter("disturbed"),
 		"changing terrain detail preserves active wake")
-	water.Display(g.sand.clock+4.1)
+	water.Display(g.sand.clock+8.1)
 	expect(water.WakeCount==0 and not water.material_override.get_shader_parameter("disturbed"),
-		"four-second wake expires without another wet frame")
+		"eight-second wake expires without another wet frame")
 
 func run():
 	if DisplayServer.get_name()=="headless":

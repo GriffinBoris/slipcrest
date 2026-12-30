@@ -7,14 +7,18 @@ using static Slipcrest.Simulation.MathEx;
 namespace Slipcrest.Rendering.Terrain;
 
 /// <summary>World-space impulses for the water surface. They are read-only
-/// observations of the tires and never feed forces or mass back to the bed.</summary>
+/// observations of the machines and never feed forces or mass back to the bed.</summary>
 internal sealed class WakeHistory
 {
-    internal const int Rate = 30, PerFrame = 10 * 4, Seconds = 4;
-    internal const int Batch = (Rate * Seconds + 1) * PerFrame;
+    // Each machine leaves one pulse per tire and one for its bow. Waves are gone
+    // after four seconds. The foam behind them stays for the rest.
+    internal const int Rate = 30, PerFrame = 10 * 5, Waves = 4, Seconds = 8;
+    // The newest pulses come first, so only the oldest foam of a crowd is lost.
+    internal const int Batch = 6400;
     // Keep the entire instant replay, including the approach to its first frame.
     private const int Capacity = (Rate * (Seconds + 12) + 2) * PerFrame;
-    private readonly record struct Pulse(double Time, float X, float Z, Vector2 Axis, float Speed, float Wave, float Silt);
+    private readonly record struct Pulse(double Time, float X, float Z, Vector2 Axis, float Speed, float Wave, float Silt,
+        float Foam, float Girth);
     private readonly Pulse[] _pulses = new Pulse[Capacity];
     private int _write, _thisFrame;
     private double _last = double.NegativeInfinity;
@@ -52,6 +56,9 @@ internal sealed class WakeHistory
         }
         else if (Abs(body.Position.X - Wash.X) > Wash.Radius + 5 ||
                  Abs(body.Position.Z - Wash.Z) > Wash.Radius / Wash.Aspect + 5) return;
+        double share = body.Mass * VehicleDynamics.Gravity / body.Wheels.Length;
+        double heft = Pow(share / 900, .33);
+        Bow(body, seaTime, heft);
         foreach (var tire in body.Wheels)
         {
             var arm = body.Orientation * (tire.anchor + Vector3.Up * (float)tire.compression);
@@ -74,30 +81,55 @@ internal sealed class WakeHistory
             double width = Clamp(tire.width / .28, .38, 1.6);
             double swept = Clamp(agitation / 20, 0, 1.8);
             double wave = immersion * width * swept * (.6 + .4 * Smooth(.24, 4, agitation));
-            double load = Clamp(tire.force * body.Wheels.Length / (body.Mass * VehicleDynamics.Gravity), 0, 1.5);
+            // A tire that skims is barely wet, but the water it throws aside
+            // still carries its share of the machine.
+            double carried = Min(1, 330 * speed * speed * tire.width * Min(depth, tire.radius) / share);
+            wave = Max(wave, .8 * carried * heft * Smooth(4, 12, speed));
+            double paddle = tire.front ? 0 : Smooth(2, 14, spin - speed) * Smooth(.01, .1, depth);
+            double foam = Max(.75 * carried * Smooth(5, 14, speed), paddle) * heft;
+            double load = Clamp(tire.force / share, 0, 1.5);
             double scour = tire.contact ? Smooth(.002, .075, depth) *
                 (.24 + .76 * Smooth(.1, 1.2, load)) * (.25 + .75 * Smooth(.5, 10, tire.slip)) : 0;
             double silt = width * swept * scour * (.4 + .6 * tire.loose);
-            if (wave + silt < .001 || !double.IsFinite(wave + silt)) continue;
-            _pulses[_write] = new(_last, point.X, point.Z,
-                speed > .2 ? motion / (float)speed : Vector2.Down, Celerity(depth),
-                (float)wave, (float)silt);
-            _write = (_write + 1) % Capacity;
-            if (Count < Capacity) ++Count;
-            if (++_thisFrame == PerFrame) return;
+            Add(new(_last, point.X, point.Z, speed > .2 ? motion / (float)speed : Vector2.Down, Celerity(depth),
+                (float)wave, (float)silt, (float)foam, (float)(.8 + .35 * width)));
         }
+    }
+
+    // A frame that ploughs through the water pushes a broad wave ahead of it.
+    private void Bow(VehicleDynamics body, double? seaTime, double heft)
+    {
+        var at = body.Position + body.Orientation.Z * (float)(.5 * body.Wheelbase);
+        double level = seaTime is { } t ? Surf.Level(at.X, at.Z, t) : Wash.Level;
+        double draft = body.Draft(level);
+        var motion = new Vector2(body.Velocity.X, body.Velocity.Z);
+        double speed = motion.Length();
+        if (draft <= .01 || speed < .5) return;
+        double wave = Smooth(0, .3, draft) * Min(1.5, speed / 5) * heft;
+        Add(new(_last, at.X, at.Z, motion / (float)speed, Celerity(1), (float)wave, 0,
+            (float)(.6 * wave * Smooth(2, 7, speed)), (float)(1.1 + body.BodyRadius)));
+    }
+
+    private void Add(in Pulse pulse)
+    {
+        if (_thisFrame >= PerFrame || !(pulse.Wave + pulse.Silt + pulse.Foam >= .001f)) return;
+        ++_thisFrame;
+        _pulses[_write] = pulse;
+        _write = (_write + 1) % Capacity;
+        if (Count < Capacity) ++Count;
     }
 
     // The wash fits on a single fixed canvas. Both cameras on the coast
     // sample the same impulses on smaller, movable sections of the grid.
-    internal const int Width = 960, Height = 672, Stride = 12;
+    internal const int Width = 960, Height = 672, Stride = 16;
     internal const float PixelsPerMetre = 3.2f;
     internal static Vector2 Scale => new(PixelsPerMetre / Width, PixelsPerMetre / Height);
 
     internal int Write(double time, Span<float> target) =>
         Write(time, target, new(Wash.X, Wash.Z), new(Width, Height), PixelsPerMetre);
 
-    // Each instance has two affine rows, then age, speed, energy and sediment.
+    // Each instance has two affine rows, then foam, girth and reach, then age,
+    // speed, energy and sediment.
     internal int Write(double time, Span<float> target, Vector2 center, Vector2I pixels, float pitch)
     {
         int n = 0, index = _write;
@@ -111,7 +143,11 @@ internal sealed class WakeHistory
             if (age >= Seconds) break;
             float x = (pulse.X - center.X) * pitch;
             float y = (pulse.Z - center.Y) * pitch;
-            float size = 2 * pitch * (1.75f + pulse.Speed * (float)age);
+            // Old foam changes slowly. Draw every other pulse at twice the weight.
+            bool foam = age >= Waves;
+            if (foam && (pulse.Foam < .01f || ((long)Round(pulse.Time * Rate) & 1) != 0)) continue;
+            float reach = foam ? pulse.Girth * (1.1f + .32f * (float)age) : 1.75f * pulse.Girth + pulse.Speed * (float)age;
+            float size = 2 * pitch * reach;
             if (Abs(x) > w + size * .5f || Abs(y) > h + size * .5f) continue;
             var slot = target.Slice(n * Stride, Stride);
             // Orient the crests across the instantaneous sweep, including a slide.
@@ -121,10 +157,14 @@ internal sealed class WakeHistory
             slot[2] = slot[6] = 0;
             slot[3] = w + x;
             slot[7] = h + y;
-            slot[8] = (float)age;
-            slot[9] = pulse.Speed;
-            slot[10] = pulse.Wave;
-            slot[11] = pulse.Silt;
+            slot[8] = foam ? 2 * pulse.Foam : pulse.Foam;
+            slot[9] = pulse.Girth;
+            slot[10] = reach;
+            slot[11] = 0;
+            slot[12] = (float)age;
+            slot[13] = pulse.Speed;
+            slot[14] = pulse.Wave;
+            slot[15] = pulse.Silt;
             ++n;
         }
         return n;

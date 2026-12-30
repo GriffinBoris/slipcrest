@@ -158,7 +158,7 @@ public partial class RideEvents : Node3D
         STYLE => "3",
         CUSTOM => "6-r6",
         DRAG => "7-mirage",
-        HERON => "8-wash3",
+        HERON => "8-wash4",
         _ => ""
     };
 

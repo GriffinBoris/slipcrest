@@ -31,7 +31,7 @@ public partial class WakeProbe : RefCounted
     public Vector4 Pulse(int index)
     {
         if (index < 0 || index >= Active) return default;
-        int k = index * WakeHistory.Stride + 8;
+        int k = index * WakeHistory.Stride + 12;
         return new(_batch[k], _batch[k + 1], _batch[k + 2], _batch[k + 3]);
     }
 
