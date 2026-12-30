@@ -3,7 +3,6 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
 using Slipcrest.Input;
-using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
 
@@ -113,8 +112,10 @@ public partial class RidePreferences : RefCounted
     public double baseline_ms = 0.0;
     public bool measuring = false;
     public int warmup = 0;
-    public float[] samples = Array.Empty<float>();
-    public float[] tail = Array.Empty<float>();
+    private readonly float[] _samples = new float[48], _tail = new float[360];
+    private int _sampleCount;
+    public int FrameCount { get; private set; }
+    private bool Adaptive => values[4].AsInt32() is > 0 and < PERFORMANCE;
     public double slow_ms = 0.0;
     public int spikes = 0;
     public double history_time = 0.0;
@@ -134,9 +135,10 @@ public partial class RidePreferences : RefCounted
         {
             baseline_ms = g.config.GetValue("render_test", "ms", 0.0).AsDouble();
         }
-        measuring = baseline_ms <= 0.0 && new GArray { 1, 2, 3 }.Contains(values[4].AsInt32());
+        _sampleCount = warmup = 0;
+        measuring = baseline_ms <= 0.0 && Adaptive;
         calibrated_light = baseline_ms > 37.0;
-        if (new GArray { 1, 2, 3 }.Contains(values[4].AsInt32()))
+        if (Adaptive)
         {
             scale = measuring || baseline_ms > 18.0 ? BALANCED : 1.0;
             fallback = calibrated_light;
@@ -146,21 +148,18 @@ public partial class RidePreferences : RefCounted
     public void observe(RideGame g, double dt)
     {
         double ms = dt * 1000.0;
-        Append(ref tail, (float)ms);
+        _tail[FrameCount++] = (float)ms;
         history_time += dt;
-        if (history_time >= 3.0 || tail.Length >= 360)
+        if (history_time >= 3.0 || FrameCount == _tail.Length)
         {
-            Array.Sort(tail);
-            slow_ms = tail[Math.Min(tail.Length - 1, (int)Math.Floor((double)(.99 * tail.Length)))];
+            var window = _tail.AsSpan(0, FrameCount);
+            window.Sort();
+            slow_ms = window[(int)(.99 * FrameCount)];
+            double threshold = Math.Max(33.34, window[FrameCount / 2] * 1.75);
             spikes = 0;
-            foreach (float duration in tail)
-            {
-                if (duration > Math.Max(33.34, tail[tail.Length / 2] * 1.75))
-                {
-                    spikes += 1;
-                }
-            }
-            tail = [];
+            foreach (float duration in window)
+                if (duration > threshold) spikes++;
+            FrameCount = 0;
             history_time = 0.0;
         }
         if (!measuring || g.mode != RideGame.Mode.GARAGE || g.updates.opened)
@@ -172,16 +171,16 @@ public partial class RidePreferences : RefCounted
         warmup += 1;
         if (warmup > 10 && !fallback)
         {
-            Append(ref samples, (float)ms);
+            _samples[_sampleCount++] = (float)ms;
         }
         if (dt > .060 && stalled >= 5 && !fallback)
         {
             baseline_ms = ms;
         }
-        else if (samples.Length >= 48 && !fallback)
+        else if (_sampleCount == _samples.Length && !fallback)
         {
-            Array.Sort(samples);
-            baseline_ms = samples[samples.Length / 2];
+            Array.Sort(_samples);
+            baseline_ms = _samples[_samples.Length / 2];
         }
         else
         {
@@ -297,8 +296,8 @@ public partial class RidePreferences : RefCounted
         }
         // Limit the orbit scene independently. Panel pixels and vehicle meshes
         // stay unchanged. The ride restores its own budget when launched.
-        bool orbit = new GArray { RideGame.Mode.GARAGE, RideGame.Mode.SHOP, RideGame.Mode.JOIN }.Contains(g.mode) && !district_view;
-        double draw_scale = orbit && new GArray { 1, 2, 3 }.Contains(values[4].AsInt32()) ? Math.Min(scale, BALANCED) : scale;
+        bool orbit = !district_view && g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
+        double draw_scale = orbit && Adaptive ? Math.Min(scale, BALANCED) : scale;
         int aa = values[AA].AsInt32();
         bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= 1.0);
         bool fast_aa = aa == 1 || (aa == 0 && !multi);
@@ -372,7 +371,7 @@ public partial class RidePreferences : RefCounted
         {
             return;
         }
-        bool adaptive = values[4].AsInt32() > 0 && values[4].AsInt32() < PERFORMANCE && (district_view || !g.demo);
+        bool adaptive = Adaptive && (district_view || !g.demo);
         if (adaptive && !fallback)
         {
             // One expensive shader compilation should never force this tier.
@@ -421,7 +420,7 @@ public partial class RidePreferences : RefCounted
             return;
         }
         recovery_delay = Math.Max(0.0, recovery_delay - elapsed);
-        double target = 1000.0 / new GArray { 60, 60, 45, 30 }[values[4].AsInt32()].AsInt32();
+        double target = 1000.0 / (values[4].AsInt32() switch { 2 => 45, 3 => 30, _ => 60 });
         slow = smooth > target * 1.10 ? slow + 1 : 0;
         fast = smooth <= target * 1.025 ? fast + 1 : 0;
         double next = scale;

@@ -122,7 +122,11 @@ func settings(g):
 	expect(prefs.fallback and not prefs.measuring and is_equal_approx(prefs.baseline_ms,46.),"live probe resists a single hitch")
 	for i in 260:
 		prefs.observe(g,.016)
-	expect(prefs.slow_ms>0. and prefs.tail.size()<360,"bounded frame history")
+	expect(prefs.slow_ms==16. and prefs.spikes==0 and prefs.FrameCount==72,"bounded frame history")
+	var fast:=Prefs.new()
+	for i in 360:
+		fast.observe(g,.04 if i%60==0 else .005)
+	expect(fast.FrameCount==0 and fast.slow_ms==40. and fast.spikes==6,"sample cap and high frame-time tail")
 	var slow:=Prefs.new()
 	slow.measuring=true
 	for i in 6:
