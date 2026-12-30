@@ -16,19 +16,18 @@ public partial class RideGame
         int count = joining_rescue || layout != 0 ? 2 : 1;
         if (_preparedViews < count)
         {
-            PreparePlaces(steps, SurveyView);
-            steps.Add("Preparing the night sky", 3, () => desert.conditions(2, 0, riders));
-            steps.Add("Preparing wind and dust", 3, () => desert.conditions(3, 0, riders));
-            steps.Add("Setting the light", 2, () => desert.conditions(weather, 0, riders));
+            // Dropping below native resolution changes framebuffer samples
+            // and shadow layouts. Draw both before adaptive scaling takes over.
+            if (high && prefs.Adaptive && !prefs.fallback)
+            {
+                steps.Add("Preparing adaptive quality", 1, () =>
+                    prefs.ApplyScale(this, prefs.scale >= RidePreferences.FULL ? RidePreferences.BALANCED : 1));
+                PrepareTier(steps);
+                steps.Add("Restoring ride quality", 1, () => prefs.apply_scale(this));
+            }
+            PrepareTier(steps);
         }
-        steps.Add("Settling the ground", 5, SettleViews);
-        if (_preparedViews < count)
-        {
-            // Adaptive quality can change MSAA and shadow layouts on leaving the garage.
-            PrepareVehicles(steps);
-            steps.Add("Preparing spray and wildlife", 4, () => _samples = DrawBatches());
-            steps.Add("Clearing the view", 1, ClearSamples);
-        }
+        else steps.Add("Settling the ground", 5, SettleViews);
         if (!session.playing && _replayViews < count)
         {
             steps.Add("Preparing the replay", 2, () =>
@@ -51,6 +50,18 @@ public partial class RideGame
         });
         steps.Add("Drawing the trail", 4, WaitForDraws());
         BeginLoading(steps);
+    }
+
+    private void PrepareTier(LoadingSteps steps)
+    {
+        PreparePlaces(steps, SurveyView);
+        steps.Add("Preparing the night sky", 3, () => desert.conditions(2, 0, riders));
+        steps.Add("Preparing wind and dust", 3, () => desert.conditions(3, 0, riders));
+        steps.Add("Setting the light", 2, () => desert.conditions(weather, 0, riders));
+        steps.Add("Settling the ground", 5, SettleViews);
+        PrepareVehicles(steps);
+        steps.Add("Preparing spray and wildlife", 4, () => _samples = DrawBatches());
+        steps.Add("Clearing the view", 1, ClearSamples);
     }
 
     // Render representative terrain in the actual subviewports behind the

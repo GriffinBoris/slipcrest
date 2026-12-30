@@ -107,6 +107,7 @@ public partial class RideGame
         prefs.open = false;
         atlas.open = false;
         mode = RideGame.Mode.RIDE;
+        prefs.last_frame_us = (long)Time.GetTicksUsec();
         prefs.apply_scale(this);
         hunt.freeze(false);
         if (life != null)

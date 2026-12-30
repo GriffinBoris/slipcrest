@@ -114,7 +114,7 @@ public partial class RidePreferences : RefCounted
     private readonly float[] _samples = new float[48], _tail = new float[360];
     private int _sampleCount;
     public int FrameCount { get; private set; }
-    private bool Adaptive => values[4].AsInt32() is > 0 and < PERFORMANCE;
+    internal bool Adaptive => values[4].AsInt32() is > 0 and < PERFORMANCE;
     public double slow_ms = 0.0;
     public int spikes = 0;
     public double history_time = 0.0;
@@ -282,8 +282,11 @@ public partial class RidePreferences : RefCounted
     }
 
     private static bool? _shortShadows;
+    internal bool RideShortShadows;
 
-    public void apply_scale(RideGame g)
+    public void apply_scale(RideGame g) => ApplyScale(g, null);
+
+    internal void ApplyScale(RideGame g, double? preview)
     {
         bool light = fallback || values[4].AsInt32() == PERFORMANCE;
         if (light)
@@ -298,7 +301,7 @@ public partial class RidePreferences : RefCounted
         // Limit the orbit scene independently. Panel pixels and vehicle meshes
         // stay unchanged. The ride restores its own budget when launched.
         bool orbit = g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
-        double draw_scale = orbit && Adaptive ? Math.Min(scale, BALANCED) : scale;
+        double draw_scale = preview ?? (orbit && Adaptive ? Math.Min(scale, BALANCED) : scale);
         int aa = values[AA].AsInt32();
         bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= 1.0);
         bool fast_aa = aa == 1 || (aa == 0 && !multi);
@@ -331,13 +334,15 @@ public partial class RidePreferences : RefCounted
         DirectionalLight3D sun = g.desert.key;
         sun.ShadowEnabled = values[SHADOWS].AsInt32() != 3;
         bool @short = values[SHADOWS].AsInt32() == 1 || (values[SHADOWS].AsInt32() == 0 && !full_detail);
-        // Resetting global shadow settings invalidates pipelines even on
-        // an ordinary resume with the same quality.
-        if (_shortShadows != @short)
+        // Replacing the global shadow filter invalidates compiled pipelines.
+        // Keep the ride's starting filter as resolution and split count adapt.
+        bool shortFilter = Adaptive && values[SHADOWS].AsInt32() == 0 && !orbit
+            ? !g.high || RideShortShadows : @short;
+        if (_shortShadows != shortFilter)
         {
-            RenderingServer.DirectionalSoftShadowFilterSetQuality(@short ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
-            RenderingServer.DirectionalShadowAtlasSetSize(@short ? 2048 : 4096, true);
-            _shortShadows = @short;
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(shortFilter ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
+            RenderingServer.DirectionalShadowAtlasSetSize(shortFilter ? 2048 : 4096, true);
+            _shortShadows = shortFilter;
         }
         if (@short)
         {
