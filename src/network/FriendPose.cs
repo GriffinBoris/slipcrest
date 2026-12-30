@@ -7,9 +7,9 @@ namespace Slipcrest.Runtime;
 public partial class FriendPose : RefCounted
 {
     // The low nibble identifies the model. A schema change also invalidates
-    // historical terrain sweeps using a different contact solver.
-    public const int PREVIOUS_MAGIC = 0x53435040;
-    public const int MAGIC = 0x53435050;
+    // historical terrain sweeps using a different ground or contact solver.
+    public const int PREVIOUS_MAGIC = 0x53435050;
+    public const int MAGIC = 0x53435060;
     public const double LIMIT = 2.0 * Sand.PERIOD;
     public const double ALTITUDE_LIMIT = 768.0;
     public const int WHEEL_WORDS = 18;

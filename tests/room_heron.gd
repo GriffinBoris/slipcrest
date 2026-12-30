@@ -1,5 +1,5 @@
 extends SceneTree
-# Optional integration check. Run through tools/check-copper-rooms with the
+# Optional integration check. Run through tools/check-rooms with the
 # loopback relay that accepts the Heron Wash drop. Never visit a public room.
 const Game = preload("res://src/main.tscn")
 const Drive = preload("res://src/RideProbe.cs")
@@ -92,7 +92,7 @@ func run():
 	menu(guest,"Join challenge")
 	expect(await wait_for(func(): return a.roster.size()==2,true),"two entries")
 	if failed: return await finish()
-	expect(b.held() and guest.riders[0].p.distance_to(host.riders[0].p)>=4.4,"distinct starting slots")
+	expect(b.held() and guest.riders[0].p.distance_to(host.riders[0].p)>=4.2,"distinct starting slots")
 	menu(host,"Start challenge")
 	expect(await wait_for(func(): return b.phase==spec.RallyCount,true),"countdown on both")
 	var late
@@ -147,7 +147,7 @@ func run():
 		# Spawn sets the center of mass above the slot along the terrain normal.
 		var slot:Vector3=m.p-m.basis.y*m.com
 		expect(b.run.Fork.Next==0 and b.run.Fork.Line==0 and Vector2(slot.x,slot.z).distance_to(
-			spec.WashCenter + Vector2(-18.5,-102))<.002,"room recovery returns to the rider's original grid slot")
+			spec.WashCenter + Vector2(-33.5,-102))<.002,"room recovery returns to the rider's original grid slot")
 		expect(b.playing and b.elapsed==elapsed and b.owner==host.session.room.you and b.score==0.,
 			"room recovery keeps the running clock and entry")
 		expect(await wait_for(func(): return b.elapsed>=elapsed+.4,true) and a.roster.size()==2

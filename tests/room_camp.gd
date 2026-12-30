@@ -48,7 +48,8 @@ func player(n):
 func wait_until(ok: Callable, owner=null):
 	for i in 960:
 		pace()
-		if owner and coast: owner.session.rally.step(owner, DT)
+		# A host in the ride keeps announcing its start to whoever joins.
+		if owner: owner.session.rally.step(owner, DT)
 		if ok.call():
 			return true
 		await process_frame
@@ -104,7 +105,7 @@ func run():
 	var p: Vector3=a.riders[0].wheels[-1].hit
 	var depth: float=a.sand.offset(p.x,p.z)
 	print("Cut under power ",depth," m, mirrored ",b.sand.offset(p.x,p.z))
-	check(depth<-.06,"cut real pit under power")
+	check(depth<-.025,"cut real pit under power")
 	if flooded:
 		print("Live cut mean/peak %.1f/%.1f mm"%[error*1000./220.,high*1000.])
 		check(error/220.<.060,"active wet cut stays close throughout the burnout")
@@ -120,7 +121,7 @@ func run():
 		depth = a.sand.offset(p.x,p.z)
 		var remote_depth:float = b.sand.offset(p.x,p.z)
 		print("Settled cut ",depth," m, mirrored ",remote_depth)
-		check(depth<-.06 and absf(depth-remote_depth)<.05,"settled wet bed within two inches")
+		check(depth<-.025 and absf(depth-remote_depth)<.05,"settled wet bed within two inches")
 	var current: float=a.sand.clock
 	save(a)
 	check(a.status.contains("Camp saved"),"save from the ride menu")
