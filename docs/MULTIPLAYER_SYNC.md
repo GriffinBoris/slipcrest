@@ -1,4 +1,82 @@
-# Multiplayer sync review
+# Multiplayer synchronization
+
+## Current protocol
+
+The rider who cuts a track owns its surface. Room riders exchange nearby revisions and request missing ground. A pair still runs both vehicles and all ground edits on the host. The [original review](#review-baseline) below records the old protocol and measurements for comparison.
+
+- **Entry.** Pair protocol 9 checks an eight-byte compatibility record on HELLO and START. Room poses use `FriendPose.MAGIC = 0x53435080` and carry the same record before any history, live cuts or repairs are accepted. It contains a 32-bit FNV-1a fingerprint of the release and revisions plus explicit 16-bit map and physics revisions. Camp extensions check the combined fingerprint. Incompatible players see an update message. Change the two constants in `FriendLink` with incompatible map or solver changes, including when integrating the new island. Both start at 1.
+- **Ground.** Each actual wheel or chassis edit, including a bank across a tile edge, identifies a 16×16 cell square. The key uses two signed 16-bit coordinates at 0.625 m intervals. The island from −4,096 through +4,096 m needs −6,554 through +6,553. A local edit takes the greater of the shared 120 Hz tick and the previous revision plus one. Higher rider ID breaks ties. The winner supplies the entire square. Remote sweeps give a provisional track and cannot overwrite a known owner.
+- **Settling.** After 24 ticks without a new cut the square closes. Room slides, grain deposition, swash and wind can only write open ground. This prevents later local weather or a delayed preview from reopening a difference. The trade-off is less ambient redistribution in rooms, including lost deposits on closed cells. The buried layer, pending slides and grains stay local. Offline and pair soil retain their existing settling rules.
+- **Delivery.** A 28-byte header and the repair stream share the existing 480-byte space with recent complete sets of sweeps. Up to eight eight-byte offers and twelve eleven-byte requests fit in one frame. New revisions get two quick offers before circulating again. Distance to riders and watched vehicles prioritizes delivery. Receivers consider a 120 m radius and recent positions over five seconds. One requested broadcast can serve several observers. A record identifies the revision and either or both halves, so the receiver can retry just a missing half. Zero runs, horizontal and vertical copies, compact signed values and a deep-cut escape bound a half at 384 bytes plus 11 bytes of framing. Height rounds in 32 mm steps and packing uses three bits. Missing pages are created and edges republished.
+- **Time.** The lowest room ID sends absolute ticks and echoes one follower timestamp per pose in rotation. Subtract turnaround before estimating one-way delay from half the round trip. Pair snapshots reuse two bytes for the guest input echo plus turnaround. The loading cover hides initial synchronization. After lock, corrections are limited to 0.4 ms per simulation tick. Wind, the front, cloud drift, light, storm pulses, tide and waves use the shared sky time. Pair soil replay samples the original host tick. Use `SandSimulation.SeaClock` for the upcoming island rain model, which is absent from this checkout.
+- **Vehicles.** Two reserved bytes per pose cycle through 3 body pages and one per wheel, including mud, wetness, rinse, water line, soak, damage, limp, bend, tread loss and failure. A four-wheel room vehicle refreshes the set in seven poses (233 ms without loss). Dust already travels in the pose. A disabled room vehicle also carries 14 bytes of half-precision crash velocity, spin and yaw. Rider joints and particles still animate locally.
+
+## Measurements after the change
+
+The [baseline method](#simulated-links) still applies with three changes. Room replies now travel over a second impaired link and loss continues through the five parked seconds. Both room observers start sampling after clock lock. Pair prediction and host time stop together at the equal-tick comparison while delayed batches drain. The same fixed-seed six-machine manoeuvres and original sites are retained for comparison. Each triple is median / p95 / worst. Final columns give the maxima at five seconds.
+
+| Observer | ms | Loss | Samples | Position m | Angle ° | Height mm | Storm ms | Veil | Final sand mm | Final clock ms |
+|---|---:|---:|---:|---|---|---|---|---|---:|---:|
+| Pair | 40 | 2% | 7200 | 0.96/1.62/2.07 | 1.63/14.67/51.95 | 19.3/152.9/282.5 | 7.9/12.7/18.5 | 0.0002/0.0020/0.0030 | 0.0 | 14.2 |
+| Room | 40 | 2% | 7200 | 0.48/11.25/20.49 | 1.49/16.85/40.98 | 38.4/159.9/283.8 | 2.9/7.7/14.2 | 0.0000/0.0010/0.0023 | 15.3 | 6.1 |
+| Late | 40 | 2% | 6374 | 0.53/12.03/20.50 | 1.75/18.08/40.98 | 40.9/167.3/283.8 | 3.3/9.5/13.5 | 0.0001/0.0013/0.0027 | 15.3 | 5.4 |
+| Pair | 40 | 5% | 7200 | 0.99/1.70/2.41 | 1.66/14.62/51.08 | 20.4/162.7/280.3 | 8.0/13.6/18.1 | 0.0002/0.0022/0.0033 | 0.0 | 14.6 |
+| Room | 40 | 5% | 7200 | 0.50/11.35/20.72 | 1.55/17.50/32.42 | 38.9/158.5/283.8 | 2.5/8.5/13.2 | 0.0000/0.0013/0.0022 | 15.3 | 6.7 |
+| Late | 40 | 5% | 6372 | 0.56/12.14/20.72 | 1.84/17.98/32.42 | 42.0/164.7/283.8 | 3.7/10.4/20.8 | 0.0002/0.0012/0.0028 | 15.3 | 5.5 |
+| Pair | 120 | 2% | 7200 | 0.77/1.70/2.19 | 1.78/16.69/74.09 | 27.0/178.8/281.4 | 8.3/16.1/19.0 | 0.0002/0.0024/0.0038 | 0.0 | 14.2 |
+| Room | 120 | 2% | 7200 | 1.61/11.47/20.82 | 2.51/30.72/61.26 | 53.2/174.7/283.8 | 3.4/9.1/12.6 | 0.0000/0.0013/0.0025 | 15.3 | 6.1 |
+| Late | 120 | 2% | 6267 | 1.84/12.35/20.83 | 2.89/31.72/61.26 | 48.4/181.6/283.8 | 4.0/11.3/20.8 | 0.0002/0.0013/0.0024 | 15.3 | 7.2 |
+| Pair | 120 | 5% | 7200 | 0.77/1.73/2.28 | 2.00/15.44/78.58 | 32.3/187.9/279.8 | 7.5/12.6/17.7 | 0.0003/0.0020/0.0033 | 0.0 | 10.9 |
+| Room | 120 | 5% | 7200 | 1.63/11.55/20.95 | 2.57/30.76/70.28 | 54.3/173.8/283.8 | 3.2/8.6/12.2 | 0.0000/0.0013/0.0023 | 15.3 | 5.6 |
+| Late | 120 | 5% | 6269 | 1.85/12.44/20.95 | 3.02/32.57/70.28 | 48.6/181.3/283.8 | 3.1/9.0/12.5 | 0.0001/0.0014/0.0026 | 15.3 | 10.3 |
+| Pair | 250 | 2% | 7200 | 0.44/0.84/1.44 | 1.75/14.89/103.20 | 50.6/216.6/348.2 | 8.8/14.0/25.0 | 0.0002/0.0025/0.0034 | 0.0 | 11.8 |
+| Room | 250 | 2% | 7177 | 3.29/11.85/21.14 | 3.88/52.63/96.97 | 61.8/180.5/270.5 | 2.9/10.9/24.6 | 0.0001/0.0014/0.0025 | 15.3 | 12.2 |
+| Late | 250 | 2% | 6091 | 3.79/12.87/21.15 | 4.76/54.95/96.97 | 54.5/184.3/271.5 | 3.8/17.4/25.0 | 0.0001/0.0012/0.0025 | 15.3 | 7.1 |
+| Pair | 250 | 5% | 7200 | 0.40/0.86/1.47 | 1.69/20.94/127.78 | 49.5/221.4/342.3 | 8.6/13.3/20.4 | 0.0003/0.0021/0.0030 | 0.0 | 14.8 |
+| Room | 250 | 5% | 7180 | 3.33/11.85/21.22 | 3.94/53.43/100.25 | 62.6/179.9/270.6 | 3.4/10.6/16.7 | 0.0000/0.0010/0.0020 | 15.3 | 3.3 |
+| Late | 250 | 5% | 6066 | 3.79/12.87/21.23 | 4.93/55.50/100.25 | 55.5/184.5/276.8 | 2.9/8.3/12.5 | 0.0001/0.0012/0.0025 | 15.3 | 6.6 |
+
+The worst retained probe across both room observers and all six vehicles was **15.30 mm** in height and **0.0665** in packing at the two-second deadline (120 ms, 2%) and the five-second deadline (250 ms, 5%). All 36 pair runs caught up exactly on the checked terrain. These are quiet-track targets. At a moving wheel the median room error increased from 41.0 to 53.2 mm at 120 ms and 2% loss. Sharing space with repairs can discard older preview sweeps. A two-second stall still allows substantial separation from the displayed vehicle.
+
+Late entry to first clock lock, in milliseconds, over six machines per cell.
+
+| One-way delay | 2% loss, median / p95 / worst | 5% loss, median / p95 / worst |
+|---|---|---|
+| 40 ms | 142 / 175 / 175 | 142 / 183 / 183 |
+| 120 ms | 283 / 350 / 350 | 300 / 317 / 317 |
+| 250 ms | 533 / 567 / 567 | 575 / 633 / 633 |
+
+### Crossings, late entry and ten riders
+
+`sync_room.gd` uses synthetic cuts near opposite island corners. Two drivers cross and edit the same cell on the same tick. A third joins two seconds later without retained history. The test compares 161×161 cells at each deadline and again after 30 seconds of storm and settling. Ten riders separately cut four-wheel trails for one second with independent delivery to all 90 observer pairs. Three 69×69 probes cover each trail. All 90 appearances agreed within the checked quantization tolerances at one second. A separate observer 450 m away skipped an old square while parked and recovered it within two seconds of switching to the writer’s camera.
+
+| Link | Deadline | Crossing mm / packing | Fresh join mm / packing | Ten trails mm / packing | Ten-clock spread after lock |
+|---|---:|---:|---:|---:|---:|
+| 120 ms, 2% | 2 s | 15.974 / 0.0706 | 15.974 / 0.0706 | 16.000 / 0.0706 | 16.96 ms |
+| 250 ms, 5% | 5 s | 15.999 / 0.0706 | 15.999 / 0.0706 | 15.999 / 0.0706 | 37.50 ms |
+
+The long run starts at 1,470 s on the leader and zero on the follower. It spans 88,000 ticks (733.3 s) at 250 ms, 5% loss and 150 ppm relative drift with the same two-second hold. Worst post-lock error was 20.84 ms. The largest offset adjustment was 0.400 ms.
+
+### Relay budget
+
+First second of ten moving four-wheelers, 30 poses and five standard beacons per rider. Byte counts are application payload before transport framing, with no simulated loss deducted from the budget. Fan-out includes two sender bytes on each copy.
+
+| Link | Largest pose | Largest sender per second | All upstream per second | Nine copies per sender per second |
+|---|---:|---:|---:|---:|
+| 120 ms, 2% | 940 B | 28,430 B | 281,540 B | 2,540,160 B |
+| 250 ms, 5% | 940 B | 28,460 B | 281,270 B | 2,537,730 B |
+
+No additional message type or send timer is needed. With maximum extensions, 30 × 940 B poses, 5 × 450 B beacons and 4 × 316 B worm messages total 39 messages and 31,714 B per sender per second. One further stop message fits the 40-message limit. Actual service throughput remains unmeasured.
+
+### Limits
+
+The revision index covers the most recent 8,192 square insertions. Repairs require the writer to remain connected and the surface to remain available. Reconnection clears pending work. Archived camps retain their separate coarse restoration path. No bound applies during a partition. In an extra ten-rider run holding all delivery across the two-second deadline, the worst difference at that instant was 77.6 mm and 0.8431 packing. Two seconds after delivery resumed the maxima were 16.0 mm and 0.0706. The regular ten-rider 250 ms case includes that hold and measures after release. The 120 ms ten-rider case uses loss and jitter without the hold. Both six-machine sweeps include the hold during motion. Persistent link asymmetry can bias the half-round-trip estimate.
+
+All new measurements use simulated links. `tools/check` passed 9,138 checks in 76 suites, five update tests and the shipping probe. The three latency cases passed 110 checks each in 34 seconds per case and the room stress script passed 21 in 11 seconds. No live relay, public room, mixed executable session, graphics or listening test was run. The forthcoming island, rain and parallel vehicle changes were unavailable. See [test commands](TESTING.md#multiplayer-sync).
+
+## Review baseline
+
+The rest of this document preserves the earlier review of schema `0x53435070`. Its line references, recommendations, private relay sample and check counts describe that build.
 
 Friend rides simulate both machines on the host. The guest predicts its own motion and replays the host's ground edits. In a room, including a private room with just two riders, each machine has its own driver in charge. The relay forwards observations. It does not simulate a common ground surface. This is why two riders can end up agreeing on a parked truck and disagreeing on the rut under it.
 
