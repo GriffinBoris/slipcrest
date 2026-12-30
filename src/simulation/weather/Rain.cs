@@ -129,6 +129,19 @@ public static class Rain
         return Max(0, mm);
     }
 
+    // Offshore swell leads the thunderhead. Its whole envelope fits between
+    // successive dust walls, even for the earliest and latest storm slots.
+    internal static double SwellAge(double seconds, long seed)
+    {
+        var (cycle, age) = Clock(seconds + 50, seed);
+        for (int slot = 0; slot < 2; ++slot)
+        {
+            var cell = Cell.Make(seed, cycle, slot);
+            if (cell.Peak >= 100) return age - cell.Start - .5 * cell.Duration;
+        }
+        return double.PositiveInfinity;
+    }
+
     /// <summary>Next discharge strictly after this time, on the moving rain core.</summary>
     public static Lightning NextLightning(double seconds, long seed)
     {
