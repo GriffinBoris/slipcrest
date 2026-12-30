@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Sample the production height functions at scattered world coordinates.
+# Sample the production bed functions at scattered world coordinates.
 # At each of the original tile periods a repeated bed would score +1.
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const SIZE := Vector2i(160,128)
@@ -66,37 +66,33 @@ uniform vec2 study_shift;
 void fragment(){
 	vec2 id=floor(FRAGCOORD.xy);
 	vec2 q=vec2(grain(id),grain(id+311.))*174.+vec2(-93.4,128.)+study_shift;
-	vec4 form=ripple_field(q,0.);
-	COLOR=vec4(.5+irregular(q,2.6)*36.,.5+form.z*28.,0.,1.);
+	vec2 dx=vec2(.004,0.),dy=vec2(0.,.004);
+	SandLight grains=grains_light(q,dx,dy,vec2(0.),2.6);
+	COLOR=vec4(vec3(.5+grains.pit*1.8),1.);
 }
 """
 	plane.material=mat
 	mat.set_shader_parameter("sand_table",preload("res://src/rendering/terrain/SandDetail.cs").CreateTable())
 	mat.set_shader_parameter("silt_h",preload("res://assets/study/silt_h.jpg"))
 	mat.set_shader_parameter("shoal_h",preload("res://assets/study/shoal_h.jpg"))
-	mat.set_shader_parameter("wind_crests",preload("res://assets/sand/crests.png"))
-	var base:=[]
-	var periods:=[Vector2(1./.67,0.),Vector2(.81,.586)/.483,Vector2(5.3,0.),Vector2(0.,5.3)]
-	for shift:Vector2 in [Vector2.ZERO]+periods:
+	var base:=PackedFloat32Array()
+	for shift:Vector2 in [Vector2.ZERO,Vector2(1./.67,0.),Vector2(.81,.586)/.483]:
 		mat.set_shader_parameter("study_shift",shift)
 		for frame in 2:
 			await process_frame
 			RenderingServer.force_draw(false,1./30.)
 		var image:=target.get_texture().get_image()
-		var h:=[PackedFloat32Array(),PackedFloat32Array()]
+		var h:=PackedFloat32Array()
 		for y in SIZE.y:
 			for x in SIZE.x:
-				var c:=image.get_pixel(x,y)
-				h[0].append((c.r-.5)/36.)
-				h[1].append((c.g-.5)/28.)
+				h.append((image.get_pixel(x,y).r-.5)/1.8)
 		if base.is_empty():
 			base=h
 			continue
-		var i:=int(periods.find(shift)>=2)
-		var stats:=correlation(base[i],h[i])
-		print(["scan","ripple"][i]," ",shift,"  r %.4f   deviation %.3f mm"%[stats.x,1000.*stats.y])
+		var stats:=correlation(base,h)
+		print("scan ",shift,"  r %.4f   deviation %.4f"%[stats.x,stats.y])
 		if absf(stats.x)>.06 or stats.y<.0005: failures+=1
 	target.queue_free()
 	await process_frame
-	print("Sand periods: 8 checks, ",failures," failures")
+	print("Sand periods: 6 checks, ",failures," failures")
 	quit(int(failures>0))

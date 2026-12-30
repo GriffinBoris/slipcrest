@@ -76,11 +76,13 @@ func check_art(field: Field):
 	if not wind or wind.get_width() != 1024 or wind.get_height() != 1024:
 		failures += 1
 		printerr("FAIL wind bed missing")
-	var crests: Texture2D = field.material.get_shader_parameter("wind_crests")
-	checks += 1
-	if not crests or crests.get_width() != 1024 or not crests.get_image().has_mipmaps():
-		failures += 1
-		printerr("FAIL ripple crests missing or unfiltered")
+	for key in ["hollow_map", "clod_map"]:
+		var lumps: Texture2D = field.material.get_shader_parameter(key)
+		checks += 1
+		if not lumps or lumps.get_width() != 1024 or not lumps.get_image().has_mipmaps() \
+				or field.gravel.get_shader_parameter(key) != lumps:
+			failures += 1
+			printerr("FAIL relief missing, unfiltered or not shared with the stones ", key)
 	checks += 1
 	if (
 		field.gravel.get_shader_parameter("cuts") != field.cuts

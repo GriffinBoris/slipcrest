@@ -19,10 +19,8 @@ float surveyed(vec2 p){
 	vec2 inner=vec2(2044.,2812.)-abs(p-vec2(0.,-256.));
 	return min(inner.x,inner.y);
 }
-uniform float ring_scale=1.;
 uniform bool flooded=true;
 uniform bool economy=false;
-uniform bool balanced=false;
 uniform sampler2D sand_table : repeat_enable, filter_linear;
 
 // Integer sites match grain() around the origin. Filtering the four values
@@ -41,6 +39,7 @@ uniform float pixel_filter=1.;
 #include "res://shaders/outcrop.gdshaderinc"
 #include "res://shaders/coastal_soil.gdshaderinc"
 #include "res://shaders/shore_sand.gdshaderinc"
+#include "res://shaders/lumps.gdshaderinc"
 
 varying vec3 wp;
 varying vec2 local_ground;
@@ -50,12 +49,14 @@ varying float shadow;
 varying float face;
 varying float trail;
 varying float strength;
-varying float horizon_blend;
-varying float branch_shadow;
+varying vec3 veil; // Loss of the shadow map at range, then shade from trees and from lumps.
 varying float bend_light;
 varying float cloud;
 varying float debris;
-varying vec3 grain_normal;
+varying vec2 relief_cover;
+// What sun and headlights see. NORMAL and ROUGHNESS only carry the shape of the
+// bed and its water, so the pass that feeds contact shading stays cheap.
+varying vec4 lit; // Fine normal and roughness.
 
 // The same exposed stretches and deeper pockets used by the contact model.
 float drift_zone(vec2 p) {
@@ -68,20 +69,6 @@ float drift_zone(vec2 p) {
 	return (2.*smoothstep(-.84,.84,zone)-1.)*smoothstep(0.,116.,max(d.x,d.y));
 }
 
-// Irregular crests form where a stretched triangular noise field folds.
-// No periodic carrier. Two wind directions deform and erode each other.
-float lobe(vec2 origin, vec2 v){
-	vec2 gradient=site_data(origin).gb*2.-1.;
-	float k=max(.5-dot(v,v),0.);
-	k*=k;
-	return k*k*dot(gradient,v);
-}
-float soft(vec2 p){
-	vec2 cell=floor(p+dot(p,vec2(.3660254)));
-	vec2 v=p-cell+dot(cell,vec2(.21132487));
-	vec2 e=v.x>v.y?vec2(1.,0.):vec2(0.,1.);
-	return 70.*(lobe(cell,v)+lobe(cell+e,v-e+.21132487)+lobe(cell+1.,v-.57735027));
-}
 #include "res://shaders/sand_patches.gdshaderinc"
 #include "res://shaders/aeolian.gdshaderinc"
 
@@ -108,24 +95,6 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 	vec3 q=textureGrad(mineral_relief,v,dx,dy).rgb-average;
 	vec3 s=textureGrad(mineral_relief,r,dx,dy).rgb-average;
 	return p*w.x+q*w.y+s*w.z;
-}
-
-// Dry sand runs back into a soft pile. Peat and mud hold together and break
-// into clods. X of the coastal material is the woodland floor.
-float crumble(float grove){
-	return mix(.28,1.,smoothstep(.05,.40,grove));
-}
-// Small, angular breaks above the conserved surface. Keep this
-// sub-centimetre roughness out of the wheel solver and the volume map.
-float broken_bank(vec2 p, float delta){
-	float rim=smoothstep(.001,.027,delta);
-	if(rim==0.)return 0.;
-	vec2 at=p*12.6;
-	float chip=noise(at+noise(at*.41)*1.54);
-	float crumb=noise(p*24.1+chip*.54);
-	float block=noise(p*5.41+vec2(chip,crumb)*.54);
-	float islands=smoothstep(.26,.79,block+.23*(crumb-.5));
-	return ((islands-.46)*.019+(smoothstep(.28,.71,chip)-.50)*.022+(crumb-.50)*.011)*rim;
 }
 
 // Projection of the perspective frustum onto the XZ plane, expressed
@@ -161,17 +130,16 @@ void vertex(){
 	float pitch=caster?2.*step_size:step_size;
 	vec2 a=(floor(c/pitch)+round((VERTEX.xz-c)/pitch))*pitch;
 	vec2 rel=a-c;
-	float scale_ring=step_size>=64.*cell_pitch ? max(.75,ring_scale) : ring_scale;
-	float edge=max(abs(rel.x),abs(rel.y))/(step_size*scale_ring);
-	// Each outer strip morphs to its neighbour after the inner seam.
-	// Match the 192 / 224 / 224 / 192 / 144 widths in Field.clipmap.
-	if(step_size<cell_pitch*.75 || (step_size>cell_pitch*3. && step_size<cell_pitch*5.))edge*=.75;
-	else if(step_size<cell_pitch*3.)edge*=144./224.;
+	// Each outer strip morphs to its neighbour after the inner seam. UV holds the
+	// half width of the ring in cells.
+	float seam=smoothstep(.72,.97,max(abs(rel.x),abs(rel.y))/(step_size*UV.x));
+	// Distance between the points here, without a jump from ring to ring.
+	float mesh=step_size*(1.+seam);
 	// Collapse odd world cells onto their even neighbour. The last
 	// two cells already match the next ring, even mid-way through a snap.
 	float big=pitch*2.;
 	vec2 b=floor(a/big)*big;
-	vec2 p=mix(a,b,smoothstep(52.,70.,edge));
+	vec2 p=mix(a,b,seam);
 	// Adjacent vertices can be two pitches apart after the ring morph.
 	// Leave a full triangle and a numerical guard around the footprint.
 	// Never trim the independent light-space caster to the rider's view.
@@ -229,7 +197,7 @@ void vertex(){
 			float blend=1.-smoothstep(32.,106.,span);
 			h+=(deposit.x*grade.x-grade.y)*blend;
 			soft_layer=mix(.5,mix(.08,deposit.y,grade.x),blend);
-			vec2 r=vec2(max(.11,span*.012/ring_scale),0.);
+			vec2 r=vec2(max(.11,.55*mesh),0.);
 			slope+=blend*grade.x*vec2(sheet(p-r.xy).x-sheet(p+r.xy).x,
 			                   sheet(p-r.yx).x-sheet(p+r.yx).x)/(2.*r.x);
 		}
@@ -274,19 +242,16 @@ void vertex(){
 		}
 		// The depth mesh cannot resolve individual grains. Keep actual ruts,
 		// deposits and banks in both passes, and the short waves in colour.
-		if(!caster && !economy && span<(balanced?9.:12.)){
+		float clean=span<38.?(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p)):0.;
+		if(!caster && !economy && span<12.){
 			Bed bed=bed_at(p,d,h-groove,debris);
-			float clean=(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p));
 			if(bed.cover>.001)h+=clean*bed_height(p,bed,span);
-			if(bed.cover<.999 && clean>0.){
-				float spacing=max(1.,span*1.48/ring_scale);
-				vec4 form=ripple_field(wind(p),log2(spacing));
-				float crust=clean*(1.-bed.cover)*(1.-smoothstep(balanced?3.5:5.,balanced?9.:12.,span));
-				h+=form.z*strength*(.61+.73*soft_layer)*crust;
-				if(spacing<23.)h+=irregular(wind(p),log2(max(5.,spacing*7.)))*crust*(1.-smoothstep(9.,23.,spacing));
-			}
 		}
-		if(span<29.)h+=broken_bank(p,groove)*crumble(zone.x)*(1.-smoothstep(11.,29.,span));
+		relief_cover=vec2(0.);
+		if(span<62.){
+			relief_cover=lump_cover(p,zone,grade.x)*lump_hold(slope);
+			h+=lump_lift(p,relief_cover*clean,groove,zone.x,span,caster?2.*mesh:mesh);
+		}
 #ifdef WOODLAND
 		// Lift the mesh to standing water. A wheel then sits in it, and the
 		// bank meets it on a level line.
@@ -296,8 +261,8 @@ void vertex(){
 		// A coarse shadow triangle bridges small troughs. Recess only the
 		// sand caster, increasing clearance with the sampling footprint.
 		if(caster){
-			float reach=span/ring_scale;
-			h-=.002+.045*smoothstep(1.,13.,reach)+.09*smoothstep(13.,65.,reach);
+			float reach=96.*mesh;
+			h-=.008+.042*smoothstep(1.,13.,reach)+.09*smoothstep(13.,65.,reach);
 		}
 		local_ground=p-c;
 		wp=vec3(p.x,h,p.y);
@@ -327,7 +292,7 @@ void fragment(){
 	vec2 p=wp.xz;
 	vec2 q=wind(p);
 	float dist=distance(CAMERA_POSITION_WORLD,wp);
-	horizon_blend=smoothstep(48.,97.,dist);
+	veil.x=smoothstep(48.,97.,dist);
 	vec2 dx=dFdx(local_ground), dy=dFdy(local_ground);
 	vec2 vertical=vec2(dFdx(wp.y),dFdy(wp.y));
 	vec2 wx=vec2(dot(dx,across),dot(dx,downwind));
@@ -369,12 +334,6 @@ void fragment(){
 		vec4 edge=vec4(offset(p-d.xy),offset(p+d.xy),offset(p-d.yx),offset(p+d.yx));
 		slope=(edge.xz-edge.yw)/(2.*d.x);
 		cut=offset(p);
-		if(cut>.0004){
-			float dim=clod*(1.-smoothstep(11.,29.,length(local_ground)));
-			slope+=dim*vec2(
-				broken_bank(p-d.xy,edge.x)-broken_bank(p+d.xy,edge.y),
-				broken_bank(p-d.yx,edge.z)-broken_bank(p+d.yx,edge.w))/(2.*d.x);
-		}
 		if(weight>0.){
 			vec3 uvw=patch_uv(p);
 			if(uvw.z>=0.){
@@ -384,6 +343,18 @@ void fragment(){
 		}
 		lip=clamp((dot(edge,vec4(.25))-cut)*mix(18.,20./(reach*reach),weight),-.68,1.);
 	}
+	float clean=(1.-smoothstep(.001,.021,abs(cut)))*(1.-compact);
+	Lumps lump=Lumps(0.,vec2(0.),1.,0.);
+	float shaded=0.;
+	float carved=1.-smoothstep(20.,60.,dist);
+	if(carved>0.){
+		vec2 cover=carved*max(relief_cover*clean,vec2(0.,clod*smoothstep(.001,.027,cut)));
+		// Ripples are a finger deep. Let them blur away before they can band.
+		lump=lumps_at(p,cover,dx*(1.+.07*dist),dy*(1.+.07*dist));
+		slope-=lump.grade;
+		if(dist<26.)shaded=lump_shadow(p,cover,lump.high,key_ray)*(1.-smoothstep(14.,26.,dist));
+	}
+	veil.z=shaded;
 	float trench=smoothstep(.002,mix(.032,.051,weight),-cut);
 	float bank=smoothstep(.002,.037,cut);
 	// Match Sand.profile and Sand.strata. The colour and sheen of a
@@ -403,7 +374,6 @@ void fragment(){
 		wet*=(1.-.76*fill)*(1.-playa(p))*smoothstep(.002,.023,-cut);
 		contact=max(compact,(1.-fill)*firm*floor_state.g);
 	}
-	float clean=(1.-smoothstep(.001,.021,abs(cut)))*(1.-compact);
 	// Sample the surrounding bank over a wider footprint than the normal.
 	// A piled shoulder cuts off more of the sky seen from the rut floor.
 	float cavity=0.;
@@ -460,7 +430,8 @@ void fragment(){
 	float wash=bed_noise(stone*.0021);
 	vec2 drift=vec2(wash-.5,bed_noise(q*.0031)-.5);
 	float iron=bed_noise(q*.0077+drift*1.7);
-	float detail=(balanced ? 1.-smoothstep(65.,220.,dist) : 1.-smoothstep(88.,420.,dist))*(1.-smoothstep(.11,1.14,texel));
+	// Near the camera the relief itself tells crests from hollows.
+	float detail=(1.-smoothstep(88.,420.,dist))*(1.-smoothstep(.11,1.14,texel))*mix(1.,smoothstep(14.,50.,dist),min(1.,lump.cover));
 	float streak=0.;
 	float band=.5;
 	float patch=0.;
@@ -492,59 +463,18 @@ void fragment(){
 	// Fluvial stains fill the lee of the low cross-beds. The sorting
 	// follows elevation contours while crosswind breaks up the edges.
 	float grain_tint=1.+patch*.138+detail*((band-.5)*.169+streak*.107);
-	// Mottled, wind-packed slip faces and rougher loose sand. Stagger
-	// filters so larger grains pass through to the middle distance.
-	float ruffle=1.-smoothstep(.11,1.21,texel);
-	float near_grain=1.-smoothstep(.017,.080,texel);
-	if(balanced){
-		near_grain*=1.-smoothstep(14.,31.,dist);
-	}
+	// Wind sorts the grains: pale and fine on a crest, dark and coarse in a hollow.
+	sand*=vec3(1.)+vec3(1.1,1.35,1.6)*clamp(lump.high,-.10,.05)*(1.-contact);
 	float sparkle=0.;
-	if(show_sand && ruffle>.001 && !balanced){
-		float ravine=soft(stone*.091+drift*3.);
-		vec2 bend=vec2(mantle,iron)*.221;
-		vec3 pocket=minerals(q*.084+bend,wx*.084,wy*.084);
-		float turnover=.28+.64*smoothstep(.13,.91,band+.31*ravine);
-		float rough=turnover*ruffle*(1.-.83*contact)*(.55+.43*strength);
-		bump+=(pocket.x*across-pocket.y*downwind)*rough*.097;
-		grain_tint+=rough*(pocket.z*.513+.031*ravine);
-	}
-	if(show_sand && near_grain>.001){
-		vec3 bed=minerals(q*.49,wx*.66,wy*.66);
-		float loose=clamp(.86-.6*contact+.45*bank+.29*fill-.41*wet,.22,1.31);
-		float scuff=near_grain*loose*(.52+.27*soft_layer);
-		bump+=(bed.x*across-bed.y*downwind)*scuff*.391;
-		grain_tint*=clamp(1.+scuff*(bed.z*.95-.062*abs(bed.x+bed.y)),.40,1.53);
-	}
 	// Wind-sorted, coarser mineral clusters. Ruts concentrate darker
 	// ballast on the scarp, leaving fine material in the compacted bed.
-	if(!balanced && !economy && show_sand && fine>0.){
+	if(!economy && show_sand && fine>0.){
 		vec2 uv=q*1.817;
 		vec3 scatter=minerals(uv,wx*2.52,wy*2.52);
 		float quartz=fine*(1.-.65*wet)*(1.-.54*contact);
 		float shade=smoothstep(.025,.153,-scatter.z);
 		grain_tint+=quartz*(scatter.z*1.22-.122*shade);
 		bump+=quartz*(across*scatter.x-downwind*scatter.y)*.59;
-	}
-	// The fine ridges go flat where tires cut, smear or cover them.
-	// Filter over the projected footprint as each ridge drops below a pixel.
-	float shelter=0.;
-	vec2 comb_slope=vec2(0.);
-	// Ripples are a hand apart and only a finger deep. Keep them a texture in
-	// the sand, not stripes, and leave the distance to the shape of the dunes.
-	float ripples=(1.-smoothstep(.021,.067,texel))*(1.-smoothstep(4.,14.,dist));
-	if(show_sand && ripples>0.){
-		// Wind keeps combing a dune until the slope starts to avalanche.
-		float open=clean*smoothstep(.015,.27,strength)*(.72+.42*soft_layer);
-		vec4 form=crests_seen(q,RIPPLE,wx,wy);
-		float amount=ripples*open*ripple_cover(q);
-		// A grazing sun multiplies the contrast of every bump. Take that back,
-		// so a ripple looks as faint on a turned slope as it does on the flat.
-		float even=clamp(2.5*dot(bed_normal,mat3(VIEW_MATRIX)*key_ray),.2,1.);
-		comb_slope=form.xy*amount*.2;
-		bump+=(form.x*across+form.y*downwind)*amount*even*.22;
-		shelter=form.w*amount*.08;
-		grain_tint*=1.+amount*form.z*1.1;
 	}
 	if(coarse>0.){
 		// Small clumps, sub-pebble grains and the occasional sun glint.
@@ -628,7 +558,6 @@ void fragment(){
 				vec3(dx.x,vertical.x,dx.y),vec3(dy.x,vertical.y,dy.y));
 			float exposed=hard*clean;
 			NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*beds.slope*exposed);
-			bed_normal=normalize(bed_normal+mat3(VIEW_MATRIX)*beds.slope*exposed);
 			red*=mix(1.,(1.+.72*beds.tone)*(1.-.55*beds.shade),hard);
 			rock_shade=max(rock_shade,beds.shade*exposed);
 		}
@@ -668,19 +597,19 @@ void fragment(){
 	// Resolve pebble shoulders and tiny contact shadows in sand only.
 	// Project loose grains over a fracture without hardening a track.
 	float occluded=rock_shade;
-	float skin_end=balanced?9.:44.;
+	const float skin_end=44.;
 	if(!economy && show_sand && dist<skin_end && texel<.065 && face<.93){
-		float fresnel=(1.-smoothstep(balanced?3.5:12.,skin_end,dist))*(1.-smoothstep(.012,.064,texel));
+		float fresnel=(1.-smoothstep(12.,skin_end,dist))*(1.-smoothstep(.012,.064,texel));
 		float skin=clamp(.31+.69*clean+.62*bank-.31*compact,0.,1.)*fresnel;
 		vec2 sun_uv=vec2(dot(across,key_ray.xz),dot(downwind,key_ray.xz));
 		sun_uv/=max(.001,length(sun_uv));
 		SandLight grains=grains_light(q,wx*1.42,wy*1.42,sun_uv,log2(max(1.,texel*1290.)));
-		sand*=max(vec3(.52),vec3(1.)+skin*grains.tint);
+		sand*=max(vec3(.52),vec3(1.)+.5*skin*grains.tint);
 		// Dry sand scatters light into its own pits. Shade them lightly.
-		occluded+=skin*clamp((grains.shade-.14*abs(key_ray.y))*.8,.0,.15);
-		grain_tint*=1.-skin*clamp(grains.pit*.7,-.12,.3)*.49-.47*occluded;
+		occluded+=skin*clamp((grains.shade-.14*abs(key_ray.y))*.45,.0,.09);
+		grain_tint*=1.-skin*clamp(grains.pit*.7,-.12,.3)*.25-.47*occluded;
 		bump*=1.-.24*skin;
-		bump+=(across*grains.slope.x+downwind*grains.slope.y)*skin*.4;
+		bump+=(across*grains.slope.x+downwind*grains.slope.y)*skin*.27;
 		// Use the geometry normal for the largest edges, especially on
 		// raised banks, without flattening the wind relief at a distance.
 		// Use derivatives taken before divergence, also on Vulkan.
@@ -689,7 +618,9 @@ void fragment(){
 		if(dot(geom,NORMAL)<0.)geom=-geom;
 		NORMAL=normalize(mix(NORMAL,geom,(.045+.125*bank)*skin));
 	}
-	float bed_rough=.87;
+	const float DRY=.87;
+	float bed_rough=DRY;
+	float water_rough=DRY;
 	if(cap>.001){
 		Aggregate grit=ground_light(p,ground,dx,dy,dist,key_ray);
 		vec3 rock=grit.colour;
@@ -702,7 +633,6 @@ void fragment(){
 		bed_rough=mix(.87,grit.roughness,cap);
 		grain_tint=mix(grain_tint,1.+(mantle-.5)*.15+patch*.065,cap*.93);
 		occluded=mix(occluded,grit.shade,cap);
-		shelter*=1.-cap;
 		sparkle*=1.-cap*.78;
 	}
 	float shore_gloss=0.;
@@ -711,10 +641,10 @@ void fragment(){
 		float fade=smoothstep(economy?22.:37.,economy?43.:65.,dist);
 		forest_light=woodland_light(p,fade,mantle);
 	}
-	branch_shadow=forest_light.y*.86;
+	veil.y=forest_light.y*.86;
 	if(p.y< -1960. && (wp.y<1.85 || abs(coast.x)>.026)){
 		ShoreSkin skin=shore_skin(coast,wp,dx,dy,dist,cut,contact,length(slope),mineral,mantle,coarse,
-			sand,bump-slope*.97,bed_rough,
+			sand,bump-slope*.97,DRY,
 #ifdef WOODLAND
 			loam);
 #else
@@ -722,12 +652,12 @@ void fragment(){
 #endif
 		sand=skin.colour;
 		bump=slope*.97+skin.slope;
-		bed_rough=skin.roughness;
+		water_rough=skin.roughness;
+		bed_rough=min(bed_rough,skin.roughness);
 		shore_gloss=skin.gloss;
 		occluded=max(occluded,skin.occlusion);
 		float peat=smoothstep(.09,.68,coast.x);
 		grain_tint=mix(grain_tint,1.,peat*.92);
-		bed_normal=normalize(bed_normal+peat*.39*(TANGENT*skin.slope.x-BINORMAL*skin.slope.y));
 	}
 #ifdef WOODLAND
 	// Saturated soil darkens and smooths before the first film of water.
@@ -736,6 +666,7 @@ void fragment(){
 	if(seep>0.){
 		sand*=1.-.42*seep;
 		bed_rough=mix(bed_rough,.33,.8*seep);
+		water_rough=mix(water_rough,.33,.8*seep);
 		shore_gloss=max(shore_gloss,.7*seep);
 		bump*=1.-.45*seep;
 	}
@@ -749,15 +680,16 @@ void fragment(){
 		bump*=1.-puddle;
 		occluded*=1.-puddle;
 		bed_rough=mix(bed_rough,.045,puddle);
+		water_rough=mix(water_rough,.045,puddle);
 		grain_tint=mix(grain_tint,1.,puddle);
 		shore_gloss=max(shore_gloss,puddle);
 	}
 #endif
 	sand*=1.-.24*forest_light.x;
 	occluded=max(occluded,.5*forest_light.x);
-	grain_normal=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
+	lit.xyz=normalize(NORMAL+TANGENT*bump.x-BINORMAL*bump.y);
 #ifdef WOODLAND
-	grain_normal=normalize(mix(grain_normal,bed_normal,puddle));
+	lit.xyz=normalize(mix(lit.xyz,bed_normal,puddle));
 #endif
 	// Wind sweeps a pale strip up to the brink. Sand that slid down the lee
 	// was buried until a moment ago and still holds a little moisture.
@@ -800,16 +732,18 @@ void fragment(){
 	sand=mix(sand,sand*vec3(1.06,1.12,1.18),sift);
 	sand=mix(sand,vec3(.396,.187,.078),contact*.14);
 	// Grain-scale skylight loss at the toe of disturbed banks.
-	tone*=1.-.16*bank*coarse*(1.-max(0.,dot(grain_normal,mat3(VIEW_MATRIX)*key_ray)));
+	tone*=1.-.16*bank*coarse*(1.-max(0.,dot(lit.xyz,mat3(VIEW_MATRIX)*key_ray)));
 	ALBEDO=sand*clamp(grain_tint,.20,1.88)*max(.085,tone);
-	ROUGHNESS=clamp(bed_rough-.036*bank-.204*contact-.27*wet-.31*sparkle,.31,.97);
+	lit.w=clamp(bed_rough-.036*bank-.204*contact-.27*wet-.31*sparkle,.31,.97);
+	ROUGHNESS=water_rough;
 	SPECULAR=.228+.18*wet;
 	if(shore_gloss>0.){
 		float polish=.136;
 #ifdef WOODLAND
 		polish=mix(.136,.045,puddle);
 #endif
-		ROUGHNESS=mix(ROUGHNESS,max(polish,bed_rough-.07*contact),shore_gloss);
+		ROUGHNESS=mix(water_rough,max(polish,water_rough),shore_gloss);
+		lit.w=mix(lit.w,max(polish,bed_rough-.07*contact),shore_gloss);
 		SPECULAR=mix(SPECULAR,.49,shore_gloss);
 #ifdef WOODLAND
 		// Seen low, wet ground among trees mirrors the wood and not the sky.
@@ -825,50 +759,48 @@ void fragment(){
 		vec2 delta=(p-vec2(430.,-1340.))*vec2(1.,1.45);
 		if(dot(delta,delta)<148.*148.){
 			float mud=1.-smoothstep(9.05,9.73,wp.y);
-			float film=1.-smoothstep(9.,9.25,wp.y+.055*(mantle-.5));
+			float film=1.-smoothstep(9.,9.25,wp.y);
 			ALBEDO*=mix(vec3(1.),vec3(.165,.184,.193),mud);
 			ROUGHNESS=mix(ROUGHNESS,.45-.24*film,mud);
+			lit.w=mix(lit.w,.45-.24*film,mud);
 			SPECULAR+=.24*film;
 		}
 	}
 	AO=(1.-trench*.24-.35*max(0.,lip))*(1.+.22*min(bend_light,0.));
-	// Open shade is not flat: the lee of each ripple turns away from the
-	// brighter half of the sky. This only reaches the indirect light.
-	AO*=.93-clamp(1.15*comb_slope.y+.4*comb_slope.x,-.07,.34);
-	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*ambient_cut)*(1.-.76*shelter),.043,1.);
+	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*ambient_cut)*lump.sky,.043,1.);
 	// Glints are part of the light pass, so they respect light angle,
 	// occlusion and headlights. No emissive sparkle on a dark night.
 }
 
 void light(){
 	// Blend smoothly into the precomputed sun horizon beyond the riders.
-	float near_shadow=mix(ATTENUATION,1.,horizon_blend);
+	float near_shadow=mix(ATTENUATION,1.,veil.x);
 	float visibility=ATTENUATION;
 	if(LIGHT_IS_DIRECTIONAL){
-		visibility=(1.-smoothstep(.022,.59,shadow))*min(near_shadow,1.-branch_shadow)*(1.-cloud);
+		visibility=(1.-smoothstep(.022,.59,shadow))*min(near_shadow,1.-veil.y)*(1.-cloud)*(1.-.68*veil.z);
 		if(climate==3) visibility=mix(visibility,1.,.56);
 	}
-	float cosine=max(0.,dot(grain_normal,LIGHT));
+	float cosine=max(0.,dot(lit.xyz,LIGHT));
 	// Sunlit crowns pass a little warm light down to the forest floor.
-	if(LIGHT_IS_DIRECTIONAL)DIFFUSE_LIGHT+=LIGHT_COLOR*vec3(.060,.064,.042)*branch_shadow/PI;
+	if(LIGHT_IS_DIRECTIONAL)DIFFUSE_LIGHT+=LIGHT_COLOR*vec3(.060,.064,.042)*veil.y/PI;
 	// Loose grains scatter light back toward the source. Packed tracks
 	// have a narrower sheen, strongest along a raking headlight.
-	float pressure=1.-smoothstep(.56,.842,ROUGHNESS);
+	float pressure=1.-smoothstep(.56,.842,lit.w);
 	float grazing=smoothstep(.018,.54,cosine);
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
-	float edge=pow(1.-clamp(dot(grain_normal,VIEW),0.,1.),4.);
+	float edge=pow(1.-clamp(dot(lit.xyz,VIEW),0.,1.),4.);
 	float scatter=.96+(.23*retro+.039*edge)*(1.-.69*pressure);
 	vec3 ochre=mix(vec3(1.,.902,.815),vec3(1.),grazing);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;
-	float spec=pow(max(dot(normalize(VIEW+LIGHT),grain_normal),0.),mix(21.,91.,pressure));
+	float spec=pow(max(dot(normalize(VIEW+LIGHT),lit.xyz),0.),mix(21.,91.,pressure));
 	// The wetter the ground, the tighter its glint. A broad one turns mud to milk.
-	float flash=smoothstep(.30,.48,1.-ROUGHNESS)*smoothstep(.05,.20,ROUGHNESS)
-		*pow(max(dot(reflect(-LIGHT,grain_normal),VIEW),0.),mix(56.,9.,smoothstep(.18,.55,ROUGHNESS)));
+	float flash=smoothstep(.30,.48,1.-lit.w)*smoothstep(.05,.20,lit.w)
+		*pow(max(dot(reflect(-LIGHT,lit.xyz),VIEW),0.),mix(56.,9.,smoothstep(.18,.55,lit.w)));
 	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*vec3(1.,.925,.73)*.078*flash;
 #ifdef WOODLAND
 	// Standing water returns the sun itself, not a broad sheen.
-	if(ROUGHNESS<.13)SPECULAR_LIGHT+=visibility*LIGHT_COLOR*(.05+.95*edge)*2.4
-		*pow(max(dot(normalize(VIEW+LIGHT),grain_normal),0.),1300.)*(1.-smoothstep(.06,.13,ROUGHNESS));
+	if(lit.w<.13)SPECULAR_LIGHT+=visibility*LIGHT_COLOR*(.05+.95*edge)*2.4
+		*pow(max(dot(normalize(VIEW+LIGHT),lit.xyz),0.),1300.)*(1.-smoothstep(.06,.13,lit.w));
 #endif
 	SPECULAR_LIGHT+=visibility*LIGHT_COLOR*((.012+.039*pressure)*spec+.011*edge)*cosine;
 }

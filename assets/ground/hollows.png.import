@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pc341j7cfxs4"
-path.bptc="res://.godot/imported/crests.png-221faff927a30792c716136b9127790b.bptc.ctex"
-path.astc="res://.godot/imported/crests.png-221faff927a30792c716136b9127790b.astc.ctex"
+uid="uid://1mwgla4ag31"
+path.bptc="res://.godot/imported/hollows.png-9cba249362ab76cc2667d5dbfa3e9935.bptc.ctex"
+path.astc="res://.godot/imported/hollows.png-9cba249362ab76cc2667d5dbfa3e9935.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/sand/crests.png"
-dest_files=["res://.godot/imported/crests.png-221faff927a30792c716136b9127790b.bptc.ctex", "res://.godot/imported/crests.png-221faff927a30792c716136b9127790b.astc.ctex"]
+source_file="res://assets/ground/hollows.png"
+dest_files=["res://.godot/imported/hollows.png-9cba249362ab76cc2667d5dbfa3e9935.bptc.ctex", "res://.godot/imported/hollows.png-9cba249362ab76cc2667d5dbfa3e9935.astc.ctex"]
 
 [params]
 
@@ -33,7 +33,7 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=false
+process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false

@@ -150,14 +150,16 @@ public partial class DesertSky : Node3D
         // Use filtered shadow maps with a bounded kernel. The contact-hardening
         // search was especially expensive when sand filled the garage view.
         key.LightAngularDistance = 0.0f;
-        key.ShadowBias = .041f;
-        key.ShadowNormalBias = .84f;
+        key.ShadowBias = .06f;
+        // Open sand is nearly level with its own shadow. A smaller offset lets the
+        // soft filter reach under it and prints a fine screen of dots.
+        key.ShadowNormalBias = 2.4f;
         key.DirectionalShadowMaxDistance = 90.0f;
         key.DirectionalShadowSplit1 = .066f;
         key.DirectionalShadowSplit2 = .148f;
         key.DirectionalShadowSplit3 = .394f;
         key.DirectionalShadowBlendSplits = true;
-        key.ShadowBlur = 1.36f;
+        key.ShadowBlur = .8f;
         key.LookAt(-MOON, Vector3.Up);
     }
 

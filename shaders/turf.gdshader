@@ -13,6 +13,7 @@ float bed_noise(vec2 p){
 }
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/coastal_soil.gdshaderinc"
+#include "res://shaders/lumps.gdshaderinc"
 varying vec3 tint;
 varying float thin;
 const float SPACING=.35;
@@ -66,7 +67,7 @@ void vertex(){
 		float d=lane_distance(p);
 		float ground=base(p);
 		vec2 grade=road_grade(p,d);
-		ground+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist);
+		ground+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist)+lump_rise(p,grade.x,cut,dist);
 		float a=TAU*grain(seed-7.);
 		vec2 lean=vec2(cos(a),sin(a));
 		vec2 side=vec2(-lean.y,lean.x);

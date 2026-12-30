@@ -7,9 +7,12 @@ namespace Slipcrest.Runtime;
 
 public partial class GroundMesh : MeshInstance3D
 {
-    public const int GRID = 144;
-    public const int NEAR_GRID = 192;
-    public const int FINE_GRID = 224;
+    // Cells across each ring, finest first. A ring must stay wider than 0.7 of the
+    // one inside it, or the two would meet before the seam has closed.
+    private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 144, 144, 144, 144, 144, 144, 144, 144, 144];
+    private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 72, 72, 108, 108, 108, 108, 108, 108, 108];
+    private const int ShadowRings = 11;
+    public static int NEAR_GRID => Full[0];
     // A rolling array keeps the actual cut and compaction channels in sync.
     // The extra sample on two edges lets hardware bilinear filtering span seams.
     public const int W = 24;
@@ -44,37 +47,27 @@ public partial class GroundMesh : MeshInstance3D
     // walls between the stored samples. The volume and contact grid are unchanged.
     public static ArrayMesh clipmap() => clipmap(false);
     public static ArrayMesh clipmap(bool lean) => clipmap(lean, false);
-    public static ArrayMesh clipmap(bool lean, bool shadows)
+    public static ArrayMesh clipmap(bool lean, bool shadows) => Concentric(lean ? Lean : Full, shadows);
+    public static ArrayMesh Concentric(int[] widths, bool shadows)
     {
         var p = new List<Vector3>();
+        var reach = new List<Vector2>();
         var idx = new List<int>();
         int previous = 0;
         // The depth pass samples the identical displacement shader with one
         // quad per four visible quads. Two coarse outer rings project
         // long cliff shadows onto moving riders at low sun angles.
         int stride = shadows ? 2 : 1;
-        for (int level = -2; level < (shadows ? 9 : 13); level++)
+        for (int ring = 0; ring < (shadows ? ShadowRings : widths.Length); ring++)
         {
-            int width = GRID;
-            if (level <= -1 || level == 2)
-            {
-                width = NEAR_GRID;
-            }
-            else if (level is 0 or 1)
-            {
-                width = FINE_GRID;
-            }
-            if (lean)
-            {
-                // Preserve pitch at the tyres and the outer skyline. Spend fewer
-                // vertices on sub-pixel relief between them.
-                width = level < 6 ? width / 2 : width * 3 / 4;
-            }
+            int width = widths[ring];
+            // The shader closes the seam to the next ring from this half width.
+            var span = new Vector2(width / 2, 0);
             width /= stride;
             int half = width / 2;
             int hole = previous / 4;
             previous = width;
-            double s = Sand.PITCH * .25 * (1 << (level + 2));
+            double s = Sand.PITCH * .25 * (1 << ring);
             // Keep the seam vertices, skip the unused interior of each ring.
             // One row of offsets is enough to stitch to the row above.
             var row = new int[width + 1];
@@ -91,6 +84,7 @@ public partial class GroundMesh : MeshInstance3D
                     int here = p.Count;
                     row[ix + half] = here;
                     p.Add(new Vector3((float)(ix * s * stride), (float)(shadows ? -s : s), (float)(iz * s * stride)));
+                    reach.Add(span);
                     if (ix > -half && iz > -half && (ix <= -hole || ix > hole || iz <= -hole || iz > hole))
                     {
                         idx.Add(left_top);
@@ -107,6 +101,7 @@ public partial class GroundMesh : MeshInstance3D
         GArray arr = new GArray();
         arr.Resize((int)Mesh.ArrayType.Max);
         arr[(int)Mesh.ArrayType.Vertex] = p.ToArray();
+        arr[(int)Mesh.ArrayType.TexUV] = reach.ToArray();
         arr[(int)Mesh.ArrayType.Index] = idx.ToArray();
         float[] tangents = Array.Empty<float>();
         Array.Resize(ref tangents, 4 * p.Count);
@@ -158,7 +153,6 @@ public partial class GroundMesh : MeshInstance3D
         }
         material.SetShaderParameter("sand_table", sand_table);
         material.SetShaderParameter("wind_forms", GD.Load<Texture2D>("res://assets/sand/ripples.png"));
-        material.SetShaderParameter("wind_crests", GD.Load<Texture2D>("res://assets/sand/crests.png"));
         material.SetShaderParameter("mineral_relief", GD.Load<Texture2D>("res://assets/sand/minerals.png"));
         material.SetShaderParameter("silt_albedo", GD.Load<Texture2D>("res://assets/study/silt_albedo.jpg"));
         material.SetShaderParameter("silt_n", GD.Load<Texture2D>("res://assets/study/silt_n.jpg"));
@@ -283,7 +277,6 @@ public partial class GroundMesh : MeshInstance3D
         {
             Mesh = target;
             caster.Mesh = lean ? shade_reduced : shade_rings;
-            material.SetShaderParameter("ring_scale", lean ? .5 : 1.0);
         }
     }
 

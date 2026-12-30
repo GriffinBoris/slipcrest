@@ -10,6 +10,7 @@ varying float crumb;
 // The largest stone of every three by three cells is drawn from a wider set, so
 // it is in view long before the small ones around it.
 #include "res://shaders/ground.gdshaderinc"
+#include "res://shaders/lumps.gdshaderinc"
 const vec2 STONES=vec2(688.,593.);
 vec2 largest(vec2 block){
 	vec2 best=vec2(0.);
@@ -92,6 +93,7 @@ void vertex(){
 			h+=top*clean*(1.-smoothstep(.001,.017,abs(cut)));
 			stone=mix(stone,stone*mix(vec3(.76,.92,1.19),vec3(1.06,.89,.79),bed.ore),bed.cover);
 		}
+		h+=lump_rise(p,grade.x,cut,dist);
 		float a=TAU*grain(seed-7.);
 		vec2 turn=vec2(cos(a),sin(a));
 		vec3 v=VERTEX;

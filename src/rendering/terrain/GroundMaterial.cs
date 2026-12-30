@@ -10,6 +10,8 @@ public partial class GroundMaterial : RefCounted
     public static readonly TextureLayered AGGREGATE = GD.Load<TextureLayered>("res://assets/ground/aggregate.png");
     public static readonly TextureLayered RELIEF = GD.Load<TextureLayered>("res://assets/ground/relief.png");
     public static readonly TextureLayered COAST = GD.Load<TextureLayered>("res://assets/ground/coast.png");
+    private static readonly Texture2D Hollows = GD.Load<Texture2D>("res://assets/ground/hollows.png");
+    private static readonly Texture2D Clods = GD.Load<Texture2D>("res://assets/ground/clods.png");
     // Load the small, shared shader programs with the rest of the terrain.
     // The much larger tree meshes and foliage atlases stream only at the coast.
     internal static readonly ShaderMaterial Branches = new() { Shader = GD.Load<Shader>("res://shaders/woodland.gdshader") };
@@ -27,6 +29,8 @@ public partial class GroundMaterial : RefCounted
     {
         material.SetShaderParameter("aggregate_map", AGGREGATE);
         material.SetShaderParameter("relief_map", RELIEF);
+        material.SetShaderParameter("hollow_map", Hollows);
+        material.SetShaderParameter("clod_map", Clods);
     }
 
     public void update(DesertMap chart, Vector3 center, ShaderMaterial bed, ShaderMaterial gravel)

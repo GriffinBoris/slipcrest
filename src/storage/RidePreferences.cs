@@ -317,7 +317,6 @@ public partial class RidePreferences : RefCounted
         {
             GroundMesh field = fieldValue.As<GroundMesh>();
             field.detail(lean);
-            field.material.SetShaderParameter("balanced", lean);
             field.material.SetShaderParameter("economy", values[TERRAIN].AsInt32() == 1 || (light && values[TERRAIN].AsInt32() == 0));
             field.material.SetShaderParameter("pixel_filter", draw_scale >= 1.0 ? 1.0 : 1.18);
             field.plants.reduced = values[VEGETATION].AsInt32() == 1 || (values[VEGETATION].AsInt32() == 0 && (light || !g.high));

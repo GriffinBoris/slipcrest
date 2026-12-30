@@ -54,15 +54,6 @@ float grain_height(Grains g,float lod){
 	if(g.coarse)return textureLod(shoal_h,g.uv,lod).r-.498;
 	return textureLod(silt_h,g.uv,lod+.42).r-.483;
 }
-float sand_lift(vec2 q,vec2 site,float lod){
-	Grains g=grains_at(q,site);
-	return grain_height(g,lod)*(g.coarse?.064:.049);
-}
-float irregular(vec2 q,float lod){
-	Patches grid=sand_patches(q);
-	vec3 lift=vec3(sand_lift(q,grid.a,lod),sand_lift(q,grid.b,lod),sand_lift(q,grid.c,lod));
-	return clamp(dot(lift,grid.weight),-.011,.011);
-}
 struct SandLight {
 	vec3 tint;
 	vec2 slope;
