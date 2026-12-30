@@ -25,7 +25,7 @@ func _initialize():
 
 
 func run():
-	ride("East dunes", Vector2(1459., -712.))
+	ride("East dunes", Vector2(1363., 410.))
 	for mode in [0, 1]:
 		steep_ramp(mode)
 		flip(mode)

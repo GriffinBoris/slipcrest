@@ -5,6 +5,8 @@ vec4 wave_train(float side,vec4 y,float t){
 	vec2 chop=sin(vec2(y.z-3.1*side-244.*t+1.7,y.w+5.3*side-356.*t+.4));
 	return vec4(.51*long_waves.x+.275*long_waves.y+.14*chop.x+.066*chop.y+.165*(long_waves.x*long_waves.x-.5),long_waves,0.);
 }
+// The open sea carries a swell from the east.
+const vec2 SWELL=vec2(-.949,-.315);
 vec3 sea_at(vec2 p,float bed,vec2 shore,float seconds){
 	float t=mod(seconds,720.)*(TAU/720.);
 	float level=.9*sin(t);
@@ -22,7 +24,7 @@ vec3 sea_at(vec2 p,float bed,vec2 shore,float seconds){
 		wave=near*wave_train(.034*p.x-.021*p.y,vec4(.127*y+bow,.233*y+1.6*bow,.388*y,.904*y),t);
 	}
 	if(near<1.){
-		float y=-.949*p.x-.315*p.y;
+		float y=dot(p,SWELL);
 		wave+=(1.-near)*wave_train(.034*p.y,vec4(.127,.233,.388,.904)*y,t);
 	}
 	float height=min(1.7*energy,.154+.408*max(0.,depth));

@@ -36,6 +36,9 @@ func shoot(name: String, at: Vector3, aim: Vector3, fov := 62.):
 	canvas.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	lens.fov = fov
 	lens.look_at_from_position(at, aim)
+	# The fine ground lies around the rider. Bring it along, or the lens looks at
+	# the coarse rings from close by.
+	game.fields[0].sync(at)
 	await frames(6)
 	save(canvas.get_texture().get_image(), name)
 	canvas.render_target_update_mode = SubViewport.UPDATE_DISABLED

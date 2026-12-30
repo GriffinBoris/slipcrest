@@ -124,8 +124,8 @@ def grow(x,z,n,great,sand,*how):
     # The trade wind blows down the rows, from the north to the south and a little west.
     at=slice(int((z+HALF)/CELL),int((z+HALF)/CELL)+n),slice(int((x+HALF)/CELL),int((x+HALF)/CELL)+n)
     out=np.zeros_like(h); out[at]=field(great[at][::2,::2],sand[at][::2,::2],*how); return out
-gold=grow(-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*smooth(1.5,2.1,glass),11,(70,120,170))
-black=grow(-1936,760,256,np.full_like(h,.35),ash,4,(40,70,120))
+gold=grow(-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*smooth(1.5,2.1,glass),11)
+black=grow(-1936,760,256,np.full_like(h,.35),ash,4,140)
 # Sand buries the gullies: only the broad lie of the land shows through it.
 buried=smooth(0,.6,np.maximum(erg,smooth(0,5,gold+black))); ragged=1+.45*noise(70,76,2)
 h=(mix(h,blur(h,150),buried)*(1-.55*erg)+erg*12*smooth(60,700,inland)+gold+black).astype(np.float32)

@@ -224,13 +224,16 @@ func test_earthworks(quad):
 	var m = MachineApi.Create(s, quad)
 	m.spawn(Vector2.ZERO)
 	var depth := 0.
+	# The walls of a deep hole cave in now and then, so keep the deepest.
+	var deepest := 0.
 	for i in 960:
 		m.step(DT, 1., 1., 0., 0., 0., false)
 		s.settle(DT)
 		if i == 119:
 			depth = m.rut_depth
+		deepest = maxf(deepest, m.rut_depth)
 	expect(
-		m.digging and m.rut_depth > depth + .075 and m.rut_depth > .30,
+		m.digging and deepest > depth + .075 and deepest > .30,
 		"continued excavation beyond old range"
 	)
 	expect(s.tossed > .0 and s.shifted > .08, "wheel throws excavated sand")

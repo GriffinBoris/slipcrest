@@ -20,11 +20,11 @@ public readonly record struct StormFront
     private const double Track = 3400, Depth = 1250, Sway = 180;
     // Seconds for the gale to rise, hold and fall as it passes one point.
     private const double Rise = 8, Hold = 34, Fall = 20;
-    // The storms go around the mountains, to the north over the flats or to the
-    // south over the canyons: the middle of the massif and how far they stay off.
-    private const double MassifX = -1250, MassifZ = -250, Berth = 1300;
-    // The trade wind blows from the east-southeast and has laid the dunes of The Blow.
-    internal const double X = -.949, Z = -.3153;
+    // The storms leave the mountains to their right: the middle of the massif and
+    // how far they stay off.
+    private const double MassifX = -1250, MassifZ = -250, Berth = 1250;
+    // The trade wind blows from the north and a little east. It has laid the dunes.
+    internal const double X = -.287, Z = .958;
     public static readonly Vector3 Downwind = new((float)X, 0, (float)Z), Crosswind = new((float)Z, 0, (float)-X);
 
     /// <summary>Which storm of the ride it is, from one. Before the first there is none.</summary>
@@ -55,11 +55,12 @@ public readonly record struct StormFront
             z = (z ^ z >> 27) * 0x94D049BB133111EB;
             return (z >> 11) * (1.0 / (1UL << 53));
         }
-        // Where on the dunes it lifts off.
-        double x = 900 + 1000 * Next(), z = 2200 * Next() - 900, width = 750 + 550 * Next();
+        // Where it lifts off, over the northern flats and dunes.
+        double x = 2400 * Next() - 300, z = 1900 * Next() - 1700, width = 750 + 550 * Next();
         double dx = MassifX - x, dz = MassifZ - z;
-        double miss = Asin(Min(.95, (Berth + .35 * width) / Sqrt(dx * dx + dz * dz))) + .5 * Next();
-        double heading = Atan2(dz, dx) + (Next() < .5 ? miss : -miss);
+        double clear = Atan2(dz, dx) - Asin(Min(.95, (Berth + .35 * width) / Sqrt(dx * dx + dz * dz)));
+        // Atan2 is negative for a massif to the north of the start.
+        double heading = Min(Atan2(Z, X) - .4 + 1.35 * Next(), clear < 0 ? clear + Tau : clear);
         var path = new Vector3((float)Cos(heading), 0, (float)Sin(heading));
         double birth = x * path.X + z * path.Z, phase = .2 + 6 * Next();
         double centre = x * path.Z - z * path.X - Sway * Sin(birth * .0013 + phase);

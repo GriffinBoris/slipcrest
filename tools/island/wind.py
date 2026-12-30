@@ -1,8 +1,8 @@
 """Grow dunes on a square periodic bed. The wind blows along the rows, from the first to the last.
 
-Each pass carries sand across the bed, speeds up over windward slopes, drops its load in the
-lee of a crest and lets steep faces slide. Where sand is plentiful it builds long ridges with
-smaller dunes on their backs. Where the sheet runs thin, crescents cross a bare floor."""
+It speeds up over a rising slope and carries more sand, so the back of a dune climbs gently to
+a sharp crest. Behind the crest the air is still: the sand drops there and slides, and beyond
+it the ground lies low and flat. Where sand is thin, crescents cross a bare floor."""
 import ctypes, pathlib, subprocess, tempfile
 import numpy as np
 HERE = pathlib.Path(__file__).parent; lib = pathlib.Path(tempfile.mkdtemp()) / 'land.dylib'
@@ -30,12 +30,18 @@ def slide(h, passes, cell, limit=.61):
     h = np.ascontiguousarray(h, f32).copy(); C.rest(P(h), len(h), passes, f(cell), f(limit)); return h
 
 
-def blow(h, winds, supply, cell):
-    """March the wind over the bed once for each lateral drift in cells per row."""
-    h, supply, winds = (np.ascontiguousarray(a, f32).copy() for a in (h, supply, winds)); flux = supply[0].copy()
-    for turn in range(0, len(winds), 6):
-        part = winds[turn:turn + 6].copy(); level = np.ascontiguousarray(soften(h, 5 if cell == 8 else 6), f32)
-        C.blow(P(h), len(h), P(part), len(part), P(supply), P(level), P(flux), f(cell))
+def blow(h, winds, supply, cell, A=3.2, B=1.9, reach=20, still=.6):
+    """March the wind over the bed once for each lateral drift in cells per row.
+
+    How much faster it blows depends on how steep a dune is, not on how high. A lifts the wind at
+    the crest and B ahead of it, which is what makes dunes grow. Below still no sand moves."""
+    h, supply, winds = (np.ascontiguousarray(a, f32).copy() for a in (h, supply, winds)); n = len(h); flux = supply[0].copy(); felt = np.empty_like(h)
+    kz = f32(2 * np.pi / cell) * np.fft.fftfreq(n).astype('f')[:, None]; kx = f32(2 * np.pi / cell) * np.fft.rfftfreq(n).astype('f'); k = np.hypot(kx, kz); k[0, 0] = 1
+    for turn in range(0, len(winds), 4):
+        part = winds[turn:turn + 4].copy(); sway = float(part.mean()); C.lee(P(h), n, f(sway), P(felt), f(cell)); along = (kz + sway * kx) / f32(np.hypot(1, sway))
+        speed = 1 + np.fft.irfft2(np.fft.rfft2(felt) * ((A * along ** 2 / k + 1j * B * along) / (1 + (1.5 * cell * k) ** 2)).astype('F'), h.shape)
+        load = np.ascontiguousarray(supply * ((speed - still) / (1 - still)).clip(0, 3.5) ** 1.5, f32)
+        C.blow(P(h), n, P(part), len(part), P(load), P(flux), f(cell), f(reach))
     return h
 
 
@@ -56,18 +62,13 @@ def seeds(rng, n):
     s = soften(rng.standard_normal((n, n)).astype('f'), 2); s -= soften(s, 4); return s / s.std()
 
 
-def field(great, sand, seed, turns=(110, 170, 200), swing=1.):
+def field(great, sand, seed, turns=360):
     """Dunes on cells of 4 m. Both maps have cells of 8 m: where the great dunes grow, from none
     to one, and how much sand lies there at all."""
-    rng = np.random.default_rng(seed); n = len(great); bed = 0
-    # The same wind at four times and at twice the scale.
-    for k, scale in ((n // 4, 4), (n // 2, 2)):
-        sheet = np.maximum(9.5 * (1 + .42 * waves(k, 1, 4, seed + scale, 14)), 1.2); supply = np.clip(7.6 * (1 + .2 * waves(k, 1, 3, seed + scale + 7)), 5.2, 10)
-        high = blow(np.maximum(sheet + 1.6 * seeds(rng, k), 0), swing * seasons(rng, turns[scale == 2]), supply, 8) * scale
-        for _ in range(scale // 2): high = enlarge(high)
-        bed = bed + high * (.8 if scale == 4 else .6)
-    sheet = np.maximum((4.2 + 2.6 * great) * (1 + .5 * waves(n, 2, 7, seed + 3, 14)), .25); supply = np.clip((6.3 + 1.6 * great) * (1 + .2 * waves(n, 1, 4, seed + 5)), 4.4, 10)
-    bed = blow(great * bed + np.maximum(sheet + 1.3 * seeds(rng, n), 0), swing * seasons(rng, turns[2]), supply, 8)
-    # Thin the sand out toward the edge and let the wind draw the last dunes there.
-    bed = blow(bed * sand, swing * seasons(rng, 24), supply * (.35 + .65 * sand), 8)
-    return slide(blow(np.maximum(enlarge(bed), 0), swing * seasons(rng, 12), enlarge(supply) * .5, 4), 8, 4)
+    rng = np.random.default_rng(seed); n = len(great); k = n // 2; supply = lambda n: np.full((n, n), 6, 'f')
+    # Years of wind at twice the scale.
+    sheet = (3.5 + 5 * great[::2, ::2]) * (1 + .4 * waves(k, 1, 5, seed + 3, 14))
+    bed = np.maximum(enlarge(blow(np.maximum(sheet + .8 * seeds(rng, k), 0), 1.2 * seasons(rng, turns), supply(k), 8)) * 2, 0)
+    # Higher and with sharper crests, and thinner toward the edge of the sand.
+    bed = blow(bed * (1.15 + .35 * great) * sand, seasons(rng, 60), supply(n), 8, 2, 1)
+    return slide(blow(np.maximum(enlarge(bed), 0), seasons(rng, 12), supply(2 * n) * .5, 4, 2, 1), 8, 4)

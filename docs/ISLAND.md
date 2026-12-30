@@ -11,7 +11,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Place | X, Z | What is there |
 |---|---|---|
 | Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
-| The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle, and swallow the woods at their western edge. |
+| The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
 | Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
 | Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
@@ -26,7 +26,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms and `bake.py` the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
 

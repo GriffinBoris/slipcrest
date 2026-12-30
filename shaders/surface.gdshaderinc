@@ -78,8 +78,8 @@ float noise(vec2 p){
 	           mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
 }
 // The trade wind that laid the dunes, and the line across it. As StormFront.
-const vec2 across=vec2(-.3153,.949);
-const vec2 downwind=vec2(-.949,-.3153);
+const vec2 across=vec2(.958,.287);
+const vec2 downwind=vec2(-.287,.958);
 vec2 wind(vec2 p){
 	return vec2(dot(p,across),dot(p,downwind));
 }

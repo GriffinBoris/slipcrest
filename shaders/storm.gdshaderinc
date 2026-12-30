@@ -9,7 +9,7 @@ global uniform vec4 dust_front;
 global uniform vec4 dust_path;
 global uniform vec3 key_ray;
 // The steady trade wind, which laid the dunes.
-const vec2 TRADE_WIND=vec2(-.949,-.3153);
+const vec2 TRADE_WIND=vec2(-.287,.958);
 const float STORM_SPEED=23.;
 const float STORM_FORCE=14.;
 const float STORM_TOP=430.;

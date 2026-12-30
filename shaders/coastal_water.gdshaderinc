@@ -146,10 +146,10 @@ void fragment(){
 	float whitecap=0.;
 	float offshore=smoothstep(83.,223.,span);
 	if(handoff>.001){
-		// The open sea runs with the trade wind. Nearer in, the survey bends it.
-		vec2 o=vec2(dot(p,vec2(-.3153,.949)),dot(p,TRADE_WIND));
+		// The open sea carries a swell from the east. Nearer in, the survey bends it.
+		vec2 o=vec2(dot(p,vec2(-.315,.949)),dot(p,SWELL));
 		vec3 ka=vec3(-.034,.090,-.248),kb=vec3(.127,.233,.388);
-		vec3 kx=-.3153*ka+TRADE_WIND.x*kb,kz=.949*ka+TRADE_WIND.y*kb;
+		vec3 kx=-.315*ka+SWELL.x*kb,kz=.949*ka+SWELL.y*kb;
 		vec3 front=ka*o.x+kb*o.y-vec3(130.,181.,244.)*(phase*TAU)+vec3(0.,2.1,1.7);
 		vec3 strain=max(px.x*abs(kx)+px.y*abs(kz),
 		                py.x*abs(kx)+py.y*abs(kz));
