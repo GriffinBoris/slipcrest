@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from layout import river
+from terrain import soften as blur
 
 DEFAULT = Path(__file__).resolve().parents[1] / "assets/sand"
 PITCH, PAGES, STRIDE, ROWS = 2, 4, 2048, 768
@@ -488,7 +489,8 @@ def horizon(h, slope):
     for i in range(10):
         k = 1 << i
         np.maximum(shadow[k:], np.roll(shadow[:-k], -k, axis=1) - k * PITCH * slope, out=shadow[k:])
-    return np.sqrt(np.maximum(0, shadow - h)) * 32
+    # Edges cross the samples at an angle. Blur the steps they leave.
+    return blur(np.sqrt(np.maximum(0, shadow - h)) * 32, 1)
 
 
 def strips(channel):

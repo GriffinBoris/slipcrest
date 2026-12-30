@@ -308,7 +308,8 @@ def horizon(h):
     for i in range(9):
         k = 1 << i
         np.maximum(occ, np.roll(occ, (k, -k), (0, 1))-f32(STEP*.608*k), out=occ)
-    return np.rint(np.clip((occ-h)*56, 0, 255)).astype('u1')
+    # Slip faces and cut banks cross the samples at an angle. Blur the steps.
+    return np.rint(soften(np.clip((occ-h)*56, 0, 255), 1)).astype('u1')
 
 
 if __name__ == '__main__':

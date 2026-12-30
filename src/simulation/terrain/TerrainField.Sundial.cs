@@ -29,13 +29,27 @@ public partial class TerrainField
 
     public Image GradeImage()
     {
-        const int reach = 3, margin = reach + 1, width = Side + 2 * margin, rows = GradeRows + 2 * margin;
+        const int reach = 3, margin = reach + 3, width = Side + 2 * margin, rows = GradeRows + 2 * margin;
         var height = new float[rows * width];
         Parallel.For(0, rows, row =>
         {
             for (int i = 0, at = row * width; i < width; i++)
                 height[at + i] = (float)Base(2 * (i - margin) - 2048, 2 * (row - margin) - 3072);
         });
+        // Straight lines between four-metre samples turn a slanting bank into a
+        // flight of steps. Round them off along both axes before measuring slopes.
+        var round = new float[height.Length];
+        foreach (int step in stackalloc[] { 1, width })
+        {
+            Parallel.For(0, rows, row =>
+            {
+                for (int at = row * width, end = at + width; at < end; at++)
+                    round[at] = at < 2 * step || at >= height.Length - 2 * step ? height[at]
+                        : .375f * height[at] + .25f * (height[at - step] + height[at + step])
+                            + .0625f * (height[at - 2 * step] + height[at + 2 * step]);
+            });
+            (height, round) = (round, height);
+        }
 
         // The survey rounds a brink over two of its cells. Push each grade away
         // from its surroundings, but never past the steepest or the flattest of

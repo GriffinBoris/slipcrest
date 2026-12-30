@@ -11,6 +11,7 @@ from struct import pack
 import numpy as np
 
 from layout import LAKE, MIRAGE, PLATEAUS, TRAILS, inside, mix, path, river, smooth
+from terrain import soften as blur
 
 SAND = Path(__file__).resolve().parents[1] / "assets/sand"
 SIZE, PITCH = 2048, 2
@@ -321,7 +322,8 @@ def horizon(h, slope):
         np.maximum(a, shadow[:-k, k:] - k * PITCH * slope, out=a)
     # Square root encoding preserves centimetres near the contact and
     # leaves enough overhead for the crowns of trees and sandstone arches.
-    return np.sqrt(np.maximum(0, shadow - h)) * 32
+    # Edges cross the samples at an angle. Blur the steps they leave.
+    return blur(np.sqrt(np.maximum(0, shadow - h)) * 32, 1)
 
 
 def bake(folder, proof):

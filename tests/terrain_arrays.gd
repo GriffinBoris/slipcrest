@@ -57,7 +57,8 @@ func check_art(field: Field):
 				or field.caster.material_override!=field.material):
 			failures+=1
 			printerr("FAIL missing or unshared ground layers ",key)
-	for item in [["coast",1024,1024,12],["sprigs",1024,1024,8],["stands",512,512,54]]:
+	for item in [["coast",1024,1024,12],["sprigs",1024,1024,8],
+			["trees",512,512,72],["trees_form",512,512,72],["scrub",128,128,108],["scrub_form",128,128,108]]:
 		var atlas:TextureLayered = load("res://assets/ground/%s.png"%item[0])
 		checks += 1
 		if (not atlas or atlas.get_width()!=item[1] or atlas.get_height()!=item[2]

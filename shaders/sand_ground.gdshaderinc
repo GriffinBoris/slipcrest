@@ -447,6 +447,12 @@ void fragment(){
 	// The loose cap goes first. Live banks and cuts must still expose the
 	// movable, moist substrate, including ruts received over the network.
 	float cap=ground.cover*(1.-smoothstep(.002,.052,abs(cut)))*(1.-.61*contact);
+	// Gravel thins out into streaks and single stones. A smooth edge would look
+	// like a stain on the sand from the next dune.
+	if(cap>0. && cap<1. && ground.layer==GRAVEL){
+		float gap=.47*bed_noise(q*vec2(.31,.93))+.33*bed_noise(q*vec2(1.7,2.9))+.20*bed_noise(q*7.3);
+		cap=mix(cap*.62,smoothstep(gap-.17,gap+.25,cap),.8);
+	}
 	bool show_sand=cap<.989 && abs(coast.x)<.76;
 	// Only wide, irregular mineral deposits survive in the far field.
 	// Rotate and bend their coordinates independently of the ripples.
@@ -683,6 +689,8 @@ void fragment(){
 		Aggregate grit=ground_light(p,ground,dx,dy,dist,key_ray);
 		vec3 rock=grit.colour;
 		if(ground.layer==CRUST)rock*=mix(vec3(1.),sand/vec3(.744,.615,.452),.65);
+		// Dust lies between the stones once they are too small to tell apart.
+		if(ground.layer==GRAVEL)rock=mix(rock,sand*vec3(.80,.77,.75),.42*smoothstep(12.,60.,dist)*(1.-ground.pressed));
 		sand=mix(sand,rock*(1.-.16*debris*debris),cap);
 		float actual=cap*(1.-smoothstep(6.,22.,dist));
 		bump=mix(bump,slope*.97+grit.slope*(1.-.25*actual),cap);
