@@ -104,6 +104,16 @@ func travel(g, name:String):
 	expect(Vector2(p.x,p.z).distance_to(row[1])<42., "land near "+name)
 
 
+# The deepest mark in the first rider's sand, and how far the second one's is off it.
+func trace(own, other, at: Vector3) -> Vector2:
+	var worst := Vector2.ZERO
+	for z in range(-20, 21):
+		for x in range(-20, 21):
+			var cut: float = own.offset(at.x+.1*x, at.z+.1*z)
+			worst = worst.max(Vector2(absf(cut), absf(cut-other.offset(at.x+.1*x, at.z+.1*z))))
+	return worst
+
+
 func run():
 	var a = player(0)
 	var previous = a.sand
@@ -150,13 +160,21 @@ func run():
 	await until(func(): return b.session.peers.size() == 1 and b.sand.backlog > 0)
 	for i in 4:
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
-	# The marks under the other machine, seven metres from the own one.
-	var pressed := 0.
+	# The marks under the other machine, seven metres from the own one, arrive in steps.
+	# Ride at the pace of the clock, since the relay drops a rider who talks faster.
 	var under: Vector3 = a.riders[0].p
-	for z in range(-20, 21):
-		for x in range(-20, 21):
-			pressed = maxf(pressed, absf(b.sand.offset(under.x+.1*x, under.z+.1*z)))
-	expect(pressed > .004, "other rider's contacts affect local sand, %.3f m" % pressed)
+	var marks := Vector2.ZERO
+	var began := Time.get_ticks_msec()
+	for tick in 480:
+		marks = trace(a.sand, b.sand, under)
+		if marks.x > .03 and marks.y < .02:
+			break
+		for g in [a,b]:
+			g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		await process_frame
+		while Time.get_ticks_msec() < began + tick*1000/120:
+			await process_frame
+	expect(marks.x > .03 and marks.y < .02, "marks %.1f mm deep arrive within %.1f mm" % [marks.x*1000., marks.y*1000.])
 	if coast:
 		# Sail past the old riding-area limit, then return to the region
 		# with generated inland landmarks. Leave the original drop intact.
