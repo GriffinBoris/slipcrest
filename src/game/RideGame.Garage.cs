@@ -192,10 +192,10 @@ public partial class RideGame
             look.Y = (float)(Mathf.Lerp(ground.Y, sand.@base(look.X, look.Z), .53) - 4.0);
             cam.LookAt(look, Vector3.Up);
             field.TimeSurf(menu_time);
-            _ocean.Display(menu_time, true);
+            _ocean.Display(menu_time);
             return;
         }
-        _ocean.Display(menu_time, false);
+        _ocean.Hide();
         field.wind_at(sand.airflow(menu_time));
         Vector3 at = riders[0].As<Machine>().p + Vector3.Up * .26f;
         bool solo = riders.Count == 1;

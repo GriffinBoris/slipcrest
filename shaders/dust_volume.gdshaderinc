@@ -13,9 +13,9 @@ void vertex(){
 	mat4 mv=VIEW_MATRIX*MODEL_MATRIX;
 	mv[0].xyz=vec3(diameter.x,0.,0.);
 	mv[1].xyz=vec3(0.,diameter.y,0.);
-	// Dense packets and sheets of water follow their projected velocity. Face-on, the
+	// Dense packets follow their projected velocity. Face-on, the
 	// long axis foreshortens into the cross section of the stream.
-	if(seed.y<0.||seed.y>1.5){
+	if(seed.y<0.){
 		vec2 projected=(mat3(VIEW_MATRIX)*MODEL_MATRIX[2].xyz).xy;
 		float facing=length(projected);
 		vec2 dir=facing<.001?vec2(1.,0.):projected/facing;

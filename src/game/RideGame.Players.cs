@@ -111,7 +111,7 @@ public partial class RideGame
             life.clear();
         }
         replay.reset();
-        _ocean?.Reset();
+        _wakes?.Reset();
         @event.stop();
         bay.Visible = false;
         tow.release();

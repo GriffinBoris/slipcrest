@@ -4,12 +4,13 @@ extends SceneTree
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Island = preload("res://tests/IslandFixture.cs")
-const Spray := preload("res://src/rendering/effects/WheelSpray.cs")
+const Wake := preload("res://tests/WakeProbe.cs")
 const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2.ZERO
 const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 const PADDLES := 1
+const BAR := 910.
 var checks := 0
 var failures := 0
 
@@ -185,35 +186,62 @@ func wade(kind: int):
 		dive = maxf(dive,-m.basis.z.y)
 	expect(dive<.35 and m.crash_count==0,NAMES[kind]+" brakes in water without a nose dive, %.2f"%dive)
 
-# The highest throw of the sheets behind a machine, in metres per second.
-func tail(kind: int, depth: float, speed: float, gas: float) -> float:
-	var ride := launch(kind,depth,speed)
-	var m = ride[1]
-	var spray := Spray.new()
-	root.add_child(spray)
-	var high := 0.
-	for i in 120:
-		step(ride,gas)
-		if i%4!=3: continue
-		spray.Sync(m.physics,m.sand.soil,m.sand.revision,DT*4.,true)
-		for puff in spray.DustCapacity:
-			if spray.IsJet(puff) and spray.JetAge(puff)<4.*DT: high = maxf(high,spray.JetVelocity(puff).y)
-	spray.free()
-	return high
+# What the water shows of the forces on it: wave, hole, foam, fan, how far and
+# how high it is thrown, jet and how high that goes. The most of any tire or frame.
+func splash(kind: int, depth: float, speed: float, gas: float, seconds := 1.) -> Array:
+	var ride := launch(kind,depth,speed,PADDLES)
+	for i in int(seconds/DT): step(ride,gas)
+	var most := [0.,0.,0.,0.,0.,0.,0.,0.]
+	for row in Wake.new().Splashes(ride[1]):
+		for i in most.size(): most[i] = maxf(most[i],row[i])
+	return most
 
-func rooster(kind: int):
-	var fast := tail(kind,3.,24.,1.)
-	var slow := tail(kind,.25,3.,.2)
-	print("  %s throws its water up at %.1f m/s when it skims, %.1f at a walk"%[NAMES[kind],fast,slow])
-	expect(fast>6. and slow<.6*fast,NAMES[kind]+" trails a tall sheet at speed only")
+func wake(kind: int):
+	var fast := splash(kind,3.,30.,1.)
+	var plow := splash(kind,3.,8.,1.,.6)
+	var coast := splash(kind,3.,30.,0.,.3)
+	var walk := splash(kind,.25,2.,.1,.4)
+	print("  %s raises %.0f cm and throws %.1f m/s wide when it skims, %.0f cm and %.1f when it plows, jet %.1f m/s"%[
+		NAMES[kind],fast[0]*100.,fast[4],plow[0]*100.,plow[4],fast[7]])
+	expect(plow[0]>1.3*fast[0] and plow[1]>1.3*fast[1],NAMES[kind]+" piles up more water while it plows")
+	expect(fast[4]>1.6*plow[4] and fast[4]>1.3*fast[5],NAMES[kind]+" throws flat and wide once it skims")
+	expect(fast[6]>.5 and fast[7]>5. and coast[6]<.1,NAMES[kind]+" trails a rooster tail only under power")
+	expect(walk[0]<.4*plow[0] and walk[3]<.25*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 func sea(kind: int):
-	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES)
+	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,0.)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
 	expect(out.distance>65. and out.falls==0,NAMES[kind]+" skims out through the breakers")
 	expect(not out.lost or out.speed<9.,NAMES[kind]+" returns to shore only after sinking")
-	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0)
+	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
+
+# Flat out from the sand over a bar on Long Beach that gathers the swell, at eight
+# moments of a set. Whoever waits for a good one gets out.
+func breakers(kind: int):
+	var good := 0
+	for k in 8:
+		var out = Island.new().PutToSea(kind,BAR,22.,1.,0.,9.,false,PADDLES,9.*k+2.)
+		good += int(not out.lost and out.falls==0 and out.distance>100.)
+	print("  %s gets out through the big sets at %d moments of 8"%[NAMES[kind],good])
+	expect(good>=4,NAMES[kind]+" gets out through the big sets")
+
+# A tire and a skid plate meet the water little by little. A big jump into the
+# sea may jolt a bit more than one onto sand, never slam, and leaves some way.
+func land(kind: int):
+	var ride := launch(kind,3.,18.)
+	var m = ride[1]
+	m.p.y = LEVEL+m.com+2.
+	m.grounded = false
+	for w in m.wheels: w.compression = -w.sag
+	var hit := 0.
+	for i in 130:
+		var was: float = m.v.y
+		step(ride,1.)
+		hit = maxf(hit,1.+(m.v.y-was)/DT/9.81)
+	print("  %s lands on the sea from 2 m with %.1f g and keeps %.0f of 18 m/s"%[NAMES[kind],hit,m.v.length()])
+	expect(hit>3. and hit<7.5 and m.crash_count==0,NAMES[kind]+" lands softly on water, %.1f g"%hit)
+	expect(m.v.length()>8.,NAMES[kind]+" keeps way after a landing on water")
 
 func run():
 	for kind in 6:
@@ -222,8 +250,10 @@ func run():
 		skim(kind)
 		steer(kind)
 		wade(kind)
-		rooster(kind)
+		wake(kind)
 		sea(kind)
+		breakers(kind)
+		land(kind)
 		await process_frame
 	print("Water: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)

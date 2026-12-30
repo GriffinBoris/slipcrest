@@ -51,25 +51,18 @@ public partial class VehicleDynamics
     private void Ford(Basis basis, Vector3 position, Vector3 velocity, Vector3 spin, double fore, double aft)
     {
         var hull = Hulls[_kind];
-        double d = Com - hull.Clearance;
-        double length = .66 * Wheelbase;
-        double height = .46 * Com + d;
         for (int i = -1; i <= 1; i += 2)
         {
-            var foot = basis.Z * (float)(i * length * .5) - basis.Y * (float)d;
-            double depth = Clamp((i > 0 ? fore : aft) - position.Y - foot.Y, 0, height);
+            var foot = Keel(basis, i);
+            double depth = Clamp((i > 0 ? fore : aft) - position.Y - foot.Y, 0, FrameHeight);
             if (depth <= 0) continue;
             var point = foot + basis.Y * (float)(.5 * depth);
             var v = velocity + spin.Cross(point) - _current;
             double x = v.Dot(basis.X), z = v.Dot(basis.Z), sinking = _swell - v.Y;
-            double q = .5 * WheelImmersion.Density * v.Length();
-            double plate = q * .16 * length * hull.Width * Min(1, depth / .15);
-            // The nose curves up, so the deeper it goes the steeper it meets the water.
-            double rake = Clamp((i > 0 ? .35 + depth : .1) + basis.Z.Y, 0, .7);
-            double lift = .5 * hull.Volume * WheelImmersion.Density * Gravity * depth / height;
+            var (plate, rake, along) = Plough(depth, i, basis, v);
+            double lift = .5 * hull.Volume * WheelImmersion.Density * Gravity * depth / FrameHeight;
             lift += plate * Max(0, Abs(z) * rake + sinking / (1 + 4 * _dt * plate / _mass));
-            double along = q * .1 * hull.Width * depth + plate * rake * rake;
-            double across = q * .44 * length * depth;
+            double across = .5 * WheelImmersion.Density * v.Length() * .44 * FrameLength * depth;
             along /= 1 + 2 * _dt * along / _mass;
             across /= 1 + 2 * _dt * across / _mass;
             var force = Vector3.Up * (float)lift - basis.X * (float)(across * x) - basis.Z * (float)(along * z);
@@ -77,5 +70,25 @@ public partial class VehicleDynamics
             Moment += Braced(point, force, basis);
             Buoyed += lift;
         }
+    }
+
+    private double FrameLength => .66 * Wheelbase;
+    // From the skid plate to the top of the engine.
+    private double FrameHeight => 1.46 * Com - Hulls[_kind].Clearance;
+
+    // The middle of the skid plate under the front half of the frame or the rear.
+    private Vector3 Keel(Basis basis, int half) =>
+        basis.Z * (float)(half * FrameLength * .5) - basis.Y * (float)(Com - Hulls[_kind].Clearance);
+
+    // How hard the water presses on that plate, how steeply the plate meets it and
+    // the drag of all of it, per metre a second.
+    private (double Plate, double Rake, double Drag) Plough(double depth, int half, Basis basis, Vector3 motion)
+    {
+        double width = Hulls[_kind].Width, q = .5 * WheelImmersion.Density * motion.Length();
+        double plate = q * .16 * FrameLength * width * Min(1, depth / .3);
+        // The nose curves up, so the deeper it goes the steeper it meets the water.
+        double rake = Clamp((half > 0 ? .35 + depth : .1) + basis.Z.Y, 0, .7);
+        // It enters with the low and narrow parts first. The blunt ones follow by degrees.
+        return (plate, rake, q * .1 * width * depth * Min(1, depth / FrameHeight) + plate * rake * rake);
     }
 }

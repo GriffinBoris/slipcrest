@@ -21,8 +21,12 @@ vec3 soft_scene(vec2 uv,float reach){
 #endif
 uniform float seconds;
 varying vec3 sea_point;
-varying vec3 macro_slope;
-varying vec4 conditions;    // Crest, breaker, peat in the water, open sea
+// Slope of the short wind sea, then how much of the relief the mesh still holds.
+varying vec3 wind_slope;
+// Peat in the water and open sea.
+varying vec2 conditions;
+// How fast the way to the shore grows with x and z.
+varying vec2 seaward;
 varying float exposure;     // Share of the swell
 varying float cloud_shadow;
 
@@ -39,16 +43,14 @@ vec3 wind_waves(vec2 p){
 
 void vertex(){
 #ifdef STANDING_WATER
-	// Lakes and streams have a mesh of their own, one square per survey cell.
+	// Lakes and streams have a mesh of their own, one square per survey cell. It is
+	// too wide for a wake, so only the light shows the relief of one.
 	sea_point=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	Land land=land_at(sea_point.xz);
-	macro_slope=vec3(0.,0.,1.);
-	conditions=vec4(0.,0.,clamp(land.soft.z+.6*land.soft.w+.4*land.soft.y,0.,1.),0.);
+	wind_slope=vec3(0.,0.,1.);
+	conditions=vec2(clamp(land.soft.z+.6*land.soft.w+.4*land.soft.y,0.,1.),0.);
+	seaward=vec2(0.);
 	exposure=0.;
-	if(wake_mask!=0){
-		vec3 page=wake_address(sea_point.xz);
-		if(page.z!=0.)sea_point.y+=swell_height(page,vec2(0.));
-	}
 #else
 	// Rational spacing. Dense within spray range, smooth to the horizon
 	// with no mesh rings or separate low-detail water plane.
@@ -59,31 +61,29 @@ void vertex(){
 	float bed=base(p);
 	vec2 shore=shore_at(p);
 	exposure=shore.y;
-	vec3 wave=sea_at(p,bed,shore,seconds);
-	// Stop displacing waves before neighbouring vertices are further
-	// apart than a quarter of their wavelength. The fragment normal
-	// carries the longer wave trains out to the optical horizon.
+	vec2 d=vec2(4.,0.);
+	seaward=vec2(shore_at(p-d.xy).x-shore_at(p+d.xy).x,shore_at(p-d.yx).x-shore_at(p+d.yx).x)*.125;
+	// Stop displacing waves before neighbouring vertices are too far apart to hold
+	// them. The fragment evaluates the same waves again, out to the horizon.
 	float step_m=1./max(.004,1.-.996*max(abs(q.x),abs(q.y)));
 	step_m*=step_m*spacing/WATER_HALF_GRID;
-	float shape=1.-smoothstep(1.13,6.1,step_m);
+	float shape=1.-smoothstep(3.,9.,step_m);
 	float detail=1.-smoothstep(.82,2.87,step_m);
-	sea_point=vec3(p.x,mix(sea_tide(seconds),wave.x,shape),p.y);
+	Swell wave=sea_at(p,bed,shore,seconds,smoothstep(.7,2.6,step_m));
+	sea_point=vec3(p.x,mix(sea_tide(seconds),wave.level,shape),p.y);
 	if(wake_mask!=0 && detail>0.){
 		vec3 page=wake_address(p);
-		if(page.z!=0.)sea_point.y+=detail*swell_height(page,vec2(0.));
+		if(page.z!=0.)sea_point.y+=detail*swell_heave(page);
 	}
 	Land land=land_at(p);
 	float sea=max(1.-smoothstep(8.,87.,shore.x),step(4000.,max(abs(p.x),abs(p.y))));
-	conditions=vec4(wave.y*detail*min(1.,2.*exposure),wave.z,clamp(land.soft.z+.4*land.soft.w,0.,1.)*smoothstep(-30.,20.,shore.x),sea*mix(.35,1.,smoothstep(0.,.2,exposure)));
-	vec2 delta=vec2(.18,0.);
-	float east=sea_at(p+delta.xy,bed,shore_at(p+delta.xy),seconds).x;
-	float south=sea_at(p+delta.yx,bed,shore_at(p+delta.yx),seconds).x;
-	macro_slope=vec3((wave.xx-vec2(east,south))*(detail/.18),detail);
-	float windy=exposure*(1.-smoothstep(.55,1.05,step_m))*smoothstep(.25,1.3,wave.x-bed)*conditions.w;
+	conditions=vec2(clamp(land.soft.z+.4*land.soft.w,0.,1.)*smoothstep(-30.,20.,shore.x),sea*mix(.35,1.,smoothstep(0.,.2,exposure)));
+	wind_slope=vec3(0.,0.,detail);
+	float windy=exposure*(1.-smoothstep(.55,1.05,step_m))*smoothstep(.25,1.3,wave.level-bed)*conditions.y;
 	if(windy>0.){
 		vec3 short_sea=wind_waves(p)*windy;
 		sea_point.y+=short_sea.x;
-		macro_slope.xy-=short_sea.yz;
+		wind_slope.xy=-short_sea.yz;
 	}
 #endif
 	cloud_shadow=shade_at(sea_point);
@@ -109,14 +109,29 @@ void fragment(){
 	float thickness=length(delta);
 	float depth=max(0.,dot(delta,up));
 	float span=length(VERTEX);
-	float marsh=conditions.z;
-	float sea=conditions.w;
+	float marsh=conditions.x;
+	float sea=conditions.y;
 	vec2 p=sea_point.xz;
+	vec2 px=abs(dFdx(p)),py=abs(dFdy(p));
+	float grain=max(px.y,py.y);
+	// The waves that carry the mesh, for this pixel.
+	Swell wave=Swell(0.,vec2(0.),0.,0.,0.);
+	float shelf_y=-60.,inland=-2048.;
 	vec2 stream=vec2(0.);
 #ifdef STANDING_WATER
 	// Two copies of the ripples slide downstream in turn, so that they never tear.
 	stream=(textureLod(island_flow,coarse_uv(p),0.).rg*255.-128.)/16.;
+#else
+	if(sea>.01 && span<2400.){
+		shelf_y=textureLod(island_height,fine_uv(p),0.).r*511.9921875-64.;
+		vec2 shore=shore_at(p);
+		inland=shore.x;
+		wave=sea_at(p,shelf_y,shore,seconds,0.);
+		wave.level-=sea_tide(seconds);
+		wave.slope=wave.slope.x*seaward+wave.slope.y*ALONG;
+	}
 #endif
+	float seen=1.-smoothstep(1.2,5.,grain);
 	// Superpose two oblique trains of short waves. Mip-filter the
 	// normals, then broaden the distant specular lobe as they disappear.
 	float phase=seconds/720.;
@@ -138,30 +153,17 @@ void fragment(){
 	vec4 fine=texture(spectrum,angle*2.93-vec2(31.,91.)*phase);
 	vec2 ripple=(broad.rg-.5)+.62*transpose(turn)*(fine.rg-.5);
 	float calm=mix(.055+.16*min(1.,length(stream)),.43,sea*(.16+.84*exposure));
-	vec2 chop=macro_slope.xy+calm*ripple;
-	// Evaluate the swell in metres beyond the dense part of the grid.
-	// Phases and derivatives are independent of the view and triangle size.
-	float handoff=(1.-macro_slope.z)*sea;
-	vec2 px=abs(dFdx(p)),py=abs(dFdy(p));
+	vec2 chop=wind_slope.xy+calm*ripple-wave.slope*seen;
+	// Beyond the dense part of the grid the wind sea is a texture.
+	float handoff=(1.-wind_slope.z)*sea;
 	float whitecap=0.;
 	float offshore=smoothstep(83.,223.,span);
 	if(handoff>.001){
-		// The open sea carries a swell from the east. Nearer in, the survey bends it.
-		vec2 o=vec2(dot(p,vec2(-.315,.949)),dot(p,SWELL));
-		vec3 ka=vec3(-.034,.090,-.248),kb=vec3(.127,.233,.388);
-		vec3 kx=-.315*ka+SWELL.x*kb,kz=.949*ka+SWELL.y*kb;
-		vec3 front=ka*o.x+kb*o.y-vec3(130.,181.,244.)*(phase*TAU)+vec3(0.,2.1,1.7);
-		vec3 strain=max(px.x*abs(kx)+px.y*abs(kz),
-		                py.x*abs(kx)+py.y*abs(kz));
-		vec3 resolved=1.-smoothstep(vec3(.72),vec3(2.7),strain);
-		vec3 grad=cos(front)*vec3(.51+.33*sin(front.x),.275,.14)*resolved;
-
-		vec2 train=vec2(dot(grad,kx),dot(grad,kz));
 		vec2 breakers=.25*(long_sea.rg-.5)+.21*transpose(turn)*(swell.rg-.5);
 		// Distribute a wind sea over the long swell. Beyond the shoaling
 		// waves the opposing wave trains have lost phase coherence.
 		float mixed=smoothstep(54.,222.,span);
-		chop+=handoff*exposure*mix(.096*(swell.rg-.5)-train,1.2*breakers,mixed);
+		chop+=handoff*exposure*mix(.096*(swell.rg-.5),1.2*breakers,mixed);
 		if(offshore>0.){
 			vec2 deviation=(long_sea.rg-.5)*.019;
 			vec2 fetch=(p+vec2(.29*p.y,-.19*p.x))/vec2(1797.,525.);
@@ -170,30 +172,28 @@ void fragment(){
 			chop+=handoff*offshore*exposure*sea_state.rg*vec2(.041,.134);
 			float compression=.73*sea_state.g+.52*(long_sea.g-.5)+.41*sea_state.b+.2*(swell.b-.5);
 			float local=smoothstep(.233,.43,compression);
-			float resolve=1.-smoothstep(3.,29.,max(px.y,py.y));
+			float resolve=1.-smoothstep(3.,29.,grain);
 			whitecap=handoff*exposure*offshore*mix(.005,.216*local,resolve);
 		}
 
 	}
-	float churn=0.,suspension=0.;
-	if(wake_mask!=0 && span<80.){
+	float churn=0.,suspension=0.,heave=0.;
+	if(wake_mask!=0 && span<120.){
 		vec3 page=wake_address(p);
 		if(page.z!=0.){
-			// Travel follows the original wheel contact. Only the fine
-			// wind-borne surface streaks follow the background chop.
-			vec2 eddy=.48*ripple+.28*(swell.gb-.5);
-			vec3 response=read_wake(page,eddy);
-			float local=abs(page.z)*(1.-smoothstep(46.,80.,span));
-			vec2 step_m=vec2(.18,0.);
-			vec2 dx=vec2(swell_height(page,-step_m.xy)-swell_height(page,step_m.xy),
-				swell_height(page,-step_m.yx)-swell_height(page,step_m.yx));
-			chop+=dx*((1.-smoothstep(20.,63.,span))/.36);
-			churn=local*(1.-exp(-1.05*response.g));
+			// The waves keep the path of the wheel. Foam and silt stray from it
+			// with the chop, so they never end in a straight line.
+			vec3 response=read_wake(page,.48*ripple+.28*(swell.gb-.5));
+			float local=1.-smoothstep(70.,120.,span);
+			vec3 relief=wake_relief(page,.17+.004*span);
+			chop+=relief.yz*local;
+			heave=relief.x*local;
+			churn=local*response.g;
 			suspension=local*(1.-exp(-1.23*response.b))*smoothstep(.012,.21,depth);
 		}
 	}
 	vec3 n=normalize(vec3(chop.x,1.,chop.y));
-	NORMAL=mat3(VIEW_MATRIX)*n;
+	NORMAL=face_sky(mat3(VIEW_MATRIX)*n,VIEW,up);
 	float incidence=clamp(dot(NORMAL,VIEW),0.,1.);
 	float fresnel=.0204+.9796*pow(1.-incidence,5.);
 	float cells=texture(spectrum,angle*.53+vec2(7.,-17.)*phase).b;
@@ -202,13 +202,14 @@ void fragment(){
 	// Short-lived bubbles are carried back out on the returning sheet.
 	// Distance comes from the survey even beyond the dense wave mesh.
 	float wind=.64*(cells-.5)+.54*(swell.b-.5)+.43*(long_sea.b-.5);
-	float froth=conditions.y*smoothstep(.011,.88,conditions.x+wind);
+	// Where a crest is too thin to see, its foam is an even veil over the bar.
+	float breaker=clamp(mix(.17*wave.broken,1.25*wave.spill*(1.+.7*wind),seen),0.,1.)*sea;
 	float lace=smoothstep(.43,.74,bubbles+.36*broad.b+.31*cells);
 	float streak=smoothstep(.27,.78,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
 	// The film thins to nothing up a slope, and foam gathers in lace along it.
 	float ragged=depth+.075*sea*(cells-.5)+.045*sea*(bubbles-.62);
 	float edge=(1.-smoothstep(.02,.30,ragged))*smoothstep(-.012,.055,ragged)*sea;
-	float foam=froth*(.12+.94*lace)+edge*streak*(.86);
+	float foam=breaker*(.12+.94*lace)+edge*streak*.86;
 	// Close up the same bubbles are a net. It is dense along the lip of the sheet
 	// and in broken water, and opens into clear windows behind them.
 	float close=1.-smoothstep(24.,85.,span);
@@ -216,46 +217,36 @@ void fragment(){
 	if(close>0.){
 		net=.95*broad.a+.75*fine.a+.30*(cells-.5);
 		float lip=smoothstep(-.004,.012,ragged)*(1.-smoothstep(.018,.075,ragged))*sea;
-		raft=clamp(1.05*froth+.72*edge*(.45+.75*streak)+.62*lip,0.,1.);
+		raft=min(1.35,1.05*breaker+.72*edge*(.45+.75*streak)+.62*lip);
+		raft+=froth(churn)*max(0.,1.-raft);
 		foam=mix(foam,.95*smoothstep(0.,.48,raft*1.16-(1.-net)),close);
 	}
 	// Swell slops up standing rock and falls back as a ring of broken water. The
 	// view ray stops short wherever something stands in the sea.
-	float lap=.5+.5*sin(130.*TAU*phase+.31*p.x-.24*p.y+5.*(long_sea.b-.5));
+	float lap=.5+.5*sin(80.*TAU*phase+.31*p.x-.24*p.y+5.*(long_sea.b-.5));
 	float against=(1.-smoothstep(.10,.55+.95*lap,thickness+.5*(cells-.5)))*sea*(1.-smoothstep(60.,150.,span));
 	foam+=against*(.16+.74*lace)*(.45+.55*lap)*smoothstep(.01,.10,ragged);
 	foam=clamp(foam,0.,.97)*(1.-smoothstep(208.,740.,span));
-	float bar=0.;
-	if(offshore>0. && span<2400. && sea>.04){
-		// Surf far away: breakers over the bars, spread out to what a pixel holds.
-		vec2 shore=shore_at(p);
-		float deep=sea_point.y-base(p);
-		float energy=sea*min(1.,2.*exposure)*offshore*(1.-smoothstep(1460.,2400.,span))*(1.-smoothstep(-1.,12.,shore.x));
-		bar=energy*(1.-smoothstep(1.,12.,deep));
-		float bend=max(0.,shore.x+92.);
-		float pulse=.127*(shore.x+.00251*bend*bend)-130.*phase*TAU;
-		float swell_level=.5+.5*sin(pulse+4.1*(long_sea.b-.5));
-		float unresolved=smoothstep(3.,18.,max(px.y,py.y));
-		float spill=mix(.047+.46*smoothstep(.36,.92,swell_level),.196,unresolved);
-		float shallows=(1.-smoothstep(1.45,3.6,deep))*smoothstep(.02,.63,deep);
-		foam+=energy*spill*shallows*(.87+.54*(long_sea.b-.5));
-	}
+	float far=smoothstep(83.,740.,span)*(1.-smoothstep(1460.,2400.,span));
+	foam=max(foam,far*breaker*(.62+.5*(long_sea.b-.5)));
+	float bar=far*sea*min(1.,2.*exposure)*(1.-smoothstep(-1.,12.,inland))*(1.-smoothstep(1.,12.,-shelf_y));
 	foam=clamp(foam+whitecap,0.,.97);
 	float washout=smoothstep(.24,.96,.63*lace+.27*broad.b+.44*cells+.32*fine.a);
-	foam=mix(foam,.94,churn*(.21+.74*washout));
+	foam=mix(foam,.94,min(1.,churn)*(.21+.74*washout)*(1.-close));
 	float path=min(thickness,min(depth/max(.33,incidence),12.));
 	float silt=smoothstep(.19,.84,marsh);
 	vec3 light_water=vec3(.021,.137,.131);
 	vec3 deep_water=vec3(.004,.031,.054);
 	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,depth));
-	sea_color+=vec3(.003,.035,.027)*max(0.,conditions.x)*sea;
+	sea_color+=vec3(.003,.035,.027)*(max(0.,wave.level)+5.*max(0.,heave))*sea;
 	sea_color+=vec3(.004,.119,.115)*bar;
 	vec3 bog_color=mix(vec3(.145,.078,.033),vec3(.037,.042,.018),smoothstep(.03,.51,depth));
 	vec3 tint=mix(sea_color,bog_color,silt);
 	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
-	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b);
+	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
+	white*=heaped((churn+breaker)*close,net);
 	// Crisp facets glint near the shore. Farther out the unresolved waves
 	// spread the same sunlight over a broad, rough lane.
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);

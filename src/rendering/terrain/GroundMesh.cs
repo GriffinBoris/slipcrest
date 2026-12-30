@@ -295,7 +295,7 @@ public partial class GroundMesh : MeshInstance3D
 
     private static readonly StringName SurfSeconds = "surf_seconds";
     internal void TimeSurf(double seconds) =>
-        material.SetShaderParameter(SurfSeconds, (float)(seconds % Simulation.Terrain.Sea.Period));
+        material.SetShaderParameter(SurfSeconds, (float)(seconds % Simulation.Terrain.Swell.Period));
 
     public void sync(Vector3 pos)
     {

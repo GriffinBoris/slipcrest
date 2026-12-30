@@ -57,6 +57,7 @@ SUITES = {
         "dynamic_sand": "Dynamic sand",
         "distant_tracks": "Distant tracks",
         "terrain_response": "Terrain response",
+        "swell": "Swell",
         "woodland": "Woodland",
         "sediment": "Sediment",
         "wake": "Wake history",

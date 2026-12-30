@@ -100,7 +100,7 @@ public readonly record struct WheelImmersion(double Height, double Volume, doubl
         // What the rest of the wet arc churns up is lost.
         double shove = .5 * Density * skim.Paddle * over * Max(over, -.15 * over);
         return new(shove * Ramp - Sign(along) * drag, -lean * across,
-            Buoyancy + q * skim.Lift * Abs(along) * Ramp, q * Heave * Plan, shove * (Ramp + .5 * Nose));
+            Buoyancy + q * skim.Lift * Abs(along) * Ramp, q * Heave * Plan, shove * (Ramp + .5 * Nose), drag);
     }
 }
 
@@ -111,5 +111,5 @@ public readonly record struct Skim(double Lift, double Drag, double Paddle);
 
 /// <summary>Force of the water on one tire in the wheel's own directions. It is
 /// carried by Lift less Damping times the speed at which it rises. Load is what
-/// the axle feels.</summary>
-public readonly record struct WaterPush(double Along, double Across, double Lift, double Damping, double Load);
+/// the axle feels and Heap the part of Along that pushes water ahead.</summary>
+public readonly record struct WaterPush(double Along, double Across, double Lift, double Damping, double Load, double Heap);

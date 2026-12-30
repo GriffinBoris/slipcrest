@@ -140,7 +140,9 @@ with open(OUT / 'tracks.bin', 'wb') as out:
 np.dstack([u8(moisture * 255), u8(loose * 64), u8(growth * 255), np.zeros((N, N), np.uint8)]).tofile(OUT / 'state.bin')
 some = np.where(stand[::2, ::2] > 0, scale(stand[::2, ::2]), 0).astype('<u2'); flow = lambda a: np.where(near[::2, ::2] < 14, np.clip(np.rint(a[::2, ::2] * 16), -127, 127), 0).astype(np.int8)
 np.dstack([some.view(np.uint8).reshape(N, N, 2), flow(fx).view(np.uint8), flow(fz).view(np.uint8)]).tofile(OUT / 'water.bin')
-swell = np.clip(.32 + .68 * np.maximum(smooth(-500, -1300, X) * smooth(1900, 900, Y), smooth(1300, 2000, X) * smooth(2500, 1700, Y) * .4) + .3 * smooth(-1700, -2100, Y), 0, 1) * (1 - .75 * smooth(-900, 1500, Y) * smooth(1300, 600, abs(X + 100))) * (1 - .94 * smooth(620, 420, R) * smooth(-2400, -2000, X))
+# bars off Long Beach gather the swell at three spots
+bars = smooth(1500, 1900, X) * sum(np.exp(-((Y - at) / 160) ** 2) for at in (-760, 560, 1380))
+swell = np.clip(.27 * bars + .32 + .68 * np.maximum(smooth(-500, -1300, X) * smooth(1900, 900, Y), smooth(1300, 2000, X) * smooth(2500, 1700, Y) * .4) + .3 * smooth(-1700, -2100, Y), 0, 1) * (1 - .75 * smooth(-900, 1500, Y) * smooth(1300, 600, abs(X + 100))) * (1 - .94 * smooth(620, 420, R) * smooth(-2400, -2000, X))
 # from the water's edge itself, leaving out the stacks and pools that stand off it
 above = H2 > 0; above[np.repeat(np.repeat((stack > 2) & (land <= 0), 2, 0), 2, 1)] = False
 def away(mask): m = np.ascontiguousarray(mask.astype(np.uint8)); out = np.empty(mask.shape, np.float32); C.distance(P(m), P(out), len(m)); return out * 2
