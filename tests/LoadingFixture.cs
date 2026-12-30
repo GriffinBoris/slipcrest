@@ -31,6 +31,9 @@ public partial class LoadingFixture : RefCounted
         return ResourceLoader.HasCached("res://src/simulation/vehicles/Machine.cs");
     }
 
+    public bool PartialSave(TrailStore store, Sand sand) =>
+        store.BeginPause(sand.soil) && !store.PrepareBatch(sand.soil) && store.Pending;
+
     public bool PreparedPages()
     {
         var sand = new Sand();

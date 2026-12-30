@@ -105,6 +105,7 @@ func run():
 	g.free()
 	damage_check(store)
 	long_ride(store)
+	short_pause(store)
 	legacy_tracks(store)
 	remove_test_files(store)
 	print("Sessions: %d checks, %d failures" % [checks, failures])
@@ -198,6 +199,17 @@ func remove_test_files(store):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory.path_join(name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+
+
+func short_pause(store):
+	var world := Sand.new()
+	for i in 24:
+		world.add(Vector2i(i * spec.SandTile, 0), -.1, 0., false)
+	var steps := preload("res://tests/LoadingFixture.cs").new()
+	expect(steps.PartialSave(store, world), "one menu frame only prepares part of a long ride")
+	expect(store.save(world, []), "an immediate resume finishes the pending save")
+	var restored := Sand.new()
+	expect(store.restore(restored) and restored.tiles.size() == 24, "a short pause preserves every tile")
 
 
 func long_ride(store):

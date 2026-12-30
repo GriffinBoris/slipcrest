@@ -54,8 +54,34 @@ public partial class TrailStore : RefCounted
         return data;
     }
 
+    // The solo world is stationary while paused. Prepare resident blocks a
+    // few at a time. Resume, teardown and explicit saves finish immediately
+    // through the same atomic writer, even if some blocks are still missing.
+    private readonly Queue<Vector2I> _pending = new();
+    internal bool Pending => _pending.Count != 0;
+
+    internal bool BeginPause(SandSimulation sand)
+    {
+        Invalidate(sand);
+        _pending.Clear();
+        foreach (var key in sand.Tiles.Keys) _pending.Enqueue(key.AsVector2I());
+        return Pending;
+    }
+
+    internal bool PrepareBatch(SandSimulation sand)
+    {
+        ulong until = Time.GetTicksUsec() + 2000;
+        for (int i = 0; i < 12 && _pending.TryDequeue(out var key); ++i)
+        {
+            Encode(sand, key);
+            if (Time.GetTicksUsec() >= until) break;
+        }
+        return !Pending;
+    }
+
     public bool save(Sand world, GArray anchors)
     {
+        _pending.Clear();
         if (_saved == State(world) && marks.RecursiveEqual(anchors))
         {
             return true;
@@ -81,6 +107,7 @@ public partial class TrailStore : RefCounted
     public bool restore(Sand world) => restore(world, CurrentSlot);
     public bool restore(Sand world, int slot)
     {
+        _pending.Clear();
         _blocks.Clear();
         _saved = null;
         marks.Clear();

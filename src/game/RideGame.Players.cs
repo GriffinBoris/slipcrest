@@ -99,6 +99,7 @@ public partial class RideGame
 
     public void clear()
     {
+        if (trails is { Pending: true }) save_tracks();
         prefs.open = false;
         rear_view.reset();
         atlas.clear();

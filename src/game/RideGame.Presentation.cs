@@ -128,6 +128,7 @@ public partial class RideGame
             LoadFrame(dt);
             return;
         }
+        if (trails is { Pending: true } && trails.PrepareBatch(sand.soil)) save_tracks();
         if (outposts != null)
         {
             outposts.sync(sand);

@@ -93,7 +93,8 @@ public partial class RideGame
             engine.set_frozen(true);
         }
         save_stats();
-        save_tracks();
+        if (!Interactive || training || session.playing || trails == null || !trails.BeginPause(sand.soil))
+            save_tracks();
     }
 
     public void resume()
@@ -102,6 +103,7 @@ public partial class RideGame
         {
             return;
         }
+        if (trails is { Pending: true }) save_tracks();
         prefs.open = false;
         atlas.open = false;
         mode = RideGame.Mode.RIDE;
