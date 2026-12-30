@@ -226,6 +226,15 @@ func run():
 		room.room.incoming.append(frame)
 	room.tick(g, 1.0 / 60.0)
 	expect(room.peers.size() == 9 and not room.peers.has(11), "ten total, reject unknown sender")
+	g.cameras.append(preload("res://src/camera/ChaseCamera.cs").new())
+	var speaker = room.peers[3]
+	speaker.seen = Time.get_ticks_msec()
+	speaker.present(g, DT, 30., true, 0)
+	expect(speaker.motor != null, "fresh room pose sounds nearby")
+	speaker.seen -= 401
+	speaker.present(g, DT, 30., true, 0)
+	expect(speaker.motor == null, "stalled room pose stops its engine")
+	g.cameras.pop_back().free()
 	thrown(g, room)
 	rider_marks(g)
 	var first: Machine = room.peers[2].model

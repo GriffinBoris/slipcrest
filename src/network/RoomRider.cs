@@ -103,6 +103,7 @@ public partial class RoomRider : RefCounted
             rig.wear(model.physics);
             rig.headlights(g.desert.lamps_at(model.p));
         }
+        long age = (long)Time.GetTicksMsec() - seen;
         if (distance < 130.0)
         {
             if (spray == null)
@@ -111,20 +112,21 @@ public partial class RoomRider : RefCounted
                 g.desert.AddChild(spray);
             }
             spray.DistanceBudget(distance, rank, g.prefs.light_spray);
-            spray.Sync(model.physics, model.sand.soil, model.sand.revision, dt, (long)Time.GetTicksMsec() - seen <= 220);
+            spray.Sync(model.physics, model.sand.soil, model.sand.revision, dt, age <= 220);
         }
         else if (spray != null)
         {
             spray.Free();
             spray = null;
         }
-        if (motor != null && (!audible || !g.audio_on))
+        audible = audible && g.audio_on && age <= 400;
+        if (motor != null && !audible)
         {
             motor.stop();
             motor.QueueFree();
             motor = null;
         }
-        if (audible && g.audio_on && motor == null)
+        if (audible && motor == null)
         {
             motor = new EngineSound();
             g.AddChild(motor);
@@ -134,7 +136,7 @@ public partial class RoomRider : RefCounted
         if (motor != null)
         {
             motor.spatial(((RoomRide)g.session).focus(g), model, g.cameras[0].As<ChaseCamera>().Basis.X, dt);
-            motor.mix_engine(model, dt, audible && g.audio_on, .48 / (1.0 + distance * .09));
+            motor.mix_engine(model, dt, true, .48 / (1.0 + distance * .09));
         }
     }
 }
