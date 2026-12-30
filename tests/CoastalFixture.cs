@@ -66,10 +66,10 @@ public partial class CoastalFixture : RefCounted
 
     /// <summary>Ride straight out to sea. Returns the seconds and metres ridden
     /// past the last ground the tires touched, the speed at the end, and whether
-    /// the machine was brought back to shore. A log gives one line per half second.</summary>
-    public Godot.Collections.Dictionary PutToSea(int model, float x, float speed, float gas, float turn, double seconds, bool log, int tread = 0)
+    /// the machine was brought back to shore. Wait shifts the clock of the waves. A log gives one line per half second.</summary>
+    public Godot.Collections.Dictionary PutToSea(int model, float x, float speed, float gas, float turn, double seconds, bool log, int tread = 0, double wait = 0)
     {
-        using var sand = new Sand(7);
+        using var sand = new Sand(7) { sky_offset = wait };
         using var rider = Machine.Create(sand, model, new Godot.Collections.Array { tread });
         var start = Strand(x, 45);
         rider.spawn(start, PI);
@@ -107,6 +107,9 @@ public partial class CoastalFixture : RefCounted
 
     public int RoomStart(FriendLink link, int site) => link.Launch(site);
     public double Depth(Sand sand, Vector2 p) => sand.soil.Water(p.X, p.Y, sand.height(p.X, p.Y)).Depth;
+    /// <summary>Level and white water of the swell alone, on any coast.</summary>
+    public Vector2 Wave(double run, double side, double depth, double height, double t) =>
+        new((float)Swell.Level(run, side, depth, height, t, out double spill), (float)spill);
     public double Level(Vector2 p, double t) => Surf.Level(p.X, p.Y, t);
     public Vector2 Exposure(Vector2 p) => Coast.Exposure(p.X, p.Y);
     public Vector2 MaterialAt(Vector2 p) => Coast.Sample(p.X, p.Y);

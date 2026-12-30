@@ -36,7 +36,7 @@ public partial class CoastalWater : MeshInstance3D
         Mesh = _grid;
         MaterialOverride = _water;
         CastShadow = ShadowCastingSetting.Off;
-        CustomAabb = new Aabb(-65536, -2, -65536, 131072, 4, 63576);
+        CustomAabb = new Aabb(-65536, -4, -65536, 131072, 10, 63576);
         Visible = false;
         _bed = terrain.region_height_texture();
         _inlet = terrain.region_layers_texture();
@@ -66,7 +66,7 @@ public partial class CoastalWater : MeshInstance3D
     {
         if (Visible != visible) Visible = visible;
         if (!visible) return;
-        float seconds = (float)(time % Surf.Period);
+        float seconds = (float)(time % Swell.Period);
         _water.SetShaderParameter(TimeKey, seconds);
         if (_optics == true) _spray.SetShaderParameter(TimeKey, seconds);
     }

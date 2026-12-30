@@ -61,6 +61,7 @@ SUITES = {
         "coast": "Kestrel Coast",
         "whaleback": "Whaleback",
         "strand": "Kestrel strand",
+        "swell": "Swell",
         "woodland": "Alder Flats",
         "sediment": "Sediment",
         "wake": "Wake history",

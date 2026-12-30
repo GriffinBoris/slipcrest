@@ -208,11 +208,11 @@ func wake(kind: int):
 	expect(walk[0]<.4*plow[0] and walk[3]<.25*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 func sea(kind: int):
-	var out = Coast.new().PutToSea(kind,-300.,30.,1.,0.,10.,false,PADDLES)
+	var out = Coast.new().PutToSea(kind,-300.,30.,1.,0.,10.,false,PADDLES,0.)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
 	expect(out.distance>65. and out.falls==0,NAMES[kind]+" skims out through the breakers")
 	expect(not out.lost or out.speed<9.,NAMES[kind]+" returns to shore only after sinking")
-	var idle = Coast.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0)
+	var idle = Coast.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
 
 func run():
