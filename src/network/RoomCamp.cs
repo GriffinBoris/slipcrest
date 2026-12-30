@@ -236,6 +236,7 @@ public partial class RoomCamp : RefCounted
         BinaryPrimitives.WriteUInt16LittleEndian(@out.AsSpan(42), (ushort)id);
         BinaryPrimitives.WriteInt16LittleEndian(@out.AsSpan(44), (short)tx[0].AsVector2I().X);
         BinaryPrimitives.WriteInt16LittleEndian(@out.AsSpan(46), (short)tx[0].AsVector2I().Y);
+        BinaryPrimitives.WriteUInt32LittleEndian(@out.AsSpan(4), session.room.Signature());
         @out[49] = (byte)CODEC;
         @out[50] = tx[1].As<byte>();
         @out[51] = (byte)(n | tx[5].AsInt32());

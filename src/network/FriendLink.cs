@@ -20,7 +20,25 @@ public partial class FriendLink : RefCounted
     // directory, port mapping or listener until the player explicitly creates a ride.
     // The invitation identifies a host. It is not encryption. The host must approve.
     public const int PORT = 42963;
-    public const int VERSION = 8;
+    public const int VERSION = 9;
+    // Update with incompatible survey or solver changes, even between releases.
+    internal const ushort MapRevision = 1, PhysicsRevision = 1;
+    internal uint Signature()
+    {
+        uint tag = 2166136261;
+        foreach (char c in release) tag = unchecked((tag ^ c) * 16777619);
+        return unchecked(((tag ^ MapRevision) * 16777619 ^ PhysicsRevision) * 16777619);
+    }
+
+    public byte[] revisions()
+    {
+        byte[] data = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(data, Signature());
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), MapRevision);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6), PhysicsRevision);
+        return data;
+    }
+    internal const string Incompatible = "Game, map or physics version mismatch. Update both games.";
     public const int MTU = 1024;
     public const int HEADER = 20;
     public string release = ProjectSettings.GetSetting("application/config/version", "").AsString();
@@ -228,7 +246,7 @@ public partial class FriendLink : RefCounted
             phase = "riding";
             retry = 0;
             last_heard = (int)(long)Time.GetTicksMsec();
-            send(START, world.Concat(mine).ToArray());
+            send(START, world.Concat(mine).Concat(revisions()).ToArray());
         }
     }
 
@@ -270,7 +288,7 @@ public partial class FriendLink : RefCounted
         byte[] payload = data[HEADER..];
         if (phase == "hosting")
         {
-            if (kind != HELLO || payload.Length != 14)
+            if (kind != HELLO || payload.Length != 22)
             {
                 return;
             }
@@ -288,7 +306,7 @@ public partial class FriendLink : RefCounted
                 }
                 return;
             }
-            if (!valid_ride(payload[4..]))
+            if (!valid_ride(payload[4..14]))
             {
                 return;
             }
@@ -300,7 +318,14 @@ public partial class FriendLink : RefCounted
                 return;
             }
             ticket = data[4..HEADER];
-            theirs = payload[4..];
+            if (!payload.AsSpan(14).SequenceEqual(revisions()))
+            {
+                send(BUILD, revisions());
+                stop(Incompatible);
+                return;
+            }
+            peer_release = release;
+            theirs = payload[4..14];
             last_heard = now;
             phase = "approve";
             send(WAIT);
@@ -317,9 +342,9 @@ public partial class FriendLink : RefCounted
     {
         if (kind == HELLO)
         {
-            if (hosting && (phase is "approve" or "riding") && payload.SequenceEqual(secret.Concat(theirs).ToArray()))
+            if (hosting && (phase is "approve" or "riding") && payload.SequenceEqual(secret.Concat(theirs).Concat(revisions()).ToArray()))
             {
-                send(phase == "approve" ? WAIT : START, phase == "approve" ? Array.Empty<byte>() : world.Concat(mine).ToArray());
+                send(phase == "approve" ? WAIT : START, phase == "approve" ? Array.Empty<byte>() : world.Concat(mine).Concat(revisions()).ToArray());
                 last_heard = now;
             }
         }
@@ -333,16 +358,22 @@ public partial class FriendLink : RefCounted
         }
         else if (kind == START)
         {
-            if (hosting || !(phase is "connecting" or "starting") || payload.Length != 16)
+            if (hosting || !(phase is "connecting" or "starting") || payload.Length != 24)
             {
                 return;
             }
-            if (!Accepts(payload[0..6]) || !valid_ride(payload[6..]))
+            if (!payload.AsSpan(16).SequenceEqual(revisions()))
+            {
+                stop(Incompatible);
+                return;
+            }
+            if (!Accepts(payload[0..6]) || !valid_ride(payload[6..16]))
             {
                 return;
             }
             world = payload[0..6];
-            theirs = payload[6..];
+            theirs = payload[6..16];
+            peer_release = release;
             phase = "riding";
             last_heard = now;
             retry = 0;
@@ -366,24 +397,7 @@ public partial class FriendLink : RefCounted
         }
         else if (kind == BUILD)
         {
-            if (phase != "riding" || payload.Length < 5 || payload.Length > 17)
-            {
-                return;
-            }
-            string text = System.Text.Encoding.ASCII.GetString(payload);
-            string[] parts = text.Split(".");
-            if (parts.Length != 3)
-            {
-                return;
-            }
-            foreach (string part in parts)
-            {
-                if (!part.IsValidInt() || part.Length > 5 || part != StringExtensions.ToInt(part).ToString() || StringExtensions.ToInt(part) < 0)
-                {
-                    return;
-                }
-            }
-            peer_release = text;
+            if (phase is "connecting" or "starting") stop(Incompatible);
         }
         else if (kind == SOIL)
         {
@@ -427,23 +441,13 @@ public partial class FriendLink : RefCounted
         }
         else if ((phase is "connecting" or "starting") && now >= retry)
         {
-            send(HELLO, secret.Concat(mine).ToArray());
+            send(HELLO, secret.Concat(mine).Concat(revisions()).ToArray());
             retry = (int)(now + 500);
         }
     }
 
     public void transmit(byte[] pose, bool idle)
     {
-        // Optional metadata keeps compatible older releases playable. Repeat
-        // briefly on UDP. The release string never selects an update source.
-        if (sent == 0 || (socket != null && sent is 10 or 25))
-        {
-            send(BUILD, release.ToAsciiBuffer());
-            if (string.IsNullOrEmpty(phase))
-            {
-                return;
-            }
-        }
         byte[] packet = new byte[4 + mine.Length + pose.Length];
         sent += 1;
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(0), (uint)sent);

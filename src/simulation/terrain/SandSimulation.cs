@@ -91,16 +91,22 @@ public partial class SandSimulation : RefCounted
         return Min(request, SupportDepth(cell.X * Pitch, cell.Y * Pitch, offset));
     }
 
+    internal void InstallRows(Vector2I origin, ReadOnlySpan<short> heights, ReadOnlySpan<byte> pressure) =>
+        _grid.Install(origin, heights, pressure);
+
     private void Transfer(Vector2I cell, double amount, double pressure = 0, bool enqueue = true, bool bank = false)
     {
-        if (Abs(amount) < 1e-9) return;
+        if (Abs(amount) < 1e-9 || Stream?.Repair is { Active: true } repair && !repair.Write(cell)) return;
         double height = _grid.Write(cell, amount, pressure);
         if (enqueue && Abs(height) > (Grouped ? (bank ? .066 : .021) : .012)) Wake(cell);
     }
 
     public void Paint(Vector2I cell, double amount, double pressure, bool enqueue)
     {
+        var repair = Stream?.Repair;
+        if (repair != null) repair.Local = true;
         Transfer(cell, amount, pressure, enqueue);
+        if (repair != null) repair.Local = false;
         _grid.Flush();
     }
 
@@ -140,11 +146,14 @@ public partial class SandSimulation : RefCounted
         {
             var cell = _slopes.Dequeue();
             _active.Remove(cell);
+            var repair = Stream?.Repair;
+            if (repair is { Active: true } && !repair.Open(cell)) continue;
             double offset = _grid.Height(cell), bottom = double.PositiveInfinity, level = 0;
             bool moved = false;
             foreach (var dir in Neighbours)
             {
                 var other = cell + dir;
+                if (repair is { Active: true } && !repair.Open(other)) continue;
                 double next = _grid.Height(other);
                 if (Abs(next - offset) < .012 + wake) continue;
                 if (double.IsPositiveInfinity(bottom))

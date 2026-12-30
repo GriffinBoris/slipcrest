@@ -134,6 +134,8 @@ public partial class RideCodec : RefCounted
         Body(data[(36 + Meta)..], driver);
         PoseCodec.Write(host, schema | (uint)host.Kind, hostRotation, data[Header..split]);
         PoseCodec.Write(driver, schema | (uint)driver.Kind, driverRotation, data[split..]);
+        PoseCodec.Wear(host, data[Header..split], (int)(tick / 5));
+        PoseCodec.Wear(driver, data[split..], (int)(tick / 5));
         return packet;
     }
 

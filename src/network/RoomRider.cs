@@ -42,9 +42,6 @@ public partial class RoomRider : RefCounted
         {
             rig.sync();
             var body = model.physics;
-            body.CrashVelocity = model.v;
-            body.CrashSpin = model.spin;
-            body.CrashYaw = Math.Atan2(model.basis.Z.X, model.basis.Z.Z);
             _fall = new Tumble();
             _fall.Launch(rig.stance, body, model.sand.soil);
         }
@@ -99,7 +96,6 @@ public partial class RoomRider : RefCounted
                 rig.Transform = new Transform3D(model.basis, model.p);
             }
             _fall?.Pose(rig.stance);
-            model.physics.Weather(model.sand.soil, dt);
             rig.wear(model.physics);
             rig.headlights(g.desert.lamps_at(model.p));
         }

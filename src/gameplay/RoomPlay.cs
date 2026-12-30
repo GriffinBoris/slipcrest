@@ -51,10 +51,6 @@ public partial class RoomPlay : RefCounted
         {
             var ride = (RoomRide)g.session;
             packet = ride.camp.extend(ride, packet);
-            if (packet.Length == Rally.SIZE && ((RoomRide)g.session).ground != null)
-            {
-                packet = ride.ground.repair.extend(ride, packet);
-            }
         }
         return packet;
     }

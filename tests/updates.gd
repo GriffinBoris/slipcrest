@@ -187,25 +187,18 @@ func run():
 	state("available")
 	expect(u.locked() and u.opened,"late notice always opens the gate")
 	standalone()
-	var link := Relay.new()
-	link.phase = "riding"
-	var header := PackedByteArray([83, 67, spec.FriendLinkVersion, spec.FriendLinkBuild])
-	link._binary(header + "go here!".to_ascii_buffer())
-	expect(link.peer_release.is_empty(), "only version numbers are accepted")
-	link._binary(header + "1.2.3".to_ascii_buffer())
-	expect(link.peer_release == "1.2.3", "receive peer version through relay")
-	g.session.link = link
-	g.session.playing = true
-	link.phase = "riding"
-	link.last_heard = Time.get_ticks_msec()
-	g.session.next_send = Time.get_ticks_msec() + 1000
-	g.session.remote = g.riders[0]
-	var original = g.sand
-	g.sand = RideSandApi.new()
-	g.session.tick(g)
-	expect("1.2.3" in g.status and "Update both" in g.status, "visible mismatch warning")
-	g.sand = original
-	g.session.playing = false
+	for field in [0,4,6]:
+		var link := Relay.new()
+		link.phase = "syncing"
+		link.hosting = true
+		var header := PackedByteArray([83,67,spec.FriendLinkVersion,spec.FriendLinkHello])
+		var kit := PackedByteArray()
+		kit.resize(10)
+		var versions: PackedByteArray = link.revisions()
+		versions[field] ^= 1
+		link._binary(header + kit + versions)
+		expect(link.phase.is_empty() and link.theirs.is_empty() and "Update both" in link.reason,
+			"reject incompatible game, map or physics before entry")
 	g.free()
 	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(file))

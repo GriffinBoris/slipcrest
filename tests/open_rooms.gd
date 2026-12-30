@@ -63,7 +63,11 @@ func weather():
 	var b = room(2,0)
 	a.sand.clock = 154.
 	b.sand.clock = 2.
-	b.session.rally.receive(b,1,a.session.rally.packet(a))
+	for tick in 4:
+		for g in [a,b]:
+			g.sand.collect()
+	a.session._frame(a,PackedByteArray([2,0])+b.session.frame(b.riders[0]))
+	b.session._frame(b,PackedByteArray([1,0])+a.session.frame(a.riders[0]))
 	for g in [a,b]:
 		g.desert.conditions(5,0.,g.riders)
 	expect(b.sand.clock==2. and b.sand.sky_offset==152., "late clock keeps local sediment age")

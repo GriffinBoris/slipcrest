@@ -57,6 +57,7 @@ public partial class Prediction : RefCounted
 
     public void step(GArray pair, GArray inputs, bool assist, bool ready)
     {
+        if (pair[0].As<Machine>().sand is RideSand sand) sand.GuestStep(timeline.Sequence + 1);
         timeline.Step(pair[0].As<Machine>().physics, pair[1].As<Machine>().physics, pair[0].As<Machine>().sand.soil, landscape, RideState.sample(inputs, assist), ready);
     }
 
@@ -76,6 +77,10 @@ public partial class Prediction : RefCounted
         {
             return false;
         }
+        int echo = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(34));
+        int now = (int)timeline.Sequence;
+        if (tick != 0 && echo != 0 && pair[0].As<Machine>().sand is RideSand sand)
+            sand.Sky.Observe(now, (now - echo) & 65535, tick, now * RideSand.DT);
         timeline.Reconcile(pair[0].As<Machine>().physics, pair[1].As<Machine>().physics, pair[0].As<Machine>().sand.soil, landscape, confirmed, tick, continuous);
         return true;
     }

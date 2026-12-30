@@ -116,9 +116,21 @@ public partial class RideFixtures : RefCounted
     public int RoomCampSize => RoomCamp.SIZE;
     public int RoomCampWide => RoomCamp.WIDE;
     public string RoomLinkEndpoint => RoomLink.ENDPOINT;
-    public int RoomRepairBlock => RoomRepair.BLOCK;
-    public int RoomRepairCode => RoomRepair.CODE;
-    public double RoomRepairStep => RoomRepair.STEP;
+    public Vector2 SurfaceError(Sand a, Sand b, Vector2I center, int radius)
+    {
+        var error = Vector2.Zero;
+        for (int y = -radius; y <= radius; ++y)
+            for (int x = -radius; x <= radius; ++x)
+            {
+                var cell = center + new Vector2I(x, y);
+                error.X = Math.Max(error.X, (float)Math.Abs(a.soil.Pixel(cell) - b.soil.Pixel(cell)));
+                error.Y = Math.Max(error.Y, (float)Math.Abs(a.soil.PackedCell(cell) - b.soil.PackedCell(cell)));
+            }
+        return error;
+    }
+
+    public int RoomRepairBlock => Simulation.Multiplayer.PatchRepair.Block;
+    public double RoomRepairStep => Simulation.Multiplayer.PatchRepair.Step;
     public int SandAllEdges => Sand.ALL_EDGES;
     public Vector3 SandDownwind => Sand.DOWNWIND;
     public int SandEdgeX => Sand.EDGE_X;

@@ -19,6 +19,8 @@ class Link:
 	var loss: int
 	var queue := {}
 	var dropped := 0
+	var continuous := false
+	var stall := true
 	var reordered := 0
 	var latest := {}
 
@@ -28,11 +30,11 @@ class Link:
 		rng.seed = seed_value
 
 	func send(t: int, topic: String, data: PackedByteArray, number := 0):
-		if t < END and rng.randi_range(0, 99) < loss:
+		if (continuous or t < END) and rng.randi_range(0, 99) < loss:
 			dropped += 1
 			return
 		var due := t + roundi((delay + rng.randi_range(-28, 28)) * .12)
-		if due >= STALL and due < STALL + 240:
+		if stall and due >= STALL and due < STALL + 240:
 			due = STALL + 240
 		if due < latest.get(topic, 0):
 			reordered += 1
@@ -78,7 +80,7 @@ class Errors:
 		print("  ",label," n=",position.size()," m ",stats(position)," deg ",stats(angle),
 			" mm ",stats(sand)," ms ",stats(storm)," veil ",stats(veil)," end %.5f/%.5f/%.5f/%.5f/%.5f" % final)
 		if lock_ms:
-			print("  First beacon ms ",stats(lock_ms))
+			print("  First clock lock ms ",stats(lock_ms))
 
 
 func room(id: int, kind: int):
@@ -129,20 +131,20 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var copy = b.riders[0] if pair else MachineApi.Create(b.sand,kind)
 	var peers := [] if pair else [[b,copy,Motion.new(),errors,-1],[late,MachineApi.Create(late.sand,kind),Motion.new(),late_errors,-1]]
 	var link := Link.new(ms,loss,ms*1000+loss*10+kind)
+	var replies := Link.new(ms,loss,ms*2000+loss*10+kind)
+	replies.continuous = true
+	link.continuous = not pair
 	var sender = a.session.link.soil
 	var receiver = b.session.link.soil
 	var pred = b.session.prediction
 	var pair_a = a.session.pair(a) if pair else []
 	var pair_b = b.session.pair(b) if pair else []
-	if not pair:
-		for peer in peers:
-			var observer = preload("res://src/network/RoomRider.cs").new()
-			observer.model = peer[0].riders[0]
-			a.session.peers[peer[0].session.room.you] = observer
 	var history := []
 	var probe := Vector3.ZERO
 	var cuts := []
 	var phase := 0
+	var settled := 0.
+	var density := 0.
 	var last_input := -100
 	var controls := IDLE
 	var ready := false
@@ -165,13 +167,17 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 					peer[0].riders[0].spawn((CREEK if phase==3 else START)+Vector2(10.,0.))
 		var input := DIG if t < 135 else GAS if t < 804 or (t >= 1080 and t < END) else IDLE
 		if pair:
-			pred.step(pair_b,input,true,ready)
+			if t < END + 120:
+				pred.step(pair_b,input,true,ready)
 			if t%3 == 0:
 				link.send(t,"input",pred.append_history(RideStateApi.request(input,true,0,0,receiver)),t)
 		if not pair and t == JOIN:
 			for frame in history:
 				frame[0] = 0
 				late.session._frame(late,frame)
+		for msg in replies.queue.get(t,[]):
+			a.session._frame(a,msg[1])
+		replies.queue.erase(t)
 		for msg in link.queue.get(t,[]):
 			var data: PackedByteArray = msg[1]
 			match msg[0]:
@@ -191,11 +197,11 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 						var g = peer[0]
 						if g == late and msg[2] < JOIN:
 							continue
+						var first: bool = g == late and not g.session.rally.offset_ready
+						g.session._frame(g,data)
+						if first and g.session.rally.offset_ready:
+							late_errors.lock_ms.append((t-JOIN)*DT*1000.)
 						if msg[0] == "sky":
-							var first: bool = g == late and not g.session.rally.offset_ready
-							g.session._frame(g,data)
-							if first and g.session.rally.offset_ready:
-								late_errors.lock_ms.append((t-JOIN)*DT*1000.)
 							continue
 						var m = peer[1]
 						var world = peer[2]
@@ -204,7 +210,6 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 						if not Pose.apply(m,data.slice(18,end),1.):
 							valid = false
 							continue
-						g.sand.receive(data,end,m.p)
 						m.disabled = data[13]/30.
 						var continuous: bool = peer[4] == data[12] and old.origin.distance_to(m.p)<8.
 						peer[4] = data[12]
@@ -232,7 +237,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 			if t < END + 120:
 				a.sand.finish(pair_a)
 			if t%5 == 0:
-				link.send(t,"pose",RideStateApi.snapshot(pair_a,a.tow,b.session.link.mine,0,0,0,a.session.prediction.ack,a.sand.ticks),a.sand.ticks)
+				link.send(t,"pose",a.session.snapshot(a),a.sand.ticks)
 			var retry: int = sender.channel.BeginSend(true,now)
 			if retry:
 				link.send(t,"soil",a.sand.history[retry],retry)
@@ -249,7 +254,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 			a.sand.wind_near(a.riders)
 			if a.sand.collect():
 				var frame := PackedByteArray([1,0])
-				frame.append_array(a.sand.packet(a.session.room.mine,Pose.encode(body),phase,body.disabled))
+				frame.append_array(a.session.frame(body))
 				link.send(t,"room",frame,t)
 				if t<JOIN:
 					history.append(frame.duplicate())
@@ -271,7 +276,18 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				g.sand.drain_contacts(g.riders[0].p)
 				g.sand.settle(DT)
 				g.sand.wind_near(g.riders)
-				if t < END and t-PHASE[phase] >= 60 and world.Count and (g!=late or g.session.rally.offset_ready):
+				if g.sand.collect():
+					var id: int = g.session.room.you
+					var reply := PackedByteArray([id,0])
+					reply.append_array(g.session.frame(g.riders[0]))
+					replies.send(t,str(id),reply,t)
+				if t == END + (599 if ms == 250 else 239):
+					for p in cuts:
+						if absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)) > maxf(settled,.02):
+							print("  worst ",p," ",a.sand.offset(p.x,p.z)," ",g.sand.offset(p.x,p.z)," at ",t," rider ",g.session.room.you)
+						settled = maxf(settled,absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)))
+						density = maxf(density,absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
+				if t < END and t-PHASE[phase] >= 60 and world.Count and g.session.rally.offset_ready:
 					peer[3].sample(body,m,probe,false)
 	expect(rolled and jumped and wet and peak>.9 and cuts.size()>8,tag+" roll, jump, water, storm and ruts "+str([rolled,jumped,wet,peak,cuts.size()]))
 	expect(valid and not a.sand.overflow and link.dropped and link.reordered,tag+" valid through loss and reordering")
@@ -280,6 +296,8 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		for p in cuts:
 			errors.sample(body,copy,p,true)
 	else:
+		print("  ",tag," residual ",settled," density ",density," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
+		expect(settled<=.020 and density<=.1,tag+" retained height and packing by deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")
 			for p in cuts:
@@ -301,8 +319,9 @@ func run():
 			drive(ms,loss,kind,false,group,late)
 		for row in [["pair",pair],["room",group],["late",late]]:
 			row[1].report("%s %d %d%%" % [row[0],ms,loss])
+			expect(row[1].storm[-1]<50,row[0]+" shared clock stays within 50 ms after lock")
 			var end: Array = row[1].final
-			expect(end[0]<.005 and end[1]<.1 and end[3]<ms+35, row[0]+" parked pose and clock recover")
-		expect(late.lock_ms.size()==6,"each late joiner locks to a beacon")
+			expect(end[0]<.005 and end[1]<.1 and end[3]<50 and end[2]<=20, row[0]+" parked pose and clock recover")
+		expect(late.lock_ms.size()==6,"each late joiner locks to the leader")
 	print("Sync link: %d checks, %d failures" % [checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

@@ -69,8 +69,11 @@ public partial class SweepStream : RefCounted
         s[27] = Pack(sink * 1000);
         s[28] = Pack(drive * 255);
         s[29] = body ? (byte)4 : (byte)tread;
-        Repair?.Touch(new Vector2(pos.X, pos.Z), soil.Clock);
-        return Decode(soil, s);
+        if (Repair == null) return Decode(soil, s);
+        Repair.Local = true;
+        var result = Decode(soil, s);
+        Repair.Local = false;
+        return result;
     }
 
     internal int DrainInto(Span<byte> target)

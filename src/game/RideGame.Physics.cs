@@ -12,8 +12,17 @@ public partial class RideGame
 {
     public override void _PhysicsProcess(double dt)
     {
-        if (demo || loading)
+        if (demo) return;
+        if (loading)
         {
+            // Let the parked rider exchange timestamps under the entry cover.
+            if (_steps == null && session.playing)
+            {
+                ++_syncTicks;
+                if (session is RoomRide room) room.finish(this);
+                else if (!session.link.hosting)
+                    session.prediction.step(session.pair(this), RideState.REST, air_assist, false);
+            }
             return;
         }
         if (mode != RideGame.Mode.RIDE || (session is RoomRide && ((RoomRide)session).watching != 0))

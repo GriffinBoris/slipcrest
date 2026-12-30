@@ -330,7 +330,7 @@ public partial class DesertSky : Node3D
         veil = 0;
         if (index == 4)
         {
-            _dusk(dt);
+            _dusk(terrain is RideSand ? terrain.soil.SeaClock - dusk_time : dt);
         }
         else if (index == CYCLE)
         {
@@ -350,7 +350,7 @@ public partial class DesertSky : Node3D
         }
         if (index == 3)
         {
-            storm_time += dt;
+            storm_time = terrain is RideSand ? terrain.soil.SeaClock : storm_time + dt;
             double pulse = Math.Sin(.68 * storm_time + 1.7 * Math.Sin(.22 * storm_time));
             env.FogDensity = (float)(Dusty.Density * (1.0 + .224 * pulse));
             key.LightEnergy = (float)(Energy[index] * (1.0 - .17 * pulse));

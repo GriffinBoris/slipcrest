@@ -214,6 +214,12 @@ func group():
 	c.weather=0
 	c.sand.clock=704.
 	send(a,c)
+	for g in [b,c]:
+		for tick in 4:
+			g.sand.collect()
+			a.sand.collect()
+		a.session._frame(a,PackedByteArray([g.session.room.you,0])+g.session.frame(g.riders[0]))
+		g.session._frame(g,PackedByteArray([1,0])+a.session.frame(a.riders[0]))
 	var coast=preload("res://tests/CoastalFixture.cs").new()
 	for i in 24:
 		var p=Vector2(i-14,-2604+i*.81)
@@ -316,6 +322,7 @@ func camp(a,c):
 	expect(saved.restore(fresh) and absf(fresh.pixel(point.x,point.y)+.43)<.001,"restore full host surface")
 	var peer = RoomRiderApi.new()
 	peer.model = c.riders[0]
+	a.session.peers.clear()
 	a.session.peers[3] = peer
 	send(a,c)
 	expect(absf(c.sand.pixel(30,30)+.43)<.025,"returning guest receives nearby patch")

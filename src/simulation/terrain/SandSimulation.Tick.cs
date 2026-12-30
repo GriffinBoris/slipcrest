@@ -52,7 +52,7 @@ public partial class SandSimulation
     internal long WindSeed { get; private set; }
     internal bool Storm, FrontsEnabled;
     internal StormFront Front { get; private set; }
-    // The beacons synchronize a 12-minute cycle for the sky and ocean.
+    // The shared sky clock is absolute, even across day and ocean cycles.
     // Keep ages, settling and checkpoint times on the local tick clock.
     internal double SeaClock => Clock + SkyOffset;
     internal double SkyOffset { get; set; }

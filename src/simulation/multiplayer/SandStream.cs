@@ -28,15 +28,24 @@ public partial class SandStream : RefCounted
         return channel.Receive(number, batch);
     }
 
-    public bool pump(RideSand s, double dt)
-    {
-        return channel.Pump(s.soil, dt, s.storm, s.fronts, s.sky_offset);
-    }
-
+    public bool pump(RideSand s, double dt) => Replay(s, dt, -1);
     public bool drain(RideSand s) => drain(s, 16);
-    public bool drain(RideSand s, int budget)
+    public bool drain(RideSand s, int budget) => Replay(s, 0, Math.Max(0, budget));
+
+    private bool Replay(RideSand s, double dt, int budget)
     {
-        return channel.Drain(s.soil, budget, s.storm, s.fronts, s.sky_offset);
+        // Replay each wind and water sample at its original host tick.
+        // Restore the predicted sky even when no soil has arrived.
+        if (s.ViewTime != 0)
+        {
+            s.sky_offset = 0;
+            s.sample_air();
+        }
+        bool ok = budget < 0
+            ? channel.Pump(s.soil, dt, s.storm, s.fronts, s.sky_offset)
+            : channel.Drain(s.soil, budget, s.storm, s.fronts, s.sky_offset);
+        s.ShowSky();
+        return ok;
     }
 
     public void acknowledge(RideSand s, int number, bool gap)

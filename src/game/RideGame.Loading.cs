@@ -8,6 +8,7 @@ public partial class RideGame
     private LoadingSteps? _steps;
     private Node2D? _cover;
     private float _fade;
+    private int _syncTicks;
     private bool _drawn;
     private void OnDrawn() => _drawn = true;
     private bool _initialized;
@@ -36,6 +37,24 @@ public partial class RideGame
     {
         if (_steps == null)
         {
+            if (_fade == 1 && session.playing && sand is RideSand ride)
+            {
+                bool ready = ride is RoomSand room ? room.Sync.Ready : session.link.hosting || ride.Sky.Ready;
+                if (!ready)
+                {
+                    _cover!.Set("stage", "Synchronizing with riders");
+                    if (_syncTicks >= 720)
+                    {
+                        string reason = session is RoomRide { warned_version: true }
+                            ? FriendLink.Incompatible : "No shared clock. Rejoin the ride.";
+                        session.link.stop(reason);
+                        session._lost(this);
+                        CancelEntry();
+                    }
+                    return;
+                }
+                update_scene(0);
+            }
             _fade = Math.Max(0, _fade - (float)dt * 6);
             _cover!.Modulate = new Color(1, 1, 1, _fade);
             if (_fade == 0) _cover.Visible = false;
@@ -63,6 +82,7 @@ public partial class RideGame
         RenderingServer.FramePostDraw -= OnDrawn;
         _steps = null;
         if (mode == Mode.RIDE) _preparedViews = Math.Max(_preparedViews, active);
+        _syncTicks = 0;
         _fade = 1;
     }
 
