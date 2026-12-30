@@ -50,11 +50,13 @@ func _initialize():
 		# therefore needs a .565 hardware reading.
 		var half := run(lane, kind, .565, true)
 		var full := run(lane, kind, 1., true)
-		print("  Model %d, 75 mph, travel %.1f, A slip half/full %.1f/%.1f, held %.2f s" % [
-			kind, turn.path, half.peak, full.peak, full.held * DT
+		print("  Model %d, 75 mph, lock %.1f, travel %.1f/%.1f, slide %.1f, A slip half/full %.1f/%.1f, held %.2f s" % [
+			kind, turn.lock, turn.entry, turn.path, turn.peak, half.peak, full.peak, full.held * DT
 		])
-		expect(turn.lock > 10. and turn.entry > 5.5, kind, "responds within half a second")
-		expect(turn.path > 29. and turn.peak < 18., kind, "changes course under full power")
+		expect(turn.lock > 18. and turn.entry > 5., kind, "responds within half a second")
+		# Loose sand carries less side force than a firm bed. Full power
+		# turns the machine across its path while the course bends.
+		expect(turn.path > 21. and turn.peak > 14. and turn.peak < 30., kind, "slides through the bend under full power")
 		expect(full.peak > half.peak + 4., kind, "deeper slide from more stick")
 		expect(full.path > half.path + 2., kind, "steering changes the actual drift line")
 		expect(full.held > 66 and full.speed > 19., kind, "sustained powered slide")

@@ -8,9 +8,9 @@ public partial class VehicleDynamics
 {
     private static readonly double[] DrivenGrip = [.125, .18, .3, .153, .251, .24];
     private static readonly double[] BrakeStrength = [1, 1, 1.97, .76, 2.88, 8.76];
-    private readonly record struct Turn(double Pace, double Press, double TurnIn, double Rack,
+    private readonly record struct Turn(double Pace, double Press, double Rack,
         double Oversteer, double Slide, double Walking, double Buried, double Breakout,
-        double Kick, double Wheelbase, double RearWeight, double GroundSpeed, bool Lever);
+        double Kick, double RearWeight, double GroundSpeed, bool Lever);
     private readonly record struct Suspension(double Load, double Sag, double Travel, double Spring,
         double Damper, double Bump, double Rebound, double Touchdown, bool Grounded, bool Flying, double Air);
     private Turn _turn;
@@ -45,7 +45,7 @@ public partial class VehicleDynamics
         double flotation = 1 - .61 * Smooth(2, 20, pace);
         if (_tread == 1 && driven) flotation *= .78;
         else if (_tread == 2) flotation *= 1.16;
-        double depth = (.012 + .065 * loose) * Sqrt(Min(2.5, stress));
+        double depth = (.012 + .065 * loose) * Sqrt(Min(2.5 / Sqrt(area), stress));
         depth *= flotation + .38 * Smooth(1, 12, spin);
         double give = loose * loose * (1 - cohesion) * flotation;
         depth *= (1 + .31 * give) * (1 - .22 * cohesion);
@@ -66,8 +66,9 @@ public partial class VehicleDynamics
     {
         double closing = normalSpeed + Clamp(sinkRate, -.46, .94) * .64;
         double progressive = 1 + .116 * Max(0, -normalSpeed - 2);
-        if (!_quad && closing > 0 && _leg.Touchdown > 0)
-            progressive += .35 * loose * Smooth(0, .20, _leg.Touchdown);
+        // The crater a landing digs keeps most of the energy.
+        if (closing > 0 && _leg.Touchdown > 0)
+            progressive += .9 * loose * Smooth(0, .20, _leg.Touchdown);
         Bend = bend;
         if (_wear)
         {
@@ -86,9 +87,40 @@ public partial class VehicleDynamics
     }
 
     private readonly record struct Patch(bool Driven, double Loose, double Depth, double Slip,
-        double Side, double Area, double Plow, double Load, double Cohesion)
+        double Side, double Area, double Plow, double Load, double Cohesion, double Flow)
     {
         public double Trench => Smooth(.004, .135, Depth);
+    }
+
+    // What the ground gives sideways. Firm ground holds hard and lets go at a
+    // small slip angle. Sand yields early, keeps yielding and never snaps.
+    // Knee and Yield are the tangents of the slip angles where each is spent.
+    // Plow is the push of a buried sidewall per wheel radius of sinkage.
+    // Angle is the drift the rider starts to catch, Swing how fast the bars
+    // may turn the body against its own path and Settle how firmly it follows.
+    private readonly record struct Hold(double Firm, double Sand, double Plow, double Knee,
+        double Yield, double Angle, double Swing, double Settle);
+    private static readonly Hold[] Holds =
+    [
+        new(1.26, .98, 1.3, .12, .26, .26, .95, 5.5),
+        new(1.24, .87, 1.4, .13, .29, .42, 1.05, 5.4),
+        new(1.30, .90, 1.3, .13, .29, .42, .85, 4.3),
+        new(1.26, .88, 1.4, .13, .28, .40, .95, 4.7),
+        new(1.28, .88, 1.3, .13, .30, .43, .85, 4.3),
+        new(1.26, .88, 1.3, .14, .31, .42, .80, 4.2)
+    ];
+
+    // One pass packs the floor of a rut. It then carries more weight, but the
+    // grains still shear, so a machine cannot lean on the track it is cutting.
+    private static double Shearing(double loose, double packed) =>
+        Smooth(.10, .48, loose / (1 - .82 * packed) * (1 - .35 * packed));
+
+    // At a walk the front pushes a wedge ahead of it before the sand resists.
+    private double Knee(double flow, bool driven)
+    {
+        ref readonly var hold = ref Holds[_kind];
+        double push = driven ? 0 : .45 * (1 - Smooth(3, 13, Abs(_speed)));
+        return Mix(hold.Knee, hold.Yield * (1 + push), flow);
     }
 
     private (double Mu, double Bite, double SideGrip) Material(in Patch p, double cover, double salt,
@@ -100,7 +132,7 @@ public partial class VehicleDynamics
         double across = Smooth(.15, 3, Abs(p.Side));
         Resistance = .035 + .049 * p.Loose + .45 * p.Plow + (.011 + .023 * across) * p.Trench;
         Resistance += p.Loose * .048 * Smooth(.42, 3, Abs(p.Side));
-        double lateral = 1.29 - .31 * p.Loose + .65 * p.Plow;
+        double lateral = Mix(Holds[_kind].Firm, Holds[_kind].Sand, p.Flow);
         double bridge = p.Cohesion * (1 - .74 * Smooth(.7, 7, Abs(p.Slip) + Abs(p.Side)));
         mu += .11 * bridge;
         bite += .14 * bridge;
@@ -149,7 +181,7 @@ public partial class VehicleDynamics
         return (mu, bite, lateral);
     }
 
-    private void Driven(in Patch p, ref double mu, ref double bite, ref double lateral)
+    private void Driven(in Patch p, ref double mu, ref double bite)
     {
         double kneading = Smooth(3, 18, Abs(p.Slip)) * (1 - Smooth(.25, 1.8, Abs(_speed)));
         double hole = Smooth(.085, .23, p.Depth) * Max(Smooth(.22, .54, p.Depth), Smooth(.18, .68, p.Loose));
@@ -166,20 +198,29 @@ public partial class VehicleDynamics
         }
         if (_digging) mu = .16;
         else if (_turn.Breakout > .7) mu = Min(mu, .85);
-        bite *= 1 - .42 * _turn.Oversteer;
-        mu *= 1 - .18 * _turn.Oversteer;
-        lateral *= 1 - .86 * _turn.Oversteer;
-        double breakaway = .08 + .113 * _turn.Press;
-        if (_quad)
-        {
-            double loss = .32 - .09 * _turn.Pace * Smooth(1.95, 2.6, _turn.Wheelbase);
-            double grip = 1 - .59 * _turn.Pace * Smooth(1.9, 2.46, _turn.Wheelbase) * (1 - Smooth(.78, 1, _throttle));
-            lateral *= 1 - loss * _turn.TurnIn * _turn.Press * Max(_throttle, 0) * grip;
-            breakaway += .058 * (1 - _turn.Pace) * (1 - Smooth(1.35, 1.95, _turn.Wheelbase));
-        }
-        breakaway += .024 * Smooth(.74, 1, _throttle) * (1 - _turn.Pace);
-        double scour = .083 * Smooth(.15, .36, p.Depth) * Smooth(1, 8, Abs(p.Slip));
-        lateral *= 1 - Min(.96, _drift * (.55 + .245 * p.Loose + scour) + _turn.Slide * breakaway);
+    }
+
+    // Share of the side grip used at a slip of so many knees, and the reverse.
+    private static double Grip(double knees) => knees / Pow(1 + Pow(knees, 2.4), 1 / 2.4);
+    private static double Spend(double share) => share / Pow(1 - Pow(share, 2.4), 1 / 2.4);
+
+    // Sliding friction points against the sliding. While a tread bites, side
+    // force follows the slip angle. Once it spins, the sideways part is only
+    // the sideways share of its motion over the ground, which is what lets a
+    // rear axle step out under power and tuck back in when the throttle shuts.
+    private double Sideways(in Patch p, double along, double mu, double bite)
+    {
+        double knee = Knee(p.Flow, p.Driven);
+        double across = Abs(p.Side) / (Max(2, Abs(along)) * knee);
+        // Firm ground lets go for good once the tire slides across it.
+        double hold = Grip(across) * (1 - .24 * (1 - p.Flow) * Smooth(2, 7, across));
+        if (!p.Driven) return hold;
+        double spin = p.Slip > 0 ? 1 : _drift;
+        double drive = Abs(p.Slip) * bite / Max(.1, mu);
+        double total = Sqrt(drive * drive + across * across);
+        double share = Abs(p.Side) / Max(.01, Sqrt(p.Side * p.Side + p.Slip * p.Slip));
+        double sliding = Min(hold, Max(.3, share * Min(1, total)));
+        return Mix(hold, sliding, spin * Smooth(.8, 3.6, total)) * (1 - .42 * _drift);
     }
 
     private double Support(in Patch p)
@@ -198,38 +239,36 @@ public partial class VehicleDynamics
         return grip;
     }
 
-    public Vector2 Traction(bool driven, Vector4 layers, double depth, double slip, double side,
-        double area, double plow, double load, double cohesion, double cover, double salt, Vector3 plane,
-        double treadLoss, double edge, double previousSide, double caught, Vector3 forward, double engine)
+    public Vector2 Traction(bool driven, Vector4 layers, double depth, double slip, double side, double along,
+        double area, double plow, double load, double cohesion, double flow, double cover, double salt, Vector3 plane,
+        double treadLoss, double edge, double previousSide, double caught, double berm, Vector3 forward, double engine)
     {
-        var p = new Patch(driven, layers.X, depth, slip, side, area, plow, load, cohesion);
+        var p = new Patch(driven, layers.X, depth, slip, side, area, plow, load, cohesion, flow);
         var (mu, bite, grip) = Material(p, cover, salt, layers.W, plane.Y, treadLoss);
-        double lateral = -side * grip * _mass * (_quad ? 10.1 : 9.1) / (_quad ? 4 : 2);
-        if (driven) Driven(p, ref mu, ref bite, ref lateral);
-        lateral += Clamp(edge, -.37, .37) * load * .58 * p.Trench;
-        double delay = .012 + p.Loose * (driven ? .022 : .017);
-        SideForce = Mix(previousSide, lateral, 1 - Exp(-_dt / delay));
+        if (driven) Driven(p, ref mu, ref bite);
         double support = Support(p);
-        double budget = support * mu;
-        Wall = caught * Smooth(.4, 3, Abs(side));
-        double wedge = support * (plow * .62 * Smooth(.16, 2.5, Abs(side)) + Wall * .91);
-        double flow = Smooth(.6, 4.8, Abs(side));
-        double edgeBite = (driven ? .24 : .30) * flow * _turn.Pace * (1 - .65 * _drift);
-        wedge += support * edgeBite * (.46 + .54 * p.Loose);
-        double sideBudget = budget * (driven ? .88 : .94);
-        if (driven)
-        {
-            wedge += support * .215 * _turn.Press * _turn.Press * _turn.TurnIn * _turn.Pace * flow;
-            sideBudget *= 1 - .85 * _turn.Oversteer;
-        }
-        else wedge += support * (.24 + .42 * _turn.Pace * _turn.Press) * _turn.Press *
-            Smooth(1, 5, Abs(side)) * _turn.TurnIn;
+        double budget = support * mu, sideBudget = support * grip;
+        double used = Sideways(p, along, mu, bite);
+        double lateral = -Sign(side) * used * sideBudget;
 
-        // Spend the lateral part of the friction ellipse before committing
-        // any thrust. Excess axle torque remains at the wheel.
-        float y = (float)Clamp(SideForce, -sideBudget, sideBudget);
+        // A buried sidewall shoves sand ahead of it and leans on any bank it
+        // has thrown up. A loose rut wall falls away instead of steering.
+        double angle = Abs(side) / Max(2, Abs(along));
+        double shove = support * plow * Holds[_kind].Plow * Smooth(.03, .5, angle);
+        shove += support * .38 * berm * Smooth(.05, .4, angle);
+        if (driven) shove *= 1 - .4 * Smooth(2, 10, Abs(slip));
+        lateral += Clamp(edge, -.37, .37) * load * .58 * p.Trench * (1 - .9 * p.Flow);
+        double delay = .012 + p.Loose * (driven ? .022 : .017);
+        SideForce = Mix(previousSide, lateral - Sign(side) * shove, 1 - Exp(-_dt / delay));
+
+        // A tire dragged nearly broadside digs in and can trip the machine.
+        // One that still rolls climbs out of its own furrow, and firm ground
+        // offers little to dig into.
+        Wall = caught * Smooth(.4, 3, Abs(side)) * (.4 + .6 * p.Flow);
+        double trip = support * Wall * .91 * Smooth(1, 3, angle);
+        float y = (float)Clamp(SideForce, -sideBudget - shove, sideBudget + shove);
         float x = (float)(slip * _leg.Load * bite);
-        double spare = Sqrt(Max(0, budget * budget - (double)y * y));
+        double spare = budget * Sqrt(Max(0, 1 - .85 * used * used));
         if (driven && slip > 0 && _climb > 0 && _pitch > -.27)
         {
             double yield = load * (1.32 - .59 * Smooth(.12, .25, forward.Dot(plane)));
@@ -239,7 +278,7 @@ public partial class VehicleDynamics
         {
             double heel = Smooth(.5, 2.5, slip) * (1 - Smooth(8, 18, slip));
             heel *= 1 - Smooth(1.5, 5, Abs(side));
-            heel *= (1 - _drift) * (1 - _frontHold) * (1 - _turn.Oversteer);
+            heel *= (1 - _drift) * (1 - _frontHold);
             heel *= 1 - Smooth(.14, .34, Abs(forward.Y));
             heel *= 1 - Smooth(0, .2, Abs(_pitch));
             double thrust = Smooth(8, 20, engine / (_mass / (_quad ? 2 : 1)));
@@ -247,8 +286,7 @@ public partial class VehicleDynamics
             x = (float)(x * (1 + _climb * .39));
         }
         x = (float)Clamp(x, -spare, spare);
-        if (driven) wedge *= 1 - .12 * Smooth(3, 13, slip) * _turn.Slide * p.Loose;
-        y = (float)(y - Sign(side) * wedge * (driven ? 1 - _drift * .38 - _turn.Slide * .14 - .43 * _turn.Oversteer : 1));
+        y = (float)(y - Sign(side) * trip);
         if ((_leg.Flying && _leg.Air > .32) || _leg.Touchdown > 0)
         {
             double settling = _leg.Flying ? 1 : Smooth(0, .24, _leg.Touchdown);

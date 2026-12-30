@@ -35,13 +35,13 @@ public partial class VehicleDynamics
     public double CornerLoad { get; private set; }
     public bool Reverse { get; private set; }
     public double Buried => _turn.Buried;
-    private double _yawTarget;
+    private double _swing, _follow;
     private double Sliding => Max(SlideControl, PowerOversteer);
     public double AxleRate => _quad ? (_wheels[^1].speed + _wheels[^2].speed) * .5 : _wheels[^1].speed;
 
     public void Controls(SandSimulation sand, Transform3D pose, Vector3 v, Vector3 spin, double dt, double gas,
         double stop, double turn, double pitch, double roll, bool lever, bool grounded, bool clutch, bool manual,
-        double tow, double bog, double throttleRate, double wheelbase, double mass, int tire)
+        double tow, double bog, double throttleRate, double mass, int tire)
     {
         var basis = pose.Basis;
         double speed = v.Dot(basis.Z), magnitude = Abs(speed);
@@ -78,7 +78,6 @@ public partial class VehicleDynamics
 
         // Steering rack movement is independent of yaw. A tire can scrub
         // across the surface before it has enough purchase to turn the body.
-        double ratio = RackLimit[_kind];
         double groundSpeed = new Vector2(v.X, v.Z).Length();
         double pace = Smooth(15, 32, groundSpeed);
         double rate = (_quad ? 12.7 : 11.2) + Smooth(7, 24, magnitude) * 8;
@@ -87,28 +86,15 @@ public partial class VehicleDynamics
         BarInput = Mix(BarInput, -turn, 1 - Exp(-dt * rate));
         double steering = BarInput * (1 + .38 * (1 - Abs(BarInput)) * (1 - Drift));
         double rack = Smooth(0, .1, Abs(steering)), press = Smooth(.15, 1, Abs(steering));
-        double turnIn = Smooth(11, 25, magnitude) * (.42 + .58 * press) * (1 - Drift);
-        double cornering = (_quad ? 8.3 : 9.15) - 1.2 * _wheels[0].loose;
-        double maxLock = Min(.595, ratio * 1.1 / (1 + magnitude * .021));
-        double curvature = Min(Tan(maxLock) / wheelbase, cornering / Max(1, magnitude * magnitude));
-        curvature *= 1 + turnIn * (.83 + pace * (_quad ? .64 : .11 + .18 * press * pace));
-        curvature *= 1 + (1 - Drift) * (.30 - .15 * pace) * (_quad ? 1 : .63);
-        // A turn against the fall of a slope has less grip to lean on. Ease
-        // off before the lean that suits level ground lays the machine flat.
-        double camber = grounded ? Surface.Normalized().Dot(basis.X) * Sign(steering) : 0;
-        curvature *= 1 - .34 * Smooth(.09, .42, -camber) * Smooth(9, 20, magnitude) * (1 - Drift);
-        _yawTarget = Clamp(steering * speed * curvature, -2.13, 2.13);
-        double scrub = .021 * Smooth(4, 13, magnitude) * (1 + Drift);
-        double cut = turnIn * (.082 + pace * (.053 + .038 * press));
-        Steer = steering * Min(maxLock, Atan(wheelbase * curvature) + scrub + cut);
+        var nose = new Vector3(basis.Z.X, 0, basis.Z.Z).Normalized();
+        var left = Vector3.Up.Cross(nose);
+        SlipAngle = grounded ? Atan2(v.Dot(left), Max(2, v.Dot(nose))) : 0;
+        Steer = Bars(steering, rack, speed, grounded ? v + spin.Cross(basis.Z * _wheels[0].anchor.Z) : v, nose, left, spin.Y);
         PitchInput = Mathf.MoveToward(PitchInput, pitch, dt * 5);
         LeanInput = Mathf.MoveToward(LeanInput, roll, dt * 6);
         Tuck = Mix(Tuck, Clamp(magnitude / 35 + pitch * .38, 0, 1), dt * 6);
         double brakeRate = grounded && !RearBalance ? (lever ? 14 : 5) : 6;
         Drift = Mathf.MoveToward(Drift, lever ? 1 : 0, dt * brakeRate);
-        var nose = new Vector3(basis.Z.X, 0, basis.Z.Z).Normalized();
-        var left = Vector3.Up.Cross(nose);
-        SlipAngle = grounded ? Atan2(v.Dot(left), Max(2, v.Dot(nose))) : 0;
         double end = .58 + (_quad ? .16 * pace * (1 - Smooth(.28, .325, rear.radius)) : 0);
         double engage = Smooth(.05, end, Abs(BarInput)) * Smooth(2.5, 6, speed) * (1 - Smooth(.08, .46, Brake));
         if (Digging || RearBalance) SlideControl = 0;
@@ -130,16 +116,29 @@ public partial class VehicleDynamics
         double rearWeight = rear.force + (_quad ? _wheels[2].force : 0);
         CornerLoad *= Smooth(.02, .23, rearWeight / (mass * 9.81));
         PowerOversteer = CornerLoad * Smooth(.8, 5, AxleRate * rear.radius - speed);
-        if (Sliding > 0)
-        {
-            double weight = Max(SlideControl, PowerOversteer * Smooth(3, 9, magnitude));
-            var front = v + spin.Cross(basis.Z * _wheels[0].anchor.Z);
-            double caster = Atan2(front.Dot(left), Max(2, front.Dot(nose)));
-            double attack = .019 + .044 * press + .01 * Smooth(2.55, 3.1, wheelbase) * pace * press;
-            if (_quad) attack += .023 * (1 - pace) * SlideControl * press + pace * (.005 + .020 * press);
-            Steer = Clamp(Steer + weight * (BarInput * attack + caster * (.91 + .106 * pace)), -ratio, ratio);
-        }
-        _turn = new(pace, press, turnIn, rack, PowerOversteer, Powerslide, walking, buried, Breakout, Kick,
-            wheelbase, rearWeight, groundSpeed, lever);
+        _turn = new(pace, press, rack, PowerOversteer, Powerslide, walking, buried, Breakout, Kick,
+            rearWeight, groundSpeed, lever);
+    }
+
+    // The bars ask for a share of the side force the front can give there, so
+    // full lock is always the hardest turn the ground allows. Slow riding
+    // spends that share sooner, to steer out of a rut at once. Past the drift
+    // this machine can hold, the rider unwinds them and then countersteers.
+    // Throttle and the rear brake open that drift in loose sand and a shut
+    // throttle closes it. At a walk the wheel simply points where it is told.
+    private double Bars(double steering, double rack, double speed, Vector3 front, Vector3 nose, Vector3 left, double yaw)
+    {
+        double limit = RackLimit[_kind];
+        double caster = Atan2(front.Dot(left), Max(2, front.Dot(nose)));
+        double flow = Smooth(.10, .48, _wheels[0].loose);
+        _follow = Max(rack, Smooth(.04, .20, Abs(SlipAngle)) * Smooth(1, 6, speed));
+        double open = .35 + .65 * Max(Drift, Smooth(.15, 1, Throttle)) + .35 * Drift;
+        double angle = Holds[_kind].Angle * Mix(.6 + .2 * Drift, open, flow);
+        // A rider feels the tail coming round before it gets there.
+        double caught = Smooth(angle, angle + .34, (.27 * yaw - SlipAngle) * Sign(steering));
+        _swing = steering * Holds[_kind].Swing * (1 - 2 * caught);
+        double share = .9 * Pow(Abs(steering), Mix(.6, 1, Smooth(6, 26, speed)));
+        double held = caster * _follow + Sign(steering) * Atan(Spend(share) * Knee(flow, false)) * (1 - 1.4 * caught);
+        return Clamp(Mix(steering * limit, held, Smooth(1.5, 5, speed)), -limit, limit);
     }
 }

@@ -27,6 +27,7 @@ SUITES = {
         "rail_slide": "Rail slide",
         "dynamics": "Dynamics",
         "handling": "Handling",
+        "slides": "Slides",
         "ford_dynamics": "Ford dynamics",
         "drivetrain": "Drivetrain",
         "towing": "Towing",

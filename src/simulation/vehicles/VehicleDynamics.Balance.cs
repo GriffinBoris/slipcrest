@@ -7,36 +7,17 @@ namespace Slipcrest.Simulation.Vehicles;
 
 public partial class VehicleDynamics
 {
-    private double YawAcceleration(double yaw, double side, double recovery, double angular)
+    // The tires turn the machine. The rider only sets how fast the body may
+    // swing against its own path. With the bars straight they hold the heading
+    // and line the machine up with its path once it is clearly sliding. The
+    // hips steer a raised front wheel.
+    private double YawAcceleration(double path, double angular)
     {
-        double follow = side / Max(4, _turn.GroundSpeed), pace = _turn.Pace;
-        double trail = follow * Smooth(2, 9, _speed) * (1 - Drift * .89);
-        trail *= 1 + _turn.Rack * pace * Smooth(3, 10, Abs(side)) * .46 * (1 - Drift);
-        trail *= 1 + .54 * recovery;
-        if (!_quad) trail *= 1 + .72 * _turn.Rack * Smooth(11, 23, Abs(_speed)) * (1 - Drift);
-        double rate = yaw * (1 + Drift * .58) + trail * (_quad ? 2.46 : 3.85);
-        double authority = Mix(4.1, 12.5, Smooth(3, 18, Abs(_speed)));
-        authority *= _quad ? 1 + 2 * _turn.TurnIn * _turn.Press : 1 + .65 * _turn.Rack * pace * (1 - Drift);
-        double acceleration = (rate - angular) * authority;
-        if (Sliding <= 0) return acceleration;
-
-        double scrub = Smooth(6, 14, Abs(side));
-        double shortAxle = 1 - Smooth(1.4, 1.95, _turn.Wheelbase);
-        double sweep = scrub * Smooth(22, 32, _turn.GroundSpeed);
-        double damping = 2.63 + 3 * (1 - _wheels[^1].loose) + pace * 1.13;
-        damping += pace * SlideControl * shortAxle * .63 * _turn.Press;
-        damping *= Min(1, 1.65 / _turn.Wheelbase);
-        damping += scrub * (_quad ? 2.1 : 1.4) * shortAxle;
-        damping += sweep * (_quad ? 1.94 : .38);
-        if (!_quad)
-            damping += (1.42 + .7 * Smooth(.75, .98, Throttle)) * SlideControl * Smooth(4, 9, Abs(side)) * (1 - pace);
-        double caster = follow * (.62 + 4.2 * pace + scrub * (_quad ? 11 : 8.8) * shortAxle + sweep * (_quad ? 10 : 1.5));
-        caster *= Min(1.25, 1.84 / _turn.Wheelbase);
-        double align = (_quad ? 8 : 3.4) * Smooth(.025, .21, BarInput * follow);
-        if (!_quad) align += 3.6 * Smooth(.75, .98, Throttle);
-        caster += follow * (1 - pace) * SlideControl * align;
-        damping += PowerOversteer * (.9 * shortAxle + .72 * scrub + (_quad ? .26 : 1.8));
-        return Mix(acceleration, caster - angular * damping, Sliding);
+        double settle = Mix(48, Holds[_kind].Settle * Smooth(1, 6, _turn.GroundSpeed), _follow);
+        double align = SlipAngle * 4 * Smooth(.02, .07, Abs(SlipAngle)) * (1 - _turn.Rack) * Smooth(1, 6, _speed);
+        double acceleration = (path + _swing + align - angular) * settle;
+        if (Fronts == 0) acceleration += (BarInput * 1.2 - angular) * 3;
+        return acceleration;
     }
 
     // Resolve rider lean against the actual support plane and tire moments.
@@ -52,8 +33,11 @@ public partial class VehicleDynamics
         var plane = Surface.Normalized();
         var upright = Vector3.Up.Lerp(plane, _quad ? .62f : .28f).Normalized();
         double bank = Asin(Clamp(basis.X.Dot(upright), -1, 1));
-        double yaw = _yawTarget * (Fronts == 0 ? 1 - Smooth(1, 4, v.Y) : 1);
-        double aim = (-Atan(yaw * _speed / 9.81) + LeanInput * .16) * (_quad ? .14 : .92);
+        // Lean into the side force the ground really gives. Asking for the lean
+        // of a level turn lays a machine flat when a slope holds less.
+        var left = new Vector3(basis.X.X, 0, basis.X.Z).Normalized();
+        double lateral = (double)Force.Dot(left) / _mass * _follow;
+        double aim = (-Atan(lateral / 9.81) + LeanInput * .16) * (_quad ? .14 : .92);
         double balance = Clamp(aim - bank, -.76, .76) * (_quad ? 51 : 76) - local.Z * (_quad ? 6.1 : 10.9);
         double roll = (double)Moment.Dot(basis.Z) / inertia.Z;
         if (!_quad)
@@ -67,14 +51,14 @@ public partial class VehicleDynamics
             balance -= roll * Mix(stabilizer, .73, recovery);
         }
         Moment += basis.Z * inertia.Z * (float)balance * (float)(1 - .93 * trip);
-        Moment += basis.Y * inertia.Y * (float)YawAcceleration(yaw, v.Dot(basis.X), recovery, local.Y);
+        Moment += basis.Y * inertia.Y * (float)YawAcceleration(lateral / Max(4, _turn.GroundSpeed), local.Y);
 
         if (Digging && Fronts > 0 && Contacts > Fronts)
         {
             var rear = _wheels[^1];
             if (_quad && _wheels[2].force > rear.force) rear = _wheels[2];
             double shove = Smooth(2, 15, rear.shear) * Smooth(0, .7, rear.force / _leg.Load);
-            Pivot = BarInput * shove * (1 - .72 * Buried) * Smooth(.25, .9, Throttle) * Min(1.37, 1.66 / _turn.Wheelbase);
+            Pivot = BarInput * shove * (1 - .72 * Buried) * Smooth(.25, .9, Throttle) * Min(1.37, 1.66 / Wheelbase);
             double torque = Clamp((Pivot - spin.Y) * 14, -10, 10) - (double)Moment.Y / inertia.Y;
             var moment = Moment;
             moment.Y = (float)(moment.Y + inertia.Y * Clamp(torque, -18, 18));
@@ -107,7 +91,7 @@ public partial class VehicleDynamics
             var rear = _wheels[^1];
             var hub = basis * (rear.anchor + Vector3.Up * (float)rear.compression);
             var line = basis.X.Cross(Vector3.Up).Normalized();
-            double over = 1 - Smooth(-.09, .13, -hub.Dot(line));
+            double over = 1 - Smooth(-.11, .11, -hub.Dot(line));
             double pull = Smooth(.26, 1, -PitchInput) * Smooth(.28, .91, Throttle);
             double rate = 1.65 - (_quad ? 2.46 : 2.52) * pull + 1.5 * Max(Brake, Drift) + 1.8 * Max(0, PitchInput);
             double rider = Clamp((rate - local.X) * 9 - (double)Moment.Dot(basis.X) / inertia.X * .92, -24, 24);

@@ -43,20 +43,23 @@ public partial class VehicleDynamics
         return level;
     }
 
-    private void Sidewall(SandSimulation sand, Tire w, Vector3 center, Vector3 left, double footprint,
+    private double Sidewall(SandSimulation sand, Tire w, Vector3 center, Vector3 left, double footprint,
         double speed, double planar, double surfaceCut)
     {
         double cut = Smooth(.09, .65, Abs(speed) / Max(1, planar)) * Smooth(1.25, 6, Abs(speed));
-        double ridge = 0;
+        double ridge = 0, berm = 0;
         if (cut > 0)
         {
             var edge = center + left * Sign(speed) * (float)(w.width * footprint * .5 + .095);
             double floor = Min(.13, Max(0, -surfaceCut - .075));
             double bite = 1 - Smooth(6, 18, Abs(_speed));
-            ridge = Smooth(.015, .136, sand.Offset(edge.X, edge.Z) + .84 * floor * bite);
+            double bank = sand.Offset(edge.X, edge.Z);
+            ridge = Smooth(.015, .136, bank + .84 * floor * bite);
+            berm = Smooth(.015, .16, bank);
         }
         double pressure = cut * (.64 + .34 * w.loose + .52 * ridge);
         w.caught = Mix(w.caught, pressure, 1 - Exp(-_dt * (cut > 0 ? 11 : 7)));
+        return berm;
     }
 
     private double Powered(double slip, double along, bool clutchPressed)
@@ -134,7 +137,7 @@ public partial class VehicleDynamics
                 var left = n.Cross(fwd);
                 var motion = v + spin.Cross(arm);
                 double surfaceCut = sand.Offset(center.X, center.Z);
-                Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
+                double berm = Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
                 double oldSink = w.sink;
                 var layers = sand.TireLayers(center.X, center.Z, surfaceCut, wash);
                 if (wash.Mud > 0 && center.Z >= Coast.Blend)
@@ -154,11 +157,15 @@ public partial class VehicleDynamics
                 w.compression = Clamp(-gap, -_leg.Sag, _leg.Travel);
                 var leg = arm + basis.Y * (float)w.compression;
                 var surfaceV = v + spin.Cross(leg);
-                // At speed, short waves in soft material pass through the
-                // contact patch faster than the damper can follow them.
-                double normalSpeed = surfaceV.Dot(n);
-                if (wash.Mud > 0)
-                    normalSpeed = Mix(normalSpeed, surfaceV.Dot(plane), .83 * wash.Mud * Smooth(2, 9, Abs(_speed)));
+                // Short waves in soft material pass through the contact patch
+                // faster than the leg can follow them, and a tire climbing or
+                // sliding out of its own cut shears the lip away. Neither may
+                // act as a ramp, or the machine skips across the sand.
+                double flow = Shearing(layers.X, layers.W);
+                double blur = flow * Max(Smooth(.5, 3, Abs(surfaceV.Dot(left))), Smooth(5, 14, Abs(_speed)));
+                blur = Max(blur, .83 * wash.Mud * Smooth(2, 9, Abs(_speed)));
+                var face = blur > 0 ? n.Lerp(plane, (float)blur).Normalized() : n;
+                double normalSpeed = surfaceV.Dot(face);
                 double rate = (w.sink - oldSink) / _dt;
                 double strike = Smooth(2, 8, -normalSpeed);
                 w.strike = Max(w.strike, strike);
@@ -172,7 +179,7 @@ public partial class VehicleDynamics
                     load = Max(0, load - wet.Buoyancy * n.Y);
                 }
                 w.bend = Bend;
-                if (gap < -_leg.Travel) BumpStop(leg, n, -_leg.Travel - gap);
+                if (gap < -_leg.Travel) BumpStop(leg, face, -_leg.Travel - gap);
                 w.hit = center - n * (float)radius + basis.Y * (float)w.compression;
                 Surface += n;
                 double along = surfaceV.Dot(fwd), side = surfaceV.Dot(left), slip = w.speed * radius - along;
@@ -182,9 +189,9 @@ public partial class VehicleDynamics
                 if (_wear)
                     w.tread_loss = Min(1, w.tread_loss + _dt * .006 * Smooth(3, 28, Abs(slip) + Abs(side)) * Min(1, relative));
                 double plow = w.sink / radius;
-                var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, w.area, plow, load, cohesion,
-                    sand.Cover(center.X, center.Z), sand.Salt(center.X, center.Z), plane, w.tread_loss,
-                    (contactNormal - plane).Dot(left), w.side_force, w.caught, basis.Z, engine);
+                var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow,
+                    sand.Cover(center.X, center.Z), SandSimulation.Salt(center.X, center.Z), plane, w.tread_loss,
+                    (contactNormal - plane).Dot(left), w.side_force, w.caught, berm, basis.Z, engine);
                 double resistance = Resistance + .067 * wash.Mud;
                 if (wash.Mud > 0)
                 {

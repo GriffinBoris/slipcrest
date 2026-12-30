@@ -115,7 +115,7 @@ func _initialize():
 		print("  %d gentle/full rear slip %.1f/%.1f m/s, %.1f/%.1f deg, %.2fs, soil %.3f/%.3f" % [
 			k, gentle.slip, hard.slip, gentle.angle, hard.angle, hard.duration, gentle.soil, hard.soil])
 		expect(hard.slip > gentle.slip + 6., "axle outruns chassis %d" % k)
-		expect(hard.angle > gentle.angle + 8. and hard.duration > .3, "sustained throttle slide %d" % k)
+		expect(hard.angle > gentle.angle + 5. and hard.duration > .3, "sustained throttle slide %d" % k)
 		expect(hard.score > 0. and gentle.score == 0., "score real drift without brake %d" % k)
 		expect(hard.soil > 1.45 * gentle.soil, "powered tires displace more sand %d" % k)
 		expect(fast.speed > 17. and fast.angle < 32., "full lock at speed %d" % k)

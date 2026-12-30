@@ -73,8 +73,7 @@ public partial class SandSimulation
         double lip = auger > 0 ? Smooth(.24, .74, -Sample(pos.X, pos.Z)) : 0;
         double patch = 1.92 + auger * Max(0, Min(chord * .44 / Pitch, 4.35) - 1.92) * (1 - .55 * lip);
         var margin = axis.Abs() * (float)patch + across.Abs() * (float)(rad + .61);
-        var phase = _survey.Phase;
-        double sorted = Sin(((double)pos.X + phase.X) * 1.97 + Sin(pos.Z * .45)) * Sin(pos.Z * 2.44 + phase.Y);
+        double sorted = Sin(pos.X * 1.97 + Sin(pos.Z * .45)) * Sin(pos.Z * 2.44);
         double stress = Clamp(Pow(load, .77), .04, 2.25) * (1 + sorted * .11);
         double travel = Min(1, length * .5);
         double spin = slip * dt / Sqrt(1 + slip * slip / 3025);
@@ -97,15 +96,15 @@ public partial class SandSimulation
         double bite = .16 + .24 * loose + .11 * slide + .12 * loaded;
         blade *= Mix(1 + .16 * auger * (1 - lip), (1 + bite) * coverage, sweep);
 
-        // Limit the material mobilised by a single fast broadside sweep.
-        // Repeated sweeps still excavate, including stationary burnouts.
-        double broadside = Smooth(6, 14, Abs(lateral));
-        if (broadside > 0 && length > 3)
+        // A sliding tire shaves a wide shallow fan and throws it into a berm.
+        // Only repeated sweeps over one spot dig a trench, as a burnout does.
+        double broadside = Smooth(2, 7, Abs(lateral));
+        if (broadside > 0 && length > 1)
         {
             double excess = blade * stress - (sink + radius * (.19 + .13 * plunge + .075 * caught));
             if (excess > 0)
             {
-                double crossing = Smooth(24, 38, length * Pitch / Max(.0001, dt));
+                double crossing = Smooth(5, 14, length * Pitch / Max(.0001, dt));
                 blade -= crossing * broadside * excess * (excess / (.045 + excess)) / stress;
             }
         }

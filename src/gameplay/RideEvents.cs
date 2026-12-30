@@ -154,7 +154,7 @@ public partial class RideEvents : Node3D
     // start fresh so a ghost never races on the previous terrain.
     public static string record_key(int mode) => mode switch
     {
-        SPRINT => "1-r3",
+        SPRINT => "1-r4",
         STYLE => "3",
         CUSTOM => "6-r6",
         DRAG => "7-mirage",
