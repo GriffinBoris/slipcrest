@@ -44,6 +44,12 @@ For the longer room sweep, run `tools/sync-patterns` after import. It uses four 
 
 Run `sand_lab`, `simulation`, `strata`, `relief`, `contact_depth`, `wash` and `sundial` after changing the bed. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
 
+After changing how water pushes on a machine run `water`, `ford_dynamics`, `wash`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
+
+```sh
+tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow drive stop turn kind=2,5
+```
+
 Use a window with a real graphics driver for these comparisons. Run them sequentially.
 
 ```sh
