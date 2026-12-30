@@ -44,7 +44,7 @@ For the longer room sweep, run `tools/sync-patterns` after import. It uses four 
 
 Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamics` and `tracks` after changing the survey, a material or the bed. `island` checks the survey, the tide and the way back to shore. `tracks` rides a piece of every track. Suites about one behaviour use the small synthetic grounds in `tests/fixtures`. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
 
-After changing how water pushes on a machine run `water`, `ford_dynamics`, `wash`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
+After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
 
 ```sh
 tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow drive stop turn kind=2,5
@@ -53,13 +53,13 @@ tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow dr
 Use a window with a real graphics driver for these comparisons. Run them sequentially.
 
 ```sh
-for suite in terrain_arrays shore_wake ground_detail; do
+for suite in terrain_arrays sea_match shore_wake ground_detail; do
     tools/godot --audio-driver Dummy --windowed --resolution 1920x1080 \
         --disable-vsync --script "tests/$suite.gd" || exit 1
 done
 ```
 
-The first exercises the texture arrays. The second compares water around two riders far apart and in replay. `ground_detail` renders every ground material and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
+The first exercises the texture arrays. The second compares the waves in the shaders with those under the tires. The third compares water around two riders far apart and in replay. `ground_detail` renders every ground material and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
 
 `island_view` takes pictures of a place from the saddle, from low down and from the air. Name places after `--` or give a position and heading.
 

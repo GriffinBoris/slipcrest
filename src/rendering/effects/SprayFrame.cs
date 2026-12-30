@@ -56,7 +56,6 @@ internal sealed class SprayBuffer
     }
 
     public void add(Vector3 point, Vector3 size, Color data) => _samples.Add(new(point, size, data, default));
-    internal void Add(Vector3 point, Vector3 size, Color data, Vector3 heading) => _samples.Add(new(point, size, data, heading));
 
     public void draw(MultiMesh mesh)
     {

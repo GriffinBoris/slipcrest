@@ -10,7 +10,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
+| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf, and bigger waves over the bars off Z = -1230, -410 and 910. The wreck of the *Calloway* lies at 2400, 380. |
 | The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
 | Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |

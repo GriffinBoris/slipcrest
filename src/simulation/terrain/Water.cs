@@ -33,7 +33,7 @@ internal static class Water
         // Low ground far behind the coast has no way in for the sea.
         if (bed > 4) return level;
         var shore = Island.Shore(x, z);
-        return shore.X > 400 ? level : Max(level, Sea.Elevation(x, z, bed, shore.X, shore.Y, seconds));
+        return shore.X > 400 ? level : Max(level, Sea.Elevation(x, z, bed, shore.X, shore.Y, seconds, out _));
     }
 
     internal static Wash At(double x, double z, double bed, double seconds)

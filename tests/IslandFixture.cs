@@ -1,5 +1,6 @@
 using Godot;
 using Slipcrest.Gameplay;
+using Slipcrest.Rendering.Terrain;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
 using GArray = Godot.Collections.Array;
@@ -23,7 +24,19 @@ public partial class IslandFixture : RefCounted
     public Color Tint(Vector2 p) => Island.Tint(p.X, p.Y);
     public double Tide(double t) => Sea.Tide(t);
     public double SeaLevel(Vector2 p, double t) =>
-        Sea.Elevation(p.X, p.Y, Height(p), Shore(p).X, Shore(p).Y, t);
+        Sea.Elevation(p.X, p.Y, Height(p), Shore(p).X, Shore(p).Y, t, out _);
+    public double Spill(Vector2 p, double t)
+    {
+        Sea.Elevation(p.X, p.Y, Height(p), Shore(p).X, Shore(p).Y, t, out double spill);
+        return spill;
+    }
+
+    /// <summary>Draws the survey for shaders without a loading screen.</summary>
+    public static void Survey() => IslandMaps.Ensure();
+
+    /// <summary>Level and white water of the swell alone, on any coast.</summary>
+    public Vector2 Wave(double run, double side, double depth, double height, double t) =>
+        new((float)Swell.Level(run, side, depth, height, t, out double spill), (float)spill);
     public double Level(Vector2 p, double t) => Water.Level(p.X, p.Y, t);
     public double Slope(Vector2 p) => Island.Slope(p.X, p.Y);
     public double Wear(Vector2 p) => Island.Wear(p.X, p.Y);
@@ -45,6 +58,18 @@ public partial class IslandFixture : RefCounted
             else high = x;
         }
         return new(low, z);
+    }
+
+    /// <summary>The nearest point to this one that lies a number of metres inland.</summary>
+    public static Vector2 Offing(Vector2 p, float inland)
+    {
+        for (int i = 0; i < 60; i++)
+        {
+            var climb = new Vector2(Island.Shore(p.X + 6, p.Y).X - Island.Shore(p.X - 6, p.Y).X,
+                Island.Shore(p.X, p.Y + 6).X - Island.Shore(p.X, p.Y - 6).X);
+            p += .5f * (inland - Island.Shore(p.X, p.Y).X) * climb.Normalized();
+        }
+        return p;
     }
 
     /// <summary>The nearest level spot whose lake or stream is this deep and runs at
@@ -151,10 +176,11 @@ public partial class IslandFixture : RefCounted
 
     /// <summary>Ride straight out to sea. Returns the seconds and metres ridden
     /// past the last ground the tires touched, the speed at the end, and whether
-    /// the machine was brought back to shore. A log gives one line per half second.</summary>
-    public GDict PutToSea(int model, float z, float speed, float gas, float turn, double seconds, bool log, int tread = 0)
+    /// the machine was brought back to shore. Wait shifts the clock of the waves. A
+    /// log gives one line per half second.</summary>
+    public GDict PutToSea(int model, float z, float speed, float gas, float turn, double seconds, bool log, int tread = 0, double wait = 0)
     {
-        using var sand = new Sand(7);
+        using var sand = new Sand(7) { sky_offset = wait };
         using var rider = Machine.Create(sand, model, new Godot.Collections.Array { tread });
         Vector2 start = Strand(z, 45), sea = Strand(z, -20) - start;
         rider.spawn(start, Atan2(sea.X, sea.Y));

@@ -5,6 +5,7 @@ const DT := 1. / 120.
 const INPUT := [[.72,0.,0.,0.,0.,false],[.65,0.,0.,0.,0.,false]]
 var ride
 var sea
+var wakes
 var checks := 0
 var failures := 0
 
@@ -32,13 +33,13 @@ func shader(key: String):
 
 
 func read_map(second: bool = false) -> Image:
-	return sea.get_node("ShoreWakeFar" if second else "ShoreWake").get_texture().get_image()
+	return wakes.get_node("Far" if second else "Near").get_texture().get_image()
 
 
 func peak(img: Image) -> Vector3:
 	var result := Vector3.ZERO
-	for y in range(112,400):
-		for x in range(112,400):
+	for y in range(0,768,2):
+		for x in range(0,768,2):
 			var sample := img.get_pixel(x,y)
 			result = result.max(Vector3(absf(sample.r),sample.g,sample.b))
 	return result
@@ -46,8 +47,8 @@ func peak(img: Image) -> Vector3:
 
 func same_world_area(a: Image, b: Image, offset: Vector2i) -> float:
 	var worst := 0.
-	for y in range(132,380):
-		for x in range(132,380):
+	for y in range(96,672,2):
+		for x in range(96,672,2):
 			var p := a.get_pixel(x,y)
 			var q := b.get_pixel(x-offset.x,y-offset.y)
 			worst = maxf(worst,maxf(absf(p.r-q.r),maxf(absf(p.g-q.g),absf(p.b-q.b))))
@@ -57,7 +58,7 @@ func same_world_area(a: Image, b: Image, offset: Vector2i) -> float:
 func inspect():
 	var first := read_map()
 	var second := read_map(true)
-	var active:int = sea.WakeCount
+	var active:int = wakes.WakeCount
 	var t:float = ride.sand.clock
 	var a:Transform3D = ride.cameras[0].transform
 	var b:Transform3D = ride.cameras[1].transform
@@ -74,16 +75,16 @@ func inspect():
 	ride.WaterAt(t)
 	await draw()
 	var moved:Vector4 = shader("wake_centers")
-	var shift := Vector2i(roundi((moved.x-centers.x)*4.),roundi((moved.y-centers.y)*4.))
+	var shift := Vector2i(roundi((moved.x-centers.x)*6.),roundi((moved.y-centers.y)*6.))
 	var error := same_world_area(first,read_map(),shift)
 	print("  grid shift ",shift," maximum world-space difference ",error)
-	expect(shift==Vector2i(32,-32) and error<.006,"same water after grid shift")
+	expect(shift==Vector2i(48,-48) and error<.006,"same water after grid shift")
 	expect(second.get_data()==read_map(true).get_data(),"unaffected second observer")
 	ride.cameras[0].transform = a
 	ride.cameras[1].transform = a
 	ride.WaterAt(t)
 	await draw()
-	expect(shader("wake_mask")==1 and sea.WakeCount<active,"single grid when the views meet")
+	expect(shader("wake_mask")==1 and wakes.WakeCount<active,"single grid when the views meet")
 	expect(first.get_data()==read_map().get_data(),"overlap does not double the wave")
 	ride.cameras[1].transform = b
 	ride.WaterAt(t)
@@ -93,11 +94,11 @@ func inspect():
 	ride.prefs.values[11] = 2 if optics.ends_with("_light.gdshader") else 1
 	ride.prefs.apply_scale(ride)
 	expect(sea.material_override.shader.resource_path!=optics and shader("wake_mask")==3,"live quality change")
-	ride.WaterAt(t+8.1)
-	expect(sea.WakeCount==0 and shader("wake_mask")==0,"expire without a new physics sample")
+	ride.WaterAt(t+12.1)
+	expect(wakes.WakeCount==0 and shader("wake_mask")==0,"expire without a new physics sample")
 	ride.WaterAt(t)
 	await draw()
-	expect(sea.WakeCount==active and read_map().get_data()==first.get_data(),"seek restores both grids")
+	expect(wakes.WakeCount==active and read_map().get_data()==first.get_data(),"seek restores both grids")
 
 	ride.pause_ride()
 	ride.cursor = ride.rows().find("Replay / Photo")
@@ -111,7 +112,7 @@ func inspect():
 	replay.update(ride,0.)
 	await draw()
 	var paused := read_map().get_data()
-	expect(sea.WakeCount>0 and sea.WakeCount<active,"scrub removes future pulses")
+	expect(wakes.WakeCount>0 and wakes.WakeCount<active,"scrub removes future strokes")
 	replay.update(ride,.25)
 	await draw()
 	expect(paused==read_map().get_data(),"paused ripples stay fixed")
@@ -143,6 +144,7 @@ func run():
 	ride.resize()
 	ride.launch()
 	sea = ride.desert.get_node("Water")
+	wakes = ride.desert.get_node("Wakes")
 	ride.sand.sky_offset = 123.5
 	var shore: Vector2 = preload("res://tests/IslandFixture.cs").new().Strand(-300.,-2.)
 	for i in 2:
@@ -160,7 +162,7 @@ func run():
 		await draw()
 	await inspect()
 	ride.garage()
-	expect(sea.WakeCount==0 and shader("wake_mask")==0,"garage clears the ocean history")
+	expect(wakes.WakeCount==0 and shader("wake_mask")==0,"garage clears the ocean history")
 	ride.free()
 	var gc = preload("res://tests/ManagedMetrics.cs").new()
 	for cycle in 2:

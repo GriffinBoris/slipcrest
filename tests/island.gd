@@ -184,17 +184,17 @@ func tide(s: Sand):
 	var swing := func(p: Vector2) -> float:
 		var lo := INF
 		var hi := -INF
-		for i in 240:
-			var h: float = lab.Level(p, i * .1)
+		for i in 720:
+			var h: float = lab.Level(p, i * .1) - lab.Tide(i * .1)
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
 		return hi - lo
-	var open: float = swing.call(Vector2(-2500., 1500.))
-	var beach: float = swing.call(Vector2(2700., 130.))
+	var open: float = swing.call(lab.Offing(Vector2(-2280., 1560.), -45.))
+	var beach: float = swing.call(lab.Strand(130., -45.))
 	var bay: float = swing.call(afloat(spec.PlaceAt(spec.PlaceIds[4])))
 	var crater: float = swing.call(afloat(spec.PlaceAt(spec.PlaceIds[6])))
-	print("  Swell in 24 s: Blackreach %.2f m, Long Beach %.2f m, Heron Flats %.2f m, crater %.2f m" % [open, beach, bay, crater])
-	expect(open > .5 and beach > .3, "surf on the open shores")
+	print("  Swell in one set: Blackreach %.2f m, Long Beach %.2f m, Heron Flats %.2f m, crater %.2f m" % [open, beach, bay, crater])
+	expect(open > 1.5 and beach > .9, "surf on the open shores")
 	expect(bay < .25 * beach and crater < .4 * beach, "calm water behind the spit and in the crater")
 	var lake := Vector2(1272., -548.)
 	expect(lab.Standing(lake) > 20. and absf(lab.Level(lake, 0.) - lab.Level(lake, 360.)) < .05, "the lake keeps its own level")

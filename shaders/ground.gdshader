@@ -621,7 +621,7 @@ void fragment(){
 			level=max(level,tide_mark(surf_seconds));
 			if(shore.x<64. && wp.y<3.){
 				// The last high run leaves a sheen above the returning sheet.
-				float sheet=sea_at(p,wp.y-cut,shore,surf_seconds).x;
+				float sheet=sea_at(p,wp.y-cut,shore,surf_seconds,0.).level;
 				glaze=(1.-smoothstep(.003,.30,wp.y-sheet-.09*(fleck-.5)))*(1.-smoothstep(.14,.48,steep));
 			}
 		}

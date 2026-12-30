@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Rendering.Terrain;
 using Slipcrest.Simulation.Terrain;
 using Slipcrest.Simulation.Vehicles;
 using static Slipcrest.Simulation.MathEx;
@@ -8,7 +9,10 @@ namespace Slipcrest.Rendering.Effects;
 
 public partial class WheelSpray
 {
-    private readonly double[] _spray = new double[4], _tail = new double[4];
+    private readonly Stir[] _stirs = new Stir[VehicleDynamics.Stirrers];
+    private readonly Splash[] _splash = new Splash[4];
+    // The share of water in what a tire throws.
+    private readonly float[] _drops = new float[4];
 
     // Sample signed shear before the next wheel impulse. A coasting, locked
     // or unloaded tire cannot produce a powered fan.
@@ -18,13 +22,20 @@ public partial class WheelSpray
         double rolling = Smooth(.18, 2, new Vector2(m.Velocity.X, m.Velocity.Z).Length());
         _frontShare = rolling * Min(.62, .10 + .32 * m.Brake + m.Skid * .062 + .32 * m.Wheels[0].strike);
         bool driving = !m.ClutchPressed && Abs(m.Throttle) > .06;
+        m.Stirs(sand, _stirs);
         for (int i = 0; i < m.Wheels.Length; i++)
         {
             var tire = m.Wheels[i];
-            _spray[i] = _thrust[i] = _sideways[i] = _tail[i] = 0;
-            if (!tire.contact || tire.force < 5)
+            _thrust[i] = _sideways[i] = 0;
+            bool stands = tire.contact && tire.force >= 5, wet = _stirs[i].Draft > 0;
+            _splash[i] = Splash.From(_stirs[i]);
+            _drops[i] = !wet ? 0 : stands ? (float)Smooth(.003, .13, _stirs[i].Depth) : 1;
+            double thrown = _drops[i] * Max(_splash[i].Fan, _splash[i].Jet);
+            pickup = Max(pickup, .9 * thrown);
+            if (tire.front) _frontShare = Max(_frontShare, .54 * thrown);
+            if (!stands)
             {
-                if (Skims(m, tire, sand, out var edge, out double cut)) pickup = Max(pickup, Splash(m, i, edge, cut, rolling));
+                if (wet) Place(i, _stirs[i].At);
                 else _contact[i] = null;
                 continue;
             }
@@ -51,11 +62,8 @@ public partial class WheelSpray
                     at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z) + .033);
                 }
             }
-            // Reconstruct from the same contact pose for local and network riders.
-            var water = sand.Water(tire.hit.X, tire.hit.Z, tire.hit.Y + tire.sink);
-            double depth = water.Depth;
-            if (depth > 0) pickup = Max(pickup, Splash(m, i, new(at.X, Max(at.Y, (float)water.Surface + .025f), at.Z), depth, rolling));
-            else Place(i, at);
+            if (wet) at.Y = Max(at.Y, _stirs[i].At.Y);
+            Place(i, at);
         }
         return pickup;
     }
@@ -65,39 +73,6 @@ public partial class WheelSpray
         _origin[i] = _contact[i] is Vector3 last && last.DistanceSquaredTo(at) <= 25 ? last : at;
         _contact[i] = at;
     }
-
-    // A tire on the water throws its spray from the waterline.
-    private static bool Skims(VehicleDynamics m, Tire tire, SandSimulation sand, out Vector3 edge, out double cut)
-    {
-        edge = m.Position + m.Orientation * (tire.anchor + Vector3.Up * (float)tire.compression);
-        cut = 0;
-        var water = sand.Water(edge.X, edge.Z, sand.Height(edge.X, edge.Z));
-        if (water.Depth <= 0) return false;
-        cut = Min(water.Depth, water.Surface - edge.Y + tire.radius);
-        edge.Y = (float)water.Surface + .025f;
-        return cut > .003 && cut < 2.2 * tire.radius;
-    }
-
-    // Sheets to the sides from every tire, and a tall tail behind a driven one
-    // that spins or skims.
-    private double Splash(VehicleDynamics m, int i, Vector3 at, double depth, double rolling)
-    {
-        var tire = m.Wheels[i];
-        double speed = m.Velocity.Length(), spin = Abs(tire.speed * tire.radius);
-        _spray[i] = Smooth(.003, .13, depth) * Smooth(.2, 3, Max(speed, spin));
-        if (!tire.front)
-        {
-            _tail[i] = Smooth(.003, .05, depth) * Max(Smooth(3, 16, spin - speed), .8 * Smooth(8, 20, speed));
-            _spray[i] = Max(_spray[i], _tail[i]);
-        }
-        _frontShare = Max(_frontShare, .54 * rolling * _spray[i]);
-        Place(i, at);
-        return Max(.76 * _spray[i] * Smooth(1, 14, speed), .9 * _tail[i]);
-    }
-
-    private Vector3 Rooster(VehicleDynamics m, int i, float scatter, float rise) =>
-        m.Velocity.Slide(Vector3.Up) * _rng.RandfRange(.10f, .30f) + m.Orientation.X * scatter * .9f
-        + Vector3.Up * (float)((2.2 + 6.6 * rise) * (.4 + .6 * _tail[i]));
 
     public int Wheel(VehicleDynamics m, bool jet)
     {
@@ -196,15 +171,12 @@ public partial class WheelSpray
             velocity *= (float)(1 - .16 * tire.moisture);
             double size = .49 + .28 * tip + (1.58 + .52 * tire.loose) * Pow(packet, 2.9 - .7 * tip);
             size *= 1 + .61 * tire.moisture + .29 * Abs(_sideways[i]) + .43 * heavy;
-            bool water = _spray[i] > 0 && _rng.Randf() < _spray[i];
+            bool water = _drops[i] > 0 && _rng.Randf() < _drops[i];
             if (water)
             {
-                float fan = Min(8, m.Velocity.Length() * .31f + (float)Abs(tire.shear) * .12f);
-                float side = m.Quad ? Sign(tire.anchor.X) : Sign(scatter);
-                velocity = m.Velocity.Slide(Vector3.Up) * (tire.front ? .32f : .11f)
-                    + left * (fan * (side * .59f + scatter * .42f))
-                    + Vector3.Up * (float)(.5 + fan * (.21 + .76 * packet));
-                if (_rng.Randf() < .8f * _tail[i]) velocity = Rooster(m, i, scatter, (float)packet);
+                ref readonly var splash = ref _splash[i];
+                bool jet = _rng.Randf() * (splash.Fan + splash.Jet) < splash.Jet;
+                velocity = splash.Fling(_stirs[i].Motion, jet, scatter, (float)packet) * _rng.RandfRange(.8f, 1.12f);
                 size = .83 + 1.6 * packet;
             }
             _skipped[Active] = false;

@@ -80,7 +80,8 @@ public partial class RideGame
             var look = Look[i];
             Cameras[i].Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
         }
-        _ocean?.Sync(this, sand.clock);
+        _ocean?.Display(sand.clock + sand.sky_offset);
+        _wakes?.Sync(this, sand.clock);
         rear_view.sync(this, dt, watching);
         if (session.playing && (session.remote != null || session is RoomRide))
         {

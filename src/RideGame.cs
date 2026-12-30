@@ -115,6 +115,7 @@ public partial class RideGame : Node
     public int return_layout = 0;
     public double rescue_best = 0.0;
     public int rescue_count = 0;
+    private WakeField _wakes;
     private CoastalWater _ocean;
     internal void WaterOptics(bool enabled)
     {
@@ -122,8 +123,9 @@ public partial class RideGame : Node
     }
     internal void WaterAt(double time)
     {
-        _ocean?.Sync(this, time);
+        _wakes?.Sync(this, time);
         time += sand.sky_offset;
+        _ocean?.Display(time);
         foreach (var field in fields) field.As<GroundMesh>().TimeSurf(time);
     }
     public DesertSky desert = new DesertSky();
@@ -326,8 +328,9 @@ public partial class RideGame : Node
 
     private void PrepareWater()
     {
+        desert.AddChild(_wakes = new WakeField());
         desert.AddChild(_ocean = new CoastalWater());
-        _ocean.Setup();
+        _ocean.Setup(_wakes);
     }
 
     private void PrepareGarage()
