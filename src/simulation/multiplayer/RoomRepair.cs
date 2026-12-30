@@ -17,20 +17,21 @@ internal sealed class RoomRepair
         internal Vector2 Eye;
     }
     private readonly Peer[] _peers = new Peer[RoomLink.CAP];
-    private int _count, _next, _leader;
-    internal bool Ready => _leader > 0 && (_leader == _me || _clock.Ready);
+    private int _count, _next, _leader, _first;
+    private bool _alone;
+    internal const int WaitTicks = 180;
+    internal int Source => _leader;
+    internal bool Enter(int waited) => Ready || waited >= WaitTicks;
+    internal void Show() => _clock.Show();
+    internal bool Ready => _leader > 0 && (_leader == _me ? _alone || _count > 0 : _clock.Ready);
     private int _me;
     private readonly RideClock _clock = new();
 
     internal void Roster(RoomLink room, PatchRepair repair)
     {
-        int leader = _me = room.you;
-        foreach (var seat in room.seats.Keys) leader = Min(leader, seat.AsInt32());
-        if (_leader != leader)
-        {
-            _leader = leader;
-            _clock.ChangeLeader();
-        }
+        _first = _me = room.you;
+        _alone = room.seats.Count == 1;
+        foreach (var seat in room.seats.Keys) _first = Min(_first, seat.AsInt32());
         for (int i = _count - 1; i >= 0; --i)
         {
             if (room.seats.ContainsKey(_peers[i].Id)) continue;
@@ -39,11 +40,30 @@ internal sealed class RoomRepair
         }
     }
 
+    // Prefer the oldest running group, breaking close starts by seat ID.
+    // A suspended or slow-loading member follows the continuing ride on return.
+    private void Elect(int now)
+    {
+        int oldest = 0;
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (now - peer.Received <= 300) oldest = Max(oldest, (int)peer.Sent - peer.Received);
+        int leader = oldest <= 120 ? _me : int.MaxValue;
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (now - peer.Received <= 300 && (int)peer.Sent - peer.Received >= oldest - 120)
+                leader = Min(leader, peer.Id);
+        if (now < WaitTicks && oldest <= 120) leader = _first;
+        if (leader == _leader) return;
+        _leader = leader;
+        _clock.ChangeLeader();
+    }
+
     internal void Step(RoomSand sand, int me)
     {
-        if (Ready && _leader != me)
+        Elect(sand.ticks);
+        if (sand.ticks >= WaitTicks) Show();
+        if (_clock.Ready && _leader != me)
             sand.sky_offset = _clock.Step();
-        sand.repair.Advance(me, sand.ticks, sand.clock + sand.sky_offset);
+        sand.repair.Advance(me, sand.ticks);
     }
 
     internal int Encode(RoomSand sand, int me, Vector3 at, Span<byte> dst)
@@ -59,13 +79,17 @@ internal sealed class RoomRepair
             for (int j = 0; j < _count; ++j)
                 if (_peers[j].Id == rider.Watching) eyes[i] = _peers[j].Eye;
         }
-        if (_count != 0 && _leader == me)
+        if (_count != 0)
         {
             ref var peer = ref _peers[_next++ % _count];
-            WriteUInt16LittleEndian(dst[16..], (ushort)peer.Id);
-            WriteUInt32LittleEndian(dst[18..], peer.Sent);
-            WriteUInt16LittleEndian(dst[22..], (ushort)Clamp(sand.ticks - peer.Received, 0, ushort.MaxValue));
+            int wait = sand.ticks - peer.Received;
+            if (wait < 120)
+            {
+                WriteUInt16LittleEndian(dst[16..], (ushort)peer.Id);
+                WriteUInt16LittleEndian(dst[18..], (ushort)(peer.Sent + wait));
+            }
         }
+        WriteUInt32LittleEndian(dst[20..], sand.repair.Stamp);
         int size = sand.repair.Encode(sand.soil, dst[Header..], eyes[.._count]);
         WriteUInt16LittleEndian(dst[24..], (ushort)size);
         return Header + size;
@@ -79,19 +103,25 @@ internal sealed class RoomRepair
         if (i == _count) _peers[_count++] = new() { Id = sender };
         ref var peer = ref _peers[i];
         uint tick = ReadUInt32LittleEndian(src[8..]);
+        uint sky = ReadUInt32LittleEndian(src[12..]);
+        uint stamp = ReadUInt32LittleEndian(src[20..]);
+        if (tick > int.MaxValue || sky > int.MaxValue || stamp > int.MaxValue) return;
         if (tick > peer.Sent)
         {
             peer.Sent = tick;
             peer.Received = sand.ticks;
             peer.Eye = new(at.X, at.Z);
             peer.Watching = ReadUInt16LittleEndian(src[26..]);
+            Elect(sand.ticks);
             if (sender == _leader && ReadUInt16LittleEndian(src[16..]) == me)
             {
-                int elapsed = sand.ticks - (int)ReadUInt32LittleEndian(src[18..]);
-                int rtt = elapsed - ReadUInt16LittleEndian(src[22..]);
-                if (rtt is >= 0 and <= 84) sand.repair.Retry = Clamp(rtt + 18, 40, 96);
-                if (elapsed is >= 0 and < 120 &&
-                    _clock.Observe(sand.ticks, rtt, ReadUInt32LittleEndian(src[12..]), sand.clock))
+                int rtt = (sand.ticks - ReadUInt16LittleEndian(src[18..])) & 65535;
+                if (rtt <= 84)
+                {
+                    sand.repair.Retry = Clamp(rtt + 18, 40, 96);
+                    sand.repair.Align(stamp, rtt);
+                }
+                if (_clock.Observe(sand.ticks, rtt, sky, sand.clock))
                 {
                     sand.sky_offset = _clock.Offset;
                     sand.sample_air();

@@ -31,7 +31,8 @@ public partial class PatchRepair : RefCounted
     private readonly short[] _surface = new short[Capacity * 256];
     private int _next, _now;
     private ushort _me;
-    private uint _time;
+    private uint _time = 1;
+    internal uint Stamp => _time;
     internal bool Local, Preview;
     internal bool Active => _me != 0;
     internal int Retry = 76;
@@ -39,11 +40,19 @@ public partial class PatchRepair : RefCounted
     public int Sent { get; private set; }
     public int Pending { get; private set; }
 
-    internal void Advance(int id, int tick, double seconds)
+    internal void Advance(int id, int tick)
     {
         _me = (ushort)id;
+        _time += (uint)Max(0, tick - _now);
         _now = tick;
-        _time = (uint)Max(1, Round(seconds * 120));
+    }
+
+    // Terrain order cannot run backwards when the sky changes source.
+    // Catch up once on joining an older room, never chase packet jitter.
+    internal void Align(uint stamp, int rtt)
+    {
+        if (stamp > _time + 84 && stamp < int.MaxValue)
+            _time = stamp + (uint)(rtt / 2);
     }
 
     private ref Square Find(Vector2I key)

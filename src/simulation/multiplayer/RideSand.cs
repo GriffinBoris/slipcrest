@@ -12,7 +12,14 @@ internal sealed class RideClock
     internal double Offset { get; private set; }
     internal bool Ready { get; private set; }
 
-    internal void ChangeLeader() => _best = 120;
+    private bool _visible;
+    internal void Show() => _visible = true;
+
+    internal void ChangeLeader()
+    {
+        _best = 120;
+        _target = Offset;
+    }
 
     // Echoes exclude the responder's waiting time. Ignore queued packets
     // after a stall and slew the offset by at most 0.4 ms per physics tick.
@@ -27,8 +34,10 @@ internal sealed class RideClock
             _target += Math.Clamp(sample - _target, -.08, .08) * .18;
             return false;
         }
-        _target = Offset = sample;
+        _target = sample;
         Ready = true;
+        if (_visible) return false;
+        Offset = sample;
         return true;
     }
 

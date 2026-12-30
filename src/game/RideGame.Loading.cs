@@ -40,19 +40,20 @@ public partial class RideGame
             if (_fade == 1 && session.playing && sand is RideSand ride)
             {
                 bool ready = ride is RoomSand room ? room.Sync.Ready : session.link.hosting || ride.Sky.Ready;
-                if (!ready)
+                if (!ready && session is RoomRide { warned_version: true })
                 {
-                    _cover!.Set("stage", "Synchronizing with riders");
-                    if (_syncTicks >= 720)
-                    {
-                        string reason = session is RoomRide { warned_version: true }
-                            ? FriendLink.Incompatible : "No shared clock. Rejoin the ride.";
-                        session.link.stop(reason);
-                        session._lost(this);
-                        CancelEntry();
-                    }
+                    session.link.stop(FriendLink.Incompatible);
+                    session._lost(this);
+                    CancelEntry();
                     return;
                 }
+                if (ride is RoomSand group ? !group.Sync.Enter(_syncTicks) : !ready && _syncTicks < RoomRepair.WaitTicks)
+                {
+                    _cover!.Set("stage", "Synchronizing with riders");
+                    return;
+                }
+                if (ride is RoomSand riding) riding.Sync.Show();
+                else ride.Sky.Show();
                 update_scene(0);
             }
             _fade = Math.Max(0, _fade - (float)dt * 6);

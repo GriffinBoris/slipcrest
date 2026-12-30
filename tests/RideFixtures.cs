@@ -129,6 +129,9 @@ public partial class RideFixtures : RefCounted
         return error;
     }
 
+    public int ClockSource(RoomSand sand) => sand.Sync.Source;
+    public bool CanEnter(RoomSand sand) => sand.Sync.Enter(sand.ticks);
+    public void RefreshRoster(RoomRide ride) => ride.ground.Sync.Roster(ride.room, ride.ground.repair);
     public int RoomRepairBlock => Simulation.Multiplayer.PatchRepair.Block;
     public double RoomRepairStep => Simulation.Multiplayer.PatchRepair.Step;
     public int SandAllEdges => Sand.ALL_EDGES;
