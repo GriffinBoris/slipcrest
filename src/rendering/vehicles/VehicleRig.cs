@@ -225,10 +225,6 @@ public partial class VehicleRig : Node3D
         frame.Position = frame.Position with { Y = (float)(-m.com) };
         foreach (MeshInstance3D part in frame.FindChildren("*", "MeshInstance3D", true, false))
         {
-            if (part.Name.ToString().StartsWith("wheel_"))
-            {
-                continue;
-            }
             if (!Ghost) VehicleShadows.Mount(part);
             for (int k = 0; k < part.Mesh.GetSurfaceCount(); k++)
             {
@@ -387,12 +383,8 @@ public partial class VehicleRig : Node3D
             }
             else
             {
-                // Retain the utility quad's steering transforms while swapping wheels.
+                // Retain the utility quad's steering transforms.
                 axle = (Node3D)frame.FindChild("wheel_" + key, true, false);
-                foreach (Node child in axle.GetChildren())
-                {
-                    child.Free();
-                }
             }
             tires.Add(new GArray { axle, axle.Basis });
             Vector3 tire_scale = new Vector3((float)w.width, (float)w.radius, (float)w.radius);
@@ -643,7 +635,6 @@ public partial class VehicleRig : Node3D
             if (tag == "iridium" && DisplayServer.GetName() != "headless")
             {
                 mat.SetShaderParameter("erg", vehicle.sand.texture());
-                mat.SetShaderParameter("warp", vehicle.sand.weather_texture());
                 mat.SetShaderParameter("vista", GD.Load<Resource>("res://assets/study/afternoon.hdr"));
                 mat.SetShaderParameter("range_profile", GD.Load<Texture2D>("res://assets/sky/ranges.png"));
             }

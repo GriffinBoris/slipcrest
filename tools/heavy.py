@@ -423,15 +423,6 @@ def cooling(y, z, width, height):
             tube((x - span, y + h, z - 0.081), (x + span, y + h, z - 0.081), 0.0036, "rib", 6)
 
 
-# Projectors on the smaller bikes. Filled lenses and trim replace decorative LEDs.
-for s in sides:
-    tube((s * 0.096, 1.13, 0.462), (s * 0.118, 1.178, 0.446), 0.012, "wire")
-    beam(s * 0.118, 1.178, 0.448, 0.035)
-finish("MxLamps", ao=0.06)
-box((0, 0.983, -1.014), (0.145, 0.044, 0.066), "rib", rot(0.069))
-for i in range(5):
-    box(((i - 2) * 0.024, 0.982, -1.049), (0.021, 0.019, 0.008), "stop")
-finish("MxTail", ao=0.06)
 lightbar(0.831, 1.008, 9, 0.045)
 for s in sides:
     for j in range(6):

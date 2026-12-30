@@ -18,10 +18,8 @@ uniform sampler2D range_profile: filter_linear_mipmap, repeat_enable;
 // Reflection from the same horizon profile and calibrated sky as the
 // environment. The mirrored film bends the horizon over the nose bridge.
 uniform sampler2D erg : repeat_enable, filter_linear;
-uniform sampler2D warp : repeat_enable, filter_linear;
 float dune(vec2 p){
-	vec3 w=textureLod(warp,(p+32.)/16384.,0.).xyz;
-	return textureLod(erg,(p+w.xy+2.)/16384.,0.).r*511.9921875-128.+w.z;
+	return textureLod(erg,(p+2.)/16384.,0.).r*511.9921875-128.;
 }
 // Trace the local dune field only on the small number of goggle fragments.
 // Carry a signed clearance bracket to avoid marching through the crest.
