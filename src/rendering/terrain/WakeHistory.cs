@@ -120,10 +120,15 @@ internal sealed class WakeHistory
             ref readonly var stir = ref stirs[i];
             if (stir.Draft <= 0) continue;
             int slot = rider * VehicleDynamics.Stirrers + i;
-            // Spray jumps with every hop. A wave takes a moment to heap up.
+            // A wave takes a moment to heap up. Spray jumps with every hop, but no
+            // sheet of it begins in full width.
             var splash = Splash.From(stir);
             var was = Has(_frame - 1, slot) ? At(_frame - 1, slot).Splash : default;
-            splash = splash with { Wave = float.Lerp(was.Wave, splash.Wave, .3f), Hole = float.Lerp(was.Hole, splash.Hole, .5f) };
+            splash = splash with
+            {
+                Wave = float.Lerp(was.Wave, splash.Wave, .3f), Hole = float.Lerp(was.Hole, splash.Hole, .5f),
+                Fan = float.Lerp(was.Fan, splash.Fan, .6f), Jet = float.Lerp(was.Jet, splash.Jet, .6f)
+            };
             double speed = stir.Speed, silt = 0;
             if (i < body.Wheels.Length && body.Wheels[i] is { contact: true } tire)
             {
