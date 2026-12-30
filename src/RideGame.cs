@@ -209,6 +209,11 @@ public partial class RideGame : Node
             bike.step(DT, .9, 0.0, .12, 0.0, 0.0, false);
             patch.settle(DT);
         }
+        // The first recovery excavates both wheel ruts and their spoil bank.
+        // Run the same code on the disposable patch while the cover is up.
+        var quad = new Machine(patch, Machine.UTILITY);
+        quad.spawn(Vector2.Zero);
+        quad.bury_for_rescue();
         simulation_warm = true;
     }
 
