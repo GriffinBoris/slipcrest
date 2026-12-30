@@ -208,9 +208,8 @@ public partial class RideAtlas : RefCounted
                 g.save_stats();
             }
         }
-        foreach (Variant siteValue in new GArray(g.landscape.active.Values))
+        foreach (var site in g.landscape.Sites.Values)
         {
-            DesertSite site = siteValue.As<DesertSite>();
             if (_visits.Count < 512 && p.DistanceSquaredTo(site.center) < 1156 && Places.Contains(site.center))
                 _visits.TryAdd(site.seed_id, new(site.title, site.center, false));
         }

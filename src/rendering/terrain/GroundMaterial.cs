@@ -1,6 +1,5 @@
 #nullable disable
 using Godot;
-using GArray = Godot.Collections.Array;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -45,9 +44,8 @@ public partial class GroundMaterial : RefCounted
         if (chart != null)
         {
             seed_id = chart.world_seed;
-            foreach (Variant siteValue in new GArray(chart.active.Values))
+            foreach (var site in chart.Sites.Values)
             {
-                DesertSite site = siteValue.As<DesertSite>();
                 if (site.rocks.Length == 0 || origin.DistanceSquaredTo(site.center) > 144.0 * 144.0)
                 {
                     continue;

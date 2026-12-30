@@ -487,7 +487,7 @@ public partial class Rally : RefCounted
         {
             if (run.Credit)
             {
-                g.pit.book[0].AsGodotDictionary()["rounds"] = g.pit.book[0].AsGodotDictionary()["rounds"].AsInt32() + 1;
+                g.pit.Journals[0].Rounds++;
             }
             if (run.LostOwner)
             {

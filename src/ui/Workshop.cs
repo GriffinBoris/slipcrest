@@ -65,10 +65,17 @@ public partial class Workshop : RefCounted
     public long test_id = 0;
     public bool lab = false;
     public bool log_open = false;
-    private static readonly Variant DistanceKey = "distance", AirKey = "air", SpeedKey = "mph",
-        DriftKey = "drift", SlidingKey = "drifting";
-    private readonly GDict[] _journals = [new(), new()];
-    public GArray book => new() { _journals[0], _journals[1] };
+    internal sealed class Journal
+    {
+        internal readonly HashSet<int> Places = [];
+        internal double Distance, Air, Mph, Drift, Sliding;
+        internal int Rounds;
+    }
+    internal readonly Journal[] Journals = [new(), new()];
+#if DEBUG
+    public GArray book => new(Journals.Select(row =>
+        (Variant)new GDict { ["places"] = row.Places.ToArray(), ["rounds"] = row.Rounds }));
+#endif
     public double visit_delay = 0.0;
 
     public string _id(int i, int model)
@@ -184,7 +191,7 @@ public partial class Workshop : RefCounted
             }
             else if (index == 7)
             {
-                int found = _journals[i]["places"].AsGodotArray().Count;
+                int found = Journals[i].Places.Count;
                 GArray unlocked = new GArray { 0, 1 };
                 if (found >= 3)
                 {
@@ -221,16 +228,15 @@ public partial class Workshop : RefCounted
         {
             string section = string.Format(CultureInfo.InvariantCulture, "journal{0}", i);
             Variant places = config.GetValue(section, "landmarks", Array.Empty<int>());
-            _journals[i] = new GDict
+            Journals[i] = new Journal
             {
-                ["places"] = places.VariantType == Variant.Type.PackedInt32Array ? ToValues(places.AsInt32Array()) : new GArray(),
-                ["distance"] = Math.Max(0.0, config.GetValue(section, "distance", 0.0).AsDouble()),
-                ["air"] = Math.Max(0.0, config.GetValue(section, "air", 0.0).AsDouble()),
-                ["mph"] = Math.Max(0.0, config.GetValue(section, "mph", 0.0).AsDouble()),
-                ["drift"] = Math.Max(0.0, config.GetValue(section, "drift", 0.0).AsDouble()),
-                ["drifting"] = 0.0,
-                ["rounds"] = Math.Max(0, config.GetValue(section, "rounds", 0).AsInt32())
+                Distance = Math.Max(0.0, config.GetValue(section, "distance", 0.0).AsDouble()),
+                Air = Math.Max(0.0, config.GetValue(section, "air", 0.0).AsDouble()),
+                Mph = Math.Max(0.0, config.GetValue(section, "mph", 0.0).AsDouble()),
+                Drift = Math.Max(0.0, config.GetValue(section, "drift", 0.0).AsDouble()),
+                Rounds = Math.Max(0, config.GetValue(section, "rounds", 0).AsInt32())
             };
+            if (places.VariantType == Variant.Type.PackedInt32Array) Journals[i].Places.UnionWith(places.AsInt32Array());
         }
     }
 
@@ -239,11 +245,13 @@ public partial class Workshop : RefCounted
         for (int i = 0; i < 2; i++)
         {
             string section = string.Format(CultureInfo.InvariantCulture, "journal{0}", i);
-            foreach (string key in new string[] { "distance", "air", "mph", "drift", "rounds" })
-            {
-                config.SetValue(section, key, _journals[i][key]);
-            }
-            config.SetValue(section, "landmarks", _journals[i]["places"].AsGodotArray().Select(v => v.AsInt32()).ToArray());
+            var row = Journals[i];
+            config.SetValue(section, "distance", row.Distance);
+            config.SetValue(section, "air", row.Air);
+            config.SetValue(section, "mph", row.Mph);
+            config.SetValue(section, "drift", row.Drift);
+            config.SetValue(section, "rounds", row.Rounds);
+            config.SetValue(section, "landmarks", row.Places.ToArray());
         }
     }
 
@@ -253,32 +261,32 @@ public partial class Workshop : RefCounted
         for (int i = 0; i < g.active; i++)
         {
             Machine m = g.riders[i].As<Machine>();
-            GDict row = _journals[i];
-            row[DistanceKey] = row[DistanceKey].AsDouble() + dt * m.v.Length();
-            row[AirKey] = Math.Max(row[AirKey].AsDouble(), m.best_air);
-            row[SpeedKey] = Math.Max(row[SpeedKey].AsDouble(), m.speed() * .621371192);
-            row[SlidingKey] = m.drift_angle() > .18 && m.grounded && m.disabled <= 0.0 ? row[SlidingKey].AsDouble() + dt : 0.0;
-            row[DriftKey] = Math.Max(row[DriftKey].AsDouble(), row[SlidingKey].AsDouble());
+            var row = Journals[i];
+            row.Distance += dt * m.v.Length();
+            row.Air = Math.Max(row.Air, m.best_air);
+            row.Mph = Math.Max(row.Mph, m.speed() * .621371192);
+            row.Sliding = m.drift_angle() > .18 && m.grounded && m.disabled <= 0.0 ? row.Sliding + dt : 0.0;
+            row.Drift = Math.Max(row.Drift, row.Sliding);
             if (visit_delay > 0.0 || g.@event.kind != 0 || m.disabled > 0.0 || !m.grounded)
             {
                 continue;
             }
             Vector2 at = new Vector2(m.p.X, m.p.Z);
-            foreach (Variant siteValue in new GArray(g.landscape.active.Values))
+            foreach (var site in g.landscape.Sites.Values)
             {
-                DesertSite site = siteValue.As<DesertSite>();
                 if (at.DistanceSquaredTo(site.center) > 34.0 * 34.0)
                 {
                     continue;
                 }
                 int key = (int)((long)GD.Hash(new Vector3I(site.key.X, site.key.Y, 0)) & 0x7fffffff);
-                if (row["places"].AsGodotArray().Contains(key) || row["places"].AsGodotArray().Count >= 8192)
+                if (row.Places.Count >= 8192 || !row.Places.Add(key)) continue;
+                string award = row.Places.Count switch
                 {
-                    continue;
-                }
-                row["places"].AsGodotArray().Add(key);
-                string award = new GDict { [3] = "   /   Glacier unlocked", [10] = "   /   Ember unlocked" }.GetValueOrDefault(row["places"].AsGodotArray().Count, "").AsString();
-                g.notify_user(string.Format(CultureInfo.InvariantCulture, "P{0}    /    {1}    •    {2} found{3}", i + 1, site.title, row["places"].AsGodotArray().Count, award));
+                    3 => "   /   Glacier unlocked",
+                    10 => "   /   Ember unlocked",
+                    _ => ""
+                };
+                g.notify_user(string.Format(CultureInfo.InvariantCulture, "P{0}    /    {1}    •    {2} found{3}", i + 1, site.title, row.Places.Count, award));
             }
         }
         if (visit_delay <= 0.0)
@@ -297,23 +305,23 @@ public partial class Workshop : RefCounted
         ui.Call("box", at.X, at.Y, 6.0, 388.0, ui.Get("ORANGE").AsColor());
         if (log_open)
         {
-            GDict row = _journals[g.mechanic];
+            var row = Journals[g.mechanic];
             ui.Call("txt", pos, string.Format(CultureInfo.InvariantCulture, "RIDER  {0:D2}     /     CAREER", g.mechanic + 1), 34, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-            GArray labels = new GArray { "MILES", "TOP SPEED", "BEST AIR", "LONGEST DRIFT", "LANDMARKS", "ROOM FINISHES" };
-            GArray values = new GArray
+            string[] labels = { "MILES", "TOP SPEED", "BEST AIR", "LONGEST DRIFT", "LANDMARKS", "ROOM FINISHES" };
+            string[] values =
             {
-                string.Format(CultureInfo.InvariantCulture, "{0:F1}", row["distance"].AsDouble() / 1609.344),
-                string.Format(CultureInfo.InvariantCulture, "{0} MPH", (int)Math.Round((double)row["mph"].AsDouble(), MidpointRounding.AwayFromZero)),
-                string.Format(CultureInfo.InvariantCulture, "{0:F2} S", row["air"].AsDouble()),
-                string.Format(CultureInfo.InvariantCulture, "{0:F2} S", row["drift"].AsDouble()),
-                row["places"].AsGodotArray().Count.ToString(),
-                row["rounds"].AsString()
+                string.Format(CultureInfo.InvariantCulture, "{0:F1}", row.Distance / 1609.344),
+                string.Format(CultureInfo.InvariantCulture, "{0} MPH", (int)Math.Round((double)row.Mph, MidpointRounding.AwayFromZero)),
+                string.Format(CultureInfo.InvariantCulture, "{0:F2} S", row.Air),
+                string.Format(CultureInfo.InvariantCulture, "{0:F2} S", row.Drift),
+                row.Places.Count.ToString(),
+                row.Rounds.ToString()
             };
-            for (int k = 0; k < labels.Count; k++)
+            for (int k = 0; k < labels.Length; k++)
             {
                 Vector2 p = pos + new Vector2((float)(206.0 * (k % 3)), (float)(75.0 + 100.0 * (k / 3)));
-                ui.Call("txt", p, labels[k].AsString(), 18, ui.Get("DIM").AsColor());
-                ui.Call("txt", p + new Vector2(0.0f, 44.0f), values[k].AsString(), 40, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
+                ui.Call("txt", p, labels[k], 18, ui.Get("DIM").AsColor());
+                ui.Call("txt", p + new Vector2(0.0f, 44.0f), values[k], 40, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
             }
             ui.Call("txt", pos + new Vector2(0.0f, 285.0f), NOTES[7].AsString(), 21, ui.Get("CYAN").AsColor());
             return;
@@ -326,7 +334,7 @@ public partial class Workshop : RefCounted
             {
                 Vector2 p = pos + new Vector2(0.0f, 51 + 41 * k);
                 int landmarks = k == 2 ? 3 : k == 3 ? 10 : 0;
-                bool unlocked = _journals[g.mechanic]["places"].AsGodotArray().Count >= landmarks;
+                bool unlocked = Journals[g.mechanic].Places.Count >= landmarks;
                 string requirement = $"{landmarks} LANDMARKS";
                 if (k == 4)
                 {

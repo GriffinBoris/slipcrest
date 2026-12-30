@@ -1,7 +1,6 @@
 #nullable disable
 using Godot;
 using GArray = Godot.Collections.Array;
-using GDict = Godot.Collections.Dictionary;
 using Slipcrest.World;
 using Slipcrest.Gameplay;
 using Slipcrest.Simulation.Terrain;
@@ -21,38 +20,22 @@ public partial class DesertMap : RefCounted
     public const double RANGE = 510.0;
     public const double KEEP = 618.0;
     public const int SALT = 0x78af37;
-    public static readonly GArray PREFIX = new GArray
-    {
-        "Saffron",
-        "Fox",
-        "Split",
-        "Amber",
-        "Painted",
-        "Low",
-        "Blue",
-        "Wren",
-        "Echo",
-        "Moon",
-        "Dust",
-        "Shale",
-        "Long",
-        "Copper",
-        "Sun",
-        "White",
-        "High",
-        "Tamarisk"
-    };
-    public static readonly GArray SUFFIX = new GArray
-    {
-        new GArray { "Spring", "Grove", "Hollow" },
-        new GArray { "Needles", "Crown", "Bluffs" },
-        new GArray { "Arch", "Gate", "Window" },
-        new GArray { "Station", "Outpost", "Camp" },
-        new GArray { "Wash", "Basin", "Vale" },
-        new GArray { "Breaks", "Shelf", "Stones" }
-    };
-    public GDict active = new GDict();
-    public GArray centers = new GArray();
+    private static readonly string[] Prefix =
+    [
+        "Saffron", "Fox", "Split", "Amber", "Painted", "Low", "Blue", "Wren", "Echo",
+        "Moon", "Dust", "Shale", "Long", "Copper", "Sun", "White", "High", "Tamarisk"
+    ];
+    private static readonly string[][] Suffix =
+    [
+        ["Spring", "Grove", "Hollow"], ["Needles", "Crown", "Bluffs"], ["Arch", "Gate", "Window"],
+        ["Station", "Outpost", "Camp"], ["Wash", "Basin", "Vale"], ["Breaks", "Shelf", "Stones"]
+    ];
+    internal readonly Dictionary<Vector2I, DesertSite> Sites = [];
+#if DEBUG
+    public Godot.Collections.Dictionary<Vector2I, DesertSite> active => new(Sites);
+#endif
+    private readonly List<Vector2I> _centers = [], _expired = [];
+    private readonly HashSet<Vector2I> _wanted = [];
     public int world_seed = -1;
     public int revision = 0;
     public WorldContacts obstacles = new WorldContacts();
@@ -66,9 +49,9 @@ public partial class DesertMap : RefCounted
 
     public void reset(Sand terrain)
     {
-        active.Clear();
+        Sites.Clear();
         obstacles.Clear();
-        centers.Clear();
+        _centers.Clear();
         Trails.Reset();
         world_seed = terrain.world_seed;
         regional.Seed = world_seed ^ SALT;
@@ -200,7 +183,7 @@ public partial class DesertMap : RefCounted
         {
             Vector2 center = ((Vector2)key + new Vector2(.5f, .5f)) * (float)CELL;
             site.center = center + new Vector2(rng.RandfRange(-.36f, .36f), rng.RandfRange(-.36f, .36f)) * (float)CELL;
-            if (Math.Abs(site.center.X) > 2046 || site.center.Y is < -1850 or > 2556 || @protected(site.center))
+            if (!Places.Contains(site.center) || site.center.Y < -1850 || @protected(site.center))
             {
                 return null;
             }
@@ -221,11 +204,11 @@ public partial class DesertMap : RefCounted
             {
                 site.style = chance < .14 ? ARCH : (chance < .5 ? STEPPE : SCREE);
             }
-            site.wildlife = new GArray { GROVE, STEPPE, CAMP }.Contains(site.style) ? (rng.Randf() < .53 ? 2 : 1) : (rng.Randf() < .32 ? 1 : 0);
+            site.wildlife = site.style is GROVE or STEPPE ? (rng.Randf() < .53 ? 2 : 1) : (rng.Randf() < .32 ? 1 : 0);
             site.balloon = rng.Randf() < .023;
-            site.whirlwind = new GArray { SCREE, NEEDLES }.Contains(site.style) && rng.Randf() < .23;
+            site.whirlwind = site.style is SCREE or NEEDLES && rng.Randf() < .23;
         }
-        site.title = PREFIX[rng.RandiRange(0, PREFIX.Count - 1)].AsString() + " " + SUFFIX[site.style].AsGodotArray()[rng.RandiRange(0, 2)].AsString();
+        site.title = Prefix[rng.RandiRange(0, Prefix.Length - 1)] + " " + Suffix[site.style][rng.RandiRange(0, 2)];
         return site;
     }
 
@@ -275,7 +258,7 @@ public partial class DesertMap : RefCounted
             {
                 continue;
             }
-            bool green = new GArray { GROVE, CAMP, STEPPE }.Contains(site.style) && rng.Randf() < .82;
+            bool green = site.style is GROVE or CAMP or STEPPE && rng.Randf() < .82;
             _add(site, terrain, green ? "bush" : "stone", q, rng.Randf() * Math.Tau, rng.RandfRange(.43f, 1.61f));
         }
     }
@@ -386,61 +369,52 @@ public partial class DesertMap : RefCounted
 
     public bool refresh(Sand terrain, GArray eyes)
     {
-        GArray next = new GArray();
-        for (int i = 0; i < eyes.Count; i++)
-        {
-            Vector2 eye = eyes[i].AsVector2();
-            next.Add((Vector2I)(eye / 51.0f).Floor());
-        }
-        if (next.RecursiveEqual(centers))
-        {
-            return false;
-        }
-        centers = next;
-        foreach (Variant key in new GArray(active.Keys))
-        {
-            if (distance_sq(active[key].As<DesertSite>().center, eyes) > KEEP * KEEP)
-            {
-                active.Remove(key);
-            }
-        }
-        GDict wanted = new GDict();
+        bool same = _centers.Count == eyes.Count;
+        for (int i = 0; i < eyes.Count && same; i++)
+            same = _centers[i] == (Vector2I)(eyes[i].AsVector2() / 51).Floor();
+        if (same) return false;
+        _centers.Clear();
+        _expired.Clear();
+        foreach (var (key, site) in Sites)
+            if (distance_sq(site.center, eyes) > KEEP * KEEP) _expired.Add(key);
+        foreach (var key in _expired) Sites.Remove(key);
+        _wanted.Clear();
         for (int n = 0; n < Places.All.Length; n++)
         {
             if (distance_sq(Places.All[n].At, eyes) < (RANGE + 125.0) * (RANGE + 125.0))
             {
-                wanted[new Vector2I(n, -1000000)] = true;
+                _wanted.Add(new(n, -1000000));
             }
         }
         for (int i = 0; i < eyes.Count; i++)
         {
             Vector2 eye = eyes[i].AsVector2();
+            _centers.Add((Vector2I)(eye / 51).Floor());
             Vector2I center = (Vector2I)(eye / (float)CELL).Floor();
             for (int x = -3; x < 4; x++)
             {
                 for (int z = -3; z < 4; z++)
                 {
-                    wanted[center + new Vector2I(x, z)] = true;
+                    _wanted.Add(center + new Vector2I(x, z));
                 }
             }
         }
-        foreach (Variant key in wanted.Keys)
+        foreach (var key in _wanted)
         {
-            if (active.ContainsKey(key))
+            if (Sites.ContainsKey(key))
             {
                 continue;
             }
-            DesertSite site = locate(key.AsVector2I(), terrain);
+            DesertSite site = locate(key, terrain);
             if (site != null && distance_sq(site.center, eyes) < RANGE * RANGE)
             {
                 populate(site, terrain);
-                active[key] = site;
+                Sites[key] = site;
             }
         }
         obstacles.Clear();
-        foreach (Variant siteValue in new GArray(active.Values))
+        foreach (var site in Sites.Values)
         {
-            DesertSite site = siteValue.As<DesertSite>();
             if (site.rocks.Length != 0 && distance_sq(site.center, eyes) < 150.0 * 150.0)
             {
                 obstacles.Add(site.center, site.rocks);
@@ -459,13 +433,13 @@ public partial class DesertMap : RefCounted
         }
         // A long ride calls this at 120 Hz. Reuse the active district
         // between cell crossings and skip both transient position arrays.
-        bool same = riders.Count == centers.Count;
+        bool same = riders.Count == _centers.Count;
         if (same)
         {
             for (int i = 0; i < riders.Count; i++)
             {
                 Vector3 p = riders[i].As<Machine>().p;
-                if (new Vector2I((int)Math.Floor((double)(p.X / 51.0)), (int)Math.Floor((double)(p.Z / 51.0))) != centers[i].AsVector2())
+                if ((Vector2I)(new Vector2(p.X, p.Z) / 51).Floor() != _centers[i])
                 {
                     same = false;
                     break;

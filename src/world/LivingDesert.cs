@@ -104,14 +104,13 @@ public partial class LivingDesert : Node3D
         foreach (var (_, poses) in _scenery.Values) poses.Clear();
         foreach (Variant key in new GArray(groups.Keys))
         {
-            if (!chart.active.ContainsKey(key))
+            if (!chart.Sites.ContainsKey(key.AsVector2I()))
             {
                 groups.Remove(key);
             }
         }
-        foreach (Variant siteValue in new GArray(chart.active.Values))
+        foreach (var site in chart.Sites.Values)
         {
-            DesertSite site = siteValue.As<DesertSite>();
             _sites.Add(site);
             if (site.wildlife != 0 && !groups.ContainsKey(site.key))
             {
