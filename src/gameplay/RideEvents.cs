@@ -166,7 +166,7 @@ public partial class RideEvents : Node3D
         // Only user-built routes can cross the reshaped open dunes.
         if (mode == CUSTOM)
         {
-            return mode.ToString() + "-r4";
+            return mode.ToString() + "-r5";
         }
         return mode.ToString() + (new GArray { SPRINT, CLIMB }.Contains(mode) ? "-r3" : "");
     }

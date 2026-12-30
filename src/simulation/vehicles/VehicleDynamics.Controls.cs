@@ -93,6 +93,10 @@ public partial class VehicleDynamics
         double curvature = Min(Tan(maxLock) / wheelbase, cornering / Max(1, magnitude * magnitude));
         curvature *= 1 + turnIn * (.83 + pace * (_quad ? .64 : .11 + .18 * press * pace));
         curvature *= 1 + (1 - Drift) * (.30 - .15 * pace) * (_quad ? 1 : .63);
+        // A turn against the fall of a slope has less grip to lean on. Ease
+        // off before the lean that suits level ground lays the machine flat.
+        double camber = grounded ? Surface.Normalized().Dot(basis.X) * Sign(steering) : 0;
+        curvature *= 1 - .34 * Smooth(.09, .42, -camber) * Smooth(9, 20, magnitude) * (1 - Drift);
         _yawTarget = Clamp(steering * speed * curvature, -2.13, 2.13);
         double scrub = .021 * Smooth(4, 13, magnitude) * (1 + Drift);
         double cut = turnIn * (.082 + pace * (.053 + .038 * press));

@@ -23,12 +23,12 @@ SPLIT = (-344, 642, 57)
 RIM = (-955, 1018, 157)
 CROSS = (-692, 1336, 74)
 PASS = (44, 1148, 29.34)
-MINE = (311, 443, 33.23)
+MINE = (311, 443, 35.32)
 STAIR = (559, 728, 52)
 SEA = (1130, 928, 64.31)
 SPUR = (-960, 383, 66)
 HOME = (-71, 280, 14.42)
-WELLS = (-310, -178, 36.27)
+WELLS = (-310, -178, 42.17)
 RAZOR = (-828, -1104, 41.97)
 
 # Width at the tread shoulder and profile knots (x, z, height).
@@ -62,8 +62,8 @@ LINES = {
         (-1347, 660, 93), (-1242, 534, 80), (-1070, 494, 73), SPUR]),
     "Copper Cut": (5.4, [SPUR, (-901, 259, 59), (-806, 194, 57),
         (-710, 208, 62), (-624, 162, 61), (-573, 49, 55), (-539, -67, 53),
-        (-488, -143, 46), (-406, -162, 39), WELLS]),
-    "Razor Trail": (4.6, [WELLS, (-381, -271, 40), (-503, -343, 46),
+        (-488, -143, 47), (-406, -162, 42), WELLS]),
+    "Razor Trail": (4.6, [WELLS, (-381, -271, 43), (-503, -343, 46),
         (-529, -446, 57), (-486, -565, 61), (-532, -723, 58),
         (-658, -795, 53), (-763, -788, 49), (-839, -858, 44), (-855, -989, 40), RAZOR]),
     "Lost Lake": (5.1, [RAZOR, (-961, -1135, 43), (-1110, -1083, 48),
@@ -141,41 +141,89 @@ def trails():
     return distance, width, target / np.maximum(weight, 1.e-20), routes
 
 
-def escarpment(heights, rock, x, z, base, warp, grit, weather, spec):
-    """Jointed sandstone, softer recessed beds and aprons of fallen debris."""
+def joints(rng, x, z, pitch, stretch, trend):
+    """Metres to the nearest joint of an uneven network, and how far it opened."""
+    angle = np.deg2rad(np.float32(trend))
+    u = (x * np.cos(angle) + z * np.sin(angle)) / pitch
+    v = (z * np.cos(angle) - x * np.sin(angle)) / (pitch * stretch)
+    u, v = u - u.min() + 1, v - v.min() + 1
+    m = int(max(u.max(), v.max())) + 3
+    seat, key = rng.uniform(.08, .92, (2, m, m)).astype("f"), rng.random((m, m)).astype("f")
+    i, j = u.astype("i"), v.astype("i")
+    near = [np.full_like(u, 1e9), 0., 0., 0.]
+    second = [np.full_like(u, 1e9), 0., 0., 0.]
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            a, b = i + di, j + dj
+            du, dv = a + seat[0, b, a] - u, b + seat[1, b, a] - v
+            cell = [du * du + dv * dv, du, dv, key[b, a]]
+            first = cell[0] < near[0]
+            runner = np.where(first, near[0], cell[0]) < second[0]
+            second = [np.where(runner, np.where(first, n, c), o) for n, c, o in zip(near, cell, second)]
+            near = [np.where(first, c, n) for n, c in zip(near, cell)]
+    # The joint is the bisector of the two closest blocks. Both blocks give
+    # it the same share, so its width is constant along each side.
+    gap = np.hypot(second[1] - near[1], second[2] - near[2])
+    return (second[0] - near[0]) / (2 * gap) * pitch, smooth(.38, 1, (near[3] + second[3]) % 1)
+
+
+def escarpment(heights, rock, drift, x, z, base, warp, grit, weather, lobes, faults, spec):
+    """Sheer jointed sandstone over an apron of debris, with one sand ramp."""
     cx, cz, rx, rz, degrees, crest = spec
-    pad = max(rx, rz) + 240
+    # The apron is up to 180 m deep and the ramp up to 330 m long.
+    pad = max(rx, rz) + 370
     def cut(c, begin):
-        return slice(max(0, int((c - pad - begin) / PITCH)), int((c + pad - begin) / PITCH))
+        return slice(max(0, int((c - pad - begin) / PITCH)), max(0, int((c + pad - begin) / PITCH)))
     region = cut(cz, Z0), cut(cx, X0)
     angle = np.deg2rad(np.float32(degrees))
     p, q = x[region] - cx, z[region] - cz
-    u = p * np.cos(angle) + q * np.sin(angle)
-    v = q * np.cos(angle) - p * np.sin(angle)
+    u = np.abs(p * np.cos(angle) + q * np.sin(angle)) + 1e-3
+    v = np.abs(q * np.cos(angle) - p * np.sin(angle)) + 1e-3
     small = min(rx, rz)
-    d = (1 - ((np.abs(u) / rx)**3 + (np.abs(v) / rz)**3)**(1/3)) * small
-    detail, chips, wind = warp[region], grit[region], weather[region]
-    # The fault trend runs across outcrops. Drainage links the steep joints
-    # and the shale apron, leaving narrow fins above a broader debris cone.
-    crack = np.abs(np.sin(.062 * p + .014 * q + .24 * detail + .069 * chips))
-    slot = (1 - smooth(.03, .38, crack)) * (1 + .52 * wind)
-    d += (detail * 6.7 + chips * 2.7 - 6.2 * slot) * min(1., small / 62)
+    # Metres inside the outline. Dividing by the gradient keeps the apron as
+    # deep at the ends of a long mesa as it is along the sides.
+    n = ((u / rx)**3 + (v / rz)**3)**(1/3)
+    fall = np.hypot(u**2 / rx**3, v**2 / rz**3) / n**2
+    d = (1 - n) / np.maximum(fall, 1 / max(rx, rz))
+    detail, chips, wind, lobe = warp[region], grit[region], weather[region], lobes[region]
+    distance, opened, crevice, split = (f[region] for f in faults)
+    # Water works back along the open joints and leaves alcoves in the rim.
+    d += (lobe * 13 + detail * 5 + chips * 1.1) * min(1., small / 62)
+    d -= 17 * opened * np.exp(-(distance / 13)**2) * (1 - smooth(8, 58, d))
     level = crest - .031 * (p - cx * .13) + .012 * q + wind * 3.7
     toe = base[region]
     section = (level - toe) / 106
     w = np.clip(.48 + .65 * section, .55, 1.7)
     s = d / w
-    rise = (.26 * smooth(-101, -25, s) + .12 * smooth(-41, -11, s)
-            + .20 * smooth(-19, -7, s) + .086 * smooth(-9, 10, s)
-            + .255 * smooth(3, 16, s) + .079 * smooth(16, 21, s))
-    weathering = (1.5 * detail + 1.03 * chips - slot * 2.7) * smooth(-83, 1, s)
+    # Concave debris, a lower band, a bench of soft beds, the main wall and
+    # a thin caprock. The bench narrows and widens around the mesa.
+    bench = 5 + 5 * lobe
+    rise = (.30 * smooth(-101, -8, s)**1.35 + .13 * smooth(-19, -11, s)
+            + .07 * smooth(-12, bench, s) + .385 * smooth(bench, bench + 9, s)
+            + .115 * smooth(bench + 12, bench + 15, s))
+    deck = smooth(14, 40, s)
+    weathering = (.8 * detail + .45 * chips) * smooth(-90, -20, s) * (1 - .6 * deck)
+    weathering += deck * (2.6 * lobe + 1.1 * detail)
+    wall = smooth(-24, -9, s)
+    reach = 2 + 4.6 * opened
+    weathering -= wall * opened * (13 - 7 * deck) * (1 - smooth(.3, 1, distance / reach))
+    weathering -= wall * split * (2.1 - 1.1 * deck) * (1 - smooth(.2, 2.3, crevice))
     cap = mix(toe, level, rise) + weathering
     outcrop = np.maximum(heights[region], cap)
-    exposed = (.26 * smooth(-96, -35, s) + .64 * smooth(-31, -11, s)
-               + .1 * smooth(-8, 8, s) - .49 * smooth(18, 46, s))
+    exposed = .22 * smooth(-96, -35, s) + .78 * smooth(-22, -13, s)
+    exposed *= 1 - deck * (.28 + .5 * smooth(-.25, .55, wind - lobe))
     exposed *= smooth(-9, -1, cap - outcrop)
     rock[region] = np.maximum(rock[region], exposed)
     heights[region] = outcrop
+    # Wind out of the north piles sand against the walls it meets. The bank
+    # reaches the rim at a grade a loaded truck can climb.
+    side = np.deg2rad((cx * 7 + cz * 13) % 76 - 38)
+    across = p * np.cos(side) + q * np.sin(side)
+    facing = smooth(-20, 30, p * np.sin(side) - q * np.cos(side))
+    out = (bench + 15 - s) * w
+    crown = level + .6 - .37 * np.maximum(0, out) - .2 * np.maximum(0, -out)
+    crown -= .52 * (np.sqrt(np.maximum(0, np.abs(across + 7 * lobe) - 9)**2 + 36) - 6)
+    drift[region] = np.maximum(drift[region], mix(-1000, crown + .5 * detail, facing))
 
 
 def flow(h):
@@ -230,7 +278,9 @@ def relief(base, distance, width, target):
     chips = e + .61 * f + .41 * g
     wear = d + .43 * e
     rock = np.zeros_like(base)
+    drift = np.full_like(base, -1000)
     relief = base.copy()
+    faults = (*joints(rng, x + 7 * d, z + 5 * e, 92, 1.9, 14), *joints(rng, x + 5 * e, z + 4 * d, 27, 1.4, -31))
     # The decks are part of the bed. A rider can traverse the top, use
     # a cleft as a climb, or follow the channel underneath the escarpment.
     for spec in [
@@ -260,9 +310,13 @@ def relief(base, distance, width, target):
         (136, -855, 391, 152, -18, 132), (459, -646, 93, 176, 13, 140),
         (-87, 1812, 334, 177, 14, 113), (-460, 1993, 282, 88, -22, 121),
     ]:
-        escarpment(relief, rock, x, z, base, wear, chips, b, spec)
+        escarpment(relief, rock, drift, x, z, base, wear, chips, b, c, faults, spec)
 
     relief = weathered(relief, rock, wear)
+    # Bank the sand after the rain has cut the rock. It has no gullies.
+    bank = drift - relief
+    rock *= 1 - smooth(-.6, 1.2, bank)
+    relief = np.maximum(relief, drift) + .7 * np.maximum(0, 1 - np.abs(bank) / 1.7)**2
 
     # Windblown sediment descends to an old lake bed west of Razorback.
     lake = np.hypot((x + 910) * .69, z + 545)
@@ -316,7 +370,7 @@ def relief(base, distance, width, target):
     bed = (base + delta + .017 * X - .009 * Z + .69 * b + .31 * d) / 21
     t = bed - np.floor(bed)
     terrace = 21 * (.42 * (smooth(.26, .78, t) - t))
-    delta += rock * weight * smooth(6., 19., toe) * (terrace + .66 * chips)
+    delta += rock * weight * smooth(6., 19., toe) * (terrace + .4 * chips)
     # A broad sandy chute continues the launch line between the two
     # central walls. Two wind ramps share a shallow, long landing bench.
     # Higher, steeper lips on the outside reward choosing a line.
@@ -331,9 +385,15 @@ def relief(base, distance, width, target):
     surge = np.interp(Z + .07 * axis, roll[:, 0], roll[:, 2]).astype("f")
     bank = .00155 * axis**2 * (.56 + .53 * d + .25 * e)
     rim = (1.5 + 3.6 * smooth(13, 48, edge)) * np.exp(-((Z - 657 + .09 * axis) / 14)**2)
-    drift = (.31 * d + .17 * e + .056 * f) * (.5 + .8 * smooth(21, 51, edge))
-    delta = mix(delta, surge + bank + rim + drift - base, chute)
+    loose = (.31 * d + .17 * e + .056 * f) * (.5 + .8 * smooth(21, 51, edge))
+    delta = mix(delta, surge + bank + rim + loose - base, chute)
     rock *= 1 - chute
+    # Loose sand cannot rest on a wall. Whatever the passes above decided,
+    # faces past the angle of repose are bare sandstone.
+    face = np.hypot(*np.gradient(base + delta, PITCH))
+    for axis in (0, 1):
+        face = (np.roll(face, 1, axis) + 2 * face + np.roll(face, -1, axis)) * .25
+    rock = np.maximum(rock, smooth(.76, 1.12, face))
     # Let the trail join the existing lanes without a vertical kerb.
     track = 1 - np.clip(distance / 12., 0., 1.)
     # Earthworks retain a compact wearing course over very different beds.

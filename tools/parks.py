@@ -1,13 +1,8 @@
 """Bake the east district's metre grid and paired sun horizons (NumPy only)."""
-from argparse import ArgumentParser
 from pathlib import Path
 
 import numpy as np
 from numpy import sin, cos
-
-parser = ArgumentParser(description=__doc__)
-parser.add_argument("--park-only", action="store_true", help="leave the independent open desert twilight survey alone")
-args = parser.parse_args()
 
 OUT = Path(__file__).resolve().parents[1] / "assets/sand"
 rng = np.random.default_rng(566403)
@@ -166,16 +161,3 @@ for spacing in (3, 7, 16, 32):
     occlusion += np.clip((average - h) / spacing, 0, 1)
 light = np.stack([horizon(.608), horizon(.162), rock * 255, occlusion * 63], axis=-1)
 light.astype("u1").tofile(OUT / "park_light.bin")
-
-if args.park_only:
-    raise SystemExit(0)
-
-# Low-angle shadows also reach far beyond the riders on the legacy dunes.
-# Store at 8 m pitch with a filtered transition at the penumbra.
-base = np.fromfile(OUT / "erg.bin", "<u2").reshape(4096, 4096).astype(np.float32) / 128
-occ = base.copy()
-for i in range(10):
-    k = 1 << i
-    np.maximum(occ, np.roll(occ, (-k, -k), (0, 1)) - k * 4 * .162, out=occ)
-shade = np.clip((occ - base) * 38, 0, 255)
-shade.reshape(2048, 2, 2048, 2).mean((1, 3)).astype("u1").tofile(OUT / "twilight.bin")

@@ -15,7 +15,8 @@ public partial class DropScout : RefCounted
         for (int i = 0; i < 672; i++)
         {
             double x = random.RandfRange(-7720, 7720), z = random.RandfRange(-7720, 7720);
-            if (Abs(x) < 1250 && Abs(z) < 1500) continue;
+            // Stay out of Launch Valley, the canyon and its mesa tops.
+            if (Abs(x) < 2100 && z is > -1600 and < 2620) continue;
             double h = sand.Base(x, z);
             if (h < 48) continue;
             double grade = (sand.Base(x, z - 4) - sand.Base(x, z + 4)) * .125;

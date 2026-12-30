@@ -127,11 +127,62 @@ public partial class DesertMap : RefCounted
         {
             return true;
         }
-        if (Math.Abs(p.X - Parks.SITES[5].AsVector2().X) < 42.0 && Math.Abs(p.Y - Parks.SITES[5].AsVector2().Y) < 435.0)
+        return OnCourse(p);
+    }
+
+    // The timing strip, its braking area and the run-out below every park
+    // start. Scenery belonging to those places has to stay off them as well.
+    private static bool OnCourse(Vector2 p)
+    {
+        Vector2 strip = p - Parks.SITES[5].AsVector2();
+        if (Math.Abs(strip.X) < 64 && strip.Y is > -80 and < 1290) return true;
+        foreach (Variant start in Parks.SITES)
         {
-            return true;
+            Vector2 local = p - start.AsVector2();
+            if (Math.Abs(local.X) < 26 && local.Y is > -18 and < 345) return true;
         }
         return false;
+    }
+
+    // An arch or a spire stands on several metres of rock. Measure the ground
+    // under all of it, not only below the middle.
+    private static (double Low, double Relief) Footing(Sand terrain, string kind, Vector2 p, double yaw, double size)
+    {
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        var along = new Vector2((float)Math.Cos(yaw), -(float)Math.Sin(yaw));
+        Span<Vector2> feet = kind == "arch"
+            ? [along * 12, along * 22, along * -12, along * -22, along.Orthogonal() * 4]
+            : [new(5, 0), new(-5, 0), new(0, 5), new(0, -5), Vector2.Zero];
+        foreach (var foot in feet)
+        {
+            var at = p + foot * (float)size;
+            double y = terrain.@base(at.X, at.Y);
+            low = Math.Min(low, y);
+            high = Math.Max(high, y);
+        }
+        return (low, high - low);
+    }
+
+    // Turn and move a natural arch until both legs meet similar ground.
+    private bool Seat(DesertSite site, Sand terrain, string kind, ref Vector2 p, ref double yaw, double size, float reach)
+    {
+        double best = double.PositiveInfinity, turn = yaw;
+        var spot = p;
+        for (int i = 0; i < 24; i++)
+        {
+            var q = p + Vector2.FromAngle(2.4f * i) * Mathf.Sqrt(i) * 9;
+            if (OnCourse(q) || site.key.Y != -1000000 && @protected(q) || !SundialTrail.Clear(q, reach)) continue;
+            for (int j = 0; j < (kind == "arch" ? 6 : 1); j++)
+            {
+                double a = yaw + j * Math.PI / 6;
+                double cost = Footing(terrain, kind, q, a, size).Relief + .05 * i + .1 * j;
+                if (cost >= best) continue;
+                (best, spot, turn) = (cost, q, a);
+            }
+        }
+        if (best > (kind == "arch" ? 7 : 5)) return false;
+        (p, yaw) = (spot, turn);
+        return true;
     }
 
     public DesertSite locate(Vector2I key, Sand terrain)
@@ -148,7 +199,8 @@ public partial class DesertMap : RefCounted
             double side = index % 2 == 0 ? -1.0 : 1.0;
             site.center = start + new Vector2((float)(side * rng.RandfRange(42.0f, 58.0f)), rng.RandfRange(71.0f, 98.0f));
             site.style = new GArray { ARCH, STEPPE, NEEDLES, GROVE, NEEDLES, CAMP, ARCH, SCREE, NEEDLES, STEPPE, ARCH, GROVE, SCREE, GROVE }[index].AsInt32();
-            if (index == Machine.SITES.Count + 1 + Parks.WASH) site.center = start + new Vector2(-66, 73);
+            if (index == Machine.SITES.Count + 1 + Parks.WASH) site.center = start + new Vector2(-106, 73);
+            if (index == Machine.SITES.Count + 1 + 5) site.center = start + new Vector2(-104, 86);
             site.yaw = side * .48;
             if (index == 0)
             {
@@ -210,7 +262,8 @@ public partial class DesertMap : RefCounted
         {
             _add(site, terrain, "arch", p, site.yaw, rng.RandfRange(.87f, 1.22f));
         }
-        else if (site.style == NEEDLES)
+        // Broken ground that cannot carry an arch still gets its towers.
+        if (site.style == NEEDLES || site.style == ARCH && site.Landmarks.Count == 0)
         {
             for (int i = 0; i < rng.RandiRange(3, 6); i++)
             {
@@ -218,7 +271,7 @@ public partial class DesertMap : RefCounted
                 _add(site, terrain, "spire", q, rng.RandfRange((float)(-Math.PI), (float)Math.PI), rng.RandfRange(.56f, 1.44f));
             }
         }
-        else if (site.style == CAMP)
+        if (site.style == CAMP)
         {
             for (int i = 0; i < rng.RandiRange(1, 3); i++)
             {
@@ -257,13 +310,14 @@ public partial class DesertMap : RefCounted
         {
             return;
         }
+        if (kind is not ("arch" or "spire") && OnCourse(p)) return;
         if (kind is "arch" or "spire")
         {
             // Outcrops extend past the 12 m raster clearance. Use the
             // full station geometry when placing these few large sites.
             bool gate = site.key == new Vector2I(0, -1000000) && kind == "arch";
             float reach = 6f + (kind == "arch" ? 27f : 7f) * (float)size;
-            if (!gate && !SundialTrail.Clear(p, reach)) return;
+            if (!gate && !Seat(site, terrain, kind, ref p, ref yaw, size, reach)) return;
         }
         else if (TerrainField.Trail(p.X, p.Y) < 7) return;
         if (terrain.haul != null)
@@ -308,7 +362,8 @@ public partial class DesertMap : RefCounted
                 kind = "tree";
             }
         }
-        Vector3 point = new Vector3(p.X, (float)terrain.@base(p.X, p.Y), p.Y);
+        double floor = kind is "arch" or "spire" ? Footing(terrain, kind, p, yaw, size).Low : terrain.@base(p.X, p.Y);
+        Vector3 point = new Vector3(p.X, (float)floor, p.Y);
         Basis frame = new Basis(Vector3.Up, (float)yaw);
         if (kind is "tent" or "shelter" or "stone")
         {
