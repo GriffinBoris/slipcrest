@@ -1,0 +1,110 @@
+{
+  "rusty_metal_04": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_diff_1k.jpg",
+      "md5": "91832efd8e5896387e2af18a5b49b895",
+      "size": 938338
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_disp_1k.jpg",
+      "md5": "c964c20800ad58f41d5db7a1aebf25e9",
+      "size": 367356
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_nor_gl_1k.jpg",
+      "md5": "25f7f28b3546391532a5567b86e65aeb",
+      "size": 896980
+    },
+    "AO": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_ao_1k.jpg",
+      "md5": "e2969fbf6e7941dbb08cfeb6db8bd719",
+      "size": 346574
+    },
+    "Rough": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_rough_1k.jpg",
+      "md5": "177da306d0543cc56c2df6b51e3d5a8b",
+      "size": 686008
+    }
+  },
+  "wood_peeling_paint_weathered": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_diff_1k.jpg",
+      "size": 890162,
+      "md5": "aefb69e623845126ade66707a6893fc2"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_disp_1k.jpg",
+      "size": 170225,
+      "md5": "1d31a8613b9584e6dee2338af1992e5d"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_nor_gl_1k.jpg",
+      "size": 892366,
+      "md5": "8f00472450256df53d39481a7a91fdd8"
+    },
+    "AO": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_ao_1k.jpg",
+      "size": 498321,
+      "md5": "5c96ff1a74a76c15afa46e158cc56a0f"
+    },
+    "Rough": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_peeling_paint_weathered/wood_peeling_paint_weathered_rough_1k.jpg",
+      "size": 357967,
+      "md5": "44c6abc671ece51e4f4c59399c58af43"
+    }
+  },
+  "clay_plaster": {
+    "Diffuse": {
+      "size": 354209,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
+      "md5": "aab6ac83dcf134a370279825de143c26"
+    },
+    "Displacement": {
+      "size": 392452,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_disp_1k.jpg",
+      "md5": "8456f3161594b47eda0828f0deefa191"
+    },
+    "nor_gl": {
+      "size": 784921,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_nor_gl_1k.jpg",
+      "md5": "82e9cc526a00b3b8fddf7e43c40bdb38"
+    },
+    "AO": {
+      "size": 347863,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_ao_1k.jpg",
+      "md5": "64bddcc6a371111e81e9e15df729ea77"
+    },
+    "Rough": {
+      "size": 345709,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_rough_1k.jpg",
+      "md5": "d46fdc82c0538d0905281a761c63d9cf"
+    }
+  },
+  "concrete_wall_006": {
+    "Diffuse": {
+      "size": 769415,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_diff_1k.jpg",
+      "md5": "62ac61307a3321ecec26e1abd045f2ab"
+    },
+    "Displacement": {
+      "size": 380534,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_disp_1k.jpg",
+      "md5": "46f33ec663bbd723d080800ca0f69192"
+    },
+    "nor_gl": {
+      "size": 1195078,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_nor_gl_1k.jpg",
+      "md5": "337cf8d33598e1ecd036ef3727a4b36d"
+    },
+    "AO": {
+      "size": 1003879,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_ao_1k.jpg",
+      "md5": "61e458fa556ce6550626961dc0358387"
+    },
+    "Rough": {
+      "size": 255004,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_rough_1k.jpg",
+      "md5": "660e38696f8c92d1585b17b7cc01cc06"
+    }
+  }
+}

@@ -6,10 +6,10 @@ using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
 
-public partial class LifeShapes : Outposts
+public partial class LifeShapes : DesertCamp
 {
     // Build shared landmark meshes once, before streaming starts. Reuse the
-    // pole, tent and plant construction from the manned outposts.
+    // pole, tent and plant construction from the manned camps.
     public GDict library = new GDict();
     public RandomNumberGenerator random = new RandomNumberGenerator();
     public StandardMaterial3D paint = new StandardMaterial3D();
@@ -97,8 +97,8 @@ public partial class LifeShapes : Outposts
     {
         GArray colors = new GArray
         {
-            new GArray { DesertCamp.FLAME, new Color("922921"), Outposts.SUN, DesertCamp.DUCK },
-            new GArray { DesertCamp.OCEAN, new Color("123b54"), DesertCamp.DUCK, Outposts.SUN },
+            new GArray { DesertCamp.FLAME, new Color("922921"), DesertCamp.SUN, DesertCamp.DUCK },
+            new GArray { DesertCamp.OCEAN, new Color("123b54"), DesertCamp.DUCK, DesertCamp.SUN },
             new GArray { new Color("a92a22"), new Color("f38d23"), DesertCamp.DUCK, new Color("30394a") }
         }[which].AsGodotArray();
         GArray profile = new GArray

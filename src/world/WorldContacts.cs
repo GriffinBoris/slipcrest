@@ -13,28 +13,17 @@ public partial class WorldContacts : RefCounted
     private readonly List<Range> _sites = [];
     private readonly List<Vector4> _rocks = [];
 
-    private Vector2 _garage, _mine;
-    private Vector2[] _shops = [], _crushers = [];
-
-    public void District(Vector2 garage, Vector2 mine, Vector2[] shops, Vector2[] crushers)
+    // The horizontal way out of the walls, for a point this far above the ground.
+    public static Vector2 Obstacle(Vector2 p, float rise = 0)
     {
-        _garage = garage;
-        _mine = mine;
-        _shops = shops;
-        _crushers = crushers;
-    }
-
-    public Vector2 Obstacle(Vector2 p)
-    {
-        bool shop = p.DistanceSquaredTo(_garage) < 2209;
-        if (!shop && p.DistanceSquaredTo(_mine) > 2209) return default;
-        var at = p - (shop ? _garage : _mine);
-        var extent = shop ? new Vector2(6.6f, 5.6f) : new Vector2(4.1f, 4.1f);
-        foreach (var center in shop ? _shops : _crushers)
+        bool town = p.DistanceSquaredTo(Runtime.District.GARAGE) < 2209;
+        if (!town && p.DistanceSquaredTo(Runtime.District.MINE) > 2209) return default;
+        var at = p - (town ? Runtime.District.GARAGE : Runtime.District.MINE);
+        foreach (ref readonly var solid in (town ? Runtime.District.Town : Runtime.District.Yard).AsSpan())
         {
-            var offset = at - center;
-            var overlap = extent - offset.Abs();
-            if (Min(overlap.X, overlap.Y) <= 0) continue;
+            var offset = at - solid.At;
+            var overlap = solid.Reach - offset.Abs();
+            if (Min(overlap.X, overlap.Y) <= 0 || rise > solid.Height) continue;
             return overlap.X < overlap.Y ? new(offset.X >= 0 ? overlap.X : -overlap.X, 0)
                 : new(0, offset.Y >= 0 ? overlap.Y : -overlap.Y);
         }
@@ -44,8 +33,7 @@ public partial class WorldContacts : RefCounted
     public void Contact(VehicleDynamics body, SandSimulation sand)
     {
         var p = body.Position;
-        var shove = Obstacle(new(p.X, p.Z));
-        if (!shove.IsZeroApprox() && p.Y > sand.Base(p.X, p.Z) + 5) shove = default;
+        var shove = Obstacle(new(p.X, p.Z), p.Y - (float)sand.Base(p.X, p.Z));
         var hit = Deepest(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, shove);
         float lever = float.NaN;
         if (p.Z is >= CoastalForest.Low and < CoastalForest.High && sand.Coastal)

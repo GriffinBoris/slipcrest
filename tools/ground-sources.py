@@ -11,6 +11,7 @@ SOURCES = ROOT / "docs/ground-sources.json"
 CACHE = ROOT / "build/ground/refs"
 SETS = ("gravel_ground_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
 COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark', 'seaside_rock')
+TOWN = ("rusty_metal_04", "wood_peeling_paint_weathered", "clay_plaster", "concrete_wall_006")
 CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
 
 
@@ -54,17 +55,21 @@ if __name__ == "__main__":
     group = opts.add_mutually_exclusive_group()
     group.add_argument('--coast', action='store_true', help='fetch the Kestrel terrain and bark materials')
     group.add_argument('--bluffs', action='store_true', help='fetch the two headland scans and associated maps')
+    group.add_argument('--town', action='store_true', help='fetch the metal, wood, plaster and concrete of the buildings')
     args = opts.parse_args()
     if args.coast:
         SOURCES = ROOT / "docs/coast-sources.json"
         CACHE = ROOT / "build/coast/refs"
+    if args.town:
+        SOURCES = ROOT / "docs/town-sources.json"
+        CACHE = ROOT / "build/town/refs"
     if args.bluffs:
         SOURCES = ROOT / "docs/bluff-sources.json"
         CACHE = ROOT / "build/coast/basalt"
     CACHE.mkdir(parents=True,exist_ok=True)
     if args.refresh:
-        sets = ("coastal_cliff_01", "coastal_cliff_04") if args.bluffs else (COAST if args.coast else SETS)
-        discover(sets, "1k" if args.coast else "2k", args.bluffs)
+        sets = ("coastal_cliff_01", "coastal_cliff_04") if args.bluffs else (COAST if args.coast else TOWN if args.town else SETS)
+        discover(sets, "1k" if args.coast or args.town else "2k", args.bluffs)
     sources=json.loads(SOURCES.read_text())
     jobs = sources.items() if args.bluffs else [
         (f"{key}-{channel}.jpg", spec) for key, table in sources.items() for channel, spec in table.items()]

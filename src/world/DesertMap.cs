@@ -43,11 +43,6 @@ public partial class DesertMap : RefCounted
     private readonly Vector4[][] _contacts = new Vector4[Outposts.Stops.Length][];
     public FastNoiseLite regional = new FastNoiseLite();
 
-    public DesertMap()
-    {
-        obstacles.District(District.GARAGE, District.MINE, District.SHOPS, District.CRUSHERS);
-    }
-
     public void reset(Sand terrain)
     {
         Sites.Clear();

@@ -33,7 +33,7 @@ public partial class SundialFixture : RefCounted
                 scenery.follow(sand, riders);
                 var dir = trail.Forward(at);
                 var overlap = scenery.obstacles.Deepest(rider.p, new(dir.X, 0, dir.Y), 3, 1.5,
-                    scenery.obstacles.Obstacle(p));
+                    Slipcrest.World.WorldContacts.Obstacle(p));
                 if (overlap.W > 0) return $"{trail.Name} blocked {overlap.W:0.00} m at {p}";
                 if (TerrainField.Trail(p.X, p.Y) > 1.4) return $"{trail.Name} missing grade at {p}";
                 var q = trail.At(at + 2);

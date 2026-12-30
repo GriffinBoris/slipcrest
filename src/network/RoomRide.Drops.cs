@@ -70,7 +70,7 @@ public partial class RoomRide
             ground.normal(at.X, at.Y, 1.0).Y < .92 || !soil.Forest.Clear(at, 3) ||
             !BluffField.Clear(new(at.X, (float)height + 1, at.Y), 3)) return false;
         var obstacles = g.landscape.obstacles;
-        if (obstacles.Deepest(new(at.X, (float)height + 1, at.Y), Vector3.Forward, 3, 0, obstacles.Obstacle(at)).W > 0)
+        if (obstacles.Deepest(new(at.X, (float)height + 1, at.Y), Vector3.Forward, 3, 0, World.WorldContacts.Obstacle(at)).W > 0)
             return false;
         foreach (var peer in peers)
         {

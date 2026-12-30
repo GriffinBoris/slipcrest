@@ -10,6 +10,7 @@ public partial class DesertCamp : Node3D
     public static readonly Color DUCK = new Color("ede3c8");
     public static readonly Color FLAME = new Color("e64e21");
     public static readonly Color OCEAN = new Color("296476");
+    public static readonly Color SUN = new Color("f2b239");
     public static readonly Color LAMP = new Color("ffbf6d");
     public SurfaceTool batch = new SurfaceTool();
     public SurfaceTool lights = new SurfaceTool();
@@ -19,6 +20,7 @@ public partial class DesertCamp : Node3D
     public void atmosphere(int index)
     {
         glow.EmissionEnergyMultiplier = (float)(index == 2 ? 6.4 : 2.1);
+        CampModels.Dusk(index is 1 or 2 ? 1 : 0);
         foreach (var light in poles)
         {
             light.Visible = index == 2 || index == 1;
@@ -30,6 +32,7 @@ public partial class DesertCamp : Node3D
     {
         double factor = Mathf.SmoothStep(.54, 1.0, gold);
         glow.EmissionEnergyMultiplier = (float)Mathf.Lerp(2.1, 6.4, night);
+        CampModels.Dusk((float)factor);
         foreach (var light in poles)
         {
             light.Visible = factor > .01;
@@ -71,6 +74,19 @@ public partial class DesertCamp : Node3D
             Vector3 v = side * (float)Math.Cos(Math.Tau * j / 6.0) + ahead * (float)Math.Sin(Math.Tau * j / 6.0);
             _quad(a + last, b + last, b + v, a + v, color);
             last = v;
+        }
+    }
+
+    public void block(Vector3 c, Vector3 size, Color tint)
+    {
+        Vector3 r = Vector3.Right * size.X * .5f, v = Vector3.Up * size.Y * .5f, u = Vector3.Back * size.Z * .5f;
+        // Turn each pair of faces about an axis, so that all six wind outward.
+        for (int n = 0; n < 2; n++)
+        {
+            _quad(c + r + v + u, c + r + v - u, c + r - v - u, c + r - v + u, tint);
+            _quad(c + r + v + u, c - r + v + u, c - r + v - u, c + r + v - u, tint);
+            _quad(c + r + v + u, c + r - v + u, c - r - v + u, c - r + v + u, tint);
+            (r, v, u) = (-v, -r, -u);
         }
     }
 
