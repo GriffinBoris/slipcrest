@@ -261,7 +261,7 @@ public partial class IslandFixture : RefCounted
         return new()
         {
             ["fell"] = fell, ["up"] = up, ["rise"] = rise, ["air"] = air, ["tug"] = tug, ["ashore"] = Island.Inland(rider.p.X, rider.p.Z) - start,
-            ["speed"] = rider.v.Length(), ["finite"] = rider.p.IsFinite(), ["log"] = lines
+            ["at"] = rider.p, ["finite"] = rider.p.IsFinite(), ["log"] = lines
         };
     }
 }

@@ -191,7 +191,7 @@ void fragment(){
 	depth=mix(depth,min(thickness,column),uphill);
 #ifdef BREAKER
 	// The picture of the bed is no measure for what hangs over it.
-	column=mix(column,mix(8.,1.1,fold.z),strand.z);
+	column=mix(column,mix(mix(8.,2.8,clamp(.4*wave.level,0.,1.)),1.1,fold.z),strand.z);
 	depth=mix(depth,column,strand.z);
 	thickness=mix(thickness,12.,strand.z);
 #endif
@@ -349,25 +349,27 @@ void fragment(){
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
 	vec3 white=mix(vec3(.77,.826,.811),vec3(.70,.80,.83),min(1.,2.*breaker))*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
-	white*=heaped((churn+breaker)*close,net)*(1.+.35*clamp(lump,-1.,1.)*min(1.,breaker));
+	white*=heaped((churn+breaker)*close,net)*mix(vec3(1.),mix(vec3(.46,.57,.63),vec3(1.04),smoothstep(-.7,.45,lump)),min(1.,breaker));
 	// Crisp facets glint near the shore. Farther out the unresolved waves
 	// spread the same sunlight over a broad, rough lane.
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);
 	SPECULAR=mix(.36,.17,foam);
+	// Light comes through the wall of a wave, and most of it through the top.
+	float thin=.6*clamp(.4*wave.level,0.,1.)*smoothstep(.08,.5,1.-n.y)*sea;
 	float alpha=smoothstep(.0,mix(.034,.115,sea),mix(depth,max(0.,ragged),sea));
 	// Sea haze: let the sky through before the mesh ends at the horizon.
 	alpha*=1.-smoothstep(700.,8600.,span);
 #ifdef BREAKER
 	alpha=mix(alpha,1.,strand.z)*fold.x*smoothstep(1.,.93,torn.x+.35*(veins-.5));
 	// The hollow mirrors its own dark roof, not the sky.
-	AO=1.-.6*fold.w;
+	AO=1.-.4*fold.w;
 	AO_LIGHT_AFFECT=.6;
 	SPECULAR*=1.-.9*fold.w;
-	BACKLIGHT=vec3(.05,.34,.27)*(1.-foam)*fold.z;
+	thin=max(thin,fold.z);
 #endif
 #ifndef STANDING_WATER
 	// Broken water is white on its far side as well.
-	BACKLIGHT+=vec3(.27,.30,.31)*foam*min(1.,1.5*breaker);
+	BACKLIGHT=vec3(.05,.34,.27)*(1.-foam)*thin+vec3(.27,.30,.31)*foam*min(1.,1.5*breaker);
 #endif
 #ifdef WATER_OPTICS
 	// Refract toward the bottom. Reject the foreground and use the

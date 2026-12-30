@@ -25,6 +25,8 @@ internal readonly record struct Swell(double Level, double Spill, double Carry, 
 {
     /// <summary>One day of the sky. Every wave completes whole cycles in it.</summary>
     internal const double Period = 720;
+    /// <summary>The Shear of a big wave that is all white.</summary>
+    internal const double Rolling = 4.5;
 
     // A wave over a bed. Coming is its height out of the last deep water and High
     // what the water here can hold of it. It begins to break where Over, their
@@ -105,7 +107,7 @@ internal readonly record struct Swell(double Level, double Spill, double Carry, 
         double pace = .62832 / k, lift = body + .16 * wash * (crest - .3);
         double carry = Clamp(pace * lift / Max(.3, depth + lift), -.6 * pace, .9 * pace);
         double heavy = spill * Smooth(.4, 2, high);
-        return new(level, spill, Mix(carry, .85 * pace, heavy), 4.5 * heavy);
+        return new(level, spill, Mix(carry, .85 * pace, heavy), Rolling * heavy);
     }
 
     /// <summary>The lip over this place. The crest it came from lies farther out, over

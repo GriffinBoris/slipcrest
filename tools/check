@@ -32,6 +32,7 @@ SUITES = {
         "rolling": "Rolling",
         "mud": "Mud",
         "water": "Water",
+        "surf_ride": "Surf ride",
         "grime": "Grime",
         "ford_dynamics": "Ford dynamics",
         "drivetrain": "Drivetrain",

@@ -150,10 +150,16 @@ public partial class Tumble : RefCounted
     {
         if (dt <= 0) return;
         Age += dt;
+        // Somebody in the sea just floats and goes where the water goes.
+        var center = Center();
+        var wash = _sand.Water(center.X, center.Z, _sand.Height(center.X, center.Z, center.Y));
+        var stream = new Vector3(wash.Flow.X, 0, wash.Flow.Y);
         for (int i = 0; i < Count; i++)
         {
             _before[i] = Points[i];
-            _velocity[i] += Vector3.Down * (float)(VehicleDynamics.Gravity * dt);
+            double wet = wash.Depth > 0 ? Clamp((wash.Surface - Origin.Y - Points[i].Y) * 5, 0, 1) : 0;
+            _velocity[i] += Vector3.Up * (float)(VehicleDynamics.Gravity * (1.05 * wet - 1) * dt);
+            _velocity[i] = _velocity[i].Lerp(stream, (float)(wet * (1 - Exp(-dt * 3))));
             _velocity[i] *= (float)Exp(-dt * (.085 + .018 * _velocity[i].Length()));
             Points[i] += _velocity[i] * (float)dt;
             var at = Origin + Points[i];

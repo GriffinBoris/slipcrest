@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, skip_vertex_transform;
-// Water that leaves a curling wave: a veil blown back off the crest, rags along the
-// falling edge and what jumps up where the lip lands. VERTEX is the place along the
+// Water that leaves a curling wave: a veil blown back off the crest and what jumps up
+// where the lip lands. VERTEX is the place along the
 // piece, a number of its own and the crest it belongs to, UV its corner.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/island.gdshaderinc"
@@ -35,15 +35,6 @@ void vertex(){
 			up=w.high*(1.-still_of(w.line))+(fly.y+1.3*age)*age;
 			girth=.18+.07*w.high+(.5+.4*rand.z)*age;
 			drop.z=1.;
-		}else if(rand.w<.68){
-			float along=w.fall*(.9+.14*rand.x);
-			age=0.;
-			there=smoothstep(.1,.35,w.fall)*(1.-smoothstep(1.2,1.3,w.crest.over));
-			ahead=REACH*w.high*along;
-			up=w.high*(1.-still_of(w.line)-along*along);
-			fly=vec2(.4,-along)*scale*4.;
-			girth=.12+.07*w.high*(.6+.8*rand.y);
-			drop.z=.75;
 		}else{
 			age=(w.crest.over-1.18)/hurry-1.3*rand.x*rand.x;
 			there=step(0.,age)*smoothstep(0.,.06,age)*(1.-smoothstep(.55,1.3,age));
@@ -93,7 +84,7 @@ void fragment(){
 	float wet=max(sheet,max(drops(q+drop.xy,9.+6.*girth,share),.8*drops(q*1.13+drop.yx,19.+13.*girth,share)));
 	float depth=textureLod(opaque_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
-	ALPHA=drop.w*wet*smoothstep(0.,girth*.5,VERTEX.z-behind.z/max(behind.w,.0001))*smoothstep(.5,1.6,-VERTEX.z);
+	ALPHA=drop.w*wet*smoothstep(0.,girth*.5,VERTEX.z-behind.z/max(behind.w,.0001))*smoothstep(1.,7.,-VERTEX.z);
 	ALBEDO=light_at*vec3(.74,.82,.85)*(.88+.5*(broad+fine)*(1.-loose));
 }
 

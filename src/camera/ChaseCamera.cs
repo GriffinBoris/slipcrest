@@ -212,6 +212,8 @@ public partial class ChaseCamera : Camera3D
             var probe = target.Lerp(pos, (float)t);
             pos.Y = (float)(pos.Y + Max(0, (sand.Height(probe.X, probe.Z, target.Y) + .41 - probe.Y) / t));
         }
+        // A wave lifts it as it passes, or it would look out from inside the water.
+        if (!sand.Under(pos.X, pos.Z, pos.Y)) pos.Y = (float)Max(pos.Y, sand.WaterLevel(pos.X, pos.Z) + .45);
         if (shake) pos.Y = (float)(pos.Y + .073 * Sin(body.RideTime * 41) * body.Impact);
         Position = pos;
         LookAt(target, Vector3.Up);
