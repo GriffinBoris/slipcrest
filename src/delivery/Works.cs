@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using Slipcrest.Gameplay;
 using GArray = Godot.Collections.Array;
 using Slipcrest.Delivery;
 using Slipcrest.Rendering.Effects;
@@ -866,15 +867,15 @@ public partial class Works : Outposts
 
     public void motocross()
     {
-        Vector3 origin = at(BasinMx.START);
+        Vector3 origin = at(BasinCircuit.Start);
         begin();
-        for (int i = 0; i < BasinMx.COUNT; i++)
+        for (int i = 0; i < BasinCircuit.Gates; i++)
         {
-            Vector2 axis = BasinMx.tangent(i);
+            Vector2 axis = BasinCircuit.Tangent(i);
             Vector2 edge = axis.Orthogonal();
             foreach (double side in new double[] { -1.0, 1.0 })
             {
-                Vector3 p = at(BasinMx.gate(i) + edge * (float)side * (float)BasinMx.WIDTH) - origin;
+                Vector3 p = at(BasinCircuit.Gate(i) + edge * (float)side * (float)BasinCircuit.Width) - origin;
                 Color shade = side > 0.0 ? PAINT : JADE;
                 tube(p + Vector3.Up * .54f, .198, 1.4, shade, 10, .155);
                 tube(p + Vector3.Up * 1.01f, .184, .18, CLOTH, 10);
@@ -895,7 +896,7 @@ public partial class Works : Outposts
                 Vector2 u = Vector2.FromAngle((float)(Math.PI * i / 24.0)) * (float)side;
                 foreach (double radius in new double[] { 29.0, 56.0 })
                 {
-                    Vector3 foot = at(BasinMx.CENTER + new Vector2(0.0f, (float)(80.0 * side)) + u * (float)radius) - origin;
+                    Vector3 foot = at(BasinCircuit.Center + new Vector2(0.0f, (float)(80.0 * side)) + u * (float)radius) - origin;
                     Vector3 a = new Vector3(-u.Y, 0.0f, u.X);
                     for (int j = 0; j < 3; j++)
                     {
@@ -933,14 +934,14 @@ public partial class Works : Outposts
         }
         MeshInstance3D node = finish(origin, enamel, 487.0);
         type_on(node, "RED BASIN   /   MX", new Vector3(0.0f, 7.47f, -.37f), .89);
-        board(BasinMx.START + new Vector2(-15.0f, -19.0f), .22, "RED BASIN", "2 LAPS    /    16 GATES", PAINT);
+        board(BasinCircuit.Start + new Vector2(-15.0f, -19.0f), .22, "RED BASIN", "2 LAPS    /    16 GATES", PAINT);
         paddock();
         // A separate ring bounds multiplayer tag within the main room area.
-        Vector3 @base = at(BasinMx.TAG_CENTER);
+        Vector3 @base = at(BasinCircuit.TagCenter);
         begin();
         for (int i = 0; i < 54; i++)
         {
-            Vector3 f = at(BasinMx.TAG_CENTER + Vector2.FromAngle((float)(Math.Tau * i / 54.0)) * (float)BasinMx.TAG_RADIUS) - @base;
+            Vector3 f = at(BasinCircuit.TagCenter + Vector2.FromAngle((float)(Math.Tau * i / 54.0)) * (float)BasinCircuit.TagRadius) - @base;
             _pole(f - Vector3.Up * .2f, f + Vector3.Up * 3.7f, .065, PIPE);
             for (int j = 0; j < 3; j++)
             {
@@ -957,7 +958,7 @@ public partial class Works : Outposts
     // The open short side leaves a clear cut-through into the surrounding basin.
     public void paddock()
     {
-        Vector2 point = BasinMx.START + new Vector2(-22.0f, 11.0f);
+        Vector2 point = BasinCircuit.Start + new Vector2(-22.0f, 11.0f);
         Vector3 @base = at(point);
         begin();
         for (int j = 0; j < 3; j++)

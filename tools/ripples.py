@@ -1,10 +1,9 @@
-"""Grow the transverse wind-ripple field shared by every scale of dry sand.
+"""Grow the transverse wind-ripple field for dry sand near the rider.
 
 A Swift-Hohenberg flow with a preferred wind direction organises noise into
 long, nearly parallel crests that wander, pinch out and fork the way real
 ripples do. Stop it early, before the forks heal. The result tiles. x is
-crosswind, y is downwind, and one tile holds WAVES crests, so the shader can
-draw both hand-wide ripples and metre-wide megaripples with it.
+crosswind, y is downwind, and one tile holds WAVES crests.
 
 R, G are the ground slopes, B is height and A is the sky left open by the
 neighbouring crests. Run: python3 tools/ripples.py

@@ -496,8 +496,8 @@ public partial class CopperGame : Node
                     if (r.kind == Rally.MOTO && r.phase == Rally.LIVE)
                     {
                         int gate = r.circuit.passed;
-                        Vector2 p = BasinMx.gate(gate);
-                        Vector2 axis = BasinMx.tangent(gate);
+                        Vector2 p = BasinCircuit.Gate(gate);
+                        Vector2 axis = BasinCircuit.Tangent(gate);
                         ((RoomRide)g.session).epoch += 1;
                         ((RoomRide)g.session).arrival = .6;
                         g.clear_fall(0);

@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Gameplay;
 using GArray = Godot.Collections.Array;
 
 namespace Slipcrest.Runtime;
@@ -6,7 +7,7 @@ namespace Slipcrest.Runtime;
 // Godot exposes instance properties to GDScript. Read the live C# constants here.
 public partial class HudLabels : RefCounted
 {
-    public int BasinMxTotal => BasinMx.TOTAL;
+    public int BasinMxTotal => BasinCircuit.Total;
     public GArray CopperRoomGroups => CopperRoom.GROUPS;
     public double CopperRunHold => Delivery.DeliveryRoute.Hold;
     public string CopperRunLabel(int stop) => CopperRun.LABEL[stop];

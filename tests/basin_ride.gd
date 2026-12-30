@@ -2,7 +2,6 @@ extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var BasinCircuitApi = load("res://src/gameplay/BasinCircuit.cs")
-static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
 static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 static var FieldGamesApi = load("res://src/delivery/FieldGames.cs")
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
@@ -17,8 +16,8 @@ func _initialize():
 	var m = MachineApi.Create(s,0,[])
 	FieldGamesApi.tune(m,spec.FieldGamesDefault)
 	var c = BasinCircuitApi.new()
-	m.spawn(BasinMxApi.grid(2))
-	c.Reset(BasinMxApi.grid(2))
+	m.spawn(BasinCircuitApi.Grid(2))
+	c.Reset(BasinCircuitApi.Grid(2))
 	var worst:=0.
 	var airtime:=0.
 	for i in 120*119:

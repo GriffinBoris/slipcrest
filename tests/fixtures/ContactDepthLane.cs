@@ -14,6 +14,6 @@ public partial class ContactDepthLane : TestSurface
 
     public override Vector2 sheet(double x, double z)
     {
-        return new Vector2((float)(surveyed ? ContactBed.lift(x, z, 8.0, .79, 0.0, 0.0) : 0.0), .27f);
+        return new Vector2((float)(surveyed ? Simulation.Terrain.TerrainField.Lift(x, z, 8.0, .79, 0.0, 0.0) : 0.0), .27f);
     }
 }

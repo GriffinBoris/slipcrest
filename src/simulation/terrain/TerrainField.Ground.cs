@@ -8,7 +8,7 @@ namespace Slipcrest.Simulation.Terrain;
 public partial class TerrainField
 {
     private const int Side = 2048;
-    private static readonly Vector2 Garage = new(-214, -238), Mine = new(338, 370), Jumps = new(-484, 390);
+    internal static readonly Vector2 Garage = new(-214, -238), Mine = new(338, 370), Jumps = new(-484, 390);
     private byte[] _roads = [];
 
     public void Survey(Slipcrest.Delivery.DeliveryRoute? route)

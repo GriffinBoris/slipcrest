@@ -1,6 +1,7 @@
 extends SceneTree
 
-static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
+const Field = preload("res://src/simulation/terrain/TerrainField.cs")
+const BasinCircuitApi = preload("res://src/gameplay/BasinCircuit.cs")
 static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 static var ParcelApi = load("res://src/simulation/terrain/Parcel.cs")
 static var UndergrowthApi = load("res://src/world/Undergrowth.cs")
@@ -35,7 +36,7 @@ func _initialize():
 			for plant in garden:
 				var pos:Vector3=plant[1].origin
 				plants+=1
-				clear=clear and job.track(pos.x,pos.z)<=.33 and BasinMxApi.prepared(Vector2(pos.x,pos.z))==0.
+				clear=clear and job.track(pos.x,pos.z)<=.33 and Field.Prepared(Vector2(pos.x,pos.z))==0.
 				planted=planted and absf(world.height(pos.x,pos.z)-pos.y-.03)<.002
 	print("Garden survey ",plants," plants in ",occupied," cells, ",barren," empty")
 	test(occupied>45 and barren>10 and plants>250,"populated hollows and empty space")
@@ -55,10 +56,10 @@ func _initialize():
 	test(gust.x>.1 and light.x==0.,"crosswind carries fine grains")
 	var monotone:=true
 	for i in 16:
-		var p = BasinMxApi.gate(i)
+		var p = BasinCircuitApi.Gate(i)
 		for side in range(-10,11):
-			var q = p+BasinMxApi.tangent(i).orthogonal()*side
-			monotone=monotone and absf(world.base(q.x,q.y)-BasinMxApi.surface(q,-10.))<.0001
+			var q = p+BasinCircuitApi.Tangent(i).orthogonal()*side
+			monotone=monotone and absf(world.base(q.x,q.y)-Field.Basin(q,-10.))<.0001
 	test(monotone,"navigation and collision surface agree across full gate widths")
 	print("Copper bed: ",checks," checks, ",fails," failures")
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, int(fails>0))

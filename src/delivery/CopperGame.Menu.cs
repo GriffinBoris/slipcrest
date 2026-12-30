@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Gameplay;
 using Slipcrest.Camera;
 using GArray = Godot.Collections.Array;
 
@@ -34,7 +35,7 @@ public partial class CopperGame
     public Vector2 map_place(int index) => index switch
     {
         0 => RideAtlas.flat(g.riders[0].As<Machine>()),
-        5 => BasinMx.START,
+        5 => BasinCircuit.Start,
         _ => CopperRun.STOPS[index - 1]
     };
 

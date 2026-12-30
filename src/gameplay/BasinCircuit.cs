@@ -7,8 +7,12 @@ namespace Slipcrest.Gameplay;
 /// <summary>The map, solo trial and network race use the same sixteen swept gates.</summary>
 public partial class BasinCircuit : RefCounted
 {
-    private const int Gates = 16;
-    private const float Width = 13;
+    internal const int Gates = 16, Total = 2 * Gates;
+    internal const float Width = 13;
+    internal static Vector2 Center => TerrainField.Center;
+    internal static Vector2 Start => Points[0];
+    internal static readonly Vector2 TagCenter = new(-111, 41);
+    internal const double TagRadius = 87;
     private static readonly Vector2[] Points = Enumerable.Range(0, Gates).Select(Point).ToArray();
     private static readonly Vector2[] Axes = Enumerable.Range(0, Gates)
         .Select(i => Gate(i - 1).DirectionTo(Gate(i + 1))).ToArray();
@@ -22,7 +26,7 @@ public partial class BasinCircuit : RefCounted
 
     private static Vector2 Point(int i)
     {
-        var center = TerrainField.Center;
+        var center = Center;
         if (i < 4) return center + new Vector2(42, -53 + i * 40);
         if (i < 8) return center + new Vector2(0, 80) + Vector2.FromAngle((float)((i - 3.5) * PI / 4)) * 42;
         if (i < 12) return center + new Vector2(-42, 53 - (i - 8) * 40);
@@ -54,7 +58,7 @@ public partial class BasinCircuit : RefCounted
         if (crossing.DistanceSquaredTo(target) > Width * Width) return false;
         passed++;
         if (passed == Gates) splits[0] = elapsed - dt * (1 - gap / reach);
-        if (passed == 2 * Gates)
+        if (passed == Total)
         {
             elapsed -= dt * (1 - gap / reach);
             splits[1] = elapsed - splits[0];
@@ -66,5 +70,5 @@ public partial class BasinCircuit : RefCounted
 
     public string Cue() => done
         ? FormattableString.Invariant($"Finish   /   {elapsed:F2} s   •   Best {best:F2} s")
-        : FormattableString.Invariant($"Lap {1 + passed / Gates} / 2   •   Gate {1 + passed % Gates:00} / 16   •   {elapsed:F1} s");
+        : FormattableString.Invariant($"Lap {1 + passed / Gates} / 2   •   Gate {1 + passed % Gates:00} / {Gates}   •   {elapsed:F1} s");
 }

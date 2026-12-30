@@ -1,7 +1,7 @@
 extends SceneTree
 
+const Field = preload("res://src/simulation/terrain/TerrainField.cs")
 static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
-static var DistrictApi = load("res://src/simulation/terrain/District.cs")
 # Render the playable Copper Run scene, without changing the user profile.
 # Fixed sites include both a rider's sight line and near-ground grazing angles.
 const DT:=1./120.
@@ -71,7 +71,7 @@ func place(p:Vector2,axis:Vector2,tag:String,near_ground:=true,drive:=0):
 		check(photo.save_png(out.path_join(tag+".png"))==OK,tag+" capture")
 	check(is_finite(floor_y) and is_equal_approx(floor_y,g.sand.height(p.x,p.y)),tag+" view leaves contact height unchanged")
 	captures+=1
-	print(tag," view ",at,"   base ",g.sand.base(p.x,p.y),"   road ",demo.route.track(p.x,p.y),"   yard ",DistrictApi.ground(p.x,p.y))
+	print(tag," view ",at,"   base ",g.sand.base(p.x,p.y),"   road ",demo.route.track(p.x,p.y),"   yard ",Field.Ground(p.x,p.y))
 
 func run():
 	demo=load("res://src/dune_light.tscn").instantiate()

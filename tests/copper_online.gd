@@ -5,7 +5,6 @@ static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 const Game=preload("res://src/main.tscn")
 const Lobby=preload("res://src/delivery/CopperRoom.cs")
 const Drives=preload("res://src/delivery/FieldGames.cs")
-const MX=preload("res://src/gameplay/BasinMx.cs")
 var checks:=0
 var bad:=0
 var clients:=[]

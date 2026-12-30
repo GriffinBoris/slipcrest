@@ -1,9 +1,7 @@
 extends SceneTree
 
-static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
 static var ContactBedApi = load("res://src/simulation/terrain/ContactBed.cs")
 static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
-static var DistrictApi = load("res://src/simulation/terrain/District.cs")
 
 # Read the real shader back on a regular grid at full contact resolution.
 # R and B store signed bed height in millimetres. G is the contact survey.
@@ -79,8 +77,8 @@ void fragment(){
 				var h:=world.sheet(x,z).x
 				var trail: Vector2=Field.Sundial(x,z)
 				var d:=minf(8.*(1.-job.track(x,z)),12.*(1.-trail.y))
-				var lift = ContactBedApi.lift(x,z,d,DistrictApi.ground(x,z),
-					BasinMxApi.prepared(point),world.playa(x,z))
+				var lift = Field.Lift(x,z,d,Field.Ground(x,z),
+					Field.Prepared(point),world.playa(x,z))
 				var sample:=photo.get_pixel(i,j)
 				var elevation:=roundf(sample.r*255.)+256.*roundf(sample.b*255.)-32768.
 				var observed:=Vector2(elevation,sample.g*255.-128.)

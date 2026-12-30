@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Gameplay;
 using static Slipcrest.Runtime.AtlasInk;
 
 namespace Slipcrest.Runtime;
@@ -27,8 +28,8 @@ public partial class RideAtlas
             _rows.Add(new(labels[i].AsString(), d.map_place(i), !d.online.active && i > 0));
         if (_districtRoads == null)
         {
-            var lap = new Vector2[BasinMx.COUNT + 1];
-            for (int i = 0; i < lap.Length; i++) lap[i] = BasinMx.gate(i);
+            var lap = new Vector2[BasinCircuit.Gates + 1];
+            for (int i = 0; i < lap.Length; i++) lap[i] = BasinCircuit.Gate(i);
             _districtRoads = [.. d.route.legs.Select(leg => leg.GetBakedPoints()), lap];
         }
         CenterDistrict(d);

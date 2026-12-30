@@ -45,7 +45,7 @@ public partial class DesertMap : RefCounted
 
     public DesertMap()
     {
-        obstacles.District(District.GARAGE, District.MINE, District.SHOPS.Select(item => item.AsVector2()).ToArray(), District.CRUSHERS.Select(item => item.AsVector2()).ToArray());
+        obstacles.District(District.GARAGE, District.MINE, District.SHOPS, District.CRUSHERS);
     }
 
     public void reset(Sand terrain)

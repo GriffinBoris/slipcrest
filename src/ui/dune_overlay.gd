@@ -1,6 +1,6 @@
 extends "res://src/ui/overlay_canvas.gd"
 
-static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
+const BasinCircuitApi = preload("res://src/gameplay/BasinCircuit.cs")
 static var CopperRunApi = load("res://src/delivery/CopperRun.cs")
 static var FieldGamesApi = load("res://src/delivery/FieldGames.cs")
 var showcase
@@ -177,7 +177,7 @@ func instruments(d,s:Vector2):
 	if p.activity==hud_labels.FieldGamesMx:
 		sub="RED BASIN MX    /    2 LAPS"
 		title=p.circuit.Cue()
-		pin=BasinMxApi.gate(p.circuit.passed+1)
+		pin=BasinCircuitApi.Gate(p.circuit.passed+1)
 		arrow=not p.circuit.done
 	elif p.activity==hud_labels.FieldGamesTag:
 		title="Tag the truck" if p.stats.Chasing else "Escape the truck"
@@ -227,7 +227,7 @@ func instruments(d,s:Vector2):
 				title="Spectating   /   %.0f s left"%(race.duration()-race.elapsed)
 			elif race.kind==hud_labels.RallyMoto:
 				title=race.circuit.Cue()
-				pin=BasinMxApi.gate(race.circuit.passed+1)
+				pin=BasinCircuitApi.Gate(race.circuit.passed+1)
 				arrow=not race.circuit.done
 			else:
 				title=race.extra.cue(d.g,race)+"   /   %.1f s"%maxf(0.,race.duration()-race.elapsed)

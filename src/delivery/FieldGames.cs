@@ -248,7 +248,7 @@ public partial class FieldGames : RefCounted
         }
         if (k == MX)
         {
-            Vector2 grid = BasinMx.grid(2);
+            Vector2 grid = BasinCircuit.Grid(2);
             game.clear_fall(0);
             game.riders[0].As<Machine>().spawn(grid);
             game.cameras[0].As<ChaseCamera>().initialized = false;

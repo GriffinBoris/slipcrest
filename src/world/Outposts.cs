@@ -235,9 +235,9 @@ public partial class Outposts : DesertCamp
     {
         ReadOnlySpan<Color> colors = [RUST, OCEAN, DUCK, ZINC, RUST];
         string[] names = ["PARTS", "SERVICE", "FUEL", "CAFE", "POST"];
-        for (int i = 0; i < District.SHOPS.Count; i++)
+        for (int i = 0; i < District.SHOPS.Length; i++)
         {
-            Vector2 lot = District.SHOPS[i].AsVector2();
+            Vector2 lot = District.SHOPS[i];
             Color color = colors[i];
             batch.Begin(Mesh.PrimitiveType.Triangles);
             block(new Vector3(0, 1.64f, 0), new Vector3(11.6f, 4.5f, 9.6f), color);
@@ -335,7 +335,7 @@ public partial class Outposts : DesertCamp
         signs(awning, "COPPER  WELLS    /    SERVICE", 6.42, .009, Math.PI);
         var serviceSign = awning.GetChild<Node3D>(-1);
         serviceSign.Position = serviceSign.Position with { Z = (float)(-5.9) };
-        for (int j = 0; j < District.CRUSHERS.Count; j++)
+        for (int j = 0; j < District.CRUSHERS.Length; j++)
         {
             batch.Begin(Mesh.PrimitiveType.Triangles);
             double height = j != 0 ? 13.0 : 21.0;
@@ -366,7 +366,7 @@ public partial class Outposts : DesertCamp
             block(new Vector3(0, (float)height, 0), new Vector3(7.3f, .45f, 7.3f), SUN);
             block(new Vector3(0, (float)(height + 1.55), 0), new Vector3(4.0f, 2.8f, 4.0f), RUST);
             block(new Vector3(0, (float)(height + 2.0), 0), new Vector3(4.1f, .75f, 4.1f), GLASS);
-            _place(District.MINE + District.CRUSHERS[j].AsVector2()).MaterialOverride = siding;
+            _place(District.MINE + District.CRUSHERS[j]).MaterialOverride = siding;
         }
         batch.Begin(Mesh.PrimitiveType.Triangles);
         Vector3 corner = new(-17, 13, 11);

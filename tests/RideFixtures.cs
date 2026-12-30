@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Gameplay;
 using GArray = Godot.Collections.Array;
 
 namespace Slipcrest.Runtime;
@@ -14,10 +15,10 @@ public partial class RideFixtures : RefCounted
     public int[] PlaceIds => Places.All.ToArray().Select(p => p.Id).ToArray();
     public Vector2 WashCenter => new(Simulation.Terrain.Wash.X, Simulation.Terrain.Wash.Z);
     public int WashLevel => Simulation.Terrain.Wash.Level;
-    public Vector2 BasinMxCenter => BasinMx.CENTER;
-    public int BasinMxTotal => BasinMx.TOTAL;
-    public double BasinMxWidth => BasinMx.WIDTH;
-    public byte[] ContactBedData => ContactBed.data;
+    public Vector2 BasinMxCenter => BasinCircuit.Center;
+    public int BasinMxTotal => BasinCircuit.Total;
+    public double BasinMxWidth => BasinCircuit.Width;
+    public byte[] ContactBedData => Simulation.Terrain.TerrainField.ContactData();
     public int[] CopperRunPlan => CopperRun.PLAN;
     public Vector2[] CopperRunStops => CopperRun.STOPS;
     public double DesertMapRange => DesertMap.RANGE;

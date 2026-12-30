@@ -280,8 +280,8 @@ public partial class CopperRoom : RefCounted
                 return false;
             }
             r.kind = KINDS[@event].AsInt32();
-            r.start = r.kind == Rally.MOTO ? BasinMx.START : BasinMx.TAG_CENTER;
-            r.goal = r.kind == Rally.MOTO ? BasinMx.gate(1) : r.start;
+            r.start = r.kind == Rally.MOTO ? BasinCircuit.Start : BasinCircuit.TagCenter;
+            r.goal = r.kind == Rally.MOTO ? BasinCircuit.Gate(1) : r.start;
             r.open(game);
         }
         else if (delta == 0)
@@ -294,13 +294,13 @@ public partial class CopperRoom : RefCounted
     public void position(Rally r)
     {
         int seat = ((RoomRide)game.session).room.seats[((RoomRide)game.session).room.you].AsInt32();
-        Vector2 p = BasinMx.grid(seat);
+        Vector2 p = BasinCircuit.Grid(seat);
         double yaw = 0.0;
         if (r.kind == Rally.TAG)
         {
             double sector = Math.Tau * seat * .381966;
             Vector2 away = Vector2.FromAngle((float)sector);
-            p = BasinMx.TAG_CENTER + away * 24.0f;
+            p = BasinCircuit.TagCenter + away * 24.0f;
             yaw = Math.Atan2(-away.X, -away.Y);
         }
         ((RoomRide)game.session).unhook(game);
@@ -372,7 +372,7 @@ public partial class CopperRoom : RefCounted
         }
         GArray vals = ToValues(data[221..230]);
         vals.Add(0);
-        if (!FieldGarage.Valid(vals) || data[239] > BasinMx.TOTAL)
+        if (!FieldGarage.Valid(vals) || data[239] > BasinCircuit.Total)
         {
             return false;
         }
@@ -445,11 +445,11 @@ public partial class CopperRoom : RefCounted
         Machine m = game.riders[0].As<Machine>();
         if (r.playing)
         {
-            Vector2 @out = new Vector2(m.p.X, m.p.Z) - BasinMx.TAG_CENTER;
-            if (@out.Length() > BasinMx.TAG_RADIUS)
+            Vector2 @out = new Vector2(m.p.X, m.p.Z) - BasinCircuit.TagCenter;
+            if (@out.Length() > BasinCircuit.TagRadius)
             {
                 Vector2 n = @out.Normalized();
-                m.spawn(BasinMx.TAG_CENTER + n * (float)(BasinMx.TAG_RADIUS - 3.0), Math.Atan2(-n.X, -n.Y));
+                m.spawn(BasinCircuit.TagCenter + n * (float)(BasinCircuit.TagRadius - 3.0), Math.Atan2(-n.X, -n.Y));
                 ((RoomRide)s).epoch += 1;
                 ((RoomRide)s).arrival = .36;
                 game.notify_user("Outside the ring");
@@ -459,6 +459,6 @@ public partial class CopperRoom : RefCounted
         {
             return;
         }
-        r.run.ScoreRing(((RoomRide)s).room.you, BasinMx.TAG_CENTER, BasinMx.TAG_RADIUS, dt);
+        r.run.ScoreRing(((RoomRide)s).room.you, BasinCircuit.TagCenter, BasinCircuit.TagRadius, dt);
     }
 }

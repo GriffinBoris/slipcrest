@@ -213,7 +213,7 @@ vec4 relief_sample(vec2 p,float lod){
 	float swell=0.;
 	vec2 slope=vec2(0.);
 	if(haul_roads){
-		// Keep the crosswind and slower warp in sync with Sand._wind_bed.
+		// Keep the crosswind and slower warp in sync with TerrainField.ReliefAt.
 		vec2 broad=(p+vec2(d.y,-d.x)*2.45+5.12*flow.ba)/16384.;
 		vec2 uv=vec2(dot(broad,vec2(211.,-117.)),dot(broad,vec2(117.,211.)));
 		vec4 shelf=textureLod(drift_tex,uv+vec2(37.5,291.5)/512.,max(0.,lod-2.07));

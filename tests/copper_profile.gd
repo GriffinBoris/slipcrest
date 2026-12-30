@@ -1,9 +1,8 @@
 extends SceneTree
 
+const BasinCircuitApi = preload("res://src/gameplay/BasinCircuit.cs")
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var BasinMxApi = load("res://src/gameplay/BasinMx.cs")
 const Play=preload("res://src/delivery/FieldGames.cs")
-const MX=preload("res://src/gameplay/BasinMx.cs")
 const PATH="res://build/copper-test-garage.json"
 var failures:=0
 var checks:=0
@@ -16,18 +15,18 @@ func check(ok:bool,notice:String):
 func _initialize():
 	var g:=Play.new()
 	var c = g.circuit
-	var axis = BasinMxApi.tangent(1)
-	var next = BasinMxApi.gate(1)
+	var axis = BasinCircuitApi.Tangent(1)
+	var next = BasinCircuitApi.Gate(1)
 	for offset in [0.,spec.BasinMxWidth+1.]:
 		var p:Vector2=next+axis.orthogonal()*offset
 		c.Reset(p-axis*7.)
 		check(not c.Advance(p+axis*7.,.01,true),"teleport")
 		check(not c.Advance(p-axis,.01,true),"wrong direction")
 		check(not c.Advance(p+axis,.01,offset>0.),"bypassed flag or invalid pose")
-	c.Reset(BasinMxApi.grid(2))
+	c.Reset(BasinCircuitApi.Grid(2))
 	for i in range(1,spec.BasinMxTotal+1):
-		axis=BasinMxApi.tangent(i)
-		next=BasinMxApi.gate(i)
+		axis=BasinCircuitApi.Tangent(i)
+		next=BasinCircuitApi.Gate(i)
 		c.Advance(next-axis,2.,true)
 		check(c.Advance(next+axis,.5,true),"gate %d"%i)
 	check(c.done and absf(c.elapsed-79.75)<.001,"interpolated finish time")
