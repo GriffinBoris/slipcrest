@@ -11,13 +11,14 @@ public partial class PatchRepair : RefCounted
 {
     public const int Block = 16;
     public const double Step = Block * SoilGrid.Pitch;
-    private const int Capacity = 8192, Quiet = 24;
+    private const int Capacity = 8192, Quiet = 12, Limit = 1200;
     private struct Square
     {
         internal Vector2I Key;
         internal uint Tick;
         internal ushort Owner;
-        internal int Changed, Advertised, Requested, Replied;
+        internal int Changed, Started, Advertised, Requested, Replied, Queued, Captured;
+        internal bool Weather, Direct, Visible, Tread;
         internal byte Need, Send, Offers;
         internal bool Wide;
         internal float Distance;
@@ -25,6 +26,9 @@ public partial class PatchRepair : RefCounted
 
     private readonly Dictionary<Vector2I, int> _index = new(Capacity);
     private readonly Square[] _blocks = new Square[Capacity];
+    // Immutable samples keep delayed requests and split replies on one revision
+    // while the writer continues to simulate water and wind.
+    private readonly short[] _surface = new short[Capacity * 256];
     private int _next, _now;
     private ushort _me;
     private uint _time;
@@ -58,31 +62,102 @@ public partial class PatchRepair : RefCounted
     private static Vector2I Key(Vector2I cell) => new(cell.X >> 4, cell.Y >> 4);
     private static Vector2 Center(Vector2I key) => ((Vector2)key + Vector2.One * .5f) * (float)Step;
 
-    internal bool Open(Vector2I cell) => _index.TryGetValue(Key(cell), out int i) &&
-        (_blocks[i].Owner == _me || _blocks[i].Owner == 0) && _now - _blocks[i].Changed < Quiet;
+    internal void Queue(Vector2I cell, int count)
+    {
+        if (_index.TryGetValue(Key(cell), out int i))
+            _blocks[i].Queued = Max(0, _blocks[i].Queued + count);
+    }
+
+    internal bool Moving(Vector2I cell)
+    {
+        if (!_index.TryGetValue(Key(cell), out int i)) return true;
+        ref var b = ref _blocks[i];
+        return b.Owner == _me && _now - b.Started < Limit;
+    }
+
+    // Move both sides together. Only a physical collapse can cross into a
+    // different writer's settled square. Wind and waves follow the owner.
+    internal bool CanMove(Vector2I cell, bool weather)
+    {
+        if (!_index.TryGetValue(Key(cell), out int i)) return true;
+        ref var b = ref _blocks[i];
+        return b.Owner == _me || b.Owner == 0 && !b.Direct ||
+            !weather && b.Owner != 0 && b.Need == 0 && _now - b.Changed > 120;
+    }
+
+    internal void Changed(Vector2I cell, double height, double pressure)
+    {
+        ref var b = ref Find(Key(cell));
+        if (b.Owner == 0)
+        {
+            b.Owner = _me;
+            b.Tick = _time;
+            b.Started = _now;
+        }
+        if (b.Offers == 0)
+        {
+            b.Visible |= Abs(height) >= .016 || pressure >= .07;
+            return;
+        }
+        if (b.Weather) return;
+        int value = _surface[_index[b.Key] * 256 + (cell.Y & 15) * 16 + (cell.X & 15)];
+        if (Abs((value >> 3) * .032 - height) > .018 || Abs((value & 7) / 7d - pressure) > .085)
+            b.Weather = true;
+    }
 
     internal void Forget(int id)
     {
         for (int i = 0; i < _index.Count; ++i)
-            if (_blocks[i].Owner == id) _blocks[i].Need = 0;
+            if (_blocks[i].Owner == id)
+            {
+                _blocks[i].Need = 0;
+                _blocks[i].Owner = 0;
+                _blocks[i].Direct = false;
+            }
     }
 
-    // Check the actual edited cell, including shoulders across a tile seam.
-    // A delayed preview or a wind strip must never reopen a sealed square.
-    internal bool Write(Vector2I cell)
+    // A preview never launches a second generation of grains or slides.
+    internal bool Write(Vector2I cell, double pressure)
     {
+        ref var b = ref Find(Key(cell));
         if (Preview)
         {
-            ref var preview = ref Find(Key(cell));
-            if (preview.Owner != 0) return false;
-            preview.Changed = _now;
+            if (b.Owner != 0 || b.Tick != 0) return false;
+            b.Direct = true;
             return true;
         }
-        if (!Local) return Open(cell);
-        ref var b = ref Find(Key(cell));
-        if (b.Owner == _me && b.Changed == _now) return true;
-        b = new() { Key = b.Key, Tick = Max(_time, b.Tick + 1), Owner = _me, Changed = _now };
+        if (!Local && b.Owner != 0 && b.Owner != _me && !CanMove(cell, false)) return false;
+        bool newCut = Local || b.Owner != _me;
+        if (newCut && (b.Owner != _me || b.Changed != _now || b.Offers != 0))
+        {
+            b = new() { Key = b.Key, Tick = Max(_time, b.Tick + 1), Owner = _me,
+                Queued = b.Queued, Started = _now, Direct = Local || b.Direct || b.Tick != 0, Tread = b.Tread };
+        }
+        if (Local)
+        {
+            b.Direct = true;
+            b.Tread |= pressure > .005;
+        }
+        if (_now - b.Changed >= Quiet) b.Started = _now;
+        b.Changed = _now;
         return true;
+    }
+
+    private void Capture(SandSimulation soil, int index)
+    {
+        ref var b = ref _blocks[index];
+        var origin = b.Key * Block;
+        for (int j = 0; j < 256; ++j)
+        {
+            var cell = origin + new Vector2I(j & 15, j >> 4);
+            int height = (int)Round(soil.Pixel(cell) / .032);
+            int packed = (int)Round(soil.PackedCell(cell) * 7);
+            int value = (Clamp(height, -4096, 4095) << 3) | packed;
+            _surface[index * 256 + j] = (short)value;
+        }
+        b.Captured = _now;
+        b.Weather = false;
+        b.Visible = true;
     }
 
     private static void Put(Span<byte> dst, in Square b)
@@ -107,10 +182,19 @@ public partial class PatchRepair : RefCounted
         for (int i = 0; i < _index.Count; ++i)
         {
             ref var b = ref _blocks[i];
-            if (b.Owner == _me && (_now - b.Changed < Quiet ||
-                (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y)) continue;
+            if (b.Owner == _me)
+            {
+                if (!b.Direct && !b.Visible || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
+                if (b.Weather && _now - b.Captured >= 96 && b.Send == 0)
+                {
+                    b.Tick = Max(_time, b.Tick + 1);
+                    b.Offers = 0;
+                    b.Replied = 0;
+                }
+                if (_now - b.Started < Limit && (_now - b.Changed < Quiet || b.Queued > 0)) continue;
+            }
             if (b.Need != 0 || b.Send != 0) Pending++;
-            bool offer = b.Owner == _me && (b.Offers == 0 || _now - b.Advertised >= (b.Offers == 1 ? 12 : 54));
+            bool offer = b.Owner == _me && (b.Offers == 0 || _now - b.Advertised >= (b.Offers < 3 ? 12 : 54));
             bool need = b.Need != 0 && (b.Requested == 0 || _now - b.Requested >= Retry);
             if (!offer && !need && b.Send == 0) continue;
             var center = Center(b.Key);
@@ -131,10 +215,12 @@ public partial class PatchRepair : RefCounted
         for (int i = 0; i < n; ++i)
         {
             ref var b = ref _blocks[offers[i]];
+            if (b.Offers == 0) Capture(soil, offers[i]);
             Put(dst[used..], b);
             used += 8;
             b.Advertised = _now;
-            if (b.Offers < 2) ++b.Offers;
+            if (b.Offers < 3) ++b.Offers;
+            if (!b.Tread && b.Offers == 2) b.Offers = 3;
             ++dst[0];
         }
         for (int i = 0; i < r; ++i)
@@ -152,11 +238,11 @@ public partial class PatchRepair : RefCounted
         {
             ref var b = ref _blocks[replies[i]];
             int mask = b.Send;
-            int length = Pack(soil, b.Key, mask, scratch);
+            int length = Pack(_surface.AsSpan(replies[i] * 256, 256), mask, scratch);
             if (length + 11 > dst.Length - used && mask == 3)
             {
                 mask = 1;
-                length = Pack(soil, b.Key, mask, scratch);
+                length = Pack(_surface.AsSpan(replies[i] * 256, 256), mask, scratch);
             }
             if (length + 11 > dst.Length - used)
             {
@@ -175,19 +261,25 @@ public partial class PatchRepair : RefCounted
         return used;
     }
 
+    // Give the loaded tread three early chances, the rest two. Once
+    // advertised, all squares rotate on equal terms to cover late arrivals.
+    private static int Priority(in Square b, bool offer)
+    {
+        if (!offer) return b.Tread ? 0 : b.Direct ? 1 : 2;
+        if (b.Offers == 3) return 9;
+        return b.Tread ? b.Offers : 3 + 2 * b.Offers + (b.Direct ? 0 : 1);
+    }
+
     private void Rank(Span<int> order, ref int count, int index, bool offer)
     {
         ref var b = ref _blocks[index];
-        int pos = count;
+        int rank = Priority(b, offer), pos = count;
         while (pos > 0)
         {
             ref var other = ref _blocks[order[pos - 1]];
-            if (offer && b.Offers != other.Offers)
-            {
-                if (other.Offers < b.Offers) break;
-            }
-            else if (offer && other.Advertised != b.Advertised ? other.Advertised < b.Advertised :
-                other.Distance <= b.Distance) break;
+            int prior = Priority(other, offer);
+            if (prior < rank || prior == rank && (offer && other.Advertised != b.Advertised
+                ? other.Advertised < b.Advertised : other.Distance <= b.Distance)) break;
             if (pos < order.Length) order[pos] = order[pos - 1];
             --pos;
         }
@@ -224,14 +316,17 @@ public partial class PatchRepair : RefCounted
             if (tick == 0 || tick > _time + 240 || !Nearby(Center(key), eye)) continue;
             ref var b = ref Find(key);
             if (tick < b.Tick || tick == b.Tick && sender <= b.Owner) continue;
-            b = new() { Key = key, Owner = (ushort)sender, Tick = tick, Need = 3 };
+            b = new() { Key = key, Owner = (ushort)sender, Tick = tick, Changed = _now, Need = 3 };
         }
         for (int i = 0; i < src[1]; ++i, at += 11)
         {
             if (ReadUInt16LittleEndian(src[(at + 8)..]) != _me || !_index.TryGetValue(ReadKey(src[at..]), out int j)) continue;
             ref var b = ref _blocks[j];
-            if (b.Owner == _me && b.Tick == ReadUInt32LittleEndian(src[(at + 4)..]) && _now - b.Changed >= Quiet &&
-                (b.Replied == 0 || _now - b.Replied > 32))
+            if (b.Owner != _me || b.Offers == 0) continue;
+            uint requested = ReadUInt32LittleEndian(src[(at + 4)..]);
+            if (requested < b.Tick && _now - b.Advertised > 16)
+                b.Offers = 1;
+            if (requested == b.Tick && (b.Replied == 0 || _now - b.Replied > 32))
                 b.Send |= (byte)(src[at + 10] & 3);
         }
         while (at + 11 <= src.Length)
@@ -251,16 +346,10 @@ public partial class PatchRepair : RefCounted
 
     // 32 mm signed steps, three pressure bits, zero runs and a wide escape
     // for deep cuts. Worst case per half is 384 bytes. No image readback.
-    private static int Pack(SandSimulation soil, Vector2I key, int mask, Span<byte> dst)
+    private static int Pack(ReadOnlySpan<short> cells, int mask, Span<byte> dst)
     {
-        Span<int> cells = stackalloc int[256];
-        int n = 0, used = 0;
-        for (int i = mask == 2 ? 128 : 0; i < (mask == 1 ? 128 : 256); ++i)
-        {
-            var cell = key * Block + new Vector2I(i & 15, i >> 4);
-            int h = (int)Round(soil.Pixel(cell) / .032), p = (int)Round(soil.PackedCell(cell) * 7);
-            cells[n++] = (h << 3) | p;
-        }
+        if (mask != 3) cells = cells.Slice(mask == 1 ? 0 : 128, 128);
+        int n = cells.Length, used = 0;
         for (int i = 0; i < n;)
         {
             int value = cells[i];

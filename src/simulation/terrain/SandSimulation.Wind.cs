@@ -93,8 +93,7 @@ public partial class SandSimulation
             flux *= (1 + .38 * exposure * Smooth(.45, 1.45, gust)) * (1 - .42 * lee);
             if (cut < -.019) flux *= 1 - .89 * Bond(donor, cut);
             flux = sign * Supply(donor, cut, Abs(flux));
-            Transfer(a, -flux, enqueue: false);
-            Transfer(b, flux, enqueue: false);
+            if (!Move(a, b, flux, true)) continue;
             moved += Abs(flux);
         }
         return moved;

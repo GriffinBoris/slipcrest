@@ -154,7 +154,11 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var peak := 0.
 	var valid := true
 	var tag := "%s %d %d%% model %d" % ["pair" if pair else "room",ms,loss,kind]
-	for t in END + TAIL:
+	var stop:=-1
+	var deadline:=600 if ms==250 else 240
+	for t in END + TAIL + 1200:
+		if t>=END+TAIL and (pair or (stop>=0 and t>stop+deadline)):
+			break
 		var now := roundi((t+1)*1000.*DT)
 		if t in PHASE:
 			phase = PHASE.find(t)
@@ -252,6 +256,8 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		else:
 			a.sand.settle(DT)
 			a.sand.wind_near(a.riders)
+			if t>=END-1 and stop<0 and not a.sand.pending_slopes and not a.sand.slides and a.sand.in_flight.is_empty():
+				stop=t
 			if a.sand.collect():
 				var frame := PackedByteArray([1,0])
 				frame.append_array(a.session.frame(body))
@@ -281,7 +287,10 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 					var reply := PackedByteArray([id,0])
 					reply.append_array(g.session.frame(g.riders[0]))
 					replies.send(t,str(id),reply,t)
-				if t == END + (599 if ms == 250 else 239):
+				if t==END+TAIL-1:
+					for p in cuts:
+						peer[3].sample(body,peer[1],p,true)
+				if stop>=0 and t==stop+deadline:
 					for p in cuts:
 						if absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)) > maxf(settled,.02):
 							print("  worst ",p," ",a.sand.offset(p.x,p.z)," ",g.sand.offset(p.x,p.z)," at ",t," rider ",g.session.room.you)
@@ -296,12 +305,10 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		for p in cuts:
 			errors.sample(body,copy,p,true)
 	else:
-		print("  ",tag," residual ",settled," density ",density," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
-		expect(settled<=.020 and density<=.1,tag+" retained height and packing by deadline")
+		print("  ",tag," rest ",stop-END+1," residual ",settled," density ",density," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
+		expect(stop>=0 and stop<END+1200 and settled<=.020 and density<=.1,tag+" retained height and packing by deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")
-			for p in cuts:
-				peer[3].sample(body,peer[1],p,true)
 		late.free()
 	a.free()
 	b.free()

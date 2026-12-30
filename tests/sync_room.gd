@@ -80,10 +80,15 @@ func crossing(ms: int, loss: int, at: Vector2):
 			expect(games[2].sand.pixel(center.x,center.y)<-.12,"late rider sees a real cut")
 	for g in games:
 		g.sand.storm=true
-		for t in 3600:
-			tick(g)
+	for t in range(join+deadline,join+3600+2*deadline):
+		travel(link,games,t)
+		for i in games.size():
+			if t==join+deadline+3600:
+				games[i].sand.resume_wind()
+			if tick(games[i]):
+				broadcast(link,games,i,t)
 	var stable := gap(games,center)
-	expect(stable.x<=.020 and stable.y<=.1,"wind and slides leave settled edges alone")
+	expect(stable.x<=.020 and stable.y<=.1,"writers publish storm erosion across settled edges")
 	for g in games:
 		g.free()
 

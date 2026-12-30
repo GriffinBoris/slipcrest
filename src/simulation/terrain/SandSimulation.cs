@@ -80,7 +80,11 @@ public partial class SandSimulation : RefCounted
             cell.X += 1 - Mod3(cell.X + 1 + _rowHash);
         }
         else if (Grouped) cell = new Vector2I(cell.X & ~1, cell.Y & ~1);
-        if (_active.Add(cell)) _slopes.Enqueue(cell);
+        if (_active.Add(cell))
+        {
+            _slopes.Enqueue(cell);
+            Stream?.Repair?.Queue(cell, 1);
+        }
     }
 
     // Limit the donor before dividing material among recipients. A
@@ -96,9 +100,30 @@ public partial class SandSimulation : RefCounted
 
     private void Transfer(Vector2I cell, double amount, double pressure = 0, bool enqueue = true, bool bank = false)
     {
-        if (Abs(amount) < 1e-9 || Stream?.Repair is { Active: true } repair && !repair.Write(cell)) return;
+        if (Abs(amount) < 1e-9 || Stream?.Repair is { Active: true } repair && !repair.Write(cell, pressure)) return;
         double height = _grid.Write(cell, amount, pressure);
+        if (Stream?.Repair is { Active: true, Local: false, Preview: false } moving)
+            moving.Changed(cell, height, _grid.Pressure(cell));
         if (enqueue && Abs(height) > (Grouped ? (bank ? .066 : .021) : .012)) Wake(cell);
+    }
+
+    private bool Move(Vector2I a, Vector2I b, double flux, bool weather = false)
+    {
+        if (Abs(flux) < 1e-9) return false;
+        var repair = Stream?.Repair;
+        if (repair is { Active: true })
+        {
+            if (!repair.CanMove(a, weather) || !repair.CanMove(b, weather)) return false;
+            if (weather)
+            {
+                repair.Changed(a, _grid.Write(a, -flux, 0), _grid.Pressure(a));
+                repair.Changed(b, _grid.Write(b, flux, 0), _grid.Pressure(b));
+                return true;
+            }
+        }
+        Transfer(a, -flux, enqueue: false);
+        Transfer(b, flux, enqueue: false);
+        return true;
     }
 
     public void Paint(Vector2I cell, double amount, double pressure, bool enqueue)
@@ -147,13 +172,13 @@ public partial class SandSimulation : RefCounted
             var cell = _slopes.Dequeue();
             _active.Remove(cell);
             var repair = Stream?.Repair;
-            if (repair is { Active: true } && !repair.Open(cell)) continue;
+            repair?.Queue(cell, -1);
+            if (repair is { Active: true } && !repair.Moving(cell)) continue;
             double offset = _grid.Height(cell), bottom = double.PositiveInfinity, level = 0;
             bool moved = false;
             foreach (var dir in Neighbours)
             {
                 var other = cell + dir;
-                if (repair is { Active: true } && !repair.Open(other)) continue;
                 double next = _grid.Height(other);
                 if (Abs(next - offset) < .012 + wake) continue;
                 if (double.IsPositiveInfinity(bottom))
@@ -182,9 +207,7 @@ public partial class SandSimulation : RefCounted
                 double mobile = Smooth(.004, .055, donorDepth) * (1 - compact) * (1 - bond);
                 double strength = (1 - .32 * compact) * (1 - .49 * bond) * (1 + .09 * mobile);
                 double flux = Sign(diff) * Supply(donor, donorDepth, Min(transfer, excess * .405 + .00055) * strength);
-                if (Abs(flux) < 1e-9) continue;
-                Transfer(cell, -flux, enqueue: false);
-                Transfer(other, flux, enqueue: false);
+                if (!Move(cell, other, flux)) continue;
                 work++;
                 if (!moved) Wake(cell);
                 moved = true;

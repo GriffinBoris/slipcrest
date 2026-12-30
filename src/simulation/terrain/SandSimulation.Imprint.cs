@@ -196,6 +196,7 @@ public partial class SandSimulation
             }
         }
         _grid.Flush();
+        if (Stream?.Repair is { Active: true, Preview: true }) return default;
         var kick = eject > .00000001 ? Launch(pos, forward, axis, across, length, eject, shear, lateral,
             slide, dwell, pickup, rake, loaded, plunge, omega, radius, loose, damp, Max(cover, water.Mud)) : Vector3.Zero;
         var at = new Vector2(pos.X, pos.Z);

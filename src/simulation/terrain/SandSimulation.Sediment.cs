@@ -66,8 +66,7 @@ public partial class SandSimulation
         var donor = sign > 0 ? a : b;
         double amount = Min(gap * .4, Min(.00031, gap * .035) * interval * wet / waves.Length);
         double flux = sign * Supply(donor, _grid.Height(donor), amount);
-        Transfer(a, -flux, enqueue: false);
-        Transfer(b, flux, enqueue: false);
+        Move(a, b, flux, true);
     }
 
     // Suspended clumps fan out while sinking. The discrete tent sums to
