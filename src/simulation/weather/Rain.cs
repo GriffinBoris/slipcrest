@@ -37,12 +37,18 @@ public static class Rain
 
     // One thunderhead in a random one of each three passages. The other
     // cells range from narrow showers that miss a coast to broad drizzle.
+    private static int ThunderSlot(long seed, long cycle)
+    {
+        long group = (long)Floor(cycle / 3.0);
+        int index = (int)(6 * Draw(seed, group, 1));
+        return index / 2 == cycle - 3 * group ? index % 2 : -1;
+    }
+
     private readonly record struct Cell(double Start, double Duration, double Centre, double Width, double Peak)
     {
         public static Cell Make(long seed, long cycle, int slot)
         {
-            long group = (long)Floor(cycle / 3.0);
-            bool thunder = 2 * (cycle - 3 * group) + slot == (int)(6 * Draw(seed, group, 1));
+            bool thunder = slot == ThunderSlot(seed, cycle);
             double Pick(int lane) => Draw(seed, cycle, 10 + slot * 10 + lane);
             bool broad = thunder || slot == (int)(2 * Draw(seed, cycle, 2));
             return new(slot == 0 ? 155 + 85 * Pick(0) : 400 + 129 * Pick(0),
@@ -121,7 +127,7 @@ public static class Rain
         for (int i = 0; i < 4; ++i)
         {
             double local = age + i / 2 * Period;
-            if (local < 155 || local > 636 + life) continue;
+            if (local > Period + life) continue;
             var p = Cell.Make(seed, cycle - i / 2, i % 2).At(x, z, local);
             // Subtracting two draining wedges leaves a triangular flood response.
             mm += rise == 0 ? p.Retained(life) : (p.Retained(life) - p.Retained(rise)) * life / (life - rise);
@@ -134,12 +140,10 @@ public static class Rain
     internal static double SwellAge(double seconds, long seed)
     {
         var (cycle, age) = Clock(seconds + 50, seed);
-        for (int slot = 0; slot < 2; ++slot)
-        {
-            var cell = Cell.Make(seed, cycle, slot);
-            if (cell.Peak >= 100) return age - cell.Start - .5 * cell.Duration;
-        }
-        return double.PositiveInfinity;
+        int slot = ThunderSlot(seed, cycle);
+        if (slot < 0) return double.PositiveInfinity;
+        var cell = Cell.Make(seed, cycle, slot);
+        return age - cell.Start - .5 * cell.Duration;
     }
 
     /// <summary>Next discharge strictly after this time, on the moving rain core.</summary>
@@ -147,19 +151,19 @@ public static class Rain
     {
         var (cycle, age) = Clock(seconds, seed);
         for (long k = cycle - 1; ; ++k)
-            for (int slot = 0; slot < 2; ++slot)
+        {
+            int slot = ThunderSlot(seed, k);
+            if (slot < 0) continue;
+            var cell = Cell.Make(seed, k, slot);
+            for (int i = 0; i < 5; ++i)
             {
-                var cell = Cell.Make(seed, k, slot);
-                if (cell.Peak < 100) continue;
-                for (int i = 0; i < 5; ++i)
-                {
-                    double along = -2300 + 1000 * i + 600 * Draw(seed, k, 30 + i);
-                    double across = cell.Centre + 1900 * (Draw(seed, k, 40 + i) - .5);
-                    double time = seconds - age + (k - cycle) * Period + cell.Start +
-                        .5 * cell.Duration + along / StormFront.Speed;
-                    time = Round(time * 120) / 120;
-                    if (time > seconds) return new(time, -.357 * along + .934 * across, .934 * along + .357 * across);
-                }
+                double along = -2300 + 1000 * i + 600 * Draw(seed, k, 30 + i);
+                double across = cell.Centre + 1900 * (Draw(seed, k, 40 + i) - .5);
+                double time = seconds - age + (k - cycle) * Period + cell.Start +
+                    .5 * cell.Duration + along / StormFront.Speed;
+                time = Round(time * 120) / 120;
+                if (time > seconds) return new(time, -.357 * along + .934 * across, .934 * along + .357 * across);
             }
+        }
     }
 }

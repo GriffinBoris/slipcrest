@@ -62,6 +62,7 @@ public readonly record struct Sea
     {
         public static implicit operator Motion(double a) => new(a, 0);
         public static Motion operator +(Motion a, Motion b) => new(a.Value + b.Value, a.Rate + b.Rate);
+        public static Motion operator -(Motion a, Motion b) => new(a.Value - b.Value, a.Rate - b.Rate);
         public static Motion operator *(Motion a, Motion b) =>
             new(a.Value * b.Value, a.Rate * b.Value + a.Value * b.Rate);
 
@@ -127,7 +128,7 @@ public readonly record struct Sea
         // The second harmonic sharpens the crest. Bleed energy in the
         // breaker zone, retaining a last wash above still water.
         Motion limit = reach * (.15 + .85 * d.SmoothStep(0, 3.5));
-        Motion wave = limit * (a * (p + .32 * shallow * (p * p + -.5)) + b * q + c * chop);
+        Motion wave = limit * (a * (p + .32 * shallow * (p * p - .5)) + b * q + c * chop);
         Motion wash = reach * d.SmoothStep(1.3, 0) * exposure;
         Motion y = wave + wash * (.11 + .16 * p + .08 * q);
         double wet = Smooth(0, .18, depth + y.Value);
