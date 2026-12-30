@@ -6,6 +6,7 @@ namespace Slipcrest.Runtime;
 public partial class RideGame
 {
     private int _preparedViews;
+    private int _replayViews;
     private Node3D? _samples;
 
     private void PrepareRide(int? driver)
@@ -26,14 +27,24 @@ public partial class RideGame
         if (_preparedViews < count)
         {
             steps.Add("Preparing spray and wildlife", 4, () => _samples = DrawBatches());
-            steps.Add("Preparing the camera", 2, () =>
+            steps.Add("Clearing the view", 1, () =>
             {
                 _samples!.Free();
                 _samples = null;
-                if (session.playing) return;
+            });
+        }
+        if (!session.playing && _replayViews < count)
+        {
+            steps.Add("Preparing the replay", 2, () =>
+            {
+                mode = Mode.REPLAY;
                 replay.open(this, menu_pad);
+            });
+            steps.Add("Setting the camera", 2, () =>
+            {
                 replay.close(this);
                 mode = Mode.RIDE;
+                _replayViews = active;
             });
         }
         steps.Add("Starting engines", 2, () =>

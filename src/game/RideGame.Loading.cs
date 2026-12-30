@@ -43,7 +43,17 @@ public partial class RideGame
         }
         if (!_drawn) return;
         _drawn = false;
-        bool done = _steps.Advance();
+        bool done;
+        try
+        {
+            done = _steps.Advance();
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Loading failed during {_steps.Label}: {error}");
+            shutdown(1);
+            return;
+        }
         _cover!.Set("progress", _steps.Progress);
         if (!done)
         {
