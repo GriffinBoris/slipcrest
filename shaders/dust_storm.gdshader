@@ -46,7 +46,12 @@ float curtain(vec3 q, float t){
 }
 
 void fragment(){
+	// A pixel on an outline holds some of the bright sky behind it. Take the
+	// farthest neighbour so the dust covers that too.
+	vec2 texel=1./VIEWPORT_SIZE;
 	float z=textureLod(scene_depth,SCREEN_UV,0.).r;
+	z=min(z,min(textureLod(scene_depth,SCREEN_UV+vec2(texel.x,0.),0.).r,textureLod(scene_depth,SCREEN_UV-vec2(texel.x,0.),0.).r));
+	z=min(z,min(textureLod(scene_depth,SCREEN_UV+vec2(0.,texel.y),0.).r,textureLod(scene_depth,SCREEN_UV-vec2(0.,texel.y),0.).r));
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	view.xyz/=view.w;
 	vec3 ray=mat3(INV_VIEW_MATRIX)*normalize(view.xyz);
