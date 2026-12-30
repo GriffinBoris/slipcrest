@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgoenrpddgcd6"
-path="res://.godot/imported/silt_albedo.jpg-0e543b6d030dfdac89f004777dd10950.ctex"
+path.bptc="res://.godot/imported/silt_albedo.jpg-0e543b6d030dfdac89f004777dd10950.bptc.ctex"
+path.astc="res://.godot/imported/silt_albedo.jpg-0e543b6d030dfdac89f004777dd10950.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/study/silt_albedo.jpg"
-dest_files=["res://.godot/imported/silt_albedo.jpg-0e543b6d030dfdac89f004777dd10950.ctex"]
+dest_files=["res://.godot/imported/silt_albedo.jpg-0e543b6d030dfdac89f004777dd10950.bptc.ctex", "res://.godot/imported/silt_albedo.jpg-0e543b6d030dfdac89f004777dd10950.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

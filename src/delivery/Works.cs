@@ -54,7 +54,7 @@ public partial class Works : Outposts
         enamel.SetShaderParameter("grit", GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
         textile.Shader = GD.Load<Shader>("res://shaders/sock.gdshader");
         liquid.Shader = GD.Load<Shader>("res://shaders/trough.gdshader");
-        liquid.SetShaderParameter("surface_pattern", GD.Load<Texture2D>("res://assets/sand/minerals.jpg"));
+        liquid.SetShaderParameter("surface_pattern", GD.Load<Texture2D>("res://assets/sand/minerals.png"));
         servo = g.outposts.rotors[0].As<Node3D>();
         g.outposts.SetProcess(false);
         obstacles.Clear();

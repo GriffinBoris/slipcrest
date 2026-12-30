@@ -2,8 +2,8 @@
 // Dunes compile without them, which keeps the desert a millisecond cheaper.
 // The bed, scan samples and wind relief use world metres. Only the sand
 // simulation writes the deformation, compaction and substrate channels.
+// RG are the slopes of packed grit and B its shade.
 uniform sampler2D mineral_relief : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D mineral_grains : repeat_enable, filter_linear_mipmap_anisotropic;
 #include "res://shaders/surface.gdshaderinc"
 uniform sampler2D silt_albedo : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D silt_n : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -96,9 +96,9 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 	vec2 v=uv+site_data(b).ra;
 	vec2 r=uv+site_data(c).ra;
 	vec3 average=vec3(.502,.498,.3725);
-	vec3 p=vec3(textureGrad(mineral_relief,u,dx,dy).rg,textureGrad(mineral_grains,u,dx,dy).g)-average;
-	vec3 q=vec3(textureGrad(mineral_relief,v,dx,dy).rg,textureGrad(mineral_grains,v,dx,dy).g)-average;
-	vec3 s=vec3(textureGrad(mineral_relief,r,dx,dy).rg,textureGrad(mineral_grains,r,dx,dy).g)-average;
+	vec3 p=textureGrad(mineral_relief,u,dx,dy).rgb-average;
+	vec3 q=textureGrad(mineral_relief,v,dx,dy).rgb-average;
+	vec3 s=textureGrad(mineral_relief,r,dx,dy).rgb-average;
 	return p*w.x+q*w.y+s*w.z;
 }
 

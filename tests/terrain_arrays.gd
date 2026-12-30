@@ -106,9 +106,8 @@ func check_art(field: Field):
 		failures += 1
 		printerr("FAIL inner terrain spacing")
 	var fine: Texture2D = field.material.get_shader_parameter("mineral_relief")
-	var loose: Texture2D = field.material.get_shader_parameter("mineral_grains")
 	checks += 1
-	if not fine or not loose or fine.get_width() != 2048 or loose.get_width() != 1024:
+	if not fine or fine.get_width() != 2048:
 		failures += 1
 		printerr("FAIL mineral data missing")
 	checks += 1
@@ -368,7 +367,7 @@ func run():
 		printerr("FAIL split terrain survived return to garage")
 	g.session.link.mine = g.session.profile(g)
 	g.session.link.theirs = g.session.link.mine
-	g.session.link.prepare_world(g.session.link.mine, 0, 0, 0)
+	g.session.link.prepare_world(g.session.link.mine, 0, 0)
 	g.session.begin(g)
 	var local: Vector3 = g.riders[0].p
 	var other: Vector3 = g.session.remote.p
