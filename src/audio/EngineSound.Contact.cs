@@ -115,10 +115,8 @@ public partial class EngineSound
                 _landing = .18;
             }
             else if (bump > .58 && _bump < .32) Hit(Clip.Bottom, .33 * bump);
-            else if (!m.grounded && _grounded && speed > 4) Hit(Clip.Top, .18);
         }
         _crash = crash;
-        _grounded = m.grounded;
         _impact = m.impact;
         _bump = bump;
     }

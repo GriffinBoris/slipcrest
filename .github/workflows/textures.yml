@@ -1,0 +1,34 @@
+name: Compress textures
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Several free Linux workers compress a share each. Packaging and tests then
+  # start with every texture in place instead of both compressing all of them.
+  share:
+    name: share ${{ matrix.share }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/texture-cache
+      - name: Install Godot
+        run: tools/ci-godot textures
+      - name: Compress this share
+        run: tools/textures compress "$RUNNER_TEMP/share" ${{ matrix.share }}/6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: textures-share-${{ matrix.share }}
+          path: ${{ runner.temp }}/share
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error

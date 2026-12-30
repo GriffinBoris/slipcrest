@@ -33,7 +33,8 @@ void fragment(){
 		rim=mix(rim,.5,clamp(fwidth(lie.y)*1.4-.2,0.,1.));
 		plume*=.50+.62*tufts+.46*rim;
 	}
-	float edge=1.-max(0.,dot(NORMAL,VIEW));
+	// On the rim of a tiny far shape NORMAL can be longer than one.
+	float edge=clamp(1.-dot(NORMAL,VIEW),0.,1.);
 	ALBEDO=plume+vec3(.007,.010,.021)*edge*edge;
 	ROUGHNESS=mix(.40,.62,tufts);
 	SPECULAR=.42;

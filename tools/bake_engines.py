@@ -31,7 +31,7 @@ MACHINES = dict(
     twin=dict(beats=2, shelf=(-3, 0), idle=('twinidle-1', .5, 7.5), pulls=[
         ('724077', 1, 3.7, 30, 68), ('twin_pull-0', 1.8, 7, 60, 130)]),
     utv=dict(beats=2, shelf=(-2, 0), idle=('utvidle-1', .5, 7.5), pulls=[('utv_pull-1', .8, 5.2, 40, 215)]),
-    truck=dict(beats=4, shelf=(6, -2), idle=('truckidle-1', .5, 7.5), pulls=[('truckb-0', 2, 6.7, 45, 280)]))
+    truck=dict(beats=4, shelf=(6, -2), idle=('truckidle-1', .5, 7.5), pulls=[('truckd-1', .3, 9.5, 45, 280)]))
 
 
 def load(name, start, end, rate=RATE):
