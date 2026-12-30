@@ -29,7 +29,7 @@ public partial class Outposts : DesertCamp
         district();
         foreach (int i in new int[] { 0, 1, 4 })
         {
-            Vector2 place = Machine.SITES[i].AsVector2();
+            Vector2 place = Places.Get(i).At;
             _mill(place + new Vector2((float)(i == 0 ? 23.0 : -46.0), (float)(47.0 + i * 8.0)), i * .79);
             if (i == 1)
             {
@@ -39,7 +39,7 @@ public partial class Outposts : DesertCamp
         }
         foreach (int i in new int[] { 2, 5 })
         {
-            Vector2 place = Machine.SITES[i].AsVector2();
+            Vector2 place = Places.Get(i).At;
             for (int j = 0; j < 5; j++)
             {
                 Vector2 p = place + new Vector2((float)(21.0 + 13.0 * Math.Sin(j * 1.26)), (float)(25.0 + 34.0 * j));
@@ -48,10 +48,10 @@ public partial class Outposts : DesertCamp
         }
         RandomNumberGenerator rng = new RandomNumberGenerator();
         rng.Seed = 7183;
-        foreach (int index in new int[] { 0, 3, 5 })
+        foreach (int index in new int[] { Places.Launch, Places.Wells, Places.Pass })
         {
-            Vector2 origin = Machine.SITES[index].AsVector2();
-            int count = index == 3 ? 11 : 4;
+            Vector2 origin = Places.Get(index).At;
+            int count = index == Places.Wells ? 11 : 4;
             for (int j = 0; j < count; j++)
             {
                 double angle = j * 2.39996;

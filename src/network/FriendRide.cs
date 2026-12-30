@@ -86,7 +86,7 @@ public partial class FriendRide : RefCounted
         }
     }
 
-    protected virtual int StartSite => link.world[4];
+    protected virtual int StartSite => Places.Get(link.world[4]).Id;
 
     public void begin(RideGame g)
     {
@@ -95,7 +95,7 @@ public partial class FriendRide : RefCounted
         g.save_stats();
         g.save_tracks();
         original = new GDict { ["sand"] = g.sand, ["selection"] = g.selection.Duplicate() };
-        foreach (string key in new string[] { "site", "world_seed", "wild", "weather", "activity", "layout", "best", "best_run", "mileage" })
+        foreach (string key in new string[] { "site", "weather", "activity", "layout", "best", "best_run", "mileage" })
         {
             original[key] = g.Get(key);
         }
@@ -120,9 +120,8 @@ public partial class FriendRide : RefCounted
         g.layout = 0;
         RideSand terrain = new_ground(g.world_seed);
         terrain.authority = link.hosting;
-        terrain.field.Flooded = g.site == Parks.WashDrop && link.WashSupported;
+        terrain.field.Flooded = g.site == Places.Heron && link.WashSupported;
         g.switch_world(terrain);
-        g.wild = Drops.scout(g.sand);
         g.controls.slots = new GArray { g.menu_pad, RideControls.NONE };
         origin = g.start_at(g.site);
         g.launch();

@@ -14,7 +14,7 @@ public partial class RideAtlas
     {
         var g = ui.Get("game").As<RideGame>();
         var pen = new AtlasInk(ui);
-        ui.Call("map_header", size, $"{g.world_seed:000000}", trails ? "SUNDIAL CANYON" : CourseView ? "COURSE MAP" : "DESERT MAP", _available != 0, trails);
+        ui.Call("map_header", size, location(g, 0).ToUpperInvariant(), trails ? "SUNDIAL CANYON" : CourseView ? "COURSE MAP" : "DESERT MAP", _available != 0, trails);
         var m = g.riders[0].As<Machine>();
         if (trails) DrawTrailList(pen, g, m);
         else DrawPlaces(pen, m, CourseView);
@@ -47,7 +47,7 @@ public partial class RideAtlas
             var entry = rows[j].AsGodotArray();
             bool selected = j == index;
             pen.Plate(74, y, 464, 42, selected ? Copper : Slate);
-            if (!focused && j >= 1 && j <= CoastDrops.Count && !selected) pen.Plate(74, y, 4, 42, Cyan);
+            if (!focused && j >= 1 && j <= 3 && !selected) pen.Plate(74, y, 4, 42, Cyan);
             pen.Label(91, y + 30, entry[0].AsString().ToUpperInvariant(), 25, selected ? Black : Paper, true, maxWidth: 332);
             float meters = entry[1].AsVector2().DistanceTo(origin);
             string distance = j == 0 ? "YOU" : meters < Mile * .25f ? Invariant($"{meters / Foot:F0} FT") : Invariant($"{meters / Mile:F1} MI");

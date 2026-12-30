@@ -51,7 +51,7 @@ public partial class RideGame
         bool free = !training && @event.kind == RideEvents.FREE;
         if (free)
         {
-            landscape.follow(sand, wild, pair);
+            landscape.follow(sand, pair);
         }
         if (session.playing && !session.link.hosting)
         {

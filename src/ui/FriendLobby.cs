@@ -18,16 +18,15 @@ public partial class FriendLobby : RefCounted
     public int choice = 0;
     public bool has_camp = false;
     public bool dry_launch { get; private set; }
-    public bool coastal_launch => CoastDrops.Contains(zone);
+    public bool coastal_launch => zone is Places.Beach or Places.Whale or Places.Alder;
     public int zone { get; private set; }
     private bool _wash;
-    private bool _pairCoast, _pairWash;
+    private bool _pairWash;
 
     internal void ChooseStart(int site, bool wash)
     {
         _wash = wash;
-        _pairCoast = CoastDrops.Contains(site);
-        _pairWash = site == Parks.WashDrop;
+        _pairWash = site == Places.Heron;
         dry_launch = _pairWash && !wash;
         zone = dry_launch || site == RideGame.MARKED ? 0 : site;
     }
@@ -109,7 +108,7 @@ public partial class FriendLobby : RefCounted
             }
             else if (group() && (cmd is "prev_tab" or "next_tab" || (choice == -1 && cmd is "left" or "right")))
             {
-                zone = CoastDrops.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false, _wash);
+                zone = Places.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false, _wash);
                 dry_launch = false;
                 message = "";
             }
@@ -368,12 +367,11 @@ public partial class FriendLobby : RefCounted
             _options(ui, x, y + 312.0);
             if (choice == 0)
             {
-                note = online() ? "Host with your drop zone, weather and dune seed." : "Choose the network you and your friend share.";
+                note = online() ? "Host with your drop zone and weather." : "Choose the network you and your friend share.";
                 if (addresses.Count <= 1)
                 {
                     note = "Host with the drop zone and weather you chose in the garage.";
                 }
-                if (_pairCoast) note = "Coastal rooms start at Razorback. Ride north to the sea.";
                 if (_pairWash) note = "Heron Wash is local. Hosting starts in Launch Valley.";
                 hint = "↑ ↓   Select      ";
                 if (addresses.Count > 1)
@@ -500,7 +498,7 @@ public partial class FriendLobby : RefCounted
             }
             string detail = choice switch
             {
-                -1 => CoastDrops.Description(zone),
+                -1 => Places.Get(zone).Guide,
                 0 or 3 when dry_launch => "Heron Wash is local. This ride starts in Launch Valley.",
                 0 => $"Start at {drop}. Share the four-digit code with friends.",
                 1 => "Enter the four digits from your friend's pause menu.",

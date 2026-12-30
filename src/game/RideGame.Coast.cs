@@ -67,7 +67,7 @@ public partial class Machine
             if (sand.soil.Support(x, z).Y > .95f && sand.soil.Forest.Clear(new(x, z), 3)
                 && BluffField.Clear(new(x, 1.5f, z), 3)) return new(x, z);
         }
-        return CoastDrops.Sites[0];
+        return Places.Get(Places.Beach).At;
     }
 }
 

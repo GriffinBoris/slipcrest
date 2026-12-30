@@ -9,6 +9,11 @@ public partial class RideFixtures : RefCounted
     // Exercise the packet replay solver on both surfaces in memory. The
     // release assembly omits this fixture and only admits dry network rides.
     public void FloodBasin(Sand sand) => sand.field.Flooded = true;
+    public Vector2 PlaceAt(int id) => Places.Get(id).At;
+    public string PlaceName(int id) => Places.Get(id).Name;
+    public int[] PlaceIds => Places.All.ToArray().Select(p => p.Id).ToArray();
+    public Vector2 WashCenter => new(Simulation.Terrain.Wash.X, Simulation.Terrain.Wash.Z);
+    public int WashLevel => Simulation.Terrain.Wash.Level;
     public Vector2 BasinMxCenter => BasinMx.CENTER;
     public int BasinMxTotal => BasinMx.TOTAL;
     public double BasinMxWidth => BasinMx.WIDTH;
@@ -21,8 +26,6 @@ public partial class RideFixtures : RefCounted
     public int DispatchTourLength => DispatchTour.LENGTH;
     public Vector2 DistrictGarage => District.GARAGE;
     public Vector2 DistrictPark => District.PARK;
-    public GArray DistrictSites => District.SITES;
-    public int DropsWild => Drops.WILD;
     public GArray EngineSoundAttacks => EngineSound.ATTACKS;
     public GArray EngineSoundExhaust => EngineSound.EXHAUST;
     public GArray EngineSoundExhaustPeriod => EngineSound.EXHAUST_PERIOD;
@@ -82,17 +85,12 @@ public partial class RideFixtures : RefCounted
     public GArray MachineRatedWatts => Machine.RATED_WATTS;
     public GArray MachineRatios => Machine.RATIOS;
     public double MachineRpmPerRad => Machine.RPM_PER_RAD;
-    public GArray MachineSites => Machine.SITES;
     public int MachineTruck => Machine.TRUCK;
     public int MachineTwin => Machine.TWIN;
     public int MachineUtility => Machine.UTILITY;
     public int MachineUtv => Machine.UTV;
     public GArray ModePickerSolo => ModePicker.SOLO;
     public GArray ModePickerSplit => ModePicker.SPLIT;
-    public GArray ParksPlaces => Parks.PLACES;
-    public GArray ParksSites => Parks.SITES;
-    public int ParksSize => Parks.SIZE;
-    public double ParksX => Parks.X;
     public int PredictionMaxLead => Prediction.MAX_LEAD;
     public int RallyConvoy => Rally.CONVOY;
     public int RallyCount => Rally.COUNT;
@@ -130,7 +128,6 @@ public partial class RideFixtures : RefCounted
     public int RideGameModeShop => RideGame.Mode.SHOP;
     public int RideGameModeWalk => RideGame.Mode.WALK;
     public GArray RideGameNotes => RideGame.NOTES;
-    public int RideGameParkStart => RideGame.PARK_START;
     public GArray RideGameParts => RideGame.PARTS;
     public GArray RideGameRides => RideGame.RIDES;
     public int RidePreferencesAa => RidePreferences.AA;

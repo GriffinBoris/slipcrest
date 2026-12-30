@@ -89,7 +89,7 @@ func district_name(d) -> String:
 	var activity: int = d.play.activity
 	if d.online.live:
 		return "Online races & tag"
-	if activity >= 0 and activity != 6:
+	if activity >= 0:
 		return hud_labels.FieldGamesMenu[activity]
 	return "Delivery route"
 
@@ -156,8 +156,8 @@ func menu(d, s: Vector2):
 		txt(edge+Vector2(44,198),hud_labels.FieldGamesGuide[p.row],20,PAPER)
 		var help:=["LS pitch  •  LB / RB roll  •  LS steer to spin","Hold A in a turn to drift. Land clean to bank air points."] if pad else ["Q / E pitch  •  Z / X roll  •  A / D spin","Hold Shift in a turn to drift. Land clean to bank air points."]
 		if p.row==hud_labels.FieldGamesMx:help=["Take the banked turns, then link the rollers on the return.","Best time    /    %.2f s"%p.circuit.best if p.circuit.best>0. else "The timer starts when you move. Recover restarts the run."]
-		elif p.row==5:help=["A tag reverses the chase. You have 2.7 seconds to break away.","Stay inside the flags. Most time free wins."]
-		elif p.row==4:help=["Accelerate from rest to time 0–60 mph.","Open the workshop between runs to compare gearing."]
+		elif p.row==hud_labels.FieldGamesTag:help=["A tag reverses the chase. You have 2.7 seconds to break away.","Stay inside the flags. Most time free wins."]
+		elif p.row==hud_labels.FieldGamesSpeed:help=["Accelerate from rest to time 0–60 mph.","Open the workshop between runs to compare gearing."]
 		txt(edge+Vector2(44,298),help[0],19,DIM)
 		txt(edge+Vector2(44,336),help[1],19,DIM)
 		var guide := "Freestyle    /    %d pts" % int(p.style.score)
@@ -179,7 +179,7 @@ func instruments(d,s:Vector2):
 		title=p.circuit.Cue()
 		pin=BasinMxApi.gate(p.circuit.passed+1)
 		arrow=not p.circuit.done
-	elif p.activity==5:
+	elif p.activity==hud_labels.FieldGamesTag:
 		title="Tag the truck" if p.stats.Chasing else "Escape the truck"
 		sub="TAG    /    %.1f s LEFT     •    FREE %.1f s"%[p.stats.Remaining,p.stats.FreeTime]
 		if p.stats.Shield>0.:title+="    %.1f s shield"%p.stats.Shield

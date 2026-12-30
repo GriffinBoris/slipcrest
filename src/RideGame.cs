@@ -32,8 +32,7 @@ public partial class RideGame : Node
         new GArray { "Stock", "Black", "Bronze", "White" },
         new GArray { "Stock", "Sport", "Deep" }
     };
-    public const int MARKED = Drops.WILD + 1;
-    public const int PARK_START = MARKED + 1;
+    public const int MARKED = 7;
     public static readonly GArray RIDES = new GArray { "MX 450", "ATV 700", "Sand Rail 1600", "Dune Twin 350", "Turbo UTV", "Trophy Truck" };
     public static readonly GArray DESCRIPTIONS = new GArray { "MOTOCROSS", "UTILITY QUAD", "SAND RAIL", "SPORT QUAD", "TURBO SIDE-BY-SIDE", "DESERT TRUCK" };
     public static readonly GArray PARTS = new GArray { "Tires", "Motor", "Power", "Suspension", "Pressure" };
@@ -99,7 +98,6 @@ public partial class RideGame : Node
     public string event_profile = "";
     public int rescue_length = 0;
     public int world_seed = 0;
-    public Vector2 wild = Vector2.Zero;
     public int lookout = -1;
     public GArray falls = new GArray { default(Variant), default(Variant) };
     public int site = 0;
@@ -227,7 +225,6 @@ public partial class RideGame : Node
             trails = new TrailStore(store_path);
             event_profile = store_path;
             GetTree().AutoAcceptQuit = false;
-            world_seed = GD.RandRange(1, 999999);
         }
         if (!demo && config.Load(store_path) == Error.Ok)
         {
@@ -258,8 +255,8 @@ public partial class RideGame : Node
             @event.restore(config);
             weather = Math.Clamp(config.GetValue("game", "weather", 0).AsInt32(), 0, WEATHER.Count - 1);
             trophies = Math.Clamp(config.GetValue("playground", "badges", 0).AsInt32(), 0, 3);
-            world_seed = Math.Clamp(config.GetValue("game", "seed", world_seed).AsInt32(), 0, 999999);
-            site = Math.Clamp(config.GetValue("game", "site", 0).AsInt32(), 0, CoastDrops.First + CoastDrops.Count - 1);
+            int savedSite = config.GetValue("game", "site", 0).AsInt32();
+            site = savedSite == MARKED ? MARKED : Places.Get(savedSite).Id;
             high = config.GetValue("game", "high", true).AsBool();
             compact = config.GetValue("game", "compact", false).AsBool();
             air_assist = config.GetValue("game", "air_assist", true).AsBool();
@@ -275,17 +272,12 @@ public partial class RideGame : Node
             rescue_times[0] = rescue_best;
             foreach (int k in new int[] { 1, 2 })
             {
-                rescue_times[k] = config.GetValue("stats", string.Format(CultureInfo.InvariantCulture, "rescue{0}", k), 0.0);
+                rescue_times[k] = config.GetValue("stats", $"tow{k}", 0.0);
             }
         }
         pit.load_book(config);
         atlas.load_data(config);
-        if (world_seed != 0)
-        {
-            sand.reseed(world_seed);
-        }
         restore_tracks();
-        wild = Drops.scout(sand);
         AddChild(desert);
         if (DisplayServer.GetName() != "headless")
         {
@@ -367,7 +359,7 @@ public partial class RideGame : Node
         }
         config.SetValue("game", "layout", training ? return_layout : layout);
         config.SetValue("game", "site", site);
-        config.SetValue("game", "seed", world_seed);
+        if (config.HasSectionKey("game", "seed")) config.EraseSectionKey("game", "seed");
         for (int k = 0; k < 2; k++)
         {
             config.SetValue("game", "vehicle" + k.ToString(), selection[k].AsInt32());
@@ -393,7 +385,7 @@ public partial class RideGame : Node
         config.SetValue("stats", "rescue_best", rescue_times[0].AsDouble());
         foreach (int k in new int[] { 1, 2 })
         {
-            config.SetValue("stats", string.Format(CultureInfo.InvariantCulture, "rescue{0}", k), rescue_times[k].AsDouble());
+            config.SetValue("stats", $"tow{k}", rescue_times[k].AsDouble());
         }
         config.SetValue("stats", "rescues", rescue_count);
         if (config.Save(store_path) != Error.Ok)
@@ -437,7 +429,7 @@ public partial class RideGame : Node
         }
         if (site == MARKED && !marked_available())
         {
-            site = Drops.WILD;
+            site = Places.Launch;
         }
     }
 

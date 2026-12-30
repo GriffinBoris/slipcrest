@@ -28,8 +28,6 @@ public partial class RideAtlas
             float r = i == 0 ? 17 : 9;
             if (frame.HasPoint(at)) _taken.Add(new(at.X - r, at.Y - r, 2 * r, 2 * r));
         }
-        bool region = span > 20000;
-        if (region) EasternParks(pen, frame);
         for (int pass = 0; pass < 2; pass++)
         {
             for (int i = 1; i < rows.Count; i++)
@@ -38,7 +36,6 @@ public partial class RideAtlas
                 var row = rows[i].AsGodotArray();
                 if ((i == index) != (pass == 0) || i != index && !row[2].AsBool()) continue;
                 var place = row[1].AsVector2();
-                if (region && i != index && place.X > 11000) continue;
                 var at = project(place);
                 if (!frame.Grow(-12).HasPoint(at)) continue;
                 string name = row[0].AsString().ToUpperInvariant();
@@ -55,26 +52,6 @@ public partial class RideAtlas
                 }
             }
         }
-        // The parks lie seven miles east of the canyon. Point to them.
-        if (region || span < 4000) return;
-        var parks = project(new(12288, 0));
-        if (parks.X < frame.End.X - 20) return;
-        string sign = Invariant($"EASTERN PARKS    {(12288 - center.X) / Mile:F0} MI");
-        float y = Mathf.Clamp(parks.Y, frame.Position.Y + 90, frame.End.Y - 60), end = frame.End.X - 34;
-        var plate = new Rect2(end - pen.Width(sign, size) - 14, y - 17, pen.Width(sign, size) + 40, 32);
-        pen.Plate(plate.Position.X, plate.Position.Y, plate.Size.X, plate.Size.Y, Keyline);
-        pen.Label(plate.Position.X + 10, y + 6, sign, size, Paper, true);
-        pen.Ui.DrawColoredPolygon([new(end + 6, y - 7), new(end + 18, y - 1), new(end + 6, y + 5)], Copper);
-    }
-
-    private void EasternParks(AtlasInk pen, Rect2 frame)
-    {
-        var at = project(new(12288, -800));
-        if (!frame.Grow(-60).HasPoint(at)) return;
-        float w = pen.Width("EASTERN PARKS", 21) + 8;
-        var box = new Rect2(at.X - w * .5f, at.Y - 26, w, 24);
-        _taken.Add(box);
-        pen.Label(at.X, at.Y - 6, "EASTERN PARKS", 21, Paper, true, 1, 5);
     }
 
     private void Arrow(AtlasInk pen, Vector2 at, Vector2 forward, Color color)

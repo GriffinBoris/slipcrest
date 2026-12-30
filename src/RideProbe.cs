@@ -21,7 +21,7 @@ public partial class RideProbe : RefCounted
             {
                 // Measure each layout on the same untracked run-up. Garage normally
                 // keeps the previous riders' ruts, including their cuts on the lips.
-                game.sand.reseed(game.world_seed);
+                game.sand.reseed(0);
                 game.garage();
                 game.layout = layout;
                 if (layout != 0)
@@ -157,7 +157,7 @@ public partial class RideProbe : RefCounted
             {
                 RaceRun r = rValue.As<RaceRun>();
                 ok = ok && r.sixty > 0.0 && r.sixty < 4.6;
-                GD.Print(string.Format(CultureInfo.InvariantCulture, "Salt Flats 0-60 mph  {0:F2} s", r.sixty));
+                GD.Print(string.Format(CultureInfo.InvariantCulture, "Mirage Flats 0-60 mph  {0:F2} s", r.sixty));
             }
             ok = ok && game.@event.run.Count == 2 && game.riders[0].As<Machine>().kind == 4 && game.riders[1].As<Machine>().kind == 5;
 
@@ -167,7 +167,7 @@ public partial class RideProbe : RefCounted
             game.garage();
             game.layout = 0;
             game.weather = 0;
-            game.site = CoastDrops.First + 1;
+            game.site = Places.Alder;
             game.activity = RideEvents.FREE;
             game.selection[0] = 2;
             game.launch();

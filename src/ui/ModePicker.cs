@@ -254,7 +254,7 @@ public partial class ModePicker : RefCounted
                 hint = "Choose Build a course and save a route on this landscape to unlock the race.";
             }
         }
-        if (selected == "Drop zone") hint = CoastDrops.Description(g.site);
+        if (selected == "Drop zone") hint = Places.Get(g.site).Guide;
         if (selected == "Ride") hint = $"Start at {start}. Press ↑ to change the drop zone.";
         ui.Call("txt", new Vector2(87, s.Y - 105), hint, 21, ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 0, 3);
         string help = kind < 0 || locked(g, selected) ? "A / Enter    Select" : "A / Enter    Ride";

@@ -11,23 +11,24 @@ public partial class RoomRide
     // The directory accepts Razorback. Newer rooms also advertise their
     // exact start in two spare bytes of the regular free-ride beacon.
     // This is a named local drop, never coordinates or a mid-ride warp.
+    internal static bool UsesBeacon(int id) => id >= Places.Beach && Places.Get(id).Id == id;
     private const int Departure = 216;
-    private const byte CoastTag = 0x4b;
-    private int _coast = -1, _inspected;
+    private const byte StartTag = 0x4b;
+    private int _departure = -1, _inspected;
     private ulong _waitUntil;
-    protected override int StartSite => base.StartSite == CoastDrops.Gateway && CoastDrops.Contains(_coast)
-        ? _coast : base.StartSite;
+    protected override int StartSite => base.StartSite == Places.Razor && _departure >= 0
+        ? _departure : base.StartSite;
 
     internal static void AdvertiseStart(Span<byte> beacon, int site)
     {
-        if (site != CoastDrops.Gateway && !CoastDrops.Contains(site)) return;
-        beacon[Departure] = CoastTag;
+        if (site != Places.Razor && !RoomRide.UsesBeacon(site)) return;
+        beacon[Departure] = StartTag;
         beacon[Departure + 1] = (byte)site;
     }
 
     private bool WaitingForStart()
     {
-        if (base.StartSite != CoastDrops.Gateway || room.you == 1 || rally.copper != null) return false;
+        if (base.StartSite != Places.Razor || room.you == 1 || rally.copper != null) return false;
         // As with tide and terrain repair, use the oldest surviving member.
         // An old or silent room can only delay departure briefly. Keep the
         // incoming poses and contact history for normal processing on launch.
@@ -44,7 +45,8 @@ public partial class RoomRide
             if (frame.Length != Rally.SIZE + 2 || ReadUInt16LittleEndian(frame) != leader ||
                 ReadUInt32LittleEndian(frame[2..]) != Rally.MAGIC || frame[2 + 49] != RoomPlay.EXT) continue;
             int site = frame[2 + Departure + 1];
-            if (frame[2 + Departure] == CoastTag && CoastDrops.Contains(site)) _coast = site;
+            if (frame[2 + Departure] == StartTag)
+                _departure = site == Places.Razor || UsesBeacon(site) ? site : Places.Launch;
             return false;
         }
         return now < _waitUntil && room.incoming.Count < 512;
@@ -101,7 +103,7 @@ public partial class RoomRide
     internal bool TravelTo(RideGame g, Vector2 destination)
     {
         if (!CanTravel || g.tow.attached) return false;
-        float yaw = CoastDrops.Heading(destination);
+        float yaw = Places.Heading(destination);
         if (!FindLanding(g, destination, yaw, out var landing))
         {
             g.notify_user("No clear ground here. Choose another drop.");

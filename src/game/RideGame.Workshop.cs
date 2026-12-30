@@ -63,7 +63,7 @@ public partial class RideGame
         }
         else if (label == "Tow rescue")
         {
-            return new GArray { "Pit • 30 ft", "Dunes • 90 ft", "Camp • 180 ft" }[rescue_length].AsString();
+            return new GArray { "Pit • 30 ft", "Dunes • 90 ft", "Flats • 180 ft" }[rescue_length].AsString();
         }
         else if (label == "Activity")
         {
@@ -76,10 +76,6 @@ public partial class RideGame
         else if (label == "Ghost")
         {
             return @event.visible_ghost ? "On" : "Off";
-        }
-        else if (label == "Dune seed")
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0:D6}", world_seed);
         }
         else if (label == "Rider")
         {
@@ -103,20 +99,7 @@ public partial class RideGame
         }
         else if (label == "Drop zone")
         {
-            if (activity == RideEvents.HERON) return "Heron Wash";
-            if (activity == RideEvents.DRAG)
-            {
-                return "Salt Flats";
-            }
-            if (activity == RideEvents.SPRINT)
-            {
-                return "Launch Valley";
-            }
-            if (activity == RideEvents.CUSTOM)
-            {
-                return "Saved course";
-            }
-            return place_name(site);
+            return activity == RideEvents.CUSTOM ? "Saved course" : place_name(CourseSite);
         }
         else if (label == "Air steering")
         {

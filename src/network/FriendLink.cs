@@ -135,17 +135,17 @@ public partial class FriendLink : RefCounted
 
     public static bool valid_world(byte[] data)
     {
-        return data.Length == 6 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0)) <= 999999 && data[5] < 6 && data[4] != Drops.WILD + 1 && data[4] < Drops.WILD + 2 + Parks.SITES.Count;
+        return data.Length == 6 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0)) <= 999999 && data[5] < 6;
     }
 
     // Keep the saved-world codec independent of the live server's drop list.
     internal virtual bool WashSupported => false;
-    internal bool Accepts(byte[] raw) => valid_world(raw) && (raw[4] != Parks.WashDrop || WashSupported);
+    internal bool Accepts(byte[] raw) => valid_world(raw) && (raw[4] != Places.Heron || WashSupported);
     // Current relays recognize Razorback as the nearest inland departure.
     internal int Launch(int site)
     {
-        if (CoastDrops.Contains(site)) return CoastDrops.Gateway;
-        return site == RideGame.MARKED || (site == Parks.WashDrop && !WashSupported) ? 0 : site;
+        if (this is RoomLink && RoomRide.UsesBeacon(site)) return Places.Razor;
+        return site == Places.Heron && !WashSupported ? Places.Launch : Places.Get(site).Id;
     }
 
     public bool prepare_world(byte[] profile, int seed_number, int zone, int sky)

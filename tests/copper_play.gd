@@ -107,10 +107,10 @@ func run():
 	expect(demo.works.servo.rotation.z==angle,"pause rotor")
 	hit(KEY_SPACE)
 	hit(KEY_P)
-	for i in 5:hit(KEY_DOWN)
+	for i in 2:hit(KEY_DOWN)
 	hit(KEY_ENTER)
 	await photo("tag")
-	expect(game.activity==5 and r.tagging and demo.works.ring.visible,"tag flags")
+	expect(game.activity==2 and r.tagging and demo.works.ring.visible,"tag flags")
 	expect(demo.works.support.global_basis.y.y>.85,"truck upright")
 	expect(game.stats.Remaining<60.,"clock started")
 	hit(KEY_M)
@@ -118,7 +118,7 @@ func run():
 	pad(JOY_BUTTON_A)
 	await photo("jumps")
 	expect(r.sprint and not r.tagging and not demo.works.ring.visible,"six pack")
-	for i in [1,2,3,4,6]:
+	for i in [1,2,3,4]:
 		game.visit(i)
 		g.update_scene(.016)
 		await process_frame

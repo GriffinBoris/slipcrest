@@ -8,14 +8,14 @@ namespace Slipcrest.Runtime;
 /// throttle. The longer trace keeps trees, rocks and deep water active.</summary>
 public partial class WhalebackFixture : RefCounted
 {
-    private static Vector2 Ridge => CoastDrops.Sites[2];
+    private static Vector2 Ridge => Places.Get(Places.Whale).At;
 
     public string Descent(int model, bool fast) =>
         Drive(model, 412, Ridge, Ridge.Y - 388, fast ? 60 : 18, true);
 
     public string Crossing(int model, int seed, bool north)
     {
-        var razor = Machine.SITES[2].AsVector2();
+        var razor = Places.Get(Places.Razor).At;
         var beach = CoastalFixture.Strand(razor.X, 22);
         return north ? Drive(model, seed, razor, beach.Y, 18, false)
                      : Drive(model, seed, beach, razor.Y, 18, false);
@@ -25,7 +25,6 @@ public partial class WhalebackFixture : RefCounted
     {
         using var sand = new Sand(seed);
         using var scenery = new DesertMap();
-        var wild = Drops.scout(sand);
         using var rider = Machine.Create(sand, model);
         using var riders = new GArray { rider };
         int sign = Sign(end - start.Y);
@@ -69,7 +68,7 @@ public partial class WhalebackFixture : RefCounted
                 gas = Clamp((target - speed) * .285 + .26, 0, 1);
                 brake = Clamp((speed - target) * .17, 0, .72);
             }
-            scenery.follow(sand, wild, riders);
+            scenery.follow(sand, riders);
             rider.step(dt, gas, brake, steer, 0, 0, false);
             if (rider.grounded) strike = Max(strike, rider.physics.LandingSpeed);
             longest = Max(longest, rider.last_distance);

@@ -30,7 +30,7 @@ public partial class LivingDesert : Node3D
 #endif
     public AudioStreamPlayer wings = new AudioStreamPlayer();
     public DeliveryRoute water_job;
-    public Wildlife visitors = new Wildlife(new DesertSite { key = new Vector2I(1, 1), seed_id = 596, center = new Vector2(24, 42), wildlife = 2 }, new GArray());
+    public Wildlife visitors = new Wildlife(new DesertSite { key = new Vector2I(1, 1), seed_id = 596, center = new Vector2(24, 42), wildlife = 2 });
 
     public override void _Ready()
     {
@@ -114,7 +114,7 @@ public partial class LivingDesert : Node3D
             _sites.Add(site);
             if (site.wildlife != 0 && !groups.ContainsKey(site.key))
             {
-                groups[site.key] = new Wildlife(site, chart.anchors);
+                groups[site.key] = new Wildlife(site);
             }
             double distance = DesertMap.distance_sq(site.center, eyes);
             foreach (var (kind, pose) in site.Landmarks)
@@ -182,16 +182,16 @@ public partial class LivingDesert : Node3D
         {
             wings.Stop();
         }
-        step(g.sand, g.wild, eyes, riders, g.audio_on, g.active == 2);
+        step(g.sand, eyes, riders, g.audio_on, g.active == 2);
     }
 
-    public void step(Sand terrain, Vector2 wild, GArray eyes, GArray riders) => step(terrain, wild, eyes, riders, false, false);
-    public void step(Sand terrain, Vector2 wild, GArray eyes, GArray riders, bool sound, bool stereo)
+    public void step(Sand terrain, GArray eyes, GArray riders) => step(terrain, eyes, riders, false, false);
+    public void step(Sand terrain, GArray eyes, GArray riders, bool sound, bool stereo)
     {
         if (chart.world_seed != terrain.world_seed)
         {
             groups.Clear();
-            chart.reset(terrain, wild);
+            chart.reset(terrain);
         }
         chart.refresh(terrain, eyes);
         if (placed != chart.revision)
@@ -259,7 +259,7 @@ public partial class LivingDesert : Node3D
         Vector2 p = site.center;
         if (site.key.Y == -1000000)
         {
-            p = chart.anchors[site.key.X].AsVector2() + new Vector2(22.0f, 193.0f);
+            p = Places.All[site.key.X].At + new Vector2(22.0f, 193.0f);
         }
         double h = terrain.@base(p.X, p.Y) + 33.0 + 8.0 * Math.Sin(.073 * t + phase);
         p += new Vector2((float)(18.0 * Math.Sin(t * .039 + phase)), (float)(18.0 * Math.Cos(t * .054 + phase)));
@@ -276,7 +276,7 @@ public partial class LivingDesert : Node3D
         Vector2 origin = site.center;
         if (site.key.Y == -1000000)
         {
-            origin = chart.anchors[site.key.X].AsVector2() + new Vector2(-42.0f, 211.0f);
+            origin = Places.All[site.key.X].At + new Vector2(-42.0f, 211.0f);
         }
         Vector2 p = origin + new Vector2((float)(41.0 * Math.Sin(t * .08 + phase)), (float)(26.0 * Math.Cos(t * .12 + phase)));
         double distance = Math.Sqrt(DesertMap.distance_sq(p, eyes));

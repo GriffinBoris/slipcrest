@@ -11,7 +11,7 @@ namespace Slipcrest.Runtime;
 
 public partial class FieldGames : RefCounted
 {
-    public const int MX = 7;
+    public const int Speed = 1, Tag = 2, Return = 3, MX = 4;
     public BasinCircuit circuit = new BasinCircuit();
     public FieldGarage profile = new FieldGarage();
     public string storage
@@ -43,13 +43,10 @@ public partial class FieldGames : RefCounted
         "Restore defaults"
     };
     public static readonly GArray PAINT = new GArray { "Factory", "Ember", "Glacier", "Volt", "Graphite" };
-    public static readonly GArray MENU = new GArray { "Six Pack", "Titan Bowl", "Wall Run", "Kite Ridge", "Salt Flats", "Truck tag", "Back to district", "Red Basin MX" };
+    public static readonly GArray MENU = new GArray { Places.Get(Places.Six).Name, Places.Get(Places.Mirage).Name, "Truck tag", "Back to district", "Red Basin MX" };
     public static readonly GArray GUIDE = new GArray
     {
         "Link six landings down the marked rhythm lane.",
-        "Carve the bowl and earn points for clean rotations.",
-        "Carry speed up the face, then turn across the wall.",
-        "Use the pennants to line up the stepped jumps.",
         "Test your launch, 0–60 and best speed on the dry lake.",
         "60 seconds. Touch the truck, then evade it. Escape longest to win.",
         "Return to the service lane at Copper Wells.",
@@ -69,7 +66,7 @@ public partial class FieldGames : RefCounted
         "Return this vehicle to its starting setup."
     };
     public static readonly GArray DEFAULT = new GArray { 0, 3, 3, 0, 0, 0, 0, 0, 0, 0 };
-    public static readonly Vector2 ORIGIN = new Vector2(11469.0f, -450.0f);
+    public static readonly Vector2 ORIGIN = Places.Get(Places.Mirage).At + new Vector2(0, 440);
     public const double RADIUS = 94.0;
     public GArray builds
     {
@@ -231,7 +228,7 @@ public partial class FieldGames : RefCounted
         }
         game.replay.discontinuity();
         activity = k;
-        route.outside = new GArray { 1, 2, 3, 4, 5, MX }.Contains(k);
+        route.outside = k is Speed or Tag or MX;
         route.sprint = false;
         route.tagging = false;
         route.clean = false;
@@ -239,10 +236,10 @@ public partial class FieldGames : RefCounted
         route.cooldown = 0.0;
         style = new RaceRun();
         stats.ResetSpeed();
-        assets.ring.Visible = k == 5;
-        if (k == 0 || k == 6)
+        assets.ring.Visible = k == Tag;
+        if (k == 0 || k == Return)
         {
-            if (k == 6)
+            if (k == Return)
             {
                 activity = -1;
             }
@@ -258,11 +255,11 @@ public partial class FieldGames : RefCounted
             circuit.Reset(grid);
             return;
         }
-        Vector2 p = k == 5 ? ORIGIN : Parks.SITES[new GArray { 0, 1, 0, 2, 5 }[k].AsInt32()].AsVector2();
+        Vector2 p = k == Tag ? ORIGIN : Places.Get(Places.Mirage).At;
         game.clear_fall(0);
         game.riders[0].As<Machine>().spawn(p);
         game.cameras[0].As<ChaseCamera>().initialized = false;
-        if (k == 5)
+        if (k == Tag)
         {
             reset_tag();
         }
@@ -290,7 +287,7 @@ public partial class FieldGames : RefCounted
                 save();
             }
         }
-        if (activity == 5)
+        if (activity == Tag)
         {
             Vector2 p = new Vector2(m.p.X, m.p.Z);
             if (p.DistanceTo(ORIGIN) > RADIUS)

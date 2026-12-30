@@ -11,7 +11,6 @@ public partial class RideGame
     public void launch(int driver)
     {
         clear();
-        atlas.generate(world_seed);
         if (joining_rescue)
         {
             joining_rescue = false;
@@ -28,7 +27,7 @@ public partial class RideGame
             {
                 sand.reseed(0);
             }
-            Vector2 start = new GArray { Vector2.Zero, Parks.SITES[1].AsVector2(), Parks.SITES[4].AsVector2() }[rescue_length].AsVector2();
+            Vector2 start = Places.Get(rescue_length switch { 1 => Places.Sea, 2 => Places.Mirage, _ => Places.Launch }).At;
             rescue.Reset(driver, sand.soil, start, rescue_length);
         }
         else if (site == MARKED)
@@ -44,7 +43,7 @@ public partial class RideGame
         {
             Vector2 at = start_at(site);
             area_center = OpenRoom ? Vector2.Zero : at;
-            double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : CoastDrops.Heading(site);
+            double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : Places.Get(site).Heading;
             if (activity == RideEvents.CUSTOM && !@event.worlds.ContainsKey(world_seed))
             {
                 activity = RideEvents.BUILD;
@@ -82,8 +81,8 @@ public partial class RideGame
             else
             {
                 double across = active == 2 ? (i == 0 ? 1 : -1) * 1.86 : 0.0;
-                float yaw = CoastDrops.Heading(site);
-                create_player(i, CoastDrops.Lane(start_at(site), yaw, (float)across), yaw);
+                float yaw = Places.Get(site).Heading;
+                create_player(i, Places.Lane(start_at(site), yaw, (float)across), yaw);
             }
         }
         desert.conditions(weather, 0.0, riders);
@@ -136,8 +135,8 @@ public partial class RideGame
         }
         else if (start)
         {
-            float yaw = CoastDrops.Heading(site);
-            riders[i].As<Machine>().spawn(CoastDrops.Lane(start_at(site), yaw, active == 2 ? (i == 0 ? 1.86f : -1.86f) : 0), yaw);
+            float yaw = Places.Get(site).Heading;
+            riders[i].As<Machine>().spawn(Places.Lane(start_at(site), yaw, active == 2 ? (i == 0 ? 1.86f : -1.86f) : 0), yaw);
         }
         else
         {

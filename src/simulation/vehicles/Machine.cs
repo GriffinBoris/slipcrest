@@ -43,16 +43,6 @@ public partial class Machine : RefCounted
     public const int TWIN = 3;
     public const int UTV = 4;
     public const int TRUCK = 5;
-    public static readonly GArray SITES = new GArray
-    {
-        new Vector2(0, 0),
-        new Vector2(1130, 928),
-        new Vector2(-828, -1104),
-        new Vector2(-1990, 2106),
-        new Vector2(-5216, 7240),
-        new Vector2(44, 1148)
-    };
-    public static readonly GArray PLACES = new GArray { "Launch Valley", "The Great Sea", "Razorback", "Crescent Basin", "High Divide", "Star Pass" };
     // Typed scene, save and HUD interface. The simulation owns all mutable
     // physics state, including the wheel objects referenced by this view.
     public VehicleDynamics physics = new VehicleDynamics();

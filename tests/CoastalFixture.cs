@@ -22,7 +22,6 @@ public partial class CoastalFixture : RefCounted
         Vector2 At(float x) => Strand(x, lane);
         using var sand = new Sand(east ? 412 : 19);
         using var scenery = new DesertMap();
-        var wild = Drops.scout(sand);
         using var rider = Machine.Create(sand, model);
         using var riders = new GArray { rider };
         var start = At(-sign * 940);
@@ -55,7 +54,7 @@ public partial class CoastalFixture : RefCounted
                 gas = Clamp((target - speed) * .265 + .26, 0, 1);
                 brake = Clamp((speed - target) * .177, 0, .81);
             }
-            scenery.follow(sand, wild, riders);
+            scenery.follow(sand, riders);
             rider.step(dt, gas, brake, steer, 0, 0, false);
             var before = rider.p;
             scenery.contact(rider);

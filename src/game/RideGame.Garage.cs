@@ -70,33 +70,18 @@ public partial class RideGame
 
     public string place_name(int zone) => PlaceName(zone);
 
-    internal static string PlaceName(int zone)
-    {
-        if (zone >= CoastDrops.First) return CoastDrops.Names[zone - CoastDrops.First];
-        if (zone >= PARK_START)
-        {
-            return Parks.PLACES[zone - PARK_START].AsString();
-        }
-        if (zone == MARKED)
-        {
-            return "Marked line";
-        }
-        return zone == Drops.WILD ? "Wild Dunes" : Machine.PLACES[zone].AsString();
-    }
+    internal static string PlaceName(int zone) => zone == MARKED ? "Marked line" : Places.Get(zone).Name;
 
-    public Vector2 start_at(int zone)
+    public Vector2 start_at(int zone) => zone == MARKED && marked_available()
+        ? saved_marks[0].AsGodotArray()[0].AsVector2() : Places.Get(zone).At;
+
+    private int CourseSite => activity switch
     {
-        if (zone >= CoastDrops.First) return CoastDrops.Sites[zone - CoastDrops.First];
-        if (zone >= PARK_START)
-        {
-            return Parks.SITES[zone - PARK_START].AsVector2();
-        }
-        if (zone == MARKED)
-        {
-            return saved_marks[0].AsGodotArray()[0].AsVector2();
-        }
-        return zone == Drops.WILD ? wild : Machine.SITES[zone].AsVector2();
-    }
+        RideEvents.HERON => Places.Heron,
+        RideEvents.DRAG => Places.Mirage,
+        RideEvents.SPRINT => Places.Launch,
+        _ => site
+    };
 
     public int overview()
     {
@@ -110,28 +95,9 @@ public partial class RideGame
         {
             return -1;
         }
-        if (new GArray { "Activity", "Drop zone" }.Contains(labels[cursor]))
-        {
-            if (activity == RideEvents.HERON) return PARK_START + Parks.WASH;
-            if (activity == RideEvents.DRAG)
-            {
-                return PARK_START + 5;
-            }
-            if (activity == RideEvents.SPRINT)
-            {
-                return 0;
-            }
-            if (activity == RideEvents.CUSTOM || labels[cursor].AsString() == "Activity")
-            {
-                return -1;
-            }
-            return site;
-        }
-        if (labels[cursor].AsString() == "Dune seed")
-        {
-            return Drops.WILD;
-        }
-        return -1;
+        string row = labels[cursor].AsString();
+        if (row is not ("Activity" or "Drop zone") || activity == RideEvents.CUSTOM) return -1;
+        return row == "Activity" && !RideEvents.FixedCourse(activity) ? -1 : CourseSite;
     }
 
     // A long two-vehicle orbit can put the camera behind the ridge. Clear
@@ -186,7 +152,7 @@ public partial class RideGame
             }
             fields[0].As<GroundMesh>().wind_at(sand.airflow(menu_time));
             Vector3 menuRay = new Vector3((float)(.22 * Math.Sin(menu_time * .155)), 0.0f, 1.0f).Normalized();
-            menuRay = menuRay.Rotated(Vector3.Up, CoastDrops.Heading(zone));
+            menuRay = menuRay.Rotated(Vector3.Up, Places.Get(zone).Heading);
             Vector3 look = ground + menuRay * 96.0f;
             cam.Far = 5400.0f;
             cam.Fov = 51.0f;

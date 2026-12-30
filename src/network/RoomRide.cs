@@ -44,13 +44,13 @@ public partial class RoomRide : FriendRide
         if (action is "host" or "public" or "camp" or "join" or "browse")
         {
             camp = new RoomCamp();
-            _coast = -1;
+            _departure = -1;
             _waitUntil = 0;
             _inspected = 0;
         }
         if (action == "camp")
         {
-            byte[] world = RoomCamp.ReadWorld(g, out _coast);
+            byte[] world = RoomCamp.ReadWorld(g, out _departure);
             if (!room.Accepts(world))
             {
                 g.lobby.message = "Camp save unavailable";
@@ -67,7 +67,7 @@ public partial class RoomRide : FriendRide
         else if (action is "host" or "public")
         {
             int selected = rally.copper == null ? g.lobby.zone : g.site;
-            if (CoastDrops.Contains(selected)) _coast = selected;
+            if (RoomRide.UsesBeacon(selected)) _departure = selected;
             int zone = room.Launch(selected);
             if (!room.prepare_world(profile(g), g.world_seed, zone, g.weather))
             {
@@ -119,9 +119,9 @@ public partial class RoomRide : FriendRide
         warned_version = false;
         int seat = room.seats[room.you].AsInt32();
         launch_offset = new Vector2((float)((seat % 5 - 2) * 6.0), (float)(-(seat / 5) * 8.0));
-        if (CoastDrops.Contains(g.site))
+        if (RoomRide.UsesBeacon(g.site))
         {
-            float angle = CoastDrops.Heading(g.site);
+            float angle = Places.Get(g.site).Heading;
             launch_offset = Grid(seat, angle);
             if (FindLanding(g, origin, angle, out var spot)) launch_offset = spot - origin;
         }
@@ -131,7 +131,7 @@ public partial class RoomRide : FriendRide
         }
         else
         {
-            g.riders[0].As<Machine>().spawn(origin + launch_offset, CoastDrops.Heading(g.site));
+            g.riders[0].As<Machine>().spawn(origin + launch_offset, Places.Get(g.site).Heading);
         }
         room.mine = profile(g);
         if (g.cameras.Count != 0)
@@ -738,7 +738,7 @@ public partial class RoomRide : FriendRide
             }
             if (cmd == "restart")
             {
-                m.spawn(origin + launch_offset, CoastDrops.Heading(g.site));
+                m.spawn(origin + launch_offset, Places.Get(g.site).Heading);
             }
             else
             {

@@ -8,12 +8,12 @@ namespace Slipcrest.Gameplay;
 public partial class HeronRun : RefCounted
 {
     public const int Ford = 1, Bank = 2, Count = 4;
-    public static readonly Vector2 Start = new(Wash.X - 14, 158);
-    public static readonly Vector2 Finish = new(Wash.X - 9, 381);
+    public static readonly Vector2 Start = new(Wash.X - 14, Wash.Z - 102);
+    public static readonly Vector2 Finish = new(Wash.X - 9, Wash.Z + 121);
     private static readonly Vector2[] Water =
-        [new(Wash.X - 6, 226), new(Wash.X - 5, 258), new(Wash.X - 5, 283), Finish];
+        [new(Wash.X - 6, Wash.Z - 34), new(Wash.X - 5, Wash.Z - 2), new(Wash.X - 5, Wash.Z + 23), Finish];
     private static readonly Vector2[] Rim =
-        [new(Wash.X - 57, 226), new(Wash.X - 65, 258), new(Wash.X - 69, 283), Finish];
+        [new(Wash.X - 57, Wash.Z - 34), new(Wash.X - 65, Wash.Z - 2), new(Wash.X - 69, Wash.Z + 23), Finish];
 
     // Each gate spans a constant-Z plane. The first crossing commits only
     // that rider to the chosen line. Both paths rejoin at the same checker.
@@ -89,10 +89,10 @@ public partial class HeronRun : RefCounted
         {
             _last = (Line, Next) switch
             {
-                (Ford, 2) => new(Wash.X - 6, 259),
-                (Bank, 2) => new(Wash.X - 65, 259),
-                (Ford, _) => new(Wash.X - 6, 329),
-                _ => new(Wash.X - 56, 310)
+                (Ford, 2) => new(Wash.X - 6, Wash.Z - 1),
+                (Bank, 2) => new(Wash.X - 65, Wash.Z - 1),
+                (Ford, _) => new(Wash.X - 6, Wash.Z + 69),
+                _ => new(Wash.X - 56, Wash.Z + 50)
             };
             _last.X += lane;
         }

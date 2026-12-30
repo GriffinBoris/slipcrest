@@ -97,7 +97,7 @@ public partial class RideGame
             bool wash = RoomLink.SupportsWash(room_endpoint);
             lobby = new FriendLobby
             {
-                has_camp = camp.Length != 0 && (camp[4] != Parks.WashDrop || wash)
+                has_camp = camp.Length != 0 && (camp[4] != Places.Heron || wash)
             };
             lobby.ChooseStart(site, wash);
             lobby.addresses = new GArray { FriendLobby.INTERNET, FriendLobby.DIRECT } + FriendLink.addresses();
@@ -160,21 +160,6 @@ public partial class RideGame
             cursor = layout != 0 ? 0 : 1;
             showcase();
         }
-        else if (label == "Dune seed")
-        {
-            save_tracks();
-            world_seed = cmd != "ok" ? Mathf.PosMod(world_seed + d, 1000000) : GD.RandRange(1, 999999);
-            sand.reseed(world_seed);
-            if (activity == RideEvents.CUSTOM)
-            {
-                activity = RideEvents.FREE;
-            }
-            restore_tracks();
-            wild = Drops.scout(sand);
-            site = Drops.WILD;
-            showcase();
-            save_stats();
-        }
         else if (label == "Ride" || label == "Tow rescue")
         {
             if (label == "Tow rescue" && cmd != "ok")
@@ -221,7 +206,7 @@ public partial class RideGame
                 notify_user("Fixed course   •   Choose Free ride to change the drop zone");
                 return;
             }
-            site = CoastDrops.Next(site, d, marked_available(), true);
+            site = Places.Next(site, d, marked_available(), true);
         }
         else if (label == "Controls")
         {

@@ -215,7 +215,7 @@ public partial class CopperGame
     {
         waypoint = 0;
         panel(0);
-        play.visit(index switch { 4 => 0, 5 => FieldGames.MX, _ => 6 });
+        play.visit(index switch { 4 => 0, 5 => FieldGames.MX, _ => FieldGames.Return });
         if (index is 2 or 3) CopperRun.drop(route, g, index - 1);
         RefreshView();
     }

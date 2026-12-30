@@ -21,7 +21,6 @@ public partial class SundialFixture : RefCounted
     {
         using var sand = new Sand(seed);
         using var scenery = new DesertMap();
-        var wild = Drops.scout(sand);
         using var rider = Machine.Create(sand, 4);
         using var riders = new GArray { rider };
         foreach (var trail in SundialTrail.All)
@@ -31,7 +30,7 @@ public partial class SundialFixture : RefCounted
                 var p = trail.At(at);
                 float h = (float)sand.@base(p.X, p.Y);
                 rider.p = new(p.X, h + .9f, p.Y);
-                scenery.follow(sand, wild, riders);
+                scenery.follow(sand, riders);
                 var dir = trail.Forward(at);
                 var overlap = scenery.obstacles.Deepest(rider.p, new(dir.X, 0, dir.Y), 3, 1.5,
                     scenery.obstacles.Obstacle(p));
@@ -52,7 +51,6 @@ public partial class SundialFixture : RefCounted
         Vector2 Ahead(float distance) => trail.At(reverse ? trail.Length - distance : distance);
         using var sand = new Sand(reverse ? 412 : 0);
         using var scenery = new DesertMap();
-        var wild = Drops.scout(sand);
         using var rider = Machine.Create(sand, model);
         using var riders = new GArray { rider };
         var nose = Ahead(5) - Ahead(0);
@@ -110,7 +108,7 @@ public partial class SundialFixture : RefCounted
                 gas = Clamp((goal - speed) * .265 + .26, 0, 1);
                 brake = Clamp((speed - goal) * .177, 0, .81);
             }
-            scenery.follow(sand, wild, riders);
+            scenery.follow(sand, riders);
             rider.step(dt, gas, brake, turn, 0, 0, false);
             var before = rider.p;
             scenery.contact(rider);

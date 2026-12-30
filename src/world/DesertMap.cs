@@ -51,7 +51,6 @@ public partial class DesertMap : RefCounted
         new GArray { "Wash", "Basin", "Vale" },
         new GArray { "Breaks", "Shelf", "Stones" }
     };
-    public GArray anchors = new GArray();
     public GDict active = new GDict();
     public GArray centers = new GArray();
     public int world_seed = -1;
@@ -65,14 +64,12 @@ public partial class DesertMap : RefCounted
         obstacles.District(District.GARAGE, District.MINE, District.SHOPS.Select(item => item.AsVector2()).ToArray(), District.CRUSHERS.Select(item => item.AsVector2()).ToArray());
     }
 
-    public void reset(Sand terrain, Vector2 wild)
+    public void reset(Sand terrain)
     {
         active.Clear();
         obstacles.Clear();
         centers.Clear();
         Trails.Reset();
-        anchors = Machine.SITES + new GArray { wild } + Parks.SITES;
-        if (!terrain.field.Flooded) anchors.RemoveAt(Machine.SITES.Count + 1 + Parks.WASH);
         world_seed = terrain.world_seed;
         regional.Seed = world_seed ^ SALT;
         regional.NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
@@ -113,10 +110,9 @@ public partial class DesertMap : RefCounted
         {
             return true;
         }
-        foreach (Variant aValue in anchors)
+        foreach (ref readonly var place in Places.All)
         {
-            Vector2 a = aValue.AsVector2();
-            Vector2 local = p - a;
+            Vector2 local = p - place.At;
             if (local.LengthSquared() < 118.0 * 118.0 || (Math.Abs(local.X) < 39.0 && local.Y > 0.0 && local.Y < 180.0))
             {
                 return true;
@@ -130,18 +126,10 @@ public partial class DesertMap : RefCounted
         return OnCourse(p);
     }
 
-    // The timing strip, its braking area and the run-out below every park
-    // start. Scenery belonging to those places has to stay off them as well.
     private static bool OnCourse(Vector2 p)
     {
-        Vector2 strip = p - Parks.SITES[5].AsVector2();
-        if (Math.Abs(strip.X) < 64 && strip.Y is > -80 and < 1290) return true;
-        foreach (Variant start in Parks.SITES)
-        {
-            Vector2 local = p - start.AsVector2();
-            if (Math.Abs(local.X) < 26 && local.Y is > -18 and < 345) return true;
-        }
-        return false;
+        Vector2 strip = p - Places.Get(Places.Mirage).At;
+        return Math.Abs(strip.X) < 64 && strip.Y is > -80 and < 1190 || Wash.Contains(p.X, p.Y);
     }
 
     // An arch or a spire stands on several metres of rock. Measure the ground
@@ -194,33 +182,25 @@ public partial class DesertMap : RefCounted
         site.yaw = rng.RandfRange((float)(-Math.PI), (float)Math.PI);
         if (key.Y == -1000000)
         {
-            int index = key.X;
-            Vector2 start = anchors[index].AsVector2();
-            double side = index % 2 == 0 ? -1.0 : 1.0;
-            site.center = start + new Vector2((float)(side * rng.RandfRange(42.0f, 58.0f)), rng.RandfRange(71.0f, 98.0f));
-            site.style = new GArray { ARCH, STEPPE, NEEDLES, GROVE, NEEDLES, CAMP, ARCH, SCREE, NEEDLES, STEPPE, ARCH, GROVE, SCREE, GROVE }[index].AsInt32();
-            if (index == Machine.SITES.Count + 1 + Parks.WASH) site.center = start + new Vector2(-106, 73);
-            if (index == Machine.SITES.Count + 1 + 5) site.center = start + new Vector2(-104, 86);
-            site.yaw = side * .48;
-            if (index == 0)
+            ref readonly var place = ref Places.All[key.X];
+            site.center = place.At + place.Offset;
+            site.style = place.Landmark;
+            if (place.Id == Places.Launch)
             {
-                // Move the window along the grade for each seed. The
-                // pillars always straddle the approach from Launch Valley.
                 var gate = SundialTrail.All[0];
-                float station = 53 + .55f * (site.center.Y - 84);
-                site.center = gate.At(station);
-                var forward = gate.Forward(station);
+                site.center = gate.At(53);
+                var forward = gate.Forward(53);
                 site.yaw = Mathf.Atan2(forward.X, forward.Y);
             }
-            site.wildlife = new GArray { 0, 1, 3, 5, 6, 9, 11 }.Contains(index) ? 2 : 1;
-            site.balloon = new GArray { 0, 3, 5, 6, 9 }.Contains(index);
-            site.whirlwind = new GArray { 0, 1, 2, 4, 7, 8, 10, 12 }.Contains(index);
+            site.wildlife = place.Herd ? 2 : 1;
+            site.balloon = place.Balloon;
+            site.whirlwind = place.Dust;
         }
         else
         {
             Vector2 center = ((Vector2)key + new Vector2(.5f, .5f)) * (float)CELL;
             site.center = center + new Vector2(rng.RandfRange(-.36f, .36f), rng.RandfRange(-.36f, .36f)) * (float)CELL;
-            if (site.center.Y < -1850 || @protected(site.center))
+            if (Math.Abs(site.center.X) > 2046 || site.center.Y is < -1850 or > 2556 || @protected(site.center))
             {
                 return null;
             }
@@ -232,10 +212,6 @@ public partial class DesertMap : RefCounted
             if (relief > 6.0 || moisture < -.24)
             {
                 site.style = chance < .22 ? NEEDLES : (chance < .29 ? ARCH : SCREE);
-            }
-            else if (chance < .09 && relief < 2.8)
-            {
-                site.style = CAMP;
             }
             else if (moisture > .16 && chance < .67)
             {
@@ -429,9 +405,9 @@ public partial class DesertMap : RefCounted
             }
         }
         GDict wanted = new GDict();
-        for (int n = 0; n < anchors.Count; n++)
+        for (int n = 0; n < Places.All.Length; n++)
         {
-            if (distance_sq(anchors[n].AsVector2(), eyes) < (RANGE + 125.0) * (RANGE + 125.0))
+            if (distance_sq(Places.All[n].At, eyes) < (RANGE + 125.0) * (RANGE + 125.0))
             {
                 wanted[new Vector2I(n, -1000000)] = true;
             }
@@ -475,11 +451,11 @@ public partial class DesertMap : RefCounted
         return true;
     }
 
-    public void follow(Sand terrain, Vector2 wild, GArray riders)
+    public void follow(Sand terrain, GArray riders)
     {
         if (world_seed != terrain.world_seed)
         {
-            reset(terrain, wild);
+            reset(terrain);
         }
         // A long ride calls this at 120 Hz. Reuse the active district
         // between cell crossings and skip both transient position arrays.

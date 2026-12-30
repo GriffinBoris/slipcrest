@@ -9,13 +9,13 @@ namespace Slipcrest.Runtime;
 
 public partial class GarageMenu : RefCounted
 {
-    public static readonly GArray SPLIT_SETUP = new GArray { "Ride", "Activity", "Screen", "Rider 1", "Rider 2", "Drop zone", "Weather", "Dune seed", "Sandworms", "Back" };
+    public static readonly GArray SPLIT_SETUP = new GArray { "Ride", "Activity", "Screen", "Rider 1", "Rider 2", "Drop zone", "Weather", "Sandworms", "Back" };
     public static readonly GDict PAGES = new GDict
     {
         ["Single Player"] = ModePicker.SOLO,
         ["Multiplayer"] = new GArray { "Ride with friend", "Online events", "Split screen", "Back" },
         ["Split screen"] = ModePicker.SPLIT,
-        ["Ride setup"] = new GArray { "Ride", "Activity", "Rider 1", "Drop zone", "Weather", "Dune seed", "Sandworms", "Back" },
+        ["Ride setup"] = new GArray { "Ride", "Activity", "Rider 1", "Drop zone", "Weather", "Sandworms", "Back" },
         ["Settings"] = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Air steering", "Audio", "Back" }
     };
     public static readonly GDict HINTS = new GDict
@@ -34,7 +34,6 @@ public partial class GarageMenu : RefCounted
         ["Preferences"] = "Adjust handling, frame target, HUD and sound.",
         ["Updates"] = "Check for a new version of Slipcrest.",
         ["Settings"] = "Controls, display, handling and sound.",
-        ["Dune seed"] = "Choose a landscape or select to generate a new one.",
         ["Sandworms"] = "Toggle sandworms in free ride.",
         ["Graphics"] = "Select High or Performance. Set resolution in Preferences."
     };
@@ -91,7 +90,7 @@ public partial class GarageMenu : RefCounted
             {
                 actions.Add("Rider 2");
             }
-            actions += new GArray { "Workshop", "Activity", "Drop zone", "Weather", "Dune seed", "Sandworms", "Controls", "Preferences" } + RideEvents.NAMES.GetSliceRange(1, RideEvents.NAMES.Count);
+            actions += new GArray { "Workshop", "Activity", "Drop zone", "Weather", "Sandworms", "Controls", "Preferences" } + RideEvents.NAMES.GetSliceRange(1, RideEvents.NAMES.Count);
             if (g.updates.enabled())
             {
                 actions.Add("Updates");
@@ -311,7 +310,7 @@ public partial class GarageMenu : RefCounted
         }
         if (selected == "Drop zone" && g.activity == RideEvents.FREE)
         {
-            hint = CoastDrops.Description(g.site);
+            hint = Places.Get(g.site).Guide;
         }
         if (page != "Multiplayer")
         {
@@ -345,7 +344,7 @@ public partial class GarageMenu : RefCounted
         if (selected == "Drop zone")
         {
             title = g.overview() >= 0 ? g.place_name(g.overview()) : g.value(selected);
-            detail = string.Format(CultureInfo.InvariantCulture, "SEED   {0:D6}", g.world_seed);
+            detail = g.value("Weather").ToUpperInvariant();
         }
         else if (selected == "Tow rescue")
         {

@@ -18,6 +18,8 @@ public partial class HudLabels : RefCounted
     public GArray FieldGamesGuide => FieldGames.GUIDE;
     public GArray FieldGamesHints => FieldGames.HINTS;
     public GArray FieldGamesMenu => FieldGames.MENU;
+    public int FieldGamesSpeed => FieldGames.Speed;
+    public int FieldGamesTag => FieldGames.Tag;
     public int FieldGamesMx => FieldGames.MX;
     public GArray KeyBindingsLabels => KeyBindings.LABELS;
     public GArray MachineDrawbar => Machine.DRAWBAR;

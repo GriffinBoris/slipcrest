@@ -33,8 +33,11 @@ public partial class RideAtlas : RefCounted
     public GDict visits = new GDict();
     public Variant drop = default(Variant);
     public double @record = 0.0;
-    public Vector2[] caches = Array.Empty<Vector2>();
-    public int world = -1;
+    public readonly Vector2[] caches =
+    [
+        new(-115, 286), new(1080, 807), new(-1003, -1090),
+        new(521, -680), new(-894, 1145), new(246, 940)
+    ];
 
     public void load_data(ConfigFile cfg)
     {
@@ -89,22 +92,6 @@ public partial class RideAtlas : RefCounted
         rows.Clear();
         chart = null;
         sample = 0.0;
-    }
-
-    public void generate(int seed_value)
-    {
-        if (world == seed_value)
-        {
-            return;
-        }
-        world = seed_value;
-        caches = [];
-        RandomNumberGenerator rng = new RandomNumberGenerator();
-        rng.Seed = (ulong)(seed_value ^ 0x375b7a);
-        for (int i = 0; i < 6; i++)
-        {
-            Append(ref caches, Machine.SITES[i].AsVector2() + Vector2.FromAngle(rng.RandfRange(.68f, 2.5f)) * rng.RandfRange(145.0f, 350.0f));
-        }
     }
 
     public static Vector2 flat(Machine m)
@@ -287,10 +274,12 @@ public partial class RideAtlas : RefCounted
             OpenCourse(g);
             return;
         }
-        // Keep the coast on the first page even when nine riders share pins.
-        for (int k = 0; k < CoastDrops.Count; k++)
-            if (local(g) || g.inside_area(CoastDrops.Sites[k]))
-                rows.Add(new GArray { CoastDrops.Names[k], CoastDrops.Sites[k], true });
+        foreach (ref readonly var place in Places.All)
+        {
+            if (place.Id == Places.Heron && !g.sand.field.Flooded) continue;
+            if (local(g) || g.inside_area(place.At))
+                rows.Add(new GArray { place.Name, place.At, true });
+        }
         if (g.session is RoomRide)
         {
             foreach (Variant id in ((RoomRide)g.session).rally.extra.pins.Keys)
@@ -301,25 +290,6 @@ public partial class RideAtlas : RefCounted
                     ((RoomRide)g.session).rally.extra.pins[id],
                     false
                 });
-            }
-        }
-        for (int j = 0; j < District.NAMES.Count; j++)
-        {
-            if (local(g) || g.inside_area(District.SITES[j].AsVector2()))
-            {
-                rows.Add(new GArray { District.NAMES[j].AsString(), District.SITES[j].AsVector2(), true });
-            }
-        }
-        for (int i = 0; i < CoastDrops.First; i++)
-        {
-            if (i == RideGame.MARKED || (i == Parks.WashDrop && !g.sand.field.Flooded))
-            {
-                continue;
-            }
-            Vector2 at = g.start_at(i);
-            if (local(g) || g.inside_area(at))
-            {
-                rows.Add(new GArray { g.place_name(i), at, true });
             }
         }
         if (local(g))

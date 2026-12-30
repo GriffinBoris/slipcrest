@@ -55,8 +55,8 @@ public partial class RideAtlas
         if (_dropRoad < 0)
         {
             var at = drop.AsVector2();
-            var angle = CoastDrops.Heading(at);
-            m.spawn(CoastDrops.Lane(at, angle, 4 * i), angle);
+            var angle = Places.Heading(at);
+            m.spawn(Places.Lane(at, angle, 4 * i), angle);
             return;
         }
         var trail = SundialTrail.All[_dropRoad];

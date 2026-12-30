@@ -39,7 +39,7 @@ public partial class RideEvents : Node3D
         "P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
         "Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
         "Race through your saved gates in order. Change the route in Build a course.",
-        "Go flat out on the Salt Flats. Compare 0–60, finish time and trap speed.",
+        "Go flat out on Mirage Flats. Compare 0–60, finish time and trap speed.",
         "Pick blue for two water crossings or orange for the dry bank. Stay on your line to the checker."
     };
     public const double TRACE_HZ = 12.0;
@@ -206,7 +206,7 @@ public partial class RideEvents : Node3D
         }
         else if (kind == DRAG)
         {
-            origin = Parks.SITES[5].AsVector2();
+            origin = Places.Get(Places.Mirage).At;
             direction = 0.0;
             width = 16.0;
             limit = 60.0;
