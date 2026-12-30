@@ -332,6 +332,9 @@ public partial class RidePreferences : RefCounted
         sun.ShadowEnabled = values[SHADOWS].AsInt32() != 3;
         bool @short = values[SHADOWS].AsInt32() == 1 || (values[SHADOWS].AsInt32() == 0 && !full_detail);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(@short ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
+        // Two near cascades keep the same grain in a quarter of the map. Tree crowns
+        // fill it many times over, so its area is most of what a wood costs.
+        RenderingServer.DirectionalShadowAtlasSetSize(@short ? 2048 : 4096, true);
         if (@short)
         {
             sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
