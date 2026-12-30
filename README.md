@@ -13,15 +13,16 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.36.0
+## New in 0.37.0
 
-- Sand gives way more. Machines slide wider, take longer to straighten and slow down sooner, and a thick trail of dust hangs behind them.
-- Every vehicle has its own suspension and springy tires. The rail, UTV and truck roll over on their cages and often drive away. Bikes and quads throw the rider and tumble on.
-- Sandstorms form in different parts of the desert, wander across it and fall apart. You see the wall coming, lose the light inside it and find your tracks buried when it has passed. Or you ride around it.
-- Whetstone Mesa opens at the western rim, with slickrock domes, fins, slots and a boulder garden.
-- Ground, water and plants have real depth. Mud builds up on machines and riders, dries, cracks and washes off in water.
-- Copper Wells, the ore yard, the oryx and the ravens are rebuilt. The pause menu has new pages, and you choose your start on the map.
-- Everyone in an online ride needs 0.36.0.
+- You hold the slide. The bars no longer steer against it for you. Hold gas, brake and full steer to swing any machine round its nose in a donut, and ease off the brake to open the circle.
+- Tires that slide through sand dig in, plow and slow down at any speed instead of gliding. Buried wheels climb out by grip, so rock back and forth.
+- Water pushes on the wheels. Machines wade, plow and skim by speed, and leave a wake with foam and spray. Real surf rolls onto Kestrel Beach and Whaleback Dunes, with lulls to ride out in.
+- All six engines sound fuller and climb smoothly through three long gears. The turbo and the truck's supercharger whistle faintly. The ticking, clanking and wind rush are gone, and ground and water sounds are quieter.
+- In the air you can only tilt a machine as far as your body reaches. Hold the rear brake with a direction to throw a flip, spin or whip.
+- Sandstorms form in different places, wander and fall apart, and rise out of blowing dust instead of a hard edge.
+- The drop zone map, pause menu, vehicle changes and first ride no longer freeze for long.
+- Online riders share the same clock, tracks and holes. Everyone needs 0.37.0.
 
 ## Play
 
@@ -55,6 +56,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
 | Standing burnout / pivot | RT + LT | W + S | ↑ + ↓ |
+| Donut, less brake for a wider circle | RT + LT + left stick | W + S + A / D | ↑ + ↓ + ← / → |
 | Steer on the ground, turn a little in the air | Left stick left / right | A / D | ← / → |
 | Weight back / forward, nose up / down in the air | Left stick down / up | Q / E | I / K |
 | Lean, or tilt sideways in the air | LB / RB | Z / X | J / L |
