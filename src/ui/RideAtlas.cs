@@ -3,6 +3,7 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using System.Globalization;
+using Slipcrest.Simulation.Terrain;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -40,32 +41,31 @@ public partial class RideAtlas : RefCounted
     public double @record = 0.0;
     public readonly Vector2[] caches =
     [
-        new(-115, 286), new(1080, 807), new(-1003, -1090),
-        new(521, -680), new(-894, 1145), new(246, 940)
+        new(2232, 590), new(1284, 980), new(1400, -700),
+        new(-2088, -862), new(-1406, 2152), new(288, 488)
     ];
 
     public void load_data(ConfigFile cfg)
     {
-        var times = cfg.GetValue("atlas", "sundial_v1", Array.Empty<int>());
+        var times = cfg.GetValue("atlas", "island_times", Array.Empty<int>());
         _book.Load(times.VariantType == Variant.Type.PackedInt32Array ? times.AsInt32Array() : []);
         day = (int)(Time.GetUnixTimeFromSystem() / 86400.0);
         daily_air = .7 + .1 * Mathf.PosMod(day, 6);
         daily = cfg.GetValue("atlas", "day", -1).AsInt32();
         @record = Math.Clamp(cfg.GetValue("atlas", "recovery", 0.0).AsDouble(), 0.0, 86400.0);
         calls = Math.Clamp(cfg.GetValue("atlas", "calls", 0).AsInt32(), 0, 99999);
-        parts = cfg.GetValue("atlas", "parts", 0).AsInt32() & 63;
+        parts = cfg.GetValue("atlas", "island_parts", 0).AsInt32() & 63;
         Variant earned = cfg.GetValue("atlas", "mileage", Array.Empty<float>());
         if (earned.VariantType == Variant.Type.PackedFloat32Array && earned.AsFloat32Array().Length == 6)
         {
             xp = earned.AsFloat32Array();
         }
-        Variant known = cfg.GetValue("atlas", "visited", new GDict());
+        Variant known = cfg.GetValue("atlas", "island_visited", new GDict());
         if (known.VariantType == Variant.Type.Dictionary && known.AsGodotDictionary().Count <= 512)
         {
             foreach (var pair in known.AsGodotDictionary())
             {
-                var key = pair.Key.AsString();
-                if (!key.StartsWith("0_") || !int.TryParse(key.AsSpan(2), out int id) || pair.Value.VariantType != Variant.Type.Array) continue;
+                if (!int.TryParse(pair.Key.AsString(), out int id) || pair.Value.VariantType != Variant.Type.Array) continue;
                 var row = pair.Value.AsGodotArray();
                 if (row.Count != 2 || row[0].VariantType != Variant.Type.String || row[1].VariantType != Variant.Type.Vector2) continue;
                 var at = row[1].AsVector2();
@@ -76,15 +76,15 @@ public partial class RideAtlas : RefCounted
 
     public void save(ConfigFile cfg)
     {
-        cfg.SetValue("atlas", "sundial_v1", _book.Milliseconds);
+        cfg.SetValue("atlas", "island_times", _book.Milliseconds);
         cfg.SetValue("atlas", "day", daily);
         cfg.SetValue("atlas", "calls", calls);
         cfg.SetValue("atlas", "recovery", @record);
-        cfg.SetValue("atlas", "parts", parts);
+        cfg.SetValue("atlas", "island_parts", parts);
         cfg.SetValue("atlas", "mileage", xp);
         var visits = new GDict();
-        foreach (var (id, row) in _visits) visits["0_" + id] = new GArray { row.Name, row.At };
-        cfg.SetValue("atlas", "visited", visits);
+        foreach (var (id, row) in _visits) visits[id.ToString(CultureInfo.InvariantCulture)] = new GArray { row.Name, row.At };
+        cfg.SetValue("atlas", "island_visited", visits);
     }
 
     public void clear()
@@ -198,10 +198,6 @@ public partial class RideAtlas : RefCounted
             if (found)
             {
                 parts |= 1 << i;
-                if (g.outposts != null)
-                {
-                    g.outposts.salvage(g);
-                }
                 g.@event.credits += 60;
                 g.notify_user(Gear[i] + " recovered    /    +60 CR");
                 g.save_stats();
@@ -212,10 +208,11 @@ public partial class RideAtlas : RefCounted
             if (_visits.Count < 512 && p.DistanceSquaredTo(site.center) < 1156 && Places.Contains(site.center))
                 _visits.TryAdd(site.seed_id, new(site.title, site.center, false));
         }
-        if (p.DistanceTo(District.GARAGE) < 8.0 && m.v.Length() < 1.3 && (m.damage > 0.0 || m.temperature > 85.0))
+        // The hangar on the old airstrip has a bench and a hose.
+        if (p.DistanceTo(Places.Get(Places.Field).At) < 14.0 && m.v.Length() < 1.3 && (m.damage > 0.0 || m.temperature > 85.0))
         {
             m.service();
-            g.notify_user("Copper Wells    /    Vehicle serviced");
+            g.notify_user("Kite Field    /    Vehicle serviced");
         }
     }
 
@@ -239,16 +236,14 @@ public partial class RideAtlas : RefCounted
         for (int i = 0; i < 48; i++)
         {
             Vector2 at = flat(m) + Vector2.FromAngle((float)(rng.Randf() * Math.Tau)) * rng.RandfRange(80.0f, 225.0f);
-            // Leave room to bury the stranded chassis without placing
-            // it below the moving waterline or on a bare offshore reef.
-            if (at.Y < Simulation.Terrain.Coast.Blend &&
-                (g.sand.height(at.X, at.Y) < .71 || Simulation.Terrain.Coast.Sample(at.X, at.Y).X < -.2 ||
-                 !g.sand.soil.Forest.Clear(at, 3) ||
-                 !World.BluffField.Clear(new(at.X, (float)g.sand.height(at.X, at.Y) + .7f, at.Y), 3))) continue;
-            if (!g.inside_area(at) || g.sand.normal(at.X, at.Y, 1.0).Y < .986 || World.WorldContacts.Obstacle(at).LengthSquared() > 0.0)
-            {
-                continue;
-            }
+            // Leave room to bury the stranded chassis in sand, clear of trees and
+            // walls and above any tide that comes in during the rescue.
+            double floor = g.sand.height(at.X, at.Y);
+            var body = new Vector3(at.X, (float)floor + .7f, at.Y);
+            if (!g.inside_area(at) || floor < 1.6 || g.sand.normal(at.X, at.Y, 1.0).Y < .986 ||
+                Island.Share(at.X, at.Y, Simulation.Terrain.Soil.Sand) < .7 ||
+                g.sand.soil.WaterLevel(at.X, at.Y) > floor - .6 || !g.sand.soil.Forest.Clear(at, 3) ||
+                g.landscape.obstacles.Deepest(body, Vector3.Forward, 3, 0).W > 0) continue;
             origin = at;
             stranded = new Machine(g.sand, Machine.UTILITY);
             stranded.spawn(at);
@@ -282,14 +277,9 @@ public partial class RideAtlas : RefCounted
             OpenCourse(g);
             return;
         }
-        // Start the directory one step past Launch so the coast stays at the top.
-        for (int i = 1; i <= Places.All.Length; i++)
-        {
-            ref readonly var place = ref Places.All[i % Places.All.Length];
-            if (place.Id == Places.Heron && !g.sand.field.Flooded) continue;
+        foreach (ref readonly var place in Places.All)
             if (local(g) || g.inside_area(place.At))
                 _rows.Add(new(place.Name, place.At, true));
-        }
         if (g.session is RoomRide room)
         {
             var extra = room.rally.extra;

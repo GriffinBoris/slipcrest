@@ -29,7 +29,6 @@ public partial class RideGame
         }
         WarnOfStorm();
         @event.sync(Riders[0].p);
-        @event.ForkWind(sand, sand.clock, shake);
         if (training)
         {
             rescue.Sync(sand.clock);
@@ -81,21 +80,19 @@ public partial class RideGame
             var look = Look[i];
             Cameras[i].Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
         }
-        _wash?.Display(sand.clock);
-        _ocean?.Sync(this, sand.clock);
+        _ocean?.Display(sand.clock + sand.sky_offset);
         _wakes?.Sync(this, sand.clock);
+        ShowLandmarks(sand.clock);
         rear_view.sync(this, dt, watching);
         if (session.playing && (session.remote != null || session is RoomRide))
         {
             session.render(this, dt);
         }
         // Update only after both front ends and wheel carriers have moved.
-        DesertMap scenery = life != null && !training && @event.kind == RideEvents.FREE ? landscape : null;
         for (int i = 0; i < active; i++)
         {
             GroundMesh field = Fields[i];
             field.contact(rigs);
-            field.outcrops.update(scenery, field.Position, field.material, field.gravel);
         }
         trails?.Invalidate(sand.soil);
         sand.dirty.Clear();
@@ -130,10 +127,6 @@ public partial class RideGame
             return;
         }
         if (trails is { Pending: true } && trails.PrepareBatch(sand.soil)) save_tracks();
-        if (outposts != null)
-        {
-            outposts.sync(sand);
-        }
         if (mode == RideGame.Mode.GARAGE)
         {
             updates.poll(dt, mode == RideGame.Mode.GARAGE);

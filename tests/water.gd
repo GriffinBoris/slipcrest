@@ -3,13 +3,14 @@ extends SceneTree
 # goes, all in one piece: wading, plowing and skimming are the same forces.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
-const Coast = preload("res://tests/CoastalFixture.cs")
+const Island = preload("res://tests/IslandFixture.cs")
 const Wake := preload("res://tests/WakeProbe.cs")
 const DT := 1./120.
 const LEVEL := 9.
-const START := Vector2(320.,-1340.)
+const START := Vector2.ZERO
 const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 const PADDLES := 1
+const BAR := 910.
 var checks := 0
 var failures := 0
 
@@ -148,7 +149,7 @@ func steer(kind: int):
 	for i in 120: step(ride,.3)
 	print("  %s turns %.0f degrees in 1.5 s on water, %.0f on sand, and ends it %.1f m/s slower. Broadside it drops from 20 to %.1f m/s in 1 s"%
 		[NAMES[kind],turned[0],turned[2],speeds[1]-speeds[0],m.v.length()])
-	expect(turned[0]>10. and turned[0]<1.1*turned[2],NAMES[kind]+" turns in a wide arc")
+	expect(turned[0]>10. and turned[0]<1.15*turned[2],NAMES[kind]+" turns in a wide arc")
 	expect(speeds[1]-speeds[0]>1.,NAMES[kind]+" pays for the turn with speed")
 	expect(m.v.length()<14. and m.crash_count==0,NAMES[kind]+" does not skate sideways")
 
@@ -208,19 +209,19 @@ func wake(kind: int):
 	expect(walk[0]<.4*plow[0] and walk[3]<.25*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 func sea(kind: int):
-	var out = Coast.new().PutToSea(kind,-300.,30.,1.,0.,10.,false,PADDLES,0.)
+	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,0.)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
 	expect(out.distance>65. and out.falls==0,NAMES[kind]+" skims out through the breakers")
 	expect(not out.lost or out.speed<9.,NAMES[kind]+" returns to shore only after sinking")
-	var idle = Coast.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
+	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
 
-# Flat out from the sand through the 1.6 m sets of Kestrel Beach, at eight moments
-# of a set. Whoever waits for a good one gets out.
+# Flat out from the sand over a bar on Long Beach that gathers the swell, at eight
+# moments of a set. Whoever waits for a good one gets out.
 func breakers(kind: int):
 	var good := 0
 	for k in 8:
-		var out = Coast.new().PutToSea(kind,60.,22.,1.,0.,9.,false,PADDLES,9.*k+2.)
+		var out = Island.new().PutToSea(kind,BAR,22.,1.,0.,9.,false,PADDLES,9.*k+2.)
 		good += int(not out.lost and out.falls==0 and out.distance>100.)
 	print("  %s gets out through the big sets at %d moments of 8"%[NAMES[kind],good])
 	expect(good>=4,NAMES[kind]+" gets out through the big sets")

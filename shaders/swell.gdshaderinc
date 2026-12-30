@@ -35,6 +35,7 @@ Swell swell_at(float run, float side, float depth, float height, float seconds, 
 	s.slope = vec2(rate*3.005*dq+high*.14*cos(cross_sea)*3.945*dq+dot(wavelet,vec2(.388,.904)),
 		rate*(.006+.00385*cos(.011*side)+.00475*cos(.019*side+1.))+dot(wavelet,vec2(.248,-.387)));
 	float after = lean-TAU*round(lean/TAU);
+	broken += (1.-broken)*(1.-smoothstep(2.,12.,run));
 	s.broken = broken*smoothstep(.05,.5,coming);
 	s.spill = s.broken*smoothstep(-1.1,-.35,after)*exp(-.55*max(0.,after))*(1.-smoothstep(2.4,3.14,after));
 	s.phase = p;

@@ -16,6 +16,7 @@ const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const SkyWorld = preload("res://src/rendering/terrain/DesertSky.cs")
 const DT := 1./120.
 const FILE := "res://build/living-sands-test.cfg"
+var home: Vector2
 var checks := 0
 var failures := 0
 
@@ -96,7 +97,8 @@ func weather():
 				if age==12.: expect(s.veil(far)==0. and s.air_at(far).length()<8.,"the storm has not reached the next valley")
 				if age==24.: expect(s.veil(far)>.5,"and then it has")
 				expect(s.veil(Vector3(beside.x,0.,beside.y))==0.,"it leaves a way around")
-			expect(s.veil(Vector3(0.,0.,-2500.))==0.,"the beach stays clear")
+			expect(s.veil(Vector3(-1520.,0.,120.))==0. and s.veil(Vector3(-2300.,0.,-950.))==0.,"the mountains stay clear")
+	for seed in [0,3,71]: expect(spec.StormFaults(seed)==0,"a storm is sound from the second it forms to its last")
 	for i in 3:
 		expect(paths[i][0].distance_to(paths[i+1][0])>100. or paths[i][1].dot(paths[i+1][1])<.98,"every storm goes its own way")
 	s.clock = 0.
@@ -150,7 +152,9 @@ func garage():
 	g.launch()
 	g.advance(DT,[[0.,0.,0.,0.,0.,false]])
 	for n in 10:
-		var site = g.landscape.active.values()[n]
+		var place: Vector2 = spec.PlaceAt(spec.PlaceIds[n])
+		g.landscape.refresh(g.sand,[place])
+		var site = g.landscape.active[Vector2i(n,-1000000)]
 		g.riders[0].p = Vector3(site.center.x,0.,site.center.y)
 		g.riders[0].grounded = true
 		g.pit.track(g,.25)
@@ -184,7 +188,7 @@ func garage():
 		s.reseed(0)
 
 
-func player(id: int):
+func player(id: int, leader = null):
 	var g = Game.instantiate()
 	g.demo = true
 	g.store_path = FILE
@@ -195,6 +199,8 @@ func player(id: int):
 	link.hosting = true
 	link._notice('{"you":%d,"world":"000000000005","code":"0050","name":"Quiet Valley","public":false}'%id)
 	link._notice('{"roster":[[1,0],[2,1],[3,2]]}')
+	# Whoever joins waits for the leader's start before the ride begins.
+	if leader: link.incoming.append(PackedByteArray([1,0]) + leader.session.rally.packet(leader))
 	g.session.tick(g)
 	return g
 
@@ -214,21 +220,23 @@ func confirm(g, label: String):
 
 func group():
 	var a = player(1)
-	var b = player(2)
-	var c = player(3)
+	a.sand.clock = 62.
+	var b = player(2,a)
+	var c = player(3,a)
 	var ra: Rally = a.session.rally
 	var rb: Rally = b.session.rally
 	var other: Vector3 = c.riders[0].p
-	a.sand.clock = 62.
+	home = Vector2(a.riders[0].p.x,a.riders[0].p.z)
 	confirm(a,"Challenge")
 	expect(ra.marking,"set a starting line")
-	a.riders[0].spawn(Vector2(0.,99.))
+	a.riders[0].spawn(home+Vector2(0.,99.))
 	a.press(-2,"gate")
 	expect(ra.phase==spec.RallyOpen and ra.held(),"controller finish opens round")
 	send(a,b)
 	# Fixed-sky riders also need the correct surf phase on late join.
 	c.weather=0
 	c.sand.clock=704.
+	c.session.rally.offset_ready=false
 	send(a,c)
 	for g in [b,c]:
 		for tick in 4:
@@ -236,9 +244,9 @@ func group():
 			a.sand.collect()
 		a.session._frame(a,PackedByteArray([g.session.room.you,0])+g.session.frame(g.riders[0]))
 		g.session._frame(g,PackedByteArray([1,0])+a.session.frame(a.riders[0]))
-	var coast=preload("res://tests/CoastalFixture.cs").new()
+	var coast=preload("res://tests/IslandFixture.cs").new()
 	for i in 24:
-		var p=Vector2(i-14,-2604+i*.81)
+		var p: Vector2=coast.Strand(40.*i,-6.)
 		expect(absf(coast.Depth(c.sand,p)-coast.Depth(a.sand,p))<.001,"late shore phase under fixed lighting")
 	expect(c.sand.clock==704.,"sky sync preserves sediment clock")
 	c.weather=5
@@ -257,10 +265,10 @@ func group():
 			send(a,b)
 			send(b,a)
 	expect(ra.phase==spec.RallyLive and rb.phase==spec.RallyLive and not rb.held(),"synchronized start")
-	b.riders[0].p.z = 104.
+	b.riders[0].p.z = home.y+104.
 	rb.step(b,DT)
 	send(b,a)
-	a.riders[0].p.z = 104.
+	a.riders[0].p.z = home.y+104.
 	ra.step(a,.22)
 	send(a,b)
 	expect(ra.phase==spec.RallyResults and rb.phase==spec.RallyResults and ra.standings()[0]==2,"first gate crossing wins")
@@ -301,17 +309,17 @@ func group():
 	ra.clear()
 	ra.kind = spec.RallyDrag
 	confirm(a,"Challenge")
-	a.riders[0].spawn(Vector2(0.,201.))
+	a.riders[0].spawn(home+Vector2(0.,201.))
 	confirm(a,"Set finish")
 	ra.phase = spec.RallyLive
-	a.riders[0].p.z = 209.
+	a.riders[0].p.z = home.y+209.
 	a.riders[0].v.z = 24.
 	ra.step(a,.24)
 	expect(ra.score>0. and roundi(ra.run.TrapMph)==54,"speed trap uses actual finish velocity")
 	ra.clear()
 	ra.kind = spec.RallyRescue
 	confirm(a,"Challenge")
-	a.riders[0].spawn(Vector2(0.,300.))
+	a.riders[0].spawn(home+Vector2(0.,300.))
 	confirm(a,"Set finish")
 	confirm(a,"Start challenge")
 	expect(ra.phase==spec.RallyOpen,"rescue needs partner")
@@ -324,9 +332,10 @@ func group():
 
 func camp(a,c):
 	var saved = a.session.camp
-	var point := Vector2i(30,30)
-	for x in range(20,50):
-		for y in range(20,50):
+	# A pit six metres in front of the returning guest.
+	var point := Vector2i((Vector2(c.riders[0].p.x,c.riders[0].p.z+6.)/.0390625).floor())
+	for x in range(point.x-10,point.x+20):
+		for y in range(point.y-10,point.y+20):
 			a.sand.add(Vector2i(x,y),-.43)
 	expect(saved.save(a),"private checkpoint")
 	expect(not c.session.camp.save(c),"guest cannot replace host checkpoint")
@@ -341,23 +350,18 @@ func camp(a,c):
 	a.session.peers.clear()
 	a.session.peers[3] = peer
 	send(a,c)
-	expect(absf(c.sand.pixel(30,30)+.43)<.025,"returning guest receives nearby patch")
+	expect(absf(c.sand.pixel(point.x,point.y)+.43)<.025,"returning guest receives nearby patch")
 	c.sand.add(point,-.13)
-	var h: float = c.sand.pixel(30,30)
+	var h: float = c.sand.pixel(point.x,point.y)
 	saved.delivered.clear()
 	send(a,c)
-	expect(c.sand.pixel(30,30)==h,"never overwrite current tracks")
+	expect(c.sand.pixel(point.x,point.y)==h,"never overwrite current tracks")
 	var metadata := ConfigFile.new()
 	expect(metadata.load(saved.profile)==OK,"camp metadata readable")
-	world[4]=8
-	metadata.set_value("camp","world",world)
-	metadata.save(saved.profile)
-	expect(RoomCampApi.read_world(a)[4]==0,"retired camp falls back to Launch Valley")
-	world[4]=2
-	metadata.set_value("camp","world",world)
-	metadata.set_value("camp","departure",255)
-	metadata.save(saved.profile)
-	expect(RoomCampApi.read_world(a)[4]==0,"invalid gateway falls back to Launch Valley")
+	for retired in [8,255]:
+		metadata.set_value("camp","departure",retired)
+		metadata.save(saved.profile)
+		expect(RoomCampApi.read_world(a)==world,"a retired start leaves the camp readable")
 	var store = TrailStoreApi.Create(saved.profile)
 	DirAccess.remove_absolute(store.path_for(0))
 	DirAccess.remove_absolute(store.directory)

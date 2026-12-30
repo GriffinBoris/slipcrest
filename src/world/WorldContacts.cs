@@ -13,50 +13,30 @@ public partial class WorldContacts : RefCounted
     private readonly List<Range> _sites = [];
     private readonly List<Vector4> _rocks = [];
 
-    // The horizontal way out of the walls, for a point this far above the ground.
-    public static Vector2 Obstacle(Vector2 p, float rise = 0)
-    {
-        bool town = p.DistanceSquaredTo(Runtime.District.GARAGE) < 2209;
-        if (!town && p.DistanceSquaredTo(Runtime.District.MINE) > 2209) return default;
-        var at = p - (town ? Runtime.District.GARAGE : Runtime.District.MINE);
-        foreach (ref readonly var solid in (town ? Runtime.District.Town : Runtime.District.Yard).AsSpan())
-        {
-            var offset = at - solid.At;
-            var overlap = solid.Reach - offset.Abs();
-            if (Min(overlap.X, overlap.Y) <= 0 || rise > solid.Height) continue;
-            return overlap.X < overlap.Y ? new(offset.X >= 0 ? overlap.X : -overlap.X, 0)
-                : new(0, offset.Y >= 0 ? overlap.Y : -overlap.Y);
-        }
-        return default;
-    }
-
     public void Contact(VehicleDynamics body, SandSimulation sand)
     {
         var p = body.Position;
-        var shove = Obstacle(new(p.X, p.Z), p.Y - (float)sand.Base(p.X, p.Z));
-        var hit = Deepest(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, shove);
+        var hit = Deepest(p, body.Orientation.Z, body.BodyRadius, body.BodyReach);
         float lever = float.NaN;
-        if (p.Z is >= CoastalForest.Low and < CoastalForest.High && sand.Coastal)
+        if (sand.Field != null)
             hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
-        if (sand.Coastal && BluffField.Near(p))
+        if (sand.Field is { } ground)
         {
-            var query = new SurfaceProbe(p, body.Orientation.Z, (float)body.BodyReach,
-                (float)body.BodyRadius, hit, lever);
-            BluffField.Contact(ref query);
-            hit = query.Hit;
-            lever = query.Lever;
+            Groundwork.Solids.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ref hit, ref lever);
+            Groundwork.Passage(p.X, p.Z)?.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ground.Base(p.X, p.Z), ref hit, ref lever);
         }
-        if (sand.Field is { } field && Slab.At(p.X, p.Z) != null)
+        // A passage has its own walls.
+        if (sand.Field is { } field && !sand.Under(p.X, p.Z, p.Y))
         {
             var query = new SurfaceProbe(p, body.Orientation.Z, (float)body.BodyReach,
                 (float)body.BodyRadius, hit, lever);
-            Slab.Contact(field, ref query);
+            field.Contact(ref query);
             hit = query.Hit;
             lever = query.Lever;
         }
         if (hit.W <= 0) return;
         var normal = new Vector3(hit.X, hit.Y, hit.Z);
-        if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z) < 2)
+        if (normal.Y < 0 && p.Y - sand.Base(p.X, p.Z, p.Y) < 2)
         {
             normal.Y = 0;
             normal = normal.Normalized();
@@ -86,11 +66,11 @@ public partial class WorldContacts : RefCounted
         _sites.Add(new(center, first, _rocks.Count));
     }
 
-    public Vector4 Deepest(Vector3 pos, Vector3 axis, double radius, double reach, Vector2 shove)
+    public Vector4 Deepest(Vector3 pos, Vector3 axis, double radius, double reach)
     {
         var eye = new Vector2(pos.X, pos.Z);
-        double depth = shove.Length();
-        var normal = new Vector3(shove.X, 0, shove.Y).Normalized();
+        double depth = 0;
+        var normal = Vector3.Zero;
         foreach (var site in _sites)
         {
             if (eye.DistanceSquaredTo(site.Center) > 3600) continue;

@@ -42,6 +42,8 @@ internal static class Swell
         // What is left of it slides up the sand and drains back.
         level += coming * (.02 + .16 * crest) * (1 - Smooth(0, .4 + .35 * coming, Abs(depth)));
         double after = lean - Tau * Round(lean / Tau);
+        // A shore too steep to break a wave takes the blow itself.
+        broken += (1 - broken) * (1 - Smooth(2, 12, run));
         spill = broken * Smooth(-1.1, -.35, after) * Exp(-.55 * Max(0, after)) * (1 - Smooth(2.4, 3.14, after)) * Smooth(.05, .5, coming);
         return level;
     }

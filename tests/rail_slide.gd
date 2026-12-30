@@ -7,6 +7,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Benchmark the actual 120 Hz loop. The timing report is informational.
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
 const DT := 1./120.
 var failures := 0
@@ -30,7 +31,7 @@ func volume(s: Sand) -> float:
 
 
 func full_lock():
-	var s := Sand.new()
+	var s := Dunes.new()
 	var rail = MachineApi.Create(s,spec.MachineRail,[1,4,4,0,0])
 	rail.spawn(Vector2(-5.,-145.))
 	rail.v.z = 44.
@@ -73,7 +74,7 @@ func full_lock():
 
 func run():
 	full_lock()
-	var s := Sand.new()
+	var s := Dunes.new()
 	var rail = MachineApi.Create(s,spec.MachineRail,[1,3,3])
 	var rig := Rig.new()
 	root.add_child(rig)

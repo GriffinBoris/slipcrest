@@ -21,7 +21,7 @@ public partial class ChaseCamera : Camera3D
     public double look { get; private set; }
     public bool rear { get; private set; }
     public double pull_view { get; private set; }
-    private double _elevation, _previousSpeed, _surge, _travel, _lean, _sight, _eyeGrade;
+    private double _elevation, _previousSpeed, _surge, _travel, _lean, _sight, _eyeGrade, _boom = 1;
     private Vector3 _focus, _grade, _partnerOffset;
 
     // Filter in world space. A rear view immediately sees the opposite
@@ -39,11 +39,11 @@ public partial class ChaseCamera : Camera3D
             const double lead = .18;
             at = body.Position + body.Velocity * (float)lead;
             at.Y = (float)(at.Y - .5 * 9.81 * lead * lead);
-            weight = 1 - Smooth(-1.2, 1.2, at.Y - body.Com - sand.Base(at.X, at.Z));
+            weight = 1 - Smooth(-1.2, 1.2, at.Y - body.Com - sand.Base(at.X, at.Z, at.Y));
         }
         if (weight > 0)
         {
-            var n = sand.Support(at.X, at.Z);
+            var n = sand.Support(at.X, at.Z, at.Y);
             var plane = new Vector3(-n.X, 0, -n.Z) / Max(.5f, n.Y);
             if (body.Grounded)
                 plane += path * (float)(rise - plane.Dot(path)) * .66f * (float)Smooth(3, 13, speed);
@@ -137,7 +137,7 @@ public partial class ChaseCamera : Camera3D
             _eyeGrade = tilt;
         }
         if (helmet) Cockpit(body, planar, dt, speed, yaw, tilt, facing);
-        else Chase(body, sand, Smooth(0, 42, speed), tilt, facing, orbit, falling);
+        else Chase(body, sand, dt, Smooth(0, 42, speed), tilt, facing, orbit, falling);
         initialized = true;
     }
 
@@ -168,7 +168,7 @@ public partial class ChaseCamera : Camera3D
         Fov = slot_aspect < 2 ? 88 : 72;
     }
 
-    private void Chase(VehicleDynamics body, SandSimulation sand, double speed, double tilt, Vector3 facing,
+    private void Chase(VehicleDynamics body, SandSimulation sand, double dt, double speed, double tilt, Vector3 facing,
         Vector2 orbit, double falling)
     {
         bool wide = mode == 1;
@@ -200,12 +200,17 @@ public partial class ChaseCamera : Camera3D
             pos = pos.Lerp(mid - ray * (float)arm + Vector3.Up * 2.15f, (float)pull_view);
             target = target.Lerp(mid, (float)pull_view);
         }
+        // In a tunnel the boom shortens at once before a wall and grows back slowly.
+        double free = sand.Field is { } field && World.Groundwork.Passage(target.X, target.Z) is { } passage
+            ? passage.Sight(target, pos, .3f, field.Base(target.X, target.Z)) : 1;
+        _boom = initialized && shake ? Min(free, _boom + dt * 1.2) : free;
+        pos = target.Lerp(pos, (float)_boom);
         // Sweep the boom above the actual displaced surface.
         for (int i = 1; i <= 9; ++i)
         {
             double t = i / 9.0;
             var probe = target.Lerp(pos, (float)t);
-            pos.Y = (float)(pos.Y + Max(0, (sand.Height(probe.X, probe.Z) + .41 - probe.Y) / t));
+            pos.Y = (float)(pos.Y + Max(0, (sand.Height(probe.X, probe.Z, target.Y) + .41 - probe.Y) / t));
         }
         if (shake) pos.Y = (float)(pos.Y + .073 * Sin(body.RideTime * 41) * body.Impact);
         Position = pos;

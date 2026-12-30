@@ -13,7 +13,7 @@ public partial class RideAtlas
     public bool choosing { get; private set; }
     internal int Start => _starts[index];
 
-    internal void ChooseStart(RideGame g, int site, bool marked, bool wash)
+    internal void ChooseStart(RideGame g, int site, bool marked)
     {
         OpenChart(g);
         zoom = 0;
@@ -25,7 +25,6 @@ public partial class RideAtlas
         _starts.Add(site);
         foreach (ref readonly var place in Places.All)
         {
-            if (place.Id == Places.Heron && !wash) continue;
             _rows.Add(new(place.Name, place.At, true));
             _starts.Add(place.Id);
         }

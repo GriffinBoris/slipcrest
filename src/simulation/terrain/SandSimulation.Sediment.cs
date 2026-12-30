@@ -23,11 +23,12 @@ public partial class SandSimulation
             int block = (int)(index * 73 & 255);
             var origin = patch.Key * Side + new Vector2I((block & 15) * 8, (block >> 4) * 8);
             double x = (origin.X + 3.5) * Pitch, z = (origin.Y + 3.5) * Pitch;
-            double h = Coast.Height(x, z), inland = Coast.Sample(x, z).Y;
+            double h = Island.Height(x, z);
+            var shore = Island.Shore(x, z);
             double high = double.NegativeInfinity;
             for (int j = 0; j < samples; j++)
             {
-                waves[j] = Surf.Elevation(x, z, h, inland, SeaClock - j * interval / samples);
+                waves[j] = Sea.Elevation(x, z, h, shore.X, shore.Y, SeaClock - j * interval / samples, out _);
                 high = Max(high, waves[j]);
             }
             for (int i = 0; i < 64; ++i)

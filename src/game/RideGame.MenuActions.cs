@@ -10,7 +10,7 @@ public partial class RideGame
 {
     private void HandleMenuChoice(int id, string cmd, string label, int d)
     {
-        if (label == "Desert map")
+        if (label == "Island map")
         {
             atlas.show(this);
         }
@@ -71,12 +71,11 @@ public partial class RideGame
         else if (label == "Ride with friend")
         {
             var camp = RoomCamp.read_world(this);
-            bool wash = RoomLink.SupportsWash(room_endpoint);
             lobby = new FriendLobby
             {
-                has_camp = camp.Length != 0 && (camp[4] != Places.Heron || wash)
+                has_camp = camp.Length != 0
             };
-            lobby.ChooseStart(site, wash);
+            lobby.ChooseStart(site);
             lobby.addresses = new GArray { FriendLobby.INTERNET, FriendLobby.DIRECT } + FriendLink.addresses();
             menu_pad = id;
             mode = RideGame.Mode.FRIEND;
@@ -166,7 +165,7 @@ public partial class RideGame
             }
             if (site == MARKED && !marked_available())
             {
-                site = 0;
+                site = Places.Beach;
             }
             showcase();
         }
@@ -183,8 +182,8 @@ public partial class RideGame
                 notify_user("Fixed course   •   Choose Free ride to change the drop zone");
                 return;
             }
-            if (cmd == "ok") atlas.ChooseStart(this, site, marked_available(), true);
-            else site = Places.Next(site, d, marked_available(), true);
+            if (cmd == "ok") atlas.ChooseStart(this, site, marked_available());
+            else site = Places.Next(site, d, marked_available());
         }
         else if (label == "Controls")
         {

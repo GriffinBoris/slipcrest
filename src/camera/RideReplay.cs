@@ -137,7 +137,6 @@ public partial class RideReplay : RefCounted
             live_spray = null;
             spray_frame = -1;
             game.tow.Visible = game.tow.attached;
-            game.@event.ForkWind(game.sand, game.sand.clock, game.shake);
             game.WaterAt(game.sand.clock);
             game.fields[0].As<GroundMesh>().sync(game.riders[0].As<Machine>().p);
             game.fields[0].As<GroundMesh>().contact(game.rigs);
@@ -265,7 +264,6 @@ public partial class RideReplay : RefCounted
         }
         Vector3 center = history.Focus(focus) + Vector3.Up * .22f;
         game.desert.replay(game.weather, game.riders, cursor, center);
-        if (game.@event.ForkFlags != null) game.@event.ForkWind(game.sand, cursor, game.shake);
         game.fields[0].As<GroundMesh>().sync(center);
         game.fields[0].As<GroundMesh>().contact(game.rigs);
         yaw += orbit.X * dt * 2.0;

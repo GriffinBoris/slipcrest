@@ -6,7 +6,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const DT := 1./120.
 const LEVEL := 9.
-const START := Vector2(330.,-1340.)
+const START := Vector2.ZERO
 const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 const DEPTHS := [.2,.4,.8]
 var bed
@@ -32,7 +32,7 @@ func launch(kind: int, depth: float, speed: float, tread := 0):
 func step(gas: float, turn := 0.):
 	m.step(DT,gas,0.,turn,0.,0.,false)
 	bed.settle(DT)
-	var off := Vector3(m.p.x-430.,0.,m.p.z+1340.)
+	var off := Vector3(m.p.x,0.,m.p.z)
 	if off.length()<90.: return
 	bed.reseed(0)
 	m.p -= off

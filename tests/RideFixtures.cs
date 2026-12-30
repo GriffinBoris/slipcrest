@@ -1,5 +1,6 @@
 using Godot;
 using Slipcrest.Gameplay;
+using Slipcrest.Simulation.Terrain;
 using GArray = Godot.Collections.Array;
 
 namespace Slipcrest.Runtime;
@@ -7,20 +8,12 @@ namespace Slipcrest.Runtime;
 // Godot exposes instance properties to GDScript. Read the live C# constants here.
 public partial class RideFixtures : RefCounted
 {
-    // Exercise the packet replay solver on both surfaces in memory. The
-    // release assembly omits this fixture and only admits dry network rides.
-    public void FloodBasin(Sand sand) => sand.field.Flooded = true;
     public Vector2 PlaceAt(int id) => Places.Get(id).At;
     public string PlaceName(int id) => Places.Get(id).Name;
     public int[] PlaceIds => Places.All.ToArray().Select(p => p.Id).ToArray();
-    public Vector2 WashCenter => new(Simulation.Terrain.Wash.X, Simulation.Terrain.Wash.Z);
-    public int WashLevel => Simulation.Terrain.Wash.Level;
-    public byte[] ContactBedData => Simulation.Terrain.TerrainField.ContactData();
     public double DesertMapRange => DesertMap.RANGE;
     public int DesertSkyCycle => DesertSky.CYCLE;
     public double DesertSkyCycleLength => DesertSky.CYCLE_LENGTH;
-    public Vector2 DistrictGarage => District.GARAGE;
-    public Vector2 DistrictPark => District.PARK;
     public int FriendLinkBuild => FriendLink.BUILD;
     public int FriendLinkHeader => FriendLink.HEADER;
     public int FriendLinkHello => FriendLink.HELLO;
@@ -74,7 +67,6 @@ public partial class RideFixtures : RefCounted
     public int RallyInfection => Rally.INFECTION;
     public int RallyJump => Rally.JUMP;
     public int RallyLive => Rally.LIVE;
-    public int RallyHeron => Rally.HERON;
     public int RallyOpen => Rally.OPEN;
     public int RallyRescue => Rally.RESCUE;
     public int RallyResults => Rally.RESULTS;
@@ -85,7 +77,6 @@ public partial class RideFixtures : RefCounted
     public int RideEventsBuild => RideEvents.BUILD;
     public int RideEventsCustom => RideEvents.CUSTOM;
     public int RideEventsDrag => RideEvents.DRAG;
-    public int RideEventsHeron => RideEvents.HERON;
     public int RideEventsFollow => RideEvents.FOLLOW;
     public int RideEventsFree => RideEvents.FREE;
     public int RideEventsSprint => RideEvents.SPRINT;
@@ -148,10 +139,28 @@ public partial class RideFixtures : RefCounted
     public int RoomRepairBlock => Simulation.Multiplayer.PatchRepair.Block;
     public double RoomRepairStep => Simulation.Multiplayer.PatchRepair.Step;
     public int SandAllEdges => Sand.ALL_EDGES;
-    public Vector3 SandDownwind => Sand.DOWNWIND;
+    public Vector3 SandDownwind => StormFront.Downwind;
+
+    /// <summary>Samples of every storm of ten hours that are not in range, from the second it
+    /// forms until the next one does, along its track and all over the map.</summary>
+    public int StormFaults(long seed)
+    {
+        int faults = 0;
+        for (double t = 0; t < 36000; t += .37)
+        {
+            var storm = StormFront.At(t, seed);
+            for (int i = 0; i < 4; i++)
+            {
+                var p = i < 2 ? storm.Point(i * 700 - 200, i * 300 - 150) : new((float)(t * 311 % 8000 - 4000), (float)(t * 173 * i % 8000 - 4000));
+                var at = new Vector3(p.X, 0, p.Y);
+                bool good = storm.Roar(at) is >= 0 and <= 1 && storm.Veil(at) is >= 0 and <= 1
+                    && storm.Gust(at) is >= 0 and <= StormFront.Force && !double.IsNaN(storm.Due(at)) && double.IsFinite(storm.Travel(at));
+                if (!good) faults++;
+            }
+        }
+        return faults;
+    }
     public int SandEdgeX => Sand.EDGE_X;
-    public int SandN => Sand.N;
-    public double SandPeriod => Sand.PERIOD;
     public double SandPitch => Sand.PITCH;
     public int SandPlumesCap => SandPlumes.CAP;
     public double SandSpan => Sand.SPAN;

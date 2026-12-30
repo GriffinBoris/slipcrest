@@ -15,7 +15,7 @@ from bake_engines import HOP, SLOW, beat
 SOURCE = Path('build/eleven/takes2')
 BANK = Path('assets/audio')
 RATE = 44100
-AMBIENCE = 'breeze gale blowing surf ocean creek marsh leaves day night generator crusher workshop'.split()
+AMBIENCE = 'breeze gale blowing surf ocean creek marsh leaves day night generator'.split()
 WHINES = dict(spool=(900, 1400), blower=(1000, 1700))
 GROUND = 'sand_slow sand_fast carve packed salt rock gravel mud spin shallow deep plane shock'.split()
 

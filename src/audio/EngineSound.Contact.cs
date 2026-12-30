@@ -20,17 +20,17 @@ public partial class EngineSound
                 // A fully extended wheel can still skim the free surface.
                 // The last contact point is stale as soon as it leaves soil.
                 var hub = m.p + m.basis * wheel.anchor + m.basis.Y * (float)wheel.compression;
-                if (hub.Z >= Coast.Blend && !Wash.Contains(hub.X, hub.Z)) return default;
-                var wash = soil.Water(hub.X, hub.Z, soil.Height(hub.X, hub.Z));
+                if (!soil.Soggy(hub.X, hub.Z)) return default;
+                var wash = soil.Water(hub.X, hub.Z, soil.Height(hub.X, hub.Z, hub.Y));
                 var wet = WheelImmersion.Measure(wash.Depth, hub.Y, wheel.radius, wheel.width, !m.quad, m.basis.X.Y, wash.Surface);
                 return new(Clip.Sand_Slow, 0, 0, 0, 0, wet.Height, Smooth(8, 19, speed));
             }
             var water = soil.Water(point.X, point.Z, point.Y + wheel.sink);
-            var strata = TerrainField.Sundial(point.X, point.Z);
-            Clip surface = water.Mud > .18 ? Clip.Mud :
-                SandSimulation.Salt(point.X, point.Z) > .38 ? Clip.Salt :
-                strata.X > .54 || Coast.Sample(point.X, point.Z).X < -.36 ? Clip.Rock :
-                strata.Y > .62 ? Clip.Gravel :
+            var ground = Island.Dominant(point.X, point.Z);
+            Clip surface = water.Mud > .18 || ground == Soil.Mud ? Clip.Mud :
+                ground == Soil.Salt ? Clip.Salt :
+                ground is Soil.Lava or Soil.Sandstone ? Clip.Rock :
+                ground == Soil.Gravel ? Clip.Gravel :
                 wheel.loose < .23 || soil.Packed(point.X, point.Z) > .66 ? Clip.Packed : Clip.Sand_Slow;
             double load = Clamp(wheel.force * m.physics.Wheels.Length / (m.mass * 9.81), 0, 2);
             double slide = Atan2(Abs(wheel.lateral_slip), Max(1, speed));

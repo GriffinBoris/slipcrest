@@ -75,8 +75,7 @@ void vertex() {
 	// Count from a corner nearby. Fine noise tears where its coordinates are large.
 	grain = vec4(spot-64.*floor(from.xz/64.),INSTANCE_CUSTOM.w,jet);
 	tinted = open_shade(at);
-	vec2 soil = soil_at(at);
-	tinted *= mix(vec3(1.),vec3(.60,.48,.35),.8*soil.x);
+	tinted *= mix(vec3(1.),vec3(.60,.48,.35),.8*soil_at(at.xz).x);
 	VERTEX = (VIEW_MATRIX*vec4(at,1.)).xyz;
 	vec2 whole = ends(mix(COLOR.b,INSTANCE_CUSTOM.z,jet));
 	if (whole.x+whole.y<.02) VERTEX = vec3(0.);

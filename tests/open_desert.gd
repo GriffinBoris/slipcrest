@@ -48,15 +48,15 @@ func mode_picker():
 		g.press(-2,"up")
 		expect(g.rows()[g.cursor]=="Drop zone","up to drop from Free ride")
 		g.press(-2,"right")
-		expect(g.site==15 and g.value("Drop zone")=="Kestrel Beach","direct Kestrel selection in solo and split")
+		expect(g.site==spec.PlaceIds[1] and g.value("Drop zone")=="The Blow","direct selection in solo and split")
 		g.press(-2,"ok")
 		expect(g.atlas.choosing and g.rows()[g.cursor]=="Drop zone","drop zone opens the start map")
 		g.press(-2,"ok")
-		expect(not g.atlas.choosing and g.site==15 and g.rows()[g.cursor]=="Ride" and g.mode==spec.RideGameModeGarage,"return to one-press Free ride")
+		expect(not g.atlas.choosing and g.site==spec.PlaceIds[1] and g.rows()[g.cursor]=="Ride" and g.mode==spec.RideGameModeGarage,"return to one-press Free ride")
 		g.press(-2,"right")
 		g.press(-2,"up")
 		g.press(-2,"left")
-		expect(g.site==0 and g.activity==spec.RideEventsFree,"drop zone leaves the fixed course first")
+		expect(g.site==spec.PlaceIds[0] and g.activity==spec.RideEventsFree,"drop zone leaves the fixed course first")
 		g.press(-2,"down")
 		var reached := {"Ride":true}
 		for _pass in 8:
@@ -77,7 +77,7 @@ func mode_picker():
 		g.press(-2,"next_tab")
 		expect(g.home.page=="Ride setup" and g.activity==spec.RideEventsSprint,"set up selected sprint")
 		g.press(-2,"back")
-		expect(g.rows()[g.cursor]=="Valley sprint","return focus to the selected mode")
+		expect(g.rows()[g.cursor]=="Dune sprint","return focus to the selected mode")
 		g.press(-2,"ok")
 		expect(g.mode==spec.RideGameModeRide and g.event.kind==spec.RideEventsSprint,"grid launches the selected event")
 		g.garage()
@@ -114,7 +114,7 @@ func start_map():
 	expect(found.size()==places.size(),"arrows reach every start, found %d" % found.size())
 	var last: int = g.site
 	g.press(-2,"back")
-	expect(not g.atlas.choosing and g.site==0 and g.rows()[g.cursor]=="Drop zone","back keeps the old start")
+	expect(not g.atlas.choosing and g.site==spec.PlaceIds[0] and g.rows()[g.cursor]=="Drop zone","back keeps the old start")
 	g.press(-2,"ok")
 	while g.site!=last: g.press(-2,"prev_tab")
 	g.press(-2,"ok")
@@ -129,7 +129,7 @@ func course_map():
 	key.keycode = KEY_M
 	key.physical_keycode = KEY_M
 	key.pressed = true
-	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsHeron,spec.RideEventsDrag,spec.RideEventsBuild,spec.RideEventsStyle]:
+	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsDrag,spec.RideEventsBuild,spec.RideEventsStyle]:
 		g.activity=mode
 		g.launch()
 		var m=g.riders[0]
@@ -143,8 +143,6 @@ func course_map():
 		else:
 			var names:Array=g.atlas.rows.map(func(row):return row[0])
 			expect(names.slice(0,2)==["Current position","Start"],"course opens at rider %d"%mode)
-			if mode==spec.RideEventsHeron:
-				expect(names.size()==9 and names.slice(2,4)==["Ford gate 1","Bank gate 1"] and names[-1]=="Finish","both paths and one finish")
 			g.press(-2,"next_tab")
 			g.press(-2,"down")
 			g.press(-2,"cam")
@@ -152,7 +150,7 @@ func course_map():
 			expect(g.atlas.open and not g.atlas.trails and g.atlas.zoom==1 and not g.atlas.has_pin,"read-only course detail")
 			expect(m.p==pos and g.event.clock==clock,"viewing a race never advances or moves a rider")
 			g.press(-2,"back")
-			expect(not g.atlas.open and g.cursor==1 and g.rows()[1]=="Desert map","back returns to Map")
+			expect(not g.atlas.open and g.cursor==1 and g.rows()[1]=="Island map","back returns to Map")
 			g.press(-2,"back")
 		g.garage()
 	g.layout=1
@@ -174,15 +172,15 @@ func menu_and_map():
 	expect(g.rows()[g.cursor]=="Activity","solo ride setup")
 	g.cursor = g.rows().find("Drop zone")
 	g.press(-2,"left")
-	expect(g.site==14 and g.value("Drop zone")=="Heron Wash","controller reaches wash from first zone")
+	expect(g.site==spec.PlaceIds[-1] and g.value("Drop zone")=="Ash Dunes","controller reaches the last start from the first")
 	g.press(-2,"right")
-	expect(g.site==0,"drop zones wrap back to launch valley")
-	for place in ["Kestrel Beach","Alder Flats","Whaleback Dunes","Copper Wells"]:
+	expect(g.site==spec.PlaceIds[0],"drop zones wrap back to the beach")
+	for place in ["The Blow","Glass Lake","Lantern Key","Heron Flats"]:
 		g.press(-2,"right")
 		expect(g.value("Drop zone")==place,"controller reaches "+place)
 	for i in 4:
 		g.press(-2,"left")
-	expect(g.site==0,"return to launch after the coast")
+	expect(g.site==spec.PlaceIds[0],"return to the first start")
 	g.press(-2,"back")
 	g.press(-2,"back")
 	g.press(-2,"next_tab")
@@ -213,34 +211,33 @@ func menu_and_map():
 	expect(g.rows()[g.cursor]=="Quit","settings stays separate from ride")
 	g.press(-2,"next_tab")
 	g.press(-2,"down")
-	expect(g.rows()[g.cursor]=="Desert map","map directly below resume")
-	var east := Vector2(4500.,0.)
-	expect(not g.compact and g.inside_area(east), "free ride starts open on a fresh profile")
+	expect(g.rows()[g.cursor]=="Island map","map directly below resume")
+	var west := Vector2(-3900.,0.)
+	expect(not g.compact and g.inside_area(west), "free ride starts open on a fresh profile")
 	choose(g,"Map size")
-	expect(g.compact and not g.inside_area(east), "compact edges still available on request")
+	expect(g.compact and not g.inside_area(west), "compact edges still available on request")
 	choose(g,"Map size")
-	expect(not g.compact and g.inside_area(east) and not g.inside_area(Vector2(INF,0.)), "opening the map removes the compact edge")
-	choose(g,"Desert map")
+	expect(not g.compact and g.inside_area(west) and not g.inside_area(Vector2(INF,0.)), "opening the map removes the compact edge")
+	choose(g,"Island map")
 	var destinations := {}
 	for row in atlas.rows:
 		if row[2]: destinations[row[0]] = row[1]
 	expect(destinations.size() == spec.PlaceIds.size(), "all starts share the map")
 	for id in spec.PlaceIds:
 		expect(destinations.get(spec.PlaceName(id)) == spec.PlaceAt(id), "map destination %d" % id)
-	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
+	for i in 4: g.press(-2,"down")
 	g.press(-2,"ok")
-	expect(atlas.has_pin and atlas.pin==spec.PlaceAt(19) and g.mode==spec.RideGameModeRide,"pin a destination")
+	expect(atlas.has_pin and atlas.pin==spec.PlaceAt(spec.PlaceIds[3]) and g.mode==spec.RideGameModeRide,"pin a destination")
 	g.pause_ride()
-	choose(g,"Desert map")
-	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
+	choose(g,"Island map")
+	for i in 4: g.press(-2,"down")
 	g.press(-2,"cam")
-	expect(g.area_center==spec.PlaceAt(19) and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
-	expect(g.atlas.location(g,0)=="Copper Wells","HUD reads current location after fast travel")
+	expect(g.area_center==spec.PlaceAt(spec.PlaceIds[3]) and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
+	expect(g.atlas.location(g,0)=="Lantern Key","HUD reads current location after fast travel")
 	m.spawn(Vector2.ZERO)
 	g.recover(0,true)
 	expect(RideAtlasApi.flat(m).distance_to(g.area_center)<.3,"restart uses new drop")
-	var garage: Vector2 = spec.DistrictGarage
-	m.spawn(garage)
+	m.spawn(spec.PlaceAt(spec.PlaceIds[11]))
 	m.wear = true
 	m.damage = .42
 	m.wheels[0].bend = .66
@@ -251,10 +248,6 @@ func menu_and_map():
 	atlas.sample = 0.
 	atlas.step(g,DT)
 	expect(m.cutout==0. and m.wheels[0].bend==0. and m.wheels[-1].tread_loss==0. and m.damage==0.,"automatic service")
-	var park: Vector2 = spec.DistrictPark
-	for i in 6:
-		var at := park + Vector2(0,18.+57.*i)
-		expect(g.sand.base(at.x,at.y+16.)-g.sand.base(at.x,at.y)>2.8,"jump face %d"%i)
 	expect(atlas.caches.size()==6,"six salvage sites")
 	var old: int = g.event.credits
 	m.spawn(atlas.caches[0])
@@ -304,20 +297,22 @@ func rescue():
 	g.free()
 
 
-func participant(id: int):
+func participant(id: int, leader = null):
 	var g=game()
 	g.session=Group.new()
 	var link=g.session.room
 	link.hosting=true
 	link._notice('{"you":%d,"world":"000000000005","code":"0050","name":"Quiet Valley","public":false}'%id)
 	link._notice('{"roster":[[1,0],[2,1]]}')
+	# Whoever joins waits for the leader's start before the ride begins.
+	if leader: link.incoming.append(PackedByteArray([1,0])+leader.session.rally.packet(leader))
 	g.session.tick(g)
 	return g
 
 
 func multi():
 	var a=participant(1)
-	var b=participant(2)
+	var b=participant(2,a)
 	var r=a.session.rally
 	var other=b.session.rally
 	a.prefs.values[8]=2
@@ -470,7 +465,7 @@ func garage_camera():
 	var g = game()
 	for world in [0,74105,1,91812,275251,427415]:
 		g.sand.reseed(world)
-		var at := Vector3(6340,g.sand.height(6340,-1496)+.8,-1496)
+		var at := Vector3(1263,g.sand.height(1263,973)+.8,973)
 		for radius in [4.98,6.7,7.53,9.6,9.6*1.29]:
 			var minimum := INF
 			for sample in 36:

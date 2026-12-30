@@ -1,6 +1,8 @@
 shader_type sky;
 #include "res://shaders/clouds.gdshaderinc"
-#include "res://shaders/skyline.gdshaderinc"
+uniform vec3 solar;
+uniform float bearing = .785398;
+uniform int climate;
 #include "res://shaders/cumulus.gdshaderinc"
 uniform vec3 lunar;
 uniform vec3 evening;
@@ -74,13 +76,11 @@ void sky(){
 	}
 	float gold=climate>=4?evening.x:0.;
 	float night=climate>=4?evening.y:1.;
-	vec3 beam=night>.65?lunar:solar;
 	vec3 sunlight=mix(vec3(4.3,4.05,3.70),vec3(4.2,2.05,.84),gold)*(1.-night);
 	vec3 skylight=mix(mix(vec3(.62,.76,.98),vec3(.52,.34,.40),gold),vec3(.026,.038,.070),night);
 	// The moon lights the vapour around it.
 	skylight+=night*vec3(.10,.13,.20)*(exp(-6.*length(dir-lunar))+.20);
 	col=cumulus_over(col,dir,phi,alt,sunlight,skylight);
-	col=skyline(col,dir,phi,alt,beam,gold,night);
 	if(climate>=4)floor_color=mix(mix(vec3(.40,.215,.112),vec3(.19,.073,.052),gold),vec3(.008,.011,.019),night);
 	// Mirrors and lacquer need a real horizon. The desert floor meets the sky
 	// within a couple of degrees in the reflection map, brightest far away.

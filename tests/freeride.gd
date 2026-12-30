@@ -3,6 +3,7 @@ extends SceneTree
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
@@ -21,19 +22,22 @@ func _initialize():
 	for model in [spec.MachineMx, spec.MachineUtility, spec.MachineTwin]:
 		wheelie(s, model, false)
 		wheelie(s, model, true)
+	var air := Dunes.new()
 	for assisted in [false, true]:
 		for sign_value in [-1., 1.]:
 			for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-				isolate(s, assisted, axis * sign_value, true)
-				isolate(s, assisted, axis * sign_value, false)
+				isolate(air, assisted, axis * sign_value, true)
+				isolate(air, assisted, axis * sign_value, false)
 	print("Freeride: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
+# From the level floor of the Glass Lake basin. In the very loosest sand between
+# the high dunes the Twin only lifts its front to 18 degrees.
 func wheelie(s: Sand, model: int, catch_it: bool):
 	s.reseed(0)
 	var m = MachineApi.Create(s, model)
-	m.spawn(Vector2.ZERO)
+	m.spawn(Vector2(1128., -420.))
 	var peak := 0.
 	var supported := 0
 	var overturned := false
@@ -61,7 +65,7 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 			break
 	expect(supported > 38, label + "rear axle pivot")
 	if catch_it:
-		expect(peak > .43 and not m.crash_count, label + "feather before loop-out")
+		expect(peak > .4 and not m.crash_count, label + "feather before loop-out")
 		expect(returned, label + "controlled return")
 	else:
 		expect(peak > 1.13 and m.crash_count == 1, label + "past balance point")
@@ -73,7 +77,7 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 # Free fall isolates the controls from takeoff bank and drivetrain reaction.
 # With the rear brake held a rider throws the machine right round. Otherwise
 # the body only tilts it as far as it can reach, and lets it come back.
-func isolate(s: Sand, assisted: bool, input: Vector3, thrown: bool):
+func isolate(s: Dunes, assisted: bool, input: Vector3, thrown: bool):
 	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
 	m.air_assist = assisted

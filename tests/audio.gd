@@ -1,6 +1,7 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
+static var island = load("res://tests/IslandFixture.cs").new()
 static var Sound = load("res://src/audio/EngineSound.cs")
 static var Machine = load("res://src/simulation/vehicles/Machine.cs")
 static var Sand = load("res://src/simulation/terrain/Sand.cs")
@@ -28,7 +29,7 @@ func test():
 	expect(AudioServer.get_bus_effect(0, 1) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 82, "complete sound library")
+	expect(Sound.LibraryCount() == 80, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
 	for band in 3:
@@ -179,22 +180,26 @@ func surroundings(ground):
 	motor.setup(0, -1)
 	for player in motor.players:
 		retiring.append(weakref(player.get_stream_playback()))
-	m.spawn(spec.PlaceAt(15))
+	m.spawn(island.Strand(134., 20.))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("surf") > .01, "shoreline surf")
-	m.spawn(spec.PlaceAt(19))
+	m.spawn(spec.PlaceAt(spec.PlaceIds[11]))
 	motor.mix_engine(m, .1, true)
-	expect(motor.Level("workshop") > .01 and motor.Level("surf") == 0, "workshop inland")
-	m.spawn(spec.PlaceAt(21))
+	expect(motor.Level("generator") > .01 and motor.Level("surf") == 0, "camp inland")
+	m.spawn(Vector2(-400., -700.))
 	motor.mix_engine(m, .1, true)
-	expect(motor.Level("crusher") > .01, "ore yard")
-	m.spawn(spec.PlaceAt(18))
+	expect(motor.Level("leaves") > .01, "leaves in the woods")
+	m.spawn(island.Pool(Vector2(-528., -532.), .35, .4))
+	motor.mix_engine(m, .1, true)
+	expect(motor.Level("creek") > .01, "running stream")
+	m.spawn(spec.PlaceAt(spec.PlaceIds[9]))
 	m.v.z = 14.
 	for tick in 15:
 		m.step(1./120., .65, 0., 0., 0., 0., false)
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("salt") > .01, "salt crust contact")
-	m.spawn(spec.WashCenter + Vector2(0., -32.))
+	# The shallows of Glass Lake.
+	m.spawn(Vector2(1272., -548.))
 	m.v.z = 12.
 	for tick in 10:
 		m.step(1./120., .65, 0., 0., 0., 0., false)
@@ -203,12 +208,26 @@ func surroundings(ground):
 	m.v.z = 28.
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("plane") > .01, "high-speed water spray")
-	m.spawn(spec.PlaceAt(14))
+	m.spawn(spec.PlaceAt(spec.PlaceIds[2]))
 	m.v.z = 12.
 	for tick in 10:
 		m.step(1./120., .65, 0., 0., 0., 0., false)
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("deep") == 0 and motor.Level("plane") == 0 and motor.Level("exit") > .01, "dry bank retires water")
+	# A storm is heard from the second it forms, long before its wall has come far.
+	ground.fronts = true
+	var progress: Vector2 = ground.storm_progress(0.)
+	var began := (1. - progress.x) * 480. - progress.y / 23.
+	var roar := []
+	for age in [.1, 5., 12., 25.]:
+		ground.clock = began + age
+		ground.sample_air()
+		var wall: Vector2 = ground.storm_point(ground.clock, 0., -150.)
+		m.p = Vector3(wall.x, 0., wall.y)
+		motor.mix_engine(m, .1, true)
+		roar.append(motor.Level("gale"))
+	expect(roar[1] > roar[0] and roar[2] > roar[1] and roar[3] > roar[2], "a storm grows louder from its first second: %s" % [roar])
+	ground.fronts = false
 	motor.stop()
 	await process_frame
 	motor.free()

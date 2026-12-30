@@ -1,7 +1,6 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var ContactBedApi = load("res://src/simulation/terrain/ContactBed.cs")
 
 # Run with graphics to verify both views and all three texture arrays, including the
 # borrowed samples on seams and reuse of a layer after a full window's travel.
@@ -41,13 +40,6 @@ func check_floor(field: Field, pos: Vector2i, point: Vector2i, present: bool):
 
 
 func check_art(field: Field):
-	var common = field.material.get_shader_parameter("contact_bed")
-	checks+=1
-	if (not common or common != ContactBedApi.survey()
-			or field.gravel.get_shader_parameter("contact_bed")!=common
-			or field.drift.get_shader_parameter("contact_bed")!=common):
-		failures+=1
-		printerr("FAIL surface, gravel and drifting sand use different heights")
 	for key in ["aggregate_map","relief_map"]:
 		var layers: TextureLayered = field.material.get_shader_parameter(key)
 		checks+=1
@@ -66,11 +58,6 @@ func check_art(field: Field):
 				or (item[0]=="coast" and atlas!=field.material.get_shader_parameter("estuary_map"))):
 			failures += 1
 			printerr("FAIL coastal texture layers ",item[0]," ",[atlas.get_width(),atlas.get_height(),atlas.get_layers(),atlas.has_mipmaps()])
-	var flow: Texture2D = field.material.get_shader_parameter("flow_tex")
-	checks += 1
-	if not flow or flow.get_width() != 256 or flow.get_height() != 256:
-		failures += 1
-		printerr("FAIL wind controls missing")
 	var wind: Texture2D = field.material.get_shader_parameter("wind_forms")
 	checks += 1
 	if not wind or wind.get_width() != 1024 or wind.get_height() != 1024:
@@ -83,6 +70,12 @@ func check_art(field: Field):
 				or field.gravel.get_shader_parameter(key) != lumps:
 			failures += 1
 			printerr("FAIL relief missing, unfiltered or not shared with the stones ", key)
+	for key in ["drift_map", "slide_map"]:
+		var relief: Texture2D = field.material.get_shader_parameter(key)
+		checks += 1
+		if not relief or relief.get_width() != 1024 or not relief.get_image().has_mipmaps():
+			failures += 1
+			printerr("FAIL relief from afar missing or unfiltered ", key)
 	checks += 1
 	if (
 		field.gravel.get_shader_parameter("cuts") != field.cuts
@@ -182,7 +175,7 @@ void fragment(){
 # The shadow cache is per terrain view. Move one rider by a whole cell
 # and compare world-aligned texels where the two surveys overlap.
 func check_forest(fields):
-	var point := Vector3(246,2,-2350)
+	var point := Vector3(-400,30,-700)
 	for field in fields:
 		field.sync(point)
 	await process_frame
@@ -218,11 +211,11 @@ func check_forest(fields):
 		failures+=1
 		printerr("FAIL canopy cover ",covered," seams ",mismatches)
 	for field in fields:
-		field.sync(Vector3.ZERO)
+		field.sync(Vector3(1720,60,100))
 		checks+=1
 		if field.material.get_shader_parameter("canopy_window")!=Vector3.ZERO:
 			failures+=1
-			printerr("FAIL canopy survived leaving the coast")
+			printerr("FAIL canopy survived leaving the woods")
 
 
 func run():
@@ -272,15 +265,6 @@ func run():
 					failures += 1
 					printerr("FAIL shadow detached from hub")
 	var s = g.sand
-	var second_world=preload("res://src/simulation/terrain/Sand.cs").new()
-	for key in ["region_height","region_layers"]:
-		var survey:Texture2D = second_world.region_height_texture() if key=="region_height" else second_world.region_layers_texture()
-		checks+=1
-		if (survey.get_size()!=Vector2(2048,5120)
-				or survey!=g.fields[0].material.get_shader_parameter(key)
-				or survey!=g.fields[1].material.get_shader_parameter(key)):
-			failures+=1
-			printerr("FAIL unshared or incomplete survey ",key)
 	s.add(Vector2i.ZERO, -.017, .67, false)
 	s.add(Vector2i(0, 26), -.185, .73, false)
 	s.add(Vector2i(0, 26), .083, 0., false)

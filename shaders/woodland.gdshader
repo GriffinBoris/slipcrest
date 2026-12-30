@@ -44,7 +44,7 @@ void vertex(){
 	float flutter=sin(.91*at.x+1.3*at.y+.63*at.z-2.7*time);
 	float wind=.5+.14*flow.z;
 	float bend=(.061*tip*flutter+gust*(stiffness+.052*tip))*wind;
-	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(-.357*bend,.013*flutter*tip,.934*bend);
+	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(TRADE_WIND.x*bend,.013*flutter*tip,TRADE_WIND.y*bend);
 	rim_visibility=ridge_visibility(at,at.y-root.y);
 	take=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),INSTANCE_CUSTOM.z*nearness*(IN_SHADOW_PASS && !understory?SHADOW_SHARE:1.));
 	if(take>=1.)VERTEX=vec3(0.);

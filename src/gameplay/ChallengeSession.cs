@@ -9,7 +9,7 @@ namespace Slipcrest.Gameplay;
 public partial class ChallengeSession : RefCounted
 {
     // Values are wire IDs. Keep them in the same order as the mode picker.
-    private enum Mode { Climb, Drag, Jump, Crown, Rescue, Tag, Infection, Convoy, Stunt, Course, Heron }
+    private enum Mode { Climb, Drag, Jump, Crown, Rescue, Tag, Infection, Convoy, Stunt, Course }
     private enum Stage { Free, Open, Countdown, Live, Results }
     private const int Capacity = 10;
     private readonly int[] _seen = new int[Capacity];
@@ -26,12 +26,11 @@ public partial class ChallengeSession : RefCounted
     public double Elapsed { get; set; }
     public double Score { get; set; }
     public double TrapMph { get; private set; }
-    public bool Race => _mode is Mode.Climb or Mode.Drag or Mode.Rescue or Mode.Course or Mode.Heron;
+    public bool Race => _mode is Mode.Climb or Mode.Drag or Mode.Rescue or Mode.Course;
     public double Duration => Race ? 150 : 60;
     public bool Closed { get; private set; }
     public bool LostOwner { get; private set; }
     public bool Credit { get; private set; }
-    public HeronRun Fork { get; } = new();
     public Vector2[] Gates { get; set; } = [];
     public int Next { get; private set; }
     private double _wheelie, _air, _rotation, _flightTime;
@@ -41,7 +40,6 @@ public partial class ChallengeSession : RefCounted
     public void Reset(bool rematch)
     {
         if (!rematch) Gates = [];
-        Fork.Reset(HeronRun.Start);
         Owner = 0;
         Playing = Marking = false;
         _stage = Stage.Free;
@@ -140,12 +138,6 @@ public partial class ChallengeSession : RefCounted
 
     public void ScoreTick(VehicleDynamics m, int me, int owner, double dt, Vector2 start, Vector2 goal, bool towing)
     {
-        if (_mode == Mode.Heron)
-        {
-            if (Score <= 0 && Fork.Cross(new(m.Position.X, m.Position.Z), m.Disabled <= 0, Elapsed, dt)
-                && Fork.Next == HeronRun.Count) Score = Fork.LastPass;
-            return;
-        }
         if (m.Disabled > 0)
         {
             _flight = false;

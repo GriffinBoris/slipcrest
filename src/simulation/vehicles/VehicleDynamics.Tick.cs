@@ -145,7 +145,7 @@ public partial class VehicleDynamics
             if (Old) Flight(local, turn, roll);
             Flying = true;
             Air += dt;
-            Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z) - Com);
+            Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z, Position.Y) - Com);
         }
         if (!Old && !thrown) Steady(local);
         Force += _push;
@@ -195,13 +195,13 @@ public partial class VehicleDynamics
         if (Disabled > 0) return;
         Total += _dt * Velocity.Length();
         MaxSpeed = Max(MaxSpeed, Velocity.Length() * 3.6);
-        double ground = sand.Height(Position.X, Position.Z);
+        double ground = sand.Height(Position.X, Position.Z, Position.Y);
         double clearance = Position.Y - ground;
         bool tipped = SideLoad > .24 && Orientation.Y.Dot(Surface.Normalized()) < .44;
         bool over = clearance < 1.1 && (Orientation.Y.Y < .12 || tipped);
         if (blow > Violent || (over && !Caged)) Crash(incoming, rotation);
         // A cage rolls on until it lies still, on its side or on its roof.
-        bool still = Caged && Orientation.Y.Dot(sand.Support(Position.X, Position.Z)) < .5
+        bool still = Caged && Orientation.Y.Dot(sand.Support(Position.X, Position.Z, Position.Y)) < .5
             && Velocity.Length() < .6 && Spin.Length() < .5;
         _stranded = still ? _stranded + _dt : 0;
         if (_stranded > .8) Strand(incoming, rotation);

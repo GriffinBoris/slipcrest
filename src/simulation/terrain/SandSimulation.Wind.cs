@@ -24,7 +24,7 @@ public partial class SandSimulation
     private double Exposure(Vector2I key)
     {
         double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
-        const double dx = -.357 * 8, dz = .934 * 8;
+        const double dx = StormFront.X * 8, dz = StormFront.Z * 8;
         double h = Base(x, z), rise = h - Base(x - dx, z - dz);
         double fall = h - Base(x + dx, z + dz);
         return (1 + .65 * Smooth(.15, 2.4, rise + fall)) * (1 - .82 * Smooth(.4, 2.5, -rise));
@@ -60,8 +60,10 @@ public partial class SandSimulation
     {
         var key = patch.Key;
         double gust = Clamp(.28 + air.Length() * .174, .36, 1.57);
-        int dz = 2 + (int)Floor(gust * 2);
-        int dx = (int)Round(dz * air.X / Max(.8, air.Z), MidpointRounding.AwayFromZero) + side * dz;
+        // A hop of a few cells down the wind, or to one side of it.
+        double reach = 2 + Floor(gust * 2), speed = Max(.01, air.Length());
+        int dx = (int)Round(reach * (air.X + side * air.Z) / speed, MidpointRounding.AwayFromZero);
+        int dz = (int)Round(reach * (air.Z - side * air.X) / speed, MidpointRounding.AwayFromZero);
         double moved = 0;
         var origin = key * SoilGrid.Side;
         for (int i = 0; i < SoilGrid.Side; ++i)

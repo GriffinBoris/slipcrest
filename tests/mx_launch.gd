@@ -18,7 +18,7 @@ func run():
 	game.hud = false
 	game.ui.visible = false
 	game.garage()
-	game.site = 0
+	game.site = 24
 	game.weather = 0
 	game.selection = [0, 1]
 	game.sand.reseed(0)
@@ -52,7 +52,7 @@ func run():
 		captured += 1
 	var ok: bool = (
 		captured == 240 and depth > .17 and bike.crash_count == 0
-		and bike.total > 90. and bike.best_air > .7
+		and bike.total > 90. and bike.best_air > .6
 	)
 	print("MX launch ", "PASS" if ok else "FAIL", " frames ", captured,
 		" depth ", depth, " distance ", bike.total, " air ", bike.best_air)

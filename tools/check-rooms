@@ -17,14 +17,12 @@ run_case() (
     done
     grep -q 'listening on 127.0.0.1:18765' "$server" || { tail "$server";exit 1; }
     local args=(--headless --max-fps 120)
-    if [[ "$name" == room_heron ]];then export SLIPCREST_TEST_WASH=1;fi
     tools/godot "${args[@]}" -s "tests/$name.gd" >"$log" 2>&1 || { tail -15 "$log";exit 1; }
     tail -3 "$log"
     if grep -E 'ERROR:|FAIL |WARNING:' "$log";then exit 1;fi
     case "$name" in
         room_ride) grep -qE '^Room ride: [1-9][0-9]* checks, 0 failures' "$log" ;;
         room_camp) grep -qE '^Checkpoint integration: [1-9][0-9]* checks, 0 failures' "$log" ;;
-        room_heron) grep -qE '^Heron room: [1-9][0-9]* checks, 0 failures' "$log" ;;
     esac
 )
 if (($#==0));then set -- room_ride room_camp;fi

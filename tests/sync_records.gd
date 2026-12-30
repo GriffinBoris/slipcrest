@@ -2,6 +2,8 @@ extends "res://tests/sync_room.gd"
 
 # Start from a valid idle pose and replace only the repair section.
 const EXT := 462
+# The same corner in repair squares of 16 cells.
+const KEY := CELL/16
 
 func frame_with(a, payload: PackedByteArray) -> PackedByteArray:
 	var data:=packet(a)
@@ -36,22 +38,22 @@ func patch(key: Vector2i, stamp: int, height: int) -> PackedByteArray:
 
 
 func invalid():
-	var a=rider(1,2,Vector2.ZERO)
-	var b=rider(2,2,Vector2.ZERO)
+	var a=rider(1,2,CORNER)
+	var b=rider(2,2,CORNER)
 	for i in 36:
 		tick(a)
 		tick(b)
-	var pair:=PackedByteArray([2,0])+offer(Vector2i.ZERO,1)+offer(Vector2i.RIGHT,1)
+	var pair:=PackedByteArray([2,0])+offer(KEY,1)+offer(KEY+Vector2i.RIGHT,1)
 	var empty:=PackedByteArray([0,0])
-	var good:=patch(Vector2i.ZERO,1,-8)
-	var second:=patch(Vector2i.RIGHT,1,6)
+	var good:=patch(KEY,1,-8)
+	var second:=patch(KEY+Vector2i.RIGHT,1,6)
 	var far:=Vector2i(6545,-6545)
 	b.session._frame(b,frame_with(a,PackedByteArray([1,0])+offer(far,1)))
 	b.session._frame(b,frame_with(a,empty+patch(far,1,7)))
 	expect(not b.sand.tiles,"distant square cannot create remote terrain")
 	for stamp in [0,400,4294967294,4294967295]:
-		b.session._frame(b,frame_with(a,PackedByteArray([1,0])+offer(Vector2i.ZERO,stamp)))
-		b.session._frame(b,frame_with(a,empty+patch(Vector2i.ZERO,stamp,-2)))
+		b.session._frame(b,frame_with(a,PackedByteArray([1,0])+offer(KEY,stamp)))
+		b.session._frame(b,frame_with(a,empty+patch(KEY,stamp,-2)))
 		expect(not b.sand.tiles,"invalid offer tick "+str(stamp))
 	b.session._frame(b,frame_with(a,pair))
 	for index in [8,12,20]:
@@ -60,7 +62,7 @@ func invalid():
 		b.session._frame(b,wrap)
 		expect(not b.sand.tiles,"near-wrap clock rejected")
 	for value in [32767,-32768,96,-96]:
-		var bad:=patch(Vector2i.RIGHT,1,value)
+		var bad:=patch(KEY+Vector2i.RIGHT,1,value)
 		b.session._frame(b,frame_with(a,empty+good+bad))
 		expect(not b.sand.tiles and not b.sand.repair.Received,"unsafe last record cancels frame")
 	for size in [0,1,18,20,65535]:
@@ -72,11 +74,11 @@ func invalid():
 		b.session._frame(b,frame_with(a,empty+good+extra))
 		expect(not b.sand.tiles,"trailing truncated block")
 	b.session._frame(b,frame_with(a,empty+good+second))
-	expect(b.sand.repair.Received==2 and absf(b.sand.pixel(0,0)+.256)<.001,"original revision survives hostile packets")
+	expect(b.sand.repair.Received==2 and absf(b.sand.pixel(CELL.x,CELL.y)+.256)<.001,"original revision survives hostile packets")
 	# The hole under a buried machine reaches someone who never saw it dug.
-	b.session._frame(b,frame_with(a,PackedByteArray([1,0])+offer(Vector2i.ZERO,45)))
-	b.session._frame(b,frame_with(a,empty+patch(Vector2i.ZERO,45,-66)))
-	expect(absf(b.sand.pixel(0,0)+2.112)<.002,"a late arrival gets the whole hole")
+	b.session._frame(b,frame_with(a,PackedByteArray([1,0])+offer(KEY,45)))
+	b.session._frame(b,frame_with(a,empty+patch(KEY,45,-66)))
+	expect(absf(b.sand.pixel(CELL.x,CELL.y)+2.112)<.002,"a late arrival gets the whole hole")
 	a.free()
 	b.free()
 

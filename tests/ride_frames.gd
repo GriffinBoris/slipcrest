@@ -1,5 +1,8 @@
 extends "res://tests/garage_frames.gd"
 
+const DUNE := Vector2(1376,-740)
+var lab = preload("res://tests/IslandFixture.cs").new()
+
 # Use the engine's real physics cadence, including catch-up ticks. Only
 # replace polling the keyboard with a repeatable throttle and steering.
 var throttle := 0.
@@ -88,15 +91,15 @@ func run():
 		await step("Adaptive scale", "", "", 10, func():
 			game.prefs.scale = .92
 			game.prefs.apply_scale(game))
-	await crossing("Creek", Vector2(216,-2350), 0., 16.)
+	await crossing("River", Vector2(-640,-680), -PI/2., 16.)
 	if "--downshift" in OS.get_cmdline_user_args():
 		await step("Adaptive recovery", "", "", 10, func():
 			game.prefs.scale = .97
 			game.prefs.apply_scale(game))
-	await crossing("Marsh", Vector2(0,-2405), 0., 19.)
-	await crossing("Wash", spec.WashCenter + Vector2(0,-56), 0., 23.)
-	await crossing("Surf", Vector2(0,-2554), PI, 18.)
-	await place(Vector2.ZERO)
+	await crossing("Lake", Vector2(1275,-548), -PI/2., 16.)
+	await crossing("Flats", Vector2(-60,-1080), PI, 19.)
+	await crossing("Surf", lab.Strand(200.,45.), PI/2., 23.)
+	await place(DUNE)
 	for i in 3:
 		await step("Camera/%d" % ((i+1)%3), "cam", "", 30)
 		if i == 1:
@@ -126,7 +129,7 @@ func run():
 		if game.selection[0] == spec.MachineMx:
 			await step("Crash", "", "", 40, func(): game.riders[0].basis = Basis(Vector3.RIGHT, PI))
 			check(game.riders[0].disabled > 0, "inverted landing")
-			game.riders[0].spawn(Vector2.ZERO)
+			game.riders[0].spawn(DUNE)
 	await step("Recovery", "", "", 20, func(): game.atlas.dispatch(game))
 	check(game.atlas.stranded != null, "recovery available")
 	if game.atlas.stranded:
@@ -135,7 +138,7 @@ func run():
 		await step("Tow strap", "tow", "", 35)
 		check(game.tow.attached, "strap attached")
 		game.atlas.dispatch(game)
-	await place(Vector2.ZERO)
+	await place(DUNE)
 	await step("Enable worms", "", "", 10, game.toggle_hunt)
 	game.hunt.hunters[0].Rng.seed = 11
 	game.hunt.hunters[0].Age = -1.5

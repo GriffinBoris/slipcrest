@@ -7,9 +7,9 @@ const Motion = preload("res://src/simulation/multiplayer/RiderWorld.cs")
 const END := 1440
 const JOIN := 180
 const STALL := 260
-const START := Vector2(-5., -145.)
+const START := Vector2(1330., -700.)
 const IDLE := [0., 0., 0., 0., 0., false]
-const CREEK := Vector2(216., -2338.)
+const CREEK := Vector2(1272., -548.)
 const PHASE := [0, 552, 804, 1080, END]
 const TAIL := 600
 
@@ -44,6 +44,8 @@ class Link:
 		queue[due].append([topic, data, number])
 
 class Errors:
+	# In the dust of the storm that is under way during the ride.
+	static var gale := Vector3.ZERO
 	var position := PackedFloat64Array()
 	var angle := PackedFloat64Array()
 	var sand := PackedFloat64Array()
@@ -60,7 +62,7 @@ class Errors:
 			rad_to_deg(body.basis.get_rotation_quaternion().angle_to(copy.basis.get_rotation_quaternion())),
 			1000.*absf(a.offset(probe.x,probe.z)-b.offset(probe.x,probe.z)),
 			1000.*absf(480.*(a.storm_progress(a.clock)-b.storm_progress(b.clock)).x+(a.storm_progress(a.clock)-b.storm_progress(b.clock)).y/23.),
-			absf(a.veil(Vector3.ZERO)-b.veil(Vector3.ZERO))
+			absf(a.veil(gale)-b.veil(gale))
 		]
 		if done:
 			for i in values.size():
@@ -141,11 +143,13 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var pair_a = a.session.pair(a) if pair else []
 	var pair_b = b.session.pair(b) if pair else []
 	var history := []
+	var dust: Vector2 = a.sand.storm_point(151.,0.,250.)
+	Errors.gale = Vector3(dust.x,0.,dust.y)
 	var probe := Vector3.ZERO
 	var cuts := []
 	var phase := 0
 	var retained := [Vector2.ZERO,Vector2.ZERO]
-	var measured := [0,0]
+	var measured := [{},{}]
 	var last_input := -100
 	var controls := IDLE
 	var ready := false
@@ -240,7 +244,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 			rolled = rolled or (phase == 2 and body.basis.y.y < -.5)
 			jumped = jumped or (phase == 1 and body.air > .32)
 			wet = wet or (phase == 3 and body.physics.Buoyed > .001)
-			peak = maxf(peak,a.sand.veil(Vector3.ZERO))
+			peak = maxf(peak,a.sand.veil(Errors.gale))
 		if pair:
 			if t < END + 120:
 				a.sand.finish(pair_a)
@@ -302,9 +306,10 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				if stop>=0 and (t==stop+deadline or t==stop+2*deadline):
 					var index:=0 if t==stop+deadline else 1
 					var eye:Vector3=g.riders[0].p
-					for p in cuts:
+					for n in cuts.size():
+						var p: Vector3 = cuts[n]
 						if Vector2(p.x-eye.x,p.z-eye.z).length_squared()>120.*120.: continue
-						measured[index]+=1
+						measured[index][n]=true
 						var error:=Vector2(absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)),
 							absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
 						retained[index]=retained[index].max(error)
@@ -320,7 +325,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	else:
 		print("  ",tag," rest ",stop-END+1," residual ",retained[0]," twice ",retained[1]," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
 		expect(stop>=0 and stop<END+1200,tag+" sand stops")
-		expect(measured==[cuts.size(),cuts.size()],tag+" every cut sampled in range at both deadlines")
+		expect(measured[0].size()==cuts.size() and measured[1].size()==cuts.size(),tag+" every cut sampled in range at both deadlines")
 		expect(agrees(retained[1]),tag+" retained height and packing by twice the deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")

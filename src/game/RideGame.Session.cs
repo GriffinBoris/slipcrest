@@ -42,7 +42,7 @@ public partial class RideGame
             {
                 sand.Reset();
             }
-            Vector2 start = Places.Get(rescue_length switch { 1 => Places.Sea, 2 => Places.Mirage, _ => Places.Launch }).At;
+            Vector2 start = Places.Get(rescue_length switch { 1 => Places.Flats, 2 => Places.Slots, _ => Places.Field }).At;
             rescue.Reset(driver, sand.soil, start, rescue_length);
         }
         else if (site == MARKED)
@@ -103,10 +103,6 @@ public partial class RideGame
             }
         }
         desert.conditions(weather, 0.0, riders);
-        if (outposts != null)
-        {
-            outposts.salvage(this);
-        }
         status_time = 0.0;
         hunt.begin(this);
         save_stats();
@@ -148,15 +144,7 @@ public partial class RideGame
             launch(rescue.driver);
             return;
         }
-        if (@event.kind == RideEvents.HERON)
-        {
-            var run = @event.run[i];
-            if (run.finished > 0) return;
-            var point = run.Fork.Recover(start, active == 1 ? 0 : i == 0 ? 2.25f : -2.25f);
-            run.next = run.Fork.Next;
-            riders[i].As<Machine>().spawn(point);
-        }
-        else if (start && markers.Count != 0)
+        if (start && markers.Count != 0)
         {
             riders[i].As<Machine>().spawn(markers[i].AsGodotArray()[0].AsVector2(), markers[i].AsGodotArray()[1].AsDouble());
         }

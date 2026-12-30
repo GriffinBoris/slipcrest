@@ -51,17 +51,17 @@ public partial class VehicleDynamics
             double radius = w.radius, bar = (w.front ? nose : tail) * Sign(w.anchor.X);
             var arm = basis * w.anchor;
             var center = Position + arm;
-            var footing = sand.Footing(center.X, center.Z, out double surface);
+            var footing = sand.Footing(center.X, center.Y, center.Z, out double surface);
             double floor = FloorAt(sand, w, center, surface, basis, Footprint);
-            var plane = sand.Support(center.X, center.Z);
+            var plane = sand.Support(center.X, center.Z, center.Y);
             var n = footing.Lerp(plane, .69f).Normalized();
             double up = n.Dot(basis.Y);
             double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, up);
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
-                if (Max(fore, aft) == double.NegativeInfinity && center.Z < Coast.Blend)
-                    _swell = Surf.Rise(center.X, center.Z, Velocity.X, Velocity.Z, sand.SeaClock);
+                if (Max(fore, aft) == double.NegativeInfinity) _swell = sand.WaterRise(center.X, center.Z, Velocity.X, Velocity.Z);
+                _current = new(wash.Flow.X, 0, wash.Flow.Y);
                 if (w.front) fore = Max(fore, wash.Surface);
                 else aft = Max(aft, wash.Surface);
             }
@@ -104,22 +104,18 @@ public partial class VehicleDynamics
                 var fwd = basis.Z.Rotated(basis.Y, (float)w.steer).Slide(n).Normalized();
                 var left = n.Cross(fwd);
                 double along = motion.Dot(fwd), side = motion.Dot(left);
-                double cut = sand.Offset(center.X, center.Z);
+                bool paved = sand.Under(center.X, center.Z, center.Y);
+                double cut = paved ? 0 : sand.Offset(center.X, center.Z);
                 double berm = Sidewall(sand, w, center, left, Footprint, side, Sqrt(along * along + side * side),
                     w.speed * radius - along, cut);
-                var layers = sand.TireLayers(center.X, center.Z, cut, wash);
-                if (wash.Mud > 0 && center.Z >= Coast.Blend)
-                {
-                    layers.X = (float)Mix(layers.X, .91, wash.Mud);
-                    layers.Y = (float)Mix(layers.Y, 1, wash.Mud);
-                }
+                var layers = paved ? Paved : sand.TireLayers(center.X, center.Z, cut, wash);
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double before = w.sink;
                 w.sink = Sink(w, reach - w.compression, approach, (double)layers.Y * layers.Z, cut, !w.front);
                 // Rock carries a tire as soon as the sand over it is spent.
                 if (w.sink - cut > TerrainField.ThinCover)
-                    w.sink = Min(w.sink, sand.SupportDepth(center.X, center.Z, cut));
+                    w.sink = Min(w.sink, paved ? TerrainField.ThinCover : sand.SupportDepth(center.X, center.Z, cut));
                 double bed = w.sink / Max(.65, up), deep = w.sink / radius, mud = Slurry(wash);
                 // Short waves in soft sand pass through the footprint faster than the
                 // leg can follow, and a tire shears off the lip of its own cut. Neither
@@ -136,7 +132,8 @@ public partial class VehicleDynamics
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
 
                 ref readonly var tread = ref Compounds[_tread == 1 && w.front ? 0 : _tread];
-                double friction = Mix(Mix(tread.Firm, tread.Sand, flow), .4, mud) * (1 - .36 * wash.Slick) * (1 - .2 * w.tread_loss);
+                double friction = Mix(Mix(tread.Firm, tread.Sand, flow), .4, mud) * (1 - .2 * w.tread_loss);
+                if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : 1;
                 // Spinning, a buried tread throws the sand it stands in behind it. The
                 // knobs take half of what lies in front of them.
@@ -161,14 +158,14 @@ public partial class VehicleDynamics
                 {
                     double dig = borne * tread.Dig * (1 + .34 * wash.Mud) / w.area;
                     if (wash.Depth > 0 && cut < -.09)
-                        dig *= 1 - Smooth(0, .018, w.hit.Y - sand.Height(w.hit.X, w.hit.Z));
+                        dig *= 1 - Smooth(0, .018, w.hit.Y - sand.Height(w.hit.X, w.hit.Z, center.Y));
                     double thrown = w.front || ClutchPressed || slip * Throttle <= 0 ? 0
                         : Abs(Throttle) * (.32 + .68 * Smooth(.08, .8, Abs(slip) / Max(.1, Abs(slip) + Abs(along))));
                     w.roost = sand.Imprint(w.hit, old ? w.previous : w.hit, w.width * w.footprint, dig, w.slip, _dt,
                         w.angle, radius, w.speed, new(fwd.X, fwd.Z), slip, side, w.loose, strike, w.caught, w.sink,
                         thrown, _tread == 1 && w.front ? 3 : _tread);
                 }
-                if (!w.front) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z));
+                if (!w.front) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z, center.Y));
                 w.previous = w.hit;
                 w.force = load;
             }

@@ -1,6 +1,13 @@
 extends "res://tests/sync_link.gd"
 
-# All clocks, delivery times and contact positions are synthetic.
+# All clocks, delivery times and contact positions are synthetic. The ground is
+# deep dune sand, from the corner of a tile.
+const CORNER := Vector2(1375.,-740.)
+const CELL := Vector2i(35200,-18944)
+# Level black sand, west and south of the centre. A slip face would fill the cut again.
+# One metre east and four south of a tile corner the wheels cut two tiles at once.
+const ASH := Vector2(-1324.,1264.)
+
 func rider(id: int, count: int, at: Vector2):
 	var g = make_player(5)
 	g.session = Group.new()
@@ -95,21 +102,21 @@ func crossing(ms: int, loss: int, at: Vector2):
 
 # Fill the rotation with old tracks, then lose every early offer of one new rut.
 func burst():
-	var games:=[rider(1,3,Vector2.ZERO),rider(2,3,Vector2.ZERO),rider(3,3,Vector2.ZERO)]
+	var games:=[rider(1,3,CORNER),rider(2,3,CORNER),rider(3,3,CORNER)]
 	var link:=Link.new(120,0,33)
 	link.stall=false
 	var writer=games[0].sand
 	var observer=games[1].sand
 	for y in 24:
 		for x in 32:
-			writer.add(Vector2i(x+1,y+1)*16,-.08,.5,false)
+			writer.add(CELL+Vector2i(x+1,y+1)*16,-.08,.5,false)
 	var cut:=2400
 	var received:=-1
 	var other:=-1
 	for t in cut+240:
 		travel(link,games,t)
 		if t==cut:
-			writer.add(Vector2i.ZERO,-.24,.5,false)
+			writer.add(CELL,-.24,.5,false)
 		if tick(games[0]):
 			var frame:=packet(games[0])
 			if t<cut or t>=cut+64:
@@ -118,9 +125,9 @@ func burst():
 		for i in [1,2]:
 			if tick(games[i]):
 				broadcast(link,games,i,t)
-		if t>=cut and other<0 and absf(games[2].sand.pixel(0,0)+.24)<.020:
+		if t>=cut and other<0 and absf(games[2].sand.pixel(CELL.x,CELL.y)+.24)<.020:
 			other=t-cut
-		if t>=cut and received<0 and absf(observer.pixel(0,0)+.24)<.020 and absf(observer.packed(0.,0.)-.5)<.1:
+		if t>=cut and received<0 and absf(observer.pixel(CELL.x,CELL.y)+.24)<.020 and absf(observer.packed(CORNER.x,CORNER.y)-.5)<.1:
 			received=t-cut
 	print("  64-tick blackout, new rut received after ",received," ticks")
 	expect(received>=64,"new rut survives loss of every early offer")
@@ -130,9 +137,9 @@ func burst():
 
 
 func watching():
-	var games := [rider(1,2,Vector2.ZERO),rider(2,2,Vector2(450.,0.))]
+	var games := [rider(1,2,CORNER),rider(2,2,CORNER+Vector2(450.,0.))]
 	var link := Link.new(120,2,121)
-	var cell := Vector2i(48,24)
+	var cell := CELL+Vector2i(48,24)
 	games[0].sand.add(cell,-.23,.5,false)
 	# The track has aged out of the initial broadcast by the time we watch.
 	for t in 1080:
@@ -149,7 +156,7 @@ func watching():
 
 
 func long_ride():
-	var games := [rider(1,2,Vector2.ZERO),rider(2,2,Vector2.ZERO)]
+	var games := [rider(1,2,CORNER),rider(2,2,CORNER)]
 	games[0].sand.clock = 1470.
 	var link := Link.new(250,5,4891)
 	link.continuous = true
@@ -196,7 +203,7 @@ func ten(ms: int, loss: int, stall: bool):
 	var max_frame := 0
 	var skew:=0.
 	for i in 10:
-		var g = rider(i+1,10,Vector2(i*3,0))
+		var g = rider(i+1,10,CORNER+Vector2(i*3,0))
 		g.sand.peer_count=9
 		var m=g.riders[0]
 		m.physics.Mud=.67
@@ -249,7 +256,7 @@ func ten(ms: int, loss: int, stall: bool):
 		for j in 10:
 			if i!=j:
 				for along in [1.,3.5,6.]:
-					var center:=Vector2i((Vector2(i*3,along)/spec.SandPitch).round())
+					var center:=Vector2i(((CORNER+Vector2(i*3,along))/spec.SandPitch).round())
 					error=error.max(spec.SurfaceError(games[i].sand,games[j].sand,center,34))
 	print("  ten trail error ",ms," ms ",error," worst clock spread ms ",skew*1000.)
 	expect(skew<.05 and games.all(func(g):return g.session.rally.offset_ready),"all ten clocks agree after lock")
@@ -265,10 +272,9 @@ func ten(ms: int, loss: int, stall: bool):
 
 func run():
 	# A few grains from a crossing can reach the other wheel's square late.
-	crossing(120,0,Vector2(-4094.,4084.))
-	crossing(250,5,Vector2(-4094.,4081.))
-	crossing(120,2,Vector2(4090.,-4090.))
-	crossing(250,5,Vector2(-4090.,4090.))
+	crossing(120,0,ASH)
+	crossing(120,2,CORNER)
+	crossing(250,5,ASH)
 	burst()
 	watching()
 	ten(120,2,false)

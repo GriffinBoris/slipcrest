@@ -129,14 +129,14 @@ func digging(ms: int, kind: int, at: Vector2):
 
 func run():
 	for kind in [0,4]:
-		digging(120,kind,Vector2.ZERO)
-		digging(250,kind,Vector2.ZERO)
+		digging(120,kind,CORNER)
+		digging(250,kind,CORNER)
 	for kind in ["wheel","pit","face","bank","undercut","grain","wind"]:
-		compare(kind,Vector2(40.,40.),120,2)
-		compare(kind,Vector2(40.,40.),250,5)
-	compare("wind",Vector2(40.,40.),120,2,true)
-	compare("wind",Vector2(40.,40.),250,5,true)
-	var coast=preload("res://tests/CoastalFixture.cs").new()
+		compare(kind,CORNER+Vector2(40.,40.),120,2)
+		compare(kind,CORNER+Vector2(40.,40.),250,5)
+	compare("wind",CORNER+Vector2(40.,40.),120,2,true)
+	compare("wind",CORNER+Vector2(40.,40.),250,5,true)
+	var coast=preload("res://tests/IslandFixture.cs").new()
 	compare("swash",coast.Strand(0.,-8.),120,2)
 	compare("swash",coast.Strand(0.,-8.),250,5)
 	print("Sync flow: %d checks, %d failures"%[checks,failures])

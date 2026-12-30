@@ -12,12 +12,13 @@ Paths are relative to `src/`. A filename without a directory shares the precedin
 | Launch and travel | `game/RideGame.Session.cs`, `RideGame.Prepare.cs`, `RideGame.Players.cs` | Set up riders, switch worlds and warm the active views. |
 | Input | `input/DriverInput.cs`, `KeyBindings.cs`, `game/RideGame.Controls.cs` | Read physical controls, apply bindings and route menu commands. |
 | Physics | `game/RideGame.Physics.cs`, `simulation/vehicles/VehicleDynamics.Tick.cs`, `VehicleDynamics.Ride.cs`, `VehicleDynamics.Roll.cs` | Step each machine on the classic or the new driving physics, resolve interactions and settle the shared surface. |
-| Ground | `simulation/terrain/TerrainField*.cs`, `SandSimulation*.cs`, `SoilGrid.cs` | Read the survey, move sand and publish changed cells. |
-| Water | `simulation/terrain/Wash.cs`, `Coast.cs`, `Swell.cs`, `Surf.cs`, `simulation/vehicles/VehicleDynamics.Stir.cs`, `rendering/terrain/WakeHistory.cs`, `WakeField.cs` | Compute water levels, and draw wakes and spray from the forces on each tire for live views and replay. |
-| Places and trails | `gameplay/Places.cs`, `SundialTrail.cs`, `TrailRun.cs`, `ui/RideAtlas*.cs` | Share start IDs and route geometry across travel, maps and timing. |
-| World | `world/DesertMap.cs`, `Trailside.cs`, `Outposts.cs`, `WorldContacts.cs` | Stream sites and reuse their placements for scenery and collisions. |
+| Ground | `simulation/terrain/Island.cs`, `Mixture.cs`, `TerrainField.cs`, `SandSimulation*.cs`, `SoilGrid.cs` | Read the survey, mix the materials, add fine relief, move sand and publish changed cells. |
+| Water | `simulation/terrain/Water.cs`, `Sea.cs`, `Swell.cs`, `simulation/vehicles/VehicleDynamics.Stir.cs`, `rendering/terrain/WakeHistory.cs`, `WakeField.cs` | Compute levels, flow and wetness, and draw wakes and spray from the forces on each tire for live views and replay. |
+| Places and tracks | `gameplay/Places.cs`, `Trail.cs`, `TrailRun.cs`, `ui/RideAtlas*.cs` | Share start IDs and route geometry across travel, maps and timing. |
+| World | `world/DesertMap.cs`, `WorldContacts.cs` | Stream sites and reuse their placements for scenery and collisions. |
+| Landmarks | `world/Landmarks.cs`, `LandmarkModel.cs`, `LandmarkSolids.cs`, `Strewn.cs`, `Groundwork.cs`, `rendering/terrain/Holes.cs`, `simulation/terrain/Passage.cs` | Stand models on the ground, spread loose pieces and answer for solids, tunnels and decks. `Groundwork` holds what the ride itself needs, without meshes, and `Holes` opens the drawn ground. |
 | Vegetation | `world/VegetationWorld.cs`, `CoastalForest.cs`, `rendering/terrain/ForestView.cs` | Share plant placement and physical trunks while each camera selects detail. |
-| Events | `gameplay/RaceSession.cs`, `RaceRun.cs`, `HeronRun.cs`, `ChallengeSession*.cs` | Score local rides and validate challenge progress. |
+| Events | `gameplay/RaceSession.cs`, `RaceRun.cs`, `ChallengeSession*.cs` | Score local rides and validate challenge progress. |
 | Multiplayer | `network/FriendRide.cs`, `RoomRide*.cs`, `simulation/multiplayer/` | Separate transport and session membership from prediction and contact replay. |
 | Presentation | `game/RideGame.Presentation.cs`, `rendering/`, `camera/`, `audio/` | Update rigs, cameras, terrain, effects, stereo mixing and replay. |
 | Storage | `storage/TrailStore.cs`, `TrailArchive.cs`, `RidePreferences.cs` | Manage track slots, checked archive blocks and device settings. |
@@ -25,7 +26,7 @@ Paths are relative to `src/`. A filename without a directory shares the precedin
 
 ## Ownership and order
 
-A local ride owns one sand simulation and one machine per rider. Both cameras see the same edits. Rescue practice and network sessions use separate sand instances. The immutable survey bytes and textures can outlive a session. Each ride owns its water setting, clock, edits and active grains.
+A local ride owns one sand simulation and one machine per rider. Both cameras see the same edits. Rescue practice and network sessions use separate sand instances. The immutable survey bytes and textures can outlive a session. Each ride owns its clock, edits and active grains.
 
 At 120 Hz, `StepRide` consumes the local controls or predicted input. Wheel order matters because a later contact can encounter an earlier cut. Keep deterministic work on simulation time, in metres, seconds and radians. Keep camera position, draw order and wall-clock timing out of that work.
 

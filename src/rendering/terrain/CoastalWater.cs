@@ -14,12 +14,12 @@ public partial class CoastalWater : MeshInstance3D
     // Wavelets and the light they gather. The wash uses the same.
     internal static ImageTexture Spectrum => _spectrum ??= LoadField("surf", 1024, Image.Format.Rgba8);
     internal static ImageTexture Sunlight => _sunlight ??= LoadField("sunlight", 512, Image.Format.Rg8);
+    // The sea is one grid around the camera. Lakes and streams lie still in the
+    // world and have a square of their own for every cell of the survey.
+    private readonly ShaderMaterial _water = new(), _lakes = new();
     private WakeField _wakes = null!;
-    private readonly ShaderMaterial _water = new(), _spray = new();
-    private MultiMeshInstance3D _impacts = null!;
     private readonly PlaneMesh _grid = new() { Size = new Vector2(2, 2) };
     private bool? _optics;
-    private ImageTexture _bed = null!, _inlet = null!, _reefs = null!;
 
     private static ImageTexture LoadField(string name, int size, Image.Format format)
     {
@@ -29,20 +29,16 @@ public partial class CoastalWater : MeshInstance3D
         return ImageTexture.CreateFromImage(image);
     }
 
-    internal void Setup(Sand terrain, WakeField wakes)
+    internal void Setup(WakeField wakes)
     {
         _wakes = wakes;
-        Name = "KestrelCoast";
+        Name = "Water";
         Mesh = _grid;
         MaterialOverride = _water;
         CastShadow = ShadowCastingSetting.Off;
-        CustomAabb = new Aabb(-65536, -4, -65536, 131072, 10, 63576);
+        CustomAabb = new Aabb(-65536, -5, -65536, 131072, 11, 131072);
         Visible = false;
-        _bed = terrain.region_height_texture();
-        _inlet = terrain.region_layers_texture();
-        _reefs = terrain.reef_texture();
-        _impacts = BreakerSpray.Create(_spray);
-        AddChild(_impacts);
+        AddChild(new MeshInstance3D { Name = "Lakes", Mesh = Pools(), MaterialOverride = _lakes, CastShadow = ShadowCastingSetting.Off });
         SetOptics(true);
     }
 
@@ -50,35 +46,58 @@ public partial class CoastalWater : MeshInstance3D
     {
         if (_optics == full) return;
         _optics = full;
-        _impacts.Visible = full;
         _grid.SubdivideWidth = _grid.SubdivideDepth = full ? 255 : 171;
         _water.Shader = GD.Load<Shader>(full ? "res://shaders/ocean.gdshader" : "res://shaders/ocean_light.gdshader");
-        _water.SetShaderParameter("shelf", _bed);
-        _water.SetShaderParameter("inlet", _inlet);
-        _water.SetShaderParameter("reef_map", _reefs);
-        _water.SetShaderParameter("spectrum", Spectrum);
+        _lakes.Shader = GD.Load<Shader>(full ? "res://shaders/lake.gdshader" : "res://shaders/lake_light.gdshader");
+        Bind("spectrum", Spectrum);
         if (full)
-            _water.SetShaderParameter("sunlight", Sunlight);
+            Bind("sunlight", Sunlight);
         _wakes.Bind(_water);
+        _wakes.Bind(_lakes);
     }
 
-    internal void Display(double time, bool visible)
+    private void Bind(StringName key, Variant value)
     {
-        if (Visible != visible) Visible = visible;
-        if (!visible) return;
-        float seconds = (float)(time % Swell.Period);
-        _water.SetShaderParameter(TimeKey, seconds);
-        if (_optics == true) _spray.SetShaderParameter(TimeKey, seconds);
+        _water.SetShaderParameter(key, value);
+        _lakes.SetShaderParameter(key, value);
     }
 
-    internal void Sync(RideGame game, double time)
+    private static ArrayMesh? Pools()
     {
-        bool coast = false;
-        for (int i = 0; i < game.active && i < game.cameras.Count; ++i)
+        var points = new List<Vector3>();
+        var corners = new Dictionary<int, int>();
+        var order = new List<int>();
+        int side = Island.Coarse;
+        int Corner(int at)
         {
-            var cam = game.cameras[i].As<Camera3D>();
-            coast |= cam.Position.Z <= -750 && (cam.GlobalBasis.Z.Z >= -.89f || cam.Position.Z <= -1910);
+            if (corners.TryGetValue(at, out int known)) return known;
+            points.Add(new(at % side * 4 - Island.Half, (float)Island.Pool(at), at / side * 4 - Island.Half));
+            return corners[at] = points.Count - 1;
         }
-        Display(time + game.sand.sky_offset, coast);
+        for (int at = 0; at < side * (side - 1); at++)
+        {
+            if (Island.Pool(at) < -60 || at % side == side - 1 || Island.Pool(at + 1) < -60 || Island.Pool(at + side) < -60 || Island.Pool(at + side + 1) < -60) continue;
+            // The banks hide where the sheet runs on under them, but not beside a tunnel.
+            if (World.Groundwork.Open(at % side * 4 - Island.Half + 2, at / side * 4 - Island.Half + 2, 3)) continue;
+            int a = Corner(at), b = Corner(at + 1), c = Corner(at + side), d = Corner(at + side + 1);
+            order.AddRange([a, b, c, b, d, c]);
+        }
+        if (order.Count == 0) return null;
+        var normals = new Vector3[points.Count];
+        Array.Fill(normals, Vector3.Up);
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    internal void Display(double time)
+    {
+        Visible = true;
+        Bind(TimeKey, (float)(time % Swell.Period));
     }
 }

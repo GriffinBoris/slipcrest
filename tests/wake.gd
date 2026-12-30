@@ -2,9 +2,8 @@ extends SceneTree
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Probe = preload("res://tests/WakeProbe.cs")
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
-const SandApi = preload("res://src/simulation/terrain/Sand.cs")
 const DT:=1./120.
-const HERON:=Vector2(430.,-1360.)
+const HERE:=Vector2.ZERO
 var checks:=0
 var failed:=0
 
@@ -24,7 +23,7 @@ func skip() -> int:
 	water.Depth = .57
 	water.reseed(0)
 	var rail = MachineApi.Create(water,2)
-	rail.spawn(Vector2(430.,-1375.))
+	rail.spawn(HERE)
 	rail.p.y += .38
 	rail.v = Vector3(0.,3.9,14.)
 	for w in rail.wheels:
@@ -43,11 +42,39 @@ func skip() -> int:
 	expect(trail.Sample(rail,water.clock,1) and trail.Count==total,"wheels clear the surface")
 	return total
 
+# A machine that stands in a river stirs it all the same, and the river takes what
+# it stirs along. Still water stays smooth around it.
+func river():
+	var reach := []
+	for flow in [0.,1.5]:
+		var water := Bed.new()
+		water.Depth = .4
+		water.Current = Vector2(flow,0.)
+		water.reseed(0)
+		var m = MachineApi.Create(water,2)
+		m.spawn(HERE)
+		var trail := Probe.new()
+		for i in 480:
+			m.step(DT,0.,1.,0.,0.,0.,false)
+			water.settle(DT)
+			trail.Sample(m,water.clock,1)
+		var most := 0.
+		for i in trail.Read(water.clock,HERE): most = maxf(most,trail.End(i).x-m.p.x)
+		# Broadside on soft clay it creeps. Without grip the river takes it 6 m.
+		expect(absf(m.p.x)<2.,"brakes slow it in the current, %.2f m"%m.p.x)
+		reach.append(most)
+	print("  the river carries the wake of a parked machine %.1f m in 4 s, still water %.1f m"%[reach[1],reach[0]])
+	expect(reach[0]<1.6 and reach[1]>4. and reach[1]<8.,"the current takes the wake along")
+
 func run():
 	var trail:=Probe.new()
-	var s:=SandApi.Create(412)
+	# A channel 28 m wide and 30 cm deep.
+	var s:=Bed.new()
+	s.Depth=.3
+	s.Reach=14.
+	s.reseed(0)
 	var m=MachineApi.Create(s,2)
-	m.spawn(Vector2(430.,-1396.))
+	m.spawn(Vector2(0.,-26.))
 	m.v.z=31.
 	m.gear=4
 	for wheel in m.wheels: wheel.speed=31./wheel.radius
@@ -55,6 +82,7 @@ func run():
 	var last:=-1.
 	var wet:=0
 	var floating:=skip()
+	river()
 	var max_wave:=0.
 	var max_silt:=0.
 	var samples:=0
@@ -71,7 +99,7 @@ func run():
 		var any_ground:=false
 		for w in m.wheels: any_ground=any_ground or w.contact
 		var added:int=trail.Count-prior
-		trail.Read(s.clock,HERON)
+		trail.Read(s.clock,HERE)
 		expect(added<=5 and trail.Finite(),"one mark per tire and one for the frame")
 		if not any_ground: floating+=1
 		for i in trail.Active:
@@ -84,15 +112,15 @@ func run():
 	expect(first>.15 and last<2.1 and wet>=23,"actual first channel has a bounded wet interval")
 	expect(floating>0,"a free-spinning tire clears the bottom before clearing the water")
 	expect(max_wave>.05 and max_silt>.01,"both waves and sediment observed")
-	var live:int=trail.Read(s.clock,HERON)
+	var live:int=trail.Read(s.clock,HERE)
 	var latest:=trail.End(0)
-	expect(live>20 and latest.y<m.p.z-5. and m.p.z> -1340.,"trail stays behind after crossing")
-	expect(trail.Read(first-.001,HERON)==0,"rewind before entry has no wake")
-	var crossing:int=trail.Read(first+.1,HERON)
+	expect(live>20 and latest.y<m.p.z-5. and m.p.z>24.,"trail stays behind after crossing")
+	expect(trail.Read(first-.001,HERE)==0,"rewind before entry has no wake")
+	var crossing:int=trail.Read(first+.1,HERE)
 	expect(crossing>0 and crossing<live and trail.End(0).y<latest.y-5.,"seek moves emission back up the channel")
-	expect(trail.Read(s.clock,HERON)==live and trail.End(0)==latest,"live restoration")
-	expect(trail.Read(s.clock,HERON+Vector2(400.,0.))==0,"a distant camera draws none of it")
-	expect(trail.Read(last+5.6,HERON)>0 and trail.Read(last+12.01,HERON)==0,"foam outlasts the waves and then goes")
+	expect(trail.Read(s.clock,HERE)==live and trail.End(0)==latest,"live restoration")
+	expect(trail.Read(s.clock,HERE+Vector2(400.,0.))==0,"a distant camera draws none of it")
+	expect(trail.Read(last+5.6,HERE)>0 and trail.Read(last+12.01,HERE)==0,"foam outlasts the waves and then goes")
 	expect(trail.Throw(first+.1)>0 and trail.Throw(last+1.2)==0,"spray falls back within a second or so")
 	expect(absf(trail.Speed(.001,2.)-sqrt(.00981))<.0001,"long-wave limit")
 	expect(trail.Speed(.5,2.)>trail.Speed(.1,2.) and trail.Speed(100.,2.)<1.78,"finite-depth speed")
@@ -101,7 +129,7 @@ func run():
 	trail.Clear()
 	# Worst case for the fixed buffer. Ten machines in the water continuously,
 	# for longer than an entire replay and all twelve seconds of visible decay.
-	m.spawn(Vector2(429.,-1373.))
+	m.spawn(Vector2(0.,-10.))
 	for tick in 32:
 		m.step(DT,.8,0.,0.,0.,0.,false)
 		s.settle(DT)

@@ -206,7 +206,7 @@ public partial class Workshop : RefCounted
                 {
                     unlocked.Add(4);
                 }
-                if (g.atlas.has_sundial) unlocked.Add(5);
+                if (g.atlas.every_track) unlocked.Add(5);
                 setup[index] = unlocked[Mathf.PosMod(unlocked.IndexOf(setup[index]) + direction, unlocked.Count)].AsInt32();
             }
             else
@@ -344,8 +344,8 @@ public partial class Workshop : RefCounted
                 }
                 if (k == 5)
                 {
-                    unlocked = g.atlas.has_sundial;
-                    requirement = $"CANYON TRAILS    {g.atlas.trail_count} / 13";
+                    unlocked = g.atlas.every_track;
+                    requirement = $"TRACKS    {g.atlas.trail_count} / {Gameplay.TrailBook.Count}";
                 }
                 ui.Call("txt", p, OPTIONS[7].AsGodotArray()[k].AsString().ToUpperInvariant(), 26, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
                 ui.Call("txt", p + new Vector2(577.0f, 0.0f), unlocked ? "AVAILABLE" : requirement, 18, unlocked ? ui.Get("CYAN").AsColor() : ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 2);

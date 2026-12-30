@@ -204,7 +204,7 @@ public partial class RideGame
         bool chosen = atlas.PressStart(cmd);
         if (mode == Mode.FRIEND)
         {
-            lobby.MoveStart(atlas.Start);
+            lobby.ChooseStart(atlas.Start);
             if (chosen) lobby.choice = 0;
             return;
         }
@@ -219,7 +219,7 @@ public partial class RideGame
             string action = lobby.press(cmd);
             if (action == "start")
             {
-                atlas.ChooseStart(this, lobby.zone, false, lobby.Wash);
+                atlas.ChooseStart(this, lobby.zone, false);
                 return;
             }
             if ((action is "join" or "host" or "public" or "browse" or "camp") && lobby.online() && updates.online_check_due())

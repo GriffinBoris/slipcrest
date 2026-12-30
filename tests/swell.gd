@@ -1,7 +1,7 @@
 extends SceneTree
-# The swell on a plain beach that no map knows, then on Kestrel Coast. Physics,
+# The swell on a plain beach that no map knows, then around the island. Physics,
 # picture and sound read this one function, so its numbers are the waves.
-const Lab = preload("res://tests/CoastalFixture.cs")
+const Lab = preload("res://tests/IslandFixture.cs")
 const SET := 72.
 const STEP := .125
 var lab := Lab.new()
@@ -86,25 +86,30 @@ func still():
 	expect(lab.Wave(100.,0.,3.,0.,5.)==Vector2.ZERO,"no swell, no waves")
 
 
-# Rise and fall in one set at a place of the map.
-func tide(p: Vector2) -> float:
-	var a := INF
-	var b := -INF
-	for i in int(SET/STEP):
-		var level: float = lab.Level(p,i*STEP)
-		a = minf(a,level)
-		b = maxf(b,level)
-	return b-a
+# The highest wave of a set anywhere between the beach and the open sea.
+func surf(near: Vector2) -> float:
+	var most := 0.
+	for off in range(-130,-9,6):
+		var p: Vector2 = lab.Offing(near,off)
+		var a := INF
+		var b := -INF
+		for i in int(SET/STEP):
+			var level: float = lab.SeaLevel(p,i*STEP)-lab.Tide(i*STEP)
+			a = minf(a,level)
+			b = maxf(b,level)
+		most = maxf(most,b-a)
+	return most
 
 
+# The survey says how much of the swell arrives. The rest follows from the bed.
 func coast():
-	var most := {}
-	for x in [60.,-1180.,-4400.]:
-		most[x] = 0.
-		for off in range(-120,-10,5): most[x] = maxf(most[x],tide(lab.Strand(x,off)))
-	print("  Kestrel Beach %.2f m, below Whaleback Dunes %.2f m, elsewhere %.2f m"%[most[60.],most[-1180.],most[-4400.]])
-	expect(most[60.]>1.5 and most[60.]<2.1,"real surf on Kestrel Beach")
-	expect(most[-1180.]>2.2 and most[-1180.]<3.,"the biggest surf below Whaleback Dunes")
-	expect(most[-4400.]>.6 and most[-4400.]<1.15,"an easy shore elsewhere")
-	for calm in [Vector2(215.,-2350.),Vector2(0.,-2405.),Vector2(216.,-2200.)]:
-		expect(tide(calm)<.06,"calm water at %s"%calm)
+	var places := {
+		"Blackreach": [Vector2(-2280.,1560.),2.,3.], "the western cliffs": [Vector2(-2520.,-640.),2.,3.],
+		"a bar off Long Beach": [Vector2(2340.,910.),1.6,2.4], "Long Beach": [Vector2(2420.,-60.),.9,1.6],
+		"the crater lagoon": [Vector2(-1500.,300.),.02,.2], "Heron Flats": [Vector2(-120.,-1140.),.02,.25]}
+	for place in places:
+		var most := surf(places[place][0])
+		print("  %.2f m at %s"%[most,place])
+		expect(most>places[place][1] and most<places[place][2],"%.2f m waves at %s"%[most,place])
+	for calm in [Vector2(1275.,-548.),Vector2(-880.,-150.)]:
+		expect(lab.Level(calm,3.)==lab.Level(calm,9.),"no swell in the lake or the river, %s"%calm)

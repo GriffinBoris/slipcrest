@@ -48,7 +48,7 @@ func run():
 	old.set_value("stats", "distance", 745.)
 	old.save(profile)
 	var g = load_game()
-	expect(g.site == 0 and g.event.saved_course.size() == 3, "retired drop and last custom course")
+	expect(g.site == spec.PlaceIds[0] and g.event.saved_course.is_empty(), "a retired drop and a desert course are left behind")
 	expect(g.mileage == 745. and g.builds[0][1] == [1, 2, 0, 1, 0], "upgrade old four-part profile")
 	select_item(g, "Workshop")
 	select_item(g, "Pressure", "left")

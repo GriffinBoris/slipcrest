@@ -31,6 +31,8 @@ The [test commands](TESTING.md#multiplayer-sync) use fixed seeds, random message
 
 The driver brakes under power, accelerates in sand, launches, rolls and enters the creek. Sampling excludes 0.5 s after each controlled placement. Pair compares the guest's presented prediction with the host. Room compares the driver with an observer. Late joins at 1.5 s with sender-zero contact history. Room sampling requires a pose and clock lock.
 
+The tables in this section were measured on the former desert, before map revision 2. A slope of loose sand can take ten seconds to come to rest, and a track more than 120 m from everyone may then stay unrepaired until someone rides near it.
+
 Each triple is median / p95 / worst absolute simultaneous error. Position is Euclidean distance, angle is quaternion separation, and height follows the last rear hit, held in flight. Storm error uses the absolute pass number and the distance the front travelled at 23 m/s. Veil is the opacity difference at the origin. Final clock and pair sand are measured five seconds after parking. Room and late sand are the worst nearby contact errors at the first deadline after rest, with the room observer by the creek and the late observer at the starting site.
 
 | Observer | ms | Loss | Samples | Position m | Angle ° | Height mm | Storm ms | Veil | Final sand mm | Final clock ms |

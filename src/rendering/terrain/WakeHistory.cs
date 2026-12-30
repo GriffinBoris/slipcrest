@@ -69,7 +69,7 @@ internal sealed class WakeHistory
     // Keep the entire instant replay, including the approach to its first frame.
     private const int Frames = Rate * (Seconds + 12) + 2;
 
-    private record struct Mark(Vector3 At, Vector2 Motion, Splash Splash, float Pace, float Silt, float Girth);
+    private record struct Mark(Vector3 At, Vector2 Motion, Vector2 Flow, Splash Splash, float Pace, float Silt, float Girth);
     private readonly Mark[] _marks = new Mark[Frames * Slots];
     private readonly double[] _times = new double[Frames];
     // One past the last slot in use, so dry and empty water costs nothing.
@@ -143,7 +143,7 @@ internal sealed class WakeHistory
             // a wide V, behind a fast one a narrow one.
             double pace = Min(.36 * speed, Celerity(stir.Depth, 3 + 4 * stir.Girth));
             var motion = new Vector2(stir.Motion.X, stir.Motion.Z);
-            _marks[row * Slots + slot] = new(stir.At, motion, splash, (float)pace, (float)silt, (float)stir.Girth);
+            _marks[row * Slots + slot] = new(stir.At, motion, stir.Flow, splash, (float)pace, (float)silt, (float)stir.Girth);
             _wet[row] = slot + 1;
             Count = Min(Count + 1, _marks.Length);
         }
@@ -161,6 +161,12 @@ internal sealed class WakeHistory
     private ref readonly Mark At(long frame, int slot) => ref _marks[frame % Frames * Slots + slot];
 
     private bool Has(long frame, int slot) => frame >= 0 && frame > _frame - _stored && At(frame, slot).Girth > 0;
+
+    private static Vector3 Flat(Vector2 v) => new(v.X, 0, v.Y);
+
+    // Where the current has carried a mark by now.
+    private static Vector2 Adrift(in Mark mark, double age) =>
+        new(mark.At.X + mark.Flow.X * (float)age, mark.At.Z + mark.Flow.Y * (float)age);
 
     // One stroke runs from an older mark to the next on the same path. The last one
     // ends at the machine. A path begins and ends in clear water.
@@ -180,7 +186,7 @@ internal sealed class WakeHistory
             ahead = on ? 0 : start - end;
         }
         else next = old;
-        next.At += new Vector3(old.Motion.X, 0, old.Motion.Y) * (float)ahead;
+        next.At += Flat((old.Motion + old.Flow) * (float)ahead);
         if (!Has(frame - step, slot)) old = old with { Splash = default, Silt = 0 };
     }
 
@@ -198,12 +204,13 @@ internal sealed class WakeHistory
                 ref readonly var mark = ref At(frame, slot);
                 if (mark.Girth <= 0) continue;
                 // Look at the place before the rest. Most old water is out of view.
-                var p = (new Vector2(mark.At.X, mark.At.Z) - center) * pitch;
+                double start = time - _times[frame % Frames];
+                var p = (Adrift(mark, start) - center) * pitch;
                 float reach = half + pitch * (3 + 3 * mark.Girth + 4 * mark.Pace) + pitch * 3 * step;
                 if (Abs(p.X) > reach || Abs(p.Y) > reach) continue;
-                Stroke(frame, step, slot, newest, time, out var a, out var b, out double start, out double end);
+                Stroke(frame, step, slot, newest, time, out var a, out var b, out _, out double end);
                 if (start > 5.5 && a.Splash.Foam + b.Splash.Foam < .01f) continue;
-                var q = (new Vector2(b.At.X, b.At.Z) - center) * pitch;
+                var q = (Adrift(b, end) - center) * pitch;
                 Put(target, n++, a, b, start, end, p, q, half);
                 if (frame < newest) continue;
                 // The heap ahead of the tire.

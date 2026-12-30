@@ -101,7 +101,7 @@ public partial class RideGame : Node
     public int rescue_length = 0;
     public int lookout = -1;
     public GArray falls = new GArray { default(Variant), default(Variant) };
-    public int site = 0;
+    public int site = Places.Beach;
     public int cursor = 0;
     public Sand sand = new Sand();
     public Sand free_world;
@@ -116,19 +116,17 @@ public partial class RideGame : Node
     public double rescue_best = 0.0;
     public int rescue_count = 0;
     private WakeField _wakes;
-    private WashSurface _wash;
     private CoastalWater _ocean;
     internal void WaterOptics(bool enabled)
     {
-        _wash?.SetOptics(enabled);
         _ocean?.SetOptics(enabled);
     }
     internal void WaterAt(double time)
     {
-        _wash?.Display(time);
-        _ocean?.Sync(this, time);
         _wakes?.Sync(this, time);
+        ShowLandmarks(time);
         time += sand.sky_offset;
+        _ocean?.Display(time);
         foreach (var field in fields) field.As<GroundMesh>().TimeSurf(time);
     }
     public DesertSky desert = new DesertSky();
@@ -143,7 +141,6 @@ public partial class RideGame : Node
     public GArray riders => (GArray)Riders;
     internal readonly Godot.Collections.Array<GroundMesh> Fields = new();
     public GArray fields => (GArray)Fields;
-    public Outposts outposts;
     public LivingDesert life;
     public DesertMap landscape = new DesertMap();
     internal readonly Godot.Collections.Array<ChaseCamera> Cameras = new();
@@ -236,10 +233,9 @@ public partial class RideGame : Node
         if (render)
         {
             if (!Interactive) steps.Add("Preparing the suspension", 5, _warm_simulation);
-            steps.Add("Placing camps", 4, PrepareCamps);
             steps.Add("Bringing in wildlife", 5, () => desert.AddChild(life = new LivingDesert()));
             steps.Add("Filling the waterways", 5, PrepareWater);
-            steps.Add("Shaping the cliffs", 4, () => desert.AddChild(CoastalBluffs.Build(sand.region_height_texture())));
+            PrepareLandmarks(steps);
         }
         steps.Add("Setting up the garage", 3, PrepareGarage);
         steps.Add("Tuning engines", 3, EngineSound.buses);
@@ -335,20 +331,11 @@ public partial class RideGame : Node
         restore_tracks();
     }
 
-    private void PrepareCamps()
-    {
-        outposts = new Outposts();
-        desert.AddChild(outposts);
-        outposts.sync(sand);
-        desert.AddChild(Slipcrest.World.Boulders.Build());
-    }
-
     private void PrepareWater()
     {
         desert.AddChild(_wakes = new WakeField());
-        desert.AddChild(_wash = new WashSurface(_wakes));
         desert.AddChild(_ocean = new CoastalWater());
-        _ocean.Setup(sand, _wakes);
+        _ocean.Setup(_wakes);
     }
 
     private void PrepareGarage()
@@ -497,7 +484,7 @@ public partial class RideGame : Node
         }
         if (site == MARKED && !marked_available())
         {
-            site = Places.Launch;
+            site = Places.Beach;
         }
     }
 

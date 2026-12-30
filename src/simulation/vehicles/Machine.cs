@@ -611,7 +611,8 @@ public partial class Machine : RefCounted
     public void get_up() => physics.GetUp();
     public void recover()
     {
-        physics.Recover(sand.soil);
+        if (Afloat) ReturnToLand();
+        else physics.Recover(sand.soil);
     }
 
     public double speed()

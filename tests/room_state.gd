@@ -32,7 +32,7 @@ func browser():
 	expect(lobby.press("ok") == "host", "code-only by default")
 	lobby.press("up")
 	lobby.press("right")
-	expect(lobby.zone == 15 and lobby.press("ok") == "start", "drop zone opens the map without hosting")
+	expect(lobby.zone == spec.PlaceIds[1] and lobby.press("ok") == "start", "drop zone opens the map without hosting")
 	lobby.press("up")
 	expect(lobby.press("ok") == "public", "public is opt-in")
 	lobby.press("up")
@@ -89,14 +89,15 @@ func restored_cuts(g):
 	var host = RoomCampApi.new()
 	var guest = RoomCampApi.new()
 	var source = RoomSandApi.new()
-	var key := Vector2i(3, 2)
+	# Deep dune sand near the ride.
+	var key := Vector2i(278, -146)
 	var cell = key * spec.SandTile + Vector2i(10, 25)
 	source.add(cell, -16., .72, false)
 	source.add(cell + Vector2i.RIGHT, 3.5, 0., false)
 	host.saved[key] = true
 	source.add(cell + Vector2i.DOWN, -.025, 0., false)
 	host.reopen = true
-	g.riders[0].spawn(Vector2.ZERO)
+	g.riders[0].spawn(Vector2(1375., -740.))
 	var session := Group.new()
 	session.ground = source
 	var peer := preload("res://src/network/RoomRider.cs").new()
@@ -194,10 +195,6 @@ func run():
 	g.demo = true
 	root.add_child(g)
 	var offline = g.sand
-	var blocked := Group.new()
-	blocked.room._notice('{"you":1,"world":"000000000e00","code":"0210","name":"Dry Mesa","public":false}')
-	expect(blocked.room.you == 0 and blocked.room.reason.contains("Incompatible"), "public relay rejects a wash start")
-	expect(offline.field.Flooded, "offline starts flooded")
 	var room := Group.new()
 	g.session = room
 	g.menu_pad = -2
@@ -206,14 +203,8 @@ func run():
 	room.room._notice('{"roster":[[1,0]]}')
 	room.tick(g, 1.0 / 60.0)
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
-	expect(g.inside_area(Vector2(4200.,0.)) and g.inside_area(Vector2(-955.,1018.)) and g.inside_area(Vector2(430.,-1340.)), "all free ride districts share a room")
+	expect(g.inside_area(Vector2(3000.,0.)) and g.inside_area(Vector2(-2165.,1514.)) and g.inside_area(Vector2(1999.,-2202.)), "the whole island shares a room")
 	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
-	expect(not g.sand.field.Flooded and offline.field.Flooded, "network ride leaves local water untouched")
-	var here:Vector2 = g.area_center
-	g.area_center = Vector2(430.,-1340.)
-	room.rally.press(g,"left")
-	expect(room.rally.kind==spec.RallyCourse,"Heron Fork hidden in dry district even in range")
-	g.area_center = here
 	var local: Machine = g.riders[0]
 	local.p.x = 4100.
 	local.v.x = 25.

@@ -16,7 +16,6 @@ public partial class RideGame
     public void switch_world(Sand world)
     {
         sand = world;
-        if (_wash != null) _wash.Visible = world.field.Flooded;
         foreach (Variant fieldValue in fields)
         {
             GroundMesh field = fieldValue.As<GroundMesh>();

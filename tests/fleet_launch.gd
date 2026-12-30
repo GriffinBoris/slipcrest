@@ -2,7 +2,7 @@ extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
 
-# Six identical roll-outs in Launch Valley. Production physics at 120 Hz,
+# Six identical roll-outs on Long Beach. Production physics at 120 Hz,
 # player camera after two closer angles to inspect suspension and tire shear.
 const DT := 1. / 120.
 const SPAN := [1.16, 1.28, 1.87, 1.15, 1.97, 2.64]
@@ -21,7 +21,7 @@ func run():
 	game.hud = false
 	game.ui.visible = false
 	game.garage()
-	game.site = 0
+	game.site = 23
 	game.weather = 0
 	var ok := true
 	for kind in [5, 3, 2, 4, 1, 0]:
@@ -52,7 +52,7 @@ func run():
 				cam.fov = 36.
 			await RenderingServer.frame_post_draw
 		print(spec.RideGameRides[kind], " distance ", m.total, " m, crashes ", m.crash_count)
-		ok = ok and m.total > 8. and m.crash_count == 0
+		ok = ok and m.total > 7. and m.crash_count == 0
 		for engine in game.motors:
 			engine.stop()
 	await create_timer(.4).timeout

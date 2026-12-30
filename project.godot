@@ -47,13 +47,57 @@ dust_path={
 "value": Vector4(0, 1, 0, 1)
 }
 
-ridge_atlas={
+island_height={
 "type": "sampler2D",
 "value": ""
 }
-ridge_sun={
-"type": "vec2",
-"value": Vector2(0, 0)
+island_grade={
+"type": "sampler2D",
+"value": ""
+}
+island_cover={
+"type": "sampler2D",
+"value": ""
+}
+island_rock={
+"type": "sampler2D",
+"value": ""
+}
+island_tint={
+"type": "sampler2D",
+"value": ""
+}
+island_state={
+"type": "sampler2D",
+"value": ""
+}
+island_flow={
+"type": "sampler2D",
+"value": ""
+}
+island_level={
+"type": "sampler2D",
+"value": ""
+}
+island_shore={
+"type": "sampler2D",
+"value": ""
+}
+island_rim_a={
+"type": "sampler2D",
+"value": ""
+}
+island_rim_b={
+"type": "sampler2D",
+"value": ""
+}
+loam_map={
+"type": "sampler2D",
+"value": ""
+}
+contact_bed={
+"type": "sampler2D",
+"value": ""
 }
 cloud_cells={
 "type": "sampler2D",

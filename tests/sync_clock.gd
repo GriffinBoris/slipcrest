@@ -5,13 +5,13 @@ func sky(g) -> float:
 
 
 func slow_entry():
-	var a=rider(2,3,Vector2.ZERO)
-	var b=rider(3,3,Vector2.ZERO)
+	var a=rider(2,3,CORNER)
+	var b=rider(3,3,CORNER)
 	var games:=[a,b]
 	var link:=Link.new(120,2,6035)
 	link.continuous=true
 	link.stall=false
-	var cell:=Vector2i(7,-7)
+	var cell:=CELL+Vector2i(7,-7)
 	var change:=0.
 	for t in 1750:
 		if t==120:
@@ -22,7 +22,7 @@ func slow_entry():
 			a.sand.add(cell,-.28,.66,false)
 		if t==960:
 			expect(spec.ClockSource(a.sand)==2 and spec.ClockSource(b.sand)==2,"remaining riders share a source")
-			games.append(rider(1,3,Vector2.ZERO))
+			games.append(rider(1,3,CORNER))
 		if t==1200:
 			expect(absf(games[2].sand.pixel(cell.x,cell.y)+.28)<.02,"slow loader receives pre-entry track")
 			games[2].sand.add(cell,-.13,.6,false)
@@ -41,12 +41,12 @@ func slow_entry():
 
 
 func stall_and_leave():
-	var games:=[rider(1,3,Vector2.ZERO),rider(2,3,Vector2.ZERO),rider(3,3,Vector2.ZERO)]
+	var games:=[rider(1,3,CORNER),rider(2,3,CORNER),rider(3,3,CORNER)]
 	var link:=Link.new(120,2,768)
 	link.continuous=true
 	link.stall=false
 	var peak:=0.
-	var cell:=Vector2i(4,4)
+	var cell:=CELL+Vector2i(4,4)
 	for t in 10000:
 		# Freeze the first client's simulation, including its input queue.
 		var frozen:=t>=300 and t<660
@@ -87,7 +87,7 @@ func stall_and_leave():
 
 
 func late_echo():
-	var games:=[rider(1,2,Vector2.ZERO),rider(2,2,Vector2.ZERO)]
+	var games:=[rider(1,2,CORNER),rider(2,2,CORNER)]
 	var link:=Link.new(120,2,876)
 	link.continuous=true
 	link.stall=false

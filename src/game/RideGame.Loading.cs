@@ -1,6 +1,7 @@
 using Godot;
 using Slipcrest.Audio;
 using Slipcrest.Camera;
+using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
 
@@ -155,7 +156,9 @@ public partial class RideGame
             FindAssets("res://shaders");
             CollectAssets();
         });
-        sand.Prepare(steps);
+        IslandMaps.Prepare(steps);
+        ForestView.Prepare(steps);
+        steps.Add("Sifting the sand", 2, () => GroundMesh.sand_table ??= SandDetail.CreateTable());
         steps.Add("Loading models and textures", 16, () =>
         {
             bool done = CollectAssets();

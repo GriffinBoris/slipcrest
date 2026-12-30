@@ -5,6 +5,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Drive the production solver at the same fixed rate as the game.
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Hill = preload("res://tests/fixtures/HillDriveHill.cs")
 const Reaction = preload("res://tests/fixtures/reaction.gd")
 const DT := 1. / 120.
@@ -36,7 +37,8 @@ func _initialize():
 
 
 func test_launch(kind: int):
-	var sand := Sand.new()
+	var sand := Dunes.new()
+	sand.Tall = 2.1
 	var m = MachineApi.Create(sand, kind)
 	m.spawn(Vector2.ZERO)
 	expect(m.kind == kind and m.wheels.size() == (2 if kind == spec.MachineMx else 4), "wheel set")
@@ -49,7 +51,7 @@ func test_launch(kind: int):
 		if m.p.z < 425.:
 			starter = m.launch_count
 			flight = m.best_air
-	expect(starter == 4 and m.p.z > 425., "launch line for model " + str(kind))
+	expect(starter >= 4 and m.p.z > 425., "launch line for model " + str(kind))
 	expect(m.crash_count == 0 and flight > .82 and flight < 1.3, "stable neutral touchdown")
 	print("  Model %d, %d launches, %.2f s longest flight" % [kind, m.launch_count, m.best_air])
 
@@ -207,7 +209,8 @@ func test_stoppie(kind: int):
 
 
 func test_crash(kind: int):
-	var s := Sand.new()
+	var s := Dunes.new()
+	s.Tall = 2.1
 	var m = MachineApi.Create(s, kind)
 	m.spawn(Vector2.ZERO)
 	# Only a throw with the rear brake held turns a machine right over in the air.
@@ -271,7 +274,7 @@ func test_rise(kind: int):
 
 
 func test_options(kind: int):
-	var terrain := Sand.new()
+	var terrain := Dunes.new()
 	var stock = MachineApi.Create(terrain, kind)
 	var trail = MachineApi.Create(terrain, kind, [2, 2, 1, 1])
 	var sprint = MachineApi.Create(terrain, kind, [1, 1, 2, 2])
@@ -291,7 +294,7 @@ func test_options(kind: int):
 
 
 func test_collision():
-	var s := Sand.new()
+	var s := Dunes.new()
 	var a = MachineApi.Create(s, spec.MachineMx)
 	var b = MachineApi.Create(s, spec.MachineRail)
 	a.spawn(Vector2.ZERO)

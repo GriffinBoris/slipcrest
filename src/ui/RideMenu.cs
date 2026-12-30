@@ -35,13 +35,13 @@ public partial class RideMenu : RefCounted
     }
 
     /// <summary>Resume and the map open the first page, and the way out closes
-    /// it. Conditions of the desert and the device settings have their own.</summary>
+    /// it. Conditions on the island and the device settings have their own.</summary>
     internal static List<Page> paused(RideGame g)
     {
         var room = g.session.playing ? g.session as RoomRide : null;
         bool building = g.@event.kind == RideEvents.BUILD;
         bool free = !g.session.playing && !g.training && g.@event.kind == RideEvents.FREE;
-        var ride = new GArray { "Resume", "Desert map" };
+        var ride = new GArray { "Resume", "Island map" };
         if (room != null)
         {
             ride += new GArray { "Teleport to rider", room.rally.action(room.room.you) };
@@ -70,9 +70,9 @@ public partial class RideMenu : RefCounted
         List<Page> pages = [new("RIDE", ride)];
         if (free)
         {
-            var desert = new GArray { "Weather", "Sandworms", "Map size" };
-            if (g.active == 1) desert.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
-            pages.Add(new("DESERT", desert));
+            var island = new GArray { "Weather", "Sandworms", "Map size" };
+            if (g.active == 1) island.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
+            pages.Add(new("ISLAND", island));
         }
         pages.Add(new("SETTINGS", Settings(g)));
         return pages;

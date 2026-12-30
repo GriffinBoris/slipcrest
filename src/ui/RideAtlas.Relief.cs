@@ -61,7 +61,7 @@ public partial class RideAtlas
                 }
             }
         }
-        foreach (var (name, center, radius) in Plateaus)
+        foreach (var (name, center, radius) in Regions)
         {
             if (span > 4000 && radius < 300) continue;
             var at = project(center);
@@ -113,7 +113,7 @@ public partial class RideAtlas
         string title = trails ? $"{road + 1:00}    /    {Selection.Name.ToUpperInvariant()}" :
             _rows[index].Name.ToUpperInvariant();
         if (!choosing) pen.Label(590, 61, title, 30, Paper, true, maxWidth: 545);
-        string scale = trails ? zoom switch { 0 => "CANYON", 1 => "ROUTE", _ => "TRAILHEAD" }
+        string scale = trails ? zoom switch { 0 => "ISLAND", 1 => "ROUTE", _ => "TRAILHEAD" }
             : zoom switch { 0 => "OVERVIEW", 1 => "AREA", _ => "DETAIL" };
         if (!choosing) pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);
         if (chart == null && !choosing) return;
@@ -157,10 +157,10 @@ public partial class RideAtlas
                 ui.DrawPolyline(path, Copper, 6, true);
                 ui.DrawPolyline(path, Amber, 1.35f, true);
             }
-            for (int i = 0; i < SundialTrail.All.Length; i++)
+            for (int i = 0; i < Trail.All.Length; i++)
             {
                 if (!Listed(i)) continue;
-                var line = SundialTrail.All[i];
+                var line = Trail.All[i];
                 var at = project(line.At(line.Length * .5f));
                 if (!frame.Grow(-20).HasPoint(at)) continue;
                 pen.Dot(at, 18, Keyline);
@@ -192,15 +192,6 @@ public partial class RideAtlas
                 ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Amber, 3, true);
             }
             if (!CourseView) PlaceNames(pen, frame);
-        }
-
-        if (!trails && span > 4000)
-        {
-            // The shoreline runs the width of the survey, so its name stays
-            // in the middle of the sheet.
-            var coast = project(new Vector2(0, -2940));
-            if (frame.Grow(-28).HasPoint(coast))
-                pen.Label(coast.X, coast.Y, "KESTREL COAST", 22, Cyan, true, 1, 4);
         }
 
         if (g.session is RoomRide room)

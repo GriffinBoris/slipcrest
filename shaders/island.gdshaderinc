@@ -1,0 +1,84 @@
+// The survey of the island. Every shader that touches the ground reads it here,
+// through the filter that Island.cs uses. IslandMaps.cs fills the textures.
+#ifndef ISLAND
+#define ISLAND
+#include "res://shaders/storm.gdshaderinc"
+global uniform sampler2D island_height : repeat_disable, filter_linear;
+global uniform sampler2D island_grade : repeat_disable, filter_linear_mipmap_anisotropic; // Normal, bend, open sky
+global uniform sampler2D island_cover : repeat_disable, filter_linear_mipmap;  // Sand, turf, litter, mud
+global uniform sampler2D island_rock : repeat_disable, filter_linear_mipmap;   // Lava, sandstone, salt, gravel
+global uniform sampler2D island_tint : repeat_disable, filter_linear_mipmap;   // sRGB from afar, then track wear
+global uniform sampler2D island_state : repeat_disable, filter_linear;         // Moisture, loose cover, growth, track
+global uniform sampler2D island_level : repeat_disable, filter_linear;         // Lakes and streams
+global uniform sampler2D island_shore : repeat_disable, filter_linear;         // Metres inland, share of the swell
+global uniform sampler2D island_rim_a : repeat_disable, filter_linear;         // Horizon in eight directions
+global uniform sampler2D island_rim_b : repeat_disable, filter_linear;
+
+vec2 fine_uv(vec2 p){return (p+4097.)/8192.;}
+vec2 coarse_uv(vec2 p){return (p+4098.)/8192.;}
+vec3 linear_light(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
+
+// Four bilinear taps make one quadratic spline, which has no creases.
+float base(vec2 p){
+	if(max(abs(p.x),abs(p.y))>=4094.)return -60.;
+	vec2 uv=fine_uv(p);
+	vec2 q=fract(uv*4096.);
+	vec2 c=(q*(q-1.)+.5)/4096.;
+	vec4 lo=vec4(uv-c,uv+c);
+	return (textureLod(island_height,lo.xy,0.).r+textureLod(island_height,lo.zy,0.).r
+		+textureLod(island_height,lo.xw,0.).r+textureLod(island_height,lo.zw,0.).r)*127.998046875-64.;
+}
+// The slope of the bed as the ground part of its normal, over a width in metres.
+vec2 lean_at(vec2 p,float width){
+	vec2 lie=textureLod(island_grade,fine_uv(p),log2(max(1.,width*.5))).rg*2.-1.;
+	return lie*inversesqrt(max(.01,1.-dot(lie,lie)));
+}
+
+struct Land {
+	vec4 soft;   // Sand, turf, litter, mud
+	vec4 hard;   // Lava, sandstone, salt, gravel
+	float wear;  // Traffic of a track
+};
+Land land_at(vec2 p){
+	vec2 uv=coarse_uv(p);
+	return Land(textureLod(island_cover,uv,0.),textureLod(island_rock,uv,0.),textureLod(island_tint,uv,0.).a);
+}
+
+// Metres to the middle of the nearest track. Matches Island.Line.
+float track_line(vec2 p){
+	vec2 at=(p+4096.)*.25;
+	// The corners in the order of textureGather: below left, then round to the left.
+	vec4 s=round(textureGather(island_state,(floor(at)+1.)/2048.,3)*255.)-128.;
+	vec4 far=abs(s);
+	float near=min(min(far.x,far.y),min(far.z,far.w));
+	float anchor=far.x<=near?s.x:far.y<=near?s.y:far.z<=near?s.z:s.w;
+	s*=mix(vec4(1.),vec4(-1.),vec4(lessThan(s*anchor,vec4(0.)))*vec4(greaterThan(far+near,vec4(60.))));
+	vec2 f=fract(at);
+	return .1*abs(mix(mix(s.w,s.z,f.x),mix(s.x,s.y,f.x),f.y));
+}
+// Metres. Below -60 there is no lake or stream near.
+float standing(vec2 p){return textureLod(island_level,coarse_uv(p),0.).r*511.9921875-64.;}
+// Metres from the shoreline, negative at sea, then the share of the swell.
+vec2 shore_at(vec2 p){
+	vec2 s=textureLod(island_shore,coarse_uv(p),0.).rg;
+	return vec2(s.r*4095.9375-2048.,s.g);
+}
+// Match Sea.Tide and Sea.Mark.
+float sea_tide(float seconds){return .9*sin(mod(seconds,720.)*(TAU/720.));}
+// The line a high tide leaves behind, as Sea.High. Rock stays dark below it.
+const float HIGH_WATER=1.1;
+float tide_mark(float seconds){return max(sea_tide(seconds),sea_tide(seconds+675.));}
+
+// How far the key light stands above the skyline, in radians. `rise` is the
+// height over the ground, which lifts the crown of a tree out of a shadow.
+float sun_clearance(vec2 p,float rise){
+	if(max(abs(p.x),abs(p.y))>=4090.)return 1.;
+	vec2 uv=coarse_uv(p);
+	float turn=atan(key_ray.z,key_ray.x)*(8./TAU);
+	vec4 a=max(vec4(0.),1.-8.*abs(fract((turn-vec4(0.,1.,2.,3.))*.125+.5)-.5));
+	vec4 b=max(vec4(0.),1.-8.*abs(fract((turn-vec4(4.,5.,6.,7.))*.125+.5)-.5));
+	float rim=(dot(textureLod(island_rim_a,uv,0.),a)+dot(textureLod(island_rim_b,uv,0.),b))*(PI/3.);
+	return asin(clamp(key_ray.y,-1.,1.))-rim+max(0.,rise)/60.;
+}
+float skyline_sun(vec2 p,float rise){return smoothstep(-.022,.026,sun_clearance(p,rise));}
+#endif

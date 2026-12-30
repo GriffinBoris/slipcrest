@@ -22,7 +22,8 @@ public partial class WheelSpray
     private int _trail = Bursts;
     private double _path;
     private readonly double[] _hold = new double[2], _scrape = new double[2];
-    private static readonly Vector3 Downwind = new(-.357f, 0, .934f), Crosswind = new(.934f, 0, .357f);
+    private static Vector3 Downwind => StormFront.Downwind;
+    private static Vector3 Crosswind => StormFront.Crosswind;
 
     public void RiderContact(Vector3 at, Vector3 velocity, double dt) => Scrape(0, at, velocity, dt);
 
@@ -141,7 +142,7 @@ public partial class WheelSpray
             if (puff.Jet)
             {
                 var arc = puff.Arc;
-                if (puff.Velocity.Y < age * VehicleDynamics.Gravity && arc.Y < sand.Height(arc.X, arc.Z))
+                if (puff.Velocity.Y < age * VehicleDynamics.Gravity && arc.Y < sand.Height(arc.X, arc.Z, arc.Y + .3))
                 {
                     puff = default;
                     continue;

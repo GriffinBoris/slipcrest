@@ -105,8 +105,9 @@ func recover_with_rail(kind: int):
 	var sand := Sand.new()
 	var a = MachineApi.Create(sand, spec.MachineRail)
 	var b = MachineApi.Create(sand, kind)
-	a.spawn(Vector2(0., 6.5))
-	b.spawn(Vector2.ZERO)
+	# Loose sand between the dunes.
+	a.spawn(Vector2(1376., -733.5))
+	b.spawn(Vector2(1376., -740.))
 	b.bury_for_rescue()
 	var origin = b.p
 	var pair := [a, b]

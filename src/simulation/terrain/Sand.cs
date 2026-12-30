@@ -10,9 +10,6 @@ namespace Slipcrest.Runtime;
 
 public partial class Sand : RefCounted
 {
-    public const int N = 4096;
-    public const double STEP = 4.0;
-    public const double PERIOD = N * STEP;
     public const int TILE = 128;
     public const double PITCH = 0.0390625;
     public const double SPAN = TILE * PITCH;
@@ -81,17 +78,6 @@ public partial class Sand : RefCounted
         get => soil.Air;
         set => soil.Air = value;
     }
-    public static readonly Vector3 DOWNWIND = new Vector3(-.357f, 0.0f, .934f);
-    // Immutable survey textures are shared across rescue, room and solo
-    // worlds. Deformation pages and the seeded weather remain per-world.
-    private static ImageTexture horizon;
-    private static ImageTexture surface;
-    private static ImageTexture region_height;
-    private static ImageTexture region_layers;
-    private static ImageTexture grade;
-    private static Texture2DArray slabs, slab_light;
-    private static ImageTexture surf_exposure;
-    private static ImageTexture twilight;
     public bool storm
     {
         get => soil.Storm;
@@ -119,9 +105,6 @@ public partial class Sand : RefCounted
     public int world_seed => (int)soil.WindSeed;
     public int revision = 0;
     public RandomNumberGenerator grains = new RandomNumberGenerator();
-    private static ImageTexture relief_map;
-    private static ImageTexture flow_tex;
-    private static ImageTexture loam_tex, cliff_foot;
     // The wind visits one interleaved strip of a patch at a time, independent of
     // the viewport. The lag before erosion preserves crisp just-laid tread.
     public const double FRESH_TIME = 20.0;
@@ -171,7 +154,6 @@ public partial class Sand : RefCounted
 #endif
 
     // Derived surfaces can opt into their own bed and material sampling.
-    private readonly bool _customSurface;
     private protected Sand(bool customSurface, int seed = 0)
     {
         archived = soil.Archived;
@@ -180,9 +162,8 @@ public partial class Sand : RefCounted
         substrate = soil.Substrate;
         dirty = soil.Dirty;
         soil.Limits(RESIDENT, MAX_TILES, MAX_COLD_BYTES);
-        _customSurface = customSurface;
         soil.BindSurface(customSurface ? null : field);
-        soil.BindContact(grains, in_flight, slides, field);
+        soil.BindContact(grains, in_flight, slides);
         ResetBed(seed);
     }
 
@@ -257,106 +238,9 @@ public partial class Sand : RefCounted
         soil.SampleAir(storm, fronts, sky_offset, soil.WindSeed);
     }
 
-    public ImageTexture texture()
-    {
-        if (surface == null)
-        {
-            using var image = field.HeightImage();
-            surface = ImageTexture.CreateFromImage(image);
-        }
-        return surface;
-    }
-
-    public ImageTexture region_height_texture()
-    {
-        if (region_height == null)
-        {
-            using var image = field.RegionHeightImage();
-            region_height = ImageTexture.CreateFromImage(image);
-        }
-        return region_height;
-    }
-
-    public ImageTexture grade_texture()
-    {
-        if (grade == null)
-        {
-            using var image = field.GradeImage();
-            grade = ImageTexture.CreateFromImage(image);
-        }
-        return grade;
-    }
-
-    // Whether the fine ground is on the GPU. Its light takes a moment to work out,
-    // so loading gives it finished images.
-    internal static bool Slabbed => slab_light != null;
-
-    internal void LoadSlabs(Godot.Collections.Array<Image> light)
-    {
-        slabs = Stack(Slab.HeightImages());
-        slab_light = Stack(light);
-    }
-
-    private static Texture2DArray Stack(Godot.Collections.Array<Image> layers)
-    {
-        var texture = new Texture2DArray();
-        texture.CreateFromImages(layers);
-        return texture;
-    }
-
-    public Texture2DArray slab_texture()
-    {
-        if (!Slabbed) LoadSlabs(new(Slab.All.Select(slab => slab.Light(field))));
-        return slabs;
-    }
-
-    public Texture2DArray slab_light_texture()
-    {
-        slab_texture();
-        return slab_light;
-    }
-
-    public ImageTexture reef_texture()
-    {
-        if (surf_exposure == null)
-        {
-            using var image = Image.CreateFromData(Coast.Strip, Coast.Rows * Coast.Pages / 2,
-                false, Image.Format.Rg8, Coast.Reef);
-            surf_exposure = ImageTexture.CreateFromImage(image);
-        }
-        return surf_exposure;
-    }
-
-    public ImageTexture twilight_texture()
-    {
-        if (twilight == null)
-        {
-            byte[] bytes = FileAccess.GetFileAsBytes("res://assets/sand/twilight.bin");
-            using var image = Image.CreateFromData(2048, 2048, false, Image.Format.R8, bytes);
-            twilight = ImageTexture.CreateFromImage(image);
-        }
-        return twilight;
-    }
-
-    public ImageTexture region_layers_texture()
-    {
-        if (region_layers == null)
-        {
-            using var image = field.RegionLayersImage();
-            region_layers = ImageTexture.CreateFromImage(image);
-            RenderingServer.GlobalShaderParameterSet("ridge_atlas", region_layers);
-        }
-        return region_layers;
-    }
-
     public virtual double @base(double x, double z)
     {
         return field.Base(x, z);
-    }
-
-    public double _dunes(double x, double z)
-    {
-        return TerrainField.Dunes(x, z);
     }
 
     public double pixel(int i, int j)
@@ -369,65 +253,15 @@ public partial class Sand : RefCounted
         return soil.Offset(x, z);
     }
 
-    public ImageTexture relief_texture()
-    {
-        if (relief_map == null)
-        {
-            using var image = field.ReliefImage();
-            image.GenerateMipmaps();
-            relief_map = ImageTexture.CreateFromImage(image);
-        }
-        return relief_map;
-    }
-
-    public ImageTexture loam_texture()
-    {
-        if (loam_tex == null)
-        {
-            using var image = field.LoamImage();
-            image.GenerateMipmaps();
-            loam_tex = ImageTexture.CreateFromImage(image);
-        }
-        return loam_tex;
-    }
-
-    public ImageTexture cliff_texture()
-    {
-        if (cliff_foot == null)
-        {
-            using var image = Image.CreateFromData(768, 512, false, Image.Format.R8,
-                FileAccess.GetFileAsBytes("res://assets/sand/cliff_foot.bin"));
-            cliff_foot = ImageTexture.CreateFromImage(image);
-        }
-        return cliff_foot;
-    }
-
-    public ImageTexture flow_texture()
-    {
-        if (flow_tex == null)
-        {
-            using var image = field.FlowImage();
-            flow_tex = ImageTexture.CreateFromImage(image);
-        }
-        return flow_tex;
-    }
-
-    public double wind_bed(double x, double z)
-    {
-        return field.WindBed(x, z);
-    }
-
-    public double playa(double x, double z)
-    {
-        return TerrainField.Playa(x, z);
-    }
-
-    // Prepared riding areas grade the natural surface using the same distance
-    // field as the rendering shader. All other sites use the raw wind sheet.
+    // The relief of the undisturbed ground over its bed, and how loose it is.
     public virtual Vector2 sheet(double x, double z)
     {
-        return field.Surface(x, z);
+        var bed = field.Read(x, z);
+        return new((float)bed.Lift, (float)bed.Loose);
     }
+
+    // Water over a surface of its own. The island asks Water.At instead.
+    internal virtual Wash water(double x, double z, double bed) => default;
 
     public double _base_level(double x, double z)
     {
@@ -454,26 +288,14 @@ public partial class Sand : RefCounted
         return soil.Packed(x, z);
     }
 
-    // Broad ribbons of loose sand alternating with wind-scoured crust. Keep the
-    // training lines consistent. Both the pinning window and the waves wrap.
-    public virtual double drift(double x, double z)
-    {
-        return field.Drift(x, z);
-    }
-
     public virtual double _fresh(double x, double z)
     {
-        return _looseness(x, z, sheet(x, z).Y);
-    }
-
-    public double _looseness(double x, double z, double softness)
-    {
-        return field.Loose(x, z, softness, !_customSurface);
+        return sheet(x, z).Y;
     }
 
     public virtual Vector2 profile(double x, double z, double fresh)
     {
-        return field.Profile(x, z, fresh);
+        return TerrainField.Layering(x, z, fresh, .054, 1);
     }
 
     public Vector2 _bed_profile(Vector2I cell)
@@ -547,17 +369,6 @@ public partial class Sand : RefCounted
     public Vector3 support(double x, double z)
     {
         return soil.Support(x, z);
-    }
-
-    public ImageTexture shadow_texture()
-    {
-        if (horizon == null)
-        {
-            byte[] bytes = FileAccess.GetFileAsBytes("res://assets/sand/horizon.bin");
-            using var image = Image.CreateFromData(N, N, false, Image.Format.R8, bytes);
-            horizon = ImageTexture.CreateFromImage(image);
-        }
-        return horizon;
     }
 
     public void wake(Vector2I key)

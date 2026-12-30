@@ -1,14 +1,13 @@
 extends SceneTree
-# Riding in mud, in numbers. The same machines on the bank of the wash just
-# above the water, where the clay is deep, and on the dry sand further up.
-static var spec = preload("res://tests/RideFixtures.cs").new()
+# Riding in mud, in numbers. The same machines on a clay bank just above the
+# water, and on the firm dry ground further up.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const DT := 1./120.
 const MUD := .05
 const DRY := 1.5
 const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
-var start: Vector2
+const START := Vector2(-120.,0.)
 var checks := 0
 var failures := 0
 
@@ -25,9 +24,10 @@ func expect(ok: bool, label: String):
 func launch(kind: int, lift: float, speed: float) -> Array:
 	var bed := Bed.new()
 	bed.Depth = -lift
+	if lift>1.: bed.Roughness = .3
 	bed.reseed(0)
 	var m = MachineApi.Create(bed,kind)
-	m.spawn(start,PI/2.)
+	m.spawn(START,PI/2.)
 	m.v = Vector3(speed,0.,0.)
 	m.gear = 4 if speed>14. else 2 if speed>5. else 1
 	for w in m.wheels: w.speed = speed/w.radius
@@ -75,14 +75,14 @@ func stop(kind: int, lift: float) -> float:
 	for i in 900:
 		step(ride,0.,0.,1.)
 		if ride[1].v.length()<1.: break
-	return ride[1].p.x-start.x
+	return ride[1].p.x-START.x
 
 # Momentum carries a machine through. Slow and gentle, the mud holds it.
 func cross(kind: int, speed: float, gas: float) -> float:
 	var ride := launch(kind,MUD,speed)
 	for i in 720:
 		step(ride,gas)
-		if ride[1].p.x-start.x>25.: return ride[1].v.length()
+		if ride[1].p.x-START.x>25.: return ride[1].v.length()
 	return 0.
 
 func bog(kind: int):
@@ -104,7 +104,7 @@ func rut(kind: int):
 	for i in 160: step(ride,.6)
 	var bed = ride[0]
 	var hit: Vector3 = ride[1].wheels[-1].hit
-	var at := Vector3(start.x+5.,0.,hit.z)
+	var at := Vector3(START.x+5.,0.,hit.z)
 	var fresh := 0.
 	for i in 11:
 		var z := hit.z+(i-5)*.04
@@ -115,10 +115,9 @@ func rut(kind: int):
 	var left: float = bed.offset(at.x,at.z)
 	print("  %s rut %.0f mm, %.0f mm after 15 s"%[NAMES[kind],-1000.*fresh,-1000.*left])
 	expect(fresh<-.06 and left<.95*fresh,NAMES[kind]+" rut stays open")
-	expect(bed.height(at.x,at.z)<spec.WashLevel-.01,NAMES[kind]+" rut fills with water")
+	expect(bed.height(at.x,at.z)<bed.Level-.01,NAMES[kind]+" rut fills with water")
 
 func run():
-	start = spec.WashCenter-Vector2(120.,0.)
 	for kind in 6:
 		slides(kind)
 		bog(kind)

@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/soil_tint.gdshaderinc"
-#include "res://shaders/shore_sand.gdshaderinc"
 #define VIEW_DUST
 #include "res://shaders/dust_volume.gdshaderinc"
 
@@ -50,7 +49,7 @@ void fragment(){
 	vec3 sun=mat3(VIEW_MATRIX)*key_ray;
 	float noise,chord,density,tau;
 	// The packet carries its moisture below minus one.
-	float clay=packet*clay_at(MODEL_MATRIX[3].xyz,-1.-seed.y);
+	float clay=packet*soil.z*smoothstep(.55,.92,-1.-seed.y);
 	float sticky=max(soil.x,clay);
 	if(packet>.5){
 		density=thrown(p,sticky,noise);
@@ -118,9 +117,8 @@ void fragment(){
 		fill*=mix(vec3(1.),CLAY,clay);
 		tint*=mix(vec3(1.),CLAY,clay);
 	}
-	vec3 shore=shore_sand(MODEL_MATRIX[3].z);
-	fill*=shore;
-	tint*=shore;
+	fill*=earth;
+	tint*=earth;
 	fill=mix(fill,mix(vec3(.150,.105,.068),vec3(.034,.020,.011),packet),soil.x);
 	tint=mix(tint,mix(vec3(.330,.250,.175),vec3(.112,.066,.035),packet),soil.x);
 	fill=mix(fill,vec3(.105,.102,.098),soil.y);

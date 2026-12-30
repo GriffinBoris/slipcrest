@@ -9,7 +9,7 @@ namespace Slipcrest.Gameplay;
 /// <summary>Fixed-step course, timing, ghost recording and classification for one or two riders.</summary>
 public partial class RaceSession : RefCounted
 {
-    private enum Mode { Free, Sprint, Style, Follow, Build, Custom, Drag, Heron }
+    private enum Mode { Free, Sprint, Style, Follow, Build, Custom, Drag }
     private const int Flags = 10, TraceHz = 12;
     private const double MaxTime = 180;
     private readonly List<Vector2> _course = new(24);
@@ -30,7 +30,7 @@ public partial class RaceSession : RefCounted
     public string Message { get; private set; } = "";
     public int GateCount => _course.Count;
     public Vector2 LastGate => _course[^1];
-    private bool Ranked => _mode is Mode.Sprint or Mode.Custom or Mode.Drag or Mode.Heron;
+    private bool Ranked => _mode is Mode.Sprint or Mode.Custom or Mode.Drag;
 
     public void Prepare(int mode, Vector2 start, double width, double limit, Vector2[] gates,
         int riders, string key, Godot.Collections.Dictionary records)
@@ -50,7 +50,7 @@ public partial class RaceSession : RefCounted
         Message = "";
         _runs = new RaceRun[riders];
         for (int i = 0; i < riders; i++)
-            _runs[i] = new() { Last = start, Fork = _mode == Mode.Heron ? new HeronRun() : null };
+            _runs[i] = new() { Last = start };
     }
 
     public RaceRun Rider(int slot) => _runs[slot];
@@ -79,47 +79,18 @@ public partial class RaceSession : RefCounted
     public static double Seconds(double seconds) => Round(seconds * 1_000_000, MidpointRounding.AwayFromZero) / 1_000_000;
     private static int Points(double value) => (int)Round(value, MidpointRounding.AwayFromZero);
 
-    private bool ForkGate(RaceRun run, HeronRun fork, VehicleDynamics m, Vector2 at, double dt)
-    {
-        if (!fork.Cross(at, m.Disabled <= 0, Clock, dt)) return false;
-        run.next = fork.Next;
-        if (run.invalid) return true;
-        string key = fork.Key(_key);
-        if (fork.Next == HeronRun.Count - 1 && _records.TryGetValue(key + "-split", out var prior))
-        {
-            fork.HasDelta = true;
-            fork.SplitDelta = fork.Split - prior.AsDouble();
-        }
-        if (fork.Next == HeronRun.Count &&
-            (!_records.TryGetValue(key, out var best) || Seconds(fork.LastPass) < Seconds(best.AsDouble())))
-        {
-            _records[key] = Seconds(fork.LastPass);
-            _records[key + "-split"] = Seconds(fork.Split);
-            fork.LineBest = true;
-        }
-        return true;
-    }
-
     private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, double dt)
     {
         if (Ranked && Clock <= MaxTime && run.Samples.Count <= Floor(Clock * TraceHz))
             run.Samples.Add(new(m.Orientation, m.Position));
-        if (run.Fork is { } fork)
-        {
-            if (!ForkGate(run, fork, m, at, dt) || fork.Next != HeronRun.Count) return;
-            run.finished = fork.LastPass;
-        }
-        else
-        {
-            int k = run.next;
-            if (k >= _course.Count || m.Disabled > 0) return;
-            var gate = _course[k];
-            var before = k == 0 ? _origin : _course[k - 1];
-            bool passed = _mode == Mode.Follow ? at.DistanceTo(gate) <= _width :
-                Crossed(gate, before.DirectionTo(gate), _width, run.Last, at);
-            if (!passed || ++run.next != (_mode == Mode.Follow ? Flags : _course.Count)) return;
-            run.finished = Clock;
-        }
+        int k = run.next;
+        if (k >= _course.Count || m.Disabled > 0) return;
+        var gate = _course[k];
+        var before = k == 0 ? _origin : _course[k - 1];
+        bool passed = _mode == Mode.Follow ? at.DistanceTo(gate) <= _width :
+            Crossed(gate, before.DirectionTo(gate), _width, run.Last, at);
+        if (!passed || ++run.next != (_mode == Mode.Follow ? Flags : _course.Count)) return;
+        run.finished = Clock;
         if (!Ranked) return;
         run.trap = new Vector2(m.Velocity.X, m.Velocity.Z).Length() * 2.2369363;
         Limit = Limit == 0 ? Clock + 12 : Min(Limit, Clock + 12);

@@ -1,10 +1,13 @@
-// Same resources on every viewport, including mesa and loose stone meshes.
+// Same resources on every viewport, including loose stone meshes.
 // RGB reflectance (encoded), roughness / signed XZ, height, ambient visibility.
 // See tools/ground-pack.cpp for the normal orientation and per-scan midpoints.
 uniform sampler2DArray aggregate_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray relief_map : repeat_enable, filter_linear_mipmap_anisotropic;
 
-#include "res://shaders/soil_layers.gdshaderinc"
+const float GRAVEL=0.;
+const float CRUST=1.;
+const float SCREE=2.;
+const float CLIFF=3.;
 
 // Colour variation around the average reflectance of each source. The scene
 // supplies mineral colour, so there is no baked blue sky or directional light.

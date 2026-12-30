@@ -10,7 +10,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380. |
+| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf, and bigger waves over the bars off Z = -1230, -410 and 910. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
 | The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
 | Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
@@ -21,7 +21,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
-| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. |
+| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans the Slot Run at 133, 1627. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 
 ## Survey files
@@ -51,7 +51,7 @@ A public repository keeps every version of a binary. Commit survey data at miles
 1. **One ground.** Wheels, cameras, plants, sand, effects, shaders and the map screen read the same survey with the same filter. What is drawn is what is felt.
 2. **Material decides behaviour.** Grip, digging, sinking, dust, sound, wetness and looks come from the eight cover shares, not from coordinates. One table holds their numbers.
 3. **Time decides the rest.** Tide, swell, rain, floods and storms follow from the clock and the ride's seed in closed form, so every rider and replica agrees without extra messages.
-4. **Fine squares** (`Slab`, 0.25 m) replace the bed where a wheel has to feel ledges: the slots, Blackreach, tunnel mouths.
+4. **Fine relief follows from the survey.** Swells, hummocks, stones and the ledges of a wall are worked out at a point from its height, slope and shares, alike for wheels and for the picture. There is no second survey to keep in step.
 5. **Passages** are ground below ground: a floor, walls and a roof along a curve. A wheel or camera inside one uses its floor instead of the hill above. The choice follows from height alone, so it needs no remembered state.
 6. **Nobody gets stuck.** The sea can be ridden into and skimmed across. A rider who sinks, or asks, returns to the last dry ground.
 7. **Forces, not scripts.** Nothing catches, plants or corrects a machine.

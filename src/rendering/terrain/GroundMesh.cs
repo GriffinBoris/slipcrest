@@ -25,8 +25,7 @@ public partial class GroundMesh : MeshInstance3D
     public Sand model;
     public int revision = -1;
     public ShaderMaterial material;
-    private static readonly Shader Dunes = GD.Load<Shader>("res://shaders/sand.gdshader");
-    private static readonly Shader Woods = GD.Load<Shader>("res://shaders/sand_woods.gdshader");
+    private static readonly Shader Dunes = GD.Load<Shader>("res://shaders/ground.gdshader");
     public ShaderMaterial drift = new ShaderMaterial();
     private ForestView _woodland;
     private Turf _turf;
@@ -35,7 +34,6 @@ public partial class GroundMesh : MeshInstance3D
     public ShaderMaterial grass = new ShaderMaterial();
     public ShaderMaterial scrub = new ShaderMaterial();
     public ShaderMaterial gravel = new ShaderMaterial();
-    public GroundMaterial outcrops = new GroundMaterial();
     public const int FAR_WIDTH = 32;
     public TrackAtlas tracks = new TrackAtlas();
     public Texture2DArray cuts;
@@ -135,23 +133,13 @@ public partial class GroundMesh : MeshInstance3D
         CustomAabb = new Aabb(new Vector3(-7600, -160, -7600), new Vector3(15200, 580, 15200));
         material = new ShaderMaterial();
         material.Shader = Dunes;
-        // Compile the woodland ground while the garage is up. It is never in view.
-        AddChild(new MeshInstance3D
-        {
-            Mesh = rings,
-            MaterialOverride = new ShaderMaterial { Shader = Woods },
-            CustomAabb = new Aabb(new Vector3(0, -9000, 0), Vector3.One),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        IslandMaps.Ensure();
         GroundMaterial.bind(material);
         material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
-        material.SetShaderParameter("reef_map", model.reef_texture());
-        material.SetShaderParameter("bed_grade", model.grade_texture());
         if (sand_table == null)
         {
             sand_table = SandDetail.CreateTable();
         }
-        material.SetShaderParameter("sand_table", sand_table);
         material.SetShaderParameter("wind_forms", GD.Load<Texture2D>("res://assets/sand/ripples.png"));
         material.SetShaderParameter("mineral_relief", GD.Load<Texture2D>("res://assets/sand/minerals.png"));
         material.SetShaderParameter("silt_albedo", GD.Load<Texture2D>("res://assets/study/silt_albedo.jpg"));
@@ -181,28 +169,12 @@ public partial class GroundMesh : MeshInstance3D
         AddChild(dust);
         plants.setup(layer, CustomAabb, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
-        ImageTexture height_data = ContactBed.survey();
         _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
-        _blades.SetShaderParameter("sand_table", sand_table);
         GroundMaterial.bind(_blades);
-        foreach (ShaderMaterial mat in new ShaderMaterial[] { material, gravel, drift, _blades })
-        {
-            mat.SetShaderParameter("contact_bed", height_data);
-        }
         _turf = new Turf(this, _blades);
-        bind_surface("height_tex", model.texture());
-        bind_surface("relief_tex", model.relief_texture());
-        bind_surface("loam_tex", model.loam_texture());
-        bind_surface("cliff_foot", model.cliff_texture());
-        bind_surface("flow_tex", model.flow_texture());
-        bind_surface("horizon_tex", model.shadow_texture());
-        bind_surface("twilight_tex", model.twilight_texture());
-        bind_surface("region_height", model.region_height_texture());
-        bind_surface("region_layers", model.region_layers_texture());
-        bind_surface("slabs", model.slab_texture());
-        bind_surface("slab_light", model.slab_light_texture());
         tracks.Setup(shared);
         _bind_tracks();
+        bind_surface("sand_table", sand_table);
         bind_surface("distant_count", FAR_WIDTH);
         bind_surface("patch_count", W);
         bind_surface("cell_pitch", Sand.PITCH);
@@ -258,6 +230,8 @@ public partial class GroundMesh : MeshInstance3D
         material.SetShaderParameter(VehiclesUniform, count);
     }
 
+    private readonly Holes _holes = new();
+
     public void bind_surface(StringName key, Variant value)
     {
         material.SetShaderParameter(key, value);
@@ -266,8 +240,6 @@ public partial class GroundMesh : MeshInstance3D
         scrub.SetShaderParameter(key, value);
         gravel.SetShaderParameter(key, value);
         _blades.SetShaderParameter(key, value);
-        LifeShapes.rock.SetShaderParameter(key, value);
-        World.Boulders.Stone.SetShaderParameter(key, value);
     }
 
     public void detail(bool lean)
@@ -327,30 +299,12 @@ public partial class GroundMesh : MeshInstance3D
     internal void TimeSurf(double seconds) =>
         material.SetShaderParameter(SurfSeconds, (float)(seconds % Simulation.Terrain.Swell.Period));
 
-    private Vector2I _stand = new(int.MaxValue, 0);
-
-    // Peat within reach of the loam bed, which fades out 150 m from the rider.
-    private static bool Wooded(Vector3 at)
-    {
-        if (at.Z > -1800) return false;
-        for (int j = -3; j <= 3; j++)
-            for (int i = -3; i <= 3; i++)
-                if (Simulation.Terrain.Coast.Sample(at.X + i * 45, at.Z + j * 45).X > .14f) return true;
-        return false;
-    }
-
     public void sync(Vector3 pos)
     {
-        if (_woodland == null && ForestView.Prepare(pos.Z)) _woodland = new ForestView(this, _blades);
+        _woodland ??= new ForestView(this, _blades);
         wind_at(model.wind_frame, model.flow_at(model.clock, pos));
-        if (pos.Z < -1440) TimeSurf(model.soil.SeaClock);
-        var stand = new Vector2I(Mathf.FloorToInt(pos.X / 16), Mathf.FloorToInt(pos.Z / 16));
-        if (stand != _stand)
-        {
-            _stand = stand;
-            var ground = Wooded(pos) ? Woods : Dunes;
-            if (material.Shader != ground) material.Shader = ground;
-        }
+        TimeSurf(model.soil.SeaClock);
+        _holes.Sync(this, material, new(pos.X, pos.Z));
         Position = new Vector3(pos.X, 0, pos.Z);
         bind_surface(PatchCenterUniform, new Vector2(pos.X, pos.Z));
         Vector2I center = new Vector2I((int)Math.Floor((double)(pos.X / Sand.SPAN)), (int)Math.Floor((double)(pos.Z / Sand.SPAN)));
@@ -361,7 +315,6 @@ public partial class GroundMesh : MeshInstance3D
         if (reset)
         {
             revision = model.revision;
-            material.SetShaderParameter("flooded", model.field.Flooded);
         }
         if (tracks.Sync(model.soil, center, revision, reset))
         {

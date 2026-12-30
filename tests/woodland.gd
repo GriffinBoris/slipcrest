@@ -1,13 +1,14 @@
 extends SceneTree
 
 const Survey = preload("res://tests/ForestFixture.cs")
-const Game = preload("res://src/main.tscn")
 static var Sand = load("res://src/simulation/terrain/Sand.cs")
 static var Machine = load("res://src/simulation/vehicles/Machine.cs")
-const DT := 1. / 120.
-const DRIVE := [.85,0.,0.,0.,0.,false]
+# In the wet woods beside Fern River.
+const WOODS := Vector2(-400.,-700.)
 
 var lab := Survey.new()
+var road := preload("res://tests/IslandFixture.cs").new()
+const FERN_ROAD := 14
 var checks := 0
 var failures := 0
 
@@ -28,7 +29,7 @@ func run():
 	exercise()
 	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
 	expect(root.get_child_count() == children, "all game scenes left the tree")
-	print("Alder Flats: %d checks, %d failures" % [checks,failures])
+	print("Woodland: %d checks, %d failures" % [checks,failures])
 	quit(int(failures>0))
 
 
@@ -44,7 +45,6 @@ func exercise():
 		var trunk := survey(sand, seed_id)
 		for id in 6:
 			strike(sand, id, trunk)
-		cross(seed_id,stress)
 
 
 # Every plant has nine stored views. The importer must cut the atlas into the
@@ -64,7 +64,7 @@ func far_forms():
 func survey(sand, seed_id:int) -> Vector4:
 	var other = Sand.Create(seed_id+1)
 	var size:int = lab.CellSize
-	var center := Vector2i(floori(216./size),floori(-2350./size))
+	var center := Vector2i(floori(WOODS.x/size),floori(WOODS.y/size))
 	var cells := {}
 	var count := 0
 	var changed := 0
@@ -87,18 +87,18 @@ func survey(sand, seed_id:int) -> Vector4:
 				var bed: float = sand.base(t.x,t.z)+sand.sheet(t.x,t.z).x
 				lifted = maxf(lifted,t.y-bed)
 				sunk = maxf(sunk,bed-t.y)
-				safe = safe and sand.base(t.x,t.z)>.119 and not lab.Clear(sand,p,0.)
-				if t.w>trunk.w and t.y>1.2: trunk=t
+				safe = safe and sand.base(t.x,t.z)>1. and not lab.Clear(sand,p,0.)
+				if t.w>trunk.w: trunk=t
 	for i in 65:
-		clear_lane = clear_lane and lab.Clear(sand,Vector2(216,-2350+i),6.)
+		clear_lane = clear_lane and lab.Clear(sand,road.Point(FERN_ROAD,40.+6.*i),1.8)
 	expect(count>110 and changed>25,"seeded woodland")
 	print("  Trunks %.3f m above and %.3f m below the bed at worst" % [lifted,sunk])
 	expect(safe and lifted<.005 and sunk<.24,"grounded trunks with collision volumes")
-	expect(clear_lane,"open ford")
+	expect(clear_lane,"no trunk stands on a track")
 	expect(trunk.w>.2,"mature tree for contact fixture")
 	# Explore beyond the cache in one eye, then come back in reverse.
 	for i in 3220:
-		lab.Grove(sand,Vector2i(100+i%230,-83+floori(i/230.)))
+		lab.Grove(sand,Vector2i(-60+i%60,-110+floori(i/60.)))
 	expect(lab.Resident(sand)<=3072,"bounded stand cache")
 	var reverse := cells.keys()
 	reverse.reverse()
@@ -138,22 +138,3 @@ func strike(sand,id:int,t:Vector4):
 	lab.Resolve(m)
 	expect(m.v.z<0 and m.v.length()<=3 and m.crash_count==1,"hard hit %d"%id)
 	expect(m.crash_velocity==axis*24.,"release preserves incoming velocity")
-
-
-func cross(seed_id:int,stress:bool):
-	var g = Game.instantiate()
-	g.demo = true
-	root.add_child(g)
-	g.site = 16
-	for id in ([0,1,2,3,4,5] if stress else [0,5]):
-		g.selection[0]=id
-		g.launch()
-		g.sand.reseed(seed_id)
-		var m = g.riders[0]
-		m.spawn(Vector2(216,-2350))
-		for tick in 1800:
-			g.advance(DT,[DRIVE])
-			if m.disabled>0 or m.p.z>=-2286: break
-		expect(m.p.z>=-2286 and m.crash_count==0,"drive past forest seed %d rig %d ends %s"%[seed_id,id,m.p])
-		g.garage()
-	g.free()

@@ -2,18 +2,13 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 // Blades of grass and fallen leaves on the woodland floor. Every tuft stands on
 // a fixed world cell, so both cameras of a split screen see the same plants.
-// The cover comes from the mask that colours the ground below them.
+// They grow where the survey that colours the ground has turf and litter.
 #include "res://shaders/surface.gdshaderinc"
-uniform sampler2D sand_table : repeat_enable, filter_linear;
 uniform vec4 flow;
 uniform float reach=15.3;
-float bed_noise(vec2 p){
-	vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
-	return textureLod(sand_table,(floor(p)+f+512.5)/1024.,0.).r;
-}
-#include "res://shaders/ground.gdshaderinc"
-#include "res://shaders/coastal_soil.gdshaderinc"
+#include "res://shaders/canopy.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
+#include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
 varying vec3 tint;
 varying float thin;
@@ -36,31 +31,29 @@ void vertex(){
 	vec2 scattered=(cell+loose)*SPACING;
 	float dist=length((cell+.5)*SPACING-origin);
 	float fade=1.-smoothstep(.62,.98,dist/reach);
-	vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
-	float h=fade>.01 && zone.x>-.08 ? base(p) : 0.;
-	if(h>.05){
-		vec4 loam=loam_sample(p,log2(max(1.,dist*.38)));
+	Land land=Land(vec4(0.),vec4(0.),0.);
+	if(fade>.01 && hole_at(p)>.2)land=land_at(p);
+	if(land.soft.y+land.soft.z>.06){
 		vec2 q=wind(p);
 		vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
 		float wash=bed_noise(stone*.0021);
-		vec2 drift=vec2(wash-.5,bed_noise(q*.0031)-.5);
-		float iron=bed_noise(q*.0077+drift*1.7);
-		float mantle=bed_noise((stone+drift*62.)*.018+iron*1.55);
+		vec2 wander=vec2(wash-.5,bed_noise(q*.0031)-.5);
+		float iron=bed_noise(q*.0077+wander*1.7);
+		float mantle=bed_noise((stone+wander*62.)*.018+iron*1.55);
 		float mineral=bed_noise(stone*.052+vec2(mantle,iron)*2.36);
 		float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
 		float mottling=bed_noise(p*.136+.38*fleck+mantle);
-		float variegation=.35*(fleck-.5)+.28*(mottling-.5)+.19*(mineral-.5);
-		vec3 floor_at=grove_floor(zone,h,mottling,mantle,fleck,variegation,loam);
 		float pick=grain(seed+92.);
 		float size=grain(seed-33.);
 		float warm=grain(seed+7.);
 		// Far tufts have fewer, broader blades for the same cover.
-		float turf=floor_at.x*smoothstep(.10,.62,floor_at.y+.30*(grain(cell+19.)-.5));
+		float bare=trodden(p,land.wear);
+		float turf=(1.-bare)*smoothstep(.12,.66,land.soft.y+.30*land.soft.z*mottling+.34*(grain(cell+19.)-.5)+.3*(mottling-.5));
 		bool blade=painted?pick<turf*2.1-.25:pick<turf*.8;
 		float settled=grain(seed+61.);
-		float litter=painted?0.:floor_at.x*(1.-.8*floor_at.z);
+		float litter=painted?0.:land.soft.z*(1.-.7*bare);
 		// Most cells stay bare. Leave before reading tracks and dunes for them.
 		if(blade || settled<litter*.90){
 		vec2 crowns=vec2(0.);
@@ -69,10 +62,9 @@ void vertex(){
 		if(!blade)p=scattered;
 		float cut=offset(p);
 		float worn=smoothstep(.003,.055,abs(cut)+.10*pressure_at(p));
-		float d=lane_distance(p);
-		float ground=base(p);
-		vec2 grade=road_grade(p,d);
-		ground+=(sheet(p).x+grounded_sheet(p,dist))*grade.x-grade.y+cut+rolling_bed(p,d,dist)+lump_rise(p,grade.x,cut,dist);
+		vec2 lie=lean_at(p,2.);
+		vec2 cover=lump_cover(p,land,lie)*(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));
+		float ground=surface_at(p,land,cut,dist)+lump_lift(p,cover,cut,crumble(land),dist,.03);
 		float a=TAU*grain(seed-7.);
 		vec2 lean=vec2(cos(a),sin(a));
 		vec2 side=vec2(-lean.y,lean.x);
@@ -87,7 +79,7 @@ void vertex(){
 			float gust=sin(dot(p,vec2(.39,.61))*1.7+TIME*1.9+warm*2.)*(.10+.05*flow.z);
 			float bow=mix((painted?.05:.20)+(painted?.30:.62)*size,1.6,worn);
 			float up=part.y;
-			vec2 out_at=lean*(tall*bow*up*up)+vec2(-.357,.934)*(gust*tall*up*up);
+			vec2 out_at=lean*(tall*bow*up*up)+downwind*(gust*tall*up*up);
 			float width=.0030*(1.+.8*size)*(1.-pow(up,1.6))+.0002;
 			// Never thinner than a fraction of a pixel, or it breaks into dots.
 			width=max(width,.00052*dist*(1.-up*.8));
@@ -105,6 +97,7 @@ void vertex(){
 			NORMAL=normalize(vec3(lean.x*.30+side.x*part.x*.35,1.,lean.y*.30+side.y*part.x*.35));
 			vec3 fresh=mix(vec3(.052,.080,.025),vec3(.092,.114,.036),clamp(warm*.55+.6*(mottling-.2),0.,1.));
 			float straw=smoothstep(.86,1.15,size+.5*(fleck-.5)+.25*(1.-lush));
+			fresh=mix(fresh,linear_light(textureLod(island_tint,coarse_uv(p),0.).rgb)*(.55+.5*warm),.55);
 			tint=mix(fresh,vec3(.225,.172,.070),painted?.45*straw:straw)*(painted?mix(.95,1.45,up):mix(.22,1.18,up));
 			thin=.62;
 		}else if(settled<litter*(.16+.74*smoothstep(.02,.40,crowns.g+.35*crowns.r))*(1.-worn)){

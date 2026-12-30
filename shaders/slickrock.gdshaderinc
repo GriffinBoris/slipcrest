@@ -21,6 +21,12 @@ Slickrock slickrock(vec3 p,vec3 n,vec3 dx,vec3 dy){
 	float lamina=textureGrad(cloud_cells,at,vec2(step_size.x*.43,0.),vec2(step_size.y*.43,0.)).r;
 	float above=textureGrad(cloud_cells,at+vec2(.0065,0.),vec2(step_size.x*.43,0.),vec2(step_size.y*.43,0.)).r;
 	float thick=textureLod(cloud_cells,vec2(level*.052,id*.21+.4),0.).r;
+	// On a flat deck a bed is as wide as a street. From afar that reads as a
+	// print, so only the broad stains stay.
+	float far=smoothstep(.06,.45,max(length(dx),length(dy)));
+	lamina=mix(lamina,.5,far);
+	above=mix(above,.5,far);
+	thick=mix(thick,.30+.40*broad.b,far);
 	vec3 colour=mix(vec3(.420,.172,.088),vec3(.590,.300,.165),smoothstep(.30,.66,thick));
 	colour=mix(colour,vec3(.700,.455,.290),smoothstep(.53,.74,thick+.55*(broad.r-.5))*.75);
 	colour*=.70+.60*lamina;

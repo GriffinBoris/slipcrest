@@ -1,5 +1,5 @@
 extends SceneTree
-# Real split-screen riders over half a kilometre apart. Verify water in
+# Real split-screen riders a kilometre apart. Verify water in
 # world coordinates as a camera moves, the players meet and replay seeks.
 const DT := 1. / 120.
 const INPUT := [[.72,0.,0.,0.,0.,false],[.65,0.,0.,0.,0.,false]]
@@ -134,7 +134,7 @@ func run():
 	root.add_child(ride)
 	ride.set_process(false)
 	ride.hud = false
-	ride.site = 15
+	ride.site = 23
 	ride.layout = 1
 	ride.selection[0] = 2
 	ride.selection[1] = 5
@@ -143,12 +143,14 @@ func run():
 	ride.sand.reseed(412)
 	ride.resize()
 	ride.launch()
-	sea = ride.desert.get_node("KestrelCoast")
+	sea = ride.desert.get_node("Water")
 	wakes = ride.desert.get_node("Wakes")
 	ride.sand.sky_offset = 123.5
+	var shore: Vector2 = preload("res://tests/IslandFixture.cs").new().Strand(-300.,-2.)
 	for i in 2:
 		var m = ride.riders[i]
-		m.spawn(Vector2(216.,-2326.) if i else Vector2(-413.,-2625.),0. if i else -PI*.5)
+		# One along the surf of Long Beach, one through the shallows of Glass Lake.
+		m.spawn(Vector2(1272.,-548.) if i else shore,0. if i else PI)
 		m.v = m.basis.z*(9. if i else 16.)
 		m.gear = 3
 		for w in m.wheels: w.speed = m.v.length()/w.radius

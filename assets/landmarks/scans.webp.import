@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://dpkp0negelm6e"
+path.bptc="res://.godot/imported/scans.webp-b7f7d31fa2c7c3baa31880870ad9df25.bptc.ctexarray"
+path.astc="res://.godot/imported/scans.webp-b7f7d31fa2c7c3baa31880870ad9df25.astc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/landmarks/scans.webp"
+dest_files=["res://.godot/imported/scans.webp-b7f7d31fa2c7c3baa31880870ad9df25.bptc.ctexarray", "res://.godot/imported/scans.webp-b7f7d31fa2c7c3baa31880870ad9df25.astc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=9

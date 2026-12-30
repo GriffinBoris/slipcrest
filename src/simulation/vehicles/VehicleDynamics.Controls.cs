@@ -59,8 +59,8 @@ public partial class VehicleDynamics
         {
             Spinup = Smooth(.19, .50, demand - SettledDemand) * Smooth(.32, .83, demand);
             var run = new Vector2(basis.Z.X, basis.Z.Z).Normalized();
-            double x = pose.Origin.X, z = pose.Origin.Z;
-            double rise = sand.Base(x + run.X, z + run.Y) - sand.Base(x - run.X, z - run.Y);
+            double x = pose.Origin.X, y = pose.Origin.Y, z = pose.Origin.Z;
+            double rise = sand.Base(x + run.X, z + run.Y, y) - sand.Base(x - run.X, z - run.Y, y);
             ClimbLoad = Smooth(.05, .33, rise * .5) * Smooth(.42, .98, demand);
         }
         double walking = .72 * ClimbLoad * (1 - Smooth(.5, 8, magnitude));

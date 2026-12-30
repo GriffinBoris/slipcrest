@@ -5,6 +5,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
 const Slough = preload("res://src/rendering/effects/SandPlumes.cs")
 const Replay = preload("res://src/camera/RideReplay.cs")
@@ -26,7 +27,7 @@ func _initialize():
 
 
 func run():
-	var ground := Sand.new()
+	var ground := Dunes.new()
 	contact(ground)
 	burnout(ground)
 	stream(ground)

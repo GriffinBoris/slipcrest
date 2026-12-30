@@ -1,30 +1,9 @@
-#include "res://shaders/coast.gdshaderinc"
-#include "res://shaders/storm.gdshaderinc"
-// The map stores the height reached by a ray from the ridge above the
-// surface, not a black stain on the material. High branches can clear a
-// shadow that still covers a fallen block. Sun and fill stay independent.
-global uniform sampler2D ridge_atlas : repeat_disable, filter_linear;
-global uniform vec2 ridge_sun;
+#include "res://shaders/island.gdshaderinc"
+// Models take the shade of the hills from the same skyline as the ground.
 varying float rim_visibility;
 
-float ridge_open(vec3 world, float rise){
-	vec2 delta=world.xz-vec2(0.,512.);
-	float edge=max(abs(delta.x),abs(delta.y));
-	bool coast=world.z< -1536.;
-	if((edge>=2038. && !coast) || ridge_sun.y==0.)return 1.;
-	vec2 uv=(delta+vec2(2049.,2049.))/vec2(4096.,10240.);
-	if(coast){
-		uv=coast_uv(world.xz);
-		edge=mix(1710.,2038.,smoothstep(-1960.,-1536.,world.z));
-	}
-	vec2 reach=textureLod(ridge_atlas,uv,0.).rg;
-	vec2 depth=reach*reach*63.50097656-max(0.,rise);
-	vec2 shade=smoothstep(vec2(.075),vec2(1.98),depth);
-	float cover=mix(shade.x,shade.y,ridge_sun.x)*(1.-smoothstep(1710.,2038.,edge));
-	return 1.-cover*ridge_sun.y;
-}
 float ridge_visibility(vec3 world, float rise){
-	return ridge_open(world,rise)*(1.-.94*storm_cast(world));
+	return skyline_sun(world.xz,rise)*(1.-.94*storm_cast(world));
 }
 
 // The part of that bounce which still arrives inside a mountain's shadow. A

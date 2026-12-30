@@ -36,15 +36,15 @@ public partial class RideGame
         showcase();
     }
 
-    private static readonly Vector2 Overlook = new(6340, -1496);
+    // A level shoulder in the dunes with the mountains behind it.
+    private static readonly Vector2 Overlook = new(1263, 973);
     private Tween _previewFade;
 
     private PlantPreview Neighbours(int zone)
     {
         bool marked = mode != Mode.FRIEND && marked_available();
-        bool wash = mode != Mode.FRIEND || lobby.Wash;
         int current = zone < 0 ? site : zone;
-        Vector2 Next(int step) => start_at(Places.Next(current, step, marked, wash));
+        Vector2 Next(int step) => start_at(Places.Next(current, step, marked));
         return new(zone < 0 ? start_at(site) : Next(-1), Next(1));
     }
 
@@ -91,9 +91,8 @@ public partial class RideGame
 
     private int CourseSite => activity switch
     {
-        RideEvents.HERON => Places.Heron,
-        RideEvents.DRAG => Places.Mirage,
-        RideEvents.SPRINT => Places.Launch,
+        RideEvents.DRAG => Places.Field,
+        RideEvents.SPRINT => Places.Blow,
         _ => site
     };
 
@@ -192,11 +191,13 @@ public partial class RideGame
             cam.Position = ground + Vector3.Up * 14.0f - menuRay * 9.0f;
             look.Y = (float)(Mathf.Lerp(ground.Y, sand.@base(look.X, look.Z), .53) - 4.0);
             cam.LookAt(look, Vector3.Up);
-            if (xz.Y < -1440) field.TimeSurf(menu_time);
-            _ocean.Display(menu_time, xz.Y < -750);
+            field.TimeSurf(menu_time);
+            _ocean.Display(menu_time);
+            ShowLandmarks(menu_time);
             return;
         }
-        _ocean.Display(menu_time, false);
+        _ocean.Hide();
+        ShowLandmarks(menu_time);
         field.wind_at(sand.airflow(menu_time));
         Vector3 at = riders[0].As<Machine>().p + Vector3.Up * .26f;
         bool solo = riders.Count == 1;

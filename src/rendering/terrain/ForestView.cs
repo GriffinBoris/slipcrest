@@ -1,7 +1,6 @@
 using Godot;
 using Slipcrest.Runtime;
 using Slipcrest.World;
-using static System.Math;
 using static Slipcrest.World.CoastalForest;
 
 namespace Slipcrest.Rendering.Terrain;
@@ -18,43 +17,34 @@ internal sealed class ForestView
     private static readonly StringName Flow = "flow", Nearness = "nearness";
     private static TextureLayered? _sprigs, _forms;
     private static MeshLibrary? _library;
-    private static bool _queued, _ready;
 
-    // Fetch the library and texture arrays ahead of the
-    // first visible trees. Direct drops finish during ride setup.
-    // Collect all requests even if the rider turns back inland.
-    internal static bool Prepare(float z)
+    /// <summary>The meshes and foliage atlases, fetched on other threads while the
+    /// loading screen is up.</summary>
+    internal static void Prepare(LoadingSteps steps)
     {
-        bool visible = z is < -1216 and > -3500;
-        if (_ready) return visible;
-        if (!_queued && (z > -1000 || z < -3600)) return false;
-        // Non-short-circuiting so every resource can start on the same frame.
-        _ready = Fetch("res://assets/ground/woodland.res", ref _library, visible)
-            & Fetch("res://assets/ground/sprigs.png", ref _sprigs, visible)
-            & Fetch("res://assets/ground/sprigs_form.png", ref _forms, visible);
-        _queued = true;
-        return visible;
+        if (_library != null) return;
+        string[] paths = ["res://assets/ground/woodland.res", "res://assets/ground/sprigs.png", "res://assets/ground/sprigs_form.png"];
+        steps.Add("Planting the woods", 1, () => { foreach (string path in paths) ResourceLoader.LoadThreadedRequest(path); });
+        steps.Add("Planting the woods", 6, () =>
+        {
+            if (paths.Any(path => ResourceLoader.LoadThreadedGetStatus(path) == ResourceLoader.ThreadLoadStatus.InProgress)) return false;
+            Ensure();
+            return true;
+        });
     }
 
-    private static bool Fetch<T>(string path, ref T? target, bool now) where T : Resource
+    private static void Ensure()
     {
-        if (target != null) return true;
-        if (!_queued && now)
-        {
-            target = GD.Load<T>(path) ?? throw new InvalidDataException(path);
-            return true;
-        }
-        if (!_queued) ResourceLoader.LoadThreadedRequest(path);
-        if (!now && ResourceLoader.LoadThreadedGetStatus(path) == ResourceLoader.ThreadLoadStatus.InProgress) return false;
-        target = (T)ResourceLoader.LoadThreadedGet(path) ?? throw new InvalidDataException(path);
-        return true;
+        _library ??= GD.Load<MeshLibrary>("res://assets/ground/woodland.res");
+        _sprigs ??= GD.Load<TextureLayered>("res://assets/ground/sprigs.png");
+        _forms ??= GD.Load<TextureLayered>("res://assets/ground/sprigs_form.png");
     }
 
     // Trees, the plants under them, and the few trees whose meshes cast shadows.
     private const int Plants = Variants + 6;
     private readonly PlantList[] _lists = new PlantList[Plants + Variants];
     private readonly MultiMesh[] _batches = new MultiMesh[Plants + Variants];
-    private readonly ShaderMaterial _crown = Material(false), _grass = Material(true);
+    private readonly ShaderMaterial _crown, _grass;
     private readonly Canopy _light;
     private Vector2I _back = new(int.MaxValue, int.MaxValue);
     private Vector2I _center = new(int.MaxValue, int.MaxValue);
@@ -81,6 +71,8 @@ internal sealed class ForestView
 
     internal ForestView(GroundMesh parent, ShaderMaterial blades)
     {
+        Ensure();
+        (_crown, _grass) = (Material(false), Material(true));
         _light = new Canopy(parent.material, blades);
         blades.SetShaderParameter("sprays", _sprigs!);
         blades.SetShaderParameter("spray_form", _forms!);
@@ -136,7 +128,7 @@ internal sealed class ForestView
         var forest = terrain.soil.Forest;
         var low = (Vector2I)((eye - Vector2.One * limit) / Size).Floor();
         var high = (Vector2I)((eye + Vector2.One * limit) / Size).Floor();
-        for (int z = Max(Low / Size, low.Y); z <= Min(High / Size - 1, high.Y); z++)
+        for (int z = low.Y; z <= high.Y; z++)
             for (int x = low.X; x <= high.X; x++)
                 foreach (var tree in forest.At(new(x, z)))
                 {
@@ -144,20 +136,17 @@ internal sealed class ForestView
                     if (away <= limit) Add(_lists[tree.Variant], tree);
                     if (away <= ShadowNear + slack) Add(_lists[Plants + tree.Variant], tree);
                 }
-        if (eye.Y > Low - 90 && eye.Y < High + 90)
-        {
-            limit = CoverNear + slack;
-            var c = (Vector2I)(eye / BankPlants.Size).Floor();
-            int range = Mathf.CeilToInt(limit / BankPlants.Size);
-            for (int j = -range; j <= range; j++)
-                for (int i = -range; i <= range; i++)
-                    foreach (var clump in terrain.vegetation.Banks.At(c + new Vector2I(i, j), terrain.world_seed))
-                    {
-                        if (eye.DistanceSquaredTo(new(clump.Foot.X, clump.Foot.Z)) > limit * limit) continue;
-                        var sun = new Color(clump.Sun, clump.Sun, clump.Sun);
-                        _lists[Variants + clump.Kind].Add(clump.Frame, sun, BankPlants.Form + clump.Kind, 0, CoverNear, BankPlants.Reach);
-                    }
-        }
+        limit = CoverNear + slack;
+        var c = (Vector2I)(eye / BankPlants.Size).Floor();
+        int range = Mathf.CeilToInt(limit / BankPlants.Size);
+        for (int j = -range; j <= range; j++)
+            for (int i = -range; i <= range; i++)
+                foreach (var clump in terrain.vegetation.Banks.At(c + new Vector2I(i, j), terrain.world_seed))
+                {
+                    if (eye.DistanceSquaredTo(new(clump.Foot.X, clump.Foot.Z)) > limit * limit) continue;
+                    var sun = new Color(clump.Sun, clump.Sun, clump.Sun);
+                    _lists[Variants + clump.Kind].Add(clump.Frame, sun, BankPlants.Form + clump.Kind, 0, CoverNear, BankPlants.Reach);
+                }
         for (int i = 0; i < _batches.Length; i++) _lists[i].Commit(_batches[i]);
     }
 }

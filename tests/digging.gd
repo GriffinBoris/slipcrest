@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Hill = preload("res://tests/fixtures/HillDriveHill.cs")
 const Rocking = preload("res://tests/fixtures/rocking.gd")
 const DT := 1. / 120.
@@ -19,7 +20,7 @@ func expect(ok: bool, message: String):
 
 
 func _initialize():
-	var s := Sand.new()
+	var s := Dunes.new()
 	deep_cut(s)
 	for kind in 6:
 		donut(kind, -1. if kind % 2 else 1.)

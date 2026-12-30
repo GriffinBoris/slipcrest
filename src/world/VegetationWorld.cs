@@ -17,10 +17,8 @@ public partial class VegetationWorld : RefCounted
     // one kind take different models, so neighbours never look alike.
     internal static readonly (string Name, float Near)[] Models =
         [("tuft", 26), ("yucca", 28), ("creosote", 32), ("creosote_low", 32), ("creosote_old", 32), ("snag", 28), ("snag_low", 28), ("tamarisk", 36), ("tamarisk_old", 36), ("sage", 28)];
-    private const int Cell = 24, MaxCells = 512, Side = 384;
-    // Streams, cliff feet and moving sand every 16 m. See tools/runoff.py.
-    private static readonly byte[] Runoff = TerrainField.Read("runoff", Side * Side * 3);
-    private static readonly Vector2 Wind = new(-.357f, .934f);
+    private const int Cell = 24, MaxCells = 512;
+    private static readonly Vector2 Wind = new((float)StormFront.X, (float)StormFront.Z);
     private readonly record struct Plant(int Kind, Vector3 Position, Color Appearance);
     private readonly Dictionary<Vector2I, Plant[]> _colonies = new();
     private readonly Queue<Vector2I> _order = new();
@@ -46,41 +44,15 @@ public partial class VegetationWorld : RefCounted
         _dry = _bank = _woods = _groves = _bushes = null;
     }
 
-    private static bool Open(TerrainField field, Vector2 p)
-    {
-        if (p.Y < Coast.Blend)
-        {
-            var zone = Coast.Sample(p.X, p.Y);
-            if (zone.Y < 49 || zone.X > .16 || zone.X < -.23) return false;
-        }
-        if (Abs(p.X) < 6 && Abs(p.Y - 123) < 288
-            || Abs(p.X + 484) < 14 && Abs(p.Y - 575) < 215 || Abs(p.X - 149) < 62 && Abs(p.Y + 123) < 142) return false;
-        if (p.DistanceSquaredTo(TerrainField.Garage) < 2240 || p.DistanceSquaredTo(TerrainField.Mine) < 2240) return false;
-        return TerrainField.Track(p.X, p.Y) <= .33 && !(Slab.At(p.X, p.Y)?.Rock(p.X, p.Y) > .25);
-    }
+    // Dry ground with room for roots: no water, traffic, salt or bare rock.
+    private static bool Open(Vector2 p) => Island.Height(p.X, p.Y) is > 2.4 and var h && h > Island.Standing(p.X, p.Y) + .4
+        && Island.Wear(p.X, p.Y) < .12 && Island.Share(p.X, p.Y, Soil.Salt) < .2 && !Groundwork.Covered(p.X, p.Y, 1);
 
-    // Small, connected stands of grass and scrub on the capillary fringe.
-    // Use the same density budget, tire flattening and distance fade as dry plants.
-    private void Fringe(TerrainField field, Vector2I key)
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            var p = ((Vector2)key + new Vector2(_rng.Randf(), _rng.Randf())) * Cell;
-            if (Abs(p.X-Wash.X) < 8 || Abs(field.Base(p.X,p.Y)-Wash.Level-.25) > .44) continue;
-            int count = _rng.RandiRange(8, 18);
-            var direction = Vector2.FromAngle(_rng.Randf() * Mathf.Tau);
-            for (int j = 0; j < count; j++)
-            {
-                var q = p + direction * _rng.Randfn(0, 2.1f) + direction.Orthogonal() * _rng.Randfn(0, .82f);
-                double y = field.Base(q.X,q.Y) + field.Surface(q.X,q.Y).X;
-                if (y < Wash.Level-.08 || y > Wash.Level+.93) continue;
-                bool woody = y > Wash.Level+.22 && _rng.Randf() < .19;
-                float size = _rng.RandfRange(.76f, 1.81f);
-                var variation = new Color(_rng.Randf(), size, _rng.RandfRange(.83f, 1.25f), _rng.Randf());
-                _plants.Add(new(woody ? 1 : 0, new(q.X,(float)y-.032f,q.Y), variation));
-            }
-        }
-    }
+    // How well plants of open country do: poorly on loose dunes, and never in the
+    // shade of the woods or on young lava.
+    private static double Hold(Vector2 p) => Island.Share(p.X, p.Y, Soil.Sand) * (1 - .9 * Smooth(.8, 3, Island.Loose(p.X, p.Y)))
+        + .9 * Island.Share(p.X, p.Y, Soil.Turf) + .75 * Island.Share(p.X, p.Y, Soil.Gravel)
+        + .4 * Island.Share(p.X, p.Y, Soil.Sandstone);
 
     private Plant[] Colony(TerrainField field, long seed, Vector2I key)
     {
@@ -95,24 +67,20 @@ public partial class VegetationWorld : RefCounted
     {
         _plants.Clear();
         _rng.Seed = (ulong)(seed * 9840357L ^ key.X * 73856093L ^ key.Y * 19349663L ^ 195298L);
-        if (field.Flooded && Abs(key.X*Cell+Cell/2-Wash.X)<106 && Abs(key.Y*Cell+Cell/2-Wash.Z)<86)
-        {
-            Fringe(field,key);
-            return;
-        }
         for (int i = 0; i < 3; ++i)
         {
             var p = ((Vector2)key + new Vector2(_rng.Randf(), _rng.Randf())) * Cell;
-            if (!Open(field, p)) continue;
-            double h = field.Base(p.X, p.Y);
+            if (!Open(p)) continue;
+            double h = field.Base(p.X, p.Y), hold = Hold(p);
+            if (hold < .05) continue;
             var ahead = p + Wind * 12;
             var back = p - Wind * 12;
             double h1 = field.Base(ahead.X, ahead.Y), h2 = field.Base(back.X, back.Y);
             double high = field.Base(p.X + 9.0, p.Y) - field.Base(p.X - 9.0, p.Y);
             double grade = new Vector2((float)(high / 18), (float)((h1 - h2) / 24)).Length();
             double basin = Smooth(-1.3, 3.6, (h2 + h1) * .5 - h), lee = Smooth(-.1, 4, h2 - h);
-            double moisture = Clamp(.17 + .47 * basin + .3 * lee + .42 * field.Flow(p.X, p.Y).B + .4 * Water(p).X + .37 * (1 - Smooth(15, 45, h)), 0, 1);
-            double cover = moisture * (1 - Smooth(.16, .44, grade)) * (1 - .8 * Water(p).Z);
+            double moisture = Clamp(.17 + .47 * basin + .3 * lee + .5 * Island.Growth(p.X, p.Y) + .4 * Island.Moisture(p.X, p.Y), 0, 1);
+            double cover = moisture * hold * (1 - Smooth(.16, .44, grade));
             if (_rng.Randf() > cover) continue;
             var tangent = new Vector2((float)(h2 - h1), (float)high).Normalized();
             var line = Wind.Lerp(Wind.Dot(tangent) > 0 ? tangent : -tangent, .48f).Normalized();
@@ -122,10 +90,10 @@ public partial class VegetationWorld : RefCounted
                 bool woody = j == 0 || _rng.Randf() < .11;
                 var offset = line * _rng.Randfn(1.1f, 3.8f) + line.Orthogonal() * _rng.Randfn(0, 1.69f);
                 var q = p + offset;
-                if (!Open(field, q)) continue;
+                if (!Open(q)) continue;
                 double bed = field.Base(q.X, q.Y);
                 if (Abs(h - bed) > .43 * offset.Length() + .12) continue;
-                bed += field.Surface(q.X, q.Y).X;
+                bed += field.Lift(q.X, q.Y);
                 double size = _rng.RandfRange(.48f, 1.32f) * (.6 + .6 * moisture) * (1 - .48 * Smooth(2, 9, offset.Length()));
                 if (woody) size *= _rng.RandfRange(.63f, 1.05f);
                 var data = new Color(_rng.Randf(), (float)size, (float)moisture, _rng.Randf());
@@ -135,18 +103,9 @@ public partial class VegetationWorld : RefCounted
         Shrubs(field, key);
     }
 
-    private static Vector3 Water(Vector2 p)
-    {
-        float u = Mathf.Clamp(p.X / 16 + Side / 2, 0, Side - 1.01f), v = Mathf.Clamp(p.Y / 16 + Side / 2, 0, Side - 1.01f);
-        int i = (int)u, j = (int)v;
-        Vector3 At(int n) => new(Runoff[n], Runoff[n + 1], Runoff[n + 2]);
-        int row = (j * Side + i) * 3;
-        return At(row).Lerp(At(row + 3), u - i).Lerp(At(row + Side * 3).Lerp(At(row + Side * 3 + 3), u - i), v - j) / 255;
-    }
-
-    /// <summary>Open shrub land. Bushes stand in loose groups where runoff sinks
-    /// in: along dry streams, at the foot of a cliff and in the hollows between
-    /// dunes. Moving sand, salt, rock and steep faces stay bare.</summary>
+    /// <summary>Open shrub land. Bushes stand in loose groups in hollows and
+    /// wherever the survey lets things grow. Moving sand, salt, rock and steep faces
+    /// stay bare.</summary>
     private void Shrubs(TerrainField field, Vector2I key)
     {
         var corner = (Vector2)(key * Cell);
@@ -155,7 +114,8 @@ public partial class VegetationWorld : RefCounted
             var center = corner + new Vector2(_rng.Randf(), _rng.Randf()) * Cell;
             float pick = _rng.Randf(), order = _rng.Randf();
             int count = 2 + (int)(_rng.Randf() * 5);
-            var water = Water(center);
+            double hold = Hold(center), growth = Island.Growth(center.X, center.Y);
+            if (hold < .05) continue;
             double h = field.Base(center.X, center.Y), ring = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -164,20 +124,18 @@ public partial class VegetationWorld : RefCounted
             }
             double hollow = Smooth(.2, 3.4, ring - h), patch = Smooth(.38, .70, .65 * CoastalForest.Noise(center.X * .0071f, center.Y * .0063f, 911)
                 + .35 * CoastalForest.Noise(center.X * .031f, center.Y * .027f, 477));
-            double plain = patch * (.16 + .55 * hollow) * (1 - .93 * water.Z) + .20 * hollow * hollow * water.Z;
-            double cover = (1 - (1 - plain) * (1 - .62 * water.Y) * (1 - .85 * water.X)) * (1 - TerrainField.Playa(center.X, center.Y));
+            double cover = hold * (1 - (1 - patch * (.16 + .55 * hollow)) * (1 - .5 * growth));
             if (pick > cover) continue;
             for (int j = 0; j < count; j++)
             {
                 // The first and largest bush holds the middle. Later ones need room.
                 float a = _rng.Randf() * Mathf.Tau, size = _rng.Randf(), look = _rng.Randf(), fade = _rng.Randf(), kindred = _rng.Randf();
                 var p = center + Vector2.FromAngle(a) * (j == 0 ? 0 : 1.8f + 2.3f * j * (.5f + .5f * size));
-                if (!Open(field, p)) continue;
+                if (!Open(p)) continue;
                 double bed = field.Base(p.X, p.Y);
                 double slope = Max(Abs(field.Base(p.X + 2, p.Y) - bed), Abs(field.Base(p.X, p.Y + 2) - bed)) / 2;
-                if (slope > .42 || water.X > .15f && Channel(field, p, bed)) continue;
-                bool river = water.X > .3f && kindred < .25f + .45f * water.X;
-                int kind = kindred > (river ? 1 : .90f - .12f * water.X) ? Snag : river ? Tamarisk : Creosote;
+                if (slope > .42) continue;
+                int kind = kindred > .9f ? Snag : kindred < .6f * growth ? Tamarisk : Creosote;
                 float scale = kind == Snag ? .7f + .8f * size : (j == 0 ? .85f : .5f) + .55f * size;
                 if (kind == Tamarisk) scale *= .82f + .25f * order;
                 Stand(field, kind, p, new(look, scale, (float)cover, fade));
@@ -186,26 +144,17 @@ public partial class VegetationWorld : RefCounted
                 {
                     var q = p + Wind * _rng.RandfRange(.7f, 2.6f) * scale + Wind.Orthogonal() * _rng.Randfn(0, .55f);
                     var tuft = new Color(_rng.Randf(), _rng.RandfRange(.45f, .95f), .25f + .5f * (float)cover, _rng.Randf());
-                    if (_rng.Randf() < .55f && Open(field, q)) Stand(field, Tuft, q, tuft);
+                    if (_rng.Randf() < .55f && Open(q)) Stand(field, Tuft, q, tuft);
                 }
             }
         }
     }
 
-    // Floods scour the lowest part of a stream bed, and riders follow it.
-    private static bool Channel(TerrainField field, Vector2 p, double bed)
+    private void Stand(TerrainField field, int kind, Vector2 p, Color look)
     {
-        double banks = 0;
-        for (int i = 0; i < 4; i++)
-        {
-            var side = p + Vector2.FromAngle(i * Mathf.Pi / 2) * 22;
-            banks += .25 * field.Base(side.X, side.Y);
-        }
-        return bed < banks - .12;
+        if (Groundwork.Covered(p.X, p.Y, .3f)) return;
+        _plants.Add(new(kind, new(p.X, (float)(field.Base(p.X, p.Y) + field.Lift(p.X, p.Y) - .03), p.Y), look));
     }
-
-    private void Stand(TerrainField field, int kind, Vector2 p, Color look) =>
-        _plants.Add(new(kind, new(p.X, (float)(field.Base(p.X, p.Y) + field.Surface(p.X, p.Y).X - .03), p.Y), look));
 
     public Godot.Collections.Array Inspect(TerrainField field, long seed, Vector2I key)
     {

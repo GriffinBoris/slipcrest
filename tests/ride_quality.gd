@@ -202,6 +202,9 @@ func bank_budget():
 	expect(absf(volume*spec.SandPitch*spec.SandPitch)<.000001,"remote banks conserve cut volume")
 
 
+# The corner of a tile in deep dune sand.
+const SAND := Vector2(1375.,-740.)
+
 func wire(g):
 	return PackedByteArray([g.session.room.you,0])+g.session.frame(g.riders[0])
 
@@ -219,8 +222,8 @@ func correction(g):
 		link.seats={1:0,2:1,3:2}
 		link.prepare_world(host.session.profile(host),0,0)
 		host.session.begin(host)
-		host.riders[0].spawn(Vector2.ZERO)
-	var cell:=Vector2i(-128,0)
+		host.riders[0].spawn(SAND)
+	var cell:=Vector2i((SAND/spec.SandPitch).round())
 	a.sand.add(cell,-.24,.7,false)
 	a.sand.add(cell+Vector2i(15,15),-.92,.3,false)
 	for tick in 36:
@@ -251,15 +254,15 @@ func correction(g):
 	expect(g.sand.tiles.is_empty(),"unrequested sender cannot install terrain")
 	g.session._frame(g,data)
 	expect(g.sand.repair.Received==1,"matching revision creates missing tile")
-	expect(absf(g.sand.pixel(-128,0)+.24)<.02 and absf(g.sand._packed(-128,0)-.7)<.1,"seam height and packing")
-	expect(absf(g.sand.pixel(-113,15)+.92)<.02,"deep opposite corner")
+	expect(absf(g.sand.pixel(cell.x,cell.y)+.24)<.02 and absf(g.sand._packed(cell.x,cell.y)-.7)<.1,"seam height and packing")
+	expect(absf(g.sand.pixel(cell.x+15,cell.y+15)+.92)<.02,"deep opposite corner")
 	g.session._frame(g,data)
 	expect(g.sand.repair.Received==1,"duplicate ignored")
 	g.sand.add(cell,-.1,.1,false)
-	var depth:float=g.sand.pixel(-128,0)
+	var depth:float=g.sand.pixel(cell.x,cell.y)
 	g.session._frame(g,offer)
 	g.session._frame(g,data)
-	expect(g.sand.pixel(-128,0)==depth,"later local cut preempts repair")
+	expect(g.sand.pixel(cell.x,cell.y)==depth,"later local cut preempts repair")
 	a.garage()
 	a.free()
 	g.garage()

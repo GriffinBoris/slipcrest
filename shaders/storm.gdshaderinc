@@ -1,4 +1,4 @@
-// A dust storm that forms over the desert, wanders across it and falls apart.
+// A dust storm that forms over the dunes, wanders across the island and falls apart.
 // Its curves match StormFront in the simulation. dust_front.x is how far its
 // wall has come along its path, y the phase of its curves, zero without a
 // storm, z where it formed and w the heat shimmer. dust_path holds the way it
@@ -8,6 +8,8 @@
 global uniform vec4 dust_front;
 global uniform vec4 dust_path;
 global uniform vec3 key_ray;
+// The steady trade wind, which laid the dunes.
+const vec2 TRADE_WIND=vec2(-.287,.958);
 const float STORM_SPEED=23.;
 const float STORM_FORCE=14.;
 const float STORM_TOP=430.;
