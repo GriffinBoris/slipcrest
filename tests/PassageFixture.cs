@@ -228,7 +228,6 @@ public partial class PassageFixture : RefCounted
             for (int i = 0; i < line.Length - 1; i++)
             {
                 double dx = line[i + 1].X - line[i].X, dz = line[i + 1].Z - line[i].Z, long_ = Sqrt(dx * dx + dz * dz);
-                if (line[i].High <= 0) continue;
                 for (int k = -4; k <= 4; k++)
                 {
                     double off = k / 4.0 * (line[i].Half - .1);
@@ -239,7 +238,8 @@ public partial class PassageFixture : RefCounted
                     bool own = (i > 1 || bore.First != Passage.End.Hill) && (i < line.Length - 3 || bore.Last != Passage.End.Hill);
                     if (k == 0 && own && passage.Floor(p.X + 3 * ahead.X, p.Z + 3 * ahead.Z, out double next, out _) && Abs(next - floor) / 3 > grade)
                         (grade, steep) = (Abs(next - floor) / 3, new((float)line[i].X, (float)line[i].Z));
-                    if (passage.Open(p.X, p.Z, out double lid)) continue;
+                    // Nothing lies over a deck.
+                    if (line[i].High <= 0 || passage.Open(p.X, p.Z, out double lid)) continue;
                     double over = Ground(p.X, p.Z) - floor - high;
                     if (over < cover) (cover, bare) = (over, new((float)(line[i].X + dx * .5), (float)(line[i].Z + dz * .5)));
                 }
@@ -256,13 +256,16 @@ public partial class PassageFixture : RefCounted
         int count = 0;
         foreach (var part in model.Parts.Values)
         {
-            if (!part.Name.Contains("floor")) continue;
+            bool deck = part.Name.StartsWith("deck", StringComparison.Ordinal);
+            if (!deck && !part.Name.Contains("floor")) continue;
             for (int i = 0; i < part.Points.Length; i++)
             {
+                // Only the top of a plank carries a wheel.
+                if (deck && part.Points[i].Y < -.025) continue;
                 var p = anchor * part.Points[i];
                 if (!passage.Floor(p.X, p.Z, out double floor, out _)) continue;
                 count++;
-                drawn = Max(drawn, Abs(passage.Bed(p.X, p.Z) - floor));
+                drawn = Max(drawn, Abs((deck ? passage.Foot(p.X, p.Z) + part.Points[i].Y : passage.Bed(p.X, p.Z)) - floor));
             }
         }
         return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };

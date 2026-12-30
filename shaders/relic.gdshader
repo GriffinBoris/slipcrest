@@ -15,7 +15,7 @@ uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
 // The skylight at the place where a loose piece lies in a tunnel.
 instance uniform float within=1.;
-const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16;
+const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17;
 varying vec3 world;
 varying vec3 local;
 varying vec3 facing;
@@ -223,6 +223,12 @@ void fragment(){
 		rough=mix(.06,.6,film*wear);
 		glow=.5*tint*vec3(1.,.62,.30)*dusk*2.2*(1.-wear);
 	}
+	else if(k==BRINE){
+		// Still water, coloured by what lives in it, inside a rim of crust.
+		float crust=smoothstep(.42,.60,wear+.5*(fine-.5)+.3*(broad-.5));
+		finish=mix(tint*.5*(.75+.5*broad),vec3(.70,.66,.62)*(.75+.4*fine),crust);
+		rough=mix(.05,.8,crust);
+	}
 	else if(k==LAMP){
 		finish=vec3(.55,.60,.58);
 		rough=.08;
@@ -231,7 +237,7 @@ void fragment(){
 	else finish=sand*tint*(.74+.52*fine)*(.86+.28*broad);
 
 	// Blown sand and salt lie on ledges and stick to wet feet.
-	if(k<SALT||k>=ROPE){
+	if(k<SALT||k>=ROPE&&k!=BRINE){
 		float dust=smoothstep(.55,.95,up.y)*(k==LAVA?.15:k==PLATE?.34:.62)*smoothstep(.02,.3,open)+(1.-smoothstep(-.1,.05+.9*fine*broad,local.y))*.4*(k==LAVA?0.:1.);
 		dust*=.25+1.05*smoothstep(.25,.75,fine);
 		finish=mix(finish,sand*.82,clamp(dust,0.,.8));
@@ -239,7 +245,7 @@ void fragment(){
 		metal*=1.-dust;
 	}
 
-	if(!solid_rock&&k!=SAND&&k!=LAMP){
+	if(!solid_rock&&k!=SAND&&k!=LAMP&&k!=BRINE){
 		// The scans carry their relief along U and V.
 		vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 		float turn=sign(ux.x*uy.y-ux.y*uy.x);
@@ -252,5 +258,6 @@ void fragment(){
 	EMISSION=glow;
 	METALLIC=metal;
 	ROUGHNESS=clamp(rough,.06,1.);
-	SPECULAR=.35;
+	// The colour of the brine has to hold against the sky at a rider's height.
+	SPECULAR=k==BRINE?.16:.35;
 }

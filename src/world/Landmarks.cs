@@ -17,7 +17,8 @@ public partial class Landmarks : Node3D
         new("lantern", new(2560, -2640), 2.5f),
         new("battery", new(-2238.6f, -933.4f), .960f),
         new("lava", new(-878.6f, -138.1f), .868f),
-        new("kite", new(60, 670), .35f)
+        new("kite", new(60, 670), .35f),
+        new("saltworks", new(-1400, 2070), .12f)
     ];
 
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
@@ -36,8 +37,8 @@ public partial class Landmarks : Node3D
     };
 
     // Parts that turn about the mark that carries their name, in radians per second.
-    private static readonly Dictionary<string, float> Rates = new() { ["lens"] = .42f, ["beam"] = .42f };
-    private readonly List<(Node3D Node, Vector3 Axis, float Rate)> _turning = [];
+    private static readonly Dictionary<string, float> Rates = new() { ["lens"] = .42f, ["beam"] = .42f, ["rotor"] = 1.15f };
+    private readonly List<(Node3D Node, Transform3D Still, Vector3 Axis, float Rate)> _turning = [];
     // What only shows after dark.
     private readonly List<Node3D> _night = [];
     private readonly List<SpotLight3D> _lamps = [];
@@ -80,9 +81,15 @@ public partial class Landmarks : Node3D
             var mesh = LandmarkModel.Mesh(laid);
             // Nothing lies below a tunnel floor.
             var shadow = part.Look == LandmarkModel.Look.Solid && part.Seat != LandmarkModel.Seat.Floor ? LandmarkModel.Shadow(laid) : null;
-            if (!stands) Hang(root, part, mesh, shadow, Transform3D.Identity, 1);
-            if (model.Marks.TryGetValue(part.Name, out var hub)) Turn((Node3D)root.GetChild(-1), part, hub);
-            foreach (var place in placed[part.Name]) Hang(root, part, mesh, shadow, anchor.AffineInverse() * Stand(place, anchor, Below(part.Seat)), place.Light);
+            bool turns = model.Marks.TryGetValue(part.Name, out var hub);
+            if (!stands) Set(Transform3D.Identity, 1);
+            foreach (var place in placed[part.Name]) Set(anchor.AffineInverse() * Stand(place, anchor, Below(part.Seat)), place.Light);
+
+            void Set(Transform3D pose, float light)
+            {
+                Hang(root, part, mesh, shadow, pose, light);
+                if (turns) Turn((Node3D)root.GetChild(-1), part, hub);
+            }
         }
         foreach (var pose in Poses(model, anchor, ground, passage)) Solids.Add(pose.Solid, pose.Pose);
 
@@ -111,8 +118,9 @@ public partial class Landmarks : Node3D
 
     private void Turn(Node3D node, LandmarkModel.Part part, (Vector3 At, Vector3 Toward) hub)
     {
-        node.Position = hub.At;
-        _turning.Add((node, hub.Toward, Rates[part.Name]));
+        node.Transform = node.Transform.TranslatedLocal(hub.At);
+        // No two mills keep step.
+        _turning.Add((node, node.Transform, hub.Toward, Rates[part.Name] * (1 + .13f * (_turning.Count % 4))));
         if (part.Look != LandmarkModel.Look.Beam) return;
         _night.Add(node);
         // The beam also sweeps over the ground.
@@ -133,7 +141,7 @@ public partial class Landmarks : Node3D
     /// clock of the ride alone, so every rider sees the same beam.</summary>
     internal void Animate(double clock, float dusk)
     {
-        foreach (var (node, axis, rate) in _turning) node.Basis = new(axis, (float)(clock * rate % Math.Tau));
+        foreach (var (node, rest, axis, rate) in _turning) node.Transform = rest * new Transform3D(new Basis(axis, (float)(clock * rate % Math.Tau)), Vector3.Zero);
         if (dusk == _dusk) return;
         _dusk = dusk;
         foreach (var paint in Paints.Values)
