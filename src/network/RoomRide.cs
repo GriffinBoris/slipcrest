@@ -478,6 +478,7 @@ public partial class RoomRide : FriendRide
                     wheel.hit = m.p + m.basis * rider.anchors[i];
                 }
             }
+            rider.StepFall(dt);
             if (arrival <= 0.0 && age < .22 && !rally.held())
             {
                 local.collide(m);

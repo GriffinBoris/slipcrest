@@ -144,7 +144,9 @@ public partial class Tumble : RefCounted
         for (int i = 0; i < Count; i++) Points[i].Y = Max(Points[i].Y, _surface[i]);
     }
 
-    public void Advance(double dt)
+    public void Advance(double dt) => Advance(dt, true);
+
+    internal void Advance(double dt, bool mark)
     {
         if (dt <= 0) return;
         Age += dt;
@@ -180,7 +182,7 @@ public partial class Tumble : RefCounted
                 double friction = Min(slide, dt * 5.3 + incoming * .31 + dt * slide * 1.15);
                 v = tangent.MoveToward(Vector3.Zero, (float)friction) + n * (float)Min(1.32, incoming * .14);
                 if (v.LengthSquared() < .0225) v = Vector3.Zero;
-                if (_trace > .024 && i <= Head && slide > 1)
+                if (mark && _trace > .024 && i <= Head && slide > 1)
                 {
                     _sand.Imprint(at, Origin + _before[i], .28, .37, slide * .21, dt,
                         0, .34, 0, Vector2.Up, 0, 0, .5, 0, 0, 0, 0, 0);

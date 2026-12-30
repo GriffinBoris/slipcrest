@@ -136,6 +136,52 @@ func restored_cuts(g):
 	room.you = 1
 
 
+func rider_marks(g):
+	var m = g.riders[0]
+	var clean := true
+	for far in [false, true]:
+		m.spawn(Vector2.ZERO)
+		m._crash(Vector3(11.,0.,0.),Vector3.ZERO)
+		g._falls(g.riders, DT)
+		if far:
+			m.p.x += 30.
+		for tick in 150:
+			if not far:
+				for i in 4:
+					var p := Vector3(i,0.,1.)
+					g.sand.imprint(p,p+Vector3.BACK*.05,.22,.5,1.,DT)
+			g._falls(g.riders,DT)
+			var bytes: int = g.sand.stream.Drain(8).size()
+			clean = clean and bytes == (0 if far else 4*spec.RideSandStride)
+		expect(g.falls[0].Contacts > 0 and clean, "thrown rider respects room sweep count and range")
+		g.clear_fall(0)
+	m.spawn(Vector2.ZERO)
+
+
+func thrown(g, room):
+	for id in [3, 4]:
+		var peer = room.peers[id]
+		var frame := packet(room, id, Vector2(id * 9., 0.), id)
+		frame[13] = 114
+		frame.encode_float(54, 9.)
+		room._frame(g, frame)
+		peer.present(g, DT, 30., false, 0)
+		var before: Vector3 = peer.rig.joints.Helmet.global_position
+		for tick in 90:
+			room.step_peers(g, DT)
+			peer.present(g, DT, 30., false, 0)
+		expect(peer.rig.pilot.top_level == (id == 3), "only an uncaged room rider is thrown")
+		if id == 3:
+			expect(peer.rig.joints.Helmet.global_position.x > before.x + 2., "rider carries incoming motion")
+		expect(room.ground.stream.Drain(8).is_empty(), "a remote fall never writes local contacts")
+		frame[13] = 0
+		frame[12] += 1
+		room._frame(g, frame)
+		room.step_peers(g, DT)
+		peer.present(g, DT, 30., false, 0)
+		expect(not peer.rig.pilot.top_level, "reset takes the rider back to the machine")
+
+
 func run():
 	full_room_sand()
 	browser()
@@ -180,6 +226,8 @@ func run():
 		room.room.incoming.append(frame)
 	room.tick(g, 1.0 / 60.0)
 	expect(room.peers.size() == 9 and not room.peers.has(11), "ten total, reject unknown sender")
+	thrown(g, room)
+	rider_marks(g)
 	var first: Machine = room.peers[2].model
 	var original = first.p
 	var bad := packet(room,2,Vector2(19.,0.),2)
