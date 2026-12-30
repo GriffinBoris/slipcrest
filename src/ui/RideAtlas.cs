@@ -122,7 +122,7 @@ public partial class RideAtlas : RefCounted
     public void step(RideGame g, double dt)
     {
         StepTrails(g, dt);
-        Machine m = g.riders[0].As<Machine>();
+        Machine m = g.Riders[0];
         if (stranded != null)
         {
             stranded.step(dt, 0.0, 0.0, 0.0, 0.0, 0.0, false);
@@ -145,9 +145,8 @@ public partial class RideAtlas : RefCounted
                 g.save_stats();
             }
         }
-        foreach (Variant riderValue in g.riders)
+        foreach (Machine rider in g.Riders)
         {
-            Machine rider = riderValue.As<Machine>();
             if (rider.disabled > 0.0)
             {
                 continue;
@@ -234,7 +233,7 @@ public partial class RideAtlas : RefCounted
             g.notify_user("Recovery cancelled");
             return;
         }
-        Machine m = g.riders[0].As<Machine>();
+        Machine m = g.Riders[0];
         RandomNumberGenerator rng = new RandomNumberGenerator();
         rng.Seed = (ulong)(calls * 37 + day);
         for (int i = 0; i < 48; i++)
@@ -276,7 +275,7 @@ public partial class RideAtlas : RefCounted
         index = 0;
         zoom = 0;
         _rows.Clear();
-        _rows.Add(new("Current position", flat(g.riders[0].As<Machine>()), false));
+        _rows.Add(new("Current position", flat(g.Riders[0]), false));
         _courseLines = null;
         if (g.training || g.@event.kind != RideEvents.FREE)
         {
@@ -328,7 +327,7 @@ public partial class RideAtlas : RefCounted
         {
             return;
         }
-        Machine m = g.riders[i].As<Machine>();
+        Machine m = g.Riders[i];
         Vector2 goal = stranded != null ? flat(stranded) : pin;
         Vector2 delta = goal - flat(m);
         double relative = Mathf.Wrap(new Vector2(m.basis.Z.X, m.basis.Z.Z).Angle() - delta.Angle(), -Math.PI, Math.PI);
