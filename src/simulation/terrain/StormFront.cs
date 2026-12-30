@@ -128,7 +128,8 @@ public readonly record struct StormFront
         var (along, aside) = Place(p);
         double behind = Front - Sag(aside) - along;
         double away = Max(Max(-behind, behind - 700), Abs(aside) - .7 * Width);
-        return Growth(Clamp(along, Birth + 350, Front)) * (1 - Smooth(60, 1100, away));
+        // A storm that has just formed has not come 350 m yet, so its wall is the limit.
+        return Growth(Min(Front, Max(along, Birth + 350))) * (1 - Smooth(60, 1100, away));
     }
 
     /// <summary>Wind added along its path, in metres per second.</summary>
