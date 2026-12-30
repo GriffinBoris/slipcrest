@@ -18,10 +18,18 @@ All game data ships with the game. These credits identify the authors and the ch
 | [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi and Rico Cilliers, Poly Haven | [CC0](https://polyhaven.com/license) | Triplanar cliff faces, arches and loose stone, 2.7 m source. |
 | [Red Sand](https://polyhaven.com/a/red_sand) | Rohit Seervi, Poly Haven | [CC0](https://polyhaven.com/license) | Fine sand color, OpenGL normals and displacement in the silt textures. |
 | [Sandy Gravel 02](https://polyhaven.com/a/sandy_gravel_02) | Dario Barresi, Poly Haven | [CC0](https://polyhaven.com/license) | Coarse sand, gravel and surface relief in the shoal textures. |
-| [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) | Amal Kumar, Poly Haven | [CC0](https://polyhaven.com/license) | Chipped paint and rust on the sheds, pumps and ore plant, 2 m source. |
+| [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) | Amal Kumar, Poly Haven | [CC0](https://polyhaven.com/license) | Chipped paint and rust on the sheds, pumps, ore plant and island landmarks, 2 m source. |
 | [Wood Peeling Paint Weathered](https://polyhaven.com/a/wood_peeling_paint_weathered) | Rob Tuytel and Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Boards and frames in Copper Wells, 0.76 m source. |
 | [Clay Plaster](https://polyhaven.com/a/clay_plaster) | Amal Kumar, Poly Haven | [CC0](https://polyhaven.com/license) | Adobe walls, 2 m source. |
 | [Concrete Wall 006](https://polyhaven.com/a/concrete_wall_006) | Dario Barresi and Charlotte Baglioni, Poly Haven | [CC0](https://polyhaven.com/license) | Pump islands, plinths and steps, 2 m source. |
+| [Rust Coarse 01](https://polyhaven.com/a/rust_coarse_01) | Dimitrios Savva and Rico Cilliers, Poly Haven | [CC0](https://polyhaven.com/license) | Rust of the Calloway's plates, 2.2 m source. |
+| [Rusty Metal 05](https://polyhaven.com/a/rusty_metal_05) | Amal Kumar, Poly Haven | [CC0](https://polyhaven.com/license) | Flaking rust on plates, beams and old paint, 1.25 m source. |
+| [Rough Wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Timber of the wooden wreck, doors, frames and jetty, 0.5 m source. |
+| [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Concrete and dressed stone, 3 m source. |
+| [Worn Mossy Plasterwall](https://polyhaven.com/a/worn_mossy_plasterwall) | Amal Kumar, Poly Haven | [CC0](https://polyhaven.com/license) | Whitewash of the lighthouse and houses, 1.8 m source. |
+| [Dark Rock](https://polyhaven.com/a/dark_rock) | Amal Kumar, Poly Haven | [CC0](https://polyhaven.com/license) | Lava of the tube, boulders and sea stacks, 2.4 m source. |
+| [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) | Dimitrios Savva and Rico Cilliers, Poly Haven | [CC0](https://polyhaven.com/license) | Field stones, walls and salt, 1.8 m source. |
+| [Sandstone Cracks](https://polyhaven.com/a/sandstone_cracks) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Sandstone arch and stacks, 2 m source. |
 | [Lonely Road Afternoon (Pure Sky)](https://polyhaven.com/a/lonely_road_afternoon_puresky) | Dimitrios Savva and Jarod Guest, Poly Haven | [CC0](https://polyhaven.com/license) | The afternoon panorama and vehicle reflections. |
 | [Sand 03](https://polyhaven.com/a/sand_03) | Poly Haven | [CC0](https://polyhaven.com/license) | Surface mineral relief and wear on clothing and vehicles. |
 | [Qwantani Late Afternoon Pure Sky](https://polyhaven.com/a/qwantani_late_afternoon_puresky) | Poly Haven | [CC0](https://polyhaven.com/license) | HDR panorama for reflections and the desert sky. |

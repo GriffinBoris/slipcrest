@@ -1,0 +1,237 @@
+shader_type spatial;
+#include "res://shaders/clouds.gdshaderinc"
+#define SUNLIT_GROUND vec3(.365,.385,.40)
+#include "res://shaders/ridge_light.gdshaderinc"
+// Everything built or stranded on the island. Vertex colour is a tint around
+// neutral grey with the skylight that reaches the vertex in alpha. UV is in
+// metres with V along grain and drips. UV2 holds the kind of surface and its
+// wear. See tools/landmarks/kit.py and tools/landmarks/scans.py.
+uniform sampler2DArray scans:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
+uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
+uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
+uniform vec3 sand:source_color=vec3(.80,.66,.47);
+uniform float dusk;
+const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15;
+varying vec3 world;
+varying vec3 local;
+varying vec3 facing;
+varying flat float kind;
+varying float wear;
+varying vec3 cloudy;
+
+void vertex(){
+	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	local=VERTEX;
+	facing=NORMAL;
+	kind=floor(UV2.x+.5);
+	wear=UV2.y;
+	// Beyond the sun's shadow map, a place that sees little sky gets no sun.
+	float far=smoothstep(34.,60.,distance(world,CAMERA_POSITION_WORLD));
+	cloudy=under_clouds(world);
+	rim_visibility=ridge_visibility(world,VERTEX.y)*mix(1.,smoothstep(.10,.55,COLOR.a),far);
+}
+
+float hash(vec2 p){
+	return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
+}
+
+void fragment(){
+	int k=int(kind+.5);
+	vec3 up=mat3(INV_VIEW_MATRIX)*NORMAL;
+	vec3 tint=COLOR.rgb*2.;
+	float open=COLOR.a;
+	vec2 metres=UV;
+	vec2 ux=dFdx(metres),uy=dFdy(metres);
+	float broad=texture(grain,world.xz*.083+world.y*vec2(.11,.07)).r;
+	float fine=texture(grain,metres*1.7).r;
+	float run=texture(grain,vec2(metres.x*1.1,metres.y*.06)).g;
+	float footprint=max(length(dFdx(world)),length(dFdy(world)));
+	float close=1.-smoothstep(.003,.012,footprint);
+	float upright=1.-abs(up.y);
+	vec3 finish=vec3(.2);
+	vec2 slope=vec2(0.);
+	float rough=.9;
+	float metal=0.;
+	vec3 glow=vec3(0.);
+	bool solid_rock=k==LAVA||k==STONE||k==SANDSTONE||k==SALT;
+
+	if(solid_rock){
+		// Rock has no unwrapping. Blend three projections of the same scan.
+		float layer=k==LAVA?6.:k==SANDSTONE?8.:7.;
+		float scale=k==LAVA?.36:k==SANDSTONE?.42:.45;
+		vec3 w=pow(abs(facing),vec3(5.));
+		w/=w.x+w.y+w.z;
+		vec3 q=local*scale;
+		vec3 cx=texture(scans,vec3(q.zy,layer)).rgb,cy=texture(scans,vec3(q.xz,layer)).rgb,cz=texture(scans,vec3(q.xy,layer)).rgb;
+		vec3 fx=texture(form,vec3(q.zy,layer)).rgb,fy=texture(form,vec3(q.xz,layer)).rgb,fz=texture(form,vec3(q.xy,layer)).rgb;
+		finish=cx*w.x+cy*w.y+cz*w.z;
+		rough=fx.b*w.x+fy.b*w.y+fz.b*w.z;
+		vec3 a=vec3(fx.rg*2.-1.,0.)*w.x,b=vec3(fy.rg*2.-1.,0.)*w.y,c=vec3(fz.rg*2.-1.,0.)*w.z;
+		vec3 bend=vec3(b.x+c.x,a.y+c.y,a.x-b.y);
+		NORMAL=normalize(NORMAL+(k==SALT?.45:1.25)*mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX)*bend);
+		up=mat3(INV_VIEW_MATRIX)*NORMAL;
+		float light=dot(finish,vec3(.3,.6,.1));
+		if(k==LAVA){
+			// Fresh glassy skins, rusty clinker and pale salt or lichen on top.
+			finish=mix(finish*vec3(3.0,3.1,3.4),finish*vec3(6.2,3.9,2.7),smoothstep(.45,.85,broad)*wear);
+			finish=mix(finish,vec3(.21,.20,.165)*(.6+.8*fine),smoothstep(.55,.95,up.y)*smoothstep(.45,.8,broad)*(1.-wear)*.5);
+			rough=mix(rough,.55,.25);
+		}
+		else if(k==SALT){
+			finish=mix(vec3(light),vec3(.33),.72)*2.35*mix(vec3(1.),vec3(1.02,.94,.90),wear*broad);
+			rough=.62+.3*fine;
+		}
+		else finish*=mix(vec3(1.),vec3(.62,.60,.57),wear*smoothstep(.45,.8,broad));
+		finish*=tint*(.82+.36*broad);
+	}
+	else if(k==PLATE){
+		// Strakes of plate five and a half metres long lap one another.
+		float strake=floor(metres.y/1.30);
+		float shift=fract(strake*.5)*2.75+fract(strake*.37)*.8;
+		float butt=floor((metres.x+shift)/5.5);
+		vec2 plate=vec2(strake,butt);
+		float own=hash(plate);
+		vec2 jump=vec2(own*7.,hash(plate+9.)*5.);
+		vec2 q=metres+jump;
+		float scab=smoothstep(.30,.72,broad*.7+.55*fine+.25*own-.16);
+		vec3 flaked=textureGrad(scans,vec3(q.yx*.62,1.),ux.yx*.62,uy.yx*.62).rgb;
+		vec3 ff=textureGrad(form,vec3(q.yx*.62,1.),ux.yx*.62,uy.yx*.62).rgb;
+		vec3 coarse=flaked,fc=ff;
+		if(scab<.97){
+			coarse=textureGrad(scans,vec3(q*.45,0.),ux*.45,uy*.45).rgb;
+			fc=textureGrad(form,vec3(q*.45,0.),ux*.45,uy*.45).rgb;
+		}
+		finish=mix(coarse*vec3(.86,1.05,1.7),flaked*vec3(.98,1.02,1.25),scab);
+		slope=mix(fc.rg*2.-1.,(ff.gr*2.-1.)*1.5,scab);
+		rough=mix(fc.b,ff.b,scab);
+		// The last of the black topsides and the red bottom paint.
+		float coat=smoothstep(.62,.74,flaked.b*2.2+.62*broad+.25*run-.62*wear+.12*own)*(1.-wear);
+		vec3 paint=mix(vec3(.115,.034,.024),vec3(.030,.031,.034),smoothstep(9.5,9.8,metres.y+.3*fine));
+		finish=mix(finish,paint*(.7+.9*fine),coat*.85);
+		// Thin metal around the holes is darker and flakes off in layers.
+		finish*=mix(1.,.50+.4*fine,smoothstep(.55,1.,wear));
+		finish*=.80+.40*own;
+		vec2 seam=vec2(fract((metres.x+shift)/5.5)*5.5,fract(metres.y/1.30)*1.30);
+		seam=mix(seam,seam-vec2(5.5,1.30),step(vec2(2.75,.65),seam));
+		// Water hangs below a lap and stains it.
+		float lap=(1.-smoothstep(.0,.02+footprint,abs(seam.y)));
+		finish*=1.-.45*lap*(1.-.5*close);
+		finish*=1.-.28*(1.-smoothstep(0.,.30,-seam.y))*step(seam.y,0.)*(.4+run);
+		slope.y+=1.3*lap*close*sign(seam.y);
+		finish*=1.-.35*(1.-smoothstep(.0,.014+footprint,abs(seam.x)));
+		// Two rows of rivets on both sides of a seam.
+		float rows=min(abs(abs(seam.y)-.045),abs(abs(seam.y)-.115));
+		float cols=min(abs(abs(seam.x)-.045),abs(abs(seam.x)-.115));
+		vec2 head=vec2((fract(metres.x/.105)-.5)*.105,(fract(metres.y/.105)-.5)*.105);
+		vec2 d=abs(seam.y)<.16?vec2(head.x,rows*sign(abs(seam.y)-.08)):vec2(cols*sign(abs(seam.x)-.08),head.y);
+		float frame=(fract(metres.x/.76)-.5)*.76;
+		if(abs(seam.y)>=.16&&abs(seam.x)>=.16)d=vec2(frame,head.y);
+		float dome=1.-smoothstep(.010,.018,length(d));
+		dome*=close*(1.-smoothstep(.45,.9,wear))*step(.12,hash(floor(metres/.105)+plate));
+		slope+=dome*d*95.;
+		finish*=1.+.30*dome;
+		finish*=1.-.35*close*(1.-smoothstep(.016,.030,length(d)))*(1.-dome);
+	}
+	else if(k==STEEL){
+		vec3 coarse=texture(scans,vec3(metres*.45,0.)).rgb;
+		vec3 flaked=texture(scans,vec3(metres.yx*.8,1.)).rgb;
+		vec3 ff=texture(form,vec3(metres.yx*.8,1.)).rgb;
+		float scab=smoothstep(.3,.7,broad*.6+.5*fine);
+		finish=mix(coarse*vec3(.80,1.05,1.75),flaked*vec3(.92,1.0,1.2),scab)*(.72+.5*run);
+		finish*=mix(1.,.62,wear);
+		slope=(ff.gr*2.-1.)*1.6;
+		rough=ff.b;
+	}
+	else if(k==PAINT||k==SHEET){
+		// The tint is the paint. It fails along drips and near the ground.
+		vec3 scan=texture(scans,vec3(metres*.5,2.)).rgb;
+		vec3 f=texture(form,vec3(metres*.5,2.)).rgb;
+		vec3 rust=texture(scans,vec3(metres.yx*.8,1.)).rgb*vec3(.95,1.05,1.2);
+		float left=pow(scan.b*5.,.42)+.24*(broad-.5);
+		float stress=wear*.72-.02+.40*(run-.45)*upright+.25*wear*(1.-smoothstep(0.,1.2,local.y));
+		float bare=1.-smoothstep(stress-.12,stress+.10,left);
+		finish=.5*tint*(k==SHEET?.62+.5*fine:.80+.32*fine);
+		finish=mix(finish,finish*vec3(.72,.47,.32),smoothstep(stress+.45,stress,left)*min(1.,wear*1.8));
+		finish*=1.-.30*smoothstep(.5,.8,run)*upright;
+		finish=mix(finish,rust,bare);
+		metal=k==SHEET?.55*(1.-bare):0.;
+		rough=mix(k==SHEET?.42+.3*fine:.58+.2*fine,f.b,bare);
+		slope=(f.rg*2.-1.)*mix(.35,1.4,bare);
+	}
+	else if(k==WOOD||k==ROPE){
+		vec2 q=metres*vec2(1.35,.62);
+		vec3 scan=texture(scans,vec3(q,3.)).rgb;
+		vec3 f=texture(form,vec3(q,3.)).rgb;
+		// Sun and salt turn timber silver. Wet feet stay brown.
+		finish=mix(scan*vec3(1.75,1.30,.92),vec3(dot(scan,vec3(.3,.5,.2)))*vec3(2.05,1.98,1.85),wear)*tint*(.68+.62*broad);
+		finish*=.80+.4*run;
+		slope=(f.rg*2.-1.)*1.5;
+		rough=.62+.35*f.b;
+	}
+	else if(k==CEMENT){
+		vec3 scan=texture(scans,vec3(metres*.33,4.)).rgb;
+		vec3 f=texture(form,vec3(metres*.33,4.)).rgb;
+		finish=scan*tint*vec3(1.16,1.10,1.02)*(.85+.3*fine);
+		// Rain washes soot and algae down from every edge.
+		float stain=smoothstep(.45,.78,run)*upright*(.35+.65*wear);
+		finish*=mix(vec3(1.),vec3(.42,.42,.37),stain);
+		finish=mix(finish,finish*vec3(.55,.62,.42),wear*smoothstep(.5,.85,broad)*.7);
+		slope=(f.rg*2.-1.)*1.4;
+		rough=f.b;
+	}
+	else if(k==WHITEWASH||k==BRICK){
+		vec3 scan=texture(scans,vec3(metres*.42,5.)).rgb;
+		vec3 f=texture(form,vec3(metres*.42,5.)).rgb;
+		float light=dot(scan,vec3(.3,.6,.1));
+		float sound=smoothstep(.05+.07*wear,.09+.12*wear,light+.07*(broad-.5));
+		// Where the coat is gone the masonry shows in courses.
+		vec2 stone=vec2(metres.x+.21*step(.5,fract(metres.y/.44)),metres.y)/vec2(.42,.22);
+		vec2 joint=abs(fract(stone)-.5)*vec2(.42,.22);
+		float mortar=smoothstep(.0,.012+footprint,min(.21-joint.x,.11-joint.y));
+		vec3 body=mix(vec3(.30,.27,.22),mix(vec3(.17,.125,.10),vec3(.27,.20,.15),hash(floor(stone))),mortar);
+		vec3 coat=tint*.5*mix(.72,1.05,smoothstep(.1,.42,light));
+		coat*=mix(vec3(1.),vec3(.66,.60,.50),smoothstep(.5,.85,run)*upright*(.25+wear));
+		finish=mix(body*(.7+.6*fine),coat,sound);
+		slope=(f.rg*2.-1.)*mix(1.5,.75,sound);
+		// Even under paint the courses can be felt.
+		slope.y+=.35*close*(1.-mortar)*sign(fract(stone.y)-.5);
+		rough=mix(.95,.72,sound);
+	}
+	else if(k==GLASS){
+		// A dark room behind an old pane.
+		float film=smoothstep(.35,.8,broad+.3*fine-.2);
+		finish=mix(vec3(.012,.015,.017),vec3(.16,.15,.13),film*.6*wear);
+		rough=mix(.06,.6,film*wear);
+		glow=.5*tint*vec3(1.,.62,.30)*dusk*2.2*(1.-wear);
+	}
+	else if(k==LAMP){
+		finish=vec3(.55,.60,.58);
+		rough=.08;
+		glow=tint*vec3(1.,.86,.62)*mix(.04,9.,dusk);
+	}
+	else finish=sand*tint*(.74+.52*fine)*(.86+.28*broad);
+
+	// Blown sand and salt lie on ledges and stick to wet feet.
+	if(k<SALT||k==ROPE||k==BRICK){
+		float dust=smoothstep(.55,.95,up.y)*(k==LAVA?.15:k==PLATE?.34:.62)*smoothstep(.02,.3,open)+(1.-smoothstep(-.1,.05+.9*fine*broad,local.y))*.4*(k==LAVA?0.:1.);
+		dust*=.25+1.05*smoothstep(.25,.75,fine);
+		finish=mix(finish,sand*.82,clamp(dust,0.,.8));
+		rough=mix(rough,.95,dust);
+		metal*=1.-dust;
+	}
+
+	if(!solid_rock&&k!=SAND&&k!=LAMP){
+		// The scans carry their relief along U and V.
+		vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
+		float turn=sign(ux.x*uy.y-ux.y*uy.x);
+		vec3 t=(dx*uy.y-dy*ux.y)*turn,b=(dy*ux.x-dx*uy.x)*turn;
+		NORMAL=normalize(NORMAL+slope.x*t/max(1e-7,length(t))+slope.y*b/max(1e-7,length(b)));
+	}
+
+	ALBEDO=finish*mix(.72,1.,open)*cloudy;
+	AO=open;
+	EMISSION=glow;
+	METALLIC=metal;
+	ROUGHNESS=clamp(rough,.06,1.);
+	SPECULAR=.35;
+}

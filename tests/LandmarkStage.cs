@@ -1,0 +1,129 @@
+using Godot;
+using Slipcrest.World;
+
+namespace Slipcrest.Runtime;
+
+/// <summary>A landmark on its piece of the island under the game's own sky, for
+/// looking at and timing one at a time. The survey comes from the folder in
+/// ISLAND_SURVEY. Without it the ground is flat.</summary>
+public partial class LandmarkStage : Node3D
+{
+    private const int Side = 4096;
+    private readonly DesertSky _sky = new();
+    private byte[] _height = [], _tint = [];
+    private Transform3D _anchor;
+    public Landmarks Landmarks { get; private set; } = null!;
+    private Landmarks.Site _site;
+
+    internal double Ground(double x, double z)
+    {
+        if (_height.Length == 0) return 0;
+        double u = Math.Clamp((x + 4096) / 2, 0, Side - 2), v = Math.Clamp((z + 4096) / 2, 0, Side - 2);
+        int i = (int)u, j = (int)v;
+        double At(int a, int b) => BitConverter.ToUInt16(_height, 2 * (a + b * Side)) / 128.0 - 64;
+        double f = u - i, g = v - j;
+        return (At(i, j) * (1 - f) + At(i + 1, j) * f) * (1 - g) + (At(i, j + 1) * (1 - f) + At(i + 1, j + 1) * f) * g;
+    }
+
+    private Color Tint(double x, double z)
+    {
+        if (_tint.Length == 0) return new Color(.8f, .66f, .47f);
+        int i = Math.Clamp((int)Math.Round((x + 4096) / 4), 0, 2047), j = Math.Clamp((int)Math.Round((z + 4096) / 4), 0, 2047), n = 4 * (i + j * 2048);
+        return new Color(_tint[n] / 255f, _tint[n + 1] / 255f, _tint[n + 2] / 255f).SrgbToLinear();
+    }
+
+    public int raise(string name, int climate, double sea)
+    {
+        var folder = System.Environment.GetEnvironmentVariable("ISLAND_SURVEY");
+        if (!string.IsNullOrEmpty(folder))
+        {
+            _height = File.ReadAllBytes(Path.Combine(folder, "height.bin"));
+            _tint = File.ReadAllBytes(Path.Combine(folder, "tint.bin"));
+        }
+        AddChild(_sky);
+        _sky.quality(true);
+        _sky.conditions(climate, 0, []);
+        _site = Landmarks.Sites.First(site => site.Model == name);
+        _anchor = new(new Basis(Vector3.Up, _site.Yaw), new(_site.At.X, (float)Ground(_site.At.X, _site.At.Y), _site.At.Y));
+        AddChild(Landmarks = new());
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Landmarks.Raise(_site, new LandmarkModel(name), Ground, Tint);
+        Landmarks.Animate(2.2, climate == 2 ? 1 : climate == 1 ? .3f : 0);
+        GD.Print($"{name} raised in {watch.ElapsedMilliseconds} ms");
+        Bed(1, 0, 150);
+        Bed(4, 150, 620);
+        Bed(16, 620, 3200);
+        AddChild(new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new(9000, 9000) },
+            Position = new(_site.At.X, (float)sea, _site.At.Y),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(.03f, .13f, .16f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .12f }
+        });
+        return Landmarks.FindChildren("*", "MeshInstance3D", true, false).Count;
+    }
+
+    /// <summary>The effects and shadows of the balanced preset, for timing.</summary>
+    public void balanced(bool on)
+    {
+        _sky.quality(true, !on, false);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(on ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
+        RenderingServer.DirectionalShadowAtlasSetSize(on ? 2048 : 4096, true);
+    }
+
+    private void Bed(int step, int from, int to)
+    {
+        int n = 2 * to / step + 1;
+        var points = new Vector3[n * n];
+        var normals = new Vector3[n * n];
+        var shade = new Color[n * n];
+        double x0 = Math.Round(_site.At.X / 16) * 16 - to, z0 = Math.Round(_site.At.Y / 16) * 16 - to;
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                double x = x0 + i * step, z = z0 + j * step;
+                int at = i + j * n;
+                points[at] = new((float)x, (float)Ground(x, z) - (step > 1 ? .02f * step : 0), (float)z);
+                normals[at] = new Vector3((float)(Ground(x - 2, z) - Ground(x + 2, z)), 4, (float)(Ground(x, z - 2) - Ground(x, z + 2))).Normalized();
+                shade[at] = Tint(x, z);
+            }
+        var corners = new List<int>();
+        int hole = from / step, mid = (n - 1) / 2;
+        for (int j = 0; j < n - 1; j++)
+            for (int i = 0; i < n - 1; i++)
+            {
+                if (from > 0 && i >= mid - hole + 1 && i < mid + hole - 1 && j >= mid - hole + 1 && j < mid + hole - 1) continue;
+                int a = i + j * n;
+                corners.AddRange([a, a + 1, a + n, a + 1, a + n + 1, a + n]);
+            }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Color] = shade;
+        arrays[(int)Mesh.ArrayType.Index] = corners.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var paint = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true, Roughness = .95f, MetallicSpecular = .2f, Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1Scale = Vector3.One * .5f,
+            AlbedoTexture = GD.Load<Texture2D>("res://assets/sand/grain.jpg"), AlbedoColor = new Color(2.2f, 2.85f, 4.4f)
+        };
+        AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = paint });
+    }
+
+    /// <summary>A point beside the landmark, this far above its ground.</summary>
+    public Vector3 point(double x, double z, double rise)
+    {
+        var p = _anchor * new Vector3((float)x, 0, (float)z);
+        return p with { Y = Math.Max((float)Ground(p.X, p.Z), -.3f) + (float)rise };
+    }
+
+    /// <summary>A machine to judge the size by.</summary>
+    public void machine(double x, double z, double yaw, string name)
+    {
+        var body = new MeshInstance3D { Mesh = VehicleRig.catalog(VehicleRig.HEAVY)[name].AsGodotArray()[0].As<Mesh>() };
+        AddChild(body);
+        body.Transform = _anchor * new Transform3D(new Basis(Vector3.Up, (float)yaw), Vector3.Zero);
+        body.Position = point(x, z, .35);
+    }
+}

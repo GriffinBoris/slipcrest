@@ -153,6 +153,19 @@ blender --background --factory-startup --python-exit-code 1 -P tools/oryx.py
 tools/godot --headless --import
 ```
 
+### Island landmarks
+
+Every script in `tools/landmarks` builds one landmark with the shapes in `kit.py` and writes `assets/landmarks/<name>.bin`. They need NumPy, a C compiler and the engine, but neither Blender nor a graphics card. `light.c` traces the skylight that each vertex sees, and the engine's mesh tool simplifies each part for the distance. `LandmarkModel` reads the file and `Landmarks` stands it on the ground. A draped part follows the ground vertex by vertex, and a placed part stands on it as a whole, so the survey can change without a new model. `scans.py` packs the material scans that `relic.gdshader` shows.
+
+```sh
+python3 tools/ground-sources.py --landmarks
+python3 tools/landmarks/scans.py
+python3 tools/landmarks/calloway.py
+tools/godot --windowed -s tests/landmark_view.gd -- site=calloway time beach:20,42,1.7:0,0,4
+```
+
+The last command shows a landmark under the game's sky and times it. `LANDMARK_STILLS` names a folder for the pictures and `ISLAND_SURVEY` one with the baked island.
+
 ### Vehicles, scenery and audio
 
 Regenerate paint masks with `python3 tools/mx_print.py`, `python3 tools/heavy_print.py`, `python3 tools/sport_print.py` and `python3 tools/racing_kit.py`. Run Blender 5 in background mode for the relevant model. Rebuild moving shadows last so their local origins still match the rig.

@@ -1,0 +1,123 @@
+extends SceneTree
+
+# Look at one landmark from given places and time it. Arguments after --:
+# site=calloway climate=0 sea=-.3 car=x,z,yaw time and shots label:x,z,height:x,z,height[:fov]
+# in metres around its anchor. LANDMARK_STILLS keeps the pictures.
+# The game's balanced preset in split screen.
+const SCALE := .8
+const Stage = preload("res://tests/LandmarkStage.cs")
+
+
+func _initialize():
+	root.unfocusable = true
+	run.call_deferred()
+
+
+# Without the render loop nothing waits for the display.
+func draw(count):
+	for i in count:
+		await process_frame
+		RenderingServer.force_draw(false, 1. / 60.)
+	RenderingServer.force_sync()
+
+
+func run():
+	var out := OS.get_environment("LANDMARK_STILLS")
+	var site := ""
+	var climate := 0
+	var sea := -.3
+	var shots := []
+	var cars := []
+	var timed := false
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("site="): site = arg.substr(5)
+		elif arg.begins_with("climate="): climate = int(arg.substr(8))
+		elif arg.begins_with("sea="): sea = float(arg.substr(4))
+		elif arg.begins_with("car="): cars.append(arg.substr(4).split(","))
+		elif arg == "time": timed = true
+		else: shots.append(arg.split(":"))
+	var stage = Stage.new()
+	root.add_child(stage)
+	stage.raise(site, climate, sea)
+	for car in cars:
+		stage.machine(float(car[0]), float(car[1]), float(car[2]), car[3] if car.size() > 3 else "UTV")
+	var camera := Camera3D.new()
+	camera.near = .08
+	camera.far = 9000.
+	root.add_child(camera)
+	camera.make_current()
+	root.msaa_3d = Viewport.MSAA_2X
+	for shot in shots:
+		var a = shot[1].split_floats(",")
+		var b = shot[2].split_floats(",")
+		camera.fov = float(shot[3]) if shot.size() > 3 else 60.
+		camera.look_at_from_position(stage.point(a[0], a[1], a[2]), stage.point(b[0], b[1], b[2]))
+		await draw(12)
+		if out:
+			root.get_texture().get_image().save_jpg(out.path_join(site + "_" + shot[0] + ("" if climate == 0 else "_c" + str(climate)) + ".jpg"), .92)
+		if timed:
+			await clock(stage, camera, site + " " + shot[0])
+	stage.free()
+	camera.free()
+	quit()
+
+
+# The driver has no clock of its own. Draw two views of split screen from the
+# same place, with and without the landmark, and compare whole frames.
+func clock(stage, camera, title):
+	var panes := []
+	for i in 2:
+		var pane := SubViewport.new()
+		pane.size = Vector2i(960, 1080)
+		pane.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		pane.scaling_3d_scale = SCALE
+		pane.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		pane.mesh_lod_threshold = 1. / (SCALE * SCALE)
+		pane.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(pane)
+		var eye := Camera3D.new()
+		pane.add_child(eye)
+		eye.global_transform = camera.global_transform
+		eye.fov = camera.fov
+		eye.far = camera.far
+		eye.make_current()
+		panes.append(pane)
+	root.disable_3d = true
+	stage.balanced(true)
+	var cost := [[], []]
+	for turn in 10:
+		stage.Landmarks.visible = turn % 2 == 0
+		await draw(12)
+		var start := Time.get_ticks_usec()
+		await draw(60)
+		cost[turn % 2].append((Time.get_ticks_usec() - start) / 60000.)
+	var count: int = RenderingServer.viewport_get_render_info(panes[0].get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	stage.Landmarks.visible = true
+	await draw(3)
+	count = RenderingServer.viewport_get_render_info(panes[0].get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) - count
+	for side in cost: side.sort()
+	if OS.has_environment("LANDMARK_PARTS"):
+		await parts(stage)
+	print("%s: split frame %.2f ms, landmark %.2f ms, %d triangles in a view" % [title, cost[0][1], cost[0][1] - cost[1][1], count])
+	root.disable_3d = false
+	stage.balanced(false)
+	for pane in panes: pane.free()
+
+
+# Which share the shadows, the shader and the triangles have.
+func parts(stage):
+	var plain := StandardMaterial3D.new()
+	plain.albedo_color = Color(.3, .15, .08)
+	var items: Array = stage.Landmarks.find_children("*", "MeshInstance3D", true, false)
+	var kept: Array = items.map(func(item): return [item.material_override, item.cast_shadow])
+	for mode in ["full", "no shadow", "plain shader", "plain, no shadow", "hidden", "full"]:
+		for i in items.size():
+			items[i].material_override = plain if mode.begins_with("plain") and kept[i][1] != 3 else kept[i][0]
+			items[i].visible = mode != "hidden" and not (mode.ends_with("no shadow") and kept[i][1] == 3)
+		await draw(12)
+		var best := 1e9
+		for turn in 3:
+			var start := Time.get_ticks_usec()
+			await draw(50)
+			best = minf(best, (Time.get_ticks_usec() - start) / 50000.)
+		print("  ", mode, ": ", snappedf(best, .01), " ms")
