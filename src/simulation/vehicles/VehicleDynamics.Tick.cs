@@ -23,7 +23,6 @@ public partial class VehicleDynamics
     public double Work { get; set; }
     public double RutGauge { get; set; }
     public double Touchdown { get; set; }
-    public double LandingSlide { get; set; }
     public double Impact { get; set; }
     public double LandingTime { get; set; }
     public double RideTime { get; set; }
@@ -102,7 +101,7 @@ public partial class VehicleDynamics
         LandingTime = Max(0, LandingTime - dt);
 
         double drive = DriveAxle(dt, speed, Reverse, CornerLoad);
-        Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length, Touchdown, Grounded, Flying, Air);
+        Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length);
         StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
         Pivot = 0;
         // Water that carries the machine is ground to ride on, not a jump.
@@ -117,14 +116,13 @@ public partial class VehicleDynamics
         SurfacePulse = Grounded ? Max(Min(Pulse, 1), SurfacePulse - dt * 4) : 0;
         Stunt = "";
         Touchdown = Max(0, Touchdown - dt);
-        LandingSlide = Max(0, LandingSlide - dt);
         var local = Orientation.Transposed() * Spin;
         if (Grounded)
         {
             if (Flying && Air > .32 && !Land()) return;
             Flying = false;
             Air = Peak = 0;
-            Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, LandingSlide, Touchdown, Caged, ClutchPressed);
+            Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged, ClutchPressed);
         }
         else
         {
@@ -136,6 +134,7 @@ public partial class VehicleDynamics
             Air += dt;
             Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z) - Com);
         }
+        Ground(sand);
         AdvanceBody(sand, local);
     }
 
@@ -151,7 +150,6 @@ public partial class VehicleDynamics
             return false;
         }
         Touchdown = .24;
-        LandingSlide = (Caged ? .78 : .94) * Smooth(2.5, 11, Abs(Velocity.Dot(Orientation.X))) * Smooth(.57, .9, tilt);
         LastAir = Air;
         LastDistance = new Vector2(Position.X - JumpOrigin.X, Position.Z - JumpOrigin.Z).Length();
         BestAir = Max(BestAir, Air);
@@ -178,16 +176,7 @@ public partial class VehicleDynamics
         double ground = sand.Height(Position.X, Position.Z);
         double clearance = Position.Y - ground;
         bool tipped = SideLoad > .24 && Orientation.Y.Dot(Surface.Normalized()) < .44;
-        if (clearance < 1.1 && (Orientation.Y.Y < .12 || clearance < .16 || tipped)) Crash(incoming, rotation);
-        else
-        {
-            double belly = Digging || Breakout > 0 || Bogged ? Clamp(Com - .34, .19, .34) : .34;
-            if (clearance < belly)
-            {
-                Position = new(Position.X, (float)(ground + belly), Position.Z);
-                Velocity = new(Velocity.X, Max(Velocity.Y, 0), Velocity.Z);
-            }
-        }
+        if (clearance < 1.1 && (Orientation.Y.Y < .12 || tipped)) Crash(incoming, rotation);
         if (Stunt.Length > 0 && !Supported(sand, Pose, Stunt == "Wheelie")) Stunt = "";
     }
 }

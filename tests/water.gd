@@ -27,7 +27,10 @@ func launch(kind: int, depth: float, speed: float) -> Array:
 	bed.reseed(0)
 	var m = MachineApi.Create(bed,kind)
 	m.spawn(START,PI/2.)
-	if depth>1.5: m.p.y = LEVEL+m.com+m.sag-.03
+	if depth>1.5:
+		# Afloat, with the wheels hanging.
+		m.p.y = LEVEL+m.com+m.sag-.03
+		for w in m.wheels: w.compression = -w.sag
 	m.v = Vector3(speed,0.,0.)
 	m.gear = 5 if speed>22. else 4 if speed>14. else 2 if speed>5. else 1
 	for w in m.wheels: w.speed = speed/w.radius

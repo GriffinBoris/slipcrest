@@ -94,15 +94,15 @@ func working_set():
 
 
 func interrupted_landing():
-	# A crash can abort a step after the wheels bottom out but before
-	# integration. Its suspension impulses must not kick a fresh spawn.
+	# A crash can leave a wheel halfway through its travel at speed. That
+	# must not kick a fresh spawn.
 	var crashed = MachineApi.Create(Sand.new(), spec.MachineRail)
 	var fresh = MachineApi.Create(Sand.new(), spec.MachineRail)
-	crashed.physics.BumpStop(Vector3.ZERO, Vector3.UP, .1)
+	crashed.wheels[0].hop = 9.
 	for m in [crashed, fresh]:
 		m.spawn(Vector2.ZERO)
 		m.step(DT, 1., 0., 0., 0., 0., false)
-	expect(crashed.v == fresh.v and crashed.spin == fresh.spin, "respawn discards unfinished wheel impulses")
+	expect(crashed.v == fresh.v and crashed.spin == fresh.spin, "respawn discards unfinished wheel travel")
 
 
 func replay():

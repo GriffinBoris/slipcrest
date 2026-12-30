@@ -52,9 +52,6 @@ public partial class VehicleDynamics : RefCounted
     public void BeginTick(double dt, double throttle, double speed, double mass, double frontHold,
         double pitch, double climb, double spinup, double drift, bool digging, bool wear)
     {
-        // A crash can return before Integrate. Suspension contacts always
-        // belong to the tick in which they were detected.
-        _stopCount = 0;
         _dt = dt;
         _throttle = throttle;
         _speed = speed;

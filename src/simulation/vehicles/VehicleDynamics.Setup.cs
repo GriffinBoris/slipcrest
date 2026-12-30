@@ -38,12 +38,20 @@ public partial class VehicleDynamics
     private readonly record struct Leg(double Sag, double Travel, double Bump, double Rebound, double Ramp, double Bar);
     private static readonly (Leg Front, Leg Rear)[] Legs =
     [
-        (new(.125,.162,.5,.75,.2,0), new(.105,.162,.62,.55,.5,0)),
-        (new(.08,.14,.68,.44,.4,0), new(.078,.146,.62,.4,.4,-.12)),
-        (new(.15,.22,.42,.6,.4,0), new(.19,.245,.5,.6,.6,-.4)),
-        (new(.1,.135,.42,.34,.3,0), new(.105,.138,.42,.34,.3,0)),
-        (new(.14,.22,.6,.8,.8,0), new(.155,.227,.65,.8,.8,-.4)),
-        (new(.212,.315,.58,.34,.8,-.1), new(.214,.315,.58,.34,.8,-.45))
+        (new(.105,.167,.88,1,.3,0), new(.105,.162,1.05,.6,.9,0)),
+        (new(.08,.14,.8,.62,1,0), new(.078,.146,.8,.8,1,-.12)),
+        (new(.15,.22,.78,.62,.5,0), new(.19,.245,.9,.62,.7,-.25)),
+        (new(.1,.135,.7,.65,1,.3), new(.105,.138,.7,.75,1,-.1)),
+        (new(.14,.22,.95,.8,.8,0), new(.155,.227,1,.8,.8,-.4)),
+        (new(.212,.315,.6,.3,1.2,0), new(.214,.315,.6,.3,1.2,-.5))
+    ];
+
+    // What each wheel carries on its own. Mass is hub, brake, wheel and tire, and
+    // Flat how far that tire gives under the weight of the machine at rest.
+    private readonly record struct Hub(double Mass, double Flat);
+    private static readonly Hub[] Hubs =
+    [
+        new(16,.02), new(14,.016), new(24,.028), new(9,.014), new(32,.02), new(85,.036)
     ];
 
     private readonly record struct Motor(double Inertia, double Peak, double Pull, double Watts, double Ratio);

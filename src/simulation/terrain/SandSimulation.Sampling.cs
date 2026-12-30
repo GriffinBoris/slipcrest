@@ -86,6 +86,17 @@ public partial class SandSimulation
     public Vector3 Normal(double x, double z, double d = .255) =>
         new Vector3((float)(Height(x - d, z) - Height(x + d, z)), (float)(2 * d), (float)(Height(x, z - d) - Height(x, z + d))).Normalized();
 
+    // The normal under a tire, and the undug surface as the tire feels it. It
+    // bridges stones and ripples shorter than its own contact.
+    internal Vector3 Footing(double x, double z, out double level)
+    {
+        const double d = .255;
+        double west = Level(x - d, z), east = Level(x + d, z), north = Level(x, z - d), south = Level(x, z + d);
+        level = .2 * Level(x, z) + .2 * (west + east + north + south);
+        return new Vector3((float)(west + Sample(x - d, z) - east - Sample(x + d, z)), (float)(2 * d),
+            (float)(north + Sample(x, z - d) - south - Sample(x, z + d))).Normalized();
+    }
+
     public Vector3 Support(double x, double z)
     {
         const double d = .52;

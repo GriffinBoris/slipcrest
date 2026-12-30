@@ -92,6 +92,9 @@ func test_flight(s, quad):
 	m.spawn(Vector2.ZERO)
 	m.p.y += 40
 	m.basis = Basis.IDENTITY
+	# In the air the wheels hang. Legs still folded would push off nothing.
+	for w in m.wheels:
+		w.compression = -w.sag
 	m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(absf(m.v.y + spec.MachineG * DT) < .00001, "free fall")
 	for i in 45:
@@ -178,7 +181,9 @@ func test_jumps(quad):
 				(
 					last < 4
 					and absf(m.jump_origin.z - launches[last]) < 12.
-					and m.last_distance > 14.
+					# The last brink is round. Wheels on springs follow it down
+					# before they let go.
+					and m.last_distance > (14. if last < 3 else 11.)
 					and m.last_distance < 38.
 					and m.last_peak < 2.6
 				),

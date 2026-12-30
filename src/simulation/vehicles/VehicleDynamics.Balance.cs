@@ -10,10 +10,12 @@ public partial class VehicleDynamics
     // What keeps a machine level besides its springs. A rider hangs off a bike
     // or a quad and leans it into the turn. Belted into a cab nobody can, so
     // there the springs and bars carry the roll and move load to the outside.
-    private readonly record struct Poise(double Lean, double Hold, double Damp);
+    // Legs is how well a rider on the pegs soaks up the pitching of the machine,
+    // the better the less it weighs.
+    private readonly record struct Poise(double Lean, double Hold, double Damp, double Legs);
     private static readonly Poise[] Poises =
     [
-        new(.92, 76, 10.9), new(.14, 51, 6.1), new(0, 26, 3), new(.14, 44, 5), new(0, 30, 3), new(0, 28, 3)
+        new(.92, 76, 10.9, 1), new(.14, 51, 6.1, 3), new(0, 26, 3, 0), new(.14, 44, 5, 4), new(0, 30, 3, 0), new(0, 28, 3, 0)
     ];
 
     // The tires turn the machine and bring it back in line. The rider only
@@ -31,14 +33,12 @@ public partial class VehicleDynamics
     }
 
     // Resolve rider lean against the actual support plane and tire moments.
-    // On a crossed-up landing the tires regain purchase over several ticks.
     public string Balance(SandSimulation sand, Transform3D pose, Vector3 v, Vector3 spin, Vector3 local,
-        Vector3 inertia, double landingSlide, double touchdown, bool caged, bool clutchPressed)
+        Vector3 inertia, bool caged, bool clutchPressed)
     {
         var basis = pose.Basis;
         SideLoad = Max(BankLoad, SideLoad - 4.1 * _dt);
-        double recovery = Smooth(0, .46, landingSlide);
-        double trip = Smooth(.24, .83, SideLoad) * (1 - .87 * recovery);
+        double trip = Smooth(.24, .83, SideLoad);
         trip *= 1 - Sliding * .85 * (1 - Smooth(.56, .87, Abs(SlipAngle)));
         var plane = Surface.Normalized();
         var upright = Vector3.Up.Lerp(plane, _quad ? .62f : .28f).Normalized();
@@ -53,14 +53,22 @@ public partial class VehicleDynamics
         double roll = (double)Moment.Dot(basis.Z) / inertia.Z;
         if (!_quad)
         {
-            double brace = Mix(32, 113, recovery);
-            balance -= Clamp(roll, -brace, brace) * Mix(.79, .96, recovery);
+            balance -= Clamp(roll, -32, 32) * .79;
         }
         else
         {
             double stabilizer = (.41 + .12 * _turn.Rack) * _turn.Pace * (.55 + .45 * _turn.Press);
-            balance -= roll * Mix(stabilizer, .73, recovery);
+            balance -= roll * stabilizer;
         }
+        // Whoever balances a machine pushes against the ground or the water under
+        // its tires, and has nothing to push against while they skip.
+        double borne = 0;
+        foreach (var w in _wheels) borne += w.force;
+        double footing = Min(1, 1.5 * (borne / (_mass * Gravity) + Buoyed));
+        balance *= footing;
+        // Hanging off the bars of a machine on its tail leaves no legs to spare.
+        double legs = poise.Legs * footing * Smooth(.5, .95, basis.Y.Y);
+        Moment -= basis.X * inertia.X * (float)(local.X * legs);
         Moment += basis.Z * inertia.Z * (float)balance * (float)(1 - .93 * trip);
         Moment += basis.Y * inertia.Y * (float)YawAcceleration(lateral / Max(4, _turn.GroundSpeed), local.Y);
 
@@ -68,7 +76,7 @@ public partial class VehicleDynamics
         {
             var rear = _wheels[^1];
             if (_quad && _wheels[2].force > rear.force) rear = _wheels[2];
-            double shove = Smooth(2, 15, rear.shear) * Smooth(0, .7, rear.force / _leg.Load);
+            double shove = Smooth(2, 15, rear.shear) * Smooth(0, .7, rear.force / _rest);
             Pivot = BarInput * shove * (1 - .72 * Buried) * Smooth(.25, .9, Throttle) * Min(1.37, 1.66 / Wheelbase);
             double torque = Clamp((Pivot - spin.Y) * 14, -10, 10) - (double)Moment.Y / inertia.Y;
             var moment = Moment;
@@ -92,7 +100,7 @@ public partial class VehicleDynamics
             Moment += axis * (float)counter * (float)Smooth(0, .7, Breakout) * (float)(1 + Min(0, PitchInput));
         }
         double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1));
-        bool canLift = !caged && !Digging && touchdown <= 0;
+        bool canLift = !caged && !Digging;
         if (canLift && Contacts > Fronts && !clutchPressed && Throttle > .29 && Brake < .18 &&
             PitchInput < -.27 && (_speed > .55 || RearBalance)) RearBalance = true;
         else if (Fronts > 0 || !canLift) RearBalance = false;

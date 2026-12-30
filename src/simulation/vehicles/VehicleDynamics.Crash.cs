@@ -7,7 +7,10 @@ namespace Slipcrest.Simulation.Vehicles;
 
 public partial class VehicleDynamics
 {
+    // Heights of the skid plate and of the highest point above level ground.
+    private static readonly double[] Belly = [.33, .25, .29, .22, .33, .44];
     private static readonly double[] Roof = [1.18, 1.10, 1.51, 1.02, 1.835, 2.01];
+    private readonly record struct Stop(Vector3 Arm, Vector3 Normal, double Depth);
     private readonly Vector3[] _shell = new Vector3[8];
     private readonly Stop[] _scrapes = new Stop[12];
     private int _scrapeCount;
@@ -20,7 +23,7 @@ public partial class VehicleDynamics
         for (int side = -1; side <= 1; side += 2)
             for (int end = -1; end <= 1; end += 2)
             {
-                _shell[n++] = new((float)(side * radius * .58), (float)(.23 - com), (float)(end * reach * .74));
+                _shell[n++] = new((float)(side * radius * .58), (float)(Belly[_kind] - com), (float)(end * reach * .74));
                 _shell[n++] = new((float)(side * radius * .69), (float)(Roof[_kind] - com), (float)(end * reach * .5));
             }
     }
@@ -39,6 +42,33 @@ public partial class VehicleDynamics
         {
             Scrub = local;
             BodyContact = p;
+        }
+    }
+
+    // The skid plate presses a trench instead of stopping dead. More of it bears
+    // as it sinks, and sand shoved aside does not push back, so little of the
+    // blow returns.
+    private void Ground(SandSimulation sand)
+    {
+        if (Position.Y - sand.Height(Position.X, Position.Z) > Com + BodyReach) return;
+        for (int i = 0; i < _shell.Length; i += 2)
+        {
+            var arm = Orientation * _shell[i];
+            var p = Position + arm;
+            double depth = sand.Height(p.X, p.Z) - p.Y;
+            if (depth <= 0) continue;
+            // A stiff plate bridges the ridges between the tracks.
+            var n = sand.Support(p.X, p.Z);
+            depth *= n.Y;
+            var motion = Velocity + Spin.Cross(arm);
+            double closing = -motion.Dot(n);
+            double push = Mass * Max(0, 150 * depth * (1 + 8 * depth) * (closing > 0 ? 1 : .35) + 6 * Min(1, 25 * depth) * closing);
+            var slide = motion.Slide(n);
+            double speed = slide.Length();
+            double drag = Min(.2 * push, Mass * speed / (8 * _dt));
+            var force = n * (float)push - (speed > .01 ? slide / (float)speed * (float)drag : default);
+            Force += force;
+            Moment += arm.Cross(force);
         }
     }
 

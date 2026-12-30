@@ -99,8 +99,10 @@ func test_pressure(s: Sand, kind: int):
 		for tick in 144:
 			m.step(DT, 0., 0., 0., 0., 0., false)
 			s.settle(DT)
-			sink += m.wheels.front().sink
-		depths.append(sink / 144.)
+			# The first third of a second is the drop onto the tires.
+			if tick >= 36:
+				sink += m.wheels.front().sink
+		depths.append(sink / 108.)
 		travel.append(m.p.z)
 	print("  Model ", kind, " sink (low, stock, high) ", depths)
 	expect(depths[0] < depths[1] and depths[1] < depths[2], "low pressure floats")

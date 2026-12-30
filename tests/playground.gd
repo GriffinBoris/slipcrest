@@ -125,12 +125,13 @@ func run():
 	g.press(-3, "ok")
 	drive(g, 4., GO, IDLE)
 	# Follow the lead bike through actual, previously disturbed ruts.
-	# Correct steering from lateral error and velocity at the next flag.
+	# Correct steering from lateral error and velocity at the next flag. Nobody
+	# steers the lead, which wanders off on loose sand, so follow it firmly.
 	for n in 17 * 120:
 		var follower = g.riders[1]
 		var next: int = ev.run[1].next
 		var aim: float = ev.course[next].x if next < ev.course.size() else g.riders[0].p.x
-		var steer := clampf(.016 * (follower.p.x - aim) + .083 * follower.v.x, -.23, .23)
+		var steer := clampf(.03 * (follower.p.x - aim) + .083 * follower.v.x, -.23, .23)
 		g.advance(DT, [GO, [1., 0., steer, 0., 0., false]])
 		if ev.ended:
 			break

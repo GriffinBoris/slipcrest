@@ -11,6 +11,8 @@ public partial class Tire : RefCounted
     public double width { get; set; }
     public bool front { get; set; }
     public double compression { get; set; }
+    // How fast the hub moves up against the body.
+    public double hop { get; set; }
     public double sag { get; set; }
     public double travel { get; set; }
     public double spring { get; set; }

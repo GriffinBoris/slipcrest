@@ -71,6 +71,8 @@ func isolate(s: Sand, assisted: bool, input: Vector3):
 	m.air_assist = assisted
 	m.basis = Basis.IDENTITY
 	m.p.y += 72.
+	for w in m.wheels:
+		w.compression = -w.sag
 	var takeoff_x = m.p.x
 	m.v.z = 23.
 	var rotation := Vector3.ZERO

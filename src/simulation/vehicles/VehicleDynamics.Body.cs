@@ -6,38 +6,16 @@ namespace Slipcrest.Simulation.Vehicles;
 
 public partial class VehicleDynamics
 {
-    private readonly record struct Stop(Vector3 Arm, Vector3 Normal, double Depth);
-    private readonly Stop[] _stops = new Stop[4];
-    private int _stopCount;
     public Vector3 Velocity { get; set; }
     public Vector3 Spin { get; set; }
 
-    public void BumpStop(Vector3 arm, Vector3 normal, double depth)
-    {
-        _stops[_stopCount++] = new(arm, normal, depth);
-    }
-
-    // Apply the gyroscopic term in body space, then resolve the remaining
-    // normal speed at full suspension travel in wheel order.
+    // The gyroscopic term is applied in body space.
     public Basis Integrate(Basis basis, Vector3 velocity, Vector3 local, Vector3 inertia,
         Vector3 moment, Vector3 force, double buried, bool grounded, double pivot, double front)
     {
         var acceleration = (basis.Transposed() * moment - local.Cross(inertia * local)) / inertia;
         Spin = basis * (local + acceleration * (float)_dt).LimitLength(7);
         Velocity = velocity + force * (float)(_dt / _mass);
-        for (int iteration = 0; iteration < 4; iteration++)
-            for (int i = 0; i < _stopCount; i++)
-            {
-                var hit = _stops[i];
-                double target = Min(.37, hit.Depth * .09 / _dt);
-                double closing = target - (Velocity + Spin.Cross(hit.Arm)).Dot(hit.Normal);
-                if (closing <= 0) continue;
-                var axis = hit.Arm.Cross(hit.Normal);
-                var angular = basis * ((basis.Transposed() * axis) / inertia);
-                double push = closing / (1 / _mass + axis.Dot(angular));
-                Velocity += hit.Normal * (float)(push / _mass);
-                Spin += angular * (float)push;
-            }
         if (Spin.LengthSquared() > .000001)
             basis = (new Basis(Spin.Normalized(), (float)(Spin.Length() * _dt)) * basis).Orthonormalized();
         if (buried > 0 && grounded)

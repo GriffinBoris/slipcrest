@@ -84,7 +84,7 @@ public partial class VehicleDynamics
         Velocity = Spin = Scrub = CrashVelocity = CrashSpin = default;
         Grounded = Parked = true;
         Rest = BodyContact = Position;
-        Breakout = RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = LandingSlide = SideLoad = 0;
+        Breakout = RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = 0;
         Steer = BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
         ClutchHeld = false;
         Omega = Idle;
@@ -92,7 +92,7 @@ public partial class VehicleDynamics
         Gear = 1;
         foreach (var w in _wheels)
         {
-            w.compression = w.speed = w.loose = w.moisture = w.lateral_slip = w.side_force = w.sidewall = w.steer = 0;
+            w.compression = w.hop = w.speed = w.loose = w.moisture = w.lateral_slip = w.side_force = w.sidewall = w.steer = 0;
         }
     }
 

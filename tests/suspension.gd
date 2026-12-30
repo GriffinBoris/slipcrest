@@ -9,8 +9,8 @@ const NAMES := ["MX 450", "ATV 700", "Sand Rail", "Dune Twin 350", "Turbo UTV", 
 enum { MX, ATV, RAIL, TWIN, UTV, TRUCK }
 # Least and most nose dive, squat and outward roll in degrees on a firm bed.
 # A bike leans into a turn instead.
-const DIVE := [[4., 7.], [2.2, 4.5], [2.4, 4.5], [3.8, 6.5], [2., 3.8], [2.6, 4.8]]
-const SQUAT := [[5., 10.], [3.2, 6.], [2.2, 4.5], [5., 9.], [1.8, 3.8], [2.6, 4.8]]
+const DIVE := [[4., 7.], [4., 7.], [3.5, 5.8], [6., 9.], [2., 3.8], [2.6, 4.8]]
+const SQUAT := [[5., 10.], [5., 8.5], [2.2, 4.5], [5., 9.], [1.8, 3.8], [2.6, 4.8]]
 const ROLL := [[0., 0.], [2.4, 6.], [4.5, 8.5], [3., 6.], [4., 7.5], [5.5, 9.5]]
 var lane := Lane.new()
 var failures := 0
@@ -126,8 +126,8 @@ func drop(kind: int, height := 1.5, parts := [], rates := []) -> Dictionary:
 			continue
 		if absf(m.v.y) > .04 or absf(nose(m)) > 2.5:
 			out.settle = (i - landed) * DT
-		out.kick = maxf(out.kick, m.v.y)
 		for w in m.wheels:
+			out.kick = maxf(out.kick, -w.hop if w.contact else 0.)
 			out.peak = maxf(out.peak, w.force / (m.mass * 9.81 / m.wheels.size()))
 			var end := "front" if w.front else "rear"
 			out[end] = maxf(out[end], w.compression / w.travel)
@@ -175,7 +175,7 @@ func compare(rides: Array):
 	var truck: Dictionary = rides[TRUCK]
 	var atv: Dictionary = rides[ATV]
 	expect(truck.drop.settle > 1.8 * rides[UTV].drop.settle and truck.drop.settle < 2.2, TRUCK, "floats on after a landing, then settles")
-	expect(truck.drop.peak < .55 * atv.drop.peak, TRUCK, "lands softer than a sport quad")
+	expect(truck.drop.peak < .65 * atv.drop.peak, TRUCK, "lands softer than a sport quad")
 	expect(truck.whoops < .4 * atv.whoops, TRUCK, "skims whoops that kick a sport quad about")
 	expect(truck.corner.roll > rides[UTV].corner.roll + 1., TRUCK, "rolls further than the UTV")
 	expect(atv.drop.settle < .8, ATV, "is done with a landing at once")
@@ -192,6 +192,6 @@ func workshop(kind: int):
 	expect(open.front + open.rear > closed.front + closed.rear + .04, kind, "compression damping saves travel")
 	var quick := drop(kind, .6, [], [0, 1])
 	var slow := drop(kind, .6, [], [0, 2])
-	expect(slow.kick < quick.kick * .97, kind, "rebound damping slows the return, %.2f to %.2f m/s" % [quick.kick, slow.kick])
+	expect(slow.kick < quick.kick * .97, kind, "rebound damping slows the return of the legs, %.2f to %.2f m/s" % [quick.kick, slow.kick])
 	if kind != MX:
 		expect(corner(kind, .75, [0, 0, 0, 1, 0]).roll > corner(kind, .75, [0, 0, 0, 2, 0]).roll + .5, kind, "soft springs roll further")

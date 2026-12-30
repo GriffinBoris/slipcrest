@@ -11,9 +11,9 @@ public partial class VehicleDynamics
     private readonly record struct Turn(double Pace, double Press, double Rack,
         double Oversteer, double Slide, double Walking, double Buried, double Breakout,
         double Kick, double RearWeight, double GroundSpeed, bool Lever);
-    private readonly record struct Suspension(double Load, double Touchdown, bool Grounded, bool Flying, double Air);
     private Turn _turn;
-    private Suspension _leg;
+    // The weight each wheel carries at rest on level ground, all alike.
+    private double _rest;
     private int _tread;
     private double _paddle, _powder;
     public double Excavation { get; private set; }
@@ -22,23 +22,24 @@ public partial class VehicleDynamics
     public double Shear { get; private set; }
     public double Wall { get; private set; }
     public double Bend { get; private set; }
+    public double Strut { get; private set; }
 
-    public void Chassis(int tread, double paddle, double load, double touchdown, bool grounded, bool flying, double air)
+    public void Chassis(int tread, double paddle, double load)
     {
         Excavation = 0;
         _tread = tread;
         _paddle = paddle;
-        _leg = new(load, touchdown, grounded, flying, air);
+        _rest = load;
     }
 
-    // The sand and the spring yield in series. This is the deformation of
-    // the contact bed alone. The shock only takes the remaining movement.
-    public double Sink(Tire w, double gap, double approach, double cohesion, double cut, bool driven)
+    // The sand yields under the load the tire really puts on it. Reach is how
+    // far the tire overlaps the undisturbed bed.
+    public double Sink(Tire w, double reach, double approach, double cohesion, double cut, bool driven)
     {
         double previous = w.sink, width = w.width, area = w.area, radius = w.radius, loose = w.loose;
         double speed = w.speed, caught = w.caught;
-        double stress = Max(0, w.spring * (w.sag - gap - previous) / _leg.Load - approach * .073);
-        stress *= .21 / (width * area) * Sqrt(.33 / radius) * (_leg.Load / 890);
+        double stress = Max(0, w.force / _rest - approach * .073);
+        stress *= .21 / (width * area) * Sqrt(.33 / radius) * (_rest / 890);
         double spin = Abs(speed * radius - _speed);
         double pace = Abs(_speed);
         double flotation = 1 - .61 * Smooth(2, 20, pace);
@@ -50,43 +51,88 @@ public partial class VehicleDynamics
         depth *= (1 + .31 * give) * (1 - .22 * cohesion);
         _powder = Smooth(.67, .97, loose) * (1 - cohesion) * (1 - Smooth(4, 14, pace));
         depth += .029 * _powder * Smooth(.32, 1.5, stress) * Smooth(.4, 4.8, spin);
-        double fill = Smooth(.048, .13, cut) * (1 - Smooth(6, 18, pace));
-        depth += fill * give * Smooth(.16, 1.14, stress) * .048;
         depth += caught * (.032 + .058 * loose);
         depth += .063 * loose * Smooth(2, 9, -approach);
-        depth = Min(depth, Min(radius * .39, Max(0, w.sag - gap)));
+        depth = Min(depth, Min(radius * .39, Max(0, reach)));
         double rate = depth > previous ? 13 + 6 * give : 8 - 3 * give;
         rate += Min(21, Abs(approach) * 4 + pace * .67);
         return Mix(previous, depth, 1 - Exp(-rate * _dt));
     }
 
-    // Lean is how much further this wheel is up than the other on its axle.
-    public double Load(Tire w, double normalSpeed, double sinkRate, double gap, double lean, bool wasDown)
+    // How much lower its load holds the axle than the weight at rest does.
+    public double Squash(Tire w)
     {
-        double closing = normalSpeed + Clamp(sinkRate, -.46, .94) * .64;
-        double progressive = 1 + .116 * Max(0, -normalSpeed - 2);
-        // The crater a landing digs keeps most of the energy.
-        if (closing > 0 && _leg.Touchdown > 0)
-            progressive += .9 * w.loose * Smooth(0, .20, _leg.Touchdown);
+        double flat = Hubs[_kind].Flat * w.area, rim = w.radius * Rim;
+        double squash = flat * w.force / (w.spring * w.sag);
+        return Min(squash, rim) + Max(0, squash - rim) / (1 + Crush) - flat;
+    }
+
+    // Past this share of its radius a tire is crushed against the rim.
+    private const double Rim = .3, Crush = 4;
+    // Loose sand bears this many times the weight at rest before it yields,
+    // and takes up this share of whatever comes on top.
+    private const double Bearing = 1.4, Yield = .85;
+    // Neither a slack tire nor a bump rubber returns all of a hard hit. Folded
+    // is the share a sidewall keeps of what goes beyond twice the weight at
+    // rest, Buffer what is left of the push of the rubber as the leg opens.
+    private const double Folded = .7, Buffer = .3;
+
+    // The wheel hangs between two springs, its leg and its own tire, so it is
+    // solved in small steps with the body carried along. Lean is how much further
+    // it is up than the other wheel on its axle, up how upright it meets the ground.
+    // Returns the mean push of the ground and leaves that of the leg in Strut.
+    private double Carry(Tire w, double reach, double leaving, double up, double lean)
+    {
+        const int Steps = 4;
+        ref readonly var hub = ref Hubs[_kind];
+        double weight = w.spring * w.sag, mass = weight / Gravity;
+        double flat = hub.Flat * w.area, rubber = weight / flat, rim = w.radius * Rim;
+        // Springs are rated for the whole weight, so the leg of a machine whose
+        // wheels weigh something carries a little less than its spring says.
+        double carried = (1 - hub.Mass / mass) / hub.Mass, give = carried + 1 / mass;
+        double yielding = 2 * .4 * Sqrt(rubber * hub.Mass);
+        double step = _dt / Steps, ground = 0, load = 0;
+        double x = w.compression, rate = w.hop;
         Bend = w.bend;
-        if (_wear)
+        double tired = _wear ? (1 - .43 * Bend) * (w.failure ? .42 : 1) : 1;
+        Strut = 0;
+        for (int i = 0; i < Steps; i++)
         {
-            if (gap < -w.travel && normalSpeed < -7)
-                Bend = Min(1, w.bend + Smooth(7, 17, -normalSpeed) * _dt * 6);
-            progressive *= (1 - .43 * Bend) * (w.failure ? .42 : 1);
+            double squash = reach - x;
+            // Rubber springs back. What is crushed against the rim hardly does.
+            double opening = leaving / up + rate;
+            double crush = Crush * Max(0, squash - rim) * (opening > 0 ? .15 : 1);
+            // Loose sand packs down under more than it can carry and stays
+            // packed, so a tire that comes up again is not thrown.
+            double pack = Mix(w.loose * Yield * Max(0, squash - Bearing * flat),
+                Max(w.loose * Max(0, squash - flat), Folded * Max(0, squash - 2 * flat)), Clamp(opening * 3, 0, 1));
+            ground = squash > 0 ? Max(0, rubber * (squash - pack + crush) - yielding * opening) : 0;
+            // Spring and damper firm up near full bump. The bar moves load from the
+            // inside wheel to the outside one and adds none of its own.
+            double deep = Max(0, x) / w.travel;
+            double firm = 1 + w.ramp * deep * deep;
+            double leg = w.spring * (w.sag + x * firm) * (1 - .31 * Bend) + w.bar * lean;
+            leg += weight * 100 * Pow(Max(0, deep - .7), 2) * Mix(1, Buffer, Clamp(-rate * 3, 0, 1));
+            leg += rate * tired * firm * (rate > 0 ? w.bump : w.rebound);
+            rate += step * (ground * up / hub.Mass - leg * give);
+            double end = Clamp(x + rate * step, -w.sag, w.travel);
+            if (end != x + rate * step)
+            {
+                // At either stop the wheel and the body go on as one.
+                leg += rate / (give * step);
+                rate = 0;
+            }
+            x = end;
+            leaving += step * (leg / mass - Gravity * Orientation.Y.Y);
+            reach -= step * leaving / up;
+            Strut += leg / Steps;
+            load += ground / Steps;
+            if (_wear && squash > rim)
+                Bend = Min(1, Bend + Smooth(7, 17, -leaving) * step * 6);
         }
-        // Spring and damper firm up as they near full bump. The bar moves load
-        // from the inside wheel to the outside one and adds none of its own.
-        double deep = Max(0, w.compression) / w.travel;
-        double firm = 1 + w.ramp * deep * deep;
-        double spring = w.spring * (w.sag + w.compression * firm) * (1 - .31 * Bend) + w.bar * lean;
-        double load = Clamp(spring - closing * progressive * (closing < 0 ? w.bump * firm : w.rebound), 0, _leg.Load * 25);
-        if (_leg.Grounded && wasDown && _turn.GroundSpeed > 10 && !_leg.Flying && _leg.Touchdown <= 0 && !_turn.Lever)
-        {
-            double limit = w.force + _leg.Load * (_quad ? 1.5 : 1.13);
-            if (load > limit) load = Mix(load, limit, .85 * _turn.Rack * Smooth(10, 24, _turn.GroundSpeed));
-        }
-        return load;
+        w.compression = x;
+        w.hop = rate;
+        return Min(load, _rest * 25);
     }
 
     private readonly record struct Patch(bool Driven, double Loose, double Depth, double Slip,
@@ -107,7 +153,7 @@ public partial class VehicleDynamics
         double Yield, double Angle, double Swing, double Settle, double Float);
     private static readonly Hold[] Holds =
     [
-        new(1.26, 1.06, 17, .12, .42, .38, .95, 5.5, 4.6),
+        new(1.26, 1.06, 17, .12, .42, .38, 1.1, 5.5, 4.6),
         new(1.24, 1.04, 12, .13, .45, .40, 1.05, 5.4, 4.6),
         new(1.30, 1.02, 18, .13, .45, .44, .85, 4.3, 3.4),
         new(1.26, 1.12, 12, .13, .44, .40, .95, 4.7, 5),
@@ -122,7 +168,7 @@ public partial class VehicleDynamics
     private readonly record struct Mire(double Film, double Lug, double Side, double Suck);
     private static readonly Mire[] Mires =
     [
-        new(.30, .46, .38, .08), new(.29, .48, .34, .10), new(.28, .52, .33, .08),
+        new(.30, .46, .18, .08), new(.29, .48, .34, .12), new(.28, .52, .33, .08),
         new(.30, .48, .35, .09), new(.29, .54, .33, .10), new(.29, .58, .33, .11)
     ];
 
@@ -254,18 +300,17 @@ public partial class VehicleDynamics
         return Mix(hold, sliding, spin * Smooth(.8, 3.6, total)) * (1 - .42 * _drift);
     }
 
+    // A blow crushes the ground and the tire. Neither holds or drags any
+    // harder in proportion, so a landing keeps most of its speed.
+    private double Purchase(double load) => load - .7 * Max(0, load - 2 * _rest);
+
     private double Support(in Patch p)
     {
-        double grip = p.Load;
-        if (_turn.GroundSpeed > 12 && grip > _leg.Load * 1.65)
-        {
-            double impact = _turn.Rack * Smooth(12, 26, _turn.GroundSpeed) * Smooth(.2, 3, Abs(p.Side));
-            grip -= (grip - _leg.Load * 1.65) * impact * (p.Driven ? .72 : .42) * (1 - .94 * _drift);
-        }
+        double grip = Purchase(p.Load);
         if (!p.Driven && _turn.GroundSpeed > 10 && !_turn.Lever)
         {
-            double single = _turn.Rack * (1 - Smooth(.04, .55, _turn.RearWeight / _leg.Load));
-            grip = Mix(grip, Min(grip, _leg.Load * 1.25), _quad ? single * .34 : single);
+            double single = _turn.Rack * (1 - Smooth(.04, .55, _turn.RearWeight / _rest));
+            grip = Mix(grip, Min(grip, _rest * 1.25), _quad ? single * .34 : single);
         }
         return grip;
     }
@@ -299,7 +344,7 @@ public partial class VehicleDynamics
         // own furrow, and firm ground offers little to dig into.
         Wall = caught * Smooth(.4, 3, Abs(side)) * (.4 + .6 * p.Flow) * (1 - .6 * mud);
         float y = (float)Clamp(SideForce, -sideBudget - shove, sideBudget + shove);
-        float x = (float)(slip * _leg.Load * bite);
+        float x = (float)(slip * _rest * bite);
         double spare = budget * Sqrt(Max(0, 1 - .85 * used * used));
         if (driven && slip > 0 && _climb > 0 && _pitch > -.27)
         {
@@ -318,13 +363,6 @@ public partial class VehicleDynamics
             x = (float)(x * (1 + _climb * .39));
         }
         x = (float)Clamp(x, -spare, spare);
-        if ((_leg.Flying && _leg.Air > .32) || _leg.Touchdown > 0)
-        {
-            double settling = _leg.Flying ? 1 : Smooth(0, .24, _leg.Touchdown);
-            double scrub = settling * Smooth(2, 12, Abs(side)) * (.47 + .53 * p.Loose);
-            double limit = Min(load, _leg.Load * (1.25 + .5 * cohesion)) * (2.06 - .71 * scrub);
-            y = (float)Mix(y, Clamp(y, -limit, limit), scrub * .52);
-        }
         return new Vector2(x, y);
     }
 

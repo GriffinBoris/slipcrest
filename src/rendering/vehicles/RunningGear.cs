@@ -65,9 +65,9 @@ public partial class RunningGear : RefCounted
     {
         var down = wheel.Hub.GlobalBasis.Transposed() * -m.Orientation.Y;
         var bottom = new Vector2(down.Y, down.Z).Normalized();
-        double load = tire.contact ? tire.force * _wheels.Length / (m.Mass * VehicleDynamics.Gravity) : m.Parked ? 1 : 0;
-        double stiffness = pressure switch { 1 => .075, 2 => .015, _ => .031 };
-        _loads[i] = (float)Mix(_loads[i], stiffness * Min(1.54, Sqrt(Max(0, load))), response);
+        double flat = pressure switch { 1 => .075, 2 => .015, _ => .031 };
+        double squash = m.Parked ? 0 : m.Squash(tire) / tire.radius;
+        _loads[i] = (float)Mix(_loads[i], Max(0, flat + squash), response);
         double flex = _loads[i] * Sqrt(tire.area / m.ContactArea);
         double free = (tire.footprint - 1) * .72 + .065 * tire.bend;
         var profile = new Vector4(bottom.X, bottom.Y, (float)flex, (float)free);

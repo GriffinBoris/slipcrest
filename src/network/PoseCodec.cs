@@ -15,6 +15,8 @@ public partial class PoseCodec : RefCounted
 {
     private const int FirstControl = 15, RideTime = 9, Rut = 15;
     private const double Tolerance = 12;
+    // Two looks of a tire that no force depends on share one word, 12 bits each.
+    private const int Pair = 4096;
     private readonly record struct Channel<T>(float Min, float Max, Func<T, double> Read, Action<T, double> Write);
 
     private static readonly Channel<VehicleDynamics>[] Controls =
@@ -57,8 +59,9 @@ public partial class PoseCodec : RefCounted
         new(0,1,w=>w.loose,(w,x)=>w.loose=x),
         new(0,1,w=>w.moisture,(w,x)=>w.moisture=x),
         new(0,1.5f,w=>w.caught,(w,x)=>w.caught=x),
-        new(0,1,w=>w.grit,(w,x)=>w.grit=x),
-        new(0,1,w=>w.strike,(w,x)=>w.strike=x)
+        new(-40,40,w=>w.hop,(w,x)=>w.hop=x),
+        new(0,Pair*Pair-1,w=>Round(w.grit*(Pair-1))+Pair*Round(w.strike*(Pair-1)),
+            (w,x)=>(w.grit,w.strike)=(x%Pair/(Pair-1),Floor(x/Pair)/(Pair-1)))
     ];
 
     private static int FirstWheel => FirstControl + Controls.Length;

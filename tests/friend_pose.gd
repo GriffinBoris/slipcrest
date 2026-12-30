@@ -82,7 +82,8 @@ func ride(local: Machine, remote: Machine):
 			var src: Tire = local.wheels[j]
 			var dst: Tire = remote.wheels[j]
 			matched = matched and src.contact == dst.contact
-			matched = matched and is_equal_approx(src.compression, dst.compression)
+			matched = matched and is_equal_approx(src.compression, dst.compression) and is_equal_approx(src.hop, dst.hop)
+			matched = matched and absf(src.grit - dst.grit) < .0002 and absf(src.strike - dst.strike) < .0002
 			matched = matched and absf(angle_difference(src.angle, dst.angle)) < .0001
 			if src.contact:
 				matched = matched and src.hit == dst.hit and src.roost == dst.roost
@@ -136,11 +137,11 @@ func hostile(local: Machine, remote: Machine):
 		ok = not FriendPoseApi.apply(remote, packet, value) and ok
 	var last = packet.size() - spec.FriendPoseWheelWords * 4
 	for change in [[8, spec.FriendPoseLimit + 1.], [32, 1.8], [last, local.p.x + 6.],
-			[last + 24, local.wheels.back().travel + .02], [last + 36, -1.], [last + 68, 1.1]]:
+			[last + 24, local.wheels.back().travel + .02], [last + 36, -1.], [last + 64, 41.], [last + 68, 16777216.]]:
 		var bad = packet.duplicate()
 		bad.encode_float(change[0], change[1])
 		ok = not FriendPoseApi.apply(remote, bad, 1.) and ok
-	expect(ok, label + "invalid blend, location, rotation, contact, travel, load and strike")
+	expect(ok, label + "invalid blend, location, rotation, contact, travel, load, hop and looks")
 	expect(before == FriendPoseApi.encode(remote) and previous == remote.wheels.back().previous
 		and touched == remote.sand.touched, label + "rejection is atomic")
 

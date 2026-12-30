@@ -36,6 +36,7 @@ func skim(model: int, immersion: float, inside: bool) -> Vector3:
 	m.p.y = 9.+m.com+m.sag-immersion
 	m.grounded = false
 	m.parked = false
+	for w in m.wheels: w.compression = -w.sag
 	m.v = Vector3(2.,-.25,12.)
 	m.step(DT,0.,0.,0.,0.,0.,false)
 	expect(m.physics.Contacts==0 and m.rut_depth==0.,"an airborne tire cannot cut the bed")

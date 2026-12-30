@@ -256,11 +256,6 @@ public partial class Machine : RefCounted
         get => physics.Touchdown;
         set => physics.Touchdown = value;
     }
-    public double landing_slide
-    {
-        get => physics.LandingSlide;
-        set => physics.LandingSlide = value;
-    }
     public Vector3 crash_velocity
     {
         get => physics.CrashVelocity;
