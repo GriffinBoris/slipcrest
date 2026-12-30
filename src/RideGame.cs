@@ -318,6 +318,7 @@ public partial class RideGame : Node
     private void PrepareWater()
     {
         desert.AddChild(_wash = new WashSurface());
+        if (Interactive) _wash.Prepare();
         desert.AddChild(_ocean = new CoastalWater());
         _ocean.Setup(sand);
     }

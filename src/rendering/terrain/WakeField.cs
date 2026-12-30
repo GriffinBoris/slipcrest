@@ -42,6 +42,11 @@ internal sealed class WakeField
             Multimesh = _batch,
             Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wake_field.gdshader") }
         });
+        // A zero-energy stamp compiles the additive pass before first contact.
+        _batch.SetInstanceTransform2D(0, Transform2D.Identity);
+        _batch.SetInstanceCustomData(0, new Color(0, 0, 0, 0));
+        _batch.VisibleInstanceCount = 1;
+        _field.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         Texture = _field.GetTexture();
     }
 

@@ -51,7 +51,7 @@ public partial class WashSurface : MeshInstance3D
 
     // Allocate only at the wash. Use a single additive draw for all wheels,
     // independent of the number of chase cameras or replay views.
-    private void Prepare()
+    internal void Prepare()
     {
         _history = new();
         _field = new WakeField(this, "WakeField", new(WakeHistory.Width, WakeHistory.Height), WakeHistory.PixelsPerMetre);
