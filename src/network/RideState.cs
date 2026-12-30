@@ -36,7 +36,7 @@ public partial class RideState : RefCounted
 
     public static byte[] request(GArray inputs, bool assist, int action, int serial, SandStream soil)
     {
-        return RideCodec.Request(inputs, assist, action, serial, soil.missing, soil.played);
+        return RideCodec.Request(inputs, assist, action, serial, soil.missing, soil.channel.Received);
     }
 
     public static GArray controls(byte[] packet)
