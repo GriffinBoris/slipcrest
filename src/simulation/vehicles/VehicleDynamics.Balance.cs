@@ -13,19 +13,19 @@ public partial class VehicleDynamics
     private readonly record struct Poise(double Lean, double Hold, double Damp);
     private static readonly Poise[] Poises =
     [
-        new(.92, 76, 10.9), new(.14, 51, 6.1), new(0, 30, 4), new(.14, 44, 5), new(0, 38, 4), new(0, 36, 4)
+        new(.92, 76, 10.9), new(.14, 51, 6.1), new(0, 26, 3), new(.14, 44, 5), new(0, 30, 3), new(0, 28, 3)
     ];
 
-    // The tires turn the machine. The rider only sets how fast the body may
-    // swing against its own path. With the bars straight they hold the heading
-    // and line the machine up with its path once it is clearly sliding. The
-    // hips steer a raised front wheel. Slick mud gives little to hold on to, so
-    // there a slide takes longer to gather up.
+    // The tires turn the machine and bring it back in line. The rider only
+    // steadies how fast the body swings against its own path, firmly on hard
+    // ground and hardly at all where sand, mud or water gives nothing to hold on to.
+    // The hips steer a raised front wheel.
     private double YawAcceleration(double path, double angular)
     {
-        double settle = Mix(48, Holds[_kind].Settle * Smooth(1, 6, _turn.GroundSpeed), _follow) * (1 - .6 * _mire);
-        double align = SlipAngle * 4 * Smooth(.02, .07, Abs(SlipAngle)) * (1 - _turn.Rack) * Smooth(1, 6, _speed) * (1 - .8 * _mire);
-        double acceleration = (path + _swing + align - angular) * settle;
+        ref readonly var hold = ref Holds[_kind];
+        double settle = Mix(hold.Settle, hold.Float, Max(_flow, Smooth(.2, .8, Buoyed))) * Smooth(1, 6, _turn.GroundSpeed);
+        settle *= (1 + .6 * _turn.Pace) * (1 - .6 * _mire);
+        double acceleration = (path + _swing - angular) * settle;
         if (Fronts == 0) acceleration += (BarInput * 1.2 - angular) * 3;
         return acceleration;
     }
@@ -124,7 +124,6 @@ public partial class VehicleDynamics
             if (Fronts == Contacts && incline < -.25) stunt = "Stoppie";
         }
         AirHold = default;
-        Carve = 0;
         return stunt;
     }
 

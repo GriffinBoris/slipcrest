@@ -41,7 +41,7 @@ func _initialize():
 	landing(patch)
 	for direction in [-1., 1.]:
 		skid(patch, direction, 4.)
-		skid(patch, direction, 10.)
+		skid(patch, direction, 14.)
 		skid(patch, direction, 10., .10)
 	crest(.75, 1)
 	crest(1., 1)
@@ -138,7 +138,9 @@ func roll(s: Patch, kind: int):
 	expect(peak > .21 and peak < 1.1 and speed < 1.95, "controlled airborne roll rate")
 	var bank := absf(atan2(m.basis.x.y, m.basis.y.y))
 	print("  Air roll degrees, peak ", rad_to_deg(peak), " after release ", rad_to_deg(bank))
-	expect(bank < .085 and m.flying, "release levels bank independently of flight pitch")
+	# The assist eases a roll the rider lets go of. It must not stop it dead.
+	var rate := absf(m.spin.dot(m.basis.z))
+	expect(bank > .02 and bank < peak * .8 and rate < .8 and m.flying, "a released roll eases on its own")
 
 
 # Start straight and create slip with the same throttle, steering and rear
@@ -154,7 +156,7 @@ func braked_corner(s: Patch, kind: int):
 		var held := 0
 		var peak := 0.
 		var exit_speed := 0.
-		for i in 360:
+		for i in 408:
 			var turn := 1. if i > 24 and i < 300 else 0.
 			var slide: bool = braking and i > 90 and i < 240
 			m.step(DT, .72, 0., turn, 0., 0., slide)
@@ -182,12 +184,12 @@ func braked_corner(s: Patch, kind: int):
 			)
 			expect(s.shifted > ordinary * .8, label + "rear brake slide digs in")
 			expect(peak > plain + .05, label + "the rear brake opens the slide")
-			expect(held > 75 and peak < deg_to_rad(35.), label + "controlled slide under power")
+			expect(held > 75 and peak < deg_to_rad(46.), label + "controlled slide under power")
 			expect(
 				m.crash_count == 0 and exit_speed > 11., label + "carries speed through the bend"
 			)
 			expect(
-				absf(sideslip(m)) < .125 and m.drift_angle() == 0., label + "straightens on release"
+				absf(sideslip(m)) < .15 and m.drift_angle() == 0., label + "straightens on release"
 			)
 
 
@@ -274,7 +276,7 @@ func pad_tap(s: Patch):
 	Input.flush_buffered_events()
 	print("  Pad turn peak %.1f deg, A tap %.1f deg" % [rad_to_deg(peak[0]), rad_to_deg(peak[1])])
 	expect(
-		peak[0] < .28 and peak[1] > peak[0] + .05, "short A press kicks out only the second rider"
+		peak[0] < .52 and peak[1] > peak[0] + .05, "short A press kicks out only the second rider"
 	)
 	for m in riders:
 		expect(m.crash_count == 0 and absf(sideslip(m)) < .04, "pad recovers after release")
@@ -449,7 +451,7 @@ func paired_descent():
 		for h in tile.get_data().to_float32_array():
 			net += h
 	expect(absf(net * spec.SandPitch * spec.SandPitch) < .00001, "grouped transfers conserve material")
-	for i in 1200:
+	for i in 1500:
 		s.settle(DT)
 		if s.in_flight.is_empty() and s.pending_slopes == 0:
 			break

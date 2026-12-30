@@ -130,7 +130,7 @@ public partial class VehicleDynamics
         {
             Stoppie = SideLoad = 0;
             RearBalance = false;
-            Flight(Orientation, Velocity, Inertia, local, !Flying, AirAssist, turn, roll, BarInput, LeanInput, gas, stop);
+            Flight(local, turn, roll);
             if (!Flying) JumpOrigin = Position;
             Flying = true;
             Air += dt;

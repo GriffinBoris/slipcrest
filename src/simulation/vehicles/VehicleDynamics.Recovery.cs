@@ -46,10 +46,11 @@ public partial class VehicleDynamics
     {
         Parked = RearBalance = Bogged = ClutchPressed = Digging = Flying = false;
         Stunt = "";
-        Stoppie = Carve = Spinup = ClimbLoad = SlideControl = Powerslide = PowerOversteer = SlipAngle = 0;
-        Pivot = Drift = SettledDemand = FrontHold = BogLevel = TowLoad = Boost = Clutch = Shaft = Reaction = 0;
+        Stoppie = Spinup = ClimbLoad = SlideControl = Powerslide = PowerOversteer = SlipAngle = 0;
+        Pivot = Drift = SettledDemand = FrontHold = BogLevel = TowLoad = Boost = Clutch = Shaft = 0;
         Work = SurfacePulse = Skid = Air = Throttle = Brake = 0;
         AirHold = default;
+        Reaction = _momentum = default;
         foreach (var w in _wheels)
         {
             w.contact = false;

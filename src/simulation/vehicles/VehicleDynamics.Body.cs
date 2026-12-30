@@ -11,8 +11,6 @@ public partial class VehicleDynamics
     private int _stopCount;
     public Vector3 Velocity { get; set; }
     public Vector3 Spin { get; set; }
-    public Vector2 AirHold { get; set; }
-    public double Carve { get; set; }
 
     public void BumpStop(Vector3 arm, Vector3 normal, double depth)
     {
@@ -54,49 +52,6 @@ public partial class VehicleDynamics
             Velocity = new Vector3((float)(-arm.Z * lever), Velocity.Y, (float)(arm.X * lever));
         }
         return basis;
-    }
-
-    public Vector3 AirMoment(Basis basis, Vector3 velocity, Vector3 inertia, Vector3 local, double turn,
-        double roll, double bar, double lean, bool assist, double control)
-    {
-        if (turn * Carve < .15 || _drift > .15 || !assist) Carve = 0;
-        double yaw = Carve != 0 ? 0 : turn;
-        AirHold = new Vector2(
-            Abs(yaw) > .6 && yaw * bar < 0 ? (float)(AirHold.X + _dt) : 0,
-            Abs(roll) > .6 && roll * lean > 0 ? (float)(AirHold.Y + _dt) : 0);
-        double speed = Mix(.62, 1, Smooth(.42, .92, control));
-        double yawRate = Mix(2.05, 3.94, Smooth(.29, .81, AirHold.X));
-        double rollRate = Mix(1.72, 4.41, Smooth(.48, .88, AirHold.Y));
-        var rates = new Vector3((float)(_pitch * 4.08), (float)(-yaw * yawRate), (float)(lean * rollRate)) * (float)speed;
-        var gain = new Vector3(5.8f, 7.7f, 7.1f) * (float)Sqrt(control);
-        // Pure yaw is world vertical. Mixed commands are body-relative.
-        double tilt = Max(Abs(_pitch), Abs(lean));
-        double pure = (1 - Smooth(.05, .35, tilt)) * Smooth(.3, .8, basis.Y.Y);
-        rates += (basis.Transposed() * Vector3.Up - Vector3.Up) * rates.Y * (float)pure;
-        double spinning = pure * Smooth(.10, .72, Abs(yaw)) * (1 - _drift);
-        gain.Z = (float)Mix(gain.Z, gain.Y, spinning);
-        var accel = (rates - local) * gain;
-        if (assist)
-        {
-            double release = 1 - Smooth(.02, .28, Max(tilt, Abs(yaw)));
-            double settle = Smooth(.12, .64, basis.Y.Y) * release;
-            var path = new Vector3(velocity.X, 0, velocity.Z).Normalized();
-            double align = basis.Z.Cross(path).Y;
-            double forward = Smooth(.03, .65, basis.Z.Dot(path));
-            double grade = Clamp(Atan2(velocity.Y, Max(8, Abs(velocity.Dot(basis.Z)))) * .55, -.26, .29);
-            double pitch = Clamp(Asin(Clamp(basis.Z.Y, -1, 1)) - grade, -.58, .58);
-            double bank = Clamp(Atan2(basis.X.Y, basis.Y.Y) * 3.65, -1.87, 1.87);
-            var neutral = new Vector3(
-                (float)((pitch * 13 - local.X * 6.62) * control),
-                (float)((align * 11.7 * forward - local.Y * 4.68) * control),
-                (float)((-bank - local.Z) * 6.5 * Max(.76, control)));
-            if (Carve != 0)
-                neutral.Y += (float)(bar * Mix(4.36, 2.28, Smooth(12, 32, velocity.Length())) * control);
-            accel = accel.Lerp(neutral, (float)settle);
-            double whip = _drift * pure * Smooth(.01, .35, Abs(yaw));
-            accel.Y = (float)Mix(accel.Y, (-yaw * 2.72 + align * 3.45 - local.Y) * gain.Y, whip);
-        }
-        return basis * (inertia * accel + local.Cross(inertia * local) * (float)spinning);
     }
 
     // Capture both bodies before applying a collision. A hard release

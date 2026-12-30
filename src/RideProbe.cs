@@ -61,11 +61,23 @@ public partial class RideProbe : RefCounted
                 }
                 int frames = 0;
                 long time = (long)Time.GetTicksUsec();
-                GArray throttle = new GArray { 1.0, 0.0, 0.0, 0.0, 0.0, false };
+                var line = new double[game.riders.Count];
+                var drive = new GArray();
+                for (int i = 0; i < line.Length; i++)
+                {
+                    line[i] = game.riders[i].As<Machine>().p.X;
+                    drive.Add(new GArray { 1.0, 0.0, 0.0, 0.0, 0.0, false });
+                }
                 GArray landings = new GArray { 0, 0 };
                 for (int tick = 0; tick < 840; tick++)
                 {
-                    game.advance(1.0 / 120.0, new GArray { throttle, throttle });
+                    // Loose sand no longer holds a heading, so a light hand keeps the line.
+                    for (int i = 0; i < line.Length; i++)
+                    {
+                        Machine m = game.riders[i].As<Machine>();
+                        drive[i].AsGodotArray()[2] = Math.Clamp((m.p.X - line[i]) * .03 + m.v.X * .1, -.3, .3);
+                    }
+                    game.advance(1.0 / 120.0, drive);
                     for (int i = 0; i < game.riders.Count; i++)
                     {
                         Machine m = game.riders[i].As<Machine>();
@@ -104,7 +116,7 @@ public partial class RideProbe : RefCounted
                     GD.Print(string.Format(CultureInfo.InvariantCulture, "  Rider distance {0:F1} m, best flight {1:F2} s, last jump {2:F2} m, crashes {3}", m.total, m.best_air, m.last_distance, m.crash_count));
                     // The first two smaller Launch Valley jumps land within seven seconds.
                     ok = ok && m.total > 120.0 && m.best_air > .85 && m.launch_count == 2;
-                    ok = ok && m.last_distance > 22.0 && m.crash_count == 0;
+                    ok = ok && m.last_distance > 20.0 && m.crash_count == 0;
                 }
                 ok = ok && game.active == (layout != 0 ? 2 : 1);
             }

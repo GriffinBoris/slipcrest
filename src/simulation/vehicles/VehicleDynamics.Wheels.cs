@@ -15,7 +15,10 @@ public partial class VehicleDynamics
     public int Fronts { get; private set; }
     public double LandingSpeed { get; private set; }
     public double BankLoad { get; private set; }
-    public double Reaction { get; set; }
+    // What wheels off the ground do to the body, in its own frame. Momentum is
+    // their spin along the axles and Reaction the torque of changing it.
+    public Vector3 Reaction { get; private set; }
+    private Vector3 _momentum;
     public double RutDepth { get; set; }
     public double Dust { get; set; }
     public double Skid { get; set; }
@@ -49,7 +52,9 @@ public partial class VehicleDynamics
     private double Sidewall(SandSimulation sand, Tire w, Vector3 center, Vector3 left, double footprint,
         double speed, double planar, double surfaceCut)
     {
-        double cut = Smooth(.09, .65, Abs(speed) / Max(1, planar)) * Smooth(1.25, 6, Abs(speed));
+        // A tire has to be driven sideways for a while before it is dug in, so
+        // a quick slide skims and one held too long trips.
+        double cut = Smooth(.09, .65, Abs(speed) / Max(1, planar)) * Smooth(1.25, 12, Abs(speed));
         double ridge = 0, berm = 0;
         if (cut > 0)
         {
@@ -61,7 +66,7 @@ public partial class VehicleDynamics
             berm = Smooth(.015, .16, bank);
         }
         double pressure = cut * (.64 + .34 * w.loose + .52 * ridge);
-        w.caught = Mix(w.caught, pressure, 1 - Exp(-_dt * (cut > 0 ? 11 : 7)));
+        w.caught = Mix(w.caught, pressure, 1 - Exp(-_dt * (cut > 0 ? 11 - 5.5 * w.loose : 7)));
         return berm;
     }
 
@@ -105,7 +110,8 @@ public partial class VehicleDynamics
         Force = Vector3.Down * (float)_mass * 9.81f - v * v.Length() * (float)airDrag;
         Moment = Surface = default;
         Contacts = Fronts = 0;
-        Reaction = RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = 0;
+        Reaction = _momentum = default;
+        RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = 0;
         Dust = dust;
         Buoyed = _mire = 0;
         double leftWake = 0, rightWake = 0;
@@ -137,6 +143,7 @@ public partial class VehicleDynamics
             double lead = w.anchor.X < 0 ? rightWake : leftWake;
             bool old = w.contact;
             w.contact = gap < w.sag && basis.Y.Dot(n) > .18;
+            var turned = Vector3.Right.Rotated(Vector3.Up, (float)w.steer);
             w.steer = (w.front ? steer : 0) + (_wear ? .042 * w.bend * Sign(_quad ? w.anchor.X : w.anchor.Z) : 0);
             bool driven = !w.front;
             double engine = driven ? drive / (_quad ? 2 : 1) : 0;
@@ -266,10 +273,17 @@ public partial class VehicleDynamics
             double previous = w.speed;
             w.speed = WheelSpeed(w.speed, engine * radius, push + paddle, radius, driven, brake);
             w.angle = Mathf.Wrap(w.angle + w.speed * _dt, -PI, PI);
-            if (driven && !w.contact) Reaction -= WheelInertia * (w.speed - previous) / _dt;
+            if (!w.contact)
+            {
+                var hub = Vector3.Right.Rotated(Vector3.Up, (float)w.steer);
+                double wheel = Flywheel(w.front) * Airtimes[_kind].Rim;
+                _momentum += hub * (float)(wheel * w.speed);
+                Reaction -= (hub * (float)w.speed - turned * (float)previous) * (float)(wheel / _dt);
+            }
         }
         _draft = Max(fore, aft) - position.Y + Com;
         if (Max(fore, aft) > position.Y - Com) Ford(basis, position, v, spin, fore, aft);
+        Moment += basis * (Reaction - (basis.Transposed() * spin).Cross(_momentum));
         Buoyed /= _mass * 9.81;
     }
 

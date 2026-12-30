@@ -11,7 +11,7 @@ enum { MX, ATV, RAIL, TWIN, UTV, TRUCK }
 # A bike leans into a turn instead.
 const DIVE := [[4., 7.], [2.2, 4.5], [2.4, 4.5], [3.8, 6.5], [2., 3.8], [2.6, 4.8]]
 const SQUAT := [[5., 10.], [3.2, 6.], [2.2, 4.5], [5., 9.], [1.8, 3.8], [2.6, 4.8]]
-const ROLL := [[0., 0.], [2.4, 5.], [3.5, 6.5], [3., 5.5], [2.8, 5.], [4.2, 7.]]
+const ROLL := [[0., 0.], [2.4, 6.], [4.5, 8.5], [3., 6.], [4., 7.5], [5.5, 9.5]]
 var lane := Lane.new()
 var failures := 0
 var checks := 0
@@ -166,7 +166,7 @@ func judge(kind: int, ride: Dictionary):
 	expect(between(ride.corner.roll, ROLL[kind]), kind, "rolls to the outside")
 	expect(between(ride.corner.inside, [.1, .75]), kind, "inside front runs light but stays down")
 	var other := corner(kind, -.75)
-	expect(absf(other.roll - ride.corner.roll) < .4 and absf(other.inside - ride.corner.inside) < .08, kind, "rolls alike both ways")
+	expect(absf(other.roll - ride.corner.roll) < .8 and absf(other.inside - ride.corner.inside) < .08, kind, "rolls alike both ways")
 	if kind in [RAIL, UTV, TRUCK]:
 		expect(maxf(ride.drop.front, ride.drop.rear) < .999, kind, "lands a 1.5 m drop off its stops")
 

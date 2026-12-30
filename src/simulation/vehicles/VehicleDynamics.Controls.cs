@@ -35,7 +35,7 @@ public partial class VehicleDynamics
     public double CornerLoad { get; private set; }
     public bool Reverse { get; private set; }
     public double Buried => _turn.Buried;
-    private double _swing, _follow;
+    private double _swing, _follow, _flow;
     private double Sliding => Max(SlideControl, PowerOversteer);
     public double AxleRate => _quad ? (_wheels[^1].speed + _wheels[^2].speed) * .5 : _wheels[^1].speed;
 
@@ -126,22 +126,24 @@ public partial class VehicleDynamics
     // The bars ask for a share of the side force the front can give there, so
     // full lock is always the hardest turn the ground allows. Slow riding
     // spends that share sooner, to steer out of a rut at once. Past the drift
-    // this machine can hold, the rider unwinds them and then countersteers.
-    // Throttle and the rear brake open that drift in loose sand and a shut
-    // throttle closes it. At a walk the wheel simply points where it is told.
+    // this machine can hold, the rider unwinds them to where the front tire
+    // trails along the path and leaves the rest to the player. Throttle and the
+    // rear brake open that drift in loose sand and a shut throttle closes it.
+    // At a walk the wheel simply points where it is told.
     private double Bars(double steering, double rack, double speed, double mud, Vector3 front, Vector3 nose, Vector3 left, double yaw)
     {
         double limit = RackLimit[_kind];
         double caster = Atan2(front.Dot(left), Max(2, front.Dot(nose)));
         double flow = Smooth(.10, .48, _wheels[0].loose);
+        _flow = Smooth(.10, .48, (_wheels[0].loose + _wheels[^1].loose) * .5);
         _follow = Max(rack, Smooth(.04, .20, Abs(SlipAngle)) * Smooth(1, 6, speed));
-        double open = .35 + .65 * Max(Drift, Smooth(.15, 1, Throttle)) + .35 * Drift;
-        double angle = Holds[_kind].Angle * Mix(.6 + .2 * Drift, open, flow) * (1 + .4 * mud);
+        double open = .2 + .8 * Max(Drift, Smooth(.15, 1, Throttle)) + .35 * Drift;
+        double angle = Holds[_kind].Angle * Mix(.36 + .12 * Drift, open, flow) * (1 + .08 * mud);
         // A rider feels the tail coming round before it gets there.
-        double caught = Smooth(angle, angle + .34, (.27 * yaw - SlipAngle) * Sign(steering));
-        _swing = steering * Holds[_kind].Swing * (1 - 2 * caught);
-        double share = .9 * Pow(Abs(steering), Mix(.6, 1, Smooth(6, 26, speed)));
-        double held = caster * _follow + Sign(steering) * Atan(Spend(share) * Knee(flow, false)) * (1 - 1.4 * caught);
+        double caught = Smooth(angle, angle + .5, (.27 * yaw - SlipAngle) * Sign(steering));
+        _swing = steering * Holds[_kind].Swing * (1 - caught);
+        double share = Mix(.9, .74, flow) * Pow(Abs(steering), Mix(.6, 1, Smooth(6, 26, speed)));
+        double held = caster * _follow + Sign(steering) * Atan(Spend(share, Curve(flow)) * Knee(flow, false)) * (1 - caught);
         return Clamp(Mix(steering * limit, held, Smooth(1.5, 5, speed)), -limit, limit);
     }
 }

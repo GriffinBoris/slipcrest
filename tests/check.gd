@@ -147,7 +147,8 @@ func test_jumps(quad):
 	var chain_error := 0.
 	var last := 0
 	for i in 120 * 20:
-		m.step(DT, 1., 0., 0., 0., 0., false)
+		# Loose sand no longer holds a heading, so a light hand keeps the line.
+		m.step(DT, 1., 0., clampf(m.p.x * .03 + m.v.x * .1, -.3, .3), 0., 0., false)
 		s.settle(DT)
 		if i % 4:
 			continue
@@ -282,7 +283,7 @@ func test_airline(quad):
 			m.step(DT, .75, 0., .8, 0., 0., false)
 		expect(m.air > .95 and m.v.y < -9., "air assist does not generate lift")
 		xs.append(m.p.x)
-	expect(absf(xs[0]) < .15 and xs[1] < -1.4, "assisted steering changes actual landing line")
+	expect(absf(xs[0]) < .15 and absf(xs[1]) < .15, "neither setting pushes a machine through the air")
 	expect(s.touched == 0, "no midair marks while steering")
 
 

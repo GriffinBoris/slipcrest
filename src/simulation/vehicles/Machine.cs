@@ -186,8 +186,7 @@ public partial class Machine : RefCounted
     }
     public double wheel_reaction
     {
-        get => physics.Reaction;
-        set => physics.Reaction = value;
+        get => physics.Reaction.X;
     }
     public double wheelbase
     {

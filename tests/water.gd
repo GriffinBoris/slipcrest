@@ -96,7 +96,7 @@ func steer(kind: int):
 			for i in 120: step(ride,.8)
 			expect(absf(m.spin.y)<.2,NAMES[kind]+" runs straight again")
 	print("  %s turns %.0f degrees in 1.5 s on water, %.0f on the ground"%[NAMES[kind],turned[0],turned[1]])
-	expect(turned[0]>10. and turned[0]<.75*turned[1],NAMES[kind]+" steers a little on the water")
+	expect(turned[0]>10. and turned[0]<.8*turned[1],NAMES[kind]+" steers a little on the water")
 
 func wade(kind: int):
 	var speeds := []

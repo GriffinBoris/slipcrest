@@ -36,7 +36,8 @@ func test_launch(kind: int):
 	var starter := 0
 	var flight := 0.
 	for i in 2400:
-		m.step(DT, 1., 0., 0., 0., 0., false)
+		# Loose sand no longer holds a heading, so a light hand keeps the line.
+		m.step(DT, 1., 0., clampf(m.p.x * .03 + m.v.x * .1, -.3, .3), 0., 0., false)
 		sand.settle(DT)
 		if m.p.z < 425.:
 			starter = m.launch_count
