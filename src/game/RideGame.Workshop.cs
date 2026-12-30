@@ -108,10 +108,6 @@ public partial class RideGame
             {
                 return "Salt Flats";
             }
-            if (activity == RideEvents.CLIMB)
-            {
-                return "Wall Run";
-            }
             if (activity == RideEvents.SPRINT)
             {
                 return "Launch Valley";

@@ -100,7 +100,7 @@ func course_map():
 	key.keycode = KEY_M
 	key.physical_keycode = KEY_M
 	key.pressed = true
-	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsHeron,spec.RideEventsDrag,spec.RideEventsClimb,spec.RideEventsBuild,spec.RideEventsStyle]:
+	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsHeron,spec.RideEventsDrag,spec.RideEventsBuild,spec.RideEventsStyle]:
 		g.activity=mode
 		g.launch()
 		var m=g.riders[0]

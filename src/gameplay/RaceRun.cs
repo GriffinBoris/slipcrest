@@ -9,7 +9,6 @@ public partial class RaceRun : RefCounted
 {
     public int next { get; internal set; }
     public double finished { get; internal set; }
-    public double rise { get; internal set; }
     public double score { get; set; }
     public double sixty { get; internal set; }
     public double trap { get; internal set; }

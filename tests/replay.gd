@@ -74,15 +74,16 @@ func run():
 	g.demo = true
 	g.event_profile = "res://build/060/render-test.cfg"
 	root.add_child(g)
-	g.activity = spec.RideEventsClimb
+	g.activity = spec.RideEventsSprint
 	g.selection = [4, 5]
 	g.weather = 4
 	act("Ride")
-	for n in 1500:
+	for n in 3000:
+		if g.event.ended: break
 		g.advance(DT, [GO])
 		if n % 24 == 0:
 			await process_frame
-	expect(g.event.ended and g.event.fresh_best, "record first climb")
+	expect(g.event.ended and g.event.fresh_best, "record first sprint")
 	var ghost_path: String = g.event.ghost_path(g.event_profile)
 	g.press(-2, "reset")
 	expect(g.event.ghost and not g.event.ghost.visible, "hide the ghost at the shared start")
@@ -96,7 +97,7 @@ func run():
 	await snap("ghost")
 	expect(
 		g.event.ghost and g.event.ghost.visible and g.event.ghost_samples.size() > 40,
-		"ghost appears on second climb"
+		"ghost appears on second sprint"
 	)
 	g.pause_ride()
 	var live_contacts = g.fields[0].material.get_shader_parameter("footprints")

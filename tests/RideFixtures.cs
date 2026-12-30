@@ -112,7 +112,6 @@ public partial class RideFixtures : RefCounted
     public int RideControlsLeft => RideControls.LEFT;
     public int RideControlsRight => RideControls.RIGHT;
     public int RideEventsBuild => RideEvents.BUILD;
-    public int RideEventsClimb => RideEvents.CLIMB;
     public int RideEventsCustom => RideEvents.CUSTOM;
     public int RideEventsDrag => RideEvents.DRAG;
     public int RideEventsHeron => RideEvents.HERON;

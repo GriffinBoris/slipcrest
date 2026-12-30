@@ -614,7 +614,6 @@ func contest(i: int, size: Vector2):
 		detail = [
 			"",
 			"THROUGH ALL FIVE GATES",
-			"CLIMB TO THE CREST",
 			"DRIFT AND LAND TRICKS",
 			"LEAD THE WAY" if not i else "FOLLOW P1'S FLAGS",
 			"",
@@ -654,9 +653,7 @@ func contest(i: int, size: Vector2):
 		label = "%02d / %02d    •    %d FT" % [r.next + 1, gates, feet]
 		var clock: float = e.clock if e.limit <= 0 else maxf(0., e.limit - e.clock)
 		detail = "%.2f S" % clock
-		if e.kind == hud_labels.RideEventsClimb:
-			detail += "    /    %d FT UP" % roundi(r.rise * FEET)
-		elif e.record_id in e.records:
+		if e.record_id in e.records:
 			detail += "    /    BEST  %.2f S" % e.records[e.record_id]
 		if r.Fork:
 			hue = CYAN if r.Fork.Line==1 else ORANGE if r.Fork.Line==2 else PAPER

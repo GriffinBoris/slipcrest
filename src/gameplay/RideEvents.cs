@@ -14,18 +14,16 @@ public partial class RideEvents : Node3D
 {
     public const int FREE = 0;
     public const int SPRINT = 1;
-    public const int CLIMB = 2;
-    public const int STYLE = 3;
-    public const int FOLLOW = 4;
-    public const int BUILD = 5;
-    public const int CUSTOM = 6;
-    public const int DRAG = 7;
-    public const int HERON = 8;
+    public const int STYLE = 2;
+    public const int FOLLOW = 3;
+    public const int BUILD = 4;
+    public const int CUSTOM = 5;
+    public const int DRAG = 6;
+    public const int HERON = 7;
     public static readonly GArray NAMES = new GArray
     {
         "Free ride",
         "Valley sprint",
-        "Hill climb",
         "Freestyle",
         "Follow the leader",
         "Build a course",
@@ -37,7 +35,6 @@ public partial class RideEvents : Node3D
     {
         "Choose a drop zone and explore together. Both riders share the same sand.",
         "Race through five gates in Launch Valley. Beat your best ghost.",
-        "Climb Wall Run in 30 seconds. Reach the crest first or gain the most height.",
         "Score for 60 seconds. Drift, hold a wheelie or land a trick.",
         "P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
         "Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
@@ -112,6 +109,9 @@ public partial class RideEvents : Node3D
         if (stats.VariantType == Variant.Type.Dictionary)
         {
             records = stats.AsGodotDictionary();
+            foreach (var key in records.Keys.ToArray())
+                if (key.AsString() is "2" or "2-r2" or "2-r3" or "7" || key.AsString().StartsWith("8-wash1") || key.AsString().StartsWith("8-wash2"))
+                    records.Remove(key);
         }
         visible_ghost = cfg.GetValue("playground", "ghost", true).AsBool();
     }
@@ -124,7 +124,7 @@ public partial class RideEvents : Node3D
         cfg.SetValue("playground", "ghost", visible_ghost);
     }
 
-    public static bool FixedCourse(int mode) => mode is SPRINT or CLIMB or CUSTOM or DRAG or HERON;
+    public static bool FixedCourse(int mode) => mode is SPRINT or CUSTOM or DRAG or HERON;
 
     public bool is_race()
     {
@@ -158,18 +158,17 @@ public partial class RideEvents : Node3D
         race = new RaceSession();
     }
 
-    // Times and ghost transforms are specific to a terrain revision. Keep the
-    // earlier entries intact, including the unchanged Salt Flats record.
-    public static string record_key(int mode)
+    // Stored keys are independent of menu order. The relocated courses
+    // start fresh so a ghost never races on the previous terrain.
+    public static string record_key(int mode) => mode switch
     {
-        if (mode == HERON) return "8-wash2";
-        // Only user-built routes can cross the reshaped open dunes.
-        if (mode == CUSTOM)
-        {
-            return mode.ToString() + "-r5";
-        }
-        return mode.ToString() + (new GArray { SPRINT, CLIMB }.Contains(mode) ? "-r3" : "");
-    }
+        SPRINT => "1-r3",
+        STYLE => "3",
+        CUSTOM => "6-r6",
+        DRAG => "7-mirage",
+        HERON => "8-wash3",
+        _ => ""
+    };
 
     public void prepare(int mode, Vector2 pos, double yaw, Sand world, int count)
     {
@@ -216,17 +215,6 @@ public partial class RideEvents : Node3D
                 Append(ref course, origin + new Vector2(0, (float)z));
             }
         }
-        else if (kind == CLIMB)
-        {
-            origin = Parks.SITES[0].AsVector2();
-            direction = 0.0;
-            width = 16.0;
-            limit = 30.0;
-            foreach (double z in new double[] { 34.0, 72.0, 108.0 })
-            {
-                Append(ref course, origin + new Vector2(0.0f, (float)z));
-            }
-        }
         else if (kind == CUSTOM)
         {
             limit = 180.0;
@@ -262,7 +250,7 @@ public partial class RideEvents : Node3D
             }
             record_id += string.Format(CultureInfo.InvariantCulture, "_{0}_{1}", race_seed, (long)GD.Hash(points));
         }
-        race.Prepare(kind, origin, world.height(origin.X, origin.Y), width, limit, course, count, record_id, records);
+        race.Prepare(kind, origin, width, limit, course, count, record_id, records);
         for (int i = 0; i < count; i++)
         {
             run.Add(race.Rider(i));
@@ -434,7 +422,7 @@ public partial class RideEvents : Node3D
         {
             return false;
         }
-        bool done = race.Tick(dt, riders[0].As<Machine>().physics, riders.Count == 2 ? riders[1].As<Machine>().physics : null, world.soil);
+        bool done = race.Tick(dt, riders[0].As<Machine>().physics, riders.Count == 2 ? riders[1].As<Machine>().physics : null);
         limit = race.Limit;
         if (kind == FOLLOW && course.Length < race.GateCount)
         {

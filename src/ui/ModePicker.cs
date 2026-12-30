@@ -17,7 +17,6 @@ public partial class ModePicker : RefCounted
         "Ride",
         "Valley sprint",
         "Freestyle",
-        "Hill climb",
         "Delivery route",
         "Half-mile drag",
         "Red Basin MX",
@@ -31,7 +30,6 @@ public partial class ModePicker : RefCounted
         "Ride",
         "Valley sprint",
         "Freestyle",
-        "Hill climb",
         "Follow the leader",
         "Half-mile drag",
         "Build a course",
@@ -45,7 +43,6 @@ public partial class ModePicker : RefCounted
         ["Heron Fork"] = "Two lines, one finish",
         ["Valley sprint"] = "5 gates",
         ["Freestyle"] = "60 seconds",
-        ["Hill climb"] = "30 seconds",
         ["Delivery route"] = "Haul cargo",
         ["Half-mile drag"] = "Standing start",
         ["Red Basin MX"] = "2 laps",
@@ -60,7 +57,7 @@ public partial class ModePicker : RefCounted
     private static int Paired(GArray items)
     {
         int rescue = items.IndexOf("Tow rescue");
-        return rescue >= 0 ? rescue : items.IndexOf("Heron Fork");
+        return (rescue >= 0 ? rescue : items.IndexOf("Heron Fork")) & ~1;
     }
 
     public static string move(GArray items, string action, string cmd)
@@ -93,7 +90,7 @@ public partial class ModePicker : RefCounted
         return id == "Custom race" && !g.@event.worlds.ContainsKey(g.world_seed);
     }
 
-    public static int activity(RideGame g, string id)
+    public static int activity(string id)
     {
         return id == "Ride" ? RideEvents.FREE : RideEvents.NAMES.IndexOf(id);
     }
@@ -126,22 +123,18 @@ public partial class ModePicker : RefCounted
                 }, tint, 3.5);
             }
         }
-        else if (id == "Ride" || id == "Hill climb")
+        else if (id == "Ride")
         {
-            int height = id == "Hill climb" ? 17 : 9;
             ui.Call("stroke", new Vector2[]
             {
                 p + new Vector2(-20, 10),
                 p + new Vector2(-9, -5),
                 p + new Vector2(-2, 2),
-                p + new Vector2(8, -height),
+                p + new Vector2(8, -9),
                 p + new Vector2(20, 10)
             }, col, 3.0);
             ui.DrawLine(p + new Vector2(-18, 13), p + new Vector2(19, 13), col, 2.0f, true);
-            if (id == "Ride")
-            {
-                ui.Call("disc", p + new Vector2(-10, -14), 4.0, col);
-            }
+            ui.Call("disc", p + new Vector2(-10, -14), 4.0, col);
         }
         else if (id == "Valley sprint" || id == "Custom race" || id == "Red Basin MX")
         {
@@ -252,7 +245,7 @@ public partial class ModePicker : RefCounted
             ui.Call("box", x, y, 218, 54, active ? ui.Get("ORANGE").AsColor() : plate);
             ui.Call("txt", new Vector2((float)(x + 109), (float)(y + 36)), ACTIONS[i].AsString().ToUpperInvariant(), 26, active ? ink : white, ui.Get("DISPLAY").As<Font>(), 1);
         }
-        int kind = activity(g, selected);
+        int kind = activity(selected);
         if (kind >= 0)
         {
             hint = explain(g, kind);

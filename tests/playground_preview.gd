@@ -59,7 +59,7 @@ func step():
 			snap("truck")
 		78:
 			select_item("Done")
-			game.activity = spec.RideEventsClimb
+			game.activity = spec.RideEventsSprint
 			game.cursor = game.rows().find("Activity")
 		88:
 			snap("start")
@@ -141,7 +141,7 @@ func step():
 		1065:
 			process_frame.disconnect(step)
 			print(
-				"Playground preview: climb ",
+				"Playground preview: sprint ",
 				race_won,
 				" replay restored ",
 				restored,
@@ -164,5 +164,5 @@ func step():
 				* (1. - smoothstep(760., 846., frame))
 			)
 		var input := [1., 0., 0., 0., 0., false, orbit, false]
-		for n in 4:
+		for n in (8 if frame < 476 else 4):
 			game.advance(DT, [input, input])

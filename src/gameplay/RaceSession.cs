@@ -1,5 +1,4 @@
 using Godot;
-using Slipcrest.Simulation.Terrain;
 using Slipcrest.Simulation.Vehicles;
 using static System.Math;
 using GArray = Godot.Collections.Array;
@@ -10,15 +9,14 @@ namespace Slipcrest.Gameplay;
 /// <summary>Fixed-step course, timing, ghost recording and classification for one or two riders.</summary>
 public partial class RaceSession : RefCounted
 {
-    // The values are part of saved route and best-time keys.
-    private enum Mode { Free, Sprint, Climb, Style, Follow, Build, Custom, Drag, Heron }
+    private enum Mode { Free, Sprint, Style, Follow, Build, Custom, Drag, Heron }
     private const int Flags = 10, TraceHz = 12;
     private const double MaxTime = 180;
     private readonly List<Vector2> _course = new(24);
     private RaceRun[] _runs = [];
     private Mode _mode;
     private Vector2 _origin;
-    private double _height, _width, _followDistance;
+    private double _width, _followDistance;
     private string _key = "";
     private Godot.Collections.Dictionary _records = null!;
     private RaceRun? _winner;
@@ -32,14 +30,13 @@ public partial class RaceSession : RefCounted
     public string Message { get; private set; } = "";
     public int GateCount => _course.Count;
     public Vector2 LastGate => _course[^1];
-    private bool Ranked => _mode is Mode.Sprint or Mode.Climb or Mode.Custom or Mode.Drag or Mode.Heron;
+    private bool Ranked => _mode is Mode.Sprint or Mode.Custom or Mode.Drag or Mode.Heron;
 
-    public void Prepare(int mode, Vector2 start, double height, double width, double limit, Vector2[] gates,
+    public void Prepare(int mode, Vector2 start, double width, double limit, Vector2[] gates,
         int riders, string key, Godot.Collections.Dictionary records)
     {
         _mode = (Mode)mode;
         _origin = start;
-        _height = height;
         _width = width;
         _key = key;
         _records = records;
@@ -103,10 +100,8 @@ public partial class RaceSession : RefCounted
         return true;
     }
 
-    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, SandSimulation world, double dt)
+    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, double dt)
     {
-        if (_mode == Mode.Climb && m.Grounded && m.Disabled <= 0 && Abs(at.X - _origin.X) <= _width)
-            run.rise = Max(run.rise, world.Height(at.X, at.Y) - _height);
         if (Ranked && Clock <= MaxTime && run.Samples.Count <= Floor(Clock * TraceHz))
             run.Samples.Add(new(m.Orientation, m.Position));
         if (run.Fork is { } fork)
@@ -140,7 +135,7 @@ public partial class RaceSession : RefCounted
         _winnerKind = m.Kind;
     }
 
-    public bool Tick(double dt, VehicleDynamics first, VehicleDynamics? second, SandSimulation sand)
+    public bool Tick(double dt, VehicleDynamics first, VehicleDynamics? second)
     {
         if (Ended || _mode is Mode.Free or Mode.Build) return false;
         Clock += dt;
@@ -156,7 +151,7 @@ public partial class RaceSession : RefCounted
                 r.sixty = Clock;
             if (_mode == Mode.Style) r.Style(m, dt);
             else if (_mode == Mode.Follow && i == 0) Lead(r, m, at);
-            else Gate(r, m, at, sand, dt);
+            else Gate(r, m, at, dt);
             r.Last = at;
             complete &= r.finished > 0;
         }
@@ -199,13 +194,6 @@ public partial class RaceSession : RefCounted
         else if (a.finished == 0 && (b == null || b.finished == 0))
         {
             Message = "TIME UP";
-            if (_mode == Mode.Climb)
-            {
-                double height = Max(a.rise, b?.rise ?? 0);
-                Message = $"{Points(height / .3048)} FT CLIMBED";
-                Reward = Min(100, (int)Floor(height * 2));
-                if (b != null && Abs(a.rise - b.rise) > .15) won = Sign(a.rise - b.rise);
-            }
         }
         else
         {

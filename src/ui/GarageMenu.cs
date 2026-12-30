@@ -176,21 +176,21 @@ public partial class GarageMenu : RefCounted
                 {
                     g.showcase();
                 }
-                int focus = target == "Drop zone" ? RideEvents.FREE : ModePicker.activity(g, target);
+                int focus = target == "Drop zone" ? RideEvents.FREE : ModePicker.activity(target);
                 if (focus >= 0 && !ModePicker.locked(g, target))
                 {
                     g.activity = focus;
                 }
                 return true;
             }
-            if ((cmd is "ok" or "next_tab") && ModePicker.activity(g, action) >= 0)
+            if ((cmd is "ok" or "next_tab") && ModePicker.activity(action) >= 0)
             {
                 if (ModePicker.locked(g, action))
                 {
                     g.notify_user("Save a course on this landscape first");
                     return true;
                 }
-                g.activity = ModePicker.activity(g, action);
+                g.activity = ModePicker.activity(action);
                 if (cmd == "next_tab")
                 {
                     enter(g, "Ride setup");
@@ -253,7 +253,7 @@ public partial class GarageMenu : RefCounted
         if (picking())
         {
             ModePicker.draw(ui, s, visible, selected, HINTS.GetValueOrDefault(selected, "").AsString());
-            if (ModePicker.activity(g, selected) >= 0 || (selected is "Tow rescue" or "Ride setup" or "Workshop" or "Drop zone"))
+            if (ModePicker.activity(selected) >= 0 || (selected is "Tow rescue" or "Ride setup" or "Workshop" or "Drop zone"))
             {
                 vehicle_info(ui, s, selected);
             }
@@ -351,9 +351,9 @@ public partial class GarageMenu : RefCounted
         {
             detail = g.rescue_best == 0 ? "FIRST ATTEMPT" : string.Format(CultureInfo.InvariantCulture, "{0} CLEARED     /     BEST   {1:F2} S", g.rescue_count, g.rescue_best);
         }
-        else if (selected == "Activity" || ModePicker.activity(g, selected) >= 0)
+        else if (selected == "Activity" || ModePicker.activity(selected) >= 0)
         {
-            int kind = selected == "Activity" || page == "Ride setup" ? g.activity : ModePicker.activity(g, selected);
+            int kind = selected == "Activity" || page == "Ride setup" ? g.activity : ModePicker.activity(selected);
             string key = RideEvents.record_key(kind);
             if (g.@event.records.ContainsKey(key))
             {

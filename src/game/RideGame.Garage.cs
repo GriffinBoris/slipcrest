@@ -117,10 +117,6 @@ public partial class RideGame
             {
                 return PARK_START + 5;
             }
-            if (activity == RideEvents.CLIMB)
-            {
-                return PARK_START;
-            }
             if (activity == RideEvents.SPRINT)
             {
                 return 0;

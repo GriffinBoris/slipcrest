@@ -76,28 +76,14 @@ func run():
 	g.press(-2, "reset")
 	expect(ev.countdown > 2.9 and ev.ghost_samples.size() > 40, "retry loads recorded best")
 	g.garage()
-	g.activity = spec.RideEventsClimb
 	g.layout = 2
-	select_item(g, "Ride")
-	g.press(-3, "ok")
-	expect(g.active == 2 and ev.kind == spec.RideEventsClimb and g.layout == 2, "split climb")
-	drive(g, 16.)
-	expect(ev.ended and ev.run[0].finished > 0. and ev.run[1].finished > 0., "two complete climbs")
-	print("Climb  ", ev.message, " ", ev.run[0].rise, " ", ev.run[1].rise)
-	expect(ev.run[0].rise > 32. and ev.run[1].rise > 32., "real elevation gain")
-	expect(
-		ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best and ev.credits == 325,
-		"each route keeps its record"
-	)
-	g.pause_ride()
-	select_item(g, "Retry event")
-	expect(ev.countdown == 3. and ev.run[0].next == 0, "fresh countdown")
-	g.garage()
 	g.activity = spec.RideEventsDrag
 	g.selection = [4, 5]
 	select_item(g, "Ride")
 	g.press(-3, "ok")
 	drive(g, 27.)
+	expect(g.active == 2 and g.layout == 2 and ev.credits == 325, "split drag pays both finishers")
+	expect(ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best, "each route keeps its record")
 	print(
 		"Salt Flats  ",
 		ev.message,
@@ -114,6 +100,9 @@ func run():
 		var r = ev.run[i]
 		expect(ev.ended and r.finished > 0. and r.next == 4, "standing half mile %d" % i)
 		expect(r.sixty > 0. and r.sixty < 5. and r.trap > 105., "0-60 and trap %d" % i)
+	g.pause_ride()
+	select_item(g, "Retry event")
+	expect(ev.countdown == 3. and ev.run[0].next == 0, "fresh countdown")
 	g.garage()
 	g.selection = [0, 1]
 	g.activity = spec.RideEventsStyle
@@ -243,7 +232,7 @@ func run():
 		"persistent rewards and route"
 	)
 	g.free()
-	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsClimb), RideEventsApi.record_key(spec.RideEventsCustom) + "-0", "7"]:
+	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsCustom) + "-0", RideEventsApi.record_key(spec.RideEventsDrag)]:
 		DirAccess.remove_absolute(
 			ProjectSettings.globalize_path(profile.get_basename() + "-ghost-" + str(key) + ".dat")
 		)
