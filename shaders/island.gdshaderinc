@@ -8,7 +8,7 @@ global uniform sampler2D island_grade : repeat_disable, filter_linear_mipmap_ani
 global uniform sampler2D island_cover : repeat_disable, filter_linear_mipmap;  // Sand, turf, litter, mud
 global uniform sampler2D island_rock : repeat_disable, filter_linear_mipmap;   // Lava, sandstone, salt, gravel
 global uniform sampler2D island_tint : repeat_disable, filter_linear_mipmap;   // sRGB from afar, then track wear
-global uniform sampler2D island_state : repeat_disable, filter_linear;         // Moisture, loose cover, growth
+global uniform sampler2D island_state : repeat_disable, filter_linear;         // Moisture, loose cover, growth, track
 global uniform sampler2D island_level : repeat_disable, filter_linear;         // Lakes and streams
 global uniform sampler2D island_shore : repeat_disable, filter_linear;         // Metres inland, share of the swell
 global uniform sampler2D island_rim_a : repeat_disable, filter_linear;         // Horizon in eight directions
@@ -44,6 +44,18 @@ Land land_at(vec2 p){
 	return Land(textureLod(island_cover,uv,0.),textureLod(island_rock,uv,0.),textureLod(island_tint,uv,0.).a);
 }
 
+// Metres to the middle of the nearest track. Matches Island.Line.
+float track_line(vec2 p){
+	vec2 at=(p+4096.)*.25;
+	// The corners in the order of textureGather: below left, then round to the left.
+	vec4 s=round(textureGather(island_state,(floor(at)+1.)/2048.,3)*255.)-128.;
+	vec4 far=abs(s);
+	float near=min(min(far.x,far.y),min(far.z,far.w));
+	float anchor=far.x<=near?s.x:far.y<=near?s.y:far.z<=near?s.z:s.w;
+	s*=mix(vec4(1.),vec4(-1.),vec4(lessThan(s*anchor,vec4(0.)))*vec4(greaterThan(far+near,vec4(60.))));
+	vec2 f=fract(at);
+	return .1*abs(mix(mix(s.w,s.z,f.x),mix(s.x,s.y,f.x),f.y));
+}
 // Metres. Below -60 there is no lake or stream near.
 float standing(vec2 p){return textureLod(island_level,coarse_uv(p),0.).r*511.9921875-64.;}
 // Metres from the shoreline, negative at sea, then the share of the swell.

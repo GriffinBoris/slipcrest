@@ -29,6 +29,8 @@ public readonly record struct Mixture
     public double Stones { get; init; }
     public double Plates { get; init; }
     public double Blocks { get; init; }
+    /// <summary>How far beds stand out of a wall as ledges.</summary>
+    public double Beds { get; init; }
     /// <summary>Dust a dry tire raises, and its colour in linear light.</summary>
     public double Dust { get; init; }
     public Vector3 Colour { get; init; }
@@ -40,8 +42,8 @@ public readonly record struct Mixture
         new() { Grip = 1.02, Slip = .24, Loose = .16, Cap = .05, Damp = .7, Clay = .3, Swell = .35, Hummock = .42, Dust = .22, Colour = new(.30f, .22f, .13f) },
         new() { Grip = .95, Slip = .22, Loose = .40, Cap = .11, Damp = .8, Clay = .6, Hummock = 1, Dust = .12, Colour = new(.17f, .12f, .07f) },
         new() { Grip = .9, Loose = .62, Cap = .12, Damp = 1, Clay = 1, Hummock = .3, Dust = .1, Colour = new(.20f, .16f, .12f) },
-        new() { Grip = 1.06, Slip = .32, Loose = .06, Cap = .03, Damp = .1, Blocks = 1, Dust = .16, Colour = new(.11f, .10f, .095f) },
-        new() { Grip = 1.12, Slip = .30, Loose = .05, Cap = .03, Damp = .1, Plates = .3, Dust = .3, Colour = new(.55f, .27f, .15f) },
+        new() { Grip = 1.06, Slip = .32, Loose = .06, Cap = .03, Damp = .1, Blocks = 1, Beds = 1, Dust = .16, Colour = new(.11f, .10f, .095f) },
+        new() { Grip = 1.12, Slip = .30, Loose = .05, Cap = .03, Damp = .1, Plates = .3, Beds = 1, Dust = .3, Colour = new(.55f, .27f, .15f) },
         new() { Grip = 1.03, Slip = .3, Loose = .08, Cap = .04, Damp = .3, Clay = .3, Plates = 1, Dust = .7, Colour = new(.76f, .70f, .62f) },
         new() { Grip = .96, Slip = .1, Loose = .24, Drifts = .15, Cap = .05, Damp = .3, Clay = .05, Stones = 1, Dust = .5, Colour = new(.36f, .30f, .23f) }
     ];
@@ -56,6 +58,7 @@ public readonly record struct Mixture
         Clay = Clay + share * m.Clay, Packs = Packs + share * m.Packs,
         Swell = Swell + share * m.Swell, Hummock = Hummock + share * m.Hummock,
         Stones = Stones + share * m.Stones, Plates = Plates + share * m.Plates, Blocks = Blocks + share * m.Blocks,
+        Beds = Beds + share * m.Beds,
         Dust = Dust + share * m.Dust, Colour = Colour + (float)share * m.Colour
     };
 }

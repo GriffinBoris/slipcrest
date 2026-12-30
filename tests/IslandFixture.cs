@@ -38,6 +38,10 @@ public partial class IslandFixture : RefCounted
     public Vector2 Wave(double run, double side, double depth, double height, double t) =>
         new((float)Swell.Level(run, side, depth, height, t, out double spill), (float)spill);
     public double Level(Vector2 p, double t) => Water.Level(p.X, p.Y, t);
+    public double Slope(Vector2 p) => Island.Slope(p.X, p.Y);
+    public double Wear(Vector2 p) => Island.Wear(p.X, p.Y);
+    public double Line(Vector2 p) => Island.Line(p.X, p.Y);
+    public double Grip(Sand sand, Vector2 p) => sand.soil.Grip(p.X, p.Y, default);
     public double Depth(Sand sand, Vector2 p) => sand.soil.Water(p.X, p.Y, sand.height(p.X, p.Y)).Depth;
     public Vector2 Bed(Sand sand, Vector2 p) => sand.sheet(p.X, p.Y);
     public int RoomStart(FriendLink link, int site) => link.Launch(site);
@@ -66,6 +70,19 @@ public partial class IslandFixture : RefCounted
             p += .5f * (inland - Island.Shore(p.X, p.Y).X) * climb.Normalized();
         }
         return p;
+    }
+
+    /// <summary>The nearest level spot whose lake or stream is this deep and runs at
+    /// least so fast. A new bake may move a river, but never this answer.</summary>
+    public static Vector2 Pool(Vector2 near, double depth, double pace)
+    {
+        for (int i = 0; i < 20000; i++)
+        {
+            var p = near + Vector2.FromAngle(i * 2.39996323f) * (2 * MathF.Sqrt(i));
+            if (Abs(Island.Standing(p.X, p.Y) - Island.Height(p.X, p.Y) - depth) < .06
+                && Island.Slope(p.X, p.Y) < .09 && Island.Flow(p.X, p.Y).Length() >= pace) return p;
+        }
+        throw new InvalidOperationException($"No water {depth} m deep near {near}");
     }
 
     /// <summary>The middle cell of the tile near The Blow that stands most in the

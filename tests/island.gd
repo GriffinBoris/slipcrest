@@ -83,6 +83,78 @@ func materials(s: Sand):
 	expect(gold.r > gold.b + .1 and gold.get_luminance() > 2. * black.get_luminance(), "gold dunes, black ash")
 
 
+# What a steep slope does to soil, to sand and to rock.
+func slopes(s: Sand):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var soil := 0.
+	var steep := 0
+	var slide := 0.
+	var slides := 0
+	var gentle := 0.
+	var level := 0
+	var ledge := 0.
+	var step := 0.
+	for i in 60000:
+		var p := Vector2(rng.randf_range(-2700., 2700.), rng.randf_range(-2900., 2400.))
+		var h: float = lab.Height(p)
+		if h < 3. or lab.Wear(p) > .02: continue
+		var slope: float = lab.Slope(p)
+		var sand: float = lab.Share(p, SAND)
+		if slope > .95:
+			steep += 1
+			soil += lab.Share(p, TURF) + lab.Share(p, LITTER) + lab.Share(p, MUD)
+		elif slope > .60 and slope < .68 and sand > .9:
+			slides += 1
+			slide += lab.Grip(s, p)
+		elif slope < .3 and sand > .98:
+			level += 1
+			gentle += lab.Grip(s, p)
+		if slope > 1.7 and steep % 12 == 0:
+			# Down the wall a centimetre at a time.
+			var fall := Vector2(lab.Height(p - Vector2(1., 0.)) - lab.Height(p + Vector2(1., 0.)),
+				lab.Height(p - Vector2(0., 1.)) - lab.Height(p + Vector2(0., 1.))).normalized()
+			var last: float = s.height(p.x, p.y)
+			for k in 300:
+				var q := p + fall * k * .01
+				var top: float = s.height(q.x, q.y)
+				step = maxf(step, absf(top - last))
+				ledge = maxf(ledge, absf(top - lab.Height(q)))
+				last = top
+	expect(steep > 500 and soil / steep < .05, "rock shows where it is steep, %.3f soil on %d spots" % [soil / steep, steep])
+	expect(slides > 60 and slide / slides < .62 * gentle / level,
+		"a slip face gives way, grip %.2f against %.2f on %d spots" % [slide / slides, gentle / level, slides])
+	expect(ledge > .8 and ledge < 4., "beds step out of a wall, %.2f m" % ledge)
+	expect(step < .30, "every ledge can be followed, %.2f m in a centimetre" % step)
+
+
+# Wheels have pressed two lines into the soft ground of a track.
+func ruts(s: Sand):
+	var rise := {0.: 0., .82: 0., 1.75: 0.}
+	var spots := 0
+	var step := 0.
+	for id in lab.Count:
+		for at in range(30, int(lab.Length(id)) - 30, 23):
+			var p: Vector2 = lab.Point(id, at)
+			var ahead: Vector2 = lab.Point(id, at + 2.) - p
+			if lab.Wear(p) < .6 or lab.Share(p, TURF) + lab.Share(p, SAND) < .8: continue
+			var side := ahead.normalized().orthogonal()
+			spots += 1
+			for away in rise:
+				for hand in [-1., 1.]:
+					var q: Vector2 = p + side * away * hand
+					rise[away] += .5 * (s.height(q.x, q.y) - lab.Height(q))
+			var last := 3.
+			for k in 120:
+				var line: float = lab.Line(p + side * (.05 * k - 3.))
+				if k > 0: step = maxf(step, absf(line - last))
+				last = line
+	for away in rise: rise[away] *= 100. / maxi(1, spots)
+	expect(spots > 100 and rise[.82] < rise[0.] - .8 and rise[.82] < rise[1.75] - 1.2,
+		"ruts lie %.1f cm deep, the crown %.1f, the banks %.1f, on %d spots" % [-rise[.82], rise[0.], rise[1.75], spots])
+	expect(step < .09, "and no sample shows in them, %.3f m in 5 cm" % step)
+
+
 # The nearest water two metres deep.
 func afloat(from: Vector2) -> Vector2:
 	for r in range(10, 600, 10):
@@ -196,6 +268,8 @@ func run():
 	var s := Sand.new()
 	survey(s)
 	materials(s)
+	slopes(s)
+	ruts(s)
 	tide(s)
 	dispatch()
 	shore()

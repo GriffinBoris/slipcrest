@@ -70,6 +70,12 @@ func check_art(field: Field):
 				or field.gravel.get_shader_parameter(key) != lumps:
 			failures += 1
 			printerr("FAIL relief missing, unfiltered or not shared with the stones ", key)
+	for key in ["drift_map", "slide_map"]:
+		var relief: Texture2D = field.material.get_shader_parameter(key)
+		checks += 1
+		if not relief or relief.get_width() != 1024 or not relief.get_image().has_mipmaps():
+			failures += 1
+			printerr("FAIL relief from afar missing or unfiltered ", key)
 	checks += 1
 	if (
 		field.gravel.get_shader_parameter("cuts") != field.cuts

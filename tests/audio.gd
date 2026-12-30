@@ -1,6 +1,7 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
+static var island = load("res://tests/IslandFixture.cs").new()
 static var Sound = load("res://src/audio/EngineSound.cs")
 static var Machine = load("res://src/simulation/vehicles/Machine.cs")
 static var Sand = load("res://src/simulation/terrain/Sand.cs")
@@ -174,7 +175,7 @@ func surroundings(ground):
 	motor.setup(0, -1)
 	for player in motor.players:
 		retiring.append(weakref(player.get_stream_playback()))
-	m.spawn(spec.PlaceAt(spec.PlaceIds[0]))
+	m.spawn(island.Strand(134., 20.))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("surf") > .01, "shoreline surf")
 	m.spawn(spec.PlaceAt(spec.PlaceIds[11]))
@@ -183,7 +184,7 @@ func surroundings(ground):
 	m.spawn(Vector2(-400., -700.))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("leaves") > .01, "leaves in the woods")
-	m.spawn(Vector2(-492., -572.))
+	m.spawn(island.Pool(Vector2(-528., -532.), .35, .4))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("creek") > .01, "running stream")
 	m.spawn(spec.PlaceAt(spec.PlaceIds[9]))

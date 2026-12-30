@@ -46,13 +46,13 @@ public partial class VegetationWorld : RefCounted
 
     // Dry ground with room for roots: no water, traffic, salt or bare rock.
     private static bool Open(Vector2 p) => Island.Height(p.X, p.Y) is > 2.4 and var h && h > Island.Standing(p.X, p.Y) + .4
-        && Island.Wear(p.X, p.Y) < .12 && Island.Share(p.X, p.Y, Soil.Salt) < .2 && Slab.At(p.X, p.Y) == null;
+        && Island.Wear(p.X, p.Y) < .12 && Island.Share(p.X, p.Y, Soil.Salt) < .2;
 
     // How well plants of open country do: poorly on loose dunes, and never in the
     // shade of the woods or on young lava.
     private static double Hold(Vector2 p) => Island.Share(p.X, p.Y, Soil.Sand) * (1 - .9 * Smooth(.8, 3, Island.Loose(p.X, p.Y)))
         + .9 * Island.Share(p.X, p.Y, Soil.Turf) + .75 * Island.Share(p.X, p.Y, Soil.Gravel)
-        + .4 * Island.Share(p.X, p.Y, Soil.Sandstone) + .12 * Island.Share(p.X, p.Y, Soil.Lava);
+        + .4 * Island.Share(p.X, p.Y, Soil.Sandstone);
 
     private Plant[] Colony(TerrainField field, long seed, Vector2I key)
     {

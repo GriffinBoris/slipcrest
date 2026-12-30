@@ -29,12 +29,8 @@ public partial class TerrainField : RefCounted
         return image;
     }
 
-    /// <summary>The surveyed bed, with fine squares where a wheel has to feel ledges.</summary>
-    public double Base(double x, double z) =>
-        Island.Height(x, z) + (Slab.At(x, z)?.Rise(x, z) ?? 0);
-
-    // The bed as the mesh shows it, before the boulders that stand on it.
-    internal double Drawn(double x, double z) => Base(x, z) - (Slab.At(x, z)?.Boulder(x, z) ?? 0);
+    /// <summary>The surveyed bed.</summary>
+    public double Base(double x, double z) => Island.Height(x, z);
 
     // The one place where ground can lie below ground. A tunnel floor belongs to
     // whatever is under the hill at this height, so the answer needs no memory.
@@ -118,14 +114,28 @@ public partial class TerrainField : RefCounted
     /// <summary>Everything about the undisturbed ground at one point.</summary>
     internal readonly record struct Bed(double Lift, double Loose, Vector2 Layer, Mixture Soil);
 
+    /// <summary>The section of a worn track: X is its height as a share of the ruts,
+    /// with a bank outside them, and Y is one in a rut. Matches ruts().</summary>
+    private static Vector2 Ruts(double x, double z)
+    {
+        double away = Island.Line(x, z) + .2 * Sin(.131 * x + .087 * z + 1.3 * Sin(.049 * z - .037 * x));
+        double rut = Max(0, 1 - Square((away - .82) / .55)), bank = Max(0, 1 - Square((away - 1.75) / .6));
+        rut *= rut;
+        return new((float)(.45 * bank * bank - rut), (float)rut);
+    }
+
+    private static double Square(double a) => a * a;
+
     // Traffic wears the relief down and packs what is left.
     private static double Lift(double x, double z, in Mixture m, double wear, out double softness)
     {
         var swell = m.Swell > .001 || m.Drifts > .001 ? Swell(x, z) : new(0, .5f);
         double lift = m.Swell * swell.X + Rubble(x, z, m);
         if (m.Hummock > .001) lift += m.Hummock * Soil(x, z);
+        if (m.Beds > .3) lift += Ledges(x, z, Smooth(.3, .8, m.Beds));
         softness = swell.Y;
-        return lift * (1 - .7 * wear);
+        lift *= 1 - .7 * wear;
+        return wear > .02 ? lift + .5 * m.Cap * wear * Ruts(x, z).X : lift;
     }
 
     /// <summary>The height of the finished ground over the survey.</summary>
@@ -138,11 +148,18 @@ public partial class TerrainField : RefCounted
         if (m.Drifts > .001)
         {
             double zone = Drift(x, z);
-            loose += m.Drifts * (Mix(softness, zone > 0 ? .995 : .08, .69 * Abs(zone)) - .5);
+            double drift = Mix(softness, zone > 0 ? .995 : .08, .69 * Abs(zone));
+            loose += m.Drifts * (Mix(drift, 1, Slip(x, z)) - .5);
         }
+        if (wear > .02) wear *= .6 + .4 * Ruts(x, z).Y;
         loose = Mix(Clamp(loose, 0, 1), .12, .8 * wear);
         return new(lift, loose, Layering(x, z, loose, m.Cap, m.Damp), m);
     }
+
+    /// <summary>How close the bed is to the slope at which sand runs, from 0 to 1.
+    /// A slip face is nothing but sand that has just slid, so it lies loose all
+    /// through and has no strength left to push against.</summary>
+    internal static double Slip(double x, double z) => Smooth(.48, .61, Island.Slope(x, z));
 
     /// <summary>X is the depth at which the bed turns firm, Y how damp it is there.</summary>
     internal static Vector2 Layering(double x, double z, double loose, double cap, double damp)

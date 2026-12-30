@@ -8,7 +8,15 @@ namespace Slipcrest.Simulation.Terrain;
 internal static partial class Island
 {
     internal static Image HeightImage() => Image.CreateFromData(Fine, Fine, false, Image.Format.R16, Relief);
-    internal static Image StateImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, States);
+
+    /// <summary>Moisture, loose cover, growth and the distance to a track plus 128.</summary>
+    internal static Image StateImage()
+    {
+        var data = (byte[])States.Clone();
+        for (int i = 0; i < Lines.Length; i++) data[4 * i + 3] = (byte)(Lines[i] + 128);
+        return Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, data);
+    }
+
     internal static Image FlowImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rg8, Flows);
     internal static Image LevelImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.R16, Bytes(Levels));
     internal static Image ShoreImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rg16, Bytes(Shores));

@@ -48,10 +48,11 @@ void vertex(){
 		float size=grain(seed-33.);
 		float warm=grain(seed+7.);
 		// Far tufts have fewer, broader blades for the same cover.
-		float turf=(1.-land.wear)*smoothstep(.12,.66,land.soft.y+.30*land.soft.z*mottling+.34*(grain(cell+19.)-.5)+.3*(mottling-.5));
+		float bare=trodden(p,land.wear);
+		float turf=(1.-bare)*smoothstep(.12,.66,land.soft.y+.30*land.soft.z*mottling+.34*(grain(cell+19.)-.5)+.3*(mottling-.5));
 		bool blade=painted?pick<turf*2.1-.25:pick<turf*.8;
 		float settled=grain(seed+61.);
-		float litter=painted?0.:land.soft.z*(1.-.7*land.wear);
+		float litter=painted?0.:land.soft.z*(1.-.7*bare);
 		// Most cells stay bare. Leave before reading tracks and dunes for them.
 		if(blade || settled<litter*.90){
 		vec2 crowns=vec2(0.);
