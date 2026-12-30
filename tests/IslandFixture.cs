@@ -71,7 +71,7 @@ public partial class IslandFixture : RefCounted
     public Vector2 Point(int id, double station) => Trail.All[id].At((float)station);
 
     /// <summary>Follow a line at a steady pace and report how it went.</summary>
-    public GDict Ride(Vector2[] line, int model, double pace, double limit = 60)
+    public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false)
     {
         using var sand = new Sand();
         using var scenery = new DesertMap();
@@ -79,9 +79,10 @@ public partial class IslandFixture : RefCounted
         using var riders = new GArray { rider };
         var nose = line[1] - line[0];
         rider.spawn(line[0], Atan2(nose.X, nose.Y));
+        if (under) rider.physics.Spawn(sand.soil, line[0], Atan2(nose.X, nose.Y), sand.soil.Base(line[0].X, line[0].Y, -100));
         int goal = 1, tick = 0;
         string trace = "";
-        double air = 0, sunk = 0, jolt = 0, off = 0, wet = 0;
+        double air = 0, buried = 0, sunk = 0, jolt = 0, off = 0, wet = 0;
         for (; tick < limit * 120 && goal < line.Length && rider.crash_count == 0; tick++)
         {
             var p = new Vector2(rider.p.X, rider.p.Z);
@@ -123,12 +124,13 @@ public partial class IslandFixture : RefCounted
             air = Max(air, rider.air);
             wet = Max(wet, Depth(sand, p));
             if (tick % 120 == 0) trace += $" {goal}:{speed:0.0}/{target:0.0}/{Mathf.RadToDeg(turn):0}{(rider.bogged ? "b" : "")}{(rider.grounded ? "" : "a")}";
-            sunk = Max(sunk, sand.@base(rider.p.X, rider.p.Z) - rider.p.Y);
+            sunk = Max(sunk, sand.soil.Base(rider.p.X, rider.p.Z, rider.p.Y) - rider.p.Y);
+            if (sand.soil.Under(rider.p.X, rider.p.Z, rider.p.Y)) buried += Dt;
         }
         return new()
         {
             ["done"] = goal >= line.Length, ["goal"] = goal, ["seconds"] = tick * Dt, ["crashes"] = rider.crash_count, ["air"] = air, ["off"] = off,
-            ["sunk"] = sunk, ["jolt"] = jolt, ["wet"] = wet, ["at"] = rider.p, ["finite"] = rider.p.IsFinite(), ["trace"] = trace
+            ["sunk"] = sunk, ["under"] = buried, ["jolt"] = jolt, ["wet"] = wet, ["at"] = rider.p, ["finite"] = rider.p.IsFinite(), ["trace"] = trace
         };
     }
 

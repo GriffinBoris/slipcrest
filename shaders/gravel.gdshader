@@ -11,6 +11,7 @@ varying float crumb;
 // it is in view long before the small ones around it.
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
+#include "res://shaders/holes.gdshaderinc"
 const vec2 STONES=vec2(688.,593.);
 vec2 largest(vec2 block){
 	vec2 best=vec2(0.);
@@ -73,7 +74,7 @@ void vertex(){
 		vec3 rock=mix(vec3(.300,.215,.150),vec3(.520,.415,.300),colour)*clamp(2.4*dot(earth,vec3(.27,.61,.12)),.12,1.1);
 		stone=mix(rock,earth*mix(.75,1.7,colour),smoothstep(.1,.5,rocky));
 	}
-	radius*=taken?0.:fall;
+	radius*=taken || hole_at(p)<.15?0.:fall;
 	crumb=1.-smoothstep(.015,.06,radius);
 	if(radius>.0007){
 		vec2 cover=lump_cover(p,land,lean_at(p,2.))*(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));

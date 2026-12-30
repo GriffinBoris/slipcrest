@@ -26,6 +26,8 @@ internal sealed class LandmarkSolids
         _blocks.Add(new(pose * solid.At, (pose.Basis * solid.Turn).Orthonormalized(), solid.Half * scale, solid.Radius * scale));
     }
 
+    internal void Add(in Block block) => _blocks.Add(block);
+
     /// <summary>Sort the solids into squares once all of them stand.</summary>
     internal void Settle()
     {

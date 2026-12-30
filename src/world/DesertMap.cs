@@ -63,7 +63,7 @@ public partial class DesertMap : RefCounted
     {
         foreach (ref readonly var place in Places.All)
             if (p.DistanceSquaredTo(place.At) < 34 * 34) return true;
-        if (RideEvents.Runway(p.X, p.Y) || Slab.At(p.X, p.Y) != null) return true;
+        if (RideEvents.Runway(p.X, p.Y) || Slab.At(p.X, p.Y) != null || Groundwork.Taken(p.X, p.Y, 8)) return true;
         if (Island.Share(p.X, p.Y, Soil.Salt) > .3) return true;
         for (int i = 0; i < 4; i++)
         {

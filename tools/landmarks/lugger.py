@@ -124,7 +124,7 @@ def lugger():
     t = np.linspace(-0.96, 0.96, 26)
     edge = 2.15 * np.sqrt(1 - t**2) ** 1.2
     port, sea = np.stack([-edge - 0.05, t * 7.6], -1), np.stack([edge * 0.92, t * 7.6], -1)
-    banks(kit, [(port[::-1], 0.50, 1.9), (port, 0.55, 1.6), (sea, 0.22, 1.1), (sea[::-1], 0.30, 1.4)], 12)
+    banks(kit, [(port[::-1], 0.50, 1.9), (port, 0.55, 1.6), (sea, 0.22, 1.1), (sea[::-1], 0.30, 1.4)], 12, 2.1)
     kit.bake(samples=96)
     kit.write(0.008)
 

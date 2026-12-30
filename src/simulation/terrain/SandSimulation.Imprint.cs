@@ -36,6 +36,7 @@ public partial class SandSimulation
         double rotation, double radius, double omega, Vector2 heading, double shear, double lateral,
         double loose, double plunge, double caught, double sink, double drive, int tread)
     {
+        if (Under(pos.X, pos.Z, pos.Y)) return default;
         if (Stream != null) return Stream.Record(this, pos, last, width, load, slip, rotation, radius, omega, heading,
             shear, lateral, loose, plunge, caught, sink, drive, tread);
         return Sweep(pos, last, width, load, slip, dt, rotation, radius, omega, heading, shear, lateral,

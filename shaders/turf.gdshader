@@ -8,6 +8,7 @@ uniform vec4 flow;
 uniform float reach=15.3;
 #include "res://shaders/canopy.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
+#include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
 varying vec3 tint;
 varying float thin;
@@ -33,7 +34,7 @@ void vertex(){
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
 	Land land=Land(vec4(0.),vec4(0.),0.);
-	if(fade>.01)land=land_at(p);
+	if(fade>.01 && hole_at(p)>.2)land=land_at(p);
 	if(land.soft.y+land.soft.z>.06){
 		vec2 q=wind(p);
 		vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);

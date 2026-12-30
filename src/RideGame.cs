@@ -122,6 +122,7 @@ public partial class RideGame : Node
     internal void WaterAt(double time)
     {
         _ocean?.Sync(this, time);
+        ShowLandmarks(time);
         time += sand.sky_offset;
         foreach (var field in fields) field.As<GroundMesh>().TimeSurf(time);
     }
@@ -216,6 +217,7 @@ public partial class RideGame : Node
             if (!Interactive) steps.Add("Preparing the suspension", 5, _warm_simulation);
             steps.Add("Bringing in wildlife", 5, () => desert.AddChild(life = new LivingDesert()));
             steps.Add("Filling the waterways", 5, PrepareWater);
+            PrepareLandmarks(steps);
         }
         steps.Add("Setting up the garage", 3, PrepareGarage);
         steps.Add("Tuning engines", 3, EngineSound.buses);

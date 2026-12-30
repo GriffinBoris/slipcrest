@@ -557,9 +557,12 @@ def girder(kit, k):
     kit.bar(path, [(-0.08, -0.12), (0.08, -0.12), (0.08, -0.10), (0.012, -0.10), (0.012, 0.12), (-0.012, 0.12), (-0.012, -0.10), (-0.08, -0.10)], Y)
 
 
-def banks(kit, runs, seed):
-    """Sand heaped along lines on the ground: a start, an end, height and reach."""
-    rng = np.random.default_rng(seed)
+def banks(kit, runs, seed, yaw):
+    """Sand heaped along lines on the ground: a start, an end, height and reach. The
+    trade wind piles it up against the north side and draws it out behind the lee,
+    so this has to know the yaw of the landmark in Landmarks.Sites."""
+    c, s = np.cos(yaw), np.sin(yaw)
+    wind = np.array((-0.287 * c - 0.958 * s, -0.287 * s + 0.958 * c))
     kit.use(SAND, 1.0)
     for line, high, reach in runs:
         line = np.asarray(line, "f8")
@@ -570,7 +573,9 @@ def banks(kit, runs, seed):
         q = np.stack([t, 0 * t + seed], -1)
         heap = np.clip(0.50 + 0.55 * noise(q, 3.6, seed, 3), 0.06, 1.2) * smooth(0, 1.4, t) * smooth(0, 1.4, d[-1] - t)
         r = np.linspace(0, 1, 9)
-        wide = reach * (0.35 + 0.65 * heap)
+        lee = out @ wind
+        heap = heap * (1 - 0.45 * lee)
+        wide = reach * (0.35 + 0.65 * heap) * (1 + 1.3 * np.maximum(0, lee))
         P = p[:, None] + out[:, None] * (wide[:, None] * r[None])[..., None] - out[:, None] * 0.015
         y = high * heap[:, None] * (1 - r[None]) ** 1.8 * (1 + 0.14 * noise(P, 0.7, seed + 3)) - 0.035 * r[None] ** 2 + 0.012
         points, faces = np.stack([P[..., 0], y, P[..., 1]], -1), grid(len(t), 9)
@@ -631,7 +636,7 @@ def calloway():
             piece = []
     a = np.linspace(0, 2 * np.pi, 20)[::-1]
     runs += [(np.stack([-0.6 + 2.0 * np.cos(a), -5.2 + 2.2 * np.sin(a)], -1), 0.40, 1.3), (np.stack([13.5 + 2.1 * np.cos(a), 8.5 + 2.2 * np.sin(a)], -1), 0.30, 1.2)]
-    banks(kit, runs, 5)
+    banks(kit, runs, 5, 0.16)
     for k in range(6):
         kit.part(f"scrap{k}", 220)
         scrap(kit, k)

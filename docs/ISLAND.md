@@ -21,7 +21,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
-| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans one at 760, 1762. |
+| Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans the Slot Run at 133, 1627. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 
 ## Survey files

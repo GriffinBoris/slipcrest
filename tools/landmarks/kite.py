@@ -422,7 +422,7 @@ def kite():
             kit.place("marker", x, -165 + 30 * i, np.pi / 2 if x < -60 else -np.pi / 2, lean=0.6)
     kit.part("drifts", 260, DRAPED, SOFT)
     banks(kit, [(((s * (HALF + 0.15), -LONG / 2 * s), (s * (HALF + 0.15), LONG / 2 * s)), 0.34, 1.5) for s in (-1, 1)]
-          + [(((-HALF + 1.0, e * LONG / 2 * s + 2.4 * e * s), (HALF - 1.0, e * LONG / 2 * s + 2.4 * e * s))[::s], 0.09, 2.6) for e in (1,) for s in (-1, 1)], 8)
+          + [(((-HALF + 1.0, e * LONG / 2 * s + 2.4 * e * s), (HALF - 1.0, e * LONG / 2 * s + 2.4 * e * s))[::s], 0.09, 2.6) for e in (1,) for s in (-1, 1)], 8, 0.35)
     kit.roofed = True
     kit.bake(samples=110, ground=0.4, adapt=0.6)
     kit.write(0.025)

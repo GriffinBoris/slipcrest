@@ -4,6 +4,7 @@ shader_type spatial;
 varying float outlook;
 #define SUNLIT_GROUND (outlook*vec3(.365,.385,.40))
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/foothold.gdshaderinc"
 // Everything built or stranded on the island. Vertex colour is a tint around
 // neutral grey with the skylight that reaches the vertex in alpha. UV is in
 // metres with V along grain and drips. UV2 holds the kind of surface and its
@@ -13,9 +14,11 @@ uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
 uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
+// How the bare ground turns its colour into light, as in relic_drift.gdshader.
+uniform float bright=.95;
 // The skylight at the place where a loose piece lies in a tunnel.
 instance uniform float within=1.;
-const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17,FLUTED=18;
+const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17,FLUTED=18,BASALT=20;
 varying vec3 world;
 varying vec3 local;
 varying vec3 facing;
@@ -32,6 +35,7 @@ void vertex(){
 	// Beyond the sun's shadow map, a place that sees little sky gets no sun.
 	float far=smoothstep(34.,60.,distance(world,CAMERA_POSITION_WORLD));
 	cloudy=under_clouds(world);
+	FIND_FOOT(world)
 	outlook=smoothstep(0.,.42,COLOR.a*within);
 	rim_visibility=ridge_visibility(world,VERTEX.y)*mix(1.,smoothstep(.10,.55,COLOR.a*within),far);
 }
@@ -58,18 +62,18 @@ void fragment(){
 	float rough=.9;
 	float metal=0.;
 	vec3 glow=vec3(0.);
-	bool solid_rock=k==LAVA||k==STONE||k==SANDSTONE||k==SALT;
+	bool solid_rock=k==LAVA||k==STONE||k==SANDSTONE||k==SALT||k==BASALT;
 
 	if(solid_rock){
 		// Rock has no unwrapping. Blend three projections of the same scan.
-		float layer=k==LAVA?6.:k==SANDSTONE?8.:7.;
+		float layer=k==LAVA||k==BASALT?6.:k==SANDSTONE?8.:7.;
 		float scale=k==LAVA?.36:.45;
 		// One that hardly counts is not read.
 		vec3 w=pow(abs(normalize(facing)),vec3(6.));
 		w=max(w/(w.x+w.y+w.z)-.06,0.);
 		w/=w.x+w.y+w.z;
-		// Beds draw out the cracks of sandstone.
-		vec3 q=local*(k==SANDSTONE?vec3(.17,.60,.17):vec3(scale));
+		// Beds draw out the cracks of sandstone, and columns those of basalt.
+		vec3 q=local*(k==SANDSTONE?vec3(.17,.60,.17):k==BASALT?vec3(.42,.13,.42):vec3(scale));
 		vec3 qx=dFdx(q),qy=dFdy(q),cx=vec3(0.),cy=vec3(0.),cz=vec3(0.),fx=vec3(.5),fy=vec3(.5),fz=vec3(.5);
 		if(w.x>0.){cx=textureGrad(scans,vec3(q.zy,layer),qx.zy,qy.zy).rgb;fx=textureGrad(form,vec3(q.zy,layer),qx.zy,qy.zy).rgb;}
 		if(w.y>0.){cy=textureGrad(scans,vec3(q.xz,layer),qx.xz,qy.xz).rgb;fy=textureGrad(form,vec3(q.xz,layer),qx.xz,qy.xz).rgb;}
@@ -84,8 +88,26 @@ void fragment(){
 		if(k==LAVA){
 			// Fresh glassy skins, rusty clinker and pale salt or lichen on top.
 			finish=mix(finish*vec3(3.0,3.1,3.4),finish*vec3(6.2,3.9,2.7),smoothstep(.45,.85,broad)*wear);
-			finish=mix(finish,vec3(.21,.20,.165)*(.6+.8*fine),smoothstep(.55,.95,up.y)*smoothstep(.45,.8,broad)*(1.-wear)*.5);
+			finish=mix(finish,vec3(.15,.145,.115)*(.6+.8*fine),smoothstep(.55,.95,up.y)*smoothstep(.45,.8,broad)*(1.-wear)*.4);
+			// Out in the light it is as black as the flows of the ground. An eye
+			// that has grown used to a tunnel sees more in it.
+			finish*=mix(1.,.46,smoothstep(.35,.85,open));
 			rough=mix(rough,.55,.25);
+		}
+		else if(k==BASALT){
+			// Every column has weathered to its own grey, with rust in the oldest.
+			finish=mix(finish*vec3(3.3,3.4,3.6),finish*vec3(5.2,3.9,2.9),.55*smoothstep(.5,.85,broad));
+			// The gaps between columns are deep and never dry. Wear is one in them.
+			float gap=smoothstep(.45,1.,wear);
+			finish*=1.-.80*gap*gap;
+			// Cooling left a joint across every metre or two.
+			float joint=abs(fract(UV.y*.62+.31*sin(UV.y*.83+tint.x*40.))-.5)/.62;
+			joint=1.-smoothstep(.0,.030+footprint,joint+.02*fine);
+			finish*=1.-.55*joint*upright*(1.-.6*smoothstep(.02,.08,footprint));
+			// Birds whiten the crowns and lichen the dry side of them.
+			finish=mix(finish,vec3(.27,.26,.22)*(.6+.8*fine),smoothstep(.55,.95,up.y)*smoothstep(.40,.75,broad*.6+fine*.4)*smoothstep(5.,12.,world.y)*.6);
+			finish=mix(finish,vec3(.20,.155,.055)*(.6+.8*fine),smoothstep(.58,.80,broad)*smoothstep(.45,.7,fine)*smoothstep(4.,9.,world.y)*.35);
+			rough=mix(rough,.6,.3);
 		}
 		else if(k==SALT){
 			finish=mix(vec3(light),vec3(.33),.72)*2.35*mix(vec3(1.),vec3(1.02,.94,.90),wear*broad);
@@ -99,8 +121,10 @@ void fragment(){
 		if(k!=SALT){
 			// Rock stays dark and slimy as high as a tide reaches, see strewn.gdshader.
 			float line=world.y+.7*(broad-.5)+.3*(fine-.5);
-			float sea=1.-smoothstep(.85,1.75,line);
-			finish=mix(finish,vec3(.030,.034,.014)*(.6+fine),.6*(1.-smoothstep(.2,1.1,line)));
+			// The swell breaks high against rock that stands in open water.
+			float splash=k==BASALT?1.7+1.6*(texture(grain,world.xz*.021+.4).r-.35):0.;
+			float sea=1.-smoothstep(.85+splash*.6,1.75+splash,line);
+			finish=mix(finish,vec3(.030,.034,.014)*(.6+fine),.6*(1.-smoothstep(.2,1.1+.45*splash,line)));
 			finish*=1.-.5*sea;
 			rough=mix(rough,.30+.25*fine,.8*sea);
 		}
@@ -249,9 +273,9 @@ void fragment(){
 	}
 	else finish=sand*tint*(.74+.52*fine)*(.86+.28*broad);
 
-	// Blown sand and salt lie on ledges and stick to wet feet.
-	if(k<SALT||k>=ROPE&&k!=BRINE){
-		float dust=smoothstep(.55,.95,up.y)*(k==LAVA?.15:k==PLATE?.34:.62)*smoothstep(.02,.3,open)+(1.-smoothstep(-.1,.05+.9*fine*broad,local.y))*.4*(k==LAVA?0.:1.);
+	// Blown sand and salt lie on ledges.
+	if((k<SALT||k>=ROPE)&&k!=BRINE&&k!=LAVA&&k!=BASALT){
+		float dust=smoothstep(.55,.95,up.y)*(k==PLATE?.34:.62)*smoothstep(.02,.3,open);
 		dust*=.25+1.05*smoothstep(.25,.75,fine);
 		finish=mix(finish,sand*.82,clamp(dust,0.,.8));
 		rough=mix(rough,.95,dust);
@@ -264,6 +288,14 @@ void fragment(){
 		float turn=sign(ux.x*uy.y-ux.y*uy.x);
 		vec3 t=(dx*uy.y-dy*ux.y)*turn,b=(dy*ux.x-dx*uy.x)*turn;
 		NORMAL=normalize(NORMAL+slope.x*t/max(1e-7,length(t))+slope.y*b/max(1e-7,length(b)));
+	}
+
+	// Brine lies level in its pans, and glass is never buried.
+	if(k!=BRINE&&k!=LAMP&&k!=GLASS){
+		vec3 face=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+		settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,within);
+		NORMAL=normalize(mat3(VIEW_MATRIX)*face);
+		metal*=step(.3,over);
 	}
 
 	ALBEDO=finish*mix(.72,1.,open)*cloudy;

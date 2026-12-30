@@ -59,8 +59,8 @@ public partial class VehicleDynamics
         {
             Spinup = Smooth(.19, .50, demand - SettledDemand) * Smooth(.32, .83, demand);
             var run = new Vector2(basis.Z.X, basis.Z.Z).Normalized();
-            double x = pose.Origin.X, z = pose.Origin.Z;
-            double rise = sand.Base(x + run.X, z + run.Y) - sand.Base(x - run.X, z - run.Y);
+            double x = pose.Origin.X, y = pose.Origin.Y, z = pose.Origin.Z;
+            double rise = sand.Base(x + run.X, z + run.Y, y) - sand.Base(x - run.X, z - run.Y, y);
             ClimbLoad = Smooth(.05, .33, rise * .5) * Smooth(.42, .98, demand);
         }
         double walking = .72 * ClimbLoad * (1 - Smooth(.5, 8, magnitude));
@@ -87,7 +87,7 @@ public partial class VehicleDynamics
         SlipAngle = grounded ? Atan2(v.Dot(left), Max(2, v.Dot(nose))) : 0;
         // Everything slides on wet clay, so there a rider lets the tail hang out further.
         double mud = _wheels[0].moisture > .5
-            ? sand.Water(pose.Origin.X, pose.Origin.Z, sand.Height(pose.Origin.X, pose.Origin.Z)).Mud : 0;
+            ? sand.Water(pose.Origin.X, pose.Origin.Z, sand.Height(pose.Origin.X, pose.Origin.Z, pose.Origin.Y)).Mud : 0;
         Steer = Bars(steering, rack, speed, mud, grounded ? v + spin.Cross(basis.Z * _wheels[0].anchor.Z) : v, nose, left, spin.Y);
         PitchInput = Mathf.MoveToward(PitchInput, pitch, dt * 5);
         LeanInput = Mathf.MoveToward(LeanInput, roll, dt * 6);

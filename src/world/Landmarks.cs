@@ -17,11 +17,11 @@ public partial class Landmarks : Node3D
         new("lugger", new(2276, -720), 2.1f),
         new("lantern", new(2560, -2640), 2.5f),
         new("battery", new(-2230, -935), .97f, 22),
-        new("lava", new(-925, -160), .61f, 16),
+        new("lava", new(-898, -136), .95f, 16),
         new("kite", new(60, 670), .35f, 55),
         new("saltworks", new(-1400, 2070), .12f, 75),
         new("stacks", new(-2296, 1583), 0, 5),
-        new("arch", new(760, 1762), -1.31f),
+        new("arch", new(133, 1627), .46f),
         new("whale", new(2206, 1120), 1.37f)
     ];
 
@@ -37,7 +37,14 @@ public partial class Landmarks : Node3D
     {
         [LandmarkModel.Look.Solid] = Relic,
         [LandmarkModel.Look.Soft] = new(() => Paint("relic_drift")),
-        [LandmarkModel.Look.Beam] = new(() => Paint("relic_beam"))
+        [LandmarkModel.Look.Beam] = new(() => Paint("relic_beam")),
+        [LandmarkModel.Look.Rock] = new(() =>
+        {
+            var rock = Paint("arch");
+            Runtime.GroundMaterial.bind(rock);
+            rock.SetShaderParameter("sand_table", Runtime.GroundMesh.sand_table ??= Rendering.Terrain.SandDetail.CreateTable());
+            return rock;
+        })
     };
 
     // Parts that turn about the mark that carries their name, in radians per second.
@@ -70,6 +77,15 @@ public partial class Landmarks : Node3D
         Solids.Settle();
     }
 
+    internal Strewn? Strewn { get; private set; }
+
+    /// <summary>Spread the loose pieces of the whole island as the ride knows them.</summary>
+    internal void Strew()
+    {
+        AddChild(Strewn = new() { Name = "strewn" });
+        Strewn.Raise(Groundwork.Pieces.Model, Groundwork.Pieces.Pieces);
+    }
+
     /// <summary>Spread the loose pieces of an area once the landmarks in it stand.</summary>
     internal Strewn Strew(Rect2 area, Func<double, double, double> ground, Func<double, double, Strewn.Land> land)
     {
@@ -79,25 +95,40 @@ public partial class Landmarks : Node3D
         Solids.Settle();
         return strewn;
 
-        bool Taken(double x, double z, float reach)
-        {
-            var at = new Vector2((float)x, (float)z);
-            foreach (var site in Sites)
-                if (site.Clear > 0 && at.DistanceTo(site.At) < site.Clear + reach) return true;
-            foreach (var passage in Passages)
-                foreach (var hole in passage.Holes)
-                    if (hole.Edge(x, z) < reach + 1) return true;
-            return Solids.Near(new((float)x, (float)ground(x, z), (float)z), reach);
-        }
+        bool Taken(double x, double z, float reach) => Landmarks.Taken(x, z, reach, Passages, Solids, ground);
+    }
+
+    /// <summary>Whether the ground is cut away or built over.</summary>
+    internal static bool Covered(double x, double z, float reach, IEnumerable<Passage> passages, LandmarkSolids solids, Func<double, double, double> ground)
+    {
+        foreach (var passage in passages)
+            foreach (var hole in passage.Holes)
+                if (hole.Edge(x, z) < reach + 1) return true;
+        return solids.Near(new((float)x, (float)ground(x, z), (float)z), reach);
+    }
+
+    // How far the ground before a mouth stays free.
+    private const float Approach = 13;
+
+    /// <summary>Whether a landmark leaves no room here for anything else.</summary>
+    internal static bool Taken(double x, double z, float reach, IEnumerable<Passage> passages, LandmarkSolids solids, Func<double, double, double> ground)
+    {
+        var at = new Vector2((float)x, (float)z);
+        foreach (var site in Sites)
+            if (site.Clear > 0 && at.DistanceTo(site.At) < site.Clear + reach) return true;
+        foreach (var passage in passages)
+            foreach (var mouth in passage.Mouths)
+                if (at.DistanceTo(mouth) < Approach + reach) return true;
+        return Covered(x, z, reach, passages, solids, ground);
     }
 
     /// <summary>Banks of loose ground take the linear colour of the soil they lie on.</summary>
-    internal void Raise(Site site, LandmarkModel model, Func<double, double, double> ground, Func<double, double, Color> soil)
+    internal void Raise(Site site, LandmarkModel model, Func<double, double, double> ground, Func<double, double, Color> soil, Passage? passage = null)
     {
         var anchor = Pose(site.At, site.Yaw, ground);
         var root = new Node3D { Name = site.Model, Transform = anchor };
         AddChild(root);
-        var passage = model.Bores.Length == 0 ? null : Dig(model, anchor, ground);
+        if (model.Bores.Length > 0) passage ??= Dig(model, anchor, ground);
         if (passage != null) Passages.Add(passage);
         var placed = model.Places.ToLookup(place => place.Part);
         foreach (var part in model.Parts.Values)
@@ -108,7 +139,7 @@ public partial class Landmarks : Node3D
             if (part.Look == LandmarkModel.Look.Soft) laid = laid with { Shade = Match(part, anchor, soil) };
             var mesh = LandmarkModel.Mesh(laid);
             // Nothing lies below a tunnel floor.
-            var shadow = part.Look == LandmarkModel.Look.Solid && part.Seat != LandmarkModel.Seat.Floor ? LandmarkModel.Shadow(laid) : null;
+            var shadow = part.Look is LandmarkModel.Look.Solid or LandmarkModel.Look.Rock && part.Seat != LandmarkModel.Seat.Floor ? LandmarkModel.Shadow(laid) : null;
             bool turns = model.Marks.TryGetValue(part.Name, out var hub);
             if (!stands) Set(Transform3D.Identity, 1);
             foreach (var place in placed[part.Name]) Set(anchor.AffineInverse() * Stand(place, anchor, Below(part.Seat)), place.Light);
@@ -195,6 +226,11 @@ public partial class Landmarks : Node3D
             _spout.SetShaderParameter("age", (float)(clock - wave * period));
             _spout.SetShaderParameter("force", (float)Math.Clamp(.62 + .45 * push, .22, 1));
         }
+        // The foot of everything is as wet as the ground around it.
+        float surf = (float)(clock % Sea.Period);
+        foreach (var paint in Paints.Values)
+            if (paint.IsValueCreated) paint.Value.SetShaderParameter("surf_seconds", surf);
+        Strewn?.Wet(surf);
         if (dusk == _dusk) return;
         _dusk = dusk;
         foreach (var paint in Paints.Values)
@@ -232,7 +268,7 @@ public partial class Landmarks : Node3D
             });
     }
 
-    private static Transform3D Pose(Vector2 at, float yaw, Func<double, double, double> ground) =>
+    internal static Transform3D Pose(Vector2 at, float yaw, Func<double, double, double> ground) =>
         new(new Basis(Vector3.Up, yaw), new((float)at.X, (float)ground(at.X, at.Y), (float)at.Y));
 
     /// <summary>A loose piece on the ground, which leans with part of its slope.</summary>

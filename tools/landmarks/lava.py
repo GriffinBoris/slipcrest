@@ -18,7 +18,7 @@ def tube(kit):
     high = 6.6 + 0.7 * noise(np.stack([way, 0 * way], -1), 38, 8, 2)
     # Level below the fallen roof, then steadily down to the cinders. Only the bend
     # counts: both ends take their heights from the ground.
-    first, last = 49.0, 103.4
+    first, last = 53.3, 104.0
     fall = np.interp(way, [0, 32, way[-1] - 72, way[-1] - 34, way[-1]], [first, first + 4.6, last - 1.2, last - 0.6, last])
     fall = np.convolve(np.pad(fall, 6, mode="edge"), np.ones(13) / 13, "valid")
     rise = (fall - (first + (last - first) * s)) * smooth(0, 6, way) * smooth(0, 6, way[-1] - way)
@@ -71,8 +71,9 @@ class Fall:
 def well(kit, bore, fall):
     """The walls of the hole up to the ground, with a lip that lies on it."""
     a = np.linspace(0, 2 * np.pi, 73)
-    y = np.concatenate([np.arange(4.4, 30, 0.45), [TALL + 0.02, TALL + 0.14, TALL - 0.45]])
-    out = np.concatenate([np.zeros(len(y) - 3), [0.05, 0.9, 2.2]])
+    y = np.concatenate([np.arange(4.4, 30, 0.45), [TALL - 0.30, TALL + 0.10, TALL + 0.14, TALL - 0.45]])
+    # The crust overhangs the wall a little.
+    out = np.concatenate([np.zeros(len(y) - 4), [-0.16, -0.10, 0.9, 2.2]])
     A, V = np.meshgrid(a, y, indexing="ij")
     seen = np.where(V > FIXED, 12.0, V)
     r = fall.radius(A, seen) + out + 0.16 * noise(np.stack([A * 5, seen * 1.2], -1), 0.8, 21, 3) * (V < FIXED) + 0.6 * (out > 1) * noise(np.stack([A * 5, seen], -1), 1.1, 22)
@@ -90,8 +91,8 @@ def brow(kit, bore, way, outward, wide, seed):
     half, high, rise = section[3], section[4], section[4] * section[5]
     with kit.at((origin[0], 0, origin[2]), turn):
         x = np.linspace(-wide / 2, wide / 2, int(wide / 0.26))
-        y = np.concatenate([np.arange(-1.2, 13, 0.26), [TALL + 0.05, TALL + 0.16, TALL - 0.45]])
-        back = np.concatenate([np.zeros(len(y) - 3), [-0.4, -1.2, -2.6]])
+        y = np.concatenate([np.arange(-1.2, 13, 0.26), [TALL - 0.35, TALL + 0.12, TALL + 0.16, TALL - 0.45]])
+        back = np.concatenate([np.zeros(len(y) - 4), [0.75, 0.6, -0.9, -2.4]])
         X_, Y_ = np.meshgrid(x, y, indexing="ij")
         seen = np.where(Y_ > FIXED, 8.0, Y_)
         a, b = X_ / half, (seen - high + rise) / rise
@@ -110,8 +111,8 @@ def brow(kit, bore, way, outward, wide, seed):
 def gully(kit, bore, first, last, seed):
     """Broken rock on both sides of the way to a mouth, spread over the ground above."""
     way = np.linspace(first, last, int(abs(last - first) / 0.4) + 2)
-    y = np.concatenate([np.arange(-0.3, 17, 0.5), [TALL + 0.05, TALL + 0.22, TALL + 0.10, TALL - 0.5]])
-    out = np.concatenate([0.03 * np.arange(len(y) - 4), [0.5, 0.9, 1.7, 2.8]])
+    y = np.concatenate([np.arange(-0.3, 17, 0.5), [TALL - 0.35, TALL + 0.10, TALL + 0.22, TALL + 0.10, TALL - 0.5]])
+    out = np.concatenate([0.03 * np.arange(len(y) - 5), [0.02, 0.08, 0.7, 1.6, 2.8]])
     W, V = np.meshgrid(way, y, indexing="ij")
     half = bore.at(bore.row(way))[:, 3:4]
     seen = np.where(V > FIXED, 9.0, V)

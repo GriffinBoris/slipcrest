@@ -254,6 +254,80 @@ public partial class PassageFixture : RefCounted
         return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
     }
 
+    /// <summary>The way through a bore of the island, with a run-up outside each open
+    /// end. Side is the share of its half width that the way keeps to the right.</summary>
+    public Vector2[] Way(string name, int bore, double side, bool back)
+    {
+        var site = Landmarks.Sites.First(entry => entry.Model == name);
+        var anchor = Landmarks.Pose(site.At, site.Yaw, Ground);
+        var plan = new LandmarkModel(name).Bores[bore];
+        var way = new List<Vector2>();
+        for (int i = 0; i < plan.Line.Length; i++)
+        {
+            Passage.Station here = plan.Line[i], a = plan.Line[Max(0, i - 1)], b = plan.Line[Min(plan.Line.Length - 1, i + 1)];
+            var along = new Vector2((float)(b.X - a.X), (float)(b.Z - a.Z)).Normalized();
+            var at = new Vector2((float)here.X, (float)here.Z) + new Vector2(-along.Y, along.X) * (float)(side * here.Half);
+            if (i == 0 && plan.First == Passage.End.Hill) way.Add(at - along * 9);
+            way.Add(at);
+            if (i == plan.Line.Length - 1 && plan.Last == Passage.End.Hill) way.Add(at + along * 9);
+        }
+        // A machine cannot stand on the very tip of a jetty.
+        if (plan.Last == Passage.End.Level) way.RemoveRange(way.Count - 2, 2);
+        if (back) way.Reverse();
+        // A side room is reached along the road before it. Its guns fill the far half.
+        if (plan.First == Passage.End.Joined)
+        {
+            way.RemoveRange(way.Count / 2, way.Count - way.Count / 2);
+            var road = new LandmarkModel(name).Bores[0].Line.Select(at => new Vector2((float)at.X, (float)at.Z)).ToArray();
+            int turn = Enumerable.Range(0, road.Length).MinBy(i => road[i].DistanceTo(way[0]));
+            way.InsertRange(0, road[Max(0, turn - 12)..Max(1, turn - 2)]);
+        }
+        return [.. way.Select(p => anchor * new Vector3(p.X, 0, p.Y)).Select(p => new Vector2(p.X, p.Z))];
+    }
+
+    /// <summary>What stands in the way of a machine and how the ground rises, at
+    /// every half metre where something is worth telling.</summary>
+    public string Obstacles(Vector2[] way)
+    {
+        using var sand = new Sand();
+        var told = new List<string>();
+        double y = sand.soil.Height(way[0].X, way[0].Y), run = 0, last = y;
+        for (int i = 1; i < way.Length; i++)
+            for (float t = 0; t < 1; t += .5f / way[i - 1].DistanceTo(way[i]))
+            {
+                var p = way[i - 1].Lerp(way[i], t);
+                y = sand.soil.Height(p.X, p.Y, y + .8);
+                run += .5;
+                var at = new Vector3(p.X, (float)y + .75f, p.Y);
+                Vector4 hit = default, wall = default;
+                float lever = 0;
+                Groundwork.Solids.Contact(at, Vector3.Back, .55f, 0, ref hit, ref lever);
+                Groundwork.Passage(p.X, p.Y)?.Contact(at, Vector3.Back, .55f, 0, sand.field.Base(p.X, p.Y), ref wall, ref lever);
+                var tree = sand.soil.Forest.Contact(at, Vector3.Back, .55, 0, default, out _);
+                if (hit.W > 0 || wall.W > 0 || tree.W > 0 || Abs(y - last) > .35)
+                    told.Add($"{run:0.0}m {(sand.soil.Under(p.X, p.Y, y + .5) ? "in" : "out")} y {y:0.00} step {y - last:0.00} solid {hit.W:0.00} wall {wall.W:0.00} tree {tree.W:0.00}");
+                last = y;
+            }
+        return $"{run:0} m, {told.Count} places\n    " + string.Join("\n    ", told.Take(24));
+    }
+
+    /// <summary>A point beside a landmark, this far above its ground or its tunnel floor.</summary>
+    public Vector3 Point(string name, double x, double z, double rise, bool under)
+    {
+        var site = Landmarks.Sites.First(entry => entry.Model == name);
+        var p = Landmarks.Pose(site.At, site.Yaw, Groundwork.Ground) * new Vector3((float)x, 0, (float)z);
+        double ground = under && Groundwork.Passage(p.X, p.Z) is { } passage ? passage.Bed(p.X, p.Z) : Max(Groundwork.Ground(p.X, p.Z), 0);
+        return p with { Y = (float)(ground + rise) };
+    }
+
+    /// <summary>Hang all loose pieces around a point of a running game.</summary>
+    public void Hang(Node game, Vector3 at)
+    {
+        foreach (var node in game.FindChildren("strewn", "", true, false)) ((Strewn)node).Look([at]);
+    }
+
+    public string[] Bores(string name) => [.. new LandmarkModel(name).Bores.Select(bore => bore.Name)];
+
     /// <summary>Triangles of all models and levels that name a vertex which is not there.</summary>
     public int Torn => Landmarks.Sites.Select(site => site.Model).Append("nature").Sum(name => new LandmarkModel(name).Parts.Values.Sum(part =>
         part.Levels.Select(level => level.Corners).Append(part.Corners).Sum(corners => corners.Length == 0 ? 1 : corners.Count(i => i < 0 || i >= part.Points.Length))));

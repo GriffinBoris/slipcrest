@@ -99,14 +99,14 @@ public partial class RiderStance : RefCounted
             var span = travel * (float)(1.35 / rate);
             var before = point - span;
             var after = point + span;
-            double slope = (sand.Base(after.X, after.Z) - sand.Base(before.X, before.Z)) / 2.7;
+            double slope = (sand.Base(after.X, after.Z, point.Y) - sand.Base(before.X, before.Z, point.Y)) / 2.7;
             ready = Smooth(.015, .118, slope - m.Velocity.Y / rate) * rolling;
         }
         else if (!m.Grounded)
         {
             const double lead = .17;
             var there = m.Position + m.Velocity * (float)lead;
-            double gap = there.Y - .5 * VehicleDynamics.Gravity * lead * lead - m.Com - sand.Base(there.X, there.Z);
+            double gap = there.Y - .5 * VehicleDynamics.Gravity * lead * lead - m.Com - sand.Base(there.X, there.Z, there.Y);
             double extend = (1 - Smooth(-.14, .42, gap)) * Smooth(.3, 3, -m.Velocity.Y);
             reach = Smooth(.012, .108, m.Air) * (.30 + .70 * extend);
         }

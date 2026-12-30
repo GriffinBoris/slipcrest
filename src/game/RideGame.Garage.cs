@@ -193,9 +193,11 @@ public partial class RideGame
             cam.LookAt(look, Vector3.Up);
             field.TimeSurf(menu_time);
             _ocean.Display(menu_time, true);
+            ShowLandmarks(menu_time);
             return;
         }
         _ocean.Display(menu_time, false);
+        ShowLandmarks(menu_time);
         field.wind_at(sand.airflow(menu_time));
         Vector3 at = riders[0].As<Machine>().p + Vector3.Up * .26f;
         bool solo = riders.Count == 1;

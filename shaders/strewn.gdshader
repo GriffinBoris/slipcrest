@@ -3,6 +3,7 @@ shader_type spatial;
 varying float outlook;
 #define SUNLIT_GROUND (outlook*vec3(.365,.385,.40))
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/foothold.gdshaderinc"
 // Rock, wood and salt that lie about, see src/world/Strewn.cs. A piece brings
 // the colour of its ground and how wet that is. Both climb its foot. Vertex
 // colour, UV and UV2 are those of relic.gdshader.
@@ -10,7 +11,7 @@ uniform sampler2DArray scans:source_color,repeat_enable,filter_linear_mipmap_ani
 uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
 // How the bare ground turns its colour into light, as in relic_drift.gdshader.
-uniform float bright=.38;
+uniform float bright=.95;
 // The mark of a high tide in metres. Rock stays dark below it.
 uniform float tide=1.1;
 const int WOOD=4,LAVA=7,STONE=8,SANDSTONE=9,SALT=10;
@@ -36,6 +37,7 @@ void vertex(){
 	wear=UV2.y;
 	soil=INSTANCE_CUSTOM;
 	cloudy=under_clouds(world);
+	FIND_FOOT(world)
 	outlook=smoothstep(0.,.42,COLOR.a);
 	rim_visibility=ridge_visibility(world,above);
 }
@@ -96,27 +98,27 @@ void fragment(){
 			float bed=texture(grain,vec2(local.y*.55,.37+own)).r;
 			finish=light*mix(vec3(1.12,1.,.84),country,k==SANDSTONE?.80:.45)*(k==SANDSTONE?1.75:1.35)*(k==SANDSTONE?.70+.6*bed:1.);
 			// No paler than a fresh break in the walls around it.
-			finish*=mix(1.,3.4*bright*hue,k==SANDSTONE?.85:.5);
+			finish*=mix(1.,1.3*hue,k==SANDSTONE?.85:.5);
 			finish*=mix(1.,.62,smoothstep(.55,.85,broad)*.6);
 		}
 		finish*=tint*(.80+.40*broad)*(.88+.24*own);
 	}
 
-	// Loose ground lies on the ledges and climbs the foot.
-	float foot=1.-smoothstep(.0,.16+.30*fine*broad,above-.10*(fine-.4));
-	float ledge=smoothstep(.62,.96,up.y)*smoothstep(.30,.75,fine*.6+broad*.5)*(k==LAVA?.30:k==SALT?0.:.55);
-	float cover=clamp(max(foot*(k==SALT?.5:.88),ledge*smoothstep(1.6,.3,above)),0.,.92);
-	finish=mix(finish,ground,cover);
-	rough=mix(rough,.95,cover);
-	// Damp rises from wet ground. The sea wets all that a tide reaches.
+	// Loose ground lies on the ledges and banks up against the foot.
+	float ledge=smoothstep(.62,.96,up.y)*smoothstep(.30,.75,fine*.6+broad*.5)*(k==LAVA?.30:k==SALT?0.:.55)*smoothstep(1.6,.3,above);
+	finish=mix(finish,ground,ledge);
+	rough=mix(rough,.95,ledge);
+	// The sea wets all that a tide reaches.
 	float sea=1.-smoothstep(tide-.25,tide+.65,world.y+.7*(broad-.5)+.3*(fine-.5));
-	float damp=max(sea,soil.a*(1.-smoothstep(.0,.35,above-.15*fine)));
 	if(k==LAVA||k==STONE||k==SANDSTONE){
 		float slime=sea*(1.-smoothstep(tide-.9,tide,world.y+.6*(fine-.5)));
 		finish=mix(finish,vec3(.030,.034,.014)*(.6+fine),slime*.6);
 	}
-	finish*=mix(1.,.50,damp);
-	rough=mix(rough,.30+.25*fine,damp*.8);
+	finish*=mix(1.,.50,sea);
+	rough=mix(rough,.30+.25*fine,sea*.8);
+	vec3 face=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+	settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,k==SALT?.6:1.);
+	NORMAL=normalize(mat3(VIEW_MATRIX)*face);
 
 	ALBEDO=finish*mix(.72,1.,open)*cloudy;
 	AO=open;

@@ -16,7 +16,7 @@ Paths are relative to `src/`. A filename without a directory shares the precedin
 | Water | `simulation/terrain/Water.cs`, `Sea.cs`, `rendering/terrain/WakeHistory.cs` | Compute levels, flow and wetness and record tire disturbances for live views and replay. |
 | Places and tracks | `gameplay/Places.cs`, `Trail.cs`, `TrailRun.cs`, `ui/RideAtlas*.cs` | Share start IDs and route geometry across travel, maps and timing. |
 | World | `world/DesertMap.cs`, `WorldContacts.cs` | Stream sites and reuse their placements for scenery and collisions. |
-| Landmarks | `world/Landmarks.cs`, `LandmarkModel.cs`, `LandmarkSolids.cs`, `Strewn.cs`, `simulation/terrain/Passage.cs` | Stand models on the ground, spread loose pieces and answer for solids, tunnels and decks. |
+| Landmarks | `world/Landmarks.cs`, `LandmarkModel.cs`, `LandmarkSolids.cs`, `Strewn.cs`, `Groundwork.cs`, `rendering/terrain/Holes.cs`, `simulation/terrain/Passage.cs` | Stand models on the ground, spread loose pieces and answer for solids, tunnels and decks. `Groundwork` holds what the ride itself needs, without meshes, and `Holes` opens the drawn ground. |
 | Vegetation | `world/VegetationWorld.cs`, `CoastalForest.cs`, `rendering/terrain/ForestView.cs` | Share plant placement and physical trunks while each camera selects detail. |
 | Events | `gameplay/RaceSession.cs`, `RaceRun.cs`, `ChallengeSession*.cs` | Score local rides and validate challenge progress. |
 | Multiplayer | `network/FriendRide.cs`, `RoomRide*.cs`, `simulation/multiplayer/` | Separate transport and session membership from prediction and contact replay. |

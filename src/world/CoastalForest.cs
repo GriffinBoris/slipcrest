@@ -107,7 +107,7 @@ internal sealed class CoastalForest
                 float x = (a + .12f + .76f * Next()) * (Size / 5f);
                 float z = (b + .12f + .76f * Next()) * (Size / 5f);
                 float habitat = Habitat(x, z);
-                if (Next() >= .86f * habitat) continue;
+                if (Next() >= .86f * habitat || Groundwork.Taken(x, z, 2)) continue;
                 float y = (float)Island.Height(x, z);
                 double level = Island.Standing(x, z), damp = Island.Moisture(x, z);
                 // Trees keep their feet out of lakes, streams and most of the tide.

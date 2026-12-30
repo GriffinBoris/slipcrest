@@ -82,6 +82,7 @@ public partial class RideGame
             cameras[i].As<ChaseCamera>().Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
         }
         _ocean?.Sync(this, sand.clock);
+        ShowLandmarks(sand.clock);
         rear_view.sync(this, dt, watching);
         if (session.playing && (session.remote != null || session is RoomRide))
         {

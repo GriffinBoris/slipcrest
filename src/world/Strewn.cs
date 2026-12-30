@@ -24,9 +24,10 @@ public partial class Strewn : Node3D
 
     /// <summary>One piece per square of so many metres where Want exceeds a draw.
     /// Many small ones and few large lie between both sizes. Lean is the share of the
-    /// slope it follows. Contour moves the piece to this height above the sea.</summary>
+    /// slope it follows. Contour moves the piece to this height above the sea, give or take
+    /// half the spread.</summary>
     internal sealed record Rule(string[] Shapes, double Cell, Func<Spot, Func<double, double, double>, double> Want, float Small, float Large,
-        float Lean = 1, float Sink = 0, float Turn = Mathf.Pi, bool Downhill = false, double Contour = double.NaN);
+        float Lean = 1, float Sink = 0, float Turn = Mathf.Pi, bool Downhill = false, double Contour = double.NaN, double Spread = 0);
 
     // Where the highest tide leaves its line. Keep it at the tide of strewn.gdshader.
     internal const double Tide = 1.1;
@@ -40,12 +41,19 @@ public partial class Strewn : Node3D
         new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Below(at.Slope, 1.1) * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
         new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f),
         new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true),
-        new(["beachrock0", "beachrock1"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .68) * .8, .8f, 1.7f, 1, .02f, .5f, true),
+        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .68) * .8, .8f, 1.7f, 1, .02f, .5f, true),
         new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true),
         new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true),
-        new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Above(Field(at.X, at.Z, 34, 6), .36), .8f, 1.15f, 1, .004f, .12f, true, Tide - .06),
-        new(["crust0", "crust1"], 8, (at, _) => Above(at.Land.Salt, .6) * Below(at.Slope, .08) * Clump(at, 60, 7) * .6, .8f, 1.3f, 1)
+        new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(3.2 * (Weeds(at) - .40), 0, 1), .62f, 1.55f, 1, .004f, .22f, true, Tide - .06),
+        new(["crust0", "crust1"], 8, (at, _) => Above(at.Land.Salt, .6) * Below(at.Slope, .08) * Clump(at, 60, 7) * .6, .8f, 1.3f, 1),
+        // Where the roll ends it goes on as a string, then as scraps, some of them from an older and higher tide.
+        new(["wrack2"], 2.3, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(4 * (Weeds(at) - .24), 0, 1) * Clamp(5 * (.62 - Weeds(at)), 0, 1) * .8, .6f, 1.4f, 1, .002f, .35f, true, Tide - .04, .08),
+        new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Tide, .32),
+        new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Tide + .42, .22)
     ];
+
+    // One tide lays its weed thickly on one stretch of beach and forgets the next.
+    private static double Weeds(in Spot at) => .68 * Field(at.X, at.Z, 38, 6) + .32 * Field(at.X, at.Z, 9, 8);
 
     private static double Below(double value, double limit) => value < limit ? 1 : 0;
     private static double Above(double value, double limit) => value > limit ? 1 : 0;
@@ -124,7 +132,7 @@ public partial class Strewn : Node3D
         if (!double.IsNaN(rule.Contour))
         {
             // The line wanders a little up and down the beach.
-            double aim = rule.Contour + .14 * (Field(x, z, 23, salt) - .5), move = slope < .004 ? 1e9 : (aim - height) / slope;
+            double aim = rule.Contour + .14 * (Field(x, z, 23, 6) - .5) + rule.Spread * (Hash(i, j, salt + 7) - .5), move = slope < .004 ? 1e9 : (aim - height) / slope;
             if (Abs(move) > rule.Cell * .5) return null;
             (x, z, height) = (x + gx / slope * move, z + gz / slope * move, aim);
         }
@@ -135,6 +143,12 @@ public partial class Strewn : Node3D
         double share = Hash(i, j, salt + 3);
         float size = Mathf.Lerp(rule.Small, rule.Large, (float)(share * share * share));
         if (taken(x, z, 1.5f * size)) return null;
+        // Whoever made a track has rolled the stones aside.
+        if (rule.Shapes[0][..4] is not ("wrac" or "scra" or "crus"))
+        {
+            double off = 1.5 + 1.2 * size;
+            if (Max(Max(land(x - off, z).Track, land(x + off, z).Track), Max(land(x, z - off).Track, land(x, z + off).Track)) > .03) return null;
+        }
         // Some of the wood and the slabs lie the other way round.
         float yaw = rule.Turn * (float)(2 * Hash(i, j, salt + 4) - 1);
         if (rule.Downhill) yaw += Mathf.Atan2(down.X, down.Y) + (rule.Lean > 0 && Hash(i, j, salt + 5) < .5 ? Mathf.Pi : 0);
@@ -162,19 +176,41 @@ public partial class Strewn : Node3D
         return (hard, Paint("relic_drift"), weed);
     });
 
+    /// <summary>The clock of the tide, which wets the ground and what lies on it.</summary>
+    internal void Wet(float surf)
+    {
+        Paints.Value.Hard.SetShaderParameter("surf_seconds", surf);
+        Paints.Value.Soft.SetShaderParameter("surf_seconds", surf);
+    }
+
     /// <summary>Lay out everything within an area. What a machine can run into joins
     /// the solids, which the caller settles. Look then draws what is near.</summary>
     internal int Raise(Rect2 area, Func<double, double, double> ground, Func<double, double, Land> land, Func<double, double, float, bool> taken, LandmarkSolids solids)
     {
         var model = new LandmarkModel("nature");
-        var shapes = model.Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).ToArray();
-        var pieces = Find([.. shapes.Select(part => part.Name)], area, ground, land, taken);
+        var pieces = Find(Shapes(model), area, ground, land, taken);
+        Block(model, pieces, solids);
+        Raise(model, pieces);
+        return pieces.Count;
+    }
+
+    private static LandmarkModel.Part[] Hard(LandmarkModel model) => [.. model.Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid)];
+    internal static string[] Shapes(LandmarkModel model) => Array.ConvertAll(Hard(model), part => part.Name);
+
+    /// <summary>What a machine runs into. A wheel rolls over what is smaller.</summary>
+    internal static void Block(LandmarkModel model, List<Piece> pieces, LandmarkSolids solids)
+    {
+        var shapes = Shapes(model);
         var blocks = model.Solids.ToLookup(solid => solid.Part);
         foreach (var piece in pieces)
-            foreach (var solid in blocks[shapes[piece.Shape].Name])
-                // A wheel rolls over what is smaller.
+            foreach (var solid in blocks[shapes[piece.Shape]])
                 if (solid.Seat == LandmarkModel.Seat.Rigid && (solid.Radius + solid.Half.Y) * piece.Size > .16f) solids.Add(solid, piece.Pose);
+    }
 
+    /// <summary>Sort the pieces into batches that Look hangs.</summary>
+    internal void Raise(LandmarkModel model, List<Piece> pieces)
+    {
+        var shapes = Hard(model);
         // A batch has the detail of its nearest piece, so what lies close together has
         // small ones. Small pieces end sooner than large ones.
         var cells = Array.ConvertAll(shapes, part => Rules.First(rule => rule.Shapes.Contains(part.Name)).Cell);
@@ -191,10 +227,9 @@ public partial class Strewn : Node3D
             if (!_squares.TryGetValue(where, out var square)) _squares.Add(where, square = new());
             // What is flat casts no shadow worth drawing.
             square.Lots.Add(new(part, lot, middle, part.Range * (group.Key.Small ? .45f : 1) + group.Key.Size / 2,
-                part.Name.StartsWith("wrack", StringComparison.Ordinal) ? Paints.Value.Weed : Paints.Value.Hard, part.Name[..4] is not ("wrac" or "crus" or "beac")));
+                part.Name[..4] is "wrac" or "scra" ? Paints.Value.Weed : Paints.Value.Hard, part.Name[..4] is not ("wrac" or "scra" or "crus" or "beac")));
             if (!group.Key.Small && model.Parts.TryGetValue(part.Name + "_foot", out var foot)) square.Lots.Add(new(foot, lot, middle, foot.Range + group.Key.Size / 2, Paints.Value.Soft, false));
         }
-        return pieces.Count;
     }
 
     /// <summary>Pieces of one shape that are drawn together.</summary>

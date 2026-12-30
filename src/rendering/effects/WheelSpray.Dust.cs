@@ -164,7 +164,7 @@ public partial class WheelSpray
             if (puff.Jet)
             {
                 var arc = puff.Arc;
-                if (puff.Velocity.Y < age * VehicleDynamics.Gravity && arc.Y < sand.Height(arc.X, arc.Z))
+                if (puff.Velocity.Y < age * VehicleDynamics.Gravity && arc.Y < sand.Height(arc.X, arc.Z, arc.Y + .3))
                 {
                     puff = default;
                     continue;

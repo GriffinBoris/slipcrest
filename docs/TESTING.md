@@ -61,7 +61,7 @@ done
 
 The first exercises the texture arrays. The second compares water around two riders far apart and in replay. `ground_detail` renders every ground material and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
 
-The `passage` suite checks tunnels and landmark solids on plain functions. With `ISLAND_SURVEY` set to the folder of the baked island, it also checks every landmark on its own ground. The `strewn` suite checks where the rules lay loose pieces on a made-up coast that each is as solid as it looks, and that batches follow the cameras.
+The `passage` suite checks tunnels and landmark solids on plain functions. With `ISLAND_SURVEY` set to the folder of the baked island, it also checks every landmark on its own ground. The `strewn` suite checks where the rules lay loose pieces on a made-up coast that each is as solid as it looks, and that batches follow the cameras. The `landmark_ride` suite rides three machines through every tunnel, both ways, and over the jetty. A name after `--` keeps it to one landmark.
 
 `island_view` takes pictures of a place from the saddle, from low down and from the air. Name places after `--` or give a position and heading.
 

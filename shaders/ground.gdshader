@@ -10,6 +10,7 @@ render_mode cull_back, world_vertex_coords;
 #include "res://shaders/surf.gdshaderinc"
 #include "res://shaders/canopy.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
+#include "res://shaders/holes.gdshaderinc"
 // RG are the slopes of packed grit and B its shade.
 uniform sampler2D mineral_relief : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D silt_albedo : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -192,6 +193,10 @@ void add_skin(inout Look look,float w,vec3 colour,vec3 slope,float shaded,float 
 }
 
 void fragment(){
+#ifdef CUT
+	// Holes.cs defines this near a tunnel.
+	if(hole_at(wp.xz)<0.)discard;
+#endif
 	vec2 p=wp.xz;
 	vec2 q=wind(p);
 	float dist=distance(CAMERA_POSITION_WORLD,wp);

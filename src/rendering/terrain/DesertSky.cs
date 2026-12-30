@@ -43,8 +43,12 @@ public partial class DesertSky : Node3D
     private static readonly Haze Dusty = new(new Color("efac6c"), .0137f, .664f, .16f, 0);
 
     // Eyes open up to moonlight, though it stays too dim for much colour.
+    /// <summary>From 0 by day to 1 at night, for lamps that wake at dusk.</summary>
+    internal float Dark { get; private set; }
+
     private void Vision(double night)
     {
+        Dark = (float)night;
         env.TonemapExposure = (float)Mathf.Lerp(1.10, 2.25, night);
         env.AdjustmentSaturation = (float)Mathf.Lerp(.938, .70, night);
     }

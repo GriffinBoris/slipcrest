@@ -107,7 +107,7 @@ public partial class VehicleDynamics
         Shift(basis, weight * .43 * inertia.X / _mass, stand * poise.Rise / _mass);
         if (Fronts == 0 && v.Y < 2)
         {
-            double rise = basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z));
+            double rise = basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z, pose.Origin.Y));
             double threat = Smooth(.19, .46, rise) * Smooth(10, 22, Abs(_speed));
             double neutral = _quad ? .085 : .066;
             double correction = Clamp((rise - neutral) * (19 + threat * 19) - local.X * (3.2 + 3.7 * threat), 0, 12 + threat * 15);
@@ -135,8 +135,8 @@ public partial class VehicleDynamics
             var axle = w.anchor + Vector3.Up * (float)w.compression;
             if (_kind == 0 && w.front) axle.Z = (float)(axle.Z - .19 * w.compression);
             var center = pose * axle;
-            double distance = center.Y - sand.Height(center.X, center.Z);
-            if (distance * sand.Normal(center.X, center.Z).Y < w.radius + .025) return false;
+            double distance = center.Y - sand.Height(center.X, center.Z, center.Y);
+            if (distance * sand.Normal(center.X, center.Z, y: center.Y).Y < w.radius + .025) return false;
         }
         return supported;
     }

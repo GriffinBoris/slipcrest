@@ -64,11 +64,15 @@ internal sealed class Passage
 
     private readonly Bore[] _bores;
     internal readonly Hole[] Holes;
+    /// <summary>Where bores open on the hill. Riders need the ground before them.</summary>
+    internal readonly Vector2[] Mouths;
     internal readonly Rect2 Bounds;
 
     internal Passage(Plan[] plans, Hole[] holes, Func<double, double, double> hill)
     {
         Holes = holes;
+        Mouths = [.. plans.SelectMany(plan => ((End, Station)[])[(plan.First, plan.Line[0]), (plan.Last, plan.Line[^1])])
+            .Where(end => end.Item1 == End.Hill).Select(end => new Vector2((float)end.Item2.X, (float)end.Item2.Z))];
         _bores = new Bore[plans.Length];
         double left = 1e9, top = 1e9, right = -1e9, low = -1e9;
         for (int i = 0; i < plans.Length; i++)
@@ -292,19 +296,27 @@ internal sealed class Passage
     internal double Ground(double x, double y, double z, double hill) =>
         Below(x, y, z, hill, out double floor, out double over) ? floor : over;
 
-    /// <summary>Whether a point is in a bore, with its floor and the ground above it.</summary>
+    /// <summary>Whether a point is in a bore, with its floor and the ground above it.
+    /// The floor runs on a little under the walls, so what stands beside one does not
+    /// meet the top of the hill there.</summary>
     internal bool Below(double x, double y, double z, double hill, out double floor, out double over)
     {
-        over = hill;
-        if (!Floor(x, z, out floor, out double high)) return false;
+        (floor, over) = (0, hill);
+        if (!Find(x, z, Behind, out var spot)) return false;
+        bool beside = Abs(spot.Side) > spot.Half;
+        double high = spot.High;
         // A deck carries what is on it. Lower down one passes beneath.
-        if (high <= 0) return hill > floor - 1 || y > floor - 1;
+        if (high <= 0 && beside) return false;
+        floor = Sole(spot);
+        if (high <= 0) return hill > floor - .35 || y > floor - .1;
         if (Open(x, z, out double lid))
         {
-            if (lid <= 0) return true;
-            over = floor + lid;
+            if (lid > 0) over = floor + lid;
+            else if (!beside) return true;
         }
-        return y < (floor + high + over) * .5;
+        // The hill is still whole in front of a mouth and carries a machine there.
+        else if (!beside && over < floor + high) return false;
+        return over < floor + high ? y < over - .25 : y < (floor + high + over) * .5;
     }
 
     /// <summary>The normal of the floor, from slopes over a quarter of a metre.</summary>
@@ -386,17 +398,21 @@ internal sealed class Passage
     /// way, so that it stays in the same bore.</summary>
     internal float Sight(Vector3 from, Vector3 to, float margin, double hill)
     {
-        const int steps = 24;
         if (!Bounds.HasPoint(new(from.X, from.Z)) || !Below(from.X, from.Y, from.Z, hill, out _, out _)) return 1;
+        const int steps = 24;
         for (int i = 1; i <= steps; i++)
         {
             var p = from.Lerp(to, (float)i / steps);
-            if (Open(p.X, p.Z, out double lid) && lid <= 0) continue;
-            if (Room(p, out _) >= margin) continue;
+            if (Free(p, margin)) continue;
             // A mouth leads out into the open.
             if (!Find(p.X, p.Z, Behind, out _)) return 1;
-            return (float)(i - 1) / steps;
+            float free = (i - 1f) / steps, step = .5f / steps;
+            for (int k = 0; k < 6; k++, step *= .5f)
+                if (Free(from.Lerp(to, free + step), margin)) free += step;
+            return free;
         }
         return 1;
     }
+
+    private bool Free(Vector3 p, float margin) => Open(p.X, p.Z, out double lid) && lid <= 0 || Room(p, out _) >= margin;
 }

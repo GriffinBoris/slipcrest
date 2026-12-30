@@ -10,7 +10,7 @@ namespace Slipcrest.World;
 internal sealed class LandmarkModel
 {
     internal enum Seat : byte { Rigid, Draped, Lined, Cutting, Floor, Sea }
-    internal enum Look : byte { Solid, Soft, Beam }
+    internal enum Look : byte { Solid, Soft, Beam, Rock }
 
     internal sealed record Part(string Name, Seat Seat, Look Look, float Begin, float Range, Vector3[] Points, Vector3[] Normals,
         Vector2[] Metres, Vector2[] Wear, Color[] Shade, int[] Corners, (float Size, int[] Corners)[] Levels);

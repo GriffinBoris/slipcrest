@@ -374,7 +374,7 @@ def battery():
     for s, f in ((0.3, 1), (road.way[-1] - 0.3, -1)):
         a, b = road.plan(road.row(s), -HALF - 0.9), road.plan(road.row(s), HALF + 0.9)
         lines += [((a, b), 0.16, 2.6), ((b, a), 0.16, 2.2)]
-    banks(kit, lines, 6)
+    banks(kit, lines, 6, 0.97)
 
     gun(kit)
     fallen(kit)

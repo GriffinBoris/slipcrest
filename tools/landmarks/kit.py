@@ -20,7 +20,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 # Kinds of surface, in the order relic.gdshader tests them.
-(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED, BRINE, FLUTED, WEED) = range(20)
+(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED, BRINE, FLUTED, WEED, BASALT) = range(21)
 # How a part stands: at the height of the anchor, with every vertex on the ground
 # below it or on the floor of a tunnel, or between both: metres above that floor
 # up to FIXED but never above the ground, and around TALL metres from the edge
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RIGID, DRAPED, LINED, CUTTING, FLOOR, SEA = 0, 1, 2, 3, 4, 5
 FIXED, TALL = 40.0, 41.0
 # Which shader draws a part.
-SOLID, SOFT, BEAM = 0, 1, 2
+SOLID, SOFT, BEAM, ROCK = 0, 1, 2, 3
 X, Y, Z = np.eye(3)
 
 
@@ -396,7 +396,7 @@ class Kit:
         moving = {p[0] for p in self.places}
         fixed = [k for k in merged if k not in moving]
         for group in (fixed, *[[k] for k in merged if k in moving]):
-            solid = [k for k in group if self.parts[k]["look"] == SOLID and self.parts[k]["shade"] and not self.parts[k]["begin"]]
+            solid = [k for k in group if self.parts[k]["look"] in (SOLID, ROCK) and self.parts[k]["shade"] and not self.parts[k]["begin"]]
             points = [level(merged[k]["p"]) if self.parts[k]["seat"] == CUTTING else merged[k]["p"] for k in solid]
             faces, base = [], 0
             for k in solid:

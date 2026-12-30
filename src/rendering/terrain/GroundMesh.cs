@@ -230,6 +230,8 @@ public partial class GroundMesh : MeshInstance3D
         material.SetShaderParameter(VehiclesUniform, count);
     }
 
+    private readonly Holes _holes = new();
+
     public void bind_surface(StringName key, Variant value)
     {
         material.SetShaderParameter(key, value);
@@ -302,6 +304,7 @@ public partial class GroundMesh : MeshInstance3D
         _woodland ??= new ForestView(this, _blades);
         wind_at(model.wind_frame, model.flow_at(model.clock, pos));
         TimeSurf(model.soil.SeaClock);
+        _holes.Sync(this, material, new(pos.X, pos.Z));
         Position = new Vector3(pos.X, 0, pos.Z);
         bind_surface(PatchCenterUniform, new Vector2(pos.X, pos.Z));
         Vector2I center = new Vector2I((int)Math.Floor((double)(pos.X / Sand.SPAN)), (int)Math.Floor((double)(pos.Z / Sand.SPAN)));

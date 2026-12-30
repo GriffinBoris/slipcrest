@@ -73,6 +73,7 @@ public partial class RideGame
             field.plants.Preview = null;
         }
         _ocean.Sync(this, sand.clock);
+        ShowLandmarks(sand.clock);
     }
 
     private void SettleViews()

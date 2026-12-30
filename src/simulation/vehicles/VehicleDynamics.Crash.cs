@@ -42,7 +42,7 @@ public partial class VehicleDynamics
     {
         Scrub = _push = _twist = default;
         Scraping = false;
-        if (Position.Y - sand.Height(Position.X, Position.Z) > Com + BodyReach) return 0;
+        if (Position.Y - sand.Height(Position.X, Position.Z, Position.Y) > Com + BodyReach) return 0;
         double hardest = 0, blow = 0;
         var dent = Vector3.Up;
         for (int i = 0; i < _shell.Length; i++)
@@ -50,7 +50,7 @@ public partial class VehicleDynamics
         foreach (var w in _wheels)
         {
             var center = Orientation * (w.anchor + Vector3.Up * (float)w.compression);
-            var n = sand.Support((double)Position.X + center.X, (double)Position.Z + center.Z);
+            var n = sand.Support((double)Position.X + center.X, (double)Position.Z + center.Z, Position.Y);
             // A wheel laid over past its tread rests on the edge of its outer face.
             if (w.contact || n.Dot(Orientation.Y) > .35) continue;
             var down = -n.Slide(Orientation.X).Normalized();
@@ -70,15 +70,15 @@ public partial class VehicleDynamics
     private double Press(SandSimulation sand, Vector3 arm, bool plate, ref double hardest, ref Vector3 dent)
     {
         var p = Position + arm;
-        double depth = sand.Height(p.X, p.Z) - p.Y;
+        double depth = sand.Height(p.X, p.Z, Position.Y) - p.Y;
         if (depth <= 0) return 0;
         Scraping = true;
         // A stiff frame bridges the ridges between the tracks.
-        var n = sand.Support(p.X, p.Z);
+        var n = sand.Support(p.X, p.Z, Position.Y);
         depth *= n.Y;
         var motion = Velocity + Spin.Cross(arm);
         double closing = -motion.Dot(n);
-        double loose = plate ? 0 : sand.Layers(p.X, p.Z, sand.Offset(p.X, p.Z)).X;
+        double loose = plate || sand.Under(p.X, p.Z, Position.Y) ? 0 : sand.Layers(p.X, p.Z, sand.Offset(p.X, p.Z)).X;
         double back = plate ? .35 : Mix(.3, 0, loose);
         double push = Max(0, 150 * depth * (1 + 8 * depth) * (closing > 0 ? 1 : back) + 6 * Min(1, 25 * depth) * closing);
         var slide = motion.Slide(n);

@@ -228,23 +228,45 @@ def sandstone(kit):
 
 
 def beach(kit):
-    """Sand that the sea cemented into shelves, pitted and undercut."""
-    for k, (long, wide) in enumerate(((3.4, 1.6), (2.2, 1.3))):
+    """Sand that the sea cemented bed by bed. The beds break along straight joints,
+    wear at different speeds and overhang where the swash gnaws below them."""
+    for k, (long, wide, beds) in enumerate(((4.0, 1.9, 3), (2.6, 1.5, 3), (1.7, 1.1, 2))):
         kit.part(f"beachrock{k}", 220)
-        kit.use(STONE, 0.5, PALE)
-        a, r = np.meshgrid(np.linspace(0, 2 * np.pi, 54), np.concatenate([np.linspace(0, 0.9, 9), [0.97, 1.0, 0.985, 0.96, 0.95]]), indexing="ij")
-        q = np.stack([np.cos(a), np.sin(a)], -1)
-        rim = 1 + 0.30 * noise(q * 1.5, 0.7, 400 + k, 4)
-        plan = q * (r * rim)[..., None] * (long / 2, wide / 2)
-        top = 0.17 + 0.05 * noise(plan, 1.1, 410 + k, 3) - 0.07 * np.clip(noise(plan, 0.34, 420 + k, 2), 0, 1) ** 0.7
-        down = np.broadcast_to(np.concatenate([np.zeros(9), [0.02, 0.07, 0.15, 0.26, 0.45]]), r.shape)
-        p = np.stack([plan[..., 0], top - down, plan[..., 1]], -1)
-        p, f = p.reshape(-1, 3), grid(*r.shape)
-        if lean(p, f)[:, 1].sum() < 0:
-            f = f[:, ::-1]
-        kit.add(p, f, p[:, [0, 2]])
-        kit.solid((0, -0.10, 0), (long / 2 * 0.80 - 0.1, 0.12, wide / 2 * 0.78 - 0.1), 0.12)
-
+        rng = np.random.default_rng(405 + k)
+        a = np.linspace(0, 2 * np.pi, 53)
+        ring = np.stack([np.cos(a), np.sin(a)], -1)
+        # Joints cut pieces off a rounded slab.
+        plain = np.full(len(a), 1.0)
+        for _ in range(6):
+            t = rng.uniform(0, 2 * np.pi)
+            n, d = np.array((np.cos(t), np.sin(t))), rng.uniform(0.66, 0.98)
+            plain = np.minimum(plain, d / np.maximum(ring @ n, 1e-3))
+        dip = np.array((rng.uniform(-0.03, 0.03), -0.075))
+        level = 0.31 if beds == 3 else 0.22
+        for j in range(beds):
+            thick = (0.085, 0.12, 0.20)[j]
+            # Each bed ends somewhere else, so that steps and shadows run around the slab.
+            edge = plain * (1 + (0.0, 0.05, 0.10)[j] + 0.13 * noise(ring * 1.3, 0.6, 420 + 10 * k + j, 3)) - 0.16 * np.clip(noise(ring * 3.0, 0.5, 430 + 10 * k + j, 2) - 0.25, 0, 1)
+            bite = np.clip(0.55 + 0.8 * noise(ring * 1.7, 0.8, 440 + 10 * k + j, 2), 0.05, 1.3)
+            own = thick * np.clip(1 + 0.55 * noise(ring * 1.1, 0.7, 450 + 10 * k + j, 2), 0.5, 1.6)
+            rows = [(r, 0.0, 0.0) for r in ((0.0, 0.34, 0.62, 0.80, 0.92, 0.98) if j == 0 else (0.62, 0.84, 0.97))]
+            rows += [(1.0, 0.016, 0.0), (1.0, 0.45, 0.10), (1.0, 0.8, 0.55), (1.0, 1.02, 1.0)]
+            P = []
+            for r, down, back in rows:
+                plan = ring * (r * edge)[:, None] * (long / 2, wide / 2) - ring * (0.15 * back * bite)[:, None]
+                pit = 0.035 * np.clip(noise(plan, 0.30, 460 + 10 * k + j, 2), 0, 1) ** 0.6 * (r > 0) * (down == 0)
+                y = level + plan @ dip + 0.02 * noise(plan, 0.9, 470 + k, 3) - pit - (down if down < 0.1 else down * own)
+                P.append(np.stack([plan[:, 0], y, plan[:, 1]], -1))
+            p = np.stack(P, 1)
+            f = grid(*p.shape[:2])
+            if lean(p.reshape(-1, 3), f)[:, 1].sum() < 0:
+                f = f[:, ::-1]
+            kit.use(STONE, 0.25 + 0.3 * j, np.array(PALE) * (1.0, 0.84, 0.92)[j])
+            corners = p.reshape(-1, 3)[f].reshape(-1, 3)
+            kit.add(corners, np.arange(len(corners)).reshape(-1, 3), corners[:, [0, 2]] + corners[:, 1:2], split(p.reshape(-1, 3), f, 42))
+            level -= thick * 0.93
+        top = 0.31 if beds == 3 else 0.22
+        kit.solid((0, top - 0.24, 0), (long / 2 * 0.76 - 0.1, 0.12, wide / 2 * 0.74 - 0.1), 0.12)
 
 
 def limb(kit, path, radius, seed, sides=11, twist=2.0, bend=0.05, flat=1.0):
@@ -322,26 +344,50 @@ def wood(kit):
 
 
 def wrack(kit):
-    """What a tide leaves behind: a low roll of weed. weed.webp draws the straps,
-    here is only how high they lie, in two sheets with a gap between them."""
-    for k in range(2):
-        kit.part(f"wrack{k}", 130)
-        kit.use(WEED, 0.5, (0.5, 0.5, 0.5))
-        for sheet in range(2):
-            x, v = np.meshgrid(np.linspace(-1.5, 1.5, 22), np.linspace(-1, 1, 9), indexing="ij")
-            fade = smooth(0, 0.5, 1.5 - np.abs(x))
-            z = 0.16 * noise(np.stack([x, 0 * x + 5], -1), 1.6, 605 + k, 2) * fade + v * (0.52 - 0.12 * sheet)
+    """What a tide leaves behind. weed.webp draws the straps, here is only how high
+    they lie: rolls in two sheets with a gap between them, thin runs, and scraps."""
+    def roll(k, long, wide, high, sheets):
+        n = int(long * 7)
+        for sheet in range(sheets):
+            x, v = np.meshgrid(np.linspace(-long / 2, long / 2, n), np.linspace(-1, 1, 9), indexing="ij")
+            fade = smooth(0, 0.8, long / 2 - np.abs(x))
+            # Waves leave cusps: the roll swells, narrows to a string and wanders.
+            swell = np.clip(0.62 + 0.95 * noise(np.stack([x, 0 * x + 9], -1), 1.1, 601 + k, 2), 0.16, 1.5) * (0.25 + 0.75 * fade)
+            z = 0.24 * noise(np.stack([x, 0 * x + 5], -1), 1.4, 605 + k, 2) * fade + v * wide * swell * (1 - 0.22 * sheet)
             plan = np.stack([x, z], -1)
-            heap = np.exp(-(v / 0.42) ** 2) * (0.6 + 0.7 * noise(plan, 0.45, 610 + k, 3)) * (0.35 + 0.65 * fade)
-            y = 0.012 + (0.11 if sheet == 0 else 0.15) * np.maximum(heap, 0) + 0.012 * noise(plan, 0.2, 615 + k + 7 * sheet, 2) + 0.012 * sheet
-            p, f = np.stack([x, y, z], -1).reshape(-1, 3), grid(22, 9)
+            heap = np.exp(-(v / 0.42) ** 2) * (0.6 + 0.7 * noise(plan, 0.45, 610 + k, 3)) * swell
+            y = 0.012 + high * (1 if sheet == 0 else 1.36) * np.maximum(heap, 0) + 0.012 * noise(plan, 0.2, 615 + k + 7 * sheet, 2) + 0.012 * sheet
+            p, f = np.stack([x, y, z], -1).reshape(-1, 3), grid(n, 9)
             if lean(p, f)[:, 1].sum() < 0:
                 f = f[:, ::-1]
             # The upper sheet shows another stretch of the picture the other way round.
-            uv = np.stack([x / 2 + 0.37 * k + 0.53 * sheet, 0.5 + (0.5 if sheet == 0 else -0.5) * v], -1)
-            # It thins out in places and towards both ends.
-            left = np.clip(0.62 + 0.9 * noise(plan, 0.7, 640 + k, 2) - 0.25 * np.abs(v), 0, 1) * smooth(0, 0.7, 1.5 - np.abs(x))
+            uv = np.stack([x / 2 + 0.37 * k + 0.53 * sheet, 0.5 + (0.5 if sheet == 0 else -0.5) * v * np.minimum(1, wide * swell / 0.45)], -1)
+            left = np.clip(0.60 + 1.1 * noise(plan, 0.7, 640 + k, 2) - 0.25 * np.abs(v), 0, 1) * smooth(0, 0.9, long / 2 - np.abs(x))
             kit.add(p, f, uv, tint=np.repeat(left.reshape(-1, 1), 3, 1), age=float(sheet))
+
+    for k, (long, wide, high, sheets) in enumerate(((3.4, 0.62, 0.12, 2), (3.0, 0.44, 0.09, 2), (3.2, 0.20, 0.04, 1))):
+        kit.part(f"wrack{k}", 130)
+        kit.use(WEED, 0.5, (0.5, 0.5, 0.5))
+        roll(k, long, wide, high, sheets)
+    for k in range(2):
+        # Single straps and tufts, thrown about by the last waves.
+        kit.part(f"scrap{k}", 80)
+        kit.use(WEED, 0.5, (0.5, 0.5, 0.5))
+        rng = np.random.default_rng(660 + k)
+        for i in range(15):
+            long = 0.10 + 0.42 * rng.uniform() ** 2.2
+            wide = long * rng.uniform(0.22, 0.9)
+            c, t = np.array((rng.uniform(-1.5, 1.5), rng.normal(0, 0.62))), rng.uniform(0, 6.28)
+            u, v = np.meshgrid(np.linspace(-1, 1, 4), np.linspace(-1, 1, 4), indexing="ij")
+            plan = c + np.stack([u * long * np.cos(t) - v * wide * np.sin(t), u * long * np.sin(t) + v * wide * np.cos(t)], -1)
+            r = np.hypot(u, v)
+            y = 0.010 + 0.10 * long * np.maximum(0, 1 - r) + 0.004 * (i % 3)
+            p, f = np.stack([plan[..., 0], y, plan[..., 1]], -1).reshape(-1, 3), grid(4, 4)
+            if lean(p, f)[:, 1].sum() < 0:
+                f = f[:, ::-1]
+            uv = np.stack([rng.uniform() + u * long / 2, 0.5 + rng.uniform(-0.12, 0.12) + v * np.minimum(0.36, wide)], -1)
+            left = np.clip(1.05 - 0.85 * r ** 1.5, 0, 1)
+            kit.add(p, f, uv, tint=np.repeat(left.reshape(-1, 1), 3, 1), age=1.0)
 
 
 def crust(kit):
