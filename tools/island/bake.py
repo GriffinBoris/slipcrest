@@ -9,7 +9,7 @@ shore   2048 x 2048 x 4  4 m   u16 metres inland = raw / 16 - 2048, share of the
 tracks  i32 count, i32 points in each, then x, z and height of every point as f32, 2 m apart
 
 Row j and column i of every file lie at x = -4096 + step * i, z = -4096 + step * j."""
-import sys, time
+import ctypes, sys, time
 import numpy as np
 from PIL import Image
 T0 = time.time()
@@ -51,7 +51,7 @@ over((erg - ash).clip(0) * .97, [.84, .66, .43], SAND); over(ash * .97, [.17, .1
 scrub = (erg - ash).clip(0) * smooth(.9, 1.7, n1 - 1.1 * smooth(900, 1700, X) + .5 * n2 + .5); over(.6 * scrub, [.42, .41, .22])
 west = smooth(-700, -1100, X)[..., None]; south = (smooth(-1500, -1800, Y) * smooth(-700, -300, X) * smooth(1300, 900, X))[..., None]
 beachy = (np.array([.86, .72, .51]) * (1 - south) + np.array([.84, .60, .44]) * south) * (1 - west) + np.array([.135, .125, .125]) * west
-m = np.clip(np.maximum(smooth(95, 20, land) * smooth(9, 3, h) * smooth(.8, .45, slope), smooth(190, 150, land + 25 * n2) * smooth(1500, 1800, X) * (h < 9)), 0, 1) * (land > -60)
+m = np.clip(np.maximum(smooth(95, 20, land) * smooth(9, 3, h) * smooth(.8, .45, slope), smooth(260, 60, land + 45 * n1 + 25 * n2) * smooth(1500, 1800, X) * smooth(12, 6, h + n2)), 0, 1) * (land > -60)
 tint = tint * (1 - m[..., None]) + beachy.astype(np.float32) * m[..., None]; share *= 1 - m; share[SAND] += m
 over(smooth(1.75, 1.15, glass) * .95, [.93, .90, .82], SAND)
 over(mud * .95 * (1 - .25 * smooth(.3, 1., n2)), [.27, .215, .155], MUD); over(mud * smooth(.2, .9, n2 + .4 * n3) * .7, [.17, .145, .115])
@@ -122,8 +122,8 @@ for way_ in WAYS:
         closer = d < side_[w]; side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, t, road[w])
 gy, gx = np.gradient(blur(h, 30), CELL); steep = finer(smooth(.08, .2, np.hypot(gx, gy))) * (1 - E2) * (stand == 0) * smooth(18, 13, side_); o = np.maximum(side_ - 3.4, 0)
 H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip(1.25 - side_ / 4.6, 0, 1)
-# Fords are shallow enough for a bike.
-H2 = np.where(stand > 0, np.maximum(H2, stand - .42 - 1.2 * smooth(6, 14, side_)), H2)
+# Fords are shallow enough for a bike, and no track dips below the tide.
+H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, stand - .42, .35) - 1.2 * smooth(6, 14, side_)), H2).astype(np.float32)
 wear *= 1 - .9 * E2; wear4 = wear[::2, ::2]
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))
