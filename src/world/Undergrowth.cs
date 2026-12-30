@@ -22,8 +22,8 @@ public partial class Undergrowth : RefCounted
     public bool last_reduced = false;
     public Vector2I center = new Vector2I(99999, 99999);
     public GArray batches = new GArray();
-    private readonly PlantList[] _lists = [new(), new(), new(), new(), new()];
-    private readonly MultiMesh[] _near = new MultiMesh[VegetationWorld.Kinds];
+    private readonly PlantList[] _lists = Array.ConvertAll(VegetationWorld.Models, _ => new PlantList());
+    private readonly MultiMesh[] _near = new MultiMesh[VegetationWorld.Models.Length];
     private readonly ShaderMaterial _far = PlantBlocks.Material("scrub"), _trees = PlantBlocks.Material("trees"), _treeShade = PlantBlocks.Material("trees", true);
     // The meshes of landmark plants belong to the world, so they hand over at the
     // same distance for every camera and quality.
@@ -31,8 +31,8 @@ public partial class Undergrowth : RefCounted
     private PlantView _dry, _bank, _woods, _woodShade, _groves, _groveShade, _brush;
     public long terrain_id = -1;
 
-    // Each clump contains a fan of folded yucca blades, silver leaves on woody
-    // stems and an occasional flower spike. The shader varies the colony mix.
+    // Bunchgrass and yucca are solid blades. The shader varies their height and
+    // colour, and a tire can press them flat.
     public static ArrayMesh foliage()
     {
         if (Tussock != null)
@@ -52,7 +52,7 @@ public partial class Undergrowth : RefCounted
             {
                 float t = (float)k / spans;
                 Vector3 at = root + reach * (.32f * t + .68f * t * t) + Vector3.Up * (float)(tall * (t - droop * t * t * t));
-                Color tone = new Color(.13f + .87f * Mathf.Pow(t, .72f), hue, r);
+                Color tone = new Color((.10f + .92f * Mathf.Pow(t, .80f)) * (.82f + .36f * hue), hue, r);
                 if (k == spans)
                 {
                     AppendRange(ref points, new Vector3[] { at });
@@ -70,16 +70,19 @@ public partial class Undergrowth : RefCounted
             }
         }
 
-        for (int i = 0; i < 46; i++)
+        // Short dead blades mat the foot and lean outwards. Green ones stand
+        // above them, each with its own bend.
+        for (int i = 0; i < 124; i++)
         {
-            double a = i * 2.39996;
+            double a = i * 2.39996 + rng.RandfRange(-.3f, .3f);
             Vector3 @out = new Vector3((float)Math.Cos(a), 0.0f, (float)Math.Sin(a));
             float r = Mathf.Sqrt(rng.Randf());
-            Vector3 root = @out * r * .115f - Vector3.Up * .055f;
-            double tall = rng.RandfRange(.40f, .86f) * (1.0 - .36 * r);
+            bool thatch = i % 3 == 0;
+            Vector3 root = @out * r * (thatch ? .16f : .105f) - Vector3.Up * .055f;
+            double tall = thatch ? rng.RandfRange(.14f, .38f) : rng.RandfRange(.36f, .90f) * (1.0 - .36 * r);
             Vector3 side = @out.Cross(Vector3.Up);
-            Vector3 reach = @out * (.05f + r * .47f) + side * rng.RandfRange(-.12f, .12f);
-            Blade(root, reach, tall, .10 + .34 * r, side * rng.RandfRange(.0055f, .0125f), rng.Randf(), r);
+            Vector3 reach = @out * (thatch ? .10f + r * .34f : .05f + r * .50f) * rng.RandfRange(.7f, 1.3f) + side * rng.RandfRange(-.14f, .14f);
+            Blade(root, reach, tall, .08 + .38 * r, side.Rotated(Vector3.Up, rng.RandfRange(-.9f, .9f)) * rng.RandfRange(.0026f, .0062f), thatch ? rng.RandfRange(.75f, 1.0f) : rng.Randf() * .8f, r);
         }
 
         // A few flowering culms stand clear of the leaves and carry seed.
@@ -89,7 +92,7 @@ public partial class Undergrowth : RefCounted
             Vector3 @out = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), side = @out.Cross(Vector3.Up);
             float tall = rng.RandfRange(.82f, 1.12f), lean = rng.RandfRange(.08f, .30f);
             Vector3 root = @out * .04f - Vector3.Up * .05f;
-            Blade(root, @out * lean, tall, .06, side * .0034f, .85f, .3f);
+            Blade(root, @out * lean, tall, .06, side * .0022f, .85f, .3f);
             for (int k = 0; k < 5; k++)
             {
                 float t = .74f + .065f * k;
@@ -123,19 +126,19 @@ public partial class Undergrowth : RefCounted
         SurfaceTool st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         // Yucca: a dense rosette of stiff folded swords over a skirt of dead ones.
-        const int swords = 44;
+        const int swords = 88;
         float[] span = [0, .16f, .62f, 1], girth = [.62f, 1, .74f, 0];
         for (int i = 0; i < swords; i++)
         {
             float a = i * 2.39996f, rank = (i + .5f) / swords;
             Vector3 @out = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), side = @out.Cross(Vector3.Up);
-            bool dead = rank > .84f;
+            bool dead = rank > .74f;
             float pitch = Mathf.Lerp(1.42f, dead ? -.10f : .22f, Mathf.Pow(rank, .82f)) + rng.RandfRange(-.09f, .09f);
             float length = rng.RandfRange(.88f, 1.18f) * (dead ? .74f : 1.16f - .24f * rank);
             Vector3 root = @out * (.03f + .10f * rank) + Vector3.Up * (.10f - .13f * rank);
             Vector3 along = @out * Mathf.Cos(pitch) + Vector3.Up * Mathf.Sin(pitch);
             Vector3 lift = Vector3.Up.Slide(along).Normalized();
-            float wide = rng.RandfRange(.026f, .039f), hue = dead ? 1 : rng.Randf() * .62f;
+            float wide = rng.RandfRange(.013f, .022f), hue = dead ? 1 : rng.Randf() * .62f;
             float sag = dead ? .16f : .05f * rank;
             // The keel is the darker fold. Each half of the sword sees its own light.
             Vector3 At(float t) => root + along * length * t - Vector3.Up * sag * t * t;
@@ -146,47 +149,40 @@ public partial class Undergrowth : RefCounted
                     Vector3 e0 = k0 + (side * sign + lift * .46f) * wide * girth[k], e1 = k1 + (side * sign + lift * .46f) * wide * girth[k + 1];
                     foreach (var (v, t, keel) in new[] { (k0, span[k], .80f), (e0, span[k], 1f), (k1, span[k + 1], .84f), (k1, span[k + 1], .84f), (e0, span[k], 1f), (e1, span[k + 1], 1f) })
                     {
-                        float light = Mathf.Clamp((.26f + .90f * Mathf.Pow(t, .6f)) * keel * (1 + sign * .10f) * (dead ? .86f : 1), .08f, 1.15f);
+                        float light = Mathf.Clamp((.13f + 1.0f * Mathf.Pow(t, .7f)) * keel * (1 + sign * .16f) * (dead ? .80f : 1), .08f, 1.15f);
                         st.SetColor(new Color(light, hue, .1f));
                         st.AddVertex(v);
                     }
                 }
         }
 
-        // Sage: woody stems with paired silver leaves, and one flower spike.
-        for (int i = 0; i < 11; i++)
+        // One stalk of pale bells stands over some of the plants.
+        for (int j = -6; j < 46; j++)
         {
-            float phi = i * 2.39996f;
-            Vector3 @out = new Vector3(Mathf.Cos(phi), 0, Mathf.Sin(phi)), right = @out.Cross(Vector3.Up);
-            Vector3 start = Vector3.Down * .08f, end = Vector3.Up * rng.RandfRange(.38f, .92f) + @out * rng.RandfRange(.30f, .70f);
-            if (i == 0) end = new Vector3(.14f, 1.73f, -.04f);
-            Vector3 bow = @out * (i == 0 ? .02f : .10f);
-            Vector3 At(float t) => start.Lerp(end, t) + bow * (4 * t * (1 - t));
-            for (int k = 0; k < 2; k++)
+            float t = Mathf.Max(0, j / 46f), turn = j * 2.39996f;
+            Vector3 lean = new Vector3(.10f, 0, -.05f) * t * t, at = lean + Vector3.Up * (1.05f + .95f * t);
+            Vector3 @out = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)), side = @out.Cross(Vector3.Up);
+            if (j < 0)
             {
-                float t = k * .5f, w0 = .017f * (1 - t), w1 = .017f * (.5f - t);
-                st.SetColor(new Color(.36f + .2f * k, .14f, .55f));
-                foreach (Vector3 v in new[] { At(t) - right * w0, At(t + .5f) - right * w1, At(t) + right * w0, At(t) + right * w0, At(t + .5f) - right * w1, At(t + .5f) + right * w1 }) st.AddVertex(v);
-            }
-
-            int whorls = i == 0 ? 13 : 9;
-            for (int j = 0; j < whorls; j++)
-            {
-                float t = i == 0 ? .70f + .024f * j : .30f + .082f * j, turn = j * 1.9f + phi;
-                Vector3 at = At(t), petal = right * Mathf.Cos(turn) + @out * Mathf.Sin(turn);
-                float size = i == 0 ? .085f * (1.1f - .055f * j) : rng.RandfRange(.10f, .155f) * (1.12f - .5f * t);
-                foreach (float sign in new[] { -1f, 1f })
+                // Six narrow faces carry the stalk from the heart to the bells.
+                @out = Vector3.Right.Rotated(Vector3.Up, j * Mathf.Tau / 6);
+                Vector3 next = Vector3.Right.Rotated(Vector3.Up, (j + 1) * Mathf.Tau / 6);
+                Vector3 top = new Vector3(.10f, 2.0f, -.05f);
+                foreach (var (v, tone) in new[] { (@out * .017f, .2f), (next * .017f, .2f), (top, .5f) })
                 {
-                    Vector3 leaf = (petal * sign + Vector3.Up * .62f) * size, half = petal.Cross(Vector3.Up) * size * .27f;
-                    float light = .44f + .48f * t + sign * .05f;
-                    float hue = rng.Randf();
-                    foreach (var (v, tone) in new[] { (at, .62f), (at + leaf * .52f + half, .95f), (at + leaf, 1.08f), (at, .62f), (at + leaf, 1.08f), (at + leaf * .52f - half, .84f) })
-                    {
-                        st.SetColor(new Color(light * tone, hue, i == 0 ? .97f : .74f));
-                        st.AddVertex(v);
-                    }
+                    st.SetColor(new Color(tone, .1f, .95f));
+                    st.AddVertex(v);
                 }
+                continue;
             }
+            float size = .075f * (1.15f - .7f * t);
+            Vector3 stem = at + @out * size * .9f, tip = stem + @out * size * .25f + Vector3.Down * size * .95f;
+            foreach (float sign in new[] { -1f, 1f })
+                foreach (var (v, tone) in new[] { (stem, .62f), (stem.Lerp(tip, .6f) + side * sign * size * .42f + @out * size * .1f, 1f), (tip, .85f) })
+                {
+                    st.SetColor(new Color(tone * (.86f + .14f * sign), .5f + .5f * (1 - t), .95f));
+                    st.AddVertex(v);
+                }
         }
 
         Scrub = st.Commit();
@@ -195,7 +191,7 @@ public partial class Undergrowth : RefCounted
 
     public void setup(int layer, Aabb bounds, ShaderMaterial grass, ShaderMaterial brush_mat, Node3D parent)
     {
-        for (int kind = 0; kind < VegetationWorld.Kinds; kind++)
+        for (int kind = 0; kind < _near.Length; kind++)
         {
             var material = kind == 0 ? grass : kind == 1 ? brush_mat : null;
             if (material != null)
@@ -203,7 +199,8 @@ public partial class Undergrowth : RefCounted
                 material.Shader = GD.Load<Shader>("res://shaders/tussock.gdshader");
                 material.SetShaderParameter("shrubs", kind == 1);
             }
-            _near[kind] = PlantList.Batch(kind switch { 0 => foliage(), 1 => brush(), 2 => DesertPlants.plant("creosote"), 3 => DesertPlants.plant("snag"), _ => DesertPlants.plant("tamarisk") });
+            var (name, near) = VegetationWorld.Models[kind];
+            _near[kind] = PlantList.Batch(kind switch { 0 => foliage(), 1 => brush(), _ => DesertPlants.plant(name) });
             var plants = new MultiMeshInstance3D
             {
                 Layers = (uint)layer,
@@ -211,7 +208,7 @@ public partial class Undergrowth : RefCounted
                 Multimesh = _near[kind],
                 MaterialOverride = material
             };
-            plants.SetInstanceShaderParameter("limit", VegetationWorld.Near[kind]);
+            plants.SetInstanceShaderParameter("limit", near);
             parent.AddChild(plants);
             batches.Add(_near[kind]);
         }

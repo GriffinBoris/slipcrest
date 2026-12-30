@@ -12,10 +12,11 @@ internal sealed class ForestView
 {
     // Where a far form takes over, in metres. The lighter quality moves the
     // trees in and leaves the small plants alone.
-    internal const float TreeNear = 28, CoverNear = 30, LeanNear = .62f;
-    private const float TreeFar = 2300;
+    internal const float TreeNear = 24, CoverNear = 17, LeanNear = .62f;
+    // Meshes cast shadows this close, as SHADOW_SHARE in crossfade.gdshaderinc.
+    private const float TreeFar = 2300, ShadowNear = .32f * TreeNear;
     private static readonly StringName Flow = "flow", Nearness = "nearness";
-    private static TextureLayered? _sprigs;
+    private static TextureLayered? _sprigs, _forms;
     private static MeshLibrary? _library;
     private static bool _queued, _ready;
 
@@ -29,7 +30,8 @@ internal sealed class ForestView
         if (!_queued && (z > -1000 || z < -3600)) return false;
         // Non-short-circuiting so every resource can start on the same frame.
         _ready = Fetch("res://assets/ground/woodland.res", ref _library, visible)
-            & Fetch("res://assets/ground/sprigs.png", ref _sprigs, visible);
+            & Fetch("res://assets/ground/sprigs.png", ref _sprigs, visible)
+            & Fetch("res://assets/ground/sprigs_form.png", ref _forms, visible);
         _queued = true;
         return visible;
     }
@@ -48,8 +50,10 @@ internal sealed class ForestView
         return true;
     }
 
-    private readonly PlantList[] _lists = new PlantList[Variants + 6];
-    private readonly MultiMesh[] _batches = new MultiMesh[Variants + 6];
+    // Trees, the plants under them, and the few trees whose meshes cast shadows.
+    private const int Plants = Variants + 6;
+    private readonly PlantList[] _lists = new PlantList[Plants + Variants];
+    private readonly MultiMesh[] _batches = new MultiMesh[Plants + Variants];
     private readonly ShaderMaterial _crown = Material(false), _grass = Material(true);
     private readonly Canopy _light;
     private Vector2I _back = new(int.MaxValue, int.MaxValue);
@@ -60,6 +64,7 @@ internal sealed class ForestView
     {
         var mat = new ShaderMaterial { Shader = GroundMaterial.Branches.Shader };
         mat.SetShaderParameter("sprays", _sprigs!);
+        mat.SetShaderParameter("spray_form", _forms!);
         mat.SetShaderParameter("estuary_map", GroundMaterial.COAST);
         mat.SetShaderParameter("understory", grass);
         return mat;
@@ -77,18 +82,21 @@ internal sealed class ForestView
     internal ForestView(GroundMesh parent, ShaderMaterial blades)
     {
         _light = new Canopy(parent.material, blades);
+        blades.SetShaderParameter("sprays", _sprigs!);
+        blades.SetShaderParameter("spray_form", _forms!);
         for (int i = 0; i < _batches.Length; i++)
         {
-            bool shrub = i >= Variants;
+            bool shrub = i is >= Variants and < Plants, shadow = i >= Plants;
             _lists[i] = new();
-            _batches[i] = PlantList.Batch(_library!.GetItemMesh(i));
+            _batches[i] = PlantList.Batch(_library!.GetItemMesh(shadow ? i - Plants : i));
             parent.AddChild(new MultiMeshInstance3D
             {
                 Layers = parent.Layers,
                 TopLevel = true,
                 MaterialOverride = shrub ? _grass : _crown,
                 Multimesh = _batches[i],
-                CastShadow = !shrub || i >= Variants + 4 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+                CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+                    : i is >= Variants + 4 and < Plants ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
             });
         }
     }
@@ -109,7 +117,7 @@ internal sealed class ForestView
 
     internal void Sync(Sand terrain, Vector2 eye, bool invalidate, bool lean)
     {
-        const int step = 9;
+        const int step = 4;
         var center = (Vector2I)(eye / step).Floor();
         if (center == _center && _lean == lean && !invalidate) return;
         _center = center;
@@ -131,7 +139,11 @@ internal sealed class ForestView
         for (int z = Max(Low / Size, low.Y); z <= Min(High / Size - 1, high.Y); z++)
             for (int x = low.X; x <= high.X; x++)
                 foreach (var tree in forest.At(new(x, z)))
-                    if (eye.DistanceSquaredTo(tree.Point) <= limit * limit) Add(_lists[tree.Variant], tree);
+                {
+                    float away = eye.DistanceTo(tree.Point);
+                    if (away <= limit) Add(_lists[tree.Variant], tree);
+                    if (away <= ShadowNear + slack) Add(_lists[Plants + tree.Variant], tree);
+                }
         if (eye.Y > Low - 90 && eye.Y < High + 90)
         {
             limit = CoverNear + slack;

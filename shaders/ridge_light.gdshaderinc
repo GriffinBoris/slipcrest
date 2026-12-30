@@ -52,7 +52,9 @@ void light(){
 	// A leaf transmits diffuse light to the shaded side.
 	// Sun caught by the rest of the canopy reaches every leaf as a green fill.
 	if(LIGHT_IS_DIRECTIONAL)DIFFUSE_LIGHT+=LIGHT_COLOR*(gain/PI)*vec3(.072,.085,.050);
-	DIFFUSE_LIGHT+=lamp*(max(0.,nl+.26)/1.76+max(0.,-nl)*vec3(.46,.55,.17));
+	// Against the sun it glows, because a leaf spreads little of what it passes.
+	float glow=.80+1.5*pow(max(0.,-dot(VIEW,LIGHT)),3.);
+	DIFFUSE_LIGHT+=lamp*(max(0.,nl+.20)/1.62+max(0.,-nl)*glow*vec3(.60,.66,.17));
 #else
 	DIFFUSE_LIGHT+=lamp*max(0.,nl);
 #endif

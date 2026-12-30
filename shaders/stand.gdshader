@@ -58,7 +58,7 @@ void vertex(){
 		float first=floor(azimuth);
 		float share=azimuth-first;
 		float a=share*TAU/8.,b=(share-1.)*TAU/8.;
-		pick=vec4(size.w+mod(first,8.),size.w+mod(first+1.,8.),size.w+8.,shadow_card?step(.5,share):smoothstep(.22,.78,share));
+		pick=vec4(size.w+mod(first,8.),size.w+mod(first+1.,8.),size.w+8.,shadow_card?step(.5,share):smoothstep(.36,.64,share));
 		turn=vec4(sin(a),cos(a),sin(b),cos(b));
 		frame=vec4(INSTANCE_CUSTOM.xy,stretch);
 		blend=vec4(above,take,clamp(toward.y/max(.2,length(toward.xz)),-.4,.8),size.x*stretch.x/max(.001,size.z*stretch.y));
@@ -145,6 +145,19 @@ void fragment(){
 			local=mix(local,vec3(dir.x,0.,dir.z)*size.x*frame.z+vec3(0.,(size.y+shape.z*size.z)*frame.w,0.),blend.x);
 		}
 		crown_gain=crown_sun(id,local,frame.zw,frame.y,key_ray);
+		if(!small){
+			// The boughs of a close tree shade each other. Follow the sun over the
+			// stored depth of the side that shows here.
+			swing=pick.w<.5?turn.xyxy:turn.zwzw;
+			vec3 across=side*swing.y+front*swing.x,out_of=front*swing.y-side*swing.x;
+			vec3 ray=vec3(dot(key_ray,across)/(size.x*frame.z),key_ray.y/(size.z*frame.w),dot(key_ray,out_of)/(size.x*frame.z));
+			float hid=0.;
+			for(int i=1;i<3;i++){
+				vec3 q=vec3(at,depth)+ray*float(i)*.85;
+				hid=max(hid,smoothstep(.03,.17,textureLod(form,vec3(.5+.5*q.x,.5-.5*q.y,pick.w<.5?pick.x:pick.y),1.5).b*2.-1.-q.z)*(1.1-.25*float(i)));
+			}
+			crown_gain*=1.-.80*hid*(1.-blend.x);
+		}
 		ALBEDO=tone.rgb*COLOR.rgb;
 		NORMAL=normalize(mat3(VIEW_MATRIX)*n);
 		ROUGHNESS=.86;

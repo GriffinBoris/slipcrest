@@ -1,7 +1,6 @@
 shader_type spatial;
 // Scanned bark wraps the trunk in whole repeats, so it closes without a seam.
 // Alpha marks the cut leaf bases of a palm, which are fibre instead of bark.
-uniform sampler2DArray estuary_map : repeat_enable,filter_linear_mipmap_anisotropic;
 global uniform vec3 key_ray;
 // The far form that continues this plant, and where. Zero keeps the mesh.
 uniform int plant=0;
@@ -11,6 +10,7 @@ varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/bark.gdshaderinc"
 varying flat vec3 frame;
 varying vec3 inside;
 
@@ -26,15 +26,14 @@ void vertex(){
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<frame.z)discard;
 	crown_gain=plant==0?1.:crown_sun(plant,inside,frame.xy,0.,key_ray);
-	vec4 wood=texture(estuary_map,vec3(UV,8.));
-	vec4 relief=texture(estuary_map,vec3(UV,9.));
+	vec2 dx=dFdx(UV),dy=dFdy(UV);
+	Bark bark=bark_at(UV,8.,dx,dy,VERTEX,dFdx(VERTEX),dFdy(VERTEX),NORMAL,VIEW,mat3(VIEW_MATRIX)*key_ray,.030*(1.-COLOR.a));
+	vec4 wood=textureGrad(estuary_map,vec3(bark.uv,8.),dx,dy);
 	vec4 fibre=texture(estuary_map,vec3(UV*vec2(2.3,.31),6.));
-	vec3 ratio=clamp(mix(wood.rgb,fibre.rgb,COLOR.a*.6)/.42,vec3(.35),vec3(1.96));
-	ALBEDO=COLOR.rgb*ratio*ratio*(.5+.5*relief.a);
+	ALBEDO=bark_pigment(mix(wood,fibre,COLOR.a*.6),COLOR.rgb,bark.open);
+	crown_gain*=bark.sun;
+	NORMAL=normalize(mix(bark.normal,NORMAL,COLOR.a*.5));
+	AO=bark.open;
 	ROUGHNESS=clamp(wood.a,.68,.97);
 	SPECULAR=.2;
-	vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
-	vec3 side=cross(up,NORMAL);
-	NORMAL=normalize(NORMAL+(1.7-.9*COLOR.a)*(side*(relief.x-.5)-up*(relief.y-.5)));
-	AO=.55+.45*relief.a;
 }

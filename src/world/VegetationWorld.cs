@@ -12,11 +12,11 @@ namespace Slipcrest.World;
 // shares the far forms of all plants of the world.
 public partial class VegetationWorld : RefCounted
 {
-    internal const int Tuft = 0, Yucca = 1, Creosote = 2, Snag = 3, Tamarisk = 4, Kinds = 5;
-    // Where each kind hands over to its far form.
-    internal static readonly float[] Near = [26, 28, 32, 28, 36];
-    // The far form of each kind in stand_forms.gdshaderinc.
-    private static readonly int[] Forms = [8, 9, 11, 12, 19];
+    internal const int Tuft = 0, Yucca = 1, Creosote = 2, Snag = 3, Tamarisk = 4;
+    // The mesh of each model and where it hands over to its far form. Plants of
+    // one kind take different models, so neighbours never look alike.
+    internal static readonly (string Name, float Near)[] Models =
+        [("tuft", 26), ("yucca", 28), ("creosote", 32), ("creosote_low", 32), ("creosote_old", 32), ("snag", 28), ("snag_low", 28), ("tamarisk", 36), ("tamarisk_old", 36), ("sage", 28)];
     private const int Cell = 24, MaxCells = 512, Side = 384;
     // Streams, cliff feet and moving sand every 16 m. See tools/runoff.py.
     private static readonly byte[] Runoff = TerrainField.Read("runoff", Side * Side * 3);
@@ -222,7 +222,8 @@ public partial class VegetationWorld : RefCounted
         foreach (var plant in _plants)
         {
             var look = plant.Appearance;
-            float tall = plant.Kind <= Yucca ? .83f + .32f * look.R : 1;
+            int model = Model(plant);
+            float tall = model < 2 ? .83f + .32f * look.R : 1;
             // Grass goes first and bushes last, each plant at its own distance.
             float far = plant.Kind switch
             {
@@ -230,9 +231,25 @@ public partial class VegetationWorld : RefCounted
                 Yucca => 190 + 260 * look.A,
                 _ => 380 + 330 * look.A
             } * Mathf.Clamp(look.G, .7f, 1.1f);
-            into.Add(Pose(plant, tall), Tint(plant), Forms[plant.Kind], 0, Near[plant.Kind], far);
+            into.Add(Pose(plant, tall), Tint(plant, model), Form(model), 0, Models[model].Near, far);
         }
     }
+
+    private static int Model(in Plant plant)
+    {
+        float pick = Mathf.PosMod(plant.Appearance.R * 17.3f, 1);
+        return plant.Kind switch
+        {
+            Yucca => pick < .42f ? 1 : 9,
+            Creosote => 2 + (int)(pick * 3),
+            Snag => 5 + (int)(pick * 2),
+            Tamarisk => 7 + (int)(pick * 2),
+            _ => 0
+        };
+    }
+
+    // The far form of each model in stand_forms.gdshaderinc.
+    private static int Form(int model) => model < 2 ? 8 + model : DesertPlants.Form(Models[model].Name);
 
     private static Transform3D Pose(in Plant plant, float tall)
     {
@@ -242,10 +259,10 @@ public partial class VegetationWorld : RefCounted
 
     // The far form is stored half dry. Match the colour that tussock.gdshader
     // gives this plant from its moisture.
-    private static Color Tint(in Plant plant)
+    private static Color Tint(in Plant plant, int model)
     {
         var look = plant.Appearance;
-        if (plant.Kind >= Creosote) return Colors.White * (.82f + .36f * look.A);
+        if (model > 1) return Colors.White * (.82f + .36f * look.A);
         float dry = Mathf.Clamp(.86f + .38f * look.A - .77f * look.B, 0, 1), stored = .5f;
         Color green = new(.096f, .095f, .027f), straw = new(.54f, .329f, .108f);
         if (plant.Kind == Yucca) (green, straw, dry, stored) = (new(.10f, .14f, .055f), new(.39f, .27f, .094f), dry * .58f, stored * .58f);
@@ -262,11 +279,12 @@ public partial class VegetationWorld : RefCounted
             for (int x = low.X; x <= high.X; x++)
                 foreach (var plant in Colony(field, seed, new(x, z)))
                 {
-                    float limit = Near[plant.Kind] + slack;
+                    int model = Model(plant);
+                    float limit = Models[model].Near + slack;
                     if (eye.DistanceSquaredTo(new(plant.Position.X, plant.Position.Z)) > limit * limit) continue;
                     var look = plant.Appearance;
-                    if (plant.Kind >= Creosote) near[plant.Kind].Add(Pose(plant, 1), Tint(plant), 0, 0, 0, 0);
-                    else near[plant.Kind].Add(new(Basis.Identity, plant.Position), Colors.White, look.R, look.G, look.B, look.A);
+                    if (model > 1) near[model].Add(Pose(plant, 1), Tint(plant, model), 0, 0, 0, 0);
+                    else near[model].Add(new(Basis.Identity, plant.Position), Colors.White, look.R, look.G, look.B, look.A);
                 }
     }
 }

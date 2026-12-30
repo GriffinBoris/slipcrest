@@ -1,6 +1,6 @@
 using Godot;
+using Slipcrest.World;
 using static System.MathF;
-using GArray = Godot.Collections.Array;
 
 namespace Slipcrest.Rendering.Terrain;
 
@@ -8,12 +8,9 @@ namespace Slipcrest.Rendering.Terrain;
 /// them. tools/stand_bake.gd draws the far form of each from these meshes.</summary>
 internal sealed class StandMeshes
 {
-    private readonly List<Vector3> _points = new(5200);
-    private readonly List<Vector3> _normals = new(5200);
-    private readonly List<Vector2> _uv = new(5200), _leaf = new(5200);
-    private readonly List<Color> _tint = new(5200);
-    private readonly List<int> _faces = new(9300);
-    private readonly Random _rng;
+    // Layers of sprigs.png, and the codes of the surfaces without a spray.
+    private const int Spruce = 0, Broad = 2, Fern = 7, AlderBark = -1, PineBark = -2, Blade = -3;
+    private readonly PlantSkin _skin;
     private readonly int _variant;
     private readonly bool _pine;
 
@@ -21,277 +18,217 @@ internal sealed class StandMeshes
     {
         _variant = variant;
         _pine = variant < 3;
-        _rng = new Random(60154 + 374 * variant);
+        _skin = new(60154 + 374 * variant);
     }
 
-    private float Range(float start, float end) => start + (end - start) * _rng.NextSingle();
-    private static Vector3 Direction(float a) => new(Cos(a), 0, Sin(a));
-
-    private void Point(Vector3 v, Vector3 n, Vector2 uv, float layer, float life, Color tint)
+    private float Range(float start, float end) => _skin.Range(start, end);
+    private static Vector3 Direction(float a) => PlantSkin.Direction(a);
+    private ArrayMesh Build(float dark)
     {
-        _points.Add(v);
-        _normals.Add(n);
-        _uv.Add(uv);
-        _leaf.Add(new(layer, life));
-        _tint.Add(tint);
+        _skin.Tint(_skin.Shade(), dark);
+        return _skin.Commit(new());
     }
 
-    private void Quad(int p, int q, int r, int s)
-    {
-        _faces.Add(p); _faces.Add(r); _faces.Add(q);
-        _faces.Add(q); _faces.Add(r); _faces.Add(s);
-    }
+    private Color Bark => _pine ? new(.108f, .074f, .052f) : new(.176f, .156f, .124f);
+    private int Coat => _pine ? PineBark : AlderBark;
+    private void Stem(ReadOnlySpan<Vector3> path, float radius, float tip, int sides, float shade = 1) =>
+        _skin.Stem(path, radius, tip, sides, Bark * shade, Coat, _pine ? 2 : 1);
 
-    private ArrayMesh Build()
-    {
-        using var streams = new GArray();
-        streams.Resize((int)Mesh.ArrayType.Max);
-        streams[(int)Mesh.ArrayType.Vertex] = _points.ToArray();
-        streams[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
-        streams[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
-        streams[(int)Mesh.ArrayType.TexUV2] = _leaf.ToArray();
-        streams[(int)Mesh.ArrayType.Color] = _tint.ToArray();
-        streams[(int)Mesh.ArrayType.Index] = _faces.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, streams);
-        return mesh;
-    }
+    // Damp earth and moss creep up from the woodland floor.
+    private void Bole(Func<float, Vector3> center, ReadOnlySpan<float> heights, float radius, float tip, float length) =>
+        _skin.Bole(center, y => Mathf.Lerp(radius, tip, Mathf.Clamp(y / length, 0, 1)), heights, _skin.Pick(5, 8), .92f, Bark, Coat, _pine ? 2 : 1,
+            new(.066f, .080f, .024f, .62f), new(.046f, .036f, .024f, .72f));
 
-    // Follow the local frame to keep bark running around a bent stem.
-    // The ridges continue below ground to form a flared root collar.
-    private void Stem(ReadOnlySpan<Vector3> path, float radius, float tip, int sides, bool trunk = false)
-    {
-        if (sides < 3) return;
-        Vector3 radial = new(1, 0, 0);
-        float travel = 0;
-        int step = sides + 1;
-        float repeat = _pine ? 2 : 1;
-        float circumference = Max(.15f, Tau * radius / repeat);
-        if (trunk) circumference = Round(circumference);
-        for (int j = 0; j < path.Length; j++)
-        {
-            var p = path[j];
-            float t = (float)j / (path.Length - 1);
-            var axis = (path[System.Math.Min(path.Length - 1, j + 1)] - path[System.Math.Max(0, j - 1)]).Normalized();
-            radial = radial.Slide(axis);
-            if (radial.LengthSquared() < .002f) radial = Vector3.Up.Slide(axis);
-            radial = radial.Normalized();
-            var tangent = axis.Cross(radial);
-            if (j > 0) travel += p.DistanceTo(path[j - 1]);
-            float r = Mathf.Lerp(radius, tip, t);
-            if (trunk)
-            {
-                float height = p.Y / (_pine ? 16.4f : 10.8f);
-                r = Mathf.Lerp(radius, tip, Max(0, height));
-                r *= 1 + .91f * Exp(-2.46f * Max(0, p.Y));
-                // Close the bole inside the limbs that grow from it.
-                if (!_pine && j == path.Length - 1) r *= .30f;
-            }
-            float shade = (.64f + .32f * Mathf.SmoothStep(-.13f, 1.75f, p.Y)) * (1 - .22f * t);
-            var bark = (_pine ? new Color(.126f, .066f, .037f) : new Color(.183f, .156f, .116f)) * shade;
-            for (int k = 0; k <= sides; k++)
-            {
-                float u = (float)k / sides, a = u * Tau;
-                var n = radial * Cos(a) + tangent * Sin(a);
-                float rib = trunk ? 1 + (.046f + .16f * Exp(-p.Y * 1.47f)) * Sin(a * 5 + p.Y * .44f) : 1;
-                int id = _points.Count;
-                Point(p + n * (r * rib), n, new(u * circumference, -travel / repeat),
-                    _pine ? -2 : -1, 0, bark);
-                if (j > 0 && k > 0) Quad(id - step - 1, id - step, id - 1, id);
-            }
-        }
-    }
+    private void Spray(Vector3 root, Vector3 reach, float width, float roll, float fold, float droop, Vector3 normal, int layer, Color tint, int rows = 2) =>
+        _skin.Spray(root, reach, width, roll, fold, droop, normal, layer, tint, rows);
 
-    // A curved spray carries hundreds of needles or a pair of branching
-    // leaflets. Bend the silhouette and light each spray as part of a crown.
-    private void Spray(Vector3 root, Vector3 v, Vector3 span, Vector3 normal,
-        int tile, Color tint, float length, bool bend)
-    {
-        var arc = Vector3.Up * length;
-        int first = _points.Count;
-        for (int j = 0; j <= (bend ? 2 : 1); j++)
-        {
-            float t = bend ? j * .5f : j;
-            var p = root + v * t + arc * (4 * t * (1 - t));
-            float tinting = .72f + .28f * t;
-            for (int i = 0; i < 2; i++)
-            {
-                var side = span * (i - .5f);
-                var n = (normal + side * .47f + v * (.22f * t)).Normalized();
-                Point(p + side, n, new(i, 1 - t), tile, t, tint * tinting);
-            }
-            if (j > 0)
-            {
-                int q = first + j * 2;
-                Quad(q - 2, q - 1, q, q + 1);
-            }
-        }
-    }
-
-    private void Roots(float radius)
-    {
-        for (int j = 0; j < 8; j++)
-        {
-            var side = Direction(j * (Tau / 8) + Range(-.14f, .14f));
-            float len = Range(.63f, 1.56f);
-            var m = side * .41f + Vector3.Up * Range(.09f, .22f);
-            var toe = side * len - Vector3.Up * Range(.12f, .32f);
-            Stem([side * .09f + Vector3.Up * .55f, m, toe],
-                radius * (.74f + .14f * (j % 3)), .022f, 6);
-        }
-    }
-
-    private void Pine()
+    private void Conifer()
     {
         var lean = Direction(.89f * _variant) * Range(.46f, 1.38f);
         Vector3 Center(float h)
         {
-            var t = h / 16.4f;
-            var shift = new Vector3(.29f * Sin(7 * t), 0, .29f * Sin(5 * t));
-            return Vector3.Up * h + lean * (t * t) + shift * t;
+            float t = h / 16.4f;
+            return Vector3.Up * h + lean * (t * t) + new Vector3(.29f * Sin(7 * t), 0, .29f * Sin(5 * t)) * t;
         }
-        Span<Vector3> trunk = stackalloc Vector3[19];
-        trunk[0] = Center(-.48f);
-        trunk[1] = Center(.053f);
-        trunk[2] = Center(.48f);
-        for (int i = 3; i < trunk.Length; i++) trunk[i] = Center(1 + (i - 3) * 1.026f);
-        Stem(trunk, .228f, .027f, 12, true);
-        Roots(.23f);
-        float phase = Range(0, Tau);
-        float skirt = 2.5f + _variant * 1.39f;
-        for (int j = 0; j < 18; j++)
+        Bole(Center, [-.55f, -.16f, -.03f, .04f, .10f, .17f, .26f, .37f, .52f, .72f, 1, 1.4f, 1.9f, 2.6f, 3.5f, 4.6f, 5.9f, 7.4f, 9, 10.8f, 12.7f, 14.6f, 16.2f], .222f, .018f, 16.4f);
+        float phase = Range(0, Tau), skirt = 2.5f + _variant * 1.39f;
+        for (int j = 0; j < 19; j++)
         {
-            float height = 1.81f + .821f * j;
-            float whorl = Range(.78f, 1.13f);
+            float height = 1.75f + .775f * j, whorl = Range(.78f, 1.12f);
             phase += Range(1.84f, 2.58f);
-            int count = _rng.Next(4, 8);
+            int count = _skin.Pick(4, 7);
             for (int k = 0; k < count; k++)
             {
-                float a = phase + (k + Range(-.28f, .28f)) * Tau / count;
-                float y = height + Range(-.31f, .31f);
-                float t = Mathf.Clamp((y - skirt) / (16.7f - skirt), 0, 1);
-                // Snow load and age draw the lower limbs down. The crown tapers
-                // to one leader instead of ending in a tuft.
-                float reach = (.13f + 3.32f * Pow(1 - t, .82f)) * Range(.74f, 1.19f) * whorl;
+                float y = height + Range(-.27f, .27f), t = Mathf.Clamp((y - skirt) / (16.7f - skirt), 0, 1);
+                var dir = Direction(phase + (k + Range(-.3f, .3f)) * Tau / count);
                 var root = Center(y);
-                var dir = Direction(a);
-                var side = Vector3.Up.Cross(dir);
-                float rise = Range(-.20f, .13f) - .13f * (1 - t) + .66f * t * t;
-                bool dead = y < skirt + Range(-.92f, 1.3f) || (_rng.NextSingle() < .045f && j < 14);
-                var outer = (dir + Vector3.Up * rise) * reach;
-                float bend = Range(-.32f, .03f);
-                var elbow = root + outer * .48f + Vector3.Up * bend * reach;
-                var end = root + outer;
-                if (dead)
+                // Snow load and age draw the lower limbs down, and their tips turn
+                // up to the light. The crown tapers to one leader.
+                float reach = (.16f + 3.25f * Pow(1 - t, .86f)) * Range(.70f, 1.16f) * whorl;
+                if (y < skirt + Range(-.9f, 1.2f) || j < 14 && Range(0, 1) < .06f)
                 {
-                    Stem([root, root.Lerp(elbow, .78f)], .048f, .016f, 4);
+                    if (k > 2) continue;
+                    // Dead wood: thin, brittle and broken off.
+                    float left = Range(.25f, 1.25f);
+                    var end = root + dir * left + Vector3.Up * Range(-.42f, .02f) * left;
+                    var knee = root.Lerp(end, .55f) + Vector3.Up * Range(.02f, .10f);
+                    Stem([root, knee, end], .019f, .004f, 4, .8f);
+                    Stem([knee, knee + (dir + Direction(Range(0, Tau)) * .9f) * Range(.12f, .35f) + Vector3.Down * .08f], .007f, .002f, 3, .8f);
                     continue;
                 }
-                Stem([root, elbow, end], .046f * whorl, .008f, 4);
-                float lit = Range(.78f, 1.26f) * (.66f + .52f * t);
-                float warm = Range(.78f, 1.27f);
-                var green = new Color(.056f * warm, .116f, .039f) * lit;
-                float size = Min(1.53f, .60f * reach + .25f);
-                for (int l = 0; l < 7; l++)
+                float rise = Mathf.Lerp(-.12f, .85f, t * t) + Range(-.10f, .10f), sag = Mathf.Lerp(-.52f, -.10f, t) + Range(-.12f, .08f);
+                Vector3 Limb(float s) => root + (dir * s + Vector3.Up * (rise * s + sag * s * s + .30f * (1 - t) * s * s * s)) * reach;
+                Stem([root, Limb(.33f), Limb(.67f), Limb(.96f)], .036f * whorl * (1 - .6f * t), .005f, 4, .85f);
+                float warm = Range(.80f, 1.22f), lit = Range(.84f, 1.18f);
+                var green = new Color(.070f * warm, .116f, .047f) * lit;
+                var side = Vector3.Up.Cross(dir);
+                int pairs = System.Math.Max(3, (int)Round(reach / .27f));
+                for (int l = 0; l <= pairs; l++)
                 {
+                    bool last = l == pairs;
+                    float s = last ? .80f : .20f + .72f * (l + Range(.2f, .8f)) / pairs;
                     int sign = l % 2 == 0 ? 1 : -1;
-                    float progress = .17f + .114f * l;
-                    var at = progress < .48f ? root.Lerp(elbow, progress / .48f) : elbow.Lerp(end, (progress - .48f) / .52f);
-                    var spread = dir * Range(.44f, .87f) + side * (sign * Range(.45f, .96f));
-                    if (l == 6) spread = dir;
-                    float sweep = Range(-.36f, .33f) + t * .27f;
-                    var axis = spread + Vector3.Up * sweep;
-                    var across = Vector3.Up.Cross(spread).Normalized();
-                    var span = across.Rotated(axis.Normalized(), Range(-.9f, .9f));
-                    var normal = (Vector3.Up + .47f * spread).Normalized();
-                    float s = size * Range(.71f, 1.18f);
-                    Spray(at, axis * s, span * (s * 1.17f), normal, l % 2, green * Sky(progress), -.125f * s, l % 2 == 0);
+                    var at = Limb(s);
+                    var ahead = (Limb(s + .05f) - at).Normalized();
+                    var heading = last ? ahead : (ahead * Range(.62f, .95f) + side * (sign * Range(.62f, .95f)) + Vector3.Up * Range(-.34f, .12f)).Normalized();
+                    float size = last ? Mathf.Clamp(.42f * reach, .34f, .86f) : (1.02f * (1 - s) + .46f) * Mathf.Clamp(reach / 1.7f, .42f, 1) * Range(.82f, 1.2f);
+                    var normal = (Vector3.Up * .9f + dir * .55f + heading * .25f).Normalized();
+                    Spray(at, heading * size, size * .98f, last ? Range(-.3f, .3f) : sign * Range(-.15f, .6f), Range(.16f, .46f), Range(.06f, .26f), normal, Spruce + l % 2, green, last || size > .8f ? 2 : 1);
+                    // Short twigs hang from the underside and close the bough.
+                    if (l % 2 == 0 && t < .75f)
+                        Spray(at, (dir * Range(-.1f, .6f) + side * Range(-.5f, .5f) + Vector3.Down * .8f).Normalized() * size * .60f, size * .60f, Range(-1.5f, 1.5f), 0, .05f, normal, Spruce + (l / 2) % 2, green * .86f, 1);
                 }
             }
         }
-        var tip = Center(15.3f);
-        var fresh = new Color(.066f, .131f, .044f);
-        for (int j = 0; j < 4; j++)
+        // Short shoots crowd around the leader.
+        for (int j = 0; j < 22; j++)
         {
-            var side = Direction(phase + j * PI / 4);
-            Spray(tip, Vector3.Up * (1.52f - .09f * j), side * .74f, (Vector3.Up + side.Cross(Vector3.Up)).Normalized(), j % 2, fresh, 0, false);
+            float t = j / 21f;
+            var side = Direction(phase + j * 2.39996f);
+            var way = (side * (1.05f - .95f * t) + Vector3.Up * (.45f + .9f * t)).Normalized();
+            float size = Mathf.Lerp(.82f, .46f, t) * Range(.85f, 1.15f);
+            Spray(Center(13.4f + 2.75f * t), way * size, size, Range(-.7f, .7f), .3f, .05f, (Vector3.Up + side).Normalized(), Spruce + j % 2, new Color(.076f, .122f, .050f));
         }
     }
 
-    // Light reaching a spray through the foliage outside it. The impostors
-    // take these colours, so the crown keeps its depth at any distance.
-    private static float Sky(float outward) => .42f + .74f * Mathf.SmoothStep(.12f, .92f, outward);
-
     private void Alder()
     {
-        float bias = .57f * _variant;
+        float bias = .57f * _variant, split = 1.48f + (_variant - 3) * .77f;
         var lean = Direction(bias);
-        float split = 1.48f + (_variant - 3) * .77f;
         var fork = Vector3.Up * split + lean * .176f;
-        Stem([new(0, -.47f, 0), new(0, .07f, 0), lean * .065f + Vector3.Up * .68f, fork, fork + (Vector3.Up + lean * .3f) * .24f], .181f, .118f, 12, true);
-        Roots(.197f);
+        Bole(h => Vector3.Up * h + lean * (.176f * Mathf.Clamp(h / split, 0, 1.6f)),
+            [-.55f, -.16f, -.03f, .04f, .10f, .17f, .26f, .37f, .52f, .72f, .72f + .33f * (split - .72f), .72f + .67f * (split - .72f), split, split + .16f, split + .26f], .176f, .150f, split);
+        // Close the bole inside the limbs that grow from it.
+        for (int k = _skin.Count - 45; k < _skin.Count; k++) _skin.Move(k, _skin.At(k).Lerp(fork + Vector3.Up * .3f, .85f));
         // Each fork reaches for a different opening in the canopy.
         int count = _variant == 4 ? 4 : 5;
         for (int j = 0; j < count; j++)
         {
-            float angle = bias + (Tau * j / (count - 1)) + Range(-.43f, .43f);
-            var dir = Direction(angle);
-            float top = j == 0 ? 10.8f : Range(6.7f, 10.14f);
-            float spread = j == 0 ? .53f : Range(1.89f, 3.08f);
-            var axis = dir * spread + Vector3.Up * (top - split);
-            var elbow = Direction(angle + .67f) * Range(.04f, .91f);
-            Vector3 Leader(float t) => fork + axis * t + elbow * Sin(PI * t) + lean * .33f * t;
-            // Start inside the bole, so the bark closes over the fork.
-            Stem([fork - Vector3.Up * .34f - lean * .02f, fork + axis * .03f, Leader(.21f), Leader(.49f), Leader(.74f), Leader(1)], j == 0 ? .150f : .118f, .018f, 7);
-            for (int i = 0; i < 10; i++)
+            float angle = bias + Tau * j / (count - 1) + Range(-.43f, .43f);
+            float top = j == 0 ? 10.4f : Range(6.5f, 9.6f), spread = j == 0 ? .53f : Range(1.9f, 3.1f);
+            var axis = Direction(angle) * spread + Vector3.Up * (top - split);
+            var elbow = Direction(angle + .67f) * Range(.10f, .85f);
+            Vector3 Leader(float t) => fork + axis * t + elbow * Sin(PI * t) + lean * (.33f * t) + new Vector3(Sin(9 * t + j), 0, Sin(7 * t + 2 * j)) * (.10f * t);
+            Span<Vector3> path = [fork - Vector3.Up * .34f - lean * .02f, fork + axis * .03f, Leader(.12f), Leader(.24f), Leader(.38f), Leader(.53f), Leader(.69f), Leader(.85f), Leader(1)];
+            Stem(path, j == 0 ? .142f : .116f, .014f, 9);
+            for (int i = 0; i < 11; i++)
             {
-                float t = .19f + i * .084f + Range(-.036f, .036f);
+                float t = .20f + i * .075f + Range(-.034f, .034f);
                 var root = Leader(t);
                 float azimuth = j == 0 ? angle + i * 2.44f : angle + (i % 2 == 0 ? 1 : -1) * Range(.13f, 2.21f);
                 var ray = Direction(azimuth);
-                float size = Range(.69f, 1.14f) * (1.12f - .22f * t);
-                var limb = ray * ((1.68f - .93f * t) * size) + Vector3.Up * Range(.57f, 1.52f);
-                var middle = root + limb * .52f + Vector3.Down * Range(.12f, .43f);
+                float size = Range(.72f, 1.14f) * (1.10f - .26f * t);
+                var limb = ray * ((1.95f - 1.05f * t) * size) + Vector3.Up * Range(.42f, 1.42f);
+                var middle = root + limb * .52f + Vector3.Down * Range(.10f, .32f);
                 var end = root + limb;
-                float warmth = Range(.79f, 1.23f);
-                var leaf = new Color(.086f * warmth, .142f, .036f) * Range(.70f, 1.20f) * (.62f + .47f * t);
-                Stem([root, middle, end], .043f, .006f, 4);
-                for (int b = 0; b < 8; b++)
-                {
-                    float branch = b * 2.36f;
-                    var r = Direction(azimuth + branch);
-                    var at = middle.Lerp(end, b * .18f - .34f);
-                    var n = (r * .84f + .4f * ray + Vector3.Up * Range(.42f, 1.04f)).Normalized();
-                    var a = (r * Range(.48f, 1.22f) + ray * Range(.29f, .88f) + Vector3.Up * Range(-.55f, .93f)).Normalized();
-                    var across = a.Cross(Vector3.Up).Normalized().Rotated(a, Range(-1.42f, 1.42f));
-                    float radius = Range(1.21f, 1.91f) * size;
-                    Spray(at, a * radius, across * (radius * 1.26f), n, 2 + b % 2, leaf * Sky(.31f + .62f * new Vector2(at.X, at.Z).Length() / 3.3f + .25f * t), .123f * radius, b % 2 == 0);
-                }
+                Stem([root, root.Lerp(middle, .55f), middle, end], .040f * (1.2f - .6f * t), .008f, 5);
+                Clump(root, middle, end, ray, size, new Color(.108f * Range(.80f, 1.20f), .160f, .043f) * Range(.82f, 1.14f));
             }
+        }
+    }
+
+    /// <summary>The leaves of one limb. They stand on the shell of a flattened
+    /// ball around its end, so the sky shows between one limb and the next.</summary>
+    private void Clump(Vector3 root, Vector3 middle, Vector3 end, Vector3 ray, float size, Color leaf)
+    {
+        const int sprays = 23;
+        var heart = middle.Lerp(end, .55f);
+        var girth = new Vector3(1.02f, .62f, 1.02f) * size;
+        float turn = Range(0, Tau);
+        for (int b = 0; b < sprays; b++)
+        {
+            float level = 1 - 1.62f * (b + .5f) / sprays;
+            var outward = Direction(turn + b * 2.39996f) * Sqrt(1 - level * level) + Vector3.Up * level;
+            var from = heart + outward * girth * Range(.22f, .72f);
+            var heading = (outward * girth + ray * Range(.05f, .35f) + Vector3.Up * Range(-.22f, .30f)).Normalized();
+            float length = Range(.48f, .92f) * size;
+            if (b % 2 == 0) Stem([middle.Lerp(end, Range(.1f, .95f)), from.Lerp(heart, .3f) + Vector3.Down * .05f, from + heading * length * .3f], .011f, .003f, 3, .8f);
+            var normal = (outward * .8f + (from - new Vector3(0, 5, 0)) * new Vector3(.16f, .07f, .16f) + Vector3.Up * .35f).Normalized();
+            Spray(from, heading * length, length * .96f, Range(-1.0f, 1.0f), b % 3 == 0 ? 0 : Range(.10f, .42f), Range(.02f, .28f), normal, Broad + b % 2,
+                leaf * Range(.88f, 1.12f), 1);
+        }
+    }
+
+    /// <summary>A blade of grass as a solid folded strip.</summary>
+    private void Grass(Vector3 root, Vector3 reach, float tall, float width, Color tint, int rows)
+    {
+        var side = Vector3.Up.Cross(reach).Normalized().Rotated(Vector3.Up, Range(-.8f, .8f));
+        for (int j = 0; j <= rows; j++)
+        {
+            float t = (float)j / rows, half = width * (1 - .75f * t * t);
+            var at = root + reach * (.25f * t + .75f * t * t) + Vector3.Up * (tall * (t - .20f * t * t * t));
+            // The foot stands in the shade of the tuft and carries dust.
+            var tone = (tint * (.62f + .50f * t)).Lerp(new Color(.120f, .092f, .056f), .55f * (1 - Mathf.SmoothStep(0, .25f, t)));
+            var n = Vector3.Up * (.35f + reach.Length()) + reach * .6f;
+            if (j == rows)
+            {
+                int tip = _skin.Point(at, n.Normalized(), new(.5f, 0), Blade, 1, tone);
+                _skin.Triangle(tip - 2, tip, tip - 1);
+                break;
+            }
+            _skin.Point(at - side * half, (n - side * .3f).Normalized(), new(0, 1 - t), Blade, t, tone);
+            int id = _skin.Point(at + side * half, (n + side * .3f).Normalized(), new(1, 1 - t), Blade, t, tone);
+            if (j > 0) _skin.Quad(id - 3, id - 2, id - 1, id);
         }
     }
 
     private void Tuft(int kind)
     {
-        int leaves = kind == 7 ? 7 : kind == 4 ? 5 : 4;
-        var color = kind switch
+        // Marram, sedge and cattail: a core of sprays inside a ring of real blades.
+        var (cards, blades, tall, wide, bow, color) = kind switch
         {
-            4 => new Color(.205f, .184f, .088f),
-            5 => new Color(.120f, .155f, .050f),
-            6 => new Color(.111f, .163f, .032f),
-            _ => new Color(.073f, .159f, .029f)
+            4 => (4, 27, 1.0f, .0064f, .62f, new Color(.190f, .170f, .076f)),
+            5 => (4, 24, .92f, .0072f, .66f, new Color(.125f, .158f, .053f)),
+            _ => (3, 16, 1.10f, .0135f, .40f, new Color(.104f, .150f, .038f))
         };
-        for (int i = 0; i < leaves; i++)
+        for (int i = 0; i < cards; i++)
         {
             var dir = Direction(2.4f * i);
-            var side = Vector3.Up.Cross(dir);
-            float rise = Range(.75f, 1.21f);
-            float spread = kind == 7 ? Range(.27f, .87f) : Range(.1f, .29f);
-            var tip = dir * spread + Vector3.Up * (rise * (kind == 7 ? .41f : 1));
-            var at = dir * Range(.014f, .13f) - Vector3.Up * .064f;
-            float width = kind == 7 ? .545f : kind == 6 ? .65f : 1.13f;
-            Spray(at, tip, side * width, (Vector3.Up + dir * .74f).Normalized(), kind, color * Range(.81f, 1.23f),
-                kind == 7 ? .145f : .027f, true);
+            Spray(dir * Range(.01f, .09f) - Vector3.Up * .05f, dir * Range(.06f, .24f) + Vector3.Up * Range(.82f, 1.15f), kind == 6 ? .74f : 1.05f,
+                Range(-.3f, .3f), 0, 0, (Vector3.Up + dir * .6f).Normalized(), kind, color * Range(.86f, 1.16f));
+        }
+        for (int i = 0; i < blades; i++)
+        {
+            float t = (i + .5f) / blades;
+            var dir = Direction(2.39996f * i + Range(-.4f, .4f));
+            bool dead = Range(0, 1) < (kind == 4 ? .30f : .16f);
+            var tint = dead ? new Color(.205f, .150f, .072f) * Range(.7f, 1.1f) : color * Range(.68f, 1.24f);
+            float height = tall * Range(.45f, 1.05f) * (1.05f - .45f * t);
+            Grass(dir * (.02f + .13f * Sqrt(t)) - Vector3.Up * .05f, dir * (bow * height * (.12f + t) * Range(.6f, 1.25f)), dead ? height * .55f : height, wide * Range(.6f, 1.25f), tint, i % 3 == 0 ? 3 : 2);
+        }
+    }
+
+    /// <summary>Arching fronds around one crown, old ones low and new ones upright.</summary>
+    private void Fronds()
+    {
+        for (int i = 0; i < 11; i++)
+        {
+            float age = i / 10f;
+            var dir = Direction(2.39996f * i + Range(-.2f, .2f));
+            float rise = Mathf.Lerp(1.25f, .34f, age) + Range(-.1f, .1f), length = Range(.72f, 1.0f) * (1.05f - .25f * Abs(age - .6f));
+            var tint = new Color(.066f, .118f, .032f).Lerp(new Color(.112f, .120f, .036f), age * age * .6f) * Range(.82f, 1.18f);
+            Spray(dir * .04f - Vector3.Up * .04f, (dir * Cos(rise) + Vector3.Up * Sin(rise)) * length, .52f * length, Range(-.35f, .35f), Range(-.35f, -.1f), .30f + .16f * age,
+                (Vector3.Up + dir * .5f).Normalized(), Fern, tint, 3);
         }
     }
 
@@ -299,33 +236,24 @@ internal sealed class StandMeshes
     // leaves, and alder shoots stand up through it on thin stems.
     private void Thicket(bool alder)
     {
-        int count = alder ? 17 : 15;
-        var color = alder ? new Color(.088f, .140f, .038f) : new Color(.050f, .098f, .032f);
-        for (int i = 0; i < count; i++)
+        int stems = alder ? 7 : 9, each = alder ? 6 : 5;
+        var color = alder ? new Color(.104f, .152f, .044f) : new Color(.062f, .108f, .040f);
+        for (int i = 0; i < stems; i++)
         {
-            float t = (i + .5f) / count;
+            float t = (i + .5f) / stems;
             var dir = Direction(2.39996f * i + Range(-.3f, .3f));
-            Vector3 root, axis;
-            float size;
-            if (alder)
+            float height = alder ? Range(1.05f, 1.75f) * (1.05f - .3f * t) : Range(.42f, .66f) * (1.1f - .35f * t);
+            float out_ = alder ? .10f + .45f * t : .12f + .55f * t;
+            Vector3 At(float s) => dir * (.05f + .16f * t + out_ * s * s) + Vector3.Up * (height * s - .08f);
+            Stem([At(0), At(.35f), At(.7f), At(1)], alder ? .013f : .008f, .003f, 3, .7f);
+            for (int j = 0; j < each; j++)
             {
-                float height = .25f + 1.35f * t;
-                var foot = Direction(2.1f * (i % 3)) * .12f;
-                root = foot + (Direction(2.1f * (i % 3)) * .30f + Vector3.Up) * height;
-                if (i < 3) Stem([foot - Vector3.Up * .1f, foot + (Direction(2.1f * i) * .30f + Vector3.Up) * 1.65f], .021f, .005f, 4);
-                axis = (dir * Range(.7f, 1.1f) + Vector3.Up * (.25f + .9f * t)).Normalized();
-                size = Range(.62f, .92f) * (1.15f - .35f * t);
+                float s = (alder ? .30f : .22f) + (.98f - .30f) * j / (each - 1);
+                var heading = (Direction(2.39996f * (i + 5 * j) + Range(-.5f, .5f)) * Range(.6f, 1.1f) + dir * .35f + Vector3.Up * Range(.05f, .85f)).Normalized();
+                if (j == each - 1) heading = (dir * .3f + Vector3.Up).Normalized();
+                float size = Range(.44f, .70f) * (alder ? 1.12f - .3f * s : 1);
+                Spray(At(s), heading * size, size, Range(-.8f, .8f), Range(.1f, .4f), Range(.02f, .22f), (heading + dir * .5f + Vector3.Up * .8f).Normalized(), Broad + (i + j) % 2, color * Range(.78f, 1.22f), 1);
             }
-            else
-            {
-                root = dir * (.30f * Sqrt(t)) - Vector3.Up * .06f;
-                axis = (dir * (.25f + 1.1f * t) + Vector3.Up * Range(.62f, .95f)).Normalized();
-                size = Range(.68f, 1.0f) * (1.12f - .30f * t);
-            }
-            var across = axis.Cross(Vector3.Up).Normalized().Rotated(axis, Range(-.8f, .8f));
-            var normal = (dir * .55f + Vector3.Up).Normalized();
-            Spray(root, axis * size, across * (size * 1.15f), normal, 2 + i % 2,
-                color * Range(.72f, 1.28f) * (.74f + .4f * t), -.05f * size, true);
         }
     }
 
@@ -333,21 +261,22 @@ internal sealed class StandMeshes
     {
         var bush = new StandMeshes(alder ? 9 : 8);
         bush.Thicket(alder);
-        return bush.Build();
+        return bush.Build(.30f);
     }
 
     internal static ArrayMesh Tree(int variant)
     {
         var stand = new StandMeshes(variant);
-        if (stand._pine) stand.Pine();
+        if (stand._pine) stand.Conifer();
         else stand.Alder();
-        return stand.Build();
+        return stand.Build(.10f);
     }
 
     internal static ArrayMesh Cover(int tile)
     {
         var grass = new StandMeshes(tile);
-        grass.Tuft(tile);
-        return grass.Build();
+        if (tile == Fern) grass.Fronds();
+        else grass.Tuft(tile);
+        return grass.Build(.38f);
     }
 }

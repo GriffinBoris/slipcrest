@@ -1,7 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform sampler2DArray sprays : repeat_disable,filter_linear_mipmap;
-uniform sampler2DArray estuary_map : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform vec4 flow;
 uniform vec4 riders[12];
 uniform int vehicles;
@@ -14,6 +12,8 @@ varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/spray.gdshaderinc"
+#include "res://shaders/bark.gdshaderinc"
 // The instance names the plant, the density of its neighbours and the distance
 // where the far form takes over. Its colour multiplies the one of the mesh.
 varying flat vec4 frame;
@@ -54,47 +54,40 @@ void vertex(){
 }
 
 void fragment(){
-	vec2 uv=UV;
-	vec2 dx=dFdx(uv);
-	vec2 dy=dFdy(uv);
+	vec2 dx=dFdx(UV),dy=dFdy(UV);
+	vec3 px=dFdx(VERTEX),py=dFdy(VERTEX);
 	if(screen_door(FRAGCOORD.xy)<take)discard;
 	int id=int(frame.x+.5);
 	crown_gain=id>=13 && id<17?1.:crown_sun(id,inside,frame.zw,frame.y,key_ray);
 	float cover=1.;
 	float threshold=.43;
-	if(UV2.x<0.){
+	// Leaves have a layer of the artwork. Below zero are the two barks, then grass.
+	if(UV2.x< -2.5){
+		ALBEDO=COLOR.rgb;
+		ROUGHNESS=.72;
+		SPECULAR=.20;
+	}else if(UV2.x<0.){
 		float layer=UV2.x< -1.5?8.:6.;
-		vec4 wood=textureGrad(estuary_map,vec3(uv,layer),dx,dy);
-		vec4 relief=textureGrad(estuary_map,vec3(uv,layer+1.),dx,dy);
-		vec3 ratio=clamp(wood.rgb/.42,vec3(.35),vec3(1.96));
-		ALBEDO=COLOR.rgb*ratio*ratio*(.54+.46*relief.a);
+		Bark bark=bark_at(UV,layer,dx,dy,VERTEX,px,py,NORMAL,VIEW,mat3(VIEW_MATRIX)*key_ray,layer>7.?.040:.026);
+		vec4 wood=textureGrad(estuary_map,vec3(bark.uv,layer),dx,dy);
+		ALBEDO=bark_pigment(wood,COLOR.rgb,bark.open);
+		crown_gain*=bark.sun;
+		NORMAL=bark.normal;
+		AO=bark.open;
 		ROUGHNESS=clamp(wood.a,.65,.97);
 		SPECULAR=.20;
-		vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
-		vec3 side=cross(up,NORMAL);
-		NORMAL=normalize(NORMAL+1.52*(side*(relief.x-.5)-up*(relief.y-.5)));
 	}else{
 		// Bias towards the finer mip. Coverage is tested, not blended.
-		vec4 leaf=textureGrad(sprays,vec3(uv,UV2.x),dx*.55,dy*.55);
-		// Leaves scatter skylight through the crown. Lift the pigment so open
-		// shade stays green rather than falling to a silhouette.
-		vec3 colour=COLOR.rgb*(.34+1.72*leaf.r);
-		colour+=vec3(.028,.026,.002)*leaf.g*leaf.r;
-		ALBEDO=mix(colour,vec3(.207,.118,.046)*leaf.r,leaf.b);
-		if(understory){
-			float tip=1.-uv.y;
-			vec3 straw=vec3(.327,.239,.081);
-			ALBEDO=mix(ALBEDO,straw*leaf.r,clamp((COLOR.g-.044)*tip*.92,0.,.17));
-			ALBEDO*=.48+.83*tip;
-		}
-		ROUGHNESS=.84;
-		SPECULAR=.18;
+		vec3 uv=vec3(UV,UV2.x);
+		vec4 leaf=textureGrad(sprays,uv,dx*.55,dy*.55);
+		ALBEDO=spray_pigment(leaf,COLOR.rgb,spray_second(UV2.x));
+		if(UV2.x>3.5)ALBEDO*=.48+.83*(1.-UV.y);
+		NORMAL=spray_normal(uv,dx*.55,dy*.55,px,py,FRONT_FACING?NORMAL:-NORMAL,VIEW);
+		ROUGHNESS=.70;
+		SPECULAR=.22;
 		float span=768.*length(abs(dx)+abs(dy));
-		threshold=mix(.50,.36,smoothstep(2.,18.,span));
-		cover=leaf.a;
-		// A spray seen from its edge is a streak. The ones around it fill the gap.
-		vec3 flat_face=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
-		cover*=smoothstep(.10,.30,abs(dot(flat_face,VIEW)));
+		threshold=mix(.50,.30,smoothstep(2.,16.,span));
+		cover=spray_cover(leaf.a,px,py,VIEW);
 	}
 	ALBEDO=understory ? mix(ALBEDO,weathered(ALBEDO),.30) : weathered(ALBEDO);
 	ALPHA=cover;

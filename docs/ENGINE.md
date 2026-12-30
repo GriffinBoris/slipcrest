@@ -149,7 +149,7 @@ for model in mx450 rider equipment motorsport heavy running_gear hardware vehicl
 done
 ```
 
-For foliage, run `python3 tools/branches.py`, `blender --background --factory-startup -P tools/boughs.py` and `python3 tools/sprays.py`. Reimport before running the windowed `tools/godot -s tools/stand_bake.gd`. If the bake writes plant views, pack them with `python3 tools/stands.py` and reimport the atlases.
+For foliage, run `blender --background --factory-startup -P tools/boughs.py`. It models every spray and draws its light, cover and normals. Reimport before running the windowed `tools/godot -s tools/stand_bake.gd`. If the bake writes plant views, pack them with `python3 tools/stands.py` and reimport the atlases.
 
 After a change of the terrain, rebuild the runoff map with `tools/godot --headless -s tools/runoff.gd && python3 tools/runoff.py`.
 

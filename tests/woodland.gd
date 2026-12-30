@@ -58,7 +58,7 @@ func far_forms():
 		var shape: TextureLayered = load("res://assets/ground/%s_form.png"%sheet)
 		expect(paint.get_layers()==shape.get_layers(),"pigment and shape of the %s share layers"%sheet)
 		layers += paint.get_layers()
-	expect(forms==20 and layers==9*forms,"nine views of each far form")
+	expect(forms==25 and layers==9*forms,"nine views of each far form")
 
 
 func survey(sand, seed_id:int) -> Vector4:

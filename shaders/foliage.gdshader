@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform sampler2D sprays : filter_linear_mipmap_anisotropic, repeat_disable;
 global uniform vec4 air_mass;
 #define THIN_LEAVES
 global uniform vec3 key_ray;
@@ -12,6 +11,7 @@ varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/spray.gdshaderinc"
 varying flat vec3 frame;
 varying vec3 inside;
 
@@ -25,7 +25,7 @@ void vertex(){
 	inside=at-root;
 	float gust=sin(dot(at.xz,vec2(.39,.61))+TIME*1.29);
 	float flutter=sin(dot(at,vec3(.97,1.16,.45))+TIME*2.76);
-	float sway=COLOR.a;
+	float sway=UV2.y*UV2.y;
 	vec2 offset=vec2(.79,.61)*(.064*gust+.023*flutter)*sway*(.5+length(air_mass.zw));
 	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(offset.x,.012*flutter*sway,offset.y);
 }
@@ -35,15 +35,16 @@ void fragment(){
 	crown_gain=plant==0?1.:crown_sun(plant,inside,frame.xy,0.,key_ray);
 	// Bias towards the finer mip. Coverage is tested, not blended, and a lower
 	// threshold in the mip tail keeps distant crowns from thinning out.
-	vec2 dx=dFdx(UV),dy=dFdy(UV);
-	vec4 leaf=textureGrad(sprays,UV,dx*.6,dy*.6);
-	float span=length(abs(dx)+abs(dy))*2048.;
-	ALPHA=leaf.a;
-	ALPHA_SCISSOR_THRESHOLD=mix(.5,.3,smoothstep(1.5,14.,span));
-	vec3 blade=COLOR.rgb*(.30+1.62*leaf.r*leaf.r+.22*leaf.g);
-	ALBEDO=mix(blade,vec3(.236,.150,.083)*leaf.r,leaf.b);
-	// The crown supplies the normal. Keep it on the lit side of either face.
-	NORMAL=normalize(FRONT_FACING?NORMAL:-NORMAL);
-	ROUGHNESS=.74;
+	vec3 uv=vec3(UV,UV2.x);
+	vec2 dx=dFdx(UV)*.6,dy=dFdy(UV)*.6;
+	vec3 px=dFdx(VERTEX),py=dFdy(VERTEX);
+	vec4 leaf=textureGrad(sprays,uv,dx,dy);
+	float span=length(abs(dx)+abs(dy))*1280.;
+	ALPHA=spray_cover(leaf.a,px,py,VIEW);
+	ALPHA_SCISSOR_THRESHOLD=mix(.5,.28,smoothstep(1.5,14.,span));
+	ALBEDO=spray_pigment(leaf,COLOR.rgb,vec3(.236,.165,.100));
+	// The crown supplies the broad normal. Keep it outside for either face.
+	NORMAL=spray_normal(uv,dx,dy,px,py,FRONT_FACING?NORMAL:-NORMAL,VIEW);
+	ROUGHNESS=.72;
 	SPECULAR=.22;
 }

@@ -33,10 +33,8 @@ void vertex(){
 	float dry=clamp(.68+.38*key.y+.36*COLOR.g-.77*INSTANCE_CUSTOM.z,0.,1.);
 	straw=mix(vec3(.096,.095,.027),vec3(.54,.329,.108),dry)*COLOR.r;
 	if(shrubs){
-		vec3 leaf = COLOR.b < .3 ? vec3(.079,.125,.045) : vec3(.18,.196,.098);
-		if(COLOR.b>.46 && COLOR.b<.68){leaf=vec3(.145,.082,.036);}
-		leaf=mix(leaf,vec3(.39,.27,.094),dry*.58);
-		if(COLOR.b>.9){leaf=mix(vec3(.67,.17,.016),vec3(.98,.73,.26),COLOR.g);}
+		vec3 leaf=mix(vec3(.079,.125,.045),vec3(.39,.27,.094),dry*.58);
+		if(COLOR.b>.9)leaf=mix(vec3(.30,.27,.11),vec3(.74,.68,.50),COLOR.g);
 		straw=leaf*COLOR.r;
 	}
 	straw*=open_shade(vec3(p.x,h,p.y));

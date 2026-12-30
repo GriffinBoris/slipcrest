@@ -15,82 +15,57 @@ enum {TREE,COVER,DESERT,GRASS,YUCCA}
 const PAINT := """
 shader_type spatial;
 render_mode unshaded,cull_disabled;
-uniform sampler2DArray sprigs : repeat_disable,filter_linear_mipmap;
-uniform sampler2D sprays : repeat_disable,filter_linear_mipmap;
-uniform sampler2DArray estuary_map : repeat_enable,filter_linear_mipmap;
 uniform int kind;
 uniform bool wood;
 uniform bool form;
 uniform float middle;
 uniform float extent;
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/spray.gdshaderinc"
+#include "res://shaders/bark.gdshaderinc"
 varying float hue;
 varying float part;
-varying vec3 grown;
 
 void vertex(){
 	rim_visibility=1.;
 	hue=COLOR.g;
 	part=COLOR.b;
-	grown=vec3(0.);
-	if(kind>=3){
-		float rise=VERTEX.y*(kind==4?.39:1.);
-		grown=vec3(VERTEX.x,.16+.29*max(0.,rise),VERTEX.z);
-		NORMAL=normalize(grown);
-	}
+	if(kind>=3)NORMAL=normalize(vec3(VERTEX.x,.16+.29*max(0.,VERTEX.y*(kind==4?.39:1.)),VERTEX.z));
 }
 vec3 encoded(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 void fragment(){
 	vec3 colour=COLOR.rgb;
-	float alpha=1.,leaf=1.;
-	vec3 n=NORMAL;
-	if(kind<=1){
-		if(UV2.x<0.){
-			vec4 bark=texture(estuary_map,vec3(UV,UV2.x< -1.5?8.:6.));
-			vec4 relief=texture(estuary_map,vec3(UV,UV2.x< -1.5?9.:7.));
-			vec3 ratio=clamp(bark.rgb/.42,vec3(.35),vec3(1.96));
-			colour*=ratio*ratio*(.54+.46*relief.a);
-			leaf=0.;
-		}else{
-			vec4 grain=texture(sprigs,vec3(UV,UV2.x));
-			colour=COLOR.rgb*(.34+1.72*grain.r)+vec3(.028,.026,.002)*grain.g*grain.r;
-			colour=mix(colour,vec3(.207,.118,.046)*grain.r,grain.b);
-			alpha=grain.a;
-			if(kind==1){
-				float tip=1.-UV.y;
-				colour=mix(colour,vec3(.327,.239,.081)*grain.r,clamp((COLOR.g-.044)*tip*.92,0.,.17));
-				colour*=.48+.83*tip;
-			}
-		}
-		colour=kind==1?mix(colour,weathered(colour),.30):weathered(colour);
-	}else if(kind==2 && wood){
-		vec4 bark=texture(estuary_map,vec3(UV,8.));
-		vec4 relief=texture(estuary_map,vec3(UV,9.));
-		vec4 fibre=texture(estuary_map,vec3(UV*vec2(2.3,.31),6.));
-		vec3 ratio=clamp(mix(bark.rgb,fibre.rgb,COLOR.a*.6)/.42,vec3(.35),vec3(1.96));
-		colour*=ratio*ratio*(.5+.5*relief.a);
-		leaf=0.;
-	}else if(kind==2){
-		vec4 grain=texture(sprays,UV);
-		alpha=grain.a;
-		vec3 blade=COLOR.rgb*(.30+1.62*grain.r*grain.r+.22*grain.g);
-		colour=mix(blade,vec3(.236,.150,.083)*grain.r,grain.b);
-		n=normalize(FRONT_FACING?NORMAL:-NORMAL);
-	}else{
+	float alpha=1.;
+	bool leaf=kind<=1?UV2.x> -.5:kind==2 && !wood;
+	vec2 dx=dFdx(UV),dy=dFdy(UV);
+	vec3 px=dFdx(VERTEX),py=dFdy(VERTEX);
+	vec3 crown=FRONT_FACING?NORMAL:-NORMAL;
+	vec3 n=kind<3?crown:NORMAL;
+	if(leaf){
+		vec4 tone=textureGrad(sprays,vec3(UV,UV2.x),dx,dy);
+		colour=spray_pigment(tone,colour,kind==2?vec3(.236,.165,.100):spray_second(UV2.x));
+		if(kind<2 && UV2.x>3.5)colour*=.48+.83*(1.-UV.y);
+		alpha=spray_cover(tone.a,px,py,VIEW);
+		n=spray_normal(vec3(UV,UV2.x),dx,dy,px,py,crown,VIEW);
+	}else if(kind==2 || kind<2 && UV2.x> -2.5){
+		float layer=kind==2 || UV2.x< -1.5?8.:6.;
+		Bark bark=bark_at(UV,layer,dx,dy,vec3(0.,0.,99.),px,py,n,VIEW,VIEW,0.);
+		vec4 plate=textureGrad(estuary_map,vec3(UV,layer),dx,dy);
+		if(kind==2)plate=mix(plate,texture(estuary_map,vec3(UV*vec2(2.3,.31),6.)),COLOR.a*.6);
+		colour=bark_pigment(plate,colour,bark.open);
+	}else if(kind>2){
 		// Half dry. The far form tints each plant from here.
 		float dry=clamp(.32+.36*hue,0.,1.);
 		colour=mix(vec3(.096,.095,.027),vec3(.54,.329,.108),dry)*COLOR.r;
 		if(kind==4){
-			vec3 green=part<.3?vec3(.079,.125,.045):vec3(.18,.196,.098);
-			if(part>.46 && part<.68)green=vec3(.145,.082,.036);
-			colour=mix(green,vec3(.39,.27,.094),dry*.58)*COLOR.r;
+			colour=mix(vec3(.079,.125,.045),vec3(.39,.27,.094),dry*.58)*COLOR.r;
 			if(part>.9)discard;
 		}
 	}
+	if(kind<2)colour=kind==1?mix(colour,weathered(colour),.30):weathered(colour);
 	// Alpha marks what was drawn. The colour keeps its gamma curve.
 	float depth=.5+.5*(VERTEX.z+middle)/extent;
 	ALBEDO=form?encoded(clamp(vec3(.5+.5*n.x,.5+.5*n.y,depth),0.,1.)):colour;
-	if(form && leaf<.5)alpha=1.;
 	ALPHA=alpha;
 	ALPHA_SCISSOR_THRESHOLD=.43;
 }
@@ -128,7 +103,7 @@ func bake():
 	for kind in ["bush","creosote","snag"]:models.append([Plants.plant(kind),DESERT])
 	for kind in 4:models.append([patch(library,kind),COVER])
 	for kind in 2:models.append([library.get_item_mesh(10+kind),COVER])
-	models.append([Plants.plant("tamarisk"),DESERT])
+	for kind in ["tamarisk","creosote_low","creosote_old","snag_low","tamarisk_old","sage"]:models.append([Plants.plant(kind),DESERT])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var scene:=SubViewport.new()
 	scene.transparent_bg=true
@@ -144,6 +119,7 @@ func bake():
 	var shader:=Shader.new()
 	shader.code=PAINT
 	var table:=[]
+	var saves:=[]
 	for id in models.size():
 		var mesh:Mesh=models[id][0]
 		model.mesh=mesh
@@ -154,9 +130,10 @@ func bake():
 			var coat:=ShaderMaterial.new()
 			coat.shader=shader
 			coat.set_shader_parameter("kind",models[id][1])
-			coat.set_shader_parameter("wood",mesh.get_surface_count()>1 and s==0 or id==12)
-			coat.set_shader_parameter("sprigs",load("res://assets/ground/sprigs.png"))
-			coat.set_shader_parameter("sprays",load("res://assets/ground/foliage.png"))
+			coat.set_shader_parameter("wood",s==0)
+			var art:String="foliage" if models[id][1]==DESERT else "sprigs"
+			coat.set_shader_parameter("sprays",load("res://assets/ground/%s.png"%art))
+			coat.set_shader_parameter("spray_form",load("res://assets/ground/%s_form.png"%art))
 			coat.set_shader_parameter("estuary_map",load("res://assets/ground/coast.png"))
 			model.set_surface_override_material(s,coat)
 			coats.append(coat)
@@ -188,7 +165,10 @@ func bake():
 				RenderingServer.force_sync()
 				var image:=scene.get_texture().get_image()
 				image.convert(Image.FORMAT_RGBA8)
-				image.save_png(OUT+"/%d_%d_%d.png"%[id,d,form])
+				# Encoding takes longer than drawing.
+				var path:=OUT+"/%d_%d_%d.png"%[id,d,form]
+				saves.append(WorkerThreadPool.add_task(func():image.save_png(path)))
+	for task in saves:WorkerThreadPool.wait_for_task_completion(task)
 	var file:=FileAccess.open(OUT+"/frames.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(table))
 	file.close()

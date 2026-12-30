@@ -15,7 +15,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 VIEWS = ROOT / "build/stands"
-SHEETS = {"trees": (range(0, 8), 512), "scrub": (range(8, 20), 128)}
+SHEETS = {"trees": (range(0, 8), 512), "scrub": (range(8, 25), 128)}
 ROWS = 4
 
 
