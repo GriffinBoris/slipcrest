@@ -19,11 +19,11 @@ Settlement advances the clock and wind, moves unstable banks, integrates airborn
 | Data in `assets/sand/` | What the readers do |
 |---|---|
 | `erg.bin` | Bilinearly sample the 4096 × 4096 base at 4 m intervals. Decode unsigned height as raw / 128 − 128 m. The bake preserves the prepared lanes in `tools/launch_valley.npy`. |
-| `horizon.bin`, `twilight.bin` | Supply distant shadows for the fixed sun directions. Keep the bake and `DesertSky.Ray` aligned. |
+| `horizon.bin`, `twilight.bin` | Supply distant shadows for the fixed sun directions. The sun and moon stand north-east, over the sea, so slip faces and canyon walls catch raking light. After changing `DesertSky.Ray`, bake `terrain.py`, `sundial.py` and `coast.py` again. |
 | `sundial.bin`, `sundial_light.bin` | Add the canyon height difference at 2 m spacing. The layer map holds two horizons, rock exposure and trail proximity. `subgrade.bin` constrains cuts into graded roads. |
 | `trails.bin` | Supply the centerlines used by route timing, map profiles and roadside markers. Stations measure horizontal distance. |
 | `coast.bin`, `coast_light.bin` | Read absolute height as raw / 256 − 96 m. The layer map carries lighting, material and signed shoreline distance. Blend with the inland bed between Z = −1960 and −1536 m. |
-| `windfield.bin`, `relief.bin`, `drifts.bin`, `loam.bin` | Vary the deposit, softness and woodland floor at smaller scales. |
+| `windfield.bin`, `relief.bin`, `drifts.bin`, `loam.bin` | Vary the deposit, softness and woodland floor at smaller scales. `relief.bin` holds one height byte per cell. The shader moves the mesh with it and does not light it, because its lobes read as giant ripples from a distance. |
 | `contact.bin` | Provide tire-scale relief for gravel, clay, crust and scree. Match the wrapping and half-texel offset in `contact.gdshaderinc`. |
 
 `TerrainField.RegionHeightImage` and `RegionLayersImage` append four coastal strips below the canyon rows. The GPU reads them as `region_height` and `region_layers`. Keep the region-specific decoding in `surface.gdshaderinc` consistent with `TerrainField.Sundial.cs` and `Coast.cs`. The two regions use different height scales.
@@ -34,15 +34,17 @@ Copper Run attaches a `DeliveryRoute`. Its road map, Red Basin geometry and loca
 
 `Wash.Sample` measures water above the edited bed at Heron Wash. `TerrainField.Flooded` controls both wet contact and presentation. Local rides flood the wash. Release network sessions use a dry wash. A compatible loopback relay can exercise wet rooms in Debug. The sea and coastal creek have their own water model in either case.
 
+Mud is a film of slurry over a sticky body. The `Mires` table in `VehicleDynamics.Tires.cs` gives each vehicle the friction of a clogged tread, the bite of lugs that spin fast enough to clear, the side grip and the suction at low speed. Clay holds a steep wall in `SandSimulation.Relax`, so ruts stay open and fill below the water table.
+
 Water pushes on every wet tire and on the frame. `WheelImmersion.Push` turns speed into pressure under the sloping tread, so a fast machine rides on the surface and settles as it slows. Spinning driven wheels add thrust. The `Skims` table in `VehicleDynamics.Fording.cs` sets this for each vehicle. A machine that water carries counts as grounded, and `SeekShore` returns it to land only once it sinks. `WakeHistory` records tires and bows on physics ticks. `WakeField` reconstructs waves for four seconds and the foam trail for eight, for the cameras and replay. Waves drawn on the GPU never drive a tire. `HeronRun` tests directed gate crossings and remembers the ford or bank separately for each rider.
 
 ## Loading and drawing
 
 Interactive startup advances weighted steps after draws. The engine requests resources in the background, warms an isolated suspension patch and prepares the audio library. `Sand.Prepare` builds survey images on workers and publishes textures in separate steps. `TrackAtlas` stages the edit channels. The garage and first ride draw behind the cover. The first use of an additional view prepares representative coast, forest, wash, weather and effect passes. Local replay also warms its camera. Distant travel lets the new view settle before the cover fades.
 
-`GroundMesh.clipmap` builds concentric grids around each view. The visible loop runs from level −2 through 12. The shadow loop ends at 8 and skips alternate samples. The finest visible pitch is one quarter of the simulation cell size. Adjacent strips collapse onto a common lattice at their seams. The visible mesh can skip displacement outside the projected camera footprint. The independent shadow mesh must still account for off-screen terrain.
+`GroundMesh.clipmap` builds concentric grids around each view. The visible loop runs from level −2 through 12. The shadow loop ends at 8 and skips alternate samples. The finest visible pitch is one quarter of the simulation cell size. Adjacent strips collapse onto a common lattice at their seams. The visible mesh can skip displacement outside the projected camera footprint. The independent shadow mesh must still account for off-screen terrain. Below full render scale the sun uses two short cascades in a 2048 px shadow map. Tree crowns cover that map many times over, so its size sets most of the shadow cost in the woods. Baked horizons and canopy light take over beyond the cascades.
 
-`TerrainField.GradeImage` samples the finished base at 2 m intervals, estimates slopes and bounds the contrast around a brink by nearby grades. The mipmapped RG8 texture supplies distant normals in the vertex shader. It keeps crests visible after the mesh becomes coarse. Wind ripples are local detail near the rider. The distant dune shapes come from the survey.
+`TerrainField.GradeImage` samples the finished base at 2 m intervals, estimates slopes and bounds the contrast around a brink by nearby grades. The mipmapped RG8 texture supplies distant normals in the vertex shader. It keeps crests visible after the mesh becomes coarse. Wind ripples are a hand's width apart and fade out between 6 and 18 m from the camera. The distant dune shapes come from the survey.
 
 The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate and distant range profile. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
 
