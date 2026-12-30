@@ -1,11 +1,12 @@
-// Each texel represents the same 25 cm square in every camera. If two
-// cells overlap, select exactly one so the energy never doubles.
+// Heights in metres, foam and silt around each camera. A texel is the same patch
+// of water in every view. If two maps overlap, read exactly one.
 uniform sampler2D wake_a : hint_default_black, repeat_disable, filter_linear;
 uniform sampler2D wake_b : hint_default_black, repeat_disable, filter_linear;
 uniform vec4 wake_centers;
 uniform float wake_scale;
 uniform int wake_mask = 0;
 
+// Place on the map, then its share. Below zero is the second map, zero neither.
 vec3 wake_address(vec2 p){
 	vec2 a=(p-wake_centers.xy)*wake_scale;
 	vec2 b=(p-wake_centers.zw)*wake_scale;
@@ -17,13 +18,29 @@ vec3 wake_address(vec2 p){
 
 vec3 read_wake(vec3 page,vec2 offset){
 	vec2 uv=page.xy+offset*wake_scale;
-	return page.z>0.?textureLod(wake_a,uv,0.).rgb:textureLod(wake_b,uv,0.).rgb;
+	return (page.z>0.?textureLod(wake_a,uv,0.).rgb:textureLod(wake_b,uv,0.).rgb)*abs(page.z);
 }
 
-float crest_height(float wave){
-	return .24*tanh(wave/.24);
-}
-
+// Waves that meet pile up only so far.
 float swell_height(vec3 page,vec2 offset){
-	return crest_height(read_wake(page,offset).r)*abs(page.z);
+	return .5*tanh(read_wake(page,offset).r/.5);
+}
+
+// The same for a mesh, without crests too narrow for its triangles.
+float swell_heave(vec3 page){
+	return .25*(swell_height(page,vec2(.29,.12))+swell_height(page,vec2(-.12,.29))
+		+swell_height(page,vec2(-.29,-.12))+swell_height(page,vec2(.12,-.29)));
+}
+
+// A crest that turns away from the eye mirrors the horizon, never the ground.
+vec3 face_sky(vec3 normal,vec3 view,vec3 up){
+	vec3 ray=reflect(-view,normal);
+	return normalize(normalize(ray+up*max(0.,.02-dot(ray,up)))+view);
+}
+
+// Height, then its two slopes.
+vec3 wake_relief(vec3 page,float reach){
+	vec2 e=vec2(reach,0.);
+	return vec3(swell_height(page,vec2(0.)),
+		vec2(swell_height(page,-e.xy)-swell_height(page,e.xy),swell_height(page,-e.yx)-swell_height(page,e.yx))/(2.*reach));
 }

@@ -4,7 +4,7 @@ extends SceneTree
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Coast = preload("res://tests/CoastalFixture.cs")
-const Spray := preload("res://src/rendering/effects/WheelSpray.cs")
+const Wake := preload("res://tests/WakeProbe.cs")
 const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2(320.,-1340.)
@@ -185,27 +185,27 @@ func wade(kind: int):
 		dive = maxf(dive,-m.basis.z.y)
 	expect(dive<.35 and m.crash_count==0,NAMES[kind]+" brakes in water without a nose dive, %.2f"%dive)
 
-# The highest throw of the sheets behind a machine, in metres per second.
-func tail(kind: int, depth: float, speed: float, gas: float) -> float:
-	var ride := launch(kind,depth,speed)
-	var m = ride[1]
-	var spray := Spray.new()
-	root.add_child(spray)
-	var high := 0.
-	for i in 120:
-		step(ride,gas)
-		if i%4!=3: continue
-		spray.Sync(m.physics,m.sand.soil,m.sand.revision,DT*4.,true)
-		for puff in spray.DustCapacity:
-			if spray.IsJet(puff) and spray.JetAge(puff)<4.*DT: high = maxf(high,spray.JetVelocity(puff).y)
-	spray.free()
-	return high
+# What the water shows of the forces on it: wave, hole, foam, fan, how far and
+# how high it is thrown, jet and how high that goes. The most of any tire or frame.
+func splash(kind: int, depth: float, speed: float, gas: float, seconds := 1.) -> Array:
+	var ride := launch(kind,depth,speed,PADDLES)
+	for i in int(seconds/DT): step(ride,gas)
+	var most := [0.,0.,0.,0.,0.,0.,0.,0.]
+	for row in Wake.new().Splashes(ride[1]):
+		for i in most.size(): most[i] = maxf(most[i],row[i])
+	return most
 
-func rooster(kind: int):
-	var fast := tail(kind,3.,24.,1.)
-	var slow := tail(kind,.25,3.,.2)
-	print("  %s throws its water up at %.1f m/s when it skims, %.1f at a walk"%[NAMES[kind],fast,slow])
-	expect(fast>6. and slow<.6*fast,NAMES[kind]+" trails a tall sheet at speed only")
+func wake(kind: int):
+	var fast := splash(kind,3.,30.,1.)
+	var plow := splash(kind,3.,8.,1.,.6)
+	var coast := splash(kind,3.,30.,0.,.3)
+	var walk := splash(kind,.25,2.,.1,.4)
+	print("  %s raises %.0f cm and throws %.1f m/s wide when it skims, %.0f cm and %.1f when it plows, jet %.1f m/s"%[
+		NAMES[kind],fast[0]*100.,fast[4],plow[0]*100.,plow[4],fast[7]])
+	expect(plow[0]>1.3*fast[0] and plow[1]>1.3*fast[1],NAMES[kind]+" piles up more water while it plows")
+	expect(fast[4]>1.6*plow[4] and fast[4]>1.3*fast[5],NAMES[kind]+" throws flat and wide once it skims")
+	expect(fast[6]>.5 and fast[7]>5. and coast[6]<.1,NAMES[kind]+" trails a rooster tail only under power")
+	expect(walk[0]<.4*plow[0] and walk[3]<.25*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 func sea(kind: int):
 	var out = Coast.new().PutToSea(kind,-300.,30.,1.,0.,10.,false,PADDLES)
@@ -222,7 +222,7 @@ func run():
 		skim(kind)
 		steer(kind)
 		wade(kind)
-		rooster(kind)
+		wake(kind)
 		sea(kind)
 		await process_frame
 	print("Water: %d checks, %d failures"%[checks,failures])

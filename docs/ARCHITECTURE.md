@@ -13,7 +13,7 @@ Paths are relative to `src/`. A filename without a directory shares the precedin
 | Input | `input/DriverInput.cs`, `KeyBindings.cs`, `game/RideGame.Controls.cs` | Read physical controls, apply bindings and route menu commands. |
 | Physics | `game/RideGame.Physics.cs`, `simulation/vehicles/VehicleDynamics.Tick.cs` | Step each machine, resolve interactions and settle the shared surface. |
 | Ground | `simulation/terrain/TerrainField*.cs`, `SandSimulation*.cs`, `SoilGrid.cs` | Read the survey, move sand and publish changed cells. |
-| Water | `simulation/terrain/Wash.cs`, `Coast.cs`, `Surf.cs`, `rendering/terrain/WakeHistory.cs` | Compute water levels and record tire disturbances for live views and replay. |
+| Water | `simulation/terrain/Wash.cs`, `Coast.cs`, `Surf.cs`, `simulation/vehicles/VehicleDynamics.Stir.cs`, `rendering/terrain/WakeHistory.cs`, `WakeField.cs` | Compute water levels, and draw wakes and spray from the forces on each tire for live views and replay. |
 | Places and trails | `gameplay/Places.cs`, `SundialTrail.cs`, `TrailRun.cs`, `ui/RideAtlas*.cs` | Share start IDs and route geometry across travel, maps and timing. |
 | World | `world/DesertMap.cs`, `Trailside.cs`, `Outposts.cs`, `WorldContacts.cs` | Stream sites and reuse their placements for scenery and collisions. |
 | Vegetation | `world/VegetationWorld.cs`, `CoastalForest.cs`, `rendering/terrain/ForestView.cs` | Share plant placement and physical trunks while each camera selects detail. |

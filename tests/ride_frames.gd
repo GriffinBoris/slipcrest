@@ -27,7 +27,7 @@ func advance():
 	ticks += 1
 	physics_us += Time.get_ticks_usec() - start
 	if water:
-		wake = maxi(wake, water.WakeCount)
+		wake = maxi(wake, water.get("WakeCount"))
 
 
 func check(ok: bool, label: String):
@@ -50,7 +50,7 @@ func place(at: Vector2, yaw := 0.):
 
 func crossing(label: String, at: Vector2, yaw: float, speed: float):
 	await place(at, yaw)
-	water = game.desert.get_node("WashSurface" if label == "Wash" else "KestrelCoast")
+	water = game.desert.get_node("Wakes")
 	wake = 0
 	var m = game.riders[0]
 	m.v = m.basis.z * speed

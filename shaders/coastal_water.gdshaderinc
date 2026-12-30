@@ -60,7 +60,7 @@ void vertex(){
 	sea_point=vec3(p.x,wave.x*shape,p.y);
 	if(wake_mask!=0 && detail>0.){
 		vec3 page=wake_address(p);
-		if(page.z!=0.)sea_point.y+=detail*swell_height(page,vec2(0.));
+		if(page.z!=0.)sea_point.y+=detail*swell_heave(page);
 	}
 	conditions=vec4(wave.y*detail,wave.z,clamp(zone.x,0.,1.),1.-smoothstep(8.,87.,zone.y));
 	vec2 delta=vec2(.18,0.);
@@ -149,25 +149,23 @@ void fragment(){
 		}
 
 	}
-	float churn=0.,suspension=0.;
-	if(wake_mask!=0 && span<80.){
+	float churn=0.,suspension=0.,heave=0.;
+	if(wake_mask!=0 && span<120.){
 		vec3 page=wake_address(p);
 		if(page.z!=0.){
-			// Travel follows the original wheel contact. Only the fine
-			// wind-borne surface streaks follow the background chop.
-			vec2 eddy=.48*ripple+.28*(swell.gb-.5);
-			vec3 response=read_wake(page,eddy);
-			float local=abs(page.z)*(1.-smoothstep(46.,80.,span));
-			vec2 step_m=vec2(.18,0.);
-			vec2 dx=vec2(swell_height(page,-step_m.xy)-swell_height(page,step_m.xy),
-				swell_height(page,-step_m.yx)-swell_height(page,step_m.yx));
-			chop+=dx*((1.-smoothstep(20.,63.,span))/.36);
-			churn=local*(1.-exp(-1.05*response.g));
+			// The waves keep the path of the wheel. Foam and silt stray from it
+			// with the chop, so they never end in a straight line.
+			vec3 response=read_wake(page,.48*ripple+.28*(swell.gb-.5));
+			float local=1.-smoothstep(70.,120.,span);
+			vec3 relief=wake_relief(page,.17+.004*span);
+			chop+=relief.yz*local;
+			heave=relief.x*local;
+			churn=local*response.g;
 			suspension=local*(1.-exp(-1.23*response.b))*smoothstep(.012,.21,depth);
 		}
 	}
 	vec3 n=normalize(vec3(chop.x,1.,chop.y));
-	NORMAL=mat3(VIEW_MATRIX)*n;
+	NORMAL=face_sky(mat3(VIEW_MATRIX)*n,VIEW,up);
 	float incidence=clamp(dot(NORMAL,VIEW),0.,1.);
 	float fresnel=.0204+.9796*pow(1.-incidence,5.);
 	float cells=texture(spectrum,angle*.53+vec2(7.,-17.)*phase).b;
@@ -192,7 +190,7 @@ void fragment(){
 	if(close>0.){
 		net=.95*broad.a+.75*fine.a+.30*(cells-.5);
 		float lip=smoothstep(-.004,.012,ragged)*(1.-smoothstep(.018,.075,ragged))*sea;
-		raft=clamp(1.05*froth+.72*edge*(.45+.75*streak)+.62*lip,0.,1.);
+		raft=clamp(1.05*froth+.72*edge*(.45+.75*streak)+.62*lip+.70*(1.-exp(-1.3*churn)),0.,1.35);
 		foam=mix(foam,.95*smoothstep(0.,.48,raft*1.16-(1.-net)),close);
 	}
 	// Swell slops up standing rock and falls back as a ring of broken water. The
@@ -228,20 +226,22 @@ void fragment(){
 	}
 	foam=clamp(foam+whitecap,0.,.97);
 	float washout=smoothstep(.24,.96,.63*lace+.27*broad.b+.44*cells+.32*fine.a);
-	foam=mix(foam,.94,churn*(.21+.74*washout));
+	foam=mix(foam,.94,min(1.,churn)*(.21+.74*washout)*(1.-close));
 	float path=min(thickness,min(depth/max(.33,incidence),12.));
 	float silt=smoothstep(.19,.84,marsh);
 	vec3 light_water=vec3(.021,.137,.131);
 	vec3 deep_water=vec3(.004,.031,.054);
 	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,depth));
-	sea_color+=vec3(.003,.035,.027)*max(0.,conditions.x)*sea;
+	sea_color+=vec3(.003,.035,.027)*(max(0.,conditions.x)+5.*max(0.,heave))*sea;
 	sea_color+=vec3(.004,.119,.115)*bar;
 	vec3 bog_color=mix(vec3(.145,.078,.033),vec3(.037,.042,.018),smoothstep(.03,.51,depth));
 	vec3 tint=mix(sea_color,bog_color,silt);
 	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
-	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b);
+	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
+	// Fresh foam stands in heaps that shade each other.
+	white*=mix(1.,.62+.46*smoothstep(.30,1.25,net),close*(1.-exp(-1.3*churn)));
 	// Crisp facets glint near the shore. Farther out the unresolved waves
 	// spread the same sunlight over a broad, rough lane.
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);

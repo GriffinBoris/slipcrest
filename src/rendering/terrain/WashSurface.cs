@@ -8,15 +8,14 @@ namespace Slipcrest.Runtime;
 /// depth buffer for the current shoreline, including freshly cut tracks.</summary>
 public partial class WashSurface : MeshInstance3D
 {
-    private static readonly StringName Seconds = "seconds", Active = "disturbed";
+    private static readonly StringName Seconds = "seconds";
     private readonly ShaderMaterial _material = new();
-    private WakeHistory? _history;
-    private WakeField? _field;
+    private readonly WakeField _wakes;
     private double _displayed = double.NegativeInfinity;
-    private bool _nearby;
     private Shader? _clear, _light;
     public bool Optics { get; private set; } = true;
-    public int WakeCount { get; private set; }
+
+    internal WashSurface(WakeField wakes) => _wakes = wakes;
 
     public override void _Ready()
     {
@@ -42,6 +41,8 @@ public partial class WashSurface : MeshInstance3D
         _material.Shader = Optics ? _clear : _light;
         _material.SetShaderParameter("spectrum", CoastalWater.Spectrum);
         if (Optics) _material.SetShaderParameter("sunlight", CoastalWater.Sunlight);
+        if (double.IsFinite(_displayed)) _material.SetShaderParameter(Seconds, _displayed);
+        _wakes.Bind(_material);
     }
 
     public void SetOptics(bool enabled)
@@ -49,58 +50,12 @@ public partial class WashSurface : MeshInstance3D
         if (Optics == enabled) return;
         Optics = enabled;
         Bind();
-        if (_field == null) return;
-        _material.SetShaderParameter("field_scale", WakeHistory.Scale);
-        _material.SetShaderParameter("ripple_map", _field.Texture);
-        _material.SetShaderParameter(Active, WakeCount != 0);
-        if (double.IsFinite(_displayed)) _material.SetShaderParameter(Seconds, _displayed);
-    }
-
-    // Allocate only at the wash. Use a single additive draw for all wheels,
-    // independent of the number of chase cameras or replay views.
-    internal void Prepare()
-    {
-        _history = new();
-        _field = new WakeField(this, "WakeField", new(WakeHistory.Width, WakeHistory.Height), WakeHistory.PixelsPerMetre);
-        _material.SetShaderParameter("field_scale", WakeHistory.Scale);
-        _material.SetShaderParameter("ripple_map", _field.Texture);
-    }
-
-    public void Reset()
-    {
-        _history?.Clear();
-        _nearby = false;
-        _displayed = double.NegativeInfinity;
-        if (WakeCount != 0) _material.SetShaderParameter(Active, false);
-        WakeCount = 0;
-    }
-
-    // Sample after physics, before presentation interpolation. The fixed
-    // cadence also covers low render rates and both split layouts.
-    internal void Capture(RideGame game)
-    {
-        if (_nearby && _history != null) WakeField.Capture(_history, game, null);
-    }
-
-    public void Sync(RideGame game, bool watching)
-    {
-        if (!Visible) return;
-        _nearby = watching && game.session is RoomRide room &&
-            Position.DistanceSquaredTo(room.focus(game).p) < 400 * 400;
-        for (int i = 0; i < game.active && !_nearby; ++i)
-            _nearby = Position.DistanceSquaredTo(game.riders[i].As<Machine>().p) < 400 * 400;
-        if (!_nearby && WakeCount == 0) return;
-        if (_history == null) Prepare();
-        Display(game.sand.clock);
     }
 
     public void Display(double time)
     {
-        if (_history == null || time == _displayed) return;
+        if (!Visible || time == _displayed) return;
         _displayed = time;
         _material.SetShaderParameter(Seconds, time);
-        int count = _field!.Draw(_history, time, new(Wash.X, Wash.Z));
-        if ((WakeCount > 0) != (count > 0)) _material.SetShaderParameter(Active, count != 0);
-        WakeCount = count;
     }
 }

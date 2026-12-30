@@ -38,27 +38,10 @@ float thrown(vec2 p,float sticky,out float relief){
 	return body*torn*speckle;
 }
 
-// Water leaves the tire as a closed veil, streaked along its flight. Holes
-// open in it as it thins out, and the drops drawn as grit take over.
-float veil(vec2 p,out float relief){
-	vec2 metres=p*.5*diameter;
-	vec2 q=metres*vec2(.42,.9)+seed.xy*vec2(6.1,4.7);
-	float fold=turbulence(q);
-	float streak=turbulence(vec2(q.x*1.6,q.y*4.6)+.24*fold);
-	float bead=turbulence(vec2(metres.x*3.1,metres.y*8.7)-seed.yx*2.9);
-	relief=fold+.55*streak+.38*bead;
-	float r=dot(p*vec2(.94,1.),p*vec2(.94,1.));
-	float body=exp(-1.9*r)*(1.-smoothstep(.30,1.,r));
-	float age=smoothstep(.15,.95,seed.z);
-	float torn=smoothstep(mix(-.62,.02,age)+.38*r,mix(-.05,.24,age)+.34*r,relief);
-	return body*torn*(.62+1.5*max(0.,streak+.6*bead+.12));
-}
-
 void fragment(){
 	vec2 p=UV*2.-1.;
 	float jet=1.-step(0.,seed.x);
 	float packet=1.-step(0.,seed.y);
-	float water=step(1.5,seed.y);
 	float rad=.5*diameter.y;
 	float f=seed.z;
 	float depth=textureLod(scene_depth,SCREEN_UV,0.).r;
@@ -69,11 +52,7 @@ void fragment(){
 	// The packet carries its moisture below minus one.
 	float clay=packet*clay_at(MODEL_MATRIX[3].xyz,-1.-seed.y);
 	float sticky=max(soil.x,clay);
-	if(water>.5){
-		density=veil(p,noise);
-		chord=sqrt(max(0.,1.-dot(p,p)));
-		tau=1.35*seed.w*density*clamp(clearance/max(.04,.7*rad)+.5,0.,1.);
-	}else if(packet>.5){
+	if(packet>.5){
 		density=thrown(p,sticky,noise);
 		chord=sqrt(max(0.,1.-dot(p,p)));
 		// Fade into the wheel or the sand behind instead of cutting a line.
@@ -110,10 +89,10 @@ void fragment(){
 	float near_view=1.-smoothstep(5.64,8.1,-VERTEX.z);
 	tau*=1.-.918*center*near_view;
 	float alpha=1.-exp(-tau);
-	thin=mix(exp(-2.6*tau),1.,water);
+	thin=exp(-2.6*tau);
 	// A light ray from the visible shell passes through more dust on
 	// the far side. In the core the sunlight is filtered to warm brown.
-	if(packet+water>.5){
+	if(packet>.5){
 		vec2 travel=(mat3(VIEW_MATRIX)*MODEL_MATRIX[2].xyz).xy;
 		vec2 axis=length(travel)<.001?vec2(1.,0.):normalize(travel);
 		sun.xy=vec2(dot(axis,sun.xy),dot(vec2(-axis.y,axis.x),sun.xy));
@@ -125,7 +104,7 @@ void fragment(){
 	vec3 fill=mix(vec3(.560,.340,.196),vec3(.46,.290,.160),jet);
 	vec3 tint=mix(vec3(.80,.555,.335),vec3(.74,.500,.285),jet);
 	// A tall column of dust shades itself all the way through.
-	float column=smoothstep(3.2,6.,diameter.y)*(1.-water);
+	float column=smoothstep(3.2,6.,diameter.y);
 	fill*=1.-.42*column;
 	tint*=1.-.34*column;
 	if(packet>.5){
@@ -146,8 +125,6 @@ void fragment(){
 	tint=mix(tint,mix(vec3(.330,.250,.175),vec3(.112,.066,.035),packet),soil.x);
 	fill=mix(fill,vec3(.105,.102,.098),soil.y);
 	tint=mix(tint,vec3(.330,.312,.285),soil.y);
-	fill=mix(fill,mix(vec3(.40,.49,.52),vec3(.17,.135,.095),.62*soil.x),water);
-	tint=mix(tint,mix(vec3(.93,.98,1.),vec3(.56,.47,.37),.62*soil.x),water);
 	ALBEDO=mix(fill,tint,transmission)*clamp(.86+.84*noise*(1.-.55*packet),.42,1.29);
 	ALBEDO*=weather;
 	ALPHA=alpha*smoothstep(.85,2.97,-VERTEX.z);

@@ -1,14 +1,12 @@
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/coastal_wakes.gdshaderinc"
 #ifdef WATER_OPTICS
 uniform sampler2D opaque : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D sunlight : repeat_enable, filter_linear_mipmap;
 #endif
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-uniform sampler2D ripple_map : repeat_disable, filter_linear;
 // Wavelets, gusts and bubbles, shared with the sea.
 uniform sampler2D spectrum : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec2 field_scale;
-uniform bool disturbed = false;
 uniform float seconds;
 varying vec3 world;
 varying vec2 local_pos;
@@ -19,7 +17,6 @@ const mat2 DOWNSTREAM = mat2(vec2(.279,.960),vec2(-.960,.279));
 
 // A fixed shoreline with a denser grid near the current camera. Both
 // views sample the same world-space waves even on opposite banks.
-float displacement(float height) { return .24*tanh(height/.24); }
 
 // Short waves that ride on the current: height, then its two slopes. Slow gusts
 // swell and bend the trains, so their crests never line up for long.
@@ -47,9 +44,9 @@ void vertex() {
 	float fade = 1.-smoothstep(13.,48.,distance(local_pos,eye));
 	vec2 floating = local_pos-DRIFT*seconds;
 	float height = fade>0. ? riffle(floating,gust_at(floating)).x : 0.;
-	if (disturbed) {
-		vec2 state_uv = vec2(.5)+local_pos*field_scale;
-		height += displacement(textureLod(ripple_map,state_uv,0.).r);
+	if (wake_mask!=0) {
+		vec3 page = wake_address(local_pos+MODEL_MATRIX[3].xz);
+		if (page.z!=0.) height += swell_heave(page);
 	}
 	VERTEX.y += height*fade;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
@@ -89,25 +86,19 @@ void fragment() {
 	if (near>0.) slope -= riffle(q,gust).yz*near*free;
 	float churn = 0.;
 	float silt = 0.;
-	if (disturbed) {
-		vec2 eddy = wavelet*.55+vec2(a,b)*.05;
-		vec2 state_uv = vec2(.5)+(p+eddy)*field_scale;
-		vec3 disturbance = textureLod(ripple_map,state_uv,0.).rgb;
-		// Use the unwarped height for the broad normal. The finer streaks
-		// of sediment and foam move around that rolling crest.
-		vec2 center = vec2(.5)+(p+.24*eddy)*field_scale;
-		vec2 step_x = vec2(.19,0.)*field_scale;
-		vec2 step_z = vec2(0.,.19)*field_scale;
-		float dx = displacement(textureLod(ripple_map,center-step_x,0.).r)
-		         - displacement(textureLod(ripple_map,center+step_x,0.).r);
-		float dz = displacement(textureLod(ripple_map,center-step_z,0.).r)
-		         - displacement(textureLod(ripple_map,center+step_z,0.).r);
-		slope += vec2(dx,dz)*(1.-smoothstep(15.,72.,away))/.38;
-		churn = 1.-exp(-1.12*disturbance.g);
-		silt = (1.-exp(-1.6*disturbance.b))*smoothstep(.01,.19,depth);
+	if (wake_mask!=0 && away<120.) {
+		vec3 page = wake_address(world.xz);
+		if (page.z!=0.) {
+			// The waves keep the path of the wheel. Foam and silt stray from it.
+			vec3 disturbance = read_wake(page,wavelet*.55+vec2(a,b)*.05);
+			float local = 1.-smoothstep(70.,120.,away);
+			slope += wake_relief(page,.17+.004*away).yz*local;
+			churn = 1.15*disturbance.g*local;
+			silt = local*(1.-exp(-1.6*disturbance.b))*smoothstep(.01,.19,depth);
+		}
 	}
 	vec3 n = normalize(vec3(slope.x,1.,slope.y));
-	NORMAL = mat3(VIEW_MATRIX)*n;
+	NORMAL = face_sky(mat3(VIEW_MATRIX)*n,VIEW,mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
 	float cosine = clamp(dot(NORMAL,VIEW),0.,1.);
 	float fresnel = .0204+.9796*pow(1.-cosine,5.);
 	// Bubbles cover the churned water and open into lace as they burst. The wind

@@ -10,6 +10,7 @@ var sample_time:=0.
 var recorded:=PackedByteArray()
 var field:SubViewport
 var water
+var wakes
 
 func _initialize():
 	root.unfocusable=true
@@ -31,7 +32,7 @@ func read_field() -> PackedByteArray:
 
 func inspect():
 	var live:=read_field()
-	var live_count:int=water.WakeCount
+	var live_count:int=wakes.WakeCount
 	var m=g.riders[0]
 	var live_pos:Vector3=m.p
 	var r=g.replay
@@ -44,12 +45,12 @@ func inspect():
 	r.playing=false
 	r.cursor=r.history.First
 	r.update(g,0.)
-	expect(water.WakeCount==0,"no future disturbance in the early frames")
+	expect(wakes.WakeCount==0,"no future disturbance in the early frames")
 	r.cursor=sample_time
 	r.update(g,0.)
 	await process_frame
 	RenderingServer.force_draw(false,1./30.)
-	expect(water.WakeCount>0 and recorded==read_field(),"rewinding reproduces the live field byte for byte")
+	expect(wakes.WakeCount>0 and recorded==read_field(),"rewinding reproduces the live field byte for byte")
 	capture("replay")
 	var frozen:float=r.cursor
 	r.update(g,.08)
@@ -65,15 +66,15 @@ func inspect():
 	r.close(g)
 	await process_frame
 	RenderingServer.force_draw(false,1./30.)
-	expect(water.WakeCount==live_count and live==read_field() and m.p==live_pos,"restore live wake and physics")
+	expect(wakes.WakeCount==live_count and live==read_field() and m.p==live_pos,"restore live wake and physics")
 	var optical:bool=water.Optics
 	g.prefs.values[11]=1 if optical else 2
 	g.prefs.apply_scale(g)
-	expect(water.Optics!=optical and water.material_override.get_shader_parameter("disturbed"),
+	expect(water.Optics!=optical and water.material_override.get_shader_parameter("wake_mask")==1,
 		"changing terrain detail preserves active wake")
-	water.Display(g.sand.clock+8.1)
-	expect(water.WakeCount==0 and not water.material_override.get_shader_parameter("disturbed"),
-		"eight-second wake expires without another wet frame")
+	g.WaterAt(g.sand.clock+12.1)
+	expect(wakes.WakeCount==0 and water.material_override.get_shader_parameter("wake_mask")==0,
+		"twelve-second wake expires without another wet frame")
 
 func run():
 	if DisplayServer.get_name()=="headless":
@@ -102,7 +103,8 @@ func run():
 	g.resize()
 	g.launch()
 	water=g.desert.get_node("WashSurface")
-	field=water.get_node("WakeField")
+	wakes=g.desert.get_node("Wakes")
+	field=wakes.get_node("Near")
 	expect(not water.Optics if "--light" in args or "--performance" in args else water.Optics,"terrain quality")
 	for i in g.active:
 		var m=g.riders[i]
@@ -149,13 +151,13 @@ func run():
 			var foam:=0.
 			var fines:=0.
 			var peak:=0.
-			for z in range(image.get_height()/2-143,image.get_height()/2):
-				for x in range(image.get_width()/2-51,image.get_width()/2+52):
+			for z in range(0,image.get_height(),2):
+				for x in range(0,image.get_width(),2):
 					var px:=image.get_pixel(x,z)
 					peak=maxf(peak,absf(px.r))
 					foam=maxf(foam,px.g)
 					fines=maxf(fines,px.b)
-			print("  recorded field peak %.3f, foam %.3f, sediment %.3f, %d impulses"%[peak,foam,fines,water.WakeCount])
+			print("  recorded field peak %.3f, foam %.3f, sediment %.3f, %d strokes"%[peak,foam,fines,wakes.WakeCount])
 			expect(peak>.01 and foam>.1 and fines>.01,"offscreen pass produces all three signals")
 		if frame in [3,13,21,27,37,45,55,70,92,126,167]:
 			if draw: RenderingServer.force_sync()
@@ -171,7 +173,7 @@ func run():
 	if first_exit<=0: errors+=1
 	if verify: await inspect()
 	g.garage()
-	expect(water.WakeCount==0,"garage clears wake history")
+	expect(wakes.WakeCount==0,"garage clears wake history")
 	g.free()
 	# A synthetic clock can outrun the audio mixer when drawing on demand.
 	if draw:

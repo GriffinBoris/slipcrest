@@ -43,7 +43,6 @@ public partial class RideGame
             atlas.harness.sync();
         }
         bool watching = session is RoomRide && ((RoomRide)session).watching != 0 && ((RoomRide)session).peers.ContainsKey(((RoomRide)session).watching);
-        _wash?.Sync(this, watching);
         slough.sync(sand, riders, dt);
         hunt.render(this);
         if (life != null && !training && @event.kind == RideEvents.FREE)
@@ -82,7 +81,9 @@ public partial class RideGame
             var look = Look[i];
             Cameras[i].Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
         }
+        _wash?.Display(sand.clock);
         _ocean?.Sync(this, sand.clock);
+        _wakes?.Sync(this, sand.clock);
         rear_view.sync(this, dt, watching);
         if (session.playing && (session.remote != null || session is RoomRide))
         {
