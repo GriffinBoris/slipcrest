@@ -7,6 +7,15 @@ namespace Slipcrest.Simulation.Vehicles;
 
 public partial class VehicleDynamics
 {
+    // What keeps a machine level besides its springs. A rider hangs off a bike
+    // or a quad and leans it into the turn. Belted into a cab nobody can, so
+    // there the springs and bars carry the roll and move load to the outside.
+    private readonly record struct Poise(double Lean, double Hold, double Damp);
+    private static readonly Poise[] Poises =
+    [
+        new(.92, 76, 10.9), new(.14, 51, 6.1), new(0, 30, 4), new(.14, 44, 5), new(0, 38, 4), new(0, 36, 4)
+    ];
+
     // The tires turn the machine. The rider only sets how fast the body may
     // swing against its own path. With the bars straight they hold the heading
     // and line the machine up with its path once it is clearly sliding. The
@@ -38,8 +47,9 @@ public partial class VehicleDynamics
         // of a level turn lays a machine flat when a slope holds less.
         var left = new Vector3(basis.X.X, 0, basis.X.Z).Normalized();
         double lateral = (double)Force.Dot(left) / _mass * _follow;
-        double aim = (-Atan(lateral / 9.81) + LeanInput * .16) * (_quad ? .14 : .92);
-        double balance = Clamp(aim - bank, -.76, .76) * (_quad ? 51 : 76) - local.Z * (_quad ? 6.1 : 10.9);
+        ref readonly var poise = ref Poises[_kind];
+        double aim = (-Atan(lateral / 9.81) + LeanInput * .16) * poise.Lean;
+        double balance = Clamp(aim - bank, -.76, .76) * poise.Hold - local.Z * poise.Damp;
         double roll = (double)Moment.Dot(basis.Z) / inertia.Z;
         if (!_quad)
         {

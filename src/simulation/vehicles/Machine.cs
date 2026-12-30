@@ -121,12 +121,10 @@ public partial class Machine : RefCounted
     public double bump_rate
     {
         get => physics.BumpRate;
-        set => physics.BumpRate = value;
     }
     public double rebound_rate
     {
         get => physics.ReboundRate;
-        set => physics.ReboundRate = value;
     }
     public int livery = 0;
     public bool wear

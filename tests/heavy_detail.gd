@@ -62,7 +62,7 @@ func inspect_vehicle(sand: Sand, kind: int, label: String):
 	for front in [false, true]:
 		var wheel: Tire = m.wheels[0 if front else 2]
 		var lock := (.526 if kind == spec.MachineUtv else .493) if front else 0.
-		var clear := cleared(samples, wheel, m.travel - m.sag, lock)
+		var clear := cleared(samples, wheel, wheel.travel - wheel.sag, lock)
 		expect(clear, label, ("front" if front else "rear") + " arch clears tire at full bump")
 
 	# Repainting one rig must not affect the other or tint the badges.

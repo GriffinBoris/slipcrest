@@ -146,8 +146,8 @@ public partial class PoseCodec : RefCounted
             var fields = f[(FirstWheel + i * WheelStride)..];
             var h = Read(fields, 0);
             var roost = Read(fields, 3);
-            if (!Valid(Wheel, fields[6..]) || roost.Length() > 40 || fields[6] < -v.Sag - .0001
-                || fields[6] > v.Travel + .0001 || fields[8] > 75 / w.radius + .001
+            if (!Valid(Wheel, fields[6..]) || roost.Length() > 40 || fields[6] < -w.sag - .0001
+                || fields[6] > w.travel + .0001 || fields[8] > 75 / w.radius + .001
                 || fields[9] > 25 * weight + .1 || fields[12] > w.radius * .39 + .0001) return false;
             if ((flags & (16 << i)) != 0)
             {

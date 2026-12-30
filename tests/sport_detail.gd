@@ -106,7 +106,7 @@ func exercise(sand: Sand, model: int):
 		for angle in [-.53, 0., .53]:
 			m.steer = angle
 			for tire in m.wheels:
-				tire.compression = (m.travel if stop > 0. else 0.) - m.sag
+				tire.compression = (tire.travel if stop > 0. else 0.) - tire.sag
 				tire.angle = angle * 6.
 			r.sync()
 			for k in m.wheels.size():

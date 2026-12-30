@@ -11,8 +11,7 @@ public partial class VehicleDynamics
     private readonly record struct Turn(double Pace, double Press, double Rack,
         double Oversteer, double Slide, double Walking, double Buried, double Breakout,
         double Kick, double RearWeight, double GroundSpeed, bool Lever);
-    private readonly record struct Suspension(double Load, double Sag, double Travel, double Spring,
-        double Damper, double Bump, double Rebound, double Touchdown, bool Grounded, bool Flying, double Air);
+    private readonly record struct Suspension(double Load, double Touchdown, bool Grounded, bool Flying, double Air);
     private Turn _turn;
     private Suspension _leg;
     private int _tread;
@@ -24,21 +23,21 @@ public partial class VehicleDynamics
     public double Wall { get; private set; }
     public double Bend { get; private set; }
 
-    public void Chassis(int tread, double paddle, double load, double sag, double travel, double spring,
-        double damper, double bump, double rebound, double touchdown, bool grounded, bool flying, double air)
+    public void Chassis(int tread, double paddle, double load, double touchdown, bool grounded, bool flying, double air)
     {
         Excavation = 0;
         _tread = tread;
         _paddle = paddle;
-        _leg = new(load, sag, travel, spring, damper, bump, rebound, touchdown, grounded, flying, air);
+        _leg = new(load, touchdown, grounded, flying, air);
     }
 
     // The sand and the spring yield in series. This is the deformation of
     // the contact bed alone. The shock only takes the remaining movement.
-    public double Sink(double previous, double gap, double width, double area, double radius, double approach,
-        double loose, double cohesion, double speed, double cut, double caught, bool driven)
+    public double Sink(Tire w, double gap, double approach, double cohesion, double cut, bool driven)
     {
-        double stress = Max(0, (_leg.Sag - gap - previous) / _leg.Sag - approach * .073);
+        double previous = w.sink, width = w.width, area = w.area, radius = w.radius, loose = w.loose;
+        double speed = w.speed, caught = w.caught;
+        double stress = Max(0, w.spring * (w.sag - gap - previous) / _leg.Load - approach * .073);
         stress *= .21 / (width * area) * Sqrt(.33 / radius) * (_leg.Load / 890);
         double spin = Abs(speed * radius - _speed);
         double pace = Abs(_speed);
@@ -55,32 +54,36 @@ public partial class VehicleDynamics
         depth += fill * give * Smooth(.16, 1.14, stress) * .048;
         depth += caught * (.032 + .058 * loose);
         depth += .063 * loose * Smooth(2, 9, -approach);
-        depth = Min(depth, Min(radius * .39, Max(0, _leg.Sag - gap)));
+        depth = Min(depth, Min(radius * .39, Max(0, w.sag - gap)));
         double rate = depth > previous ? 13 + 6 * give : 8 - 3 * give;
         rate += Min(21, Abs(approach) * 4 + pace * .67);
         return Mix(previous, depth, 1 - Exp(-rate * _dt));
     }
 
-    public double Load(double normalSpeed, double sinkRate, double gap, double compression, double loose,
-        double bend, bool failure, bool wasDown, double previous)
+    // Lean is how much further this wheel is up than the other on its axle.
+    public double Load(Tire w, double normalSpeed, double sinkRate, double gap, double lean, bool wasDown)
     {
         double closing = normalSpeed + Clamp(sinkRate, -.46, .94) * .64;
         double progressive = 1 + .116 * Max(0, -normalSpeed - 2);
         // The crater a landing digs keeps most of the energy.
         if (closing > 0 && _leg.Touchdown > 0)
-            progressive += .9 * loose * Smooth(0, .20, _leg.Touchdown);
-        Bend = bend;
+            progressive += .9 * w.loose * Smooth(0, .20, _leg.Touchdown);
+        Bend = w.bend;
         if (_wear)
         {
-            if (gap < -_leg.Travel && normalSpeed < -7)
-                Bend = Min(1, bend + Smooth(7, 17, -normalSpeed) * _dt * 6);
-            progressive *= (1 - .43 * Bend) * (failure ? .42 : 1);
+            if (gap < -w.travel && normalSpeed < -7)
+                Bend = Min(1, w.bend + Smooth(7, 17, -normalSpeed) * _dt * 6);
+            progressive *= (1 - .43 * Bend) * (w.failure ? .42 : 1);
         }
-        double load = Clamp(_leg.Spring * (_leg.Sag + compression) * (1 - .31 * Bend)
-            - _leg.Damper * closing * progressive * (closing < 0 ? _leg.Bump : _leg.Rebound), 0, _leg.Load * 25);
+        // Spring and damper firm up as they near full bump. The bar moves load
+        // from the inside wheel to the outside one and adds none of its own.
+        double deep = Max(0, w.compression) / w.travel;
+        double firm = 1 + w.ramp * deep * deep;
+        double spring = w.spring * (w.sag + w.compression * firm) * (1 - .31 * Bend) + w.bar * lean;
+        double load = Clamp(spring - closing * progressive * (closing < 0 ? w.bump * firm : w.rebound), 0, _leg.Load * 25);
         if (_leg.Grounded && wasDown && _turn.GroundSpeed > 10 && !_leg.Flying && _leg.Touchdown <= 0 && !_turn.Lever)
         {
-            double limit = previous + _leg.Load * (_quad ? 1.5 : 1.13);
+            double limit = w.force + _leg.Load * (_quad ? 1.5 : 1.13);
             if (load > limit) load = Mix(load, limit, .85 * _turn.Rack * Smooth(10, 24, _turn.GroundSpeed));
         }
         return load;

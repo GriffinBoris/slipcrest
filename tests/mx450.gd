@@ -56,7 +56,7 @@ func sweep(terrain: Sand, option: int):
 	for i in 17:
 		m.steer = -.54 + 1.08 * i / 16.
 		for w in m.wheels:
-			w.compression = m.travel * i / 16. - m.sag
+			w.compression = lerpf(-w.sag, w.travel, i / 16.)
 			w.angle = i * .65
 		r.sync()
 		var hub: Node3D = r.tires[0][0]

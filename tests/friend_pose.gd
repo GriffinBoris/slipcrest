@@ -136,7 +136,7 @@ func hostile(local: Machine, remote: Machine):
 		ok = not FriendPoseApi.apply(remote, packet, value) and ok
 	var last = packet.size() - spec.FriendPoseWheelWords * 4
 	for change in [[8, spec.FriendPoseLimit + 1.], [32, 1.8], [last, local.p.x + 6.],
-			[last + 24, local.travel + .02], [last + 36, -1.], [last + 68, 1.1]]:
+			[last + 24, local.wheels.back().travel + .02], [last + 36, -1.], [last + 68, 1.1]]:
 		var bad = packet.duplicate()
 		bad.encode_float(change[0], change[1])
 		ok = not FriendPoseApi.apply(remote, bad, 1.) and ok

@@ -28,6 +28,7 @@ SUITES = {
         "dynamics": "Dynamics",
         "handling": "Handling",
         "slides": "Slides",
+        "suspension": "Suspension",
         "mud": "Mud",
         "water": "Water",
         "grime": "Grime",

@@ -11,6 +11,13 @@ public partial class Tire : RefCounted
     public double width { get; set; }
     public bool front { get; set; }
     public double compression { get; set; }
+    public double sag { get; set; }
+    public double travel { get; set; }
+    public double spring { get; set; }
+    public double bump { get; set; }
+    public double rebound { get; set; }
+    public double ramp { get; set; }
+    public double bar { get; set; }
     public bool contact { get; set; }
     public double force { get; set; }
     public double speed { get; set; }

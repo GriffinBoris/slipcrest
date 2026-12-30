@@ -8,25 +8,42 @@ public partial class VehicleDynamics
     internal const double Gravity = 9.81;
     private readonly record struct Axle(double HalfTrack, double Radius, double Z, double Width);
     private readonly record struct Frame(double Weight, double Height, Vector3 Moment, Axle Front, Axle Rear,
-        double Reach, double Radius, double Rim, double Rotor, double Drag, double FinalDrive,
-        double Sag, double Travel, double Pressure);
+        double Reach, double Radius, double Rim, double Rotor, double Drag, double FinalDrive, double Pressure);
 
     // Order is part of the ride, save and workshop formats. Distances are
     // in metres. The two wheels of a bike lie on the chassis centreline.
     private static readonly Frame[] Frames =
     [
         new(184,.705,new(.37f,.36f,.186f),new(0,.347,.728,.142),new(0,.34,-.742,.167),
-            .705,.335,1.42,.016,.295,1,.115,.162,13),
+            .705,.335,1.42,.016,.295,1,13),
         new(318,.59,new(.36f,.465f,.258f),new(.455,.328,.735,.228),new(.44,.328,-.545,.26),
-            .515,.56,2.16,.031,.422,1.005,.095,.146,8),
+            .515,.56,2.16,.031,.422,1.005,8),
         new(535,.585,new(.82f,1.06f,.485f),new(.78,.365,1.18,.235),new(.795,.415,-1.06,.365),
-            .94,.867,4.3,.063,.586,1.07,.17,.245,14),
+            .94,.867,4.3,.063,.586,1.07,14),
         new(255,.535,new(.323f,.421f,.24f),new(.49,.272,.69,.185),new(.485,.28,-.6,.258),
-            .535,.595,1.37,.018,.369,.775,.109,.138,7),
+            .535,.595,1.37,.018,.369,.775,7),
         new(746,.683,new(1.04f,1.22f,.61f),new(.813,.391,1.27,.276),new(.81,.405,-1.22,.318),
-            .775,.91,5.08,.094,.691,1.12,.174,.227,13),
+            .775,.91,5.08,.094,.691,1.12,13),
         new(1950,.859,new(1.61f,2.03f,.84f),new(1.01,.477,1.53,.352),new(1.005,.477,-1.6,.365),
-            1.241,1.109,14.85,.206,.957,1.18,.212,.315,22)
+            1.241,1.109,14.85,.206,.957,1.18,22)
+    ];
+
+    // One end of a machine. Sag is how far the springs settle under the weight
+    // that end really carries, which sets its ride frequency, and Travel is the
+    // bump travel left above that. Bump and Rebound are shares of critical
+    // damping. Ramp is how much firmer spring and damper have grown at full bump.
+    // Bar is the rate of the anti-roll bar as a share of the spring's. It is
+    // negative where springs sit inboard of the tires and resist roll weakly.
+    // That keeps the inside rear tire driving and lightens the inside front.
+    private readonly record struct Leg(double Sag, double Travel, double Bump, double Rebound, double Ramp, double Bar);
+    private static readonly (Leg Front, Leg Rear)[] Legs =
+    [
+        (new(.125,.162,.5,.75,.2,0), new(.105,.162,.62,.55,.5,0)),
+        (new(.08,.14,.68,.44,.4,0), new(.078,.146,.62,.4,.4,-.12)),
+        (new(.15,.22,.42,.7,.4,.1), new(.19,.245,.5,.7,.6,-.15)),
+        (new(.1,.135,.42,.34,.3,0), new(.105,.138,.42,.34,.3,0)),
+        (new(.14,.22,.6,.85,.8,.4), new(.155,.227,.65,.85,.8,-.2)),
+        (new(.212,.315,.58,.34,.8,.15), new(.214,.315,.58,.34,.8,-.35))
     ];
 
     private readonly record struct Motor(double Inertia, double Peak, double Pull, double Watts, double Ratio);
@@ -63,6 +80,9 @@ public partial class VehicleDynamics
     public double Watts { get; set; }
     public double Gearing { get; set; }
     public double ThrottleRate { get; private set; }
+    // The mean corner of the machine, for the workshop and the rider's pose.
+    // The solver reads the values of each wheel. Damping is critical here and
+    // the two rates are the shares of it in bump and rebound.
     public double Sag { get; private set; }
     public double Travel { get; private set; }
     public double Stiffness { get; private set; }
@@ -70,8 +90,8 @@ public partial class VehicleDynamics
     public int Induction { get; set; }
     public double Paddle { get; set; } = 1;
     public double Coupling { get; set; }
-    public double BumpRate { get; set; } = 1;
-    public double ReboundRate { get; set; } = 1;
+    public double BumpRate { get; private set; }
+    public double ReboundRate { get; private set; }
     public bool Wear { get => _wear; set => _wear = value; }
     public bool Caged => _kind is 2 or 4 or 5;
     internal ReadOnlySpan<Tire> Wheels => _wheels;
@@ -108,12 +128,16 @@ public partial class VehicleDynamics
         _psi = frame.Pressure * Select(pressure, .74, 1.24);
         Inflate(0, 0);
         Wheelbase = (double)_wheels[0].anchor.Z - _wheels[^1].anchor.Z;
-        // Change preload with the spring rate to preserve ride height.
-        double share = Mass / _wheels.Length;
-        Sag = frame.Sag * Select(suspension, 1.21, .82);
-        Travel = frame.Travel * Select(suspension, 1.09, .935);
-        Stiffness = share * Gravity / Sag;
-        Damping = Select(suspension, 1.29, 1.64, 1.46) * Sqrt(Stiffness * share);
+        ref readonly var legs = ref Legs[kind];
+        Suspend(0, legs.Front, -frame.Rear.Z / Wheelbase, suspension);
+        Suspend(_wheels.Length / 2, legs.Rear, frame.Front.Z / Wheelbase, suspension);
+        Tire nose = _wheels[0], tail = _wheels[^1];
+        Sag = (nose.sag + tail.sag) * .5;
+        Travel = (nose.travel + tail.travel) * .5;
+        Stiffness = (nose.spring + tail.spring) * .5;
+        Damping = 2 * Sqrt(Stiffness * Mass / _wheels.Length);
+        BumpRate = (nose.bump + tail.bump) * .5 / Damping;
+        ReboundRate = (nose.rebound + tail.rebound) * .5 / Damping;
         Cage(BodyRadius, BodyReach, Com);
 
         var view = new Godot.Collections.Array();
@@ -128,6 +152,26 @@ public partial class VehicleDynamics
             _wheels[i + 1] = Tire.Build(-axle.HalfTrack, axle.Radius - Com, axle.Z, axle.Radius, axle.Width);
     }
 
+    // Each spring carries its own end's share of the weight at the drawn ride
+    // height, so a change of rate changes the preload and never the stance.
+    private void Suspend(int first, in Leg leg, double weight, int option)
+    {
+        int count = _wheels.Length / 2;
+        double mass = Mass * weight / count, firm = Select(option, .88, 1.12);
+        for (int i = first; i < first + count; i++)
+        {
+            var w = _wheels[i];
+            w.sag = leg.Sag * Select(option, 1.21, .82);
+            w.travel = leg.Travel * Select(option, 1.09, .935);
+            w.spring = mass * Gravity / w.sag;
+            double critical = 2 * Sqrt(w.spring * mass);
+            w.bump = critical * leg.Bump * firm;
+            w.rebound = critical * leg.Rebound * firm;
+            w.ramp = leg.Ramp;
+            w.bar = leg.Bar * w.spring;
+        }
+    }
+
     public void Equip(int induction, int drive, int diff, int bump, int rebound, int paddle, bool wear)
     {
         Induction = induction;
@@ -136,8 +180,14 @@ public partial class VehicleDynamics
         Pull *= Sqrt(scale);
         Gearing *= Select(drive, 1.19, .854);
         Coupling = _quad ? Select(diff, 10, 68, 0) : 0;
-        BumpRate = Select(bump, .82, 1.21);
-        ReboundRate = Select(rebound, .79, 1.24);
+        double closing = Select(bump, .82, 1.21), opening = Select(rebound, .79, 1.24);
+        BumpRate *= closing;
+        ReboundRate *= opening;
+        foreach (var w in _wheels)
+        {
+            w.bump *= closing;
+            w.rebound *= opening;
+        }
         if (Tread == 1) Paddle = Select(paddle, .82, 1.25);
         Wear = wear;
     }

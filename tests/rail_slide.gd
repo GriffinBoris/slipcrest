@@ -138,12 +138,12 @@ func run():
 			shown += absf(rig.hub_travel[0])
 	expect(shown<raw*.25,"small contact vibrations are attenuated")
 	rail.p.x+=45.
-	rail.wheels[0].compression=-rail.sag
+	rail.wheels[0].compression=-rail.wheels[0].sag
 	rig.sync(DT)
-	expect(is_equal_approx(rig.hub_travel[0],-rail.sag),"no stale wheel pose after a reset")
-	rail.wheels[0].compression=rail.travel
+	expect(is_equal_approx(rig.hub_travel[0],-rail.wheels[0].sag),"no stale wheel pose after a reset")
+	rail.wheels[0].compression=rail.wheels[0].travel
 	rig.sync(DT)
-	expect(rig.hub_travel[0]>=rail.travel-.0251,"hard landing follows the full stroke")
+	expect(rig.hub_travel[0]>=rail.wheels[0].travel-.0251,"hard landing follows the full stroke")
 	s.reseed(0)
 	for x in [0,128,-128]:
 		var at: float = x*spec.SandPitch

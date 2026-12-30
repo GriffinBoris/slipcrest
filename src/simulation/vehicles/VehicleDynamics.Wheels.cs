@@ -111,6 +111,9 @@ public partial class VehicleDynamics
         double leftWake = 0, rightWake = 0;
         double fore = double.NegativeInfinity, aft = fore;
         _swell = 0;
+        // Both wheels of an axle must see the bar where the last tick left it.
+        double nose = _quad ? _wheels[0].compression - _wheels[1].compression : 0;
+        double tail = _quad ? _wheels[2].compression - _wheels[3].compression : 0;
         foreach (var w in _wheels)
         {
             var arm = basis * w.anchor;
@@ -133,7 +136,7 @@ public partial class VehicleDynamics
             double paddle = 0;
             double lead = w.anchor.X < 0 ? rightWake : leftWake;
             bool old = w.contact;
-            w.contact = gap < _leg.Sag && basis.Y.Dot(n) > .18;
+            w.contact = gap < w.sag && basis.Y.Dot(n) > .18;
             w.steer = (w.front ? steer : 0) + (_wear ? .042 * w.bend * Sign(_quad ? w.anchor.X : w.anchor.Z) : 0);
             bool driven = !w.front;
             double engine = driven ? drive / (_quad ? 2 : 1) : 0;
@@ -160,13 +163,13 @@ public partial class VehicleDynamics
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
-                w.sink = Sink(oldSink, gap, w.width, w.area, radius, motion.Dot(n), w.loose, cohesion, w.speed, surfaceCut, w.caught, driven);
+                w.sink = Sink(w, gap, motion.Dot(n), cohesion, surfaceCut, driven);
                 // Hard rock supports a tire as soon as the overlying
                 // sediment is exhausted, including in a refilled rut.
                 if (w.sink - surfaceCut > TerrainField.ThinCover)
                     w.sink = Min(w.sink, sand.SupportDepth(center.X, center.Z, surfaceCut));
                 gap += w.sink / Max(.65, n.Dot(basis.Y));
-                w.compression = Clamp(-gap, -_leg.Sag, _leg.Travel);
+                w.compression = Clamp(-gap, -w.sag, w.travel);
                 var leg = arm + basis.Y * (float)w.compression;
                 var surfaceV = v + spin.Cross(leg);
                 // Short waves in soft material pass through the contact patch
@@ -182,7 +185,7 @@ public partial class VehicleDynamics
                 double strike = Smooth(2, 8, -normalSpeed);
                 w.strike = Max(w.strike, strike);
                 LandingSpeed = Max(LandingSpeed, -normalSpeed);
-                load = Load(normalSpeed, rate, gap, w.compression, w.loose, w.bend, w.failure, old, w.force);
+                load = Load(w, normalSpeed, rate, gap, (w.front ? nose : tail) * Sign(w.anchor.X), old);
                 if (wash.Depth > 0)
                 {
                     wet = Immersion(w, wash, position.Y + leg.Y, basis, lead, v, spin);
@@ -193,7 +196,7 @@ public partial class VehicleDynamics
                     load = Max(0, load - Max(0, lift) * n.Y);
                 }
                 w.bend = Bend;
-                if (gap < -_leg.Travel) BumpStop(leg, face, -_leg.Travel - gap);
+                if (gap < -w.travel) BumpStop(leg, face, -w.travel - gap);
                 w.hit = center - n * (float)radius + basis.Y * (float)w.compression;
                 Surface += n;
                 double along = surfaceV.Dot(fwd), side = surfaceV.Dot(left), slip = w.speed * radius - along;
@@ -246,7 +249,7 @@ public partial class VehicleDynamics
             else
             {
                 w.sink = w.caught = w.side_force = w.loose = w.moisture = w.strike = 0;
-                w.compression = -_leg.Sag;
+                w.compression = -w.sag;
                 if (wash.Depth > 0)
                 {
                     wet = Immersion(w, wash, position.Y + arm.Y + basis.Y.Y * w.compression, basis, lead, v, spin);

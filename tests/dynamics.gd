@@ -58,7 +58,7 @@ func test_balance(kind: int):
 	var peak_rear := 0.
 	for i in 500:
 		var pitch := 0.
-		if i >= 60 and i < 195:
+		if i >= 60 and i < 190:
 			pitch = -1.
 		if i >= 248 and i < 404:
 			pitch = 1.
