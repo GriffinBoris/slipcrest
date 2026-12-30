@@ -6,6 +6,7 @@ using System.Globalization;
 using Slipcrest.Camera;
 using Slipcrest.Rendering.Effects;
 using Slipcrest.Rendering.Terrain;
+using Slipcrest.Rendering.Vehicles;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -138,6 +139,7 @@ public partial class RideGame
             }
             list.Clear();
         }
+        Array.Clear(_tumbles);
         falls = new GArray { default(Variant), default(Variant) };
         riders.Clear();
         markers.Clear();
@@ -196,6 +198,7 @@ public partial class RideGame
         {
             return;
         }
+        if (!m.caged()) _tumbles[i] = new Tumble();
         WheelSpray plume = new WheelSpray();
         desert.AddChild(plume);
         plumes.Add(plume);

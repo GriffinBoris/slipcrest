@@ -182,6 +182,8 @@ public partial class RideGame
         }
     }
 
+    private readonly Tumble[] _tumbles = new Tumble[2];
+
     public void _falls(GArray pair, double dt)
     {
         for (int i = 0; i < pair.Count; i++)
@@ -196,8 +198,8 @@ public partial class RideGame
                 if (falls[i].As<Tumble>() == null)
                 {
                     rigs[i].As<VehicleRig>().sync();
-                    falls[i] = new Tumble();
-                    falls[i].As<Tumble>().Launch(rigs[i].As<VehicleRig>().stance, m.physics, m.sand.soil);
+                    falls[i] = _tumbles[i] ??= new Tumble();
+                    _tumbles[i].Launch(rigs[i].As<VehicleRig>().stance, m.physics, m.sand.soil);
                 }
                 falls[i].As<Tumble>().Advance(dt);
                 if (i < plumes.Count && falls[i].As<Tumble>().DustVelocity.LengthSquared() > 1.0)
