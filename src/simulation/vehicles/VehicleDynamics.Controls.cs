@@ -89,7 +89,10 @@ public partial class VehicleDynamics
         var nose = new Vector3(basis.Z.X, 0, basis.Z.Z).Normalized();
         var left = Vector3.Up.Cross(nose);
         SlipAngle = grounded ? Atan2(v.Dot(left), Max(2, v.Dot(nose))) : 0;
-        Steer = Bars(steering, rack, speed, grounded ? v + spin.Cross(basis.Z * _wheels[0].anchor.Z) : v, nose, left, spin.Y);
+        // Everything slides on wet clay, so there a rider lets the tail hang out further.
+        double mud = _wheels[0].moisture > .5
+            ? sand.Water(pose.Origin.X, pose.Origin.Z, sand.Height(pose.Origin.X, pose.Origin.Z)).Mud : 0;
+        Steer = Bars(steering, rack, speed, mud, grounded ? v + spin.Cross(basis.Z * _wheels[0].anchor.Z) : v, nose, left, spin.Y);
         PitchInput = Mathf.MoveToward(PitchInput, pitch, dt * 5);
         LeanInput = Mathf.MoveToward(LeanInput, roll, dt * 6);
         Tuck = Mix(Tuck, Clamp(magnitude / 35 + pitch * .38, 0, 1), dt * 6);
@@ -126,14 +129,14 @@ public partial class VehicleDynamics
     // this machine can hold, the rider unwinds them and then countersteers.
     // Throttle and the rear brake open that drift in loose sand and a shut
     // throttle closes it. At a walk the wheel simply points where it is told.
-    private double Bars(double steering, double rack, double speed, Vector3 front, Vector3 nose, Vector3 left, double yaw)
+    private double Bars(double steering, double rack, double speed, double mud, Vector3 front, Vector3 nose, Vector3 left, double yaw)
     {
         double limit = RackLimit[_kind];
         double caster = Atan2(front.Dot(left), Max(2, front.Dot(nose)));
         double flow = Smooth(.10, .48, _wheels[0].loose);
         _follow = Max(rack, Smooth(.04, .20, Abs(SlipAngle)) * Smooth(1, 6, speed));
         double open = .35 + .65 * Max(Drift, Smooth(.15, 1, Throttle)) + .35 * Drift;
-        double angle = Holds[_kind].Angle * Mix(.6 + .2 * Drift, open, flow);
+        double angle = Holds[_kind].Angle * Mix(.6 + .2 * Drift, open, flow) * (1 + .4 * mud);
         // A rider feels the tail coming round before it gets there.
         double caught = Smooth(angle, angle + .34, (.27 * yaw - SlipAngle) * Sign(steering));
         _swing = steering * Holds[_kind].Swing * (1 - 2 * caught);

@@ -111,7 +111,7 @@ public partial class SandSimulation
         var soils = Profile(pos.X, pos.Z);
         // Network sweeps carry horizontal positions only. Read the same
         // deformed bed for local, authoritative and reconstructed contacts.
-        var water = pos.Z < Coast.Blend && _surface != null ? Water(pos.X, pos.Z, Height(pos.X, pos.Z)) : default;
+        var water = Soggy(pos.X, pos.Z) ? Water(pos.X, pos.Z, Height(pos.X, pos.Z)) : default;
         blade *= 1 - .57 * water.Beach;
         double dry = loose * (1 - .45 * soils.Y) * (1 - .64 * Smooth(1.2, 4.2, length));
         double agitation = Smooth(.21, .92, Max(scoop, slide * .54));

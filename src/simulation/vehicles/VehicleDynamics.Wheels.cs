@@ -22,6 +22,9 @@ public partial class VehicleDynamics
     public double SandWork { get; private set; }
     public double Pulse { get; private set; }
 
+    // The mean depth of the mud under the tires in this tick, from 0 to 1.
+    private double _mire;
+
     private double FloorAt(SandSimulation sand, Tire w, Vector3 center, Basis basis, double footprint)
     {
         double x = center.X, z = center.Z;
@@ -104,7 +107,7 @@ public partial class VehicleDynamics
         Contacts = Fronts = 0;
         Reaction = RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = 0;
         Dust = dust;
-        Buoyed = 0;
+        Buoyed = _mire = 0;
         double leftWake = 0, rightWake = 0;
         double fore = double.NegativeInfinity, aft = fore;
         _swell = 0;
@@ -200,34 +203,17 @@ public partial class VehicleDynamics
                 if (_wear)
                     w.tread_loss = Min(1, w.tread_loss + _dt * .006 * Smooth(3, 28, Abs(slip) + Abs(side)) * Min(1, relative));
                 double plow = w.sink / radius;
-                var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow,
+                // Standing water washes part of the slurry off the bed.
+                double mud = wash.Mud * (1 - .5 * Smooth(.04, .3, wash.Depth));
+                _mire += mud / _wheels.Length;
+                var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow, mud,
                     sand.Cover(center.X, center.Z), SandSimulation.Salt(center.X, center.Z), plane, w.tread_loss,
                     (contactNormal - plane).Dot(left), w.side_force, w.caught, berm, basis.Z, engine);
-                double resistance = Resistance + .067 * wash.Mud;
-                if (wash.Mud > 0)
-                {
-                    // Hardpack tires clog first. Retain crawl traction when
-                    // crossing the lip and let a sliding axle break away.
-                    double loss = wash.Mud * (_tread == 2 ? .41 : _tread == 1 && driven ? .25 : .31);
-                    grip.X *= (float)(1 - loss * (.63 + .37 * Smooth(1, 9, Abs(slip))));
-                    // A wheel braked past peak slip smears the saturated
-                    // surface. The locked tread still pushes a mud wedge.
-                    if (along * slip < 0)
-                    {
-                        double slide = Smooth(.12, .42, Abs(slip) / Max(2, Abs(along)));
-                        // As rolling stops, dissipate less energy in cyclic
-                        // tire deflection. Retain the depth-dependent plow term.
-                        double smear = wash.Mud * slide;
-                        grip.X *= (float)(1 - .55 * smear);
-                        resistance -= (.035 + .049 * w.loose) * smear;
-                    }
-                    grip.Y *= (float)(1 - loss);
-                }
                 if (wash.Slick > 0) grip *= (float)(1 - .36 * wash.Slick);
                 w.side_force = SideForce;
                 BankLoad = Max(BankLoad, Wall * Min(1, relative));
                 push = grip.X;
-                double rolling = Clamp(along * 2, -1, 1) * load * resistance;
+                double rolling = Clamp(along * 2, -1, 1) * load * Resistance;
                 var tire = fwd * (float)(push - rolling) + left * grip.Y;
                 Force += n * (float)load + tire;
                 double lever = radius * Mix(.53, 1, Min(1, Wall));
@@ -320,10 +306,7 @@ public partial class VehicleDynamics
         double across = push.Across + .6 * Max(0, push.Vertical) * basis.Y.Dot(left);
         var force = forward * (float)push.Along + left * (float)across + Vector3.Up * (float)lift;
         Force += force;
-        // The rider sits back against the drag, so it cannot trip the machine.
-        var moment = lever.Cross(force);
-        double dive = lever.Y * push.Along * forward.Dot(basis.Z);
-        Moment += moment - basis.X * (float)(.75 * Max(0, dive));
+        Moment += Braced(lever, force, basis);
         Buoyed += lift;
         return push.Thrust;
     }

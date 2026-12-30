@@ -33,6 +33,13 @@ public partial class VehicleDynamics
     /// <summary>How deep the frame hangs in water at this level.</summary>
     internal double Draft(double level) => level - Position.Y + Com - Hulls[_kind].Clearance;
 
+    // The rider sits back against the drag, so it cannot trip the machine.
+    private static Vector3 Braced(Vector3 lever, Vector3 force, Basis basis)
+    {
+        double dive = lever.Y * (force.X * basis.Z.X + force.Z * basis.Z.Z);
+        return lever.Cross(force) - basis.X * (float)(.75 * Max(0, dive));
+    }
+
     // Fore and aft give the water level at the two axles.
     private void Ford(Basis basis, Vector3 position, Vector3 velocity, Vector3 spin, double fore, double aft)
     {
@@ -65,13 +72,15 @@ public partial class VehicleDynamics
             var force = new Vector3(v.X, 0, v.Z) * (float)(-drag / (1 + 2 * _dt * drag / _mass));
             force.Y = (float)(lift - fall * heave / (1 + 2 * _dt * heave / _mass));
             Force += force;
-            Moment += point.Cross(force);
+            Moment += Braced(point, force, basis);
             Buoyed += force.Y;
         }
         // The flooded frame drags through the water as it turns and sinks level.
+        // The rider keeps the nose up for as long as the water carries it.
         double under = Clamp((.5 * (fore + aft) - position.Y + d) / height, 0, 1);
+        double level = Max(under, .7 * Clamp(Buoyed / (_mass * 9.81), 0, 1));
         var local = basis.Transposed() * spin;
-        Moment += basis * (Inertia * new Vector3((float)(basis.Z.Y * 30 - local.X * 9), (float)(-local.Y * 1.5),
-            (float)(-basis.X.Y * 6 - local.Z * 3))) * (float)under;
+        Moment += basis * (Inertia * new Vector3((float)(level * (basis.Z.Y * 30 - local.X * 9)),
+            (float)(-under * local.Y * 1.5), (float)(under * (-basis.X.Y * 6 - local.Z * 3))));
     }
 }

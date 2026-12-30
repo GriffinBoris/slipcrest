@@ -87,7 +87,7 @@ public partial class VehicleDynamics
     }
 
     private readonly record struct Patch(bool Driven, double Loose, double Depth, double Slip,
-        double Side, double Area, double Plow, double Load, double Cohesion, double Flow)
+        double Along, double Side, double Area, double Plow, double Load, double Cohesion, double Flow, double Mud)
     {
         public double Trench => Smooth(.004, .135, Depth);
     }
@@ -108,6 +108,17 @@ public partial class VehicleDynamics
         new(1.26, .88, 1.4, .13, .28, .40, .95, 4.7),
         new(1.28, .88, 1.3, .13, .30, .43, .85, 4.3),
         new(1.26, .88, 1.3, .14, .31, .42, .80, 4.2)
+    ];
+
+    // Mud is a film of slurry over a sticky body. Film is the friction of a
+    // clogged tread, Lug what it gains once it turns fast enough to throw the
+    // clay out, Side its grip across the film and Suck the pull on a tire that
+    // barely moves. Speed carries a machine through that pull.
+    private readonly record struct Mire(double Film, double Lug, double Side, double Suck);
+    private static readonly Mire[] Mires =
+    [
+        new(.30, .46, .38, .08), new(.29, .48, .34, .10), new(.28, .52, .33, .08),
+        new(.30, .48, .35, .09), new(.29, .54, .33, .10), new(.29, .58, .33, .11)
     ];
 
     // One pass packs the floor of a rut. It then carries more weight, but the
@@ -178,6 +189,16 @@ public partial class VehicleDynamics
         Resistance += (p.Area - 1) * (.042 - .083 * p.Loose);
         bite *= 1 + (p.Area - 1) * p.Loose * .54;
         mu += (p.Area - 1) * p.Loose * .21;
+        if (p.Mud > 0)
+        {
+            ref readonly var mire = ref Mires[_kind];
+            // Narrow grooves of a hardpack tire clog first.
+            double tread = _tread == 2 ? .8 : _tread == 1 && p.Driven ? 1.12 : 1;
+            double clear = Smooth(3, 11, Abs(p.Slip + p.Along));
+            mu = Mix(mu, tread * (mire.Film + mire.Lug * clear), p.Mud);
+            lateral = Mix(lateral, tread * mire.Side, p.Mud);
+            Resistance = Mix(Resistance, .05 + (.42 * p.Plow + mire.Suck) * (1 - .8 * Smooth(1, 10, Abs(p.Along))), p.Mud);
+        }
         return (mu, bite, lateral);
     }
 
@@ -219,7 +240,7 @@ public partial class VehicleDynamics
         double drive = Abs(p.Slip) * bite / Max(.1, mu);
         double total = Sqrt(drive * drive + across * across);
         double share = Abs(p.Side) / Max(.01, Sqrt(p.Side * p.Side + p.Slip * p.Slip));
-        double sliding = Min(hold, Max(.3, share * Min(1, total)));
+        double sliding = Min(hold, Max(.3 - .1 * p.Mud, share * Min(1, total)));
         return Mix(hold, sliding, spin * Smooth(.8, 3.6, total)) * (1 - .42 * _drift);
     }
 
@@ -240,10 +261,10 @@ public partial class VehicleDynamics
     }
 
     public Vector2 Traction(bool driven, Vector4 layers, double depth, double slip, double side, double along,
-        double area, double plow, double load, double cohesion, double flow, double cover, double salt, Vector3 plane,
+        double area, double plow, double load, double cohesion, double flow, double mud, double cover, double salt, Vector3 plane,
         double treadLoss, double edge, double previousSide, double caught, double berm, Vector3 forward, double engine)
     {
-        var p = new Patch(driven, layers.X, depth, slip, side, area, plow, load, cohesion, flow);
+        var p = new Patch(driven, layers.X, depth, slip, along, side, area, plow, load, cohesion, flow, mud);
         var (mu, bite, grip) = Material(p, cover, salt, layers.W, plane.Y, treadLoss);
         if (driven) Driven(p, ref mu, ref bite);
         double support = Support(p);
@@ -254,7 +275,7 @@ public partial class VehicleDynamics
         // A buried sidewall shoves sand ahead of it and leans on any bank it
         // has thrown up. A loose rut wall falls away instead of steering.
         double angle = Abs(side) / Max(2, Abs(along));
-        double shove = support * plow * Holds[_kind].Plow * Smooth(.03, .5, angle);
+        double shove = support * plow * Holds[_kind].Plow * (1 - .55 * mud) * Smooth(.03, .5, angle);
         shove += support * .38 * berm * Smooth(.05, .4, angle);
         if (driven) shove *= 1 - .4 * Smooth(2, 10, Abs(slip));
         lateral += Clamp(edge, -.37, .37) * load * .58 * p.Trench * (1 - .9 * p.Flow);
@@ -264,7 +285,7 @@ public partial class VehicleDynamics
         // A tire dragged nearly broadside digs in and can trip the machine.
         // One that still rolls climbs out of its own furrow, and firm ground
         // offers little to dig into.
-        Wall = caught * Smooth(.4, 3, Abs(side)) * (.4 + .6 * p.Flow);
+        Wall = caught * Smooth(.4, 3, Abs(side)) * (.4 + .6 * p.Flow) * (1 - .6 * mud);
         double trip = support * Wall * .91 * Smooth(1, 3, angle);
         float y = (float)Clamp(SideForce, -sideBudget - shove, sideBudget + shove);
         float x = (float)(slip * _leg.Load * bite);
@@ -278,7 +299,7 @@ public partial class VehicleDynamics
         {
             double heel = Smooth(.5, 2.5, slip) * (1 - Smooth(8, 18, slip));
             heel *= 1 - Smooth(1.5, 5, Abs(side));
-            heel *= (1 - _drift) * (1 - _frontHold);
+            heel *= (1 - _drift) * (1 - _frontHold) * (1 - .4 * mud);
             heel *= 1 - Smooth(.14, .34, Abs(forward.Y));
             heel *= 1 - Smooth(0, .2, Abs(_pitch));
             double thrust = Smooth(8, 20, engine / (_mass / (_quad ? 2 : 1)));

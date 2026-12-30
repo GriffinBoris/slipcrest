@@ -37,6 +37,10 @@ public partial class SandSimulation
         z < Coast.Blend && _surface != null ? Coast.Water(x, z, bed, bed < 1.85 ? Sample(x, z) : 0, SeaClock) :
         Flooded ? Wash.Sample(x, z, bed) : default;
 
+    // Whether water or mud can lie here at all.
+    private bool Soggy(double x, double z) =>
+        z < Coast.Blend ? _surface != null : Flooded && Wash.Contains(x, z);
+
     internal double Cover(double x, double z) => _survey.Cover(x, z);
     internal static double Salt(double x, double z) => TerrainField.Playa(x, z);
 

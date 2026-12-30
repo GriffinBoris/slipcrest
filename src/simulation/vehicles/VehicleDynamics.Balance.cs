@@ -10,11 +10,12 @@ public partial class VehicleDynamics
     // The tires turn the machine. The rider only sets how fast the body may
     // swing against its own path. With the bars straight they hold the heading
     // and line the machine up with its path once it is clearly sliding. The
-    // hips steer a raised front wheel.
+    // hips steer a raised front wheel. Slick mud gives little to hold on to, so
+    // there a slide takes longer to gather up.
     private double YawAcceleration(double path, double angular)
     {
-        double settle = Mix(48, Holds[_kind].Settle * Smooth(1, 6, _turn.GroundSpeed), _follow);
-        double align = SlipAngle * 4 * Smooth(.02, .07, Abs(SlipAngle)) * (1 - _turn.Rack) * Smooth(1, 6, _speed);
+        double settle = Mix(48, Holds[_kind].Settle * Smooth(1, 6, _turn.GroundSpeed), _follow) * (1 - .6 * _mire);
+        double align = SlipAngle * 4 * Smooth(.02, .07, Abs(SlipAngle)) * (1 - _turn.Rack) * Smooth(1, 6, _speed) * (1 - .8 * _mire);
         double acceleration = (path + _swing + align - angular) * settle;
         if (Fronts == 0) acceleration += (BarInput * 1.2 - angular) * 3;
         return acceleration;

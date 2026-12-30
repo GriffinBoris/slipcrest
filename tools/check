@@ -28,6 +28,7 @@ SUITES = {
         "dynamics": "Dynamics",
         "handling": "Handling",
         "slides": "Slides",
+        "mud": "Mud",
         "water": "Water",
         "ford_dynamics": "Ford dynamics",
         "drivetrain": "Drivetrain",

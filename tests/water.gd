@@ -115,6 +115,15 @@ func wade(kind: int):
 	m = ride[1]
 	for i in 60: step(ride,.6)
 	expect(m.v.length()>8. and m.crash_count==0,NAMES[kind]+" is not stopped by depth")
+	# Front brake on while the machine still half floats.
+	ride = launch(kind,.38,12.)
+	m = ride[1]
+	var dive := 0.
+	for i in 240:
+		ride[1].step(DT,0.,1.,0.,0.,0.,false)
+		ride[0].settle(DT)
+		dive = maxf(dive,-m.basis.z.y)
+	expect(dive<.25 and m.crash_count==0,NAMES[kind]+" brakes in water without a nose dive, %.2f"%dive)
 
 func sea(kind: int):
 	var out = Coast.new().PutToSea(kind,-300.,27.,1.,0.,14.,false)

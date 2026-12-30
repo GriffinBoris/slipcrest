@@ -159,6 +159,12 @@ public partial class SandSimulation : RefCounted
                 if (Max(offset, next) < -.22) work++;
                 var donor = diff > 0 ? cell : other;
                 double donorDepth = diff > 0 ? offset : next;
+                // Clay holds a much steeper wall than sand, so a rut in mud stays open.
+                if (Soggy(donor.X * Pitch, donor.Y * Pitch))
+                {
+                    excess -= 1.4 * repose * Water(donor.X * Pitch, donor.Y * Pitch, Max(level, bed + next)).Mud;
+                    if (excess < wake) continue;
+                }
                 double compact = _grid.Pressure(donor);
                 if (excess < wake + .0042 * compact) continue;
                 double bond = Bond(donor, donorDepth);
