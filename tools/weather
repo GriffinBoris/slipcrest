@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# After tools/check or a Debug build, print the first half hour of a ride.
+set -eu
+cd "$(dirname "$0")/.."
+exec tools/godot --headless --audio-driver Dummy --script tests/weather.gd -- "${1:-1}"

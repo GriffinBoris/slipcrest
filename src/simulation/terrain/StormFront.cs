@@ -37,15 +37,15 @@ public readonly record struct StormFront
     /// <summary>How far along the path it forms, and the phase of its curves.</summary>
     public double Birth { get; private init; }
     public double Phase { get; private init; }
-    private double Start { get; init; }
+    internal double Start { get; private init; }
     private double Now { get; init; }
 
     private static double First(long seed) => 90 + (double)(seed % 60);
-    private static int PassAt(double seconds, long seed) => 1 + (int)Floor((seconds - First(seed)) / Period);
+    internal static int PassAt(double seconds, long seed) => 1 + (int)Floor((seconds - First(seed)) / Period);
 
     public static StormFront At(double seconds, long seed) => Make(PassAt(seconds, seed), seed) with { Now = seconds };
 
-    private static StormFront Make(int pass, long seed)
+    internal static StormFront Make(int pass, long seed)
     {
         ulong state = (ulong)seed * 0x9E3779B97F4A7C15 ^ (ulong)pass * 0xD1B54A32D192ED03;
         double Next()
@@ -84,6 +84,13 @@ public readonly record struct StormFront
     {
         double along = p.X * Path.X + p.Z * Path.Z;
         return (along, p.X * Path.Z - p.Z * Path.X - Centre - Sway * Sin(along * .0013 + Phase));
+    }
+
+    /// <summary>One where this storm will pass, down to zero six hundred metres beside its ground.</summary>
+    internal double Reach(double x, double z)
+    {
+        var (along, aside) = Place(new((float)x, 0, (float)z));
+        return Smooth(-600, 0, along - Birth) * (1 - Smooth(Track, Track + 600, along - Birth)) * (1 - Smooth(0, 600, Abs(aside) - Width));
     }
 
     // How far the wall hangs back to both sides, with a few bays and noses.
