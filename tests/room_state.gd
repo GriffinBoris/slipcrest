@@ -91,11 +91,12 @@ func restored_cuts(g):
 	var cell = key * spec.SandTile + Vector2i(10, 25)
 	source.add(cell, -16., .72, false)
 	source.add(cell + Vector2i.RIGHT, 3.5, 0., false)
+	host.saved[key] = true
 	source.add(cell + Vector2i.DOWN, -.025, 0., false)
-	host.saved[key] = [source.encoded_patch(key), source.patch_bytes(key)]
 	host.reopen = true
 	g.riders[0].spawn(Vector2.ZERO)
 	var session := Group.new()
+	session.ground = source
 	var peer := preload("res://src/network/RoomRider.cs").new()
 	peer.model = g.riders[0]
 	session.peers[2] = peer

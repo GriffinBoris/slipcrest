@@ -1,4 +1,5 @@
 using Godot;
+using System.Runtime.InteropServices;
 using GMap = Godot.Collections.Dictionary;
 using Layers = Godot.Collections.Array<Godot.Image>;
 using Compression = Godot.FileAccess.CompressionMode;
@@ -12,8 +13,9 @@ public partial class SandSimulation
     private int _maxTiles, _maxColdBytes;
     private readonly Dictionary<Vector2I, Patch> _resident = new();
     private readonly List<Patch> _lanes = new();
-    private readonly LinkedList<Vector2I> _age = new();
-    private readonly Dictionary<Vector2I, LinkedListNode<Vector2I>> _cold = new();
+    private readonly record struct ColdPatch(Vector2I Key, int Bytes, float Relief);
+    private readonly LinkedList<ColdPatch> _age = new();
+    private readonly Dictionary<Vector2I, LinkedListNode<ColdPatch>> _cold = new();
     private readonly HashSet<Vector2I> _legacy = new();
 
     // The script and renderer see these same images. Only GetTile hands
@@ -36,7 +38,7 @@ public partial class SandSimulation
         internal readonly Vector2I Key = key;
         internal readonly Image Height = height, Pressure = pressure, Below = below;
         internal readonly bool Temporary = temporary;
-        internal double Stamp;
+        internal double Stamp, Exposure;
         internal int Strip;
 
         internal void ReleaseTemporary()
@@ -59,6 +61,7 @@ public partial class SandSimulation
     {
         _resident.Clear();
         _lanes.Clear();
+        _shore.Clear();
         _cold.Clear();
         _age.Clear();
         _legacy.Clear();
@@ -77,12 +80,24 @@ public partial class SandSimulation
     public byte[] EncodedPatch(Vector2I key)
     {
         if (_cold.ContainsKey(key)) return Archived[key].AsByteArray();
-        var patch = _resident[key];
+        return GD.Compress(Raw(_resident[key]), Compression.Zstd);
+    }
+
+    private static byte[] Raw(Patch patch)
+    {
         byte[] raw = GC.AllocateUninitializedArray<byte>(Block);
         patch.Height.GetData().CopyTo(raw, 0);
         patch.Pressure.GetData().CopyTo(raw, 4 * Cells);
         patch.Below.GetData().CopyTo(raw, Legacy);
-        return GD.Compress(raw, Compression.Zstd);
+        return raw;
+    }
+
+    internal static float Relief(byte[] raw)
+    {
+        float peak = 0;
+        foreach (float h in MemoryMarshal.Cast<byte, float>(raw.AsSpan(0, 4 * Cells)))
+            peak = Math.Max(peak, Math.Abs(h));
+        return peak;
     }
 
     internal static Patch Decode(Vector2I key, byte[] raw, bool temporary)
@@ -115,6 +130,12 @@ public partial class SandSimulation
     {
         var key = patch.Key;
         patch.Stamp = Clock + FreshTime;
+        patch.Exposure = Exposure(key);
+        if (Coastal && key.Y * Side * Pitch < Coast.Blend)
+        {
+            double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
+            if (Coast.Height(x, z) is > -1.5 and < 1.5 && Coast.Sample(x, z).Y < 64) _shore.Add(patch);
+        }
         _resident.Add(key, patch);
         _lanes.Add(patch);
         Tiles[key] = patch.Height;
@@ -122,10 +143,18 @@ public partial class SandSimulation
         Substrate[key] = patch.Below;
     }
 
-    private void RemoveCold(Vector2I key, int length)
+    private void Archive(Vector2I key, byte[] block, float relief)
     {
-        ColdBytes -= length;
-        _age.Remove(_cold[key]);
+        _cold.Add(key, _age.AddLast(new ColdPatch(key, block.Length, relief)));
+        Archived[key] = block;
+        ColdBytes += block.Length;
+    }
+
+    private void RemoveCold(Vector2I key)
+    {
+        var node = _cold[key];
+        ColdBytes -= node.Value.Bytes;
+        _age.Remove(node);
         _cold.Remove(key);
         _legacy.Remove(key);
         Archived.Remove(key);
@@ -136,10 +165,9 @@ public partial class SandSimulation
         if (_lanes.Count < Math.Max(1, ResidentLimit)) return;
         var first = _lanes[0].Key;
         _grid.Invalidate(first);
-        byte[] compressed = EncodedPatch(first);
-        _cold.Add(first, _age.AddLast(first));
-        Archived[first] = compressed;
-        ColdBytes += compressed.Length;
+        var raw = Raw(_lanes[0]);
+        Archive(first, GD.Compress(raw, Compression.Zstd), Relief(raw));
+        _shore.Remove(_lanes[0]);
         _lanes.RemoveAt(0);
         _resident.Remove(first);
         Tiles.Remove(first);
@@ -147,9 +175,18 @@ public partial class SandSimulation
         Substrate.Remove(first);
         while (_age.First is { } oldest && (ColdBytes > _maxColdBytes || _lanes.Count + _cold.Count >= _maxTiles))
         {
-            var key = oldest.Value;
+            // Prefer faded tracks among the oldest pages. Never decompress
+            // a candidate or scan the entire archive under memory pressure.
+            var victim = oldest.Value;
+            var node = oldest;
+            for (int i = 1; i < 16 && node.Next != null; i++)
+            {
+                node = node.Next;
+                if (node.Value.Relief < victim.Relief) victim = node.Value;
+            }
+            var key = victim.Key;
             _grid.Invalidate(key);
-            RemoveCold(key, Archived[key].AsByteArray().Length);
+            RemoveCold(key);
             Dirty[key] = AllEdges;
         }
     }
@@ -162,7 +199,7 @@ public partial class SandSimulation
         {
             byte[] bytes = Archived[key].AsByteArray();
             patch = DecodeCold(key, bytes, false);
-            RemoveCold(key, bytes.Length);
+            RemoveCold(key);
         }
         else
         {

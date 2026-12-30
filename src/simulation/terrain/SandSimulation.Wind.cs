@@ -33,13 +33,28 @@ public partial class SandSimulation
             (float)(pace + 1.924 * Cos(a) + 1.0758 * Cos(b)), (float)(1.0455 * Cos(c) + .5085 * Cos(d)));
     }
 
+    // Sample the same upwind rise and crest curvature as blowing_sand.
+    private double Exposure(Vector2I key)
+    {
+        double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
+        const double dx = -.357 * 8, dz = .934 * 8;
+        double h = Base(x, z), rise = h - Base(x - dx, z - dz);
+        double fall = h - Base(x + dx, z + dz);
+        return (1 + .65 * Smooth(.15, 2.4, rise + fall)) * (1 - .82 * Smooth(.4, 2.5, -rise));
+    }
+
     // Only the resident schedule erodes. Never thaw an archive on behalf
     // of an observer or pull material across a missing tile boundary.
-    private double Erode(Vector2I key, int row, int patches, Vector3 air)
+    private double Erode(Patch patch, int row, int patches, Vector3 air)
     {
-        double gust = Clamp(.28 + air.Length() * .174, .36, 1.57);
+        var key = patch.Key;
+        double speed = air.Length();
+        double gust = Clamp(.28 + speed * .174, .36, 1.57);
         double interval = Max(4, patches * (128.0 / 120));
-        double rate = Min(.34, (1 - Exp(-interval / 72)) * gust * (1 + .28 * Smooth(4, 8, air.Length())));
+        // A little creep below the entrainment threshold, then saltation
+        // grows with the excess shear stress.
+        double shear = Max(0, speed * speed - 64);
+        double rate = Min(.34, 1 - Exp(-interval * patch.Exposure * speed * (.000004 + .000011 * shear)));
         int dz = 2 + (int)Floor(gust * 2);
         int dx = (int)Round(dz * air.X / Max(.8, air.Z), MidpointRounding.AwayFromZero);
         double moved = 0;
@@ -62,7 +77,7 @@ public partial class SandSimulation
             if (Soggy(donor.X * Pitch, donor.Y * Pitch))
             {
                 var wet = Water(donor.X * Pitch, donor.Y * Pitch, Rock(donor) + Max(value, other));
-                if (wet.Depth > 0) continue;
+                if (wet.Depth > 0 || wet.Beach > .5) continue;
                 shelter = .9 * wet.Moisture;
             }
             double crust = _grid.Pressure(donor);
@@ -71,7 +86,7 @@ public partial class SandSimulation
             double lee = Smooth(.014, .16, -cut);
             double flux = delta * rate * (1 - .77 * crust) * (1 - shelter);
             flux *= (1 + .38 * exposure * Smooth(.45, 1.45, gust)) * (1 - .42 * lee);
-            if (cut < -.019) flux *= 1 - .89 * Bond(value > other ? a : b, cut);
+            if (cut < -.019) flux *= 1 - .89 * Bond(donor, cut);
             flux = sign * Supply(donor, cut, Abs(flux));
             Transfer(a, -flux, enqueue: false);
             Transfer(b, flux, enqueue: false);

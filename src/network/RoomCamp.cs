@@ -105,14 +105,10 @@ public partial class RoomCamp : RefCounted
         }
         anchor = store.marks[0].AsGodotArray()[0].AsVector2();
         heading = store.marks[0].AsGodotArray()[1].AsDouble();
-        foreach (Variant key in ground.tiles.Keys)
-        {
-            saved[key] = new GArray { ground.encoded_patch(key.AsVector2I()), ground.patch_bytes(key.AsVector2I()) };
-        }
-        foreach (Variant key in ground.archived.Keys)
-        {
-            saved[key] = new GArray { ground.archived[key], ground.patch_bytes(key.AsVector2I()) };
-        }
+        // Keep the footprint only. A late arrival needs the current surface
+        // after wind and waves, and an evicted patch must stay gone.
+        foreach (Variant key in ground.tiles.Keys) saved[key] = true;
+        foreach (Variant key in ground.archived.Keys) saved[key] = true;
         return true;
     }
 
@@ -219,8 +215,7 @@ public partial class RoomCamp : RefCounted
             {
                 return @out;
             }
-            GArray source = saved[key].AsGodotArray();
-            GArray layers = Sand.images(GD.Decompress(source[0].AsByteArray(), source[1].AsInt64(), FileAccess.CompressionMode.Zstd));
+            using var layers = session.ground.read_patch(key);
             sent[key] = true;
             if (layers.Count == 0)
             {

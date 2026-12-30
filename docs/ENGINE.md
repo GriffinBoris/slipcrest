@@ -8,9 +8,13 @@ Physics runs at 120 Hz. Each step reads controls, applies the tow if attached, a
 
 The physical bed combines an immutable survey, a local sheet of loose material and signed edits. `GroundCache` caches clean samples. A 128 × 128 edit tile spans 5 m. Its channels store height change, compaction and the buried floor with its previous density. Compaction changes grip independently of displaced volume. Excavation can expose the packed layer again. The canyon survey limits digging at rock, road fill and salt.
 
-`SoilGrid` works on the native channel bytes of up to 192 hot tiles. It publishes modified channels and marks seams for adjacent tiles. The simulation keeps a larger resident set and compresses older edits. A camera reading a cold patch leaves the solver’s eviction order and wind schedule alone.
+`SoilGrid` works on the native channel bytes of up to 192 hot tiles. It publishes modified channels and marks seams for adjacent tiles. The solver keeps 1,024 resident tiles and compresses older edits. At 32,768 total tiles or 192 MiB of compressed data it drops the faintest of the 16 oldest archived patches, breaking ties by age. Peak absolute height change measures how much relief remains. A camera reading a cold patch leaves the solver’s eviction order and wind schedule alone.
 
 Settlement advances the clock and wind, moves unstable banks, integrates airborne parcels and relaxes pending slopes. `GrainWorld` carries material that can fall back into the bed. The finer spray drawn by `WheelSpray` has no mass in the simulation. Replay records the visual samples without running a second solver.
+
+Wind visits one interleaved strip per tick, with extra visits near riders on long rides. The upwind rise and curvature of the survey shelter hollows and expose crests. Below 8 m/s grains creep slowly. Stronger gusts carry material downwind according to the excess shear. Cold patches sleep until a new edit brings them back.
+
+On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses the same wave phase as the water surface and samples intervening crests between visits. Water must cover both sides of a transfer. Short hops wear the edge of a rut and longer hops move sand across it. Wind and surf both debit the donor by the amount deposited. Standing water in Heron Wash has no wave transport.
 
 ## One survey
 
@@ -62,7 +66,7 @@ A two-rider host records actual tire sweeps in solver order and sends four ticks
 
 In larger rooms each rider drives locally. `RiderWorld` maintains peer motion, `RoomContacts` schedules contacts and `PatchRepair` reconciles quiet patches. Treat the pose, challenge, contact and camp layouts as wire formats. Room departure IDs are independent of menu positions. Retired IDs fall back to Launch Valley.
 
-`TrailArchive` stages a checked header and compressed patch blocks before replacing a save. The checkpoint includes the clock, marked starts, active grains and slides, pending slopes, random state and wind progress. The old slot field remains in the file. `TrailStore` reads the archive named by a legacy profile or camp and writes subsequent saves to slot zero. A restore from an older slot must still write the current slot even if the ride has not advanced.
+`TrailArchive` stages a checked header and compressed patch blocks before replacing a save. The checkpoint includes the clock, marked starts, active grains and slides, pending slopes, random state, wind progress and any non-default weather and sea phase. Reopened camps keep the original patch keys and stream the current height and compaction to late arrivals. The old slot field remains in the file. `TrailStore` reads the archive named by a legacy profile or camp and writes subsequent saves to slot zero. A restore from an older slot must still write the current slot even if the ride has not advanced.
 
 ## Replay and sound
 

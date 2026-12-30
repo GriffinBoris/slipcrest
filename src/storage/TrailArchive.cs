@@ -107,7 +107,7 @@ public partial class TrailArchive : RefCounted
             {
                 saved.Bytes += block.Length;
                 if (saved.Bytes > sand.MaxColdBytes) return null;
-                saved.Archived.Add((key, block, count == SandSimulation.Legacy));
+                saved.Archived.Add((key, block, count == SandSimulation.Legacy, SandSimulation.Relief(layer)));
             }
             else saved.Patches.Add(SandSimulation.Decode(key, layer, false));
         }

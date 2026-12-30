@@ -12,8 +12,9 @@ public partial class TrailStore : RefCounted
     public const int MAGIC = 0x53435401;
     public const int KEEP = 8;
     public GArray marks = new GArray();
-    private int saved_edits = -1;
-    private double saved_at = -1.0;
+    private readonly record struct Stamp(int Edits, double Clock, bool Storm, bool Fronts, double Offset, int Seed);
+    private Stamp? _saved;
+    private static Stamp State(Sand s) => new(s.edits, s.clock, s.storm, s.fronts, s.sky_offset, s.world_seed);
     private const int CurrentSlot = 0;
     public string directory = "";
 
@@ -31,7 +32,7 @@ public partial class TrailStore : RefCounted
 
     public bool save(Sand world, GArray anchors)
     {
-        if (saved_edits == world.edits && saved_at == world.clock && marks.RecursiveEqual(anchors))
+        if (_saved == State(world) && marks.RecursiveEqual(anchors))
         {
             return true;
         }
@@ -43,8 +44,7 @@ public partial class TrailStore : RefCounted
         {
             return false;
         }
-        saved_edits = world.edits;
-        saved_at = world.clock;
+        _saved = State(world);
         marks = anchors.Duplicate(true);
         return true;
     }
@@ -54,7 +54,7 @@ public partial class TrailStore : RefCounted
     public bool restore(Sand world) => restore(world, CurrentSlot);
     public bool restore(Sand world, int slot)
     {
-        saved_at = -1.0;
+        _saved = null;
         marks.Clear();
         string path = path_for(slot);
         if (!FileAccess.FileExists(path))
@@ -67,10 +67,8 @@ public partial class TrailStore : RefCounted
             return false;
         }
         world.revision += 1;
-        world.sample_air();
         marks = restored;
-        saved_edits = slot == CurrentSlot ? world.edits : -1;
-        saved_at = world.clock;
+        if (slot == CurrentSlot) _saved = State(world);
         return true;
     }
 }

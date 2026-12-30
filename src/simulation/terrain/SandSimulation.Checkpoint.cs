@@ -28,6 +28,11 @@ public partial class SandSimulation
         }
         using var wind = WindState();
         using var state = new GArray { unchecked((long)_random.State), ReleaseTime, fronts, wind, Lane, LocalLane, Grouped, Busy };
+        if (Storm || FrontsEnabled || SkyOffset != 0 || WindSeed != 0)
+        {
+            using var weather = new GArray { Storm, FrontsEnabled, SkyOffset, WindSeed };
+            state.Add(weather);
+        }
         using var data = new GArray { Clock, anchors, keys, Snapshot(), flying, state };
         return GD.VarToBytes(data);
     }
@@ -37,7 +42,7 @@ public partial class SandSimulation
     internal sealed class Checkpoint
     {
         internal readonly List<Patch> Patches = new();
-        internal readonly List<(Vector2I Key, byte[] Data, bool Legacy)> Archived = new();
+        internal readonly List<(Vector2I Key, byte[] Data, bool Legacy, float Relief)> Archived = new();
         internal readonly List<Slough> Fronts = new();
         internal readonly List<(Motion Motion, Load Load)> Grains = new();
         internal readonly List<Vector2I> Pending = new();
@@ -47,7 +52,9 @@ public partial class SandSimulation
         internal long Bytes;
         internal ulong Random;
         internal int Lane, LocalLane;
-        internal bool Grouped, Busy;
+        internal bool Grouped, Busy, Storm, FrontsEnabled;
+        internal double Offset;
+        internal long Seed;
 
         private static bool Number(Variant v) => v.VariantType == GType.Float && double.IsFinite(v.AsDouble());
         private static bool Point(Variant v) => v.VariantType == GType.Vector2 && v.AsVector2().IsFinite();
@@ -110,18 +117,29 @@ public partial class SandSimulation
             // Earlier trails had no active slope or wind schedule.
             if (data.Count == 5) return true;
             using var state = data[5].AsGodotArray();
-            if (state.Count is not (6 or 8) || state[0].VariantType != GType.Int || !Number(state[1]) ||
+            if (state.Count is not (6 or 8 or 9) || state[0].VariantType != GType.Int || !Number(state[1]) ||
                 state[2].VariantType != GType.Array || state[3].VariantType != GType.Array ||
                 !Range(state[4], maxResident + 1) || !Range(state[5], 50)) return false;
             Random = unchecked((ulong)state[0].AsInt64());
             Release = state[1].AsDouble();
             Lane = state[4].AsInt32();
             LocalLane = state[5].AsInt32();
-            if (state.Count == 8)
+            if (state.Count >= 8)
             {
                 if (state[6].VariantType != GType.Bool || state[7].VariantType != GType.Bool) return false;
                 Grouped = state[6].AsBool();
                 Busy = state[7].AsBool();
+            }
+            if (state.Count == 9)
+            {
+                if (state[8].VariantType != GType.Array) return false;
+                using var weather = state[8].AsGodotArray();
+                if (weather.Count != 4 || weather[0].VariantType != GType.Bool || weather[1].VariantType != GType.Bool ||
+                    !Number(weather[2]) || weather[3].VariantType != GType.Int) return false;
+                Storm = weather[0].AsBool();
+                FrontsEnabled = weather[1].AsBool();
+                Offset = weather[2].AsDouble();
+                Seed = weather[3].AsInt64();
             }
             using var fronts = state[2].AsGodotArray();
             if (fronts.Count > MaxFronts) return false;
@@ -161,13 +179,12 @@ public partial class SandSimulation
     {
         Reset(_owner);
         Clock = saved.Clock;
-        foreach (var (key, block, legacy) in saved.Archived)
+        SampleAir(saved.Storm, saved.FrontsEnabled, saved.Offset, saved.Seed);
+        foreach (var (key, block, legacy, relief) in saved.Archived)
         {
-            _cold.Add(key, _age.AddLast(key));
-            Archived[key] = block;
+            Archive(key, block, relief);
             if (legacy) _legacy.Add(key);
         }
-        ColdBytes = saved.Bytes;
         foreach (var patch in saved.Patches) Register(patch);
         _slides.Clear();
         foreach (var front in saved.Fronts) _slides.Add(front);

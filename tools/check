@@ -46,6 +46,7 @@ SUITES = {
     "terrain": {
         "sand_lab": "Sand",
         "sand_motion": "Sand motion",
+        "track_weather": "Track weather",
         "roost": "Roost",
         "hill_spray": "Hill spray",
         "digging": "Digging",

@@ -118,6 +118,7 @@ func weather():
 	for tick in 1200:
 		s.settle(DT)
 	expect(fresh > 0. and fresh == relief(s) and s.blown == 0., "fresh tread remains crisp")
+	s.storm = true
 	s.resume_wind()
 	for tick in 120 * 72:
 		s.settle(DT)

@@ -91,7 +91,11 @@ public partial class Sand : RefCounted
     private static ImageTexture grade;
     private static ImageTexture surf_exposure;
     private static ImageTexture twilight;
-    public bool storm = false;
+    public bool storm
+    {
+        get => soil.Storm;
+        set => soil.Storm = value;
+    }
     public GDict tiles;
     // The signed volume and the amount of packed sand are independent. The
     // same groove can have a firm floor and a loose shoulder after a slide.
@@ -143,7 +147,11 @@ public partial class Sand : RefCounted
     // simulation time advances this history, so pauses and split views agree.
     // The day cycle carries a seeded gust front. Integrate its smooth ramp
     // analytically so grains, sky and replay have no jump when the wind shifts.
-    public bool fronts = false;
+    public bool fronts
+    {
+        get => soil.FrontsEnabled;
+        set => soil.FrontsEnabled = value;
+    }
     public double sky_offset
     {
         get => soil.SkyOffset;

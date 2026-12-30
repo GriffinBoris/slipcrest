@@ -50,18 +50,18 @@ public partial class SandSimulation
     }
 
     internal long WindSeed { get; private set; }
-    private bool _storm, _fronts;
+    internal bool Storm, FrontsEnabled;
     // The beacons synchronize a 12-minute cycle for the sky and ocean.
     // Keep ages, settling and checkpoint times on the local tick clock.
     internal double SeaClock => Clock + SkyOffset;
     internal double SkyOffset { get; set; }
 
     internal Vector4 WindSince(double age) =>
-        WindFrame - Airflow(Clock - age, _storm, _fronts, SkyOffset, WindSeed);
+        WindFrame - Airflow(Clock - age, Storm, FrontsEnabled, SkyOffset, WindSeed);
 
     public void SampleAir(bool storm, bool fronts, double offset, long seed)
     {
-        (_storm, _fronts, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
+        (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
         WindFrame = Airflow(Clock, storm, fronts, offset, seed);
         Air = new Vector3(-.357f, 0, .934f) * WindFrame.Z + new Vector3(.934f, 0, .357f) * WindFrame.W;
     }
@@ -72,7 +72,7 @@ public partial class SandSimulation
         int row = patch.Strip * 73;
         patch.Strip = (patch.Strip + 1) & 127;
         if (patch.Strip == 0) patch.Stamp = Clock + Max(0, 4 - patches * (128.0 / 120));
-        Blown += Erode(patch.Key, row, patches, Air);
+        Blown += Erode(patch, row, patches, Air);
     }
 
     // Alternate between local riders, visiting 25 patches near each.
@@ -93,9 +93,13 @@ public partial class SandSimulation
         SampleAir(storm, fronts, offset, seed);
         if (Clock >= FreshTime && _lanes.Count > 0)
         {
-            Lane = (Lane + 1) % _lanes.Count;
+            // Keep a sleeping page hot for a short run of strips. Rotating
+            // every tick would reload 144 KiB per tick on a long ride.
+            if (Lane >= _lanes.Count || (_lanes[Lane].Strip & 15) == 0 || Clock < _lanes[Lane].Stamp)
+                Lane = (Lane + 1) % _lanes.Count;
             Strip(_lanes[Lane], _lanes.Count);
         }
+        if (_shore.Count > 0) Swash();
         if (_slides.Count > 0) Slid = Cascade(_slides, Clock, Slid);
         if (_grains.Count > 0) Tossed = Fly(_grains, Clock, Air, Tossed);
         bool undercut = false;
