@@ -54,6 +54,7 @@ func crossing(label: String, at: Vector2, yaw: float, speed: float):
 	throttle = 0.
 	print("DRIVE ", label, " from ", at, " to ", m.p, " wakes ", wake)
 	check(wake > 0, label + " must enter water")
+	check(game.mode == spec.RideGameModeRide, label + " interrupted during the drive")
 	water = null
 
 
@@ -63,7 +64,7 @@ func run():
 	physics_frame.connect(advance)
 	game.selection[0] = spec.MachineRail
 	game.prefs.values[9] = 1
-	if "--native" in OS.get_cmdline_user_args():
+	if "--native" in OS.get_cmdline_user_args() or "--downshift" in OS.get_cmdline_user_args():
 		game.prefs.scale = 1.
 	game.launch()
 	var start := Time.get_ticks_usec()
@@ -75,6 +76,10 @@ func run():
 	throttle = 1.
 	await step("First throttle", "", "", 600, Callable(), 1.5)
 	throttle = 0.
+	if "--downshift" in OS.get_cmdline_user_args():
+		await step("Adaptive scale", "", "", 10, func():
+			game.prefs.scale = .92
+			game.prefs.apply_scale(game))
 	await crossing("Creek", Vector2(216,-2350), 0., 16.)
 	await crossing("Marsh", Vector2(0,-2405), 0., 19.)
 	await crossing("Wash", spec.WashCenter + Vector2(0,-56), 0., 23.)

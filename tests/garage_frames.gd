@@ -12,8 +12,10 @@ class EndProcess extends Node:
 		RenderingServer.frame_post_draw.connect(func(): draw = Time.get_ticks_usec() - begin)
 
 
-	func _process(_dt):
+	func _process(dt):
 		usec = Time.get_ticks_usec()
+		if not RenderingServer.render_loop_enabled:
+			RenderingServer.force_draw(true, dt)
 
 
 const Sources = [
@@ -31,6 +33,7 @@ var managed = preload("res://tests/ManagedMetrics.cs").new()
 
 
 func _initialize():
+	root.unfocusable = true
 	var home := OS.get_environment("SLIPCREST_COLD_HOME")
 	if home.is_empty() or not OS.get_user_data_dir().begins_with(home + "/"):
 		printerr("Run with tools/garage-frames in a private home")
@@ -104,7 +107,7 @@ func step(label: String, cmd := "", row := "", frames := 10, action := Callable(
 				RenderingServer.viewport_get_measured_render_time_gpu(view),
 				soil.PageLoads - pages, tracks.Uploads - uploads, str(after)]
 			if trace:
-				print("TRACE ", label, " ", elapsed, " ", game.sand.clock, " ", stats)
+				print("TRACE ", label, " ", elapsed, " ", game.sand.clock, " scale ", game.views[0].scaling_3d_scale, " ", stats)
 			if elapsed > worst:
 				worst = elapsed
 				detail = stats
@@ -117,7 +120,7 @@ func step(label: String, cmd := "", row := "", frames := 10, action := Callable(
 	print("FRAME %s %.2f ms %s total %s" % [label, worst / 1000., detail, str(total)])
 	if worst > 50000:
 		failures += 1
-	if label.begins_with("Swap/") and total[3] > 0:
+	if (label.begins_with("Swap/") or label == "Adaptive scale") and total[3] > 0:
 		printerr("FAIL draw pipelines compiled during ", label)
 		failures += 1
 
@@ -163,8 +166,13 @@ func start_game():
 	var start := Time.get_ticks_usec()
 	game = load("res://src/main.tscn").instantiate()
 	root.add_child(game)
+	var next_report := start + 15000000
 	while game.loading:
 		await process_frame
+		if Time.get_ticks_usec() >= next_report:
+			print("LOAD waiting for garage, drawable ", DisplayServer.window_can_draw(),
+				" frames ", Engine.get_frames_drawn(), " last pre-draw us ago ", Time.get_ticks_usec() - last.begin)
+			next_report += 15000000
 	print("LOAD garage %.3f s" % ((Time.get_ticks_usec() - start) / 1e6))
 	memory("garage")
 
