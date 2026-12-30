@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from layout import river
+
 DEFAULT = Path(__file__).resolve().parents[1] / "assets/sand"
 PITCH, PAGES, STRIDE, ROWS = 2, 4, 2048, 768
 WIDTH = (STRIDE - 2) * PAGES
@@ -391,6 +393,12 @@ def shore():
     h += tongue * (9 + 6 * small + 4 * fine) + .19 * smooth(20, 75, shoulder) * grain
     humus *= 1 - smooth(.03, .45, tongue)
 
+    # The valley's dry river breaks through the dunes and ends in the creek.
+    valley, worked = river(h, X, Z, large, field(47, 210), small, fine, .5 * fine, grain)
+    # It has no banks of its own in the marsh, where it joins the creek.
+    h = mix(valley, np.minimum(h, valley), smooth(-2255, -2345, Z))
+    # Silt fills its last reach. Trees follow the damp foot of both banks.
+    humus = np.maximum(humus, worked * smooth(-1965, -2130, Z + 60 * small) * (1 - smooth(1.6, 5.8, h)))
     stone = headlands(h, d, small, fine, grain)
     # Near the edge the seafloor is exactly flat. This also bounds the
     # vertical step where the finite survey gives way to open ocean.

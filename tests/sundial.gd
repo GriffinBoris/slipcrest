@@ -144,8 +144,9 @@ func run():
 	expect(lab.Count == 13 and lab.Metres > 13600, "complete canyon network")
 	var s := Sand.new()
 	expect(s.playa(-910., -545.) == 1. and s.playa(-910., -835.) == 0., "dry lake shoreline")
+	expect(s.playa(1330., -1180.) == 1. and s.playa(1330., 260.) == 0. and s.playa(960., -560.) == 0., "salt pan shoreline")
 	expect(lab.Depth(Vector2(-127., 576.)) < lab.Depth(Vector2(-344., 642.)), "thin regolith on rock")
-	expect(absf(lab.Depth(Vector2(-344., 642.))-.4525)<.01, "finite deposit at the graded junction")
+	expect(absf(lab.Depth(Vector2(-344., 642.))-.4225)<.01, "finite deposit at the graded junction")
 	earthworks()
 	for model in (range(6) if stress else [0,5]):
 		burnout(model)

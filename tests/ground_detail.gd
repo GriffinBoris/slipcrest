@@ -92,7 +92,7 @@ func run():
 	await place(Vector2(191,-180),north,"05_mx",false)
 	await place(Vector2(192.1,-162),north,"06_mx_grit")
 	await place(Vector2(335.8,344),Vector2(-.36,1),"07_ore")
-	await place(Vector2(11471.,-600.),north,"08_salt")
+	await place(Vector2(1332.,-600.),north,"08_salt")
 	await place(Vector2(-137.,-86.),north,"09_dunes")
 	await place(Vector2(2.,-35.),north,"10_rut",true,128)
 	var site=demo.g.landscape.locate(Vector2i(0,-1000000),demo.g.sand)

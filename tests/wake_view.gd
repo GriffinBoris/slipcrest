@@ -106,7 +106,7 @@ func run():
 	expect(not water.Optics if "--light" in args or "--performance" in args else water.Optics,"terrain quality")
 	for i in g.active:
 		var m=g.riders[i]
-		m.spawn(Vector2(12868.+i*5.,204.))
+		m.spawn(Vector2(430.+i*5.,-1396.))
 		m.v.z=31.-i*4.
 		m.gear=4
 		for w in m.wheels: w.speed=m.v.z/w.radius
@@ -123,17 +123,17 @@ func run():
 		g.update_scene(1./30.)
 		var m=g.riders[0]
 		var wet:=0
-		for w in m.wheels: wet+=int(w.contact and w.hit.y+w.sink<44.)
+		for w in m.wheels: wet+=int(w.contact and w.hit.y+w.sink<9.)
 		if first_exit==-1 and frame>=25 and not wet: first_exit=frame
 		if not "--follow" in args:
-			var eye:=Vector3(12851.,55.,251.)
-			var at:=Vector3(12866.,44.,230.)
+			var eye:=Vector3(413.,20.,-1349.)
+			var at:=Vector3(428.,9.,-1370.)
 			if "--low" in args:
-				eye=Vector3(12857.,46.4,245.)
-				at=Vector3(12866.,44.5,229.)
+				eye=Vector3(419.,11.4,-1355.)
+				at=Vector3(428.,9.5,-1371.)
 			if "--over" in args:
-				eye=Vector3(12868.,71.,237.)
-				at=Vector3(12868.,44.,231.)
+				eye=Vector3(430.,36.,-1363.)
+				at=Vector3(430.,9.,-1369.)
 			g.cameras[0].look_at_from_position(eye,at)
 			g.cameras[0].fov=57.
 		g.ui.queue_redraw()

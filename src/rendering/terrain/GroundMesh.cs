@@ -364,8 +364,6 @@ public partial class GroundMesh : MeshInstance3D
         {
             revision = model.revision;
             material.SetShaderParameter("flooded", model.field.Flooded);
-            bind_surface("weather", model.weather_texture());
-            bind_surface("phase", model.phase);
         }
         if (tracks.Sync(model.soil, center, revision, reset))
         {

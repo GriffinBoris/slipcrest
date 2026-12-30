@@ -1,9 +1,11 @@
-"""Grow the open desert, 16.384 km square, and bake its two sun horizons.
+"""Grow the desert, 16.384 km square, and bake its two sun horizons.
 
-Wind does the shaping. Each pass carries sand across the whole periodic map,
+layout.py says where the ground lies low and where nothing shelters it. The
+wind does the rest. Each pass carries sand across the whole periodic map,
 speeds up over windward slopes, drops its load in the lee of a crest and lets
-steep faces slide. Deep sand gathers into long ridges that fork and rejoin.
-Where the sheet runs thin, separate crescents cross a bare floor.
+steep faces slide. In the open east and south it builds dunes 40 to 70 m high
+with smaller ones riding on their backs. In the valley the sheet runs thin and
+separate crescents cross a bare floor.
 
 Launch Valley and the delivery roads around it are prepared ground with timed
 courses. launch_valley.npy keeps their heights, in the units of erg.bin.
@@ -13,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from layout import HERON, LAKE, MIRAGE, PLATEAUS, RIVER, SEA_LINE, TRAILS, along, inside, river, smooth
+
 N = 4096
 STEP = 4
 SIZE = N * STEP
@@ -20,10 +24,6 @@ tau = 2 * np.pi
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT.parent / 'assets/sand'
 f32 = np.float32
-
-def smooth(a, b, x):
-    t = np.clip((x-a)/(b-a), 0, 1)
-    return t*t*(3-2*t)
 
 
 def waves(cells, low, high, seed, count=12):
@@ -46,19 +46,6 @@ def soften(h, passes):
         for axis in (0, 1):
             h = (np.roll(h, 1 << i, axis)+2*h+np.roll(h, -(1 << i), axis))*f32(.25)
     return h
-
-
-def basin(cells):
-    """The bedrock swells and old compound ridges the dunes travel over."""
-    u = np.arange(cells, dtype='f')*f32(tau/cells)
-    v = u[:, None]
-    floor = 24 + 8*np.cos(2*u+v+1.4) + 6*np.sin(3*v-2*u+.7) + 3*np.cos(8*u-7*v)
-    broad, drift = waves(cells, 6, 18, 841), waves(cells, 19, 45, 2821)
-    mass = smooth(-1.1, 1.2, broad+.34*drift)
-    cycle = np.mod((29*v-10*u)/tau + .115*broad + .042*drift, 1)
-    lee = .215 + .035*np.sin(7*u+v)
-    spine = np.where(cycle < lee, 1-cycle/lee, (cycle-lee)/(1-lee))**1.33
-    return soften(floor + (5+34*mass)*spine + 2.3*broad, 3)
 
 
 def slide(h, passes, cell, limit=.61):
@@ -134,50 +121,122 @@ def sample(h, x, z):
     return result
 
 
+def spread(cells):
+    """World coordinates of a square periodic grid. The start is at [0, 0]."""
+    line = np.arange(cells, dtype='f')*f32(SIZE/cells)
+    line -= SIZE*(line >= SIZE/2)
+    return line[None], line[:, None]
+
+
+def enlarge(h):
+    """Double the resolution of a periodic grid with a cubic filter."""
+    for axis in (0, 1):
+        a, b, c = np.roll(h, 1, axis), np.roll(h, -1, axis), np.roll(h, -2, axis)
+        between = (9*(h+b)-a-c)/16
+        h = np.stack([h, between], axis+1).reshape([n*(2 if i == axis else 1) for i, n in enumerate(h.shape)])
+    return h
+
+
+def lie(cells):
+    """Height of the bare ground under the sand.
+
+    Trails that cross open ground were laid on it, and the river has cut down
+    to its own bed. A distance-weighted mean of both fills in the rest.
+    """
+    x, z = spread(cells)
+    marks = [k for _, knots in TRAILS.values() for k in knots
+             if not any(inside(deck[2], *np.array(k[:2], 'f')) > -45 for deck in PLATEAUS.values())]
+    marks += [(a, b, h+3) for a, b, h, _ in RIVER]
+    marks += [(MIRAGE[0]+dx, MIRAGE[1]+dz, MIRAGE[4]+3) for dx in (-200, 0, 200) for dz in (-600, -300, 0, 300, 600)]
+    marks += [(LAKE[0]+dx, LAKE[1]+dz, 33) for dx in (-150, 0, 150) for dz in (-100, 100)]
+    marks += [(0, 0, 15), (0, 250, 16), (-214, -238, 41), (338, 370, 34), (-484, 390, 30), (-484, 740, 34)]
+    # The valley opens to the sea and the land rises slowly to the south.
+    marks += [(dx, -1500, 13+.012*abs(dx-300)) for dx in range(-2600, 2700, 400)]
+    marks += [(dx, 2450, 46) for dx in range(-2600, 2700, 400)]
+    marks += [(-2300, dz, 58) for dz in range(-1200, 2300, 400)]
+    marks += [(2300, dz, 38) for dz in range(-1200, 2300, 400)]
+    total, weight = np.zeros((cells, cells), 'f'), np.zeros((cells, cells), 'f')
+    for a, b, h in marks:
+        w = 1/((x-f32(a))**2+(z-f32(b))**2+f32(4900))**f32(1.6)
+        total += w*f32(h)
+        weight += w
+    home = total/weight
+    away = 34+7*waves(cells, 3, 9, 841)
+    edge = np.maximum(abs(x), abs(z-450)*.82)
+    return home+(away-home)*smooth(2000, 3900, edge)
+
+
+def exposure(cells):
+    """Where the great dunes grow, and how much loose sand lies elsewhere."""
+    x, z = spread(cells)
+    open_sea = smooth(-160, 420, inside(SEA_LINE, x, z))
+    open_sea = np.maximum(open_sea, smooth(-3400, -5200, x))
+    # Farther out, sand seas and stony plains take turns.
+    patches = smooth(-.9, .5, waves(cells, 3, 8, 913))
+    far = smooth(3000, 5000, np.maximum(abs(x), abs(z)))
+    great = open_sea*(1+(patches-1)*far)
+    beach = smooth(-900, -1450, z)*smooth(420, 40, x)
+    return great, beach
+
+
+def great_dunes():
+    """The same wind at four times the scale, on cells of 32 m."""
+    n = 512
+    rng = np.random.default_rng(11)
+    sand = np.maximum(9.5*(1+.42*waves(n, 3, 10, 77, 14)), 1.2)
+    seeds = soften(rng.standard_normal((n, n)).astype('f'), 2)
+    seeds -= soften(seeds, 4)
+    supply = np.clip(7.6*(1+.2*waves(n, 2, 6, 913)), 5.2, 10)
+    bed = np.maximum(sand+1.6*seeds/seeds.std(), 0)
+    bed = blow(bed, seasons(rng, 330, 8), supply, 8)
+    return enlarge(enlarge(bed*4))
+
+
 def dunes():
     half = N//2
     rng = np.random.default_rng(4)
-    sand = np.maximum(10*(1+.5*waves(half, 4, 16, 77, 14)), .8)
+    great, beach = exposure(half)
     seeds = soften(rng.standard_normal((half, half)).astype('f'), 2)
     seeds -= soften(seeds, 4)
-    supply = np.clip(7.6*(1+.2*waves(half, 3, 9, 913)), 5.2, 10)
-    bed = np.maximum(sand+1.6*seeds/seeds.std(), 0)
-    bed = blow(bed, seasons(rng, 400, 8), supply, 8)
+    sheet = np.maximum((5+2.6*great+7*beach)*(1+.45*waves(half, 6, 22, 78, 14)), .25)
+    supply = np.clip((6.3+1.6*great+2.2*beach)*(1+.2*waves(half, 3, 9, 914)), 4.4, 10)
+    bed = great*great_dunes()+np.maximum(sheet+1.3*seeds/seeds.std(), 0)
+    bed = blow(bed, seasons(rng, 230, 8), supply, 8)
     # Bend the ridges with the regional wind, then sharpen brinks at 4 m.
     line = np.arange(N, dtype='f')*.5
-    turn, stray = 30*waves(N, 2, 5, 51), 26*waves(N, 2, 5, 52)
+    turn, stray = 22*waves(N, 2, 5, 51), 20*waves(N, 2, 5, 52)
     fine = np.maximum(sample(bed, line[None]+stray, line[:, None]+turn), 0)
     fine = blow(fine, seasons(rng, 12, 4), np.repeat(np.repeat(supply, 2, 0), 2, 1)*.5, 4)
     return slide(fine, 8, 4)
 
 
-def berth(ground, bed, cell):
-    """Cells to move the dunes by, so the open-desert starts get a good line.
+def near_valley():
+    """Slices and coordinates of the square around the start, in map order."""
+    x, z = spread(N)
+    rows, columns = np.flatnonzero(abs(z[:, 0]) < 2600), np.flatnonzero(abs(x[0]) < 2600)
+    rows, columns = rows[np.argsort(z[rows, 0])], columns[np.argsort(x[0, columns])]
+    return np.ix_(rows, columns), x[:, columns], z[rows]
 
-    The field repeats, so sliding it costs nothing. Score every offset at once
-    for the crest below each start and for a clean fall to the south of it.
-    """
-    n = len(bed)
-    total = np.zeros((n, n), 'f')
-    for x, z in [(-1990, 2106), (-5216, 7240)]:
-        def height(dx, dz):
-            i, j = (x+dx)//cell % n, (z+dz)//cell % n
-            # Element [b, a] is the height once the dunes move by (a, b).
-            return ground[j, i]+np.roll(bed[::-1, ::-1], (j+1, i+1), (0, 1))
-        here = height(0, 0)
-        line = [height(0, d) for d in range(16, 193, 16)]
-        fall, grade = here-line[-1], (height(0, -8)-height(0, 8))/16
-        score = np.minimum(fall, 26)-1.4*abs(here-line[1]-3)-70*abs(grade-.06)
-        score -= 60*abs(height(-8, 0)-height(8, 0))/16
-        for a, b in zip([here, *line], line):
-            score -= 14*np.maximum(0, abs(a-b)/16-.5)
-        for d in range(32, 193, 32):
-            score -= .4*np.maximum(0, abs(height(-16, d)-height(16, d))-5)
-        # A start needs a level stance and somewhere to go before all else.
-        total += np.minimum(score, 12)
-    shift = np.unravel_index(np.argmax(total), total.shape)
-    print("Dunes moved by", shift[1]*cell, shift[0]*cell, "m, start score", total.max())
-    return shift
+
+def clear(sand):
+    """Water and salt keep their beds free of dunes."""
+    part, x, z = near_valley()
+    distance, _, width = along(RIVER, x, z, 260)
+    bare = 1-smooth(18, 175, distance-width)
+    pan = np.hypot((x-MIRAGE[0])/MIRAGE[2], (z-MIRAGE[1])/MIRAGE[3])
+    bare = np.maximum(bare, 1-smooth(.98, 1.34, pan))
+    bare = np.maximum(bare, 1-smooth(150, 330, np.hypot((x-LAKE[0])*.69, z-LAKE[1])))
+    bare = np.maximum(bare, 1-smooth(95, 245, np.hypot(x-HERON[0], (z-HERON[1])*1.3)))
+    sand[part] *= 1-.94*bare
+    return sand
+
+
+def drain(h):
+    """The river runs on past the edge of the canyon survey, down to the coast."""
+    part, x, z = near_valley()
+    broad, small = (waves(N, low, high, seed)[part]*f32(.5) for low, high, seed in [(55, 105, 31), (150, 290, 32)])
+    h[part] = river(h[part], x, z, 0, broad, small)[0]
+    return h
 
 
 def ribs(h):
@@ -212,12 +271,17 @@ def prepare(h):
     z = (STEP*np.arange(rows)-440)[:, None]
     # Roads keep the lie of the valley under a quarter of the dunes. The
     # timed lanes keep every digit of the survey.
-    away = smooth(52, 150, np.maximum(abs(x), abs(z-162)-388))
+    patch = np.ix_(z[:, 0]//STEP % N, x[0]//STEP % N)
+    ragged = 26*waves(N, 60, 170, 33)[patch]
+
+    def outside(half_x, half_z, middle):
+        """Distance from a rounded rectangle on the axis of the lanes."""
+        return np.hypot(np.maximum(abs(x)-half_x, 0), np.maximum(abs(z-middle)-half_z, 0))
+
+    away = smooth(8, 150, outside(40, 410, 162)+ragged)
     for px, pz, rx, rz in [(-214, -238, 90, 110), (338, 370, 93, 90), (-484, 540, 62, 268)]:
         away = away*smooth(0, 88, np.maximum(abs(x-px)-rx, abs(z-pz)-rz))
-    lane = np.maximum(abs(x)-60, abs(z-215)-355)
-    away = (.25+.75*away)*smooth(0, 90, lane)
-    patch = np.ix_(z[:, 0]//STEP % N, x[0]//STEP % N)
+    away = (.25+.75*away)*smooth(0, 95, outside(60, 355, 215))
     h[patch] = survey+(h[patch]-survey)*away
     # A dune can meet the skirt too steeply. Let it slide, then restore the
     # exact survey.
@@ -248,10 +312,8 @@ def horizon(h):
 if __name__ == '__main__':
     if len(sys.argv) > 1:
         OUT = Path(sys.argv[1])
-    ground = basin(N)
-    bed = dunes()
-    shift = berth(ground[::2, ::2], bed[::2, ::2], 2*STEP)
-    ground = prepare(ground+np.roll(bed, (2*shift[0], 2*shift[1]), (0, 1)))
+        OUT.mkdir(parents=True, exist_ok=True)
+    ground = prepare(drain(enlarge(enlarge(lie(N//4)))+clear(dunes())))
     assert ground.min() > -128 and ground.max() < 384
     slope = np.hypot(*np.gradient(ground, STEP))
     print('Height', ground.min(), ground.mean(), ground.max(), 'slope', np.percentile(slope, [50, 98, 100]))

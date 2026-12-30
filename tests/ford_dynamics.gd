@@ -6,7 +6,7 @@ const Physics = preload("res://src/simulation/vehicles/VehicleDynamics.cs")
 const Wheel = preload("res://src/simulation/vehicles/Tire.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const DT := 1. / 120.
-const START := Vector2(12868.,196.)
+const START := Vector2(430.,-1404.)
 enum { COAST, STOP, SLALOM, RELEASE }
 var drives := 0
 var checks := 0
@@ -33,7 +33,7 @@ func skim(model: int, immersion: float, inside: bool) -> Vector3:
 	var m = MachineApi.Create(s,model)
 	m.spawn(START if inside else START+Vector2(400.,0.))
 	m.basis = Basis.IDENTITY
-	m.p.y = 44.+m.com+m.sag-immersion
+	m.p.y = 9.+m.com+m.sag-immersion
 	m.grounded = false
 	m.parked = false
 	m.v = Vector3(2.,-.25,12.)

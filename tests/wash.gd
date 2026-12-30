@@ -17,30 +17,28 @@ func _initialize():
 
 func run():
 	var spec := Spec.new()
-	var start:Vector2 = spec.ParksSites[6]
+	var start:Vector2 = spec.PlaceAt(14)
 	var s = SandApi.new()
-	expect(spec.ParksPlaces[6]=="Heron Wash","named drop")
 	for z in [0.,78.,150.]:
-		expect(s.base(start.x,start.y+z)>44.73,"dry entry, gravel bar and exit")
+		expect(s.base(start.x,start.y+z)>9.73,"dry entry, gravel bar and exit")
 	for z in [46.,106.]:
-		expect(s.base(start.x,start.y+z)<43.8,"both submerged channels")
+		expect(s.base(start.x,start.y+z)<8.8,"both submerged channels")
 	for i in 64:
 		var rim := Vector2.from_angle(i*TAU/64.)*148.
-		expect(s.base(start.x+rim.x,start.y+78.+rim.y/1.45)>45.,"dry water boundary")
+		expect(s.base(start.x+rim.x,start.y+78.+rim.y/1.45)>10.,"dry water boundary")
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	for model in 6:
 		if stress:
-			for seed_id in [0,412,999999]:
-				for throttle in [.75,.9,1.]:
-					crossing(start,model,seed_id,throttle)
+			for throttle in [.75,.9,1.]:
+				crossing(start,model,throttle)
 		else:
-			crossing(start,model,412,.9)
+			crossing(start,model,.9)
 	drift()
 	print("Heron Wash: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
-func crossing(start:Vector2, model:int, seed_id:int, throttle:float):
-	var s = SandApi.Create(seed_id)
+func crossing(start:Vector2, model:int, throttle:float):
+	var s = SandApi.new()
 	var m = MachineApi.Create(s,model)
 	m.spawn(start)
 	var wet_ticks := 0
@@ -53,7 +51,7 @@ func crossing(start:Vector2, model:int, seed_id:int, throttle:float):
 		valid = valid and m.p.is_finite() and m.v.is_finite()
 		var wet := false
 		for w in m.wheels:
-			if w.contact and w.hit.y+w.sink<43.95 and w.moisture>.96:
+			if w.contact and w.hit.y+w.sink<8.95 and w.moisture>.96:
 				wet = true
 				rut = maxf(rut,-s.offset(w.hit.x,w.hit.z))
 			if w.contact and m.p.z>start.y+145. and w.moisture<.96:
@@ -61,15 +59,16 @@ func crossing(start:Vector2, model:int, seed_id:int, throttle:float):
 		wet_ticks += int(wet)
 		if dry_exit or m.disabled>0. or not valid:
 			break
-	print("  model %d seed %d gas %.2f reached %.1f m, %d submerged ticks, %.3f m cut" % [model,seed_id,throttle,m.p.z-start.y,wet_ticks,rut])
+	print("  model %d gas %.2f reached %.1f m, %d submerged ticks, %.3f m cut" % [model,throttle,m.p.z-start.y,wet_ticks,rut])
 	expect(valid and wet_ticks>40,"sustained wet contact with finite pose %d"%model)
 	expect(rut>.01,"deforming submerged bed %d"%model)
 	expect(dry_exit and m.crash_count==0,"drive out under power %d"%model)
 
 func drift():
-	var s = SandApi.Create(412)
+	var spec := Spec.new()
+	var s = SandApi.new()
 	var rail = MachineApi.Create(s,2,[1,4,4,0,0])
-	rail.spawn(Vector2(12868.,204.))
+	rail.spawn(spec.WashCenter+Vector2(0.,-56.))
 	rail.v.z = 33.
 	rail.gear = 4
 	for wheel in rail.wheels:
@@ -80,7 +79,7 @@ func drift():
 		rail.step(DT,1.,0.,.88 if tick>=48 else 0.,0.,0.,tick>=48)
 		s.settle(DT)
 		for wheel in rail.wheels:
-			if wheel.contact and wheel.hit.y < 43.92 and wheel.moisture>.96 and rail.v.length()>8.:
+			if wheel.contact and wheel.hit.y < 8.92 and wheel.moisture>.96 and rail.v.length()>8.:
 				angle = maxf(angle,absf(rail.drift_angle()))
 				slip = maxf(slip,absf(wheel.lateral_slip))
 	print("  rail wet slide %.1f degrees, %.1f m/s lateral slip" % [rad_to_deg(angle),slip])

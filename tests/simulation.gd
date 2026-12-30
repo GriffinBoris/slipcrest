@@ -47,10 +47,7 @@ func contacts():
 	var original := s.pending_cells()
 	expect(original.size() == s.pending_slopes, "save includes every outstanding slope")
 	s.reseed(10)
-	expect(not s.pending_slopes and s.soil.Samples == 0, "no work carried across seeds")
-	var a = s.folds
-	s.reseed(10)
-	expect(a == s.folds, "parallel terrain generation reproduces the seed")
+	expect(not s.pending_slopes and s.soil.Samples == 0, "a fresh bed carries no old work")
 
 
 func tile_ownership():

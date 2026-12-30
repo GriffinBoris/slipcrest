@@ -38,7 +38,7 @@ public partial class SandSimulation
         Flooded ? Wash.Sample(x, z, bed) : default;
 
     internal double Cover(double x, double z) => _survey.Cover(x, z);
-    internal double Salt(double x, double z) => _survey.Playa(x, z);
+    internal static double Salt(double x, double z) => TerrainField.Playa(x, z);
 
     internal double SupportDepth(double x, double z, double offset) => _surface == null
         ? double.PositiveInfinity : Max(0, TerrainField.SedimentDepth(x, z) + offset);

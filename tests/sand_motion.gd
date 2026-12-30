@@ -50,9 +50,6 @@ func drifts():
 	expect(slope < .105, "softness is coherent across a tire")
 	expect(s.drift(6., 188.) == 0., "training line remains stable")
 	expect(is_equal_approx(s.drift(-481., 721.), s.drift(-481. + spec.SandPeriod, 721.)), "seam")
-	var initial = s.drift(-551., 920.)
-	s.reseed(103)
-	expect(absf(s.drift(-551., 920.) - initial) > .02, "seed changes footing")
 
 
 func cut(s: Sand, x: float, z: float, loose: float):

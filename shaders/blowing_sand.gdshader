@@ -15,7 +15,7 @@ void vertex(){
 	float spacing=far_field?31.:7.6;
 	int n=INSTANCE_ID%441;
 	vec2 cell=floor(MODEL_MATRIX[3].xz/spacing)+vec2(float(n%21),float(n/21))-10.;
-	vec2 key=cell+floor(phase*270.)+(far_field?vec2(197.,-43.):vec2(0.));
+	vec2 key=cell+(far_field?vec2(197.,-43.):vec2(0.));
 	float duration=spacing*(far_field?1.58:2.78)*(.8+.4*grain(key));
 	float life=flow.x/duration+grain(key+71.);
 	key+=vec2(-83.,273.)*floor(life);
@@ -33,7 +33,7 @@ void vertex(){
 	float fall=h-base(pos+downwind*spacing*.64);
 	float crest=smoothstep(.018,.193,(rise+fall)/spacing);
 	float lee=1.-.77*smoothstep(.057,.23,-rise/spacing);
-	float mask=noise(start*.028+phase*.81);
+	float mask=noise(start*.028);
 	float density=(.34+.85*gust)*(.45+.78*crest)*lee*smoothstep(.14,.7,mask+.17*b);
 	float opacity=visible*envelope*density*(.09+.062*a);
 	if(pos.y< -1960.){
@@ -54,7 +54,7 @@ void vertex(){
 	float floor_y=base(p)+offset(p)+(sheet(p).x+grounded_sheet(p,span))*grade.x-grade.y;
 	floor_y+=rolling_bed(p,d,span);
 	float lift=crest*(.034*spacing+.31*max(0.,h-floor_y))*(.7+f);
-	float bow=noise(p*.63+phase)*.33;
+	float bow=noise(p*.63)*.33;
 	float depth=(.13+.11*a+.081*crest)*spacing*(.72+f*.79);
 	float storm=climate==3?1.:dust_front.y;
 	if(storm>0.){

@@ -96,7 +96,7 @@ public partial class SandSimulation
             Lane = (Lane + 1) % _lanes.Count;
             Strip(_lanes[Lane], _lanes.Count);
         }
-        if (_slides.Count > 0) Slid = Cascade(_slides, Clock, _survey.Phase.X, Slid);
+        if (_slides.Count > 0) Slid = Cascade(_slides, Clock, Slid);
         if (_grains.Count > 0) Tossed = Fly(_grains, Clock, Air, Tossed);
         bool undercut = false;
         foreach (var front in _slides)

@@ -11,7 +11,7 @@ float ridge_visibility(vec3 world, float rise){
 	float edge=max(abs(delta.x),abs(delta.y));
 	bool coast=world.z< -1536.;
 	if((edge>=2038. && !coast) || ridge_sun.y==0.)return 1.;
-	vec2 uv=(delta+vec2(2049.,6145.))/vec2(4096.,14336.);
+	vec2 uv=(delta+vec2(2049.,2049.))/vec2(4096.,10240.);
 	if(coast){
 		uv=coast_uv(world.xz);
 		edge=mix(1710.,2038.,smoothstep(-1960.,-1536.,world.z));

@@ -11,7 +11,7 @@ public readonly record struct Wash(double Mud, double Depth)
     public double Slick { get; init; }
     public double Moisture => Max(Mud, Max(Slick, Beach));
 
-    public const int X = 12868, Z = 260, Level = 44, Radius = 148;
+    public const int X = 430, Z = -1340, Level = 9, Radius = 148;
     public const double Aspect = 1.45;
     public static bool Contains(double x, double z)
     {

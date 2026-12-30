@@ -14,23 +14,13 @@ public partial class TerrainField
     private const int GradeSide = Side / 2;
     private static readonly Lazy<byte[]> Subgrade = new(() => Read("subgrade", GradeSide * GradeSide));
 
-    // Keep all three districts on the existing two samplers. Each long
-    // coastal strip borrows one column from its neighbor on both sides.
-    private static Image Atlas(Image.Format format, byte[] park, byte[] canyon, byte[] shore)
-    {
-        var atlas = Image.CreateEmpty(Side, Side * 2 + Coast.Rows * Coast.Pages, false, format);
-        using var top = Image.CreateFromData(Side, Side, false, format, park);
-        using var bottom = Image.CreateFromData(Side, Side, false, format, canyon);
-        var rect = new Rect2I(0, 0, Side, Side);
-        atlas.BlitRect(top, rect, default);
-        atlas.BlitRect(bottom, rect, new Vector2I(0, Side));
-        using var coast = Image.CreateFromData(Side, Coast.Rows * Coast.Pages, false, format, shore);
-        atlas.BlitRect(coast, new Rect2I(0, 0, Side, Coast.Rows * Coast.Pages), new Vector2I(0, Side * 2));
-        return atlas;
-    }
+    // Canyon and coast share two samplers. Both are 2048 samples wide, so
+    // the four coastal strips simply follow the rows of the canyon.
+    private static Image Atlas(Image.Format format, byte[] canyon, byte[] shore) =>
+        Image.CreateFromData(Side, Side + Coast.Rows * Coast.Pages, false, format, [.. canyon, .. shore]);
 
-    public Image ParkImage() => Atlas(Image.Format.R16, Park.Value, Canyon.Value, Coast.Bed);
-    public Image LightImage() => Atlas(Image.Format.Rgba8, Read("park_light", Side * Side * 4), CanyonLayers.Value, Coast.Layers);
+    public Image ParkImage() => Atlas(Image.Format.R16, Canyon.Value, Coast.Bed);
+    public Image LightImage() => Atlas(Image.Format.Rgba8, CanyonLayers.Value, Coast.Layers);
 
     private static bool InCanyon(double x, double z) => Abs(x) < 2044 && Abs(z - 512) < 2044;
 
@@ -55,15 +45,6 @@ public partial class TerrainField
     }
 
     internal static double Trail(double x, double z) => 12 * (1 - Sundial(x, z).Y);
-
-    // The evaporite crust occupies only the center of the old lake.
-    // Match playa() in the terrain shader including the tilted shoreline.
-    private static double LakeCrust(double x, double z)
-    {
-        if (Abs(x + 910) >= 240 || Abs(z + 545) >= 174) return 0;
-        double u = (x + 910) * .69, v = z + 545 + u * .13;
-        return 1 - Smooth(67, 145, Sqrt(u * u + v * v));
-    }
 
     // The compact gravel at the top affects grip. The underlying cut or
     // fill determines how far a spinning wheel can excavate. Four metres
@@ -94,7 +75,7 @@ public partial class TerrainField
         }
         if (!InCanyon(x, z)) return double.PositiveInfinity;
         var bed = Sundial(x, z);
-        double exposure = Max(bed.X, .91 * LakeCrust(x, z));
+        double exposure = Max(bed.X, .91 * Playa(x, z));
         double loose = 1 - exposure;
         double rock = exposure > 0 ? ThinCover + loose * (.066 / exposure + .76 * loose) : double.PositiveInfinity;
         double road = 1 - Smooth(2.8, 5.4, 12 * (1 - bed.Y));

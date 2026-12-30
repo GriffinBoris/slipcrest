@@ -122,28 +122,11 @@ public partial class Sand : RefCounted
         get => soil.Touched;
         set => soil.Touched = value;
     }
-    // Three continuous, periodic signals bend the dune crests in two horizontal
-    // directions and raise the basins vertically. The launch line and staging pads
-    // stay fixed across seeds. Bilinear sampling matches the RGBA32F vertex sampler.
-    public const int WIND_N = 256;
     public TerrainField field = new TerrainField();
     public VegetationWorld vegetation = new VegetationWorld();
-    public static readonly GArray SHELTERS = new GArray
-    {
-        new Vector2(0, 180),
-        new Vector2(1130, 928),
-        new Vector2(-828, -1104),
-        new Vector2(-1990, 2106),
-        new Vector2(-5216, 7240),
-        new Vector2(44, 1148),
-        new Vector2(6340, -1496)
-    };
     public int world_seed;
     public int revision = 0;
     public RandomNumberGenerator grains = new RandomNumberGenerator();
-    public Vector4[] folds = Array.Empty<Vector4>();
-    public ImageTexture weather;
-    public Vector2 phase = Vector2.Zero;
     private static ImageTexture relief_map;
     private static ImageTexture flow_tex;
     private static ImageTexture drift_tex, loam_tex, cliff_foot;
@@ -242,13 +225,10 @@ public partial class Sand : RefCounted
         clock = 0.0;
         tossed = 0.0;
         shifted = 0.0;
-        weather = null;
         revision += 1;
         world_seed = seed_value;
         soil.Forest.Reset(seed_value, field);
         grains.Seed = (ulong)(seed_value ^ 0x3541);
-        folds = field.Generate(seed_value, SHELTERS.Select(item => item.AsVector2()).ToArray());
-        phase = field.Phase;
         sample_air();
     }
 
@@ -265,25 +245,6 @@ public partial class Sand : RefCounted
     public void sample_air()
     {
         soil.SampleAir(storm, fronts, sky_offset, world_seed);
-    }
-
-    public ImageTexture weather_texture()
-    {
-        if (weather == null)
-        {
-            Image raster = default;
-            if (folds.Length == 0)
-            {
-                raster = Image.CreateEmpty(1, 1, false, Image.Format.Rgbaf);
-                raster.Fill(Colors.Black);
-            }
-            else
-            {
-                raster = Image.CreateFromData(WIND_N, WIND_N, false, Image.Format.Rgbaf, System.Runtime.InteropServices.MemoryMarshal.AsBytes(folds.AsSpan()).ToArray());
-            }
-            weather = ImageTexture.CreateFromImage(raster);
-        }
-        return weather;
     }
 
     public ImageTexture texture()
@@ -344,14 +305,9 @@ public partial class Sand : RefCounted
         return field.Base(x, z);
     }
 
-    public static double park_floor(double x, double z)
-    {
-        return TerrainField.ParkFloor(x, z);
-    }
-
     public double _dunes(double x, double z)
     {
-        return field.Dunes(x, z);
+        return TerrainField.Dunes(x, z);
     }
 
     public double pixel(int i, int j)
@@ -425,7 +381,7 @@ public partial class Sand : RefCounted
 
     public double playa(double x, double z)
     {
-        return field.Playa(x, z);
+        return TerrainField.Playa(x, z);
     }
 
     // Prepared riding areas grade the natural surface using the same distance

@@ -36,25 +36,14 @@ func run():
 
 func check_weather():
 	var terrain = SandApi.Create(37185)
-	var before = terrain.folds.duplicate()
-	# The previous sample now lies under the coastal survey. Exercise the
-	# same seeded generator there and a complete dry tile further south.
 	var sample = terrain._dunes(4381.25, -2385.75)
 	var inland = terrain.base(4381.25, 2385.75)
-	var wind = terrain.phase
-	var launch = terrain.base(1.5, 210.)
 	expect(
 		absf(sample - terrain._dunes(4381.25 - spec.SandPeriod, -2385.75 + spec.SandPeriod)) < .00001,
-		"seeded dunes still meet at periodic boundaries"
+		"dunes meet at periodic boundaries"
 	)
 	expect(absf(inland - terrain.base(4381.25 - spec.SandPeriod, 2385.75 + spec.SandPeriod)) < .00001,
 		"whole inland surface meets at periodic boundaries")
-	terrain.reseed(37965)
-	expect(absf(sample - terrain._dunes(4381.25, -2385.75)) > .3, "new seed changes geometry")
-	expect(terrain.phase != wind, "new seed changes wind")
-	expect(launch == terrain.base(1.5, 210.), "launch approach preserved")
-	terrain.reseed(37185)
-	expect(terrain.folds == before and terrain.phase == wind, "replay volume and wind by seed")
 	var at := Vector3(0., terrain.height(0., 0.), 0.)
 	var kick = terrain.imprint(at, at, .23, 1., 28., DT, 0., .31, 90., Vector2.DOWN, 28.)
 	expect(kick.z < 0. and kick.y > 0., "powered tread throws up and back")
@@ -90,9 +79,7 @@ func check_wind():
 	)
 	expect(terrain.tiles.is_empty(), "ambient dust leaves the solid bed intact")
 	terrain.reseed(275251)
-	expect(terrain.wind_frame == initial, "the same seed resets gust motion")
-	terrain.reseed(275252)
-	expect(terrain.wind_frame != initial, "fresh seeds change the gusts")
+	expect(terrain.wind_frame == initial, "a fresh ride resets gust motion")
 	# A straight vertical throw has no initial horizontal motion.
 	var parcel = ParcelApi.new()
 	parcel.pos = Vector3(0., terrain.height(0., 0.) + .1, 0.)

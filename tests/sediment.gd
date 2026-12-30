@@ -5,7 +5,7 @@ const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Trail = preload("res://src/storage/TrailStore.cs")
 const DT := 1./120.
 const AREA := .0390625*.0390625
-const AT := Vector3(12870.,43.94,230.)
+const AT := Vector3(432.,8.94,-1370.)
 var checks := 0
 var failures := 0
 
@@ -71,7 +71,7 @@ func flight():
 	for i in 4:
 		surface.settle(DT)
 	var hit=surface.in_flight.front()
-	expect(hit.moisture==1. and hit.pos.y<44. and hit.velocity.length()<3.5,
+	expect(hit.moisture==1. and hit.pos.y<9. and hit.velocity.length()<3.5,
 		"apply water drag during the crossing step")
 	for s in [fine,coarse,gust,surface]:
 		for tick in 500:

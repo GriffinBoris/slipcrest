@@ -41,7 +41,7 @@ func run():
 func climb(s: Sand, stride: int):
 	s.reseed(0)
 	var m = MachineApi.Create(s)
-	m.spawn(spec.ParksSites[0])
+	m.spawn(Vector2(1736., 440.))
 	var camera := Chase.new()
 	var spray := Spray.new()
 	root.add_child(camera)
@@ -103,7 +103,7 @@ func climb(s: Sand, stride: int):
 func powerslide(s: Sand, side: float):
 	s.reseed(0)
 	var m = MachineApi.Create(s)
-	m.spawn(spec.ParksSites[5])
+	m.spawn(spec.PlaceAt(18))
 	m.v = m.basis.z * 20.
 	for tire in m.wheels:
 		tire.speed = 20. / tire.radius

@@ -39,7 +39,7 @@ varying vec2 local_ground;
 varying float groove;
 varying float soft_layer;
 varying float shadow;
-varying vec2 face;
+varying float face;
 varying float trail;
 varying float strength;
 varying float horizon_blend;
@@ -52,7 +52,7 @@ varying vec3 grain_normal;
 // The same exposed stretches and deeper pockets used by the contact model.
 float drift_zone(vec2 p) {
 	vec2 d=abs(mod(p-vec2(0.,174.)+8192.,16384.)-8192.)-vec2(48.,420.);
-	vec2 t=(p+phase)*(TAU/16384.);
+	vec2 t=p*(TAU/16384.);
 	float curl=sin(89.*t.x+42.*t.y);
 	float stripe=sin(221.*t.y-78.*t.x+2.37*curl);
 	float mound=cos(112.*t.x+61.*t.y+1.8*sin(73.*t.y-29.*t.x));
@@ -179,9 +179,9 @@ void vertex(){
 			groove=mix(groove,avg,blend_patch);
 		}
 		float h=base(p)+groove;
-		vec4 layer=geology(p);
-		trail=layer.w;
-		face=layer.yz;
+		vec3 layer=geology(p);
+		trail=layer.z;
+		face=layer.y;
 		shadow=climate==5?solar_horizon(p,h-groove):layer.x;
 		cloud=shade_at(vec3(p.x,h,p.y));
 		// Increase the shading footprint continuously at range. Sampling only
@@ -192,7 +192,7 @@ void vertex(){
 		// Blend several four-metre height samples on the slope behind each
 		// crest. A two-sample gradient exposes the generator's repose steps.
 		float radius=clamp(span*.016,mix(1.54,3.41,smoothstep(9.,71.,span)),41.);
-		radius=mix(radius,.94+.004*span,face.x);
+		radius=mix(radius,.94+.004*span,face);
 		vec2 e=vec2(max(radius,step_size*.58),0.);
 		vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
 
@@ -203,7 +203,7 @@ void vertex(){
 		float hollow=base(p+basin.xy)+base(p-basin.xy)+base(p+basin.yx)+base(p-basin.yx)-4.*(h-groove);
 		bend_light=clamp(-hollow/14.,-1.,1.);
 		float d=span<132.?trail_distance(p,trail):8.;
-		vec2 grade=span<132.?trail_grade(p,d,in_canyon(p)?face.x:0.):vec2(1.,0.);
+		vec2 grade=span<132.?trail_grade(p,d,in_canyon(p)?face:0.):vec2(1.,0.);
 		if(span<107.){
 			vec2 deposit=sheet(p);
 			float zone=mix(drift_zone(p),-1.,playa(p));
@@ -285,9 +285,9 @@ void vertex(){
 		VERTEX=wp;
 		// Replace only the distant solid rock with the two-metre survey.
 		// Moving sand, wet edges and the entire contact area stay live.
-		if(face.x>.012 && p.y< -1960. && ((p.x> -919. && p.x< -363.) || (p.x>401. && p.x<929.))){
+		if(face>.012 && p.y< -1960. && ((p.x> -919. && p.x< -363.) || (p.x>401. && p.x<929.))){
 			float range=distance(p,MAIN_CAM_INV_VIEW_MATRIX[3].xz);
-			float crest=smoothstep(.045,.63,face.x)*smoothstep(25.,42.,range);
+			float crest=smoothstep(.045,.63,face)*smoothstep(25.,42.,range);
 			crest*=1.-smoothstep(1020.,1290.,range);
 			VERTEX.y-=max(0.,h-.28)*crest;
 		}
@@ -360,7 +360,7 @@ void fragment(){
 	float fill=0.;
 	float contact=compact;
 	if(weight>0. && (abs(cut)>.0001 || floor_state.x>.0001)){
-		vec2 t=(p+phase)*(TAU/16384.);
+		vec2 t=p*(TAU/16384.);
 		float seam=sin(243.*t.x+119.*t.y+1.47*sin(58.*t.y-77.*t.x));
 		float basin=cos(51.*t.x-108.*t.y+1.61*seam);
 		float cap=.054+.16*soft_layer+.034*seam;
@@ -546,7 +546,7 @@ void fragment(){
 	// Use height as the vertical texture axis so near-vertical faces keep
 	// their strata right down to the scree, without climbing UV streaks.
 	float rock_shade=0.;
-	if(face.x>.001){
+	if(face>.001){
 		vec2 at=p-vec2(12698.,-670.);
 		float level=wp.y+.048*at.x-.015*at.y+2.1*mantle+.51*mineral;
 		vec2 uv=vec2((at.x+.85*at.y)*.61,level);
@@ -560,7 +560,7 @@ void fragment(){
 		vec3 red=mix(vec3(.192,.058,.032),vec3(.443,.156,.062),silica);
 		red=mix(red,vec3(.71,.385,.225),limestone);
 		red*=.78+.21*streaks+.22*shale-.27*seam;
-		float rock=face.x*(.54+.46*(1.-strength));
+		float rock=face*(.54+.46*(1.-strength));
 		if(p.y< -1960.){
 			// Marine stacks expose dark fractured rock. Salt, iron and
 			// marine growth leave bands through the tidal range.
@@ -639,7 +639,7 @@ void fragment(){
 	// Project loose grains over a fracture without hardening a track.
 	float occluded=rock_shade;
 	float skin_end=balanced?9.:44.;
-	if(!economy && show_sand && dist<skin_end && texel<.065 && face.x<.93){
+	if(!economy && show_sand && dist<skin_end && texel<.065 && face<.93){
 		float fresnel=(1.-smoothstep(balanced?3.5:12.,skin_end,dist))*(1.-smoothstep(.012,.064,texel));
 		float skin=clamp(.31+.69*clean+.62*bank-.31*compact,0.,1.)*fresnel;
 		vec2 sun_uv=vec2(dot(across,key_ray.xz),dot(downwind,key_ray.xz));
@@ -737,7 +737,7 @@ void fragment(){
 		vec3 grade=NORMAL;
 		if(signal>.001){
 			vec2 uv=coast_uv(p);
-			vec2 off=vec2(.72)/vec2(2048.,7168.);
+			vec2 off=vec2(.72)/vec2(2048.,5120.);
 			vec2 derived=vec2(textureLod(park_height,uv-vec2(off.x,0.),0.).r-
 				textureLod(park_height,uv+vec2(off.x,0.),0.).r,
 				textureLod(park_height,uv-vec2(0.,off.y),0.).r-
@@ -809,17 +809,17 @@ void fragment(){
 	}
 	// Saturated silt darkens and picks up a wet sheen as ruts reach
 	// the water table. Match Wash.Sample on the actual displaced mesh.
-	if(flooded && abs(p.x-12868.)<148. && wp.y<44.73){
-		vec2 delta=(p-vec2(12868.,260.))*vec2(1.,1.45);
+	if(flooded && abs(p.x-430.)<148. && wp.y<9.73){
+		vec2 delta=(p-vec2(430.,-1340.))*vec2(1.,1.45);
 		if(dot(delta,delta)<148.*148.){
-			float mud=1.-smoothstep(44.05,44.73,wp.y);
-			float film=1.-smoothstep(44.,44.25,wp.y+.055*(mantle-.5));
+			float mud=1.-smoothstep(9.05,9.73,wp.y);
+			float film=1.-smoothstep(9.,9.25,wp.y+.055*(mantle-.5));
 			ALBEDO*=mix(vec3(1.),vec3(.165,.184,.193),mud);
 			ROUGHNESS=mix(ROUGHNESS,.45-.24*film,mud);
 			SPECULAR+=.24*film;
 		}
 	}
-	AO=(1.-trench*.24-.35*max(0.,lip))*(1.-.67*face.y)*(1.+.22*min(bend_light,0.));
+	AO=(1.-trench*.24-.35*max(0.,lip))*(1.+.22*min(bend_light,0.));
 	// Open shade is not flat: the lee of each ripple turns away from the
 	// brighter half of the sky. This only reaches the indirect light.
 	AO*=.93-clamp(1.15*comb_slope.y+.4*comb_slope.x,-.07,.34);

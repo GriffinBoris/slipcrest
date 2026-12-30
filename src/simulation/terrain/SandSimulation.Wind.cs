@@ -20,8 +20,7 @@ public partial class SandSimulation
     // XY accumulates wind displacement. ZW is its time derivative.
     public Vector4 Airflow(double t, bool storm, bool fronts, double offset, long seed)
     {
-        var phase = _survey.Phase;
-        double a = .74 * t + phase.X, b = 1.63 * t + phase.Y, c = .51 * t + phase.Y, d = 1.13 * t + phase.X;
+        double a = .74 * t, b = 1.63 * t, c = .51 * t, d = 1.13 * t;
         double speed = storm ? 13.8 : 4.1, pace = speed, extra = 0;
         if (fronts)
         {

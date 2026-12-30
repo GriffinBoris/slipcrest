@@ -23,7 +23,7 @@ func skip() -> int:
 	water.Depth = .57
 	water.reseed(0)
 	var rail = MachineApi.Create(water,2)
-	rail.spawn(Vector2(12868.,225.))
+	rail.spawn(Vector2(430.,-1375.))
 	rail.p.y += .38
 	rail.v = Vector3(0.,3.9,14.)
 	for w in rail.wheels:
@@ -47,7 +47,7 @@ func run():
 	var trail:=Probe.new()
 	var s:=SandApi.Create(412)
 	var m=MachineApi.Create(s,2)
-	m.spawn(Vector2(12868.,204.))
+	m.spawn(Vector2(430.,-1396.))
 	m.v.z=31.
 	m.gear=4
 	for wheel in m.wheels: wheel.speed=31./wheel.radius
@@ -86,7 +86,7 @@ func run():
 	expect(max_energy>.2 and max_silt>.01,"both wave energy and sediment observed")
 	var live:int=trail.Read(s.clock)
 	var latest:=trail.Center(0)
-	expect(live>20 and latest.y<0. and m.p.z>260.,"trail stays behind after crossing")
+	expect(live>20 and latest.y<0. and m.p.z> -1340.,"trail stays behind after crossing")
 	expect(trail.Read(first-.001)==0,"rewind before entry has no wake")
 	var crossing:int=trail.Read(first+.1)
 	expect(crossing>0 and crossing<live and trail.Center(0).y<latest.y-5.,"seek moves emission back up the channel")
@@ -99,7 +99,7 @@ func run():
 	trail.Clear()
 	# Worst case for the fixed buffer. Forty tires in the water continuously,
 	# for longer than an entire replay and all four seconds of visible decay.
-	m.spawn(Vector2(12867.,227.))
+	m.spawn(Vector2(429.,-1373.))
 	for tick in 32:
 		m.step(DT,.8,0.,0.,0.,0.,false)
 		s.settle(DT)

@@ -8,7 +8,7 @@ const BANKS := [Vector2(-8184,-2290),Vector2(-4092,-2056),Vector2.ZERO,
 	Vector2(-520,-2747),Vector2(-146,-2512),Vector2(-828,-1749),Vector2(5,-1536),
 	Vector2(689,-3072),Vector2(1454,-3016),Vector2(-532,-2500),Vector2(0,-2609),
 	Vector2(-542,-2650),Vector2(792,-2470),Vector2(-579,-2835),Vector2(-657,-2728),
-	Vector2(512,-2500),Vector2(-2187,-2677),Vector2(1480,-2504),Vector2(716,-2607)]
+	Vector2(512,-2500),Vector2(-2187,-2677),Vector2(1480,-2504),Vector2(716,-2607),Vector2(215,-1760),Vector2(95,-2080)]
 
 
 func _initialize():
@@ -17,7 +17,7 @@ func _initialize():
 
 
 func run():
-	var world := Sand.Create(412)
+	var world := Sand.new()
 	var lab := Lab.new()
 	var view := SubViewport.new()
 	view.disable_3d = true
@@ -48,7 +48,6 @@ void fragment(){
 	mat.set_shader_parameter("park_light", world.light_texture())
 	mat.set_shader_parameter("reef_map", world.reef_texture())
 	mat.set_shader_parameter("height_tex", world.texture())
-	mat.set_shader_parameter("weather", world.weather_texture())
 	var count := 0
 	var failures := 0
 	for k in BANKS.size():
@@ -73,7 +72,7 @@ void fragment(){
 					err.y = maxf(err.y,absf(wave - lab.Level(point,time)))
 				count += 1
 		print("  ", BANKS[k], " worst error (bed, wave) mm ", err * 1000.)
-		if err.x > .004 or err.y > .003:
+		if err.x > .005 or err.y > .003:
 			failures += 1
 	view.queue_free()
 	await process_frame

@@ -65,7 +65,7 @@ func _initialize():
 			seamless=seamless and absf(ContactBedApi.sample(u,v,layer)-ContactBedApi.sample(u-1.,v+1.,layer))<.000001
 		check(seamless,"wrapped contact scan "+str(layer))
 	var sites:=[Vector2(-219.,-253.),Vector2(-214.,-257.),Vector2(191.,-181.),
-		Vector2(332.,344.),Vector2(11469.,-600.)]
+		Vector2(332.,344.),Vector2(1330.,-600.)]
 	for site:Vector2 in sites:
 		var low:=INF
 		var high:=-INF

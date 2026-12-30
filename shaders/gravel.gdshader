@@ -14,7 +14,7 @@ void vertex(){
 	float width=INSTANCE_CUSTOM.z;
 	float spacing=clod?.081:.87;
 	vec2 cell=floor(origin/spacing)+INSTANCE_CUSTOM.xy;
-	vec2 seed=cell+floor(phase*52.)+(clod?vec2(98.,-107.):vec2(688.,593.));
+	vec2 seed=cell+(clod?vec2(98.,-107.):vec2(688.,593.));
 	vec2 p=(cell+vec2(grain(seed),grain(seed+24.)))*spacing;
 	float dist=length(p-origin);
 	float fall=1.-smoothstep(.32,.46,dist/(width*spacing));
@@ -32,7 +32,7 @@ void vertex(){
 	float road=max(strip,basin_track(p));
 	if(clod){
 		float scoured=(1.-smoothstep(.0006,.003,abs(cut)))*
-			smoothstep(.46,.83,noise((p+phase)*1.427)*.68+.47*amount);
+			smoothstep(.46,.83,noise(p*1.427)*.68+.47*amount);
 		if(cut>.004 || scoured>.05){
 			float contact=pressure_at(p);
 			float rim=smoothstep(.004,.041,cut)*(1.-contact);
@@ -44,13 +44,13 @@ void vertex(){
 		stone=mix(vec3(.112,.061,.029),vec3(.54,.354,.185),colour);
 		if(colour>.933)stone=vec3(.65,.558,.42);
 	}else{
-		float cluster=noise((p+phase)*.067)*.43+.38*noise((p+phase)*.287)+.19*noise(p*1.3);
+		float cluster=noise(p*.067)*.43+.38*noise(p*.287)+.19*noise(p*1.3);
 		float present=smoothstep(.48,.70,cluster+.10*amount);
 		h=base(p);
 		present*=1.-smoothstep(14.,42.,h);
 		present=max(present,smoothstep(.27,.68,cluster)*(.86*shoulder+.29*yard(p)));
 		present*=1.-.91*road;
-		present*=1.-max(playa(p),park_mix(p));
+		present*=1.-playa(p);
 		present*=1.-smoothstep(.009,.069,abs(cut));
 		// A clear run down the starting line.
 		present*=.37+.63*smoothstep(2.,9.,max(abs(p.x),abs(p.y-135.)-255.));

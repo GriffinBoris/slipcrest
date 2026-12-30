@@ -103,7 +103,7 @@ public partial class SandSimulation
 
     // Curved front with a finite kinetic head. Faster dry slides entrain
     // grains at the margins. Packed shoulders arrest the flow sooner.
-    private bool Flow(Slough slide, double dt, double phase, ref double slid)
+    private bool Flow(Slough slide, double dt, ref double slid)
     {
         slide.age += dt;
         if (slide.age >= slide.duration) return false;
@@ -155,7 +155,7 @@ public partial class SandSimulation
             double slab = .0085;
             if (slide.undercut && slide.width >= .31)
             {
-                slab = .018 + .007 * Sin(a.X * .53 + Sin(a.Y * .37) + phase);
+                slab = .018 + .007 * Sin(a.X * .53 + Sin(a.Y * .37));
                 double t = slide.age / slide.duration;
                 slab *= .68 + .87 * Smooth(.16, .48, t) * (1 - Smooth(.51, .87, t));
             }
@@ -176,7 +176,7 @@ public partial class SandSimulation
         return true;
     }
 
-    public double Cascade(Fronts slides, double clock, double phase, double slid)
+    public double Cascade(Fronts slides, double clock, double slid)
     {
         for (int i = slides.Count - 1; i >= 0; --i)
         {
@@ -184,7 +184,7 @@ public partial class SandSimulation
             double dt = clock - fan.last;
             if (dt < .04) continue;
             fan.last = clock;
-            if (!Flow(fan, Min(.06, dt), phase, ref slid)) slides.RemoveAt(i);
+            if (!Flow(fan, Min(.06, dt), ref slid)) slides.RemoveAt(i);
         }
         _grid.Flush();
         return slid;

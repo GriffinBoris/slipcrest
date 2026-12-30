@@ -394,14 +394,18 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 		expect(absf(m.v.x) < .65, "shallow side slip stops")
 
 
-# Six seeded drops, because any single landing can meet the face of a dune.
+# Open dunes with room ahead. A single landing can meet the face of a dune.
+const DROPS := [Vector2(1720., -900.), Vector2(-2050., -420.), Vector2(1980., -1300.),
+	Vector2(-2110., 330.), Vector2(940., 2140.), Vector2(-420., 2230.)]
+
+
 func crest(demand: float, allowed: int):
 	var falls := 0
 	var metres := 0.
-	for i in 6:
-		var s = SandApi.Create(275251 + i)
+	for start: Vector2 in DROPS:
+		var s = SandApi.new()
 		var m = MachineApi.Create(s)
-		m.spawn(preload("res://src/gameplay/Drops.cs").scout(s))
+		m.spawn(start)
 		m.v = m.basis.z * 24.
 		for w in m.wheels:
 			w.speed = 24. / w.radius
@@ -415,8 +419,8 @@ func crest(demand: float, allowed: int):
 
 
 func paired_descent():
-	var s = SandApi.Create(275251)
-	var start: Vector2 = preload("res://src/gameplay/Drops.cs").scout(s)
+	var s = SandApi.new()
+	var start: Vector2 = DROPS[2]
 	var rail = MachineApi.Create(s, spec.MachineRail, [1, 0, 0, 0])
 	var twin = MachineApi.Create(s, spec.MachineTwin)
 	rail.spawn(start + Vector2(1.86, 0.))

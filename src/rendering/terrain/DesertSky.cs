@@ -402,9 +402,9 @@ public partial class DesertSky : Node3D
             // Integrated travel remains continuous through a gust. Use a steady
             // upper wind through a storm transition, unlike saltating grit.
             double distance = terrain.clock * 9.1 + (flow.X - terrain.clock * (terrain.storm ? 13.8 : 4.1)) * .82;
-            drift = new Vector2(-.357f, .934f) * (float)distance + terrain.phase * 9.7f;
+            drift = new Vector2(-.357f, .934f) * (float)distance;
             drift += new Vector2(.934f, .357f) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(terrain.clock * .041));
-            threshold += .038 * Math.Sin(terrain.clock * .034 + .37 * terrain.phase.X);
+            threshold += .038 * Math.Sin(terrain.clock * .034);
         }
         double depth = (climate < 2 ? .14 : .69) * Mathf.SmoothStep(.05, .36, key.Basis.Z.Y);
         if (climate == 3)

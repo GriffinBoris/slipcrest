@@ -79,13 +79,13 @@ Bed bed_at(vec2 p, float d, float elevation,float debris){
 	Bed b=Bed(GRAVEL,0.,0.,0.,0.);
 	// Rare stony washes where wind has removed the fines from low ground.
 	// Use the same exposed gravel clusters as the instanced stones. Leave
-	// the dune faces, start strip and the jump park in their original sand.
+	// the dune faces and the start strip in their original sand.
 	float wash=0.;
-	if(elevation<16. && abs(p.x)>6. && park_mix(p)<1.){
-		float loose=noise((p+phase)*.067)*.52+.48*noise((p+phase)*.287);
+	if(elevation<16. && abs(p.x)>6.){
+		float loose=noise(p*.067)*.52+.48*noise(p*.287);
 		float scoured=smoothstep(.592,.81,loose);
 		if(haul_roads)scoured*=smoothstep(15.,22.,abs(basin_lane(p)));
-		wash=.85*scoured*(1.-smoothstep(5.,16.,elevation))*(1.-park_mix(p))*smoothstep(6.,16.,abs(p.x));
+		wash=.85*scoured*(1.-smoothstep(5.,16.,elevation))*smoothstep(6.,16.,abs(p.x));
 	}
 	if(mx+salt+pad+wash+debris<=0. && d>=6.1)return b;
 	float wear=noise(p*.36+41.)-.5;

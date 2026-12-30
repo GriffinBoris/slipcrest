@@ -4,12 +4,10 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Terrain;
 
-// The east park, launch ramp and surveyed tracks must also match the vertex
-// shader. Keep their geometry independent of the renderer and camera settings.
+// The launch ramp and surveyed tracks must also match the vertex shader. Keep their geometry independent of the renderer and camera settings.
 public partial class TerrainField
 {
     private const int Side = 2048;
-    private static readonly Lazy<byte[]> Park = new(() => Read("park", Side * Side * 2));
     private static readonly Vector2 Garage = new(-214, -238), Mine = new(338, 370), Jumps = new(-484, 390);
     private byte[] _roads = [];
 
@@ -18,8 +16,6 @@ public partial class TerrainField
         _roads = route?.RoadMap ?? [];
         _surveyed = route != null;
     }
-
-    public static double ParkFloor(double x, double z) => SurveyHeight(Park.Value, x - 11264, z + 1024) - 128;
 
     internal double Track(double x, double z) => Max(1 - Trail(x, z) / 8, _surveyed ? TrackMap(_roads, x, z) : 0);
 
@@ -89,11 +85,6 @@ public partial class TerrainField
         {
             double shore = Coast.Height(x, z);
             return z <= Coast.Blend ? shore : Mix(shore, Dunes(x, z), Smooth(Coast.Blend, Coast.Start, z));
-        }
-        if (x is > 11266 and < 13310 && Abs(z) < 1022)
-        {
-            double edge = Edge(x, z);
-            if (edge < 1) return edge <= 0 ? ParkFloor(x, z) : Mix(ParkFloor(x, z), Dunes(x, z), edge);
         }
         double h = Dunes(x, z) + ReliefChange(x, z);
         if (_surveyed && Abs(x - 149) < 94 && Abs(z + 123) < 174) return Basin(new((float)x, (float)z), h);
