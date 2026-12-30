@@ -14,7 +14,7 @@ internal static class IslandMaps
     private static readonly (string Name, Func<Image> Draw)[] Plain =
     [
         ("island_height", Island.HeightImage), ("island_state", Island.StateImage), ("island_flow", Island.FlowImage),
-        ("island_level", Island.LevelImage), ("island_shore", Island.ShoreImage), ("island_tint", Island.TintImage),
+        ("island_level", Island.LevelImage), ("island_shore", Island.ShoreImage), ("island_swell", Island.SwellImage), ("island_tint", Island.TintImage),
         ("loam_map", TerrainField.LoamImage), ("contact_bed", TerrainField.StonesImage)
     ];
 

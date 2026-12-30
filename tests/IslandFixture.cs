@@ -19,24 +19,37 @@ public partial class IslandFixture : RefCounted
     public double Shares(Vector2 p) => Enumerable.Range(0, 8).Sum(k => Share(p, k));
     public double Moisture(Vector2 p) => Island.Moisture(p.X, p.Y);
     public double Standing(Vector2 p) => Island.Standing(p.X, p.Y);
-    public Vector2 Shore(Vector2 p) => Island.Shore(p.X, p.Y);
+    public Vector2 Shore(Vector2 p) => new((float)Island.Inland(p.X, p.Y), (float)Island.Swell(p.X, p.Y));
     public Vector2 Flow(Vector2 p) => Island.Flow(p.X, p.Y);
     public Color Tint(Vector2 p) => Island.Tint(p.X, p.Y);
     public double Tide(double t) => Sea.Tide(t);
-    public double SeaLevel(Vector2 p, double t) =>
-        Sea.Elevation(p.X, p.Y, Height(p), Shore(p).X, Shore(p).Y, t, out _);
-    public double Spill(Vector2 p, double t)
+    private static Swell At(Vector2 p, double t) => Sea.At(p.X, p.Y, Island.Height(p.X, p.Y), Island.Shore(p.X, p.Y), t);
+    public double SeaLevel(Vector2 p, double t) => At(p, t).Level;
+    public double Spill(Vector2 p, double t) => At(p, t).Spill;
+    public double Carry(Vector2 p, double t) => At(p, t).Carry;
+    /// <summary>Middle and thickness of the lip that hangs over a place, then its two speeds.</summary>
+    public Vector4 Lip(Vector2 p, double t)
     {
-        Sea.Elevation(p.X, p.Y, Height(p), Shore(p).X, Shore(p).Y, t, out double spill);
-        return spill;
+        var lip = Sea.Lip(p.X, p.Y, Island.Height(p.X, p.Y), Island.Shore(p.X, p.Y), t);
+        return new((float)lip.Level, (float)lip.Thick, (float)lip.Carry, (float)lip.Drop);
     }
 
     /// <summary>Draws the survey for shaders without a loading screen.</summary>
     public static void Survey() => IslandMaps.Ensure();
 
-    /// <summary>Level and white water of the swell alone, on any coast.</summary>
-    public Vector2 Wave(double run, double side, double depth, double height, double t) =>
-        new((float)Swell.Level(run, side, depth, height, t, out double spill), (float)spill);
+    /// <summary>Level, white water and pace of the swell alone, on a bed that falls evenly.</summary>
+    public Vector3 Wave(double run, double side, double depth, double slope, double height, double t)
+    {
+        var swell = Swell.At(run, side, new(depth, depth, depth + 24 * slope, slope), height, t);
+        return new((float)swell.Level, (float)swell.Spill, (float)swell.Carry);
+    }
+    /// <summary>Thickness of the lip it throws there, how far its middle hangs over
+    /// still water and its two speeds.</summary>
+    public Vector4 Hang(double run, double side, double depth, double slope, double height, double t)
+    {
+        var lip = Swell.Thrown(run, side, new(depth, depth, depth + 24 * slope, slope), height, t);
+        return new((float)lip.Thick, (float)lip.Level, (float)lip.Carry, (float)lip.Drop);
+    }
     public double Level(Vector2 p, double t) => Water.Level(p.X, p.Y, t);
     public double Slope(Vector2 p) => Island.Slope(p.X, p.Y);
     public double Wear(Vector2 p) => Island.Wear(p.X, p.Y);
@@ -54,7 +67,7 @@ public partial class IslandFixture : RefCounted
         for (int i = 0; i < 30; i++)
         {
             float x = (low + high) / 2;
-            if (Island.Shore(x, z).X > inland) low = x;
+            if (Island.Inland(x, z) > inland) low = x;
             else high = x;
         }
         return new(low, z);
@@ -65,9 +78,7 @@ public partial class IslandFixture : RefCounted
     {
         for (int i = 0; i < 60; i++)
         {
-            var climb = new Vector2(Island.Shore(p.X + 6, p.Y).X - Island.Shore(p.X - 6, p.Y).X,
-                Island.Shore(p.X, p.Y + 6).X - Island.Shore(p.X, p.Y - 6).X);
-            p += .5f * (inland - Island.Shore(p.X, p.Y).X) * climb.Normalized();
+            p += (float)(.5 * (inland - Island.Inland(p.X, p.Y))) * Island.Ashore(p.X, p.Y);
         }
         return p;
     }
@@ -189,7 +200,7 @@ public partial class IslandFixture : RefCounted
         rider.v = new Vector3(sea.X, 0, sea.Y).Normalized() * speed;
         rider.gear = speed > 22 ? 5 : speed > 14 ? 4 : 2;
         foreach (var w in rider.physics.Wheels) w.speed = speed / w.radius;
-        double afloat = 0, low = 9, air = 0;
+        double afloat = 0, low = 9, air = 0, tug = 0;
         var left = Vector3.Zero;
         bool lost = false;
         string lines = "";
@@ -204,6 +215,7 @@ public partial class IslandFixture : RefCounted
                 low = Min(low, rider.p.Y - level);
                 if (!rider.grounded) air += Dt;
             }
+            tug = Max(tug, rider.physics.Tug);
             var (before, pace) = (rider.p, rider.v.Length());
             lost = rider.SeekShore(Dt);
             sand.settle(Dt);
@@ -211,6 +223,45 @@ public partial class IslandFixture : RefCounted
             if (log && tick % 60 == 59) lines += $" {rider.v.Length():0.0}/{level - bed:0.0}/{before.Y - level:+0.00;-0.00}{(rider.grounded ? "" : "a")}";
         }
         return new() { ["time"] = afloat, ["distance"] = afloat > 0 ? (rider.p - left).Length() : 0, ["speed"] = rider.v.Length(),
-            ["lost"] = lost, ["low"] = low, ["air"] = air, ["falls"] = rider.crash_count, ["log"] = lines, ["at"] = rider.p };
+            ["lost"] = lost, ["low"] = low, ["air"] = air, ["tug"] = tug, ["up"] = rider.basis.Y.Y, ["nose"] = rider.basis.Z.Y, ["falls"] = rider.crash_count, ["log"] = lines, ["at"] = rider.p };
+    }
+
+    /// <summary>Hold a course and a throttle into the waves until the rider falls or the
+    /// time is up. Returns the falls, the lowest the machine's own up came, the highest
+    /// it rose over the tide, how far the water took it ashore and the longest jump.</summary>
+    public GDict Meet(int model, Vector2 from, Vector2 course, float speed, float gas, double clock, double seconds, bool log = false)
+    {
+        using var sand = new Sand(7) { sky_offset = clock };
+        using var rider = Machine.Create(sand, model);
+        double heading = Atan2(course.X, course.Y), up = 1, rise = -9, air = 0, tug = 0, fell = -1;
+        rider.spawn(from, heading);
+        double level = Level(from, clock), start = Island.Inland(from.X, from.Y);
+        if (speed > 6) rider.p = new(from.X, (float)Max(rider.p.Y, level + .3), from.Y);
+        rider.v = new Vector3(course.X, 0, course.Y) * speed;
+        rider.gear = speed > 22 ? 5 : speed > 14 ? 4 : 2;
+        rider.parked = false;
+        foreach (var w in rider.physics.Wheels) w.speed = speed / w.radius;
+        string lines = "";
+        for (int tick = 0; tick < seconds * 120; ++tick)
+        {
+            double turn = Mathf.Wrap(heading - Atan2(rider.basis.Z.X, rider.basis.Z.Z), -PI, PI);
+            rider.step(Dt, gas, 0, Clamp(2 * turn, -1, 1), 0, 0, false);
+            sand.settle(Dt);
+            up = Min(up, rider.basis.Y.Y);
+            rise = Max(rise, rider.p.Y - Tide(clock + tick * Dt));
+            air = Max(air, rider.air);
+            tug = Max(tug, rider.physics.Tug);
+            if (fell < 0 && rider.crash_count > 0) fell = tick * Dt;
+            if (log && tick % 12 == 0)
+            {
+                var at = new Vector2(rider.p.X, rider.p.Z);
+                lines += $"\n  {tick * Dt:0.0} v {rider.v.X:0.0},{rider.v.Y:0.0},{rider.v.Z:0.0} up {rider.basis.Y.Y:0.00} over water {rider.p.Y - Level(at, sand.soil.SeaClock):0.0} deep {Level(at, sand.soil.SeaClock) - Height(at):0.0} spill {Spill(at, sand.soil.SeaClock):0.0} carry {Carry(at, sand.soil.SeaClock):0.0} lip {Lip(at, sand.soil.SeaClock).Y:0.00} {(rider.grounded ? "" : "a")}{(fell >= 0 ? "F" : "")}";
+            }
+        }
+        return new()
+        {
+            ["fell"] = fell, ["up"] = up, ["rise"] = rise, ["air"] = air, ["tug"] = tug, ["ashore"] = Island.Inland(rider.p.X, rider.p.Z) - start,
+            ["speed"] = rider.v.Length(), ["finite"] = rider.p.IsFinite(), ["log"] = lines
+        };
     }
 }

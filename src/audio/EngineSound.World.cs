@@ -23,18 +23,14 @@ public partial class EngineSound
         return .64 * (_right.X * direction.X + _right.Z * direction.Y);
     }
 
-    private static Vector2 Seaward(Vector2 at) => new(
-        Island.Shore(at.X - 12, at.Y).X - Island.Shore(at.X + 12, at.Y).X,
-        Island.Shore(at.X, at.Y - 12).X - Island.Shore(at.X, at.Y + 12).X);
-
     private void Ambience(Machine m, double dt)
     {
         var point = new Vector2(m.p.X, m.p.Z);
         // Metres to the waterline, and how much of the swell comes in there.
         var shore = Island.Shore(point.X, point.Y);
-        double surf = .35 + .65 * shore.Y;
-        double sea = surf * (1 - Smooth(30, 335, Abs(shore.X)));
-        double beach = surf * (1 - Smooth(4, 96, Abs(shore.X)));
+        double surf = .35 + .65 * shore.Share;
+        double sea = surf * (1 - Smooth(30, 335, Abs(shore.Inland)));
+        double beach = surf * (1 - Smooth(4, 96, Abs(shore.Inland)));
         double creek = 0, marsh = 0;
         // Listen out to 24 metres for moving water and wet ground.
         for (int i = 0; i < 5; i++)
@@ -78,7 +74,7 @@ public partial class EngineSound
         Loop(Clip.Breeze, Bus.World, (.12 + .08 * high) * (1 - wind * .76), .88 + wind * .24);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
         Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
-        Loop(Clip.Surf, Bus.World, .42 * beach, 1, Bearing(Seaward(point), .35));
+        Loop(Clip.Surf, Bus.World, .42 * beach, 1, Bearing(-Island.Ashore(point.X, point.Y), .35));
         Loop(Clip.Ocean, Bus.World, .28 * sea * (1 - .7 * beach), .93, -.23);
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);

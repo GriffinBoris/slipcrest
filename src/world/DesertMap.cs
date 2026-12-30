@@ -129,7 +129,7 @@ public partial class DesertMap : RefCounted
     {
         if (Rock(p) > .5) return chance < .8 ? SCREE : null;
         if (Island.Share(p.X, p.Y, Soil.Turf) > .5) return chance < .75 ? STEPPE : null;
-        bool shore = Island.Shore(p.X, p.Y).X < 110 || Island.Standing(p.X, p.Y) > -60;
+        bool shore = Island.Inland(p.X, p.Y) < 110 || Island.Standing(p.X, p.Y) > -60;
         return Island.Share(p.X, p.Y, Soil.Sand) > .5 && shore && Island.Height(p.X, p.Y) < 34 && chance < .4 ? GROVE : null;
     }
 
