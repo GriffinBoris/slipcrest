@@ -14,7 +14,7 @@ parser.add_argument("--cpu-only", action="store_true", help="skip graphics check
 parser.add_argument("--long-room", action="store_true", help="add a six-second ten-rider slide and verify settling")
 parser.add_argument("--preset", choices=("balanced", "performance", "native"), default="balanced",
                     help="use a fixed graphics budget for all ride scenarios")
-parser.add_argument("--coast", action="store_true", help="also drive Kestrel Beach, Alder Flats, both at once and Whaleback Dunes")
+parser.add_argument("--places", action="store_true", help="also drive the beach, the river, two places at once, the dunes, the mud and the lava")
 parser.add_argument("--horizontal", action="store_true", help="stack split views top and bottom")
 parser.add_argument("--cycle", action="store_true", help="test moving daylight and clouds")
 parser.add_argument("--present", action="store_true", help="swap each measured frame to the display, which can cap FPS")
@@ -24,7 +24,7 @@ parser.add_argument("--output", type=Path, default=ROOT / "build/benchmark.json"
 parser.add_argument("--compare", type=Path, help="previous report from the same configuration")
 parser.add_argument("--max-tick-ms", type=float, help="hard CPU p95 ceiling in milliseconds")
 args = parser.parse_args()
-if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver or args.preset != "balanced" or args.horizontal or args.cycle or args.present or args.coast)):
+if args.soak_seconds < 0 or (args.cpu_only and (args.soak_seconds or args.driver or args.preset != "balanced" or args.horizontal or args.cycle or args.present or args.places)):
     parser.error("soak and render options require graphics")
 baseline = json.loads(args.compare.read_text()) if args.compare else None
 report = {"format": 1, "platform": [platform.system(), platform.machine()],
@@ -82,8 +82,8 @@ if not args.cpu_only:
     probe("wind", "WIND PASS", graphics=True)
     probe("sky_views", "Sky failures 0", graphics=True)
     options = ["--", "--" + args.preset]
-    if args.coast:
-        options.append("--coast")
+    if args.places:
+        options.append("--places")
     if args.horizontal:
         options.append("--horizontal")
     if args.cycle:
@@ -98,8 +98,8 @@ if not args.cpu_only:
         print(f"Presented to {report['device']['refresh_hz']:.2f} Hz display")
     scenes = records(rendered, "BENCH ")
     expected = ["garage", "solo", "split", "drift"] + (["soak"] if args.soak_seconds else [])
-    if args.coast:
-        expected += ["beach", "creek", "coast_split", "whaleback"]
+    if args.places:
+        expected += ["beach", "river", "split_places", "dunes", "mud", "lava"]
     if [s["name"] for s in scenes] != expected:
         raise SystemExit("Incomplete graphics run")
     for row in scenes:

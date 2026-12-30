@@ -17,7 +17,7 @@ public partial class RoomCamp : RefCounted
     // The upper bit of the chunk number selects half-float heights. Older
     // readers reject that number as out of range instead of decoding a bad bed.
     public const int WIDE = 0x80;
-    public const double MAX_OFFSET = 2.0 * FriendPose.ALTITUDE_LIMIT;
+    public const double MAX_OFFSET = 16;
     public GDict outgoing = new GDict();
     private sealed record Transfer(Vector2I Key, byte Sequence, byte Side, bool Wide, byte[] Bytes)
     {
@@ -35,7 +35,7 @@ public partial class RoomCamp : RefCounted
 
     public static string location(RideGame g)
     {
-        return System.IO.Path.ChangeExtension(g.store_path, null) + "-camp.cfg";
+        return System.IO.Path.ChangeExtension(g.store_path, null) + "-island-camp.cfg";
     }
 
     public static byte[] read_world(RideGame g) => ReadWorld(g, out _, out _);
@@ -60,14 +60,8 @@ public partial class RoomCamp : RefCounted
         slot = BinaryPrimitives.ReadInt32LittleEndian(settings);
         if (!FileAccess.FileExists(new TrailStore(location(g)).path_for(slot))) return [];
         settings.AsSpan(0, 4).Clear();
-        int start = meta.GetValue("camp", "departure", meta.GetValue("camp", "coast", -1)).AsInt32();
-        if (Places.Get(settings[4]).Id != settings[4] || start != -1 && !RoomRide.UsesBeacon(start))
-        {
-            // Keep the old tracks, but not the host's anchor at a retired start.
-            settings[4] = Places.Launch;
-            departure = Places.Launch;
-        }
-        else if (RoomRide.UsesBeacon(start)) departure = start;
+        int start = meta.GetValue("camp", "departure", -1).AsInt32();
+        if (Places.Has(start)) departure = start;
         return settings;
     }
 
@@ -236,6 +230,7 @@ public partial class RoomCamp : RefCounted
         BinaryPrimitives.WriteUInt16LittleEndian(@out.AsSpan(42), (ushort)id);
         BinaryPrimitives.WriteInt16LittleEndian(@out.AsSpan(44), (short)tx[0].AsVector2I().X);
         BinaryPrimitives.WriteInt16LittleEndian(@out.AsSpan(46), (short)tx[0].AsVector2I().Y);
+        BinaryPrimitives.WriteUInt32LittleEndian(@out.AsSpan(4), session.room.Signature());
         @out[49] = (byte)CODEC;
         @out[50] = tx[1].As<byte>();
         @out[51] = (byte)(n | tx[5].AsInt32());
@@ -326,6 +321,15 @@ public partial class RoomCamp : RefCounted
             patch.Resize(Sand.TILE, Sand.TILE, Image.Interpolation.Bilinear);
             density.Resize(Sand.TILE, Sand.TILE, Image.Interpolation.Bilinear);
         }
+        // Validate after resizing, since a coarse cell can overlap rock.
+        var samples = patch.GetData();
+        var values = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(samples.AsSpan());
+        for (int i = 0; i < values.Length; ++i)
+        {
+            var cell = key * Sand.TILE + new Vector2I(i % Sand.TILE, i / Sand.TILE);
+            if (!terrain.soil.ValidSurface(cell, ref values[i])) return;
+        }
+        patch.SetData(Sand.TILE, Sand.TILE, false, Image.Format.Rf, samples);
         terrain.get_tile(key).CopyFrom(patch);
         terrain.packing[key].As<Image>().CopyFrom(density);
         saved[key] = true;

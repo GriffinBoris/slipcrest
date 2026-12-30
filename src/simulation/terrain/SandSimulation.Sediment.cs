@@ -23,11 +23,12 @@ public partial class SandSimulation
             int block = (int)(index * 73 & 255);
             var origin = patch.Key * Side + new Vector2I((block & 15) * 8, (block >> 4) * 8);
             double x = (origin.X + 3.5) * Pitch, z = (origin.Y + 3.5) * Pitch;
-            double h = Coast.Height(x, z), inland = Coast.Sample(x, z).Y;
+            double h = Island.Height(x, z);
+            var shore = Island.Shore(x, z);
             double high = double.NegativeInfinity;
             for (int j = 0; j < samples; j++)
             {
-                waves[j] = Surf.Elevation(x, z, h, inland, SeaClock - j * interval / samples);
+                waves[j] = Sea.Elevation(x, z, h, shore.X, shore.Y, SeaClock - j * interval / samples);
                 high = Max(high, waves[j]);
             }
             for (int i = 0; i < 64; ++i)
@@ -66,8 +67,7 @@ public partial class SandSimulation
         var donor = sign > 0 ? a : b;
         double amount = Min(gap * .4, Min(.00031, gap * .035) * interval * wet / waves.Length);
         double flux = sign * Supply(donor, _grid.Height(donor), amount);
-        Transfer(a, -flux, enqueue: false);
-        Transfer(b, flux, enqueue: false);
+        Move(a, b, flux, true);
     }
 
     // Suspended clumps fan out while sinking. The discrete tent sums to

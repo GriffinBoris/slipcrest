@@ -5,17 +5,16 @@ using static Slipcrest.Simulation.MathEx;
 namespace Slipcrest.Simulation.Terrain;
 
 /// <summary>Fine ground for a place whose rock or paving a wheel has to feel.
-/// Four samples per metre over 512 m, from tools/slabs.py. Match slab_uv() in
-/// surface.gdshaderinc.</summary>
+/// Four samples per metre over 512 m, as a change to the survey. Match slab_uv()
+/// in island.gdshaderinc.</summary>
 internal sealed class Slab
 {
     internal const int Side = 2048, PerMetre = 4;
     private const double Span = (Side - 1.0) / PerMetre, Pitch = 1.0 / PerMetre;
     // A rise of 1.6 to 1 across one cell, in the units of the survey.
     private const int Upright = 512 * 8 / 5 / PerMetre;
-    internal static readonly Slab Whetstone = new("slickrock", -1728, 764);
     // In the order of the texture layers.
-    internal static readonly Slab[] All = [Whetstone];
+    internal static readonly Slab[] All = [];
 
     private readonly double _x, _z;
     // The ground a wheel meets, with boulders, in 512ths of a metre less 64.
@@ -26,7 +25,7 @@ internal sealed class Slab
     private Slab(string name, double x, double z)
     {
         (_x, _z) = (x, z);
-        var data = TerrainField.Read(name, Side * Side * 4);
+        var data = Island.Read(name, Side * Side * 4);
         for (int i = 0, n = 0; i < _rock.Length; i++, n += 4)
         {
             _drawn[i] = (ushort)(data[n] | data[n + 1] << 8);

@@ -43,6 +43,14 @@ func drive(g, seconds: float, first := GO, second := GO):
 		g.advance(DT, [first, second])
 
 
+# Head for a point at a pace that suits the ground, as any rider would.
+func toward(rider, goal: Vector2, pace: float) -> Array:
+	var nose := Vector2(rider.basis.z.x, rider.basis.z.z)
+	var turn := nose.angle_to(goal - Vector2(rider.p.x, rider.p.z))
+	var speed: float = rider.v.dot(rider.basis.z)
+	return [clampf(.3 * (pace - speed) + .22, 0., 1.), clampf(.2 * (speed - pace), 0., .8), clampf(2.2 * turn, -1., 1.), 0., 0., false]
+
+
 func run():
 	# Decimal ConfigFile output can round the last bit of a 120 Hz clock.
 	# A tie on disk is still a tie. A one-tick improvement must count.
@@ -59,7 +67,7 @@ func run():
 	var g = game()
 	var ev = g.event
 	select_item(g, "Activity", "right")
-	expect(g.activity == spec.RideEventsSprint, "choose Valley sprint")
+	expect(g.activity == spec.RideEventsSprint, "choose the sprint")
 	select_item(g, "Ride")
 	expect(ev.is_race() and ev.course.size() == 5, "sprint gates")
 	drive(g, 1.)
@@ -69,18 +77,25 @@ func run():
 	g._physics_process(1.)
 	expect(ev.countdown == t, "countdown freezes")
 	g.resume()
-	# Aim at the next flag on the sloping valley floor.
-	for tick in 22 * 120:
+	for tick in 60 * 120:
 		if ev.ended: break
-		var rider = g.riders[0]
-		var gate: Vector2 = ev.course[ev.run[0].next]
-		var steer := clampf(.016 * (rider.p.x - gate.x) + .083 * rider.v.x, -.23, .23)
-		g.advance(DT, [[1., 0., steer, 0., 0., false]])
+		g.advance(DT, [toward(g.riders[0], ev.course[ev.run[0].next], 14.)])
 	expect(ev.ended and ev.run[0].next == 5 and ev.credits == 125, "solo sprint pays on finish")
 	print("Sprint  ", ev.message)
 	var best: float = ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.)
 	g.press(-2, "reset")
 	expect(ev.countdown > 2.9 and ev.ghost_samples.size() > 40, "retry loads recorded best")
+	# Getting up after a fall costs time. Only a recovery costs the ranking.
+	drive(g, 5.)
+	var fell: Vector3 = g.riders[0].p
+	var reached: int = ev.run[0].next
+	g.riders[0]._crash(Vector3.ZERO, Vector3.ZERO)
+	g.press(-2, "reset")
+	drive(g, spec.MachineThrowTime + DT, IDLE)
+	expect(g.riders[0].disabled == 0. and not ev.run[0].invalid and ev.run[0].next == reached
+		and g.riders[0].p.distance_to(fell) < 30., "getting up keeps the run and the place")
+	g.recover(0)
+	expect(ev.run[0].invalid and ev.run[0].next == reached, "a recovery keeps the gate and costs the ranking")
 	g.garage()
 	g.layout = 2
 	g.activity = spec.RideEventsDrag
@@ -91,7 +106,7 @@ func run():
 	expect(g.active == 2 and g.layout == 2 and ev.credits == 325, "split drag pays both finishers")
 	expect(ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best, "each route keeps its record")
 	print(
-		"Mirage Flats  ",
+		"Airstrip  ",
 		ev.message,
 		" 0-60 ",
 		ev.run[0].sixty,

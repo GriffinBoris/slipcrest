@@ -16,12 +16,11 @@ public partial class DesertSky : Node3D
     public const int CYCLE = 5;
     public const double CYCLE_LENGTH = 720.0;
     // The fixed sun and moon stand over the sea to the north-east and rake
-    // across the dunes. The baked horizons follow the same bearing.
+    // across the dunes.
     private static Vector3 Ray(double slope) => new(1, (float)slope, -1);
     public static readonly Vector3 MOON = Ray(.608);
     public double cycle_time = 0.0;
     public bool lamp_needed = false;
-    private float _horizonBlend;
     // Storm light from the last frame is still on the sun and sky.
     private bool _dimmed;
     public Vector4 cloud_state = Vector4.Zero;
@@ -117,7 +116,6 @@ public partial class DesertSky : Node3D
         {
             sky.SetShaderParameter("clouds", GD.Load<Texture2D>("res://assets/sky/dusk.hdr"));
             sky.SetShaderParameter("cumulus", GD.Load<Texture2D>("res://assets/sky/cumulus.png"));
-            sky.SetShaderParameter("ranges", GD.Load<Texture2D>("res://assets/sky/ranges.png"));
         }
         sky_mat = _panorama;
         env.Sky.SkyMaterial = sky_mat;
@@ -190,6 +188,19 @@ public partial class DesertSky : Node3D
         AddChild(_wall);
     }
 
+    // The low dust at the foot of the wall follows the ground.
+    public void SurveyGround(Sand sand)
+    {
+        if (_dust == null) return;
+        const int Width = 192;
+        const double Pitch = 32, Edge = Width * Pitch / 2;
+        var heights = new float[Width * Width];
+        for (int i = 0; i < heights.Length; i++)
+            heights[i] = (float)Math.Max(0, sand.height((i % Width + .5) * Pitch - Edge, (i / Width + .5) * Pitch - Edge));
+        var image = Image.CreateFromData(Width, Width, false, Image.Format.Rf, System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>(heights).ToArray());
+        _dust.SetShaderParameter("ground", ImageTexture.CreateFromImage(image));
+    }
+
     // Draw it once behind the loading cover. The next frame hides it again.
     public void WarmStorm()
     {
@@ -238,7 +249,6 @@ public partial class DesertSky : Node3D
         dusk_time = Math.Min(DUSK_LENGTH, dusk_time + dt);
         double gold = .34 + .66 * Mathf.SmoothStep(0.0, 64.0, dusk_time);
         double night = Mathf.SmoothStep(60.0, DUSK_LENGTH, dusk_time);
-        _horizonBlend = (float)(gold * (1 - night));
         double sink = Mathf.SmoothStep(58.0, 111.0, dusk_time);
         double slope = Mathf.Lerp(.608, .162, gold) - .23 * sink;
         // After the disc sinks, the cold night key grows into the moon's
@@ -293,7 +303,6 @@ public partial class DesertSky : Node3D
         {
             climate = index;
             env.AmbientLightSkyContribution = OpenSky;
-            _horizonBlend = index == 1 ? 1 : 0;
             // Reading POSITION anywhere in a sky invalidates radiance as
             // each camera moves, so neither of them does.
             var target = index is 0 or 1 or 3 ? _panorama : _weather;
@@ -330,7 +339,7 @@ public partial class DesertSky : Node3D
         veil = 0;
         if (index == 4)
         {
-            _dusk(dt);
+            _dusk(terrain is RideSand ? terrain.soil.SeaClock - dusk_time : dt);
         }
         else if (index == CYCLE)
         {
@@ -350,7 +359,7 @@ public partial class DesertSky : Node3D
         }
         if (index == 3)
         {
-            storm_time += dt;
+            storm_time = terrain is RideSand ? terrain.soil.SeaClock : storm_time + dt;
             double pulse = Math.Sin(.68 * storm_time + 1.7 * Math.Sin(.22 * storm_time));
             env.FogDensity = (float)(Dusty.Density * (1.0 + .224 * pulse));
             key.LightEnergy = (float)(Energy[index] * (1.0 - .17 * pulse));
@@ -380,7 +389,7 @@ public partial class DesertSky : Node3D
     private void Spread(GArray riders)
     {
         StormFront storm = Storm;
-        front = new Vector4((float)(storm.Age * StormFront.Speed), storm.Live ? 1 : 0, (float)storm.Passes, 0);
+        front = new Vector4((float)storm.Front, storm.Live ? (float)storm.Phase : 0, (float)storm.Birth, 0);
         if (!storm.Live) return;
         if (_replay is { } shot) veil = storm.Veil(shot.At);
         else foreach (Variant rider in riders) veil += storm.Veil(rider.As<Machine>().p) / riders.Count;
@@ -459,10 +468,11 @@ public partial class DesertSky : Node3D
         {
             Vector4 flow = terrain.wind_frame;
             // The upper wind stays steady while a storm passes below.
-            double distance = terrain.clock * 9.1 + (flow.X - terrain.clock * (terrain.storm ? 13.8 : 4.1)) * .82;
-            drift = new Vector2(-.357f, .934f) * (float)distance;
-            drift += new Vector2(.934f, .357f) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(terrain.clock * .041));
-            threshold += .038 * Math.Sin(terrain.clock * .034);
+            double time = terrain.soil.SeaClock;
+            double distance = time * 9.1 + (flow.X - time * (terrain.storm ? 13.8 : 4.1)) * .82;
+            drift = new Vector2(StormFront.Downwind.X, StormFront.Downwind.Z) * (float)distance;
+            drift += new Vector2(StormFront.Crosswind.X, StormFront.Crosswind.Z) * (float)(flow.Y * 4.1 + 28.0 * Math.Sin(time * .041));
+            threshold += .038 * Math.Sin(time * .034);
         }
         double depth = (climate < 2 ? .14 : .69) * Mathf.SmoothStep(.05, .36, key.Basis.Z.Y);
         if (climate == 3)
@@ -480,11 +490,9 @@ public partial class DesertSky : Node3D
         }
         _wall.Visible = front.Y > 0;
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
+        RenderingServer.GlobalShaderParameterSet("dust_path", new Vector4(Storm.Path.X, Storm.Path.Z, (float)Storm.Centre, Math.Max(1, (float)Storm.Width)));
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);
-        // The moving sun uses real cascades instead of fixed horizons.
-        var ridge = new Vector2(_horizonBlend, climate == CYCLE ? 0 : climate == 3 ? .44f : 1);
-        RenderingServer.GlobalShaderParameterSet("ridge_sun", ridge);
         // Global wind and cloud shadows still follow every simulation
         // step. A material write also schedules a cubemap update.
         if (_lastSun != sun_dir)

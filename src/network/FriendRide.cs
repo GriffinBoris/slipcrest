@@ -16,7 +16,6 @@ public partial class FriendRide : RefCounted
 {
     public FriendLink link = new FriendLink();
     public bool playing = false;
-    public bool checked_version = false;
     public Machine remote;
     public GDict original = new GDict();
     public int next_send = 0;
@@ -100,13 +99,13 @@ public partial class FriendRide : RefCounted
             original[key] = g.Get(key);
         }
         playing = true;
-        checked_version = false;
         controls = RideState.REST;
         commands.Clear();
         serial = 0;
         notice = 0;
         message = 0;
         prediction = new Prediction();
+        _guestTick = _receipt = 0;
         last_impact = 0.0;
         last_send = -1000;
         last_reset = -1000;
@@ -119,7 +118,6 @@ public partial class FriendRide : RefCounted
         g.layout = 0;
         RideSand terrain = new_ground();
         terrain.authority = link.hosting;
-        terrain.field.Flooded = g.site == Places.Heron && link.WashSupported;
         g.switch_world(terrain);
         g.controls.slots = new GArray { g.menu_pad, RideControls.NONE };
         origin = g.start_at(g.site);
@@ -207,16 +205,6 @@ public partial class FriendRide : RefCounted
             }
             begin(g);
         }
-        if (!checked_version && (!string.IsNullOrEmpty(link.peer_release) || link.received >= 65))
-        {
-            checked_version = true;
-            if (link.peer_release != link.release)
-            {
-                string other = !string.IsNullOrEmpty(link.peer_release) ? link.peer_release : "older build";
-                g.notify_user("You  " + link.release + "     /     Friend  " + other + "     •     Update both games");
-                g.status_time = 6.0;
-            }
-        }
         long now = (long)Time.GetTicksMsec();
         bool idle = g.mode != RideGame.Mode.RIDE;
         if (link.hosting)
@@ -276,7 +264,7 @@ public partial class FriendRide : RefCounted
         }
         if (link.hosting)
         {
-            link.transmit(RideState.snapshot(pair(g), g.tow, shown, serial, notice, message, prediction.ack, ((RideSand)g.sand).ticks), idle);
+            link.transmit(snapshot(g), idle);
         }
         else
         {
@@ -347,6 +335,10 @@ public partial class FriendRide : RefCounted
             }
             announce(g, g.tow.toggle(racers, slot));
         }
+        else if (cmd == "reset" && m.disabled > 0.0)
+        {
+            m.get_up();
+        }
         else if (cmd == "reset" || cmd == "restart")
         {
             g.tow.release();
@@ -371,12 +363,29 @@ public partial class FriendRide : RefCounted
         }
     }
 
+    private int _guestTick, _receipt;
+
+    public byte[] snapshot(RideGame g)
+    {
+        int tick = ((RideSand)g.sand).ticks;
+        var packet = RideState.snapshot(pair(g), g.tow, shown, serial, notice, message, prediction.ack, tick);
+        // Echo the newest guest input tick plus our turnaround, modulo 65536.
+        if (packet.Length != 0 && _guestTick != 0 && tick - _receipt < 60)
+            BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(34), (ushort)(_guestTick + tick - _receipt));
+        return packet;
+    }
+
     public void _request(RideGame g, byte[] data, int now)
     {
         GArray parsed = RideState.controls(data);
         if (parsed.Count == 0)
         {
             return;
+        }
+        if (data.Length > 16)
+        {
+            _guestTick = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16));
+            _receipt = ((RideSand)g.sand).ticks;
         }
         prediction.receive(data);
         if (data.Length == 16)
@@ -478,7 +487,6 @@ public partial class FriendRide : RefCounted
             {
                 g.falls[1].As<Tumble>().Pose(rig.stance);
             }
-            if (!link.hosting) remote.physics.Weather(remote.sand.soil, dt);
             rig.wear(remote.physics);
         }
         bool stopped = link.paused || (long)Time.GetTicksMsec() - last_pose > 400;

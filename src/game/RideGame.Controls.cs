@@ -198,7 +198,7 @@ public partial class RideGame
             else
             {
                 if (mode == Mode.RIDE) pause_ride();
-                cursor = rows().IndexOf("Desert map");
+                cursor = rows().IndexOf("Island map");
                 atlas.show(this);
             }
             return;

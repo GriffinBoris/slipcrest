@@ -117,7 +117,7 @@ public partial class RiderStance : RefCounted
     private Vector3 Hips(VehicleDynamics m, Vector3 ankle)
     {
         double rest = m.Kind == 3 ? .825 : m.Quad ? .90 : 1.067;
-        double load = Smooth(0, .86, m.Breakout);
+        double load = m.Dug;
         double weight = m.PitchInput * Mix(.053, .027, Smooth(0, .14, m.Air));
         double x = _corner * (m.Quad ? .079 : .037) - m.LeanInput * .056 - _outside * .016 - _transfer.X * .022;
         double z = -.224 + weight + .063 * _surge + .04 * Prepare + .029 * _extension;
@@ -143,7 +143,7 @@ public partial class RiderStance : RefCounted
         else
         {
             pitch = .343 + .26 * m.Tuck + .178 * _catch + .101 * _surge;
-            pitch += .156 * m.PitchInput + .168 * Prepare + .15 * Smooth(0, .86, m.Breakout);
+            pitch += .156 * m.PitchInput + .168 * Prepare + .15 * m.Dug;
             pitch += .121 * _incline - .087 * m.Brake + .06 * _pressure;
             pitch += .088 * _brace + .031 * _stroke + .065 * _transfer.Y;
             tilt = -.077 * _transfer.X - .071 * _outside + .191 * m.LeanInput - m.Steer * .22 - (m.Quad ? .208 : .052) * _corner;

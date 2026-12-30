@@ -8,6 +8,8 @@ const Game = preload("res://src/main.tscn")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Terrain = preload("res://src/simulation/multiplayer/RideSand.cs")
 const Stream = preload("res://src/simulation/multiplayer/SandStream.cs")
+# Level, loose sand above Glass Lake.
+const SAND := Vector2(1376.,-740.)
 const DT := 1. / 120.
 const GAS := [1., 0., 0., 0., 0., false]
 const DIG := [1., 1., 0., 0., 0., false]
@@ -116,8 +118,8 @@ func run():
 	b.session.begin(b)
 	var host: Machine = a.riders[0]
 	var guest: Machine = a.session.remote
-	host.spawn(Vector2.ZERO)
-	guest.spawn(Vector2(0., -6.))
+	host.spawn(SAND)
+	guest.spawn(SAND + Vector2(0., -6.))
 	var frames := true
 	for i in 210:
 		if not step(a, b, DIG, spec.RideStateRest):
@@ -128,7 +130,7 @@ func run():
 	var depth: float = -b.sand.offset(at.x, at.z)
 	print("  Shared dig %.1f inches, %d terrain batches" % [depth / .0254, b.sand.applied])
 	expect(depth > .37, "guest sees deep hole at the host rear wheel")
-	host.spawn(Vector2(7., 0.))
+	host.spawn(SAND + Vector2(7., 0.))
 	# The rail straddles the centre line. Put the left tire on the hole.
 	guest.spawn(Vector2(at.x - guest.wheels[0].anchor.x, at.z - 3.65))
 	var lowest := 0.
@@ -143,8 +145,8 @@ func run():
 	expect(guest.p.distance_to(b.riders[0].p) < .001, "guest follows physical chassis")
 	expect(matches(a.sand, b.sand), "guest's tire cuts reach both screens")
 	expect(frames, "moving guest frames decode")
-	host.spawn(Vector2(15., 6.))
-	guest.spawn(Vector2(15., 0.))
+	host.spawn(SAND + Vector2(15., 6.))
+	guest.spawn(SAND + Vector2(15., 0.))
 	sync_pair(a, b)
 	b.press(-2, "tow")
 	request(a, b, spec.RideStateRest)
@@ -160,52 +162,39 @@ func run():
 	a.press(-2, "tow")
 	sync_pair(a, b)
 	expect(not a.tow.attached and not b.tow.attached, "host detaches both")
-	host.spawn(Vector2(22., 0.))
-	guest.spawn(Vector2(22.75, 0.))
+	host.spawn(SAND + Vector2(22., 0.))
+	guest.spawn(SAND + Vector2(22.75, 0.))
 	host.v.x = 4.
 	guest.v.x = -1.
 	expect(step(a, b, spec.RideStateRest, spec.RideStateRest), "impact frame decodes")
 	expect(guest.v.x > -.6 and host.impact > 0., "glancing contact transfers momentum")
 	expect(guest.v.distance_to(b.riders[0].v) < .001, "one collision impulse on each screen")
-	guest._crash(Vector3(0., 0., 6.), Vector3.ZERO)
+	guest.v = Vector3(0., 0., 6.)
+	guest._crash(guest.v, Vector3.ZERO)
 	expect(sync_pair(a, b) and b.riders[0].disabled > 3., "crash and respawn clock")
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
-	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest recovers on both")
-	# Start a dry pass right through the low point. The release relay never
-	# enables water here, even when riding in from town.
-	host.spawn(spec.WashCenter + Vector2(-3,-38))
-	guest.spawn(spec.WashCenter + Vector2(3,-38))
-	var below := false
-	var saturated := false
-	for i in 16:
-		if not step(a,b,GAS,GAS):
-			frames = false
-		for wheel in guest.wheels:
-			if wheel.contact and wheel.hit.y<43.9:
-				below = true
-				saturated = saturated or wheel.moisture>.96
-	expect(frames and below and not saturated, "network basin stays dry below the local waterline")
-	expect(matches(a.sand,b.sand), "both dry peers cut identical ruts")
-
-	# Use the same in-memory packet handlers with development water enabled.
-	# Both riders cross the channels without additional network messages.
-	spec.FloodBasin(a.sand)
-	spec.FloodBasin(b.sand)
-	host.spawn(spec.WashCenter + Vector2(-3,-49))
-	guest.spawn(spec.WashCenter + Vector2(3,-49))
-	var wet := false
-	var cut := 0.
-	for i in 180:
-		if not step(a, b, GAS, GAS):
-			frames = false
-		for wheel in guest.wheels:
-			if wheel.contact and wheel.moisture>.96 and wheel.hit.y<43.9:
-				wet = true
-				cut = maxf(cut,-b.sand.offset(wheel.hit.x,wheel.hit.z))
-	expect(frames and wet and cut>.01, "guest feels and cuts wet ground")
-	expect(matches(a.sand,b.sand), "identical replayed wash floor, pressure and ruts")
-	expect(guest.p.distance_to(b.riders[0].p)<.001,"guest tracks the wet chassis")
+	expect(guest.disabled > 0. and not guest.can_rise, "the throw is seen out first")
+	for i in ceili(spec.MachineThrowTime * 120.):
+		step(a, b, spec.RideStateRest, spec.RideStateRest)
+	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest gets up on both")
+	# Side by side down a stream in the woods, then along the wet beach.
+	for line in [[Vector2(-498.,-578.), .72], [Vector2(2404.,102.5), PI]]:
+		var across := Vector2(cos(line[1]), -sin(line[1])) * 1.6
+		host.spawn(line[0] - across, line[1])
+		guest.spawn(line[0] + across, line[1])
+		var wet := false
+		var cut := 0.
+		for i in 180:
+			if not step(a, b, GAS, GAS):
+				frames = false
+			for wheel in guest.wheels:
+				if wheel.contact and wheel.moisture > .5:
+					wet = true
+					cut = maxf(cut, -b.sand.offset(wheel.hit.x, wheel.hit.z))
+		expect(frames and wet and cut > .01, "guest feels and cuts wet ground")
+		expect(matches(a.sand, b.sand), "identical wet floor, pressure and ruts")
+		expect(guest.p.distance_to(b.riders[0].p) < .001, "guest tracks the wet chassis")
 	a.pause_ride()
 	var travel = guest.total
 	for i in 26:
@@ -234,7 +223,10 @@ func ordering():
 		a.finish(pair)
 	expect(a.history[1].size() + spec.FriendLinkHeader + 4 <= spec.FriendLinkMtu, "eight wheel batch fits a datagram")
 	expect(stream.receive(3, a.history[3]) and stream.drain(b) and stream.missing and b.ticks == 0, "wait for missing batch")
-	expect(stream.receive(1, a.history[1]) and stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
+	expect(stream.receive(1, a.history[1]), "receive the delayed prefix")
+	var ack := PackedByteArray(RideStateApi.request(GAS, true, 0, 0, stream))
+	expect(ack[7] == 1 and ack.decode_u32(12) == 1 and stream.played == 0, "report the next gap before playing the prefix")
+	expect(stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
 	var broken: PackedByteArray = a.history[2].duplicate()
 	broken.encode_float(5, NAN)
 	expect(not stream.receive(2, broken) and not stream.receive(2, a.history[2].slice(0, -1)), "reject malformed contact")
@@ -256,6 +248,10 @@ func ordering():
 	tx.soil.acknowledge(a, 3, false)
 	tx.soil.flush(tx, a, 690)
 	expect(tx.sent_batches.size() == 5 and a.history.is_empty(), "acknowledged batches retire")
+	tx.soil.sent = 34
+	expect(tx.soil.channel.BeginSend(true,700)==19 and tx.soil.channel.BeginSend(true,701)==0,
+		"cover later holes once while waiting for the old gap")
+	expect(tx.soil.channel.BeginSend(false,950)==0, "the ordered relay never sends UDP repairs")
 
 
 const Recorder = preload("res://tests/fixtures/SharedGroundRecorder.cs")

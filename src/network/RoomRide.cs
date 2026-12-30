@@ -4,6 +4,8 @@ using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using System.Globalization;
 using System.Buffers.Binary;
+using Slipcrest.Network;
+using static System.Buffers.Binary.BinaryPrimitives;
 using Slipcrest.Camera;
 using Slipcrest.Gameplay;
 using Slipcrest.Simulation.Vehicles;
@@ -31,6 +33,7 @@ public partial class RoomRide : FriendRide
     public int watching = 0;
     public bool restoring = false;
     public bool warned_version = false;
+    private byte[] _versions;
     public double arrival = 0.0;
     public Vector2 launch_offset = Vector2.Zero;
 
@@ -51,7 +54,7 @@ public partial class RoomRide : FriendRide
         if (action == "camp")
         {
             byte[] world = RoomCamp.ReadWorld(g, out _departure, out camp.archive);
-            if (!room.Accepts(world))
+            if (!FriendLink.valid_world(world))
             {
                 g.lobby.message = "Camp save unavailable";
                 return;
@@ -117,6 +120,11 @@ public partial class RoomRide : FriendRide
     public override void spawn_riders(RideGame g)
     {
         warned_version = false;
+        rally.offset_ready = false;
+        _versions = room.revisions();
+        ground.Rider = room.you;
+        ground.Sync.Roster(room, ground.repair);
+        ground.Sync.Step(ground, room.you);
         int seat = room.seats[room.you].AsInt32();
         launch_offset = new Vector2((float)((seat % 5 - 2) * 6.0), (float)(-(seat / 5) * 8.0));
         if (RoomRide.UsesBeacon(g.site))
@@ -125,7 +133,7 @@ public partial class RoomRide : FriendRide
             launch_offset = Grid(seat, angle);
             if (FindLanding(g, origin, angle, out var spot)) launch_offset = spot - origin;
         }
-        if (camp.reopen && _departure != Places.Launch && g.inside_area(camp.anchor))
+        if (camp.reopen && g.inside_area(camp.anchor))
         {
             g.riders[0].As<Machine>().spawn(camp.anchor, camp.heading);
         }
@@ -243,7 +251,8 @@ public partial class RoomRide : FriendRide
         }
         if (ground != null)
         {
-            ground.repair.check_roster(room.seats);
+            ground.Rider = room.you;
+            ground.Sync.Roster(room, ground.repair);
         }
         foreach (Variant id in new GArray(peers.Keys))
         {
@@ -292,27 +301,53 @@ public partial class RoomRide : FriendRide
         }
     }
 
+    public byte[] frame(Machine m)
+    {
+        var pose = FriendPose.encode(m);
+        if (pose.Length == 0) return [];
+        PoseCodec.Wear(m.physics, pose, ground.ticks / 4);
+        Span<byte> sync = stackalloc byte[RoomRepair.Budget];
+        sync[..RoomRepair.Header].Clear();
+        _versions ??= room.revisions();
+        _versions.CopyTo(sync);
+        WriteUInt16LittleEndian(sync[26..], (ushort)watching);
+        int crash = m.disabled > 0 ? 14 : 0;
+        int used = ground.Sync.Encode(ground, room.you, m.p, sync[..(sync.Length - crash)]);
+        if (crash != 0)
+        {
+            var body = m.physics;
+            for (int i = 0; i < 3; ++i)
+            {
+                WriteHalfLittleEndian(sync[(used + i * 2)..], (Half)body.CrashVelocity[i]);
+                WriteHalfLittleEndian(sync[(used + 6 + i * 2)..], (Half)body.CrashSpin[i]);
+            }
+            WriteHalfLittleEndian(sync[(used + 12)..], (Half)body.CrashYaw);
+        }
+        return ground.contacts.Packet(room.mine, pose, epoch, m.disabled, sync[..(used + crash)]);
+    }
+
+    private void Mismatch(RideGame g, int id)
+    {
+        if (id == 0 || warned_version) return;
+        warned_version = true;
+        g.notify_user(FriendLink.Incompatible);
+    }
+
     public void _frame(RideGame g, byte[] data)
     {
+        if (data.Length is < 318 or > 942) return;
         ushort id = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(0));
         if (id == room.you || (id != 0 && !room.seats.ContainsKey(id)))
         {
             return;
         }
-        if (new GArray { Rally.SIZE + 2, RoomCamp.SIZE + 2 }.Contains(data.Length) && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(2)) == Rally.MAGIC)
+        if ((data.Length == Rally.SIZE + 2 || data.Length == RoomCamp.SIZE + 2) && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(2)) == Rally.MAGIC)
         {
             rally.receive(g, (int)id, data[2..(Rally.SIZE + 2)]);
             if (data.Length == RoomCamp.SIZE + 2)
             {
-                byte[] beacon = data[2..];
-                if (ground != null && beacon[49] == RoomRepair.CODE)
-                {
-                    ground.repair.receive(g, (int)id, beacon);
-                }
-                else
-                {
-                    camp.receive(g, (int)id, beacon);
-                }
+                if (ReadUInt32LittleEndian(data.AsSpan(6)) == room.Signature()) camp.receive(g, id, data[2..]);
+                else Mismatch(g, id);
             }
             return;
         }
@@ -339,21 +374,34 @@ public partial class RoomRide : FriendRide
         // A historical frame has no rider and bypasses Pose.apply. Never replay
         // its tire strokes through a different version of the sand solver.
         uint header = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(18));
-        if (header != (FriendPose.MAGIC | build[0]))
+        int start = data.Length - (data[14] + data[15] + data[16] + data[17]) * RideSand.STRIDE;
+        if (header != (FriendPose.MAGIC | build[0]) || start < end + RoomRepair.Header ||
+            !data.AsSpan(end, 8).SequenceEqual(_versions))
         {
-            if (id != 0 && !warned_version && header == (FriendPose.PREVIOUS_MAGIC | build[0]))
-            {
-                warned_version = true;
-                g.notify_user("Rider on a different version    /    Update both games");
-            }
+            Mismatch(g, id);
             return;
+        }
+        var sync = data.AsSpan(end, start - end);
+        int used = RoomRepair.Header + ReadUInt16LittleEndian(sync[24..]);
+        if (sync.Length > RoomRepair.Budget || used + (data[13] == 0 ? 0 : 14) > sync.Length) return;
+        Vector3 velocity = default, spin = default;
+        float yaw = 0;
+        if (data[13] != 0)
+        {
+            for (int i = 0; i < 3; ++i)
+            {
+                velocity[i] = (float)ReadHalfLittleEndian(sync[(used + i * 2)..]);
+                spin[i] = (float)ReadHalfLittleEndian(sync[(used + 6 + i * 2)..]);
+            }
+            yaw = (float)ReadHalfLittleEndian(sync[(used + 12)..]);
+            if (!(velocity.Length() <= 200 && spin.Length() <= 150 && Math.Abs(yaw) <= 3.15)) return;
         }
         if (id == 0)
         {
             Vector3 center = new Vector3(BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(26)), 0.0f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(34)));
             if (center.IsFinite() && center.Length() < RideSand.LIMIT)
             {
-                ground.receive(data, end, center);
+                ground.receive(data, start, center);
             }
             return;
         }
@@ -365,7 +413,7 @@ public partial class RoomRide : FriendRide
         // through the workshop. Still process valid tire strokes in order.
         if (replace && rider != null && now - rider.changed < 1000)
         {
-            if (data.Length > end)
+            if (data.Length > start)
             {
                 Machine probe = rider.model;
                 if (probe.kind != build[0])
@@ -374,7 +422,7 @@ public partial class RoomRide : FriendRide
                 }
                 if (FriendPose.apply(probe, data[18..end], 1.0, true))
                 {
-                    ground.receive(data, end, new Vector3(BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(26)), 0.0f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(34))));
+                    ground.receive(data, start, new Vector3(BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(26)), 0.0f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(34))));
                 }
             }
             return;
@@ -394,7 +442,9 @@ public partial class RoomRide : FriendRide
         {
             return;
         }
-        ground.receive(data, end, machine.p);
+        ground.Sync.Receive(ground, room.you, id, sync, machine.p, focus(g).p);
+        rally.offset_ready = ground.Sync.Ready;
+        ground.receive(data, start, machine.p);
         if (replace)
         {
             if (rider != null)
@@ -416,6 +466,9 @@ public partial class RoomRide : FriendRide
             rider.changed = (int)now;
             peers[id] = rider;
         }
+        machine.physics.CrashVelocity = velocity;
+        machine.physics.CrashSpin = spin;
+        machine.physics.CrashYaw = yaw;
         machine.disabled = Math.Min(6.0, data[13] / 30.0);
         // Terrain strokes stay at their original world coordinates. Only the
         // visual nozzle follows the smoothed hub between incoming poses.
@@ -478,6 +531,7 @@ public partial class RoomRide : FriendRide
                     wheel.hit = m.p + m.basis * rider.anchors[i];
                 }
             }
+            rider.StepFall(dt);
             if (arrival <= 0.0 && age < .22 && !rally.held())
             {
                 local.collide(m);
@@ -508,12 +562,8 @@ public partial class RoomRide : FriendRide
         ground.wind_near(g.riders);
         if (ground.collect())
         {
-            byte[] pose = FriendPose.encode(m);
-            byte[] frame = ground.packet(room.mine, pose, epoch, m.disabled);
-            if (pose.Length != 0)
-            {
-                room.send_frame(frame);
-            }
+            byte[] data = frame(m);
+            if (data.Length != 0) room.send_frame(data);
         }
         // The relay allows 40 packets/sec. Leave the 30 Hz vehicle stream intact.
         worm_delay -= RideSand.DT;
@@ -587,13 +637,6 @@ public partial class RoomRide : FriendRide
         markers = flags;
         g.desert.AddChild(flags);
         flags.origin = rally.start;
-        if (rally.kind == Rally.HERON)
-        {
-            flags.kind = RideEvents.HERON;
-            flags.course = HeronRun.MainLine();
-            flags.MarkFork(g.sand);
-            return;
-        }
         if (rally.kind == Rally.COURSE)
         {
             foreach (Vector2 gate in rally.extra.flags)
@@ -624,7 +667,6 @@ public partial class RoomRide : FriendRide
     public override void render(RideGame g, double dt)
     {
         _course(g);
-        if (markers is RideEvents course) course.ForkWind(g.sand, g.sand.clock, g.shake);
         Vector3 at = focus(g).p;
         GArray near = new GArray(peers.Values);
         SortBy<RoomRider>(near, (a, b) => { return a.model.p.DistanceSquaredTo(at) < b.model.p.DistanceSquaredTo(at); });
@@ -693,20 +735,13 @@ public partial class RoomRide : FriendRide
         {
             m.shift(cmd == "shift_up" ? 1 : -1);
         }
+        else if (cmd == "reset" && m.disabled > 0.0)
+        {
+            m.get_up();
+        }
         else if (cmd == "restart" || cmd == "reset")
         {
             unhook(g);
-            if (rally.playing && rally.kind == Rally.HERON && rally.phase is Rally.OPEN or Rally.COUNT or Rally.LIVE)
-            {
-                // The room clock keeps running. Recovery can only return
-                // to the grid, so resetting never skips a contested gate.
-                if (rally.score > 0) return;
-                var at = HeronRun.Start + Vector2.Right * HeronRun.GridLane(room.seats[room.you].AsInt32());
-                rally.run.Fork.Reset(at);
-                m.spawn(at);
-                Relocated(g);
-                return;
-            }
             if (cmd == "restart")
             {
                 m.spawn(origin + launch_offset, Places.Get(g.site).Heading);

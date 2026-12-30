@@ -38,6 +38,7 @@ func garage(g):
 		g.customize("Rear PSI",-1)
 		var m=g.riders[0]
 		expect(m.wheels[0].psi==front+1. and m.wheels[-1].psi==rear-1.,"independent axle pressure")
+		expect(g.value("Rear PSI")=="%.1f PSI" % m.wheels[-1].psi,"lab reads rear pressure")
 		expect(m.wheels[0].area<1. and m.wheels[-1].area>1.,"area follows inflation")
 		g.pit.sweep(m)
 		expect(g.pit.peak.x>0. and g.pit.peak_at.x>4000. and g.pit.curves[2]==g.pit.curves[0],"factory dyno")
@@ -169,7 +170,7 @@ func priority():
 	ordered.sort()
 	expect(ordered==cuts_seen.slice(4),"sender order preserved")
 	s.clear_remote()
-	expect(not s.repair.change and s.contacts.Cursor==0,"reconnection discards stale work")
+	expect(not s.repair.Pending and s.contacts.Cursor==0,"reconnection discards stale work")
 
 
 func bank_budget():
@@ -201,69 +202,69 @@ func bank_budget():
 	expect(absf(volume*spec.SandPitch*spec.SandPitch)<.000001,"remote banks conserve cut volume")
 
 
+# The corner of a tile in deep dune sand.
+const SAND := Vector2(1375.,-740.)
+
+func wire(g):
+	return PackedByteArray([g.session.room.you,0])+g.session.frame(g.riders[0])
+
+
 func correction(g):
-	var room:=Group.new()
-	g.session=room
-	g.menu_pad=-2
-	room.room.hosting=true
-	room.room._notice('{"you":2,"world":"000000000000","code":"0042","name":"Low Sun","public":true}')
-	room.room._notice('{"roster":[[1,0],[2,1],[3,2]]}')
-	room.tick(g, 1.0 / 60.0)
-	var guest=room.ground
-	var leader:=Soil.new()
-	var pos:Vector3=g.riders[0].p+Vector3(-10.,0.,0.)
-	var square:=Vector2i((Vector2(pos.x,pos.z)/spec.RoomRepairStep).floor())
-	var origin:=square*32
-	var tile:=Vector2i(origin.x>>7,origin.y>>7)
-	leader.get_tile(tile).fill(Color(-.24,0.,0.))
-	leader.packing[tile].fill(Color(.7,0.,0.))
-	guest.get_tile(tile).fill(Color(-.20,0.,0.))
-	leader.repair.touch(Vector2(pos.x,pos.z),0.)
-	leader.clock=1.
-	var mock := Group.new()
-	mock.ground = leader
-	mock.room.you = 1
-	mock.room.seats = {1:0, 2:1}
-	var peer := preload("res://src/network/RoomRider.cs").new()
-	peer.model = g.riders[0]
-	mock.peers[2] = peer
-	var data = room.rally.packet(g)
-	data = leader.repair.extend(mock, data)
-	expect(data.size()==450 and data[49]==spec.RoomRepairCode,"fits existing beacon")
-	var bad = data.duplicate()
-	bad.encode_u32(50,spec.FriendPosePreviousMagic)
-	guest.repair.receive(g,1,bad)
-	expect(guest.repair.change==null,"incompatible correction ignored")
-	bad=data.duplicate()
-	bad.encode_half(56+3*105,NAN)
-	guest.repair.receive(g,1,bad)
-	expect(guest.repair.change==null,"malformed correction rejected atomically")
-	guest.repair.receive(g,3,data)
-	expect(guest.repair.change==null,"only oldest connected rider sends corrections")
-	var wire:=PackedByteArray([1,0])
-	wire.append_array(data)
-	room._frame(g,wire)
-	expect(guest.repair.change!=null,"real room accepts matching sample")
-	var at:=origin+Vector2i(15,15)
-	for i in 16:
-		guest.drain_contacts(g.riders[0].p)
-	var h:float=guest.pixel(at.x,at.y)
-	expect(h<-.21 and h>-.24 and guest._packed(at.x,at.y)>.3,"height and contact density converge")
-	guest.repair.receive(g,1,data)
-	expect(not guest.repair.change,"duplicate ignored")
-	data.encode_u16(46,1)
-	guest.repair.receive(g,1,data)
-	guest.repair.touch(Vector2(pos.x,pos.z),guest.clock)
-	expect(not guest.repair.change,"local wheel preempts repair")
-	guest.repair.receive(g,1,data)
-	expect(not guest.repair.change,"fresh cuts protected")
-	guest.clock+=1.
-	data.encode_u16(46,2)
-	guest.repair.receive(g,1,data)
-	expect(guest.repair.change!=null,"quiet track accepts a later sample")
-	room.room._notice('{"roster":[[2,1],[3,2]]}')
-	room.tick(g, 1.0 / 60.0)
-	expect(not guest.repair.change and not guest.repair.source,"no late repair after leader leaves")
+	var a=Game.instantiate()
+	a.demo=true
+	root.add_child(a)
+	for host in [a,g]:
+		host.session=Group.new()
+		host.menu_pad=-2
+		var link=host.session.room
+		link.hosting=true
+		link.you=1 if host==a else 2
+		link.seats={1:0,2:1,3:2}
+		link.prepare_world(host.session.profile(host),0,0)
+		host.session.begin(host)
+		host.riders[0].spawn(SAND)
+	var cell:=Vector2i((SAND/spec.SandPitch).round())
+	a.sand.add(cell,-.24,.7,false)
+	a.sand.add(cell+Vector2i(15,15),-.92,.3,false)
+	for tick in 36:
+		for host in [a,g]:
+			host.sand.settle(DT)
+			host.sand.collect()
+	a.session._frame(a,wire(g))
+	var offer:PackedByteArray=wire(a)
+	var end:int=318 if a.riders[0].kind==0 else 462
+	for index in [0,4,6]:
+		var bad:=offer.duplicate()
+		bad[end+index]^=1
+		g.session._frame(g,bad)
+		expect(g.session.warned_version and not g.session.peers and not g.sand.repair.Received,"incompatible room entry rejected")
+		g.session.warned_version=false
+	g.session._frame(g,offer)
+	expect(g.sand.tiles.is_empty(),"revision alone leaves terrain untouched")
+	a.session._frame(a,wire(g))
+	var data:PackedByteArray=wire(a)
+	expect(data.size()<=942 and a.sand.repair.Sent==1,"requested block fits the room frame")
+	var corrupt:=data.duplicate()
+	corrupt.encode_u16(end+28+2+9,65535)
+	g.session._frame(g,corrupt)
+	expect(g.sand.tiles.is_empty(),"bad block length rejected atomically")
+	var imposter:=data.duplicate()
+	imposter[0]=3
+	g.session._frame(g,imposter)
+	expect(g.sand.tiles.is_empty(),"unrequested sender cannot install terrain")
+	g.session._frame(g,data)
+	expect(g.sand.repair.Received==1,"matching revision creates missing tile")
+	expect(absf(g.sand.pixel(cell.x,cell.y)+.24)<.02 and absf(g.sand._packed(cell.x,cell.y)-.7)<.1,"seam height and packing")
+	expect(absf(g.sand.pixel(cell.x+15,cell.y+15)+.92)<.02,"deep opposite corner")
+	g.session._frame(g,data)
+	expect(g.sand.repair.Received==1,"duplicate ignored")
+	g.sand.add(cell,-.1,.1,false)
+	var depth:float=g.sand.pixel(cell.x,cell.y)
+	g.session._frame(g,offer)
+	g.session._frame(g,data)
+	expect(g.sand.pixel(cell.x,cell.y)==depth,"later local cut preempts repair")
+	a.garage()
+	a.free()
 	g.garage()
 
 

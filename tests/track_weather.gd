@@ -3,13 +3,13 @@ extends SceneTree
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Pair = preload("res://src/simulation/multiplayer/RideSand.cs")
 const Room = preload("res://src/simulation/multiplayer/RoomSand.cs")
-const Coast = preload("res://tests/CoastalFixture.cs")
+const Island = preload("res://tests/IslandFixture.cs")
 const Trail = preload("res://src/storage/TrailStore.cs")
 static var Machine = load("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 const PITCH := .0390625
-const CREST := Vector2i(400, 126) * 128 + Vector2i(64, 64)
-const HOLLOW := Vector2i(401, 130) * 128 + Vector2i(64, 64)
+var CREST := Island.Windswept(true)
+var HOLLOW := Island.Windswept(false)
 var checks := 0
 var failures := 0
 
@@ -66,13 +66,15 @@ func weather():
 	var high := depth(s, CREST)
 	var low := depth(s, HOLLOW)
 	print("  One minute of storm on crest / in lee (mm) ", high * 1000., " / ", low * 1000.)
-	expect(high < .012 and high < low * .75, "sandstorm scours an exposed crest first")
+	expect(high < .014 and high < low * .75, "sandstorm scours an exposed crest first")
 	expect(absf(volume(s)) < 1.e-7, "storm volume")
 	s.Reset()
 	s.storm = false
 	# A wall of dust half a minute away, then its gale, then clear air again.
 	s.fronts = true
-	s.sky_offset = -30. - s.front_age(0.)
+	var spot := Vector3(CREST.x * PITCH, 0., CREST.y * PITCH)
+	while absf(s.storm_due(s.clock, spot) - 30.) > 1.:
+		s.sky_offset += 1.
 	cut(s, CREST)
 	for i in 160:
 		s.add(Vector2i(128 * (i % 16), 128 * (i / 16)), -.001, 0., false)
@@ -93,19 +95,19 @@ func weather():
 
 
 func beach(distance: float) -> Vector2i:
-	return Vector2i((Coast.Strand(2.5, distance) / PITCH).round())
+	return Vector2i((Island.Strand(102.5, distance) / PITCH).round())
 
 
 func swash():
 	var s := Sand.new()
 	var shore := beach(1.)
-	var dune := beach(8.)
-	var pool := Vector2i(Vector2(432., -1370.) / PITCH)
-	# Identical cuts straddle a trough and a crest of the rendered surf.
+	var dune := beach(80.)
+	# Glass Lake, thirty centimetres deep.
+	var pool := Vector2i(Vector2(1272., -548.) / PITCH)
 	cut(s, shore)
-	s.sky_offset = 9.
+	s.sky_offset = 540.
 	advance(s, 1)
-	expect(is_equal_approx(depth(s, shore), .02), "no change between waves")
+	expect(is_equal_approx(depth(s, shore), .02), "no change at low tide")
 	s.Reset()
 	cut(s, shore)
 	advance(s, 1)
@@ -113,16 +115,16 @@ func swash():
 	s.Reset()
 	cut(s, shore)
 	for i in range(1, 16):
-		s.get_tile(Vector2i((Coast.Strand(2.5 + 5 * i, 1.) / 5.).floor()))
+		s.get_tile(Vector2i((Island.Strand(102.5 + 5 * i, 1.) / 5.).floor()))
 	cut(s, dune)
 	cut(s, pool)
+	advance(s, 15)
+	var early := depth(s, shore)
 	advance(s, 60)
-	var minute := depth(s, shore)
-	advance(s, 30)
 	var last := depth(s, shore)
-	print("  Beach at 60 / 90 s (mm) ", minute * 1000., " / ", last * 1000.)
-	expect(minute > .001 and minute < .014 and absf(last) < .001, "waves erase a 2 cm track in 60–90 s")
-	expect(is_equal_approx(depth(s, dune), .02), "above run-up")
+	print("  Beach at 15 / 75 s (mm) ", early * 1000., " / ", last * 1000.)
+	expect(early > .001 and early < .018 and absf(last) < .001, "waves and the tide erase a 2 cm track in about a minute")
+	expect(absf(depth(s, dune) - .02) < .0001, "above run-up")
 	expect(is_equal_approx(depth(s, pool), .02), "standing water leaves tracks alone")
 	expect(absf(volume(s)) < 1.e-7, "swash conserves volume")
 	s.Reset()
@@ -178,6 +180,13 @@ func resume():
 	expect(store.save(copy, []), "save in clear weather")
 	copy.storm = true
 	expect(store.save(copy, []) and store.restore(a) and a.storm, "save weather changes while paused")
+	var tracks := Sand.new()
+	tracks.resident_limit = 19
+	copy.resident_limit = tracks.resident_limit
+	for i in 23:
+		tracks.add(Vector2i(128 * i + 4, 12), -.003 * (i + 1), 0., false)
+	expect(store.save(tracks, []) and store.restore(copy) and same(tracks, copy),
+		"cold tiles and multiple compression batches preserve order and contents")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.path_for(0)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 

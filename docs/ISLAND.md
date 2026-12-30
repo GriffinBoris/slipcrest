@@ -10,8 +10,9 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Seven kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
-| The Blow | 900 … 2100, -1700 … 1300 | Open dunes that swallow the woods at their western edge. |
+| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
+| The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
+| Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
 | Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
 | Heron Flats | -120, -1500 | A shallow bay with mudflats and mangroves, which the tide covers. |
@@ -21,11 +22,11 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
 | Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans one at 760, 1762. |
-| Kite Field | 60, 670 | A grass plain with a disused airstrip and a hangar to drive through. |
+| Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in about half a minute. `tools/island/shape.py` holds the landforms and `bake.py` the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
 
@@ -36,7 +37,10 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 | `tint.bin` | 2048², 4 m | sRGB colour of the bare ground from afar, then track wear |
 | `state.bin` | 2048², 4 m | moisture, loose depth in 1/64 m, growth, spare |
 | `water.bin` | 2048², 4 m | u16 level of lakes and streams on the height scale, zero for none, then flow X and Z as signed bytes in 1/16 m/s |
-| `shore.bin` | 2048², 4 m | (raw - 128) · 4 metres inland, share of the ocean swell that reaches this point |
+| `shore.bin` | 2048², 4 m | u16 metres inland = raw / 16 - 2048, measured from the mean water line without stacks and pools, then the share of the ocean swell that reaches this point and a spare byte |
+| `tracks.bin` | list | i32 count, i32 points in each track, then X, Z and height of every point as f32, 2 m apart |
+
+The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
 
 A public repository keeps every version of a binary. Commit survey data at milestones only.
 

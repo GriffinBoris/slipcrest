@@ -6,10 +6,13 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Soil = preload("res://src/simulation/multiplayer/RoomSand.cs")
 const DT := 1./120.
 const DIG := 220
-const WET := Vector2(430.,-1369.)
-const DRY := Vector2(-5.,-145.)
-const CREEK := Vector2(216.,-2319.)
-const STRAND := Vector2(-413.,-2624.)
+# A level pool of Fern River, a dune at The Blow, the mud of Heron Flats, the wet sand of Long
+# Beach and the bed of Glass Lake.
+const WET := Vector2(-528.,-532.)
+const DRY := Vector2(1689.,288.)
+const MUD := Vector2(-75.,-1110.)
+const STRAND := Vector2(2404.,102.5)
+const LAKE := Vector2(1272.,-548.)
 var checks := 0
 var failures := 0
 
@@ -52,6 +55,10 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 	for step in 540:
 		if step<DIG:
 			m.step(DT,1.,1.,0.,0.,0.,false)
+			# Wet clay lets the locked front wheels creep. Hold the machine,
+			# so the depth of one patch can be compared.
+			m.p=Vector3(start.x,m.p.y,start.y)
+			m.v=Vector3(0.,m.v.y,0.)
 			p=m.wheels[-1].hit
 		host.settle(DT,88)
 		if step<DIG and host.collect():
@@ -92,11 +99,11 @@ func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
 	if kind==5 and start==WET:
 		print("  Maximum clearance at truck tread %.1f mm"%(1000.*high_clearance))
 		expect(high_clearance<.06,"truck cannot keep excavating below its tread")
-	if start==STRAND:
-		expect(active<-.025 and active>-.18 and settled<-.02,label+" packed beach supports a shallow rut")
+	if start in [STRAND,LAKE]:
+		expect(active<-.012 and active>-.2,label+" wet sand supports a shallow rut")
 	else:
 		expect(active<-.08 and settled<-.04,label+" meaningful cut remains")
-	expect(not packets and sent>300 and received==sent and guest.backlog==0 and backlog<=4,label+" all cuts accounted for")
+	expect(not packets and sent>150 and received==sent and guest.backlog==0 and backlog<=4,label+" all cuts accounted for")
 	expect(absf(mass(host))<.000002 and absf(mass(guest))<.000002,label+" settled volume")
 	expect(error<(.065 if stalls else .045 if delay>1 else .025),label+" depth error under power")
 	expect(aligned<(.055 if stalls else .003),label+" matched simulation time")
@@ -157,14 +164,15 @@ func run():
 	drive("rail",WET,2,1,false)
 	drive("dry",DRY,4,1,false)
 	drive("truck",WET,5,1,false)
-	drive("peat",CREEK,4,2,true)
+	drive("mud",MUD,4,2,true)
 	drive("packed strand",STRAND,4,2,true)
+	drive("lake bed",LAKE,2,1,false)
 	if "--stress" in OS.get_cmdline_user_args():
 		for vehicle in [1,3,5]:
 			drive("wet model %d stalls"%vehicle,WET,vehicle,2,true)
 			drive("wet model %d 67 ms"%vehicle,WET,vehicle,8,false)
 		for vehicle in [2,5]:
-			drive("peat model %d"%vehicle,CREEK,vehicle,2,true)
+			drive("mud model %d"%vehicle,MUD,vehicle,2,true)
 			drive("packed strand model %d"%vehicle,STRAND,vehicle,2,true)
 	print("Ford sync: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

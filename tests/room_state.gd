@@ -32,7 +32,7 @@ func browser():
 	expect(lobby.press("ok") == "host", "code-only by default")
 	lobby.press("up")
 	lobby.press("right")
-	expect(lobby.zone == 15 and lobby.press("ok") == "start", "drop zone opens the map without hosting")
+	expect(lobby.zone == spec.PlaceIds[1] and lobby.press("ok") == "start", "drop zone opens the map without hosting")
 	lobby.press("up")
 	expect(lobby.press("ok") == "public", "public is opt-in")
 	lobby.press("up")
@@ -53,6 +53,8 @@ func packet(group, id: int, position: Vector2, model: int) -> PackedByteArray:
 	m.spawn(position)
 	var data := PackedByteArray([id,0,model,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0])
 	data.append_array(FriendPoseApi.encode(m))
+	data.append_array(group.room.revisions())
+	data.resize(data.size()+22)
 	return data
 
 
@@ -87,14 +89,15 @@ func restored_cuts(g):
 	var host = RoomCampApi.new()
 	var guest = RoomCampApi.new()
 	var source = RoomSandApi.new()
-	var key := Vector2i(3, 2)
+	# Deep dune sand near the ride.
+	var key := Vector2i(278, -146)
 	var cell = key * spec.SandTile + Vector2i(10, 25)
 	source.add(cell, -16., .72, false)
 	source.add(cell + Vector2i.RIGHT, 3.5, 0., false)
 	host.saved[key] = true
 	source.add(cell + Vector2i.DOWN, -.025, 0., false)
 	host.reopen = true
-	g.riders[0].spawn(Vector2.ZERO)
+	g.riders[0].spawn(Vector2(1375., -740.))
 	var session := Group.new()
 	session.ground = source
 	var peer := preload("res://src/network/RoomRider.cs").new()
@@ -136,6 +139,55 @@ func restored_cuts(g):
 	room.you = 1
 
 
+func rider_marks(g):
+	var m = g.riders[0]
+	var clean := true
+	for far in [false, true]:
+		m.spawn(Vector2.ZERO)
+		m._crash(Vector3(11.,0.,0.),Vector3.ZERO)
+		g._falls(g.riders, DT)
+		if far:
+			m.p.x += 30.
+		for tick in 150:
+			if not far:
+				for i in 4:
+					var p := Vector3(i,0.,1.)
+					g.sand.imprint(p,p+Vector3.BACK*.05,.22,.5,1.,DT)
+			g._falls(g.riders,DT)
+			var bytes: int = g.sand.stream.Drain(8).size()
+			clean = clean and bytes == (0 if far else 4*spec.RideSandStride)
+		expect(g.falls[0].Contacts > 0 and clean, "thrown rider respects room sweep count and range")
+		g.clear_fall(0)
+	m.spawn(Vector2.ZERO)
+
+
+func thrown(g, room):
+	for id in [3, 4]:
+		var peer = room.peers[id]
+		var frame := packet(room, id, Vector2(id * 9., 0.), id)
+		frame[13] = 114
+		frame.resize(frame.size()+30)
+		frame.encode_half(frame.size()-32,9.)
+		frame.encode_float(54, 1.)
+		room._frame(g, frame)
+		expect(peer.model.physics.CrashVelocity.x==9. and peer.model.v.x==1.,"owner launch differs from the rolling machine")
+		peer.present(g, DT, 30., false, 0)
+		var before: Vector3 = peer.rig.joints.Helmet.global_position
+		for tick in 90:
+			room.step_peers(g, DT)
+			peer.present(g, DT, 30., false, 0)
+		expect(peer.rig.pilot.top_level == (id == 3), "only an uncaged room rider is thrown")
+		if id == 3:
+			expect(peer.rig.joints.Helmet.global_position.x > before.x + 2., "rider carries incoming motion")
+		expect(room.ground.stream.Drain(8).is_empty(), "a remote fall never writes local contacts")
+		frame[13] = 0
+		frame[12] += 1
+		room._frame(g, frame)
+		room.step_peers(g, DT)
+		peer.present(g, DT, 30., false, 0)
+		expect(not peer.rig.pilot.top_level, "reset takes the rider back to the machine")
+
+
 func run():
 	full_room_sand()
 	browser()
@@ -143,10 +195,6 @@ func run():
 	g.demo = true
 	root.add_child(g)
 	var offline = g.sand
-	var blocked := Group.new()
-	blocked.room._notice('{"you":1,"world":"000000000e00","code":"0210","name":"Dry Mesa","public":false}')
-	expect(blocked.room.you == 0 and blocked.room.reason.contains("Incompatible"), "public relay rejects a wash start")
-	expect(offline.field.Flooded, "offline starts flooded")
 	var room := Group.new()
 	g.session = room
 	g.menu_pad = -2
@@ -155,14 +203,8 @@ func run():
 	room.room._notice('{"roster":[[1,0]]}')
 	room.tick(g, 1.0 / 60.0)
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
-	expect(g.inside_area(Vector2(4200.,0.)) and g.inside_area(Vector2(-955.,1018.)) and g.inside_area(Vector2(430.,-1340.)), "all free ride districts share a room")
+	expect(g.inside_area(Vector2(3000.,0.)) and g.inside_area(Vector2(-2165.,1514.)) and g.inside_area(Vector2(1999.,-2202.)), "the whole island shares a room")
 	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
-	expect(not g.sand.field.Flooded and offline.field.Flooded, "network ride leaves local water untouched")
-	var here:Vector2 = g.area_center
-	g.area_center = Vector2(430.,-1340.)
-	room.rally.press(g,"left")
-	expect(room.rally.kind==spec.RallyCourse,"Heron Fork hidden in dry district even in range")
-	g.area_center = here
 	var local: Machine = g.riders[0]
 	local.p.x = 4100.
 	local.v.x = 25.
@@ -176,10 +218,21 @@ func run():
 		if i < 11:
 			room.room.seats[i] = i-1
 		var frame := packet(room,i,Vector2(i * 9.,0.), i%6)
-		expect(frame.size() == (318 if i%6 == 0 else 462), "fixed frame length")
+		expect(frame.size() == (348 if i%6 == 0 else 492), "fixed frame length")
 		room.room.incoming.append(frame)
 	room.tick(g, 1.0 / 60.0)
 	expect(room.peers.size() == 9 and not room.peers.has(11), "ten total, reject unknown sender")
+	g.cameras.append(preload("res://src/camera/ChaseCamera.cs").new())
+	var speaker = room.peers[3]
+	speaker.seen = Time.get_ticks_msec()
+	speaker.present(g, DT, 30., true, 0)
+	expect(speaker.motor != null, "fresh room pose sounds nearby")
+	speaker.seen -= 401
+	speaker.present(g, DT, 30., true, 0)
+	expect(speaker.motor == null, "stalled room pose stops its engine")
+	g.cameras.pop_back().free()
+	thrown(g, room)
+	rider_marks(g)
 	var first: Machine = room.peers[2].model
 	var original = first.p
 	var bad := packet(room,2,Vector2(19.,0.),2)

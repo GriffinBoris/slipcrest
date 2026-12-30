@@ -1,7 +1,7 @@
 extends SceneTree
 # Every machine clean, dusty, in fresh and in dried mud and rinsed by a deep
 # crossing. Set GRIME_STILLS to a folder to keep the pictures.
-# User arguments: machine=0 sky=0 site=16 state=mud ride
+# User arguments: machine=0 sky=0 site=28 state=mud ride
 const Game = preload("res://src/main.tscn")
 # Dust, then mud, dampness, rinsed share and wet height, then the tide line.
 const LOOKS := {
@@ -52,7 +52,7 @@ func run():
 	g.demo=true
 	root.add_child(g)
 	g.weather=int(option("sky","0"))
-	g.site=int(option("site","0"))
+	g.site=int(option("site","23"))
 	g.layout=0
 	g.prefs.scale=1.
 	for kind in option("machine","0,1,2,3,4,5").split(","):

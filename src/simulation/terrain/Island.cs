@@ -1,0 +1,190 @@
+using Godot;
+using static System.Math;
+using static Slipcrest.Simulation.MathEx;
+
+namespace Slipcrest.Simulation.Terrain;
+
+/// <summary>The survey of Slipcrest Island, written by tools/island/bake.py.
+/// Metres, X east, Z south, mean sea level at zero. One copy serves every world.
+/// shaders/island.gdshaderinc reads the same bytes with the same filters: a
+/// quadratic spline over the two-metre heights, and straight lines between the
+/// four-metre layers.</summary>
+internal static partial class Island
+{
+    internal const int Half = 4096, Fine = 4096, Coarse = 2048;
+    /// <summary>The seabed beyond the survey.</summary>
+    internal const double Abyss = -60;
+    private const double Edge = Half - 2;
+
+    private static readonly byte[] Relief = Read("height", Fine * Fine * 2);
+    private static readonly byte[] Shares = Read("cover", Coarse * Coarse * 8);
+    private static readonly byte[] Tints = Read("tint", Coarse * Coarse * 4);
+    private static readonly byte[] States = Read("state", Coarse * Coarse * 4);
+    private static readonly byte[] Flows = new byte[Coarse * Coarse * 2];
+    private static readonly ushort[] Levels = Pools(Read("water", Coarse * Coarse * 4));
+    private static readonly ushort[] Shores = Coast(Read("shore", Coarse * Coarse * 4));
+
+    internal static byte[] Read(string name, int length)
+    {
+        var data = Godot.FileAccess.GetFileAsBytes($"res://assets/island/{name}.bin");
+        if (data.Length != length)
+            throw new InvalidDataException($"Missing or invalid {name} survey. Run python3 tools/island/bake.py");
+        return data;
+    }
+
+    internal static double Height(double x, double z)
+    {
+        if (!(Abs(x) < Edge && Abs(z) < Edge)) return Abyss;
+        double u = (x + Half) * .5 + .5, v = (z + Half) * .5 + .5;
+        int i = (int)u, j = (int)v;
+        double f = u - i, g = v - j;
+        // The weights of the spline on the three nearest samples.
+        double a = .5 * (1 - f) * (1 - f), c = .5 * f * f, b = 1 - a - c;
+        int n = 2 * (i - 1 + (j - 1) * Fine);
+        double Row(int k) => a * Raw(k) + b * Raw(k + 2) + c * Raw(k + 4);
+        double p = .5 * (1 - g) * (1 - g), r = .5 * g * g;
+        return (p * Row(n) + (1 - p - r) * Row(n + 2 * Fine) + r * Row(n + 4 * Fine)) / 128 - 64;
+    }
+
+    private static int Raw(int at) => Relief[at] | Relief[at + 1] << 8;
+
+    /// <summary>A place between four samples of the four-metre layers.</summary>
+    private readonly ref struct Spot
+    {
+        private readonly int _at;
+        private readonly double _u, _v;
+
+        internal Spot(double x, double z)
+        {
+            double u = Clamp((x + Half) * .25, 0, Coarse - 1.000001), v = Clamp((z + Half) * .25, 0, Coarse - 1.000001);
+            _at = (int)u + (int)v * Coarse;
+            (_u, _v) = (u - (int)u, v - (int)v);
+        }
+
+        internal double Of(byte[] data, int wide, int channel)
+        {
+            int n = _at * wide + channel, below = n + Coarse * wide;
+            return Mix(Mix(data[n], data[n + wide], _u), Mix(data[below], data[below + wide], _u), _v);
+        }
+
+        internal double Of(ushort[] data, int wide, int channel)
+        {
+            int n = _at * wide + channel, below = n + Coarse * wide;
+            return Mix(Mix(data[n], data[n + wide], _u), Mix(data[below], data[below + wide], _u), _v);
+        }
+
+        internal byte Near(byte[] data, int wide, int channel) =>
+            data[(_at + (_u < .5 ? 0 : 1) + (_v < .5 ? 0 : Coarse)) * wide + channel];
+    }
+
+    /// <summary>The share of one material in the ground, from 0 to 1.</summary>
+    internal static double Share(double x, double z, Soil soil) => new Spot(x, z).Of(Shares, 8, (int)soil) / 255;
+
+    /// <summary>The properties of the ground, mixed from its materials.</summary>
+    internal static Mixture Ground(double x, double z)
+    {
+        var spot = new Spot(x, z);
+        Mixture result = default;
+        for (int k = 0; k < 8; k++)
+            if (spot.Of(Shares, 8, k) is > 0 and var share) result = result.Plus(Mixture.Of((Soil)k), share / 255);
+        return result;
+    }
+
+    internal static Soil Dominant(double x, double z)
+    {
+        var spot = new Spot(x, z);
+        int best = 0;
+        for (int k = 1; k < 8; k++)
+            if (spot.Near(Shares, 8, k) > spot.Near(Shares, 8, best)) best = k;
+        return (Soil)best;
+    }
+
+    /// <summary>The ground from afar, in the colours of a screen.</summary>
+    internal static Color Tint(double x, double z)
+    {
+        var spot = new Spot(x, z);
+        return new((float)spot.Of(Tints, 4, 0) / 255, (float)spot.Of(Tints, 4, 1) / 255, (float)spot.Of(Tints, 4, 2) / 255);
+    }
+
+    /// <summary>How far traffic has worn the ground, from 0 to 1.</summary>
+    internal static double Wear(double x, double z) => new Spot(x, z).Of(Tints, 4, 3) / 255;
+    internal static double Moisture(double x, double z) => new Spot(x, z).Of(States, 4, 0) / 255;
+    internal static double Growth(double x, double z) => new Spot(x, z).Of(States, 4, 2) / 255;
+
+    /// <summary>Metres of loose material over whatever a wheel cannot dig.</summary>
+    internal static double Loose(double x, double z) => new Spot(x, z).Of(States, 4, 1) / 64;
+
+    /// <summary>X is metres inland from the mean waterline, negative at sea. Y is the share of the ocean swell that arrives.</summary>
+    internal static Vector2 Shore(double x, double z)
+    {
+        var spot = new Spot(x, z);
+        return new((float)(spot.Of(Shores, 2, 0) / 16 - 2048), (float)(spot.Of(Shores, 2, 1) / 65535));
+    }
+
+    /// <summary>The level of a lake or stream at this point, even where the bed
+    /// stands above it, and minus 64 far from any.</summary>
+    internal static double Standing(double x, double z) => new Spot(x, z).Of(Levels, 1, 0) / 128 - 64;
+
+    /// <summary>The same for one sample of the survey.</summary>
+    internal static double Pool(int at) => Levels[at] / 128.0 - 64;
+
+    internal static Vector2 Flow(double x, double z)
+    {
+        var spot = new Spot(x, z);
+        return new((float)((spot.Of(Flows, 2, 0) - 128) / 16), (float)((spot.Of(Flows, 2, 1) - 128) / 16));
+    }
+
+    /// <summary>Whether water or mud can lie here at all.</summary>
+    internal static bool Soggy(double x, double z) => new Spot(x, z).Near(States, 4, 3) != 0;
+
+    // A lake is drawn and felt down to its very edge, so its level has to reach
+    // a little way under the bank. The spare state byte marks wet ground.
+    private static ushort[] Pools(byte[] water)
+    {
+        var level = new ushort[Coarse * Coarse];
+        for (int i = 0; i < level.Length; i++)
+        {
+            level[i] = (ushort)(water[4 * i] | water[4 * i + 1] << 8);
+            Flows[2 * i] = (byte)(water[4 * i + 2] ^ 128);
+            Flows[2 * i + 1] = (byte)(water[4 * i + 3] ^ 128);
+        }
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var from = (ushort[])level.Clone();
+            Parallel.For(1, Coarse - 1, row =>
+            {
+                for (int i = row * Coarse + 1; i < (row + 1) * Coarse - 1; i++)
+                {
+                    if (from[i] != 0) continue;
+                    int sum = 0, count = 0;
+                    foreach (int at in stackalloc[] { i - 1, i + 1, i - Coarse, i + Coarse })
+                    {
+                        if (from[at] == 0) continue;
+                        sum += from[at];
+                        count++;
+                    }
+                    if (count > 0) level[i] = (ushort)(sum / count);
+                }
+            });
+        }
+        // Anything the highest tide and its waves can reach is wet as well.
+        for (int i = 0; i < level.Length; i++)
+        {
+            int raw = Raw(2 * (i % Coarse * 2 + i / Coarse * 2 * Fine));
+            States[4 * i + 3] = (byte)(level[i] != 0 || States[4 * i] > 64 || raw < (64 + 3) * 128 ? 1 : 0);
+        }
+        return level;
+    }
+
+    // Two channels of sixteen bits, as the graphics card reads them.
+    private static ushort[] Coast(byte[] shore)
+    {
+        var level = new ushort[Coarse * Coarse * 2];
+        for (int i = 0; i < level.Length; i += 2)
+        {
+            level[i] = (ushort)(shore[2 * i] | shore[2 * i + 1] << 8);
+            level[i + 1] = (ushort)(shore[2 * i + 2] * 257);
+        }
+        return level;
+    }
+}

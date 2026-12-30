@@ -78,12 +78,14 @@ func run():
 	g.selection = [4, 5]
 	g.weather = 4
 	act("Ride")
-	for n in 3000:
+	for n in 7200:
 		if g.event.ended: break
 		var rider = g.riders[0]
 		var gate: Vector2 = g.event.course[g.event.run[0].next]
-		var steer := clampf(.016 * (rider.p.x - gate.x) + .083 * rider.v.x, -.23, .23)
-		g.advance(DT, [[1., 0., steer, 0., 0., false]])
+		var nose := Vector2(rider.basis.z.x, rider.basis.z.z)
+		var turn := nose.angle_to(gate - Vector2(rider.p.x, rider.p.z))
+		var speed: float = rider.v.dot(rider.basis.z)
+		g.advance(DT, [[clampf(.3 * (16. - speed) + .22, 0., 1.), 0., clampf(2.2 * turn, -1., 1.), 0., 0., false]])
 		if n % 24 == 0:
 			await process_frame
 	expect(g.event.ended and g.event.fresh_best, "record first sprint")

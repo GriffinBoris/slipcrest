@@ -19,18 +19,22 @@ internal sealed class Canopy(params ShaderMaterial[] ground)
 
     internal void Survey(CoastalForest forest, Vector2I center)
     {
-        if (center.Y * Size > High + Size * 5 || center.Y * Size < Low - Size * 5)
+        var origin = (Vector2)(center * Size) - Vector2.One * (Side / Density / 2);
+        Array.Clear(_map);
+        bool empty = true;
+        for (int z = center.Y - 5; z <= center.Y + 4; ++z)
+            for (int x = center.X - 5; x <= center.X + 4; ++x)
+                foreach (var tree in forest.At(new(x, z)))
+                {
+                    Stamp((tree.Point - origin) * Density - Vector2.One * .5f, tree);
+                    empty = false;
+                }
+        if (empty)
         {
             if (!_empty) Bind("canopy_window", Vector3.Zero);
             _empty = true;
             return;
         }
-        var origin = (Vector2)(center * Size) - Vector2.One * (Side / Density / 2);
-        Array.Clear(_map);
-        for (int z = center.Y - 5; z <= center.Y + 4; ++z)
-            for (int x = center.X - 5; x <= center.X + 4; ++x)
-                foreach (var tree in forest.At(new(x, z)))
-                    Stamp((tree.Point - origin) * Density - Vector2.One * .5f, tree);
         _staging.SetData(Side, Side, false, Image.Format.Rg8, _map);
         if (_texture == null)
         {

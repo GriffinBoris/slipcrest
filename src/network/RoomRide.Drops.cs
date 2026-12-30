@@ -1,6 +1,4 @@
 using Godot;
-using Slipcrest.Simulation.Terrain;
-using Slipcrest.World;
 using static System.Buffers.Binary.BinaryPrimitives;
 using static System.Math;
 
@@ -8,27 +6,26 @@ namespace Slipcrest.Runtime;
 
 public partial class RoomRide
 {
-    // The directory accepts Razorback. Newer rooms also advertise their
-    // exact start in two spare bytes of the regular free-ride beacon.
-    // Only the place ID is shared. Each client looks up its own start grid.
-    internal static bool UsesBeacon(int id) => id >= Places.Beach && Places.Get(id).Id == id;
+    // The directory knows one start. Rooms advertise their exact one in two
+    // spare bytes of the regular free-ride beacon. Only the place ID is shared.
+    // Each client looks up its own start grid.
+    internal static bool UsesBeacon(int id) => Places.Has(id);
     private const int Departure = 216;
     private const byte StartTag = 0x4b;
     private int _departure = -1, _inspected;
     private ulong _waitUntil;
-    protected override int StartSite => base.StartSite == Places.Razor && _departure >= 0
-        ? _departure : base.StartSite;
+    protected override int StartSite => _departure >= 0 ? _departure : base.StartSite;
 
     internal static void AdvertiseStart(Span<byte> beacon, int site)
     {
-        if (site != Places.Razor && !RoomRide.UsesBeacon(site)) return;
+        if (!UsesBeacon(site)) return;
         beacon[Departure] = StartTag;
         beacon[Departure + 1] = (byte)site;
     }
 
     private bool WaitingForStart()
     {
-        if (base.StartSite != Places.Razor || room.you == 1) return false;
+        if (room.you == 1) return false;
         // As with tide and terrain repair, use the oldest surviving member.
         // An old or silent room can only delay departure briefly. Keep the
         // incoming poses and contact history for normal processing on launch.
@@ -46,13 +43,13 @@ public partial class RoomRide
                 ReadUInt32LittleEndian(frame[2..]) != Rally.MAGIC || frame[2 + 49] != RoomPlay.EXT) continue;
             int site = frame[2 + Departure + 1];
             if (frame[2 + Departure] == StartTag)
-                _departure = site == Places.Razor || UsesBeacon(site) ? site : Places.Launch;
+                _departure = Places.Get(site).Id;
             return false;
         }
         return now < _waitUntil && room.incoming.Count < 512;
     }
 
-    // Two columns follow the strand and fit the clear lane at Alder Flats.
+    // Two columns fit a lane as narrow as a canyon or a beach at high water.
     // The directory's seat gives simultaneous arrivals different positions.
     private static Vector2 Grid(int seat, float angle)
     {
@@ -65,12 +62,10 @@ public partial class RoomRide
         if (!g.inside_area(at)) return false;
         var soil = ground.soil;
         double height = soil.Height(at.X, at.Y);
-        if (!double.IsFinite(height) || (at.Y < Coast.Blend && height < .43) ||
-            soil.Water(at.X, at.Y, height).Depth > .08 || soil.Support(at.X, at.Y).Y < .9f ||
-            ground.normal(at.X, at.Y, 1.0).Y < .92 || !soil.Forest.Clear(at, 3) ||
-            !BluffField.Clear(new(at.X, (float)height + 1, at.Y), 3)) return false;
+        if (!double.IsFinite(height) || soil.WaterLevel(at.X, at.Y) > height + .08 || soil.Support(at.X, at.Y).Y < .9f ||
+            ground.normal(at.X, at.Y, 1.0).Y < .92 || !soil.Forest.Clear(at, 3)) return false;
         var obstacles = g.landscape.obstacles;
-        if (obstacles.Deepest(new(at.X, (float)height + 1, at.Y), Vector3.Forward, 3, 0, World.WorldContacts.Obstacle(at)).W > 0)
+        if (obstacles.Deepest(new(at.X, (float)height + 1, at.Y), Vector3.Forward, 3, 0).W > 0)
             return false;
         foreach (var peer in peers)
         {

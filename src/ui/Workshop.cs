@@ -149,7 +149,8 @@ public partial class Workshop : RefCounted
         }
         if (idx >= 8 && g.riders.Count != 0)
         {
-            Tire tire = g.riders[0].As<Machine>().wheels[idx == 8 ? 0 : -1].As<Tire>();
+            var wheels = g.riders[0].As<Machine>().wheels;
+            Tire tire = wheels[idx == 8 ? 0 : wheels.Count - 1].As<Tire>();
             return string.Format(CultureInfo.InvariantCulture, "{0:F1} PSI", tire.psi);
         }
         return OPTIONS[idx].AsGodotArray()[settings(g, g.mechanic, model)[idx].AsInt32()].AsString();
@@ -205,7 +206,7 @@ public partial class Workshop : RefCounted
                 {
                     unlocked.Add(4);
                 }
-                if (g.atlas.has_sundial) unlocked.Add(5);
+                if (g.atlas.every_track) unlocked.Add(5);
                 setup[index] = unlocked[Mathf.PosMod(unlocked.IndexOf(setup[index]) + direction, unlocked.Count)].AsInt32();
             }
             else
@@ -343,8 +344,8 @@ public partial class Workshop : RefCounted
                 }
                 if (k == 5)
                 {
-                    unlocked = g.atlas.has_sundial;
-                    requirement = $"CANYON TRAILS    {g.atlas.trail_count} / 13";
+                    unlocked = g.atlas.every_track;
+                    requirement = $"TRACKS    {g.atlas.trail_count} / {Gameplay.TrailBook.Count}";
                 }
                 ui.Call("txt", p, OPTIONS[7].AsGodotArray()[k].AsString().ToUpperInvariant(), 26, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
                 ui.Call("txt", p + new Vector2(577.0f, 0.0f), unlocked ? "AVAILABLE" : requirement, 18, unlocked ? ui.Get("CYAN").AsColor() : ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 2);
@@ -519,7 +520,7 @@ public partial class Workshop : RefCounted
         ui.Call("txt", pos + new Vector2(590.0f, 0.0f), "COLD   /   ±3 PSI", 18, ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 2);
         for (int j = 0; j < 2; j++)
         {
-            Tire wheel = m.wheels[j == 0 ? 0 : -1].As<Tire>();
+            Tire wheel = m.wheels[j == 0 ? 0 : m.wheels.Count - 1].As<Tire>();
             Vector2 p = pos + new Vector2(0.0f, (float)(78.0 + j * 114.0));
             Color color = title == LABELS[8 + j].AsString() ? ui.Get("ORANGE").AsColor() : ui.Get("CYAN").AsColor();
             ui.Call("txt", p, j == 0 ? "FRONT" : "REAR", 23, ui.Get("DIM").AsColor(), ui.Get("DISPLAY").As<Font>());

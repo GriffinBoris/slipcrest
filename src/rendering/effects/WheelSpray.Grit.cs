@@ -237,8 +237,7 @@ public partial class WheelSpray
             if (v.Y < .4)
             {
                 double floor = sand.Height(p.X, p.Z);
-                if (p.Y < 1.55f && p.Z < Coast.Blend || sand.Flooded && Wash.Contains(p.X, p.Z))
-                    if (p.Y <= Surf.Waterline(p.X, p.Z, sand.SeaClock, sand.Flooded)) continue;
+                if (p.Y <= sand.WaterLevel(p.X, p.Z)) continue;
                 if (p.Y <= floor)
                 {
                     // One skip for a sufficiently fast, dry, glancing impact.

@@ -14,18 +14,13 @@ struct Lumps {
 	float sky;
 	float cover;
 };
-// How strongly each field shows on ground no tire has touched. Open is zero on
-// a prepared road. Prepared yards, salt and washed beach stay smooth.
-vec2 lump_cover(vec2 p,vec2 zone,float open){
-	open*=(1.-playa(p))*(1.-.94*yard(p));
-	if(open<=0.)return vec2(0.);
-	float worked=mix(.36,1.22,smoothstep(.30,.72,noise(p*.043+5.)));
-	float broken=.85*smoothstep(.56,.80,noise(p*.071-9.));
-	if(p.y< -1960.){
-		float dry=smoothstep(5.,30.,zone.y)*(1.-smoothstep(.05,.42,abs(zone.x)));
-		return open*vec2(worked*dry,mix(broken*dry,.8,smoothstep(.10,.55,zone.x)));
-	}
-	return open*vec2(worked,broken);
+// How strongly each field shows on ground no tire has touched. Traffic, water
+// and rock leave it smooth, and loose sand slides smooth again on a steep face.
+vec2 lump_cover(vec2 p,Land land,vec2 lean){
+	float worked=mix(.10,.42,smoothstep(.30,.72,noise(p*.043+5.)));
+	float broken=.30*smoothstep(.56,.80,noise(p*.071-9.));
+	float hold=(1.-smoothstep(.24,.60,length(lean)))*(1.-land.wear);
+	return hold*vec2(worked*land.soft.x,mix(broken*land.soft.x,.7,smoothstep(.1,.6,land.soft.z+land.soft.w)));
 }
 float lump_height(vec2 p,vec2 cover,float pitch){
 	float h=0.;
@@ -33,28 +28,15 @@ float lump_height(vec2 p,vec2 cover,float pitch){
 	if(cover.y>.004)h+=cover.y*LUMP_TILE.y*(textureLod(clod_map,p/LUMP_TILE.y,log2(max(1.,pitch*1024./LUMP_TILE.y))).r-.5);
 	return h*LUMP_DEPTH;
 }
-// Loose sand slides smooth again on a steep face.
-float lump_hold(vec2 slope){return 1.-smoothstep(.24,.60,length(slope));}
-// Dry sand runs back into a soft pile. Peat and mud hold together and break
-// into clods. X of the coastal material is the woodland floor.
-float crumble(float grove){
-	return mix(.28,1.,smoothstep(.05,.40,grove));
+// Dry sand runs back into a soft pile. Peat and mud break into clods.
+float crumble(Land land){
+	return mix(.28,1.,smoothstep(.1,.5,land.soft.z+land.soft.w+.4*land.soft.y));
 }
-// What the mesh, the stones and the grass rise by. Cover is the untouched
-// ground, and the bank a tire has thrown up breaks into clods of its own.
-float lump_lift(vec2 p,vec2 cover,float cut,float grove,float span,float pitch){
+// The rise of the lumps. The bank a tire has thrown up breaks into clods of its own.
+float lump_lift(vec2 p,vec2 cover,float cut,float clod,float span,float pitch){
 	if(span>38.)return 0.;
-	cover=max(cover,vec2(0.,smoothstep(.001,.027,cut)*crumble(grove)));
+	cover=max(cover,vec2(0.,smoothstep(.001,.027,cut)*clod));
 	return (1.-smoothstep(18.,38.,span))*lump_height(p,cover,pitch);
-}
-// The same rise for a stone or a blade, which has no slope of its own yet.
-float lump_rise(vec2 p,float open,float cut,float span){
-	if(span>38.)return 0.;
-	vec2 zone=p.y< -1960.?coast_material(textureLod(region_layers,coast_uv(p),0.)):vec2(0.);
-	vec2 e=vec2(1.54,0.);
-	vec2 slope=vec2(base(p-e.xy)-base(p+e.xy),base(p-e.yx)-base(p+e.yx))/(2.*e.x);
-	float clean=(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));
-	return lump_lift(p,lump_cover(p,zone,open)*lump_hold(slope)*clean,cut,zone.x,span,cell_pitch*max(.25,span*.02/cell_pitch));
 }
 Lumps lumps_at(vec2 p,vec2 cover,vec2 dx,vec2 dy){
 	Lumps l=Lumps(0.,vec2(0.),1.,max(cover.x,cover.y));

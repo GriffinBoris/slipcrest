@@ -90,6 +90,8 @@ func tumble(kind: int, speed: float) -> int:
 		if caged and m.disabled > 0. and lay == 0:
 			early = m.v.length() > .8
 			lay = i
+			m.get_up()
+			twin.get_up()
 		if m.disabled <= 0. and m.crash_count > 0:
 			break
 		if m.basis.y.y > .9 and m.v.length() < .3 and i > 240:
@@ -138,6 +140,10 @@ func capsized(kind: int):
 			expect(m.v.length() < .8 and m.basis.y.y < .5, kind, "offers the reset at rest")
 			expect(m.p.z > 2. and m.p.z < 40. and m.sand.shifted > cut, kind, "plows to a stop, %.0f m" % m.p.z)
 			expect(m.impact < .5, kind, "comes to rest without a blow")
+			expect(m.can_rise, kind, "need not wait once it lies still")
+		if offered >= 0 and i == offered + 240:
+			expect(m.disabled > 0., kind, "lies there until the driver wants up")
+			m.get_up()
 		if offered >= 0 and m.disabled <= 0.:
 			break
 	expect(offered > 0 and offered < 700, kind, "lies still in %.1f s" % (offered * DT))

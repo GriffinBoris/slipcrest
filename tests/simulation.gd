@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Boundaries where the fixed-step simulation exchanges data with Godot.
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Timeline = preload("res://src/simulation/multiplayer/InputTimeline.cs")
 const Riders = preload("res://src/simulation/multiplayer/RiderWorld.cs")
@@ -31,7 +32,7 @@ func _initialize():
 
 
 func contacts():
-	var s := Sand.new()
+	var s := Dunes.new()
 	# Reference from the pre-migration solver. Cross a corner with a
 	# powered, slipping tread and then let its thrown bank fall back.
 	for i in 45:
@@ -44,7 +45,7 @@ func contacts():
 	expect(s.tiles.size() == 4, "corner crosses four tiles")
 	expect(absf(s.shifted - .06822736) < .0001, "matched displaced volume")
 	expect(absf(s.offset(5.2, 0.) + .21912755) < .004, "matched groove depth")
-	var original := s.pending_cells()
+	var original: Array = s.pending_cells()
 	expect(original.size() == s.pending_slopes, "save includes every outstanding slope")
 	s.reseed(10)
 	expect(not s.pending_slopes and s.soil.Samples == 0, "a fresh bed carries no old work")
@@ -76,17 +77,17 @@ func tile_ownership():
 
 func working_set():
 	var s := Sand.new()
-	# A sequence of repeated rail slides spans about 140 modified patches.
-	for i in 150:
+	# One long slide over open sand spans about 250 modified patches.
+	for i in 250:
 		s.add(Vector2i(i * spec.SandTile, 0), -.125, .75, false)
 	var loaded: int = s.soil.PageLoads
 	for i in 500:
 		s.pixel(i * spec.SandTile, -spec.SandTile)
-	for i in 150:
+	for i in 250:
 		s.pixel(i * spec.SandTile, 0)
 	expect(s.soil.PageLoads == loaded, "unmodified terrain leaves the working set intact")
 	var original := s.encoded_patch(Vector2i.ZERO)
-	for i in range(150, 220):
+	for i in range(250, 350):
 		s.add(Vector2i(i * spec.SandTile, 0), .016, 0., false)
 	loaded = s.soil.PageLoads
 	expect(is_equal_approx(s.pixel(0, 0), -.125) and s.soil.PageLoads == loaded + 1, "bounded cache reloads an evicted patch")
@@ -96,8 +97,8 @@ func working_set():
 func interrupted_landing():
 	# A crash can leave a wheel halfway through its travel at speed. That
 	# must not kick a fresh spawn.
-	var crashed = MachineApi.Create(Sand.new(), spec.MachineRail)
-	var fresh = MachineApi.Create(Sand.new(), spec.MachineRail)
+	var crashed = MachineApi.Create(Dunes.new(), spec.MachineRail)
+	var fresh = MachineApi.Create(Dunes.new(), spec.MachineRail)
 	crashed.wheels[0].hop = 9.
 	for m in [crashed, fresh]:
 		m.spawn(Vector2.ZERO)

@@ -1,10 +1,7 @@
+// The live surface: the survey, the relief over it and every track cut into it.
 #include "res://shaders/clouds.gdshaderinc"
-#include "res://shaders/coast.gdshaderinc"
-uniform sampler2D height_tex : repeat_enable, filter_linear;
-uniform sampler2D flow_tex : repeat_enable, filter_linear;
-uniform sampler2D relief_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D loam_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D horizon_tex : repeat_enable, filter_linear;
+#include "res://shaders/island.gdshaderinc"
+#include "res://shaders/relief.gdshaderinc"
 uniform sampler2DArray cuts : repeat_disable, filter_linear;
 uniform sampler2DArray substrate_grid : repeat_disable, filter_linear;
 uniform sampler2DArray density_grid : repeat_disable, filter_linear;
@@ -16,100 +13,9 @@ uniform float distant_count;
 uniform vec2 patch_center;
 uniform int climate;
 uniform vec2 evening;
-uniform sampler2D region_height : repeat_disable, filter_linear;
-uniform sampler2D region_layers : repeat_disable, filter_linear;
-// Fine ground for whole places, four samples per metre. The light holds the
-// normal of the bed, its bare rock and the open sky. See Slab.cs.
-uniform sampler2DArray slabs : repeat_disable, filter_linear;
-uniform sampler2DArray slab_light : repeat_disable, filter_linear_mipmap_anisotropic;
-uniform sampler2D twilight_tex : repeat_enable, filter_linear;
 uniform float cell_pitch;
-// Topography is signed relief relative to the erg. Blue records bedrock
-// exposure, alpha an inverse trail distance.
-vec2 sundial_uv(vec2 p){
-	return (p+vec2(2049.,1537.))/vec2(4096.,10240.);
-}
-// Texture coordinates and layer of the slab at a point. The layer is negative outside.
-vec3 slab_uv(vec2 p){
-	vec2 at=p-vec2(-1728.,764.);
-	bool inside=all(greaterThanEqual(at,vec2(0.))) && all(lessThan(at,vec2(511.75)));
-	return vec3((at*4.+.5)/2048.,inside?0.:-1.);
-}
-bool in_canyon(vec2 p){
-	return all(lessThan(abs(p-vec2(0.,512.)),vec2(2044.)));
-}
-vec2 sundial(vec2 p){
-	if(!in_canyon(p))return vec2(0.);
-	vec2 local=textureLod(region_layers,sundial_uv(p),0.).ba;
-	vec3 slab=slab_uv(p);
-	if(slab.z>=0.)local.x=textureLod(slab_light,slab,0.).b;
-	return local;
-}
-float canyon_height(vec2 p){
-	if(!in_canyon(p) || (abs(p.x)<270. && p.y> -280. && p.y<270.))return 0.;
-	return textureLod(region_height,sundial_uv(p),0.).r*511.9921875-256.;
-}
-// Height of the desert, before the canyon and the coast change it.
-float dunes(vec2 p){
-	return textureLod(height_tex,(p+2.)/16384.,0.).r*511.9921875-128.;
-}
-// How deep this point lies in the shade of a ridge at noon or at dusk, then
-// bare rock and the inverse trail distance.
-vec3 geology(vec2 p){
-	float gold=climate==1?1.:0.;
-	if(climate==4)gold=evening.x*(1.-evening.y);
-	bool shore=p.y< -1536.;
-	float inland=shore?smoothstep(-1960.,-1536.,p.y):smoothstep(1710.,2038.,max(abs(p.x),abs(p.y-512.)));
-	float occ=0.;
-	if(inland>0.){
-		vec2 uv=(p+2.)/16384.;
-		occ=textureLod(horizon_tex,uv,0.).r;
-		if(gold>0.)occ=mix(occ,textureLod(twilight_tex,uv,0.).r,gold);
-		if(!shore && inland>=1.)return vec3(occ,0.,0.);
-	}
-	vec4 local=textureLod(region_layers,shore?coast_uv(p):sundial_uv(p),0.);
-	vec3 slab=slab_uv(p);
-	if(slab.z>=0.)local.b=textureLod(slab_light,slab,0.).b;
-	vec2 depths=min(vec2(1.),local.rg*local.rg*18.926);
-	occ=mix(mix(depths.r,depths.g,gold),occ,inland);
-	return shore?vec3(occ,clamp(-coast_material(local).x,0.,1.),0.):vec3(occ,local.ba);
-}
-float yard(vec2 p){
-	vec2 d=p-(p.x<0.?vec2(-214.,-238.):vec2(338.,370.));
-	return (p.x<0.?1.:.79)*(1.-smoothstep(p.x<0.?39.:36.,69.,length(d)));
-}
-float coast_base(vec2 p){
-	return p.y<= -3072.?-24.:textureLod(region_height,coast_uv(p),0.).r*255.99609375-96.;
-}
-float base(vec2 p){
-	if(p.y < -1536.){
-		if(p.y<= -3072.)return -24.;
-		float coast=coast_base(p);
-		if(p.y<= -1960.)return coast;
-		return mix(coast,dunes(p),smoothstep(-1960.,-1536.,p.y));
-	}
-	float h=dunes(p)+canyon_height(p);
-	vec3 slab=slab_uv(p);
-	if(slab.z>=0.)return h+textureLod(slabs,slab,0.).r*127.998046875-64.;
-	if(abs(p.x)<12. && p.y>30. && p.y<65.){
-		float rise=.55*smoothstep(30.,42.,p.y)*(1.-smoothstep(53.,65.,p.y));
-		return h+rise*(1.-smoothstep(4.,12.,abs(p.x)));
-	}
-	if(p.x<-536.||p.x>426.||p.y< -326.||p.y>810.||(p.x>=-120.&&p.x<=249.))return h;
-	vec2 site=p.x<0.?vec2(-214.,-238.):vec2(338.,370.);
-	float d=distance(site,p);
-	if(d<88.)return mix(dunes(site),h,smoothstep(43.,88.,d));
-	vec2 off=p-vec2(-484.,390.);
-	if(abs(off.x)<52. && off.y> -30. && off.y<420.){
-		float lane=(1.-smoothstep(11.,52.,abs(off.x)))*smoothstep(-30.,12.,off.y)*(1.-smoothstep(365.,420.,off.y));
-		float section=clamp(floor((off.y-18.)/57.),0.,5.);
-		float y=off.y-18.-section*57.;
-		float lip=smoothstep(0.,16.,y)*(1.-smoothstep(16.,27.,y));
-		float land=smoothstep(27.,38.,y)*(1.-smoothstep(38.,56.,y));
-		return mix(h,dunes(vec2(-484.,390.))+(lip+.67*land)*(2.9+.34*section),lane);
-	}
-	return h;
-}
+uniform sampler2D sand_table : repeat_enable, filter_linear;
+
 // Texture arrays are recycled on the CPU. Only read an explicitly mapped
 // world tile. Clamping an invalid layer or wrapping a coordinate would
 // project a previous skid down a row of unrelated sand.
@@ -171,125 +77,24 @@ float noise(vec2 p){
 	return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),
 	           mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);
 }
-const vec2 across=vec2(.934,.357);
-const vec2 downwind=vec2(-.357,.934);
+// The trade wind that laid the dunes, and the line across it. As StormFront.
+const vec2 across=vec2(.958,.287);
+const vec2 downwind=vec2(-.287,.958);
 vec2 wind(vec2 p){
 	return vec2(dot(p,across),dot(p,downwind));
 }
 
-// Salt over silt, where two lakes dried out. Match TerrainField.Playa.
-float playa(vec2 p){
-	if(p.x>700.){
-		float r=length((p-vec2(1330.,-560.))/vec2(330.,760.));
-		return 1.-smoothstep(.83,1.04,r+.03*sin(.021*p.y+1.7*sin(.013*p.x)));
-	}
-	vec2 q=(p+vec2(910.,545.))*vec2(.69,1.);
-	q.y+=q.x*.13;
-	return 1.-smoothstep(67.,145.,length(q));
+// Integer sites match grain() around the origin. Filtering the four values
+// in hardware replaces four rounds of integer hashing per noise sample.
+vec4 site_data(vec2 site){
+	return texelFetch(sand_table,(ivec2(site)+ivec2(512))&ivec2(1023),0);
 }
-// Match Sand.wind_bed down to the half texel. R stores elevation in
-// 1.25 mm increments. It bends the ground and the silhouette. Lit on its own
-// from afar it reads as giant ripples, so the pixels leave it alone.
-float relief_gain(vec2 p){
-	if(p.y < -1960.){
-		vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
-		return (1.-.98*smoothstep(.03,.82,abs(zone.x)))*smoothstep(-12.,46.,zone.y);
-	}
-	vec2 q=mod(p+8192.,16384.)-8192.;
-	float edge=max(abs(q.x),abs(q.y-174.)-420.);
-	float pad=max(abs(q.x),abs(q.y));
-	return smoothstep(2.8,8.5,pad)*mix(.18,1.,smoothstep(2.6,6.7,edge))*(1.-playa(p));
-}
-// Same two world-wrapped noise bands as Sand.flow_at. RG bends the
-// wind, B accumulates mobile sand and A exposes the older banks.
-vec4 flow_at(vec2 p){
-	vec2 uv=p/16384.;
-	vec2 a=vec2(41.*uv.x+17.*uv.y,41.*uv.y-17.*uv.x);
-	vec2 b=vec2(13.*uv.x-8.*uv.y,13.*uv.y+8.*uv.x);
-	vec4 gust=textureLod(flow_tex,a+.5/256.,0.);
-	vec4 front=textureLod(flow_tex,b+.5/256.,0.);
-	vec2 q=mod(p+8192.,16384.)-8192.;
-	float edge=max(abs(q.x),abs(q.y-174.)-420.);
-	return (gust*1.42+front*1.04-1.23)*smoothstep(5.,17.,edge);
-}
-float relief_sample(vec2 p,float lod){
-	float gain=relief_gain(p)*(1.-.94*yard(p));
-	if(gain<=0. || (p.y< -1960. && gain<.0201))return 0.;
-	vec4 flow=flow_at(p);
-	vec2 d=vec2(2.2*flow.r+.44*flow.b,2.65*flow.g-.38*flow.a);
-	vec2 at=(p+d)/16384.;
-	vec2 other=(p+vec2(-d.y,d.x))/16384.;
-	vec2 a=vec2(dot(at,vec2(479.,181.)),dot(at,vec2(-181.,479.)));
-	vec2 b=vec2(dot(other,vec2(191.,147.)),dot(other,vec2(-151.,219.)));
-	float deposit=clamp(1.+.69*flow.b-.47*flow.a,.21,1.36);
-	float bank=clamp(.64+.59*flow.a-.18*flow.b,.14,1.18);
-	float hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod)).r;
-	float lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99)).r;
-	return (deposit*(hi*255.-128.)+bank*(lo*255.-128.))*.00125*gain;
-}
-// Match Coast.Soil. Hummocks, drains and roots on the woodland floor, then the
-// worn step where the turf ends above the water table. The trees are fixed to
-// this ground, so the wind phase does not move it. X is height, YZ its
-// gradient and W the height before the step, which decides where water stands.
-// A caller south of the woods line can pass the soil type and height it has read.
-vec4 loam_at(vec2 p,float lod,float peat,float level){
-	float cover=smoothstep(.10,.62,peat);
-	if(cover==0.)return vec4(0.);
-	const mat2 near=mat2(vec2(.92,.38),vec2(-.38,.92));
-	const mat2 wide=mat2(vec2(.36,-.31),vec2(.31,.36));
-	vec4 a=textureLod(loam_tex,near*p/16.+.5/512.,max(0.,lod))*255.-128.;
-	vec4 b=textureLod(loam_tex,wide*p/16.+vec2(190.5,310.5)/512.,max(0.,lod-1.07))*255.-128.;
-	float h=(.62*a.r+.80*b.r)*.00125;
-	vec2 slope=(.62*(a.gb*near)+.80*(b.gb*wide))/224.;
-	float t=level+1.1*h-.38;
-	float edge=clamp((t+.022)/.044,0.,1.);
-	float worn=t>0.?1.-smoothstep(.25,1.1,t):1.-smoothstep(.10,.50,-t);
-	float step_height=.065*worn*(edge*edge*(6.-4.*edge)-1.);
-	slope*=1.+1.1*.065*worn*12.*edge*(1.-edge)/.044;
-	return cover*vec4(h+step_height,slope,h);
-}
-vec4 loam_sample(vec2 p,float lod){
-	if(p.y> -1960.)return vec4(0.);
-	return loam_at(p,lod,coast_material(textureLod(region_layers,coast_uv(p),0.)).x,coast_base(p));
-}
-// Match Coast.Standing. Water lies level in the hollows of the low ground. A
-// rut has to be cut deeper before it reaches the same water table.
-float standing(float soil,float cut,float level,float grade){
-	float table=mix(.075,.022,1.-smoothstep(-.030,-.012,soil));
-	table=mix(table,.32,smoothstep(.50,1.75,level));
-	return -soil-cut-table-.2*smoothstep(.06,.15,grade)-.1*(1.-smoothstep(-.02,.05,level));
-}
-float grounded_sheet(vec2 p,float span){
-	float lod=log2(max(1.,span*.38));
-	return (relief_sample(p,lod)+loam_sample(p,lod).x)*(1.-smoothstep(44.,132.,span));
-}
-// Match TerrainField.Sheet in the contact solver. The high-frequency optical grain
-// sits on this softer layer, which actually moves the hubs and suspension.
-vec2 sheet(vec2 p){
-	vec4 flow=flow_at(p);
-	vec2 t=(p+vec2(3.7*flow.g,-3.2*flow.r))*(TAU/16384.);
-	float fold=sin(812.*t.x+351.*t.y+1.53*sin(222.*t.y-173.*t.x));
-	float pocket=cos(533.*t.y-229.*t.x+1.21*fold);
-	float softness=clamp(.58+.23*fold+.29*pocket+.27*flow.b-.16*flow.a,.10,.99);
-	float swell=sin(1753.*t.y-732.*t.x+1.61*fold+.76*pocket+3.1*flow.b);
-	float curl=cos(2743.*t.x+2292.*t.y+1.47*swell+2.2*flow.a);
-	float chop=sin(6113.*t.y-1032.*t.x+1.87*curl+fold);
-	return vec2((.038*swell+.017*curl+.008*chop)*(.33+.79*softness)*(1.-.86*playa(p))*(1.-.94*yard(p)),mix(softness,.08,yard(p)));
+float bed_noise(vec2 p){
+	vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
+	return textureLod(sand_table,(floor(p)+f+512.5)/1024.,0.).r;
 }
 
-// Alternative to the fixed noon and dusk horizons when the direction
-// sweeps through both hemispheres. March the actual height data
-// out to the next ridge. The shadow cascades handle local features.
-float solar_horizon(vec2 p, float h){
-	if(key_ray.y>.61)return 0.;
-	vec3 step_ray=key_ray/max(.21,length(key_ray.xz));
-	float occlusion=0.;
-	float distance_m=4.;
-	for(int i=0;i<12;i++){
-		float sample_y=base(p+step_ray.xz*distance_m);
-		float delta=sample_y-h-step_ray.y*distance_m;
-		occlusion=max(occlusion,(delta-.13)/(.78+distance_m*.022));
-		distance_m*=1.52;
-	}
-	return clamp(occlusion,0.,1.)*(1.-smoothstep(.44,.61,key_ray.y));
+// The drawn ground for things that stand on it, with the tracks in it.
+float surface_at(vec2 p,Land land,float cut,float span){
+	return base(p)+cut+ground_lift(p,land,span).x;
 }

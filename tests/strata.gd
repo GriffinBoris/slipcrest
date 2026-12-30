@@ -60,21 +60,14 @@ func sum_mass(s: Sand) -> float:
 
 func bed_profile():
 	var s = Sand.new()
-	var first = s.profile(-1240., 651., .88)
-	# North of the shelf the substrate is submerged. Compare dry tiles.
-	var seam = s.profile(-1240. + spec.SandPeriod, 651. + spec.SandPeriod, .88)
-	expect(s.profile(-1240. + spec.SandPeriod, 651. - spec.SandPeriod, .88).y == 1.,
-		"submerged substrate stays saturated north of the coast")
-	expect(seam.is_equal_approx(first), "damp pockets and sheet thickness meet across the seam")
-	expect(s.profile(-1240., 651., .22).x < first.x, "looser wind deposits run deeper")
-	expect(s.profile(1330., -600., .7).y == 0., "salt flat remains dry")
+	expect(s.profile(1700., 280., .22).x < s.profile(1700., 280., .88).x, "looser wind deposits run deeper")
 	var low := 1.
 	var high := 0.
 	for i in 170:
 		var wet = s.profile(i * 2., i * 1.6, .5).y
 		low = minf(low, wet)
 		high = maxf(high, wet)
-	expect(high - low > .58, "relative moisture varies across the same desert")
+	expect(high - low > .58, "relative moisture varies across the same dunes")
 
 
 func floor_memory():

@@ -4,6 +4,8 @@ extends SceneTree
 # live, but drawing and physics are deliberately outside each timing sample.
 const Ground = preload("res://src/rendering/terrain/GroundMesh.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+# North from the dry hills into the woods of Fern River.
+const X := -400
 const Metrics = preload("res://tests/ManagedMetrics.cs")
 
 
@@ -20,7 +22,7 @@ func run():
 	var field=Ground.new()
 	root.add_child(field)
 	field.setup(Sand.new(),2,null)
-	field.sync(Vector3(214,3,-567))
+	field.sync(Vector3(X,30,200))
 	await process_frame
 	var metrics:=Metrics.new()
 	var start:int=metrics.AllocatedMiB
@@ -28,9 +30,9 @@ func run():
 	var slow:=0
 	var slow_z:=0
 	var pace:bool="--pace" in OS.get_cmdline_user_args()
-	for z in range(-600,-2690,-2):
+	for z in range(198,-1100,-1):
 		var t:=Time.get_ticks_usec()
-		field.sync(Vector3(214,3,z))
+		field.sync(Vector3(X,30,z))
 		var elapsed:=Time.get_ticks_usec()-t
 		samples.append(elapsed)
 		if elapsed>slow:
@@ -38,13 +40,13 @@ func run():
 			slow_z=z
 		# Give the asynchronous loads time to finish in the approach
 		# band. Without --pace this stresses a fast camera relocation.
-		if pace and z>-1225 and z<=-1000: OS.delay_msec(16)
+		if pace and z<=-100 and z>-400: OS.delay_msec(16)
 		if z%32==0: await process_frame
 	samples.sort()
 	var canopy:Texture2D=field.material.get_shader_parameter("canopy")
 	var first:Vector3=field.material.get_shader_parameter("canopy_window")
 	var ok:=canopy!=null and first.z>0
-	print("Coastal stream %d updates, pace %s, p95 %.2f ms, p99 %.2f ms, peak %.2f ms at z=%d, %d MiB allocated"%[
+	print("Woodland stream %d updates, pace %s, p95 %.2f ms, p99 %.2f ms, peak %.2f ms at z=%d, %d MiB allocated"%[
 		samples.size(),pace,samples[floori(samples.size()*.95)]*.001,
 		samples[floori(samples.size()*.99)]*.001,slow*.001,slow_z,metrics.AllocatedMiB-start])
 	field.free()

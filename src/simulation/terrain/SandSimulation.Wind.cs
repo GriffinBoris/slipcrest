@@ -24,7 +24,7 @@ public partial class SandSimulation
     private double Exposure(Vector2I key)
     {
         double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
-        const double dx = -.357 * 8, dz = .934 * 8;
+        const double dx = StormFront.X * 8, dz = StormFront.Z * 8;
         double h = Base(x, z), rise = h - Base(x - dx, z - dz);
         double fall = h - Base(x + dx, z + dz);
         return (1 + .65 * Smooth(.15, 2.4, rise + fall)) * (1 - .82 * Smooth(.4, 2.5, -rise));
@@ -40,11 +40,11 @@ public partial class SandSimulation
         double interval = Max(4, patches * (128.0 / 120));
         double speed = Air.Length();
         var center = new Vector3((float)((key.X + .5) * Side * Pitch), 0, (float)((key.Y + .5) * Side * Pitch));
-        double blown = Front.GaleSeconds(center, interval);
+        var (blown, way) = FrontsEnabled ? StormFront.Gale(SeaClock, WindSeed, center, interval) : default;
         double moved = Hop(patch, row, Air, 0, Min(.34, 1 - Exp(-patch.Exposure * Transport(speed) * (interval - blown))));
         if (blown > .01)
         {
-            var air = Air + StormFront.Downwind * (float)StormFront.Force;
+            var air = Air + way * (float)StormFront.Force;
             double load = patch.Exposure * Transport(air.Length()) * blown;
             // Eddies throw the grains to both sides, so ruts that lie along the
             // wind fill as well. Strong wind takes several short hops.
@@ -60,8 +60,10 @@ public partial class SandSimulation
     {
         var key = patch.Key;
         double gust = Clamp(.28 + air.Length() * .174, .36, 1.57);
-        int dz = 2 + (int)Floor(gust * 2);
-        int dx = (int)Round(dz * air.X / Max(.8, air.Z), MidpointRounding.AwayFromZero) + side * dz;
+        // A hop of a few cells down the wind, or to one side of it.
+        double reach = 2 + Floor(gust * 2), speed = Max(.01, air.Length());
+        int dx = (int)Round(reach * (air.X + side * air.Z) / speed, MidpointRounding.AwayFromZero);
+        int dz = (int)Round(reach * (air.Z - side * air.X) / speed, MidpointRounding.AwayFromZero);
         double moved = 0;
         var origin = key * SoilGrid.Side;
         for (int i = 0; i < SoilGrid.Side; ++i)
@@ -93,8 +95,7 @@ public partial class SandSimulation
             flux *= (1 + .38 * exposure * Smooth(.45, 1.45, gust)) * (1 - .42 * lee);
             if (cut < -.019) flux *= 1 - .89 * Bond(donor, cut);
             flux = sign * Supply(donor, cut, Abs(flux));
-            Transfer(a, -flux, enqueue: false);
-            Transfer(b, flux, enqueue: false);
+            if (!Move(a, b, flux, true)) continue;
             moved += Abs(flux);
         }
         return moved;

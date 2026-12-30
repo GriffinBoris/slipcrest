@@ -2,8 +2,7 @@ using Godot;
 
 namespace Slipcrest.Runtime;
 
-/// <summary>Tents and masts built by tools/camp.py, buildings by tools/town.py
-/// and the oryx by tools/oryx.py.
+/// <summary>Tents and masts built by tools/camp.py and the oryx by tools/oryx.py.
 /// Every camp shares these meshes, and each accent colour has its own canvas
 /// material.</summary>
 internal static class CampModels
@@ -11,14 +10,7 @@ internal static class CampModels
     private static readonly Dictionary<string, Mesh> Shapes = [];
     private static readonly Dictionary<(string, Color), Mesh> Dressed = [];
     private static readonly Dictionary<Color, ShaderMaterial> Canvas = [];
-    private static readonly Lazy<ShaderMaterial> Gear = new(() => Weathered("gear")), Siding = new(() =>
-    {
-        var siding = Weathered("siding");
-        siding.SetShaderParameter("scans", GD.Load<CompressedTexture2DArray>("res://assets/ground/town.png"));
-        siding.SetShaderParameter("signs", GD.Load<Texture2D>("res://assets/ground/town_signs.png"));
-        return siding;
-    }), Glass = new(() => Weathered("window")), Drift = new(() => Weathered("drift"));
-    private static float _dusk;
+    private static readonly Lazy<ShaderMaterial> Gear = new(() => Weathered("gear"));
 
     internal static Mesh Get(string name, Color accent)
     {
@@ -29,28 +21,6 @@ internal static class CampModels
         if (last > 0) mesh.SurfaceSetMaterial(0, Cloth(accent));
         mesh.SurfaceSetMaterial(last, Gear.Value);
         return Dressed[(name, accent)] = mesh;
-    }
-
-    /// <summary>A model from tools/town.py, which names each surface after its shader.</summary>
-    internal static Mesh Building(string name)
-    {
-        var mesh = (ArrayMesh)Shape("town", name);
-        for (int i = 0; i < mesh.GetSurfaceCount(); i++)
-            mesh.SurfaceSetMaterial(i, mesh.SurfaceGetName(i) switch
-            {
-                "window" => Glass.Value,
-                "drift" => Drift.Value,
-                _ => Siding.Value
-            });
-        return mesh;
-    }
-
-    /// <summary>Light the lamps, the signs and the rooms behind the windows.</summary>
-    internal static void Dusk(float amount)
-    {
-        if (amount == _dusk) return;
-        _dusk = amount;
-        Siding.Value.SetShaderParameter("dusk", amount);
     }
 
     internal static Mesh Shape(string file, string name)

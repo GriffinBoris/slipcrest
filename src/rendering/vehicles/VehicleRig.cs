@@ -705,9 +705,7 @@ public partial class VehicleRig : Node3D
             mat.SetShaderParameter("lens", tag == "iridium");
             if (tag == "iridium" && DisplayServer.GetName() != "headless")
             {
-                mat.SetShaderParameter("erg", vehicle.sand.texture());
                 mat.SetShaderParameter("vista", GD.Load<Resource>("res://assets/study/afternoon.hdr"));
-                mat.SetShaderParameter("range_profile", GD.Load<Texture2D>("res://assets/sky/ranges.png"));
             }
             if (tag == "leather")
             {

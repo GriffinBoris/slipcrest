@@ -6,6 +6,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Rig = preload("res://src/rendering/vehicles/VehicleRig.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Dunes = preload("res://tests/fixtures/DuneLane.cs")
 const Tumble = preload("res://src/rendering/vehicles/Tumble.cs")
 const Replay = preload("res://src/camera/RideReplay.cs")
 const DT := 1. / 120.
@@ -175,7 +176,8 @@ func test_rig(sand: Sand, kind: int):
 
 
 func test_flight():
-	var sand := Sand.new()
+	var sand := Dunes.new()
+	sand.Tall = 2.2
 	var m = MachineApi.Create(sand, spec.MachineMx)
 	m.spawn(Vector2.ZERO)
 	var r := Rig.new()
@@ -190,7 +192,7 @@ func test_flight():
 	var last: Vector3 = j.Jacket.position
 	var leap := 0.
 	var float_h := 0.
-	for i in 605:
+	for i in 720:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		sand.settle(DT)
 		if i % 2 != 1:

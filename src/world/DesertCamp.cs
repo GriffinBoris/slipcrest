@@ -20,7 +20,6 @@ public partial class DesertCamp : Node3D
     public void atmosphere(int index)
     {
         glow.EmissionEnergyMultiplier = (float)(index == 2 ? 6.4 : 2.1);
-        CampModels.Dusk(index is 1 or 2 ? 1 : 0);
         foreach (var light in poles)
         {
             light.Visible = index == 2 || index == 1;
@@ -32,7 +31,6 @@ public partial class DesertCamp : Node3D
     {
         double factor = Mathf.SmoothStep(.54, 1.0, gold);
         glow.EmissionEnergyMultiplier = (float)Mathf.Lerp(2.1, 6.4, night);
-        CampModels.Dusk((float)factor);
         foreach (var light in poles)
         {
             light.Visible = factor > .01;

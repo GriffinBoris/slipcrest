@@ -11,6 +11,7 @@ public partial class SedimentFixture : RefCounted
     public string Check()
     {
         const double dt = 1.0 / 30, h = dt / 1024, gravity = 9.81 * 1.65 / 2.65;
+        using var pool = new Slipcrest.Runtime.FordPatch { Depth = 30 };
         double maxGap = 0, maxSpeed = 0;
         int trials = 0;
         foreach (double speed in new[] { 0, .15, .35, .8, 1, 2, 6, 9, 14, 18, 25 })
@@ -22,12 +23,12 @@ public partial class SedimentFixture : RefCounted
                         (18e-6 + Sqrt(.75 * 1.65 * 9.81 * d * d * d));
                     double drag = gravity / (terminal * terminal);
                     double u = speed * Cos(theta), v = speed * Sin(theta);
-                    var state = new Motion { Position = new(0, -2, -2950), Velocity = new((float)u, (float)v, 0) };
+                    var state = new Motion { Position = new(0, 7, 0), Velocity = new((float)u, (float)v, 0) };
                     var load = new Load { Fineness = (8 - mm) / 6.0 };
-                    var next = load.Predict(state, dt, Vector3.Right * 12, false, out var delta, out bool underwater);
+                    var next = load.Predict(state, dt, Vector3.Right * 12, pool.soil, out var delta, out bool underwater);
                     var final = delta + state.Velocity;
                     if (!underwater || !next.IsFinite() || !final.IsFinite()) return "unstable submerged prediction";
-                    double x = 0, y = -2;
+                    double x = 0, y = 7;
                     for (int i = 0; i < 1024; ++i)
                     {
                         double rate = drag * Sqrt(u * u + v * v);

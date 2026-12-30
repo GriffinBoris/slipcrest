@@ -20,17 +20,17 @@ public partial class EngineSound
                 // A fully extended wheel can still skim the free surface.
                 // The last contact point is stale as soon as it leaves soil.
                 var hub = m.p + m.basis * wheel.anchor + m.basis.Y * (float)wheel.compression;
-                if (hub.Z >= Coast.Blend && !Wash.Contains(hub.X, hub.Z)) return default;
+                if (!soil.Soggy(hub.X, hub.Z)) return default;
                 var wash = soil.Water(hub.X, hub.Z, soil.Height(hub.X, hub.Z));
                 var wet = WheelImmersion.Measure(wash.Depth, hub.Y, wheel.radius, wheel.width, !m.quad, m.basis.X.Y, wash.Surface);
                 return new(Clip.Sand_Slow, 0, 0, 0, 0, wet.Height, Smooth(8, 19, speed));
             }
             var water = soil.Water(point.X, point.Z, point.Y + wheel.sink);
-            var strata = TerrainField.Sundial(point.X, point.Z);
-            Clip surface = water.Mud > .18 ? Clip.Mud :
-                SandSimulation.Salt(point.X, point.Z) > .38 ? Clip.Salt :
-                strata.X > .54 || Coast.Sample(point.X, point.Z).X < -.36 ? Clip.Rock :
-                strata.Y > .62 ? Clip.Gravel :
+            var ground = Island.Dominant(point.X, point.Z);
+            Clip surface = water.Mud > .18 || ground == Soil.Mud ? Clip.Mud :
+                ground == Soil.Salt ? Clip.Salt :
+                ground is Soil.Lava or Soil.Sandstone ? Clip.Rock :
+                ground == Soil.Gravel ? Clip.Gravel :
                 wheel.loose < .23 || soil.Packed(point.X, point.Z) > .66 ? Clip.Packed : Clip.Sand_Slow;
             double load = Clamp(wheel.force * m.physics.Wheels.Length / (m.mass * 9.81), 0, 2);
             double slide = Atan2(Abs(wheel.lateral_slip), Max(1, speed));
@@ -83,24 +83,22 @@ public partial class EngineSound
         }
         for (int i = 0; i < levels.Length; i++)
         {
-            double gain = levels[i] / wheels.Length * (i >= Clip.Shallow - Clip.Sand_Slow ? .48 : .29);
+            double gain = levels[i] / wheels.Length * (i >= Clip.Shallow - Clip.Sand_Slow ? .2 : .16);
             Loop(Clip.Sand_Slow + i, Bus.Ground, gain, .74 + .48 * fast);
         }
         bool wetNow = water > (_wet ? .01 : .09);
-        if (wetNow != _wet && speed > 1.5) Hit(wetNow ? Clip.Entry : Clip.Exit, .2 + .48 * fast);
+        if (wetNow != _wet && speed > 1.5) Hit(wetNow ? Clip.Entry : Clip.Exit, .09 + .2 * fast);
         _wet = wetNow;
         _scatter -= dt;
         if (_scatter <= 0 && (edge > .21 || mud > .6 || m.sand_work > .38 && speed > 2) && m.grounded)
         {
             bool near = _mix.Between(0, 1) > .5;
             var sound = mud > .3 ? near ? Clip.Suction : Clip.Clods : near ? Clip.Roost : Clip.Scatter;
-            Hit(sound, .14 + .15 * Min(1, edge), 1, _mix.Between(-.55, .55), Bus.Ground);
+            Hit(sound, .06 + .07 * Min(1, edge), 1, _mix.Between(-.55, .55), Bus.Ground);
             _scatter = _mix.Between(.24, .83);
         }
 
-        Loop(Clip.Shock, Bus.Body, .21 * Min(1, m.surface_pulse) * roll);
-        Loop(Clip.Rattle, Bus.Body, .12 * (fast + Min(1, m.side_load)) * (m.grounded ? 1 : 0));
-        Loop(_kind is Machine.MX or Machine.TWIN ? Clip.Chain : Clip.Belt, Bus.Body, .076 * roll, .57 + fast);
+        Loop(Clip.Shock, Bus.Body, .06 * Min(1, m.surface_pulse) * roll);
         bool crash = m.disabled > 0;
         _landing -= dt;
         // A machine that ends up on its roof goes quiet without another blow.

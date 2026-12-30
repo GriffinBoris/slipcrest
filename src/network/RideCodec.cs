@@ -119,7 +119,7 @@ public partial class RideCodec : RefCounted
         data[Clock + 10] = Unit(driver.SettledDemand);
         data[Clock + 11] = Unit(driver.Drift);
         data[Clock + 12] = Unit(driver.SlideControl);
-        data[Clock + 13] = Signed(driver.Stoppie);
+        // Byte 13 is spare.
         data[Clock + 14] = (byte)((driver.RearBalance ? 1 : 0) | (driver.Flying ? 2 : 0));
         data[Clock + 15] = Unit(driver.TowLoad);
         if (tow != null)
@@ -134,12 +134,14 @@ public partial class RideCodec : RefCounted
         Body(data[(36 + Meta)..], driver);
         PoseCodec.Write(host, schema | (uint)host.Kind, hostRotation, data[Header..split]);
         PoseCodec.Write(driver, schema | (uint)driver.Kind, driverRotation, data[split..]);
+        PoseCodec.Wear(host, data[Header..split], (int)(tick / 5));
+        PoseCodec.Wear(driver, data[split..], (int)(tick / 5));
         return packet;
     }
 
     private static bool ValidBody(ReadOnlySpan<byte> data) =>
         data[0] is >= 1 and <= 6 && data[1] <= 5 &&
-        GetHalf(data, 2) is >= -.02f and <= 3.81f && ReadSingleLittleEndian(data[4..]) is >= 0 and <= 1e9f &&
+        GetHalf(data, 2) is >= -.02f and <= (float)VehicleDynamics.LieTime + .01f && ReadSingleLittleEndian(data[4..]) is >= 0 and <= 1e9f &&
         Abs(GetHalf(data, 8)) <= 90 && Abs(GetHalf(data, 10)) <= 3.15 &&
         Read(data, 12).Length() <= 200 && Read(data, 18).Length() <= 150;
 
@@ -186,7 +188,6 @@ public partial class RideCodec : RefCounted
         driver.SettledDemand = data[Clock + 10] / 255d;
         driver.Drift = data[Clock + 11] / 255d;
         driver.SlideControl = data[Clock + 12] / 255d;
-        driver.Stoppie = unchecked((sbyte)data[Clock + 13]) / 127d;
         driver.RearBalance = (data[Clock + 14] & 1) != 0;
         driver.Flying = (data[Clock + 14] & 2) != 0;
         driver.TowLoad = data[Clock + 15] / 255d;

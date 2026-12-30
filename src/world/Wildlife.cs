@@ -24,11 +24,6 @@ public partial class Wildlife : RefCounted
         herd = site.wildlife == 2;
         flock = site.wildlife == 1;
         home = site.center + Vector2.FromAngle((float)site.yaw) * 18.0f;
-        if (site.key.Y == -1000000)
-        {
-            home = Places.All[site.key.X].At + new Vector2((float)(site.key.X % 2 == 0 ? -6.0 : 6.0), 19.0f);
-            flock = true;
-        }
     }
 
     public bool react(double time, GArray riders)

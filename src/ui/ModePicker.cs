@@ -15,30 +15,27 @@ public partial class ModePicker : RefCounted
     public static readonly GArray SOLO = new GArray
     {
         "Ride",
-        "Valley sprint",
+        "Dune sprint",
         "Freestyle",
         "Half-mile drag",
         "Build a course",
-        "Custom race",
-        "Heron Fork"
+        "Custom race"
     } + ACTIONS;
     public static readonly GArray SPLIT = new GArray
     {
         "Ride",
-        "Valley sprint",
+        "Dune sprint",
         "Freestyle",
         "Follow the leader",
         "Half-mile drag",
         "Build a course",
         "Custom race",
-        "Tow rescue",
-        "Heron Fork"
+        "Tow rescue"
     } + ACTIONS;
     public static readonly GDict SUBTITLE = new GDict
     {
         ["Ride"] = "Open dunes",
-        ["Heron Fork"] = "Two lines, one finish",
-        ["Valley sprint"] = "5 gates",
+        ["Dune sprint"] = "5 gates",
         ["Freestyle"] = "60 seconds",
         ["Half-mile drag"] = "Standing start",
         ["Build a course"] = "Place gates",
@@ -47,11 +44,11 @@ public partial class ModePicker : RefCounted
     };
 
     // Regular activities come in pairs, followed by the full-width
-    // recovery and fork cards, then three compact footer buttons.
+    // recovery card, then three compact footer buttons.
     private static int Paired(GArray items)
     {
         int rescue = items.IndexOf("Tow rescue");
-        return (rescue >= 0 ? rescue : items.IndexOf("Heron Fork")) & ~1;
+        return (rescue >= 0 ? rescue : items.Count - ACTIONS.Count) & ~1;
     }
 
     public static string move(GArray items, string action, string cmd)
@@ -104,20 +101,7 @@ public partial class ModePicker : RefCounted
 
     public static void icon(Node2D ui, Vector2 p, string id, Color col)
     {
-        if (id == "Heron Fork")
-        {
-            foreach (int side in new[] { -1, 1 })
-            {
-                var tint = side > 0 ? ui.Get("ORANGE").AsColor() : col;
-                if (col == ui.Get("INK").AsColor()) tint = col;
-                ui.Call("stroke", new Vector2[]
-                {
-                    p + new Vector2(0, 17), p + new Vector2(0, 9), p + new Vector2(side * 14, 2),
-                    p + new Vector2(side * 14, -8), p + new Vector2(0, -16)
-                }, tint, 3.5);
-            }
-        }
-        else if (id == "Ride")
+        if (id == "Ride")
         {
             ui.Call("stroke", new Vector2[]
             {
@@ -130,14 +114,14 @@ public partial class ModePicker : RefCounted
             ui.DrawLine(p + new Vector2(-18, 13), p + new Vector2(19, 13), col, 2.0f, true);
             ui.Call("disc", p + new Vector2(-10, -14), 4.0, col);
         }
-        else if (id == "Valley sprint" || id == "Custom race")
+        else if (id == "Dune sprint" || id == "Custom race")
         {
             ui.DrawLine(p + new Vector2(-12, 17), p + new Vector2(-12, -16), col, 3.0f, true);
             for (int j = 0; j < 3; j++)
             {
                 for (int k = 0; k < 4; k++)
                 {
-                    if ((j + k) % 2 == 0 || id == "Valley sprint")
+                    if ((j + k) % 2 == 0 || id == "Dune sprint")
                     {
                         ui.Call("box", p.X - 12 + k * 7, p.Y - 15 + j * 6, 7, 6, col);
                     }
@@ -205,16 +189,6 @@ public partial class ModePicker : RefCounted
             {
                 description = "Pull your partner free";
                 ui.Call("txt", new Vector2((float)(x + w - 31), (float)(line + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ink : cyan, ui.Get("body").As<Font>(), 2);
-            }
-            if (id == "Heron Fork")
-            {
-                var font = ui.Get("DISPLAY").As<Font>();
-                var mutedInk = ink;
-                string mark = RideEvents.record_key(RideEvents.HERON);
-                string Best(string name, string suffix) => g.@event.records.TryGetValue(mark + suffix, out var time)
-                    ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:F2}", name, time.AsDouble()) : name;
-                ui.Call("txt", new Vector2((float)(x + w - 182), (float)(line + 43)), Best("FORD", "-ford"), 23, active ? mutedInk : ui.Get("CYAN").AsColor(), font, 2);
-                ui.Call("txt", new Vector2((float)(x + w - 30), (float)(line + 43)), Best("BANK", "-bank"), 23, active ? ink : ui.Get("ORANGE").AsColor(), font, 2);
             }
             icon(ui, new Vector2((float)(x + 43), (float)(line + 31)), id, active ? ink : (unavailable ? muted : cyan));
             ui.Call("txt", new Vector2((float)(x + 81), (float)(line + 30)), title.ToUpperInvariant(), 30, active ? ink : unavailable ? muted : white, ui.Get("DISPLAY").As<Font>());

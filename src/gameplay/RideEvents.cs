@@ -5,7 +5,6 @@ using GDict = Godot.Collections.Dictionary;
 using FileAccess = Godot.FileAccess;
 using System.Globalization;
 using Slipcrest.Gameplay;
-using Slipcrest.Rendering.Terrain;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -19,32 +18,34 @@ public partial class RideEvents : Node3D
     public const int BUILD = 4;
     public const int CUSTOM = 5;
     public const int DRAG = 6;
-    public const int HERON = 7;
     public static readonly GArray NAMES = new GArray
     {
         "Free ride",
-        "Valley sprint",
+        "Dune sprint",
         "Freestyle",
         "Follow the leader",
         "Build a course",
         "Custom race",
-        "Half-mile drag",
-        "Heron Fork"
+        "Half-mile drag"
     };
     public static readonly GArray HELP = new GArray
     {
         "Choose a drop zone and explore together. Both riders share the same sand.",
-        "Race through five gates in Launch Valley. Beat your best ghost.",
+        "Race through five gates over The Blow. Beat your best ghost.",
         "Score for 60 seconds. Drift, hold a wheelie or land a trick.",
         "P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
         "Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
         "Race through your saved gates in order. Change the route in Build a course.",
-        "Go flat out on Mirage Flats. Compare 0–60, finish time and trap speed.",
-        "Pick blue for two water crossings or orange for the dry bank. Stay on your line to the checker."
+        "Go flat out on the old airstrip. Compare 0–60, finish time and trap speed."
     };
     public const double TRACE_HZ = 12.0;
     public const double LIMIT = 180.0;
     public const int FLAGS = 10;
+    // The west end of the old airstrip on Kite Field.
+    internal static readonly Vector2 Strip = new(-320, 800), Dunes = new(1979, 184);
+
+    // Trees and rocks stay off the kilometre of runway, which the survey draws.
+    internal static bool Runway(double x, double z) => x is > -360 and < 650 && Math.Abs(z - Strip.Y) < 24;
     public RaceSession race = new RaceSession();
     public int kind = FREE;
     public double clock
@@ -60,7 +61,6 @@ public partial class RideEvents : Node3D
     public GDict records = new GDict();
     public int credits = 0;
     public GArray gates = new GArray();
-    public HeronFlags ForkFlags { get; private set; }
     public Godot.Collections.Array<RaceRun> run = [];
     public bool ended
     {
@@ -82,14 +82,8 @@ public partial class RideEvents : Node3D
     public void restore(ConfigFile cfg)
     {
         credits = Math.Max(0, cfg.GetValue("playground", "credits", 0).AsInt32());
-        var route = cfg.GetValue("playground", "course", Array.Empty<Vector2>());
-        if (!cfg.HasSectionKey("playground", "course") && cfg.HasSectionKey("playground", "routes"))
-        {
-            var legacy = cfg.GetValue("playground", "routes");
-            var slot = cfg.GetValue("game", "seed", 0);
-            if (legacy.VariantType == Variant.Type.Dictionary)
-                legacy.AsGodotDictionary().TryGetValue(slot, out route);
-        }
+        // Desert courses were saved under "course" and "routes". Neither fits the island.
+        var route = cfg.GetValue("playground", "island_course", Array.Empty<Vector2>());
         if (route.VariantType == Variant.Type.PackedVector2Array)
         {
             var path = route.AsVector2Array();
@@ -102,7 +96,7 @@ public partial class RideEvents : Node3D
         {
             records = stats.AsGodotDictionary();
             foreach (var key in records.Keys.ToArray())
-                if (key.AsString() is "2" or "2-r2" or "2-r3" or "7" || key.AsString().StartsWith("8-wash1") || key.AsString().StartsWith("8-wash2"))
+                if (!key.AsString().StartsWith('3') && !key.AsString().Contains("-isle"))
                     records.Remove(key);
         }
         visible_ghost = cfg.GetValue("playground", "ghost", true).AsBool();
@@ -112,11 +106,11 @@ public partial class RideEvents : Node3D
     {
         cfg.SetValue("playground", "credits", credits);
         cfg.SetValue("playground", "records", records);
-        cfg.SetValue("playground", "course", saved_course);
+        cfg.SetValue("playground", "island_course", saved_course);
         cfg.SetValue("playground", "ghost", visible_ghost);
     }
 
-    public static bool FixedCourse(int mode) => mode is SPRINT or CUSTOM or DRAG or HERON;
+    public static bool FixedCourse(int mode) => mode is SPRINT or CUSTOM or DRAG;
 
     public bool is_race()
     {
@@ -136,7 +130,6 @@ public partial class RideEvents : Node3D
             gate.Free();
         }
         gates.Clear();
-        ForkFlags = null;
         if (ghost != null)
         {
             ghost.Free();
@@ -154,11 +147,10 @@ public partial class RideEvents : Node3D
     // start fresh so a ghost never races on the previous terrain.
     public static string record_key(int mode) => mode switch
     {
-        SPRINT => "1-r4",
+        SPRINT => "1-isle",
         STYLE => "3",
-        CUSTOM => "6-r6",
-        DRAG => "7-mirage",
-        HERON => "8-wash4",
+        CUSTOM => "6-isle",
+        DRAG => "7-isle",
         _ => ""
     };
 
@@ -178,28 +170,21 @@ public partial class RideEvents : Node3D
         }
         if (kind == SPRINT)
         {
-            origin = Vector2.Zero;
-            direction = 0.0;
+            origin = Dunes;
+            direction = -.93;
             width = 14.0;
             limit = 90.0;
-            course = [new(0, 58), new(0, 135), new(-2, 210), new(-5, 312), new(-9, 425)];
-        }
-        else if (kind == HERON)
-        {
-            origin = HeronRun.Start;
-            direction = 0;
-            width = HeronRun.Width(0);
-            limit = 75;
-            course = HeronRun.MainLine();
+            course = new Vector2[5];
+            for (int i = 0; i < course.Length; i++) course[i] = origin + Vector2.Down.Rotated(-(float)direction) * (120 * (i + 1));
         }
         else if (kind == DRAG)
         {
-            origin = Places.Get(Places.Mirage).At;
-            direction = 0.0;
+            origin = Strip;
+            direction = Math.PI / 2;
             width = 16.0;
             limit = 60.0;
             course = new Vector2[4];
-            for (int i = 0; i < course.Length; i++) course[i] = origin + Vector2.Down * (201.168f * (i + 1));
+            for (int i = 0; i < course.Length; i++) course[i] = origin + Vector2.Right * (201.168f * (i + 1));
         }
         else if (kind == CUSTOM)
         {
@@ -240,10 +225,8 @@ public partial class RideEvents : Node3D
         {
             run.Add(race.Rider(i));
         }
-        if (kind == HERON) MarkFork(world);
-        else
-            for (int i = 0; i < course.Length; i++)
-                add_gate(i, world, i == course.Length - 1);
+        for (int i = 0; i < course.Length; i++)
+            add_gate(i, world, i == course.Length - 1);
     }
 
     public string place(Vector2 point, Sand world)
@@ -288,23 +271,8 @@ public partial class RideEvents : Node3D
 
     public Vector2 heading(int k)
     {
-        if (kind == HERON) return Vector2.Down;
         Vector2 from = k == 0 ? origin : course[k - 1];
         return from.DirectionTo(course[k]);
-    }
-
-    public void MarkFork(Sand world)
-    {
-        if (DisplayServer.GetName() == "headless") return;
-        ForkFlags = new HeronFlags();
-        ForkFlags.Build(world.soil);
-        gates.Add(ForkFlags);
-        AddChild(ForkFlags);
-    }
-
-    public void ForkWind(Sand world, double time, bool fullMotion)
-    {
-        ForkFlags?.WindAt(world.flow_at(time, ForkFlags.Position), fullMotion);
     }
 
     public void add_gate(int k, Sand world, bool finish)
@@ -383,7 +351,7 @@ public partial class RideEvents : Node3D
 
     public bool crossed(int k, Vector2 a, Vector2 b)
     {
-        return RaceSession.Crossed(course[k], heading(k), kind == HERON ? HeronRun.Width(k) : width, a, b);
+        return RaceSession.Crossed(course[k], heading(k), width, a, b);
     }
 
     public void recover(int i, Vector2 where)

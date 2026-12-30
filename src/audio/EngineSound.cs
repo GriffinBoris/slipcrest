@@ -15,22 +15,29 @@ public partial class EngineSound : Node
     private RideGame? _game;
     private Vector3 _right;
     private int _kind, _side, _gear;
-    private double _gas, _charge, _boost, _effort, _cut, _scatter, _impact, _bump, _landing;
+    private double _gas, _charge, _boost, _effort, _revs, _scatter, _impact, _bump, _landing;
     private bool _started, _clutch, _crash, _loaded, _frozen, _wet, _grounded;
     private bool _running;
     public GArray players = new();
     public int exhaust, lane;
     public double doppler = 1;
     private double _volume, _flutter, _drift, _hold;
-    private static ReadOnlySpan<int> Rpm => [1400, 2750, 4600, 7200, 9500, 5200, 5900];
+    // Beats of the exhaust in a second at the red line, and in the recording of
+    // the idling engine. A single fires every other turn, a V8 four times a turn.
+    private readonly record struct Note(double Top, double Idle, double Chest);
+    private static readonly Note[] Notes =
+        [new(105, 15, 0), new(80, 11.5, 0), new(185, 32, .3), new(150, 48, .15), new(195, 27, .35), new(225, 42, .75)];
     private static ReadOnlySpan<double> Motor => [1, .91, 1.07, .88, 1.04];
-    private Clip Bank(int band) => (Clip)(_kind * 8 + band);
+    private Clip Idling => (Clip)(_kind * 3);
+    private Clip Starter => (Clip)(_kind * 3 + 2);
 
     // The loading screen calls this once. No file access on rider joins.
     public static void buses()
     {
         if (AudioServer.GetBusIndex("Engine") >= 0) return;
         AudioBank.Prepare();
+        // Recordings carry thin whistles up here that nobody wants to hear all day.
+        AudioServer.AddBusEffect(0, new AudioEffectLowPassFilter { CutoffHz = 10500, Db = AudioEffectFilter.FilterDB.Filter24Db });
         AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1.2f });
         foreach (string name in Enum.GetNames<Bus>()) BusTo(name, "Master");
         BusTo("Main left", "Body", -.55f);
@@ -124,21 +131,15 @@ public partial class EngineSound : Node
     private void MotorSound(Machine m, double dt, bool helmet, bool remote)
     {
         double rpm = m.disabled > 0 ? 1400 : Clamp(m.rpm, 900, 11000);
+        // The ear follows the crank, not every slip of the clutch.
+        _revs = _started ? _revs + (rpm - _revs) * (1 - Exp(-dt * 20)) : rpm;
+        rpm = _revs;
         double throttle = Abs(m.throttle);
         double torque = Abs(m.shaft_torque) / Max(1, m.mass * m.pull * m.physics.Wheels[^1].radius);
         _effort += ((m.grounded ? Min(1, torque) : 0) - _effort) * (1 - Exp(-12 * dt));
         _gas += (throttle - _gas) * (1 - Exp(-dt * (throttle > _gas ? 15 : 8)));
-        double power = (.49 + .38 * _gas + .22 * _effort + .17 * m.boost) * (m.clutch_pressed ? .74 : 1);
+        double power = (.38 + .49 * _gas + .22 * _effort + .17 * m.boost) * (m.clutch_pressed ? .74 : 1);
         if (m.gear_wait > .09) power *= .52;
-        _cut -= dt;
-        if (rpm > 9330 && _gas > .75)
-        {
-            if (_cut <= 0) _cut = _mix.Between(.087, .155);
-            if (_cut > .075) power *= .57;
-        }
-        int band = 0;
-        while (band < 3 && rpm > Rpm[band + 1]) band++;
-        double blend = Mathf.SmoothStep(Rpm[band], Rpm[band + 1], rpm);
         _hold -= dt;
         if (_hold <= 0)
         {
@@ -146,30 +147,29 @@ public partial class EngineSound : Node
             _drift = _mix.Between(-.005, .005);
         }
         _flutter += (_drift - _flutter) * (1 - Exp(-dt * 8));
-        double pitch = rpm * Motor[m.motor] * (1 + _flutter);
+        ref readonly var note = ref Notes[_kind];
+        double beat = rpm / 9500 * note.Top * Motor[m.motor] * (1 + _flutter);
         double pipe = power * (helmet ? .68 : 1);
         // Orbiting the camera brings the front intake and rear pipe across
         // the stereo image in opposite directions.
         double along = _right.Dot(m.basis.Z);
         double rear = (helmet ? -.06 : -.15) - .32 * along;
         double front = .18 + .29 * along;
-        Loop(Bank(band), Bus.Engine, pipe * Sqrt(1 - blend), pitch / Rpm[band], rear);
-        Loop(Bank(band + 1), Bus.Engine, pipe * Sqrt(blend), pitch / Rpm[band + 1], rear);
-        double rev = Mathf.SmoothStep(1700, 4800, rpm);
-        Loop(Bank(5), Bus.Engine, .43 * rev * (1 - _gas), pitch / Rpm[5], rear);
-        Loop(Bank(6), Bus.Engine, (helmet ? .62 : .29) * _gas * (.4 + .6 * rev), Max(.45, pitch / Rpm[6]), front);
+        double pull = Mathf.SmoothStep(1650, 2750, rpm);
+        Loop(Idling, Bus.Engine, .85 * pipe * Sqrt(1 - pull), beat / note.Idle, rear);
+        _mix.Drive(_kind, beat * doppler, _gas * (2 - _gas), pipe * Sqrt(pull) * (.74 + .3 * Min(1, rpm / 8000)) * _volume, rear, note.Chest);
         if (remote) return;
 
-        if (!_started) Hit(Bank(7), .47);
-        if (_started && _gear != m.gear) Hit(Clip.Shift, .42);
-        if (_started && _clutch != m.clutch_pressed) Hit(Clip.Clutch_In, .29);
+        if (!_started) Hit(Starter, .47);
+        if (_started && _gear != m.gear) Hit(Clip.Shift, .13);
+        if (_started && _clutch != m.clutch_pressed) Hit(Clip.Clutch_In, .07);
         if (_kind == Machine.UTV)
         {
-            Loop(Clip.Spool, Bus.Engine, .22 * m.boost, .68 + .65 * m.boost, front);
+            Loop(Clip.Spool, Bus.Engine, .035 * m.boost, .5 + .3 * m.boost, front);
             if (throttle > .23) _charge = Min(1.2, _charge + dt);
             if (_loaded && throttle < .18 && _boost > .19 && rpm > 3600)
             {
-                Hit(Clip.Valve, (.15 + .45 * _boost) * (.4 + .6 * _charge), 1.23 - .2 * _charge, front);
+                Hit(Clip.Valve, (.04 + .12 * _boost) * (.4 + .6 * _charge), 1.05 - .2 * _charge, front);
                 _charge = 0;
             }
             _boost = Max(m.boost, _boost - dt * 1.4);
@@ -214,7 +214,7 @@ public partial class EngineSound : Node
             if (!remote)
             {
                 ContactSound(m, dt);
-                Ambience(m, dt, helmet);
+                Ambience(m, dt);
                 if (_game != null) RaceCues(_game, index);
             }
         }

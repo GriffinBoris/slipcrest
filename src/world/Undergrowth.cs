@@ -29,6 +29,7 @@ public partial class Undergrowth : RefCounted
     // same distance for every camera and quality.
     private readonly ShaderMaterial _landmarks = PlantBlocks.Material("trees"), _landmarkShade = PlantBlocks.Material("trees", true), _bushes = PlantBlocks.Material("scrub");
     private PlantView _dry, _bank, _woods, _woodShade, _groves, _groveShade, _brush;
+    internal PlantPreview? Preview;
     public long terrain_id = -1;
 
     // Bunchgrass and yucca are solid blades. The shader varies their height and
@@ -230,13 +231,13 @@ public partial class Undergrowth : RefCounted
             foreach (var material in new[] { _far, _trees, _landmarks, _bushes }) material.SetShaderParameter("far_scale", reach);
             foreach (var material in new[] { _trees, _treeShade }) material.SetShaderParameter("nearness", reduced ? ForestView.LeanNear : 1);
         }
-        _dry.Sync(plants.Dry(world), eye, reach);
-        _bank.Sync(plants.Bank(world), eye, reach);
-        _woods.Sync(plants.Woods(world), eye, reach);
-        _woodShade.Sync(plants.Woods(world), eye);
-        _groves.Sync(plants.Groves(world), eye, reach);
-        _groveShade.Sync(plants.Groves(world), eye);
-        _brush.Sync(plants.Bushes(world), eye, reach);
+        _dry.Sync(plants.Dry(world), eye, reach, Preview);
+        _bank.Sync(plants.Bank(world), eye, reach, Preview);
+        _woods.Sync(plants.Woods(world), eye, reach, Preview);
+        _woodShade.Sync(plants.Woods(world), eye, 1, Preview);
+        _groves.Sync(plants.Groves(world), eye, reach, Preview);
+        _groveShade.Sync(plants.Groves(world), eye, 1, Preview);
+        _brush.Sync(plants.Bushes(world), eye, reach, Preview);
         Vector2I key = (Vector2I)(eye / STEP).Floor();
         if (!reset && (long)world.GetInstanceId() == terrain_id && key == center && reduced == last_reduced)
         {

@@ -1,13 +1,12 @@
 using Godot;
-using Slipcrest.Gameplay;
 using Slipcrest.Rendering.Terrain;
 using Slipcrest.Runtime;
 
 namespace Slipcrest.World;
 
-/// <summary>The sites and trailside groups of the whole view, far beyond the
-/// ones a rider can touch. Placement comes from DesertMap and Trailside, so a
-/// distant grove or arch stands exactly where the rider will find it.</summary>
+/// <summary>The sites of the whole view, far beyond the ones a rider can touch.
+/// Placement comes from DesertMap, so a distant grove or boulder stands exactly
+/// where the rider will find it.</summary>
 internal sealed class Horizon
 {
     internal const int Cell = (int)DesertMap.CELL;
@@ -26,7 +25,6 @@ internal sealed class Horizon
         Add(world, stops, cell);
         for (int n = 0; n < Places.All.Length; n++)
             if (area.HasPoint(Places.All[n].At)) Add(world, stops, new(n, -1000000));
-        Trailside.Survey(world, area, stops);
         return stops;
     }
 

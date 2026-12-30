@@ -281,6 +281,8 @@ public partial class RidePreferences : RefCounted
         return DriverInput.Shape(input, m.physics, values[0].AsInt32(), values[1].AsInt32(), values[2].AsInt32(), values[3].AsInt32());
     }
 
+    private static bool? _shortShadows;
+
     public void apply_scale(RideGame g)
     {
         bool light = fallback || values[4].AsInt32() == PERFORMANCE;
@@ -329,10 +331,14 @@ public partial class RidePreferences : RefCounted
         DirectionalLight3D sun = g.desert.key;
         sun.ShadowEnabled = values[SHADOWS].AsInt32() != 3;
         bool @short = values[SHADOWS].AsInt32() == 1 || (values[SHADOWS].AsInt32() == 0 && !full_detail);
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(@short ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
-        // Two near cascades keep the same grain in a quarter of the map. Tree crowns
-        // fill it many times over, so its area is most of what a wood costs.
-        RenderingServer.DirectionalShadowAtlasSetSize(@short ? 2048 : 4096, true);
+        // Resetting global shadow settings invalidates pipelines even on
+        // an ordinary resume with the same quality.
+        if (_shortShadows != @short)
+        {
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(@short ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
+            RenderingServer.DirectionalShadowAtlasSetSize(@short ? 2048 : 4096, true);
+            _shortShadows = @short;
+        }
         if (@short)
         {
             sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;

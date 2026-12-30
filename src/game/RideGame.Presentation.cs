@@ -30,7 +30,6 @@ public partial class RideGame
         }
         WarnOfStorm();
         @event.sync(riders[0].As<Machine>().p);
-        @event.ForkWind(sand, sand.clock, shake);
         if (training)
         {
             rescue.Sync(sand.clock);
@@ -44,7 +43,6 @@ public partial class RideGame
             atlas.harness.sync();
         }
         bool watching = session is RoomRide && ((RoomRide)session).watching != 0 && ((RoomRide)session).peers.ContainsKey(((RoomRide)session).watching);
-        _wash?.Sync(this, watching);
         slough.sync(sand, riders, dt);
         hunt.render(this);
         if (life != null && !training && @event.kind == RideEvents.FREE)
@@ -59,8 +57,6 @@ public partial class RideGame
             var plume = plumes[i].As<WheelSpray>();
             var motor = motors[i].As<EngineSound>();
             rig.sync(dt);
-            // A guest replays ticks, so its mud keeps display time instead.
-            if (guest) m.physics.Weather(m.sand.soil, dt);
             rig.wear(m.physics);
             if (fall != null)
             {
@@ -92,12 +88,10 @@ public partial class RideGame
             session.render(this, dt);
         }
         // Update only after both front ends and wheel carriers have moved.
-        DesertMap scenery = life != null && !training && @event.kind == RideEvents.FREE ? landscape : null;
         for (int i = 0; i < active; i++)
         {
             GroundMesh field = fields[i].As<GroundMesh>();
             field.contact(rigs);
-            field.outcrops.update(scenery, field.Position, field.material, field.gravel);
         }
         sand.dirty.Clear();
         if (guest)
@@ -129,10 +123,6 @@ public partial class RideGame
             }
             LoadFrame(dt);
             return;
-        }
-        if (outposts != null)
-        {
-            outposts.sync(sand);
         }
         if (mode == RideGame.Mode.GARAGE)
         {

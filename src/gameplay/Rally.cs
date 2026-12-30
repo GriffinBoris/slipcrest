@@ -22,7 +22,6 @@ public partial class Rally : RefCounted
     public const int CONVOY = 7;
     public const int STUNT = 8;
     public const int COURSE = 9;
-    public const int HERON = 10;
     public const int OPEN = 1;
     public const int COUNT = 2;
     public const int LIVE = 3;
@@ -30,7 +29,7 @@ public partial class Rally : RefCounted
     // Opt-in room events. The marker owner announces the course and the
     // countdown. Every rider clocks their own run at physics rate. Scores are
     // for friendly competition only and cannot grant credits or edit saves.
-    public const int MAGIC = 0x314353fe;
+    public const int MAGIC = 0x314353ff;
     public const int SIZE = 316;
     public const double RATE = .235;
     public static readonly GArray TYPES = new GArray
@@ -44,8 +43,7 @@ public partial class Rally : RefCounted
         "Infection",
         "Convoy",
         "Stunt jam",
-        "Gate race",
-        "Heron Fork"
+        "Gate race"
     };
     public RoomPlay extra = new RoomPlay();
     public ChallengeSession run;
@@ -173,8 +171,7 @@ public partial class Rally : RefCounted
                 "The starter is infected. Touch to spread. Survive the longest.",
                 "Stay within 120 ft of the moving leader. Ride above 10 mph.",
                 "Land spins, ride wheelies and link slides for 60 seconds.",
-                "Mark a start. Place up to 16 gates as you ride, then mark a finish.",
-                "Race Heron Wash. Take the blue ford or the orange bank."
+                "Mark a start. Place up to 16 gates as you ride, then mark a finish."
             }[kind].AsString();
         }
         if (phase == OPEN)
@@ -240,18 +237,6 @@ public partial class Rally : RefCounted
             g.notify_user("Recover inside the district first");
             return;
         }
-        if (kind == HERON)
-        {
-            if (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, g.AreaExtent))
-            {
-                g.notify_user("Start a ride in Heron Wash to run this challenge");
-                return;
-            }
-            start = HeronRun.Start;
-            goal = HeronRun.Finish;
-            open(g);
-            return;
-        }
         if (!marking)
         {
             start = at;
@@ -289,16 +274,7 @@ public partial class Rally : RefCounted
     public void enroll(RideGame g)
     {
         RoomLink room = ((RoomRide)g.session).room;
-        if (kind == HERON)
-        {
-            var ride = (RoomRide)g.session;
-            var at = HeronRun.Start + Vector2.Right * HeronRun.GridLane(room.seats[room.you].AsInt32());
-            ride.unhook(g);
-            ride.discontinuity(g);
-            g.riders[0].As<Machine>().spawn(at);
-            run.Fork.Reset(at);
-        }
-        else if (race())
+        if (race())
         {
             Vector2 unit = ((kind == COURSE && extra.flags.Length != 0 ? extra.flags[0] : goal) - start).Normalized();
             double yaw = Math.Atan2(unit.X, unit.Y);
@@ -333,9 +309,7 @@ public partial class Rally : RefCounted
         {
             if (owner == 0 && !marking)
             {
-                int step = cmd == "right" ? 1 : -1;
-                do kind = Mathf.PosMod(kind + step, TYPES.Count);
-                while (kind == HERON && (!g.sand.field.Flooded || !HeronRun.Available(g.area_center, g.AreaExtent)));
+                kind = Mathf.PosMod(kind + (cmd == "right" ? 1 : -1), TYPES.Count);
             }
             return;
         }
@@ -425,16 +399,7 @@ public partial class Rally : RefCounted
         {
             liveries[id] = data[41];
         }
-        float day = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(4));
-        // The coastal swell follows the same 720-second beacon even
-        // under fixed lighting. Keep the local sediment clock untouched.
-        if (id == new GArray(room.seats.Keys).Min().AsInt32() && day >= 0.0 && day <= 720.0)
-        {
-            double delta = Mathf.Wrap(day - g.sand.clock - g.sand.sky_offset, -360.0, 360.0);
-            g.sand.sky_offset += !offset_ready ? delta : Math.Clamp(delta * .12, -.03, .03);
-            offset_ready = true;
-        }
-        run.Receive(data, id, room.seats, g.area_center, g.AreaExtent, g.sand.field.Flooded);
+        run.Receive(data, id, room.seats, g.area_center, g.AreaExtent);
         if (run.Invitation)
         {
             g.notify_user(string.Format(CultureInfo.InvariantCulture, "{0}   /   Join from the ride menu", TYPES[kind].AsString()));
@@ -607,12 +572,6 @@ public partial class Rally : RefCounted
             return;
         }
         ChaseCamera camera = g.cameras[0].As<ChaseCamera>();
-        if (kind == HERON && run.Fork.Line == 0 && !run.Fork.Missed)
-        {
-            ui.Call("fork_marker", camera, size, 82, run.Fork.Target, "FORD", ui.Get("CYAN"));
-            ui.Call("fork_marker", camera, size, 82, run.Fork.Alternate, "BANK", ui.Get("ORANGE"));
-            return;
-        }
         Vector2 point = extra.target(this);
         Vector3 target = new Vector3(point.X, (float)(g.sand.height(point.X, point.Y) + 3.0), point.Y);
         Vector3 delta = target - camera.Position;

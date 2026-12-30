@@ -36,7 +36,7 @@ internal sealed class ReliefMap
         Lines.Clear();
     }
 
-    internal void Profile(TerrainField field, SundialTrail road, bool reverse)
+    internal void Profile(TerrainField field, Trail road, bool reverse)
     {
         float lo = float.MaxValue, hi = float.MinValue;
         float step = road.Length / Samples;
@@ -102,9 +102,8 @@ internal sealed class ReliefMap
         // Open any lazy survey files on the calling thread. Workers below
         // read immutable managed arrays, never mutable pages or textures.
         _ = field.Base(401, 420);
-        _ = Coast.Bed;
-        _ = Coast.Layers;
-        bool flooded = field.Flooded;
+        _ = Island.Tint(0, 0);
+        _ = Island.Standing(0, 0);
         Parallel.For(0, Height + 2, Workers, y =>
         {
             float z = top + (y - 1) * cell;
@@ -129,34 +128,21 @@ internal sealed class ReliefMap
                 float dist = Abs(h - MathF.Round(h / interval) * interval);
                 float line = Max(0, 1 - dist / Max(.00001f, width)) * Min(1, width / .17f);
                 float shade = (.45f + .53f * Clamp(light, -.53f, 1.86f)) * (1 - .28f * line);
-                float low = Clamp((h + 8) * (1f / 70), 0, 1);
-                float high = Clamp((h - 52) * (1f / 110), 0, 1);
-                float salt = (float)TerrainField.Playa(u, z);
-                float r = 41 + 105 * low + 78 * high + 79 * salt;
-                float g = 64 + 41 * low + 70 * high + 85 * salt;
-                float b = 64 + 9 * low + 40 * high + 68 * salt;
-                float rock = TerrainField.Sundial(u, z).X;
-                r = Mathf.Lerp(r, 158 + 34 * high, rock);
-                g = Mathf.Lerp(g, 88 + 34 * high, rock);
-                b = Mathf.Lerp(b, 60 + 26 * high, rock);
-                if (z < Coast.Start)
+                // The bare ground from afar, with the woods over it. A little
+                // height in the light keeps the summits apart.
+                var ground = Island.Tint(u, z);
+                float leaf = .7f * (float)Island.Growth(u, z), rise = 218 + .35f * Clamp(h, 0, 200);
+                float r = Mathf.Lerp(ground.R * rise, 52, leaf);
+                float g = Mathf.Lerp(ground.G * rise, 78, leaf);
+                float b = Mathf.Lerp(ground.B * rise, 44, leaf);
+                double pool = Max(0, Island.Standing(u, z));
+                if (h < pool)
                 {
-                    var coast = Coast.Sample(u, z);
-                    float leaf = Clamp(coast.X * 1.3f, 0, 1);
-                    r = Mathf.Lerp(r, 43, leaf);
-                    g = Mathf.Lerp(g, 86, leaf);
-                    b = Mathf.Lerp(b, 57, leaf);
-                    if (h < 0)
-                    {
-                        float shallows = 1 - Mathf.SmoothStep(0, 10, -h);
-                        r = 22 + 26 * shallows;
-                        g = 54 + 85 * shallows;
-                        b = 77 + 60 * shallows;
-                    }
-                }
-                if (flooded && h < Wash.Level && Wash.Contains(u, z))
-                {
-                    r = 21; g = 147; b = 169;
+                    float shallows = 1 - Mathf.SmoothStep(0, 12, (float)pool - h);
+                    r = 22 + 40 * shallows;
+                    g = 62 + 92 * shallows;
+                    b = 88 + 66 * shallows;
+                    shade = Mathf.Lerp(.9f, shade, .5f * shallows);
                 }
                 pixels[j] = Byte(r * shade);
                 pixels[j + 1] = Byte(g * shade);
@@ -203,9 +189,9 @@ internal sealed class ReliefMap
         Lines.Clear();
         var points = new List<Vector2>();
         Vector2 Project(Vector2 p) => Frame.GetCenter() + (p - _center) * (Frame.Size.X / _span);
-        for (int id = 0; id < (_routes?.Length ?? SundialTrail.All.Length); id++)
+        for (int id = 0; id < (_routes?.Length ?? Trail.All.Length); id++)
         {
-            var path = _routes?[id] ?? SundialTrail.All[id].Path;
+            var path = _routes?[id] ?? Trail.All[id].Path;
             var start = Project(path[0]);
             for (int i = 1; i < path.Length; i++)
             {

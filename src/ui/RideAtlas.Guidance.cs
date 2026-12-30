@@ -27,7 +27,7 @@ public partial class RideAtlas
             }
             else if (_target >= 0)
             {
-                var target = SundialTrail.All[_target];
+                var target = Trail.All[_target];
                 if (flat(m).DistanceSquaredTo(_targetReturn ? target.End : target.Start) > 24 * 24) return;
                 var start = new AtlasInk(ui);
                 start.Plate(33, 84, 310, 43, Shade);
@@ -78,7 +78,7 @@ public partial class RideAtlas
         {
             var junction = run.Reverse ? run.Road.Start : run.Road.End;
             var origin = ToMap(junction);
-            foreach (var branch in SundialTrail.All)
+            foreach (var branch in Trail.All)
             {
                 if (branch == run.Road || branch.Start != junction && branch.End != junction) continue;
                 var at = branch.Start == junction ? range * .43f : branch.Length - range * .43f;

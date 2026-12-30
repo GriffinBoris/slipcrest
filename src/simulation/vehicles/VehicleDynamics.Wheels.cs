@@ -45,14 +45,7 @@ public partial class VehicleDynamics
             double raised = sand.Offset(x + ahead.X * i + span.X, z + ahead.Z * i + span.Z);
             tread += raised > 0 ? raised * (1 - w.loose) : raised;
         }
-        double level = surface + tread / Lugs;
-        if (_turn.Breakout > 0 && !_digging)
-        {
-            double dx = basis.Z.X * .155, dz = basis.Z.Z * .155;
-            double drop = w.radius - Sqrt(w.radius * w.radius - .155 * .155);
-            level = Max(level, Max(sand.Height(x + dx, z + dz), sand.Height(x - dx, z - dz)) - drop);
-        }
-        return level;
+        return surface + tread / Lugs;
     }
 
     private double Sidewall(SandSimulation sand, Tire w, Vector3 center, Vector3 left, double footprint,
@@ -74,6 +67,39 @@ public partial class VehicleDynamics
         double pressure = cut * (.64 + .34 * w.loose + .52 * ridge);
         w.caught = Mix(w.caught, pressure, 1 - Exp(-_dt * (cut > 0 ? 11 - 5.5 * w.loose : 7)));
         return berm;
+    }
+
+    // A locked tire stands on the spot it bit into. It gives a few centimetres
+    // like a spring and slides once it is pushed harder than friction holds.
+    // Driven against the brake it digs in behind a wedge of sand and holds more.
+    private Vector3 Stand(Tire w, Vector3 sliding, Vector3 motion, Vector3 normal)
+    {
+        double still = 1 - Smooth(1.5, 3, motion.Length());
+        // After a hop the old spot no longer counts.
+        if (still <= 0 || Budget <= 0 || w.stand.DistanceSquaredTo(w.hit) > .01f)
+        {
+            w.stand = w.hit;
+            return sliding;
+        }
+        const double Give = .03;
+        double limit = Budget * (1 + .7 * FrontHold);
+        var back = (w.stand - w.hit).Slide(normal) * (float)(limit / Give);
+        var hold = (back - motion * (float)(2 * limit)).LimitLength((float)limit);
+        w.stand = w.hit + back.LimitLength((float)limit) * (float)(Give / limit);
+        return sliding.Lerp(hold, (float)still);
+    }
+
+    // Keep track of the hole under the driven wheels. Whoever spins in one and
+    // gets nowhere is stuck. A front brake held on purpose digs for a while
+    // first, and settling into the hole does not count as leaving it.
+    private void ReadHole()
+    {
+        double pace = new Vector2(Velocity.X, Velocity.Z).Length();
+        Digging = FrontHold > .3 && Grounded && Abs(_wheels[^1].speed) * _wheels[^1].radius > 3 && pace < 2.3;
+        double deep = Smooth(.08, .4, RutDepth) * (1 - Smooth(1, 4, pace));
+        Dug = Mix(Dug, deep, 1 - Exp(-_dt * 4));
+        BogLevel = Clamp(BogLevel + _dt * (Excavation * Mix(.3, .085, FrontHold) - Min(2.4, Max(0, pace - .15) * 1.64)), 0, 1);
+        Bogged = BogLevel > (Bogged ? .53 : .90);
     }
 
     private double Powered(double slip, double along, bool clutchPressed)
@@ -130,22 +156,20 @@ public partial class VehicleDynamics
         {
             var arm = basis * w.anchor;
             var center = position + arm;
-            var contactNormal = sand.Footing(center.X, center.Z, out double surface);
+            var contactNormal = sand.Footing(center.X, center.Y, center.Z, out double surface);
             double floor = FloorAt(sand, w, center, surface, basis, footprint);
-            var plane = sand.Support(center.X, center.Z);
+            var plane = sand.Support(center.X, center.Z, center.Y);
             var n = contactNormal.Lerp(plane, .69f).Normalized();
             double radius = w.radius;
             double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, n.Dot(basis.Y));
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
-                if (Max(fore, aft) == double.NegativeInfinity && center.Z < Coast.Blend)
-                    _swell = Surf.Rise(center.X, center.Z, v.X, v.Z, sand.SeaClock);
+                if (Max(fore, aft) == double.NegativeInfinity) _swell = sand.WaterRise(center.X, center.Z, v.X, v.Z);
+                _current = new(wash.Flow.X, 0, wash.Flow.Y);
                 if (w.front) fore = Max(fore, wash.Surface);
                 else aft = Max(aft, wash.Surface);
             }
-            WheelImmersion wet = default;
-            double paddle = 0;
             double lead = w.anchor.X < 0 ? rightWake : leftWake;
             bool old = w.contact;
             var motion = v + spin.Cross(arm + basis.Y * (float)w.compression);
@@ -157,6 +181,8 @@ public partial class VehicleDynamics
             w.steer = (w.front ? steer : 0) + (_wear ? .042 * w.bend * Sign(_quad ? w.anchor.X : w.anchor.Z) : 0);
             bool driven = !w.front;
             double engine = driven ? drive / (_quad ? 2 : 1) : 0;
+            var wet = wash.Depth > 0 ? Immersion(w, wash, center.Y + basis.Y.Y * w.compression, basis, lead, v, spin) : default;
+            var water = wet.Height > 0 ? WaterLoad(w, wet, basis, arm, v, spin) : default;
             double load = 0, push = 0;
             w.roost = default;
             w.slip = w.shear = w.plow = w.lateral_slip = 0;
@@ -171,11 +197,6 @@ public partial class VehicleDynamics
                 double berm = Sidewall(sand, w, center, left, footprint, motion.Dot(left), motion.Slide(n).Length(), surfaceCut);
                 double oldSink = w.sink;
                 var layers = sand.TireLayers(center.X, center.Z, surfaceCut, wash);
-                if (wash.Mud > 0 && center.Z >= Coast.Blend)
-                {
-                    layers.X = (float)Mix(layers.X, .91, wash.Mud);
-                    layers.Y = (float)Mix(layers.Y, 1, wash.Mud);
-                }
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
@@ -200,19 +221,11 @@ public partial class VehicleDynamics
                 double strike = Smooth(2, 8, -approach);
                 w.strike = Max(w.strike, strike);
                 LandingSpeed = Max(LandingSpeed, -normalSpeed);
-                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X));
-                double strut = Strut - load * up;
-                if (wash.Depth > 0)
-                {
-                    wet = Immersion(w, wash, position.Y + leg.Y, basis, lead, v, spin);
-                    // The spring carries both the ground and the water. Only
-                    // the part of that load borne by the bed makes grip, so a
-                    // tire that rides up on the water lets go of the ground.
-                    paddle = WaterLoad(w, wet, basis, arm, v, spin, out double lift);
-                    double bedded = Max(0, load - Max(0, lift) * n.Y);
-                    strut += (load - bedded) * (up - 1);
-                    load = bedded;
-                }
+                // The leg carries both the ground and the water. A tire that rides
+                // up on the water presses less and less on the bed and loses its
+                // grip there as it goes.
+                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X), water, motion.Y - _swell);
+                double strut = Strut - load * up - Float * basis.Y.Y;
                 w.bend = Bend;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
                 Surface += n;
@@ -228,15 +241,21 @@ public partial class VehicleDynamics
                 double mud = Slurry(wash);
                 _mire += mud / _wheels.Length;
                 var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow, mud,
-                    sand.Cover(center.X, center.Z), SandSimulation.Salt(center.X, center.Z), plane, w.tread_loss,
+                    sand.Cover(center.X, center.Z), sand.Salt(center.X, center.Z), plane, w.tread_loss,
                     (contactNormal - plane).Dot(left), w.side_force, w.caught, berm, basis.Z, engine);
-                if (wash.Slick > 0) grip *= (float)(1 - .36 * wash.Slick);
+                grip *= (float)sand.Grip(center.X, center.Z, wash);
                 w.side_force = SideForce;
                 BankLoad = Max(BankLoad, Wall * Min(1, borne));
                 push = grip.X;
                 double rolling = Clamp(along * 2, -1, 1) * Purchase(load) * Resistance;
                 var tire = fwd * (float)(push - rolling) + left * grip.Y;
-                var body = n * (float)load + basis.Y * (float)strut;
+                if (w.speed == 0 && Brake + _drift > .1)
+                {
+                    tire = Stand(w, tire, surfaceV.Slide(n), n);
+                    push = tire.Dot(fwd) + rolling;
+                }
+                else w.stand = w.hit;
+                var body = n * (float)load + basis.Y * (float)strut + Vector3.Up * (float)Float;
                 Force += body + tire;
                 double lever = radius * Mix(.53, 1, Min(1, Wall));
                 Moment += leg.Cross(body) + (leg - n * (float)lever).Cross(tire);
@@ -269,16 +288,12 @@ public partial class VehicleDynamics
             else
             {
                 w.sink = w.caught = w.side_force = w.loose = w.moisture = w.strike = 0;
-                Carry(w, double.NegativeInfinity, 0, 1, (w.front ? nose : tail) * Sign(w.anchor.X));
-                var leg = basis.Y * (float)Strut;
+                Carry(w, double.NegativeInfinity, motion.Y, 1, (w.front ? nose : tail) * Sign(w.anchor.X), water, motion.Y - _swell);
+                var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + Vector3.Up * (float)Float;
                 Force += leg;
                 Moment += (arm + basis.Y * (float)w.compression).Cross(leg);
-                if (wash.Depth > 0)
-                {
-                    wet = Immersion(w, wash, position.Y + arm.Y + basis.Y.Y * w.compression, basis, lead, v, spin);
-                    paddle = WaterLoad(w, wet, basis, arm, v, spin, out _);
-                }
             }
+            Buoyed += Float;
             if (w.front && wet.Height > 0)
             {
                 if (w.anchor.X < 0) rightWake = wet.Height;
@@ -287,7 +302,7 @@ public partial class VehicleDynamics
             Pickup(w, load);
             w.force = load;
             double previous = w.speed;
-            w.speed = WheelSpeed(w.speed, engine * radius, push + paddle, radius, driven, brake);
+            w.speed = WheelSpeed(w.speed, engine * radius, push + water.Load, radius, driven, brake);
             w.angle = Mathf.Wrap(w.angle + w.speed * _dt, -PI, PI);
             if (!w.contact)
             {
@@ -316,31 +331,27 @@ public partial class VehicleDynamics
         return wet.InWake(lead, front.width, tire.width, offset, transit);
     }
 
-    // A tire can skim the water with the suspension at full extension.
-    // Integrate fluid pressure at the same point used for the moment so
-    // chassis rotation cannot turn dissipative drag into propulsion.
-    // Returns the thrust of the tread, which loads the axle.
-    private double WaterLoad(Tire tire, WheelImmersion wet, Basis basis, Vector3 arm,
-        Vector3 velocity, Vector3 spin, out double lift)
+    // Push the tire back and sideways where the water meets it. Integrate the
+    // pressure at the same point used for the moment so chassis rotation cannot
+    // turn dissipative drag into propulsion. What lifts it goes through the leg.
+    private WaterPush WaterLoad(Tire tire, WheelImmersion wet, Basis basis, Vector3 arm, Vector3 velocity, Vector3 spin)
     {
-        lift = 0;
-        if (wet.Height <= 0) return 0;
         var hub = arm + basis.Y * (float)tire.compression;
         var axle = basis.X.Rotated(basis.Y, (float)tire.steer);
         var lever = hub + Vector3.Up * (float)wet.Center;
-        var motion = velocity + spin.Cross(lever);
+        var motion = velocity + spin.Cross(lever) - _current;
         var left = new Vector3(axle.X, 0, axle.Z);
         left = left.LengthSquared() > .0001f ? left.Normalized() : Vector3.Right;
         var forward = left.Cross(Vector3.Up);
-        var push = wet.Push(Skims[_kind], motion.Dot(forward), motion.Dot(left), motion.Y - _swell,
+        // Scoops shovel water as they shovel sand, and a hardpack tread slips.
+        double lugs = _tread == 1 && !tire.front ? 1.8 * _paddle : _tread == 2 ? .6 : 1;
+        var push = wet.Push(Skims[_kind] with { Paddle = Skims[_kind].Paddle * lugs }, motion.Dot(forward), motion.Dot(left), _swell - motion.Y - tire.hop,
             tire.speed * tire.radius, _rest);
-        lift = push.Vertical + wet.Buoyancy;
         // A leaning tread throws the water to its low side.
-        double across = push.Across + .6 * Max(0, push.Vertical) * basis.Y.Dot(left);
-        var force = forward * (float)push.Along + left * (float)across + Vector3.Up * (float)lift;
+        double across = push.Across + .6 * push.Lift * basis.Y.Dot(left);
+        var force = forward * (float)push.Along + left * (float)across;
         Force += force;
         Moment += Braced(lever, force, basis);
-        Buoyed += lift;
-        return push.Thrust;
+        return push;
     }
 }

@@ -1,4 +1,4 @@
-"""Generate the short-wave slope spectrum and foam lookup for Kestrel Coast."""
+"""Generate the short-wave slope spectrum and foam lookup for the shore."""
 from pathlib import Path
 
 import numpy as np

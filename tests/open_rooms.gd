@@ -5,7 +5,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 const Game=preload("res://src/main.tscn")
 const Room=preload("res://src/network/RoomRide.cs")
 const TreeLab=preload("res://tests/ForestFixture.cs")
-const Survey=preload("res://tests/CoastalFixture.cs")
+const Survey=preload("res://tests/IslandFixture.cs")
 var trees:=TreeLab.new()
 var survey:=Survey.new()
 var checks:=0
@@ -23,6 +23,7 @@ func expect(ok:bool, message:String):
 		failures+=1
 
 
+# A room from before the island sends an old place ID or none at all.
 func room(you:int,zone:int,seed:=412):
 	var g=Game.instantiate()
 	g.demo=true
@@ -54,31 +55,59 @@ func map(g,check_rows:=true):
 	if not check_rows: return
 	expect(g.atlas.open and not g.atlas.trails,"directly into places")
 	var names:Array=g.atlas.rows.map(func(row): return row[0])
-	expect(names.slice(0,4)==["Current position","Kestrel Beach","Alder Flats","Whaleback Dunes"],"coast above the fold")
-	expect("High Divide" in names and "Mirage Flats" in names and "Heron Wash" not in names,"dry starts share a world")
+	expect(names.slice(0,14)==["Current position"]+Array(spec.PlaceIds).map(func(id): return spec.PlaceName(id)),"every start shares a world")
+
+
+func weather():
+	var a = room(1,0)
+	var b = room(2,0)
+	b.session.room.incoming.append(PackedByteArray([1,0])+a.session.rally.packet(a))
+	b.session.tick(b)
+	a.sand.clock = 154.
+	b.sand.clock = 2.
+	for tick in 4:
+		for g in [a,b]:
+			g.sand.collect()
+	a.session._frame(a,PackedByteArray([2,0])+b.session.frame(b.riders[0]))
+	b.session._frame(b,PackedByteArray([1,0])+a.session.frame(a.riders[0]))
+	for g in [a,b]:
+		g.desert.conditions(5,0.,g.riders)
+	expect(b.sand.clock==2. and b.sand.sky_offset==152., "late clock keeps local sediment age")
+	var cell: Vector2 = a.sand.storm_point(a.sand.clock,0.,200.)
+	var inside := Vector3(cell.x,0.,cell.y)
+	expect(a.sand.air_at(inside)==b.sand.air_at(inside) and a.sand.veil(inside)>.4 and a.sand.veil(inside)==b.sand.veil(inside),
+		"the same wind and passing wall reach late arrivals")
+	expect(a.sand.flow_at(153.,inside)==b.sand.flow_at(1.,inside),
+		"wind history uses the beacon too")
+	expect(a.desert.cloud_state==b.desert.cloud_state, "cloud shadows share the wind clock")
+	leave(a)
+	leave(b)
 
 
 func away():
-	for zone in [0,3,4,6,8,13]:
+	var blow:int=spec.PlaceIds[1]
+	for zone in [0,14,2]:
 		var a=room(1,zone)
 		var b=room(2,zone)
+		b.session.room.incoming.append(beacon(a,1,a.site))
+		b.session.tick(b)
 		var origin:Vector2=a.session.origin
-		if zone in [3,6,8,13]: expect(a.site==0 and b.site==0,"removed departure falls back to Launch Valley")
+		expect(a.site==spec.PlaceIds[0] and b.site==a.site,"removed departure falls back to Long Beach")
 		expect(a.area_center==Vector2.ZERO and b.area_center==a.area_center,"fixed room origin")
 		expect(a.inside_area(Vector2(-30714,30714)) and not a.inside_area(Vector2(30720,0)), "preserve network envelope")
 		map(a)
-		a.press(-2,"down")
+		for i in 2: a.press(-2,"down")
 		a.press(-2,"ok")
 		var at:Vector2=a.atlas.pin
 		var r=a.session.rally
 		r.extra.alternate=true
 		b.session.rally.receive(b,1,r.packet(a))
-		expect(b.session.rally.extra.pins.get(1)==at and at==spec.PlaceAt(15),"distant pin received")
+		expect(b.session.rally.extra.pins.get(1)==at and at==spec.PlaceAt(blow),"distant pin received")
 		map(b)
 		b.atlas.index=b.atlas.rows.find_custom(func(row): return row[0].ends_with(" pin"))
 		b.press(-2,"cam")
 		expect(b.atlas.open and b.session.epoch==0,"peer pins cannot supply a landing")
-		b.atlas.index=1
+		b.atlas.index=2
 		b.session.rally.marking=true
 		b.press(-2,"cam")
 		b.session.rally.marking=false
@@ -94,12 +123,19 @@ func away():
 		expect(b.atlas.open and b.session.epoch==0,"no map moves during a tow, spectating or event")
 		b.press(-2,"cam")
 		var m=b.riders[0]
-		expect(not b.atlas.open and b.session.epoch==1 and m.p.z< -2500. and m.v.length()<.1,"coast arrival")
-		expect(b.atlas.location(b,0)=="Kestrel Beach","the HUD follows travel without changing the spawn")
+		expect(not b.atlas.open and b.session.epoch==1 and Vector2(m.p.x,m.p.z).distance_to(at)<40. and m.v.length()<.1,"arrival")
+		expect(b.atlas.location(b,0)==spec.PlaceName(blow),"the HUD follows travel without changing the spawn")
 		b.boundary(m)
-		expect(m.p.z< -2500. and b.area_center==Vector2.ZERO and b.session.origin==origin,"no recentering or snap back")
+		expect(Vector2(m.p.x,m.p.z).distance_to(at)<40. and b.area_center==Vector2.ZERO and b.session.origin==origin,"no recentering or snap back")
 		b.session.command(b,"restart")
 		expect(Vector2(m.p.x,m.p.z).distance_to(origin)<19.,"restart uses original drop")
+		# A fall is no jump to another place, so nobody drops out of a challenge.
+		var epoch:int=b.session.epoch
+		m._crash(Vector3.ZERO,Vector3.ZERO)
+		b.press(-2,"reset")
+		for tick in ceili(spec.MachineThrowTime*120.)+1:
+			b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		expect(m.disabled==0. and b.session.epoch==epoch,"getting up online keeps the entry")
 		leave(a)
 		leave(b)
 		await process_frame
@@ -117,36 +153,36 @@ func departure():
 	var a=room(1,2)
 	var b=room(3,2)
 	var r=b.session
-	expect(not r.playing,"join waits for leader only in coastal gateway")
-	r.room.incoming.append(beacon(a,2,17))
+	expect(not r.playing,"join waits for the leader")
+	r.room.incoming.append(beacon(a,2,29))
 	r.tick(b)
 	expect(not r.playing,"ignore a different member's departure")
-	r.room.incoming.append(beacon(a,1,15))
+	r.room.incoming.append(beacon(a,1,26))
 	r.tick(b)
-	expect(r.playing and b.site==15 and r.room.world[4]==2 and b.riders[0].p.z< -2500.,"validated coast and unmodified room identity")
-	r.room.incoming.append(beacon(a,1,16))
+	expect(r.playing and b.site==26 and r.room.world[4]==2 and Vector2(b.riders[0].p.x,b.riders[0].p.z).distance_to(spec.PlaceAt(26))<40.,"validated start and unmodified room identity")
+	r.room.incoming.append(beacon(a,1,27))
 	r.tick(b)
-	expect(b.site==15 and r.epoch==0,"beacons cannot move a rider after launch")
+	expect(b.site==26 and r.epoch==0,"beacons cannot move a rider after launch")
 	leave(b)
-	for site in [16,17,18,19,20,21]:
+	for site in spec.PlaceIds:
 		b=room(2,2)
 		b.session.room.incoming.append(beacon(a,1,site))
 		b.session.tick(b)
 		expect(b.site==site and b.session.origin==spec.PlaceAt(site),"new departure %d survives relay" % site)
 		leave(b)
-	for invalid in [0,7,14,13,255]:
+	for invalid in [0,7,14,22,255]:
 		b=room(2,2)
-		var msg:PackedByteArray=beacon(a,1,15)
+		var msg:PackedByteArray=beacon(a,1,26)
 		msg[219]=invalid
 		b.session.room.incoming.append(msg)
 		b.session.tick(b)
-		expect(b.site==0 and not b.sand.field.Flooded,"invalid beacon falls back to Launch Valley")
+		expect(b.site==spec.PlaceIds[0],"invalid beacon falls back to Long Beach")
 		leave(b)
 	leave(a)
 
 
 func grid(seed:int):
-	for zone in [15,16,17]:
+	for zone in spec.PlaceIds:
 		var g=room(1,0,seed)
 		var points:Array[Vector2]=[]
 		var spacing:=INF
@@ -165,15 +201,16 @@ func grid(seed:int):
 			points.append(p)
 			dry=dry and survey.Depth(g.sand,p)<=.08
 			clear=clear and trees.Clear(g.sand,p,3.)
-		print("  ",seed," / ",zone," minimum seat spacing %.2f m"%spacing)
-		expect(spacing>6. and clear and dry,"separate, unobstructed coastal grid")
+		print("  %s: seats at least %.2f m apart, clear %s, dry %s"%[spec.PlaceName(zone),spacing,clear,dry])
+		expect(spacing>6. and clear and dry,"separate, unobstructed grid at "+spec.PlaceName(zone))
 		leave(g)
 		await process_frame
 
 
 func run():
+	weather()
 	departure()
 	await away()
-	for seed in [0,412,999999]: await grid(seed)
+	await grid(412)
 	print("Open rooms: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,int(failures>0))

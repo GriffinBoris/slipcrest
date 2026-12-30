@@ -36,7 +36,8 @@ public partial class Machine : RefCounted
     public static readonly GArray PART_COUNTS = new GArray { 3, 5, 5, 3, 3 };
     public static readonly GArray RATED_WATTS = new GArray { 67800.0, 99000.0, 222000.0, 111500.0, 246000.0, 566400.0 };
     public static readonly GArray DRAWBAR = new GArray { 12.72, 11.44, 14.51, 13.66, 13.65, 13.05 };
-    public const double CRASH_TIME = 3.8;
+    public const double CRASH_TIME = VehicleDynamics.LieTime;
+    public const double THROW_TIME = VehicleDynamics.ThrowTime;
     public const int MX = 0;
     public const int UTILITY = 1;
     public const int RAIL = 2;
@@ -246,11 +247,7 @@ public partial class Machine : RefCounted
         get => physics.RearBalance;
         set => physics.RearBalance = value;
     }
-    public Vector2 air_hold
-    {
-        get => physics.AirHold;
-        set => physics.AirHold = value;
-    }
+    public Vector3 twist => physics.Twist;
     public double touchdown
     {
         get => physics.Touchdown;
@@ -364,11 +361,6 @@ public partial class Machine : RefCounted
         get => physics.SlipAngle;
         set => physics.SlipAngle = value;
     }
-    public double pivot
-    {
-        get => physics.Pivot;
-        set => physics.Pivot = value;
-    }
     public double rpm
     {
         get => physics.Rpm;
@@ -419,6 +411,7 @@ public partial class Machine : RefCounted
         get => physics.Disabled;
         set => physics.Disabled = value;
     }
+    public bool can_rise => physics.CanRise;
     public bool flying
     {
         get => physics.Flying;
@@ -608,9 +601,11 @@ public partial class Machine : RefCounted
         physics.Bury(sand.soil);
     }
 
+    public void get_up() => physics.GetUp();
     public void recover()
     {
-        physics.Recover(sand.soil);
+        if (Afloat) ReturnToLand();
+        else physics.Recover(sand.soil);
     }
 
     public double speed()

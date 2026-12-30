@@ -21,6 +21,7 @@ void distance(const uint8_t*mask,float*out,int n){
 	for(int y=0;y<n;y++){ memcpy(f,out+y*n,n*4); edt1(f,d,v,z,n); for(int x=0;x<n;x++)out[y*n+x]=sqrtf(d[x]); }
 	free(f);free(d);free(z);free(v);
 }
+static uint32_t rs=2463534242u; static float rnd(void){ rs^=rs<<13; rs^=rs>>17; rs^=rs<<5; return rs*2.3283064e-10f; }
 typedef struct{float k;int i;}Item;
 static Item*heap; static int hn;
 static void push(float k,int i){ int c=hn++; while(c){int p=(c-1)/2; if(heap[p].k<=k)break; heap[c]=heap[p]; c=p;} heap[c]=(Item){k,i}; }
@@ -35,9 +36,9 @@ static int drain(const float*h,float*fill,int*to,float*len,int*order,int n){
 		for(int d=0;d<8;d++){ int a=x+DX[d],b=y+DY[d]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a; if(seen[j])continue;
 			seen[j]=1; to[j]=i; len[j]=DL[d]; fill[j]=h[j]>t.k?h[j]:t.k+1e-4f; push(fill[j],j);} }
 	free(heap); free(seen);
-	// Prefer the steepest way down on open slopes.
+	// Prefer a steep way down on open slopes. A little chance keeps gullies off the grid's own directions.
 	for(int i=0;i<N;i++){ if(h[i]<=0||fill[i]>h[i]+1e-3f)continue; int x=i%n,y=i/n; float best=0; if(x==0||y==0||x==n-1||y==n-1)continue;
-		for(int d=0;d<8;d++){ int j=(y+DY[d])*n+x+DX[d]; float s=(fill[i]-fill[j])/DL[d]; if(s>best){best=s;to[i]=j;len[i]=DL[d];} } }
+		for(int d=0;d<8;d++){ int j=(y+DY[d])*n+x+DX[d]; float s=(fill[i]-fill[j])/DL[d]*(.55f+.9f*rnd()); if(s>best){best=s;to[i]=j;len[i]=DL[d];} } }
 	return m;
 }
 void rivers(const float*h,const float*rain,float*area,float*fill,int n,float cell){
@@ -70,25 +71,57 @@ void slump(float*h,const float*hold,int n,float cell,int steps){
 		for(int i=0;i<N;i++)h[i]+=d[i]; }
 	free(d);
 }
-// Werner's dunes. Slabs of sand hop downwind (+x), stay in the lee and avalanche.
-static uint32_t rs=2463534242u; static float rnd(void){ rs^=rs<<13; rs^=rs>>17; rs^=rs<<5; return rs*2.3283064e-10f; }
-static void settle(int*z,int n,int x,int y){
-	for(int g=0;g<60;g++){ int i=y*n+x,go=-1,best=2; int o=(int)(rnd()*4);
-		for(int k=0;k<4;k++){ int d=((k+o)&3)*2; int a=(x+DX[d]+n)%n,b=(y+DY[d]+n)%n; int s=z[i]-z[b*n+a]; if(s>best){best=s;go=b*n+a;} }
-		if(go<0)return; z[i]--; z[go]++; x=go%n; y=go/n; }
+// Steep sand passes a quarter of what it cannot hold to the lower cell. The bed is periodic.
+static void slide(float*h,float*f,int n,int passes,float cell,float limit){
+	static const int SX[4]={0,1,1,-1}, SY[4]={1,0,1,1}; static const float SL[4]={1,1,1.41421356f,1.41421356f};
+	for(int s=0;s<passes;s++)for(int k=0;k<4;k++){ float rest=limit*cell*SL[k];
+		for(int y=0;y<n;y++)for(int x=0;x<n;x++){ float d=h[((y-SY[k]+n)%n)*n+(x-SX[k]+n)%n]-h[y*n+x]; f[y*n+x]=.25f*(d>rest?d-rest:d<-rest?d+rest:0); }
+		for(int y=0;y<n;y++)for(int x=0;x<n;x++)h[y*n+x]+=f[y*n+x]-f[((y+SY[k])%n)*n+(x+SX[k]+n)%n]; }
 }
-static void rise(int*z,int n,int x,int y){
-	for(int g=0;g<60;g++){ int i=y*n+x,go=-1,best=2; int o=(int)(rnd()*4);
-		for(int k=0;k<4;k++){ int d=((k+o)&3)*2; int a=(x+DX[d]+n)%n,b=(y+DY[d]+n)%n; int s=z[b*n+a]-z[i]; if(s>best){best=s;go=b*n+a;} }
-		if(go<0)return; z[go]--; z[i]++; x=go%n; y=go/n; }
+void rest(float*h,int n,int passes,float cell,float limit){ float*f=malloc((size_t)n*n*4); slide(h,f,n,passes,cell,limit); free(f); }
+static void across(float*row,float*tmp,int n,float sway){
+	int s=(int)floorf(sway); float p=sway-s; for(int x=0;x<n;x++)tmp[x]=row[((x-s)%n+n)%n];
+	for(int x=0;x<n;x++)row[x]=tmp[x]+p*(tmp[(x-1+n)%n]-tmp[x]);
 }
-void dunes(int*z,int n,int hop,int sweeps,float veer){
-	for(long t=0;t<(long)sweeps*n*n;t++){
-		int x=(int)(rnd()*n)%n,y=(int)(rnd()*n)%n,i=y*n+x; if(z[i]<=0)continue;
-		int shade=0; for(int k=1;k<26&&!shade;k++)if(z[y*n+(x-k+n)%n]-z[i]>k*.27f*2)shade=1; if(shade)continue;
-		z[i]--; rise(z,n,x,y);
-		int a=x,b=y;
-		for(int g=0;g<40;g++){ a=(a+hop)%n; float r=rnd(); if(r<veer)b=(b+1)%n; else if(r>1-veer)b=(b-1+n)%n;
-			int j=b*n+a; int lee=0; for(int k=1;k<26&&!lee;k++)if(z[b*n+(a-k+n)%n]-z[j]>k*.27f*2)lee=1;
-			if(lee||rnd()<(z[j]>0?.6f:.4f)){ z[j]++; settle(z,n,a,b); break; } } }
+// The bed as the wind feels it: behind a crest the air parts from the sand and lands farther on.
+void lee(const float*h,int n,float sway,float*felt,float cell){
+	float*shade=malloc(n*4),*tmp=malloc(n*4); for(int x=0;x<n;x++)shade[x]=-1e3f;
+	for(int z=-60;z<n;z++){ const float*row=h+(size_t)((z+n)%n)*n; across(shade,tmp,n,sway);
+		for(int x=0;x<n;x++){ shade[x]=fmaxf(row[x],shade[x]-.2f*cell); if(z>=0)felt[z*n+x]=shade[x]; } }
+	free(shade);free(tmp);
+}
+// March the wind over the bed, from the first row to the last, once for each lateral drift in
+// cells per row. load is the sand the wind can carry at every place, flux the sand in the air.
+// Within reach metres of a change the air has mostly taken up or dropped what it should.
+void blow(float*h,int n,const float*winds,int turns,const float*load,float*flux,float cell,float reach){
+	float settle=1-expf(-cell/(.6f*reach)),lift=1-expf(-cell/reach); float*f=malloc((size_t)n*n*4),*shade=malloc(n*4),*tmp=malloc(n*4);
+	for(int t=0;t<turns;t++){
+		for(int x=0;x<n;x++)shade[x]=-1e3f;
+		for(int z=-60;z<n;z++){ float*row=h+(size_t)((z+n)%n)*n; across(shade,tmp,n,winds[t]); for(int x=0;x<n;x++)shade[x]-=.2f*cell;
+			if(z>=0){ across(flux,tmp,n,winds[t]); memcpy(tmp,flux,n*4); for(int x=0;x<n;x++)flux[x]+=.2f*(tmp[(x-1+n)%n]+tmp[(x+1)%n]-2*tmp[x]); }
+			for(int x=0;x<n;x++){ float was=row[x];
+				if(z>=0){ float full=was>=shade[x]?load[z*n+x]:0,gain=fminf((full-flux[x])*(full<flux[x]?settle:lift),was*.5f*cell); flux[x]+=gain; row[x]-=gain/cell; }
+				shade[x]=fmaxf(was,shade[x]); } }
+		slide(h,f,n,2,cell,.61f); }
+	free(f);free(shade);free(tmp);
+}
+// The easiest way for a machine from one cell to another. Climbing costs with the square
+// of the grade, so steep hills get switchbacks. fee is the price of the ground itself, never
+// below least. The way remembers its heading and turns at most an eighth of a circle with
+// every step, so no bend is tighter than about 15 m.
+int route(const float*h,const float*fee,int n,float cell,float grade,float least,int from,int to,int*path,int most){
+	static const int RX[16]={1,2,1,1,0,-1,-1,-2,-1,-2,-1,-1,0,1,1,2}, RY[16]={0,1,1,2,1,2,1,1,0,-1,-1,-2,-1,-2,-1,-1};
+	static const float TURN[3]={0,3,26};
+	int N=n*n,S=N*16; float*cost=malloc((size_t)S*4); unsigned char*back=malloc(S); heap=malloc(sizeof(Item)*(size_t)S*2); hn=0;
+	for(int i=0;i<S;i++)cost[i]=1e30f;
+	int tx=to%n,ty=to/n,goal=-1;
+	#define AHEAD(a,b) (cell*least*sqrtf((float)((a)-tx)*((a)-tx)+(float)((b)-ty)*((b)-ty)))
+	for(int d=0;d<16;d++){ cost[from*16+d]=0; back[from*16+d]=255; push(AHEAD(from%n,from/n),from*16+d); }
+	while(hn){ Item t=pop(); int i=t.i/16,d=t.i&15,x=i%n,y=i/n; float now=cost[t.i]; if(t.k>now+AHEAD(x,y)+.01f)continue; if(i==to){ goal=t.i; break; }
+		for(int e=-2;e<=2;e++){ int k=(d+e)&15,a=x+RX[k],b=y+RY[k]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a;
+			float l=cell*sqrtf((float)(RX[k]*RX[k]+RY[k]*RY[k])),g=(h[j]-h[i])/l/grade,c=l*(1+g*g*2+fmaxf(0,fabsf(g)-1.6f)*40);
+			if(k&1){ int u=(y+RY[k]/2)*n+x+RX[k]/2,v=(y+RY[k]-RY[k]/2)*n+x+RX[k]-RX[k]/2; c+=4*fabsf(.5f*(h[u]+h[v]-h[i]-h[j])); }
+			c=now+(c+TURN[abs(e)])*.5f*(fee[i]+fee[j]); int q=j*16+k; if(c<cost[q]&&hn<2*S-8){ cost[q]=c; back[q]=d; push(c+AHEAD(a,b),q); } } }
+	int m=0; while(goal>=0&&m<most){ path[m++]=goal/16; int d=goal&15,b=back[goal]; if(b==255)break; goal=(goal/16-RY[d]*n-RX[d])*16+b; }
+	free(cost);free(back);free(heap); return m;
 }

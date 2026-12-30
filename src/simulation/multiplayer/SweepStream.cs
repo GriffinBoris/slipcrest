@@ -6,8 +6,8 @@ using static System.Math;
 namespace Slipcrest.Simulation.Multiplayer;
 
 /// <summary>
-/// Four simulation ticks per pose. Always run the quantized contact locally
-/// too, so an observer and a driver see the same tire path.
+/// Four simulation ticks per pose. Pairs replay identical quantized contacts.
+/// Room sweeps are previews of the writer's full-precision surface.
 /// </summary>
 public partial class SweepStream : RefCounted
 {
@@ -18,6 +18,9 @@ public partial class SweepStream : RefCounted
     public bool Authority { get; set; }
     public bool Overflow { get; set; }
     public PatchRepair? Repair { get; set; }
+
+    // Wheels and chassis take priority over marks from a thrown rider.
+    internal bool RoomForRider => Authority && _length < Stride * (Repair == null ? Capacity : 4);
 
     private static int Quantize(double x) => (int)Round(x, MidpointRounding.AwayFromZero);
     private static byte Pack(double x, int lower = 0) => (byte)Clamp(Quantize(x), lower, 255);
@@ -66,8 +69,14 @@ public partial class SweepStream : RefCounted
         s[27] = Pack(sink * 1000);
         s[28] = Pack(drive * 255);
         s[29] = body ? (byte)4 : (byte)tread;
-        Repair?.Touch(new Vector2(pos.X, pos.Z), soil.Clock);
-        return Decode(soil, s);
+        if (Repair == null) return Decode(soil, s);
+        Repair.Local = true;
+        var result = Repair.Active
+            ? soil.Sweep(pos, last, width, load, slip, 1.0 / 120, rotation, radius, omega, heading,
+                shear, lateral, loose, plunge, caught, sink, drive, tread)
+            : Decode(soil, s);
+        Repair.Local = false;
+        return result;
     }
 
     internal int DrainInto(Span<byte> target)

@@ -11,24 +11,13 @@ public partial class VehicleDynamics
 
     // The gyroscopic term is applied in body space.
     public Basis Integrate(Basis basis, Vector3 velocity, Vector3 local, Vector3 inertia,
-        Vector3 moment, Vector3 force, double buried, bool grounded, double pivot, double front)
+        Vector3 moment, Vector3 force)
     {
         var acceleration = (basis.Transposed() * moment - local.Cross(inertia * local)) / inertia;
         Spin = basis * (local + acceleration * (float)_dt).LimitLength(12);
         Velocity = velocity + force * (float)(_dt / _mass);
         if (Spin.LengthSquared() > .000001)
             basis = (new Basis(Spin.Normalized(), (float)(Spin.Length() * _dt)) * basis).Orthonormalized();
-        if (buried > 0 && grounded)
-        {
-            var planar = new Vector2(Velocity.X, Velocity.Z).MoveToward(Vector2.Zero, (float)(_dt * 9.81 * .69 * buried));
-            Velocity = new Vector3(planar.X, Velocity.Y, planar.Y);
-        }
-        if (_digging)
-        {
-            var arm = basis.Z * (float)front;
-            double lever = Smooth(.01, .12, Abs(pivot)) * Spin.Y;
-            Velocity = new Vector3((float)(-arm.Z * lever), Velocity.Y, (float)(arm.X * lever));
-        }
         return basis;
     }
 

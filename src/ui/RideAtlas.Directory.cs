@@ -14,14 +14,14 @@ public partial class RideAtlas
     {
         var g = ui.Get("game").As<RideGame>();
         var pen = new AtlasInk(ui);
-        ui.Call("map_header", size, location(g, 0).ToUpperInvariant(), trails ? "SUNDIAL CANYON" : CourseView ? "COURSE MAP" : "DESERT MAP", _available != 0, trails);
+        ui.Call("map_header", size, location(g, 0).ToUpperInvariant(), trails ? "ISLAND TRACKS" : CourseView ? "COURSE MAP" : "ISLAND MAP", _available != 0, trails);
         var m = g.riders[0].As<Machine>();
         if (trails) DrawTrailList(pen, g, m);
         else DrawPlaces(pen, m, CourseView);
         DrawRelief(pen, g);
         bool travel = TravelAvailable(g);
         string hints = CourseView ? "{vertical}  Place       {sides}  Zoom       {ok}  " + (zoom == 1 ? "Overview" : "Inspect") : trails
-            ? "{vertical}  Trail       {sides}  Zoom       {reset}  Reverse       {ok}  Pin start" + (travel ? "       {cam}  Fast travel" : "")
+            ? "{vertical}  Track       {sides}  Zoom       {reset}  Reverse       {ok}  Pin start" + (travel ? "       {cam}  Fast travel" : "")
             : PlaceHints(travel);
         ui.Call("map_footer", hints);
     }
@@ -49,7 +49,7 @@ public partial class RideAtlas
             var entry = _rows[j];
             bool selected = j == index;
             pen.Plate(74, y, 464, pitch - 3, selected ? Copper : Slate);
-            if (!focused && j >= 1 && j <= 3 && !selected) pen.Plate(74, y, 4, pitch - 3, Cyan);
+            if (!focused && entry.Travel && !selected) pen.Plate(74, y, 4, pitch - 3, Cyan);
             pen.Label(91, y + (focused ? 30 : 21), entry.Name.ToUpperInvariant(), focused ? 25 : 21, selected ? Black : Paper, true, maxWidth: 332);
             float meters = entry.At.DistanceTo(origin);
             string distance = j == 0 ? "YOU" : meters < Mile * .25f ? Invariant($"{meters / Foot:F0} FT") : Invariant($"{meters / Mile:F1} MI");
@@ -77,7 +77,7 @@ public partial class RideAtlas
             int i = ids[j], y = 231 + (j - start) * 44;
             bool selected = i == road;
             bool collected = (_book.Personal & (1 << i)) != 0;
-            var route = SundialTrail.All[i];
+            var route = Trail.All[i];
             pen.Plate(74, y, 464, 40, selected ? Copper : Slate);
             pen.Label(91, y + 28, $"{i + 1:00}", 21, selected ? Black : collected ? Cyan : Dim, true);
             pen.Label(141, y + 28, route.Name.ToUpperInvariant(), 25, selected ? Black : Paper, true);
@@ -95,10 +95,11 @@ public partial class RideAtlas
         pen.Ui.DrawPolyline(_relief.Section, Amber, 2.6f, true);
         pen.Dot(_relief.Section[0], 5, Cyan);
         pen.Dot(_relief.Section[^1], 5, Copper);
-        pen.Label(74, 746, $"TRAILS    {trail_count} / 13", 25, Cyan, true);
+        pen.Label(74, 746, $"TRACKS    {trail_count} / {TrailBook.Count}", 25, Cyan, true);
         if (crew) pen.Label(537, 746, $"CREW    {crew_count} / {count}", 25, Amber, true, 2);
+        float step = 467f / TrailBook.Count;
         for (int i = 0; i < TrailBook.Count; i++)
-            pen.Plate(74 + 36 * i, 758, 31, 5, (_book.Personal & (1 << i)) == 0 ? Edge : Cyan);
-        pen.Label(74, 796, has_sundial ? "Sundial livery unlocked." : "Ride all 13 trails to unlock the Sundial livery.", 19, Dim);
+            pen.Plate(74 + step * i, 758, step - 4, 5, (_book.Personal & (1 << i)) == 0 ? Edge : Cyan);
+        pen.Label(74, 796, every_track ? "Sundial livery unlocked." : "Ride every track to unlock the Sundial livery.", 19, Dim);
     }
 }

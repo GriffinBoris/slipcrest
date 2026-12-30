@@ -9,10 +9,11 @@ public partial class RideAtlas
 {
     private readonly List<int> _starts = [];
     private int _entered;
+    private ulong _chartStart;
     public bool choosing { get; private set; }
     internal int Start => _starts[index];
 
-    internal void ChooseStart(RideGame g, int site, bool marked, bool wash)
+    internal void ChooseStart(RideGame g, int site, bool marked)
     {
         OpenChart(g);
         zoom = 0;
@@ -24,7 +25,6 @@ public partial class RideAtlas
         _starts.Add(site);
         foreach (ref readonly var place in Places.All)
         {
-            if (place.Id == Places.Heron && !wash) continue;
             _rows.Add(new(place.Name, place.At, true));
             _starts.Add(place.Id);
         }
@@ -35,12 +35,13 @@ public partial class RideAtlas
         }
         index = _entered = Math.Max(1, _starts.IndexOf(site, 1));
         choosing = true;
+        _chartStart = 0;
         if (g.views.Count != 0) redraw(g);
     }
 
     /// <summary>Move to the nearest place that way, or finish. Return true
     /// when the rider confirms rather than backing out.</summary>
-    internal bool PressStart(RideGame g, string cmd)
+    internal bool PressStart(string cmd)
     {
         if (cmd is "ok" or "back" or "pause")
         {
@@ -59,7 +60,6 @@ public partial class RideAtlas
                 "right" => Vector2.Right,
                 _ => Vector2.Zero
             });
-        if (g.views.Count != 0) redraw(g);
         return false;
     }
 

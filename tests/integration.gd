@@ -52,9 +52,9 @@ func test_garage():
 		expect(g.site == id and not visited.has(id), "unique place " + str(id))
 		visited[id] = g.start_at(id)
 		change(g, "Drop zone")
-	expect(g.site == 0 and visited.size() == spec.PlaceIds.size(), "one circuit of all starts")
-	for id in [-1, 3, 6, 8, 9, 10, 11, 12, 13, 255]:
-		expect(g.start_at(id) == Vector2.ZERO and g.place_name(id) == "Launch Valley", "retired drop " + str(id))
+	expect(g.site == spec.PlaceIds[0] and visited.size() == spec.PlaceIds.size(), "one circuit of all starts")
+	for id in [-1, 0, 3, 13, 22, 36, 255]:
+		expect(g.start_at(id) == spec.PlaceAt(spec.PlaceIds[0]) and g.place_name(id) == "Long Beach", "retired drop " + str(id))
 	for n in 3:
 		change(g, "Rider 1", "left")
 	change(g, "Rider 2")
@@ -98,7 +98,7 @@ func test_garage():
 	g.store_path = SAVE
 	root.add_child(g)
 	g.demo = true
-	expect(g.site == 0 and g.selection == [3, 2] and g.layout == 1, "garage save loaded")
+	expect(g.site == spec.PlaceIds[0] and g.selection == [3, 2] and g.layout == 1, "garage save loaded")
 	expect(
 		g.builds[1][2] == [2, 0, 0, 2, 0] and g.builds[0][3] == [1, 1, 1, 1, 1], "separate saves"
 	)
@@ -135,7 +135,12 @@ func test_handoff(id: int):
 	g.launch()
 	var rider = g.riders[0]
 	for n in 850:
-		g.advance(DT, [[1., 0., 0., 1. if n > 485 else 0., 0., false]])
+		if n == 300:
+			# Come down hard, upside down.
+			rider.basis *= Basis(Vector3.RIGHT, PI)
+			rider.p.y += 1.7
+			rider.v.y = -14.
+		g.advance(DT, [[1., 0., 0., 0., 0., false]])
 		if g.falls[0] != null:
 			break
 	var fall = g.falls[0]
@@ -200,11 +205,9 @@ func test_handoff(id: int):
 		" slide ",
 		snappedf(fall.Center().distance_to(first), .01)
 	)
-	if id == 1:
-		g.press(-2, "reset")
-	else:
-		for n in 96:
-			g.advance(DT, [[0., 0., 0., 0., 0., false]])
+	expect(rider.disabled > 0. and rider.can_rise, "waits for the rider")
+	g.press(-2, "reset")
+	g.advance(DT, [[0., 0., 0., 0., 0., false]])
 	rig.sync()
 	expect(
 		g.falls[0] == null and rider.disabled <= 0. and not rig.pilot.top_level, "reacquire rider"
@@ -241,6 +244,8 @@ func test_split():
 	expect(g.riders[0].disabled > 0. and g.falls[0] == null, "driver remains belted")
 	expect(g.riders[1].disabled > 0. and g.falls[1] != null, "simultaneous ejection")
 	g.press(-3, "reset")
+	for n in 30:
+		g.advance(DT, [[0., 0., 0., 0., 0., false], [0., 0., 0., 0., 0., false]])
 	expect(
 		g.riders[0].disabled > 0. and g.riders[1].disabled <= 0. and g.falls[1] == null,
 		"independent recovery"

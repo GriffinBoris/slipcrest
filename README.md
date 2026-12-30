@@ -2,7 +2,7 @@
 
 ![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
 
-Ride solo, split the screen, or share a desert with up to nine friends. Pick one of 14 starts on the same map. Follow the dry river from Iron Cut past Heron Wash to Alder Flats and the ocean. Head west for the plateau trails, east for the dunes of The Great Sea or northeast for the half mile at Mirage Flats.
+Ride solo, split the screen, or share an island with up to nine friends. Pick one of 13 starts on the same map. The high dunes fill the east, down to five kilometres of hard wet beach. Follow the river through the woods, cross the mud at low tide, climb the volcano or thread the sandstone canyons in the south.
 
 | Vehicle | Ride |
 |---|---|
@@ -17,7 +17,7 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 
 - Sand gives way more. Machines slide wider, take longer to straighten and slow down sooner, and a thick trail of dust hangs behind them.
 - Every vehicle has its own suspension and springy tires. The rail, UTV and truck roll over on their cages and often drive away. Bikes and quads throw the rider and tumble on.
-- A sandstorm crosses the desert every 12 minutes. You see the wall coming, lose the light inside it and find your tracks buried when it has passed.
+- Sandstorms form in different parts of the desert, wander across it and fall apart. You see the wall coming, lose the light inside it and find your tracks buried when it has passed. Or you ride around it.
 - Whetstone Mesa opens at the western rim, with slickrock domes, fins, slots and a boulder garden.
 - Ground, water and plants have real depth. Mud builds up on machines and riders, dries, cracks and washes off in water.
 - Copper Wells, the ore yard, the oryx and the ravens are rebuilt. The pause menu has new pages, and you choose your start on the map.
@@ -33,17 +33,17 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 ## First ride
 
-Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and confirm to open the map. Move between starts with the arrow keys or D-pad, confirm one, then confirm **Free ride**. At Launch Valley, follow the orange posts through the arch. Roll over a crest, turn back and cross your tracks. Rolling tires pack the floor. Spinning tires deepen the rut and push sand onto its shoulders.
+Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and confirm to open the map. Move between starts with the arrow keys or D-pad, confirm one, then confirm **Free ride**. At Long Beach, run along the wet sand, then climb into the dunes. Roll over a crest, turn back and cross your tracks. Rolling tires pack the floor. Spinning tires deepen the rut and push sand onto its shoulders.
 
 - **Workshop** changes the vehicle and build. In **Ride setup** choose weather and sandworms. Open **Preferences** to adjust controls, sound and graphics.
-- **Start / Esc → Map** shows places, trails and race gates. **M** toggles the map in a single view with default keys. Pin a place with **A / Enter** or travel with **X / C** when available. See the [field guide](docs/PLAYGROUND.md) for routes.
+- **Start / Esc → Map** shows places, tracks and race gates. **M** toggles the map in a single view with default keys. Pin a place with **A / Enter** or travel with **X / C** when available. See the [field guide](docs/PLAYGROUND.md) for routes.
 - **Pause → Mark start** remembers each rider’s position and heading. **Restart line** returns you there with the ruts intact. **Drop zone → Marked line** requires the same number of riders.
 - **Multiplayer → Split screen** shares the sand between two local riders. Have the second rider press **A** on another controller or **M** for the second keyboard layout.
 - **Multiplayer → Online free ride** lets you host, browse public rides or join by four-digit code. Use matching builds. [Ride together](docs/FRIENDS.md) covers rooms, LAN and camps.
 
 ## Rides and events
 
-Race **Valley sprint**, compare a standing half mile at **Mirage Flats** or try the two lines through **Heron Fork**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. Release the controls before landing to let Assisted air steering help level the vehicle.
+Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
 
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
@@ -55,10 +55,10 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 |---|---|---|---|
 | Throttle / brake then reverse | RT / LT | W / S | ↑ / ↓ |
 | Standing burnout / pivot | RT + LT | W + S | ↑ + ↓ |
-| Steer on the ground or yaw in the air | Left stick left / right | A / D | ← / → |
-| Nose up / down | Left stick down / up | Q / E | I / K |
-| Lean or roll in air | LB / RB | Z / X | J / L |
-| Rear brake / whip in air | A | Shift | P |
+| Steer on the ground, turn a little in the air | Left stick left / right | A / D | ← / → |
+| Weight back / forward, nose up / down in the air | Left stick down / up | Q / E | I / K |
+| Lean, or tilt sideways in the air | LB / RB | Z / X | J / L |
+| Rear brake; in the air, hold with a direction to throw a flip, spin or whip | A | Shift | P |
 | Power slide while steering | Full RT | W | ↑ |
 | Rear brake drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |
@@ -84,9 +84,9 @@ Choose **Tow rescue** in the garage, then join with a second controller. Use lef
 1. Either player clicks the **left stick** (T or U on the keyboard) to attach the strap. This starts the timer.
 2. The lead driver takes up slack and accelerates. The quad releases the brakes and can add throttle. Watch the tension bar and ease off if it turns orange.
 3. Tow the quad through the checkered flags while still connected. The game saves your best time per course and your total number of rescues.
-4. Press **Y** to retry or **Pause → Swap roles** to start fresh with the other driver. Choose **Garage** to return to your desert.
+4. Press **Y** to retry or **Pause → Swap roles** to start fresh with the other driver. Choose **Garage** to return to your ride.
 
-In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, press **Y** to recover.
+In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, rock back and forth to climb out or press **Y** to recover. After a crash you stay down until you press the same button.
 
 ## Replay and photos
 

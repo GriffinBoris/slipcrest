@@ -11,8 +11,9 @@ public partial class SandChannel : RefCounted
     private readonly Dictionary<long, byte[]> _inbox = new();
     private int _cursor;
     private double _credit, _allowance = 6;
-    private long _acked, _retransmit, _retryAt, _last = -1;
+    private long _acked, _echo, _retransmit, _retryAt, _last = -1;
     public long Sent { get; set; }
+    public long Received { get; private set; }
     public long Played { get; private set; }
     public bool Missing { get; private set; }
 
@@ -21,6 +22,9 @@ public partial class SandChannel : RefCounted
         if (number <= Played || _inbox.ContainsKey(number)) return true;
         if (number > Played + SweepStream.Window || !ValidBatch(batch)) return false;
         _inbox.Add(number, batch);
+        // Request the next hole while earlier contacts are still playing.
+        while (_inbox.ContainsKey(Received + 1)) ++Received;
+        Missing = _inbox.Count > Received - Played;
         return true;
     }
 
@@ -48,7 +52,6 @@ public partial class SandChannel : RefCounted
                 _inbox.Remove(++Played);
             }
         }
-        Missing = _inbox.Count != 0 && !_inbox.ContainsKey(Played + 1);
         return true;
     }
 
@@ -71,7 +74,14 @@ public partial class SandChannel : RefCounted
         _last = now;
         if (!udp || Sent <= _acked) return 0;
         if (_retryAt == 0) _retryAt = now + 200;
-        if (now < _retransmit || (!Missing && now < _retryAt)) return 0;
+        if (now < _retransmit || (!Missing && now < _retryAt))
+        {
+            // Over a second behind, cover later losses without waiting a
+            // round trip per hole. Echo each half-second-old batch at most once.
+            if (Sent - _acked <= 30 || Sent == _echo) return 0;
+            _echo = Sent;
+            return Sent - 15;
+        }
         _retransmit = now + 85;
         _retryAt = now + 200;
         Missing = false;

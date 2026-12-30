@@ -38,7 +38,7 @@ func player(n):
 	root.add_child(g)
 	g.selection[0]=4
 	g.room_endpoint=link
-	g.site=16 if coast else 14 if OS.get_environment("SLIPCREST_TEST_WASH")=="1" else 18
+	g.site=28 if coast else 35
 	g.weather=5
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2,"ok")
@@ -79,11 +79,11 @@ func run():
 	var b=player(2)
 	join(b,code)
 	check(await wait_until(func(): return b.session.playing, a),"friend joined")
-	var flooded:bool = a.site==14 or coast
+	var flooded:bool = coast
 	if coast:
-		check(a.site == 16 and b.site == 16,"online creek departure agreed")
+		check(a.site == 28 and b.site == 28,"river departure agreed")
 	if flooded:
-		var ford:Vector2 = Vector2(216.,-2318.) if coast else spec.WashCenter + Vector2(0,-29)
+		var ford:Vector2 = Vector2(-492.,-572.)
 		a.riders[0].spawn(ford)
 		a.session.discontinuity(a)
 		b.riders[0].spawn(ford-Vector2(8.,0.))
@@ -145,7 +145,7 @@ func run():
 	if coast:
 		# A guest starts on the original grid, separate from the host's saved
 		# position. Use the rider menu to approach the active cut.
-		check(b.site == 16 and b.riders[0].p.distance_to(a.riders[0].p)>10., "guest starts at Alder Flats")
+		check(b.site == 28 and b.riders[0].p.distance_to(a.riders[0].p)>10., "guest starts at Fern River")
 		for i in 120:
 			pace()
 			a.advance(DT,[[0.,0.,0.,0.,0.,false]])
@@ -172,8 +172,10 @@ func run():
 		a.advance(DT,[[0.,0.,0.,0.,0.,false]])
 		b.advance(DT,[[0.,0.,0.,0.,0.,false]])
 		await process_frame
-		replicated = minf(replicated,b.sand.offset(p.x,p.z))
+		replicated = b.sand.offset(p.x,p.z)
+		depth = a.sand.offset(p.x,p.z)
 	print("Received ",b.session.camp.saved.size()," old patches, depth ",replicated)
+	# Loose walls keep sliding into the pit on both machines.
 	check(replicated<-.025,"guest receives a physical pit")
 	check(absf(replicated-depth)<.05,"restored pit within two inches")
 	var m = b.riders[0]

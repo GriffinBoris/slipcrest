@@ -71,7 +71,7 @@ func run():
 			break
 	for g in [a, b]:
 		expect(g.mode == spec.RideGameModeRide and g.active == 1 and g.riders.size() == 1, "one local camera")
-		expect(g.site == 0 and g.sand.world_seed == 0 and g.weather == 1, "same drop, survey and sky")
+		expect(g.site == spec.PlaceIds[0] and g.sand.world_seed == 0 and g.weather == 1, "same drop, survey and sky")
 		expect(g.layout == 0 and g.activity == spec.RideEventsFree, "free ride on full screen")
 		expect(g.sand not in original, "fresh session ground")
 	if not failures:

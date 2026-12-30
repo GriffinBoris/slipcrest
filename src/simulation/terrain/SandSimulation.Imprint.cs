@@ -11,7 +11,6 @@ public partial class SandSimulation
     private RandomNumberGenerator _random = null!;
     private GrainWorld _grains = null!;
     private Fronts _slides = null!;
-    private TerrainField _survey = null!;
     public double Clock { get; set; }
     public double Tossed { get; set; }
     public double Shifted { get; set; }
@@ -19,22 +18,15 @@ public partial class SandSimulation
     public int Touched { get; set; }
     public bool BankOnly { get; set; }
 
-    public void BindContact(RandomNumberGenerator random, GrainWorld grains, Fronts slides, TerrainField survey)
+    public void BindContact(RandomNumberGenerator random, GrainWorld grains, Fronts slides)
     {
         _random = random;
         _grains = grains;
         _slides = slides;
-        _survey = survey;
     }
 
     public static bool Moving(double length, double slip, double load) =>
         load > 0 && length <= 22 && (length >= .01 || slip >= .5);
-
-    private Vector2 Profile(double x, double z)
-    {
-        if (_surface != null) return _surface.Profile(x, z, _surface.Loose(x, z, _surface.Surface(x, z).Y));
-        return Owner.profile(x, z, Owner._fresh(x, z));
-    }
 
     // A spinning tread can keep cutting at rest. A discontinuous pose cannot
     // sweep a trench across the world. Distances below are in grid cells.
@@ -108,7 +100,7 @@ public partial class SandSimulation
                 blade -= crossing * broadside * excess * (excess / (.045 + excess)) / stress;
             }
         }
-        var soils = Profile(pos.X, pos.Z);
+        var soils = Layering(pos.X, pos.Z).Layer;
         // Network sweeps carry horizontal positions only. Read the same
         // deformed bed for local, authoritative and reconstructed contacts.
         var water = Moist(pos.X, pos.Z);
@@ -116,7 +108,7 @@ public partial class SandSimulation
         double dry = loose * (1 - .45 * soils.Y) * (1 - .64 * Smooth(1.2, 4.2, length));
         double agitation = Smooth(.21, .92, Max(scoop, slide * .54));
         double press = travel * Min(1.6, stress) * (.55 - .15 * dry) * (1 - agitation);
-        double cover = _survey.Cover(pos.X, pos.Z);
+        double cover = Cover(pos.X, pos.Z);
         if (agitation < .55 && travel > 0 && loose < .48)
         {
             double line = Smooth(.70, .99, Sample(pos.X, pos.Z, Channel.Pressure)) * (1 - agitation) * cover;
@@ -196,6 +188,7 @@ public partial class SandSimulation
             }
         }
         _grid.Flush();
+        if (Stream?.Repair is { Active: true, Preview: true }) return default;
         var kick = eject > .00000001 ? Launch(pos, forward, axis, across, length, eject, shear, lateral,
             slide, dwell, pickup, rake, loaded, plunge, omega, radius, loose, damp, Max(cover, water.Mud)) : Vector3.Zero;
         var at = new Vector2(pos.X, pos.Z);
@@ -257,7 +250,7 @@ public partial class SandSimulation
         spread *= (float)(1 - .52 * damp);
         const double lift = .046;
         var point = new Vector3(pos.X, (float)(surface + lift), pos.Z);
-        double depth = Surf.Waterline(pos.X, pos.Z, Clock + SkyOffset, Flooded) - surface;
+        double depth = WaterLevel(pos.X, pos.Z) - surface;
         if (depth > 0)
         {
             // Wet soil caught between the lugs follows the rotating tread
