@@ -210,6 +210,35 @@ public partial class RideGame : Node
         {
             demo = true;
         }
+        var steps = new LoadingSteps();
+        bool render = DisplayServer.GetName() != "headless";
+        if (Interactive) PrepareAssets(steps);
+        steps.Add("Restoring your ride", 4, ReadProfile);
+        steps.Add("Preparing the sky", 6, () => AddChild(desert));
+        if (render)
+        {
+            if (!Interactive) steps.Add("Preparing the suspension", 5, _warm_simulation);
+            steps.Add("Placing camps", 4, PrepareCamps);
+            steps.Add("Bringing in wildlife", 5, () => desert.AddChild(life = new LivingDesert()));
+            steps.Add("Filling the waterways", 5, PrepareWater);
+            steps.Add("Shaping the cliffs", 4, () => desert.AddChild(CoastalBluffs.Build(sand.park_texture())));
+        }
+        steps.Add("Setting up the garage", 3, PrepareGarage);
+        steps.Add("Tuning engines", 3, EngineSound.buses);
+        if (render) steps.Add("Setting up cameras", 3, PrepareViews);
+        steps.Add("Preparing the ground", 8, OpenGarage);
+        if (Interactive)
+        {
+            steps.Add("Lighting the garage", 6, WaitForDraws());
+            BeginLoading(steps);
+            return;
+        }
+        while (!steps.Advance()) { }
+        if (verify) Callable.From(() => RideProbe.verify(this)).CallDeferred();
+    }
+
+    private void ReadProfile()
+    {
         for (int i = 0; i < 2; i++)
         {
             for (int model = 0; model < RIDES.Count; model++)
@@ -278,68 +307,71 @@ public partial class RideGame : Node
         pit.load_book(config);
         atlas.load_data(config);
         restore_tracks();
-        AddChild(desert);
-        if (DisplayServer.GetName() != "headless")
-        {
-            _warm_simulation();
-            outposts = new Outposts();
-            desert.AddChild(outposts);
-            outposts.sync(sand);
-            life = new LivingDesert();
-            desert.AddChild(life);
-            _wash = new WashSurface();
-            desert.AddChild(_wash);
-            _ocean = new CoastalWater();
-            desert.AddChild(_ocean);
-            _ocean.Setup(sand);
-            desert.AddChild(CoastalBluffs.Build(sand.park_texture()));
-        }
+    }
+
+    private void PrepareCamps()
+    {
+        outposts = new Outposts();
+        desert.AddChild(outposts);
+        outposts.sync(sand);
+    }
+
+    private void PrepareWater()
+    {
+        desert.AddChild(_wash = new WashSurface());
+        desert.AddChild(_ocean = new CoastalWater());
+        _ocean.Setup(sand);
+    }
+
+    private void PrepareGarage()
+    {
         desert.AddChild(tow);
         desert.AddChild(rescue);
         desert.AddChild(@event);
         desert.AddChild(bay);
         rescue.Visible = false;
         desert.quality(high);
-        EngineSound.buses();
         if (!demo)
         {
             prefs.read(config);
             prefs.prepare(this);
         }
-        if (DisplayServer.GetName() != "headless")
+    }
+
+    private void PrepareViews()
+    {
+        slough = new SandPlumes();
+        desert.AddChild(slough);
+        for (int i = 0; i < 2; i++)
         {
-            slough = new SandPlumes();
-            desert.AddChild(slough);
-            for (int i = 0; i < 2; i++)
-            {
-                SubViewport view = new SubViewport();
-                view.World3D = GetViewport().World3D;
-                view.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
-                AddChild(view);
-                views.Add(view);
-                ChaseCamera cam = new ChaseCamera();
-                cam.slot = i;
-                view.AddChild(cam);
-                cam.Current = true;
-                cameras.Add(cam);
-                TextureRect panel = new TextureRect();
-                panel.Texture = view.GetTexture();
-                panel.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
-                panel.MouseFilter = Control.MouseFilterEnum.Ignore;
-                AddChild(panel);
-                panels.Add(panel);
-            }
+            SubViewport view = new SubViewport();
+            view.World3D = GetViewport().World3D;
+            view.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+            AddChild(view);
+            views.Add(view);
+            ChaseCamera cam = new ChaseCamera();
+            cam.slot = i;
+            view.AddChild(cam);
+            cam.Current = true;
+            cameras.Add(cam);
+            TextureRect panel = new TextureRect();
+            panel.Texture = view.GetTexture();
+            panel.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+            panel.MouseFilter = Control.MouseFilterEnum.Ignore;
+            AddChild(panel);
+            panels.Add(panel);
         }
+    }
+
+    private void OpenGarage()
+    {
         ui.Set("game", this);
         AddChild(ui);
         Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Hidden;
         Godot.Input.Singleton.Connect("joy_connection_changed", new Callable(this, nameof(device_changed)));
         GetViewport().SizeChanged += resize;
         garage();
-        if (verify)
-        {
-            Callable.From(() => RideProbe.verify(this)).CallDeferred();
-        }
+        _initialized = true;
     }
 
     public bool save_stats()
@@ -398,7 +430,14 @@ public partial class RideGame : Node
 
     public override void _ExitTree()
     {
+        if (_steps != null) RenderingServer.FramePostDraw -= OnDrawn;
         session.link.stop();
+        if (!_initialized)
+        {
+            foreach (Node node in new Node[] { desert, tow, rescue, @event, bay, ui })
+                if (IsInstanceValid(node) && node.GetParent() == null) node.Free();
+            return;
+        }
         save_tracks();
         save_stats();
     }
@@ -469,11 +508,11 @@ public partial class RideGame : Node
 
     public override void _Notification(int what)
     {
-        if (new GArray { NotificationWMCloseRequest, NotificationWMGoBackRequest }.Contains(what) && !demo)
+        if ((what == NotificationWMCloseRequest || what == NotificationWMGoBackRequest) && !demo)
         {
             shutdown();
         }
-        if (what == NotificationApplicationFocusOut && new GArray { RideGame.Mode.RIDE, RideGame.Mode.REPLAY }.Contains(mode) && !demo)
+        if (what == NotificationApplicationFocusOut && mode is Mode.RIDE or Mode.REPLAY && !demo && !loading)
         {
             pause_ride();
         }

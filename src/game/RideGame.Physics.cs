@@ -12,7 +12,7 @@ public partial class RideGame
 {
     public override void _PhysicsProcess(double dt)
     {
-        if (demo)
+        if (demo || loading)
         {
             return;
         }

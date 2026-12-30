@@ -116,6 +116,12 @@ public partial class RideGame
         {
             return;
         }
+        if (loading)
+        {
+            if (session.playing) session.tick(this, dt);
+            if (loading) LoadFrame(dt);
+            return;
+        }
         if (outposts != null)
         {
             outposts.sync(sand);

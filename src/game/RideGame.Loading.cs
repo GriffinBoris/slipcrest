@@ -1,0 +1,129 @@
+using Godot;
+
+namespace Slipcrest.Runtime;
+
+public partial class RideGame
+{
+    private LoadingSteps? _steps;
+    private Node2D? _cover;
+    private float _fade;
+    private bool _drawn;
+    private void OnDrawn() => _drawn = true;
+    private bool _initialized;
+    public bool loading => _steps != null || _fade > 0;
+    private bool Interactive => !demo && DisplayServer.GetName() != "headless";
+
+    private void BeginLoading(LoadingSteps steps)
+    {
+        if (_cover == null)
+        {
+            var layer = new CanvasLayer { Layer = 100 };
+            AddChild(layer);
+            _cover = GD.Load<GDScript>("res://src/ui/loading.gd").New().As<Node2D>();
+            layer.AddChild(_cover);
+        }
+        _drawn = false;
+        RenderingServer.FramePostDraw += OnDrawn;
+        _steps = steps;
+        _cover.Modulate = Colors.White;
+        _cover.Visible = true;
+        _cover.Set("stage", steps.Label);
+        _cover.Set("progress", 0);
+    }
+
+    private void LoadFrame(double dt)
+    {
+        if (_steps == null)
+        {
+            _fade = Math.Max(0, _fade - (float)dt * 6);
+            _cover!.Modulate = new Color(1, 1, 1, _fade);
+            if (_fade == 0) _cover.Visible = false;
+            return;
+        }
+        if (!_drawn) return;
+        _drawn = false;
+        bool done = _steps.Advance();
+        _cover!.Set("progress", _steps.Progress);
+        if (!done)
+        {
+            _cover.Set("stage", _steps.Label);
+            return;
+        }
+        RenderingServer.FramePostDraw -= OnDrawn;
+        _steps = null;
+        _fade = 1;
+    }
+
+    // Retain the requested resources so subsequent loads in constructors,
+    // vehicle swaps and distant views are cache hits, including in a PCK.
+    private readonly List<Resource> _assets = [];
+    private readonly List<string> _requests = [];
+
+    private void RequestAssets(string directory)
+    {
+        foreach (string entry in ResourceLoader.ListDirectory(directory))
+        {
+            string path = directory.PathJoin(entry);
+            if (entry.EndsWith('/')) RequestAssets(path);
+            else if (Path.GetExtension(path) is ".glb" or ".res" or ".png" or ".hdr" or ".jpg" or ".wav" or ".gdshader")
+            {
+                if (ResourceLoader.LoadThreadedRequest(path) == Error.Ok) _requests.Add(path);
+            }
+        }
+    }
+
+    private bool CollectAssets()
+    {
+        for (int i = _requests.Count - 1; i >= 0; i--)
+        {
+            string path = _requests[i];
+            if (ResourceLoader.LoadThreadedGetStatus(path) == ResourceLoader.ThreadLoadStatus.InProgress) continue;
+            _assets.Add(ResourceLoader.LoadThreadedGet(path) ?? throw new InvalidDataException(path));
+            _requests.RemoveAt(i);
+        }
+        return _requests.Count == 0;
+    }
+
+    private void PrepareAssets(LoadingSteps steps)
+    {
+        Task? simulation = null;
+        steps.Add("Reading the landscape", 3, () =>
+        {
+            simulation = Task.Run(_warm_simulation);
+            RequestAssets("res://assets");
+        });
+        steps.Add("Preparing shaders", 4, () => RequestAssets("res://shaders"));
+        sand.Prepare(steps);
+        steps.Add("Loading models and textures", 16, CollectAssets);
+        steps.Add("Preparing the suspension", 5, () =>
+        {
+            if (!simulation!.IsCompleted) return false;
+            simulation.GetAwaiter().GetResult();
+            return true;
+        });
+        if (GroundMesh.rings == null)
+        {
+            steps.Add("Building the terrain", 4, () => GroundMesh.rings = GroundMesh.clipmap());
+            steps.Add("Building distant terrain", 2, () => GroundMesh.reduced = GroundMesh.clipmap(true));
+            steps.Add("Tracing shadows", 2, () => GroundMesh.shade_rings = GroundMesh.clipmap(false, true));
+            steps.Add("Tracing distant shadows", 1, () => GroundMesh.shade_reduced = GroundMesh.clipmap(true, true));
+        }
+    }
+
+    // A change of materials can schedule more work on the following draw.
+    // Wait for consecutive completed draws with stable pipeline counters.
+    private static Func<bool> WaitForDraws()
+    {
+        int stable = 0;
+        ulong previous = ulong.MaxValue;
+        return () =>
+        {
+            ulong count = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw)
+                + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsSurface)
+                + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsMesh);
+            stable = previous == count ? stable + 1 : 0;
+            previous = count;
+            return stable >= 2;
+        };
+    }
+}

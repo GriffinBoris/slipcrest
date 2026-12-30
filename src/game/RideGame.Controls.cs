@@ -123,7 +123,7 @@ public partial class RideGame
 
     public override void _Input(InputEvent @event)
     {
-        if (demo)
+        if (demo || loading)
         {
             return;
         }
