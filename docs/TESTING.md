@@ -31,9 +31,12 @@ tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 40
 tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 120
 tools/godot --headless --audio-driver Dummy --script tests/sync_link.gd -- 250
 tools/godot --headless --audio-driver Dummy --script tests/sync_room.gd
+tools/godot --headless --audio-driver Dummy --script tests/sync_flow.gd
+tools/godot --headless --audio-driver Dummy --script tests/sync_clock.gd
+tools/godot --headless --audio-driver Dummy --script tests/sync_records.gd
 ```
 
-The independent room script checks crossing tracks, late entry without history, wind after closure, all 90 observer pairs in a full room, payload sizes and a clock run longer than one day cycle. See [Multiplayer sync](MULTIPLAYER_SYNC.md#measurements-after-the-change) for the sampling method, percentiles and convergence checks.
+The room cases cover crossing tracks, fresh joins, all 90 observer pairs, traffic and a full day cycle. The other scripts compare solo sand with one- and two-rider rooms, exercise delayed clocks and leader changes, and inject invalid terrain records. See [Multiplayer sync](MULTIPLAYER_SYNC.md#simulated-links) for the sampling method, percentiles and convergence checks.
 
 ## Ground and tracks
 
