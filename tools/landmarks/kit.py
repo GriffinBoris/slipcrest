@@ -20,7 +20,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 # Kinds of surface, in the order relic.gdshader tests them.
-(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED, BRINE) = range(18)
+(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED, BRINE, FLUTED) = range(19)
 # How a part stands: at the height of the anchor, with every vertex on the ground
 # below it or on the floor of a tunnel, or between both: metres above that floor
 # up to FIXED but never above the ground, and around TALL metres from the edge

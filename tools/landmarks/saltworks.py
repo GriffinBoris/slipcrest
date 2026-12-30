@@ -289,7 +289,7 @@ def relics(kit):
         kit.solid((s * (long / 2 + 0.1), 1.4, 0), (0.01, 1.4, deep / 2), 0.04)
     for turn, lost, seed in ((0, 0.30, 5), (np.pi, 0.12, 6)):
         with kit.at((0, high + 1.62, 0), turned(Y, turn)):
-            iron_roof(kit, long, deep / 2 + 0.1, 1.55, np.array((0.40, 0.36, 0.33)), wear=0.72, lost=lost, seed=seed, kind=RIBBED, pitch=0.25)
+            iron_roof(kit, long, deep / 2 + 0.1, 1.55, np.array((0.40, 0.36, 0.33)), wear=0.72, lost=lost, seed=seed, kind=RIBBED)
     kit.part("barrow", 160)
     kit.use(WOOD, 0.85, GREY)
     for s in (-1, 1):

@@ -27,7 +27,7 @@ def trusses(kit):
     for i, z in enumerate(np.linspace(-LONG / 2 + 0.4, LONG / 2 - 0.4, 9)):
         kit.part(f"truss{i // 3}")
         kit.use(PAINT, 0.62, np.array((0.20, 0.235, 0.215)))
-        t = np.linspace(0, 1, 33)
+        t = np.linspace(0, 1, 21)
         for inset in (0.16, 0.62):
             p, n = arch(t, inset)
             kit.bar(p + (0, 0, z), angle, n)

@@ -85,9 +85,9 @@ def door(kit, a, b, d, colour, deep=0.16, open_by=0.0, wear=0.5):
         kit.tube([(wide - 0.08, 0.98, 0.02), (wide - 0.08, 0.98, 0.07)], 0.022, 8)
 
 
-def iron_roof(kit, length, run, rise, tint, wear=0.45, over=0.25, lost=0.0, seed=1, kind=PAINT, pitch=0.076):
+def iron_roof(kit, length, run, rise, tint, wear=0.45, over=0.25, lost=0.0, seed=1, kind=FLUTED):
     """One slope of corrugated iron: X along the eave, Z from the ridge down.
-    Lost is how much of it has blown away."""
+    Lost is how much of it has blown away. The shader draws the waves."""
     slope = np.hypot(run, rise)
     down = unit((0, -rise, run))
     up = unit((0, run, rise))
@@ -99,13 +99,11 @@ def iron_roof(kit, length, run, rise, tint, wear=0.45, over=0.25, lost=0.0, seed
         for j in range(rows):
             if rng.uniform() < lost:
                 continue
-            waves = int(sheet / pitch)
-            x = np.linspace(0, sheet + pitch * 0.5, waves * 4 + 3)
+            x = np.linspace(0, sheet + 0.04, 5)
             v = np.linspace(0, (slope + over) / rows + 0.10, 4)
             X_, V_ = np.meshgrid(x, v, indexing="ij")
             kit.use(kind, min(1, wear + rng.uniform(-0.16, 0.22)), tint * rng.uniform(0.8, 1.15))
-            wave = 0.009 * np.cos(X_ / pitch * 2 * np.pi)
-            lift = 0.004 + 0.012 * (rows - 1 - j) + 0.003 * (i % 2) + wave
+            lift = 0 * X_ + 0.004 + 0.012 * (rows - 1 - j) + 0.003 * (i % 2)
             # Loose sheets curl at their lower edge.
             loose = rng.uniform() < 0.10 + lost
             if loose:

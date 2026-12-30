@@ -112,14 +112,39 @@ func parts(stage):
 	plain.albedo_color = Color(.3, .15, .08)
 	var items: Array = stage.Landmarks.find_children("*", "MeshInstance3D", true, false)
 	var kept: Array = items.map(func(item): return [item.material_override, item.cast_shadow])
-	for mode in ["full", "no shadow", "plain shader", "plain, no shadow", "hidden", "full"]:
-		for i in items.size():
-			items[i].material_override = plain if mode.begins_with("plain") and kept[i][1] != 3 else kept[i][0]
-			items[i].visible = mode != "hidden" and not (mode.ends_with("no shadow") and kept[i][1] == 3)
-		await draw(12)
-		var best := 1e9
-		for turn in 3:
+	# Taken in turn, so that a busy moment of the machine does not fall on one alone.
+	var modes := ["full", "no shadow", "plain shader", "plain, no shadow", "hidden"]
+	# LANDMARK_SHADERS names other forms of relic.gdshader to compare instead.
+	var forms := {}
+	for file in OS.get_environment("LANDMARK_SHADERS").split(",", false):
+		var shader := Shader.new()
+		shader.code = FileAccess.get_file_as_string(file)
+		forms[file.get_file()] = shader
+	# LANDMARK_HIDE leaves out the parts that begin with one of these names, one by one.
+	var names := OS.get_environment("LANDMARK_HIDE").split(",", false)
+	if names: modes = ["full", "hidden"] + Array(names)
+	if forms: modes = ["full", "hidden"] + forms.keys()
+	var swapped := {}
+	var cost := {}
+	for turn in 7:
+		for mode in modes:
+			for i in items.size():
+				var paint = kept[i][0]
+				if mode.begins_with("plain") and kept[i][1] != 3: paint = plain
+				elif forms.has(mode) and paint is ShaderMaterial and paint.shader.resource_path.ends_with("relic.gdshader"):
+					paint = swapped.get_or_add([mode, paint], paint.duplicate())
+					paint.shader = forms[mode]
+				items[i].material_override = paint
+				items[i].visible = mode != "hidden" and not (names.has(mode) and (str(items[i].name) + str(items[i].get_parent().name)).contains(mode)) and not (mode.ends_with("no shadow") and kept[i][1] == 3)
+			await draw(6)
+			if turn == 0 and OS.has_environment("LANDMARK_STILLS"):
+				root.get_child(-1).get_texture().get_image().save_jpg(OS.get_environment("LANDMARK_STILLS").path_join("form_" + mode + ".jpg"), .9)
 			var start := Time.get_ticks_usec()
-			await draw(50)
-			best = minf(best, (Time.get_ticks_usec() - start) / 50000.)
-		print("  ", mode, ": ", snappedf(best, .01), " ms")
+			await draw(40)
+			cost.get_or_add(mode, []).append((Time.get_ticks_usec() - start) / 40000.)
+	for mode in modes:
+		cost[mode].sort()
+		print("  ", mode, ": ", snappedf(cost[mode][2], .01), " ms")
+	for i in items.size():
+		items[i].material_override = kept[i][0]
+		items[i].visible = true

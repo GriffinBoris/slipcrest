@@ -43,6 +43,8 @@ public partial class LandmarkStage : Node3D
         AddChild(_sky);
         _sky.quality(true);
         _sky.conditions(climate, 0, []);
+        // The shadows of the old desert's mountains do not belong here.
+        RenderingServer.GlobalShaderParameterSet("ridge_sun", Vector2.Zero);
         _site = Landmarks.Sites.First(site => site.Model == name);
         _anchor = new(new Basis(Vector3.Up, _site.Yaw), new(_site.At.X, (float)Ground(_site.At.X, _site.At.Y), _site.At.Y));
         AddChild(Landmarks = new());

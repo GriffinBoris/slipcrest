@@ -197,9 +197,9 @@ def grounds(kit):
                     kit.use(STONE, rng.uniform(0.3, 1), np.array((0.40, 0.385, 0.35)) * rng.uniform(0.7, 1.15))
                     tall = h * rng.uniform(0.98, 1.12)
                     block = ((0, y + h / 2, rng.uniform(-0.035, 0.035)), (w * 1.03, tall, 0.46 - 0.1 * y), turned(Y, rng.normal(0, 0.05)) @ turned(Z, rng.normal(0, 0.03)))
-                    kit.part("wall", 24, DRAPED, chunk=14)
+                    kit.part("wall", 16, DRAPED, chunk=14)
                     kit.box(*block, 0.04)
-                    kit.part("wall_far", 700, DRAPED, chunk=14, begin=24)
+                    kit.part("wall_far", 700, DRAPED, chunk=14, begin=16)
                     kit.stone(*block)
             y += h
         n = int(long / 0.55)
@@ -283,7 +283,7 @@ def lantern():
                 kit.lathe([(0.25, 0.86), (0, 0.86)], 18)
     grounds(kit)
     kit.bake(samples=96, ground=0.35)
-    kit.write(0.010)
+    kit.write(0.012)
 
 
 if __name__ == "__main__":
