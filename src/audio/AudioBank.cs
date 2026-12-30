@@ -11,7 +11,7 @@ internal enum Clip
     Shift, Clutch_In, Valve, Spool,
     Sand_Slow, Sand_Fast, Carve, Packed, Salt, Rock, Gravel, Mud, Spin, Shallow, Deep, Plane,
     Roost, Scatter, Suction, Clods, Entry, Exit,
-    Shock, Bottom, Top, Light, Medium, Heavy, Sand_Hit, Rock_Hit, Metal_Hit, Fall,
+    Shock, Bottom, Light, Medium, Heavy, Sand_Hit, Rock_Hit, Metal_Hit, Fall,
     Gull, Raven, Birds, Frogs, Canvas, Flag, Crest, Tremor, Breach, Collapse, Wings,
     Click, Confirm, Back, Count, Gate, Finish, Record,
     Thunder, Breeze, Gale, Blowing, Surf, Ocean, Creek, Marsh, Leaves, Day, Night, Generator, Crusher, Workshop

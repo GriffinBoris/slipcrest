@@ -28,7 +28,7 @@ func test():
 	expect(AudioServer.get_bus_effect(0, 1) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 82, "complete sound library")
+	expect(Sound.LibraryCount() == 81, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
 	for band in 3:
@@ -70,7 +70,9 @@ func motor_test(ground, kind: int):
 	var seed_state = ground.grains.state
 	machine.rpm = 1400.
 	motor.mix_engine(machine, .1, true)
-	expect(motor.Start() > 0. and motor.Idle() > 0. and motor.Pulling() == 0., "starter and idle")
+	expect(motor.Start() > 0. and motor.Idle() == 0. and motor.Pulling() == 0., "the starter turns first")
+	motor.mix_engine(machine, 1.5, true)
+	expect(motor.Idle() > 0. and motor.Pulling() == 0., "then the engine idles")
 	machine.throttle = 1.
 	machine.rpm = 2600.
 	motor.mix_engine(machine, .5, true)
