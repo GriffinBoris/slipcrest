@@ -4,6 +4,7 @@ extends SceneTree
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Coast = preload("res://tests/CoastalFixture.cs")
+const Spray := preload("res://src/rendering/effects/WheelSpray.cs")
 const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2(320.,-1340.)
@@ -125,6 +126,28 @@ func wade(kind: int):
 		dive = maxf(dive,-m.basis.z.y)
 	expect(dive<.25 and m.crash_count==0,NAMES[kind]+" brakes in water without a nose dive, %.2f"%dive)
 
+# The highest throw of the sheets behind a machine, in metres per second.
+func tail(kind: int, depth: float, speed: float, gas: float) -> float:
+	var ride := launch(kind,depth,speed)
+	var m = ride[1]
+	var spray := Spray.new()
+	root.add_child(spray)
+	var high := 0.
+	for i in 120:
+		step(ride,gas)
+		if i%4!=3: continue
+		spray.Sync(m.physics,m.sand.soil,m.sand.revision,DT*4.,true)
+		for puff in spray.DustCapacity:
+			if spray.IsJet(puff) and spray.JetAge(puff)<4.*DT: high = maxf(high,spray.JetVelocity(puff).y)
+	spray.free()
+	return high
+
+func rooster(kind: int):
+	var fast := tail(kind,3.,22.,1.)
+	var slow := tail(kind,.25,3.,.2)
+	print("  %s throws its water up at %.1f m/s when it skims, %.1f at a walk"%[NAMES[kind],fast,slow])
+	expect(fast>6. and slow<.6*fast,NAMES[kind]+" trails a tall sheet at speed only")
+
 func sea(kind: int):
 	var out = Coast.new().PutToSea(kind,-300.,27.,1.,0.,14.,false)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
@@ -139,6 +162,7 @@ func run():
 		skim(kind)
 		steer(kind)
 		wade(kind)
+		rooster(kind)
 		await process_frame
 	for kind in 6: sea(kind)
 	print("Water: %d checks, %d failures"%[checks,failures])

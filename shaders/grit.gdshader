@@ -27,9 +27,12 @@ void vertex(){
 	float grit=fract(dot(u,vec3(1.79,2.41,3.63)));
 	float chip=step(i,.5);
 	vec2 soil=soil_at(MODEL_MATRIX[3].xyz);
+	float clay=water ? 0. : clay_at(MODEL_MATRIX[3].xyz,COLOR.g);
+	// Clay and peat both tear, so they share their shape but not their tint.
+	float sticky=max(soil.x,clay);
 	// Dry sand leaves in crumbs that soon break up. Wet peat tears off in
 	// clods, with strings and drops of mud between them.
-	float lump=water ? 0. : step(i,mix(5.5,13.5,max(soil.x,.45*wet)));
+	float lump=water ? 0. : step(i,mix(5.5,13.5,max(sticky,.45*wet)));
 	// A large clump stays at the integrated centre. Individual dry grains
 	// scatter as the clump breaks up, lose momentum and lag in its wake.
 	vec3 dr=u*2.-1.;
@@ -47,9 +50,9 @@ void vertex(){
 	scatter+=fracture*(dr*vec3(.075,.092,.075)-v*(.045*age));
 	vec3 center=MODELVIEW_MATRIX[3].xyz+(mat3(VIEW_MATRIX)*scatter)*drag;
 	float size=mix(.00142+.0037*grit*grit,.0067+.0031*grit,chip);
-	float crumb=mix(.0034+.0068*grit*grit,.0052+.0128*grit*grit,soil.x);
-	size=mix(size,crumb*mix(1.-.62*smoothstep(.10,.55,age),1.,max(soil.x,wet)),lump);
-	size*=1.-soil.x*(1.-lump)*step(.46,u.z);
+	float crumb=mix(.0034+.0068*grit*grit,.0052+.0128*grit*grit,sticky);
+	size=mix(size,crumb*mix(1.-.62*smoothstep(.10,.55,age),1.,max(sticky,wet)),lump);
+	size*=1.-sticky*(1.-lump)*step(.46,u.z);
 	if(water)size=.0011+.0030*pow(grit,5.);
 	size*=1.+fracture*(1.16+.84*grit);
 	size*=sqrt(mass)*mix(1.,1.14,wet)*COLOR.a*smoothstep(.59,2.64,-center.z);
@@ -71,13 +74,13 @@ void vertex(){
 	UV=corner;
 	float glint=.5+.5*sin(dot(dr,vec3(6.95,8.45,4.86))+age*(28.+grit*15.));
 	COLOR.rgb=mix(vec3(.164,.073,.032),vec3(.645,.395,.19),.12+.67*grit+.21*glint)*shore_sand(MODEL_MATRIX[3].z);
-	COLOR.rgb*=mix(1.,.51,wet)*(1.-.30*chip-.23*fracture-.20*lump);
+	COLOR.rgb*=mix(vec3(mix(1.,.51,wet)),CLAY,clay)*(1.-.30*chip-.23*fracture-.20*lump);
 	vec3 peat=mix(vec3(.021,.012,.006),vec3(.128,.074,.037),.10+.62*grit+.20*glint);
 	// Turf goes up with the soil below it.
 	peat=mix(peat,vec3(.070,.105,.022)*(.6+.8*grit),step(.955,u.y)*step(.5,i));
 	vec3 stone=mix(vec3(.040,.039,.038),vec3(.26,.245,.22),.10+.6*grit+.2*glint);
 	COLOR.rgb=mix(mix(COLOR.rgb,peat,soil.x),stone,soil.y);
-	shard=vec4(u.x*TAU,age*(5.+17.*u.z)*sign(dr.y),lump,max(.85*soil.x,.6*wet)*(1.-soil.y));
+	shard=vec4(u.x*TAU,age*(5.+17.*u.z)*sign(dr.y),lump,max(.85*sticky,.6*wet)*(1.-soil.y));
 	if(water){
 		// Drops thrown from a peat pool carry some of it with them.
 		COLOR.rgb=mix(vec3(.34,.47,.50),vec3(1.24,1.33,1.38),.30*grit+.70*glint*glint);

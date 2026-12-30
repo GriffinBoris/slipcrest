@@ -150,7 +150,11 @@ public partial class WheelSpray
             kick.Y += (float)(.51 * fan + .61 * flow * Max(0, m.Throttle));
             kick.Y += (float)(Min(7, .24 * Abs(tire.speed * tire.radius)) * _thrust[i] * flow);
             if (_sideways[i] != 0)
-                kick += basis.X.Slide(Vector3.Up).Normalized() * (float)(_sideways[i] * Min(5.8, 1.5 + Abs(tire.lateral_slip) * .74));
+            {
+                // A sliding tire pushes a wall of sand ahead of it and throws it high.
+                kick += basis.X.Slide(Vector3.Up).Normalized() * (float)(_sideways[i] * Min(7, 1.8 + Abs(tire.lateral_slip) * .85));
+                kick.Y += (float)(2.1 * Abs(_sideways[i]));
+            }
         }
         return kick;
     }

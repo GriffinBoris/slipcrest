@@ -21,21 +21,37 @@ float turbulence(vec2 p){
 // into strands along its flight, then into single grains at the ragged edge.
 // The pattern is measured in metres, so a wide packet has more grains, not
 // larger ones. Mips average the finest scale away before it can shimmer.
-float thrown(vec2 p,out float relief){
-	vec2 metres=p*.5*diameter*(1.+1.3*soil.x);
+float thrown(vec2 p,float sticky,out float relief){
+	vec2 metres=p*.5*diameter*(1.+1.3*sticky);
 	vec2 q=vec2(metres.x*.31,metres.y)+seed.xy*vec2(7.3,5.1)+vec2(-.22,.04)*seed.z;
 	float clump=turbulence(q*.83);
 	float strand=turbulence(vec2(q.x*1.7,q.y*2.9)+.21*clump);
 	float grains=turbulence(vec2(metres.x*2.2,metres.y*4.7)+seed.yx*3.7);
 	float grit=turbulence(vec2(metres.x*5.1,metres.y*8.3)-seed.xy*2.3);
-	relief=clump+.62*strand+mix(.46,.22,soil.x)*grains+.24*grit;
+	relief=clump+.62*strand+mix(.46,.22,sticky)*grains+.24*grit;
 	// A long tail feeds each packet into the next one in the stream.
 	float r=dot(p*vec2(.93,1.),p*vec2(.93,1.));
 	float body=exp(-2.35*r)*(1.-smoothstep(.62,1.,r));
 	// Mud holds together in strings with clear gaps. Sand fades out as grain.
-	float torn=smoothstep(mix(-.43,-.06,soil.x)+.60*r,mix(.29,.09,soil.x)+.42*r,relief);
-	float speckle=mix(.40+1.55*max(0.,grains+.62*grit+.22),1.9,soil.x);
+	float torn=smoothstep(mix(-.43,-.06,sticky)+.60*r,mix(.29,.09,sticky)+.42*r,relief);
+	float speckle=mix(.40+1.55*max(0.,grains+.62*grit+.22),1.9,sticky);
 	return body*torn*speckle;
+}
+
+// Water leaves the tire as a closed veil, streaked along its flight. Holes
+// open in it as it thins out, and the drops drawn as grit take over.
+float veil(vec2 p,out float relief){
+	vec2 metres=p*.5*diameter;
+	vec2 q=metres*vec2(.42,.9)+seed.xy*vec2(6.1,4.7);
+	float fold=turbulence(q);
+	float streak=turbulence(vec2(q.x*1.6,q.y*4.6)+.24*fold);
+	float bead=turbulence(vec2(metres.x*3.1,metres.y*8.7)-seed.yx*2.9);
+	relief=fold+.55*streak+.38*bead;
+	float r=dot(p*vec2(.94,1.),p*vec2(.94,1.));
+	float body=exp(-1.9*r)*(1.-smoothstep(.30,1.,r));
+	float age=smoothstep(.15,.95,seed.z);
+	float torn=smoothstep(mix(-.62,.02,age)+.38*r,mix(-.05,.24,age)+.34*r,relief);
+	return body*torn*(.62+1.5*max(0.,streak+.6*bead+.12));
 }
 
 void fragment(){
@@ -50,8 +66,15 @@ void fragment(){
 	float clearance=VERTEX.z-view.z/view.w;
 	vec3 sun=mat3(VIEW_MATRIX)*key_ray;
 	float noise,chord,density,tau;
-	if(packet>.5){
-		density=thrown(p,noise);
+	// The packet carries its moisture below minus one.
+	float clay=packet*clay_at(MODEL_MATRIX[3].xyz,-1.-seed.y);
+	float sticky=max(soil.x,clay);
+	if(water>.5){
+		density=veil(p,noise);
+		chord=sqrt(max(0.,1.-dot(p,p)));
+		tau=1.35*seed.w*density*clamp(clearance/max(.04,.7*rad)+.5,0.,1.);
+	}else if(packet>.5){
+		density=thrown(p,sticky,noise);
 		chord=sqrt(max(0.,1.-dot(p,p)));
 		// Fade into the wheel or the sand behind instead of cutting a line.
 		tau=1.72*seed.w*density*clamp(clearance/max(.04,.7*rad)+.5,0.,1.);
@@ -75,9 +98,8 @@ void fragment(){
 		tau=path*density*seed.w*mix(1.02,.49,jet);
 		// Keep thin gaps between grains on the edge of the moving sheet.
 		tau*=mix(1.,.44+smoothstep(-.24,.25,fine+.51*detail),jet);
-		// Damp ground gives up little dust. A sheet of water tears into holes.
-		tau*=1.-.45*soil.x*(1.-water);
-		tau*=mix(1.,3.6*smoothstep(-.04,.17,fine+.7*detail+.35*roll),water);
+		// Damp ground gives up little dust.
+		tau*=1.-.45*soil.x;
 	}
 	// Keep the sightline clear when a chase camera enters its own
 	// plume. Thin the nearby core gradually across an angular cone,
@@ -91,7 +113,7 @@ void fragment(){
 	thin=mix(exp(-2.6*tau),1.,water);
 	// A light ray from the visible shell passes through more dust on
 	// the far side. In the core the sunlight is filtered to warm brown.
-	if(packet>.5){
+	if(packet+water>.5){
 		vec2 travel=(mat3(VIEW_MATRIX)*MODEL_MATRIX[2].xyz).xy;
 		vec2 axis=length(travel)<.001?vec2(1.,0.):normalize(travel);
 		sun.xy=vec2(dot(axis,sun.xy),dot(vec2(-axis.y,axis.x),sun.xy));
@@ -100,20 +122,22 @@ void fragment(){
 	float towards=dot(shell,sun);
 	float cover=sqrt(max(0.,towards*towards+1.-dot(shell,shell)))-towards;
 	float transmission=exp(-max(0.,cover)*(.86+1.36*jet)*density);
-	vec3 fill=mix(vec3(.53,.34,.215),vec3(.392,.224,.107),jet);
-	vec3 tint=mix(vec3(.76,.54,.344),vec3(.61,.371,.177),jet);
+	vec3 fill=mix(vec3(.53,.34,.215),vec3(.46,.290,.160),jet);
+	vec3 tint=mix(vec3(.76,.54,.344),vec3(.74,.500,.285),jet);
 	// A tall column of dust shades itself all the way through.
 	float column=smoothstep(3.2,6.,diameter.y)*(1.-water);
 	fill*=1.-.42*column;
 	tint*=1.-.34*column;
 	if(packet>.5){
 		// Thick strands shade themselves, and thin ones let the sun through.
-		fill=vec3(.205,.116,.060);
-		tint=vec3(.520,.322,.178);
+		fill=vec3(.262,.156,.084);
+		tint=vec3(.660,.435,.252);
 		transmission=clamp(exp(-max(0.,cover)*1.15*density*seed.w)+.62*noise,0.,1.);
 		transmission*=1.-.63*(-1.-seed.y);
 		// Wet strings are lumpy. The thick parts stay dark and catch a sheen.
-		transmission=mix(transmission,smoothstep(-.12,.55,noise)*(.35+.65*transmission),soil.x);
+		transmission=mix(transmission,smoothstep(-.12,.55,noise)*(.35+.65*transmission),sticky);
+		fill*=mix(vec3(1.),CLAY,clay);
+		tint*=mix(vec3(1.),CLAY,clay);
 	}
 	vec3 shore=shore_sand(MODEL_MATRIX[3].z);
 	fill*=shore;

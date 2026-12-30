@@ -52,7 +52,8 @@ public partial class WheelSpray
     {
         double fast = Smooth(8, 24, m.Velocity.Length()) * Smooth(.05, .54, pickup);
         double share = Min(.9, .72 * pickup + .63 * fast);
-        _pending += dt * Max(.32, _streamScale) * (14 + intensity * 89 + roost * 29 + fast * 75);
+        double fan = Max(m.PowerOversteer, m.Powerslide) * pickup, tail = Max(_tail[1], Max(_tail[2], _tail[3]));
+        _pending += dt * Max(.32, _streamScale) * (14 + intensity * 89 + roost * 29 + fast * 75 + fan * 60 + tail * 130);
         int count = (int)_pending;
         _pending -= count;
         for (int j = 0; j < count; j++)
@@ -86,8 +87,10 @@ public partial class WheelSpray
             }
             double lag = (j + (double)_rng.RandfRange(.12f, .88f)) / count;
             var pos = Source(m, i, side, lag);
+            // Wet clay leaves in the clods and strings of the thrown stream, not as dust.
+            double damp = Smooth(.55, .92, wet);
             double life = jet ? _rng.RandfRange(.84f, 1.18f) - fast * .43 : _rng.RandfRange(.89f, 1.96f) * (.97 + .24 * pickup - .32 * wet);
-            _puffs[_head] = new(pos, vel, dt * (lag - 1), life, intensity * (1 - (jet ? .19 : .79) * wet) * (1 - (jet ? .30 : .62) * _loam),
+            _puffs[_head] = new(pos, vel, dt * (lag - 1), life, intensity * (1 - (jet ? .88 : .95) * damp) * (1 + (jet ? .7 * Abs(_sideways[i]) : 0)) * (1 - (jet ? .30 : .62) * _loam),
                 _rng.Randf(), _rng.Randf(), jet ? fast : 1.71 - .83 * roost, jet);
             _head = (_head + 1) % DustCount;
         }
@@ -138,7 +141,9 @@ public partial class WheelSpray
                 }
                 double span = (.127 + .23 * puff.Flow + (.75 + 1.13 * puff.Flow) * age) * (.83 + .41 * puff.Spread);
                 double opacity = density * (.46 + .27 * puff.Flow) * (1 - Smooth(.28, 1, f));
-                _clouds.add(arc, new((float)(span * 1.31), (float)span, 1), new(-puff.Seed, puff.Spread + (puff.Water ? 2 : 0), (float)f, (float)opacity));
+                var data = new Color(-puff.Seed, puff.Spread + (puff.Water ? 2 : 0), (float)f, (float)opacity);
+                if (puff.Water) _clouds.Add(arc, new((float)(span * 1.9), (float)(span * 1.5), 1), data, puff.Velocity + Vector3.Down * (float)(9.81 * age));
+                else _clouds.add(arc, new((float)(span * 1.31), (float)span, 1), data);
                 continue;
             }
             double radius = .157 + (1.07 + .85 * puff.Spread) * Sqrt(f) * density;

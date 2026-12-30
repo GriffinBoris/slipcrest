@@ -9,3 +9,9 @@ vec2 soil_at(vec3 p){
 	float bed=coast_material(textureLod(ridge_atlas,coast_uv(p.xz),0.)).x;
 	return smoothstep(vec2(.08),vec2(.50),vec2(bed,-bed));
 }
+
+// Clay from the wash. Nothing else inland is this wet at the surface.
+float clay_at(vec3 p,float wet){
+	return step(-1960.,p.z)*smoothstep(.55,.92,wet);
+}
+const vec3 CLAY=vec3(.27,.285,.29);

@@ -35,6 +35,10 @@ internal sealed class SprayBuffer
     internal static float Loam(Vector3 at) =>
         at.Z < Coast.Blend ? (float)Smooth(.08, .50, Coast.Sample(at.X, at.Z).X) : 0;
 
+    // Clay from the wash, as clay_at in soil_tint.gdshaderinc.
+    internal static readonly Color Clay = new(0x6a4c3266);
+    internal static float Clayey(Vector3 at, double wet) => at.Z < Coast.Blend ? 0 : (float)Smooth(.55, .92, wet);
+
     public void Clear() => _samples.Clear();
 
     internal void CopyFrom(SprayBuffer source)
@@ -44,6 +48,7 @@ internal sealed class SprayBuffer
     }
 
     public void add(Vector3 point, Vector3 size, Color data) => _samples.Add(new(point, size, data, default));
+    internal void Add(Vector3 point, Vector3 size, Color data, Vector3 heading) => _samples.Add(new(point, size, data, heading));
 
     public void draw(MultiMesh mesh)
     {
@@ -101,10 +106,10 @@ internal sealed class SprayBuffer
             double scale = Clamp(Pow(volume, .3333) * 37, .9, 4.5) * (1 - Smooth(.42 * life, life, age));
             // Broken crust tumbles about its own axis as the packet spreads.
             var tumble = new Vector3((float)Cos(phase * Tau + age * 13), (float)Sin(phase * 39 + age * 9), (float)Sin(phase * Tau + age * 13));
-            float loam = Loam(at);
-            var dims = Vector3.One * (float)(scale * (.72 + .9 * age + .3 * phase) * (1 + .75 * loam));
+            float loam = Loam(at), clay = Clayey(at, load.Moisture);
+            var dims = Vector3.One * (float)(scale * (.72 + .9 * age + .3 * phase) * (1 + .75 * loam + .2 * clay));
             var tint = new Color(0xc39465ff).Lerp(new Color(0x613c21ff), (float)(.36 * phase + .6 * load.Moisture));
-            tint = tint.Lerp(Peat.Darkened((float)(.45 * phase)), loam);
+            tint = tint.Lerp(Clay.Darkened((float)(.4 * phase)), clay).Lerp(Peat.Darkened((float)(.45 * phase)), loam);
             grit._samples.Add(new(at, dims, tint, tumble));
         }
     }
