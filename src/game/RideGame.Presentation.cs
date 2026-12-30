@@ -97,6 +97,7 @@ public partial class RideGame
             field.contact(rigs);
             field.outcrops.update(scenery, field.Position, field.material, field.gravel);
         }
+        trails?.Invalidate(sand.soil);
         sand.dirty.Clear();
         if (guest)
         {

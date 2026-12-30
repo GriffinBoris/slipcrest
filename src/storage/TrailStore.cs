@@ -4,6 +4,8 @@ using GArray = Godot.Collections.Array;
 using FileAccess = Godot.FileAccess;
 using System.Globalization;
 using Slipcrest.Storage;
+using Slipcrest.Simulation.Terrain;
+using System.Runtime.CompilerServices;
 
 namespace Slipcrest.Runtime;
 
@@ -30,6 +32,28 @@ public partial class TrailStore : RefCounted
         return directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "{0:D6}.sct", slot));
     }
 
+    // Reuse the compressed bytes of unchanged resident patches between
+    // pauses. An eviction or reset drops the key along with its three images.
+    // Even with 1,024 active patches retain at most 16 MiB per world.
+    private readonly ConditionalWeakTable<SandSimulation.Patch, byte[]> _blocks = new();
+
+    internal void Invalidate(SandSimulation sand)
+    {
+        if (_saved == null) return;
+        foreach (var entry in sand.Dirty)
+            if (sand.Tiles.ContainsKey(entry.Key))
+                _blocks.Remove(sand.Inspect(entry.Key.AsVector2I()));
+    }
+
+    private byte[] Encode(SandSimulation sand, Vector2I key)
+    {
+        var patch = sand.Inspect(key);
+        if (_blocks.TryGetValue(patch, out var cached)) return cached;
+        var data = sand.EncodedPatch(key);
+        if (data.Length <= 16 * 1024) _blocks.Add(patch, data);
+        return data;
+    }
+
     public bool save(Sand world, GArray anchors)
     {
         if (_saved == State(world) && marks.RecursiveEqual(anchors))
@@ -40,8 +64,11 @@ public partial class TrailStore : RefCounted
         {
             return true;
         }
-        if (!TrailArchive.Save(path_for(CurrentSlot), MAGIC, CurrentSlot, world.soil, anchors, KEEP))
+        var sand = world.soil;
+        Invalidate(sand);
+        if (!TrailArchive.Save(path_for(CurrentSlot), MAGIC, CurrentSlot, sand, anchors, KEEP, key => Encode(sand, key)))
         {
+            _blocks.Clear();
             return false;
         }
         _saved = State(world);
@@ -54,6 +81,7 @@ public partial class TrailStore : RefCounted
     public bool restore(Sand world) => restore(world, CurrentSlot);
     public bool restore(Sand world, int slot)
     {
+        _blocks.Clear();
         _saved = null;
         marks.Clear();
         string path = path_for(slot);

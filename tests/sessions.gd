@@ -226,9 +226,20 @@ func long_ride(store):
 	world.slides.append(front)
 	world.grains.randf()
 	expect(store.save(world, []), "save both hot and cold sand")
+	# A second pause should only encode changed pages, even after the
+	# renderer has consumed the preceding batch of edits.
+	world.dirty.clear()
+	world.sky_offset += .1
+	var metrics := preload("res://tests/ManagedMetrics.cs").new()
+	var allocated: int = metrics.AllocatedMiB
+	expect(store.save(world, []) and metrics.AllocatedMiB - allocated <= 1, "reuse clean track blocks")
+	var last := Vector2i(39 * spec.SandTile + 72, 84)
+	world.add(last, -.04, .5, false)
+	expect(store.save(world, []), "save a new cut before the next draw")
 	var next := Sand.new()
 	next.resident_limit = 8
 	expect(store.restore(next), "restore compressed route")
+	expect(is_equal_approx(next.pixel(last.x,last.y),world.pixel(last.x,last.y)), "edited block replaces clean copy")
 	expect(next.slides.size() == 1 and next.slides[0].undercut and next.slides[0].age == .18,
 		"resume slide in progress")
 	expect(next.grains.randf() == world.grains.randf() and next.soil.WindState().back() == [Vector2i(39, 0), world.clock + 20., 56],

@@ -31,7 +31,7 @@ public partial class TrailArchive : RefCounted
         return bytes.Length == length && unchecked((uint)GD.Hash(bytes)) == hash ? bytes : null;
     }
 
-    private static bool Stage(string path, uint magic, uint seed, SandSimulation sand, GArray anchors)
+    private static bool Stage(string path, uint magic, uint seed, SandSimulation sand, GArray anchors, Func<Vector2I, byte[]> encode)
     {
         // Preserve the eviction order. Cold layers are already Zstd blocks.
         using var keys = new GArray();
@@ -62,7 +62,7 @@ public partial class TrailArchive : RefCounted
             int count = Math.Min(batch, keys.Count - start);
             for (int i = 0; i < count; ++i) tiles[i] = keys[start + i].AsVector2I();
             Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = 4 },
-                i => buffers[i] = sand.EncodedPatch(tiles[i]));
+                i => buffers[i] = encode(tiles[i]));
             for (int i = 0; i < count; ++i)
             {
                 Write(file, sand.PatchBytes(tiles[i]), buffers[i]);
@@ -73,13 +73,17 @@ public partial class TrailArchive : RefCounted
         return file.GetError() == Error.Ok;
     }
 
-    public static bool Save(string location, uint magic, uint seed, SandSimulation sand, GArray anchors, int keep)
+    public static bool Save(string location, uint magic, uint seed, SandSimulation sand, GArray anchors, int keep) =>
+        Save(location, magic, seed, sand, anchors, keep, sand.EncodedPatch);
+
+    internal static bool Save(string location, uint magic, uint seed, SandSimulation sand, GArray anchors, int keep,
+        Func<Vector2I, byte[]> encode)
     {
         string path = ProjectSettings.GlobalizePath(location);
         string folder = path.GetBaseDir();
         if (DirAccess.MakeDirRecursiveAbsolute(folder) != Error.Ok) return false;
         string stage = path + ".tmp";
-        if (!Stage(stage, magic, seed, sand, anchors) || DirAccess.RenameAbsolute(stage, path) != Error.Ok)
+        if (!Stage(stage, magic, seed, sand, anchors, encode) || DirAccess.RenameAbsolute(stage, path) != Error.Ok)
         {
             if (FileAccess.FileExists(stage)) DirAccess.RemoveAbsolute(stage);
             return false;
