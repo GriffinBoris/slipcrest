@@ -117,6 +117,8 @@ public partial class RideGame
     private void PrepareAssets(LoadingSteps steps)
     {
         Task? workers = null;
+        Shader[]? shaders = null;
+        int nextShader = 0;
         steps.Add("Reading the landscape", 3, () =>
         {
             workers = Task.WhenAll(Task.Run(_warm_simulation), Task.Run(AudioBank.Prepare));
@@ -129,7 +131,21 @@ public partial class RideGame
             CollectAssets();
         });
         sand.Prepare(steps);
-        steps.Add("Loading models and textures", 16, CollectAssets);
+        steps.Add("Loading models and textures", 16, () =>
+        {
+            bool done = CollectAssets();
+            steps.Report(_assets.Count, _assets.Count + _pending.Count + _requests.Count);
+            return done;
+        });
+        // Godot loads shader source on the resource workers but creates the
+        // backend shader lazily. Request one per draw before binding materials.
+        steps.Add("Compiling shaders", 14, () =>
+        {
+            shaders ??= _assets.OfType<Shader>().ToArray();
+            if (nextShader < shaders.Length) _ = shaders[nextShader++].GetRid();
+            steps.Report(nextShader, shaders.Length);
+            return nextShader == shaders.Length;
+        });
         steps.Add("Preparing engines and suspension", 5, () =>
         {
             if (!workers!.IsCompleted) return false;

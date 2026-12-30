@@ -15,7 +15,11 @@ public partial class LoadingFixture : RefCounted
     public void Begin()
     {
         _steps.Add("prepare", 2, () => Trace += "a");
-        _steps.Add("draw", 5, () => ReadyToDraw);
+        _steps.Add("draw", 5, () =>
+        {
+            _steps.Report(2, 5);
+            return ReadyToDraw;
+        });
         _steps.Add("finish", 1, () => Trace += "b");
     }
 }

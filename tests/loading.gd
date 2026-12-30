@@ -16,9 +16,9 @@ func _initialize():
 	expect(steps.Advance() and steps.Progress == 1., "no work skips the screen")
 	steps.Begin()
 	expect(steps.Step == "prepare" and steps.Progress == 0., "queued, no work yet")
-	expect(not steps.Advance() and steps.Trace == "a", "one step per frame")
+	expect(not steps.Advance() and steps.Trace == "a" and steps.Progress == .25, "one step per frame")
 	for i in 3:
-		expect(not steps.Advance() and steps.Step == "draw" and steps.Progress == .25, "wait for draw")
+		expect(not steps.Advance() and steps.Step == "draw" and steps.Progress == .5, "wait without double counting completed draws")
 	steps.ReadyToDraw = true
 	expect(not steps.Advance() and steps.Step == "finish" and steps.Progress == .875, "weights")
 	expect(steps.Advance() and steps.Progress == 1., "last action completes the queue")
