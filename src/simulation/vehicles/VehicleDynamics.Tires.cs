@@ -107,7 +107,7 @@ public partial class VehicleDynamics
         new(1.30, .90, 1.3, .13, .29, .42, .85, 4.3),
         new(1.26, .88, 1.4, .13, .28, .40, .95, 4.7),
         new(1.28, .88, 1.3, .13, .30, .43, .85, 4.3),
-        new(1.26, .88, 1.3, .14, .31, .42, .80, 4.2)
+        new(1.26, .88, 1.3, .14, .31, .42, .88, 4.2)
     ];
 
     // Mud is a film of slurry over a sticky body. Film is the friction of a

@@ -108,7 +108,7 @@ public partial class RiderStance : RefCounted
             var there = m.Position + m.Velocity * (float)lead;
             double gap = there.Y - .5 * VehicleDynamics.Gravity * lead * lead - m.Com - sand.Base(there.X, there.Z);
             double extend = (1 - Smooth(-.14, .42, gap)) * Smooth(.3, 3, -m.Velocity.Y);
-            reach = Smooth(.012, .108, m.Air) * (.36 + .64 * extend);
+            reach = Smooth(.012, .108, m.Air) * (.30 + .70 * extend);
         }
         Prepare = Mix(Prepare, ready, damping);
         _extension = Mix(_extension, reach, quick);
