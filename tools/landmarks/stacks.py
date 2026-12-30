@@ -38,6 +38,19 @@ def ground():
     return at
 
 
+def bends(line, stray):
+    """The points of a line that hold it this close to its shape."""
+    if len(line) < 3:
+        return list(range(len(line)))
+    way = line[-1] - line[0]
+    share = np.clip((line - line[0]) @ way / max(way @ way, 1e-9), 0, 1)
+    off = np.linalg.norm(line - line[0] - share[:, None] * way, axis=1)
+    k = int(off.argmax())
+    if off[k] < stray:
+        return [0, len(line) - 1]
+    return bends(line[:k + 1], stray)[:-1] + [k + v for v in bends(line[k:], stray)]
+
+
 def stack(kit, at, k, middle, look, extra, pitch, sheer, share, tilt, gap, lean):
     """Upright columns of basalt that broke off at different heights. In plan they are
     the cells of a shaken honeycomb, and every wall between two of them runs from the
@@ -147,7 +160,7 @@ def stack(kit, at, k, middle, look, extra, pitch, sheer, share, tilt, gap, lean)
     warm = rng.normal(0, 0.035, count)[:, None] * (1, 0, -1)
     tone = np.array(TINT) * shade[:, None] * (1 + warm)
     steps = np.array((-2.0, -0.6, 0.3, 1.1, 1.9, 2.9, *np.arange(5.5, 60, 3.2 if k else 2.4)))
-    P, N, F, UV, T, W = [], [], [], [], [], []
+    P, N, F, UV, T, W, far = [], [], [], [], [], [], []
     base = 0
     with kit.at((middle[0] - ANCHOR[0], 0, middle[1] - ANCHOR[1])):
         for one, two, v, w, past, beyond in sides:
@@ -175,9 +188,13 @@ def stack(kit, at, k, middle, look, extra, pitch, sheer, share, tilt, gap, lean)
             crack = np.stack([high[past] > y[:, 0], 0 * y[:, 1], high[beyond] > y[:, 2]], 1) * (1 - 0.55 * worn)
             wide = np.linalg.norm(corner[w] - corner[v])
             f = grid(len(y), 3)
+            # From afar two edges do, bent only where they stray from a straight line.
+            rows = np.array(bends(p[:, 1], 0.14))
+            plain = (rows[:, None] * 3 + (0, 2)).ravel()[grid(len(rows), 2)]
             q = p.reshape(-1, 3)
             if (lean_(q, f) * normal.reshape(-1, 3)).sum() < 0:
-                f = f[:, ::-1]
+                f, plain = f[:, ::-1], plain[:, ::-1]
+            far.append(plain + base)
             P.append(q), N.append(normal.reshape(-1, 3)), F.append(f + base), W.append(crack.ravel())
             UV.append(np.stack([np.broadcast_to(np.array((0, 0.5, 1)) * wide, y.shape), y + one % 17 * 0.37], -1).reshape(-1, 2))
             T.append(np.broadcast_to(tone[one], q.shape))
@@ -195,14 +212,16 @@ def stack(kit, at, k, middle, look, extra, pitch, sheer, share, tilt, gap, lean)
             y = np.append(level(c, rim), high[c] + rng.uniform(-0.05, 0.09))
             p = stand(np.vstack([corner[rim], cell[c]]), np.vstack([calm[rim], cell[c]]), y)
             f = np.stack([np.arange(m), (np.arange(m) + 1) % m, np.full(m, m)], 1)
+            plain = np.stack([np.zeros(m - 2, int), np.arange(1, m - 1), np.arange(2, m)], 1)
             if lean_(p, f)[:, 1].sum() < 0:
-                f = f[:, ::-1]
+                f, plain = f[:, ::-1], plain[:, ::-1]
+            far.append(plain + base)
             normal = lean_(p, f)
             normal[:m] = unit(normal[:m] + 0.35 * unit(p[:m] - p[m]))
             P.append(p), N.append(normal), F.append(f + base), W.append(np.zeros(m + 1))
             UV.append(np.stack([p[:, 0], p[:, 2] * 0 + y], -1)), T.append(np.broadcast_to(tone[c] * 1.05, p.shape))
             base += m + 1
-        kit.add(np.vstack(P), np.vstack(F), np.vstack(UV), np.vstack(N), np.vstack(T), np.concatenate(W))
+        kit.add(np.vstack(P), np.vstack(F), np.vstack(UV), np.vstack(N), np.vstack(T), np.concatenate(W), far=[np.vstack(far)])
         # Three tiers of rounded boxes.
         for t in range(3):
             lo, hi = mix(-4, crown, t / 3), mix(-4, crown, (t + 1) / 3)

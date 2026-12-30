@@ -5,6 +5,7 @@ varying float outlook;
 #define SUNLIT_GROUND (outlook*vec3(.365,.385,.40))
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/foothold.gdshaderinc"
+#include "res://shaders/holes.gdshaderinc"
 // Everything built or stranded on the island. Vertex colour is a tint around
 // neutral grey with the skylight that reaches the vertex in alpha. UV is in
 // metres with V along grain and drips. UV2 holds the kind of surface and its
@@ -293,7 +294,7 @@ void fragment(){
 	// Brine lies level in its pans, and glass is never buried.
 	if(k!=BRINE&&k!=LAMP&&k!=GLASS){
 		vec3 face=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
-		settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,within);
+		settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,within*smoothstep(-.05,.1,hole_at(world.xz)));
 		NORMAL=normalize(mat3(VIEW_MATRIX)*face);
 		metal*=step(.3,over);
 	}

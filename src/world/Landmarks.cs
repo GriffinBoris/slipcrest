@@ -26,7 +26,7 @@ public partial class Landmarks : Node3D
     ];
 
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
-    private static readonly Lazy<ShaderMaterial> Relic = new(() =>
+    private static readonly Lazy<ShaderMaterial> Solid = new(() =>
     {
         var relic = Paint("relic");
         relic.SetShaderParameter("scans", GD.Load<CompressedTexture2DArray>("res://assets/landmarks/scans.webp"));
@@ -35,7 +35,7 @@ public partial class Landmarks : Node3D
     });
     private static readonly Dictionary<LandmarkModel.Look, Lazy<ShaderMaterial>> Paints = new()
     {
-        [LandmarkModel.Look.Solid] = Relic,
+        [LandmarkModel.Look.Solid] = Solid,
         [LandmarkModel.Look.Soft] = new(() => Paint("relic_drift")),
         [LandmarkModel.Look.Beam] = new(() => Paint("relic_beam")),
         [LandmarkModel.Look.Rock] = new(() =>
@@ -46,6 +46,9 @@ public partial class Landmarks : Node3D
             return rock;
         })
     };
+
+    /// <summary>What everything but sand and rock wears.</summary>
+    internal static ShaderMaterial Relic => Solid.Value;
 
     // Parts that turn about the mark that carries their name, in radians per second.
     private static readonly Dictionary<string, float> Rates = new() { ["lens"] = .42f, ["beam"] = .42f, ["rotor"] = 1.15f };

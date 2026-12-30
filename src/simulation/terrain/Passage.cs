@@ -164,13 +164,13 @@ internal sealed class Passage
                 height = Meet(height, plan.Last, whole - way);
                 bore.Floor[row * (Across + 1) + k] = (float)height;
 
-                double Meet(double own, End end, double away)
+                double Meet(double own, End end, double inside)
                 {
-                    if (end == End.Hill) return Mix(hill(x, z), own, Smooth(0, 9, away));
+                    if (end == End.Hill) return Mix(hill(x, z), own, Smooth(0, 9, inside));
                     if (end != End.Joined) return own;
                     // Inside the other bore both floors are one.
-                    var spot = Nearest(x, z, earlier);
-                    return Mix(Sole(spot), own, Smooth(0, 5, Abs(spot.Side) - spot.Half));
+                    var spot = Nearest(x, z, earlier, out double away);
+                    return Mix(Sole(spot), own, Smooth(0, 5, away));
                 }
             }
         }
@@ -226,20 +226,25 @@ internal sealed class Passage
         return found;
     }
 
-    // The closest place in the first so many bores, for building.
-    private Spot Nearest(double x, double z, int count)
+    // The closest place in the first so many bores, for building. The planes between
+    // segments cross far off a bend, so the plain distance to each segment decides.
+    private Spot Nearest(double x, double z, int count) => Nearest(x, z, count, out _);
+
+    private Spot Nearest(double x, double z, int count, out double away)
     {
         Spot best = default;
-        double least = double.PositiveInfinity;
+        away = double.PositiveInfinity;
         for (int b = 0; b < count; b++)
             for (int i = 0; i < _bores[b].Line.Length - 1; i++)
             {
+                var (from, to) = (_bores[b].Line[i], _bores[b].Line[i + 1]);
+                double dx = to.X - from.X, dz = to.Z - from.Z;
+                double t = Clamp(((x - from.X) * dx + (z - from.Z) * dz) / (dx * dx + dz * dz), 0, 1);
+                double px = x - from.X - t * dx, pz = z - from.Z - t * dz, far = Sqrt(px * px + pz * pz) - Mix(from.Half, to.Half, t);
+                if (far >= away) continue;
+                away = far;
                 var here = In(_bores[b], i, x, z);
-                double t = Clamp(here.T, 0, 1), away = Max(0, Abs(here.Side) - here.Half);
-                double over = (here.T - t) * (_bores[b].Way[i + 1] - _bores[b].Way[i]), far = away * away + over * over;
-                if (far >= least) continue;
-                least = far;
-                best = here with { T = t, Side = Clamp(here.Side, -here.Half, here.Half) };
+                best = here with { T = far > 0 ? t : Clamp(here.T, 0, 1), Side = Clamp(here.Side, -here.Half, here.Half) };
             }
         return best;
     }

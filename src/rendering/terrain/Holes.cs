@@ -58,10 +58,15 @@ internal sealed class Holes
         if (nearest < 0)
         {
             ground.bind_surface(Frame, Vector4.Zero);
+            Landmarks.Relic.SetShaderParameter(Frame, Vector4.Zero);
             return;
         }
         var (area, map) = Maps.Value[nearest];
+        var frame = new Vector4(area.Position.X, area.Position.Y, 1 / area.Size.X, 1 / area.Size.Y);
         ground.bind_surface(Map, map);
-        ground.bind_surface(Frame, new Vector4(area.Position.X, area.Position.Y, 1 / area.Size.X, 1 / area.Size.Y));
+        ground.bind_surface(Frame, frame);
+        // Walls in an opening have no soil against them.
+        Landmarks.Relic.SetShaderParameter(Map, map);
+        Landmarks.Relic.SetShaderParameter(Frame, frame);
     }
 }

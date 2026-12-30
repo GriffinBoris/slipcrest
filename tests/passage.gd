@@ -46,6 +46,7 @@ func _initialize():
 			print("  ", name, " ", r)
 			expect(r.cover > .8, "%s: rock covers every roof" % name)
 			expect(r.grade < .42, "%s: a machine can climb the floor" % name)
+			expect(r.tilt < .6, "%s: and no floor banks to one side" % name)
 			expect(r.drawn < .02 and r.points > 500, "%s: wheels meet the floor that is drawn" % name)
 			expect(r.sill < .02, "%s: the floor meets the hill at its mouths" % name)
 		expect(lab.Floating == 0, "nothing stands where the ground is cut away")

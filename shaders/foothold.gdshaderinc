@@ -50,7 +50,7 @@ void settle(inout vec3 finish,inout float rough,inout vec3 face,float broad,floa
 	float dirt=bank.y*(1.-bank.x)*smoothstep(.35,.75,small*.6+broad*.5);
 	finish=mix(finish,soil,max(bank.x,.55*dirt));
 	// The corner itself is damp and sees little sky.
-	float damp=soak.x*(1.-smoothstep(0.,.35+.4*broad,abs(over)))*step(-.1,over);
+	float damp=take*soak.x*(1.-smoothstep(0.,.35+.4*broad,over))*smoothstep(-.03,.05,over+.1*(small-.5));
 	finish*=1.-.42*damp*(1.-bank.x);
 	finish*=1.-.26*bank.y*(1.-bank.x);
 	rough=mix(mix(rough,.42,.6*damp*(1.-bank.x)),mix(.93,.6,soak.x),max(bank.x,.5*dirt));

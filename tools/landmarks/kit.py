@@ -119,7 +119,8 @@ class Kit:
     def world(self, p):
         return self.origin + np.asarray(p, "f8") @ self.axes
 
-    def add(self, points, faces, uv, normals=None, tint=None, age=None, light=None):
+    def add(self, points, faces, uv, normals=None, tint=None, age=None, light=None, far=None):
+        """Far holds plainer choices of triangles between the same points."""
         points = np.asarray(points, "f8").reshape(-1, 3)
         faces = np.asarray(faces, "i8").reshape(-1, 3)
         if not len(faces):
@@ -131,7 +132,7 @@ class Kit:
         self.open["blocks"].append(dict(
             p=self.world(points), n=unit(np.asarray(normals, "f8").reshape(-1, 3) @ self.axes), f=faces, uv=np.asarray(uv, "f8").reshape(-1, 2),
             kind=np.full(n, self.kind), age=spread(self.age if age is None else age, 1)[:, 0],
-            tint=spread(self.tint if tint is None else tint, 3), light=None if light is None else spread(light, 1)[:, 0]))
+            tint=spread(self.tint if tint is None else tint, 3), light=None if light is None else spread(light, 1)[:, 0], far=far or []))
 
     # Shapes --------------------------------------------------------------
 
@@ -441,7 +442,7 @@ class Kit:
             for key in np.unique(cell, axis=0):
                 f = m["f"][(cell == key).all(1)]
                 used, back = np.unique(f, return_inverse=True)
-                self.merged[f"{name}{key[0]}{key[1]}"] = part, {k: back.reshape(-1, 3) if k == "f" else v[used] for k, v in m.items()}
+                self.merged[f"{name}{key[0]}{key[1]}"] = part, {k: back.reshape(-1, 3) if k == "f" else v[used] for k, v in m.items() if k != "far"}
 
     def write(self, fine=0.016):
         """Simplify, pack and save. Detail finer than this many metres is dropped."""
@@ -566,12 +567,15 @@ def cut(faces, field, layers):
 
 
 def gather(blocks):
-    base, faces = 0, []
+    base, faces, far = 0, [], [[] for _ in range(max(len(b["far"]) for b in blocks))]
     for b in blocks:
         faces.append(b["f"] + base)
+        for k, step in enumerate(far):
+            step.append((b["far"][k] if k < len(b["far"]) else b["f"]) + base)
         base += len(b["p"])
     join = lambda k: np.concatenate([b[k] for b in blocks])
     return dict(p=join("p"), n=join("n"), uv=join("uv"), kind=join("kind"), age=join("age"), tint=join("tint"), f=np.concatenate(faces),
+                far=[np.concatenate(step) for step in far],
                 light=np.concatenate([np.full(len(b["p"]), np.nan) if b["light"] is None else b["light"] for b in blocks]))
 
 
@@ -627,6 +631,10 @@ def pack_index(index):
     return planes(np.asarray(index, "i4").reshape(-1, 3).T.ravel().astype("<i4"))
 
 
+def welded(f):
+    return f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+
+
 def quantise(m):
     """Round and weld the vertices to what the file can hold."""
     p, uv, n = m["p"], m["uv"], m["n"]
@@ -640,12 +648,12 @@ def quantise(m):
         m["kind"][:, None], np.rint(np.clip(m["age"], 0, 1)[:, None] * 255), np.rint(np.clip(m["tint"], 0, 1) * 255),
         np.rint(np.clip(m["light"], 0, 1)[:, None] * 255)], 1).astype("i4")
     table, back = np.unique(table, axis=0, return_inverse=True)
-    f = back.ravel()[m["f"]]
-    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    f = welded(back.ravel()[m["f"]])
     d = (table[:, 5:7] - 128) / 127
     z = 1 - np.abs(d).sum(1)
     t = np.maximum(-z, 0)[:, None]
-    return dict(table=table, f=f, frame=np.concatenate([lo, span, ulo, uspan]).astype("<f4"), p=table[:, :3] / 65535 * span + lo,
+    far = [welded(back.ravel()[step]) for step in m.get("far", [])]
+    return dict(table=table, f=f, far=far, frame=np.concatenate([lo, span, ulo, uspan]).astype("<f4"), p=table[:, :3] / 65535 * span + lo,
                 n=unit(np.column_stack([d - np.where(d >= 0, t, -t), z])), uv=table[:, 3:5] / 65535 * uspan + ulo)
 
 
@@ -682,7 +690,39 @@ def drift(points, full, plain, rng):
 
 
 def levels(models):
-    """Simplified index lists from the engine's own mesh tool."""
+    """Simplified index lists from the engine's own mesh tool. It never closes a
+    crease, so sharp things stay heavy. From afar only the shape counts: a second
+    pass sees every corner as one point without a normal."""
+    whole = []
+    for m in models:
+        spots, first, back = np.unique(np.round(m["p"], 4), axis=0, return_index=True, return_inverse=True)
+        # The vertex that faces most like the whole corner stands for it.
+        mean = np.zeros((len(spots), 3))
+        np.add.at(mean, back.ravel(), m["n"])
+        order = np.lexsort((-(m["n"] * mean[back.ravel()]).sum(1), back.ravel()))
+        stand = order[np.searchsorted(back.ravel()[order], np.arange(len(spots)))]
+        f = welded(back.ravel()[(m["far"] or [m["f"]])[-1]])
+        whole.append((stand, dict(p=m["p"][stand], n=np.tile((0.0, 1.0, 0.0), (len(stand), 1)), uv=np.zeros((len(stand), 2)), f=f)))
+    found = simplified(list(models) + [m for _, m in whole])
+    rng = np.random.default_rng(1)
+    result = []
+    for m, own, (stand, _), plain in zip(models, found, whole, found[len(models):]):
+        rows = []
+        count = m["f"].size
+        # Without its creases a thing looks soft from nearby.
+        steps = [(i, 0.0) for i in own + [step.ravel() for step in m["far"]]] + [(stand[i], 0.10) for i in plain]
+        for size, index in sorted(((max(least, 1.15 * drift(m["p"], m["f"], index.reshape(-1, 3), rng)), index) for index, least in steps), key=lambda step: step[0]):
+            # Each step has to be plainer and coarser than the last.
+            if len(index) > 0.72 * count:
+                continue
+            rows.append((max(size, rows[-1][0] * 1.2 if rows else 0.001), index))
+            count = len(index)
+        result.append(rows)
+    return result
+
+
+def simplified(models):
+    """The index lists of every level of some meshes."""
     folder = ROOT / "build/landmarks"
     source, out = folder / f"lod-{os.getpid()}.in", folder / f"lod-{os.getpid()}.out"
     data = [struct.pack("<i", len(models))]
@@ -697,17 +737,13 @@ def levels(models):
     raw, at, result = out.read_bytes(), 0, []
     source.unlink()
     out.unlink()
-    rng = np.random.default_rng(1)
     for m in models:
         count, = struct.unpack_from("<i", raw, at)
         at += 4
         rows = []
         for _ in range(count):
-            size, n = struct.unpack_from("<fi", raw, at)
-            index = np.frombuffer(raw, "<i4", n, at + 8)
-            # Each step has to be plainer and coarser than the last.
-            size = max(1.15 * drift(m["p"], m["f"], index.reshape(-1, 3), rng), rows[-1][0] * 1.2 if rows else 0.001)
-            rows.append((size, index))
+            n, = struct.unpack_from("<i", raw, at + 4)
+            rows.append(np.frombuffer(raw, "<i4", n, at + 8))
             at += 8 + 4 * n
         result.append(rows)
     return result

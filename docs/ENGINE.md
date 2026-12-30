@@ -135,7 +135,7 @@ tools/godot --headless --import
 
 ### Island landmarks
 
-Every script in `tools/landmarks` builds one landmark with the shapes in `kit.py` and writes `assets/landmarks/<name>.bin`. They need NumPy, a C compiler and the engine, but neither Blender nor a graphics card. `light.c` traces the skylight that each vertex sees, and the engine's mesh tool simplifies each part for the distance. `LandmarkModel` reads the file and `Landmarks` stands it on the ground. A draped part follows the ground vertex by vertex, and a placed part stands on it as a whole, so the survey can change without a new model. `scans.py` packs the material scans that `relic.gdshader` shows.
+Every script in `tools/landmarks` builds one landmark with the shapes in `kit.py` and writes `assets/landmarks/<name>.bin`. They need NumPy, a C compiler and the engine, but neither Blender nor a graphics card. `light.c` traces the skylight that each vertex sees, and the engine's mesh tool simplifies each part for the distance. That tool keeps every crease, so a second pass without normals makes the levels coarser than 10 cm, and `add(far=…)` takes a plainer choice of triangles by hand. `LandmarkModel` reads the file and `Landmarks` stands it on the ground. A draped part follows the ground vertex by vertex, and a placed part stands on it as a whole, so the survey can change without a new model. `scans.py` packs the material scans that `relic.gdshader` shows.
 
 ```sh
 python3 tools/ground-sources.py --landmarks

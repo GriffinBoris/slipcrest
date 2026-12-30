@@ -203,7 +203,7 @@ public partial class PassageFixture : RefCounted
         var model = new LandmarkModel(name);
         var anchor = new Transform3D(new Basis(Vector3.Up, site.Yaw), new(site.At.X, (float)Ground(site.At.X, site.At.Y), site.At.Y));
         var passage = Landmarks.Dig(model, anchor, Ground);
-        double cover = 99, grade = 0, drawn = 0, sill = 0;
+        double cover = 99, grade = 0, tilt = 0, drawn = 0, sill = 0;
         Vector2 bare = default, steep = default;
         foreach (var bore in model.Bores)
         {
@@ -211,12 +211,16 @@ public partial class PassageFixture : RefCounted
             for (int i = 0; i < line.Length - 1; i++)
             {
                 double dx = line[i + 1].X - line[i].X, dz = line[i + 1].Z - line[i].Z, long_ = Sqrt(dx * dx + dz * dz);
+                double beside = double.NaN;
                 for (int k = -4; k <= 4; k++)
                 {
                     double off = k / 4.0 * (line[i].Half - .1);
                     var p = anchor * new Vector3((float)(line[i].X + dx * .5 - dz / long_ * off), 0, (float)(line[i].Z + dz * .5 + dx / long_ * off));
                     if (!passage.Floor(p.X, p.Z, out double floor, out double high)) continue;
                     var ahead = anchor.Basis * new Vector3((float)(dx / long_), 0, (float)(dz / long_));
+                    // NaN beside a place without a floor compares as false.
+                    if (Abs(floor - beside) / (line[i].Half * .25) > tilt) tilt = Abs(floor - beside) / (line[i].Half * .25);
+                    beside = floor;
                     // The first metres follow the hill as it is.
                     bool own = (i > 1 || bore.First != Passage.End.Hill) && (i < line.Length - 3 || bore.Last != Passage.End.Hill);
                     if (k == 0 && own && passage.Floor(p.X + 3 * ahead.X, p.Z + 3 * ahead.Z, out double next, out _) && Abs(next - floor) / 3 > grade)
@@ -251,7 +255,7 @@ public partial class PassageFixture : RefCounted
                 drawn = Max(drawn, Abs((deck ? passage.Foot(p.X, p.Z) + part.Points[i].Y : passage.Bed(p.X, p.Z)) - floor));
             }
         }
-        return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
+        return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
     }
 
     /// <summary>The way through a bore of the island, with a run-up outside each open
