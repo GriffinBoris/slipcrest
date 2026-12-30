@@ -17,7 +17,7 @@ internal sealed class ReliefMap
     private float _span;
     private Vector2[][]? _routes;
     private int _request;
-    private byte[]? _rgb;
+    private byte[]? _rgba;
     private float[]? _height;
     internal readonly List<(int Id, Vector2[] Path)> Lines = [];
     internal readonly Vector2[] Section = new Vector2[Samples + 1];
@@ -31,7 +31,7 @@ internal sealed class ReliefMap
         _span = 0;
         _routes = null;
         _height = null;
-        _rgb = null;
+        _rgba = null;
         _texture = null;
         Lines.Clear();
     }
@@ -74,13 +74,13 @@ internal sealed class ReliefMap
         }
         atlas.chart = null;
         var height = _height ?? new float[Stride * (Height + 2)];
-        var pixels = _rgb ?? new byte[Width * Height * 3];
+        var pixels = _rgba ?? new byte[Width * Height * 4];
         _height = null;
-        _rgb = null;
+        _rgba = null;
         await Task.Run(() => Survey(field, center, span, height, pixels));
         if (request != _request || !GodotObject.IsInstanceValid(atlas)) return;
         _height = height;
-        _rgb = pixels;
+        _rgba = pixels;
         atlas.chart = Publish(center, span, routes, pixels);
     }
 
@@ -89,7 +89,7 @@ internal sealed class ReliefMap
         if (_texture != null && _center == center && _span == span && _routes == routes) return _texture;
         _request++;
         var height = _height ??= new float[Stride * (Height + 2)];
-        var pixels = _rgb ??= new byte[Width * Height * 3];
+        var pixels = _rgba ??= new byte[Width * Height * 4];
         Survey(field, center, span, height, pixels);
         return Publish(center, span, routes, pixels);
     }
@@ -114,9 +114,9 @@ internal sealed class ReliefMap
         float interval = span > 8000 ? 40 : span < 1150 ? 5 : 15;
         Parallel.For(0, Height, Workers, y =>
         {
-            int k = (y + 1) * Stride + 1, j = y * Width * 3;
+            int k = (y + 1) * Stride + 1, j = y * Width * 4;
             float z = top + y * cell;
-            for (int x = 0; x < Width; x++, k++, j += 3)
+            for (int x = 0; x < Width; x++, k++, j += 4)
             {
                 float h = height[k], u = left + x * cell;
                 float dx = .5f * (height[k + 1] - height[k - 1]);
@@ -161,6 +161,7 @@ internal sealed class ReliefMap
                 pixels[j] = Byte(r * shade);
                 pixels[j + 1] = Byte(g * shade);
                 pixels[j + 2] = Byte(b * shade);
+                pixels[j + 3] = 255;
             }
         });
     }
@@ -170,7 +171,7 @@ internal sealed class ReliefMap
         _routes = routes;
         _span = span;
         _center = center;
-        using var image = Image.CreateFromData(Width, Height, false, Image.Format.Rgb8, pixels);
+        using var image = Image.CreateFromData(Width, Height, false, Image.Format.Rgba8, pixels);
         if (_texture == null) _texture = ImageTexture.CreateFromImage(image);
         else _texture.Update(image);
         ClipLines();

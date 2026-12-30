@@ -119,6 +119,9 @@ public partial class RideGame
             EngineSound engine = engineValue.As<EngineSound>();
             engine.set_frozen(false);
         }
+        // A map drop happens during input, before the next physics tick can
+        // stream scenery at the new position.
+        if (!loading && DistantTravel()) PrepareRide(null);
     }
 
     public override void _Input(InputEvent @event)
