@@ -32,26 +32,28 @@ public partial class RideAtlas
 
     private void DrawPlaces(AtlasInk pen, Machine m, bool focused = false)
     {
-        int start = Clamp(index - 4, 0, Max(0, rows.Count - 9));
+        int visible = focused ? 9 : Places.All.Length + 1;
+        int pitch = focused ? 46 : 30;
+        int start = Clamp(index - visible + 1, 0, Max(0, _rows.Count - visible));
         const int top = 232;
-        var origin = rows[0].AsGodotArray()[1].AsVector2();
-        if (rows.Count > 9)
+        var origin = _rows[0].At;
+        if (_rows.Count > visible)
         {
             pen.Plate(546, top, 4, 410, Edge);
-            pen.Plate(546, top + 410f * start / rows.Count, 4, 410f * 9 / rows.Count, Cyan);
-            pen.Label(538, 666, $"{index + 1} / {rows.Count}", 19, Dim, align: 2);
+            pen.Plate(546, top + 410f * start / _rows.Count, 4, 410f * visible / _rows.Count, Cyan);
+            pen.Label(538, 666, $"{index + 1} / {_rows.Count}", 19, Dim, align: 2);
         }
-        for (int j = start; j < Min(start + 9, rows.Count); j++)
+        for (int j = start; j < Min(start + visible, _rows.Count); j++)
         {
-            int y = top + (j - start) * 46;
-            var entry = rows[j].AsGodotArray();
+            int y = top + (j - start) * pitch;
+            var entry = _rows[j];
             bool selected = j == index;
-            pen.Plate(74, y, 464, 42, selected ? Copper : Slate);
-            if (!focused && j >= 1 && j <= 3 && !selected) pen.Plate(74, y, 4, 42, Cyan);
-            pen.Label(91, y + 30, entry[0].AsString().ToUpperInvariant(), 25, selected ? Black : Paper, true, maxWidth: 332);
-            float meters = entry[1].AsVector2().DistanceTo(origin);
+            pen.Plate(74, y, 464, pitch - 3, selected ? Copper : Slate);
+            if (!focused && j >= 1 && j <= 3 && !selected) pen.Plate(74, y, 4, pitch - 3, Cyan);
+            pen.Label(91, y + (focused ? 30 : 21), entry.Name.ToUpperInvariant(), focused ? 25 : 21, selected ? Black : Paper, true, maxWidth: 332);
+            float meters = entry.At.DistanceTo(origin);
             string distance = j == 0 ? "YOU" : meters < Mile * .25f ? Invariant($"{meters / Foot:F0} FT") : Invariant($"{meters / Mile:F1} MI");
-            pen.Label(523, y + 28, distance, 18, selected ? Black : Dim, align: 2);
+            pen.Label(523, y + (focused ? 28 : 20), distance, focused ? 18 : 16, selected ? Black : Dim, align: 2);
         }
         if (focused) return;
         string dailyLabel = day == daily ? "COMPLETE" : Invariant($"{daily_air:F1} S AIR     +75 CR");

@@ -54,7 +54,7 @@ public partial class RideAtlas
     {
         if (_dropRoad < 0)
         {
-            var at = drop.AsVector2();
+            var at = Drop!.Value;
             var angle = Places.Heading(at);
             m.spawn(Places.Lane(at, angle, 4 * i), angle);
             return;
@@ -62,7 +62,7 @@ public partial class RideAtlas
         var trail = SundialTrail.All[_dropRoad];
         var front = _dropReverse ? -trail.Forward(trail.Length) : trail.Forward(0);
         var side = active == 2 ? (i == 0 ? 2.1f : -2.1f) : 0;
-        m.spawn(drop.AsVector2() + front.Orthogonal() * side, Math.Atan2(front.X, front.Y));
+        m.spawn(Drop!.Value + front.Orthogonal() * side, Math.Atan2(front.X, front.Y));
     }
 
     private static string Duration(double seconds)

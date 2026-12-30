@@ -9,11 +9,16 @@ namespace Slipcrest.Runtime;
 
 public partial class RideAtlas : RefCounted
 {
-    public static readonly GArray Gear = new GArray { "Pump impeller", "Fuel rail", "Oil cooler", "Shock reservoir", "Forged hub", "Radiator core" };
+    private static readonly string[] Gear = [ "Pump impeller", "Fuel rail", "Oil cooler", "Shock reservoir", "Forged hub", "Radiator core" ];
     public Vector2 pin = Vector2.Zero;
     public bool has_pin = false;
     public bool open = false;
-    public GArray rows = new GArray();
+    private readonly record struct Stop(string Name, Vector2 At, bool Travel);
+    private readonly List<Stop> _rows = new(24);
+#if DEBUG
+    // The headless controller tests also inspect the visible choices.
+    public GArray rows => new(_rows.Select(row => (Variant)new GArray { row.Name, row.At, row.Travel }));
+#endif
     public int index = 0;
     public Vector2 center = Vector2.Zero;
     public int zoom = 0;
@@ -30,8 +35,8 @@ public partial class RideAtlas : RefCounted
     public int day = 0;
     public double daily_air = 0.0;
     public double sample = 0.0;
-    public GDict visits = new GDict();
-    public Variant drop = default(Variant);
+    private readonly Dictionary<int, Stop> _visits = [];
+    internal Vector2? Drop;
     public double @record = 0.0;
     public readonly Vector2[] caches =
     [
@@ -57,7 +62,15 @@ public partial class RideAtlas : RefCounted
         Variant known = cfg.GetValue("atlas", "visited", new GDict());
         if (known.VariantType == Variant.Type.Dictionary && known.AsGodotDictionary().Count <= 512)
         {
-            visits = known.AsGodotDictionary();
+            foreach (var pair in known.AsGodotDictionary())
+            {
+                var key = pair.Key.AsString();
+                if (!key.StartsWith("0_") || !int.TryParse(key.AsSpan(2), out int id) || pair.Value.VariantType != Variant.Type.Array) continue;
+                var row = pair.Value.AsGodotArray();
+                if (row.Count != 2 || row[0].VariantType != Variant.Type.String || row[1].VariantType != Variant.Type.Vector2) continue;
+                var at = row[1].AsVector2();
+                if (Places.Contains(at)) _visits[id] = new(row[0].AsString(), at, false);
+            }
         }
     }
 
@@ -69,6 +82,8 @@ public partial class RideAtlas : RefCounted
         cfg.SetValue("atlas", "recovery", @record);
         cfg.SetValue("atlas", "parts", parts);
         cfg.SetValue("atlas", "mileage", xp);
+        var visits = new GDict();
+        foreach (var (id, row) in _visits) visits["0_" + id] = new GArray { row.Name, row.At };
         cfg.SetValue("atlas", "visited", visits);
     }
 
@@ -80,7 +95,7 @@ public partial class RideAtlas : RefCounted
         road = 0;
         trails = returning = false;
         _target = -1;
-        drop = default(Variant);
+        Drop = null;
         if (harness != null)
         {
             harness.Free();
@@ -89,7 +104,7 @@ public partial class RideAtlas : RefCounted
         stranded = null;
         has_pin = false;
         open = false;
-        rows.Clear();
+        _rows.Clear();
         chart = null;
         sample = 0.0;
     }
@@ -189,21 +204,15 @@ public partial class RideAtlas : RefCounted
                     g.outposts.salvage(g);
                 }
                 g.@event.credits += 60;
-                g.notify_user(Gear[i].AsString() + " recovered    /    +60 CR");
+                g.notify_user(Gear[i] + " recovered    /    +60 CR");
                 g.save_stats();
             }
         }
         foreach (Variant siteValue in new GArray(g.landscape.active.Values))
         {
             DesertSite site = siteValue.As<DesertSite>();
-            if (p.DistanceSquaredTo(site.center) < 1156.0)
-            {
-                string key = "0_" + site.seed_id.ToString();
-                if (visits.Count < 512)
-                {
-                    visits[key] = new GArray { site.title, site.center };
-                }
-            }
+            if (_visits.Count < 512 && p.DistanceSquaredTo(site.center) < 1156 && Places.Contains(site.center))
+                _visits.TryAdd(site.seed_id, new(site.title, site.center, false));
         }
         if (p.DistanceTo(District.GARAGE) < 8.0 && m.v.Length() < 1.3 && (m.damage > 0.0 || m.temperature > 85.0))
         {
@@ -267,7 +276,8 @@ public partial class RideAtlas : RefCounted
         OpenChart(g);
         index = 0;
         zoom = 0;
-        rows = new GArray { new GArray { "Current position", flat(g.riders[0].As<Machine>()), false } };
+        _rows.Clear();
+        _rows.Add(new("Current position", flat(g.riders[0].As<Machine>()), false));
         _courseLines = null;
         if (g.training || g.@event.kind != RideEvents.FREE)
         {
@@ -280,19 +290,13 @@ public partial class RideAtlas : RefCounted
             ref readonly var place = ref Places.All[i % Places.All.Length];
             if (place.Id == Places.Heron && !g.sand.field.Flooded) continue;
             if (local(g) || g.inside_area(place.At))
-                rows.Add(new GArray { place.Name, place.At, true });
+                _rows.Add(new(place.Name, place.At, true));
         }
-        if (g.session is RoomRide)
+        if (g.session is RoomRide room)
         {
-            foreach (Variant id in ((RoomRide)g.session).rally.extra.pins.Keys)
-            {
-                rows.Add(new GArray
-                {
-                    ((RoomRide)g.session).rally.extra.name_for(((RoomRide)g.session).room, id.AsInt32()) + " pin",
-                    ((RoomRide)g.session).rally.extra.pins[id],
-                    false
-                });
-            }
+            var extra = room.rally.extra;
+            foreach (var pin in extra.pins)
+                _rows.Add(new(extra.name_for(room.room, pin.Key.AsInt32()) + " pin", pin.Value.AsVector2(), false));
         }
         if (local(g))
         {
@@ -300,17 +304,10 @@ public partial class RideAtlas : RefCounted
             {
                 if ((parts & (1 << i)) == 0)
                 {
-                    rows.Add(new GArray { "Salvage   /   " + Gear[i].AsString(), caches[i], false });
+                    _rows.Add(new("Salvage   /   " + Gear[i], caches[i], false));
                 }
             }
-            foreach (Variant key in visits.Keys)
-            {
-                Variant v = visits[key];
-                if (key.AsString().StartsWith("0_") && v.VariantType == Variant.Type.Array && v.AsGodotArray().Count == 2 && v.AsGodotArray()[0].VariantType == Variant.Type.String && v.AsGodotArray()[1].VariantType == Variant.Type.Vector2)
-                {
-                    rows.Add(new GArray { v.AsGodotArray()[0], v.AsGodotArray()[1], false });
-                }
-            }
+            _rows.AddRange(_visits.Values);
         }
         if (g.views.Count != 0)
         {

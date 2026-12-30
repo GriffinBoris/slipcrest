@@ -54,7 +54,7 @@ public partial class RideAtlas
         {
             var extent = _bounds.Size;
             double overview = Math.Max(145, Math.Max(extent.X * 1.35, extent.Y * 1.72));
-            center = zoom == 0 ? _bounds.GetCenter() : rows[index].AsGodotArray()[1].AsVector2();
+            center = zoom == 0 ? _bounds.GetCenter() : _rows[index].At;
             span = zoom switch { 0 => overview, 1 => 110, _ => Math.Max(overview, 2800) };
         }
         else if (trails)
@@ -70,23 +70,14 @@ public partial class RideAtlas
         }
         else
         {
-            center = rows[index].AsGodotArray()[1].AsVector2();
-            // Frame the waterline in the opening survey. Selecting a place
-            // reveals its approach. Region covers all named drops.
+            var target = _rows[index].At;
+            center = zoom == 0 ? new Vector2(0, -260) : target;
             span = zoom switch
             {
-                0 when index == 0 => Math.Clamp(2.8 * (center.Y + 3150), 2400, 30000),
-                0 => 2400,
-                1 => 650,
-                _ => 25000
+                0 => Math.Max(7800, Math.Max(Math.Abs(target.X) * 2.2, Math.Abs(target.Y + 260) * 2.8)),
+                1 => 2450,
+                _ => 650
             };
-            if (zoom == 2)
-            {
-                var region = new Vector2(3500, 2200);
-                var offset = (center - region).Abs();
-                span = Math.Max(span, Math.Max(2.3 * offset.X, 3 * offset.Y));
-                center = region;
-            }
         }
         if (g.demo || g.views.Count == 0) chart = _relief.Draw(g.sand.field, center, (float)span, _courseLines);
         else _relief.Request(this, g.sand.field, center, (float)span, _courseLines);
@@ -116,15 +107,15 @@ public partial class RideAtlas
         {
             int step = cmd == "down" ? 1 : -1;
             if (trails) NextRoad(step);
-            else index = Mathf.PosMod(index + step, rows.Count);
+            else index = Mathf.PosMod(index + step, _rows.Count);
         }
         else if (cmd == "reset" && trails) returning = !returning;
         else if (CourseView && cmd == "ok") zoom = zoom == 1 ? 0 : 1;
         else if (cmd is "ok" or "cam")
         {
-            var row = rows[index].AsGodotArray();
-            var goal = trails ? Entry : row[1].AsVector2();
-            string title = trails ? $"{road + 1:00}    {Selection.Name}" : row[0].AsString();
+            var row = _rows[index];
+            var goal = trails ? Entry : row.At;
+            string title = trails ? $"{road + 1:00}    {Selection.Name}" : row.Name;
             if (cmd == "ok")
             {
                 has_pin = trails || index != 0;
@@ -154,7 +145,7 @@ public partial class RideAtlas
 
     private bool TravelAvailable(RideGame g)
     {
-        if (CourseView || stranded != null || (!trails && !rows[index].AsGodotArray()[2].AsBool())) return false;
+        if (CourseView || stranded != null || (!trails && !_rows[index].Travel)) return false;
         if (local(g)) return true;
         return !trails && !g.tow.attached && g.session is RoomRide { CanTravel: true };
     }
@@ -165,7 +156,7 @@ public partial class RideAtlas
         g.replay.reset();
         g.area_center = point;
         g.markers.Clear();
-        drop = point;
+        Drop = point;
         _dropRoad = _target = trails ? road : -1;
         _dropReverse = _targetReturn = returning;
         for (int i = 0; i < g.active; i++)

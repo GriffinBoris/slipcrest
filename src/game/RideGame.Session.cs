@@ -142,7 +142,7 @@ public partial class RideGame
         {
             riders[i].As<Machine>().spawn(markers[i].AsGodotArray()[0].AsVector2(), markers[i].AsGodotArray()[1].AsDouble());
         }
-        else if (start && !atlas.drop.VariantType.Equals(Variant.Type.Nil))
+        else if (start && atlas.Drop.HasValue)
         {
             atlas.Place(riders[i].As<Machine>(), i, active);
         }

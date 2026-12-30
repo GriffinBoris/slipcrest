@@ -1,5 +1,4 @@
 using Godot;
-using GArray = Godot.Collections.Array;
 using static Slipcrest.Runtime.AtlasInk;
 
 namespace Slipcrest.Runtime;
@@ -23,9 +22,9 @@ public partial class RideAtlas
     {
         var labels = d.menu_rows();
         trails = false;
-        rows.Clear();
+        _rows.Clear();
         for (int i = 0; i < labels.Count; i++)
-            rows.Add(new GArray { labels[i], d.map_place(i), !d.online.active && i > 0 });
+            _rows.Add(new(labels[i].AsString(), d.map_place(i), !d.online.active && i > 0));
         if (_districtRoads == null)
         {
             var lap = new Vector2[BasinMx.COUNT + 1];
@@ -75,14 +74,14 @@ public partial class RideAtlas
             pen.Ui.DrawPolyline(path, ink, 3, true);
         }
         var frame = ReliefMap.Frame.Grow(-18);
-        for (int i = 1; i < rows.Count; i++)
+        for (int i = 1; i < _rows.Count; i++)
         {
             var at = project(d.map_place(i));
             if (!frame.HasPoint(at)) continue;
             float x = at.X + 179 > frame.End.X ? at.X - 175 : at.X + 25;
             float y = at.Y - 16;
             pen.Plate(x, y, 150, 32, Keyline);
-            pen.Label(x + 11, y + 23, rows[i].AsGodotArray()[0].AsString().ToUpperInvariant(),
+            pen.Label(x + 11, y + 23, _rows[i].Name.ToUpperInvariant(),
                 20, index == i ? Amber : Paper, true, maxWidth: 129);
         }
         var truck = project(d.route.truck_pos);

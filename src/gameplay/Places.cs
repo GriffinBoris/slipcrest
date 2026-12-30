@@ -43,6 +43,9 @@ internal static class Places
     ];
 
     internal static ReadOnlySpan<Place> All => Table;
+    internal static bool Contains(Vector2 point) =>
+        point.X is >= -2046 and <= 2046 && point.Y is >= -3072 and <= 2556;
+
     internal static Place Get(int id)
     {
         foreach (ref readonly var place in All)

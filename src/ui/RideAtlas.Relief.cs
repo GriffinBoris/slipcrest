@@ -22,35 +22,53 @@ public partial class RideAtlas
         _taken.Add(new(607, 97, 44, 70));
         _taken.Add(new(607, 731, 260, 52));
         if (span > 4000) _taken.Add(new(940, 80, 220, 60));
-        for (int i = 0; i < rows.Count; i++)
+        for (int i = 0; i < _rows.Count; i++)
         {
-            var at = project(rows[i].AsGodotArray()[1].AsVector2());
+            var at = project(_rows[i].At);
             float r = i == 0 ? 17 : 9;
             if (frame.HasPoint(at)) _taken.Add(new(at.X - r, at.Y - r, 2 * r, 2 * r));
         }
+        bool Free(Rect2 box)
+        {
+            if (!frame.Grow(-8).Encloses(box)) return false;
+            foreach (var other in _taken)
+                if (other.Intersects(box)) return false;
+            return true;
+        }
         for (int pass = 0; pass < 2; pass++)
         {
-            for (int i = 1; i < rows.Count; i++)
+            for (int i = 1; i < _rows.Count; i++)
             {
                 // The chosen place comes first. Salvage stays unnamed.
-                var row = rows[i].AsGodotArray();
-                if ((i == index) != (pass == 0) || i != index && !row[2].AsBool()) continue;
-                var place = row[1].AsVector2();
+                var row = _rows[i];
+                if ((i == index) != (pass == 0) || i != index && !row.Travel) continue;
+                var place = row.At;
                 var at = project(place);
                 if (!frame.Grow(-12).HasPoint(at)) continue;
-                string name = row[0].AsString().ToUpperInvariant();
-                float w = pen.Width(name, size) + 8, gap = i == index ? 26 : 12;
+                string name = row.Name.ToUpperInvariant();
+                float w = pen.Width(name, size) + 8, gap = i == index || at.DistanceSquaredTo(project(_rows[0].At)) < 24 * 24 ? 26 : 12;
                 ReadOnlySpan<Vector2> spots = [new(at.X + gap, at.Y - 10), new(at.X - gap - w, at.Y - 10),
                     new(at.X - w * .5f, at.Y - gap - 20), new(at.X - w * .5f, at.Y + gap)];
                 foreach (var spot in spots)
                 {
                     var box = new Rect2(spot, w, 20);
-                    if (!frame.Grow(-8).Encloses(box) || _taken.Exists(taken => taken.Intersects(box))) continue;
+                    if (!Free(box)) continue;
                     _taken.Add(box);
                     pen.Label(spot.X + 4, spot.Y + 17, name, size, i == index ? Amber : Paper, true, outline: 5);
                     break;
                 }
             }
+        }
+        foreach (var (name, center, radius) in Plateaus)
+        {
+            if (span > 4000 && radius < 300) continue;
+            var at = project(center);
+            string title = name.ToUpperInvariant();
+            float w = pen.Width(title, size) + 8;
+            var box = new Rect2(at.X - w * .5f, at.Y - 10, w, 20);
+            if (!Free(box)) continue;
+            _taken.Add(box);
+            pen.Label(at.X, at.Y + 7, title, size, Amber, true, 1, 5);
         }
     }
 
@@ -72,10 +90,10 @@ public partial class RideAtlas
         var ui = pen.Ui;
         var player = g.riders[0].As<Machine>();
         string title = trails ? $"{road + 1:00}    /    {Selection.Name.ToUpperInvariant()}" :
-            rows[index].AsGodotArray()[0].AsString().ToUpperInvariant();
+            _rows[index].Name.ToUpperInvariant();
         pen.Label(590, 61, title, 30, Paper, true, maxWidth: 545);
         string scale = trails ? zoom switch { 0 => "CANYON", 1 => "ROUTE", _ => "TRAILHEAD" }
-            : zoom switch { 0 => "AREA", 1 => "DETAIL", _ => "REGION" };
+            : zoom switch { 0 => "OVERVIEW", 1 => "AREA", _ => "DETAIL" };
         pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);
         if (chart == null) return;
         ui.DrawTextureRect(chart, frame, false);
@@ -128,15 +146,15 @@ public partial class RideAtlas
         }
         else
         {
-            for (int i = 1; i < rows.Count; i++)
+            for (int i = 1; i < _rows.Count; i++)
             {
-                var row = rows[i].AsGodotArray();
-                var pos = project(row[1].AsVector2());
+                var row = _rows[i];
+                var pos = project(row.At);
                 if (!frame.Grow(-12).HasPoint(pos)) continue;
                 pen.Dot(pos, 8, Black);
-                pen.Dot(pos, 5, row[2].AsBool() ? Paper : Amber);
+                pen.Dot(pos, 5, row.Travel ? Paper : Amber);
             }
-            var cursor = project(rows[index].AsGodotArray()[1].AsVector2());
+            var cursor = project(_rows[index].At);
             if (frame.Grow(-24).HasPoint(cursor))
             {
                 ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Black, 6, true);
@@ -149,7 +167,7 @@ public partial class RideAtlas
         {
             // The shoreline runs the width of the survey, so its name stays
             // in the middle of the sheet.
-            var coast = project(new Vector2(center.X, -3072));
+            var coast = project(new Vector2(0, -2940));
             if (frame.Grow(-28).HasPoint(coast))
                 pen.Label(coast.X, coast.Y, "KESTREL COAST", 22, Cyan, true, 1, 4);
         }

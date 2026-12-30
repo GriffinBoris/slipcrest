@@ -1,5 +1,4 @@
 using Godot;
-using GArray = Godot.Collections.Array;
 using Slipcrest.Gameplay;
 using static Slipcrest.Runtime.AtlasInk;
 
@@ -22,7 +21,7 @@ public partial class RideAtlas
         void Stop(string name, Vector2 at)
         {
             _bounds = _bounds.Expand(at);
-            rows.Add(new GArray { name, at, false });
+            _rows.Add(new(name, at, false));
         }
         Stop("Start", start);
         if (g.training)

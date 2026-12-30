@@ -131,7 +131,7 @@ internal sealed class ReliefMap
                 float shade = (.45f + .53f * Clamp(light, -.53f, 1.86f)) * (1 - .28f * line);
                 float low = Clamp((h + 8) * (1f / 70), 0, 1);
                 float high = Clamp((h - 52) * (1f / 110), 0, 1);
-                float salt = (float)field.Playa(u, z);
+                float salt = (float)TerrainField.Playa(u, z);
                 float r = 41 + 105 * low + 78 * high + 79 * salt;
                 float g = 64 + 41 * low + 70 * high + 85 * salt;
                 float b = 64 + 9 * low + 40 * high + 68 * salt;
