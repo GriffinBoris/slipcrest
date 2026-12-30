@@ -238,18 +238,18 @@ public partial class ModePicker : RefCounted
             }
         }
         if (selected == "Drop zone") hint = Places.Get(g.site).Guide;
-        if (selected == "Ride") hint = $"Start at {start}. Press ↑ to change the drop zone.";
-        ui.Call("txt", new Vector2(87, s.Y - 105), hint, 21, ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 0, 3);
-        string help = kind < 0 || locked(g, selected) ? "A / Enter    Select" : "A / Enter    Ride";
-        if (selected == "Drop zone") help = "← →   Change drop         A / Enter    Done";
+        if (selected == "Ride") hint = $"Start at {start}.  {{up}}  changes the drop zone.";
+        ui.Call("legend", new Vector2(87, s.Y - 105), hint, 21, ui.Get("PAPER").AsColor(), 0, 3);
+        string help = kind < 0 || locked(g, selected) ? "{ok}  Select" : "{ok}  Ride";
+        if (selected == "Drop zone") help = "{sides}  Change drop       {ok}  Open map";
         else if (selected == "Tow rescue")
         {
-            help += "         ←  →    Distance";
+            help += "       {sides}  Distance";
         }
         else if (kind >= 0 && !locked(g, selected))
         {
-            help += "         RB / E    Ride setup";
+            help += "       {next}  Ride setup";
         }
-        ui.Call("txt", new Vector2(87, s.Y - 52), help + "         B / Esc    Back", 20, muted, ui.Get("body").As<Font>(), 0, 3);
+        ui.Call("legend", new Vector2(87, s.Y - 52), help + "       {back}  Back", 20, muted, 0, 3);
     }
 }

@@ -10,6 +10,7 @@ public partial class RideGame
 {
     public void device_changed(int id, bool connected)
     {
+        controls.pad = connected || (controls.pad && Godot.Input.GetConnectedJoypads().Count > 0);
         if (!connected && id == hud_owner)
         {
             hud_owner = RideControls.NONE;

@@ -20,15 +20,15 @@ public partial class RideAtlas
         else DrawPlaces(pen, m, CourseView);
         DrawRelief(pen, g);
         bool travel = TravelAvailable(g);
-        string hints = CourseView ? "↑ ↓   Place       ← →   Zoom       A / Enter   " + (zoom == 1 ? "Overview" : "Inspect") : trails
-            ? "↑ ↓   Trail       ← →   Zoom       Y / R   Reverse       A / Enter   Pin start" + (travel ? "       X / C   Fast travel" : "")
+        string hints = CourseView ? "{vertical}  Place       {sides}  Zoom       {ok}  " + (zoom == 1 ? "Overview" : "Inspect") : trails
+            ? "{vertical}  Trail       {sides}  Zoom       {reset}  Reverse       {ok}  Pin start" + (travel ? "       {cam}  Fast travel" : "")
             : PlaceHints(travel);
         ui.Call("map_footer", hints);
     }
 
     private string PlaceHints(bool travel) =>
-        "↑ ↓   Place       ← →   Zoom       A / Enter   " + (index == 0 ? "Clear pin" : "Pin") +
-        (travel ? "       X / C   Fast travel" : "");
+        "{vertical}  Place       {sides}  Zoom       {ok}  " + (index == 0 ? "Clear pin" : "Pin") +
+        (travel ? "       {cam}  Fast travel" : "");
 
     private void DrawPlaces(AtlasInk pen, Machine m, bool focused = false)
     {

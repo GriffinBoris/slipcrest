@@ -50,7 +50,9 @@ func mode_picker():
 		g.press(-2,"right")
 		expect(g.site==15 and g.value("Drop zone")=="Kestrel Beach","direct Kestrel selection in solo and split")
 		g.press(-2,"ok")
-		expect(g.rows()[g.cursor]=="Ride" and g.mode==spec.RideGameModeGarage,"return to one-press Free ride")
+		expect(g.atlas.choosing and g.rows()[g.cursor]=="Drop zone","drop zone opens the start map")
+		g.press(-2,"ok")
+		expect(not g.atlas.choosing and g.site==15 and g.rows()[g.cursor]=="Ride" and g.mode==spec.RideGameModeGarage,"return to one-press Free ride")
 		g.press(-2,"right")
 		g.press(-2,"up")
 		g.press(-2,"left")
@@ -91,6 +93,33 @@ func mode_picker():
 	expect(g.mode==spec.RideGameModeJoin,"leader mode waits for a second input")
 	g.press(3,"ok")
 	expect(g.active==2 and g.event.kind==spec.RideEventsFollow,"second pad starts leader mode")
+	g.free()
+
+
+func start_map():
+	var g = game()
+	g.press(-2,"ok")
+	choose(g,"Drop zone")
+	var places: Array = Array(spec.PlaceIds)
+	# Follow every arrow from every start that has been found.
+	var found := [g.site]
+	for here in found:
+		for way in ["up","down","left","right"]:
+			for _step in places.size():
+				if g.site==here: break
+				g.press(-2,"next_tab")
+			expect(g.site==here,"cycle to "+spec.PlaceName(here))
+			g.press(-2,way)
+			if g.site not in found: found.append(g.site)
+	expect(found.size()==places.size(),"arrows reach every start, found %d" % found.size())
+	var last: int = g.site
+	g.press(-2,"back")
+	expect(not g.atlas.choosing and g.site==0 and g.rows()[g.cursor]=="Drop zone","back keeps the old start")
+	g.press(-2,"ok")
+	while g.site!=last: g.press(-2,"prev_tab")
+	g.press(-2,"ok")
+	g.press(-2,"ok")
+	expect(g.mode==spec.RideGameModeRide and RideAtlasApi.flat(g.riders[0]).distance_to(spec.PlaceAt(last))<4.,"ride from the chosen start")
 	g.free()
 
 
@@ -178,9 +207,11 @@ func menu_and_map():
 	g.press(-2,"up")
 	expect(g.rows()[g.cursor]=="Garage","up from resume stays on ride and returns to garage")
 	g.press(-2,"next_tab")
+	expect(g.rows()[g.cursor]=="Weather","desert conditions have their own tab")
+	g.press(-2,"next_tab")
 	g.press(-2,"up")
 	expect(g.rows()[g.cursor]=="Quit","settings stays separate from ride")
-	g.press(-2,"prev_tab")
+	g.press(-2,"next_tab")
 	g.press(-2,"down")
 	expect(g.rows()[g.cursor]=="Desert map","map directly below resume")
 	var east := Vector2(4500.,0.)
@@ -455,6 +486,7 @@ func run():
 	garage_camera()
 	budget()
 	mode_picker()
+	start_map()
 	course_map()
 	patches()
 	menu_and_map()

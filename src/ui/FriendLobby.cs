@@ -20,12 +20,12 @@ public partial class FriendLobby : RefCounted
     public bool dry_launch { get; private set; }
     public bool coastal_launch => zone is Places.Beach or Places.Whale or Places.Alder;
     public int zone { get; private set; }
-    private bool _wash;
+    internal bool Wash { get; private set; }
     private bool _pairWash;
 
     internal void ChooseStart(int site, bool wash)
     {
-        _wash = wash;
+        Wash = wash;
         _pairWash = site == Places.Heron;
         dry_launch = _pairWash && !wash;
         zone = dry_launch || site == RideGame.MARKED ? 0 : site;
@@ -88,6 +88,12 @@ public partial class FriendLobby : RefCounted
         message = "";
     }
 
+    internal void MoveStart(int site)
+    {
+        zone = site;
+        dry_launch = false;
+    }
+
     public string press(string cmd)
     {
         bool back = cmd == "back" || cmd == "pause";
@@ -108,8 +114,7 @@ public partial class FriendLobby : RefCounted
             }
             else if (group() && (cmd is "prev_tab" or "next_tab" || (choice == -1 && cmd is "left" or "right")))
             {
-                zone = Places.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false, _wash);
-                dry_launch = false;
+                MoveStart(Places.Next(zone, cmd is "next_tab" or "right" ? 1 : -1, false, Wash));
                 message = "";
             }
             else if ((cmd is "left" or "right") && choice < 2 && (choice == 0 || addresses.Contains(INTERNET)) && addresses.Count > 1)
@@ -121,11 +126,7 @@ public partial class FriendLobby : RefCounted
             else if (cmd == "ok")
             {
                 message = "";
-                if (choice == -1)
-                {
-                    choice = 0;
-                    return "";
-                }
+                if (choice == -1) return "start";
                 if (choice == 0)
                 {
                     if (addresses.Count == 0)
@@ -340,6 +341,11 @@ public partial class FriendLobby : RefCounted
         ui.Call("gradient", 0, 0, edge, size.Y, new Color("091019fc"), new Color("091019df"));
         ui.Call("gradient", edge, 0, 366.0, size.Y, new Color("091019df"), new Color("09101900"));
         ui.Call("gradient", 0, size.Y - 238.0, size.X, 238.0, new Color("060c1300"), new Color("060c13eb"), false);
+        if (ui.Get("game").As<RideGame>() is { atlas.choosing: true } picker)
+        {
+            picker.atlas.DrawStarts(ui, size, "SLIPCREST     /     ONLINE");
+            return;
+        }
         if (group() && !(state is "approve" or "starting" or "hosting"))
         {
             _online(ui, x, y);
@@ -373,17 +379,17 @@ public partial class FriendLobby : RefCounted
                     note = "Host with the drop zone and weather you chose in the garage.";
                 }
                 if (_pairWash) note = "Heron Wash is local. Hosting starts in Launch Valley.";
-                hint = "↑ ↓   Select      ";
+                hint = "{vertical}  Select       ";
                 if (addresses.Count > 1)
                 {
-                    hint += "‹ ›   Network      ";
+                    hint += "{sides}  Network       ";
                 }
-                hint += "A / Enter   Create      B / Esc   Garage";
+                hint += "{ok}  Create      {back}  Garage";
             }
             else
             {
                 note = online() ? "Ask for the eight-digit invite." : "Ask for the 16-digit network code.";
-                hint = "↑ ↓   Select      ‹ ›   Network      A / Enter   Enter code      B / Esc   Garage";
+                hint = "{vertical}  Select       {sides}  Network       {ok}  Enter code      {back}  Garage";
             }
         }
         else if ((state == "starting") && online())
@@ -393,7 +399,7 @@ public partial class FriendLobby : RefCounted
             ui.Call("txt", new Vector2((float)x, (float)(y + 332.0)), "MATCH NUMBER", 27, ui.Get("CYAN").AsColor(), ui.Get("DISPLAY").As<Font>());
             ui.Call("txt", new Vector2((float)x, (float)(y + 428.0)), message, 82);
             note = "If the numbers differ, cancel and ask for a new invite.";
-            hint = "B / Esc   Cancel";
+            hint = "{back}  Cancel";
         }
         else if (state == "approve")
         {
@@ -406,15 +412,15 @@ public partial class FriendLobby : RefCounted
             ui.Call("txt", new Vector2((float)x, (float)(y + 332.0)), online() ? "MATCH NUMBER" : "GUEST ADDRESS", 27, ui.Get("CYAN").AsColor(), ui.Get("DISPLAY").As<Font>());
             ui.Call("txt", new Vector2((float)x, (float)(y + 406.0)), message, 52);
             ui.Call("slash", x - 13.0, y + 445.0, 338.0, 74.0, ui.Get("ORANGE").AsColor(), 16.0);
-            ui.Call("txt", new Vector2((float)(x + 17.0), (float)(y + 494.0)), "A / ENTER    ACCEPT", 34, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-            ui.Call("txt", new Vector2((float)(x + 362.0), (float)(y + 494.0)), "B / ESC    DECLINE", 34, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
+            ui.Call("legend", new Vector2((float)(x + 17.0), (float)(y + 494.0)), "{ok}  Accept", 31, ui.Get("PAPER").AsColor());
+            ui.Call("legend", new Vector2((float)(x + 362.0), (float)(y + 494.0)), "{back}  Decline", 31, ui.Get("PAPER").AsColor());
             hint = "Only accept the rider you invited.";
         }
         else if (state == "opening" || state == "syncing")
         {
             title = state == "opening" ? "CREATING RIDE" : "JOINING RIDE";
             line = state == "opening" ? "Connecting to the ride server." : "Loading your machines and drop zone.";
-            hint = "B / Esc   Cancel";
+            hint = "{back}  Cancel";
         }
         else
         {
@@ -425,7 +431,7 @@ public partial class FriendLobby : RefCounted
                 title = "JOIN WITH CODE";
                 detail = string.Format(CultureInfo.InvariantCulture, "{0:D2}   /   {1:D2}", cursor + 1, length());
                 note = "Type the digits or use the D-pad. Move past a zero to keep it.";
-                hint = "‹ ›   Move      ↑ ↓   Change digit      A / Enter   Join      B / Esc   Back";
+                hint = "{sides}  Move       {vertical}  Change digit       {ok}  Join      {back}  Back";
             }
             else if (state == "hosting")
             {
@@ -433,19 +439,19 @@ public partial class FriendLobby : RefCounted
                 label = "YOUR INVITE CODE";
                 detail = _network();
                 note = "Share privately. This invite expires in five minutes.";
-                hint = "B / Esc   Stop hosting";
+                hint = "{back}  Stop hosting";
             }
             else if (state == "connecting")
             {
                 title = "CONNECTING";
                 line = "Sending your request to the host.";
-                hint = "B / Esc   Cancel";
+                hint = "{back}  Cancel";
             }
             else if (state == "starting")
             {
                 title = "WAITING FOR HOST";
                 line = "Your friend needs to approve the ride on their screen.";
-                hint = "B / Esc   Cancel";
+                hint = "{back}  Cancel";
             }
             ui.Call("txt", new Vector2((float)x, (float)(y + 328.0)), label, 27, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
             ui.Call("txt", new Vector2((float)edge, (float)(y + 328.0)), detail, 22, ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 2);
@@ -466,7 +472,7 @@ public partial class FriendLobby : RefCounted
         ui.Call("txt", new Vector2((float)(x + 67.0), (float)(y + 661.0)), "TWO RIDERS", 26, ui.Get("CYAN").AsColor(), ui.Get("DISPLAY").As<Font>());
         ui.Call("txt", new Vector2((float)x, (float)(y + 704.0)), "Pick your vehicle under Rider 1 in each garage.", 23);
         ui.Call("txt", new Vector2((float)x, (float)(y + 742.0)), "You each control your own camera. Tracks last for this ride.", 23);
-        ui.Call("txt", new Vector2((float)x, (float)(size.Y - 55.0)), hint, 23, ui.Get("PAPER").AsColor());
+        ui.Call("legend", new Vector2((float)x, (float)(size.Y - 55.0)), hint, 23, ui.Get("PAPER").AsColor());
         RideGame game = ui.Get("game").As<RideGame>();
         if (game != null)
         {
@@ -481,7 +487,7 @@ public partial class FriendLobby : RefCounted
         ui.Call("txt", new Vector2((float)(x + 86.0), (float)(y + 85.0)), "SLIPCREST    /    ONLINE", 21, ui.Get("PAPER").AsColor());
         string title = "RIDE TOGETHER";
         string note = "Free ride    /    Up to 10 riders";
-        string hint = "↑ ↓   Select       A / Enter   Open       B / Esc   Back";
+        string hint = "{vertical}  Select        {ok}  Open       {back}  Back";
         if (state == "choose")
         {
             float left = (float)x, top = (float)y;
@@ -508,17 +514,17 @@ public partial class FriendLobby : RefCounted
             };
             ui.Call("txt", new Vector2(left, top + 716), detail, 22);
             if (choice is 0 or 1 && addresses.Count > 1)
-                ui.Call("txt", new Vector2(left, top + 749), "← →   Network    /    Internet, private pair or LAN", 20, ui.Get("DIM").AsColor());
+                ui.Call("legend", new Vector2(left, top + 749), "{sides}  Network    /    Internet, private pair or LAN", 20, ui.Get("DIM").AsColor());
             if (choice == -1)
-                hint = "← →   Change drop       A / Enter   Done       B / Esc   Back";
+                hint = "{sides}  Change drop       {ok}  Open map       {back}  Back";
             else if (choice is 0 or 3)
-                hint = "LB RB / Q E   Drop zone       A / Enter   Create       B / Esc   Back";
+                hint = "{tabs}  Drop zone       {ok}  Create       {back}  Back";
         }
         else if (state == "browse")
         {
             title = "PUBLIC RIDES";
             note = loaded ? string.Format(CultureInfo.InvariantCulture, "Live now    /    {0} rides", rides.Count) : "Finding rides…";
-            hint = "↑ ↓   Select       A / Enter   Join       B / Esc   Back";
+            hint = "{vertical}  Select        {ok}  Join       {back}  Back";
             if (rides.Count == 0 && loaded)
             {
                 ui.Call("txt", new Vector2((float)x, (float)(y + 389.0)), "No public rides yet", 46, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
@@ -536,7 +542,7 @@ public partial class FriendLobby : RefCounted
             }
             if (at < 0 && rides.Count != 0)
             {
-                ui.Call("txt", new Vector2((float)x, (float)(y + 762.0)), "Ride closed. Select another with ↑ ↓.", 20, ui.Get("YELLOW").AsColor());
+                ui.Call("legend", new Vector2((float)x, (float)(y + 762.0)), "Ride closed. Select another with  {vertical}", 20, ui.Get("YELLOW").AsColor());
             }
         }
         else if (state == "entry")
@@ -545,13 +551,13 @@ public partial class FriendLobby : RefCounted
             note = "Enter a four-digit code";
             _numbers(ui, x, y + 342.0);
             ui.Call("txt", new Vector2((float)x, (float)(y + 502.0)), "Use the number keys or change each digit with the D-pad.", 23, ui.Get("PAPER").AsColor());
-            hint = "‹ ›   Move       ↑ ↓   Digit       A / Enter   Join       B / Esc   Back";
+            hint = "{sides}  Move        {vertical}  Digit       {ok}  Join       {back}  Back";
         }
         else
         {
             title = state == "opening" ? "CREATING RIDE" : "JOINING RIDE";
             note = "Connecting to the ride server…";
-            hint = "B / Esc   Cancel";
+            hint = "{back}  Cancel";
         }
         ui.Call("txt", new Vector2((float)(x - 7.0), (float)(y + 196.0)), title, 93, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
         ui.Call("txt", new Vector2((float)x, (float)(y + 247.0)), note, 25, ui.Get("CYAN").AsColor());
@@ -560,6 +566,6 @@ public partial class FriendLobby : RefCounted
             ui.Call("txt", new Vector2((float)x, (float)(y + 788.0)), message, 22, ui.Get("YELLOW").AsColor());
         }
         ui.Call("box", x, y + 806.0, WIDTH - 24.0, 1.0, new Color("ffffff40"));
-        ui.Call("txt", new Vector2((float)x, (float)(y + 854.0)), hint, 22, ui.Get("PAPER").AsColor());
+        ui.Call("legend", new Vector2((float)x, (float)(y + 854.0)), hint, 22, ui.Get("PAPER").AsColor());
     }
 }

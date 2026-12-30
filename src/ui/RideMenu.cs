@@ -6,8 +6,7 @@ namespace Slipcrest.Runtime;
 
 public partial class RideMenu : RefCounted
 {
-    // Menu order is shared by keyboard, controller navigation and the overlay.
-    public static readonly GArray RIDE_SETTINGS = new GArray { "Air steering", "Graphics", "Shake", "Vibration", "Audio", "Controls", "Preferences", "Quit" };
+    internal readonly record struct Page(string Title, GArray Rows);
 
     public static GArray rows(RideGame g)
     {
@@ -30,51 +29,62 @@ public partial class RideMenu : RefCounted
         }
         if (g.mode == RideGame.Mode.PAUSE)
         {
-            return paused(g) + RIDE_SETTINGS;
+            return paused(g).Aggregate(new GArray(), (all, page) => all + page.Rows);
         }
         return g.home.catalog(g);
     }
 
-    public static GArray paused(RideGame g)
+    /// <summary>Resume and the map open the first page, and the way out closes
+    /// it. Conditions of the desert and the device settings have their own.</summary>
+    internal static List<Page> paused(RideGame g)
     {
-        var list = new GArray { "Resume", "Desert map" };
-        bool wear = g.riders.Any(item => item.As<Machine>().wear);
+        var room = g.session.playing ? g.session as RoomRide : null;
+        bool building = g.@event.kind == RideEvents.BUILD;
+        bool free = !g.session.playing && !g.training && g.@event.kind == RideEvents.FREE;
+        var ride = new GArray { "Resume", "Desert map" };
+        if (room != null)
+        {
+            ride += new GArray { "Teleport to rider", room.rally.action(room.room.you) };
+            if (room.room.you == 1 && !room.room.listed) ride.Add("Save camp");
+        }
+        if (free && g.active == 2) ride += new GArray { "Swap P1", "Swap P2" };
+        else if (free || g.session.playing) ride.Add("Swap vehicle");
+        ride.Add(g.session.playing ? "Restart line" : g.training ? "Retry rescue" : building ? "Reset course" :
+            g.@event.timed() ? "Retry event" : "Restart line");
+        if (g.riders.Any(item => item.As<Machine>().wear)) ride.Add("Service vehicle");
+        if (free && g.tow.attached) ride.Add("Winch");
         if (g.session.playing)
         {
-            if (g.session is RoomRide room)
-            {
-                list += new GArray { "Teleport to rider", room.rally.action(room.room.you), "Sandworms" };
-                if (room.room.you == 1 && !room.room.listed) list.Add("Save camp");
-            }
-            if (wear) list.Add("Service vehicle");
-            return list + new GArray { "Swap vehicle", "Restart line", "Leave ride" };
+            if (room != null) ride.Add("Sandworms");
+            ride.Add("Leave ride");
+            return [new("RIDE", ride), new("SETTINGS", Settings(g))];
         }
 
-        bool free = !g.training && g.@event.kind == RideEvents.FREE;
+        if (g.training) ride.Add("Swap roles");
+        else if (building) ride.Add("Save and race");
+        else if (!g.@event.timed()) ride.Add("Mark start");
+        else if (g.@event.is_race() && g.active == 1) ride.Add("Ghost");
+        ride.Add("Replay / Photo");
+        if (!free) ride.Add("Weather");
+        ride.Add("Garage");
+        List<Page> pages = [new("RIDE", ride)];
         if (free)
         {
-            list += g.active == 2 ? new GArray { "Swap P1", "Swap P2" } : new GArray { "Swap vehicle" };
+            var desert = new GArray { "Weather", "Sandworms", "Map size" };
+            if (g.active == 1) desert.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
+            pages.Add(new("DESERT", desert));
         }
-        list.Add(g.training ? "Retry rescue" : g.@event.kind == RideEvents.BUILD ? "Reset course" :
-            g.@event.timed() ? "Retry event" : "Restart line");
-        if (wear) list.Add("Service vehicle");
-        if (g.active == 2) list.Add("Split");
-        if (g.training) list.Add("Swap roles");
-        else if (g.@event.kind == RideEvents.BUILD) list.Add("Save and race");
-        else if (g.@event.timed())
-        {
-            if (g.@event.is_race() && g.active == 1) list.Add("Ghost");
-        }
-        else
-        {
-            list.Add("Mark start");
-            if (free)
-            {
-                list += new GArray { "Map size", "Sandworms" };
-                if (g.active == 1) list.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
-                if (g.tow.attached) list.Add("Winch");
-            }
-        }
-        return list + new GArray { "Replay / Photo", "Weather", "Garage" };
+        pages.Add(new("SETTINGS", Settings(g)));
+        return pages;
     }
+
+    private static GArray Settings(RideGame g)
+    {
+        var list = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Air steering", "Audio", "Quit" };
+        if (g.active == 2) list.Insert(0, "Split");
+        return list;
+    }
+
+    // These leave the ride. The menu sets them apart from the other rows.
+    public static bool exit(string label) => label is "Garage" or "Leave ride" or "Quit";
 }

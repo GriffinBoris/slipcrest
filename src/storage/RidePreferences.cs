@@ -484,7 +484,16 @@ public partial class RidePreferences : RefCounted
         }
         if (g.mode == RideGame.Mode.PAUSE)
         {
-            return new GArray { new GArray { "RIDE", "SETTINGS" }, new GArray { 0, rows.IndexOf("Air steering") } };
+            var titles = new GArray();
+            var stops = new GArray();
+            int first = 0;
+            foreach (var page in RideMenu.paused(g))
+            {
+                titles.Add(page.Title);
+                stops.Add(first);
+                first += page.Rows.Count;
+            }
+            return new GArray { titles, stops };
         }
         return new GArray { new GArray { "GARAGE" }, new GArray { 0 } };
     }
@@ -497,14 +506,23 @@ public partial class RidePreferences : RefCounted
         g.cursor = stops[Mathf.PosMod(page + (cmd == "next_tab" ? 1 : -1), stops.Count)].AsInt32();
     }
 
-    public Vector2I draw_tabs(Node2D ui, GArray list, double y)
+    /// <summary>The first row of the open page and the row after its last.</summary>
+    internal Vector2I Bounds(RideGame g, GArray list) => Bounds(g, list, out _, out _);
+
+    private Vector2I Bounds(RideGame g, GArray list, out GArray titles, out int page)
     {
-        RideGame g = ui.Get("game").As<RideGame>();
         GArray data = tabs(g, list);
         GArray stops = data[1].AsGodotArray();
-        int page = stops.TakeWhile(stop => stop.AsInt32() <= g.cursor).Count() - 1;
-        ui.Call("menu_tabs", data[0], page, y);
+        titles = data[0].AsGodotArray();
+        page = stops.TakeWhile(stop => stop.AsInt32() <= g.cursor).Count() - 1;
         return new Vector2I(stops[page].AsInt32(), page + 1 < stops.Count ? stops[page + 1].AsInt32() : list.Count);
+    }
+
+    public Vector2I draw_tabs(Node2D ui, GArray list, double y)
+    {
+        var bounds = Bounds(ui.Get("game").As<RideGame>(), list, out var titles, out int page);
+        ui.Call("menu_tabs", titles, page, y);
+        return bounds;
     }
 
     public void diagnostic(Node2D ui, Vector2 size)

@@ -151,8 +151,7 @@ public partial class GarageMenu : RefCounted
         {
             if (action == "Drop zone")
             {
-                if (cmd is "left" or "right") return false;
-                if (cmd == "ok") cmd = "down";
+                if (cmd is "left" or "right" or "ok") return false;
             }
             if (cmd is "up" or "down" or "left" or "right")
             {
@@ -228,6 +227,11 @@ public partial class GarageMenu : RefCounted
     public void draw(Node2D ui, Vector2 s)
     {
         RideGame g = ui.Get("game").As<RideGame>();
+        if (g.atlas.choosing)
+        {
+            g.atlas.DrawStarts(ui, s, "SLIPCREST     /     " + page.ToUpperInvariant());
+            return;
+        }
         bool main = page == "";
         string selected = g.rows()[g.cursor].AsString();
         GArray visible = items(g);
@@ -307,16 +311,16 @@ public partial class GarageMenu : RefCounted
         {
             ui.Call("txt", new Vector2(87, (float)(s.Y - 112.0)), hint, 22, ui.Get("PAPER").AsColor(), ui.Get("body").As<Font>(), 0, 3);
         }
-        string help = "A / Enter    Select";
+        string help = "{ok}  Select";
         if (g.value(selected) != "" && selected != "Updates")
         {
-            help += "        ←  →    Change";
+            help += "       {sides}  Change";
         }
         if (!main)
         {
-            help += "        B / Esc    Back";
+            help += "       {back}  Back";
         }
-        ui.Call("txt", new Vector2(87, (float)(s.Y - 54.0)), help, 21, ui.Get("DIM").AsColor(), ui.Get("body").As<Font>(), 0, 3);
+        ui.Call("legend", new Vector2(87, (float)(s.Y - 54.0)), help, 21, ui.Get("DIM").AsColor(), 0, 3);
         if (page != "Multiplayer")
         {
             vehicle_info(ui, s, selected);

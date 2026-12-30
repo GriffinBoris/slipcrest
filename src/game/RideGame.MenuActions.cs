@@ -183,7 +183,8 @@ public partial class RideGame
                 notify_user("Fixed course   •   Choose Free ride to change the drop zone");
                 return;
             }
-            site = Places.Next(site, d, marked_available(), true);
+            if (cmd == "ok") atlas.ChooseStart(this, site, marked_available(), true);
+            else site = Places.Next(site, d, marked_available(), true);
         }
         else if (label == "Controls")
         {

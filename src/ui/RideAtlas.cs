@@ -103,7 +103,7 @@ public partial class RideAtlas : RefCounted
         }
         stranded = null;
         has_pin = false;
-        open = false;
+        open = choosing = false;
         _rows.Clear();
         chart = null;
         sample = 0.0;

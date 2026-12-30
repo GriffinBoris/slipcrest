@@ -17,7 +17,8 @@ public partial class RideAtlas
     // without covering another marker, a name or the map furniture.
     private void PlaceNames(AtlasInk pen, Rect2 frame)
     {
-        const int size = 19;
+        // The start map is drawn smaller, so its names are set larger.
+        int size = choosing ? 25 : 19, line = size + 1;
         _taken.Clear();
         _taken.Add(new(607, 97, 44, 70));
         _taken.Add(new(607, 731, 260, 52));
@@ -47,14 +48,14 @@ public partial class RideAtlas
                 if (!frame.Grow(-12).HasPoint(at)) continue;
                 string name = row.Name.ToUpperInvariant();
                 float w = pen.Width(name, size) + 8, gap = i == index || at.DistanceSquaredTo(project(_rows[0].At)) < 24 * 24 ? 26 : 12;
-                ReadOnlySpan<Vector2> spots = [new(at.X + gap, at.Y - 10), new(at.X - gap - w, at.Y - 10),
-                    new(at.X - w * .5f, at.Y - gap - 20), new(at.X - w * .5f, at.Y + gap)];
+                ReadOnlySpan<Vector2> spots = [new(at.X + gap, at.Y - line * .5f), new(at.X - gap - w, at.Y - line * .5f),
+                    new(at.X - w * .5f, at.Y - gap - line), new(at.X - w * .5f, at.Y + gap)];
                 foreach (var spot in spots)
                 {
-                    var box = new Rect2(spot, w, 20);
+                    var box = new Rect2(spot, w, line);
                     if (!Free(box)) continue;
                     _taken.Add(box);
-                    pen.Label(spot.X + 4, spot.Y + 17, name, size, i == index ? Amber : Paper, true, outline: 5);
+                    pen.Label(spot.X + 4, spot.Y + line - 3, name, size, i == index ? Amber : Paper, true, outline: 5);
                     break;
                 }
             }
@@ -65,7 +66,7 @@ public partial class RideAtlas
             var at = project(center);
             string title = name.ToUpperInvariant();
             float w = pen.Width(title, size) + 8;
-            var box = new Rect2(at.X - w * .5f, at.Y - 10, w, 20);
+            var box = new Rect2(at.X - w * .5f, at.Y - line * .5f, w, line);
             if (!Free(box)) continue;
             _taken.Add(box);
             pen.Label(at.X, at.Y + 7, title, size, Amber, true, 1, 5);
@@ -91,7 +92,7 @@ public partial class RideAtlas
         var player = g.riders[0].As<Machine>();
         string title = trails ? $"{road + 1:00}    /    {Selection.Name.ToUpperInvariant()}" :
             _rows[index].Name.ToUpperInvariant();
-        pen.Label(590, 61, title, 30, Paper, true, maxWidth: 545);
+        if (!choosing) pen.Label(590, 61, title, 30, Paper, true, maxWidth: 545);
         string scale = trails ? zoom switch { 0 => "CANYON", 1 => "ROUTE", _ => "TRAILHEAD" }
             : zoom switch { 0 => "OVERVIEW", 1 => "AREA", _ => "DETAIL" };
         pen.Label(1510, 59, Invariant($"{scale}     /     {span / Mile:F2} MI ACROSS"), 19, Dim, align: 2);

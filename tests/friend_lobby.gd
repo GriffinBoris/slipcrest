@@ -32,6 +32,10 @@ class Paper:
 		if h == 87.:
 			columns += 1
 
+	func keycap(r: Rect2, _cap: String, _pad: bool, _px: int):
+		if not Rect2(Vector2.ZERO, size).encloses(r):
+			clipped = true
+
 	func slash(_x: float, _y: float, _w: float, _h: float, _c: Color, _cut := 11.):
 		pass
 

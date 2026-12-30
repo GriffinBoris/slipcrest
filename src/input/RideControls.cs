@@ -16,6 +16,8 @@ public partial class RideControls : RefCounted
     public GArray slots = new GArray { LEFT, NONE };
     public GDict stick_ready = new GDict();
     public int reconnect = -1;
+    // Prompts follow the device that sent the last command.
+    public bool pad = Godot.Input.GetConnectedJoypads().Count > 0;
 
     public static string label(int id)
     {

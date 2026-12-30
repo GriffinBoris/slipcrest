@@ -32,7 +32,7 @@ Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/l
 
 ## First ride
 
-Open **Single Player**. From **Free ride**, press **↑** for **Drop zone**, choose a start with **← / →** and confirm twice to ride. At Launch Valley, follow the orange posts through the arch. Roll over a crest, turn back and cross your tracks. Rolling tires pack the floor. Spinning tires deepen the rut and push sand onto its shoulders.
+Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and confirm to open the map. Move between starts with the arrow keys or D-pad, confirm one, then confirm **Free ride**. At Launch Valley, follow the orange posts through the arch. Roll over a crest, turn back and cross your tracks. Rolling tires pack the floor. Spinning tires deepen the rut and push sand onto its shoulders.
 
 - **Workshop** changes the vehicle and build. In **Ride setup** choose weather and sandworms. Open **Preferences** to adjust controls, sound and graphics.
 - **Start / Esc → Map** shows places, trails and race gates. **M** toggles the map in a single view with default keys. Pin a place with **A / Enter** or travel with **X / C** when available. See the [field guide](docs/PLAYGROUND.md) for routes.
@@ -74,7 +74,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Back | B | Backspace or Esc | Backspace or Esc |
 | Fullscreen | — | F11 | F11 |
 
-A disconnected controller pauses the game. Use a free device to confirm the replacement. Use **Pause → Vibration → Off** to disable all controller pulses. Some keyboards limit the number of simultaneously held keys.
+A disconnected controller pauses the game. Use a free device to confirm the replacement. Use **Pause → Settings → Vibration → Off** to disable all controller pulses. Some keyboards limit the number of simultaneously held keys.
 
 ## Tow rescue
 

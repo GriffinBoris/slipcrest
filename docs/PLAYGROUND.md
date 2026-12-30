@@ -1,6 +1,6 @@
 # Riding the desert
 
-In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Choose a starting point with left and right. Confirm the place, then confirm **Free ride**. All 13 starts share the same terrain and tracks.
+In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 13 starts share the same terrain and tracks.
 
 ## Find a line
 
@@ -22,7 +22,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 
 ## Places and trails
 
-Open **Pause → Map**. Move up or down to select a destination and left or right to change zoom. Switch between **Places** and **Trails** with the bumpers or **Q / E**. **A / Enter** pins a target. **X / C** travels when the map offers it. Local split-screen riders move together. During a race, inspect the course and gates here.
+Open **Pause → Map**. Weather, sandworms and map size are under **Pause → Desert**. On the map, move up or down to select a destination and left or right to change zoom. Switch between **Places** and **Trails** with the bumpers or **Q / E**. **A / Enter** pins a target. **X / C** travels when the map offers it. Local split-screen riders move together. During a race, inspect the course and gates here.
 
 The 13 Sundial trails run in either direction. Select a trail and press **Y / R** to reverse the elevation profile and starting point. Ride into the trail from the junction. The clock starts 12 m in, so you can turn or line up at the sign. Stay within 15 m of the route and ride through the far timing line. Times are kept by vehicle and direction.
 

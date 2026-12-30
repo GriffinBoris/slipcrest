@@ -115,6 +115,7 @@ func run():
 	if coast:
 		a.press(-2, "up")
 		a.press(-2, "right")
+		a.press(-2, "ok") # map
 		a.press(-2, "ok")
 		expect(a.lobby.coastal_launch and a.lobby.zone == 15 and a.overview()==15 and a.site == 0, "choose Kestrel from Online free ride only")
 	elif not public_test:

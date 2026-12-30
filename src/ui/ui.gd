@@ -8,9 +8,11 @@ var game
 func _draw():
 	if game == null:
 		return
+	on_pad = game.controls.pad
 	var screen := get_viewport_rect().size
 	var scale_factor := minf(screen.x / 1600., screen.y / 900.)
 	var size := screen / scale_factor
+	unit = scale_factor
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * scale_factor)
 	if game.mode == hud_labels.RideGameModeFriend:
 		game.lobby.draw(self, size)
@@ -45,15 +47,7 @@ func _draw():
 			0,
 			3
 		)
-		txt(
-			Vector2(68, size.y - 32),
-			"Left stick / WASD    Move       Right stick / Arrows    Look       B / Esc    Return",
-			21,
-			PAPER,
-			body,
-			0,
-			3
-		)
+		legend(Vector2(68, size.y - 32), "{move}  Move       {look}  Look       {back}  Return", 21, PAPER, 0, 3)
 	elif game.mode in [hud_labels.RideGameModeGarage, hud_labels.RideGameModeShop]:
 		menu(size, false)
 	elif game.mode == hud_labels.RideGameModePause:
@@ -147,9 +141,16 @@ func menu(s: Vector2, paused: bool):
 	var start: float = MENU_TOP if paused else (281. if shop else 217.) + (h - 900.) * .38
 	var bounds: Vector2i = game.prefs.draw_tabs(self,list,start)
 	start += MENU_LIST - MENU_TOP
-	var step := menu_spacing(s, bounds.y - bounds.x, start)
+	# Resume and Map are taller, and a gap keeps the exit away from them.
+	var rows := float(bounds.y - bounds.x)
+	for i in range(bounds.x,bounds.y):
+		rows += menu_weight(list[i], paused) - 1.
+		if paused and hud_labels.RideMenuExit(list[i]): rows += .45
+	var step := menu_spacing(s, rows, start)
+	var y := start
 	for i in range(bounds.x,bounds.y):
 		var label: String = list[i]
+		if paused and hud_labels.RideMenuExit(label): y += .45 * step
 		var v: String = game.value(label)
 		var title := label
 		if label == "Teleport to rider":
@@ -159,25 +160,29 @@ func menu(s: Vector2, paused: bool):
 			v = "Course   ›" if game.training or game.event.kind else "Open desert   ›"
 		elif label == "Garage":
 			title = "Return to garage"
+		elif label == "Quit":
+			title = "Quit game"
 		elif label == "Leave ride":
 			v = "Garage   ›"
 		elif v and not (online and label != "Challenge" and label == game.session.rally.action(game.session.room.you)):
 			v = "‹   " + v + "   ›"
-		menu_choice(MENU_X, start + step * (i - bounds.x), MENU_W, step - 4., title, v, i == game.cursor)
+		var tall := step * menu_weight(label, paused)
+		menu_choice(MENU_X, y, MENU_W, tall - 4., title, v, i == game.cursor)
+		y += tall
 	if game.prefs.open:
-		txt(Vector2(89,h-57),"‹  ›    Change        B / Esc    Save and return",21,PAPER)
+		legend(Vector2(89,h-57),"{sides}  Change       {back}  Save and return",21,PAPER)
 		return
-	var hint := "↑ ↓   Select      ‹ ›   Change      Enter / A   Confirm"
+	var hint := "{vertical}  Select       {sides}  Change       {ok}  Confirm"
 	if shop:
-		hint = "Esc / B   Workshop" if game.pit.lab or game.pit.log_open else "‹ ›   Change      Esc / B   Save and return"
+		hint = "{back}  Workshop" if game.pit.lab or game.pit.log_open else "{sides}  Change       {back}  Save and return"
 	elif list[game.cursor] in ["Swap vehicle", "Swap P1", "Swap P2"]:
-		hint = "← →   Choose a vehicle. Stop before swapping."
+		hint = "{sides}  Choose a vehicle. Stop before swapping."
 	elif list[game.cursor] == "Save camp":
 		hint = "Replace your private checkpoint   /   Reopen in Online free ride"
 	elif online and list[game.cursor] == game.session.rally.action(game.session.room.you):
 		hint = game.session.rally.hint(game.session.room.you)
 	elif list[game.cursor] == "Teleport to rider":
-		hint = "Choose a rider, then A / Enter to travel or X / C to watch."
+		hint = "Choose a rider, then {ok} to travel or {cam} to watch."
 	elif list[game.cursor] == "Desert map":
 		if game.training or game.event.kind:
 			hint = "Inspect the course and your position."
@@ -190,9 +195,8 @@ func menu(s: Vector2, paused: bool):
 	elif list[game.cursor] == "Winch":
 		hint = "Reel the strap in at low speed. It stops when the line is tight."
 	elif list[game.cursor] == "Sandworms":
-		var pad: String = game.controls.hint(0,"hud")
-		var key: String = game.controls.hint(hud_labels.RideControlsLeft,"hud")
-		hint = "Free ride   /   Hold %s or %s to toggle. Dodge on orange." % [pad,key]
+		var key: String = game.controls.hint(0 if on_pad else hud_labels.RideControlsLeft,"hud")
+		hint = "Hold  {%s:%s}  to toggle on a ride. Dodge on orange." % ["pad" if on_pad else "key",key]
 	elif list[game.cursor] == "Vibration":
 		hint = "Controller feedback   /   Separate from camera shake"
 	elif list[game.cursor] == "Map size":
@@ -205,7 +209,7 @@ func menu(s: Vector2, paused: bool):
 			if game.weather == 4
 			else "12-minute day cycle   /   Watch for a dust front after sunrise."
 			if game.weather == 5
-			else "‹ ›   Day, sunset, night, sandstorm, dusk ride or day cycle"
+			else "{sides}  Day, sunset, night, sandstorm, dusk ride or day cycle"
 		)
 	elif list[game.cursor] == "Mark start":
 		hint = "Park both axles on sand. Return via Drop zone → Marked line."
@@ -216,9 +220,13 @@ func menu(s: Vector2, paused: bool):
 	if paused:
 		menu_footer(s, hint)
 	else:
-		txt(Vector2(89, h - 57), hint, 21, DIM)
+		legend(Vector2(89, h - 57), hint, 21, DIM)
 	if game.controls.reconnect >= 0:
 		join(s)
+
+
+func menu_weight(label: String, paused: bool) -> float:
+	return 1.35 if paused and label in ["Resume", "Desert map"] else 1.
 
 
 func specs(s: Vector2):
@@ -252,7 +260,7 @@ func specs(s: Vector2):
 	elif chosen == "Gearbox":
 		hint = "Manual   •   D-pad up / down to shift, hold R3 for clutch."
 	elif chosen == "Walk around":
-		hint = "Press A to walk around the workshop."
+		hint = "Look at your vehicle from any side."
 	elif chosen == "Badges":
 		hint = (
 			"Workshop collection complete."
@@ -312,9 +320,9 @@ func join(s: Vector2):
 		)
 		txt(Vector2(x, y + 6), prompt, 27, CYAN, body, 1)
 	slash(x - 446, y + 51, 892, 79, ORANGE)
-	var keys := "M for Keyboard 2" if hud_labels.RideControlsRight not in game.controls.slots else "Enter for Keyboard 1"
-	txt(Vector2(x, y + 101), "Press A on another pad or " + keys, 30, PAPER, body, 1)
-	txt(Vector2(x, y + 188), "Backspace / B    Return to garage", 22, DIM, body, 1)
+	var keys := "{key:M}  for Keyboard 2" if hud_labels.RideControlsRight not in game.controls.slots else "{key:Enter}  for Keyboard 1"
+	legend(Vector2(x, y + 101), "Press  {pad:A}  on another pad or  " + keys, 30, PAPER, 1)
+	legend(Vector2(x, y + 188), ("{pad:B}" if on_pad else "{key:Backspace}") + "  Return to garage", 22, DIM, 1)
 
 
 func help(s: Vector2):
@@ -361,8 +369,8 @@ func help(s: Vector2):
 	elif footer.is_empty():
 		footer = "Bindings apply in solo, split screen and friend rides. Menu navigation stays the same."
 	txt(Vector2(x, y + 666), footer, 22, YELLOW)
-	txt(Vector2(x, y + 709), "ARROWS / D-PAD    SELECT          ENTER / A    CHANGE          ESC / B    BACK", 26, PAPER, DISPLAY)
-	txt(Vector2(x, y + 747), "Esc / Menu    Pause       F11    Fullscreen       Enter    Join as Keyboard 1       M    Join as Keyboard 2", 21, DIM)
+	legend(Vector2(x, y + 708), "{arrows}  Select       {ok}  Change       {back}  Back", 23, PAPER)
+	legend(Vector2(x, y + 747), "{pause}  Pause       {key:F11}  Fullscreen       {key:Enter}  Join as Keyboard 1       {key:M}  Join as Keyboard 2", 20, DIM)
 
 
 func ride_panel(i: int, size: Vector2):
@@ -566,21 +574,20 @@ func replay_bar(s: Vector2):
 	box(63, s.y - 105, s.x - 126, 5, Color("ffffff65"))
 	box(63, s.y - 105, (s.x - 126) * elapsed / maxf(.001, span), 5, ORANGE)
 	txt(Vector2(s.x - 63, s.y - 123), "%.1f / %.1f S" % [elapsed, span], 24, PAPER, DISPLAY, 2, 3)
-	txt(
-		Vector2(x, s.y - 66),
-		"A / Space   Play or pause      X / C   Rider      Y / R   Save photo      View / H   Hide UI      L3 / T   Speed      B / Esc   Back",
-		22,
+	# On the keyboard, WASD orbits the replay and the arrows scrub it.
+	legend(
+		Vector2(x, s.y - 68),
+		"{ok}  Play or pause       {cam}  Rider       {reset}  Save photo       {hud}  Hide UI       {tow}  Speed       {back}  Back",
+		21,
 		PAPER,
-		body,
 		1,
 		3
 	)
-	txt(
-		Vector2(x, s.y - 30),
-		"Left stick / Arrows    Scrub          Right stick / WASD    Orbit          LT RT / Q E    Zoom",
-		20,
+	legend(
+		Vector2(x, s.y - 28),
+		("{move}  Scrub       {look}  Orbit" if on_pad else "{sides}  Scrub       {move}  Orbit") + "       {zoom}  Zoom",
+		19,
 		DIM,
-		body,
 		1,
 		3
 	)
@@ -744,4 +751,4 @@ func riders_panel(size: Vector2):
 		txt(Vector2(x + 67, top + 35), group.rally.extra.name_for(room,id).to_upper(), 25, PAPER, DISPLAY)
 		txt(Vector2(x + 273, top + 33), hud_labels.RideGameRides[peer.model.kind], 23, PAPER)
 		txt(Vector2(x + 792, top + 33), unit, 23, PAPER if active else CYAN, body, 2)
-	txt(Vector2(x + 45, y + 751), "↑ ↓   Select       A   Teleport       X / C   Watch       B   Back", 22, DIM)
+	legend(Vector2(x + 45, y + 751), "{vertical}  Select       {ok}  Teleport       {cam}  Watch       {back}  Back", 22, DIM)

@@ -31,6 +31,7 @@ public partial class HudLabels : RefCounted
     public GArray RideGameNotes => RideGame.NOTES;
     public GArray RideGameParts => RideGame.PARTS;
     public GArray RideGameRides => RideGame.RIDES;
+    public bool RideMenuExit(string label) => RideMenu.exit(label);
     public GArray RidePreferencesLabels => RidePreferences.LABELS;
     public int RidePreferencesShadows => RidePreferences.SHADOWS;
     public GArray RidePreferencesTips => RidePreferences.TIPS;

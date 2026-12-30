@@ -107,19 +107,18 @@ func menu_tabs(labels: Array, page: int, y: float):
 		var px := fit(labels[i], DISPLAY, 22, w - 15.)
 		txt(Vector2(x + w * .5, y + 26.), labels[i], px, shade, DISPLAY, 1)
 	if labels.size() > 1:
-		txt(Vector2(MENU_X + 3., y + 62.), "LB / RB    Switch tabs    Q / E", 18, DIM, body, 0, 3)
+		legend(Vector2(MENU_X + 1., y + 64.), "{tabs}   Switch tabs", 18, DIM, 0, 3)
 
 
-func menu_spacing(s: Vector2, count: int, top := MENU_LIST) -> float:
-	return minf(62., floorf((s.y - top - 105.) / maxi(1, count)))
+func menu_spacing(s: Vector2, rows: float, top := MENU_LIST) -> float:
+	return minf(62., floorf((s.y - top - 105.) / maxf(1., rows)))
 
 
-func menu_footer(s: Vector2, message: String, controls := "A / Enter   Select       B / Esc   Resume"):
+func menu_footer(s: Vector2, message: String, controls := "{ok}  Select       {back}  Resume"):
 	var w := s.x - 2. * MENU_X
 	box(MENU_X, s.y - 93., w, 1., Color("aecbd33f"))
-	var right := body.get_string_size(controls, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	txt(Vector2(MENU_X, s.y - 49.), message, fit(message, body, 21, w - right - 50.), PAPER, body, 0, 3)
-	txt(Vector2(s.x - MENU_X, s.y - 49.), controls, 20, DIM, body, 2, 3)
+	var room := w - legend(Vector2(s.x - MENU_X, s.y - 49.), controls, 20, DIM, 2, 3) - 50.
+	legend(Vector2(MENU_X, s.y - 49.), message, squeeze(message, 21, room), PAPER, 0, 3)
 
 
 func map_header(size: Vector2, region: String, title: String, has_trails: bool, trails: bool):
@@ -130,15 +129,15 @@ func map_header(size: Vector2, region: String, title: String, has_trails: bool, 
 	txt(Vector2(75, 195), "PLACES", 27, DIM if trails else PAPER, DISPLAY)
 	if has_trails:
 		txt(Vector2(192, 195), "TRAILS", 27, PAPER if trails else DIM, DISPLAY)
-		txt(Vector2(538, 193), "LB / RB     •     Q / E", 18, DIM, body, 2)
+		legend(Vector2(538, 194), "{tabs}", 18, DIM, 2)
 	box(75, 206, 463, 2, EDGE)
 	box(193 if trails else 75, 204, 79, 5, ORANGE)
 
 
 func map_footer(message: String):
 	box(74, 821, 1436, 2, EDGE)
-	txt(Vector2(74, 864), message, fit(message, body, 22, 1230.), PAPER)
-	txt(Vector2(1510, 864), "B / Esc   Back", 22, DIM, body, 2)
+	legend(Vector2(74, 864), message, squeeze(message, 22, 1230.), PAPER)
+	legend(Vector2(1510, 864), "{back}  Back", 22, DIM, 2)
 
 
 # The HUD redraws every frame. Canvas primitives batch without uploading and
@@ -209,7 +208,7 @@ func menu_choice(x: float, y: float, w: float, h: float, label: String, value: S
 		box(x, y, 4., h, CYAN)
 	var space := minf(w * .52, body.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x)
 	var cap := label.to_upper()
-	var px := fit(cap, DISPLAY, mini(32, roundi(h * .6)), w - 58 - space)
+	var px := fit(cap, DISPLAY, mini(39, roundi(h * (.52 if h > 62. else .6))), w - 58 - space)
 	txt(Vector2(x + 21, y + h * .5 + px * .34), cap, px, INK if active else PAPER, DISPLAY)
 	if not value.is_empty():
 		px = fit(value, body, 23, space)
@@ -320,6 +319,110 @@ func feedback(m, size: Vector2, message := ""):
 	var px := fit(message, DISPLAY, 34, 2.*half-24.)
 	slash(x-half, y, 2.*half, 52, Color("101b25e6"))
 	txt(Vector2(x, y+26.+px*.34), message, px, color, DISPLAY, 1)
+
+
+# Draw something laid out elsewhere in the design space at another size.
+func inset(from: Vector2, to: Vector2, factor: float):
+	draw_set_transform((to - from * factor) * unit, 0, Vector2.ONE * unit * factor)
+
+
+# Name a command in braces to draw its button or key, as in "{ok} Select".
+# Show the device that sent the last command. {pad:A} and {key:M} name one.
+const PADS := {
+	"ok": ["A"], "back": ["B"], "cam": ["X"], "reset": ["Y"], "pause": ["Menu"], "hud": ["View"],
+	"tow": ["L3"], "tabs": ["LB", "RB"], "next": ["RB"], "zoom": ["LT", "RT"],
+	"move": ["Left stick"], "look": ["Right stick"],
+	"vertical": ["+v"], "sides": ["+h"], "arrows": ["+"], "up": ["+u"]
+}
+const KEYS := {
+	"ok": ["Enter"], "back": ["Esc"], "cam": ["C"], "reset": ["R"], "pause": ["Esc"], "hud": ["H"],
+	"tow": ["T"], "tabs": ["Q", "E"], "next": ["E"], "zoom": ["Q", "E"],
+	"move": ["W", "A", "S", "D"], "look": ["<", "^", "v", ">"],
+	"vertical": ["^", "v"], "sides": ["<", ">"], "arrows": ["<", "^", "v", ">"], "up": ["^"]
+}
+static var plate: StyleBoxFlat
+var on_pad := false
+var unit := 1.
+
+
+func legend_width(s: String, px: int) -> float:
+	return legend(Vector2.ZERO, s, px, PAPER, 0, 0, false)
+
+
+func squeeze(s: String, px: int, width: float) -> int:
+	return mini(px, floori(px * width / maxf(1., legend_width(s, px))))
+
+
+# Return the width drawn.
+func legend(p: Vector2, s: String, px: int, c := PAPER, align := 0, out := 0, ink := true) -> float:
+	if align:
+		p.x -= legend_width(s, px) * align * .5
+	var x := p.x
+	var first := true
+	for part in s.split("{"):
+		var words := part
+		if not first:
+			var stop := part.find("}")
+			x += prompt(Vector2(x, p.y), part.left(stop), px, ink)
+			words = part.substr(stop + 1)
+		first = false
+		if words.is_empty():
+			continue
+		if ink:
+			txt(Vector2(x, p.y), words, px, c, body, 0, out)
+		x += body.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return x - p.x
+
+
+func prompt(p: Vector2, id: String, px: int, ink: bool) -> float:
+	var pad := on_pad
+	var caps: Array
+	if id.contains(":"):
+		pad = id.begins_with("pad:")
+		caps = [id.get_slice(":", 1)]
+	else:
+		caps = (PADS if pad else KEYS)[id]
+	var h := roundf(px * 1.36)
+	var y := roundf(p.y - px * .36 - h * .5)
+	var x := p.x
+	for cap: String in caps:
+		var w := h
+		if cap.length() > 1 and not cap.begins_with("+"):
+			w = maxf(h, body.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * .78)).x + px * .66)
+		if ink:
+			keycap(Rect2(roundf(x), y, w, h), cap, pad, px)
+		x += w + px * .2
+	return x - p.x - px * .2
+
+
+func keycap(r: Rect2, cap: String, pad: bool, px: int):
+	var mid := r.get_center()
+	if cap.begins_with("+"):
+		# Light the arms of the D-pad that apply.
+		var arm := r.size.y * .32
+		var reach := r.size.y * .5
+		for side in 4:
+			var lit: bool = cap.length() == 1 or [["u", "v"], ["h"], ["v"], ["h"]][side].has(cap[1])
+			var way := Vector2.UP.rotated(side * PI * .5)
+			var tip := mid + way * (reach + arm * .5) * .5
+			var size := Vector2(arm, reach - arm * .5) if side % 2 == 0 else Vector2(reach - arm * .5, arm)
+			box(tip.x - size.x * .5, tip.y - size.y * .5, size.x, size.y, PAPER if lit else Color(DIM, .42))
+		box(mid.x - arm * .5, mid.y - arm * .5, arm, arm, Color(DIM, .42) if cap.length() > 1 else PAPER)
+		return
+	if not plate:
+		plate = StyleBoxFlat.new()
+		plate.bg_color = PAPER
+	plate.set_corner_radius_all(int(r.size.y * .5) if pad and cap.length() < 3 else int(px * .26))
+	draw_style_box(plate, r)
+	var way := "^>v<".find(cap)
+	if way >= 0:
+		var points := PackedVector2Array()
+		for q in [Vector2(0, -.29), Vector2(.29, .2), Vector2(-.29, .2)]:
+			points.append(mid + (q * px * .92).rotated(way * PI * .5))
+		solid(points, INK)
+		return
+	var small := roundi(px * (.78 if cap.length() > 1 else .92))
+	txt(Vector2(mid.x, mid.y + small * .355), cap, small, INK, body, 1)
 
 
 func fit(message: String, font: Font, px: int, width: float) -> int:

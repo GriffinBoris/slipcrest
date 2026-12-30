@@ -13,6 +13,7 @@ public partial class RideGame
         {
             return;
         }
+        controls.pad = id >= 0;
         MenuSound(cmd);
         if (cmd == "fullscreen")
         {
@@ -37,6 +38,11 @@ public partial class RideGame
                     updates.error = "Couldn’t save your ride. Free some space and try again.";
                 }
             }
+            return;
+        }
+        if (atlas.choosing)
+        {
+            ChooseStart(cmd);
             return;
         }
         if (mode == RideGame.Mode.FRIEND)
@@ -134,13 +140,7 @@ public partial class RideGame
             string previous_label = list[cursor].AsString();
             // Up from Resume reaches the exit, even in a room. Only tab
             // commands change pages while paused.
-            int first = 0, end = list.Count;
-            if (mode == Mode.PAUSE)
-            {
-                int settings = list.IndexOf("Air steering");
-                if (cursor < settings) end = settings;
-                else first = settings;
-            }
+            var (first, end) = mode == Mode.PAUSE ? prefs.Bounds(this, list) : new Vector2I(0, list.Count);
             cursor = first + Mathf.PosMod(cursor - first + (cmd == "down" ? 1 : -1), end - first);
             if (mode == RideGame.Mode.GARAGE && new GArray { previous_label, list[cursor] }.Contains("Tow rescue"))
             {
@@ -197,11 +197,31 @@ public partial class RideGame
         HandleMenuChoice(id, cmd, label, d);
     }
 
+    // The start follows the map while it is open, so the garage camera can
+    // show each place. Backing out returns the one the rider came in with.
+    private void ChooseStart(string cmd)
+    {
+        bool chosen = atlas.PressStart(this, cmd);
+        if (mode == Mode.FRIEND)
+        {
+            lobby.MoveStart(atlas.Start);
+            if (chosen) lobby.choice = 0;
+            return;
+        }
+        site = atlas.Start;
+        if (chosen) cursor = rows().IndexOf("Ride");
+    }
+
     private void HandleLobbyInput(int id, string cmd)
     {
         if (id == menu_pad || id < 0 || (cmd is "back" or "pause"))
         {
             string action = lobby.press(cmd);
+            if (action == "start")
+            {
+                atlas.ChooseStart(this, lobby.zone, false, lobby.Wash);
+                return;
+            }
             if ((action is "join" or "host" or "public" or "browse" or "camp") && lobby.online() && updates.online_check_due())
             {
                 garage();
