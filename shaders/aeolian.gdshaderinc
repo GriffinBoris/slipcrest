@@ -9,7 +9,7 @@ varying float ambient_cut;
 // a hand apart. RG are slopes, B is height in fifths of a wavelength
 // and A is the sky left open between neighbouring crests.
 uniform sampler2D wind_crests : repeat_enable, filter_linear_mipmap_anisotropic;
-const float RIPPLE=5.3;      // Metres per tile: crests a hand apart.
+const float RIPPLE=3.1;      // Metres per tile: crests a hand's width apart.
 
 // Each patch keeps the same prevailing wind, give or take a few degrees, so
 // crests run on across a boundary and fork there instead of swirling.

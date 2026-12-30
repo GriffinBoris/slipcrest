@@ -12,7 +12,7 @@ public partial class TerrainField : RefCounted
     private const int Size = 256;
     private const double Scale = Tau / 16384;
     private static readonly byte[] Height = Read("erg", 4096 * 4096 * 2);
-    private static readonly byte[] Relief = Read("relief", 1024 * 1024 * 4);
+    private static readonly byte[] Relief = Read("relief", 1024 * 1024);
     private static readonly byte[] Wind = Read("windfield", Size * Size * 4);
     private static readonly byte[] Banks = Read("drifts", 512 * 512 * 4);
 
@@ -28,7 +28,7 @@ public partial class TerrainField : RefCounted
     public int HeightBytes => Height.Length;
     public int ReliefBytes => Relief.Length;
     public Image HeightImage() => Image.CreateFromData(4096, 4096, false, Image.Format.R16, Height);
-    public Image ReliefImage() => Image.CreateFromData(1024, 1024, false, Image.Format.Rgba8, Relief);
+    public Image ReliefImage() => Image.CreateFromData(1024, 1024, false, Image.Format.R8, Relief);
     public Image LoamImage() => Image.CreateFromData(512, 512, false, Image.Format.Rgba8, Coast.Loam);
     public Image FlowImage() => Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, Wind);
     public Image DriftImage() => Image.CreateFromData(512, 512, false, Image.Format.Rgba8, Banks);
@@ -48,8 +48,8 @@ public partial class TerrainField : RefCounted
     private static double Ridge(double u, double v)
     {
         int i = (int)Floor(u), j = (int)Floor(v);
-        int l = (i & 1023) * 4, r = ((i + 1) & 1023) * 4;
-        int t = (j & 1023) * 4096, b = ((j + 1) & 1023) * 4096;
+        int l = i & 1023, r = (i + 1) & 1023;
+        int t = (j & 1023) * 1024, b = ((j + 1) & 1023) * 1024;
         return Mix(Mix(Relief[t + l], Relief[t + r], u - i),
             Mix(Relief[b + l], Relief[b + r], u - i), v - j) - 128;
     }

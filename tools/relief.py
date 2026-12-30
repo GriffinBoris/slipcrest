@@ -1,7 +1,7 @@
 """Generate an elevation field in physical units for the tire and terrain solvers.
 
-Run python3 tools/relief.py with NumPy. The packed bytes are elevation,
-two horizontal derivatives and trough shelter. No lighting or colour is baked in.
+Run python3 tools/relief.py with NumPy. Each byte is an elevation in steps of
+1.25 mm. No lighting or colour is baked in.
 """
 from pathlib import Path
 import numpy as np
@@ -79,21 +79,8 @@ def field():
 def pack(bed):
     h = np.rint(bed/.00125)+128
     assert h.min() >= 0 and h.max() <= 255
-    dx = (np.roll(bed, -1, 1)-np.roll(bed, 1, 1))/(2*STEP)
-    dz = (np.roll(bed, -1, 0)-np.roll(bed, 1, 0))/(2*STEP)
-    # Sky occlusion across the actual ridges, integrated in eight directions.
-    hollow = np.zeros_like(bed)
-    for i, j in [(0,1),(1,1),(1,0),(1,-1),(0,-1),(-1,-1),(-1,0),(-1,1)]:
-        high = np.zeros_like(bed)
-        for r in (3, 6, 10, 17, 27):
-            rise = np.roll(bed, (i*r,j*r), (0,1))-bed
-            high = np.maximum(high, rise/(r*STEP*np.hypot(i,j)))
-        hollow += high/8
     print("Height in metres", np.percentile(bed, [0, 5, 50, 95, 100]))
-    print("Gradient", np.percentile(np.hypot(dx, dz), [50, 95, 100]))
-    print("Shelter", np.percentile(hollow, [5, 50, 95]))
-    channels = np.stack([h, 128+224*dx, 128+224*dz, hollow*720], axis=-1)
-    return np.rint(np.clip(channels, 0, 255)).astype('u1')
+    return h.astype('u1')
 
 
 if __name__ == "__main__":

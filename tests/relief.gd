@@ -26,7 +26,7 @@ func expect(ok: bool, label: String):
 func _initialize():
 	check_variation()
 	var s = SandApi.Create(644)
-	expect(s.field.ReliefBytes == 1024 * 1024 * 4, "one packed height, slope and shelter field")
+	expect(s.field.ReliefBytes == 1024 * 1024, "one byte of height for each cell")
 	var twin = SandApi.new()
 	var agreement := true
 	var wrap := true

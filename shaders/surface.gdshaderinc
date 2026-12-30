@@ -173,8 +173,8 @@ float playa(vec2 p){
 	return 1.-smoothstep(67.,145.,length(q));
 }
 // Match Sand.wind_bed down to the half texel. R stores elevation in
-// 1.25 mm increments. GB are the derivatives of that surface, A is
-// shelter measured by following the terrain in eight directions.
+// 1.25 mm increments. It bends the ground and the silhouette. Lit on its own
+// from afar it reads as giant ripples, so the pixels leave it alone.
 float relief_gain(vec2 p){
 	if(p.y < -1960.){
 		vec2 zone=coast_material(textureLod(region_layers,coast_uv(p),0.));
@@ -197,9 +197,9 @@ vec4 flow_at(vec2 p){
 	float edge=max(abs(q.x),abs(q.y-174.)-420.);
 	return (gust*1.42+front*1.04-1.23)*smoothstep(5.,17.,edge);
 }
-vec4 relief_sample(vec2 p,float lod){
+float relief_sample(vec2 p,float lod){
 	float gain=relief_gain(p)*(1.-.94*yard(p));
-	if(gain<=0. || (p.y< -1960. && gain<.0201))return vec4(0.);
+	if(gain<=0. || (p.y< -1960. && gain<.0201))return 0.;
 	vec4 flow=flow_at(p);
 	vec2 d=vec2(2.2*flow.r+.44*flow.b,2.65*flow.g-.38*flow.a);
 	vec2 at=(p+d)/16384.;
@@ -208,10 +208,9 @@ vec4 relief_sample(vec2 p,float lod){
 	vec2 b=vec2(dot(other,vec2(191.,147.)),dot(other,vec2(-151.,219.)));
 	float deposit=clamp(1.+.69*flow.b-.47*flow.a,.21,1.36);
 	float bank=clamp(.64+.59*flow.a-.18*flow.b,.14,1.18);
-	vec4 hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod));
-	vec4 lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99));
+	float hi=textureLod(relief_tex,a+.5/1024.,max(0.,lod)).r;
+	float lo=textureLod(relief_tex,b+vec2(177.5,359.5)/1024.,max(0.,lod-.99)).r;
 	float swell=0.;
-	vec2 slope=vec2(0.);
 	if(haul_roads){
 		// Keep the crosswind and slower warp in sync with TerrainField.ReliefAt.
 		vec2 broad=(p+vec2(d.y,-d.x)*2.45+5.12*flow.ba)/16384.;
@@ -220,18 +219,9 @@ vec4 relief_sample(vec2 p,float lod){
 		float pocket=smoothstep(.075,.93,shelf.a+.23*flow.b-.18*flow.a);
 		deposit*=.16+.89*pocket;
 		bank*=.31+.49*pocket+.19*clamp(.5+flow.r,0.,1.);
-		float load=.87+.19*flow.b-.16*flow.a;
-		swell=(shelf.r*255.-128.)*load;
-		vec2 gradient=(shelf.gb*255.-128.)/396.;
-		slope=load*(vec2(211.,-117.)*gradient.x+vec2(117.,211.)*gradient.y)/241.27;
+		swell=(shelf.r*255.-128.)*(.87+.19*flow.b-.16*flow.a);
 	}
-	float h=(deposit*(hi.r*255.-128.)+bank*(lo.r*255.-128.)+swell)*.00125;
-	vec2 da=(hi.gb*255.-128.)/224.;
-	vec2 db=(lo.gb*255.-128.)/224.;
-	vec2 sx=vec2(479.,181.)*da.x+vec2(-181.,479.)*da.y;
-	vec2 sy=vec2(191.,147.)*db.x+vec2(-151.,219.)*db.y;
-	slope+=(sx*deposit+bank*sy)/512.;
-	return vec4(h,slope,deposit*hi.a+.33*bank*lo.a)*gain;
+	return (deposit*(hi*255.-128.)+bank*(lo*255.-128.)+swell)*.00125*gain;
 }
 // Match Coast.Soil. Hummocks, drains and roots on the woodland floor, then the
 // worn step where the turf ends above the water table. The trees are fixed to
@@ -267,7 +257,7 @@ float standing(float soil,float cut,float level,float grade){
 }
 float grounded_sheet(vec2 p,float span){
 	float lod=log2(max(1.,span*.38));
-	return (relief_sample(p,lod).x+loam_sample(p,lod).x)*(1.-smoothstep(44.,132.,span));
+	return (relief_sample(p,lod)+loam_sample(p,lod).x)*(1.-smoothstep(44.,132.,span));
 }
 // Match TerrainField.Sheet in the contact solver. The high-frequency optical grain
 // sits on this softer layer, which actually moves the hubs and suspension.

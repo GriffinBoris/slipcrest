@@ -243,10 +243,10 @@ void vertex(){
 		if(span<132.){
 			float lod=log2(max(1.,span*.38));
 			soil=loam_sample(p,lod);
-			h+=(relief_sample(p,lod).x+soil.x)*(1.-smoothstep(44.,132.,span))*grade.x;
+			h+=(relief_sample(p,lod)+soil.x)*(1.-smoothstep(44.,132.,span))*grade.x;
 		}
 #else
-		if(span<132.)h+=relief_sample(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span))*grade.x;
+		if(span<132.)h+=relief_sample(p,log2(max(1.,span*.38)))*(1.-smoothstep(44.,132.,span))*grade.x;
 #endif
 		h+=rolling_bed(p,d,span);
 		float foot=gap<2.9?footing_bank(p,span):0.;
@@ -476,17 +476,6 @@ void fragment(){
 	// Fluvial stains fill the lee of the low cross-beds. The sorting
 	// follows elevation contours while crosswind breaks up the edges.
 	float grain_tint=1.+patch*.138+detail*((band-.5)*.169+streak*.107);
-	// Carry the slopes and hollows of the deposits through to the lighting.
-	// At long range the pixel footprint filters ridges into broad lobes.
-	float relief_weight=1.-smoothstep(23.,88.,length(local_ground));
-	float shelter_bed=0.;
-	if(relief_weight>0.){
-		vec4 bed=relief_sample(p,log2(max(1.,mix(texel,footprint,.26)*32.)));
-		// The bed's own height still bends the silhouette. Light only its broad
-		// lobes, so the small eddies stay underneath the wind ripples.
-		bump-=bed.yz*relief_weight*(.15+.26*strength);
-		shelter_bed=min(1.,bed.w)*relief_weight*(.22+.36*strength);
-	}
 	// Mottled, wind-packed slip faces and rougher loose sand. Stagger
 	// filters so larger grains pass through to the middle distance.
 	float ruffle=1.-smoothstep(.11,1.21,texel);
@@ -526,16 +515,16 @@ void fragment(){
 	float shelter=0.;
 	vec2 comb_slope=vec2(0.);
 	// Ripples are a hand apart. Farther out the shape of the dunes has to do.
-	float ripples=(1.-smoothstep(.036,.115,texel))*(1.-smoothstep(9.,27.,dist));
+	float ripples=(1.-smoothstep(.021,.067,texel))*(1.-smoothstep(6.,18.,dist));
 	if(show_sand && ripples>0.){
 		// Wind keeps combing a dune until the slope starts to avalanche.
 		float open=clean*smoothstep(.015,.27,strength)*(.72+.42*soft_layer);
 		vec4 form=crests_seen(q,RIPPLE,wx,wy);
 		float amount=ripples*open*ripple_cover(q);
 		comb_slope=form.xy*amount;
-		bump+=(form.x*across+form.y*downwind)*amount*1.34;
-		shelter=clamp(form.w*amount,0.,.61);
-		grain_tint*=1.+amount*(form.z*5.4-.17*form.w);
+		bump+=(form.x*across+form.y*downwind)*amount*.78;
+		shelter=clamp(form.w*amount*.7,0.,.61);
+		grain_tint*=1.+amount*(form.z*5.4-.11*form.w);
 	}
 	if(coarse>0.){
 		// Small clumps, sub-pebble grains and the occasional sun glint.
@@ -690,7 +679,6 @@ void fragment(){
 		bed_rough=mix(.87,grit.roughness,cap);
 		grain_tint=mix(grain_tint,1.+(mantle-.5)*.15+patch*.065,cap*.93);
 		occluded=mix(occluded,grit.shade,cap);
-		shelter_bed*=1.-cap;
 		shelter*=1.-cap;
 		sparkle*=1.-cap*.78;
 	}
@@ -781,7 +769,6 @@ void fragment(){
 	tone*=1.-.137*firm+.046*fill;
 	tone*=(1.-.217*contact)*(1.-lip*.377);
 	// The indirect term is shaded more strongly than direct sun.
-	sand*=vec3(1.)-shelter_bed*vec3(.17,.15,.12);
 	sand*=vec3(1.)-ambient_cut*vec3(.71,.632,.55);
 	sand*=1.+.041*bank+.053*fill+.13*rim_light;
 	sand*=mix(vec3(1.),vec3(.72,.68,.62),cavity);
@@ -825,7 +812,7 @@ void fragment(){
 	// Open shade is not flat: the lee of each ripple turns away from the
 	// brighter half of the sky. This only reaches the indirect light.
 	AO*=.93-clamp(1.15*comb_slope.y+.4*comb_slope.x,-.07,.34);
-	AO=clamp(AO*(1.-.74*occluded)*(1.-.54*shelter_bed)*(1.-.56*cavity)*(1.-.79*ambient_cut)*(1.-.76*shelter),.043,1.);
+	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*ambient_cut)*(1.-.76*shelter),.043,1.);
 	// Glints are part of the light pass, so they respect light angle,
 	// occlusion and headlights. No emissive sparkle on a dark night.
 }
