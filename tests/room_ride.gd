@@ -150,6 +150,13 @@ func run():
 	await until(func(): return b.session.peers.size() == 1 and b.sand.backlog > 0)
 	for i in 4:
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+	# The marks under the other machine, seven metres from the own one.
+	var pressed := 0.
+	var under: Vector3 = a.riders[0].p
+	for z in range(-20, 21):
+		for x in range(-20, 21):
+			pressed = maxf(pressed, absf(b.sand.offset(under.x+.1*x, under.z+.1*z)))
+	expect(pressed > .004, "other rider's contacts affect local sand, %.3f m" % pressed)
 	if coast:
 		# Sail past the old riding-area limit, then return to the region
 		# with generated inland landmarks. Leave the original drop intact.
@@ -176,7 +183,6 @@ func run():
 			elif not there and here.center.distance_to(eye)>spec.DesertMapRange:
 				outside += 1
 		expect(same>(0 if coast else 8) and same+outside==local.landscape.active.size(), "all shared landmarks and rock boundaries agree")
-	expect(b.sand.shifted > 0., "other rider's contacts affect local sand")
 	if not public_test:
 		await reconcile(a,b)
 	b.pause_ride()
