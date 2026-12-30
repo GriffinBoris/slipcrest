@@ -209,6 +209,20 @@ func surroundings(ground):
 		m.step(1./120., .65, 0., 0., 0., 0., false)
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("deep") == 0 and motor.Level("plane") == 0 and motor.Level("exit") > .01, "dry bank retires water")
+	# A storm is heard from the second it forms, long before its wall has come far.
+	ground.fronts = true
+	var progress: Vector2 = ground.storm_progress(0.)
+	var began := (1. - progress.x) * 480. - progress.y / 23.
+	var roar := []
+	for age in [.1, 5., 12., 25.]:
+		ground.clock = began + age
+		ground.sample_air()
+		var wall: Vector2 = ground.storm_point(ground.clock, 0., -150.)
+		m.p = Vector3(wall.x, 0., wall.y)
+		motor.mix_engine(m, .1, true)
+		roar.append(motor.Level("gale"))
+	expect(roar[1] > roar[0] and roar[2] > roar[1] and roar[3] > roar[2], "a storm grows louder from its first second: %s" % [roar])
+	ground.fronts = false
 	motor.stop()
 	await process_frame
 	motor.free()
