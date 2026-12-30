@@ -530,17 +530,18 @@ void fragment(){
 	// Filter over the projected footprint as each ridge drops below a pixel.
 	float shelter=0.;
 	vec2 comb_slope=vec2(0.);
-	// Ripples are a hand apart. Farther out the shape of the dunes has to do.
-	float ripples=(1.-smoothstep(.021,.067,texel))*(1.-smoothstep(6.,18.,dist));
+	// Ripples are a hand apart and only a finger deep. Keep them a texture in
+	// the sand, not stripes, and leave the distance to the shape of the dunes.
+	float ripples=(1.-smoothstep(.021,.067,texel))*(1.-smoothstep(4.,14.,dist));
 	if(show_sand && ripples>0.){
 		// Wind keeps combing a dune until the slope starts to avalanche.
 		float open=clean*smoothstep(.015,.27,strength)*(.72+.42*soft_layer);
 		vec4 form=crests_seen(q,RIPPLE,wx,wy);
 		float amount=ripples*open*ripple_cover(q);
-		comb_slope=form.xy*amount;
-		bump+=(form.x*across+form.y*downwind)*amount*.78;
-		shelter=clamp(form.w*amount*.7,0.,.61);
-		grain_tint*=1.+amount*(form.z*5.4-.11*form.w);
+		comb_slope=form.xy*amount*.2;
+		bump+=(form.x*across+form.y*downwind)*amount*.23;
+		shelter=form.w*amount*.08;
+		grain_tint*=1.+amount*form.z*1.1;
 	}
 	if(coarse>0.){
 		// Small clumps, sub-pebble grains and the occasional sun glint.
@@ -672,10 +673,11 @@ void fragment(){
 		sun_uv/=max(.001,length(sun_uv));
 		SandLight grains=grains_light(q,wx*1.42,wy*1.42,sun_uv,log2(max(1.,texel*1290.)));
 		sand*=max(vec3(.52),vec3(1.)+skin*grains.tint);
-		occluded+=skin*clamp((grains.shade-.14*abs(key_ray.y))*3.1,.0,.7);
-		grain_tint*=1.-skin*clamp(grains.pit*2.46,-.17,.47)*.49-.47*occluded;
+		// Dry sand scatters light into its own pits. Shade them lightly.
+		occluded+=skin*clamp((grains.shade-.14*abs(key_ray.y))*.8,.0,.15);
+		grain_tint*=1.-skin*clamp(grains.pit*.7,-.12,.3)*.49-.47*occluded;
 		bump*=1.-.24*skin;
-		bump+=(across*grains.slope.x+downwind*grains.slope.y)*skin;
+		bump+=(across*grains.slope.x+downwind*grains.slope.y)*skin*.4;
 		// Use the geometry normal for the largest edges, especially on
 		// raised banks, without flattening the wind relief at a distance.
 		// Use derivatives taken before divergence, also on Vulkan.

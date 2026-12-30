@@ -51,7 +51,10 @@ void fragment() {
 	clay=mix(clay,clay*vec3(.44,.37,.37)+vec3(.006,.004,.006),.68*varnish);
 	vec3 u=dFdx(VERTEX), v=dFdy(VERTEX);
 	vec3 r=cross(v,n), s=cross(n,u);
-	float h = .15*block + .057*rough + .014*grit + (.030*band+.052*lamina)*upright;
+	// Screen differences are constant over two by two pixels. Give them only
+	// smooth forms and leave the grain to the scan, or the light breaks into blocks.
+	float worn=texture(cloud_cells,uv*.46,2.5).r;
+	float h = .15*block + .057*worn + (.030*band+.052*lamina)*upright;
 	float det=dot(u,r);
 	NORMAL = normalize(n - sign(det)*(dFdx(h)*r+dFdy(h)*s)/max(.000001,abs(det)));
 	float detail=1.-smoothstep(70.,190.,length(VERTEX));

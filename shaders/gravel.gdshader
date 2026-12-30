@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley;
 #include "res://shaders/surface.gdshaderinc"
 varying vec3 stone;
+varying float crumb;
 
 // Each player gets the same individual stones at any common world position.
 // The first population sits on scoured flats, the second only appears in
@@ -58,7 +59,7 @@ void vertex(){
 			level=-.17;
 			h=base(p);
 		}
-		stone=mix(vec3(.112,.061,.029),vec3(.54,.354,.185),colour);
+		stone=mix(vec3(.31,.195,.115),vec3(.56,.385,.22),colour);
 		if(colour>.933)stone=vec3(.65,.558,.42);
 	}else{
 		float cluster=noise(p*.067)*.43+.38*noise(p*.287)+.19*noise(p*1.3);
@@ -80,6 +81,7 @@ void vertex(){
 	// Stones below a sea cliff are chips of the same dark basalt.
 	if(p.y< -1960.)stone=mix(stone,vec3(.135,.118,.098)*(.55+.95*colour),.86*debris);
 	radius*=taken?0.:fall;
+	crumb=1.-smoothstep(.015,.06,radius);
 	if(radius>.0007){
 		vec2 grade=road_grade(p,d);
 		Bed bed=bed_at(p,d,h,debris);
@@ -125,6 +127,9 @@ void fragment(){
 	vec4 worn=texture(relief_map,vec3(uv,CLIFF));
 	vec3 micro=vec3(worn.x-.5,.0,worn.y-.5);
 	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*micro*.82);
+	// Bright sand fills the shaded side of a crumb. Light it like the ground
+	// around it, or it turns into a black speck.
+	NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)[1],.75*crumb));
 	ALBEDO=stone*(.72+.33*grains+.19*sparkle)*mix(vec3(1.),strata_tint(rock.rgb,CLIFF),.64);
 	ALBEDO*=.61+.42*worn.a;
 	AO=worn.a;
