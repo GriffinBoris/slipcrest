@@ -34,5 +34,6 @@ public partial class ReplayParticles : RefCounted
 
 internal sealed class SpraySnapshot
 {
+    internal WheelSpray.Lay Lay;
     internal readonly SprayBatch.Rows Sheets = new(), Clods = new(), Dust = new();
 }

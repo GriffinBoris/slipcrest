@@ -92,7 +92,7 @@ func climb(s: Sand, stride: int):
 	)
 	expect(samples * stride >= 300, "sustained climb above 20 m/s")
 	expect(continuous / count > .9, "the sheet starts at the contact")
-	expect(height / count > .32, "grains visibly rise behind the uphill bike")
+	expect(height / count > .46, "grains visibly rise behind the uphill bike")
 	expect(bounded, "fixed render budget")
 	spray.free()
 	camera.free()

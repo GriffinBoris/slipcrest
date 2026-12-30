@@ -34,7 +34,7 @@ public partial class WheelSpray
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue);
-        int pieces = lean ? 6 : 17;
+        int pieces = lean ? 6 : 22;
         for (int i = 0; i < pieces; i++)
         {
             var at = i == 0 ? default : new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()).LimitLength(2.2f);
@@ -118,7 +118,8 @@ public partial class WheelSpray
             if (c.Rest > 0)
             {
                 c.Rest += step;
-                if (c.Rest > Lying) continue;
+                // The small ones are soon lost in the ground and make room for fresh ones.
+                if (c.Rest > Lying * Mathf.Clamp(c.Size / .014f, .2f, 1)) continue;
             }
             else
             {
@@ -148,7 +149,7 @@ public partial class WheelSpray
             // A lying piece sinks into the loose ground.
             var at = c.At + Vector3.Down * (c.Size * 1.6f * Mathf.SmoothStep(.4f, Lying, c.Rest));
             var row = Clods.Add();
-            SprayBatch.Place(row, new Basis(c.Axis, c.Turn) * Basis.FromScale(Vector3.One * c.Size), at);
+            SprayBatch.Place(row, new Basis(c.Axis, c.Turn) * Basis.FromScale(new Vector3(1 - .45f * c.Sticky, 1 - .55f * c.Sticky, 1 + 1.4f * c.Sticky) * c.Size), at);
             float flown = Mathf.Min(c.Age - c.Rest, 1.6f);
             SprayBatch.Paint(row, c.Colour with { A = c.Wet }, .012f + .13f * flown / (1 + .7f * flown), c.Seed, c.Sticky, c.Size);
         }
@@ -175,7 +176,8 @@ public partial class WheelSpray
     public Vector3 Flown(int wheel, int back, float high)
     {
         ref readonly var r = ref _moments[Slot(wheel, _count[wheel] - 1 - back)];
-        float age = (float)(_clock - r.Born), drag = Mathf.Lerp(.45f, 1.55f, high * high), reach = (1 - Mathf.Exp(-drag * age)) / drag;
+        float age = (float)(_clock - r.Born), heavy = (float)Smooth(.002, .0065, r.Soil.Grain);
+        float drag = Mathf.Lerp(.45f, Mathf.Lerp(1.55f, .55f, heavy), high * high), reach = (1 - Mathf.Exp(-drag * age)) / drag;
         return r.At + Leave(r, high, 0) * reach + Vector3.Down * (9.81f * (age - reach) / drag);
     }
     public double Amount(int wheel) => _contact[wheel].HasValue ? _amount[wheel] : 0;

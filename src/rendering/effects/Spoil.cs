@@ -26,9 +26,9 @@ internal readonly record struct Spoil
     private static readonly Spoil[] Table =
     [
         new() { Size = 4.4f, Grain = .0012f, Clods = 0, Dust = .05f, Bare = 1 },
-        new() { Size = 2, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f },
-        new() { Size = 1.7f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f },
-        new() { Size = 1.7f, Grain = .006f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = 1 },
+        new() { Size = 3, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f },
+        new() { Size = 1.9f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f },
+        new() { Size = 1.5f, Grain = .006f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = 1 },
         new() { Size = 1, Grain = .008f, Clods = .8f, Dust = .12f, Bare = 1 },
         new() { Size = 1.6f, Grain = .004f, Clods = .35f, Dust = .8f, Bare = 1 },
         new() { Size = 1, Grain = .005f, Clods = .4f, Dust = .5f, Sticky = .2f, Bare = 1 },
@@ -50,7 +50,7 @@ internal readonly record struct Spoil
         var soil = Island.Ground(p.X, p.Z).Colour;
         colour = new Color(soil.X, soil.Y, soil.Z).Lerp(Island.Tint(p.X, p.Z).SrgbToLinear(), s.Bare);
         // Damp sand comes away in lumps, and no wet ground gives up dust.
-        float damp = (float)Smooth(.12, .5, moisture), wet = (float)Smooth(.45, .85, moisture);
+        float damp = (float)Smooth(.08, .26, moisture), wet = (float)Smooth(.45, .85, moisture);
         return s with
         {
             Clods = Mathf.Lerp(s.Clods, Mathf.Max(s.Clods, .55f), damp), Dust = s.Dust * (1 - damp),

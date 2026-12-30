@@ -20,6 +20,7 @@ public partial class WheelSpray : Node3D
     private double _streamScale = 1, _clock;
     private int _revision = -1;
     private Vector3 _previous;
+    private ShaderMaterial? _shade;
     public SprayBatch Sheets { get; } = new(4 * Reach, null, null);
     public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", 0));
     public SprayBatch Dust { get; } = SprayBatch.Clouds(DustCount);
@@ -31,7 +32,9 @@ public partial class WheelSpray : Node3D
     {
         Detail(false);
         foreach (var batch in new[] { Sheets, Clods, Dust }) AddChild(batch);
-        AddChild(Sheets.Shade("res://shaders/roost_shadow.gdshader"));
+        var shade = Sheets.Shade("res://shaders/roost_shadow.gdshader");
+        _shade = (ShaderMaterial)shade.MaterialOverride;
+        AddChild(shade);
         AddChild(Dust.Shade("res://shaders/dust_shadow.gdshader"));
     }
 
@@ -58,7 +61,7 @@ public partial class WheelSpray : Node3D
         _path = _pending = _clock = 0;
         _head = _clods = 0;
         _trail = Bursts;
-        foreach (var list in new[] { _contact, (Array)_kick, _count, _hold, _scrape, _puffs, _crumbs }) Array.Clear(list);
+        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _hold, _scrape, _puffs, _crumbs }) Array.Clear(list);
         foreach (var batch in new[] { Sheets, Clods, Dust })
         {
             batch.Clear();
@@ -79,13 +82,14 @@ public partial class WheelSpray : Node3D
         if (!fresh || m.Disabled > 0) Array.Clear(_contact);
         for (int i = 0; i < 4; i++) Release(m, i, dt);
         EmitDust(m, dt, pickup);
-        DrawSheets(sand);
+        DrawSheets(sand, dt);
         DrawClods(sand, dt);
         DrawDust(sand, dt);
     }
 
     internal void Capture(SpraySnapshot snapshot)
     {
+        snapshot.Lay = _lay;
         Sheets.Save(snapshot.Sheets);
         Clods.Save(snapshot.Clods);
         Dust.Save(snapshot.Dust);
@@ -93,6 +97,7 @@ public partial class WheelSpray : Node3D
 
     internal void Display(SpraySnapshot snapshot)
     {
+        Aim(snapshot.Lay);
         Sheets.Show(snapshot.Sheets);
         Clods.Show(snapshot.Clods);
         Dust.Show(snapshot.Dust);

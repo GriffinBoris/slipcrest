@@ -1,19 +1,26 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, skip_vertex_transform;
-// The shade of a sheet of soil. Scattered texels add up to its density.
+// The shade of a sheet of soil. Scattered texels add up to its density. One slice is
+// enough: drawing them all into every map cost more than the sheet itself.
 #include "res://shaders/roost.gdshaderinc"
 
 void vertex(){
-	vec3 face;
-	vec4 flight,place;
-	vec2 id;
-	vec3 p=strip(VERTEX,UV.x,MODEL_MATRIX,COLOR,INSTANCE_CUSTOM,face,flight,place,id);
-	flown=flight;
-	spot=place;
-	patch_id=id;
-	flown.x*=abs(dot(face,INV_VIEW_MATRIX[2].xyz));
-	VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
-	if(flown.x<.004) VERTEX=vec3(0.);
+	vec3 ray=INV_VIEW_MATRIX[2].xyz;
+	bool curtain=VERTEX.z>1.5;
+	float share=UV.y*(curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(ray,curtain));
+	if(share<.01) VERTEX=vec3(0.);
+	else{
+		vec3 face;
+		vec4 flight,place;
+		vec2 id;
+		vec3 p=strip(VERTEX,share,MODEL_MATRIX,COLOR,INSTANCE_CUSTOM,face,flight,place,id);
+		flown=flight;
+		spot=place;
+		patch_id=id;
+		flown.x*=abs(dot(face,ray));
+		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
+		if(flown.x<.004) VERTEX=vec3(0.);
+	}
 }
 
 void fragment(){

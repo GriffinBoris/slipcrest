@@ -15,6 +15,7 @@ public partial class WheelSpray
 
     // The last slots hold the trail behind a machine. It lives for seconds, so the
     // busy stream off the tires must not overwrite it.
+    private const double Drag = 2.3;
     private const int DustCount = 144, Billows = 60, Bursts = DustCount - Billows;
     private readonly Puff[] _puffs = new Puff[DustCount];
     private int _head, _trail = Bursts;
@@ -93,7 +94,7 @@ public partial class WheelSpray
         // Some of it stays low, so the cloud hangs together from the ground up.
         kick.Y = Mathf.Max(kick.Y, 0) * Mathf.Sqrt(soil.Size) * _rng.RandfRange(.05f, 1.45f) + .3f;
         var puff = new Puff(Source(m, i, side, lag) + Vector3.Up * .1f, kick, dt * (lag - 1), billow ? _rng.RandfRange(2.8f, 5.2f) : _rng.RandfRange(.9f, 1.7f),
-            density, _rng.Randf(), _rng.Randf(), billow ? 1.25f + .55f * (float)roost : .78f, _colour[i]);
+            density, _rng.Randf(), _rng.Randf(), (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), _colour[i]);
         if (billow) Raise(ref _trail, Bursts, DustCount, puff);
         else Raise(ref _head, 0, Bursts, puff);
     }
@@ -116,8 +117,8 @@ public partial class WheelSpray
             var delta = sand.WindSince(Max(0, age), puff.Start);
             var travel = Downwind * delta.X + Crosswind * delta.Y;
             var drift = travel * (float)(.51 * Smooth(0, .72, age)) + Vector3.Up * (float)(.10 * age);
-            var point = puff.Start + puff.Velocity * (float)((1 - Exp(-2.9 * age)) / 2.9) + drift;
-            double thick = puff.Density * Smooth(0, .16, age) * Pow(1 - f, 1.25);
+            var point = puff.Start + puff.Velocity * (float)((1 - Exp(-Drag * age)) / Drag) + drift;
+            double thick = puff.Density * Smooth(.05, .45, age) * Pow(1 - f, 1.25);
             SprayBatch.Puff(Dust.Add(), point, radius * 2, radius * 2, puff.Colour, puff.Seed, puff.Spread, f, thick);
         }
         Dust.Draw();

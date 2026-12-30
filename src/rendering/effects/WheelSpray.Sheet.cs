@@ -14,46 +14,54 @@ public partial class WheelSpray
         float Amount, float Spread, float Heading, float Width, Spoil Soil, Color Colour, float Wet);
 
     // A strip hands its pulse on to the next one, so it is kept on the grid that Pair() keeps.
-    private const double Step = 1 / 60.0, Longest = 2.2, Lug = 64 / 4095.0;
+    private const double Step = 1 / 60.0, Longest = 2.2, Lug = 64 / 4095.0, Gap = .08;
+    // One strip in so many carries a curtain. Matches roost.gdshaderinc.
+    private const int Curtain = 3;
     private const int Reach = 136;
     private readonly Moment[] _moments = new Moment[4 * Reach];
     // Moments released by each wheel, and the pulse of its lugs.
     private readonly int[] _count = new int[4];
-    private readonly double[] _pulse = new double[4];
+    private readonly double[] _pulse = new double[4], _began = new double[4];
+    private readonly bool[] _throws = new bool[4];
+    private Vector3 _middle, _drift;
+    private Vector2 _axis = Vector2.Down;
+    private Lay _lay;
 
     private readonly Stir[] _stirs = new Stir[VehicleDynamics.Stirrers];
     // The share of water in what a tire throws.
     private readonly float[] _drops = new float[4];
-    private readonly ShaderMaterial[] _slices = new ShaderMaterial[7];
+    private readonly ShaderMaterial[] _slices = new ShaderMaterial[3];
     private ArrayMesh? _sheet, _leanSheet;
 
-    // A plume has depth, so it is drawn as a stack of slices along it for an eye beside
-    // it and as shells over it for an eye behind. X runs along the strip, Y along the
-    // slice and Z tells the slices apart: up to 1 it is the place across the tire,
-    // from 2 the height of a shell. UV holds the share of the soil in this slice. Each
-    // slice is drawn as a whole after the one before, or the seams of the strips show.
+    // A plume has depth, so it is drawn as fins that stand along it for an eye beside it
+    // and as curtains that stand across it for an eye behind. In a fin X runs along the
+    // strip, in a curtain across the tire. Y is how high a grain left. Z is the place of a
+    // fin across the tire, or 2 for the curtain. UV holds the share of the soil in this
+    // slice and marks the one that casts the shade. Each slice is drawn as a whole after
+    // the one before, or the seams of the strips show.
     private ArrayMesh SheetMesh(bool lean)
     {
         ref var mesh = ref lean ? ref _leanSheet : ref _sheet;
         if (mesh != null) return mesh;
         mesh = new ArrayMesh();
-        float[] fins = lean ? [-.55f, .55f] : [-.84f, -.28f, .28f, .84f], shells = lean ? [2.25f, 2.7f] : [2.12f, 2.45f, 2.8f];
-        foreach (float z in fins) Slice(mesh, z, lean ? 6 : 11, 1f / fins.Length);
-        foreach (float z in shells) Slice(mesh, z, lean ? 4 : 8, 1f / shells.Length);
+        float[] fins = lean ? [0] : [-.5f, .5f];
+        foreach (float z in fins) Slice(mesh, z, 1, lean ? 6 : 10, 1f / fins.Length, z == fins[0]);
+        Slice(mesh, 2, 4, lean ? 5 : 8, 1, true);
         return mesh;
     }
 
-    private void Slice(ArrayMesh mesh, float z, int rows, float part)
+    private void Slice(ArrayMesh mesh, float z, int columns, int rows, float part, bool shades)
     {
-        var vertices = new Vector3[2 * rows + 2];
+        int wide = columns + 1;
+        var vertices = new Vector3[wide * (rows + 1)];
         var share = new Vector2[vertices.Length];
         var indices = new List<int>();
         for (int n = 0; n < vertices.Length; n++)
         {
-            vertices[n] = new(n & 1, n / 2 / (float)rows, z);
-            share[n] = new(part, 0);
+            vertices[n] = new(n % wide / (float)columns, n / wide / (float)rows, z);
+            share[n] = new(part, shades ? 1 : 0);
             // Both triangles start in the same corner, which carries the number of the row.
-            if (n % 2 == 0 && n < 2 * rows) indices.AddRange([n, n + 1, n + 3, n, n + 3, n + 2]);
+            if (n % wide < columns && n / wide < rows) indices.AddRange([n, n + 1, n + wide + 1, n, n + wide + 1, n + wide]);
         }
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -138,7 +146,7 @@ public partial class WheelSpray
         var basis = m.Orientation;
         double speed = m.Velocity.Dot(basis.Z), flow = Smooth(.1, 13, Abs(speed));
         double fan = Min(1, tire.plow) * (.5 + .5 * flow) + tire.strike * 3;
-        spread = 1.15 + 1.1 * fan;
+        spread = 1.6 + 1.1 * fan;
         if (_thrust[i] > 0)
         {
             // A sliding tire pushes a wall of soil ahead of it and throws it high.
@@ -160,11 +168,19 @@ public partial class WheelSpray
         double amount = stands ? _amount[i] : 0;
         if (amount < .012)
         {
-            // End a sheet where the tire let go.
-            if (_count[i] > 0 && Newest(i).Amount > 0 && stands) Keep(i, Newest(i) with { Born = _clock, At = _contact[i]!.Value, Amount = 0 });
+            // A tire that hops goes on throwing. One that lets go ends its sheet thinly.
+            if (!_throws[i] || _clock - Newest(i).Born < Gap) return;
+            for (int k = 0; k < Math.Min(8, _count[i]); k++)
+            {
+                ref var last = ref _moments[Slot(i, _count[i] - 1 - k)];
+                last = last with { Amount = last.Amount * k / 8 };
+            }
             _kick[i] = default;
+            _throws[i] = false;
             return;
         }
+        if (!_throws[i]) _began[i] = _clock;
+        _throws[i] = true;
         var tire = m.Wheels[i];
         var aim = Impulse(m, i, out double spread);
         // Longer in the air it also comes down farther back.
@@ -174,17 +190,24 @@ public partial class WheelSpray
         _kick[i] = _kick[i].IsZeroApprox() ? aim : _kick[i].Lerp(aim, (float)(1 - Exp(-dt * 15)));
         _pulse[i] += dt * (5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length());
         var nose = m.Orientation.Z;
-        var now = new Moment(_contact[i]!.Value, _kick[i], _clock, Round(_pulse[i] / Lug) * Lug, (float)(amount * size), (float)spread,
+        // No two lugs find the same grip, so the plume is uneven. It swells when it starts.
+        double grip = 1 + .11 * Sin(_pulse[i] * .53 + i) + .09 * Sin(_pulse[i] * 1.31 + 2 * i) + .06 * Sin(_pulse[i] * 2.7);
+        amount *= Smooth(-.03, .24, _clock - _began[i]);
+        var now = new Moment(_contact[i]!.Value, _kick[i] * (float)grip, _clock, Round(_pulse[i] / Lug) * Lug, (float)(amount * size), (float)spread,
             Mathf.PosMod(Mathf.Atan2(nose.X, nose.Z), Mathf.Tau), (float)tire.width, _soil[i], _colour[i], (float)tire.moisture);
         // The newest moment stays with the tire until its strip is long enough.
         bool follows = _count[i] > 1 && _clock - _moments[Slot(i, _count[i] - 2)].Born < Step;
         if (follows) _moments[Slot(i, _count[i] - 1)] = now;
         else
         {
-            if (_count[i] == 0 || Newest(i).Amount == 0 || _clock - Newest(i).Born > .1)
+            if (_count[i] == 0 || _began[i] == _clock || _clock - Newest(i).Born > .1)
                 Keep(i, now with { At = _origin[i], Born = _clock - Min(dt, .05), Pulse = now.Pulse - 3 * Lug, Amount = 0 });
             Keep(i, now);
         }
+        // The plume points from the tire to where its soil falls behind.
+        var way = new Vector2(_kick[i].X - m.Velocity.X, _kick[i].Z - m.Velocity.Z);
+        if (way.LengthSquared() > .25f) _axis = _axis.Lerp(way.Normalized(), (float)(1 - Exp(-dt * 12))).Normalized();
+        _middle = now.At + new Vector3(_axis.X, .5f, _axis.Y) * 1.2f;
         Shed(m, i, dt, now);
     }
 
@@ -203,14 +226,16 @@ public partial class WheelSpray
         return v;
     }
 
-    private void DrawSheets(SandSimulation sand)
+    private void DrawSheets(SandSimulation sand, double dt)
     {
-        var wind = sand.AirAt(_previous) * .35f;
-        foreach (var slice in _slices) slice?.SetShaderParameter("wind", wind);
+        var air = sand.AirAt(_previous);
+        _drift += air * (float)(.51 * dt);
+        Aim(new(air * .35f, _middle, _axis, _drift));
         Sheets.Clear();
         for (int i = 0; i < 4; i++)
         {
-            for (int n = Max(1, _count[i] - Reach + 2); n < _count[i]; n++)
+            // The newest first: a camera that follows sees it behind all the others.
+            for (int n = _count[i] - 1; n >= Max(1, _count[i] - Reach + 2); n--)
             {
                 ref readonly var a = ref _moments[Slot(i, n - 1)];
                 ref readonly var b = ref _moments[Slot(i, n)];
@@ -223,10 +248,26 @@ public partial class WheelSpray
                 (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
                 SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / 4, b.Amount / 4)),
                     SprayBatch.Pair(a.Spread / 8, b.Spread / 8), SprayBatch.Pair(b.Soil.Grain / .02, b.Soil.Sticky), Shade(Fresh(b)),
-                    SprayBatch.Pair(b.Wet, b.Width));
+                    SprayBatch.Pair(b.Wet, b.Width) * (n % Curtain == 0 ? -1 : 1));
             }
         }
         Sheets.Draw();
+    }
+
+    /// <summary>What a whole plume shares: the wind in it, its middle, its way along the
+    /// ground and how far the wind has carried its dust.</summary>
+    internal readonly record struct Lay(Vector3 Wind, Vector3 Middle, Vector2 Axis, Vector3 Drift);
+
+    private void Aim(in Lay lay)
+    {
+        _lay = lay;
+        ((ShaderMaterial)Dust.MaterialOverride).SetShaderParameter("drift", lay.Drift);
+        foreach (var slice in _slices.Append(_shade))
+        {
+            slice?.SetShaderParameter("wind", lay.Wind);
+            slice?.SetShaderParameter("middle", lay.Middle);
+            slice?.SetShaderParameter("axis", lay.Axis);
+        }
     }
 
     // The inside of soil that breaks is darker than its dust.
