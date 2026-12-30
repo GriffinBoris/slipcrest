@@ -24,8 +24,17 @@ public partial class EngineSound
         double beach = 1 - Smooth(4, 96, shore.Y);
         double wash = Near(point, new(Wash.X, Wash.Z), Wash.Radius);
         double marsh = Max(wash, Smooth(.07, .67, shore.X));
-        double creek = wash * (1 - Smooth(.2, 7, m.p.Y - Wash.Level)) +
-            marsh * (1 - Smooth(.8, 4.5, m.p.Y)) * (1 - beach);
+        double creek = wash * (1 - Smooth(.2, 7, m.p.Y - Wash.Level));
+        if (shore.X > .07)
+        {
+            // The creek follows the low peat bed, including bends well away
+            // from the drop. Listen out to 24 metres across the banks.
+            for (int i = -2; i <= 2; i++)
+            {
+                double bed = Coast.Height(point.X, point.Y + i * 12);
+                creek = Max(creek, (1 - Smooth(.05, .58, bed)) * (1 - .32 * Abs(i)) * (1 - beach));
+            }
+        }
         double trees = 0;
         if (marsh > 0 && shore.X > 0)
         {
@@ -34,8 +43,16 @@ public partial class EngineSound
             trees *= marsh;
         }
         double camp = 0;
-        foreach (ref readonly var place in Places.All)
-            if (place.Landmark == DesertMap.CAMP) camp = Max(camp, Near(point, place.At + place.Offset, 118));
+        if (_game?.life != null)
+        {
+            foreach (var site in _game.life.chart.Sites.Values)
+                if (site.style == DesertMap.CAMP) camp = Max(camp, Near(point, site.center, 118));
+        }
+        else
+        {
+            foreach (ref readonly var place in Places.All)
+                if (place.Landmark == DesertMap.CAMP) camp = Max(camp, Near(point, place.At + place.Offset, 118));
+        }
         var rock = TerrainField.Sundial(point.X, point.Y);
         _mix.Canyon = Max(rock.X, Max(TerrainField.Sundial(point.X + 34, point.Y).X, TerrainField.Sundial(point.X - 34, point.Y).X));
         _mix.Woods = trees;
@@ -61,7 +78,7 @@ public partial class EngineSound
         Event(ref _wildlife, dt, sea > .61 ? Clip.Gull : trees > .3 && !night ? Clip.Birds : marsh > .3 ? Clip.Frogs : Clip.Raven,
             night && marsh < .3 ? 0 : .17, 7, 23);
         Event(ref _weather, dt, Clip.Thunder, .38 * storm, 14, 40);
-        Event(ref _camp, dt, _camp < dt * .5 ? Clip.Flag : Clip.Canvas, .26 * camp, 4, 12);
+        Event(ref _camp, dt, Clip.Canvas, .26 * camp, 4, 12);
         Event(ref _gust, dt, Clip.Crest, .24 * Max(high * wind, Smooth(2, 9, m.v.Y)), 5, 16);
     }
 
@@ -71,6 +88,7 @@ public partial class EngineSound
         timer -= dt;
         if (timer > 0) return;
         timer = _mix.Between(min, max);
+        if (clip == Clip.Canvas && _mix.Between(0, 1) < .5) clip = Clip.Flag;
         Hit(clip, level * _mix.Between(.56, 1), 1, _mix.Between(-.81, .81), Bus.World);
     }
 

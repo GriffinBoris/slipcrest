@@ -64,7 +64,22 @@ internal sealed class RideMixer
                 break;
             }
         }
-        if (slot < 0) return;
+        // Teleports and rapid scrubbing can change all the beds before the
+        // next audio callback. Recycle a silent tail before dropping a cue.
+        if (slot < 0)
+        {
+            for (int i = 0; i < Capacity; i++)
+            {
+                ref var tail = ref _voices[i];
+                if (tail.Loop && tail.Target == default && tail.Gain.LengthSquared() < .0002f)
+                {
+                    tail.Live = false;
+                    slot = i;
+                    break;
+                }
+            }
+            if (slot < 0) return;
+        }
         ref var v = ref _voices[slot];
         if (!v.Live)
         {
@@ -159,7 +174,15 @@ internal sealed class RideMixer
     }
 
 #if DEBUG
-    internal int Active => Array.FindAll(_voices, v => v.Live).Length;
+    internal int Active
+    {
+        get
+        {
+            int count = 0;
+            foreach (var v in _voices) if (v.Live) count++;
+            return count;
+        }
+    }
     internal double Inspect(Clip clip, bool pitch)
     {
         foreach (var v in _voices)

@@ -20,7 +20,7 @@ public partial class EngineSound : Node
     public GArray players = new();
     public int exhaust, lane;
     public double doppler = 1;
-    private double _volume;
+    private double _volume, _flutter, _drift, _hold;
     private static ReadOnlySpan<int> Rpm => [1400, 2750, 4600, 7200, 9500, 5200, 5900];
     private static ReadOnlySpan<double> Motor => [1, .91, 1.07, .88, 1.04];
     private Clip Bank(int band) => (Clip)(_kind * 8 + band);
@@ -138,7 +138,14 @@ public partial class EngineSound : Node
         int band = 0;
         while (band < 3 && rpm > Rpm[band + 1]) band++;
         double blend = Mathf.SmoothStep(Rpm[band], Rpm[band + 1], rpm);
-        double pitch = rpm * Motor[m.motor];
+        _hold -= dt;
+        if (_hold <= 0)
+        {
+            _hold = _mix.Between(.13, .47);
+            _drift = _mix.Between(-.005, .005);
+        }
+        _flutter += (_drift - _flutter) * (1 - Exp(-dt * 8));
+        double pitch = rpm * Motor[m.motor] * (1 + _flutter);
         double pipe = power * (helmet ? .68 : 1);
         double rear = helmet ? -.06 : -.15;
         Loop(Bank(band), Bus.Engine, pipe * Sqrt(1 - blend), pitch / Rpm[band], rear);
@@ -189,6 +196,7 @@ public partial class EngineSound : Node
     private void Update(Machine m, double dt, bool on, double attenuation, bool remote)
     {
         _volume = attenuation * (_side < 0 ? .72 : .49);
+        if (_kind == Machine.UTV) _volume *= .91;
         _mix.Capacity = remote ? 6 : RideMixer.Limit;
         _mix.Begin();
         if (on)

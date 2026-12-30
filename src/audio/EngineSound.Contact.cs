@@ -15,6 +15,16 @@ public partial class EngineSound
         {
             var soil = m.sand.soil;
             var point = wheel.hit;
+            if (!wheel.contact)
+            {
+                // A fully extended wheel can still skim the free surface.
+                // The last contact point is stale as soon as it leaves soil.
+                var hub = m.p + m.basis * wheel.anchor + m.basis.Y * (float)wheel.compression;
+                if (hub.Z >= Coast.Blend && !Wash.Contains(hub.X, hub.Z)) return default;
+                var wash = soil.Water(hub.X, hub.Z, soil.Height(hub.X, hub.Z));
+                var wet = WheelImmersion.Measure(wash.Depth, hub.Y, wheel.radius, wheel.width, !m.quad, m.basis.X.Y, wash.Surface);
+                return new(Clip.Sand_Slow, 0, 0, 0, 0, wet.Height, Smooth(8, 19, speed));
+            }
             var water = soil.Water(point.X, point.Z, point.Y + wheel.sink);
             var strata = TerrainField.Sundial(point.X, point.Z);
             Clip surface = water.Mud > .18 ? Clip.Mud :
@@ -34,14 +44,14 @@ public partial class EngineSound
         double speed = m.v.Length(), roll = Smooth(.25, 4, speed), fast = Smooth(4, 24, speed);
         double water = 0, edge = 0, bump = 0, mud = 0;
         var wheels = m.physics.Wheels;
-        Span<double> levels = stackalloc double[12];
+        Span<double> levels = stackalloc double[Clip.Plane - Clip.Sand_Slow + 1];
         levels.Clear();
         Clip surface = Clip.Sand_Slow;
         double largest = 0;
         foreach (var wheel in wheels)
         {
-            if (!wheel.contact) continue;
             var c = Contact.Read(m, wheel, speed);
+            if (!wheel.contact && c.Depth <= 0) continue;
             double spin = Smooth(1, 18, c.Slip);
             double slide = Smooth(.05, .58, c.Slide);
             double motion = Max(spin, roll * (.35 + .65 * fast));
@@ -54,8 +64,8 @@ public partial class EngineSound
             if (c.Surface == Clip.Sand_Slow)
             {
                 levels[slot] -= dry * fast;
-                levels[1] += dry * fast;
-                levels[2] += dry * Max(spin, slide);
+                levels[Clip.Sand_Fast - Clip.Sand_Slow] += dry * fast;
+                levels[Clip.Carve - Clip.Sand_Slow] += dry * Max(spin, slide);
             }
             if (c.Surface == Clip.Mud)
             {
@@ -73,7 +83,7 @@ public partial class EngineSound
         }
         for (int i = 0; i < levels.Length; i++)
         {
-            double gain = levels[i] / wheels.Length * (i >= 9 ? .52 : .36);
+            double gain = levels[i] / wheels.Length * (i >= Clip.Shallow - Clip.Sand_Slow ? .48 : .29);
             Loop(Clip.Sand_Slow + i, Bus.Ground, gain, .74 + .48 * fast);
         }
         bool wetNow = water > (_wet ? .01 : .09);
@@ -90,7 +100,7 @@ public partial class EngineSound
 
         Loop(Clip.Shock, Bus.Body, .21 * Min(1, m.surface_pulse) * roll);
         Loop(Clip.Rattle, Bus.Body, .12 * (fast + Min(1, m.side_load)) * (m.grounded ? 1 : 0));
-        Loop(_kind is Machine.MX or Machine.TWIN ? Clip.Chain : Clip.Belt, Bus.Body, .105 * roll, .57 + fast);
+        Loop(_kind is Machine.MX or Machine.TWIN ? Clip.Chain : Clip.Belt, Bus.Body, .076 * roll, .57 + fast);
         bool crash = m.disabled > 0;
         _landing -= dt;
         if (crash && !_crash)
