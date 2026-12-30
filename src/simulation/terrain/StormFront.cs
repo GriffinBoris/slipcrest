@@ -5,7 +5,7 @@ using static Slipcrest.Simulation.MathEx;
 namespace Slipcrest.Simulation.Terrain;
 
 /// <summary>
-/// A dust storm that forms somewhere over the eastern dunes, wanders across the
+/// A dust storm that forms over the sea or the dunes, wanders across the
 /// island with a bowed wall and falls apart again. The next one comes from
 /// somewhere else and goes another way. Everything it does at a point follows from when its wall
 /// gets there, and that from the clock and the seed of the ride, so every rider
@@ -20,9 +20,9 @@ public readonly record struct StormFront
     private const double Track = 3400, Depth = 1250, Sway = 180;
     // Seconds for the gale to rise, hold and fall as it passes one point.
     private const double Rise = 8, Hold = 34, Fall = 20;
-    // The storms leave the mountains to their right: the middle of the massif and
-    // how far they stay off.
-    private const double MassifX = -1250, MassifZ = -250, Berth = 1250;
+    // The storms leave the mountains to their right: the middle of the massif, how
+    // far off they are aimed at least and how near their middle may pass.
+    private const double MassifX = -1250, MassifZ = -250, Berth = 1100, Clearance = 1000;
     // The trade wind blows from the north and a little east. It has laid the dunes.
     internal const double X = -.287, Z = .958;
     public static readonly Vector3 Downwind = new((float)X, 0, (float)Z), Crosswind = new((float)Z, 0, (float)-X);
@@ -55,12 +55,15 @@ public readonly record struct StormFront
             z = (z ^ z >> 27) * 0x94D049BB133111EB;
             return (z >> 11) * (1.0 / (1UL << 53));
         }
-        // Where it lifts off, over the northern flats and dunes.
-        double x = 2400 * Next() - 300, z = 1900 * Next() - 1700, width = 750 + 550 * Next();
-        double dx = MassifX - x, dz = MassifZ - z;
-        double clear = Atan2(dz, dx) - Asin(Min(.95, (Berth + .35 * width) / Sqrt(dx * dx + dz * dz)));
-        // Atan2 is negative for a massif to the north of the start.
-        double heading = Min(Atan2(Z, X) - .4 + 1.35 * Next(), clear < 0 ? clear + Tau : clear);
+        // It is aimed at a spot beside the massif, from the northern sea round by the
+        // dunes to the canyons, so that every part of the lowlands gets its share.
+        double bearing = -.785 + 2.53 * Next(), off = Berth + 3000 * Next(), width = 750 + 550 * Next();
+        double x = MassifX + off * Cos(bearing), z = MassifZ + off * Sin(bearing);
+        // Round the trade wind, turned away as far as it takes to stay off the massif.
+        double wind = Atan2(Z, X);
+        double heading = Min(wind + .785, Max(wind - .611 + 1.222 * Next(), bearing + Asin(Clearance / off)));
+        double run = 1000 + 1300 * Next();
+        x -= run * Cos(heading); z -= run * Sin(heading);
         var path = new Vector3((float)Cos(heading), 0, (float)Sin(heading));
         double birth = x * path.X + z * path.Z, phase = .2 + 6 * Next();
         double centre = x * path.Z - z * path.X - Sway * Sin(birth * .0013 + phase);
