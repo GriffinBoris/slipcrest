@@ -69,25 +69,28 @@ public partial class VehicleDynamics : RefCounted
         double loose, int induction, bool turbo, double corner, double temperature,
         bool cutout, double damage, bool limp)
     {
-        double ratio = _ratios[Gear] * gearing;
+        // Spun in a hole, the converter lets the automatic reach into its next gear.
+        double reach = manual ? 0 : .25 * Dug * Smooth(.5, 1, _throttle);
+        double ratio = _ratios[Gear] * gearing * (Gear > 2 ? 1 : 1 - reach);
         double slip = axle * radius - _speed;
         double axleRpm = Abs(axle * ratio) * RpmPerRad;
         if (!manual && !disengaged && ShiftDelay <= 0 && grounded)
         {
             // Three long pulls instead of six short ones. The engine is strong enough to start in second.
             Gear += Gear & 1;
-            // Spinning wheels alone do not ask for the next one.
+            // Spinning wheels alone do not ask for the next one. It never drops back
+            // at a speed where it would go up, or it would hunt between the two.
             if (axleRpm > 9050 && Gear < 6 && _speed / radius * _ratios[Gear + 2] * gearing * RpmPerRad > 2100)
             {
                 Gear += 2;
                 ShiftDelay = .155;
             }
-            else if (axleRpm < 3900 && Gear > 2)
+            else if (axleRpm < 2000 && Gear > 2)
             {
                 Gear -= 2;
                 ShiftDelay = .145;
             }
-            ratio = _ratios[Gear] * gearing;
+            ratio = _ratios[Gear] * gearing * (Gear > 2 ? 1 : 1 - reach);
         }
         double demand = Abs(_throttle);
         bool overrun = manual && _throttle <= .01 && _speed > 1 && axleRpm > 2480;

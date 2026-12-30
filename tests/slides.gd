@@ -8,8 +8,8 @@ const Bed = preload("res://tests/fixtures/HillDriveHill.cs")
 const DT := 1. / 120.
 const LOOSE := .82
 const FIRM := .09
-# Lowest and highest mean drift angle in degrees at full lock and full power.
-const DRIFT := [[18., 32.], [17., 32.], [21., 36.], [17., 33.], [21., 36.], [22., 37.]]
+# Metres that five slides with a shut throttle may take together.
+const BITE := [25., 25.5, 25., 25., 26., 28.]
 var bed := Bed.new()
 var failures := 0
 var checks := 0
@@ -27,6 +27,8 @@ func _initialize():
 	for kind in 6:
 		planted(kind)
 		drift(kind)
+		float_slide(kind)
+		bite(kind)
 		countersteer(kind)
 		grip(kind)
 		leave_rut(kind)
@@ -77,31 +79,77 @@ func planted(kind: int):
 		expect(share < .10 + .15 * stick, kind, "keeps its wheels loaded at 74 mph, stick %.0f (%.0f%% light)" % [stick, share * 100.])
 
 
+# Full lock and full power, with nobody catching it. The tail comes round over
+# a second or two, never at once, further with the rear brake held. The bars
+# never take the slide away: the front wheel does not turn against the way the
+# player holds it.
 func drift(kind: int):
 	var mean := [0., 0.]
+	var against := 0.
 	for lever in 2:
 		var m = machine(kind, 18.)
-		var low := INF
-		var high := 0.
-		for i in 330:
+		var fastest := 0.
+		var swung := []
+		for i in 204:
 			step(m, 1., 1. if i > 24 else 0., lever == 1 and i > 24)
-			if i >= 150:
-				mean[lever] += slip(m) / 180.
-				low = minf(low, slip(m))
-				high = maxf(high, slip(m))
-		expect(low > 10. and high < 46., kind, "holds the slide, %.0f to %.0f degrees" % [low, high])
-		expect(m.crash_count == 0 and m.v.length() > 9.5, kind, "drives through the slide at %.0f m/s" % m.v.length())
+			swung.append(slip(m))
+			if i > 60:
+				fastest = maxf(fastest, (slip(m) - swung[i - 30]) / .25)
+				against = maxf(against, rad_to_deg(m.steer))
+			if i >= 84:
+				mean[lever] += slip(m) / 120.
+		expect(fastest < 75., kind, "the slide builds up in plain sight, %.0f degrees a second" % fastest)
+		expect(m.crash_count == 0 and m.v.length() > 11., kind, "drives through the slide at %.0f m/s" % m.v.length())
 		if lever == 1:
 			continue
-		# A shut throttle tucks the nose back in while the bars stay turned. The
-		# tires do it, so it takes them the best part of a second.
-		var before: float = mean[0]
-		for i in 108:
-			step(m, 0., 1.)
-		expect(slip(m) < before * .8, kind, "lifting narrows the slide, %.0f to %.0f" % [before, slip(m)])
+		# Hands off and off the gas, and it comes back in line by itself.
+		for i in 156:
+			step(m, 0.)
+		expect(absf(slip(m)) < 6., kind, "straightens when let go, %.0f degrees" % slip(m))
 	print("  Model %d drifts at %.0f degrees on power, %.0f with the rear brake" % [kind, mean[0], mean[1]])
-	expect(mean[0] > DRIFT[kind][0] and mean[0] < DRIFT[kind][1], kind, "drift angle on power")
+	expect(against < 1., kind, "the bars stay where the player holds them, %.1f degrees against" % against)
+	expect(mean[0] > 14. and mean[0] < 32., kind, "power alone slides the tail")
 	expect(mean[1] > mean[0] + 2., kind, "the rear brake opens the slide")
+
+
+# Somebody with three keys and a slow hand floats a long slide: into it, hands
+# off, and against it once it goes too far. They see what happened .15 s ago.
+func float_slide(kind: int):
+	for lever in 2:
+		var m = machine(kind, 20.)
+		var seen := []
+		var held := 0
+		var turn := 0.
+		for i in 660:
+			seen.append(slip(m))
+			var at: float = seen[maxi(0, i - 18)]
+			var ahead: float = at + (at - seen[maxi(0, i - 30)]) * 1.5
+			if i > 24:
+				turn = 1. if ahead < 28. else 0. if ahead < 42. else -1.
+			step(m, 1., turn, lever == 1 and i > 60)
+			held += int(i > 180 and slip(m) > 12. and slip(m) < 65.)
+		print("  Model %d floats a slide for %.1f of 4 s, lever %d, %.0f m/s" % [kind, held * DT, lever, m.v.length()])
+		expect(m.crash_count == 0 and held * DT > 3., kind, "a slow hand floats a slide for %.1f of 4 s" % (held * DT))
+
+
+# Sideways across soft sand with the gas shut. The tires plow in and end it
+# within a few metres, at a walk as at speed, at a small angle as at a large one.
+func bite(kind: int):
+	var total := 0.
+	for run in [[6., 15.], [6., 45.], [9., 15.], [9., 45.], [20., 15.]]:
+		var m = machine(kind, 0.)
+		m.v = m.basis.z.rotated(Vector3.UP, deg_to_rad(run[1])) * run[0]
+		for w in m.wheels:
+			w.speed = run[0] * cos(deg_to_rad(run[1])) / w.radius
+		var from: Vector3 = m.p
+		var time := DT
+		step(m, 0.)
+		while time < 3. and absf(slip(m)) > 5. and m.v.length() > 1.:
+			step(m, 0.)
+			time += DT
+		total += from.distance_to(m.p)
+		print("  Model %d sideways at %.0f m/s and %.0f degrees for %.1f m" % [kind, run[0], run[1], from.distance_to(m.p)])
+	expect(total < BITE[kind], kind, "plows to a stop, %.1f m over all five slides" % total)
 
 
 func countersteer(kind: int):
@@ -127,6 +175,9 @@ func grip(kind: int):
 	var angle := [0., 0.]
 	for ground in 2:
 		var m = machine(kind, 15., [LOOSE, FIRM][ground])
+		# One gear throughout, or a shift in the corner is measured as grip.
+		m.manual = true
+		m.gear = 3
 		var course := 0.
 		for i in 150:
 			var last := atan2(m.v.x, m.v.z)
@@ -137,7 +188,7 @@ func grip(kind: int):
 		pull[ground] = course
 	print("  Model %d corners at %.1f m/s² on sand, %.1f on a firm bed" % [kind, pull[0], pull[1]])
 	expect(pull[1] > pull[0] * 1.2, kind, "firm ground grips harder")
-	expect(pull[0] > 5.5, kind, "loose sand still turns the machine")
+	expect(pull[0] > 6.8, kind, "loose sand still turns the machine")
 
 
 # Half a turn of the bars climbs out of a track four passes deep about as

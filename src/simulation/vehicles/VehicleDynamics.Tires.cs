@@ -166,19 +166,20 @@ public partial class VehicleDynamics
     // Knee and Yield are the tangents of the slip angles where each is spent.
     // Plow is the push of a sidewall buried one wheel radius deep. Sand weighs
     // on sand, so it grows with the square of the depth.
-    // Angle is the drift the rider starts to catch, Swing how fast the bars
-    // may turn the body against its own path. Settle is how firmly the rider
-    // steadies the tail on firm ground and Float how little they can on sand.
+    // Share is how much of that force the rider asks of the front, and Swing how
+    // fast hips, pegs and throttle turn the body against its own path. Settle is
+    // how firmly the rider steadies the tail on firm ground and Float how little
+    // they can on sand.
     private readonly record struct Hold(double Firm, double Sand, double Plow, double Knee,
-        double Yield, double Angle, double Swing, double Settle, double Float);
+        double Yield, double Share, double Swing, double Settle, double Float);
     private static readonly Hold[] Holds =
     [
-        new(1.26, 1.06, 17, .12, .42, .38, 1.1, 5.5, 4.6),
-        new(1.24, 1.04, 12, .13, .45, .40, 1.05, 5.4, 4.6),
-        new(1.30, 1.02, 18, .13, .45, .44, .85, 4.3, 3.4),
-        new(1.26, 1.12, 12, .13, .44, .40, .95, 4.7, 5),
-        new(1.28, 1.00, 18, .13, .46, .44, .85, 4.3, 3.3),
-        new(1.26, 1.00, 17, .14, .47, .42, .95, 4.2, 3.3)
+        new(1.26, 1.06, 5, .12, .25, .64, .66, 5.5, 4.6),
+        new(1.24, 1.04, 5, .13, .27, .70, 1.85, 5.4, 4.6),
+        new(1.30, 1.02, 12.5, .13, .27, .70, 1.2, 4.3, 3.4),
+        new(1.26, 1.05, 5, .13, .265, .70, 2.1, 4.7, 5),
+        new(1.28, 1.00, 12.5, .13, .275, .70, 1.2, 4.3, 3.3),
+        new(1.26, 1.00, 12, .14, .28, .70, 1.3, 4.2, 3.3)
     ];
 
     // Mud is a film of slurry over a sticky body. Film is the friction of a
@@ -188,7 +189,7 @@ public partial class VehicleDynamics
     private readonly record struct Mire(double Film, double Lug, double Side, double Suck);
     private static readonly Mire[] Mires =
     [
-        new(.30, .46, .18, .08), new(.29, .48, .34, .12), new(.28, .52, .33, .08),
+        new(.30, .46, .33, .08), new(.29, .48, .34, .12), new(.28, .52, .33, .08),
         new(.30, .48, .35, .09), new(.29, .54, .33, .10), new(.29, .58, .33, .11)
     ];
 
@@ -201,14 +202,7 @@ public partial class VehicleDynamics
     // tail round the nose.
     private double Pivot => _frontHold * _turn.Press;
 
-    // At a walk the front pushes a wedge ahead of it before the sand resists.
-    // Pressed on against its brake, it already stands behind one.
-    private double Knee(double flow, bool driven)
-    {
-        ref readonly var hold = ref Holds[_kind];
-        double push = driven ? 0 : .45 * (1 - Smooth(3, 13, Abs(_speed))) * (1 - Pivot);
-        return Mix(hold.Knee, hold.Yield * (1 + push), flow);
-    }
+    private double Knee(double flow) => Mix(Holds[_kind].Knee, Holds[_kind].Yield, flow);
 
     private (double Mu, double Bite, double SideGrip) Material(in Patch p, double cover, double salt,
         double density, double normalY, double wear)
@@ -315,7 +309,7 @@ public partial class VehicleDynamics
     // rear axle step out under power and tuck back in when the throttle shuts.
     private double Sideways(in Patch p, double along, double mu, double bite)
     {
-        double knee = Knee(p.Flow, p.Driven);
+        double knee = Knee(p.Flow);
         double least = p.Driven ? 2 : 2 - 1.2 * Pivot;
         double across = Abs(p.Side) / (Max(least, Abs(along)) * knee);
         // Firm ground lets go for good once the tire slides across it.
@@ -324,12 +318,14 @@ public partial class VehicleDynamics
         double spin = p.Slip > 0 ? 1 : _drift;
         double drive = Abs(p.Slip) * bite / Max(.1, mu);
         double total = Sqrt(drive * drive + across * across);
-        double share = Abs(p.Side) / Max(.01, Sqrt(p.Side * p.Side + p.Slip * p.Slip));
+        // Knobs keep some hold across their spin, so the further the tail swings
+        // out the harder it is to push on.
+        double share = Pow(Abs(p.Side) / Max(.01, Sqrt(p.Side * p.Side + p.Slip * p.Slip)), .5 + .5 * Pivot);
         // A spinning tread keeps cutting an edge into fresh sand to lean on.
         // Swept round a braked nose it finds none and has only friction.
-        double edge = (.3 - .1 * p.Mud) * (1 - Pivot);
+        double edge = (.2 - .07 * p.Mud) * (1 - Pivot);
         double sliding = Min(hold, Max(edge, share * Min(1, total)));
-        return Mix(hold, sliding, spin * Smooth(.8, 3.6, total)) * (1 - .42 * _drift);
+        return Mix(hold, sliding, spin * Smooth(.8, 3.6, total)) * (1 - .5 * _drift);
     }
 
     // A blow crushes the ground and the tire. Neither holds or drags any
@@ -357,18 +353,18 @@ public partial class VehicleDynamics
         double support = Support(p);
         double budget = Budget = support * mu, sideBudget = support * grip;
         // A turned front tire driven against its brake leans on its wedge as well.
-        if (!driven) sideBudget *= 1 + Pivot * Brake;
+        if (!driven) sideBudget *= 1 + 1.4 * Pivot * Brake;
         double used = Sideways(p, along, mu, bite);
         double lateral = -Sign(side) * used * sideBudget;
 
-        // A buried sidewall shoves sand ahead of it and leans on any bank it
-        // has thrown up. A loose rut wall falls away instead of steering.
+        // A buried sidewall shoves sand ahead of it along the length that faces
+        // the slide and leans on any bank it has thrown up. A tread that spins
+        // digs most of that wedge away.
         double angle = Abs(side) / Max(2, Abs(along));
-        double broad = Abs(side) / Sqrt(side * side + along * along + .25);
-        double buried = plow * broad;
-        double shove = support * Holds[_kind].Plow * buried * buried * (1 - .55 * mud);
+        double facing = Abs(side) / Sqrt(side * side + along * along + .25);
+        double shove = support * Holds[_kind].Plow * plow * plow * facing * (1 - .55 * mud);
         shove += support * .38 * berm * Smooth(.05, .4, angle);
-        if (driven) shove *= 1 - .4 * Smooth(2, 10, Abs(slip));
+        if (driven) shove *= 1 - (.6 + .4 * Pivot) * (1 - Abs(side) / Sqrt(side * side + slip * slip + .01)) * Smooth(1, 6, Abs(slip));
         lateral += Clamp(edge, -.37, .37) * load * .58 * p.Trench * (1 - .9 * p.Flow);
         double delay = .012 + p.Loose * (driven ? .022 : .017);
         SideForce = Mix(previousSide, lateral - Sign(side) * shove, 1 - Exp(-_dt / delay));
@@ -376,7 +372,7 @@ public partial class VehicleDynamics
         // A tire dragged nearly broadside digs in and pushes from its foot,
         // which can trip the machine. One that still rolls climbs out of its
         // own furrow, and firm ground offers little to dig into.
-        Wall = caught * Smooth(.4, 3, Abs(side)) * (.4 + .6 * p.Flow) * (1 - .6 * mud);
+        Wall = caught * Smooth(1.25, 12, Abs(side)) * (.4 + .6 * p.Flow) * (1 - .6 * mud);
         float y = (float)Clamp(SideForce, -sideBudget - shove, sideBudget + shove);
         float x = (float)(slip * _rest * bite);
         double spare = budget * Sqrt(Max(0, 1 - .85 * used * used));

@@ -17,20 +17,25 @@ public partial class VehicleDynamics
     private readonly record struct Poise(double Lean, double Hold, double Damp, double Legs, double Rise);
     private static readonly Poise[] Poises =
     [
-        new(.92, 76, 10.9, 1, 16), new(.14, 51, 6.1, 3, 24), new(0, 26, 3, 0, 0),
-        new(.14, 44, 5, 4, 24), new(0, 30, 3, 0, 0), new(0, 28, 3, 0, 0)
+        new(.92, 76, 10.9, 1, 16), new(.14, 51, 6.1, 3, 31), new(0, 26, 3, 0, 0),
+        new(.14, 44, 5, 4, 31), new(0, 30, 3, 0, 0), new(0, 28, 3, 0, 0)
     ];
 
     // The tires turn the machine and bring it back in line. The rider only
     // steadies how fast the body swings against its own path, firmly on hard
     // ground and hardly at all where sand, mud or water gives nothing to hold on to.
-    // The hips steer a raised front wheel.
+    // Hips and pegs throw the tail a little with the bars, more under full power
+    // or with a light front, and stop once it is well out.
     private double YawAcceleration(double path, double angular)
     {
         ref readonly var hold = ref Holds[_kind];
         double settle = Mix(hold.Settle, hold.Float, Max(_flow, Smooth(.2, .8, Buoyed))) * Smooth(1, 6, _turn.GroundSpeed);
         settle *= (1 + .6 * _turn.Pace) * (1 - .6 * _mire);
-        double acceleration = (path + _swing - angular) * settle;
+        double front = _quad ? (_wheels[0].force + _wheels[1].force) / 2 : _wheels[0].force;
+        double thrown = Max(Max(Smooth(.5, 1, Throttle), _mire), 1 - Smooth(.1, .7, front / _rest));
+        double swing = BarInput * hold.Swing * (.3 + .7 * thrown) * (1 - .5 * _turn.Pace) * (1 - .86 * Min(1, Buoyed));
+        swing *= 1 - Smooth(.2, .6, -SlipAngle * Sign(BarInput)) * (1 - .5 * Pivot);
+        double acceleration = (path + swing - angular) * settle;
         if (Fronts == 0) acceleration += (BarInput * 1.2 - angular) * 3;
         return acceleration;
     }
@@ -92,9 +97,10 @@ public partial class VehicleDynamics
         if (!caged && FrontHold > 0)
         {
             // Holding the front brake with the rear spinning, a rider leans over
-            // the bars to pin the front and kicks the tail round with one leg.
+            // the bars to pin the front and kicks the tail round with one leg. The
+            // wide footrests of a quad give it a longer lever.
             weight = Min(1, weight + .8 * FrontHold);
-            Moment += basis.Y * (float)(500 * Clamp(1.8 * BarInput - local.Y, -1, 1) * FrontHold * Abs(BarInput) * footing);
+            Moment += basis.Y * (float)((_quad ? 650 : 500) * Clamp(1.8 * BarInput - local.Y, -1, 1) * FrontHold * Abs(BarInput) * footing);
         }
         // With the tail high over the front wheel nobody keeps hanging over the
         // bars. The hips go back.

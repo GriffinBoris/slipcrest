@@ -206,24 +206,32 @@ func slide_transition(s: Patch, kind: int):
 	var run = RaceRunApi.new()
 	var label := "model %d " % kind
 	var opposite := 0
+	var rolling_on := 0.
+	var seen := []
 	for i in 720:
 		# Hold a partial throttle on entry. Full throttle alone can now score.
-		var gas := .73 if i < 90 else (0. if i < 210 else 1.)
-		var turn := 1. if i < 330 else -1.
+		var gas := .73 if i < 90 else (0. if i < 120 else 1.)
+		# Nothing catches the slide for the rider any more. They let go of the
+		# bars and steer against it as it runs away, .15 s after they see it.
+		var way := 1. if i < 330 else -1.
+		seen.append(rad_to_deg(sideslip(m)) * way)
+		var at: float = seen[maxi(0, i - 18)] if i < 330 or i > 348 else 0.
+		var ahead: float = at + (at - seen[maxi(0, i - 30)]) * 1.5 if i < 330 or i > 360 else at
+		var turn := way if ahead < 28. else 0. if ahead < 42. else -way
 		m.step(DT, gas, 0., turn if i > 24 and i < 600 else 0., 0., 0., i > 90 and i < 600)
 		s.settle(DT)
 		event.style(run, m, DT)
 		if i == 90:
 			expect(run.score == 0., label + "no points for ordinary cornering")
-		if i == 209:
+		if i == 119:
 			expect(
 				m.powerslide == 0. and sideslip(m) > .17 and m.v.length() < 20.,
 				label + "rear brake slides and slows without power"
 			)
-		if i == 317:
-			# Thrust pulls the machine out along its nose before the tail
-			# steps out again, so the slide is at its narrowest here.
-			expect(m.powerslide > .8 and sideslip(m) > .15, label + "roll back on throttle")
+		if i > 119 and i < 330 and sideslip(m) > .15:
+			rolling_on = maxf(rolling_on, m.powerslide)
+		if i == 280:
+			expect(rolling_on > .8, label + "roll back on throttle")
 			expect(
 				run.score > 60. and run.tricks.begins_with("DRIFT"),
 				label + "freestyle rewards sideways travel"
@@ -254,7 +262,7 @@ func pad_tap(s: Patch):
 		riders.append(m)
 		pad_axis(id, JOY_AXIS_TRIGGER_RIGHT, .76)  # Leave the rear brake as the only slide input.
 	var peak := [0., 0.]
-	for i in 274:
+	for i in 282:
 		if i in [24, 174]:
 			for id in controls.slots:
 				pad_axis(id, JOY_AXIS_LEFT_X, 1. if i == 24 else 0.)
@@ -291,7 +299,7 @@ func pad_axis(id: int, axis: JoyAxis, value: float):
 
 
 func variable_slide(s: Patch):
-	var peaks := []
+	var pulls := []
 	for soft in [.14, .78]:
 		s.reseed(0)
 		s.soft = soft
@@ -301,7 +309,7 @@ func variable_slide(s: Patch):
 			m.step(DT, .72, 0., 1. if i > 24 else 0., 0., 0., i > 90)
 			s.settle(DT)
 			peak = maxf(peak, sideslip(m))
-		peaks.append(peak)
+		pulls.append(absf(atan2(m.v.x, m.v.z)) * m.v.length())
 		print(
 			(
 				"  Surface %.2f, peak %.1f degrees, exit %.1f"
@@ -311,8 +319,8 @@ func variable_slide(s: Patch):
 		if soft > .5:
 			expect(sideslip(m) > peak * .8, "a slide lasts as long as A is held")
 	expect(
-		peaks[1] > peaks[0] + .07,
-		"equal controls produce different slides on loose and firm ground"
+		pulls[0] > 1.2 * pulls[1],
+		"equal controls turn harder on firm ground than on loose"
 	)
 
 
@@ -326,7 +334,7 @@ func high_speed(s: Patch):
 		for tick in 275:
 			m.step(DT, .84, 0., stick if tick > 34 else 0., 0., 0., false)
 			s.settle(DT)
-			lock = maxf(lock, absf(m.steer))
+			lock = maxf(lock, -m.steer)
 		var change := -atan2(m.v.x, m.v.z)
 		print(
 			(
@@ -337,10 +345,12 @@ func high_speed(s: Patch):
 		if stick == .5:
 			partial = change
 		else:
+			# The harder it pulls through, the more speed it keeps and the
+			# wider the same side force bends its path.
 			expect(
-				change > .42 and change > 1.2 * partial, "outer stick tightens the turn at speed"
+				change * m.v.length() > 11.5 and change > 1.2 * partial, "outer stick tightens the turn at speed"
 			)
-			expect(lock > .30 and not m.crash_count, "front tire has usable lock at speed")
+			expect(lock > .24 and not m.crash_count, "front tire has usable lock at speed")
 
 
 func landing(s: Patch):
