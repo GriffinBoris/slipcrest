@@ -83,7 +83,7 @@ public partial class Sand : RefCounted
             {
                 _haul = value;
                 vegetation.Clear();
-                this.field.Survey(value);
+                this.field.HaulRoads = value?.RoadMap;
                 clear_bed();
             }
         }

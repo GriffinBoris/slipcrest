@@ -9,15 +9,9 @@ public partial class TerrainField
 {
     private const int Side = 2048;
     internal static readonly Vector2 Garage = new(-214, -238), Mine = new(338, 370), Jumps = new(-484, 390);
-    private byte[] _roads = [];
+    internal byte[]? HaulRoads;
 
-    public void Survey(Slipcrest.Delivery.DeliveryRoute? route)
-    {
-        _roads = route?.RoadMap ?? [];
-        _surveyed = route != null;
-    }
-
-    internal double Track(double x, double z) => Max(1 - Trail(x, z) / 8, _surveyed ? TrackMap(_roads, x, z) : 0);
+    internal double Track(double x, double z) => Max(1 - Trail(x, z) / 8, HaulRoads != null ? TrackMap(HaulRoads, x, z) : 0);
 
     internal static double TrackMap(byte[] map, double x, double z)
     {
@@ -87,7 +81,7 @@ public partial class TerrainField
             return z <= Coast.Blend ? shore : Mix(shore, Dunes(x, z), Smooth(Coast.Blend, Coast.Start, z));
         }
         double h = Dunes(x, z) + ReliefChange(x, z);
-        if (_surveyed && Abs(x - 149) < 94 && Abs(z + 123) < 174) return Basin(new((float)x, (float)z), h);
+        if (HaulRoads != null && Abs(x - 149) < 94 && Abs(z + 123) < 174) return Basin(new((float)x, (float)z), h);
         if (Abs(x) < 12 && z is > 30 and < 65)
             return h + .55 * Smooth(30, 42, z) * (1 - Smooth(53, 65, z)) * (1 - Smooth(4, 12, Abs(x)));
         if (x is >= -536 and <= 426 && z is >= -326 and <= 810 && (x < -120 || x > 249))
@@ -101,9 +95,9 @@ public partial class TerrainField
         var strata = Sundial(x, z);
         double pad = Ground(x, z), road = Max(pad, .95 * strata.X), press = 0, mx = 0;
         double d = Min(8, 12 * (1 - strata.Y));
-        if (_surveyed)
+        if (HaulRoads != null)
         {
-            d = Min(d, 8 * (1 - TrackMap(_roads, x, z)));
+            d = Min(d, 8 * (1 - TrackMap(HaulRoads, x, z)));
             if (Abs(x - 149) < 58 && Abs(z + 123) < 138)
             {
                 mx = Prepared(new((float)x, (float)z));

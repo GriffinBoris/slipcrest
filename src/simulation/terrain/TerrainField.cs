@@ -15,7 +15,6 @@ public partial class TerrainField : RefCounted
     private static readonly byte[] Relief = Read("relief", 1024 * 1024 * 4);
     private static readonly byte[] Wind = Read("windfield", Size * Size * 4);
     private static readonly byte[] Banks = Read("drifts", 512 * 512 * 4);
-    private bool _surveyed;
 
     internal static byte[] Read(string name, int length)
     {
@@ -115,7 +114,7 @@ public partial class TerrainField : RefCounted
         double deposit = Clamp(1 + .69 * flow.B - .47 * flow.A, .21, 1.36);
         double bank = Clamp(.64 + .59 * flow.A - .18 * flow.B, .14, 1.18);
         double swell = 0;
-        if (_surveyed)
+        if (HaulRoads != null)
         {
             double u = (a + 2.45 * dz + .32 * flow.B) * .5, v = (b - 2.45 * dx + .32 * flow.A) * .5;
             var shelf = SampleMap(Banks, 512, 211 * u - 117 * v + 37, 117 * u + 211 * v + 291);
@@ -138,7 +137,7 @@ public partial class TerrainField : RefCounted
         double curl = Cos(2743 * u + 2292 * v + 1.47 * swell + 2.2 * flow.A);
         double chop = Sin(6113 * v - 1032 * u + 1.87 * curl + fold);
         double height = (.038 * swell + .017 * curl + .008 * chop) * (.33 + .79 * softness);
-        if (_surveyed) height *= .45 + .47 * Smooth(-.42, .55, flow.B - .68 * flow.A);
+        if (HaulRoads != null) height *= .45 + .47 * Smooth(-.42, .55, flow.B - .68 * flow.A);
         height *= 1 - .86 * Playa(x, z);
         return new Vector2((float)(height + ReliefAt(x, z, flow)), (float)softness);
     }
