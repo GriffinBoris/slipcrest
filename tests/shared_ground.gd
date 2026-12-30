@@ -234,7 +234,10 @@ func ordering():
 		a.finish(pair)
 	expect(a.history[1].size() + spec.FriendLinkHeader + 4 <= spec.FriendLinkMtu, "eight wheel batch fits a datagram")
 	expect(stream.receive(3, a.history[3]) and stream.drain(b) and stream.missing and b.ticks == 0, "wait for missing batch")
-	expect(stream.receive(1, a.history[1]) and stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
+	expect(stream.receive(1, a.history[1]), "receive the delayed prefix")
+	var ack := PackedByteArray(RideStateApi.request(GAS, true, 0, 0, stream))
+	expect(ack[7] == 1 and ack.decode_u32(12) == 1 and stream.played == 0, "report the next gap before playing the prefix")
+	expect(stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
 	var broken: PackedByteArray = a.history[2].duplicate()
 	broken.encode_float(5, NAN)
 	expect(not stream.receive(2, broken) and not stream.receive(2, a.history[2].slice(0, -1)), "reject malformed contact")
@@ -256,6 +259,10 @@ func ordering():
 	tx.soil.acknowledge(a, 3, false)
 	tx.soil.flush(tx, a, 690)
 	expect(tx.sent_batches.size() == 5 and a.history.is_empty(), "acknowledged batches retire")
+	tx.soil.sent = 34
+	expect(tx.soil.channel.BeginSend(true,700)==19 and tx.soil.channel.BeginSend(true,701)==0,
+		"cover later holes once while waiting for the old gap")
+	expect(tx.soil.channel.BeginSend(false,950)==0, "the ordered relay never sends UDP repairs")
 
 
 const Recorder = preload("res://tests/fixtures/SharedGroundRecorder.cs")
