@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Audio;
 
 namespace Slipcrest.Runtime;
 
@@ -68,17 +69,18 @@ public partial class RideGame
     // Retain the requested resources so subsequent loads in constructors,
     // vehicle swaps and distant views are cache hits, including in a PCK.
     private readonly List<Resource> _assets = [];
+    private readonly Queue<string> _pending = [];
     private readonly List<string> _requests = [];
 
-    private void RequestAssets(string directory)
+    private void FindAssets(string directory)
     {
         foreach (string entry in ResourceLoader.ListDirectory(directory))
         {
             string path = directory.PathJoin(entry);
-            if (entry.EndsWith('/')) RequestAssets(path);
-            else if (Path.GetExtension(path) is ".glb" or ".res" or ".png" or ".hdr" or ".jpg" or ".wav" or ".gdshader")
+            if (entry.EndsWith('/')) FindAssets(path);
+            else if (Path.GetExtension(path) is ".glb" or ".res" or ".png" or ".hdr" or ".jpg" or ".gdshader")
             {
-                if (ResourceLoader.LoadThreadedRequest(path) == Error.Ok) _requests.Add(path);
+                _pending.Enqueue(path);
             }
         }
     }
@@ -92,24 +94,36 @@ public partial class RideGame
             _assets.Add(ResourceLoader.LoadThreadedGet(path) ?? throw new InvalidDataException(path));
             _requests.RemoveAt(i);
         }
+        // Limit concurrent uploads. Asking for the entire library at once
+        // blocks a single draw on all the textures completed by the workers.
+        while (_requests.Count < 6 && _pending.TryDequeue(out string? next))
+        {
+            if (ResourceLoader.LoadThreadedRequest(next) != Error.Ok) throw new InvalidDataException(next);
+            _requests.Add(next);
+        }
         return _requests.Count == 0;
     }
 
     private void PrepareAssets(LoadingSteps steps)
     {
-        Task? simulation = null;
+        Task? workers = null;
         steps.Add("Reading the landscape", 3, () =>
         {
-            simulation = Task.Run(_warm_simulation);
-            RequestAssets("res://assets");
+            workers = Task.WhenAll(Task.Run(_warm_simulation), Task.Run(AudioBank.Prepare));
+            FindAssets("res://assets");
+            CollectAssets();
         });
-        steps.Add("Preparing shaders", 4, () => RequestAssets("res://shaders"));
+        steps.Add("Preparing shaders", 4, () =>
+        {
+            FindAssets("res://shaders");
+            CollectAssets();
+        });
         sand.Prepare(steps);
         steps.Add("Loading models and textures", 16, CollectAssets);
-        steps.Add("Preparing the suspension", 5, () =>
+        steps.Add("Preparing engines and suspension", 5, () =>
         {
-            if (!simulation!.IsCompleted) return false;
-            simulation.GetAwaiter().GetResult();
+            if (!workers!.IsCompleted) return false;
+            workers.GetAwaiter().GetResult();
             return true;
         });
         if (GroundMesh.rings == null)

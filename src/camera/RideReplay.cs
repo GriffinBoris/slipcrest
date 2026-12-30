@@ -171,6 +171,25 @@ public partial class RideReplay : RefCounted
         }
     }
 
+    // Forward+ can copy the current frame without draining the GPU queue.
+    // Keep Godot's image conversion for other render targets and test captures.
+    private static async Task<Image> Capture(ViewportTexture texture)
+    {
+        var device = RenderingServer.GetRenderingDevice();
+        if (device == null) return texture.GetImage();
+        var rid = RenderingServer.TextureGetRdTexture(texture.GetRid());
+        if (!rid.IsValid) return texture.GetImage();
+        using var format = device.TextureGetFormat(rid);
+        if (format.Format is not (RenderingDevice.DataFormat.R8G8B8A8Unorm or RenderingDevice.DataFormat.R8G8B8A8Srgb))
+            return texture.GetImage();
+
+        var copy = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = Callable.From<byte[]>(copy.SetResult);
+        if (device.TextureGetDataAsync(rid, 0, ready) != Error.Ok) return texture.GetImage();
+        byte[] pixels = await copy.Task;
+        return Image.CreateFromData((int)format.Width, (int)format.Height, false, Image.Format.Rgba8, pixels);
+    }
+
     public async void photo(RideGame game)
     {
         taking = true;
@@ -183,10 +202,10 @@ public partial class RideReplay : RefCounted
         string directory = ProjectSettings.GlobalizePath(game.demo ? "res://build/060" : "user://photos");
         DirAccess.MakeDirRecursiveAbsolute(directory);
         string file = directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "Slipcrest-{0}-{1}.png", (int)Time.GetUnixTimeFromSystem(), (long)Time.GetTicksMsec()));
-        using Image output = game.views[0].As<SubViewport>().GetTexture().GetImage();
-        // Keep the viewport readback on the render thread. The captured image
-        // is private, so compression and file IO can run during playback.
-        Error result = game.demo ? output.SavePng(file) : await Task.Run(() => output.SavePng(file));
+        var texture = game.views[0].As<SubViewport>().GetTexture();
+        bool immediate = game.demo;
+        using Image output = immediate ? texture.GetImage() : await Capture(texture);
+        Error result = immediate ? output.SavePng(file) : await Task.Run(() => output.SavePng(file));
         last_photo = result == Error.Ok ? file : "";
         taking = false;
         if (!GodotObject.IsInstanceValid(game)) return;
