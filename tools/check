@@ -187,11 +187,11 @@ if __name__ == "__main__":
     # first so the tests that follow still run the debug assembly.
     subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo", "-c", "ExportRelease"], cwd=ROOT, check=True)
     subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo"], cwd=ROOT, check=True)
-    # Cold workers compress the complete terrain library for two GPU formats.
-    # Leave room in the 35-minute CI job for all suites and the CPU benchmark.
+    # A GitHub worker with no saved textures compresses the whole library for
+    # two GPU formats, which has taken more than 20 minutes.
     start = monotonic()
     print("Importing Godot resources…", flush=True)
-    run("import", ["--single-threaded-scene", "--import"], timeout=1200)
+    run("import", ["--single-threaded-scene", "--import"], timeout=2700)
     print(f"Imported Godot resources in {monotonic() - start:.1f}s.", flush=True)
     # Keep room for Godot's worker threads and the editor on small machines.
     default_jobs = max(1, min(3, (os.cpu_count() or 1) // 2))
