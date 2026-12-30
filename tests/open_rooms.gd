@@ -1,6 +1,7 @@
 extends SceneTree
 # Exercise the published room envelope without a network dependency. Live
 # socket, membership and rejoin checks are in room_ride and room_camp.
+static var spec = preload("res://tests/RideFixtures.cs").new()
 const Game=preload("res://src/main.tscn")
 const Room=preload("res://src/network/RoomRide.cs")
 const TreeLab=preload("res://tests/ForestFixture.cs")
@@ -72,7 +73,7 @@ func away():
 		var r=a.session.rally
 		r.extra.alternate=true
 		b.session.rally.receive(b,1,r.packet(a))
-		expect(b.session.rally.extra.pins.get(1)==at and at==Vector2(0,-2562),"distant pin received")
+		expect(b.session.rally.extra.pins.get(1)==at and at==spec.PlaceAt(15),"distant pin received")
 		map(b)
 		b.atlas.index=b.atlas.rows.find_custom(func(row): return row[0].ends_with(" pin"))
 		b.press(-2,"cam")
@@ -127,6 +128,12 @@ func departure():
 	r.tick(b)
 	expect(b.site==15 and r.epoch==0,"beacons cannot move a rider after launch")
 	leave(b)
+	for site in [16,17,18,19,20,21]:
+		b=room(2,2)
+		b.session.room.incoming.append(beacon(a,1,site))
+		b.session.tick(b)
+		expect(b.site==site and b.session.origin==spec.PlaceAt(site),"new departure %d survives relay" % site)
+		leave(b)
 	for invalid in [0,7,14,13,255]:
 		b=room(2,2)
 		var msg:PackedByteArray=beacon(a,1,15)
@@ -148,7 +155,7 @@ func grid(seed:int):
 		for seat in 10:
 			g.session.room.seats={1:seat}
 			map(g, false)
-			for i in zone-14: g.press(-2,"down")
+			g.atlas.index=g.atlas.rows.find_custom(func(row): return row[0]==spec.PlaceName(zone))
 			g.press(-2,"cam")
 			var m=g.riders[0]
 			var p:=Vector2(m.p.x,m.p.z)
