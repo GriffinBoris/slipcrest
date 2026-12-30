@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Terrain;
 using static System.Math;
 
 namespace Slipcrest.World;
@@ -12,6 +13,10 @@ public partial class Strewn : Node3D
     /// <summary>What the survey knows of a place besides its height. Shares go from
     /// zero to one, Inland counts metres from the shore and Track is the wear of a way.</summary>
     internal readonly record struct Land(Color Tint, float Sand, float Lava, float Sandstone, float Salt, float Wet, float Inland, float Track);
+
+    /// <summary>The same from the survey of the island.</summary>
+    internal static Land Survey(double x, double z) => new(Island.Tint(x, z).SrgbToLinear(), (float)Island.Share(x, z, Soil.Sand), (float)Island.Share(x, z, Soil.Lava),
+        (float)Island.Share(x, z, Soil.Sandstone), (float)Island.Share(x, z, Soil.Salt), (float)Island.Moisture(x, z), Island.Shore(x, z).X, (float)Island.Wear(x, z));
 
     /// <summary>A place under consideration. Slope is the rise per metre, Down points
     /// down it and Draw is a number between zero and one that belongs to the square.</summary>

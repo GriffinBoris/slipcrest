@@ -16,8 +16,9 @@ def tube(kit):
     s = way / way[-1]
     wide = 5.0 + 0.75 * noise(np.stack([way, 0 * way], -1), 46, 3, 2)
     high = 6.6 + 0.7 * noise(np.stack([way, 0 * way], -1), 38, 8, 2)
-    # Level below the fallen roof, then steadily down to the cinders.
-    first, last = 39.6, 100.9
+    # Level below the fallen roof, then steadily down to the cinders. Only the bend
+    # counts: both ends take their heights from the ground.
+    first, last = 49.0, 103.4
     fall = np.interp(way, [0, 32, way[-1] - 72, way[-1] - 34, way[-1]], [first, first + 4.6, last - 1.2, last - 0.6, last])
     fall = np.convolve(np.pad(fall, 6, mode="edge"), np.ones(13) / 13, "valid")
     rise = (fall - (first + (last - first) * s)) * smooth(0, 6, way) * smooth(0, 6, way[-1] - way)

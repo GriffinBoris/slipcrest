@@ -1,44 +1,22 @@
 using Godot;
+using Slipcrest.Simulation.Terrain;
 using Slipcrest.World;
 
 namespace Slipcrest.Runtime;
 
 /// <summary>A landmark on its piece of the island under the game's own sky, for
-/// looking at and timing one at a time. The survey comes from the folder in
-/// ISLAND_SURVEY. Without it the ground is flat.</summary>
+/// looking at and timing one at a time.</summary>
 public partial class LandmarkStage : Node3D
 {
-    private const int Side = 4096;
     private readonly DesertSky _sky = new();
-    private byte[] _height = [], _tint = [], _cover = [], _state = [], _shore = [];
     private Transform3D _anchor;
     public Landmarks Landmarks { get; private set; } = null!;
     private Landmarks.Site _site;
     private Strewn? _strewn;
 
-    internal double Ground(double x, double z)
-    {
-        if (_height.Length == 0) return 0;
-        double u = Math.Clamp((x + 4096) / 2, 0, Side - 2), v = Math.Clamp((z + 4096) / 2, 0, Side - 2);
-        int i = (int)u, j = (int)v;
-        double At(int a, int b) => BitConverter.ToUInt16(_height, 2 * (a + b * Side)) / 128.0 - 64;
-        double f = u - i, g = v - j;
-        return (At(i, j) * (1 - f) + At(i + 1, j) * f) * (1 - g) + (At(i, j + 1) * (1 - f) + At(i + 1, j + 1) * f) * g;
-    }
-
-    private Color Tint(double x, double z)
-    {
-        if (_tint.Length == 0) return new Color(.8f, .66f, .47f);
-        int i = Math.Clamp((int)Math.Round((x + 4096) / 4), 0, 2047), j = Math.Clamp((int)Math.Round((z + 4096) / 4), 0, 2047), n = 4 * (i + j * 2048);
-        return new Color(_tint[n] / 255f, _tint[n + 1] / 255f, _tint[n + 2] / 255f).SrgbToLinear();
-    }
-
-    internal Strewn.Land Land(double x, double z)
-    {
-        int at = Math.Clamp((int)Math.Round((x + 4096) / 4), 0, 2047) + 2048 * Math.Clamp((int)Math.Round((z + 4096) / 4), 0, 2047);
-        return new(Tint(x, z), _cover[8 * at] / 255f, _cover[8 * at + 4] / 255f, _cover[8 * at + 5] / 255f, _cover[8 * at + 6] / 255f,
-            _state[4 * at] / 255f, (_shore[2 * at] - 128) * 4, _tint[4 * at + 3] / 255f);
-    }
+    internal static double Ground(double x, double z) => Island.Height(x, z);
+    private static Color Tint(double x, double z) => Landmarks.Soil(x, z);
+    internal static Strewn.Land Land(double x, double z) => Strewn.Survey(x, z);
 
     /// <summary>Everything that lies about within so many metres of the stage.</summary>
     public int strew(double half)
@@ -73,15 +51,6 @@ public partial class LandmarkStage : Node3D
     /// <summary>A name is a landmark, or a place without one as x,z.</summary>
     public int raise(string name, int climate, double sea)
     {
-        var folder = System.Environment.GetEnvironmentVariable("ISLAND_SURVEY");
-        if (!string.IsNullOrEmpty(folder))
-        {
-            _height = File.ReadAllBytes(Path.Combine(folder, "height.bin"));
-            _tint = File.ReadAllBytes(Path.Combine(folder, "tint.bin"));
-            _cover = File.ReadAllBytes(Path.Combine(folder, "cover.bin"));
-            _state = File.ReadAllBytes(Path.Combine(folder, "state.bin"));
-            _shore = File.ReadAllBytes(Path.Combine(folder, "shore.bin"));
-        }
         AddChild(_sky);
         _sky.quality(true);
         _sky.conditions(climate, 0, []);

@@ -11,7 +11,7 @@ GREY, PALE_GREY, STEEL_GREEN = (0.50, 0.50, 0.48), (0.56, 0.55, 0.52), np.array(
 HALF, HIGH, ARCH = 3.6, 4.6, 0.42
 LID = 7.0
 # Where each gun room opens in the cliff: along it, out of it, and what became of the gun.
-ROOMS = [(-68, -38.5, "gun"), (-28, -35.0, "lost"), (12, -31.0, "gun")]
+ROOMS = [(-74, -35.0, "gun"), (-34, -30.0, "lost"), (12, -35.0, "gun")]
 DEEP = 14.0
 ROOM, CEILING = 6.0, 5.0
 

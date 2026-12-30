@@ -16,8 +16,8 @@ public partial class Landmarks : Node3D
         new("calloway", new(2396, 380), .16f),
         new("lugger", new(2276, -720), 2.1f),
         new("lantern", new(2560, -2640), 2.5f),
-        new("battery", new(-2238.6f, -933.4f), .960f, 22),
-        new("lava", new(-878.6f, -138.1f), .868f, 16),
+        new("battery", new(-2230, -935), .97f, 22),
+        new("lava", new(-925, -160), .61f, 16),
         new("kite", new(60, 670), .35f, 55),
         new("saltworks", new(-1400, 2070), .12f, 75),
         new("stacks", new(-2296, 1583), 0, 5),
@@ -59,6 +59,9 @@ public partial class Landmarks : Node3D
         paint.SetShaderParameter("grain", Grain.Value);
         return paint;
     }
+
+    /// <summary>The linear colour of the bare ground.</summary>
+    internal static Color Soil(double x, double z) => Island.Tint(x, z).SrgbToLinear();
 
     /// <summary>Stand every landmark on the ground.</summary>
     internal void Raise(Func<double, double, double> ground, Func<double, double, Color> soil)

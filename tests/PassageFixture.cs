@@ -10,9 +10,6 @@ namespace Slipcrest.Runtime;
 /// and then on the island.</summary>
 public partial class PassageFixture : RefCounted
 {
-    private const int Side = 4096;
-    private byte[] _height = [];
-
     // Forty metres of hill over a slope.
     private static double Hill(double x, double z) => 20 + 3 * Sin(x * .05) + .04 * z + 24 * Exp(-(x * x + z * z * .3) / 3200);
 
@@ -191,24 +188,10 @@ public partial class PassageFixture : RefCounted
         return new() { ["hits"] = hits, ["bad"] = bad, ["missed"] = missed, ["worst"] = worst, ["bytes"] = GC.GetAllocatedBytesForCurrentThread() - bytes };
     }
 
-    /// <summary>Read the island, or answer false where it has not been baked.</summary>
-    public bool Island()
-    {
-        var folder = System.Environment.GetEnvironmentVariable("ISLAND_SURVEY") ?? ProjectSettings.GlobalizePath("res://assets/island");
-        var file = Path.Combine(folder, "height.bin");
-        if (!File.Exists(file)) return false;
-        _height = File.ReadAllBytes(file);
-        return _height.Length == Side * Side * 2;
-    }
+    /// <summary>Whether the island has been baked here.</summary>
+    public bool Island() => Godot.FileAccess.FileExists("res://assets/island/height.bin");
 
-    private double Ground(double x, double z)
-    {
-        double u = Math.Clamp((x + 4096) / 2, 0, Side - 2), v = Math.Clamp((z + 4096) / 2, 0, Side - 2);
-        int i = (int)u, j = (int)v;
-        double At(int a, int b) => BitConverter.ToUInt16(_height, 2 * (a + b * Side)) / 128.0 - 64;
-        double f = u - i, g = v - j;
-        return (At(i, j) * (1 - f) + At(i + 1, j) * f) * (1 - g) + (At(i, j + 1) * (1 - f) + At(i + 1, j + 1) * f) * g;
-    }
+    private static double Ground(double x, double z) => Simulation.Terrain.Island.Height(x, z);
 
     public string[] Tunnels => [.. Landmarks.Sites.Where(site => new LandmarkModel(site.Model).Bores.Length > 0).Select(site => site.Model)];
 
