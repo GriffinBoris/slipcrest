@@ -119,7 +119,7 @@ public partial class RideCodec : RefCounted
         data[Clock + 10] = Unit(driver.SettledDemand);
         data[Clock + 11] = Unit(driver.Drift);
         data[Clock + 12] = Unit(driver.SlideControl);
-        data[Clock + 13] = Signed(driver.Stoppie);
+        // Byte 13 is spare.
         data[Clock + 14] = (byte)((driver.RearBalance ? 1 : 0) | (driver.Flying ? 2 : 0));
         data[Clock + 15] = Unit(driver.TowLoad);
         if (tow != null)
@@ -188,7 +188,6 @@ public partial class RideCodec : RefCounted
         driver.SettledDemand = data[Clock + 10] / 255d;
         driver.Drift = data[Clock + 11] / 255d;
         driver.SlideControl = data[Clock + 12] / 255d;
-        driver.Stoppie = unchecked((sbyte)data[Clock + 13]) / 127d;
         driver.RearBalance = (data[Clock + 14] & 1) != 0;
         driver.Flying = (data[Clock + 14] & 2) != 0;
         driver.TowLoad = data[Clock + 15] / 255d;

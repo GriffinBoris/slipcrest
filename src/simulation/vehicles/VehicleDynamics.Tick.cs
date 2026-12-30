@@ -130,7 +130,7 @@ public partial class VehicleDynamics
         }
         else if (!Scraping)
         {
-            Stoppie = SideLoad = 0;
+            SideLoad = 0;
             RearBalance = false;
             Flight(local, turn, roll);
             if (!Flying) JumpOrigin = Position;

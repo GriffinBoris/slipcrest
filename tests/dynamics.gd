@@ -5,6 +5,8 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 # Drive the production solver at the same fixed rate as the game.
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
+const Hill = preload("res://tests/fixtures/HillDriveHill.cs")
+const Reaction = preload("res://tests/fixtures/reaction.gd")
 const DT := 1. / 120.
 var failures := 0
 var checks := 0
@@ -23,6 +25,7 @@ func _initialize():
 		test_balance(kind)
 		# A cage keeps its driver and rolls on. The rolling suite covers that.
 		if kind != spec.MachineRail:
+			test_stoppie(kind)
 			test_crash(kind)
 		test_options(kind)
 	test_collision()
@@ -53,6 +56,7 @@ func test_balance(kind: int):
 	var sand := Sand.new()
 	var m = MachineApi.Create(sand, kind)
 	m.spawn(Vector2.ZERO)
+	var driver := Reaction.new()
 	var nose := 0
 	var tail := 0
 	var raised := true
@@ -65,7 +69,9 @@ func test_balance(kind: int):
 			pitch = -1.
 		if i >= 248 and i < 404:
 			pitch = 1.
-		var brake := 1. if i >= 248 and i < 410 else 0.
+		var brake := 0.
+		if i >= 248 and i < 410:
+			brake = driver.trigger(driver.tilt(m, -1.), .42, .7, 2.)
 		m.step(DT, 1. if i < 248 else 0., brake, 0., pitch, 0., false)
 		sand.settle(DT)
 		if m.stunt == "":
@@ -105,6 +111,47 @@ func test_balance(kind: int):
 		expect(min_clearance > .015 and peak_front > .28 and peak_rear > .2, "axle clearances")
 	expect(m.crash_count == 0 and m.stunt == "" and m.grounded, "both axles returned")
 	print("  Wheelie %.2f s, stoppie %.2f s" % [nose * DT, tail * DT])
+
+
+# Brake force and the rider's weight lift the tail. A pad or a keyboard can hold
+# it there, braking alone keeps it down and too much of both goes over the front.
+func test_stoppie(kind: int):
+	var ground := Hill.new()
+	ground.grade = 0.
+	ground.loose = .3
+	var held := PackedFloat64Array()
+	for way in 4:
+		ground.reseed(0)
+		var m = MachineApi.Create(ground, kind)
+		m.spawn(Vector2.ZERO)
+		while m.v.z < 13.:
+			m.step(DT, 1., 0., 0., 0., 0., false)
+			ground.settle(DT)
+		var driver := Reaction.new()
+		var up := 0
+		var peak := 0.
+		for i in 360:
+			var tilt := driver.tilt(m, -1.)
+			var brake := 1.
+			if way == 0:
+				brake = driver.trigger(tilt, .42, .7, 2.)
+			elif way == 1:
+				brake = driver.key(tilt, .45)
+			var moving: bool = m.v.z > .8
+			m.step(DT, 0., brake if moving else 0., 0., 1. if way != 2 and moving else 0., 0., false)
+			ground.settle(DT)
+			peak = maxf(peak, asin(clampf(-m.basis.z.y, -1., 1.)))
+			up += int(m.stunt == "Stoppie")
+			if m.crash_count:
+				break
+		held.append(up * DT)
+		if way < 2:
+			expect(up > 54 and m.crash_count == 0, "stoppie held by hand %d %d" % [kind, way])
+		elif way == 2:
+			expect(up == 0 and peak < .2, "braking alone keeps the tail down " + str(kind))
+		else:
+			expect(m.crash_count == 1, "too much brake and weight goes over " + str(kind))
+	print("  Stoppie from 13 m/s, pad %.2f s, keys %.2f s" % [held[0], held[1]])
 
 
 func test_crash(kind: int):

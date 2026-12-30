@@ -48,7 +48,7 @@ public partial class VehicleDynamics
     {
         Parked = RearBalance = Bogged = ClutchPressed = Digging = Flying = false;
         Stunt = "";
-        Stoppie = Spinup = ClimbLoad = SlideControl = Powerslide = PowerOversteer = SlipAngle = 0;
+        Spinup = ClimbLoad = SlideControl = Powerslide = PowerOversteer = SlipAngle = 0;
         Dug = Drift = SettledDemand = FrontHold = BogLevel = TowLoad = Boost = Clutch = Shaft = 0;
         Work = SurfacePulse = Skid = Air = Throttle = Brake = 0;
         AirHold = default;
