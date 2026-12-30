@@ -15,18 +15,19 @@ public partial class EngineSound : Node
     private RideGame? _game;
     private Vector3 _right;
     private int _kind, _side, _gear;
-    private double _gas, _charge, _boost, _effort, _revs, _scatter, _impact, _bump, _landing;
-    private bool _started, _clutch, _crash, _loaded, _frozen, _wet, _grounded;
+    private double _gas, _charge, _boost, _spin, _effort, _revs, _scatter, _impact, _bump, _landing;
+    private bool _started, _clutch, _crash, _loaded, _frozen, _wet;
     private bool _running;
     public GArray players = new();
     public int exhaust, lane;
     public double doppler = 1;
-    private double _volume, _flutter, _drift, _hold;
+    private double _volume, _flutter, _drift, _hold, _awake;
     // Beats of the exhaust in a second at the red line, and in the recording of
     // the idling engine. A single fires every other turn, a V8 four times a turn.
-    private readonly record struct Note(double Top, double Idle, double Chest);
+    // The heavier the crank, the slower it follows a wheel that breaks loose.
+    private readonly record struct Note(double Top, double Idle, double Chest, double Eager);
     private static readonly Note[] Notes =
-        [new(105, 15, 0), new(80, 11.5, 0), new(185, 32, .3), new(150, 48, .15), new(195, 27, .35), new(225, 42, .75)];
+        [new(105, 15, 0, 15), new(80, 11.5, 0, 13), new(185, 32, .3, 7), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6)];
     private static ReadOnlySpan<double> Motor => [1, .91, 1.07, .88, 1.04];
     private Clip Idling => (Clip)(_kind * 3);
     private Clip Starter => (Clip)(_kind * 3 + 2);
@@ -131,8 +132,8 @@ public partial class EngineSound : Node
     private void MotorSound(Machine m, double dt, bool helmet, bool remote)
     {
         double rpm = m.disabled > 0 ? 1400 : Clamp(m.rpm, 900, 11000);
-        // The ear follows the crank, not every slip of the clutch.
-        _revs = _started ? _revs + (rpm - _revs) * (1 - Exp(-dt * 20)) : rpm;
+        ref readonly var note = ref Notes[_kind];
+        _revs = _started ? _revs + (rpm - _revs) * (1 - Exp(-dt * note.Eager)) : rpm;
         rpm = _revs;
         double throttle = Abs(m.throttle);
         double torque = Abs(m.shaft_torque) / Max(1, m.mass * m.pull * m.physics.Wheels[^1].radius);
@@ -147,7 +148,6 @@ public partial class EngineSound : Node
             _drift = _mix.Between(-.005, .005);
         }
         _flutter += (_drift - _flutter) * (1 - Exp(-dt * 8));
-        ref readonly var note = ref Notes[_kind];
         double beat = rpm / 9500 * note.Top * Motor[m.motor] * (1 + _flutter);
         double pipe = power * (helmet ? .68 : 1);
         // Orbiting the camera brings the front intake and rear pipe across
@@ -155,25 +155,34 @@ public partial class EngineSound : Node
         double along = _right.Dot(m.basis.Z);
         double rear = (helmet ? -.06 : -.15) - .32 * along;
         double front = .18 + .29 * along;
-        double pull = Mathf.SmoothStep(1650, 2750, rpm);
-        Loop(Idling, Bus.Engine, .85 * pipe * Sqrt(1 - pull), beat / note.Idle, rear);
+        double pull = Mathf.SmoothStep(1600, 3400, rpm);
+        // The engine catches while the starter still turns it.
+        _awake = _started || remote ? _awake + dt : 0;
+        double crank = remote ? 0 : (double)AudioBank.Samples[(int)Starter].Length / AudioBank.Rate;
+        double caught = Mathf.SmoothStep(.1 * crank, .75 * crank + .01, _awake);
+        Loop(Idling, Bus.Engine, .85 * pipe * Sqrt(1 - pull) * caught, beat / note.Idle, rear);
         _mix.Drive(_kind, beat * doppler, _gas * (2 - _gas), pipe * Sqrt(pull) * (.74 + .3 * Min(1, rpm / 8000)) * _volume, rear, note.Chest);
         if (remote) return;
 
-        if (!_started) Hit(Starter, .47);
+        if (!_started) Hit(Starter, .36);
         if (_started && _gear != m.gear) Hit(Clip.Shift, .13);
         if (_started && _clutch != m.clutch_pressed) Hit(Clip.Clutch_In, .07);
         if (_kind == Machine.UTV)
         {
-            Loop(Clip.Spool, Bus.Engine, .035 * m.boost, .5 + .3 * m.boost, front);
+            // The wheel of the turbo takes a moment to spin up, and sings on as it runs down.
+            _spin += (m.boost - _spin) * (1 - Exp(-dt * (m.boost > _spin ? 2.2 : 1.5)));
+            Loop(Clip.Spool, Bus.Engine, .065 * _spin * _spin, .6 + _spin * (.4 + .5 * rpm / 9500), front);
             if (throttle > .23) _charge = Min(1.2, _charge + dt);
             if (_loaded && throttle < .18 && _boost > .19 && rpm > 3600)
             {
-                Hit(Clip.Valve, (.04 + .12 * _boost) * (.4 + .6 * _charge), 1.05 - .2 * _charge, front);
+                Hit(Clip.Valve, (.03 + .07 * _boost) * (.4 + .6 * _charge), 1.05 - .2 * _charge, front);
                 _charge = 0;
             }
             _boost = Max(m.boost, _boost - dt * 1.4);
         }
+        // The supercharger is geared to the crank and only works hard under load.
+        if (_kind == Machine.TRUCK)
+            Loop(Clip.Blower, Bus.Engine, .19 * Mathf.SmoothStep(1800, 7000, rpm) * (.2 + .8 * _gas), rpm / 8200, front);
         if (throttle > .65) _loaded = true;
         if (throttle < .18) _loaded = false;
         _started = true;

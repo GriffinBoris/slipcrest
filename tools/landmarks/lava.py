@@ -128,10 +128,10 @@ def gully(kit, bore, first, last, seed):
 
 
 def icicles(kit, bore, gaps):
-    """Drips that froze on the roof."""
+    """Drips that froze on the roof, which ends well inside the bore."""
     rng = np.random.default_rng(3)
-    for i in range(420):
-        s = rng.uniform(16, bore.way[-1] - 22)
+    for i in range(380):
+        s = rng.uniform(28, bore.way[-1] - 33)
         row = bore.row(s)
         section = bore.at(row)
         a = rng.normal(0, 0.42)
