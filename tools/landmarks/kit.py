@@ -20,7 +20,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 # Kinds of surface, in the order relic.gdshader tests them.
-(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK) = range(16)
+(PLATE, STEEL, PAINT, SHEET, WOOD, CEMENT, WHITEWASH, LAVA, STONE, SANDSTONE, SALT, SAND, GLASS, LAMP, ROPE, BRICK, RIBBED) = range(17)
 # How a part stands: at the height of the anchor, with every vertex on the ground
 # below it or on the floor of a tunnel, or between both: metres above that floor
 # up to FIXED but never above the ground, and around TALL metres from the edge
@@ -85,6 +85,7 @@ class Kit:
         self.kind, self.age, self.tint = STEEL, 0.5, np.full(3, 0.5)
         self.parts, self.solids, self.places, self.marks = {}, [], [], []
         self.bores, self.holes = [], []
+        self.roofed = False  # placed pieces stand below a roof of this model
         self.open = None
         self.part("main")
 
@@ -420,7 +421,7 @@ class Kit:
                     m["light"] = np.where(np.isnan(m["light"]), seen, m["light"])
                 if group is fixed:
                     # What stands in a tunnel is as dark as its place.
-                    inside = [i for i, p in enumerate(self.places) if self.parts[p[0]]["seat"] == LINED]
+                    inside = [i for i, p in enumerate(self.places) if self.parts[p[0]]["seat"] == LINED or self.roofed]
                     if inside:
                         spots = np.array([(self.places[i][1], 0.7, self.places[i][2]) for i in inside])
                         dim = np.mean([tracer.light(spots, np.tile(unit(n), (len(spots), 1)), floor, ground, samples * 2, bounces, albedo)

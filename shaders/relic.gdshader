@@ -15,7 +15,7 @@ uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
 // The skylight at the place where a loose piece lies in a tunnel.
 instance uniform float within=1.;
-const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15;
+const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16;
 varying vec3 world;
 varying vec3 local;
 varying vec3 facing;
@@ -151,7 +151,7 @@ void fragment(){
 		slope=(ff.gr*2.-1.)*1.6;
 		rough=ff.b;
 	}
-	else if(k==PAINT||k==SHEET){
+	else if(k==PAINT||k==SHEET||k==RIBBED){
 		// The tint is the paint. It fails along drips and near the ground.
 		vec3 scan=texture(scans,vec3(metres*.5,2.)).rgb;
 		vec3 f=texture(form,vec3(metres*.5,2.)).rgb;
@@ -159,13 +159,20 @@ void fragment(){
 		float left=pow(scan.b*5.,.42)+.24*(broad-.5);
 		float stress=wear*.72-.02+.40*(run-.45)*upright+.25*wear*(1.-smoothstep(0.,1.2,local.y));
 		float bare=1.-smoothstep(stress-.12,stress+.10,left);
-		finish=.5*tint*(k==SHEET?.62+.5*fine:.80+.32*fine);
+		finish=.5*tint*(k!=PAINT?.62+.5*fine:.80+.32*fine);
 		finish=mix(finish,finish*vec3(.72,.47,.32),smoothstep(stress+.45,stress,left)*min(1.,wear*1.8));
 		finish*=1.-.30*smoothstep(.5,.8,run)*upright;
 		finish=mix(finish,rust,bare);
-		metal=k==SHEET?.55*(1.-bare):0.;
-		rough=mix(k==SHEET?.42+.3*fine:.58+.2*fine,f.b,bare);
+		metal=k!=PAINT?.55*(1.-bare):0.;
+		rough=mix(k!=PAINT?.42+.3*fine:.58+.2*fine,f.b,bare);
 		slope=(f.rg*2.-1.)*mix(.35,1.4,bare);
+		if(k==RIBBED){
+			// Waves of large sheets, a quarter of a metre long, are too many to model.
+			float turn=metres.x*25.1327;
+			float seen=1.-smoothstep(.05,.13,length(vec2(ux.x,uy.x)));
+			slope.x+=.42*seen*sin(turn);
+			finish*=1.-seen*.16*(1.-cos(turn));
+		}
 	}
 	else if(k==WOOD||k==ROPE){
 		vec2 q=metres*vec2(1.35,.62);
@@ -224,7 +231,7 @@ void fragment(){
 	else finish=sand*tint*(.74+.52*fine)*(.86+.28*broad);
 
 	// Blown sand and salt lie on ledges and stick to wet feet.
-	if(k<SALT||k==ROPE||k==BRICK){
+	if(k<SALT||k>=ROPE){
 		float dust=smoothstep(.55,.95,up.y)*(k==LAVA?.15:k==PLATE?.34:.62)*smoothstep(.02,.3,open)+(1.-smoothstep(-.1,.05+.9*fine*broad,local.y))*.4*(k==LAVA?0.:1.);
 		dust*=.25+1.05*smoothstep(.25,.75,fine);
 		finish=mix(finish,sand*.82,clamp(dust,0.,.8));
