@@ -20,7 +20,7 @@ public partial class FriendLink : RefCounted
     // directory, port mapping or listener until the player explicitly creates a ride.
     // The invitation identifies a host. It is not encryption. The host must approve.
     public const int PORT = 42963;
-    public const int VERSION = 7;
+    public const int VERSION = 8;
     public const int MTU = 1024;
     public const int HEADER = 20;
     public string release = ProjectSettings.GetSetting("application/config/version", "").AsString();
@@ -148,19 +148,17 @@ public partial class FriendLink : RefCounted
         return site == Places.Heron && !WashSupported ? Places.Launch : Places.Get(site).Id;
     }
 
-    public bool prepare_world(byte[] profile, int seed_number, int zone, int sky)
+    public bool prepare_world(byte[] profile, int zone, int sky)
     {
         if ((uint)zone > byte.MaxValue || (uint)sky > byte.MaxValue) return false;
-        Array.Resize(ref world, 6);
-        BinaryPrimitives.WriteUInt32LittleEndian(world.AsSpan(0), (uint)seed_number);
-        world[4] = (byte)zone;
-        world[5] = (byte)sky;
+        // The directory still requires the original six-byte envelope.
+        world = [0, 0, 0, 0, (byte)Places.Get(zone).Id, (byte)sky];
         return Accepts(world) && valid_ride(profile);
     }
 
-    public virtual bool host(string ip, byte[] profile, int seed_number, int zone, int sky)
+    public virtual bool host(string ip, byte[] profile, int zone, int sky)
     {
-        if (string.IsNullOrEmpty(scope(ip)) || !prepare_world(profile, seed_number, zone, sky))
+        if (string.IsNullOrEmpty(scope(ip)) || !prepare_world(profile, zone, sky))
         {
             return false;
         }

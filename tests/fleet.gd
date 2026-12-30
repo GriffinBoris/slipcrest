@@ -1,9 +1,8 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var DropsApi = load("res://src/gameplay/Drops.cs")
 # Use the real garage and riding code to show a loaded rail, a sport quad
-# and the same seeded valley in solo and both two-player layouts.
+# and the same valley in solo and both two-player layouts.
 const DT := 1. / 120.
 var game
 var tick := 0
@@ -21,10 +20,7 @@ func setup():
 	root.add_child(game)
 	game.selection = [2, 3]
 	game.layout = 1
-	game.world_seed = 74105
-	game.sand.reseed(game.world_seed)
-	game.wild = DropsApi.scout(game.sand)
-	game.site = spec.DropsWild
+	game.site = 4
 	game.showcase()
 	physics_frame.connect(drive)
 

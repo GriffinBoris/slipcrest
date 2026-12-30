@@ -52,7 +52,7 @@ func check():
 func sprint(sand: Sand, kind: int, motor: int, power: int) -> int:
 	sand.reseed(0)
 	var m = MachineApi.Create(sand, kind, [0, motor, power, 0, 0])
-	m.spawn(spec.ParksSites[5])
+	m.spawn(spec.PlaceAt(18))
 	for i in 240:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		sand.settle(DT)

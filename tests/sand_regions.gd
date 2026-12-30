@@ -18,7 +18,7 @@ func shot(site:Vector2,axis:Vector2,tag:String,h:float,distance:float):
 	demo.film.spawn(m,atan2(dir.x,dir.y))
 	for k in 6:
 		game.update_scene(.016)
-		demo.works.render_live(game,.016)
+		demo.works.render_live(game)
 		demo.film.shot(eye,aim,57.)
 		await process_frame
 		RenderingServer.force_draw(false,1./30.)

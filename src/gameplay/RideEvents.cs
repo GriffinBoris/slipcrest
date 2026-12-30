@@ -56,7 +56,7 @@ public partial class RideEvents : Node3D
     public Vector2 origin = Vector2.Zero;
     public double direction = 0.0;
     public Vector2[] course = Array.Empty<Vector2>();
-    public GDict worlds = new GDict();
+    public Vector2[] saved_course = [];
     public GDict records = new GDict();
     public int credits = 0;
     public GArray gates = new GArray();
@@ -78,32 +78,24 @@ public partial class RideEvents : Node3D
     public int last_score = 0;
     public bool visible_ghost = true;
     public double width = 10.0;
-    public int race_seed = 0;
 
     public void restore(ConfigFile cfg)
     {
         credits = Math.Max(0, cfg.GetValue("playground", "credits", 0).AsInt32());
-        Variant routes = cfg.GetValue("playground", "routes", new GDict());
-        if (routes.VariantType == Variant.Type.Dictionary)
+        var route = cfg.GetValue("playground", "course", Array.Empty<Vector2>());
+        if (!cfg.HasSectionKey("playground", "course") && cfg.HasSectionKey("playground", "routes"))
         {
-            var saved = routes.AsGodotDictionary();
-            foreach (Variant key in saved.Keys)
-            {
-                Variant route = saved[key];
-                if (route.VariantType != Variant.Type.PackedVector2Array) continue;
-                var path = route.AsVector2Array();
-                if (path.Length is < 3 or > 25) continue;
-                bool valid = true;
-                for (int j = 0; j < path.Length; j++)
-                {
-                    if (!path[j].IsFinite() || (j > 0 && path[j].DistanceTo(path[j - 1]) < 14.95))
-                    {
-                        valid = false;
-                        break;
-                    }
-                }
-                if (valid) worlds[key] = route;
-            }
+            var legacy = cfg.GetValue("playground", "routes");
+            var slot = cfg.GetValue("game", "seed", 0);
+            if (legacy.VariantType == Variant.Type.Dictionary)
+                legacy.AsGodotDictionary().TryGetValue(slot, out route);
+        }
+        if (route.VariantType == Variant.Type.PackedVector2Array)
+        {
+            var path = route.AsVector2Array();
+            if (path.Length is >= 3 and <= 25 && path.All(p => p.IsFinite()) &&
+                path.Skip(1).Select((p, i) => p.DistanceTo(path[i])).All(d => d >= 14.95))
+                saved_course = path;
         }
         Variant stats = cfg.GetValue("playground", "records", new GDict());
         if (stats.VariantType == Variant.Type.Dictionary)
@@ -120,7 +112,7 @@ public partial class RideEvents : Node3D
     {
         cfg.SetValue("playground", "credits", credits);
         cfg.SetValue("playground", "records", records);
-        cfg.SetValue("playground", "routes", worlds);
+        cfg.SetValue("playground", "course", saved_course);
         cfg.SetValue("playground", "ghost", visible_ghost);
     }
 
@@ -173,7 +165,6 @@ public partial class RideEvents : Node3D
     public void prepare(int mode, Vector2 pos, double yaw, Sand world, int count)
     {
         stop();
-        race_seed = world.world_seed;
         kind = mode;
         origin = pos;
         direction = yaw;
@@ -218,9 +209,8 @@ public partial class RideEvents : Node3D
         else if (kind == CUSTOM)
         {
             limit = 180.0;
-            Vector2[] saved = worlds[race_seed].AsVector2Array();
-            origin = saved[0];
-            course = saved[1..];
+            origin = saved_course[0];
+            course = saved_course[1..];
             Vector2 along = course[0] - origin;
             direction = Math.Atan2(along.X, along.Y);
         }
@@ -243,12 +233,12 @@ public partial class RideEvents : Node3D
         {
             // Use the on-disk route identity, including its start.
             int[] points = Array.Empty<int>();
-            foreach (Vector2 point in worlds[race_seed].AsVector2Array())
+            foreach (Vector2 point in saved_course)
             {
                 Append(ref points, (int)Math.Round((double)(point.X * 10.0), MidpointRounding.AwayFromZero));
                 Append(ref points, (int)Math.Round((double)(point.Y * 10.0), MidpointRounding.AwayFromZero));
             }
-            record_id += string.Format(CultureInfo.InvariantCulture, "_{0}_{1}", race_seed, (long)GD.Hash(points));
+            record_id += $"_{GD.Hash(points)}";
         }
         race.Prepare(kind, origin, width, limit, course, count, record_id, records);
         for (int i = 0; i < count; i++)
@@ -297,9 +287,7 @@ public partial class RideEvents : Node3D
         {
             return false;
         }
-        Vector2[] route = new Vector2[] { origin };
-        AppendRange(ref route, course);
-        worlds[race_seed] = route;
+        saved_course = [origin, .. course];
         return true;
     }
 
@@ -444,7 +432,7 @@ public partial class RideEvents : Node3D
 
     public string ghost_path(string profile)
     {
-        string key = record_key(kind) + (kind == CUSTOM ? "-" + race_seed.ToString() : "");
+        string key = record_key(kind);
         return System.IO.Path.ChangeExtension(profile, null) + "-ghost-" + key + ".dat";
     }
 

@@ -27,7 +27,7 @@ func advance():
 		if frame:
 			game.garage()
 		game.sand.reseed(0)
-		game.site = spec.RideGameParkStart if frame == 246 else 0
+		game.site = 20 if frame == 246 else 0
 		game.launch()
 	var m = game.riders[0]
 	for i in 4:
@@ -44,8 +44,8 @@ func advance():
 			if frame >= 129:
 				pitch = -1.
 		else:
-			# Match the Wall Run approach in tests/freeride.gd.
-			var crest: float = game.start_at(spec.RideGameParkStart).y + 108.
+			# Match the Six Pack approach.
+			var crest: float = game.start_at(20).y + 34.
 			if takeoff < 0 and m.p.z >= crest and m.air >= .14:
 				takeoff = tick
 			if takeoff >= 0:

@@ -41,11 +41,14 @@ func load_game():
 func run():
 	var old := ConfigFile.new()
 	old.set_value("game", "seed", 12345)
+	old.set_value("game", "site", 8)
+	old.set_value("playground", "routes", {12345: PackedVector2Array([Vector2.ZERO, Vector2(0, 24), Vector2(0, 80)])})
 	old.set_value("game", "vehicle0", 1)
 	old.set_value("workshop", "r0_model1", [1, 2, 0, 1])
 	old.set_value("stats", "distance", 745.)
 	old.save(profile)
 	var g = load_game()
+	expect(g.site == 0 and g.event.saved_course.size() == 3, "retired drop and last custom course")
 	expect(g.mileage == 745. and g.builds[0][1] == [1, 2, 0, 1, 0], "upgrade old four-part profile")
 	select_item(g, "Workshop")
 	select_item(g, "Pressure", "left")
@@ -89,10 +92,6 @@ func run():
 		)
 		g.pause_ride()
 		select_item(g, "Garage")
-	select_item(g, "Dune seed", "right")
-	expect(g.sand.tiles.is_empty() and g.saved_marks.is_empty(), "independent new seed")
-	select_item(g, "Dune seed", "left")
-	expect(g.sand.tiles.size() == cells and g.saved_marks.size() == 1, "revisiting a modified seed")
 	rescue(g)
 	expect(
 		g.sand == s and s.clock == t and s.tiles.size() == cells,
@@ -171,14 +170,14 @@ func rescue(g):
 
 
 func damage_check(store):
-	var path: String = store.path_for(12345)
+	var path: String = store.path_for(0)
 	var bytes := FileAccess.get_file_as_bytes(path)
 	expect(bytes.size() > 100, "nonempty compressed file")
 	if bytes.size() > 100:
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_buffer(bytes.slice(0, bytes.size() - 3))
 		f.close()
-		var blank = SandApi.Create(12345)
+		var blank = SandApi.Create(0)
 		expect(
 			not store.restore(blank) and blank.tiles.is_empty(),
 			"corrupt tail cannot restore partial terrain"

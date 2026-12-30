@@ -32,12 +32,12 @@ func run():
 		var bad := truck.duplicate()
 		bad[i] = 255
 		expect(not FriendLinkApi.valid_ride(bad), "reject unknown part")
-	expect(not FriendLinkApi.valid_world(PackedByteArray([1, 0, 0, 0, 7, 0])), "no remote save-specific drops")
+	expect(FriendLinkApi.valid_world(PackedByteArray([1, 0, 0, 0, 7, 0])), "legacy envelope remains readable")
 	expect(not FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 0, 6])), "unknown weather")
 	expect(FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 14, 0])), "Heron Wash")
-	expect(not FriendLinkApi.valid_world(PackedByteArray([0, 0, 0, 0, 15, 0])), "unknown park")
-	expect(not a.prepare_world(mx, 242700, 14, 3), "Heron Wash is only playable offline")
-	expect(a.host("127.0.0.1", mx, 242700, 12, 3), "local listener")
+	expect(a.prepare_world(mx, 255, 0) and a.world[4] == 0, "unknown drop falls back to launch")
+	expect(not a.prepare_world(mx, 14, 3), "Heron Wash is only playable offline")
+	expect(a.host("127.0.0.1", mx, 18, 3), "local listener")
 	var bad_guest := Link.new()
 	var bad_pin := "%06d" % ((int(a.invite.right(6)) + 1) % 1000000)
 	expect(bad_guest.join(a.invite.left(10) + bad_pin, truck), "incorrect PIN presented")
@@ -61,7 +61,7 @@ func run():
 	await create_timer(.03).timeout
 	b.poll()
 	expect(a.phase == "riding" and b.phase == "riding", "host lets one guest in")
-	expect(b.theirs == mx and b.world == a.world, "same vehicles, seed, drop and sky")
+	expect(b.theirs == mx and b.world == a.world, "same vehicles, drop and sky")
 	if b.phase == "riding":
 		var message := PackedByteArray([4, 7, 2])
 		b.transmit(message, false)
@@ -83,7 +83,7 @@ func run():
 	expect(a.phase == "" and a.socket == null, "disconnect closes listener")
 	a.stop()
 	var stale := Link.new()
-	expect(stale.host("127.0.0.1", mx, 1, 1, 1), "socket reusable")
+	expect(stale.host("127.0.0.1", mx, 1, 1), "socket reusable")
 	stale.last_heard = -400000
 	stale.poll()
 	expect(stale.phase == "" and stale.socket == null, "abandoned invitation expires")

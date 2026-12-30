@@ -46,21 +46,15 @@ func test_garage():
 	root.add_child(g)
 	g.store_path = SAVE
 	change(g, "Screen")
-	change(g, "Dune seed")
-	var peak := Vector2(5310., -4536.)
-	var ridge: Vector2 = g.wild
-	var original: float = g.sand.height(peak.x, peak.y)
-	g.sand.add(Vector2i(2, 4), .244)
-	change(g, "Dune seed")
-	expect(g.wild != ridge and g.site == spec.DropsWild, "changing seed selects a new starting ridge")
-	expect(g.world_seed == 2 and g.sand.world_seed == 2, "seed selector")
-	expect(g.sand.tiles.is_empty() and g.sand.pending_slopes == 0, "clean terrain on reseed")
-	expect(
-		absf(original - g.sand.height(peak.x, peak.y)) > .01, "seed changes the visible landscape"
-	)
-	change(g, "Dune seed", "left")
-	expect(g.start_at(g.site) == ridge, "same seed restores the same ridge")
-	expect(g.sand.height(peak.x, peak.y) == original, "same seed reproduces terrain")
+	expect("Dune seed" not in g.rows(), "one survey")
+	var visited := {}
+	for id in spec.PlaceIds:
+		expect(g.site == id and not visited.has(id), "unique place " + str(id))
+		visited[id] = g.start_at(id)
+		change(g, "Drop zone")
+	expect(g.site == 0 and visited.size() == 13, "one circuit of all starts")
+	for id in [-1, 3, 6, 8, 9, 10, 11, 12, 13, 255]:
+		expect(g.start_at(id) == Vector2.ZERO and g.place_name(id) == "Launch Valley", "retired drop " + str(id))
 	for n in 3:
 		change(g, "Rider 1", "left")
 	change(g, "Rider 2")
@@ -104,7 +98,7 @@ func test_garage():
 	g.store_path = SAVE
 	root.add_child(g)
 	g.demo = true
-	expect(g.world_seed == 1 and g.selection == [3, 2] and g.layout == 1, "garage save loaded")
+	expect(g.site == 0 and g.selection == [3, 2] and g.layout == 1, "garage save loaded")
 	expect(
 		g.builds[1][2] == [2, 0, 0, 2, 0] and g.builds[0][3] == [1, 1, 1, 1, 1], "separate saves"
 	)
@@ -117,8 +111,8 @@ func test_garage():
 		"ride uses builds"
 	)
 	expect(
-		g.riders[0].sand == g.riders[1].sand and g.riders[0].sand.world_seed == 1,
-		"same seeded world"
+		g.riders[0].sand == g.riders[1].sand and g.riders[0].sand.world_seed == 0,
+		"same survey"
 	)
 	var ok := true
 	for n in 280:

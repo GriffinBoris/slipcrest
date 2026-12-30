@@ -198,7 +198,7 @@ public partial class RideAtlas : RefCounted
             DesertSite site = siteValue.As<DesertSite>();
             if (p.DistanceSquaredTo(site.center) < 1156.0)
             {
-                string key = g.world_seed.ToString() + "_" + site.seed_id.ToString();
+                string key = "0_" + site.seed_id.ToString();
                 if (visits.Count < 512)
                 {
                     visits[key] = new GArray { site.title, site.center };
@@ -228,7 +228,7 @@ public partial class RideAtlas : RefCounted
         }
         Machine m = g.riders[0].As<Machine>();
         RandomNumberGenerator rng = new RandomNumberGenerator();
-        rng.Seed = (ulong)(g.world_seed ^ (calls * 37 + day));
+        rng.Seed = (ulong)(calls * 37 + day);
         for (int i = 0; i < 48; i++)
         {
             Vector2 at = flat(m) + Vector2.FromAngle((float)(rng.Randf() * Math.Tau)) * rng.RandfRange(80.0f, 225.0f);
@@ -274,8 +274,10 @@ public partial class RideAtlas : RefCounted
             OpenCourse(g);
             return;
         }
-        foreach (ref readonly var place in Places.All)
+        // Start the directory one step past Launch so the coast stays at the top.
+        for (int i = 1; i <= Places.All.Length; i++)
         {
+            ref readonly var place = ref Places.All[i % Places.All.Length];
             if (place.Id == Places.Heron && !g.sand.field.Flooded) continue;
             if (local(g) || g.inside_area(place.At))
                 rows.Add(new GArray { place.Name, place.At, true });
@@ -304,7 +306,7 @@ public partial class RideAtlas : RefCounted
             foreach (Variant key in visits.Keys)
             {
                 Variant v = visits[key];
-                if (key.AsString().StartsWith(g.world_seed.ToString() + "_") && v.VariantType == Variant.Type.Array && v.AsGodotArray().Count == 2 && v.AsGodotArray()[0].VariantType == Variant.Type.String && v.AsGodotArray()[1].VariantType == Variant.Type.Vector2)
+                if (key.AsString().StartsWith("0_") && v.VariantType == Variant.Type.Array && v.AsGodotArray().Count == 2 && v.AsGodotArray()[0].VariantType == Variant.Type.String && v.AsGodotArray()[1].VariantType == Variant.Type.Vector2)
                 {
                     rows.Add(new GArray { v.AsGodotArray()[0], v.AsGodotArray()[1], false });
                 }

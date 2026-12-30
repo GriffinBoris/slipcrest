@@ -18,7 +18,7 @@ func draw():
 		g.advance(DT,[[.57,0.,0.,0.,0.,false]])
 		CopperRunApi.tick(demo.route, g, DT)
 	g.update_scene(4.*DT)
-	demo.works.render_live(g,4.*DT)
+	demo.works.render_live(g)
 	RenderingServer.force_draw(false,4.*DT)
 
 func section(site:String, position:Vector2):

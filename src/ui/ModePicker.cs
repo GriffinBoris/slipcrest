@@ -87,7 +87,7 @@ public partial class ModePicker : RefCounted
 
     public static bool locked(RideGame g, string id)
     {
-        return id == "Custom race" && !g.@event.worlds.ContainsKey(g.world_seed);
+        return id == "Custom race" && g.@event.saved_course.Length == 0;
     }
 
     public static int activity(string id)

@@ -55,17 +55,21 @@ public partial class TrailStore : RefCounted
         return true;
     }
 
-    public bool restore(Sand world)
+    public bool restore(Sand world) => RestoreArchive(world, world.world_seed);
+
+    // An older profile names the last archive it rode. Read that file once
+    // against the fixed survey and write subsequent edits to the current slot.
+    internal bool RestoreArchive(Sand world, int slot)
     {
         saved_seed = -1;
         saved_at = -1.0;
         marks.Clear();
-        string path = path_for(world.world_seed);
+        string path = path_for(slot);
         if (!FileAccess.FileExists(path))
         {
             return true;
         }
-        GArray restored = TrailArchive.Restore(path, (uint)MAGIC, (uint)world.world_seed, world.soil);
+        GArray restored = TrailArchive.Restore(path, (uint)MAGIC, (uint)slot, world.soil);
         if (restored == null)
         {
             return false;
@@ -73,7 +77,7 @@ public partial class TrailStore : RefCounted
         world.revision += 1;
         world.sample_air();
         marks = restored;
-        saved_seed = world.world_seed;
+        saved_seed = slot;
         saved_edits = world.edits;
         saved_at = world.clock;
         return true;

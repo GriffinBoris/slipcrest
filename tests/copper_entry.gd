@@ -42,7 +42,7 @@ func run():
 	var garage=current_scene
 	garage.store_path="res://build/entry-test.cfg"
 	expect(garage.mode==spec.RideGameModeGarage and garage.rows()[0]=="Single Player","single player default")
-	var seed_before=garage.world_seed
+	var site_before=garage.site
 	await draw("garage")
 	pad(JOY_BUTTON_DPAD_DOWN)
 	pad(JOY_BUTTON_A)
@@ -99,7 +99,7 @@ func run():
 	await draw("return")
 	expect(current_scene.mode==spec.RideGameModeGarage and not current_scene.demo,"regular garage restored")
 	var saved:=ConfigFile.new()
-	expect(saved.load("res://build/entry-test.cfg")==OK and saved.get_value("game","seed")==seed_before,"free ride seed retained")
+	expect(saved.load("res://build/entry-test.cfg")==OK and saved.get_value("game","site")==site_before and not saved.has_section_key("game","seed"),"free ride start retained")
 	expect(not has_meta("copper_input") and not has_meta("copper_start"),"launch handoff consumed")
 	# Every alternative start must enter its own activity on the same pad.
 	for name in ["Red Basin MX", "Parks & games", "Online events"]:

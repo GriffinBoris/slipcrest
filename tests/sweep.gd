@@ -1,8 +1,7 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var DropsApi = load("res://src/gameplay/Drops.cs")
-# Two reproducible control inputs. Start at riding speed in Wild Dunes, then
+# Two reproducible control inputs. Start at riding speed in High Divide, then
 # take the first training jump from rest and use a short airborne roll input.
 const DT := 1. / 120.
 var game
@@ -21,10 +20,7 @@ func start():
 	game = load("res://src/main.tscn").instantiate()
 	game.demo = true
 	root.add_child(game)
-	game.world_seed = 275251
-	game.sand.reseed(game.world_seed)
-	game.wild = DropsApi.scout(game.sand)
-	game.site = spec.DropsWild
+	game.site = 4
 	game.launch()
 	var m = game.riders[0]
 	m.v = m.basis.z * 24.

@@ -112,7 +112,7 @@ public partial class RideGame
         else if (label == "Activity")
         {
             activity = Mathf.PosMod(activity + d, RideEvents.NAMES.Count);
-            while ((activity == RideEvents.CUSTOM && !@event.worlds.ContainsKey(world_seed)) || (activity == RideEvents.FOLLOW && layout == 0))
+            while ((activity == RideEvents.CUSTOM && @event.saved_course.Length == 0) || (activity == RideEvents.FOLLOW && layout == 0))
             {
                 activity = Mathf.PosMod(activity + d, RideEvents.NAMES.Count);
             }

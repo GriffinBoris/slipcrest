@@ -1,6 +1,5 @@
 extends SceneTree
 
-static var DropsApi = load("res://src/gameplay/Drops.cs")
 var game
 
 
@@ -21,15 +20,12 @@ func play():
 	game.demo = true
 	root.add_child(game)
 	game.selection = [2, 3]
-	game.world_seed = 74105
-	game.sand.reseed(game.world_seed)
-	game.wild = DropsApi.scout(game.sand)
 	game.showcase()
 	await shot("sand-rail")
 	game.home.enter(game,"Multiplayer")
 	game.home.enter(game,"Split screen")
 	game.home.enter(game,"Ride setup")
-	game.cursor = game.rows().find("Dune seed")
+	game.cursor = game.rows().find("Drop zone")
 	await shot("overlook")
 	game.press(-2, "back")
 	game.cursor = game.rows().find("Ride")

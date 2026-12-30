@@ -85,7 +85,7 @@ func run():
 	expect(g.active == 2 and g.layout == 2 and ev.credits == 325, "split drag pays both finishers")
 	expect(ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best, "each route keeps its record")
 	print(
-		"Salt Flats  ",
+		"Mirage Flats  ",
 		ev.message,
 		" 0-60 ",
 		ev.run[0].sixty,
@@ -227,12 +227,12 @@ func run():
 		(
 			g.event.credits == bank
 			and g.event.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best
-			and g.world_seed in g.event.worlds
+			and g.event.saved_course.size() == 3
 		),
 		"persistent rewards and route"
 	)
 	g.free()
-	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsCustom) + "-0", RideEventsApi.record_key(spec.RideEventsDrag)]:
+	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsCustom), RideEventsApi.record_key(spec.RideEventsDrag)]:
 		DirAccess.remove_absolute(
 			ProjectSettings.globalize_path(profile.get_basename() + "-ghost-" + str(key) + ".dat")
 		)

@@ -271,7 +271,7 @@ public partial class Workshop : RefCounted
                 {
                     continue;
                 }
-                int key = (int)((long)GD.Hash(new Vector3I(site.key.X, site.key.Y, g.world_seed)) & 0x7fffffff);
+                int key = (int)((long)GD.Hash(new Vector3I(site.key.X, site.key.Y, 0)) & 0x7fffffff);
                 if (row["places"].AsGodotArray().Contains(key) || row["places"].AsGodotArray().Count >= 8192)
                 {
                     continue;

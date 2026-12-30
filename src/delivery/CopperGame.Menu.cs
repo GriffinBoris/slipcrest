@@ -223,6 +223,6 @@ public partial class CopperGame
     private void RefreshView()
     {
         g.update_scene(0.0);
-        works.render_live(g, 0.0);
+        works.render_live(g);
     }
 }

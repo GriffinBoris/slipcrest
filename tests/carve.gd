@@ -15,8 +15,6 @@ func start():
 	game = load("res://src/main.tscn").instantiate()
 	game.demo = true
 	root.add_child(game)
-	game.world_seed = 275251
-	game.sand.reseed(game.world_seed)
 	game.selection[0] = 3
 	game.launch()
 	physics_frame.connect(drive)

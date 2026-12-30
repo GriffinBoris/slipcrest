@@ -27,7 +27,7 @@ func _initialize():
 
 	var host := Relay.new()
 	host.hosting = true
-	expect(host.prepare_world(kit, 3261, 2, 1), "supported loadout and host world")
+	expect(host.prepare_world(kit, 2, 1), "supported loadout and host world")
 	host.phase = "opening"
 	host._notice("CODE 00289938")
 	expect(host.phase == "hosting" and host.invite == "00289938", "leading zeros in invite")

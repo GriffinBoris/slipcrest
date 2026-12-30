@@ -1,14 +1,12 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var DropsApi = load("res://src/gameplay/Drops.cs")
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 static var SandApi = load("res://src/simulation/terrain/Sand.cs")
 const Atlas = preload("res://src/world/DesertMap.cs")
 const Life = preload("res://src/world/LivingDesert.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
-const Drops = preload("res://src/gameplay/Drops.cs")
 const KEY := Vector2i(0,-1000000)
 var checks := 0
 var failures := 0
@@ -25,17 +23,17 @@ func expect(ok: bool, detail: String):
 		printerr("FAIL ",detail)
 
 
-func streaming(sand, wild):
+func streaming(sand):
 	var a := Atlas.new()
 	var b := Atlas.new()
-	a.reset(sand,wild)
-	b.reset(sand,wild)
+	a.reset(sand)
+	b.reset(sand)
 	# Compare two land cells, then check that the old far-north cell
 	# is clear of offshore desert props.
 	var offshore := Vector2(-1928.,-3989.)
 	a.refresh(sand,[offshore])
 	expect(a.active.is_empty(),"open water contains no desert fauna or rocks")
-	var negative := Vector2(-3989.,-928.)
+	var negative := Vector2(-1500.,-928.)
 	a.refresh(sand,[Vector2.ZERO,negative])
 	b.refresh(sand,[negative,Vector2.ZERO])
 	var equal = a.active.size() == b.active.size()
@@ -50,7 +48,7 @@ func streaming(sand, wild):
 	var safe := true
 	var maximum := 0
 	for i in 60:
-		a.refresh(sand,[Vector2(i*300.-7300.,(i%7)*642.-4369.),negative])
+		a.refresh(sand,[Vector2((i%10)*375.-1750.,(i%7)*610.-1650.),negative])
 		maximum = maxi(maximum,a.active.size())
 		for k in a.active:
 			var site = a.active[k]
@@ -64,19 +62,19 @@ func streaming(sand, wild):
 	expect(styles.size()==6,"all habitats sampled")
 	a.refresh(sand,[Vector2.ZERO])
 	expect(a.active[KEY].landmarks==props,"same geometry after eviction")
-	for i in a.anchors.size():
-		a.refresh(sand,[a.anchors[i]])
+	for i in spec.PlaceIds.size():
+		a.refresh(sand,[spec.PlaceAt(spec.PlaceIds[i])])
 		var site = a.active[Vector2i(i,-1000000)]
 		expect(site.wildlife and site.landmarks.size()>0,"landmarks for drop %d"%i)
-	var other = SandApi.Create(711)
-	a.reset(other,DropsApi.scout(other))
+	var other = SandApi.Create(0)
+	a.reset(other)
 	a.refresh(other,[Vector2.ZERO])
-	expect(a.active[KEY].landmarks!=props,"new seed changes placement")
+	expect(a.active[KEY].landmarks==props,"fresh sessions have matching landmarks")
 
 
-func rocks(sand, wild):
+func rocks(sand):
 	var atlas := Atlas.new()
-	atlas.reset(sand,wild)
+	atlas.reset(sand)
 	atlas.refresh(sand,[Vector2.ZERO])
 	var arch: Transform3D = atlas.active[KEY].landmarks[0][1]
 	var frame := arch.basis.orthonormalized()
@@ -100,7 +98,7 @@ func rocks(sand, wild):
 		expect(m.p==above,"air above pillars clear")
 
 
-func animation(sand, wild):
+func animation(sand):
 	var view := Life.new()
 	root.add_child(view)
 	for kind in ["tree","palm","bush"]:
@@ -110,7 +108,7 @@ func animation(sand, wild):
 	var m = MachineApi.Create(sand,0)
 	m.spawn(Vector2.ZERO)
 	var eyes := [Vector2.ZERO]
-	view.step(sand,wild,eyes,[m])
+	view.step(sand,eyes,[m])
 	var original: Dictionary = view.moving
 	var group = view.groups[KEY]
 	expect(group.alarm < 0. and view.moving.oryx.size()>=3,"quiet start")
@@ -119,14 +117,14 @@ func animation(sand, wild):
 	var peer = MachineApi.Create(sand,2)
 	peer.spawn(group.home+Vector2(1.,2.))
 	peer.v = Vector3.BACK*12.
-	view.step(sand,wild,eyes,[m,peer])
+	view.step(sand,eyes,[m,peer])
 	expect(group.alarm==sand.clock,"nearby peer startles the animals")
 	var tail := 0
 	var finite := true
 	for i in 60:
 		sand.clock = i*.42
 		sand.sample_air()
-		view.step(sand,wild,eyes,[m])
+		view.step(sand,eyes,[m])
 		for poses in view.moving.values():
 			for pose in poses:
 				finite = finite and pose.is_finite() and absf(pose.basis.determinant())>.00001
@@ -147,7 +145,7 @@ func animation(sand, wild):
 		view.balloon(outcrop,sand)
 		expect(view.moving.get(key,[]).size()==count+1,"valid balloon batch for %d"%seed_value)
 	sand.storm = true
-	view.step(sand,wild,eyes,[m])
+	view.step(sand,eyes,[m])
 	expect(not (view.moving.has("balloon0") or view.moving.has("balloon1") or view.moving.has("balloon2")),"grounded in storms")
 	view.clear()
 	expect(view.groups.is_empty() and view.moving.is_empty() and view.DustCount == 0 and not view.wings.playing,"clear")
@@ -156,9 +154,8 @@ func animation(sand, wild):
 
 func run():
 	var sand = SandApi.Create(0)
-	var wild = DropsApi.scout(sand)
-	streaming(sand,wild)
-	rocks(sand,wild)
-	animation(sand,wild)
+	streaming(sand)
+	rocks(sand)
+	animation(sand)
 	print("Living desert: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)

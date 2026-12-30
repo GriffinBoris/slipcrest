@@ -123,7 +123,7 @@ public partial class CopperGame : Node
             {
                 play.visit(FieldGames.MX);
                 g.update_scene(0.0);
-                works.render_live(g, 0.0);
+                works.render_live(g);
             }
             else if (destination == "Parks & games")
             {
@@ -218,7 +218,7 @@ public partial class CopperGame : Node
         else
         {
             g.update_scene(0.0);
-            works.render_live(g, 0.0);
+            works.render_live(g);
         }
     }
 
@@ -572,7 +572,7 @@ public partial class CopperGame : Node
             {
                 // Menus stop local throttle. The other riders and the clock continue.
                 g.update_scene(Math.Min(dt, .08));
-                works.render_live(g, dt);
+                works.render_live(g);
             }
             if (play.screen == 3)
             {
@@ -588,7 +588,7 @@ public partial class CopperGame : Node
         if (driving)
         {
             g.update_scene(Math.Min(dt, .08));
-            works.render_live(g, dt);
+            works.render_live(g);
             traffic_audio(Math.Min(dt, .08));
         }
         else

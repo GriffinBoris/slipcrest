@@ -54,7 +54,7 @@ func map(g,check_rows:=true):
 	expect(g.atlas.open and not g.atlas.trails,"directly into places")
 	var names:Array=g.atlas.rows.map(func(row): return row[0])
 	expect(names.slice(0,4)==["Current position","Kestrel Beach","Alder Flats","Whaleback Dunes"],"coast above the fold")
-	expect("High Divide" in names and "Salt Flats" in names and "Heron Wash" not in names,"dry district and parks share a world")
+	expect("High Divide" in names and "Mirage Flats" in names and "Heron Wash" not in names,"dry starts share a world")
 
 
 func away():
@@ -62,6 +62,7 @@ func away():
 		var a=room(1,zone)
 		var b=room(2,zone)
 		var origin:Vector2=a.session.origin
+		if zone in [3,6,8,13]: expect(a.site==0 and b.site==0,"removed departure falls back to Launch Valley")
 		expect(a.area_center==Vector2.ZERO and b.area_center==a.area_center,"fixed room origin")
 		expect(a.inside_area(Vector2(-30714,30714)) and not a.inside_area(Vector2(30720,0)), "preserve network envelope")
 		map(a)
@@ -73,10 +74,10 @@ func away():
 		b.session.rally.receive(b,1,r.packet(a))
 		expect(b.session.rally.extra.pins.get(1)==at and at==Vector2(0,-2562),"distant pin received")
 		map(b)
-		for i in 4: b.press(-2,"down")
+		b.atlas.index=b.atlas.rows.find_custom(func(row): return row[0].ends_with(" pin"))
 		b.press(-2,"cam")
 		expect(b.atlas.open and b.session.epoch==0,"peer pins cannot supply a landing")
-		for i in 3: b.press(-2,"up")
+		b.atlas.index=1
 		b.session.rally.marking=true
 		b.press(-2,"cam")
 		b.session.rally.marking=false
@@ -126,13 +127,13 @@ func departure():
 	r.tick(b)
 	expect(b.site==15 and r.epoch==0,"beacons cannot move a rider after launch")
 	leave(b)
-	for invalid in [0,7,14,18,255]:
+	for invalid in [0,7,14,13,255]:
 		b=room(2,2)
 		var msg:PackedByteArray=beacon(a,1,15)
 		msg[219]=invalid
 		b.session.room.incoming.append(msg)
 		b.session.tick(b)
-		expect(b.site==2 and not b.sand.field.Flooded,"invalid coastal drop falls back to Razorback")
+		expect(b.site==0 and not b.sand.field.Flooded,"invalid beacon falls back to Launch Valley")
 		leave(b)
 	leave(a)
 

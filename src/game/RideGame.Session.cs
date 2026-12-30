@@ -44,7 +44,7 @@ public partial class RideGame
             Vector2 at = start_at(site);
             area_center = OpenRoom ? Vector2.Zero : at;
             double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : Places.Get(site).Heading;
-            if (activity == RideEvents.CUSTOM && !@event.worlds.ContainsKey(world_seed))
+            if (activity == RideEvents.CUSTOM && @event.saved_course.Length == 0)
             {
                 activity = RideEvents.BUILD;
             }

@@ -148,7 +148,7 @@ func run():
 		expect(a.site == 15 and b.site == 15 and a.session.room.world[4] == 2, "beach departure through the original relay")
 		expect(a.riders[0].p.z < -2500. and b.riders[0].p.z < -2500., "both arrive on the sand")
 	elif wash:
-		expect(a.site == 14 and b.site == 14 and absf(b.riders[0].p.x-12868.)<25., "both riders launch at Heron Wash")
+		expect(a.site == 14 and b.site == 14 and absf(b.riders[0].p.x-spec.WashCenter.x)<25., "both riders launch at Heron Wash")
 		expect(a.sand.field.Flooded and b.sand.field.Flooded, "development relay admits wet physics")
 	elif not public_test:
 		expect(a.site == 0 and b.site == 0, "local-only drop hosts in Launch Valley")
@@ -164,7 +164,7 @@ func run():
 		# Sail past the old riding-area limit, then return to the region
 		# with generated inland landmarks. Leave the original drop intact.
 		for g in [a,b]:
-			travel(g,"Wall Run")
+			travel(g,"Six Pack")
 			travel(g,"Razorback")
 		for i in 12:
 			for g in [a,b]: g.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
@@ -218,7 +218,7 @@ func run():
 	a.resume()
 	expect(await until(func(): return not b.session.peers[1].worm), "live disable clears remote warning")
 	# Leave a known, level gap and confirm both peers see a single strap.
-	var strap := Vector2(0.,-2562.) if coast else Vector2(12868.,232.) if wash else Vector2.ZERO
+	var strap:Vector2 = Vector2(0.,-2562.) if coast else spec.WashCenter + Vector2(0,-28) if wash else Vector2.ZERO
 	a.riders[0].spawn(strap)
 	b.riders[0].spawn(strap-Vector2(0.,6.))
 	for g in clients:

@@ -18,12 +18,10 @@ func _initialize():
 	run.call_deferred()
 
 
-func player(kind: int, seed_number: int):
+func player(kind: int):
 	var g = Game.instantiate()
 	g.demo = true
 	root.add_child(g)
-	g.world_seed = seed_number
-	g.sand.reseed(seed_number)
 	g.selection[0] = kind
 	g.builds[0][kind] = [1, 3, 3, 1, 2]
 	g.trims[0][kind] = [0, 2, 1, 2]
@@ -40,8 +38,8 @@ func player(kind: int, seed_number: int):
 
 
 func run():
-	var a = player(0, 56902)
-	var b = player(4, 97463)
+	var a = player(0)
+	var b = player(4)
 	var original = [a.sand, b.sand]
 	a.site = 0
 	a.weather = 1
@@ -73,7 +71,7 @@ func run():
 			break
 	for g in [a, b]:
 		expect(g.mode == spec.RideGameModeRide and g.active == 1 and g.riders.size() == 1, "one local camera")
-		expect(g.site == 0 and g.world_seed == 56902 and g.weather == 1, "same drop, seed and sky")
+		expect(g.site == 0 and g.sand.world_seed == 0 and g.weather == 1, "same drop, survey and sky")
 		expect(g.layout == 0 and g.activity == spec.RideEventsFree, "free ride on full screen")
 		expect(g.sand not in original, "fresh session ground")
 	if not failures:

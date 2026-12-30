@@ -50,7 +50,7 @@ public partial class RoomRide : FriendRide
         }
         if (action == "camp")
         {
-            byte[] world = RoomCamp.ReadWorld(g, out _departure);
+            byte[] world = RoomCamp.ReadWorld(g, out _departure, out camp.archive);
             if (!room.Accepts(world))
             {
                 g.lobby.message = "Camp save unavailable";
@@ -69,7 +69,7 @@ public partial class RoomRide : FriendRide
             int selected = rally.copper == null ? g.lobby.zone : g.site;
             if (RoomRide.UsesBeacon(selected)) _departure = selected;
             int zone = room.Launch(selected);
-            if (!room.prepare_world(profile(g), g.world_seed, zone, g.weather))
+            if (!room.prepare_world(profile(g), zone, g.weather))
             {
                 return;
             }
@@ -103,9 +103,9 @@ public partial class RoomRide : FriendRide
         g.lobby.message = room.reason;
     }
 
-    public override RideSand new_ground(int seed_value)
+    public override RideSand new_ground()
     {
-        ground = new RoomSand(seed_value);
+        ground = new RoomSand();
         if (camp.reopen && !camp.restore(ground))
         {
             camp.reopen = false;

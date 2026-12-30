@@ -148,7 +148,7 @@ func menu_and_map():
 	expect(g.site==14 and g.value("Drop zone")=="Heron Wash","controller reaches wash from first zone")
 	g.press(-2,"right")
 	expect(g.site==0,"drop zones wrap back to launch valley")
-	for place in ["Kestrel Beach","Alder Flats","Whaleback Dunes","The Great Sea"]:
+	for place in ["Kestrel Beach","Alder Flats","Whaleback Dunes","Copper Wells"]:
 		g.press(-2,"right")
 		expect(g.value("Drop zone")==place,"controller reaches "+place)
 	for i in 4:
@@ -183,7 +183,7 @@ func menu_and_map():
 	g.press(-2,"prev_tab")
 	g.press(-2,"down")
 	expect(g.rows()[g.cursor]=="Desert map","map directly below resume")
-	var east := Vector2(13150.,0.)
+	var east := Vector2(4500.,0.)
 	expect(not g.compact and g.inside_area(east), "free ride starts open on a fresh profile")
 	choose(g,"Map size")
 	expect(g.compact and not g.inside_area(east), "compact edges still available on request")
@@ -192,12 +192,12 @@ func menu_and_map():
 	choose(g,"Desert map")
 	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
 	g.press(-2,"ok")
-	expect(atlas.has_pin and atlas.pin==spec.DistrictSites[0] and g.mode==spec.RideGameModeRide,"pin a destination")
+	expect(atlas.has_pin and atlas.pin==spec.PlaceAt(19) and g.mode==spec.RideGameModeRide,"pin a destination")
 	g.pause_ride()
 	choose(g,"Desert map")
 	for i in 4: g.press(-2,"down") # Copper Wells follows the three coastal drops.
 	g.press(-2,"cam")
-	expect(g.area_center==spec.DistrictSites[0] and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
+	expect(g.area_center==spec.PlaceAt(19) and not atlas.has_pin and (m.p-m.basis.y*m.com).distance_to(Vector3(g.area_center.x,g.sand.height(g.area_center.x,g.area_center.y),g.area_center.y))<.002,"fast travel moves area and rider")
 	expect(g.atlas.location(g,0)=="Copper Wells","HUD reads current location after fast travel")
 	m.spawn(Vector2.ZERO)
 	g.recover(0,true)
@@ -218,7 +218,7 @@ func menu_and_map():
 	for i in 6:
 		var at := park + Vector2(0,18.+57.*i)
 		expect(g.sand.base(at.x,at.y+16.)-g.sand.base(at.x,at.y)>2.8,"jump face %d"%i)
-	expect(atlas.caches.size()==6,"six seeded parts")
+	expect(atlas.caches.size()==6,"six salvage sites")
 	var old: int = g.event.credits
 	m.spawn(atlas.caches[0])
 	m.grounded = true

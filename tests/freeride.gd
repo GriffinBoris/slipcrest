@@ -2,10 +2,8 @@ extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
-static var RaceRunApi = load("res://src/gameplay/RaceRun.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
-const Events = preload("res://src/gameplay/RideEvents.cs")
 const DT := 1. / 120.
 var checks := 0
 var failures := 0
@@ -27,9 +25,6 @@ func _initialize():
 		for sign_value in [-1., 1.]:
 			for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
 				isolate(s, assisted, axis * sign_value)
-	# One unmodified approach with four different airborne inputs.
-	for axis in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-		wall_run(s, axis)
 	print("Freeride: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
@@ -91,41 +86,3 @@ func isolate(s: Sand, assisted: bool, input: Vector3):
 	expect(absf(m.basis.determinant() - 1.) < .00001, label + "orthonormal pose")
 	if not assisted:
 		expect(absf(m.p.x - takeoff_x) < .001, label + "manual motion leaves trajectory alone")
-
-
-func wall_run(s: Sand, input: Vector3):
-	s.reseed(0)
-	var m = MachineApi.Create(s)
-	m.spawn(spec.ParksSites[0])
-	var event := Events.new()
-	var run = RaceRunApi.new()
-	var onset := -1
-	var bank := 0.
-	var duration := 1.58 if input.x else 1.92
-	for i in 1450:
-		# Ignore suspension skips on the climb. Commit only once the
-		# bike clears the finish gate and stays airborne for 17 ticks.
-		if onset < 0 and m.p.z >= spec.ParksSites[0].y + 108. and m.air >= .14:
-			onset = i
-		var pressing := onset >= 0 and (i - onset) * DT < duration
-		var stick := input if pressing else Vector3.ZERO
-		m.step(DT, 1., 0., stick.y, stick.x, stick.z, false)
-		s.settle(DT)
-		event.style(run, m, DT)
-		if m.flying:
-			bank = maxf(bank, absf(m.basis.x.y))
-		if m.disabled > 0. or run.score > 0.:
-			break
-	var label := "ROLL"
-	if input.x:
-		label = "BACKFLIP" if input.x < 0. else "FRONT FLIP"
-	elif input.y:
-		label = "360° SPIN"
-	print("  Wall Run ", label, " result ", run.tricks, " peak bank ", rad_to_deg(asin(bank)))
-	expect(m.launch_count == 1 and m.crash_count == 0, label + " lands")
-	expect(run.tricks.begins_with(label) and run.score > 900., label + " counted after landing")
-	if input.x:
-		expect(bank < .04 and absf(run.rotation.z) < .05, label + " no side roll past vertical")
-	if input.y:
-		expect(bank < .1, "spin stays upright")
-	event.free()

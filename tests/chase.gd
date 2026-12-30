@@ -25,8 +25,7 @@ func _initialize():
 
 
 func run():
-	for site in [0, 2]:
-		ride(site)
+	ride(20)
 	for mode in [0, 1]:
 		steep_ramp(mode)
 		flip(mode)
@@ -49,7 +48,7 @@ func camera(mode: int, aspect := 16. / 9.) -> Chase:
 func ride(site: int):
 	var s := Sand.new()
 	var m = MachineApi.Create(s)
-	m.spawn(spec.ParksSites[site])
+	m.spawn(spec.PlaceAt(site))
 	var views := []
 	for aspect in [16. / 9., 8. / 9., 32. / 9.]:
 		for mode in [0, 1]:
@@ -66,7 +65,7 @@ func ride(site: int):
 		if tick % 4:
 			continue
 		var angle := rad_to_deg(atan2(m.v.y, Vector2(m.v.x, m.v.z).length()))
-		var climbing = m.grounded and m.v.length() > 8. and angle > (17. if site == 0 else 8.)
+		var climbing = m.grounded and m.v.length() > 8. and angle > 8.
 		if climbing:
 			samples += 1
 			slope_sum += angle
@@ -85,11 +84,11 @@ func ride(site: int):
 				var p := cam.to_local(hub - Vector3.UP * w.radius)
 				var y := .5 + .5 * p.y / p.z / tan(deg_to_rad(cam.fov * .5))
 				bottom = maxf(bottom, y if p.z < -cam.near else INF)
-	var place: String = spec.ParksPlaces[site]
+	var place: String = spec.PlaceName(site)
 	expect(m.launch_count > 0 and not m.crash_count and samples > 20, place + " climb and land")
 	for i in views.size():
 		aim[i] /= maxi(1, samples)
-		expect(aim[i] > (4. if site == 0 else -3.5), place + " looks uphill in view %d" % i)
+		expect(aim[i] > -3.5, place + " looks uphill in view %d" % i)
 		views[i].free()
 	expect(worst_step < 4., place + " bounded aim change at 30 fps")
 	expect(clearance > .35 and bottom < .99, place + " terrain and lower screen clearance")

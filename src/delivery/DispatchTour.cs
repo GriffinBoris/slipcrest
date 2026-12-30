@@ -144,7 +144,7 @@ public partial class DispatchTour : RefCounted
         g.update_scene(dt);
         if (scene != null)
         {
-            scene.render_live(g, dt);
+            scene.render_live(g);
         }
         double t = ticks * STEP;
         double s = 0.0;

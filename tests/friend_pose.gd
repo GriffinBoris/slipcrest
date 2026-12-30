@@ -50,7 +50,7 @@ func _initialize():
 
 func ride(local: Machine, remote: Machine):
 	var label := "model %d " % local.kind
-	local.spawn(Vector2(12698., -670.))
+	local.spawn(spec.PlaceAt(18))
 	remote.spawn(Vector2.ZERO)
 	var packet = FriendPoseApi.encode(local)
 	expect(packet.size() > 0 and packet.size() <= 800, label + "bounded packet")
@@ -148,7 +148,7 @@ func hostile(local: Machine, remote: Machine):
 func relocate(local: Machine, remote: Machine):
 	var label := "model %d " % local.kind
 	var touched = remote.sand.touched
-	local.spawn(Vector2(-5216., 7240.))
+	local.spawn(spec.PlaceAt(4))
 	for i in 4:
 		local.step(DT, 1., 1., 0., 0., 0., false)
 	var ok = FriendPoseApi.apply(remote, FriendPoseApi.encode(local), .25)
@@ -210,14 +210,15 @@ func deep_floor():
 
 
 func landscapes():
-	# Real launch sites and graded park surfaces have different elevations.
+	# Real launch sites and graded surfaces have different elevations.
 	# A receiver interpolating the rig still records exact track endpoints.
 	var terrain = SandApi.Create(704)
 	for kind in 6:
 		var m = MachineApi.Create(terrain, kind)
 		var other = MachineApi.Create(terrain, kind)
 		var ok := true
-		for place in [spec.MachineSites[kind], spec.ParksSites[kind]]:
+		for id in spec.PlaceIds:
+			var place = spec.PlaceAt(id)
 			m.spawn(place)
 			ok = FriendPoseApi.apply(other, FriendPoseApi.encode(m), 1.) and ok
 			for i in 24:
@@ -229,7 +230,7 @@ func landscapes():
 				for j in m.wheels.size():
 					if m.wheels[j].contact:
 						ok = ok and m.wheels[j].hit == other.wheels[j].previous
-		expect(ok, "model %d seeded dunes and eastern park" % kind)
+		expect(ok, "model %d all 13 starts" % kind)
 		var touched = terrain.touched
 		m.p.y += 6.
 		for i in 4:

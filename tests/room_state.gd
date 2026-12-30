@@ -155,11 +155,11 @@ func run():
 	room.room._notice('{"roster":[[1,0]]}')
 	room.tick(g, 1.0 / 60.0)
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
-	expect(g.inside_area(Vector2(4200.,0.)) and g.inside_area(Vector2(-5216.,7240.)) and g.inside_area(Vector2(12868.,260.)), "all free ride districts share a room")
+	expect(g.inside_area(Vector2(4200.,0.)) and g.inside_area(Vector2(-955.,1018.)) and g.inside_area(Vector2(430.,-1340.)), "all free ride districts share a room")
 	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
 	expect(not g.sand.field.Flooded and offline.field.Flooded, "network ride leaves local water untouched")
 	var here:Vector2 = g.area_center
-	g.area_center = Vector2(12868.,260.)
+	g.area_center = Vector2(430.,-1340.)
 	room.rally.press(g,"left")
 	expect(room.rally.kind==spec.RallyCourse,"Heron Fork hidden in dry district even in range")
 	g.area_center = here

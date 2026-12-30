@@ -34,9 +34,9 @@ public partial class RelayLink : FriendLink
     public string endpoint = ENDPOINT;
     public TlsOptions tls;
 
-    public override bool host(string _ip, byte[] profile, int seed_number, int zone, int sky)
+    public override bool host(string _ip, byte[] profile, int zone, int sky)
     {
-        if (!prepare_world(profile, seed_number, zone, sky))
+        if (!prepare_world(profile, zone, sky))
         {
             stop("Invalid ride settings.");
             return false;

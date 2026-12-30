@@ -39,7 +39,7 @@ internal static class Places
         new(Mirage, "Mirage Flats", new(1330, -1180), 0, "Run the standing half mile south across the salt pan.",
             200, DesertMap.SCREE, new(-104, 86), Dust: true),
         new(Heron, "Heron Wash", new(Wash.X, Wash.Z - 78), 0, "Cross both channels or follow the dry bank around the wash.",
-            225, DesertMap.GROVE, new(-106, 73), true)
+            225, DesertMap.GROVE, new(-171, 66), true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;

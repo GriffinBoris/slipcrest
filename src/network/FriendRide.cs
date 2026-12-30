@@ -51,7 +51,7 @@ public partial class FriendRide : RefCounted
                 return;
             }
             link = lobby.online() ? new RelayLink() : new FriendLink();
-            if (link.host(lobby.addresses[lobby.address_index].AsString(), profile(g), g.world_seed, link.Launch(g.site), g.weather))
+            if (link.host(lobby.addresses[lobby.address_index].AsString(), profile(g), link.Launch(g.site), g.weather))
             {
                 lobby.code = link.invite;
                 lobby.state = link.phase;
@@ -113,12 +113,11 @@ public partial class FriendRide : RefCounted
         last_tow = -1000;
         next_send = 0;
         last_pose = 0;
-        g.world_seed = (int)BinaryPrimitives.ReadUInt32LittleEndian(link.world.AsSpan(0));
         g.site = StartSite;
         g.weather = link.world[5];
         g.activity = RideEvents.FREE;
         g.layout = 0;
-        RideSand terrain = new_ground(g.world_seed);
+        RideSand terrain = new_ground();
         terrain.authority = link.hosting;
         terrain.field.Flooded = g.site == Places.Heron && link.WashSupported;
         g.switch_world(terrain);
@@ -128,18 +127,19 @@ public partial class FriendRide : RefCounted
         spawn_riders(g);
     }
 
-    public virtual RideSand new_ground(int seed_value)
+    public virtual RideSand new_ground()
     {
-        return new RideSand(seed_value);
+        return new RideSand();
     }
 
     public virtual void spawn_riders(RideGame g)
     {
-        Vector2 offset = new Vector2((float)(link.hosting ? 2.2 : -2.2), 0);
-        g.riders[0].As<Machine>().spawn(origin + offset);
+        float yaw = Places.Get(g.site).Heading;
+        float lane = link.hosting ? 2.2f : -2.2f;
+        g.riders[0].As<Machine>().spawn(Places.Lane(origin, yaw, lane), yaw);
         shown = link.theirs;
         next_swap = 0;
-        g.create_player(1, origin - offset, 0.0, false, shown);
+        g.create_player(1, Places.Lane(origin, yaw, -lane), yaw, false, shown);
         remote = PopAt(g.riders, g.riders.Count - 1).As<Machine>();
         PopAt(g.look_inputs, g.look_inputs.Count - 1).AsGodotArray();
         if (g.cameras.Count != 0)
@@ -353,7 +353,8 @@ public partial class FriendRide : RefCounted
             g.tow.release();
             if (cmd == "restart")
             {
-                m.spawn(origin + new Vector2((float)(slot == 0 ? 2.2 : -2.2), 0));
+                float yaw = Places.Get(g.site).Heading;
+                m.spawn(Places.Lane(origin, yaw, slot == 0 ? 2.2f : -2.2f), yaw);
             }
             else
             {

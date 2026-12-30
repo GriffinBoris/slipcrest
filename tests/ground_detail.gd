@@ -56,7 +56,7 @@ func place(p:Vector2,axis:Vector2,tag:String,near_ground:=true,drive:=0):
 	for j in 5:
 		demo.hud.visible=false
 		g.update_scene(.016)
-		demo.works.render_live(g,.016)
+		demo.works.render_live(g)
 		demo.film.shot(at,aim,54. if near_ground else 57.)
 		await process_frame
 		RenderingServer.force_draw(false,1./30.)

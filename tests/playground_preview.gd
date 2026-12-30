@@ -104,7 +104,7 @@ func step():
 			)
 			game.garage()
 			game.layout = 0
-			game.site = spec.RideGameParkStart + 2
+			game.site = 20
 			game.selection[0] = 0
 			game.activity = spec.RideEventsStyle
 			game.weather = 1
@@ -121,7 +121,7 @@ func step():
 			game.garage()
 			game.weather = 2
 			game.activity = spec.RideEventsFree
-			game.site = spec.RideGameParkStart + 4
+			game.site = 19
 			game.selection = [5, 4]
 			game.layout = 2
 			select_item("Ride")

@@ -38,7 +38,7 @@ func player(n):
 	root.add_child(g)
 	g.selection[0]=4
 	g.room_endpoint=link
-	g.site=16 if coast else 14 if OS.get_environment("SLIPCREST_TEST_WASH")=="1" else spec.RideGameParkStart+5
+	g.site=16 if coast else 14 if OS.get_environment("SLIPCREST_TEST_WASH")=="1" else 18
 	g.weather=5
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2,"ok")
@@ -82,7 +82,7 @@ func run():
 	if coast:
 		check(a.site == 16 and b.site == 16,"online creek departure agreed")
 	if flooded:
-		var ford := Vector2(216.,-2318.) if coast else Vector2(12868.,231.)
+		var ford:Vector2 = Vector2(216.,-2318.) if coast else spec.WashCenter + Vector2(0,-29)
 		a.riders[0].spawn(ford)
 		a.session.discontinuity(a)
 		b.riders[0].spawn(ford-Vector2(8.,0.))
@@ -136,7 +136,7 @@ func run():
 	check(a.lobby.choice==4,"camp is reachable with controller")
 	a.press(-2,"ok")
 	check(await wait_until(func(): return a.session.playing),"resume with new invite")
-	check(a.session.camp.reopen and a.session.origin==base and a.sand.clock==current,"seed, clock and drop restored")
+	check(a.session.camp.reopen and a.session.origin==base and a.sand.clock==current,"clock and drop restored")
 	check(absf(a.sand.offset(p.x,p.z)-depth)<.001,"full rut restored at the host")
 	b=player(2)
 	join(b,a.session.room.invite)

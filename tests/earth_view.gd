@@ -42,7 +42,7 @@ func run():
 			CopperRunApi.tick(job, g, DT)
 			max_mass=maxf(max_mass,g.sand.tossed)
 		g.update_scene(1./30.)
-		works.render_live(g,1./30.)
+		works.render_live(g)
 		max_grains=maxi(max_grains,spray.Active)
 		var p:Vector3=m.p
 		if n<144:

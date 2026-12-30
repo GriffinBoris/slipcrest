@@ -63,7 +63,6 @@ public partial class CopperRoom : RefCounted
         FriendRide s = game.session;
         ((RoomRide)s).room.endpoint = game.room_endpoint;
         ((RoomRide)s).rally.copper = this;
-        game.world_seed = 0;
         game.site = 0;
         game.lobby.code = code;
         route.tagging = false;
@@ -207,7 +206,7 @@ public partial class CopperRoom : RefCounted
         if (!live)
         {
             entered = true;
-            if (game.world_seed != 0 || game.site != 0 || game.weather > 1 || ((RoomRide)s).room.listed)
+            if (game.site != 0 || game.weather > 1 || ((RoomRide)s).room.listed)
             {
                 stop("Use a private race or tag code");
                 return;

@@ -147,7 +147,7 @@ func run():
 		# Spawn sets the center of mass above the slot along the terrain normal.
 		var slot:Vector3=m.p-m.basis.y*m.com
 		expect(b.run.Fork.Next==0 and b.run.Fork.Line==0 and Vector2(slot.x,slot.z).distance_to(
-			Vector2(12849.5,158.))<.002,"room recovery returns to the rider's original grid slot")
+			spec.WashCenter + Vector2(-18.5,-102))<.002,"room recovery returns to the rider's original grid slot")
 		expect(b.playing and b.elapsed==elapsed and b.owner==host.session.room.you and b.score==0.,
 			"room recovery keeps the running clock and entry")
 		expect(await wait_for(func(): return b.elapsed>=elapsed+.4,true) and a.roster.size()==2

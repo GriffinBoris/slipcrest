@@ -1,7 +1,6 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var DropsApi = load("res://src/gameplay/Drops.cs")
 # Reproduce the distant shadow pattern in the top rider's view, then isolate
 # the sun pass and verify that gusts move independently of the camera.
 var game
@@ -34,7 +33,6 @@ func check_sand():
 	game.garage()
 	game.layout = 0
 	game.selection = [0,1]
-	game.world_seed = 0
 	game.sand.reseed(0)
 	game.site = 0
 	game.launch()
@@ -77,10 +75,7 @@ func play():
 	game.layout = 2
 	game.selection = [2, 3]
 	game.builds[0][2][0] = 1
-	game.world_seed = 275251
-	game.sand.reseed(game.world_seed)
-	game.wild = DropsApi.scout(game.sand)
-	game.site = spec.DropsWild
+	game.site = 4
 	game.launch()
 	game.set_process(false)
 	var go := [1., 0., 0., 0., 0., false]

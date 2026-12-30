@@ -72,7 +72,7 @@ public partial class Works : Outposts
         traffic();
         route.Obstacles = obstacles.ToArray();
         g.life.water_job = job;
-        render_live(g, 0.0);
+        render_live(g);
     }
 
     public Vector3 at(Vector2 p) => at(p, 0.0);
@@ -754,7 +754,7 @@ public partial class Works : Outposts
         air.draw(plume);
     }
 
-    public void render_live(RideGame g, double dt)
+    public void render_live(RideGame g)
     {
         double t = route.clock;
         double phase = route.rotor;

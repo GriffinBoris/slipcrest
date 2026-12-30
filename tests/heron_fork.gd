@@ -22,8 +22,8 @@ func expect(ok: bool, message: String):
 
 func gate_rules():
 	var f:=GateRun.new()
-	var wet:=Vector2(12862.,226.)
-	var bank:=Vector2(12811.,226.)
+	var wet:Vector2=Kind.WashCenter + Vector2(-6,-34)
+	var bank:Vector2=Kind.WashCenter + Vector2(-57,-34)
 	var gap:=(wet+bank)*.5
 	f.Reset(gap-Vector2.DOWN)
 	expect(not f.Cross(gap+Vector2.DOWN,true,1.,DT) and f.Line==0,"gap between routes scores nothing")
@@ -37,7 +37,7 @@ func gate_rules():
 	expect(f.Cross(wet+Vector2.DOWN,true,1.,DT) and f.Next==1 and f.Line==1,
 		"first gate chooses ford")
 	expect(absf(f.LastPass-(1.-.5*DT))<1.e-6,"sub-tick timing")
-	var other:=Vector2(12803.,258.)
+	var other:Vector2=Kind.WashCenter + Vector2(-65,-2)
 	f.Cross(other-Vector2.DOWN,true,2.,DT)
 	expect(not f.Cross(other+Vector2.DOWN,true,2.,DT) and f.Next==1,"no switching after entry")
 	f.Reset(bank-Vector2.DOWN)
@@ -56,9 +56,9 @@ func room_rules():
 		for taken in positions:
 			expect(absf(slot-taken)>=4.5,"grid lane spacing")
 		positions.append(slot)
-	var start:=Vector2(12854.,158.)
-	var goal:=Vector2(12859.,381.)
-	var center:=Vector2(12868.,260.)
+	var start:Vector2=Kind.WashCenter + Vector2(-14,-102)
+	var goal:Vector2=Kind.WashCenter + Vector2(-9,121)
+	var center:Vector2=Kind.WashCenter
 	var roster:={1:0,2:1}
 	var host:=Challenge.new()
 	var peer:=Challenge.new()
@@ -71,7 +71,7 @@ func room_rules():
 	host.Playing=true
 	var packet:PackedByteArray=host.Beacon(0,2.,0,1,0,false,Vector2.ZERO)
 	expect(packet.size()==316,"no extra room traffic")
-	peer.Receive(packet,1,roster,false,Vector2.ZERO,4092.,true)
+	peer.Receive(packet,1,roster,false,center + Vector2(5000,0),4092.,true)
 	expect(peer.Owner==0,"out-of-bounds course rejected")
 	peer.Receive(packet,1,roster,true,center,4092.,true)
 	expect(peer.Owner==0,"unavailable in Red Basin")
@@ -89,8 +89,8 @@ func room_rules():
 	var missing:=packet.slice(0,315)
 	peer.Receive(missing,1,roster,false,center,4092.,true)
 	expect(not peer.Invitation and peer.Serial==247,"incomplete invitation does not clear round")
-	peer.Fork.Reset(Vector2(12862.,225.))
-	peer.Fork.Cross(Vector2(12862.,227.),true,3.,DT)
+	peer.Fork.Reset(Kind.WashCenter + Vector2(-6,-35))
+	peer.Fork.Cross(Kind.WashCenter + Vector2(-6,-33),true,3.,DT)
 	peer.Receive(packet,1,roster,false,center,4092.,true)
 	expect(peer.Fork.Next==1 and peer.Fork.Line==1,"repeat beacon retains rider's own progress")
 	peer.Advance(4.1,1,2,true,roster)
@@ -112,7 +112,7 @@ func race(g, bank:=false):
 		g.advance(DT,inputs)
 		for i in g.active:
 			for w in g.riders[i].wheels:
-				if w.contact and w.hit.y+w.sink<44. and absf(w.hit.z-260.)<90.:
+				if w.contact and w.hit.y+w.sink<Kind.WashLevel and absf(w.hit.z-Kind.WashCenter.y)<90.:
 					wet[i]+=1
 					break
 		if ev.ended: break
@@ -185,27 +185,27 @@ func descent(model: int, bank: bool, seed_id: int, gas: float):
 	var s=SandApi.Create(seed_id)
 	var m=MachineApi.Create(s,model)
 	var f:=GateRun.new()
-	m.spawn(Vector2(12854.,158.))
+	m.spawn(Kind.WashCenter + Vector2(-14,-102))
 	var wet:=0
 	var last:=0.
 	var gate_x:=PackedFloat32Array()
 	for i in 3000:
 		var c:=Drive.control(m,bank,gas)
 		var throttle:float=gas if gas==1. else c[0]
-		m.step(DT,0. if m.p.z>381. else throttle,0.,c[2],0.,0.,false)
+		m.step(DT,0. if m.p.z>Kind.WashCenter.y+121. else throttle,0.,c[2],0.,0.,false)
 		s.settle(DT)
-		if f.Next==gate_x.size() and f.Next<4 and m.p.z>=f.Target.y: gate_x.append(m.p.x-12868.)
+		if f.Next==gate_x.size() and f.Next<4 and m.p.z>=f.Target.y: gate_x.append(m.p.x-Kind.WashCenter.x)
 		if f.Cross(Vector2(m.p.x,m.p.z),m.disabled<=0.,(i+1)*DT,DT): last=f.LastPass
 		for wheel in m.wheels:
-			if wheel.contact and wheel.hit.y+wheel.sink<44. and absf(wheel.hit.z-260.)<90.:
+			if wheel.contact and wheel.hit.y+wheel.sink<Kind.WashLevel and absf(wheel.hit.z-Kind.WashCenter.y)<90.:
 				wet+=1
 				break
-		if m.p.z>=457. or m.disabled>0.: break
+		if m.p.z>=Kind.WashCenter.y+197. or m.disabled>0.: break
 	var label:="model %d %s %d gas %.2f"%[model,"bank" if bank else "ford",seed_id,gas]
 	print("  %s gates %d, %.2f s, %d wet, exit %.1f m"%[label,f.Next,last,wet,m.p.z])
 	expect(f.Next==4 and f.Line==(2 if bank else 1),label+" valid line "+str(gate_x))
 	expect(wet==0 if bank else wet>90,label+" route surface")
-	expect(m.crash_count==0 and m.p.z>=457. and m.v.is_finite(),label+" clean descent")
+	expect(m.crash_count==0 and m.p.z>=Kind.WashCenter.y+197. and m.v.is_finite(),label+" clean descent")
 
 func run():
 	gate_rules()

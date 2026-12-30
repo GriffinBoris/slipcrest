@@ -38,11 +38,14 @@ public partial class RoomCamp : RefCounted
         return System.IO.Path.ChangeExtension(g.store_path, null) + "-camp.cfg";
     }
 
-    public static byte[] read_world(RideGame g) => ReadWorld(g, out _);
+    public static byte[] read_world(RideGame g) => ReadWorld(g, out _, out _);
 
-    internal static byte[] ReadWorld(RideGame g, out int coast)
+    internal int archive;
+
+    internal static byte[] ReadWorld(RideGame g, out int departure, out int slot)
     {
-        coast = -1;
+        departure = -1;
+        slot = 0;
         ConfigFile meta = new ConfigFile();
         if (meta.Load(location(g)) != Error.Ok)
         {
@@ -53,13 +56,14 @@ public partial class RoomCamp : RefCounted
         {
             return Array.Empty<byte>();
         }
-        if (!FileAccess.FileExists(new TrailStore(location(g)).path_for(BinaryPrimitives.ReadInt32LittleEndian(raw.AsByteArray()))))
-        {
-            return Array.Empty<byte>();
-        }
-        int start = meta.GetValue("camp", "coast", -1).AsInt32();
-        if (RoomRide.UsesBeacon(start)) coast = start;
-        return raw.AsByteArray();
+        byte[] settings = raw.AsByteArray();
+        slot = BinaryPrimitives.ReadInt32LittleEndian(settings);
+        if (!FileAccess.FileExists(new TrailStore(location(g)).path_for(slot))) return [];
+        settings.AsSpan(0, 4).Clear();
+        settings[4] = (byte)Places.Get(settings[4]).Id;
+        int start = meta.GetValue("camp", "departure", meta.GetValue("camp", "coast", -1)).AsInt32();
+        if (RoomRide.UsesBeacon(start)) departure = start;
+        return settings;
     }
 
     public bool save(RideGame g)
@@ -83,14 +87,14 @@ public partial class RoomCamp : RefCounted
         }
         ConfigFile meta = new ConfigFile();
         meta.SetValue("camp", "world", ((RoomRide)s).room.world);
-        if (RoomRide.UsesBeacon(g.site)) meta.SetValue("camp", "coast", g.site);
+        if (RoomRide.UsesBeacon(g.site)) meta.SetValue("camp", "departure", g.site);
         return meta.Save(path) == Error.Ok;
     }
 
     public bool restore(Sand ground)
     {
         TrailStore store = new TrailStore(profile);
-        if (!store.restore(ground) || store.marks.Count != 1)
+        if (!store.RestoreArchive(ground, archive) || store.marks.Count != 1)
         {
             return false;
         }
