@@ -94,6 +94,12 @@ Use a quiet machine and keep the resolution, driver, preset and scenario flags i
 
 Subtract each scene’s before counters from its after counters in the frame budget report. `main_allocated_bytes` counts managed allocations on the calling thread. `managed_allocated_mib` counts all managed threads in whole MiB. `managed_mib` estimates heap use at the sampling instant. A stable heap can still hide allocations and collections. These counters exclude Godot’s native allocations.
 
+### First use
+
+After building, run `tools/garage-frames` and `tools/garage-frames --ride` separately on a quiet GPU. Each opens a silent 1440×810 window with a fresh private profile and renderer caches. Add `--native` at the end to test a switch to native resolution on ride entry. System driver caches are unchanged.
+
+The first sweep visits garage pages, start previews, map pins, both riders and paused vehicle swaps. The second drives through four water crossings, checks wake output and exercises cameras, weather, crashes, recovery and the sandworm. Each fails on a frame above 50 ms outside the loading cover or a new draw pipeline during a vehicle swap. Logs in `build/garage-frames.log` and `build/ride-frames.log` include verbose resource loads. Each row gives the slowest frame, time in the input action and scene processing, scripted physics time and tick count, full managed collections, then pipeline counts for that frame and the whole step (canvas, mesh, surface, draw, specialization). The remaining frame time includes rendering and scheduling. Memory snapshots report Godot native allocations, renderer memory and the managed heap separately.
+
 ## Sound and multiplayer
 
 Run `tools/listen` with FFmpeg installed. It captures the game mix, checks for mixer skips, extracts `build/listen.wav` and runs `tools/check_audio.py`. Listen for gaps at gear changes, abrupt loops, clipping and stereo balance between riders. Check replay against the live mix.
