@@ -99,7 +99,7 @@ SPOT = dict(wreck=(2325, -300), south=(1700, -1700), north=(1960, 2190), lake=(1
 WAYS = 'wreck-blow blow-lake lake-kite kite-slotn slotn-slots slots-south south-wreck kite-cone cone-salt salt-black black-ash-cone kite-rim rim-cove rim-ford ford-flats flats-lake flats-east east-north north-wreck ford-crest crest-gun crest-rim'.split()
 M = 1024; coarse = np.ascontiguousarray(H2[::4, ::4]); sunk = np.maximum(coarse < .9, stand[::4, ::4] > 0); LEAST = .3
 fee = np.ascontiguousarray(((1 + 40 * sunk + .5 * share[LAVA][::2, ::2] + .35 * share[LITTER][::2, ::2] + .4 * share[SAND][::2, ::2] * (coarse > 9)) * np.exp(.55 * noise(150, 131, 2)[::2, ::2])).clip(LEAST).astype(np.float32)); C.route.restype = ctypes.c_int
-side_ = np.full((2 * N, 2 * N), 1e9, np.float32); road = np.zeros_like(side_); tracks = []
+side_ = np.full((2 * N, 2 * N), 1e9, np.float32); road = np.zeros_like(side_); gone = np.zeros_like(side_); tracks = []
 cell = lambda p: int(round((OY - p[1] + HALF) / 8)) * M + int(round((p[0] + HALF) / 8)); spot = lambda pts: np.clip(((pts + HALF) / 2).round().astype(int), 0, 2 * N - 1).T
 even = lambda a, w: np.convolve(np.pad(a, w, 'edge'), np.ones(2 * w + 1) / (2 * w + 1), 'valid')
 for way_ in WAYS:
@@ -117,10 +117,10 @@ for way_ in WAYS:
     for _ in range(600):
         g = np.clip(np.abs(np.diff(y)) - limit * gap, 0, None) * np.sign(np.diff(y)); y[:-1] += .5 * g; y[1:] -= .5 * g
     tracks.append(pts)
-    for (x, z_), t in zip(pts, y):
+    for (x, z_), t, o in zip(pts, y, H2[q[1], q[0]] - y):
         c, r = int((x + HALF) / 2), int((z_ + HALF) / 2); w = slice(r - 9, r + 10), slice(c - 9, c + 10); d = np.hypot(fine_axis[w[1]][None, :] - x, fine_axis[w[0]][:, None] - z_).astype(np.float32)
-        closer = d < side_[w]; side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, t, road[w])
-gy, gx = np.gradient(blur(h, 30), CELL); steep = finer(smooth(.08, .2, np.hypot(gx, gy))) * (1 - E2) * (stand == 0) * smooth(18, 13, side_); o = np.maximum(side_ - 3.4, 0)
+        closer = d < side_[w]; side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, t, road[w]); gone[w] = np.where(closer, abs(o), gone[w])
+gy, gx = np.gradient(blur(h, 30), CELL); steep = np.maximum(finer(smooth(.08, .2, np.hypot(gx, gy))), smooth(.25, .8, gone)) * (1 - E2) * (stand == 0) * smooth(18, 13, side_); o = np.maximum(side_ - 3.4, 0)
 H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip(1.25 - side_ / 4.6, 0, 1)
 # Fords are shallow enough for a bike, and no track dips below the tide.
 H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, stand - .42, .35) - 1.2 * smooth(6, 14, side_)), H2).astype(np.float32)
