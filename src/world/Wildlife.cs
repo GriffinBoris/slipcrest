@@ -220,32 +220,25 @@ public partial class Wildlife : RefCounted
         Vector3 head = body.Z;
         double h = terrain.@base(p.X, p.Y) + terrain.sheet(p.X, p.Y).X;
         double ahead = terrain.@base(p.X + head.X * .52, p.Y + head.Z * .52) + terrain.sheet(p.X + head.X * .52, p.Y + head.Z * .52).X;
-        body *= new Basis(Vector3.Right, (float)(Math.Atan2(h - ahead, .52) + .088 * speed * Math.Sin(beat)));
         double browse = (1.0 - alert) * Mathf.SmoothStep(-.72, .06, Math.Sin(phase * .92));
-        double y = .973 + speed * (.06 + .122 * Math.Sin(beat)) - .08 * browse;
+        body *= new Basis(Vector3.Right, (float)(Math.Atan2(h - ahead, .52) + .088 * speed * Math.Sin(beat) + .10 * browse));
+        double y = .973 + speed * (.06 + .122 * Math.Sin(beat)) - .05 * browse;
         Vector3 center = new Vector3(p.X, (float)(h + y), p.Y);
         view.put("oryx", new Transform3D(body, center));
         Basis neck = body * new Basis(Vector3.Up, (float)(.22 * Math.Sin(phase * 1.34) * (1.0 - speed)));
-        neck *= new Basis(Vector3.Right, (float)(1.92 * browse + .071 * Math.Cos(beat) * speed - .19 * alert));
-        view.put("neck", new Transform3D(neck, center + body * new Vector3(0.0f, (float)(.104 - .28 * browse), .43f)));
+        neck *= new Basis(Vector3.Right, (float)(1.76 * browse + .071 * Math.Cos(beat) * speed - .19 * alert));
+        view.put("neck", new Transform3D(neck, center + body * (DesertFauna.Withers + Vector3.Down * (float)(.16 * browse))));
         for (int leg = 0; leg < 4; leg++)
         {
             double side = leg % 2 != 0 ? -1.0 : 1.0;
-            double front = leg < 2 ? 1.0 : -1.0;
             double cycle = beat + (leg < 2 ? .48 * side : 3.67 + .36 * side);
-            Vector3 hip = center + body * new Vector3((float)(.132 * side), -.04f, (float)(.40 * front));
-            Vector3 foot = center + body * new Vector3((float)(.147 * side), 0.0f, (float)(.412 * front + .49 * speed * Math.Sin(cycle)));
+            Vector3 hip = center + body * DesertFauna.Hips[leg];
+            Vector3 rest = DesertFauna.Feet[leg];
+            Vector3 foot = center + body * new Vector3(rest.X, 0.0f, (float)(rest.Z + .49 * speed * Math.Sin(cycle)));
             foot.Y = (float)(terrain.@base(foot.X, foot.Z) + terrain.sheet(foot.X, foot.Z).X + .034 + speed * .31 * Math.Max(0.0, Math.Cos(cycle)));
-            Vector3 knee = hip.Lerp(foot, .51f) + body.Z * (float)front * (float)(.089 + .096 * speed);
-            segment(view, "upper", hip, knee, body.X);
-            segment(view, "shin", knee, foot, body.X);
+            Vector3 knee = DesertFauna.Knee(leg, hip, foot, body.Z, (float)speed);
+            view.put("upper", DesertFauna.Segment(hip, knee, body.X));
+            view.put("shin", DesertFauna.Segment(knee, foot, body.X));
         }
-    }
-
-    public void segment(LivingDesert view, string key, Vector3 start, Vector3 end, Vector3 across)
-    {
-        Vector3 delta = end - start;
-        Vector3 z = across.Cross(delta).Normalized();
-        view.put(key, new Transform3D(new Basis(delta.Cross(z).Normalized(), delta, z), start));
     }
 }

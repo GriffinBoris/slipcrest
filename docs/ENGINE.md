@@ -125,6 +125,20 @@ c++ -std=c++17 -O3 tools/ground-depth.cpp -o build/depth/bake && build/depth/bak
 tools/godot --headless --import
 ```
 
+### Buildings and the oryx
+
+`tools/town.py` builds every shop, sign, ore tower and jump board with a light form for the distance. It bakes occlusion into the vertex colours, and `siding.gdshader` picks one of four scans by the kind stored in UV2. Panes and drifts are surfaces of their own, named after the shader that draws them. `tools/town_print.py` packs those scans and paints the signs. Both read the sign layout from `tools/town_layout.py`. When a building moves or changes size, update its solid in `District.cs`.
+
+`tools/oryx.py` sculpts one closed skin and stores how far each vertex follows the neck and legs. `DesertFauna.Bend` writes the joints of each animal to a small texture, and `hide.gdshader` bends the skin. Keep the rest pose in both files the same.
+
+```sh
+python3 tools/ground-sources.py --town
+python3 tools/town_print.py
+blender --background --factory-startup --python-exit-code 1 -P tools/town.py
+blender --background --factory-startup --python-exit-code 1 -P tools/oryx.py
+tools/godot --headless --import
+```
+
 ### Vehicles, scenery and audio
 
 Regenerate paint masks with `python3 tools/mx_print.py`, `python3 tools/heavy_print.py`, `python3 tools/sport_print.py` and `python3 tools/racing_kit.py`. Run Blender 5 in background mode for the relevant model. Rebuild moving shadows last so their local origins still match the rig.

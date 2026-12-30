@@ -7,11 +7,13 @@ namespace Slipcrest.Runtime;
 internal sealed class DesertFrame
 {
     internal static readonly string[] Species =
-        ["oryx", "neck", "upper", "shin", "bird", "wing", "hand", "perch", "legs", "balloon0", "balloon1", "balloon2", "tumbleweed"];
+        ["oryx", "bird", "wing", "hand", "perch", "legs", "balloon0", "balloon1", "balloon2", "tumbleweed"];
+    // The bones of the oryx bend its skin and have no mesh of their own.
+    private static readonly string[] Groups = [.. Species, "neck", "upper", "shin"];
     private static readonly Dictionary<string, int> Slots =
-        Species.Select((key, i) => (key, i)).ToDictionary(entry => entry.key, entry => entry.i);
+        Groups.Select((key, i) => (key, i)).ToDictionary(entry => entry.key, entry => entry.i);
 
-    private readonly List<Transform3D>[] _groups = Array.ConvertAll(Species, _ => new List<Transform3D>());
+    private readonly List<Transform3D>[] _groups = Array.ConvertAll(Groups, _ => new List<Transform3D>());
     internal readonly SprayBuffer Dust = new();
 
     internal void Clear()
@@ -34,7 +36,7 @@ internal sealed class DesertFrame
 
     internal void Draw(MultiMesh[] meshes, MultiMesh airborne)
     {
-        for (int slot = 0; slot < _groups.Length; slot++)
+        for (int slot = 0; slot < Species.Length; slot++)
         {
             var poses = _groups[slot];
             var mesh = meshes[slot];
@@ -43,6 +45,7 @@ internal sealed class DesertFrame
                 mesh.SetInstanceTransform(i, poses[i]);
             mesh.VisibleInstanceCount = poses.Count;
         }
+        DesertFauna.Bend(_groups[Slots["oryx"]], _groups[Slots["neck"]], _groups[Slots["upper"]], _groups[Slots["shin"]]);
         Dust.draw(airborne);
     }
 
@@ -55,7 +58,7 @@ internal sealed class DesertFrame
             if (_groups[i].Count == 0) continue;
             var poses = new Godot.Collections.Array();
             foreach (var pose in _groups[i]) poses.Add(pose);
-            result[Species[i]] = poses;
+            result[Groups[i]] = poses;
         }
         return result;
     }
