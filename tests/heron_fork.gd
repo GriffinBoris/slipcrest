@@ -149,6 +149,14 @@ func play():
 	for tick in 1500:
 		g.advance(DT,[Drive.control(g.riders[0],false,.9)])
 		if ev.run[0].next>=2: break
+	# Getting up after a fall costs time. Only a recovery costs the ranking.
+	var fell:Vector3=g.riders[0].p
+	g.riders[0]._crash(Vector3.ZERO,Vector3.ZERO)
+	g.press(-2,"reset")
+	for tick in ceili(Kind.MachineThrowTime/DT)+1:
+		g.advance(DT,[[0.,0.,0.,0.,0.,false]])
+	expect(g.riders[0].disabled==0. and not ev.run[0].invalid and ev.run[0].next==2
+		and g.riders[0].p.distance_to(fell)<30.,"getting up keeps the run and the place")
 	g.recover(0)
 	expect(ev.run[0].invalid and ev.run[0].next==2 and g.riders[0].p.z<ev.run[0].Fork.Target.y,"recover on gravel bar, unranked")
 	for tick in 2000:

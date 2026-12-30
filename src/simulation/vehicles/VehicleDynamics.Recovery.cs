@@ -15,7 +15,16 @@ public partial class VehicleDynamics
     public Vector3 CrashVelocity { get; set; }
     public Vector3 CrashSpin { get; set; }
     public double CrashYaw { get; set; }
+    // Seconds left on the ground before somebody who does nothing gets up.
     public double Disabled { get; set; }
+    public const double LieTime = 15;
+    // Long enough to see the throw out.
+    public const double ThrowTime = 1.2;
+    private bool _rise;
+    // The driver asks to get up. Asked too early, it happens as soon as it can.
+    public void GetUp() => _rise = Disabled > 0;
+    // Whoever sits in a cage only waits until it has stopped rolling.
+    public bool CanRise => Disabled > 0 && (Disabled <= LieTime - ThrowTime || (Caged && Velocity.Length() < 2));
     // How long a caged machine has lain still the wrong way up.
     private double _stranded;
 
@@ -88,7 +97,7 @@ public partial class VehicleDynamics
         Rest = BodyContact = Position;
         RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = _stranded = 0;
         Steer = BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
-        ClutchHeld = false;
+        ClutchHeld = _rise = false;
         Omega = Idle;
         Rpm = 1400;
         Gear = 1;
@@ -126,7 +135,7 @@ public partial class VehicleDynamics
         Strand(incoming, rotation);
     }
 
-    // Nothing the driver does moves the machine any more, so offer a reset.
+    // Nothing the driver does moves the machine any more, so offer to get up.
     private void Strand(Vector3 incoming, Vector3 rotation)
     {
         if (Predicting || Disabled > 0) return;
@@ -135,7 +144,7 @@ public partial class VehicleDynamics
         CrashSpin = rotation;
         bool backwards = new Vector2(incoming.X, incoming.Z).Length() > 3 && incoming.Dot(Orientation.Z) < 0;
         CrashYaw = backwards ? Atan2(incoming.X, incoming.Z) : Atan2(Orientation.Z.X, Orientation.Z.Z);
-        Disabled = 3.8;
+        Disabled = LieTime;
         ReleaseControls();
     }
 

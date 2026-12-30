@@ -86,7 +86,7 @@ Choose **Tow rescue** in the garage, then join with a second controller. Use lef
 3. Tow the quad through the checkered flags while still connected. The game saves your best time per course and your total number of rescues.
 4. Press **Y** to retry or **Pause → Swap roles** to start fresh with the other driver. Choose **Garage** to return to your desert.
 
-In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, press **Y** to recover.
+In normal two-player free ride, drive within 30 ft and slow both vehicles below 3 mph. Click the left stick to hook up or release any pair of machines. A crash, recovery or excessive strain can disconnect the strap. If you get stuck alone, rock back and forth to climb out or press **Y** to recover. After a crash you stay down until you press the same button.
 
 ## Replay and photos
 

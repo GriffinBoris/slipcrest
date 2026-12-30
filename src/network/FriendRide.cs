@@ -336,6 +336,10 @@ public partial class FriendRide : RefCounted
             }
             announce(g, g.tow.toggle(racers, slot));
         }
+        else if (cmd == "reset" && m.disabled > 0.0)
+        {
+            m.get_up();
+        }
         else if (cmd == "reset" || cmd == "restart")
         {
             g.tow.release();

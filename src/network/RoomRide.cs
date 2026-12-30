@@ -743,6 +743,10 @@ public partial class RoomRide : FriendRide
         {
             m.shift(cmd == "shift_up" ? 1 : -1);
         }
+        else if (cmd == "reset" && m.disabled > 0.0)
+        {
+            m.get_up();
+        }
         else if (cmd == "restart" || cmd == "reset")
         {
             unhook(g);

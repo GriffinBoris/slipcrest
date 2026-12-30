@@ -141,7 +141,7 @@ public partial class RideCodec : RefCounted
 
     private static bool ValidBody(ReadOnlySpan<byte> data) =>
         data[0] is >= 1 and <= 6 && data[1] <= 5 &&
-        GetHalf(data, 2) is >= -.02f and <= 3.81f && ReadSingleLittleEndian(data[4..]) is >= 0 and <= 1e9f &&
+        GetHalf(data, 2) is >= -.02f and <= (float)VehicleDynamics.LieTime + .01f && ReadSingleLittleEndian(data[4..]) is >= 0 and <= 1e9f &&
         Abs(GetHalf(data, 8)) <= 90 && Abs(GetHalf(data, 10)) <= 3.15 &&
         Read(data, 12).Length() <= 200 && Read(data, 18).Length() <= 150;
 

@@ -394,12 +394,20 @@ func ride_panel(i: int, size: Vector2):
 	if game.active == 2:
 		partner_marker(i,size)
 	if m.disabled > 0:
+		if not m.can_rise:
+			return
 		var key: String = game.controls.hint(game.controls.slots[i], "reset")
+		var offer := "GET BACK UP"
+		if game.training:
+			offer = "RESTART RESCUE"
+		elif m.caged():
+			offer = "TURN IT OVER"
+		offer = "%s    %s" % [key, offer]
 		slash(width * .5 - 179, maxf(90., h * .195), 358, 62, Color("141c25ed"))
 		txt(
 			Vector2(width * .5, maxf(90., h * .195) + 42),
-			"%s   RESPAWN    /    %.1f S" % [key, m.disabled],
-			33,
+			offer,
+			fit(offer, DISPLAY, 33, 318.),
 			PAPER,
 			DISPLAY,
 			1

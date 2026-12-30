@@ -44,6 +44,7 @@ public partial class RideFixtures : RefCounted
     public int LivingDesertPuffs => LivingDesert.PUFFS;
     public int LivingDesertWhirls => LivingDesert.WHIRLS;
     public double MachineCrashTime => Machine.CRASH_TIME;
+    public double MachineThrowTime => Machine.THROW_TIME;
     public double MachineG => Machine.G;
     public double MachineIdle => Machine.IDLE;
     public int MachineMotorBigBore => Machine.Motor.BIG_BORE;

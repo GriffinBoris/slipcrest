@@ -28,6 +28,7 @@ func _initialize():
 			test_wheelie(kind)
 			test_stoppie(kind)
 			test_crash(kind)
+			test_rise(kind)
 		test_options(kind)
 	test_collision()
 	print("Dynamics: %d checks, %d failures" % [checks, failures])
@@ -233,11 +234,39 @@ func test_crash(kind: int):
 	expect(m.disabled > 0. and m.p.distance_to(start) > 1., "loose chassis carries momentum")
 	expect(m.v.length() < incoming.length() and m.crash_velocity == incoming, "skid dissipation")
 	expect(m.p.y > s.height(m.p.x, m.p.z), "chassis stays above sand")
-	for i in 180:
+	for i in 480:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 		s.settle(DT)
-	expect(m.disabled == 0. and m.parked and m.basis.y.y > .78, "automatic recovery")
+	expect(m.disabled > 0. and m.can_rise, "stays down until the rider wants up")
+	m.get_up()
+	m.step(DT, 0., 0., 0., 0., 0., false)
+	expect(m.disabled == 0. and m.parked and m.basis.y.y > .78, "gets up when asked")
 	expect(m.crash_count == 1 and m.crash_velocity == Vector3.ZERO, "reset clears ejection state")
+
+
+# An early press waits for the throw to end. Nobody has to press at all.
+func test_rise(kind: int):
+	var s := Sand.new()
+	for pressed in [true, false]:
+		s.reseed(0)
+		var m = MachineApi.Create(s, kind)
+		m.spawn(Vector2.ZERO)
+		m.v = Vector3(0., 0., 12.)
+		m._crash(m.v, Vector3.ZERO)
+		var down := 0
+		while m.disabled > 0. and down < 2400:
+			if pressed and down == 12:
+				m.get_up()
+			m.step(DT, 0., 0., 0., 0., 0., false)
+			s.settle(DT)
+			down += 1
+		var want: float = spec.MachineThrowTime if pressed else spec.MachineCrashTime
+		expect(absf(down * DT - want) < .03, "down for %.1f s, model %d" % [want, kind])
+		m.get_up()
+		m._crash(Vector3.ZERO, Vector3.ZERO)
+		for i in 240:
+			m.step(DT, 0., 0., 0., 0., 0., false)
+		expect(m.disabled > 0., "an old press does not count for the next fall")
 
 
 func test_options(kind: int):

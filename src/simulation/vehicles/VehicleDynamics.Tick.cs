@@ -142,9 +142,8 @@ public partial class VehicleDynamics
         Moment += _twist;
         AdvanceBody(sand, local, blow);
         if (!thrown) return;
-        // Whoever sits in a cage waits until it has stopped rolling.
         if (!Caged || Disabled > dt || Velocity.Length() < 2) Disabled -= dt;
-        if (Disabled <= 0) RecoverAt(sand, CrashYaw);
+        if (Disabled <= 0 || (_rise && CanRise)) RecoverAt(sand, CrashYaw);
     }
 
     // Compare the chassis with the local landing face. Yaw alone is safe. A

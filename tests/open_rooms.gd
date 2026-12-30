@@ -122,6 +122,13 @@ func away():
 		expect(m.p.z< -2500. and b.area_center==Vector2.ZERO and b.session.origin==origin,"no recentering or snap back")
 		b.session.command(b,"restart")
 		expect(Vector2(m.p.x,m.p.z).distance_to(origin)<19.,"restart uses original drop")
+		# A fall is no jump to another place, so nobody drops out of a challenge.
+		var epoch:int=b.session.epoch
+		m._crash(Vector3.ZERO,Vector3.ZERO)
+		b.press(-2,"reset")
+		for tick in ceili(spec.MachineThrowTime*120.)+1:
+			b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
+		expect(m.disabled==0. and b.session.epoch==epoch,"getting up online keeps the entry")
 		leave(a)
 		leave(b)
 		await process_frame

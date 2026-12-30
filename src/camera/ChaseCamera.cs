@@ -98,7 +98,7 @@ public partial class ChaseCamera : Camera3D
         double falling = 0;
         if (down)
         {
-            falling = Smooth(0, .61, 3.8 - body.Disabled);
+            falling = Smooth(0, .61, VehicleDynamics.LieTime - body.Disabled);
             if (fall != null)
             {
                 yaw = fall.Heading - fall.Flank * .76 * falling;
