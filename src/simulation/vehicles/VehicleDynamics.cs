@@ -66,7 +66,7 @@ public partial class VehicleDynamics : RefCounted
 
     public double Drive(double axle, double radius, double gearing, double pull, double watts,
         bool grounded, bool manual, bool disengaged, bool reverse, double brake, double gradeY,
-        double loose, bool balance, int induction, bool turbo, double corner, double temperature,
+        double loose, int induction, bool turbo, double corner, double temperature,
         bool cutout, double damage, bool limp)
     {
         double ratio = _ratios[Gear] * gearing;
@@ -106,7 +106,7 @@ public partial class VehicleDynamics : RefCounted
         if (!_quad)
         {
             double grade = Smooth(.19, .42, gradeY) * Smooth(6, 20, _speed);
-            double load = 1 - .26 * Max((1 - Smooth(.15, .61, loose)) * grade, balance ? 1 : 0);
+            double load = 1 - .26 * (1 - Smooth(.15, .61, loose)) * grade;
             capacity *= load;
             limit *= load;
         }

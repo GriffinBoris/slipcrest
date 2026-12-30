@@ -56,7 +56,7 @@ public partial class VehicleDynamics
         BeginTick(dt, Throttle, speed, Mass, FrontHold, PitchInput, ClimbLoad, Spinup, Drift, Wear);
         var rear = _wheels[^1];
         return Drive(AxleRate, rear.radius, Gearing, Pull, Watts, Grounded, Manual, ClutchPressed, reverse, Brake,
-            Orientation.Z.Y, rear.loose, RearBalance, Induction, _kind == 4, corner, Temperature, Cutout > 0, Damage, Limp);
+            Orientation.Z.Y, rear.loose, Induction, _kind == 4, corner, Temperature, Cutout > 0, Damage, Limp);
     }
 
     public double DriftAngle()
@@ -126,7 +126,7 @@ public partial class VehicleDynamics
             if (Flying && Air > .32 && !Land()) return;
             Flying = false;
             Air = Peak = 0;
-            Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged, ClutchPressed);
+            Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);
         }
         else if (!Scraping)
         {

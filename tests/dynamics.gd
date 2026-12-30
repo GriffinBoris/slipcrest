@@ -25,6 +25,7 @@ func _initialize():
 		test_balance(kind)
 		# A cage keeps its driver and rolls on. The rolling suite covers that.
 		if kind != spec.MachineRail:
+			test_wheelie(kind)
 			test_stoppie(kind)
 			test_crash(kind)
 		test_options(kind)
@@ -53,7 +54,10 @@ func test_launch(kind: int):
 
 
 func test_balance(kind: int):
-	var sand := Sand.new()
+	# Level ground, so only the rider and the machine decide how it goes.
+	var sand := Hill.new()
+	sand.grade = 0.
+	sand.reseed(0)
 	var m = MachineApi.Create(sand, kind)
 	m.spawn(Vector2.ZERO)
 	var driver := Reaction.new()
@@ -65,14 +69,18 @@ func test_balance(kind: int):
 	var peak_rear := 0.
 	for i in 500:
 		var pitch := 0.
+		var gas := 1. if i < 248 else 0.
 		if i >= 60 and i < 190:
 			pitch = -1.
+			gas = driver.trigger(driver.tilt(m), .5, .75, 2.5)
 		if i >= 248 and i < 404:
 			pitch = 1.
 		var brake := 0.
+		if i == 248:
+			driver = Reaction.new()
 		if i >= 248 and i < 410:
 			brake = driver.trigger(driver.tilt(m, -1.), .42, .7, 2.)
-		m.step(DT, 1. if i < 248 else 0., brake, 0., pitch, 0., false)
+		m.step(DT, gas, brake, 0., pitch, 0., false)
 		sand.settle(DT)
 		if m.stunt == "":
 			continue
@@ -111,6 +119,49 @@ func test_balance(kind: int):
 		expect(min_clearance > .015 and peak_front > .28 and peak_rear > .2, "axle clearances")
 	expect(m.crash_count == 0 and m.stunt == "" and m.grounded, "both axles returned")
 	print("  Wheelie %.2f s, stoppie %.2f s" % [nose * DT, tail * DT])
+
+
+# Engine torque and the rider's weight lift the front. Somebody with ordinary
+# reactions holds it there with a trigger, with the throttle key or with the
+# lean key. Holding everything loops over backwards.
+func test_wheelie(kind: int):
+	var ground := Hill.new()
+	ground.grade = 0.
+	ground.loose = .3
+	var held := PackedFloat64Array()
+	for way in 4:
+		ground.reseed(0)
+		var m = MachineApi.Create(ground, kind)
+		m.spawn(Vector2.ZERO)
+		while m.v.z < 6.:
+			m.step(DT, .6, 0., 0., 0., 0., false)
+			ground.settle(DT)
+		var driver := Reaction.new()
+		var up := 0
+		for i in 720:
+			var tilt := driver.tilt(m)
+			var gas := 1.
+			var lean := -1.
+			if way == 0:
+				gas = driver.trigger(tilt, .5, .75, 2.5)
+			elif way == 1:
+				gas = driver.key(tilt, .5)
+			elif way == 2:
+				lean = -driver.key(tilt, .5)
+			m.step(DT, gas, 0., 0., lean, 0., false)
+			ground.settle(DT)
+			up += int(m.stunt == "Wheelie")
+			if m.crash_count:
+				break
+		held.append(up * DT)
+		if way < 3:
+			expect(up > 420 and m.crash_count == 0, "wheelie held by hand %d %d" % [kind, way])
+		else:
+			expect(m.crash_count == 1, "full throttle loops over " + str(kind))
+	print(
+		"  Wheelie in 6 s, trigger %.1f s, throttle key %.1f s, lean key %.1f s"
+		% [held[0], held[1], held[2]]
+	)
 
 
 # Brake force and the rider's weight lift the tail. A pad or a keyboard can hold

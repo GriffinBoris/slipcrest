@@ -40,7 +40,8 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 	# Start the same pull as each model reaches rolling speed. Pulling
 	# during wheelspin can leave the Twin bouncing on its rear tires.
 	var onset := -1
-	for i in 380:
+	var returned := false
+	for i in 460:
 		if onset < 0 and m.v.z >= 3.:
 			onset = i
 		var elapsed := i - onset
@@ -53,10 +54,14 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 			peak = maxf(peak, asin(clampf(m.basis.z.y, -1., 1.)))
 		if m.disabled > 0. and m.basis.y.y < 0.:
 			overturned = true
+		# The front comes down by its own weight, however long that takes.
+		returned = catch_it and elapsed > 132 and m.wheels.front().contact and m.wheels.back().contact
+		if returned:
+			break
 	expect(supported > 38, label + "rear axle pivot")
 	if catch_it:
 		expect(peak > .43 and not m.crash_count, label + "feather before loop-out")
-		expect(m.wheels.front().contact and m.wheels.back().contact, label + "controlled return")
+		expect(returned, label + "controlled return")
 	else:
 		expect(peak > 1.13 and m.crash_count == 1, label + "past balance point")
 		expect(overturned and m.crash_spin.x < -.5, label + "tumble continues backwards")

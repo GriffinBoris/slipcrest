@@ -31,6 +31,7 @@ public partial class VehicleDynamics
     public double Powerslide { get; set; }
     public double PowerOversteer { get; set; }
     public double SideLoad { get; set; }
+    // The rider holds the front wheels up.
     public bool RearBalance { get; set; }
     public double CornerLoad { get; private set; }
     public bool Reverse { get; private set; }

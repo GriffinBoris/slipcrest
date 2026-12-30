@@ -11,13 +11,13 @@ public partial class VehicleDynamics
     // or a quad and leans it into the turn. Belted into a cab nobody can, so
     // there the springs and bars carry the roll and move load to the outside.
     // Legs is how well a rider on the pegs soaks up the pitching of the machine,
-    // the better the less it weighs. Rise is what standing up over the bars adds
+    // the better the less it weighs. Rise is what standing up adds
     // to the height of the whole, in kilogram metres. On a bike the rider is
     // half up already.
     private readonly record struct Poise(double Lean, double Hold, double Damp, double Legs, double Rise);
     private static readonly Poise[] Poises =
     [
-        new(.92, 76, 10.9, 1, 12), new(.14, 51, 6.1, 3, 24), new(0, 26, 3, 0, 0),
+        new(.92, 76, 10.9, 1, 16), new(.14, 51, 6.1, 3, 24), new(0, 26, 3, 0, 0),
         new(.14, 44, 5, 4, 24), new(0, 30, 3, 0, 0), new(0, 28, 3, 0, 0)
     ];
 
@@ -46,7 +46,7 @@ public partial class VehicleDynamics
 
     // Resolve rider lean against the actual support plane and tire moments.
     public string Balance(SandSimulation sand, Transform3D pose, Vector3 v, Vector3 spin, Vector3 local,
-        Vector3 inertia, bool caged, bool clutchPressed)
+        Vector3 inertia, bool caged)
     {
         var basis = pose.Basis;
         SideLoad = Max(BankLoad, SideLoad - 4.1 * _dt);
@@ -97,9 +97,13 @@ public partial class VehicleDynamics
         // With the tail high over the front wheel nobody keeps hanging over the
         // bars. The hips go back.
         weight -= 1.2 * Smooth(.4, .95, -incline) * Max(0, weight);
-        Moment -= axis * (float)(local.X * 1.55);
-        Shift(basis, weight * .43 * inertia.X / _mass, Max(0, weight) * poise.Rise / _mass);
-        if (Fronts == 0 && !RearBalance && v.Y < 2)
+        // To pull the front up a rider stands and hangs back, then sinks as it
+        // comes. From there arms and legs soak up the swing.
+        double raised = Smooth(.15, .45, incline);
+        double stand = weight > 0 ? weight : -1.6 * weight * (1 - raised);
+        Moment -= axis * (float)(local.X * (1.55 + (RearBalance ? 4 * raised : 0)));
+        Shift(basis, weight * .43 * inertia.X / _mass, stand * poise.Rise / _mass);
+        if (Fronts == 0 && v.Y < 2)
         {
             double rise = basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z));
             double threat = Smooth(.19, .46, rise) * Smooth(10, 22, Abs(_speed));
@@ -108,22 +112,9 @@ public partial class VehicleDynamics
             Moment += axis * (float)correction * (float)Smooth(.03, .16, rise) * (float)Smooth(-.6, -.08, PitchInput);
         }
         bool canLift = !caged;
-        if (canLift && Contacts > Fronts && !clutchPressed && Throttle > .29 && Brake < .18 &&
-            PitchInput < -.27 && (_speed > .55 || RearBalance)) RearBalance = true;
-        else if (Fronts > 0 || !canLift) RearBalance = false;
+        RearBalance = canLift && Fronts == 0 && PitchInput < -.27;
         string stunt = "";
-        if (RearBalance)
-        {
-            var rear = _wheels[^1];
-            var hub = basis * (rear.anchor + Vector3.Up * (float)rear.compression);
-            var line = basis.X.Cross(Vector3.Up).Normalized();
-            double over = 1 - Smooth(-.11, .11, -hub.Dot(line));
-            double pull = Smooth(.26, 1, -PitchInput) * Smooth(.28, .91, Throttle);
-            double rate = 1.65 - (_quad ? 2.46 : 2.52) * pull + 1.5 * Max(Brake, Drift) + 1.8 * Max(0, PitchInput);
-            double rider = Clamp((rate - local.X) * 9 - (double)Moment.Dot(basis.X) / inertia.X * .92, -24, 24);
-            Moment += axis * (float)(rider * (1 - over) + over * (Max(Brake, Drift) * 9 - 4));
-            if (Fronts == 0 && incline > .224 && rear.force > 0) stunt = "Wheelie";
-        }
+        if (canLift && Fronts == 0 && incline > .224 && _wheels[^1].force > 0) stunt = "Wheelie";
         if (canLift && Fronts > 0 && Fronts == Contacts && Brake > .1 && incline < -.25) stunt = "Stoppie";
         AirHold = default;
         return stunt;
