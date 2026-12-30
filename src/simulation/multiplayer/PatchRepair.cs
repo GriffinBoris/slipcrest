@@ -18,10 +18,10 @@ public partial class PatchRepair : RefCounted
     private struct Square
     {
         internal Vector2I Key;
-        internal uint Tick;
+        internal uint Tick, Published;
         internal ushort Owner;
         internal int Changed, Started, Advertised, Requested, Replied, Queued, Captured;
-        internal bool Weather, Direct, Visible, Tread;
+        internal bool Weather, Direct, Visible, Tread, Digging;
         internal byte Need, Send, Offers;
         internal bool Wide;
         internal float Distance;
@@ -140,18 +140,22 @@ public partial class PatchRepair : RefCounted
             return true;
         }
         if (!Local && b.Owner != 0 && b.Owner != _me && !CanMove(cell, false)) return false;
-        bool newCut = Local || b.Owner != _me;
-        if (newCut && (b.Owner != _me || b.Changed != _now || b.Offers != 0))
+        if (b.Owner != _me || Local && (!b.Direct || _now - b.Changed >= Quiet))
         {
             b = new() { Key = b.Key, Tick = Max(_time, b.Tick + 1), Owner = _me,
-                Queued = b.Queued, Started = _now, Direct = Local || b.Direct || b.Tick != 0, Tread = b.Tread };
+                Queued = b.Queued, Started = _now, Captured = _now,
+                Direct = Local || b.Direct || b.Tick != 0, Tread = b.Tread };
         }
         if (Local)
         {
+            // A settling write may already have updated Changed this tick.
+            // Keep ordering wheel cuts while serving the previous snapshot.
+            b.Tick = Max(_time, b.Tick);
             b.Direct = true;
-            b.Tread |= pressure > .005;
+            b.Digging |= pressure < -.1;
+            b.Tread |= b.Digging || pressure > .005;
         }
-        if (_now - b.Changed >= Quiet) b.Started = _now;
+        if (Local || _now - b.Changed >= Quiet) b.Started = _now;
         b.Changed = _now;
         return true;
     }
@@ -168,6 +172,7 @@ public partial class PatchRepair : RefCounted
             int value = (Clamp(height, -4096, 4095) << 3) | packed;
             _surface[index * 256 + j] = (short)value;
         }
+        b.Published = b.Tick;
         b.Captured = _now;
         b.Weather = false;
         b.Visible = true;
@@ -177,7 +182,7 @@ public partial class PatchRepair : RefCounted
     {
         WriteInt16LittleEndian(dst, (short)b.Key.X);
         WriteInt16LittleEndian(dst[2..], (short)b.Key.Y);
-        WriteUInt32LittleEndian(dst[4..], b.Tick);
+        WriteUInt32LittleEndian(dst[4..], b.Published == 0 ? b.Tick : b.Published);
     }
 
     private static Vector2I ReadKey(ReadOnlySpan<byte> src) => new(ReadInt16LittleEndian(src), ReadInt16LittleEndian(src[2..]));
@@ -198,14 +203,17 @@ public partial class PatchRepair : RefCounted
             if (b.Owner == _me)
             {
                 if (!b.Publishable || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
-                if (b.Weather && b.Offers != 0 && _now - b.Captured >= 96)
+                bool moving = _now - b.Started < Limit && (_now - b.Changed < Quiet || b.Queued > 0);
+                bool changed = b.Tick != b.Published || b.Weather && !moving;
+                if (b.Offers != 0 && changed && _now - b.Captured >= 96)
                 {
                     // A queued reply for the old surface must not block a new offer.
-                    b.Tick = Max(_time, b.Tick + 1);
+                    if (b.Published == b.Tick) b.Tick = Max(_time, b.Tick + 1);
                     b.Offers = b.Send = 0;
                     b.Replied = 0;
                 }
-                if (_now - b.Started < Limit && (_now - b.Changed < Quiet || b.Queued > 0)) continue;
+                // After half a second show a still-moving wheel cut too.
+                if (moving && b.Offers == 0 && (!b.Digging || _now - b.Captured < 60)) continue;
             }
             if (b.Need != 0 || b.Send != 0) Pending++;
             bool offer = b.Owner == _me && (b.Offers == 0 || _now - b.Advertised >= (b.Offers < 3 ? 12 : 54));
@@ -352,9 +360,9 @@ public partial class PatchRepair : RefCounted
             ref var b = ref _blocks[j];
             if (b.Owner != _me || b.Offers == 0) continue;
             uint requested = ReadUInt32LittleEndian(src[(at + 4)..]);
-            if (requested < b.Tick && _now - b.Advertised > 16)
+            if (requested < b.Published && _now - b.Advertised > 16)
                 b.Offers = 1;
-            if (requested == b.Tick && (b.Replied == 0 || _now - b.Replied > 32))
+            if (requested == b.Published && (b.Replied == 0 || _now - b.Replied > 32))
                 b.Send |= (byte)(src[at + 10] & 3);
         }
         if (at != src.Length) Install(soil, sender, src[at..], eye);

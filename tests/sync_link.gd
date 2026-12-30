@@ -52,7 +52,7 @@ class Errors:
 	var final := [0., 0., 0., 0., 0.]
 	var lock_ms := PackedFloat64Array()
 
-	func sample(body, copy, probe: Vector3, done: bool):
+	func sample(body, copy, probe: Vector3, done: bool, pose_only:=false):
 		var a = body.sand
 		var b = copy.sand
 		var values := [
@@ -64,6 +64,7 @@ class Errors:
 		]
 		if done:
 			for i in values.size():
+				if pose_only and i==2: continue
 				final[i] = maxf(final[i], values[i])
 			return
 		position.append(values[0])
@@ -144,6 +145,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	var cuts := []
 	var phase := 0
 	var retained := [Vector2.ZERO,Vector2.ZERO]
+	var measured := [0,0]
 	var last_input := -100
 	var controls := IDLE
 	var ready := false
@@ -166,8 +168,11 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 				copy.spawn(START)
 			if not pair:
 				a.session.epoch = phase
+				# At parking, keep one observer at each site. Every saved
+				# contact must be measured within the 120 m interest radius.
 				for peer in peers:
-					peer[0].riders[0].spawn((CREEK if phase==3 else START)+Vector2(10.,0.))
+					var creek:bool=phase==3 or (t==END and peer[0]==b)
+					peer[0].riders[0].spawn((CREEK if creek else START)+Vector2(10.,0.))
 		var input := DIG if t < 135 else GAS if t < 804 or (t >= 1080 and t < END) else IDLE
 		if pair:
 			if t < END + 120:
@@ -290,15 +295,20 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 					var reply := PackedByteArray([id,0])
 					reply.append_array(g.session.frame(g.riders[0]))
 					replies.send(t,str(id),reply,t)
+				# A slide can still be running several seconds after parking.
+				# Measure parked motion at five seconds and ground from rest.
 				if t==END+TAIL-1:
-					for p in cuts:
-						peer[3].sample(body,peer[1],p,true)
+					peer[3].sample(body,peer[1],probe,true,true)
 				if stop>=0 and (t==stop+deadline or t==stop+2*deadline):
 					var index:=0 if t==stop+deadline else 1
+					var eye:Vector3=g.riders[0].p
 					for p in cuts:
+						if Vector2(p.x-eye.x,p.z-eye.z).length_squared()>120.*120.: continue
+						measured[index]+=1
 						var error:=Vector2(absf(a.sand.offset(p.x,p.z)-g.sand.offset(p.x,p.z)),
 							absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
 						retained[index]=retained[index].max(error)
+						if index==0: peer[3].final[2]=maxf(peer[3].final[2],1000.*error.x)
 				if t < END and t-PHASE[phase] >= 60 and world.Count and g.session.rally.offset_ready:
 					peer[3].sample(body,m,probe,false)
 	expect(rolled and jumped and wet and peak>.9 and cuts.size()>8,tag+" roll, jump, water, storm and ruts "+str([rolled,jumped,wet,peak,cuts.size()]))
@@ -310,6 +320,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 	else:
 		print("  ",tag," rest ",stop-END+1," residual ",retained[0]," twice ",retained[1]," tx ",a.sand.repair.Sent," pending ",a.sand.repair.Pending," rx ",b.sand.repair.Received," ",late.sand.repair.Received)
 		expect(stop>=0 and stop<END+1200,tag+" sand stops")
+		expect(measured==[cuts.size(),cuts.size()],tag+" every cut sampled in range at both deadlines")
 		expect(agrees(retained[1]),tag+" retained height and packing by twice the deadline")
 		for peer in peers:
 			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")

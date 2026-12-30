@@ -99,7 +99,38 @@ func compare(kind: String, at: Vector2, ms: int, loss: int, revisit := false):
 		g.free()
 
 
+# The wheel never leaves the rut. Waiting for quiet would leave observers
+# driving on speculative sweeps for the whole burnout.
+func digging(ms: int, kind: int, at: Vector2):
+	var games:=[room(1,kind),room(2,kind)]
+	var link:=Link.new(ms,5,314)
+	link.stall=false
+	link.continuous=true
+	var body=games[0].riders[0]
+	body.spawn(at)
+	games[1].riders[0].spawn(at+Vector2(10.,0.))
+	var hit:=Vector3.ZERO
+	var first:=-1
+	for t in 960:
+		travel(link,games,t)
+		body.step(DT,1.,1.,0.,0.,0.,false)
+		if body.wheels[-1].contact: hit=body.wheels[-1].hit
+		for i in 2:
+			if tick(games[i]):
+				broadcast(link,games,i,t)
+		if first<0 and games[1].sand.offset(hit.x,hit.z)<-.05: first=t
+	var depth:float=-games[0].sand.offset(hit.x,hit.z)
+	var seen:float=-games[1].sand.offset(hit.x,hit.z)
+	print("  digging ",ms," model ",kind," first ",first," writer ",depth," observer ",seen)
+	expect(first>=0 and first<120,"the digging tire is visible within one second")
+	expect(depth>.25 and absf(depth-seen)<.10,"the ongoing cut replaces speculative depth")
+	for g in games: g.free()
+
+
 func run():
+	for kind in [0,4]:
+		digging(120,kind,Vector2.ZERO)
+		digging(250,kind,Vector2.ZERO)
 	for kind in ["wheel","pit","face","bank","undercut","grain","wind"]:
 		compare(kind,Vector2(40.,40.),120,2)
 		compare(kind,Vector2(40.,40.),250,5)
