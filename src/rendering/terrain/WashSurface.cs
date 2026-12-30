@@ -32,16 +32,23 @@ public partial class WashSurface : MeshInstance3D
         CastShadow = ShadowCastingSetting.Off;
         _clear = GD.Load<Shader>("res://shaders/wash.gdshader");
         _light = GD.Load<Shader>("res://shaders/wash_light.gdshader");
-        _material.Shader = Optics ? _clear : _light;
+        Bind();
         MaterialOverride = _material;
         VisibilityRangeEnd = 1400;
+    }
+
+    private void Bind()
+    {
+        _material.Shader = Optics ? _clear : _light;
+        _material.SetShaderParameter("spectrum", CoastalWater.Spectrum);
+        if (Optics) _material.SetShaderParameter("sunlight", CoastalWater.Sunlight);
     }
 
     public void SetOptics(bool enabled)
     {
         if (Optics == enabled) return;
         Optics = enabled;
-        _material.Shader = enabled ? _clear : _light;
+        Bind();
         if (_field == null) return;
         _material.SetShaderParameter("field_scale", WakeHistory.Scale);
         _material.SetShaderParameter("ripple_map", _field.Texture);

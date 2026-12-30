@@ -25,6 +25,17 @@ varying vec4 conditions;
 varying vec2 exposure;
 varying float cloud_shadow;
 
+// Wind waves too short for the surf: height, then its two slopes. They only
+// dress the surface near the camera, so tires still meet the level of the surf.
+vec3 wind_waves(vec2 p){
+	float t=seconds*(TAU/720.);
+	vec4 phase=vec4(.52,-.83,1.46,-1.95)*p.x+vec4(1.31,1.72,2.05,2.60)*p.y-vec4(426.,492.,571.,642.)*t
+		+1.7*sin(vec4(.071,-.053,.094,.083)*p.x+vec4(.062,.088,-.047,.071)*p.y);
+	vec4 high=vec4(.021,.016,.010,.007);
+	vec4 slope=high*cos(phase);
+	return vec3(dot(high,sin(phase)),dot(slope,vec4(.52,-.83,1.46,-1.95)),dot(slope,vec4(1.31,1.72,2.05,2.60)));
+}
+
 void vertex(){
 	// Rational spacing. Dense within spray range, smooth to the horizon
 	// with no mesh rings or separate low-detail water plane.
@@ -56,6 +67,12 @@ void vertex(){
 	float east=wave_at(p+delta.xy,bed,zone.y,seconds,exposure).x;
 	float south=wave_at(p+delta.yx,bed,zone.y+.18,seconds,exposure).x;
 	macro_slope=vec3((wave.xx-vec2(east,south))*(detail/.18),detail);
+	float windy=exposure.y*(1.-smoothstep(.55,1.05,step_m))*smoothstep(.25,1.3,wave.x-bed)*conditions.w;
+	if(windy>0.){
+		vec3 short_sea=wind_waves(p)*windy;
+		sea_point.y+=short_sea.x;
+		macro_slope.xy-=short_sea.yz;
+	}
 	cloud_shadow=shade_at(sea_point);
 	VERTEX=sea_point;
 }
@@ -168,6 +185,16 @@ void fragment(){
 	float ragged=depth+.075*sea*(cells-.5)+.045*sea*(bubbles-.62);
 	float edge=(1.-smoothstep(.02,.30,ragged))*smoothstep(-.012,.055,ragged)*sea;
 	float foam=froth*(.12+.94*lace)+edge*streak*(.86-.64*is_reef);
+	// Close up the same bubbles are a net. It is dense along the lip of the sheet
+	// and in broken water, and opens into clear windows behind them.
+	float close=(1.-smoothstep(24.,85.,span))*(1.-is_reef);
+	float net=0.,raft=0.;
+	if(close>0.){
+		net=.95*broad.a+.75*fine.a+.30*(cells-.5);
+		float lip=smoothstep(-.004,.012,ragged)*(1.-smoothstep(.018,.075,ragged))*sea;
+		raft=clamp(1.05*froth+.72*edge*(.45+.75*streak)+.62*lip,0.,1.);
+		foam=mix(foam,.95*smoothstep(0.,.48,raft*1.16-(1.-net)),close);
+	}
 	// Swell slops up standing rock and falls back as a ring of broken water. The
 	// view ray stops short wherever something stands in the sea.
 	float lap=.5+.5*sin(130.*TAU*phase+.31*p.x-.24*p.y+5.*(long_sea.b-.5));
@@ -253,6 +280,13 @@ void fragment(){
 				*smoothstep(.045,.65,depth)*(1.-smoothstep(1.8,3.,depth))
 				*(1.-smoothstep(26.,53.,span))*smoothstep(.11,.58,key_ray.y);
 			through*=1.+strength*power;
+			// The net floats, so its shadow falls beside it.
+			if(raft*close>.05 && key_ray.y>.1){
+				vec2 over=(floor_p.xz+depth*key_ray.xz/key_ray.y)/24.;
+				float shade_net=.95*textureLod(spectrum,over-vec2(-9.,51.)*phase+bend,lod).a
+					+.75*textureLod(spectrum,turn*over*2.93-vec2(31.,91.)*phase,lod+1.).a+.30*(cells-.5);
+				through*=1.-.55*close*(1.-cloud_shadow)*smoothstep(0.,.48,raft*1.16-(1.-shade_net));
+			}
 		}
 	}
 	ALBEDO=mix(tint*(1.-transmission)*(1.-fresnel),white,foam)*shade;

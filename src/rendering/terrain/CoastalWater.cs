@@ -14,6 +14,9 @@ public partial class CoastalWater : MeshInstance3D
     private const int MapSide = 512;
     private const float Density = 4;
     private static ImageTexture? _spectrum, _sunlight;
+    // Wavelets and the light they gather. The wash uses the same.
+    internal static ImageTexture Spectrum => _spectrum ??= LoadField("surf", 1024, Image.Format.Rgba8);
+    internal static ImageTexture Sunlight => _sunlight ??= LoadField("sunlight", 512, Image.Format.Rg8);
     private WakeHistory? _history;
     private WakeField? _first, _second;
     private bool _record;
@@ -43,7 +46,6 @@ public partial class CoastalWater : MeshInstance3D
         CastShadow = ShadowCastingSetting.Off;
         CustomAabb = new Aabb(-65536, -2, -65536, 131072, 4, 63576);
         Visible = false;
-        _spectrum ??= LoadField("surf", 1024, Image.Format.Rgba8);
         _bed = terrain.region_height_texture();
         _inlet = terrain.region_layers_texture();
         _reefs = terrain.reef_texture();
@@ -62,9 +64,9 @@ public partial class CoastalWater : MeshInstance3D
         _water.SetShaderParameter("shelf", _bed);
         _water.SetShaderParameter("inlet", _inlet);
         _water.SetShaderParameter("reef_map", _reefs);
-        _water.SetShaderParameter("spectrum", _spectrum!);
+        _water.SetShaderParameter("spectrum", Spectrum);
         if (full)
-            _water.SetShaderParameter("sunlight", _sunlight ??= LoadField("sunlight", 512, Image.Format.Rg8));
+            _water.SetShaderParameter("sunlight", Sunlight);
         _water.SetShaderParameter("wake_scale", Density / MapSide);
         if (_first != null) _water.SetShaderParameter("wake_a", _first.Texture);
         if (_second != null) _water.SetShaderParameter("wake_b", _second.Texture);
