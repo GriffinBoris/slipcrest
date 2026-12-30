@@ -221,7 +221,7 @@ func correction(g):
 		host.riders[0].spawn(Vector2.ZERO)
 	var cell:=Vector2i(-128,0)
 	a.sand.add(cell,-.24,.7,false)
-	a.sand.add(cell+Vector2i(15,15),-2.12,.3,false)
+	a.sand.add(cell+Vector2i(15,15),-.92,.3,false)
 	for tick in 36:
 		for host in [a,g]:
 			host.sand.settle(DT)
@@ -251,7 +251,7 @@ func correction(g):
 	g.session._frame(g,data)
 	expect(g.sand.repair.Received==1,"matching revision creates missing tile")
 	expect(absf(g.sand.pixel(-128,0)+.24)<.02 and absf(g.sand._packed(-128,0)-.7)<.1,"seam height and packing")
-	expect(absf(g.sand.pixel(-113,15)+2.12)<.02,"deep opposite corner")
+	expect(absf(g.sand.pixel(-113,15)+.92)<.02,"deep opposite corner")
 	g.session._frame(g,data)
 	expect(g.sand.repair.Received==1,"duplicate ignored")
 	g.sand.add(cell,-.1,.1,false)

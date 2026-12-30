@@ -194,7 +194,7 @@ public partial class PatchRepair : RefCounted
             if (b.Owner == _me)
             {
                 if (!b.Direct && !b.Visible || (short)b.Key.X != b.Key.X || (short)b.Key.Y != b.Key.Y) continue;
-                if (b.Weather && _now - b.Captured >= 96 && b.Send == 0)
+                if (b.Weather && b.Offers != 0 && _now - b.Captured >= 96 && b.Send == 0)
                 {
                     b.Tick = Max(_time, b.Tick + 1);
                     b.Offers = 0;
@@ -297,6 +297,7 @@ public partial class PatchRepair : RefCounted
     }
 
     private readonly Vector2[] _recent = new Vector2[20];
+    private readonly int[] _seen = new int[20];
     private int _cursor, _saved, _last = -30;
 
     private bool Nearby(Vector2 center, Vector2 eye)
@@ -304,25 +305,26 @@ public partial class PatchRepair : RefCounted
         if (_now - _last >= 30)
         {
             _recent[_cursor] = eye;
+            _seen[_cursor] = _now;
             _cursor = (_cursor + 1) % _recent.Length;
             _saved = Min(_saved + 1, _recent.Length);
             _last = _now;
         }
         if (eye.DistanceSquaredTo(center) < 120 * 120) return true;
         for (int i = 0; i < _saved; ++i)
-            if (_recent[i].DistanceSquaredTo(center) < 120 * 120) return true;
+            if (_now - _seen[i] <= 600 && _recent[i].DistanceSquaredTo(center) < 120 * 120) return true;
         return false;
     }
 
     internal void Receive(SandSimulation soil, int sender, ReadOnlySpan<byte> src, Vector2 eye)
     {
-        if (src.Length < 2 || src[0] * 8 + src[1] * 11 + 2 > src.Length) return;
+        if (src.Length < 2 || src[0] > 8 || src[1] > 12 || src[0] * 8 + src[1] * 11 + 2 > src.Length) return;
         int at = 2;
         for (int i = 0; i < src[0]; ++i, at += 8)
         {
             var key = ReadKey(src[at..]);
             uint tick = ReadUInt32LittleEndian(src[(at + 4)..]);
-            if (tick == 0 || tick > _time + 240 || !Nearby(Center(key), eye)) continue;
+            if (tick is 0 or > int.MaxValue || tick > _time + 240 || !Nearby(Center(key), eye)) continue;
             ref var b = ref Find(key);
             if (tick < b.Tick || tick == b.Tick && sender <= b.Owner) continue;
             b = new() { Key = key, Owner = (ushort)sender, Tick = tick, Changed = _now, Need = 3 };
@@ -338,20 +340,59 @@ public partial class PatchRepair : RefCounted
             if (requested == b.Tick && (b.Replied == 0 || _now - b.Replied > 32))
                 b.Send |= (byte)(src[at + 10] & 3);
         }
-        while (at + 11 <= src.Length)
+        if (at != src.Length) Install(soil, sender, src[at..], eye);
+    }
+
+    // Validate every requested record before publishing even the first row.
+    // At most twelve records fit the sender's reply list.
+    private readonly float[] _heights = new float[12 * 256];
+    private readonly byte[] _pressure = new byte[12 * 256];
+
+    private void Install(SandSimulation soil, int sender, ReadOnlySpan<byte> src, Vector2 eye)
+    {
+        Span<(int Slot, int Mask, int Length)> rows = stackalloc (int, int, int)[12];
+        int count = 0;
+        while (!src.IsEmpty)
         {
-            var record = src[at..];
-            int size = ReadUInt16LittleEndian(record[9..]), mask = record[8];
-            if (size + 11 > record.Length || mask is < 1 or > 3) return;
-            at += size + 11;
+            if (src.Length < 11 || count == rows.Length) return;
+            int size = ReadUInt16LittleEndian(src[9..]), mask = src[8];
+            if (size == 0 || size + 11 > src.Length || mask is < 1 or > 3) return;
+            var record = src[..(11 + size)];
+            src = src[record.Length..];
             if (!_index.TryGetValue(ReadKey(record), out int i)) continue;
             ref var b = ref _blocks[i];
             if (b.Owner != sender || (b.Need & mask) == 0 || b.Tick != ReadUInt32LittleEndian(record[4..])) continue;
-            if (!Unpack(soil, b.Key, mask, record.Slice(11, size))) return;
+            if (!Nearby(Center(b.Key), eye))
+            {
+                // Stop retrying after the observer moves on. A later visit
+                // can request this same revision again.
+                b = new() { Key = b.Key };
+                continue;
+            }
+            int length = mask == 3 ? 256 : 128;
+            var heights = _heights.AsSpan(count * 256, length);
+            var pressure = _pressure.AsSpan(count * 256, length);
+            if (!Unpack(record[11..], heights, pressure)) return;
+            var origin = Origin(b.Key, mask);
+            for (int j = 0; j < length; ++j)
+            {
+                var cell = origin + new Vector2I(j & 15, j >> 4);
+                if (Abs(heights[j] - soil.Pixel(cell)) > 1 || !soil.ValidSurface(cell, ref heights[j])) return;
+            }
+            rows[count++] = (i, mask, length);
+        }
+        for (int j = 0; j < count; ++j)
+        {
+            var (slot, mask, length) = rows[j];
+            ref var b = ref _blocks[slot];
+            if ((b.Need & mask) == 0) continue;
+            soil.InstallRows(Origin(b.Key, mask), _heights.AsSpan(j * 256, length), _pressure.AsSpan(j * 256, length));
             b.Need &= (byte)~mask;
             ++Received;
         }
     }
+
+    private static Vector2I Origin(Vector2I key, int mask) => key * Block + new Vector2I(0, mask == 2 ? 8 : 0);
 
     // 32 mm signed steps, three pressure bits, zero runs and a wide escape
     // for deep cuts. Worst case per half is 384 bytes. No image readback.
@@ -395,11 +436,9 @@ public partial class PatchRepair : RefCounted
         return used;
     }
 
-    private static bool Unpack(SandSimulation soil, Vector2I key, int mask, ReadOnlySpan<byte> src)
+    private static bool Unpack(ReadOnlySpan<byte> src, Span<float> heights, Span<byte> pressure)
     {
-        Span<short> heights = stackalloc short[256];
-        Span<byte> pressure = stackalloc byte[256];
-        int n = 0, size = mask == 3 ? 256 : 128;
+        int n = 0, size = heights.Length;
         for (int at = 0; at < src.Length; ++at)
         {
             int code = src[at];
@@ -428,14 +467,12 @@ public partial class PatchRepair : RefCounted
             if (code >= 248)
             {
                 if (at + 2 >= src.Length) return false;
-                heights[n] = ReadInt16LittleEndian(src[(at + 1)..]);
+                heights[n] = ReadInt16LittleEndian(src[(at + 1)..]) * .032f;
                 at += 2;
             }
-            else heights[n] = (short)((code >> 3) - 13);
+            else heights[n] = ((code >> 3) - 13) * .032f;
             pressure[n++] = (byte)Round((code & 7) * (255d / 7));
         }
-        if (n != size) return false;
-        soil.InstallRows(key * Block + new Vector2I(0, mask == 2 ? 8 : 0), heights[..n], pressure[..n]);
-        return true;
+        return n == size;
     }
 }

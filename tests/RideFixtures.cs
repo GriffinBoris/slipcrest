@@ -129,6 +129,18 @@ public partial class RideFixtures : RefCounted
         return error;
     }
 
+    public Vector2I ThinBed()
+    {
+        for (int z = -4000; z <= 4000; z += 32)
+            for (int x = -4000; x <= 4000; x += 32)
+            {
+                var cell = new Vector2I(x * 16, z * 16);
+                double step = Simulation.Multiplayer.PatchRepair.Step;
+                if (Simulation.Terrain.TerrainField.SedimentDepth(x * step, z * step) < .25) return cell;
+            }
+        throw new InvalidOperationException("No shallow sediment found in the survey.");
+    }
+
     public int ClockSource(RoomSand sand) => sand.Sync.Source;
     public bool CanEnter(RoomSand sand) => sand.Sync.Enter(sand.ticks);
     public void RefreshRoster(RoomRide ride) => ride.ground.Sync.Roster(ride.room, ride.ground.repair);

@@ -123,13 +123,13 @@ internal sealed class SoilGrid
             return value;
         }
 
-        internal void Install(int index, ReadOnlySpan<short> heights, ReadOnlySpan<byte> pressure)
+        internal void Install(int index, ReadOnlySpan<float> heights, ReadOnlySpan<byte> pressure)
         {
             var values = MemoryMarshal.Cast<byte, float>(_height.AsSpan());
             for (int i = 0; i < heights.Length; ++i)
             {
                 int cell = index + (i & 15) + (i >> 4) * Side;
-                values[cell] = heights[i] * .032f;
+                values[cell] = heights[i];
                 _pressure[cell] = pressure[i];
             }
             _edges = SandSimulation.AllEdges;
@@ -222,7 +222,7 @@ internal sealed class SoilGrid
         return page.Edit(Index(cell), amount, pressure);
     }
 
-    internal void Install(Vector2I cell, ReadOnlySpan<short> heights, ReadOnlySpan<byte> pressure)
+    internal void Install(Vector2I cell, ReadOnlySpan<float> heights, ReadOnlySpan<byte> pressure)
     {
         var page = Lookup(new(cell.X >> 7, cell.Y >> 7), true)!;
         page.Install(Index(cell), heights, pressure);

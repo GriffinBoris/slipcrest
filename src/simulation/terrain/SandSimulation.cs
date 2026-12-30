@@ -95,7 +95,19 @@ public partial class SandSimulation : RefCounted
         return Min(request, SupportDepth(cell.X * Pitch, cell.Y * Pitch, offset));
     }
 
-    internal void InstallRows(Vector2I origin, ReadOnlySpan<short> heights, ReadOnlySpan<byte> pressure) =>
+    // Deep open dunes have no finite geological floor. Bound network
+    // relief there too, including older private camp snapshots.
+    internal bool ValidSurface(Vector2I cell, ref float value)
+    {
+        if (!(value is >= -16 and <= 4)) return false;
+        if (value >= -TerrainField.ThinCover) return true;
+        double depth = SupportDepth(cell.X * Pitch, cell.Y * Pitch, 0);
+        if (value < -depth - .016001) return false;
+        if (value < -depth) value = (float)-depth;
+        return true;
+    }
+
+    internal void InstallRows(Vector2I origin, ReadOnlySpan<float> heights, ReadOnlySpan<byte> pressure) =>
         _grid.Install(origin, heights, pressure);
 
     private void Transfer(Vector2I cell, double amount, double pressure = 0, bool enqueue = true, bool bank = false)
