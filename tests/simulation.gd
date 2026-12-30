@@ -77,17 +77,17 @@ func tile_ownership():
 
 func working_set():
 	var s := Sand.new()
-	# A sequence of repeated rail slides spans about 140 modified patches.
-	for i in 150:
+	# One long slide over open sand spans about 250 modified patches.
+	for i in 250:
 		s.add(Vector2i(i * spec.SandTile, 0), -.125, .75, false)
 	var loaded: int = s.soil.PageLoads
 	for i in 500:
 		s.pixel(i * spec.SandTile, -spec.SandTile)
-	for i in 150:
+	for i in 250:
 		s.pixel(i * spec.SandTile, 0)
 	expect(s.soil.PageLoads == loaded, "unmodified terrain leaves the working set intact")
 	var original := s.encoded_patch(Vector2i.ZERO)
-	for i in range(150, 220):
+	for i in range(250, 350):
 		s.add(Vector2i(i * spec.SandTile, 0), .016, 0., false)
 	loaded = s.soil.PageLoads
 	expect(is_equal_approx(s.pixel(0, 0), -.125) and s.soil.PageLoads == loaded + 1, "bounded cache reloads an evicted patch")

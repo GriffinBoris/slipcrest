@@ -14,9 +14,10 @@ internal sealed class SoilGrid
 {
     internal const double Pitch = .0390625;
     internal const int Side = 128;
-    // At most 27 MiB of image copies across all riders. Leave unmodified
-    // ground out of this cache so long camera rays cannot evict tire contact.
-    internal const int HotTiles = 192;
+    // At most 36 MiB of image copies across all riders. One 300 m slide over
+    // open sand touches over 200 tiles. Leave unmodified ground out of this
+    // cache so long camera rays cannot evict tire contact.
+    internal const int HotTiles = 256;
     private readonly Dictionary<Vector2I, Page?> _pages = new(HotTiles);
     private readonly Queue<Vector2I> _fifo = new(HotTiles);
     private readonly List<Page> _changed = new(HotTiles);
@@ -175,7 +176,7 @@ internal sealed class SoilGrid
                 var victim = _fifo.Dequeue();
                 // Give batches of tire edits a second chance. A camera or
                 // wind scan through old patches should not evict all four
-                // contact patches when the active footprint exceeds 192.
+                // contact patches when the active footprint fills the cache.
                 while (_pages[victim] is { Hot: true } recent)
                 {
                     recent.Hot = false;
