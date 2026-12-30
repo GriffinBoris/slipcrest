@@ -3,6 +3,9 @@ extends "res://tests/sync_room.gd"
 func shape(s, at: Vector2, kind: String):
 	var center := Vector2i((at/spec.SandPitch).round())
 	match kind:
+		"wheel":
+			var p:=Vector3(at.x,0.,at.y)
+			s.imprint(p,p-Vector3(.1,0.,0.),.23,1.,12.,DT,0.,.34,0.,Vector2.DOWN,0.,12.,.88,0.,1.,.11)
 		"pit":
 			for y in range(-6,7):
 				for x in range(-6,7):
@@ -90,7 +93,7 @@ func compare(kind: String, at: Vector2, ms: int, loss: int):
 
 
 func run():
-	for kind in ["pit","face","bank","undercut","grain","wind"]:
+	for kind in ["wheel","pit","face","bank","undercut","grain","wind"]:
 		compare(kind,Vector2(40.,40.),120,2)
 		compare(kind,Vector2(40.,40.),250,5)
 	var coast=preload("res://tests/CoastalFixture.cs").new()

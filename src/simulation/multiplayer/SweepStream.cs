@@ -6,8 +6,8 @@ using static System.Math;
 namespace Slipcrest.Simulation.Multiplayer;
 
 /// <summary>
-/// Four simulation ticks per pose. Always run the quantized contact locally
-/// too, so an observer and a driver see the same tire path.
+/// Four simulation ticks per pose. Pairs replay identical quantized contacts.
+/// Room sweeps are previews of the writer's full-precision surface.
 /// </summary>
 public partial class SweepStream : RefCounted
 {
@@ -71,7 +71,10 @@ public partial class SweepStream : RefCounted
         s[29] = body ? (byte)4 : (byte)tread;
         if (Repair == null) return Decode(soil, s);
         Repair.Local = true;
-        var result = Decode(soil, s);
+        var result = Repair.Active
+            ? soil.Sweep(pos, last, width, load, slip, 1.0 / 120, rotation, radius, omega, heading,
+                shear, lateral, loose, plunge, caught, sink, drive, tread)
+            : Decode(soil, s);
         Repair.Local = false;
         return result;
     }
