@@ -108,6 +108,10 @@ internal sealed class ReliefMap
                 float r = 41 + 105 * low + 78 * high + 79 * salt;
                 float g = 64 + 41 * low + 70 * high + 85 * salt;
                 float b = 64 + 9 * low + 40 * high + 68 * salt;
+                float rock = TerrainField.Sundial(u, z).X;
+                r = Mathf.Lerp(r, 158 + 34 * high, rock);
+                g = Mathf.Lerp(g, 88 + 34 * high, rock);
+                b = Mathf.Lerp(b, 60 + 26 * high, rock);
                 if (z < Coast.Start)
                 {
                     var coast = Coast.Sample(u, z);

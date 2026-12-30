@@ -15,6 +15,8 @@ internal readonly struct AtlasInk(Node2D canvas)
     internal void Plate(float x, float y, float w, float h, Color color) => Ui.DrawRect(new Rect2(x, y, w, h), color);
     internal void Dot(Vector2 at, float r, Color color) => Ui.DrawCircle(at, r, color, true, -1, true);
 
+    internal float Width(string s, int size) => _display.GetStringSize(s, fontSize: size).X;
+
     internal void Label(float x, float y, string s, int size, Color ink, bool bold = false,
         int align = 0, int outline = 0, float maxWidth = 0)
     {

@@ -11,6 +11,71 @@ public partial class RideAtlas
     private static readonly Color Trace = new(0xebe8cde8);
     private static readonly Color Open = new(0xf8ebc9ff);
     private readonly Vector2[] _arrow = new Vector2[4];
+    private readonly List<Rect2> _taken = [];
+
+    // Name the places in list order, wherever a name fits beside its marker
+    // without covering another marker, a name or the map furniture.
+    private void PlaceNames(AtlasInk pen, Rect2 frame)
+    {
+        const int size = 19;
+        _taken.Clear();
+        _taken.Add(new(607, 97, 44, 70));
+        _taken.Add(new(607, 731, 260, 52));
+        if (span > 4000) _taken.Add(new(940, 80, 220, 60));
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var at = project(rows[i].AsGodotArray()[1].AsVector2());
+            float r = i == 0 ? 17 : 9;
+            if (frame.HasPoint(at)) _taken.Add(new(at.X - r, at.Y - r, 2 * r, 2 * r));
+        }
+        bool region = span > 20000;
+        if (region) EasternParks(pen, frame);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int i = 1; i < rows.Count; i++)
+            {
+                // The chosen place comes first. Salvage stays unnamed.
+                var row = rows[i].AsGodotArray();
+                if ((i == index) != (pass == 0) || i != index && !row[2].AsBool()) continue;
+                var place = row[1].AsVector2();
+                if (region && i != index && place.X > 11000) continue;
+                var at = project(place);
+                if (!frame.Grow(-12).HasPoint(at)) continue;
+                string name = row[0].AsString().ToUpperInvariant();
+                float w = pen.Width(name, size) + 8, gap = i == index ? 26 : 12;
+                ReadOnlySpan<Vector2> spots = [new(at.X + gap, at.Y - 10), new(at.X - gap - w, at.Y - 10),
+                    new(at.X - w * .5f, at.Y - gap - 20), new(at.X - w * .5f, at.Y + gap)];
+                foreach (var spot in spots)
+                {
+                    var box = new Rect2(spot, w, 20);
+                    if (!frame.Grow(-8).Encloses(box) || _taken.Exists(taken => taken.Intersects(box))) continue;
+                    _taken.Add(box);
+                    pen.Label(spot.X + 4, spot.Y + 17, name, size, i == index ? Amber : Paper, true, outline: 5);
+                    break;
+                }
+            }
+        }
+        // The parks lie seven miles east of the canyon. Point to them.
+        if (region || span < 4000) return;
+        var parks = project(new(12288, 0));
+        if (parks.X < frame.End.X - 20) return;
+        string sign = Invariant($"EASTERN PARKS    {(12288 - center.X) / Mile:F0} MI");
+        float y = Mathf.Clamp(parks.Y, frame.Position.Y + 90, frame.End.Y - 60), end = frame.End.X - 34;
+        var plate = new Rect2(end - pen.Width(sign, size) - 14, y - 17, pen.Width(sign, size) + 40, 32);
+        pen.Plate(plate.Position.X, plate.Position.Y, plate.Size.X, plate.Size.Y, Keyline);
+        pen.Label(plate.Position.X + 10, y + 6, sign, size, Paper, true);
+        pen.Ui.DrawColoredPolygon([new(end + 6, y - 7), new(end + 18, y - 1), new(end + 6, y + 5)], Copper);
+    }
+
+    private void EasternParks(AtlasInk pen, Rect2 frame)
+    {
+        var at = project(new(12288, -800));
+        if (!frame.Grow(-60).HasPoint(at)) return;
+        float w = pen.Width("EASTERN PARKS", 21) + 8;
+        var box = new Rect2(at.X - w * .5f, at.Y - 26, w, 24);
+        _taken.Add(box);
+        pen.Label(at.X, at.Y - 6, "EASTERN PARKS", 21, Paper, true, 1, 5);
+    }
 
     private void Arrow(AtlasInk pen, Vector2 at, Vector2 forward, Color color)
     {
@@ -100,13 +165,16 @@ public partial class RideAtlas
                 ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Black, 6, true);
                 ui.DrawArc(cursor, 22, 0, Mathf.Tau, 48, Amber, 3, true);
             }
+            if (district == null && !CourseView) PlaceNames(pen, frame);
         }
 
         if (!trails && span > 4000)
         {
-            var coast = project(new Vector2(0, -3072));
+            // The shoreline runs the width of the survey, so its name stays
+            // in the middle of the sheet.
+            var coast = project(new Vector2(center.X, -3072));
             if (frame.Grow(-28).HasPoint(coast))
-                pen.Label(Math.Clamp(coast.X, 790, 1370), coast.Y, "KESTREL COAST", 22, Cyan, true, 1, 4);
+                pen.Label(coast.X, coast.Y, "KESTREL COAST", 22, Cyan, true, 1, 4);
         }
 
         if (g.session is RoomRide room)
