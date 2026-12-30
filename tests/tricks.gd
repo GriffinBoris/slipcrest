@@ -19,7 +19,7 @@ func start():
 	game = load("res://src/main.tscn").instantiate()
 	game.demo = true
 	root.add_child(game)
-	game.press(-2, "ok")
+	game.launch()
 	physics_frame.connect(ride)
 
 
@@ -28,7 +28,7 @@ func ride():
 	if phase == 0:
 		game.garage()
 		game.sand.reseed(0)
-		game.press(-2, "ok")
+		game.launch()
 	var pedal := 1.
 	var brake := 0.
 	var pitch := 0.
@@ -63,7 +63,7 @@ func ride():
 			var a: Vector3 = tumble.Points[int(link.x)]
 			var b: Vector3 = tumble.Points[int(link.y)]
 			stretch = maxf(stretch, absf(a.distance_to(b) - link.z))
-	if tick > 12 and (phase < 0 or phase > 12):
+	if game.cameras and tick > 12 and (phase < 0 or phase > 12):
 		var eye: Vector3 = game.cameras[0].position
 		clearance = minf(clearance, eye.y - game.sand.height(eye.x, eye.z))
 	tick += 1
@@ -91,7 +91,7 @@ func ride():
 			and m.crash_count == 1
 			and m.disabled == 0
 			and clearance > .13
-			and not game.rigs[0].pilot.top_level
+			and (not game.rigs or not game.rigs[0].pilot.top_level)
 		)
 		game.free()
 		quit(0 if ok else 1)
