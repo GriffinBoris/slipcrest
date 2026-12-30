@@ -46,7 +46,7 @@ internal sealed class ForestView
         return true;
     }
 
-    private readonly Batch[] _stands = new Batch[Variants * Detail + 4];
+    private readonly Batch[] _stands = new Batch[Variants * Detail + 6];
     private readonly ShaderMaterial _crown = Material(false), _grass = Material(true);
     private readonly Batch _far, _shade;
     private readonly Canopy _light;
@@ -134,7 +134,7 @@ internal sealed class ForestView
         {
             int lod = i / Variants;
             bool shrub = i >= Variants * Detail;
-            _stands[i] = new(parent, _library!.GetItemMesh(i), shrub ? _grass : _crown, lod == 0);
+            _stands[i] = new(parent, _library!.GetItemMesh(i), shrub ? _grass : _crown, lod == 0 || i >= Variants * Detail + 4);
         }
     }
 

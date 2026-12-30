@@ -98,7 +98,7 @@ See [SteamOS installation](docs/STEAMOS.md) if several people use the machine or
 ## Rides and events
 
 - **Single Player → Delivery route** starts at Copper Wells. Select **Red Basin MX** or **Parks & games** from Single Player to go directly to those activities.
-- **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. In the development build, choose **Pause → Leave ride** for the garage or **Online → Return to solo** to stay in Copper Run.
+- **Multiplayer → Online races & tag** opens private events for up to ten riders. Everyone needs the same version and mode. Choose **Pause → Leave ride** for the garage or **Online → Return to solo** to stay in Copper Run.
 - The delivery and racing area keeps its own builds and MX times. Open **Menu → Workshop** there or use **T** on a keyboard. Free ride and split-screen share the main Workshop.
 - Open **Pause → Map** in free ride. Use Up and Down to select a place, Left and Right to zoom, A or Enter to pin it and X or C to travel to a named drop. Split-screen riders travel together. Try the six jumps at Six Pack, service a worn vehicle at the center of Copper Wells or drive through the ore towers at Iron Cut.
 - **Recovery call** sends a solo rider to a buried quad. Stop within 30 ft and use the tow binding. Ease forward and pull the quad 60 ft to earn 125 CR. The optional **Winch** reels in slack under low tension. The map saves your best recovery time.

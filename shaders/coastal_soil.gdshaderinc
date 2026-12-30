@@ -34,7 +34,8 @@ vec3 estuary_tint(vec3 value){
 // X is the grove, Y green cover and Z mud.
 // Turf holds the high ground. Drains and the steep face of a bank stay bare.
 vec3 grove_floor(vec2 zone,float h,float mottling,float mantle,float fleck,float variegation,vec4 loam){
-	float grove=smoothstep(.08,.68,zone.x+.63*variegation);
+	// No stray blades out on the open dunes.
+	float grove=smoothstep(.08,.68,zone.x+.63*variegation)*smoothstep(.0,.07,zone.x);
 	float bare=smoothstep(.30,.62,length(loam.yz));
 	float mud=1.-smoothstep(.12,1.85,h+.67*variegation+7.*loam.x);
 	float green=smoothstep(.25,.62,mottling+.32*(mantle-.5)+.21*(fleck-.5)+3.4*loam.x)*(1.-mud)*(1.-bare);
@@ -83,9 +84,12 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 		float green=ground.y;
 		float churn=max(pack,smoothstep(.002,.039,abs(cut)));
 		green*=1.-churn;
-		vec3 peat=mix(vec3(.132,.073,.036),vec3(.095,.104,.042),green);
-		peat=mix(peat,vec3(.065,.033,.015),mud);
+		vec3 peat=mix(vec3(.094,.063,.039),vec3(.070,.090,.036),green);
+		peat=mix(peat,vec3(.052,.035,.022),mud);
 		peat*=1.+1.24*variegation+clamp(4.*loam.x,-.22,.22);
+		// Sedge and salal are only drawn near the rider. Keep their colour beyond.
+		float beyond=smoothstep(40.,85.,dist)*(1.-smoothstep(.5,.95,mud*(1.-damp*.3)))*smoothstep(.30,.62,mottling+.3*(mantle-.5));
+		peat=mix(peat,vec3(.092,.098,.040)*(.8+.4*fleck),.72*beyond);
 		float a=.0;
 		vec2 crag=vec2(0.);
 		float relief=1.-smoothstep(41.,110.,dist);
@@ -116,7 +120,7 @@ ShoreSkin shore_skin(vec2 zone,vec3 pos,vec2 dx,vec2 dy,float dist,float cut,flo
 				height=mix(height,moss.b,mossy);
 			}
 			a=relief*clamp(.92*pit+.53*(.46-height),-.07,.67);
-			peat*=mix(vec3(1.),max(vec3(.19),tint)*(1.-.44*a),relief*(.88-.43*pack));
+			peat*=mix(vec3(1.),max(vec3(.19),mix(vec3(dot(tint,vec3(.27,.61,.12))),tint,.68))*(1.-.44*a),relief*(.88-.43*pack));
 			crag=micro*1.72*relief;
 		}
 		float film=1.-smoothstep(-.03,.37,h+.12*variegation-.21*a-.039*churn);

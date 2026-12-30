@@ -49,8 +49,7 @@ public partial class RideControls : RefCounted
         return binds.label(slot >= 0 ? PAD : (slot == RIGHT ? 1 : 0), KeyBindings.ACTIONS.IndexOf(action));
     }
 
-    public GArray poll(int i) => poll(i, false);
-    public GArray poll(int i, bool manual) => poll(i, manual, false);
+    public GArray poll(int i) => poll(i, false, false);
     public GArray poll(int i, bool manual, bool building)
     {
         return binds.driver.Poll(slots[i].AsInt32(), manual, building);

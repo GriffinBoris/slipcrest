@@ -1,10 +1,10 @@
-"""Botanical spray data for the 3D branches, grasses, reeds and ferns.
+"""Botanical spray data for the sedges, reeds, cattails and ferns.
 
 Generate with python3 tools/branches.py (Pillow). The atlas contains
-relative reflectance, a transmission mask, a stem mask and coverage.
+relative reflectance, a transmission mask, a stem mask and coverage. This
+fills its last four squares. tools/boughs.py models the tree boughs above them.
 """
 from math import cos, sin, pi
-from cmath import phase
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw
@@ -43,98 +43,6 @@ def shaft(a, b, w, lit):
     stalk(a, b, w, rgba(lit*.66, .07, 1))
     t = (b-a)*1j/max(.001, abs(b-a))
     stalk(a+w*.26*t, b+w*.13*t, w*.28, rgba(lit*.92, .05, 1))
-
-
-def leaf(p, length, angle, light):
-    # A tapered blade with asymmetric shoulders, midvein and six rib pairs.
-    axis = direction(angle)*length
-    side = axis*1j*u(.172, .337)
-    mid = p+axis*.35
-    stalk(p-axis*.235, mid, length*.013, rgba(.39, .03, .73))
-    fold = u(.12,.93)
-    bend = side*u(-.36,.36)
-    def arc(t):
-        return p + axis*t + bend*t*t
-    def rim(t, scale):
-        return arc(t)+scale*side*(max(0,sin(pi*t**.86))**.71)
-    for scale in (1., -fold):
-        value = light*(.79 if scale<0 else 1.)
-        edge = [rim(j/16,scale*u(.92,1.05)) for j in range(17)]
-        polygon([arc(.52)]+edge, rgba(value, .49+.17*scale))
-        for j in range(5):
-            t = (j+.29)*.151
-            stalk(arc(t),rim(t+.18,scale*.91),length*.011,rgba(value*1.16,.75),.18)
-    stalk(p,arc(.61),length*.022,rgba(light*1.19,.71))
-    stalk(arc(.61),arc(1),length*.011,rgba(light*1.08,.7),.13)
-
-
-def shoot(p, axis, light):
-    tip=p+axis
-    shaft(p,tip,.005,light)
-    for i in range(40):
-        f = u(.024,1.)
-        tilt = (-1 if i%2 else 1)*u(.26,1.4)*(1.-.48*f)
-        start=p+axis*f
-        end=start+axis*direction(tilt)*u(.13,.34)
-        t=u(.6,1.23)*light*(.76+.31*f)
-        stalk(start,end,u(.0019,.0038),rgba(t,.25+.28*f),.07)
-        if i%3==0:
-            stalk(end*.47+start*.53, end,.00118,rgba(t*1.34,.63),.18)
-
-
-def branch(pine, variant):
-    # Foliage hugs each limb and leaves open sky between them. The gaps are
-    # wide enough to survive the mips used across a clearing, so a spray never
-    # closes up into one large leaf.
-    base=complex(.5,.994)
-    height=.751 if pine else .727
-    axis=complex(u(-.07,.07),-height)
-    turn=u(-.23,-.11) if variant else u(.06,.18)
-    def center(t):
-        return base+axis*t+turn*t*(1-t)
-    count=15 if pine else 13
-    for n in range(count):
-        t=n/count
-        shaft(center(t),center(t+1/count),.027*(1-t*.87),.84)
-    limbs=[]
-    for n in range(1,count):
-        t=(n+u(-.24,.24))/count
-        side=1 if n%2 else -1
-        angle=side*(1.-t*.4)*u(.86,1.22)
-        spread=(.33 if pine else .307)*u(.76,1.14)*(1.-.58*t**2)
-        a=center(t)
-        b=a+direction(angle-pi*.5)*spread
-        m=(a+b)*.5+complex(.06*side,.048)*u(.03,.5)
-        lit=u(.41,.75)*(1.+.1*t)
-        shaft(a,m,.0095,lit)
-        shaft(m,b,.0061,lit)
-        limbs.append((a,m,b,lit))
-    for n,(a,m,b,lit) in enumerate(limbs):
-        steps=19 if pine else 15
-        for j in range(2,steps):
-            t=j/(steps-1)
-            start=a*(1-t)**2+m*2*t*(1-t)+b*t*t
-            tilt=(-1 if j%2 else 1)*u(.38,1.19)
-            facing=(b-a)/abs(b-a)
-            v=facing*direction(tilt)*(u(.030,.060) if pine else u(.022,.058))*(1.12-.42*t)
-            tip=start+v
-            light=lit*(.69+.54*t)
-            if pine:
-                shoot(start,v,light)
-                if j in (7,10,13):
-                    shoot(start,.9*v*direction(-tilt*.66),light*.86)
-            else:
-                shaft(start,start+.7*v,.0028,.65)
-                leaf(start+v*.31,u(.036,.063),phase(v)-tilt*1.37,light*u(.60,.93))
-                leaf(start+v*.54,u(.034,.058),phase(v)+u(.7,1.3),light*u(.72,1.1))
-                leaf(start+v*.83,u(.038,.067),tilt+phase(facing),light*u(.86,1.2))
-    for n in range(10 if pine else 13):
-        t=u(.83,1.) if pine else u(.7,1.)
-        v=direction(-pi*.5+u(-.88,.88))
-        if pine:
-            shoot(center(t),v*.082,u(.54,.86))
-        else:
-            leaf(center(t)+v*u(.0,.07),u(.041,.072),phase(v),u(.58,.95))
 
 
 def blade(root, h, x, bend, width, lit, dry):
@@ -199,13 +107,11 @@ def fern():
             stalk(bud, bud+d, .014*(1.-f*.64),rgba(light*(.73+.29*f+u(.01,.17)),.48),.17)
 
 
-atlas = Image.new('RGBA', (SIDE*2, SIDE*4))
-for index in range(8):
+atlas = Image.open(out / "sprigs.png").convert('RGBA')
+for index in range(4, 8):
     rng.seed(163402+index*104)
     draw.rectangle((0,0,M,M),fill=(0,0,0,0))
-    if index<4:
-        branch(index<2,index%2)
-    elif index<6:
+    if index<6:
         reed(index==4)
     elif index==6:
         cattail()

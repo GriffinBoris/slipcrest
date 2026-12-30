@@ -57,8 +57,8 @@ void vertex(){
 		present=max(present,debris*(1.-smoothstep(.004,.031,abs(cut))));
 		radius=(.023+(.095+.145*debris)*amount*amount)*present;
 		level=-.11-.17*grain(seed+17.);
-		stone=mix(vec3(.184,.105,.061),vec3(.48,.329,.195),colour);
-		if(colour>.92)stone=vec3(.493,.408,.293);
+		stone=mix(vec3(.300,.196,.125),vec3(.570,.415,.268),colour);
+		if(colour>.90)stone=vec3(.590,.505,.385);
 	}
 	// Stones below a sea cliff are chips of the same dark basalt.
 	if(p.y< -1960.)stone=mix(stone,vec3(.135,.118,.098)*(.55+.95*colour),.86*debris);
@@ -87,7 +87,7 @@ void vertex(){
 		v.xz=vec2(dot(v.xz,turn),dot(v.xz,vec2(-turn.y,turn.x)));
 		v.x+=v.y*(grain(seed+69.)-.5)*.72;
 		v.y+=level;
-		stone*=.34+.68*smoothstep(-.18,.48,v.y);
+		stone*=.52+.52*smoothstep(-.18,.48,v.y);
 		stone*=open_shade(vec3(p.x,h,p.y));
 		NORMAL=normalize(vec3(v.x,.45+v.y,v.z));
 		VERTEX=vec3(p.x-origin.x,h,p.y-origin.y)+radius*v;

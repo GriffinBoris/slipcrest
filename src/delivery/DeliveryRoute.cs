@@ -33,7 +33,6 @@ public partial class DeliveryRoute : RefCounted
     public bool outside { get; set; }
     public int passed { get; private set; }
     public double air { get; private set; }
-    public int all_jumps { get; set; }
     public Vector3[] Obstacles { get; set; } = [];
     public double retreat { get; private set; }
     public double truck_s { get; set; }
@@ -45,7 +44,6 @@ public partial class DeliveryRoute : RefCounted
     public double clock { get; set; }
     public double rotor { get; private set; }
     public double spin { get; set; }
-    public bool changed { get; private set; }
 
     // Persistent best time, completed shifts and clean lines survive retries.
     public void reset()
@@ -54,7 +52,7 @@ public partial class DeliveryRoute : RefCounted
         retreat = progress = water = elapsed = clock = cooldown = air = rotor = spin = meter = _lastZ = 0;
         mill_time = -100;
         clean = true;
-        sprint = tagging = outside = waiting = changed = _inAir = false;
+        sprint = tagging = outside = waiting = _inAir = false;
         notice = "";
         truck_s = 47;
         truck_speed = 8;
@@ -97,10 +95,8 @@ public partial class DeliveryRoute : RefCounted
         if (_inAir && grounded && z > lip + 1 && z < lip + 49 && x < 16 && p.Y >= _lastZ)
         {
             _inAir = false;
-            changed = true;
             if (++passed == 6)
             {
-                all_jumps++;
                 notice = FormattableString.Invariant($"Clean line    /    {air:F1} s in the air");
                 cooldown = 4;
             }
@@ -115,7 +111,6 @@ public partial class DeliveryRoute : RefCounted
 
     public void work(Vector2 p, double speed, bool grounded, double dt)
     {
-        changed = false;
         cooldown = Max(0, cooldown - dt);
         if (mill_time >= 0) water = Clamp((clock - mill_time - .56) / 5.2, 0, 1);
         if (outside) return;
@@ -132,7 +127,6 @@ public partial class DeliveryRoute : RefCounted
         if (stage == 0) mill_time = clock;
         notice = _messages[stage++];
         cooldown = 2.7;
-        changed = true;
         progress = 0;
         if (stage < 3) meter = p.DistanceTo(_sites[target()]);
         else

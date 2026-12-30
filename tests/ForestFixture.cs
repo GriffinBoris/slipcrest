@@ -10,11 +10,11 @@ public partial class ForestFixture : RefCounted
     {
         var result = new MeshLibrary();
         const int count = CoastalForest.Variants;
-        for (int i = 0; i < count * 2 + 4; ++i)
+        for (int i = 0; i < count * 2 + 6; ++i)
         {
             result.CreateItem(i);
             result.SetItemMesh(i, i < count * 2 ? StandMeshes.Tree(i % count, i / count) :
-                StandMeshes.Cover(4 + i - count * 2));
+                i < count * 2 + 4 ? StandMeshes.Cover(4 + i - count * 2) : StandMeshes.Brush(i == count * 2 + 5));
         }
         return result;
     }

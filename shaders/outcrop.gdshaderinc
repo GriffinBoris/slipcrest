@@ -58,51 +58,53 @@ Outcrop cliff_surface(vec3 p,vec3 normal,vec3 dx,vec3 dy,float bend,float grit,
 		mix(first.roughness,other.roughness,blend),mix(first.occlusion,other.occlusion,blend));
 }
 
-// Joints split massive rock into leaning columns, and each column breaks at its
-// own levels. Every block keeps one tilt, so light separates neighbours before
-// their cracks are wide enough to see. XYZ is a world slope, W the crack.
+// Broken faces from tools/crag.py: XY of the normal, tone of each block and the
+// open sky in its recesses. One square covers 12 m and is read at two sizes, so
+// large slabs stay visible after the small ones are too fine to draw.
+global uniform sampler2D crag_map : repeat_enable, filter_linear_mipmap_anisotropic;
+struct Joints {
+	vec3 slope;
+	float crack;
+	float tone;
+};
 float block_hash(vec2 id){
 	uvec2 v=uvec2(ivec2(id));
 	uint n=(v.x*2891336453u)^(v.y*747796405u);
 	n=((n>>16u)^n)*2246822519u;
 	return float((n>>16u)^n)*2.3283064e-10;
 }
-vec4 joint_course(vec2 at,vec2 size,vec2 warp,float footprint){
-	float u=at.x/size.x+warp.x;
-	float column=floor(u);
-	float stagger=block_hash(vec2(column,71.));
-	float v=at.y/(size.y*(.68+.7*stagger))+stagger*7.+warp.y;
-	vec2 id=vec2(column,floor(v));
-	vec2 cell=vec2(u-column,v-id.y)-.5;
-	vec2 gap=(.5-abs(cell))*size;
-	// Most joints are tight or healed. A few have weathered wide open.
-	vec2 seam=vec2(block_hash(id+vec2(step(0.,cell.x),19.)),block_hash(id+vec2(43.,step(0.,cell.y))));
-	vec2 open=.25*smoothstep(vec2(.34,.46),vec2(1.),seam)+.004;
-	vec2 bevel=1.-smoothstep(vec2(0.),open*1.7+footprint,gap);
-	bevel*=open/(open+.6*footprint);
-	vec2 tilt=vec2(block_hash(id+7.),block_hash(id-13.))-.5;
-	return vec4(tilt*.54+sign(cell)*bevel*.66,max(bevel.x,bevel.y),block_hash(id+31.)-.5);
+vec4 crag_at(vec2 at,vec2 dx,vec2 dy,vec2 bend,float span,float ratio){
+	vec4 fine=textureGrad(crag_map,at/span+bend,dx/span,dy/span);
+	vec2 turned=vec2(at.x+.21*at.y,at.y-.21*at.x)/(span*ratio)+bend*.4+.37;
+	vec4 broad=textureGrad(crag_map,turned,dx/(span*ratio),dy/(span*ratio));
+	fine.xy-=.5;
+	broad.xy=mat2(vec2(1.,.21),vec2(-.21,1.))*(broad.xy-.5);
+	return vec4(fine.xy+broad.xy*.95,.55*fine.z+.45*broad.z-.44,1.-fine.w*mix(1.,broad.w,.7));
 }
-struct Joints {
-	vec3 slope;
-	float crack;
-	float tone;
-};
 Joints rock_joints(vec3 p,vec3 normal,vec3 dx,vec3 dy){
-	float footprint=max(length(dx),length(dy));
-	vec3 n=abs(normal);
-	vec3 a=n.x>n.z?vec3(0.,.13,1.):vec3(1.,.13,0.);
-	vec3 b=n.y>.80?(n.x>n.z?vec3(1.,0.,0.):vec3(0.,0.,1.)):vec3(0.,1.,0.);
-	// The beds dip seaward and the columns lean across them.
-	vec2 at=vec2(dot(p,a),dot(p,b));
-	at=vec2(at.x-.27*at.y,at.y+.31*at.x);
-	vec4 mass=textureLod(cloud_cells,at*.0061,3.);
-	vec2 warp=(mass.rg-.5)*3.7;
-	float weathered=smoothstep(.47,.66,textureLod(cloud_cells,at*.021+.4,3.).r);
-	vec4 broad=joint_course(at,vec2(3.7,6.1),warp,footprint)*(1.-smoothstep(.7,2.3,footprint));
-	vec4 small=joint_course(at+11.7,vec2(1.13,2.27),warp*2.6,footprint)*(1.-smoothstep(.16,.62,footprint))*(.12+.62*weathered);
-	vec2 slope=broad.xy+small.xy;
-	return Joints(a*slope.x+b*slope.y,clamp(broad.z+small.z,0.,1.),broad.w+small.w);
+	vec3 axis=normal*normal;
+	axis*=axis;
+	axis/=max(.0001,axis.x+axis.y+axis.z);
+	vec2 bend=(textureLod(cloud_cells,vec2(p.x+.7*p.z,p.y+.3*p.x)*.0061,3.).rg-.5)*.24;
+	vec3 slope=vec3(0.);
+	vec2 marks=vec2(0.);
+	if(axis.x>.04){
+		vec4 c=crag_at(p.zy,dx.zy,dy.zy,bend,12.,4.3);
+		slope.zy+=axis.x*c.xy;
+		marks+=axis.x*c.zw;
+	}
+	if(axis.z>.04){
+		vec4 c=crag_at(p.xy+5.3,dx.xy,dy.xy,bend,12.,4.3);
+		slope.xy+=axis.z*c.xy;
+		marks+=axis.z*c.zw;
+	}
+	if(axis.y>.04){
+		vec4 c=crag_at(p.xz+8.9,dx.xz,dy.xz,bend,12.,4.3);
+		slope.xz+=axis.y*c.xy;
+		marks+=axis.y*c.zw;
+	}
+	slope-=normal*dot(normal,slope);
+	return Joints(slope*2.3,clamp(marks.y,0.,1.),marks.x*2.);
 }
 
 // Canyon walls are a stack of beds. Hard sandstone stands out over soft shale,
@@ -128,7 +130,7 @@ vec3 bed_course(float level,float size,float footprint){
 	return vec3(mix(here,over,s)-.5,(over-here)*6.*t*(1.-t)/(w*size),under)
 		*(1.-smoothstep(.30,.95,footprint/size));
 }
-Beds canyon_beds(vec3 p,float level,vec3 normal,float footprint){
+Beds canyon_beds(vec3 p,float level,vec3 normal,float footprint,vec3 dx,vec3 dy){
 	float upright=1.-smoothstep(.55,.90,abs(normal.y));
 	if(upright<=0.)return Beds(vec3(0.),0.,0.);
 	vec2 along=abs(normal.x)>abs(normal.z)?vec2(p.z,1.):vec2(p.x,0.);
@@ -142,10 +144,12 @@ Beds canyon_beds(vec3 p,float level,vec3 normal,float footprint){
 	for(int i=0;i<2;i++)
 		total+=bed_course(bent+3.7*float(i),i==0?7.3:1.9,footprint)*(i==0?vec3(1.,1.75,1.):vec3(1.,.42,.75));
 	total*=keep;
-	vec4 joint=joint_course(vec2(along.x+.09*level,bent),vec2(6.4,15.),vec2(wear.b-.5,chip.b-.5)*vec2(1.05,.30),footprint)
-		*(1.-smoothstep(.9,2.8,footprint));
-	vec3 slope=side*(joint.x*1.15)-vec3(0.,1.,0.)*clamp(total.y,-1.5,1.5);
+	// Tall slabs have come away between the beds. Their edges run with the joints.
+	vec2 face=vec2(along.x+.09*level,level*.72);
+	vec2 fx=vec2(mix(dx.x,dx.z,along.y),dx.y*.72),fy=vec2(mix(dy.x,dy.z,along.y),dy.y*.72);
+	vec4 slab=crag_at(face,fx,fy,vec2(wear.b-.5,chip.b-.5)*vec2(.12,.05),15.,3.7);
+	vec3 slope=side*(slab.x*2.1)+vec3(0.,slab.y*1.6-clamp(total.y,-1.5,1.5),0.);
 	slope-=normal*dot(normal,slope);
-	return Beds(slope*upright,clamp(1.25*total.z+.72*joint.z,0.,.86)*upright,
-		(.62*total.x+.13*joint.w)*mix(.45,1.,upright));
+	return Beds(slope*upright,clamp(1.25*total.z+.85*slab.w,0.,.86)*upright,
+		(.62*total.x+.75*slab.z)*mix(.45,1.,upright));
 }

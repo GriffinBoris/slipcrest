@@ -62,7 +62,9 @@ void fragment(){
 	vec4 col=texture(crowns,vec3(UV,pick.x));
 	if(weights.x>.001)col=mix(col,texture(crowns,vec3(UV,pick.y)),weights.x);
 	if(weights.y>.001)col=mix(col,texture(crowns,vec3(above,pick.z)),weights.y);
-	ALBEDO=weathered(col.rgb)*exposure;
+	// The small picture of a crown has lost the dark gaps between its boughs.
+	float bough=dot(col.rgb,vec3(.27,.62,.11));
+	ALBEDO=weathered(col.rgb)*(exposure*mix(.50,1.12,smoothstep(.018,.110,bough)));
 	ROUGHNESS=.89;
 	SPECULAR=.03;
 	float cover=weights.z*weights.w;

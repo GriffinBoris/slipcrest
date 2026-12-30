@@ -26,8 +26,6 @@ public partial class DispatchTour : RefCounted
     public double speed = 0.0;
     public static readonly GArray LOCATIONS = new GArray { "Copper Wells", "Service road", "Redwind Mill", "Iron Cut", "Six Pack" };
 
-    public void setup(RideGame game) => setup(game, null);
-    public void setup(RideGame game, DeliveryRoute run) => setup(game, run, null);
     public void setup(RideGame game, DeliveryRoute run, Works assets)
     {
         g = game;

@@ -79,8 +79,11 @@ void fragment(){
 		float span=768.*length(abs(dx)+abs(dy));
 		threshold=mix(.50,.36,smoothstep(2.,18.,span));
 		cover=leaf.a*opacity;
+		// A spray seen from its edge is a streak. The ones around it fill the gap.
+		vec3 flat_face=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
+		cover*=smoothstep(.10,.30,abs(dot(flat_face,VIEW)));
 	}
-	ALBEDO=weathered(ALBEDO);
+	ALBEDO=understory ? mix(ALBEDO,weathered(ALBEDO),.30) : weathered(ALBEDO);
 	ALPHA=cover;
 	ALPHA_SCISSOR_THRESHOLD=threshold;
 }

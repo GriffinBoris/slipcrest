@@ -3,7 +3,6 @@ import math, heapq, struct
 from pathlib import Path
 data=struct.unpack('<'+str(276*306)+'f',Path('build/grade.bin').read_bytes())
 def h(x,z):return data[round((z+360)/4)*276+round((x+600)/4)]
-def delta(p,q):return (q[0]-p[0],q[1]-p[1])
 def plus(p,v):return (p[0]+v[0],p[1]+v[1])
 def blend(p,q,d):return tuple(a+(b-a)*d for a,b in zip(p,q))
 def walk(a,b):

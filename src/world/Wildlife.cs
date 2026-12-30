@@ -31,7 +31,6 @@ public partial class Wildlife : RefCounted
         }
     }
 
-    public static Wildlife Create(DesertSite site, GArray anchors) => new(site, anchors);
     public bool react(double time, GArray riders)
     {
         if (time - alarm < 23.0)

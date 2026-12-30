@@ -3,7 +3,6 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using Slipcrest.Camera;
 using Slipcrest.Simulation.Vehicles;
-using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
 

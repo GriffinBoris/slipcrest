@@ -49,8 +49,6 @@ public partial class SandSimulation : RefCounted
         _profiles.Clear();
     }
 
-    public void Invalidate(Vector2I key) => _grid.Invalidate(key);
-
     // Grading and material are immutable for the lifetime of a survey.
     public double Rock(Vector2I cell) => _bed.Get(cell);
 

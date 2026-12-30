@@ -35,7 +35,7 @@ func run():
 func exercise():
 	var stress := "--stress" in OS.get_cmdline_user_args()
 	var library:MeshLibrary = load("res://assets/ground/woodland.res")
-	expect(library.get_item_list().size()==16,"two tree meshes per variant and four clumps")
+	expect(library.get_item_list().size()==18,"two tree meshes per variant, four clumps and two shrubs")
 	for id in 6:
 		var close:=library.get_item_mesh(id)
 		var middle:=library.get_item_mesh(6+id)

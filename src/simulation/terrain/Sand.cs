@@ -22,8 +22,6 @@ public partial class Sand : RefCounted
     public const int RESIDENT = 1024;
     public const int MAX_TILES = 32768;
     public const int MAX_COLD_BYTES = 192 * 1024 * 1024;
-    public const int LEGACY_BYTES = TILE * TILE * 5;
-    public const int BLOCK_BYTES = TILE * TILE * 9;
     public SandSimulation soil = new SandSimulation();
     public int resident_limit
     {
@@ -100,7 +98,6 @@ public partial class Sand : RefCounted
         set => soil.Air = value;
     }
     public static readonly Vector3 DOWNWIND = new Vector3(-.357f, 0.0f, .934f);
-    public static readonly Vector3 CROSSWIND = new Vector3(.934f, 0.0f, .357f);
     // Immutable survey textures are shared across rescue, room and solo
     // worlds. Deformation pages and the seeded weather remain per-world.
     private static ImageTexture horizon;
@@ -153,7 +150,6 @@ public partial class Sand : RefCounted
     // The wind visits one interleaved strip of a patch at a time, independent of
     // the viewport. The lag before erosion preserves crisp just-laid tread.
     public const double FRESH_TIME = 20.0;
-    public const int MAX_FRONTS = 18;
     public double blown
     {
         get => soil.Blown;
@@ -186,7 +182,6 @@ public partial class Sand : RefCounted
     // A neighbouring clipmap tile borrows the first row/column. Interior
     // edits need one upload, not four. Direct image access dirties all seams.
     public const int EDGE_X = 1;
-    public const int EDGE_Y = 2;
     public const int ALL_EDGES = 7;
 
     public Sand() : this(0) { }
@@ -423,19 +418,9 @@ public partial class Sand : RefCounted
         return flow_tex;
     }
 
-    public Color flow_at(double x, double z)
-    {
-        return field.Flow(x, z);
-    }
-
     public double wind_bed(double x, double z)
     {
         return field.WindBed(x, z);
-    }
-
-    public double mobile_cover(double x, double z)
-    {
-        return field.Cover(x, z);
     }
 
     public double playa(double x, double z)
@@ -502,11 +487,6 @@ public partial class Sand : RefCounted
         double x = cell.X * PITCH;
         double z = cell.Y * PITCH;
         return profile(x, z, _fresh(x, z));
-    }
-
-    public double _bond(Vector2I cell, double cut)
-    {
-        return soil.Bond(cell, cut);
     }
 
     public double buried_floor(double x, double z)
@@ -633,25 +613,13 @@ public partial class Sand : RefCounted
         soil.Settle(dt, budget, storm, fronts, sky_offset, world_seed);
     }
 
-    public static bool moving_contact(double length, double slip, double load_ratio)
-    {
-        // Discard jumps in the contact point (respawn or a discontinuous pose)
-        // and sub-millimetre suspension noise at rest. Spinning in place counts.
-        return SandSimulation.Moving(length, slip, load_ratio);
-    }
-
     // Sweep between loaded contacts. A rolling wheel moves sand laterally. Under
     // power, shear scoops additional material out and throws it behind the tyre.
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt) => imprint(pos, last, width, load_ratio, slip, dt, 0.0);
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation) => imprint(pos, last, width, load_ratio, slip, dt, rotation, .34);
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, 0.0);
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, Vector2.Up);
+    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt) => imprint(pos, last, width, load_ratio, slip, dt, 0.0, .34, 0.0, Vector2.Up);
     public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, 0.0);
     public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, 0.0);
     public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, .5);
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, loose, 0.0);
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose, double plunge) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, loose, plunge, 0.0);
-    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose, double plunge, double caught) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, loose, plunge, caught, 0.0);
+    public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, loose, 0.0, 0.0, 0.0);
     public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose, double plunge, double caught, double sink) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, loose, plunge, caught, sink, 0.0);
     public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose, double plunge, double caught, double sink, double drive_load) => imprint(pos, last, width, load_ratio, slip, dt, rotation, radius, omega, heading, shear, lateral_slip, loose, plunge, caught, sink, drive_load, 0);
     public Vector3 imprint(Vector3 pos, Vector3 last, double width, double load_ratio, double slip, double dt, double rotation, double radius, double omega, Vector2 heading, double shear, double lateral_slip, double loose, double plunge, double caught, double sink, double drive_load, int tread_type)

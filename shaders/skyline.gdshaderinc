@@ -1,7 +1,6 @@
 uniform sampler2D ranges : repeat_enable, filter_linear_mipmap;
 uniform vec3 solar;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
-uniform sampler2D daylight : filter_linear_mipmap, repeat_enable;
 uniform float bearing = .785398;
 uniform int climate;
 

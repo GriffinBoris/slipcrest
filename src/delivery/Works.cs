@@ -87,8 +87,7 @@ public partial class Works : Outposts
         batch.Begin(Mesh.PrimitiveType.Triangles);
     }
 
-    public MeshInstance3D finish(Vector3 location) => finish(location, enamel);
-    public MeshInstance3D finish(Vector3 location, Material mat) => finish(location, mat, 380.0);
+    public MeshInstance3D finish(Vector3 location) => finish(location, enamel, 380.0);
     public MeshInstance3D finish(Vector3 location, Material mat, double reach)
     {
         _finish(batch, mat);

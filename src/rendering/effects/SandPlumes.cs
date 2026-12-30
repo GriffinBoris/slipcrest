@@ -4,7 +4,6 @@ using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using Slipcrest.Rendering.Effects;
 using Slipcrest.Simulation.Terrain;
-using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
 

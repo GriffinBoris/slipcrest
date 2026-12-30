@@ -63,11 +63,6 @@ def merge(a, b, reach):
     return b * (1 - h) + a * h - reach * h * (1 - h)
 
 
-def ball(p, at, radius, flat=1.0):
-    d = [c - a for c, a in zip(p, at)]
-    return np.sqrt(d[0] ** 2 + (d[1] / flat) ** 2 + d[2] ** 2) - radius
-
-
 def pillar(p, low, high, r0, r1):
     """A round cone between two points."""
     a, b = np.array(low, "f4"), np.array(high, "f4")

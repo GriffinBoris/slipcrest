@@ -284,7 +284,6 @@ func group():
 
 func camp(a,c):
 	var saved = a.session.camp
-	var key := Vector2i(0,0)
 	var point := Vector2i(30,30)
 	for x in range(20,50):
 		for y in range(20,50):

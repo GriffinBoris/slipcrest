@@ -104,7 +104,7 @@ public partial class DesertSky : Node3D
         foreach (var sky in new[] { _panorama, _weather })
         {
             sky.SetShaderParameter("clouds", GD.Load<Texture2D>("res://assets/sky/dusk.hdr"));
-            sky.SetShaderParameter("daylight", GD.Load<Texture2D>("res://assets/sky/daylight.hdr"));
+            sky.SetShaderParameter("cumulus", GD.Load<Texture2D>("res://assets/sky/cumulus.png"));
             sky.SetShaderParameter("ranges", GD.Load<Texture2D>("res://assets/sky/ranges.png"));
         }
         sky_mat = _panorama;
@@ -162,9 +162,7 @@ public partial class DesertSky : Node3D
         key.LookAt(-new Vector3(1.0f, .608f, 1.0f), Vector3.Up);
     }
 
-    public void quality(bool high) => quality(high, true);
-    public void quality(bool high, bool full_detail) => quality(high, full_detail, false);
-    public void quality(bool high, bool full_detail, bool economy) => quality(high, full_detail, economy, false);
+    public void quality(bool high) => quality(high, true, false, false);
     public void quality(bool high, bool full_detail, bool economy, bool district)
     {
         env.SsaoEnabled = high && full_detail;
@@ -255,7 +253,7 @@ public partial class DesertSky : Node3D
             env.AmbientLightSkyContribution = index is 0 or 1 ? .68f : .335f;
             _horizonBlend = index == 1 ? 1 : 0;
             // Reading POSITION anywhere in a sky invalidates radiance as
-            // each camera moves. Only the drifting deck needs parallax.
+            // each camera moves, so neither of them does.
             var target = index is 0 or 1 or 3 ? _panorama : _weather;
             if (sky_mat != target)
             {

@@ -45,7 +45,6 @@ public partial class RoomRider : RefCounted
         }
     }
 
-    public void present(RideGame g, double dt, double distance, bool audible) => present(g, dt, distance, audible, 0);
     public void present(RideGame g, double dt, double distance, bool audible, int rank)
     {
         if (rig == null)

@@ -185,8 +185,7 @@ public partial class LivingDesert : Node3D
         step(g.sand, g.wild, eyes, riders, g.audio_on, g.active == 2);
     }
 
-    public void step(Sand terrain, Vector2 wild, GArray eyes, GArray riders) => step(terrain, wild, eyes, riders, false);
-    public void step(Sand terrain, Vector2 wild, GArray eyes, GArray riders, bool sound) => step(terrain, wild, eyes, riders, sound, false);
+    public void step(Sand terrain, Vector2 wild, GArray eyes, GArray riders) => step(terrain, wild, eyes, riders, false, false);
     public void step(Sand terrain, Vector2 wild, GArray eyes, GArray riders, bool sound, bool stereo)
     {
         if (chart.world_seed != terrain.world_seed)

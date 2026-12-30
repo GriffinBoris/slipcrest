@@ -6,7 +6,6 @@ global uniform vec4 dust_front;
 global uniform vec4 air_mass;
 global uniform vec3 key_ray;
 const float CLOUD_BASE=820.;
-const float CLOUD_TOP=1050.;
 float cloud_water(vec2 p, float lod){
 	vec2 c=(p-air_mass.xy)/9180.;
 	vec2 b=vec2(.827*c.x+.563*c.y,.827*c.y-.563*c.x);

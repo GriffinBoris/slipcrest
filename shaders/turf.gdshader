@@ -84,7 +84,7 @@ void vertex(){
 			shape=vec3(out_at.x,tall*up*(1.-.86*worn)-.006,out_at.y);
 			shape.xz+=side*(part.x*width);
 			NORMAL=normalize(vec3(lean.x*.30+side.x*part.x*.35,1.,lean.y*.30+side.y*part.x*.35));
-			vec3 fresh=mix(vec3(.052,.098,.018),vec3(.132,.170,.040),warm);
+			vec3 fresh=mix(vec3(.040,.078,.018),vec3(.098,.128,.034),warm);
 			tint=mix(fresh,vec3(.300,.235,.090),smoothstep(.86,1.1,size+.34*(fleck-.5)))*mix(.38,1.15,up);
 			thin=.62;
 		}else if(settled<litter*(.16+.74*smoothstep(.02,.40,crowns.g+.35*crowns.r))*(1.-worn)){
@@ -110,7 +110,7 @@ void fragment(){
 	NORMAL=FRONT_FACING?NORMAL:-NORMAL;
 	if((mat3(INV_VIEW_MATRIX)*NORMAL).y<0.)NORMAL=-NORMAL;
 	ALBEDO=tint;
-	ROUGHNESS=.68;
-	SPECULAR=.24;
+	ROUGHNESS=.86;
+	SPECULAR=.10;
 	BACKLIGHT=tint*thin;
 }

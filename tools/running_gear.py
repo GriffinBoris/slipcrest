@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vehicle_mesh import V, bpy, cos, sin, tau, box, tube, pipe, rot, ring_x, finish
+from vehicle_mesh import V, bpy, tau, box, tube, pipe, rot, ring_x, finish
 
 
 def disc(name, radius, front):

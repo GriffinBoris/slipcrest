@@ -1,6 +1,7 @@
 shader_type sky;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/skyline.gdshaderinc"
+#include "res://shaders/cumulus.gdshaderinc"
 uniform vec3 lunar;
 uniform vec3 evening;
 
@@ -20,80 +21,6 @@ float stars(vec3 dir,float scale){
 	float n=grain(floor(q));
 	vec3 offset=fract(q)-.5;
 	return smoothstep(.952,1.,n)*exp(-dot(offset,offset)*154.);
-}
-
-// The cumulus deck is a height field standing on one flat condensation
-// level. A ray either meets that dark base or climbs past it and strikes a
-// lit flank, so the clouds keep their volume without a dithered march.
-const float CLOUD_DEPTH=460.;
-const int CLOUD_STEPS=8;
-float cloud_body(vec2 p,float height,float region,float lod){
-	vec2 c=(p-air_mass.xy)/9180.;
-	vec2 b=vec2(.827*c.x+.563*c.y,.827*c.y-.563*c.x);
-	float water=textureLod(cloud_cells,c,lod).r*.723+textureLod(cloud_cells,b*2.642+.17,lod).r*.269;
-	return water+region-(.004+.235*height*height+.030*exp(-height*13.));
-}
-float billows(vec2 p,float lod){
-	float lobes=textureLod(cloud_cells,(p-air_mass.xy)*.00093,lod).r;
-	float curls=textureLod(cloud_cells,(p.yx-air_mass.yx)*.00291+.31,lod+.4).r;
-	return .118*(.5-abs(2.*lobes-1.)*1.7)+.082*(.38-abs(2.*curls-1.)*1.5);
-}
-vec3 clouds_over(vec3 clear,vec3 eye,vec3 ray,vec3 beam,float gold,float night){
-	float haze=smoothstep(.022,.15,ray.y);
-	if(haze<=0.)return clear;
-	float enter=(CLOUD_BASE-eye.y)/ray.y;
-	float leave=min((CLOUD_BASE+CLOUD_DEPTH-eye.y)/ray.y,enter+3100.);
-	float span=(leave-enter)/float(CLOUD_STEPS);
-	float lod=clamp(log2(span*length(ray.xz)*.055)-.35,0.,3.6);
-	vec2 q=eye.xz+ray.xz*enter;
-	vec2 c=(q-air_mass.xy)/9180.;
-	float region=textureLod(cloud_cells,vec2(.827*c.x+.563*c.y,.827*c.y-.563*c.x)*.384-.68,lod).r*.356-.184-air_mass.z;
-	// Only the broad body is stepped. The lobes are finer than a step, so
-	// they are carved once, on a dome that never stretches at the horizon.
-	float clear_path=1.;
-	float reach=0.;
-	float thick=-1.;
-	for(int k=0;k<=CLOUD_STEPS;k++){
-		float t=enter+span*float(k);
-		float level=(eye.y+ray.y*t-CLOUD_BASE)/CLOUD_DEPTH;
-		float body=cloud_body(eye.xz+ray.xz*t,level,region,lod);
-		float stop=clear_path*smoothstep(-.075,.075,body);
-		reach+=stop*t;
-		clear_path-=stop;
-		thick=max(thick,body);
-	}
-	float solid=1.-clear_path;
-	if(solid<.004)return clear;
-	reach=(reach+.06*enter)/(solid+.06);
-	vec3 p=eye+ray*reach;
-	float height=clamp((p.y-CLOUD_BASE)/CLOUD_DEPTH,0.,1.);
-	vec2 dome=eye.xz+ray.xz*(CLOUD_BASE*1.9/(ray.y+.46));
-	float fine=mix(.34,1.,smoothstep(.03,.30,ray.y));
-	float billow=billows(dome,.35)*fine;
-	float cover=smoothstep(-.042,.066,thick+billow*.60);
-	if(cover<=0.)return clear;
-	float depth=max(0.,thick+billow*.5);
-	// Water between this point and the sun. A close sample shapes each lobe
-	// and a far one lets a tall cloud shade its own lee.
-	vec2 toward=beam.xz/max(.24,length(beam));
-	float climb=max(.1,beam.y);
-	float near=billows(dome+toward*70.,.7)*fine-billow;
-	float far=cloud_body(p.xz+toward*230.,height+230.*climb/CLOUD_DEPTH,region,lod+1.2);
-	float sun=exp(-7.5*max(0.,far+.03))*clamp(.78-5.2*near,.12,1.35);
-	float underside=1.-smoothstep(.0,.19,height);
-	sun*=mix(1.,.30+.24*gold,underside);
-	float through=exp(-depth*21.);
-	float rim=pow(max(0.,dot(ray,beam)),6.);
-	vec3 white=mix(mix(vec3(1.72,1.66,1.57),vec3(1.95,.70,.27),gold),vec3(.112,.146,.231),night);
-	vec3 shade=mix(mix(vec3(.335,.405,.520),vec3(.255,.158,.205),gold),vec3(.012,.019,.039),night);
-	vec3 crown=mix(mix(vec3(.60,.71,.86),vec3(.52,.285,.29),gold),vec3(.024,.036,.069),night);
-	vec3 colour=mix(shade,crown,clamp(height*1.5+.36*through+2.6*billow,0.,1.));
-	colour+=(white-shade)*sun*(.44+.56*through+.22*height);
-	// Thin vapour around the sun or moon scatters it straight at the eye.
-	colour+=white*rim*(.18+1.05*through)*mix(1.,.6,night);
-	float veil=mix(.985,.80,through*underside);
-	vec3 aerial=mix(clear,colour,exp(-reach*.000055));
-	return mix(clear,aerial,cover*haze*veil);
 }
 
 // View ray through the approaching wall of lofted dust. Taper the
@@ -170,7 +97,11 @@ void sky(){
 	float gold=climate>=4?evening.x:0.;
 	float night=climate>=4?evening.y:1.;
 	vec3 beam=night>.65?lunar:solar;
-	col=clouds_over(col,POSITION,dir,beam,gold,night);
+	vec3 sunlight=mix(vec3(4.3,4.05,3.70),vec3(4.2,2.05,.84),gold)*(1.-night);
+	vec3 skylight=mix(mix(vec3(.62,.76,.98),vec3(.52,.34,.40),gold),vec3(.026,.038,.070),night);
+	// The moon lights the vapour around it.
+	skylight+=night*vec3(.10,.13,.20)*(exp(-6.*length(dir-lunar))+.20);
+	col=cumulus_over(col,dir,phi,alt,sunlight,skylight);
 	col=skyline(col,dir,phi,alt,beam,gold,night);
 	if(dust_front.z>.001)col=haboob(col,dir);
 	if(climate>=4)floor_color=mix(mix(vec3(.40,.215,.112),vec3(.19,.073,.052),gold),vec3(.008,.011,.019),night);

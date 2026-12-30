@@ -2,7 +2,6 @@
 using Godot;
 using GArray = Godot.Collections.Array;
 using Slipcrest.Rendering.Terrain;
-using Slipcrest.Simulation.Vehicles;
 
 namespace Slipcrest.Runtime;
 
@@ -14,7 +13,6 @@ public partial class GroundMesh : MeshInstance3D
     // A rolling array keeps the actual cut and compaction channels in sync.
     // The extra sample on two edges lets hardware bilinear filtering span seams.
     public const int W = 24;
-    public const int SIDE = Sand.TILE + 1;
     public static ImageTexture sand_table = default;
     public static ArrayMesh rings = default;
     public static ArrayMesh reduced = default;
@@ -128,7 +126,6 @@ public partial class GroundMesh : MeshInstance3D
         return result;
     }
 
-    public void setup(Sand world, int layer) => setup(world, layer, null);
     public void setup(Sand world, int layer, TrackAtlas shared)
     {
         model = world;

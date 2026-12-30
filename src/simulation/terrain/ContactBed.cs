@@ -8,11 +8,6 @@ public partial class ContactBed : RefCounted
 {
     // Tire-sized features are fixed in metres. This data is independent of the
     // rendering device, detail settings and rider order. See contact.gdshaderinc.
-    public const int GRAVEL = 0;
-    public const int CLAY = 1;
-    public const int CRUST = 2;
-    public const int SCREE = 3;
-    public const double PITCH = .000375;
     public static byte[] data = TerrainField.ContactData();
     public static ImageTexture texture = default;
 

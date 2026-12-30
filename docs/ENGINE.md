@@ -335,7 +335,7 @@ The short waves in `coastal_water.gdshaderinc` drift only a hand's width with th
 
 `turf.gdshader` draws grass blades and fallen leaves within 12.7 m of each camera, or 5.2 m on the lighter mesh. Every blade reads `grove_floor` in `coastal_soil.gdshaderinc`, the same mask that colours the ground under it, so grass stands where the soil is green and leaves lie where it is peat. The blades follow the stored cuts and flatten under tires. They have no collision.
 
-`DesertPlants.cs` builds palms, acacias and saltbush as closed tapered tubes with leaf cards from `tools/sprays.py`. `tools/foliage.gd` made the earlier 1024 px atlas and writes to the same file, so do not run it for the current plants. `LifeShapes.Rock.cs` generates arches, spires and boulders from thick beds separated by recessed seams.
+`DesertPlants.cs` builds palms, acacias and saltbush as closed tapered tubes with leaf cards from `tools/sprays.py`.
 
 `ridge_light.gdshaderinc` accepts `SUNLIT_GROUND`, the colour of the ground in front of a rock face. It lifts shaded walls with bounced light, which the sky ambient alone leaves flat.
 
@@ -371,4 +371,4 @@ The shell uses a crown, hooked mandibles, tapered articulated rings and ballisti
 
 Internet rooms carry a separate 316-byte, 4 Hz visual frame only during a hunt. It starts with an invalid vehicle ID so older riders ignore it. The relay forwards it without adding it to the sand history. Receivers validate timing, distance and span, expire stale poses, and draw at most two nearby attacks. These frames never apply remote impulses.
 
-The mixer follows engine load, gear engagement, tire contact and relative velocity. One-shot cues use separate player channels and are paused and muted with the engine. A master limiter catches simultaneous impacts. Run `python3 tools/foley.py` with NumPy to regenerate the nine sound effects.
+The mixer follows engine load, gear engagement, tire contact and relative velocity. One-shot cues use separate player channels and are paused and muted with the engine. A master limiter catches simultaneous impacts. Run `python3 tools/foley.py` with NumPy to regenerate the seven sound effects.

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back,world_vertex_coords;
 #include "res://shaders/clouds.gdshaderinc"
-#define SUNLIT_GROUND vec3(.150,.150,.138)
+#define SUNLIT_GROUND vec3(.27,.27,.245)
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
@@ -48,7 +48,7 @@ void fragment(){
 	perturb+=joints.slope;
 	float sun=clamp(UV.y,.18,1.);
 	float meadow=smoothstep(.37,.72,norm.y)*smoothstep(4.,14.,wp.y)*smoothstep(.11,.87,mass+.54*iron);
-	vec3 basalt=mix(vec3(.052,.051,.050),vec3(.166,.147,.121),smoothstep(.15,.83,.47*iron+.53*mass));
+	vec3 basalt=mix(vec3(.082,.080,.077),vec3(.232,.206,.170),smoothstep(.15,.83,.47*iron+.53*mass));
 	basalt=mix(basalt,vec3(.085,.119,.046),meadow*.92);
 	basalt=tide_stain(basalt*mix(1.,.72,wet),tide,barnacle);
 	basalt*=(1.-.55*joints.crack)*(1.+.42*joints.tone);
@@ -57,5 +57,5 @@ void fragment(){
 	NORMAL=normalize(mat3(VIEW_MATRIX)*(norm+perturb*.94));
 	SPECULAR=.18+.21*wet;
 	ROUGHNESS=mix(.63+.27*wall.roughness,.32,wet);
-	AO=clamp(sun*(1.-loss),.13,1.);
+	AO=clamp(sun*(1.-loss),.22,1.);
 }

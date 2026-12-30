@@ -144,7 +144,6 @@ public partial class GarageBay : Node3D
         }
     }
 
-    public void orbit(ChaseCamera cam, double t, Machine m) => orbit(cam, t, m, false);
     public void orbit(ChaseCamera cam, double t, Machine m, bool lab)
     {
         if (lab)

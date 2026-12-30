@@ -3,7 +3,6 @@
 Inputs stay in build/eleven/takes. The game needs only the baked WAVs.
 No network, API key or generation credits are needed for this step.
 """
-from pathlib import Path
 import wave
 
 import numpy as np

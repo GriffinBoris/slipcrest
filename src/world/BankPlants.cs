@@ -86,6 +86,24 @@ internal sealed class BankPlants
                 _buffer.Add(new(new Vector3(p.X, y - .026f, p.Y), size, height, Rand() * Tau, light * (.8f + .45f * Rand()), kind));
             }
         }
+        // Salal and young alder close the edge of each stand. Riders push through.
+        for (int i = 0; i < 16; i++)
+        {
+            var p = corner + new Vector2(Rand(), Rand()) * Size;
+            float pick = Rand(), size = Rand(), turn = Rand() * Tau, sun = Rand();
+            var zone = Coast.Sample(p.X, p.Y);
+            if (zone.Y < 74 || zone.X < .02f) continue;
+            float habitat = CoastalForest.Habitat(p.X, p.Y);
+            if (habitat < .10f) continue;
+            float edge = Mathf.SmoothStep(.10f, .34f, habitat) * (1 - .62f * Mathf.SmoothStep(.58f, .95f, habitat));
+            float patch = Mathf.SmoothStep(.30f, .62f, CoastalForest.Noise(p.X * .083f, p.Y * .091f, 2291));
+            if (pick > edge * patch * .92f) continue;
+            float y = (float)Coast.Ground(p.X, p.Y);
+            if (y < .30f || y > 15) continue;
+            bool alder = Rand() < (y < 1.6f ? .46f : .20f);
+            float scale = (alder ? .72f : .78f) + .62f * size * size;
+            _buffer.Add(new(new Vector3(p.X, y - .03f, p.Y), scale * (.92f + .3f * sun), scale, turn, .72f + .42f * sun, alder ? 5 : 4));
+        }
         _order.Enqueue(cell);
         return _beds[cell] = _buffer.ToArray();
     }

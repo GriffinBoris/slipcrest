@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/clouds.gdshaderinc"
-#define SUNLIT_GROUND vec3(.245,.228,.194)
+#define SUNLIT_GROUND vec3(.40,.37,.31)
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
@@ -32,7 +32,9 @@ void fragment(){
 	vec3 stone=mix(texture(rock_colour,UV).rgb,textureLod(rock_colour,UV,5.).rgb,.86*near);
 	vec3 detail=mix(texture(rock_relief,UV).rgb,textureLod(rock_relief,UV,4.).rgb,.8*near);
 	vec3 arm=mix(texture(cavities,UV).rgb,textureLod(cavities,UV,4.).rgb,.7*near);
+	// Weathered faces are a mid grey brown. The scan was shot in wet shade.
 	stone=mix(stone,dot(stone,vec3(.27,.61,.12))*vec3(1.07,.99,.88),.52);
+	stone=stone*1.62/(1.+.9*stone);
 	vec3 dx=dFdx(world),dy=dFdy(world);
 	vec3 up=mat3(INV_VIEW_MATRIX)*(FRONT_FACING?NORMAL:-NORMAL);
 	vec2 across=vec2(world.x*.83+world.z*.56,world.y);
@@ -49,7 +51,7 @@ void fragment(){
 	}
 	Joints joints=rock_joints(world,up,dx,dy);
 	slope+=joints.slope*.72;
-	stone*=(1.-.46*joints.crack)*(1.+.36*joints.tone);
+	stone*=(1.-.40*joints.crack)*(1.+.36*joints.tone);
 	loss+=.4*joints.crack;
 
 	vec3 tide=tideline(world,up,mass.r,grit)*smoothstep(70.,20.,bed_kind.y);
@@ -82,5 +84,5 @@ void fragment(){
 	ROUGHNESS=mix(clamp(.24+.66*arm.g,.49,.91),.27+.30*tide.y,moisture);
 	ROUGHNESS=mix(ROUGHNESS,mix(.93,.50,damp),buried);
 	SPECULAR=mix(.18,.39,moisture);
-	AO=clamp(mix(arm.r*(1.-.21*edge)*(1.-loss),1.,foot.x),.13,1.);
+	AO=clamp(mix(arm.r*(1.-.21*edge)*(1.-loss),1.,foot.x),.24,1.);
 }

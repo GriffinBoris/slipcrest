@@ -1,7 +1,6 @@
 using Godot;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
-using static Slipcrest.Simulation.MathEx;
 using GArray = Godot.Collections.Array;
 
 namespace Slipcrest.Delivery;

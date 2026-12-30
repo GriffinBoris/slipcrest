@@ -26,7 +26,6 @@ public partial class VegetationWorld : RefCounted
          select new Vector2I(x, z)).ToArray();
 
     internal readonly BankPlants Banks = new();
-    public int Cells => _colonies.Count;
     public void Clear()
     {
         _colonies.Clear();

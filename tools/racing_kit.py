@@ -18,7 +18,6 @@ stitch = (0, 70, 0)
 dye = (255, 0, 0)
 blood = (126, 0, 0)
 flash = (0, 0, 255)
-clay = (255, 28, 0)
 
 
 def piece(x, y, w, h, base):

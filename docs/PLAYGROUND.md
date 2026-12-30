@@ -38,7 +38,7 @@ In **Single Player → Ride setup**, select **Free ride** for Activity. Change *
 
 Start on the sand and compare three lines. Go straight across the two channels in the rail, aim about 20 yards left for a steeper takeoff over the gravel bar, or stay high on the outside for a dry return. Come back down in your own wheel tracks. Try the rear brake on the damp lip, then try the same turn on dry sand. In a pair, send the heavy truck through first and follow in the quad. A rider can cut the bottom of the crossing and another rider can feel it.
 
-**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. The sediment in the tire throw settles into the bed. Spray, foam and wakes are cosmetic. In development, partially submerged tires experience drag and buoyancy even when they clear the bed. The reservoir has no moving volume, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
+**Scope.** The game uses a level water table over a deforming bed. The server forwards tire contacts. Each client derives the local water depth from the bed, which includes saved tracks. The sediment in the tire throw settles into the bed. Spray, foam and wakes are cosmetic. Partially submerged tires experience drag and buoyancy even when they clear the bed. The reservoir has no moving volume, currents or hydraulic erosion. Mud currently varies saturation, tire grip, sinkage, plowing resistance and cutting within the existing soil model. It does not yet stick to bodywork or dry over time.
 
 ### Race Heron Fork
 
@@ -70,7 +70,7 @@ Checked December 29, 2026. [Steam](https://store.steampowered.com/app/2388210/Du
 
 ## How to choose a runtime
 
-Keep Godot and C# for the next passes. The checkpoint contains arrays, bounded caches and ordered contact loops. It has no Arch package reference. [Arch](https://github.com/genaray/Arch) is isolated to the optional benchmark in `tools/SurfaceBench`. The test links the real water sample and drag function. Both layouts use identical inputs, verify every result by ID and measure nine interleaved rounds after warm-up. It excludes Godot calls, dynamic entity creation and the rest of vehicle integration.
+Keep Godot and C# for the next passes. The checkpoint contains arrays, bounded caches and ordered contact loops. It has no Arch package reference. [Arch](https://github.com/genaray/Arch) was only ever used by an optional benchmark, `tools/SurfaceBench`, which was removed after 0.34.0. The test links the real water sample and drag function. Both layouts use identical inputs, verify every result by ID and measure nine interleaved rounds after warm-up. It excludes Godot calls, dynamic entity creation and the rest of vehicle integration.
 
 | Contacts per tick | Packed arrays | Arch 2.1.0 |
 | --- | ---: | ---: |
@@ -96,7 +96,7 @@ tools/godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 \
   --disable-render-loop -s tests/wash_view.gd
 tools/benchmark --long-room --soak-seconds 36 --max-tick-ms 8.333 \
   --output build/qa/playground/candidate.json
-dotnet run -c Release --project tools/SurfaceBench
+# removed after 0.34.0: dotnet run -c Release --project tools/SurfaceBench
 ```
 
 Create the checkpoint’s screenshot directory with `mkdir -p build`. Run the benchmark on the checkpoint under identical conditions, save its report outside that checkout and pass `--compare /path/to/reference.json` in the candidate run. Use three alternating runs when a difference is near the noise floor. Store timings in milliseconds, 1% lows, draw counts and spikes. Separate compile and first draw stalls from warm runs. The optional Arch project restores a NuGet package. The game has no new runtime library dependency.

@@ -1,7 +1,6 @@
 extends SceneTree
 
 static var spec = preload("res://tests/RideFixtures.cs").new()
-static var ModePickerApi = load("res://src/ui/ModePicker.cs")
 static var RideAtlasApi = load("res://src/ui/RideAtlas.cs")
 static var RoomRiderApi = load("res://src/network/RoomRider.cs")
 
@@ -45,7 +44,6 @@ func game():
 func mode_picker():
 	var g = game()
 	g.press(-2,"ok")
-	var picker = ModePickerApi
 	for mode in [spec.ModePickerSolo,spec.ModePickerSplit]:
 		g.press(-2,"up")
 		expect(g.rows()[g.cursor]=="Drop zone","up to drop from Free ride")

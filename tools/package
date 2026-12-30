@@ -23,7 +23,8 @@ files=()
 package_data() {
     mkdir -p "$1/art" "$1/notices"
     cp assets/fonts/*OFL.txt assets/GODOT-LICENSE.txt docs/CREDITS.md "$1/notices/"
-    cp art/*.png assets/mark.svg "$1/art/"
+    # Only the SteamOS installer reads the shortcut artwork.
+    if [[ $2 == linux* ]]; then cp art/*.png assets/mark.svg "$1/art/"; else cp art/landscape.png "$1/art/"; fi
     cp README.md COPPER-RUN.md "$1/"
     # Preserve the notices for the runtime actually published by Godot.
     local runtime version_dir

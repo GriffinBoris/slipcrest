@@ -24,7 +24,6 @@ public partial class Rally : RefCounted
     public const int COURSE = 9;
     public const int MOTO = 10;
     public const int HERON = 11;
-    public const int FREE = 0;
     public const int OPEN = 1;
     public const int COUNT = 2;
     public const int LIVE = 3;

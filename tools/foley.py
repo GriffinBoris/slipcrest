@@ -53,14 +53,8 @@ write("dogbox", hit + .82 * np.roll(hit, 1270) + 1.8 * sweep(t, 81) * env(t, .00
 t = clock(.6)
 pop = (2.1 * sweep(t, 64 + 248 * np.exp(-96*t)) + .75 * band(t, 420, 570)) * env(t, .0015, .063)
 write("overrun", pop - .36 * np.roll(pop, 4200) + .2 * np.roll(pop, 8300))
-t = clock(.69)
-write("bypass", band(t, 2050, 1640) *
-      (.77 + .14*sweep(t, 22 - 25*t)) * env(t, .023, .153))
 t = clock(.54)
 write("scatter", (flecks(t, 510, 390.) + .32 * band(t, 980, 770)) * env(t, .017, .133))
-t = clock(.43)
-write("bark", (sweep(t, 108 + 76*t) + .51 * band(t, 430, 320) + .32 * band(t, 1600, 1070)) *
-      env(t, .006, .093) * (.82 + .24 * sweep(t, 43 + t * 96)))
 
 # Pressure building underground, rasp of the vibrating plates, falling sand.
 t = clock(5.36)

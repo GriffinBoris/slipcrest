@@ -19,7 +19,6 @@ public partial class PatchRepair : RefCounted
     public Vector2I Origin { get; private set; }
     public Image? Change { get; private set; }
     private Image? _density;
-    public int Completed { get; private set; }
     public bool Active => _recent.Count > 0;
 
     private void Cancel()
@@ -162,7 +161,6 @@ public partial class PatchRepair : RefCounted
             }
         }
         if (_row < Block) return;
-        ++Completed;
         Cancel();
     }
 }

@@ -5,7 +5,6 @@ sprays in one atlas. Red stores the leaf light, green how much of the blade
 transmits, blue the proportion of woody stem and alpha the coverage. The
 shaders supply every colour.
 """
-from cmath import phase
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random

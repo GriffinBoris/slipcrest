@@ -35,7 +35,7 @@ Select **Multiplayer → Online races & tag** to create a private ride or enter 
 
 Pick a callsign under **Preferences → Profile → Ride name**. Your seat number distinguishes riders who pick the same name.
 
-- **Pause → Map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. In development builds **X / C** takes you to a named drop on this tab. The three coastal drops are first, even if the room started in an eastern park. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
+- **Pause → Map → Places** lets you share a pin. Select a friend's pin and press **A / Enter** to follow it. Pin your current position to clear your route. **X / C** takes you to a named drop on this tab. The three coastal drops are first, even if the room started in an eastern park. Detach the tow and finish or leave your challenge first. Rider pins and timed trails only offer route guidance online.
 - **Pause → Teleport to rider** opens the roster. Press A or Enter to meet a rider, or X or C to watch them. Pause to return. Detach the strap and leave any active challenge before watching.
 - After a temporary connection loss, the game makes up to three attempts to rejoin the same ride. The room must still exist and have a free seat. Your vehicle stays where you left it. A successful reconnect gives you a new rider ID and clears towing and your challenge entry. If the creator reconnects, that new seat cannot replace the creator's camp.
 

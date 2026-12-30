@@ -1,6 +1,6 @@
 # Slipcrest delivery, motocross and games
 
-Select **Single Player → Delivery route** to ride out of Copper Wells, **Red Basin MX** for a timed race or **Parks & games** to pick an activity. Press **Menu** or **Esc** to open the ride menu. Open **Workshop** there to change your build. Press up from **Resume** for **Return to garage** or **Leave ride**. On 0.33.2 use **Map → Return to garage** after exiting the room. Local split-screen is under **Multiplayer → Split screen** in the garage.
+Select **Single Player → Delivery route** to ride out of Copper Wells, **Red Basin MX** for a timed race or **Parks & games** to pick an activity. Press **Menu** or **Esc** to open the ride menu. Open **Workshop** there to change your build. Press up from **Resume** for **Return to garage** or **Leave ride**. Local split-screen is under **Multiplayer → Split screen** in the garage.
 
 First use can pause while shaders compile. Balanced uses 85% internal resolution with spatial upscaling. Choose Native under **Settings → Preferences → Frame target** before starting to use Ultra or change quality while paused.
 

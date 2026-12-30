@@ -68,7 +68,6 @@ public partial class LifeShapes : Outposts
         batch.Begin(Mesh.PrimitiveType.Triangles);
     }
 
-    public void strip(Vector3[] previous, Vector3[] next, Color color) => strip(previous, next, color, false);
     public void strip(Vector3[] previous, Vector3[] next, Color color, bool smooth)
     {
         if (previous.Length == 0)

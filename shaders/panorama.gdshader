@@ -2,6 +2,7 @@ shader_type sky;
 // No camera-dependent cloud intersection in the two photographic skies or
 // the dust storm. Avoid invalidating a shared reflection map as views move.
 #include "res://shaders/skyline.gdshaderinc"
+#include "res://shaders/cumulus.gdshaderinc"
 uniform sampler2D afternoon : filter_linear_mipmap, repeat_enable;
 
 void sky(){
@@ -38,20 +39,9 @@ void sky(){
 		vec3 late=mix(vec3(1.02,.70,.47),vec3(.74,.80,.96),smoothstep(.10,.72,theta+.16*(1.-rim)));
 		film*=mix(vec3(.76,.86,.957),late,amber);
 		film+=amber*vec3(.287,.103,.052)*exp(-theta*4.);
-		// Cumulus from the second plate. Key it by colour, not brightness, so the
-		// shaded bellies come across with the lit rims. Clear sky reddens towards
-		// the horizon, and the key follows that measured curve.
-		vec2 cloud_uv=vec2(uv.x+.093,.5-theta/PI);
-		vec3 cumulus=textureLod(daylight,cloud_uv,0.).rgb;
-		float clear_ratio=.33+.5*exp(-7.*theta);
-		float cloud=smoothstep(clear_ratio+.05,clear_ratio+.31,cumulus.r/max(.001,cumulus.b));
-		cloud*=smoothstep(.012,.085,theta);
-		float lit=smoothstep(.20,.78,cumulus.g);
-		vec3 body=mix(vec3(1.02,1.13,1.29),vec3(1.98,1.91,1.80),lit);
-		body=mix(body,mix(vec3(.93,.80,.86),vec3(2.12,1.32,.74),lit),amber);
-		// Vapour in front of the sun only ever adds to the glare.
-		vec3 vapour=max(min(cumulus*body,vec3(2.1)),film*.97*smoothstep(.62,.93,dot(solar,dir)));
-		film=mix(film,vapour,cloud*.93);
+		// Clouds are lit from the same bearing as the ground below them.
+		film=cumulus_over(film,dir,phi,alt,mix(vec3(4.3,4.05,3.70),vec3(4.1,2.62,1.42),amber),
+			mix(vec3(.62,.76,.98),vec3(.66,.60,.72),amber));
 		vec3 haze_color=mix(air,vec3(1.83,1.33,.77),rim*.89);
 		col=mix(film,haze_color,exp(-theta*13.5)*.75);
 		col+=vec3(1.,.751,.472)*(.48*exp(-chord*4.)+.82*exp(-chord*18.));

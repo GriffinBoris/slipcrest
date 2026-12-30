@@ -13,8 +13,6 @@ public partial class RideSand : Sand
     public const double DT = 1.0 / 120.0;
     public const int STRIDE = 30;
     public const int STEPS = 4;
-    public const int MAX_HITS = 8;
-    public const int WINDOW = 128;
     public const double LIMIT = 2.0 * Sand.PERIOD;
     public SweepStream stream = new SweepStream();
     public bool authority

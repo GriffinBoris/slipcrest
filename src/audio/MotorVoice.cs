@@ -27,7 +27,6 @@ public partial class MotorVoice : RefCounted
     }
 
     public static MotorVoice Create(AudioStreamWav wav, int cycle, int seed_value) => new(wav, cycle, seed_value);
-    public static MotorVoice Create(AudioStreamWav wav, int cycle, int seed_value, int exhaust) => new(wav, cycle, seed_value, exhaust);
     public void connect_player(AudioStreamPlayer player, int rate)
     {
         if (!generators.ContainsKey(rate))

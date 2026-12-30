@@ -49,8 +49,7 @@ public partial class RideState : RefCounted
         return RideCodec.Decode(packet);
     }
 
-    public static byte[] snapshot(GArray pair, Tow tow, byte[] guest, int serial, int notice, int reason) => snapshot(pair, tow, guest, serial, notice, reason, 0);
-    public static byte[] snapshot(GArray pair, Tow tow, byte[] guest, int serial, int notice, int reason, int ack) => snapshot(pair, tow, guest, serial, notice, reason, ack, 0);
+    public static byte[] snapshot(GArray pair, Tow tow, byte[] guest, int serial, int notice, int reason) => snapshot(pair, tow, guest, serial, notice, reason, 0, 0);
     public static byte[] snapshot(GArray pair, Tow tow, byte[] guest, int serial, int notice, int reason, int ack, int tick)
     {
         Machine host = pair[0].As<Machine>();

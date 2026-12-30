@@ -11,7 +11,6 @@ public partial class Parcel : RefCounted
     public Vector3 velocity { get => Motion.Velocity; set => Motion.Velocity = value; }
     public double amount { get => Load.Amount; set => Load.Amount = value; }
     public Vector2 spread { get => Load.Spread; set => Load.Spread = value; }
-    public double update { get => Motion.Update; set => Motion.Update = value; }
     public double age { get => Motion.Age; set => Motion.Age = value; }
     public double moisture { get => Load.Moisture; set => Load.Moisture = value; }
     public bool bounced { get => Load.Bounced; set => Load.Bounced = value; }

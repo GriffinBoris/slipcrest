@@ -85,6 +85,8 @@ internal sealed class StandMeshes
                 float height = p.Y / (_pine ? 16.4f : 10.8f);
                 r = Mathf.Lerp(radius, tip, Max(0, height));
                 r *= 1 + .91f * Exp(-2.46f * Max(0, p.Y));
+                // Close the bole inside the limbs that grow from it.
+                if (!_pine && j == path.Length - 1) r *= .30f;
             }
             float shade = (.64f + .32f * Mathf.SmoothStep(-.13f, 1.75f, p.Y)) * (1 - .22f * t);
             var bark = (_pine ? new Color(.126f, .066f, .037f) : new Color(.183f, .156f, .116f)) * shade;
@@ -230,7 +232,7 @@ internal sealed class StandMeshes
         var lean = Direction(bias);
         float split = 1.48f + (_variant - 3) * .77f;
         var fork = Vector3.Up * split + lean * .176f;
-        Stem([new(0, -.47f, 0), new(0, .07f, 0), lean * .065f + Vector3.Up * .68f, fork], .181f, .115f, _lod == 0 ? 12 : 7, true);
+        Stem([new(0, -.47f, 0), new(0, .07f, 0), lean * .065f + Vector3.Up * .68f, fork, fork + (Vector3.Up + lean * .3f) * .24f], .181f, .118f, _lod == 0 ? 12 : 7, true);
         Roots(.197f);
         // Each fork reaches for a different opening in the canopy.
         int count = _variant == 4 ? 4 : 5;
@@ -243,7 +245,8 @@ internal sealed class StandMeshes
             var axis = dir * spread + Vector3.Up * (top - split);
             var elbow = Direction(angle + .67f) * Range(.04f, .91f);
             Vector3 Leader(float t) => fork + axis * t + elbow * Sin(PI * t) + lean * .33f * t;
-            Stem([fork, Leader(.21f), Leader(.49f), Leader(.74f), Leader(1)], j == 0 ? .138f : .096f, .018f, _lod == 0 ? 7 : 4);
+            // Start inside the bole, so the bark closes over the fork.
+            Stem([fork - Vector3.Up * .34f - lean * .02f, fork + axis * .03f, Leader(.21f), Leader(.49f), Leader(.74f), Leader(1)], j == 0 ? .150f : .118f, .018f, _lod == 0 ? 7 : 4);
             for (int i = 0; i < 10; i++)
             {
                 float t = .19f + i * .084f + Range(-.036f, .036f);
@@ -255,7 +258,7 @@ internal sealed class StandMeshes
                 var middle = root + limb * .52f + Vector3.Down * Range(.12f, .43f);
                 var end = root + limb;
                 float warmth = Range(.79f, 1.23f);
-                var leaf = new Color(.108f * warmth, .167f, .036f) * Range(.75f, 1.23f) * (.62f + .47f * t);
+                var leaf = new Color(.086f * warmth, .142f, .036f) * Range(.70f, 1.20f) * (.62f + .47f * t);
                 if (_lod == 0) Stem([root, middle, end], .043f, .006f, 4);
                 for (int b = 0; b < 8; b++)
                 {
@@ -279,8 +282,8 @@ internal sealed class StandMeshes
         int leaves = kind == 7 ? 7 : kind == 4 ? 5 : 4;
         var color = kind switch
         {
-            4 => new Color(.293f, .248f, .091f),
-            5 => new Color(.154f, .202f, .052f),
+            4 => new Color(.205f, .184f, .088f),
+            5 => new Color(.120f, .155f, .050f),
             6 => new Color(.111f, .163f, .032f),
             _ => new Color(.073f, .159f, .029f)
         };
@@ -296,6 +299,47 @@ internal sealed class StandMeshes
             Spray(at, tip, side * width, (Vector3.Up + dir * .74f).Normalized(), kind, color * Range(.81f, 1.23f),
                 kind == 7 ? .145f : .027f, true);
         }
+    }
+
+    // Head-high brush for the edge of a stand. Salal is a low dome of dark
+    // leaves, and alder shoots stand up through it on thin stems.
+    private void Thicket(bool alder)
+    {
+        int count = alder ? 17 : 15;
+        var color = alder ? new Color(.088f, .140f, .038f) : new Color(.050f, .098f, .032f);
+        for (int i = 0; i < count; i++)
+        {
+            float t = (i + .5f) / count;
+            var dir = Direction(2.39996f * i + Range(-.3f, .3f));
+            Vector3 root, axis;
+            float size;
+            if (alder)
+            {
+                float height = .25f + 1.35f * t;
+                var foot = Direction(2.1f * (i % 3)) * .12f;
+                root = foot + (Direction(2.1f * (i % 3)) * .30f + Vector3.Up) * height;
+                if (i < 3) Stem([foot - Vector3.Up * .1f, foot + (Direction(2.1f * i) * .30f + Vector3.Up) * 1.65f], .021f, .005f, 4);
+                axis = (dir * Range(.7f, 1.1f) + Vector3.Up * (.25f + .9f * t)).Normalized();
+                size = Range(.62f, .92f) * (1.15f - .35f * t);
+            }
+            else
+            {
+                root = dir * (.30f * Sqrt(t)) - Vector3.Up * .06f;
+                axis = (dir * (.25f + 1.1f * t) + Vector3.Up * Range(.62f, .95f)).Normalized();
+                size = Range(.68f, 1.0f) * (1.12f - .30f * t);
+            }
+            var across = axis.Cross(Vector3.Up).Normalized().Rotated(axis, Range(-.8f, .8f));
+            var normal = (dir * .55f + Vector3.Up).Normalized();
+            Spray(root, axis * size, across * (size * 1.15f), normal, 2 + i % 2,
+                color * Range(.72f, 1.28f) * (.74f + .4f * t), -.05f * size, true);
+        }
+    }
+
+    internal static ArrayMesh Brush(bool alder)
+    {
+        var bush = new StandMeshes(alder ? 9 : 8, 0);
+        bush.Thicket(alder);
+        return bush.Build();
     }
 
     internal static ArrayMesh Tree(int variant, int lod)

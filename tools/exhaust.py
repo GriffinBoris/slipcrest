@@ -129,7 +129,6 @@ def render():
     # out of the larger engines' idle. The V8 revs end before any speech.
     mix("idle", layer(take(450020, 7.30, 11.24), 74, 5500, .26))
     mix("light_idle", layer(take(484764, 5., 13., 1.19), 62, 4300, .08))
-    mix("heavy_idle", layer(take(502690, 9.25, 16.05), 52, 5300, .18))
     mix("clutch", layer(take(450020, 18.60, 20.59, 160,
                               [(18.6, 168), (20.59, 161)]), 88, 7200, .36))
     high = []
@@ -156,8 +155,6 @@ def render():
     mix("quad", layer(run, 64, 4800, .14), .57 * layer(rally, 78, 3400, -.12))
     mix("flatfour", layer(rally, 92, 5550, -.09), .86 * layer(run, 61, 6500, .23))
     mix("twin", layer(pull, 98, 4250, .25), .39 * layer(car, 76, 3600, -.12))
-    mix("triple", .79 * layer(car, 84, 4400, -.16), .65 * layer(rally, 85, 5300, -.05),
-        1.15 * layer(run, 79, 4700, .16))
     mix("v8", layer(rumble, 110, 6200, .27), .79 * layer(run, 82, 4800, .13),
         .6 * layer(rally, 83, 4800, -.18))
 

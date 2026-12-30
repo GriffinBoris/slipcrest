@@ -55,7 +55,7 @@ vec4 crests_seen(vec2 q,float tile,vec2 dx,vec2 dy){
 float ripple_cover(vec2 q){
 	float field=bed_noise(q*.047+vec2(117.,48.));
 	float gust=bed_noise(q*vec2(.21,.33)+field*2.1+47.);
-	return .10+.90*smoothstep(.30,.62,.63*field+.37*gust);
+	return .24+.76*smoothstep(.25,.52,.63*field+.37*gust);
 }
 // The vertex bed and the pixel normal read the same crests.
 vec4 ripple_field(vec2 q,float lod){

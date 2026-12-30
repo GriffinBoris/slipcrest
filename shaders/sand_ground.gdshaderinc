@@ -587,8 +587,8 @@ void fragment(){
 			float spray=1.-smoothstep(.3,2.16,wp.y+.38*shale+.81*bed);
 			float ore=bed_noise(p*.314+.46*vec2(mantle,mineral));
 			float stain=bed_noise(p*.038+ore*.42);
-			vec3 basalt=mix(vec3(.033,.032,.031),vec3(.091,.068,.052),stain);
-			basalt=mix(basalt,vec3(.11,.108,.10),.22*limestone+.15*stripe);
+			vec3 basalt=mix(vec3(.066,.063,.060),vec3(.150,.120,.094),stain);
+			basalt=mix(basalt,vec3(.19,.182,.166),.22*limestone+.15*stripe);
 			red=basalt*(.41+.81*ore+.28*streaks+.21*shale-.23*seam-.12*stripe);
 			red=mix(red,red*vec3(.31,.46,.33),spray);
 			rock=smoothstep(.034,.55,-coast.x+.15*(streaks-.5)+.074*(shale-.5));
@@ -612,7 +612,8 @@ void fragment(){
 		}
 		float hard=smoothstep(.30,.68,rock);
 		if(p.y> -1960. && hard>.01){
-			Beds beds=canyon_beds(wp,level,mat3(INV_VIEW_MATRIX)*NORMAL,mix(texel,footprint,.5));
+			Beds beds=canyon_beds(wp,level,mat3(INV_VIEW_MATRIX)*NORMAL,mix(texel,footprint,.5),
+				vec3(dx.x,vertical.x,dx.y),vec3(dy.x,vertical.y,dy.y));
 			float exposed=hard*clean;
 			NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*beds.slope*exposed);
 			bed_normal=normalize(bed_normal+mat3(VIEW_MATRIX)*beds.slope*exposed);
