@@ -21,6 +21,7 @@ void distance(const uint8_t*mask,float*out,int n){
 	for(int y=0;y<n;y++){ memcpy(f,out+y*n,n*4); edt1(f,d,v,z,n); for(int x=0;x<n;x++)out[y*n+x]=sqrtf(d[x]); }
 	free(f);free(d);free(z);free(v);
 }
+static uint32_t rs=2463534242u; static float rnd(void){ rs^=rs<<13; rs^=rs>>17; rs^=rs<<5; return rs*2.3283064e-10f; }
 typedef struct{float k;int i;}Item;
 static Item*heap; static int hn;
 static void push(float k,int i){ int c=hn++; while(c){int p=(c-1)/2; if(heap[p].k<=k)break; heap[c]=heap[p]; c=p;} heap[c]=(Item){k,i}; }
@@ -35,9 +36,9 @@ static int drain(const float*h,float*fill,int*to,float*len,int*order,int n){
 		for(int d=0;d<8;d++){ int a=x+DX[d],b=y+DY[d]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a; if(seen[j])continue;
 			seen[j]=1; to[j]=i; len[j]=DL[d]; fill[j]=h[j]>t.k?h[j]:t.k+1e-4f; push(fill[j],j);} }
 	free(heap); free(seen);
-	// Prefer the steepest way down on open slopes.
+	// Prefer a steep way down on open slopes. A little chance keeps gullies off the grid's own directions.
 	for(int i=0;i<N;i++){ if(h[i]<=0||fill[i]>h[i]+1e-3f)continue; int x=i%n,y=i/n; float best=0; if(x==0||y==0||x==n-1||y==n-1)continue;
-		for(int d=0;d<8;d++){ int j=(y+DY[d])*n+x+DX[d]; float s=(fill[i]-fill[j])/DL[d]; if(s>best){best=s;to[i]=j;len[i]=DL[d];} } }
+		for(int d=0;d<8;d++){ int j=(y+DY[d])*n+x+DX[d]; float s=(fill[i]-fill[j])/DL[d]*(.55f+.9f*rnd()); if(s>best){best=s;to[i]=j;len[i]=DL[d];} } }
 	return m;
 }
 void rivers(const float*h,const float*rain,float*area,float*fill,int n,float cell){
@@ -71,7 +72,6 @@ void slump(float*h,const float*hold,int n,float cell,int steps){
 	free(d);
 }
 // Werner's dunes. Slabs of sand hop downwind (+x), stay in the lee and avalanche.
-static uint32_t rs=2463534242u; static float rnd(void){ rs^=rs<<13; rs^=rs>>17; rs^=rs<<5; return rs*2.3283064e-10f; }
 static void settle(int*z,int n,int x,int y){
 	for(int g=0;g<60;g++){ int i=y*n+x,go=-1,best=2; int o=(int)(rnd()*4);
 		for(int k=0;k<4;k++){ int d=((k+o)&3)*2; int a=(x+DX[d]+n)%n,b=(y+DY[d]+n)%n; int s=z[i]-z[b*n+a]; if(s>best){best=s;go=b*n+a;} }
@@ -91,4 +91,15 @@ void dunes(int*z,int n,int hop,int sweeps,float veer){
 		for(int g=0;g<40;g++){ a=(a+hop)%n; float r=rnd(); if(r<veer)b=(b+1)%n; else if(r>1-veer)b=(b-1+n)%n;
 			int j=b*n+a; int lee=0; for(int k=1;k<26&&!lee;k++)if(z[b*n+(a-k+n)%n]-z[j]>k*.27f*2)lee=1;
 			if(lee||rnd()<(z[j]>0?.6f:.4f)){ z[j]++; settle(z,n,a,b); break; } } }
+}
+// The easiest way for a machine from one cell to another. Climbing costs with the square
+// of the grade, so steep hills get switchbacks. fee is the price of the ground itself.
+int route(const float*h,const float*fee,int n,float cell,float grade,int from,int to,int*path,int most){
+	static const int RX[16]={1,1,0,-1,-1,-1,0,1,2,1,-1,-2,-2,-1,1,2}, RY[16]={0,1,1,1,0,-1,-1,-1,1,2,2,1,-1,-2,-2,-1};
+	int N=n*n; float*cost=malloc(N*4); int*back=malloc(N*4); heap=malloc(sizeof(Item)*(size_t)N*4); hn=0;
+	for(int i=0;i<N;i++){ cost[i]=1e30f; back[i]=-1; } cost[from]=0; push(0,from);
+	while(hn){ Item t=pop(); int i=t.i; if(t.k>cost[i])continue; if(i==to)break; int x=i%n,y=i/n;
+		for(int d=0;d<16;d++){ int a=x+RX[d],b=y+RY[d]; if(a<0||b<0||a>=n||b>=n)continue; int j=b*n+a; float l=cell*sqrtf((float)(RX[d]*RX[d]+RY[d]*RY[d])),g=(h[j]-h[i])/l/grade;
+			float c=t.k+l*(1+g*g*2+fmaxf(0,fabsf(g)-1.6f)*40)*.5f*(fee[i]+fee[j]); if(c<cost[j]&&hn<4*N-8){ cost[j]=c; back[j]=i; push(c,j);} } }
+	int m=0; for(int i=to;i>=0&&m<most;i=back[i])path[m++]=i; free(cost);free(back);free(heap); return m;
 }

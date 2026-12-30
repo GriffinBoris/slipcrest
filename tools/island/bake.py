@@ -6,6 +6,7 @@ tint    2048 x 2048 x 4  4 m   sRGB colour of the bare ground from afar, then ho
 state   2048 x 2048 x 4  4 m   moisture, loose depth in 1/64 m, growth, spare
 water   2048 x 2048 x 4  4 m   u16 level of lakes and rivers on the height scale, zero for none, then flow x and z in 1/16 m/s
 shore   2048 x 2048 x 2  4 m   (raw - 128) * 4 metres inland, share of the ocean swell that reaches this shore
+tracks  i32 count, i32 points in each, then x, z and height of every point as f32, 2 m apart
 
 Row j and column i of every file lie at x = -4096 + step * i, z = -4096 + step * j."""
 import sys, time
@@ -45,13 +46,13 @@ over(plain * (.8 + .2 * n2), [.60, .55, .29], TURF)
 over(stone, [.63, .33, .19], STONE)
 for lo, colour in ((17, [.80, .55, .36]), (28, [.66, .31, .17]), (43, [.85, .68, .49]), (52, [.70, .37, .21]), (68, [.80, .51, .32]), (80, [.72, .42, .26]), (93, [.88, .72, .54])):
     over(stone * smooth(lo, lo + 3, h + 2.5 * n2 + 1.2 * n3), colour)
-over(erg * .97, [.84, .66, .43], SAND)
-scrub = erg * smooth(.9, 1.7, n1 - 1.1 * smooth(900, 1700, X) + .5 * n2 + .5); over(.6 * scrub, [.42, .41, .22])
+over((erg - ash).clip(0) * .97, [.84, .66, .43], SAND); over(ash * .97, [.17, .155, .15], SAND)
+scrub = (erg - ash).clip(0) * smooth(.9, 1.7, n1 - 1.1 * smooth(900, 1700, X) + .5 * n2 + .5); over(.6 * scrub, [.42, .41, .22])
 west = smooth(-700, -1100, X)[..., None]; south = (smooth(-1500, -1800, Y) * smooth(-700, -300, X) * smooth(1300, 900, X))[..., None]
 beachy = (np.array([.86, .72, .51]) * (1 - south) + np.array([.84, .60, .44]) * south) * (1 - west) + np.array([.13, .12, .12]) * west
 m = np.clip(np.maximum(smooth(95, 20, land) * smooth(9, 3, h) * smooth(.8, .45, slope), smooth(190, 150, land + 25 * n2) * smooth(1500, 1800, X) * (h < 9)), 0, 1) * (land > -60)
 tint = tint * (1 - m[..., None]) + beachy.astype(np.float32) * m[..., None]; share *= 1 - m; share[SAND] += m
-over(smooth(1.75, 1.15, glass) * smooth(1., 1.04, glass) * (h > 0) * .95, [.93, .90, .82], SAND)
+over(smooth(1.75, 1.15, glass) * .95, [.93, .90, .82], SAND)
 over(mud * .95 * (1 - .25 * smooth(.3, 1., n2)), [.27, .215, .155], MUD); over(mud * smooth(.2, .9, n2 + .4 * n3) * .7, [.17, .145, .115])
 over(salt * (.93 + .05 * n3), [.93, .91, .88], SALT); over(salt * smooth(.5, 1.1, n2) * .5, [.80, .66, .60])
 under = np.clip(-h / 1.5, 0, 1) * (1 - np.clip(share[LAVA] + share[STONE], 0, 1)); over(under, [.72, .68, .52], SAND)
@@ -60,18 +61,23 @@ moisture = np.clip(np.maximum(.75 * wet, np.maximum(mud, smooth(3, .3, h))), 0, 
 loose = np.clip(4 * share[SAND] * np.maximum(erg, .35) + .12 * share[TURF] + .3 * share[LITTER] + .6 * share[MUD] + .15 * share[GRAVEL], 0, 3.98)
 print('covered', round(time.time() - T0, 1))
 
+# ---- dunes steeper than sand can stand, let go until every slip face lies at its own angle
+fine_axis = -HALF + 2 * np.arange(2 * N); H2 = finer(h); E2 = finer(erg)
+for w in ((slice(700, 3150), slice(1950, 3300)), (slice(2350, 3000), slice(900, 1750))):
+    part = H2[w]; side = max(part.shape); room = [(0, side - k) for k in part.shape]; box = np.ascontiguousarray(np.pad(part, room, 'edge'))
+    lim = np.ascontiguousarray(np.pad(np.where(E2[w] > .02, .63 + 2 * (1 - E2[w]), 1e9), room, 'edge').astype(np.float32)); C.slump(P(box), P(lim), side, f(2.), 60); H2[w] = box[:part.shape[0], :part.shape[1]]
+
 # ---- the two streams: one level that never climbs, a bed below it and low banks beside it
-fine_axis = -HALF + 2 * np.arange(2 * N); H2 = finer(h)
 level = np.zeros((2 * N, 2 * N), np.float32); near = np.full((2 * N, 2 * N), 1e9, np.float32); fx = np.zeros_like(level); fz = np.zeros_like(level)
 def stream(points, half, tail=None):
-    P_ = np.array(points, float); pts = np.concatenate([np.linspace(a, b, max(2, int(np.hypot(*(b - a)) / 6)), endpoint=False) for a, b in zip(P_, P_[1:])])
-    k = np.ones(9) / 9; pts = np.stack([np.convolve(np.pad(pts[:, q], 4, 'edge'), k, 'valid') for q in (0, 1)], 1)
-    s = np.arange(len(pts)) * 6.; d = np.gradient(pts, axis=0); d /= np.hypot(*d.T)[:, None]
+    P_ = np.array(points, float); pts = np.concatenate([np.linspace(a, b, max(2, int(np.hypot(*(b - a)) / 2)), endpoint=False) for a, b in zip(P_, P_[1:])])
+    k = np.ones(27) / 27; pts = np.stack([np.convolve(np.pad(pts[:, q], 13, 'edge'), k, 'valid') for q in (0, 1)], 1)
+    s = np.arange(len(pts)) * 2.; d = np.gradient(pts, axis=0); d /= np.hypot(*d.T)[:, None]
     pts = pts + np.stack([-d[:, 1], d[:, 0]], 1) * (13 * np.sin(s / 71) + 7 * np.sin(s / 29 + 1))[:, None] * np.minimum(1, np.minimum(s, s[-1] - s) / 80)[:, None]
     at = lambda x, y: H2[int((OY - y + HALF) / 2), int((x + HALF) / 2)]
     lev = np.minimum.accumulate([min(at(x + a, y + b) for a in (-12, 0, 12) for b in (-12, 0, 12)) for x, y in pts]) - .3
     if tail is not None: lev = np.maximum(lev, tail)
-    lev = np.maximum(np.convolve(np.pad(lev, 12, 'edge'), np.ones(25) / 25, 'valid'), .15); fall = np.clip(-np.gradient(lev) / 6, 0, .2); d = np.gradient(pts, axis=0); d /= np.hypot(*d.T)[:, None]
+    lev = np.maximum(np.convolve(np.pad(lev, 37, 'edge'), np.ones(75) / 75, 'valid'), .15); fall = np.clip(-np.gradient(lev) / 2, 0, .2); d = np.gradient(pts, axis=0); d /= np.hypot(*d.T)[:, None]
     for (x, y), l, (dx, dy), g in zip(pts, lev, d, fall):
         c, r = int((x + HALF) / 2), int((OY - y + HALF) / 2); w = slice(r - 45, r + 46), slice(c - 45, c + 46)
         q = np.hypot(fine_axis[w[1]][None, :] - x, (OY - fine_axis[w[0]])[:, None] - y).astype(np.float32); closer = q < near[w]
@@ -79,11 +85,34 @@ def stream(points, half, tail=None):
     return lev[-1]
 stream(RIVER, 6); stream(FEED, 4)
 bend = np.repeat(np.repeat(noise(26, 121, 2), 2, 0), 2, 1); width = 5.5 + 1.8 * bend; bed = level - 1.05 + .3 * bend; bank = level + .35 + .10 * np.maximum(near - width, 0)
-cut = smooth(width * .55, width * 1.35, near); shaped = bed * (1 - cut) + bank * cut; keep = smooth(16, 60, near); river = near < 85
-H2 = np.where(river, shaped * (1 - keep) + np.maximum(H2, np.minimum(bank, H2 + 6)) * keep, H2).astype(np.float32)
+cut = smooth(width * .55, width * 1.35, near); shaped = bed * (1 - cut) + bank * cut; keep = smooth(16, 60, near); ashore = finer(smooth(-5, 25, land)); river = (near < 85) & (ashore > 0)
+H2 = np.where(river, H2 + (shaped - H2) * (1 - keep) * ashore, H2).astype(np.float32)
 stand = np.where((near < 14) & (level > 0), level, 0); pool = finer(np.where((glass < 1.35), 23.2, 0).astype(np.float32)); stand = np.where(pool > 11, 23.2, stand)
 stand = np.where(stand > H2 - .8, stand, 0)
 print('watered', round(time.time() - T0, 1))
+
+# ---- tracks: the easiest way between places, worn in and cut into steep ground as shelf roads
+SPOT = dict(wreck=(2325, -300), south=(1700, -1700), north=(1960, 2190), lake=(1130, 470), blow=(1650, -250), kite=(60, -520), slotn=(430, -1060), slots=(640, -2170), salt=(-1230, -1690), black=(-2120, -1330),
+    cone=(-820, -900), rim=(-820, -30), cove=(-1235, 90), ford=(-430, 735), flats=(-60, 1190), gun=(-2235, 1050), crest=(-1500, 640), east=(900, 1950))
+WAYS = 'wreck-blow blow-lake lake-kite kite-slotn slotn-slots slots-south south-wreck kite-cone cone-salt salt-black black-cone kite-rim rim-cove rim-ford ford-flats flats-lake flats-east east-north north-wreck ford-crest crest-gun crest-rim'.split()
+M = 1024; coarse = np.ascontiguousarray(H2[::4, ::4]); sunk = np.maximum(coarse < .8, stand[::4, ::4] > 0)
+fee = np.ascontiguousarray(((1 + 40 * sunk + .5 * share[LAVA][::2, ::2] + .35 * share[LITTER][::2, ::2] + .4 * share[SAND][::2, ::2] * (coarse > 9)) * np.exp(.55 * noise(150, 131, 2)[::2, ::2])).astype(np.float32)); C.route.restype = ctypes.c_int
+side_ = np.full((2 * N, 2 * N), 1e9, np.float32); road = np.zeros_like(side_); tracks = []
+for way_ in WAYS:
+    a, b = (SPOT[k] for k in way_.split('-')); cell = lambda p: int(round((OY - p[1] + HALF) / 8)) * M + int(round((p[0] + HALF) / 8)); path = np.empty(20000, np.int32)
+    m = C.route(P(coarse), P(fee), M, f(8.), f(.15), cell(a), cell(b), P(path), 20000); path = path[:m][::-1]; fee.reshape(-1)[path] *= .45
+    pts = np.stack([path % M, path // M], 1) * 8. - HALF; pts = np.concatenate([np.linspace(p, q_, max(2, int(np.hypot(*(q_ - p)) / 2)), endpoint=False) for p, q_ in zip(pts, pts[1:])])
+    for _ in range(3): pts = np.stack([np.convolve(np.pad(pts[:, q_], 6, 'edge'), np.ones(13) / 13, 'valid') for q_ in (0, 1)], 1)
+    ii = np.clip(((pts + HALF) / 2).round().astype(int), 0, 2 * N - 1); y = H2[ii[:, 1], ii[:, 0]].copy(); y = np.convolve(np.pad(y, 12, 'edge'), np.ones(25) / 25, 'valid'); gap = np.hypot(*np.diff(pts, axis=0).T); limit = .27
+    for _ in range(40):
+        g = np.clip(np.abs(np.diff(y)) - limit * gap, 0, None) * np.sign(np.diff(y)); y[:-1] += .5 * g; y[1:] -= .5 * g
+    tracks.append(np.column_stack([pts, y]).astype('<f4'))
+    for (x, z_), t in zip(pts, y):
+        c, r = int((x + HALF) / 2), int((z_ + HALF) / 2); w = slice(r - 9, r + 10), slice(c - 9, c + 10); d = np.hypot(fine_axis[w[1]][None, :] - x, fine_axis[w[0]][:, None] - z_).astype(np.float32)
+        closer = d < side_[w]; side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, t, road[w])
+gy, gx = np.gradient(blur(h, 30), CELL); steep = finer(smooth(.12, .32, np.hypot(gx, gy))) * (1 - E2) * (stand == 0) * smooth(18, 13, side_); o = np.maximum(side_ - 3.4, 0)
+H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip(1.25 - side_ / 4.6, 0, 1)
+wear *= 1 - .9 * E2; wear4 = wear[::2, ::2]; print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))
 
 # ---- write
 OUT.mkdir(parents=True, exist_ok=True)
@@ -91,7 +120,9 @@ u8 = lambda a: np.clip(np.rint(a), 0, 255).astype(np.uint8)
 scale = lambda a: np.clip(np.rint((a + 64) * 128), 0, 65535).astype('<u2')
 scale(np.maximum(H2, -60)).tofile(OUT / 'height.bin')
 q = np.moveaxis(share, 0, 2) * 255; low = np.floor(q); need = (255 - low.sum(2)).astype(int); order = np.argsort(-(q - low), 2); rank = np.argsort(order, 2); (low + (rank < need[..., None])).astype(np.uint8).tofile(OUT / 'cover.bin')
-np.dstack([u8(tint * 255), np.zeros((N, N), np.uint8)]).tofile(OUT / 'tint.bin')
+np.dstack([u8(tint * 255), u8(wear4 * 255)]).tofile(OUT / 'tint.bin')
+with open(OUT / 'tracks.bin', 'wb') as out:
+    out.write(np.array([len(tracks)] + [len(t) for t in tracks], '<i4').tobytes()); [out.write(t.tobytes()) for t in tracks]
 np.dstack([u8(moisture * 255), u8(loose * 64), u8(growth * 255), np.zeros((N, N), np.uint8)]).tofile(OUT / 'state.bin')
 some = np.where(stand[::2, ::2] > 0, scale(stand[::2, ::2]), 0).astype('<u2'); flow = lambda a: np.where(near[::2, ::2] < 14, np.clip(np.rint(a[::2, ::2] * 16), -127, 127), 0).astype(np.int8)
 np.dstack([some.view(np.uint8).reshape(N, N, 2), flow(fx).view(np.uint8), flow(fz).view(np.uint8)]).tofile(OUT / 'water.bin')
@@ -100,5 +131,5 @@ np.dstack([u8(128 + land / 4), u8(255 * swell)]).tofile(OUT / 'shore.bin')
 print('land km2', round(float((H2 > 0).mean() * 8.192 ** 2), 2), 'peak', round(float(H2.max())), 'lowest', round(float(H2.min())), round(time.time() - T0, 1), 's')
 if '--proof' in sys.argv:
     gy, gx = np.gradient(H2, 2.); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); sh = np.clip((gx * .55 + gy * .55 + .63) * nz, 0, 1)[::2, ::2, None]
-    c = tint * 255 * (.35 + .95 * sh); sea = np.array([40, 110, 135]) * np.exp(np.minimum(h, 0) / 14)[..., None] + 12; c = np.where(h[..., None] < 0, sea, c); c = np.where(stand[::2, ::2, None] > H2[::2, ::2, None], [45, 120, 130], c)
+    c = (tint * (1 - .3 * wear4[..., None]) + .09 * wear4[..., None]) * 255 * (.35 + .95 * sh); sea = np.array([40, 110, 135]) * np.exp(np.minimum(h, 0) / 14)[..., None] + 12; c = np.where(h[..., None] < 0, sea, c); c = np.where(stand[::2, ::2, None] > H2[::2, ::2, None], [45, 120, 130], c)
     Image.fromarray(c.clip(0, 255).astype(np.uint8)).save(sys.argv[sys.argv.index('--proof') + 1])

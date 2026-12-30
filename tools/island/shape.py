@@ -98,22 +98,24 @@ raw=np.minimum(raw,np.maximum(0,shore)+1.2)
 raw=np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
 
 rain=(.45+1.3*smooth(900,-200,X)*smooth(-900,700,Y)+.8*smooth(120,300,raw)).astype(np.float32)
-soft=(5.5e-5*(1+.5*noise(300,51,2))*np.where(sd>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))).astype(np.float32).clip(3e-6)
+soft=(5.5e-5*(1+.6*noise(300,51,2)+.25*noise(60,52,2)).clip(.1)*np.where(sd>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))*(1-beach*smooth(420,250,inland))).astype(np.float32).clip(3e-6)
 h=np.ascontiguousarray(raw.copy()); soft=np.ascontiguousarray(soft); rain=np.ascontiguousarray(rain)
 hold=np.ascontiguousarray(np.full((N,N),.95,np.float32)+.5*smooth(300,900,R)*0)
 for k in range(4):
     C.erode(P(h),P(soft),P(rain),N,f(CELL),f(620.),5); C.slump(P(h),P(hold),N,f(CELL),12)
 
 # Painted sandstone: flat beds, stepped walls and slots along two joint sets.
-stone=smooth(.12,.5,bump(230,-1610,900,470,-.05)*smooth(20,160,inland))
+stone=smooth(.12,.5,bump(90,-1610,840,470,-.05)*smooth(20,160,inland))
 top=88+20*noise(700,61,2)+16*bump(450,-1750,300)
 u=X*.92+Y*.39+46*noise(300,62,2); v=-X*.39+Y*.92+46*noise(260,63,2)
-def slots(w,every,wide,seed):
+def slots(w,every,seed):
     k=np.floor(w/every); jitter=np.random.default_rng(seed).uniform(-.33,.33,4096)[(k.astype(int)+2048)&4095]
-    return np.exp(-((w-(k+.5+jitter)*every)/wide)**2)
-cut=np.maximum(slots(u,290,26,5),.92*slots(v,350,30,6)*smooth(-.4,.5,noise(420,64)))
-mesa=top*(1-.90*cut); mesa=np.minimum(mesa,1.25*inland*smooth(0,60,inland)+6)
-step=13.; q=mesa/step; mesa=step*(np.floor(q)+smooth(.45,1.,q-np.floor(q)))
+    return np.abs(w-(k+.5+jitter)*every)
+# Slot canyons: a sandy floor that drains to the sea, then walls that climb in ledges.
+far=np.minimum(slots(u,290,5),slots(v,350,6)+60*smooth(.4,-.4,noise(420,64))); wide=8+3.5*noise(90,65,2)
+floor=5+.026*np.maximum(0,inland-60)+.8*noise(60,66,2); climb=np.clip((far-wide)/22.,0,1)
+q=climb*4; climb=(np.floor(q)+smooth(.35,.8,q-np.floor(q))*.86+.14*(q-np.floor(q)))/4
+mesa=np.minimum(floor,top)+np.maximum(0,top-floor)*climb; mesa=np.minimum(mesa,1.25*inland*smooth(0,60,inland)+6)
 h=mix(h,mesa,stone).astype(np.float32)
 
 # Dunes, with their steep sides downwind of the trade wind from the east.
@@ -122,9 +124,13 @@ span=2350.; turn=-.32
 a=(X*np.cos(turn)+Y*np.sin(turn))/span*D; b=(-X*np.sin(turn)+Y*np.cos(turn))/span*D
 i=np.floor(a).astype(int); j=np.floor(b).astype(int); s=a-i; t=b-j; g=lambda j,i:z[j%D,i%D]
 sand=(g(j,i)*(1-s)+g(j,i+1)*s)*(1-t)+(g(j+1,i)*(1-s)+g(j+1,i+1)*s)*t
-sand=blur(sand,16)
-erg=smooth(500,1000,X+190*noise(600,71,2))*smooth(70,330,inland)*smooth(-1750,-1300,Y)*(1-smooth(1500,2000,Y))
-dune=(sand/np.percentile(sand,99))*46*(.75+.4*noise(800,72)).clip(.3,1.3)
+sand=blur(sand,9)
+plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83))
+# The Blow takes the whole east, highest in its middle. Ash dunes lie on the lava plain.
+erg=smooth(60,480,X+230*noise(600,71,2)-260*bump(100,1500,420,500))*smooth(60,230,inland)*smooth(-1900,-1500,Y+90*noise(400,73,2))*(1-smooth(1750,2150,Y+90*noise(400,74,2)))
+ash=smooth(.42,.75,bump(-1420,-1120,520,330,.25)+.13*noise(260,75,2)); erg=np.maximum(erg*(1-stone)*(1-plain),ash)
+tall=(.72+.3*noise(800,72)).clip(.35,1.2)+.75*bump(1480,-150,560,820)+.15*ash
+dune=(sand/np.percentile(sand,99))*50*tall
 h=(h*(1-.55*erg)+erg*(17*smooth(60,700,inland)+dune)).astype(np.float32)
 
 # Lakes, a grass plain, and mud that the tide can cover.
@@ -133,10 +139,10 @@ def level(mask,height):
 lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
 glass=lake(1130,760,250,150,.5,81); level(smooth(1.9,1.1,glass),24); h-=7*smooth(1.03,.2,glass)
 reed=lake(-140,520,150,95,-.4,82); 
-plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83)); level(plain,31+1.5*noise(300,84,2))
+level(plain,31+1.5*noise(300,84,2))
 salt=smooth(1.25,.85,np.sqrt((((X+1330)*.87+(Y+1850)*.5)/330)**2+((-(X+1330)*.5+(Y+1850)*.87)/170)**2)+.12*noise(210,86,2)); level(salt,2.6)
 mud=smooth(.35,.8,flats)*smooth(-60,60,sd); level(mud*(sd<650),1.1+.9*noise(200,85,3)+.004*inland)
-hold=np.ascontiguousarray((.64+.9*stone+.6*smooth(1100,700,R)*(1-erg)).astype(np.float32)); h=np.ascontiguousarray(h.astype(np.float32)); C.slump(P(h),P(hold),N,f(CELL),24)
+hold=np.ascontiguousarray((.64+9*stone+.6*smooth(1100,700,R)*(1-erg)).astype(np.float32)); h=np.ascontiguousarray(h.astype(np.float32)); C.slump(P(h),P(hold),N,f(CELL),24)
 
 # Below the tide: a shelf, the drowned crater, and a sandbar to the islet.
 tip=np.maximum(0,islet)
@@ -156,5 +162,5 @@ for cx,cy,n in ((-2690,-430,7),(-2300,-1540,6),(-2520,980,5),(620,-2460,6),(-100
         stack=np.maximum(stack,e*np.clip(1.25-(np.hypot(X-x,Y-y)+4*noise(30,95))/r,0,1)**.35)
 h=np.where((land<=0)&(islet<=0),np.where(stack>2,stack,depth),h).astype(np.float32)
 area=np.empty((N,N),np.float32); fill=np.empty((N,N),np.float32); hh=np.ascontiguousarray(h); C.rivers(P(hh),P(rain),P(area),P(fill),N,f(CELL))
-wet=smooth(1.0e5,6e5,area)*(h>.2)*(1-erg)*(1-stone); h-=2.2*wet*(R>600)
+gy,gx=np.gradient(h,CELL); wet=smooth(1.0e5,6e5,area)*(h>.2)*(1-erg)*(1-stone)*smooth(.015,.05,np.hypot(gx,gy))*(islet<=0)*(1-salt); h-=2.2*wet*(R>600)
 way=np.minimum(along(RIVER),along(FEED)+6)
