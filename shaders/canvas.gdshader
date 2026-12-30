@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/clouds.gdshaderinc"
-#define SUNLIT_GROUND vec3(.150,.118,.086)
+#define SHADED_GROUND .55
+#define SUNLIT_GROUND vec3(.300,.262,.215)
 #define THIN_CLOTH vec3(.40,.35,.27)
 #include "res://shaders/ridge_light.gdshaderinc"
 // Waxed cotton duck sewn from strips, after a few seasons outside. UV is in
@@ -55,7 +56,7 @@ void fragment(){
 	NORMAL=normalize(n-clamp(bend,vec3(-.35),vec3(.35)));
 	vec3 open=open_shade(world);
 	ALBEDO=cloth*mix(.55,1.,COLOR.g)*open;
-	AO=COLOR.g*(FRONT_FACING?1.:.80);
+	AO=COLOR.g*(FRONT_FACING?1.:.55);
 	ROUGHNESS=.80-.12*broad;
 	SPECULAR=.26;
 }

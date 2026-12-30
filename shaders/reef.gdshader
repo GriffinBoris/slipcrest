@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode cull_back,world_vertex_coords;
 #include "res://shaders/clouds.gdshaderinc"
-#define SUNLIT_GROUND vec3(.27,.27,.245)
+#define SUNLIT_GROUND vec3(.34,.355,.34)
+#define SHADED_GROUND .62
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
@@ -53,9 +54,9 @@ void fragment(){
 	basalt=tide_stain(basalt*mix(1.,.72,wet),tide,barnacle);
 	basalt*=(1.-.55*joints.crack)*(1.+.42*joints.tone);
 	loss=min(.85,loss+.45*joints.crack);
-	ALBEDO=basalt*mix(vec3(.27),max(tint,vec3(.076)),.82)*(.42+.68*sun)*(.91+.37*fractures);
+	ALBEDO=basalt*mix(vec3(.27),max(tint,vec3(.076)),.82)*(.72+.34*sun)*(.91+.37*fractures);
 	NORMAL=normalize(mat3(VIEW_MATRIX)*(norm+perturb*.94));
 	SPECULAR=.18+.21*wet;
 	ROUGHNESS=mix(.63+.27*wall.roughness,.32,wet);
-	AO=clamp(sun*(1.-loss),.22,1.);
+	AO=clamp(mix(.34,1.,sun)*(1.-loss),.30,1.);
 }

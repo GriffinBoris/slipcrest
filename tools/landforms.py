@@ -156,14 +156,31 @@ def arch(p):
     return solid
 
 
+def column(p, foot, radii, turn, seed, lean=(0.0, 0.0)):
+    """A stack of joint blocks. Each course steps in or out from the last."""
+    x, y, z = p
+    x = x - foot[0] - lean[0] * y
+    z = z - foot[1] - lean[1] * y
+    level = y + 0.55 * noise(x * 0.16, y * 0, z * 0.16, seed)
+    radius = np.full_like(y, radii[0][1])
+    twist = np.full_like(y, turn)
+    for i, (at, r) in enumerate(radii[1:]):
+        step = smooth(at - 0.22, at + 0.22, level)
+        radius = radius + (r - radii[i][1]) * step
+        twist = twist + (0.34 * (scramble(np.array([i]), np.array([seed]))[0] - 0.5)) * step
+    c, s = np.cos(twist), np.sin(twist)
+    u, v = np.abs(c * x - s * z), np.abs(s * x + c * z) * 1.10
+    # Between a square and a circle, as weather leaves a jointed block.
+    return (u**3.4 + v**3.4) ** (1 / 3.4) - radius
+
+
 def spire(p):
-    solid = pillar(p, (0, -6, 0), (1.0, 14.6, 0), 6.0, 3.6)
-    solid = merge(solid, pillar(p, (1.0, 12, 0), (1.5, 17.0, 0.2), 3.7, 3.1), 1.0)
-    solid = merge(solid, pillar(p, (-1, -6, 2), (-1.4, 8.0, 2.6), 4.7, 3.3), 1.3)
-    # A soft bed pinches the neck, and a hard cap shelters it.
-    neck = np.exp(-(((p[1] - 13.0) / 1.5) ** 2))
-    solid = weather(p, solid + 1.05 * neck, 1.0, 72, 1.9, 0.85, 3.1)
-    return np.maximum(solid, p[1] - 19.0 + 0.09 * p[0] - 0.4 * noise(p[0] * 0.3, p[1] * 0, p[2] * 0.3, 8))
+    main = column(p, (0, 0), [(-6, 6.3), (1.3, 5.7), (4.6, 5.1), (8.9, 4.5), (11.2, 4.1), (13.4, 2.9), (15.0, 4.0)], 0.35, 72, (0.066, 0.0))
+    wing = column(p, (-1.5, 2.3), [(-6, 4.9), (2.2, 4.4), (5.6, 3.6)], 0.62, 75, (-0.03, 0.05))
+    wing = np.maximum(wing, p[1] - 8.3 - 0.12 * p[2])
+    solid = weather(p, merge(main, wing, 0.6), 0.8, 72, 1.7, 0.62, 3.6)
+    # The cap is one hard slab, split on a bedding plane.
+    return np.maximum(solid, p[1] - 17.9 + 0.09 * p[0] - 0.5 * noise(p[0] * 0.3, p[1] * 0, p[2] * 0.3, 8))
 
 
 def boulder(p, at, size, seed, cuts=13, bedded=1.0):

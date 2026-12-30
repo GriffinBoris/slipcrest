@@ -23,6 +23,12 @@ float ridge_visibility(vec3 world, float rise){
 	return 1.-cover*ridge_sun.y;
 }
 
+// The part of that bounce which still arrives inside a mountain's shadow. A
+// canopy passes on skylight from its upper side, and open sea stays lit.
+#ifndef SHADED_GROUND
+#define SHADED_GROUND .12
+#endif
+
 // Leaves in daylight are a dull, slightly blue green. Pull lime crowns and
 // orange bark back to that, and leave straw and dead leaves alone.
 vec3 weathered(vec3 c){
@@ -47,15 +53,16 @@ void light(){
 #endif
 #ifdef THIN_CLOTH
 	// Cloth always lies in its own shadow map, so sun that passes through it
-	// cannot be tested against that map.
-	DIFFUSE_LIGHT+=LIGHT_COLOR*THIN_CLOTH*(gain*(LIGHT_IS_DIRECTIONAL?1.:ATTENUATION)*max(0.,-nl)/PI);
+	// cannot be tested against that map. The weave spreads it, so a fold that
+	// turns edge-on to the sun still glows.
+	DIFFUSE_LIGHT+=LIGHT_COLOR*THIN_CLOTH*(gain*(LIGHT_IS_DIRECTIONAL?1.:ATTENUATION)*(.32+.68*max(0.,-nl))/PI);
 #endif
 #ifdef SUNLIT_GROUND
 	// Sand and water around a cliff are in full sun. They light the faces that
 	// the sun cannot reach, most of all the undersides. In the shade of a
 	// mountain the sand is dark too.
 	if(LIGHT_IS_DIRECTIONAL){
-		float down=(.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y)*mix(.12,1.,rim_visibility)*mix(.45,1.,ATTENUATION);
+		float down=(.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y)*mix(SHADED_GROUND,1.,rim_visibility)*mix(.45,1.,ATTENUATION);
 		DIFFUSE_LIGHT+=LIGHT_COLOR*(SUNLIT_GROUND*(down/PI));
 	}
 #endif

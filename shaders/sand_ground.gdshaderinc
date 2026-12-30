@@ -32,6 +32,7 @@ uniform float pixel_filter=1.;
 #include "res://shaders/aggregate.gdshaderinc"
 #include "res://shaders/outcrop.gdshaderinc"
 #include "res://shaders/coastal_soil.gdshaderinc"
+#include "res://shaders/shore_sand.gdshaderinc"
 
 varying vec3 wp;
 varying vec2 local_ground;
@@ -442,6 +443,7 @@ void fragment(){
 	// Warm iron-rich sand sits low, pale quartz is sorted onto the brinks.
 	lightness=clamp(lightness+.218*bend_light,0.,1.);
 	vec3 sand=mix(vec3(.316,.146,.056),vec3(.798,.551,.303),lightness);
+	sand*=shore_sand(p.y);
 	// Long cross-beds of coarse iron-rich material in sheltered hollows,
 	// with brighter, finer sand swept onto the windward side.
 	float basin=smoothstep(-.14,.73,-bend_light+.43*(iron-.54));
@@ -864,7 +866,7 @@ void light(){
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
 	float edge=pow(1.-clamp(dot(grain_normal,VIEW),0.,1.),4.);
 	float scatter=.96+(.23*retro+.039*edge)*(1.-.69*pressure);
-	vec3 ochre=mix(vec3(1.,.802,.624),vec3(1.),grazing);
+	vec3 ochre=mix(vec3(1.,.902,.815),vec3(1.),grazing);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;
 	float spec=pow(max(dot(normalize(VIEW+LIGHT),grain_normal),0.),mix(21.,91.,pressure));
 	float flash=smoothstep(.30,.48,1.-ROUGHNESS)*pow(max(dot(reflect(-LIGHT,grain_normal),VIEW),0.),7.);

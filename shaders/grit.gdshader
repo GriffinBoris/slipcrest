@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/soil_tint.gdshaderinc"
+#include "res://shaders/shore_sand.gdshaderinc"
 render_mode skip_vertex_transform, cull_disabled, blend_mix, depth_draw_never;
 
 // A fragment's random state depends only on its initial size and slot
@@ -69,7 +70,7 @@ void vertex(){
 	NORMAL=vec3(0.,0.,1.);
 	UV=corner;
 	float glint=.5+.5*sin(dot(dr,vec3(6.95,8.45,4.86))+age*(28.+grit*15.));
-	COLOR.rgb=mix(vec3(.164,.073,.032),vec3(.645,.395,.19),.12+.67*grit+.21*glint);
+	COLOR.rgb=mix(vec3(.164,.073,.032),vec3(.645,.395,.19),.12+.67*grit+.21*glint)*shore_sand(MODEL_MATRIX[3].z);
 	COLOR.rgb*=mix(1.,.51,wet)*(1.-.30*chip-.23*fracture-.20*lump);
 	vec3 peat=mix(vec3(.021,.012,.006),vec3(.128,.074,.037),.10+.62*grit+.20*glint);
 	// Turf goes up with the soil below it.

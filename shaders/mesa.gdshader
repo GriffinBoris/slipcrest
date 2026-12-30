@@ -40,6 +40,8 @@ void fragment() {
 	clay=mix(vec3(dot(clay,vec3(.34,.56,.10))),clay,.84);
 	clay *= .70 + .30*rough + .20*grit;
 	clay *= mix(1.,.74+.52*lamina,1.-smoothstep(.05,.5,footprint));
+	// The same iron-red beds as the canyon walls behind them.
+	clay*=vec3(.90,.76,.66);
 	float upright=1.-smoothstep(.35,.8,abs(facing.y));
 	// Water leaves dark manganese streaks below each lip on the old faces.
 	float along=world.x*.83-world.z*.56;

@@ -75,16 +75,16 @@ public partial class DesertFauna
         // Rump, tucked flank, deep barrel, withers and the root of the neck.
         Skin(
         [
-            new(.045f, -.665f, .012f, .025f), new(.035f, -.645f, .095f, .135f), new(.030f, -.57f, .158f, .212f), new(.030f, -.44f, .190f, .248f),
-            new(.030f, -.27f, .186f, .238f), new(.002f, -.08f, .205f, .262f), new(-.018f, .12f, .208f, .286f), new(-.002f, .30f, .186f, .300f),
-            new(.040f, .44f, .150f, .262f), new(.085f, .54f, .112f, .200f), new(.120f, .61f, .070f, .130f), new(.130f, .635f, .010f, .020f)
+            new(.050f, -.655f, .012f, .025f), new(.045f, -.635f, .080f, .120f), new(.040f, -.57f, .132f, .196f), new(.036f, -.45f, .164f, .238f),
+            new(.050f, -.29f, .150f, .208f), new(.022f, -.10f, .176f, .238f), new(-.012f, .11f, .184f, .276f), new(-.004f, .29f, .160f, .296f),
+            new(.040f, .43f, .124f, .254f), new(.085f, .54f, .094f, .194f), new(.120f, .61f, .062f, .126f), new(.130f, .635f, .010f, .020f)
         ], 3, 22, .16f, (p, along, top) =>
         {
             // Haunch, shoulder and the hollow between them.
             float side = Math.Abs(p.X) < .001f ? 0 : Math.Sign(p.X);
             float low = 1 - Math.Abs(top);
-            float swell = .034f * Bump(p.Z, -.43f, .13f) * Bump(p.Y, -.03f, .17f) + .030f * Bump(p.Z, .33f, .10f) * Bump(p.Y, -.05f, .17f)
-                - .014f * Bump(p.Z, -.20f, .10f) * Bump(p.Y, -.02f, .16f);
+            float swell = .040f * Bump(p.Z, -.44f, .13f) * Bump(p.Y, -.04f, .17f) + .038f * Bump(p.Z, .32f, .10f) * Bump(p.Y, -.06f, .18f)
+                - .020f * Bump(p.Z, -.22f, .09f) * Bump(p.Y, .02f, .15f) - .012f * Bump(p.Z, .16f, .05f) * Bump(p.Y, .02f, .16f);
             p.X += side * low * swell;
             // Withers stand up behind the neck and hip bones show over the rump.
             if (top > 0) p.Y += top * top * (.022f * Bump(p.Z, .25f, .10f) + .013f * Bump(p.Z, -.43f, .09f));
