@@ -260,17 +260,15 @@ Both cameras see the riders and their spray. The seed and fixed-step clock drive
 
 ## Sound
 
-`tools/exhaust.py` reads selected excerpts of seven [CC0 recordings](CREDITS.md). It tracks an exhaust harmonic in accelerating sections to remove baked-in speed changes. A soft spectral equalizer tames persistent resonances. For each sustained layer a 32-unit echo-state network learns to predict the next frame of log power across 14 bands. At render time it feeds back its predictions with sampled training residuals, limits the gain changes and applies the new envelopes to overlapping frames of the original waveform. The recording supplies phase and fine detail. The two short V8 throttle attacks use direct edits.
+The game ships with 116 edited [ElevenLabs effects](CREDITS.md). Building and playing work offline. The loading screen calls `EngineSound.buses()` once to prepare the shared library, decode the Ogg ambience and install Engine, Ground, Body, World and Interface buses. The master limiter peaks at -1.2 dB. Impacts and tire noise briefly reduce the engine level.
 
-The six engines each have their own idle, midrange, high RPM, loaded exhaust and throttle onset samples. The Turbo UTV also has a pressure-sensitive release. Its low exhaust and the other five sets combine edited ElevenLabs sound effects with selected layers from the recording banks. The truck uses two recorded V8 throttle hits. No audio service is contacted in play.
+Each vehicle has a starter, five loaded exhaust recordings, overrun and intake. The bake filters a pulse train through the spectrum of each take and blends it with the original sound. Per two crank revolutions the MX and utility quad fire once, the flat four and two-stroke twin four times, the turbo triple three times and the V8 eight times. These rates follow the simulated crank speed. Adjacent bands crossfade at 1,400, 2,750, 4,600, 7,200 and 9,500 RPM. Throttle, axle torque, clutch, shifts and boost change the balance. The helmet camera brings the intake and wind forward.
 
-The final WAVs are checked in. Building the game requires no ElevenLabs account. The optional `tools/vehicle_sound.py` bake uses the selected takes from `build/eleven/takes` on the editing machine. The raw takes stay out of source control. Each input is mono 44.1 kHz little-endian float32 PCM with a `.dat` extension. The script trims and equalizes these samples and corrects pitch sweeps before combining them. The stock recordings needed by the bake can be regenerated with `tools/exhaust.py`.
+`RideMixer` interpolates playback speed, gain and stereo position within each block. Overlapping reads vary loop length and restart position. Each rider has independent randomness and a fixed pool of 24 voices. Nearby riders use up to six voices with distance attenuation and Doppler. Split screens pan the two local mixes apart. Pause freezes the streams. Replay keeps twelve seconds of each local rider’s four buses and plays the focused rider at the selected speed. Menu cues, flock and worm sounds have separate players outside the replay buffer.
 
-Only mono WAVs ship. Keep the streaming banks at 44.1 kHz, 16-bit PCM. The network runs offline and the game needs no ML runtime. `tools/sound.py` supplies common WAV output and generates wind, tire and landing noise.
+`EngineSound.Contact.cs` groups the wheels by surface and blends rolling, sliding, displaced material and water using wheel load, sinkage, slip, lateral speed and depth. The world mix uses shoreline distance, forest habitat, the wash, camps, industrial sites, wind, weather and daylight. Trees soften the engine and nearby rock adds a short reflection. Wildlife and gusts have independent, irregular intervals.
 
-`src/audio/EngineVoice.cs` prepares the shared mono banks and generates overlapping segments. `src/audio/MotorVoice.cs` manages playback. Each rider streams new passages into seven Godot audio generators. Engine splices overlap for two nominal periods with partial power compensation for changing phase. Noise sources use equal-power crossfades. Splices run in sample time, so a slower graphics frame does not change the timing of the joins. The generator queues source samples. Pitch, gain and stereo position operate downstream so changes in throttle and load reach the output immediately.
-
-`src/audio/EngineSound.cs` blends the selected motor’s layers at its reference firing rates. The Dune Twin brings in its high register later. The Turbo UTV varies release volume and duration with manifold pressure and time under throttle. The exhaust follows RPM and smoothed axle torque. Near the fuel cut it misses short groups of pulses. Shifts reduce power briefly. The truck alternates attack samples only when the throttle opens at low revs. Wind responds to speed and gusts. The tire scrape rises with wheel load and sinkage, and sliding grit follows wheelspin. The two riders have independent random sequences and separate stereo positions. Pausing freezes all playback, including impacts. The mixer uses its own random generators so it cannot affect the physics simulation.
+To rebake on the editing machine, install NumPy, SciPy and SoundFile. The ignored `build/eleven/takes2/chosen.txt` maps each output stem to a selected MP3 in the same folder. Run `python3 tools/bake_audio.py` from the root and import with `tools/godot --headless --import`. Keep the WAV import compression mode at 0 for mono 44.1 kHz PCM16. Long ambience and thunder use Ogg Vorbis. The bake never contacts a service.
 
 ## Dune Playground
 
@@ -313,9 +311,7 @@ blender --background --factory-startup -P tools/camp.py
 python3 tools/loam.py
 python3 tools/cliff_foot.py
 
-python3 tools/exhaust.py --fetch  # omit --fetch to reuse build/recordings
-python3 tools/sound.py
-python3 tools/soil_sound.py
+python3 tools/bake_audio.py  # optional, requires the selected takes
 tools/check
 tools/godot --audio-driver Dummy -s tests/art.gd
 ```
@@ -371,4 +367,4 @@ The shell uses a crown, hooked mandibles, tapered articulated rings and ballisti
 
 Internet rooms carry a separate 316-byte, 4 Hz visual frame only during a hunt. It starts with an invalid vehicle ID so older riders ignore it. The relay forwards it without adding it to the sand history. Receivers validate timing, distance and span, expire stale poses, and draw at most two nearby attacks. These frames never apply remote impulses.
 
-The mixer follows engine load, gear engagement, tire contact and relative velocity. One-shot cues use separate player channels and are paused and muted with the engine. A master limiter catches simultaneous impacts. Run `python3 tools/foley.py` with NumPy to regenerate the seven sound effects.
+Approach, breach and collapse have separate players on the Body bus. They pause with the hunt. See [Sound](#sound) for the offline bake.
