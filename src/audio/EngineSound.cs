@@ -13,6 +13,7 @@ public partial class EngineSound : Node
     private readonly AudioStreamPlayer[] _channels = new AudioStreamPlayer[4];
     private readonly AudioStreamGeneratorPlayback[] _streams = new AudioStreamGeneratorPlayback[4];
     private RideGame? _game;
+    private Vector3 _right;
     private int _kind, _side, _gear;
     private double _gas, _charge, _boost, _effort, _cut, _scatter, _impact, _bump, _landing;
     private bool _started, _clutch, _crash, _loaded, _frozen, _wet, _grounded;
@@ -147,12 +148,16 @@ public partial class EngineSound : Node
         _flutter += (_drift - _flutter) * (1 - Exp(-dt * 8));
         double pitch = rpm * Motor[m.motor] * (1 + _flutter);
         double pipe = power * (helmet ? .68 : 1);
-        double rear = helmet ? -.06 : -.15;
+        // Orbiting the camera brings the front intake and rear pipe across
+        // the stereo image in opposite directions.
+        double along = _right.Dot(m.basis.Z);
+        double rear = (helmet ? -.06 : -.15) - .32 * along;
+        double front = .18 + .29 * along;
         Loop(Bank(band), Bus.Engine, pipe * Sqrt(1 - blend), pitch / Rpm[band], rear);
         Loop(Bank(band + 1), Bus.Engine, pipe * Sqrt(blend), pitch / Rpm[band + 1], rear);
         double rev = Mathf.SmoothStep(1700, 4800, rpm);
         Loop(Bank(5), Bus.Engine, .43 * rev * (1 - _gas), pitch / Rpm[5], rear);
-        Loop(Bank(6), Bus.Engine, (helmet ? .62 : .29) * _gas * (.4 + .6 * rev), Max(.45, pitch / Rpm[6]), .18);
+        Loop(Bank(6), Bus.Engine, (helmet ? .62 : .29) * _gas * (.4 + .6 * rev), Max(.45, pitch / Rpm[6]), front);
         if (remote) return;
 
         if (!_started) Hit(Bank(7), .47);
@@ -160,11 +165,11 @@ public partial class EngineSound : Node
         if (_started && _clutch != m.clutch_pressed) Hit(Clip.Clutch_In, .29);
         if (_kind == Machine.UTV)
         {
-            Loop(Clip.Spool, Bus.Engine, .22 * m.boost, .68 + .65 * m.boost, .22);
+            Loop(Clip.Spool, Bus.Engine, .22 * m.boost, .68 + .65 * m.boost, front);
             if (throttle > .23) _charge = Min(1.2, _charge + dt);
             if (_loaded && throttle < .18 && _boost > .19 && rpm > 3600)
             {
-                Hit(Clip.Valve, (.15 + .45 * _boost) * (.4 + .6 * _charge), 1.23 - .2 * _charge, .26);
+                Hit(Clip.Valve, (.15 + .45 * _boost) * (.4 + .6 * _charge), 1.23 - .2 * _charge, front);
                 _charge = 0;
             }
             _boost = Max(m.boost, _boost - dt * 1.4);
@@ -202,7 +207,9 @@ public partial class EngineSound : Node
         if (on)
         {
             int index = Max(0, _side);
-            bool helmet = !remote && _game != null && _game.cameras.Count > index && _game.cameras[index].As<ChaseCamera>().mode == 2;
+            var camera = !remote && _game != null && _game.cameras.Count > index ? _game.cameras[index].As<ChaseCamera>() : null;
+            _right = camera?.Basis.X ?? Vector3.Zero;
+            bool helmet = camera is { mode: 2, rear: false } && m.disabled <= 0;
             MotorSound(m, dt, helmet, remote);
             if (!remote)
             {

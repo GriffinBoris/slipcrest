@@ -16,6 +16,13 @@ public partial class EngineSound
     private static double Near(Vector2 at, Vector2 source, double radius) =>
         1 - Smooth(radius * .15, radius, source.DistanceTo(at));
 
+    private double Bearing(Vector2 toSource, double fallback)
+    {
+        if (_right == Vector3.Zero) return fallback;
+        var direction = toSource.Normalized();
+        return .64 * (_right.X * direction.X + _right.Z * direction.Y);
+    }
+
     private void Ambience(Machine m, double dt, bool helmet)
     {
         var point = new Vector2(m.p.X, m.p.Z);
@@ -65,15 +72,15 @@ public partial class EngineSound
         Loop(Clip.Wind, Bus.World, rush * (helmet ? .39 : .26), .78 + .45 * rush);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
         Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
-        Loop(Clip.Surf, Bus.World, .42 * beach, 1, .35);
+        Loop(Clip.Surf, Bus.World, .42 * beach, 1, Bearing(Vector2.Up, .35));
         Loop(Clip.Ocean, Bus.World, .28 * sea * (1 - .7 * beach), .93, -.23);
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);
         Loop(Clip.Leaves, Bus.World, .24 * trees, .89 + wind * .22);
         Loop(night ? Clip.Night : Clip.Day, Bus.World, (night ? .14 : .067) * (1 - Max(marsh, sea)));
         Loop(Clip.Generator, Bus.World, .19 * camp);
-        Loop(Clip.Crusher, Bus.World, .31 * Near(point, District.MINE, 150), 1, .36);
-        Loop(Clip.Workshop, Bus.World, .28 * Near(point, District.GARAGE, 94), 1, -.32);
+        Loop(Clip.Crusher, Bus.World, .31 * Near(point, District.MINE, 150), 1, Bearing(District.MINE - point, .36));
+        Loop(Clip.Workshop, Bus.World, .28 * Near(point, District.GARAGE, 94), 1, Bearing(District.GARAGE - point, -.32));
 
         Event(ref _wildlife, dt, sea > .61 ? Clip.Gull : trees > .3 && !night ? Clip.Birds : marsh > .3 ? Clip.Frogs : Clip.Raven,
             night && marsh < .3 ? 0 : .17, 7, 23);
