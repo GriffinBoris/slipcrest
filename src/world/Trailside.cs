@@ -66,6 +66,14 @@ internal sealed class Trailside
         }
     }
 
+    /// <summary>All groups of one area for the distant view.</summary>
+    internal static void Survey(Sand sand, Rect2 area, List<World.Horizon.Stop> into)
+    {
+        for (int i = 0; i < Sites.Length; i++)
+            if (area.HasPoint(Sites[i].Center))
+                into.Add(new(Sites[i].Center, [.. Populate(sand.field, Sites[i], sand.world_seed, i).Art]));
+    }
+
     private static Group Populate(TerrainField field, Site site, int seed, int ordinal)
     {
         List<(string, Transform3D)> props = [];

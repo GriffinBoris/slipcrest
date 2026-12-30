@@ -20,7 +20,7 @@ void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
 	rim_visibility=ridge_visibility(at,at.y-root.y);
 	frame=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),0.);
-	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit);
+	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit*(IN_SHADOW_PASS && plant<8?SHADOW_SHARE:1.));
 	if(frame.z>=1.)VERTEX=vec3(0.);
 	inside=at-root;
 	float gust=sin(dot(at.xz,vec2(.39,.61))+TIME*1.29);

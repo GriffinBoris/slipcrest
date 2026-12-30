@@ -11,6 +11,8 @@ public partial class DesertPlants : RefCounted
     public const double HEIGHT = 7.6;
     // The number of each far form in stand_forms.gdshaderinc.
     internal static int Form(string kind) => kind switch { "palm" => 6, "tree" => 7, "bush" => 10, "creosote" => 11, "snag" => 12, "tamarisk" => 19, _ => 0 };
+    // Where the mesh of a landmark plant hands over to it, in metres.
+    internal static float Near(string kind) => kind switch { "palm" or "tree" => 60, "bush" => 36, _ => 0 };
     private const int Acacia = 0, Saltbush = 2, Frond = 3;
     private const float Golden = 2.39996f;
     public static GDict meshes = new();

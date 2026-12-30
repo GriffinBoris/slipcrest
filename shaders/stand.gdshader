@@ -41,46 +41,49 @@ void vertex(){
 	if(shadow_card)grow*=step(d,150.);
 	vec3 up=vec3(0.,1.,0.);
 	vec2 stretch=vec2(length(dx),MODEL_MATRIX[1].y)*grow;
-	vec3 middle=root+up*(size.y*stretch.y);
-	vec3 toward=shadow_card?key_ray:normalize(eye-middle);
-	front=normalize(vec3(toward.x,0.,toward.z)+vec3(0.,0.,.00001));
-	side=vec3(front.z,0.,-front.x);
-	float above=smoothstep(.50,.88,toward.y);
-	if(shadow_card){
-		// Slide down the ray: the ground shadow stays put, and the card no
-		// longer cuts a bright seam through the crown it belongs to.
-		middle-=key_ray*(.8*size.x*stretch.x);
-		above=0.;
+	VERTEX=root-vec3(0.,300.,0.);
+	if(take>0. && grow>0.){
+		vec3 middle=root+up*(size.y*stretch.y);
+		vec3 toward=shadow_card?key_ray:normalize(eye-middle);
+		front=normalize(vec3(toward.x,0.,toward.z)+vec3(0.,0.,.00001));
+		side=vec3(front.z,0.,-front.x);
+		float above=smoothstep(.50,.88,toward.y);
+		if(shadow_card){
+			// Slide down the ray: the ground shadow stays put, and the card no
+			// longer cuts a bright seam through the crown it belongs to.
+			middle-=key_ray*(.8*size.x*stretch.x);
+			above=0.;
+		}
+		float azimuth=atan(dot(front,dx),dot(front,dz))*(8./TAU)+8.;
+		float first=floor(azimuth);
+		float share=azimuth-first;
+		float a=share*TAU/8.,b=(share-1.)*TAU/8.;
+		pick=vec4(size.w+mod(first,8.),size.w+mod(first+1.,8.),size.w+8.,shadow_card?step(.5,share):smoothstep(.22,.78,share));
+		turn=vec4(sin(a),cos(a),sin(b),cos(b));
+		frame=vec4(INSTANCE_CUSTOM.xy,stretch);
+		blend=vec4(above,take,clamp(toward.y/max(.2,length(toward.xz)),-.4,.8),size.x*stretch.x/max(.001,size.z*stretch.y));
+		float t=UV.y;
+		int row=int(t*3.+.5);
+		vec4 hull=FORM_HULL[id];
+		float wide=id<8?hull[row]:max(max(hull.x,hull.y),max(hull.z,hull.w));
+		at=vec2(UV.x*mix(wide,1.,above),1.-2.*t);
+		vec3 rise=normalize(mix(up,cross(toward,side),above));
+		vec3 off=side*(at.x*size.x*stretch.x)+rise*(at.y*mix(size.z*stretch.y,size.x*stretch.x,above));
+		// Low plants bend with the wind and spring back from the root.
+		if(id>=8){
+			float tip=max(0.,size.y*stretch.y+off.y);
+			float gust=sin(dot(root.xz,vec2(-.357,.934))*.46-TIME*1.3);
+			off.xz+=vec2(-.357,.934)*(tip*tip/(.6+tip)*(.10+.05*gust)*(.6+length(air_mass.zw)*.4));
+		}
+		VERTEX=middle+off;
+		NORMAL=front;
+		rim_visibility=ridge_visibility(VERTEX,max(0.,VERTEX.y-root.y));
+		COLOR.a=1.;
 	}
-	float azimuth=atan(dot(front,dx),dot(front,dz))*(8./TAU)+8.;
-	float first=floor(azimuth);
-	float share=azimuth-first;
-	float a=share*TAU/8.,b=(share-1.)*TAU/8.;
-	pick=vec4(size.w+mod(first,8.),size.w+mod(first+1.,8.),size.w+8.,shadow_card?step(.5,share):smoothstep(.22,.78,share));
-	turn=vec4(sin(a),cos(a),sin(b),cos(b));
-	frame=vec4(INSTANCE_CUSTOM.xy,stretch);
-	blend=vec4(above,take,clamp(toward.y/max(.2,length(toward.xz)),-.4,.8),size.x*stretch.x/max(.001,size.z*stretch.y));
-	float t=UV.y;
-	int row=int(t*3.+.5);
-	at=vec2(UV.x*mix(FORM_HULL[id][row],1.,above),1.-2.*t);
-	vec3 rise=normalize(mix(up,cross(toward,side),above));
-	vec3 off=side*(at.x*size.x*stretch.x)+rise*(at.y*mix(size.z*stretch.y,size.x*stretch.x,above));
-	// A patch of grass follows the ground. Its slope leans the upward axis.
-	off.y+=dot(MODEL_MATRIX[1].xz,side.xz)*(at.x*size.x*stretch.x)*(1.-above);
-	// Low plants bend with the wind and spring back from the root.
-	if(id>=8){
-		float tip=max(0.,size.y*stretch.y+off.y);
-		float gust=sin(dot(root.xz,vec2(-.357,.934))*.46-TIME*1.3);
-		off.xz+=vec2(-.357,.934)*(tip*tip/(.6+tip)*(.10+.05*gust)*(.6+length(air_mass.zw)*.4));
-	}
-	VERTEX=take>0. && grow>0. ? middle+off : root-vec3(0.,300.,0.);
-	NORMAL=front;
-	rim_visibility=ridge_visibility(VERTEX,max(0.,VERTEX.y-root.y));
-	COLOR.a=1.;
 }
 
 // Follow the view ray from the card to the stored surface once. A wide, low
-// patch seen from below would leave its own view, so the vertical step is small.
+// plant seen from below would leave its own view, so the vertical step is small.
 vec2 shifted(float layer,vec2 swing){
 	vec2 uv=vec2(at.x*swing.y,at.y);
 	float z=texture(form,vec3(.5+.5*uv.x,.5-.5*uv.y,layer)).b*2.-1.;

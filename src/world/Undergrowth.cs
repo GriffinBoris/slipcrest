@@ -25,7 +25,10 @@ public partial class Undergrowth : RefCounted
     private readonly PlantList[] _lists = [new(), new(), new(), new(), new()];
     private readonly MultiMesh[] _near = new MultiMesh[VegetationWorld.Kinds];
     private readonly ShaderMaterial _far = PlantBlocks.Material("scrub"), _trees = PlantBlocks.Material("trees"), _treeShade = PlantBlocks.Material("trees", true);
-    private PlantView _dry, _bank, _woods, _woodShade;
+    // The meshes of landmark plants belong to the world, so they hand over at the
+    // same distance for every camera and quality.
+    private readonly ShaderMaterial _landmarks = PlantBlocks.Material("trees"), _landmarkShade = PlantBlocks.Material("trees", true), _bushes = PlantBlocks.Material("scrub");
+    private PlantView _dry, _bank, _woods, _woodShade, _groves, _groveShade, _brush;
     public long terrain_id = -1;
     public bool surveyed = false;
 
@@ -217,6 +220,9 @@ public partial class Undergrowth : RefCounted
         _bank = new(parent, (uint)layer, _far);
         _woods = new(parent, (uint)layer, _trees);
         _woodShade = new(parent, (uint)layer, _treeShade, ShadowReach, true);
+        _groves = new(parent, (uint)layer, _landmarks);
+        _groveShade = new(parent, (uint)layer, _landmarkShade, ShadowReach, true);
+        _brush = new(parent, (uint)layer, _bushes);
     }
 
     public static GArray colony(Sand world, Vector2I key)
@@ -230,13 +236,16 @@ public partial class Undergrowth : RefCounted
         float reach = reduced ? LeanReach : 1;
         if (reduced != last_reduced)
         {
-            foreach (var material in new[] { _far, _trees }) material.SetShaderParameter("far_scale", reach);
+            foreach (var material in new[] { _far, _trees, _landmarks, _bushes }) material.SetShaderParameter("far_scale", reach);
             foreach (var material in new[] { _trees, _treeShade }) material.SetShaderParameter("nearness", reduced ? ForestView.LeanNear : 1);
         }
         _dry.Sync(plants.Dry(world), eye, reach);
         _bank.Sync(plants.Bank(world), eye, reach);
         _woods.Sync(plants.Woods(world), eye, reach);
         _woodShade.Sync(plants.Woods(world), eye);
+        _groves.Sync(plants.Groves(world), eye, reach);
+        _groveShade.Sync(plants.Groves(world), eye);
+        _brush.Sync(plants.Bushes(world), eye, reach);
         Vector2I key = (Vector2I)(eye / STEP).Floor();
         if (!reset && (long)world.GetInstanceId() == terrain_id && surveyed == (world.haul != null) && key == center && reduced == last_reduced)
         {

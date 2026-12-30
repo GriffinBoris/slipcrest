@@ -19,6 +19,15 @@ public partial class LivingDesert : Node3D
     // Refill these groups when a camera enters a new scenery cell. Keep the
     // previous capacity so a boundary crossing doesn't allocate per prop.
     private readonly Dictionary<string, (MultiMesh Mesh, List<Transform3D> Poses)> _scenery = [];
+    // Rocks and camps beyond the first cells: the light mesh of each kind, how
+    // far it reaches, and a node per site, so the renderer can cull them.
+    private const float Close = 150, Reach = 2100;
+    private readonly Dictionary<string, Mesh> _light = [];
+    private readonly Dictionary<Vector2I, List<Landmark>> _skyline = [];
+    private readonly Queue<Vector2I> _rim = new();
+    private Vector2 _surveyed = Vector2.Inf;
+    private sealed record Landmark(string Kind, Vector2 Center, Transform3D[] Poses, MultiMeshInstance3D Node);
+    private static float Limit(string kind) => kind switch { "arch" or "spire" => 2000, "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
     public MultiMesh airborne = new MultiMesh();
     internal readonly DesertFrame Live = new();
     private readonly List<DesertSite> _sites = new();
@@ -43,8 +52,13 @@ public partial class LivingDesert : Node3D
         builder.Free();
         foreach (Variant key in library.Keys)
         {
+            if (key.AsString().EndsWith("_far"))
+            {
+                _light.Add(key.AsString()[..^4], library[key].As<Mesh>());
+                continue;
+            }
             MultiMesh multi = new MultiMesh();
-            batch(multi, library[key].As<Mesh>());
+            batch(multi, library[key].As<Mesh>(), false, DesertPlants.Near(key.AsString()));
             meshes[key] = multi;
             if (!DesertFrame.Species.Contains(key.AsString()))
             {
@@ -61,7 +75,7 @@ public partial class LivingDesert : Node3D
     }
 
     public void batch(MultiMesh multi, Mesh mesh) => batch(multi, mesh, false);
-    public void batch(MultiMesh multi, Mesh mesh, bool dust)
+    public void batch(MultiMesh multi, Mesh mesh, bool dust, float limit = 0)
     {
         multi.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
         multi.UseCustomData = dust;
@@ -74,6 +88,7 @@ public partial class LivingDesert : Node3D
         {
             renderer.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
+        renderer.SetInstanceShaderParameter("limit", limit);
         AddChild(renderer);
     }
 
@@ -90,6 +105,7 @@ public partial class LivingDesert : Node3D
         groups.Clear();
         chart = new DesertMap();
         placed = -1;
+        Forget();
         Live.Clear();
         _sites.Clear();
     }
@@ -119,20 +135,106 @@ public partial class LivingDesert : Node3D
             double distance = DesertMap.distance_sq(site.center, eyes);
             foreach (var (kind, pose) in site.Landmarks)
             {
-                if ((kind is "bush" or "stone") && distance > 235.0 * 235.0) continue;
-                // A batch draws every copy at one level of detail. Sites beyond
-                // the next few cells use the light version of the same model.
-                bool far = distance > 150.0 * 150.0 && _scenery.ContainsKey(kind + "_far");
-                _scenery[far ? kind + "_far" : kind].Poses.Add(pose);
+                if (_light.ContainsKey(kind) ? distance <= Close * Close : InReach(kind, pose, eyes)) _scenery[kind].Poses.Add(pose);
             }
         }
-        foreach (var (kind, pose) in chart.Trails.Visible) _scenery[kind].Poses.Add(pose);
+        foreach (var landmarks in _skyline.Values)
+            foreach (var landmark in landmarks) Stand(landmark, eyes);
+        foreach (var (kind, pose) in chart.Trails.Visible)
+            if (InReach(kind, pose, eyes)) _scenery[kind].Poses.Add(DesertPlants.Near(kind) > 0 ? pose : Sunk(pose, kind.StartsWith("route") ? 360 : 240, eyes));
         foreach (var (mesh, poses) in _scenery.Values)
         {
             if (poses.Count > mesh.InstanceCount) mesh.InstanceCount = poses.Count * 2;
             for (int i = 0; i < poses.Count; i++) mesh.SetInstanceTransform(i, poses[i]);
             mesh.VisibleInstanceCount = poses.Count;
         }
+    }
+
+    // A plant past its own limit is drawn by its far form. The list is made
+    // again every 51 m of riding.
+    private static bool InReach(string kind, in Transform3D pose, GArray eyes)
+    {
+        float limit = DesertPlants.Near(kind) + 75;
+        return limit == 75 || DesertMap.distance_sq(new(pose.Origin.X, pose.Origin.Z), eyes) < limit * limit;
+    }
+
+    // Props sink away over the last part of their range instead of vanishing.
+    private static Transform3D Sunk(in Transform3D pose, float limit, GArray eyes)
+    {
+        double d = Math.Sqrt(DesertMap.distance_sq(new(pose.Origin.X, pose.Origin.Z), eyes));
+        float share = 1 - Mathf.SmoothStep(.70f * limit, limit, (float)d);
+        return new(pose.Basis.Scaled(Vector3.One * Mathf.Max(.001f, share)), pose.Origin);
+    }
+
+    private static void Stand(Landmark landmark, GArray eyes)
+    {
+        double distance = Math.Sqrt(DesertMap.distance_sq(landmark.Center, eyes));
+        float limit = Limit(landmark.Kind);
+        landmark.Node.Visible = distance > Close && distance < limit;
+        if (!landmark.Node.Visible || distance < .6 * limit) return;
+        for (int i = 0; i < landmark.Poses.Length; i++) landmark.Node.Multimesh.SetInstanceTransform(i, Sunk(landmark.Poses[i], limit, eyes));
+    }
+
+    private void Forget()
+    {
+        foreach (var landmarks in _skyline.Values)
+            foreach (var landmark in landmarks) landmark.Node.QueueFree();
+        _skyline.Clear();
+        _rim.Clear();
+        _surveyed = Vector2.Inf;
+    }
+
+    /// <summary>Raise the rocks and camps on the skyline. A ride adds two cells
+    /// a frame. After a jump to another place they all have to stand at once.</summary>
+    private void Extend(Sand terrain, GArray eyes)
+    {
+        var eye = eyes[0].AsVector2();
+        bool jump = eye.DistanceSquaredTo(_surveyed) > 400 * 400;
+        if (eye.DistanceSquaredTo(_surveyed) > 88 * 88)
+        {
+            _surveyed = eye;
+            const int size = World.Horizon.Cell;
+            _rim.Clear();
+            foreach (var key in _skyline.Keys.ToArray())
+            {
+                if (DesertMap.distance_sq(((Vector2)key + Vector2.One * .5f) * size, eyes) < (Reach + 300) * (Reach + 300)) continue;
+                foreach (var landmark in _skyline[key]) landmark.Node.QueueFree();
+                _skyline.Remove(key);
+            }
+            for (int n = 0; n < eyes.Count; n++)
+            {
+                var low = (Vector2I)((eyes[n].AsVector2() - Vector2.One * Reach) / size).Floor();
+                for (int j = 0; j <= 2 * Reach / size; j++)
+                    for (int i = 0; i <= 2 * Reach / size; i++)
+                    {
+                        var key = low + new Vector2I(i, j);
+                        if (!_skyline.ContainsKey(key) && DesertMap.distance_sq(((Vector2)key + Vector2.One * .5f) * size, eyes) < Reach * Reach) _rim.Enqueue(key);
+                    }
+            }
+        }
+        for (int i = 0; _rim.Count > 0 && (jump || i < 2); i++)
+        {
+            var key = _rim.Dequeue();
+            if (!_skyline.ContainsKey(key)) _skyline.Add(key, Raise(terrain, key, eyes));
+        }
+    }
+
+    private List<Landmark> Raise(Sand terrain, Vector2I key, GArray eyes)
+    {
+        List<Landmark> result = [];
+        foreach (var stop in terrain.vegetation.Horizon.At(terrain, key))
+            foreach (var props in stop.Props.GroupBy(prop => prop.Kind))
+            {
+                if (!_light.TryGetValue(props.Key, out var mesh)) continue;
+                var poses = props.Select(prop => prop.Pose).ToArray();
+                var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = poses.Length };
+                for (int i = 0; i < poses.Length; i++) multi.SetInstanceTransform(i, poses[i]);
+                var node = new MultiMeshInstance3D { Multimesh = multi, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                AddChild(node);
+                result.Add(new(props.Key, stop.Center, poses, node));
+                Stand(result[^1], eyes);
+            }
+        return result;
     }
 
     public string nearby(Vector3 p)
@@ -191,9 +293,11 @@ public partial class LivingDesert : Node3D
         if (chart.world_seed != terrain.world_seed)
         {
             groups.Clear();
+            Forget();
             chart.reset(terrain);
         }
         chart.refresh(terrain, eyes);
+        Extend(terrain, eyes);
         if (placed != chart.revision)
         {
             place(eyes);

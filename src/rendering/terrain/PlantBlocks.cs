@@ -88,8 +88,9 @@ internal sealed class PlantList
 /// <summary>The far forms of one population in fixed squares of the world. All
 /// cameras share a square. It grows a few cells at a time, long before a rider
 /// can see it, and the renderer culls it as a whole. Plants that are gone by the
-/// distance `soon` have a batch of their own, which is left out farther away.</summary>
-internal sealed class PlantBlocks(int cell, int side, float range, float soon, Action<Vector2I, PlantList> grow)
+/// distance `soon` have a batch of their own, which is left out farther away. The
+/// cost of a cell counts against the budget of a frame.</summary>
+internal sealed class PlantBlocks(int cell, int side, float range, float soon, int cost, bool trees, Action<Vector2I, PlantList> grow)
 {
     internal const int Budget = 20;
     internal readonly float Range = range, Soon = soon;
@@ -106,15 +107,19 @@ internal sealed class PlantBlocks(int cell, int side, float range, float soon, A
         internal Aabb Bounds;
     }
 
-    // Eight corners from the tip to the foot. The shader fits them to each plant.
-    private static readonly Lazy<ArrayMesh> Card = new(() =>
+    // Rows of corners from the tip to the foot. The shader fits the four rows of a
+    // tree to its outline. A small plant is a plain quad.
+    private static readonly Lazy<ArrayMesh> Tree = new(() => Card(4)), Small = new(() => Card(2));
+    private readonly Mesh _shape = trees ? Tree.Value : Small.Value;
+
+    private static ArrayMesh Card(int rows)
     {
-        var points = new Vector3[8];
-        var uv = new Vector2[8];
-        var index = new int[18];
-        for (int i = 0; i < 8; i++) uv[i] = new(i % 2 * 2 - 1, i / 2 / 3f);
+        var points = new Vector3[rows * 2];
+        var uv = new Vector2[rows * 2];
+        var index = new int[(rows - 1) * 6];
+        for (int i = 0; i < uv.Length; i++) uv[i] = new(i % 2 * 2 - 1, i / 2 / (rows - 1f));
         ReadOnlySpan<int> corners = [0, 1, 2, 2, 1, 3];
-        for (int i = 0; i < 18; i++) index[i] = i / 6 * 2 + corners[i % 6];
+        for (int i = 0; i < index.Length; i++) index[i] = i / 6 * 2 + corners[i % 6];
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
@@ -123,8 +128,7 @@ internal sealed class PlantBlocks(int cell, int side, float range, float soon, A
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
-    });
-    internal static Mesh Shape => Card.Value;
+    }
 
     internal static ShaderMaterial Material(string atlas, bool shadow = false)
     {
@@ -165,7 +169,7 @@ internal sealed class PlantBlocks(int cell, int side, float range, float soon, A
         if (Ready(block)) return 0;
         var plants = block.Plants ??= Spare.Count > 0 ? Spare.Pop() : new();
         int used = 0;
-        for (; block.Next < side * side && used < budget; block.Next++, used++)
+        for (; block.Next < side * side && used < budget; block.Next++, used += cost)
             grow(key * side + new Vector2I(block.Next % side, block.Next / side), plants);
         if (!Ready(block)) return used;
         if (plants.Count > 0)
@@ -174,8 +178,8 @@ internal sealed class PlantBlocks(int cell, int side, float range, float soon, A
             block.Bounds = new Aabb(plants.Low - reach, plants.High - plants.Low + reach * 2 + Vector3.Up * 20);
         }
         int early = plants.Partition(Soon);
-        block.Early = plants.Batch(Shape, 0, early);
-        block.Late = plants.Batch(Shape, early, plants.Count);
+        block.Early = plants.Batch(_shape, 0, early);
+        block.Late = plants.Batch(_shape, early, plants.Count);
         Return(block);
         return used;
     }
