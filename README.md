@@ -13,6 +13,15 @@ Ride solo, split the screen, or share a desert with up to nine friends. Pick one
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
+## New in 0.35.0
+
+- The desert is laid out again as one map. A dry river runs from the high ground to the ocean, with plateaus to the west and bigger dunes to the east.
+- Sand is looser. It slides down steep faces, drifts back into old tracks and piles up beside a spinning tire. Ripples show only up close, and distant dunes keep more of their shape.
+- Mud drags at the tires. Hit water fast enough and you skim across it, with a wake behind you and less steering.
+- Engines, tires, water, wind and wildlife have new recorded sounds.
+- Rides load behind a loading screen that prepares the effects first, so the first splash or slide no longer stutters.
+- Copper Run and Red Basin MX have been removed. Everyone in an online ride needs 0.35.0.
+
 ## Play
 
 Download the [latest build](https://github.com/GriffinBoris/slipcrest/releases/latest) for your machine. Local rides work offline and need no Godot install.

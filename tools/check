@@ -178,6 +178,9 @@ if __name__ == "__main__":
     (BUILD / ".gdignore").touch()
     if "core" in groups:
         subprocess.run(["python3", "tests/steam-updates.py"], cwd=ROOT, check=True)
+    # Shipping builds leave out the DEBUG members and test sources. Compile them
+    # first so the tests that follow still run the debug assembly.
+    subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo", "-c", "ExportRelease"], cwd=ROOT, check=True)
     subprocess.run(["dotnet", "build", "Slipcrest.csproj", "--nologo"], cwd=ROOT, check=True)
     # Cold workers compress the complete terrain library for two GPU formats.
     # Leave room in the 35-minute CI job for all suites and the CPU benchmark.

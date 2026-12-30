@@ -102,11 +102,7 @@ public partial class RideGame
         prefs.open = false;
         rear_view.reset();
         atlas.clear();
-        foreach (Variant rowValue in pit.book)
-        {
-            GDict row = rowValue.AsGodotDictionary();
-            row["drifting"] = 0.0;
-        }
+        foreach (Workshop.Journal journal in pit.Journals) journal.Sliding = 0.0;
         hud_owner = RideControls.NONE;
         hunt.clear();
         landscape = new DesertMap();
