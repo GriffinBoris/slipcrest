@@ -2,7 +2,7 @@
 // c++ -O3 -std=c++17 tools/saltation.cpp -o build/saltation
 // build/saltation | ffmpeg -v error -f rawvideo -pixel_format rgba -video_size 1024x1024 -i - -frames:v 1 -y assets/sand/ripples.png
 // One texel is one centimetre. No baked light or albedo. The bed shader
-// bends and erodes the small forms differently for each seed and track.
+// bends these forms near the rider and fades them under tire tracks.
 #include <algorithm>
 #include <array>
 #include <cmath>

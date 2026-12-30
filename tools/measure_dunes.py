@@ -1,7 +1,7 @@
 """Estimate dune scale along 120 wind-aligned profiles through erg.bin.
 
 Run python3 tools/measure_dunes.py [paths to individual erg.bin files].
-Measures the base height field before the stunt district and live sand.
+Measures the base height field before the canyon, coast and live sand.
 """
 import argparse
 from pathlib import Path

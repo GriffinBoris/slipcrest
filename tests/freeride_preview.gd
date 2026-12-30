@@ -1,6 +1,5 @@
 extends SceneTree
 
-static var spec = preload("res://tests/RideFixtures.cs").new()
 # Normal-speed, controller-equivalent inputs, with fresh sand between takes.
 const DT := 1. / 120.
 var game
@@ -26,7 +25,7 @@ func advance():
 	if frame in [0, 114, 246]:
 		if frame:
 			game.garage()
-		game.sand.reseed(0)
+		game.sand.Reset()
 		game.site = 20 if frame == 246 else 0
 		game.launch()
 	var m = game.riders[0]

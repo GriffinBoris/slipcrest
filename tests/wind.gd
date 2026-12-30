@@ -1,6 +1,5 @@
 extends SceneTree
 
-static var spec = preload("res://tests/RideFixtures.cs").new()
 # Reproduce the distant shadow pattern in the top rider's view, then isolate
 # the sun pass and verify that gusts move independently of the camera.
 var game
@@ -33,7 +32,7 @@ func check_sand():
 	game.garage()
 	game.layout = 0
 	game.selection = [0,1]
-	game.sand.reseed(0)
+	game.sand.Reset()
 	game.site = 0
 	game.launch()
 	game.ui.visible = false

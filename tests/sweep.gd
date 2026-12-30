@@ -1,6 +1,5 @@
 extends SceneTree
 
-static var spec = preload("res://tests/RideFixtures.cs").new()
 # Two reproducible control inputs. Start at riding speed in High Divide, then
 # take the first training jump from rest and use a short airborne roll input.
 const DT := 1. / 120.

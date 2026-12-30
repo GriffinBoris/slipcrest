@@ -10,7 +10,7 @@ public partial class RoomRide
 {
     // The directory accepts Razorback. Newer rooms also advertise their
     // exact start in two spare bytes of the regular free-ride beacon.
-    // This is a named local drop, never coordinates or a mid-ride warp.
+    // Only the place ID is shared. Each client looks up its own start grid.
     internal static bool UsesBeacon(int id) => id >= Places.Beach && Places.Get(id).Id == id;
     private const int Departure = 216;
     private const byte StartTag = 0x4b;
