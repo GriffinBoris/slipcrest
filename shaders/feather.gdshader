@@ -14,7 +14,7 @@ void vertex(){
 }
 
 void fragment(){
-	vec3 plume=pow(COLOR.rgb,vec3(2.2));
+	vec3 plume=pow(max(COLOR.rgb,vec3(0.)),vec3(2.2));
 	float tufts=texture(cloud_cells,vec2(at.z*3.1+.7*at.y,3.7*at.y+2.9*abs(at.x))).r;
 	if(UV.y>=0.){
 		float barbs=.5+.5*sin((UV.y*17.-abs(UV.x)*2.2)*6.28+tufts*3.);
@@ -35,7 +35,7 @@ void fragment(){
 	}
 	// On the rim of a tiny far shape NORMAL can be longer than one.
 	float edge=clamp(1.-dot(NORMAL,VIEW),0.,1.);
-	ALBEDO=plume+vec3(.007,.010,.021)*edge*edge;
+	ALBEDO=bounded(plume+vec3(.007,.010,.021)*edge*edge);
 	ROUGHNESS=mix(.40,.62,tufts);
 	SPECULAR=.42;
 }

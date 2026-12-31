@@ -22,7 +22,7 @@ global uniform sampler2D island_rim_b : repeat_disable, filter_linear;
 
 vec2 fine_uv(vec2 p){return (p+4097.)/8192.;}
 vec2 coarse_uv(vec2 p){return (p+4098.)/8192.;}
-vec3 linear_light(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
+vec3 linear_light(vec3 c){return mix(c/12.92,pow(max(c+.055,vec3(0.))/1.055,vec3(2.4)),step(vec3(.04045),c));}
 
 // The half-metre sheets over the ground that people built. They lie side by side in one
 // picture of this size in metres. As Island.Sheet.cs.

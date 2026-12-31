@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords, blend_mix, depth_draw_never, cull_disabled, unshaded;
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 flow;
 varying vec4 puff;
@@ -18,7 +19,7 @@ void vertex(){
 	vec2 key=cell+(far_field?vec2(197.,-43.):vec2(0.));
 	float duration=spacing*(far_field?1.58:2.78)*(.8+.4*grain(key));
 	vec2 gale=storm_wind(cell*spacing);
-	vec2 way=dust_front.y==0.?downwind:normalize(mix(downwind,dust_path.xy,smoothstep(0.,8.,gale.y))+vec2(1e-4));
+	vec2 way=dust_front.y==0.?downwind:unit(mix(downwind,dust_path.xy,smoothstep(0.,8.,gale.y)),downwind);
 	float life=(flow.x+gale.x)/duration+grain(key+71.);
 	key+=vec2(-83.,273.)*floor(life);
 	float f=fract(life);
@@ -47,7 +48,7 @@ void vertex(){
 	vec2 radial=pos-CAMERA_POSITION_WORLD.xz;
 	vec2 right=vec2(radial.y,-radial.x)/max(.01,length(radial));
 	float projection=dot(right,way);
-	float width=sqrt(.68+projection*projection*(1.07+2.79*b));
+	float width=sqrt(max(0.,.68+projection*projection*(1.07+2.79*b)));
 	vec2 axis=right*width;
 	vec2 p=pos+axis*spacing*(UV.x-.5);
 	float span=length(p-patch_center);
@@ -76,11 +77,11 @@ void fragment(){
 	float z=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float soft=smoothstep(0.,.36,VERTEX.z-view.z/view.w);
-	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),lamp.x)*(.87+.33*fog)*earth;
-	ALBEDO*=mix(vec3(1.),vec3(.60,.50,.39),lamp.y);
+	ALBEDO=mix(vec3(.32,.22,.15),vec3(1.62,1.128,.611),clamp(lamp.x,0.,1.))*(.87+.33*fog)*earth;
+	ALBEDO*=mix(vec3(1.),vec3(.60,.50,.39),clamp(lamp.y,0.,1.));
 	if(climate==1) ALBEDO*=vec3(1.,.47,.26);
 	if(climate==2) ALBEDO*=vec3(.022,.051,.146);
 	if(climate>=4) ALBEDO*=mix(mix(vec3(1.),vec3(1.,.47,.26),evening.x),vec3(.022,.051,.146),evening.y);
 	if(climate==3) ALBEDO=mix(vec3(.29,.135,.044),vec3(.93,.575,.277),fog);
-	ALPHA=veil*puff.w*soft*smoothstep(.2,2.5,-VERTEX.z);
+	ALPHA=clamp(veil*puff.w*soft*smoothstep(.2,2.5,-VERTEX.z),0.,1.);
 }

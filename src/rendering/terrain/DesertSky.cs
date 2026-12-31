@@ -151,6 +151,8 @@ public partial class DesertSky : Node3D
         env.GlowIntensity = .092f;
         env.GlowBloom = .003f;
         we.Environment = env;
+        if (RenderingServer.GetRenderingDevice() != null)
+            we.Compositor = new Compositor { CompositorEffects = [new PictureGuard()] };
         AddChild(we);
         AddChild(key);
         if (DisplayServer.GetName() != "headless") RaiseWall();

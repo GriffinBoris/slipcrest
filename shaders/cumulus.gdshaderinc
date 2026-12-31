@@ -7,6 +7,6 @@ vec3 cumulus_over(vec3 clear,vec3 dir,float phi,float alt,vec3 sunlight,vec3 sky
 	if(alt<=.004)return clear;
 	float low=clamp((.395-solar.y)/.281,0.,1.);
 	// Fix the mip. The bearing wraps behind the rider and a seam would show.
-	vec4 cloud=textureLod(cumulus,vec2(.5+(phi-bearing)/TAU,1.-sqrt(alt/(.5*PI))),0.);
+	vec4 cloud=textureLod(cumulus,vec2(.5+(phi-bearing)/TAU,1.-sqrt(max(0.,alt/(.5*PI)))),0.);
 	return clear*(1.-cloud.a)+sunlight*mix(cloud.r,cloud.g,low)+skylight*cloud.b;
 }

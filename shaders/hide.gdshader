@@ -31,7 +31,8 @@ void vertex(){
 	float pull=min(UV.x,1.);
 	vec4 shift=texelFetch(pose,ivec2(1,INSTANCE_ID),0),q=texelFetch(pose,ivec2(0,INSTANCE_ID),0);
 	q*=q.w<0. ? -1. : 1.;
-	q=normalize(mix(vec4(0.,0.,0.,1.),q,pull));
+	q=mix(vec4(0.,0.,0.,1.),q,pull);
+	q/=max(1e-6,length(q));
 	float bow=.5*shift.w*max(0.,UV.x-1.);
 	vec4 nod=vec4(sin(bow),0.,0.,cos(bow));
 	vec3 p=WITHERS+turned(q,POLL-WITHERS+turned(nod,VERTEX-POLL))+pull*shift.xyz;
@@ -43,7 +44,7 @@ void vertex(){
 		n=mix(n,mat3(leg)*NORMAL,UV2.x);
 	}
 	VERTEX=p;
-	NORMAL=normalize(n);
+	NORMAL=unit(n,vec3(0.,1.,0.));
 	rim_visibility=ridge_visibility((MODEL_MATRIX*vec4(VERTEX,1.)).xyz,1.);
 }
 
@@ -72,11 +73,11 @@ void fragment(){
 	ALBEDO=mix(coat,vec3(.36,.235,.135),dust);
 	float relief=pelt*(.0042*locks+.0014*strand)+horn*.0008*strand;
 	vec3 slope=bump_slope(relief,VERTEX,NORMAL);
-	NORMAL=normalize(NORMAL-clamp(slope,vec3(-.45),vec3(.45)));
+	NORMAL=unit(NORMAL-clamp(slope,vec3(-.45),vec3(.45)),NORMAL);
 	float edge=1.-max(0.,dot(NORMAL,VIEW));
-	ALBEDO*=1.+.45*pelt*edge*edge*edge;
-	AO=COLOR.a;
+	ALBEDO=bounded(ALBEDO*(1.+.45*pelt*edge*edge*edge));
+	AO=clamp(COLOR.a,0.,1.);
 	AO_LIGHT_AFFECT=.35;
-	ROUGHNESS=mix(mix(.80-.20*tip,.42,horn),.06,eye);
+	ROUGHNESS=mix(mix(.80-.20*tip,.42,horn),.08,eye);
 	SPECULAR=mix(mix(.22,.4,horn),.6,eye);
 }

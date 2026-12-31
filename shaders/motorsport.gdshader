@@ -128,7 +128,7 @@ void fragment(){
     if(paint){
         // Dark and saturated coats carry aluminium flake. Ivory stays solid.
         flake=.62*(1.-smoothstep(.12,.45,min(base.r,min(base.g,base.b))));
-        base=pigment_flop(base,normalize(NORMAL),VIEW,.35)*(1.+.42*flake);
+        base=pigment_flop(base,unit(NORMAL,VIEW),VIEW,.35)*(1.+.42*flake);
     }
 	vec3 surface=mix(base*speckle,clay,dust);
     float abrasion=clamp(abs(scrub.x)*11.+scrub.y,0.,1.);
@@ -140,7 +140,7 @@ void fragment(){
     float metallic=max(metal,flake)*(1.-dust);
     // Polished metal and glass stay polished between the grains of dust.
     float smoothness=1.-(.34*polish+.52*(1.-metal)*smoothstep(.78,.9,gloss));
-    float polished=clamp(rough*smoothness+(.069*fines+.074*fleck)*(paint?.4:.8)+.18*mill*polish+dust*.48,.045,.965);
+    float polished=clamp(rough*smoothness+(.069*fines+.074*fleck)*(paint?.4:.8)+.18*mill*polish+dust*.48,.08,.965);
     float shine=rubber ? .31 : .42;
     // The road wipes the crowns of the tread as soon as the mud sets.
     if(rubber)g.mud*=1.-(1.-.6*g.fresh)*smoothstep(.93,.99,radius);
@@ -156,9 +156,9 @@ void fragment(){
     float height=(fleck+.49*fines)*((paint?.000009:.000043)+(rubber?.00012:0.)+.00008*dust)
                   +polish*mill*.000023;
     vec3 slope=bump_slope(height,VERTEX,NORMAL);
-    vec3 smooth_face=normalize(NORMAL);
+    vec3 smooth_face=unit(NORMAL,VIEW);
     float edge=outline(smooth_face);
-    NORMAL=inside_outline(raised(normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22))),VERTEX,g.height),VIEW,edge);
+    NORMAL=inside_outline(raised(unit(NORMAL-clamp(slope,vec3(-.22),vec3(.22)),smooth_face),VERTEX,g.height),VIEW,edge);
     // Reflected ribbing behind the lens stays visible when the lights are on.
     float pitch=(pos.x+pos.y*.3)*495.;
     float lens=1.-(.18+.17*cos(pitch))*(1.-smoothstep(.67,3.,fwidth(pitch)));

@@ -42,7 +42,7 @@ vec3 lens_light(vec3 ray, vec3 eye){
 			}
 			vec2 p=(eye+ray*travel).xz;
 			vec2 r=vec2(2.,0.);
-			vec3 n=normalize(vec3(base(p-r.xy)-base(p+r.xy),4.,base(p-r.yx)-base(p+r.yx)));
+			vec3 n=unit(vec3(base(p-r.xy)-base(p+r.xy),4.,base(p-r.yx)-base(p+r.yx)),vec3(0.,1.,0.));
 			vec3 bed=linear_light(textureLod(island_tint,coarse_uv(p),0.).rgb)*.8*(.31+1.22*max(.0,dot(n,key_ray)));
 			return mix(bed,env,smoothstep(120.,550.,travel));
 		}
@@ -106,8 +106,8 @@ void fragment(){
 	if(lens){
 		// Thin-film tint over the curved visor. The sky and sun still
 		// come from the actual environment probe and direct specular light.
-		float incidence=1.-max(0.,dot(normalize(NORMAL),normalize(VIEW)));
-		vec3 reflected=normalize(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,normalize(NORMAL)));
+		float incidence=1.-max(0.,dot(unit(NORMAL,VIEW),VIEW));
+		vec3 reflected=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,unit(NORMAL,VIEW));
 		vec3 return_light=lens_light(reflected,(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 		float rim=smoothstep(.055,.68,incidence);
 		coat=mix(vec3(.93,.465,.075),vec3(.813,.122,.041),rim);
@@ -126,22 +126,22 @@ void fragment(){
 	float metallic=metal*(1.-dust);
 	float shine=knitted?.17:.41;
 	soak(g,knitted?1.:.25,coat,roughness,metallic,shine);
-	ALBEDO=coat*COLOR.rgb;
+	ALBEDO=bounded(coat*COLOR.rgb);
 	ALBEDO*=open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	METALLIC=metallic;
 	CLEARCOAT=(shell?1.:0.)*(1.-dust)*(1.-max(g.mud,g.film));
-	CLEARCOAT_ROUGHNESS=.045+scuffs*.11+dust*.45;
+	CLEARCOAT_ROUGHNESS=.08+scuffs*.11+dust*.45;
 	AO=clamp(.12+.88*COLOR.r,0.,1.);
 	AO_LIGHT_AFFECT=.45;
 	if(lens){
-		ROUGHNESS=.074+.016*grit+.04*salt;
+		ROUGHNESS=.08+.016*grit+.04*salt;
 		METALLIC=.991;
 		CLEARCOAT=.22;
 	} else {
 		ROUGHNESS=roughness;
-		ALBEDO*=mix(.61,1.,COLOR.r);
+		ALBEDO*=mix(.61,1.,clamp(COLOR.r,0.,1.));
 		SPECULAR=shine;
-		vec3 smooth_face=normalize(NORMAL);
+		vec3 smooth_face=unit(NORMAL,VIEW);
 		float edge=outline(smooth_face);
 		CLEARCOAT*=film_outline(smooth_face,VIEW,edge);
 		NORMAL=inside_outline(raised(smooth_face,VERTEX,g.height),VIEW,edge);

@@ -11,7 +11,7 @@ uniform float nearness=1.;
 uniform bool shadow_card=false;
 #define THIN_LEAVES
 #define CROWN_CARD
-#define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
+#define SUN_GAIN clamp(crown_gain/max(.02,ATTENUATION),0.,1.)
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/breeze.gdshaderinc"
@@ -44,8 +44,8 @@ void vertex(){
 	VERTEX=root-vec3(0.,300.,0.);
 	if(take>0. && kept>0.){
 		vec3 middle=root+up*(size.y*stretch.y);
-		vec3 toward=shadow_card?key_ray:normalize(eye-middle);
-		front=normalize(vec3(toward.x,0.,toward.z)+vec3(0.,0.,.00001));
+		vec3 toward=shadow_card?key_ray:unit(eye-middle,up);
+		front=unit(vec3(toward.x,0.,toward.z),vec3(0.,0.,1.));
 		side=vec3(front.z,0.,-front.x);
 		float above=smoothstep(.50,.88,toward.y);
 		vec3 slid=vec3(0.);
@@ -68,7 +68,7 @@ void vertex(){
 		vec4 hull=FORM_HULL[id];
 		float wide=id<8?hull[row]:max(max(hull.x,hull.y),max(hull.z,hull.w));
 		at=vec2(UV.x*mix(wide,1.,above),1.-2.*t);
-		vec3 rise=normalize(mix(up,cross(toward,side),above));
+		vec3 rise=unit(mix(up,cross(toward,side),above),up);
 		vec3 off=side*(at.x*size.x*stretch.x)+rise*(at.y*mix(size.z*stretch.y,size.x*stretch.x,above));
 		off+=middle-root;
 		VERTEX=root+off+plant_sway(id,root,off)-slid;
@@ -128,10 +128,10 @@ void fragment(){
 			vec3 dir=side*at.x+front*at.y;
 			// The stored view from above has north at the top of the plant itself.
 			vec2 q=vec2(dir.x,dir.z);
-			vec3 dx3=normalize(side*turn.y+front*turn.x);
+			vec3 dx3=side*turn.y+front*turn.x,dz3=front*turn.y-side*turn.x;
 			float az=(pick.x-size.w)*TAU/8.;
-			vec3 ox=dx3*cos(az)+normalize(front*turn.y-side*turn.x)*sin(az);
-			vec3 oz=normalize(front*turn.y-side*turn.x)*cos(az)-dx3*sin(az);
+			vec3 ox=dx3*cos(az)+dz3*sin(az);
+			vec3 oz=dz3*cos(az)-dx3*sin(az);
 			vec2 uv=vec2(.5+.5*dot(dir,ox),.5+.5*dot(dir,oz));
 			vec4 top=textureGrad(paint,vec3(uv,pick.z),dx,dy);
 			shape=textureGrad(form,vec3(uv,pick.z),dx,dy).rgb*2.-1.;
@@ -154,8 +154,8 @@ void fragment(){
 			}
 			crown_gain*=1.-.80*hid*(1.-blend.x);
 		}
-		ALBEDO=tone.rgb*COLOR.rgb;
-		NORMAL=normalize(mat3(VIEW_MATRIX)*n);
+		ALBEDO=bounded(tone.rgb*COLOR.rgb);
+		NORMAL=unit(mat3(VIEW_MATRIX)*n,VIEW);
 		ROUGHNESS=.86;
 		SPECULAR=.08;
 		ALPHA=tone.a;

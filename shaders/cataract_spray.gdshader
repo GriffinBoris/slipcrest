@@ -9,6 +9,7 @@ render_mode blend_mix,depth_draw_never,cull_disabled,skip_vertex_transform,shado
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/chances.gdshaderinc"
 #include "res://shaders/white_water.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 uniform float clock; // Starts again every 1024 seconds
 uniform float falls; // How long the water is in the air
 uniform float pace; // Metres a second at the edge
@@ -42,7 +43,7 @@ void vertex(){
 	vec3 middle,motion;
 	if(thrown){
 		// From the foot up and out to all sides.
-		float push=mix(.45,1.,r.z*r.z)*sqrt(body),around=TAU*s.x+1.3*(d.y-.5)*single_drop;
+		float push=mix(.45,1.,r.z*r.z)*sqrt(max(0.,body)),around=TAU*s.x+1.3*(d.y-.5)*single_drop;
 		vec2 way=vec2(cos(around),sin(around))*mix(.6,3.6,s.y)*(1.+.8*d.z*single_drop);
 		motion=vec3(way.x,mix(2.5,10.,r.x)*mix(1.,mix(.75,1.25,d.x),single_drop),way.y)*push+out_*1.4*body;
 		middle=lip+out_*pace*falls+aside*side*1.1;
@@ -58,7 +59,7 @@ void vertex(){
 	middle.xz+=wind*(.08+.10*single_drop)*age*age;
 	vec3 seen=(VIEW_MATRIX*vec4(middle,1.)).xyz,pace_=mat3(VIEW_MATRIX)*motion;
 	float pixel=-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),quick=length(pace_.xy),gone=age/life,torn=smoothstep(0.,.6,gone);
-	vec2 along=normalize(pace_.xy+vec2(1e-4)),size;
+	vec2 along=unit(pace_.xy,vec2(0.,1.)),size;
 	float cover,tone=0.,mist=0.;
 	cells=vec3(0.);
 	if(single_drop>.5){
@@ -88,7 +89,7 @@ void vertex(){
 		state=vec4(cover,mist,tone,.05+.4*size.y);
 		at_pattern=vec2(dot(still.xz,INV_VIEW_MATRIX[0].xz),.45*still.y)*.17+r.xy*7.;
 		above=still.y+middle.y-foot;
-		NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.)+vec3(0.,0.,.8));
+		NORMAL=unit(VIEW_MATRIX[1].xyz+vec3(0.,0.,.8),vec3(0.,0.,1.));
 		light_at=open_shade(middle);
 		VERTEX=seen;
 	}

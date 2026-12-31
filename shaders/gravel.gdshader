@@ -95,7 +95,7 @@ void vertex(){
 		v.y+=level;
 		stone*=.52+.52*smoothstep(-.18,.48,v.y);
 		stone*=open_shade(vec3(p.x,h,p.y));
-		NORMAL=normalize(vec3(v.x,.45+v.y,v.z));
+		NORMAL=unit(vec3(v.x,.45+v.y,v.z),vec3(0.,1.,0.));
 		VERTEX=vec3(p.x-origin.x,h,p.y-origin.y)+radius*v;
 	}else{
 		VERTEX=vec3(0.);
@@ -105,7 +105,7 @@ void vertex(){
 void fragment(){
 	vec3 face=unit(cross(dFdy(VERTEX),dFdx(VERTEX)),NORMAL);
 	if(dot(face,NORMAL)<0.)face=-face;
-	NORMAL=normalize(mix(NORMAL,face,.59));
+	NORMAL=unit(mix(NORMAL,face,.59),face);
 	vec3 p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
 	float grains=noise(p.xz*68.+p.y*23.);
 	float sparkle=noise(p.xz*167.+p.y*57.);
@@ -113,12 +113,11 @@ void fragment(){
 	vec4 rock=texture(aggregate_map,vec3(uv,CLIFF));
 	vec4 worn=texture(relief_map,vec3(uv,CLIFF));
 	vec3 micro=vec3(worn.x-.5,.0,worn.y-.5);
-	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*micro*.82);
+	NORMAL=unit(NORMAL+mat3(VIEW_MATRIX)*micro*.82,NORMAL);
 	// Bright sand fills the shaded side of a crumb. Light it like the ground
 	// around it, or it turns into a black speck.
-	NORMAL=normalize(mix(NORMAL,mat3(VIEW_MATRIX)[1],.75*crumb));
-	ALBEDO=stone*(.72+.33*grains+.19*sparkle)*mix(vec3(1.),strata_tint(rock.rgb,CLIFF),.64);
-	ALBEDO*=.61+.42*worn.a;
+	NORMAL=unit(mix(NORMAL,VIEW_MATRIX[1].xyz,.75*crumb),VIEW_MATRIX[1].xyz);
+	ALBEDO=bounded(stone*(.72+.33*grains+.19*sparkle)*mix(vec3(1.),strata_tint(rock.rgb,CLIFF),.64)*(.61+.42*worn.a));
 	AO=worn.a;
 	ROUGHNESS=clamp(.40+.36*rock.a+.19*sparkle,.48,.98);
 	SPECULAR=.26;

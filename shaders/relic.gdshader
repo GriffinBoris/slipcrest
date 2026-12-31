@@ -2,7 +2,7 @@ shader_type spatial;
 #include "res://shaders/clouds.gdshaderinc"
 // The bright ground outside lights a wall only as far as the wall sees out.
 varying float outlook;
-#define SUNLIT_GROUND (outlook*vec3(.365,.385,.40))
+#define SUNLIT_GROUND (clamp(outlook,0.,1.)*vec3(.365,.385,.40))
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/foothold.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
@@ -45,7 +45,7 @@ void fragment(){
 	int k=int(kind+.5);
 	vec3 up=mat3(INV_VIEW_MATRIX)*NORMAL;
 	vec3 tint=COLOR.rgb*2.;
-	float open=COLOR.a*within;
+	float open=clamp(COLOR.a*within,0.,1.);
 	vec2 metres=UV;
 	vec2 ux=dFdx(metres),uy=dFdy(metres);
 	float broad=texture(grain,world.xz*.083+world.y*vec2(.11,.07)).r;
@@ -69,7 +69,7 @@ void fragment(){
 		Scan scan=rock_scan(facing,q,layer);
 		finish=scan.colour;
 		rough=scan.rough;
-		NORMAL=normalize(NORMAL+(k==SALT?.45:1.25)*mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX)*scan.bend);
+		NORMAL=unit(NORMAL+(k==SALT?.45:1.25)*mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX)*scan.bend,NORMAL);
 		up=mat3(INV_VIEW_MATRIX)*NORMAL;
 		if(k==LAVA){
 			// Pale salt or lichen lies on top.
@@ -176,7 +176,7 @@ void fragment(){
 		vec3 scan=texture(scans,vec3(metres*.5,2.)).rgb;
 		vec3 f=texture(form,vec3(metres*.5,2.)).rgb;
 		vec3 rust=texture(scans,vec3(metres.yx*.8,1.)).rgb*vec3(.95,1.05,1.2);
-		float left=pow(scan.b*5.,.42)+.24*(broad-.5);
+		float left=pow(max(0.,scan.b*5.),.42)+.24*(broad-.5);
 		float stress=wear*.72-.02+.40*(run-.45)*upright+.25*wear*(1.-smoothstep(0.,1.2,local.y));
 		float bare=1.-smoothstep(stress-.12,stress+.10,left);
 		finish=.5*tint*(k==SHEET||k==RIBBED?.62+.5*fine:.80+.32*fine);
@@ -271,22 +271,22 @@ void fragment(){
 		vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 		float turn=sign(ux.x*uy.y-ux.y*uy.x);
 		vec3 t=(dx*uy.y-dy*ux.y)*turn,b=(dy*ux.x-dx*uy.x)*turn;
-		NORMAL=normalize(NORMAL+slope.x*t/max(1e-7,length(t))+slope.y*b/max(1e-7,length(b)));
+		NORMAL=unit(NORMAL+slope.x*unit(t,vec3(0.))+slope.y*unit(b,vec3(0.)),NORMAL);
 	}
 
 	// Brine lies level in its pans, and glass is never buried.
 	if(k!=BRINE&&k!=LAMP&&k!=GLASS){
-		vec3 face=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+		vec3 face=unit(mat3(INV_VIEW_MATRIX)*NORMAL,vec3(0.,1.,0.));
 		settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,within*smoothstep(-.05,.1,hole_at(world.xz)));
-		NORMAL=normalize(mat3(VIEW_MATRIX)*face);
+		NORMAL=mat3(VIEW_MATRIX)*face;
 		metal*=step(.3,over);
 	}
 
-	ALBEDO=finish*mix(.72,1.,open)*cloudy;
+	ALBEDO=bounded(finish*mix(.72,1.,open)*cloudy);
 	AO=open;
-	EMISSION=glow;
+	EMISSION=max(glow,vec3(0.));
 	METALLIC=metal;
-	ROUGHNESS=clamp(rough,.06,1.);
+	ROUGHNESS=clamp(rough,.08,1.);
 	// The colour of the brine has to hold against the sky at a rider's height.
 	SPECULAR=k==BRINE?.16:.35;
 }

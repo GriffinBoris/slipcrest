@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_burley;
 uniform bool shrubs = false;
 instance uniform float limit=0.;
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 varying flat float take;
 varying vec3 straw;
 
@@ -24,7 +25,7 @@ void vertex(){
 	vec2 turn=vec2(cos(angle),sin(angle));
 	blade.xz=vec2(dot(blade.xz,turn),dot(blade.xz,vec2(-turn.y,turn.x)));
 	blade.y*=.83+.32*key.x;
-	NORMAL=normalize(vec3(blade.x,.16+.29*max(0.,reach),blade.z));
+	NORMAL=unit(vec3(blade.x,.16+.29*max(0.,reach),blade.z),vec3(0.,1.,0.));
 	blade*=scale*vec3(1.+.3*pressed,1.-.9*pressed,1.+.3*pressed);
 	blade+=plant_sway(shrubs?9:8,MODEL_MATRIX[3].xyz,blade)*(1.-.8*pressed);
 	VERTEX=take<1.?blade+vec3(0.,delta,0.):vec3(0.);
@@ -39,8 +40,8 @@ void vertex(){
 }
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<take)discard;
-	ALBEDO=straw;
+	ALBEDO=bounded(straw);
 	ROUGHNESS=.84;
 	SPECULAR=.17;
-	BACKLIGHT=straw*.67;
+	BACKLIGHT=ALBEDO*.67;
 }

@@ -81,7 +81,7 @@ void vertex(){
 			float up=part.y;
 			vec2 out_at=lean*(tall*bow*up*up);
 			push=wind_push(p,SHRUBS)*(tall*up*up*(painted?.16:.24)*(1.-worn));
-			float width=.0030*(1.+.8*size)*(1.-pow(up,1.6))+.0002;
+			float width=.0030*(1.+.8*size)*(1.-pow(max(0.,up),1.6))+.0002;
 			// Never thinner than a fraction of a pixel, or it breaks into dots.
 			width=max(width,.00052*dist*(1.-up*.8))*kept;
 			if(painted){
@@ -90,12 +90,12 @@ void vertex(){
 				width=tall*mix(.52,.70,warm)*(.9+.03*dist);
 				// A card seen from above tips back to show its face.
 				vec3 eye=vec3(p.x,ground,p.y)-CAMERA_POSITION_WORLD;
-				out_at+=normalize(eye.xz+vec2(1e-4))*(tall*up*smoothstep(.15,.95,-normalize(eye).y)*.85);
+				out_at+=unit(eye.xz,vec2(0.))*(tall*up*smoothstep(.15,.95,-unit(eye,vec3(0.)).y)*.85);
 				art=vec3(.5+.5*part.x,1.-up,herb?9.:8.);
 			}
 			shape=vec3(out_at.x,tall*up*(1.-.86*worn)-(painted?.012:.006),out_at.y);
 			shape.xz+=side*(part.x*width);
-			NORMAL=normalize(vec3(lean.x*.30+side.x*part.x*.35,1.,lean.y*.30+side.y*part.x*.35));
+			NORMAL=unit(vec3(lean.x*.30+side.x*part.x*.35,1.,lean.y*.30+side.y*part.x*.35),vec3(0.,1.,0.));
 			vec3 fresh=mix(vec3(.052,.080,.025),vec3(.092,.114,.036),clamp(warm*.55+.6*(mottling-.2),0.,1.));
 			float straw=smoothstep(.86,1.15,size+.5*(fleck-.5)+.25*(1.-lush));
 			fresh=mix(fresh,linear_light(textureLod(island_tint,coarse_uv(p),0.).rgb)*(.55+.5*warm),.55);
@@ -109,7 +109,7 @@ void vertex(){
 			shape.xz=lean*((up-.5)*2.*leaf)+side*(part.x*shape_width*leaf);
 			float curl=.25+.75*warm;
 			shape.y=.004+leaf*curl*(.45*part.x*part.x*step(.01,shape_width)+.7*(up-.4)*(up-.4));
-			NORMAL=normalize(vec3(side.x*part.x*.5*curl,1.,side.y*part.x*.5*curl)+vec3(lean.x,0.,lean.y)*(up-.5)*.6);
+			NORMAL=unit(vec3(side.x*part.x*.5*curl,1.,side.y*part.x*.5*curl)+vec3(lean.x,0.,lean.y)*(up-.5)*.6,vec3(0.,1.,0.));
 			tint=mix(vec3(.150,.072,.027),vec3(.420,.232,.070),warm*warm);
 			tint=mix(tint,vec3(.330,.300,.075),step(.90,size));
 			thin=.25;
@@ -123,13 +123,13 @@ void vertex(){
 void fragment(){
 	NORMAL=FRONT_FACING?NORMAL:-NORMAL;
 	if((mat3(INV_VIEW_MATRIX)*NORMAL).y<0.)NORMAL=-NORMAL;
-	ALBEDO=tint;
+	ALBEDO=bounded(tint);
 	float cover=1.;
 	if(art.z>0.){
 		vec2 dx=dFdx(art.xy)*.6,dy=dFdy(art.xy)*.6;
 		vec4 leaf=textureGrad(sprays,art,dx,dy);
 		cover=leaf.a;
-		ALBEDO=spray_pigment(leaf,tint*(art.z>8.5?.72:1.15),vec3(.150,.122,.052)*(.35+.65*(1.-art.y)));
+		ALBEDO=spray_pigment(leaf,ALBEDO*(art.z>8.5?.72:1.15),vec3(.150,.122,.052)*(.35+.65*(1.-art.y)));
 		NORMAL=spray_normal(art,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*1.5,VIEW);
 	}
 	ALPHA=cover;
@@ -137,5 +137,5 @@ void fragment(){
 	ALPHA_SCISSOR_THRESHOLD=mix(1.01,.34,kept);
 	ROUGHNESS=.80;
 	SPECULAR=.14;
-	BACKLIGHT=ALBEDO*thin;
+	BACKLIGHT=ALBEDO*clamp(thin,0.,1.);
 }

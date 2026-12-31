@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled,vertex_lighting,shadows_disabled;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 // The jet of a blowhole: puffs thrown up by one push of the swell. Each follows
 // its own arc from the age of the push alone, so a replay shows the same water.
 uniform float age;
@@ -28,13 +29,13 @@ void vertex(){
 	// Rising water is drawn out along its way.
 	float long_=1.+.12*max(0.,speed*exp(-.55*time)-9.2*time);
 	vec3 up=INV_VIEW_MATRIX[1].xyz,side=INV_VIEW_MATRIX[0].xyz;
-	vec3 rise=normalize(mix(up,vec3(0.,1.,0.),.85));
+	vec3 rise=unit(mix(up,vec3(0.,1.,0.),.85),vec3(0.,1.,0.));
 	vec3 place=base+side*VERTEX.x*size+rise*VERTEX.y*size*long_;
 	if(alive<=.002||force<=.02)place=base;
 	MODELVIEW_MATRIX=VIEW_MATRIX;
 	VERTEX=place;
 	// Lit by the vertex: the spray is as bright as something that faces the sky and the eye.
-	NORMAL=normalize(vec3(0.,1.,0.)+.6*normalize(INV_VIEW_MATRIX[3].xyz-base));
+	NORMAL=unit(vec3(0.,1.,0.)+.6*unit(INV_VIEW_MATRIX[3].xyz-base,vec3(0.)),vec3(0.,1.,0.));
 	drop=vec4(rand.xy,time,alive*(.88-.40*rand.x)*smoothstep(0.,.25,force));
 }
 
@@ -46,8 +47,8 @@ void fragment(){
 	float air=texture(cloud_cells,xy*7.3+.4*turn).r-.5;
 	float body=1.-length(q)+.95*turn+1.1*air;
 	// Nothing may reach the edge of the quad.
-	ALPHA=drop.w*smoothstep(.15,1.15,body)*(1.-smoothstep(.62,1.,length(q)));
+	ALPHA=clamp(drop.w,0.,1.)*smoothstep(.15,1.15,body)*(1.-smoothstep(.62,1.,length(q)));
 	// Thick water shades itself, spray and rims are bright.
-	ALBEDO=vec3(.86,.90,.92)*light_at*clamp(.86+.75*air-.22*q.y,.45,1.1);
+	ALBEDO=vec3(.86,.90,.92)*bounded(light_at)*clamp(.86+.75*air-.22*q.y,.45,1.1);
 	ROUGHNESS=1.;
 }

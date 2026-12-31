@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled;
 // through where it is thin.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/dust_volume.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 // Height, slope and open light of the faces that tools/billow.py grows.
 uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
@@ -61,7 +62,7 @@ void fragment(){
 	tau*=1.-.86*smoothstep(1.35,.55,off)*smoothstep(-.2,.7,VERTEX.z-rider.z)*(1.-smoothstep(12.,18.,-rider.z));
 	ALPHA=(1.-exp(-tau))*smoothstep(.85,2.97,-VERTEX.z);
 	vec2 slope=(big.gb-.5)*1.7+(small.gb-.5)*.9;
-	NORMAL=normalize(vec3(p*.14-slope*1.5,.7));
+	NORMAL=unit(vec3(p*.14-slope*1.5,.7),vec3(0.,0.,1.));
 	float crease=mix(.40,1.,big.a*(.5+.5*small.a));
 	ALBEDO=COLOR.rgb*mix(vec3(.98,.94,.80),vec3(1.50,1.46,1.27),crease)*weather;
 	AO=crease;
@@ -76,5 +77,5 @@ void light(){
 	float facing=dot(NORMAL,LIGHT);
 	float wrap=max(0.,(facing+.45)/1.45);
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),4.)*BACKLIGHT.r;
-	DIFFUSE_LIGHT+=LIGHT_COLOR*((.10+.85*wrap*wrap+1.15*through)/PI)*mix(ATTENUATION,sqrt(ATTENUATION),.45);
+	DIFFUSE_LIGHT+=LIGHT_COLOR*((.10+.85*wrap*wrap+1.15*through)/PI)*mix(ATTENUATION,sqrt(max(0.,ATTENUATION)),.45);
 }

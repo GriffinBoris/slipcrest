@@ -25,8 +25,8 @@ void fragment(){
 	float dust=smoothstep(.70,1.05,facing.y+.5*(rough-.5)-.6*face.occlusion);
 	dust=max(.8*dust,1.-smoothstep(.02,.10+.22*block,over+.10*(rough-.5)));
 	vec3 stone=earth*(.62+.9*rough)*mix(vec3(dot(face.tint,vec3(.27,.61,.12))),face.tint,.4);
-	ALBEDO=mix(stone,earth,dust)*under_clouds(world);
-	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*face.slope*(1.15-dust));
+	ALBEDO=bounded(mix(stone,earth,dust)*under_clouds(world));
+	NORMAL=unit(NORMAL+mat3(VIEW_MATRIX)*face.slope*(1.15-dust),NORMAL);
 	AO=(1.-face.occlusion*(1.-dust))*mix(.55,1.,smoothstep(-.05,.5,over));
 	ROUGHNESS=mix(.14+.81*face.roughness,.95,dust);
 	SPECULAR=.22;

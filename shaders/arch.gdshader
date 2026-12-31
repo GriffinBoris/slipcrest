@@ -31,7 +31,7 @@ void fragment(){
 	vec2 p=wp.xz,q=wind(p);
 	float dist=distance(CAMERA_POSITION_WORLD,wp);
 	vec3 px=dFdx(wp),py=dFdy(wp);
-	vec3 up=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
+	vec3 up=unit(mat3(INV_VIEW_MATRIX)*NORMAL,vec3(0.,1.,0.));
 	float footprint=max(length(px),length(py)),texel=mix(sqrt(length(cross(px,py))),footprint,.42);
 	// From here to the end as the ground does it.
 	Deposits d=deposits(p,q);
@@ -55,8 +55,8 @@ void fragment(){
 	// Water runs down from the crown and leaves dark varnish on the flanks.
 	float run=bed_noise(vec2(dot(p,vec2(.71,.70))*.9,wp.y*.05+9.));
 	tint*=1.-.42*free*wall*smoothstep(.55,.80,run)*smoothstep(-.35,.1,up.y);
-	ALBEDO=paint.rgb*tint*cloudy;
-	NORMAL=normalize(mat3(VIEW_MATRIX)*normalize(up+slope));
+	ALBEDO=bounded(paint.rgb*tint*cloudy);
+	NORMAL=mat3(VIEW_MATRIX)*unit(up+slope,up);
 	ROUGHNESS=.88;
 	SPECULAR=.228;
 	float open=mix(textureLod(island_grade,fine_uv(p),0.).a*.8+.2,paint.a,free);

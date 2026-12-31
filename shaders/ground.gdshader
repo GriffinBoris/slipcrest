@@ -177,7 +177,7 @@ void vertex(){
 			VERTEX.y+=ripple*dust_front.w*(1.-storm_veil(p))*smoothstep(105.,450.,span)*min(1.65,span*.0028);
 		}
 		ambient_cut=contact_occlusion(wp);
-		NORMAL=normalize(vec3(slope.x,1.,slope.y));
+		NORMAL=unit(vec3(slope.x,1.,slope.y),vec3(0.,1.,0.));
 	}
 }
 
@@ -185,7 +185,7 @@ void vertex(){
 vec3 leaned(vec3 n,vec2 slope){
 	vec3 t=vec3(n.y,-n.x,0.)*inversesqrt(max(.0001,n.x*n.x+n.y*n.y));
 	vec3 b=vec3(0.,-n.z,n.y)*inversesqrt(max(.0001,n.y*n.y+n.z*n.z));
-	return normalize(n+t*slope.x+b*slope.y);
+	return unit(n+t*slope.x+b*slope.y,n);
 }
 // The state of the ground at one pixel, gathered material by material.
 struct Look {
@@ -225,7 +225,7 @@ void fragment(){
 	float xx=dot(dx,dx)+vertical.x*vertical.x;
 	float yy=dot(dy,dy)+vertical.y*vertical.y;
 	float xy=dot(dx,dy)+vertical.x*vertical.y;
-	float footprint=pixel_filter*sqrt(.5*(xx+yy+sqrt(max(0.,(xx-yy)*(xx-yy)+4.*xy*xy))));
+	float footprint=pixel_filter*sqrt(max(0.,.5*(xx+yy+sqrt(max(0.,(xx-yy)*(xx-yy)+4.*xy*xy)))));
 	// An area estimate alone resolves impossible detail on grazing slopes.
 	float texel=mix(sqrt(abs(dx.x*dy.y-dx.y*dy.x)),footprint,.42);
 	float coarse=1.-smoothstep(.012,.069,mix(texel,footprint,.72));
@@ -255,7 +255,7 @@ void fragment(){
 	vec3 up=mat3(INV_VIEW_MATRIX)*NORMAL;
 	if(survey>0.){
 		vec2 l=lie.rg*2.-1.;
-		up=normalize(mix(up,vec3(l.x,sqrt(max(.01,1.-dot(l,l))),l.y),survey));
+		up=unit(mix(up,vec3(l.x,sqrt(max(.01,1.-dot(l,l))),l.y),survey),vec3(0.,1.,0.));
 	}
 	// Walls of stone, cut ones and grown ones. The ground is made of half metres and folds a slanting
 	// wall into pleats, so light the wall as a whole, the way it stands over a few metres.
@@ -272,14 +272,14 @@ void fragment(){
 		hewn_part=smoothstep(.45,.8,dug)*sheer;
 		if(sheer>0.){
 			wallward=textureLod(sheet_grade,close_at.xy,4.).rg*2.-1.;
-			wallward=unit(vec3(wallward,0.),vec3(1.,0.,0.)).xy;
+			wallward=unit(wallward,vec2(1.,0.));
 			// The picture of the materials is coarser than a wall is thick. What lies at its foot
 			// or on its edge does not cover it, so ask for the rock on either side.
 			float rock_part=land.hard.x;
 			if(rock_part<.35)rock_part=max(rock_part,max(textureLod(island_rock,coarse_uv(p-3.5*wallward),0.).x,textureLod(island_rock,coarse_uv(p+3.5*wallward),0.).x));
 			grown_part=smoothstep(.1,.35,rock_part)*(sheer-hewn_part);
 		}
-		up=normalize(mix(up,normalize(vec3(3.*wallward.x,1.,3.*wallward.y)),hewn_part+grown_part));
+		up=unit(mix(up,unit(vec3(3.*wallward.x,1.,3.*wallward.y),up),hewn_part+grown_part),up);
 	}
 	float steep=length(up.xz)/max(.05,up.y);
 	// The skyline is a four-metre picture. Close by the shadow map draws the
@@ -415,7 +415,7 @@ void fragment(){
 		// Black sand has no iron to stain it. The same clouds would look like smears.
 		lightness=mix(.394,lightness,mix(.3,1.,smoothstep(.03,.24,earth.g)));
 		vec3 sand=mix(vec3(.316,.146,.056),vec3(.798,.551,.303),lightness)/vec3(.506,.306,.153);
-		sand=EARTH(0)*pow(sand,vec3(.85));
+		sand=EARTH(0)*pow(max(sand,vec3(0.)),vec3(.85));
 		float basin=smoothstep(-.14,.73,-bend+.43*(iron-.54));
 		sand*=mix(vec3(1.),vec3(.80,.74,.69),basin*.55);
 		// The slip face: sand that slid down a moment ago. It is finer, still a
@@ -755,7 +755,8 @@ void fragment(){
 	tone*=1.-.137*firm+.046*fill;
 	tone*=(1.-.217*contact)*(1.-lip*.377);
 	// The indirect term is shaded more strongly than direct sun.
-	colour*=vec3(1.)-ambient_cut*vec3(.71,.632,.55);
+	float under=clamp(ambient_cut,0.,1.);
+	colour*=vec3(1.)-under*vec3(.71,.632,.55);
 	colour*=1.+.041*bank+.053*fill+.13*rim_light;
 	colour*=mix(vec3(1.),vec3(.72,.68,.62),cavity);
 	// Freshly turned dry sand is paler and scatters the lower sky.
@@ -765,7 +766,7 @@ void fragment(){
 	occluded=max(occluded,.5*forest_light.x);
 	// Grain-scale skylight loss at the toe of disturbed banks.
 	tone*=1.-.16*bank*coarse*(1.-max(0.,dot(lit.xyz,view*key_ray)));
-	ALBEDO=colour*clamp(grain_tint,.20,1.88)*max(.085,tone);
+	ALBEDO=bounded(colour*clamp(grain_tint,.20,1.88)*max(.085,tone));
 
 	float rough=mix(look.rough,.20,polish);
 	lit.w=clamp(rough-.036*bank-.204*contact-.27*wet-.31*sparkle,mix(.31,.16,polish),.97);
@@ -775,7 +776,7 @@ void fragment(){
 	float rise=dot(mat3(INV_VIEW_MATRIX)*VIEW,vec3(0.,1.,0.));
 	SPECULAR*=1.-min(.88,forest_light.x*(.88*(1.-smoothstep(.10,.38,rise))+.62));
 	AO=(1.-trench*.24-.35*max(0.,lip))*(1.+.22*min(bend,0.))*mix(1.,lie.a,.8);
-	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*ambient_cut)*lump.sky,.043,1.);
+	AO=clamp(AO*(1.-.74*occluded)*(1.-.56*cavity)*(1.-.79*under)*lump.sky,.043,1.);
 	// Glints are part of the light pass, so they respect light angle,
 	// occlusion and headlights. No emissive sparkle on a dark night.
 }
@@ -785,7 +786,7 @@ void light(){
 	float near_shadow=mix(ATTENUATION,1.,shade.x);
 	float visibility=ATTENUATION;
 	if(LIGHT_IS_DIRECTIONAL){
-		visibility=shade.w*min(near_shadow,1.-shade.y)*(1.-cloud)*(1.-.68*shade.z);
+		visibility=shade.w*min(near_shadow,1.-shade.y)*(1.-clamp(cloud,0.,1.))*(1.-.68*shade.z);
 		if(climate==3) visibility=mix(visibility,1.,.56);
 	}
 	float cosine=max(0.,dot(lit.xyz,LIGHT));
@@ -796,7 +797,7 @@ void light(){
 	float pressure=1.-smoothstep(.56,.842,lit.w);
 	float grazing=smoothstep(.018,.54,cosine);
 	float retro=pow(max(0.,dot(LIGHT,VIEW)),6.);
-	float edge=pow(1.-clamp(dot(lit.xyz,VIEW),0.,1.),4.);
+	float edge=pow(max(0.,1.-clamp(dot(lit.xyz,VIEW),0.,1.)),4.);
 	float scatter=.96+(.23*retro+.039*edge)*(1.-.69*pressure);
 	vec3 ochre=mix(vec3(1.,.902,.815),vec3(1.),grazing);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;

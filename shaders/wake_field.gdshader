@@ -38,7 +38,7 @@ void fragment() {
 	float width = .22+.20*run.z+.09*age;
 	float x = (d-edge-.5*width-run.y)/width;
 	float ridge = x>0. ? exp(-x*x) : cos(1.75*x)*exp(-.21*x*x);
-	float fade = exp(-.30*age)*inversesqrt(1.+.8*age)*(1.-smoothstep(3.6,5.4,age));
+	float fade = exp(-.30*age)*inversesqrt(max(1e-6,1.+.8*age))*(1.-smoothstep(3.6,5.4,age));
 	// The hole behind a tire closes from both sides, meets in the middle and
 	// jumps up before it comes to rest.
 	float middle = d/(edge+.12+.55*age);

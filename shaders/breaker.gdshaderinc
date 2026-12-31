@@ -4,6 +4,7 @@
 // wave, the lip, the hollow under it and the wall down to the trough. At both ends
 // and before and after the throw it lies in the sea, which sinks out of its way.
 // crash.gdshader throws up the water where the lip lands. Needs surf.gdshaderinc.
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D stations : filter_nearest, repeat_disable;  // Place and the way out to sea, sixty metres off
 uniform float seconds;
 instance uniform vec3 piece;   // Its first post, then how near the shore and how far out a wave can curl
@@ -39,7 +40,7 @@ Throw throw_at(float along,float number){
 	Roll roll=roll_at(60.,dot(post.xy,ALONG),t);
 	float q=roll.way+(phase-roll.phase)/1.9,run=q>6.3246?q*q-40.:(q-6.3246)/.0790569;
 	Throw w;
-	w.out_=normalize(post.zw);
+	w.out_=unit(post.zw,vec2(1.,0.));
 	w.at=post.xy+w.out_*(run-60.);
 	w.shown=0.;
 	w.kept=false;
@@ -67,7 +68,7 @@ Throw throw_at(float along,float number){
 			w.down=1.-hollow_of(w.crest);
 			w.end=max(1.15,2.4*w.line.width/(w.pace*w.high));
 			w.shown=smoothstep(0.,.08,w.crest.curl)*smoothstep(3.,1.5,abs(roll.phase-phase)/roll.pace);
-			w.kept=w.crest.over>.8 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(w.crest.coming);
+			w.kept=w.crest.over>.8 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(max(0.,w.crest.coming));
 		}
 	}
 	return w;
@@ -88,7 +89,7 @@ vec3 outline(Throw w,float j){
 		at=vec3(u,1.-(1.-foot)*u*u/(REACH*REACH),young);
 	}else if(j<=18.){
 		float t=(j-13.)/5.,u=mix(tip,root.x,t),top=1.-(1.-foot)*root.x*root.x/(REACH*REACH);
-		at=vec3(u,1.-(1.-foot)*u*u/(REACH*REACH)-(top-root.y)*pow(t,.77),mix(young,hollow,t));
+		at=vec3(u,1.-(1.-foot)*u*u/(REACH*REACH)-(top-root.y)*pow(max(0.,t),.77),mix(young,hollow,t));
 	}else{
 		float t=min(1.,(j-18.)/9.),s=1.-t,u=mix(tip,w.end,t);
 		vec2 curl=s*s*s*vec2(-.02,.80)+3.*s*s*t*vec2(-.30,.76)+3.*s*t*t*vec2(-.24,foot)+t*t*t*vec2(w.end,foot);

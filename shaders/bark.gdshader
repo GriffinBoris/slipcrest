@@ -4,7 +4,7 @@ shader_type spatial;
 // The far form that continues this plant, and where. Zero keeps the mesh.
 uniform int plant=0;
 instance uniform float limit=0.;
-#define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
+#define SUN_GAIN clamp(crown_gain/max(.02,ATTENUATION),0.,1.)
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/breeze.gdshaderinc"
@@ -32,9 +32,9 @@ void fragment(){
 	Bark bark=bark_at(UV,8.,dx,dy,VERTEX,dFdx(VERTEX),dFdy(VERTEX),NORMAL,VIEW,mat3(VIEW_MATRIX)*key_ray,.030*(1.-COLOR.a));
 	vec4 wood=textureGrad(estuary_map,vec3(bark.uv,8.),dx,dy);
 	vec4 fibre=texture(estuary_map,vec3(UV*vec2(2.3,.31),6.));
-	ALBEDO=bark_pigment(mix(wood,fibre,COLOR.a*.6),COLOR.rgb,bark.open);
+	ALBEDO=bounded(bark_pigment(mix(wood,fibre,COLOR.a*.6),COLOR.rgb,bark.open));
 	crown_gain*=bark.sun;
-	NORMAL=normalize(mix(bark.normal,NORMAL,COLOR.a*.5));
+	NORMAL=unit(mix(bark.normal,NORMAL,COLOR.a*.5),bark.normal);
 	AO=bark.open;
 	ROUGHNESS=clamp(wood.a,.68,.97);
 	SPECULAR=.2;

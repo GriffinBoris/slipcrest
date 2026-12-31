@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // The far form that continues this plant, and where. Zero keeps the mesh.
 uniform int plant=0;
 instance uniform float limit=0.;
-#define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
+#define SUN_GAIN clamp(crown_gain/max(.02,ATTENUATION),0.,1.)
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/breeze.gdshaderinc"
@@ -37,7 +37,7 @@ void fragment(){
 	float span=length(abs(dx)+abs(dy))*1280.;
 	ALPHA=spray_cover(leaf.a,px,py,VIEW);
 	ALPHA_SCISSOR_THRESHOLD=mix(.5,.28,smoothstep(1.5,14.,span));
-	ALBEDO=spray_pigment(leaf,COLOR.rgb,vec3(.236,.165,.100));
+	ALBEDO=spray_pigment(leaf,bounded(COLOR.rgb),vec3(.236,.165,.100));
 	// The crown supplies the broad normal. Keep it outside for either face.
 	NORMAL=spray_normal(uv,dx,dy,px,py,FRONT_FACING?NORMAL:-NORMAL,VIEW);
 	ROUGHNESS=.72;
