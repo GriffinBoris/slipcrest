@@ -32,6 +32,8 @@ func run():
 	slides()
 	no_ice()
 	braking()
+	bends()
+	catching()
 	stunts()
 	digging()
 	air()
@@ -213,8 +215,44 @@ func braking():
 			ride(bed, m, 0., 1., 0.)
 			t += 1
 		var off := rad_to_deg(m.basis.z.signed_angle_to(Vector3.BACK, Vector3.UP))
-		expect(m.crash_count == 0 and t < 420 and absf(off) < 20. and m.p.length() < speed * speed / 16.,
+		expect(m.crash_count == 0 and t < 420 and absf(off) < 20. and m.p.length() < speed * speed / 15.,
 			"full brake from %.0f m/s on %.1f stops in %.0f m, %.0f degrees off" % [speed, stop[0], m.p.length(), off])
+
+
+# Everything at once, too fast: the brakes must not push the nose out of the
+# bend, and the slide has to grow slowly enough to be seen.
+func bends():
+	for soft in [.1, .5, .9]:
+		for speed in [8., 12., 18.]:
+			var bed = sand(soft)
+			var m = rolling(bed, speed)
+			var turned := 0.
+			for i in 120:
+				ride(bed, m, 0., 1., 1.)
+				turned -= rad_to_deg(m.spin.y) * DT
+			expect(turned > 25. and slide(m) < 30. and m.crash_count == 0,
+				"braking into a bend at %.0f m/s on %.1f turns %.0f degrees, %.0f of them a slide" % [speed, soft, turned, slide(m)])
+
+
+# Whoever lets go of everything a fifth of a second after they see the tail come
+# round rides on.
+func catching():
+	for soft in [.1, .5]:
+		for hands in [[1., 0.], [0., 1.], [0., 0.]]:
+			var bed = sand(soft)
+			var m = rolling(bed, 20.)
+			var seen := -1
+			var most := 0.
+			var calm := 0
+			for i in 480:
+				var held := float(seen < 0 or i < seen + 24)
+				ride(bed, m, hands[0] * held, hands[1] * held, held)
+				if seen < 0 and absf(slide(m)) > 15.: seen = i
+				most = maxf(most, absf(slide(m)))
+				calm = 0 if absf(slide(m)) > 8. or seen < 0 else calm + 1
+				if calm == 60: break
+			expect(calm == 60 and most < 60. and m.v.length() > 3. and m.crash_count == 0,
+				"a slide of %.0f degrees on %.1f is caught by letting go" % [most, soft])
 
 
 func stunts():

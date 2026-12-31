@@ -12,17 +12,22 @@ public partial class VehicleDynamics
     // One row for each machine the new physics can drive. Lock is how far the bars
     // turn the front wheel. Edge is how well the front tire holds sideways against
     // the rear one. The less it does, the wider the machine turns and the harder it
-    // is to spin. Then what the brakes hold in front and behind, in newton metres,
-    // and what the drift lever holds behind. The rear one is weak, since a rear
-    // wheel that locks under full braking lets the tail come round. Reach is how far
-    // a leaning rider moves the centre of mass of the whole, in metres, Hold the
-    // strongest torque they keep the machine upright with, as a share of its weight
-    // on its height, and Throw how hard they turn it in the air, in rad/s².
-    private readonly record struct Handling(double Lock, double Edge, double Front, double Rear, double Lever,
-        double Reach, double Hold, Vector3 Throw);
+    // is to spin. Swing is how much heavier it is to turn round than its parts are,
+    // so that a slide grows and ends slowly enough for a thumb to catch it.
+    // Then what the brakes hold in front and behind, in newton metres, and what the
+    // drift lever holds behind. The rear one is weak, since a rear wheel that locks
+    // under full braking lets the tail come round. Ease is the share of the front
+    // brake a rider lets go of with the bars all the way over, because a turned
+    // wheel that brakes pushes the nose out of the bend.
+    // Reach is how far a leaning rider moves the centre of mass of the whole, in
+    // metres, Hold the strongest torque they keep the machine upright with, as a
+    // share of its weight on its height, and Throw how hard they turn it in the air,
+    // in rad/s².
+    private readonly record struct Handling(double Lock, double Edge, double Swing, double Front, double Ease,
+        double Rear, double Lever, double Reach, double Hold, Vector3 Throw);
     private static readonly Handling[] Handlings =
     [
-        new(.59, .7, 500, 80, 450, .35, 4, new(14, 7, 9))
+        new(.59, .75, 1.75, 500, .8, 50, 450, .35, 4, new(14, 7, 9))
     ];
     // What a turn in the air loses in a second once the rider lets it be. Half of
     // it is gone after .45 s.

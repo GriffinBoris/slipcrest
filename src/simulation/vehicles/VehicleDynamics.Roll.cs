@@ -82,7 +82,7 @@ public partial class VehicleDynamics
             else if (w.front) leftWake = wet.Height;
 
             double drive = w.front ? 0 : torque / (_quad ? 2 : 1);
-            double brake = w.front ? handling.Front * Brake : handling.Rear * Brake + handling.Lever * Drift;
+            double brake = w.front ? handling.Front * Brake * (1 - handling.Ease * Abs(BarInput)) : handling.Rear * Brake + handling.Lever * Drift;
             w.roost = default;
             w.slip = w.shear = w.plow = w.lateral_slip = 0;
             w.strike = Max(0, w.strike - _dt * 7);
