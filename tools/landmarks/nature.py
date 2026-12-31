@@ -290,7 +290,8 @@ def limb(kit, path, radius, seed, sides=11, twist=2.0, bend=0.05, flat=1.0):
     line = line + bend * np.stack([noise(np.stack([s, 0 * s + k], -1), 1.0, seed + k, 2) for k in range(3)], 1) * smooth(0, 0.4, s)[:, None]
     r = np.interp(s, way, radius)
     t = unit(np.gradient(line, axis=0))
-    side = unit(np.cross(t, Y + 0.01 * X))
+    # Seen from the side it lies along, or the rings of an upright trunk would spin.
+    side = unit(np.cross(t, Y + 0.01 * X if abs(line[-1] - line[0])[1] < 0.9 * way[-1] else X))
     up = np.cross(side, t)
     a = np.linspace(0, 2 * np.pi, sides + 1)
     A = a[None] + (s / max(way[-1], 0.1) * twist)[:, None]
@@ -368,7 +369,13 @@ def drowned(kit):
         x = np.cos(lean_) * sway * (np.maximum(h, 0) / high) ** 1.5 + bent[:, 0] * (h > 0.2 * high)
         z = np.sin(lean_) * sway * (np.maximum(h, 0) / high) ** 1.5 + bent[:, 1] * (h > 0.2 * high)
         trunk = np.stack([x, h, z], 1)
-        limb(kit, trunk, np.array((1.55, 1.30, 1.0, 0.82, 0.62, 0.38, 0.13 if k < 3 else 0.55)) * thick, 600 + 20 * k, 11, 1.2, 0.07)
+        limb(kit, trunk, np.array((1.25, 1.18, 1.0, 0.84, 0.64, 0.40, 0.13 if k < 3 else 0.55)) * thick, 600 + 20 * k, 13, 0.25, 0.07)
+        # Roots run out from it and dive into the mud.
+        for i in range(6 + k % 2):
+            a, long = i * 6.28 / (6 + k % 2) + rng.normal(0, 0.22), thick * rng.uniform(4.2, 7.5)
+            d = np.array((np.cos(a), 0, np.sin(a)))
+            q = np.outer(np.array((0.35 * thick, 1.15 * thick, 0.42 * long, 0.72 * long, long)), d) + np.outer(np.array((2.3, 1.15, 0.42, 0.10, -1.6)) * thick, Y) + rng.normal(0, 0.16 * thick, (5, 3)) * (1, 0, 1)
+            limb(kit, q, np.array((0.50, 0.46, 0.32, 0.22, 0.10)) * thick * rng.uniform(0.8, 1.15), 640 + 20 * k + i, 8, 0.2, 0.03)
         for i in range(boughs):
             at = high * (rng.uniform(0.34, 0.97) if k < 3 else rng.uniform(0.5, 0.8))
             foot = np.array([np.interp(at, h, trunk[:, c]) for c in (0, 1, 2)])
