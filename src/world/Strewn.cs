@@ -50,7 +50,7 @@ public partial class Strewn : Node3D
         new(["wrack2"], 2.3, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(4 * (Weeds(at) - .24), 0, 1) * Clamp(5 * (.62 - Weeds(at)), 0, 1) * .8, .6f, 1.4f, 1, .002f, .35f, true, Sea.High - .04, .08),
         new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Sea.High, .32),
         new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22),
-        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => at.Land.Gravel * (.8 * Talus(at, ground) + .10 * Clump(at, 40, 9)), .35f, 2.1f, .9f, .05f),
+        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => at.Land.Gravel * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f),
         new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
         new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f)
     ];
@@ -67,16 +67,18 @@ public partial class Strewn : Node3D
     private static double Strand(in Spot at) => at.Land.Sand * Above(at.Height, Sea.High + .15) * Below(at.Height, Sea.High + 1.7) * Below(at.Slope, .3) * Below(at.Land.Inland, 90);
 
     // What falls from a wall lies at its foot and leaves the middle of a canyon free.
-    private static double Talus(in Spot at, Func<double, double, double> ground)
+    private static double Talus(in Spot at, Func<double, double, double> ground) => at.Slope > .75 ? 0 : Clamp((Steep(at, ground) - .75) / .6, 0, 1);
+
+    // The steepest rise around a place, over eleven metres.
+    private static double Steep(in Spot at, Func<double, double, double> ground)
     {
-        if (at.Slope > .75) return 0;
         double steep = 0;
         for (int i = 0; i < 8; i++)
         {
             var (z, x) = SinCos(i * PI / 4);
             steep = Max(steep, (ground(at.X + 11 * x, at.Z + 11 * z) - at.Height) / 11);
         }
-        return Clamp((steep - .75) / .6, 0, 1);
+        return steep;
     }
 
     /// <summary>A number from zero to one for a square of the map.</summary>

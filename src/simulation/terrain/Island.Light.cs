@@ -22,12 +22,7 @@ internal static partial class Island
     internal static Image ShoreImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba16, Bytes(Shores));
     internal static Image SwellImage() => Image.CreateFromData(Broad, Broad, false, Image.Format.R16, Bytes(Swells));
 
-    internal static Image TintImage()
-    {
-        var image = Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, Tints);
-        image.GenerateMipmaps();
-        return image;
-    }
+    internal static Image TintImage() => Mipped(Tints, Coarse, Coarse);
 
     /// <summary>Sand, turf, litter and mud in one image. Lava, sandstone, salt and gravel in the other.</summary>
     internal static Image[] CoverImages()
@@ -71,18 +66,12 @@ internal static partial class Island
         Parallel.For(0, Fine, row =>
         {
             // Noise hides the steps of eight bits on long, low slopes.
-            uint noise = (uint)row * 2654435769u | 1;
+            uint noise = Grain(row);
             int up = Max(row - 1, 0), down = Min(row + 1, Fine - 1), high = Max(row - reach, 0), low = Min(row + reach, Fine - 1);
             for (int i = 0, at = row * Fine * 4; i < Fine; i++, at += 4)
             {
                 float At(int x, int y) => Raw(2 * (Clamp(x, 0, Fine - 1) + y * Fine)) / 128f;
-                float x = (At(i - 1, row) - At(i + 1, row)) / 4, z = (At(i, up) - At(i, down)) / 4;
-                float scale = 127.5f / MathF.Sqrt(1 + x * x + z * z);
-                noise ^= noise << 13;
-                noise ^= noise >> 17;
-                noise ^= noise << 5;
-                light[at] = (byte)(127.5f + x * scale + (noise & 0xffff) / 65536f);
-                light[at + 1] = (byte)(127.5f + z * scale + (noise >> 16) / 65536f);
+                Lean(light, at, (At(i - 1, row) - At(i + 1, row)) / 4, (At(i, up) - At(i, down)) / 4, ref noise);
                 float bend = 4 * At(i, row) - At(i - reach, row) - At(i + reach, row) - At(i, high) - At(i, low);
                 light[at + 2] = (byte)(127.5f + 127 * Clamp(bend / 14, -1, 1));
                 float shut = 0;
@@ -96,9 +85,40 @@ internal static partial class Island
                 light[at + 3] = (byte)(255 * (1 - shut / 8));
             }
         });
-        var grade = Image.CreateFromData(Fine, Fine, false, Image.Format.Rgba8, light);
-        grade.GenerateMipmaps();
-        return [grade, .. rims.Select(rim => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, rim))];
+        // The sheet has the same in its own cells. Bend and sky change slowly and come from the survey.
+        var close = new byte[4 * Columns * Rows];
+        Parallel.For(0, Rows, row =>
+        {
+            uint noise = Grain(row);
+            for (int i = 0, at = 4 * row * Columns; i < Columns; i++, at += 4)
+            {
+                double x = Left + .5 * i, z = Top + .5 * row;
+                Lean(close, at, (float)(Height(x - .5, z) - Height(x + .5, z)), (float)(Height(x, z - .5) - Height(x, z + .5)), ref noise);
+                int near = 4 * ((int)(x + Half) / 2 + (int)(z + Half) / 2 * Fine);
+                (close[at + 2], close[at + 3]) = (light[near + 2], light[near + 3]);
+            }
+        });
+        return [Mipped(light, Fine, Fine), .. rims.Select(rim => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, rim)), Mipped(close, Columns, Rows)];
+    }
+
+    private static Image Mipped(byte[] data, int wide, int tall)
+    {
+        var image = Image.CreateFromData(wide, tall, false, Image.Format.Rgba8, data);
+        image.GenerateMipmaps();
+        return image;
+    }
+
+    private static uint Grain(int row) => (uint)row * 2654435769u | 1;
+
+    // The ground part of a normal, from what the ground falls per metre.
+    private static void Lean(byte[] light, int at, float x, float z, ref uint noise)
+    {
+        float scale = 127.5f / MathF.Sqrt(1 + x * x + z * z);
+        noise ^= noise << 13;
+        noise ^= noise >> 17;
+        noise ^= noise << 5;
+        light[at] = (byte)(127.5f + x * scale + (noise & 0xffff) / 65536f);
+        light[at + 1] = (byte)(127.5f + z * scale + (noise >> 16) / 65536f);
     }
 
     // Walk every line of the grid from its far end toward the viewer and keep the

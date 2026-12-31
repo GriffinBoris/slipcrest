@@ -138,7 +138,7 @@ H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, sta
 # ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
 isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32))
 places.meadow(isle, plain, strip); places.fray(isle, (plain, salt, smooth(1.75, 1.15, glass), stone), np.maximum(smooth(.28, .5, slope), smooth(.8, 1, strip)))
-dug, wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks, erg); H2, stand = isle.high, isle.stand
+(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks, erg); H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))
@@ -160,7 +160,7 @@ def big(mask):
     return away(away(~mask) > 12) < 12.1
 above = big(above); above = ~big(~above); far = away(~above) - away(above); inshore = far[::2, ::2]
 swell = np.sqrt(surf.heights(-inshore) / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
-H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); scale(np.maximum(H2, -60)).tofile(OUT / 'height.bin')
+H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); high = scale(np.maximum(H2, -60)); high.tofile(OUT / 'height.bin'); (OUT / 'sheet.bin').write_bytes(pit.sheet(high / 128. - 64))
 sill, passed, shelf = surf.shoal(np.where(stack > .1, depth, H2[::2, ::2]), inshore); u16 = lambda a: np.clip(np.rint(a), 0, 65535).astype('<u2')
 np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60) * 1024), u16(shelf * 262144)]).tofile(OUT / 'shore.bin'); u16(65535 * swell[::4, ::4]).tofile(OUT / 'swell.bin')
 def lines(name, rows):
