@@ -1,6 +1,7 @@
 #nullable disable
 using Godot;
 using GArray = Godot.Collections.Array;
+using Slipcrest.Rendering.Effects;
 using Slipcrest.Rendering.Terrain;
 
 namespace Slipcrest.Runtime;
@@ -32,6 +33,7 @@ public partial class GroundMesh : MeshInstance3D
     private ForestView _woodland;
     private Turf _turf;
     private readonly ShaderMaterial _blades = new();
+    private StormGrains _grains;
     public Undergrowth plants = new Undergrowth();
     public ShaderMaterial grass = new ShaderMaterial();
     public ShaderMaterial scrub = new ShaderMaterial();
@@ -169,6 +171,7 @@ public partial class GroundMesh : MeshInstance3D
         drift.Shader = GD.Load<Shader>("res://shaders/blowing_sand.gdshader");
         dust.MaterialOverride = drift;
         AddChild(dust);
+        AddChild(_grains = new StormGrains((uint)layer));
         plants.setup(layer, CustomAabb, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
         _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
@@ -260,6 +263,7 @@ public partial class GroundMesh : MeshInstance3D
     public void atmosphere(int index)
     {
         bind_surface("climate", index);
+        _grains.Climate(index);
     }
 
     public void sunlight(double gold, double night)
@@ -296,6 +300,7 @@ public partial class GroundMesh : MeshInstance3D
     {
         _woodland ??= new ForestView(this, _blades);
         wind_at(model.wind_frame);
+        _grains.Follow(model.soil, pos);
         TimeSurf(model.soil.SeaClock);
         _holes.Sync(this, material, new(pos.X, pos.Z));
         Position = new Vector3(pos.X, 0, pos.Z);
