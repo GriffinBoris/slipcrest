@@ -131,7 +131,7 @@ public partial class GarageMenu : RefCounted
             g.activity = RideEvents.FREE;
             if (g.site == RideGame.MARKED && !g.marked_available())
             {
-                g.site = 0;
+                g.site = Places.Beach;
             }
         }
         g.cursor = g.rows().IndexOf(items(g)[0]);

@@ -43,7 +43,9 @@ func game():
 
 func mode_picker():
 	var g = game()
+	g.site=spec.RideGameMarked
 	g.press(-2,"ok")
+	expect(g.site==spec.PlaceIds[0],"a marked start that is gone gives way to the beach")
 	for mode in [spec.ModePickerSolo,spec.ModePickerSplit]:
 		g.press(-2,"up")
 		expect(g.rows()[g.cursor]=="Drop zone","up to drop from Free ride")
@@ -371,8 +373,6 @@ func multi():
 			r._score(a,DT)
 			expect(r.score>=31.,"clean landing")
 	r.clear()
-	a.session.target=2
-	a.session.pick(a,"cam")
 	r.kind=spec.RallyCourse
 	var right := InputEventJoypadButton.new()
 	right.button_index=JOY_BUTTON_DPAD_RIGHT
@@ -390,6 +390,8 @@ func multi():
 	Input.parse_input_event(up)
 	Input.flush_buffered_events()
 	r.clear()
+	a.session.target=2
+	a.session.pick(a,"cam")
 	expect(a.session.focus(a)==peer.model,"spectate")
 	a.session.room._notice('{"roster":[[1,0]]}')
 	a.session.tick(a)
