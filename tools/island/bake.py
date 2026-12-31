@@ -60,7 +60,7 @@ m = np.clip(np.maximum(smooth(95, 20, land) * smooth(9, 3, h) * smooth(.8, .45, 
 tint = tint * (1 - m[..., None]) + beachy.astype(np.float32) * m[..., None]; share *= 1 - m; share[SAND] += m
 over(smooth(1.75, 1.15, glass) * .95, [.93, .90, .82], SAND)
 over(mud * .95 * (1 - .25 * smooth(.3, 1., n2)), [.27, .215, .155], MUD); over(mud * smooth(.2, .9, n2 + .4 * n3) * .7, [.17, .145, .115])
-over(salt * (.93 + .05 * n3), [.93, .91, .88], SALT); over(salt * smooth(.5, 1.1, n2) * .5, [.80, .66, .60])
+salty = salt * smooth(8, 4, h + n3); over(salty * (.93 + .05 * n3), [.93, .91, .88], SALT); over(salty * smooth(.5, 1.1, n2) * .5, [.80, .66, .60])
 under = np.clip(-h / 1.5, 0, 1) * (1 - np.clip(share[LAVA] + share[STONE], 0, 1)); over(under, np.where(west > 0, 1, 1) * (np.array([.72, .68, .52]) * (1 - west) + np.array([.15, .14, .14]) * west), SAND)
 growth = np.clip(wet * 1.15 * smooth(-.9, .3, n1 + .8 * n2) + .35 * share[TURF], 0, 1) * (1 - share[SAND]) * smooth(1., 4., h)
 moisture = np.clip(np.maximum(.75 * wet, np.maximum(mud, smooth(3, .3, h))), 0, 1) * (1 - .8 * erg)
@@ -137,6 +137,7 @@ H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, sta
 
 # ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
 isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32))
+places.meadow(isle, plain, strip); places.fray(isle, (plain, salt, smooth(1.75, 1.15, glass), stone), np.maximum(smooth(.28, .5, slope), smooth(.8, 1, strip)))
 dug, wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')

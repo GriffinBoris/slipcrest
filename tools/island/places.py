@@ -4,7 +4,7 @@ tracks lie, so nothing here moves a track.
 Everything here is x east and z south, as in the game, on windows of the two-metre grid.
 Materials have four metres, so a mask is averaged on its way there."""
 import numpy as np
-from shape import HALF, OY, mix, noise, smooth
+from shape import CELL, HALF, N, OY, blur, mix, noise, smooth
 SAND, TURF, LITTER, MUD, LAVA, STONE, SALT, GRAVEL = range(8)
 
 
@@ -66,6 +66,32 @@ def away(w, points):
 
 
 def shelf(h, road, off, cut, fill): return np.clip(h, road - fill * off, road + cut * off)
+
+
+# ---- borders
+def fray(isle, regions, still):
+    """Let one ground run into the next. Near the border of each region everything that lies on the survey is
+    fetched from three places some way off, and those ways wind, so a smooth outline breaks into tongues, bays
+    and patches, with their plants. Now one of the three counts more, now another: an even mix would be a grey film. Where still is one, nothing moves. The heights stay as they are."""
+    near = np.zeros_like(still)
+    for region in regions: b = blur(region.astype('f4'), 75); near = np.maximum(near, smooth(.03, .36, 2 * np.minimum(b, 1 - b)))
+    j, i = np.nonzero(near * (1 - still) > .01); m = (near * (1 - still))[j, i] / CELL; layers = (*isle.share, *(isle.tint[..., k] for k in range(3)), isle.moisture, isle.loose, isle.growth); found = np.zeros((len(layers), len(i)), 'f4')
+    part = np.stack([np.exp(2.6 * noise(38, 531 + way, 3)[j, i]) for way in range(3)]); part /= part.sum(0)
+    for way in range(3):
+        x, y = (np.clip(from_ + m * sum(a * noise(wave, 401 + 40 * way + 10 * k + n, 2)[j, i] for n, (wave, a) in enumerate(((280, 125), (100, 72), (36, 30), (13, 10)))), 0, N - 1.01) for k, from_ in enumerate((i, j)))
+        c, r = x.astype(int), y.astype(int); f, g = x - c, y - r
+        for a, into in zip(layers, found): into += ((a[r, c] * (1 - f) + a[r, c + 1] * f) * (1 - g) + (a[r + 1, c] * (1 - f) + a[r + 1, c + 1] * f) * g) * part[way]
+    for a, new in zip(layers, found): a[j, i] = new
+
+
+def meadow(isle, plain, strip):
+    """A grass plain is not of one colour, and moss creeps over an airstrip nobody uses. It stays firm: people race there."""
+    dry, lush, small = noise(230, 451, 3), noise(170, 452, 3), noise(22, 453, 2)
+    def lay(mask, colour, kind=None):
+        m = np.clip(mask, 0, 1)[..., None]; isle.tint += (np.asarray(colour, 'f4') - isle.tint) * m
+        if kind is not None: isle.share *= 1 - m[..., 0]; isle.share[kind] += m[..., 0]
+    lay(plain * smooth(.1, .9, lush + .3 * small) * .75, [.43, .43, .22]); lay(plain * smooth(.1, .9, dry + .3 * small) * .7, [.57, .50, .32]); lay(plain * .25, [.50, .47, .26])
+    lay(plain * smooth(.02, .3, strip) * smooth(.2, 1.2, noise(75, 454, 2) + .7 * small) * .5, [.52, .49, .265])
 
 
 # ---- the gravel pit
