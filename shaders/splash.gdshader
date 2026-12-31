@@ -1,22 +1,26 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_schlick_ggx, shadows_disabled;
 // Water in the air. It leaves as a clear film, which tears into holes and strings, then
-// flies on as single drops and a cloud of fine spray. All three share the flight of the soil
-// in roost.gdshader. VERTEX is a corner, or in a film the end of the strip, how high the
-// water left and which side. UV is the turn when little is thrown and the place in a row of
-// beads, UV2 a chance and the kind: fine spray, a single drop or a film. See
-// WheelSpray.Water.cs.
+// flies on as single drops and a cloud of fine spray. The faster it leaves, the sooner air
+// beats it into clusters of white drops, which fly apart until each drop falls alone. All
+// share the flight of the soil in roost.gdshader. VERTEX is a corner, or in a film the end
+// of the strip, how high the water left and which side. UV is the turn when little is thrown
+// and the place in a row of beads, UV2 a chance and the kind: fine spray, a single drop, a
+// film or a cluster. See WheelSpray.Water.cs.
 #include "res://shaders/roost.gdshaderinc"
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 
-const float DROP=1.,FILM=2.;
+const float DROP=1.,FILM=2.,CLUSTER=3.;
+// How many drops a cluster has across.
+const float ACROSS=30.;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 body_ball; // The machine, and how far it reaches
 varying flat float kind;
 varying vec2 corner; // From the middle to 1, or in a film how high it holds together
 // How much water the eye looks through, metres over the water that it left and its age. Then
-// the length of a film in metres, the width of a drop in pixels, or how far flecks draw out.
+// the length of a film in metres, the width of a drop in pixels, how far flecks draw out or
+// how much sun reaches a cluster.
 varying vec4 state;
 // The place in a pattern that belongs to the whole throw, so no piece shows on its own:
 // metres beside its middle for spray, height and pulse of the lugs for a film.
@@ -24,6 +28,7 @@ varying vec2 at_pattern;
 varying vec2 flow; // Metres along the flight and across it for spray, from the middle of a drop
 // The colour of the water in this light, and how clear it is.
 varying vec4 tinted;
+varying flat vec3 cells; // The room of one drop in a cluster, along the flight and across it, and a chance
 
 void vertex(){
 	kind=UV2.y;
@@ -44,10 +49,11 @@ void vertex(){
 	float span=ring ? .05 : max(step_pulse.x,distance(from,to)/12.);
 	vec3 stain=unpack(INSTANCE_CUSTOM.z);
 	tinted=vec4(stain,smoothstep(.35,.80,stain.g));
+	float air=INSTANCE_CUSTOM.y;
 	if(kind==FILM){
 		float k=VERTEX.x,high=.94*VERTEX.y,side=pushed(open) ? 0. : VERTEX.z,mass=mix(amount.x,amount.y,k),age=max(0.,strip_age-k*step_pulse.x);
 		// The more water there is, the longer it holds together. Worn is its age in that sense.
-		float worn=age/(.80+.24*min(mass,3.));
+		float worn=age*(1.+9.*air)/(.80+.24*min(mass,3.));
 		// Water that is pushed aside is one film, a tail has two.
 		bool spare=pushed(open) && VERTEX.z>0.;
 		VERTEX=vec3(0.);
@@ -67,6 +73,44 @@ void vertex(){
 			NORMAL=mat3(VIEW_MATRIX)*(area>1e-6 ? face/area : vec3(0.,1.,0.));
 			tinted.rgb*=open_shade(p);
 			VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
+		}
+	}
+	else if(kind==CLUSTER){
+		float lot=fract(from.x*3.7+from.z*5.3),id=UV2.x*157.+lot*61.;
+		vec4 r=chances(id),s=chances(id+19.7);
+		float k=r.x*5.-2.,full=1.-exp(-1.3*mix(amount.x,amount.y,r.x)),age=strip_age-k*step_pulse.x;
+		corner=VERTEX.xy;
+		VERTEX=vec3(0.);
+		if(UV.x<air*(.3+.7*full) && age>.004){
+			float share=fract(UV.x+lot+.08*r.y),side=r.z+s.y-1.;
+			float high=share<.5 ? sqrt(.5*share) : 1.-sqrt(.5-.5*share);
+			high=pushed(open) ? high*.8 : .14+.86*high;
+			vec3 begin=mix(from,to,k),kick=mix(kick0,kick1,clamp(k,0.,1.)),own_kick=kick*mix(.84,1.12,s.z);
+			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.),middle_way=fly(begin,kick,left,open,girth,age,.45,0.,1.);
+			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
+			way.y-=9.81*age;
+			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
+			vec2 along=normalize(pace.xy+vec2(1e-4));
+			float grown=.05+.06*s.w+(.030+.045*r.w)*length(way)*min(age,.8);
+			vec2 size=grown*vec2(1.+min(2.2,.20*length(pace.xy)),.9);
+			// The core is solid. Towards its rim and its top a throw breaks up.
+			float cover=full*(1.7-.7*abs(side)-1.6*abs(high-.45))*smoothstep(.004,.05,age)*(1.-smoothstep(1.2,1.9,age))*smoothstep(1.5,4.5,-seen.z);
+			if(cover>.01 && p.y-from.y>-.12-size.y && seen.z<-.5){
+				flow=corner*size;
+				vec2 put=along*flow.x+vec2(-along.y,along.x)*flow.y;
+				seen.xy+=put;
+				vec3 at=(INV_VIEW_MATRIX*vec4(seen,1.)).xyz,off=at-middle_way;
+				// Some of it is still drawn out into strings.
+				cells=vec3(size.y*(2./ACROSS)*vec2(1.25+3.*smoothstep(.6,.9,s.x),1.),floor(r.y*97.));
+				// The side of the throw that is turned to the sun is white, the other lies in its shade.
+				state=vec4(cover,at.y-from.y,age,.5+.5*dot(off,key_ray)/(.10+.16*length(kick)*age+.5*open.x*age));
+				vec3 still=off+begin-vec3(64.*floor(from.x/64.),from.y,64.*floor(from.z/64.));
+				at_pattern=vec2(abs(INV_VIEW_MATRIX[0].z)>abs(INV_VIEW_MATRIX[0].x) ? still.z : still.x,still.y);
+				// Each cluster is lit like a ball.
+				NORMAL=vec3(put/size.x,.6);
+				tinted.rgb*=open_shade(p);
+				VERTEX=seen;
+			}
 		}
 	}
 	else{
@@ -96,7 +140,7 @@ void vertex(){
 			float pixel=-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),tau,wide;
 			if(drop){
 				// It is a streak as long as it flies in 1/300 s, and never thinner than a pixel.
-				wide=mix(.0013,.0085,bead*bead*bead*bead);
+				wide=mix(.0013,.0085,bead*bead*bead*bead)*(1.+air);
 				size=vec2(.0016*length(pace.xy),0.)+max(wide,.6*pixel);
 				tau=min(1.,wide/(.6*pixel))*smoothstep(.02,.12,age)*(1.-smoothstep(1.5,2.,age));
 				wide/=pixel;
@@ -105,7 +149,7 @@ void vertex(){
 				float grown=(.09+.09*s.w)*(1.+3.2*age)+.055*length(way)*min(age,.5);
 				// It is drawn out along its flight.
 				size=grown*vec2(1.+min(.7,.12*length(pace.xy)),1.);
-				tau=.6*min(mass,2.5)*span*smoothstep(.02,.22,age)/(grown*grown+.01);
+				tau=mix(.6,.2,air)*min(mass,2.5)*span*smoothstep(.02,.22,age)/(grown*grown+.01);
 				wide=clamp(.002*length(pace.xy)/pixel,1.,4.);
 			}
 			tau*=smoothstep(.7,2.4,-seen.z);
@@ -138,6 +182,22 @@ float strings(float along,vec2 across,float level){
 	return mix(texture(cloud_cells,vec2(along*m,0.)+across,.6).r,texture(cloud_cells,vec2(along*m*2.+.37,0.)+across,.6).r,smoothstep(.3,.7,fract(level)));
 }
 
+// One layer of the drops of a cluster: how much one covers this point, and its tone. Each
+// stays within its own cell, so while the cells are small they touch. No row of cells lines
+// up with the next. A drop wider than a few pixels is clear inside and bright at its rim.
+vec2 drops(vec2 p,vec2 cell,float wide,float dense,float pixel,float salt){
+	vec2 g=p/cell;
+	g.x+=chance(vec2(floor(g.y),salt));
+	vec2 id=floor(g);
+	float c=chance(id+salt),lot=fract(c*131.),d=fract(c*57.);
+	wide*=.3+d*d*d;
+	float drawn_wide=max(min(wide,.49*cell.y),.7*pixel),slack=max(0.,.5-drawn_wide/cell.y);
+	vec2 off=(fract(g)-.5-(vec2(lot,fract(c*311.))*2.-1.)*slack)*cell.y;
+	float r=length(off)/drawn_wide,edge=.5*pixel/drawn_wide,lens=smoothstep(2.5,6.,drawn_wide/pixel);
+	float cover=smoothstep(1.+edge,1.-edge,r)*min(1.,1.5*wide*wide/(drawn_wide*drawn_wide))*step(c,dense);
+	return vec2(cover*mix(1.,.55+.45*r*r,lens),lot-.5+lens*(.6*r*r-.5+step(length(off-vec2(.3,-.35)*drawn_wide),.25*drawn_wide)));
+}
+
 // Puts a colour with this cover on top of what is there.
 vec4 over(vec4 under,vec3 c,float a){
 	float all=a+under.a*(1.-a);
@@ -149,7 +209,8 @@ void fragment(){
 	// Clear water is blue-green where it is thick, and white where it breaks up or mirrors the
 	// sky. Water full of silt stays brown and hides more.
 	float clear=tinted.w;
-	vec3 deep=tinted.rgb*mix(vec3(.75),vec3(.22,.46,.52),clear),foam=mix(tinted.rgb*1.25,vec3(.72,.94,1.18)*max(tinted.b,tinted.g),.85*clear);
+	vec3 silt=tinted.rgb*mix(vec3(.85),tinted.rgb/max(tinted.g,1e-3),.85);
+	vec3 deep=mix(silt*.6,tinted.rgb*vec3(.22,.46,.52),clear),foam=mix(silt*1.1,vec3(.72,.94,1.18)*max(tinted.b,tinted.g),.85*clear);
 	vec4 look=vec4(deep,0.);
 	if(kind==FILM){
 		// Ridges run along the flight, though never quite side by side. Torn, they are the strings.
@@ -179,6 +240,18 @@ void fragment(){
 		// Seen from its edge it would be a hard line.
 		look.a*=cover*(1.-smoothstep(.20,.48,age))*smoothstep(.02,.16,abs(dot(normalize(NORMAL),VIEW)));
 	}
+	else if(kind==CLUSTER){
+		float rim=dot(corner,corner);
+		if(rim>1.) discard;
+		// The whole throw has thick and thin places. Where it is thin no drops fly.
+		float large=field(at_pattern*vec2(.8,1.)),lump=field(at_pattern*vec2(2.4,2.9)+.37);
+		float dense=min(1.,state.x*1.5*smoothstep(.34,.60,.5*large+.5*lump+.22*(state.x-.7)+.25*smoothstep(.25,.0,state.z)))*clamp(1.3-1.3*rim-1.4*(.55-lump),0.,1.);
+		vec2 one=drops(flow,cells.xy,.010,dense,pixel,cells.z),two=drops(flow+.37*cells.xy,cells.xy*2.1,.015,dense*.7,pixel,cells.z+41.);
+		float tone=two.x>.5 ? two.y : one.y,sun=clamp(state.w+.08*dot(normalize(NORMAL),mat3(VIEW_MATRIX)*key_ray)+.45*tone+.5*(lump-.5),0.,1.);
+		vec3 snow=mix(silt,vec3(1.02,1.06,1.10)*max(tinted.b,tinted.g),clear);
+		look=vec4(snow*mix(mix(vec3(.42),vec3(.31,.42,.53),clear),vec3(1.),sun),1.-(1.-one.x)*(1.-two.x));
+		through=mix(.2,.6,clear)*(1.-dense);
+	}
 	else if(kind==DROP){
 		float r=length(corner);
 		if(r>1.) discard;
@@ -207,10 +280,12 @@ void fragment(){
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 ground=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	look.a*=clamp((VERTEX.z-ground.z/ground.w)/.10,0.,1.)*smoothstep(-.05,.10,state.y);
-	// An eye that follows looks through what flies between it and its machine.
-	vec3 body=(VIEW_MATRIX*vec4(body_ball.xyz,1.)).xyz,ray=-VIEW;
+	// An eye that follows looks through what flies between it and its machine. What a tire
+	// throws out behind it only gives way before the rider.
+	bool behind=kind==CLUSTER;
+	vec3 body=(VIEW_MATRIX*vec4(body_ball.xyz+vec3(0.,behind ? .45 : 0.,0.),1.)).xyz,ray=-VIEW;
 	vec2 ahead=normalize((mat3(INV_VIEW_MATRIX)*ray).xz+vec2(1e-4));
-	look.a*=1.-.92*smoothstep(.55,.88,-dot(ahead,axis))*smoothstep(1.7,.7,length(cross(ray,body))/body_ball.w)*smoothstep(0.,.8,VERTEX.z-body.z)*smoothstep(12.,8.,-body.z);
+	look.a*=1.-.92*smoothstep(.55,.88,-dot(ahead,axis))*smoothstep(behind ? 1. : 1.7,behind ? .5 : .7,length(cross(ray,body))/body_ball.w)*smoothstep(0.,.8,VERTEX.z-body.z)*smoothstep(12.,8.,-body.z);
 	ALBEDO=look.rgb;
 	ALPHA=look.a;
 	ROUGHNESS=1.;

@@ -29,6 +29,7 @@ public partial class WheelSpray
     // tire at which the tread leaves the ground.
     private readonly double[] _open = new double[Streams], _tread = new double[4];
     private readonly bool[] _throws = new bool[Streams];
+    private readonly (double From, double To, double Share)[] _burst = new (double, double, double)[Streams];
     private Vector3 _middle, _drift;
     private Vector4 _body;
     private Vector2 _axis = Vector2.Down;
@@ -204,7 +205,7 @@ public partial class WheelSpray
             // The hardest slides would shoot it over the trees, so both speeds level off.
             kick = Level(kick.Slide(Vector3.Up), 12) + Vector3.Up * Level(new(0, kick.Y * Mathf.Sqrt(size), 0), 10).Y;
             aim = new(Steady(m, i, _contact[i]!.Value, dt), kick, 0, 5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length(), (float)(amount * size), (float)spread,
-                Heading(m.Orientation.Z), (float)tire.width, _soil[i], _colour[i], (float)tire.moisture, (float)_tread[i]);
+                Heading(m.Orientation.Z), (float)tire.width, _soil[i] with { Air = Beaten(kick) }, _colour[i], (float)tire.moisture, (float)_tread[i]);
         }
         if (!Stream(i, aim, _origin[i], dt)) return;
         // The plume points from the tire to where its soil falls behind.
@@ -223,6 +224,9 @@ public partial class WheelSpray
     }
 
     private const float Least = .012f;
+
+    // Water that leaves slowly stays whole. The faster it leaves, the more air tears it up.
+    private static float Beaten(Vector3 kick) => (float)Smooth(1.5, 5.5, kick.Length());
 
     private static float Heading(Vector3 nose) => Mathf.PosMod(Mathf.Atan2(nose.X, nose.Z), Mathf.Tau);
 
@@ -255,13 +259,19 @@ public partial class WheelSpray
         _pulse[i] += dt * aim.Pulse;
         // No two lugs find the same grip, so the plume is uneven. It swells when it starts.
         double grip = 1 + .11 * Sin(_pulse[i] * .53 + i) + .09 * Sin(_pulse[i] * 1.31 + 2 * i) + .06 * Sin(_pulse[i] * 2.7);
+        // Water breaks off in bursts, and no two last equally long.
+        ref var burst = ref _burst[i];
+        burst.Share += dt * (5 + 14 * burst.To);
+        if (burst.Share >= 1) burst = (burst.To, _rng.Randf(), 0);
+        double wild = (double.Lerp(burst.From, burst.To, burst.Share * burst.Share * (3 - 2 * burst.Share)) - .5) * aim.Soil.Water;
         var now = aim with
         {
-            Kick = _kick[i] * (float)grip, Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
-            Amount = aim.Amount * (float)Smooth(-.03, .24, _clock - _began[i]), Spread = (float)_open[i]
+            Kick = _kick[i] * (float)(grip * (1 + .55 * wild)), Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
+            Amount = aim.Amount * (float)(Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]
         };
-        // The newest moment stays with the tire until its strip is long enough.
-        bool follows = _count[i] > 1 && _clock - _moments[Slot(i, _count[i] - 2)].Born < Step;
+        // The newest moment stays with the tire until its strip is long enough. Water flies
+        // in larger pieces than soil and gets by with half as many.
+        bool follows = _count[i] > 1 && _clock - _moments[Slot(i, _count[i] - 2)].Born < Step * (1 + aim.Soil.Water);
         if (follows) Newest(i) = now;
         else
         {
@@ -295,26 +305,28 @@ public partial class WheelSpray
         Sheets.Clear();
         Lumps.Clear();
         Water.Clear();
+        Falls.Clear();
         Span<float> row = stackalloc float[SprayBatch.Stride];
         // What the frame and the front tires throw lies behind the rest for a camera that follows,
         // and so does the newest strip of each stream.
         for (int i = 0; i < _crown.Length; i++)
-            if (_crown[i].To.Amount > 0) Strip(row, _crown[i].From, _crown[i].To, false);
+            if (_crown[i].To.Amount > 0) Strip(row, _crown[i].From, _crown[i].To, false, Falls);
         for (int i = Streams - 1; i >= 0; i--)
             for (int n = _count[i] - 1; n >= Max(1, _count[i] - Reach + 2); n--)
-                Strip(row, _moments[Slot(i, n - 1)], _moments[Slot(i, n)], n % Curtain == 0);
+                Strip(row, _moments[Slot(i, n - 1)], _moments[Slot(i, n)], n % Curtain == 0, Water);
         Sheets.Draw();
         Lumps.Draw();
         Water.Draw();
+        Falls.Draw();
     }
 
-    private void Strip(Span<float> row, in Moment a, in Moment b, bool curtain)
+    private void Strip(Span<float> row, in Moment a, in Moment b, bool curtain, SprayBatch splash)
     {
         double age = _clock - a.Born, step = b.Born - a.Born;
         float water = b.Soil.Water;
         // The highest drops of water rain down long after its patches are mist. See splash.gdshader.
         if (age > Mathf.Lerp(Longest, 2, water) || a.Amount + b.Amount <= 0 || step > .1 || a.At.DistanceSquaredTo(b.At) > 25) return;
-        if (age > Mathf.Lerp(.35f, .15f, water) + .34f * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || Water.Full) return;
+        if (age > Mathf.Lerp(.35f, .15f, water) + .34f * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || splash.Full) return;
         (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
         (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
         (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
@@ -322,7 +334,12 @@ public partial class WheelSpray
             SprayBatch.Pair(b.Spread / 8, b.Tread / PI), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Shade(Fresh(b)),
             SprayBatch.Pair(.5 * Max(b.Wet, water) + .5 * water, b.Width) * (curtain ? -1 : 1));
         // Soil flies as a sheet and water as torn patches. A puddle throws both.
-        if (water > .1f) Weigh(row, Water.Add(), a, b, water);
+        if (water > .1f)
+        {
+            var drops = splash.Add();
+            Weigh(row, drops, a, b, water);
+            drops[17] = b.Soil.Air;
+        }
         if (water > .85f) return;
         Weigh(row, Sheets.Add(), a, b, 1 - water);
         // Fine sand has no pieces.

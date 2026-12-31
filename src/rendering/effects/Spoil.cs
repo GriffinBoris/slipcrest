@@ -21,6 +21,9 @@ internal readonly record struct Spoil
     internal float Sticky { get; init; }
     /// <summary>The share of water, from soil at 0 to nothing but water at 1.</summary>
     internal float Water { get; init; }
+    /// <summary>How much air is beaten into the water: from a clear sheet at 0 to a white jet
+    /// of drops at 1.</summary>
+    internal float Air { get; init; }
     /// <summary>How much of the colour seen from afar is the soil and not what grows on it.</summary>
     internal float Bare { get; init; }
     /// <summary>From round lumps to thin plates.</summary>
@@ -59,7 +62,7 @@ internal readonly record struct Spoil
     /// its bed is muddy, and the deeper it is the less of the bed gets into it.</summary>
     internal Spoil In(float water, double depth, ref Color colour)
     {
-        colour = colour.Lerp(Pale, water * (1 - .82f * Silt * (1 - (float)Smooth(.1, .5, depth))));
+        colour = colour.Lerp(Pale, water * (1 - (float)Smooth(0, .8, Silt * (1 - Smooth(.1, .5, depth)))));
         return default(Spoil).Plus(this, 1 - water).Plus(Clear, water);
     }
 

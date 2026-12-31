@@ -7,23 +7,27 @@ namespace Slipcrest.Rendering.Effects;
 
 public partial class WheelSpray
 {
-    private static ArrayMesh? _splashMesh, _leanSplash;
+    private static readonly ArrayMesh?[] _splashes = new ArrayMesh?[4];
 
-    // The water of one strip: patches of fine spray, up to two films and then single drops,
-    // some of them in a row like beads. splash.gdshader says what the numbers mean.
-    private static ArrayMesh SplashMesh(bool lean)
+    // The water of one strip: patches of fine spray, up to two films, clusters of drops and
+    // then single drops, some of them in a row like beads. splash.gdshader says what the
+    // numbers mean. A fall lifts whole water, which has no clusters.
+    private static ArrayMesh SplashMesh(bool fall, bool lean)
     {
-        ref var mesh = ref lean ? ref _leanSplash : ref _splashMesh;
+        ref var mesh = ref _splashes[(fall ? 2 : 0) + (lean ? 1 : 0)];
         if (mesh != null) return mesh;
         const int Row = 5;
-        int patches = lean ? 3 : 6, drops = lean ? 10 : 30, rows = lean ? 4 : 6;
+        var (patches, clusters, drops, rows) = (fall, lean) switch
+        {
+            (true, false) => (6, 0, 30, 6), (true, true) => (3, 0, 10, 4), (false, false) => (2, 14, 10, 4), _ => (1, 7, 5, 3)
+        };
         var points = new List<Vector3>();
         var turns = new List<Vector2>();
         var kinds = new List<Vector2>();
         var indices = new List<int>();
         for (int i = 0; i < patches; i++) Round(new((i + .5f) / patches, 0), new((i + .5f) / 24, 0));
         // Water that is pushed aside is one film. A tail is as wide as its tire and needs two.
-        foreach (float side in lean ? [0f] : new[] { -.4f, .4f })
+        foreach (float side in fall || lean ? [0f] : new[] { -.4f, .4f })
             for (int n = 0; n <= rows; n++)
                 for (int k = 0; k < 2; k++)
                 {
@@ -32,6 +36,7 @@ public partial class WheelSpray
                     turns.Add(default);
                     kinds.Add(new(0, 2));
                 }
+        for (int i = 0; i < clusters; i++) Round(new((i + .5f) / clusters, 0), new((i + 24.5f) / 24, 3));
         for (int i = 0; i < drops; i++) Round(new((i / Row + .5f) * Row / drops, (i % Row + .5f) / Row), new((patches + i / Row + .5f) / 24, 1));
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -76,9 +81,9 @@ public partial class WheelSpray
         for (int hand = -1; hand <= 1; hand += 2)
         {
             float lean = 1 + .8f * hand * splash.Lean;
-            var kick = on * (.2f * speed) + left * (hand * splash.Out * lean * .95f) + Vector3.Up * (splash.Up * .92f * (.5f + .5f * lean));
+            var kick = on * (.2f * speed) + left * (hand * splash.Out * lean * .95f) + Vector3.Up * (splash.Up * .7f * (.5f + .5f * lean));
             var aim = new Moment(at + left * (hand * .45f * girth), kick, 0, 4 + .9 * speed, clear * splash.Fan * lean * Mathf.Min(3.2f, 1.2f + .11f * speed),
-                .45f * splash.Out, Heading(on), .1f, soil, colour, 1, Aside);
+                .45f * splash.Out, Heading(on), .1f, soil with { Air = Beaten(kick) }, colour, 1, Aside);
             if (Stream(4 + 2 * i + (hand + 1) / 2, aim, aim.At - on * (float)(speed * dt), dt) && _count[0] + _count[1] == 0) Point(new(-on.X, -on.Z), at, dt);
         }
     }
