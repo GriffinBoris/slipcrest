@@ -66,6 +66,9 @@ float wanted(vec3 ray,bool curtain){
 	return curtain ? 1.-smoothstep(.40,.72,beside) : smoothstep(.40,.72,beside);
 }
 
+// Crumbs and mud spread out as they fly, so an old strip cannot stay thick.
+float spread_out(float thick,float heavy,float age){return thick/(1.+9.*heavy*age*thick);}
+
 // Returns the point in the world. The rest goes into the varyings of the same names.
 vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face,out vec4 flight,out vec4 place,out vec2 id){
 	bool curtain=corner.z>1.5;
@@ -99,7 +102,7 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 		float area=max(length(face),1e-5);
 		face/=area;
 		float slant=max(length(up),1e-5);
-		flight=vec4(mass*CURTAIN*body*share/(area+.02),high,side,age0+lag.x);
+		flight=vec4(spread_out(mass*CURTAIN*body*share/(area+.02),heavy,age0+lag.x),high,side,age0+lag.x);
 		place=vec4(slant,dot(aside,up)/slant,area/slant,pulses.x+side*1.7);
 		id=vec2(corner.y,fract(from.x*3.7+from.z*5.3)*.98+1.);
 		return p;
@@ -115,13 +118,14 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	face/=area;
 	float slant=max(length(across),1e-5),age=mix(age0,age1,k);
 	// The room it would fill if every lug threw alike. Where the sheet folds many strips
-	// lie on top of each other and each counts less, or the folds would show as hard lines.
+	// lie on top of each other and each counts less, or the folds would show as hard lines
+	// and solid bars.
 	float drag=slowed(high,heavy),still=exp(-drag*age);
 	vec3 v=launch(mix(kick0,kick1,.5),left,open.x,high,side)*still+wind*((1.-still)*high);
 	v.y-=9.81*(1.-still)/drag;
 	float room=length(cross(to-from-v*step_pulse.x,across))+.0012+.03*step_pulse.x;
 	float squeeze=area/room;
-	flight=vec4(mass*body*share/room*min(squeeze,1./squeeze),high,side,age);
+	flight=vec4(spread_out(mass*body*share/room,heavy,age)*min(squeeze,1./squeeze),high,side,age);
 	place=vec4(slant,dot(along,across)/slant,area/slant,mix(pulse0,pulse1,k));
 	id=vec2(corner.y,fract(from.x*3.7+from.z*5.3+corner.z*.37)*.98);
 	return p;

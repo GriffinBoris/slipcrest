@@ -15,7 +15,7 @@ public partial class WheelSpray
         float Amount, float Spread, float Heading, float Width, Spoil Soil, Color Colour, float Wet, float Tread);
 
     // A strip hands its pulse on to the next one, so it is kept on the grid that Pair() keeps.
-    private const double Step = 1 / 60.0, Longest = 2.2, Lug = 64 / 4095.0, Gap = .08;
+    private const double Step = 1 / 60.0, Longest = 2.2, Lug = 64 / 4095.0, Gap = .08, Follow = 8;
     // One strip in so many carries a curtain. Matches roost.gdshaderinc.
     private const int Curtain = 3;
     // A stream for the tread of each tire. In water every tire and the frame also throw one
@@ -203,13 +203,23 @@ public partial class WheelSpray
             spread *= .75 + .25 * size;
             // The hardest slides would shoot it over the trees, so both speeds level off.
             kick = Level(kick.Slide(Vector3.Up), 12) + Vector3.Up * Level(new(0, kick.Y * Mathf.Sqrt(size), 0), 10).Y;
-            aim = new(_contact[i]!.Value, kick, 0, 5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length(), (float)(amount * size), (float)spread,
+            aim = new(Steady(m, i, _contact[i]!.Value, dt), kick, 0, 5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length(), (float)(amount * size), (float)spread,
                 Heading(m.Orientation.Z), (float)tire.width, _soil[i], _colour[i], (float)tire.moisture, (float)_tread[i]);
         }
         if (!Stream(i, aim, _origin[i], dt)) return;
         // The plume points from the tire to where its soil falls behind.
         Point(new(_kick[i].X - m.Velocity.X, _kick[i].Z - m.Velocity.Z), aim.At, dt);
         Shed(m, i, dt, Newest(i));
+    }
+
+    // On rough ground the spot a tire stands on jumps to and fro across its tread. A sheet
+    // laid along the jumps would hang in folds and look like bars from beside it.
+    private Vector3 Steady(VehicleDynamics m, int i, Vector3 at, double dt)
+    {
+        if (!_throws[i]) return at;
+        var side = m.Orientation.X.Slide(Vector3.Up).Normalized();
+        var path = Newest(i).At + (m.Velocity + m.Spin.Cross(at - m.Position)) * (float)dt;
+        return at + side * ((path - at).Dot(side) * (float)Exp(-dt * Follow));
     }
 
     private const float Least = .012f;
@@ -239,7 +249,7 @@ public partial class WheelSpray
         }
         if (!_throws[i]) (_began[i], _kick[i], _open[i]) = (_clock, aim.Kick, aim.Spread);
         _throws[i] = true;
-        double follow = 1 - Exp(-dt * 15);
+        double follow = 1 - Exp(-dt * Follow);
         _kick[i] = _kick[i].Lerp(aim.Kick, (float)follow);
         _open[i] = double.Lerp(_open[i], aim.Spread, follow);
         _pulse[i] += dt * aim.Pulse;
