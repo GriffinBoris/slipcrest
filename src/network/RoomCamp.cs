@@ -206,37 +206,40 @@ public partial class RoomCamp : RefCounted
             outgoing.Remove(id);
         }
         GDict sent = delivered[id].AsGodotDictionary();
+        Vector3 at = session.peers[id].As<RoomRider>().model.p;
+        Vector2I center = new((int)Math.Floor(at.X / Sand.SPAN), (int)Math.Floor(at.Z / Sand.SPAN));
+        if (outgoing.TryGetValue(id, out var pending) &&
+            (pending.AsGodotArray()[0].AsVector2I() - center).LengthSquared() > 100)
+            outgoing.Remove(id);
         if (!outgoing.ContainsKey(id))
         {
-            Vector3 at = session.peers[id].As<RoomRider>().model.p;
-            Vector2I center = new Vector2I((int)Math.Floor((double)(at.X / Sand.SPAN)), (int)Math.Floor((double)(at.Z / Sand.SPAN)));
-            int best = 101;
+            // Send every nearby patch once before repeating a complete
+            // transfer. Two retries cover dropped or out-of-order chunks.
+            const int attempts = 3;
+            int best = attempts * 101;
             Vector2I key = center;
             for (int z = -10; z < 11; z++)
             {
                 for (int x = -10; x < 11; x++)
                 {
                     int dist = x * x + z * z;
-                    if (dist >= best)
-                    {
-                        continue;
-                    }
+                    if (dist > 100) continue;
                     Vector2I candidate = center + new Vector2I(x, z);
-                    if (saved.ContainsKey(candidate) && !sent.ContainsKey(candidate))
-                    {
-                        key = candidate;
-                        best = dist;
-                    }
+                    if (!saved.ContainsKey(candidate)) continue;
+                    int rank = sent.GetValueOrDefault(candidate, 0).AsInt32() * 101 + dist;
+                    if (rank >= best) continue;
+                    key = candidate;
+                    best = rank;
                 }
             }
-            if (best == 101)
+            if (best == attempts * 101)
             {
                 return @out;
             }
             using var layers = session.ground.read_patch(key);
-            sent[key] = true;
             if (layers.Count == 0)
             {
+                saved.Remove(key);
                 return @out;
             }
             GArray encoded = encode(layers);
@@ -264,12 +267,22 @@ public partial class RoomCamp : RefCounted
         {
             @out[56 + j] = data[n * CHUNK + j];
         }
-        tx[3] = tx[3].AsInt32() + 1;
-        if (tx[3].AsInt32() * CHUNK >= data.Length)
-        {
-            outgoing.Remove(id);
-        }
         return @out;
+    }
+
+    public void queued(byte[] packet)
+    {
+        if (packet.Length != SIZE) return;
+        int id = BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(42));
+        if (!outgoing.TryGetValue(id, out var pending)) return;
+        var tx = pending.AsGodotArray();
+        if (packet[54] != tx[4].AsByte() || (packet[51] & ~WIDE) != tx[3].AsInt32()) return;
+        int next = tx[3].AsInt32() + 1;
+        tx[3] = next;
+        if (next * CHUNK < BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(52))) return;
+        var sent = delivered[id].AsGodotDictionary();
+        sent[tx[0]] = sent.GetValueOrDefault(tx[0], 0).AsInt32() + 1;
+        outgoing.Remove(id);
     }
 
     public void receive(RideGame g, int id, byte[] packet)

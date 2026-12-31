@@ -129,13 +129,16 @@ func restored_cuts(g):
 	session.peers[2] = peer
 	var room = g.session.room
 	room.you = 2
-	var packet := PackedByteArray()
-	for chunk in spec.RoomCampLimit:
-		packet = host.extend(session, packet)
+	var packet: PackedByteArray = host.extend(session, PackedByteArray())
+	expect(packet == host.extend(session, PackedByteArray()), "full queue cannot skip an unsent chunk")
+	host.queued(packet) # Lose this chunk in transit.
+	for chunk in 2 * spec.RoomCampLimit:
+		packet = host.extend(session, PackedByteArray())
 		if packet.size() != spec.RoomCampSize:
 			break
+		host.queued(packet)
 		guest.receive(g, 1, packet)
-		if not host.outgoing:
+		if guest.saved.has(key):
 			break
 	expect(guest.saved.has(key), "deep camp patch fits the existing room budget")
 	expect(absf(g.sand.pixel(cell.x, cell.y) + 16.) < .01, "reopened camp keeps deep floor")

@@ -94,15 +94,13 @@ public partial class RoomLink : FriendLink
         }
     }
 
-    public void send_frame(byte[] data)
+    public bool send_frame(byte[] data)
     {
-        if (ws != null && ws.GetReadyState() == WebSocketPeer.State.Open && ws.GetCurrentOutboundBufferedAmount() < 24576)
-        {
-            if (!recovering && ws.PutPacket(data) != Error.Ok && !interrupt())
-            {
-                stop("Ride connection interrupted.");
-            }
-        }
+        if (recovering || ws == null || ws.GetReadyState() != WebSocketPeer.State.Open ||
+            ws.GetCurrentOutboundBufferedAmount() >= 24576) return false;
+        if (ws.PutPacket(data) == Error.Ok) return true;
+        if (!interrupt()) stop("Ride connection interrupted.");
+        return false;
     }
 
     public override void stop(string why)
