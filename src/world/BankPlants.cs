@@ -97,6 +97,8 @@ internal sealed class BankPlants
             float turf = (float)Island.Share(center.X, center.Y, Soil.Turf), growth = (float)Island.Growth(center.X, center.Y);
             float level = Level(center);
             bool water = ground < level + .255f && (level != 0 || mud > .3f);
+            // Nothing roots in brine or at a boiling pool.
+            if (water && Island.Share(center.X, center.Y, Soil.Salt) > .3) continue;
             if (ground < level - .3f || !water && ground < 1.4f) continue;
             float cover = CoastalForest.Noise(center.X * .114f, center.Y * .107f, 7608);
             float meadow = CoastalForest.Noise(center.X * .048f, center.Y * .076f, 358);

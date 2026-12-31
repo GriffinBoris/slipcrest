@@ -29,7 +29,8 @@ public partial class LivingDesert : Node3D
     private readonly List<Vector2> _surveyed = [];
     private sealed record Landmark(string Kind, Vector2 Center, Transform3D[] Poses, MultiMeshInstance3D Node);
     private static float Limit(string kind) => kind switch { "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
-    public SprayBatch airborne = SprayBatch.Clouds(WHIRLS * PUFFS);
+    // They stand far away, behind all spray and steam.
+    public SprayBatch airborne = SprayBatch.Clouds(WHIRLS * PUFFS, 1);
     internal readonly DesertFrame Live = new();
     private readonly List<DesertSite> _sites = new();
     private readonly MultiMesh[] _batches = new MultiMesh[DesertFrame.Species.Length];

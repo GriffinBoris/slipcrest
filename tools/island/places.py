@@ -324,3 +324,114 @@ def leaps(isle, tracks, drift):
         below = np.argmax([np.sum(face * kind) for kind in (soil, rock, sand)])
         w.paint(face, [[.80, .66, .475], [.68, .59, .51] if cinder else [1, .82, .665], [.54, .39, .255]][below], None if below == 1 and not cinder else GRAVEL)
         w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()
+
+
+# ---- the long way down from the rim of the volcano
+# A point may carry a height of its own. Without one the way follows the ground.
+FLOW = [(-1344, 688), (-1420, 702), (-1495, 725), (-1580, 745), (-1660, 764), (-1728, 786), (-1768, 815), (-1752, 846), (-1706, 862), (-1664, 880), (-1662, 912), (-1706, 930), (-1760, 940), (-1794, 978), (-1802, 1030), (-1822, 1085), (-1848, 1140), (-1856, 1200),
+    (-1874, 1262), (-1880, 1330), (-1872, 1400), (-1880, 1450), (-1860, 1510), (-1826, 1560), (-1796, 1606), (-1762, 1656), (-1757, 1706), (-1792, 1750), (-1832, 1784), (-1822, 1828), (-1770, 1856), (-1726, 1894), (-1690, 1940)]
+FAST = [(-1344, 688), (-1318, 726), (-1268, 806), (-1218, 886), (-1172, 962), (-1132, 1024), (-1098, 1078), (-1082, 1150), (-1088, 1230), (-1104, 1306), (-1140, 1366), (-1196, 1410), (-1268, 1440, 80), (-1340, 1455, 78), (-1412, 1465, 76), (-1470, 1484, 74),
+    (-1512, 1530, 73), (-1535, 1590, 71), (-1562, 1645, 65), (-1590, 1695, 54), (-1612, 1745), (-1640, 1808), (-1662, 1858), (-1650, 1908, 5), (-1590, 1928), (-1500, 1900)]
+ROUGH = [(-1344, 688), (-1366, 730), (-1352, 786), (-1338, 836), (-1330, 884), (-1316, 912), (-1302, 940), (-1296, 978), (-1262, 1004), (-1214, 1016), (-1190, 1046), (-1194, 1086), (-1214, 1122), (-1206, 1172)]
+STEPS = [(-1520, 1548, 73), (-1520, 1600, 71), (-1514, 1645, 69), (-1503, 1682, 63), (-1488, 1722), (-1466, 1768), (-1428, 1806), (-1380, 1836)]
+ACROSS = [(-1664, 900), (-1630, 922), (-1580, 946), (-1510, 962), (-1430, 968), (-1360, 974), (-1300, 980), (-1236, 1004), (-1170, 1010), (-1120, 1040)]
+SADDLE = [(-1796, 1606), (-1740, 1592), (-1690, 1584), (-1640, 1592), (-1590, 1602, 82), (-1546, 1614, 70)]
+ASCENT = [(-727, 875), (-766, 854), (-800, 822), (-822, 790), (-840, 762), (-860, 730), (-888, 712), (-930, 716), (-966, 706), (-988, 686), (-1020, 672), (-1070, 680), (-1150, 706), (-1220, 722), (-1284, 712), (-1344, 688)]
+
+
+def lead(w, points, half, stiff, cut, fill, wall=0., down=True, built=None, open_=1.):
+    """A long way over the ground, that rolls with it as far as stiff allows, and only down if it should. On the outside
+    of its bends stands a bank, but not where open_ is zero. Returns metres along, across and from the edge, and what was built on it."""
+    line = curve([p[:2] for p in points]); s, u = beside(w, line, 60); t = np.arange(len(line)); side = np.gradient(line, axis=0)[:, ::-1] * (-1, 1); at = lambda k: spline(w.isle.high, *(line + k * side).T)
+    round_ = lambda a: even(np.r_[2 * a[0] - a[stiff:0:-1], a, 2 * a[-1] - a[-2:-stiff - 2:-1]], stiff)[stiff:-stiff]
+    y = round_((at(-half / 2) + at(0) + at(half / 2)) / 3); own = [(np.hypot(*(line - p[:2]).T).argmin(), p[2] if len(p) > 2 else None) for p in points]; y += round_(np.interp(t, [k for k, _ in own], [0 if v is None else v - y[k] for k, v in own]))
+    if down: y = round_(.5 * (np.minimum.accumulate(y) + np.maximum.accumulate(y[::-1])[::-1]))
+    head = np.unwrap(np.arctan2(*np.gradient(line, axis=0).T[::-1])); lean = even(np.clip(even(np.gradient(even(head, 5)), 6) / .03, -1, 1), 8)
+    take = lambda a: np.interp(s, t, a); tilt = take(lean); steep = np.abs(tilt) * (wall > 0); y = y + (0 if built is None else built(t))
+    bank = open_ * wall * steep * np.clip((-u * np.sign(tilt) - .25 * half) / half, 0, 1) ** 1.8; edge = np.abs(u) - half - 1.5 * steep; off = np.maximum(0, edge); near = np.abs(u) < 59
+    w.h = np.where(near, shelf(w.h, take(y) + bank, off, cut, fill), w.h).astype('f4'); return s, np.where(near, u, 1e3), np.where(near, edge, 1e3), line
+
+
+def rollers(first, count, pitch, high):
+    return lambda s: high * np.sin(np.pi * np.clip((s - first) / pitch, 0, count)) ** 2
+
+
+def descent(isle, tracks):
+    """Three lines from the rim to the sea that split and join: a round one over the western ridge, a fast one
+    through the hollow in the east and out by the ravine, and a rough one down a gully and the black dunes."""
+    w = Window(isle, -2040, -680, 600, 2000); x, z = w.x, w.z; n120, n50, n20, n8 = w.noise(120, 701, 2), w.noise(50, 702, 2), w.noise(20, 703, 2), w.noise(8, 704, 2)
+    kinds = [w.wide_of(isle.share[k]) for k in range(8)]; dune = smooth(.25, .6, kinds[SAND])
+    # Room to stop and look down, where all lines begin.
+    look = np.hypot(x + 1344, z - 681) + 5 * n20; w.h = mix(w.h, 288.6 - .10 * (z - 681) + .2 * n8, smooth(27, 16, look)); w.isle.high[w.fine] = w.h
+    waves = [rollers(150, 6, 15, .55), rollers(700, 5, 14, .5), rollers(1010, 7, 16, .6)]; lips = [knoll(120, 16, 1.5, 5, 40), knoll(300, 16, 1.7, 6, 40), knoll(560, 18, 2, 8, 34), knoll(960, 16, 1.6, 6, 30)]
+    hop = lambda s: np.max([np.interp(s, *q, left=0, right=0) for q in lips], 0); step = lambda s: .42 * (np.clip(2.2 * ((s / 13) % 1), 0, 1) - (s / 13) % 1)
+    ways = [lead(w, ROUGH, 2.2, 7, 1.1, .8, built=step), lead(w, ACROSS, 3, 16, .8, .6), lead(w, SADDLE, 3, 16, .7, .6), lead(w, STEPS, 2.6, 8, .9, .7, built=step), lead(w, ASCENT, 3.2, 20, .8, .6, down=False)]
+    # Where one way leaves another there is no bank to climb over.
+    gap = smooth(4, 10, np.minimum.reduce([np.abs(way[1]) for way in ways]))
+    ways += [lead(w, FAST, 5.5, 22, .8, .6, 1.2, built=hop, open_=gap), lead(w, FLOW, 4.5, 18, .75, .6, 1.7, built=lambda s: sum(q(s) for q in waves), open_=gap)]
+    gy, gx = np.gradient(w.h, 2.); slope = np.hypot(gx, gy)
+    # Black and grey gravel on everything that is not too steep for it, rock on the ribs.
+    crest = np.interp(x, [-2040, -1900, -1700, -1500, -1400, -1250, -1100, -900, -680], [760, 716, 712, 716, 690, 680, 660, 640, 760]); region = smooth(-8, 30, z - crest + 10 * n20) * smooth(-930, -1020, x + 60 * n120 + 25 * n50 - .25 * (z - 700)) * smooth(1900, 1790, z + 50 * n120 + 20 * n20) * (1 - dune) * smooth(6, 14, w.h)
+    gravel = region * smooth(.62, .42, slope + .10 * n20 + .07 * n8) * smooth(-1.4, -.2, n50 + .5 * n20)
+    w.paint(region * .8, [.150, .142, .138]); w.paint(gravel, [.185, .175, .168], GRAVEL, growth=0, loose=.4, moisture=.05); w.paint(gravel * smooth(.1, 1.4, n50 + .6 * n20) * .6, [.255, .243, .232]); w.paint(gravel * smooth(.3, 1.5, n20 - .6 * n50) * .5, [.115, .108, .106]); w.paint(region, growth=0)
+    for k, (s, u, edge, line) in enumerate(ways):
+        braid = 7.5 * noise(60, 711 + k, 1, .5, s, np.full_like(s, 9)); wide = [1.2, 2, 2, 1.4, 2.2, 4.2, 3.6][k]; there = smooth(0, 10, s) * smooth(0, 10, len(line) - 1 - s)
+        worn = smooth(1.6, -1.2, np.abs(u) - wide + .8 * n8 + .5 * n20); beside_ = smooth(1.3, -.8, np.abs(u - braid) - 1.1 + .7 * n8) * smooth(-.6, .5, n50 + .4 * n20)
+        w.paint(np.maximum(worn, .6 * beside_) * (1 - .6 * dune) * .85, [.455, .418, .375], GRAVEL, loose=.15); w.paint(smooth(4, -1, np.abs(u) - wide - 1.5 + n8), growth=0, wear=.9)
+    w.store(); return [line[::2] for *_, line in ways]
+
+
+# ---- the geyser field
+# Pools with a rim of their own making: where, how wide and how deep. Then the vents, as in Geyser.cs.
+POOLS = [(-1032, 1121, 8, .42), (-1062, 1122, 4.5, .35), (-1028, 1074, 6.5, .5), (-1075, 1075, 4.5, .4), (-1005, 1127, 6, .38), (-1028, 976, 8, .45), (-1064, 965, 6, .4), (-1128, 973, 6, .4), (-1032, 1008, 5.5, .35)]
+VENTS = [(-1052, 1095, 25), (-1046, 1117, 2.6), (-1016, 1084, 3.4), (-1046, 974, 2.2), (-1117, 984, 1.8)]
+
+
+def geysers(isle):
+    """Hot water comes up through black ground. What it carries settles where it cools: white and ochre crusts
+    that build a rim round every pool and a low cone round the great vent. Machines ride over all of it."""
+    w = Window(isle, -1240, -920, 880, 1200); x, z = w.x, w.z; n40, n14, n6 = w.noise(40, 751, 2), w.noise(14, 752, 2), w.noise(6, 753, 2); road = w.wide_of(isle.wear)
+    field = np.minimum.reduce([np.hypot(x - a, z - b) - 2.2 * r for a, b, r, _ in POOLS] + [np.hypot(x - a, z - b) - 12 for a, b, _ in VENTS]) + 9 * n40 + 4 * n14
+    wet = smooth(26, 2, field); south_, east_ = np.gradient(blur(w.h, 9), 2.); crust, pale, basin = np.zeros_like(x), np.zeros_like(x), np.zeros_like(x)
+    for a, b, r, deep in POOLS:
+        far = np.hypot(x - a, z - b); off = np.hypot((x - a) * (1 + .12 * np.sin(a)), (z - b) * (1 - .12 * np.sin(a))) + 1.4 * n14 + .5 * n6; near = far < 40
+        lip = np.percentile(w.h[far < r + 3], 50); rim = lip + .16 - .4 * np.maximum(0, off - r - 5.5) + .05 * n6; hole = lip - deep * smooth(r + .8, r - 3, off)
+        built = np.where(off < r + 1.4, mix(hole, rim, smooth(r - .6, r + 1, off)), np.maximum(rim, np.minimum(w.h, lip + .16 + .4 * np.maximum(0, off - r - 2.5)))); w.h = np.where(near, built, w.h)
+        # What runs over leaves a tongue of crust down the slope.
+        at = far.argmin(); fall = np.array([-east_.flat[at], -south_.flat[at]]); fall /= np.hypot(*fall) + 1e-6; along = (x - a) * fall[0] + (z - b) * fall[1]; run = np.hypot(np.maximum(0, np.abs(along - 1.5 * r) - 1.5 * r), (x - a) * fall[1] - (z - b) * fall[0] + 3 * n14)
+        crust = np.maximum(crust, np.maximum(near * smooth(r + 10, r + 6, off + 2.2 * n6 + 2.6 * n14), (far < 60) * smooth(.75 * r + 3, .75 * r - 1, run + 1.6 * n6 + .12 * np.maximum(0, along))))
+        pale = np.maximum(pale, near * smooth(2.8, .6, np.abs(off - r - 2) + .6 * n6)); basin = np.maximum(basin, near * smooth(r + 1.6, r - .8, off)); w.level = np.where(near & (off < r + .6), lip, w.level)
+    # The cone of the great vent is low enough to ride over and has a shallow bowl on top.
+    east, south, high = VENTS[0]; far = np.hypot(x - east, z - south); ring = far + 1.6 * n14 * smooth(3, 8, far) + .4 * n6; base = w.h.flat[far.argmin()]
+    w.h = base + (w.h - base) * (1 - .55 * smooth(20, 6, ring)) + 1.25 * smooth(13, 3, ring) - .7 * smooth(3.2, 1, far)
+    crust = np.maximum(crust, smooth(14, 8, ring)); pale = np.maximum(pale, smooth(7, 3, ring)); w.level = np.where(far < 2.4, base + .72, w.level)
+    crust *= 1 - .7 * road; dark = wet * (1 - crust) * (1 - .8 * road)
+    w.paint(dark, [.088, .082, .08], GRAVEL, moisture=.85, loose=.3, growth=0); w.paint(dark * smooth(.2, 1.3, n14) * .5, [.20, .15, .10])
+    w.paint(crust, [.66, .47, .25], SALT, moisture=.9, loose=.05, growth=0); w.paint(crust * smooth(-.1, 1, n6 + .5 * n14) * .6, [.80, .66, .45]); w.paint(crust * smooth(.3, 1.4, n14 - .4 * n6) * .5, [.50, .29, .13]); w.paint(pale * .9, [.90, .86, .78], SALT)
+    w.paint(basin, [.13, .40, .41], SALT, moisture=1); w.store()
+
+
+# ---- the ridge in the northwest
+RIDGE = [(-1300, -1046), (-1306, -1108), (-1290, -1166), (-1250, -1226), (-1214, -1284), (-1184, -1308), (-1140, -1329), (-1104, -1352), (-1086, -1378), (-1080, -1420), (-1072, -1464), (-1067, -1496), (-1054, -1530), (-1048, -1566), (-1044, -1612), (-1030, -1648), (-1000, -1664), (-962, -1668), (-926, -1698)]
+# Along the shore, then straight up the steep east face, and over a shoulder to the crest.
+CLIMB = [(-926, -1698), (-898, -1640), (-872, -1580), (-838, -1532), (-846, -1500), (-878, -1480), (-922, -1452), (-966, -1424), (-1010, -1396), (-1044, -1390), (-1072, -1400)]
+
+
+def ridge(isle):
+    """A narrow trail that keeps to the crest from the plateau to the sea, and a hill climb beside it."""
+    w = Window(isle, -1400, -840, -1800, -960); x, z = w.x, w.z; n40, n14, n6 = w.noise(40, 771, 2), w.noise(14, 772, 2), w.noise(6, 773, 2)
+    # Where rock lies across the crest the trail falls off it, a knee high to a hip high.
+    drops = [(350, .7), (430, .6), (520, .9), (585, .7)]; falls = lambda s: sum(high * (smooth(at - 22, at, s) - smooth(at, at + 1.6, s)) for at, high in drops)
+    a, v, _, climb = lead(w, CLIMB, 4.5, 8, .8, .7, down=False)
+    # A clear top: the face ends in an edge, and behind it there is room to stand and turn.
+    head = np.hypot(x + 1019, z + 1391) + 3 * n14; w.h = mix(w.h, w.h.flat[np.hypot(x + 1012, z + 1395).argmin()] + .6 + .15 * n6, smooth(14, 8, head))
+    s, u, edge, line = lead(w, RIDGE, 2.1, 9, .7, .75, down=False, built=falls)
+    rock = smooth(.3, .6, w.wide_of(isle.share[LAVA] + isle.share[STONE])); there = smooth(0, 8, s) * (np.abs(u) < 50)
+    face = smooth(200, 225, a) * smooth(425, 405, a) * (np.abs(v) < 48)
+    path = smooth(1.5, -.8, np.abs(u) - 1.9 + .5 * n6 + .4 * n14) * there; scar = np.maximum(smooth(1.5, -2.5, np.abs(v) - 4.4 + 1.6 * n14 + n6) * face, smooth(12, 6, head + 2 * n6)); path = np.maximum(path, smooth(1.9, -.4, np.abs(v) - 1.4 + .5 * n6 + .3 * n14) * (np.abs(v) < 48))
+    for mask in (path, scar): w.paint(mask * (1 - rock) * .9, [.52, .405, .28], GRAVEL, loose=.12, moisture=.1); w.paint(mask * rock * .7, [.43, .37, .31])
+    # Wheels that spun and slid have cut darker furrows into the face.
+    w.paint(scar * smooth(.2, 1.1, noise(3.4, 774, 2, .5, v, a / 14)) * .45, [.31, .235, .16], loose=.35)
+    w.paint(smooth(5, 2.5, np.abs(u)) * there, growth=0, wear=.85); w.paint(np.maximum(smooth(5, 2.5, np.abs(v)) * (1 - face), smooth(17, 13, head)), growth=0, wear=.8)
+    # Nothing packs a face this steep: it lies as loose as it was dug up.
+    w.paint(smooth(10, 6, np.abs(v)) * face, None, GRAVEL, growth=0, wear=.06, loose=1.4, moisture=.05); w.store(); return [line[::2], climb[::2]]

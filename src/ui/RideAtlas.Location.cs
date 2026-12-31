@@ -14,6 +14,7 @@ public partial class RideAtlas
         ("Painted Mesas", new(120, 1700), 720),
         ("High Dunes", new(1480, -120), 760),
         ("Lava Plain", new(-1750, 1240), 430),
+        ("Cauldron Slopes", new(-1470, 850), 330),
         ("South Dunes", new(1500, 1250), 380),
         ("Fern Swamp", new(-520, -1130), 150),
         ("Fern Woods", new(-640, -760), 420),
