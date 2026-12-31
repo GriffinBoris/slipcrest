@@ -289,7 +289,7 @@ LEAPS = [
     (1950, -551, -1, knoll(-17, 17, 2.4, 12, 36), 1), (1825, -1066, -1, knoll(-14, 14, 2.2, 10, 30), -1), (1967, -1453, -1, knoll(-17, 17, 2.4, 12, 34), 1), (1127, 1791, 1, knoll(-18, 18, 2.4, 12, 38), -1),
     (973, 1541, 1, knoll(-15, 15, 1.9, 9, 36), -1), (1496, 2024, 1, knoll(-15, 15, 2.2, 10, 34), -1), (612, -1620, -1, knoll(-18, 18, 2.5, 13, 38), 1), (1132, -1842, -1, knoll(-16, 16, 2.3, 10, 38), 1),
     (236, -608, -1, knoll(-13, 13, 2.1, 9, 30), -1), (182, -213, 1, knoll(-12, 12, 2.0, 10, 24), 1), (-19, 1065, -1, knoll(-13, 13, 2.0, 8, 30), -1), (-179, -906, 1, knoll(-12, 12, 1.7, 7, 30), -1),
-    (-1414, -541, -1, knoll(-12, 12, 1.9, 9, 27), -1), (-723, -696, -1, knoll(-9, 9, 1.8, 5, 20), 1), (-793, 2158, -1, knoll(-13, 13, 2.1, 8, 30), 1), (-2023, 1618, -1, knoll(-13, 13, 1.9, 7, 32), 1), (-911, 1058, -1, knoll(-11, 11, 1.6, 4, 24), -1)]
+    (-1414, -541, -1, knoll(-12, 12, 1.9, 9, 27), -1), (-911, 1058, -1, knoll(-11, 11, 1.6, 4, 24), -1), (-793, 2158, -1, knoll(-13, 13, 2.1, 8, 30), 1), (-2023, 1618, -1, knoll(-13, 13, 1.9, 7, 32), 1)]
 
 
 def leaps(isle, tracks, drift):
@@ -310,8 +310,13 @@ def leaps(isle, tracks, drift):
         w.h = mix(w.h, shelf(w.h, np.interp(s + 75, np.arange(151), level), np.maximum(0, off - 2.8), .45, .45), there * smooth(-3.5, -7, u))
         worn = np.maximum(smooth(4.6, 2.2, off + .9 * small) * there * .75, smooth(5, 2.6, np.abs(u) + .9 * mid) * smooth(-24, -10, s) * smooth(50, 34, s)) * (1 - .9 * w.wide_of(drift))
         clear = smooth(9, 5, np.minimum(np.abs(u), off)) * smooth(-60, -44, s) * smooth(66, 50, s)
-        # The earth that shows where nothing grows any more, on the take-off most of all.
-        bare = np.maximum(smooth(4.6, 2.4, np.abs(u) + 1.1 * mid + .7 * small) * smooth(shape[0][0] - 9, shape[0][0] + 2, s + 3 * mid) * smooth(4, 0, s + mid), 1.1 * worn * smooth(-.9, .1, small + mid))
-        soil = np.maximum(0, 1 - sand - rock); cinder = np.sum(isle.share[LAVA][w.wide]) > np.sum(isle.share[STONE][w.wide])
-        w.paint(bare * soil * .8, [.36, .275, .19], GRAVEL); w.paint(bare * rock * .85, [.40, .325, .27] if cinder else [.83, .56, .40], GRAVEL if cinder else None); w.paint(bare * sand * .7, [.70, .55, .37])
+        # The earth that shows where nothing grows any more, from the run-up to the lip.
+        foot = shape[0][0]; soil = np.maximum(0, 1 - sand - rock); cinder = np.sum(isle.share[LAVA][w.wide]) > np.sum(isle.share[STONE][w.wide])
+        bare = np.maximum(smooth(4.6, 2.4, np.abs(u) + 1.1 * mid + .7 * small) * smooth(foot - 34, foot - 10, s + 6 * mid) * smooth(4, 0, s + mid), 1.1 * worn * smooth(-.9, .1, small + mid))
+        w.paint(bare * soil * .8, [.36, .275, .19], GRAVEL); w.paint(bare * rock * .85, [.40, .325, .27] if cinder else [.70, .45, .32], GRAVEL if cinder else None); w.paint(bare * sand * .7, [.70, .55, .37])
+        # Tires have rubbed the face down to what is pale below, right up to the lip. That shows from a hundred metres off.
+        # Damp sand is what they lay bare on a beach, and there it is the darker.
+        wide = 2.4 + 2.8 * smooth(foot - 12, foot + 6, s); face = smooth(foot - 16, foot + 3, s + 3 * mid + 2 * small) * smooth(5, 2.6, s + .6 * mid) * smooth(.9, -1.5, np.abs(u) - wide + 1.2 * mid + 1.4 * small) * (.55 + .45 * smooth(-1, .3, small + .5 * mid))
+        below = np.argmax([np.sum(face * kind) for kind in (soil, rock, sand)])
+        w.paint(face, [[.75, .625, .475], [.68, .59, .51] if cinder else [.97, .79, .64], [.55, .40, .265]][below], None if below == 1 and not cinder else GRAVEL)
         w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()
