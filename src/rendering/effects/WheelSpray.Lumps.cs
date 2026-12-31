@@ -6,7 +6,7 @@ public partial class WheelSpray
 {
     private static ArrayMesh? _pieces, _fewPieces;
 
-    // The solid pieces of one strip: a few lumps, many crumbs and twice as many chips, which
+    // The solid pieces of one strip: a few lumps, many crumbs and even more chips, which
     // are four corners each and only drawn close by. All are balls here. lump.gdshader gives
     // each its shape and place. They cast no shade of their own: the sheet that they fly in does.
     private static ArrayMesh PieceMesh(bool lean)
@@ -18,7 +18,7 @@ public partial class WheelSpray
         var turns = new List<Vector2>();
         var kinds = new List<Vector2>();
         var indices = new List<int>();
-        int large = lean ? 3 : 8, small = lean ? 20 : 84, chips = lean ? 24 : 168, all = large + small + chips;
+        int large = lean ? 3 : 8, small = lean ? 20 : 72, chips = lean ? 24 : 112, all = large + small + chips;
         for (int i = 0; i < all; i++)
         {
             bool big = i < large, chip = i >= large + small;

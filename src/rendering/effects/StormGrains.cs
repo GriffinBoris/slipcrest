@@ -10,7 +10,7 @@ namespace Slipcrest.Rendering.Effects;
 internal sealed partial class StormGrains : MultiMeshInstance3D
 {
     // As in the shader: grains close by, grains farther off and threads over the ground.
-    private const int Grains = 2560 + 6144 + 2048, Turns = 128;
+    private const int Grains = 2560 + 6144 + 1536, Turns = 128;
     private static readonly StringName Pace = "pace", Body = "body";
     private static ArrayMesh? _streaks;
     private readonly ShaderMaterial _material = WheelSpray.Material("storm_grains", 121);

@@ -58,7 +58,7 @@ void vertex(){
 			tau=min(1.,wide/(.6*pixel))*smoothstep(.02,.12,age)*(1.-smoothstep(1.5,2.,age));
 		}
 		else{
-			float grown=(.035+.09*s.w*s.w)*(1.+6.*age)+(.040+.050*stray)*length(way)*min(age,.5);
+			float grown=(.035+.09*s.w*s.w)*(1.+4.4*age)+(.040+.050*stray)*length(way)*min(age,.5);
 			// It is drawn out along its flight.
 			// At the top of its way it still hangs in the strings that it was thrown in.
 			vec2 drawn_out=(VIEW_MATRIX*vec4(way+.35*own_kick,0.)).xy;
