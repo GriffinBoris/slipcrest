@@ -157,7 +157,7 @@ void vertex(){
 				if(!caster)slope+=vec2(ground_lift(p-r.xy,land,span).x-rise.x,
 					ground_lift(p-r.yx,land,span).x-rise.x)*((1.-smoothstep(32.,62.,span))/r.x);
 				float clean=span<38.?(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p)):0.;
-				h+=lump_lift(p,relief_cover*clean,groove,crumble(land),span,caster?2.*mesh:mesh);
+				h+=lump_lift(p,relief_cover*clean,broken(land,groove,0.),span,caster?2.*mesh:mesh);
 			}
 		}
 		// A coarse shadow triangle bridges small troughs. Recess only the
@@ -275,11 +275,12 @@ void fragment(){
 		lip=clamp((dot(edge,vec4(.25))-cut)*mix(18.,20./(reach*reach),weight),-.68,1.);
 	}
 	float clean=(1.-smoothstep(.001,.021,abs(cut)))*(1.-compact);
+	float wall_grade=length(slope);
 	Lumps lump=Lumps(0.,vec2(0.),1.,0.);
 	shade.z=0.;
 	float carved=1.-smoothstep(20.,60.,dist);
 	if(carved>0.){
-		vec2 cover=carved*max(relief_cover*clean,vec2(0.,clod*smoothstep(.001,.027,cut)));
+		vec2 cover=carved*max(relief_cover*clean,vec2(0.,broken(land,cut,wall_grade)));
 		// Ripples are a finger deep. Let them blur away before they can band.
 		lump=lumps_at(p,cover,dx*(1.+.07*dist),dy*(1.+.07*dist));
 		slope-=lump.grade;
@@ -624,7 +625,24 @@ void fragment(){
 	occluded*=1.-.4*soak;
 	// Clay and packed beach shine. Loose dunes only darken.
 	float polish=clamp(.83*glaze+soak*(.20*soft.x+.62*soft.w+.42*soft.z+.45*hard.x+.35*hard.y+.4*hard.z+.25*hard.w)+.39*contact*soak*(soft.x+soft.w),0.,1.);
-	bump*=1.-.7*polish;
+	// Mud a tire went through. Where it tore it breaks into crumbs that scatter the sky,
+	// where it was smeared it shines, and into a deep rut in level, wet ground water seeps.
+	float torn=soft.w*weight*smoothstep(.003,.03,max(abs(cut),.08*wall_grade));
+	if(torn>.01){
+		vec4 crumb=textureGrad(clod_map,drift_turn*p*1.21,drift_turn*dx*1.21,drift_turn*dy*1.21);
+		slope-=torn*8.*transpose(drift_turn)*(crumb.gb-.5);
+		float smear=smoothstep(.35,.65,mix(noise(p*7.),1.-crumb.a,.25)+.25*contact);
+		polish=mix(polish,soak*mix(.30,.95,smear),torn);
+		look.colour*=mix(1.,.8,torn*soak);
+		float table=mix(.26,.085,smoothstep(.55,.95,damp))-.25*(crumb.r-.5);
+		float pool=torn*smoothstep(-.01,.01+footprint,-cut-table)*(1.-smoothstep(.10,.25,steep));
+		slope*=1.-pool;
+		look.slope*=1.-pool;
+		bump*=1.-pool;
+		look.colour*=mix(1.,.45,pool);
+		polish=mix(polish,1.17,pool);
+	}
+	bump*=1.-min(.8,.7*polish);
 	look.slope*=1.-.45*polish;
 
 	vec2 forest_light=vec2(0.);

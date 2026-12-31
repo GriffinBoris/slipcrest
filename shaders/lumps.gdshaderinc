@@ -7,6 +7,7 @@ uniform sampler2D clod_map : repeat_enable, filter_linear_mipmap_anisotropic;
 const vec2 LUMP_TILE=vec2(7.6,2.7);   // Metres per tile of the hollows and the clods.
 const float LUMP_DEPTH=.024;          // Height range as a share of the tile.
 const float LUMP_GRADE=1.1;
+const float MUD_CLODS=3.2;
 
 struct Lumps {
 	float high;
@@ -32,10 +33,17 @@ float lump_height(vec2 p,vec2 cover,float pitch){
 float crumble(Land land){
 	return mix(.28,1.,smoothstep(.1,.5,land.soft.z+land.soft.w+.4*land.soft.y));
 }
-// The rise of the lumps. The bank a tire has thrown up breaks into clods of its own.
-float lump_lift(vec2 p,vec2 cover,float cut,float clod,float span,float pitch){
+// The bank a tire has thrown up breaks into clods of its own. Mud is torn in the cut
+// and over its steep edge as well, and its clods are thick.
+float broken(Land land,float cut,float wall){
+	float mud=smoothstep(.1,.6,land.soft.w);
+	float torn=max(smoothstep(.001,.04,cut+.08*wall),.6*smoothstep(.02,.10,-cut));
+	return mix(smoothstep(.001,.027,cut)*crumble(land),MUD_CLODS*torn,mud);
+}
+// The rise of the lumps.
+float lump_lift(vec2 p,vec2 cover,float torn,float span,float pitch){
 	if(span>38.)return 0.;
-	cover=max(cover,vec2(0.,smoothstep(.001,.027,cut)*clod));
+	cover=max(cover,vec2(0.,torn));
 	return (1.-smoothstep(18.,38.,span))*lump_height(p,cover,pitch);
 }
 Lumps lumps_at(vec2 p,vec2 cover,vec2 dx,vec2 dy){

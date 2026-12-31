@@ -64,7 +64,7 @@ void vertex(){
 		float worn=smoothstep(.003,.055,abs(cut)+.10*pressure_at(p));
 		vec2 lie=lean_at(p,2.);
 		vec2 cover=lump_cover(p,land,lie)*(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));
-		float ground=surface_at(p,land,cut,dist)+lump_lift(p,cover,cut,crumble(land),dist,.03);
+		float ground=surface_at(p,land,cut,dist)+lump_lift(p,cover,broken(land,cut,0.),dist,.03);
 		float a=TAU*grain(seed-7.);
 		vec2 lean=vec2(cos(a),sin(a));
 		vec2 side=vec2(-lean.y,lean.x);
