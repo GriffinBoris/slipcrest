@@ -150,23 +150,6 @@ public static class Rain
         return Max(0, mm);
     }
 
-    // Offshore swell leads the thunderhead by 50 s. At least one storm without
-    // thunder lies between two, so their swells never meet.
-    internal static double SwellAge(double seconds, long seed)
-    {
-        double nearest = double.PositiveInfinity;
-        long pass = StormFront.PassAt(seconds, seed);
-        for (long k = pass - 2; k <= pass + 1; ++k)
-        {
-            int slot = ThunderSlot(seed, k);
-            if (slot < 0) continue;
-            var cell = Cell.Make(seed, k, slot);
-            double age = Trail.Make(seed, k, 0, 0).Age(seconds + 50) - cell.Start - .5 * cell.Duration;
-            if (Abs(age) < Abs(nearest)) nearest = age;
-        }
-        return nearest;
-    }
-
     /// <summary>Next discharge strictly after this time, on the moving rain core.</summary>
     public static Lightning NextLightning(double seconds, long seed)
     {
