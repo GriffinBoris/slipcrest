@@ -55,7 +55,10 @@ void vertex(){
 	float j=VERTEX.y;
 	Throw w=throw_at(VERTEX.x,VERTEX.z);
 	float shown=w.shown*smoothstep(.90,.93,w.crest.over)*(1.-smoothstep(1.65,1.8,w.crest.over));
-	sea_point=vec3(w.at.x,-30.,w.at.y);
+	// The outline of a kept crest ends in the sea beside it.
+	sea_point=vec3(w.at.x,sea_tide(seconds),w.at.y);
+	seaward=w.out_;
+	exposure=cloud_shadow=0.;
 	facing=vec3(0.,1.,0.);
 	fold=strand=vec4(0.);
 	torn=vec3(0.);
@@ -78,7 +81,7 @@ void vertex(){
 		float lip=here.z*step(5.5,j)*step(j,17.5),edge=smoothstep(0.,1.5,j)*smoothstep(30.,28.5,j);
 		torn=vec3(lip*(j<13.?(j-5.)/8.:1.-(j-13.)/5.),-w.out_*high*(j<=5.?0.:1.-here.y));
 		// White at the end of the lip and where it lands.
-		float landed=smoothstep(.85,1.,w.fall)*(1.-w.down)*exp(-pow((here.x-REACH)/.35,2.));
+		float aside=(here.x-REACH)/.35,landed=smoothstep(.85,1.,w.fall)*(1.-w.down)*exp(-aside*aside);
 		strand=vec4((piece.x*32./33.+VERTEX.x)*3.,(j-5.)*high*.11,here.z,bed);
 		fold=vec4(shown*edge,max(sea.spill,landed),lip*mix(.45,1.,torn.x),here.z*smoothstep(12.5,17.,j)*smoothstep(27.,20.,j));
 		exposure=under.share;
@@ -270,7 +273,8 @@ void fragment(){
 	}
 #endif
 #ifdef BREAKER
-	vec3 n=normalize(facing+vec3(chop.x,0.,chop.y));
+	// Round the lip it passes from one side to the other.
+	vec3 n=unit(facing+vec3(chop.x,0.,chop.y),vec3(0.,1.,0.));
 #else
 	vec3 n=normalize(vec3(chop.x,1.,chop.y));
 #endif
@@ -299,7 +303,7 @@ void fragment(){
 		}
 		lump=(big.b+.6*small.b-.8)*2.;
 		vec2 tilt=1.6*min(1.,breaker)*((big.rg-.5)+.8*transpose(turn)*(small.rg-.5));
-		n=normalize(n+vec3(tilt.x,0.,tilt.y));
+		n=unit(n+vec3(tilt.x,0.,tilt.y),n);
 		NORMAL=face_sky(mat3(VIEW_MATRIX)*n,VIEW,up);
 	}
 	float lace=smoothstep(.43,.74,bubbles+.36*broad.b+.31*cells);

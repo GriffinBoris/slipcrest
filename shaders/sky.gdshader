@@ -47,7 +47,7 @@ void sky(){
 		// Low sun: gold along the sunward ground, a rose belt opposite it,
 		// and a clean blue zenith above both.
 		vec3 day=col;
-		float sunward=.5+.5*mu;
+		float sunward=max(0.,.5+.5*mu);
 		vec3 horizon=mix(vec3(.63,.365,.340),vec3(1.72,.76,.255),pow(sunward,2.6));
 		vec3 middle=mix(vec3(.292,.262,.392),vec3(.86,.50,.318),pow(sunward,3.4));
 		vec3 zenith=vec3(.066,.112,.262);

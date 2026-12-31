@@ -18,7 +18,7 @@ void vertex(){
 	vec2 key=cell+(far_field?vec2(197.,-43.):vec2(0.));
 	float duration=spacing*(far_field?1.58:2.78)*(.8+.4*grain(key));
 	vec2 gale=storm_wind(cell*spacing);
-	vec2 way=dust_front.y==0.?downwind:normalize(mix(downwind,dust_path.xy,smoothstep(0.,8.,gale.y)));
+	vec2 way=dust_front.y==0.?downwind:normalize(mix(downwind,dust_path.xy,smoothstep(0.,8.,gale.y))+vec2(1e-4));
 	float life=(flow.x+gale.x)/duration+grain(key+71.);
 	key+=vec2(-83.,273.)*floor(life);
 	float f=fract(life);

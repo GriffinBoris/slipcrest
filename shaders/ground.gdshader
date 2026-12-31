@@ -11,6 +11,7 @@ render_mode cull_back, world_vertex_coords;
 #include "res://shaders/canopy.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 // RG are the slopes of packed grit and B its shade.
 uniform sampler2D mineral_relief : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D silt_albedo : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -112,12 +113,19 @@ void vertex(){
 	// Adjacent vertices can be two pitches apart after the ring morph.
 	// Leave a full triangle and a numerical guard around the footprint.
 	// Never trim the independent light-space caster to the rider's view.
+	// A post that ends early still shares its triangles with others, so every value is
+	// written for each of them.
+	local_ground=p-c;
+	groove=cloud=ambient_cut=0.;
+	loose_layer=.5;
+	relief_cover=vec2(0.);
+	NORMAL=vec3(0.,1.,0.);
 	if(!caster && outside_view(p-CAMERA_POSITION_WORLD.xz,4.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX)){
-		VERTEX=vec3(p.x,0.,p.y);
+		VERTEX=wp=vec3(p.x,0.,p.y);
 	}else if(caster && step_size>3.){
 		// The two outlying shadow rings need only the immutable survey.
 		// Leave the inner seam at the same elevation as the regular caster.
-		VERTEX=vec3(p.x,base(p)-.137,p.y);
+		VERTEX=wp=vec3(p.x,base(p)-.137,p.y);
 	}else{
 		groove=offset(p);
 		// Match Sand.tire_height on churned sand, including across atlas tiles.
@@ -133,8 +141,6 @@ void vertex(){
 		// Widen the slope with the mesh, so a coarse ring has no facets.
 		float span=distance(c,p);
 		vec2 slope=lean_at(p,max(2.,mesh));
-		loose_layer=.5;
-		relief_cover=vec2(0.);
 		if(span<132.){
 			Land land=land_at(p);
 			vec2 rise=ground_lift(p,land,span);
@@ -159,9 +165,7 @@ void vertex(){
 			float reach=96.*mesh;
 			h-=.008+.042*smoothstep(1.,13.,reach)+.09*smoothstep(13.,65.,reach);
 		}
-		local_ground=p-c;
-		wp=vec3(p.x,h,p.y);
-		VERTEX=wp;
+		VERTEX=wp=vec3(p.x,h,p.y);
 		// Refraction over hot, distant ground. Keep the contact surface
 		// untouched, and freeze the shimmer with the ride's clock.
 		if(span>105. && dust_front.w>0.){
@@ -723,7 +727,7 @@ void light(){
 	float scatter=.96+(.23*retro+.039*edge)*(1.-.69*pressure);
 	vec3 ochre=mix(vec3(1.,.902,.815),vec3(1.),grazing);
 	DIFFUSE_LIGHT+=LIGHT_COLOR*ochre*(visibility/PI)*cosine*scatter;
-	float spec=pow(max(dot(normalize(VIEW+LIGHT),lit.xyz),0.),mix(21.,91.,pressure));
+	float spec=pow(max(dot(unit(VIEW+LIGHT,lit.xyz),lit.xyz),0.),mix(21.,91.,pressure));
 	// The wetter the ground, the tighter its glint. A broad one turns mud to milk.
 	float flash=smoothstep(.30,.48,1.-lit.w)*smoothstep(.05,.20,lit.w)
 		*pow(max(dot(reflect(-LIGHT,lit.xyz),VIEW),0.),mix(56.,9.,smoothstep(.18,.55,lit.w)));

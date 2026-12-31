@@ -12,6 +12,7 @@ varying float crumb;
 #include "res://shaders/strata.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 const vec2 STONES=vec2(688.,593.);
 vec2 largest(vec2 block){
 	vec2 best=vec2(0.);
@@ -102,7 +103,7 @@ void vertex(){
 	}
 }
 void fragment(){
-	vec3 face=normalize(cross(dFdy(VERTEX),dFdx(VERTEX)));
+	vec3 face=unit(cross(dFdy(VERTEX),dFdx(VERTEX)),NORMAL);
 	if(dot(face,NORMAL)<0.)face=-face;
 	NORMAL=normalize(mix(NORMAL,face,.59));
 	vec3 p=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;

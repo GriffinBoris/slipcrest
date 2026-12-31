@@ -1,4 +1,5 @@
 #include "res://shaders/island.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 // Models take the shade of the hills from the same skyline as the ground.
 varying float rim_visibility;
 
@@ -57,7 +58,7 @@ void light(){
 	}
 #endif
 #ifndef CROWN_CARD
-	float gloss=pow(max(0.,dot(NORMAL,normalize(LIGHT+VIEW))),mix(32.,7.,ROUGHNESS));
+	float gloss=pow(max(0.,dot(NORMAL,unit(LIGHT+VIEW,NORMAL))),mix(32.,7.,ROUGHNESS));
 	SPECULAR_LIGHT+=lamp*(.042*gloss*max(0.,nl));
 #endif
 }

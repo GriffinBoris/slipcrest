@@ -37,7 +37,7 @@ float inland(vec3 s){
 // How far the wall stands back at this height. It noses out near the ground
 // and rounds over at the top.
 float lean(float y, float top){
-	return -120.*log(1.-clamp(y/top,0.,.995))-34.*exp(-pow((y-64.)/62.,2.));
+	return -120.*log(1.-clamp(y/top,0.,.995))-34.*exp(-(y-64.)*(y-64.)/3844.);
 }
 // The height of the crowns along the wall. They sink to both sides, and all of
 // them while the storm gathers or falls apart.
@@ -137,7 +137,7 @@ void fragment(){
 	float reach=found?t:end;
 
 	// Dust throws most light forward, so thin crowns flare against the sun.
-	float mu=.5+.5*dot(r,sun);
+	float mu=max(0.,.5+.5*dot(r,sun));
 	float forward=.82+1.4*pow(mu,9.);
 	float through=1., far=0.;
 	vec3 glow=vec3(0.);

@@ -89,7 +89,7 @@ void vertex(){
 				width=tall*mix(.52,.70,warm)*(.9+.03*dist);
 				// A card seen from above tips back to show its face.
 				vec3 eye=vec3(p.x,ground,p.y)-CAMERA_POSITION_WORLD;
-				out_at+=normalize(eye.xz)*(tall*up*smoothstep(.15,.95,-normalize(eye).y)*.85);
+				out_at+=normalize(eye.xz+vec2(1e-4))*(tall*up*smoothstep(.15,.95,-normalize(eye).y)*.85);
 				art=vec3(.5+.5*part.x,1.-up,herb?9.:8.);
 			}
 			shape=vec3(out_at.x,tall*up*(1.-.86*worn)-(painted?.012:.006),out_at.y);

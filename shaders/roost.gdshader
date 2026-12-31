@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_schlick_ggx;
 #include "res://shaders/roost.gdshaderinc"
 #include "res://shaders/torn.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying flat vec3 earth;
@@ -47,7 +48,7 @@ void vertex(){
 
 void fragment(){
 	float age=flown.w,high=flown.y;
-	vec3 n=normalize(normal_at);
+	vec3 n=unit(normal_at,VIEW);
 	float toward=abs(dot(n,VIEW));
 	// Too thin to see, so spare the reads.
 	if(flown.x*toward<.0004) discard;

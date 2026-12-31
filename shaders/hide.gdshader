@@ -31,8 +31,8 @@ void vertex(){
 	vec4 shift=texelFetch(pose,ivec2(1,INSTANCE_ID),0),q=texelFetch(pose,ivec2(0,INSTANCE_ID),0);
 	q*=q.w<0. ? -1. : 1.;
 	q=normalize(mix(vec4(0.,0.,0.,1.),q,pull));
-	vec4 nod=vec4(sin(.5*shift.w*max(0.,UV.x-1.)),0.,0.,1.);
-	nod.w=sqrt(1.-nod.x*nod.x);
+	float bow=.5*shift.w*max(0.,UV.x-1.);
+	vec4 nod=vec4(sin(bow),0.,0.,cos(bow));
 	vec3 p=WITHERS+turned(q,POLL-WITHERS+turned(nod,VERTEX-POLL))+pull*shift.xyz;
 	vec3 n=turned(q,turned(nod,NORMAL));
 	if(UV2.x>0.){
@@ -54,7 +54,7 @@ vec2 fur(vec2 p){
 
 void fragment(){
 	vec3 w=pow(abs(facing),vec3(4.));
-	w/=w.x+w.y+w.z;
+	w/=max(1e-6,w.x+w.y+w.z);
 	float down=smoothstep(-.18,-.30,at.y);
 	vec2 side=mix(vec2(at.z+.35*at.y,at.y-.35*at.z),at.yz,down);
 	vec2 hair=w.x*fur(side)+w.y*fur(at.zx)+w.z*fur(at.yx+.37);

@@ -51,7 +51,7 @@ void fragment() {
 	float height = swept.x*(ridge*fade+heap)-swept.y*hole;
 	// Bubbles stay where the water was churned. They spread as it mixes and are
 	// gone long after the waves. A steep young crest breaks white as well.
-	float spread = edge*.95+.42*sqrt(age);
+	float spread = max(.001,edge*.95+.42*sqrt(age));
 	float core = d/spread;
 	float churned = exp(-1.1*core*core-.21*age)*min(1.,1.6*edge/spread+.35)*(1.-smoothstep(6.5,12.,age));
 	float breaking = exp(-2.2*x*x-1.3*age)*smoothstep(.02,.16,swept.x);

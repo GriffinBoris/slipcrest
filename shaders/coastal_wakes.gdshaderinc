@@ -1,3 +1,4 @@
+#include "res://shaders/unit.gdshaderinc"
 // Heights in metres, foam and silt around each camera. A texel is the same patch
 // of water in every view. If two maps overlap, read exactly one.
 uniform sampler2D wake_a : hint_default_black, repeat_disable, filter_linear;
@@ -37,7 +38,8 @@ float swell_heave(vec3 page){
 vec3 face_sky(vec3 normal,vec3 view,vec3 up){
 	vec3 ray=reflect(-view,normal);
 	float rise=dot(ray,up);
-	return normalize(ray+up*(abs(rise)-rise)+view);
+	// Seen exactly from its edge nothing is left of the sum.
+	return unit(ray+up*(abs(rise)-rise)+view,normal);
 }
 
 // Bubbles pile up only so far, and open into lace on the way down.

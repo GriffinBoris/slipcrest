@@ -2,6 +2,7 @@
 // against its foot, damp climbs into it and both end in a ragged line, so no
 // edge shows where two meshes cross. The colour is the ground's own.
 #include "res://shaders/island.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 varying float over;        // Metres above the bed of the ground
 varying vec3 footing;      // The linear colour of the soil there
 varying vec2 soak;         // How damp and how loose it is
@@ -38,7 +39,7 @@ vec2 bank_at(vec3 face,float broad,float small){
 }
 
 vec3 bank_normal(vec3 face,float cover){
-	return normalize(mix(face,vec3(0.,1.,0.)+.55*face*(1.-cover),cover));
+	return unit(mix(face,vec3(0.,1.,0.)+.55*face*(1.-cover),cover),face);
 }
 
 // Both in one, for a finished surface. Bright is what the ground's own shader
