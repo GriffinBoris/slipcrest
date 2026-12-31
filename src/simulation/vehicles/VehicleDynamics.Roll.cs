@@ -18,8 +18,9 @@ public partial class VehicleDynamics
     // The push of sand against a tire buried one radius deep, as a share of its
     // load. Sand weighs on sand, so it grows with the square of the depth.
     private const double Plowing = 2.5;
-    // Kilograms in a cubic metre of sand.
-    private const double Density = 1600;
+    // Kilograms in a cubic metre of sand, and how fast it falls back into the hole
+    // of a wheel that spins on the spot, in m/s.
+    private const double Density = 1600, Slump = .5;
 
     // How the springs of wheels in the air push the frame as they stretch.
     private Vector3 _hanging;
@@ -135,8 +136,7 @@ public partial class VehicleDynamics
                 double friction = Mix(Mix(tread.Firm, tread.Sand, flow), .4, mud) * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : 1;
-                // Spinning, a buried tread throws the sand it stands in behind it. The
-                // knobs take half of what lies in front of them.
+                // Spinning, a buried tread throws the sand it stands in behind it.
                 double shovel = .5 * Density * w.width * w.sink * tread.Dig * (.3 + .7 * flow) * Min(1, load / _rest);
                 var grip = Grip(w, Purchase(load) * friction, edge, Mix(Crust, Grains, flow), shovel, along, side, fwd, left,
                     drive - water.Load * radius, brake);
@@ -182,17 +182,20 @@ public partial class VehicleDynamics
     // The tread shears the ground it stands on, and once that has given way it
     // slides (Janosi and Hanamoto). What a rolling wheel has sheared it leaves
     // behind, a stopped one keeps. Thrust, braking and side grip are one force
-    // against one slip, so none of them comes for free. Wheel and ground settle
-    // within the tick. Returns the push ahead and to the left.
+    // against one slip, so none of them comes for free. Edge makes the circle of
+    // that force an ellipse. What the knobs throw pushes too, but they take about
+    // a third of the sand in front of them and find no more than the wheel rolls
+    // over or falls in. Wheel and ground settle within the tick. Returns the push
+    // ahead and to the left.
     private Vector2 Grip(Tire w, double hold, double edge, double give, double shovel, double along, double side, Vector3 fwd, Vector3 left,
         double torque, double brake)
     {
         double rim = w.speed * w.radius, mass = Flywheel(w.front) / (w.radius * w.radius);
-        double thrown = shovel * (rim - along) * Min(Abs(rim - along), Abs(rim));
+        double thrown = shovel * (rim - along) * Min(Min(Abs(rim - along), Abs(rim)), 3 * (Abs(along) + Slump));
         double kept = 1 / (1 + Abs(rim) * _dt / Length);
         // Rubber damps what little it moves on the spot.
         double lag = kept * _dt + .03 / (1 + along * along + side * side);
-        double x = kept * w.stand.Dot(fwd), y = kept * w.stand.Dot(left), across = y + lag * side;
+        double x = kept * w.stand.Dot(fwd), y = kept * w.stand.Dot(left), across = edge * (y + lag * side);
         double stiff = hold / (give + Hypot(x + lag * (along - rim), across)), inertia = mass + _dt * stiff * lag;
         rim = (mass * rim + _dt * (torque / w.radius - thrown + stiff * (x + lag * along))) / inertia;
         rim = Mathf.MoveToward(rim, 0, _dt * brake / w.radius / inertia);

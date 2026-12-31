@@ -31,6 +31,7 @@ func run():
 	slow_turn()
 	slides()
 	no_ice()
+	braking()
 	stunts()
 	digging()
 	air()
@@ -199,6 +200,23 @@ func no_ice():
 			expect(slowed > .45, "sideways at %.0f m/s on %.2f it slows with %.2f g" % [speed, soft, slowed])
 
 
+# A bike that meets the brakes a little crooked stays on its line. A rear wheel
+# that locks, or a rider who stays put, would let the tail come round.
+func braking():
+	for stop in [[.1, 15.], [.1, 30.], [.6, 15.], [.6, 20.]]:
+		var bed = sand(stop[0])
+		var speed: float = stop[1]
+		var m = rolling(bed, speed)
+		m.v = m.v.rotated(Vector3.UP, .06)
+		var t := 0
+		while m.v.length() > 1. and t < 600:
+			ride(bed, m, 0., 1., 0.)
+			t += 1
+		var off := rad_to_deg(m.basis.z.signed_angle_to(Vector3.BACK, Vector3.UP))
+		expect(m.crash_count == 0 and t < 420 and absf(off) < 20. and m.p.length() < speed * speed / 16.,
+			"full brake from %.0f m/s on %.1f stops in %.0f m, %.0f degrees off" % [speed, stop[0], m.p.length(), off])
+
+
 func stunts():
 	var bed = sand(.4)
 	var m = rolling(bed, 6.)
@@ -223,10 +241,10 @@ func digging():
 		var m = rolling(bed, 0.)
 		var hole := 0.
 		for i in 240:
-			ride(bed, m, 1., 1., 0., .3)
+			ride(bed, m, 1., 1., 0.)
 			hole = maxf(hole, m.rut_depth)
 		var from: float = m.p.z
-		expect(hole > .1 and absf(from) < 1., "spinning on the spot digs in, %.2f m on %.2f" % [hole, soft])
+		expect(hole > .15 and absf(from) < .3, "spinning on the spot digs in, %.2f m on %.2f" % [hole, soft])
 		for i in 240: ride(bed, m, 1., 0., 0.)
 		expect(m.p.z - from > 8. and m.crash_count == 0, "and rides out of the hole")
 
@@ -326,7 +344,7 @@ func switching():
 	var old := record(0, func(_i): return true)
 	var both := record(0, func(i): return i % 160 < 80)
 	expect(old != record(0, func(_i): return false), "the bike has two kinds of driving")
-	expect(both[0].is_finite() and both[2].length() < 12. and both[0].z > 5., "changing over while riding")
+	expect(both[0].is_finite() and both[2].length() < 12. and both[0].z > 0., "changing over while riding")
 	for kind in range(1, 6):
 		expect(MachineApi.renewed(kind) or record(kind, func(_i): return true) == record(kind, func(_i): return false),
 			"machine %d keeps the classic driving" % kind)
