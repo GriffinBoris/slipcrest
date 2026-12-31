@@ -106,7 +106,11 @@ def fray(isle, regions, still):
         x, y = (np.clip(from_ + m * sum(a * noise(wave, 1301 + 40 * way + 10 * k + n, 2)[j, i] for n, (wave, a) in enumerate(((280, 125), (100, 72), (36, 30), (13, 10)))), 0, N - 1.01) for k, from_ in enumerate((i, j)))
         c, r = x.astype(int), y.astype(int); f, g = x - c, y - r
         for a, into in zip(layers, found): into += ((a[r, c] * (1 - f) + a[r, c + 1] * f) * (1 - g) + (a[r + 1, c] * (1 - f) + a[r + 1, c + 1] * f) * g) * part[way]
-    for a, new in zip(layers, found): a[j, i] = new
+    # Islands would look like blots of ink on the salt. Only what reaches in from its edge, or lies close to it, may stay.
+    white = regions[1] > .5; dark = white.copy(); dark[j, i] &= found[SALT] < .5; dark &= isle.share[SALT] > .5; bay = ~white | dark & (blur(white.astype('f4'), 60) < .9)
+    for _ in range(90): step = bay.copy(); step[1:] |= bay[:-1]; step[:-1] |= bay[1:]; step[:, 1:] |= bay[:, :-1]; step[:, :-1] |= bay[:, 1:]; bay = step & (dark | ~white)
+    kept = 1 - smooth(.05, .35, blur((dark & ~bay).astype('f4'), 14))[j, i]
+    for a, new in zip(layers, found): a[j, i] += (new - a[j, i]) * kept
 
 
 def meadow(isle, plain, strip):
