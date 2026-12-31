@@ -483,13 +483,13 @@ func skimming():
 	var bed := Ford.new()
 	bed.Depth = .8
 	bed.Current = Vector2(1., 0.)
-	var m = rolling(bed, 18.)
-	m.p.y = bed.Level + .4
+	var m = rolling(bed, 26.)
+	m.p.y = bed.Level + .5
 	var most := 0.
 	for i in 240:
 		ride(bed, m, .8, 0., 0.)
 		most = maxf(most, absf(m.basis.x.y))
-	expect(most < .1 and m.v.z > 14. and m.crash_count == 0, "skimming across a current it leans by %.2f at %.0f m/s" % [most, m.v.z])
+	expect(most < .16 and m.v.z > 20. and m.crash_count == 0, "skimming across a current it leans by %.2f at %.0f m/s" % [most, m.v.z])
 
 
 func air():

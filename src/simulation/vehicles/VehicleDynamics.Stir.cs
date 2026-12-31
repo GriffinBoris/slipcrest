@@ -29,6 +29,7 @@ public partial class VehicleDynamics
         var basis = Orientation;
         double leftWake = 0, rightWake = 0, fore = double.NegativeInfinity;
         Vector3 current = default, face = default;
+        _ahead = AirDrag * Velocity.LengthSquared();
         for (int i = 0; i < _wheels.Length; i++)
         {
             var tire = _wheels[i];
@@ -41,23 +42,22 @@ public partial class VehicleDynamics
             if (tire.front) fore = Max(fore, wash.Surface);
             if (face == default) (current, face) = sand.WaterSurface(at.X, at.Z, wash);
             (current.X, current.Z) = (wash.Flow.X, wash.Flow.Y);
-            var wet = Immersion(tire, wash, at.Y, basis, tire.anchor.X < 0 ? rightWake : leftWake, Velocity, Spin);
+            var (wet, left) = Immersion(tire, wash, at.Y, basis, tire.anchor.X < 0 ? rightWake : leftWake, Velocity, Spin);
             if (wet.Height <= 0) continue;
             if (tire.front && tire.anchor.X < 0) rightWake = wet.Height;
             else if (tire.front) leftWake = wet.Height;
             var motion = Velocity + Spin.Cross(hub + Vector3.Up * (float)wet.Center) - current;
-            var left = Sideways(tire, basis);
-            var push = Stroke(tire, wet, motion, left, -motion.Dot(face));
+            double along = motion.Dot(left.Cross(Vector3.Up));
+            var push = Stroke(tire, wet, along, motion.Dot(left), -motion.Dot(face));
             stirs[i] = new(new(at.X, (float)wash.Surface, at.Z), motion, wash.Flow, wash.Depth, wet.Height, tire.width,
-                push.Heap, push.Across, Max(0, push.Load), tire.speed * tire.radius - motion.Dot(left.Cross(Vector3.Up)));
+                push.Heap, push.Across, Max(0, push.Thrust), tire.speed * tire.radius - along);
         }
         var foot = Keel(basis, 1);
         double draft = Min(fore - Position.Y - foot.Y, Com);
         if (draft <= 0) return;
         var ahead = Velocity + Spin.Cross(foot) - current;
-        double width = Hulls[_kind].Width;
         var nose = Position + foot + basis.Z * (float)(.25 * FrameLength);
-        stirs[_wheels.Length] = new(new(nose.X, (float)fore, nose.Z), ahead, new(current.X, current.Z), 1, draft, width,
-            Plough(draft, 1, basis, ahead, face).Drag * Abs(ahead.Dot(basis.Z)), 0, 0, 0);
+        stirs[_wheels.Length] = new(new(nose.X, (float)fore, nose.Z), ahead, new(current.X, current.Z), 1, draft, Hulls[_kind].Width,
+            .5 * WheelImmersion.Density * WheelImmersion.Share * ahead.Length() * Bow(draft) * Abs(ahead.Dot(basis.Z)), 0, 0, 0);
     }
 }

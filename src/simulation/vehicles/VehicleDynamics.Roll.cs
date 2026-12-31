@@ -40,7 +40,8 @@ public partial class VehicleDynamics
         Moment = Surface = Reaction = _hanging = default;
         Contacts = Fronts = 0;
         RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = Excavation = 0;
-        Buoyed = _mire = 0;
+        _ahead = AirDrag * Velocity.LengthSquared();
+        Buoyed = _held = _mire = 0;
         double leftWake = 0, rightWake = 0, fore = double.NegativeInfinity, aft = fore;
         // Both wheels of an axle must see the bar where the last tick left it.
         double nose = _quad ? _wheels[0].compression - _wheels[1].compression : 0;
@@ -75,10 +76,10 @@ public partial class VehicleDynamics
             bool old = w.contact;
             w.contact = up > .18 && reach - w.compression > Min(0, approach * _dt);
             w.steer = (w.front ? Steer : 0) + (_wear ? .042 * w.bend * Sign(_quad ? w.anchor.X : w.anchor.Z) : 0);
-            var wet = wash.Depth > 0
+            var (wet, axle) = wash.Depth > 0
                 ? Immersion(w, wash, center.Y + basis.Y.Y * w.compression, basis, w.anchor.X < 0 ? rightWake : leftWake, Velocity, Spin)
                 : default;
-            var water = wet.Height > 0 ? WaterLoad(w, wet, basis, arm, Velocity, Spin) : default;
+            var water = wet.Height > 0 ? WaterLoad(w, wet, axle, basis, arm, Velocity, Spin) : default;
             if (w.front && w.anchor.X < 0) rightWake = wet.Height;
             else if (w.front) leftWake = wet.Height;
 
@@ -97,7 +98,7 @@ public partial class VehicleDynamics
                 Force += leg;
                 _hanging += spring;
                 Moment += hub.Cross(leg);
-                Grip(w, 0, 0, Crust, 0, 0, 0, default, default, drive - water.Load * radius, brake);
+                Grip(w, 0, 0, Crust, 0, 0, 0, default, default, drive - water.Thrust * radius, brake);
             }
             else
             {
@@ -142,7 +143,7 @@ public partial class VehicleDynamics
                 // Spinning, a buried tread throws the sand it stands in behind it.
                 double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * Min(1, load / _rest);
                 var grip = Grip(w, Purchase(load) * friction, edge, Mix(Crust, Grains, flow), shovel, along, side, fwd, left,
-                    drive - water.Load * radius, brake);
+                    drive - water.Thrust * radius, brake);
                 // A buried tire has to shove the sand out of its way, with its
                 // whole flank when it slides across and with its narrow face ahead.
                 double pace = Sqrt(along * along + side * side + .25), heap = Plowing * deep * deep;

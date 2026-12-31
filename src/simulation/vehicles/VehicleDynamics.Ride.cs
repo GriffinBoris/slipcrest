@@ -188,11 +188,12 @@ public partial class VehicleDynamics
         // Balance: a rider tips the machine into the push of the ground, so that it
         // neither falls into the turn nor out of it, and a little ahead of it into
         // the turn the bars ask for. Tires that slip make that turn wider the faster
-        // it goes. They right it like a damped spring that swings 1.4 times a second,
-        // and a harder blow than Hold throws the machine over.
+        // it goes, and water gives none worth leaning into. They right it like a damped
+        // spring that swings 1.4 times a second, and a harder blow than Hold throws the
+        // machine over.
         double needed = Atan2(ground.Dot(plane.Cross(basis.Z).Normalized()), down);
         double asked = Atan(_speed * Abs(_speed) * Tan(Steer) / (Gravity * (Wheelbase + .05 * _speed * _speed)));
-        double lean = needed + Clamp(asked - needed, -.3, .3) - LeanInput * .16;
+        double lean = needed + Clamp(asked - needed, -.3, .3) * (1 - Min(1, Buoyed)) - LeanInput * .16;
         double bank = Asin(Clamp(-basis.X.Dot(plane), -1, 1));
         double most = handling.Hold * weight * Com * footing;
         double wanted = Inertia.Z * ((bank - lean) * 76 - local.Z * 10.9);
