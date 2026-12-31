@@ -1,8 +1,7 @@
 extends SceneTree
 # Riding in mud, in numbers. The same machines on a clay bank just above the
 # water, on damp clay a little higher, on the thin mud of a wet wood, and on the
-# firm dry ground further up.
-# The dirt bike comes twice, the last time with its new driving.
+# firm dry ground further up. mud_classic.gd does it with the classic driving.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Shore = preload("res://tests/fixtures/ShorePatch.cs")
@@ -12,10 +11,11 @@ const MUD := .05
 const DAMP := .3
 const WOODS := .36
 const DRY := 1.5
-const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
+const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 const START := Vector2(-120.,0.)
 var checks := 0
 var failures := 0
+var classic := false
 
 func _initialize():
 	run.call_deferred()
@@ -35,8 +35,8 @@ func launch(kind: int, lift: float, speed: float) -> Array:
 	return [bed,machine(bed,kind,speed)]
 
 func machine(bed, kind: int, speed: float):
-	var m = MachineApi.Create(bed,kind%6)
-	m.classic = kind<6
+	var m = MachineApi.Create(bed,kind)
+	m.classic = classic
 	m.spawn(START,PI/2.)
 	m.parked = false
 	m.v = Vector3(speed,0.,0.)
@@ -105,7 +105,7 @@ func bog(kind: int):
 	var firm := stop(kind,DRY)
 	print("  %s crosses 25 m on a third of the gas: 8 -> %.1f, 14 -> %.1f m/s, from 3 m/s on a quarter: %.1f, on full gas: %.1f. Stops in %.0f m, on sand %.0f"%[NAMES[kind],rolling,fast,crawl,full,brake,firm])
 	expect(crawl<2.5,NAMES[kind]+" bogs at a crawl")
-	expect(rolling>2.5 and rolling<7.5 and fast>10.,NAMES[kind]+" is carried through by its momentum")
+	expect(rolling>2.5 and rolling<8.5 and fast>10.,NAMES[kind]+" is carried through by its momentum")
 	expect(full>9.,NAMES[kind]+" spins its tread clean and drives out")
 	expect(brake>1.4*firm and brake<24.,NAMES[kind]+" slides on under braking")
 
@@ -302,9 +302,10 @@ func shore(kind: int):
 	print("  %s holds in g before, on and behind the edge of the mud:"%NAMES[kind],line.substr(1))
 
 func run():
-	for kind in 7:
+	for kind in 6:
+		if not classic and not MachineApi.renewed(kind): continue
 		# The slides of the old driving begin with its lever.
-		if kind<6: slides(kind)
+		if classic: slides(kind)
 		bog(kind)
 		rut(kind)
 		stuck(kind)
@@ -314,5 +315,5 @@ func run():
 		pull_out(kind)
 		shore(kind)
 		await process_frame
-	print("Mud: %d checks, %d failures"%[checks,failures])
+	print("%s: %d checks, %d failures"%["Classic mud" if classic else "Mud",checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)

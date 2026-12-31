@@ -40,10 +40,11 @@ public partial class VehicleDynamics
     // heaped up there. So a front wheel steers by the wall of its own rut, and a slide
     // begins easily and dies on what it has piled up. All of it depends on how deep the
     // tire is, not on how hard it is pressed down at the moment, or a machine that
-    // brakes in mud would dive ever deeper on its nose.
-    private (double Ahead, double Left) Mire(Tire w, double mud, double along, double side, double load)
+    // brakes in mud would dive ever deeper on its nose. So its load counts up to what
+    // it carries at rest.
+    private static (double Ahead, double Left) Mire(Tire w, double mud, double along, double side, double load)
     {
-        double deep = w.sink / w.radius, held = mud * Min(load, _rest);
+        double deep = w.sink / w.radius, held = mud * load;
         double drag = Stick * deep * deep + .005 * Max(0, Abs(along) - 4);
         double wall = Flank * deep * Sqrt(deep) * (.5 + .7 * w.caught);
         return (-held * drag * along / (Abs(along) + .5), -held * wall * side / Sqrt(side * side + .12 * along * along + .4));

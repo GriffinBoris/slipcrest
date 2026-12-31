@@ -93,12 +93,12 @@ public partial class VehicleDynamics
     private const double Folded = .7, Buffer = .3;
 
     // The wheel hangs between two springs, its leg and its own tire, so it is
-    // solved in small steps with the body carried along. Lean is how much further
-    // it is up than the other wheel on its axle, up how upright it meets the ground.
+    // solved in small steps with the body carried along. Stay is what the anti-roll
+    // bar pushes with, up how upright the wheel meets the ground.
     // Water pushes on the same wheel, so the leg feels it as it feels the ground,
     // and rising is how fast the body leaves it. Returns the mean push of the
     // ground and leaves those of the leg and the water in Strut and Float.
-    private double Carry(Tire w, double reach, double leaving, double up, double lean, double cling, in WaterPush water, double rising)
+    private double Carry(Tire w, double reach, double leaving, double up, double stay, double cling, in WaterPush water, double rising)
     {
         const int Steps = 4;
         ref readonly var hub = ref Hubs[_kind];
@@ -132,7 +132,7 @@ public partial class VehicleDynamics
             // inside wheel to the outside one and adds none of its own.
             double deep = Max(0, x) / w.travel;
             double firm = 1 + w.ramp * deep * deep;
-            double leg = w.spring * (w.sag + x * firm) * (1 - .31 * Bend) + w.bar * lean;
+            double leg = w.spring * (w.sag + x * firm) * (1 - .31 * Bend) + stay;
             leg += weight * 100 * Pow(Max(0, deep - .7), 2) * Mix(1, Buffer, Clamp(-rate * 3, 0, 1));
             leg += rate * tired * firm * (rate > 0 ? w.bump : w.rebound);
             rate += step * (ground * up / hub.Mass - leg * give);
