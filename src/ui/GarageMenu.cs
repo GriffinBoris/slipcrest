@@ -31,7 +31,7 @@ public partial class GarageMenu : RefCounted
         ["Updates"] = "Check for a new version of Slipcrest.",
         ["Settings"] = "Controls, display, handling and sound.",
         ["Sandworms"] = "Toggle sandworms in free ride.",
-        ["Driving"] = "Try the new driving physics against the classic one. Change it while you ride.",
+        ["Driving"] = "New, for the dirt bike: the stick is the front wheel, the drift button is the rear brake, lean in the air to flip.",
         ["Graphics"] = "Select High or Performance. Set resolution in Preferences."
     };
     public static readonly GDict TITLES = new GDict
@@ -263,7 +263,7 @@ public partial class GarageMenu : RefCounted
             bool chosen = selected == id;
             bool large = main && i < 2;
             bool online = page == "Multiplayer" && id != "Back";
-            double height = online ? 106.0 : (large ? 90.0 : (setup && g.layout != 0 ? 50.0 : 59.0));
+            double height = online ? 106.0 : (large ? 90.0 : (visible.Count > 8 ? 50.0 : 59.0));
             if (main && i == 2)
             {
                 y += 33.0;
