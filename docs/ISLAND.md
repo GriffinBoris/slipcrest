@@ -48,7 +48,7 @@ Streams cut the mountains while the soil between them creeps downhill (`erode` i
 
 Waves take their shape from the bed, so the bed is what to change about them. `surf.py` raises bars and a reef with a sea side of 1 in 8, and only under water. `heights` in the same file says how high the sets come in on each coast. After a change to either, or to anything in `shape.py` near a coast, bake again: `height.bin`, `shore.bin`, `swell.bin` and `fronts.bin` belong together and must come from one run. `tests/swell.gd` and `tests/surf_ride.gd` then tell what the waves do and what they do to a rider.
 
-A public repository keeps every version of a binary. Commit survey data at milestones only.
+A public repository keeps every version of a binary. Commit survey data at milestones only, and always the files of one bake, because riders online need the same ground on every machine. `sources.txt` holds a fingerprint of the scripts. `tools/check` stops when it does not match them.
 
 ## Rules
 

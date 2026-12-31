@@ -13,7 +13,7 @@ fronts  i32 count, i32 points in each, then x, z of every point, the way out to 
 tracks  i32 count, i32 points in each, then x, z and height of every point as f32, 2 m apart
 
 Row j and column i of every file lie at x = -4096 + step * i, z = -4096 + step * j."""
-import ctypes, sys, time
+import ctypes, hashlib, sys, time
 import numpy as np
 from PIL import Image
 T0 = time.time()
@@ -161,6 +161,8 @@ np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60
 def lines(name, rows):
     with open(OUT / name, 'wb') as out: out.write(np.array([len(rows)] + [len(r) for r in rows], '<i4').tobytes()); [out.write(r.tobytes()) for r in rows]
 lines('tracks.bin', tracks); breaks = surf.fronts(inshore, sill, shelf, swell); lines('fronts.bin', breaks)
+# tools/check compares this with the scripts, so an old survey is noticed.
+(OUT / 'sources.txt').write_text(hashlib.sha256(b''.join(f.read_bytes() for f in sorted(HERE.glob('*.[pc]*')))).hexdigest() + '\n')
 print('curling coast km', round(sum(map(len, breaks)) * .003, 1), 'in', len(breaks))
 print('land km2', round(float((H2 > 0).mean() * 8.192 ** 2), 2), 'peak', round(float(H2.max())), 'lowest', round(float(H2.min())), round(time.time() - T0, 1), 's')
 if '--proof' in sys.argv:
