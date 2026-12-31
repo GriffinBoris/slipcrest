@@ -135,9 +135,9 @@ H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip
 # Fords are shallow enough for a bike, and no track dips below the tide.
 H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, stand - .42, .35) - 1.2 * smooth(6, 14, side_)), H2).astype(np.float32)
 
-# ---- places that were dug and built
+# ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
 isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32))
-tracks.append(places.pit(isle, tracks)); H2, stand = isle.high, isle.stand
+dug, wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))

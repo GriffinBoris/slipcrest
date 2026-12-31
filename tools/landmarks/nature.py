@@ -355,6 +355,53 @@ def wood(kit):
         p.append(limb(kit, q, np.array((0.075, 0.055, 0.025)) * (rng.uniform(0.7, 1.35) if big else rng.uniform(0.2, 0.42)), 540 + i, 7 if big else 5))
 
 
+def drowned(kit):
+    """Trees that died when the water rose. The bark is gone and the crown has broken
+    down to its stubs. Some still stand and some lie in the mud."""
+    for k, (high, thick, boughs, sway) in enumerate(((8.6, 0.34, 9, 0.9), (6.4, 0.27, 7, 1.5), (10.4, 0.40, 11, 0.6), (3.1, 0.30, 2, 0.4))):
+        rng = np.random.default_rng(120 + k)
+        kit.part(f"snag{k}", 460)
+        kit.use(WOOD, 0.9, np.array(SILVER) * (0.80 + 0.08 * (k % 2)))
+        h = np.array((-0.7, 0.0, 0.10, 0.30, 0.55, 0.80, 1.0)) * high
+        h[0] = -0.7
+        lean_, bent = rng.uniform(0, 6.28), rng.normal(0, 0.10, (7, 2)) * sway
+        x = np.cos(lean_) * sway * (np.maximum(h, 0) / high) ** 1.5 + bent[:, 0] * (h > 0.2 * high)
+        z = np.sin(lean_) * sway * (np.maximum(h, 0) / high) ** 1.5 + bent[:, 1] * (h > 0.2 * high)
+        trunk = np.stack([x, h, z], 1)
+        limb(kit, trunk, np.array((1.55, 1.30, 1.0, 0.82, 0.62, 0.38, 0.13 if k < 3 else 0.55)) * thick, 600 + 20 * k, 11, 1.2, 0.07)
+        for i in range(boughs):
+            at = high * (rng.uniform(0.34, 0.97) if k < 3 else rng.uniform(0.5, 0.8))
+            foot = np.array([np.interp(at, h, trunk[:, c]) for c in (0, 1, 2)])
+            a = i * 2.4 + rng.normal(0, 0.4)
+            long = high * rng.uniform(0.16, 0.40) * (1.15 - 0.75 * at / high)
+            d = np.array((np.cos(a), 0, np.sin(a)))
+            rise = np.array((0, 0.22, 0.30, 0.62, 1.0))[:, None] * Y * long * rng.uniform(0.35, 0.95)
+            q = foot + d * long * np.array((0, 0.28, 0.55, 0.80, 1.0))[:, None] + rise + np.cumsum(rng.normal(0, 0.05 * long, (5, 3)), 0) * np.array((0, 1, 1, 1, 1))[:, None]
+            r = thick * np.interp(at, h, (1.55, 1.30, 1.0, 0.82, 0.62, 0.38, 0.13)) * 0.52
+            limb(kit, q, np.array((1, 0.74, 0.52, 0.34, 0.12)) * max(r, 0.035), 605 + 20 * k + i, 7, 1.0, 0.04)
+            for j in range(rng.integers(1, 4)):
+                m = rng.integers(1, 4)
+                to = unit(d + rng.normal(0, 0.55, 3) + 0.35 * Y)
+                e = q[m] + (q[m + 1] - q[m]) * rng.uniform(0, 1)
+                span = long * rng.uniform(0.2, 0.5)
+                limb(kit, [e, e + to * span * 0.5 + rng.normal(0, 0.05, 3), e + to * span + 0.12 * span * Y], np.array((0.42, 0.26, 0.07)) * max(r, 0.035), 700 + 40 * k + 3 * i + j, 5)
+        kit.rod(trunk[0], trunk[3], thick * 0.95)
+        kit.rod(trunk[3], trunk[5], thick * 0.6)
+    for k, (long, thick) in enumerate(((6.2, 0.33), (4.4, 0.26))):
+        rng = np.random.default_rng(140 + k)
+        kit.part(f"fallen{k}", 330)
+        kit.use(WOOD, 0.55, np.array((0.36, 0.33, 0.27)))
+        x = np.linspace(-long / 2, long / 2, 5)
+        trunk = np.stack([x, 0.05 + 0.10 * np.sin(x + k) + 0.10 * k, 0.16 * np.sin(x * 0.8 + k)], 1)
+        limb(kit, trunk, np.array((1.0, 0.98, 0.88, 0.74, 0.55)) * thick, 800 + k, 12)
+        for i in range(5):
+            e = np.array([np.interp(x[1] + i * long * 0.16, x, trunk[:, c]) for c in (0, 1, 2)])
+            to = unit(np.array((0.7, rng.uniform(0.3, 1.0), rng.normal(0, 0.8))))
+            span = rng.uniform(0.35, 1.3)
+            limb(kit, [e, e + to * span * 0.5, e + to * span + 0.1 * Y], np.array((0.30, 0.20, 0.06)) * thick, 810 + 8 * k + i, 6)
+        kit.rod(trunk[0], trunk[-1], thick * 0.85)
+
+
 def wrack(kit):
     """What a tide leaves behind. weed.webp draws the straps, here is only how high
     they lie: rolls in two sheets with a gap between them, thin runs, and scraps."""
@@ -434,6 +481,7 @@ def nature():
     cobbles(kit)
     beach(kit)
     wood(kit)
+    drowned(kit)
     wrack(kit)
     crust(kit)
     for name in list(kit.parts):

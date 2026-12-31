@@ -61,7 +61,7 @@ func survey(s: Sand):
 			lab.Height(at + Vector2(0., 2.)) - lab.Height(at - Vector2(0., 2.))).length() / 4.
 		expect(lab.Height(at) > 1. and lab.Height(at) > lab.Standing(at) + .3, place + " starts on dry ground")
 		expect(grade < .45, place + " starts on ground that holds a machine, grade %.2f" % grade)
-	expect(names.size() == 14 and not names.has(""), "fourteen starts with their own names")
+	expect(names.size() == 15 and not names.has(""), "fifteen starts with their own names")
 	for id in [0, 7, 14, 15, 22, 99, -3]:
 		expect(spec.PlaceAt(id) == spec.PlaceAt(spec.PlaceIds[0]), "retired start %d leads to Long Beach" % id)
 

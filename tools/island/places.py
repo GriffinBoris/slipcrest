@@ -145,7 +145,7 @@ def pit(isle, tracks):
     w.paint(bare * .96, np.array([.40, .39, .372]), GRAVEL, growth=0, moisture=.12, loose=.35)
     w.paint(bare * smooth(.2, 1.1, n30 + .6 * n12) * .5, [.48, .46, .425]); w.paint(bare * smooth(.1, 1.2, n12 - .5 * n30) * .45, [.30, .29, .275])
     green = bare * smooth(.25, .9, n30 + .7 * n60 + .35 * n12) * smooth(1, 6, d + 14 * smooth(470, 486, z)) * .85; w.paint(green, [.31, .32, .17], TURF, growth=.4, moisture=.3)
-    for _, u_, o in ways: w.paint(smooth(2.2, -.4, o - .6 * n12) * .7 * (np.abs(u_) < 40), [.285, .262, .23], None, wear=.45, growth=0)
+    for _, u_, o in ways: w.paint(smooth(2.2, -.4, o - .6 * n12) * .7 * (np.abs(u_) < 40), [.285, .262, .23], None, wear=.6, growth=0)
     dirt = smooth(1.6, -.6, off - .5 * n12); spill = smooth(9, 0, off - 4 * n30) * .55; w.paint(np.maximum(dirt * .92, spill * bare), [.168, .15, .13], MUD, moisture=.42, loose=.8, growth=0); w.paint(smooth(3, .5, off - .5 * n12), wear=.42)
     puddled = w.noise(9, 209, 2)
     # Grass holds the sides of the jumps and the outside of the turns.
@@ -154,4 +154,39 @@ def pit(isle, tracks):
     w.paint(smooth(32, 12, hole + 5 * n12 + 5 * puddled), [.14, .122, .103], MUD, moisture=.45, loose=1.2, growth=.1); w.paint(smooth(21, 13, hole + 2 * n12) * smooth(-1, .3, -puddled) * .55, [.125, .106, .088], LITTER, moisture=1)
     w.level = np.where((hole < 26) & (w.h < 31), 30.45, w.level); w.store()
     # The end of a lap lies forty metres before its start, so that both have a gate of their own.
-    return line[:-40:2]
+    return [line[:-40:2], *(curve(c)[::2] for c in [*(c for c, _ in CLIMBS), HAUL])]
+
+
+# ---- the swamp at the mouth of the river
+STILL = 1.15
+# The land side of it, along the foot of the hills. The first way closes it towards the sea.
+SHORE = [(-190, -1024), (-240, -1016), (-320, -1008), (-355, -1026), (-400, -1040), (-440, -1056), (-480, -1060), (-510, -1086), (-555, -1112), (-600, -1138), (-628, -1168)]
+WAYS = [[(-172, -1066), (-205, -1078), (-238, -1094), (-280, -1086), (-322, -1108), (-368, -1112), (-402, -1140), (-446, -1146), (-476, -1176), (-528, -1180), (-566, -1202), (-636, -1200)],
+    [(-196, -1034), (-228, -1048), (-262, -1040), (-300, -1052), (-334, -1046), (-362, -1072), (-398, -1070), (-428, -1096), (-470, -1096), (-496, -1126), (-538, -1132), (-566, -1160), (-618, -1166)],
+    [(-322, -996), (-326, -1022), (-310, -1050), (-318, -1078), (-300, -1096)], [(-476, -1052), (-462, -1084), (-478, -1112), (-464, -1140), (-474, -1172)]]
+
+
+def swamp(isle, tracks):
+    w = Window(isle, -760, 40, -1360, -900); x, z = w.x, w.z; n70, n40, n16, n7 = w.noise(70, 301, 2), w.noise(40, 302, 2), w.noise(16, 303, 2), w.noise(7, 304, 2)
+    lines = [curve(q) for q in WAYS]; near = [beside(w, line, 60) for line in lines]
+    out = away(w, SHORE + WAYS[0][::-1]); d = out + 6 * n40 + 3 * n16
+    # Pools from ankle to axle deep, flats that just rise out of them, and tussocks.
+    tussock = smooth(.35, .8, w.noise(5, 305) + .25 * n16); bed = STILL + np.clip(-.17 + .40 * n40 + .20 * n16 + .07 * n7, -.58, .16) + .32 * tussock * smooth(-.45, -.1, n40)
+    w.h = mix(w.h, bed, smooth(2, -16, d))
+    # The ways: firm backs of soil that wind, swell and sink. The inner ones dip under the water here and there.
+    back = np.full_like(x, -9.); rut = np.zeros_like(x)
+    for k, (s, u) in enumerate(near):
+        dip = .18 if k else 0; high = .62 + .26 * np.sin(s / 17 + 2 * k) + .16 * np.sin(s / 7.3 + k) - 1.1 * dip * smooth(.55, .95, np.sin(s / 31 + 1.3 * k)) * 5
+        back = np.maximum(back, np.where(np.abs(u) < 60, STILL + np.maximum(high, -.16) + .13 * n7 + .05 * w.noise(4.4, 306) - np.where((u > 0) & (k == 0), .08, .20) * np.maximum(0, np.abs(u) - 2.8 - 1.1 * n16 - .7 * n40), -9)); rut = np.maximum(rut, smooth(2.6, 1.2, np.abs(u) + .5 * n16))
+    inland = smooth(3.6, 2.4, w.h); over = back > w.h; w.h = np.where(over, mix(w.h, back, inland), w.h).astype('f4')
+    w.h -= .07 * rut * smooth(-.2, .6, n7)
+    river = smooth(-150, -172, x); wet = smooth(30, -10, d) * river; tide = smooth(75, 20, near[0][1].clip(-1e3, 1e3).__abs__() + 25 * n40) * (out > 0) * smooth(3, 1.6, w.h) * river
+    reach = np.maximum(wet * smooth(2.8, 1.9, w.h), .85 * tide)
+    w.paint(reach, np.array([.25, .187, .132]), MUD, moisture=1, loose=.9, growth=0)
+    w.paint(smooth(4, -10, d) * smooth(STILL + .1, STILL - .12, w.h) * .62, [.20, .148, .10], LITTER)
+    ridge = smooth(STILL + .08, STILL + .30, w.h) * smooth(40, 0, d) * river * smooth(3.4, 2.4, w.h)
+    grass = np.maximum(ridge * (1 - .9 * rut) * smooth(-1.3, -.2, n16 + .5 * n7), tussock * smooth(6, -4, d) * smooth(STILL - .05, STILL + .12, w.h) * (1 - rut))
+    w.paint(grass * .94, [.31, .345, .135], TURF, growth=.75, moisture=.3)
+    w.paint(rut * smooth(40, 10, d) * river, [.225, .17, .122], MUD, moisture=.6, loose=.35, growth=0, wear=.55); w.paint(rut * smooth(40, 10, d) * river * .5, None, GRAVEL)
+    w.level = np.where((out < -1) & (w.h < STILL + .02), STILL, w.level); w.store()
+    return [line[::2] for line in lines]
