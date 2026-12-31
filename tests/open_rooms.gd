@@ -55,7 +55,7 @@ func map(g,check_rows:=true):
 	if not check_rows: return
 	expect(g.atlas.open and not g.atlas.trails,"directly into places")
 	var names:Array=g.atlas.rows.map(func(row): return row[0])
-	expect(names.slice(0,14)==["Current position"]+Array(spec.PlaceIds).map(func(id): return spec.PlaceName(id)),"every start shares a world")
+	expect(names.slice(0,1+spec.PlaceIds.size())==["Current position"]+Array(spec.PlaceIds).map(func(id): return spec.PlaceName(id)),"every start shares a world")
 
 
 func weather():

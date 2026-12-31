@@ -227,6 +227,18 @@ def sandstone(kit):
     collar(kit, "slab_leaning", np.vstack(p), 0.20, 0.8, 26)
 
 
+def cobbles(kit):
+    """Grey blocks that came down a gravel wall, with smaller ones around them."""
+    rng = np.random.default_rng(91)
+    for k, size in enumerate(((0.62, 0.46, 0.55), (0.50, 0.52, 0.72), (0.80, 0.40, 0.50))):
+        kit.part(f"cobble{k}", 260)
+        kit.use(STONE, 0.35, np.array((0.40, 0.395, 0.38)) * (0.85 + 0.15 * k))
+        broken(kit, (0, 0.26, 0), size, 4, 330 + k, 11, 0.10, turned(X, rng.normal(0, 0.2)))
+        for i in range(5 + 2 * k):
+            a, r, s = rng.uniform(0, 6.28), rng.uniform(0.6, 1.5), rng.uniform(0.07, 0.20)
+            kit.rock((r * np.cos(a), 0.35 * s, r * np.sin(a)), s * np.array((1, 0.7, 0.85)), 2, 340 + 10 * k + i, 7, solid=False)
+
+
 def beach(kit):
     """Sand that the sea cemented bed by bed. The beds break along straight joints,
     wear at different speeds and overhang where the swash gnaws below them."""
@@ -419,6 +431,7 @@ def nature():
     ledge(kit, "shelf1", 6.0, 0.95, 3.6, LAVA, 210, LAVA_TINT, 0.75, 2)
     ledge(kit, "shelf2", 11.0, 2.10, 5.0, LAVA, 220, LAVA_TINT, 1.25, 4, 0.10)
     sandstone(kit)
+    cobbles(kit)
     beach(kit)
     wood(kit)
     wrack(kit)

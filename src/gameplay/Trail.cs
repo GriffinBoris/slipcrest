@@ -13,7 +13,7 @@ internal sealed class Trail
     [
         "Calloway Climb", "Crest Line", "Lake Road", "Mesa Gate", "Slot Run", "South Dunes", "Beach Run South",
         "Cinder Road", "Salt Road", "Mill Track", "Lava Track", "Rim Road", "Cove Drop", "Fern Descent", "Fern Road",
-        "Heron Trail", "North Shore", "Spit Road", "Beach Run North", "Ridge Climb", "Battery Road", "Crater Edge"
+        "Heron Trail", "North Shore", "Spit Road", "Beach Run North", "Ridge Climb", "Battery Road", "Crater Edge", "Pit Loop"
     ];
     internal static readonly Trail[] All = Load();
     internal readonly string Name;

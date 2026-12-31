@@ -10,7 +10,7 @@ internal static class Places
     // IDs persist in profiles, camps and invitations. Never recycle a retired ID:
     // 0 to 22 belonged to the desert and lead to the first place.
     internal const int Beach = 23, Blow = 24, Lake = 25, Key = 26, Flats = 27, River = 28, Cauldron = 29,
-        Battery = 30, Reach = 31, Salt = 32, Slots = 33, Field = 34, Ash = 35;
+        Battery = 30, Reach = 31, Salt = 32, Slots = 33, Field = 34, Ash = 35, Pit = 36;
     /// <summary>What a room tells the public relay, which only knows the first IDs.</summary>
     internal const int Relay = 2;
     internal const float Half = 4096;
@@ -29,7 +29,8 @@ internal static class Places
         new(Salt, "Old Saltworks", new(-1241, 1840), -.5f, "Flat out between the pans. Salt grips until it gets wet.", 330, true, Dust: true),
         new(Slots, "Painted Slots", new(433, 1136), 0, "Find a canyon through the mesas to the south coast.", 420, Balloon: true),
         new(Field, "Kite Field", new(57, 675), 0, "Use the old airstrip, or take a track in any direction.", 330, true, true, true),
-        new(Ash, "Ash Dunes", new(-1412, 1198), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true)
+        new(Ash, "Ash Dunes", new(-1412, 1198), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true),
+        new(Pit, "Gravel Pit", new(-42, 451), -1.57f, "Ride the loop, jump the tables, then try the walls.", 200)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;

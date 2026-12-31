@@ -23,7 +23,7 @@ public partial class StrewnFixture : RefCounted
     }
 
     private static Strewn.Land Land(double x, double z) => new(new Color(.5f, .4f, .3f), x < 0 ? 1 : 0, x is >= 0 and < 400 ? 1 : 0,
-        x is >= 400 and < 1000 ? 1 : 0, x >= 1000 ? 1 : 0, .2f, (float)z, z is > 40 and < 60 ? 1 : 0);
+        x is >= 400 and < 1000 ? 1 : 0, x >= 1000 ? 1 : 0, .2f, (float)z, z is > 40 and < 60 ? 1 : 0, x >= 1000 ? 1 : 0);
 
     private static LandmarkModel Model => new("nature");
     private static string[] Shapes(LandmarkModel model) => [.. model.Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).Select(part => part.Name)];
