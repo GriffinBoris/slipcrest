@@ -10,14 +10,17 @@ EAST = smooth(1500, 1900, X) * smooth(-2100, -1750, Y) * smooth(2300, 1950, Y)
 SPOTS = gauss(-760, 190), gauss(560, 190), gauss(1380, 190)
 
 
-def heights():
-    """How high the sets come in, coast by coast."""
+def heights(run):
+    """How high the sets come in, coast by coast, so many metres from the shore."""
     open_ = np.clip(smooth(-500, -1300, X) * smooth(1900, 900, Y) + .5 * smooth(-1700, -2100, Y), 0, 1)
     beach = EAST * (3.2 + .6 * SPOTS[1] + 2.8 * np.maximum(SPOTS[0], SPOTS[2]))
     high = np.maximum(np.maximum(.9, beach), GREAT * open_)
     # The flats and the crater lie sheltered.
-    high = mix(high, .16, smooth(-900, 1100, Y) * smooth(1300, 700, abs(X + 100)))
-    return mix(high, .02, smooth(620, 420, R) * smooth(-2400, -2000, X))
+    flats = smooth(-900, 1100, Y) * smooth(1300, 700, abs(X + 100)); high = mix(high, .16, flats)
+    # A long swell runs around the whole island, lower in its lee in the north. The
+    # shallows wear it down on the way in, and the bay lets less of it through.
+    swell = mix(5.4, 3.6, smooth(1100, 1900, Y)) * smooth(110, 420, run - 130 * flats)
+    return mix(np.maximum(high, swell), .02, smooth(620, 420, R) * smooth(-2400, -2000, X))
 
 
 def ridge(bed, run, weight, crest, out, back, slope):

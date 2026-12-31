@@ -19,7 +19,6 @@ public partial class CoastalWater : MeshInstance3D
     // curls has a mesh of its own as well, drawn over the sea.
     private readonly ShaderMaterial _water = new(), _lakes = new(), _lips = new() { RenderPriority = 1 }, _spray = new() { RenderPriority = 2 };
     private WakeField _wakes = null!;
-    private readonly PlaneMesh _grid = new() { Size = new Vector2(2, 2) };
     private bool? _optics;
 
     private static ImageTexture LoadField(string name, int size, Image.Format format)
@@ -34,7 +33,6 @@ public partial class CoastalWater : MeshInstance3D
     {
         _wakes = wakes;
         Name = "Water";
-        Mesh = _grid;
         MaterialOverride = _water;
         CastShadow = ShadowCastingSetting.Off;
         CustomAabb = new Aabb(-65536, -5, -65536, 131072, 15, 131072);
@@ -49,7 +47,7 @@ public partial class CoastalWater : MeshInstance3D
     {
         if (_optics == full) return;
         _optics = full;
-        _grid.SubdivideWidth = _grid.SubdivideDepth = full ? 255 : 171;
+        Mesh = Grid(full ? 144 : 104);
         _water.Shader = GD.Load<Shader>(full ? "res://shaders/ocean.gdshader" : "res://shaders/ocean_light.gdshader");
         _lakes.Shader = GD.Load<Shader>(full ? "res://shaders/lake.gdshader" : "res://shaders/lake_light.gdshader");
         _lips.Shader = GD.Load<Shader>(full ? "res://shaders/breaker.gdshader" : "res://shaders/breaker_light.gdshader");
@@ -65,6 +63,42 @@ public partial class CoastalWater : MeshInstance3D
         _water.SetShaderParameter(key, value);
         _lakes.SetShaderParameter(key, value);
         _lips.SetShaderParameter(key, value);
+    }
+
+    /// <summary>A square from -1 to 1, so many cells to each side of the middle. They
+    /// run outward ring by ring, so near waves hide the far ones before those cost
+    /// anything. WATER_HALF_GRID in the shaders is the same number.</summary>
+    private static ArrayMesh Grid(int half)
+    {
+        int side = 2 * half + 1, count = 0;
+        var points = new Vector3[side * side];
+        for (int i = 0; i < points.Length; i++) points[i] = new((float)(i % side - half) / half, 0, (float)(i / side - half) / half);
+        var order = new int[24 * half * half];
+        void Cell(int x, int z)
+        {
+            int a = (z + half) * side + x + half;
+            foreach (int corner in (ReadOnlySpan<int>)[a, a + 1, a + side, a + 1, a + side + 1, a + side]) order[count++] = corner;
+        }
+        for (int ring = 0; ring < half; ring++)
+        {
+            for (int i = -ring - 1; i <= ring; i++) { Cell(i, -ring - 1); Cell(i, ring); }
+            for (int i = -ring; i < ring; i++) { Cell(-ring - 1, i); Cell(ring, i); }
+        }
+        return Sheet(points, order);
+    }
+
+    private static ArrayMesh Sheet(Vector3[] points, int[] order)
+    {
+        var normals = new Vector3[points.Length];
+        Array.Fill(normals, Vector3.Up);
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Index] = order;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
     }
 
     private static ArrayMesh? Pools()
@@ -87,17 +121,7 @@ public partial class CoastalWater : MeshInstance3D
             int a = Corner(at), b = Corner(at + 1), c = Corner(at + side), d = Corner(at + side + 1);
             order.AddRange([a, b, c, b, d, c]);
         }
-        if (order.Count == 0) return null;
-        var normals = new Vector3[points.Count];
-        Array.Fill(normals, Vector3.Up);
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals;
-        arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+        return order.Count == 0 ? null : Sheet(points.ToArray(), order.ToArray());
     }
 
     internal void Display(double time)

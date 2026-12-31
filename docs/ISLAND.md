@@ -11,7 +11,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Place | X, Z | What is there |
 |---|---|---|
 | Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand. Sets of about 3.5 m curl over the inner bar, and up to 6 m over the outer bars off Z = -1230 and 910. The gaps between the bars let the water, and a rider, back out. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
-| The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
+| The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east. Great ones stand 200 to 400 m apart, middle ones of 3 to 10 m ride on their backs and cross the flats, and small ones fill the gaps. The wind turns from place to place, so the crests curve, fork and run in all directions. Two star dunes stand above the rest at 1190, 290 and 1270, -1290, where three winds meet. Stretches the light wind leaves alone stay smooth enough for speed. |
 | Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
 | Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
@@ -26,7 +26,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes, `surf.py` shapes the bars and the reef that waves break on, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
 
@@ -44,9 +44,9 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 
 The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
 
-Streams cut the mountains while the soil between them creeps downhill (`erode` in `land.c`). Together they space the valleys and round the spurs. Without the creep every trickle cuts a slot one cell wide. Sand drinks small streams, so the dunes and the long beach have no channels. Land and sea bed cross over along the coast itself, not along the grid.
+Streams cut the mountains while the soil between them creeps downhill (`erode` in `land.c`). Together they space the valleys and round the spurs. Without the creep every trickle cuts a slot one cell wide. Sand drinks small streams, so the dunes and the long beach have no channels. The dunes grow in parallel with that. `shape.py` says where the sand lies and how each wind blows, and the tracks avoid the slip faces. Land and sea bed cross over along the coast itself, not along the grid.
 
-Waves take their shape from the bed, so the bed is what to change about them. `surf.py` raises bars and a reef with a sea side of 1 in 8, and only under water. `heights` in the same file says how high the sets come in on each coast. After a change to either, or to anything in `shape.py` near a coast, bake again: `height.bin`, `shore.bin`, `swell.bin` and `fronts.bin` belong together and must come from one run. `tests/swell.gd` and `tests/surf_ride.gd` then tell what the waves do and what they do to a rider.
+Waves take their shape from the bed, so the bed is what to change about them. `surf.py` raises bars and a reef with a sea side of 1 in 8, and only under water. `heights` in the same file says how high the sets come in on each coast, and how the long swell outside wears down on the way in. After a change to either, or to anything in `shape.py` near a coast, bake again: `height.bin`, `shore.bin`, `swell.bin` and `fronts.bin` belong together and must come from one run. `tests/swell.gd` and `tests/surf_ride.gd` then tell what the waves do and what they do to a rider.
 
 A public repository keeps every version of a binary. Commit survey data at milestones only, and always the files of one bake, because riders online need the same ground on every machine. `sources.txt` holds a fingerprint of the scripts. `tools/check` stops when it does not match them.
 

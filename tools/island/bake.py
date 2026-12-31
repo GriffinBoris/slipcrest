@@ -68,7 +68,7 @@ loose = np.clip(4 * share[SAND] * np.maximum(erg, .35) + .12 * share[TURF] + .3 
 print('covered', round(time.time() - T0, 1))
 
 # ---- dunes steeper than sand can stand, let go until every slip face lies at its own angle
-fine_axis = -HALF + 2 * np.arange(2 * N); H2 = finer(h); E2 = finer(erg)
+fine_axis = -HALF + 2 * np.arange(2 * N); H2 = finer(h) + grain; E2 = finer(erg)
 for w in ((slice(700, 3150), slice(1950, 3300)), (slice(2350, 3000), slice(900, 1750))):
     part = H2[w]; side = max(part.shape); room = [(0, side - k) for k in part.shape]; box = np.ascontiguousarray(np.pad(part, room, 'edge'))
     lim = np.ascontiguousarray(np.pad(np.where(E2[w] > .02, .63 + 2 * (1 - E2[w]), 1e9), room, 'edge').astype(np.float32)); C.slump(P(box), P(lim), side, f(2.), 60); H2[w] = box[:part.shape[0], :part.shape[1]]
@@ -99,11 +99,11 @@ stand = np.where(stand > H2 - .8, stand, 0)
 print('watered', round(time.time() - T0, 1))
 
 # ---- tracks: the easiest way between places, worn in and cut into steep ground as shelf roads
-SPOT = dict(wreck=(2325, -300), south=(1700, -1700), north=(1960, 2190), lake=(1130, 470), blow=(1650, -250), kite=(60, -520), slotn=(430, -1060), slots=(640, -2170), salt=(-1230, -1690), black=(-2120, -1330),
+SPOT = dict(wreck=(2325, -300), south=(1700, -1700), north=(1960, 2190), lake=(1130, 470), blow=(1414, 200), kite=(60, -520), slotn=(430, -1060), slots=(640, -2170), salt=(-1230, -1690), black=(-2120, -1330),
     cone=(-820, -900), rim=(-820, -30), cove=(-1330, -150), ash=(-1330, -1010), ford=(-430, 735), flats=(-60, 1190), gun=(-2235, 1050), crest=(-1500, 640), east=(900, 1950))
 WAYS = 'wreck-blow blow-lake lake-kite kite-slotn slotn-slots slots-south south-wreck kite-cone cone-salt salt-black black-ash-cone kite-rim rim-cove rim-ford ford-flats flats-lake flats-east east-north north-wreck ford-crest crest-gun crest-rim'.split()
 M = 1024; coarse = np.ascontiguousarray(H2[::4, ::4]); sunk = np.maximum(coarse < .9, stand[::4, ::4] > 0); LEAST = .3
-fee = np.ascontiguousarray(((1 + 40 * sunk + .5 * share[LAVA][::2, ::2] + .35 * share[LITTER][::2, ::2] + .4 * share[SAND][::2, ::2] * (coarse > 9)) * np.exp(.55 * noise(150, 131, 2)[::2, ::2])).clip(LEAST).astype(np.float32)); C.route.restype = ctypes.c_int
+fee = np.ascontiguousarray(((1 + 40 * sunk + .5 * share[LAVA][::2, ::2] + .35 * share[LITTER][::2, ::2] + .4 * share[SAND][::2, ::2] * (coarse > 9) + 16 * E2[::4, ::4] * smooth(.27, .6, np.hypot(*np.gradient(coarse, 8.)))) * np.exp(.55 * noise(150, 131, 2)[::2, ::2])).clip(LEAST).astype(np.float32)); C.route.restype = ctypes.c_int
 side_ = np.full((2 * N, 2 * N), 1e9, np.float32); road = np.zeros_like(side_); gone = np.zeros_like(side_); tracks = []
 cell = lambda p: int(round((OY - p[1] + HALF) / 8)) * M + int(round((p[0] + HALF) / 8)); spot = lambda pts: np.clip(((pts + HALF) / 2).round().astype(int), 0, 2 * N - 1).T
 even = lambda a, w: np.convolve(np.pad(a, w, 'edge'), np.ones(2 * w + 1) / (2 * w + 1), 'valid')
@@ -154,7 +154,7 @@ def big(mask):
     """Drop patches less than 24 m across."""
     return away(away(~mask) > 12) < 12.1
 above = big(above); above = ~big(~above); far = away(~above) - away(above); inshore = far[::2, ::2]
-swell = np.sqrt(surf.heights() / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
+swell = np.sqrt(surf.heights(-inshore) / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
 H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); scale(np.maximum(H2, -60)).tofile(OUT / 'height.bin')
 sill, passed, shelf = surf.shoal(np.where(stack > .1, depth, H2[::2, ::2]), inshore); u16 = lambda a: np.clip(np.rint(a), 0, 65535).astype('<u2')
 np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60) * 1024), u16(shelf * 262144)]).tofile(OUT / 'shore.bin'); u16(65535 * swell[::4, ::4]).tofile(OUT / 'swell.bin')

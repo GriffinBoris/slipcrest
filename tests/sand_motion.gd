@@ -33,14 +33,14 @@ func run():
 
 
 func drifts():
-	# The dune sea between The Blow and the coast.
+	# Open sand north of Glass Lake. A slip face is loose from its edge on.
 	var s = SandApi.Create(241)
 	var deepest := 0.
 	var firmest := 1.
 	var slope := 0.
 	var last = -1.
 	for i in 6000:
-		var soft = s.looseness(1500. + i * .1, 60. + i * .05)
+		var soft = s.looseness(700. + i * .1, -900. + i * .05)
 		deepest = maxf(deepest, soft)
 		firmest = minf(firmest, soft)
 		if i > 0: slope = maxf(slope, absf(soft - last))
