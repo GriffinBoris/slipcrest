@@ -12,9 +12,9 @@ internal enum Clip
     Sand_Slow, Sand_Fast, Carve, Packed, Salt, Rock, Gravel, Mud, Spin, Shallow, Deep, Plane,
     Roost, Scatter, Suction, Clods, Entry, Exit,
     Shock, Bottom, Light, Medium, Heavy, Sand_Hit, Rock_Hit, Metal_Hit, Fall,
-    Gull, Raven, Birds, Frogs, Canvas, Flag, Crest, Tremor, Breach, Collapse, Wings,
+    Gull, Raven, Birds, Frogs, Canvas, Flag, Crest, Tremor, Breach, Collapse, Wings, Spout,
     Click, Confirm, Back, Count, Gate, Finish, Record,
-    Thunder, Breeze, Gale, Blowing, Surf, Ocean, Creek, Marsh, Leaves, Day, Night, Generator
+    Thunder, Breeze, Gale, Blowing, Surf, Ocean, Creek, Geyser, Boil, Falls, Marsh, Leaves, Day, Night, Generator
 }
 
 internal static class AudioBank
