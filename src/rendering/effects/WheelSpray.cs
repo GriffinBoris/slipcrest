@@ -22,9 +22,11 @@ public partial class WheelSpray : Node3D
     private Vector3 _previous;
     private ShaderMaterial? _shade;
     public SprayBatch Sheets { get; } = new(Capacity, null, null);
-    public SprayBatch Lumps { get; } = new(Capacity, null, Material("lump", 0));
+    public SprayBatch Lumps { get; } = new(Capacity, null, Material("lump", -1));
     public SprayBatch Water { get; } = new(Capacity, null, Material("splash", 3));
-    public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", 0));
+    /// <summary>The crown and the column of a fall, which carry more single drops.</summary>
+    public SprayBatch Falls { get; }
+    public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", -1));
     public SprayBatch Dust { get; } = SprayBatch.Clouds(DustCount);
 
     internal static ShaderMaterial Material(string name, int priority) =>
@@ -32,7 +34,8 @@ public partial class WheelSpray : Node3D
 
     public WheelSpray()
     {
-        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water }) AddChild(batch);
+        Falls = new(_crown.Length, null, Water.MaterialOverride);
+        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water, Falls }) AddChild(batch);
     }
 
     public override void _Ready()
@@ -52,7 +55,8 @@ public partial class WheelSpray : Node3D
         if (Sheets.Multimesh.Mesh == sheet) return;
         Sheets.Multimesh.Mesh = sheet;
         Lumps.Multimesh.Mesh = PieceMesh(reduced);
-        Water.Multimesh.Mesh = PatchMesh(reduced);
+        Water.Multimesh.Mesh = SplashMesh(false, reduced);
+        Falls.Multimesh.Mesh = SplashMesh(true, reduced);
         Clods.Multimesh.Mesh = ClodMesh(reduced);
     }
 
@@ -68,9 +72,11 @@ public partial class WheelSpray : Node3D
         _revision = revision;
         _path = _pending = _clock = 0;
         _head = _clods = 0;
+        _hole = _surge = _fell = _due = 0;
+        _dive = default;
         _trail = Bursts;
-        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _splash, _hold, _scrape, _puffs, _crumbs }) Array.Clear(list);
-        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water })
+        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _splash, _hold, _scrape, _puffs, _crumbs, _crown, _burst }) Array.Clear(list);
+        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water, Falls })
         {
             batch.Clear();
             batch.Draw();
@@ -91,8 +97,10 @@ public partial class WheelSpray : Node3D
         {
             Array.Clear(_contact);
             Array.Clear(_splash);
+            _dive = default;
         }
         for (int i = 0; i < _splash.Length; i++) Part(i, dt);
+        Crown(dt);
         for (int i = 0; i < 4; i++) Release(m, i, dt);
         EmitDust(m, dt, pickup);
         DrawSheets(sand, dt);
@@ -106,6 +114,7 @@ public partial class WheelSpray : Node3D
         Sheets.Save(snapshot.Sheets);
         Lumps.Save(snapshot.Lumps);
         Water.Save(snapshot.Water);
+        Falls.Save(snapshot.Falls);
         Clods.Save(snapshot.Clods);
         Dust.Save(snapshot.Dust);
     }
@@ -116,6 +125,7 @@ public partial class WheelSpray : Node3D
         Sheets.Show(snapshot.Sheets);
         Lumps.Show(snapshot.Lumps);
         Water.Show(snapshot.Water);
+        Falls.Show(snapshot.Falls);
         Clods.Show(snapshot.Clods);
         Dust.Show(snapshot.Dust);
     }

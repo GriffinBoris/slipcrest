@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, world_vertex_coords;
+render_mode blend_mix, depth_draw_always, cull_back, world_vertex_coords;
 #include "res://shaders/clouds.gdshaderinc"
 // A lump of soil and its crumbs, solid and lit. UV and UV2.x hold where a crumb sits in
 // the handful, which opens as it flies. Custom data: how far it has opened, a chance,
@@ -22,7 +22,7 @@ void vertex(){
 	gloss=wet*wet*mix(1.,.08,smoothstep(.0015,.006,pixel));
 	float tone=fract(INSTANCE_CUSTOM.y*7.+UV2.y*5.3);
 	// Broken faces show the darker, damper inside of the ground.
-	pigment=COLOR.rgb*mix(.55,1.15,tone)*mix(1.,.62,wet)*open_shade(VERTEX);
+	pigment=COLOR.rgb*mix(.55,1.15,tone)*mix(1.,.80,wet)*open_shade(VERTEX);
 }
 
 void fragment(){
@@ -31,4 +31,7 @@ void fragment(){
 	ALBEDO=pigment*(.86+.16*pits.x*pits.y);
 	ROUGHNESS=mix(.95,.34,gloss);
 	SPECULAR=mix(.12,.5,gloss);
+	// Drawn in one pass, without a depth pass before it. Its vertices are the cost.
+	ALPHA=1.;
+	BACKLIGHT=pigment*.30;
 }

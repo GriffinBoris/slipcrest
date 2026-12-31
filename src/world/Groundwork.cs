@@ -70,5 +70,5 @@ internal static class Groundwork
     internal static bool Covered(double x, double z, float reach) => Landmarks.Covered(x, z, reach, Passages.Value, Built.Value, Ground);
 
     /// <summary>Whether a landmark leaves no room here for a tree, a boulder or a camp.</summary>
-    internal static bool Taken(double x, double z, float reach) => Landmarks.Taken(x, z, reach, Passages.Value, Built.Value, Ground);
+    internal static bool Taken(double x, double z, float reach) => Runtime.RideEvents.Runway(x, z) || Landmarks.Taken(x, z, reach, Passages.Value, Built.Value, Ground);
 }

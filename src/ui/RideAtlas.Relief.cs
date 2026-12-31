@@ -63,7 +63,7 @@ public partial class RideAtlas
         }
         foreach (var (name, center, radius) in Regions)
         {
-            if (span > 4000 && radius < 300) continue;
+            if (span > 4000 && radius < 300 || _rows.Exists(row => row.Name == name)) continue;
             var at = project(center);
             string title = name.ToUpperInvariant();
             float w = pen.Width(title, size) + 8;

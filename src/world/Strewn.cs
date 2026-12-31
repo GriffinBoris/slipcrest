@@ -11,12 +11,14 @@ namespace Slipcrest.World;
 public partial class Strewn : Node3D
 {
     /// <summary>What the survey knows of a place besides its height. Shares go from
-    /// zero to one, Inland counts metres from the shore and Track is the wear of a way.</summary>
-    internal readonly record struct Land(Color Tint, float Sand, float Lava, float Sandstone, float Salt, float Wet, float Inland, float Track);
+    /// zero to one, Inland counts metres from the shore, Track is the wear of a way and
+    /// Level the height of a lake or a swamp.</summary>
+    internal readonly record struct Land(Color Tint, float Sand, float Lava, float Sandstone, float Salt, float Wet, float Inland, float Track, float Gravel = 0, float Mud = 0, float Level = -64);
 
     /// <summary>The same from the survey of the island.</summary>
     internal static Land Survey(double x, double z) => new(Island.Tint(x, z).SrgbToLinear(), (float)Island.Share(x, z, Soil.Sand), (float)Island.Share(x, z, Soil.Lava),
-        (float)Island.Share(x, z, Soil.Sandstone), (float)Island.Share(x, z, Soil.Salt), (float)Island.Moisture(x, z), (float)Island.Inland(x, z), (float)Island.Wear(x, z));
+        (float)Island.Share(x, z, Soil.Sandstone), (float)Island.Share(x, z, Soil.Salt), (float)Island.Moisture(x, z), (float)Island.Inland(x, z), (float)Island.Wear(x, z),
+        (float)Island.Share(x, z, Soil.Gravel), (float)Island.Share(x, z, Soil.Mud), (float)Island.Standing(x, z));
 
     /// <summary>A place under consideration. Slope is the rise per metre, Down points
     /// down it and Draw is a number between zero and one that belongs to the square.</summary>
@@ -47,7 +49,10 @@ public partial class Strewn : Node3D
         // Where the roll ends it goes on as a string, then as scraps, some of them from an older and higher tide.
         new(["wrack2"], 2.3, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(4 * (Weeds(at) - .24), 0, 1) * Clamp(5 * (.62 - Weeds(at)), 0, 1) * .8, .6f, 1.4f, 1, .002f, .35f, true, Sea.High - .04, .08),
         new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Sea.High, .32),
-        new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22)
+        new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22),
+        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => at.Land.Gravel * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f),
+        new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
+        new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f)
     ];
 
     // One tide lays its weed thickly on one stretch of beach and forgets the next.
@@ -56,20 +61,24 @@ public partial class Strewn : Node3D
     private static double Below(double value, double limit) => value < limit ? 1 : 0;
     private static double Above(double value, double limit) => value > limit ? 1 : 0;
     private static double Clump(in Spot at, double wave, int salt) => Clamp(2.2 * Field(at.X, at.Z, wave, salt) - .55, 0, 1);
+    // Mud under standing water or just above it, on the low coast.
+    private static double Swamp(in Spot at) => Above(at.Land.Mud, .25) * Below(at.Height, 5) * Above(at.Land.Level - at.Height, -.25);
     // The dry beach that only a storm reaches.
     private static double Strand(in Spot at) => at.Land.Sand * Above(at.Height, Sea.High + .15) * Below(at.Height, Sea.High + 1.7) * Below(at.Slope, .3) * Below(at.Land.Inland, 90);
 
     // What falls from a wall lies at its foot and leaves the middle of a canyon free.
-    private static double Talus(in Spot at, Func<double, double, double> ground)
+    private static double Talus(in Spot at, Func<double, double, double> ground) => at.Slope > .75 ? 0 : Clamp((Steep(at, ground) - .75) / .6, 0, 1);
+
+    // The steepest rise around a place, over eleven metres.
+    private static double Steep(in Spot at, Func<double, double, double> ground)
     {
-        if (at.Slope > .75) return 0;
         double steep = 0;
         for (int i = 0; i < 8; i++)
         {
             var (z, x) = SinCos(i * PI / 4);
             steep = Max(steep, (ground(at.X + 11 * x, at.Z + 11 * z) - at.Height) / 11);
         }
-        return Clamp((steep - .75) / .6, 0, 1);
+        return steep;
     }
 
     /// <summary>A number from zero to one for a square of the map.</summary>

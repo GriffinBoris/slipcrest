@@ -140,7 +140,7 @@ void vertex(){
 		cloud=shade_at(vec3(p.x,h,p.y));
 		// Widen the slope with the mesh, so a coarse ring has no facets.
 		float span=distance(c,p);
-		vec2 slope=lean_at(p,max(2.,mesh));
+		vec2 slope=lean_at(p,mesh);
 		if(span<132.){
 			Land land=land_at(p);
 			vec2 rise=ground_lift(p,land,span);
@@ -235,7 +235,16 @@ void fragment(){
 	vec4 paint=textureGrad(island_tint,at,sx,sy);
 	Land land=Land(textureGrad(island_cover,at,sx,sy),textureGrad(island_rock,at,sx,sy),paint.a);
 	vec3 state=textureLod(island_state,at,0.).rgb;
-	vec4 lie=textureGrad(island_grade,fine_uv(p),sx,sy);
+	vec4 lie;
+	vec2 close_at=sheet_uv(p);
+	float dug=0.;
+	if(on_sheet(close_at)){
+		vec2 tx=dx/sheet_area.zw,ty=dy/sheet_area.zw;
+		vec4 laid=textureGrad(sheet_tint,close_at,tx,ty);
+		dug=laid.a;
+		paint.rgb=mix(paint.rgb,laid.rgb,dug);
+		lie=textureGrad(sheet_grade,close_at,tx,ty);
+	}else lie=textureGrad(island_grade,fine_uv(p),sx,sy);
 	float bend=lie.b*2.-1.;
 	// The mesh only holds the grade between its own vertices. Past the reach of
 	// tracks and banks, light the surveyed bed at the pixel instead.
@@ -326,6 +335,9 @@ void fragment(){
 	// The relief of open ground and of rock at every distance, in wind space.
 	const mat2 WIND=mat2(across,downwind);
 	Drift open=open_relief(drift_map,q,wx,wy,dist,vec3(17.,79.,367.),WIND,.5,-1.);
+	// Wind has not drawn on ground that was dug and tipped.
+	float drawn=1.-.88*dug;
+	open=Drift(open.shade*drawn,open.lean*drawn,open.shut*drawn);
 	Drift rock=Drift(0.,vec3(0.),0.);
 	if(land.hard.x+land.hard.y+land.hard.z>.004)
 		rock=open_relief(crag_map,q,wx,wy,dist,vec3(23.,97.,431.),WIND,.42,1.);
@@ -463,8 +475,21 @@ void fragment(){
 	if(soft.w>.004){
 		Skin s=soft_skin(p+.043*vec2(mantle,fleck),0.,1.3,dx,dy,fleck);
 		vec3 silt=EARTH(3)*(1.+.25*(fleck-.5)+.2*(mineral-.5)+.8*open.shade);
-		add_skin(look,soft.w,silt*mix(vec3(1.),s.tint*(1.-.44*s.shade),close),
-			vec3(s.slope.x,0.,s.slope.y)*close+.3*open.lean,s.shade*close+open.shut,.80,.55);
+		// Tires comb it along the way: shallow lines that wander, meet and part.
+		vec3 comb=vec3(0.);
+		float lines=smoothstep(.05,.35,land.wear)*seen(.5,pixel);
+		if(lines>0.){
+			vec2 drawn_out=p*vec2(.103,-.079);
+			vec2 e=vec2(.25,0.);
+			float away=track_line(p);
+			vec2 side=4.*(vec2(track_line(p+e.xy),track_line(p+e.yx))-away);
+			away+=1.1*(bed_noise(p*.137)-.5)+.34*(bed_noise(p*.47+9.)-.5);
+			float here=bed_noise(drawn_out+vec2(2.7*away,0.))+.5*bed_noise(2.3*drawn_out+vec2(6.7*away,40.));
+			float next=bed_noise(drawn_out+vec2(2.7*away+.19,0.))+.5*bed_noise(2.3*drawn_out+vec2(6.7*away+.47,40.));
+			comb=lines*(.25+.75*smoothstep(.3,.7,bed_noise(p*.21+vec2(5.,mineral))))*vec3(side*(here-next)*1.1,here-.75);
+		}
+		add_skin(look,soft.w,silt*mix(vec3(1.),s.tint*(1.-.44*s.shade),close)*(1.+.55*comb.z),
+			vec3(s.slope.x,0.,s.slope.y)*close+vec3(comb.x,0.,comb.y)+.3*open.lean,s.shade*close+open.shut,.80,.55);
 	}
 	vec3 px=vec3(dx.x,vertical.x,dx.y),py=vec3(dy.x,vertical.y,dy.y);
 	if(hard.x>.004){

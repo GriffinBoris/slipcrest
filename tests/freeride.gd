@@ -37,7 +37,7 @@ func _initialize():
 func wheelie(s: Sand, model: int, catch_it: bool):
 	s.reseed(0)
 	var m = MachineApi.Create(s, model)
-	m.spawn(Vector2(1128., -420.))
+	m.spawn(Vector2(1100., -400.))
 	var peak := 0.
 	var supported := 0
 	var overturned := false

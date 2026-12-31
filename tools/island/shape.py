@@ -18,11 +18,11 @@ def bump(x,y,rx,ry=None,turn=0):
     ry=ry or rx; c,s=np.cos(turn),np.sin(turn); u=(X-x)*c+(Y-y)*s; v=-(X-x)*s+(Y-y)*c
     return np.exp(-(u/rx)**2-(v/ry)**2)
 _grid={}
-def noise(wave,seed,octaves=1,gain=.5):
-    out=np.zeros((N,N),np.float32); amp=1.;total=0.
+def noise(wave,seed,octaves=1,gain=.5,x=X,y=Y):
+    out=np.zeros(x.shape,np.float32); amp=1.;total=0.
     for o in range(octaves):
         w=wave/2**o; rng=np.random.default_rng(seed*131+o); g=rng.standard_normal((256,256)).astype(np.float32)
-        u=X/w+37.3*seed; v=Y/w+11.7*seed; i=np.floor(u).astype(int); j=np.floor(v).astype(int); a=u-i; b=v-j
+        u=x/w+37.3*seed; v=y/w+11.7*seed; i=np.floor(u).astype(int); j=np.floor(v).astype(int); a=u-i; b=v-j
         a=a*a*a*(a*(a*6-15)+10); b=b*b*b*(b*(b*6-15)+10); i&=255; j&=255; k=(i+1)&255; l=(j+1)&255
         out+=amp*(((g[j,i]*(1-a)+g[j,k]*a)*(1-b))+((g[l,i]*(1-a)+g[l,k]*a)*b)); total+=amp*amp; amp*=gain
     return out/np.sqrt(total)

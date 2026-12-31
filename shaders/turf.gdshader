@@ -62,7 +62,7 @@ void vertex(){
 		if(!blade)p=scattered;
 		float cut=offset(p);
 		float worn=smoothstep(.003,.055,abs(cut)+.10*pressure_at(p));
-		vec2 lie=lean_at(p,2.);
+		vec2 lie=lean_at(p,0.);
 		vec2 cover=lump_cover(p,land,lie)*(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));
 		float ground=surface_at(p,land,cut,dist)+lump_lift(p,cover,broken(land,cut,0.),dist,.03);
 		float a=TAU*grain(seed-7.);

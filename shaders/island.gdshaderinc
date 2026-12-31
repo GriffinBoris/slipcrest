@@ -12,6 +12,10 @@ global uniform sampler2D island_state : repeat_disable, filter_linear;         /
 global uniform sampler2D island_level : repeat_disable, filter_linear;         // Lakes and streams
 global uniform sampler2D island_shore : repeat_disable, filter_linear;         // Metres inland, then the bed the waves passed
 global uniform sampler2D island_swell : repeat_disable, filter_linear;         // Share of the swell
+global uniform sampler2D sheet_height : repeat_disable, filter_linear;         // What the survey lacks where people dug
+global uniform sampler2D sheet_grade : repeat_disable, filter_linear_mipmap_anisotropic; // As island_grade
+global uniform sampler2D sheet_tint : repeat_disable, filter_linear_mipmap;    // Colour and how far it counts
+global uniform vec4 sheet_area;                                                // Its corner and its size in metres
 global uniform sampler2D island_rim_a : repeat_disable, filter_linear;         // Horizon in eight directions
 global uniform sampler2D island_rim_b : repeat_disable, filter_linear;
 
@@ -19,19 +23,32 @@ vec2 fine_uv(vec2 p){return (p+4097.)/8192.;}
 vec2 coarse_uv(vec2 p){return (p+4098.)/8192.;}
 vec3 linear_light(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
 
+// The half-metre sheet over the ground that people built. As Island.Sheet.cs.
+vec2 sheet_uv(vec2 p){return (p-sheet_area.xy+.25)/sheet_area.zw;}
+bool on_sheet(vec2 uv){vec2 rim=1./sheet_area.zw;return all(greaterThan(uv,rim)) && all(lessThan(uv,1.-rim));}
 // Four bilinear taps make one quadratic spline, which has no creases.
+vec4 spline_taps(vec2 uv,vec2 size){
+	vec2 q=fract(uv*size);
+	vec2 c=(q*(q-1.)+.5)/size;
+	return vec4(uv-c,uv+c);
+}
 float base(vec2 p){
 	if(max(abs(p.x),abs(p.y))>=4094.)return -60.;
-	vec2 uv=fine_uv(p);
-	vec2 q=fract(uv*4096.);
-	vec2 c=(q*(q-1.)+.5)/4096.;
-	vec4 lo=vec4(uv-c,uv+c);
-	return (textureLod(island_height,lo.xy,0.).r+textureLod(island_height,lo.zy,0.).r
+	vec4 lo=spline_taps(fine_uv(p),vec2(4096.));
+	float h=(textureLod(island_height,lo.xy,0.).r+textureLod(island_height,lo.zy,0.).r
 		+textureLod(island_height,lo.xw,0.).r+textureLod(island_height,lo.zw,0.).r)*127.998046875-64.;
+	vec2 uv=sheet_uv(p);
+	if(on_sheet(uv)){
+		lo=spline_taps(uv,2.*sheet_area.zw);
+		h+=(textureLod(sheet_height,lo.xy,0.).r+textureLod(sheet_height,lo.zy,0.).r
+			+textureLod(sheet_height,lo.xw,0.).r+textureLod(sheet_height,lo.zw,0.).r)*3.99993896-8.;
+	}
+	return h;
 }
 // The slope of the bed as the ground part of its normal, over a width in metres.
 vec2 lean_at(vec2 p,float width){
-	vec2 lie=textureLod(island_grade,fine_uv(p),log2(max(1.,width*.5))).rg*2.-1.;
+	vec2 uv=sheet_uv(p);
+	vec2 lie=(on_sheet(uv)?textureLod(sheet_grade,uv,log2(max(1.,width*2.))):textureLod(island_grade,fine_uv(p),log2(max(1.,width*.5)))).rg*2.-1.;
 	return lie*inversesqrt(max(.01,1.-dot(lie,lie)));
 }
 

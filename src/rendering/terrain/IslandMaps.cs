@@ -15,6 +15,7 @@ internal static class IslandMaps
     [
         ("island_height", Island.HeightImage), ("island_state", Island.StateImage), ("island_flow", Island.FlowImage),
         ("island_level", Island.LevelImage), ("island_shore", Island.ShoreImage), ("island_swell", Island.SwellImage), ("island_tint", Island.TintImage),
+        ("sheet_height", Island.SheetHeightImage), ("sheet_tint", Island.SheetTintImage),
         ("loam_map", TerrainField.LoamImage), ("contact_bed", TerrainField.StonesImage)
     ];
 
@@ -35,6 +36,7 @@ internal static class IslandMaps
     internal static void Prepare(LoadingSteps steps)
     {
         if (Ready) return;
+        RenderingServer.GlobalShaderParameterSet("sheet_area", Island.SheetArea);
         Task<Image[]>? cover = null, light = null;
         steps.Add("Surveying the island", 2, () =>
         {
@@ -52,7 +54,7 @@ internal static class IslandMaps
         steps.Add("Tracing the horizon", 6, () =>
         {
             if (!light!.IsCompleted) return false;
-            Publish(light.GetAwaiter().GetResult(), "island_grade", "island_rim_a", "island_rim_b");
+            Publish(light.GetAwaiter().GetResult(), "island_grade", "island_rim_a", "island_rim_b", "sheet_grade");
             Ready = true;
             return true;
         });
@@ -62,9 +64,10 @@ internal static class IslandMaps
     internal static void Ensure()
     {
         if (Ready) return;
+        RenderingServer.GlobalShaderParameterSet("sheet_area", Island.SheetArea);
         foreach (var (name, draw) in Plain) Publish(name, draw());
         Publish(Island.CoverImages(), "island_cover", "island_rock");
-        Publish(Island.LightImages(), "island_grade", "island_rim_a", "island_rim_b");
+        Publish(Island.LightImages(), "island_grade", "island_rim_a", "island_rim_b", "sheet_grade");
         Ready = true;
     }
 }
