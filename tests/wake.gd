@@ -121,7 +121,6 @@ func run():
 	expect(trail.Read(s.clock,HERE)==live and trail.End(0)==latest,"live restoration")
 	expect(trail.Read(s.clock,HERE+Vector2(400.,0.))==0,"a distant camera draws none of it")
 	expect(trail.Read(last+5.6,HERE)>0 and trail.Read(last+12.01,HERE)==0,"foam outlasts the waves and then goes")
-	expect(trail.Throw(first+.1)>0 and trail.Throw(last+1.2)==0,"spray falls back within a second or so")
 	expect(absf(trail.Speed(.001,2.)-sqrt(.00981))<.0001,"long-wave limit")
 	expect(trail.Speed(.5,2.)>trail.Speed(.1,2.) and trail.Speed(100.,2.)<1.78,"finite-depth speed")
 	var t:float=s.clock

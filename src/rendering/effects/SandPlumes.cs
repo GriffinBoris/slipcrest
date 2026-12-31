@@ -7,86 +7,24 @@ using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.Runtime;
 
+/// <summary>Dust and crumbs off sand that slides down a bank.</summary>
 public partial class SandPlumes : Node3D
 {
-    // 120 Hz, two seconds per flight, two riders with four wheels each.
-    public const int MAX_PARCELS = 2 * 120 * 2 * 4;
     public const int CAP = 72;
-    public const int GRAINS = 192;
+    public const int GRAINS = 96;
     public const double RANGE_SQ = 34.0 * 34.0;
-    public SprayFrame core_frame = new SprayFrame();
-    public SprayFrame dust_frame = new SprayFrame();
-    public SprayFrame grit_frame = new SprayFrame();
-    public MultiMesh core = new MultiMesh();
-    public MultiMesh dust = new MultiMesh();
-    public MultiMesh grit = new MultiMesh();
+    public SprayBatch dust = SprayBatch.Clouds(CAP);
+    public SprayBatch grit = new SprayBatch(GRAINS, WheelSpray.ClodMesh(true), WheelSpray.Material("clod", 0));
     private readonly SandPulse[] _pulses = new SandPulse[CAP];
     public int PulseCount { get; private set; }
     public GDict observed = new GDict();
     public int revision = -1;
     public double stamp = -1.0;
 
-    public void _batch(MultiMesh batch, Mesh mesh, int count, bool plume)
-    {
-        MultiMeshInstance3D item = new MultiMeshInstance3D();
-        item.Layers = 1;
-        item.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        item.CustomAabb = new Aabb(Vector3.One * -50000.0f, Vector3.One * 100000.0f);
-        batch.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
-        batch.UseCustomData = plume;
-        batch.UseColors = !plume;
-        batch.Mesh = mesh;
-        batch.InstanceCount = count;
-        batch.VisibleInstanceCount = 0;
-        item.Multimesh = batch;
-        AddChild(item);
-    }
-
-    // A handful of angular crumbs that travel together. Each is a skewed
-    // octahedron, so its facets catch the light as the group turns over.
-    private static ArrayMesh Clods()
-    {
-        RandomNumberGenerator rng = new RandomNumberGenerator();
-        rng.Seed = 6107;
-        SurfaceTool st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        st.SetSmoothGroup(uint.MaxValue);
-        for (int i = 0; i < 9; i++)
-        {
-            Vector3 at = new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()) * (i == 0 ? .0f : .0145f);
-            float size = .0033f * Mathf.Pow(rng.RandfRange(.42f, 1.0f), 1.5f) * (i == 0 ? 1.15f : 1.0f);
-            Vector3[] tip = new Vector3[6];
-            for (int j = 0; j < 6; j++)
-            {
-                Vector3 axis = Vector3.Zero;
-                axis[j / 2] = j % 2 == 0 ? 1.0f : -1.0f;
-                tip[j] = at + (axis * rng.RandfRange(.55f, 1.35f) + new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()) * .19f) * size;
-            }
-            for (int j = 0; j < 8; j++)
-            {
-                Vector3 a = tip[j & 1], b = tip[2 + (j >> 1 & 1)], c = tip[4 + (j >> 2 & 1)];
-                bool flip = (b - a).Cross(c - a).Dot(a + b + c - 3.0f * at) > 0.0;
-                foreach (Vector3 v in flip ? new Vector3[] { a, c, b } : new Vector3[] { a, b, c }) st.AddVertex(v);
-            }
-        }
-        st.GenerateNormals();
-        return st.Commit();
-    }
-
     public override void _Ready()
     {
-        QuadMesh cloud = new QuadMesh();
-        ShaderMaterial puff = new ShaderMaterial();
-        puff.Shader = GD.Load<Shader>("res://shaders/plume.gdshader");
-        cloud.Material = puff;
-        _batch(dust, cloud, CAP, true);
-        _batch(core, cloud, MAX_PARCELS, true);
-        AddChild(WheelSpray.ShadowCloud(core));
-        ArrayMesh clump = Clods();
-        ShaderMaterial pigment = new ShaderMaterial();
-        pigment.Shader = GD.Load<Shader>("res://shaders/clod.gdshader");
-        clump.SurfaceSetMaterial(0, pigment);
-        _batch(grit, clump, GRAINS, false);
+        AddChild(dust);
+        AddChild(grit);
     }
 
     public void clear()
@@ -94,15 +32,10 @@ public partial class SandPlumes : Node3D
         PulseCount = 0;
         observed.Clear();
         stamp = -1.0;
-        core_frame.Clear();
-        dust_frame.Clear();
-        grit_frame.Clear();
-        if (IsNodeReady())
-        {
-            core.VisibleInstanceCount = 0;
-            dust.VisibleInstanceCount = 0;
-            grit.VisibleInstanceCount = 0;
-        }
+        dust.Clear();
+        grit.Clear();
+        dust.Draw();
+        grit.Draw();
     }
 
     public void _release(Sand sand, GArray riders)
@@ -147,6 +80,7 @@ public partial class SandPlumes : Node3D
                 pulse.birth = fan.last;
                 pulse.damp = sand.strata(q.X, q.Y).Y;
                 pulse.origin = new Vector3(q.X, (float)(sand.height(q.X, q.Y) + .071), q.Y);
+                Spoil.At(pulse.origin, pulse.damp, out pulse.colour);
                 Vector3 n = sand.support(q.X, q.Y);
                 Vector3 tangent = new Vector3(fan.direction.X, 0.0f, fan.direction.Y).Slide(n).Normalized();
                 pulse.forward = tangent * (float)fan.speed;
@@ -164,18 +98,6 @@ public partial class SandPlumes : Node3D
         }
     }
 
-    // The inner stream follows the actual conserved mass shared by both
-    // riders, including any partial deposit or ricochet. Predict from the last
-    // staggered 30 Hz update using the same integrator as SandSimulation.Fly. Never
-    // advance the real parcel or add a second hand-authored deposit.
-    public void _parcels(Sand sand)
-    {
-        grit_frame.Clear();
-        core_frame.Clear();
-        core_frame.Project(sand, grit_frame, MAX_PARCELS, GRAINS / 2);
-        core_frame.draw(core);
-    }
-
     public void sync(Sand sand, GArray riders, double dt)
     {
         if (revision != sand.revision)
@@ -188,18 +110,13 @@ public partial class SandPlumes : Node3D
             return;
         }
         stamp = sand.clock;
-        _parcels(sand);
+        dust.Clear();
+        grit.Clear();
         if (!(sand.slides.Count == 0) || !(observed.Count == 0))
         {
             _release(sand, riders);
         }
-        if (PulseCount == 0)
-        {
-            grit_frame.draw(grit);
-            return;
-        }
         int count = 0;
-        dust_frame.Clear();
         for (int index = 0; index < PulseCount; index++)
         {
             var pulse = _pulses[index];
@@ -213,18 +130,17 @@ public partial class SandPlumes : Node3D
             Vector3 point = pulse.origin + (float)age * (pulse.forward * .64f + pulse.gust);
             point.Y += (float)(.091 * f);
             double size = (.448 + .664 * Math.Sqrt(f)) * (.58 + .54 * pulse.energy);
-            Vector3 volume = new Vector3((float)(size * 1.26), (float)(size * .71), 1.0f);
             // Cohesive clods shed much less fine dust than a dry crest.
-            double opacity = .36 * pulse.energy * (1.0 - f) * (1.0 - f) * (1.0 - .87 * pulse.damp);
-            dust_frame.add(point, volume, new Color((float)pulse.turn, (float)(1.0 - pulse.turn), (float)f, (float)opacity));
+            double opacity = .5 * pulse.energy * (1.0 - f) * (1.0 - f) * (1.0 - .87 * pulse.damp);
+            SprayBatch.Puff(dust.Add(), point, size * 1.26, size * .8, pulse.colour, pulse.turn, 1.0 - pulse.turn, f, opacity);
             count += 1;
             if (age > .25)
             {
                 continue;
             }
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 2; i++)
             {
-                if (grit_frame.Count >= GRAINS)
+                if (grit.Full)
                 {
                     break;
                 }
@@ -238,14 +154,14 @@ public partial class SandPlumes : Node3D
                     continue;
                 }
                 double r = pulse.energy * (1.30 + .78 * Math.Cos(a * 2.0)) * (1.0 - Mathf.SmoothStep(.14, .25, age));
-                r *= 1.0 + .51 * pulse.damp;
-                Vector3 size_v = new Vector3(1.0f, (float)(.75 + .34 * Math.Sin(a)), 1.18f) * (float)r;
-                Color crumb = SprayBuffer.Crumb(p, .4 - .4 * Math.Sin(a) + .5 * pulse.damp);
-                grit_frame.add(p, size_v, crumb.Lerp(SprayBuffer.Peat, SprayBuffer.Loam(p)));
+                r *= .0045 * (1.0 + .51 * pulse.damp);
+                var row = grit.Add();
+                SprayBatch.Place(row, new Basis(Vector3.Up, (float)a).Scaled(Vector3.One * (float)r), p);
+                SprayBatch.Paint(row, pulse.colour with { A = (float)pulse.damp }, .03f + .3f * (float)age, (float)pulse.turn, 0, (float)r);
             }
         }
         PulseCount = count;
-        dust_frame.draw(dust);
-        grit_frame.draw(grit);
+        dust.Draw();
+        grit.Draw();
     }
 }

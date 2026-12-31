@@ -56,13 +56,13 @@ public partial class RideReplay : RefCounted
     {
         if (bank == null) return null;
         particles ??= new ReplayParticles();
-        particles.Capture(bank.core_frame, bank.dust_frame, bank.grit_frame, plumes);
+        particles.Capture(bank.dust, bank.grit, plumes);
         return particles;
     }
 
     public void display_spray(SandPlumes bank, GArray plumes, ReplayParticles particles)
     {
-        if (bank != null) particles?.Display(bank.core, bank.dust, bank.grit, plumes);
+        if (bank != null) particles?.Display(bank.dust, bank.grit, plumes);
     }
 
     public void @record(RideGame game)

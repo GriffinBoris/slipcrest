@@ -14,7 +14,6 @@ public partial class WakeProbe : RefCounted
     private const float Pitch = 6;
     private readonly WakeHistory _history = new();
     private readonly float[] _batch = new float[WakeHistory.Batch * WakeHistory.Stride];
-    private readonly float[] _flight = new float[WakeHistory.Sheets * WakeHistory.SheetStride];
     private Vector2 _center;
     public int Count => _history.Count;
     public int Active { get; private set; }
@@ -37,8 +36,6 @@ public partial class WakeProbe : RefCounted
         _center = center;
         return Active = _history.Write(time, _batch, center, Side, Pitch);
     }
-
-    public int Throw(double time) => _history.Throw(time, _flight);
 
     /// <summary>Age, wave height, hole and foam at the newer end of a stroke.</summary>
     public Vector4 Stroke(int index)
@@ -80,7 +77,6 @@ public partial class WakeProbe : RefCounted
         var center = new Vector2(rider.p.X, rider.p.Z);
         Sample(rider, first, 10);
         Read(first, center);
-        Throw(first);
         _ = Stopwatch.GetTimestamp();
         long begin = GC.GetAllocatedBytesForCurrentThread();
         long stamp = Stopwatch.GetTimestamp();
@@ -89,7 +85,6 @@ public partial class WakeProbe : RefCounted
             double t = first + i / (double)WakeHistory.Rate;
             Sample(rider, t, 10);
             Read(t, center);
-            Throw(t);
         }
         WriteMicroseconds = Stopwatch.GetElapsedTime(stamp).TotalMicroseconds / samples;
         Allocated = GC.GetAllocatedBytesForCurrentThread() - begin;

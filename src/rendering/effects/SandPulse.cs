@@ -13,4 +13,5 @@ internal struct SandPulse
     public double energy;
     public double turn;
     public double damp;
+    public Color colour;
 }

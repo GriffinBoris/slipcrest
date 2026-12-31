@@ -325,19 +325,19 @@ func test_grains():
 	var spray = preload("res://src/rendering/effects/WheelSpray.cs").new()
 	root.add_child(spray)
 	spray.Sync(m.physics, m.sand.soil, m.sand.revision, 1. / 30., true)
-	expect(spray.Active == 0, "no spray at rest")
+	expect(spray.Sheets.Count == 0, "no spray at rest")
 	for i in 168:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		if i % 4 == 0:
 			spray.Sync(m.physics, m.sand.soil, m.sand.revision, 1. / 30., true)
-	expect(spray.Active > 0 and spray.Active <= spray.MaxGrit, "bounded spray under power")
+	expect(spray.Sheets.Count > 0 and spray.LiveClods <= spray.ClodLimit, "bounded spray under power")
 	m.p.y += 14.
 	for i in 84:
 		m.step(DT, 1., 0., 0., 0., 0., false)
 		if i % 4 == 0:
 			spray.Sync(m.physics, m.sand.soil, m.sand.revision, 1. / 30., true)
 	expect(
-		spray.Active == 0 and spray.GritMesh.visible_instance_count == 0, "spray falls away in air"
+		spray.Amount(1) == 0. and spray.StripAge(1, 0) > .5, "nothing new leaves a tire in the air"
 	)
 	spray.free()
 

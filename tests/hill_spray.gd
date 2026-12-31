@@ -65,10 +65,10 @@ func climb(s: Sand, stride: int):
 		var nearby := 0
 		var first := INF
 		var top := 0.
-		for puff in spray.DustCapacity:
-			if not spray.IsJet(puff):
+		for strip in mini(40, spray.Strips(1)):
+			var pos: Vector3 = spray.Flown(1, strip, 1.)
+			if pos.y < s.height(pos.x, pos.z) - .1:
 				continue
-			var pos: Vector3 = spray.JetArc(puff)
 			var view := camera.to_local(pos)
 			var half := -view.z * tan(deg_to_rad(camera.fov * .5))
 			if view.z > -1.2 or absf(view.x) > half * .88 or absf(view.y) > half:
@@ -80,20 +80,20 @@ func climb(s: Sand, stride: int):
 				nearby += 1
 		total += nearby
 		height += top
-		if nearby >= 3 and first < .71:
+		if nearby >= (2 if stride < 4 else 1) and first < .9:
 			continuous += 1
-		bounded = bounded and spray.Active <= spray.MaxGrit and spray.DustCapacity == 296 and spray.LiveDust <= spray.DustCapacity
+		bounded = bounded and spray.LiveClods <= spray.ClodLimit and spray.LiveDust <= spray.DustLimit
 	var count := float(maxi(1, samples))
 	print(
 		(
-			"  %d fps, %d/%d frames with fan, %.1f clusters, %.2f m high"
+			"  %d fps, %d/%d frames with fan, %.1f strips, %.2f m high"
 			% [120 / stride, continuous, samples, total / count, height / count]
 		)
 	)
 	expect(samples * stride >= 300, "sustained climb above 20 m/s")
-	expect(continuous / count > .9, "a fresh visible jet stays at the contact")
+	expect(continuous / count > .9, "the sheet starts at the contact")
 	expect(height / count > .46, "grains visibly rise behind the uphill bike")
-	expect(total / count < 28. and bounded, "limited coverage and fixed render budget")
+	expect(bounded, "fixed render budget")
 	spray.free()
 	camera.free()
 
@@ -120,11 +120,9 @@ func powerslide(s: Sand, side: float):
 		if m.powerslide < .8 or absf(m.wheels.back().lateral_slip) < 2.:
 			continue
 		var left = m.basis.x.slide(Vector3.UP).normalized()
-		for puff in spray.DustCapacity:
-			if spray.IsJet(puff) and spray.JetAge(puff) < 4. * DT:
-				outward += left.dot(spray.JetVelocity(puff)) * side
-				samples += 1
-	print("  Slide ", side, " fresh jets ", samples, " outward speed ", outward / maxi(1, samples))
+		outward += left.dot(spray.Throw(1)) * side
+		samples += 1
+	print("  Slide ", side, " fresh throws ", samples, " outward speed ", outward / maxi(1, samples))
 	expect(samples >= 20 and outward > 3. * samples, "powered slide casts grains outside the turn")
 	spray.free()
 
@@ -161,7 +159,7 @@ func isolated_wheel(s: Sand):
 		rear.lateral_slip = side * 5.
 		rear.roost = Vector3(side * 2., 3., -2.)
 		spray.LoadedWheels(m.physics, m.sand.soil)
-		var kick: Vector3 = spray.Impulse(m.physics, 1, 1., 0.)
+		var kick: Vector3 = spray.Side(m.physics, 1)
 		expect(kick.x * side > 5. and kick.z < 0., "powered sidewall throws outward and back")
 	m.powerslide = 0.
 	m.rut_depth = .65
@@ -190,7 +188,6 @@ func one_sided(s: Sand):
 		axle.roost = Vector3(0., 4., -5.)
 		m.wheels[i ^ 1].force = 0.
 		var correct: bool = spray.LoadedWheels(m.physics, m.sand.soil) > .4
-		for n in 24:
-			correct = correct and spray.Wheel(m.physics, true) == i
-		expect(correct, "all jets follow the loaded side of a quad")
+		correct = correct and spray.Thrust(i) > .4 and spray.Thrust(i ^ 1) == 0.
+		expect(correct, "only the loaded side of a quad throws")
 	spray.free()

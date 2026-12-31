@@ -30,42 +30,34 @@ internal readonly record struct Splash(float Wave, float Hole, float Foam, float
         // A deep tire meets the water steeply and throws it up. One that skims
         // throws a flat sheet far to both sides.
         double steep = Min(1, stir.Draft / .35);
-        double sheet = speed < .5 ? 0 : 1 - Exp(-push / (7 * speed * speed * stir.Girth + 25 * speed + 60));
+        double sheet = speed < .5 ? 0 : 1 - Exp(-push / (7 * speed * speed * stir.Girth + 25 * speed + 15));
         double up = Min(7.5, .9 + speed * (.075 + .19 * steep));
         // Lugs that outrun the water kick it back and up.
         double jet = 1 - Exp(-stir.Thrown / (26 * Max(1, speed) + 20 * stir.Slip * Sign(stir.Slip) + 40));
         return new((float)wave, (float)hole, (float)(foam * Smooth(1.5, 7, pace)),
-            (float)(sheet * Smooth(2.5, 9, speed)), (float)(Min(9, .6 + speed * (.34 - .06 * steep))), (float)up,
+            (float)(sheet * Smooth(.4, 3, speed)), (float)(Min(9, .6 + speed * (.34 - .06 * steep))), (float)up,
             (float)(jet * Smooth(1.5, 6, stir.Slip)), (float)(.4 * Max(0, stir.Slip)), (float)Min(10, 1.6 + .55 * Max(0, stir.Slip)),
             (float)(-stir.Aside / (stir.Heap + Abs(stir.Aside) + 1)));
     }
 
-    /// <summary>How a drop leaves the tire, as in splash.gdshader. Side runs from
-    /// -1 to 1 across the tread and lip from the foot of a sheet to its edge.</summary>
-    internal Vector3 Fling(Vector3 motion, bool jet, float side, float lip)
+    /// <summary>The throw of the water that the lugs kick back, for WheelSpray.</summary>
+    internal Vector3 Tail(Vector3 motion)
     {
         motion.Y = 0;
-        float speed = motion.Length();
-        var on = speed > .05f ? motion / speed : Vector3.Back;
-        var left = Vector3.Up.Cross(on);
-        if (jet) return on * (.12f * speed - Back) + left * (side * (.5f + .07f * Rise)) + Vector3.Up * (Rise * (1 - .32f * side * side) * (.6f + .4f * lip));
-        float hand = Sign(side), lean = hand * Lean;
-        return motion * .2f + left * (hand * Out * (1.05f - .35f * lip) * (1 + .8f * lean)) + Vector3.Up * (Up * (.1f + .9f * lip) * (1 + .5f * lean));
+        return motion * .12f - motion.Normalized() * Back + Vector3.Up * (Rise / 1.42f);
     }
 }
 
-/// <summary>The path of every tire and frame through the water. Surface and spray
-/// are drawn from it in closed form, so they can be seen again at any time of a
-/// replay. Nothing here feeds forces or mass back to the ride.</summary>
+/// <summary>The path of every tire and frame through the water. The surface is
+/// drawn from it in closed form, so it can be seen again at any time of a replay.
+/// Nothing here feeds forces or mass back to the ride.</summary>
 internal sealed class WakeHistory
 {
     internal const int Rate = 30, Seconds = 12, Riders = 10, Slots = Riders * VehicleDynamics.Stirrers;
     // Old water changes slowly. Past these ages one stroke covers two samples, then four.
     private const int Fresh = 44, Settled = 124;
     // The newest marks come first, so only the oldest foam of a crowd is lost.
-    internal const int Batch = 3600, Sheets = Slots * (int)(Flight * Rate + 2);
-    internal const int Stride = 16, SheetStride = 20;
-    internal const double Flight = 1.15;
+    internal const int Batch = 3600, Stride = 16;
     // Keep the entire instant replay, including the approach to its first frame.
     private const int Frames = Rate * (Seconds + 12) + 2;
 
@@ -120,14 +112,12 @@ internal sealed class WakeHistory
             ref readonly var stir = ref stirs[i];
             if (stir.Draft <= 0) continue;
             int slot = rider * VehicleDynamics.Stirrers + i;
-            // A wave takes a moment to heap up. Spray jumps with every hop, but no
-            // sheet of it begins in full width.
+            // A wave takes a moment to heap up.
             var splash = Splash.From(stir);
             var was = Has(_frame - 1, slot) ? At(_frame - 1, slot).Splash : default;
             splash = splash with
             {
-                Wave = float.Lerp(was.Wave, splash.Wave, .3f), Hole = float.Lerp(was.Hole, splash.Hole, .5f),
-                Fan = float.Lerp(was.Fan, splash.Fan, .6f), Jet = float.Lerp(was.Jet, splash.Jet, .6f)
+                Wave = float.Lerp(was.Wave, splash.Wave, .3f), Hole = float.Lerp(was.Hole, splash.Hole, .5f)
             };
             double speed = stir.Speed, silt = 0;
             if (i < body.Wheels.Length && body.Wheels[i] is { contact: true } tire)
@@ -241,39 +231,6 @@ internal sealed class WakeHistory
         slot[13] = Pack(a.Pace, b.Pace, 4);
         slot[14] = a.Girth;
         slot[15] = 0;
-    }
-
-    // Sheets in flight, as strokes in space. See splash.gdshader.
-    internal int Throw(double time, Span<float> target)
-    {
-        int n = 0;
-        long newest = Newest(time);
-        for (long frame = newest; frame >= 0 && frame > _frame - _stored; --frame)
-        {
-            int row = (int)(frame % Frames);
-            if (time - _times[row] >= Flight) break;
-            for (int slot = 0; slot < _wet[row] && n < Sheets; ++slot)
-            {
-                if (At(frame, slot).Girth <= 0) continue;
-                Stroke(frame, 1, slot, newest, time, out var a, out var b, out double start, out double end);
-                var (s, t) = (a.Splash, b.Splash);
-                if (Max(Max(s.Fan, t.Fan), Max(s.Jet, t.Jet)) < .02f) continue;
-                var data = target.Slice(n * SheetStride, SheetStride);
-                (data[0], data[1], data[2], data[3]) = (a.At.X, a.At.Y, a.At.Z, (float)start);
-                (data[4], data[5], data[6], data[7]) = (b.At.X, b.At.Y, b.At.Z, (float)end);
-                (data[8], data[9], data[10], data[11]) = (a.Motion.X, a.Motion.Y, b.Motion.X, b.Motion.Y);
-                data[12] = Pack(s.Out, t.Out, 16);
-                data[13] = Pack(s.Up, t.Up, 16);
-                data[14] = Pack(s.Fan, t.Fan, 1);
-                data[15] = Pack(.5f + .5f * s.Lean, .5f + .5f * t.Lean, 1);
-                data[16] = Pack(s.Back, t.Back, 32);
-                data[17] = Pack(s.Rise, t.Rise, 16);
-                data[18] = Pack(s.Jet, t.Jet, 1);
-                data[19] = a.Girth + 8 * (frame % 512) + (slot % VehicleDynamics.Stirrers) * 4096;
-                ++n;
-            }
-        }
-        return n;
     }
 
     private long Newest(double time)

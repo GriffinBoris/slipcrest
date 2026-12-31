@@ -118,13 +118,13 @@ func check_particles():
 	plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, DT, true)
 	var at := Vector3(0., terrain.height(0., 0.), 0.)
 	plume.RiderContact(at, Vector3.ZERO, DT)
-	expect(plume.Active == 0, "still ragdoll emits no dust")
+	expect(plume.LiveClods == 0, "still ragdoll emits no dust")
 	plume.RiderContact(at, Vector3(4., -6., 3.), DT)
 	plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, DT, true)
-	expect(plume.Active > 0 and plume.Active <= plume.MaxGrit, "impact spray")
+	expect(plume.LiveClods > 0 and plume.LiveDust > 0, "impact spray")
 	terrain.reseed(0)
 	plume.Sync(bike.physics, bike.sand.soil, bike.sand.revision, DT, true)
-	expect(plume.Active == 0 and plume.LiveDust == 0, "resets visible grit")
+	expect(plume.LiveClods == 0 and plume.LiveDust == 0, "resets visible grit")
 	plume.free()
 
 

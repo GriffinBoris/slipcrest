@@ -180,7 +180,7 @@ func dust():
 	expect(view.PulseCount == active, "repeated view does not emit twice")
 	expect(quantity == volume(s), "visual grains never duplicate deposited volume")
 	view.clear()
-	expect(view.PulseCount == 0 and view.grit.visible_instance_count == 0, "clear old effects")
+	expect(view.PulseCount == 0 and view.grit.multimesh.visible_instance_count == 0, "clear old effects")
 	for tick in 120:
 		s.settle(DT)
 		observer.p = Vector3(0., 0., 80.)

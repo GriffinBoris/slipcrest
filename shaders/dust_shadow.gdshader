@@ -2,12 +2,20 @@ shader_type spatial;
 render_mode cull_disabled, unshaded;
 #include "res://shaders/dust_volume.gdshaderinc"
 
+void vertex(){
+	mat4 mv=face_eye(MODEL_MATRIX,VIEW_MATRIX);
+	seed=INSTANCE_CUSTOM;
+	diameter=vec2(mv[0].x,mv[1].y);
+	if(seed.w<=.02) VERTEX=vec3(0.);
+	MODELVIEW_MATRIX=mv;
+}
+
 void fragment(){
 	// Fractional coverage in light space. Offset the pattern between
 	// overlapping lobes so their combined transmittance multiplies.
 	vec2 p=UV*2.-1.;
 	float column=max(0.,1.-dot(p,p));
-	float optical=column*column*seed.w*(seed.y<0.?.38:(seed.x<0.?.24:.19));
+	float optical=.55*(1.-exp(-1.6*column*column*seed.w));
 	// A few stray texels never average into shade: they read as dots on the sand.
 	optical*=smoothstep(.03,.13,optical);
 	float dither=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715)))+seed.x);

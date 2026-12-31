@@ -3,9 +3,8 @@ using Slipcrest.Runtime;
 
 namespace Slipcrest.Rendering.Terrain;
 
-/// <summary>Wakes and spray of every machine that rides in water. Each water
-/// surface reads the same maps, one around each camera, and both cameras see the
-/// same sheets. The maps cost the same at any resolution or frame rate.</summary>
+/// <summary>Wakes of every machine that rides in water. Each water surface reads the
+/// same maps, one around each camera. The maps cost the same at any resolution or frame rate.</summary>
 internal partial class WakeField : Node3D
 {
     private const int Side = 768;
@@ -62,59 +61,20 @@ internal partial class WakeField : Node3D
 
     private readonly WakeHistory _history = new();
     private readonly List<ShaderMaterial> _surfaces = [];
-    private readonly MultiMesh _sheets = new()
-    {
-        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true
-    };
-    private readonly float[] _flight = new float[WakeHistory.Sheets * WakeHistory.SheetStride];
     private Page _first = null!, _second = null!;
     private double _displayed = double.NegativeInfinity;
     private Vector4 _centers;
     private int _mask;
 
-    /// <summary>Strokes drawn on both maps, and sheets in the air.</summary>
+    /// <summary>Strokes drawn on both maps.</summary>
     public int WakeCount => ((_mask & 1) != 0 ? _first.Count : 0) + ((_mask & 2) != 0 ? _second.Count : 0);
-    public int SheetCount => _sheets.VisibleInstanceCount;
 
     public override void _Ready()
     {
         Name = "Wakes";
         _first = new(this, "Near");
         _second = new(this, "Far");
-        _sheets.Mesh = Sheet();
-        _sheets.InstanceCount = WakeHistory.Sheets;
-        _sheets.VisibleInstanceCount = 0;
-        AddChild(new MultiMeshInstance3D
-        {
-            Name = "Sheets", Multimesh = _sheets, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(Vector3.One * -50000, Vector3.One * 100000),
-            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/splash.gdshader"), RenderPriority = 1 }
-        });
         Reset();
-    }
-
-    // Four strips along a stroke: the sheet to the right and to the left, and the
-    // jet behind as an arch and as the curtain that hangs below it. X runs along
-    // the stroke, Y from the foot of a sheet to its lip, Z tells the strips apart.
-    private static ArrayMesh Sheet()
-    {
-        const int Rows = 4;
-        var vertices = new List<Vector3>();
-        var indices = new List<int>();
-        foreach (float strip in new[] { -1f, 1f, 0f, 2f })
-            for (int row = 0; row <= Rows; row++)
-            {
-                if (row > 0) foreach (int i in new[] { -2, -1, 0, -1, 1, 0 }) indices.Add(vertices.Count + i);
-                vertices.Add(new(0, row / (float)Rows, strip));
-                vertices.Add(new(1, row / (float)Rows, strip));
-            }
-        using var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
     }
 
     /// <summary>Lets a water surface show the wakes. Call again for a new shader.</summary>
@@ -132,7 +92,6 @@ internal partial class WakeField : Node3D
     {
         _history.Clear();
         _displayed = double.NegativeInfinity;
-        _sheets.VisibleInstanceCount = 0;
         Show(_centers, 0);
     }
 
@@ -194,8 +153,5 @@ internal partial class WakeField : Node3D
         int mask = pages > 0 && _first.Draw(_history, time, a) ? 1 : 0;
         if (pages > 1 && _second.Draw(_history, time, b)) mask |= 2;
         Show(centers, mask);
-        int sheets = _history.Throw(time, _flight);
-        if (sheets > 0) _sheets.Buffer = _flight;
-        _sheets.VisibleInstanceCount = sheets;
     }
 }
