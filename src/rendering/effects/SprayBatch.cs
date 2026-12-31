@@ -90,6 +90,13 @@ public sealed partial class SprayBatch : MultiMeshInstance3D
     internal static float Pair(double a, double b) =>
         (float)(Math.Round(Math.Clamp(a, 0, 1) * 4095) * 4096 + Math.Round(Math.Clamp(b, 0, 1) * 4095));
 
+    /// <summary>Four coarse ones. The shaders undo it with quarters().</summary>
+    internal static float Four(float a, float b, float c, float d)
+    {
+        static float Step(float x) => MathF.Round(Math.Clamp(x, 0, 1) * 63);
+        return ((Step(a) * 64 + Step(b)) * 64 + Step(c)) * 64 + Step(d);
+    }
+
     internal void Draw()
     {
         if (Count > 0) Multimesh.Buffer = _data;

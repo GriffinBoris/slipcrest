@@ -89,7 +89,7 @@ public partial class WheelSpray
         for (; _shed >= 1; _shed--)
         {
             float large = Mathf.Pow(_rng.Randf(), 5), side = _rng.RandfRange(-1, 1), lag = _rng.Randf();
-            float high = Mathf.Lerp(_rng.Randf(), .1f + .5f * _rng.Randf(), .35f + .5f * large);
+            float high = Mathf.Lerp(Mathf.Pow(_rng.Randf(), 1.6f), .1f + .5f * _rng.Randf(), .35f + .5f * large);
             var kick = Leave(r, high, side) * _rng.RandfRange(.72f, 1.12f) + new Vector3(_rng.Randfn(), _rng.Randfn(), _rng.Randfn()) * .22f;
             AddClod(Source(m, i, side, lag), kick, (.0055f + .0150f * large) * (1 + .25f * r.Soil.Clods), (float)(dt * lag), r.Soil, Fresh(r), r.Wet);
         }
@@ -149,7 +149,7 @@ public partial class WheelSpray
             // A lying piece sinks into the loose ground.
             var at = c.At + Vector3.Down * (c.Size * 1.6f * Mathf.SmoothStep(.4f, Lying, c.Rest));
             var row = Clods.Add();
-            SprayBatch.Place(row, new Basis(c.Axis, c.Turn) * Basis.FromScale(new Vector3(1 - .45f * c.Sticky, 1 - .55f * c.Sticky, 1 + 1.4f * c.Sticky) * c.Size), at);
+            SprayBatch.Place(row, new Basis(c.Axis, c.Turn) * Basis.FromScale(new Vector3(1 - .2f * c.Sticky, 1 - .35f * c.Sticky, 1 + .5f * c.Sticky) * c.Size), at);
             float flown = Mathf.Min(c.Age - c.Rest, 1.6f);
             SprayBatch.Paint(row, c.Colour with { A = c.Wet }, .012f + .13f * flown / (1 + .7f * flown), c.Seed, c.Sticky, c.Size);
         }
@@ -161,6 +161,8 @@ public partial class WheelSpray
     // Diagnostics for the tests, left out of player builds.
     public int LiveClods => _clods;
     public int LiveDust => Dust.Count;
+    /// <summary>How much water a fall has thrown up lately, and how fast.</summary>
+    public double CrownForce => _crown.Where(piece => _clock - piece.To.Born < .5).Sum(piece => (double)piece.To.Amount * piece.To.Kick.Y);
     public int ClodLimit => ClodCount;
     public int DustLimit => DustCount;
     public Vector3 Side(VehicleDynamics m, int i) => Impulse(m, i, out _);
