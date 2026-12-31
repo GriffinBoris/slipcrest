@@ -100,7 +100,6 @@ public partial class Rally : RefCounted
     }
     public GDict trap;
     public GDict roster;
-    public bool offset_ready = false;
     public GDict liveries = new GDict();
 
     public Rally()

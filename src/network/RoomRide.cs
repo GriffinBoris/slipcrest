@@ -122,7 +122,6 @@ public partial class RoomRide : FriendRide
     {
         warned_version = false;
         _incompatible.Clear();
-        rally.offset_ready = false;
         _versions = room.revisions();
         ground.Rider = room.you;
         ground.Sync.Roster(room, ground.repair);
@@ -386,14 +385,14 @@ public partial class RoomRide : FriendRide
             return;
         }
         int end = build[0] == 0 ? 318 : 462;
-        if (data.Length < end || (data.Length - end) % RideSand.STRIDE != 0)
+        if (data.Length < end || (data.Length - end) % SweepStream.Stride != 0)
         {
             return;
         }
         // A historical frame has no rider and bypasses Pose.apply. Never replay
         // its tire strokes through a different version of the sand solver.
         uint header = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(18));
-        int start = data.Length - (data[14] + data[15] + data[16] + data[17]) * RideSand.STRIDE;
+        int start = data.Length - (data[14] + data[15] + data[16] + data[17]) * SweepStream.Stride;
         if (header != (FriendPose.MAGIC | build[0]) || start < end + RoomRepair.Header ||
             !data.AsSpan(end, 8).SequenceEqual(_versions))
         {
@@ -418,7 +417,7 @@ public partial class RoomRide : FriendRide
         if (id == 0)
         {
             Vector3 center = new Vector3(BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(26)), 0.0f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(34)));
-            if (center.IsFinite() && center.Length() < RideSand.LIMIT)
+            if (center.IsFinite() && center.Length() < SweepStream.Limit)
             {
                 ground.receive(data, start, center);
             }
@@ -475,7 +474,6 @@ public partial class RoomRide : FriendRide
         }
         _incompatible.Remove(id);
         ground.Sync.Receive(ground, room.you, id, sync, machine.p, focus(g).p);
-        rally.offset_ready = ground.Sync.Ready;
         ground.receive(data, start, machine.p);
         if (replace)
         {

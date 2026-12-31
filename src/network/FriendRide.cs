@@ -150,9 +150,9 @@ public partial class FriendRide : RefCounted
 
     private bool AcceptSnapshot(RideGame g, byte[] kit, byte[] body)
     {
-        if (body.Length < RideState.HEADER || !body.AsSpan(0, 10).SequenceEqual(link.mine) ||
-            !prediction.timeline.Accepts(BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(RideState.CLOCK)),
-                BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(RideState.CLOCK + 4)))) return false;
+        if (body.Length < RideCodec.Header || !body.AsSpan(0, 10).SequenceEqual(link.mine) ||
+            !prediction.timeline.Accepts(BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(RideCodec.Clock)),
+                BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(RideCodec.Clock + 4)))) return false;
         var local = g.riders[0].As<Machine>();
         var host = kit.AsSpan().SequenceEqual(shown) ? remote : new Machine(g.sand, kit[0], ToValues(kit[1..6]));
         return RideCodec.ValidSnapshot(local.physics, host.physics, g.sand.soil, g.sand.soil,
@@ -439,7 +439,7 @@ public partial class FriendRide : RefCounted
     public void _snapshot(RideGame g, byte[] data, int now)
     {
         // Ignore the old body while the host installs a requested swap.
-        if (data.Length < RideState.HEADER || !data[0..10].SequenceEqual(link.mine))
+        if (data.Length < RideCodec.Header || !data[0..10].SequenceEqual(link.mine))
         {
             return;
         }

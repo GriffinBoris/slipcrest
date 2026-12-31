@@ -164,7 +164,7 @@ func long_ride():
 	var slew := 0.
 	for t in 88000:
 		var before:float=games[1].sand.sky_offset
-		var ready:bool=games[1].session.rally.offset_ready
+		var ready:bool=spec.ClockReady(games[1].sand)
 		travel(link,games,t)
 		games[1].sand.clock+=DT*.00015
 		for i in 2:
@@ -174,7 +174,7 @@ func long_ride():
 			worst=maxf(worst,absf(games[0].sand.clock-games[1].sand.clock-games[1].sand.sky_offset))
 			slew=maxf(slew,absf(games[1].sand.sky_offset-before))
 	print("  88,000 ticks, worst clock ms ",1000.*worst," max correction ms ",1000.*slew)
-	expect(games[1].session.rally.offset_ready and worst<.05,"absolute time over another full period")
+	expect(spec.ClockReady(games[1].sand) and worst<.05,"absolute time over another full period")
 	expect(slew<=.000401,"clock slews after lock")
 	expect(games[0].sand.air_at(Vector3.ZERO).distance_to(games[1].sand.air_at(Vector3.ZERO))<.2,"steady wind agrees after two previous cycles")
 	for g in games:
@@ -185,7 +185,7 @@ func spread(games: Array) -> float:
 	var low:float=games[0].sand.clock
 	var high:=low
 	for g in games:
-		if not g.session.rally.offset_ready:
+		if not spec.ClockReady(g.sand):
 			continue
 		var time:float=g.sand.clock+g.sand.sky_offset
 		low=minf(low,time)
@@ -259,7 +259,7 @@ func ten(ms: int, loss: int, stall: bool):
 					var center:=Vector2i(((CORNER+Vector2(i*3,along))/spec.SandPitch).round())
 					error=error.max(spec.SurfaceError(games[i].sand,games[j].sand,center,34))
 	print("  ten trail error ",ms," ms ",error," worst clock spread ms ",skew*1000.)
-	expect(skew<.05 and games.all(func(g):return g.session.rally.offset_ready),"all ten clocks agree after lock")
+	expect(skew<.05 and games.all(func(g):return spec.ClockReady(g.sand)),"all ten clocks agree after lock")
 	for g in games:
 		g.free()
 	# The relay prepends the sender ID to each pose and beacon.

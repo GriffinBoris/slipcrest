@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using Slipcrest.Network;
 using GArray = Godot.Collections.Array;
 using System.Buffers.Binary;
 using Slipcrest.Simulation.Multiplayer;
@@ -10,7 +11,6 @@ namespace Slipcrest.Runtime;
 
 public partial class Prediction : RefCounted
 {
-    public const int MAX_LEAD = 24;
     public InputTimeline timeline = new InputTimeline();
     public int ack
     {
@@ -63,12 +63,12 @@ public partial class Prediction : RefCounted
 
     public bool reconcile(GArray pair, Tow tow, byte[] data, bool continuous)
     {
-        if (data.Length < RideState.CLOCK + 8)
+        if (data.Length < RideCodec.Clock + 8)
         {
             return false;
         }
-        uint confirmed = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(RideState.CLOCK));
-        uint tick = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(RideState.CLOCK + 4));
+        uint confirmed = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(RideCodec.Clock));
+        uint tick = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(RideCodec.Clock + 4));
         if (!timeline.Capture(pair[0].As<Machine>().physics, pair[1].As<Machine>().physics, confirmed, tick))
         {
             return false;

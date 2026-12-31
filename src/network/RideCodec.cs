@@ -1,4 +1,5 @@
 using Godot;
+using static Slipcrest.Simulation.Multiplayer.SweepStream;
 using Slipcrest.Simulation.Multiplayer;
 using Slipcrest.Simulation.Terrain;
 using Slipcrest.Simulation.Vehicles;
@@ -11,7 +12,7 @@ namespace Slipcrest.Network;
 /// <summary>Host-authoritative pair protocol. Validate both poses before touching either rider.</summary>
 public partial class RideCodec : RefCounted
 {
-    private const int Meta = 24, Clock = 36 + 2 * Meta, Header = Clock + 16;
+    internal const int Meta = 24, Clock = 36 + 2 * Meta, Header = Clock + 16;
     private static byte Signed(double value) => unchecked((byte)(sbyte)Round(Clamp(value, -1, 1) * 127, MidpointRounding.AwayFromZero));
     private static byte Unit(double value) => (byte)Round(Clamp(value, 0, 1) * 255, MidpointRounding.AwayFromZero);
 
@@ -71,22 +72,13 @@ public partial class RideCodec : RefCounted
         return inputs;
     }
 
-    // PackedByteArray.encode_half truncates toward zero. A direct Half cast
-    // rounds to nearest and changes the bytes of older tow and crash frames.
-    private static void PutHalf(Span<byte> dest, int offset, double value)
-    {
-        float f = (float)value;
-        var h = (Half)f;
-        if (Abs((float)h) > Abs(f)) h = f < 0 ? Half.BitIncrement(h) : Half.BitDecrement(h);
-        WriteHalfLittleEndian(dest[offset..], h);
-    }
     private static float GetHalf(ReadOnlySpan<byte> src, int offset) => (float)ReadHalfLittleEndian(src[offset..]);
 
     private static void Put(Span<byte> data, int offset, Vector3 v)
     {
-        PutHalf(data, offset, v.X);
-        PutHalf(data, offset + 2, v.Y);
-        PutHalf(data, offset + 4, v.Z);
+        HalfAt(data, offset, v.X);
+        HalfAt(data, offset + 2, v.Y);
+        HalfAt(data, offset + 4, v.Z);
     }
 
     private static Vector3 Read(ReadOnlySpan<byte> data, int offset) =>
@@ -96,10 +88,10 @@ public partial class RideCodec : RefCounted
     {
         data[0] = (byte)m.Gear;
         data[1] = (byte)((m.Bogged ? 1 : 0) | (m.Stunt switch { "Wheelie" => 2, "Stoppie" => 4, _ => 0 }));
-        PutHalf(data, 2, m.Disabled);
+        HalfAt(data, 2, m.Disabled);
         WriteSingleLittleEndian(data[4..], (float)m.Total);
-        PutHalf(data, 8, m.BestAir);
-        PutHalf(data, 10, m.DriftAngle());
+        HalfAt(data, 8, m.BestAir);
+        HalfAt(data, 10, m.DriftAngle());
         Put(data, 12, m.CrashVelocity);
         Put(data, 18, m.CrashSpin);
     }
@@ -128,9 +120,9 @@ public partial class RideCodec : RefCounted
         {
             Put(data, 16, front);
             Put(data, 22, rear);
-            PutHalf(data, 28, tow.Resting);
-            PutHalf(data, 30, tow.Pull);
-            PutHalf(data, 32, tow.Tension);
+            HalfAt(data, 28, tow.Resting);
+            HalfAt(data, 30, tow.Pull);
+            HalfAt(data, 32, tow.Tension);
         }
         Body(data[36..], host);
         Body(data[(36 + Meta)..], driver);

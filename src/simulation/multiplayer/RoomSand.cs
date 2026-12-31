@@ -36,7 +36,7 @@ public partial class RoomSand : RideSand
     {
         contacts.Collect(stream, ticks);
         ticks += 1;
-        return ticks % RideSand.STEPS == 0;
+        return ticks % SweepStream.Steps == 0;
     }
 
     public byte[] packet(byte[] build, byte[] pose, int epoch, double disabled)

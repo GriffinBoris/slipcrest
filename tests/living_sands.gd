@@ -240,7 +240,6 @@ func group():
 	# Fixed-sky riders also need the correct surf phase on late join.
 	c.weather=0
 	c.sand.clock=704.
-	c.session.rally.offset_ready=false
 	send(a,c)
 	for g in [b,c]:
 		for tick in 4:

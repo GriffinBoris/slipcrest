@@ -43,7 +43,6 @@ public partial class FriendLink : RefCounted
     public const int MTU = 1024;
     public const int HEADER = 20;
     public string release = ProjectSettings.GetSetting("application/config/version", "").AsString();
-    public string peer_release = "";
     public SandStream soil = new SandStream();
     public PacketPeerUdp socket;
     public bool hosting = false;
@@ -130,6 +129,8 @@ public partial class FriendLink : RefCounted
 
     // Model, five workshop selections and four trim choices. Wire values index
     // local tables only. No engine objects or executable variants are decoded.
+    private static readonly int[] TrimCounts = RideGame.FINISHES.Select(row => row.AsGodotArray().Count).ToArray();
+
     public static bool valid_ride(byte[] loadout)
     {
         if (loadout.Length != 10 || loadout[0] >= Machine.RATED_WATTS.Count)
@@ -145,7 +146,7 @@ public partial class FriendLink : RefCounted
         }
         for (int i = 0; i < 4; i++)
         {
-            if (loadout[6 + i] >= new GArray { 2, 5, 4, 3 }[i].AsInt32())
+            if (loadout[6 + i] >= TrimCounts[i])
             {
                 return false;
             }
@@ -320,7 +321,6 @@ public partial class FriendLink : RefCounted
                 stop(Incompatible);
                 return;
             }
-            peer_release = release;
             theirs = payload[4..14];
             last_heard = now;
             phase = "approve";
@@ -369,7 +369,6 @@ public partial class FriendLink : RefCounted
             }
             world = payload[0..6];
             theirs = payload[6..16];
-            peer_release = release;
             phase = "riding";
             last_heard = now;
             retry = 0;

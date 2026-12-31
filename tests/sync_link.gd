@@ -209,9 +209,9 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 						var g = peer[0]
 						if g == late and msg[2] < JOIN:
 							continue
-						var first: bool = g == late and not g.session.rally.offset_ready
+						var first: bool = g == late and not spec.ClockReady(g.sand)
 						g.session._frame(g,data)
-						if first and g.session.rally.offset_ready:
+						if first and spec.ClockReady(g.sand):
 							late_errors.lock_ms.append((t-JOIN)*DT*1000.)
 						if msg[0] == "sky":
 							continue
@@ -314,7 +314,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 							absf(a.sand.packed(p.x,p.z)-g.sand.packed(p.x,p.z)))
 						retained[index]=retained[index].max(error)
 						if index==0: peer[3].final[2]=maxf(peer[3].final[2],1000.*error.x)
-				if t < END and t-PHASE[phase] >= 60 and world.Count and g.session.rally.offset_ready:
+				if t < END and t-PHASE[phase] >= 60 and world.Count and spec.ClockReady(g.sand):
 					peer[3].sample(body,m,probe,false)
 	expect(rolled and jumped and wet and peak>.9 and cuts.size()>8,tag+" roll, jump, water, storm and ruts "+str([rolled,jumped,wet,peak,cuts.size()]))
 	expect(valid and not a.sand.overflow and link.dropped and link.reordered,tag+" valid through loss and reordering")
@@ -328,7 +328,7 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		expect(measured[0].size()==cuts.size() and measured[1].size()==cuts.size(),tag+" every cut sampled in range at both deadlines")
 		expect(agrees(retained[1]),tag+" retained height and packing by twice the deadline")
 		for peer in peers:
-			expect(peer[0].sand.backlog==0 and peer[0].session.rally.offset_ready,tag+" clock and queue")
+			expect(peer[0].sand.backlog==0 and spec.ClockReady(peer[0].sand),tag+" clock and queue")
 		late.free()
 	a.free()
 	b.free()

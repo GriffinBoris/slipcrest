@@ -12,7 +12,7 @@ namespace Slipcrest.Simulation.Multiplayer;
 public partial class SweepStream : RefCounted
 {
     internal const int Stride = 30, Steps = 4, Capacity = 8;
-    private const double Limit = 32768;
+    internal const double Limit = 32768;
     private readonly byte[] _data = new byte[Stride * Capacity];
     private int _length;
     public bool Authority { get; set; }
