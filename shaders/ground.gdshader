@@ -609,7 +609,8 @@ void fragment(){
 	// Almost-vertical bank walls have very little XZ area. Project material in
 	// two other planes so these grains are not stretched into stripes.
 	float loose_soil=1.-hard.x-hard.y;
-	float disturbed=smoothstep(.001,.026,abs(cut))*coarse*loose_soil;
+	// Mud has crumbs of its own, further down.
+	float disturbed=smoothstep(.001,.026,abs(cut))*coarse*loose_soil*(1.-smoothstep(.3,.8,soft.w));
 	if(disturbed>.001){
 		float wall=smoothstep(.23,1.13,length(slope));
 		vec2 s=abs(slope)+.001;
