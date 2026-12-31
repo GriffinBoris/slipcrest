@@ -293,7 +293,7 @@ public partial class IslandFixture : RefCounted
         for (int tick = 0; tick < seconds * 120; ++tick)
         {
             double turn = Mathf.Wrap(heading - Atan2(rider.basis.Z.X, rider.basis.Z.Z), -PI, PI);
-            rider.step(Dt, gas, 0, Clamp(2 * turn, -1, 1), 0, 0, false);
+            rider.step(Dt, gas, 0, Clamp(-2 * turn, -1, 1), 0, 0, false);
             sand.settle(Dt);
             up = Min(up, rider.basis.Y.Y);
             rise = Max(rise, rider.p.Y - Tide(clock + tick * Dt));
