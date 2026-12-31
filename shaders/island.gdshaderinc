@@ -15,7 +15,8 @@ global uniform sampler2D island_swell : repeat_disable, filter_linear;         /
 global uniform sampler2D sheet_height : repeat_disable, filter_linear;         // What the survey lacks where people dug
 global uniform sampler2D sheet_grade : repeat_disable, filter_linear_mipmap_anisotropic; // As island_grade
 global uniform sampler2D sheet_tint : repeat_disable, filter_linear_mipmap;    // Colour and how far it counts
-global uniform vec4 sheet_area;                                                // Its corner and its size in metres
+global uniform sampler2D sheet_brink : repeat_disable, filter_nearest;          // Where sheer faces stand, see Island.Sheet.cs
+global uniform mat4 sheet_area;                                                // West, north, width and depth of four sheets, in metres
 global uniform sampler2D island_rim_a : repeat_disable, filter_linear;         // Horizon in eight directions
 global uniform sampler2D island_rim_b : repeat_disable, filter_linear;
 
@@ -23,32 +24,58 @@ vec2 fine_uv(vec2 p){return (p+4097.)/8192.;}
 vec2 coarse_uv(vec2 p){return (p+4098.)/8192.;}
 vec3 linear_light(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
 
-// The half-metre sheet over the ground that people built. As Island.Sheet.cs.
-vec2 sheet_uv(vec2 p){return (p-sheet_area.xy+.25)/sheet_area.zw;}
-bool on_sheet(vec2 uv){vec2 rim=1./sheet_area.zw;return all(greaterThan(uv,rim)) && all(lessThan(uv,1.-rim));}
+// The half-metre sheets over the ground that people built. They lie side by side in one
+// picture of this size in metres. As Island.Sheet.cs.
+vec2 sheet_size(){vec4 deep=sheet_area[3];return vec2(dot(sheet_area[2],vec4(1.)),max(max(deep.x,deep.y),max(deep.z,deep.w)));}
+// The place in that picture, and one in z where there is a sheet at all.
+vec3 sheet_uv(vec2 p){
+	vec4 x=p.x-sheet_area[0],z=p.y-sheet_area[1],wide=sheet_area[2];
+	vec4 here=step(vec4(.75),x)*step(x,wide-.75)*step(vec4(.75),z)*step(z,sheet_area[3]-.75);
+	vec2 at=vec2(dot(here,x+vec4(0.,wide.x,wide.x+wide.y,wide.x+wide.y+wide.z)),dot(here,z));
+	return vec3((at+.25)/sheet_size(),dot(here,vec4(1.)));
+}
 // Four bilinear taps make one quadratic spline, which has no creases.
 vec4 spline_taps(vec2 uv,vec2 size){
 	vec2 q=fract(uv*size);
 	vec2 c=(q*(q-1.)+.5)/size;
 	return vec4(uv-c,uv+c);
 }
+// Of a mesh with so many metres from point to point, one row goes to the edge of a sheer
+// face and the next one below to its foot. Otherwise the edge would tear into teeth.
+vec2 brink(vec2 p,float mesh){
+	vec3 uv=sheet_uv(p);
+	if(uv.z<=0.)return p;
+	vec2 cell=uv.xy*2.*sheet_size();
+	vec4 face=texelFetch(sheet_brink,ivec2(cell),0);
+	if(face.a<.5)return p;
+	float turn=(face.b-.5)*TAU;
+	vec2 up=vec2(cos(turn),sin(turn));
+	float behind=(face.r*255.-128.)/16.+.5*dot(fract(cell)-.5,up),thick=face.g*255./16.;
+	if(abs(behind)<.5*mesh)return p-behind*up;
+	return thick>0. && behind<0. && behind>-1.5*mesh?p-(behind+thick)*up:p;
+}
 float base(vec2 p){
 	if(max(abs(p.x),abs(p.y))>=4094.)return -60.;
 	vec4 lo=spline_taps(fine_uv(p),vec2(4096.));
 	float h=(textureLod(island_height,lo.xy,0.).r+textureLod(island_height,lo.zy,0.).r
 		+textureLod(island_height,lo.xw,0.).r+textureLod(island_height,lo.zw,0.).r)*127.998046875-64.;
-	vec2 uv=sheet_uv(p);
-	if(on_sheet(uv)){
-		lo=spline_taps(uv,2.*sheet_area.zw);
+	vec3 uv=sheet_uv(p);
+	if(uv.z>0.){
+		lo=spline_taps(uv.xy,2.*sheet_size());
 		h+=(textureLod(sheet_height,lo.xy,0.).r+textureLod(sheet_height,lo.zy,0.).r
 			+textureLod(sheet_height,lo.xw,0.).r+textureLod(sheet_height,lo.zw,0.).r)*3.99993896-8.;
 	}
 	return h;
 }
+// The same to within a hand, in two looks.
+float bed(vec2 p){
+	vec3 uv=sheet_uv(p);
+	return textureLod(island_height,fine_uv(p),0.).r*511.992188-64.+(uv.z>0.?textureLod(sheet_height,uv.xy,0.).r*15.9997559-8.:0.);
+}
 // The slope of the bed as the ground part of its normal, over a width in metres.
 vec2 lean_at(vec2 p,float width){
-	vec2 uv=sheet_uv(p);
-	vec2 lie=(on_sheet(uv)?textureLod(sheet_grade,uv,log2(max(1.,width*2.))):textureLod(island_grade,fine_uv(p),log2(max(1.,width*.5)))).rg*2.-1.;
+	vec3 uv=sheet_uv(p);
+	vec2 lie=(uv.z>0.?textureLod(sheet_grade,uv.xy,log2(max(1.,width*2.))):textureLod(island_grade,fine_uv(p),log2(max(1.,width*.5)))).rg*2.-1.;
 	return lie*inversesqrt(max(.01,1.-dot(lie,lie)));
 }
 

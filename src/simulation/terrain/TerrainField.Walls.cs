@@ -12,6 +12,7 @@ public partial class TerrainField
     /// shaders/relief.gdshaderinc.</summary>
     private static double Ledges(double x, double z, double beds)
     {
+        if (Island.Sheeted(x, z)) return 0;
         // Full on a broken wall, faint again where it is all but sheer.
         double slope = Island.Slope(x, z), steep = beds * Smooth(.8, 1.6, slope) * (1 - Smooth(2.2, 4.5, slope));
         if (steep < .002) return 0;

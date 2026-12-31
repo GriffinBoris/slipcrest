@@ -23,6 +23,7 @@ uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 #include "res://shaders/sand_patches.gdshaderinc"
 #include "res://shaders/aeolian.gdshaderinc"
 #include "res://shaders/drifts.gdshaderinc"
+#include "res://shaders/hewn.gdshaderinc"
 uniform float surf_seconds;
 uniform bool economy=false;
 uniform float pixel_filter=1.;
@@ -110,6 +111,7 @@ void vertex(){
 	// two cells already match the next ring, even mid-way through a snap.
 	float big=pitch*2.;
 	vec2 p=mix(a,floor(a/big)*big,seam);
+	if(mesh>.3)p=brink(p,mesh);
 	// Adjacent vertices can be two pitches apart after the ring morph.
 	// Leave a full triangle and a numerical guard around the footprint.
 	// Never trim the independent light-space caster to the rider's view.
@@ -236,14 +238,14 @@ void fragment(){
 	Land land=Land(textureGrad(island_cover,at,sx,sy),textureGrad(island_rock,at,sx,sy),paint.a);
 	vec3 state=textureLod(island_state,at,0.).rgb;
 	vec4 lie;
-	vec2 close_at=sheet_uv(p);
+	vec3 close_at=sheet_uv(p);
 	float dug=0.;
-	if(on_sheet(close_at)){
-		vec2 tx=dx/sheet_area.zw,ty=dy/sheet_area.zw;
-		vec4 laid=textureGrad(sheet_tint,close_at,tx,ty);
+	if(close_at.z>0.){
+		vec2 tx=dx/sheet_size(),ty=dy/sheet_size();
+		vec4 laid=textureGrad(sheet_tint,close_at.xy,tx,ty);
 		dug=laid.a;
 		paint.rgb=mix(paint.rgb,laid.rgb,dug);
-		lie=textureGrad(sheet_grade,close_at,tx,ty);
+		lie=textureGrad(sheet_grade,close_at.xy,tx,ty);
 	}else lie=textureGrad(island_grade,fine_uv(p),sx,sy);
 	float bend=lie.b*2.-1.;
 	// The mesh only holds the grade between its own vertices. Past the reach of
@@ -253,6 +255,21 @@ void fragment(){
 	if(survey>0.){
 		vec2 l=lie.rg*2.-1.;
 		up=normalize(mix(up,vec3(l.x,sqrt(max(.01,1.-dot(l,l))),l.y),survey));
+	}
+	// Cut stone. The ground is made of half metres and folds a slanting wall into pleats, so
+	// light the wall as a whole, the way it stands over a few metres.
+	float hewn_part=0.;
+	vec2 wallward=vec2(1.,0.);
+	if(dug>0.){
+		vec3 plane=cross(vec3(dy.x,vertical.y,dy.y),vec3(dx.x,vertical.x,dx.y));
+		plane*=sign(plane.y)/max(1e-9,length(plane));
+		// Far off the picture of the slopes is too coarse for a face, close by the mesh has corners.
+		vec2 l=lie.rg*2.-1.;
+		float sheer=mix(length(l)/sqrt(max(.01,1.-dot(l,l))),length(plane.xz)/max(.05,plane.y),smoothstep(14.,40.,dist));
+		hewn_part=smoothstep(.04,.25,dug)*smoothstep(1.15,1.6,sheer);
+		wallward=textureLod(sheet_grade,close_at.xy,4.).rg*2.-1.;
+		wallward/=max(.001,length(wallward));
+		up=normalize(mix(up,normalize(vec3(3.*wallward.x,1.,3.*wallward.y)),hewn_part));
 	}
 	float steep=length(up.xz)/max(.05,up.y);
 	// The skyline is a four-metre picture. Close by the shadow map draws the
@@ -351,8 +368,8 @@ void fragment(){
 	soft=max(vec4(0.),soft-top)*step(.004,land.soft);
 	hard=max(vec4(0.),hard-top)*step(.004,land.hard);
 	float whole=1./max(.0001,dot(soft+hard,vec4(1.)));
-	soft*=whole;
-	hard*=whole;
+	soft*=whole*(1.-hewn_part);
+	hard*=whole*(1.-hewn_part);
 	// The survey's own colour, divided among the materials it was mixed from.
 	vec3 earth=linear_light(paint.rgb);
 	vec3 mixed=vec3(0.);
@@ -537,6 +554,21 @@ void fragment(){
 			shaded=mix(shaded,min(.85,deep),wall);
 		}
 		add_skin(look,hard.x,basalt*max(vec3(.2),tint),lean,shaded,rough,.45);
+	}
+	if(hewn_part>.004){
+		Hewn cut_stone=hewn(wp,wallward,bed(p-1.7*wallward)-wp.y,wp.y-bed(p+1.7*wallward),pixel);
+		Drift face=face_relief(crag_map,wp,dx,dy,vertical,up,dist,vec2(17.,83.),1.5,.42,1.);
+		cut_stone.colour*=1.+2.*face.shade;
+		cut_stone.slope+=.9*face.lean;
+		cut_stone.shade+=.4*face.shut;
+		float skin_part=1.-smoothstep(.018,.055,texel);
+		if(skin_part>0.){
+			Outcrop skin=cliff_surface(wp,up,px,py,.5,.5,estuary_map,estuary_map,vec3(10.,11.,2.));
+			cut_stone.colour*=mix(vec3(1.),clamp(skin.tint,vec3(.4),vec3(1.45)),skin_part);
+			cut_stone.slope+=.8*skin.slope*skin_part;
+			cut_stone.shade+=.7*skin.occlusion*skin_part;
+		}
+		add_skin(look,hewn_part,cut_stone.colour,cut_stone.slope,min(.85,cut_stone.shade),.86,.45);
 	}
 	if(hard.y>.004){
 		// Decks are worn dunes that turned to stone.

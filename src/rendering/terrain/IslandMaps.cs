@@ -15,7 +15,7 @@ internal static class IslandMaps
     [
         ("island_height", Island.HeightImage), ("island_state", Island.StateImage), ("island_flow", Island.FlowImage),
         ("island_level", Island.LevelImage), ("island_shore", Island.ShoreImage), ("island_swell", Island.SwellImage), ("island_tint", Island.TintImage),
-        ("sheet_height", Island.SheetHeightImage), ("sheet_tint", Island.SheetTintImage),
+        ("sheet_height", Island.SheetHeightImage), ("sheet_tint", Island.SheetTintImage), ("sheet_brink", Island.SheetBrinkImage),
         ("loam_map", TerrainField.LoamImage), ("contact_bed", TerrainField.StonesImage)
     ];
 

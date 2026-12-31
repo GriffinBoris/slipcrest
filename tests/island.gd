@@ -43,18 +43,18 @@ func survey(s: Sand):
 	expect(whole, "materials cover the whole ground")
 	expect(smooth, "no seam between survey cells")
 	expect(same, "ground follows the survey")
-	# The finer sheet of the gravel pit begins without a step and holds a lip that two metres could not.
-	var sheet := Rect2(-312., 272., 344., 264.)
-	var step := 0.
-	for k in 400:
-		var u := k / 400.
-		for p in [sheet.position + Vector2(u * sheet.size.x, 0.), sheet.position + Vector2(0., u * sheet.size.y),
-				sheet.end - Vector2(u * sheet.size.x, 0.), sheet.end - Vector2(0., u * sheet.size.y)]:
-			var out := Vector2(.001, 0.) if is_equal_approx(p.x, sheet.position.x) or is_equal_approx(p.x, sheet.end.x) else Vector2(0., .001)
-			for inside in [0., .5, 1.]:
-				var at: Vector2 = p + inside * (sheet.get_center() - p).sign() * out.sign()
-				step = maxf(step, absf(lab.Height(at + out) - 2. * lab.Height(at) + lab.Height(at - out)))
-	expect(step < .002, "no seam around the pit's own sheet, %.4f m" % step)
+	# The finer sheets begin without a step. The one of the gravel pit holds a lip that two metres could not.
+	for sheet: Rect2 in lab.Sheets():
+		var step := 0.
+		for k in 400:
+			var u := k / 400.
+			for p in [sheet.position + Vector2(u * sheet.size.x, 0.), sheet.position + Vector2(0., u * sheet.size.y),
+					sheet.end - Vector2(u * sheet.size.x, 0.), sheet.end - Vector2(0., u * sheet.size.y)]:
+				var out := Vector2(.001, 0.) if is_equal_approx(p.x, sheet.position.x) or is_equal_approx(p.x, sheet.end.x) else Vector2(0., .001)
+				for inside in [0., .5, 1.]:
+					var at: Vector2 = p + inside * (sheet.get_center() - p).sign() * out.sign()
+					step = maxf(step, absf(lab.Height(at + out) - 2. * lab.Height(at) + lab.Height(at - out)))
+		expect(step < .002, "no seam around the sheet at %s, %.4f m" % [sheet.position, step])
 	var grades := range(248, 258).map(func(k): return lab.Height(lab.Point(22, k + 1.)) - lab.Height(lab.Point(22, k)))
 	expect(grades.max() > .27 and grades.min() < .06, "the first tabletop has a straight face and a lip, %s" % [grades])
 	# Nobody falls off the edge of the numbers, whichever way they leave.
@@ -75,9 +75,32 @@ func survey(s: Sand):
 			lab.Height(at + Vector2(0., 2.)) - lab.Height(at - Vector2(0., 2.))).length() / 4.
 		expect(lab.Height(at) > 1. and lab.Height(at) > lab.Standing(at) + .3, place + " starts on dry ground")
 		expect(grade < .45, place + " starts on ground that holds a machine, grade %.2f" % grade)
-	expect(names.size() == 16 and not names.has(""), "sixteen starts with their own names")
+	expect(names.size() == 17 and not names.has(""), "seventeen starts with their own names")
 	for id in [0, 7, 14, 15, 22, 99, -3]:
 		expect(spec.PlaceAt(id) == spec.PlaceAt(spec.PlaceIds[0]), "retired start %d leads to Long Beach" % id)
+
+
+# Cut stone stands sheer, the road winds down past it, and the hole at the bottom has a way out.
+func quarry():
+	var sheer := 0
+	for z in range(664, 700, 2):
+		var most := 0.
+		for x in range(-545, -528): most = maxf(most, lab.Height(Vector2(x - 1., z)) - lab.Height(Vector2(x + 1., z)))
+		sheer += int(most > 5.5)
+	expect(sheer > 13, "the lowest face drops sheer at %d of 18 places" % sheer)
+	var road: Array = Array(lab.Worn(Vector2(-400., 1022.))).filter(func(p): return p.y < 860.)
+	var line := PackedVector2Array()
+	for k in range(0, road.size(), 3): line.append(road[k])
+	expect(lab.Height(line[0]) > 70. and lab.Height(line[-1]) < 36., "the haul road leads from the rim to the floor")
+	for model in [0, 5]:
+		var r: Dictionary = lab.Ride(line, model, 11., 80., false)
+		print("  down the haul road with model %d: %.1f s, off %.1f m, air %.2f s" % [model, r.seconds, r.off, r.air])
+		expect(r.done and r.crashes == 0 and r.off < 4., "model %d rides down the haul road" % model)
+	var hole := Vector2(-505., 712.)
+	expect(lab.Standing(hole) - lab.Height(hole) > 6., "deep water under the first bench")
+	var steep := 0.
+	for k in 34: steep = maxf(steep, lab.Height(Vector2(-478. + k + 1., 729. + .5 * k)) - lab.Height(Vector2(-478. + k, 729. + .5 * k)))
+	expect(steep < .45 and lab.Height(Vector2(-444., 746.)) > lab.Standing(hole) + .3, "a slope leads out of it, %.2f at most" % steep)
 
 
 func materials(s: Sand):
@@ -288,6 +311,7 @@ func run():
 	var children := root.get_child_count()
 	var s := Sand.new()
 	survey(s)
+	quarry()
 	materials(s)
 	slopes(s)
 	ruts(s)

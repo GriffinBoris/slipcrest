@@ -17,10 +17,10 @@ def spline(high, x, z):
 
 class Window:
     """A part of the island to work on. Leave with store(). With cells of less than two metres it only
-    holds heights and colours of its own, and sheet() makes a finer sheet of it."""
+    holds heights and colours of its own, and sheets() makes a finer sheet of it. Where they cut rock its colours count on walls too."""
 
-    def __init__(self, isle, west, east, north, south, cell=2.):
-        self.isle, self.cell = isle, cell; i, j, k, l = (4 * round((v + HALF) / 8) for v in (west, east, north, south))
+    def __init__(self, isle, west, east, north, south, cell=2., rock=False):
+        self.isle, self.cell, self.rock = isle, cell, rock; i, j, k, l = (4 * round((v + HALF) / 8) for v in (west, east, north, south))
         self.fine, self.wide = (slice(k, l), slice(i, j)), (slice(k // 2, l // 2), slice(i // 2, j // 2))
         self.x, self.z = (a.astype('f4') for a in np.meshgrid(np.arange(2. * i, 2. * j, cell) - HALF, np.arange(2. * k, 2. * l, cell) - HALF))
         if cell == 2: self.h, self.level = isle.high[self.fine].copy(), isle.stand[self.fine].copy()
@@ -49,12 +49,18 @@ class Window:
     def store(self): self.isle.high[self.fine], self.isle.stand[self.fine] = self.h, self.level
 
     def sheet(self, high):
-        """What the written survey lacks here: its corner, its size, the missing height, which fades out at
-        the border, and the colour, which fades more slowly. The colour also ends where the game lays bare the
-        rock of a wall."""
+        """What the written survey lacks here: the missing height, which fades out at the border, and the colour, which
+        fades more slowly. The colour also ends where the game lays bare the rock of a wall."""
         rows, columns = self.h.shape; j, i = np.ogrid[:rows, :columns]; rim = self.cell * np.minimum(np.minimum(i, columns - 1 - i), np.minimum(j, rows - 1 - j)); keep = smooth(1, 9, rim)
-        lack = (self.h - spline(high, self.x, self.z)) * keep; gy, gx = np.gradient(self.h, self.cell); there = smooth(3, 25, rim + 5 * self.noise(14, 213, 2)) * keep * smooth(.8, .62, np.hypot(gx, gy))
-        return np.array([self.x[0, 0], self.z[0, 0], columns, rows], '<i4').tobytes() + np.clip(np.rint((lack + 8) * 4096), 0, 65535).astype('<u2').tobytes() + np.rint(np.dstack([self.tint, there]).clip(0, 1) * 255).astype('u1').tobytes()
+        lack = (self.h - spline(high, self.x, self.z)) * keep; gy, gx = np.gradient(self.h, self.cell); there = smooth(3, 25, rim + 5 * self.noise(14, 213, 2)) * keep * (1 if self.rock else smooth(.8, .62, np.hypot(gx, gy)))
+        return np.clip(np.rint((lack + 8) * 4096), 0, 65535).astype('<u2'), np.rint(np.dstack([self.tint, there]).clip(0, 1) * 255).astype('u1')
+
+
+def sheets(windows, high):
+    """All finer sheets side by side in one picture: how many, then west, north, columns and rows of each, the heights and the colours."""
+    head = [len(windows), *(int(v) for w in windows for v in (w.x[0, 0], w.z[0, 0], *w.h.shape[::-1]))]; tall = max(len(w.h) for w in windows); parts = [w.sheet(high) for w in windows]
+    pad = lambda a, value: np.pad(a, [(0, tall - len(a))] + [(0, 0)] * (a.ndim - 1), constant_values=value)
+    return np.array(head, '<i4').tobytes() + np.hstack([pad(lack, 32768) for lack, _ in parts]).tobytes() + np.hstack([pad(colour, 0) for _, colour in parts]).tobytes()
 
 
 def curve(points, closed=False):
@@ -435,3 +441,106 @@ def ridge(isle):
     w.paint(smooth(5, 2.5, np.abs(u)) * there, growth=0, wear=.85); w.paint(np.maximum(smooth(5, 2.5, np.abs(v)) * (1 - face), smooth(17, 13, head)), growth=0, wear=.8)
     # Nothing packs a face this steep: it lies as loose as it was dug up.
     w.paint(smooth(10, 6, np.abs(v)) * face, None, GRAVEL, growth=0, wear=.06, loose=1.4, moisture=.05); w.store(); return [line[::2], climb[::2]]
+
+
+# ---- the stone quarry
+# Cut along straight lines: a point at the foot of each wall, which way it faces out of the hole and how much wider its
+# benches are than usual. The walls stand in a half circle, open to the plain in the east.
+WALLS = [((-489, 745), (-.447, .894), 1.02), ((-528, 716), (-.8, .6), .95), ((-537, 690), (-1, -.02), 1), ((-513, 620), (-.79, -.61), .96), ((-470, 583), (-.34, -.94), 1.05)]
+DEEP, FACES, BENCHES = 33.4, (8.4, 9.4, 8, 9, 7.6, 8.2), (12, 10.6, 12.4, 10.4, 11.6)
+# The road leaves the track, goes around the shoulder of the hill and enters at the southern rim.
+APPROACH, RIMSIDE = [(-400, 1022), (-398, 984), (-402, 944), (-424, 900), (-458, 858), (-492, 826), (-515, 801)], 74
+# Straight down over every bench, for those who dare.
+PLUNGE = [(-655, 806), (-648, 780), (-640, 750), (-630, 718), (-618, 688), (-600, 664), (-572, 655), (-537, 652), (-500, 655), (-462, 660)]
+# Rubble tipped against a face, to ride up and down: which wall, the bench on top, metres along the wall and which way it falls.
+RUBBLE = [(3, 1, 26, 1), (1, 2, 4, 1), (0, 3, 30, -1), (2, 5, -8, 1), (3, 4, 22, 1), (3, 5, -16, 1)]
+# Slopes to land on: the edge above, the way there, how far off the top is, how high, and on which bench.
+LANDINGS = [((-513, 620), (.79, .61), 7, 5.6, 0), ((-529.5, 734.5), (.8, -.6), 2.4, 3.4, 1)]
+# Three cut blocks that make a flight of steps: where, how they turn, how wide, long and high they are. Match STEPS in tools/landmarks/quarry.py.
+BLOCKS = [(-484, 617.6, .12, 3.6, 3, .42), (-483.6, 620.7, .05, 3.4, 3.1, .84), (-483.9, 624, .16, 3.6, 3.3, 1.26)]
+# The hole at the bottom lies along the first wall: how far it reaches out from there, and where along the wall the way into the water begins.
+HOLE, FLOODED = (42, -26), 30.4
+
+
+def soft(v): return .5 * (v + np.sqrt(v * v + 3))
+
+
+def luck(n, salt): return np.modf(np.abs(np.sin(n * 127.1 + salt * 311.7)) * 4375.8547)[0]
+
+
+def flight(w, wall, n):
+    """How far a place lies out of the hole and along one wall, and where each face stands there. Its line jumps to and
+    fro where a row of blocks ended."""
+    (px, pz), way, wide = wall; ox, oz = np.array(way) / np.hypot(*way); out, along = (w.x - px) * ox + (w.z - pz) * oz, (w.z - pz) * ox - (w.x - px) * oz; edges = []
+    for k, at in enumerate(np.r_[0, np.cumsum(BENCHES)] * wide):
+        salt = 17 * n + k; edges.append(at + 2.4 * luck(np.floor(along / (9 + 6 * luck(salt, 1)) + .4 * np.sin(along / 19 + salt)), salt) - 1.2 + np.sin(along / 31 + 2 * salt))
+    return out, along, np.array(edges)
+
+
+def haul(isle, fall=.15):
+    """The way of the haul road and its heights: evenly down to the rim, then from wall to wall, always on the bench that has its height."""
+    sill = DEEP + np.r_[0, np.cumsum(FACES)]; middle = np.r_[-7, np.cumsum(BENCHES) - np.array(BENCHES) / 2, sum(BENCHES) + 8]
+    line = curve(APPROACH); n, y, p, path = 0, RIMSIDE, line[-1], []; short = lambda n: np.interp(y, sill, middle * WALLS[n][2]) - (p - WALLS[n][0]) @ WALLS[n][1] / np.hypot(*WALLS[n][1])
+    while y > DEEP:
+        if n + 1 < len(WALLS) and short(n + 1) < 0: n += 1
+        out = np.array(WALLS[n][1]) / np.hypot(*WALLS[n][1]); p = p + min(1, .05 + len(path) / 40) * short(n) * out + (-out[1], out[0]); y -= fall; path.append((*p, y))
+    path = np.vstack([np.column_stack([line, np.linspace(spline(isle.high, *line[:1].T)[0], RIMSIDE, len(line))]), path]); ends = np.vstack([2 * path[0] - path[9:0:-1], path, 2 * path[-1] - path[-2:-11:-1]])
+    return np.stack([even(ends[:, k], 9)[9:-9] for k in range(3)], 1)
+
+
+def quarry(isle):
+    """Stone was cut here, not dug: faces eight metres high with broad benches between them, a haul road that winds down
+    along the walls and a flooded hole at the bottom. Cut twice, as the gravel pit."""
+    w = Window(isle, -720, -368, 520, 1040); close = Window(isle, -640, -424, 528, 808, .5, rock=True); road, down = haul(isle), curve(PLUNGE)
+    drop = hew(w, road, down); hew(close, road, down, drop); w.store(); return [road[::2, :2], down[::2]], close
+
+
+def hew(w, road, down, drop=None):
+    x, z, before = w.x, w.z, w.h.copy(); n60, n24, n9 = w.noise(60, 801, 2), w.noise(24, 802, 2), w.noise(9, 803, 2); n3, n1 = (w.noise(3, 804, 2), w.noise(1.2, 805)) if w.cell < 2 else (0, 0)
+    sill = DEEP + np.r_[0, np.cumsum(FACES)]; walls = [flight(w, wall, n) for n, wall in enumerate(WALLS)]; cut = np.full_like(x, DEEP)
+    for n, (out, along, edges) in enumerate(walls):
+        stairs = np.full_like(x, DEEP); rise = lambda at: np.clip((out - at) / 1.1 + .5, 0, 1)
+        for k, high in enumerate(FACES):
+            # Here and there a block is left standing at the foot, or one has gone from the edge.
+            block, salt = np.floor(along / 2.6 + n), 9 * k + n; kind, part = luck(block, salt + 3), high * (.2 + .4 * luck(block, salt + 5)); shift = np.where(kind < .14, -1, np.where(kind > .88, 1, 0)) * (.8 + 1.2 * luck(block, salt + 7))
+            stairs += (high - part) * rise(edges[k]) + part * rise(edges[k] + shift)
+        # Above the last bench lies soil and broken rock.
+        cut = np.maximum(cut, stairs + 1.05 * np.maximum(0, out - sum(BENCHES) * WALLS[n][2] - 4 + n24 + .6 * n9))
+    row = np.clip(np.searchsorted(sill, cut + 1.5) - 1, 0, len(FACES)); foot = np.full_like(x, 99)
+    for out, _, edges in walls: foot = np.minimum(foot, np.take_along_axis(edges, np.minimum(row, len(FACES) - 1)[None], 0)[0] - out)
+    # Dust and splinters lie against the foot of every face, here more and there less.
+    dust = np.clip(1.1 + 1.1 * n24 + .5 * n9 - .62 * np.maximum(0, foot), 0, 2.2) * (foot > -.6) * (row < len(FACES)); deep = before - cut - .12 * n9 - .05 * n3 - dust; w.h = before - np.maximum(0, deep) * smooth(.2, 1.4, deep)
+    # The hole: into the water by a slope along the wall, over a ledge below the water from the floor, and straight down from the walls.
+    reach, start = HOLE; out, along, _ = walls[0]; q = reach + out + 1.2 * n9 + 1.5 * n24
+    bed = np.maximum(np.maximum(DEEP - .235 * np.maximum(0, along - start + 3 * n24), 23.2 + .9 * n24), np.select([q < 0, q < 6 + n9], [DEEP, 28.4], 0)); bed = np.where(cut < DEEP + 1, bed + .1 * n9, 1e3); w.h = np.minimum(w.h, bed)
+    tipped = np.zeros_like(x)
+    # How far a place lies inside the edge of a bench, whichever wall that belongs to.
+    inside = [np.full_like(x, 40), *(np.max([out - edges[k] for out, _, edges in walls], 0) for k in range(len(FACES)))]
+    for wall, k, at, way in RUBBLE:
+        out, along, edges = walls[wall]; q, v = (along - at) * way + 1.5 * n9, edges[k - 1] - out
+        # It lies on its own bench and stops short of the next edge.
+        heap = sill[k] + .5 - .56 * soft(q) - .98 * soft(v - 2.4 + .8 * n9 + .6 * n24) - .95 * soft(-5 - q) - 1.2 * soft(1.2 + .5 * n9 - inside[k - 1]) + .10 * n3 + .2 * n9; heap = np.where((v > -1.5) & (v < 16) & (inside[k - 1] > -.5) & (q > -18) & (q < 26), heap, 0); tipped = np.maximum(tipped, smooth(-.3, .3, heap - w.h)); w.h = np.maximum(w.h, heap)
+    for (a, b), way, gap, high, k in LANDINGS:
+        c, d = np.array(way) / np.hypot(*way); q, v = (x - a) * c + (z - b) * d, np.abs((x - a) * d - (z - b) * c); ground = sill[k] if k else w.h.flat[np.hypot(q - gap - 8, v).argmin()]
+        heap = ground + high + .4 - .42 * np.maximum(0, q - gap) - 1.1 * soft(gap - 1.5 - q) - .7 * soft(v - 4 + .7 * n9) - 1.2 * soft(1.2 - inside[k]) + .05 * n3 + .1 * n9; heap = np.where((q > -2) & (q < gap + 16) & (v < 14) & (inside[k] > -.5), heap, 0); tipped = np.maximum(tipped, smooth(-.3, .3, heap - w.h)); w.h = np.maximum(w.h, heap)
+    ground = w.h.flat[np.hypot(x - BLOCKS[0][0], z - BLOCKS[0][1]).argmin()]
+    for a, b, turn, wide, long, high in BLOCKS:
+        c, d = np.cos(turn), np.sin(turn); within = np.minimum(wide / 2 - np.abs((x - a) * c - (z - b) * d), long / 2 - np.abs((x - a) * d + (z - b) * c)) - .2; w.h = np.maximum(w.h, mix(w.h, ground + high, np.clip(within / .5 + .5, 0, 1)))
+    # On the straight way down half of every face has come off its edge and lies at its foot.
+    s, u = beside(w, road[:, :2], 40); lie = np.interp(s, np.arange(len(road)), road[:, 2])
+    if drop is None: t = np.arange(len(down)); y = np.where(np.abs(u) < 5, lie, w.h)[tuple(((down[:, k] - a[0, 0]) / w.cell).round().astype(int) for k, a in ((1, z), (0, x)))]; far = .9 * np.abs(t - t[:, None]); drop = even(.5 * ((y + far).min(1) + (y - far).max(1)), 3); drop = mix(drop, even(even(drop, 9), 9), smooth(218, 230, t))
+    t, v = beside(w, down, 24); chute = np.where(np.abs(v) < 23, np.abs(v) - 2.8 + .5 * n9, 1e3); w.h = np.where(chute < 20, shelf(w.h, np.interp(t, np.arange(len(down)), drop) + .07 * n3, np.maximum(0, chute), 3, .85), w.h)
+    # The road is cut into the face above it and lies on blocks below, with a low bank of stones on its outer side that has gaps. Where the two cross it stays level.
+    edge = np.where(np.abs(u) < 39, np.abs(u) - 4.2, 1e3); crossed = smooth(4, .5, chute); bank = .6 * np.exp(-((u - 4.9 - .3 * n3) / .55) ** 2) * smooth(-.5, .1, n24 + .4 * n9) * smooth(230, 260, s) * (1 - crossed)
+    w.h = np.where(edge < 34, shelf(w.h, lie + bank + .04 * n3, np.maximum(0, edge), mix(3.5, 1.1, crossed), mix(2.1 + .4 * np.clip(n9, -1.5, 1.5), 1.05, crossed)), w.h).astype('f4')
+    # What was cut is grey and pale with dust, where water runs down it ochre or black, and nearly white where it broke lately.
+    gy, gx = np.gradient(w.h, w.cell); slope = np.hypot(gx, gy); n5, n14 = w.noise(5, 806, 3), w.noise(14, 807, 2); yard = smooth(1, -7, np.max([out - edges[0] for out, _, edges in walls], 0) + 4 * n9) * smooth(-448, -486, x + 16 * n24 + 9 * n9); there = np.where(edge < 34, smooth(1.4, -.8, edge + .4 * n9), 0)
+    bare = np.maximum(np.maximum(yard, smooth(.4, 1.8, before - w.h)), smooth(.3, 1, w.h - before)); bare = np.maximum(bare, tipped); track = np.maximum(there, .8 * smooth(1.2, -1, chute))
+    w.paint(bare * .97, [.475, .452, .41], GRAVEL, growth=0, moisture=.08, loose=.18); w.paint(bare * smooth(.1, 1.3, n14 + .5 * n5) * .55, [.56, .535, .485]); w.paint(bare * smooth(.2, 1.5, n24 - .5 * n9) * .5, [.36, .345, .32]); w.paint(bare * smooth(.5, 1.5, n3 + .6 * n1) * .3, [.60, .575, .53])
+    w.paint(bare * smooth(.55, 1, slope), [.35, .325, .28]); face = smooth(1, 1.7, slope); w.paint(face, [.205, .198, .19]); w.paint(face * smooth(.2, 1.3, n9 + .6 * n24) * .6, [.35, .265, .17]); w.paint(face * smooth(.4, 1.4, n14 - .5 * n9) * .55, [.17, .166, .162])
+    w.paint(track, [.545, .52, .47], GRAVEL, growth=0, loose=.1); w.paint(track * smooth(.2, 1.2, n9 + .6 * n3) * .4, [.43, .41, .37]); w.paint(there * smooth(1.5, 0, np.abs(edge + 4.2)), wear=.5); w.paint(smooth(3.2, 1.6, edge), wear=.5); w.paint(smooth(2.5, .5, chute), growth=0, wear=.35)
+    w.paint(tipped * (1 - face), [.40, .385, .355], GRAVEL, loose=.6, wear=.8); w.paint(tipped * (1 - face) * smooth(0, 1.2, n3 + .5 * n1 + .4 * n9) * .5, [.48, .46, .42])
+    tuft = bare * (1 - track) * (1 - face) * (1 - .8 * tipped) * smooth(.5, 1.2, n14 + .5 * n24) * smooth(DEEP + 5, DEEP + 12, w.h); w.paint(tuft * .6, [.36, .37, .20], TURF); w.paint(tuft, growth=.8, moisture=.3)
+    w.paint((bed < 1e2) * smooth(FLOODED + 1, FLOODED + .2, w.h), [.30, .30, .27], moisture=1); w.paint((bed < 1e2) * smooth(FLOODED - .3, FLOODED - 1.2, w.h), [.60, .61, .55], GRAVEL, moisture=1)
+    if w.cell == 2: w.level = np.where((bed < FLOODED + 1) & (w.h < FLOODED), FLOODED, w.level)
+    return drop

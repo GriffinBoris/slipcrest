@@ -43,8 +43,7 @@ internal static partial class Island
     {
         if (!(Abs(x) < Edge && Abs(z) < Edge)) return Abyss;
         double height = Spline(Relief, Fine, (x + Half) * .5 + .5, (z + Half) * .5 + .5) / 128 - 64;
-        double u = 2 * (x - Left) + .5, v = 2 * (z - Top) + .5;
-        return u >= 1 && v >= 1 && u < Columns - 1 && v < Rows - 1 ? height + Spline(Lack, Columns, u, v) / 4096 - 8 : height;
+        return Sheeted(x, z, out double u, out double v) ? height + Spline(Lack, Wide, u, v) / 4096 - 8 : height;
     }
 
     private static double Spline(byte[] data, int wide, double u, double v)

@@ -2,6 +2,7 @@ using Godot;
 using Slipcrest.Gameplay;
 using Slipcrest.Rendering.Terrain;
 using Slipcrest.Simulation.Terrain;
+using System.Runtime.InteropServices;
 using static System.Math;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
@@ -144,6 +145,23 @@ public partial class IslandFixture : RefCounted
                 if (score > best) (best, found) = (score, key);
             }
         return found * SoilGrid.Side + Vector2I.One * (SoilGrid.Side / 2);
+    }
+
+    public GArray Sheets() => new(Island.Sheets.Select(sheet => (Variant)sheet));
+
+    /// <summary>The line in the survey that starts nearest to a place, named or not.</summary>
+    public static Vector2[] Worn(Vector2 from)
+    {
+        var bytes = Godot.FileAccess.GetFileAsBytes("res://assets/island/tracks.bin");
+        var counts = MemoryMarshal.Cast<byte, int>(bytes);
+        var points = MemoryMarshal.Cast<byte, Vector3>(bytes.AsSpan(4 * (1 + counts[0])));
+        Vector2[] best = [];
+        for (int i = 1, at = 0; i <= counts[0]; at += counts[i++])
+        {
+            var line = points.Slice(at, counts[i]);
+            if (best.Length == 0 || from.DistanceTo(new(line[0].X, line[0].Y)) < from.DistanceTo(best[0])) best = [.. line.ToArray().Select(p => new Vector2(p.X, p.Y))];
+        }
+        return best;
     }
 
     public int Count => Trail.All.Length;

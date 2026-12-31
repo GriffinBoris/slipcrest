@@ -107,9 +107,13 @@ sheet_tint={
 "type": "sampler2D",
 "value": ""
 }
+sheet_brink={
+"type": "sampler2D",
+"value": ""
+}
 sheet_area={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
 loam_map={
 "type": "sampler2D",

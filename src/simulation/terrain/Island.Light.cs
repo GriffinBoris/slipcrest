@@ -85,20 +85,21 @@ internal static partial class Island
                 light[at + 3] = (byte)(255 * (1 - shut / 8));
             }
         });
-        // The sheet has the same in its own cells. Bend and sky change slowly and come from the survey.
-        var close = new byte[4 * Columns * Rows];
-        Parallel.For(0, Rows, row =>
-        {
-            uint noise = Grain(row);
-            for (int i = 0, at = 4 * row * Columns; i < Columns; i++, at += 4)
+        // The sheets have the same in their own cells. Bend and sky change slowly and come from the survey.
+        var close = new byte[4 * Wide * Tall];
+        foreach (var patch in Patches)
+            Parallel.For(0, patch.Rows, row =>
             {
-                double x = Left + .5 * i, z = Top + .5 * row;
-                Lean(close, at, (float)(Height(x - .5, z) - Height(x + .5, z)), (float)(Height(x, z - .5) - Height(x, z + .5)), ref noise);
-                int near = 4 * ((int)(x + Half) / 2 + (int)(z + Half) / 2 * Fine);
-                (close[at + 2], close[at + 3]) = (light[near + 2], light[near + 3]);
-            }
-        });
-        return [Mipped(light, Fine, Fine), .. rims.Select(rim => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, rim)), Mipped(close, Columns, Rows)];
+                uint noise = Grain(row);
+                for (int i = 0, at = 4 * (row * Wide + patch.First); i < patch.Columns; i++, at += 4)
+                {
+                    double x = patch.Left + .5 * i, z = patch.Top + .5 * row;
+                    Lean(close, at, (float)(Height(x - .5, z) - Height(x + .5, z)), (float)(Height(x, z - .5) - Height(x, z + .5)), ref noise);
+                    int near = 4 * ((int)(x + Half) / 2 + (int)(z + Half) / 2 * Fine);
+                    (close[at + 2], close[at + 3]) = (light[near + 2], light[near + 3]);
+                }
+            });
+        return [Mipped(light, Fine, Fine), .. rims.Select(rim => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, rim)), Mipped(close, Wide, Tall)];
     }
 
     private static Image Mipped(byte[] data, int wide, int tall)
