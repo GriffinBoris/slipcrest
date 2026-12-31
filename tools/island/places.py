@@ -451,6 +451,7 @@ def ridge(isle):
 WALLS = [((-489, 745), (-.447, .894), 1.02), ((-528, 716), (-.8, .6), .95), ((-537, 690), (-1, -.02), 1), ((-513, 620), (-.79, -.61), .96), ((-470, 583), (-.34, -.94), 1.05)]
 DEEP, FACES, BENCHES = 33.4, (8.4, 9.4, 8, 9, 7.6, 8.2), (12, 10.6, 12.4, 10.4, 11.6)
 # The road leaves the track, goes around the shoulder of the hill and enters at the southern rim.
+YARD = (-520, 785)
 APPROACH, RIMSIDE = [(-400, 1022), (-398, 984), (-402, 944), (-424, 900), (-458, 858), (-492, 826), (-515, 801)], 74
 # Straight down over every bench, for those who dare.
 PLUNGE = [(-655, 806), (-648, 780), (-640, 750), (-630, 718), (-618, 688), (-600, 664), (-572, 655), (-537, 652), (-500, 655), (-462, 660)]
@@ -532,15 +533,16 @@ def hew(w, road, down, drop=None):
     s, u = beside(w, road[:, :2], 40); lie = np.interp(s, np.arange(len(road)), road[:, 2])
     if drop is None: t = np.arange(len(down)); y = np.where(np.abs(u) < 5, lie, w.h)[tuple(((down[:, k] - a[0, 0]) / w.cell).round().astype(int) for k, a in ((1, z), (0, x)))]; far = .9 * np.abs(t - t[:, None]); drop = even(.5 * ((y + far).min(1) + (y - far).max(1)), 3); drop = mix(drop, even(even(drop, 9), 9), smooth(218, 230, t))
     t, v = beside(w, down, 24); chute = np.where(np.abs(v) < 23, np.abs(v) - 2.8 + .5 * n9, 1e3); w.h = np.where(chute < 20, shelf(w.h, np.interp(t, np.arange(len(down)), drop) + .07 * n3, np.maximum(0, chute), 3, .85), w.h)
-    # The road is cut into the face above it and lies on blocks below, with a low bank of stones on its outer side that has gaps. Where the two cross it stays level.
-    edge = np.where(np.abs(u) < 39, np.abs(u) - 4.2, 1e3); crossed = smooth(4, .5, chute); bank = .6 * np.exp(-((u - 4.9 - .3 * n3) / .55) ** 2) * smooth(-.5, .1, n24 + .4 * n9) * smooth(230, 260, s) * (1 - crossed)
+    # Trucks once waited for each other in a yard above the rim, where a group starts today. The road
+    # is cut into the face above it and lies on blocks below, with a low bank of stones on its outer side that has gaps. Where the two cross it stays level.
+    half = 4.2 + 4.6 * smooth(30, 17, np.abs(s - np.hypot(road[:, 0] - YARD[0], road[:, 1] - YARD[1]).argmin())); edge = np.where(np.abs(u) < 39, np.abs(u) - half, 1e3); crossed = smooth(4, .5, chute); bank = .6 * np.exp(-((u - half - .7 - .3 * n3) / .55) ** 2) * smooth(-.5, .1, n24 + .4 * n9) * smooth(230, 260, s) * (1 - crossed)
     w.h = np.where(edge < 34, shelf(w.h, lie + bank + .04 * n3, np.maximum(0, edge), mix(3.5, 1.1, crossed), mix(2.1 + .4 * np.clip(n9, -1.5, 1.5), 1.05, crossed)), w.h).astype('f4')
     # What was cut is grey and pale with dust, where water runs down it ochre or black, and nearly white where it broke lately.
     gy, gx = np.gradient(w.h, w.cell); slope = np.hypot(gx, gy); n5, n14 = w.noise(5, 806, 3), w.noise(14, 807, 2); yard = smooth(1, -7, np.max([out - edges[0] for out, _, edges in walls], 0) + 4 * n9) * smooth(-448, -486, x + 16 * n24 + 9 * n9); there = np.where(edge < 34, smooth(1.4, -.8, edge + .4 * n9), 0)
     bare = np.maximum(np.maximum(yard, smooth(.4, 1.8, before - w.h)), smooth(.3, 1, w.h - before)); bare = np.maximum(bare, tipped); track = np.maximum(there, .8 * smooth(1.2, -1, chute))
     w.paint(bare * .97, [.475, .452, .41], GRAVEL, growth=0, moisture=.08, loose=.18); w.paint(bare * smooth(.1, 1.3, n14 + .5 * n5) * .55, [.56, .535, .485]); w.paint(bare * smooth(.2, 1.5, n24 - .5 * n9) * .5, [.36, .345, .32]); w.paint(bare * smooth(.5, 1.5, n3 + .6 * n1) * .3, [.60, .575, .53])
     w.paint(bare * smooth(.55, 1, slope), [.35, .325, .28]); face = smooth(1, 1.7, slope); w.paint(face, [.205, .198, .19]); w.paint(face * smooth(.2, 1.3, n9 + .6 * n24) * .6, [.35, .265, .17]); w.paint(face * smooth(.4, 1.4, n14 - .5 * n9) * .55, [.17, .166, .162])
-    w.paint(track, [.545, .52, .47], GRAVEL, growth=0, loose=.1); w.paint(track * smooth(.2, 1.2, n9 + .6 * n3) * .4, [.43, .41, .37]); w.paint(there * smooth(1.5, 0, np.abs(edge + 4.2)), wear=.5); w.paint(smooth(3.2, 1.6, edge), wear=.5); w.paint(smooth(2.5, .5, chute), growth=0, wear=.35)
+    w.paint(track, [.545, .52, .47], GRAVEL, growth=0, loose=.1); w.paint(track * smooth(.2, 1.2, n9 + .6 * n3) * .4, [.43, .41, .37]); w.paint(there * smooth(1.5, 0, np.abs(u)), wear=.5); w.paint(smooth(3.2, 1.6, edge), wear=.5); w.paint(smooth(2.5, .5, chute), growth=0, wear=.35)
     w.paint(tipped * (1 - face), [.40, .385, .355], GRAVEL, loose=.6, wear=.8); w.paint(tipped * (1 - face) * smooth(0, 1.2, n3 + .5 * n1 + .4 * n9) * .5, [.48, .46, .42])
     tuft = bare * (1 - track) * (1 - face) * (1 - .8 * tipped) * smooth(.5, 1.2, n14 + .5 * n24) * smooth(DEEP + 5, DEEP + 12, w.h); w.paint(tuft * .6, [.36, .37, .20], TURF); w.paint(tuft, growth=.8, moisture=.3)
     w.paint((bed < 1e2) * smooth(FLOODED + 1, FLOODED + .2, w.h), [.30, .30, .27], moisture=1); w.paint((bed < 1e2) * smooth(FLOODED - .3, FLOODED - 1.2, w.h), [.60, .61, .55], GRAVEL, moisture=1)
