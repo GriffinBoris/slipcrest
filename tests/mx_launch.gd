@@ -18,7 +18,7 @@ func run():
 	game.hud = false
 	game.ui.visible = false
 	game.garage()
-	game.site = 24
+	game.site = 35
 	game.weather = 0
 	game.selection = [0, 1]
 	game.sand.reseed(0)

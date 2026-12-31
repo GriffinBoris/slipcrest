@@ -59,7 +59,7 @@ func frame_step():
 			var passed := wins == 2 and joined and freed and peak > .08
 			print(
 				(
-					"Rescue preview: %d wins, peak load %.1f%%, %.1f ft"
+					"Rescue preview: %d wins, peak load %.1f%%, %.1f ft past the start"
 					% [wins, 100. * peak, highest / .3048]
 				)
 			)
@@ -84,6 +84,6 @@ func frame_step():
 		if game.tow.attached:
 			peak = maxf(peak, game.tow.tension)
 			var trailer = game.riders[1 - pilot]
-			highest = maxf(highest, trailer.p.z)
+			highest = maxf(highest, trailer.p.z - game.rescue.origin.y)
 			joined = joined or trailer.bogged
 			freed = freed or not trailer.bogged
