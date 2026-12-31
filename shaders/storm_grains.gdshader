@@ -6,36 +6,18 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, s
 // A grain is a streak as long as it flies past in one exposure. Three kinds: grains
 // close by, grains farther off, and threads of sand that run low over the ground.
 // UV2.x is the turn of a grain in its mesh, which is drawn many times. See StormGrains.cs.
-#include "res://shaders/clouds.gdshaderinc"
-#include "res://shaders/island.gdshaderinc"
+#include "res://shaders/gale.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
-global uniform vec2 breeze;
-uniform int climate;
 // How fast the eye moves, and the machine that it follows.
 uniform vec3 pace;
 uniform vec3 body;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-const int CLOSE=2560,GRAINS=8704,MESH=128;
+const int CLOSE=3584,GRAINS=11776,MESH=128;
 const float SHUTTER=.018;
-// The way across the trade wind.
-const vec2 ACROSS=vec2(.958,.287);
 varying float strength;
 varying flat vec3 quartz;
 varying flat float thread; // The chance of a thread, zero for a grain
 
-vec4 lot(int n){
-	uvec4 v=uvec4(uint(n))*uvec4(747796405u,2891336453u,3266489917u,2246822519u)+uvec4(1u,7u,13u,29u);
-	v=((v>>((v>>28u)+4u))^v)*277803737u;
-	return vec4((v>>22u)^v)*2.3283064e-10;
-}
-float ground_at(vec2 p){return textureLod(island_height,fine_uv(p),0.).r*511.9921875-64.;}
-// The height that the wind carries sand along. Off a crest it goes straight on and
-// only sinks slowly, so it streams out over the lee.
-vec2 carried(vec2 p,vec2 way){
-	// Ground or water, whichever is on top.
-	float ground=max(ground_at(p),standing(p));
-	return vec2(max(ground,max(ground_at(p-way*4.)-.22,ground_at(p-way*11.)-1.25)),ground);
-}
 // The wind parts before the machine and closes again behind it.
 vec3 parted(vec3 p,vec3 way){
 	vec3 off=p-body;
@@ -50,20 +32,10 @@ void vertex(){
 	bool low=n>=GRAINS;
 	float room=n<CLOSE?8.:low?36.:24.;
 	vec4 r=lot(n),s=lot(n+7919);
-	float lift=low?.02+.30*r.w*r.w:.05+(n<CLOSE?4.2:8.)*r.w*r.w;
+	float lift=low?.02+.30*r.w*r.w:.04+(n<CLOSE?4.2:8.)*r.w*r.w*sqrt(r.w);
 	// The air is slower close to the ground.
 	float quick=mix(.62,1.,smoothstep(0.,1.6,lift))*mix(.86,1.10,s.x);
-	// The clock turns over after 720 seconds, so a grain makes a whole number of rounds.
-	float trade=floor((climate==3?13.8:4.1)*720.*quick/room+.5);
-	vec2 eye=vec2(dot(CAMERA_POSITION_WORLD.xz,TRADE_WIND),dot(CAMERA_POSITION_WORLD.xz,ACROSS));
-	vec2 storm=vec2(0.),drift=TRADE_WIND*(trade*room/720.);
-	if(dust_front.y!=0.){
-		storm=dust_path.xy*(dust_front.x*quick*STORM_FORCE/STORM_SPEED);
-		drift+=dust_path.xy*(quick*STORM_FORCE);
-	}
-	vec2 seat=r.xy*room+vec2(dot(storm,TRADE_WIND)+room*fract(breeze.x/TAU*trade),dot(storm,ACROSS));
-	seat=eye+mod(seat-eye+.5*room,room)-.5*room;
-	vec2 at=TRADE_WIND*seat.x+ACROSS*seat.y,off=at-CAMERA_POSITION_WORLD.xz;
+	vec2 drift,at=blown(r.xy,CAMERA_POSITION_WORLD.xz,room,quick,drift),off=at-CAMERA_POSITION_WORLD.xz;
 	// More than half of them are out of reach or behind the eye, and need no more work.
 	if(length(off)>.48*room || dot(vec3(off.x,-2.,off.y),INV_VIEW_MATRIX[2].xyz)>(low?8.:3.)) VERTEX=vec3(0.);
 	else{
@@ -73,9 +45,7 @@ void vertex(){
 		vec2 way=drift/max(length(drift),1e-3);
 		vec2 gale=TRADE_WIND*breeze.y+dust_path.xy*storm_wind(at).y;
 		float blow=length(gale);
-		// Gusts go over the land as fronts, and the ground feeds them where it is loose.
-		vec2 front=vec2(dot(at,way)-(climate==3?breeze.x/TAU*9216.:dust_front.x*.8),dot(at,vec2(way.y,-way.x))*.45);
-		float gust=smoothstep(.36,.64,textureLod(cloud_cells,front/64.,1.).r);
+		float gust=gust_at(at,way);
 		vec2 bed=carried(at,way);
 		float crest=smoothstep(.10,.9,bed.x-bed.y),loose=textureLod(island_cover,coarse_uv(at),0.).r;
 		float plenty=smoothstep(8.5,17.,blow)*mix(.30,1.,gust)*mix(low?.15:.55,1.,loose)+.35*crest*smoothstep(8.,14.,blow);
@@ -87,7 +57,7 @@ void vertex(){
 		vec3 past=(speed-pace)*SHUTTER;
 		if(low){
 			// A thread hangs together over some metres and lies along the ground.
-			float trail=mix(1.2,5.5,s.z*s.z);
+			float trail=mix(2.2,6.,s.z*s.z);
 			past=vec3(way.x*trail,bed.x-carried(at-way*trail,way).x,way.y*trail);
 		}
 		vec3 head=parted(p,along),tail=parted(p-past,along);
@@ -106,11 +76,11 @@ void vertex(){
 			// The round ends lie outside the way that it flies.
 			seen.xy+=run*(drawn*(UV.x*2.-1.))+vec2(-run.y,run.x)*(drawn*(UV.y*2.-1.));
 			// The longer the streak, the shorter it covers each point of it.
-			strength*=min(1.,wide/drawn)*(low?.34:clamp(.95-.6*length(past),.62,.95));
+			strength*=min(1.,wide/drawn)*(low?.48:clamp(.95-.6*length(past),.62,.95));
 			thread=low?.05+.95*s.y:0.;
 			// Most of it is the sand of the dunes. Some of it is from here.
 			vec3 here=linear_light(textureLod(island_tint,coarse_uv(at),0.).rgb);
-			quartz=mix(vec3(.74,.53,.32),here,.45*loose)*(low?1.05:mix(.45,1.9,s.z*s.z))*open_shade(p);
+			quartz=mix(vec3(.74,.53,.32),here,.45*loose)*(low?1.25:mix(.55,2.6,s.z*s.z))*open_shade(p);
 			VERTEX=seen;
 		}
 	}

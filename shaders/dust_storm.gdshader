@@ -57,7 +57,7 @@ vec4 face(vec3 q, float within, float lod, float top, float land){
 	float along=q.x-sign(q.x)*max(0.,q.z-within);
 	vec4 broad=textureLod(billow,(vec2(along,q.y+.45*within-age*4.1))/780.,lod+1.);
 	vec4 fine=textureLod(billow,vec2(q.y+.8*within-age*7.7,along+.6*within)/257.,lod+.5);
-	float rise=((broad.r-.5)*96.+(fine.r-.5)*30.)*mix(.25,1.,smoothstep(5.,110.,q.y-land));
+	float rise=((broad.r-.5)*96.+(fine.r-.5)*30.)*mix(.35,1.,smoothstep(0.,70.,q.y-land));
 	return vec4(lean(q.y-.6*rise,top)-rise,(broad.gb-.5)*3.+(fine.bg-.5)*1.9,broad.a*(.35+.65*fine.a));
 }
 // Curtains of dust that the gale drives past the eye.
@@ -67,6 +67,17 @@ float curtain(vec3 q, float t){
 	float a=textureLod(cloud_cells,vec2(q.z+drift,q.x*2.3+q.y*3.1)*.0031,lod).r;
 	float b=textureLod(cloud_cells,vec2(q.z+drift*1.21+q.y*2.,q.y*5.3-q.x*1.7)*.0113,lod).r;
 	return clamp(1.+5.5*(a*.62+b*.38-.5),.12,2.4);
+}
+// The clouds that the low dust rolls up in: upright cuts through them, blended along the
+// way of the storm. Each slants its own way, or an eye that looks along them would see the
+// clouds drawn out to rays.
+vec4 rolling_cut(vec3 q, float at, float lod){
+	return textureLod(billow,q.xy/370.+at*vec2(.37,.61)+(q.z-at)*.13*vec2(sin(at*2.4),cos(at*2.4)),lod);
+}
+vec4 rolling(vec3 q, float lod){
+	q.z/=90.;
+	float at=floor(q.z);
+	return mix(rolling_cut(q,at,lod),rolling_cut(q,at+1.,lod),smoothstep(0.,1.,q.z-at));
 }
 // Dust that has risen by this far along the track and not yet settled.
 float risen(float back){
@@ -161,7 +172,7 @@ void fragment(){
 		float wrap=skin?max(0.,(dot(normal,sun)+.5)/1.5):0.;
 		float crease=skin?front.w:1.;
 		// Near the ground and out on the flanks the puffs are lost in thin dust.
-		float foot=max(1.-smoothstep(12.,95.,o.y+r.y*t-land),smoothstep(.45,.9,abs(s.x)/dust_path.w));
+		float foot=max(1.-smoothstep(4.,52.,o.y+r.y*t-land),smoothstep(.45,.9,abs(s.x)/dust_path.w));
 		// Metres of dust behind it, and how deep in the wall this step begins and ends.
 		float gone=0., deep=!skin?inside:found?0.:ahead, before;
 		for(int i=0;i<20;i++){
@@ -198,6 +209,10 @@ void fragment(){
 			gone+=stride*smoothstep(-20.,10.,deep);
 			if(t>=end || clear<.02)break;
 		}
+		// The search stops at two hundredths. Whatever is left there counts as nothing, or
+		// each step it took would show as a patch.
+		float rest=max(0.,clear-.02)/.98, whole=(1.-rest)/max(1e-3,1.-clear);
+		wall*=whole; wall_far*=whole; clear=rest;
 		// The low dust behind a thin rim shows through it.
 		reach=mix(met,end,clear);
 	}
@@ -216,12 +231,7 @@ void fragment(){
 		// The axes bend slowly, so three points are enough for a whole ray.
 		vec3 head=bend(o+r*start), mid=bend(o+r*mix(start,stop,.5)), tail=bend(o+r*stop);
 		vec3 arc=2.*(head+tail-2.*mid), turn=tail-head-arc;
-		// Read at a point of the ray's own. Its middle races along where the wall thins out,
-		// and would draw the pattern of the tongues as lines there.
-		vec3 lead=bend(o+r*(start+min(300.,.5*(end-start))));
-		float grown=.015*risen(lead.z);
-		float tongue=textureLod(cloud_cells,vec2(lead.x*.0021,(lead.z+dust_front.x)*.0007),1.).r;
-		tongue=SKIRT*clamp(1.4*tongue+.05,.45,1.);
+		float grown=.015*risen(mid.z);
 		for(int i=0;i<int(steps);i++){
 			float u=(float(i)+jitter)/steps, at=mix(start,stop,u);
 			vec3 q=o+r*at;
@@ -232,13 +242,18 @@ void fragment(){
 			float level=max(0.,lift)/38., fuzz=log2(max(1.,at*.012));
 			float puff=mix(textureLod(cloud_cells,roll+floor(level)*vec2(.37,.61),fuzz).r,
 				textureLod(cloud_cells,roll+(floor(level)+1.)*vec2(.37,.61),fuzz).r,fract(level));
-			float near=smoothstep(-tongue,30.,inland(b));
-			float tall=3.+44.*near*near*(.7+.6*puff);
-			float thick=grown*near*(1.-smoothstep(150.,800.,b.z))*clamp(2.4*puff-.2,.5,1.6)*(1.-smoothstep(.75,1.2,abs(b.x)/dust_path.w))
+			// It rolls up in clouds of its own, thick with thin air between them, and they reach
+			// farther ahead than the rest. Around the machine they stay thin.
+			vec4 cloud=rolling(vec3(b.x,q.y-dust_front.x*.13,b.z),1.5+clamp(log2(at*.004),0.,4.));
+			float bulge=smoothstep(.42,.86,cloud.r);
+			float near=smoothstep(-SKIRT*mix(.5,1.,bulge),30.,inland(b));
+			float tall=3.+44.*near*near*(.35+1.1*bulge+.3*puff);
+			float thick=grown*near*(1.-smoothstep(150.,800.,b.z))*clamp(2.4*puff-.2,.5,1.6)*mix(.45,mix(.8,1.55,smoothstep(5.,60.,at)),bulge)*(1.-smoothstep(.75,1.2,abs(b.x)/dust_path.w))
 				*exp(-max(0.,lift)/tall)*(1.-smoothstep(70.,150.,q.y-land));
 			float keep=exp(-thick*stride);
 			vec3 dust=mix(vec3(.62,.40,.22),vec3(.52,.31,.165),near);
 			vec3 light=sunlight*(.46-.24*near)*forward*shade+skylight*(.52-.14*near);
+			light*=mix(.40,1.28,cloud.a)*(1.+1.6*dot(cloud.gb-.5,sun.xy));
 			glow+=through*(1.-keep)*dust*light;
 			far+=through*(1.-keep)*at;
 			through*=keep;
