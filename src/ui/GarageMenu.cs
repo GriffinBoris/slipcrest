@@ -350,7 +350,7 @@ public partial class GarageMenu : RefCounted
         else if (selected == "Activity" || ModePicker.activity(selected) >= 0)
         {
             int kind = selected == "Activity" || page == "Ride setup" ? g.activity : ModePicker.activity(selected);
-            string key = RideEvents.record_key(kind);
+            string key = g.@event.record_for(kind);
             if (g.@event.records.ContainsKey(key))
             {
                 detail = string.Format(CultureInfo.InvariantCulture, kind == RideEvents.STYLE ? "BEST   {0:F0} PTS" : "BEST   {0:F2} S", g.@event.records[key].AsDouble());
