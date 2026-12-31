@@ -177,7 +177,4 @@ public partial class RideGame
         status_time = Math.Max(0, status_time - dt);
         ui.QueueRedraw();
     }
-
-    // Bound the playable district around the selected drop. Leave the underlying
-    // world coordinates alone so older trails, saved lines and events still fit.
 }

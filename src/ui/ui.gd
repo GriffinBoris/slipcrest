@@ -622,8 +622,7 @@ func contest(i: int, size: Vector2):
 			"LEAD THE WAY" if not i else "FOLLOW P1'S FLAGS",
 			"",
 			"HIT EVERY GATE",
-			"HALF MILE   /   STANDING START",
-			"BLUE FORD    /    ORANGE BANK"
+			"HALF MILE   /   STANDING START"
 		][e.kind]
 	elif e.ended:
 		label = e.message
