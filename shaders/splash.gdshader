@@ -252,7 +252,10 @@ void fragment(){
 		vec2 one=drops(flow,cells.xy,.010,dense,pixel,cells.z),two=drops(flow+.37*cells.xy,cells.xy*2.1,.015,dense*.7,pixel,cells.z+41.);
 		float tone=two.x>.5 ? two.y : one.y,sun=clamp(state.w+.08*dot(normalize(NORMAL),mat3(VIEW_MATRIX)*key_ray)+.45*tone+.5*(lump-.5),0.,1.);
 		vec3 snow=mix(silt,vec3(1.02,1.06,1.10)*max(tinted.b,tinted.g),clear);
-		look=vec4(snow*mix(mix(vec3(.42),vec3(.31,.42,.53),clear),vec3(1.),sun),1.-(1.-one.x)*(1.-two.x));
+		// Just behind the tire the drops still stand so close that they hide what is behind them.
+		float full=max(one.x,two.x),packed=.94*smoothstep(.55,.95,dense)*smoothstep(.62,.18,state.z);
+		sun-=.22*(1.-full);
+		look=vec4(snow*mix(mix(vec3(.42),vec3(.31,.42,.53),clear),vec3(1.),max(sun,0.)),1.-(1.-one.x)*(1.-two.x)*(1.-packed));
 		through=mix(.2,.6,clear)*(1.-dense);
 	}
 	else if(kind==DROP){
