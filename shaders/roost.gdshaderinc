@@ -36,10 +36,15 @@ vec3 launch(vec3 kick,vec3 left,float spread,float high,float side){
 	return v;
 }
 float slowed(float high,float heavy){return mix(.45,mix(1.55,.55,heavy),high*high);}
-vec3 fly(vec3 at,vec3 kick,vec3 left,float spread,float girth,float age,float high,float side,float heavy){
+// Open holds how fast the throw opens to the sides and where on the tread it begins.
+vec3 fly(vec3 at,vec3 kick,vec3 left,vec2 open,float girth,float age,float high,float side,float heavy){
 	float drag=slowed(high,heavy);
 	float reach=(1.-exp(-drag*age))/drag;
-	vec3 p=at+left*(side*girth*.5)+launch(kick,left,spread,high,side)*reach+wind*((age-reach)*high*(1.-.8*heavy));
+	// Crumbs and mud cling to the tread. What leaves later leaves higher up the tire.
+	float tire=mix(.32,.46,smoothstep(.14,.32,girth)),leaves=min(open.y+.95*high*heavy,max(1.5,open.y));
+	vec2 climb=tire*vec2(sin(leaves)-sin(open.y),cos(open.y)-cos(leaves));
+	at+=vec3(normalize(kick.xz+vec2(1e-4))*climb.x,climb.y).xzy;
+	vec3 p=at+left*(side*girth*.5)+launch(kick,left,open.x,high,side)*reach+wind*((age-reach)*high*(1.-.8*heavy));
 	p.y-=9.81*(age-reach)/drag;
 	return p;
 }
@@ -70,7 +75,7 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	vec2 pulse_turn=ends(rows[3].z);
 	float turn=pulse_turn.y*TAU;
 	vec3 left=vec3(cos(turn),0.,-sin(turn));
-	vec2 amount=ends(later.w)*4.,spread=ends(packs.x)*8.;
+	vec2 amount=ends(later.w)*4.,open=ends(packs.x)*vec2(8.,PI);
 	float girth=ends(abs(packs.w)).y;
 	// The air lets crumbs and mud pass and stops fine sand.
 	float heavy=smoothstep(.002,.0065,ends(packs.y).x*.02);
@@ -85,9 +90,9 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 		vec3 pace=(to-from)/max(step_pulse.x,1e-4);
 		vec3 lag=vec3(1.-high,1.-high-d,1.-high)*CURTAIN*1.5*step_pulse.x;
 		vec3 pulses=pulse0-lag*step_pulse.y/max(step_pulse.x,1e-4);
-		vec3 p=fly(from-pace*lag.x,kick0,left,spread.x,girth,age0+lag.x,high,side,heavy)+tumble(pulses.x,high,side,age0+lag.x,heavy);
-		vec3 up=(fly(from-pace*lag.y,kick0,left,spread.x,girth,age0+lag.y,high+d,side,heavy)+tumble(pulses.y,high+d,side,age0+lag.y,heavy)-p)/d;
-		vec3 aside=(fly(from-pace*lag.z,kick0,left,spread.x,girth,age0+lag.z,high,side+d,heavy)+tumble(pulses.z,high,side+d,age0+lag.z,heavy)-p)*(2./d);
+		vec3 p=fly(from-pace*lag.x,kick0,left,open,girth,age0+lag.x,high,side,heavy)+tumble(pulses.x,high,side,age0+lag.x,heavy);
+		vec3 up=(fly(from-pace*lag.y,kick0,left,open,girth,age0+lag.y,high+d,side,heavy)+tumble(pulses.y,high+d,side,age0+lag.y,heavy)-p)/d;
+		vec3 aside=(fly(from-pace*lag.z,kick0,left,open,girth,age0+lag.z,high,side+d,heavy)+tumble(pulses.z,high,side+d,age0+lag.z,heavy)-p)*(2./d);
 		face=cross(up,aside);
 		float area=max(length(face),1e-5);
 		face/=area;
@@ -97,11 +102,11 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 		id=vec2(corner.y,fract(from.x*3.7+from.z*5.3)*.98+1.);
 		return p;
 	}
-	vec3 p0=fly(from,kick0,left,spread.x,girth,age0,high,side,heavy)+tumble(pulse0,high,side,age0,heavy);
-	vec3 p1=fly(to,kick1,left,spread.y,girth,age1,high,side,heavy)+tumble(pulse1,high,side,age1,heavy);
+	vec3 p0=fly(from,kick0,left,open,girth,age0,high,side,heavy)+tumble(pulse0,high,side,age0,heavy);
+	vec3 p1=fly(to,kick1,left,open,girth,age1,high,side,heavy)+tumble(pulse1,high,side,age1,heavy);
 	vec3 p=mix(p0,p1,k);
 	// The next point of the slice tells how far the grains have spread.
-	vec3 next=k<.5 ? fly(from,kick0,left,spread.x,girth,age0,high+d,side,heavy)+tumble(pulse0,high+d,side,age0,heavy) : fly(to,kick1,left,spread.y,girth,age1,high+d,side,heavy)+tumble(pulse1,high+d,side,age1,heavy);
+	vec3 next=k<.5 ? fly(from,kick0,left,open,girth,age0,high+d,side,heavy)+tumble(pulse0,high+d,side,age0,heavy) : fly(to,kick1,left,open,girth,age1,high+d,side,heavy)+tumble(pulse1,high+d,side,age1,heavy);
 	vec3 along=p1-p0,across=(next-p)/d;
 	face=cross(across,along);
 	float area=max(length(face),1e-5);
@@ -110,7 +115,7 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	// The room it would fill if every lug threw alike. Where the sheet folds many strips
 	// lie on top of each other and each counts less, or the folds would show as hard lines.
 	float drag=slowed(high,heavy),still=exp(-drag*age);
-	vec3 v=launch(mix(kick0,kick1,.5),left,mix(spread.x,spread.y,k),high,side)*still+wind*((1.-still)*high);
+	vec3 v=launch(mix(kick0,kick1,.5),left,open.x,high,side)*still+wind*((1.-still)*high);
 	v.y-=9.81*(1.-still)/drag;
 	float room=length(cross(to-from-v*step_pulse.x,across))+.0012+.03*step_pulse.x;
 	float squeeze=area/room;

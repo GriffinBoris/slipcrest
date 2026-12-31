@@ -6,7 +6,7 @@ render_mode cull_disabled, world_vertex_coords;
 // how sticky the soil is and metres across the lump. Alpha carries how wet it is.
 varying vec3 grain_at;
 varying vec3 pigment;
-varying float wet;
+varying float gloss;
 
 void vertex(){
 	vec3 place=vec3(UV,UV2.x);
@@ -16,7 +16,10 @@ void vertex(){
 	place=vec3(place.x,place.y*cos(b)-place.z*sin(b),place.y*sin(b)+place.z*cos(b));
 	VERTEX+=place*INSTANCE_CUSTOM.x;
 	grain_at=VERTEX*430.;
-	wet=COLOR.a;
+	float wet=COLOR.a;
+	// From afar the highlights of wet crumbs would only be bright dots.
+	float pixel=distance(VERTEX,CAMERA_POSITION_WORLD)*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y);
+	gloss=wet*wet*mix(1.,.08,smoothstep(.0015,.006,pixel));
 	float tone=fract(INSTANCE_CUSTOM.y*7.+UV2.y*5.3);
 	// Broken faces show the darker, damper inside of the ground.
 	pigment=COLOR.rgb*mix(.55,1.15,tone)*mix(1.,.62,wet)*open_shade(VERTEX);
@@ -26,6 +29,6 @@ void fragment(){
 	vec3 pits=sin(grain_at.yzx*1.7+sin(grain_at.zxy*2.3)*1.2);
 	NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(pits*.22));
 	ALBEDO=pigment*(.86+.16*pits.x*pits.y);
-	ROUGHNESS=mix(.95,.34,wet*wet);
-	SPECULAR=mix(.12,.5,wet*wet);
+	ROUGHNESS=mix(.95,.34,gloss);
+	SPECULAR=mix(.12,.5,gloss);
 }

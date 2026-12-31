@@ -34,7 +34,7 @@ public partial class WheelSpray
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue);
-        int pieces = lean ? 6 : 22;
+        int pieces = lean ? 5 : 10;
         for (int i = 0; i < pieces; i++)
         {
             var at = i == 0 ? default : new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()).LimitLength(2.2f);
@@ -178,7 +178,9 @@ public partial class WheelSpray
         ref readonly var r = ref _moments[Slot(wheel, _count[wheel] - 1 - back)];
         float age = (float)(_clock - r.Born), heavy = (float)Smooth(.002, .0065, r.Soil.Grain);
         float drag = Mathf.Lerp(.45f, Mathf.Lerp(1.55f, .55f, heavy), high * high), reach = (1 - Mathf.Exp(-drag * age)) / drag;
-        return r.At + Leave(r, high, 0) * reach + Vector3.Down * (9.81f * (age - reach) / drag);
+        float tire = Mathf.Lerp(.32f, .46f, (float)Smooth(.14, .32, r.Width)), leaves = Mathf.Min(r.Tread + .95f * high * heavy, Mathf.Max(1.5f, r.Tread));
+        var tread = (new Vector3(r.Kick.X, 0, r.Kick.Z).Normalized() * (Mathf.Sin(leaves) - Mathf.Sin(r.Tread)) + Vector3.Up * (Mathf.Cos(r.Tread) - Mathf.Cos(leaves))) * tire;
+        return r.At + tread + Leave(r, high, 0) * reach + Vector3.Down * (9.81f * (age - reach) / drag);
     }
     public double Amount(int wheel) => _contact[wheel].HasValue ? _amount[wheel] : 0;
 #endif

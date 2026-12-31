@@ -1,0 +1,61 @@
+using Godot;
+
+namespace Slipcrest.Rendering.Effects;
+
+public partial class WheelSpray
+{
+    private static ArrayMesh? _pieces, _fewPieces;
+
+    // The solid pieces of one strip. All are balls here. lump.gdshader gives each its shape
+    // and place. They cast no shade of their own: the sheet that they fly in does.
+    private static ArrayMesh PieceMesh(bool lean)
+    {
+        ref var mesh = ref lean ? ref _fewPieces : ref _pieces;
+        if (mesh != null) return mesh;
+        mesh = new ArrayMesh();
+        var points = new List<Vector3>();
+        var turns = new List<Vector2>();
+        var kinds = new List<Vector2>();
+        var indices = new List<int>();
+        int large = lean ? 3 : 7, small = lean ? 18 : 78;
+        for (int i = 0; i < large + small; i++)
+        {
+            bool big = i < large;
+            int rings = big ? 8 : 1, sides = big ? 5 : 4, first = points.Count, last = first + 1 + rings * sides;
+            points.Add(Vector3.Back);
+            for (int j = 1; j <= rings; j++)
+                for (int k = 0; k < sides; k++)
+                {
+                    float up = Mathf.Pi * j / (rings + 1), round = Mathf.Tau * (k + .5f * (j & 1)) / sides;
+                    points.Add(new(Mathf.Sin(up) * Mathf.Cos(round), Mathf.Sin(up) * Mathf.Sin(round), Mathf.Cos(up)));
+                }
+            points.Add(Vector3.Forward);
+            for (int k = 0; k < sides; k++)
+            {
+                int next = (k + 1) % sides;
+                indices.AddRange([first, first + 1 + next, first + 1 + k, last, last - sides + k, last - sides + next]);
+                for (int j = 0; j < rings - 1; j++)
+                {
+                    int a = first + 1 + j * sides, b = a + sides;
+                    // Every other ring is turned by half a side.
+                    indices.AddRange((j & 1) == 0 ? [a + k, a + next, b + k, a + next, b + next, b + k] : [a + k, b + next, b + k, a + k, a + next, b + next]);
+                }
+            }
+            float rank = big ? (i + .5f) / large : (i - large + .5f) / small;
+            while (turns.Count < points.Count)
+            {
+                turns.Add(new(rank, 0));
+                kinds.Add(new((i + .5f) / (large + small), big ? 1 : 0));
+            }
+        }
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = turns.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = kinds.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+}

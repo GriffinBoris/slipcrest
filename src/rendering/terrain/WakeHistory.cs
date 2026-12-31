@@ -40,17 +40,11 @@ internal readonly record struct Splash(float Wave, float Hole, float Foam, float
             (float)(-stir.Aside / (stir.Heap + Abs(stir.Aside) + 1)));
     }
 
-    /// <summary>How a drop leaves the tire, as in splash.gdshader. Side runs from
-    /// -1 to 1 across the tread and lip from the foot of a sheet to its edge.</summary>
-    internal Vector3 Fling(Vector3 motion, bool jet, float side, float lip)
+    /// <summary>The throw of the water that the lugs kick back, for WheelSpray.</summary>
+    internal Vector3 Tail(Vector3 motion)
     {
         motion.Y = 0;
-        float speed = motion.Length();
-        var on = speed > .05f ? motion / speed : Vector3.Back;
-        var left = Vector3.Up.Cross(on);
-        if (jet) return on * (.12f * speed - Back) + left * (side * (.5f + .07f * Rise)) + Vector3.Up * (Rise * (1 - .32f * side * side) * (.6f + .4f * lip));
-        float hand = Sign(side), lean = hand * Lean;
-        return motion * .2f + left * (hand * Out * (1.05f - .35f * lip) * (1 + .8f * lean)) + Vector3.Up * (Up * (.1f + .9f * lip) * (1 + .5f * lean));
+        return motion * .12f - motion.Normalized() * Back + Vector3.Up * (Rise / 1.42f);
     }
 }
 

@@ -1,14 +1,15 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, specular_schlick_ggx;
 #include "res://shaders/roost.gdshaderinc"
+#include "res://shaders/torn.gdshaderinc"
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying flat vec3 earth;
-varying flat vec3 kind; // Metres across a grain, sticky, wet
+varying flat vec4 kind; // Metres across a grain, sticky, wet, and the share of water
 varying vec2 local;
 varying vec3 weather;
 varying vec3 normal_at;
-varying vec2 relief; // How far solid pieces are lit by their own shape, and how glossy they are
+varying float relief; // How far solid pieces are lit by their own shape
 varying vec3 regard; // How far the eye looks along the plume at the way ahead, and from beside it, then metres over the tire's root
 
 void vertex(){
@@ -27,9 +28,11 @@ void vertex(){
 		earth=unpack(INSTANCE_CUSTOM.z);
 		// Flying grains scatter light among each other and look paler than packed ground.
 		earth=mix(earth,vec3(dot(earth,vec3(.3,.6,.1))),.06)*1.04;
-		kind=vec3(look.x*.02,look.y,ends(abs(INSTANCE_CUSTOM.w)).x);
+		// From dry through soaked soil at one half to clear water at 1.
+		float wet=2.*ends(abs(INSTANCE_CUSTOM.w)).x;
+		kind=vec4(look.x*.02,look.y,min(wet,1.),max(wet-1.,0.));
 		// Water darkens soil.
-		earth*=mix(1.,.66,smoothstep(.08,.6,kind.z));
+		earth*=mix(1.,.66,smoothstep(.08,.6,kind.z)*(1.-kind.w));
 		local=VERTEX.xy;
 		weather=open_shade(p);
 		vec3 eye=p-CAMERA_POSITION_WORLD;
@@ -43,37 +46,13 @@ void vertex(){
 	}
 }
 
-float field(vec2 p){return texture(cloud_cells,p).r;}
-float chance(vec2 p){
-	vec3 q=fract(p.xyx*.1031);
-	q+=dot(q,q.yzx+33.33);
-	return fract((q.x+q.y)*q.z);
-}
-// The sheet draws out as it flies, but what is in it keeps its size. So the pattern goes
-// over to twice as many waves each time the sheet has grown to twice its length.
-float drawn(float x,float y,float level){
-	float m=exp2(floor(level));
-	return mix(field(vec2(x*m,y)),field(vec2(x*m*2.+.37,y)),smoothstep(.3,.7,fract(level)));
-}
-// How much soil holds together at a point, about .47 in the middle. Cut off at a limit it
-// gives pieces of every size: ragged crumbs, or for mud torn sheets that pull strings.
-float crumbs(float x,float y,float level){
-	return .60*drawn(x*2.9,y*3.828125,level)+.40*drawn(x*1.1+.2,y*1.359375,level);
-}
-float shreds(float x,float y,float level){
-	float warp=field(vec2(x*.5,y*.25))-.5;
-	float sheet=field(vec2(x*.55+.1*warp,y*.546875+.22*warp));
-	float ridge=1.-7.*abs(field(vec2(x*.9+.31,y*1.59375+.5*warp))-.5);
-	return .55*sheet+.18*clamp(ridge,-.5,1.)+.33*drawn(x*2.2+.2,y*1.796875,level);
-}
-
 void fragment(){
 	float age=flown.w,high=flown.y;
 	vec3 n=normalize(normal_at);
 	float toward=abs(dot(n,VIEW));
 	// Too thin to see, so spare the reads.
 	if(flown.x*toward<.0004) discard;
-	float pixel=-VERTEX.z*2./(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y);
+	float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y);
 	// Every lug tears out its own burst. They stand apart near the ground and blur into
 	// one cloud as they rise. Fine threads run along the flight inside them.
 	float curtain=step(1.,patch_id.y),pulse=spot.w;
@@ -91,8 +70,11 @@ void fragment(){
 	float rim=length(vec2(flown.z,max(0.,high-.2)/.8))+(lump-.5)*.5+(burst-.5)*.7+(thread-.5)*.4;
 	// Thick soil would still be solid close to its rim, so it is thinned before the tear.
 	// Crumbs and mud hide more than sand that has spread as far.
-	float dense=1.5+1.3*crumbly;
-	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.25*crumbly,.12+.2*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
+	float dense=1.5+1.3*crumbly,soil=crumbly*(1.-kind.w);
+	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.25*crumbly-.2*soil,.12+.2*crumbly-.25*soil,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
+	// The solid pieces of lump.gdshader leave it behind: thick at the tread, it soon thins
+	// out between them. From afar they are too small to see and it stands for them.
+	tau*=mix(1.,mix(1.,.45,high)*exp(-mix(mix(4.6,2.6,curtain),1.6,smoothstep(.006,.022,pixel))*age),soil);
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	tau*=clamp((VERTEX.z-behind.z/behind.w)/mix(.10,.45,curtain),0.,1.);
@@ -110,52 +92,70 @@ void fragment(){
 	float fill=1.-exp(-1.5*tau);
 	// Close by from beside single grains show.
 	cover=max(cover,.6*regard.y*(1.-crumbly)*step(1.-fill,grain));
-	float goo=smoothstep(.12,.6,kind.y),solid=max(goo,crumbly),skin=0.;
+	float goo=smoothstep(.12,.6,kind.y),solid=max(goo,crumbly),skin=0.,white=0.,clear=1.;
 	// Farther away more of the pieces are smaller than a pixel and make a body between the
 	// large ones, or only scattered dots would be left of it.
-	solid*=1.-.6*smoothstep(.004,.012,pixel)-.4*smoothstep(.012,.03,pixel);
+	solid*=1.-mix(.6*smoothstep(.004,.012,pixel)+.4*smoothstep(.012,.03,pixel),mix(smoothstep(.012,.045,pixel),.85*smoothstep(.0025,.008,pixel),goo),soil);
 	if(solid>.01){
 		float x=high*2.4+.13*flown.z,y=pulse+.6*flown.z,level=log2(clamp(spot.x/2.4,.06,2.)),over=0.;
-		if(goo<1.) over+=(1.-goo)*crumbs(x,y,level);
+		if(goo<1.) over+=(1.-goo)*crumbs(x*2.,y*2.,level);
 		if(goo>0.) over+=goo*shreds(x,y,level);
 		// Dense soil has no gaps, but its lumps still show.
 		skin=smoothstep(.24,.68,over);
+		// Where the pattern changes too fast from pixel to pixel, gaps and lit faces would
+		// only be bright dots. There it is one body again.
+		clear=1.-smoothstep(.06,.22,fwidth(over));
+		solid*=mix(1.,clear,.8*goo);
 		over-=mix(.72,.29,fill)+.35*smoothstep(.07,.0,fill);
 		skin*=mix(1.,1.-exp(-16.*max(over,0.)),.7*solid);
 		float edge=max(fwidth(over),.004);
 		cover=mix(cover,smoothstep(-edge,edge,over),solid);
 		tone=mix(tone,.12+.95*skin,solid);
 	}
+	if(kind.w>.01){
+		vec3 sheet=torn_water(high*2.4+.13*flown.z,pulse+.6*flown.z,log2(clamp(spot.x/2.4,.06,2.)),fill,age,pixel);
+		cover=mix(cover,sheet.x,kind.w);
+		white=sheet.y;
+		skin=mix(skin,sheet.z,kind.w);
+		tone=mix(tone,.5,kind.w);
+		solid=mix(solid,1.-.7*white,kind.w);
+	}
 	// The sun is filtered on its way down through the plume, so the root stays dark and
 	// saturated and the thin top lets it through.
 	float deep=exp(-1.05*tau*(1.-.6*goo))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
 	// Behind the front curtain stand all the others, and little light comes back from there.
 	deep*=mix(1.,mix(.22,1.,smoothstep(.0,1.15,regard.z+.5*(lump-.5))),curtain*smoothstep(.55,.15,age));
+	// Drops pass light on instead of swallowing it.
+	deep=mix(deep,.7+.3*deep,kind.w);
 	vec3 shade=earth*mix(vec3(.33,.30,.275),mix(vec3(1.04,1.02,1.),vec3(.78),crumbly),deep);
-	ALBEDO=shade*(.72+.56*tone)*(.80+.5*lump)*weather;
+	ALBEDO=mix(shade*(.72+.56*tone)*(.80+.5*lump),earth*mix(.42,1.,white),kind.w)*weather;
 	ALPHA=cover;
 	ROUGHNESS=1.;
 	SPECULAR=0.;
-	relief=vec2(0.);
+	relief=0.;
 	if(solid>.01){
 		// A piece bulges about a centimetre. Far away that is less than a pixel.
-		vec2 bulge=vec2(dFdx(skin),dFdy(skin))*(.011*smoothstep(.020,.004,pixel)/pixel);
+		vec2 slope=vec2(dFdx(skin),dFdy(skin));
+		clear*=smoothstep(.007,.003,pixel)*(1.-smoothstep(.10,.30,length(slope)));
+		vec2 bulge=slope*(.011*clear/pixel);
 		bulge/=1.+.75*length(bulge);
 		NORMAL=normalize(mix(NORMAL,vec3(-bulge,1.),.8*solid));
-		relief=vec2(solid,goo*solid*skin*smoothstep(.013,.005,pixel));
-		ROUGHNESS=mix(1.,.38,relief.y);
-		SPECULAR=.5*relief.y;
+		relief=solid*clear;
+		// Mud mirrors the sky a little. The glint of the sun is left to the solid lumps, on
+		// a sheet this fine it would only be bright dots.
+		float gloss=.6*goo*skin*relief;
+		ROUGHNESS=mix(1.,.38,gloss);
+		SPECULAR=.5*gloss;
 	}
 	AO=mix(.72,1.,deep);
-	BACKLIGHT=vec3(deep);
+	// Crumbs let no sun through.
+	BACKLIGHT=vec3(deep*(1.-.75*soil));
 }
 
 void light(){
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),4.);
 	float lit=.32+1.*through*BACKLIGHT.r;
-	float shine=pow(max(0.,dot(NORMAL,normalize(VIEW+LIGHT))),60.);
-	SPECULAR_LIGHT+=LIGHT_COLOR*(ATTENUATION*relief.y*.45*shine);
-	lit=mix(lit,.18+.80*max(0.,dot(NORMAL,LIGHT)),relief.x);
+	lit=mix(lit,.18+.80*max(0.,dot(NORMAL,LIGHT)),relief);
 	// Sunlight that enters beside a shadow scatters into it. A lamp must not do that, or
 	// it would light soil outside its beam.
 	float reach=LIGHT_IS_DIRECTIONAL ? .14+.86*mix(ATTENUATION,sqrt(ATTENUATION),.4) : ATTENUATION;

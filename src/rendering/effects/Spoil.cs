@@ -19,6 +19,8 @@ internal readonly record struct Spoil
     internal float Dust { get; init; }
     /// <summary>How far it draws out into strings once it is wet.</summary>
     internal float Sticky { get; init; }
+    /// <summary>The share of water, from soil at 0 to nothing but water at 1.</summary>
+    internal float Water { get; init; }
     /// <summary>How much of the colour seen from afar is the soil and not what grows on it.</summary>
     internal float Bare { get; init; }
 
@@ -29,7 +31,7 @@ internal readonly record struct Spoil
         new() { Size = 3, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f },
         new() { Size = 1.9f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f },
         new() { Size = 1.5f, Grain = .006f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = 1 },
-        new() { Size = 1, Grain = .008f, Clods = .8f, Dust = .12f, Bare = 1 },
+        new() { Size = 1.8f, Grain = .008f, Clods = .8f, Dust = .6f, Bare = 1 },
         new() { Size = 1.6f, Grain = .004f, Clods = .35f, Dust = .8f, Bare = 1 },
         new() { Size = 1, Grain = .005f, Clods = .4f, Dust = .5f, Sticky = .2f, Bare = 1 },
         new() { Size = 1.6f, Grain = .009f, Clods = .85f, Dust = .55f, Bare = .5f }
@@ -38,8 +40,19 @@ internal readonly record struct Spoil
     private Spoil Plus(in Spoil s, float share) => new()
     {
         Size = Size + share * s.Size, Grain = Grain + share * s.Grain, Clods = Clods + share * s.Clods,
-        Dust = Dust + share * s.Dust, Sticky = Sticky + share * s.Sticky, Bare = Bare + share * s.Bare
+        Dust = Dust + share * s.Dust, Sticky = Sticky + share * s.Sticky, Bare = Bare + share * s.Bare,
+        Water = Water + share * s.Water
     };
+
+    private static readonly Spoil Clear = new() { Size = 1, Grain = .0065f, Sticky = 1, Water = 1 };
+    private static readonly Color Pale = new(.80f, .87f, .90f);
+
+    /// <summary>The same soil stirred into this much water. A puddle goes up muddy.</summary>
+    internal Spoil In(float water, ref Color colour)
+    {
+        colour = colour.Lerp(Pale, water);
+        return default(Spoil).Plus(this, 1 - water).Plus(Clear, water);
+    }
 
     /// <summary>What leaves the ground at a point, and its colour in linear light.</summary>
     internal static Spoil At(Vector3 p, double moisture, out Color colour)
@@ -49,12 +62,13 @@ internal readonly record struct Spoil
             if (Island.Share(p.X, p.Z, (Soil)k) is > .002 and var share) s = s.Plus(Table[k], (float)share);
         var soil = Island.Ground(p.X, p.Z).Colour;
         colour = new Color(soil.X, soil.Y, soil.Z).Lerp(Island.Tint(p.X, p.Z).SrgbToLinear(), s.Bare);
-        // Damp sand comes away in lumps, and no wet ground gives up dust.
+        // Damp sand holds together, so it comes away low and in lumps. No wet ground gives up dust.
         float damp = (float)Smooth(.08, .26, moisture), wet = (float)Smooth(.45, .85, moisture);
         return s with
         {
+            Size = Mathf.Lerp(s.Size, Mathf.Min(s.Size, 2.4f), damp),
             Clods = Mathf.Lerp(s.Clods, Mathf.Max(s.Clods, .55f), damp), Dust = s.Dust * (1 - damp),
-            Grain = s.Grain * (1 + .8f * damp), Sticky = s.Sticky * wet
+            Grain = Mathf.Lerp(s.Grain, Mathf.Max(1.8f * s.Grain, .0056f), damp), Sticky = s.Sticky * wet
         };
     }
 }

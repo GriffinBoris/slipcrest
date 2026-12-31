@@ -94,10 +94,13 @@ public partial class WheelSpray
         // Some of it stays low, so the cloud hangs together from the ground up.
         kick.Y = Mathf.Max(kick.Y, 0) * Mathf.Sqrt(soil.Size) * _rng.RandfRange(.05f, 1.45f) + .3f;
         var puff = new Puff(Source(m, i, side, lag) + Vector3.Up * .1f, kick, dt * (lag - 1), billow ? _rng.RandfRange(2.8f, 5.2f) : _rng.RandfRange(.9f, 1.7f),
-            density, _rng.Randf(), _rng.Randf(), (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), _colour[i]);
+            density, _rng.Randf(), _rng.Randf(), (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), Fine(_colour[i]));
         if (billow) Raise(ref _trail, Bursts, DustCount, puff);
         else Raise(ref _head, 0, Bursts, puff);
     }
+
+    // Black rock grinds to a paler powder.
+    private static Color Fine(Color c) => c + new Color(.10f, .082f, .066f, 0) * Mathf.Exp(-c.Luminance / .05f);
 
     private void DrawDust(SandSimulation sand, double dt)
     {

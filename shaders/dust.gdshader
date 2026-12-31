@@ -9,6 +9,8 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
 // How far the wind has carried the folds.
 uniform vec3 drift;
+// A ball around the machine that raised it.
+uniform vec4 body_ball;
 varying vec3 weather;
 varying vec3 place;
 varying flat vec3 right;
@@ -53,6 +55,10 @@ void fragment(){
 	float centre=1.-smoothstep(.10,.27,length(angle*vec2(1.,.79)));
 	float tau=3.4*seed.w*rim*reach;
 	tau*=1.-.90*centre*(1.-smoothstep(5.6,8.4,-VERTEX.z));
+	// Dust hangs behind the wheels. What drifts between the eye and the machine gives way.
+	vec3 rider=(VIEW_MATRIX*vec4(body_ball.xyz,1.)).xyz;
+	float off=length(VERTEX.xy*(rider.z/VERTEX.z)-rider.xy)/max(.1,body_ball.w);
+	tau*=1.-.86*smoothstep(1.35,.55,off)*smoothstep(-.2,.7,VERTEX.z-rider.z)*(1.-smoothstep(12.,18.,-rider.z));
 	ALPHA=(1.-exp(-tau))*smoothstep(.85,2.97,-VERTEX.z);
 	vec2 slope=(big.gb-.5)*1.7+(small.gb-.5)*.9;
 	NORMAL=normalize(vec3(p*.14-slope*1.5,.7));
