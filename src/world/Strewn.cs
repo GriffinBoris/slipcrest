@@ -45,7 +45,7 @@ public partial class Strewn : Node3D
         new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true),
         new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true),
         new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(3.2 * (Weeds(at) - .40), 0, 1), .62f, 1.55f, 1, .004f, .22f, true, Sea.High - .06),
-        new(["crust0", "crust1"], 8, (at, _) => Above(at.Land.Salt, .6) * Below(at.Slope, .08) * Clump(at, 60, 7) * .6, .8f, 1.3f, 1),
+        new(["crust0", "crust1"], 8, (at, _) => Above(at.Land.Salt, .6) * Above(at.Land.Tint.B, .4) * Below(at.Slope, .08) * Clump(at, 60, 7) * .6, .8f, 1.3f, 1),
         // Where the roll ends it goes on as a string, then as scraps, some of them from an older and higher tide.
         new(["wrack2"], 2.3, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(4 * (Weeds(at) - .24), 0, 1) * Clamp(5 * (.62 - Weeds(at)), 0, 1) * .8, .6f, 1.4f, 1, .002f, .35f, true, Sea.High - .04, .08),
         new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Sea.High, .32),

@@ -379,3 +379,33 @@ def descent(isle, tracks):
         worn = smooth(1.6, -1.2, np.abs(u) - wide + .8 * n8 + .5 * n20); beside_ = smooth(1.3, -.8, np.abs(u - braid) - 1.1 + .7 * n8) * smooth(-.6, .5, n50 + .4 * n20)
         w.paint(np.maximum(worn, .6 * beside_) * (1 - .6 * dune) * .85, [.455, .418, .375], GRAVEL, loose=.15); w.paint(smooth(4, -1, np.abs(u) - wide - 1.5 + n8), growth=0, wear=.9)
     w.store(); return [line[::2] for *_, line in ways]
+
+
+# ---- the geyser field
+# Pools with a rim of their own making: where, how wide and how deep. Then the vents, as in Geyser.cs.
+POOLS = [(-1032, 1121, 8, .42), (-1062, 1122, 4.5, .35), (-1028, 1074, 6.5, .5), (-1075, 1075, 4.5, .4), (-1005, 1127, 6, .38), (-1028, 976, 8, .45), (-1064, 965, 6, .4), (-1128, 973, 6, .4), (-1032, 1008, 5.5, .35)]
+VENTS = [(-1052, 1095, 25), (-1046, 1117, 2.6), (-1016, 1084, 3.4), (-1046, 974, 2.2), (-1117, 984, 1.8)]
+
+
+def geysers(isle):
+    """Hot water comes up through black ground. What it carries settles where it cools: white and ochre crusts
+    that build a rim round every pool and a low cone round the great vent. Machines ride over all of it."""
+    w = Window(isle, -1240, -920, 880, 1200); x, z = w.x, w.z; n40, n14, n6 = w.noise(40, 751, 2), w.noise(14, 752, 2), w.noise(6, 753, 2); road = w.wide_of(isle.wear)
+    field = np.minimum.reduce([np.hypot(x - a, z - b) - 2.2 * r for a, b, r, _ in POOLS] + [np.hypot(x - a, z - b) - 12 for a, b, _ in VENTS]) + 9 * n40 + 4 * n14
+    wet = smooth(26, 2, field); south_, east_ = np.gradient(blur(w.h, 9), 2.); crust, pale, basin = np.zeros_like(x), np.zeros_like(x), np.zeros_like(x)
+    for a, b, r, deep in POOLS:
+        far = np.hypot(x - a, z - b); off = np.hypot((x - a) * (1 + .12 * np.sin(a)), (z - b) * (1 - .12 * np.sin(a))) + 1.4 * n14 + .5 * n6; near = far < 40
+        lip = np.percentile(w.h[far < r + 3], 50); rim = lip + .16 - .4 * np.maximum(0, off - r - 5.5) + .05 * n6; hole = lip - deep * smooth(r + .8, r - 3, off)
+        built = np.where(off < r + 1.4, mix(hole, rim, smooth(r - .6, r + 1, off)), np.maximum(rim, np.minimum(w.h, lip + .16 + .4 * np.maximum(0, off - r - 2.5)))); w.h = np.where(near, built, w.h)
+        # What runs over leaves a tongue of crust down the slope.
+        at = far.argmin(); fall = np.array([-east_.flat[at], -south_.flat[at]]); fall /= np.hypot(*fall) + 1e-6; along = (x - a) * fall[0] + (z - b) * fall[1]; run = np.hypot(np.maximum(0, np.abs(along - 1.5 * r) - 1.5 * r), (x - a) * fall[1] - (z - b) * fall[0] + 3 * n14)
+        crust = np.maximum(crust, np.maximum(near * smooth(r + 10, r + 6, off + 2.2 * n6 + 2.6 * n14), (far < 60) * smooth(.75 * r + 3, .75 * r - 1, run + 1.6 * n6 + .12 * np.maximum(0, along))))
+        pale = np.maximum(pale, near * smooth(2.8, .6, np.abs(off - r - 2) + .6 * n6)); basin = np.maximum(basin, near * smooth(r + 1.6, r - .8, off)); w.level = np.where(near & (off < r + .6), lip, w.level)
+    # The cone of the great vent is low enough to ride over and has a shallow bowl on top.
+    east, south, high = VENTS[0]; far = np.hypot(x - east, z - south); ring = far + 1.6 * n14 * smooth(3, 8, far) + .4 * n6; base = w.h.flat[far.argmin()]
+    w.h = base + (w.h - base) * (1 - .55 * smooth(20, 6, ring)) + 1.25 * smooth(13, 3, ring) - .7 * smooth(3.2, 1, far)
+    crust = np.maximum(crust, smooth(14, 8, ring)); pale = np.maximum(pale, smooth(7, 3, ring)); w.level = np.where(far < 2.4, base + .72, w.level)
+    crust *= 1 - .7 * road; dark = wet * (1 - crust) * (1 - .8 * road)
+    w.paint(dark, [.088, .082, .08], GRAVEL, moisture=.85, loose=.3, growth=0); w.paint(dark * smooth(.2, 1.3, n14) * .5, [.20, .15, .10])
+    w.paint(crust, [.66, .47, .25], SALT, moisture=.9, loose=.05, growth=0); w.paint(crust * smooth(-.1, 1, n6 + .5 * n14) * .6, [.80, .66, .45]); w.paint(crust * smooth(.3, 1.4, n14 - .4 * n6) * .5, [.50, .29, .13]); w.paint(pale * .9, [.90, .86, .78], SALT)
+    w.paint(basin, [.13, .40, .41], SALT, moisture=1); w.store()

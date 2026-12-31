@@ -34,6 +34,16 @@ public partial class IslandFixture : RefCounted
         return new((float)lip.Level, (float)lip.Thick, (float)lip.Carry, (float)lip.Drop);
     }
 
+    /// <summary>The geysers, the great one first: place, height, seconds from one outbreak
+    /// to the next and the time of the first one.</summary>
+    public GArray Vents() => new(Geyser.Vents.Select(v => (Variant)new GArray { v.At, v.High, v.Every, v.First }));
+    /// <summary>Speed of the water that flies past a point, then its share of the air.</summary>
+    public Vector4 Jet(Vector3 at, double t)
+    {
+        var jet = Geyser.At(at, t);
+        return new(jet.Motion.X, jet.Motion.Y, jet.Motion.Z, (float)jet.Share);
+    }
+
     /// <summary>Draws the survey for shaders without a loading screen.</summary>
     public static void Survey() => IslandMaps.Ensure();
 

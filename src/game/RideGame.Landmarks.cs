@@ -7,6 +7,7 @@ namespace Slipcrest.Runtime;
 public partial class RideGame
 {
     private Landmarks _landmarks;
+    private GeyserField _geysers;
 
     // New batches of loose pieces per frame of a ride. A square is hung long
     // before anybody can tell its stones apart.
@@ -20,6 +21,7 @@ public partial class RideGame
         steps.Add("Surveying the landmarks", 3, () =>
         {
             desert.AddChild(_landmarks = new Landmarks { Name = "landmarks" });
+            desert.AddChild(_geysers = new GeyserField { Name = "geysers" });
             ground = Task.Run(() => (Groundwork.Solids, Groundwork.Dug));
         });
         steps.Add("Raising the landmarks", 8, () =>
@@ -42,6 +44,7 @@ public partial class RideGame
         Span<Vector3> eyes = stackalloc Vector3[Math.Max(1, active)];
         for (int i = 0; i < eyes.Length; i++) eyes[i] = cameras[i].As<Camera3D>().Position;
         _landmarks.Animate(time + sand.sky_offset, desert.Dark);
+        _geysers.Animate(time + sand.sky_offset);
         _landmarks.Strewn?.Look(eyes, loading ? int.MaxValue : mode == Mode.GARAGE ? 60 : Hangs);
     }
 }

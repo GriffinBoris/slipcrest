@@ -1,6 +1,6 @@
 extends SceneTree
-# What the waves of the island do to all six machines, and to the dirt bike with
-# the new driving. Every fall comes from the force of the water, so the numbers
+# What the waves and the geyser of the island do to all six machines, and to the
+# dirt bike with the new driving. Every fall comes from the force of the water, so the numbers
 # move with the bed, the waves and the hulls.
 const Lab = preload("res://tests/IslandFixture.cs")
 const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
@@ -27,6 +27,7 @@ func _initialize():
 	var once: Dictionary = meet(1,bar,0,bar.side)
 	var again: Dictionary = meet(1,bar,0,bar.side)
 	expect(once.at==again.at and once.fell==again.fell,"the same wave does the same to everybody")
+	geyser()
 	print("Surf ride: %d checks, %d failures" % [checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)
 
@@ -115,3 +116,39 @@ func early(kind: int, bar: Dictionary):
 	print("  %s over the top early: %d jumps, stays on in %d of %d, up to %.1f m over the tide"%[NAMES[kind],flew,stayed,bar.events.size(),most])
 	expect(flew>=bar.events.size()/3 and most>2. and most<10.,NAMES[kind]+" jumps off the face of a big wave")
 	expect(stayed>=bar.events.size()/2,NAMES[kind]+" can stay on over the top")
+
+
+# The great geyser rests, spits twice and then breaks out. Who stands on it is thrown up
+# by its water, a light machine higher than a heavy one, and comes down again.
+func geyser():
+	var great: Array = lab.Vents()[0]
+	var vent: Vector2 = great[0]
+	var start: float = great[3]+great[2]
+	var ground: float = lab.Height(vent)
+	var low := Vector3(vent.x,ground+.6,vent.y)
+	var spurts := []
+	var runs := false
+	for k in range(-1400,300):
+		var push: bool = lab.Jet(low,start+k*.1).w>0.
+		if push and not runs: spurts.append(k*.1)
+		runs = push
+	print("  the great geyser runs from %s s"%[spurts])
+	expect(spurts.size()==3 and spurts[0]<-5. and spurts[1]<-2. and absf(spurts[2])<.6,"two spurts warn of the outbreak")
+	var high := 0.
+	for k in 80:
+		while lab.Jet(low+Vector3(0.,high,0.),start+k*.1).w>0.: high += .5
+	expect(high>20. and high<26.,"the column stands %.0f m high"%high)
+	expect(lab.Jet(low,start+5.)==lab.Jet(low,start+5.+great[2]),"every outbreak is the same for all clocks")
+	var tops := []
+	for kind in 7:
+		var rest: Dictionary = lab.Meet(kind%6,vent,Vector2(1.,0.),0.,0.,start-60.,3.,false,kind<6)
+		var ride: Dictionary = lab.Meet(kind%6,vent,Vector2(1.,0.),0.,0.,start-1.,22.,false,kind<6)
+		var top: float = ride.rise+lab.Tide(start)-ground
+		var last: Vector3 = ride.at
+		var over: float = last.y-lab.Height(Vector2(last.x,last.z))
+		print("  %s on the geyser: up to %.1f m, %.1f s in the air"%[NAMES[kind],top,ride.air])
+		expect(rest.rise+lab.Tide(start)-ground<1.6 and rest.fell<0.,NAMES[kind]+" stands still over the vent at rest")
+		expect(top>(3. if kind==5 else 5.) and top<20.,NAMES[kind]+" is thrown up by the outbreak")
+		expect(ride.finite and over<2.5,NAMES[kind]+" comes down again")
+		tops.append(top)
+	expect(tops[5]<tops[0] and tops[5]<tops[6],"the truck rises less than the dirt bikes")

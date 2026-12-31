@@ -60,6 +60,9 @@ public partial class EngineSound
             marsh = Max(marsh, part * Island.Moisture(ear.X, ear.Y) *
                 Min(1, 1.6 * (Island.Share(ear.X, ear.Y, Soil.Mud) + Island.Share(ear.X, ear.Y, Soil.Litter))));
         }
+        // The same sounds serve a geyser: it bubbles like a stream and roars like a wave.
+        var hot = Geyser.Heard(point, m.sand.soil.SeaClock);
+        creek = Max(creek, hot.Boil);
         marsh = Smooth(.15, .7, marsh) * (1 - beach);
         double trees = 0;
         for (int i = -1; i <= 1; i++)
@@ -93,7 +96,8 @@ public partial class EngineSound
         Loop(Clip.Breeze, Bus.World, (.12 + .08 * high) * (1 - wind * .76), .88 + wind * .24);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
         Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
-        Loop(Clip.Surf, Bus.World, .3 * beach + .6 * _roar * Min(1, 4 * sea), 1 - .2 * _roar, Bearing(-Island.Ashore(point.X, point.Y), .35));
+        Loop(Clip.Surf, Bus.World, .3 * beach + .6 * _roar * Min(1, 4 * sea) + .8 * hot.Roar, 1 - .2 * _roar + .3 * hot.Roar,
+            Bearing(hot.Roar > sea ? hot.Way : -Island.Ashore(point.X, point.Y), .35));
         Loop(Clip.Ocean, Bus.World, .28 * sea * (1 - .7 * beach), .93, -.23);
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);

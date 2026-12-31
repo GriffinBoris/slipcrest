@@ -26,10 +26,11 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 | Gravel Pit | -150, 335 | Dug into the foot of the hill north of Kite Field. On its floor lies a loop of dark dirt, one kilometre long, with two tabletops, a double, a step up, whoops and banked turns. Three climbs of different steepness lead up the walls, a hole holds deep mud, and an old conveyor and its screen still stand between heaps of gravel. One comes in over the haul road from the Rim Road or straight from the field. |
 | Cauldron Slopes | -1344, 684 … -1965, 1600 | The long way down from the south rim of the volcano, 283 m high, to the salt flat and the sea, through black and grey gravel. Three lines leave the lookout on the rim and meet again and again: a broad one in banked turns and rollers, a straight one with lips and long landings, and a steep one through broken rock. A track climbs back up from the Rim Road at -727, 875. |
+| Geyser Field | -1040, 1050 | Pools with white and ochre crusts in black ground, four vents that spit and a great one at -1052, 1095 that throws its water 25 m high every 170 s. |
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, `places.py` digs and builds the pit, the swamp, the soft borders, the jumps and the long way down, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, `places.py` digs and builds the pit, the swamp, the soft borders, the jumps, the long way down and the geysers, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every grid but the sheet lies at X = -4096 + step · i, Z = -4096 + step · j.
 
@@ -56,7 +57,9 @@ The tracks are the easiest ways between places for a machine. They wear the grou
 - `lead()` lays a way over the ground that is there. It cuts and fills no more than it is told, can refuse to climb, and piles up a bank on the outside of its bends. Where another way leaves, `open_` takes that bank away, or whoever changes over is thrown into the air.
 - `fray` softens borders. It fetches the materials near the edge of a region from somewhere else nearby, so tongues, bays and patches form and the plants go with them. Heights stay.
 
-Water in `water.bin` spreads 12 m past its own edge at load, so that waves of the surface have no gap at the bank. A bank therefore has to stay above the level for that distance.
+Water in `water.bin` spreads 12 m past its own edge at load, so that waves of the surface have no gap at the bank. A bank therefore has to stay above the level for the first 4 m. Beyond them the level only runs on into ground that is higher, so a pool on a slope has no sheet of water in the air below it.
+
+`Geyser.cs` lists the vents. Rest, warning, two spurts and the outbreak follow from the clock of the ride, like the waves, and `At` says how fast the water flies past a point and which share of the air it fills. The machines feel that through the same drag as a flood, so a light one goes higher than a heavy one. `geyser.gdshader` draws the water by the same numbers and `steam.gdshader` the steam, over every pool and wet spot that the survey has there. `VENTS` in `places.py` builds the ground for them.
 
 Streams cut the mountains while the soil between them creeps downhill (`erode` in `land.c`). Together they space the valleys and round the spurs. Without the creep every trickle cuts a slot one cell wide. Sand drinks small streams, so the dunes and the long beach have no channels. The dunes grow in parallel with that. `shape.py` says where the sand lies and how each wind blows, and the tracks avoid the slip faces. Land and sea bed cross over along the coast itself, not along the grid.
 

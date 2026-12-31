@@ -92,6 +92,7 @@ public partial class VehicleDynamics
             }
             double level = i > 0 ? fore : aft;
             Take(Min(1, (level - low) / (2 * tall)), Stream(level - at.Y));
+            if (sand.WaterJet(at) is { Share: > 0 } jet) Take(jet.Share, jet.Motion);
             var lip = sand.WaterLip(at.X, at.Z);
             if (lip.Thick <= 0) continue;
             var ashore = Island.Ashore(at.X, at.Z) * (float)lip.Carry;
