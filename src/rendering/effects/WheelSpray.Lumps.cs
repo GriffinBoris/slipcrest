@@ -21,7 +21,7 @@ public partial class WheelSpray
         for (int i = 0; i < large + small; i++)
         {
             bool big = i < large;
-            int rings = big ? 8 : 1, sides = big ? 5 : 4, first = points.Count, last = first + 1 + rings * sides;
+            int rings = big ? 7 : 1, sides = big ? 4 : 3, first = points.Count, last = first + 1 + rings * sides;
             points.Add(Vector3.Back);
             for (int j = 1; j <= rings; j++)
                 for (int k = 0; k < sides; k++)

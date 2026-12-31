@@ -9,11 +9,6 @@ varying vec3 pigment;
 varying vec3 grain_at;
 varying vec2 finish; // How wet it shines, and how open to the sky it is
 
-vec4 chances(float n){
-	vec4 p=fract(n*vec4(.1031,.1030,.0973,.1099));
-	p+=dot(p,p.wzxy+33.33);
-	return fract((p.xxyz+p.yzzw)*p.zywx);
-}
 vec3 turned(vec3 v,vec3 pin,float a){return v*cos(a)+cross(pin,v)*sin(a)+pin*(dot(pin,v)*(1.-cos(a)));}
 
 void vertex(){
@@ -23,7 +18,7 @@ void vertex(){
 	float id=UV2.x*157.+fract(from.x*3.7+from.z*5.3)*61.;
 	vec4 r=chances(id),s=chances(id+19.7);
 	// Mud holds together, so it leaves in fewer and larger pieces.
-	float water=max(0.,2.*coat.x-1.),share=crumbly*mix(mix(1.,mix(.5,1.,large),goo),1.-large,water);
+	float share=crumbly*mix(1.,mix(.5,1.,large),goo);
 	float mass=mix(amount.x,amount.y,r.x);
 	// Most of the pieces are not needed when little is thrown.
 	if(UV.x>=mass*share) VERTEX=vec3(0.);
@@ -75,9 +70,9 @@ void vertex(){
 			n=x*n.x+y*n.y+z*n.z;
 			grain_at=VERTEX*size*(1.+pull)*mix(520.,150.,goo)+r.xyz*20.;
 			float wet=min(1.,2.*coat.x),tone=mix(.72,1.18,s.z);
-			pigment=unpack(INSTANCE_CUSTOM.z)*tone*mix(1.,.62,smoothstep(.08,.6,wet)*(1.-water))*open_shade(p);
+			pigment=unpack(INSTANCE_CUSTOM.z)*tone*mix(1.,.62,smoothstep(.08,.6,wet))*open_shade(p);
 			// Pieces inside the plume get little of the sky.
-			float crowd=min(1.,mass*exp(-3.5*age))*(1.-.55*high)*(1.-.6*min(1.,abs(side)))*(1.-water);
+			float crowd=min(1.,mass*exp(-3.5*age))*(1.-.55*high)*(1.-.6*min(1.,abs(side)));
 			// From afar the highlights would be single bright dots.
 			finish=vec2(goo*smoothstep(.35,.8,wet)*mix(.55,1.,large)*mix(1.,.25,smoothstep(.002,.009,pixel)),1.-.72*crowd);
 			VERTEX=(VIEW_MATRIX*vec4(p+v*size,1.)).xyz;

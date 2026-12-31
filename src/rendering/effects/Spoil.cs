@@ -44,7 +44,7 @@ internal readonly record struct Spoil
         Water = Water + share * s.Water
     };
 
-    private static readonly Spoil Clear = new() { Size = 1, Grain = .0065f, Sticky = 1, Water = 1 };
+    private static readonly Spoil Clear = new() { Size = 2.2f, Grain = .0065f, Sticky = 1, Water = 1 };
     private static readonly Color Pale = new(.80f, .87f, .90f);
 
     /// <summary>The same soil stirred into this much water. A puddle goes up muddy.</summary>

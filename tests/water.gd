@@ -9,6 +9,7 @@ const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2.ZERO
 const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
+const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
 const PADDLES := 1
 const LULL := 50.
 var checks := 0
@@ -208,6 +209,28 @@ func wake(kind: int):
 	expect(fast[6]>.5 and fast[7]>5. and coast[6]<.1,NAMES[kind]+" trails a rooster tail only under power")
 	expect(walk[0]<.4*plow[0] and walk[3]<.25*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
+# The water in the air is drawn from the same forces: a fan to each side of every tire,
+# and a tail behind the ones that slip.
+func thrown(kind: int):
+	var ride := launch(kind,3.,20.,PADDLES)
+	var m = ride[1]
+	var spray := Spray.new()
+	root.add_child(spray)
+	for i in 84:
+		step(ride,1.)
+		if i%2==1: spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,true)
+	var rear: int = m.wheels.size()-1
+	var right: Vector3 = spray.Throw(4+2*rear)
+	var left: Vector3 = spray.Throw(5+2*rear)
+	var tail: Vector3 = spray.Throw(rear)
+	var across: Vector3 = Vector3.UP.cross(Vector3(m.v.x,0.,m.v.z).normalized())
+	expect(spray.Water.Count>60 and spray.Sheets.Count==0,NAMES[kind]+" throws water and no soil in the deep")
+	expect(left.dot(across)>2. and right.dot(across)<-2. and minf(left.y,right.y)>.5,NAMES[kind]+" parts the water to both sides")
+	expect(tail.dot(m.v)<0. and tail.y>2.,NAMES[kind]+" throws its tail back and up")
+	for i in 90: spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,false)
+	expect(spray.Water.Count==0,NAMES[kind]+" leaves nothing in the air for longer than a second and a half")
+	spray.free()
+
 func sea(kind: int):
 	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,LULL)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
@@ -251,6 +274,7 @@ func run():
 		steer(kind)
 		wade(kind)
 		wake(kind)
+		thrown(kind)
 		sea(kind)
 		breakers(kind)
 		land(kind)

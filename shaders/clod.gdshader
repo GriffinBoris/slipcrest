@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, world_vertex_coords;
+render_mode cull_back, world_vertex_coords;
 #include "res://shaders/clouds.gdshaderinc"
 // A lump of soil and its crumbs, solid and lit. UV and UV2.x hold where a crumb sits in
 // the handful, which opens as it flies. Custom data: how far it has opened, a chance,

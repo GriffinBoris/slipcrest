@@ -34,13 +34,13 @@ public partial class WheelSpray
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue);
-        int pieces = lean ? 5 : 10;
+        int pieces = lean ? 5 : 7;
         for (int i = 0; i < pieces; i++)
         {
             var at = i == 0 ? default : new Vector3(rng.Randfn(), rng.Randfn(), rng.Randfn()).LimitLength(2.2f);
             float size = i == 0 ? 1 : i < 4 ? rng.RandfRange(.38f, .62f) : rng.RandfRange(.13f, .34f);
-            // A box with bent sides for the large ones, and a chip with eight faces for the rest.
-            bool large = i < (lean ? 1 : 4);
+            // A box with bent sides for the largest, and a chip with eight faces for the rest.
+            bool large = i == 0;
             int n = large ? 14 : 6;
             var tip = new Vector3[n];
             for (int j = 0; j < 6; j++)

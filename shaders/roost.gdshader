@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, s
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying flat vec3 earth;
-varying flat vec4 kind; // Metres across a grain, sticky, wet, and the share of water
+varying flat vec3 kind; // Metres across a grain, sticky and wet
 varying vec2 local;
 varying vec3 weather;
 varying vec3 normal_at;
@@ -28,11 +28,10 @@ void vertex(){
 		earth=unpack(INSTANCE_CUSTOM.z);
 		// Flying grains scatter light among each other and look paler than packed ground.
 		earth=mix(earth,vec3(dot(earth,vec3(.3,.6,.1))),.06)*1.04;
-		// From dry through soaked soil at one half to clear water at 1.
-		float wet=2.*ends(abs(INSTANCE_CUSTOM.w)).x;
-		kind=vec4(look.x*.02,look.y,min(wet,1.),max(wet-1.,0.));
+		// Soaked soil is at one half, clear water at 1.
+		kind=vec3(look.x*.02,look.y,min(2.*ends(abs(INSTANCE_CUSTOM.w)).x,1.));
 		// Water darkens soil.
-		earth*=mix(1.,.66,smoothstep(.08,.6,kind.z)*(1.-kind.w));
+		earth*=mix(1.,.66,smoothstep(.08,.6,kind.z));
 		local=VERTEX.xy;
 		weather=open_shade(p);
 		vec3 eye=p-CAMERA_POSITION_WORLD;
@@ -70,11 +69,11 @@ void fragment(){
 	float rim=length(vec2(flown.z,max(0.,high-.2)/.8))+(lump-.5)*.5+(burst-.5)*.7+(thread-.5)*.4;
 	// Thick soil would still be solid close to its rim, so it is thinned before the tear.
 	// Crumbs and mud hide more than sand that has spread as far.
-	float dense=1.5+1.3*crumbly,soil=crumbly*(1.-kind.w);
-	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.25*crumbly-.2*soil,.12+.2*crumbly-.25*soil,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
+	float dense=1.5+1.3*crumbly;
+	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.05*crumbly,.12-.05*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
 	// The solid pieces of lump.gdshader leave it behind: thick at the tread, it soon thins
 	// out between them. From afar they are too small to see and it stands for them.
-	tau*=mix(1.,mix(1.,.45,high)*exp(-mix(mix(4.6,2.6,curtain),1.6,smoothstep(.006,.022,pixel))*age),soil);
+	tau*=mix(1.,mix(1.,.45,high)*exp(-mix(mix(4.6,2.6,curtain),1.6,smoothstep(.006,.022,pixel))*age),crumbly);
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	tau*=clamp((VERTEX.z-behind.z/behind.w)/mix(.10,.45,curtain),0.,1.);
@@ -92,10 +91,10 @@ void fragment(){
 	float fill=1.-exp(-1.5*tau);
 	// Close by from beside single grains show.
 	cover=max(cover,.6*regard.y*(1.-crumbly)*step(1.-fill,grain));
-	float goo=smoothstep(.12,.6,kind.y),solid=max(goo,crumbly),skin=0.,white=0.,clear=1.;
+	float goo=smoothstep(.12,.6,kind.y),solid=max(goo,crumbly),skin=0.,clear=1.;
 	// Farther away more of the pieces are smaller than a pixel and make a body between the
 	// large ones, or only scattered dots would be left of it.
-	solid*=1.-mix(.6*smoothstep(.004,.012,pixel)+.4*smoothstep(.012,.03,pixel),mix(smoothstep(.012,.045,pixel),.85*smoothstep(.0025,.008,pixel),goo),soil);
+	solid*=1.-mix(.6*smoothstep(.004,.012,pixel)+.4*smoothstep(.012,.03,pixel),mix(smoothstep(.012,.045,pixel),.85*smoothstep(.0025,.008,pixel),goo),crumbly);
 	if(solid>.01){
 		float x=high*2.4+.13*flown.z,y=pulse+.6*flown.z,level=log2(clamp(spot.x/2.4,.06,2.)),over=0.;
 		if(goo<1.) over+=(1.-goo)*crumbs(x*2.,y*2.,level);
@@ -112,23 +111,13 @@ void fragment(){
 		cover=mix(cover,smoothstep(-edge,edge,over),solid);
 		tone=mix(tone,.12+.95*skin,solid);
 	}
-	if(kind.w>.01){
-		vec3 sheet=torn_water(high*2.4+.13*flown.z,pulse+.6*flown.z,log2(clamp(spot.x/2.4,.06,2.)),fill,age,pixel);
-		cover=mix(cover,sheet.x,kind.w);
-		white=sheet.y;
-		skin=mix(skin,sheet.z,kind.w);
-		tone=mix(tone,.5,kind.w);
-		solid=mix(solid,1.-.7*white,kind.w);
-	}
 	// The sun is filtered on its way down through the plume, so the root stays dark and
 	// saturated and the thin top lets it through.
 	float deep=exp(-1.05*tau*(1.-.6*goo))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
 	// Behind the front curtain stand all the others, and little light comes back from there.
 	deep*=mix(1.,mix(.22,1.,smoothstep(.0,1.15,regard.z+.5*(lump-.5))),curtain*smoothstep(.55,.15,age));
-	// Drops pass light on instead of swallowing it.
-	deep=mix(deep,.7+.3*deep,kind.w);
 	vec3 shade=earth*mix(vec3(.33,.30,.275),mix(vec3(1.04,1.02,1.),vec3(.78),crumbly),deep);
-	ALBEDO=mix(shade*(.72+.56*tone)*(.80+.5*lump),earth*mix(.42,1.,white),kind.w)*weather;
+	ALBEDO=shade*(.72+.56*tone)*(.80+.5*lump)*weather;
 	ALPHA=cover;
 	ROUGHNESS=1.;
 	SPECULAR=0.;
@@ -149,7 +138,7 @@ void fragment(){
 	}
 	AO=mix(.72,1.,deep);
 	// Crumbs let no sun through.
-	BACKLIGHT=vec3(deep*(1.-.75*soil));
+	BACKLIGHT=vec3(deep*(1.-.75*crumbly));
 }
 
 void light(){

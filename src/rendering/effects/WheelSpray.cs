@@ -13,7 +13,7 @@ public partial class WheelSpray : Node3D
 {
     private readonly RandomNumberGenerator _rng = new();
     private readonly Vector3?[] _contact = new Vector3?[4];
-    private readonly Vector3[] _origin = new Vector3[4], _kick = new Vector3[4];
+    private readonly Vector3[] _origin = new Vector3[4], _kick = new Vector3[Streams];
     private readonly double[] _thrust = new double[4], _sideways = new double[4], _amount = new double[4];
     private readonly Spoil[] _soil = new Spoil[4];
     private readonly Color[] _colour = new Color[4];
@@ -21,8 +21,9 @@ public partial class WheelSpray : Node3D
     private int _revision = -1;
     private Vector3 _previous;
     private ShaderMaterial? _shade;
-    public SprayBatch Sheets { get; } = new(4 * Reach, null, null);
-    public SprayBatch Lumps { get; } = new(4 * Reach, null, Material("lump", 0));
+    public SprayBatch Sheets { get; } = new(Capacity, null, null);
+    public SprayBatch Lumps { get; } = new(Capacity, null, Material("lump", 0));
+    public SprayBatch Water { get; } = new(Capacity, null, Material("splash", 3));
     public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", 0));
     public SprayBatch Dust { get; } = SprayBatch.Clouds(DustCount);
 
@@ -32,7 +33,7 @@ public partial class WheelSpray : Node3D
     public override void _Ready()
     {
         Detail(false);
-        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust }) AddChild(batch);
+        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water }) AddChild(batch);
         var shade = Sheets.Shade("res://shaders/roost_shadow.gdshader");
         _shade = (ShaderMaterial)shade.MaterialOverride;
         AddChild(shade);
@@ -47,6 +48,7 @@ public partial class WheelSpray : Node3D
         if (Sheets.Multimesh.Mesh == sheet) return;
         Sheets.Multimesh.Mesh = sheet;
         Lumps.Multimesh.Mesh = PieceMesh(reduced);
+        Water.Multimesh.Mesh = PatchMesh(reduced);
         Clods.Multimesh.Mesh = ClodMesh(reduced);
     }
 
@@ -63,8 +65,8 @@ public partial class WheelSpray : Node3D
         _path = _pending = _clock = 0;
         _head = _clods = 0;
         _trail = Bursts;
-        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _hold, _scrape, _puffs, _crumbs }) Array.Clear(list);
-        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust })
+        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _splash, _hold, _scrape, _puffs, _crumbs }) Array.Clear(list);
+        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water })
         {
             batch.Clear();
             batch.Draw();
@@ -81,7 +83,12 @@ public partial class WheelSpray : Node3D
         if (fresh && m.Scraping && m.Scrub.LengthSquared() > 1)
             Scrape(1, m.BodyContact, m.Disabled > VehicleDynamics.LieTime - .095 ? m.CrashVelocity : m.Scrub, dt);
         double pickup = fresh && m.Disabled <= 0 ? LoadedWheels(m, sand) : 0;
-        if (!fresh || m.Disabled > 0) Array.Clear(_contact);
+        if (!fresh || m.Disabled > 0)
+        {
+            Array.Clear(_contact);
+            Array.Clear(_splash);
+        }
+        for (int i = 0; i < _splash.Length; i++) Part(i, dt);
         for (int i = 0; i < 4; i++) Release(m, i, dt);
         EmitDust(m, dt, pickup);
         DrawSheets(sand, dt);
@@ -94,6 +101,7 @@ public partial class WheelSpray : Node3D
         snapshot.Lay = _lay;
         Sheets.Save(snapshot.Sheets);
         Lumps.Save(snapshot.Lumps);
+        Water.Save(snapshot.Water);
         Clods.Save(snapshot.Clods);
         Dust.Save(snapshot.Dust);
     }
@@ -103,6 +111,7 @@ public partial class WheelSpray : Node3D
         Aim(snapshot.Lay);
         Sheets.Show(snapshot.Sheets);
         Lumps.Show(snapshot.Lumps);
+        Water.Show(snapshot.Water);
         Clods.Show(snapshot.Clods);
         Dust.Show(snapshot.Dust);
     }
