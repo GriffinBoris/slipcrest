@@ -18,7 +18,7 @@ void vertex(){
 		flown=flight;
 		spot=place;
 		patch_id=id;
-		flown.x*=abs(dot(face,ray));
+		flown.x*=abs(dot(normalize(face),ray));
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
 	}
 }

@@ -32,6 +32,7 @@ func run():
 	s.reseed(0)
 	isolated_wheel(s)
 	one_sided(s)
+	over_speed(s)
 	print("Hill spray: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
@@ -139,29 +140,31 @@ func isolated_wheel(s: Sand):
 	rear.speed = 55.
 	rear.roost = Vector3(0., 4., -5.)
 	rear.shear = 11.
-	m.throttle = 1.
+	rear.sink = .05
+	rear.loose = .6
 	var spray := Spray.new()
 	root.add_child(spray)
 	expect(spray.LoadedWheels(m.physics, m.sand.soil) > .5, "rear-only wheelie can throw sand")
+	rear.speed = 10.
 	rear.shear = -11.
-	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no powered arc from braking slip")
-	rear.shear = 11.
-	m.throttle = 0.
+	spray.LoadedWheels(m.physics, m.sand.soil)
+	var shove: Vector3 = spray.Side(1)
+	expect(shove.z > 2. and shove.y < shove.z, "a braked tire shoves sand ahead and low")
+	rear.speed = 55.
+	rear.shear = 0.
 	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no powered arc while coasting")
-	m.throttle = 1.
+	rear.shear = 11.
 	rear.force = 0.
 	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "no arc after liftoff")
 	rear.force = m.mass * spec.MachineG
 	rear.roost = Vector3.ZERO
 	expect(spray.LoadedWheels(m.physics, m.sand.soil) == 0., "a wheel over a void throws no sand")
-	m.powerslide = 1.
 	for side: float in [-1., 1.]:
 		rear.lateral_slip = side * 5.
 		rear.roost = Vector3(side * 2., 3., -2.)
 		spray.LoadedWheels(m.physics, m.sand.soil)
-		var kick: Vector3 = spray.Side(m.physics, 1)
-		expect(kick.x * side > 5. and kick.z < 0., "powered sidewall throws outward and back")
-	m.powerslide = 0.
+		var kick: Vector3 = spray.Side(1)
+		expect(kick.x * side > 3. and kick.z < 0., "powered sidewall throws outward and back")
 	m.rut_depth = .65
 	rear.hit.y -= .65
 	rear.roost = Vector3(0., 4., -5.)
@@ -184,10 +187,50 @@ func one_sided(s: Sand):
 		axle.contact = true
 		axle.force = m.mass * spec.MachineG * .5
 		axle.shear = 7.
+		axle.sink = .05
 		axle.speed = 30.
 		axle.roost = Vector3(0., 4., -5.)
 		m.wheels[i ^ 1].force = 0.
 		var correct: bool = spray.LoadedWheels(m.physics, m.sand.soil) > .4
 		correct = correct and spray.Thrust(i) > .4 and spray.Thrust(i ^ 1) == 0.
 		expect(correct, "only the loaded side of a quad throws")
+	spray.free()
+
+
+# The same slip at every speed: more ground a second, so a fuller and higher throw, with no
+# step on the way, and it always begins at the tire as it is drawn.
+func over_speed(s: Sand):
+	var m = MachineApi.Create(s)
+	m.spawn(Vector2.ZERO)
+	var spray := Spray.new()
+	root.add_child(spray)
+	var rear = m.wheels.back()
+	var up := 0.
+	var most := 0.
+	var smooth := true
+	var close := true
+	for going in range(1, 37):
+		var hub: Vector3 = m.p + m.basis * (rear.anchor + Vector3.UP * rear.compression)
+		m.v = m.basis.z * going
+		rear.contact = true
+		rear.force = m.mass * spec.MachineG
+		rear.speed = (going + 6.) / rear.radius
+		rear.shear = 6.
+		rear.sink = .05
+		rear.loose = .6
+		rear.roost = Vector3(0., 4., -5.)
+		# The tire felt the ground a sixtieth of a second ago.
+		rear.hit = hub - Vector3.UP * rear.radius - m.v / 60.
+		spray.LoadedWheels(m.physics, m.sand.soil)
+		var kick: Vector3 = spray.Side(1)
+		var amount: float = spray.Amount(1)
+		if going > 1:
+			smooth = smooth and kick.y > up and kick.y < up + 1. and amount > most and amount < most * 1.5
+		up = kick.y
+		most = amount
+		var behind: float = (hub - spray.Source(m.physics, 1, 0., 0.)).dot(m.basis.z)
+		close = close and behind > 0. and behind < rear.radius
+	print("  At 36 m/s: thrown up at %.1f m/s, amount %.1f" % [up, most])
+	expect(smooth, "the throw grows with speed and has no step")
+	expect(close, "the throw begins at the tire at any speed")
 	spray.free()

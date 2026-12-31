@@ -10,6 +10,7 @@ varying flat vec4 kind; // Metres across a grain, sticky, wet and hard
 varying vec2 local;
 varying vec3 weather;
 varying vec3 normal_at;
+varying float folded; // The share that a slice keeps where strips lie on top of each other
 varying float relief; // How far solid pieces are lit by their own shape
 varying vec3 regard; // How far the eye looks along the plume at the way ahead, and from beside it, then metres over the tire's root
 
@@ -40,14 +41,16 @@ void vertex(){
 		float turn=ends(MODEL_MATRIX[3].z).y*TAU,behind=dot(vec2(sin(turn),cos(turn)),normalize(eye.xz+vec2(1e-4)));
 		regard=vec3(smoothstep(.55,.88,behind)*(1.-smoothstep(6.5,10.,length(eye))),smoothstep(.85,.5,abs(behind)),p.y-middle.y+.6);
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
+		folded=length(face);
 		normal_at=mat3(VIEW_MATRIX)*face;
 		NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
 		// The solid pieces of lump.gdshader leave the fine soil behind: thick at the tread, it
 		// soon thins out between them. From afar they are too small to see and it stands for
-		// them. Whatever is too thin to see is not drawn at all.
+		// them.
 		float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),crumbly=smoothstep(.002,.0065,kind.x);
 		flown.x*=mix(1.,mix(1.,.75,flown.y)*exp(-mix(mix(2.1,1.8,kind.w),1.2,smoothstep(.006,.022,pixel))*flown.w),crumbly);
-		if(flown.x<.004 || VERTEX.z>-.5) VERTEX=vec3(0.);
+		flown.x=max(0.,flown.x-.004);
+		if(VERTEX.z>-.5) VERTEX=vec3(0.);
 	}
 }
 
@@ -72,21 +75,22 @@ void fragment(){
 	// Slices seen from their edge give way to those that face the eye.
 	float tau=11.*flown.x*body*toward*smoothstep(.12,.45,toward);
 	// A curtain is torn at its sides and its top, or a row of them would look like stairs.
-	float rim=length(vec2(flown.z,max(0.,high-.2)/.8))+(lump-.5)*.5+(burst-.5)*.7+(thread-.5)*.4;
+	// What has just left the tire still hangs together.
+	float loose=smoothstep(.0,.06,age),rim=length(vec2(flown.z*mix(.7,1.,loose),max(0.,high-.2)/.8*loose))+((lump-.5)*.5+(burst-.5)*.7+(thread-.5)*.4)*mix(.45,1.,loose);
 	// Thick soil would still be solid close to its rim, so it is thinned before the tear.
 	// Crumbs and mud hide more than sand that has spread as far.
-	float dense=1.5+1.3*crumbly;
-	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.05*crumbly,.12-.05*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
+	float dense=mix(3.4,2.8,crumbly);
+	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.05*crumbly,.12-.05*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high*loose,abs(flown.z))+.35*(lump-.5)),curtain);
 	// It comes apart in bursts and not all at once, so a plume has no end that stands like a wall.
 	float apart=.31+.12*burst+.08*fold+.36*field(vec2(pulse*.625+.4*fold,high*3.7+flown.z*.4))+.8*(lump-.5);
-	tau*=mix(1.,smoothstep(1.05*age-.30,1.05*age+.22,apart+.34*(1.-high)),crumbly);
+	tau*=mix(1.,smoothstep(1.05*age-.30,1.05*age+.22,apart+.34*(1.-high)),mix(.75,1.,crumbly));
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	tau*=clamp((VERTEX.z-behind.z/behind.w)/mix(.10,.45,curtain),0.,1.);
 	vec2 angle=VERTEX.xy/max(.05,-VERTEX.z);
 	// Only what stands before the way ahead has to give way, not the root below it.
 	tau*=1.-.86*regard.x*smoothstep(-.24,.02,angle.y)*(1.-smoothstep(.10,.46,abs(angle.x)));
-	tau*=smoothstep(.6,mix(2.2,3.2,regard.x),-VERTEX.z);
+	tau*=smoothstep(.6,2.2,-VERTEX.z);
 	vec2 metres=vec2(spot.x*(local.y-patch_id.x)+spot.y*local.x,spot.z*local.x)+patch_id.yy*vec2(37.,19.);
 	float size=max(kind.x*2.,1.35*pixel);
 	// Fine soil is one body, and its grain only makes it a little thicker here and thinner
@@ -96,7 +100,7 @@ void fragment(){
 	float tone=mix(.5,grain,.35);
 	float fill=1.-exp(-1.5*tau);
 	// Close by from beside single grains show.
-	cover=max(cover,.6*regard.y*(1.-crumbly)*step(1.-fill,grain));
+	cover=max(cover,.6*regard.y*folded*(1.-crumbly)*step(1.-fill,grain));
 	float goo=smoothstep(.12,.6,kind.y),solid=max(goo,crumbly),skin=0.,clear=1.;
 	// Farther away more of the pieces are smaller than a pixel and make a body between the
 	// large ones, or only scattered dots would be left of it.
@@ -119,10 +123,13 @@ void fragment(){
 		tone=mix(tone,.12+.95*skin,solid);
 	}
 	// The sun is filtered on its way down through the plume, so the root stays dark and
-	// saturated and the thin top lets it through.
-	float deep=exp(-1.05*tau*(1.-.6*goo))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
+	// saturated and the thin top lets it through. Slices that share the soil where the sheet
+	// folds are each as dark as all of them.
+	float deep=exp(-1.05*tau/folded*(1.-.6*goo))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
+	// From behind the soil flies at the eye, and only its strands tell it from the ground.
+	deep*=mix(1.,.30+1.0*smoothstep(.22,.74,.55*thread+.45*burst),curtain);
 	// Behind the front curtain stand all the others, and little light comes back from there.
-	deep*=mix(1.,mix(.22,1.,smoothstep(.0,1.15,regard.z+.5*(lump-.5))),curtain*smoothstep(.55,.15,age));
+	deep*=mix(1.,mix(.34,1.,smoothstep(.0,1.15,regard.z+.5*(lump-.5))),curtain*smoothstep(.55,.15,age));
 	vec3 shade=earth*mix(vec3(.33,.30,.275),mix(vec3(1.04,1.02,1.),vec3(.78),crumbly),deep);
 	ALBEDO=shade*(.72+.56*tone)*(.80+.5*lump)*weather;
 	ALPHA=cover;

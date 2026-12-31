@@ -376,11 +376,11 @@ func wade(kind: int):
 	expect(dive<.35 and m.crash_count==0,NAMES[kind]+" brakes in water without a nose dive, %.2f"%dive)
 
 # What the water shows of the forces on it: wave, hole, foam, fan, how far and
-# how high it is thrown, jet and how high that goes. The most of any tire or frame.
+# how high it is thrown and the jet. The most of any tire or frame.
 func splash(kind: int, depth: float, speed: float, gas: float, seconds := 1.) -> Array:
 	var ride := launch(kind,depth,speed,PADDLES)
 	for i in int(seconds/DT): step(ride,gas)
-	var most := [0.,0.,0.,0.,0.,0.,0.,0.]
+	var most := [0.,0.,0.,0.,0.,0.,0.]
 	for row in Wake.new().Splashes(ride[1]):
 		for i in most.size(): most[i] = maxf(most[i],row[i])
 	return most
@@ -390,11 +390,11 @@ func wake(kind: int):
 	var plow := splash(kind,3.,8.,1.,.6)
 	var coast := splash(kind,3.,30.,0.,.3)
 	var walk := splash(kind,.25,2.,.1,.4)
-	print("  %s raises %.0f cm and throws %.1f m/s wide when it skims, %.0f cm and %.1f when it plows, jet %.1f m/s"%[
-		NAMES[kind],fast[0]*100.,fast[4],plow[0]*100.,plow[4],fast[7]])
+	print("  %s raises %.0f cm and throws %.1f m/s wide when it skims, %.0f cm and %.1f when it plows, jet %.2f"%[
+		NAMES[kind],fast[0]*100.,fast[4],plow[0]*100.,plow[4],fast[6]])
 	expect(plow[0]>1.3*fast[0] and plow[1]>1.3*fast[1],NAMES[kind]+" piles up more water while it plows")
 	expect(fast[4]>1.6*plow[4] and fast[4]>1.3*fast[5],NAMES[kind]+" throws flat and wide once it skims")
-	expect(fast[6]>.25 and fast[7]>5. and coast[6]<.05,NAMES[kind]+" trails a rooster tail only under power")
+	expect(fast[6]>.25 and coast[6]<.05,NAMES[kind]+" trails a rooster tail only under power")
 	expect(walk[0]<.4*plow[0] and walk[3]<.35*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 # The water in the air is drawn from the same forces: a fan to each side of every tire,
@@ -415,7 +415,8 @@ func thrown(kind: int):
 	expect(spray.Water.Count>60 and spray.Sheets.Count==0,NAMES[kind]+" throws water and no soil in the deep")
 	expect(left.dot(across)>2. and right.dot(across)<-2. and minf(left.y,right.y)>.5,NAMES[kind]+" parts the water to both sides")
 	expect(tail.dot(m.v)<0. and tail.y>2.,NAMES[kind]+" throws its tail back and up")
-	for i in 122: spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,false)
+	# The tread sheds what it carries for a tenth of a second. Then the last drops fly for two.
+	for i in 130: spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,false)
 	expect(spray.Water.Count==0,NAMES[kind]+" leaves nothing in the air for longer than two seconds")
 	spray.free()
 

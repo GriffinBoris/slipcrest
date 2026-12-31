@@ -85,7 +85,8 @@ public partial class WheelSpray
     // Clods leave through the same fan as the sheet, the heavy ones low.
     private void Shed(VehicleDynamics m, int i, double dt, in Moment r)
     {
-        _shed += dt * Max(.3, _streamScale) * 340 * Min(1.6, r.Amount) * Max(0, r.Soil.Clods - .1);
+        // The fuller the air, the fewer follow, so there are always some fresh ones at the tire.
+        _shed += dt * Max(.3, _streamScale) * 130 * Min(5, r.Amount) * Max(0, r.Soil.Clods - .1) * (1 - _clods / (double)ClodCount);
         for (; _shed >= 1; _shed--)
         {
             float large = Mathf.Pow(_rng.Randf(), 5), side = _rng.RandfRange(-1, 1), lag = _rng.Randf();
@@ -165,8 +166,8 @@ public partial class WheelSpray
     public double CrownForce => _crown.Where(piece => _clock - piece.To.Born < .5).Sum(piece => (double)piece.To.Amount * piece.To.Kick.Y);
     public int ClodLimit => ClodCount;
     public int DustLimit => DustCount;
-    public Vector3 Side(VehicleDynamics m, int i) => Impulse(m, i, out _);
-    public double Thrust(int i) => _thrust[i];
+    public Vector3 Side(int i) => _cut[i].Kick;
+    public double Thrust(int i) => 1 - Exp(-_cut[i].Torn / 9);
     public void Seed(long seed) => _rng.Seed = (ulong)seed;
     public Vector3 Root(int wheel) => Newest(wheel).At;
     public Vector3 Throw(int wheel) => _count[wheel] > 0 ? Newest(wheel).Kick : default;
@@ -177,8 +178,8 @@ public partial class WheelSpray
     {
         ref readonly var r = ref _moments[Slot(wheel, _count[wheel] - 1 - back)];
         float age = (float)(_clock - r.Born), heavy = (float)Smooth(.002, .0065, r.Soil.Grain);
-        float drag = Mathf.Lerp(.45f, Mathf.Lerp(1.55f, .55f, heavy), high * high), reach = (1 - Mathf.Exp(-drag * age)) / drag;
-        float tire = Mathf.Lerp(.32f, .46f, (float)Smooth(.14, .32, r.Width)), leaves = Mathf.Min(r.Tread + .95f * high * heavy, Mathf.Max(1.5f, r.Tread));
+        float drag = Mathf.Lerp(.45f, Mathf.Lerp(.6f, .4f, heavy) + Mathf.Lerp(.30f, .17f, heavy) * r.Kick.Length(), high * high), reach = (1 - Mathf.Exp(-drag * age)) / drag;
+        float tire = Mathf.Lerp(.32f, .46f, (float)Smooth(.14, .32, r.Width)), leaves = Mathf.Min(r.Tread + Mathf.Lerp(.6f, .95f, heavy) * high, Mathf.Max(1.5f, r.Tread));
         var tread = (new Vector3(r.Kick.X, 0, r.Kick.Z).Normalized() * (Mathf.Sin(leaves) - Mathf.Sin(r.Tread)) + Vector3.Up * (Mathf.Cos(r.Tread) - Mathf.Cos(leaves))) * tire;
         return r.At + tread + Leave(r, high, 0) * reach + Vector3.Down * (9.81f * (age - reach) / drag);
     }

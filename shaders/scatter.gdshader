@@ -17,7 +17,7 @@ varying flat vec4 look; // How many there are, how wet it shines, whether it is 
 
 void vertex(){
 	vec4 soil=quarters(INSTANCE_CUSTOM.y);
-	vec2 coat=ends(abs(INSTANCE_CUSTOM.w)),amount=ends(COLOR.w)*4.,step_pulse=ends(MODEL_MATRIX[3].y)*vec2(.1,4.),pulse_turn=ends(MODEL_MATRIX[3].z);
+	vec2 coat=ends(abs(INSTANCE_CUSTOM.w)),amount=ends(COLOR.w)*MOST,step_pulse=ends(MODEL_MATRIX[3].y)*vec2(.1,4.),pulse_turn=ends(MODEL_MATRIX[3].z);
 	float crumbly=smoothstep(.002,.0065,soil.x*.02),goo=smoothstep(.12,.6,soil.y);
 	vec3 from=vec3(MODEL_MATRIX[0].x,MODEL_MATRIX[1].x,MODEL_MATRIX[2].x),to=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
 	float id=UV2.x*157.+fract(from.x*3.7+from.z*5.3)*61.;
@@ -30,9 +30,9 @@ void vertex(){
 		float turn=pulse_turn.y*TAU,high=mix(r.y*r.y,r.y,.55),side=(2.*r.z-1.)*(1.2+.8*s.y*s.y);
 		vec3 left=vec3(cos(turn),0.,-sin(turn)),begin=mix(from,to,k);
 		vec3 kick=mix(vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z),COLOR.xyz,clamp(k,0.,1.))*mix(.80,1.24,s.z);
-		vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(8.,PI);
+		vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(WIDEST,PI);
 		float weight=mix(.10,.55,crumbly);
-		vec3 p=fly(begin,kick,left,open,coat.y,age,high,side,weight),way=launch(kick,left,open,high,side)*exp(-slowed(high,weight)*age);
+		vec3 p=fly(begin,kick,left,open,coat.y,age,high,side,weight),way=launch(kick,left,open,high,side)*exp(-slowed(kick,high,weight)*age);
 		way.y-=9.81*age;
 		vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 		vec2 along=normalize(pace.xy+vec2(1e-4));
@@ -45,7 +45,7 @@ void vertex(){
 		float away=length(eye),behind=smoothstep(.55,.88,dot(vec2(sin(turn),cos(turn)),normalize(eye.xz+vec2(1e-4))));
 		vec2 angle=seen.xy/max(.05,-seen.z);
 		many*=1.-.85*behind*smoothstep(-.22,.02,angle.y)*(1.-smoothstep(.08,.38,abs(angle.x)))*(1.-smoothstep(7.,11.,away));
-		many*=mix(smoothstep(.5,1.2,away),smoothstep(1.2,3.2,away),behind);
+		many*=mix(smoothstep(.5,1.2,away),smoothstep(.9,2.4,away),behind);
 		if(many>.01 && seen.z<-.5){
 			vec2 size=grown*vec2(1.25,.85),put=corner*size;
 			seen.xy+=along*put.x+vec2(-along.y,along.x)*put.y;

@@ -7,6 +7,9 @@
 #include "res://shaders/chances.gdshaderinc"
 // One strip in so many carries a curtain, for all of them.
 const float CURTAIN=3.;
+// The most soil in a strip, how fast the throw opens to the sides at most, and how much of
+// the way up the soil goes along with the wheel.
+const float MOST=16.,WIDEST=16.,RISING=.4;
 uniform vec3 wind;
 // The middle of the plume, and the way it points along the ground.
 uniform vec3 middle;
@@ -25,24 +28,26 @@ vec3 unpack(float packed){
 	vec3 c=vec3(floor(packed/65536.),mod(floor(packed/256.),256.),mod(packed,256.))/255.;
 	return c*c;
 }
-// A lug throws along its own path. What leaves first shoots back low over the ground,
-// and what clings longer goes up steeply and still follows the wheel. That bends every
-// burst into a hook. The high part is loose, so the air stops it and it falls as a veil.
 // Water that is pushed aside has left no tread. It rises as one wall that leans out.
 bool pushed(vec2 open){return open.y>3.;}
+// Soil leaves with a share of the speed of the tread where that lets go of it. At the foot
+// the tread only slips back over the ground, flat and fast. What clings longer rises, and it
+// goes on with the wheel, which bends every burst into a hook. `kick` is what clings longest.
 vec3 launch(vec3 kick,vec3 left,vec2 open,float high,float side){
-	float away=pushed(open) ? mix(.60,1.25,high) : mix(1.4,.05,pow(high,1.7));
-	vec3 v=vec3(kick.x,0.,kick.z)*away+left*(side*open.x*mix(.55,1.,high));
-	v.y=kick.y*mix(.05,1.42,high);
-	return v;
+	vec3 aside=left*(side*open.x*mix(.55,1.,high));
+	if(pushed(open)) return vec3(kick.x,0.,kick.z)*mix(.60,1.25,high)+vec3(0.,kick.y*mix(.05,1.42,high),0.)+aside;
+	return vec3(kick.x,kick.y*mix(.04,1.,high),kick.z)-vec3(-left.z,0.,left.x)*(kick.y*RISING*(1.-high*high))+aside;
 }
-float slowed(float high,float heavy){return mix(.45,mix(1.55,.55,heavy),high*high);}
+// The high part is loose, so the air stops it and it falls as a veil. The faster it flies the
+// harder it is stopped, and fine sand more than crumbs.
+float slowed(vec3 kick,float high,float heavy){return mix(.45,mix(.6,.4,heavy)+mix(.30,.17,heavy)*length(kick),high*high);}
 // Open holds how fast the throw opens to the sides and where on the tread it begins.
 vec3 fly(vec3 at,vec3 kick,vec3 left,vec2 open,float girth,float age,float high,float side,float heavy){
-	float drag=slowed(high,heavy);
+	float drag=slowed(kick,high,heavy);
 	float reach=(1.-exp(-drag*age))/drag;
-	// Crumbs and mud cling to the tread. What leaves later leaves higher up the tire.
-	float tire=mix(.32,.46,smoothstep(.14,.32,girth)),leaves=min(open.y+.95*high*heavy,max(1.5,open.y));
+	// Soil clings to the tread, crumbs and mud longer than sand. What leaves later leaves
+	// higher up the tire.
+	float tire=mix(.32,.46,smoothstep(.14,.32,girth)),leaves=min(open.y+mix(.6,.95,heavy)*high,max(1.5,open.y));
 	vec2 climb=tire*vec2(sin(leaves)-sin(open.y),cos(open.y)-cos(leaves));
 	at+=vec3(normalize(kick.xz+vec2(1e-4))*climb.x,climb.y).xzy;
 	vec3 p=at+left*(side*girth*.5)+launch(kick,left,open,high,side)*reach+wind*((age-reach)*high*(1.-.8*heavy));
@@ -68,7 +73,8 @@ float wanted(vec3 ray,bool curtain){
 // Crumbs and mud spread out as they fly, so an old strip cannot stay thick.
 float spread_out(float thick,float heavy,float age){return thick/(1.+9.*heavy*age*thick);}
 
-// Returns the point in the world. The rest goes into the varyings of the same names.
+// Returns the point in the world. The rest goes into the varyings of the same names. The
+// face is as long as the share that a slice keeps where strips lie on top of each other.
 vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face,out vec4 flight,out vec4 place,out vec2 id){
 	bool curtain=corner.z>1.5;
 	float k=curtain ? 0. : corner.x,high=corner.y,side=curtain ? corner.x*2.-1. : corner.z;
@@ -79,20 +85,21 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	vec2 pulse_turn=ends(rows[3].z);
 	float turn=pulse_turn.y*TAU;
 	vec3 left=vec3(cos(turn),0.,-sin(turn));
-	vec2 amount=ends(later.w)*4.,open=ends(packs.x)*vec2(8.,PI);
+	vec2 amount=ends(later.w)*MOST,open=ends(packs.x)*vec2(WIDEST,PI);
 	float girth=ends(abs(packs.w)).y;
 	// The air lets crumbs and mud pass and stops fine sand.
 	float heavy=smoothstep(.002,.0065,quarters(packs.y).x*.02);
 	float age1=max(0.,age0-step_pulse.x);
 	float pulse0=pulse_turn.x*64.,pulse1=pulse0+step_pulse.y,d=.04;
 	float mass=mix(amount.x,amount.y,k)*step_pulse.x;
-	// Most of the soil stays low and in the middle.
-	float body=mix(1.9,.42,smoothstep(.05,.9,high))*smoothstep(1.02,.82,high);
+	// More of the soil stays low than high.
+	float body=mix(1.55,.72,smoothstep(.05,.9,high))*smoothstep(1.02,.82,high);
 	if(curtain){
 		// The foot is older soil than the top and lies where the next curtain begins. They
-		// cover each other like tiles, so an eye above them sees no ground between.
+		// cover each other like tiles, so an eye above them sees no ground between. The top
+		// reaches ahead to what has just left the tire, or the plume would begin behind a gap.
 		vec3 pace=(to-from)/max(step_pulse.x,1e-4);
-		vec3 lag=vec3(1.-high,1.-high-d,1.-high)*CURTAIN*1.5*step_pulse.x;
+		vec3 lag=max(vec3(1.-2.*high,1.-2.*(high+d),1.-2.*high)*CURTAIN*1.5*step_pulse.x,-age0);
 		vec3 pulses=pulse0-lag*step_pulse.y/max(step_pulse.x,1e-4);
 		vec3 p=fly(from-pace*lag.x,kick0,left,open,girth,age0+lag.x,high,side,heavy)+tumble(pulses.x,high,side,age0+lag.x,heavy);
 		vec3 up=(fly(from-pace*lag.y,kick0,left,open,girth,age0+lag.y,high+d,side,heavy)+tumble(pulses.y,high+d,side,age0+lag.y,heavy)-p)/d;
@@ -101,7 +108,9 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 		float area=max(length(face),1e-5);
 		face/=area;
 		float slant=max(length(up),1e-5);
-		flight=vec4(spread_out(mass*CURTAIN*body*share/(area+.02),heavy,age0+lag.x),high,side,age0+lag.x);
+		// What is still at the tire lies in one line and is not in the air yet.
+		float left_it=smoothstep(.0,.012,age0+lag.x);
+		flight=vec4(spread_out(mass*CURTAIN*body*share*left_it/(area+.02),heavy,age0+lag.x),high,side,age0+lag.x);
 		place=vec4(slant,dot(aside,up)/slant,area/slant,pulses.x+side*1.7);
 		id=vec2(corner.y,fract(from.x*3.7+from.z*5.3)*.98+1.);
 		return p;
@@ -119,12 +128,14 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	// The room it would fill if every lug threw alike. Where the sheet folds many strips
 	// lie on top of each other and each counts less, or the folds would show as hard lines
 	// and solid bars.
-	float drag=slowed(high,heavy),still=exp(-drag*age);
+	float drag=slowed(mix(kick0,kick1,.5),high,heavy),still=exp(-drag*age);
 	vec3 v=launch(mix(kick0,kick1,.5),left,open,high,side)*still+wind*((1.-still)*high);
 	v.y-=9.81*(1.-still)/drag;
 	float room=length(cross(to-from-v*step_pulse.x,across))+.0012+.03*step_pulse.x;
 	float squeeze=area/room;
-	flight=vec4(spread_out(mass*body*share/room,heavy,age)*min(squeeze,1./squeeze),high,side,age);
+	float folded=clamp(min(squeeze,1./squeeze),.05,1.);
+	face*=folded;
+	flight=vec4(spread_out(mass*body*share/room,heavy,age)*folded,high,side,age);
 	place=vec4(slant,dot(along,across)/slant,area/slant,mix(pulse0,pulse1,k));
 	id=vec2(corner.y,fract(from.x*3.7+from.z*5.3+corner.z*.37)*.98);
 	return p;

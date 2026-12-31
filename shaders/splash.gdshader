@@ -38,12 +38,12 @@ void vertex(){
 	vec3 kick0=vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z);
 	vec3 kick1=COLOR.xyz;
 	float strip_age=MODEL_MATRIX[3].x;
-	vec2 amount=ends(COLOR.w)*4.;
+	vec2 amount=ends(COLOR.w)*MOST;
 	vec2 step_pulse=ends(MODEL_MATRIX[3].y)*vec2(.1,4.);
 	vec2 pulse_turn=ends(MODEL_MATRIX[3].z)*vec2(64.,TAU);
 	float pulse0=pulse_turn.x;
 	vec3 left=vec3(cos(pulse_turn.y),0.,-sin(pulse_turn.y));
-	vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(8.,PI);
+	vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(WIDEST,PI);
 	float girth=ends(abs(INSTANCE_CUSTOM.w)).y;
 	// Seconds of water in this strip. A fast tire hits more of it. A crown leaves in rings, 20 a second.
 	bool ring=step_pulse.x==0.;
@@ -99,7 +99,7 @@ void vertex(){
 			high=clamp(high+.7*(textureLod(cloud_cells,bunch,0.).r-.5),0.,1.);
 			vec3 own_kick=kick*(1.+.4*(textureLod(cloud_cells,bunch+.41,0.).r-.5))*(wild ? mix(.70,1.32,s.z) : mix(.84,1.12,s.z));
 			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.),middle_way=fly(begin,kick,left,open,girth,age,.45,0.,1.);
-			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
+			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(own_kick,high,1.)*age);
 			way.y-=9.81*age;
 			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 			float turned=atan(pace.y,pace.x+1e-4)+2.2*(own.y-.5)*old;
@@ -147,7 +147,7 @@ void vertex(){
 			if(!pushed(open)) high=.25+.75*high;
 			if(drop) high=clamp(high+(UV.y-.5)*mix(.03,.16,r.w)+.02*(bead-.5),0.,1.);
 			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.);
-			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
+			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(own_kick,high,1.)*age);
 			way.y-=9.81*age;
 			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 			vec2 size,along=normalize(pace.xy+vec2(1e-4));
