@@ -19,7 +19,8 @@ internal static partial class Island
 
     internal static Image FlowImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rg8, Flows);
     internal static Image LevelImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.R16, Bytes(Levels));
-    internal static Image ShoreImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rg16, Bytes(Shores));
+    internal static Image ShoreImage() => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba16, Bytes(Shores));
+    internal static Image SwellImage() => Image.CreateFromData(Broad, Broad, false, Image.Format.R16, Bytes(Swells));
 
     internal static Image TintImage()
     {

@@ -5,6 +5,7 @@ extends SceneTree
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Flat = preload("res://tests/fixtures/HandlingPatch.cs")
 const Lane = preload("res://tests/fixtures/WhoopLane.cs")
+const Ford = preload("res://tests/fixtures/FordPatch.cs")
 const Reaction = preload("res://tests/fixtures/reaction.gd")
 const DT := 1. / 120.
 const LOCK := .59
@@ -36,6 +37,7 @@ func run():
 	catching()
 	stunts()
 	digging()
+	skimming()
 	air()
 	repeats()
 	switching()
@@ -319,6 +321,21 @@ func jump(tall: float, long: float, gas: float, lean := 0., stick := 0.) -> Dict
 			stick if since == 0 and not flying and m.p.z > 2. else 0., lean if holds else 0.)
 	out.rides = m.crash_count == 0 and since > 0
 	return out
+
+
+# Water that carries the bike is something to lean on. A current from the side
+# must not lay it over.
+func skimming():
+	var bed := Ford.new()
+	bed.Depth = .8
+	bed.Current = Vector2(1., 0.)
+	var m = rolling(bed, 18.)
+	m.p.y = bed.Level + .4
+	var most := 0.
+	for i in 240:
+		ride(bed, m, .8, 0., 0.)
+		most = maxf(most, absf(m.basis.x.y))
+	expect(most < .1 and m.v.z > 14. and m.crash_count == 0, "skimming across a current it leans by %.2f at %.0f m/s" % [most, m.v.z])
 
 
 func air():

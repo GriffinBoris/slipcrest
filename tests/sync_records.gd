@@ -25,16 +25,11 @@ func offer(key: Vector2i, stamp: int) -> PackedByteArray:
 
 func patch(key: Vector2i, stamp: int, height: int) -> PackedByteArray:
 	var data:=offer(key,stamp)
+	var cells:PackedByteArray=spec.RoomRepairCorner(height)
 	data.resize(11)
 	data[8]=3
-	# First cell has a wide signed value. Fill the other 255 with zeros.
-	data.encode_u16(9,19)
-	data.resize(14)
-	data[11]=251
-	data.encode_s16(12,height)
-	for i in 15: data.append(239)
-	data.append(238)
-	return data
+	data.encode_u16(9,cells.size())
+	return data+cells
 
 
 func invalid():
@@ -61,11 +56,11 @@ func invalid():
 		wrap.encode_u32(EXT+index,4294967295)
 		b.session._frame(b,wrap)
 		expect(not b.sand.tiles,"near-wrap clock rejected")
-	for value in [32767,-32768,96,-96]:
+	for value in [4095,-4096,96,-96]:
 		var bad:=patch(KEY+Vector2i.RIGHT,1,value)
 		b.session._frame(b,frame_with(a,empty+good+bad))
 		expect(not b.sand.tiles and not b.sand.repair.Received,"unsafe last record cancels frame")
-	for size in [0,1,18,20,65535]:
+	for size in [0,1,second.size()-12,second.size()-10,65535]:
 		var short:=second.duplicate()
 		short.encode_u16(9,size)
 		b.session._frame(b,frame_with(a,empty+good+short))

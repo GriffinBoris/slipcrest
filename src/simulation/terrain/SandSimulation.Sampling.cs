@@ -48,8 +48,11 @@ public partial class SandSimulation
     internal double WaterLevel(double x, double z, double clock) => _surface != null
         ? Terrain.Water.Level(x, z, clock + SkyOffset)
         : Owner.water(x, z, -1000) is { Depth: > 0 } water ? water.Surface : double.NegativeInfinity;
-    internal double WaterRise(double x, double z, double vx, double vz) =>
-        _surface == null ? 0 : Terrain.Water.Rise(x, z, vx, vz, SeaClock);
+    internal double WaterCalm(double x, double z) => _surface == null ? WaterLevel(x, z) : Terrain.Water.Calm(x, z, SeaClock);
+    internal (Vector3 Motion, Vector3 Face) WaterSurface(double x, double z, in Wash wash) =>
+        _surface == null ? (new(wash.Flow.X, 0, wash.Flow.Y), Vector3.Up) : Terrain.Water.Surface(x, z, wash, SeaClock);
+
+    internal Lip WaterLip(double x, double z) => _surface == null ? default : Terrain.Water.Lip(x, z, SeaClock);
 
     // Whether water or mud can lie here at all.
     internal bool Soggy(double x, double z) => _surface == null || Island.Soggy(x, z);

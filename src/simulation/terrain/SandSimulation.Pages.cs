@@ -133,7 +133,7 @@ public partial class SandSimulation
         patch.Exposure = Exposure(key);
         double x = (key.X + .5) * Side * Pitch, z = (key.Y + .5) * Side * Pitch;
         // The strip between the lowest trough and the highest run-up.
-        if (_surface != null && Island.Height(x, z) is > -2.4 and < 2.4 && Island.Shore(x, z).X < 330) _shore.Add(patch);
+        if (_surface != null && Island.Height(x, z) is > -2.4 and < 2.4 && Island.Inland(x, z) < 330) _shore.Add(patch);
         _resident.Add(key, patch);
         _lanes.Add(patch);
         Tiles[key] = patch.Height;

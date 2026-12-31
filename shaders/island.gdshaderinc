@@ -10,7 +10,8 @@ global uniform sampler2D island_rock : repeat_disable, filter_linear_mipmap;   /
 global uniform sampler2D island_tint : repeat_disable, filter_linear_mipmap;   // sRGB from afar, then track wear
 global uniform sampler2D island_state : repeat_disable, filter_linear;         // Moisture, loose cover, growth, track
 global uniform sampler2D island_level : repeat_disable, filter_linear;         // Lakes and streams
-global uniform sampler2D island_shore : repeat_disable, filter_linear;         // Metres inland, share of the swell
+global uniform sampler2D island_shore : repeat_disable, filter_linear;         // Metres inland, then the bed the waves passed
+global uniform sampler2D island_swell : repeat_disable, filter_linear;         // Share of the swell
 global uniform sampler2D island_rim_a : repeat_disable, filter_linear;         // Horizon in eight directions
 global uniform sampler2D island_rim_b : repeat_disable, filter_linear;
 
@@ -58,10 +59,13 @@ float track_line(vec2 p){
 }
 // Metres. Below -60 there is no lake or stream near.
 float standing(vec2 p){return textureLod(island_level,coarse_uv(p),0.).r*511.9921875-64.;}
-// Metres from the shoreline, negative at sea, then the share of the swell.
-vec2 shore_at(vec2 p){
-	vec2 s=textureLod(island_shore,coarse_uv(p),0.).rg;
-	return vec2(s.r*4095.9375-2048.,s.g);
+// Metres from the shoreline, negative at sea.
+float inland_at(vec2 p){return textureLod(island_shore,coarse_uv(p),0.).r*4095.9375-2048.;}
+// The same as Shore in Island.cs.
+struct Shore {float inland,share,sill,pass,shelf;};
+Shore shore_at(vec2 p){
+	vec4 s=textureLod(island_shore,coarse_uv(p),0.)*vec4(4095.9375,63.9990234,63.9990234,.249996185)-vec4(2048.,60.,60.,0.);
+	return Shore(s.r,textureLod(island_swell,(p+4104.)/8192.,0.).r,s.g,s.b,s.a);
 }
 // Match Sea.Tide and Sea.Mark.
 float sea_tide(float seconds){return .9*sin(mod(seconds,720.)*(TAU/720.));}

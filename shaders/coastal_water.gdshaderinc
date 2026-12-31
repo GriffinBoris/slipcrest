@@ -19,7 +19,11 @@ vec3 soft_scene(vec2 uv,float reach){
 		+textureLod(scene,uv+px*vec2(1.,-.4),0.).rgb+textureLod(scene,uv-px*vec2(1.,-.4),0.).rgb);
 }
 #endif
+#ifdef BREAKER
+#include "res://shaders/breaker.gdshaderinc"
+#else
 uniform float seconds;
+#endif
 varying vec3 sea_point;
 // Slope of the short wind sea, then how much of the relief the mesh still holds.
 varying vec3 wind_slope;
@@ -41,6 +45,50 @@ vec3 wind_waves(vec2 p){
 	return vec3(dot(high,sin(phase)),dot(slope,vec4(.52,-.83,1.46,-1.95)),dot(slope,vec4(1.31,1.72,2.05,2.60)));
 }
 
+#ifdef BREAKER
+varying vec3 facing;
+varying vec4 fold;    // Share of the picture, white water, how thin the water is, shade in the hollow
+varying vec3 torn;    // How near the end of the lip, then how far the grain has slid down the front
+varying vec4 strand;  // Metres along the crest and round the hollow, how much of it is no longer sea, and the bed
+
+void vertex(){
+	float j=VERTEX.y;
+	Throw w=throw_at(VERTEX.x,VERTEX.z);
+	float shown=w.shown*smoothstep(.90,.93,w.crest.over)*(1.-smoothstep(1.65,1.8,w.crest.over));
+	sea_point=vec3(w.at.x,-30.,w.at.y);
+	facing=vec3(0.,1.,0.);
+	fold=strand=vec4(0.);
+	torn=vec3(0.);
+	// Most crests are not breaking. They cost no more than the look at them.
+	if(w.kept){
+		float high=w.high;
+		vec3 here=outline(w,clamp(j,5.,27.));
+		if(j<5.)here=vec3(-(2.+5./high)*pow(1.-j/5.,1.4),0.,0.);
+		else if(j>27.)here=vec3(w.end+(.4+8./high)*(j-27.)/3.,0.,0.);
+		float top=sea_at(w.at,w.bed,w.shore,seconds,0.).level;
+		vec2 p=w.at-w.out_*here.x*high,d=vec2(4.,0.);
+		Shore under=shore_at(p);
+		float bed=min(base(p),under.sill+.6);
+		Swell sea=sea_at(p,bed,under,seconds,0.);
+		sea_point=vec3(p.x,mix(sea.level,top-high*(1.-here.y),here.z),p.y);
+		seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
+		vec2 slope=sea.slope.x*seaward+sea.slope.y*ALONG;
+		vec2 along=outline(w,clamp(j+.4,5.,27.)).xy-outline(w,clamp(j-.4,5.,27.)).xy;
+		facing=mix(normalize(vec3(-slope.x,1.,-slope.y)),normalize(vec3(w.out_.x*along.y,along.x+1e-5,w.out_.y*along.y)),here.z);
+		float lip=here.z*step(5.5,j)*step(j,17.5),edge=smoothstep(0.,1.5,j)*smoothstep(30.,28.5,j);
+		torn=vec3(lip*(j<13.?(j-5.)/8.:1.-(j-13.)/5.),-w.out_*high*(j<=5.?0.:1.-here.y));
+		// White at the end of the lip and where it lands.
+		float landed=smoothstep(.85,1.,w.fall)*(1.-w.down)*exp(-pow((here.x-REACH)/.35,2.));
+		strand=vec4((piece.x*32./33.+VERTEX.x)*3.,(j-5.)*high*.11,here.z,bed);
+		fold=vec4(shown*edge,max(sea.spill,landed),lip*mix(.45,1.,torn.x),here.z*smoothstep(12.5,17.,j)*smoothstep(27.,20.,j));
+		exposure=under.share;
+		cloud_shadow=shade_at(sea_point);
+	}
+	conditions=vec2(0.,1.);
+	wind_slope=vec3(0.,0.,1.);
+	VERTEX=sea_point;
+}
+#else
 void vertex(){
 #ifdef STANDING_WATER
 	// Lakes and streams have a mesh of their own, one square per survey cell. It is
@@ -56,28 +104,28 @@ void vertex(){
 	// with no mesh rings or separate low-detail water plane.
 	vec2 q=VERTEX.xz;
 	vec3 eye=CAMERA_POSITION_WORLD;
-	float spacing=46.+.94*abs(eye.y)+.24*clamp(shore_at(clamp(eye.xz,-4090.,4090.)).x,0.,512.);
+	float spacing=46.+.94*abs(eye.y)+.24*clamp(inland_at(clamp(eye.xz,-4090.,4090.)),0.,512.);
 	vec2 p=eye.xz+q*spacing/(1.-.996*abs(q));
 	float bed=base(p);
-	vec2 shore=shore_at(p);
-	exposure=shore.y;
+	Shore shore=shore_at(p);
+	exposure=shore.share;
 	vec2 d=vec2(4.,0.);
-	seaward=vec2(shore_at(p-d.xy).x-shore_at(p+d.xy).x,shore_at(p-d.yx).x-shore_at(p+d.yx).x)*.125;
+	seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
 	// Stop displacing waves before neighbouring vertices are too far apart to hold
 	// them. The fragment evaluates the same waves again, out to the horizon.
 	float step_m=1./max(.004,1.-.996*max(abs(q.x),abs(q.y)));
 	step_m*=step_m*spacing/WATER_HALF_GRID;
 	float shape=1.-smoothstep(3.,9.,step_m);
 	float detail=1.-smoothstep(.82,2.87,step_m);
-	Swell wave=sea_at(p,bed,shore,seconds,smoothstep(.7,2.6,step_m));
-	sea_point=vec3(p.x,mix(sea_tide(seconds),wave.level,shape),p.y);
+	Swell wave=sea_at(p,bed,shore,seconds,step_m);
+	sea_point=vec3(p.x,mix(sea_tide(seconds),wave.level,shape)-sunk(wave,seconds),p.y);
 	if(wake_mask!=0 && detail>0.){
 		vec3 page=wake_address(p);
 		if(page.z!=0.)sea_point.y+=detail*swell_heave(page);
 	}
 	Land land=land_at(p);
-	float sea=max(1.-smoothstep(8.,87.,shore.x),step(4000.,max(abs(p.x),abs(p.y))));
-	conditions=vec2(clamp(land.soft.z+.4*land.soft.w,0.,1.)*smoothstep(-30.,20.,shore.x),sea*mix(.35,1.,smoothstep(0.,.2,exposure)));
+	float sea=max(1.-smoothstep(8.,87.,shore.inland),step(4000.,max(abs(p.x),abs(p.y))));
+	conditions=vec2(clamp(land.soft.z+.4*land.soft.w,0.,1.)*smoothstep(-30.,20.,shore.inland),sea*mix(.35,1.,smoothstep(0.,.2,exposure)));
 	wind_slope=vec3(0.,0.,detail);
 	float windy=exposure*(1.-smoothstep(.55,1.05,step_m))*smoothstep(.25,1.3,wave.level-bed)*conditions.y;
 	if(windy>0.){
@@ -89,6 +137,7 @@ void vertex(){
 	cloud_shadow=shade_at(sea_point);
 	VERTEX=sea_point;
 }
+#endif
 
 vec3 view_hit(vec2 uv,mat4 inverse){
 	float d=textureLod(water_depth,uv,0.).r;
@@ -104,6 +153,9 @@ float screen_margin(vec2 uv){
 #endif
 
 void fragment(){
+#ifdef BREAKER
+	if(fold.x<.004)discard;
+#endif
 	vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 	vec3 delta=VERTEX-view_hit(SCREEN_UV,INV_PROJECTION_MATRIX);
 	float thickness=length(delta);
@@ -112,24 +164,47 @@ void fragment(){
 	float marsh=conditions.x;
 	float sea=conditions.y;
 	vec2 p=sea_point.xz;
+#ifdef BREAKER
+	p+=torn.yz;
+#endif
 	vec2 px=abs(dFdx(p)),py=abs(dFdy(p));
 	float grain=max(px.y,py.y);
 	// The waves that carry the mesh, for this pixel.
-	Swell wave=Swell(0.,vec2(0.),0.,0.,0.);
+	Swell wave=Swell(0.,vec2(0.),0.,0.,0.,Crest(0.,0.,0.,0.),Roll(0.,1.,0.,0.));
 	float shelf_y=-60.,inland=-2048.;
 	vec2 stream=vec2(0.);
 #ifdef STANDING_WATER
 	// Two copies of the ripples slide downstream in turn, so that they never tear.
 	stream=(textureLod(island_flow,coarse_uv(p),0.).rg*255.-128.)/16.;
+#elif defined(BREAKER)
+	wave.level=sea_point.y-sea_tide(seconds);
+	wave.broken=wave.spill=fold.y;
 #else
 	if(sea>.01 && span<2400.){
 		shelf_y=textureLod(island_height,fine_uv(p),0.).r*511.9921875-64.;
-		vec2 shore=shore_at(p);
-		inland=shore.x;
+		Shore shore=shore_at(p);
+		inland=shore.inland;
 		wave=sea_at(p,shelf_y,shore,seconds,0.);
 		wave.level-=sea_tide(seconds);
 		wave.slope=wave.slope.x*seaward+wave.slope.y*ALONG;
 	}
+#endif
+#ifdef STANDING_WATER
+	float column=depth;
+#else
+	// Whoever looks up at a wave has no bed behind it. Its own water counts then.
+#ifdef BREAKER
+	shelf_y=strand.w;
+#endif
+	float uphill=smoothstep(-.12,0.,-dot(VIEW,up));
+	float column=max(0.,sea_point.y-shelf_y);
+	depth=mix(depth,min(thickness,column),uphill);
+#ifdef BREAKER
+	// The picture of the bed is no measure for what hangs over it.
+	column=mix(column,mix(mix(8.,2.8,clamp(.4*wave.level,0.,1.)),1.1,fold.z),strand.z);
+	depth=mix(depth,column,strand.z);
+	thickness=mix(thickness,12.,strand.z);
+#endif
 #endif
 	float seen=1.-smoothstep(1.2,5.,grain);
 	// Superpose two oblique trains of short waves. Mip-filter the
@@ -178,6 +253,7 @@ void fragment(){
 
 	}
 	float churn=0.,suspension=0.,heave=0.;
+#ifndef BREAKER
 	if(wake_mask!=0 && span<120.){
 		vec3 page=wake_address(p);
 		if(page.z!=0.){
@@ -192,7 +268,12 @@ void fragment(){
 			suspension=local*(1.-exp(-1.23*response.b))*smoothstep(.012,.21,depth);
 		}
 	}
+#endif
+#ifdef BREAKER
+	vec3 n=normalize(facing+vec3(chop.x,0.,chop.y));
+#else
 	vec3 n=normalize(vec3(chop.x,1.,chop.y));
+#endif
 	NORMAL=face_sky(mat3(VIEW_MATRIX)*n,VIEW,up);
 	float incidence=clamp(dot(NORMAL,VIEW),0.,1.);
 	float fresnel=.0204+.9796*pow(1.-incidence,5.);
@@ -204,6 +285,23 @@ void fragment(){
 	float wind=.64*(cells-.5)+.54*(swell.b-.5)+.43*(long_sea.b-.5);
 	// Where a crest is too thin to see, its foam is an even veil over the bar.
 	float breaker=clamp(mix(.17*wave.broken,1.25*wave.spill*(1.+.7*wind),seen),0.,1.)*sea;
+	// Broken water tumbles. Its lumps roll along with the wave and shade each other.
+	float lump=0.;
+	if(breaker>.02){
+		vec2 turns=fract(seconds*.4+vec2(0.,.5));
+		vec4 big=vec4(0.),small=vec4(0.);
+		for(int i=0;i<2;i++){
+			vec2 rolling=p+seaward*(14.*(turns[i]-.5))+5.3*float(i);
+			float part=1.-abs(2.*turns[i]-1.);
+			vec4 coarse=texture(spectrum,rolling/7.);
+			big+=part*coarse;
+			small+=part*texture(spectrum,turn*rolling/2.3+.4*(coarse.rg-.5));
+		}
+		lump=(big.b+.6*small.b-.8)*2.;
+		vec2 tilt=1.6*min(1.,breaker)*((big.rg-.5)+.8*transpose(turn)*(small.rg-.5));
+		n=normalize(n+vec3(tilt.x,0.,tilt.y));
+		NORMAL=face_sky(mat3(VIEW_MATRIX)*n,VIEW,up);
+	}
 	float lace=smoothstep(.43,.74,bubbles+.36*broad.b+.31*cells);
 	float streak=smoothstep(.27,.78,.89*broad.b+.35*cells+.53*bubbles+wind*.45);
 	// The film thins to nothing up a slope, and foam gathers in lace along it.
@@ -231,29 +329,67 @@ void fragment(){
 	foam=max(foam,far*breaker*(.62+.5*(long_sea.b-.5)));
 	float bar=far*sea*min(1.,2.*exposure)*(1.-smoothstep(-1.,12.,inland))*(1.-smoothstep(1.,12.,-shelf_y));
 	foam=clamp(foam+whitecap,0.,.97);
+#ifdef BREAKER
+	// Water drawn up the hollow carries foam along in lines. Once over the top it
+	// tears into a white curtain.
+	vec4 drawn=texture(spectrum,vec2(strand.x*.21,strand.y*.045-seconds*.11)),line=texture(spectrum,vec2(strand.x*.83+.1*drawn.r,strand.y*.10-seconds*.23));
+	float veins=.55*drawn.a+.45*line.a+.35*(line.b-.5);
+	float curtain=torn.x>0.?1.15*torn.x+.35*smoothstep(0.,.8,strand.z):0.;
+	foam=max(foam,mix(.55*fold.w*smoothstep(.62,.80,veins),smoothstep(1.05,1.45,curtain+veins+.4*smoothstep(.9,1.,strand.z)*fold.y),step(.001,torn.x)));
+#endif
 	float washout=smoothstep(.24,.96,.63*lace+.27*broad.b+.44*cells+.32*fine.a);
 	foam=mix(foam,.94,min(1.,churn)*(.21+.74*washout)*(1.-close));
-	float path=min(thickness,min(depth/max(.33,incidence),12.));
+	// Seen through a steep face the bed is much farther away than the water is deep.
+	float path=min(thickness,min(depth/max(.05,min(max(.33,incidence),-dot(refract(-VIEW,NORMAL,.7502),up))),12.));
+#ifndef STANDING_WATER
+	path=mix(path,min(thickness,12.),uphill);
+#endif
+#ifdef BREAKER
+	path=mix(path,12.,strand.z);
+#endif
 	float silt=smoothstep(.19,.84,marsh);
 	vec3 light_water=vec3(.021,.137,.131);
 	vec3 deep_water=vec3(.004,.031,.054);
-	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,depth));
+	vec3 sea_color=mix(light_water,deep_water,smoothstep(.47,7.,column));
 	sea_color+=vec3(.003,.035,.027)*(max(0.,wave.level)+5.*max(0.,heave))*sea;
 	sea_color+=vec3(.004,.119,.115)*bar;
 	vec3 bog_color=mix(vec3(.145,.078,.033),vec3(.037,.042,.018),smoothstep(.03,.51,depth));
+	// The wall of a wave is drawn out in streaks of thicker and thinner water.
+	float steep=smoothstep(.08,.5,1.-n.y)*sea;
+	float streaks=.5*(broad.b-.5)+.45*(swell.b-.5)+.6*(fine.b-.5);
+#ifdef BREAKER
+	streaks=mix(streaks,1.5*(drawn.b-.5)+.9*(line.b-.5)+.9*(broad.b-.5)+.7*(swell.b-.5),strand.z);
+	steep=max(steep,strand.z);
+#endif
+	streaks=clamp(1.+steep*streaks,.35,1.7);
+	sea_color*=streaks;
 	vec3 tint=mix(sea_color,bog_color,silt);
 	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-cloud_shadow*vec3(.63,.54,.38);
-	vec3 white=vec3(.77,.826,.811)*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
-	white*=heaped((churn+breaker)*close,net);
+	vec3 white=mix(vec3(.77,.826,.811),vec3(.70,.80,.83),min(1.,2.*breaker))*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
+	white*=heaped((churn+breaker)*close,net)*mix(vec3(1.),mix(vec3(.46,.57,.63),vec3(1.04),smoothstep(-.7,.45,lump)),min(1.,breaker));
 	// Crisp facets glint near the shore. Farther out the unresolved waves
 	// spread the same sunlight over a broad, rough lane.
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);
 	SPECULAR=mix(.36,.17,foam);
+	// Light comes through the wall of a wave, and most of it through the top.
+	float thin=.6*clamp(.4*wave.level,0.,1.)*steep*streaks;
 	float alpha=smoothstep(.0,mix(.034,.115,sea),mix(depth,max(0.,ragged),sea));
 	// Sea haze: let the sky through before the mesh ends at the horizon.
 	alpha*=1.-smoothstep(700.,8600.,span);
+#ifdef BREAKER
+	alpha=mix(alpha,1.,strand.z)*fold.x*smoothstep(1.,.93,torn.x+.35*(veins-.5));
+	// The hollow mirrors its own dark roof, not the sky.
+	AO=1.-.4*fold.w;
+	AO_LIGHT_AFFECT=.6;
+	SPECULAR*=1.-.9*fold.w;
+	thin=max(thin,fold.z*streaks);
+#endif
+#ifndef STANDING_WATER
+	// Broken water is white on its far side as well.
+	BACKLIGHT=vec3(.05,.34,.27)*(1.-foam)*thin+vec3(.27,.30,.31)*foam*min(1.,1.5*breaker);
+#endif
 #ifdef WATER_OPTICS
 	// Refract toward the bottom. Reject the foreground and use the
 	// undistorted background if the ray exits this camera's frame.
@@ -321,7 +457,12 @@ void fragment(){
 		}
 		float travel=.27+.052*span;
 		float previous=0.;
-		for(int i=0;i<9;i++){
+		int steps=9;
+#ifdef BREAKER
+		// The wall of a wave mirrors the sky and what lies far behind it.
+		if(strand.z>.1)steps=0;
+#endif
+		for(int i=0;i<steps;i++){
 			vec4 proj=base+travel*advance;
 			if(proj.w<.001)break;
 			vec2 tap=.5+.5*proj.xy/proj.w;

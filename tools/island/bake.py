@@ -5,15 +5,20 @@ cover   2048 x 2048 x 8  4 m   shares of sand, turf, litter, mud, lava, sandston
 tint    2048 x 2048 x 4  4 m   sRGB colour of the bare ground from afar, then how worn a track is
 state   2048 x 2048 x 4  4 m   moisture, loose depth in 1/64 m, growth, spare
 water   2048 x 2048 x 4  4 m   u16 level of lakes and rivers on the height scale, zero for none, then flow x and z in 1/16 m/s
-shore   2048 x 2048 x 4  4 m   u16 metres inland = raw / 16 - 2048, share of the ocean swell that reaches this shore, spare
+shore   2048 x 2048 x 4  4 m   u16 each: metres inland = raw / 16 - 2048, the shallowest water a wave has passed on its way
+        here = raw / 1024 - 60, the same 24 m farther out, how steeply the bed comes up = raw / 262144
+swell   512 x 512       16 m   u16, share of the ocean swell that comes in here
+fronts  i32 count, i32 points in each, then x, z of every point, the way out to sea and between which distances from the shore a
+        wave can curl as f32, 3 m apart, sixty metres off the coast
 tracks  i32 count, i32 points in each, then x, z and height of every point as f32, 2 m apart
 
 Row j and column i of every file lie at x = -4096 + step * i, z = -4096 + step * j."""
-import ctypes, sys, time
+import ctypes, hashlib, sys, time
 import numpy as np
 from PIL import Image
 T0 = time.time()
 from shape import *
+import surf
 OUT = HERE.parent.parent / 'assets' / 'island'
 
 def finer(a):
@@ -137,25 +142,28 @@ print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t
 OUT.mkdir(parents=True, exist_ok=True)
 u8 = lambda a: np.clip(np.rint(a), 0, 255).astype(np.uint8)
 scale = lambda a: np.clip(np.rint((a + 64) * 128), 0, 65535).astype('<u2')
-scale(np.maximum(H2, -60)).tofile(OUT / 'height.bin')
 q = np.moveaxis(share, 0, 2) * 255; low = np.floor(q); need = (255 - low.sum(2)).astype(int); order = np.argsort(-(q - low), 2); rank = np.argsort(order, 2); (low + (rank < need[..., None])).astype(np.uint8).tofile(OUT / 'cover.bin')
 np.dstack([u8(tint * 255), u8(wear4 * 255)]).tofile(OUT / 'tint.bin')
-with open(OUT / 'tracks.bin', 'wb') as out:
-    out.write(np.array([len(tracks)] + [len(t) for t in tracks], '<i4').tobytes()); [out.write(t.tobytes()) for t in tracks]
 np.dstack([u8(moisture * 255), u8(loose * 64), u8(growth * 255), np.zeros((N, N), np.uint8)]).tofile(OUT / 'state.bin')
 some = np.where(stand[::2, ::2] > 0, scale(stand[::2, ::2]), 0).astype('<u2'); flow = lambda a: np.where(near[::2, ::2] < 14, np.clip(np.rint(a[::2, ::2] * 16), -127, 127), 0).astype(np.int8)
 np.dstack([some.view(np.uint8).reshape(N, N, 2), flow(fx).view(np.uint8), flow(fz).view(np.uint8)]).tofile(OUT / 'water.bin')
-# bars off Long Beach gather the swell at three spots
-bars = smooth(1500, 1900, X) * sum(np.exp(-((Y - at) / 160) ** 2) for at in (-760, 560, 1380))
-swell = np.clip(.27 * bars + .32 + .68 * np.maximum(smooth(-500, -1300, X) * smooth(1900, 900, Y), smooth(1300, 2000, X) * smooth(2500, 1700, Y) * .4) + .3 * smooth(-1700, -2100, Y), 0, 1) * (1 - .75 * smooth(-900, 1500, Y) * smooth(1300, 600, abs(X + 100))) * (1 - .94 * smooth(620, 420, R) * smooth(-2400, -2000, X))
 # from the water's edge itself, leaving out the stacks and pools that stand off it
 above = H2 > 0; above[np.repeat(np.repeat((stack > 2) & (land <= 0), 2, 0), 2, 1)] = False
 def away(mask): m = np.ascontiguousarray(mask.astype(np.uint8)); out = np.empty(mask.shape, np.float32); C.distance(P(m), P(out), len(m)); return out * 2
 def big(mask):
     """Drop patches less than 24 m across."""
     return away(away(~mask) > 12) < 12.1
-above = big(above); above = ~big(~above); inshore = (away(~above) - away(above))[::2, ::2]
-np.dstack([np.clip(np.rint((inshore + 2048) * 16), 0, 65535).astype('<u2').view(np.uint8).reshape(N, N, 2), u8(255 * swell), np.zeros((N, N), np.uint8)]).tofile(OUT / 'shore.bin')
+above = big(above); above = ~big(~above); far = away(~above) - away(above); inshore = far[::2, ::2]
+swell = np.sqrt(surf.heights() / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
+H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); scale(np.maximum(H2, -60)).tofile(OUT / 'height.bin')
+sill, passed, shelf = surf.shoal(np.where(stack > .1, depth, H2[::2, ::2]), inshore); u16 = lambda a: np.clip(np.rint(a), 0, 65535).astype('<u2')
+np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60) * 1024), u16(shelf * 262144)]).tofile(OUT / 'shore.bin'); u16(65535 * swell[::4, ::4]).tofile(OUT / 'swell.bin')
+def lines(name, rows):
+    with open(OUT / name, 'wb') as out: out.write(np.array([len(rows)] + [len(r) for r in rows], '<i4').tobytes()); [out.write(r.tobytes()) for r in rows]
+lines('tracks.bin', tracks); breaks = surf.fronts(inshore, sill, shelf, swell); lines('fronts.bin', breaks)
+# tools/check compares this with the scripts, so an old survey is noticed.
+(OUT / 'sources.txt').write_text(hashlib.sha256(b''.join(f.read_bytes() for f in sorted(HERE.glob('*.[pc]*')))).hexdigest() + '\n')
+print('curling coast km', round(sum(map(len, breaks)) * .003, 1), 'in', len(breaks))
 print('land km2', round(float((H2 > 0).mean() * 8.192 ** 2), 2), 'peak', round(float(H2.max())), 'lowest', round(float(H2.min())), round(time.time() - T0, 1), 's')
 if '--proof' in sys.argv:
     gy, gx = np.gradient(H2, 2.); nz = 1 / np.sqrt(1 + gx * gx + gy * gy); sh = np.clip((gx * .55 + gy * .55 + .63) * nz, 0, 1)[::2, ::2, None]

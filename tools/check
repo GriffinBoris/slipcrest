@@ -2,6 +2,7 @@
 """Run Godot once per suite. Keep import and the shipping probe exclusive."""
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 import os
 import re
@@ -33,6 +34,7 @@ SUITES = {
         "rolling": "Rolling",
         "mud": "Mud",
         "water": "Water",
+        "surf_ride": "Surf ride",
         "grime": "Grime",
         "ford_dynamics": "Ford dynamics",
         "drivetrain": "Drivetrain",
@@ -154,6 +156,12 @@ def run(name, args, marker=None, *, timeout=600):
 LAN_PORT = Lock()
 
 
+def survey_is_current():
+    stamp = ROOT / "assets/island/sources.txt"
+    sources = sorted((ROOT / "tools/island").glob("*.[pc]*"))
+    return stamp.exists() and stamp.read_text().strip() == sha256(b"".join(f.read_bytes() for f in sources)).hexdigest()
+
+
 def suite(case):
     name, title = case
     marker = rf"^{re.escape(title)}: [0-9]+ checks, 0 failures"
@@ -182,6 +190,8 @@ if __name__ == "__main__":
     if options.invert:
         groups = set(SUITES) - groups
     cases = [case for group, suites in SUITES.items() if group in groups for case in suites.items()]
+    if not survey_is_current():
+        raise SystemExit("assets/island was not baked by the scripts in tools/island. Run python3 tools/island/bake.py.")
     BUILD.mkdir(exist_ok=True)
     (BUILD / ".gdignore").touch()
     if "core" in groups:

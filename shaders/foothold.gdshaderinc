@@ -16,7 +16,7 @@ Foot foot_at(vec3 at){
 	vec4 soft=textureLod(island_cover,uv,0.),hard=textureLod(island_rock,uv,0.);
 	// As in ground.gdshader: wet from below, by the tide and beside lakes and streams.
 	float height=at.y-foot.over,damp=textureLod(island_state,uv,0.).r,level=standing(at.xz);
-	if(height<4.5 && shore_at(at.xz).x<400.)level=max(level,tide_mark(surf_seconds));
+	if(height<4.5 && inland_at(at.xz)<400.)level=max(level,tide_mark(surf_seconds));
 	damp=max(damp,1.-smoothstep(.12,.85,height-level));
 	foot.soak=vec2(smoothstep(.12,.92,damp),clamp(soft.x+.5*soft.y+.5*soft.z+.8*soft.w+.45*hard.w+.3*hard.z+.12*(hard.x+hard.y),0.,1.));
 	return foot;

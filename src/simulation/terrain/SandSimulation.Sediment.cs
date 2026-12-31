@@ -28,7 +28,7 @@ public partial class SandSimulation
             double high = double.NegativeInfinity;
             for (int j = 0; j < samples; j++)
             {
-                waves[j] = Sea.Elevation(x, z, h, shore.X, shore.Y, SeaClock - j * interval / samples, out _);
+                waves[j] = Sea.At(x, z, h, shore, SeaClock - j * interval / samples).Level;
                 high = Max(high, waves[j]);
             }
             for (int i = 0; i < 64; ++i)

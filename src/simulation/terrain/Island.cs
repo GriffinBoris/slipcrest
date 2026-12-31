@@ -4,6 +4,12 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Terrain;
 
+/// <summary>A place on the coast in metres: how far inland of the mean waterline it
+/// lies, negative at sea, the share of the ocean swell that comes in there, the height
+/// of the shallowest bed a wave has passed on its way, the same twenty-four metres
+/// farther out, and how steeply the bed comes up.</summary>
+internal readonly record struct Shore(double Inland, double Share, double Sill, double Pass, double Shelf);
+
 /// <summary>The survey of Slipcrest Island, written by tools/island/bake.py.
 /// Metres, X east, Z south, mean sea level at zero. One copy serves every world.
 /// shaders/island.gdshaderinc reads the same bytes with the same filters: a
@@ -11,7 +17,7 @@ namespace Slipcrest.Simulation.Terrain;
 /// four-metre layers.</summary>
 internal static partial class Island
 {
-    internal const int Half = 4096, Fine = 4096, Coarse = 2048;
+    internal const int Half = 4096, Fine = 4096, Coarse = 2048, Broad = 512;
     /// <summary>The seabed beyond the survey.</summary>
     internal const double Abyss = -60;
     private const double Edge = Half - 2;
@@ -22,7 +28,7 @@ internal static partial class Island
     private static readonly byte[] Shares = Bare(Read("cover", Coarse * Coarse * 8));
     private static readonly byte[] Flows = new byte[Coarse * Coarse * 2];
     private static readonly ushort[] Levels = Pools(Read("water", Coarse * Coarse * 4));
-    private static readonly ushort[] Shores = Coast(Read("shore", Coarse * Coarse * 4));
+    private static readonly ushort[] Shores = Words(Read("shore", Coarse * Coarse * 8)), Swells = Words(Read("swell", Broad * Broad * 2));
 
     internal static byte[] Read(string name, int length)
     {
@@ -121,11 +127,27 @@ internal static partial class Island
     /// <summary>Metres of loose material over whatever a wheel cannot dig.</summary>
     internal static double Loose(double x, double z) => new Spot(x, z).Of(States, 4, 1) / 64;
 
-    /// <summary>X is metres inland from the mean waterline, negative at sea. Y is the share of the ocean swell that arrives.</summary>
-    internal static Vector2 Shore(double x, double z)
+    internal static Shore Shore(double x, double z)
     {
         var spot = new Spot(x, z);
-        return new((float)(spot.Of(Shores, 2, 0) / 16 - 2048), (float)(spot.Of(Shores, 2, 1) / 65535));
+        return new(spot.Of(Shores, 4, 0) / 16 - 2048, Swell(x, z), spot.Of(Shores, 4, 1) / 1024 - 60, spot.Of(Shores, 4, 2) / 1024 - 60,
+            spot.Of(Shores, 4, 3) / 262144);
+    }
+
+    /// <summary>Metres from the mean waterline, negative at sea.</summary>
+    internal static double Inland(double x, double z) => new Spot(x, z).Of(Shores, 4, 0) / 16 - 2048;
+
+    /// <summary>The way to the shore, or from it to the hills, as a unit vector.</summary>
+    internal static Vector2 Ashore(double x, double z) =>
+        new Vector2((float)(Inland(x + 6, z) - Inland(x - 6, z)), (float)(Inland(x, z + 6) - Inland(x, z - 6))).Normalized();
+
+    /// <summary>The share of the ocean swell that arrives, from 0 to 1.</summary>
+    internal static double Swell(double x, double z)
+    {
+        double u = Clamp((x + Half) / 16, 0, Broad - 1.000001), v = Clamp((z + Half) / 16, 0, Broad - 1.000001);
+        int at = (int)u + (int)v * Broad;
+        (u, v) = (u - (int)u, v - (int)v);
+        return Mix(Mix(Swells[at], Swells[at + 1], u), Mix(Swells[at + Broad], Swells[at + Broad + 1], u), v) / 65535;
     }
 
     /// <summary>The level of a lake or stream at this point, even where the bed
@@ -183,15 +205,10 @@ internal static partial class Island
         return level;
     }
 
-    // Two channels of sixteen bits, as the graphics card reads them.
-    private static ushort[] Coast(byte[] shore)
+    private static ushort[] Words(byte[] data)
     {
-        var level = new ushort[Coarse * Coarse * 2];
-        for (int i = 0; i < level.Length; i += 2)
-        {
-            level[i] = (ushort)(shore[2 * i] | shore[2 * i + 1] << 8);
-            level[i + 1] = (ushort)(shore[2 * i + 2] * 257);
-        }
-        return level;
+        var words = new ushort[data.Length / 2];
+        Buffer.BlockCopy(data, 0, words, 0, data.Length);
+        return words;
     }
 }

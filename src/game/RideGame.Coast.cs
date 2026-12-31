@@ -16,18 +16,18 @@ public partial class Machine
     private Stranding _stranding;
 
     // Remember the last dry ground of each rider. Only sinking brings a machine
-    // back: one that still has speed is skimming or punching through a wave. This
-    // works for a stopped or crashed machine as well as one under power.
+    // back: one that still has speed is skimming, and a wave that breaks over it
+    // drains again. A fall is seen to its end first.
     internal bool SeekShore(double dt)
     {
         if (sand.soil.Under(p.X, p.Z, p.Y)) return false;
         var at = new Vector2(p.X, p.Z);
-        double level = sand.soil.WaterLevel(p.X, p.Z), under = level - p.Y;
+        double under = sand.soil.WaterCalm(p.X, p.Z) - p.Y;
         if (grounded && disabled == 0 && !(_stranding.Landing?.DistanceSquaredTo(at) <= 9) && Landing(at))
             _stranding.Landing = at;
         double carried = Smooth(4, 9, new Vector2(v.X, v.Z).Length());
         _stranding.Flooding = Max(0, _stranding.Flooding + dt * (under > .08 ? 1 - carried : -2));
-        if (under < .59 + .6 * carried && _stranding.Flooding < .45) return false;
+        if (disabled > 0 ? _stranding.Flooding < 2 : under < .59 + .6 * carried && _stranding.Flooding < .45) return false;
         ReturnToLand();
         return true;
     }

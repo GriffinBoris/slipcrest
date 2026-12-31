@@ -16,7 +16,7 @@ public partial class Strewn : Node3D
 
     /// <summary>The same from the survey of the island.</summary>
     internal static Land Survey(double x, double z) => new(Island.Tint(x, z).SrgbToLinear(), (float)Island.Share(x, z, Soil.Sand), (float)Island.Share(x, z, Soil.Lava),
-        (float)Island.Share(x, z, Soil.Sandstone), (float)Island.Share(x, z, Soil.Salt), (float)Island.Moisture(x, z), Island.Shore(x, z).X, (float)Island.Wear(x, z));
+        (float)Island.Share(x, z, Soil.Sandstone), (float)Island.Share(x, z, Soil.Salt), (float)Island.Moisture(x, z), (float)Island.Inland(x, z), (float)Island.Wear(x, z));
 
     /// <summary>A place under consideration. Slope is the rise per metre, Down points
     /// down it and Draw is a number between zero and one that belongs to the square.</summary>

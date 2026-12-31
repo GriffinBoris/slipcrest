@@ -153,7 +153,6 @@ public partial class VehicleDynamics
         Buoyed = _mire = 0;
         double leftWake = 0, rightWake = 0;
         double fore = double.NegativeInfinity, aft = fore;
-        _swell = 0;
         // Both wheels of an axle must see the bar where the last tick left it.
         double nose = _quad ? _wheels[0].compression - _wheels[1].compression : 0;
         double tail = _quad ? _wheels[2].compression - _wheels[3].compression : 0;
@@ -170,8 +169,9 @@ public partial class VehicleDynamics
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
-                if (Max(fore, aft) == double.NegativeInfinity) _swell = sand.WaterRise(center.X, center.Z, v.X, v.Z);
-                _current = new(wash.Flow.X, 0, wash.Flow.Y);
+                if (Max(fore, aft) == double.NegativeInfinity) (_current, _face) = sand.WaterSurface(center.X, center.Z, wash);
+                (_current.X, _current.Z) = (wash.Flow.X, wash.Flow.Y);
+                _shear = new(wash.Shear.X, 0, wash.Shear.Y);
                 if (w.front) fore = Max(fore, wash.Surface);
                 else aft = Max(aft, wash.Surface);
             }
@@ -231,7 +231,7 @@ public partial class VehicleDynamics
                 // The leg carries both the ground and the water. A tire that rides
                 // up on the water presses less and less on the bed and loses its
                 // grip there as it goes.
-                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X), water, motion.Y - _swell);
+                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X), water, (motion - _current).Dot(_face));
                 double strut = Strut - load * up - Float * basis.Y.Y;
                 w.bend = Bend;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
@@ -262,7 +262,7 @@ public partial class VehicleDynamics
                     push = tire.Dot(fwd) + rolling;
                 }
                 else w.stand = w.hit;
-                var body = n * (float)load + basis.Y * (float)strut + Vector3.Up * (float)Float;
+                var body = n * (float)load + basis.Y * (float)strut + _face * (float)Float;
                 Force += body + tire;
                 double lever = radius * Mix(.53, 1, Min(1, Wall));
                 Moment += leg.Cross(body) + (leg - n * (float)lever).Cross(tire);
@@ -295,8 +295,8 @@ public partial class VehicleDynamics
             else
             {
                 w.sink = w.caught = w.side_force = w.loose = w.moisture = w.strike = 0;
-                Carry(w, double.NegativeInfinity, motion.Y, 1, (w.front ? nose : tail) * Sign(w.anchor.X), water, motion.Y - _swell);
-                var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + Vector3.Up * (float)Float;
+                Carry(w, double.NegativeInfinity, motion.Y, 1, (w.front ? nose : tail) * Sign(w.anchor.X), water, (motion - _current).Dot(_face));
+                var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + _face * (float)Float;
                 Force += leg;
                 Moment += (arm + basis.Y * (float)w.compression).Cross(leg);
             }
@@ -321,6 +321,7 @@ public partial class VehicleDynamics
         }
         _draft = Max(fore, aft) - position.Y + Com;
         if (Max(fore, aft) > position.Y - Com) Ford(basis, position, v, spin, fore, aft);
+        Drench(sand, basis, position, v, spin, fore, aft);
         Moment += basis * (Reaction - (basis.Transposed() * spin).Cross(_momentum));
         Buoyed /= _mass * 9.81;
     }
@@ -348,7 +349,7 @@ public partial class VehicleDynamics
         var motion = velocity + spin.Cross(lever) - _current;
         var left = Sideways(tire, basis);
         var forward = left.Cross(Vector3.Up);
-        var push = Stroke(tire, wet, motion, left, _swell - motion.Y - tire.hop);
+        var push = Stroke(tire, wet, motion, left, -motion.Dot(_face) - tire.hop);
         // A leaning tread throws the water to its low side.
         double across = push.Across + .6 * push.Lift * basis.Y.Dot(left);
         var force = forward * (float)push.Along + left * (float)across;

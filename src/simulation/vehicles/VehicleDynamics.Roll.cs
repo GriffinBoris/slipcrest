@@ -40,7 +40,7 @@ public partial class VehicleDynamics
         Moment = Surface = Reaction = _hanging = default;
         Contacts = Fronts = 0;
         RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = Excavation = 0;
-        Buoyed = _mire = _swell = 0;
+        Buoyed = _mire = 0;
         double leftWake = 0, rightWake = 0, fore = double.NegativeInfinity, aft = fore;
         // Both wheels of an axle must see the bar where the last tick left it.
         double nose = _quad ? _wheels[0].compression - _wheels[1].compression : 0;
@@ -61,8 +61,9 @@ public partial class VehicleDynamics
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
-                if (Max(fore, aft) == double.NegativeInfinity) _swell = sand.WaterRise(center.X, center.Z, Velocity.X, Velocity.Z);
-                _current = new(wash.Flow.X, 0, wash.Flow.Y);
+                if (Max(fore, aft) == double.NegativeInfinity) (_current, _face) = sand.WaterSurface(center.X, center.Z, wash);
+                (_current.X, _current.Z) = (wash.Flow.X, wash.Flow.Y);
+                _shear = new(wash.Shear.X, 0, wash.Shear.Y);
                 if (w.front) fore = Max(fore, wash.Surface);
                 else aft = Max(aft, wash.Surface);
             }
@@ -90,10 +91,11 @@ public partial class VehicleDynamics
             {
                 w.sink = w.caught = w.loose = w.moisture = w.strike = 0;
                 w.stand = default;
-                Carry(w, double.NegativeInfinity, falling.Y, 1, bar, water, falling.Y - _swell);
-                var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + Vector3.Up * (float)Float;
+                Carry(w, double.NegativeInfinity, falling.Y, 1, bar, water, (falling - _current).Dot(_face));
+                var spring = basis.Y * (float)(Strut - Float * basis.Y.Y);
+                var leg = spring + _face * (float)Float;
                 Force += leg;
-                _hanging += leg;
+                _hanging += spring;
                 Moment += hub.Cross(leg);
                 Grip(w, 0, 0, Crust, 0, 0, 0, default, default, drive - water.Load * radius, brake);
             }
@@ -128,7 +130,7 @@ public partial class VehicleDynamics
                 double strike = Smooth(2, 8, -approach);
                 w.strike = Max(w.strike, strike);
                 LandingSpeed = Max(LandingSpeed, -closing);
-                double load = Carry(w, reach - bed, closing, up, bar, water, falling.Y - _swell);
+                double load = Carry(w, reach - bed, closing, up, bar, water, (falling - _current).Dot(_face));
                 hub = arm + basis.Y * (float)w.compression;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
 
@@ -146,7 +148,7 @@ public partial class VehicleDynamics
                 double across = (heap + .2 * berm) * side / pace * edge;
                 double ahead = (.04 + .42 * Sqrt(deep) * flow) * Clamp(along * 2, -1, 1);
                 var tire = fwd * (float)(grip.X - Purchase(load) * ahead) + left * (float)(grip.Y - Purchase(load) * across);
-                var body = n * (float)load + basis.Y * (float)(Strut - load * up - Float * basis.Y.Y) + Vector3.Up * (float)Float;
+                var body = n * (float)load + basis.Y * (float)(Strut - load * up - Float * basis.Y.Y) + _face * (float)Float;
                 Force += body + tire;
                 Moment += hub.Cross(body) + (hub - n * (float)radius).Cross(tire);
 
@@ -176,6 +178,7 @@ public partial class VehicleDynamics
         }
         _draft = Max(fore, aft) - Position.Y + Com;
         if (Max(fore, aft) > Position.Y - Com) Ford(basis, Position, Velocity, Spin, fore, aft);
+        Drench(sand, basis, Position, Velocity, Spin, fore, aft);
         Buoyed /= Mass * Gravity;
     }
 
