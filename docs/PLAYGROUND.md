@@ -22,6 +22,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | Gravel Pit | Ride the motocross loop on the floor, then try the three climbs up the walls. |
 | Fern Swamp | Stay on the grassy backs between the pools, or find out how deep the mud gets. |
 | Cauldron Rim | Pick one of three ways from the volcano down to the sea. Change over wherever they meet. |
+| Stone Quarry | Wind down the haul road to the flooded pit, drop straight over the benches, or jump into the deep water from the first one. |
 
 ## Places and trails
 
