@@ -83,28 +83,38 @@ void vertex(){
 		VERTEX=vec3(0.);
 		if(UV.x<air*(.3+.7*full) && age>.004){
 			// One in four has come loose. Its drops fly wide around the rest, each cluster its own way.
-			bool loose=fract(r.w*7.3)<.25;
-			float share=fract(UV.x+lot+.08*r.y),side=(r.z+s.y-1.)*(loose ? 1.7 : 1.);
+			// The others go the same way sooner or later, and until then they grow unlike: a few
+			// large ragged bodies among many scraps.
+			bool wild=fract(r.w*7.3)<.25;
+			vec4 own=chances(id+43.1);
+			float old=smoothstep(.03,.18,age),loose=wild ? 1. : max(smoothstep(0.,.3,age-mix(.10,.9,own.x)),old*smoothstep(.42,.15,own.z));
+			float share=fract(UV.x+lot+.08*r.y),side=(r.z+s.y-1.)*(wild ? 1.7 : 1.);
 			float high=share<.5 ? sqrt(.5*share) : 1.-sqrt(.5-.5*share);
 			high=pushed(open) ? high*.8 : .14+.86*high;
-			vec3 begin=mix(from,to,k),kick=mix(kick0,kick1,clamp(k,0.,1.)),own_kick=kick*(loose ? mix(.70,1.32,s.z) : mix(.84,1.12,s.z));
+			vec3 begin=mix(from,to,k),kick=mix(kick0,kick1,clamp(k,0.,1.));
+			// Neighbours draw together into bodies and leave gaps between them. The pattern stays
+			// where the water left, and whole waves of it fit into 64 metres.
+			vec2 bunch=fract(begin.xz/64.)*11.+high*vec2(.23,.31);
+			high=clamp(high+.7*(textureLod(cloud_cells,bunch,0.).r-.5),0.,1.);
+			vec3 own_kick=kick*(1.+.4*(textureLod(cloud_cells,bunch+.41,0.).r-.5))*(wild ? mix(.70,1.32,s.z) : mix(.84,1.12,s.z));
 			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.),middle_way=fly(begin,kick,left,open,girth,age,.45,0.,1.);
 			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
 			way.y-=9.81*age;
 			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
-			vec2 along=normalize(pace.xy+vec2(1e-4));
-			float grown=(.05+.06*s.w+(.030+.045*r.w)*length(way)*min(age,.8))*(loose ? 1.5 : 1.);
-			vec2 size=grown*vec2(1.+min(2.2,.20*length(pace.xy)),.9);
+			float turned=atan(pace.y,pace.x+1e-4)+2.2*(own.y-.5)*old;
+			vec2 along=vec2(cos(turned),sin(turned));
+			float grown=(.05+.06*s.w+(.030+.045*r.w)*length(way)*min(age,.8))*(1.+.5*loose)*mix(1.,.6+1.3*own.z*own.z*own.z,old);
+			vec2 size=grown*vec2(1.+min(2.2,.20*length(pace.xy))*mix(1.,own.w,old),.9);
 			// The core is solid. Towards its rim and its top a throw breaks up.
 			float cover=full*(1.7-.7*abs(side)-1.6*abs(high-.45))*smoothstep(.004,.05,age)*(1.-smoothstep(1.2,1.9,age))*smoothstep(1.5,4.5,-seen.z);
-			if(loose) cover=min(cover,.34);
+			cover=mix(cover,min(cover,.34),loose);
 			if(cover>.01 && p.y-from.y>-.12-size.y && seen.z<-.5){
 				flow=corner*size;
 				vec2 put=along*flow.x+vec2(-along.y,along.x)*flow.y;
 				seen.xy+=put;
 				vec3 at=(INV_VIEW_MATRIX*vec4(seen,1.)).xyz,off=at-middle_way;
 				// Some of it is still drawn out into strings.
-				cells=vec3(size.y*(2./ACROSS)*vec2(1.25+1.3*smoothstep(.6,.9,s.x),1.),floor(r.y*97.));
+				cells=vec3(clamp(size.y,.15,.36)*(2./ACROSS)*vec2(1.25+1.3*smoothstep(.6,.9,s.x),1.),floor(r.y*97.));
 				// The side of the throw that is turned to the sun is white, the other lies in its shade.
 				state=vec4(cover,at.y-from.y,age,.5+.5*dot(off,key_ray)/(.10+.16*length(kick)*age+.5*open.x*age));
 				vec3 still=off+begin-vec3(64.*floor(from.x/64.),from.y,64.*floor(from.z/64.));
@@ -244,8 +254,12 @@ void fragment(){
 		look.a*=cover*(1.-smoothstep(.20,.48,age))*smoothstep(.02,.16,abs(dot(normalize(NORMAL),VIEW)));
 	}
 	else if(kind==CLUSTER){
-		float rim=dot(corner,corner);
+		float rim=dot(corner,corner),old=smoothstep(.03,.18,state.z);
 		if(rim>1.) discard;
+		// What has flown for a while is torn on every side.
+		vec2 shape=corner*.21+cells.z*vec2(.37,.61);
+		float ragged=field(shape)*.62+field(shape*2.7)*.38;
+		rim=max(rim+2.6*old*(.50-ragged),smoothstep(.55,1.,rim)*old);
 		// The whole throw has thick and thin places. Where it is thin no drops fly.
 		float large=field(at_pattern*vec2(.8,1.)),lump=field(at_pattern*vec2(2.4,2.9)+.37);
 		float dense=min(1.,state.x*1.5*smoothstep(.34,.60,.5*large+.5*lump+.22*(state.x-.7)+.25*smoothstep(.25,.0,state.z)))*clamp(1.3-1.3*rim-1.4*(.55-lump),0.,1.);
