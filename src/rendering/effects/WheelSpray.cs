@@ -30,10 +30,14 @@ public partial class WheelSpray : Node3D
     internal static ShaderMaterial Material(string name, int priority) =>
         new() { Shader = GD.Load<Shader>($"res://shaders/{name}.gdshader"), RenderPriority = priority };
 
+    public WheelSpray()
+    {
+        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water }) AddChild(batch);
+    }
+
     public override void _Ready()
     {
         Detail(false);
-        foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water }) AddChild(batch);
         var shade = Sheets.Shade("res://shaders/roost_shadow.gdshader");
         _shade = (ShaderMaterial)shade.MaterialOverride;
         AddChild(shade);
