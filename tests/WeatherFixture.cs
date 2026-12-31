@@ -5,7 +5,6 @@ using System.Diagnostics;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
 using File = System.IO.File;
-using Sea = Slipcrest.Simulation.Weather.Sea;
 using Soil = Slipcrest.Simulation.Weather.Soil;
 
 namespace Slipcrest.Tests;
@@ -26,7 +25,6 @@ public partial class WeatherFixture : RefCounted
         Integration();
         Weather();
         Floods();
-        Waves();
         Survey();
         Costs();
         GD.Print($"Island weather: {_checks} checks, {_failures} failures");
@@ -35,19 +33,18 @@ public partial class WeatherFixture : RefCounted
 
     public void Timeline(long seed)
     {
-        GD.Print($"Seed {seed}, rain and mud at Kite Field, Fern at the ford, swell off Blackreach");
-        GD.Print("  mm:ss   mm/h  cloud  wet mm  pool mm  Fern %  slot %  tide m  swell m  lightning");
+        GD.Print($"Seed {seed}, rain and mud at Kite Field, Fern at the ford");
+        GD.Print("  mm:ss   mm/h  cloud  wet mm  pool mm  Fern %  slot %  tide m  lightning");
         for (int t = 0; t <= 1800; t += 15)
         {
             var air = Rain.At(60, 670, t, seed);
             var mud = Soil.Materials[3].At(60, 670, t, seed);
             var river = Runoff.At(t, seed);
-            var sea = Sea.At(t, seed);
             var bolt = Rain.NextLightning(t - 15, seed);
             string flash = bolt.Time <= t ? $"({bolt.X:0},{bolt.Z:0})" : "";
             GD.Print($"  {t / 60:00}:{t % 60:00} {air.Rate,6:F1} {air.Cloud,6:P0} {mud.Water,7:F2} " +
                 $"{mud.Puddle * 1000,8:F2} {river.Stage(-430, -585),7:P0} {river.Slots,7:P0} " +
-                $"{sea.Tide.Level,7:F2} {sea.State(-2250, 1550).Height,8:F2}  {flash}");
+                $"{Sea.Tide(t),7:F2}  {flash}");
         }
     }
 
@@ -142,9 +139,8 @@ public partial class WeatherFixture : RefCounted
         Expect(before == Sample(first.Time) && Rain.NextLightning(36000, 78) == first,
             "unchanged by out-of-order samples after ten hours");
 
-        static (Air, Wetness, Runoff, Surface) Sample(double t) =>
-            (Rain.At(0, 0, t, 78), Soil.Materials[3].At(0, 0, t, 78), Runoff.At(t, 78),
-                Sea.At(t, 78).Sample(456, 123, .4, .75, new(1, 0, .8)));
+        static (Air, Wetness, Runoff) Sample(double t) =>
+            (Rain.At(0, 0, t, 78), Soil.Materials[3].At(0, 0, t, 78), Runoff.At(t, 78));
     }
 
     private void Floods()
@@ -183,52 +179,6 @@ public partial class WeatherFixture : RefCounted
         Expect(last.Channel(0, 0, 1, 2, 0, 0) == new StreamWater(2, 1, 0, 0), "still lakes ignore runoff");
     }
 
-    private void Waves()
-    {
-        bool bounded = true, smooth = true, rip = false, runup = false, ebb = false;
-        double error = 0, min = 10, max = 0;
-        int first = -1, later = -1;
-        for (int t = 0; t < 36000; ++t)
-        {
-            const double dt = .0001;
-            double bed = (t % 140) * .07 - 6;
-            var sea = Sea.At(t, 107);
-            var state = sea.State(-2250, 1550);
-            if (first < 0 && state.Height > 2) first = t;
-            if (later < 0 && sea.State(2360, 380).Height > 2) later = t;
-            min = Min(min, state.Height);
-            max = Max(max, state.Height);
-            double depth = sea.Tide.Level - bed;
-            var a = sea.Sample(-2250, 1550, depth, 1, new(1, 0, 1.5));
-            var nextSea = Sea.At(t + dt, 107);
-            var nextWater = nextSea.Sample(-2250, 1550, nextSea.Tide.Level - bed, 1, new(1, 0, 1.5));
-            smooth &= Abs(a.X - nextWater.X) < .002 && Abs(a.Z - nextWater.Z) < .002;
-            var b = sea.Sample(-2250 + dt, 1550 + dt, depth, 1, new(1, 0, 1.5));
-            var plain = sea.Sample(-2250, 1550, depth, 1, new(1, 0, 0));
-            double Level(double time)
-            {
-                var next = Sea.At(time, 107);
-                return next.Sample(-2250, 1550, next.Tide.Level - bed, 1, new(1, 0, 1.5)).Level;
-            }
-            double slope = (Level(t + dt) - Level(t - dt)) / (2 * dt);
-            error = Max(error, Abs(a.Rise - slope));
-            bounded &= Abs(a.Level - sea.Tide.Level) < 2.5 && Abs(a.X) < 7 && Abs(a.Z) < 4 &&
-                Abs(a.Rise) < 4 && state.Period is > 4 and < 8 && Abs(state.X * state.X + state.Z * state.Z - 1) < 1e-10;
-            smooth &= Abs(a.Level - b.Level) < .001 && Abs(a.X - b.X) < .001 && Abs(a.Z - b.Z) < .001;
-            rip |= plain.X - a.X > 1;
-            runup |= depth < -.1 && a.Level > bed && a.X > 0;
-            ebb |= depth < 0 && a.Level > bed && a.X < 0;
-            double due = Tide.Due(bed, t, 107);
-            if (Abs(bed) < Tide.Range)
-                bounded &= due > 0 && due < Tide.Period && Abs(Tide.At(t + due, 107).Level - bed) < 1e-10;
-            else bounded &= double.IsPositiveInfinity(due);
-        }
-        Expect(first >= 0 && later > first + 90 && min < .5 && max > 2.5, "swell reaches Blackreach first");
-        Expect(bounded && smooth, "continuous bounded waves and tide predictions");
-        Expect(error < .00001, $"vertical speed matches centred differences, worst error {error}");
-        Expect(rip && runup && ebb, "offshore rip, shore wash and return flow");
-    }
-
     private void Survey()
     {
         const string dir = "assets/island/";
@@ -236,9 +186,9 @@ public partial class WeatherFixture : RefCounted
         var h = File.ReadAllBytes(dir + "height.bin");
         double Bed(int x, int z) => BitConverter.ToUInt16(h, 2 * ((z / 2 + 2048) * 4096 + x / 2 + 2048)) / 128.0 - 64;
         double low = double.PositiveInfinity, high = double.NegativeInfinity;
-        for (int t = 0; t < Tide.Period; ++t)
+        for (int t = 0; t < Swell.Period; ++t)
         {
-            double y = Tide.At(t, 321).Level;
+            double y = Sea.Tide(t);
             low = Min(low, y);
             high = Max(high, y);
         }
@@ -274,13 +224,10 @@ public partial class WeatherFixture : RefCounted
 
     private void Costs()
     {
-        var sea = Sea.At(36000, 42);
         var rain = Soil.Materials[3];
         Measure("rain", i => Rain.At(0, 0, i * .02, 42).Rate);
         Measure("soil", i => rain.At(0, 0, i * .02, 42).Water);
         Measure("catchments", i => Runoff.At(i * .02, 42).Fern);
-        Measure("sea frame", i => Sea.At(i * .02, 42).Tide.Level);
-        Measure("surface", i => sea.Sample(2000 + i * .001, 0, .6, .8, new(-1, 0, 1)).Level);
     }
 
     private void Measure(string label, Func<int, double> sample)

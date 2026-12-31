@@ -31,10 +31,10 @@ public partial class RideAtlas
         foreach (ref readonly var place in Places.All)
             if (at.DistanceTo(place.At) / place.Radius is var share && share < near) (near, here) = (share, place.Name);
         if (here != "") return here;
-        var shore = Island.Shore(at.X, at.Y);
-        if (shore.X < 0) return shore.X < -260 ? "Open sea" : "Off the shore";
+        double inland = Island.Inland(at.X, at.Y);
+        if (inland < 0) return inland < -260 ? "Open sea" : "Off the shore";
         foreach (var (name, center, radius) in Regions)
             if (at.DistanceSquaredTo(center) < radius * radius) return name;
-        return shore.X < 90 ? "Island coast" : "Slipcrest Island";
+        return inland < 90 ? "Island coast" : "Slipcrest Island";
     }
 }

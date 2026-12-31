@@ -83,6 +83,10 @@ island_shore={
 "type": "sampler2D",
 "value": ""
 }
+island_swell={
+"type": "sampler2D",
+"value": ""
+}
 island_rim_a={
 "type": "sampler2D",
 "value": ""

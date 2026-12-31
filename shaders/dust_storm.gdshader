@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_premul_alpha;
+render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_premul_alpha;
 // The storm as each eye sees it, drawn over the finished scene. A ray gathers
 // the low dust that runs ahead over the ground, finds the boiling face of the
 // wall and then gathers the dust behind it.
@@ -227,4 +227,7 @@ void fragment(){
 	float air=1.-exp(-far/cover*haze.a);
 	ALBEDO=mix(glow,haze.rgb*cover,air);
 	ALPHA=cover;
+	// Water is missing in scene_depth. A wave that stands before the storm hides it.
+	vec4 first=PROJECTION_MATRIX*vec4(normalize(view.xyz)*max(1.,start),1.);
+	DEPTH=start<1.?1.:first.z/first.w;
 }

@@ -173,6 +173,8 @@ public partial class VehicleDynamics
     // No belts save a machine from a harder blow than this on cage or wheels,
     // about a fall of seven metres.
     private const double Violent = 12;
+    // Nor can bars be held against a wave that tears harder than this.
+    private const double Clinging = 5;
 
     private void AdvanceBody(SandSimulation sand, Vector3 local, double blow)
     {
@@ -188,8 +190,8 @@ public partial class VehicleDynamics
         double ground = sand.Height(Position.X, Position.Z, Position.Y);
         double clearance = Position.Y - ground;
         bool tipped = SideLoad > .24 && Orientation.Y.Dot(Surface.Normalized()) < .44;
-        bool over = clearance < 1.1 && (Orientation.Y.Y < .12 || tipped);
-        if (blow > Violent || (over && !Caged)) Crash(incoming, rotation);
+        bool over = (clearance < 1.1 || _draft > Com - 1.1) && (Orientation.Y.Y < .12 || tipped);
+        if (blow > Violent || (!Caged && (over || Tug > Clinging))) Crash(incoming, rotation);
         // A cage rolls on until it lies still, on its side or on its roof.
         bool still = Caged && Orientation.Y.Dot(sand.Support(Position.X, Position.Z, Position.Y)) < .5
             && Velocity.Length() < .6 && Spin.Length() < .5;

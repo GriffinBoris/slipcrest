@@ -15,8 +15,9 @@ public partial class CoastalWater : MeshInstance3D
     internal static ImageTexture Spectrum => _spectrum ??= LoadField("surf", 1024, Image.Format.Rgba8);
     internal static ImageTexture Sunlight => _sunlight ??= LoadField("sunlight", 512, Image.Format.Rg8);
     // The sea is one grid around the camera. Lakes and streams lie still in the
-    // world and have a square of their own for every cell of the survey.
-    private readonly ShaderMaterial _water = new(), _lakes = new();
+    // world and have a square of their own for every cell of the survey. A crest that
+    // curls has a mesh of its own as well, drawn over the sea.
+    private readonly ShaderMaterial _water = new(), _lakes = new(), _lips = new() { RenderPriority = 1 }, _spray = new() { RenderPriority = 2 };
     private WakeField _wakes = null!;
     private readonly PlaneMesh _grid = new() { Size = new Vector2(2, 2) };
     private bool? _optics;
@@ -36,9 +37,11 @@ public partial class CoastalWater : MeshInstance3D
         Mesh = _grid;
         MaterialOverride = _water;
         CastShadow = ShadowCastingSetting.Off;
-        CustomAabb = new Aabb(-65536, -5, -65536, 131072, 11, 131072);
+        CustomAabb = new Aabb(-65536, -5, -65536, 131072, 15, 131072);
         Visible = false;
         AddChild(new MeshInstance3D { Name = "Lakes", Mesh = Pools(), MaterialOverride = _lakes, CastShadow = ShadowCastingSetting.Off });
+        _spray.Shader = GD.Load<Shader>("res://shaders/crash.gdshader");
+        Breakers.Stand(this, _lips, _spray);
         SetOptics(true);
     }
 
@@ -49,6 +52,7 @@ public partial class CoastalWater : MeshInstance3D
         _grid.SubdivideWidth = _grid.SubdivideDepth = full ? 255 : 171;
         _water.Shader = GD.Load<Shader>(full ? "res://shaders/ocean.gdshader" : "res://shaders/ocean_light.gdshader");
         _lakes.Shader = GD.Load<Shader>(full ? "res://shaders/lake.gdshader" : "res://shaders/lake_light.gdshader");
+        _lips.Shader = GD.Load<Shader>(full ? "res://shaders/breaker.gdshader" : "res://shaders/breaker_light.gdshader");
         Bind("spectrum", Spectrum);
         if (full)
             Bind("sunlight", Sunlight);
@@ -60,6 +64,7 @@ public partial class CoastalWater : MeshInstance3D
     {
         _water.SetShaderParameter(key, value);
         _lakes.SetShaderParameter(key, value);
+        _lips.SetShaderParameter(key, value);
     }
 
     private static ArrayMesh? Pools()
@@ -99,5 +104,6 @@ public partial class CoastalWater : MeshInstance3D
     {
         Visible = true;
         Bind(TimeKey, (float)(time % Swell.Period));
+        _spray.SetShaderParameter(TimeKey, (float)(time % Swell.Period));
     }
 }

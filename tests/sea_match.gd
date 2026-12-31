@@ -64,10 +64,18 @@ func run():
 				for part in 3:
 					var c := pixels.get_pixel(3*i+part,j)
 					read.append(c.r8+c.g8*256+c.b8*65536)
-				worst = worst.max(Vector3(absf(read[0]*.0001-64.-lab.Height(p)),absf(read[1]*.00002-4.-lab.SeaLevel(p,now)),absf(read[2]*.00001-lab.Spill(p,now))))
+				# Bilinear filters on the card keep eight bits between two samples of the
+				# survey, which moves a steep front by two centimetres.
+				var level: float = lab.SeaLevel(p,now)
+				var white: float = lab.Spill(p,now)
+				var off := Vector2(read[1]*.00002-4.-level,read[2]*.00001-white).abs()
+				if off.x>.01 or off.y>.02:
+					for d in [Vector2(.02,0.),Vector2(-.02,0.),Vector2(0.,.02),Vector2(0.,-.02)]:
+						off.x = maxf(0.,off.x-absf(lab.SeaLevel(p+d,now)-level))
+						off.y = maxf(0.,off.y-absf(lab.Spill(p+d,now)-white))
+				worst = worst.max(Vector3(absf(read[0]*.0001-64.-lab.Height(p)),off.x,off.y))
 				count += 1
 		print("  %s bed %.1f mm, level %.1f mm, white water %.3f"%[spots[k].round(),worst.x*1000.,worst.y*1000.,worst.z])
-		# Bilinear filters on the card keep eight bits between two samples.
 		if worst.x>.02 or worst.y>.015 or worst.z>.03: failures += 1
 	view.queue_free()
 	await process_frame

@@ -10,7 +10,7 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 
 | Place | X, Z | What is there |
 |---|---|---|
-| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand with medium surf, and bigger waves over the bars off Z = -1230, -410 and 910. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
+| Long Beach | 2360, -1300 … 1700 | Nearly five kilometres of hard wet sand. Sets of about 3.5 m curl over the inner bar, and up to 6 m over the outer bars off Z = -1230 and 910. The gaps between the bars let the water, and a rider, back out. The wreck of the *Calloway* lies at 2400, 380 and the bones of a whale at 2206, 1120. |
 | The Blow | 400 … 2200, -1900 … 1700 | The dunes take the whole east, highest in the middle. Each climbs gently from the north to a sharp crest, drops steeply to the south and leaves flat ground before the next, about 280 m on. |
 | Ash Dunes | -1420, 1270 | A small field of black dunes on the lava plain. |
 | Glass Lake | 1130, -610 | Clear water above sea level, white sand and a ring of trees. |
@@ -19,14 +19,14 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Fern River | -880, -150 … -140, -1100 | A stream you can drive in, through wet woods. |
 | The Cauldron | -1520, 120 | A volcano open to the sea on the west, with a black beach inside. You reach it over the rim, by skimming in from the sea, or through a lava tube. |
 | Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
-| Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves land here. |
+| Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves, sets of 6 m, curl over a reef about 100 m out. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
 | Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans the Slot Run at 133, 1627. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes, `surf.py` shapes the bars and the reef that waves break on, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
 
@@ -37,12 +37,16 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 | `tint.bin` | 2048², 4 m | sRGB colour of the bare ground from afar, then track wear |
 | `state.bin` | 2048², 4 m | moisture, loose depth in 1/64 m, growth, spare |
 | `water.bin` | 2048², 4 m | u16 level of lakes and streams on the height scale, zero for none, then flow X and Z as signed bytes in 1/16 m/s |
-| `shore.bin` | 2048², 4 m | u16 metres inland = raw / 16 - 2048, measured from the mean water line without stacks and pools, then the share of the ocean swell that reaches this point and a spare byte |
+| `shore.bin` | 2048², 4 m | four u16. Metres inland = raw / 16 - 2048, measured from the mean water line without stacks and pools. Height of the shallowest bed a wave has passed on its way here = raw / 1024 - 60, then the same for the place 24 m farther out. How steeply the bed comes up = raw / 262144 |
+| `swell.bin` | 512², 16 m | u16 share of the ocean swell that reaches this point, all of it at 65535 |
+| `fronts.bin` | list | i32 count, i32 points in each line, then X, Z, the way out to sea and the nearest and farthest distance from the shore at which a wave can curl, as f32. The points lie 3 m apart and 60 m off the shore |
 | `tracks.bin` | list | i32 count, i32 points in each track, then X, Z and height of every point as f32, 2 m apart |
 
 The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
 
 Streams cut the mountains while the soil between them creeps downhill (`erode` in `land.c`). Together they space the valleys and round the spurs. Without the creep every trickle cuts a slot one cell wide. Sand drinks small streams, so the dunes and the long beach have no channels. Land and sea bed cross over along the coast itself, not along the grid.
+
+Waves take their shape from the bed, so the bed is what to change about them. `surf.py` raises bars and a reef with a sea side of 1 in 8, and only under water. `heights` in the same file says how high the sets come in on each coast. After a change to either, or to anything in `shape.py` near a coast, bake again: `height.bin`, `shore.bin`, `swell.bin` and `fronts.bin` belong together and must come from one run. `tests/swell.gd` and `tests/surf_ride.gd` then tell what the waves do and what they do to a rider.
 
 A public repository keeps every version of a binary. Commit survey data at milestones only.
 
