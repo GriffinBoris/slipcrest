@@ -138,7 +138,10 @@ public partial class PassageFixture : RefCounted
         // Into the wall, up into the rock, along the bore, and above ground.
         float wall = passage.Sight(eye, eye + new Vector3(2, 0, -12), .3f, hill), roof = passage.Sight(eye, eye + Vector3.Up * 12, .3f, hill);
         float along = passage.Sight(eye, eye + new Vector3(4, .5f, 1.0f), .3f, hill), above = passage.Sight(eye + Vector3.Up * 40, eye, .3f, hill);
-        return new() { ["least"] = least, ["wall"] = wall * 12.17f, ["roof"] = roof * 12, ["along"] = along, ["above"] = above };
+        passage.Floor(-140, 80, out double plank, out _);
+        eye = new(-140, (float)plank + 1, 80);
+        float deck = passage.Sight(eye, eye + new Vector3(-4, 1, .5f), .3f, Hill(-140, 80));
+        return new() { ["deck"] = deck, ["least"] = least, ["wall"] = wall * 12.17f, ["roof"] = roof * 12, ["along"] = along, ["above"] = above };
     }
 
     /// <summary>Capsules around boxes, posts and balls.</summary>
@@ -258,6 +261,29 @@ public partial class PassageFixture : RefCounted
         return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
     }
 
+    /// <summary>How many places around a rider in each tunnel put the camera of a replay
+    /// outside of it.</summary>
+    public int Thrown(string name)
+    {
+        using var sand = new Sand();
+        int thrown = 0;
+        foreach (string bore in Bores(name))
+            foreach (var at in Way(name, Array.IndexOf(Bores(name), bore), 0, false))
+            {
+                if (Groundwork.Passage(at.X, at.Y) is not { } passage || !passage.Floor(at.X, at.Y, out double floor, out double high) || high <= 0) continue;
+                if (Groundwork.Open(at.X, at.Y, 8) || Ground(at.X, at.Y) < floor + high) continue;
+                var center = new Vector3(at.X, (float)floor + .8f, at.Y);
+                for (int turn = 0; turn < 8; turn++)
+                {
+                    var boom = new Camera.Boom();
+                    var eye = boom.Stand(sand.soil, center, center + new Vector3((float)Sin(turn * PI / 4), .26f, (float)Cos(turn * PI / 4)) * 6.6f, .28, 0, 0, false);
+                    // A mouth leads out into the open.
+                    if (!sand.soil.Under(eye.X, eye.Z, eye.Y) && passage.Floor(eye.X, eye.Z, out _, out _) || eye.Y > floor + high + 3) thrown++;
+                }
+            }
+        return thrown;
+    }
+
     /// <summary>The way through a bore of the island, with a run-up outside each open
     /// end. Side is the share of its half width that the way keeps to the right.</summary>
     public Vector2[] Way(string name, int bore, double side, bool back)
@@ -369,6 +395,84 @@ public partial class PassageFixture : RefCounted
             far = Max(far, near);
         }
         return new() { ["count"] = count, ["lost"] = lost, ["far"] = far };
+    }
+
+    /// <summary>The view from behind on a bike that stands on every free spot around a
+    /// landmark, and then on one that rides past it. Hidden counts views with a wall
+    /// before the rider, lost those from inside of one or without a direction, and leap is
+    /// the farthest that the camera moves against the bike within a tick.</summary>
+    public Report Watch(Node parent, string name)
+    {
+        var site = Landmarks.Sites.First(entry => entry.Model == name);
+        using var sand = new Sand();
+        using var bike = Machine.Create(sand);
+        var camera = new Camera.ChaseCamera { slot_aspect = 1.7778 };
+        parent.AddChild(camera);
+        var walls = Groundwork.Solids.Blocks.Where(block => new Vector2(block.At.X, block.At.Z).DistanceTo(site.At) < 70
+            && new[] { block.Half.X, block.Half.Y, block.Half.Z }.Order().ElementAt(1) + block.Radius > .35f).ToArray();
+        var close = walls;
+        bool Blocked(Vector3 p, float reach) => Array.Exists(close, block =>
+        {
+            var q = (p - block.At) * block.Turn;
+            float limit = Max(.02f, block.Radius + reach);
+            return q.DistanceSquaredTo(q.Clamp(-block.Half, block.Half)) < limit * limit;
+        });
+        int views = 0, hidden = 0, lost = 0;
+        double leap = 0;
+        Vector3 where = default, sprung = default;
+        bool Place(Vector2 at, double yaw)
+        {
+            double y = sand.soil.Height(at.X, at.Y);
+            var body = bike.physics;
+            close = Array.FindAll(walls, block => new Vector2(block.At.X, block.At.Z).DistanceTo(at) < block.Reach + 9);
+            if (Blocked(new(at.X, (float)y + .8f, at.Y), .6f) || Groundwork.Open(at.X, at.Y, 3) || y < .3) return false;
+            body.Position = new(at.X, (float)y + .62f, at.Y);
+            body.Orientation = new(Vector3.Up, (float)yaw);
+            return true;
+        }
+        void Look(double dt)
+        {
+            camera.Follow(bike.physics, sand.soil, dt, Vector2.Zero, false, null, null);
+            views++;
+            Vector3 rider = bike.physics.Position + Vector3.Up * .3f, eye = camera.Position;
+            if (Enumerable.Range(0, 60).Any(i => Blocked(rider.Lerp(eye, i / 60f), -.02f))) (hidden, where) = (hidden + 1, rider);
+            if (Blocked(eye, 0) || eye.DistanceTo(rider) < .5f) lost++;
+        }
+        bike.spawn(site.At);
+        bike.physics.Grounded = true;
+        for (int z = -44; z <= 44; z += 4)
+            for (int x = -44; x <= 44; x += 4)
+                for (int turn = 0; turn < 4; turn++)
+                {
+                    bike.physics.Velocity = default;
+                    if (!Place(site.At + new Vector2(x, z), turn * PI / 2)) break;
+                    camera.initialized = false;
+                    Look(1 / 120.0);
+                }
+        var standing = (views, hidden, lost);
+        (views, hidden, lost) = (0, 0, 0);
+        for (int pass = 0; pass < 24; pass++)
+        {
+            double yaw = pass * PI / 12;
+            var along = new Vector2((float)Sin(yaw), (float)Cos(yaw));
+            var from = site.At + new Vector2(along.Y, -along.X) * (pass * 7 % 41 - 20) - along * 45;
+            camera.initialized = false;
+            bike.physics.Velocity = new Vector3(along.X, 0, along.Y) * 14;
+            Vector3 last = default;
+            for (int tick = 0; tick < 770; tick++)
+            {
+                if (!Place(from + along * (tick * 14 / 120f), yaw)) { camera.initialized = false; continue; }
+                bool fresh = !camera.initialized;
+                Look(1 / 120.0);
+                var arm = camera.Position - bike.physics.Position;
+                // Over a cliff the ground lifts it. Only the way to the side counts.
+                arm.Y = 0;
+                if (!fresh && arm.DistanceTo(last) > leap) (leap, sprung) = (arm.DistanceTo(last), bike.physics.Position);
+                last = arm;
+            }
+        }
+        camera.QueueFree();
+        return new() { ["views"] = standing.views, ["hidden"] = standing.hidden, ["lost"] = standing.lost, ["where"] = where, ["ticks"] = views, ["passed"] = hidden, ["leap"] = leap, ["sprung"] = sprung };
     }
 
     public string[] Models => [.. Landmarks.Sites.Select(site => site.Model)];

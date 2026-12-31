@@ -30,6 +30,7 @@ func check():
 	test_split()
 	await process_frame
 	test_driving()
+	await test_photo()
 	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
 	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Integration: %d checks, %d failures" % [checks, errors])
@@ -254,6 +255,26 @@ func test_split():
 	)
 	g.garage()
 	expect(g.falls == [null, null], "garage clears the crash")
+	g.free()
+
+
+# Without a screen there is no view to take a picture of.
+func test_photo():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.launch()
+	for n in 60:
+		g.advance(DT, [[1., 0., 0., 0., 0., false]])
+	g.press(-2, "pause")
+	change(g, "Replay / Photo", "ok")
+	g.press(-2, "reset")
+	for n in 4:
+		RenderingServer.force_draw(false)
+		await process_frame
+	expect(not g.replay.taking and g.replay.last_photo == "", "a photo that fails leaves the button free for the next one")
+	g.press(-2, "back")
+	g.garage()
 	g.free()
 
 

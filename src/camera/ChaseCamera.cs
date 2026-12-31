@@ -21,7 +21,8 @@ public partial class ChaseCamera : Camera3D
     public double look { get; private set; }
     public bool rear { get; private set; }
     public double pull_view { get; private set; }
-    private double _elevation, _previousSpeed, _surge, _travel, _lean, _sight, _eyeGrade, _boom = 1;
+    private double _elevation, _previousSpeed, _surge, _travel, _lean, _sight, _eyeGrade;
+    private Boom _boom;
     private Vector3 _focus, _grade, _partnerOffset;
 
     // Filter in world space. A rear view immediately sees the opposite
@@ -200,20 +201,8 @@ public partial class ChaseCamera : Camera3D
             pos = pos.Lerp(mid - ray * (float)arm + Vector3.Up * 2.15f, (float)pull_view);
             target = target.Lerp(mid, (float)pull_view);
         }
-        // In a tunnel the boom shortens at once before a wall and grows back slowly.
-        double free = sand.Field is { } field && World.Groundwork.Passage(target.X, target.Z) is { } passage
-            ? passage.Sight(target, pos, .3f, field.Base(target.X, target.Z)) : 1;
-        _boom = initialized && shake ? Min(free, _boom + dt * 1.2) : free;
-        pos = target.Lerp(pos, (float)_boom);
-        // Sweep the boom above the actual displaced surface.
-        for (int i = 1; i <= 9; ++i)
-        {
-            double t = i / 9.0;
-            var probe = target.Lerp(pos, (float)t);
-            pos.Y = (float)(pos.Y + Max(0, (sand.Height(probe.X, probe.Z, target.Y) + .41 - probe.Y) / t));
-        }
-        // A wave lifts it as it passes, or it would look out from inside the water.
-        if (!sand.Under(pos.X, pos.Z, pos.Y)) pos.Y = (float)Max(pos.Y, sand.WaterLevel(pos.X, pos.Z) + .45);
+        target = Boom.Aim(sand, _focus, target);
+        pos = _boom.Stand(sand, target, pos, .41, sand.Clock, dt, initialized);
         if (shake) pos.Y = (float)(pos.Y + .073 * Sin(body.RideTime * 41) * body.Impact);
         Position = pos;
         LookAt(target, Vector3.Up);
