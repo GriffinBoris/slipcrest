@@ -46,6 +46,8 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
 
+**Pause → Settings → Driving** switches the dirt bike between the classic and the new driving physics, also in the middle of a slide. In the new one the stick is the angle of the front wheel at any speed, the drift button is the rear brake, and leaning and steering turn the bike in the air without a button. Let go and the turn fades. Other vehicles and online rides stay on Classic.
+
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
 ## Controls

@@ -1,9 +1,10 @@
 extends SceneTree
-# What the waves of the island do to all six machines. Every fall comes from the
-# force of the water, so the numbers move with the bed, the waves and the hulls.
+# What the waves of the island do to all six machines, and to the dirt bike with
+# the new driving. Every fall comes from the force of the water, so the numbers
+# move with the bed, the waves and the hulls.
 const Lab = preload("res://tests/IslandFixture.cs")
-const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
-const OPEN := [0,1,3]       # Machines without a cage
+const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
+const OPEN := [0,1,3,6]     # Machines without a cage
 const LEAD := .5
 var lab := Lab.new()
 var checks := 0
@@ -13,10 +14,10 @@ var failures := 0
 func _initialize():
 	var bay := waves(Vector2(-1406.,-1906.),4.,60.,.8)
 	var bar := waves(Vector2(2340.,910.),180.,240.,3.6)
-	for kind in 6: small(kind,bay)
+	for kind in 7: small(kind,bay)
 	var thrown := 0
 	var met := 0
-	for kind in 6:
+	for kind in 7:
 		var falls := large(kind,bar)
 		if kind in OPEN:
 			thrown += falls
@@ -65,7 +66,7 @@ func waves(near: Vector2, from: float, to: float, want: float) -> Dictionary:
 
 func meet(kind: int, coast: Dictionary, wave: int, course: Vector2, speed := 16., gas := .6, lead := LEAD, ahead := 0.) -> Dictionary:
 	var event: Array = coast.events[wave]
-	return lab.Meet(kind,event[0]+coast.out*ahead-course*speed*lead,course,speed,gas,event[1]-lead-ahead*.095,4.,false)
+	return lab.Meet(kind%6,event[0]+coast.out*ahead-course*speed*lead,course,speed,gas,event[1]-lead-ahead*.095,4.,false,kind<6)
 
 
 # A metre of white water rocks a machine and never unseats anybody.

@@ -18,6 +18,12 @@ Wind visits one interleaved strip per tick, with extra visits near riders on lon
 
 On the beach, each tick samples up to eight 8 × 8 cell blocks. The solver uses the same wave phase as the water surface and samples intervening crests between visits. Water must cover both sides of a transfer. Short hops wear the edge of a rut and longer hops move sand across it. Wind and surf both debit the donor by the amount deposited. Lakes and streams have no wave transport.
 
+## Two kinds of driving
+
+`VehicleDynamics.Classic` picks one of two solvers for a machine, and **Settings → Driving** sets it while riding. The whole seam is in `Tick`. The new solver is `VehicleDynamics.Ride.cs`, with the controls, the engine, the rider and a row of numbers for each machine in `Handlings`, and `VehicleDynamics.Roll.cs`, with the tires. A machine without a row stays on the classic solver, and so does everyone online. Springs, sinking, banks of sand, water, landings and crashes are the same code in both.
+
+A tire in the new solver has one rule. `Grip` shears the ground under the tread, ahead and sideways at once, and the further it is sheared the closer the push comes to what the load can hold. Thrown sand and the shove of a buried flank come on top. The rider has four: they shift their weight, they keep the machine upright with limited strength, they ease the front brake as far as they turn the bars, and in the air they turn the machine. `Edge`, `Swing` and `Rear` in `Handlings` belong together. More side grip in front turns tighter, but then a full stop throws the tail round unless the machine is slower to turn. `tests/driving.gd` moves every control in small steps, alone and with every other one held, and fails where the forces jump. A state, a timer or a rule for two buttons at once would show up there.
+
 ## One survey
 
 `tools/island/shape.py` holds the landforms, `surf.py` the bars and reefs, and `bake.py` the materials, streams and tracks. Together they write `assets/island/` in under a minute. [Slipcrest Island](ISLAND.md) describes the files. North is negative Z. Use `Places.Contains` for map bounds and `Places.Get` for starts.

@@ -165,6 +165,7 @@ public partial class RideGame : Node
     public bool worms = false;
     public Hunt hunt = new Hunt();
     public bool air_assist = true;
+    public bool classic = true;
     public bool hud = true;
     public int hud_owner = RideControls.NONE;
     public double hud_seconds = 0.0;
@@ -203,8 +204,9 @@ public partial class RideGame : Node
         Machine bike = new Machine(patch);
         bike.spawn(Vector2.Zero);
         double DT = 1.0 / 120.0;
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 36; i++)
         {
+            bike.classic = i % 2 == 0;
             bike.step(DT, .9, 0.0, .12, 0.0, 0.0, false);
             patch.settle(DT);
         }
@@ -308,6 +310,7 @@ public partial class RideGame : Node
             high = config.GetValue("game", "high", true).AsBool();
             compact = config.GetValue("game", "compact", false).AsBool();
             air_assist = config.GetValue("game", "air_assist", true).AsBool();
+            classic = config.GetValue("game", "classic", true).AsBool();
             shake = config.GetValue("game", "shake", true).AsBool();
             vibration = Math.Clamp(config.GetValue("game", "vibration", shake ? 2 : 0).AsInt32(), 0, 3);
             worms = config.GetValue("game", "worms", false).AsBool();
@@ -423,6 +426,7 @@ public partial class RideGame : Node
         config.SetValue("game", "compact", compact);
         config.SetValue("game", "shake", shake);
         config.SetValue("game", "air_assist", air_assist);
+        config.SetValue("game", "classic", classic);
         config.SetValue("stats", "air", best);
         config.SetValue("stats", "speed", best_run);
         config.SetValue("stats", "distance", mileage);

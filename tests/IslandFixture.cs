@@ -229,10 +229,11 @@ public partial class IslandFixture : RefCounted
     /// <summary>Hold a course and a throttle into the waves until the rider falls or the
     /// time is up. Returns the falls, the lowest the machine's own up came, the highest
     /// it rose over the tide, how far the water took it ashore and the longest jump.</summary>
-    public GDict Meet(int model, Vector2 from, Vector2 course, float speed, float gas, double clock, double seconds, bool log = false)
+    public GDict Meet(int model, Vector2 from, Vector2 course, float speed, float gas, double clock, double seconds, bool log = false, bool classic = true)
     {
         using var sand = new Sand(7) { sky_offset = clock };
         using var rider = Machine.Create(sand, model);
+        rider.classic = classic;
         double heading = Atan2(course.X, course.Y), up = 1, rise = -9, air = 0, tug = 0, fell = -1;
         rider.spawn(from, heading);
         double level = Level(from, clock), start = Island.Inland(from.X, from.Y);

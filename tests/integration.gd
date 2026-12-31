@@ -28,6 +28,8 @@ func check():
 		test_handoff(id)
 		await process_frame
 	test_split()
+	await process_frame
+	test_driving()
 	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
 	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Integration: %d checks, %d failures" % [checks, errors])
@@ -253,3 +255,45 @@ func test_split():
 	g.garage()
 	expect(g.falls == [null, null], "garage clears the crash")
 	g.free()
+
+
+# The new driving physics comes and goes in the middle of a ride, for both
+# riders, and stays chosen. Machines it does not know yet keep the classic one.
+func test_driving():
+	var g = Game.instantiate()
+	g.demo = true
+	root.add_child(g)
+	expect(g.riders[0].classic and g.value("Driving") == "Classic", "classic driving to begin with")
+	g.layout = 2
+	g.selection = [0, 2]
+	g.home.enter(g, "Multiplayer")
+	g.home.enter(g, "Split screen")
+	g.press(-2, "ok")
+	g.press(-3, "ok")
+	for fresh in [true, false, true]:
+		g.press(-2, "pause")
+		change(g, "Driving")
+		expect(g.riders.all(func(m): return m.classic != fresh), "driving changes for both riders")
+		expect(g.value("Driving") == ("New, dirt bike only" if fresh else "Classic"), "the menu says who drives how")
+		expect(g.value("Air steering") == "Assisted", "air steering is there for the other one")
+		change(g, "Resume", "ok")
+		var from: Vector3 = g.riders[0].p
+		for n in 120:
+			g.advance(DT, [[1., 0., 0., 0., 0., false], [1., 0., 0., 0., 0., false]])
+		expect(g.riders[0].p.distance_to(from) > 1. and g.riders[0].crash_count == 0, "and the ride goes on")
+	g.selection = [0, 0]
+	g.demo = false
+	g.store_path = SAVE
+	g.save_stats()
+	g.free()
+	g = Game.instantiate()
+	g.store_path = SAVE
+	root.add_child(g)
+	g.demo = true
+	expect(not g.classic and not g.riders[0].classic, "the choice survives a restart")
+	expect(g.riders[0].kind == 0 and g.value("Driving") == "New" and g.value("Air steering") == "Classic only",
+		"one kind of air control in the new driving")
+	change(g, "Air steering")
+	expect(g.air_assist, "so there is nothing to choose, and Classic keeps its own")
+	g.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))

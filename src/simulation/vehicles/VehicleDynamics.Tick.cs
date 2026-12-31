@@ -97,14 +97,17 @@ public partial class VehicleDynamics
         }
         if (!thrown) RideTime += dt;
         double speed = Velocity.Dot(Orientation.Z);
-        Controls(sand, Pose, Velocity, Spin, dt, gas, stop, turn, pitch, roll, slide, Grounded, ClutchPressed, Manual,
-            TowLoad, ThrottleRate, Mass, Tread);
         Impact = Max(0, Impact - dt * 2.55);
         LandingTime = Max(0, LandingTime - dt);
-
-        double drive = DriveAxle(dt, speed, Reverse, CornerLoad);
         Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length);
-        StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
+        if (!Old) Ride(sand, dt, gas, stop, turn, pitch, roll, slide);
+        else
+        {
+            Controls(sand, Pose, Velocity, Spin, dt, gas, stop, turn, pitch, roll, slide, Grounded, ClutchPressed, Manual,
+                TowLoad, ThrottleRate, Mass, Tread);
+            double drive = DriveAxle(dt, speed, Reverse, CornerLoad);
+            StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
+        }
         double blow = Ground(sand);
         // Water that carries the machine is ground to ride on, not a jump.
         bool riding = Contacts > 0 || Buoyed > .2;
@@ -126,18 +129,25 @@ public partial class VehicleDynamics
             if (Flying && Air > .32 && !Land()) return;
             Flying = false;
             Air = Peak = 0;
-            Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);
+            if (Old) Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);
         }
         else if (!Scraping)
         {
             SideLoad = 0;
             RearBalance = false;
-            Flight(local, turn, roll);
-            if (!Flying) JumpOrigin = Position;
+            if (!Flying)
+            {
+                JumpOrigin = Position;
+                LaunchDirection = new Vector3(Velocity.X, 0, Velocity.Z).Normalized();
+                if (LaunchDirection.IsZeroApprox())
+                    LaunchDirection = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
+            }
+            if (Old) Flight(local, turn, roll);
             Flying = true;
             Air += dt;
             Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z, Position.Y) - Com);
         }
+        if (!Old && !thrown) Steady(local);
         Force += _push;
         Moment += _twist;
         AdvanceBody(sand, local, blow);

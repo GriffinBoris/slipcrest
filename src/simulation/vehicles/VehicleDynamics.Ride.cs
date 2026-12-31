@@ -1,0 +1,207 @@
+using Godot;
+using Slipcrest.Simulation.Terrain;
+using static System.Math;
+using static Slipcrest.Simulation.MathEx;
+
+namespace Slipcrest.Simulation.Vehicles;
+
+/// <summary>The new driving physics. An engine, two brakes, springs, one tire rule and
+/// a rider push on the machine, each the same way at any speed and in any slide.</summary>
+public partial class VehicleDynamics
+{
+    // One row for each machine the new physics can drive. Lock is how far the bars
+    // turn the front wheel. Edge is how well the front tire holds sideways against
+    // the rear one. The less it does, the wider the machine turns and the harder it
+    // is to spin. Swing is how much heavier it is to turn round than its parts are,
+    // so that a slide grows and ends slowly enough for a thumb to catch it.
+    // Then what the brakes hold in front and behind, in newton metres, and what the
+    // drift lever holds behind. The rear one is weak, since a rear wheel that locks
+    // under full braking lets the tail come round. Ease is the share of the front
+    // brake a rider lets go of with the bars all the way over, because a turned
+    // wheel that brakes pushes the nose out of the bend.
+    // Reach is how far a leaning rider moves the centre of mass of the whole, in
+    // metres, Hold the strongest torque they keep the machine upright with, as a
+    // share of its weight on its height, and Throw how hard they turn it in the air,
+    // in rad/s².
+    private readonly record struct Handling(double Lock, double Edge, double Swing, double Front, double Ease,
+        double Rear, double Lever, double Reach, double Hold, Vector3 Throw);
+    private static readonly Handling[] Handlings =
+    [
+        new(.59, .75, 1.75, 500, .8, 50, 450, .35, 4, new(14, 7, 9))
+    ];
+    // What a turn in the air loses in a second once the rider lets it be. Half of
+    // it is gone after .45 s.
+    private const double Fade = 1.54;
+    // What gears and chain leave of the pull.
+    private const double Efficiency = .93;
+    // Revs above idle at which the centrifugal clutch holds all the engine gives.
+    private const double Engage = 520;
+
+    /// <summary>Runs the old driving physics. Machines without a row above always do.</summary>
+    public bool Classic
+    {
+        get => _classic;
+        set
+        {
+            if (_classic == value) return;
+            _classic = value;
+            // The two keep different things in there.
+            foreach (var w in _wheels) w.stand = default;
+        }
+    }
+    private bool _classic = true;
+    private bool Old => _classic || !Renewed(_kind);
+    public static bool Renewed(int kind) => kind < Handlings.Length;
+
+    private void Ride(SandSimulation sand, double dt, double gas, double stop, double turn, double pitch,
+        double roll, bool lever)
+    {
+        _dt = dt;
+        _mass = Mass;
+        _speed = Velocity.Dot(Orientation.Z);
+        Handle(gas, stop, turn, pitch, roll, lever);
+        Roll(sand, Engine());
+
+        // Readings for the camera, the spray, the rider's pose and the score.
+        var nose = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
+        SlipAngle = Contacts == 0 ? 0 : Atan2(Velocity.Dot(Vector3.Up.Cross(nose)), Max(2, Velocity.Dot(nose)));
+        SlideControl = Smooth(.1, .5, Abs(SlipAngle));
+        Powerslide = SlideControl * Smooth(.18, .65, Throttle);
+        FrontHold = Contacts == 0 ? 0 : Max(0, Throttle) * Brake * (1 - Smooth(2, 6, Abs(_speed)));
+        SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
+    }
+
+    // Hands and feet take a moment to follow the player. Nothing else stands
+    // between the stick and the wheel.
+    private void Handle(double gas, double stop, double turn, double pitch, double roll, bool lever)
+    {
+        ref readonly var handling = ref Handlings[_kind];
+        // At a standstill the brake turns into reverse.
+        double back = Grounded && !ClutchPressed ? Max(0, 1 - 5 * gas) * (1 - Smooth(.1, .5, _speed)) : 0;
+        Reverse = back * stop > .1;
+        gas -= stop * back * Clamp(1 + _speed / 7, 0, 1);
+        Throttle = Mathf.MoveToward(Throttle, gas, _dt * (gas > Throttle ? ThrottleRate : 6));
+        Brake = Mathf.MoveToward(Brake, stop * (1 - back), _dt * 9);
+        Drift = Mathf.MoveToward(Drift, lever ? 1 : 0, _dt * 9);
+        PitchInput = Mathf.MoveToward(PitchInput, pitch, _dt * 5);
+        LeanInput = Mathf.MoveToward(LeanInput, roll, _dt * 6);
+        BarInput = Mix(BarInput, -turn, 1 - Exp(-_dt * 10));
+        Steer = BarInput * handling.Lock;
+        Tuck = Mix(Tuck, Clamp(Abs(_speed) / 35 + pitch * .38, 0, 1), _dt * 6);
+    }
+
+    // The gas opens the engine, and what the crank gives reaches the axle through
+    // a clutch that slips until the revs have come up.
+    private double Engine()
+    {
+        var rear = _wheels[^1];
+        double axle = AxleRate, direction = Throttle < 0 ? -1 : 1, gas = Abs(Throttle);
+        if (!Manual && !ClutchPressed && ShiftDelay <= 0 && Grounded)
+        {
+            // Three long pulls instead of six short ones. Spinning wheels alone do
+            // not ask for the next one, or it would drop back at once.
+            Gear += Gear & 1;
+            double revs = Abs(axle) * _ratios[Gear] * Gearing * RpmPerRad;
+            if (revs > 9050 && Gear < 6 && _speed / rear.radius * _ratios[Gear + 2] * Gearing * RpmPerRad > 2100)
+            {
+                Gear += 2;
+                ShiftDelay = .155;
+            }
+            else if (revs < 2000 && Gear > 2)
+            {
+                Gear -= 2;
+                ShiftDelay = .145;
+            }
+        }
+        double ratio = _ratios[Gear] * Gearing, coupled = axle * direction * ratio;
+        // The pull speeds up the machine and the crank with it.
+        double geared = ratio / rear.radius;
+        double limit = Efficiency * Pull * (Mass + EngineInertia * geared * geared) / geared;
+        // Part open, a throttle chokes the engine more the faster it turns, so a
+        // steady gas keeps a steady pace.
+        double air = gas / (gas + (1 - gas) * Omega / (2 * Idle));
+        double burn = ShiftDelay > 0 ? 0 : air * Breath(gas, coupled) * Min(limit, Crank(Omega, Watts)) * (1 - Smooth(9330, 10250, Rpm));
+        double drag = (.1 * (1 - gas) + .02) * limit * (Omega - Idle) / TorquePeak;
+        Omega += (burn - drag) * _dt / EngineInertia;
+        Clutch = ClutchPressed ? 0 : Clamp((Omega - Idle) / Engage, 0, 1);
+        double held = 1.1 * limit * Clutch * _dt;
+        double inverse = 1 / EngineInertia + ratio * ratio / (WheelInertia * (_quad ? 2 : 1));
+        double passed = Clamp((Omega - coupled) / inverse, -held, held);
+        Omega = Clamp(Omega - passed / EngineInertia, Idle, 1080);
+        Rpm = Omega * RpmPerRad;
+        return Shaft = direction * passed * ratio / _dt;
+    }
+
+    // The share of the torque that boost, heat and damage leave.
+    private double Breath(double gas, double coupled)
+    {
+        bool turbo = _kind == 4, blower = Induction == 2;
+        double output = 1;
+        if (turbo || Induction != 0)
+        {
+            double target = gas * (blower ? Smooth(800, 3000, Rpm) : Smooth(1800, 5100, Rpm) * (.18 + .82 * Clutch));
+            double response = blower ? 28 : target > Boost ? 5.7 : gas < .18 ? 9.1 : 3.4;
+            Boost = Mix(Boost, target, 1 - Exp(-_dt * response));
+            output = Delivery(Boost, Induction, turbo);
+        }
+        if (!_wear) return output;
+        double slipping = Smooth(85, 540, Abs(Omega - coupled)) * Clutch * gas;
+        Heat = Clamp(Heat + _dt * (.087 * slipping - .049 - .03 * Smooth(6, 26, Abs(_speed))), 0, 1);
+        if (Cutout > 0) return 0;
+        double left = (1 - .36 * Smooth(113, 142, Temperature) - Damage * .38) * (1 - .42 * Smooth(.65, 1, Heat));
+        return output * (Limp ? Min(.36, left) : left);
+    }
+
+    // What a rider does with their body. On the ground they can only move their
+    // weight and keep the machine upright. In the air they turn it. One passes
+    // into the other as the ground stops carrying the machine.
+    private void Steady(Vector3 local)
+    {
+        ref readonly var handling = ref Handlings[_kind];
+        var basis = Orientation;
+        double weight = Mass * Gravity, borne = 0;
+        foreach (var w in _wheels) borne += w.force;
+        borne += Max(0, _push.Y);
+        double footing = Min(1, 1.5 * (borne / weight + Buoyed));
+        // All that pushes but the weight, the wind and wheels in the air.
+        var ground = Force + Vector3.Up * (float)weight + Velocity * Velocity.Length() * (float)AirDrag - _hanging;
+
+        // Weight: a rider leans as far to the front or the back as the stick says,
+        // level with what they feel as down, so forward and low under power. What
+        // that leaves them they use against a nose or a tail that comes up, a hand's
+        // breadth for every degree or two. And they sit so that both wheels carry,
+        // back when the brakes push and, in a turn, forward when the engine does.
+        var plane = Surface.Normalized();
+        double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1)), rising = Spin.Cross(basis.Z).Dot(plane);
+        double lift = incline - (_wheels[^1].compression - _wheels[0].compression) / Wheelbase;
+        double down = Max(.3 * weight, ground.Dot(plane)), push = ground.Dot(basis.Z) / down;
+        double shift = handling.Reach * PitchInput + (1 - .75 * Abs(PitchInput)) * (4 * lift + .6 * rising)
+            + (1 - Abs(PitchInput)) * Com * push * (push < 0 ? 1 : Abs(BarInput));
+        shift = Clamp(shift, -handling.Reach, handling.Reach);
+        Moment -= (basis.X.Cross(ground).Normalized() * (float)shift).Cross(ground);
+
+        // Balance: a rider tips the machine into the push of the ground, so that it
+        // neither falls into the turn nor out of it, and a little ahead of it into
+        // the turn the bars ask for. Tires that slip make that turn wider the faster
+        // it goes. They right it like a damped spring that swings 1.4 times a second,
+        // and a harder blow than Hold throws the machine over.
+        double needed = Atan2(ground.Dot(plane.Cross(basis.Z).Normalized()), down);
+        double asked = Atan(_speed * Abs(_speed) * Tan(Steer) / (Gravity * (Wheelbase + .05 * _speed * _speed)));
+        double lean = needed + Clamp(asked - needed, -.3, .3) - LeanInput * .16;
+        double bank = Asin(Clamp(-basis.X.Dot(plane), -1, 1));
+        double most = handling.Hold * weight * Com * footing;
+        double wanted = Inertia.Z * ((bank - lean) * 76 - local.Z * 10.9);
+        Moment += basis.Z * (float)Clamp((wanted - Moment.Dot(basis.Z)) * footing, -most, most);
+
+        // Air: the stick turns the machine and the turn fades when it is let go.
+        // Neither wheels nor one turn on another take a hand in it.
+        var pull = new Vector3((float)Shaped(PitchInput), (float)Shaped(BarInput), (float)Shaped(LeanInput)) * handling.Throw;
+        var turning = Inertia * (pull - local * (float)Fade) * (float)(1 - footing);
+        Moment += basis * (turning + local.Cross(Inertia * local));
+
+        Stunt = !Caged && Fronts == 0 && incline > .224 && _wheels[^1].force > 0 ? "Wheelie"
+            : !Caged && Fronts > 0 && Fronts == Contacts && Brake > .1 && incline < -.25 ? "Stoppie" : "";
+    }
+
+    private static double Shaped(double stick) => stick * Abs(stick);
+}

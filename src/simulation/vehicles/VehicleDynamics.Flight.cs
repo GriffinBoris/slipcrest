@@ -29,12 +29,6 @@ public partial class VehicleDynamics
     private void Flight(Vector3 local, double turn, double roll)
     {
         var basis = Orientation;
-        if (!Flying)
-        {
-            LaunchDirection = new Vector3(Velocity.X, 0, Velocity.Z).Normalized();
-            if (LaunchDirection.IsZeroApprox())
-                LaunchDirection = new Vector3(basis.Z.X, 0, basis.Z.Z).Normalized();
-        }
         ref readonly var air = ref Airtimes[_kind];
         double commit = Drift;
         double reach = .62 * air.Throw * air.Throw;

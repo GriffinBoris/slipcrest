@@ -25,6 +25,7 @@ SUITES = {
         "loading": "Loading",
     },
     "vehicles": {
+        "driving": "Driving",
         "rail_slide": "Rail slide",
         "dynamics": "Dynamics",
         "handling": "Handling",
