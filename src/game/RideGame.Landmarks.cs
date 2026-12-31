@@ -44,7 +44,8 @@ public partial class RideGame
         Span<Vector3> eyes = stackalloc Vector3[Math.Max(1, active)];
         for (int i = 0; i < eyes.Length; i++) eyes[i] = cameras[i].As<Camera3D>().Position;
         _landmarks.Animate(time + sand.sky_offset, desert.Dark);
-        _geysers.Animate(time + sand.sky_offset);
+        var friends = session is RoomRide room ? room.peers.Values.Select(peer => peer.As<RoomRider>().model.p) : [];
+        _geysers.Animate(time + sand.sky_offset, riders.Select(rider => rider.As<Machine>().p).Concat(friends));
         _landmarks.Strewn?.Look(eyes, loading ? int.MaxValue : mode == Mode.GARAGE ? 60 : Hangs);
     }
 }

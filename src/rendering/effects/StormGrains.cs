@@ -35,7 +35,7 @@ internal sealed partial class StormGrains : MultiMeshInstance3D
     }
 
     // Each corner knows its end in UV and its turn in the mesh in UV2.
-    private static ArrayMesh Quads(int count)
+    internal static ArrayMesh Quads(int count)
     {
         var points = new Vector3[4 * count];
         var ends = new Vector2[points.Length];
