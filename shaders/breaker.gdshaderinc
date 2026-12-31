@@ -6,8 +6,9 @@
 // crash.gdshader throws up the water where the lip lands. Needs surf.gdshaderinc.
 uniform sampler2D stations : filter_nearest, repeat_disable;  // Place and the way out to sea, sixty metres off
 uniform float seconds;
-instance uniform float first;
+instance uniform vec3 piece;   // Its first post, then how near the shore and how far out a wave can curl
 
+const float SKEW=1.5;
 const float REACH=.8;   // Of the height of the wave, ahead of the crest
 
 struct Throw {
@@ -28,31 +29,43 @@ vec4 post_at(float i){
 }
 
 // A crest at a place along the coast. One wave has one number along the whole
-// piece of thirty-two posts, counted from the first off the beach.
+// piece of thirty-two posts, counted from the first that can curl. SKEW is how far the
+// phase may differ along the piece.
 Throw throw_at(float along,float number){
 	float t=mod(seconds,720.)*(TAU/720.),tide=sea_tide(seconds),from=floor(along);
-	vec4 near=post_at(first+16.),post=mix(post_at(first+from),post_at(first+min(32.,from+1.)),along-from);
-	float phase=TAU*(ceil(roll_at(-5.,dot(near.xy-near.zw*65.,ALONG),t).phase/TAU)+number);
+	vec4 middle=post_at(piece.x+16.),post=mix(post_at(piece.x+from),post_at(piece.x+min(32.,from+1.)),along-from);
+	float phase=TAU*(ceil((roll_at(piece.y,dot(middle.xy+middle.zw*(piece.y-60.),ALONG),t).phase-SKEW)/TAU)+number);
 	Roll roll=roll_at(60.,dot(post.xy,ALONG),t);
-	float q=roll.way+(phase-roll.phase)/1.9,run=clamp(q>6.3246?q*q-40.:(q-6.3246)/.0790569,-10.,330.);
+	float q=roll.way+(phase-roll.phase)/1.9,run=q>6.3246?q*q-40.:(q-6.3246)/.0790569;
 	Throw w;
 	w.out_=normalize(post.zw);
-	for(int i=0;i<3;i++){
-		w.at=post.xy+w.out_*(run-60.);
+	w.at=post.xy+w.out_*(run-60.);
+	w.shown=0.;
+	w.crest=Crest(0.,0.,0.,0.);
+	// Most crests are out of reach, too small or not breaking yet. They end here.
+	if(run>piece.y-15. && run<piece.z+15.){
 		w.shore=shore_at(w.at);
-		roll=roll_at(-w.shore.inland,dot(w.at,ALONG),t);
-		if(i<2)run=clamp(run-(roll.phase-phase)/roll.pace,-10.,330.);
+		float height=sets_at(w.shore,sea_storm(seconds));
+		if(1.27*height*roll.share>1.2){
+			for(int i=0;i<2;i++){
+				roll=roll_at(-w.shore.inland,dot(w.at,ALONG),t);
+				run=clamp(run-(roll.phase-phase)/roll.pace,-10.,330.);
+				w.at=post.xy+w.out_*(run-60.);
+				w.shore=shore_at(w.at);
+			}
+			roll=roll_at(-w.shore.inland,dot(w.at,ALONG),t);
+			w.bed=base(w.at);
+			height=sets_at(w.shore,sea_storm(seconds));
+			w.crest=shoaled(height*roll.share,height,shoal_at(w.shore,w.bed,tide),0.);
+			w.high=max(.01,w.crest.high);
+			w.pace=roll.pace;
+			w.line=outline_of(w.crest,w.pace,0.);
+			w.fall=fallen(w.crest);
+			w.down=1.-hollow_of(w.crest);
+			w.end=max(1.15,2.4*w.line.width/(w.pace*w.high));
+			w.shown=smoothstep(0.,.08,w.crest.curl)*smoothstep(3.,1.5,abs(roll.phase-phase)/roll.pace);
+		}
 	}
-	w.bed=base(w.at);
-	float height=sets_at(w.shore,sea_storm(seconds));
-	w.crest=shoaled(height*roll.share,height,shoal_at(w.shore,w.bed,tide),0.);
-	w.high=max(.01,w.crest.high);
-	w.pace=roll.pace;
-	w.line=outline_of(w.crest,w.pace,0.);
-	w.fall=fallen(w.crest);
-	w.down=1.-hollow_of(w.crest);
-	w.end=max(1.15,2.4*w.line.width/(w.pace*w.high));
-	w.shown=smoothstep(0.,.08,w.crest.curl)*smoothstep(3.,1.5,abs(roll.phase-phase)/roll.pace);
 	return w;
 }
 

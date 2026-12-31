@@ -68,7 +68,7 @@ def shoal(bed, inshore):
 
 def fronts(inshore, sill, shelf, share):
     """Lines along the coast, sixty metres out, wherever a storm wave could curl:
-    place and the way out to sea, every three metres."""
+    place, the way out to sea and between which distances from the shore, every three metres."""
     at = soft(inshore.astype(np.float32), 4) + 60; gz, gx = np.gradient(at, CELL)
     # Walk the contour cell by cell, always with the sea to the left.
     code = lambda j, i: (at[j, i] > 0) * 1 + (at[j, i + 1] > 0) * 2 + (at[j + 1, i + 1] > 0) * 4 + (at[j + 1, i] > 0) * 8
@@ -89,10 +89,13 @@ def fronts(inshore, sill, shelf, share):
         if len(line) < 12: continue
         p = np.array(line); s = np.concatenate([[0], np.hypot(*np.diff(p, axis=0).T).cumsum()]) * CELL; grid = np.linspace(0, s[-1], int(s[-1] / 3) + 1); p = np.stack([np.interp(grid, s, p[:, k]) for k in (0, 1)], 1)
         n = -np.stack([_take(gx, *p.T), _take(gz, *p.T)], 1); n = np.stack([np.convolve(np.pad(n[:, k], 5, 'edge'), np.ones(11) / 11, 'valid') for k in (0, 1)], 1); n /= np.maximum(np.hypot(*n.T), .01)[:, None]
-        # Water a storm wave could break in, over a bed steep enough for a curl.
-        curls = np.zeros(len(p), bool)
-        for run in range(24, 250, 4):
-            q = p + n * (run - 60) / CELL; deep = -_take(sill, *q.T); high = np.minimum(1.35 * GREAT * _take(share, *q.T) ** 2, .78 * np.maximum(0, deep + 1)); curls |= (high > 1.1) & (_take(shelf, *q.T) > .023 * np.sqrt(high)) & (deep > .3)
+        # Where a storm wave could break over a bed steep enough for a curl, at any tide.
+        near, far = np.full(len(p), 999.), np.zeros(len(p))
+        for run in range(12, 320, 4):
+            q = p + n * (run - 60) / CELL; deep = -_take(sill, *q.T); high = 1.35 * GREAT * _take(share, *q.T) ** 2
+            high = np.minimum(high * np.clip(1.28 * high / np.maximum(.1, deep - 1), .3, 1.6) ** .25, .8 * np.maximum(0, deep + 1)); least = np.maximum(1.2, .68 * (deep - 1))
+            here = (high > least) & (12.49 * _take(shelf, *q.T) > .3 * np.sqrt(least)); near[here] = np.minimum(near[here], run); far[here] = run
+        curls = far > 0
         curls = np.convolve(curls, np.ones(9), 'same') > 0; edges = np.flatnonzero(np.diff(np.concatenate([[0], curls.astype(int), [0]])))
-        lines += [np.hstack([p[b:e] * CELL - HALF, n[b:e]]).astype('<f4') for b, e in zip(edges[::2], edges[1::2]) if e - b > 8]
+        lines += [np.hstack([p[b:e] * CELL - HALF, n[b:e], near[b:e, None], far[b:e, None]]).astype('<f4') for b, e in zip(edges[::2], edges[1::2]) if e - b > 8]
     return lines

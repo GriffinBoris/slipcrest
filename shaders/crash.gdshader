@@ -75,17 +75,20 @@ float drops(vec2 q,float cells,float share){
 void fragment(){
 	vec2 q=UV*2.-1.;
 	float loose=drop.z,shell=1.-dot(q,q);
-	// Strands lie along the flight.
-	vec2 xy=drop.xy+vec2(.13,.08)*q*(1.+girth);
-	float broad=texture(cloud_cells,xy).r-.5,fine=texture(cloud_cells,xy*4.3+.2*broad).r-.5,grain=texture(cloud_cells,xy*17.).r-.5;
-	float thick=shell*1.1-.45+1.4*broad+1.4*fine+1.3*grain;
-	float sheet=smoothstep(.0,.4,thick-1.4*loose)*(.85-.5*loose);
-	float share=clamp(.75*shell+1.2*broad+.6*fine,0.,1.)*smoothstep(0.,.25,shell);
-	float wet=max(sheet,max(drops(q+drop.xy,9.+6.*girth,share),.8*drops(q*1.13+drop.yx,19.+13.*girth,share)));
-	float depth=textureLod(opaque_depth,SCREEN_UV,0.).r;
-	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
-	ALPHA=drop.w*wet*smoothstep(0.,girth*.5,VERTEX.z-behind.z/max(behind.w,.0001))*smoothstep(1.,7.,-VERTEX.z);
-	ALBEDO=light_at*vec3(.74,.82,.85)*(.88+.5*(broad+fine)*(1.-loose));
+	ALPHA=0.;
+	if(shell>0.){
+		// Strands lie along the flight.
+		vec2 xy=drop.xy+vec2(.13,.08)*q*(1.+girth);
+		float broad=texture(cloud_cells,xy).r-.5,fine=texture(cloud_cells,xy*4.3+.2*broad).r-.5,grain=texture(cloud_cells,xy*17.).r-.5;
+		float thick=shell*1.1-.45+1.4*broad+1.4*fine+1.3*grain;
+		float sheet=smoothstep(.0,.4,thick-1.4*loose)*(.85-.5*loose);
+		float share=clamp(.75*shell+1.2*broad+.6*fine,0.,1.)*smoothstep(0.,.25,shell);
+		float wet=max(sheet,max(drops(q+drop.xy,9.+6.*girth,share),.8*drops(q*1.13+drop.yx,19.+13.*girth,share)));
+		float depth=textureLod(opaque_depth,SCREEN_UV,0.).r;
+		vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
+		ALPHA=drop.w*wet*smoothstep(0.,girth*.5,VERTEX.z-behind.z/max(behind.w,.0001))*smoothstep(1.,7.,-VERTEX.z);
+		ALBEDO=light_at*vec3(.74,.82,.85)*(.88+.5*(broad+fine)*(1.-loose));
+	}
 }
 
 void light(){

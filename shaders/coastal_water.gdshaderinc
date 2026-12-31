@@ -54,31 +54,38 @@ varying vec4 strand;  // Metres along the crest and round the hollow, how much o
 void vertex(){
 	float j=VERTEX.y;
 	Throw w=throw_at(VERTEX.x,VERTEX.z);
-	float high=w.high;
-	vec3 here=outline(w,clamp(j,5.,27.));
-	if(j<5.)here=vec3(-(2.+5./high)*pow(1.-j/5.,1.4),0.,0.);
-	else if(j>27.)here=vec3(w.end+(.4+8./high)*(j-27.)/3.,0.,0.);
-	float top=sea_at(w.at,w.bed,w.shore,seconds,0.).level;
-	vec2 p=w.at-w.out_*here.x*high,d=vec2(4.,0.);
-	Shore under=shore_at(p);
-	Swell sea=sea_at(p,base(p),under,seconds,0.);
-	sea_point=vec3(p.x,mix(sea.level,top-high*(1.-here.y),here.z),p.y);
-	seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
-	vec2 slope=sea.slope.x*seaward+sea.slope.y*ALONG;
-	vec2 along=outline(w,clamp(j+.4,5.,27.)).xy-outline(w,clamp(j-.4,5.,27.)).xy;
-	facing=mix(normalize(vec3(-slope.x,1.,-slope.y)),normalize(vec3(w.out_.x*along.y,along.x+1e-5,w.out_.y*along.y)),here.z);
-	float lip=here.z*step(5.5,j)*step(j,17.5),edge=smoothstep(0.,1.5,j)*smoothstep(30.,28.5,j);
 	float shown=w.shown*smoothstep(.90,.93,w.crest.over)*(1.-smoothstep(1.65,1.8,w.crest.over));
-	torn=vec3(lip*(j<13.?(j-5.)/8.:1.-(j-13.)/5.),-w.out_*high*(j<=5.?0.:1.-here.y));
-	// White at the end of the lip and where it lands.
-	float landed=smoothstep(.85,1.,w.fall)*(1.-w.down)*exp(-pow((here.x-REACH)/.35,2.));
-	strand=vec4((first*32./33.+VERTEX.x)*3.,(j-5.)*high*.11,here.z,base(p));
-	fold=vec4(shown*edge,max(sea.spill,landed),lip*mix(.45,1.,torn.x),here.z*smoothstep(12.5,17.,j)*smoothstep(27.,20.,j));
+	sea_point=vec3(w.at.x,-30.,w.at.y);
+	facing=vec3(0.,1.,0.);
+	fold=strand=vec4(0.);
+	torn=vec3(0.);
+	// Most crests are not breaking. They cost no more than the look at them.
+	if(shown>0.){
+		float high=w.high;
+		vec3 here=outline(w,clamp(j,5.,27.));
+		if(j<5.)here=vec3(-(2.+5./high)*pow(1.-j/5.,1.4),0.,0.);
+		else if(j>27.)here=vec3(w.end+(.4+8./high)*(j-27.)/3.,0.,0.);
+		float top=sea_at(w.at,w.bed,w.shore,seconds,0.).level;
+		vec2 p=w.at-w.out_*here.x*high,d=vec2(4.,0.);
+		float bed=base(p);
+		Shore under=shore_at(p);
+		Swell sea=sea_at(p,bed,under,seconds,0.);
+		sea_point=vec3(p.x,mix(sea.level,top-high*(1.-here.y),here.z),p.y);
+		seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
+		vec2 slope=sea.slope.x*seaward+sea.slope.y*ALONG;
+		vec2 along=outline(w,clamp(j+.4,5.,27.)).xy-outline(w,clamp(j-.4,5.,27.)).xy;
+		facing=mix(normalize(vec3(-slope.x,1.,-slope.y)),normalize(vec3(w.out_.x*along.y,along.x+1e-5,w.out_.y*along.y)),here.z);
+		float lip=here.z*step(5.5,j)*step(j,17.5),edge=smoothstep(0.,1.5,j)*smoothstep(30.,28.5,j);
+		torn=vec3(lip*(j<13.?(j-5.)/8.:1.-(j-13.)/5.),-w.out_*high*(j<=5.?0.:1.-here.y));
+		// White at the end of the lip and where it lands.
+		float landed=smoothstep(.85,1.,w.fall)*(1.-w.down)*exp(-pow((here.x-REACH)/.35,2.));
+		strand=vec4((piece.x*32./33.+VERTEX.x)*3.,(j-5.)*high*.11,here.z,bed);
+		fold=vec4(shown*edge,max(sea.spill,landed),lip*mix(.45,1.,torn.x),here.z*smoothstep(12.5,17.,j)*smoothstep(27.,20.,j));
+		exposure=under.share;
+		cloud_shadow=shade_at(sea_point);
+	}
 	conditions=vec2(0.,1.);
-	exposure=under.share;
 	wind_slope=vec3(0.,0.,1.);
-	cloud_shadow=shade_at(sea_point);
-	if(shown<=0.)sea_point=vec3(w.at.x,-30.,w.at.y);
 	VERTEX=sea_point;
 }
 #else
@@ -438,7 +445,12 @@ void fragment(){
 		}
 		float travel=.27+.052*span;
 		float previous=0.;
-		for(int i=0;i<9;i++){
+		int steps=9;
+#ifdef BREAKER
+		// The wall of a wave mirrors the sky and what lies far behind it.
+		if(strand.z>.1)steps=0;
+#endif
+		for(int i=0;i<steps;i++){
 			vec4 proj=base+travel*advance;
 			if(proj.w<.001)break;
 			vec2 tap=.5+.5*proj.xy/proj.w;

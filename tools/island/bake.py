@@ -8,8 +8,8 @@ water   2048 x 2048 x 4  4 m   u16 level of lakes and rivers on the height scale
 shore   2048 x 2048 x 4  4 m   u16 each: metres inland = raw / 16 - 2048, the shallowest water a wave has passed on its way
         here = raw / 1024 - 60, the same 24 m farther out, how steeply the bed comes up = raw / 262144
 swell   512 x 512       16 m   u16, share of the ocean swell that comes in here
-fronts  i32 count, i32 points in each, then x, z of every point and the way out to sea as f32, 3 m apart, sixty metres off the
-        coasts whose waves can curl
+fronts  i32 count, i32 points in each, then x, z of every point, the way out to sea and between which distances from the shore a
+        wave can curl as f32, 3 m apart, sixty metres off the coast
 tracks  i32 count, i32 points in each, then x, z and height of every point as f32, 2 m apart
 
 Row j and column i of every file lie at x = -4096 + step * i, z = -4096 + step * j."""

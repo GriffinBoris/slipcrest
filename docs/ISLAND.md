@@ -39,7 +39,7 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 | `water.bin` | 2048², 4 m | u16 level of lakes and streams on the height scale, zero for none, then flow X and Z as signed bytes in 1/16 m/s |
 | `shore.bin` | 2048², 4 m | four u16. Metres inland = raw / 16 - 2048, measured from the mean water line without stacks and pools. Height of the shallowest bed a wave has passed on its way here = raw / 1024 - 60, then the same for the place 24 m farther out. How steeply the bed comes up = raw / 262144 |
 | `swell.bin` | 512², 16 m | u16 share of the ocean swell that reaches this point, all of it at 65535 |
-| `fronts.bin` | list | i32 count, i32 points in each line, then X, Z and the way out to sea of every point as f32, 3 m apart and 60 m off every coast whose waves can curl |
+| `fronts.bin` | list | i32 count, i32 points in each line, then X, Z, the way out to sea and the nearest and farthest distance from the shore at which a wave can curl, as f32. The points lie 3 m apart and 60 m off the shore |
 | `tracks.bin` | list | i32 count, i32 points in each track, then X, Z and height of every point as f32, 2 m apart |
 
 The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
