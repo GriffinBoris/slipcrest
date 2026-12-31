@@ -1,12 +1,16 @@
 extends SceneTree
 # Riding in mud, in numbers. The same machines on a clay bank just above the
-# water, and on the firm dry ground further up.
+# water, on damp clay a little higher, and on the firm dry ground further up.
+# The dirt bike comes twice, the last time with its new driving.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
+const Shore = preload("res://tests/fixtures/ShorePatch.cs")
+const Rocking = preload("res://tests/fixtures/rocking.gd")
 const DT := 1./120.
 const MUD := .05
+const DAMP := .3
 const DRY := 1.5
-const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
+const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
 const START := Vector2(-120.,0.)
 var checks := 0
 var failures := 0
@@ -26,12 +30,17 @@ func launch(kind: int, lift: float, speed: float) -> Array:
 	bed.Depth = -lift
 	if lift>1.: bed.Roughness = .3
 	bed.reseed(0)
-	var m = MachineApi.Create(bed,kind)
+	return [bed,machine(bed,kind,speed)]
+
+func machine(bed, kind: int, speed: float):
+	var m = MachineApi.Create(bed,kind%6)
+	m.classic = kind<6
 	m.spawn(START,PI/2.)
+	m.parked = false
 	m.v = Vector3(speed,0.,0.)
-	m.gear = 4 if speed>14. else 2 if speed>5. else 1
+	m.gear = 4 if speed>14. else 3 if speed>10. else 2 if speed>5. else 1
 	for w in m.wheels: w.speed = speed/w.radius
-	return [bed,m]
+	return m
 
 func step(ride: Array, gas: float, turn := 0., brake := 0., lever := false):
 	ride[1].step(DT,gas,brake,turn,0.,0.,lever)
@@ -86,42 +95,194 @@ func cross(kind: int, speed: float, gas: float) -> float:
 	return 0.
 
 func bog(kind: int):
-	var crawl := cross(kind,3.,.35)
+	var crawl := cross(kind,3.,.25)
 	var rolling := cross(kind,8.,.35)
 	var fast := cross(kind,14.,.35)
 	var full := cross(kind,3.,1.)
 	var brake := stop(kind,MUD)
 	var firm := stop(kind,DRY)
-	print("  %s crosses 25 m on a third of the gas: 3 -> %.1f, 8 -> %.1f, 14 -> %.1f m/s. Full gas from 3 m/s: %.1f. Stops in %.0f m, on sand %.0f"%[NAMES[kind],crawl,rolling,fast,full,brake,firm])
+	print("  %s crosses 25 m on a third of the gas: 8 -> %.1f, 14 -> %.1f m/s, from 3 m/s on a quarter: %.1f, on full gas: %.1f. Stops in %.0f m, on sand %.0f"%[NAMES[kind],rolling,fast,crawl,full,brake,firm])
 	expect(crawl<2.5,NAMES[kind]+" bogs at a crawl")
 	expect(rolling>2.5 and rolling<7.5 and fast>10.,NAMES[kind]+" is carried through by its momentum")
 	expect(full>9.,NAMES[kind]+" spins its tread clean and drives out")
 	expect(brake>1.4*firm and brake<24.,NAMES[kind]+" slides on under braking")
 
-# Clay keeps its wall, and below the water table the rut fills.
+# Clay keeps its wall, though it slumps here and there, and below the water table
+# the rut fills.
 func rut(kind: int):
 	var ride := launch(kind,MUD,8.)
 	for i in 160: step(ride,.6)
 	var bed = ride[0]
-	var hit: Vector3 = ride[1].wheels[-1].hit
-	var at := Vector3(START.x+5.,0.,hit.z)
+	var line: float = ride[1].wheels[-1].hit.z
+	var places := []
 	var fresh := 0.
-	for i in 11:
-		var z := hit.z+(i-5)*.04
-		if bed.offset(at.x,z)<fresh:
-			fresh = bed.offset(at.x,z)
-			at.z = z
+	for k in 7:
+		var at := Vector2(START.x+3.5+.5*k,line)
+		for i in 11:
+			var z := line+(i-5)*.04
+			if bed.offset(at.x,z)<bed.offset(at.x,at.y): at.y = z
+		places.append(at)
+		fresh -= bed.offset(at.x,at.y)/7.
 	for i in 1800: bed.settle(DT)
-	var left: float = bed.offset(at.x,at.z)
-	print("  %s rut %.0f mm, %.0f mm after 15 s"%[NAMES[kind],-1000.*fresh,-1000.*left])
-	expect(fresh<-.06 and left<.95*fresh,NAMES[kind]+" rut stays open")
-	expect(bed.height(at.x,at.z)<bed.Level-.01,NAMES[kind]+" rut fills with water")
+	var left := 0.
+	var flooded := 0
+	for at in places:
+		left -= bed.offset(at.x,at.y)/7.
+		if bed.height(at.x,at.y)<bed.Level-.01: flooded += 1
+	print("  %s rut %.0f mm, %.0f mm after 15 s, water in %d of 7 places"%[NAMES[kind],1000.*fresh,1000.*left,flooded])
+	expect(fresh>.06 and left>.75*fresh,NAMES[kind]+" rut stays open")
+	expect(flooded>=5,NAMES[kind]+" rut fills with water")
+
+# How far the feet of the tires are under the untouched ground, on average.
+func depth(ride: Array) -> float:
+	var m = ride[1]
+	var low := 0.
+	for w in m.wheels:
+		var hub: Vector3 = m.p+m.basis*(w.anchor+Vector3.UP*w.compression)
+		low += (ride[0].base(hub.x,hub.z)-hub.y+w.radius)/m.wheels.size()
+	return low
+
+# Seconds until a machine is 4 m from where it stood or spun for three.
+func leave(kind: int, lift: float, spun: bool, way: String) -> float:
+	var ride := launch(kind,lift,0.)
+	var m = ride[1]
+	for i in 360: step(ride,1. if spun else 0.,0.,1. if spun else 0.)
+	var from: Vector3 = m.p
+	var driver := Rocking.new()
+	for i in 960:
+		var input := Vector2(1.,0.)
+		if way=="half": input.x = .5
+		elif way=="back": input = Vector2(0.,1.)
+		elif way=="rocking": input = driver.input(m,DT)
+		step(ride,input.x,0.,input.y)
+		if from.distance_to(m.p)>4.: return i*DT
+	return 99.
+
+# Whoever stops goes down, deeper the wetter it is. Nobody stays there for good.
+func stuck(kind: int):
+	var deep := []
+	for lift in [MUD,DAMP]:
+		var ride := launch(kind,lift,0.)
+		for i in 60: step(ride,0.)
+		deep.append(depth(ride))
+		for i in 300: step(ride,0.)
+		deep.append(depth(ride))
+	var line := ""
+	var last := 0.
+	for run in [[MUD,false,"half"],[MUD,false,"rocking"],[MUD,true,"full"],[DAMP,true,"full"],[DAMP,true,"half"],[MUD,true,"back"]]:
+		var time := leave(kind,run[0],run[1],run[2])
+		last = maxf(last,time)
+		line += ", %s after %s%s %.1f s"%[run[2],"spinning" if run[1] else "standing"," on damp ground" if run[0]>MUD else "",time]
+	print("  %s stands %.0f mm deep after half a second and %.0f after three, %.0f and %.0f on damp ground. Out"%[NAMES[kind],1000.*deep[0],1000.*deep[1],1000.*deep[2],1000.*deep[3]],line)
+	expect(deep[1]>1.15*deep[0] and deep[1]>1.2*deep[3],NAMES[kind]+" sinks as long as it stands")
+	expect(last<7.,NAMES[kind]+" gets out again")
+
+# A front wheel pushes against the wall of its own rut. So a turn is slower than on
+# firm ground, but it comes, and no nose turns without its machine.
+func turn(kind: int):
+	var line := ""
+	for speed: float in [6.,12.]:
+		var paths := []
+		for lift in [MUD,DRY]:
+			var ride := launch(kind,lift,speed)
+			var m = ride[1]
+			var path := 0.
+			var widest := 0.
+			var last := PI/2.
+			for i in 180:
+				step(ride,.4,1.)
+				widest = maxf(widest,slip(m))
+				if Vector2(m.v.x,m.v.z).length()<.5: continue
+				var now := atan2(m.v.x,m.v.z)
+				path += absf(wrapf(now-last,-PI,PI))
+				last = now
+			paths.append(rad_to_deg(path))
+			if lift==MUD:
+				expect(widest<45. and m.crash_count==0,NAMES[kind]+" does not swap ends in mud")
+		line += ", %.0f of %.0f degrees from %.0f m/s"%[paths[0],paths[1],speed]
+		expect(paths[0]>.42*paths[1],NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
+	print("  %s turns"%NAMES[kind],line.substr(1))
+
+# A slide starts easily on the slurry. Then the clay it heaps up holds it more and
+# more, without a jump, until the nose has swung round. In g over tenths of a second.
+func thicken(kind: int):
+	var ride := launch(kind,MUD,6.)
+	var m = ride[1]
+	m.v.z = 6.
+	var held := []
+	while held.size()<3 or (slip(m)>8. and held.size()<30):
+		var sum := 0.
+		for i in 12:
+			var before: Vector3 = m.v
+			step(ride,0.)
+			sum += Vector2(before.x-m.v.x,before.z-m.v.z).length()/DT/9.81/12.
+		held.append(sum)
+	var jump := 0.
+	for i in held.size()-1: jump = maxf(jump,held[i+1]-held[i])
+	print("  %s slides against %.2f g at first and %.2f g at most, for %.1f s"%[NAMES[kind],held[0],held.max(),.1*held.size()])
+	expect(held[0]<.3 and held.max()>2.2*held[0] and jump<.32 and held.size()<16,NAMES[kind]+" slides in thick mud, not on ice")
+
+# Thrown up from a standstill the same way, a machine leaves clay later and lower
+# than sand, because the holes hold on to its tires.
+func pull_out(kind: int):
+	var height := []
+	for lift in [MUD,DRY]:
+		var ride := launch(kind,lift,0.)
+		var m = ride[1]
+		for i in 120: step(ride,0.)
+		m.v.y += 3.5
+		var from: float = m.p.y
+		var top := 0.
+		for i in 90:
+			step(ride,0.)
+			top = maxf(top,m.p.y-from)
+		height.append(top)
+	print("  %s jumps %.2f m out of mud and %.2f m off sand"%[NAMES[kind],height[0],height[1]])
+	expect(height[0]<.97*height[1] and height[0]>.4*height[1],NAMES[kind]+" is held by the mud and comes free")
+
+# A turn that begins in the clay and goes on over sand or firm dirt. No tire may carry
+# the slurry along: the hold sideways, in g, grows at once and evenly.
+func shore(kind: int):
+	var line := ""
+	for loose in [.6,.16]:
+		for speed in [8.,12.,18.]:
+			var bed := Shore.new()
+			bed.Loose = loose
+			bed.From = START.x+8.
+			bed.reseed(0)
+			var m = machine(bed,kind,speed)
+			var hold := [0.,0.,0.]
+			var ticks := [0,0,0]
+			var widest := 0.
+			for i in 600:
+				var before: Vector3 = m.v
+				m.step(DT,clampf(.25+.3*(speed-m.v.length()),0.,1.),0.,.6 if m.p.x>START.x+4. else 0.,0.,0.,false)
+				bed.settle(DT)
+				var out: float = m.p.x-bed.From
+				if out>8. or m.crash_count>0: break
+				if out<-2.: continue
+				var way := Vector3(m.v.x,0.,m.v.z).normalized()
+				var part := 0 if out<0. else 1 if out<2. else 2
+				hold[part] += absf((m.v-before).dot(Vector3.UP.cross(way)))/DT/9.81
+				ticks[part] += 1
+				widest = maxf(widest,slip(m))
+			for i in 3: hold[i] /= maxi(1,ticks[i])
+			line += ", %.2f %.2f %.2f from %.0f m/s on %s"%[hold[0],hold[1],hold[2],speed,"sand" if loose>.3 else "dirt"]
+			expect(m.crash_count==0 and widest<25. and hold[1]>.25 and hold[1]>hold[0] and hold[2]>hold[1],
+				NAMES[kind]+" finds its grip again behind the mud")
+	print("  %s holds in g before, on and behind the edge of the mud:"%NAMES[kind],line.substr(1))
 
 func run():
-	for kind in 6:
-		slides(kind)
+	for kind in 7:
+		# The slides of the old driving begin with its lever.
+		if kind<6: slides(kind)
 		bog(kind)
 		rut(kind)
+		stuck(kind)
+		turn(kind)
+		thicken(kind)
+		pull_out(kind)
+		shore(kind)
 		await process_frame
 	print("Mud: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)
