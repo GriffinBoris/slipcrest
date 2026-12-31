@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 #include "res://shaders/surface.gdshaderinc"
-uniform vec4 flow;
+#include "res://shaders/breeze.gdshaderinc"
 uniform bool shrubs = false;
 instance uniform float limit=0.;
 #include "res://shaders/crossfade.gdshaderinc"
@@ -13,23 +13,21 @@ void vertex(){
 	float h=MODEL_MATRIX[3].y;
 	vec2 key=INSTANCE_CUSTOM.xw;
 	take=handover(distance(p,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit);
-	float scale=take<1.?INSTANCE_CUSTOM.y:0.;
-	float delta=offset(p);
-	float pressure=pressure_at(p)*coverage(p);
-	// A tire can fold the tuft or bury its crown under a fresh bank.
-	scale*=1.-smoothstep(.014,.094,abs(delta)+pressure*.093);
+	float scale=INSTANCE_CUSTOM.y;
+	float delta=min(0.,offset(p));
+	// A tire lays the tuft down in its rut. A fresh bank rises around it.
+	float pressed=smoothstep(.014,.094,pressure_at(p)*coverage(p)*.093-delta);
 	float reach=VERTEX.y*(shrubs ? .39 : 1.);
 	if(shrubs && COLOR.b>.9 && grain(key+24.)<.68){scale=0.;}
 	vec3 blade=VERTEX;
 	float angle=TAU*grain(key+28.);
 	vec2 turn=vec2(cos(angle),sin(angle));
 	blade.xz=vec2(dot(blade.xz,turn),dot(blade.xz,vec2(-turn.y,turn.x)));
-	float gust=sin(dot(p,downwind)*.46-flow.x*.73+COLOR.g*.62);
-	blade.xz+=downwind*reach*reach*(.16+.041*flow.z+.157*gust);
-	blade.xz+=across*reach*reach*.12*sin(2.17*gust+flow.y);
 	blade.y*=.83+.32*key.x;
-	VERTEX=blade*scale+vec3(0.,delta,0.);
 	NORMAL=normalize(vec3(blade.x,.16+.29*max(0.,reach),blade.z));
+	blade*=scale*vec3(1.+.3*pressed,1.-.9*pressed,1.+.3*pressed);
+	blade+=plant_sway(shrubs?9:8,MODEL_MATRIX[3].xyz,blade)*(1.-.8*pressed);
+	VERTEX=take<1.?blade+vec3(0.,delta,0.):vec3(0.);
 	float dry=clamp(.68+.38*key.y+.36*COLOR.g-.77*INSTANCE_CUSTOM.z,0.,1.);
 	straw=mix(vec3(.096,.095,.027),vec3(.54,.329,.108),dry)*COLOR.r;
 	if(shrubs){

@@ -14,7 +14,7 @@ internal sealed class ForestView
     internal const float TreeNear = 24, CoverNear = 17, LeanNear = .62f;
     // Meshes cast shadows this close, as SHADOW_SHARE in crossfade.gdshaderinc.
     private const float TreeFar = 2300, ShadowNear = .32f * TreeNear;
-    private static readonly StringName Flow = "flow", Nearness = "nearness";
+    private static readonly StringName Nearness = "nearness";
     private static TextureLayered? _sprigs, _forms;
     private static MeshLibrary? _library;
 
@@ -99,12 +99,6 @@ internal sealed class ForestView
     {
         _grass.SetShaderParameter(Riders, rigs);
         _grass.SetShaderParameter(Count, count);
-    }
-
-    internal void Wind(Vector4 flow)
-    {
-        _crown.SetShaderParameter(Flow, flow);
-        _grass.SetShaderParameter(Flow, flow);
     }
 
     internal void Sync(Sand terrain, Vector2 eye, bool invalidate, bool lean)

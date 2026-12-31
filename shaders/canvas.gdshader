@@ -5,6 +5,7 @@ render_mode cull_disabled;
 #define SUNLIT_GROUND vec3(.300,.262,.215)
 #define THIN_CLOTH vec3(.40,.35,.27)
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/breeze.gdshaderinc"
 // Waxed cotton duck sewn from strips, after a few seasons outside. UV is in
 // metres of cloth, V along the ridge. See tools/camp.py for the colour channels.
 uniform vec4 accent:source_color=vec4(.80,.24,.08,1.);
@@ -18,9 +19,9 @@ void vertex(){
 	high=VERTEX.y;
 	rim_visibility=ridge_visibility(world,high);
 	// Only the free hems move, in slow gusts with a quick ripple on top.
-	float gust=.5+.5*sin(TIME*.43+world.x*.05);
-	float ripple=sin(TIME*3.1+world.z*2.3+world.x*1.7)+.45*sin(TIME*7.3+world.z*5.9);
-	VERTEX+=NORMAL*COLOR.b*ripple*(.006+.016*gust);
+	float gust=.5+.5*sin(world.x*.05-49.*breeze.x);
+	float ripple=sin(world.z*2.3+world.x*1.7-355.*breeze.x)+.45*sin(world.z*5.9-836.*breeze.x);
+	VERTEX+=NORMAL*COLOR.b*ripple*(.006+.016*gust)*length(wind_here(world.xz));
 }
 
 void fragment(){

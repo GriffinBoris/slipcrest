@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled;
-global uniform vec4 air_mass;
 #define THIN_LEAVES
 // The far form that continues this plant, and where. Zero keeps the mesh.
 uniform int plant=0;
@@ -8,6 +7,7 @@ instance uniform float limit=0.;
 #define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
@@ -20,13 +20,9 @@ void vertex(){
 	rim_visibility=ridge_visibility(at,at.y-root.y);
 	frame=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),0.);
 	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit*(IN_SHADOW_PASS && plant<8?SHADOW_SHARE:1.));
-	if(frame.z>=1.)VERTEX=vec3(0.);
 	inside=at-root;
-	float gust=sin(dot(at.xz,vec2(.39,.61))+TIME*1.29);
-	float flutter=sin(dot(at,vec3(.97,1.16,.45))+TIME*2.76);
-	float sway=UV2.y*UV2.y;
-	vec2 offset=vec2(.79,.61)*(.064*gust+.023*flutter)*sway*(.5+length(air_mass.zw));
-	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(offset.x,.012*flutter*sway,offset.y);
+	VERTEX+=to_plant(MODEL_MATRIX,plant_sway(plant,root,inside)+leaf_flutter(at,UV2.y*UV2.y));
+	if(frame.z>=1.)VERTEX=vec3(0.);
 }
 
 void fragment(){

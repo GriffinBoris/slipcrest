@@ -6,12 +6,12 @@ namespace Slipcrest.Rendering.Terrain;
 /// <summary>Short grass and leaf litter near each camera. The shader places
 /// every plant on the shared survey, so this only supplies a disc of cells.
 /// Each has a few painted tufts, and close up single blades and leaves too.
-/// Lower quality has no ring.</summary>
+/// The ring around them is smaller and thinner in the lower quality.</summary>
 internal sealed class Turf
 {
-    private const int Radius = 44, Close = 12;
-    private static readonly StringName Reach = "reach";
-    private static MultiMesh? _close, _ring;
+    private const int Close = 12, Radius = 44, Lean = 26, Tufts = 3;
+    private static readonly StringName Reach = "reach", Ring = "ring";
+    private static MultiMesh? _close, _ring, _sparse;
     private readonly MultiMeshInstance3D _near, _far;
     private readonly ShaderMaterial _material;
     private bool _lean;
@@ -20,7 +20,7 @@ internal sealed class Turf
     {
         _material = material;
         _near = View(parent, _close ??= Cells(0, Close, 6, 12));
-        _far = View(parent, _ring ??= Cells(Close, Radius, 3, 0));
+        _far = View(parent, _ring ??= Cells(Close, Radius, Tufts, 0));
     }
 
     private MultiMeshInstance3D View(Runtime.GroundMesh parent, MultiMesh cells)
@@ -42,11 +42,12 @@ internal sealed class Turf
     {
         bool wooded = Grows(x, z);
         if (_near.Visible != wooded) _near.Visible = wooded;
-        bool ring = wooded && !lean;
-        if (_far.Visible != ring) _far.Visible = ring;
+        if (_far.Visible != wooded) _far.Visible = wooded;
         if (lean == _lean) return;
         _lean = lean;
-        _material.SetShaderParameter(Reach, lean ? 4.2f : 15.3f);
+        _far.Multimesh = lean ? _sparse ??= Cells(Close, Lean, 1, 0) : _ring;
+        _material.SetShaderParameter(Ring, lean ? 1f : Tufts);
+        _material.SetShaderParameter(Reach, lean ? 9f : 15.3f);
     }
 
     // The same survey decides the cover in the shader, with a little margin here.

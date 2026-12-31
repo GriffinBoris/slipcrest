@@ -113,7 +113,7 @@ func check_art(field: Field):
 		failures += 1
 		printerr("FAIL foliage has the wrong terrain window")
 	checks += 1
-	if field.grass.get_shader_parameter("flow") != field.model.wind_frame or (
+	if field.drift.get_shader_parameter("flow") != field.model.wind_frame or (
 		field.grass.get_shader_parameter("patch_center") != Vector2(field.position.x, field.position.z)
 	):
 		failures += 1
