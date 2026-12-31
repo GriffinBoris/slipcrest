@@ -44,7 +44,9 @@ public partial class RideGame
     private GArray PollRider(int slot)
     {
         var rider = Riders[slot];
-        return prefs.control(controls.poll(slot, rider.manual, @event.kind == RideEvents.BUILD), rider);
+        // The buttons that place gates steer at any other time.
+        bool building = @event.kind == RideEvents.BUILD || session is RoomRide { playing: true, rally.marking: true };
+        return prefs.control(controls.poll(slot, rider.manual, building), rider);
     }
 
     // Scripted drives supply one array per rider. Live controls already have them.
@@ -282,9 +284,9 @@ public partial class RideGame
                 speed[axis] = (float)(direction * Math.Min(outward, Math.Sqrt(34.0 * gap)));
             }
         }
-    }
-}
         // The ground at the edge can be higher than where the machine came from.
         if (moved) at.Y = Math.Max(at.Y, (float)(sand.height(at.X, at.Z) + m.com));
         m.p = at;
         m.v = speed;
+    }
+}

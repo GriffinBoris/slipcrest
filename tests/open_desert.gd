@@ -373,6 +373,23 @@ func multi():
 	r.clear()
 	a.session.target=2
 	a.session.pick(a,"cam")
+	r.kind=spec.RallyCourse
+	var right := InputEventJoypadButton.new()
+	right.button_index=JOY_BUTTON_DPAD_RIGHT
+	right.pressed=true
+	Input.parse_input_event(right)
+	Input.flush_buffered_events()
+	a.controls.slots[0]=0
+	expect(a.PollRider(0)[2]==1.,"the D-pad steers in a room")
+	r.marking=true
+	expect(a.PollRider(0)[2]==0.,"but not while it places gates")
+	r.marking=false
+	a.controls.slots[0]=-2
+	var up: InputEventJoypadButton = right.duplicate()
+	up.pressed=false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	r.clear()
 	expect(a.session.focus(a)==peer.model,"spectate")
 	a.session.room._notice('{"roster":[[1,0]]}')
 	a.session.tick(a)
