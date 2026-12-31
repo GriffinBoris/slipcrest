@@ -1,6 +1,7 @@
 extends SceneTree
 # Riding in mud, in numbers. The same machines on a clay bank just above the
-# water, on damp clay a little higher, and on the firm dry ground further up.
+# water, on damp clay a little higher, on the thin mud of a wet wood, and on the
+# firm dry ground further up.
 # The dirt bike comes twice, the last time with its new driving.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
@@ -9,6 +10,7 @@ const Rocking = preload("res://tests/fixtures/rocking.gd")
 const DT := 1./120.
 const MUD := .05
 const DAMP := .3
+const WOODS := .36
 const DRY := 1.5
 const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
 const START := Vector2(-120.,0.)
@@ -177,31 +179,58 @@ func stuck(kind: int):
 	expect(deep[1]>1.15*deep[0] and deep[1]>1.2*deep[3],NAMES[kind]+" sinks as long as it stands")
 	expect(last<7.,NAMES[kind]+" gets out again")
 
+# How far the way of a machine turns in a second and a half, and how wide it slides.
+func swing(ride: Array, lock: float) -> Vector2:
+	var m = ride[1]
+	var path := 0.
+	var widest := 0.
+	var last := PI/2.
+	for i in 180:
+		step(ride,.4,lock)
+		widest = maxf(widest,slip(m))
+		if Vector2(m.v.x,m.v.z).length()<.5: continue
+		var now := atan2(m.v.x,m.v.z)
+		path += absf(wrapf(now-last,-PI,PI))
+		last = now
+	return Vector2(rad_to_deg(path),widest)
+
 # A front wheel pushes against the wall of its own rut. So a turn is slower than on
 # firm ground, but it comes, and no nose turns without its machine.
 func turn(kind: int):
 	var line := ""
 	for speed: float in [6.,12.]:
-		var paths := []
-		for lift in [MUD,DRY]:
-			var ride := launch(kind,lift,speed)
-			var m = ride[1]
-			var path := 0.
-			var widest := 0.
-			var last := PI/2.
-			for i in 180:
-				step(ride,.4,1.)
-				widest = maxf(widest,slip(m))
-				if Vector2(m.v.x,m.v.z).length()<.5: continue
-				var now := atan2(m.v.x,m.v.z)
-				path += absf(wrapf(now-last,-PI,PI))
-				last = now
-			paths.append(rad_to_deg(path))
-			if lift==MUD:
-				expect(widest<45. and m.crash_count==0,NAMES[kind]+" does not swap ends in mud")
-		line += ", %.0f of %.0f degrees from %.0f m/s"%[paths[0],paths[1],speed]
-		expect(paths[0]>.42*paths[1],NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
+		var ride := launch(kind,MUD,speed)
+		var mud := swing(ride,1.)
+		var dry := swing(launch(kind,DRY,speed),1.)
+		line += ", %.0f of %.0f degrees from %.0f m/s"%[mud.x,dry.x,speed]
+		expect(mud.y<45. and ride[1].crash_count==0,NAMES[kind]+" does not swap ends in mud")
+		expect(mud.x>.42*dry.x,NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
 	print("  %s turns"%NAMES[kind],line.substr(1))
+
+# The floor of a wood, wet or dry. Its litter makes little mud, and that lies on
+# firm ground.
+func litter(kind: int, lift: float, speed: float) -> Array:
+	var bed := Bed.new()
+	bed.Clay = .6
+	bed.Depth = -lift
+	bed.reseed(0)
+	return [bed,machine(bed,kind,speed)]
+
+# So a turn comes nearly as far there as on dry ground, and nobody sinks in.
+func woods(kind: int):
+	var line := ""
+	for speed: float in [8.,12.]:
+		var wet := swing(litter(kind,WOODS,speed),.5)
+		var dry := swing(litter(kind,DRY,speed),.5)
+		line += ", %.0f of %.0f degrees from %.0f m/s"%[wet.x,dry.x,speed]
+		expect(wet.x>.79*dry.x,NAMES[kind]+" turns on wet forest floor from %.0f m/s"%speed)
+	var deep := []
+	for lift in [WOODS,DRY]:
+		var ride := litter(kind,lift,0.)
+		for i in 360: step(ride,0.)
+		deep.append(depth(ride))
+	print("  %s turns on wet forest floor"%NAMES[kind],line.substr(1),". Stands %.0f mm deep, dry %.0f"%[1000.*deep[0],1000.*deep[1]])
+	expect(deep[0]<1.1*deep[1],NAMES[kind]+" does not sink into wet forest floor")
 
 # A slide starts easily on the slurry. Then the clay it heaps up holds it more and
 # more, without a jump, until the nose has swung round. In g over tenths of a second.
@@ -280,6 +309,7 @@ func run():
 		rut(kind)
 		stuck(kind)
 		turn(kind)
+		woods(kind)
 		thicken(kind)
 		pull_out(kind)
 		shore(kind)

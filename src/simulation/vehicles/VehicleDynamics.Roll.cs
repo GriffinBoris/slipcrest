@@ -137,19 +137,21 @@ public partial class VehicleDynamics
 
                 ref readonly var tread = ref Compounds[_tread == 1 && w.front ? 0 : _tread];
                 double scoop = tread.Dig * (_tread == 1 && !w.front ? _paddle : 1);
-                double hold = Bite(w, along, w.sink - cut, wash.Bottom);
-                double friction = Mix(Mix(tread.Firm, tread.Sand, flow), hold, mud) * (1 - .2 * w.tread_loss);
+                double dry = Mix(tread.Firm, tread.Sand, flow), hold = Mix(dry, Bite(w, along, w.sink - cut, wash.Bottom), mud);
+                double friction = hold * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
-                double edge = (w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, Drift)) * Mix(1, Film / hold, mud);
+                double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, Drift);
                 // Spinning, a buried tread throws the sand it stands in behind it.
                 double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * (1 - .8 * mud) * Min(1, load / _rest);
-                var grip = Grip(w, Purchase(load) * friction, edge, Mix(Crust, Grains, flow), shovel, along, side, fwd, left,
-                    drive - water.Thrust * radius, brake);
+                // Lugs that reach the ground under the mud push ahead. Across, the film decides.
+                var grip = Grip(w, Purchase(load) * friction, edge * Mix(dry, Film, mud) / hold, Mix(Crust, Grains, flow), shovel,
+                    along, side, fwd, left, drive - water.Thrust * radius, brake);
                 // A buried tire has to shove the sand out of its way, with its
                 // whole flank when it slides across and with its narrow face ahead.
-                double pace = Sqrt(along * along + side * side + .25), heap = Plowing * deep * deep * (1 - mud);
-                double across = (heap + .2 * berm) * side / pace * edge;
-                double ahead = (.04 + .42 * Sqrt(deep) * flow * (1 - mud)) * Clamp(along * 2, -1, 1);
+                // Thin mud, as in a wet wood, only lies on top. Thick mud takes its place.
+                double pace = Sqrt(along * along + side * side + .25), grains = 1 - mud * wash.Mud;
+                double across = (Plowing * deep * deep * grains + .2 * berm) * side / pace * edge;
+                double ahead = (.04 + .42 * Sqrt(deep) * flow * grains) * Clamp(along * 2, -1, 1);
                 var mire = Mire(w, mud, along, side, load);
                 var tire = fwd * (float)(grip.X - Purchase(load) * ahead + mire.Ahead)
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);

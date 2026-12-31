@@ -69,9 +69,9 @@ public partial class VehicleDynamics
             double most = Max(depth, Min(radius * Swallow, bottom));
             double last = Mix(depth, most, Min(1, w.force / _rest) / (1 + 2 * pace));
             double creep = Mix(previous, last, 1 - Exp(-(previous < last ? .8 + .1 * spin : pace / radius) * _dt));
-            sink = Mix(sink, previous < depth ? Max(sink, creep) : creep, mud);
+            sink = Mix(sink, Min(previous < depth ? Max(sink, creep) : creep, Max(0, reach)), mud);
         }
-        return Clamp(sink, 0, Max(0, reach));
+        return sink;
     }
 
     // How much lower its load holds the axle than the weight at rest does.
