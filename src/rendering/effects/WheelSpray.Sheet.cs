@@ -381,8 +381,9 @@ public partial class WheelSpray
         (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
         (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
         (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
+        var fresh = Fresh(b);
         SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / Most, b.Amount / Most)),
-            SprayBatch.Pair(b.Spread / Widest, b.Tread / PI), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Shade(Fresh(b)),
+            Bytes(a.Spread / Widest, b.Spread / Widest, b.Tread / Mathf.Pi), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Bytes(fresh.R, fresh.G, fresh.B),
             SprayBatch.Pair(.5 * Max(b.Wet, water) + .5 * water, b.Width) * (curtain ? -1 : 1));
         // Soil flies as a sheet and water as torn patches. A puddle throws both.
         if (water > .1f)
@@ -430,10 +431,11 @@ public partial class WheelSpray
     // The inside of soil that breaks is darker than its dust.
     private static Color Fresh(in Moment r) => r.Colour * r.Soil.Core;
 
-    // Three bytes in one number, dark tones finer than bright ones.
-    private static float Shade(Color c)
+    // Three values from 0 to 1 in one number, small ones finer than large ones. The shaders
+    // undo it with unpack().
+    private static float Bytes(float a, float b, float c)
     {
         static double Byte(float x) => Round(Sqrt(Clamp(x, 0, 1)) * 255);
-        return (float)(Byte(c.R) * 65536 + Byte(c.G) * 256 + Byte(c.B));
+        return (float)(Byte(a) * 65536 + Byte(b) * 256 + Byte(c));
     }
 }

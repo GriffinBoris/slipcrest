@@ -30,7 +30,7 @@ void vertex(){
 		float turn=pulse_turn.y*TAU,high=mix(r.y*r.y,r.y,.55),side=(2.*r.z-1.)*(1.2+.8*s.y*s.y);
 		vec3 left=vec3(cos(turn),0.,-sin(turn)),begin=mix(from,to,k);
 		vec3 kick=mix(vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z),COLOR.xyz,clamp(k,0.,1.))*mix(.80,1.24,s.z);
-		vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(WIDEST,PI);
+		vec2 open=opening(INSTANCE_CUSTOM.x).yz;
 		float weight=mix(.10,.55,crumbly);
 		vec3 p=fly(begin,kick,left,open,coat.y,age,high,side,weight),way=launch(kick,left,open,high,side)*exp(-slowed(kick,high,weight)*age);
 		way.y-=9.81*age;

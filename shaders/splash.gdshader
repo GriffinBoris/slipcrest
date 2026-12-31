@@ -43,7 +43,8 @@ void vertex(){
 	vec2 pulse_turn=ends(MODEL_MATRIX[3].z)*vec2(64.,TAU);
 	float pulse0=pulse_turn.x;
 	vec3 left=vec3(cos(pulse_turn.y),0.,-sin(pulse_turn.y));
-	vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(WIDEST,PI);
+	vec3 opens=opening(INSTANCE_CUSTOM.x);
+	vec2 open=opens.yz;
 	float girth=ends(abs(INSTANCE_CUSTOM.w)).y;
 	// Seconds of water in this strip. A fast tire hits more of it. A crown leaves in rings, 20 a second.
 	bool ring=step_pulse.x==0.;
@@ -61,9 +62,10 @@ void vertex(){
 		if(worn<.48 && !spare){
 			float other=max(0.,strip_age-(1.-k)*step_pulse.x),pulse=pulse0+k*step_pulse.y,beyond=pulse0+(1.-k)*step_pulse.y;
 			vec3 begin=k<.5 ? from : to,kick=k<.5 ? kick0 : kick1;
+			open=k<.5 ? opens.xz : opens.yz;
 			vec3 p=fly(begin,kick,left,open,girth,age,high,side,1.)+tumble(pulse,high,side,age,1.);
 			vec3 up=(fly(begin,kick,left,open,girth,age,high+.04,side,1.)+tumble(pulse,high+.04,side,age,1.)-p)/.04;
-			vec3 on=fly(k<.5 ? to : from,k<.5 ? kick1 : kick0,left,open,girth,other,high,side,1.)+tumble(beyond,high,side,other,1.)-p;
+			vec3 on=fly(k<.5 ? to : from,k<.5 ? kick1 : kick0,left,k<.5 ? opens.yz : opens.xz,girth,other,high,side,1.)+tumble(beyond,high,side,other,1.)-p;
 			vec3 face=cross(up,k<.5 ? on : -on);
 			float area=length(face);
 			state=vec4(2.6*mass*span/(area+.02),p.y-from.y,worn,length(up));

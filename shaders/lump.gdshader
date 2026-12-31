@@ -34,7 +34,8 @@ void vertex(){
 		float side=2.*r.z-1.,high=mix(mix(r.y,r.y*r.y,.45),.04+.70*r.y,large);
 		side*=.65+1.5*side*side*s.y;
 		vec3 kick=mix(vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z),COLOR.xyz,r.x)*mix(.74,1.18,s.z);
-		vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(WIDEST,PI);
+		vec3 opens=opening(INSTANCE_CUSTOM.x);
+		vec2 open=vec2(mix(opens.x,opens.y,r.x),opens.z);
 		vec3 at=mix(from,to,r.x);
 		// The air holds up what is small.
 		float weight=mix(mix(.72,.30,chip),1.,large);
