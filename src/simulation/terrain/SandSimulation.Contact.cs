@@ -6,8 +6,7 @@ namespace Slipcrest.Simulation.Terrain;
 
 public partial class SandSimulation
 {
-    // GDScript's vector zero test uses a 1e-5 component tolerance. Keep
-    // tiny lateral forces from loading one shoulder during a straight run.
+    // Keep tiny lateral forces from loading one shoulder during a straight run.
     private static bool Significant(Vector2 v) => Abs(v.X) >= 1e-5f || Abs(v.Y) >= 1e-5f;
 
     // The swept contact and both shoulders form one batch. The rider

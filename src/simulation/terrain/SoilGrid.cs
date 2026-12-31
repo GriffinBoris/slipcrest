@@ -22,8 +22,7 @@ internal sealed class SoilGrid
     private readonly Queue<Vector2I> _fifo = new(HotTiles);
     private readonly List<Page> _changed = new(HotTiles);
     private SandSimulation _world = null!;
-    // Keep at most 24 used planes between rides. Every new cache entry
-    // consumes one spare, even when existing edits require an image read.
+    // Keep at most 24 used planes between rides.
     private const int Spares = 24;
     private readonly Stack<Planes> _free = new(Spares);
 
@@ -42,10 +41,9 @@ internal sealed class SoilGrid
 
     private Planes Load(SandSimulation.Patch patch, bool fresh)
     {
-        bool reuse = _free.TryPop(out var planes);
         if (!fresh)
             return new(patch.Height.GetData(), patch.Pressure.GetData(), patch.Below.GetData());
-        if (!reuse) return Blank();
+        if (!_free.TryPop(out var planes)) return Blank();
         Array.Clear(planes.Height);
         Array.Clear(planes.Pressure);
         Array.Clear(planes.Floor);

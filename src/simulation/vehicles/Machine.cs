@@ -143,8 +143,6 @@ public partial class Machine : RefCounted
         get => physics.Damage;
         set => physics.Damage = value;
     }
-    // Cold pressures are per chassis. Keep the original three inflation presets
-    // in the network build, then trim each axle in the local performance lab.
     public double clutch_heat
     {
         get => physics.Heat;
@@ -441,11 +439,6 @@ public partial class Machine : RefCounted
     {
         get => physics.LaunchCount;
         set => physics.LaunchCount = value;
-    }
-    public double skid
-    {
-        get => physics.Skid;
-        set => physics.Skid = value;
     }
     public double ride_time
     {

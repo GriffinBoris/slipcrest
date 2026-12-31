@@ -66,6 +66,7 @@ public partial class VehicleDynamics
         {
             w.contact = false;
             w.roost = default;
+            w.stand = default;
             w.slip = w.shear = w.sink = w.plow = w.caught = w.strike = w.force = 0;
         }
     }
@@ -95,7 +96,7 @@ public partial class VehicleDynamics
         Velocity = Spin = Scrub = CrashVelocity = CrashSpin = default;
         Grounded = Parked = true;
         Rest = BodyContact = Position;
-        RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = _stranded = 0;
+        RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = Tug = _stranded = 0;
         Steer = BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
         ClutchHeld = _rise = false;
         Omega = Idle;
@@ -157,8 +158,7 @@ public partial class VehicleDynamics
         Crash(Velocity, Spin);
     }
 
-    // A blow meets what the parts weigh. Swing slows slides and nothing else.
-    private void CaptureBody() => Capture(Pose, Velocity, Spin, _inertia, Mass, BodyReach, BodyRadius);
+    private void CaptureBody() => Capture(Pose, Velocity, Spin, Build, Mass, BodyReach, BodyRadius);
 
     private void ImpactFrom(double impulse, double closing, Vector3 incoming, Vector3 rotation)
     {

@@ -135,11 +135,12 @@ public partial class VehicleDynamics
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
 
                 ref readonly var tread = ref Compounds[_tread == 1 && w.front ? 0 : _tread];
+                double scoop = tread.Dig * (_tread == 1 && !w.front ? _paddle : 1);
                 double friction = Mix(Mix(tread.Firm, tread.Sand, flow), .4, mud) * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
-                double edge = w.front ? handling.Edge : 1;
+                double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, Drift);
                 // Spinning, a buried tread throws the sand it stands in behind it.
-                double shovel = .5 * Density * w.width * w.sink * tread.Dig * (.3 + .7 * flow) * Min(1, load / _rest);
+                double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * Min(1, load / _rest);
                 var grip = Grip(w, Purchase(load) * friction, edge, Mix(Crust, Grains, flow), shovel, along, side, fwd, left,
                     drive - water.Load * radius, brake);
                 // A buried tire has to shove the sand out of its way, with its
@@ -158,7 +159,7 @@ public partial class VehicleDynamics
                 Read(w, slip, side, deep, mud, relative, borne, flow, (w.sink - before) / _dt, load);
                 if (load > 0)
                 {
-                    double dig = borne * tread.Dig * (1 + .34 * wash.Mud) / w.area;
+                    double dig = borne * scoop * (1 + .34 * wash.Mud) / w.area;
                     if (wash.Depth > 0 && cut < -.09)
                         dig *= 1 - Smooth(0, .018, w.hit.Y - sand.Height(w.hit.X, w.hit.Z, center.Y));
                     double thrown = w.front || ClutchPressed || slip * Throttle <= 0 ? 0
@@ -176,6 +177,8 @@ public partial class VehicleDynamics
             Pickup(w, w.force);
             w.angle = Mathf.Wrap(w.angle + w.speed * _dt, -PI, PI);
         }
+        // Only a wheel that spins in a hole and gets nowhere digs itself in.
+        Excavation *= Smooth(.085, .4, RutDepth) * (1 - Smooth(.25, 1.8, Abs(_speed)));
         _draft = Max(fore, aft) - Position.Y + Com;
         if (Max(fore, aft) > Position.Y - Com) Ford(basis, Position, Velocity, Spin, fore, aft);
         Drench(sand, basis, Position, Velocity, Spin, fore, aft);
@@ -224,8 +227,6 @@ public partial class VehicleDynamics
         BankLoad = Max(BankLoad, w.caught * Smooth(1.25, 12, Abs(side)) * (.4 + .6 * flow) * (1 - .6 * mud) * Min(1, borne));
         SandWork += w.plow * Smooth(.1, 3.8, Abs(_speed) + w.slip) / _wheels.Length;
         Pulse = Max(Pulse, Abs(load - w.force) / _rest * .52 + Abs(sinking) * .29);
-        if (w.front) return;
-        double hole = Smooth(.085, .4, RutDepth) * Smooth(3, 18, Abs(slip)) * (1 - Smooth(.25, 1.8, Abs(_speed)));
-        Excavation = Max(Excavation, hole / Sqrt(w.area));
+        if (!w.front) Excavation = Max(Excavation, Smooth(3, 18, Abs(slip)) / Sqrt(w.area));
     }
 }

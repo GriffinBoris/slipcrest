@@ -20,7 +20,8 @@ internal static partial class Island
     internal const int Half = 4096, Fine = 4096, Coarse = 2048, Broad = 512;
     /// <summary>The seabed beyond the survey.</summary>
     internal const double Abyss = -60;
-    private const double Edge = Half - 2;
+    /// <summary>The spline reads one sample to either side, so it ends before the last.</summary>
+    private const double Edge = Half - 3;
 
     private static readonly byte[] Relief = Read("height", Fine * Fine * 2);
     private static readonly byte[] Tints = Read("tint", Coarse * Coarse * 4);

@@ -64,18 +64,19 @@ func waves(near: Vector2, from: float, to: float, want: float) -> Dictionary:
 	return {"events":events,"out":out,"side":Vector2(-out.y,out.x)}
 
 
-func meet(kind: int, coast: Dictionary, wave: int, course: Vector2, speed := 16., gas := .6, lead := LEAD, ahead := 0.) -> Dictionary:
+func meet(kind: int, coast: Dictionary, wave: int, course: Vector2, speed := 16., gas := .6, lead := LEAD, ahead := 0., seconds := 4.) -> Dictionary:
 	var event: Array = coast.events[wave]
-	return lab.Meet(kind%6,event[0]+coast.out*ahead-course*speed*lead,course,speed,gas,event[1]-lead-ahead*.095,4.,false,kind<6)
+	return lab.Meet(kind%6,event[0]+coast.out*ahead-course*speed*lead,course,speed,gas,event[1]-lead-ahead*.095,seconds,false,kind<6)
 
 
-# A metre of white water rocks a machine and never unseats anybody.
+# A metre of white water rocks a machine and never unseats anybody. Who rides on out
+# to sea sinks soon after, and that is no work of the wave.
 func small(kind: int, bay: Dictionary):
 	var falls := 0
 	var up := 1.
 	for wave in bay.events.size():
 		for course in [bay.side,-bay.side,bay.out]:
-			var m := meet(kind,bay,wave,course,18.)
+			var m := meet(kind,bay,wave,course,18.,.6,LEAD,0.,3.)
 			falls += int(m.fell>=0.)
 			up = minf(up,m.up)
 			expect(m.finite,NAMES[kind]+" stays in one piece")

@@ -298,13 +298,6 @@ public partial class Sand : RefCounted
         return TerrainField.Layering(x, z, fresh, .054, 1);
     }
 
-    public Vector2 _bed_profile(Vector2I cell)
-    {
-        double x = cell.X * PITCH;
-        double z = cell.Y * PITCH;
-        return profile(x, z, _fresh(x, z));
-    }
-
     public double buried_floor(double x, double z)
     {
         return soil.BuriedFloor(x, z);
@@ -338,19 +331,9 @@ public partial class Sand : RefCounted
         return soil.Normal(x, z, d);
     }
 
-    public int patch_bytes(Vector2I key)
-    {
-        return soil.PatchBytes(key);
-    }
-
     public byte[] encoded_patch(Vector2I key)
     {
         return soil.EncodedPatch(key);
-    }
-
-    public static GArray images(byte[] raw)
-    {
-        return (GArray)SandSimulation.Images(raw);
     }
 
     public GArray read_patch(Vector2I key)
@@ -388,13 +371,6 @@ public partial class Sand : RefCounted
     {
         soil.Deposit(at, amount, lateral);
         soil.Flush();
-    }
-
-    public double _bed_height(Vector2I cell)
-    {
-        double x = cell.X * PITCH;
-        double z = cell.Y * PITCH;
-        return @base(x, z) + sheet(x, z).X;
     }
 
     public double rock(Vector2I cell)

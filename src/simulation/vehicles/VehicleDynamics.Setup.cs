@@ -79,8 +79,10 @@ public partial class VehicleDynamics
     public double ContactArea { get; private set; }
     public double Mass { get; private set; }
     public double Com { get; private set; }
-    public Vector3 Inertia => Old ? _inertia : _inertia * new Vector3(1, (float)Handlings[_kind].Swing, 1);
-    private Vector3 _inertia;
+    public Vector3 Inertia => Old ? Build : Build * new Vector3(1, (float)Handlings[_kind].Swing, 1);
+    // What the parts weigh around the centre. Swing slows slides and nothing else,
+    // so a blow and a strap meet this.
+    internal Vector3 Build { get; private set; }
     public double Wheelbase { get; private set; }
     public double BodyReach => Frames[_kind].Reach;
     public double BodyRadius => Frames[_kind].Radius;
@@ -119,7 +121,7 @@ public partial class VehicleDynamics
         Mass = frame.Weight;
         Com = frame.Height;
         AirDrag = frame.Drag;
-        _inertia = frame.Moment * (float)Mass;
+        Build = frame.Moment * (float)Mass;
         EngineInertia = frame.Rotor * rotor.Inertia;
         WheelInertia = frame.Rim;
         TorquePeak = rotor.Peak;

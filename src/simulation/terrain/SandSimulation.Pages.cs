@@ -110,7 +110,6 @@ public partial class SandSimulation
     }
 
     private static Layers View(Patch patch) => new() { patch.Height, patch.Pressure, patch.Below };
-    public static Layers Images(byte[] raw) => View(Decode(default, raw, false));
 
     private Patch DecodeCold(Vector2I key, byte[] bytes, bool temporary) =>
         Decode(key, GD.Decompress(bytes, PatchBytes(key), Compression.Zstd), temporary);

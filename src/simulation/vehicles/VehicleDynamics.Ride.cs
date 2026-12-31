@@ -10,10 +10,12 @@ namespace Slipcrest.Simulation.Vehicles;
 public partial class VehicleDynamics
 {
     // One row for each machine the new physics can drive. Lock is how far the bars
-    // turn the front wheel. Edge is how well the front tire holds sideways against
-    // the rear one. The less it does, the wider the machine turns and the harder it
-    // is to spin. Swing is how much heavier it is to turn round than its parts are,
-    // so that a slide grows and ends slowly enough for a thumb to catch it.
+    // turn the front wheel. Edge is how well the front tire holds sideways, against
+    // what it holds ahead, and Tail the same for the rear one. The further Tail is
+    // above Edge, the wider the machine turns and the harder it is to spin. Loose
+    // is what the drift lever leaves of Tail. Swing is how much heavier it is to
+    // turn round than its parts are, so that a slide grows and ends slowly enough
+    // for a thumb to catch it. Drive is the pull at the wheel against the rated one.
     // Then what the brakes hold in front and behind, in newton metres, and what the
     // drift lever holds behind. The rear one is weak, since a rear wheel that locks
     // under full braking lets the tail come round. Ease is the share of the front
@@ -23,17 +25,18 @@ public partial class VehicleDynamics
     // metres, Hold the strongest torque they keep the machine upright with, as a
     // share of its weight on its height, and Throw how hard they turn it in the air,
     // in rad/s².
-    private readonly record struct Handling(double Lock, double Edge, double Swing, double Front, double Ease,
-        double Rear, double Lever, double Reach, double Hold, Vector3 Throw);
+    private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Swing,
+        double Drive, double Front, double Ease, double Rear, double Lever, double Reach, double Hold, Vector3 Throw);
     private static readonly Handling[] Handlings =
     [
-        new(.59, .75, 1.75, 500, .8, 50, 450, .35, 4, new(14, 7, 9))
+        new(.5, .95, 1.4, 1.2, 2.3, 1.07, 500, .8, 50, 450, .35, 4, new(16, 7, 9))
     ];
     // What a turn in the air loses in a second once the rider lets it be. Half of
     // it is gone after .45 s.
     private const double Fade = 1.54;
-    // What gears and chain leave of the pull.
-    private const double Efficiency = .93;
+    // The fastest a rider can turn it there, in rad/s: a flip in a second and a
+    // quarter once it is under way.
+    private const double Fastest = 5;
     // Revs above idle at which the centrifugal clutch holds all the engine gives.
     private const double Engage = 520;
 
@@ -116,7 +119,7 @@ public partial class VehicleDynamics
         double ratio = _ratios[Gear] * Gearing, coupled = axle * direction * ratio;
         // The pull speeds up the machine and the crank with it.
         double geared = ratio / rear.radius;
-        double limit = Efficiency * Pull * (Mass + EngineInertia * geared * geared) / geared;
+        double limit = Handlings[_kind].Drive * Pull * (Mass + EngineInertia * geared * geared) / geared;
         // Part open, a throttle chokes the engine more the faster it turns, so a
         // steady gas keeps a steady pace.
         double air = gas / (gas + (1 - gas) * Omega / (2 * Idle));
@@ -171,12 +174,14 @@ public partial class VehicleDynamics
         // that leaves them they use against a nose or a tail that comes up, a hand's
         // breadth for every degree or two. And they sit so that both wheels carry,
         // back when the brakes push and, in a turn, forward when the engine does.
+        // One thumb steers and leans, so a little of one within the other is not meant.
         var plane = Surface.Normalized();
         double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1)), rising = Spin.Cross(basis.Z).Dot(plane);
         double lift = incline - (_wheels[^1].compression - _wheels[0].compression) / Wheelbase;
         double down = Max(.3 * weight, ground.Dot(plane)), push = ground.Dot(basis.Z) / down;
-        double shift = handling.Reach * PitchInput + (1 - .75 * Abs(PitchInput)) * (4 * lift + .6 * rising)
-            + (1 - Abs(PitchInput)) * Com * push * (push < 0 ? 1 : Abs(BarInput));
+        double meant = Meant(PitchInput * (1 - .6 * Abs(BarInput)));
+        double shift = handling.Reach * meant + (1 - .55 * Abs(meant)) * (4 * lift + .6 * rising)
+            + (1 - Abs(meant)) * Com * push * (push < 0 ? 1 : Abs(BarInput));
         shift = Clamp(shift, -handling.Reach, handling.Reach);
         Moment -= (basis.X.Cross(ground).Normalized() * (float)shift).Cross(ground);
 
@@ -193,10 +198,12 @@ public partial class VehicleDynamics
         double wanted = Inertia.Z * ((bank - lean) * 76 - local.Z * 10.9);
         Moment += basis.Z * (float)Clamp((wanted - Moment.Dot(basis.Z)) * footing, -most, most);
 
-        // Air: the stick turns the machine and the turn fades when it is let go.
-        // Neither wheels nor one turn on another take a hand in it.
-        var pull = new Vector3((float)Shaped(PitchInput), (float)Shaped(BarInput), (float)Shaped(LeanInput)) * handling.Throw;
-        var turning = Inertia * (pull - local * (float)Fade) * (float)(1 - footing);
+        // Air: the stick turns the machine, up to the fastest a rider can, and the
+        // turn fades when it is let go. Neither wheels nor one turn on another take
+        // a hand in it.
+        var held = new Vector3((float)Shaped(PitchInput), (float)Shaped(BarInput), (float)Shaped(LeanInput));
+        var fading = Vector3.One * (float)Fade + held.Abs() * (handling.Throw / (float)Fastest - Vector3.One * (float)Fade);
+        var turning = Inertia * (held * handling.Throw - local * fading) * (float)(1 - footing);
         Moment += basis * (turning + local.Cross(Inertia * local));
 
         Stunt = !Caged && Fronts == 0 && incline > .224 && _wheels[^1].force > 0 ? "Wheelie"
@@ -204,4 +211,5 @@ public partial class VehicleDynamics
     }
 
     private static double Shaped(double stick) => stick * Abs(stick);
+    private static double Meant(double stick) => Sign(stick) * Max(0, Abs(stick) - .3) / .7;
 }

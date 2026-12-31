@@ -50,7 +50,7 @@ public partial class RecoveryStrap : RefCounted
     }
 
     private static Vector3 Response(VehicleDynamics body, Vector3 arm, Vector3 dir) =>
-        body.Orientation * ((body.Orientation.Transposed() * arm.Cross(dir)) / body.Inertia);
+        body.Orientation * ((body.Orientation.Transposed() * arm.Cross(dir)) / body.Build);
 
     // 0 attached, 1 beyond safe extension, 2 sustained overload.
     public int Step(SandSimulation sand, VehicleDynamics a, VehicleDynamics b, Vector3 pinA, Vector3 pinB,

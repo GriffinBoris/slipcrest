@@ -126,7 +126,8 @@ public partial class VehicleDynamics
         if (thrown) Flying = false;
         else if (riding)
         {
-            if (Flying && Air > .32 && !Land()) return;
+            // A predicted crash waits for the host, and until then the machine moves on.
+            if (Flying && Air > .32 && !Land() && Disabled > 0) return;
             Flying = false;
             Air = Peak = 0;
             if (Old) Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);

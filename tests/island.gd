@@ -43,6 +43,13 @@ func survey(s: Sand):
 	expect(whole, "materials cover the whole ground")
 	expect(smooth, "no seam between survey cells")
 	expect(same, "ground follows the survey")
+	# Nobody falls off the edge of the numbers, whichever way they leave.
+	var deep := true
+	for k in 81:
+		var out := 4090. + k * .1
+		for p in [Vector2(out, 7.), Vector2(-out, 7.), Vector2(7., out), Vector2(7., -out)]:
+			deep = deep and lab.Height(p) < -40.
+	expect(deep, "the survey ends in deep sea on all four sides")
 	for p in [Vector2(5000., 0.), Vector2(-9000., 4000.), Vector2(0., -4500.)]:
 		expect(lab.Height(p) < -40. and lab.Depth(s, p) > 40., "open sea beyond the survey")
 	var names := {}
