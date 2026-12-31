@@ -35,6 +35,7 @@ func run():
 	braking()
 	bends()
 	catching()
+	knocks()
 	stunts()
 	digging()
 	skimming()
@@ -255,6 +256,22 @@ func catching():
 				if calm == 60: break
 			expect(calm == 60 and most < 60. and m.v.length() > 3. and m.crash_count == 0,
 				"a slide of %.0f degrees on %.1f is caught by letting go" % [most, soft])
+
+
+# The new bike is slower to turn round, so that a slide can be caught. What clips
+# its nose must not hit it any harder for that.
+func knocks():
+	var after := []
+	for classic in [true, false]:
+		var bed = sand(.4)
+		var m = rolling(bed, 15.)
+		m.classic = classic
+		var other = MachineApi.Create(bed, 0, [0])
+		other.spawn(Vector2(.75, 1.65), PI / 4.)
+		m.collide(other)
+		after.append([m.v, m.spin])
+	expect(after[0] == after[1] and absf(after[0][1].y) > 1.,
+		"clipped by another bike it goes on at %.1f m/s, turning at %.1f rad/s" % [after[1][0].length(), after[1][1].y])
 
 
 func stunts():

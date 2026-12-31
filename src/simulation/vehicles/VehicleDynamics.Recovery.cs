@@ -157,7 +157,8 @@ public partial class VehicleDynamics
         Crash(Velocity, Spin);
     }
 
-    private void CaptureBody() => Capture(Pose, Velocity, Spin, Inertia, Mass, BodyReach, BodyRadius);
+    // A blow meets what the parts weigh. Swing slows slides and nothing else.
+    private void CaptureBody() => Capture(Pose, Velocity, Spin, _inertia, Mass, BodyReach, BodyRadius);
 
     private void ImpactFrom(double impulse, double closing, Vector3 incoming, Vector3 rotation)
     {
