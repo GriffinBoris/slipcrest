@@ -13,14 +13,15 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.38.0
+## New in 0.39.0
 
-- A new island replaces the desert. High dunes, five kilometres of beach, a volcano with a lava tunnel, sandstone canyons, woods, lakes, mudflats and salt pans lie on one map, with tracks between them. Look for the shipwreck, the lighthouse and the old gun rooms.
-- Waves curl over the bars and crash. Small sets roll in, big ones reach six metres, and the lip can throw you off. Wait for the lull to ride out. The tide covers and uncovers the sandbars.
-- Every ground flies differently. Sand rises as a tall sheet, dry dirt as a cloud with clods, damp soil as dark crumbs, mud as lumps and strings, and water as sheets that break into drops.
-- Try the new driving on the dirt bike under **Settings → Driving**. The stick is the front wheel at any speed, the drift button is just the rear brake, and you flip by leaning. Classic stays the default, and online rides use Classic.
-- The camera no longer stands still while you drive on, and birds no longer flash white.
-- Tracks reach other riders online with half the data. Everyone needs 0.38.0.
+- The new dirt bike driving is calmer. A flip takes a little over a second, the front lifts only when you lean well back on the gas, turns hold their line and keep their speed, and the drift button slides wider. Paddle tires now dig on land too. Find it under **Settings → Driving**.
+- Pictures are steadier. We tracked down the likely causes of the flicker in storms and breaking waves, grass and trees lean in one wind and stay rooted, and the ground keeps its detail right up to your wheels.
+- The camera stops at walls and boulders instead of looking through them, and replays stay in the tunnel and above the water.
+- Tunnels keep you. A new machine, a marked start, a saved camp and a trip to a friend all stay below instead of on the hill above.
+- Saves are safer. A damaged profile comes back from its backup, and a camp is saved together with its ground. A failed update leaves your old version in place.
+- Rejoining a ride keeps the sky and your ruts, and a controller lost while loading is asked for.
+- Everyone needs 0.39.0 to ride together.
 
 ## Play
 
