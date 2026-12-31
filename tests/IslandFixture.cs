@@ -96,6 +96,25 @@ public partial class IslandFixture : RefCounted
         throw new InvalidOperationException($"No water {depth} m deep near {near}");
     }
 
+    /// <summary>What a machine that is towed runs into between a start and some metres
+    /// past its gate, as metres to the left and ahead. No tow holds a line exactly.</summary>
+    public Vector2[] Blocked(int length)
+    {
+        using var sand = new Sand();
+        using var map = new DesertMap();
+        using var machine = Machine.Create(sand, Machine.UTILITY);
+        var hits = new List<Vector2>();
+        for (float x = -5; x <= 5; x += .5f)
+            for (float z = -2; z <= RescueTrial.Goal(length) + 12; z += .5f)
+            {
+                machine.spawn(RescueTrial.Start(length) + new Vector2(x, z), 0);
+                var before = machine.p;
+                map.contact(machine);
+                if (before.DistanceTo(machine.p) > .001f) hits.Add(new(x, z));
+            }
+        return [.. hits];
+    }
+
     /// <summary>The middle cell of the tile near The Blow that stands most in the
     /// wind, or lies most in the lee of a crest.</summary>
     public static Vector2I Windswept(bool crest)

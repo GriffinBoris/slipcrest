@@ -8,9 +8,25 @@ namespace Slipcrest.Runtime;
 
 public partial class RideGame
 {
+    // Controllers that dropped out under the loading cover. The steps there
+    // change the mode, so the ride asks for a replacement once it can be seen.
+    private readonly HashSet<int> _lost = [];
+
+    private void ReportLost()
+    {
+        foreach (int id in _lost.ToArray()) device_changed(id, false);
+        _lost.Clear();
+    }
+
     public void device_changed(int id, bool connected)
     {
         controls.pad = connected || (controls.pad && Godot.Input.GetConnectedJoypads().Count > 0);
+        if (loading)
+        {
+            if (connected) _lost.Remove(id);
+            else _lost.Add(id);
+            return;
+        }
         if (!connected && id == hud_owner)
         {
             hud_owner = RideControls.NONE;

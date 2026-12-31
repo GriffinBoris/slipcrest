@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Runtime;
 using Slipcrest.Simulation.Terrain;
 using Slipcrest.Simulation.Vehicles;
 using static System.Math;
@@ -22,9 +23,18 @@ public partial class RescueTrial : Node3D
     public double distance { get; private set; }
     public Vector2 origin { get; private set; }
 
-    public void Reset(int pilot, SandSimulation world, Vector2 start, int length)
+    // Each pull starts beside its place, where nothing solid stands in the way.
+    private static readonly (int Place, Vector2 Aside, int Feet)[] Pulls =
+        [(Places.Field, new(0, 26), 30), (Places.Flats, new(-4, -16), 90), (Places.Slots, new(0, 0), 180)];
+
+    internal static string Label(int length) => $"{Places.Get(Pulls[length].Place).Name} • {Pulls[length].Feet} ft";
+    internal static Vector2 Start(int length) => Places.Get(Pulls[length].Place).At + Pulls[length].Aside;
+    internal static double Goal(int length) => .3048 * Pulls[length].Feet;
+
+    public void Reset(int pilot, SandSimulation world, int length)
     {
-        double goal = 9.144 * (length switch { 1 => 3, 2 => 6, _ => 1 });
+        double goal = Goal(length);
+        var start = Start(length);
         if (distance != goal || origin != start)
         {
             distance = goal;

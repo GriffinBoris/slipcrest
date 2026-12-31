@@ -154,6 +154,19 @@ public partial class RideEvents : Node3D
         _ => ""
     };
 
+    // A custom race is known by its saved route, including the start.
+    public string record_for(int mode)
+    {
+        if (mode != CUSTOM) return record_key(mode);
+        int[] points = Array.Empty<int>();
+        foreach (Vector2 point in saved_course)
+        {
+            Append(ref points, (int)Math.Round((double)(point.X * 10.0), MidpointRounding.AwayFromZero));
+            Append(ref points, (int)Math.Round((double)(point.Y * 10.0), MidpointRounding.AwayFromZero));
+        }
+        return $"{record_key(mode)}_{GD.Hash(points)}";
+    }
+
     public void prepare(int mode, Vector2 pos, double yaw, Sand world, int count)
     {
         stop();
@@ -208,18 +221,7 @@ public partial class RideEvents : Node3D
             width = 11.0;
         }
         countdown = timed() ? 3.0 : 0.0;
-        record_id = record_key(kind);
-        if (kind == CUSTOM)
-        {
-            // Use the on-disk route identity, including its start.
-            int[] points = Array.Empty<int>();
-            foreach (Vector2 point in saved_course)
-            {
-                Append(ref points, (int)Math.Round((double)(point.X * 10.0), MidpointRounding.AwayFromZero));
-                Append(ref points, (int)Math.Round((double)(point.Y * 10.0), MidpointRounding.AwayFromZero));
-            }
-            record_id += $"_{GD.Hash(points)}";
-        }
+        record_id = record_for(kind);
         race.Prepare(kind, origin, width, limit, course, count, record_id, records);
         for (int i = 0; i < count; i++)
         {
@@ -265,7 +267,10 @@ public partial class RideEvents : Node3D
         {
             return false;
         }
+        // Only the saved route can be raced, so the time of another one goes with it.
+        string old = record_for(CUSTOM);
         saved_course = [origin, .. course];
+        if (record_for(CUSTOM) != old) records.Remove(old);
         return true;
     }
 

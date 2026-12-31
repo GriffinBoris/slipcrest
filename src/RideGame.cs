@@ -8,6 +8,7 @@ using Slipcrest.Gameplay;
 using Slipcrest.Input;
 using Slipcrest.Rendering.Terrain;
 using Slipcrest.Rendering.Effects;
+using Slipcrest.Rendering.Vehicles;
 
 namespace Slipcrest.Runtime;
 
@@ -80,7 +81,6 @@ public partial class RideGame : Node
     public string room_endpoint = RoomLink.ENDPOINT;
     public const double HALF_WIDTH = 4096.0;
     public Vector2 area_center = Vector2.Zero;
-    public bool compact;
     public int mode;
     public int from_mode;
     public int layout = 0;
@@ -109,6 +109,7 @@ public partial class RideGame : Node
     public TrailStore trails;
     public GArray saved_marks = new GArray();
     public Tow tow = new Tow();
+    public TowLine webbing = new TowLine();
     public RescueTrial rescue = new RescueTrial();
     public SandPlumes slough;
     public bool training = false;
@@ -311,7 +312,6 @@ public partial class RideGame : Node
             int savedSite = config.GetValue("game", "site", 0).AsInt32();
             site = savedSite == MARKED ? MARKED : Places.Get(savedSite).Id;
             high = config.GetValue("game", "high", true).AsBool();
-            compact = config.GetValue("game", "compact", false).AsBool();
             air_assist = config.GetValue("game", "air_assist", true).AsBool();
             classic = config.GetValue("game", "classic", true).AsBool();
             shake = config.GetValue("game", "shake", true).AsBool();
@@ -344,7 +344,7 @@ public partial class RideGame : Node
 
     private void PrepareGarage()
     {
-        desert.AddChild(tow);
+        desert.AddChild(webbing);
         desert.AddChild(rescue);
         desert.AddChild(@event);
         desert.AddChild(bay);
@@ -435,7 +435,6 @@ public partial class RideGame : Node
         config.SetValue("playground", "badges", trophies);
         @event.store(config);
         config.SetValue("game", "worms", worms);
-        config.SetValue("game", "compact", compact);
         config.SetValue("stats", "air", best);
         config.SetValue("stats", "speed", best_run);
         config.SetValue("stats", "distance", mileage);
@@ -453,7 +452,7 @@ public partial class RideGame : Node
         session.link.stop();
         if (!_initialized)
         {
-            foreach (Node node in new Node[] { desert, tow, rescue, @event, bay, ui })
+            foreach (Node node in new Node[] { desert, webbing, rescue, @event, bay, ui })
                 if (IsInstanceValid(node) && node.GetParent() == null) node.Free();
             return;
         }

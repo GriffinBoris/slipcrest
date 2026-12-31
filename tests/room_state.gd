@@ -121,6 +121,7 @@ func save_camp(g):
 	DirAccess.remove_absolute(path + ".part")
 	var check = RoomSandApi.new()
 	expect(store.restore(check) and check.clock == 100., "camp keeps matching ground after failed save")
+	expect(absf(store.marks[0][2] - g.riders[0].p.y) < .01, "and the height of its start")
 	expect(camp.save(g), "publish second camp")
 	var original: PackedByteArray = g.session.room.world
 	var changed := original.duplicate()
@@ -282,6 +283,14 @@ func run():
 	local.p.x = 30725.
 	g.boundary(local)
 	expect(local.p.x <= 30720. and local.v.x < 0., "far edge contains a moving rider")
+	# Put the edge on a high dune and come from the low ground beyond it.
+	var dune: Vector2 = spec.PlaceAt(spec.PlaceIds[1])
+	var middle: Vector2 = g.area_center
+	g.area_center = dune - Vector2(30720., 0.)
+	local.p = Vector3(dune.x + 400., -20., dune.y)
+	g.boundary(local)
+	expect(absf(local.p.x - dune.x) < .01 and local.p.y >= g.sand.height(local.p.x, local.p.z), "a machine moved to the edge stands on the ground")
+	g.area_center = middle
 	local.spawn(Vector2.ZERO)
 	for i in range(2,12):
 		if i < 11:
@@ -326,6 +335,14 @@ func run():
 	room._frame(g, old)
 	expect(bed.backlog == 1, "current sweep accepted from room history")
 	expect(room.teleport(g,2) and local.p.distance_to(first.p) >= 6., "clear arrival")
+	# A hill lies over the tunnel. Whoever is below is joined below.
+	var way: PackedVector2Array = preload("res://tests/PassageFixture.cs").new().Way("lava", 0, 0., false)
+	var pose: Vector3 = first.p
+	var bore := way[way.size() / 2]
+	var on := way[way.size() / 2 + 1] - bore
+	first.spawn(bore, atan2(on.x, on.y), -100.)
+	expect(room.teleport(g,2) and absf(local.p.y - first.p.y) < 3. and g.sand.height(local.p.x, local.p.z) > local.p.y + 5., "arrival in a tunnel")
+	first.p = pose
 	room.room.seats.erase(2)
 	room.room.seats[12] = 1
 	room.target = 2

@@ -34,6 +34,43 @@ func steady_ticks(g):
 	g.garage()
 
 
+# The hill over a tunnel has its own ground. Whoever is below stays there.
+func tunnel(g):
+	var way: PackedVector2Array = preload("res://tests/PassageFixture.cs").new().Way("lava", 0, 0., false)
+	var at := way[way.size() / 2]
+	g.launch()
+	var m = g.riders[0]
+	m.spawn(at, 0., -100.)
+	var floor_y: float = m.p.y
+	expect(g.sand.height(at.x, at.y) > floor_y + 20., "a hill above the bore")
+	for i in 30:
+		g.advance(1./120., [[0., 0., 0., 0., 0., false]])
+	g.pause_ride()
+	g.cursor = g.rows().find("Mark start")
+	g.press(-2, "ok")
+	g.pause_ride()
+	g.cursor = g.rows().find("Swap vehicle")
+	g.press(-2, "right")
+	g.press(-2, "ok")
+	expect(g.riders[0] != m and absf(g.riders[0].p.y - floor_y) < 1., "the new machine stays in the tunnel")
+	m = g.riders[0]
+	m.spawn(Vector2.ZERO)
+	g.recover(0, true)
+	expect(m.p.distance_to(Vector3(at.x, floor_y, at.y)) < 1.5, "a marked start in a tunnel")
+	g.garage()
+	g.site = spec.RideGameMarked
+	g.launch()
+	expect(absf(g.riders[0].p.y - floor_y) < 1., "a new ride from it")
+	g.garage()
+	# Older marks have no height.
+	g.saved_marks = [g.saved_marks[0].slice(0, 2)]
+	g.launch()
+	expect(g.riders[0].p.y > floor_y + 20., "an older mark lies on open ground")
+	g.garage()
+	g.saved_marks = []
+	g.site = spec.PlaceIds[0]
+
+
 func run():
 	var g = Game.instantiate()
 	g.demo = true
@@ -70,6 +107,7 @@ func run():
 				expect(g.riders[1 - slot] == partner, "other rider unaffected")
 		g.garage()
 	g.layout = 0
+	tunnel(g)
 	g.activity = spec.RideEventsSprint
 	g.launch()
 	g.pause_ride()

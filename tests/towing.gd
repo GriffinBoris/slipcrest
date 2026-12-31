@@ -5,6 +5,7 @@ static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Machine := preload("res://src/simulation/vehicles/Machine.cs")
 const Strap := preload("res://src/simulation/vehicles/RecoveryStrap.cs")
 const Tow := preload("res://src/simulation/vehicles/Tow.cs")
+const TowLine := preload("res://src/rendering/vehicles/TowLine.cs")
 const Sand := preload("res://src/simulation/terrain/Sand.cs")
 const DT := 1. / 120.
 var checks := 0
@@ -40,7 +41,8 @@ func attachment():
 	var b = MachineApi.Create(sand, spec.MachineUtility)
 	var pair := [a, b]
 	var line := Tow.new()
-	root.add_child(line)
+	var webbing := TowLine.new()
+	root.add_child(webbing)
 	b.spawn(Vector2.ZERO)
 	a.spawn(Vector2(0., 10.))
 	check(line.toggle([a], 0) != "" and not line.attached, "two vehicles required")
@@ -56,17 +58,25 @@ func attachment():
 	check(not line.attached, "cannot hook in flight")
 	b.grounded = true
 	line.toggle(pair, 1)
-	line.sync(pair)
-	check(line.attached and line.visible and line.resting > line.span, "slack on first attachment")
-	check(line.eyes.size() == 2 and line.ribbon.get_surface_count() > 0, "webbing and two eyes")
+	webbing.Sync(line)
+	check(line.attached and webbing.visible and line.resting > line.span, "slack on first attachment")
+	check(webbing.Faces == 4, "webbing with four faces")
 	for i in 2:
 		var intended: Vector3 = pair[i].p + pair[i].basis * line.pins[i]
-		check(line.eyes[i].global_position.distance_to(intended) < .001, "eye stays on chassis")
+		check(webbing.Eye(i).distance_to(intended) < .001, "eye stays on chassis")
+	var metrics := preload("res://tests/ManagedMetrics.cs").new()
+	var bytes: int = metrics.ThreadBytes
+	for i in 100:
+		webbing.Sync(line)
+	bytes = (metrics.ThreadBytes - bytes) / 100
+	print("  Strap: %d bytes per frame" % bytes)
+	check(bytes < 600, "drawing the strap makes %d bytes of garbage" % bytes)
 	var start = a.p
 	line.step(pair, DT)
 	check(a.p == start and a.v == Vector3.ZERO and b.v == Vector3.ZERO, "no kick from slack")
 	line.toggle(pair, 0)
-	check(not line.attached and not line.visible, "other rider can detach")
+	webbing.Sync(line)
+	check(not line.attached and not webbing.visible, "other rider can detach")
 	# A straight, taut span in free space cannot change total linear momentum.
 	a.p.y += 3.
 	b.p.y += 3.
@@ -98,7 +108,7 @@ func attachment():
 	b._crash(Vector3.BACK * 8., Vector3.ZERO)
 	line.step(pair, DT)
 	check(not line.attached and "crash" in line.reason, "automatic crash release")
-	line.free()
+	webbing.free()
 
 
 func recover_with_rail(kind: int):
@@ -112,7 +122,8 @@ func recover_with_rail(kind: int):
 	var origin = b.p
 	var pair := [a, b]
 	var line := Tow.new()
-	root.add_child(line)
+	var webbing := TowLine.new()
+	root.add_child(webbing)
 	check(is_instance_of(line.strap, Strap), "the rail owns a fresh strap for model %d" % kind)
 	# Settle the buried vehicle without any help. Then only the rail accelerates.
 	for tick in 90:
@@ -136,7 +147,7 @@ func recover_with_rail(kind: int):
 		if freed < 0 and not b.bogged:
 			freed = tick
 		if tick % 40 == 0:
-			line.sync(pair)
+			webbing.Sync(line)
 	check(stable and a.crash_count + b.crash_count == 0, "stable under load")
 	check(highest >= .52 and peak <= spec.TowMaxForce, "enough load to extract but force limited")
 	check(freed > 0 and not b.bogged and b.p.z > origin.z + 2., "real tow out of the pit")
@@ -148,4 +159,4 @@ func recover_with_rail(kind: int):
 			% [kind, freed, peak, b.p.z - origin.z]
 		)
 	)
-	line.free()
+	webbing.free()

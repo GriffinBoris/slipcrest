@@ -1,6 +1,6 @@
 # Slipcrest
 
-![Slipcrest Turbo UTV cresting High Divide](art/landscape.png)
+![Slipcrest Turbo UTV cresting a dune](art/landscape.png)
 
 Ride solo, split the screen, or share an island with up to nine friends. Pick one of 13 starts on the same map. The high dunes fill the east, down to five kilometres of hard wet beach. Follow the river through the woods, cross the mud at low tide, climb the volcano or thread the sandstone canyons in the south.
 
@@ -81,7 +81,7 @@ A disconnected controller pauses the game. Use a free device to confirm the repl
 
 ## Tow rescue
 
-Choose **Tow rescue** in the garage, then join with a second controller. Use left and right to choose a 30 ft practice pull with a Sand Rail, a 90 ft pull at The Great Sea with a Turbo UTV, or a 180 ft haul across Mirage Flats with a Trophy Truck. Player two starts buried in a utility quad. Each challenge supplies stock machines and its own terrain, leaving free-ride setups and tracks alone.
+Choose **Tow rescue** in the garage, then join with a second controller. Use left and right to choose a 30 ft practice pull at Kite Field with a Sand Rail, a 90 ft pull at Heron Flats with a Turbo UTV, or a 180 ft haul at Painted Slots with a Trophy Truck. Player two starts buried in a utility quad. Each challenge supplies stock machines and fresh ground, leaving free-ride setups and tracks alone.
 
 1. Either player clicks the **left stick** (T or U on the keyboard) to attach the strap. This starts the timer.
 2. The lead driver takes up slack and accelerates. The quad releases the brakes and can add throttle. Watch the tension bar and ease off if it turns orange.

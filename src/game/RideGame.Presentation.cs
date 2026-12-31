@@ -36,14 +36,8 @@ public partial class RideGame
         {
             rescue.Sync(sand.clock);
         }
-        if (tow.attached)
-        {
-            tow.sync(atlas.stranded != null ? new GArray { Riders[0], atlas.stranded } : (session.playing ? session.pair(this) : riders));
-        }
-        if (atlas.harness != null)
-        {
-            atlas.harness.sync();
-        }
+        webbing.Sync(tow);
+        atlas.Sync();
         slough.sync(sand, riders, dt);
         hunt.render(this);
         if (life != null && !training && @event.kind == RideEvents.FREE)
@@ -177,7 +171,4 @@ public partial class RideGame
         if (mode != Mode.GARAGE || !updates.opened && !updates.locked()) status_time = Math.Max(0, status_time - dt);
         ui.QueueRedraw();
     }
-
-    // Bound the playable district around the selected drop. Leave the underlying
-    // world coordinates alone so older trails, saved lines and events still fit.
 }

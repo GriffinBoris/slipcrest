@@ -364,6 +364,24 @@ func test_menus():
 	expect(g.mode == spec.RideGameModePause and g.controls.reconnect == 0, "device loss pauses")
 	g.press(4, "ok")
 	expect(g.mode == spec.RideGameModeRide and g.controls.slots[0] == 4, "device reassigned")
+	g._fade = 1.
+	g.device_changed(4, false)
+	expect(g.mode == spec.RideGameModeRide and g.controls.reconnect == -1, "no pause under the loading cover")
+	g._fade = 0.
+	g.ReportLost()
+	expect(g.mode == spec.RideGameModePause and g.controls.reconnect == 0, "device loss pauses once the cover lifts")
+	g.press(4, "ok")
+	expect(g.mode == spec.RideGameModeRide and g.controls.slots[0] == 4, "the same device returns")
+	g._fade = 1.
+	g.device_changed(4, false)
+	g.device_changed(4, true)
+	g._fade = 0.
+	g.ReportLost()
+	expect(g.mode == spec.RideGameModeRide, "back before the cover lifts")
+	g.controls.reconnect = 0
+	g.mode = spec.RideGameModePause
+	g.press(4, "ok")
+	expect(g.mode == spec.RideGameModeRide and g.controls.reconnect == -1, "a device that still holds its slot can confirm")
 	g.garage()
 	g.press(-2, "down")
 	expect(g.rows()[g.cursor]=="Multiplayer", "multiplayer below single player")

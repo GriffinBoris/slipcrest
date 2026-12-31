@@ -115,6 +115,7 @@ public partial class RideGame
         @event.stop();
         bay.Visible = false;
         tow.release();
+        webbing.Visible = false;
         if (slough != null)
         {
             slough.clear();
@@ -143,7 +144,8 @@ public partial class RideGame
 
     public void create_player(int i, Vector2 where, double yaw) => create_player(i, where, yaw, false);
     public void create_player(int i, Vector2 where, double yaw, bool preview) => create_player(i, where, yaw, preview, Array.Empty<byte>());
-    public void create_player(int i, Vector2 where, double yaw, bool preview, byte[] guest)
+    public void create_player(int i, Vector2 where, double yaw, bool preview, byte[] guest) => create_player(i, where, yaw, preview, guest, double.PositiveInfinity);
+    public void create_player(int i, Vector2 where, double yaw, bool preview, byte[] guest, double height)
     {
         int slot = mode == RideGame.Mode.SHOP ? mechanic : i;
         int model = guest.Length == 0 ? selection[slot].AsInt32() : guest[0];
@@ -161,7 +163,7 @@ public partial class RideGame
         }
         m.air_assist = air_assist;
         m.classic = classic || session.playing;
-        m.spawn(where, yaw);
+        m.spawn(where, yaw, height);
         GArray trim = training || preview_pair ? new GArray { 0, 0, 0, 0 } : trims[slot].AsGodotArray()[model].AsGodotArray();
         if (!(guest.Length == 0))
         {
@@ -215,7 +217,7 @@ public partial class RideGame
         double yaw = Math.Atan2(old.basis.Z.X, old.basis.Z.Z);
         int camera_mode = cameras.Count != 0 ? cameras[i].As<ChaseCamera>().mode : 0;
         clear_fall(i);
-        create_player(i, where, yaw, false, guest);
+        create_player(i, where, yaw, false, guest, old.p.Y);
         Machine replacement = PopAt(riders, riders.Count - 1).As<Machine>();
         if (motors.Count != 0)
         {

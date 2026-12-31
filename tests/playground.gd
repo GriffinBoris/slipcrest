@@ -186,6 +186,11 @@ func run():
 		expect(ev.kind == spec.RideEventsCustom and ev.course.size() == 2, "saved course becomes active")
 		drive(g, 13.)
 		expect(ev.ended and ev.run[0].finished > 0., "complete saved race")
+		var route: String = ev.record_for(spec.RideEventsCustom)
+		expect(ev.records.has(route), "the garage finds the time of the saved race")
+		ev.origin += Vector2(0., -20.)
+		ev.save_course()
+		expect(ev.record_for(spec.RideEventsCustom) != route and not ev.records.has(route), "another route starts without it")
 	g.garage()
 	g.activity = spec.RideEventsFree
 	select_item(g, "Weather", "left")
@@ -214,6 +219,12 @@ func run():
 	g.advance(DT, [[1., 0., 0., 0., 0., false, Vector2.ZERO, false, true]])
 	expect(g.riders[0].clutch == 0., "disconnect clutch")
 	g.garage()
+	var survey = preload("res://tests/IslandFixture.cs").new()
+	for distance in 3:
+		expect(g.value("Tow rescue") == ["Kite Field • 30 ft", "Heron Flats • 90 ft", "Painted Slots • 180 ft"][distance], "the pull names its place")
+		var blocked: PackedVector2Array = survey.Blocked(distance)
+		expect(blocked.is_empty(), "nothing solid on tow route %d: %s" % [distance, blocked])
+		select_item(g, "Tow rescue", "right")
 	for distance in [1, 2]:
 		select_item(g, "Tow rescue", "right")
 		select_item(g, "Tow rescue")

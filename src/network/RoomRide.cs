@@ -136,7 +136,7 @@ public partial class RoomRide : FriendRide
         }
         if (camp.reopen && g.inside_area(camp.anchor))
         {
-            g.riders[0].As<Machine>().spawn(camp.anchor, camp.heading);
+            g.riders[0].As<Machine>().spawn(camp.anchor, camp.heading, camp.height);
         }
         else
         {
@@ -892,14 +892,16 @@ public partial class RoomRide : FriendRide
         }
         Machine other = peers[id].As<RoomRider>().model;
         double yaw = Math.Atan2(other.basis.Z.X, other.basis.Z.Z);
+        // Who rides through a tunnel is joined there and not on the hill above.
+        double floor = ground.soil.Height(other.p.X, other.p.Z) > other.p.Y + 2 ? other.p.Y : double.PositiveInfinity;
         for (int i = 0; i < 24; i++)
         {
             double angle = yaw + (i % 8) * Math.PI * .25;
             Vector2 p = new Vector2(other.p.X, other.p.Z) - new Vector2((float)Math.Sin(angle), (float)Math.Cos(angle)) * (float)(8.0 + 5.0 * (i / 8));
-            if (ClearLanding(g, p))
+            if (ClearLanding(g, p, floor))
             {
                 unhook(g);
-                g.riders[0].As<Machine>().spawn(p, yaw);
+                g.riders[0].As<Machine>().spawn(p, yaw, floor);
                 discontinuity(g);
                 picking = false;
                 g.resume();

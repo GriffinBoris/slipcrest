@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Films a scene that drives itself: tools/film fleet|mx|rescue
+# The clock, the seed and the frame pacing are fixed, so two builds can be compared.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+    fleet) scene=fleet_launch frames=790 proof='Fleet launch PASS' start=0 length=24 ;;
+    mx) scene=mx_launch frames=335 proof='MX launch PASS' start=0.333333 length=8 ;;
+    rescue) scene=rescue frames=515 proof='Rescue preview: 2 wins' start=0 length=16.1 ;;
+    *) echo "usage: tools/film fleet|mx|rescue" >&2; exit 2 ;;
+esac
+mkdir -p build
+touch build/.gdignore
+raw="$PWD/build/$1.avi" log="build/$1.log"
+tools/godot --audio-driver Dummy --resolution 1440x810 --disable-vsync --fixed-fps 30 \
+    --write-movie "$raw" --quit-after "$frames" -s "tests/$scene.gd" >"$log" 2>&1 || { tail -25 "$log"; exit 1; }
+grep "$proof" "$log"
+if grep -E 'ERROR:|WARNING:' "$log"; then exit 1; fi
+ffmpeg -nostdin -loglevel error -xerror -y -i "$raw" -ss "$start" -t "$length" \
+    -vf scale=1280:720:flags=lanczos -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k \
+    -movflags +faststart "build/$1.mp4"
+unlink "$raw"
+echo "build/$1.mp4"

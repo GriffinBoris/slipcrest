@@ -97,15 +97,15 @@ public partial class RecoveryStrap : RefCounted
         return 0;
     }
 
-    // Data for the ribbon mesh. Rendering never advances tension or reeling.
-    public Vector3[] Ribbon(SandSimulation sand, Vector3 start, Vector3 end, Vector3 across, int samples)
+    // Points for the ribbon mesh, from the start. Rendering never advances tension or reeling.
+    public void Ribbon(SandSimulation sand, Vector3 start, Vector3 end, Vector3 across, Vector3[] points)
     {
         Route(sand, start, end);
         double sag = Sqrt(Max(0, Resting - Span) * Max(.01, Span) * .375);
         var mid = start.Lerp(end, .5f);
         double dip = Min(sag, Max(0, mid.Y - sand.Height(mid.X, mid.Z, mid.Y) - .05));
         double bow = Sqrt(Max(0, sag * sag - dip * dip));
-        var points = new Vector3[samples + 1];
+        int samples = points.Length - 1;
         int section = 1;
         for (int i = 0; i <= samples; ++i)
         {
@@ -117,6 +117,5 @@ public partial class RecoveryStrap : RefCounted
             if (i > 0 && i < samples) p.Y = (float)Max(sand.Height(p.X, p.Z, start.Y) + .035, p.Y - bend * dip);
             points[i] = p - start;
         }
-        return points;
     }
 }

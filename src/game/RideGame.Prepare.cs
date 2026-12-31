@@ -42,6 +42,10 @@ public partial class RideGame
                 _replayViews = active;
             });
         }
+        steps.Add("Readying the recovery quad", 1, () =>
+        {
+            if (active == 1 && atlas.local(this)) atlas.Prepare(this);
+        });
         steps.Add("Starting engines", 2, () =>
         {
             sound_start_frame = 0;
@@ -105,14 +109,8 @@ public partial class RideGame
         var camera = cameras[0].As<ChaseCamera>();
         samples.Position = camera.Position - camera.Basis.Z * 3;
         samples.AddChild(new WormView());
-        // Keep the woven texture and ImmediateMesh for the first recovery.
-        if (!tow.attached)
-        {
-            if (tow.ribbon == null) tow._make_gear();
-            tow.Position = samples.Position;
-            tow._draw_belt([Vector3.Zero, Vector3.Back], Vector3.Right);
-            tow.Visible = true;
-        }
+        // The strap keeps its woven texture and its mesh for the first recovery.
+        if (!tow.attached) webbing.Sample(samples.Position);
         var drawn = new HashSet<(Mesh, Material, GeometryInstance3D.ShadowCastingSetting, bool, bool)>();
         foreach (var node in desert.FindChildren("*", "MultiMeshInstance3D", true, false))
         {
@@ -143,7 +141,7 @@ public partial class RideGame
     {
         _samples?.Free();
         _samples = null;
-        if (!tow.attached) tow.Visible = false;
+        if (!tow.attached) webbing.Visible = false;
         if (rear_view.view != null) rear_view.reset();
     }
 

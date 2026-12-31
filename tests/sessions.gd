@@ -128,8 +128,14 @@ func run():
 	for tick in 60:
 		g.advance(DT, [HOLD])
 	g.pause_ride()
+	# A folder in the place of the file, so nothing can be written.
+	var taken: String = ProjectSettings.globalize_path(g.trails.path_for(0)) + ".tmp"
+	DirAccess.make_dir_recursive_absolute(taken)
 	select_item(g, "Mark start")
-	expect(g.saved_marks.size() == 1, "durable mark")
+	expect(g.mode == spec.RideGameModePause and "Could not save" in g.status, "a mark that was not written says so and can be tried again")
+	DirAccess.remove_absolute(taken)
+	select_item(g, "Mark start")
+	expect(g.saved_marks.size() == 1 and g.status.begins_with("Start marked"), "durable mark")
 	var spot: Vector2 = g.saved_marks[0][0]
 	for tick in 451:
 		g.advance(DT, [DIG])

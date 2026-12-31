@@ -44,7 +44,9 @@ public partial class RideGame
     private GArray PollRider(int slot)
     {
         var rider = Riders[slot];
-        return prefs.control(controls.poll(slot, rider.manual, @event.kind == RideEvents.BUILD), rider);
+        // The buttons that place gates steer at any other time.
+        bool building = @event.kind == RideEvents.BUILD || session is RoomRide { playing: true, rally.marking: true };
+        return prefs.control(controls.poll(slot, rider.manual, building), rider);
     }
 
     // Scripted drives supply one array per rider. Live controls already have them.
@@ -117,7 +119,7 @@ public partial class RideGame
             m.step(dt, a[0].AsDouble(), a[1].AsDouble(), a[2].AsDouble(), a[3].AsDouble(), a[4].AsDouble(), a[5].AsBool());
             if (m.SeekShore(dt)) ReturnToShore(i, m);
             landscape.contact(m);
-            if (free && (compact || group) && (group || !session.playing))
+            if (free && group)
             {
                 boundary(m);
             }
@@ -247,42 +249,45 @@ public partial class RideGame
     public bool inside_area(Vector2 p)
     {
         if (!p.IsFinite()) return false;
-        if (!session.playing && !compact && !training && @event.kind == RideEvents.FREE) return true;
+        if (!session.playing && !training && @event.kind == RideEvents.FREE) return true;
         Vector2 d = (p - area_center).Abs();
         return Math.Max(d.X, d.Y) < AreaExtent;
     }
 
     public void boundary(Machine m)
     {
-        Vector3 relative = m.p - new Vector3(area_center.X, 0.0f, area_center.Y);
         double limit = HalfWidth;
-        if (Math.Max(Math.Abs(relative.X), Math.Abs(relative.Z)) < limit - 120.0)
+        Vector3 at = m.p, speed = m.v;
+        Vector2 relative = new Vector2(at.X, at.Z) - area_center;
+        if (Math.Max(Math.Abs(relative.X), Math.Abs(relative.Y)) < limit - 120.0)
         {
             return;
         }
         if (status_time < .3)
         {
-            notify_user(session.playing ? "Edge of riding area    /    Turn back" : "Compact map edge    /    Pause → Map size → Open");
+            notify_user("Edge of riding area    /    Turn back");
         }
-        foreach (int axis in new int[] { 0, 2 })
+        bool moved = false;
+        for (int side = 0; side < 2; side++)
         {
-            double direction = Math.Sign(relative[axis]);
-            double gap = limit - Math.Abs(relative[axis]);
+            int axis = 2 * side;
+            double direction = Math.Sign(relative[side]);
+            double gap = limit - Math.Abs(relative[side]);
+            double outward = speed[axis] * direction;
             if (gap < 0.0)
             {
-                var component87451 = m.p;
-                component87451[axis] += (float)(direction * gap);
-                m.p = component87451;
-                var component87506 = m.v;
-                component87506[axis] = (float)(direction * Math.Min(-1.0, m.v[axis] * direction));
-                m.v = component87506;
+                at[axis] += (float)(direction * gap);
+                speed[axis] = (float)(direction * Math.Min(-1.0, outward));
+                moved = true;
             }
-            else if (gap < 85.0 && m.v[axis] * direction > 0.0)
+            else if (gap < 85.0 && outward > 0.0)
             {
-                var component87686 = m.v;
-                component87686[axis] = (float)(direction * Math.Min(m.v[axis] * direction, Math.Sqrt(34.0 * gap)));
-                m.v = component87686;
+                speed[axis] = (float)(direction * Math.Min(outward, Math.Sqrt(34.0 * gap)));
             }
         }
+        // The ground at the edge can be higher than where the machine came from.
+        if (moved) at.Y = Math.Max(at.Y, (float)(sand.height(at.X, at.Z) + m.com));
+        m.p = at;
+        m.v = speed;
     }
 }

@@ -97,7 +97,8 @@ public partial class RideGame
         }
         if (mode == RideGame.Mode.PAUSE && controls.reconnect >= 0)
         {
-            if (cmd == "ok" && !controls.slots.Contains(id))
+            int held = controls.slots.IndexOf(id);
+            if (cmd == "ok" && (held < 0 || held == controls.reconnect))
             {
                 controls.slots[controls.reconnect] = id;
                 controls.reconnect = active == 2 ? controls.slots.IndexOf(RideControls.NONE) : -1;

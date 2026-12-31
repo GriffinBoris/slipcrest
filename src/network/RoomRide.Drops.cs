@@ -57,13 +57,13 @@ public partial class RoomRide
         return along * (12 - 7 * (seat / 2)) + along.Orthogonal() * (seat % 2 == 0 ? -3.5f : 3.5f);
     }
 
-    private bool ClearLanding(RideGame g, Vector2 at)
+    private bool ClearLanding(RideGame g, Vector2 at, double floor = double.PositiveInfinity)
     {
         if (!g.inside_area(at)) return false;
         var soil = ground.soil;
-        double height = soil.Height(at.X, at.Y);
-        if (!double.IsFinite(height) || soil.WaterLevel(at.X, at.Y) > height + .08 || soil.Support(at.X, at.Y).Y < .9f ||
-            ground.normal(at.X, at.Y, 1.0).Y < .92 || !soil.Forest.Clear(at, 3)) return false;
+        double height = soil.Height(at.X, at.Y, floor);
+        if (!double.IsFinite(height) || height > floor + 3 || soil.WaterLevel(at.X, at.Y) > height + .08 || soil.Support(at.X, at.Y).Y < .9f ||
+            soil.Normal(at.X, at.Y, 1.0, floor).Y < .92 || !soil.Forest.Clear(at, 3)) return false;
         var obstacles = g.landscape.obstacles;
         if (obstacles.Deepest(new(at.X, (float)height + 1, at.Y), Vector3.Forward, 3, 0).W > 0)
             return false;

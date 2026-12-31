@@ -78,7 +78,7 @@ public partial class SandSimulation
             {
                 if (mark.VariantType != GType.Array) return false;
                 using var row = mark.AsGodotArray();
-                if (row.Count != 2 || !Point(row[0]) || !Number(row[1])) return false;
+                if (row.Count is not (2 or 3) || !Point(row[0]) || !Number(row[1]) || row.Count == 3 && !Number(row[2])) return false;
             }
             using var cells = data[3].AsGodotArray();
             foreach (var cell in cells)

@@ -84,7 +84,7 @@ public partial class EngineSound
         }
         _mix.Canyon = Smooth(6, 22, walls);
         _mix.Woods = trees;
-        bool night = _game?.weather == 2 || _game?.weather == DesertSky.CYCLE && _game.desert.lamp_needed;
+        bool night = _game?.desert.Dark > .5f;
         var air = m.sand.air_at(m.p);
         double wind = Smooth(2, 18, air.Length()) * (1 - .64 * trees);
         // The front rumbles across the dunes well before it arrives.

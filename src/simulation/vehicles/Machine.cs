@@ -590,10 +590,12 @@ public partial class Machine : RefCounted
     }
 
     public void spawn(Vector2 pos) => spawn(pos, 0.0);
-    public void spawn(Vector2 pos, double yaw)
+    public void spawn(Vector2 pos, double yaw) => spawn(pos, yaw, double.PositiveInfinity);
+    // The height picks the floor of a tunnel under it. Without one it is the hill.
+    public void spawn(Vector2 pos, double yaw, double height)
     {
         _stranding = default;
-        physics.Spawn(sand.soil, pos, yaw);
+        physics.Spawn(sand.soil, pos, yaw, height);
     }
 
     public void bury_for_rescue()

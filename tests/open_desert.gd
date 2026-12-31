@@ -43,7 +43,9 @@ func game():
 
 func mode_picker():
 	var g = game()
+	g.site=spec.RideGameMarked
 	g.press(-2,"ok")
+	expect(g.site==spec.PlaceIds[0],"a marked start that is gone gives way to the beach")
 	for mode in [spec.ModePickerSolo,spec.ModePickerSplit]:
 		g.press(-2,"up")
 		expect(g.rows()[g.cursor]=="Drop zone","up to drop from Free ride")
@@ -213,11 +215,7 @@ func menu_and_map():
 	g.press(-2,"down")
 	expect(g.rows()[g.cursor]=="Island map","map directly below resume")
 	var west := Vector2(-3900.,0.)
-	expect(not g.compact and g.inside_area(west), "free ride starts open on a fresh profile")
-	choose(g,"Map size")
-	expect(g.compact and not g.inside_area(west), "compact edges still available on request")
-	choose(g,"Map size")
-	expect(not g.compact and g.inside_area(west) and not g.inside_area(Vector2(INF,0.)), "opening the map removes the compact edge")
+	expect(g.inside_area(west) and not g.inside_area(Vector2(INF,0.)), "a free ride has no edge")
 	choose(g,"Island map")
 	var destinations := {}
 	for row in atlas.rows:
@@ -374,6 +372,23 @@ func multi():
 			a.riders[0].grounded=true
 			r._score(a,DT)
 			expect(r.score>=31.,"clean landing")
+	r.clear()
+	r.kind=spec.RallyCourse
+	var right := InputEventJoypadButton.new()
+	right.button_index=JOY_BUTTON_DPAD_RIGHT
+	right.pressed=true
+	Input.parse_input_event(right)
+	Input.flush_buffered_events()
+	a.controls.slots[0]=0
+	expect(a.PollRider(0)[2]==1.,"the D-pad steers in a room")
+	r.marking=true
+	expect(a.PollRider(0)[2]==0.,"but not while it places gates")
+	r.marking=false
+	a.controls.slots[0]=-2
+	var up: InputEventJoypadButton = right.duplicate()
+	up.pressed=false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
 	r.clear()
 	a.session.target=2
 	a.session.pick(a,"cam")

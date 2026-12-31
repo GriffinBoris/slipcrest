@@ -33,6 +33,7 @@ public partial class RoomCamp : RefCounted
     public int index = 0;
     public Vector2 anchor = Vector2.Zero;
     public double heading = 0.0;
+    public double height = double.PositiveInfinity;
 
     public static string location(RideGame g)
     {
@@ -93,7 +94,7 @@ public partial class RoomCamp : RefCounted
         byte[] world = (byte[])ride.room.world.Clone();
         if (!FriendLink.valid_world(world)) return false;
         BinaryPrimitives.WriteInt32LittleEndian(world, slot);
-        using var marks = new GArray { new GArray { spot, Math.Atan2(m.basis.Z.X, m.basis.Z.Z) } };
+        using var marks = new GArray { new GArray { spot, Math.Atan2(m.basis.Z.X, m.basis.Z.Z), (double)m.p.Y } };
         if (!TrailArchive.Save(store.path_for(slot), TrailStore.MAGIC, (uint)slot, ride.ground.soil, marks, 0))
             return false;
         meta.Clear();
@@ -121,8 +122,10 @@ public partial class RoomCamp : RefCounted
         {
             return false;
         }
-        anchor = store.marks[0].AsGodotArray()[0].AsVector2();
-        heading = store.marks[0].AsGodotArray()[1].AsDouble();
+        var mark = store.marks[0].AsGodotArray();
+        anchor = mark[0].AsVector2();
+        heading = mark[1].AsDouble();
+        height = mark.Count > 2 ? mark[2].AsDouble() : double.PositiveInfinity;
         // Keep the footprint only. A late arrival needs the current surface
         // after wind and waves, and an evicted patch must stay gone.
         foreach (Variant key in ground.tiles.Keys) saved[key] = true;
