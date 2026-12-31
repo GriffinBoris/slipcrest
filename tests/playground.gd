@@ -219,6 +219,12 @@ func run():
 		select_item(g, "Tow rescue")
 		g.press(-3, "ok")
 		g.press(-2, "tow")
+	var survey = preload("res://tests/IslandFixture.cs").new()
+	for distance in 3:
+		expect(g.value("Tow rescue") == ["Kite Field • 30 ft", "Heron Flats • 90 ft", "Painted Slots • 180 ft"][distance], "the pull names its place")
+		var blocked: PackedVector2Array = survey.Blocked(distance)
+		expect(blocked.is_empty(), "nothing solid on tow route %d: %s" % [distance, blocked])
+		select_item(g, "Tow rescue", "right")
 		drive(g, 1., GO, IDLE)
 		drive(g, 8., GO, GO)
 		print(

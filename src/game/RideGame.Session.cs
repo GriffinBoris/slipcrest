@@ -42,8 +42,7 @@ public partial class RideGame
             {
                 sand.Reset();
             }
-            Vector2 start = Places.Get(rescue_length switch { 1 => Places.Flats, 2 => Places.Slots, _ => Places.Field }).At;
-            rescue.Reset(driver, sand.soil, start, rescue_length);
+            rescue.Reset(driver, sand.soil, rescue_length);
         }
         else if (site == MARKED)
         {
@@ -108,13 +107,13 @@ public partial class RideGame
         hunt.begin(this);
         save_stats();
     }
+
     // Marks from before 0.39 have no height and lie on open ground.
     private (Vector2 At, double Yaw, double Height) Mark(int i)
     {
         GArray mark = markers[i].AsGodotArray();
         return (mark[0].AsVector2(), mark[1].AsDouble(), mark.Count > 2 ? mark[2].AsDouble() : double.PositiveInfinity);
     }
-
 
     public void recover(int i) => recover(i, false);
     public void recover(int i, bool start)

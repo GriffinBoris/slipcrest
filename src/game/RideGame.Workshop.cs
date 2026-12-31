@@ -2,6 +2,7 @@
 using Godot;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
+using Slipcrest.Gameplay;
 
 namespace Slipcrest.Runtime;
 
@@ -62,7 +63,7 @@ public partial class RideGame
         }
         else if (label == "Tow rescue")
         {
-            return new GArray { "Pit • 30 ft", "Dunes • 90 ft", "Flats • 180 ft" }[rescue_length].AsString();
+            return RescueTrial.Label(rescue_length);
         }
         else if (label == "Activity")
         {
