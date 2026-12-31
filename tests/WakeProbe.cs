@@ -57,7 +57,7 @@ public partial class WakeProbe : RefCounted
     }
 
     /// <summary>What one machine does to the water now: wave, hole, foam, fan,
-    /// its reach and height, jet, its height. One row per tire, then the frame.</summary>
+    /// its reach and height, jet. One row per tire, then the frame.</summary>
     public Godot.Collections.Array Splashes(Machine rider)
     {
         Span<Stir> stirs = stackalloc Stir[VehicleDynamics.Stirrers];
@@ -66,7 +66,7 @@ public partial class WakeProbe : RefCounted
         foreach (ref readonly var stir in stirs)
         {
             var s = Splash.From(stir);
-            rows.Add(new float[] { s.Wave, s.Hole, s.Foam, s.Fan, s.Out, s.Up, s.Jet, s.Rise, (float)stir.Draft, (float)stir.Heap });
+            rows.Add(new float[] { s.Wave, s.Hole, s.Foam, s.Fan, s.Out, s.Up, s.Jet, (float)stir.Draft, (float)stir.Heap });
         }
         return rows;
     }

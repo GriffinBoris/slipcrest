@@ -12,7 +12,7 @@ namespace Slipcrest.Rendering.Terrain;
 /// second, Foam, Fan and Jet from 0 for clear water to 1 for white. Lean says how
 /// much more of it goes to the left (1) or to the right (-1).</summary>
 internal readonly record struct Splash(float Wave, float Hole, float Foam, float Fan, float Out, float Up,
-    float Jet, float Back, float Rise, float Lean)
+    float Jet, float Lean)
 {
     internal static Splash From(in Stir stir)
     {
@@ -32,19 +32,11 @@ internal readonly record struct Splash(float Wave, float Hole, float Foam, float
         double steep = Min(1, stir.Draft / .35);
         double sheet = speed < .5 ? 0 : 1 - Exp(-push / (7 * speed * speed * stir.Girth + 25 * speed + 15));
         double up = Min(7.5, .9 + speed * (.075 + .19 * steep));
-        // Lugs that outrun the water kick it back and up.
+        // Lugs that outrun the water kick it back.
         double jet = 1 - Exp(-stir.Thrown / (26 * Max(1, speed) + 20 * stir.Slip * Sign(stir.Slip) + 40));
         return new((float)wave, (float)hole, (float)(foam * Smooth(1.5, 7, pace)),
             (float)(sheet * Smooth(.4, 3, speed)), (float)(Min(9, .6 + speed * (.34 - .06 * steep))), (float)up,
-            (float)(jet * Smooth(1.5, 6, stir.Slip)), (float)(.4 * Max(0, stir.Slip)), (float)Min(10, 1.6 + .55 * Max(0, stir.Slip)),
-            (float)(-stir.Aside / (stir.Heap + Abs(stir.Aside) + 1)));
-    }
-
-    /// <summary>The throw of the water that the lugs kick back, for WheelSpray.</summary>
-    internal Vector3 Tail(Vector3 motion)
-    {
-        motion.Y = 0;
-        return motion * .12f - motion.Normalized() * Back + Vector3.Up * (Rise / 1.42f);
+            (float)(jet * Smooth(1.5, 6, stir.Slip)), (float)(-stir.Aside / (stir.Heap + Abs(stir.Aside) + 1)));
     }
 }
 

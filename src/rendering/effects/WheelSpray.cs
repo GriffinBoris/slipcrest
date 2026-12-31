@@ -14,7 +14,8 @@ public partial class WheelSpray : Node3D
     private readonly RandomNumberGenerator _rng = new();
     private readonly Vector3?[] _contact = new Vector3?[4];
     private readonly Vector3[] _origin = new Vector3[4], _kick = new Vector3[Streams];
-    private readonly double[] _thrust = new double[4], _sideways = new double[4], _amount = new double[4];
+    private readonly double[] _amount = new double[4];
+    private readonly Cut[] _cut = new Cut[4];
     private readonly Spoil[] _soil = new Spoil[4];
     private readonly Color[] _colour = new Color[4];
     private double _streamScale = 1, _clock;
@@ -23,7 +24,7 @@ public partial class WheelSpray : Node3D
     private ShaderMaterial? _shade;
     public SprayBatch Sheets { get; } = new(Capacity, null, null);
     public SprayBatch Lumps { get; } = new(Capacity, null, Material("lump", -1));
-    public SprayBatch Water { get; } = new(Capacity, null, Material("splash", 3));
+    public SprayBatch Water { get; } = new(Capacity, null, Material("splash", Order + 3));
     /// <summary>The crown and the column of a fall, which carry more single drops.</summary>
     public SprayBatch Falls { get; }
     public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", -1));
@@ -99,7 +100,7 @@ public partial class WheelSpray : Node3D
             Array.Clear(_splash);
             _dive = default;
         }
-        for (int i = 0; i < _splash.Length; i++) Part(i, dt);
+        for (int i = 0; i < _splash.Length; i++) Part(m, i, dt);
         Crown(dt);
         for (int i = 0; i < 4; i++) Release(m, i, dt);
         EmitDust(m, dt, pickup);

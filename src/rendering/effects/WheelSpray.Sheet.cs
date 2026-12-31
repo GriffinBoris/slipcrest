@@ -15,7 +15,7 @@ public partial class WheelSpray
         float Amount, float Spread, float Heading, float Width, Spoil Soil, Color Colour, float Wet, float Tread);
 
     // A strip hands its pulse on to the next one, so it is kept on the grid that Pair() keeps.
-    private const double Step = 1 / 60.0, Longest = 2.2, Lug = 64 / 4095.0, Gap = .08, Follow = 8;
+    private const double Step = 1 / 60.0, Longest = 2.2, Lug = 64 / 4095.0, Follow = 8, Sheds = 40;
     // One strip in so many carries a curtain. Matches roost.gdshaderinc.
     private const int Curtain = 3;
     // A stream for the tread of each tire. In water every tire and the frame also throw one
@@ -25,9 +25,9 @@ public partial class WheelSpray
     // Moments released by each stream, and the pulse of its lugs.
     private readonly int[] _count = new int[Streams];
     private readonly double[] _pulse = new double[Streams], _began = new double[Streams];
-    // How fast the throw opens to the sides, and the angle behind the lowest point of the
-    // tire at which the tread leaves the ground.
-    private readonly double[] _open = new double[Streams], _tread = new double[4];
+    // How much is on its way up, how fast the throw opens to the sides, and the angle behind
+    // the lowest point of the tire at which the tread leaves the ground.
+    private readonly double[] _carried = new double[Streams], _open = new double[Streams], _tread = new double[4];
     private readonly bool[] _throws = new bool[Streams];
     private readonly (double From, double To, double Share)[] _burst = new (double, double, double)[Streams];
     private Vector3 _middle, _drift;
@@ -40,6 +40,8 @@ public partial class WheelSpray
     private readonly float[] _drops = new float[4];
     private readonly Splash[] _splash = new Splash[VehicleDynamics.Stirrers];
     private readonly ShaderMaterial[] _slices = new ShaderMaterial[4];
+    // The surf is drawn at 0 to 2 and would cover the plume.
+    private const int Order = 3;
     private ArrayMesh? _sheet, _leanSheet;
 
     // A plume has depth, so it is drawn as fins that stand along it for an eye beside it
@@ -80,7 +82,7 @@ public partial class WheelSpray
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         int layer = mesh.GetSurfaceCount();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(layer, _slices[layer] ??= Material("roost", layer));
+        mesh.SurfaceSetMaterial(layer, _slices[layer] ??= Material("roost", Order + layer));
     }
 
     // Handfuls of loose pieces around the strands, each the smallest triangle around a
@@ -102,15 +104,23 @@ public partial class WheelSpray
         arrays[(int)Mesh.ArrayType.TexUV] = turns;
         arrays[(int)Mesh.ArrayType.TexUV2] = chances;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[^1] ??= Material("scatter", _slices.Length - 1));
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[^1] ??= Material("scatter", Order + _slices.Length - 1));
     }
 
-    // Sample signed shear before the next wheel impulse. A coasting, locked
-    // or unloaded tire cannot produce a powered fan.
+    // What one tire tears loose: litres a second, what the tread itself shears of that, how
+    // the highest of it leaves and how fast it opens to the sides.
+    private readonly record struct Cut(double Litres, double Torn, Vector3 Kick, double Spread);
+
+    // How much of the way up the soil goes along with the wheel. Matches roost.gdshaderinc.
+    private const float Rising = .4f;
+    // The lugs shoot to the sides too, and that is most of what an eye behind the machine sees.
+    private const double Opens = .7;
+
+    /// <summary>Works out what every tire throws now, from how it moves over the ground
+    /// alone. Returns from 0 to 1 how hard the busiest tread shears.</summary>
     public double LoadedWheels(VehicleDynamics m, SandSimulation sand)
     {
-        double pickup = 0, pace = new Vector2(m.Velocity.X, m.Velocity.Z).Length();
-        bool driving = !m.ClutchPressed && Abs(m.Throttle) > .06;
+        double shear = 0;
         m.Stirs(sand, _stirs);
         for (int i = 0; i < _stirs.Length; i++) _splash[i] = Splash.From(_stirs[i]);
         var heart = m.Position + Vector3.Up * .3f;
@@ -119,7 +129,8 @@ public partial class WheelSpray
         for (int i = 0; i < m.Wheels.Length; i++)
         {
             var tire = m.Wheels[i];
-            _thrust[i] = _sideways[i] = _amount[i] = _tread[i] = 0;
+            _cut[i] = default;
+            _amount[i] = _tread[i] = 0;
             bool stands = tire.contact && tire.force >= 5, wet = _stirs[i].Draft > 0;
             _drops[i] = !wet ? 0 : stands ? (float)Smooth(.003, .13, _stirs[i].Depth) : 1;
             double jet = _splash[i].Jet;
@@ -131,40 +142,78 @@ public partial class WheelSpray
                 else _contact[i] = null;
                 continue;
             }
-            var at = tire.hit + Vector3.Up * (float)tire.sink;
-            if (driving && !tire.front && !tire.roost.IsZeroApprox())
+            var back = m.Orientation.Z.Slide(Vector3.Up).Normalized() * -Sign((float)tire.speed);
+            var at = Below(m, tire) + Vector3.Up * (float)tire.sink;
+            // The tread leaves the ground behind the lowest point of the tire.
+            _tread[i] = Acos(1 - Min(tire.sink, tire.radius) / tire.radius);
+            at += back * (float)(tire.radius * Sin(_tread[i]));
+            if (m.RutDepth > .16 && !tire.front)
             {
-                double load = Smooth(.04, 1, tire.force * m.Wheels.Length / (m.Mass * VehicleDynamics.Gravity));
-                double slip = tire.shear * Sign(m.Throttle);
-                double spin = Max(.74 * Smooth(.1, 3.95, slip), Smooth(1, 8, slip));
-                if (tire.speed * m.Throttle <= 0) spin = 0;
-                else
-                {
-                    double angle = Smooth(.4, 3.8, Abs(tire.lateral_slip));
-                    _sideways[i] = Max(m.Powerslide, m.PowerOversteer) * angle * Sign(tire.lateral_slip) * load;
-                }
-                double pull = spin * load * (.35 + .65 * Abs(m.Throttle)) * (.67 + .33 * tire.loose);
-                _thrust[i] = Max(pull, Abs(_sideways[i]));
-                pickup = Max(pickup, _thrust[i]);
-                // The tread leaves the ground behind the lowest point of the tire.
-                _tread[i] = Acos(1 - Min(tire.sink, tire.radius) / tire.radius);
-                at += tire.roost.Slide(Vector3.Up).Normalized() * (float)(tire.radius * Sin(_tread[i]));
-                if (m.RutDepth > .16 && _thrust[i] > 0)
-                {
-                    double deep = Smooth(.16, .65, m.RutDepth);
-                    at += tire.roost.Slide(Vector3.Up).Normalized() * (float)(tire.radius * .34 * deep);
-                    at.Y += (float)(deep * tire.radius * 1.16);
-                    at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z, m.Position.Y) + .033);
-                }
+                double deep = Smooth(.16, .65, m.RutDepth);
+                at += back * (float)(tire.radius * .34 * deep);
+                at.Y += (float)(deep * tire.radius * 1.16);
+                at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z, m.Position.Y) + .033);
             }
-            // A rolling tire ploughs a little aside, a landing or a skid a lot.
-            double plough = Min(1, tire.plow) * (.26 * Smooth(3, 17, pace) + .4 * Smooth(1.2, 6, Abs(tire.lateral_slip)));
-            _amount[i] = double.Lerp(Max(_thrust[i], Max(plough, .9 * tire.strike)), jet, _drops[i]);
             if (wet) at.Y = Max(at.Y, _stirs[i].At.Y);
             Settle(i, at, tire.moisture);
+            _cut[i] = Shear(m, tire, _soil[i]);
+            _amount[i] = double.Lerp(_cut[i].Litres / 6, jet, _drops[i]);
+            shear = Max(shear, 1 - Exp(-_cut[i].Torn / 9));
         }
-        return pickup;
+        return shear;
     }
+
+    // The tread shears the ground that it slips over, ahead and to the side, and its knobs carry
+    // more of that off the faster it turns. What it tears loose leaves with a share of the speed
+    // of the tread. At the foot that is no more than the slip. Higher up the tire it rises and
+    // goes along with the wheel. A tire that rolls only pushes a little out of its way.
+    private static Cut Shear(VehicleDynamics m, Tire tire, in Spoil soil)
+    {
+        double lift = soil.Lift, rim = tire.speed * tire.radius, slip = Abs(tire.shear), pace = rim - tire.shear, side = tire.lateral_slip;
+        double going = Abs(pace), chord = 2 * Sqrt(Max(0, tire.sink * (2 * tire.radius - tire.sink)));
+        // It finds no more ground than it rolls over or than falls in behind it. Under a tire
+        // that hardly slips the ground holds together.
+        double fed = slip * (going + .5) / (going + .5 + slip / 3), carried = .33 * Abs(rim), loose = Smooth(.4, 4, slip);
+        // A tire over bare rock has nothing to throw.
+        double torn = tire.roost.IsZeroApprox() ? 0 : 500 * tire.sink * tire.width * loose * (fed + carried);
+        double shoved = 250 * tire.sink * chord * Abs(side) * Min(1, 2 * tire.loose + tire.moisture);
+        double rolled = 45 * tire.sink * tire.width * tire.loose * going + 40 * tire.width * tire.loose * tire.strike;
+        double litres = torn + shoved + rolled;
+        if (litres < .1) return default;
+        double angle = Angle(slip, going, soil.Sticky);
+        // Only a tire that digs a hole and does not get out of it has a wall behind it.
+        double stuck = slip / (slip + 4 * going + .1);
+        angle = Min(1.4, angle + m.RutDepth / tire.radius * stuck * stuck);
+        var ahead = m.Orientation.Z.Slide(Vector3.Up).Normalized();
+        var left = m.Orientation.X.Slide(Vector3.Up).Normalized();
+        var tread = Tread(ahead, rim, pace, angle, lift) + left * (float)(lift * side);
+        var flank = left * (float)(1.2 * side) + ahead * (float)(.2 * pace) + Vector3.Up * (float)(.6 + .55 * Abs(side));
+        var bow = ahead * (float)(.15 * pace) + Vector3.Up * (float)(.4 + .09 * going + 2.5 * tire.strike);
+        double spread = torn * (.5 + Opens * tread.Length()) + shoved * (1 + .15 * Abs(side)) + rolled * (.9 + .04 * going + 3 * tire.strike);
+        return new(litres, torn, (tread * (float)torn + flank * (float)shoved + bow * (float)rolled) / (float)litres, spread / litres);
+    }
+
+    // The machine has moved on since the tire last felt the ground, at speed by half a metre.
+    private static Vector3 Below(VehicleDynamics m, Tire tire)
+    {
+        var way = m.Velocity.Normalized();
+        var hub = m.Position + m.Orientation * (tire.anchor + Vector3.Up * (float)tire.compression);
+        return tire.hit + way * Mathf.Clamp((hub - tire.hit).Dot(way), 0, .02f * m.Velocity.Length());
+    }
+
+    // How far behind the lowest point of the tire the tread lets go. A tire that spins on the
+    // spot shoots the soil out flat. The more it rolls the more it packs between its knobs and
+    // carries up, and mud clings longest. So a fast machine throws steeply and a start stays low.
+    private static double Angle(double slip, double going, double sticky)
+    {
+        double rolls = going / (going + slip + .1);
+        return Min(1.35, .5 + (.75 + .9 * sticky) * rolls * rolls);
+    }
+
+    // How fast the tread moves over the ground at this angle behind the lowest point of its
+    // tire, and the share of that which the soil or the water takes on.
+    private static Vector3 Tread(Vector3 ahead, double rim, double pace, double angle, double lift) =>
+        ahead * (float)(lift * (pace - rim * Cos(angle))) + Vector3.Up * (float)(lift * Abs(rim) * Sin(angle));
 
     private void Settle(int i, Vector3 at, double moisture)
     {
@@ -184,28 +233,6 @@ public partial class WheelSpray
         return _contact[i].GetValueOrDefault().Lerp(_origin[i], (float)age) + edge;
     }
 
-    /// <summary>The middle of the throw of one tire, and how fast it opens to the sides.</summary>
-    public Vector3 Impulse(VehicleDynamics m, int i, out double spread)
-    {
-        var tire = m.Wheels[i];
-        var kick = tire.roost;
-        var basis = m.Orientation;
-        double speed = m.Velocity.Dot(basis.Z), flow = Smooth(.1, 13, Abs(speed));
-        double fan = Min(1, tire.plow) * (.5 + .5 * flow) + tire.strike * 3;
-        spread = 1.6 + 1.1 * fan;
-        if (_thrust[i] > 0)
-        {
-            // A sliding tire pushes a wall of soil ahead of it and throws it high.
-            kick += basis.X.Slide(Vector3.Up).Normalized() * (float)(_sideways[i] * Min(7, 1.8 + Abs(tire.lateral_slip) * .85));
-            kick.Y += (float)(2.1 * Abs(_sideways[i]));
-            return kick;
-        }
-        spread = 1.1 + 1.7 * fan;
-        kick = m.Velocity.Slide(Vector3.Up) * .16f + basis.X * (float)Clamp(tire.lateral_slip * .32, -2.5, 2.5);
-        kick.Y = (float)(.7 + 1.5 * fan);
-        return kick;
-    }
-
     // The simulation throws every tick with its own chance. A sheet follows the middle of
     // it and leaves the scatter to the pattern in its grains.
     private void Release(VehicleDynamics m, int i, double dt)
@@ -215,25 +242,24 @@ public partial class WheelSpray
         if (amount >= Least)
         {
             var tire = m.Wheels[i];
-            var kick = Impulse(m, i, out double spread);
+            var (_, _, kick, spread) = _cut[i];
             if (_drops[i] > 0)
             {
-                kick = kick.Lerp(_splash[i].Tail(_stirs[i].Motion), _drops[i]);
-                spread = double.Lerp(spread, .8 + .12 * _splash[i].Rise, _drops[i]);
+                // The water moves too, so what counts is how much faster than it the lugs run.
+                double rim = tire.speed * tire.radius;
+                var ahead = m.Orientation.Z.Slide(Vector3.Up).Normalized();
+                kick = kick.Lerp(Tread(ahead, rim, rim - _stirs[i].Slip, Angle(Abs(_stirs[i].Slip), Abs(rim - _stirs[i].Slip), 0), _soil[i].Lift), _drops[i]);
+                spread = double.Lerp(spread, .5 + Opens * kick.Length(), _drops[i]);
             }
-            // Longer in the air it also comes down farther back.
-            float size = _soil[i].Size;
-            // A full plume opens wider too, so an eye right behind the machine sees both its flanks.
-            spread *= .75 + .25 * size;
-            // The hardest slides would shoot it over the trees, so both speeds level off.
-            kick = Level(kick.Slide(Vector3.Up), 12) + Vector3.Up * Level(new(0, kick.Y * Mathf.Sqrt(size), 0), 10).Y;
-            aim = new(Steady(m, i, _contact[i]!.Value, dt), kick, 0, 5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length(), (float)(amount * size), (float)spread,
-                Heading(m.Orientation.Z), (float)tire.width, _soil[i] with { Air = Beaten(kick) }, _colour[i], (float)tire.moisture, (float)_tread[i]);
+            // The knobs of a wheel that turns back throw ahead.
+            float heading = Heading(tire.speed < 0 ? -m.Orientation.Z : m.Orientation.Z);
+            aim = new(Steady(m, i, _contact[i]!.Value, dt), kick, 0, 5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length(), Most * (float)Tanh(amount * _soil[i].Thick / Most), (float)spread,
+                heading, (float)tire.width, _soil[i] with { Air = Beaten(kick) }, _colour[i], (float)tire.moisture, (float)_tread[i]);
         }
-        if (!Stream(i, aim, _origin[i], dt)) return;
+        if (!Stream(i, aim, m.Velocity, dt)) return;
         // The plume points from the tire to where its soil falls behind.
-        Point(new(_kick[i].X - m.Velocity.X, _kick[i].Z - m.Velocity.Z), aim.At, dt);
-        Shed(m, i, dt, Newest(i));
+        Point(new(_kick[i].X - m.Velocity.X, _kick[i].Z - m.Velocity.Z), Newest(i).At, dt);
+        if (_contact[i].HasValue) Shed(m, i, dt, Newest(i));
     }
 
     // On rough ground the spot a tire stands on jumps to and fro across its tread. A sheet
@@ -260,28 +286,26 @@ public partial class WheelSpray
     }
 
     // Goes on with one stream. Aim says how it throws now, with the lugs a second as its
-    // pulse, and origin where it was a tick ago. False when nothing leaves.
-    private bool Stream(int i, in Moment aim, Vector3 origin, double dt)
+    // pulse, and motion how fast it moves along. False when nothing leaves.
+    private bool Stream(int i, Moment aim, Vector3 motion, double dt)
     {
-        if (aim.Amount < Least)
+        if (!_throws[i])
         {
-            // A tire that hops goes on throwing. One that lets go ends its sheet thinly.
-            if (!_throws[i] || _clock - Newest(i).Born < Gap) return false;
-            for (int k = 0; k < Math.Min(8, _count[i]); k++)
-            {
-                ref var last = ref _moments[Slot(i, _count[i] - 1 - k)];
-                last = last with { Amount = last.Amount * k / 8 };
-            }
-            return _throws[i] = false;
+            if (aim.Amount < Least) return false;
+            (_began[i], _kick[i], _open[i], _carried[i]) = (_clock, aim.Kick, aim.Spread, aim.Amount);
         }
-        if (!_throws[i]) (_began[i], _kick[i], _open[i]) = (_clock, aim.Kick, aim.Spread);
-        _throws[i] = true;
+        // What lets go of the ground still sheds what it carries for a moment, so a tire that
+        // hops leaves neither a gap nor an edge.
+        if (aim.Amount < Least) aim = Newest(i) with { At = Newest(i).At + motion * (float)dt, Amount = 0 };
+        _carried[i] = double.Lerp(_carried[i], aim.Amount, 1 - Exp(-dt * Sheds));
+        _throws[i] = _carried[i] >= Least;
+        if (!_throws[i]) return false;
         double follow = 1 - Exp(-dt * Follow);
         _kick[i] = _kick[i].Lerp(aim.Kick, (float)follow);
         _open[i] = double.Lerp(_open[i], aim.Spread, follow);
         _pulse[i] += dt * aim.Pulse;
         // No two lugs find the same grip, so the plume is uneven. It swells when it starts.
-        double grip = 1 + .11 * Sin(_pulse[i] * .53 + i) + .09 * Sin(_pulse[i] * 1.31 + 2 * i) + .06 * Sin(_pulse[i] * 2.7);
+        double grip = 1 + .05 * Sin(_pulse[i] * .53 + i) + .04 * Sin(_pulse[i] * 1.31 + 2 * i) + .03 * Sin(_pulse[i] * 2.7);
         // Water breaks off in bursts, and no two last equally long.
         ref var burst = ref _burst[i];
         burst.Share += dt * (5 + 14 * burst.To);
@@ -290,7 +314,7 @@ public partial class WheelSpray
         var now = aim with
         {
             Kick = _kick[i] * (float)(grip * (1 + .55 * wild)), Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
-            Amount = aim.Amount * (float)(Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]
+            Amount = (float)(_carried[i] * Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]
         };
         // The newest moment stays with the tire until its strip is long enough. Water flies
         // in larger pieces than soil and gets by with half as many.
@@ -299,12 +323,15 @@ public partial class WheelSpray
         else
         {
             if (_count[i] == 0 || _began[i] == _clock || _clock - Newest(i).Born > .1)
-                Keep(i, now with { At = origin, Born = _clock - Min(dt, .05), Pulse = now.Pulse - 3 * Lug, Amount = 0 });
+                Keep(i, now with { At = now.At - motion * (float)Min(dt, .05), Born = _clock - Min(dt, .05), Pulse = now.Pulse - 3 * Lug, Amount = 0 });
             Keep(i, now);
         }
         return true;
     }
 
+    // More soil than this hides everything behind it, and no throw opens faster. They match
+    // MOST and WIDEST in roost.gdshaderinc.
+    private const float Most = 16, Widest = 16;
     private static Vector3 Level(Vector3 speed, float most) => speed / Mathf.Sqrt(1 + speed.LengthSquared() / (most * most));
     private static int Slot(int stream, int n) => stream * Reach + n % Reach;
     private ref Moment Newest(int i) => ref _moments[Slot(i, _count[i] - 1)];
@@ -314,9 +341,10 @@ public partial class WheelSpray
     /// how far to the side, from -1 to 1. Matches roost.gdshaderinc.</summary>
     private static Vector3 Leave(in Moment r, float high, float side)
     {
-        var v = new Vector3(r.Kick.X, 0, r.Kick.Z) * Mathf.Lerp(1.4f, .05f, Mathf.Pow(high, 1.7f));
-        v += new Vector3(Mathf.Cos(r.Heading), 0, -Mathf.Sin(r.Heading)) * (side * r.Spread * Mathf.Lerp(.55f, 1, high));
-        v.Y = r.Kick.Y * Mathf.Lerp(.05f, 1.42f, high);
+        var ahead = new Vector3(Mathf.Sin(r.Heading), 0, Mathf.Cos(r.Heading));
+        var v = r.Kick - ahead * (r.Kick.Y * Rising * (1 - high * high));
+        v += new Vector3(ahead.Z, 0, -ahead.X) * (side * r.Spread * Mathf.Lerp(.55f, 1, high));
+        v.Y = r.Kick.Y * Mathf.Lerp(.04f, 1, high);
         return v;
     }
 
@@ -353,8 +381,9 @@ public partial class WheelSpray
         (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
         (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
         (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
-        SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / 4, b.Amount / 4)),
-            SprayBatch.Pair(b.Spread / 8, b.Tread / PI), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Shade(Fresh(b)),
+        var fresh = Fresh(b);
+        SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / Most, b.Amount / Most)),
+            Bytes(a.Spread / Widest, b.Spread / Widest, b.Tread / Mathf.Pi), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Bytes(fresh.R, fresh.G, fresh.B),
             SprayBatch.Pair(.5 * Max(b.Wet, water) + .5 * water, b.Width) * (curtain ? -1 : 1));
         // Soil flies as a sheet and water as torn patches. A puddle throws both.
         if (water > .1f)
@@ -372,7 +401,7 @@ public partial class WheelSpray
     private static void Weigh(ReadOnlySpan<float> row, Span<float> copy, in Moment a, in Moment b, double share)
     {
         row.CopyTo(copy);
-        copy[15] = SprayBatch.Pair(share * a.Amount / 4, share * b.Amount / 4);
+        copy[15] = SprayBatch.Pair(share * a.Amount / Most, share * b.Amount / Most);
     }
 
     /// <summary>What a whole plume shares: the wind in it, its middle, its way along the
@@ -402,10 +431,11 @@ public partial class WheelSpray
     // The inside of soil that breaks is darker than its dust.
     private static Color Fresh(in Moment r) => r.Colour * r.Soil.Core;
 
-    // Three bytes in one number, dark tones finer than bright ones.
-    private static float Shade(Color c)
+    // Three values from 0 to 1 in one number, small ones finer than large ones. The shaders
+    // undo it with unpack().
+    private static float Bytes(float a, float b, float c)
     {
         static double Byte(float x) => Round(Sqrt(Clamp(x, 0, 1)) * 255);
-        return (float)(Byte(c.R) * 65536 + Byte(c.G) * 256 + Byte(c.B));
+        return (float)(Byte(a) * 65536 + Byte(b) * 256 + Byte(c));
     }
 }

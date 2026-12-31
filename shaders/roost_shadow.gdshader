@@ -4,6 +4,7 @@ render_mode cull_disabled, unshaded, skip_vertex_transform;
 // enough: drawing them all into every map cost more than the sheet itself.
 #include "res://shaders/roost.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 
 void vertex(){
 	vec3 ray=INV_VIEW_MATRIX[2].xyz;
@@ -18,7 +19,7 @@ void vertex(){
 		flown=flight;
 		spot=place;
 		patch_id=id;
-		flown.x*=abs(dot(face,ray));
+		flown.x*=abs(dot(unit(face,vec3(0.)),ray));
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
 	}
 }

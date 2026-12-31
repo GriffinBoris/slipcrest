@@ -65,7 +65,7 @@ public partial class WheelSpray
     private const float Aside = Mathf.Pi;
 
     // Water that a tire or the frame pushes out of its way rises like a wing to each side.
-    private void Part(int i, double dt)
+    private void Part(VehicleDynamics m, int i, double dt)
     {
         ref readonly var stir = ref _stirs[i];
         ref readonly var splash = ref _splash[i];
@@ -84,7 +84,7 @@ public partial class WheelSpray
             var kick = on * (.2f * speed) + left * (hand * splash.Out * lean * .95f) + Vector3.Up * (splash.Up * .7f * (.5f + .5f * lean));
             var aim = new Moment(at + left * (hand * .45f * girth), kick, 0, 4 + .9 * speed, clear * splash.Fan * lean * Mathf.Min(3.2f, 1.2f + .11f * speed),
                 .45f * splash.Out, Heading(on), .1f, soil with { Air = Beaten(kick) }, colour, 1, Aside);
-            if (Stream(4 + 2 * i + (hand + 1) / 2, aim, aim.At - on * (float)(speed * dt), dt) && _count[0] + _count[1] == 0) Point(new(-on.X, -on.Z), at, dt);
+            if (Stream(4 + 2 * i + (hand + 1) / 2, aim, m.Velocity, dt) && _count[0] + _count[1] == 0) Point(new(-on.X, -on.Z), at, dt);
         }
     }
 

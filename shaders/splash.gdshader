@@ -38,12 +38,13 @@ void vertex(){
 	vec3 kick0=vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z);
 	vec3 kick1=COLOR.xyz;
 	float strip_age=MODEL_MATRIX[3].x;
-	vec2 amount=ends(COLOR.w)*4.;
+	vec2 amount=ends(COLOR.w)*MOST;
 	vec2 step_pulse=ends(MODEL_MATRIX[3].y)*vec2(.1,4.);
 	vec2 pulse_turn=ends(MODEL_MATRIX[3].z)*vec2(64.,TAU);
 	float pulse0=pulse_turn.x;
 	vec3 left=vec3(cos(pulse_turn.y),0.,-sin(pulse_turn.y));
-	vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(8.,PI);
+	vec3 opens=opening(INSTANCE_CUSTOM.x);
+	vec2 open=opens.yz;
 	float girth=ends(abs(INSTANCE_CUSTOM.w)).y;
 	// Seconds of water in this strip. A fast tire hits more of it. A crown leaves in rings, 20 a second.
 	bool ring=step_pulse.x==0.;
@@ -61,9 +62,10 @@ void vertex(){
 		if(worn<.48 && !spare){
 			float other=max(0.,strip_age-(1.-k)*step_pulse.x),pulse=pulse0+k*step_pulse.y,beyond=pulse0+(1.-k)*step_pulse.y;
 			vec3 begin=k<.5 ? from : to,kick=k<.5 ? kick0 : kick1;
+			open=k<.5 ? opens.xz : opens.yz;
 			vec3 p=fly(begin,kick,left,open,girth,age,high,side,1.)+tumble(pulse,high,side,age,1.);
 			vec3 up=(fly(begin,kick,left,open,girth,age,high+.04,side,1.)+tumble(pulse,high+.04,side,age,1.)-p)/.04;
-			vec3 on=fly(k<.5 ? to : from,k<.5 ? kick1 : kick0,left,open,girth,other,high,side,1.)+tumble(beyond,high,side,other,1.)-p;
+			vec3 on=fly(k<.5 ? to : from,k<.5 ? kick1 : kick0,left,k<.5 ? opens.yz : opens.xz,girth,other,high,side,1.)+tumble(beyond,high,side,other,1.)-p;
 			vec3 face=cross(up,k<.5 ? on : -on);
 			float area=length(face);
 			state=vec4(2.6*mass*span/(area+.02),p.y-from.y,worn,length(up));
@@ -99,7 +101,7 @@ void vertex(){
 			high=clamp(high+.7*(textureLod(cloud_cells,bunch,0.).r-.5),0.,1.);
 			vec3 own_kick=kick*(1.+.4*(textureLod(cloud_cells,bunch+.41,0.).r-.5))*(wild ? mix(.70,1.32,s.z) : mix(.84,1.12,s.z));
 			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.),middle_way=fly(begin,kick,left,open,girth,age,.45,0.,1.);
-			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
+			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(own_kick,high,1.)*age);
 			way.y-=9.81*age;
 			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 			float turned=atan(pace.y,pace.x+1e-4)+2.2*(own.y-.5)*old;
@@ -147,7 +149,7 @@ void vertex(){
 			if(!pushed(open)) high=.25+.75*high;
 			if(drop) high=clamp(high+(UV.y-.5)*mix(.03,.16,r.w)+.02*(bead-.5),0.,1.);
 			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.);
-			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
+			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(own_kick,high,1.)*age);
 			way.y-=9.81*age;
 			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 			vec2 size,along=normalize(pace.xy+vec2(1e-4));

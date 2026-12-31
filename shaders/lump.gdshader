@@ -13,7 +13,7 @@ vec3 turned(vec3 v,vec3 pin,float a){return v*cos(a)+cross(pin,v)*sin(a)+pin*(do
 
 void vertex(){
 	vec4 look=quarters(INSTANCE_CUSTOM.y);
-	vec2 coat=ends(abs(INSTANCE_CUSTOM.w)),amount=ends(COLOR.w)*4.;
+	vec2 coat=ends(abs(INSTANCE_CUSTOM.w)),amount=ends(COLOR.w)*MOST;
 	float grain=look.x*.02,crumbly=smoothstep(.002,.0065,grain),goo=smoothstep(.12,.6,look.y),large=UV2.y,chip=UV.y,hard=look.w;
 	vec3 from=vec3(MODEL_MATRIX[0].x,MODEL_MATRIX[1].x,MODEL_MATRIX[2].x),to=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
 	float id=UV2.x*157.+fract(from.x*3.7+from.z*5.3)*61.;
@@ -34,7 +34,8 @@ void vertex(){
 		float side=2.*r.z-1.,high=mix(mix(r.y,r.y*r.y,.45),.04+.70*r.y,large);
 		side*=.65+1.5*side*side*s.y;
 		vec3 kick=mix(vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z),COLOR.xyz,r.x)*mix(.74,1.18,s.z);
-		vec2 open=ends(INSTANCE_CUSTOM.x)*vec2(8.,PI);
+		vec3 opens=opening(INSTANCE_CUSTOM.x);
+		vec2 open=vec2(mix(opens.x,opens.y,r.x),opens.z);
 		vec3 at=mix(from,to,r.x);
 		// The air holds up what is small.
 		float weight=mix(mix(.72,.30,chip),1.,large);
@@ -44,7 +45,7 @@ void vertex(){
 		// to it would fly in its face, so they shrink, and few stay in the middle of the view.
 		vec3 eye=p-CAMERA_POSITION_WORLD;
 		float away=length(eye),behind=smoothstep(.55,.88,dot(vec2(sin(turn),cos(turn)),normalize(eye.xz+vec2(1e-4))));
-		size*=mix(smoothstep(.4,.8,away),smoothstep(.9,2.9,away),behind);
+		size*=mix(smoothstep(.4,.8,away),smoothstep(.8,2.3,away),behind);
 		vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz;
 		vec2 angle=seen.xy/max(.05,-seen.z);
 		share*=1.-.80*behind*smoothstep(-.20,.03,angle.y)*(1.-smoothstep(.07,.34,abs(angle.x)))*(1.-smoothstep(7.,11.,away));
@@ -72,7 +73,7 @@ void vertex(){
 			vec3 pin=normalize(r.xyz-.5+vec3(1e-3));
 			v=turned(v,pin,spin);
 			n=turned(n,pin,spin);
-			vec3 way=launch(kick,left,open,high,side)*exp(-slowed(high,weight)*age);
+			vec3 way=launch(kick,left,open,high,side)*exp(-slowed(kick,high,weight)*age);
 			way.y-=9.81*age;
 			vec3 z=normalize(way+vec3(1e-5)),x=normalize(cross(vec3(0.,1.,0.),z)+vec3(1e-5)),y=cross(z,x);
 			v=x*v.x+y*v.y+z*v.z;
