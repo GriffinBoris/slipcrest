@@ -12,6 +12,7 @@ public partial class PatchRepair : RefCounted
     public const int Block = 16;
     public const double Step = Block * SoilGrid.Pitch;
     private const int Capacity = 8192, Quiet = 12, Limit = 1200;
+    private const int Offers = 12, Requests = 12, Replies = 20;
     // A buried machine digs nearly two metres in a minute. Someone who arrives
     // later still needs that whole hole to pull it out.
     private const double Reach = 3;
@@ -195,7 +196,7 @@ public partial class PatchRepair : RefCounted
         dst[..2].Clear();
         Pending = 0;
         if (_index.Count == 0 || eyes.IsEmpty) return used;
-        Span<int> offers = stackalloc int[8], requests = stackalloc int[12], replies = stackalloc int[12];
+        Span<int> offers = stackalloc int[Offers], requests = stackalloc int[Requests], replies = stackalloc int[Replies];
         int n = 0, r = 0, s = 0;
         for (int i = 0; i < _index.Count; ++i)
         {
@@ -255,16 +256,16 @@ public partial class PatchRepair : RefCounted
             b.Requested = _now;
             ++dst[1];
         }
-        Span<byte> scratch = stackalloc byte[3 * 256];
+        Span<byte> scratch = stackalloc byte[2 * 256];
         for (int i = 0; i < s && dst.Length - used > 10; ++i)
         {
             ref var b = ref _blocks[replies[i]];
             int mask = b.Send;
-            int length = Pack(_surface.AsSpan(replies[i] * 256, 256), mask, scratch);
+            int length = SquareCode.Write(Half(_surface.AsSpan(replies[i] * 256, 256), mask), scratch);
             if (length + 11 > dst.Length - used && mask == 3)
             {
                 mask = 1;
-                length = Pack(_surface.AsSpan(replies[i] * 256, 256), mask, scratch);
+                length = SquareCode.Write(Half(_surface.AsSpan(replies[i] * 256, 256), mask), scratch);
             }
             if (length + 11 > dst.Length - used)
             {
@@ -341,7 +342,7 @@ public partial class PatchRepair : RefCounted
 
     internal void Receive(SandSimulation soil, int sender, ReadOnlySpan<byte> src, Vector2 eye)
     {
-        if (src.Length < 2 || src[0] > 8 || src[1] > 12 || src[0] * 8 + src[1] * 11 + 2 > src.Length) return;
+        if (src.Length < 2 || src[0] > Offers || src[1] > Requests || src[0] * 8 + src[1] * 11 + 2 > src.Length) return;
         int at = 2;
         for (int i = 0; i < src[0]; ++i, at += 8)
         {
@@ -368,13 +369,13 @@ public partial class PatchRepair : RefCounted
     }
 
     // Validate every requested record before publishing even the first row.
-    // At most twelve records fit the sender's reply list.
-    private readonly float[] _heights = new float[12 * 256];
-    private readonly byte[] _pressure = new byte[12 * 256];
+    private readonly float[] _heights = new float[Replies * 256];
+    private readonly byte[] _pressure = new byte[Replies * 256];
 
     private void Install(SandSimulation soil, int sender, ReadOnlySpan<byte> src, Vector2 eye)
     {
-        Span<(int Slot, int Mask, int Length)> rows = stackalloc (int, int, int)[12];
+        Span<(int Slot, int Mask, int Length)> rows = stackalloc (int, int, int)[Replies];
+        Span<short> cells = stackalloc short[256];
         int count = 0;
         while (!src.IsEmpty)
         {
@@ -396,10 +397,12 @@ public partial class PatchRepair : RefCounted
             int length = mask == 3 ? 256 : 128;
             var heights = _heights.AsSpan(count * 256, length);
             var pressure = _pressure.AsSpan(count * 256, length);
-            if (!Unpack(record[11..], heights, pressure)) return;
+            if (!SquareCode.Read(record[11..], cells[..length])) return;
             var origin = Origin(b.Key, mask);
             for (int j = 0; j < length; ++j)
             {
+                heights[j] = (cells[j] >> 3) * .032f;
+                pressure[j] = (byte)Round((cells[j] & 7) * (255d / 7));
                 var cell = origin + new Vector2I(j & 15, j >> 4);
                 if (Abs(heights[j] - soil.Pixel(cell)) > Reach || !soil.ValidSurface(cell, ref heights[j])) return;
             }
@@ -416,87 +419,8 @@ public partial class PatchRepair : RefCounted
         }
     }
 
+    private static Span<short> Half(Span<short> square, int mask) =>
+        mask == 3 ? square : square.Slice(mask == 1 ? 0 : 128, 128);
+
     private static Vector2I Origin(Vector2I key, int mask) => key * Block + new Vector2I(0, mask == 2 ? 8 : 0);
-
-    // 32 mm signed steps, three pressure bits, zero runs and a wide escape
-    // for deep cuts. Worst case per half is 384 bytes. No image readback.
-    private static int Pack(ReadOnlySpan<short> cells, int mask, Span<byte> dst)
-    {
-        if (mask != 3) cells = cells.Slice(mask == 1 ? 0 : 128, 128);
-        int n = cells.Length, used = 0;
-        for (int i = 0; i < n;)
-        {
-            int value = cells[i];
-            if (value == 0)
-            {
-                int end = i + 1;
-                while (end < Min(n, i + 16) && cells[end] == 0) ++end;
-                dst[used++] = (byte)(223 + end - i);
-                i = end;
-                continue;
-            }
-            int stride = i >= 16 && cells[i - 16] == value ? 16 : 1;
-            if (i >= stride && cells[i - stride] == value)
-            {
-                int end = i + 1;
-                while (end < Min(n, i + 9) && cells[end] == cells[end - stride]) ++end;
-                if (end - i >= 2)
-                {
-                    dst[used++] = (byte)((stride == 1 ? 238 : 214) + end - i);
-                    i = end;
-                    continue;
-                }
-            }
-            int h = value >> 3;
-            if (h is >= -13 and <= 13) dst[used++] = (byte)(value + 104);
-            else
-            {
-                dst[used++] = (byte)(248 + (value & 7));
-                WriteInt16LittleEndian(dst[used..], (short)Clamp(h, short.MinValue, short.MaxValue));
-                used += 2;
-            }
-            ++i;
-        }
-        return used;
-    }
-
-    private static bool Unpack(ReadOnlySpan<byte> src, Span<float> heights, Span<byte> pressure)
-    {
-        int n = 0, size = heights.Length;
-        for (int at = 0; at < src.Length; ++at)
-        {
-            int code = src[at];
-            if (n >= size) return false;
-            if (code is >= 224 and < 240)
-            {
-                int run = code - 223;
-                if (n + run > size) return false;
-                heights.Slice(n, run).Clear();
-                pressure.Slice(n, run).Clear();
-                n += run;
-                continue;
-            }
-            if (code is >= 216 and < 248)
-            {
-                int stride = code < 224 ? 16 : 1;
-                int run = (code & 7) + 2;
-                if (n < stride || n + run > size) return false;
-                for (int j = 0; j < run; ++j, ++n)
-                {
-                    heights[n] = heights[n - stride];
-                    pressure[n] = pressure[n - stride];
-                }
-                continue;
-            }
-            if (code >= 248)
-            {
-                if (at + 2 >= src.Length) return false;
-                heights[n] = ReadInt16LittleEndian(src[(at + 1)..]) * .032f;
-                at += 2;
-            }
-            else heights[n] = ((code >> 3) - 13) * .032f;
-            pressure[n++] = (byte)Round((code & 7) * (255d / 7));
-        }
-        return n == size;
-    }
 }

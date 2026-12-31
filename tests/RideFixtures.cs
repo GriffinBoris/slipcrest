@@ -138,6 +138,14 @@ public partial class RideFixtures : RefCounted
     public void RefreshRoster(RoomRide ride) => ride.ground.Sync.Roster(ride.room, ride.ground.repair);
     public int RoomRepairBlock => Simulation.Multiplayer.PatchRepair.Block;
     public double RoomRepairStep => Simulation.Multiplayer.PatchRepair.Step;
+    /// <summary>A coded repair square with one cut or raised corner cell, in 32 mm steps.</summary>
+    public byte[] RoomRepairCorner(int height)
+    {
+        Span<short> cells = stackalloc short[256];
+        cells[0] = (short)(height << 3 | 3);
+        var bytes = new byte[512];
+        return bytes[..Simulation.Multiplayer.SquareCode.Write(cells, bytes)];
+    }
     public int SandAllEdges => Sand.ALL_EDGES;
     public Vector3 SandDownwind => StormFront.Downwind;
 
