@@ -147,6 +147,7 @@ void vertex(){
 			h+=rise.x;
 			// A slip face lies loose all through. As TerrainField.Slip.
 			loose_layer=mix(rise.y,1.,(land.soft.x+.15*land.hard.w)*(1.-.8*land.wear)*smoothstep(.48,.61,length(slope)));
+			loose_layer=mix(loose_layer,.5,smoothstep(92.,132.,span));
 			if(span<62.){
 				// Stones and grass ask for the same lumps by the survey's slope.
 				relief_cover=lump_cover(p,land,slope);
@@ -199,6 +200,10 @@ void add_skin(inout Look look,float w,vec3 colour,vec3 slope,float shaded,float 
 	look.dark+=w*dark;
 }
 
+// How much of a grain of this size, in metres, a pixel can still show. Every kind
+// fades by its own size over a long way, never all of them at one distance.
+float seen(float grain_size,float pixel){return 1.-smoothstep(.2*grain_size,.8*grain_size,pixel);}
+
 void fragment(){
 #ifdef CUT
 	// Holes.cs defines this near a tunnel.
@@ -221,9 +226,9 @@ void fragment(){
 	// An area estimate alone resolves impossible detail on grazing slopes.
 	float texel=mix(sqrt(abs(dx.x*dy.y-dx.y*dy.x)),footprint,.42);
 	float coarse=1.-smoothstep(.012,.069,mix(texel,footprint,.72));
-	// Keep one-pixel flecks out of the spatial upscaler, particularly
-	// at grazing angles where the two derivatives differ the most.
-	float fine=1.-smoothstep(.0017,.007,mix(texel,footprint,.68));
+	// The width of a pixel for the grains. It leans to the long side, so that no
+	// one-pixel flecks get into the spatial upscaler at grazing angles.
+	float pixel=mix(texel,footprint,.68);
 	// What the survey says about this pixel.
 	vec2 sx=dx/8192.,sy=dy/8192.;
 	vec2 at=coarse_uv(p);
@@ -394,27 +399,27 @@ void fragment(){
 		// Wind sorts the grains: pale and fine on a crest, dark and coarse in a hollow.
 		sand*=vec3(1.)+vec3(1.1,1.35,1.6)*clamp(lump.high,-.10,.05)*(1.-contact);
 		float shaded=0.;
-		if(!economy && fine>0.){
+		// Its mips average the packed grit. This limit only saves the reads.
+		float packed_grit=seen(.045,pixel);
+		if(!economy && packed_grit>0.){
 			vec3 scatter=minerals(q*1.817,wx*2.52,wy*2.52);
-			float quartz=fine*(1.-.65*wet)*(1.-.54*contact);
+			float quartz=packed_grit*(1.-.65*wet)*(1.-.54*contact);
 			grain_tint+=quartz*(scatter.z*1.22-.122*smoothstep(.025,.153,-scatter.z));
 			bump+=quartz*(across*scatter.x-downwind*scatter.y)*.59;
 		}
 		if(coarse>0.){
 			// Small clumps, sub-pebble grains and the occasional sun glint.
 			float clump=noise(q*vec2(16.,22.))-.5;
-			vec2 grit=vec2(0.);
-			if(fine>0.){
-				grit.x=(noise(q*64.)-.5)*(1.-smoothstep(.004,.009,footprint));
-				grit.y=(noise(q*114.+vec2(3.,7.))-.5)*(1.-smoothstep(.002,.005,footprint));
-			}
+			vec2 grit=vec2(seen(1./64.,pixel),seen(1./114.,pixel));
+			if(grit.x>0.)grit.x*=noise(q*64.)-.5;
+			if(grit.y>0.)grit.y*=noise(q*114.+vec2(3.,7.))-.5;
 			// The pressure map burnishes the bottom of the rut even after
 			// wind has softened its profile.
 			float free=clamp(1.-contact*.73+.28*bank-.29*wet+.2*fill,0.,1.28);
-			bump+=(coarse*vec2(clump,-clump)*.053+fine*grit*.156)*free;
-			grain_tint+=coarse*clump*.055+fine*(grit.x*.131+grit.y*.108);
+			bump+=(coarse*vec2(clump,-clump)*.053+grit*.156)*free;
+			grain_tint+=coarse*clump*.055+grit.x*.131+grit.y*.108;
 			// Sparse mineral fragments at millimetre scale, fixed to the ground.
-			float small=1.-smoothstep(.001,.003,footprint);
+			float small=seen(1./246.,pixel);
 			if(small>0.){
 				vec2 sub=q*246.+grit*1.7;
 				float dark=grain(floor(sub));
@@ -422,7 +427,7 @@ void fragment(){
 				float dot_mask=1.-smoothstep(.041,.39,length(fract(sub)-.5+.31*(seed-.5)));
 				grain_tint+=small*dot_mask*(smoothstep(.69,1.,dark)*.24-smoothstep(.82,1.,1.-dark)*.37);
 			}
-			sparkle=soft.x*(1.-wet)*free*fine*smoothstep(.345,.5,grit.y)*smoothstep(.16,.31,grit.x);
+			sparkle=soft.x*(1.-wet)*free*smoothstep(.345,.5,grit.y)*smoothstep(.16,.31,grit.x);
 		}
 		const float skin_end=44.;
 		if(!economy && dist<skin_end && texel<.065){
@@ -610,11 +615,11 @@ void fragment(){
 		float free=min(1.,fill+.78*bank+.41*wall);
 		// Faces break into chips at two scales. Their hard lit edges sit above a
 		// more porous, rough shoulder, with a finer pressed floor.
-		vec2 flake=vec2(noise(wp.xy*48.+pebbles),noise(wp.zy*59.+fragments));
+		vec2 flake=(vec2(noise(wp.xy*48.+pebbles),noise(wp.zy*59.+fragments))-.5)*seen(1./53.,pixel);
 		float broken=clamp(1.17*bank+.64*wall+.53*fill,0.,1.);
 		bump+=(vec2(fragments,pebbles)-.5)*disturbed*(.119+.43*free)*clod;
-		bump+=fine*disturbed*(flake-.5)*(.085+.31*broken)*clod;
-		grain_tint+=fine*broken*disturbed*(flake.x+flake.y-1.)*.23;
+		bump+=disturbed*flake*(.085+.31*broken)*clod;
+		grain_tint+=broken*disturbed*(flake.x+flake.y)*.23;
 		grain_tint+=clod*disturbed*((scatter-.5)*.25+.133*free*(smoothstep(.44,.82,scatter)*(1.-.44*wet)-.46));
 	}
 
