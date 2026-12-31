@@ -27,10 +27,19 @@ new="$root/versions/$version-${digest:0:12}"
 mkdir -p "$work/bin" "$config/grid" "$save/riders-tracks" "$old/art"
 cat >"$work/bin/curl" <<'MOCK'
 #!/bin/bash
+# The installer names the file last and the updater the address.
 set -eu
-[[ ${@: -3:1} == "$EXPECTED_URL" && ${@: -2:1} == -o && ${!#} == game.tar.gz ]] || exit 1
-cp "$RELEASE_ARCHIVE" game.tar.gz
-if [[ ${scenario:-} == corrupt ]]; then printf 'tampered' >>game.tar.gz; fi
+target= found=
+while (($#)); do
+    case $1 in
+        -o | --output) target=$2; shift ;;
+        "$EXPECTED_URL") found=1 ;;
+    esac
+    shift
+done
+[[ -n $target && -n $found ]] || exit 1
+cp "$RELEASE_ARCHIVE" "$target"
+if [[ ${scenario:-} == corrupt ]]; then printf 'tampered' >>"$target"; fi
 MOCK
 cat >"$work/bin/pgrep" <<'MOCK'
 #!/bin/bash
@@ -131,12 +140,6 @@ echo 'SteamOS installer checks passed.'
 
 # Stage the real published archive with the updater, without touching current.
 grep -Fx "12345 $id" "$root/steam-profile"
-cat >"$work/bin/curl" <<'MOCK'
-#!/bin/bash
-set -eu
-[[ ${!#} == "$EXPECTED_URL" && ${@: -3:1} == --output ]] || exit 1
-cp "$RELEASE_ARCHIVE" "${@: -2:1}"
-MOCK
 mkdir "$work/update"
 cp update.json "$work/update/release.json"
 # An unavailable overlay produces an ld.so error like Steam's mismatched

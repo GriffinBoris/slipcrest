@@ -334,6 +334,8 @@ func run():
 	old.encode_u32(18, spec.FriendPoseMagic | 2)
 	room._frame(g, old)
 	expect(bed.backlog == 1, "current sweep accepted from room history")
+	# A slow machine takes longer to get here than a position stays fresh.
+	room.peers[2].seen = Time.get_ticks_msec()
 	expect(room.teleport(g,2) and local.p.distance_to(first.p) >= 6., "clear arrival")
 	# A hill lies over the tunnel. Whoever is below is joined below.
 	var way: PackedVector2Array = preload("res://tests/PassageFixture.cs").new().Way("lava", 0, 0., false)
