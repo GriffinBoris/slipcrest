@@ -42,7 +42,7 @@ For the longer room sweep, run `tools/sync-patterns` after import. It uses four 
 
 ## Ground and tracks
 
-Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamics` and `tracks` after changing the survey, a material or the bed. `island` checks the survey, the tide and the way back to shore. `tracks` rides a piece of every track. Suites about one behaviour use the small synthetic grounds in `tests/fixtures`. For archive changes include `sessions`. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
+Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamics` and `tracks` after changing the survey, a material or the bed. `island` checks the survey, the tide and the way back to shore. `tracks` rides a piece of every track. Suites about one behaviour use the small synthetic grounds in `tests/fixtures`. For archive changes include `sessions`. After moving a start or a landmark, run `playground`, which checks that nothing solid stands in the way of a tow rescue. For changes to the contact order or wire format include `shared_ground`, `prediction`, `room_state` and `ford_sync`.
 
 `surf_ride` meets small and big waves with all six machines, broadside and early over the top. After changing the waves run it with `swell`, and `sea_match`, which compares the picture with the physics.
 
@@ -107,9 +107,17 @@ SLIPCREST_TEST_COAST=1 GAME_RELAY=/path/to/game_relay/server.py tools/check-room
 
 The harness starts a fresh loopback server per case. `SLIPCREST_TEST_COAST=1` starts from other places and fills the room.
 
+## Films
+
+`tools/film` records a scene that drives itself and needs FFmpeg. The start, the inputs and the frame pacing are fixed, so the films of two builds can be laid side by side. `fleet` shows all six machines pulling away, `mx` an eight-second launch of the dirt bike and `rescue` two tow rescues in both split layouts. The film goes to `build/<scene>.mp4`.
+
+```sh
+tools/film rescue
+```
+
 ## Before shipping
 
-- Start from a cold launch. Check the cover, first ride, split screen, distant travel and return to the garage. Try a real pad for steering, vibration and reconnect.
+- Start from a cold launch. Check the cover, first ride, split screen, distant travel and return to the garage. Try a real pad for steering, vibration and reconnect. Unplug it once while the first ride loads.
 - Mark a line, cut a rut, restart and reopen the game. Check the heading and track. Try rescue practice and verify that the original line still loads.
 - Ford Fern River and ride into the surf in split screen. Watch a set curl over the reef at Blackreach from the beach, from the side and from below. Inspect wheel wakes and spray during replay, then resume. Let a machine sink and check that it returns to dry ground.
 - Check the [package instructions](../README.md#build-and-release), bundled notices and the probe on each target. The Linux installer test in `tests/steam-install` uses an actual archive and temporary Steam data.

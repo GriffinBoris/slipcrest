@@ -1,6 +1,6 @@
 # Ride together
 
-![An MX 450 and a Turbo UTV on Star Pass](friends.png)
+![An MX 450 and a Turbo UTV in open sand](friends.png)
 
 Each rider gets a full screen and their own camera. All players should [install or update Slipcrest](STEAMOS.md) before joining, including for a LAN ride. Choose your machine and parts in **Workshop**.
 

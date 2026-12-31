@@ -22,7 +22,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 
 ## Places and trails
 
-Open **Pause → Map**. Weather, sandworms and map size are under **Pause → Desert**. On the map, move up or down to select a destination and left or right to change zoom. Switch between **Places** and **Trails** with the bumpers or **Q / E**. **A / Enter** pins a target. **X / C** travels when the map offers it. Local split-screen riders move together. During a race, inspect the course and gates here.
+Open **Pause → Map**. Weather and sandworms are under **Pause → Island**. On the map, move up or down to select a destination and left or right to change zoom. Switch between **Places** and **Trails** with the bumpers or **Q / E**. **A / Enter** pins a target. **X / C** travels when the map offers it. Local split-screen riders move together. During a race, inspect the course and gates here.
 
 Every 8 minutes a sandstorm forms over the sea in the north or over the dunes, wanders across the island for two and a half minutes and falls apart. Each one starts somewhere else and goes its own way, down the Long Beach, over Heron Flats or out over the canyons and the Ash Dunes. The mountains and most of the woods stay clear. You can see the wall coming, hear it and follow it on the map. You get a warning only if you are in its way, and you can ride around it. Inside you get a gale, dim light and about a hundred metres of sight, and the storm fills in your tracks. It moves at 51 mph, so a fast machine can outrun it. Choose **Sandstorm** as the weather to ride in one that never passes.
 
