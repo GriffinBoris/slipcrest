@@ -49,7 +49,7 @@ if is_new:
     if case == "crash":
         sys.exit(1)
     (work / "booted").write_text("0.20.0")
-sent = cancelled = False
+sent = False
 for i in range(450):
     time.sleep(.02)
     if not (work / "state.json").exists():
@@ -58,9 +58,8 @@ for i in range(450):
     if phase == "available" and not sent and case != "later":
         (work / "command").write_text("download")
         sent = True
-    elif phase == "downloading" and case == "cancel" and not cancelled:
-        (work / "command").write_text("cancel")
-        cancelled = True
+    elif phase == "downloading" and case == "quit":
+        break
     elif phase == "ready":
         assert active() == "0.19.0"
         sys.exit(42)
@@ -68,7 +67,7 @@ for i in range(450):
         assert is_new and active() == "0.20.0"
         break
     elif phase in ("failed", "rollback", "offline", "current") or (
-            phase == "available" and (cancelled or case == "later")):
+            phase == "available" and case == "later"):
         assert not is_new and active() == "0.19.0"
         break
 else:
@@ -84,7 +83,7 @@ https://github.com/GriffinBoris/slipcrest/releases/latest/download/update.json)
     [ "$CASE" != offline ] || exit 6
     cp "$HOME/manifest" "$2" ;;
 https://github.com/GriffinBoris/slipcrest/releases/download/v0.20.0/Slipcrest-SteamOS-x86_64.tar.gz)
-    if [ "$CASE" = cancel ]; then sleep 6; fi
+    if [ "$CASE" = quit ]; then sleep 6; fi
     cp "$HOME/build.tar.gz" "$2" ;;
 *) exit 1 ;;
 esac
@@ -112,11 +111,18 @@ class LauncherTest(unittest.TestCase):
                 executable(build / "play.sh", "#!/bin/sh\n")
                 shutil.copyfile(LAUNCHER, build / "steam/launcher.py")
                 app = 999 if case == "profile" and number == NEW else 123
-                (build / "steam/shortcut-id.py").write_text(f"print({app})")
+                script = "import sys; sys.exit(sys.argv[1])" if case == "lookup" and number == NEW else f"print({app})"
+                (build / "steam/shortcut-id.py").write_text(script)
                 for label in ("landscape", "portrait", "hero", "logo", "icon"):
                     (build / "art" / (label + ".png")).write_text(number)
             current.symlink_to(old)
-            (root / "steam-profile").write_text("456 123")
+            if case in ("missing", "ambiguous"):
+                for account in (["456"] if case == "missing" else ["456", "789"]):
+                    config = home / ".steam/steam/userdata" / account / "config"
+                    config.mkdir(parents=True)
+                    (config / "shortcuts.vdf").touch()
+            else:
+                (root / "steam-profile").write_text("456 123")
             (root / "icon.png").write_text(OLD)
             save = home / ".local/share/godot/app_userdata/Slipcrest/riders.cfg"
             save.parent.mkdir(parents=True)
@@ -147,12 +153,20 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(child.returncode, 0, child.stderr)
             self.assertEqual((home / "result").read_text(), expected, child.stderr)
             self.assertEqual(save.read_text(), "Keep my ride")
-            self.assertEqual((home / "tested").exists(), case in ("success", "crash", "profile", "probe"))
-            self.assertEqual((home / "started").exists(), case in ("success", "crash", "profile"))
+            if case == "lookup":
+                self.assertIn("exit 1", child.stderr)
+                self.assertNotIn(str(home), child.stderr)
+                self.assertNotIn("userdata", child.stderr)
+            if case == "missing":
+                self.assertEqual((root / "steam-profile").read_text().strip(), "456 123")
+            if case == "ambiguous":
+                self.assertFalse((root / "steam-profile").exists())
+            self.assertEqual((home / "tested").exists(), expected in ("updated", "rollback") or case == "probe")
+            self.assertEqual((home / "started").exists(), expected in ("updated", "rollback"))
             self.assertFalse(list(root.glob(".session-*")))
             self.assertEqual(len(list((root / "versions").iterdir())), 1)
-            self.assertEqual((root / "icon.png").read_text(), NEW if case == "success" else OLD)
-            if case == "success":
+            self.assertEqual((root / "icon.png").read_text(), NEW if expected == "updated" else OLD)
+            if expected == "updated":
                 self.assertFalse(old.exists())
                 self.assertEqual(current.resolve().name, NEW + "-" + digest[:12])
                 self.assertEqual((home / ".steam/steam/userdata/456/config/grid/123p.png").read_text(), NEW)
@@ -201,10 +215,11 @@ class LauncherTest(unittest.TestCase):
     def test_update(self):
         for case, expected in (
             ("success", "updated"), ("current", "current"), ("older", "current"),
-            ("later", "available"), ("cancel", "available"), ("offline", "offline"),
+            ("later", "available"), ("quit", "downloading"), ("offline", "offline"),
             ("malformed", "failed"), ("digest", "failed"), ("version", "failed"),
             ("escape", "failed"), ("link", "failed"), ("probe", "failed"),
-            ("crash", "rollback"), ("profile", "rollback"),
+            ("crash", "rollback"), ("profile", "rollback"), ("lookup", "rollback"),
+            ("missing", "updated"), ("ambiguous", "rollback"),
         ):
             with self.subTest(case=case):
                 self.scenario(case, expected)

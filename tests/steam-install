@@ -68,8 +68,13 @@ link="$root/versions/0.0.2-111111111111"
 ln -s manual "$link"
 echo '[game]' >"$save/riders.cfg"
 echo 'persistent sand' >"$save/riders-tracks/000123.sct"
+mkdir -p "$save/riders-island" "$save/riders-island-camp-island"
+echo 'controls' >"$save/controls.cfg"
+echo 'island' >"$save/riders-island/000000.sct"
+echo 'camp settings' >"$save/riders-island-camp.cfg"
+echo 'camp bed' >"$save/riders-island-camp-island/000001.sct"
 echo 'other artwork' >"$config/grid/999.png"
-sha256sum "$save/riders.cfg" "$save/riders-tracks/000123.sct" "$config/shortcuts.vdf" \
+sha256sum "$save"/*.cfg "$save"/*/*.sct "$config/shortcuts.vdf" \
     "$config/grid/999.png" "$root/versions/manual/VERSION" >"$work/preserved"
 
 reject() {
@@ -84,18 +89,16 @@ reject() {
 reject running 'exit Slipcrest'
 reject corrupt 'game.tar.gz: FAILED'
 
-# Simulate a broken cached target. Failed launcher verification must restore
-# both the previous build and its grid before any managed versions are pruned.
+mkdir -p "$HOME/.steam/steam/userdata/98765/config"
+reject accounts 'multiple accounts'
+if grep -Eq '12345|98765|userdata/|/home/' "$work/rejected"; then exit 1; fi
+
+# A broken cached target must never run, even for the same digest.
 cp -a "$old" "$new"
 printf '#!/bin/sh\necho failed >"$TMPDIR/probe-ran"\nexit 1\n' >"$new/Slipcrest.x86_64"
 echo broken >"$new/art/portrait.png"
-reject cached 'game.tar.gz: OK'
-test -s "$work/probe-ran"
-cmp "$old/art/portrait.png" "$config/grid/${id}p.png"
-mv "$new" "$work/broken"
-
 bash install-steamos.sh 12345 | tee "$work/success"
-[[ $(grep -c 'SLIPCREST READY' "$work/success") == 2 ]]
+[[ $(grep -c 'SLIPCREST READY' "$work/success") == 2 && ! -e "$work/probe-ran" ]]
 [[ $(readlink "$root/current") == "$new" && $(cat "$new/VERSION") == "$version" ]]
 [[ -x "$root/launch" && ! -e "$old" && -L "$link" && ! -e "$work/unexpected-steam-call" ]]
 grep -Fx "Exec=/usr/bin/sh \"$root/launch\"" "$entry"
@@ -132,3 +135,11 @@ cmp "$new/Slipcrest.x86_64" "$work/update/stage/Slipcrest.x86_64"
 [[ $(readlink "$root/current") == "$new" && ! -e "$work/unexpected-steam-call" ]]
 sha256sum -c --quiet "$work/preserved"
 echo 'Gaming Mode staging checks passed.'
+
+# The active copy can also be damaged. Its replacement has to pass both probes.
+printf '#!/bin/sh\necho failed >"$TMPDIR/probe-ran"\nexit 1\n' >"$new/Slipcrest.x86_64"
+bash install-steamos.sh 12345 >"$work/repaired"
+[[ $(grep -c 'SLIPCREST READY' "$work/repaired") == 2 && ! -e "$work/probe-ran" ]]
+cmp "$root/current/Slipcrest.x86_64" "$work/update/stage/Slipcrest.x86_64"
+sha256sum -c --quiet "$work/preserved"
+echo 'Same-version repair checks passed.'
