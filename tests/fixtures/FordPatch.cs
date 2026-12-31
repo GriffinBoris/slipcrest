@@ -7,7 +7,8 @@ namespace Slipcrest.Runtime;
 
 /// <summary>A level clay bed below still water, or above it with a negative
 /// depth. The pool ends 400 m from the origin and can be a channel across Z. Keep the normal wheel contacts,
-/// ruts, particle settling and tread profiles active.</summary>
+/// ruts, particle settling and tread profiles active. Slope tilts all of it down
+/// along X like the face of a wave, and Beach lets the bed rise from the origin on.</summary>
 public partial class FordPatch : TestSurface
 {
     public double Depth { get; set; }
@@ -15,8 +16,11 @@ public partial class FordPatch : TestSurface
     public Vector2 Current { get; set; }
     public double Reach { get; set; } = 400;
     public double Level => 9;
+    public double Slope { get; set; }
+    public double Beach { get; set; }
 
-    public override double @base(double x, double z) => Level - Depth;
+    public override double @base(double x, double z) => Level - Slope * x - Depth + Beach * Max(0, x);
+    internal override Vector3 face(double x, double z) => new Vector3((float)Slope, 1, 0).Normalized();
     public override Vector2 sheet(double x, double z) => new(0, (float)Roughness);
 
     // The same firm layer everywhere, so that a ride only feels the water.
@@ -25,9 +29,9 @@ public partial class FordPatch : TestSurface
     // The rule of Water.At for ground that is all clay.
     internal override Wash water(double x, double z, double bed)
     {
-        double wet = 1 - Smooth(.12, .85, bed - Level);
+        double level = Level - Slope * x, wet = 1 - Smooth(.12, .85, bed - level);
         if (wet <= 0 || Abs(x) > 400 || Abs(z) > Reach) return default;
-        return new(Smooth(.55, 1, wet), Max(0, Level - bed)) { Surface = Level, Moisture = wet, Flow = Current };
+        return new(Smooth(.55, 1, wet), Max(0, level - bed)) { Surface = level, Moisture = wet, Flow = Current };
     }
 
     public static Vector3 Immersion(double hub, double depth, double tilt, bool bike)
@@ -40,7 +44,7 @@ public partial class FordPatch : TestSurface
     {
         var wet = WheelImmersion.Measure(.6, .2, .36, .18, true)
             .InWake(.16, .18, .18, drift, transit);
-        var push = wet.Push(new(.2, .15, .75), velocity.Z, velocity.X, -velocity.Y, velocity.Z, 1000);
-        return new((float)push.Across, (float)Max(0, push.Lift - push.Damping * velocity.Y), (float)push.Along);
+        var push = wet.Push(velocity.Z, velocity.X, -velocity.Y);
+        return new((float)push.Across, (float)Max(0, push.Lift - push.Damping * velocity.Y), (float)(-Sign(velocity.Z) * push.Heap));
     }
 }

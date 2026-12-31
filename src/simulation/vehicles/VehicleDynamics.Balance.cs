@@ -25,7 +25,8 @@ public partial class VehicleDynamics
     // steadies how fast the body swings against its own path, firmly on hard
     // ground and hardly at all where sand, mud or water gives nothing to hold on to.
     // Hips and pegs throw the tail a little with the bars, more under full power
-    // or with a light front, and stop once it is well out.
+    // or with a light front, and stop once it is well out. Afloat they find nothing
+    // to push against.
     private double YawAcceleration(double path, double angular)
     {
         ref readonly var hold = ref Holds[_kind];
@@ -33,10 +34,10 @@ public partial class VehicleDynamics
         settle *= (1 + .6 * _turn.Pace) * (1 - .6 * _mire);
         double front = _quad ? (_wheels[0].force + _wheels[1].force) / 2 : _wheels[0].force;
         double thrown = Max(Max(Smooth(.5, 1, Throttle), _mire), 1 - Smooth(.1, .7, front / _rest));
-        double swing = BarInput * hold.Swing * (.3 + .7 * thrown) * (1 - .5 * _turn.Pace) * (1 - .86 * Min(1, Buoyed));
+        double swing = BarInput * hold.Swing * (.3 + .7 * thrown) * (1 - .5 * _turn.Pace) * (1 - Min(1, Buoyed));
         swing *= 1 - Smooth(.2, .6, -SlipAngle * Sign(BarInput)) * (1 - .5 * Pivot);
         double acceleration = (path + swing - angular) * settle;
-        if (Fronts == 0) acceleration += (BarInput * 1.2 - angular) * 3;
+        if (Fronts == 0) acceleration += (BarInput * 1.2 - angular) * 3 * (1 - Min(1, Buoyed));
         return acceleration;
     }
 
@@ -111,6 +112,11 @@ public partial class VehicleDynamics
         double stand = weight > 0 ? weight : -1.6 * weight * (1 - raised);
         Moment -= axis * (float)(local.X * (1.55 + (RearBalance ? 4 * raised : 0)));
         Shift(basis, weight * .43 * inertia.X / _mass, stand * poise.Rise / _mass);
+        // Water takes hold of a machine low down and would throw whoever rides it over
+        // the bars. They hang back against that, as far as arms and legs reach,
+        // until the front comes up.
+        double hung = caged ? 0 : (1 - raised) * Min(50 / _mass, (Com - _wheels[0].radius) * Max(0, _held) / (_mass * Gravity));
+        Moment -= basis.X * (float)(hung * (Force + Vector3.Up * (float)(_mass * Gravity)).Length());
         if (Fronts == 0 && v.Y < 2)
         {
             double rise = basis.Z.Dot(sand.Support(pose.Origin.X, pose.Origin.Z, pose.Origin.Y));
