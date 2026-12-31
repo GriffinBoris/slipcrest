@@ -117,7 +117,19 @@ func save_camp(g):
 	DirAccess.remove_absolute(path + ".part")
 	var check = RoomSandApi.new()
 	expect(store.restore(check) and check.clock == 100., "camp keeps matching ground after failed save")
-	expect(camp.save(g) and camp.save(g), "publish consecutive generations")
+	expect(camp.save(g), "publish second camp")
+	var original: PackedByteArray = g.session.room.world
+	var changed := original.duplicate()
+	changed[5] = 3
+	g.session.room.world = changed
+	g.sand.clock = 300.
+	expect(camp.save(g) and RoomCampApi.read_world(g) == changed, "publish new world and archive together")
+	g.session.room.world = original
+	FileAccess.open(path, FileAccess.WRITE).close()
+	var backup := ConfigFile.new()
+	backup.load(path + ".bak")
+	var slot: int = backup.get_value("camp","world").decode_u32(0)
+	expect(RoomCampApi.read_world(g) == original and store.restore(check, slot) and check.clock == 200., "backup has matching settings and terrain")
 	expect(DirAccess.get_files_at(store.directory).size() == 2, "keep only live and backup camps")
 	for name in DirAccess.get_files_at(store.directory):
 		DirAccess.remove_absolute(store.directory.path_join(name))

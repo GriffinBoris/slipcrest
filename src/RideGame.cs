@@ -183,6 +183,7 @@ public partial class RideGame : Node
     public GarageMenu home = new GarageMenu();
     public RidePreferences prefs = new RidePreferences();
     public ConfigFile config = new ConfigFile();
+    private bool _damagedProfile;
     // Compile first-use vehicle and terrain methods during loading. Keep the
     // throwaway contact patch out of saves, shared worlds and the ride clock.
     public static bool simulation_warm = false;
@@ -277,8 +278,7 @@ public partial class RideGame : Node
             event_profile = store_path;
             GetTree().AutoAcceptQuit = false;
         }
-        bool damaged = false;
-        bool loaded = !demo && SettingsFile.Read(store_path, text => SettingsFile.Parse(config, text), out damaged);
+        bool loaded = !demo && SettingsFile.Read(store_path, text => SettingsFile.Parse(config, text), out _damagedProfile);
         if (loaded)
         {
             layout = Math.Clamp(config.GetValue("game", "layout", 0).AsInt32(), 0, 2);
@@ -332,7 +332,7 @@ public partial class RideGame : Node
         pit.load_book(config);
         atlas.load_data(config);
         restore_tracks();
-        if (damaged) notify_user(loaded ? "Profile restored from backup" : "Profile unreadable  •  Original kept");
+        if (_damagedProfile) notify_user(loaded ? "Profile restored from backup" : "Profile unreadable  •  Original kept");
     }
 
     private void PrepareWater()
@@ -409,7 +409,11 @@ public partial class RideGame : Node
         config.SetValue("game", "vibration", vibration);
         config.SetValue("game", "audio", audio_on);
         if (!session.playing) StoreOfflineRide();
-        if (SettingsFile.Save(store_path, config)) return true;
+        if (SettingsFile.Save(store_path, config, _damagedProfile))
+        {
+            _damagedProfile = false;
+            return true;
+        }
         notify_user("Could not save records");
         return false;
     }
@@ -465,7 +469,7 @@ public partial class RideGame : Node
             notify_user("Could not save tracks");
             return false;
         }
-        if (config.HasSectionKey("game", "seed")) config.EraseSectionKey("game", "seed");
+        if (trails.Published && config.HasSectionKey("game", "seed")) config.EraseSectionKey("game", "seed");
         return true;
     }
 

@@ -40,10 +40,12 @@ internal static class SettingsFile
         return false;
     }
 
-    internal static bool Save(string location, ConfigFile config)
+    internal static bool Save(string location, ConfigFile config, bool preserveOriginal = false)
     {
         using var check = new ConfigFile();
-        return Write(location, config.EncodeToText(), text => Parse(check, text));
+        // A transient read failure can disappear before quit. Preserve that
+        // original even if it parses now, outside normal backup rotation.
+        return Write(location, config.EncodeToText(), text => !preserveOriginal && Parse(check, text));
     }
 
     private static void Stage(string path, byte[] data)

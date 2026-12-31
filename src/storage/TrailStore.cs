@@ -16,6 +16,7 @@ public partial class TrailStore : RefCounted
     public GArray marks = new GArray();
     private readonly record struct Stamp(int Edits, double Clock, bool Storm, bool Fronts, double Offset, int Seed);
     private Stamp? _saved;
+    internal bool Published => _saved != null;
     private string _source;
     private static Stamp State(Sand s) => new(s.edits, s.clock, s.storm, s.fronts, s.sky_offset, s.world_seed);
     private const int CurrentSlot = 0;

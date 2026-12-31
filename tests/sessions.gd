@@ -43,10 +43,22 @@ func recovery():
 	g.mileage = 123.
 	expect(g.save_stats(), "write profile")
 	g.mileage = 456.
+	var stage := ProjectSettings.globalize_path(profile + ".part")
+	DirAccess.make_dir_absolute(stage)
+	expect(not g.save_stats(), "report a blocked settings write")
+	var prior := ConfigFile.new()
+	expect(prior.load(profile) == OK and prior.get_value("stats", "distance") == 123., "blocked write preserves last good profile")
+	DirAccess.remove_absolute(stage)
 	g.free()
 	FileAccess.open(profile, FileAccess.WRITE).close()
 	g = load_game()
 	expect(g.mileage == 123. and "backup" in g.status, "empty profile restores previous complete settings")
+	g.updates.folder = ProjectSettings.globalize_path("res://build")
+	g.updates.opened = true
+	g._process(2.)
+	expect(g.status_time > 0., "recovery notice waits for the update screen")
+	g.updates.folder = ""
+	g.updates.opened = false
 	g.free()
 	var path := ProjectSettings.globalize_path(profile)
 	DirAccess.remove_absolute(path + ".broken")
@@ -84,6 +96,10 @@ func recovery():
 	g.save_stats()
 	cfg.load(profile)
 	expect(cfg.get_value("game", "seed", 0) == 12, "stats alone preserve slot selector")
+	var blocked := ProjectSettings.globalize_path(store.path_for(0) + ".tmp")
+	DirAccess.make_dir_absolute(blocked)
+	expect(not g.save_tracks() and g.config.get_value("game", "seed", 0) == 12, "failed migration keeps the old island slot")
+	DirAccess.remove_absolute(blocked)
 	g.free()
 	g = load_game()
 	expect(g.sand.clock == 555. and g.saved_marks.size() == 1 and not g.config.has_section_key("game","seed"), "successful migration to zero keeps island and start")

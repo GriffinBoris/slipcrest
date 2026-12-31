@@ -74,7 +74,9 @@ public partial class GameUpdates : RefCounted
     public double waiting = 0.0;
     public string @record = "";
     public string @required = "";
+    private const string SaveError = "Couldn’t save update status. Check free space on this device.";
     private string _persisted = "";
+    private double _retrySave;
 
     public bool enabled()
     {
@@ -131,7 +133,8 @@ public partial class GameUpdates : RefCounted
             _persisted = saved;
             if (newer(saved)) @required = saved;
             return true;
-        }, out _);
+        }, out bool damaged);
+        if (damaged) _persisted = "";
     }
 
     public static bool valid_version(Variant value)
@@ -173,6 +176,7 @@ public partial class GameUpdates : RefCounted
     {
         @required = number;
         if (string.IsNullOrEmpty(@record)) return;
+        if (error == SaveError) error = "";
         if (number == "")
         {
             DirAccess.RemoveAbsolute(@record + ".bak");
@@ -184,7 +188,10 @@ public partial class GameUpdates : RefCounted
         if (SettingsFile.Write(@record, number, text => valid_version(text.Trim())))
             _persisted = number;
         else
-            error = "Couldn’t save update status. Check free space on this device.";
+        {
+            _retrySave = 3;
+            error = SaveError;
+        }
     }
 
     public void _request(string cmd)
@@ -314,6 +321,8 @@ public partial class GameUpdates : RefCounted
         {
             return;
         }
+        if (@record != "" && @required != "" && _persisted != @required && (_retrySave -= dt) <= 0)
+            _remember(@required);
         guard = Math.Max(0.0, guard - dt);
         if (garage && !opened && checked_at != -1 && (long)Time.GetTicksMsec() - checked_at >= RECHECK_MS)
         {
