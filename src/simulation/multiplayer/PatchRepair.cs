@@ -292,15 +292,14 @@ public partial class PatchRepair : RefCounted
             if (b.Need != 0) return b.Requested;
             return b.Tread ? 0 : b.Direct ? 1 : 2;
         }
-        // One request says nothing about the other observers. Repeat recent
-        // squares ahead of old tracks, but never displace an initial offer.
-        if (b.Offers == 3)
-        {
-            int age = _now - b.Captured;
-            if (b.Replied == 0 && b.Send == 0 && age < 600) return b.Tread ? 3 : 7;
-            return age < 240 ? 8 : 9;
-        }
-        return b.Tread ? b.Offers : 3 + 2 * b.Offers + (b.Direct ? 0 : 1);
+        // Announce every square once before any of them twice, wheel tracks
+        // first. One request says nothing about the other observers, so repeat
+        // recent squares nobody has asked for ahead of old tracks.
+        int kind = b.Tread ? 0 : b.Direct ? 1 : 2;
+        if (b.Offers < 3) return 3 * b.Offers + kind;
+        int age = _now - b.Captured;
+        if (b.Replied == 0 && b.Send == 0 && age < 600) return b.Tread ? 9 : 10;
+        return age < 240 ? 11 : 12;
     }
 
     private void Rank(Span<int> order, ref int count, int index, bool offer)
