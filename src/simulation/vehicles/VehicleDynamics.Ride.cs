@@ -201,9 +201,16 @@ public partial class VehicleDynamics
 
         // Air: the stick turns the machine, up to the fastest a rider can, and the
         // turn fades when it is let go. Neither wheels nor one turn on another take
-        // a hand in it.
-        var held = new Vector3((float)Shaped(PitchInput), (float)Shaped(BarInput), (float)Shaped(LeanInput));
-        var fading = Vector3.One * (float)Fade + held.Abs() * (handling.Throw / (float)Fastest - Vector3.One * (float)Fade);
+        // a hand in it. Bars that turn the nose tilt the machine as well, as a
+        // spinning front wheel does, less the further it already lies over that way.
+        // Close to upright a rider catches a tilt and a turn of the nose much
+        // sooner, half as soon while they lean on purpose.
+        double bars = Shaped(BarInput);
+        bars += Abs(bars) * basis.X.Y;
+        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - bars));
+        double caught = handling.Throw.Z * (1 - .5 * Abs(LeanInput)) * Pow(Max(0, basis.Y.Y), 4);
+        var fading = Vector3.One * (float)Fade + held.Abs() * (handling.Throw / (float)Fastest - Vector3.One * (float)Fade)
+            + new Vector3(0, 1, 1) * (float)caught;
         var turning = Inertia * (held * handling.Throw - local * fading) * (float)(1 - footing);
         Moment += basis * (turning + local.Cross(Inertia * local));
 
