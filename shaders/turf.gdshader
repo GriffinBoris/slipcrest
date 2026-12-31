@@ -41,13 +41,8 @@ void vertex(){
 	if(kept>.01 && hole_at(p)>.2)land=land_at(p);
 	if(land.soft.y+land.soft.z>.06){
 		vec2 q=wind(p);
-		vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
-		float wash=bed_noise(stone*.0021);
-		vec2 wander=vec2(wash-.5,bed_noise(q*.0031)-.5);
-		float iron=bed_noise(q*.0077+wander*1.7);
-		float mantle=bed_noise((stone+wander*62.)*.018+iron*1.55);
-		float mineral=bed_noise(stone*.052+vec2(mantle,iron)*2.36);
-		float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
+		Deposits d=deposits(p,q);
+		float mantle=d.mantle,mineral=d.mineral,fleck=d.fleck;
 		float mottling=bed_noise(p*.136+.38*fleck+mantle);
 		float pick=grain(seed+92.);
 		float size=grain(seed-33.);

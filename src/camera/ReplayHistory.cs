@@ -36,7 +36,9 @@ public partial class ReplayHistory : RefCounted
     public double Last => Count == 0 ? 0 : FrameAt(Count - 1).Time;
 
     private ref Frame FrameAt(int index) => ref _frames[(_start + index) % Capacity];
+#if DEBUG
     public double TimeAt(int index) => FrameAt(index).Time;
+#endif
     public ReplayParticles? Spray(int index) => FrameAt(index).Spray;
 
     // Capacity includes a spare, so writing the next slot cannot overwrite

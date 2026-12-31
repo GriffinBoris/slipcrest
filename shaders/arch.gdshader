@@ -34,13 +34,8 @@ void fragment(){
 	vec3 up=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
 	float footprint=max(length(px),length(py)),texel=mix(sqrt(length(cross(px,py))),footprint,.42);
 	// From here to the end as the ground does it.
-	vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
-	float wash=bed_noise(stone*.0021);
-	vec2 wander=vec2(wash-.5,bed_noise(q*.0031)-.5);
-	float iron=bed_noise(q*.0077+wander*1.7);
-	float mantle=bed_noise((stone+wander*62.)*.018+iron*1.55);
-	float mineral=bed_noise(stone*.052+vec2(mantle,iron)*2.36);
-	float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
+	Deposits d=deposits(p,q);
+	float mantle=d.mantle,mineral=d.mineral,fleck=d.fleck;
 	float steep=length(up.xz)/max(.05,abs(up.y));
 	float wall=smoothstep(.38,.70,steep+.2*(fleck-.5));
 	vec3 tint=vec3(1.),slope=vec3(0.);
@@ -52,25 +47,10 @@ void fragment(){
 		shaded=deck.shade;
 	}
 	if(wall>.01){
-		float level=wp.y+.02*p.x-.012*p.y+2.1*mantle+.51*mineral;
-		float bed=noise(vec2(.004*(p.x+p.y),.147*level));
-		float shale=noise(vec2(.19*(p.x+.85*p.y),2.1*level)+.6*bed);
-		vec3 stripe=mix(vec3(.62,.44,.34),vec3(1.32,1.30,1.24),smoothstep(.30,.66,bed));
-		stripe*=.80+.40*mix(.5,shale,1.-smoothstep(.1,.5,texel));
-		vec3 slab=vec3(0.);
-		float dark=0.;
-		float seen=1.-smoothstep(.04,.13,texel);
-		if(seen>0.){
-			Outcrop face=cliff_surface(wp,up,px,py,mantle,mineral,aggregate_map,relief_map,vec3(CLIFF,CLIFF,2.7));
-			stripe*=mix(vec3(1.),face.tint,seen);
-			slab=face.slope*seen;
-			dark=face.occlusion*seen;
-		}
-		Beds beds=canyon_beds(wp,level,up,mix(texel,footprint,.5),px,py);
-		stripe*=(1.+.72*beds.tone)*(1.-.55*beds.shade);
-		tint=mix(tint,stripe,wall);
-		slope=mix(slope,slab+beds.slope,wall);
-		shaded=mix(shaded,max(dark,beds.shade),wall);
+		Slickrock face=sandstone_wall(wp,up,px,py,texel,footprint,mantle,mineral);
+		tint=mix(tint,face.colour,wall);
+		slope=mix(slope,face.slope,wall);
+		shaded=mix(shaded,face.shade,wall);
 	}
 	// Water runs down from the crown and leaves dark varnish on the flanks.
 	float run=bed_noise(vec2(dot(p,vec2(.71,.70))*.9,wp.y*.05+9.));

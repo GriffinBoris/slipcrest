@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded, blend_add, skip_vertex_transform;
+#include "res://shaders/ends.gdshaderinc"
 
 // One stroke of the path of a tire or a frame, seen from above. The transform
 // holds its two ends in texels and their ages, the rest what the machine did to
@@ -9,11 +10,6 @@ varying float side;
 varying vec3 run;
 varying vec4 swept;
 varying float silt;
-
-vec2 ends(float packed) {
-	float a = floor(packed/4096.);
-	return vec2(a,packed-a*4096.)/4095.;
-}
 
 void vertex() {
 	float k = UV.y;

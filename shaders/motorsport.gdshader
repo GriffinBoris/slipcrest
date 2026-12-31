@@ -155,10 +155,7 @@ void fragment(){
     // generated fastener. The map is filtered at grazing angles and at range.
     float height=(fleck+.49*fines)*((paint?.000009:.000043)+(rubber?.00012:0.)+.00008*dust)
                   +polish*mill*.000023;
-    vec3 du=dFdx(VERTEX), dv=dFdy(VERTEX);
-    vec3 u=cross(dv,NORMAL), v=cross(NORMAL,du);
-    float det=dot(du,u);
-    vec3 slope=sign(det)*(dFdx(height)*u+dFdy(height)*v)/max(abs(det),1e-8);
+    vec3 slope=bump_slope(height,VERTEX,NORMAL);
     vec3 smooth_face=normalize(NORMAL);
     float edge=outline(smooth_face);
     NORMAL=inside_outline(raised(normalize(NORMAL-clamp(slope,vec3(-.22),vec3(.22))),VERTEX,g.height),VIEW,edge);

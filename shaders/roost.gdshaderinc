@@ -3,6 +3,7 @@
 // since then follows from its flight, so nothing has to be simulated or sent.
 // WheelSpray.Sheet.cs fills the rows and builds the slices.
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/ends.gdshaderinc"
 // One strip in so many carries a curtain, for all of them.
 const float CURTAIN=3.;
 uniform vec3 wind;
@@ -19,10 +20,6 @@ varying vec4 spot;
 // both triangles.
 varying flat vec2 patch_id;
 
-vec2 ends(float packed){
-	float a=floor(packed/4096.);
-	return vec2(a,packed-a*4096.)/4095.;
-}
 vec3 unpack(float packed){
 	vec3 c=vec3(floor(packed/65536.),mod(floor(packed/256.),256.),mod(packed,256.))/255.;
 	return c*c;

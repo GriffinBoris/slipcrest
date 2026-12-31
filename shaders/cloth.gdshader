@@ -61,11 +61,8 @@ void fragment(){
 	AO_LIGHT_AFFECT=.51;
 	// Preserve the base compression folds. Perturb the surface across the
 	// stretched knit instead of pumping contrast into the print.
-	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
-	vec3 u=cross(dy,NORMAL),v=cross(NORMAL,dx);
-	float det=dot(dx,u);
 	float h=grain*.000109+weave*.000052+fold*.00036-.00026*pore;
-	vec3 gradient=sign(det)*(dFdx(h)*u+dFdy(h)*v)/max(abs(det),1.e-8);
+	vec3 gradient=bump_slope(h,VERTEX,NORMAL);
 	float edge=outline(normalize(NORMAL));
 	NORMAL=inside_outline(raised(normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19))),VERTEX,g.height),VIEW,edge);
 	ROUGHNESS=rough;

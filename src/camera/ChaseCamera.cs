@@ -210,21 +210,4 @@ public partial class ChaseCamera : Camera3D
         fov += _surge * 1.6;
         Fov = (float)Mix(fov, Max(fov, slot_aspect < 2.4 ? 83 : 66), frame);
     }
-
-    public void portrait(double subject)
-    {
-        if (subject <= 0)
-        {
-            Attributes = null;
-            return;
-        }
-        if (Attributes is not CameraAttributesPractical lens) Attributes = lens = new();
-        double close = 1 - Smooth(1.7, 3.9, subject);
-        lens.DofBlurFarEnabled = lens.DofBlurNearEnabled = true;
-        lens.DofBlurFarDistance = (float)(subject + Mix(1.14, .34, close));
-        lens.DofBlurFarTransition = (float)Mix(19, 4.7, close);
-        lens.DofBlurNearDistance = (float)Max(.12, subject * .64);
-        lens.DofBlurNearTransition = (float)(.57 * subject);
-        lens.DofBlurAmount = (float)(.056 + .116 * close);
-    }
 }

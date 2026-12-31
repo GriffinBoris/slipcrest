@@ -195,10 +195,7 @@ void fragment(){
 	// Derivatives in camera space keep the fine relief attached to the
 	// casting without a second normal atlas or tangents on every fastener.
 	relief += fleck*.000086*clay;
-	vec3 du = dFdx(VERTEX), dv = dFdy(VERTEX);
-	vec3 u = cross(dv,NORMAL), v = cross(NORMAL,du);
-	float det = dot(du,u);
-	vec3 slope = sign(det)*(dFdx(relief)*u+dFdy(relief)*v)/max(abs(det),1e-8);
+	vec3 slope = bump_slope(relief,VERTEX,NORMAL);
 	vec3 smooth_face = normalize(NORMAL);
 	float edge = outline(smooth_face);
 	NORMAL = inside_outline(raised(normalize(NORMAL-clamp(slope,vec3(-.23),vec3(.23))),VERTEX,g.height),VIEW,edge);

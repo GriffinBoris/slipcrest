@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/bump.gdshaderinc"
 #include "res://shaders/clouds.gdshaderinc"
 #define SHADED_GROUND .55
 #define SUNLIT_GROUND vec3(.300,.262,.215)
@@ -49,11 +50,8 @@ void fragment(){
 	float near=1.-smoothstep(.25,.9,footprint*1450.*.35);
 	float weave=near*sin(thread.x*PI)*sin(thread.y*PI);
 	cloth*=1.+.16*weave;
-	vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
-	vec3 r=cross(dy,n), s=cross(n,dx);
-	float det=dot(dx,r);
 	float h=.00045*lap+.0011*broad+.00042*fine+.00005*weave;
-	vec3 bend=sign(det)*(dFdx(h)*r+dFdy(h)*s)/max(abs(det),1.e-7);
+	vec3 bend=bump_slope(h,VERTEX,n);
 	NORMAL=normalize(n-clamp(bend,vec3(-.35),vec3(.35)));
 	vec3 open=under_clouds(world);
 	ALBEDO=cloth*mix(.55,1.,COLOR.g)*open;

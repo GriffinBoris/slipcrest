@@ -1,6 +1,6 @@
 // Dunes that turned to stone. The wind laid them down in wedges a few metres
 // thick, each with fine beds at its own slant, and rain has since cut across
-// all of them. Needs block_hash() and cliff_layer() from outcrop.gdshaderinc.
+// all of them. Needs outcrop.gdshaderinc.
 struct Slickrock {
 	vec3 colour;
 	vec3 slope;
@@ -49,4 +49,24 @@ Slickrock slickrock(vec3 p,vec3 n,vec3 dx,vec3 dy){
 		shade=.8*skin.occlusion*near;
 	}
 	return Slickrock(colour,slope,shade);
+}
+// The same sandstone where it breaks off steeply, as a tint of its survey colour. Beds
+// share a geologic horizon even across a gap, so the height is their coordinate.
+Slickrock sandstone_wall(vec3 p,vec3 n,vec3 dx,vec3 dy,float texel,float footprint,float mantle,float mineral){
+	float level=p.y+.02*p.x-.012*p.z+2.1*mantle+.51*mineral;
+	float bed=noise(vec2(.004*(p.x+p.z),.147*level));
+	float shale=noise(vec2(.19*(p.x+.85*p.z),2.1*level)+.6*bed);
+	vec3 stripe=mix(vec3(.62,.44,.34),vec3(1.32,1.30,1.24),smoothstep(.30,.66,bed));
+	stripe*=.80+.40*mix(.5,shale,1.-smoothstep(.1,.5,texel));
+	vec3 slope=vec3(0.);
+	float dark=0.;
+	float near=1.-smoothstep(.04,.13,texel);
+	if(near>0.){
+		Outcrop skin=cliff_surface(p,n,dx,dy,mantle,mineral,aggregate_map,relief_map,vec3(CLIFF,CLIFF,2.7));
+		stripe*=mix(vec3(1.),skin.tint,near);
+		slope=skin.slope*near;
+		dark=skin.occlusion*near;
+	}
+	Beds beds=canyon_beds(p,level,n,mix(texel,footprint,.5),dx,dy);
+	return Slickrock(stripe*(1.+.72*beds.tone)*(1.-.55*beds.shade),slope+beds.slope,max(dark,beds.shade));
 }

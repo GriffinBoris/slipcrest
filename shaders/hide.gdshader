@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/bump.gdshaderinc"
 #include "res://shaders/clouds.gdshaderinc"
 #define SUNLIT_GROUND vec3(.150,.118,.086)
 #include "res://shaders/ridge_light.gdshaderinc"
@@ -70,10 +71,7 @@ void fragment(){
 	float dust=(.10*max(0.,facing.y)+.34*smoothstep(-.62,-.93,at.y))*smoothstep(.30,.62,patches+.3*locks)*(1.-eye);
 	ALBEDO=mix(coat,vec3(.36,.235,.135),dust);
 	float relief=pelt*(.0042*locks+.0014*strand)+horn*.0008*strand;
-	vec3 u=dFdx(VERTEX),v=dFdy(VERTEX);
-	vec3 r=cross(v,NORMAL),s=cross(NORMAL,u);
-	float det=dot(u,r);
-	vec3 slope=sign(det)*(dFdx(relief)*r+dFdy(relief)*s)/max(abs(det),1e-8);
+	vec3 slope=bump_slope(relief,VERTEX,NORMAL);
 	NORMAL=normalize(NORMAL-clamp(slope,vec3(-.45),vec3(.45)));
 	float edge=1.-max(0.,dot(NORMAL,VIEW));
 	ALBEDO*=1.+.45*pelt*edge*edge*edge;

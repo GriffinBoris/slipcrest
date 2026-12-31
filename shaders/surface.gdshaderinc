@@ -94,6 +94,28 @@ float bed_noise(vec2 p){
 	return textureLod(sand_table,(floor(p)+f+512.5)/1024.,0.).r;
 }
 
+// Wide, irregular deposits, from a kilometre down to a stride. Everything that is laid
+// out by the survey frays its borders by them, so all of it has to ask here.
+struct Deposits {
+	vec2 stone;   // Turned and bent away from the ripples.
+	float wash;
+	float iron;
+	float mantle;
+	float mineral;
+	float fleck;
+};
+Deposits deposits(vec2 p,vec2 q){
+	Deposits d;
+	d.stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
+	d.wash=bed_noise(d.stone*.0021);
+	vec2 wander=vec2(d.wash-.5,bed_noise(q*.0031)-.5);
+	d.iron=bed_noise(q*.0077+wander*1.7);
+	d.mantle=bed_noise((d.stone+wander*62.)*.018+d.iron*1.55);
+	d.mineral=bed_noise(d.stone*.052+vec2(d.mantle,d.iron)*2.36);
+	d.fleck=bed_noise(p*.814+vec2(d.mantle,d.mineral)*3.3);
+	return d;
+}
+
 // The drawn ground for things that stand on it, with the tracks in it.
 float surface_at(vec2 p,Land land,float cut,float span){
 	return base(p)+cut+ground_lift(p,land,span).x;

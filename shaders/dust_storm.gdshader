@@ -4,6 +4,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_dis
 // the low dust that runs ahead over the ground, finds the boiling face of the
 // wall and then gathers the dust behind it.
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/crossfade.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
 // Height of the open ground every 32 metres.
@@ -150,7 +151,7 @@ void fragment(){
 	if(stop>start){
 		stride=(stop-start)/7.;
 		float shade=1.-.8*storm_cast(eye+ray*mix(start,stop,.6));
-		float jitter=fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
+		float jitter=screen_door(FRAGCOORD.xy);
 		// The axes bend slowly, so three points are enough for a whole ray.
 		vec3 head=bend(o+r*start), mid=bend(o+r*mix(start,stop,.5)), tail=bend(o+r*stop);
 		vec3 arc=2.*(head+tail-2.*mid), turn=tail-head-arc;

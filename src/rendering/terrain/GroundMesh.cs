@@ -12,7 +12,9 @@ public partial class GroundMesh : MeshInstance3D
     private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 144, 144, 144, 144, 144, 144, 144, 144, 144];
     private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 72, 72, 108, 108, 108, 108, 108, 108, 108];
     private const int ShadowRings = 11;
+#if DEBUG
     public static int NEAR_GRID => Full[0];
+#endif
     // A rolling array keeps the actual cut and compaction channels in sync.
     // The extra sample on two edges lets hardware bilinear filtering span seams.
     public const int W = 24;

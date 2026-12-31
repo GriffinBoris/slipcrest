@@ -156,7 +156,9 @@ public partial class TrackAtlas : RefCounted
     public int Uploads => _near.Pool.Uploads + _far.Pool.Uploads;
     public bool Deferred(Vector2I key) => _far.Deferred.Contains(key);
     public int Layer(Vector2I key, bool far) => (far ? _far : _near).Layers.GetValueOrDefault(key, -1);
+#if DEBUG
     public bool Unused(int slot, bool far) => (far ? _far : _near).Pool.Free.Contains(slot);
+#endif
     public static Vector2I Group(Vector2I k) => new(k.X >> 1, k.Y >> 1);
 
     public void Setup(TrackAtlas? shared)
@@ -250,6 +252,7 @@ public partial class TrackAtlas : RefCounted
         return images;
     }
 
+#if DEBUG
     // Used by the offline seam and archive probes without a graphics device.
     public static Image? Reduce(SandSimulation model, Vector2I key, GMap reduced)
     {
@@ -259,6 +262,7 @@ public partial class TrackAtlas : RefCounted
         foreach (var pair in cache) reduced[pair.Key] = pair.Value;
         return result?[0];
     }
+#endif
 
     private bool Upload(Window view, SandSimulation model, Revision revision)
     {
