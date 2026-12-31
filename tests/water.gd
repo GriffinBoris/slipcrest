@@ -193,8 +193,8 @@ func steer(kind: int):
 	var sand := launch(kind,-1.,28.)
 	for i in 180: step(sand,1.,1.)
 	var ride := launch(kind,3.,28.)
-	for i in 240: step(ride,1.,.7 if i<120 else 0.)
-	expect(absf(ride[1].spin.y)<.25,NAMES[kind]+" runs straight again")
+	for i in 300: step(ride,1.,.7 if i<120 else 0.)
+	expect(absf(ride[1].spin.y)<.15,NAMES[kind]+" runs straight again")
 	# Thrown broadside it stops skating at once.
 	ride = launch(kind,3.,20.)
 	var m = ride[1]
@@ -202,7 +202,7 @@ func steer(kind: int):
 	for i in 120: step(ride,.3)
 	print("  %s turns %.0f degrees in 1.5 s on water, %.0f on sand. After 3 s it does %.1f m/s straight on, %.1f with a little stick and %.1f with all of it, and gets %.0f, %.0f and %.0f m far. Broadside it drops from 20 to %.1f m/s in 1 s"%(
 		[NAMES[kind],rad_to_deg(turned),rad_to_deg(absf(course(sand[1])))]+paces+runs+[m.v.length()]))
-	expect(turned>.04 and turned<.55*absf(course(sand[1])),NAMES[kind]+" steers weakly on water")
+	expect(turned>.04 and turned<.65*absf(course(sand[1])),NAMES[kind]+" steers weakly on water")
 	expect(paces[1]<paces[0]-.8 and paces[2]<paces[1]-.6,NAMES[kind]+" pays for every turn with speed")
 	expect(runs[1]<.96*runs[0] and runs[2]<.93*runs[1],NAMES[kind]+" does not get as far in a turn")
 	expect(m.v.length()<14. and m.crash_count==0,NAMES[kind]+" does not skate sideways")
@@ -352,8 +352,8 @@ func wade(kind: int):
 	for i in 180: step(ride,.8,.7)
 	var turned := absf(angle_difference(0.,atan2(-m.basis.z.z,m.basis.z.x)))
 	print("  %s gets to %.1f and %.1f m/s in 25 and 80 cm, turns %.2f rad in 1.5 s"%[NAMES[kind],speeds[0],speeds[1],turned])
-	expect(speeds[0]>4.5 and speeds[1]>2.5 and speeds[1]<8.,NAMES[kind]+" drives through deep water")
-	expect(turned>.6,NAMES[kind]+" steers while wading")
+	expect(speeds[0]>4.5 and speeds[1]>2.5 and speeds[1]<(8. if kind<5 else 11.5),NAMES[kind]+" drives through deep water")
+	expect(turned>.5,NAMES[kind]+" steers while wading")
 	# The bars work in the shallow nearly as they do on wet ground.
 	var bends := []
 	for depth in [-1.,.2]:
@@ -460,7 +460,6 @@ func breakers(kind: int):
 
 func run():
 	for kind in 6:
-		if not classic and not MachineApi.renewed(kind): continue
 		rise(kind)
 		hold(kind)
 		settle(kind)

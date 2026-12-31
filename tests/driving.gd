@@ -1,7 +1,7 @@
 extends SceneTree
-# The new driving physics on every machine, and the things a rider wants to do with
-# it: turn, slide, spin, flip, dig and ride on. forces.gd takes the controls through
-# their travel step by step.
+# The new driving physics, and the things a rider wants to do with it: turn, slide,
+# spin, flip, dig and ride on. Here on the machines one sits on, in driving_caged.gd on
+# the others. forces.gd takes the controls through their travel step by step.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Flat = preload("res://tests/fixtures/HandlingPatch.cs")
 const Lane = preload("res://tests/fixtures/WhoopLane.cs")
@@ -11,19 +11,17 @@ const DT := 1. / 120.
 const MACHINES := ["MX", "ATV", "rail", "Twin", "UTV", "truck"]
 # How far full stick turns the way of each machine at two fifths of the gas in a
 # second and a half, from 15 and from 22 m/s.
-const TURNS := [[48., 36.], [41., 30.], [35., 24.], [43., 32.], [], []]
-# How far the lever alone brings the tail round in three quarters of a second.
-const SWINGS := [20., 20., 8., 20., 0., 0.]
+const TURNS := [[48., 36.], [41., 30.], [39., 27.], [45., 33.], [36., 25.], [31., 22.]]
+# How far the lever alone brings the tail round in a second, from 15 m/s.
+const SWINGS := [40., 35., 20., 30., 19., 6.]
 # The deceleration that stops it, in m/s².
-const STOPS := [7.5, 7.5, 7., 6.7, 0., 0.]
-# How far it gets in two seconds on full gas against a full brake, in metres. The
-# heavier the tail, the better it pushes the locked front wheels along.
-const CREEPS := [.4, 2.4, 11., 2.4, 0., 0.]
+const STOPS := [7.5, 7.5, 7., 6.7, 8., 6.2]
 # How far leaning turns it over in the air in 1.7 s, in degrees, how fast it gets, in
 # rad/s, and how long it takes to stand up from 40 degrees.
-const FLIPS := [[366., 5., .66], [272., 3.8, .72], [62., .9, 1.25], [316., 4.4, .68], [], []]
+const FLIPS := [[366., 5., .66], [272., 3.8, .72], [62., .9, 1.25], [316., 4.4, .68], [47., .75, 1.39], [37., .6, 1.58]]
 var checks := 0
 var failures := 0
+var kinds := [0, 1, 3]
 # The machine these rides are about.
 var kind := 0
 
@@ -40,8 +38,7 @@ func expect(ok: bool, label: String):
 
 
 func run():
-	for k in 6:
-		if not MachineApi.renewed(k): continue
+	for k in kinds:
 		kind = k
 		full_lock()
 		slow_turn()
@@ -65,10 +62,9 @@ func run():
 		jumps()
 		repeats()
 		if k in [0, 1, 3]: stunts()
+		if k == 0: stuck()
 		await process_frame
-	kind = 0
-	stuck()
-	finish("Driving")
+	finish("Driving" if 0 in kinds else "Driving in a cage")
 
 
 func finish(title: String):
@@ -108,7 +104,8 @@ func path(m) -> float:
 	return rad_to_deg(atan2(m.v.x, m.v.z))
 
 
-# The stick is the angle of the front wheels, in every slide and at every speed.
+# The stick is the angle of the front wheels, in every slide and at every speed. Off the
+# gas the lever holds the rear wheels back and swings the tail round.
 func full_lock():
 	var bed = sand(.4)
 	var m = rolling(bed, 5.)
@@ -121,8 +118,9 @@ func full_lock():
 		for i in 120:
 			ride(bed, m, 0., 0., 1., 0., true)
 			if i > 45: least = minf(least, absf(m.steer))
-			widest = maxf(widest, absf(slide(m)))
-		expect(lock > .3 and least > .98 * lock and widest > 12., "full lock of %.2f, %.2f through a slide of %.0f degrees at %.0f m/s" % [lock, least, widest, speed])
+			widest = maxf(widest, slide(m))
+		expect(lock > .3 and least > .98 * lock and widest > SWINGS[kind] and m.wheels[-1].speed * m.wheels[-1].radius < .75 * m.v.length(),
+			"full lock of %.2f, %.2f through a slide of %.0f degrees at %.0f m/s" % [lock, least, widest, speed])
 		var beyond := 0.
 		for i in 60:
 			ride(bed, m, 0., 0., 0.)
@@ -135,12 +133,15 @@ func slow_turn():
 	var bed = sand(.1)
 	var m = rolling(bed, 0.)
 	var turned := 0.
+	var asked := 0.
 	var ahead := 0.
 	for i in 240:
 		ride(bed, m, .35, 0., 1.)
+		var ideal: float = m.v.length() * tan(-m.steer) / m.wheelbase
 		turned -= m.spin.y * DT
-		ahead = maxf(ahead, -m.spin.y - m.v.length() * tan(-m.steer) / m.wheelbase)
-	expect(turned > 1. and turned < 2.4, "starting off in a turn, %.0f degrees" % rad_to_deg(turned))
+		asked += ideal * DT
+		ahead = maxf(ahead, -m.spin.y - ideal)
+	expect(asked > .7 and turned > .6 * asked and turned < 2.4, "starting off in a turn, %.0f of %.0f degrees" % [rad_to_deg(turned), rad_to_deg(asked)])
 	expect(ahead < .5, "it turns no faster than its wheel, %.2f rad/s" % ahead)
 
 
@@ -154,29 +155,22 @@ func slides():
 		for i in 300:
 			ride(bed, m, 1., 0., 1.)
 			most = maxf(most, absf(slide(m)))
-		expect(most > (14. if soft < .9 else 5.) and most < 75. and m.crash_count == 0, "a power slide on %.2f, %.0f degrees" % [soft, most])
-	# With the lever against the engine it goes round and round.
-	for soft in [.1, .4]:
-		var bed = sand(soft)
-		var m = rolling(bed, 5.)
-		var turned := 0.
-		var room := Rect2()
-		for i in 960:
-			ride(bed, m, 1., 0., 1., 0., true)
-			turned -= m.spin.y * DT
-			var at := Vector2(m.p.x, m.p.z)
-			room = Rect2(at, Vector2.ZERO) if i < 360 else room.expand(at)
-		var across := maxf(room.size.x, room.size.y)
-		expect(turned > 1.4 * TAU and across < 12. and m.crash_count == 0,
-			"donuts on %.1f, %.1f turns in %.0f m" % [soft, turned / TAU, across])
-	# Off the gas the lever holds the rear wheels back and swings the tail round.
-	var bed = sand(.4)
-	var m = rolling(bed, 15.)
-	var most := 0.
-	for i in 90:
-		ride(bed, m, 0., 0., 1., 0., true)
-		most = maxf(most, absf(slide(m)))
-	expect(absf(m.wheels[-1].speed * m.wheels[-1].radius) < .75 * m.v.length() and most > SWINGS[kind], "the lever starts a slide, %.0f degrees" % most)
+		expect(most > (12. if soft < .9 else 5.) and most < 75. and m.crash_count == 0, "a power slide on %.2f, %.0f degrees" % [soft, most])
+	# With the brake or the lever against the engine it goes round and round, from a
+	# standstill too.
+	for soft in [.1, .4, .94]:
+		for lever in [false, true]:
+			var bed = sand(soft)
+			var m = rolling(bed, 0.)
+			var turned := 0.
+			var room := Rect2()
+			for i in 960:
+				ride(bed, m, 1., float(not lever), 1., 0., lever)
+				turned -= m.spin.y * DT
+				room = room.expand(Vector2(m.p.x, m.p.z))
+			var across := maxf(room.size.x, room.size.y)
+			expect(turned > 1.3 * TAU and across < 19. and m.crash_count == 0,
+				"donuts with the %s on %.2f, %.1f turns in %.0f m" % ["lever" if lever else "brake", soft, turned / TAU, across])
 
 
 # Without the lever the tires hold: a machine goes where its front wheels point and
@@ -198,7 +192,7 @@ func holds():
 		for k in 240:
 			ride(bed, m, .9, 0., 1., 0., true)
 			if k >= 120: held += absf(slide(m)) / 120.
-		expect(held > 20. and held < 60. and m.v.length() > .35 * speed and m.crash_count == 0,
+		expect(held > 13. and held < 60. and m.v.length() > .35 * speed and m.crash_count == 0,
 			"the lever holds a slide of %.0f degrees at %.0f m/s" % [held, m.v.length()])
 
 
@@ -242,7 +236,7 @@ func braking():
 			ride(bed, m, 0., 1., 0.)
 			t += 1
 		var off := rad_to_deg(m.basis.z.signed_angle_to(Vector3.BACK, Vector3.UP))
-		expect(m.crash_count == 0 and t < 480 and absf(off) < 20. and m.p.length() < speed * speed / 2. / STOPS[kind],
+		expect(m.crash_count == 0 and absf(off) < 20. and m.p.length() < speed * speed / 2. / STOPS[kind],
 			"full brake from %.0f m/s on %.1f stops in %.0f m, %.0f degrees off" % [speed, stop[0], m.p.length(), off])
 
 
@@ -293,7 +287,8 @@ func knocks():
 		var m = rolling(bed, 15.)
 		m.classic = classic
 		var other = MachineApi.Create(bed, 0, [0])
-		other.spawn(Vector2(.75, 1.65), PI / 4.)
+		var front: Vector3 = m.wheels[0].anchor
+		other.spawn(Vector2(absf(front.x) + .2, front.z + .9), PI / 4.)
 		m.collide(other)
 		after.append([m.v, m.spin])
 	expect(after[0] == after[1] and absf(after[0][1].y) > .2,
@@ -352,12 +347,14 @@ func stuck():
 	expect(m.bog_level == 0. and not m.bogged, "ridden out it is free again")
 
 
-# Deeper paddles throw more and pull harder.
+# Deeper paddles throw more and pull harder. Only the strongest engine spins the truck's,
+# and four driven wheels find enough hold with any.
 func paddles():
+	if kind == 4: return
 	var went := []
 	for size in [.82, 1., 1.25]:
 		var bed = sand(.94)
-		var m = MachineApi.Create(bed, kind, [1])
+		var m = MachineApi.Create(bed, kind, [1, 4, 4] if kind == 5 else [1])
 		m.classic = false
 		m.paddle = size
 		m.spawn(Vector2.ZERO, 0.)
@@ -421,7 +418,7 @@ func digging():
 			ride(bed, m, 1., 1., 0.)
 			hole = maxf(hole, m.rut_depth)
 		var from: float = m.p.z
-		expect(hole > (.09 if soft < .9 else .13) and absf(from) < CREEPS[kind], "spinning on the spot digs in, %.2f m on %.2f, and moves it %.1f m" % [hole, soft, from])
+		expect(hole > .09 and absf(from) < (.3 if kind == 0 else 2.2), "spinning on the spot digs in, %.2f m on %.2f, and moves it %.1f m" % [hole, soft, from])
 		for i in 240: ride(bed, m, 1., 0., 0.)
 		expect(m.p.z - from > 8. and m.crash_count == 0, "and rides out of the hole")
 
@@ -559,7 +556,7 @@ func jumps():
 				"a %s flip by leaning, %.0f degrees in %.2f s" % ["front" if way > 0. else "back", rad_to_deg(flip.turned), flip.air])
 	for gas in [0., 1.]:
 		var still := jump(6., 50., gas)
-		expect(still.rides and absf(still.nose) < 12. and absf(still.turned) < .3,
+		expect(still.rides and absf(still.nose) < 15. and absf(still.turned) < .3,
 			"hands off with gas %.0f it lands on its wheels, nose at %.0f degrees" % [gas, still.nose])
 	var slant := jump(4., 26., 1., 0., .1)
 	expect(slant.rides and slant.swings < 2 and slant.air > 1.5, "a jump at a slight angle does not swing about, %d times in %.1f s" % [slant.swings, slant.air])

@@ -26,6 +26,7 @@ SUITES = {
     },
     "vehicles": {
         "driving": "Driving",
+        "driving_caged": "Driving in a cage",
         "forces": "Forces",
         "rail_slide": "Rail slide",
         "dynamics": "Dynamics",

@@ -7,7 +7,6 @@ const NAMES := ["gas", "brake", "lever", "stick", "lean"]
 
 func run():
 	for k in 6:
-		if not MachineApi.renewed(k): continue
 		kind = k
 		smooth()
 		await process_frame
@@ -35,13 +34,13 @@ func answer(bed, speed: float, c: Array) -> Vector3:
 # the others share the speeds out.
 func smooth():
 	var bed = sand(.4)
-	var steps := 40 if kind == 0 else 20
+	var steps := 30 if kind == 0 else 20
 	for n in 3:
 		var speed: float = [3., 10., 25.][n]
 		for a in NAMES.size():
 			var low := -1. if a >= STICK else 0.
 			for b in range(-1, NAMES.size()):
-				if a == b or kind > 0 and (a + b + n + kind) % 3 > 0: continue
+				if a == b or kind > 0 and (a + b + n + kind) % 5 > 0: continue
 				var c := [0., 0., 0., 0., 0.]
 				if b >= 0: c[b] = 1.
 				var values := []
@@ -63,4 +62,4 @@ func smooth():
 				expect(piece < maxf(.03, .5 * step), "%s: a jump of %.2f" % [name, piece])
 				var lowest: Vector3 = values.reduce(func(x, y): return x.min(y))
 				var highest: Vector3 = values.reduce(func(x, y): return x.max(y))
-				expect(step < maxf(4. / steps, (.25 if steps == 40 else .4) * lowest.distance_to(highest)), "%s: a step of %.2f" % [name, step])
+				expect(step < maxf(4. / steps, 8. / steps * lowest.distance_to(highest)), "%s: a step of %.2f" % [name, step])

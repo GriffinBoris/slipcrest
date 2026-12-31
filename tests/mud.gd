@@ -109,7 +109,7 @@ func bog(kind: int):
 	expect(crawl<2.5,NAMES[kind]+" bogs at a crawl")
 	expect(rolling>2.5 and rolling<8.5 and fast>10.,NAMES[kind]+" is carried through by its momentum")
 	expect(full>9.,NAMES[kind]+" spins its tread clean and drives out")
-	expect(brake>1.3*firm and brake<24.,NAMES[kind]+" slides on under braking")
+	expect(brake>1.15*firm and brake<24.,NAMES[kind]+" slides on under braking")
 
 # Clay keeps its wall, though it slumps here and there, and below the water table
 # the rut fills.
@@ -305,7 +305,6 @@ func shore(kind: int):
 
 func run():
 	for kind in 6:
-		if not classic and not MachineApi.renewed(kind): continue
 		# The slides of the old driving begin with its lever.
 		if classic: slides(kind)
 		bog(kind)

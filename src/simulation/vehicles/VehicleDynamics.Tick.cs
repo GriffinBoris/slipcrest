@@ -56,7 +56,7 @@ public partial class VehicleDynamics
         BeginTick(dt, Throttle, speed, Mass, FrontHold, PitchInput, ClimbLoad, Spinup, Drift, Wear);
         var rear = _wheels[^1];
         return Drive(AxleRate, rear.radius, Gearing, Pull, Watts, Grounded, Manual, ClutchPressed, reverse, Brake,
-            Orientation.Z.Y, rear.loose, Induction, _kind == 4, corner, Temperature, Cutout > 0, Damage, Limp);
+            Orientation.Z.Y, rear.loose, Induction, Turbo, corner, Temperature, Cutout > 0, Damage, Limp);
     }
 
     public double DriftAngle()
@@ -100,7 +100,7 @@ public partial class VehicleDynamics
         Impact = Max(0, Impact - dt * 2.55);
         LandingTime = Max(0, LandingTime - dt);
         Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length);
-        if (!Old) Ride(sand, dt, gas, stop, turn, pitch, roll, slide);
+        if (!_classic) Ride(sand, dt, gas, stop, turn, pitch, roll, slide);
         else
         {
             Controls(sand, Pose, Velocity, Spin, dt, gas, stop, turn, pitch, roll, slide, Grounded, ClutchPressed, Manual,
@@ -130,7 +130,7 @@ public partial class VehicleDynamics
             if (Flying && Air > .32 && !Land() && Disabled > 0) return;
             Flying = false;
             Air = Peak = 0;
-            if (Old) Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);
+            if (_classic) Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);
         }
         else if (!Scraping)
         {
@@ -143,12 +143,12 @@ public partial class VehicleDynamics
                 if (LaunchDirection.IsZeroApprox())
                     LaunchDirection = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
             }
-            if (Old) Flight(local, turn, roll);
+            if (_classic) Flight(local, turn, roll);
             Flying = true;
             Air += dt;
             Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z, Position.Y) - Com);
         }
-        if (!Old && !thrown) Steady(local);
+        if (!_classic && !thrown) Steady(local);
         Force += _push;
         Moment += _twist;
         AdvanceBody(sand, local, blow);

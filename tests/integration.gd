@@ -280,7 +280,7 @@ func test_photo():
 
 
 # The new driving physics comes and goes in the middle of a ride, for both
-# riders, and stays chosen. Machines it does not know yet keep the classic one.
+# riders, and stays chosen.
 func test_driving():
 	var g = Game.instantiate()
 	g.demo = true
@@ -296,14 +296,13 @@ func test_driving():
 		g.press(-2, "pause")
 		change(g, "Driving")
 		expect(g.riders.all(func(m): return m.classic != fresh), "driving changes for both riders")
-		expect(g.value("Driving") == ("New, dirt bike only" if fresh else "Classic"), "the menu says who drives how")
-		expect(g.value("Air steering") == "Assisted", "air steering is there for the other one")
+		expect(g.value("Driving") == ("New" if fresh else "Classic"), "the menu says how they drive")
+		expect(g.value("Air steering") == ("Classic only" if fresh else "Assisted"), "one kind of air control in the new driving")
 		change(g, "Resume", "ok")
 		var from: Vector3 = g.riders[0].p
 		for n in 120:
 			g.advance(DT, [[1., 0., 0., 0., 0., false], [1., 0., 0., 0., 0., false]])
 		expect(g.riders[0].p.distance_to(from) > 1. and g.riders[0].crash_count == 0, "and the ride goes on")
-	g.selection = [0, 0]
 	g.demo = false
 	g.store_path = SAVE
 	g.save_stats()
@@ -313,8 +312,6 @@ func test_driving():
 	root.add_child(g)
 	g.demo = true
 	expect(not g.classic and not g.riders[0].classic, "the choice survives a restart")
-	expect(g.riders[0].kind == 0 and g.value("Driving") == "New" and g.value("Air steering") == "Classic only",
-		"one kind of air control in the new driving")
 	change(g, "Air steering")
 	expect(g.air_assist, "so there is nothing to choose, and Classic keeps its own")
 	g.free()

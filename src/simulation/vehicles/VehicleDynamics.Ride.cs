@@ -9,20 +9,18 @@ namespace Slipcrest.Simulation.Vehicles;
 /// a rider push on the machine, each the same way at any speed and in any slide.</summary>
 public partial class VehicleDynamics
 {
-    // One row for each machine the new physics can drive. Lock is how far the bars
-    // turn the front wheel. Edge is how well the front tire holds sideways, against
-    // what it holds ahead, and Tail the same for the rear one. The further Tail is
-    // above Edge, the wider the machine turns and the harder it is to spin. Loose
-    // is what the drift lever leaves of Tail. Fold is how much of the side grip a
-    // tire does not gain once it carries more than at rest. All of it keeps a cage
-    // from tripping over its own wheels on flat sand. Give is how far loose sand is
-    // sheared under a tire before it holds, in metres. The further, the more the
-    // machine floats. Swing is how much heavier it is to turn round than its parts
-    // are, so that a slide grows and ends slowly enough for a thumb to catch it.
-    // Brace is what holds the body level across an axle besides its bar, as a share
-    // of the spring. Drive is the pull at the wheel against the rated one, Split the
-    // share of it that goes to the front axle, and Cut how much of a wheel's own a
-    // driver takes from the inner and gives to the outer one in a turn.
+    // One row for each machine. Lock is how far the bars turn the front wheel. Edge is
+    // how well the front tire holds sideways, against what it holds ahead, and Tail the
+    // same for the rear one. The further Tail is above Edge, the wider the machine turns
+    // and the harder it is to spin. Loose is what the drift lever leaves of Tail. Fold is
+    // how soon the tires slide under a cage that leans over, so that it never trips on
+    // flat sand. Give is how far loose sand is sheared under a tire before it holds, in
+    // metres. The further, the more the machine floats. Swing is how much heavier it is
+    // to turn round than its parts are, so that a slide grows and ends slowly enough for
+    // a thumb to catch it. Brace is what holds the body level across an axle besides its
+    // bar, as a share of the spring. Drive is the pull at the wheel against the rated
+    // one, Split the share of it that goes to the front axle, and Cut how much of a
+    // wheel's own a driver takes from the inner and gives to the outer one in a turn.
     // Then what the brakes hold in front and behind, in newton metres, and what the
     // drift lever holds behind. The rear one is weak, since a rear wheel that locks
     // under full braking lets the tail come round. Ease is the share of the front
@@ -40,16 +38,17 @@ public partial class VehicleDynamics
     [
         new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
         new(.37, .85, 1.2, .8, 0, .024, 1.3, 1, 1, 0, 0, 400, .6, 120, 260, .28, .3, 0, new(11, 5, 6), 3.8),
-        new(.39, .88, 1.7, 1, 1, .012, 1.6, 3, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
-        new(.37, .9, 1.45, .9, 0, .026, 1.5, 1, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4)
+        new(.39, .85, 1.65, .9, 30, .012, 1.6, 3, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
+        new(.37, .9, 1.45, .9, 0, .026, 1.5, 1, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4),
+        new(.42, .8, 1.3, .75, 30, .012, 1.7, 3, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0, new(1.5f, 1.1f, 1.1f), .75),
+        new(.36, .75, 1.5, .8, 30, .012, 1.8, 3, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0, new(1.1f, .8f, .8f), .6)
     ];
-    // What a turn in the air loses in a second once the rider lets it be. Half of
-    // it is gone after .45 s.
+    // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;
     // Revs above idle at which the centrifugal clutch holds all the engine gives.
     private const double Engage = 520;
 
-    /// <summary>Runs the old driving physics. Machines without a row above always do.</summary>
+    /// <summary>Runs the old driving physics.</summary>
     public bool Classic
     {
         get => _classic;
@@ -62,8 +61,6 @@ public partial class VehicleDynamics
         }
     }
     private bool _classic = true;
-    private bool Old => _classic || !Renewed(_kind);
-    public static bool Renewed(int kind) => kind < Handlings.Length && Handlings[kind].Lock > 0;
 
     private void Ride(SandSimulation sand, double dt, double gas, double stop, double turn, double pitch,
         double roll, bool lever)
@@ -102,11 +99,20 @@ public partial class VehicleDynamics
         Tuck = Mix(Tuck, Clamp(Abs(_speed) / 35 + pitch * .38, 0, 1), _dt * 6);
         // Whoever sits in a cage has no weight to throw about. They hold the wheel on the
         // inside of the turn with a brake of its own, and its pull goes to the other one.
-        // The faster they go, the sooner they let go of it once the tail slides.
-        double tail = (Velocity + Spin.Cross(Orientation.Z * _wheels[^1].anchor.Z)).Dot(Orientation.X);
-        _cut = handling.Cut * BarInput * Max(0, 1 - Abs(tail) * Velocity.Length() / 70);
+        // From a stand they let both pull first. The faster the tail comes round, the more
+        // they let go of the inner wheel and hold the outer one instead.
+        double pace = Velocity.Length(), tail = (Velocity - Spin.Cross(Orientation.Z) * 4).Dot(Orientation.X);
+        _cut = handling.Cut * Clamp(BarInput * Min(1, pace / 4) + tail * pace / 150, -1, 1);
+        // Gas, brake and a turned wheel together are a donut. On four wheels nobody stands
+        // on the pedal for that, they pull the lever.
+        double round = _quad ? Max(0, Throttle) * Abs(BarInput) : 0;
+        _pedal = Brake * (1 - round);
+        _lever = Drift + (1 - Drift) * Brake * round;
     }
-    private double _cut;
+
+    // The share of its pull that the driver takes from the left wheel of an axle and gives
+    // to the right one, and how far the brake and the drift lever are pulled.
+    private double _cut, _pedal, _lever;
 
     // The gas opens the engine, and what the crank gives reaches the axle through
     // a clutch that slips until the revs have come up.
@@ -118,6 +124,9 @@ public partial class VehicleDynamics
         // hand off the gas, unless they mean to lift it.
         double risen = _quad ? Rearing(Surface.Normalized()) / .6 - 1 : 0;
         double gas = Abs(Throttle) * (1 - Clamp(risen, 0, 1) * (1 - Abs(Meant(PitchInput))));
+        // Nor can anybody in a cage lean over the front wheels to hold it on the brake. They
+        // ease the gas as it gets away.
+        if (Caged) gas *= 1 - _pedal * Min(1, Abs(_speed) / 4);
         foreach (var w in _wheels)
         {
             double share = Share(w);
@@ -161,25 +170,26 @@ public partial class VehicleDynamics
     }
 
     // What one wheel gets of the torque. The differentials share it out the same
-    // however fast each wheel turns, but for a driver who holds one of them.
+    // however fast each wheel turns, but for a driver who holds one of them. A brake
+    // held against the engine lets go of the front axle.
     private double Share(Tire w)
     {
         ref readonly var handling = ref Handlings[_kind];
-        double split = w.front ? handling.Split : 1 - handling.Split;
-        return split / (_quad ? 2 : 1) * (1 - _cut * Sign(w.anchor.X));
+        double lead = handling.Split * (1 - _pedal);
+        return (w.front ? lead : 1 - lead) / (_quad ? 2 : 1) * (1 - _cut * Sign(w.anchor.X));
     }
 
     // The share of the torque that boost, heat and damage leave.
     private double Breath(double gas, double coupled)
     {
-        bool turbo = _kind == 4, blower = Induction == 2;
+        bool blower = Induction == 2;
         double output = 1;
-        if (turbo || Induction != 0)
+        if (Turbo || Induction != 0)
         {
             double target = gas * (blower ? Smooth(800, 3000, Rpm) : Smooth(1800, 5100, Rpm) * (.18 + .82 * Clutch));
             double response = blower ? 28 : target > Boost ? 5.7 : gas < .18 ? 9.1 : 3.4;
             Boost = Mix(Boost, target, 1 - Exp(-_dt * response));
-            output = Delivery(Boost, Induction, turbo);
+            output = Delivery(Boost, Induction, Turbo);
         }
         if (!_wear) return output;
         double slipping = Smooth(85, 540, Abs(Omega - coupled)) * Clutch * gas;
