@@ -89,12 +89,31 @@ reject() {
 reject running 'exit Slipcrest'
 reject corrupt 'game.tar.gz: FAILED'
 
+# Fail immediately after switching. The profile must already be present
+# and rollback must restore the prior installation and its artwork.
+cat >"$work/bin/mv" <<'MOCK'
+#!/bin/bash
+set -eu
+/usr/bin/mv "$@"
+root="$HOME/.local/share/gitops/slipcrest"
+if [[ ${scenario:-} == rollback && ${!#} == "$root/current" && ! -e "$TMPDIR/switched" ]]; then
+    touch "$TMPDIR/switched"
+    grep -Fxq '12345 3245678901' "$root/steam-profile" && touch "$TMPDIR/has-profile"
+    exit 17
+fi
+MOCK
+chmod +x "$work/bin/mv"
+reject rollback 'exit 17'
+[[ -e "$work/has-profile" && ! -e "$root/steam-profile" ]]
+cmp "$old/art/portrait.png" "$config/grid/${id}p.png"
+rm "$work/bin/mv"
+
 mkdir -p "$HOME/.steam/steam/userdata/98765/config"
 reject accounts 'multiple accounts'
 if grep -Eq '12345|98765|userdata/|/home/' "$work/rejected"; then exit 1; fi
 
 # A broken cached target must never run, even for the same digest.
-cp -a "$old" "$new"
+[[ -d "$new" ]] || cp -a "$old" "$new"
 printf '#!/bin/sh\necho failed >"$TMPDIR/probe-ran"\nexit 1\n' >"$new/Slipcrest.x86_64"
 echo broken >"$new/art/portrait.png"
 bash install-steamos.sh 12345 | tee "$work/success"

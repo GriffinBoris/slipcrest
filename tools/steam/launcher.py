@@ -77,7 +77,7 @@ def fetch(url, dest, size, seconds):
         "--connect-timeout", "6", "--max-time", str(seconds),
         "--retry", "2", "--retry-delay", "1", "--retry-max-time", "7",
         "--max-filesize", str(size), "--output", str(dest), url,
-    ], check=True, timeout=seconds + 8)
+    ], check=True, timeout=seconds + 8, stderr=subprocess.DEVNULL)
     if dest.stat().st_size > size:
         raise ValueError("Oversized download")
 
@@ -408,8 +408,12 @@ def main(args):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[1] == "--worker":
-        worker(Path(sys.argv[3]), sys.argv[2], sys.argv[4])
-    else:
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-        sys.exit(main(sys.argv[1:]))
+    try:
+        if len(sys.argv) == 5 and sys.argv[1] == "--worker":
+            worker(Path(sys.argv[3]), sys.argv[2], sys.argv[4])
+        else:
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+            sys.exit(main(sys.argv[1:]))
+    except Exception as exc:
+        print("Slipcrest could not start. Check storage and reinstall.", result(exc), file=sys.stderr)
+        sys.exit(1)

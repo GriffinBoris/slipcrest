@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run in a temporary directory on SteamOS containing game.tar.gz and shortcut-id.py.
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")"
 [[ $# -ge 2 && $# -le 3 ]] || { echo 'Expected an archive digest, version and optional Steam account ID.'; exit 2; }
 export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
@@ -104,12 +104,12 @@ activate() {
     local build=$1 pair src dst
     mkdir -p "$config/grid"
     install -m644 "$build/art/icon.png" "$root/icon.png"
-    cmp "$build/art/icon.png" "$root/icon.png"
+    cmp -s "$build/art/icon.png" "$root/icon.png"
     for pair in landscape: portrait:p hero:_hero logo:_logo; do
         src="$build/art/${pair%:*}.png"
         dst="$config/grid/$id${pair#*:}.png"
         install -m644 "$src" "$dst"
-        cmp "$src" "$dst"
+        cmp -s "$src" "$dst"
     done
     ln -sfn "$build" "$root/.new"
     mv -Tf "$root/.new" "$root/current"
