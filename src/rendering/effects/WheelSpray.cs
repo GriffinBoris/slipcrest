@@ -68,8 +68,10 @@ public partial class WheelSpray : Node3D
         _revision = revision;
         _path = _pending = _clock = 0;
         _head = _clods = 0;
+        _hole = _surge = _fell = _due = 0;
+        _dive = default;
         _trail = Bursts;
-        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _splash, _hold, _scrape, _puffs, _crumbs }) Array.Clear(list);
+        foreach (var list in new[] { _contact, (Array)_kick, _count, _throws, _splash, _hold, _scrape, _puffs, _crumbs, _crown }) Array.Clear(list);
         foreach (var batch in new[] { Sheets, Lumps, Clods, Dust, Water })
         {
             batch.Clear();
@@ -91,8 +93,10 @@ public partial class WheelSpray : Node3D
         {
             Array.Clear(_contact);
             Array.Clear(_splash);
+            _dive = default;
         }
         for (int i = 0; i < _splash.Length; i++) Part(i, dt);
+        Crown(dt);
         for (int i = 0; i < 4; i++) Release(m, i, dt);
         EmitDust(m, dt, pickup);
         DrawSheets(sand, dt);

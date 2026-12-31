@@ -22,7 +22,7 @@ void vertex(){
 	gloss=wet*wet*mix(1.,.08,smoothstep(.0015,.006,pixel));
 	float tone=fract(INSTANCE_CUSTOM.y*7.+UV2.y*5.3);
 	// Broken faces show the darker, damper inside of the ground.
-	pigment=COLOR.rgb*mix(.55,1.15,tone)*mix(1.,.62,wet)*open_shade(VERTEX);
+	pigment=COLOR.rgb*mix(.55,1.15,tone)*mix(1.,.80,wet)*open_shade(VERTEX);
 }
 
 void fragment(){
@@ -31,4 +31,5 @@ void fragment(){
 	ALBEDO=pigment*(.86+.16*pits.x*pits.y);
 	ROUGHNESS=mix(.95,.34,gloss);
 	SPECULAR=mix(.12,.5,gloss);
+	BACKLIGHT=pigment*.30;
 }

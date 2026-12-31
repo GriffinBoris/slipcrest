@@ -23,34 +23,43 @@ internal readonly record struct Spoil
     internal float Water { get; init; }
     /// <summary>How much of the colour seen from afar is the soil and not what grows on it.</summary>
     internal float Bare { get; init; }
+    /// <summary>From round lumps to thin plates.</summary>
+    internal float Flat { get; init; }
+    /// <summary>From soil that crumbles to stones, each with a tone of its own.</summary>
+    internal float Hard { get; init; }
+    /// <summary>How brown it stirs up shallow water.</summary>
+    internal float Silt { get; init; }
+    /// <summary>How bright a fresh break is against the ground that the weather has bleached.</summary>
+    internal float Core { get; init; }
 
     // In the order of cover.bin.
     private static readonly Spoil[] Table =
     [
-        new() { Size = 4.4f, Grain = .0012f, Clods = 0, Dust = .05f, Bare = 1 },
-        new() { Size = 3, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f },
-        new() { Size = 1.9f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f },
-        new() { Size = 1.5f, Grain = .006f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = 1 },
-        new() { Size = 1.8f, Grain = .008f, Clods = .8f, Dust = .6f, Bare = 1 },
-        new() { Size = 1.6f, Grain = .004f, Clods = .35f, Dust = .8f, Bare = 1 },
-        new() { Size = 1, Grain = .005f, Clods = .4f, Dust = .5f, Sticky = .2f, Bare = 1 },
-        new() { Size = 1.6f, Grain = .009f, Clods = .85f, Dust = .55f, Bare = .5f }
+        new() { Size = 4.4f, Grain = .0012f, Clods = 0, Dust = .05f, Bare = 1, Silt = .12f, Core = 1 },
+        new() { Size = 3.2f, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f, Silt = .6f, Core = .75f },
+        new() { Size = 2.8f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f, Silt = .8f, Core = .66f },
+        new() { Size = 2.9f, Grain = .0065f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = .45f, Silt = 1, Core = .82f },
+        new() { Size = 3.8f, Grain = .0085f, Clods = .9f, Dust = .6f, Bare = .7f, Flat = .3f, Hard = .8f, Silt = .3f, Core = .85f },
+        new() { Size = 3, Grain = .0045f, Clods = .35f, Dust = .9f, Bare = 1, Flat = .5f, Hard = .4f, Silt = .4f, Core = .9f },
+        new() { Size = 3.4f, Grain = .006f, Clods = .5f, Dust = .8f, Sticky = .1f, Bare = .6f, Flat = 1, Hard = .3f, Silt = .3f, Core = 1.12f },
+        new() { Size = 3.4f, Grain = .009f, Clods = .85f, Dust = .75f, Bare = .5f, Hard = 1, Silt = .2f, Core = .95f }
     ];
 
     private Spoil Plus(in Spoil s, float share) => new()
     {
         Size = Size + share * s.Size, Grain = Grain + share * s.Grain, Clods = Clods + share * s.Clods,
         Dust = Dust + share * s.Dust, Sticky = Sticky + share * s.Sticky, Bare = Bare + share * s.Bare,
-        Water = Water + share * s.Water
+        Water = Water + share * s.Water, Flat = Flat + share * s.Flat, Hard = Hard + share * s.Hard, Silt = Silt + share * s.Silt, Core = Core + share * s.Core
     };
 
-    private static readonly Spoil Clear = new() { Size = 2.2f, Grain = .0065f, Sticky = 1, Water = 1 };
+    private static readonly Spoil Clear = new() { Size = 3.2f, Grain = .0065f, Sticky = 1, Water = 1, Core = 1 };
     private static readonly Color Pale = new(.80f, .87f, .90f);
 
-    /// <summary>The same soil stirred into this much water. A puddle goes up muddy.</summary>
-    internal Spoil In(float water, ref Color colour)
+    /// <summary>The same soil stirred into this much water. A puddle goes up as brown as
+    /// its bed is muddy, and the deeper it is the less of the bed gets into it.</summary>
+    internal Spoil In(float water, double depth, ref Color colour)
     {
-        colour = colour.Lerp(Pale, water);
+        colour = colour.Lerp(Pale, water * (1 - .82f * Silt * (1 - (float)Smooth(.18, .9, depth))));
         return default(Spoil).Plus(this, 1 - water).Plus(Clear, water);
     }
 
@@ -66,7 +75,7 @@ internal readonly record struct Spoil
         float damp = (float)Smooth(.08, .26, moisture), wet = (float)Smooth(.45, .85, moisture);
         return s with
         {
-            Size = Mathf.Lerp(s.Size, Mathf.Min(s.Size, 2.4f), damp),
+            Size = Mathf.Lerp(s.Size, Mathf.Min(s.Size, 2.9f), damp),
             Clods = Mathf.Lerp(s.Clods, Mathf.Max(s.Clods, .55f), damp), Dust = s.Dust * (1 - damp),
             Grain = Mathf.Lerp(s.Grain, Mathf.Max(1.8f * s.Grain, .0056f), damp), Sticky = s.Sticky * wet
         };

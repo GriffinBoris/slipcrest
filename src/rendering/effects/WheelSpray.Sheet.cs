@@ -91,6 +91,7 @@ public partial class WheelSpray
         for (int i = 0; i < _stirs.Length; i++) _splash[i] = Splash.From(_stirs[i]);
         var heart = m.Position + Vector3.Up * .3f;
         _body = new(heart.X, heart.Y, heart.Z, .8f + .75f * Abs((float)m.Wheels[0].anchor.X));
+        _dive = Plunge(m);
         for (int i = 0; i < m.Wheels.Length; i++)
         {
             var tire = m.Wheels[i];
@@ -144,7 +145,7 @@ public partial class WheelSpray
     private void Settle(int i, Vector3 at, double moisture)
     {
         Place(i, at);
-        _soil[i] = Spoil.At(at, moisture, out _colour[i]).In(_drops[i], ref _colour[i]);
+        _soil[i] = Spoil.At(at, moisture, out _colour[i]).In(_drops[i], _stirs[i].Depth, ref _colour[i]);
     }
 
     private void Place(int i, Vector3 at)
@@ -198,6 +199,8 @@ public partial class WheelSpray
             }
             // Longer in the air it also comes down farther back.
             float size = _soil[i].Size;
+            // A full plume opens wider too, so an eye right behind the machine sees both its flanks.
+            spread *= .75 + .25 * size;
             // The hardest slides would shoot it over the trees, so both speeds level off.
             kick = Level(kick.Slide(Vector3.Up), 12) + Vector3.Up * Level(new(0, kick.Y * Mathf.Sqrt(size), 0), 10).Y;
             aim = new(_contact[i]!.Value, kick, 0, 5 + .55 * Abs(tire.shear) + .5 * m.Velocity.Length(), (float)(amount * size), (float)spread,
@@ -285,34 +288,35 @@ public partial class WheelSpray
         Span<float> row = stackalloc float[SprayBatch.Stride];
         // What the frame and the front tires throw lies behind the rest for a camera that follows,
         // and so does the newest strip of each stream.
+        for (int i = 0; i < _crown.Length; i++)
+            if (_crown[i].To.Amount > 0) Strip(row, _crown[i].From, _crown[i].To, false);
         for (int i = Streams - 1; i >= 0; i--)
-        {
             for (int n = _count[i] - 1; n >= Max(1, _count[i] - Reach + 2); n--)
-            {
-                ref readonly var a = ref _moments[Slot(i, n - 1)];
-                ref readonly var b = ref _moments[Slot(i, n)];
-                double age = _clock - a.Born, step = b.Born - a.Born;
-                // Water is mist long before the highest drops land. See splash.gdshader.
-                if (age > Mathf.Lerp(Longest, 1.5, b.Soil.Water) || a.Amount + b.Amount <= 0 || step > .1 || a.At.DistanceSquaredTo(b.At) > 25) continue;
-                if (age > .35 + .34 * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || Water.Full) continue;
-                (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
-                (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
-                (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
-                float water = b.Soil.Water;
-                SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / 4, b.Amount / 4)),
-                    SprayBatch.Pair(b.Spread / 8, b.Tread / PI), SprayBatch.Pair(b.Soil.Grain / .02, b.Soil.Sticky), Shade(Fresh(b)),
-                    SprayBatch.Pair(.5 * Max(b.Wet, b.Soil.Water) + .5 * b.Soil.Water, b.Width) * (n % Curtain == 0 ? -1 : 1));
-                // Soil flies as a sheet and water as torn patches. A puddle throws both.
-                if (water > .1f) Weigh(row, Water.Add(), a, b, water);
-                if (water > .85f) continue;
-                Weigh(row, Sheets.Add(), a, b, 1 - water);
-                // Fine sand has no pieces.
-                if (b.Soil.Grain > .0021f) Weigh(row, Lumps.Add(), a, b, 1 - water);
-            }
-        }
+                Strip(row, _moments[Slot(i, n - 1)], _moments[Slot(i, n)], n % Curtain == 0);
         Sheets.Draw();
         Lumps.Draw();
         Water.Draw();
+    }
+
+    private void Strip(Span<float> row, in Moment a, in Moment b, bool curtain)
+    {
+        double age = _clock - a.Born, step = b.Born - a.Born;
+        float water = b.Soil.Water;
+        // The highest drops of water rain down long after its patches are mist. See splash.gdshader.
+        if (age > Mathf.Lerp(Longest, 2, water) || a.Amount + b.Amount <= 0 || step > .1 || a.At.DistanceSquaredTo(b.At) > 25) return;
+        if (age > .35 + .34 * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || Water.Full) return;
+        (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
+        (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
+        (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
+        SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / 4, b.Amount / 4)),
+            SprayBatch.Pair(b.Spread / 8, b.Tread / PI), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Shade(Fresh(b)),
+            SprayBatch.Pair(.5 * Max(b.Wet, water) + .5 * water, b.Width) * (curtain ? -1 : 1));
+        // Soil flies as a sheet and water as torn patches. A puddle throws both.
+        if (water > .1f) Weigh(row, Water.Add(), a, b, water);
+        if (water > .85f) return;
+        Weigh(row, Sheets.Add(), a, b, 1 - water);
+        // Fine sand has no pieces.
+        if (b.Soil.Grain > .0021f) Weigh(row, Lumps.Add(), a, b, 1 - water);
     }
 
     private static void Weigh(ReadOnlySpan<float> row, Span<float> copy, in Moment a, in Moment b, double share)
@@ -345,7 +349,7 @@ public partial class WheelSpray
     }
 
     // The inside of soil that breaks is darker than its dust.
-    private static Color Fresh(in Moment r) => r.Colour * Mathf.Lerp(1, .66f, r.Soil.Clods);
+    private static Color Fresh(in Moment r) => r.Colour * r.Soil.Core;
 
     // Three bytes in one number, dark tones finer than bright ones.
     private static float Shade(Color c)

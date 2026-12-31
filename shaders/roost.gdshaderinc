@@ -80,7 +80,7 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	vec2 amount=ends(later.w)*4.,open=ends(packs.x)*vec2(8.,PI);
 	float girth=ends(abs(packs.w)).y;
 	// The air lets crumbs and mud pass and stops fine sand.
-	float heavy=smoothstep(.002,.0065,ends(packs.y).x*.02);
+	float heavy=smoothstep(.002,.0065,quarters(packs.y).x*.02);
 	float age1=max(0.,age0-step_pulse.x);
 	float pulse0=pulse_turn.x*64.,pulse1=pulse0+step_pulse.y,d=.04;
 	float mass=mix(amount.x,amount.y,k)*step_pulse.x;
