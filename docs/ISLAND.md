@@ -24,17 +24,18 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
 | Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans the Slot Run at 133, 1627. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
-| Gravel Pit | -150, 335 | Dug into the foot of the hill north of Kite Field. On its floor lies a loop of one kilometre with two tabletops, a double, a step up, whoops and banked turns. Three climbs of different steepness lead up the walls, a hole holds deep mud, and an old conveyor and its screen still stand. One comes in over the haul road from the Rim Road or straight from the field. |
+| Gravel Pit | -150, 335 | Dug into the foot of the hill north of Kite Field. On its floor lies a loop of dark dirt, one kilometre long, with two tabletops, a double, a step up, whoops and banked turns. Three climbs of different steepness lead up the walls, a hole holds deep mud, and an old conveyor and its screen still stand between heaps of gravel. One comes in over the haul road from the Rim Road or straight from the field. |
 
 ## Survey files
 
 `python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, `places.py` digs and builds the pit, the swamp, the soft borders and the jumps, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
-Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
+Sample (i, j) of every grid but the sheet lies at X = -4096 + step · i, Z = -4096 + step · j.
 
 | File | Grid | Contents |
 |---|---|---|
 | `height.bin` | 4096², 2 m | u16, metres = raw / 128 - 64 |
+| `sheet.bin` | 688 × 528, 0.5 m | The finer ground of the gravel pit. Four i32: X and Z of its corner, columns, rows. Then u16 metres to add to the height = raw / 4096 - 8, nothing at the border. Then the sRGB colour of the ground, and how far it replaces the one of `tint.bin` |
 | `cover.bin` | 2048², 4 m | eight bytes: shares of sand, turf, litter, mud, lava, sandstone, salt, gravel. They add up to 255. |
 | `tint.bin` | 2048², 4 m | sRGB colour of the bare ground from afar, then track wear |
 | `state.bin` | 2048², 4 m | moisture, loose depth in 1/64 m, growth, spare |
@@ -46,10 +47,11 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 
 The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them: the first 24 have a name, a time and a bit in the room beacon. Lines after those, such as the climbs of the pit and the inner ways of the swamp, are only worn into the ground. Races, the map screen and roadside things can follow them.
 
-`places.py` runs last, on the finished ground, so it moves no track. A place works on a `Window` of the survey, changes heights and water in it and paints materials over masks. Three things are worth knowing:
+`places.py` runs last, on the finished ground, so it moves no track. A place works on a `Window` of the survey, changes heights and water in it and paints materials over masks. Four things are worth knowing:
 
-- Two metres are fine enough for a jump. The filter rounds a lip over some three metres, which is what wheels do to one anyway. `jump()` gives a take-off, a top and a landing by the metre. The landing has to fall as steeply as a machine does at the speed the run-up allows, so ride it before you believe it.
-- `LEAPS` lists the seventeen jumps on the tracks. Each is a knoll that the track runs over, for one direction, with a way round on the lower side. From the other side one rolls down it.
+- Two metres are fine enough for a knoll with a worn lip, but not for a built track, because the filter rounds everything over some three metres. The pit is therefore dug twice, once in a `Window` of two metres and once in one of half a metre, and `sheet.bin` holds what the first lacks. `Island.Height` and `base()` in `island.gdshaderinc` add it in the same way. There is one such sheet. Elsewhere it costs a comparison.
+- `jump()` gives a straight face, a lip, a top and a landing by the metre, `knoll()` a rounder one for the tracks. The landing has to fall as steeply as a machine does at the speed the run-up allows, so ride it before you believe it.
+- `LEAPS` lists the sixteen jumps on the tracks. Each is a knoll that the track runs over, for one direction, with a way round on the lower side. From the other side one rolls down it. Wheels have rubbed the take-off down to pale earth or rock, or to damp sand on a dune, so that one sees it from 80 m away.
 - `fray` softens borders. It fetches the materials near the edge of a region from somewhere else nearby, so tongues, bays and patches form and the plants go with them. Heights stay.
 
 Water in `water.bin` spreads 12 m past its own edge at load, so that waves of the surface have no gap at the bank. A bank therefore has to stay above the level for that distance.
