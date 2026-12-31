@@ -99,42 +99,59 @@ void vertex(){
 	conditions=vec2(clamp(land.soft.z+.6*land.soft.w+.4*land.soft.y,0.,1.),0.);
 	seaward=vec2(0.);
 	exposure=0.;
+	cloud_shadow=shade_at(sea_point);
 #else
-	// Rational spacing. Dense within spray range, smooth to the horizon
-	// with no mesh rings or separate low-detail water plane.
-	vec2 q=VERTEX.xz;
+	// Dense within spray range. Then every cell is wider than the last by the same
+	// share, so a wave far out still finds enough points to stand on, and the last
+	// few run to the horizon. No mesh rings and no separate low-detail water plane.
+	vec2 q=abs(VERTEX.xz);
 	vec3 eye=CAMERA_POSITION_WORLD;
-	float spacing=46.+.94*abs(eye.y)+.24*clamp(inland_at(clamp(eye.xz,-4090.,4090.)),0.,512.);
-	vec2 p=eye.xz+q*spacing/(1.-.996*abs(q));
-	float bed=base(p);
-	Shore shore=shore_at(p);
-	exposure=shore.share;
-	vec2 d=vec2(4.,0.);
-	seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
-	// Stop displacing waves before neighbouring vertices are too far apart to hold
-	// them. The fragment evaluates the same waves again, out to the horizon.
-	float step_m=1./max(.004,1.-.996*max(abs(q.x),abs(q.y)));
-	step_m*=step_m*spacing/WATER_HALF_GRID;
-	float shape=1.-smoothstep(3.,9.,step_m);
-	float detail=1.-smoothstep(.82,2.87,step_m);
-	Swell wave=sea_at(p,bed,shore,seconds,step_m);
-	sea_point=vec3(p.x,mix(sea_tide(seconds),wave.level,shape)-sunk(wave,seconds),p.y);
-	if(wake_mask!=0 && detail>0.){
-		vec3 page=wake_address(p);
-		if(page.z!=0.)sea_point.y+=detail*swell_heave(page);
-	}
-	Land land=land_at(p);
-	float sea=max(1.-smoothstep(8.,87.,shore.inland),step(4000.,max(abs(p.x),abs(p.y))));
-	conditions=vec2(clamp(land.soft.z+.4*land.soft.w,0.,1.)*smoothstep(-30.,20.,shore.inland),sea*mix(.35,1.,smoothstep(0.,.2,exposure)));
-	wind_slope=vec3(0.,0.,detail);
-	float windy=exposure*(1.-smoothstep(.55,1.05,step_m))*smoothstep(.25,1.3,wave.level-bed)*conditions.y;
-	if(windy>0.){
-		vec3 short_sea=wind_waves(p)*windy;
-		sea_point.y+=short_sea.x;
-		wind_slope.xy=-short_sea.yz;
+	float spacing=54.+1.06*abs(eye.y)+.27*clamp(inland_at(clamp(eye.xz,-4090.,4090.)),0.,512.);
+	vec2 rim=pow(q,vec2(109.));
+	vec2 p=eye.xz+sign(VERTEX.xz)*(.2*spacing*sinh(5.*q)+11000.*rim*q);
+	vec2 cell=(spacing*cosh(5.*q)+1210000.*rim)/WATER_HALF_GRID;
+	float step_m=max(cell.x,cell.y);
+	sea_point=vec3(p.x,sea_tide(seconds),p.y);
+	conditions=seaward=vec2(0.);
+	wind_slope=vec3(0.);
+	exposure=cloud_shadow=0.;
+	// Most of the grid lies beside the view, behind it or under the hills. Only what a
+	// cell or a high wave could bring into the picture needs a sea.
+	vec3 aside=(VIEW_MATRIX*vec4(sea_point,1.)).xyz;
+	float room=16.+3.*step_m,narrow=abs(PROJECTION_MATRIX[0][0]);
+	if(aside.z<room && abs(aside.x)*narrow+aside.z<room*(1.+narrow) && (base(p)<9. || inland_at(p)<120.)){
+		float bed=base(p);
+		Shore shore=shore_at(p);
+		exposure=shore.share;
+		vec2 d=vec2(4.,0.);
+		seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
+		// Stop displacing waves where neighbouring vertices are too far apart to hold
+		// them, which close to the shore is sooner. The fragment evaluates the same waves
+		// again, out to the horizon.
+		float pace=pace_at(-shore.inland);
+		vec2 turned=abs(pace*seaward+.02*ALONG)*cell;
+		float shape=(1.-smoothstep(1.1,2.1,max(turned.x,turned.y)))*step(bed,9.);
+		float detail=1.-smoothstep(.82,2.87,step_m);
+		Swell wave=Swell(sea_tide(seconds),vec2(0.),0.,0.,0.,Crest(0.,0.,0.,0.),Roll(0.,1.,0.,0.));
+		if(shape>0.)wave=sea_at(p,bed,shore,seconds,dot(abs(seaward),cell));
+		sea_point=vec3(p.x,mix(sea_tide(seconds),wave.level,shape)-sunk(wave,seconds),p.y);
+		if(wake_mask!=0 && detail>0.){
+			vec3 page=wake_address(p);
+			if(page.z!=0.)sea_point.y+=detail*swell_heave(page);
+		}
+		Land land=land_at(p);
+		float sea=max(1.-smoothstep(8.,87.,shore.inland),step(4000.,max(abs(p.x),abs(p.y))));
+		conditions=vec2(clamp(land.soft.z+.4*land.soft.w,0.,1.)*smoothstep(-30.,20.,shore.inland),sea*mix(.35,1.,smoothstep(0.,.2,exposure)));
+		wind_slope=vec3(0.,0.,detail);
+		float windy=exposure*(1.-smoothstep(.55,1.05,step_m))*smoothstep(.25,1.3,wave.level-bed)*conditions.y;
+		if(windy>0.){
+			vec3 short_sea=wind_waves(p)*windy;
+			sea_point.y+=short_sea.x;
+			wind_slope.xy=-short_sea.yz;
+		}
+		cloud_shadow=shade_at(sea_point);
 	}
 #endif
-	cloud_shadow=shade_at(sea_point);
 	VERTEX=sea_point;
 }
 #endif
@@ -184,7 +201,7 @@ void fragment(){
 		shelf_y=textureLod(island_height,fine_uv(p),0.).r*511.9921875-64.;
 		Shore shore=shore_at(p);
 		inland=shore.inland;
-		wave=sea_at(p,shelf_y,shore,seconds,0.);
+		wave=sea_at(p,shelf_y,shore,seconds,grain);
 		wave.level-=sea_tide(seconds);
 		wave.slope=wave.slope.x*seaward+wave.slope.y*ALONG;
 	}
@@ -206,7 +223,8 @@ void fragment(){
 	thickness=mix(thickness,12.,strand.z);
 #endif
 #endif
-	float seen=1.-smoothstep(1.2,5.,grain);
+	// Foam is thin and a swell is long, so its slope shows much farther out.
+	float seen=1.-smoothstep(1.2,5.,grain),held=1.-smoothstep(.6,2.,grain*wave.roll.pace);
 	// Superpose two oblique trains of short waves. Mip-filter the
 	// normals, then broaden the distant specular lobe as they disappear.
 	float phase=seconds/720.;
@@ -228,7 +246,7 @@ void fragment(){
 	vec4 fine=texture(spectrum,angle*2.93-vec2(31.,91.)*phase);
 	vec2 ripple=(broad.rg-.5)+.62*transpose(turn)*(fine.rg-.5);
 	float calm=mix(.055+.16*min(1.,length(stream)),.43,sea*(.16+.84*exposure));
-	vec2 chop=wind_slope.xy+calm*ripple-wave.slope*seen;
+	vec2 chop=wind_slope.xy+calm*ripple-wave.slope*held;
 	// Beyond the dense part of the grid the wind sea is a texture.
 	float handoff=(1.-wind_slope.z)*sea;
 	float whitecap=0.;

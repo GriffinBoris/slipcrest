@@ -154,7 +154,7 @@ def big(mask):
     """Drop patches less than 24 m across."""
     return away(away(~mask) > 12) < 12.1
 above = big(above); above = ~big(~above); far = away(~above) - away(above); inshore = far[::2, ::2]
-swell = np.sqrt(surf.heights() / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
+swell = np.sqrt(surf.heights(-inshore) / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
 H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); scale(np.maximum(H2, -60)).tofile(OUT / 'height.bin')
 sill, passed, shelf = surf.shoal(np.where(stack > .1, depth, H2[::2, ::2]), inshore); u16 = lambda a: np.clip(np.rint(a), 0, 65535).astype('<u2')
 np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60) * 1024), u16(shelf * 262144)]).tofile(OUT / 'shore.bin'); u16(65535 * swell[::4, ::4]).tofile(OUT / 'swell.bin')
