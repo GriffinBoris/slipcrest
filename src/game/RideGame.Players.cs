@@ -115,6 +115,7 @@ public partial class RideGame
         @event.stop();
         bay.Visible = false;
         tow.release();
+        webbing.Visible = false;
         if (slough != null)
         {
             slough.clear();

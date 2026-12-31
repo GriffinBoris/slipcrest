@@ -36,10 +36,7 @@ public partial class RideGame
         {
             rescue.Sync(sand.clock);
         }
-        if (tow.attached)
-        {
-            tow.sync(atlas.stranded != null ? new GArray { Riders[0], atlas.stranded } : (session.playing ? session.pair(this) : riders));
-        }
+        webbing.Sync(tow);
         if (atlas.harness != null)
         {
             atlas.harness.sync();

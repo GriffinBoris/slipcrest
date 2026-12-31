@@ -7,6 +7,7 @@ using Slipcrest.Gameplay;
 using Slipcrest.Input;
 using Slipcrest.Rendering.Terrain;
 using Slipcrest.Rendering.Effects;
+using Slipcrest.Rendering.Vehicles;
 
 namespace Slipcrest.Runtime;
 
@@ -107,6 +108,7 @@ public partial class RideGame : Node
     public TrailStore trails;
     public GArray saved_marks = new GArray();
     public Tow tow = new Tow();
+    public TowLine webbing = new TowLine();
     public RescueTrial rescue = new RescueTrial();
     public SandPlumes slough;
     public bool training = false;
@@ -338,7 +340,7 @@ public partial class RideGame : Node
 
     private void PrepareGarage()
     {
-        desert.AddChild(tow);
+        desert.AddChild(webbing);
         desert.AddChild(rescue);
         desert.AddChild(@event);
         desert.AddChild(bay);
@@ -447,7 +449,7 @@ public partial class RideGame : Node
         session.link.stop();
         if (!_initialized)
         {
-            foreach (Node node in new Node[] { desert, tow, rescue, @event, bay, ui })
+            foreach (Node node in new Node[] { desert, webbing, rescue, @event, bay, ui })
                 if (IsInstanceValid(node) && node.GetParent() == null) node.Free();
             return;
         }

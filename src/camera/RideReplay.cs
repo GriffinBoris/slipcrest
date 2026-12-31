@@ -95,7 +95,7 @@ public partial class RideReplay : RefCounted
         }
         live_spray = spray_snapshot(game.slough, game.plumes, null);
         spray_frame = -1;
-        game.tow.Visible = false;
+        game.webbing.Visible = false;
         if (game.@event.ghost != null)
         {
             game.@event.ghost.Visible = false;
@@ -136,7 +136,7 @@ public partial class RideReplay : RefCounted
             display_spray(game.slough, game.plumes, live_spray);
             live_spray = null;
             spray_frame = -1;
-            game.tow.Visible = game.tow.attached;
+            game.webbing.Visible = game.tow.attached;
             game.WaterAt(game.sand.clock);
             game.fields[0].As<GroundMesh>().sync(game.riders[0].As<Machine>().p);
             game.fields[0].As<GroundMesh>().contact(game.rigs);
