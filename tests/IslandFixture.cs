@@ -41,7 +41,7 @@ public partial class IslandFixture : RefCounted
     /// <summary>Speed of the water that flies past a point, then its share of the air.</summary>
     public Vector4 Jet(Vector3 at, double t)
     {
-        var jet = Geyser.At(at, t);
+        var jet = Geyser.At(at, t) is { Share: > 0 } hot ? hot : Cataract.At(at, t);
         return new(jet.Motion.X, jet.Motion.Y, jet.Motion.Z, (float)jet.Share);
     }
 

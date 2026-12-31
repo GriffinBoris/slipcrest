@@ -136,9 +136,9 @@ H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip
 H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, stand - .42, .35) - 1.2 * smooth(6, 14, side_)), H2).astype(np.float32)
 
 # ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
-isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32))
+isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32), fx=np.where(near < 14, fx, 0), fz=np.where(near < 14, fz, 0))
 places.meadow(isle, plain, strip); places.fray(isle, (plain, salt, smooth(1.75, 1.15, glass), stone), np.maximum(smooth(.28, .5, slope), smooth(.8, 1, strip)))
-(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks, erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; H2, stand = isle.high, isle.stand
+(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks, erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern; H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))
@@ -150,8 +150,8 @@ scale = lambda a: np.clip(np.rint((a + 64) * 128), 0, 65535).astype('<u2')
 q = np.moveaxis(share, 0, 2) * 255; low = np.floor(q); need = (255 - low.sum(2)).astype(int); order = np.argsort(-(q - low), 2); rank = np.argsort(order, 2); (low + (rank < need[..., None])).astype(np.uint8).tofile(OUT / 'cover.bin')
 np.dstack([u8(tint * 255), u8(wear4 * 255)]).tofile(OUT / 'tint.bin')
 np.dstack([u8(moisture * 255), u8(loose * 64), u8(growth * 255), np.zeros((N, N), np.uint8)]).tofile(OUT / 'state.bin')
-some = np.where(stand[::2, ::2] > 0, scale(stand[::2, ::2]), 0).astype('<u2'); flow = lambda a: np.where(near[::2, ::2] < 14, np.clip(np.rint(a[::2, ::2] * 16), -127, 127), 0).astype(np.int8)
-np.dstack([some.view(np.uint8).reshape(N, N, 2), flow(fx).view(np.uint8), flow(fz).view(np.uint8)]).tofile(OUT / 'water.bin')
+some = np.where(stand[::2, ::2] > 0, scale(stand[::2, ::2]), 0).astype('<u2'); flow = lambda a: np.clip(np.rint(a[::2, ::2] * 16), -127, 127).astype(np.int8)
+np.dstack([some.view(np.uint8).reshape(N, N, 2), flow(isle.fx).view(np.uint8), flow(isle.fz).view(np.uint8)]).tofile(OUT / 'water.bin')
 # from the water's edge itself, leaving out the stacks and pools that stand off it
 above = H2 > 0; above[np.repeat(np.repeat((stack > 2) & (land <= 0), 2, 0), 2, 1)] = False
 def away(mask): m = np.ascontiguousarray(mask.astype(np.uint8)); out = np.empty(mask.shape, np.float32); C.distance(P(m), P(out), len(m)); return out * 2
@@ -160,7 +160,7 @@ def big(mask):
     return away(away(~mask) > 12) < 12.1
 above = big(above); above = ~big(~above); far = away(~above) - away(above); inshore = far[::2, ::2]
 swell = np.sqrt(surf.heights(-inshore) / surf.GREAT); clear = smooth(8, 40, away(np.repeat(np.repeat(stack > .1, 2, 0), 2, 1))[::2, ::2])
-H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); high = scale(np.maximum(H2, -60)); high.tofile(OUT / 'height.bin'); (OUT / 'sheet.bin').write_bytes(places.sheets([pit, stone_pit], high / 128. - 64))
+H2 = np.where(far < -20, H2 + finer(surf.shape(h, -inshore, swell, clear) - h), H2); high = scale(np.maximum(H2, -60)); high.tofile(OUT / 'height.bin'); (OUT / 'sheet.bin').write_bytes(places.sheets([pit, stone_pit, gorge], high / 128. - 64))
 sill, passed, shelf = surf.shoal(np.where(stack > .1, depth, H2[::2, ::2]), inshore); u16 = lambda a: np.clip(np.rint(a), 0, 65535).astype('<u2')
 np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60) * 1024), u16(shelf * 262144)]).tofile(OUT / 'shore.bin'); u16(65535 * swell[::4, ::4]).tofile(OUT / 'swell.bin')
 def lines(name, rows):

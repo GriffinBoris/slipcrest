@@ -103,6 +103,29 @@ func quarry():
 	expect(steep < .45 and lab.Height(Vector2(-444., 746.)) > lab.Standing(hole) + .3, "a slope leads out of it, %.2f at most" % steep)
 
 
+func falls():
+	var lip := Vector2(-785., -270.)
+	var out := Vector2(.8, -.6)
+	var drop: float = lab.Height(lip - 2. * out) - lab.Height(lip + 6. * out)
+	expect(drop > 21., "the river falls %.1f m" % drop)
+	var hanging := range(-6, 7).filter(func(s): return lab.Standing(lip + s * out) > lab.Height(lip + s * out))
+	expect(hanging.is_empty(), "no sheet of water hangs in the air, but at %s" % [hanging])
+	var deep: Vector2 = lip + 20. * out
+	expect(lab.Standing(lip + 11. * out) - lab.Height(lip + 11. * out) > 2. and lab.Standing(deep) - lab.Height(deep) > 5.5, "it lands in deep water")
+	var steep := 0.
+	for k in range(20, 46): steep = maxf(steep, .5 * (lab.Height(lip + (k + 2.) * out) - lab.Height(lip + k * out)))
+	expect(steep < .5, "a slope leads out of the pool, %.2f at most" % steep)
+	for way in [["foot", Vector2(-572., -633.), 78.], ["edge", Vector2(-646., -329.), 102.]]:
+		var line: PackedVector2Array = lab.Worn(way[1])
+		# The one to the foot goes on into the cave, where the hill stands over it.
+		if way[0] == "foot": line = line.slice(0, -5)
+		expect(absf(lab.Height(line[-1]) - way[2]) < 3., "a trail leads to the %s, %.1f" % [way[0], lab.Height(line[-1])])
+		for model in [0, 5]:
+			var r: Dictionary = lab.Ride(line, model, 11., 90., false)
+			print("  to the %s of the fall with model %d: %.1f s, off %.1f m, air %.2f s" % [way[0], model, r.seconds, r.off, r.air])
+			expect(r.done and r.crashes == 0 and r.off < 4., "model %d rides to the %s of the fall" % [model, way[0]])
+
+
 func materials(s: Sand):
 	var most := {
 		SAND: Vector2(1376., -740.), TURF: Vector2(57., 675.), LITTER: Vector2(-400., -700.), MUD: Vector2(-60., -1100.),
@@ -312,6 +335,7 @@ func run():
 	var s := Sand.new()
 	survey(s)
 	quarry()
+	falls()
 	materials(s)
 	slopes(s)
 	ruts(s)

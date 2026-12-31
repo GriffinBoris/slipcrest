@@ -25,7 +25,7 @@ func _initialize():
 			var room: bool = bores[bore].begins_with("room")
 			for model in [0, 3, 5]:
 				for back in [false] if room else [false, true]:
-					var r: Dictionary = island.Ride(lab.Way(name, bore, 0., back), model, 9., 90., room)
+					var r: Dictionary = island.Ride(lab.Way(name, bore, 0., back), model, 9., 90., lab.Deep(name, bore, back))
 					print("  ", name, " ", bores[bore], " ", model, " ", back, " ", r)
 					expect(r.done and r.crashes == 0, "%s %s: model %d gets through, back %s" % [name, bores[bore], model, back])
 					expect(r.under > .5 * r.seconds - 6. and r.sunk < .3, "%s %s: model %d stays on the floor, back %s" % [name, bores[bore], model, back])

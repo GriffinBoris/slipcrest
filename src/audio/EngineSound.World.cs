@@ -10,8 +10,8 @@ namespace Slipcrest.Runtime;
 public partial class EngineSound
 {
     private double _wildlife, _weather, _camp, _gust, _roar;
-    // The river drops into its gorge here.
-    private static readonly Vector2 Falls = new(-815, -243);
+    // The river drops into its pool here.
+    private static readonly Vector2 Falls = new(-776, -276.5f);
     private double _blown;
     private int _count = -1, _gate;
     private bool _finished;
@@ -102,7 +102,7 @@ public partial class EngineSound
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
         Loop(Clip.Geyser, Bus.World, .8 * hot.Roar, .8 + .2 * hot.Roar, Bearing(hot.Way, 0));
         Loop(Clip.Boil, Bus.World, .3 * hot.Boil, .75);
-        Loop(Clip.Falls, Bus.World, .6 * Near(point, Falls, 280), 1, Bearing(Falls - point, 0));
+        Loop(Clip.Falls, Bus.World, (m.sand.soil.Under(m.p.X, m.p.Z, m.p.Y) ? .35 : .6) * Near(point, Falls, 280), 1, Bearing(Falls - point, 0));
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);
         Loop(Clip.Leaves, Bus.World, .24 * trees, .89 + wind * .22);
         Loop(night ? Clip.Night : Clip.Day, Bus.World, (night ? .14 : .067) * (1 - Max(marsh, sea)));

@@ -24,6 +24,7 @@ uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 #include "res://shaders/aeolian.gdshaderinc"
 #include "res://shaders/drifts.gdshaderinc"
 #include "res://shaders/hewn.gdshaderinc"
+#include "res://shaders/basalt.gdshaderinc"
 uniform float surf_seconds;
 uniform bool economy=false;
 uniform float pixel_filter=1.;
@@ -256,20 +257,22 @@ void fragment(){
 		vec2 l=lie.rg*2.-1.;
 		up=normalize(mix(up,vec3(l.x,sqrt(max(.01,1.-dot(l,l))),l.y),survey));
 	}
-	// Cut stone. The ground is made of half metres and folds a slanting wall into pleats, so
-	// light the wall as a whole, the way it stands over a few metres.
-	float hewn_part=0.;
+	// Walls of stone, cut ones and grown ones. The ground is made of half metres and folds a slanting
+	// wall into pleats, so light the wall as a whole, the way it stands over a few metres.
+	float hewn_part=0.,grown_part=0.;
 	vec2 wallward=vec2(1.,0.);
-	if(dug>0.){
+	if(close_at.z>0. && max(dug,land.hard.x)>.02){
 		vec3 plane=cross(vec3(dy.x,vertical.y,dy.y),vec3(dx.x,vertical.x,dx.y));
 		plane*=sign(plane.y)/max(1e-9,length(plane));
 		// Far off the picture of the slopes is too coarse for a face, close by the mesh has corners.
 		vec2 l=lie.rg*2.-1.;
 		float sheer=mix(length(l)/sqrt(max(.01,1.-dot(l,l))),length(plane.xz)/max(.05,plane.y),smoothstep(14.,40.,dist));
-		hewn_part=smoothstep(.04,.25,dug)*smoothstep(1.15,1.6,sheer);
+		sheer=smoothstep(1.15,1.6,sheer);
+		hewn_part=smoothstep(.45,.8,dug)*sheer;
+		grown_part=smoothstep(.1,.35,land.hard.x)*(sheer-hewn_part);
 		wallward=textureLod(sheet_grade,close_at.xy,4.).rg*2.-1.;
-		wallward/=max(.001,length(wallward));
-		up=normalize(mix(up,normalize(vec3(3.*wallward.x,1.,3.*wallward.y)),hewn_part));
+		wallward=unit(vec3(wallward,0.),vec3(1.,0.,0.)).xy;
+		up=normalize(mix(up,normalize(vec3(3.*wallward.x,1.,3.*wallward.y)),hewn_part+grown_part));
 	}
 	float steep=length(up.xz)/max(.05,up.y);
 	// The skyline is a four-metre picture. Close by the shadow map draws the
@@ -369,8 +372,9 @@ void fragment(){
 	soft=max(vec4(0.),soft-top)*step(.004,land.soft);
 	hard=max(vec4(0.),hard-top)*step(.004,land.hard);
 	float whole=1./max(.0001,dot(soft+hard,vec4(1.)));
-	soft*=whole*(1.-hewn_part);
-	hard*=whole*(1.-hewn_part);
+	whole*=1.-hewn_part-grown_part;
+	soft*=whole;
+	hard*=whole;
 	// The survey's own colour, divided among the materials it was mixed from.
 	vec3 earth=linear_light(paint.rgb);
 	vec3 mixed=vec3(0.);
@@ -556,8 +560,11 @@ void fragment(){
 		}
 		add_skin(look,hard.x,basalt*max(vec3(.2),tint),lean,shaded,rough,.45);
 	}
-	if(hewn_part>.004){
-		Hewn cut_stone=hewn(wp,wallward,bed(p-1.7*wallward)-wp.y,wp.y-bed(p+1.7*wallward),pixel);
+	if(hewn_part+grown_part>.004){
+		float over=bed(p-1.7*wallward)-wp.y,under=wp.y-bed(p+1.7*wallward);
+		Hewn cut_stone;
+		if(hewn_part>grown_part)cut_stone=hewn(wp,wallward,over,under,pixel);
+		else cut_stone=columns(wp,wallward,over,under,earth,state.r,pixel);
 		Drift face=face_relief(crag_map,wp,dx,dy,vertical,up,dist,vec2(17.,83.),1.5,.42,1.);
 		cut_stone.colour*=1.+2.*face.shade;
 		cut_stone.slope+=.9*face.lean;
@@ -569,7 +576,7 @@ void fragment(){
 			cut_stone.slope+=.8*skin.slope*skin_part;
 			cut_stone.shade+=.7*skin.occlusion*skin_part;
 		}
-		add_skin(look,hewn_part,cut_stone.colour,cut_stone.slope,min(.85,cut_stone.shade),.86,.45);
+		add_skin(look,hewn_part+grown_part,cut_stone.colour,cut_stone.slope,min(.85,cut_stone.shade),mix(.86,.5,grown_part*smoothstep(.6,.95,state.r)),.45);
 	}
 	if(hard.y>.004){
 		// Decks are worn dunes that turned to stone.
@@ -715,7 +722,7 @@ void fragment(){
 	// the normal prepass need not run the scan and saltation samplers.
 	mat3 view=mat3(VIEW_MATRIX);
 	NORMAL=view*leaned(up,slope*.97);
-	lit.xyz=normalize(view*(leaned(up,slope*.97+bump)+look.slope));
+	lit.xyz=unit(view*(leaned(up,slope*.97+bump)+look.slope),NORMAL);
 
 	vec3 colour=look.colour;
 	// Finer loose deposits catch more light. Tire-compacted floors stay

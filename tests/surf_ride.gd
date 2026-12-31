@@ -28,6 +28,7 @@ func _initialize():
 	var again: Dictionary = meet(1,bar,0,bar.side)
 	expect(once.at==again.at and once.fell==again.fell,"the same wave does the same to everybody")
 	geyser()
+	cataract()
 	print("Surf ride: %d checks, %d failures" % [checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)
 
@@ -120,6 +121,20 @@ func early(kind: int, bar: Dictionary):
 
 # The great geyser rests, spits twice and then breaks out. Who stands on it is thrown up
 # by its water, a light machine higher than a heavy one, and comes down again.
+# The river falls 23 m. Its water pushes down whoever is under it, and one can jump after it.
+func cataract():
+	var under: Vector4 = lab.Jet(Vector3(-776.6,79.,-276.3),50.)
+	expect(under.y<-19. and under.w>.003,"the fall comes down at %.0f m/s, %.4f of it water"%[-under.y,under.w])
+	expect(lab.Jet(Vector3(-776.6,79.,-276.3),50.)==under and lab.Jet(Vector3(-776.6,79.,-276.3),50.7)!=under,"its surges follow the clock")
+	expect(lab.Jet(Vector3(-783.,79.,-271.5),50.).w<.0001 and lab.Jet(Vector3(-770.,79.,-281.),50.).w<.0001,"behind it and before it the air is dry")
+	expect(lab.Jet(Vector3(-786.,80.,-291.3),50.).w>.0001,"a veil hangs over the mouth of the cave")
+	for kind in 7:
+		var ride: Dictionary = lab.Meet(kind%6,Vector2(-795.,-257.5),Vector2(.62,-.78),8.,.4,50.,9.,false,kind<6)
+		var last: Vector3 = ride.at
+		print("  %s jumps off the fall: %.1f s in the air, then at %.0f, %.1f, %.0f"%[NAMES[kind],ride.air,last.x,last.y,last.z])
+		expect(ride.finite and last.y<79. and last.x>-782. and last.x<-745.,NAMES[kind]+" lands in the pool")
+
+
 func geyser():
 	var great: Array = lab.Vents()[0]
 	var vent: Vector2 = great[0]

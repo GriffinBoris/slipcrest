@@ -52,7 +52,8 @@ public partial class SandSimulation
     internal (Vector3 Motion, Vector3 Face) WaterSurface(double x, double z, in Wash wash) =>
         _surface == null ? (new(wash.Flow.X, 0, wash.Flow.Y), Owner.face(x, z)) : Terrain.Water.Surface(x, z, wash, SeaClock);
 
-    internal Jet WaterJet(Vector3 at) => _surface == null ? default : Geyser.At(at, SeaClock);
+    internal Jet WaterJet(Vector3 at) => _surface == null ? default
+        : Geyser.At(at, SeaClock) is { Share: > 0 } jet ? jet : Cataract.At(at, SeaClock);
     internal Lip WaterLip(double x, double z) => _surface == null ? default : Terrain.Water.Lip(x, z, SeaClock);
 
     // Whether water or mud can lie here at all.

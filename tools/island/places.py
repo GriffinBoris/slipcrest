@@ -544,3 +544,72 @@ def hew(w, road, down, drop=None):
     w.paint((bed < 1e2) * smooth(FLOODED + 1, FLOODED + .2, w.h), [.30, .30, .27], moisture=1); w.paint((bed < 1e2) * smooth(FLOODED - .3, FLOODED - 1.2, w.h), [.60, .61, .55], GRAVEL, moisture=1)
     if w.cell == 2: w.level = np.where((bed < FLOODED + 1) & (w.h < FLOODED), FLOODED, w.level)
     return drop
+
+
+# ---- the waterfall
+# The river used to run down a slope. Now it keeps its height as far as an edge of hard lava and falls into a pool, which has eaten a
+# gorge back into the valley. S runs from the lip out over the pool, U to its right.
+LIP, OUT, POOLED = (-785, -270), (.8, -.6), 77.
+ABOVE = [(-812, -231, 112.4), (-804, -244, 107.4), (-797, -255, 102.9), (-791, -262.5, 101.4), (-785, -270, 100.5), (-777, -276, 100.4)]
+# A small arm leaves the river, crosses the rock in front of the lava tube and drops over the mouth of the cave.
+ARM = [(-796, -256.5, 102.7), (-793, -266, 101.6), (-793.5, -275, 101.1), (-795, -282, 100.8), (-795.6, -287.5, 100.7), (-792.1, -291.2, 100.6)]
+BELOW = [(-770, -282, 77.), (-751, -291.6, 77.), (-735, -294.5, 76.7), (-715, -296, 76.2), (-695, -297.5, 75.7), (-672, -301, 75.), (-655, -304.5, 74.2)]
+# The way up the valley to the foot, and one along the southern edge to the lip.
+FOOTWAY = [(-572, -633), (-570, -600), (-575, -560), (-583, -520), (-592, -480), (-605, -440), (-620, -400), (-634, -360), (-645, -332), (-663, -316, 75.6)]
+FLOORWAY = [(-663, -316), (-690, -311.5), (-718, -311), (-742, -307.5), (-758, -304.5), (-768.5, -300.5), (-775.5, -296.6), (-782.5, -293.9), (-790, -293)]
+LIPWAY = [(-646, -329), (-649, -312), (-655, -294, 75.6), (-672, -286), (-692, -280), (-718, -269), (-742, -257), (-762, -249), (-781, -245.5), (-792.5, -253, 103), (-797.5, -271, 101.6)]
+
+
+def fall(isle):
+    """A river drops 23 m over an edge of lava. Behind the water there is room to ride, and beside it a cave begins."""
+    w, close = Window(isle, -864, -456, -648, -200), Window(isle, -832, -664, -344, -216, .5)
+    lines = plunge(w); plunge(close); w.store(); return lines, close
+
+
+def plunge(w):
+    x, z = w.x, w.z; isle, before = w.isle, w.h.copy(); n40, n14, n6 = w.noise(40, 811, 2), w.noise(14, 812, 2), w.noise(6, 813, 2); n3, n1 = (w.noise(2.6, 814, 2), w.noise(1.1, 815)) if w.cell < 2 else (0, 0)
+    (dx, dz), px, pz = OUT, x - LIP[0], z - LIP[1]; s, u = px * dx + pz * dz, pz * dx - px * dz
+    def stream(points, reach=30):
+        line = curve([p[:2] for p in points]); t, v = beside(w, line, reach); near = [np.hypot(*(line - p[:2]).T).argmin() for p in points]; lead_ = np.gradient(line, axis=0); lead_ /= np.hypot(*lead_.T)[:, None]; i = np.clip(t.round().astype(int), 0, len(line) - 1)
+        return t, v, np.interp(t, near, [p[2] for p in points]), lead_[i]
+    up, arm, low = stream(ABOVE), stream(ARM), stream(BELOW, 40); lines = [curve(FLOORWAY)]; a, c = beside(w, lines[0], 40); ruts = [(a + 400, c, np.abs(c) - 2.6)]
+    for points, half in ((FOOTWAY, 2.6), (LIPWAY, 2.4)): a, c, edge, line = lead(w, points, half, 9, 1.7, .7, down=False); lines.append(line); ruts.append((a, c, edge))
+    # A shelf of worn lava between the tube, the river and the edge. The mouth of the tube keeps its ground.
+    tube = np.hypot(x + 804, z + 268); kept = smooth(5, 11, np.where(z > -268, np.abs((x + 804) * .85 + (z + 268) * .53), tube)); flat = smooth(20, 11, np.hypot(x + 794, z + 277) + 2.5 * n14) * kept
+    w.h = mix(w.h, mix(102.2, 101, smooth(7, 16, tube)) + .16 * n6 + .05 * n3, flat)
+    for (t, v, y, _), half, deep, bank in ((arm, 1.7, .2, 3), (up, 3.6, .42, 4.5)):
+        off = np.maximum(0, np.abs(v) - half - .5 * n6); w.h = np.where(np.abs(v) < 28, shelf(w.h, y - deep * smooth(2.4, 0, off) + .55 * smooth(1, 4, off) + .07 * n3, np.maximum(0, off - bank) + 40 * smooth(12, 1, t), 1.7, .7), w.h)
+    w.h = mix(before, w.h, np.where(np.hypot(x + 804, z + 268) < 60, kept, 1))
+    # The gorge: how far a place lies behind the foot of its walls. They stand sheer around the pool and lean back farther down.
+    t, v, y, way = low; ring = np.hypot((s - 24) / 19.5, u / 21.5); round_ = np.where(ring > .4, (ring - 1) * np.hypot(s - 24, u) / np.maximum(ring, .4), -12); aside = np.abs(v + 4.5 * smooth(10, 40, t)) - mix(15.5, 11, smooth(20, 90, t)); aside = np.where(np.abs(v) < 39, aside, 1e3)
+    k = .16; behind = -np.log(np.exp(-k * np.clip(round_, -40, 90)) + np.exp(-k * np.clip(aside, -40, 90))) / k + 1.1 * n14 + .55 * n6 + .4 * n3; behind += 4.6 * smooth(13, 5, np.abs(u - 1)) * smooth(16, 5, s) - 4 * smooth(9, 3, np.hypot(x + 782, z + 302)); ease = mix(1, 2.6, smooth(26, 62, s)); b = np.maximum(0, behind) / ease
+    wall = np.interp(b, [0, .9, 2.1, 3, 4.3, 5.1, 9, 60], [0, 8, 8.7, 15.4, 16.2, 23.5, 33, 150])
+    # In front of the cave the foot of the wall leans back far enough to cut a way into it, up to a ledge on which the rock around the mouth ends.
+    mouth = smooth(9, 6.5, np.abs(z + 293)) * (x < -770); wall = mix(wall, np.interp(np.maximum(0, -785.2 - x), [0, 3, 4.6, 5.4, 7, 60], [0, 9.5, 10.3, 11, 23.5, 100]), mouth)
+    floor = np.where(np.abs(v) < 39, mix(77.75, y + .75, smooth(18, 34, t)), np.where(ring < 2.4, 77.75, 1e3)) + .18 * n6 + .1 * n14 + .05 * n3
+    w.h = np.minimum(w.h, np.where((b < 40) & (s > -14), floor + wall, 1e3))
+    # The pool: deep where the water comes down, a ramp of gravel at its lower end. The shelf behind the fall stays dry.
+    hole = np.hypot((s - 23.6) / (16.4 + 4 * smooth(24, 32, s)), (u - 2.9) / 12.3) + .05 * n6; inside = (hole < 1.15) & (s > 4); bed = POOLED - np.minimum(6.8 * smooth(1.02, .55, hole), np.maximum(0, .3 * (42 - s)) + .3) + .5 * smooth(.96, 1.1, hole); w.h = np.where(inside, np.minimum(w.h, bed + .12 * n6), w.h)
+    off = np.maximum(0, np.abs(v) - 3.8 - .8 * n6); w.h = np.where((np.abs(v) < 14) & (t > 14), np.minimum(w.h, y - .42 + .12 * n6 + .04 * n3 + .3 * off), w.h)
+    # Water: none between the lip and the pool, or a sheet of it would hang in the air.
+    new = np.zeros_like(w.h)
+    for (t_, v_, y_, _), half, last in ((up, 6.9, s < -8), (low, 6, t > 14)): new = np.where((np.abs(v_) < half) & last & (new == 0), y_, new)
+    new = np.where((hole < 1.02) & (s > 7), POOLED, new); old = (np.abs(up[1]) < 26) & (up[0] > 3) | (np.abs(v) < 34) | (np.hypot(s - 20, u) < 34)
+    if w.cell == 2:
+        w.level = np.where(old, new, w.level)
+        for a, k in ((isle.fx, 0), (isle.fz, 1)):
+            q = a[w.fine]
+            for (t_, v_, _, lead_), pace, here in ((up, 3., s < 0), (low, 1.7, t > 14)): q = np.where(old & (np.abs(v_) < 13) & here & (new > 0), pace * lead_[..., k], q)
+            a[w.fine] = np.where(old & (hole < 1.1) & (s > 4), .45 * OUT[k], np.where(old & (new == 0), 0, q))
+    # Wet black rock, moss and ferns on its ledges, mud on the shelf and gravel in the bends of the river.
+    gy, gx = np.gradient(w.h, w.cell); slope = np.hypot(gx, gy); spray = smooth(46, 14, np.hypot(s - 12, u)); gorge = smooth(9, 2, b) * smooth(-16, -10, s) * (floor < 999)
+    w.paint(gorge, [.215, .225, .15], LITTER, moisture=.75, loose=.25, growth=.75)
+    stands = np.clip(4 * blur(smooth(.9, 1.5, slope), round(5 / w.cell)), 0, 1); foot = np.maximum(smooth(-4.8, -2.5, behind), stands) * smooth(7.5, 5.5, b) * smooth(-16, -10, s) * (floor < 999); w.paint(foot, [.165, .163, .158], LAVA, moisture=.35, growth=.12, loose=.05); w.paint(foot * smooth(.1, 1, n6 + .7 * n14) * .7, [.13, .165, .075]); w.paint(foot * spray * smooth(9, 2, np.abs(u)) * .7, [.085, .083, .082])
+    low_ = smooth(-2.5, -4.8, behind) * (1 - stands) * (floor < 999); w.paint(low_, [.165, .160, .095], LITTER, moisture=.45, loose=.2, growth=.6); w.paint(low_ * smooth(-.5, .7, n14 + .5 * n6), [.155, .185, .08], TURF, growth=.85); w.paint(low_ * smooth(4, .5, np.minimum(np.abs(v) - 5 + 2 * n6, 15 * (hole - 1.12) + 1.5 * n6)) * .9, [.20, .19, .175], GRAVEL, moisture=.4, loose=.14, growth=0)
+    w.paint(np.maximum(flat, smooth(7, 4, np.abs(up[1])) * (up[0] > 6)) * smooth(-2, 1, behind) * .85, [.18, .172, .162], LAVA, moisture=.4, growth=.12, loose=.03); w.paint(flat * smooth(.2, 1, n6 + .5 * n14) * .6, [.17, .20, .09])
+    under = new - w.h; wet = smooth(-.25, .1, under) * (new > 0); w.paint(wet, [.155, .15, .135], GRAVEL, moisture=1, growth=0, loose=.1); w.paint(smooth(1.5, 4, under) * (new > 0), [.13, .17, .155])
+    w.paint(spray * foot, moisture=.85); w.paint(smooth(12, 8, tube), [.17, .155, .14], LAVA, growth=0)
+    for (a, c, edge), first in zip(ruts, (250, 250, 30)):
+        path = smooth(1.3, -.7, edge + .5 * n6 + .4 * n14) * (1 - .9 * stands); mud = path * smooth(first - 30, first + 30, a) * (under < .1); w.paint(path * (1 - mud) * .9, [.40, .345, .26], GRAVEL, loose=.12); w.paint(mud * .92, [.168, .128, .09], MUD, moisture=.55, loose=.16)
+        w.paint(mud * smooth(.2, 1.1, n6 + .5 * n3) * .6, [.11, .082, .058], moisture=.8); w.paint(smooth(3, .5, edge), growth=0, wear=.85)
+    w.paint(smooth(7, 5, np.hypot(x + 785, z + 293)) * low_, growth=0, wear=.8); return [np.vstack([lines[1], lines[0][1:]])[::2], lines[2][::2]]

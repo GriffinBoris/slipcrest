@@ -230,7 +230,7 @@ public partial class PassageFixture : RefCounted
         var anchor = new Transform3D(new Basis(Vector3.Up, site.Yaw), new(site.At.X, (float)Ground(site.At.X, site.At.Y), site.At.Y));
         var passage = Landmarks.Dig(model, anchor, Ground);
         double cover = 99, grade = 0, tilt = 0, drawn = 0, sill = 0;
-        Vector2 bare = default, steep = default;
+        Vector2 bare = default, steep = default, banked = default;
         foreach (var bore in model.Bores)
         {
             var line = bore.Line;
@@ -245,7 +245,7 @@ public partial class PassageFixture : RefCounted
                     if (!passage.Floor(p.X, p.Z, out double floor, out double high)) continue;
                     var ahead = anchor.Basis * new Vector3((float)(dx / long_), 0, (float)(dz / long_));
                     // NaN beside a place without a floor compares as false.
-                    if (Abs(floor - beside) / (line[i].Half * .25) > tilt) tilt = Abs(floor - beside) / (line[i].Half * .25);
+                    if (Abs(floor - beside) / (line[i].Half * .25) > tilt) (tilt, banked) = (Abs(floor - beside) / (line[i].Half * .25), new((float)line[i].X, (float)line[i].Z));
                     beside = floor;
                     // The first metres follow the hill as it is.
                     bool own = (i > 1 || bore.First != Passage.End.Hill) && (i < line.Length - 3 || bore.Last != Passage.End.Hill);
@@ -254,6 +254,8 @@ public partial class PassageFixture : RefCounted
                     // Nothing lies over a deck.
                     if (line[i].High <= 0 || passage.Open(p.X, p.Z, out double lid)) continue;
                     double over = Ground(p.X, p.Z) - floor - high;
+                    // In front of a mouth the hill itself is the floor.
+                    if (over < .6 - high) continue;
                     if (over < cover) (cover, bare) = (over, new((float)(line[i].X + dx * .5), (float)(line[i].Z + dz * .5)));
                 }
             }
@@ -281,7 +283,7 @@ public partial class PassageFixture : RefCounted
                 drawn = Max(drawn, Abs((deck ? passage.Foot(p.X, p.Z) + part.Points[i].Y : passage.Bed(p.X, p.Z)) - floor));
             }
         }
-        return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
+        return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["banked"] = banked, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
     }
 
     /// <summary>How many places around a rider in each tunnel put the camera of a replay
@@ -378,6 +380,9 @@ public partial class PassageFixture : RefCounted
     {
         foreach (var node in game.FindChildren("strewn", "", true, false)) ((Strewn)node).Look([at]);
     }
+
+    /// <summary>Whether a way through a bore begins on its floor and not on the hill.</summary>
+    public bool Deep(string name, int bore, bool back) => new LandmarkModel(name).Bores[bore] is var plan && (back ? plan.Last : plan.First) != Passage.End.Hill;
 
     public string[] Bores(string name) => [.. new LandmarkModel(name).Bores.Select(bore => bore.Name)];
 

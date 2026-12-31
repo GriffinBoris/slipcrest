@@ -1,5 +1,5 @@
 """The lava tube of The Cauldron, from the outer slope of the volcano down to the
-cinders inside.
+cinders inside, and the cave that leads into it from the foot of the waterfall.
 
 Run python3 tools/landmarks/lava.py. X runs uphill from the crater to the outer
 mouth. A piece of the roof fell in below the upper mouth.
@@ -7,7 +7,11 @@ mouth. A piece of the roof fell in below the upper mouth.
 from tunnel import *
 
 DARK_LAVA, CINDER = (0.72, 0.71, 0.71), (0.74, 0.62, 0.55)
-FALL, WELL = 112.0, 5.2
+SILT = (0.50, 0.42, 0.34)
+YAW = 0.95  # As it stands on the map, see Landmarks.cs
+GORGE = tuple(0.4 * c for c in DARK_LAVA)
+# Where the roof fell in, how wide the hole is, and how far in the roof of the cave begins.
+FALL, WELL, CAVE = 112.0, 5.2, 14.7
 
 
 def tube(kit):
@@ -40,6 +44,32 @@ def tube(kit):
         pile = 1.15 * smooth(8.0, 0.0, r + 0.4 * noise(plan, 4.0, 9, 2)) + 0.05 * smooth(7, 4, r) * noise(plan, 1.3, 12, 2)
         return rope + flow + gutter + pile
     return Bore(kit, "tube", line, HILL, HILL, relief), middle, heap
+
+
+def cave(kit):
+    """The older flow below: in beside the waterfall, on through the dark, and up into the tube."""
+    line = curve([(202.9, 6.7), (195.6, 2.1), (190.5, -3.5), (185.2, -9.5), (178.6, -19.0), (170.5, -30.5), (156.2, -42.9), (135.2, -49.9), (108.8, -50.7), (81.5, -46.0), (57.3, -38.5), (41.3, -28.3), (30.7, -10.3)])
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    wide = 5.0 + 0.6 * noise(np.stack([way, 0 * way], -1), 34, 23, 2)
+    high = 6.5 + 0.6 * noise(np.stack([way, 0 * way], -1), 30, 28, 2)
+    # Halfway in the roof lifts over a wide dark hall.
+    hall = np.exp(-((way - 0.47 * way[-1]) / 13) ** 2)
+    wide, high = wide + 2.6 * hall, high + 2.2 * hall
+    # Level past the falling water, then up. Both ends take their heights from the ground.
+    # The tube comes down past the junction, so the last metres go down with it.
+    first, last = 77.9, 90.9
+    climb = np.interp(way, [0, 34, way[-1] - 21, way[-1] - 12, way[-1]], [first, first + 0.3, last + 1.5, last + 1.25, last]) + 0.5 * np.sin(way / 9.5) * smooth(30, 60, way) * smooth(way[-1] - 14, way[-1] - 40, way)
+    climb = np.convolve(np.pad(climb, 5, mode="edge"), np.ones(11) / 11, "valid")
+    rise = (climb - (first + (last - first) * way / way[-1])) * smooth(0, 6, way) * smooth(0, 6, way[-1] - way)
+    line = np.column_stack([line, rise, wide.clip(4.4, 8.0) - 0.7 * smooth(12, 2, way), high.clip(5.8, 9.2), np.full(len(way), 0.72)])
+
+    def relief(way, side, plan):
+        """Mud that the river left, with two ruts in it, higher along the walls."""
+        edge = np.abs(side)
+        mud = 0.10 * noise(plan, 5, 31, 2) + 0.03 * noise(plan, 1.1, 33, 2)
+        ruts = -0.09 * np.exp(-((edge - 0.24 - 0.05 * noise(np.stack([way, 0 * way], -1), 12, 35)) / 0.075) ** 2) * smooth(-0.5, 0.4, noise(plan, 9, 37, 2))
+        return mud + ruts + 0.45 * smooth(0.80, 1.0, edge)
+    return Bore(kit, "cave", line, HILL, JOINED, relief)
 
 
 def crust(way, m, p):
@@ -124,7 +154,7 @@ def gully(kit, bore, first, last, seed):
         toward = np.stack([c[:, 0], np.full(len(way), 3.0), c[:, 1]], 1)[:, None]
         if inward(points[:, :12], toward) is None:
             points = points[:, ::-1]
-        kit.skin(points, 1.0, 0.0, points[..., [0, 1]], back=False)
+        kit.skin(points, 1.0, 0.0, np.stack([W, V + out], -1), back=False)
 
 
 def icicles(kit, bore, gaps):
@@ -169,16 +199,20 @@ def daylight(fall, gain=7.0):
 def lava():
     kit = Kit("lava", 31)
     bore, middle, heap = tube(kit)
+    lower = cave(kit)
     fall = Fall(bore.line[middle, :2])
     low, high = 27.0, bore.way[-1] - 32.0
-    print("length", round(bore.way[-1], 1), "mouths", [np.round(bore.frame(s)[0], 1).tolist() for s in (low, high)], "hole", np.round(fall.at, 1))
+    print("cave", round(lower.way[-1], 1), "length", round(bore.way[-1], 1), "mouths", [np.round(bore.frame(s)[0], 1).tolist() for s in (low, high)], "hole", np.round(fall.at, 1))
     kit.part("walls", 0, LINED, chunk=30)
     kit.use(LAVA, 0.55, DARK_LAVA)
-    lining(kit, bore, 0.75, [fall], low - 0.8, high + 0.8, 0.30, rough=crust, walls=5, arch=16)
+    lining(kit, bore, 0.75, [fall, lower], low - 0.8, high + 0.8, 0.30, rough=crust, walls=5, arch=16)
+    lining(kit, lower, 0.75, [bore], CAVE - 0.8, None, 0.30, rough=crust, walls=5, arch=16)
     icicles(kit, bore, [fall])
     kit.part("floor", 0, FLOOR, chunk=30)
     kit.use(LAVA, 0.45, (0.74, 0.74, 0.76))
     floor(kit, bore)
+    kit.use(LAVA, 0.5, SILT)
+    floor(kit, lower, [bore])
     kit.part("mouths", 0, CUTTING)
     kit.use(LAVA, 0.6, DARK_LAVA)
     well(kit, bore, fall)
@@ -186,13 +220,17 @@ def lava():
     brow(kit, bore, high, 1, 17.0, 52)
     gully(kit, bore, 0.3, low + 0.3, 60)
     gully(kit, bore, high - 0.3, bore.way[-1] - 0.3, 70)
+    # This mouth stands in a shaded gorge, which the tracer does not see.
+    kit.use(LAVA, 0.6, GORGE)
+    brow(kit, lower, CAVE, -1, 15.0, 63)
+    gully(kit, lower, 9.6, CAVE + 0.3, 80)
     kit.holes.append((fall.at[0], fall.at[1], 1, 0, WELL + 1.0, WELL + 1.0, WELL + 1.0, 0.0))
-    for a, b in ((0.6, low + 0.2), (high - 0.2, bore.way[-1] - 0.6)):
+    for way, a, b in ((bore, 0.6, low + 0.2), (bore, high - 0.2, bore.way[-1] - 0.6), (lower, 9.8, CAVE + 0.2)):
         for s in np.arange(a, b, 4.0):
             e = min(b, s + 4.0)
-            p, q = bore.plan(bore.row(s), 0.0), bore.plan(bore.row(e), 0.0)
+            p, q = way.plan(way.row(s), 0.0), way.plan(way.row(e), 0.0)
             d, m = unit(q - p), (p + q) / 2
-            kit.holes.append((m[0], m[1], d[0], d[1], np.linalg.norm(q - p) / 2 + 0.15, bore.at(bore.row((s + e) / 2))[3] + 0.5, 0.0, 0.0))
+            kit.holes.append((m[0], m[1], d[0], d[1], np.linalg.norm(q - p) / 2 + 0.15, way.at(way.row((s + e) / 2))[3] + 0.5, 0.0, 0.0))
 
     rng = np.random.default_rng(12)
     for k in range(4):
@@ -207,11 +245,30 @@ def lava():
         side = rng.choice((-1, 1)) * (half - abs(rng.normal(0, 0.35)) - 0.25)
         p = bore.plan(bore.row(s), side)
         kit.place(f"block{i % 4}", p[0], p[1], rng.uniform(0, 6), rng.uniform(0.25, 0.95), -0.05, 0.6)
+    for i in range(44):
+        s = rng.uniform(CAVE + 2, lower.way[-1] - 12)
+        half = lower.at(lower.row(s))[3]
+        p = lower.plan(lower.row(s), rng.choice((-1, 1)) * (half - abs(rng.normal(0, 0.35)) - 0.25))
+        kit.place(f"block{i % 4}", p[0], p[1], rng.uniform(0, 6), rng.uniform(0.25, 0.9), -0.05, 0.6)
     for i in range(46):
         # The heap: big blocks on its far side, so that a line over it stays open.
         a, r = rng.uniform(0, 2 * np.pi), 5.2 * np.sqrt(rng.uniform(0.05, 1))
         big = r * np.sin(a) < -1.2
         kit.place(f"block{i % 4}", heap[0] + r * np.cos(a), heap[1] + r * np.sin(a), rng.uniform(0, 6), rng.uniform(0.5, 1.25) if big else rng.uniform(0.12, 0.26), -0.1, 0.7)
+    # What fell from the walls of the gorge lies at their foot, and the river has rolled some of
+    # it down its bed. The way in and the way out of the pool stay open.
+    river = curve([(-760, -288), (-751, -291.6), (-735, -294.5), (-715, -296), (-695, -297.5), (-672, -301)])
+    foot = curve([(-774, -262.5), (-768, -261), (-761, -262), (-754, -266), (-748, -273), (-741, -280), (-728, -283.5), (-705, -286)])
+    clear = np.vstack([curve([(-742, -307.5), (-758, -304.5), (-768.5, -300.5), (-775.5, -296.6), (-782.5, -293.9)]), curve([(-756, -290.5), (-750, -296), (-744, -304)]), curve([(-742, -307.5), (-718, -311), (-690, -311.5), (-663, -316)])])
+    laid = 0
+    while laid < 34:
+        line, wide = (river, 3.4) if laid < 19 else (foot, 1.0)
+        at, size = line[rng.integers(len(line))] + rng.normal(0, wide, 2), rng.uniform(0.5, 1.5) * (1.9 if laid % 5 == 0 else 1)
+        if np.hypot(*(clear - at).T).min() < 3.4 + size:
+            continue
+        x, z = at + (898, 136)
+        kit.place(f"crag{laid % 3}", np.cos(YAW) * x - np.sin(YAW) * z, np.sin(YAW) * x + np.cos(YAW) * z, rng.uniform(0, 6), size, -0.2 * size, 0.5)
+        laid += 1
     for i in range(110):
         if i < 34:
             a = rng.uniform(0, 2 * np.pi)
