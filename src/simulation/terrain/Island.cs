@@ -175,7 +175,8 @@ internal static partial class Island
     internal static bool Soggy(double x, double z) => new Spot(x, z).Near(States, 4, 3) != 0;
 
     // A lake is drawn and felt down to its very edge, so its level has to reach
-    // a little way under the bank. The spare state byte marks wet ground.
+    // a little way under the bank, but not out into the air where the land falls away.
+    // The spare state byte marks wet ground.
     private static ushort[] Pools(byte[] water)
     {
         var level = new ushort[Coarse * Coarse];
@@ -185,6 +186,8 @@ internal static partial class Island
             Flows[2 * i] = (byte)(water[4 * i + 2] ^ 128);
             Flows[2 * i + 1] = (byte)(water[4 * i + 3] ^ 128);
         }
+        // As in Bare, workers may not wait for this initializer.
+        byte[] relief = Relief;
         for (int pass = 0; pass < 3; pass++)
         {
             var from = (ushort[])level.Clone();
@@ -200,7 +203,9 @@ internal static partial class Island
                         sum += from[at];
                         count++;
                     }
-                    if (count > 0) level[i] = (ushort)(sum / count);
+                    if (count == 0) continue;
+                    int ground = 4 * (i % Coarse + i / Coarse * Fine);
+                    if (pass == 0 || (relief[ground] | relief[ground + 1] << 8) >= sum / count) level[i] = (ushort)(sum / count);
                 }
             });
         }

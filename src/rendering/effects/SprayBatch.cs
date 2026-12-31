@@ -79,9 +79,9 @@ public sealed partial class SprayBatch : MultiMeshInstance3D
         Paint(row, colour, (float)seed, (float)spread, (float)age, (float)density);
     }
 
-    internal static SprayBatch Clouds(int capacity)
+    internal static SprayBatch Clouds(int capacity, int order = 7)
     {
-        var material = WheelSpray.Material("dust", 7);
+        var material = WheelSpray.Material("dust", order);
         material.SetShaderParameter("billow", GD.Load<Texture2D>("res://assets/sky/billow.png"));
         return new(capacity, new QuadMesh(), material);
     }
