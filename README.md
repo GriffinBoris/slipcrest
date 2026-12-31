@@ -13,16 +13,14 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.37.0
+## New in 0.38.0
 
-- You hold the slide. The bars no longer steer against it for you. Hold gas, brake and full steer to swing any machine round its nose in a donut, and ease off the brake to open the circle.
-- Tires that slide through sand dig in, plow and slow down at any speed instead of gliding. Buried wheels climb out by grip, so rock back and forth.
-- Water pushes on the wheels. Machines wade, plow and skim by speed, and leave a wake with foam and spray. Real surf rolls onto Kestrel Beach and Whaleback Dunes, with lulls to ride out in.
-- All six engines sound fuller and climb smoothly through three long gears. The turbo and the truck's supercharger whistle faintly. The ticking, clanking and wind rush are gone, and ground and water sounds are quieter.
-- In the air you can only tilt a machine as far as your body reaches. Hold the rear brake with a direction to throw a flip, spin or whip.
-- Sandstorms form in different places, wander and fall apart, and rise out of blowing dust instead of a hard edge.
-- The drop zone map, pause menu, vehicle changes and first ride no longer freeze for long.
-- Online riders share the same clock, tracks and holes. Everyone needs 0.37.0.
+- A new island replaces the desert. High dunes, five kilometres of beach, a volcano with a lava tunnel, sandstone canyons, woods, lakes, mudflats and salt pans lie on one map, with tracks between them. Look for the shipwreck, the lighthouse and the old gun rooms.
+- Waves curl over the bars and crash. Small sets roll in, big ones reach six metres, and the lip can throw you off. Wait for the lull to ride out. The tide covers and uncovers the sandbars.
+- Every ground flies differently. Sand rises as a tall sheet, dry dirt as a cloud with clods, damp soil as dark crumbs, mud as lumps and strings, and water as sheets that break into drops.
+- Try the new driving on the dirt bike under **Settings → Driving**. The stick is the front wheel at any speed, the drift button is just the rear brake, and you flip by leaning. Classic stays the default, and online rides use Classic.
+- The camera no longer stands still while you drive on, and birds no longer flash white.
+- Tracks reach other riders online with half the data. Everyone needs 0.38.0.
 
 ## Play
 
