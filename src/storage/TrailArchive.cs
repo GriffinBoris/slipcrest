@@ -17,7 +17,7 @@ public partial class TrailArchive : RefCounted
             && file.Store32(unchecked((uint)GD.Hash(compressed))) && file.StoreBuffer(compressed);
     }
 
-    public static bool Block(FileAccess file, byte[] data) => Write(file, data.Length, GD.Compress(data, Zstd));
+    private static bool Block(FileAccess file, byte[] data) => Write(file, data.Length, GD.Compress(data, Zstd));
 
     private static byte[]? Read(FileAccess file, uint raw, int maxRaw)
     {
@@ -47,7 +47,7 @@ public partial class TrailArchive : RefCounted
         for (int i = 0; i < cold; ++i)
         {
             var key = keys[i].AsVector2I();
-            if (!Write(file, sand.PatchBytes(key), sand.EncodedPatch(key))) return false;
+            if (!Write(file, SandSimulation.Block, sand.EncodedPatch(key))) return false;
             if (file.GetError() != Error.Ok) return false;
         }
         const int batch = 16;
@@ -61,7 +61,7 @@ public partial class TrailArchive : RefCounted
                 i => buffers[i] = encode(tiles[i]));
             for (int i = 0; i < count; ++i)
             {
-                if (!Write(file, sand.PatchBytes(tiles[i]), buffers[i])) return false;
+                if (!Write(file, SandSimulation.Block, buffers[i])) return false;
                 if (file.GetError() != Error.Ok) return false;
             }
         }
@@ -125,7 +125,7 @@ public partial class TrailArchive : RefCounted
             var key = value.AsVector2I();
             if (!seen.Add(key)) return null;
             uint count = file.Get32();
-            if (count is not (SandSimulation.Legacy or SandSimulation.Block)) return null;
+            if (count != SandSimulation.Block) return null;
             var block = Read(file, count, (int)count);
             if (block == null) return null;
             var layer = GD.Decompress(block, (int)count, Zstd);
@@ -134,7 +134,7 @@ public partial class TrailArchive : RefCounted
             {
                 saved.Bytes += block.Length;
                 if (saved.Bytes > sand.MaxColdBytes) return null;
-                saved.Archived.Add((key, block, count == SandSimulation.Legacy, SandSimulation.Relief(layer)));
+                saved.Archived.Add((key, block, SandSimulation.Relief(layer)));
             }
             else saved.Patches.Add(SandSimulation.Decode(key, layer, false));
         }

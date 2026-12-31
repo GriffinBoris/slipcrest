@@ -338,19 +338,9 @@ public partial class Sand : RefCounted
         return soil.Normal(x, z, d);
     }
 
-    public int patch_bytes(Vector2I key)
-    {
-        return soil.PatchBytes(key);
-    }
-
     public byte[] encoded_patch(Vector2I key)
     {
         return soil.EncodedPatch(key);
-    }
-
-    public static GArray images(byte[] raw)
-    {
-        return (GArray)SandSimulation.Images(raw);
     }
 
     public GArray read_patch(Vector2I key)

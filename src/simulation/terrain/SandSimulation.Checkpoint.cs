@@ -42,12 +42,12 @@ public partial class SandSimulation
     internal sealed class Checkpoint
     {
         internal readonly List<Patch> Patches = new();
-        internal readonly List<(Vector2I Key, byte[] Data, bool Legacy, float Relief)> Archived = new();
+        internal readonly List<(Vector2I Key, byte[] Data, float Relief)> Archived = new();
         internal readonly List<Slough> Fronts = new();
         internal readonly List<(Motion Motion, Load Load)> Grains = new();
         internal readonly List<Vector2I> Pending = new();
         internal GArray Marks = null!, Keys = null!;
-        internal GArray? Wind;
+        internal GArray Wind = null!;
         internal double Clock, Release;
         internal long Bytes;
         internal ulong Random;
@@ -67,7 +67,7 @@ public partial class SandSimulation
             var info = GD.BytesToVar(header);
             if (info.VariantType != GType.Array) return false;
             using var data = info.AsGodotArray();
-            if (data.Count is not (5 or 6) || !Number(data[0])) return false;
+            if (data.Count != 6 || !Number(data[0])) return false;
             for (int i = 1; i < data.Count; i++)
                 if (data[i].VariantType != GType.Array) return false;
             Clock = data[0].AsDouble();
@@ -91,7 +91,7 @@ public partial class SandSimulation
             {
                 if (parcel.VariantType != GType.Array) return false;
                 using var row = parcel.AsGodotArray();
-                if (row.Count is not (6 or 8 or 9) || !Vector(row[0]) || !Vector(row[1]) ||
+                if (row.Count is not (8 or 9) || !Vector(row[0]) || !Vector(row[1]) ||
                     !Number(row[2]) || !Point(row[3]) || !Number(row[4]) || !Number(row[5])) return false;
                 var motion = new Motion
                 {
@@ -101,12 +101,9 @@ public partial class SandSimulation
                     Age = row[5].AsDouble()
                 };
                 var load = new Load { Amount = row[2].AsDouble(), Spread = row[3].AsVector2(), Fineness = -1 };
-                if (row.Count >= 8)
-                {
-                    if (!Number(row[6]) || row[6].AsDouble() is < 0 or > 1 || row[7].VariantType != GType.Bool) return false;
-                    load.Moisture = row[6].AsDouble();
-                    load.Bounced = row[7].AsBool();
-                }
+                if (!Number(row[6]) || row[6].AsDouble() is < 0 or > 1 || row[7].VariantType != GType.Bool) return false;
+                load.Moisture = row[6].AsDouble();
+                load.Bounced = row[7].AsBool();
                 if (row.Count == 9)
                 {
                     if (!Number(row[8]) || row[8].AsDouble() is < 0 or > 1) return false;
@@ -114,22 +111,17 @@ public partial class SandSimulation
                 }
                 Grains.Add((motion, load));
             }
-            // Earlier trails had no active slope or wind schedule.
-            if (data.Count == 5) return true;
             using var state = data[5].AsGodotArray();
-            if (state.Count is not (6 or 8 or 9) || state[0].VariantType != GType.Int || !Number(state[1]) ||
+            if (state.Count is not (8 or 9) || state[0].VariantType != GType.Int || !Number(state[1]) ||
                 state[2].VariantType != GType.Array || state[3].VariantType != GType.Array ||
                 !Range(state[4], maxResident + 1) || !Range(state[5], 50)) return false;
             Random = unchecked((ulong)state[0].AsInt64());
             Release = state[1].AsDouble();
             Lane = state[4].AsInt32();
             LocalLane = state[5].AsInt32();
-            if (state.Count >= 8)
-            {
-                if (state[6].VariantType != GType.Bool || state[7].VariantType != GType.Bool) return false;
-                Grouped = state[6].AsBool();
-                Busy = state[7].AsBool();
-            }
+            if (state[6].VariantType != GType.Bool || state[7].VariantType != GType.Bool) return false;
+            Grouped = state[6].AsBool();
+            Busy = state[7].AsBool();
             if (state.Count == 9)
             {
                 if (state[8].VariantType != GType.Array) return false;
@@ -180,11 +172,7 @@ public partial class SandSimulation
         Reset(_owner);
         Clock = saved.Clock;
         SampleAir(saved.Storm, saved.FrontsEnabled, saved.Offset, saved.Seed);
-        foreach (var (key, block, legacy, relief) in saved.Archived)
-        {
-            Archive(key, block, relief);
-            if (legacy) _legacy.Add(key);
-        }
+        foreach (var (key, block, relief) in saved.Archived) Archive(key, block, relief);
         foreach (var patch in saved.Patches) Register(patch);
         _slides.Clear();
         foreach (var front in saved.Fronts) _slides.Add(front);
@@ -196,7 +184,6 @@ public partial class SandSimulation
             Tossed += load.Amount;
         }
         foreach (var cell in saved.Pending) Wake(cell);
-        if (saved.Wind == null) return;
         _random.State = saved.Random;
         ReleaseTime = saved.Release;
         RestoreWind(saved.Wind, saved.Lane, saved.LocalLane);

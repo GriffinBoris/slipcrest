@@ -160,7 +160,6 @@ func run():
 	damage_check(store)
 	long_ride(store)
 	short_pause(store)
-	legacy_tracks(store)
 	remove_test_files(store)
 	print("Sessions: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
@@ -339,26 +338,3 @@ func long_ride(store):
 		"second pass hardens the existing floor")
 	world.Reset()
 	expect(world.cold_bytes == 0 and world.archived.is_empty(), "reset clears cold cache")
-
-
-func legacy_tracks(store):
-	# The old five-field header is followed by independently compressed
-	# signed height + density images, with no saved slide or wind state.
-	var world = Sand.new()
-	world.add(Vector2i(19, 4), -.08, .53, false)
-	var key := Vector2i.ZERO
-	var height: PackedByteArray = world.tiles[key].get_data()
-	var packing: PackedByteArray = world.packing[key].get_data()
-	var file := FileAccess.open(store.path_for(993), FileAccess.WRITE)
-	file.store_32(0x53435401)
-	file.store_32(993)
-	Archive.Block(file, var_to_bytes([12., [], [key], [], []]))
-	Archive.Block(file, height + packing)
-	file.close()
-	world.Reset()
-	expect(store.restore(world, 993), "open a 0.9 track file")
-	expect(
-		world.tiles.has(key) and world.tiles[key].get_data() == height
-		and world.packing[key].get_data() == packing and world.clock == 12.,
-		"old suspended time, depth and density survive an upgrade"
-	)
