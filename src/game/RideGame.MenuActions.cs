@@ -230,11 +230,17 @@ public partial class RideGame
                 Machine m = mValue.As<Machine>();
                 // spawn() takes the ground contact below the center of mass.
                 // Saving the center itself shifts the start downhill on each retry.
+                // The height only tells a tunnel from the hill above it.
                 Vector3 foot = m.p - m.basis.Y * (float)m.com;
                 markers.Add(new GArray { new Vector2(foot.X, foot.Z), Math.Atan2(m.basis.Z.X, m.basis.Z.Z), (double)m.p.Y });
             }
             saved_marks = markers.Duplicate(true);
-            save_tracks();
+            // The mark holds until the game closes. Stay here for another try.
+            if (!save_tracks())
+            {
+                notify_user("Could not save the start  •  It only lasts until you quit");
+                return;
+            }
             notify_user("Start marked  •  Find it under Drop zone");
             resume();
         }
