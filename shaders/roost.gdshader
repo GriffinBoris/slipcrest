@@ -126,7 +126,9 @@ void fragment(){
 	// saturated and the thin top lets it through. Slices that share the soil where the sheet
 	// folds are each as dark as all of them. A strip without area has no face, and at the rim
 	// of a triangle the share can run past its corners, so it is held above zero.
-	float deep=exp(-1.05*tau/max(folded,.05)*(1.-.6*goo))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
+	// Bright sand hands the light on from grain to grain, so a thick body of it stays golden.
+	float depth=tau/max(folded,.05)*(1.-.6*goo);
+	float deep=mix(1./(1.+.45*depth),exp(-1.05*depth),max(crumbly,curtain))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
 	// From behind the soil flies at the eye, and only its strands tell it from the ground.
 	deep*=mix(1.,.30+1.0*smoothstep(.22,.74,.55*thread+.45*burst),curtain);
 	// Behind the front curtain stand all the others, and little light comes back from there.
