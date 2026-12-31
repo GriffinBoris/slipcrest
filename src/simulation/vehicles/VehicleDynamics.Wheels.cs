@@ -208,7 +208,8 @@ public partial class VehicleDynamics
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double cohesion = (double)layers.Y * layers.Z;
-                w.sink = Sink(w, reach - w.compression, approach, cohesion, surfaceCut, driven);
+                double mud = Slurry(wash);
+                w.sink = Sink(w, reach - w.compression, approach, cohesion, mud, wash.Bottom + surfaceCut, driven);
                 // Hard rock supports a tire as soon as the overlying
                 // sediment is exhausted, including in a refilled rut.
                 if (w.sink - surfaceCut > TerrainField.ThinCover)
@@ -232,7 +233,8 @@ public partial class VehicleDynamics
                 // The leg carries both the ground and the water. A tire that rides
                 // up on the water presses less and less on the bed and loses its
                 // grip there as it goes.
-                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X), water, (motion - _current).Dot(_face));
+                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X), Cling(w, mud),
+                    water, (motion - _current).Dot(_face));
                 double strut = Strut - load * up - Float * basis.Y.Y;
                 w.bend = Bend;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
@@ -246,9 +248,9 @@ public partial class VehicleDynamics
                 if (_wear)
                     w.tread_loss = Min(1, w.tread_loss + _dt * .006 * Smooth(3, 28, Abs(slip) + Abs(side)) * Min(1, relative));
                 double plow = w.sink / radius;
-                double mud = Slurry(wash);
                 _mire += mud / _wheels.Length;
                 var grip = Traction(driven, layers, Max(0, -surfaceCut), slip, side, along, w.area, plow, load, cohesion, flow, mud,
+                    Bite(w, along, w.sink - surfaceCut, wash.Bottom),
                     paved ? 0 : sand.Cover(center.X, center.Z), paved ? 0 : sand.Salt(center.X, center.Z), plane, w.tread_loss,
                     (contactNormal - plane).Dot(left), w.side_force, w.caught, berm, basis.Z, engine);
                 if (!paved) grip *= (float)sand.Grip(center.X, center.Z, wash);
@@ -263,6 +265,8 @@ public partial class VehicleDynamics
                     push = tire.Dot(fwd) + rolling;
                 }
                 else w.stand = w.hit;
+                var mire = Mire(w, mud, along, side, load);
+                tire += fwd * (float)mire.Ahead + left * (float)mire.Left;
                 var body = n * (float)load + basis.Y * (float)strut + _face * (float)Float;
                 Force += body + tire;
                 double lever = radius * Mix(.53, 1, Min(1, Wall));
@@ -296,7 +300,7 @@ public partial class VehicleDynamics
             else
             {
                 w.sink = w.caught = w.side_force = w.loose = w.moisture = w.strike = 0;
-                Carry(w, double.NegativeInfinity, motion.Y, 1, (w.front ? nose : tail) * Sign(w.anchor.X), water, (motion - _current).Dot(_face));
+                Carry(w, double.NegativeInfinity, motion.Y, 1, (w.front ? nose : tail) * Sign(w.anchor.X), 0, water, (motion - _current).Dot(_face));
                 var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + _face * (float)Float;
                 Force += leg;
                 Moment += (arm + basis.Y * (float)w.compression).Cross(leg);

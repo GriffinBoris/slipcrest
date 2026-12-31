@@ -55,7 +55,7 @@ public partial class PoseCodec : RefCounted
         new(0,120000,w=>w.force,(w,x)=>w.force=x),
         new(-280,280,w=>w.shear,(w,x)=>w.shear=x),
         new(-200,200,w=>w.lateral_slip,(w,x)=>w.lateral_slip=x),
-        new(0,.19f,w=>w.sink,(w,x)=>w.sink=x),
+        new(0,.29f,w=>w.sink,(w,x)=>w.sink=x),
         new(0,1,w=>w.loose,(w,x)=>w.loose=x),
         new(0,1,w=>w.moisture,(w,x)=>w.moisture=x),
         new(0,1.5f,w=>w.caught,(w,x)=>w.caught=x),
@@ -185,7 +185,7 @@ public partial class PoseCodec : RefCounted
             var roost = Read(fields, 3);
             if (!Valid(Wheel, fields[6..]) || roost.Length() > 40 || fields[6] < -w.sag - .0001
                 || fields[6] > w.travel + .0001 || fields[8] > 75 / w.radius + .001
-                || fields[9] > 25 * weight + .1 || fields[12] > w.radius * .39 + .0001) return false;
+                || fields[9] > 25 * weight + .1 || fields[12] > w.radius * VehicleDynamics.Swallow + .0001) return false;
             if ((flags & (16 << i)) != 0)
             {
                 // A contact precedes the pose by one physics tick. A deep
