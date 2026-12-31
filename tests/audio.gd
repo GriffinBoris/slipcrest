@@ -43,6 +43,7 @@ func test():
 	for kind in 6:
 		await motor_test(ground, kind)
 	await surroundings(ground)
+	await nightfall()
 	var deadline := Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < deadline:
 		retiring = retiring.filter(func(playback): return playback.get_ref() != null)
@@ -171,6 +172,30 @@ func pitch_test(motor, machine, kind: int):
 			on = maxf(on, match_at.call(cycle * (1. + i * .0025)))
 			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 1, 4, 2, 2, 4][kind]))
 		expect(on > .25 and on > off + .15, "machine %d repeats with its revs at %d: %.2f against %.2f" % [kind, rpm, on, off])
+
+
+# The sky says when it is night, whichever weather brought it.
+func nightfall():
+	var g = preload("res://src/main.tscn").instantiate()
+	g.demo = true
+	root.add_child(g)
+	g.launch()
+	var m = g.riders[0]
+	m.spawn(spec.PlaceAt(spec.PlaceIds[11]))
+	var motor = Sound.new()
+	g.add_child(motor)
+	motor.setup(0, -1)
+	for player in motor.players:
+		retiring.append(weakref(player.get_stream_playback()))
+	for step in [[0, 0., false], [2, 0., true], [4, 0., false], [4, 180., true]]:
+		g.weather = step[0]
+		g.desert.conditions(step[0], step[1], [])
+		motor.mix_engine(m, .1, true)
+		expect((motor.Level("night") > 0.) == step[2] and (motor.Level("day") > 0.) != step[2],
+			"weather %d after %d s sounds like %s" % [step[0], step[1], "night" if step[2] else "day"])
+	motor.stop()
+	await process_frame
+	g.free()
 
 
 func surroundings(ground):
