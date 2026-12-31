@@ -22,7 +22,8 @@ varying flat vec3 front;
 varying flat vec4 pick;    // two sides, the view from above, share of the second side
 varying flat vec4 turn;    // sine and cosine from each side to the camera
 varying flat vec4 frame;   // plant, neighbours, stretch
-varying flat vec4 blend;   // above, share of its pixels, rise of the view, width over height
+varying flat vec4 blend;   // above, share of the far form, rise of the view, width over height
+varying flat float kept;   // from one down to zero at the end of its range
 varying flat float plain;   // small on screen: one side per pixel is enough
 varying vec2 at;
 
@@ -36,12 +37,12 @@ void vertex(){
 	plain=id>=8 || d>170.?1.:0.;
 	float take=handover(d,INSTANCE_CUSTOM.z*nearness*(shadow_card?SHADOW_SHARE:1.));
 	// Each plant is gone at a distance of its own, and thins out on the way there.
-	take=min(take,1.-smoothstep(.72,1.,d/(INSTANCE_CUSTOM.w*far_scale)));
-	if(shadow_card)take*=step(d,150.);
+	kept=1.-smoothstep(.72,1.,d/(INSTANCE_CUSTOM.w*far_scale));
+	if(shadow_card)kept*=step(d,150.);
 	vec3 up=vec3(0.,1.,0.);
 	vec2 stretch=vec2(length(dx),MODEL_MATRIX[1].y);
 	VERTEX=root-vec3(0.,300.,0.);
-	if(take>0.){
+	if(take>0. && kept>0.){
 		vec3 middle=root+up*(size.y*stretch.y);
 		vec3 toward=shadow_card?key_ray:normalize(eye-middle);
 		front=normalize(vec3(toward.x,0.,toward.z)+vec3(0.,0.,.00001));
@@ -91,7 +92,7 @@ void fragment(){
 	if(screen_door(FRAGCOORD.xy)>=blend.y)discard;
 	if(shadow_card){
 		ALPHA=texture(paint,vec3(.5+.5*at.x,.5-.5*at.y,pick.w<.5?pick.x:pick.y)).a;
-		ALPHA_SCISSOR_THRESHOLD=.4;
+		ALPHA_SCISSOR_THRESHOLD=mix(1.01,.4,kept);
 	}else{
 		int id=int(frame.x+.5);
 		vec2 dx=dFdx(at)*.5,dy=dFdy(at)*.5;
@@ -161,6 +162,6 @@ void fragment(){
 		// Small mips average thin twigs with the gaps between them. A lower
 		// threshold there keeps the outline as wide as the plant.
 		float texel=length(vec2(length(dx),length(dy)))*float(textureSize(paint,0).x);
-		ALPHA_SCISSOR_THRESHOLD=mix(.44,.26,smoothstep(1.2,9.,texel));
+		ALPHA_SCISSOR_THRESHOLD=mix(1.01,mix(.44,.26,smoothstep(1.2,9.,texel)),kept);
 	}
 }

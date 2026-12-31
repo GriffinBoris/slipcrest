@@ -11,10 +11,9 @@ uniform float ring=3.;   // Tufts in a cell beyond the close ones
 #include "res://shaders/lumps.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
-#include "res://shaders/crossfade.gdshaderinc"
 varying vec3 tint;
 varying float thin;
-varying flat float kept; // Share of its pixels
+varying flat float kept; // From one down to zero at the end of its range
 // The picture of a painted tuft, or a layer below zero for a single blade.
 varying vec3 art;
 const float SPACING=.35;
@@ -33,8 +32,10 @@ void vertex(){
 	vec2 p=(cell+mix(heart,loose,painted?.86:.52))*SPACING;
 	vec2 scattered=(cell+loose)*SPACING;
 	float dist=length((cell+.5)*SPACING-origin);
-	kept=1.-smoothstep(.62,.98,dist/reach);
-	if(!painted || -index>ring)kept*=1.-smoothstep(2.4,3.8,dist);
+	// Every tuft goes at a distance of its own, or all of them would thin out in one ring.
+	float turn=grain(seed+147.);
+	kept=1.-smoothstep(mix(.60,.86,turn),mix(.72,.98,turn),dist/reach);
+	if(!painted || -index>ring)kept*=1.-smoothstep(mix(2.,3.5,turn),mix(2.6,4.1,turn),dist);
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
 	Land land=Land(vec4(0.),vec4(0.),0.);
@@ -82,7 +83,7 @@ void vertex(){
 			push=wind_push(p,SHRUBS)*(tall*up*up*(painted?.16:.24)*(1.-worn));
 			float width=.0030*(1.+.8*size)*(1.-pow(up,1.6))+.0002;
 			// Never thinner than a fraction of a pixel, or it breaks into dots.
-			width=max(width,.00052*dist*(1.-up*.8));
+			width=max(width,.00052*dist*(1.-up*.8))*kept;
 			if(painted){
 				bool herb=grain(cell+131.)<.10+.12*(1.-lush);
 				if(herb)tall*=.72;
@@ -102,7 +103,7 @@ void vertex(){
 			thin=.62;
 		}else if(settled<litter*(.16+.74*smoothstep(.02,.40,crowns.g+.35*crowns.r))*(1.-worn)){
 			// Fallen leaves, curled at the edges and mostly flat on the peat.
-			float leaf=.016+.026*size*size;
+			float leaf=(.016+.026*size*size)*kept;
 			float up=part.y;
 			float shape_width=sin(PI*clamp(up*.92+.05,0.,1.))*.46;
 			shape.xz=lean*((up-.5)*2.*leaf)+side*(part.x*shape_width*leaf);
@@ -120,7 +121,6 @@ void vertex(){
 }
 
 void fragment(){
-	if(screen_door(FRAGCOORD.xy)>=kept)discard;
 	NORMAL=FRONT_FACING?NORMAL:-NORMAL;
 	if((mat3(INV_VIEW_MATRIX)*NORMAL).y<0.)NORMAL=-NORMAL;
 	ALBEDO=tint;
@@ -133,7 +133,8 @@ void fragment(){
 		NORMAL=spray_normal(art,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*1.5,VIEW);
 	}
 	ALPHA=cover;
-	ALPHA_SCISSOR_THRESHOLD=.34;
+	// A painted tuft that goes loses its thinnest hairs first and stays as tall as it was.
+	ALPHA_SCISSOR_THRESHOLD=mix(1.01,.34,kept);
 	ROUGHNESS=.80;
 	SPECULAR=.14;
 	BACKLIGHT=ALBEDO*thin;
