@@ -12,7 +12,7 @@ internal static class Breakers
     // beach and the outermost bar. Far away every second point along a piece and two
     // fifths of the spray will do.
     private const int Long = 32, Across = 31, Waves = 5, Wide = 1024, Thrown = 640, Spare = 256;
-    private const float Seen = 330, Close = 80, Skew = 1.5f;
+    private const float Seen = 330, Close = 10, Skew = 1.5f;
 
     internal static void Stand(Node3D parent, ShaderMaterial water, ShaderMaterial spray)
     {
