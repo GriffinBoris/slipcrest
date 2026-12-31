@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, skip_vertex_transform;
+render_mode blend_mix, depth_draw_always, cull_back, skip_vertex_transform;
 // The solid pieces in the plume of a tire: crumbs of soil, or mud drawn out into beads
 // and strings. They fly with the strip that they belong to, so nothing more is sent.
 // VERTEX is a point on a ball. UV.x is the turn of the piece when little is thrown and UV.y
@@ -99,5 +99,7 @@ void fragment(){
 	AO_LIGHT_AFFECT=.55;
 	ROUGHNESS=mix(mix(1.,.72,finish.z),.30,finish.x);
 	SPECULAR=mix(mix(.08,.35,finish.z),.42,finish.x);
+	// Drawn in one pass, without a depth pass before it. Its vertices are the cost.
+	ALPHA=1.;
 	BACKLIGHT=pigment*.30;
 }

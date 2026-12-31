@@ -22,11 +22,11 @@ public partial class WheelSpray : Node3D
     private Vector3 _previous;
     private ShaderMaterial? _shade;
     public SprayBatch Sheets { get; } = new(Capacity, null, null);
-    public SprayBatch Lumps { get; } = new(Capacity, null, Material("lump", 0));
+    public SprayBatch Lumps { get; } = new(Capacity, null, Material("lump", -1));
     public SprayBatch Water { get; } = new(Capacity, null, Material("splash", 3));
     /// <summary>The crown and the column of a fall, which carry more single drops.</summary>
     public SprayBatch Falls { get; }
-    public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", 0));
+    public SprayBatch Clods { get; } = new(ClodCount, null, Material("clod", -1));
     public SprayBatch Dust { get; } = SprayBatch.Clouds(DustCount);
 
     internal static ShaderMaterial Material(string name, int priority) =>

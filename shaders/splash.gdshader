@@ -82,26 +82,29 @@ void vertex(){
 		corner=VERTEX.xy;
 		VERTEX=vec3(0.);
 		if(UV.x<air*(.3+.7*full) && age>.004){
-			float share=fract(UV.x+lot+.08*r.y),side=r.z+s.y-1.;
+			// One in four has come loose. Its drops fly wide around the rest, each cluster its own way.
+			bool loose=fract(r.w*7.3)<.25;
+			float share=fract(UV.x+lot+.08*r.y),side=(r.z+s.y-1.)*(loose ? 1.7 : 1.);
 			float high=share<.5 ? sqrt(.5*share) : 1.-sqrt(.5-.5*share);
 			high=pushed(open) ? high*.8 : .14+.86*high;
-			vec3 begin=mix(from,to,k),kick=mix(kick0,kick1,clamp(k,0.,1.)),own_kick=kick*mix(.84,1.12,s.z);
+			vec3 begin=mix(from,to,k),kick=mix(kick0,kick1,clamp(k,0.,1.)),own_kick=kick*(loose ? mix(.70,1.32,s.z) : mix(.84,1.12,s.z));
 			vec3 p=fly(begin,own_kick,left,open,girth,age,high,side,1.),middle_way=fly(begin,kick,left,open,girth,age,.45,0.,1.);
 			vec3 way=launch(own_kick,left,open,high,side)*exp(-slowed(high,1.)*age);
 			way.y-=9.81*age;
 			vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 			vec2 along=normalize(pace.xy+vec2(1e-4));
-			float grown=.05+.06*s.w+(.030+.045*r.w)*length(way)*min(age,.8);
+			float grown=(.05+.06*s.w+(.030+.045*r.w)*length(way)*min(age,.8))*(loose ? 1.5 : 1.);
 			vec2 size=grown*vec2(1.+min(2.2,.20*length(pace.xy)),.9);
 			// The core is solid. Towards its rim and its top a throw breaks up.
 			float cover=full*(1.7-.7*abs(side)-1.6*abs(high-.45))*smoothstep(.004,.05,age)*(1.-smoothstep(1.2,1.9,age))*smoothstep(1.5,4.5,-seen.z);
+			if(loose) cover=min(cover,.34);
 			if(cover>.01 && p.y-from.y>-.12-size.y && seen.z<-.5){
 				flow=corner*size;
 				vec2 put=along*flow.x+vec2(-along.y,along.x)*flow.y;
 				seen.xy+=put;
 				vec3 at=(INV_VIEW_MATRIX*vec4(seen,1.)).xyz,off=at-middle_way;
 				// Some of it is still drawn out into strings.
-				cells=vec3(size.y*(2./ACROSS)*vec2(1.25+3.*smoothstep(.6,.9,s.x),1.),floor(r.y*97.));
+				cells=vec3(size.y*(2./ACROSS)*vec2(1.25+1.3*smoothstep(.6,.9,s.x),1.),floor(r.y*97.));
 				// The side of the throw that is turned to the sun is white, the other lies in its shade.
 				state=vec4(cover,at.y-from.y,age,.5+.5*dot(off,key_ray)/(.10+.16*length(kick)*age+.5*open.x*age));
 				vec3 still=off+begin-vec3(64.*floor(from.x/64.),from.y,64.*floor(from.z/64.));
