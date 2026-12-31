@@ -8,10 +8,10 @@ internal enum Clip
 {
     Mx_Idle, Mx_Pull, Mx_Start, Atv_Idle, Atv_Pull, Atv_Start, Rail_Idle, Rail_Pull, Rail_Start,
     Twin_Idle, Twin_Pull, Twin_Start, Utv_Idle, Utv_Pull, Utv_Start, Truck_Idle, Truck_Pull, Truck_Start,
-    Shift, Clutch_In, Valve, Spool,
+    Shift, Clutch_In, Valve, Spool, Blower,
     Sand_Slow, Sand_Fast, Carve, Packed, Salt, Rock, Gravel, Mud, Spin, Shallow, Deep, Plane,
     Roost, Scatter, Suction, Clods, Entry, Exit,
-    Shock, Bottom, Top, Light, Medium, Heavy, Sand_Hit, Rock_Hit, Metal_Hit, Fall,
+    Shock, Bottom, Light, Medium, Heavy, Sand_Hit, Rock_Hit, Metal_Hit, Fall,
     Gull, Raven, Birds, Frogs, Canvas, Flag, Crest, Tremor, Breach, Collapse, Wings,
     Click, Confirm, Back, Count, Gate, Finish, Record,
     Thunder, Breeze, Gale, Blowing, Surf, Ocean, Creek, Marsh, Leaves, Day, Night, Generator

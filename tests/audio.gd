@@ -71,7 +71,9 @@ func motor_test(ground, kind: int):
 	var seed_state = ground.grains.state
 	machine.rpm = 1400.
 	motor.mix_engine(machine, .1, true)
-	expect(motor.Start() > 0. and motor.Idle() > 0. and motor.Pulling() == 0., "starter and idle")
+	expect(motor.Start() > 0. and motor.Idle() == 0. and motor.Pulling() == 0., "the starter turns first")
+	motor.mix_engine(machine, 1.5, true)
+	expect(motor.Idle() > 0. and motor.Pulling() == 0., "then the engine idles")
 	machine.throttle = 1.
 	machine.rpm = 2600.
 	motor.mix_engine(machine, .5, true)
@@ -96,6 +98,8 @@ func motor_test(ground, kind: int):
 	motor.mix_engine(machine, .7, true)
 	if kind == spec.MachineUtv:
 		expect(motor.Level("spool") > .01 and motor.Level("spool") < .1 * motor.Pulling(), "a faint compressor follows boost")
+	if kind == spec.MachineTruck:
+		expect(motor.Level("blower") > .02 and motor.Level("blower") < .2 * motor.Pulling(), "a faint supercharger follows the crank")
 	machine.throttle = 0.
 	motor.mix_engine(machine, .3, true)
 	expect(motor.Pulling() < power * .75, "a shut throttle quiets the exhaust")
@@ -139,6 +143,7 @@ func motor_test(ground, kind: int):
 
 
 # The strongest repeat in the rendered engine must be the one its revs ask for.
+# A lumpy V8 varies from cycle to cycle, so listen to two dozen of them.
 func pitch_test(motor, machine, kind: int):
 	machine.throttle = 1.
 	machine.gear_wait = 0.
@@ -147,12 +152,12 @@ func pitch_test(motor, machine, kind: int):
 		machine.rpm = rpm
 		motor.Render(machine, 22050, false)
 		var beat: float = motor.Beat()
-		var samples: PackedVector2Array = motor.Render(machine, 22050, false)
+		var samples: PackedVector2Array = motor.Render(machine, 88200, false)
 		var match_at := func(lag: float) -> float:
 			var sum := 0.
 			var a := 0.
 			var b := 0.
-			for i in range(0, 12000, 5):
+			for i in range(0, 80000, 33):
 				var x := samples[i].x + samples[i].y
 				var y := samples[i + int(lag)].x + samples[i + int(lag)].y
 				sum += x * y

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Hand compressed textures from one build to the next.
+"""Hand compressed textures from one build to the next, or share the work between machines.
 
-save FOLDER  Copy the imported textures and a list of what each came from.
-load FOLDER  Put back the ones whose picture and import settings are unchanged.
+save FOLDER          Copy the imported textures and a list of what each came from.
+load FOLDER          Put back the ones whose picture and import settings are unchanged.
+compress FOLDER N/M  Compress share N of M of the ones still missing, counting from 1.
 
 Godot notices an edited picture by itself, but not an edited import setting.
 Anything that differs is left out here, so Godot has to compress it again.
@@ -12,6 +13,7 @@ from pathlib import Path
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -42,14 +44,14 @@ def outputs(path):
     return sorted(names | {stem + ".md5" for stem in stems})
 
 
-def save(folder):
+def save(folder, imported=IMPORTED):
     folder.mkdir(parents=True)
     kept = {}
     for path, source in sources().items():
         files = outputs(path)
-        if files and all((IMPORTED / name).is_file() for name in files):
+        if files and all((imported / name).is_file() for name in files):
             for name in files:
-                shutil.copy2(IMPORTED / name, folder / name)
+                shutil.copy2(imported / name, folder / name)
             kept[path] = source
     (folder / "sources.json").write_text(json.dumps(kept, indent=1))
     print(f"Saved {len(kept)} textures.")
@@ -68,7 +70,44 @@ def load(folder):
     print(f"Reused {reused} of {len(current)} textures. Godot will compress the other {len(current) - reused}.")
 
 
+def effort(path):
+    """Pixels to compress for a graphics card. Everything else imports in an instant."""
+    head = (ROOT / path).read_bytes()[:24]
+    if "compress/mode=2" not in (ROOT / (path + ".import")).read_text():
+        return 0
+    return int.__mul__(*struct.unpack(">II", head[16:])) if head[1:4] == b"PNG" else 1 << 20
+
+
+def compress(folder, share, shares):
+    """Import a project that holds nothing but this share's pictures."""
+    missing = [path for path in sources() if not all((IMPORTED / name).is_file() for name in outputs(path))]
+    loads, mine = [0] * shares, []
+    # Every machine makes the same split, largest picture first onto the lightest share.
+    for path in sorted(missing, key=lambda path: (-effort(path), path)):
+        lightest = loads.index(min(loads))
+        loads[lightest] += effort(path) + 1
+        if lightest == share - 1:
+            mine.append(path)
+    print(f"Compressing {len(mine)} of {len(missing)} missing textures.", flush=True)
+    bare = folder.with_name(folder.name + "-project")
+    for path in mine:
+        (bare / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / path, bare / path)
+        shutil.copy2(ROOT / (path + ".import"), bare / (path + ".import"))
+    if mine:
+        rendering = re.search(r"^\[rendering\].*?(?=^\[|\Z)", (ROOT / "project.godot").read_text(), re.M | re.S)[0]
+        (bare / "project.godot").write_text("config_version=5\n\n" + rendering)
+        subprocess.run([ROOT / "tools/godot", "--headless", "--path", bare, "--import"], check=True)
+    save(folder, bare / ".godot/imported")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("save", "load"):
-        raise SystemExit(__doc__)
-    {"save": save, "load": load}[sys.argv[1]](Path(sys.argv[2]))
+    match sys.argv[1:]:
+        case ["save", folder]:
+            save(Path(folder).resolve())
+        case ["load", folder]:
+            load(Path(folder).resolve())
+        case ["compress", folder, part] if re.fullmatch(r"[1-9]\d*/[1-9]\d*", part):
+            compress(Path(folder).resolve(), *map(int, part.split("/")))
+        case _:
+            raise SystemExit(__doc__)
