@@ -153,6 +153,11 @@ public partial class SandSimulation : RefCounted
         new(-1, -1), new(1, 1), new(-1, 1), new(1, -1)
     ];
 
+    // Clay holds a much steeper wall than sand, so a rut in mud stays open. But not
+    // everywhere: where it is soft it slumps.
+    private double Hold(Vector2I cell, double level) => Soggy(cell.X * Pitch, cell.Y * Pitch)
+        ? Water(cell.X * Pitch, cell.Y * Pitch, level).Mud * Mix(-.42, 1.68, Smooth(.3, .6, Clay(cell).X)) : 0;
+
     // Fixed work counts make backlog management independent of the GPU
     // and wall clock. Reawakened edges wait until the next physics tick.
     public void Relax(double dt, int budget, bool airborne, bool sliding, bool undercut, long fresh)
@@ -186,7 +191,7 @@ public partial class SandSimulation : RefCounted
             var repair = Stream?.Repair;
             repair?.Queue(cell, -1);
             if (repair is { Active: true } && !repair.Moving(cell)) continue;
-            double offset = _grid.Height(cell), bottom = double.PositiveInfinity, level = 0;
+            double offset = _grid.Height(cell), bottom = double.PositiveInfinity, level = 0, hold = double.NaN;
             bool moved = false;
             foreach (var dir in Neighbours)
             {
@@ -205,12 +210,9 @@ public partial class SandSimulation : RefCounted
                 if (Max(offset, next) < -.22) work++;
                 var donor = diff > 0 ? cell : other;
                 double donorDepth = diff > 0 ? offset : next;
-                // Clay holds a much steeper wall than sand, so a rut in mud stays open.
-                if (Soggy(donor.X * Pitch, donor.Y * Pitch))
-                {
-                    excess -= 1.4 * repose * Water(donor.X * Pitch, donor.Y * Pitch, Max(level, bed + next)).Mud;
-                    if (excess < wake) continue;
-                }
+                if (double.IsNaN(hold)) hold = Hold(cell, level);
+                excess -= repose * hold;
+                if (excess < wake) continue;
                 double compact = _grid.Pressure(donor);
                 if (excess < wake + .0042 * compact) continue;
                 double bond = Bond(donor, donorDepth);

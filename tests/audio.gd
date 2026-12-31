@@ -29,7 +29,7 @@ func test():
 	expect(AudioServer.get_bus_effect(0, 1) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 80, "complete sound library")
+	expect(Sound.LibraryCount() == 84, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
 	for band in 3:
@@ -217,6 +217,31 @@ func surroundings(ground):
 	m.spawn(island.Pool(Vector2(-528., -532.), .35, .4))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("creek") > .01, "running stream")
+	# The river drops into its gorge, and nowhere else.
+	expect(motor.Level("falls") == 0, "no waterfall by the stream")
+	m.spawn(Vector2(-790., -220.))
+	motor.mix_engine(m, .1, true)
+	expect(motor.Level("falls") > .1, "a waterfall in the gorge")
+	# The great geyser: pools bubble all the time, the roar comes with the water and dies away again.
+	var vent: Array = island.Vents()[0]
+	m.spawn(vent[0] + Vector2(40., 0.))
+	var heard := []
+	for since in [-60., 6., 60.]:
+		ground.clock = vent[3] + since - ground.sky_offset
+		motor.mix_engine(m, .1, true)
+		heard.append(motor.Level("geyser"))
+		expect(motor.Level("boil") > .01, "the pools bubble %.0f s from the outbreak" % since)
+	expect(heard[0] < .1 and heard[1] > .3 and heard[2] < .1, "the geyser roars while it throws: %s" % [heard])
+	# The blowhole blasts once with every wave, not once a frame.
+	m.spawn(Vector2(-2270., 1588.))
+	var blasts := 0
+	for i in 200:
+		ground.clock = 100. + i * .1 - ground.sky_offset
+		var before: float = motor.Level("spout")
+		motor.Render(m, 4410, true)
+		blasts += int(motor.Level("spout") > 0. and before == 0.)
+	expect(blasts == 2, "two waves blast twice, heard %d times" % blasts)
+	ground.clock = 0.
 	m.spawn(spec.PlaceAt(spec.PlaceIds[9]))
 	m.v.z = 14.
 	for tick in 15:

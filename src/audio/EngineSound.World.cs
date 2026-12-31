@@ -10,6 +10,9 @@ namespace Slipcrest.Runtime;
 public partial class EngineSound
 {
     private double _wildlife, _weather, _camp, _gust, _roar;
+    // The river drops into its gorge here.
+    private static readonly Vector2 Falls = new(-815, -243);
+    private double _blown;
     private int _count = -1, _gate;
     private bool _finished;
 
@@ -60,9 +63,7 @@ public partial class EngineSound
             marsh = Max(marsh, part * Island.Moisture(ear.X, ear.Y) *
                 Min(1, 1.6 * (Island.Share(ear.X, ear.Y, Soil.Mud) + Island.Share(ear.X, ear.Y, Soil.Litter))));
         }
-        // The same sounds serve a geyser: it bubbles like a stream and roars like a wave.
         var hot = Geyser.Heard(point, m.sand.soil.SeaClock);
-        creek = Max(creek, hot.Boil);
         marsh = Smooth(.15, .7, marsh) * (1 - beach);
         double trees = 0;
         for (int i = -1; i <= 1; i++)
@@ -96,10 +97,12 @@ public partial class EngineSound
         Loop(Clip.Breeze, Bus.World, (.12 + .08 * high) * (1 - wind * .76), .88 + wind * .24);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
         Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
-        Loop(Clip.Surf, Bus.World, .3 * beach + .6 * _roar * Min(1, 4 * sea) + .8 * hot.Roar, 1 - .2 * _roar + .3 * hot.Roar,
-            Bearing(hot.Roar > sea ? hot.Way : -Island.Ashore(point.X, point.Y), .35));
+        Loop(Clip.Surf, Bus.World, .3 * beach + .6 * _roar * Min(1, 4 * sea), 1 - .2 * _roar, Bearing(-Island.Ashore(point.X, point.Y), .35));
         Loop(Clip.Ocean, Bus.World, .28 * sea * (1 - .7 * beach), .93, -.23);
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
+        Loop(Clip.Geyser, Bus.World, .8 * hot.Roar, .8 + .2 * hot.Roar, Bearing(hot.Way, 0));
+        Loop(Clip.Boil, Bus.World, .3 * hot.Boil, .75);
+        Loop(Clip.Falls, Bus.World, .6 * Near(point, Falls, 280), 1, Bearing(Falls - point, 0));
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);
         Loop(Clip.Leaves, Bus.World, .24 * trees, .89 + wind * .22);
         Loop(night ? Clip.Night : Clip.Day, Bus.World, (night ? .14 : .067) * (1 - Max(marsh, sea)));
@@ -109,6 +112,12 @@ public partial class EngineSound
             night && marsh < .3 ? 0 : .17, 7, 23);
         Event(ref _weather, dt, Clip.Thunder, .38 * storm, 14, 40);
         Event(ref _camp, dt, Clip.Canvas, .26 * camp, 4, 12);
+        // The blowhole blasts once with every wave, and that takes its time to come over.
+        double far = point.DistanceTo(Landmarks.Blowhole);
+        var (wave, age, force) = Landmarks.Blast(m.sand.soil.SeaClock - far / 340);
+        if (wave != _blown && age < .3)
+            Hit(Clip.Spout, .7 * force * Near(point, Landmarks.Blowhole, 380), 1.12 - .24 * force, Bearing(Landmarks.Blowhole - point, 0), Bus.World);
+        _blown = wave;
         Event(ref _gust, dt, Clip.Crest, .24 * high * wind, 5, 16);
     }
 

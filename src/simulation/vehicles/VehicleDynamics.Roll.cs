@@ -92,7 +92,7 @@ public partial class VehicleDynamics
             {
                 w.sink = w.caught = w.loose = w.moisture = w.strike = 0;
                 w.stand = default;
-                Carry(w, double.NegativeInfinity, falling.Y, 1, bar, water, (falling - _current).Dot(_face));
+                Carry(w, double.NegativeInfinity, falling.Y, 1, bar, 0, water, (falling - _current).Dot(_face));
                 var spring = basis.Y * (float)(Strut - Float * basis.Y.Y);
                 var leg = spring + _face * (float)Float;
                 Force += leg;
@@ -115,12 +115,12 @@ public partial class VehicleDynamics
                 var layers = paved ? Paved : sand.TireLayers(center.X, center.Z, cut, wash);
                 w.loose = layers.X;
                 w.moisture = layers.Y;
-                double before = w.sink;
-                w.sink = Sink(w, reach - w.compression, approach, (double)layers.Y * layers.Z, cut, !w.front);
+                double before = w.sink, mud = Slurry(wash);
+                w.sink = Sink(w, reach - w.compression, approach, (double)layers.Y * layers.Z, mud, wash.Bottom + cut, !w.front);
                 // Rock carries a tire as soon as the sand over it is spent.
                 if (w.sink - cut > TerrainField.ThinCover)
                     w.sink = Min(w.sink, paved ? TerrainField.ThinCover : sand.SupportDepth(center.X, center.Z, cut));
-                double bed = w.sink / Max(.65, up), deep = w.sink / radius, mud = Slurry(wash);
+                double bed = w.sink / Max(.65, up), deep = w.sink / radius;
                 // Short waves in soft sand pass through the footprint faster than the
                 // leg can follow, and a tire shears off the lip of its own cut. Neither
                 // may act as a ramp, or the machine skips across the sand.
@@ -131,25 +131,30 @@ public partial class VehicleDynamics
                 double strike = Smooth(2, 8, -approach);
                 w.strike = Max(w.strike, strike);
                 LandingSpeed = Max(LandingSpeed, -closing);
-                double load = Carry(w, reach - bed, closing, up, bar, water, (falling - _current).Dot(_face));
+                double load = Carry(w, reach - bed, closing, up, bar, Cling(w, mud), water, (falling - _current).Dot(_face));
                 hub = arm + basis.Y * (float)w.compression;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
 
                 ref readonly var tread = ref Compounds[_tread == 1 && w.front ? 0 : _tread];
                 double scoop = tread.Dig * (_tread == 1 && !w.front ? _paddle : 1);
-                double friction = Mix(Mix(tread.Firm, tread.Sand, flow), .4, mud) * (1 - .2 * w.tread_loss);
+                double dry = Mix(tread.Firm, tread.Sand, flow), hold = Mix(dry, Bite(w, along, w.sink - cut, wash.Bottom), mud);
+                double friction = hold * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, Drift);
                 // Spinning, a buried tread throws the sand it stands in behind it.
-                double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * Min(1, load / _rest);
-                var grip = Grip(w, Purchase(load) * friction, edge, Mix(Crust, Grains, flow), shovel, along, side, fwd, left,
-                    drive - water.Thrust * radius, brake);
+                double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * (1 - .8 * mud) * Min(1, load / _rest);
+                // Lugs that reach the ground under the mud push ahead. Across, the film decides.
+                var grip = Grip(w, Purchase(load) * friction, edge * Mix(dry, Film, mud) / hold, Mix(Crust, Grains, flow), shovel,
+                    along, side, fwd, left, drive - water.Thrust * radius, brake);
                 // A buried tire has to shove the sand out of its way, with its
                 // whole flank when it slides across and with its narrow face ahead.
-                double pace = Sqrt(along * along + side * side + .25), heap = Plowing * deep * deep;
-                double across = (heap + .2 * berm) * side / pace * edge;
-                double ahead = (.04 + .42 * Sqrt(deep) * flow) * Clamp(along * 2, -1, 1);
-                var tire = fwd * (float)(grip.X - Purchase(load) * ahead) + left * (float)(grip.Y - Purchase(load) * across);
+                // Thin mud, as in a wet wood, only lies on top. Thick mud takes its place.
+                double pace = Sqrt(along * along + side * side + .25), grains = 1 - mud * wash.Mud;
+                double across = (Plowing * deep * deep * grains + .2 * berm) * side / pace * edge;
+                double ahead = (.04 + .42 * Sqrt(deep) * flow * grains) * Clamp(along * 2, -1, 1);
+                var mire = Mire(w, mud, along, side, load);
+                var tire = fwd * (float)(grip.X - Purchase(load) * ahead + mire.Ahead)
+                    + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
                 var body = n * (float)load + basis.Y * (float)(Strut - load * up - Float * basis.Y.Y) + _face * (float)Float;
                 Force += body + tire;
                 Moment += hub.Cross(body) + (hub - n * (float)radius).Cross(tire);

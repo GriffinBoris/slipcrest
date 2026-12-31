@@ -105,7 +105,7 @@ public partial class SandSimulation
         // Network sweeps carry horizontal positions only. Read the same
         // deformed bed for local, authoritative and reconstructed contacts.
         var water = Moist(pos.X, pos.Z);
-        blade *= 1 - .57 * water.Beach;
+        blade *= (1 - .57 * water.Beach) * (1 - .5 * water.Mud * dwell);
         double dry = loose * (1 - .45 * soils.Y) * (1 - .64 * Smooth(1.2, 4.2, length));
         double agitation = Smooth(.21, .92, Max(scoop, slide * .54));
         double press = travel * Min(1.6, stress) * (.55 - .15 * dry) * (1 - agitation);
@@ -127,7 +127,7 @@ public partial class SandSimulation
         }
         double engaged = slide * Smooth(.08, .87, caught);
         var force = wall * (float)(.57 * engaged + .23 * rake * slide) - forward * (float)(.29 * loaded * scoop * Sign(shear));
-        var (removed, balance, damp) = Cut(a, b, axis, margin, soils, patch, rad, blade * stress,
+        var (removed, balance, damp) = Cut(a, b, axis, margin, soils, water, patch, rad, blade * stress,
             press, force, tread, radius, slip, rotation, omega, scoop);
         if (removed < .0000001) return default;
         damp = Max(damp / removed, Max(water.Mud, .83 * water.Beach));
@@ -144,6 +144,19 @@ public partial class SandSimulation
         eject *= 1 - .29 * rake * slide;
         ridge = Min(ridge, (removed - eject) * .8);
         double berm = removed - eject - ridge;
+        double clogged = .35 * water.Mud * dwell * scoop;
+        if (clogged > 0)
+        {
+            // Mud sticks to the tread. A wheel that spins on the spot drops much of it right behind,
+            // each lump somewhere else on the same round heap, until that is high enough to throw over.
+            double back = Sign(shear) * (.5 * chord / Pitch + 5.5);
+            double wide = Sqrt(1 - Sqrt(1 - Mathf.PosMod(rotation * 97 / Tau, 1)));
+            var drop = Vector2.FromAngle((float)(rotation * 61)) * (float)wide;
+            var pile = Gather(b + forward * (float)(5.5 * drop.X - back) + left * (float)((rad + 4) * drop.Y), .6 * water.Mud);
+            clogged *= eject * (1 - Smooth(.04, .20, _grid.Height(Nearest(pile))));
+            eject -= clogged;
+            Deposit(pile, clogged, false);
+        }
         var outer = across * Sign(wall.Dot(across));
         double shelf = rad + 1.8 + 1.4 * sorted + Min(4, Abs(lateral) * .45);
         if (ridge > 0)
@@ -176,6 +189,8 @@ public partial class SandSimulation
             berm -= shove;
         }
         int count = Max(1, (int)Ceiling(length)), rows = Clamp((int)Ceiling(berm / count / .128), 1, 6);
+        // A rolling tire leaves a torn rim. A sliding one pushes a closed wall before it.
+        double torn = water.Mud * (1 - slide) * (1 - .7 * dwell);
         for (int i = 0; i < count; ++i)
         {
             var center = a.Lerp(b, (float)((i + .5) / count));
@@ -184,8 +199,8 @@ public partial class SandSimulation
             for (int row = 0; row < rows; ++row)
             {
                 var reach = spread + across * row * 1.15f;
-                Deposit(center + reach, berm * balance / (count * rows), rolling);
-                Deposit(center - reach, berm * (1 - balance) / (count * rows), rolling);
+                Deposit(Fray(center + reach, across, torn), berm * balance / (count * rows), rolling);
+                Deposit(Fray(center - reach, -across, torn), berm * (1 - balance) / (count * rows), rolling);
             }
         }
         _grid.Flush();

@@ -28,6 +28,18 @@ public partial class Landmarks : Node3D
         new("whale", new(2206, 1120), 1.37f)
     ];
 
+    /// <summary>It lies in the middle of the sea stacks.</summary>
+    internal static readonly Vector2 Blowhole = Array.Find(Sites, site => site.Model == "stacks").At;
+
+    /// <summary>Every wave of the swell pushes water up its shaft, one harder than the other:
+    /// which wave it is, its age in seconds and its force up to 1.</summary>
+    internal static (double Wave, double Age, double Force) Blast(double clock)
+    {
+        const double period = 9.5;
+        double wave = Math.Floor(clock / period), push = Math.Sin(wave * 2.4) * .5 + Math.Sin(wave * .77 + 1) * .5;
+        return (wave, clock - wave * period, Math.Clamp(.62 + .45 * push, .22, 1));
+    }
+
     private static readonly Lazy<Texture2D> Grain = new(() => GD.Load<Texture2D>("res://assets/sand/grain.jpg"));
     private static readonly Lazy<ShaderMaterial> Solid = new(() =>
     {
@@ -232,11 +244,9 @@ public partial class Landmarks : Node3D
         foreach (var (node, rest, axis, rate) in _turning) node.Transform = rest * new Transform3D(new Basis(axis, (float)(clock * rate % Math.Tau)), Vector3.Zero);
         if (_spout != null)
         {
-            // Every wave of the swell pushes the water up the shaft, one harder than the other.
-            const double period = 9.5;
-            double wave = Math.Floor(clock / period), push = Math.Sin(wave * 2.4) * .5 + Math.Sin(wave * .77 + 1) * .5;
-            _spout.SetShaderParameter("age", (float)(clock - wave * period));
-            _spout.SetShaderParameter("force", (float)Math.Clamp(.62 + .45 * push, .22, 1));
+            var (_, age, force) = Blast(clock);
+            _spout.SetShaderParameter("age", (float)age);
+            _spout.SetShaderParameter("force", (float)force);
         }
         // The foot of everything is as wet as the ground around it.
         float surf = (float)(clock % Swell.Period);

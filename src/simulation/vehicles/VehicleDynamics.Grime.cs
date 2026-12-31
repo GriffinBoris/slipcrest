@@ -36,9 +36,6 @@ public partial class VehicleDynamics
         Grime(dt);
     }
 
-    // Standing water washes part of the slurry off the bed.
-    private static double Slurry(Wash wash) => wash.Mud * (1 - .5 * Smooth(.04, .3, wash.Depth));
-
     private void Grime(double dt)
     {
         double thrown = 0, sand = 0;

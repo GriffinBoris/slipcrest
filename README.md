@@ -2,7 +2,7 @@
 
 ![Slipcrest Turbo UTV cresting a dune](art/landscape.png)
 
-Ride solo, split the screen, or share an island with up to nine friends. Pick one of 13 starts on the same map. The high dunes fill the east, down to five kilometres of hard wet beach. Follow the river through the woods, cross the mud at low tide, climb the volcano or thread the sandstone canyons in the south.
+Ride solo, split the screen, or share an island with up to nine friends. Pick one of 16 starts on the same map. The high dunes fill the east, down to five kilometres of hard wet beach. Follow the river through the woods, cross the mud at low tide, climb the volcano or thread the sandstone canyons in the south.
 
 | Vehicle | Ride |
 |---|---|
@@ -13,15 +13,15 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.39.0
+## New in 0.40.0
 
-- The new dirt bike driving is calmer. A flip takes a little over a second, the front lifts only when you lean well back on the gas, turns hold their line and keep their speed, and the drift button slides wider. Paddle tires now dig on land too. Find it under **Settings → Driving**.
-- Pictures are steadier. We tracked down the likely causes of the flicker in storms and breaking waves, grass and trees lean in one wind and stay rooted, and the ground keeps its detail right up to your wheels.
-- The camera stops at walls and boulders instead of looking through them, and replays stay in the tunnel and above the water.
-- Tunnels keep you. A new machine, a marked start, a saved camp and a trip to a friend all stay below instead of on the hill above.
-- Saves are safer. A damaged profile comes back from its backup, and a camp is saved together with its ground. A failed update leaves your old version in place.
-- Rejoining a ride keeps the sky and your ruts, and a controller lost while loading is asked for.
-- Everyone needs 0.39.0 to ride together.
+- New places to ride. A gravel pit with a motocross loop, a flooded swamp, three ways down from the rim of the volcano to the sea, a field of hot pools whose geyser throws you into the air, and a narrow ridge trail beside a steep hill climb. Sixteen jumps now sit on the tracks between places. Look for the pale, worn take-offs.
+- The dunes are new. Great, middle and small ones stand under winds that turn from place to place, so their crests curve and fork.
+- Water behaves like water. A shallow creek is crossed at speed in a sheet of spray, deep water beats every engine, and whoever comes down hard dives in instead of bouncing. A long swell now runs around the whole island.
+- Mud is deeper and stickier. A machine sinks in while it stands, the front wheel steers by the wall of its rut, and every machine can power its way out. Ruts are torn and fill with water.
+- Spray is larger and finer, and each ground throws its own. Storms roll past as clouds of dust, with single grains flying by the camera.
+- The geyser, the hot pools, the blowhole and the waterfall have their own sounds.
+- Everyone needs 0.40.0 to ride together.
 
 ## Play
 
