@@ -79,19 +79,25 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	float mass=mix(amount.x,amount.y,k)*step_pulse.x;
 	// Most of the soil stays low and in the middle.
 	float body=mix(1.9,.42,smoothstep(.05,.9,high))*smoothstep(1.02,.82,high);
-	vec3 p0=fly(from,kick0,left,spread.x,girth,age0,high,side,heavy)+tumble(pulse0,high,side,age0,heavy);
 	if(curtain){
-		vec3 up=(fly(from,kick0,left,spread.x,girth,age0,high+d,side,heavy)+tumble(pulse0,high+d,side,age0,heavy)-p0)/d;
-		vec3 aside=(fly(from,kick0,left,spread.x,girth,age0,high,side+d,heavy)+tumble(pulse0,high,side+d,age0,heavy)-p0)*(2./d);
+		// The foot is older soil than the top and lies where the next curtain begins. They
+		// cover each other like tiles, so an eye above them sees no ground between.
+		vec3 pace=(to-from)/max(step_pulse.x,1e-4);
+		vec3 lag=vec3(1.-high,1.-high-d,1.-high)*CURTAIN*1.5*step_pulse.x;
+		vec3 pulses=pulse0-lag*step_pulse.y/max(step_pulse.x,1e-4);
+		vec3 p=fly(from-pace*lag.x,kick0,left,spread.x,girth,age0+lag.x,high,side,heavy)+tumble(pulses.x,high,side,age0+lag.x,heavy);
+		vec3 up=(fly(from-pace*lag.y,kick0,left,spread.x,girth,age0+lag.y,high+d,side,heavy)+tumble(pulses.y,high+d,side,age0+lag.y,heavy)-p)/d;
+		vec3 aside=(fly(from-pace*lag.z,kick0,left,spread.x,girth,age0+lag.z,high,side+d,heavy)+tumble(pulses.z,high,side+d,age0+lag.z,heavy)-p)*(2./d);
 		face=cross(up,aside);
 		float area=max(length(face),1e-5);
 		face/=area;
 		float slant=max(length(up),1e-5);
-		flight=vec4(mass*CURTAIN*body*share/(area+.02),high,side,age0);
-		place=vec4(slant,dot(aside,up)/slant,area/slant,pulse0+side*1.7);
+		flight=vec4(mass*CURTAIN*body*share/(area+.02),high,side,age0+lag.x);
+		place=vec4(slant,dot(aside,up)/slant,area/slant,pulses.x+side*1.7);
 		id=vec2(corner.y,fract(from.x*3.7+from.z*5.3)*.98+1.);
-		return p0;
+		return p;
 	}
+	vec3 p0=fly(from,kick0,left,spread.x,girth,age0,high,side,heavy)+tumble(pulse0,high,side,age0,heavy);
 	vec3 p1=fly(to,kick1,left,spread.y,girth,age1,high,side,heavy)+tumble(pulse1,high,side,age1,heavy);
 	vec3 p=mix(p0,p1,k);
 	// The next point of the slice tells how far the grains have spread.

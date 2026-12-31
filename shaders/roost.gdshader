@@ -92,7 +92,7 @@ void fragment(){
 	// Thick soil would still be solid close to its rim, so it is thinned before the tear.
 	// Crumbs and mud hide more than sand that has spread as far.
 	float dense=1.5+1.3*crumbly;
-	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.25*crumbly,.12+.2*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.72,max(high,abs(flown.z))+.25*(lump-.5)),curtain);
+	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.25*crumbly,.12+.2*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	tau*=clamp((VERTEX.z-behind.z/behind.w)/mix(.10,.45,curtain),0.,1.);
@@ -130,7 +130,7 @@ void fragment(){
 	// saturated and the thin top lets it through.
 	float deep=exp(-1.05*tau*(1.-.6*goo))*mix(.12,1.,smoothstep(.0,.62,high+.45*(lump-.5)));
 	// Behind the front curtain stand all the others, and little light comes back from there.
-	deep*=mix(1.,mix(.22,1.,smoothstep(.0,1.15,regard.z+.5*(lump-.5))),curtain);
+	deep*=mix(1.,mix(.22,1.,smoothstep(.0,1.15,regard.z+.5*(lump-.5))),curtain*smoothstep(.55,.15,age));
 	vec3 shade=earth*mix(vec3(.33,.30,.275),mix(vec3(1.04,1.02,1.),vec3(.78),crumbly),deep);
 	ALBEDO=shade*(.72+.56*tone)*(.80+.5*lump)*weather;
 	ALPHA=cover;
@@ -153,9 +153,11 @@ void fragment(){
 void light(){
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),4.);
 	float lit=.32+1.*through*BACKLIGHT.r;
-	// Light that enters beside a shadow scatters into it.
 	float shine=pow(max(0.,dot(NORMAL,normalize(VIEW+LIGHT))),60.);
 	SPECULAR_LIGHT+=LIGHT_COLOR*(ATTENUATION*relief.y*.45*shine);
 	lit=mix(lit,.18+.80*max(0.,dot(NORMAL,LIGHT)),relief.x);
-	DIFFUSE_LIGHT+=LIGHT_COLOR*(lit/PI)*(.14+.86*mix(ATTENUATION,sqrt(ATTENUATION),.4));
+	// Sunlight that enters beside a shadow scatters into it. A lamp must not do that, or
+	// it would light soil outside its beam.
+	float reach=LIGHT_IS_DIRECTIONAL ? .14+.86*mix(ATTENUATION,sqrt(ATTENUATION),.4) : ATTENUATION;
+	DIFFUSE_LIGHT+=LIGHT_COLOR*(lit/PI)*reach;
 }
