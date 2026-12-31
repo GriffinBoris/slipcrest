@@ -9,7 +9,7 @@ public partial class InputTimeline : RefCounted
 {
     internal const int Bytes = 6;
     internal const int Window = 12;
-    private const int Limit = 24;
+    internal const int Limit = 24;
     private readonly byte[] _history = new byte[Limit * Bytes];
     private readonly byte[] _remote = new byte[Window * Bytes];
     private long _newest, _next;

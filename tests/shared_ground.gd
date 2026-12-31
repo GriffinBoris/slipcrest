@@ -120,6 +120,11 @@ func run():
 	var guest: Machine = a.session.remote
 	host.spawn(SAND)
 	guest.spawn(SAND + Vector2(0., -6.))
+	var invalid: PackedByteArray = PackedByteArray([9,0,0,0]) + b.session.link.mine + a.session.snapshot(a)
+	invalid.encode_float(invalid.size() - 4, NAN)
+	var before: int = b.session.link.last_heard
+	b.session.link._handle(4, invalid, before + 1)
+	expect(b.session.link.last_heard == before and b.session.link.received == 0 and not b.session.link.paused and b.session.link.theirs == a.session.link.mine, "invalid snapshot cannot replace the host vehicle")
 	var frames := true
 	for i in 210:
 		if not step(a, b, DIG, spec.RideStateRest):
@@ -145,6 +150,9 @@ func run():
 	expect(guest.p.distance_to(b.riders[0].p) < .001, "guest follows physical chassis")
 	expect(matches(a.sand, b.sand), "guest's tire cuts reach both screens")
 	expect(frames, "moving guest frames decode")
+	var journal := ConfigFile.new()
+	b.pit.save_book(journal)
+	expect(journal.get_value("journal0", "distance", 0.) > 1., "guest keeps local journal distance")
 	host.spawn(SAND + Vector2(15., 6.))
 	guest.spawn(SAND + Vector2(15., 0.))
 	sync_pair(a, b)

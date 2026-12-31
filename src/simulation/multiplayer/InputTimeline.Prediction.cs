@@ -123,9 +123,11 @@ public partial class InputTimeline
         foreach (var view in _views) view.Decay();
     }
 
+    internal bool Accepts(long confirmed, long tick) => confirmed <= Sequence && confirmed >= Ack && tick >= HostTick;
+
     public bool Capture(VehicleDynamics driver, VehicleDynamics other, long confirmed, long tick)
     {
-        if (confirmed > Sequence || confirmed < Ack || tick < HostTick) return false;
+        if (!Accepts(confirmed, tick)) return false;
         _views[0].Capture(driver);
         _views[1].Capture(other);
         _previous = other.Velocity;

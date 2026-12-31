@@ -1,4 +1,6 @@
 using Godot;
+using Slipcrest.Simulation.Multiplayer;
+using Slipcrest.Network;
 using Slipcrest.Gameplay;
 using Slipcrest.Simulation.Terrain;
 using GArray = Godot.Collections.Array;
@@ -58,7 +60,7 @@ public partial class RideFixtures : RefCounted
     public int MachineUtv => Machine.UTV;
     public GArray ModePickerSolo => ModePicker.SOLO;
     public GArray ModePickerSplit => ModePicker.SPLIT;
-    public int PredictionMaxLead => Prediction.MAX_LEAD;
+    public int PredictionMaxLead => InputTimeline.Limit;
     public int RallyConvoy => Rally.CONVOY;
     public int RallyCount => Rally.COUNT;
     public int RallyCourse => Rally.COURSE;
@@ -98,10 +100,10 @@ public partial class RideFixtures : RefCounted
     public double RidePreferencesBalanced => RidePreferences.BALANCED;
     public int RidePreferencesPerformance => RidePreferences.PERFORMANCE;
     public int RidePreferencesShadows => RidePreferences.SHADOWS;
-    public int RideSandSteps => RideSand.STEPS;
-    public int RideSandStride => RideSand.STRIDE;
-    public int RideStateClock => RideState.CLOCK;
-    public int RideStateHeader => RideState.HEADER;
+    public int RideSandSteps => SweepStream.Steps;
+    public int RideSandStride => SweepStream.Stride;
+    public int RideStateClock => RideCodec.Clock;
+    public int RideStateHeader => RideCodec.Header;
     public GArray RideStateRest => RideState.REST;
     public int RoomCampCodec => RoomCamp.CODEC;
     public int RoomCampLimit => RoomCamp.LIMIT;
@@ -133,6 +135,7 @@ public partial class RideFixtures : RefCounted
         throw new InvalidOperationException("No shallow sediment found in the survey.");
     }
 
+    public bool ClockReady(RoomSand sand) => sand.Sync.Ready;
     public int ClockSource(RoomSand sand) => sand.Sync.Source;
     public bool CanEnter(RoomSand sand) => sand.Sync.Enter(sand.ticks);
     public void RefreshRoster(RoomRide ride) => ride.ground.Sync.Roster(ride.room, ride.ground.repair);

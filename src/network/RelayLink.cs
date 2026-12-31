@@ -154,7 +154,6 @@ public partial class RelayLink : FriendLink
                     stop(Incompatible);
                     return;
                 }
-                peer_release = release;
                 theirs = payload[..10];
                 phase = "riding";
                 last_heard = (int)(long)Time.GetTicksMsec();

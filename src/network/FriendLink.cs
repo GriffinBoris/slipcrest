@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using Slipcrest.Network;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
 using System.Buffers.Binary;
@@ -42,7 +43,6 @@ public partial class FriendLink : RefCounted
     public const int MTU = 1024;
     public const int HEADER = 20;
     public string release = ProjectSettings.GetSetting("application/config/version", "").AsString();
-    public string peer_release = "";
     public SandStream soil = new SandStream();
     public PacketPeerUdp socket;
     public bool hosting = false;
@@ -58,8 +58,9 @@ public partial class FriendLink : RefCounted
     public byte[] frame = Array.Empty<byte>();
     public bool paused = false;
     public string reason = "";
-    public int sent = 0;
-    public int received = 0;
+    public uint sent;
+    public uint received;
+    internal Func<byte[], byte[], bool> AcceptSnapshot;
     public int retry = 0;
     public int last_heard = 0;
     public int attempts = 0;
@@ -128,6 +129,8 @@ public partial class FriendLink : RefCounted
 
     // Model, five workshop selections and four trim choices. Wire values index
     // local tables only. No engine objects or executable variants are decoded.
+    private static readonly int[] TrimCounts = RideGame.FINISHES.Select(row => row.AsGodotArray().Count).ToArray();
+
     public static bool valid_ride(byte[] loadout)
     {
         if (loadout.Length != 10 || loadout[0] >= Machine.RATED_WATTS.Count)
@@ -143,7 +146,7 @@ public partial class FriendLink : RefCounted
         }
         for (int i = 0; i < 4; i++)
         {
-            if (loadout[6 + i] >= new GArray { 2, 5, 4, 3 }[i].AsInt32())
+            if (loadout[6 + i] >= TrimCounts[i])
             {
                 return false;
             }
@@ -318,7 +321,6 @@ public partial class FriendLink : RefCounted
                 stop(Incompatible);
                 return;
             }
-            peer_release = release;
             theirs = payload[4..14];
             last_heard = now;
             phase = "approve";
@@ -367,7 +369,6 @@ public partial class FriendLink : RefCounted
             }
             world = payload[0..6];
             theirs = payload[6..16];
-            peer_release = release;
             phase = "riding";
             last_heard = now;
             retry = 0;
@@ -379,14 +380,16 @@ public partial class FriendLink : RefCounted
                 return;
             }
             uint number = BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(0));
-            if (number <= received || !valid_ride(payload[4..14]))
-            {
+            if (number <= received) return;
+            byte[] kit = payload[4..14];
+            if (!valid_ride(kit)) return;
+            byte[] body = payload[14..];
+            if (hosting ? !RideCodec.ValidControls(body, RideState.ACTIONS.Count) : AcceptSnapshot?.Invoke(kit, body) != true)
                 return;
-            }
-            received = (int)number;
+            received = number;
             last_heard = now;
-            theirs = payload[4..14];
-            frame = payload[14..];
+            theirs = kit;
+            frame = body;
             paused = kind == IDLE;
         }
         else if (kind == BUILD)
@@ -444,7 +447,7 @@ public partial class FriendLink : RefCounted
     {
         byte[] packet = new byte[4 + mine.Length + pose.Length];
         sent += 1;
-        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(0), (uint)sent);
+        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(0), sent);
         // Repeat the loadout so a dropped swap packet cannot strand a LAN guest.
         mine.CopyTo(packet, 4);
         pose.CopyTo(packet, 4 + mine.Length);

@@ -80,6 +80,7 @@ public partial class RideGame
             ReadLook(0, first);
             session.prediction.landscape = free ? landscape.obstacles : null;
             session.prediction.step(pair, first, air_assist, session.last_pose > 0);
+            if (session.last_pose > 0) pit.track(this, dt);
             if (free) atlas.StepTrails(this, dt);
             _rumble(0, Riders[0], session.last_impact, dt);
             session.last_impact = Riders[0].impact;

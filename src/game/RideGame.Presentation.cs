@@ -174,7 +174,7 @@ public partial class RideGame
             }
             orbit_menu();
         }
-        status_time = Math.Max(0, status_time - dt);
+        if (mode != Mode.GARAGE || !updates.opened && !updates.locked()) status_time = Math.Max(0, status_time - dt);
         ui.QueueRedraw();
     }
 

@@ -2,6 +2,7 @@
 using Godot;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
+using Slipcrest.Storage;
 using Slipcrest.Camera;
 using Slipcrest.Gameplay;
 using Slipcrest.Input;
@@ -182,6 +183,7 @@ public partial class RideGame : Node
     public GarageMenu home = new GarageMenu();
     public RidePreferences prefs = new RidePreferences();
     public ConfigFile config = new ConfigFile();
+    private bool _damagedProfile;
     // Compile first-use vehicle and terrain methods during loading. Keep the
     // throwaway contact patch out of saves, shared worlds and the ride clock.
     public static bool simulation_warm = false;
@@ -276,7 +278,8 @@ public partial class RideGame : Node
             event_profile = store_path;
             GetTree().AutoAcceptQuit = false;
         }
-        if (!demo && config.Load(store_path) == Error.Ok)
+        bool loaded = !demo && SettingsFile.Read(store_path, text => SettingsFile.Parse(config, text), out _damagedProfile);
+        if (loaded)
         {
             layout = Math.Clamp(config.GetValue("game", "layout", 0).AsInt32(), 0, 2);
             for (int k = 0; k < 2; k++)
@@ -329,6 +332,7 @@ public partial class RideGame : Node
         pit.load_book(config);
         atlas.load_data(config);
         restore_tracks();
+        if (_damagedProfile) notify_user(loaded ? "Profile restored from backup" : "Profile unreadable  •  Original kept");
     }
 
     private void PrepareWater()
@@ -398,15 +402,26 @@ public partial class RideGame : Node
         prefs.store(config);
         atlas.save(config);
         pit.save_book(config);
-        if (session.playing)
+        config.SetValue("game", "classic", classic);
+        config.SetValue("game", "air_assist", air_assist);
+        config.SetValue("game", "high", high);
+        config.SetValue("game", "shake", shake);
+        config.SetValue("game", "vibration", vibration);
+        config.SetValue("game", "audio", audio_on);
+        if (!session.playing) StoreOfflineRide();
+        if (SettingsFile.Save(store_path, config, _damagedProfile))
         {
-            // Only the local journal changes during an online ride. All garage
-            // and world values still come from the pre-session snapshot.
-            return config.Save(store_path) == Error.Ok;
+            _damagedProfile = false;
+            return true;
         }
+        notify_user("Could not save records");
+        return false;
+    }
+
+    private void StoreOfflineRide()
+    {
         config.SetValue("game", "layout", training ? return_layout : layout);
         config.SetValue("game", "site", site);
-        if (config.HasSectionKey("game", "seed")) config.EraseSectionKey("game", "seed");
         for (int k = 0; k < 2; k++)
         {
             config.SetValue("game", "vehicle" + k.ToString(), selection[k].AsInt32());
@@ -419,14 +434,8 @@ public partial class RideGame : Node
         config.SetValue("game", "weather", weather);
         config.SetValue("playground", "badges", trophies);
         @event.store(config);
-        config.SetValue("game", "vibration", vibration);
         config.SetValue("game", "worms", worms);
-        config.SetValue("game", "audio", audio_on);
-        config.SetValue("game", "high", high);
         config.SetValue("game", "compact", compact);
-        config.SetValue("game", "shake", shake);
-        config.SetValue("game", "air_assist", air_assist);
-        config.SetValue("game", "classic", classic);
         config.SetValue("stats", "air", best);
         config.SetValue("stats", "speed", best_run);
         config.SetValue("stats", "distance", mileage);
@@ -436,12 +445,6 @@ public partial class RideGame : Node
             config.SetValue("stats", $"tow{k}", rescue_times[k].AsDouble());
         }
         config.SetValue("stats", "rescues", rescue_count);
-        if (config.Save(store_path) != Error.Ok)
-        {
-            notify_user("Could not save records");
-            return false;
-        }
-        return true;
     }
 
     public override void _ExitTree()
@@ -460,11 +463,13 @@ public partial class RideGame : Node
 
     public bool save_tracks()
     {
-        if (trails != null && !demo && !training && !session.playing && !trails.save(sand, saved_marks))
+        if (trails == null || demo || training || session.playing) return true;
+        if (!trails.save(sand, saved_marks))
         {
             notify_user("Could not save tracks");
             return false;
         }
+        if (trails.Published && config.HasSectionKey("game", "seed")) config.EraseSectionKey("game", "seed");
         return true;
     }
 

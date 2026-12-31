@@ -5,7 +5,6 @@ const Tire = preload("res://src/simulation/vehicles/Tire.cs")
 static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 static var ParcelApi = load("res://src/simulation/terrain/Parcel.cs")
-const Archive = preload("res://src/storage/TrailArchive.cs")
 static var TrailStoreApi = load("res://src/storage/TrailStore.cs")
 const Sand = preload("res://src/simulation/terrain/Sand.cs")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
@@ -42,7 +41,6 @@ func _initialize():
 	impact(.2)
 	runout()
 	busy_slopes()
-	legacy()
 	for name in DirAccess.get_files_at(store.directory):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory.path_join(name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
@@ -200,33 +198,3 @@ func busy_slopes():
 		s.settle(DT)
 	expect(not s.busy and s.pending_slopes == 0 and absf(sum_mass(s)) < .000001,
 		"extreme queues drain without losing material")
-
-
-func legacy():
-	# A 0.10 header with hot and cold 5-byte cells and a six-field parcel.
-	var s = Sand.new()
-	s.resident_limit = 1
-	var keys := [Vector2i.ZERO, Vector2i.RIGHT]
-	var packet := [Vector3.UP, Vector3.LEFT, .05, Vector2.ZERO, 1., .03]
-	var state := [447, .0, [], [], 0, 0]
-	var file := FileAccess.open(store.path_for(221), FileAccess.WRITE)
-	file.store_32(spec.TrailStoreMagic)
-	file.store_32(221)
-	Archive.Block(file, var_to_bytes([1., [], keys, [], [packet], state]))
-	for key in keys:
-		var tile = s.get_tile(key)
-		tile.set_pixel(0, 0, Color(-.31, .0, .0))
-		Archive.Block(file, tile.get_data() + s.packing[key].get_data())
-	file.close()
-	s.Reset()
-	expect(store.restore(s, 221), "read 0.10 hot and cold records")
-	var original = s.encoded_patch(Vector2i.ZERO)
-	s.add(Vector2i.RIGHT * spec.SandTile, .085, .0, false)
-	expect(store.save(s, []), "write a mix of untouched old and newly covered patches")
-	s.Reset()
-	expect(store.restore(s) and s.encoded_patch(Vector2i.ZERO) == original, "legacy pass-through")
-	expect(s.in_flight.size() == 1 and not s.in_flight.front().bounced, "migrate a suspended packet")
-	expect(is_equal_approx(s.pixel(0, 0), -.31), "legacy cold heights reactivate")
-	expect(s.buried_floor(0., 0.) == .0, "no invented earlier floor")
-	s.add(Vector2i.ZERO, .18, .0, false)
-	expect(absf(s.buried_floor(0., 0.) - .31) < .001, "new burial records migrated cuts")

@@ -5,6 +5,7 @@ using GDict = Godot.Collections.Dictionary;
 using System.Globalization;
 using System.Buffers.Binary;
 using Slipcrest.Camera;
+using Slipcrest.Network;
 using Slipcrest.Rendering.Effects;
 using Slipcrest.Rendering.Vehicles;
 using Slipcrest.Simulation.Vehicles;
@@ -143,11 +144,24 @@ public partial class FriendRide : RefCounted
         {
             g.cameras[0].As<ChaseCamera>().initialized = false;
         }
+        if (!link.hosting) link.AcceptSnapshot = (kit, body) => AcceptSnapshot(g, kit, body);
         g.notify_user("Connected   /   " + RideGame.RIDES[remote.kind].AsString());
+    }
+
+    private bool AcceptSnapshot(RideGame g, byte[] kit, byte[] body)
+    {
+        if (body.Length < RideCodec.Header || !body.AsSpan(0, 10).SequenceEqual(link.mine) ||
+            !prediction.timeline.Accepts(BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(RideCodec.Clock)),
+                BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(RideCodec.Clock + 4)))) return false;
+        var local = g.riders[0].As<Machine>();
+        var host = kit.AsSpan().SequenceEqual(shown) ? remote : new Machine(g.sand, kit[0], ToValues(kit[1..6]));
+        return RideCodec.ValidSnapshot(local.physics, host.physics, g.sand.soil, g.sand.soil,
+            FriendPose.MAGIC, body, 1, RideState.MESSAGES.Count, Tow.MAX_FORCE);
     }
 
     public virtual void close(RideGame g)
     {
+        link.AcceptSnapshot = null;
         link.stop();
         if (!playing)
         {
@@ -425,7 +439,7 @@ public partial class FriendRide : RefCounted
     public void _snapshot(RideGame g, byte[] data, int now)
     {
         // Ignore the old body while the host installs a requested swap.
-        if (data.Length < RideState.HEADER || !data[0..10].SequenceEqual(link.mine))
+        if (data.Length < RideCodec.Header || !data[0..10].SequenceEqual(link.mine))
         {
             return;
         }

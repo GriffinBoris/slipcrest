@@ -22,7 +22,7 @@ Use **Enter** and **Esc** on a keyboard. For a manual check, open **Garage → U
 2. Use the two commands under [One-time setup](#one-time-setup). The installer checks the new build, reuses the existing shortcut and removes superseded managed builds. Your saves, controls and tracks stay in place.
 3. Wait for **Installed Slipcrest**. Return to Gaming Mode and open **Library → Non-Steam → Slipcrest**. Check the version under **Garage → Updates**. Future updates can use the controller again.
 
-**For a fresh copy of the same version** — If the current build is damaged, exit the game. In Desktop Mode, open Dolphin, press **Ctrl+L**, enter `~/.local/share/gitops/slipcrest/` and move just the `versions` folder to Trash. Then run the installer below. Leave `save-backups` and the separate Godot save folder alone. Keep the old folder in Trash until the game starts.
+**Repairing the same version** works with the same installer. It unpacks and tests a fresh copy, even when that version is already on disk. Leave the installed build in place so the installer can switch back if the launch test fails.
 
 ## One-time setup
 
@@ -40,7 +40,7 @@ The first line downloads the installer from the latest stable GitHub release. Yo
 Find **Slipcrest** in **Library → Non-Steam**. Choose a regular Gamepad layout for each controller in Steam Input. Return to Gaming Mode or restart Steam if a running library still has old artwork cached.
 
 - **Repair or upgrade from an older build** — Download and run the latest installer again. The installer reuses the shortcut, verifies all four grid images and the icon, then removes older managed game builds only after the new launcher passes. It leaves your saves alone.
-- **Several Steam accounts** — Use the numeric folder name for the account signed in to Steam, for example `bash "$HOME/install-slipcrest.sh" 12345678`. The installer lists available userdata folders if you omit the number.
+- **Several Steam accounts** — Use the numeric folder name for the account signed in to Steam, for example `bash "$HOME/install-slipcrest.sh" 12345678`. Find that number in Desktop Mode under `~/.steam/steam/userdata/`. If a controller update cannot identify the shortcut, reinstall with the account number.
 - **Existing manual shortcut** — If you already added Slipcrest yourself, remove that shortcut in Steam before using the managed installer. Your game data lives elsewhere.
 - **Manual install or other Linux desktops** — Extract the [x86-64 Linux archive](https://github.com/GriffinBoris/slipcrest/releases/latest), run `./play.sh` or add `Slipcrest.x86_64` as a non-Steam game with the `--fullscreen` launch option. Leave compatibility tools off. A Vulkan-capable GPU is required. All five images are under `art/`. Standalone Linux and Mac builds check the same feed. Choose **Open Release** to download the new build, then quit and replace the old copy. In-game installation requires the managed SteamOS shortcut.
 
@@ -50,6 +50,11 @@ On one machine, select **Multiplayer → Split screen → Layout → Side by sid
 
 ## Where the files go
 
-The launcher is `~/.local/share/gitops/slipcrest/launch`. The symlink `current` in the same folder points at the active build. Steam registers the desktop entry with its SteamOS helper. The installer reads the assigned shortcut ID and leaves the shortcut database under Steam's control. Saves are under `~/.local/share/godot/app_userdata/Slipcrest/`. Back up both `riders.cfg` and `riders-tracks/` while the game is closed.
+The launcher is `~/.local/share/gitops/slipcrest/launch`. The symlink `current` in the same folder points at the active build. Steam registers the desktop entry with its SteamOS helper. The installer reads the assigned shortcut ID and leaves the shortcut database under Steam's control. Saves are under `~/.local/share/godot/app_userdata/Slipcrest/`. Close the game and back up that entire folder. Keep these files together.
+
+- `riders.cfg` holds your profile and `controls.cfg` holds your bindings. A previous settings file ends in `.bak`. The game can restore a profile from that copy. It keeps an unreadable original beside the new profile with a `.broken` suffix.
+- `riders-island/000000.sct` holds local tracks, time and marked starts. Keep other numbered island files until the game has saved an older ride to slot zero.
+- `riders-island-camp.cfg` and `riders-island-camp-island/` hold your private camp. Restore both the settings and the numbered files from the same backup.
+- `riders-tracks/` contains retired desert tracks. The island leaves them alone.
 
 The checksum protects against incomplete or mismatched archives. Download the installer only from this project’s release page. It runs as your user.

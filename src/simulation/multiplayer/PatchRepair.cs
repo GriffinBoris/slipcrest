@@ -45,8 +45,27 @@ public partial class PatchRepair : RefCounted
     public int Sent { get; private set; }
     public int Pending { get; private set; }
 
+    internal void Disconnect()
+    {
+        Pending = 0;
+        Retry = 76;
+        for (int i = 0; i < _index.Count; ++i)
+        {
+            ref var b = ref _blocks[i];
+            if (b.Owner != _me) b = new() { Key = b.Key };
+            else
+            {
+                b.Send = b.Offers = 0;
+                b.Advertised = b.Replied = 0;
+            }
+        }
+    }
+
     internal void Advance(int id, int tick)
     {
+        if (_me != 0 && id != _me)
+            for (int i = 0; i < _index.Count; ++i)
+                if (_blocks[i].Owner == _me) _blocks[i].Owner = (ushort)id;
         _me = (ushort)id;
         _time += (uint)Max(0, tick - _now);
         _now = tick;

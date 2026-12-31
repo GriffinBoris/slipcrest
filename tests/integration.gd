@@ -126,6 +126,7 @@ func test_garage():
 	expect(ok, "custom vehicle grips and boots follow suspension")
 	g.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".bak"))
 
 
 func test_handoff(id: int):
@@ -297,3 +298,4 @@ func test_driving():
 	expect(g.air_assist, "so there is nothing to choose, and Classic keeps its own")
 	g.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".bak"))

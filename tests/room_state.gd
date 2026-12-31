@@ -26,6 +26,28 @@ func _initialize():
 	run.call_deferred()
 
 
+func notices():
+	for text in ['{"you":1}', '{"you":1,"world":"not-hex!!!!!","name":"One","code":"0001","public":false}', '{"roster":[[1]]}', '{"roster":[[1,0],[2,0]]}', '{"strap":[1]}', '{"rides":[["0001"]]}', '{"rides":[["0001","Title",11]]}']:
+		var link = preload("res://src/network/RoomLink.cs").new()
+		link.phase = "browse" if "rides" in text else "connecting"
+		if "strap" in text or "roster" in text: link.you = 1
+		link._notice(text)
+		expect(link.phase == "" and link.reason != "" and link.directory.is_empty() and link.seats.is_empty(), "reject malformed room message " + text)
+	var entering = preload("res://src/network/RoomLink.cs").new()
+	entering.phase = "connecting"
+	entering._notice('{"rides":[["0001","Title",1]]}')
+	expect(entering.phase == "connecting" and entering.reason == "", "a list that arrives late does not end the ride")
+
+
+func paused_edits():
+	var sand = RoomSandApi.new()
+	sand.soil.Limits(2,5,1000000)
+	var revision: int = sand.revision
+	for n in 40:
+		sand.add(Vector2i(n * spec.SandTile,0),-.1,.4,false)
+	expect(sand.dirty.size() <= 5 and sand.revision > revision, "eviction bounds paused invalidations and forces a full refresh")
+
+
 func browser():
 	var lobby := Lobby.new()
 	lobby.addresses = [spec.FriendLobbyInternet, spec.FriendLobbyDirect]
@@ -85,6 +107,42 @@ func full_room_sand():
 	expect(complete and hits.count(9.) > hits.count(0.), "busy room keeps all four tracks of the latest sweep")
 
 
+func save_camp(g):
+	g.store_path = "res://build/camp-%d.cfg" % OS.get_process_id()
+	var path := ProjectSettings.globalize_path(RoomCampApi.location(g))
+	var store = preload("res://src/storage/TrailStore.cs").Create(path)
+	var camp = g.session.camp
+	var before: float = g.sand.clock
+	g.sand.clock = 100.
+	expect(camp.save(g), "first camp saved")
+	DirAccess.make_dir_absolute(path + ".part")
+	g.sand.clock = 200.
+	expect(not camp.save(g), "failed camp settings publication")
+	DirAccess.remove_absolute(path + ".part")
+	var check = RoomSandApi.new()
+	expect(store.restore(check) and check.clock == 100., "camp keeps matching ground after failed save")
+	expect(camp.save(g), "publish second camp")
+	var original: PackedByteArray = g.session.room.world
+	var changed := original.duplicate()
+	changed[5] = 3
+	g.session.room.world = changed
+	g.sand.clock = 300.
+	expect(camp.save(g) and RoomCampApi.read_world(g) == changed, "publish new world and archive together")
+	g.session.room.world = original
+	FileAccess.open(path, FileAccess.WRITE).close()
+	var backup := ConfigFile.new()
+	backup.load(path + ".bak")
+	var slot: int = backup.get_value("camp","world").decode_u32(0)
+	expect(RoomCampApi.read_world(g) == original and store.restore(check, slot) and check.clock == 200., "backup has matching settings and terrain")
+	expect(DirAccess.get_files_at(store.directory).size() == 2, "keep only live and backup camps")
+	for name in DirAccess.get_files_at(store.directory):
+		DirAccess.remove_absolute(store.directory.path_join(name))
+	DirAccess.remove_absolute(store.directory)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".bak")
+	g.sand.clock = before
+
+
 func restored_cuts(g):
 	var host = RoomCampApi.new()
 	var guest = RoomCampApi.new()
@@ -105,13 +163,16 @@ func restored_cuts(g):
 	session.peers[2] = peer
 	var room = g.session.room
 	room.you = 2
-	var packet := PackedByteArray()
-	for chunk in spec.RoomCampLimit:
-		packet = host.extend(session, packet)
+	var packet: PackedByteArray = host.extend(session, PackedByteArray())
+	expect(packet == host.extend(session, PackedByteArray()), "full queue cannot skip an unsent chunk")
+	host.queued(packet) # Lose this chunk in transit.
+	for chunk in 2 * spec.RoomCampLimit:
+		packet = host.extend(session, PackedByteArray())
 		if packet.size() != spec.RoomCampSize:
 			break
+		host.queued(packet)
 		guest.receive(g, 1, packet)
-		if not host.outgoing:
+		if guest.saved.has(key):
 			break
 	expect(guest.saved.has(key), "deep camp patch fits the existing room budget")
 	expect(absf(g.sand.pixel(cell.x, cell.y) + 16.) < .01, "reopened camp keeps deep floor")
@@ -165,6 +226,7 @@ func thrown(g, room):
 	for id in [3, 4]:
 		var peer = room.peers[id]
 		var frame := packet(room, id, Vector2(id * 9., 0.), id)
+		frame.encode_u32(frame.size() - 22, 4)
 		frame[13] = 114
 		frame.resize(frame.size()+30)
 		frame.encode_half(frame.size()-32,9.)
@@ -180,9 +242,13 @@ func thrown(g, room):
 		if id == 3:
 			expect(peer.rig.joints.Helmet.global_position.x > before.x + 2., "rider carries incoming motion")
 		expect(room.ground.stream.Drain(8).is_empty(), "a remote fall never writes local contacts")
+		var stale := frame.duplicate()
 		frame[13] = 0
 		frame[12] += 1
+		frame.encode_u32(frame.size() - 52, 8)
 		room._frame(g, frame)
+		room._frame(g, stale)
+		expect(peer.epoch == 1 and peer.model.disabled == 0., "late pose cannot undo a respawn")
 		room.step_peers(g, DT)
 		peer.present(g, DT, 30., false, 0)
 		expect(not peer.rig.pilot.top_level, "reset takes the rider back to the machine")
@@ -190,6 +256,8 @@ func thrown(g, room):
 
 func run():
 	full_room_sand()
+	notices()
+	paused_edits()
 	browser()
 	var g = Game.instantiate()
 	g.demo = true
@@ -205,6 +273,7 @@ func run():
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
 	expect(g.inside_area(Vector2(3000.,0.)) and g.inside_area(Vector2(-2165.,1514.)) and g.inside_area(Vector2(1999.,-2202.)), "the whole island shares a room")
 	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
+	save_camp(g)
 	var local: Machine = g.riders[0]
 	local.p.x = 4100.
 	local.v.x = 25.
@@ -268,8 +337,12 @@ func run():
 	for i in 8:
 		g.advance(DT, [[1.,0.,0.,0.,0.,false]])
 	expect(room.ground.contacts.CutBytes == 0 and room.ground.ticks == 8, "one frame per four local ticks")
+	room.rally.extra.names[15] = "Scout"
+	room.rally.extra.pins[15] = Vector2.ZERO
+	room.rally.liveries[15] = 1
 	room.room.seats = {1:0}
 	room.tick(g, 1.0 / 60.0)
+	expect(room.rally.extra.names.is_empty() and room.rally.extra.pins.is_empty() and room.rally.liveries.is_empty(), "departure clears beacon-only entries")
 	expect(room.peers.is_empty() and room.playing, "keep riding when everyone leaves")
 	restored_cuts(g)
 	g.garage()

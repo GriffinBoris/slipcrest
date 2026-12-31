@@ -62,19 +62,27 @@ func run():
 	expect(b.theirs == mx and b.world == a.world, "same vehicles, drop and sky")
 	if b.phase == "riding":
 		var message := PackedByteArray([4, 7, 2])
+		message.resize(16)
 		b.transmit(message, false)
-		b.transmit(message + message, true)
+		b.transmit(message, true)
 		a.transmit(message, false)
 		await create_timer(.03).timeout
 		a.poll()
 		b.poll()
-		expect(a.received == 2 and a.paused and a.frame == message + message, "latest state wins")
-		expect(b.received == 1 and not b.paused and b.frame == message, "independent riders")
+		expect(a.received == 2 and a.paused and a.frame == message, "latest state wins")
+		expect(b.received == 0 and b.frame.is_empty(), "controls cannot stand in for a host snapshot")
+		var prefix := PackedByteArray([255,255,255,255]) + mx
+		var heard: int = a.last_heard
+		a._handle(3, prefix + message.slice(0,3), heard+1)
+		expect(a.received == 2 and a.paused and a.theirs == truck and a.last_heard == heard, "truncated controls cannot swap vehicles or advance sequence")
 		b.sent = 0
 		b.transmit(message, false)
 		await create_timer(.03).timeout
 		a.poll()
 		expect(a.paused and a.received == 2, "old packets ignored")
+		a._handle(3, prefix + message, heard+2)
+		a._handle(4, PackedByteArray([5,0,0,0]) + truck + message, heard+3)
+		expect(a.received == 4294967295 and not a.paused and a.theirs == mx, "unsigned sequence order")
 	b.stop()
 	await create_timer(.04).timeout
 	a.poll()

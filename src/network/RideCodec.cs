@@ -1,4 +1,5 @@
 using Godot;
+using static Slipcrest.Simulation.Multiplayer.SweepStream;
 using Slipcrest.Simulation.Multiplayer;
 using Slipcrest.Simulation.Terrain;
 using Slipcrest.Simulation.Vehicles;
@@ -11,7 +12,7 @@ namespace Slipcrest.Network;
 /// <summary>Host-authoritative pair protocol. Validate both poses before touching either rider.</summary>
 public partial class RideCodec : RefCounted
 {
-    private const int Meta = 24, Clock = 36 + 2 * Meta, Header = Clock + 16;
+    internal const int Meta = 24, Clock = 36 + 2 * Meta, Header = Clock + 16;
     private static byte Signed(double value) => unchecked((byte)(sbyte)Round(Clamp(value, -1, 1) * 127, MidpointRounding.AwayFromZero));
     private static byte Unit(double value) => (byte)Round(Clamp(value, 0, 1) * 255, MidpointRounding.AwayFromZero);
 
@@ -42,20 +43,22 @@ public partial class RideCodec : RefCounted
     private static bool ValidInput(ReadOnlySpan<byte> packet) =>
         packet.Length >= InputTimeline.Bytes && packet[0] <= 127 && packet[1] <= 127 && packet[5] <= 7;
 
-    public static GArray Controls(byte[] data, int actions)
+    internal static bool ValidControls(ReadOnlySpan<byte> data, int actions)
     {
         int n = data.Length;
-        if (n < 16 || data[6] >= actions || data[7] > 1 || !ValidInput(data)) return new();
+        if (n < 16 || data[6] >= actions || data[7] > 1 || !ValidInput(data)) return false;
         if (n != 16)
         {
             const int stride = InputTimeline.Bytes;
             if (n < 20 + stride || n > 20 + InputTimeline.Window * stride ||
-                (n - 20) % stride != 0 || ReadUInt32LittleEndian(data.AsSpan(16)) < (n - 20) / stride) return new();
+                (n - 20) % stride != 0 || ReadUInt32LittleEndian(data[16..]) < (n - 20) / stride) return false;
             for (int i = 20; i < n; i += stride)
-                if (!ValidInput(data.AsSpan(i))) return new();
+                if (!ValidInput(data[i..])) return false;
         }
-        return Decode(data);
+        return true;
     }
+
+    public static GArray Controls(byte[] data, int actions) => ValidControls(data, actions) ? Decode(data) : new();
 
     public static GArray Decode(byte[] data)
     {
@@ -69,22 +72,13 @@ public partial class RideCodec : RefCounted
         return inputs;
     }
 
-    // PackedByteArray.encode_half truncates toward zero. A direct Half cast
-    // rounds to nearest and changes the bytes of older tow and crash frames.
-    private static void PutHalf(Span<byte> dest, int offset, double value)
-    {
-        float f = (float)value;
-        var h = (Half)f;
-        if (Abs((float)h) > Abs(f)) h = f < 0 ? Half.BitIncrement(h) : Half.BitDecrement(h);
-        WriteHalfLittleEndian(dest[offset..], h);
-    }
     private static float GetHalf(ReadOnlySpan<byte> src, int offset) => (float)ReadHalfLittleEndian(src[offset..]);
 
     private static void Put(Span<byte> data, int offset, Vector3 v)
     {
-        PutHalf(data, offset, v.X);
-        PutHalf(data, offset + 2, v.Y);
-        PutHalf(data, offset + 4, v.Z);
+        HalfAt(data, offset, v.X);
+        HalfAt(data, offset + 2, v.Y);
+        HalfAt(data, offset + 4, v.Z);
     }
 
     private static Vector3 Read(ReadOnlySpan<byte> data, int offset) =>
@@ -94,10 +88,10 @@ public partial class RideCodec : RefCounted
     {
         data[0] = (byte)m.Gear;
         data[1] = (byte)((m.Bogged ? 1 : 0) | (m.Stunt switch { "Wheelie" => 2, "Stoppie" => 4, _ => 0 }));
-        PutHalf(data, 2, m.Disabled);
+        HalfAt(data, 2, m.Disabled);
         WriteSingleLittleEndian(data[4..], (float)m.Total);
-        PutHalf(data, 8, m.BestAir);
-        PutHalf(data, 10, m.DriftAngle());
+        HalfAt(data, 8, m.BestAir);
+        HalfAt(data, 10, m.DriftAngle());
         Put(data, 12, m.CrashVelocity);
         Put(data, 18, m.CrashSpin);
     }
@@ -126,9 +120,9 @@ public partial class RideCodec : RefCounted
         {
             Put(data, 16, front);
             Put(data, 22, rear);
-            PutHalf(data, 28, tow.Resting);
-            PutHalf(data, 30, tow.Pull);
-            PutHalf(data, 32, tow.Tension);
+            HalfAt(data, 28, tow.Resting);
+            HalfAt(data, 30, tow.Pull);
+            HalfAt(data, 32, tow.Tension);
         }
         Body(data[36..], host);
         Body(data[(36 + Meta)..], driver);
@@ -160,8 +154,8 @@ public partial class RideCodec : RefCounted
         m.CrashYaw = Atan2(m.Orientation.Z.X, m.Orientation.Z.Z);
     }
 
-    public static bool Apply(VehicleDynamics driver, VehicleDynamics host, SandSimulation local, SandSimulation remote,
-        uint schema, byte[] packet, double blend, int reasons, double maxForce, RecoveryStrap strap, GArray pins)
+    internal static bool ValidSnapshot(VehicleDynamics driver, VehicleDynamics host, SandSimulation local, SandSimulation remote,
+        uint schema, ReadOnlySpan<byte> packet, double blend, int reasons, double maxForce)
     {
         int split = Header + PoseCodec.Bytes(host);
         if (packet.Length != split + PoseCodec.Bytes(driver) || packet[15] >= reasons) return false;
@@ -169,15 +163,23 @@ public partial class RideCodec : RefCounted
         double length = GetHalf(data, 28), pull = GetHalf(data, 30), tension = GetHalf(data, 32);
         if (!(length is >= 0 and <= 20 && pull >= 0 && pull <= maxForce && tension is >= 0 and <= 1 &&
             Read(data, 16).Length() <= 3 && Read(data, 22).Length() <= 3)) return false;
+        return ValidBody(data[36..]) && ValidBody(data[(36 + Meta)..]) &&
+            PoseCodec.ApplySpan(host, remote, schema | (uint)host.Kind, data[Header..split], blend, true) &&
+            PoseCodec.ApplySpan(driver, local, schema | (uint)driver.Kind, data[split..], blend, true);
+    }
+
+    public static bool Apply(VehicleDynamics driver, VehicleDynamics host, SandSimulation local, SandSimulation remote,
+        uint schema, byte[] packet, double blend, int reasons, double maxForce, RecoveryStrap strap, GArray pins)
+    {
+        if (!ValidSnapshot(driver, host, local, remote, schema, packet, blend, reasons, maxForce)) return false;
+        ReadOnlySpan<byte> data = packet;
+        int split = Header + PoseCodec.Bytes(host);
+        double length = GetHalf(data, 28), pull = GetHalf(data, 30), tension = GetHalf(data, 32);
         var first = data[36..];
         var second = data[(36 + Meta)..];
         var a = data[Header..split];
         var b = data[split..];
         uint hostTag = schema | (uint)host.Kind, driverTag = schema | (uint)driver.Kind;
-        if (!ValidBody(first) || !ValidBody(second) ||
-            !PoseCodec.ApplySpan(host, remote, hostTag, a, blend, true) ||
-            !PoseCodec.ApplySpan(driver, local, driverTag, b, blend, true)) return false;
-
         PoseCodec.ApplySpan(host, remote, hostTag, a, blend, false);
         PoseCodec.ApplySpan(driver, local, driverTag, b, blend, false);
         Restore(host, first);

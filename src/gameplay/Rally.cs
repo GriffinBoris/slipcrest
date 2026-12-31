@@ -100,7 +100,6 @@ public partial class Rally : RefCounted
     }
     public GDict trap;
     public GDict roster;
-    public bool offset_ready = false;
     public GDict liveries = new GDict();
 
     public Rally()
@@ -417,7 +416,9 @@ public partial class Rally : RefCounted
         if (delay <= 0.0)
         {
             delay = RATE;
-            room.send_frame(packet(g));
+            byte[] beacon = packet(g);
+            if (room.send_frame(beacon) && beacon.Length == RoomCamp.SIZE)
+                ((RoomRide)g.session).camp.queued(beacon);
         }
         if (owner == 0)
         {

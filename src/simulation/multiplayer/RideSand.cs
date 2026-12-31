@@ -5,11 +5,11 @@ using Slipcrest.Simulation.Multiplayer;
 
 namespace Slipcrest.Runtime;
 
-internal sealed class RideClock
+internal sealed class RideClock(double offset = 0)
 {
-    private double _target;
+    private double _target = offset;
     private int _best = 120, _last;
-    internal double Offset { get; private set; }
+    internal double Offset { get; private set; } = offset;
     internal bool Ready { get; private set; }
 
     private bool _visible;
@@ -68,9 +68,6 @@ public partial class RideSand : Sand
     // occupies 30 bytes, so even two four-wheel machines fit in a 1 KiB datagram.
     // The host uses the same decoded values as the replica, including for roost.
     public const double DT = 1.0 / 120.0;
-    public const int STRIDE = 30;
-    public const int STEPS = 4;
-    public const double LIMIT = 32768.0;
     public SweepStream stream = new SweepStream();
     public bool authority
     {

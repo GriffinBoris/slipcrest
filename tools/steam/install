@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Run in a temporary directory on SteamOS containing game.tar.gz and shortcut-id.py.
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")"
 [[ $# -ge 2 && $# -le 3 ]] || { echo 'Expected an archive digest, version and optional Steam account ID.'; exit 2; }
 export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 [[ "$1" =~ ^[0-9a-f]{64}$ ]] && [[ "$2" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || exit 1
 printf '%s  game.tar.gz\n' "$1" | sha256sum -c -
+# Keep paths, Steam account numbers and game logs in the private staging folder.
+exec 3>&2 2>install.log
+trap 'echo "Slipcrest installation failed (exit $?). Check storage and Steam." >&3' ERR
 root="$HOME/.local/share/gitops/slipcrest"
 entry="$HOME/.local/share/applications/slipcrest.desktop"
 configs=("$HOME"/.steam/steam/userdata/[0-9]*/config)
@@ -14,7 +17,7 @@ if [[ $# -gt 2 ]]; then
     configs=("$HOME/.steam/steam/userdata/$3/config")
 fi
 [[ ${#configs[@]} -eq 1 && -d "${configs[0]}" ]] || { echo "Sign in to Steam. For multiple accounts, run the installer with your numeric userdata folder name."
-    ls -d "$HOME"/.steam/steam/userdata/[0-9]* 2>/dev/null || true; exit 1; }
+    exit 1; }
 config=${configs[0]}
 shortcuts="$config/shortcuts.vdf"
 pgrep -u "$(id -u)" -x steam >/dev/null || { echo "Start Steam before installing Slipcrest."; exit 1; }
@@ -34,6 +37,9 @@ mkdir -p "$root/versions" "$(dirname "$entry")"
 exec 9>"$root/.install.lock"
 flock -n 9 || { echo 'Another Slipcrest install is running.'; exit 1; }
 target="$root/versions/$2-${1:0:12}"
+previous=$(readlink -f "$root/current" || true)
+# Reinstalling the active version needs a second directory until launch passes.
+if [[ "$previous" == "$target" ]]; then target="$target.repair"; fi
 [[ ! -L "$target" ]]
 if [[ -f "$root/current/VERSION" ]]; then
     current=$(cat "$root/current/VERSION")
@@ -43,19 +49,23 @@ if [[ -f "$root/current/VERSION" ]]; then
         exit 1
     }
 fi
-if [[ ! -d "$target" ]]; then
-    stage=$(mktemp -d "$root/versions/.stage.XXXXXX")
-    trap 'rm -rf -- "$stage"' EXIT
-    tar --no-same-owner -xzf game.tar.gz -C "$stage"
-    if [[ -f "$stage/VERSION" ]]; then [[ $(cat "$stage/VERSION") == "$2" ]]; fi
-    test -x "$stage/Slipcrest.x86_64"
-    for name in icon portrait landscape hero logo; do test -s "$stage/art/$name.png"; done
-    "$stage/Slipcrest.x86_64" --headless --quit-after 360 -- --verify >verify.log 2>&1
-    grep 'SLIPCREST READY' verify.log
-    if grep -q 'ERROR:' verify.log; then cat verify.log; exit 2; fi
-    mv "$stage" "$target"
-    trap - EXIT
+stage=$(mktemp -d "$root/versions/.stage.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+tar --no-same-owner -xzf game.tar.gz -C "$stage"
+[[ $(cat "$stage/VERSION") == "$2" ]]
+test -x "$stage/Slipcrest.x86_64"
+for name in icon portrait landscape hero logo; do test -s "$stage/art/$name.png"; done
+"$stage/Slipcrest.x86_64" --headless --audio-driver Dummy --quit-after 360 -- --verify >verify.log 2>&1
+grep -o 'SLIPCREST READY' verify.log
+if grep -q 'ERROR:' verify.log; then echo 'Build check failed.'; exit 2; fi
+if [[ -e "$target" ]]; then
+    # Retire an interrupted copy without ever executing it.
+    stale=$(mktemp -d "$root/versions/.interrupted.XXXXXX")
+    mv -T "$target" "$stale/build"
+    if [[ -f "$stale/build/play.sh" && -f "$stale/build/art/icon.png" ]]; then rm -rf -- "$stale"; fi
 fi
+mv -T "$stage" "$target"
+trap - EXIT
 cat >"$root/.launch-new" <<'LAUNCH'
 #!/bin/sh
 root="$HOME/.local/share/gitops/slipcrest"
@@ -81,49 +91,61 @@ Categories=Game;
 DESKTOP
 if ! grep -aqF "$entry" "$shortcuts" 2>/dev/null; then
     [[ -x /usr/bin/steamos-add-to-steam ]] || { echo "SteamOS add-to-Steam helper missing. See docs/STEAMOS.md for manual installation."; exit 1; }
-    systemd-run --user --wait --pipe --collect --quiet --property=RuntimeMaxSec=30s /usr/bin/steamos-add-to-steam "$entry"
+    systemd-run --user --wait --pipe --collect --quiet --property=RuntimeMaxSec=30s /usr/bin/steamos-add-to-steam "$entry" >steam.log
     for i in {1..24}; do grep -aqF "$entry" "$shortcuts" 2>/dev/null && break; sleep 1; done
 fi
-id=$(python3 shortcut-id.py "$shortcuts" "$entry" "$root/launch")
+id=$(python3 shortcut-id.py "$shortcuts" "$entry" "$root/launch") || {
+    echo "Steam shortcut lookup failed (exit $?). Check the account and reinstall."
+    exit 1
+}
 [[ $id =~ ^[0-9]+$ ]]
 check_closed
 activate() {
     local build=$1 pair src dst
     mkdir -p "$config/grid"
     install -m644 "$build/art/icon.png" "$root/icon.png"
-    cmp "$build/art/icon.png" "$root/icon.png"
+    cmp -s "$build/art/icon.png" "$root/icon.png"
     for pair in landscape: portrait:p hero:_hero logo:_logo; do
         src="$build/art/${pair%:*}.png"
         dst="$config/grid/$id${pair#*:}.png"
         install -m644 "$src" "$dst"
-        cmp "$src" "$dst"
+        cmp -s "$src" "$dst"
     done
     ln -sfn "$build" "$root/.new"
     mv -Tf "$root/.new" "$root/current"
 }
 
 # Only retire managed game builds once the stable launcher and art work.
-previous=$(readlink -f "$root/current" || true)
+account=${config%/config}
+printf '%s %s\n' "${account##*/}" "$id" >"$root/.profile-new"
+[[ $(cat "$root/.profile-new") =~ ^[0-9]+\ [0-9]+$ ]]
+if [[ -f "$root/steam-profile" ]]; then cp "$root/steam-profile" profile.old; fi
 restore() {
+    if [[ -f profile.old ]]; then
+        cp profile.old "$root/.profile-new"
+        mv -Tf "$root/.profile-new" "$root/steam-profile"
+    else
+        rm -f "$root/steam-profile"
+    fi
     if [[ "$previous" == "$root"/versions/* && -x "$previous/Slipcrest.x86_64" ]]; then
         activate "$previous"
+    elif [[ $(readlink "$root/current" || true) == "$target" ]]; then
+        rm -f "$root/current"
     fi
 }
 trap restore EXIT
-activate "$target"
-/usr/bin/sh "$root/launch" --headless --quit-after 360 -- --verify >launch.log 2>&1
-grep 'SLIPCREST READY' launch.log
-if grep -q 'ERROR:' launch.log; then cat launch.log; exit 2; fi
-[[ $(readlink -f "$root/current") == "$target" ]]
-account=${config%/config}
-printf '%s %s\n' "${account##*/}" "$id" >"$root/.profile-new"
 mv -Tf "$root/.profile-new" "$root/steam-profile"
+activate "$target"
+/usr/bin/sh "$root/launch" --headless --audio-driver Dummy --quit-after 360 -- --verify >launch.log 2>&1
+grep -o 'SLIPCREST READY' launch.log
+if grep -q 'ERROR:' launch.log; then echo 'Launch check failed.'; exit 2; fi
+[[ $(readlink -f "$root/current") == "$target" ]]
 trap - EXIT
 for old in "$root"/versions/*; do
     [[ "$old" != "$target" && -d "$old" && ! -L "$old" ]] || continue
-    [[ ${old##*/} =~ ^[0-9]+[.][0-9]+[.][0-9]+-[0-9a-f]{12}$ ]] || continue
+    [[ ${old##*/} =~ ^[0-9]+[.][0-9]+[.][0-9]+-[0-9a-f]{12}([.]repair)?$ ]] || continue
     [[ -x "$old/Slipcrest.x86_64" && -f "$old/play.sh" && -f "$old/art/icon.png" ]] || continue
     echo "Removing superseded Slipcrest build ${old##*/}"
     rm -rf -- "$old"
 done
-echo "Installed Slipcrest $2 with Steam shortcut $id and verified all four grid images."
+echo "Installed Slipcrest $2 with the Steam shortcut and verified all four grid images."

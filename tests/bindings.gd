@@ -144,6 +144,8 @@ func run():
 	cfg.save(file)
 	saved.read(file)
 	expect(saved.mapping == spec.KeyBindingsDefaults, "invalid settings cannot unbind pause")
+	expect(FileAccess.file_exists(file + ".bak"), "previous control layout kept")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(file + ".bak"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	g.free()
 	print("Bindings: %d checks, %d failures" % [checks, failures])

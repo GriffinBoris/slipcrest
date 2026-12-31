@@ -9,14 +9,13 @@ namespace Slipcrest.Simulation.Terrain;
 public partial class SandSimulation
 {
     private const int Side = SoilGrid.Side;
-    internal const int Cells = Side * Side, Legacy = Cells * 5, Block = Cells * 9, AllEdges = 7;
+    internal const int Cells = Side * Side, BelowOffset = Cells * 5, Block = Cells * 9, AllEdges = 7;
     private int _maxTiles, _maxColdBytes;
     private readonly Dictionary<Vector2I, Patch> _resident = new();
     private readonly List<Patch> _lanes = new();
     private readonly record struct ColdPatch(Vector2I Key, int Bytes, float Relief);
     private readonly LinkedList<ColdPatch> _age = new();
     private readonly Dictionary<Vector2I, LinkedListNode<ColdPatch>> _cold = new();
-    private readonly HashSet<Vector2I> _legacy = new();
 
     // The script and renderer see these same images. Only GetTile hands
     // out a writable image, after invalidating the CPU sampling cache.
@@ -64,7 +63,6 @@ public partial class SandSimulation
         _shore.Clear();
         _cold.Clear();
         _age.Clear();
-        _legacy.Clear();
         Tiles.Clear();
         Packing.Clear();
         Substrate.Clear();
@@ -74,8 +72,6 @@ public partial class SandSimulation
         Lane = LocalLane = 0;
         Slid = Blown = 0;
     }
-
-    public int PatchBytes(Vector2I key) => _legacy.Contains(key) ? Legacy : Block;
 
     public byte[] EncodedPatch(Vector2I key)
     {
@@ -88,7 +84,7 @@ public partial class SandSimulation
         byte[] raw = GC.AllocateUninitializedArray<byte>(Block);
         patch.Height.GetData().CopyTo(raw, 0);
         patch.Pressure.GetData().CopyTo(raw, 4 * Cells);
-        patch.Below.GetData().CopyTo(raw, Legacy);
+        patch.Below.GetData().CopyTo(raw, BelowOffset);
         return raw;
     }
 
@@ -103,16 +99,15 @@ public partial class SandSimulation
     internal static Patch Decode(Vector2I key, byte[] raw, bool temporary)
     {
         var height = Image.CreateFromData(Side, Side, false, Image.Format.Rf, raw[..(4 * Cells)]);
-        var pressure = Image.CreateFromData(Side, Side, false, Image.Format.R8, raw[(4 * Cells)..Legacy]);
-        var below = raw.Length == Legacy ? Image.CreateEmpty(Side, Side, false, Image.Format.Rgh)
-            : Image.CreateFromData(Side, Side, false, Image.Format.Rgh, raw[Legacy..]);
+        var pressure = Image.CreateFromData(Side, Side, false, Image.Format.R8, raw[(4 * Cells)..BelowOffset]);
+        var below = Image.CreateFromData(Side, Side, false, Image.Format.Rgh, raw[BelowOffset..]);
         return new Patch(key, height, pressure, below, temporary);
     }
 
     private static Layers View(Patch patch) => new() { patch.Height, patch.Pressure, patch.Below };
 
     private Patch DecodeCold(Vector2I key, byte[] bytes, bool temporary) =>
-        Decode(key, GD.Decompress(bytes, PatchBytes(key), Compression.Zstd), temporary);
+        Decode(key, GD.Decompress(bytes, Block, Compression.Zstd), temporary);
 
     // A camera or wheel query must never change the eviction or wind order.
     internal bool HasPatch(Vector2I key) => _resident.ContainsKey(key) || _cold.ContainsKey(key);
@@ -153,7 +148,6 @@ public partial class SandSimulation
         ColdBytes -= node.Value.Bytes;
         _age.Remove(node);
         _cold.Remove(key);
-        _legacy.Remove(key);
         Archived.Remove(key);
     }
 
@@ -184,6 +178,13 @@ public partial class SandSimulation
             var key = victim.Key;
             _grid.Invalidate(key);
             RemoveCold(key);
+            // A paused online ride still evicts patches. Invalidate the
+            // whole view on resume instead of retaining every departed key.
+            if (Stream != null && Dirty.Count >= _maxTiles)
+            {
+                Dirty.Clear();
+                Owner.revision++;
+            }
             Dirty[key] = AllEdges;
         }
     }

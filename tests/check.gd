@@ -421,3 +421,4 @@ func test_menus():
 	g.demo = true
 	g.free()
 	DirAccess.remove_absolute("res://build/testing-riders.cfg")
+	DirAccess.remove_absolute("res://build/testing-riders.cfg.bak")

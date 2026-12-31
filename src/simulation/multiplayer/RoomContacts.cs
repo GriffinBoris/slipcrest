@@ -12,7 +12,7 @@ namespace Slipcrest.Simulation.Multiplayer;
 /// </summary>
 public partial class RoomContacts : RefCounted
 {
-    private const int Stride = SweepStream.Stride, Steps = 4, Wheels = 4;
+    private const int Stride = SweepStream.Stride, Steps = SweepStream.Steps, Wheels = 4;
     private readonly byte[] _counts = new byte[Steps];
     private readonly byte[] _cuts = new byte[Steps * Wheels * Stride];
     public int CutBytes { get; private set; }

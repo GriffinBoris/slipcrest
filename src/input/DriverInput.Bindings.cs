@@ -1,6 +1,6 @@
 using Godot;
 using GArray = Godot.Collections.Array;
-using FileAccess = Godot.FileAccess;
+using Slipcrest.Storage;
 
 namespace Slipcrest.Input;
 
@@ -54,7 +54,7 @@ public partial class DriverInput
     public void Read(string file)
     {
         using var cfg = new ConfigFile();
-        if (!FileAccess.FileExists(file) || cfg.Load(file) != Error.Ok) return;
+        if (!SettingsFile.Read(file, text => SettingsFile.Parse(cfg, text), out _)) return;
         var next = new int[Sections.Length][];
         var seen = new HashSet<int>();
         for (int col = 0; col < next.Length; col++)
@@ -80,7 +80,7 @@ public partial class DriverInput
         using var cfg = new ConfigFile();
         for (int column = 0; column < Sections.Length; column++)
             for (int i = 0; i < _names.Length; i++) cfg.SetValue(Sections[column], _names[i], _codes[column][i]);
-        return cfg.Save(path) == Error.Ok;
+        return SettingsFile.Save(path, cfg);
     }
 
     // -2 marks a reserved button. -1 means there was no conflicting action.

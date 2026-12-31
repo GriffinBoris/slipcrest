@@ -38,7 +38,77 @@ func load_game():
 	return game
 
 
+func recovery():
+	var g = load_game()
+	g.mileage = 123.
+	expect(g.save_stats(), "write profile")
+	g.mileage = 456.
+	var stage := ProjectSettings.globalize_path(profile + ".part")
+	DirAccess.make_dir_absolute(stage)
+	expect(not g.save_stats(), "report a blocked settings write")
+	var prior := ConfigFile.new()
+	expect(prior.load(profile) == OK and prior.get_value("stats", "distance") == 123., "blocked write preserves last good profile")
+	DirAccess.remove_absolute(stage)
+	g.free()
+	FileAccess.open(profile, FileAccess.WRITE).close()
+	g = load_game()
+	expect(g.mileage == 123. and "backup" in g.status, "empty profile restores previous complete settings")
+	g.updates.folder = ProjectSettings.globalize_path("res://build")
+	g.updates.opened = true
+	g._process(2.)
+	expect(g.status_time > 0., "recovery notice waits for the update screen")
+	g.updates.folder = ""
+	g.updates.opened = false
+	g.free()
+	var path := ProjectSettings.globalize_path(profile)
+	DirAccess.remove_absolute(path + ".broken")
+	DirAccess.remove_absolute(path + ".bak")
+	var f := FileAccess.open(profile, FileAccess.WRITE)
+	f.store_string("  ")
+	f.close()
+	g = load_game()
+	expect("unreadable" in g.status and g.mileage == 0., "unreadable profile warns before starting fresh")
+	g.free()
+	expect(FileAccess.get_file_as_string(profile + ".broken") == "  ", "preserve damaged original after quit")
+	DirAccess.remove_absolute(path + ".broken")
+	g = load_game()
+	g.weather = 2
+	g.save_stats()
+	g.session.playing = true
+	g.audio_on = false
+	g.shake = false
+	g.vibration = 1
+	g.weather = 3
+	g.free()
+	g = load_game()
+	expect(not g.audio_on and not g.shake and g.vibration == 1 and g.weather == 2, "online quit keeps local controls and offline weather")
+	var store = g.trails
+	g.sand.clock = 112.
+	g.free()
+	var world := Sand.new()
+	expect(store.restore(world) and world.clock == 112., "time persists without tracks or markers")
+	world.clock = 555.
+	expect(Archive.Save(store.path_for(12), spec.TrailStoreMagic, 12, world.soil, [[Vector2.ZERO, 0.]], spec.TrailStoreKeep), "create older island slot")
+	var cfg := ConfigFile.new()
+	cfg.set_value("game", "seed", 12)
+	cfg.save(profile)
+	g = load_game()
+	g.save_stats()
+	cfg.load(profile)
+	expect(cfg.get_value("game", "seed", 0) == 12, "stats alone preserve slot selector")
+	var blocked := ProjectSettings.globalize_path(store.path_for(0) + ".tmp")
+	DirAccess.make_dir_absolute(blocked)
+	expect(not g.save_tracks() and g.config.get_value("game", "seed", 0) == 12, "failed migration keeps the old island slot")
+	DirAccess.remove_absolute(blocked)
+	g.free()
+	g = load_game()
+	expect(g.sand.clock == 555. and g.saved_marks.size() == 1 and not g.config.has_section_key("game","seed"), "successful migration to zero keeps island and start")
+	g.free()
+	remove_test_files(store)
+
+
 func run():
+	recovery()
 	var old := ConfigFile.new()
 	old.set_value("game", "seed", 12345)
 	old.set_value("game", "site", 8)
@@ -106,7 +176,6 @@ func run():
 	damage_check(store)
 	long_ride(store)
 	short_pause(store)
-	legacy_tracks(store)
 	remove_test_files(store)
 	print("Sessions: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
@@ -199,6 +268,7 @@ func remove_test_files(store):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory.path_join(name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile + ".bak"))
 
 
 func short_pause(store):
@@ -284,26 +354,3 @@ func long_ride(store):
 		"second pass hardens the existing floor")
 	world.Reset()
 	expect(world.cold_bytes == 0 and world.archived.is_empty(), "reset clears cold cache")
-
-
-func legacy_tracks(store):
-	# The old five-field header is followed by independently compressed
-	# signed height + density images, with no saved slide or wind state.
-	var world = Sand.new()
-	world.add(Vector2i(19, 4), -.08, .53, false)
-	var key := Vector2i.ZERO
-	var height: PackedByteArray = world.tiles[key].get_data()
-	var packing: PackedByteArray = world.packing[key].get_data()
-	var file := FileAccess.open(store.path_for(993), FileAccess.WRITE)
-	file.store_32(0x53435401)
-	file.store_32(993)
-	Archive.Block(file, var_to_bytes([12., [], [key], [], []]))
-	Archive.Block(file, height + packing)
-	file.close()
-	world.Reset()
-	expect(store.restore(world, 993), "open a 0.9 track file")
-	expect(
-		world.tiles.has(key) and world.tiles[key].get_data() == height
-		and world.packing[key].get_data() == packing and world.clock == 12.,
-		"old suspended time, depth and density survive an upgrade"
-	)

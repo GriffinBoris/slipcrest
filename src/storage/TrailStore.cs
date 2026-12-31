@@ -16,6 +16,8 @@ public partial class TrailStore : RefCounted
     public GArray marks = new GArray();
     private readonly record struct Stamp(int Edits, double Clock, bool Storm, bool Fronts, double Offset, int Seed);
     private Stamp? _saved;
+    internal bool Published => _saved != null;
+    private string _source;
     private static Stamp State(Sand s) => new(s.edits, s.clock, s.storm, s.fronts, s.sky_offset, s.world_seed);
     private const int CurrentSlot = 0;
     public string directory = "";
@@ -98,13 +100,11 @@ public partial class TrailStore : RefCounted
         {
             return true;
         }
-        if (world.tiles.Count == 0 && anchors.Count == 0)
-        {
-            return true;
-        }
+        if (_saved == null && _source == null && State(world) == default &&
+            world.tiles.Count == 0 && world.archived.Count == 0 && anchors.Count == 0) return true;
         var sand = world.soil;
         BeginEncoding(sand);
-        if (!TrailArchive.Save(path_for(CurrentSlot), MAGIC, CurrentSlot, sand, anchors, KEEP, key => Encode(sand, key)))
+        if (!TrailArchive.Save(path_for(CurrentSlot), MAGIC, CurrentSlot, sand, anchors, KEEP, key => Encode(sand, key), _source))
         {
             _blocks.Clear();
             return false;
@@ -122,6 +122,7 @@ public partial class TrailStore : RefCounted
         _pending.Clear();
         _blocks.Clear();
         _saved = null;
+        _source = null;
         marks.Clear();
         string path = path_for(slot);
         if (!FileAccess.FileExists(path))
@@ -136,6 +137,7 @@ public partial class TrailStore : RefCounted
         world.revision += 1;
         marks = restored;
         if (slot == CurrentSlot) _saved = State(world);
+        else _source = path;
         return true;
     }
 }

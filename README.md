@@ -98,7 +98,7 @@ Photos live in Godot’s `user://photos` directory. The usual location on SteamO
 
 ## Saves
 
-Godot stores the rider profile in `user://riders.cfg`, bindings in `user://controls.cfg` and local tracks in `user://riders-tracks/000000.sct`. The archive includes terrain edits, the ride clock and marked starts. Returning players resume the archive selected by their old profile. Subsequent saves use the shared slot. Rescue practice and multiplayer use separate ground.
+Godot stores the rider profile in `user://riders.cfg`, bindings in `user://controls.cfg` and local tracks in `user://riders-island/000000.sct`. Keep `riders-island-camp.cfg` and `riders-island-camp-island/` together when [backing up a camp](docs/STEAMOS.md#where-the-files-go). The archive includes terrain edits, the ride clock and marked starts. Returning players resume the archive selected by their old profile. Subsequent saves use the shared slot. Rescue practice and multiplayer use separate ground.
 
 ## SteamOS quick install
 

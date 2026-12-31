@@ -11,15 +11,13 @@ public partial class TrailArchive : RefCounted
 {
     private const int HeaderLimit = 16 << 20;
 
-    private static void Write(FileAccess file, int raw, byte[] compressed)
+    private static bool Write(FileAccess file, int raw, byte[] compressed)
     {
-        file.Store32((uint)raw);
-        file.Store32((uint)compressed.Length);
-        file.Store32(unchecked((uint)GD.Hash(compressed)));
-        file.StoreBuffer(compressed);
+        return compressed.Length > 0 && file.Store32((uint)raw) && file.Store32((uint)compressed.Length)
+            && file.Store32(unchecked((uint)GD.Hash(compressed))) && file.StoreBuffer(compressed);
     }
 
-    public static void Block(FileAccess file, byte[] data) => Write(file, data.Length, GD.Compress(data, Zstd));
+    private static bool Block(FileAccess file, byte[] data) => Write(file, data.Length, GD.Compress(data, Zstd));
 
     private static byte[]? Read(FileAccess file, uint raw, int maxRaw)
     {
@@ -41,9 +39,7 @@ public partial class TrailArchive : RefCounted
         if (info.Length > HeaderLimit) return false;
         using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         if (file == null) return false;
-        file.Store32(magic);
-        file.Store32(seed);
-        Block(file, info);
+        if (!file.Store32(magic) || !file.Store32(seed) || !Block(file, info)) return false;
         // Pausing after a long ride can leave many live tiles to compress.
         // Keep the simulation stopped and the file ordered. Only workers
         // reading distinct resident images run together, in bounded batches.
@@ -51,7 +47,7 @@ public partial class TrailArchive : RefCounted
         for (int i = 0; i < cold; ++i)
         {
             var key = keys[i].AsVector2I();
-            Write(file, sand.PatchBytes(key), sand.EncodedPatch(key));
+            if (!Write(file, SandSimulation.Block, sand.EncodedPatch(key))) return false;
             if (file.GetError() != Error.Ok) return false;
         }
         const int batch = 16;
@@ -65,7 +61,7 @@ public partial class TrailArchive : RefCounted
                 i => buffers[i] = encode(tiles[i]));
             for (int i = 0; i < count; ++i)
             {
-                Write(file, sand.PatchBytes(tiles[i]), buffers[i]);
+                if (!Write(file, SandSimulation.Block, buffers[i])) return false;
                 if (file.GetError() != Error.Ok) return false;
             }
         }
@@ -77,7 +73,7 @@ public partial class TrailArchive : RefCounted
         Save(location, magic, seed, sand, anchors, keep, sand.EncodedPatch);
 
     internal static bool Save(string location, uint magic, uint seed, SandSimulation sand, GArray anchors, int keep,
-        Func<Vector2I, byte[]> encode)
+        Func<Vector2I, byte[]> encode, string? preserve = null)
     {
         string path = ProjectSettings.GlobalizePath(location);
         string folder = path.GetBaseDir();
@@ -88,6 +84,15 @@ public partial class TrailArchive : RefCounted
             if (FileAccess.FileExists(stage)) DirAccess.RemoveAbsolute(stage);
             return false;
         }
+        if (keep > 0) Prune(location, keep, preserve);
+        return true;
+    }
+
+    internal static void Prune(string location, int keep, string? backup = null)
+    {
+        string path = ProjectSettings.GlobalizePath(location);
+        string folder = path.GetBaseDir();
+        if (backup != null) backup = ProjectSettings.GlobalizePath(backup);
         // Only the six-digit trail names in this profile are eligible for rotation.
         var old = new List<(string Path, ulong Time)>();
         foreach (string name in DirAccess.GetFilesAt(folder))
@@ -95,11 +100,10 @@ public partial class TrailArchive : RefCounted
             if (name.Length != 10 || !name.EndsWith(".sct", StringComparison.Ordinal) ||
                 name.AsSpan(0, 6).ContainsAnyExceptInRange('0', '9')) continue;
             string item = folder.PathJoin(name);
-            if (item != path) old.Add((item, FileAccess.GetModifiedTime(item)));
+            if (item != path && item != backup) old.Add((item, FileAccess.GetModifiedTime(item)));
         }
         old.Sort((a, b) => b.Time.CompareTo(a.Time));
-        for (int i = Math.Max(0, keep - 1); i < old.Count; i++) DirAccess.RemoveAbsolute(old[i].Path);
-        return true;
+        for (int i = Math.Max(0, keep - (backup == null ? 1 : 2)); i < old.Count; i++) DirAccess.RemoveAbsolute(old[i].Path);
     }
 
     public static GArray? Restore(string path, uint magic, uint seed, SandSimulation sand)
@@ -121,7 +125,7 @@ public partial class TrailArchive : RefCounted
             var key = value.AsVector2I();
             if (!seen.Add(key)) return null;
             uint count = file.Get32();
-            if (count is not (SandSimulation.Legacy or SandSimulation.Block)) return null;
+            if (count != SandSimulation.Block) return null;
             var block = Read(file, count, (int)count);
             if (block == null) return null;
             var layer = GD.Decompress(block, (int)count, Zstd);
@@ -130,7 +134,7 @@ public partial class TrailArchive : RefCounted
             {
                 saved.Bytes += block.Length;
                 if (saved.Bytes > sand.MaxColdBytes) return null;
-                saved.Archived.Add((key, block, count == SandSimulation.Legacy, SandSimulation.Relief(layer)));
+                saved.Archived.Add((key, block, SandSimulation.Relief(layer)));
             }
             else saved.Patches.Add(SandSimulation.Decode(key, layer, false));
         }

@@ -1,6 +1,6 @@
 """Controller-driven SteamOS updates. Only the parent launcher may activate a build.
 
-The game gets a private directory for progress, three commands and a startup
+The game gets a private directory for progress, two commands and a startup
 receipt. A worker fetches a fixed GitHub release asset and tests it separately.
 The only request to restart is an explicit game exit code after saving.
 """
@@ -29,7 +29,7 @@ MAX_SIZE = 768 * MIB
 RESTART = 42
 SEMVER = r"(?:0|[1-9][0-9]{0,4})"
 BUILD = re.compile(rf"{SEMVER}\.{SEMVER}\.{SEMVER}")
-MANAGED = re.compile(BUILD.pattern + "-[0-9a-f]{12}")
+MANAGED = re.compile(BUILD.pattern + "-[0-9a-f]{12}(?:[.]repair)?")
 
 
 def version(text):
@@ -77,7 +77,7 @@ def fetch(url, dest, size, seconds):
         "--connect-timeout", "6", "--max-time", str(seconds),
         "--retry", "2", "--retry-delay", "1", "--retry-max-time", "7",
         "--max-filesize", str(size), "--output", str(dest), url,
-    ], check=True, timeout=seconds + 8)
+    ], check=True, timeout=seconds + 8, stderr=subprocess.DEVNULL)
     if dest.stat().st_size > size:
         raise ValueError("Oversized download")
 
@@ -156,7 +156,7 @@ def download(work, installed):
     extract(archive, stage, number)
     archive.unlink()
     with (work / "verify.log").open("wb") as log:
-        subprocess.run([str(stage / GAME), "--headless", "--quit-after", "360", "--", "--verify"],
+        subprocess.run([str(stage / GAME), "--headless", "--audio-driver", "Dummy", "--quit-after", "360", "--", "--verify"],
                        cwd=stage, env=probe_environment(), stdout=log, stderr=subprocess.STDOUT,
                        timeout=120, check=True)
     log = (work / "verify.log").read_bytes()
@@ -174,29 +174,69 @@ def worker(work, action, installed):
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         # Distinguish an unavailable feed from a broken game executable.
         reason = "network" if exc.cmd[0] == "curl" else "probe"
-        print("Slipcrest update error", reason, exc, file=sys.stderr)
+        print("Slipcrest update error", reason, result(exc), file=sys.stderr)
         state(work, "offline" if action == "check" else "failed", reason=reason)
     except Exception as exc:
-        print("Slipcrest update error", exc, file=sys.stderr)
         reason = "archive" if isinstance(exc, (ValueError, tarfile.TarError)) else "storage"
         if str(exc) == "Self-test failed":
             reason = "probe"
+        print("Slipcrest update error", reason, result(exc), file=sys.stderr)
         state(work, "failed", reason=reason)
 
 
-def artwork(build):
-    profile = (ROOT / "steam-profile").read_text().strip()
-    if not re.fullmatch(r"[0-9]+ [0-9]+", profile):
-        raise ValueError("Invalid Steam profile")
-    account, app_id = profile.split()
-    config = Path.home() / ".steam/steam/userdata" / account / "config"
+def result(exc):
+    if isinstance(exc, subprocess.CalledProcessError):
+        return f"(exit {exc.returncode})"
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return "(timed out)"
+    return type(exc).__name__
+
+
+def shortcut(build, config):
     entry = Path.home() / ".local/share/applications/slipcrest.desktop"
-    actual = subprocess.check_output(
+    return subprocess.check_output(
         [sys.executable, "-I", str(build / "steam/shortcut-id.py"), str(config / "shortcuts.vdf"),
-         str(entry), str(ROOT / "launch")], timeout=10, text=True,
+         str(entry), str(ROOT / "launch")], timeout=10, text=True, stderr=subprocess.DEVNULL,
     ).strip()
-    if actual != app_id:
-        raise ValueError("Steam shortcut changed")
+
+
+def steam_profile(build):
+    userdata = Path.home() / ".steam/steam/userdata"
+    file = ROOT / "steam-profile"
+    if file.exists():
+        profile = file.read_text().strip()
+        if not re.fullmatch(r"[0-9]+ [0-9]+", profile):
+            raise ValueError("Invalid Steam profile")
+        account, app_id = profile.split()
+        config = userdata / account / "config"
+        if shortcut(build, config) != app_id:
+            raise ValueError("Steam shortcut changed")
+        return config, app_id
+
+    # Early installers activated the build before recording its account.
+    # Recover only if exactly one account has this managed shortcut.
+    matches = []
+    for vdf in userdata.glob("*/config/shortcuts.vdf"):
+        account = vdf.parent.parent.name
+        if not re.fullmatch("[0-9]+", account):
+            continue
+        try:
+            app_id = shortcut(build, vdf.parent)
+        except subprocess.CalledProcessError:
+            continue
+        if re.fullmatch("[0-9]+", app_id):
+            matches.append((vdf.parent, app_id))
+    if len(matches) != 1:
+        raise ValueError("Reinstall with the Steam account selected")
+    config, app_id = matches[0]
+    tmp = ROOT / ".profile-new"
+    tmp.write_text(f"{config.parent.name} {app_id}\n")
+    tmp.replace(file)
+    return config, app_id
+
+
+def artwork(build):
+    config, app_id = steam_profile(build)
     paths = {name: config / "grid" / f"{app_id}{suffix}.png" for name, suffix in ART.items()}
     paths["icon"] = ROOT / "icon.png"
     for name, dst in paths.items():
@@ -315,7 +355,7 @@ def launch(work, args):
                 try:
                     game, build = trial(build, work, info, args)
                 except Exception as exc:
-                    print("Slipcrest kept the previous version", exc, file=sys.stderr)
+                    print("Slipcrest kept the previous version. Check Steam and retry.", result(exc), file=sys.stderr)
                     state(work, "rollback", **info)
                     game = start(build, work, args)
                 else:
@@ -333,13 +373,7 @@ def launch(work, args):
                 task = None
                 shutil.rmtree(work / "stage", ignore_errors=True)
                 (work / "archive").unlink(missing_ok=True)
-                if action == "cancel":
-                    try:
-                        info = metadata(json.loads((work / "release.json").read_bytes()))
-                        state(work, "available", **info)
-                    except (ValueError, OSError):
-                        state(work, "failed")
-                elif action in ("check", "download"):
+                if action in ("check", "download"):
                     state(work, "checking" if action == "check" else "preparing")
                     task = subprocess.Popen([sys.executable, "-I", str(build / "steam/launcher.py"),
                                              "--worker", action, str(work), installed],
@@ -374,8 +408,12 @@ def main(args):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[1] == "--worker":
-        worker(Path(sys.argv[3]), sys.argv[2], sys.argv[4])
-    else:
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-        sys.exit(main(sys.argv[1:]))
+    try:
+        if len(sys.argv) == 5 and sys.argv[1] == "--worker":
+            worker(Path(sys.argv[3]), sys.argv[2], sys.argv[4])
+        else:
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+            sys.exit(main(sys.argv[1:]))
+    except Exception as exc:
+        print("Slipcrest could not start. Check storage and reinstall.", result(exc), file=sys.stderr)
+        sys.exit(1)

@@ -24,9 +24,6 @@ public partial class RideState : RefCounted
         "Tow strap released after crash",
         "Wait for the other rider to resume"
     };
-    public const int META = 24;
-    public const int CLOCK = 36 + 2 * META;
-    public const int HEADER = CLOCK + 16;
     public static readonly GArray REST = new GArray { 0.0, 0.0, 0.0, 0.0, 0.0, false };
 
     public static byte[] sample(GArray inputs, bool assist)
