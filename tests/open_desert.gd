@@ -213,11 +213,7 @@ func menu_and_map():
 	g.press(-2,"down")
 	expect(g.rows()[g.cursor]=="Island map","map directly below resume")
 	var west := Vector2(-3900.,0.)
-	expect(not g.compact and g.inside_area(west), "free ride starts open on a fresh profile")
-	choose(g,"Map size")
-	expect(g.compact and not g.inside_area(west), "compact edges still available on request")
-	choose(g,"Map size")
-	expect(not g.compact and g.inside_area(west) and not g.inside_area(Vector2(INF,0.)), "opening the map removes the compact edge")
+	expect(g.inside_area(west) and not g.inside_area(Vector2(INF,0.)), "a free ride has no edge")
 	choose(g,"Island map")
 	var destinations := {}
 	for row in atlas.rows:

@@ -52,10 +52,6 @@ public partial class RideGame
         {
             return VIBRATION_LABELS[vibration].AsString();
         }
-        else if (label == "Map size")
-        {
-            return compact ? "Compact" : "Open";
-        }
         else if (label == "Updates")
         {
             return updates.badge();

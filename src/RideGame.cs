@@ -79,7 +79,6 @@ public partial class RideGame : Node
     public string room_endpoint = RoomLink.ENDPOINT;
     public const double HALF_WIDTH = 4096.0;
     public Vector2 area_center = Vector2.Zero;
-    public bool compact;
     public int mode;
     public int from_mode;
     public int layout = 0;
@@ -308,7 +307,6 @@ public partial class RideGame : Node
             int savedSite = config.GetValue("game", "site", 0).AsInt32();
             site = savedSite == MARKED ? MARKED : Places.Get(savedSite).Id;
             high = config.GetValue("game", "high", true).AsBool();
-            compact = config.GetValue("game", "compact", false).AsBool();
             air_assist = config.GetValue("game", "air_assist", true).AsBool();
             classic = config.GetValue("game", "classic", true).AsBool();
             shake = config.GetValue("game", "shake", true).AsBool();
@@ -423,7 +421,6 @@ public partial class RideGame : Node
         config.SetValue("game", "worms", worms);
         config.SetValue("game", "audio", audio_on);
         config.SetValue("game", "high", high);
-        config.SetValue("game", "compact", compact);
         config.SetValue("game", "shake", shake);
         config.SetValue("game", "air_assist", air_assist);
         config.SetValue("game", "classic", classic);

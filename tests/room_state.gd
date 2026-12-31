@@ -213,6 +213,14 @@ func run():
 	local.p.x = 30725.
 	g.boundary(local)
 	expect(local.p.x <= 30720. and local.v.x < 0., "far edge contains a moving rider")
+	# Put the edge on a high dune and come from the low ground beyond it.
+	var dune: Vector2 = spec.PlaceAt(spec.PlaceIds[1])
+	var middle: Vector2 = g.area_center
+	g.area_center = dune - Vector2(30720., 0.)
+	local.p = Vector3(dune.x + 400., -20., dune.y)
+	g.boundary(local)
+	expect(absf(local.p.x - dune.x) < .01 and local.p.y >= g.sand.height(local.p.x, local.p.z), "a machine moved to the edge stands on the ground")
+	g.area_center = middle
 	local.spawn(Vector2.ZERO)
 	for i in range(2,12):
 		if i < 11:

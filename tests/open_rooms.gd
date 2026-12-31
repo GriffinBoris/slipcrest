@@ -30,7 +30,6 @@ func room(you:int,zone:int,seed:=412,kind:=5,classic:=true):
 	root.add_child(g)
 	g.menu_pad=-2
 	g.controls.slots[0]=-2
-	g.compact=true
 	g.classic=classic
 	g.selection[0]=kind
 	g.session=Room.new()

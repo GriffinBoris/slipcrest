@@ -201,14 +201,6 @@ public partial class RideGame
             vibration = Mathf.PosMod(vibration + d, VIBRATION_LABELS.Count);
             save_stats();
         }
-        else if (label == "Map size")
-        {
-            compact = !compact;
-            if (compact)
-            {
-                area_center = new Vector2(riders[0].As<Machine>().p.X, riders[0].As<Machine>().p.Z);
-            }
-        }
         else if (label == "Teleport to rider")
         {
             if (session is RoomRide)

@@ -70,7 +70,7 @@ public partial class RideMenu : RefCounted
         List<Page> pages = [new("RIDE", ride)];
         if (free)
         {
-            var island = new GArray { "Weather", "Sandworms", "Map size" };
+            var island = new GArray { "Weather", "Sandworms" };
             if (g.active == 1) island.Add(g.atlas.stranded != null ? "Cancel call" : "Recovery call");
             pages.Add(new("ISLAND", island));
         }
