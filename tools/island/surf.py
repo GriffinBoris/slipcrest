@@ -19,7 +19,7 @@ def heights(run):
     flats = smooth(-900, 1100, Y) * smooth(1300, 700, abs(X + 100)); high = mix(high, .16, flats)
     # A long swell runs around the whole island, lower in its lee in the north. The
     # shallows wear it down on the way in, and the bay lets less of it through.
-    swell = mix(4.4, 2.9, smooth(1100, 1900, Y)) * smooth(110, 420, run - 130 * flats)
+    swell = mix(5.4, 3.6, smooth(1100, 1900, Y)) * smooth(110, 420, run - 130 * flats)
     return mix(np.maximum(high, swell), .02, smooth(620, 420, R) * smooth(-2400, -2000, X))
 
 
