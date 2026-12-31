@@ -23,7 +23,7 @@ public partial class StrewnFixture : RefCounted
     }
 
     private static Strewn.Land Land(double x, double z) => new(new Color(.5f, .4f, .3f), x < 0 ? 1 : 0, x is >= 0 and < 400 ? 1 : 0,
-        x is >= 400 and < 1000 ? 1 : 0, x >= 1000 ? 1 : 0, .2f, (float)z, z is > 40 and < 60 ? 1 : 0);
+        x is >= 400 and < 1000 ? 1 : 0, x >= 1000 ? 1 : 0, .2f, (float)z, z is > 40 and < 60 ? 1 : 0, x >= 1000 ? 1 : 0, x >= 1200 ? 1 : 0, x >= 1200 ? 2.5f : -64);
 
     private static LandmarkModel Model => new("nature");
     private static string[] Shapes(LandmarkModel model) => [.. model.Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).Select(part => part.Name)];
@@ -95,8 +95,8 @@ public partial class StrewnFixture : RefCounted
                 return (double)(q - q.Clamp(-solid.Half, solid.Half)).Length() - solid.Radius;
             });
             // How deep the drawn points lie in the solids, and how far out the middle one is.
-            // Many belong to splinters, which a wheel rolls over.
-            var seen = part.Points.Where(p => p.Y > .1f).Select(Depth).Order().ToArray();
+            // Many belong to splinters, which a wheel rolls over. No rider reaches the crown of a tree.
+            var seen = part.Points.Where(p => p.Y is > .1f and < 2.6f).Select(Depth).Order().ToArray();
             report[group.Key] = new Vector2((float)seen[0], (float)seen[(int)(seen.Length * .5)]);
         }
         return report;

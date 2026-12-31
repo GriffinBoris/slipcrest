@@ -42,15 +42,22 @@ internal static partial class Island
     internal static double Height(double x, double z)
     {
         if (!(Abs(x) < Edge && Abs(z) < Edge)) return Abyss;
-        double u = (x + Half) * .5 + .5, v = (z + Half) * .5 + .5;
+        double height = Spline(Relief, Fine, (x + Half) * .5 + .5, (z + Half) * .5 + .5) / 128 - 64;
+        double u = 2 * (x - Left) + .5, v = 2 * (z - Top) + .5;
+        return u >= 1 && v >= 1 && u < Columns - 1 && v < Rows - 1 ? height + Spline(Lack, Columns, u, v) / 4096 - 8 : height;
+    }
+
+    private static double Spline(byte[] data, int wide, double u, double v)
+    {
         int i = (int)u, j = (int)v;
         double f = u - i, g = v - j;
         // The weights of the spline on the three nearest samples.
         double a = .5 * (1 - f) * (1 - f), c = .5 * f * f, b = 1 - a - c;
-        int n = 2 * (i - 1 + (j - 1) * Fine);
-        double Row(int k) => a * Raw(k) + b * Raw(k + 2) + c * Raw(k + 4);
+        int n = 2 * (i - 1 + (j - 1) * wide);
+        double Word(int k) => data[k] | data[k + 1] << 8;
+        double Row(int k) => a * Word(k) + b * Word(k + 2) + c * Word(k + 4);
         double p = .5 * (1 - g) * (1 - g), r = .5 * g * g;
-        return (p * Row(n) + (1 - p - r) * Row(n + 2 * Fine) + r * Row(n + 4 * Fine)) / 128 - 64;
+        return p * Row(n) + (1 - p - r) * Row(n + 2 * wide) + r * Row(n + 4 * wide);
     }
 
     /// <summary>How steep the bed is, over four metres.</summary>

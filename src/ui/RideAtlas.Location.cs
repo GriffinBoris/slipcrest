@@ -6,8 +6,8 @@ namespace Slipcrest.Runtime;
 
 public partial class RideAtlas
 {
-    // Country between the places. These anchor the map lettering too. The small
-    // ones only show at the middle zoom.
+    // Country between the places, and what one of them covers besides its circle. These
+    // anchor the map lettering too. The small ones only show at the middle zoom.
     private static readonly (string Name, Vector2 Center, float Radius)[] Regions =
     [
         ("The Cauldron", new(-1450, 130), 640),
@@ -15,6 +15,7 @@ public partial class RideAtlas
         ("High Dunes", new(1480, -120), 760),
         ("Lava Plain", new(-1750, 1240), 430),
         ("South Dunes", new(1500, 1250), 380),
+        ("Fern Swamp", new(-520, -1130), 150),
         ("Fern Woods", new(-640, -760), 420),
         ("North Cones", new(-650, 1010), 220)
     ];
