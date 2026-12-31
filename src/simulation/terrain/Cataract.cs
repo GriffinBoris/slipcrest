@@ -24,8 +24,8 @@ internal static class Cataract
     // The river, then the veil that a small arm of it lets down over the mouth of the cave.
     internal static readonly Edge[] Edges =
     [
-        new([new(-797, 102.9f, -255), new(-791, 101.4f, -262.5f), new(-785, 100.4f, -270)], new(.8f, -.6f), 4.3, 77, 5, 1.1),
-        new([new(-796, 102.7f, -256.5f), new(-793.6f, 101.6f, -265), new(-795.8f, 101.3f, -272), new(-798.8f, 101.05f, -278), new(-799.2f, 100.85f, -284), new(-796.8f, 100.7f, -289), new(-792.1f, 100.6f, -291.2f)], new(1, 0), 1.6, 77.8, 2.8, .06)
+        new([new(-793.5f, 102.9f, -253), new(-788.6f, 101.4f, -261.6f), new(-785, 100.4f, -270)], new(.8f, -.6f), 4.3, 77, 5, 1.1),
+        new([new(-794.6f, 102.6f, -256), new(-793.6f, 101.6f, -265), new(-795.8f, 101.3f, -272), new(-798.8f, 101.05f, -278), new(-799.2f, 100.85f, -284), new(-796.8f, 100.7f, -289), new(-792.1f, 100.6f, -291.2f)], new(1, 0), 1.6, 77.8, 2.8, .06)
     ];
 
     /// <summary>The river comes over in surges: how much, against the mean, left at this moment.</summary>

@@ -129,7 +129,7 @@ func cataract():
 	expect(lab.Jet(Vector3(-783.,79.,-271.5),50.).w<.0001 and lab.Jet(Vector3(-770.,79.,-281.),50.).w<.0001,"behind it and before it the air is dry")
 	expect(lab.Jet(Vector3(-786.,80.,-291.3),50.).w>.0001,"a veil hangs over the mouth of the cave")
 	for kind in 7:
-		var ride: Dictionary = lab.Meet(kind%6,Vector2(-795.,-257.5),Vector2(.62,-.78),8.,.4,50.,9.,false,kind<6)
+		var ride: Dictionary = lab.Meet(kind%6,Vector2(-793.,-257.5),Vector2(.55,-.835),8.,.4,50.,9.,false,kind<6)
 		var last: Vector3 = ride.at
 		print("  %s jumps off the fall: %.1f s in the air, then at %.0f, %.1f, %.0f"%[NAMES[kind],ride.air,last.x,last.y,last.z])
 		expect(ride.finite and last.y<79. and last.x>-782. and last.x<-745.,NAMES[kind]+" lands in the pool")

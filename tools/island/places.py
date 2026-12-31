@@ -552,9 +552,9 @@ def hew(w, road, down, drop=None):
 # The river used to run down a slope. Now it keeps its height as far as an edge of hard lava and falls into a pool, which has eaten a
 # gorge back into the valley. S runs from the lip out over the pool, U to its right.
 LIP, OUT, POOLED = (-785, -270), (.8, -.6), 77.
-ABOVE = [(-812, -231, 112.4), (-804, -244, 107.4), (-797, -255, 102.9), (-791, -262.5, 101.4), (-785, -270, 100.5), (-777, -276, 100.4)]
+ABOVE = [(-810, -229.5, 112.4), (-800.5, -242, 107.4), (-793.5, -253, 102.9), (-788.6, -261.6, 101.4), (-785, -270, 100.5), (-777, -276, 100.4)]
 # A small arm leaves the river, crosses the rock in front of the lava tube and drops over the mouth of the cave.
-ARM = [(-796, -256.5, 102.7), (-793.6, -265, 101.6), (-795.8, -272, 101.3), (-798.8, -278, 101.05), (-799.2, -284, 100.85), (-796.8, -289, 100.7), (-792.1, -291.2, 100.6)]
+ARM = [(-794.6, -256, 102.6), (-793.6, -265, 101.6), (-795.8, -272, 101.3), (-798.8, -278, 101.05), (-799.2, -284, 100.85), (-796.8, -289, 100.7), (-792.1, -291.2, 100.6)]
 BELOW = [(-770, -282, 77.), (-751, -291.6, 77.), (-735, -294.5, 76.7), (-715, -296, 76.2), (-695, -297.5, 75.7), (-672, -301, 75.), (-655, -304.5, 74.2)]
 # The way up the valley to the foot, and one along the southern edge to the lip.
 FOOTWAY = [(-572, -633), (-570, -600), (-575, -560), (-583, -520), (-592, -480), (-605, -440), (-620, -400), (-634, -360), (-645, -332), (-663, -316, 75.6)]
