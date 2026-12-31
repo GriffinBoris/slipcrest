@@ -35,7 +35,7 @@ public partial class Strewn : Node3D
 
     internal static readonly Rule[] Rules =
     [
-        new(["lava0", "lava1", "lava2"], 9, (at, _) => at.Land.Lava * Clump(at, 70, 1) * .75, .28f, 1.7f, .8f, .06f),
+        new(["lava0", "lava1", "lava2"], 9, (at, _) => (at.Land.Lava + .7 * Cinders(at)) * Clump(at, 70, 1) * .75, .28f, 1.7f, .8f, .06f),
         new(["lava_heap"], 36, (at, _) => at.Land.Lava * Clump(at, 160, 2) * Below(at.Slope, .9), .7f, 1.5f, .7f, .1f),
         new(["lava_plate"], 20, (at, _) => at.Land.Lava * Clump(at, 90, 3) * Below(at.Slope, .45), .6f, 1.5f, 1, .05f),
         new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Below(at.Slope, 1.1) * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
@@ -50,7 +50,7 @@ public partial class Strewn : Node3D
         new(["wrack2"], 2.3, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(4 * (Weeds(at) - .24), 0, 1) * Clamp(5 * (.62 - Weeds(at)), 0, 1) * .8, .6f, 1.4f, 1, .002f, .35f, true, Sea.High - .04, .08),
         new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Sea.High, .32),
         new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22),
-        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => at.Land.Gravel * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f),
+        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => (at.Land.Gravel - Cinders(at)) * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f),
         new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
         new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f)
     ];
@@ -61,6 +61,8 @@ public partial class Strewn : Node3D
     private static double Below(double value, double limit) => value < limit ? 1 : 0;
     private static double Above(double value, double limit) => value > limit ? 1 : 0;
     private static double Clump(in Spot at, double wave, int salt) => Clamp(2.2 * Field(at.X, at.Z, wave, salt) - .55, 0, 1);
+    // Gravel as dark as the lava it came from.
+    private static double Cinders(in Spot at) => at.Land.Gravel * Clamp((.075 - at.Land.Tint.G) / .03, 0, 1);
     // Mud under standing water or just above it, on the low coast.
     private static double Swamp(in Spot at) => Above(at.Land.Mud, .25) * Below(at.Height, 5) * Above(at.Land.Level - at.Height, -.25);
     // The dry beach that only a storm reaches.
