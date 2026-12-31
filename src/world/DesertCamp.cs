@@ -38,17 +38,6 @@ public partial class DesertCamp : Node3D
         }
     }
 
-    public void _finish(SurfaceTool st, Material mat)
-    {
-        st.SetMaterial(mat);
-        st.GenerateNormals();
-        st.Index();
-        MeshInstance3D node = new MeshInstance3D();
-        node.Mesh = st.Commit();
-        node.VisibilityRangeEnd = 580.0f;
-        AddChild(node);
-    }
-
     public void _quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
     {
         SurfaceTool st = color == LAMP ? lights : batch;

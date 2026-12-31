@@ -25,7 +25,8 @@ public partial class LivingDesert : Node3D
     private readonly Dictionary<string, Mesh> _light = [];
     private readonly Dictionary<Vector2I, List<Landmark>> _skyline = [];
     private readonly Queue<Vector2I> _rim = new();
-    private Vector2 _surveyed = Vector2.Inf;
+    // Where each eye was when the skyline was last laid out.
+    private readonly List<Vector2> _surveyed = [];
     private sealed record Landmark(string Kind, Vector2 Center, Transform3D[] Poses, MultiMeshInstance3D Node);
     private static float Limit(string kind) => kind switch { "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
     public SprayBatch airborne = SprayBatch.Clouds(WHIRLS * PUFFS);
@@ -168,18 +169,24 @@ public partial class LivingDesert : Node3D
             foreach (var landmark in landmarks) landmark.Node.QueueFree();
         _skyline.Clear();
         _rim.Clear();
-        _surveyed = Vector2.Inf;
+        _surveyed.Clear();
     }
 
     /// <summary>Raise the rocks and camps on the skyline. A ride adds two cells
     /// a frame. After a jump to another place they all have to stand at once.</summary>
     private void Extend(Sand terrain, GArray eyes)
     {
-        var eye = eyes[0].AsVector2();
-        bool jump = eye.DistanceSquaredTo(_surveyed) > 400 * 400;
-        if (eye.DistanceSquaredTo(_surveyed) > 88 * 88)
+        bool jump = _surveyed.Count == 0, moved = eyes.Count != _surveyed.Count;
+        for (int i = 0; i < Math.Min(eyes.Count, _surveyed.Count); i++)
         {
-            _surveyed = eye;
+            float way = eyes[i].AsVector2().DistanceSquaredTo(_surveyed[i]);
+            jump |= way > 400 * 400;
+            moved |= way > 88 * 88;
+        }
+        if (moved)
+        {
+            _surveyed.Clear();
+            foreach (var eye in eyes) _surveyed.Add(eye.AsVector2());
             const int size = World.Horizon.Cell;
             _rim.Clear();
             foreach (var key in _skyline.Keys.ToArray())

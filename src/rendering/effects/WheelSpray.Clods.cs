@@ -166,8 +166,6 @@ public partial class WheelSpray
     public Vector3 Side(VehicleDynamics m, int i) => Impulse(m, i, out _);
     public double Thrust(int i) => _thrust[i];
     public void Seed(long seed) => _rng.Seed = (ulong)seed;
-    public Vector3 ClodAt(int i) => _crumbs[i].At;
-    public Vector3 ClodSpeed(int i) => _crumbs[i].Velocity;
     public Vector3 Root(int wheel) => Newest(wheel).At;
     public Vector3 Throw(int wheel) => _count[wheel] > 0 ? Newest(wheel).Kick : default;
     public int Strips(int wheel) => Min(_count[wheel], Reach);

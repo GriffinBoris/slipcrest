@@ -113,7 +113,7 @@ func check_art(field: Field):
 		failures += 1
 		printerr("FAIL foliage has the wrong terrain window")
 	checks += 1
-	if field.grass.get_shader_parameter("flow") != field.model.wind_frame or (
+	if field.drift.get_shader_parameter("flow") != field.model.wind_frame or (
 		field.grass.get_shader_parameter("patch_center") != Vector2(field.position.x, field.position.z)
 	):
 		failures += 1
@@ -334,9 +334,15 @@ func run():
 	for z in range(-edge + 1, edge, 2):
 		for x in range(-edge + 1, edge, 2):
 			s.add(Vector2i(middle + x, z) * spec.SandTile, -.123, .41, false)
+	var made := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)
 	g.fields[1].sync(Vector3(middle * spec.SandSpan, 0., 0.))
-	await process_frame
+	for i in 3:
+		await process_frame
 	await RenderingServer.frame_post_draw
+	checks += 1
+	if Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) > made + 1e6:
+		failures += 1
+		printerr("FAIL parting riders make new track textures in the middle of the ride")
 	checks += 1
 	if g.fields[0].cuts == g.fields[1].cuts:
 		failures += 1

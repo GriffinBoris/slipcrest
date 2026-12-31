@@ -1,10 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/bump.gdshaderinc"
 #include "res://shaders/clouds.gdshaderinc"
 #define SHADED_GROUND .55
 #define SUNLIT_GROUND vec3(.300,.262,.215)
 #define THIN_CLOTH vec3(.40,.35,.27)
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/breeze.gdshaderinc"
 // Waxed cotton duck sewn from strips, after a few seasons outside. UV is in
 // metres of cloth, V along the ridge. See tools/camp.py for the colour channels.
 uniform vec4 accent:source_color=vec4(.80,.24,.08,1.);
@@ -18,9 +20,9 @@ void vertex(){
 	high=VERTEX.y;
 	rim_visibility=ridge_visibility(world,high);
 	// Only the free hems move, in slow gusts with a quick ripple on top.
-	float gust=.5+.5*sin(TIME*.43+world.x*.05);
-	float ripple=sin(TIME*3.1+world.z*2.3+world.x*1.7)+.45*sin(TIME*7.3+world.z*5.9);
-	VERTEX+=NORMAL*COLOR.b*ripple*(.006+.016*gust);
+	float gust=.5+.5*sin(world.x*.05-49.*breeze.x);
+	float ripple=sin(world.z*2.3+world.x*1.7-355.*breeze.x)+.45*sin(world.z*5.9-836.*breeze.x);
+	VERTEX+=NORMAL*COLOR.b*ripple*(.006+.016*gust)*length(wind_here(world.xz));
 }
 
 void fragment(){
@@ -48,11 +50,8 @@ void fragment(){
 	float near=1.-smoothstep(.25,.9,footprint*1450.*.35);
 	float weave=near*sin(thread.x*PI)*sin(thread.y*PI);
 	cloth*=1.+.16*weave;
-	vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
-	vec3 r=cross(dy,n), s=cross(n,dx);
-	float det=dot(dx,r);
 	float h=.00045*lap+.0011*broad+.00042*fine+.00005*weave;
-	vec3 bend=sign(det)*(dFdx(h)*r+dFdy(h)*s)/max(abs(det),1.e-7);
+	vec3 bend=bump_slope(h,VERTEX,n);
 	NORMAL=normalize(n-clamp(bend,vec3(-.35),vec3(.35)));
 	vec3 open=under_clouds(world);
 	ALBEDO=cloth*mix(.55,1.,COLOR.g)*open;

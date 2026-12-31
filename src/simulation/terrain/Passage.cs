@@ -419,5 +419,7 @@ internal sealed class Passage
         return 1;
     }
 
-    private bool Free(Vector3 p, float margin) => Open(p.X, p.Z, out double lid) && lid <= 0 || Room(p, out _) >= margin;
+    // Nothing stands around a deck.
+    private bool Free(Vector3 p, float margin) => Open(p.X, p.Z, out double lid) && lid <= 0 || Room(p, out _) >= margin
+        || Find(p.X, p.Z, Behind, out var spot) && spot.High <= 0;
 }

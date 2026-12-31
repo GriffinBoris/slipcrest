@@ -34,7 +34,7 @@ Bark bark_at(vec2 uv,float layer,vec2 dx,vec2 dy,vec3 at,vec3 px,vec3 py,vec3 n,
 		b.sun=1.-near*smoothstep(.02,.16,block)*.85;
 	}
 	vec4 relief=textureGrad(estuary_map,vec3(b.uv,layer+1.),dx,dy);
-	b.normal=normalize(n+2.3*(normalize(across)*(relief.x-.5)+normalize(down)*(relief.y-.5)));
+	b.normal=normalize(n+2.3*(across/max(length(across),1e-6)*(relief.x-.5)+down/max(length(down),1e-6)*(relief.y-.5)));
 	b.open=mix(.30,1.,smoothstep(.16,.58,relief.b))*(.45+.55*relief.a);
 	return b;
 }

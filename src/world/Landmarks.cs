@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Rendering.Terrain;
 using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.World;
@@ -42,13 +43,10 @@ public partial class Landmarks : Node3D
         {
             var rock = Paint("arch");
             Runtime.GroundMaterial.bind(rock);
-            rock.SetShaderParameter("sand_table", Runtime.GroundMesh.sand_table ??= Rendering.Terrain.SandDetail.CreateTable());
+            rock.SetShaderParameter("sand_table", Runtime.GroundMesh.sand_table ??= SandDetail.CreateTable());
             return rock;
         })
     };
-
-    /// <summary>What everything but sand and rock wears.</summary>
-    internal static ShaderMaterial Relic => Solid.Value;
 
     // Parts that turn about the mark that carries their name, in radians per second.
     private static readonly Dictionary<string, float> Rates = new() { ["lens"] = .42f, ["beam"] = .42f, ["rotor"] = 1.15f };
@@ -56,6 +54,8 @@ public partial class Landmarks : Node3D
     // What only shows after dark.
     private readonly List<Node3D> _night = [];
     private readonly List<SpotLight3D> _lamps = [];
+    // What the landmarks over a tunnel wear. Each knows its own openings.
+    private readonly List<ShaderMaterial> _open = [];
     internal readonly List<Passage> Passages = [];
     internal readonly LandmarkSolids Solids = new();
     private float _dusk = -1;
@@ -133,6 +133,13 @@ public partial class Landmarks : Node3D
         AddChild(root);
         if (model.Bores.Length > 0) passage ??= Dig(model, anchor, ground);
         if (passage != null) Passages.Add(passage);
+        var solid = Solid.Value;
+        if (passage is { Holes.Length: > 0 })
+        {
+            // Walls in an opening have no soil against them.
+            _open.Add(solid = (ShaderMaterial)solid.Duplicate());
+            Holes.Cut(solid, passage);
+        }
         var placed = model.Places.ToLookup(place => place.Part);
         foreach (var part in model.Parts.Values)
         {
@@ -149,7 +156,7 @@ public partial class Landmarks : Node3D
 
             void Set(Transform3D pose, float light)
             {
-                Hang(root, part, mesh, shadow, pose, light);
+                Hang(root, part, part.Look == LandmarkModel.Look.Solid ? solid : Paints[part.Look].Value, mesh, shadow, pose, light);
                 if (turns) Turn((Node3D)root.GetChild(-1), part, hub);
             }
         }
@@ -231,13 +238,11 @@ public partial class Landmarks : Node3D
         }
         // The foot of everything is as wet as the ground around it.
         float surf = (float)(clock % Swell.Period);
-        foreach (var paint in Paints.Values)
-            if (paint.IsValueCreated) paint.Value.SetShaderParameter("surf_seconds", surf);
+        foreach (var paint in Worn()) paint.SetShaderParameter("surf_seconds", surf);
         Strewn?.Wet(surf);
         if (dusk == _dusk) return;
         _dusk = dusk;
-        foreach (var paint in Paints.Values)
-            if (paint.IsValueCreated) paint.Value.SetShaderParameter("dusk", dusk);
+        foreach (var paint in Worn()) paint.SetShaderParameter("dusk", dusk);
         foreach (var node in _night) node.Visible = dusk > .02f;
         // A pool of light on ground that the sun still reaches would cost its price for nothing.
         foreach (var lamp in _lamps)
@@ -245,17 +250,19 @@ public partial class Landmarks : Node3D
             lamp.Visible = dusk > .4f;
             lamp.LightEnergy = 26 * dusk;
         }
+
+        IEnumerable<ShaderMaterial> Worn() => Paints.Values.Where(paint => paint.IsValueCreated).Select(paint => paint.Value).Concat(_open);
     }
 
     // Shadows fall beyond a hundred metres only from the baked light.
-    private static void Hang(Node3D root, LandmarkModel.Part part, Mesh mesh, Mesh? shadow, Transform3D pose, float light)
+    private static void Hang(Node3D root, LandmarkModel.Part part, ShaderMaterial paint, Mesh mesh, Mesh? shadow, Transform3D pose, float light)
     {
         var item = new MeshInstance3D
         {
             Name = part.Name,
             Mesh = mesh,
             Transform = pose,
-            MaterialOverride = Paints[part.Look].Value,
+            MaterialOverride = paint,
             VisibilityRangeBegin = part.Begin,
             VisibilityRangeEnd = part.Range,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off

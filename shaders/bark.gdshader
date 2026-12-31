@@ -7,6 +7,7 @@ instance uniform float limit=0.;
 #define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/bark.gdshaderinc"
@@ -19,8 +20,10 @@ void vertex(){
 	rim_visibility=ridge_visibility(at,at.y-root.y);
 	frame=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),0.);
 	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit*(IN_SHADOW_PASS && plant<8?SHADOW_SHARE:1.));
-	if(frame.z>=1.)VERTEX=vec3(0.);
 	inside=at-root;
+	// The leaves on it lean the same way.
+	VERTEX+=to_plant(MODEL_MATRIX,plant_sway(plant,root,inside));
+	if(frame.z>=1.)VERTEX=vec3(0.);
 }
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<frame.z)discard;

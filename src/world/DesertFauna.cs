@@ -8,7 +8,6 @@ public partial class DesertFauna : LifeShapes
 {
     // +Z is the nose, Y up. Give the wing roots, neck and leg segments their
     // own mesh so each member of a flock or herd can move independently.
-    public static readonly Color SOOT = new Color("302725");
 
     public void rounded(Vector3 center, Vector3 size, Color hue) => rounded(center, size, hue, 0.0);
     public void rounded(Vector3 center, Vector3 size, Color hue, double tilt)

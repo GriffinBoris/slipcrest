@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode cull_disabled;
-uniform vec4 flow;
 uniform vec4 riders[12];
 uniform int vehicles;
 uniform bool understory=false;
@@ -9,6 +8,7 @@ uniform float nearness=1.;
 #define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
+#include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
@@ -21,7 +21,6 @@ varying vec3 inside;
 
 void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
-	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	if(understory){
 		for(int i=0; i<vehicles; ++i){
 			vec4 body=riders[i*6];
@@ -36,15 +35,8 @@ void vertex(){
 				*delta*(.52*force*UV2.y/max(.01,r));
 		}
 	}
-	float top=max(0.,VERTEX.y);
-	float stiffness=understory ? .0 : top*top*.00063;
-	float tip=UV2.y;
-	float time=flow.x*.31;
-	float gust=sin(.13*root.x+.21*root.z-time);
-	float flutter=sin(.91*at.x+1.3*at.y+.63*at.z-2.7*time);
-	float wind=.5+.14*flow.z;
-	float bend=(.061*tip*flutter+gust*(stiffness+.052*tip))*wind;
-	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(TRADE_WIND.x*bend,.013*flutter*tip,TRADE_WIND.y*bend);
+	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	VERTEX+=to_plant(MODEL_MATRIX,plant_sway(int(INSTANCE_CUSTOM.x+.5),root,at-root)+leaf_flutter(at,UV2.y));
 	rim_visibility=ridge_visibility(at,at.y-root.y);
 	take=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),INSTANCE_CUSTOM.z*nearness*(IN_SHADOW_PASS && !understory?SHADOW_SHARE:1.));
 	if(take>=1.)VERTEX=vec3(0.);

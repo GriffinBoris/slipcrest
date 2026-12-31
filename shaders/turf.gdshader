@@ -4,14 +4,16 @@ render_mode cull_disabled, diffuse_burley;
 // a fixed world cell, so both cameras of a split screen see the same plants.
 // They grow where the survey that colours the ground has turf and litter.
 #include "res://shaders/surface.gdshaderinc"
-uniform vec4 flow;
 uniform float reach=15.3;
+uniform float ring=3.;   // Tufts in a cell beyond the close ones
+#include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/canopy.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
 varying vec3 tint;
 varying float thin;
+varying flat float kept; // From one down to zero at the end of its range
 // The picture of a painted tuft, or a layer below zero for a single blade.
 varying vec3 art;
 const float SPACING=.35;
@@ -30,20 +32,18 @@ void vertex(){
 	vec2 p=(cell+mix(heart,loose,painted?.86:.52))*SPACING;
 	vec2 scattered=(cell+loose)*SPACING;
 	float dist=length((cell+.5)*SPACING-origin);
-	float fade=1.-smoothstep(.62,.98,dist/reach);
+	// Every tuft goes at a distance of its own, or all of them would thin out in one ring.
+	float turn=grain(seed+147.);
+	kept=1.-smoothstep(mix(.60,.86,turn),mix(.72,.98,turn),dist/reach);
+	if(!painted || -index>ring)kept*=1.-smoothstep(mix(2.,3.5,turn),mix(2.6,4.1,turn),dist);
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
 	Land land=Land(vec4(0.),vec4(0.),0.);
-	if(fade>.01 && hole_at(p)>.2)land=land_at(p);
+	if(kept>.01 && hole_at(p)>.2)land=land_at(p);
 	if(land.soft.y+land.soft.z>.06){
 		vec2 q=wind(p);
-		vec2 stone=vec2(.78*q.x+.626*q.y,.78*q.y-.626*q.x);
-		float wash=bed_noise(stone*.0021);
-		vec2 wander=vec2(wash-.5,bed_noise(q*.0031)-.5);
-		float iron=bed_noise(q*.0077+wander*1.7);
-		float mantle=bed_noise((stone+wander*62.)*.018+iron*1.55);
-		float mineral=bed_noise(stone*.052+vec2(mantle,iron)*2.36);
-		float fleck=bed_noise(p*.814+vec2(mantle,mineral)*3.3);
+		Deposits d=deposits(p,q);
+		float mantle=d.mantle,mineral=d.mineral,fleck=d.fleck;
 		float mottling=bed_noise(p*.136+.38*fleck+mantle);
 		float pick=grain(seed+92.);
 		float size=grain(seed-33.);
@@ -69,27 +69,28 @@ void vertex(){
 		vec2 lean=vec2(cos(a),sin(a));
 		vec2 side=vec2(-lean.y,lean.x);
 		vec3 shape=vec3(0.);
+		vec2 push=vec2(0.);
 		if(blade){
 			// Grass bends outward and follows the gusts. Pressed grass lies flat.
 			// It grows tall in some patches and stays a short nap in others.
 			float lush=smoothstep(.30,.74,bed_noise(p*.43+mantle*2.)*.62+.38*mantle);
 			float tall=mix(.055,.150,lush)+(.045+.150*lush)*size*size;
 			if(painted)tall=mix(.115,.200,lush)+(.050+.210*lush)*size*size;
-			tall*=mix(.4,1.,smoothstep(0.,.45,turf))*fade*(1.-.36*crowns.r);
-			float gust=sin(dot(p,vec2(.39,.61))*1.7+TIME*1.9+warm*2.)*(.10+.05*flow.z);
+			tall*=mix(.4,1.,smoothstep(0.,.45,turf))*(1.-.36*crowns.r);
 			float bow=mix((painted?.05:.20)+(painted?.30:.62)*size,1.6,worn);
 			float up=part.y;
-			vec2 out_at=lean*(tall*bow*up*up)+downwind*(gust*tall*up*up);
+			vec2 out_at=lean*(tall*bow*up*up);
+			push=wind_push(p,SHRUBS)*(tall*up*up*(painted?.16:.24)*(1.-worn));
 			float width=.0030*(1.+.8*size)*(1.-pow(up,1.6))+.0002;
 			// Never thinner than a fraction of a pixel, or it breaks into dots.
-			width=max(width,.00052*dist*(1.-up*.8));
+			width=max(width,.00052*dist*(1.-up*.8))*kept;
 			if(painted){
 				bool herb=grain(cell+131.)<.10+.12*(1.-lush);
 				if(herb)tall*=.72;
 				width=tall*mix(.52,.70,warm)*(.9+.03*dist);
 				// A card seen from above tips back to show its face.
 				vec3 eye=vec3(p.x,ground,p.y)-CAMERA_POSITION_WORLD;
-				out_at+=normalize(eye.xz)*(tall*up*smoothstep(.15,.95,-normalize(eye).y)*.85);
+				out_at+=normalize(eye.xz+vec2(1e-4))*(tall*up*smoothstep(.15,.95,-normalize(eye).y)*.85);
 				art=vec3(.5+.5*part.x,1.-up,herb?9.:8.);
 			}
 			shape=vec3(out_at.x,tall*up*(1.-.86*worn)-(painted?.012:.006),out_at.y);
@@ -102,7 +103,7 @@ void vertex(){
 			thin=.62;
 		}else if(settled<litter*(.16+.74*smoothstep(.02,.40,crowns.g+.35*crowns.r))*(1.-worn)){
 			// Fallen leaves, curled at the edges and mostly flat on the peat.
-			float leaf=(.016+.026*size*size)*fade;
+			float leaf=(.016+.026*size*size)*kept;
 			float up=part.y;
 			float shape_width=sin(PI*clamp(up*.92+.05,0.,1.))*.46;
 			shape.xz=lean*((up-.5)*2.*leaf)+side*(part.x*shape_width*leaf);
@@ -114,7 +115,7 @@ void vertex(){
 			thin=.25;
 		}else shape=vec3(0.);
 		tint*=(1.-.24*crowns.r)*open_shade(vec3(p.x,ground,p.y));
-		if(shape!=vec3(0.))VERTEX=vec3(p.x-origin.x,ground-MODEL_MATRIX[3].y,p.y-origin.y)+shape;
+		if(shape!=vec3(0.))VERTEX=vec3(p.x-origin.x,ground-MODEL_MATRIX[3].y,p.y-origin.y)+shape+leaning(shape,push,-lie);
 		}
 	}
 }
@@ -132,7 +133,8 @@ void fragment(){
 		NORMAL=spray_normal(art,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*1.5,VIEW);
 	}
 	ALPHA=cover;
-	ALPHA_SCISSOR_THRESHOLD=.34;
+	// A painted tuft that goes loses its thinnest hairs first and stays as tall as it was.
+	ALPHA_SCISSOR_THRESHOLD=mix(1.01,.34,kept);
 	ROUGHNESS=.80;
 	SPECULAR=.14;
 	BACKLIGHT=ALBEDO*thin;

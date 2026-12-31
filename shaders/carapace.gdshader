@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/crossfade.gdshaderinc"
 varying vec3 grain;
 
 void vertex() {
@@ -10,8 +11,7 @@ void vertex() {
 void fragment() {
 	// Fade at the lens on a near miss, independently for each camera.
 	float coverage = smoothstep(1.6, 4.9, length(VERTEX));
-	float pixel = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(.06711, .005838))));
-	if (pixel >= coverage) { discard; }
+	if (screen_door(FRAGCOORD.xy) >= coverage) { discard; }
 	// Worn striations on the shell. Keep the pigment fixed in plate space.
 	vec2 uv = vec2(grain.x + .37 * grain.z, grain.y - .54 * grain.z);
 	float pits = texture(cloud_cells, uv * .38).r;

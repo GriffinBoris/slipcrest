@@ -36,6 +36,7 @@ public partial class RideReplay : RefCounted
     public double speed = .5;
     public bool taking = false;
     public string last_photo = "";
+    private Boom _boom;
 
     public void reset()
     {
@@ -200,23 +201,31 @@ public partial class RideReplay : RefCounted
     public async void photo(RideGame game)
     {
         taking = true;
-        await ToSignal(RenderingServer.Singleton, "frame_post_draw");
-        if (!GodotObject.IsInstanceValid(game) || game.mode != RideGame.Mode.REPLAY)
+        string file = "";
+        try
+        {
+            await ToSignal(RenderingServer.Singleton, "frame_post_draw");
+            if (!GodotObject.IsInstanceValid(game) || game.mode != RideGame.Mode.REPLAY) return;
+            string directory = ProjectSettings.GlobalizePath(game.demo ? "res://build/060" : "user://photos");
+            DirAccess.MakeDirRecursiveAbsolute(directory);
+            file = directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "Slipcrest-{0}-{1}.png", (int)Time.GetUnixTimeFromSystem(), (long)Time.GetTicksMsec()));
+            var texture = game.views[0].As<SubViewport>().GetTexture();
+            bool immediate = game.demo;
+            using Image output = immediate ? texture.GetImage() : await Capture(texture);
+            if ((immediate ? output.SavePng(file) : await Task.Run(() => output.SavePng(file))) != Error.Ok) file = "";
+        }
+        catch (Exception error)
+        {
+            file = "";
+            GD.Print($"No photo: {error.Message}");
+        }
+        finally
         {
             taking = false;
-            return;
         }
-        string directory = ProjectSettings.GlobalizePath(game.demo ? "res://build/060" : "user://photos");
-        DirAccess.MakeDirRecursiveAbsolute(directory);
-        string file = directory.PathJoin(string.Format(CultureInfo.InvariantCulture, "Slipcrest-{0}-{1}.png", (int)Time.GetUnixTimeFromSystem(), (long)Time.GetTicksMsec()));
-        var texture = game.views[0].As<SubViewport>().GetTexture();
-        bool immediate = game.demo;
-        using Image output = immediate ? texture.GetImage() : await Capture(texture);
-        Error result = immediate ? output.SavePng(file) : await Task.Run(() => output.SavePng(file));
-        last_photo = result == Error.Ok ? file : "";
-        taking = false;
+        last_photo = file;
         if (!GodotObject.IsInstanceValid(game)) return;
-        game.notify_user(result == Error.Ok ? "Photo saved  •  Slipcrest / photos" : "Photo unavailable");
+        game.notify_user(file != "" ? "Photo saved  •  Slipcrest / photos" : "Photo unavailable");
     }
 
     public void update(RideGame game, double dt)
@@ -271,8 +280,7 @@ public partial class RideReplay : RefCounted
         radius = Math.Clamp(radius * Math.Exp(zoom * dt * 1.26), 1.6, 32.0);
         Vector3 offset = new Vector3((float)(Math.Sin(yaw) * Math.Cos(elevation)), (float)Math.Sin(elevation), (float)(-Math.Cos(yaw) * Math.Cos(elevation)));
         ChaseCamera cam = game.cameras[0].As<ChaseCamera>();
-        cam.Position = center + offset * (float)radius;
-        cam.Position = cam.Position with { Y = (float)Math.Max(cam.Position.Y, game.sand.height(cam.Position.X, cam.Position.Z) + .28) };
+        cam.Position = _boom.Stand(game.sand.soil, center, center + offset * (float)radius, .28, cursor, dt, dt > 0);
         cam.LookAt(center, Vector3.Up);
         cam.Fov = 40.0f;
         game.WaterAt(cursor);

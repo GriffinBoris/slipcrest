@@ -103,12 +103,10 @@ void soak(Grime g,float porous,inout vec3 colour,inout float rough,inout float m
 	shine=mix(shine,mix(.2,.42,g.fresh),g.mud);
 }
 
+#include "res://shaders/bump.gdshaderinc"
 vec3 raised(vec3 n,vec3 view_pos,float height){
 	if(grime.x<.004)return n;
-	vec3 dx=dFdx(view_pos),dy=dFdy(view_pos);
-	vec3 u=cross(dy,n),v=cross(n,dx);
-	float det=dot(dx,u);
-	vec3 slope=sign(det)*(dFdx(height)*u+dFdy(height)*v)/max(abs(det),1e-8);
+	vec3 slope=bump_slope(height,view_pos,n);
 	// Seen edge on, one pixel spans the whole lump.
 	float facing=smoothstep(.04,.42,dot(n,-normalize(view_pos)));
 	return normalize(n-facing*clamp(slope,vec3(-.5),vec3(.5)));

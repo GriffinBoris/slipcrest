@@ -63,6 +63,44 @@ internal sealed class LandmarkSolids
         return false;
     }
 
+    /// <summary>How far a ball gets on a straight way before it meets a solid, as a share
+    /// of it. What it already touches may not come nearer. Posts and rails are too thin
+    /// to hide anything.</summary>
+    internal float Sight(Vector3 from, Vector3 to, float radius)
+    {
+        const float thin = .35f;
+        var way = (to - from) / 2;
+        int steps = 1 + (int)(way.Length() * 2 / (Margin - radius));
+        float free = 1;
+        for (int step = 0; step <= steps; step++)
+        {
+            var at = from.Lerp(to, (float)step / steps);
+            if (!_squares.TryGetValue((Square(at.X), Square(at.Z)), out var near)) continue;
+            foreach (int i in near)
+            {
+                var block = _blocks[i];
+                var half = block.Half;
+                if (Max(Min(half.X, half.Y), Min(Max(half.X, half.Y), half.Z)) + block.Radius < thin) continue;
+                Vector3 p = (from + way - block.At) * block.Turn, d = way * block.Turn;
+                float Gap(float t)
+                {
+                    var q = p + d * t;
+                    return (q - q.Clamp(-half, half)).Length();
+                }
+                float limit = Min(block.Radius + radius, Gap(-1)) - .01f, blocked = Nearest(p, d, half, 1), clear = -1;
+                if (Gap(blocked) >= limit) continue;
+                for (int k = 0; k < 12; k++)
+                {
+                    float middle = (clear + blocked) / 2;
+                    if (Gap(middle) < limit) blocked = middle;
+                    else clear = middle;
+                }
+                free = Min(free, (clear + 1) / 2);
+            }
+        }
+        return free;
+    }
+
     private static int Square(float at) => (int)Floor(at / Cell);
 
     /// <summary>Deepen a contact if a solid overlaps the capsule by more. Lever is the

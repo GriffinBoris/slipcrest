@@ -3,6 +3,7 @@ render_mode cull_disabled, unshaded, skip_vertex_transform;
 // The shade of a sheet of soil. Scattered texels add up to its density. One slice is
 // enough: drawing them all into every map cost more than the sheet itself.
 #include "res://shaders/roost.gdshaderinc"
+#include "res://shaders/crossfade.gdshaderinc"
 
 void vertex(){
 	vec3 ray=INV_VIEW_MATRIX[2].xyz;
@@ -19,7 +20,6 @@ void vertex(){
 		patch_id=id;
 		flown.x*=abs(dot(face,ray));
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
-		if(flown.x<.004) VERTEX=vec3(0.);
 	}
 }
 
@@ -27,5 +27,5 @@ void fragment(){
 	float fill=1.-exp(-2.4*flown.x);
 	// A few stray texels never average into shade: they read as dots on the sand.
 	fill*=smoothstep(.03,.14,fill);
-	if(fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715)))+patch_id.y)>=.86*fill) discard;
+	if(fract(screen_door(FRAGCOORD.xy)+patch_id.y)>=.86*fill) discard;
 }

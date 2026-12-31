@@ -183,6 +183,7 @@ public partial class RideGame
                 field.sync(ground);
             }
             field.wind_at(sand.airflow(menu_time));
+            DesertSky.breeze(menu_time, sand.airflow(menu_time).Z);
             Vector3 menuRay = new Vector3((float)(.22 * Math.Sin(menu_time * .155)), 0.0f, 1.0f).Normalized();
             menuRay = menuRay.Rotated(Vector3.Up, Places.Get(zone).Heading);
             Vector3 look = ground + menuRay * 96.0f;
@@ -199,6 +200,7 @@ public partial class RideGame
         _ocean.Hide();
         ShowLandmarks(menu_time);
         field.wind_at(sand.airflow(menu_time));
+        DesertSky.breeze(menu_time, sand.airflow(menu_time).Z);
         Vector3 at = riders[0].As<Machine>().p + Vector3.Up * .26f;
         bool solo = riders.Count == 1;
         bool rail = riders[0].As<Machine>().caged() || (!solo && riders[1].As<Machine>().caged());

@@ -1,6 +1,5 @@
 #nullable disable
 using Godot;
-using Slipcrest.Rendering.Terrain;
 using Slipcrest.World;
 
 namespace Slipcrest.Runtime;
@@ -32,7 +31,7 @@ public partial class RideGame
             _landmarks.Raise(sites.Current.Site, sites.Current.Model, Groundwork.Ground, Landmarks.Soil, sites.Current.Passage);
             return false;
         });
-        steps.Add("Strewing stones and driftwood", 3, () => { _landmarks.Strew(); Holes.Prepare(); });
+        steps.Add("Strewing stones and driftwood", 3, () => _landmarks.Strew());
     }
 
     /// <summary>Turn the mills and lamps and hang what lies around the cameras. At

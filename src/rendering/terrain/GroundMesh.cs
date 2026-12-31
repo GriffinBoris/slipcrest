@@ -12,7 +12,9 @@ public partial class GroundMesh : MeshInstance3D
     private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 144, 144, 144, 144, 144, 144, 144, 144, 144];
     private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 72, 72, 108, 108, 108, 108, 108, 108, 108];
     private const int ShadowRings = 11;
+#if DEBUG
     public static int NEAR_GRID => Full[0];
+#endif
     // A rolling array keeps the actual cut and compaction channels in sync.
     // The extra sample on two edges lets hardware bilinear filtering span seams.
     public const int W = 24;
@@ -265,17 +267,8 @@ public partial class GroundMesh : MeshInstance3D
         bind_surface(EveningUniform, new Vector2((float)gold, (float)night));
     }
 
-    // Plants near the rider share one wind. The blowing sand finds the storm at
-    // each wisp, so it only needs the steady part.
-    public void wind_at(Vector4 steady) => wind_at(steady, steady);
-    public void wind_at(Vector4 steady, Vector4 flow)
-    {
-        _woodland?.Wind(flow);
-        _blades.SetShaderParameter(FlowUniform, flow);
-        drift.SetShaderParameter(FlowUniform, steady);
-        grass.SetShaderParameter(FlowUniform, flow);
-        scrub.SetShaderParameter(FlowUniform, flow);
-    }
+    // The blowing sand finds the storm at each wisp, so it only needs the steady wind.
+    public void wind_at(Vector4 steady) => drift.SetShaderParameter(FlowUniform, steady);
 
     public void _bind_tracks()
     {
@@ -302,7 +295,7 @@ public partial class GroundMesh : MeshInstance3D
     public void sync(Vector3 pos)
     {
         _woodland ??= new ForestView(this, _blades);
-        wind_at(model.wind_frame, model.flow_at(model.clock, pos));
+        wind_at(model.wind_frame);
         TimeSurf(model.soil.SeaClock);
         _holes.Sync(this, material, new(pos.X, pos.Z));
         Position = new Vector3(pos.X, 0, pos.Z);

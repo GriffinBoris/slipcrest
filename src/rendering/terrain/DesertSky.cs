@@ -464,6 +464,11 @@ public partial class DesertSky : Node3D
         sky_mat.SetShaderParameter("evening", new Vector3((float)gold, (float)night, altitude));
     }
 
+    /// <summary>The one wind of all plants and cloth, by the clock of the ride. See
+    /// shaders/breeze.gdshaderinc.</summary>
+    public static void breeze(double clock, double speed) =>
+        RenderingServer.GlobalShaderParameterSet("breeze", new Vector2((float)(clock % 720 * Math.Tau / 720), (float)speed));
+
     public void _air(Sand terrain)
     {
         Vector2 drift = Vector2.Zero;
@@ -488,7 +493,7 @@ public partial class DesertSky : Node3D
         {
             return;
         }
-        if (shimmer && env.SsaoEnabled && new GArray { 0, CYCLE }.Contains(climate))
+        if (shimmer && env.SsaoEnabled && climate is 0 or CYCLE)
         {
             front.W = (float)Mathf.SmoothStep(.18, .73, sun_dir.Y);
         }
@@ -497,6 +502,11 @@ public partial class DesertSky : Node3D
         RenderingServer.GlobalShaderParameterSet("dust_path", new Vector4(Storm.Path.X, Storm.Path.Z, (float)Storm.Centre, Math.Max(1, (float)Storm.Width)));
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);
         RenderingServer.GlobalShaderParameterSet("key_ray", key.Basis.Z);
+        if (terrain != null)
+        {
+            double clock = _replay?.Time ?? terrain.clock;
+            breeze(clock, terrain.airflow(clock).Z);
+        }
         // Global wind and cloud shadows still follow every simulation
         // step. A material write also schedules a cubemap update.
         if (_lastSun != sun_dir)

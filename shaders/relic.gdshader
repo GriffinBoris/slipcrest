@@ -10,13 +10,9 @@ varying float outlook;
 // neutral grey with the skylight that reaches the vertex in alpha. UV is in
 // metres with V along grain and drips. UV2 holds the kind of surface and its
 // wear. See tools/landmarks/kit.py and tools/landmarks/scans.py.
-uniform sampler2DArray scans:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
-uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
-uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
+#include "res://shaders/rock_scan.gdshaderinc"
 uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
-// How the bare ground turns its colour into light, as in relic_drift.gdshader.
-uniform float bright=.95;
 // The skylight at the place where a loose piece lies in a tunnel.
 instance uniform float within=1.;
 const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17,FLUTED=18,BASALT=20;
@@ -66,29 +62,18 @@ void fragment(){
 	bool solid_rock=k==LAVA||k==STONE||k==SANDSTONE||k==SALT||k==BASALT;
 
 	if(solid_rock){
-		// Rock has no unwrapping. Blend three projections of the same scan.
 		float layer=k==LAVA||k==BASALT?6.:k==SANDSTONE?8.:7.;
 		float scale=k==LAVA?.36:.45;
-		// One that hardly counts is not read.
-		vec3 w=pow(abs(normalize(facing)),vec3(6.));
-		w=max(w/(w.x+w.y+w.z)-.06,0.);
-		w/=w.x+w.y+w.z;
 		// Beds draw out the cracks of sandstone, and columns those of basalt.
 		vec3 q=local*(k==SANDSTONE?vec3(.17,.60,.17):k==BASALT?vec3(.42,.13,.42):vec3(scale));
-		vec3 qx=dFdx(q),qy=dFdy(q),cx=vec3(0.),cy=vec3(0.),cz=vec3(0.),fx=vec3(.5),fy=vec3(.5),fz=vec3(.5);
-		if(w.x>0.){cx=textureGrad(scans,vec3(q.zy,layer),qx.zy,qy.zy).rgb;fx=textureGrad(form,vec3(q.zy,layer),qx.zy,qy.zy).rgb;}
-		if(w.y>0.){cy=textureGrad(scans,vec3(q.xz,layer),qx.xz,qy.xz).rgb;fy=textureGrad(form,vec3(q.xz,layer),qx.xz,qy.xz).rgb;}
-		if(w.z>0.){cz=textureGrad(scans,vec3(q.xy,layer),qx.xy,qy.xy).rgb;fz=textureGrad(form,vec3(q.xy,layer),qx.xy,qy.xy).rgb;}
-		finish=cx*w.x+cy*w.y+cz*w.z;
-		rough=fx.b*w.x+fy.b*w.y+fz.b*w.z;
-		vec3 a=vec3(fx.rg*2.-1.,0.)*w.x,b=vec3(fy.rg*2.-1.,0.)*w.y,c=vec3(fz.rg*2.-1.,0.)*w.z;
-		vec3 bend=vec3(b.x+c.x,a.y+c.y,a.x-b.y);
-		NORMAL=normalize(NORMAL+(k==SALT?.45:1.25)*mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX)*bend);
+		Scan scan=rock_scan(facing,q,layer);
+		finish=scan.colour;
+		rough=scan.rough;
+		NORMAL=normalize(NORMAL+(k==SALT?.45:1.25)*mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX)*scan.bend);
 		up=mat3(INV_VIEW_MATRIX)*NORMAL;
-		float light=dot(finish,vec3(.3,.6,.1));
 		if(k==LAVA){
-			// Fresh glassy skins, rusty clinker and pale salt or lichen on top.
-			finish=mix(finish*vec3(3.0,3.1,3.4),finish*vec3(6.2,3.9,2.7),smoothstep(.45,.85,broad)*wear);
+			// Pale salt or lichen lies on top.
+			finish=lava_skin(finish,smoothstep(.45,.85,broad)*wear);
 			finish=mix(finish,vec3(.15,.145,.115)*(.6+.8*fine),smoothstep(.55,.95,up.y)*smoothstep(.45,.8,broad)*(1.-wear)*.4);
 			// Out in the light it is as black as the flows of the ground. An eye
 			// that has grown used to a tunnel sees more in it.
@@ -111,7 +96,7 @@ void fragment(){
 			rough=mix(rough,.6,.3);
 		}
 		else if(k==SALT){
-			finish=mix(vec3(light),vec3(.33),.72)*2.35*mix(vec3(1.),vec3(1.02,.94,.90),wear*broad);
+			finish=salt_skin(finish)*mix(vec3(1.),vec3(1.02,.94,.90),wear*broad);
 			rough=.62+.3*fine;
 		}
 		else{
@@ -125,9 +110,7 @@ void fragment(){
 			// The swell breaks high against rock that stands in open water.
 			float splash=k==BASALT?1.7+1.6*(texture(grain,world.xz*.021+.4).r-.35):0.;
 			float sea=1.-smoothstep(HIGH_WATER-.25+splash*.6,HIGH_WATER+.65+splash,line);
-			finish=mix(finish,vec3(.030,.034,.014)*(.6+fine),.6*(1.-smoothstep(HIGH_WATER-.9,HIGH_WATER+.45*splash,line)));
-			finish*=1.-.5*sea;
-			rough=mix(rough,.30+.25*fine,.8*sea);
+			tide_skin(finish,rough,fine,sea,1.-smoothstep(HIGH_WATER-.9,HIGH_WATER+.45*splash,line));
 		}
 	}
 	else if(k==PLATE){

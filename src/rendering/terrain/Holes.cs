@@ -14,12 +14,12 @@ internal sealed class Holes
     private const float Near = 520;
     private const double Texel = .25;
     private static readonly StringName Map = "hole_map", Frame = "hole_frame";
-    private static readonly Lazy<(Rect2 Bounds, ImageTexture Map)[]> Maps = new(() => [.. Groundwork.Dug.Where(passage => passage.Holes.Length > 0).Select(Draw)]);
+    private static readonly Lazy<(Passage Passage, Rect2 Bounds, ImageTexture Map)[]> Maps = new(() => [.. Groundwork.Dug.Where(passage => passage.Holes.Length > 0).Select(Draw)]);
     private static Shader? _whole, _cut;
     private int _shown = -1;
 
     /// <summary>The distance to the nearest edge up to a metre either way.</summary>
-    private static (Rect2, ImageTexture) Draw(Passage passage)
+    private static (Passage, Rect2, ImageTexture) Draw(Passage passage)
     {
         var bounds = passage.Bounds.Grow(1);
         int wide = (int)Ceiling(bounds.Size.X / Texel), deep = (int)Ceiling(bounds.Size.Y / Texel);
@@ -35,10 +35,19 @@ internal sealed class Holes
             }
         });
         using var image = Image.CreateFromData(wide, deep, false, Image.Format.R8, data);
-        return (bounds, ImageTexture.CreateFromImage(image));
+        return (passage, bounds, ImageTexture.CreateFromImage(image));
     }
 
-    internal static void Prepare() => _ = Maps.Value;
+    /// <summary>Tell a material which holes this passage cuts.</summary>
+    internal static void Cut(ShaderMaterial material, Passage passage)
+    {
+        int known = Array.FindIndex(Maps.Value, entry => entry.Passage == passage);
+        var (_, area, map) = known < 0 ? Draw(passage) : Maps.Value[known];
+        material.SetShaderParameter(Map, map);
+        material.SetShaderParameter(Frame, Corner(area));
+    }
+
+    private static Vector4 Corner(Rect2 area) => new(area.Position.X, area.Position.Y, 1 / area.Size.X, 1 / area.Size.Y);
 
     internal void Sync(Runtime.GroundMesh ground, ShaderMaterial material, Vector2 at)
     {
@@ -58,15 +67,9 @@ internal sealed class Holes
         if (nearest < 0)
         {
             ground.bind_surface(Frame, Vector4.Zero);
-            Landmarks.Relic.SetShaderParameter(Frame, Vector4.Zero);
             return;
         }
-        var (area, map) = Maps.Value[nearest];
-        var frame = new Vector4(area.Position.X, area.Position.Y, 1 / area.Size.X, 1 / area.Size.Y);
-        ground.bind_surface(Map, map);
-        ground.bind_surface(Frame, frame);
-        // Walls in an opening have no soil against them.
-        Landmarks.Relic.SetShaderParameter(Map, map);
-        Landmarks.Relic.SetShaderParameter(Frame, frame);
+        ground.bind_surface(Map, Maps.Value[nearest].Map);
+        ground.bind_surface(Frame, Corner(Maps.Value[nearest].Bounds));
     }
 }

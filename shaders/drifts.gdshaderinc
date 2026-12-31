@@ -18,11 +18,11 @@ vec4 relief_layer(sampler2D map,vec2 at,vec2 dx,vec2 dy,float size,vec2 turn){
 	return vec4((t.rg-.5)*m,t.ba);
 }
 // Open ground, in any axes. `mean` is the average shade of the tile, and `way` is
-// one for a tile of normals and minus one for gradients. Closer than a few
-// metres the scans take over.
+// one for a tile of normals and minus one for gradients. The joints of rock would be
+// wide smears between the stones at arm's length, so they come up over a long way.
 Drift open_relief(sampler2D map,vec2 at,vec2 dx,vec2 dy,float dist,vec3 size,mat2 axes,float mean,float way){
 	vec4 sum=vec4(0.);
-	float near=smoothstep(1.5,7.,dist)*(1.-smoothstep(160.,260.,dist));
+	float near=(way>0.?mix(.25,1.,smoothstep(2.,24.,dist)):1.)*(1.-smoothstep(160.,260.,dist));
 	if(near>0.){
 		vec4 t=relief_layer(map,at,dx,dy,size.x,vec2(.990,.141));
 		sum+=near*vec4(t.rg,.8*relief_tone(t,mean,way),.6*(1.-t.a));
@@ -45,7 +45,7 @@ Drift face_relief(sampler2D map,vec3 p,vec2 dx,vec2 dy,vec2 vertical,vec3 up,flo
 	float turn=atan(fall.y,fall.x)*16./TAU,line=floor(turn),part=smoothstep(.3,.7,turn-line);
 	// The joints of a rock face are as true at arm's length. Sand has its grains there.
 	// Its large slabs only cross the small ones like a double exposure close by.
-	float near=way>0.?1.:smoothstep(1.5,6.,dist),wide=way>0.?mix(.3,1.,smoothstep(12.,70.,dist)):1.;
+	float wide=way>0.?mix(.3,1.,smoothstep(12.,70.,dist)):1.;
 	Drift d=Drift(0.,vec3(0.),0.);
 	for(int i=0;i<2;i++){
 		float w=i==0?1.-part:part;
@@ -54,11 +54,13 @@ Drift face_relief(sampler2D map,vec3 p,vec2 dx,vec2 dy,vec2 vertical,vec3 up,flo
 		vec2 level=vec2(-sin(angle),cos(angle));
 		vec2 uv=vec2(dot(p.xz,level),along*p.y);
 		vec2 gx=vec2(dot(dx,level),along*vertical.x),gy=vec2(dot(dy,level),along*vertical.y);
-		vec4 a=textureGrad(map,uv/size.x+.31*k,gx/size.x,gy/size.x),b=textureGrad(map,uv/size.y+.17*k,gx/size.y,gy/size.y);
-		vec2 g=near*(a.rg-.5)+wide*(b.rg-.5);
+		// The first line and the last are the same one.
+		float own=mod(k,16.);
+		vec4 a=textureGrad(map,uv/size.x+.31*own,gx/size.x,gy/size.x),b=textureGrad(map,uv/size.y+.17*own,gx/size.y,gy/size.y);
+		vec2 g=a.rg-.5+wide*(b.rg-.5);
 		d.lean+=w*(way*vec3(level.x*g.x,0.,level.y*g.x)-vec3(fall.x*g.y,0.,fall.y*g.y));
-		d.shade+=w*(.8*near*relief_tone(a,mean,way)+wide*relief_tone(b,mean,way));
-		d.shut+=w*(.6*near*(1.-a.a)+.6*wide*(1.-b.a));
+		d.shade+=w*(.8*relief_tone(a,mean,way)+wide*relief_tone(b,mean,way));
+		d.shut+=w*(.6*(1.-a.a)+.6*wide*(1.-b.a));
 	}
 	return d;
 }

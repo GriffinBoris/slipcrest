@@ -15,6 +15,7 @@ public partial class DesertFauna
     // Two texels for the neck and three for each half of a leg.
     private const int Joints = 26;
     private static readonly ImageTexture Pose = new();
+    private static readonly Image Rows = new();
     private static byte[] _joints = [];
 
     private static Vector3[] Legs(float x, float y, float front, float hind) =>
@@ -65,9 +66,9 @@ public partial class DesertFauna
                 Write(row[(5 + 6 * leg)..], frame * shins[4 * i + leg] * ShinRest[leg]);
             }
         }
-        using var image = Image.CreateFromData(Joints, rows, false, Image.Format.Rgbaf, _joints);
-        if (grow) Pose.SetImage(image);
-        else Pose.Update(image);
+        Rows.SetData(Joints, rows, false, Image.Format.Rgbaf, _joints);
+        if (grow) Pose.SetImage(Rows);
+        else Pose.Update(Rows);
     }
 
     private static void Write(Span<Vector4> row, in Transform3D bone)

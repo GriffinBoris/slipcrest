@@ -2,6 +2,7 @@ extends SceneTree
 
 # Reproduce the distant shadow pattern in the top rider's view, then isolate
 # the sun pass and verify that gusts move independently of the camera.
+const Heaven = preload("res://src/rendering/terrain/DesertSky.cs")
 var game
 var failed := false
 
@@ -86,7 +87,7 @@ func play():
 		game.advance(1. / 120., [go, go])
 		if tick % 6 == 5:
 			game.update_scene(.05)
-	# Freeze the foliage shaders' TIME while advancing only the wind uniform.
+	# Hold every other clock and let only the wind go on.
 	Engine.time_scale = 0.
 	var lit := await frame()
 	if lit.get_size() != root.size or root.size != Vector2i(1920, 1080):
@@ -106,7 +107,8 @@ func play():
 		var still := await frame()
 		var area := Rect2i(0, 540 * i + 65, 1920, 356)
 		var drift := difference(paused, still, area)
-		game.fields[i].wind_at(game.sand.airflow(game.sand.clock + 2.))
+		var later: float = game.sand.clock + 2. * (i + 1)
+		Heaven.breeze(later, game.sand.airflow(later).z)
 		var moved := await frame()
 		var motion := difference(still, moved, area)
 		print("Viewport ", i, " paused ", drift, " blowing ", motion)
