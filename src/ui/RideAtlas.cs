@@ -28,7 +28,8 @@ public partial class RideAtlas : RefCounted
     public Vector2 origin = Vector2.Zero;
     public int calls = 0;
     public Machine stranded;
-    public VehicleRig harness;
+    private Machine _quad;
+    private VehicleRig _rig;
     public double timer = 0.0;
     public int parts = 0;
     public float[] xp = new float[] { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
@@ -96,12 +97,9 @@ public partial class RideAtlas : RefCounted
         trails = returning = false;
         _target = -1;
         Drop = null;
-        if (harness != null)
-        {
-            harness.Free();
-            harness = null;
-        }
-        stranded = null;
+        _rig?.Free();
+        _rig = null;
+        _quad = stranded = null;
         has_pin = false;
         open = choosing = false;
         _rows.Clear();
@@ -135,12 +133,7 @@ public partial class RideAtlas : RefCounted
                 @record = @record == 0.0 ? timer : Math.Min(@record, timer);
                 g.@event.credits += 125;
                 g.notify_user(string.Format(CultureInfo.InvariantCulture, "Recovery complete    /    +125 CR    /    {0:F1} s", timer));
-                if (harness != null)
-                {
-                    harness.Free();
-                    harness = null;
-                }
-                stranded = null;
+                EndCall();
                 has_pin = false;
                 g.save_stats();
             }
@@ -216,17 +209,36 @@ public partial class RideAtlas : RefCounted
         }
     }
 
+    // The quad waits out of sight. Building it takes longer than a frame.
+    internal void Prepare(RideGame g)
+    {
+        if (_quad != null) return;
+        _quad = new Machine(g.sand, Machine.UTILITY);
+        if (g.views.Count == 0) return;
+        _rig = new VehicleRig { Visible = false };
+        g.desert.AddChild(_rig);
+        _rig.setup(_quad, true);
+    }
+
+    internal void Sync()
+    {
+        if (stranded == null || _rig == null) return;
+        _rig.Visible = true;
+        _rig.sync();
+    }
+
+    private void EndCall()
+    {
+        stranded = null;
+        if (_rig != null) _rig.Visible = false;
+    }
+
     public void dispatch(RideGame g)
     {
         if (stranded != null)
         {
             g.tow.release();
-            if (harness != null)
-            {
-                harness.Free();
-                harness = null;
-            }
-            stranded = null;
+            EndCall();
             g.notify_user("Recovery cancelled");
             return;
         }
@@ -245,16 +257,12 @@ public partial class RideAtlas : RefCounted
                 g.sand.soil.WaterLevel(at.X, at.Y) > floor - .6 || !g.sand.soil.Forest.Clear(at, 3) ||
                 g.landscape.obstacles.Deepest(body, Vector3.Forward, 3, 0).W > 0) continue;
             origin = at;
-            stranded = new Machine(g.sand, Machine.UTILITY);
+            Prepare(g);
+            stranded = _quad;
+            stranded.service();
             stranded.spawn(at);
             stranded.bury_for_rescue();
-            if (g.views.Count != 0)
-            {
-                harness = new VehicleRig();
-                g.desert.AddChild(harness);
-                harness.setup(stranded, true);
-                harness.sync();
-            }
+            Sync();
             timer = 0.0;
             g.resume();
             g.notify_user("Recovery   /   Hook up and tow the quad 60 ft");

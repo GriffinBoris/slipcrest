@@ -42,6 +42,10 @@ public partial class RideGame
                 _replayViews = active;
             });
         }
+        steps.Add("Readying the recovery quad", 1, () =>
+        {
+            if (active == 1 && atlas.local(this)) atlas.Prepare(this);
+        });
         steps.Add("Starting engines", 2, () =>
         {
             sound_start_frame = 0;

@@ -37,10 +37,7 @@ public partial class RideGame
             rescue.Sync(sand.clock);
         }
         webbing.Sync(tow);
-        if (atlas.harness != null)
-        {
-            atlas.harness.sync();
-        }
+        atlas.Sync();
         slough.sync(sand, riders, dt);
         hunt.render(this);
         if (life != null && !training && @event.kind == RideEvents.FREE)
