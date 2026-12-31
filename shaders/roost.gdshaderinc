@@ -4,6 +4,7 @@
 // WheelSpray.Sheet.cs fills the rows and builds the slices.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/ends.gdshaderinc"
+#include "res://shaders/chances.gdshaderinc"
 // One strip in so many carries a curtain, for all of them.
 const float CURTAIN=3.;
 uniform vec3 wind;
@@ -23,11 +24,6 @@ varying flat vec2 patch_id;
 vec3 unpack(float packed){
 	vec3 c=vec3(floor(packed/65536.),mod(floor(packed/256.),256.),mod(packed,256.))/255.;
 	return c*c;
-}
-vec4 chances(float n){
-	vec4 p=fract(n*vec4(.1031,.1030,.0973,.1099));
-	p+=dot(p,p.wzxy+33.33);
-	return fract((p.xxyz+p.yzzw)*p.zywx);
 }
 // A lug throws along its own path. What leaves first shoots back low over the ground,
 // and what clings longer goes up steeply and still follows the wheel. That bends every

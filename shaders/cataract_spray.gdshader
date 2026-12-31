@@ -1,75 +1,126 @@
 shader_type spatial;
-render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled,vertex_lighting;
-// What falling water loses to the air and what it throws up where it lands. A piece leaves
-// the edge, falls as the sheets do and, as spray, jumps again from the foot. The wind takes
-// hold of it. The size of an instance is its place in the crowd, so no two are alike.
+render_mode blend_mix,depth_draw_never,cull_disabled,skip_vertex_transform,shadows_disabled;
+// What falling water loses to the air and what it throws up where it lands. Two in five
+// leave the edge and fall as the sheets do, the others jump up from the foot. The wind
+// takes hold of both. An instance is a body of water with some single drops around it:
+// UV2.x is 0 for the body and counts the drops, as in geyser.gdshader.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/breeze.gdshaderinc"
+#include "res://shaders/torn.gdshaderinc"
+#include "res://shaders/chances.gdshaderinc"
+#include "res://shaders/white_water.gdshaderinc"
 uniform float clock; // Starts again every 1024 seconds
 uniform float falls; // How long the water is in the air
 uniform float pace; // Metres a second at the edge
 uniform float half_wide;
 uniform float body; // How much there is of it: 1 for a river, less for a veil
-varying vec4 drop; // Where in the noise, how far torn and how dense
-varying vec3 light_at;
-varying float above; // The pool, or the ground where it lands
+uniform sampler2D scene_depth : hint_depth_texture,repeat_disable,filter_nearest;
+varying flat float single_drop;
+varying vec2 corner;
+varying vec2 flow; // Metres from the middle, along the flight and across it, or widths of a drop
+// How much water the eye looks through, what share of it is mist and not drops, how much sun
+// reaches it or how many pixels a drop is wide, and how softly it meets the ground.
+varying vec4 state;
+varying vec2 at_pattern;
+varying float above; // Metres over the pool, or over the ground where it lands
+varying flat vec3 cells;
+varying flat vec3 light_at;
 
 void vertex(){
-	float id=float(INSTANCE_ID);
-	vec3 rand=fract((id+1.)*vec3(.61803399,.754877,.569840));
+	corner=VERTEX.xy;
+	VERTEX=vec3(0.);
+	single_drop=step(1.,UV2.x);
 	bool thrown=INSTANCE_ID%5<3;
+	float id=float(INSTANCE_ID);
+	vec4 r=chances(id*3.17+1.7);
 	// Everything repeats after a whole number of turns of the clock.
-	float life=1024./floor(1024./(thrown?mix(1.1,2.1,rand.y):falls)),turns=clock/life+rand.x,age=fract(turns)*life;
-	rand=fract(rand+mod(floor(turns),331.)*vec3(.754877,.569840,.618034));
-	vec4 way=vec4(MODEL_MATRIX[2].x,MODEL_MATRIX[2].z,MODEL_MATRIX[0].x,MODEL_MATRIX[0].z); // Out over the edge, then aside
-	float side=(2.*rand.y-1.)*half_wide;
-	vec3 lip=MODEL_MATRIX[3].xyz,at,flight;
-	float dense,size;
+	float life=1024./floor(1024./(thrown?mix(1.,2.1,r.y):falls)),turns=clock/life+r.x,age=fract(turns)*life,turn_=mod(floor(turns),331.);
+	r=chances(id*3.17+turn_*1.31);
+	vec4 s=chances(id*5.71+turn_*2.3+19.7),d=chances(id*9.1+UV2.x*37.7+turn_);
+	vec3 aside=MODEL_MATRIX[0].xyz,out_=MODEL_MATRIX[2].xyz,lip=MODEL_MATRIX[3].xyz;
+	float side=(2.*r.y-1.)*half_wide,foot=lip.y-4.905*falls*falls;
+	vec3 middle,motion;
 	if(thrown){
 		// From the foot up and out to all sides.
-		float push=mix(.5,1.,rand.z*rand.z)*sqrt(body),turn=6.2832*fract(7.*rand.x);
-		vec2 out_=vec2(cos(turn),sin(turn))*mix(.6,3.4,fract(13.*rand.z))*push+way.xy*1.4*body;
-		flight=vec3(out_.x,mix(2.5,10.,rand.x)*push,out_.y);
-		at=lip+vec3(way.x,0.,way.y)*pace*falls+vec3(way.z,0.,way.w)*side*1.1;
-		at.y-=4.905*falls*falls;
-		at+=flight*age-vec3(0.,4.905*age*age,0.);
-		float gone=age/life;
-		size=(.45+2.1*gone)*(.6+.9*rand.y)*mix(.4,1.,body);
-		dense=smoothstep(0.,.08,gone)*(1.-gone)*(1.-gone)*mix(.5,.8,body);
+		float push=mix(.45,1.,r.z*r.z)*sqrt(body),around=TAU*s.x+1.3*(d.y-.5)*single_drop;
+		vec2 way=vec2(cos(around),sin(around))*mix(.6,3.6,s.y)*(1.+.8*d.z*single_drop);
+		motion=vec3(way.x,mix(2.5,10.,r.x)*mix(1.,mix(.75,1.25,d.x),single_drop),way.y)*push+out_*1.4*body;
+		middle=lip+out_*pace*falls+aside*side*1.1;
+		middle.y=foot;
+		middle+=motion*age-vec3(0.,4.905*age*age,0.);
+		motion.y-=9.81*age;
 	}else{
-		flight=vec3(way.x*pace,-9.81*age,way.y*pace);
-		at=lip+vec3(way.x,0.,way.y)*(pace*mix(.86,1.16,rand.z)*age)+vec3(way.z,0.,way.w)*side*(1.+.1*age);
-		at.y-=4.905*age*age;
-		size=(.16+.34*age)*(.6+.8*rand.x)*mix(.5,1.,body);
-		dense=mix(.3,.55,body)*smoothstep(.25,.9,age)*smoothstep(falls,falls-.1,age);
+		float fast=pace*mix(.84,1.18,r.z)*mix(1.,mix(.8,1.3,d.x),single_drop);
+		motion=out_*fast+aside*(1.4*(d.y-.5)*single_drop+.12*side)-vec3(0.,9.81*age,0.);
+		middle=lip+aside*side+(out_*fast+aside*(1.4*(d.y-.5)*single_drop+.12*side))*age-vec3(0.,4.905*age*age,0.);
 	}
-	at.xz+=wind_here(lip.xz)*.10*age*age;
-	light_at=open_shade(at);
-	vec3 eye=INV_VIEW_MATRIX[3].xyz,look=at-eye;
-	// Whoever stands in it looks through it.
-	dense*=smoothstep(.8,5.,length(look));
-	look=normalize(look);
-	// It lies along its flight, drawn out as far as it goes in a twelfth of a second.
-	vec3 along=flight-look*dot(flight,look);
-	float long_=length(along);
-	along=long_>.01?along/long_:vec3(0.,1.,0.);
-	vec3 across=cross(look,along);
-	vec3 place=at+along*VERTEX.y*size*(1.+min(2.4,(thrown?.03:.085)*long_/size))+across*VERTEX.x*size;
-	if(dense<.004)place=at;
-	above=place.y-lip.y+4.905*falls*falls;
-	MODELVIEW_MATRIX=VIEW_MATRIX;
-	VERTEX=place;
-	light_at*=.82+.35*pow(max(0.,dot(look,key_ray)),3.);
-	NORMAL=normalize(vec3(0.,.6,0.)+key_ray);
-	drop=vec4(rand.xy+.11*age,smoothstep(0.,1.2,age),dense);
+	vec2 wind=wind_here(lip.xz);
+	middle.xz+=wind*(.08+.10*single_drop)*age*age;
+	vec3 seen=(VIEW_MATRIX*vec4(middle,1.)).xyz,pace_=mat3(VIEW_MATRIX)*motion;
+	float pixel=-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),quick=length(pace_.xy),gone=age/life,torn=smoothstep(0.,.6,gone);
+	vec2 along=normalize(pace_.xy+vec2(1e-4)),size;
+	float cover,tone=0.,mist=0.;
+	cells=vec3(0.);
+	if(single_drop>.5){
+		// A streak as long as it flies in 1/300 s, and never thinner than a pixel.
+		float width=.014*mix(.4,2.2,d.z*d.z*d.z*d.z);
+		size=vec2(.0016*quick,0.)+max(width,.6*pixel);
+		cover=min(1.,width/(.6*pixel))*smoothstep(0.,.1,gone);
+		tone=width/pixel;
+	}else{
+		float grown=(thrown?(.4+1.7*gone)*(.6+.9*s.z):(.18+.36*age)*(.6+.8*s.z))*mix(.45,1.,body);
+		size=grown*vec2(1.+min(1.8,.07*quick),1.);
+		mist=thrown?mix(.8,.35,torn):mix(.3,.6,gone);
+		cover=thrown?mix(2.2,.9,torn)*(1.-gone)*smoothstep(0.,.06,gone):1.1*smoothstep(.12,.45,gone);
+		cover*=mix(.55,1.,body);
+		float grain=max(.011*(1.+s.w),.62*pixel);
+		cells=vec3(grain*vec2(1.25+2.2*torn*s.x,1.)*3.5,floor(97.*r.w));
+		tone=.52+.30*(s.w-.5)+.25*min(1.,(middle.y-foot)/6.);
+	}
+	// Whoever is in it looks through what flies close by.
+	cover*=single_drop>.5?smoothstep(.8,2.5,-seen.z):smoothstep(1.5,6.,-seen.z);
+	if(cover>.01&&seen.z<-.5){
+		flow=corner*size;
+		vec2 put=along*flow.x+vec2(-along.y,along.x)*flow.y;
+		seen.xy+=put;
+		if(single_drop>.5) flow=put/size.y;
+		vec3 still=(INV_VIEW_MATRIX*vec4(seen,1.)).xyz-middle;
+		state=vec4(cover,mist,tone,.05+.4*size.y);
+		at_pattern=vec2(dot(still.xz,INV_VIEW_MATRIX[0].xz),.45*still.y)*.17+r.xy*7.;
+		above=still.y+middle.y-foot;
+		NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.)+vec3(0.,0.,.8));
+		light_at=open_shade(middle);
+		VERTEX=seen;
+	}
 }
+
 void fragment(){
-	vec2 q=2.*UV-1.;
-	vec2 xy=drop.xy+vec2(.13,.10)*q;
-	float turn=texture(cloud_cells,xy).r-.47;
-	float air=texture(cloud_cells,xy*5.3+.4*turn).r-.47,fine=texture(cloud_cells,xy*17.+.3*air).r-.47;
-	float body_=.72-length(q)+1.25*turn+1.0*air+.9*fine;
-	ALPHA=drop.w*smoothstep(.0,.5,body_)*(1.-smoothstep(.55,1.,length(q)))*smoothstep(-.1,.5,above);
-	ALBEDO=vec3(.90,.94,.96)*light_at*clamp(.92+.8*air+.7*fine-.12*q.y,.5,1.15);
+	float rim=dot(corner,corner);
+	if(rim>1.) discard;
+	float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),shine=0.,through=1.;
+	vec3 ray=mat3(VIEW_MATRIX)*key_ray,foam=vec3(.66,.71,.75)*light_at;
+	vec4 look;
+	if(single_drop>.5){
+		look=single(corner,flow,state.z,ray,vec3(.16,.30,.34)*light_at,foam,shine);
+		look.a*=state.x;
+	}
+	else{
+		// Where it is thin, mist gives way to drops.
+		rim=clamp(rim+1.5*(.5-field(corner*vec2(.13,.24)+cells.z*vec2(.37,.61)))*smoothstep(0.,.35,rim),0.,1.);
+		float large=field(at_pattern),lump=field(at_pattern*vec2(3.1,2.7)+.37);
+		float thick=state.x*(1.-rim)*(1.-rim)*smoothstep(.30,.66,.5*large+.5*lump+.10*(1.-rim)),fill=1.-exp(-thick),wide=mix(.17,.40,state.y)*cells.y;
+		if(fill<.02) discard;
+		vec2 one=drops(flow,cells.xy,wide,.8*fill,pixel,cells.z),two=drops(flow+.37*cells.xy,cells.xy*2.6,2.*wide,.4*fill,pixel,cells.z+41.);
+		float drop=max(one.x,two.x),sun=clamp(state.z+1.3*(lump-.5)+.5*(large-.5)+.28*drop*(two.x>.5?two.y:one.y),0.,1.);
+		look=vec4(foam*mix(vec3(.42,.50,.58),vec3(1.05),smoothstep(0.,1.,sun)),1.-(1.-drop)*(1.-state.y*fill*fill));
+		through=.6*(1.-fill);
+	}
+	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
+	vec4 ground=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
+	look.a*=clamp((VERTEX.z-ground.z/ground.w)/state.w,0.,1.)*smoothstep(-.1,.4,above);
+	ALBEDO=look.rgb;
+	ALPHA=look.a;
 	ROUGHNESS=1.;
+	SPECULAR=0.;
+	BACKLIGHT=vec3(through,shine,0.);
 }

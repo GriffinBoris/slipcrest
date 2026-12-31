@@ -10,6 +10,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, s
 #include "res://shaders/roost.gdshaderinc"
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
+#include "res://shaders/white_water.gdshaderinc"
 
 const float DROP=1.,FILM=2.,CLUSTER=3.;
 // How many drops a cluster has across.
@@ -195,28 +196,6 @@ float strings(float along,vec2 across,float level){
 	return mix(texture(cloud_cells,vec2(along*m,0.)+across,.6).r,texture(cloud_cells,vec2(along*m*2.+.37,0.)+across,.6).r,smoothstep(.3,.7,fract(level)));
 }
 
-// One layer of the drops of a cluster: how much one covers this point, and its tone. Each
-// stays within its own cell, so while the cells are small they touch. No row of cells lines
-// up with the next. A drop wider than a few pixels is clear inside and bright at its rim.
-vec2 drops(vec2 p,vec2 cell,float wide,float dense,float pixel,float salt){
-	vec2 g=p/cell;
-	g.x+=chance(vec2(floor(g.y),salt));
-	vec2 id=floor(g);
-	float c=chance(id+salt),lot=fract(c*131.),d=fract(c*57.);
-	wide*=.3+d*d*d;
-	float drawn_wide=max(min(wide,.49*cell.y),.7*pixel),slack=max(0.,.5-drawn_wide/cell.y);
-	vec2 off=(fract(g)-.5-(vec2(lot,fract(c*311.))*2.-1.)*slack)*cell.y;
-	float r=length(off)/drawn_wide,edge=.5*pixel/drawn_wide,lens=smoothstep(2.5,6.,drawn_wide/pixel);
-	float cover=smoothstep(1.+edge,1.-edge,r)*min(1.,1.5*wide*wide/(drawn_wide*drawn_wide))*step(c,dense);
-	return vec2(cover*mix(1.,.55+.45*r*r,lens),lot-.5+lens*(.6*r*r-.5+step(length(off-vec2(.3,-.35)*drawn_wide),.25*drawn_wide)));
-}
-
-// Puts a colour with this cover on top of what is there.
-vec4 over(vec4 under,vec3 c,float a){
-	float all=a+under.a*(1.-a);
-	return vec4((c*a+under.rgb*(under.a*(1.-a)))/max(all,1e-4),all);
-}
-
 void fragment(){
 	float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),shine=0.,through=1.;
 	// Clear water is blue-green where it is thick, and white where it breaks up or mirrors the
@@ -254,33 +233,16 @@ void fragment(){
 		look.a*=cover*(1.-smoothstep(.20,.48,age))*smoothstep(.02,.16,abs(dot(normalize(NORMAL),VIEW)));
 	}
 	else if(kind==CLUSTER){
-		float rim=dot(corner,corner),old=smoothstep(.03,.18,state.z);
-		if(rim>1.) discard;
-		// What has flown for a while is torn on every side.
-		vec2 shape=corner*.21+cells.z*vec2(.37,.61);
-		float ragged=field(shape)*.62+field(shape*2.7)*.38;
-		rim=max(rim+2.6*old*(.50-ragged),smoothstep(.55,1.,rim)*old);
-		// The whole throw has thick and thin places. Where it is thin no drops fly.
-		float large=field(at_pattern*vec2(.8,1.)),lump=field(at_pattern*vec2(2.4,2.9)+.37);
-		float dense=min(1.,state.x*1.5*smoothstep(.34,.60,.5*large+.5*lump+.22*(state.x-.7)+.25*smoothstep(.25,.0,state.z)))*clamp(1.3-1.3*rim-1.4*(.55-lump),0.,1.);
-		vec2 one=drops(flow,cells.xy,.010,dense,pixel,cells.z),two=drops(flow+.37*cells.xy,cells.xy*2.1,.015,dense*.7,pixel,cells.z+41.);
-		float tone=two.x>.5 ? two.y : one.y,sun=clamp(state.w+.08*dot(normalize(NORMAL),mat3(VIEW_MATRIX)*key_ray)+.45*tone+.5*(lump-.5),0.,1.);
+		if(dot(corner,corner)>1.) discard;
+		float dense,sun=state.w+.08*dot(normalize(NORMAL),mat3(VIEW_MATRIX)*key_ray);
 		vec3 snow=mix(silt,vec3(1.02,1.06,1.10)*max(tinted.b,tinted.g),clear);
-		// Just behind the tire the drops still stand so close that they hide what is behind them.
-		float full=max(one.x,two.x),packed=.94*smoothstep(.55,.95,dense)*smoothstep(.62,.18,state.z);
-		sun-=.22*(1.-full);
-		look=vec4(snow*mix(mix(vec3(.42),vec3(.31,.42,.53),clear),vec3(1.),max(sun,0.)),1.-(1.-one.x)*(1.-two.x)*(1.-packed));
+		look=cluster(corner,flow,cells,.010,at_pattern,state.x,state.z,sun,mix(vec3(.42),vec3(.31,.42,.53),clear),snow,pixel,dense);
 		through=mix(.2,.6,clear)*(1.-dense);
 	}
 	else if(kind==DROP){
-		float r=length(corner);
-		if(r>1.) discard;
-		// Close up it is a lens: the sky stands at its foot, and the rim is dark.
-		float lens=smoothstep(1.5,4.,state.w),sky=smoothstep(.35,-.45,flow.y);
-		shine=smoothstep(.45,.15,distance(flow,(mat3(VIEW_MATRIX)*key_ray).xy*.5));
-		look=over(look,mix(foam,mix(deep,foam,sky),lens),mix(1.,.30+.55*sky+.4*smoothstep(.6,.95,r),lens));
-		look=over(look,foam,shine);
-		look.a*=state.x*min(1.,2.5*(1.-r));
+		if(length(corner)>1.) discard;
+		look=single(corner,flow,state.w,mat3(VIEW_MATRIX)*key_ray,deep,foam,shine);
+		look.a*=state.x;
 	}
 	else{
 		float rim=dot(corner,corner);
@@ -311,11 +273,4 @@ void fragment(){
 	ROUGHNESS=1.;
 	SPECULAR=0.;
 	BACKLIGHT=vec3(through,shine,0.);
-}
-
-void light(){
-	// Drops send most of the light on almost straight ahead, so spray is brightest against the sun.
-	float ahead=max(0.,dot(-VIEW,LIGHT)),facing=.60+.40*dot(NORMAL,LIGHT);
-	DIFFUSE_LIGHT+=LIGHT_COLOR*ATTENUATION*((facing+BACKLIGHT.r*(1.5*pow(ahead,6.)+3.*pow(ahead,40.)))/PI);
-	if(LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT+=LIGHT_COLOR*ATTENUATION*BACKLIGHT.g*1.5;
 }

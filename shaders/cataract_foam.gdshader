@@ -33,7 +33,7 @@ void fragment(){
 	float need=mix(.20,.92,smoothstep(.5,9.,far));
 	float cover=smoothstep(need,need+.30,foam)*smoothstep(13.,6.,far);
 	if(cover<.01)discard;
-	ALBEDO=vec3(.84,.90,.92)*light_at*(.80+.35*boil);
+	ALBEDO=vec3(.62,.68,.71)*light_at*(.80+.35*boil);
 	ALPHA=.75*cover;
 	NORMAL=normalize(mat3(VIEW_MATRIX)*vec3((boil-.47)*.8,1.,(foam-.5)*.5));
 	ROUGHNESS=1.;

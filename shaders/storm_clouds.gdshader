@@ -5,11 +5,10 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, s
 // card, so clouds side by side join into one body. UV2.x is the turn of a cloud in the
 // mesh. See gale.gdshaderinc and StormGrains.cs.
 #include "res://shaders/gale.gdshaderinc"
+#include "res://shaders/billow.gdshaderinc"
 // The machine that the eye follows.
 uniform vec3 body;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-// Height, slope and open light of the faces that tools/billow.py grows.
-uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
 // The folds repeat with the room, so whole waves of them have to fit in it.
 const float ROOM=128.,QUICK=.85;
 varying flat float strength;
@@ -52,14 +51,13 @@ vec4 folds(vec2 along,vec2 beside,float metres,float blur,vec2 roll,vec2 right,f
 void fragment(){
 	vec2 p=UV*2.-1.;
 	p.y=-p.y;
-	float whole=max(0.,1.-dot(p,p));
-	if(whole<=0.) discard;
+	if(dot(p,p)>=1.) discard;
 	vec3 side=INV_VIEW_MATRIX[0].xyz;
 	vec2 right=vec2(dot(side.xz,TRADE_WIND),dot(side.xz,ACROSS));
 	float facing=smoothstep(.3,.7,right.y*right.y),turn=breeze.x/TAU;
 	// They roll over as they go, the small folds faster. Whole rounds of the clock again.
 	vec4 big=folds(place.xy,place.zy,ROOM/5.,3.6,vec2(0.,-turn*22.),right,facing),small=folds(place.xy,place.zy,ROOM/11.,3.8,vec2(0.,-turn*110.),right,facing);
-	float wisp=texture(cloud_cells,(place.xz*vec2(.45,1.)+place.yy*vec2(.5,.9))*(3./ROOM)).r-.5,height=big.r+.40*(small.r-.66)+.9*wisp,rim=whole*whole*smoothstep(.42,1.12,height+.35*whole);
+	float wisp=texture(cloud_cells,(place.xz*vec2(.45,1.)+place.yy*vec2(.5,.9))*(3./ROOM)).r-.5,crease,rim=rolling(p,big,small,wisp,NORMAL,crease);
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	// It sinks softly into the ground, and gives way before the eye and before its machine.
@@ -69,20 +67,9 @@ void fragment(){
 	float tau=2.6*strength*rim*reach;
 	if(tau<.004) discard;
 	ALPHA=1.-exp(-tau);
-	NORMAL=normalize(vec3(p*.75-(big.yz*2.+small.yz*.7),.7));
-	// Little light gets down to its foot.
-	float crease=mix(.70,1.,big.a)*smoothstep(-1.5,.7,p.y+1.6*(height-.65));
 	ALBEDO=pigment*mix(.45,1.15,crease);
 	AO=crease;
 	ROUGHNESS=1.;
 	SPECULAR=0.;
 	BACKLIGHT=vec3(crease*exp(-2.*tau));
-}
-
-void light(){
-	// The dust around it dims a lamp before it gets far.
-	if(LIGHT_IS_DIRECTIONAL){
-		float wrap=max(0.,(dot(NORMAL,LIGHT)+.5)/1.5),through=pow(max(0.,dot(-VIEW,LIGHT)),4.)*BACKLIGHT.r;
-		DIFFUSE_LIGHT+=LIGHT_COLOR*((.12+.9*wrap*wrap+.9*through)/PI);
-	}
 }

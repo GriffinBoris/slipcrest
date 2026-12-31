@@ -61,8 +61,8 @@ void fragment(){
 	if(dot(n,VIEW)<0.)n=-n;
 	n=unit(n-normalize(aside)*clamp((beside-here)/step_,-3.,3.)*mix(.10,.42,worn)-normalize(along)*clamp((here-above)/step_,-3.,3.)*mix(.05,.30,worn),n);
 	// Every scrap has a head that is bright and a tail that thins out behind it.
-	float tone=clamp(.94+2.6*(here-above)+.8*(here-.5),.5,1.2);
-	vec3 foam=mix(vec3(.55,.62,.65),vec3(.80,.85,.87),mix(1.,thick,worn))*tone,deep=vec3(.055,.085,.078);
+	float tone=clamp(.94+3.4*(here-above)+1.2*(here-.5),.4,1.25);
+	vec3 foam=mix(vec3(.36,.42,.46),vec3(.63,.68,.72),mix(1.,thick,worn))*tone,deep=vec3(.055,.085,.078);
 	float shown=mix(.62,mix(.95,.35+.55*thick,worn),white)*cover;
 	shown*=smoothstep(-19./pace,-12./pace,t)*smoothstep(falls,falls-.12,t);
 	// Whoever stands in it looks through it.

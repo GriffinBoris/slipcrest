@@ -1,5 +1,5 @@
 using Godot;
-using Slipcrest.Simulation;
+using Slipcrest.Rendering.Effects;
 using Slipcrest.Simulation.Terrain;
 
 namespace Slipcrest.World;
@@ -11,7 +11,9 @@ internal partial class FallingWater : Node3D
 {
     // Numbers in the shaders run on whole parts of this many seconds.
     private const double Round = 1024;
-    private const int Sheets = 4, Across = 18, Down = 44, Puffs = 7;
+    private const int Sheets = 4, Across = 18, Down = 44;
+    // Clouds of mist on their way from each spot, and single drops with each body of spray.
+    private const int Puffs = 5, Drops = 7;
     private readonly List<ShaderMaterial> _paints = [];
 
     public override void _Ready()
@@ -24,7 +26,7 @@ internal partial class FallingWater : Node3D
             var pose = new Basis(new(-out_.Z, 0, out_.X), Vector3.Up, out_);
             var room = new Aabb(new Vector3(-16, (float)edge.Foot - edge.Lip.Y - 2, -16), new(32, (float)(edge.Lip.Y - edge.Foot) + 12, 40));
             Hang(new MeshInstance3D { Mesh = Curtain(edge) }, Paint("cataract", 2, edge, body), Transform3D.Identity);
-            Hang(Crowd(body > .5f ? 420 : 110, room), Paint("cataract_spray", 3, edge, body), new(pose, edge.Lip));
+            Hang(Crowd(StormGrains.Quads(1 + Drops), body > .5f ? 360 : 90, room), Paint("cataract_spray", 3, edge, body), new(pose, edge.Lip));
             if (Island.Standing(foot.X, foot.Z) > Island.Height(foot.X, foot.Z))
                 Hang(new MeshInstance3D { Mesh = Pool() }, Paint("cataract_foam", 1, edge, body), new(pose, foot + new Vector3(0, .05f, 0)));
             Mist(edge, foot, out_, body);
@@ -144,29 +146,31 @@ internal partial class FallingWater : Node3D
         return mesh;
     }
 
-    private static MultiMeshInstance3D Crowd(int count, Aabb room, bool kinds = false)
+    private static MultiMeshInstance3D Crowd(Mesh piece, int count, Aabb room, bool kinds = false)
     {
-        var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = kinds, Mesh = new QuadMesh { Size = Vector2.One * 2 }, InstanceCount = count };
+        var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = kinds, Mesh = piece, InstanceCount = count };
         for (int i = 0; i < count; i++) mesh.SetInstanceTransform(i, Transform3D.Identity);
         // The shader moves them, so they need a box of their own to be seen by.
         return new() { Multimesh = mesh, CustomAabb = room };
     }
 
-    // The same puffs as over hot water, only that these rise from the spray.
+    // The same clouds as over hot water, only that these rise from the spray.
     private void Mist(Edge edge, Vector3 foot, Vector3 out_, float body)
     {
-        int spots = body > .5f ? 20 : 4;
+        int spots = body > .5f ? 14 : 3;
         var random = new Random(11);
-        var mist = Crowd(spots * Puffs, new(foot - new Vector3(60, 5, 60), new(120, 70, 120)), true);
+        var mist = Crowd(StormGrains.Quads(1), spots * Puffs, new(foot - new Vector3(60, 5, 60), new(120, 70, 120)), true);
         var side = new Vector3(-out_.Z, 0, out_.X);
         for (int i = 0; i < spots * Puffs; i++)
         {
             if (i % Puffs == 0) random = new(11 + i);
             var at = foot + side * (float)((random.NextSingle() * 2 - 1) * (edge.Half + 2 * body)) + out_ * (random.NextSingle() * 7 - 2) * body;
             mist.Multimesh.SetInstanceTransform(i, new(Basis.Identity, at));
-            mist.Multimesh.SetInstanceCustomData(i, new(.35f + 2.2f * body * random.NextSingle(), .6f + 2.6f * body, 0));
+            mist.Multimesh.SetInstanceCustomData(i, new(.2f + body * random.NextSingle(), .6f + 2.6f * body, 0));
         }
-        Hang(mist, Paint("steam", 3, edge, body), Transform3D.Identity);
+        var paint = Paint("steam", 3, edge, body);
+        paint.SetShaderParameter("billow", GD.Load<Texture2D>("res://assets/sky/billow.png"));
+        Hang(mist, paint, Transform3D.Identity);
     }
 
     /// <summary>What every rider sees at this moment of the shared clock.</summary>

@@ -29,9 +29,9 @@ vec3 linear_light(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(
 vec2 sheet_size(){vec4 deep=sheet_area[3];return vec2(dot(sheet_area[2],vec4(1.)),max(max(deep.x,deep.y),max(deep.z,deep.w)));}
 // The place in that picture, and one in z where there is a sheet at all.
 vec3 sheet_uv(vec2 p){
-	vec4 x=p.x-sheet_area[0],z=p.y-sheet_area[1],wide=sheet_area[2];
-	vec4 here=step(vec4(.75),x)*step(x,wide-.75)*step(vec4(.75),z)*step(z,sheet_area[3]-.75);
-	vec2 at=vec2(dot(here,x+vec4(0.,wide.x,wide.x+wide.y,wide.x+wide.y+wide.z)),dot(here,z));
+	vec4 x=p.x-sheet_area[0],z=p.y-sheet_area[1],spans=sheet_area[2];
+	vec4 here=step(vec4(.75),x)*step(x,spans-.75)*step(vec4(.75),z)*step(z,sheet_area[3]-.75);
+	vec2 at=vec2(dot(here,x+vec4(0.,spans.x,spans.x+spans.y,spans.x+spans.y+spans.z)),dot(here,z));
 	return vec3((at+.25)/sheet_size(),dot(here,vec4(1.)));
 }
 // Four bilinear taps make one quadratic spline, which has no creases.
