@@ -43,6 +43,8 @@ void vertex(){
 	vec4 whole=chances((turns+phase)*31.7+high),r=chances(id*3.17+turns*1.31),s=chances(id*5.71+turns*2.3+19.7),d=chances(id*9.1+UV2.x*37.7+turns);
 	float left=(turns+phase)*period+(foot?0.:(.6*whole.x+1.3*r.x)*gap),age=since-left;
 	float push=push_at(splash?left-.14*most:left,lasts);
+	// Before a throw the mouth foams over.
+	if(foot&&!splash) push=max(push,.22*boil_at(left));
 	if(push>.02&&age>0.){
 		vec3 root=MODEL_MATRIX[3].xyz;
 		vec2 wind=wind_here(root.xz);

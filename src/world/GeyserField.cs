@@ -12,7 +12,7 @@ internal partial class GeyserField : Node3D
     // Steam clouds on their way over each spot, and single drops with each body of water.
     private const int Puffs = 5, Drops = 9;
     private static readonly Rect2 Field = new(-1180, 940, 200, 210);
-    private readonly (Vent Vent, GeometryInstance3D Water, GeometryInstance3D Dome)[] _vents = new (Vent, GeometryInstance3D, GeometryInstance3D)[Geyser.Vents.Length];
+    private readonly (Vent Vent, GeometryInstance3D Water)[] _vents = new (Vent, GeometryInstance3D)[Geyser.Vents.Length];
     private readonly Vector3[] _riders = new Vector3[4];
     private readonly ShaderMaterial _steam = Paint("steam", 2), _cloud = Paint("steam", 3);
 
@@ -23,23 +23,17 @@ internal partial class GeyserField : Node3D
     public override void _Ready()
     {
         var parcel = StormGrains.Quads(1 + Drops);
-        var mouth = new SphereMesh { IsHemisphere = true, Radius = 1, Height = 1, RadialSegments = 40, Rings = 12 };
         for (int i = 0; i < _vents.Length; i++)
         {
             var vent = Geyser.Vents[i];
             float high = (float)vent.High;
-            var water = Batch(parcel, i == 0 ? 480 : 120, Paint("geyser", 3), new(-high, -2, -high, 2 * high, 2 * high, 2 * high));
-            var dome = new MeshInstance3D { Mesh = mouth, MaterialOverride = Paint("boil", 2), CustomAabb = new(-3, -1, -3, 6, 4, 6), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 300 };
-            AddChild(dome);
-            foreach (var part in new GeometryInstance3D[] { water, dome })
-            {
-                var paint = (ShaderMaterial)part.MaterialOverride;
-                paint.SetShaderParameter("high", high);
-                paint.SetShaderParameter("wide", (float)vent.Wide);
-                paint.SetShaderParameter("lasts", (float)vent.Lasts);
-                part.Position = Ground(vent.At);
-            }
-            _vents[i] = (vent, water, dome);
+            var paint = Paint("geyser", 3);
+            paint.SetShaderParameter("high", high);
+            paint.SetShaderParameter("wide", (float)vent.Wide);
+            paint.SetShaderParameter("lasts", (float)vent.Lasts);
+            var water = Batch(parcel, i == 0 ? 480 : 120, paint, new(-high, -2, -high, 2 * high, 2 * high, 2 * high));
+            water.Position = Ground(vent.At);
+            _vents[i] = (vent, water);
         }
         Rise();
     }
@@ -100,14 +94,12 @@ internal partial class GeyserField : Node3D
             if (flying < _riders.Length && at.DistanceSquaredTo(great.Position) < 900) _riders[flying++] = at;
         for (; flying < _riders.Length; flying++) _riders[flying] = Vector3.Zero;
         ((ShaderMaterial)great.MaterialOverride).SetShaderParameter("riders", _riders);
-        foreach (var (vent, water, dome) in _vents)
+        foreach (var (vent, water) in _vents)
         {
             double since = Geyser.Since(vent, clock);
             // The last water still has to come down.
-            water.Visible = since > -10 && since < vent.Lasts + 5;
-            dome.Visible = since < 1.1;
+            water.Visible = since > -Geyser.Warning && since < vent.Lasts + 5;
             ((ShaderMaterial)water.MaterialOverride).SetShaderParameter("since", (float)since);
-            ((ShaderMaterial)dome.MaterialOverride).SetShaderParameter("since", (float)since);
         }
         _cloud.SetShaderParameter("since", (float)Geyser.Since(Geyser.Vents[0], clock));
         _steam.SetShaderParameter("clock", (float)(clock % 3600));

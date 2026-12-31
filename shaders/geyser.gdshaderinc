@@ -6,3 +6,6 @@ float push_at(float t,float lasts){
 	float outbreak=smoothstep(0.,1.4,t)*(1.-smoothstep(.6*lasts,lasts,t))*(.93+.07*sin(3.7*t));
 	return max(outbreak,max(.34*spurt(t+9.5,1.8),.5*spurt(t+4.6,2.)));
 }
+// How hard the water in the mouth boils, from 0 to 1. It swells for two seconds before each throw.
+float swelling(float t){return smoothstep(-1.9,-.1,t)*(1.-smoothstep(.2,1.,t));}
+float boil_at(float t){return max(.4*smoothstep(-26.,-3.,t)*(1.-smoothstep(0.,1.,t)),max(swelling(t),max(.6*swelling(t+9.5),.75*swelling(t+4.6))));}
