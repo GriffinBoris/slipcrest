@@ -320,7 +320,7 @@ def leaps(isle, tracks, drift):
         w.paint(bare * soil * .8, [.36, .275, .19], GRAVEL); w.paint(bare * rock * .85, [.40, .325, .27] if cinder else [.70, .45, .32], GRAVEL if cinder else None); w.paint(bare * sand * .7, [.70, .55, .37])
         # Tires have rubbed the face down to what is pale below, right up to the lip. That shows from a hundred metres off.
         # Damp sand is what they lay bare on a beach, and there it is the darker.
-        wide = 2.4 + 2.8 * smooth(foot - 12, foot + 6, s); face = smooth(foot - 16, foot + 3, s + 3 * mid + 2 * small) * smooth(5, 2.6, s + .6 * mid) * smooth(.9, -1.5, np.abs(u) - wide + 1.2 * mid + 1.4 * small) * (.55 + .45 * smooth(-1, .3, small + .5 * mid))
+        wide = 2.9 + 3.3 * smooth(foot - 12, foot + 6, s); face = smooth(foot - 16, foot - 1, s + 3 * mid + 2 * small) * smooth(5, 2.6, s + .6 * mid) * smooth(1, -1.3, np.abs(u) - wide + .9 * mid + small) * (.64 + .36 * smooth(-.9, .4, small + .5 * mid))
         below = np.argmax([np.sum(face * kind) for kind in (soil, rock, sand)])
-        w.paint(face, [[.75, .625, .475], [.68, .59, .51] if cinder else [.97, .79, .64], [.55, .40, .265]][below], None if below == 1 and not cinder else GRAVEL)
+        w.paint(face, [[.80, .66, .475], [.68, .59, .51] if cinder else [1, .82, .665], [.54, .39, .255]][below], None if below == 1 and not cinder else GRAVEL)
         w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()
