@@ -56,7 +56,7 @@ func test_garage():
 		visited[id] = g.start_at(id)
 		change(g, "Drop zone")
 	expect(g.site == spec.PlaceIds[0] and visited.size() == spec.PlaceIds.size(), "one circuit of all starts")
-	for id in [-1, 0, 3, 13, 22, 36, 255]:
+	for id in [-1, 0, 3, 13, 22, 99, 255]:
 		expect(g.start_at(id) == spec.PlaceAt(spec.PlaceIds[0]) and g.place_name(id) == "Long Beach", "retired drop " + str(id))
 	for n in 3:
 		change(g, "Rider 1", "left")

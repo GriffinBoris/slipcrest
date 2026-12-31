@@ -43,6 +43,20 @@ func survey(s: Sand):
 	expect(whole, "materials cover the whole ground")
 	expect(smooth, "no seam between survey cells")
 	expect(same, "ground follows the survey")
+	# The finer sheet of the gravel pit begins without a step and holds a lip that two metres could not.
+	var sheet := Rect2(-312., 272., 344., 264.)
+	var step := 0.
+	for k in 400:
+		var u := k / 400.
+		for p in [sheet.position + Vector2(u * sheet.size.x, 0.), sheet.position + Vector2(0., u * sheet.size.y),
+				sheet.end - Vector2(u * sheet.size.x, 0.), sheet.end - Vector2(0., u * sheet.size.y)]:
+			var out := Vector2(.001, 0.) if is_equal_approx(p.x, sheet.position.x) or is_equal_approx(p.x, sheet.end.x) else Vector2(0., .001)
+			for inside in [0., .5, 1.]:
+				var at: Vector2 = p + inside * (sheet.get_center() - p).sign() * out.sign()
+				step = maxf(step, absf(lab.Height(at + out) - 2. * lab.Height(at) + lab.Height(at - out)))
+	expect(step < .002, "no seam around the pit's own sheet, %.4f m" % step)
+	var grades := range(248, 258).map(func(k): return lab.Height(lab.Point(22, k + 1.)) - lab.Height(lab.Point(22, k)))
+	expect(grades.max() > .27 and grades.min() < .06, "the first tabletop has a straight face and a lip, %s" % [grades])
 	# Nobody falls off the edge of the numbers, whichever way they leave.
 	var deep := true
 	for k in 81:
@@ -61,7 +75,7 @@ func survey(s: Sand):
 			lab.Height(at + Vector2(0., 2.)) - lab.Height(at - Vector2(0., 2.))).length() / 4.
 		expect(lab.Height(at) > 1. and lab.Height(at) > lab.Standing(at) + .3, place + " starts on dry ground")
 		expect(grade < .45, place + " starts on ground that holds a machine, grade %.2f" % grade)
-	expect(names.size() == 13 and not names.has(""), "thirteen starts with their own names")
+	expect(names.size() == 15 and not names.has(""), "fifteen starts with their own names")
 	for id in [0, 7, 14, 15, 22, 99, -3]:
 		expect(spec.PlaceAt(id) == spec.PlaceAt(spec.PlaceIds[0]), "retired start %d leads to Long Beach" % id)
 

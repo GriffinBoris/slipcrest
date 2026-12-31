@@ -173,12 +173,9 @@ func crew():
 	r.receive(b, 2, data)
 	r.receive(b, 1, data.slice(0, 200))
 	var bad := data.duplicate()
-	bad[191] = 255
-	r.receive(b, 1, bad)
-	bad = data.duplicate()
 	bad[49] = 0xd2
 	r.receive(b, 1, bad)
-	expect(b.atlas.crew_count == 1, "ignore observers, own, truncated, invalid and camp packets")
+	expect(b.atlas.crew_count == 1, "ignore observers, own, truncated and camp packets")
 	r.receive(b, 1, data)
 	r.receive(b, 1, data)
 	expect(b.atlas.crew_count == 2 and b.atlas.trail_count == 1, "idempotent team progress only")

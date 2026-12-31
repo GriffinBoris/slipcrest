@@ -255,6 +255,86 @@ func fall(kind: int):
 	print("  %s comes down on the sea from 2 m with %.1f g"%[NAMES[kind],hit])
 	expect(hit>2. and hit<7.5,NAMES[kind]+" lands softly on water, %.1f g"%hit)
 
+# Shallow water on firm wet sand, flat out. A thin sheet is thrown aside and leaves the tires on
+# the ground, so 5 cm cost next to nothing. From there on every depth has a pace of its own.
+func shallow(kind: int):
+	var paces := []
+	var starts := []
+	var bends := []
+	for depth in [0.,.05,.12,.25,.4]:
+		var ride := launch(kind,depth,15.)
+		ride[0].Clay = 0.
+		for i in 960: step(ride,1.)
+		paces.append(pace(ride[1]))
+	for depth in [0.,.05]:
+		var ride := launch(kind,depth,0.)
+		ride[0].Clay = 0.
+		for i in 120: step(ride,1.)
+		starts.append(pace(ride[1]))
+	for depth in [0.,.12]:
+		var ride := launch(kind,depth,14.)
+		ride[0].Clay = 0.
+		for i in 150: step(ride,clampf(.3+.5*(14.-pace(ride[1])),0.,1.),.5)
+		bends.append(absf(course(ride[1])))
+	print("  %s does %.1f m/s on damp sand, %.1f in 5 cm, %.1f in 12, %.1f in 25 and %.1f in 40. A stand and 1 s of gas give %.1f and %.1f in 5 cm. It turns %.2f rad and %.2f in 12 cm"%(
+		[NAMES[kind]]+paces+starts+bends))
+	expect(starts[1]>.95*starts[0],NAMES[kind]+" starts in 5 cm as on damp sand")
+	expect(paces[1]>.9*paces[0],NAMES[kind]+" hardly notices 5 cm")
+	expect(paces[2]>22. and paces[2]<.93*paces[1],NAMES[kind]+" crosses 12 cm at speed, but not for nothing")
+	expect(paces[3]>10. and paces[3]<(30. if kind==5 else 19.),NAMES[kind]+" plows through 25 cm")
+	expect(paces[4]>6. and paces[4]<(16. if kind==5 else 13.),NAMES[kind]+" wades through 40 cm")
+	expect(bends[1]>.5*bends[0],NAMES[kind]+" keeps its tires on the ground and steers in 12 cm")
+
+# From the sand into the deep. Held at 12 m/s, every 5 cm more add some drag and take some
+# weight off the bed, and no depth does it all at once or brakes much harder than the
+# deeper water behind it. So nobody gets a blow on the way down a beach.
+func enter(kind: int):
+	var drags := []
+	var shares := []
+	for i in 17:
+		var ride := launch(kind,.05*i,12.)
+		var m = ride[1]
+		ride[0].Clay = 0.
+		m.clutch_pressed = true
+		drags.append(0.)
+		shares.append(0.)
+		for k in 120:
+			step(ride,0.)
+			if k>=60:
+				drags[i] += (12.-m.v.x)/DT/9.81/60.
+				shares[i] += m.physics.Buoyed/60.
+			m.v.x = 12.
+			for w in m.wheels: w.speed = 12./w.radius
+	var brake := 0.
+	var lift := 0.
+	var bump := 0.
+	for i in range(1,17):
+		brake = maxf(brake,drags[i]-drags[i-1])
+		lift = maxf(lift,shares[i]-shares[i-1])
+		bump = maxf(bump,drags.slice(0,i).max()-drags[i])
+	var loss := 0.
+	var climb := 0.
+	var falls := 0
+	for speed in [10.,20.]:
+		var ride := launch(kind,-.5,speed)
+		var m = ride[1]
+		ride[0].Clay = 0.
+		ride[0].Beach = -1./12.
+		var was := []
+		var deep := 0.
+		while deep<1.2 and m.crash_count==0:
+			step(ride,1.)
+			deep = LEVEL-ride[0].base(m.p.x,m.p.z)
+			if deep<0.: continue
+			was.append(pace(m))
+			climb = maxf(climb,m.v.y)
+			if was.size()>12: loss = maxf(loss,(was[-13]-was[-1])/.1/9.81)
+		falls += m.crash_count
+	print("  %s takes at most %.2f g more drag and %.0f %% more of its weight on the water with 5 cm of depth, and at 12 m/s the shallow brakes %.2f g harder than the deep. Down a beach it brakes with %.1f g and comes up at %.1f m/s"%[NAMES[kind],brake,100.*lift,bump,loss,climb])
+	expect(brake<.4 and lift<.3,NAMES[kind]+" goes from the ground to the water without a step")
+	expect(bump<.55,NAMES[kind]+" meets no wall before the deep")
+	expect(falls==0 and loss<3. and climb<1.1,NAMES[kind]+" rides from the beach into the sea without a blow")
+
 func wade(kind: int):
 	# Parked in deep water a machine stands on the bottom.
 	var ride := launch(kind,.8,0.)
@@ -386,6 +466,8 @@ func run():
 		steer(kind)
 		ashore(kind)
 		fall(kind)
+		shallow(kind)
+		enter(kind)
 		wade(kind)
 		wake(kind)
 		thrown(kind)

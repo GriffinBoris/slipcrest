@@ -23,12 +23,14 @@ internal sealed class TrailBook
     {
         Array.Clear(Milliseconds);
         Personal = 0;
-        if (times.Length != Milliseconds.Length) return;
+        // New tracks come last, so an older save has shorter rows of the same tracks.
+        int row = times.Length / (2 * Vehicles);
+        if (row == 0 || row > Count || times.Length % (2 * Vehicles) != 0) return;
         for (int i = 0; i < times.Length; i++)
         {
             if (times[i] is < 1000 or > 86_400_000) continue;
-            Milliseconds[i] = times[i];
-            Personal |= 1 << (i % Count);
+            Milliseconds[i / row * Count + i % row] = times[i];
+            Personal |= 1 << (i % row);
         }
     }
 

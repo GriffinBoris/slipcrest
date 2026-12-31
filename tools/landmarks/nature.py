@@ -227,6 +227,18 @@ def sandstone(kit):
     collar(kit, "slab_leaning", np.vstack(p), 0.20, 0.8, 26)
 
 
+def cobbles(kit):
+    """Grey blocks that came down a gravel wall, with smaller ones around them."""
+    rng = np.random.default_rng(91)
+    for k, size in enumerate(((0.62, 0.46, 0.55), (0.50, 0.52, 0.72), (0.80, 0.40, 0.50))):
+        kit.part(f"cobble{k}", 260)
+        kit.use(STONE, 0.35, np.array((0.40, 0.395, 0.38)) * (0.85 + 0.15 * k))
+        broken(kit, (0, 0.26, 0), size, 4, 330 + k, 11, 0.10, turned(X, rng.normal(0, 0.2)))
+        for i in range(5 + 2 * k):
+            a, r, s = rng.uniform(0, 6.28), rng.uniform(0.6, 1.5), rng.uniform(0.07, 0.20)
+            kit.rock((r * np.cos(a), 0.35 * s, r * np.sin(a)), s * np.array((1, 0.7, 0.85)), 2, 340 + 10 * k + i, 7, solid=False)
+
+
 def beach(kit):
     """Sand that the sea cemented bed by bed. The beds break along straight joints,
     wear at different speeds and overhang where the swash gnaws below them."""
@@ -278,7 +290,8 @@ def limb(kit, path, radius, seed, sides=11, twist=2.0, bend=0.05, flat=1.0):
     line = line + bend * np.stack([noise(np.stack([s, 0 * s + k], -1), 1.0, seed + k, 2) for k in range(3)], 1) * smooth(0, 0.4, s)[:, None]
     r = np.interp(s, way, radius)
     t = unit(np.gradient(line, axis=0))
-    side = unit(np.cross(t, Y + 0.01 * X))
+    # Seen from the side it lies along, or the rings of an upright trunk would spin.
+    side = unit(np.cross(t, Y + 0.01 * X if abs(line[-1] - line[0])[1] < 0.9 * way[-1] else X))
     up = np.cross(side, t)
     a = np.linspace(0, 2 * np.pi, sides + 1)
     A = a[None] + (s / max(way[-1], 0.1) * twist)[:, None]
@@ -341,6 +354,59 @@ def wood(kit):
         q = np.array([c - d * long, c + rng.normal(0, 0.12 * long, 3), c + d * long * 0.8])
         q[:, 1] = (-0.05, h + rng.uniform(0.0, 0.05), h + rng.uniform(0.0, 0.20 if big else 0.10))
         p.append(limb(kit, q, np.array((0.075, 0.055, 0.025)) * (rng.uniform(0.7, 1.35) if big else rng.uniform(0.2, 0.42)), 540 + i, 7 if big else 5))
+
+
+def drowned(kit):
+    """Trees that died when the water rose. The bark is gone and the crown has broken
+    down to its stubs. Some still stand and some lie in the mud."""
+    for k, (high, thick, boughs, sway) in enumerate(((8.6, 0.34, 9, 0.9), (6.4, 0.27, 7, 1.5), (10.4, 0.40, 11, 0.6), (3.1, 0.30, 2, 0.4))):
+        rng = np.random.default_rng(120 + k)
+        kit.part(f"snag{k}", 460)
+        kit.use(WOOD, 0.9, np.array(SILVER) * (0.80 + 0.08 * (k % 2)))
+        h = np.array((-0.7, 0.0, 0.10, 0.30, 0.55, 0.80, 1.0)) * high
+        h[0] = -0.7
+        lean_, bent = rng.uniform(0, 6.28), rng.normal(0, 0.10, (7, 2)) * sway
+        x = np.cos(lean_) * sway * (np.maximum(h, 0) / high) ** 1.5 + bent[:, 0] * (h > 0.2 * high)
+        z = np.sin(lean_) * sway * (np.maximum(h, 0) / high) ** 1.5 + bent[:, 1] * (h > 0.2 * high)
+        trunk = np.stack([x, h, z], 1)
+        limb(kit, trunk, np.array((1.25, 1.18, 1.0, 0.84, 0.64, 0.40, 0.13 if k < 3 else 0.55)) * thick, 600 + 20 * k, 13, 0.25, 0.07)
+        # Roots run out from it and dive into the mud.
+        for i in range(6 + k % 2):
+            a, long = i * 6.28 / (6 + k % 2) + rng.normal(0, 0.22), thick * rng.uniform(4.2, 7.5)
+            d = np.array((np.cos(a), 0, np.sin(a)))
+            q = np.outer(np.array((0.35 * thick, 1.15 * thick, 0.42 * long, 0.72 * long, long)), d) + np.outer(np.array((2.3, 1.15, 0.42, 0.10, -1.6)) * thick, Y) + rng.normal(0, 0.16 * thick, (5, 3)) * (1, 0, 1)
+            limb(kit, q, np.array((0.50, 0.46, 0.32, 0.22, 0.10)) * thick * rng.uniform(0.8, 1.15), 640 + 20 * k + i, 8, 0.2, 0.03)
+        for i in range(boughs):
+            at = high * (rng.uniform(0.34, 0.97) if k < 3 else rng.uniform(0.5, 0.8))
+            foot = np.array([np.interp(at, h, trunk[:, c]) for c in (0, 1, 2)])
+            a = i * 2.4 + rng.normal(0, 0.4)
+            long = high * rng.uniform(0.16, 0.40) * (1.15 - 0.75 * at / high)
+            d = np.array((np.cos(a), 0, np.sin(a)))
+            rise = np.array((0, 0.22, 0.30, 0.62, 1.0))[:, None] * Y * long * rng.uniform(0.35, 0.95)
+            q = foot + d * long * np.array((0, 0.28, 0.55, 0.80, 1.0))[:, None] + rise + np.cumsum(rng.normal(0, 0.05 * long, (5, 3)), 0) * np.array((0, 1, 1, 1, 1))[:, None]
+            r = thick * np.interp(at, h, (1.55, 1.30, 1.0, 0.82, 0.62, 0.38, 0.13)) * 0.52
+            limb(kit, q, np.array((1, 0.74, 0.52, 0.34, 0.12)) * max(r, 0.035), 605 + 20 * k + i, 7, 1.0, 0.04)
+            for j in range(rng.integers(1, 4)):
+                m = rng.integers(1, 4)
+                to = unit(d + rng.normal(0, 0.55, 3) + 0.35 * Y)
+                e = q[m] + (q[m + 1] - q[m]) * rng.uniform(0, 1)
+                span = long * rng.uniform(0.2, 0.5)
+                limb(kit, [e, e + to * span * 0.5 + rng.normal(0, 0.05, 3), e + to * span + 0.12 * span * Y], np.array((0.42, 0.26, 0.07)) * max(r, 0.035), 700 + 40 * k + 3 * i + j, 5)
+        kit.rod(trunk[0], trunk[3], thick * 0.95)
+        kit.rod(trunk[3], trunk[5], thick * 0.6)
+    for k, (long, thick) in enumerate(((6.2, 0.33), (4.4, 0.26))):
+        rng = np.random.default_rng(140 + k)
+        kit.part(f"fallen{k}", 330)
+        kit.use(WOOD, 0.55, np.array((0.36, 0.33, 0.27)))
+        x = np.linspace(-long / 2, long / 2, 5)
+        trunk = np.stack([x, 0.05 + 0.10 * np.sin(x + k) + 0.10 * k, 0.16 * np.sin(x * 0.8 + k)], 1)
+        limb(kit, trunk, np.array((1.0, 0.98, 0.88, 0.74, 0.55)) * thick, 800 + k, 12)
+        for i in range(5):
+            e = np.array([np.interp(x[1] + i * long * 0.16, x, trunk[:, c]) for c in (0, 1, 2)])
+            to = unit(np.array((0.7, rng.uniform(0.3, 1.0), rng.normal(0, 0.8))))
+            span = rng.uniform(0.35, 1.3)
+            limb(kit, [e, e + to * span * 0.5, e + to * span + 0.1 * Y], np.array((0.30, 0.20, 0.06)) * thick, 810 + 8 * k + i, 6)
+        kit.rod(trunk[0], trunk[-1], thick * 0.85)
 
 
 def wrack(kit):
@@ -419,8 +485,10 @@ def nature():
     ledge(kit, "shelf1", 6.0, 0.95, 3.6, LAVA, 210, LAVA_TINT, 0.75, 2)
     ledge(kit, "shelf2", 11.0, 2.10, 5.0, LAVA, 220, LAVA_TINT, 1.25, 4, 0.10)
     sandstone(kit)
+    cobbles(kit)
     beach(kit)
     wood(kit)
+    drowned(kit)
     wrack(kit)
     crust(kit)
     for name in list(kit.parts):

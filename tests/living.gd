@@ -151,7 +151,9 @@ func animation(sand):
 				finite = finite and pose.is_finite() and absf(pose.basis.determinant())>.00001
 		if i==7:
 			expect(view.moving.oryx[0].origin.distance_to(original.oryx[0].origin)>10.,"herd runs")
-			expect(not view.moving.has("perch") and view.moving.bird[0].origin.y>original.perch[0].origin.y+2.,"flock takes flight")
+			# Another flock may feed within sight of the herd. It stays.
+			var stay: int = view.moving.get("perch",[]).size()
+			expect(stay<=original.perch.size()-7 and view.moving.bird[0].origin.y>original.perch[0].origin.y+2.,"flock takes flight")
 	expect(finite,"finite animation")
 	expect(view.moving.oryx[0].origin.distance_to(original.oryx[0].origin)<1.,"grazing resumes")
 	expect(view.moving.perch.size()==original.perch.size(),"flock lands")

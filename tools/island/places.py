@@ -1,0 +1,326 @@
+"""Places that people dug and built, laid on the finished island. bake.py calls them once the
+tracks lie, so nothing here moves a track.
+
+Everything here is x east and z south, as in the game, on windows of the two-metre grid.
+Materials have four metres, so a mask is averaged on its way there."""
+import numpy as np
+from shape import CELL, HALF, N, OY, blur, mix, noise, smooth
+SAND, TURF, LITTER, MUD, LAVA, STONE, SALT, GRAVEL = range(8)
+
+
+def spline(high, x, z):
+    """The height at any place, read as the game reads it."""
+    u, v = (x + HALF) / 2 + .5, (z + HALF) / 2 + .5; i, j = u.astype(int), v.astype(int); f, g = u - i, v - j; wide = high.shape[1]; flat = high.ravel(); n = i - 1 + (j - 1) * wide
+    row = lambda k, f: .5 * (1 - f) ** 2 * flat[k] + (.75 - (f - .5) ** 2) * flat[k + 1] + .5 * f ** 2 * flat[k + 2]
+    return (.5 * (1 - g) ** 2 * row(n, f) + (.75 - (g - .5) ** 2) * row(n + wide, f) + .5 * g ** 2 * row(n + 2 * wide, f)).astype('f4')
+
+
+class Window:
+    """A part of the island to work on. Leave with store(). With cells of less than two metres it only
+    holds heights and colours of its own, and sheet() makes a finer sheet of it."""
+
+    def __init__(self, isle, west, east, north, south, cell=2.):
+        self.isle, self.cell = isle, cell; i, j, k, l = (4 * round((v + HALF) / 8) for v in (west, east, north, south))
+        self.fine, self.wide = (slice(k, l), slice(i, j)), (slice(k // 2, l // 2), slice(i // 2, j // 2))
+        self.x, self.z = (a.astype('f4') for a in np.meshgrid(np.arange(2. * i, 2. * j, cell) - HALF, np.arange(2. * k, 2. * l, cell) - HALF))
+        if cell == 2: self.h, self.level = isle.high[self.fine].copy(), isle.stand[self.fine].copy()
+        else: self.h = spline(isle.high, self.x, self.z); self.tint = np.stack([spline(np.repeat(np.repeat(isle.tint[..., c], 2, 0), 2, 1), self.x + 1, self.z + 1) for c in range(3)], -1)
+
+    def noise(self, wave, seed, octaves=1, gain=.5): return noise(wave, seed, octaves, gain, self.x, OY - self.z)
+
+    def coarse(self, mask):
+        a = np.pad(mask, 1, 'edge'); a = a[:-2] + 2 * a[1:-1] + a[2:]; return ((a[:, :-2] + 2 * a[:, 1:-1] + a[:, 2:]) / 16)[::2, ::2]
+
+    def wide_of(self, a):
+        """A sheet of the wide grid on the fine one."""
+        return np.repeat(np.repeat(a[self.wide], 2, 0), 2, 1)
+
+    def paint(self, mask, colour=None, kind=None, **state):
+        """Lay a colour, a material, or a value of the ground such as moisture over a mask."""
+        mask = np.clip(np.broadcast_to(mask, self.x.shape), 0, 1).astype('f4')
+        if self.cell < 2:
+            if colour is not None: self.tint += (np.asarray(colour, 'f4') - self.tint) * mask[..., None]
+            return
+        m = self.coarse(mask); isle, w = self.isle, self.wide
+        if colour is not None: isle.tint[w] += (np.asarray(colour, 'f4') - isle.tint[w]) * m[..., None]
+        if kind is not None: part = isle.share[(slice(None), *w)]; part *= 1 - m; part[kind] += m
+        for name, value in state.items(): a = getattr(isle, name)[w]; a += (value - a) * m
+
+    def store(self): self.isle.high[self.fine], self.isle.stand[self.fine] = self.h, self.level
+
+    def sheet(self, high):
+        """What the written survey lacks here: its corner, its size, the missing height, which fades out at
+        the border, and the colour, which fades more slowly. The colour also ends where the game lays bare the
+        rock of a wall."""
+        rows, columns = self.h.shape; j, i = np.ogrid[:rows, :columns]; rim = self.cell * np.minimum(np.minimum(i, columns - 1 - i), np.minimum(j, rows - 1 - j)); keep = smooth(1, 9, rim)
+        lack = (self.h - spline(high, self.x, self.z)) * keep; gy, gx = np.gradient(self.h, self.cell); there = smooth(3, 25, rim + 5 * self.noise(14, 213, 2)) * keep * smooth(.8, .62, np.hypot(gx, gy))
+        return np.array([self.x[0, 0], self.z[0, 0], columns, rows], '<i4').tobytes() + np.clip(np.rint((lack + 8) * 4096), 0, 65535).astype('<u2').tobytes() + np.rint(np.dstack([self.tint, there]).clip(0, 1) * 255).astype('u1').tobytes()
+
+
+def curve(points, closed=False):
+    """A round line through points, one place per metre."""
+    p = np.array(points, float); n = len(p); q = p if closed else np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); t = np.arange(0, 1, .02)[:, None]; out = []
+    for i in range(n if closed else n - 1):
+        a, b, c, d = (q[(i + k - 1) % n] if closed else q[i + k] for k in range(4))
+        out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    out = np.vstack(out + [p[:1] if closed else p[-1:]]); s = np.r_[0, np.hypot(*np.diff(out, axis=0).T).cumsum()]
+    at = np.linspace(0, s[-1], round(s[-1]) + 1); return np.stack([np.interp(at, s, out[:, k]) for k in (0, 1)], 1)
+
+
+def even(a, reach, closed=False):
+    k = np.ones(2 * reach + 1) / (2 * reach + 1); return np.convolve(np.pad(a, reach, 'wrap' if closed else 'edge'), k, 'valid')
+
+
+def beside(w, line, reach):
+    """For every point near a line: metres along it and metres to its right, 1e3 beyond the reach."""
+    along, aside, near = np.zeros_like(w.x), np.full_like(w.x, 1e3), np.full_like(w.x, reach); west, north = w.x[0, 0], w.z[0, 0]; r = int(reach / w.cell) + 1
+    for i, (a, b) in enumerate(zip(line, line[1:])):
+        c, k = int((a[0] - west) / w.cell), int((a[1] - north) / w.cell); box = slice(max(0, k - r), max(0, k + r + 2)), slice(max(0, c - r), max(0, c + r + 2)); d = b - a
+        px, pz = w.x[box] - a[0], w.z[box] - a[1]; t = np.clip((px * d[0] + pz * d[1]) / (d @ d), 0, 1); u, v = px - t * d[0], pz - t * d[1]; far = np.hypot(u, v)
+        closer = far < near[box]; near[box] = np.where(closer, far, near[box]); along[box] = np.where(closer, i + t, along[box]); aside[box] = np.where(closer, np.where(d[0] * pz - d[1] * px < 0, -far, far), aside[box])
+    return along, aside
+
+
+def away(w, points):
+    """Metres outside a closed outline, negative within."""
+    line = curve(points, True)[:-1:4]; line = np.vstack([line, line[:1]]); far = np.full_like(w.x, 1e6); inside = np.zeros(w.x.shape, bool)
+    for a, b in zip(line, line[1:]):
+        d = b - a; px, pz = w.x - a[0], w.z - a[1]; t = np.clip((px * d[0] + pz * d[1]) / (d @ d), 0, 1); far = np.minimum(far, (px - t * d[0]) ** 2 + (pz - t * d[1]) ** 2)
+        if a[1] != b[1]: inside ^= ((a[1] > w.z) != (b[1] > w.z)) & (w.x < a[0] + (w.z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))
+    far = np.sqrt(far); return np.where(inside, -far, far)
+
+
+def shelf(h, road, off, cut, fill): return np.clip(h, road - fill * off, road + cut * off)
+
+
+# ---- borders
+def fray(isle, regions, still):
+    """Let one ground run into the next. Near the border of each region everything that lies on the survey is
+    fetched from three places some way off, and those ways wind, so a smooth outline breaks into tongues, bays
+    and patches, with their plants. Now one of the three counts more, now another: an even mix would be a grey film. Where still is one, nothing moves. The heights stay as they are."""
+    near = np.zeros_like(still)
+    for region in regions: b = blur(region.astype('f4'), 75); near = np.maximum(near, smooth(.03, .36, 2 * np.minimum(b, 1 - b)))
+    j, i = np.nonzero(near * (1 - still) > .01); m = (near * (1 - still))[j, i] / CELL; layers = (*isle.share, *(isle.tint[..., k] for k in range(3)), isle.moisture, isle.loose, isle.growth); found = np.zeros((len(layers), len(i)), 'f4')
+    part = np.stack([np.exp(2.6 * noise(38, 531 + way, 3)[j, i]) for way in range(3)]); part /= part.sum(0)
+    for way in range(3):
+        x, y = (np.clip(from_ + m * sum(a * noise(wave, 1301 + 40 * way + 10 * k + n, 2)[j, i] for n, (wave, a) in enumerate(((280, 125), (100, 72), (36, 30), (13, 10)))), 0, N - 1.01) for k, from_ in enumerate((i, j)))
+        c, r = x.astype(int), y.astype(int); f, g = x - c, y - r
+        for a, into in zip(layers, found): into += ((a[r, c] * (1 - f) + a[r, c + 1] * f) * (1 - g) + (a[r + 1, c] * (1 - f) + a[r + 1, c + 1] * f) * g) * part[way]
+    # Islands would look like blots of ink on the salt. Only what reaches in from its edge, or lies close to it, may stay.
+    white = regions[1] > .5; dark = white.copy(); dark[j, i] &= found[SALT] < .5; dark &= isle.share[SALT] > .5; bay = ~white | dark & (blur(white.astype('f4'), 60) < .9)
+    for _ in range(90): step = bay.copy(); step[1:] |= bay[:-1]; step[:-1] |= bay[1:]; step[:, 1:] |= bay[:, :-1]; step[:, :-1] |= bay[:, 1:]; bay = step & (dark | ~white)
+    kept = 1 - smooth(.05, .35, blur((dark & ~bay).astype('f4'), 14))[j, i]
+    for a, new in zip(layers, found): a[j, i] += (new - a[j, i]) * kept
+
+
+def meadow(isle, plain, strip):
+    """A grass plain is not of one colour, and moss creeps over an airstrip nobody uses. It stays firm: people race there."""
+    dry, lush, small = noise(230, 451, 3), noise(170, 452, 3), noise(22, 453, 2)
+    def lay(mask, colour, kind=None):
+        m = np.clip(mask, 0, 1)[..., None]; isle.tint += (np.asarray(colour, 'f4') - isle.tint) * m
+        if kind is not None: isle.share *= 1 - m[..., 0]; isle.share[kind] += m[..., 0]
+    lay(plain * smooth(.1, .9, lush + .3 * small) * .75, [.43, .43, .22]); lay(plain * smooth(.1, .9, dry + .3 * small) * .7, [.57, .50, .32]); lay(plain * .25, [.50, .47, .26])
+    lay(plain * smooth(.02, .3, strip) * smooth(.2, 1.2, noise(75, 454, 2) + .7 * small) * .5, [.52, .49, .265])
+
+
+# ---- the gravel pit
+FLOOR = [(-306, 474), (-312, 400), (-308, 334), (-302, 288), (-262, 270), (-190, 277), (-130, 282), (-70, 286), (-12, 291), (28, 312), (43, 360), (40, 412), (26, 452), (14, 486), (-60, 540), (-240, 540)]
+LOOP = [(-55, 452), (-125, 459), (-178, 450), (-212, 434), (-224, 409), (-209, 390), (-176, 384), (-140, 393), (-104, 398), (-76, 387), (-67, 368), (-82, 351), (-118, 353), (-162, 345), (-203, 347), (-234, 336), (-245, 316), (-229, 299),
+    (-190, 296), (-140, 304), (-85, 305), (-35, 311), (0, 326), (15, 358), (11, 396), (-12, 434)]
+POOL = (-28, 380)
+
+
+def jump(lip, high, rise, top, fall, bend=7):
+    """A bend, a straight face that ends in a lip, a top, an edge and a straight slope to land on, which
+    runs out in another bend: metres along, then heights. Rise and fall are metres per metre."""
+    up, down = high / rise + bend / 2, high / fall + 3; t, back = np.arange(0, up, .25), np.arange(0, down, .25)
+    return np.r_[lip - up + t, lip, lip + top + back, lip + top + down], np.r_[np.where(t < bend, rise * t * t / (2 * bend), rise * (t - bend / 2)), high, np.where(down - back < 6, fall * (down - back) ** 2 / 12, high - fall * back), 0]
+
+
+def standing(s):
+    """What stands on the loop, by the metre along it."""
+    y = np.zeros_like(s)
+    for shape in JUMPS: y = np.maximum(y, np.interp(s, *shape, left=0, right=0))
+    first, count, pitch, high, wide = WHOOPS; t = (s - first) % pitch / wide; return np.where((s > first) & (s < first + count * pitch) & (t < 1), np.maximum(y, high * np.sin(np.pi * t) ** 2), y)
+
+
+# A tabletop, a double with a trough that can be rolled, a step up to the terrace and a tabletop that comes down from it.
+JUMPS = [jump(255, 2.8, .33, 15, .15), jump(439, 2.4, .35, 1.2, .62), ([440, 445.2, 446, 449.2, 452.4, 470, 477], [1, 1, 1.12, 2.4, 2.4, .35, 0]), jump(639, 2.0, .24, 12, .15), jump(753, 2.8, .29, 18, .15)]
+# The first one, how many, from one to the next, how high and how long.
+WHOOPS = 675, 8, 7., .48, 5.
+WALL = 2.2
+
+
+# Climbs and roads: a line, half its width, its height at each point (None for the ground there) and how steep its sides are cut.
+CLIMBS = [([(-262, 372), (-292, 371), (-322, 362), (-346, 344)], 5), ([(-286, 308), (-296, 278), (-305, 238), (-322, 186), (-340, 128)], 5), ([(-168, 288), (-174, 255), (-180, 212), (-185, 170), (-188, 134)], 5)]
+HAUL = [(104, 214), (118, 250), (112, 292), (92, 330), (64, 364), (42, 388), (24, 408)]
+# Where trucks went between the ramp, the heaps and the plain. Only their traces are left.
+TRUCKS = [[(26, 412), (-6, 416), (-44, 424), (-84, 416), (-128, 421), (-150, 420)], [(-122, 440), (-108, 456), (-96, 474), (-74, 484), (-66, 498)], [(-126, 442), (-160, 440), (-196, 456), (-216, 478), (-256, 478), (-296, 494)],
+    [(-128, 534), (-142, 506), (-150, 480), (-138, 456), (-124, 438)], [(-216, 478), (-262, 452), (-280, 412), (-262, 374)], [(-150, 480), (-60, 482), (8, 474), (30, 448)], [(-126, 442), (-112, 408), (-126, 400)]]
+# What the screen has sorted, and the rows that trucks have tipped: a place, a height and how light it is.
+HEAPS = [(-197, 420, 7.2, 1.12), (-187, 432, 3.6, .95), (-178, 408, 3.0, 1.2), (-146, 408, 3.9, 1.15), (-138, 412, 2.6, 1.1), (-145, 433, 4.6, .82), (-134, 437, 3.0, .85), (-114, 424, 5.2, 1.05), (-106, 431, 3.4, 1),
+    (-286, 486, 5.0, 1), (-278, 492, 4.1, .9), (-268, 489, 3.0, .95), (-238, 497, 4.4, 1.1), (-206, 490, 5.2, .9), (-198, 495, 4.4, .92), (-190, 501, 4.8, .9), (-181, 498, 2.8, 1), (-124, 500, 3.6, 1.1), (-90, 488, 5.4, .95), (-82, 494, 3.2, 1), (-60, 505, 4.6, 1.05), (-52, 501, 3.4, 1.1), (-292, 351, 3.4, .95)]
+
+
+def lane(w, points, half, cut, fill, ragged=0, bow=1., ease=12):
+    """Lead a way over the ground from its first point to its last, evenly or steeper towards the top, with sides that may be ragged.
+    Returns how far every place is from its ends, from its middle and from its edge."""
+    line = curve(points); s, u = beside(w, line, 40); at = lambda q: spline(w.isle.dug, q[:1], q[1:])[0]
+    a, b = at(line[0]), at(line[-1]); t = np.arange(len(line)); y = a + (b - a) * (t / t[-1]) ** bow
+    if ease: y = np.pad(y, ease, 'edge'); y = even(even(y, ease // 2), ease // 2)[ease:-ease]
+    off = np.maximum(0, np.abs(u) - half + ragged); lie = np.interp(s, t, y); w.h = np.where(np.abs(u) < 40, shelf(w.h, lie, off, cut, fill), w.h); return np.minimum(s, t[-1] - s), u, off
+
+
+def pit(isle, tracks):
+    """Dug twice: once in the cells of the survey and once in half metres, where jumps, banks and heaps get
+    their edges. Returns the ways through it and the finer window."""
+    w = Window(isle, -640, 200, 40, 640); close = Window(isle, -312, 32, 272, 536, .5); line = curve(LOOP, True)
+    for a in (w, close): dig(a, line, tracks)
+    w.store()
+    # The end of a lap lies forty metres before its start, so that both have a gate of their own.
+    return [line[:-40:2], *(curve(c)[::2] for c in [*(c for c, _ in CLIMBS), HAUL]), line[-42:]], close
+
+
+def dig(w, line, tracks):
+    isle, x, z = w.isle, w.x, w.z; n60, n30, n12, n7, n90 = w.noise(60, 201, 2), w.noise(30, 202, 2), w.noise(12, 203, 2), w.noise(7, 205, 2), w.noise(90, 204, 2); before = w.h.copy()
+    n3, n1 = (w.noise(3.2, 210, 2), w.noise(1.3, 211)) if w.cell < 2 else (0, 0)
+    road = np.full_like(x, 60.)
+    for t in tracks:
+        if np.any((abs(t[:, 0] + 140) < 340) & (abs(t[:, 1] - 340) < 300)): road = np.minimum(road, np.abs(beside(w, t[:, :2], 60)[1]))
+    out = away(w, FLOOR); d = out + 5 * n60 + 1.8 * n30; foot = np.maximum(0, d)
+    # The floor: level towards the plain, a terrace in the north and a hole for the water.
+    terrace = smooth(328, 316, z + 3 * n30) * smooth(-196, -184, x) * smooth(4, -16, x)
+    hole = np.hypot(x - POOL[0], (z - POOL[1]) / 1.45) + 4.5 * n30 + 2.5 * n12
+    floor = 31 + 1.3 * smooth(476, 420, z) + 3.6 * terrace + .28 * n30 + .10 * n12 - 2.5 * smooth(30, 8, hole) + smooth(31, 22, hole) * (.2 * w.noise(14, 208) + .16 * n7)
+    # The walls. In the northeast a face of rock over its scree carries the road. Elsewhere gravel has slid to its own
+    # angle, with rock showing in short bands and what is left of a bench, neither at one height all the way.
+    slide = lambda a, run, r: np.where(r < run, a * r * r / (2 * run), a * (r - run / 2)); rock = smooth(-120, -60, x + 14 * n60)
+    first = 31 + 9 * n90; bench = 11 * smooth(-.5, .6, w.noise(110, 206)); over = np.maximum(0, foot - first - bench); band = smooth(-.1, .7, w.noise(70, 207, 2)) * (8 + 3 * n30)
+    gravel = slide(.65, 16, np.minimum(foot, first)) + .10 * np.clip(foot - first, 0, bench) + .65 * over + band * smooth(0, 7, over) + .6 * band * smooth(30, 38, over + 8 * n60)
+    talus = 28 + 9 * n60; face = np.maximum(0, foot - talus); crag = slide(.65, 14, np.minimum(foot, talus)) + 1.9 * np.minimum(face, 20) + 1.05 * np.maximum(0, face - 20) + 1.6 * n12 * smooth(2, 9, face)
+    gravel += 1.7 * np.maximum(0, foot - 44 - 16 * n60 - 6 * n30) * smooth(-250, -330, x)
+    wall = mix(gravel, crag, rock) + (.5 * n12 + .4 * np.abs(n7)) * smooth(3, 14, foot); wall += 60 * smooth(46, 20, road)
+    aim = floor + wall; w.h = np.where(w.h > aim, aim, mix(w.h, floor, smooth(0, -16, d) * smooth(540, 485, z + 9 * n60)))
+    # Both windows take the lie of the loop and the roads from the floor as the wide one has it.
+    if w.cell == 2: isle.dug = isle.high.copy(); isle.dug[w.fine] = w.h
+    way = spline(isle.dug, *line.T)
+    # Loose gravel stands as steep as it can. Its foot runs out a little.
+    heap, pale = np.zeros_like(x), np.ones_like(x)
+    for a, b, high, light in HEAPS:
+        r = np.hypot(x - a, z - b) + .5 * n12 + .16 * n3; cone = high + .3 - .72 * np.hypot(r, .45); cone = np.where(cone < .5, .5 * np.exp(np.minimum(cone, .5) / .5 - 1), cone) * (r < 3 * high); pale = np.where(cone > heap, light, pale); heap = np.maximum(heap, cone)
+    w.h += heap
+    # The ways up and out.
+    ways = [lane(w, line_, half, 1.05 + .3 * n30, .62, 1.6 * n12 + 1.2 * n30, 1.25, 28) for line_, half in CLIMBS]; ways.append(lane(w, HAUL, 4.5, .9, .62))
+    # The loop. A wall stands on the outside of every bend: nearly level where the short way lies, then ever steeper.
+    s, u = beside(w, line, 26); length = len(line)
+    head = np.unwrap(np.arctan2(*np.gradient(line, axis=0).T[::-1])); bend = even(np.gradient(even(head, 4)), 5); lean = even(np.clip(bend / .03, -1, 1), 6)
+    take = lambda a: np.interp(s, np.arange(length), a); tilt = take(lean); steep = np.abs(tilt); half = 4.7 + 1.5 * steep + .25 * n12 * (1 - steep); built = standing(s)
+    bank = WALL * steep * np.clip((-u * np.sign(tilt) - .8) / 4.9, 0, 1) ** 1.8; edge = np.abs(u) - half; off = np.maximum(0, edge + .3 * n3 * smooth(0, 1.5, edge))
+    ridge = .16 * np.exp(-((edge - .3) / .45) ** 2) * smooth(-.6, .8, n3 + .5 * n12) * (built < .05) * (bank < .3)
+    w.h = np.where(off < 22, shelf(w.h, take(even(even(way, 9, True), 9, True)) + built + bank + ridge - .12, off, .5, .68), w.h).astype('f4')
+    # What lies where. Gravel wherever something was dug: fine and even on the floor, coarser below the walls.
+    # Towards the plain it breaks up into patches, with dusty grass between them.
+    fray = 28 * n90 + 20 * n30; wide = smooth(52, -30, out + fray * smooth(430, 480, z)) * smooth(566, 452, z + fray); plain = smooth(.2, .8, wide + 2 * wide * (1 - wide) * (n12 + .8 * n7))
+    dug = np.maximum(plain, smooth(.6, 3, before - w.h)); bare = dug * smooth(5, 13, road)
+    w.paint(smooth(.02, .5, wide) * smooth(5, 13, road) * .7, [.405, .378, .30]); w.paint(bare * .96, [.44, .418, .378], GRAVEL, growth=0, moisture=.1, loose=.35)
+    w.paint(bare * smooth(0, 1.6, n30 + .6 * n12) * .45, [.505, .475, .42]); w.paint(bare * smooth(.2, 1.6, n12 - .5 * n30) * .35, [.375, .358, .33]); w.paint(bare * smooth(.3, 1.6, n3 + .5 * n1) * .25, [.54, .51, .455])
+    w.paint(bare * smooth(-6, 3, d) * smooth(26, 8, d) * .45, [.37, .36, .345])
+    for k, way_ in enumerate(TRUCKS):
+        t, v = beside(w, curve(way_), 6); v = v + .5 * n12; w.paint(bare * np.exp(-((np.abs(v) - 1.05) / .42) ** 2) * smooth(-.9, .5, n12 + .6 * n3 + .4 * np.sin(t / 23 + k)) * .55, [.30, .283, .255], moisture=.25); w.paint(bare * smooth(3.4, 1.5, np.abs(v)) * smooth(-1, .8, n30 + .5 * n3) * .3, [.36, .34, .305])
+    green = bare * smooth(.35, 1, n30 + .7 * n60 + .35 * n12) * smooth(3, 9, d + 14 * smooth(470, 486, z)); w.paint(green * smooth(-.3, .5, n3 + .6 * n1) * .5, [.33, .33, .20], TURF); w.paint(green, growth=.85, moisture=.3)
+    for e, u_, o in ways: w.paint(smooth(2.2, -.4, o - .6 * n12) * smooth(0, 18, e + 5 * n7) * .7 * (np.abs(u_) < 40), [.30, .27, .232], None, wear=.6, growth=0)
+    tipped = smooth(.1, .7, heap); w.paint(tipped, [.47, .447, .405], GRAVEL, growth=0, wear=0); w.paint(tipped * smooth(1, 1.2, pale) * .7, [.58, .55, .49]); w.paint(tipped * smooth(1, .8, pale) * .7, [.34, .335, .325])
+    # The sides of what was built are the same dirt with the stones left in it. Grass has come back on some.
+    raised = even(standing(np.arange(length) * 1.) + WALL * np.abs(lean), 3); side = smooth(.35, 1.2, take(raised)) * smooth(-.2, .8, edge) * smooth(3.4 + .6 * n3, 1.6, edge - 1.45 * take(raised))
+    w.paint(side * .9, [.30, .272, .235], GRAVEL, moisture=.15, loose=.4, wear=0); w.paint(side * smooth(.2, 1.1, n3 + n1) * .5, [.42, .39, .34])
+    grown = side * smooth(.2, .8, n12 + .6 * n30); w.paint(grown * smooth(-.4, .4, n3 + .7 * n1) * .55, [.285, .285, .16], TURF); w.paint(grown, growth=1, moisture=.35)
+    # Dark dirt that keeps its damp, thrown over the edge in crumbs. Wheels have polished the faces and the tops to a pale crust, in lines that run to the lip.
+    dirt = smooth(.5, -.25, edge - .4 * n12 - .3 * n3); crumbs = smooth(.1, .5, 1.1 * n1 + .2 * n3 - .7 - .26 * np.maximum(0, edge)) * smooth(9, 4, edge); film = smooth(6, 0, off - 3 * n12) * .3 * bare * (1 - side)
+    w.paint(np.maximum(np.maximum(dirt * .95, crumbs * .85), film), [.19, .16, .131], MUD, moisture=.42, loose=.8, growth=0); w.paint(smooth(3, .5, off - .5 * n12), wear=.42)
+    if w.cell < 2:
+        lines_ = noise(1.5, 212, 2, .6, u, s / 11); w.paint(dirt * smooth(.1, 1.3, lines_) * .5, [.235, .20, .165]); w.paint(dirt * smooth(-.2, -1.4, lines_) * .4, [.125, .105, .088])
+        crust = smooth(.25, .9, built) * dirt * smooth(4.6, 3.2, np.abs(u) + .5 * n3); w.paint(crust * smooth(-1.6, .5, lines_ + .3 * n3), [.44, .36, .28])
+    w.paint(smooth(.25, .9, built) * dirt, moisture=.05)
+    puddled = w.noise(9, 209, 2)
+    w.paint(smooth(26, 18, hole + 5 * n12 + 5 * puddled + 3 * n7 + 1.5 * n3 + n1) * (1 - dirt), [.14, .122, .103], MUD, moisture=.45, loose=.5, growth=.1); w.paint(smooth(21, 13, hole + 2 * n12) * smooth(-1, .3, -puddled) * .55, [.125, .106, .088], LITTER, moisture=1)
+    if w.cell == 2: w.level = np.where((hole < 26) & (w.h < 31), 30.45, w.level)
+
+
+# ---- the swamp at the mouth of the river
+STILL = 1.15
+# The land side of it, along the foot of the hills. The first way closes it towards the sea.
+SHORE = [(-190, -1024), (-240, -1016), (-320, -1008), (-355, -1026), (-400, -1040), (-440, -1056), (-480, -1060), (-510, -1086), (-555, -1112), (-600, -1138), (-628, -1168)]
+WAYS = [[(-172, -1066), (-205, -1078), (-238, -1094), (-280, -1086), (-322, -1108), (-368, -1112), (-402, -1140), (-446, -1146), (-476, -1176), (-528, -1180), (-566, -1202), (-636, -1200)],
+    [(-196, -1034), (-228, -1048), (-262, -1040), (-300, -1052), (-334, -1046), (-362, -1072), (-398, -1070), (-428, -1096), (-470, -1096), (-496, -1126), (-538, -1132), (-566, -1160), (-618, -1166)],
+    [(-322, -996), (-326, -1022), (-310, -1050), (-318, -1078), (-300, -1096)], [(-476, -1052), (-462, -1084), (-478, -1112), (-464, -1140), (-474, -1172)]]
+
+
+def swamp(isle, tracks):
+    w = Window(isle, -760, 40, -1360, -900); x, z = w.x, w.z; n70, n40, n16, n7 = w.noise(70, 301, 2), w.noise(40, 302, 2), w.noise(16, 303, 2), w.noise(7, 304, 2)
+    lines = [curve(q) for q in WAYS]; near = [beside(w, line, 60) for line in lines]
+    out = away(w, SHORE + WAYS[0][::-1]); d = out + 6 * n40 + 3 * n16
+    # Pools from ankle to axle deep, flats that just rise out of them, and tussocks.
+    tussock = smooth(.35, .8, w.noise(5, 305) + .25 * n16); bed = STILL + np.clip(-.17 + .40 * n40 + .20 * n16 + .07 * n7, -.58, .16) + .32 * tussock * smooth(-.45, -.1, n40)
+    w.h = mix(w.h, bed, smooth(2, -16, d))
+    # The ways: firm backs of soil that wind, swell and sink. The inner ones dip under the water here and there.
+    back = np.full_like(x, -9.); rut = np.zeros_like(x)
+    for k, (s, u) in enumerate(near):
+        dip = .18 if k else 0; high = .62 + .26 * np.sin(s / 17 + 2 * k) + .16 * np.sin(s / 7.3 + k) - 1.1 * dip * smooth(.55, .95, np.sin(s / 31 + 1.3 * k)) * 5
+        back = np.maximum(back, np.where(np.abs(u) < 60, STILL + np.maximum(high, -.16) + .13 * n7 + .05 * w.noise(4.4, 306) - np.where((u > 0) & (k == 0), .08, .20) * np.maximum(0, np.abs(u) - 2.8 - 1.1 * n16 - .7 * n40), -9)); rut = np.maximum(rut, smooth(2.6, 1.2, np.abs(u) + .5 * n16))
+    inland = smooth(3.6, 2.4, w.h); over = back > w.h; w.h = np.where(over, mix(w.h, back, inland), w.h).astype('f4')
+    w.h -= .07 * rut * smooth(-.2, .6, n7)
+    river = smooth(-150, -172, x); wet = smooth(30, -10, d) * river; tide = smooth(75, 20, near[0][1].clip(-1e3, 1e3).__abs__() + 25 * n40) * (out > 0) * smooth(3, 1.6, w.h) * river
+    reach = np.maximum(wet * smooth(2.8, 1.9, w.h), .85 * tide)
+    w.paint(reach, np.array([.25, .187, .132]), MUD, moisture=1, loose=.9, growth=0)
+    w.paint(smooth(4, -10, d) * smooth(STILL + .1, STILL - .12, w.h) * .62, [.20, .148, .10], LITTER)
+    ridge = smooth(STILL + .08, STILL + .30, w.h) * smooth(40, 0, d) * river * smooth(3.4, 2.4, w.h)
+    grass = np.maximum(ridge * (1 - .9 * rut) * smooth(-1.3, -.2, n16 + .5 * n7), tussock * smooth(6, -4, d) * smooth(STILL - .05, STILL + .12, w.h) * (1 - rut))
+    w.paint(grass * .94, [.31, .345, .135], TURF, growth=.75, moisture=.3)
+    w.paint(rut * smooth(40, 10, d) * river, [.225, .17, .122], MUD, moisture=.6, loose=.35, growth=0, wear=.55); w.paint(rut * smooth(40, 10, d) * river * .5, None, GRAVEL)
+    w.level = np.where((out < -1) & (w.h < STILL + .02), STILL, w.level); w.store()
+    return [line[::2] for line in lines]
+
+
+# ---- jumps on the tracks
+def knoll(at, up, high, top, down):
+    """A take-off that steepens to its lip, a top, and a slope to land on: metres along, then heights."""
+    t = np.arange(0, up); return at + np.r_[t, up, up + top + np.array([0, 1.5, down - 4, down + 4])], np.r_[high * (t / up) ** 1.6, high, high * np.array([1, .95, .14, 0])]
+
+
+# Where the lip lies, whether one jumps along the track or against it, the shape, and the side of the way round.
+# Where tracks are open and fast the take-off is longer and flatter, and so is the landing.
+LEAPS = [
+    (1950, -551, -1, knoll(-17, 17, 2.4, 12, 36), 1), (1825, -1066, -1, knoll(-14, 14, 2.2, 10, 30), -1), (1967, -1453, -1, knoll(-17, 17, 2.4, 12, 34), 1), (1127, 1791, 1, knoll(-18, 18, 2.4, 12, 38), -1),
+    (973, 1541, 1, knoll(-15, 15, 1.9, 9, 36), -1), (1496, 2024, 1, knoll(-15, 15, 2.2, 10, 34), -1), (612, -1620, -1, knoll(-18, 18, 2.5, 13, 38), 1), (1132, -1842, -1, knoll(-16, 16, 2.3, 10, 38), 1),
+    (236, -608, -1, knoll(-13, 13, 2.1, 9, 30), -1), (182, -213, 1, knoll(-12, 12, 2.0, 10, 24), 1), (-19, 1065, -1, knoll(-13, 13, 2.0, 8, 30), -1), (-179, -906, 1, knoll(-12, 12, 1.7, 7, 30), -1),
+    (-1414, -541, -1, knoll(-12, 12, 1.9, 9, 27), -1), (-911, 1058, -1, knoll(-11, 11, 1.6, 4, 24), -1), (-793, 2158, -1, knoll(-13, 13, 2.1, 8, 30), 1), (-2023, 1618, -1, knoll(-13, 13, 1.9, 7, 32), 1)]
+
+
+def leaps(isle, tracks, drift):
+    """A track that runs over the shoulder of a knoll. Wheels have worn a lip into its near side, the far side
+    falls as a machine does, and those who would rather stay down have worn a way round its foot."""
+    for n, (east, south, way, shape, by) in enumerate(LEAPS):
+        lip = np.array([east, south]); line = min((t[:, :2] for t in tracks[:22]), key=lambda t: np.hypot(*(t - lip).T).min())[::way]; k = np.hypot(*(line - lip).T).argmin(); line = line[max(0, k - 55):k + 56]; k = np.hypot(*(line - lip).T).argmin()
+        w = Window(isle, east - 136, east + 136, south - 136, south + 136); step = np.hypot(*np.diff(line, axis=0).T).mean(); s, u = beside(w, line, 44); s = (s - k) * step; u = u * -by
+        big, mid, small = w.noise(38, 601 + 4 * n, 2), w.noise(17, 602 + 4 * n, 2), w.noise(6, 603 + 4 * n, 2); sand = smooth(.3, .6, w.wide_of(isle.share[SAND])); rock = smooth(.3, .6, w.wide_of(isle.share[LAVA] + isle.share[STONE]))
+        # The far side of the track is the higher one, as on a knoll; towards the way round it runs out.
+        lie = np.interp(s + .22 * u * smooth(3, 9, np.abs(u)) + 2.2 * mid * smooth(3, 8, np.abs(u)), *shape, left=0, right=0)
+        crown = 1 + .085 * np.clip(u - 4, 0, 8) + .3 * big * smooth(5, 11, u); edge = smooth(-9.5, -4, u + 1.3 * mid) * smooth(28, 12, u + 5 * big + 2 * mid); body = lie * crown * edge
+        body += (.35 * mid + (.16 + .3 * rock) * small) * (1 - sand) * smooth(0, 1.2, body) * smooth(4, 7, np.abs(u)); w.h += body
+        # The way round, level across.
+        bend = -13.5 * smooth(-58, -20, s) * smooth(64, 30, s) + 1.2 * big
+        off = np.abs(u - bend); on = (off < 1.6) & (np.abs(s) < 74); t = np.round(s[on]).astype(int) + 75; level = np.bincount(t, w.h[on], 151) / np.maximum(1, np.bincount(t, minlength=151)); seen = np.bincount(t, minlength=151) > 0
+        level = even(even(np.interp(np.arange(151), np.flatnonzero(seen), level[seen]), 5), 5); there = smooth(-60, -44, s) * smooth(66, 50, s) * (np.abs(u) < 40)
+        w.h = mix(w.h, shelf(w.h, np.interp(s + 75, np.arange(151), level), np.maximum(0, off - 2.8), .45, .45), there * smooth(-3.5, -7, u))
+        worn = np.maximum(smooth(4.6, 2.2, off + .9 * small) * there * .75, smooth(5, 2.6, np.abs(u) + .9 * mid) * smooth(-24, -10, s) * smooth(50, 34, s)) * (1 - .9 * w.wide_of(drift))
+        clear = smooth(9, 5, np.minimum(np.abs(u), off)) * smooth(-60, -44, s) * smooth(66, 50, s)
+        # The earth that shows where nothing grows any more, from the run-up to the lip.
+        foot = shape[0][0]; soil = np.maximum(0, 1 - sand - rock); cinder = np.sum(isle.share[LAVA][w.wide]) > np.sum(isle.share[STONE][w.wide])
+        bare = np.maximum(smooth(4.6, 2.4, np.abs(u) + 1.1 * mid + .7 * small) * smooth(foot - 34, foot - 10, s + 6 * mid) * smooth(4, 0, s + mid), 1.1 * worn * smooth(-.9, .1, small + mid))
+        w.paint(bare * soil * .8, [.36, .275, .19], GRAVEL); w.paint(bare * rock * .85, [.40, .325, .27] if cinder else [.70, .45, .32], GRAVEL if cinder else None); w.paint(bare * sand * .7, [.70, .55, .37])
+        # Tires have rubbed the face down to what is pale below, right up to the lip. That shows from a hundred metres off.
+        # Damp sand is what they lay bare on a beach, and there it is the darker.
+        wide = 2.9 + 3.3 * smooth(foot - 12, foot + 6, s); face = smooth(foot - 16, foot - 1, s + 3 * mid + 2 * small) * smooth(5, 2.6, s + .6 * mid) * smooth(1, -1.3, np.abs(u) - wide + .9 * mid + small) * (.64 + .36 * smooth(-.9, .4, small + .5 * mid))
+        below = np.argmax([np.sum(face * kind) for kind in (soil, rock, sand)])
+        w.paint(face, [[.80, .66, .475], [.68, .59, .51] if cinder else [1, .82, .665], [.54, .39, .255]][below], None if below == 1 and not cinder else GRAVEL)
+        w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()

@@ -95,6 +95,22 @@ island_rim_b={
 "type": "sampler2D",
 "value": ""
 }
+sheet_height={
+"type": "sampler2D",
+"value": ""
+}
+sheet_grade={
+"type": "sampler2D",
+"value": ""
+}
+sheet_tint={
+"type": "sampler2D",
+"value": ""
+}
+sheet_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 loam_map={
 "type": "sampler2D",
 "value": ""
