@@ -9,11 +9,10 @@ from PIL import Image, ImageDraw
 N, CELL, HALF = 2048, 4., 4096.
 OY = 150.
 HERE = pathlib.Path(__file__).parent
-from wind import C, P, f, field
+from concurrent.futures import ThreadPoolExecutor
+from wind import C, P, enlarge, f, field, smooth, waves
 axis = -HALF + CELL * np.arange(N)
 X, Z = np.meshgrid(axis, axis); X = X.astype(np.float32); Y = (OY - Z).astype(np.float32)
-def smooth(a,b,v):
-    t=np.clip((v-a)/(b-a),0,1); return t*t*(3-2*t)
 def mix(a,b,t): return a+(b-a)*t
 def bump(x,y,rx,ry=None,turn=0):
     ry=ry or rx; c,s=np.cos(turn),np.sin(turn); u=(X-x)*c+(Y-y)*s; v=-(X-x)*s+(Y-y)*c
@@ -94,6 +93,28 @@ shore=mix(.045*inland+.13*np.maximum(0,inland-110)+.75*np.maximum(0,inland-190)*
 raw=np.minimum(raw,np.maximum(0,shore)+1.2)
 raw=np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
 
+# Dunes. The Blow takes the whole east, highest in its middle. Ash dunes lie on the lava plain.
+# They grow while the mountains wear down, and leave the doors of the slots open.
+stone=smooth(.12,.5,bump(90,-1610,840,470,-.05)*smooth(20,160,inland))
+plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83))
+erg=smooth(60,480,X+230*noise(600,71,2)-260*bump(100,1500,420,500))*smooth(60,230,inland)*smooth(-1900,-1500,Y+90*noise(400,73,2))*(1-smooth(1750,2150,Y+90*noise(400,74,2)))
+ash=smooth(.42,.75,bump(-1420,-1120,520,330,.25)+.13*noise(260,75,2)); erg=np.maximum(erg*(1-stone)*(1-plain),ash)
+lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
+glass=lake(1130,760,250,150,.5,81)
+def grow(x,z,n,great,sand,winds,stars,seed):
+    at=slice(int((z+HALF)/CELL),int((z+HALF)/CELL)+n),slice(int((x+HALF)/CELL),int((x+HALF)/CELL)+n)
+    out=np.zeros((2*N,2*N),np.float32); out[tuple(slice(2*k.start,2*k.stop) for k in at)]=field(great[at],sand[at],[(np.radians(way),power[at]) for way,power in winds],[s[at] for s in stars],seed); return out
+# The trade wind blows from the north. A storm wind from the west rules the western sand and
+# the sea breeze the dunes behind the beach. They swing from place to place, so crests curve and cross.
+bend,wiggle=waves(1024,1,3,51,10),waves(1024,2,6,91,12); turned=lambda way,fan,a,b:way+fan*np.roll(bend,a,(0,1))+8*np.roll(wiggle,b,(0,1))
+swing=np.zeros((N,N),np.float32); swing[512:1536,848:1872]=bend; stars=[np.exp(-((X-x)**2+(Y-y)**2)/r**2) for x,y,r in ((1190,-140,325),(1270,1440,310))]
+meet=1-np.prod([1-s for s in stars],0); west=smooth(1150,450,X+200*swing)*smooth(1650,1050,Y); east=smooth(1350,1900,X+200*swing)
+winds=(turned(-12,26,(0,0),(0,0)),np.maximum(1-.64*np.maximum(west,east),.8*meet)),(turned(110,18,(300,0),(0,200)),np.maximum(.8*meet,.12+.8*west)),(turned(-125,18,(0,500),(500,0)),np.maximum(.8*meet,.12+.8*east))
+work=ThreadPoolExecutor(2)
+gold=work.submit(grow,-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*smooth(1.5,2.1,glass)*smooth(.2,.04,bump(90,-1610,840,470,-.05)),winds,stars,8)
+swing=waves(256,1,3,52,6); one=np.ones((N,N),np.float32)
+black=work.submit(grow,-1936,760,256,.35*one,ash,((-20+25*swing,one),(100+25*np.roll(swing,90,0),.4*one)),(),4)
+
 rain=(.45+1.3*smooth(900,-200,X)*smooth(-900,700,Y)+.8*smooth(120,300,raw)).astype(np.float32)
 soft=(5.5e-5*(1+.6*noise(300,51,2)+.25*noise(60,52,2)).clip(.1)*np.where(sd>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))*(1-beach*smooth(420,250,inland))).astype(np.float32).clip(3e-6)
 h=np.ascontiguousarray(raw.copy()); soft=np.ascontiguousarray(soft); rain=np.ascontiguousarray(rain)
@@ -104,7 +125,6 @@ for k in range(4):
 gy,gx=np.gradient(h,CELL); h=(h+smooth(.3,.8,np.hypot(gx,gy))*smooth(3,14,h)*1.1*noise(52,44,3,.55)).astype(np.float32)
 
 # Painted sandstone: flat beds, stepped walls and slots along two joint sets.
-stone=smooth(.12,.5,bump(90,-1610,840,470,-.05)*smooth(20,160,inland))
 top=88+20*noise(700,61,2)+16*bump(450,-1750,300)
 u=X*.92+Y*.39+46*noise(300,62,2); v=-X*.39+Y*.92+46*noise(260,63,2)
 def slots(w,every,seed):
@@ -118,18 +138,9 @@ climb=.55*climb+.45*smooth(0,1,climb)
 mesa=np.minimum(floor,top)+np.maximum(0,top-floor)*climb; mesa=np.minimum(mesa,1.25*inland*smooth(0,60,inland)+6)
 h=mix(h,mesa,stone).astype(np.float32)
 
-# Dunes. The Blow takes the whole east, highest in its middle. Ash dunes lie on the lava plain.
-plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83))
-erg=smooth(60,480,X+230*noise(600,71,2)-260*bump(100,1500,420,500))*smooth(60,230,inland)*smooth(-1900,-1500,Y+90*noise(400,73,2))*(1-smooth(1750,2150,Y+90*noise(400,74,2)))
-ash=smooth(.42,.75,bump(-1420,-1120,520,330,.25)+.13*noise(260,75,2)); erg=np.maximum(erg*(1-stone)*(1-plain),ash)
-lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
-glass=lake(1130,760,250,150,.5,81)
-def grow(x,z,n,great,sand,*how):
-    # The trade wind blows down the rows, from the north to the south and a little west.
-    at=slice(int((z+HALF)/CELL),int((z+HALF)/CELL)+n),slice(int((x+HALF)/CELL),int((x+HALF)/CELL)+n)
-    out=np.zeros_like(h); out[at]=field(great[at][::2,::2],sand[at][::2,::2],*how); return out
-gold=grow(-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*smooth(1.5,2.1,glass),11)
-black=grow(-1936,760,256,np.full_like(h,.35),ash,4,140)
+gold,black=gold.result(),black.result()
+# What the dunes have finer than this grid goes on top at the end.
+grain=gold+black; gold,black=gold[::2,::2],black[::2,::2]; grain-=enlarge(grain[::2,::2])
 # Sand buries the gullies: only the broad lie of the land shows through it.
 buried=smooth(0,.6,np.maximum(erg,smooth(0,5,gold+black))); ragged=1+.45*noise(70,76,2)
 h=(mix(h,blur(h,150),buried)*(1-.55*erg)+erg*12*smooth(60,700,inland)+gold+black).astype(np.float32)

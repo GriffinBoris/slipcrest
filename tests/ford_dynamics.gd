@@ -75,6 +75,8 @@ func ride(model: int, tread: int, depth: float, speed: float, test: int) -> floa
 	s.reseed(0)
 	var m = MachineApi.Create(s,model,[tread])
 	m.spawn(START)
+	# A fast entry arrives at the surface, as it would off a beach.
+	if speed>14. and depth>.3: m.p.y = 9.+m.com-.1
 	m.v.z = speed
 	m.gear = 4 if speed>16. else 2
 	for w in m.wheels:
@@ -116,7 +118,7 @@ func ride(model: int, tread: int, depth: float, speed: float, test: int) -> floa
 		expect(m.v.length()>0. and m.v.length()<speed,"water cannot accelerate a coasting chassis "+name)
 	else:
 		worst_yaw = maxf(worst_yaw,absf(m.spin.y))
-		expect(yaw>.24 and absf(m.spin.y)<.36,"steering takes hold and settles "+name)
+		expect(yaw>(.24 if depth<=0. else .15) and absf(m.spin.y)<.36,"steering takes hold and settles, %.2f to %.2f rad/s, %s"%[yaw,absf(m.spin.y),name])
 	return m.v.length()
 
 

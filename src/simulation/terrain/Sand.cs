@@ -262,6 +262,7 @@ public partial class Sand : RefCounted
 
     // Water over a surface of its own. The island asks Water.At instead.
     internal virtual Wash water(double x, double z, double bed) => default;
+    internal virtual Vector3 face(double x, double z) => Vector3.Up;
 
     public double _base_level(double x, double z)
     {

@@ -18,7 +18,7 @@ internal static class Places
     private static readonly Place[] Table =
     [
         new(Beach, "Long Beach", new(2329, 134), 0, "Run the wet sand to the wreck, then climb into the dunes.", 260, true),
-        new(Blow, "The Blow", new(1492, -412), -1.31f, "Climb the high dunes. The land drops away behind every crest.", 520, Dust: true),
+        new(Blow, "The Blow", new(1414, -188), -1.5f, "Climb the high dunes. The land drops away behind every crest.", 520, Dust: true),
         new(Lake, "Glass Lake", new(1128, -420), Mathf.Pi, "Follow the white shore under the trees.", 270, true, true),
         new(Key, "Lantern Key", new(1999, -2202), 2.25f, "Cross the sandbar to the lighthouse while the tide is low.", 380),
         new(Flats, "Heron Flats", new(-60, -1038), Mathf.Pi, "Soft mud beside a still bay. Keep rolling or sink to the axles.", 330, true, true),
@@ -29,7 +29,7 @@ internal static class Places
         new(Salt, "Old Saltworks", new(-1241, 1840), -.5f, "Flat out between the pans. Salt grips until it gets wet.", 330, true, Dust: true),
         new(Slots, "Painted Slots", new(433, 1136), 0, "Find a canyon through the mesas to the south coast.", 420, Balloon: true),
         new(Field, "Kite Field", new(57, 675), 0, "Use the old airstrip, or take a track in any direction.", 330, true, true, true),
-        new(Ash, "Ash Dunes", new(-1324, 1264), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true)
+        new(Ash, "Ash Dunes", new(-1412, 1198), -1.57f, "Black sand on the lava plain. It drifts like the gold.", 260, Dust: true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;

@@ -416,7 +416,7 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 
 
 # Open dunes with room ahead. A single landing can meet the face of a dune.
-const DROPS := [Vector2(778., -347.), Vector2(1459., -712.), Vector2(821., -612.),
+const DROPS := [Vector2(1058., -980.), Vector2(1459., -712.), Vector2(821., -612.),
 	Vector2(1976., -1583.), Vector2(1366., -469.), Vector2(2198., 927.)]
 
 

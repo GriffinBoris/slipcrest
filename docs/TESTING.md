@@ -46,10 +46,10 @@ Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamic
 
 `surf_ride` meets small and big waves with all six machines, broadside and early over the top. After changing the waves run it with `swell`, and `sea_match`, which compares the picture with the physics.
 
-After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `surf_ride`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop and the turning circle. Name the parts and the machines you want:
+After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `surf_ride`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop, the turning circle and what comes of a fall onto the water. Name the parts and the machines you want:
 
 ```sh
-tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow drive stop turn kind=2,5
+tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow drive stop turn fall kind=2,5
 ```
 
 Use a window with a real graphics driver for these comparisons. Run them sequentially.

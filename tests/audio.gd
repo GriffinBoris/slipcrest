@@ -144,7 +144,7 @@ func motor_test(ground, kind: int):
 
 
 # The strongest repeat in the rendered engine must be the one its revs ask for.
-# A lumpy V8 varies from cycle to cycle, so listen to two dozen of them.
+# A lumpy V8 varies from cycle to cycle, so listen to a hundred of them.
 func pitch_test(motor, machine, kind: int):
 	machine.throttle = 1.
 	machine.gear_wait = 0.
@@ -153,12 +153,12 @@ func pitch_test(motor, machine, kind: int):
 		machine.rpm = rpm
 		motor.Render(machine, 22050, false)
 		var beat: float = motor.Beat()
-		var samples: PackedVector2Array = motor.Render(machine, 88200, false)
+		var samples: PackedVector2Array = motor.Render(machine, 352800, false)
 		var match_at := func(lag: float) -> float:
 			var sum := 0.
 			var a := 0.
 			var b := 0.
-			for i in range(0, 80000, 33):
+			for i in range(0, 344000, 67):
 				var x := samples[i].x + samples[i].y
 				var y := samples[i + int(lag)].x + samples[i + int(lag)].y
 				sum += x * y

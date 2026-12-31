@@ -1,13 +1,13 @@
 extends SceneTree
-# A towing tank for the six machines. Prints what the water does to them, for
-# comparing before and after a change of the physics.
-#   tools/godot --headless --audio-driver Dummy -s tools/tow_tank.gd -- tow drive stop turn kind=2,5
+# A towing tank for the six machines and, as number 6, the dirt bike with the new driving.
+# Prints what the water does to them, for comparing before and after a change of the physics.
+#   tools/godot --headless --audio-driver Dummy -s tools/tow_tank.gd -- tow drive stop turn fall kind=2,5
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2.ZERO
-const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
+const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
 const DEPTHS := [.2,.4,.8]
 var bed
 var m
@@ -19,7 +19,8 @@ func launch(kind: int, depth: float, speed: float, tread := 0):
 	bed = Bed.new()
 	bed.Depth = depth
 	bed.reseed(0)
-	m = MachineApi.Create(bed,kind,[tread])
+	m = MachineApi.Create(bed,kind%6,[tread])
+	m.classic = kind<6
 	m.spawn(START,PI/2.)
 	if speed>14. and depth>.3:
 		# Fast entries arrive at the surface, as they would off a beach.
@@ -51,7 +52,7 @@ func draft() -> float:
 # Pulled along at a fixed speed with the engine off and the wheels rolling free.
 func tow(kind: int):
 	for depth in DEPTHS:
-		var line := "  %-5s %.1f m "%[NAMES[kind],depth]
+		var line := "  %-6s %.1f m "%[NAMES[kind],depth]
 		for speed in [5.,10.,15.,20.,25.,30.,35.]:
 			launch(kind,depth,speed)
 			m.clutch_pressed = true
@@ -76,7 +77,7 @@ func tow(kind: int):
 
 func drive(kind: int):
 	for tread in [0,1]:
-		var line := "  %-5s %s "%[NAMES[kind],["stock  ","paddles"][tread]]
+		var line := "  %-6s %s "%[NAMES[kind],["stock  ","paddles"][tread]]
 		for depth in [.2,.4,.8,3.]:
 			for entry in [0.,25.]:
 				if depth>2. and entry==0.: continue
@@ -92,7 +93,7 @@ func drive(kind: int):
 		print(line)
 
 func stop(kind: int):
-	var line := "  %-5s "%NAMES[kind]
+	var line := "  %-6s "%NAMES[kind]
 	for depth in [.2,.4,.8,3.]:
 		launch(kind,depth,25.)
 		var way := 0.
@@ -107,7 +108,7 @@ func stop(kind: int):
 
 func turn(kind: int):
 	for depth in [.4,3.]:
-		var line := "  %-5s %.1f m "%[NAMES[kind],depth]
+		var line := "  %-6s %.1f m "%[NAMES[kind],depth]
 		for speed in [10.,20.,30.]:
 			launch(kind,depth,speed)
 			for i in 30: step(.8)
@@ -123,15 +124,42 @@ func turn(kind: int):
 			line += "| %2.0f: radius %4.0f m slide %2.0f deg %4.1f to %4.1f m/s%s "%[speed,way/maxf(.01,turned),rad_to_deg(slide),start,m.v.length()," fell" if m.crash_count else ""]
 		print(line)
 
+# How deep the deepest wheel stays at its highest after the dive (below 0 it left the water
+# again), the share of the speed that is left after a second and when it is down.
+func fall(kind: int):
+	for high in [.25,1.,2.,4.]:
+		var line := "  %-6s %.2f m "%[NAMES[kind],high]
+		for speed in [14.,20.,28.,36.]:
+			launch(kind,3.,speed)
+			m.p.y = LEVEL+m.com+high
+			m.grounded = false
+			for w in m.wheels: w.compression = -w.sag
+			var most := 0.
+			var again := 0.
+			var kept := 0.
+			var wet := 0
+			while LEVEL-m.p.y<.5 and wet<600:
+				step(1.)
+				var deep := -INF
+				for w in m.wheels: deep = maxf(deep,LEVEL-(m.p+m.basis*(w.anchor+Vector3.UP*w.compression)).y+w.radius)
+				if deep>0. or wet>0: wet += 1
+				if deep>most:
+					most = deep
+					again = deep
+				again = minf(again,deep)
+				if wet==120: kept = m.v.length()/speed
+			line += "| %2.0f: %3.0f cm %3.0f%% %s "%[speed,100.*again,100.*kept,"down after %.1f s"%(wet*DT) if wet<600 else "skims on       "]
+		print(line)
+
 func run():
-	var kinds := range(6)
+	var kinds := range(NAMES.size())
 	var parts := []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("kind="): kinds = Array(a.substr(5).split(",")).map(func(s): return int(s))
 		else: parts.append(a)
-	for part in parts if parts else ["tow","drive","stop","turn"]:
+	for part in parts if parts else ["tow","drive","stop","turn","fall"]:
 		print({"tow":"Towed: draft of the tires, share of the weight on the water, drag in g","drive":"Full gas for ten seconds",
-			"stop":"Gas closed at 25 m/s","turn":"Full lock at 80 % gas for 1.5 s"}[part])
+			"stop":"Gas closed at 25 m/s","turn":"Full lock at 80 % gas for 1.5 s","fall":"Falls onto the water: deepest wheel at its highest after the dive, speed left after 1 s"}[part])
 		for kind in kinds:
 			call(part,kind)
 			await process_frame
