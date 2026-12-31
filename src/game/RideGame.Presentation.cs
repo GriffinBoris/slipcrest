@@ -21,6 +21,9 @@ public partial class RideGame
         {
             session.prediction.present(session.pair(this));
         }
+        // The cameras go first, so an error in anything below cannot leave them behind.
+        bool watching = session is RoomRide room && room.watching != 0 && room.peers.ContainsKey(room.watching);
+        for (int i = 0; i < active; i++) FollowRider(i, dt, watching);
         desert.shimmer = shake;
         desert.conditions(weather, dt, riders);
         foreach (var rig in Rigs)
@@ -41,7 +44,6 @@ public partial class RideGame
         {
             atlas.harness.sync();
         }
-        bool watching = session is RoomRide && ((RoomRide)session).watching != 0 && ((RoomRide)session).peers.ContainsKey(((RoomRide)session).watching);
         slough.sync(sand, riders, dt);
         hunt.render(this);
         if (life != null && !training && @event.kind == RideEvents.FREE)
@@ -68,17 +70,7 @@ public partial class RideGame
                 motor.setup(m.kind, active == 2 ? i : -1);
             }
             motor.mix_engine(m, dt, audio_on && !loading);
-            if (watching)
-            {
-                Machine remote = ((RoomRide)session).focus(this);
-                Fields[i].sync(remote.p);
-                Cameras[i].Follow(remote.physics, remote.sand.soil, dt, Vector2.Zero, false, null, null);
-                continue;
-            }
-            Fields[i].sync(fall != null ? fall.Center() : m.p);
-            Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : Riders[1 - i]) : null);
-            var look = Look[i];
-            Cameras[i].Follow(m.physics, m.sand.soil, dt, look.Pan, look.Rear, fall, partner != null ? partner.physics : null);
+            Fields[i].sync(watching ? ((RoomRide)session).focus(this).p : fall != null ? fall.Center() : m.p);
         }
         _ocean?.Display(sand.clock + sand.sky_offset);
         _wakes?.Sync(this, sand.clock);
@@ -104,6 +96,19 @@ public partial class RideGame
         {
             replay.@record(this);
         }
+    }
+
+    private void FollowRider(int i, double dt, bool watching)
+    {
+        if (watching)
+        {
+            Machine remote = ((RoomRide)session).focus(this);
+            Cameras[i].Follow(remote.physics, remote.sand.soil, dt, Vector2.Zero, false, null, null);
+            return;
+        }
+        Machine m = Riders[i];
+        Machine partner = atlas.stranded != null && tow.attached ? atlas.stranded : (training || tow.attached ? (session.playing ? session.remote : Riders[1 - i]) : null);
+        Cameras[i].Follow(m.physics, m.sand.soil, dt, Look[i].Pan, Look[i].Rear, falls[i].As<Tumble>(), partner?.physics);
     }
 
     public override void _Process(double dt)
