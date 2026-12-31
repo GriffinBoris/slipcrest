@@ -314,7 +314,7 @@ public partial class WheelSpray
         float water = b.Soil.Water;
         // The highest drops of water rain down long after its patches are mist. See splash.gdshader.
         if (age > Mathf.Lerp(Longest, 2, water) || a.Amount + b.Amount <= 0 || step > .1 || a.At.DistanceSquaredTo(b.At) > 25) return;
-        if (age > .35 + .34 * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || Water.Full) return;
+        if (age > Mathf.Lerp(.35f, .15f, water) + .34f * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || Water.Full) return;
         (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
         (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
         (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
@@ -345,6 +345,7 @@ public partial class WheelSpray
         var dust = (ShaderMaterial)Dust.MaterialOverride;
         dust.SetShaderParameter("drift", lay.Drift);
         dust.SetShaderParameter("body_ball", lay.Body);
+        ((ShaderMaterial)Water.MaterialOverride).SetShaderParameter("body_ball", lay.Body);
         foreach (var slice in _slices) Lean(slice, lay);
         Lean(_shade, lay);
         Lean((ShaderMaterial)Lumps.MaterialOverride, lay);

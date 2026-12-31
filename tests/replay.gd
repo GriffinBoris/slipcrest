@@ -44,7 +44,7 @@ func snap(label: String):
 func spray_state() -> Array:
 	var meshes := [g.slough.dust.multimesh, g.slough.grit.multimesh]
 	for plume in g.plumes:
-		for batch in [plume.Sheets, plume.Clods, plume.Dust]:
+		for batch in [plume.Sheets, plume.Water, plume.Clods, plume.Dust]:
 			meshes.append(batch.multimesh)
 	var sample := []
 	for mesh: MultiMesh in meshes:

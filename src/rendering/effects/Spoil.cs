@@ -59,7 +59,7 @@ internal readonly record struct Spoil
     /// its bed is muddy, and the deeper it is the less of the bed gets into it.</summary>
     internal Spoil In(float water, double depth, ref Color colour)
     {
-        colour = colour.Lerp(Pale, water * (1 - .82f * Silt * (1 - (float)Smooth(.18, .9, depth))));
+        colour = colour.Lerp(Pale, water * (1 - .82f * Silt * (1 - (float)Smooth(.1, .5, depth))));
         return default(Spoil).Plus(this, 1 - water).Plus(Clear, water);
     }
 

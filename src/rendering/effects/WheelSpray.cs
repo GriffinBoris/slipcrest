@@ -52,7 +52,7 @@ public partial class WheelSpray : Node3D
         if (Sheets.Multimesh.Mesh == sheet) return;
         Sheets.Multimesh.Mesh = sheet;
         Lumps.Multimesh.Mesh = PieceMesh(reduced);
-        Water.Multimesh.Mesh = PatchMesh(reduced);
+        Water.Multimesh.Mesh = SplashMesh(reduced);
         Clods.Multimesh.Mesh = ClodMesh(reduced);
     }
 

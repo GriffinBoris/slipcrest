@@ -72,7 +72,7 @@ void vertex(){
 			vec3 pin=normalize(r.xyz-.5+vec3(1e-3));
 			v=turned(v,pin,spin);
 			n=turned(n,pin,spin);
-			vec3 way=launch(kick,left,open.x,high,side)*exp(-slowed(high,weight)*age);
+			vec3 way=launch(kick,left,open,high,side)*exp(-slowed(high,weight)*age);
 			way.y-=9.81*age;
 			vec3 z=normalize(way+vec3(1e-5)),x=normalize(cross(vec3(0.,1.,0.),z)+vec3(1e-5)),y=cross(z,x);
 			v=x*v.x+y*v.y+z*v.z;

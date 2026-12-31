@@ -32,8 +32,11 @@ vec4 chances(float n){
 // A lug throws along its own path. What leaves first shoots back low over the ground,
 // and what clings longer goes up steeply and still follows the wheel. That bends every
 // burst into a hook. The high part is loose, so the air stops it and it falls as a veil.
-vec3 launch(vec3 kick,vec3 left,float spread,float high,float side){
-	vec3 v=vec3(kick.x,0.,kick.z)*mix(1.4,.05,pow(high,1.7))+left*(side*spread*mix(.55,1.,high));
+// Water that is pushed aside has left no tread. It rises as one wall that leans out.
+bool pushed(vec2 open){return open.y>3.;}
+vec3 launch(vec3 kick,vec3 left,vec2 open,float high,float side){
+	float away=pushed(open) ? mix(.60,1.25,high) : mix(1.4,.05,pow(high,1.7));
+	vec3 v=vec3(kick.x,0.,kick.z)*away+left*(side*open.x*mix(.55,1.,high));
 	v.y=kick.y*mix(.05,1.42,high);
 	return v;
 }
@@ -46,7 +49,7 @@ vec3 fly(vec3 at,vec3 kick,vec3 left,vec2 open,float girth,float age,float high,
 	float tire=mix(.32,.46,smoothstep(.14,.32,girth)),leaves=min(open.y+.95*high*heavy,max(1.5,open.y));
 	vec2 climb=tire*vec2(sin(leaves)-sin(open.y),cos(open.y)-cos(leaves));
 	at+=vec3(normalize(kick.xz+vec2(1e-4))*climb.x,climb.y).xzy;
-	vec3 p=at+left*(side*girth*.5)+launch(kick,left,open.x,high,side)*reach+wind*((age-reach)*high*(1.-.8*heavy));
+	vec3 p=at+left*(side*girth*.5)+launch(kick,left,open,high,side)*reach+wind*((age-reach)*high*(1.-.8*heavy));
 	p.y-=9.81*(age-reach)/drag;
 	return p;
 }
@@ -121,7 +124,7 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	// lie on top of each other and each counts less, or the folds would show as hard lines
 	// and solid bars.
 	float drag=slowed(high,heavy),still=exp(-drag*age);
-	vec3 v=launch(mix(kick0,kick1,.5),left,open.x,high,side)*still+wind*((1.-still)*high);
+	vec3 v=launch(mix(kick0,kick1,.5),left,open,high,side)*still+wind*((1.-still)*high);
 	v.y-=9.81*(1.-still)/drag;
 	float room=length(cross(to-from-v*step_pulse.x,across))+.0012+.03*step_pulse.x;
 	float squeeze=area/room;
