@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using Slipcrest.Network;
 using GArray = Godot.Collections.Array;
 using System.Globalization;
 using System.Buffers.Binary;
@@ -58,8 +59,9 @@ public partial class FriendLink : RefCounted
     public byte[] frame = Array.Empty<byte>();
     public bool paused = false;
     public string reason = "";
-    public int sent = 0;
-    public int received = 0;
+    public uint sent;
+    public uint received;
+    internal Func<byte[], byte[], bool> AcceptSnapshot;
     public int retry = 0;
     public int last_heard = 0;
     public int attempts = 0;
@@ -379,14 +381,16 @@ public partial class FriendLink : RefCounted
                 return;
             }
             uint number = BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(0));
-            if (number <= received || !valid_ride(payload[4..14]))
-            {
+            if (number <= received) return;
+            byte[] kit = payload[4..14];
+            if (!valid_ride(kit)) return;
+            byte[] body = payload[14..];
+            if (hosting ? !RideCodec.ValidControls(body, RideState.ACTIONS.Count) : AcceptSnapshot?.Invoke(kit, body) != true)
                 return;
-            }
-            received = (int)number;
+            received = number;
             last_heard = now;
-            theirs = payload[4..14];
-            frame = payload[14..];
+            theirs = kit;
+            frame = body;
             paused = kind == IDLE;
         }
         else if (kind == BUILD)
@@ -444,7 +448,7 @@ public partial class FriendLink : RefCounted
     {
         byte[] packet = new byte[4 + mine.Length + pose.Length];
         sent += 1;
-        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(0), (uint)sent);
+        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(0), sent);
         // Repeat the loadout so a dropped swap packet cannot strand a LAN guest.
         mine.CopyTo(packet, 4);
         pose.CopyTo(packet, 4 + mine.Length);
