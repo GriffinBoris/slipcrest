@@ -7,7 +7,7 @@ namespace Slipcrest.Runtime;
 
 // Keep all traffic in the existing pose envelope. One echo per pose gives
 // each of nine followers a fresh round trip at least three times a second.
-internal sealed class RoomRepair
+internal sealed class RoomRepair(double offset = 0)
 {
     internal const int Header = 28, Budget = 480;
     private struct Peer
@@ -25,7 +25,7 @@ internal sealed class RoomRepair
     internal void Show() => _clock.Show();
     internal bool Ready => _leader > 0 && (_leader == _me ? _alone || _count > 0 : _clock.Ready);
     private int _me;
-    private readonly RideClock _clock = new();
+    private readonly RideClock _clock = new(offset);
 
     internal void Roster(RoomLink room, PatchRepair repair)
     {
@@ -95,18 +95,25 @@ internal sealed class RoomRepair
         return Header + size;
     }
 
+    internal bool Fresh(int sender, uint tick)
+    {
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (peer.Id == sender) return tick > peer.Sent;
+        return true;
+    }
+
     internal void Receive(RoomSand sand, int me, int sender, ReadOnlySpan<byte> src, Vector3 at, Vector3 focus)
     {
         int i = 0;
         while (i < _count && _peers[i].Id != sender) ++i;
         if (i == _peers.Length) return;
-        if (i == _count) _peers[_count++] = new() { Id = sender };
+        bool first = i == _count;
+        if (first) _peers[_count++] = new() { Id = sender };
         ref var peer = ref _peers[i];
         uint tick = ReadUInt32LittleEndian(src[8..]);
         uint sky = ReadUInt32LittleEndian(src[12..]);
         uint stamp = ReadUInt32LittleEndian(src[20..]);
-        if (tick > int.MaxValue || sky > int.MaxValue || stamp > int.MaxValue) return;
-        if (tick > peer.Sent)
+        if (first || tick > peer.Sent)
         {
             peer.Sent = tick;
             peer.Received = sand.ticks;

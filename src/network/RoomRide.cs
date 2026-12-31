@@ -215,6 +215,7 @@ public partial class RoomRide : FriendRide
             restoring = false;
             room.rejoined = false;
             camp.reopen = false;
+            ground?.repair.Advance(room.you, ground.ticks);
             arrival = 1.0;
             epoch += 1;
             g.notify_user("Reconnected   /   " + room.title);
@@ -405,6 +406,16 @@ public partial class RoomRide : FriendRide
             }
             return;
         }
+        uint tick = ReadUInt32LittleEndian(sync[8..]);
+        if (tick > int.MaxValue || ReadUInt32LittleEndian(sync[12..]) > int.MaxValue ||
+            ReadUInt32LittleEndian(sync[20..]) > int.MaxValue) return;
+        if (!ground.Sync.Fresh(id, tick))
+        {
+            // A late frame can still answer a repair request. Its pose and
+            // contact sweeps have already been superseded.
+            ground.Sync.Receive(ground, room.you, id, sync, default, focus(g).p);
+            return;
+        }
         RoomRider rider = peers.GetValueOrDefault(id).As<RoomRider>();
         long now = (long)Time.GetTicksMsec();
         bool replace = rider == null || !build.SequenceEqual(rider.build);
@@ -422,7 +433,9 @@ public partial class RoomRide : FriendRide
                 }
                 if (FriendPose.apply(probe, data[18..end], 1.0, true))
                 {
-                    ground.receive(data, start, new Vector3(BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(26)), 0.0f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(34))));
+                    Vector3 center = new(ReadSingleLittleEndian(data.AsSpan(26)), 0, ReadSingleLittleEndian(data.AsSpan(34)));
+                    ground.Sync.Receive(ground, room.you, id, sync, center, focus(g).p);
+                    ground.receive(data, start, center);
                 }
             }
             return;

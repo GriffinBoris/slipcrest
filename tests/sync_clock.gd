@@ -108,7 +108,48 @@ func late_echo():
 		g.free()
 
 
+func rejoin():
+	var a = rider(1, 2, CORNER)
+	var b = rider(2, 2, CORNER)
+	a.sand.clock = 1470.
+	var games := [a,b]
+	var link := Link.new(40, 0, 13)
+	link.continuous = true
+	link.stall = false
+	var cell := CELL + Vector2i(7,-7)
+	var peak := 0.
+	for t in 1000:
+		if t == 300:
+			b.sand.add(cell,-.25,.65,false)
+		if t == 400:
+			expect(absf(b.sand.sky_offset - 1470.) < .1, "clock locked before reconnect")
+			var room = b.session.room
+			room.recovering = true
+			room.phase = "retry"
+			room.retry_at = Time.get_ticks_msec() + 5000
+			b.session.tick(b,DT)
+			room.phase = "riding"
+			room.recovering = false
+			room.rejoined = true
+			room.you = 3
+			for g in games:
+				g.session.room.seats = {1:0,3:1}
+				g.session.room.phase = "riding"
+				g.session.tick(g,DT)
+		travel(link,games,t)
+		for i in 2:
+			if tick(games[i]) and (i == 0 or t < 300 or t >= 400):
+				broadcast(link,games,i,t)
+		if t >= 400:
+			peak = maxf(peak,absf(b.sand.sky_offset - 1470.))
+	expect(peak < .1, "rejoin keeps the displayed tide and weather")
+	expect(absf(a.sand.pixel(cell.x,cell.y)+.25) < .02, "new seat advertises earlier settled tracks")
+	for g in games:
+		g.free()
+
+
 func run():
+	rejoin()
 	slow_entry()
 	stall_and_leave()
 	late_echo()

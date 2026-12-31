@@ -189,6 +189,7 @@ func thrown(g, room):
 	for id in [3, 4]:
 		var peer = room.peers[id]
 		var frame := packet(room, id, Vector2(id * 9., 0.), id)
+		frame.encode_u32(frame.size() - 22, 4)
 		frame[13] = 114
 		frame.resize(frame.size()+30)
 		frame.encode_half(frame.size()-32,9.)
@@ -204,9 +205,13 @@ func thrown(g, room):
 		if id == 3:
 			expect(peer.rig.joints.Helmet.global_position.x > before.x + 2., "rider carries incoming motion")
 		expect(room.ground.stream.Drain(8).is_empty(), "a remote fall never writes local contacts")
+		var stale := frame.duplicate()
 		frame[13] = 0
 		frame[12] += 1
+		frame.encode_u32(frame.size() - 52, 8)
 		room._frame(g, frame)
+		room._frame(g, stale)
+		expect(peer.epoch == 1 and peer.model.disabled == 0., "late pose cannot undo a respawn")
 		room.step_peers(g, DT)
 		peer.present(g, DT, 30., false, 0)
 		expect(not peer.rig.pilot.top_level, "reset takes the rider back to the machine")

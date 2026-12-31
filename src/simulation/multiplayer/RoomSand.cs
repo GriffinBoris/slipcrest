@@ -28,9 +28,8 @@ public partial class RoomSand : RideSand
     public void clear_remote()
     {
         contacts.ClearRemote();
-        repair = new PatchRepair();
-        Sync = new();
-        stream.Repair = repair;
+        repair.Disconnect();
+        Sync = new(sky_offset);
     }
 
     public bool collect()

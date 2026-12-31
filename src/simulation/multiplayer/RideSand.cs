@@ -5,11 +5,11 @@ using Slipcrest.Simulation.Multiplayer;
 
 namespace Slipcrest.Runtime;
 
-internal sealed class RideClock
+internal sealed class RideClock(double offset = 0)
 {
-    private double _target;
+    private double _target = offset;
     private int _best = 120, _last;
-    internal double Offset { get; private set; }
+    internal double Offset { get; private set; } = offset;
     internal bool Ready { get; private set; }
 
     private bool _visible;
