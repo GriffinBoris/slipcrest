@@ -27,10 +27,11 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Gravel Pit | -150, 335 | Dug into the foot of the hill north of Kite Field. On its floor lies a loop of dark dirt, one kilometre long, with two tabletops, a double, a step up, whoops and banked turns. Three climbs of different steepness lead up the walls, a hole holds deep mud, and an old conveyor and its screen still stand between heaps of gravel. One comes in over the haul road from the Rim Road or straight from the field. |
 | Cauldron Slopes | -1344, 684 … -1965, 1600 | The long way down from the south rim of the volcano, 283 m high, to the salt flat and the sea, through black and grey gravel. Three lines leave the lookout on the rim and meet again and again: a broad one in banked turns and rollers, a straight one with lips and long landings, and a steep one through broken rock. A track climbs back up from the Rim Road at -727, 875. |
 | Geyser Field | -1040, 1050 | Pools with white and ochre crusts in black ground, four vents that spit and a great one at -1052, 1095 that throws its water 25 m high every 170 s. |
+| North Ridge | -1300, -1046 … -926, -1698 | A narrow trail that keeps to the crest and drops over four ledges on its way to the sea. Beside it a hill climb goes straight up the loose east face, 110 m high at a slope of 70 %. |
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, `places.py` digs and builds the pit, the swamp, the soft borders, the jumps, the long way down and the geysers, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, `places.py` digs and builds the pit, the swamp, the soft borders, the jumps, the long way down, the geysers and the ridge, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every grid but the sheet lies at X = -4096 + step · i, Z = -4096 + step · j.
 

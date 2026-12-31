@@ -409,3 +409,29 @@ def geysers(isle):
     w.paint(dark, [.088, .082, .08], GRAVEL, moisture=.85, loose=.3, growth=0); w.paint(dark * smooth(.2, 1.3, n14) * .5, [.20, .15, .10])
     w.paint(crust, [.66, .47, .25], SALT, moisture=.9, loose=.05, growth=0); w.paint(crust * smooth(-.1, 1, n6 + .5 * n14) * .6, [.80, .66, .45]); w.paint(crust * smooth(.3, 1.4, n14 - .4 * n6) * .5, [.50, .29, .13]); w.paint(pale * .9, [.90, .86, .78], SALT)
     w.paint(basin, [.13, .40, .41], SALT, moisture=1); w.store()
+
+
+# ---- the ridge in the northwest
+RIDGE = [(-1300, -1046), (-1306, -1108), (-1290, -1166), (-1250, -1226), (-1214, -1284), (-1184, -1308), (-1140, -1329), (-1104, -1352), (-1086, -1378), (-1080, -1420), (-1072, -1464), (-1067, -1496), (-1054, -1530), (-1048, -1566), (-1044, -1612), (-1030, -1648), (-1000, -1664), (-962, -1668), (-926, -1698)]
+# Along the shore, then straight up the steep east face, and over a shoulder to the crest.
+CLIMB = [(-926, -1698), (-898, -1640), (-872, -1580), (-838, -1532), (-846, -1500), (-878, -1480), (-922, -1452), (-966, -1424), (-1010, -1396), (-1044, -1390), (-1072, -1400)]
+
+
+def ridge(isle):
+    """A narrow trail that keeps to the crest from the plateau to the sea, and a hill climb beside it."""
+    w = Window(isle, -1400, -840, -1800, -960); x, z = w.x, w.z; n40, n14, n6 = w.noise(40, 771, 2), w.noise(14, 772, 2), w.noise(6, 773, 2)
+    # Where rock lies across the crest the trail falls off it, a knee high to a hip high.
+    drops = [(350, .7), (430, .6), (520, .9), (585, .7)]; falls = lambda s: sum(high * (smooth(at - 22, at, s) - smooth(at, at + 1.6, s)) for at, high in drops)
+    a, v, _, climb = lead(w, CLIMB, 4.5, 8, .8, .7, down=False)
+    # A clear top: the face ends in an edge, and behind it there is room to stand and turn.
+    head = np.hypot(x + 1019, z + 1391) + 3 * n14; w.h = mix(w.h, w.h.flat[np.hypot(x + 1012, z + 1395).argmin()] + .6 + .15 * n6, smooth(14, 8, head))
+    s, u, edge, line = lead(w, RIDGE, 2.1, 9, .7, .75, down=False, built=falls)
+    rock = smooth(.3, .6, w.wide_of(isle.share[LAVA] + isle.share[STONE])); there = smooth(0, 8, s) * (np.abs(u) < 50)
+    face = smooth(200, 225, a) * smooth(425, 405, a) * (np.abs(v) < 48)
+    path = smooth(1.5, -.8, np.abs(u) - 1.9 + .5 * n6 + .4 * n14) * there; scar = np.maximum(smooth(1.5, -2.5, np.abs(v) - 4.4 + 1.6 * n14 + n6) * face, smooth(12, 6, head + 2 * n6)); path = np.maximum(path, smooth(1.9, -.4, np.abs(v) - 1.4 + .5 * n6 + .3 * n14) * (np.abs(v) < 48))
+    for mask in (path, scar): w.paint(mask * (1 - rock) * .9, [.52, .405, .28], GRAVEL, loose=.12, moisture=.1); w.paint(mask * rock * .7, [.43, .37, .31])
+    # Wheels that spun and slid have cut darker furrows into the face.
+    w.paint(scar * smooth(.2, 1.1, noise(3.4, 774, 2, .5, v, a / 14)) * .45, [.31, .235, .16], loose=.35)
+    w.paint(smooth(5, 2.5, np.abs(u)) * there, growth=0, wear=.85); w.paint(np.maximum(smooth(5, 2.5, np.abs(v)) * (1 - face), smooth(17, 13, head)), growth=0, wear=.8)
+    # Nothing packs a face this steep: it lies as loose as it was dug up.
+    w.paint(smooth(10, 6, np.abs(v)) * face, None, GRAVEL, growth=0, wear=.06, loose=1.4, moisture=.05); w.store(); return [line[::2], climb[::2]]
