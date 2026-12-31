@@ -4,6 +4,7 @@ using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using FileAccess = Godot.FileAccess;
 using System.Globalization;
+using Slipcrest.Storage;
 
 namespace Slipcrest.Runtime;
 
@@ -73,6 +74,7 @@ public partial class GameUpdates : RefCounted
     public double waiting = 0.0;
     public string @record = "";
     public string @required = "";
+    private string _persisted = "";
 
     public bool enabled()
     {
@@ -121,14 +123,15 @@ public partial class GameUpdates : RefCounted
         @record = ProjectSettings.GlobalizePath(path);
         opened = true;
         guard = .35;
-        if (FileAccess.FileExists(@record))
+        @required = _persisted = "";
+        SettingsFile.Read(@record, text =>
         {
-            string saved = FileAccess.GetFileAsString(@record).Trim();
-            if (valid_version(saved) && newer(saved))
-            {
-                @required = saved;
-            }
-        }
+            string saved = text.Trim();
+            if (!valid_version(saved)) return false;
+            _persisted = saved;
+            if (newer(saved)) @required = saved;
+            return true;
+        }, out _);
     }
 
     public static bool valid_version(Variant value)
@@ -166,40 +169,22 @@ public partial class GameUpdates : RefCounted
         return false;
     }
 
-    public bool _write(string target, string value)
-    {
-        using var file = FileAccess.Open(target + ".part", FileAccess.ModeFlags.Write);
-        if (file == null)
-        {
-            return false;
-        }
-        file.StoreString(value);
-        file.Close();
-        return DirAccess.RenameAbsolute(target + ".part", target) == Error.Ok;
-    }
-
     public void _remember(string number)
     {
-        if (number == @required && !string.IsNullOrEmpty(number))
-        {
-            return;
-        }
         @required = number;
-        if (string.IsNullOrEmpty(@record))
+        if (string.IsNullOrEmpty(@record)) return;
+        if (number == "")
         {
+            DirAccess.RemoveAbsolute(@record + ".bak");
+            DirAccess.RemoveAbsolute(@record);
+            _persisted = "";
             return;
         }
-        if (!string.IsNullOrEmpty(number))
-        {
-            if (!_write(@record, number))
-            {
-                error = "Couldn’t save update status. Check free space on this device.";
-            }
-        }
-        else if (FileAccess.FileExists(@record))
-        {
-            DirAccess.RemoveAbsolute(@record);
-        }
+        if (_persisted == number) return;
+        if (SettingsFile.Write(@record, number, text => valid_version(text.Trim())))
+            _persisted = number;
+        else
+            error = "Couldn’t save update status. Check free space on this device.";
     }
 
     public void _request(string cmd)
@@ -207,7 +192,7 @@ public partial class GameUpdates : RefCounted
         last = "";
         waiting = 0.0;
         delay = 0.0;
-        if (!_write(folder.PathJoin("command"), cmd))
+        if (!SettingsFile.Write(folder.PathJoin("command"), cmd))
         {
             error = "Launcher unavailable. Close and reopen Slipcrest.";
             phase = "failed";
@@ -340,7 +325,7 @@ public partial class GameUpdates : RefCounted
         }
         if (!sent_boot && Engine.GetFramesDrawn() >= 2)
         {
-            sent_boot = _write(folder.PathJoin("booted"), current);
+            sent_boot = SettingsFile.Write(folder.PathJoin("booted"), current);
         }
         if (phase is "checking" or "starting" or "preparing" or "downloading" or "verifying")
         {

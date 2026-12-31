@@ -38,7 +38,61 @@ func load_game():
 	return game
 
 
+func recovery():
+	var g = load_game()
+	g.mileage = 123.
+	expect(g.save_stats(), "write profile")
+	g.mileage = 456.
+	g.free()
+	FileAccess.open(profile, FileAccess.WRITE).close()
+	g = load_game()
+	expect(g.mileage == 123. and "backup" in g.status, "empty profile restores previous complete settings")
+	g.free()
+	var path := ProjectSettings.globalize_path(profile)
+	DirAccess.remove_absolute(path + ".broken")
+	DirAccess.remove_absolute(path + ".bak")
+	var f := FileAccess.open(profile, FileAccess.WRITE)
+	f.store_string("  ")
+	f.close()
+	g = load_game()
+	expect("unreadable" in g.status and g.mileage == 0., "unreadable profile warns before starting fresh")
+	g.free()
+	expect(FileAccess.get_file_as_string(profile + ".broken") == "  ", "preserve damaged original after quit")
+	DirAccess.remove_absolute(path + ".broken")
+	g = load_game()
+	g.weather = 2
+	g.save_stats()
+	g.session.playing = true
+	g.audio_on = false
+	g.shake = false
+	g.vibration = 1
+	g.weather = 3
+	g.free()
+	g = load_game()
+	expect(not g.audio_on and not g.shake and g.vibration == 1 and g.weather == 2, "online quit keeps local controls and offline weather")
+	var store = g.trails
+	g.sand.clock = 112.
+	g.free()
+	var world := Sand.new()
+	expect(store.restore(world) and world.clock == 112., "time persists without tracks or markers")
+	world.clock = 555.
+	expect(Archive.Save(store.path_for(12), spec.TrailStoreMagic, 12, world.soil, [[Vector2.ZERO, 0.]], spec.TrailStoreKeep), "create older island slot")
+	var cfg := ConfigFile.new()
+	cfg.set_value("game", "seed", 12)
+	cfg.save(profile)
+	g = load_game()
+	g.save_stats()
+	cfg.load(profile)
+	expect(cfg.get_value("game", "seed", 0) == 12, "stats alone preserve slot selector")
+	g.free()
+	g = load_game()
+	expect(g.sand.clock == 555. and g.saved_marks.size() == 1 and not g.config.has_section_key("game","seed"), "successful migration to zero keeps island and start")
+	g.free()
+	remove_test_files(store)
+
+
 func run():
+	recovery()
 	var old := ConfigFile.new()
 	old.set_value("game", "seed", 12345)
 	old.set_value("game", "site", 8)
@@ -199,6 +253,7 @@ func remove_test_files(store):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory.path_join(name)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(store.directory))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile + ".bak"))
 
 
 func short_pause(store):

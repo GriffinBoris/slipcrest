@@ -97,6 +97,21 @@ func run():
 	u.folder = dir
 	var record := dir.path_join("required-version")
 	u.begin(record)
+	var retry := Update.new()
+	retry.folder = dir
+	retry.begin(record)
+	DirAccess.make_dir_absolute(record + ".part")
+	var available := {"phase":"available", "version":"1.2.3"}
+	retry.apply_status(available)
+	expect(retry.locked() and retry.error != "" and not FileAccess.file_exists(record), "failed write keeps update required")
+	DirAccess.remove_absolute(record + ".part")
+	retry.apply_status(available)
+	var offline := Update.new()
+	offline.folder = dir
+	offline.begin(record)
+	offline.apply_status({"phase":"offline"})
+	expect(offline.locked(), "same release retries after failed write and survives offline restart")
+	offline.apply_status({"phase":"current"})
 	expect("Updates" in g.rows() and u.current == Link.new().release and u.current != "", "managed version")
 	button(JOY_BUTTON_A)
 	keyboard(KEY_ENTER)
