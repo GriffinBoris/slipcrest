@@ -102,16 +102,16 @@ func large(kind: int, bar: Dictionary) -> int:
 	return falls
 
 
-# Whoever meets the same wave before it breaks goes up its face and off the top.
+# Whoever meets the same wave flat out before it breaks goes up its face and off the top.
 func early(kind: int, bar: Dictionary):
 	var flew := 0
 	var stayed := 0
 	var most := 0.
 	for wave in bar.events.size():
-		var m := meet(kind,bar,wave,bar.out,22.,.9,1.2,38.)
+		var m := meet(kind,bar,wave,bar.out,30.,1.,1.2,60.)
 		flew += int(m.air>.5)
 		stayed += int(m.fell<0.)
 		most = maxf(most,m.rise)
 	print("  %s over the top early: %d jumps, stays on in %d of %d, up to %.1f m over the tide"%[NAMES[kind],flew,stayed,bar.events.size(),most])
-	expect(flew>=bar.events.size()/2 and most<10.,NAMES[kind]+" jumps off the face of a big wave")
-	expect(stayed>=bar.events.size()/3,NAMES[kind]+" can stay on over the top")
+	expect(flew>=bar.events.size()/3 and most>2. and most<10.,NAMES[kind]+" jumps off the face of a big wave")
+	expect(stayed>=bar.events.size()/2,NAMES[kind]+" can stay on over the top")
