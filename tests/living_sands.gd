@@ -232,7 +232,11 @@ func group():
 	a.riders[0].spawn(home+Vector2(0.,99.))
 	a.press(-2,"gate")
 	expect(ra.phase==spec.RallyOpen and ra.held(),"controller finish opens round")
+	var mismatch: PackedByteArray = PackedByteArray([1,0])+a.session.frame(a.riders[0])
+	mismatch[318 if a.riders[0].kind == 0 else 462] ^= 1
+	b.session._frame(b,mismatch)
 	send(a,b)
+	expect(b.session.warned_version and rb.owner == 0, "incompatible rider cannot start a challenge")
 	# Fixed-sky riders also need the correct surf phase on late join.
 	c.weather=0
 	c.sand.clock=704.
@@ -251,6 +255,7 @@ func group():
 	expect(c.sand.clock==704.,"sky sync preserves sediment clock")
 	c.weather=5
 	expect(absf(b.sand.sky_offset-62.)<.1,"late join synchronizes sky")
+	send(a,b)
 	confirm(b,"Join challenge")
 	send(b,a)
 	expect(ra.roster.size()==2 and rb.held(),"two ready")
@@ -349,6 +354,7 @@ func camp(a,c):
 	peer.model = c.riders[0]
 	a.session.peers.clear()
 	a.session.peers[3] = peer
+	a.session.rally.extra.alternate = false
 	send(a,c)
 	expect(absf(c.sand.pixel(point.x,point.y)+.43)<.025,"returning guest receives nearby patch")
 	c.sand.add(point,-.13)

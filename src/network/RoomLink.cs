@@ -113,50 +113,85 @@ public partial class RoomLink : FriendLink
         incoming.Clear();
     }
 
+    private static bool Number(Variant value, int min, int max)
+    {
+        if (value.VariantType is not (Variant.Type.Int or Variant.Type.Float)) return false;
+        double n = value.AsDouble();
+        return n >= min && n <= max && n == Math.Truncate(n);
+    }
+
+    private static bool Code(Variant value) => value.VariantType == Variant.Type.String &&
+        value.AsString() is { Length: 4 } code && code.All(char.IsAsciiDigit);
+
+    private static bool Title(Variant value) => value.VariantType == Variant.Type.String &&
+        value.AsString() is { Length: > 0 and <= 64 } name && !name.Any(char.IsControl);
+
+    private static bool Pair(Variant value, int min, int max, out Vector2I pair)
+    {
+        pair = default;
+        if (value.VariantType != Variant.Type.Array) return false;
+        var row = value.AsGodotArray();
+        if (row.Count != 2 || !Number(row[0], 1, ushort.MaxValue) || !Number(row[1], min, max)) return false;
+        pair = new(row[0].AsInt32(), row[1].AsInt32());
+        return true;
+    }
+
     public void _notice(string text)
     {
-        Variant data = Json.ParseString(text);
-        if (!(data.VariantType == Variant.Type.Dictionary))
+        using var json = new Json();
+        if (json.Parse(text) != Error.Ok || json.Data.VariantType != Variant.Type.Dictionary ||
+            !Notice(json.Data.AsGodotDictionary())) stop("Invalid ride details. Please reconnect.");
+    }
+
+    private bool Notice(GDict data)
+    {
+        if (data.TryGetValue("rides", out var rides) && phase == "browse")
         {
-            return;
-        }
-        if (data.AsGodotDictionary().ContainsKey("rides") && phase == "browse")
-        {
-            directory = data.AsGodotDictionary()["rides"].AsGodotArray();
+            if (rides.VariantType != Variant.Type.Array) return false;
+            var rows = rides.AsGodotArray();
+            if (rows.Count > 10000) return false;
+            foreach (Variant item in rows)
+            {
+                if (item.VariantType != Variant.Type.Array) return false;
+                var row = item.AsGodotArray();
+                if (row.Count != 3 || !Code(row[0]) || !Title(row[1]) || !Number(row[2], 0, CAP)) return false;
+            }
+            directory = rows;
             arrived = true;
         }
-        else if (data.AsGodotDictionary().ContainsKey("you") && (you == 0 || (recovering && phase == "connecting")))
+        else if (data.TryGetValue("you", out var id) && (you == 0 || recovering && phase == "connecting"))
         {
-            byte[] raw = Convert.FromHexString(data.AsGodotDictionary()["world"].AsString());
-            if (!valid_world(raw))
-            {
-                stop("Incompatible ride settings.");
-                return;
-            }
-            if (recovering && (data.AsGodotDictionary()["code"].AsString() != invite || !raw.SequenceEqual(world) || data.AsGodotDictionary()["name"].AsString() != title))
+            if (!Number(id, 1, ushort.MaxValue) || !data.TryGetValue("world", out var settings) ||
+                settings.VariantType != Variant.Type.String || settings.AsString() is not { Length: 12 } hex ||
+                !hex.All(char.IsAsciiHexDigit) || !data.TryGetValue("code", out var code) || !Code(code) ||
+                !data.TryGetValue("name", out var name) || !Title(name) ||
+                !data.TryGetValue("public", out var visible) || visible.VariantType != Variant.Type.Bool) return false;
+            byte[] raw = Convert.FromHexString(hex);
+            if (!valid_world(raw)) return false;
+            if (recovering && (code.AsString() != invite || !raw.SequenceEqual(world) || name.AsString() != title))
             {
                 stop("The original room has closed.");
-                return;
+                return true;
             }
             world = raw;
-            you = data.AsGodotDictionary()["you"].AsInt32();
-            invite = data.AsGodotDictionary()["code"].AsString();
-            title = data.AsGodotDictionary()["name"].AsString();
-            listed = data.AsGodotDictionary()["public"].AsBool();
+            you = id.AsInt32();
+            invite = code.AsString();
+            title = name.AsString();
+            listed = visible.AsBool();
         }
-        else if (data.AsGodotDictionary().ContainsKey("roster") && you != 0)
+        else if (data.TryGetValue("roster", out var roster) && you != 0)
         {
-            GDict members = new GDict();
-            foreach (Variant rowValue in data.AsGodotDictionary()["roster"].AsGodotArray())
+            if (roster.VariantType != Variant.Type.Array || roster.AsGodotArray().Count > CAP) return false;
+            var members = new GDict();
+            int occupied = 0;
+            foreach (Variant item in roster.AsGodotArray())
             {
-                GArray row = rowValue.AsGodotArray();
-                members[row[0].AsInt32()] = row[1].AsInt32();
+                if (!Pair(item, 0, CAP - 1, out var seat) || members.ContainsKey(seat.X) ||
+                    (occupied & (1 << seat.Y)) != 0) return false;
+                occupied |= 1 << seat.Y;
+                members[seat.X] = seat.Y;
             }
-            if (!members.ContainsKey(you) || members.Count > CAP)
-            {
-                stop("Ride closed.");
-                return;
-            }
+            if (!members.ContainsKey(you)) return false;
             seats = members;
             if (recovering)
             {
@@ -166,10 +201,13 @@ public partial class RoomLink : FriendLink
             }
             phase = "riding";
         }
-        else if (data.AsGodotDictionary().ContainsKey("strap") && you != 0)
+        else if (data.TryGetValue("strap", out var strap) && you != 0)
         {
-            incoming.Add(new Vector2I(data.AsGodotDictionary()["strap"].AsGodotArray()[0].AsInt32(), data.AsGodotDictionary()["strap"].AsGodotArray()[1].AsInt32()));
+            if (!Pair(strap, 0, ushort.MaxValue, out var ends) || ends.X == ends.Y) return false;
+            incoming.Add(ends);
         }
+        else return false;
+        return true;
     }
 
     public override void poll()

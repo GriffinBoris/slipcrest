@@ -26,6 +26,24 @@ func _initialize():
 	run.call_deferred()
 
 
+func notices():
+	for text in ['{"you":1}', '{"you":1,"world":"not-hex!!!!!","name":"One","code":"0001","public":false}', '{"roster":[[1]]}', '{"roster":[[1,0],[2,0]]}', '{"strap":[1]}', '{"rides":[["0001"]]}', '{"rides":[["0001","Title",11]]}']:
+		var link = preload("res://src/network/RoomLink.cs").new()
+		link.phase = "browse" if "rides" in text else "connecting"
+		if "strap" in text or "roster" in text: link.you = 1
+		link._notice(text)
+		expect(link.phase == "" and link.reason != "" and link.directory.is_empty() and link.seats.is_empty(), "reject malformed room message " + text)
+
+
+func paused_edits():
+	var sand = RoomSandApi.new()
+	sand.soil.Limits(2,5,1000000)
+	var revision: int = sand.revision
+	for n in 40:
+		sand.add(Vector2i(n * spec.SandTile,0),-.1,.4,false)
+	expect(sand.dirty.size() <= 5 and sand.revision > revision, "eviction bounds paused invalidations and forces a full refresh")
+
+
 func browser():
 	var lobby := Lobby.new()
 	lobby.addresses = [spec.FriendLobbyInternet, spec.FriendLobbyDirect]
@@ -222,6 +240,8 @@ func thrown(g, room):
 
 func run():
 	full_room_sand()
+	notices()
+	paused_edits()
 	browser()
 	var g = Game.instantiate()
 	g.demo = true
@@ -301,8 +321,12 @@ func run():
 	for i in 8:
 		g.advance(DT, [[1.,0.,0.,0.,0.,false]])
 	expect(room.ground.contacts.CutBytes == 0 and room.ground.ticks == 8, "one frame per four local ticks")
+	room.rally.extra.names[15] = "Scout"
+	room.rally.extra.pins[15] = Vector2.ZERO
+	room.rally.liveries[15] = 1
 	room.room.seats = {1:0}
 	room.tick(g, 1.0 / 60.0)
+	expect(room.rally.extra.names.is_empty() and room.rally.extra.pins.is_empty() and room.rally.liveries.is_empty(), "departure clears beacon-only entries")
 	expect(room.peers.is_empty() and room.playing, "keep riding when everyone leaves")
 	restored_cuts(g)
 	g.garage()

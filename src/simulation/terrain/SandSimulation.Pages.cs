@@ -185,6 +185,13 @@ public partial class SandSimulation
             var key = victim.Key;
             _grid.Invalidate(key);
             RemoveCold(key);
+            // A paused online ride still evicts patches. Invalidate the
+            // whole view on resume instead of retaining every departed key.
+            if (Stream != null && Dirty.Count >= _maxTiles)
+            {
+                Dirty.Clear();
+                Owner.revision++;
+            }
             Dirty[key] = AllEdges;
         }
     }

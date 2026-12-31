@@ -34,6 +34,7 @@ public partial class RoomRide : FriendRide
     public bool restoring = false;
     public bool warned_version = false;
     private byte[] _versions;
+    private readonly HashSet<int> _incompatible = new();
     public double arrival = 0.0;
     public Vector2 launch_offset = Vector2.Zero;
 
@@ -120,6 +121,7 @@ public partial class RoomRide : FriendRide
     public override void spawn_riders(RideGame g)
     {
         warned_version = false;
+        _incompatible.Clear();
         rally.offset_ready = false;
         _versions = room.revisions();
         ground.Rider = room.you;
@@ -204,6 +206,9 @@ public partial class RoomRide : FriendRide
             }
             peers.Clear();
             riders.Clear();
+            _incompatible.Clear();
+            camp.outgoing.Clear();
+            camp.delivered.Clear();
             rally.extra.pins.Clear();
             rally.extra.names.Clear();
             rally.liveries.Clear();
@@ -255,6 +260,10 @@ public partial class RoomRide : FriendRide
             ground.Rider = room.you;
             ground.Sync.Roster(room, ground.repair);
         }
+        _incompatible.RemoveWhere(id => !room.seats.ContainsKey(id));
+        Prune(rally.liveries);
+        Prune(rally.extra.names);
+        Prune(rally.extra.pins);
         foreach (Variant id in new GArray(peers.Keys))
         {
             if (!room.seats.ContainsKey(id))
@@ -277,9 +286,6 @@ public partial class RoomRide : FriendRide
                     }
                 }
                 camp.forget(id.AsInt32());
-                rally.liveries.Remove(id);
-                rally.extra.names.Remove(id);
-                rally.extra.pins.Remove(id);
                 g.notify_user(string.Format(CultureInfo.InvariantCulture, "Rider left    /    {0} online", room.seats.Count));
             }
         }
@@ -327,9 +333,17 @@ public partial class RoomRide : FriendRide
         return ground.contacts.Packet(room.mine, pose, epoch, m.disabled, sync[..(used + crash)]);
     }
 
+    private void Prune(GDict values)
+    {
+        foreach (Variant id in values.Keys)
+            if (!room.seats.ContainsKey(id)) values.Remove(id);
+    }
+
     private void Mismatch(RideGame g, int id)
     {
-        if (id == 0 || warned_version) return;
+        if (id == 0) return;
+        _incompatible.Add(id);
+        if (warned_version) return;
         warned_version = true;
         g.notify_user(FriendLink.Incompatible);
     }
@@ -344,17 +358,21 @@ public partial class RoomRide : FriendRide
         }
         if ((data.Length == Rally.SIZE + 2 || data.Length == RoomCamp.SIZE + 2) && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(2)) == Rally.MAGIC)
         {
-            rally.receive(g, (int)id, data[2..(Rally.SIZE + 2)]);
-            if (data.Length == RoomCamp.SIZE + 2)
+            if (data.Length == RoomCamp.SIZE + 2 && ReadUInt32LittleEndian(data.AsSpan(6)) != room.Signature())
             {
-                if (ReadUInt32LittleEndian(data.AsSpan(6)) == room.Signature()) camp.receive(g, id, data[2..]);
-                else Mismatch(g, id);
+                Mismatch(g, id);
+                return;
             }
+            // Only a validated live pose establishes compatibility. Looking
+            // up the starting grid before spawn does not admit gameplay.
+            if (!peers.ContainsKey(id) || _incompatible.Contains(id)) return;
+            rally.receive(g, id, data[2..(Rally.SIZE + 2)]);
+            if (data.Length == RoomCamp.SIZE + 2) camp.receive(g, id, data[2..]);
             return;
         }
         if (data.Length >= 6 && Sandworm.IsFrame(data.Length - 2, BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(2))))
         {
-            if (id != 0 && peers.ContainsKey(id))
+            if (id != 0 && peers.ContainsKey(id) && !_incompatible.Contains(id))
             {
                 RoomRider owner = peers[id].As<RoomRider>();
                 owner.worm = Sandworm.Decode(data[2..], owner.model.p);
@@ -455,6 +473,7 @@ public partial class RoomRide : FriendRide
         {
             return;
         }
+        _incompatible.Remove(id);
         ground.Sync.Receive(ground, room.you, id, sync, machine.p, focus(g).p);
         rally.offset_ready = ground.Sync.Ready;
         ground.receive(data, start, machine.p);
