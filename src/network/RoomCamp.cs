@@ -1,5 +1,6 @@
 #nullable disable
 using Godot;
+using Slipcrest.Storage;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using FileAccess = Godot.FileAccess;
@@ -42,23 +43,25 @@ public partial class RoomCamp : RefCounted
 
     internal int archive;
 
+    private static bool Manifest(ConfigFile meta, string text)
+    {
+        if (!SettingsFile.Parse(meta, text)) return false;
+        Variant raw = meta.GetValue("camp", "world", default(Variant));
+        return raw.VariantType == Variant.Type.PackedByteArray && FriendLink.valid_world(raw.AsByteArray());
+    }
+
     internal static byte[] ReadWorld(RideGame g, out int departure, out int slot)
     {
         departure = -1;
         slot = 0;
-        ConfigFile meta = new ConfigFile();
-        if (meta.Load(location(g)) != Error.Ok)
-        {
-            return Array.Empty<byte>();
-        }
-        Variant raw = meta.GetValue("camp", "world", default(Variant));
-        if (!(raw.VariantType == Variant.Type.PackedByteArray) || !FriendLink.valid_world(raw.AsByteArray()))
-        {
-            return Array.Empty<byte>();
-        }
-        byte[] settings = raw.AsByteArray();
+        string path = location(g);
+        using var meta = new ConfigFile();
+        using var store = new TrailStore(path);
+        if (!SettingsFile.Read(path, text => Manifest(meta, text) &&
+            FileAccess.FileExists(store.path_for(BinaryPrimitives.ReadInt32LittleEndian(
+                meta.GetValue("camp", "world").AsByteArray()))), out _)) return [];
+        byte[] settings = meta.GetValue("camp", "world").AsByteArray();
         slot = BinaryPrimitives.ReadInt32LittleEndian(settings);
-        if (!FileAccess.FileExists(new TrailStore(location(g)).path_for(slot))) return [];
         settings.AsSpan(0, 4).Clear();
         int start = meta.GetValue("camp", "departure", -1).AsInt32();
         if (Places.Has(start)) departure = start;
@@ -79,15 +82,36 @@ public partial class RoomCamp : RefCounted
             return false;
         }
         string path = location(g);
-        TrailStore store = new TrailStore(path);
-        if (!store.save(((RoomRide)s).ground, new GArray { new GArray { spot, Math.Atan2(m.basis.Z.X, m.basis.Z.Z) } }))
+        using var store = new TrailStore(path);
+        using var meta = new ConfigFile();
+        // The old seed field already names an archive. Keep both generations
+        // reachable until the new manifest has replaced the active one.
+        int slot = 0;
+        while (slot <= 999999 && FileAccess.FileExists(store.path_for(slot))) ++slot;
+        if (slot > 999999) return false;
+        var ride = (RoomRide)s;
+        byte[] world = (byte[])ride.room.world.Clone();
+        if (!FriendLink.valid_world(world)) return false;
+        BinaryPrimitives.WriteInt32LittleEndian(world, slot);
+        using var marks = new GArray { new GArray { spot, Math.Atan2(m.basis.Z.X, m.basis.Z.Z) } };
+        if (!TrailArchive.Save(store.path_for(slot), TrailStore.MAGIC, (uint)slot, ride.ground.soil, marks, 0))
+            return false;
+        meta.Clear();
+        meta.SetValue("camp", "world", world);
+        if (RoomRide.UsesBeacon(g.site)) meta.SetValue("camp", "departure", g.site);
+        if (!SettingsFile.Write(path, meta.EncodeToText(), text => Manifest(meta, text)))
         {
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(store.path_for(slot)));
             return false;
         }
-        ConfigFile meta = new ConfigFile();
-        meta.SetValue("camp", "world", ((RoomRide)s).room.world);
-        if (RoomRide.UsesBeacon(g.site)) meta.SetValue("camp", "departure", g.site);
-        return meta.Save(path) == Error.Ok;
+        int backup = -1;
+        if (FileAccess.FileExists(path + ".bak"))
+        {
+            if (!Manifest(meta, FileAccess.GetFileAsString(path + ".bak"))) return true;
+            backup = BinaryPrimitives.ReadInt32LittleEndian(meta.GetValue("camp", "world").AsByteArray());
+        }
+        TrailArchive.Prune(store.path_for(slot), 1, backup < 0 ? null : store.path_for(backup));
+        return true;
     }
 
     public bool restore(Sand ground)

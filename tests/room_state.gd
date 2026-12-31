@@ -85,6 +85,30 @@ func full_room_sand():
 	expect(complete and hits.count(9.) > hits.count(0.), "busy room keeps all four tracks of the latest sweep")
 
 
+func save_camp(g):
+	g.store_path = "res://build/camp-%d.cfg" % OS.get_process_id()
+	var path := ProjectSettings.globalize_path(RoomCampApi.location(g))
+	var store = preload("res://src/storage/TrailStore.cs").Create(path)
+	var camp = g.session.camp
+	var before: float = g.sand.clock
+	g.sand.clock = 100.
+	expect(camp.save(g), "first camp saved")
+	DirAccess.make_dir_absolute(path + ".part")
+	g.sand.clock = 200.
+	expect(not camp.save(g), "failed camp settings publication")
+	DirAccess.remove_absolute(path + ".part")
+	var check = RoomSandApi.new()
+	expect(store.restore(check) and check.clock == 100., "camp keeps matching ground after failed save")
+	expect(camp.save(g) and camp.save(g), "publish consecutive generations")
+	expect(DirAccess.get_files_at(store.directory).size() == 2, "keep only live and backup camps")
+	for name in DirAccess.get_files_at(store.directory):
+		DirAccess.remove_absolute(store.directory.path_join(name))
+	DirAccess.remove_absolute(store.directory)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".bak")
+	g.sand.clock = before
+
+
 func restored_cuts(g):
 	var host = RoomCampApi.new()
 	var guest = RoomCampApi.new()
@@ -205,6 +229,7 @@ func run():
 	expect(g.mode == spec.RideGameModeRide and room.playing and room.ground != offline, "solo creator rides immediately")
 	expect(g.inside_area(Vector2(3000.,0.)) and g.inside_area(Vector2(-2165.,1514.)) and g.inside_area(Vector2(1999.,-2202.)), "the whole island shares a room")
 	expect(not g.inside_area(Vector2(30720.,0.)) and not g.inside_area(Vector2(NAN,0.)), "reject points beyond the riding area")
+	save_camp(g)
 	var local: Machine = g.riders[0]
 	local.p.x = 4100.
 	local.v.x = 25.
