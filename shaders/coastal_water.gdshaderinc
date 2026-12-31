@@ -60,15 +60,15 @@ void vertex(){
 	fold=strand=vec4(0.);
 	torn=vec3(0.);
 	// Most crests are not breaking. They cost no more than the look at them.
-	if(shown>0.){
+	if(w.kept){
 		float high=w.high;
 		vec3 here=outline(w,clamp(j,5.,27.));
 		if(j<5.)here=vec3(-(2.+5./high)*pow(1.-j/5.,1.4),0.,0.);
 		else if(j>27.)here=vec3(w.end+(.4+8./high)*(j-27.)/3.,0.,0.);
 		float top=sea_at(w.at,w.bed,w.shore,seconds,0.).level;
 		vec2 p=w.at-w.out_*here.x*high,d=vec2(4.,0.);
-		float bed=base(p);
 		Shore under=shore_at(p);
+		float bed=min(base(p),under.sill+.6);
 		Swell sea=sea_at(p,bed,under,seconds,0.);
 		sea_point=vec3(p.x,mix(sea.level,top-high*(1.-here.y),here.z),p.y);
 		seaward=vec2(inland_at(p-d.xy)-inland_at(p+d.xy),inland_at(p-d.yx)-inland_at(p+d.yx))*.125;
@@ -153,6 +153,9 @@ float screen_margin(vec2 uv){
 #endif
 
 void fragment(){
+#ifdef BREAKER
+	if(fold.x<.004)discard;
+#endif
 	vec3 up=mat3(VIEW_MATRIX)*vec3(0.,1.,0.);
 	vec3 delta=VERTEX-view_hit(SCREEN_UV,INV_PROJECTION_MATRIX);
 	float thickness=length(delta);
@@ -351,6 +354,15 @@ void fragment(){
 	sea_color+=vec3(.003,.035,.027)*(max(0.,wave.level)+5.*max(0.,heave))*sea;
 	sea_color+=vec3(.004,.119,.115)*bar;
 	vec3 bog_color=mix(vec3(.145,.078,.033),vec3(.037,.042,.018),smoothstep(.03,.51,depth));
+	// The wall of a wave is drawn out in streaks of thicker and thinner water.
+	float steep=smoothstep(.08,.5,1.-n.y)*sea;
+	float streaks=.5*(broad.b-.5)+.45*(swell.b-.5)+.6*(fine.b-.5);
+#ifdef BREAKER
+	streaks=mix(streaks,1.5*(drawn.b-.5)+.9*(line.b-.5)+.9*(broad.b-.5)+.7*(swell.b-.5),strand.z);
+	steep=max(steep,strand.z);
+#endif
+	streaks=clamp(1.+steep*streaks,.35,1.7);
+	sea_color*=streaks;
 	vec3 tint=mix(sea_color,bog_color,silt);
 	vec3 plume=mix(vec3(.195,.118,.056),vec3(.092,.053,.021),silt);
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
@@ -362,7 +374,7 @@ void fragment(){
 	ROUGHNESS=mix(mix(.062,.27,smoothstep(18.,420.,span)),.72,foam);
 	SPECULAR=mix(.36,.17,foam);
 	// Light comes through the wall of a wave, and most of it through the top.
-	float thin=.6*clamp(.4*wave.level,0.,1.)*smoothstep(.08,.5,1.-n.y)*sea;
+	float thin=.6*clamp(.4*wave.level,0.,1.)*steep*streaks;
 	float alpha=smoothstep(.0,mix(.034,.115,sea),mix(depth,max(0.,ragged),sea));
 	// Sea haze: let the sky through before the mesh ends at the horizon.
 	alpha*=1.-smoothstep(700.,8600.,span);
@@ -372,7 +384,7 @@ void fragment(){
 	AO=1.-.4*fold.w;
 	AO_LIGHT_AFFECT=.6;
 	SPECULAR*=1.-.9*fold.w;
-	thin=max(thin,fold.z);
+	thin=max(thin,fold.z*streaks);
 #endif
 #ifndef STANDING_WATER
 	// Broken water is white on its far side as well.

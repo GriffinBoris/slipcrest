@@ -21,6 +21,7 @@ struct Throw {
 	float down;        // How far the hollow behind it has filled up, or never opened
 	float end;         // Where the trough begins, in heights ahead of the crest
 	float shown;       // How much of it is there to draw
+	bool kept;         // Or lies next to one that is, so the strip has to go on
 };
 
 vec4 post_at(float i){
@@ -41,12 +42,13 @@ Throw throw_at(float along,float number){
 	w.out_=normalize(post.zw);
 	w.at=post.xy+w.out_*(run-60.);
 	w.shown=0.;
+	w.kept=false;
 	w.crest=Crest(0.,0.,0.,0.);
 	// Most crests are out of reach, too small or not breaking yet. They end here.
 	if(run>piece.y-15. && run<piece.z+15.){
 		w.shore=shore_at(w.at);
 		float height=sets_at(w.shore,sea_storm(seconds));
-		if(1.27*height*roll.share>1.2){
+		if(1.27*height*roll.share>1.1){
 			for(int i=0;i<2;i++){
 				roll=roll_at(-w.shore.inland,dot(w.at,ALONG),t);
 				run=clamp(run-(roll.phase-phase)/roll.pace,-10.,330.);
@@ -54,7 +56,8 @@ Throw throw_at(float along,float number){
 				w.shore=shore_at(w.at);
 			}
 			roll=roll_at(-w.shore.inland,dot(w.at,ALONG),t);
-			w.bed=base(w.at);
+			// The foot of a rock breaks the sea, but the crest runs on into the stone.
+			w.bed=w.shore.sill;
 			height=sets_at(w.shore,sea_storm(seconds));
 			w.crest=shoaled(height*roll.share,height,shoal_at(w.shore,w.bed,tide),0.);
 			w.high=max(.01,w.crest.high);
@@ -64,6 +67,7 @@ Throw throw_at(float along,float number){
 			w.down=1.-hollow_of(w.crest);
 			w.end=max(1.15,2.4*w.line.width/(w.pace*w.high));
 			w.shown=smoothstep(0.,.08,w.crest.curl)*smoothstep(3.,1.5,abs(roll.phase-phase)/roll.pace);
+			w.kept=w.crest.over>.8 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(w.crest.coming);
 		}
 	}
 	return w;
