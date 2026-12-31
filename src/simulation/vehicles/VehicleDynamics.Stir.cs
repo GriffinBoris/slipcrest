@@ -48,7 +48,8 @@ public partial class VehicleDynamics
             else if (tire.front) leftWake = wet.Height;
             var motion = Velocity + Spin.Cross(hub + Vector3.Up * (float)wet.Center) - current;
             double along = motion.Dot(left.Cross(Vector3.Up));
-            var push = Stroke(tire, wet, along, motion.Dot(left), -motion.Dot(face));
+            // Water that gives way over a near bed is thrown all the same, and that shows.
+            var push = Stroke(tire, wet with { Free = 1 }, along, motion.Dot(left), -motion.Dot(face));
             stirs[i] = new(new(at.X, (float)wash.Surface, at.Z), motion, wash.Flow, wash.Depth, wet.Height, tire.width,
                 push.Heap, push.Across, Max(0, push.Thrust), tire.speed * tire.radius - along);
         }
