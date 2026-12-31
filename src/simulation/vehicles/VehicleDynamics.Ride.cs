@@ -13,13 +13,16 @@ public partial class VehicleDynamics
     // turn the front wheel. Edge is how well the front tire holds sideways, against
     // what it holds ahead, and Tail the same for the rear one. The further Tail is
     // above Edge, the wider the machine turns and the harder it is to spin. Loose
-    // is what the drift lever leaves of Tail. Give is how far loose sand is sheared
-    // under a tire before it holds, in metres. The further, the more the machine
-    // floats. Swing is how much heavier it is to turn round than its parts are, so
-    // that a slide grows and ends slowly enough for a thumb to catch it. Brace is
-    // what holds the body level across an axle besides its bar, as a share of the
-    // spring. Drive is the pull at the wheel against the rated one, and Split the
-    // share of it that goes to the front axle.
+    // is what the drift lever leaves of Tail. Fold is how much of the side grip a
+    // tire does not gain once it carries more than at rest. All of it keeps a cage
+    // from tripping over its own wheels on flat sand. Give is how far loose sand is
+    // sheared under a tire before it holds, in metres. The further, the more the
+    // machine floats. Swing is how much heavier it is to turn round than its parts
+    // are, so that a slide grows and ends slowly enough for a thumb to catch it.
+    // Brace is what holds the body level across an axle besides its bar, as a share
+    // of the spring. Drive is the pull at the wheel against the rated one, Split the
+    // share of it that goes to the front axle, and Cut how much of a wheel's own a
+    // driver takes from the inner and gives to the outer one in a turn.
     // Then what the brakes hold in front and behind, in newton metres, and what the
     // drift lever holds behind. The rear one is weak, since a rear wheel that locks
     // under full braking lets the tail come round. Ease is the share of the front
@@ -30,15 +33,15 @@ public partial class VehicleDynamics
     // torque they keep a machine on two wheels upright with, as a share of its weight
     // on its height. Throw is how hard they turn it in the air, in rad/s², and Whirl
     // the fastest, in rad/s.
-    private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Give, double Swing,
-        double Brace, double Drive, double Split, double Front, double Ease, double Rear, double Lever,
+    private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Fold, double Give, double Swing,
+        double Brace, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
         double Reach, double Hang, double Hold, Vector3 Throw, double Whirl);
     private static readonly Handling[] Handlings =
     [
-        new(.5, .95, 1.4, 1.2, .06, 2.3, 0, 1.07, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
-        new(.37, .85, 1.2, .8, .024, 1.3, 1, 1, 0, 400, .6, 120, 260, .28, .3, 0, new(11, 5, 6), 3.8),
-        default,
-        new(.37, .9, 1.45, .9, .026, 1.5, 1, .85, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4)
+        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
+        new(.37, .85, 1.2, .8, 0, .024, 1.3, 1, 1, 0, 0, 400, .6, 120, 260, .28, .3, 0, new(11, 5, 6), 3.8),
+        new(.39, .88, 1.7, 1, 1, .012, 1.6, 3, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
+        new(.37, .9, 1.45, .9, 0, .026, 1.5, 1, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4)
     ];
     // What a turn in the air loses in a second once the rider lets it be. Half of
     // it is gone after .45 s.
@@ -97,7 +100,13 @@ public partial class VehicleDynamics
         BarInput = Mix(BarInput, -turn, 1 - Exp(-_dt * 10));
         Steer = BarInput * handling.Lock;
         Tuck = Mix(Tuck, Clamp(Abs(_speed) / 35 + pitch * .38, 0, 1), _dt * 6);
+        // Whoever sits in a cage has no weight to throw about. They hold the wheel on the
+        // inside of the turn with a brake of its own, and its pull goes to the other one.
+        // The faster they go, the sooner they let go of it once the tail slides.
+        double tail = (Velocity + Spin.Cross(Orientation.Z * _wheels[^1].anchor.Z)).Dot(Orientation.X);
+        _cut = handling.Cut * BarInput * Max(0, 1 - Abs(tail) * Velocity.Length() / 70);
     }
+    private double _cut;
 
     // The gas opens the engine, and what the crank gives reaches the axle through
     // a clutch that slips until the revs have come up.
@@ -152,11 +161,12 @@ public partial class VehicleDynamics
     }
 
     // What one wheel gets of the torque. The differentials share it out the same
-    // however fast each wheel turns.
+    // however fast each wheel turns, but for a driver who holds one of them.
     private double Share(Tire w)
     {
-        double split = Handlings[_kind].Split;
-        return (w.front ? split : 1 - split) / (_quad ? 2 : 1);
+        ref readonly var handling = ref Handlings[_kind];
+        double split = w.front ? handling.Split : 1 - handling.Split;
+        return split / (_quad ? 2 : 1) * (1 - _cut * Sign(w.anchor.X));
     }
 
     // The share of the torque that boost, heat and damage leave.

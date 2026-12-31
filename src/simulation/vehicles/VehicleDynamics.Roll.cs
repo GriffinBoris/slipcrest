@@ -84,7 +84,8 @@ public partial class VehicleDynamics
             else if (w.front) leftWake = wet.Height;
 
             double share = Share(w), drive = torque * share;
-            double brake = w.front ? handling.Front * Brake * (1 - handling.Ease * Abs(BarInput)) : handling.Rear * Brake + handling.Lever * Drift;
+            double brake = w.front ? handling.Front * Brake * (1 - handling.Ease * Abs(BarInput))
+                : handling.Rear * Brake + handling.Lever * Drift * (1 + _cut * Sign(w.anchor.X));
             w.roost = default;
             w.slip = w.shear = w.plow = w.lateral_slip = 0;
             w.strike = Max(0, w.strike - _dt * 7);
@@ -141,6 +142,7 @@ public partial class VehicleDynamics
                 double friction = hold * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, Drift);
+                edge *= 1 - handling.Fold * Max(0, 1 - _rest / Max(_rest, load));
                 // Spinning, a buried tread throws the sand it stands in behind it.
                 double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * (1 - .8 * mud) * Min(1, load / _rest);
                 // Lugs that reach the ground under the mud push ahead. Across, the film decides.

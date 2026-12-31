@@ -287,7 +287,7 @@ func test_driving():
 	root.add_child(g)
 	expect(g.riders[0].classic and g.value("Driving") == "Classic", "classic driving to begin with")
 	g.layout = 2
-	g.selection = [0, 2]
+	g.selection = [0, 5]
 	g.home.enter(g, "Multiplayer")
 	g.home.enter(g, "Split screen")
 	g.press(-2, "ok")

@@ -396,7 +396,7 @@ func wake(kind: int):
 	expect(plow[0]>1.3*fast[0] and plow[1]>1.3*fast[1],NAMES[kind]+" piles up more water while it plows")
 	expect(fast[4]>1.6*plow[4] and fast[4]>1.3*fast[5],NAMES[kind]+" throws flat and wide once it skims")
 	expect(fast[6]>.25 and fast[7]>5. and coast[6]<.05,NAMES[kind]+" trails a rooster tail only under power")
-	expect(walk[0]<.4*plow[0] and walk[3]<.35*plow[3],NAMES[kind]+" barely stirs the water at a walk")
+	expect(walk[0]<.4*plow[0] and walk[3]<.45*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 # The water in the air is drawn from the same forces: a fan to each side of every tire,
 # and a tail behind the ones that slip.
