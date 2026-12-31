@@ -196,6 +196,29 @@ public partial class PassageFixture : RefCounted
 
     private static double Ground(double x, double z) => Simulation.Terrain.Island.Height(x, z);
 
+    /// <summary>The corner of the openings that the walls of each landmark know, less the
+    /// corner of its own tunnels.</summary>
+    public Vector2[] Openings(Node parent)
+    {
+        var landmarks = new Landmarks();
+        parent.AddChild(landmarks);
+        List<Vector2> off = [];
+        foreach (var name in Tunnels)
+        {
+            var site = Landmarks.Sites.First(entry => entry.Model == name);
+            var model = new LandmarkModel(name);
+            var passage = Landmarks.Dig(model, Landmarks.Pose(site.At, site.Yaw, Ground), Ground);
+            landmarks.Raise(site, model, Ground, Landmarks.Soil, passage);
+            if (passage.Holes.Length == 0) continue;
+            var walls = landmarks.GetChild(-1).GetChildren().OfType<MeshInstance3D>().Select(part => (ShaderMaterial)part.MaterialOverride)
+                .First(paint => paint.Shader.ResourcePath.EndsWith("relic.gdshader"));
+            var frame = walls.GetShaderParameter("hole_frame").AsVector4();
+            off.Add(new Vector2(frame.X, frame.Y) - passage.Bounds.Grow(1).Position);
+        }
+        landmarks.Free();
+        return [.. off];
+    }
+
     public string[] Tunnels => [.. Landmarks.Sites.Where(site => new LandmarkModel(site.Model).Bores.Length > 0).Select(site => site.Model)];
 
     /// <summary>One landmark with tunnels on the island: the rock over its roofs, the

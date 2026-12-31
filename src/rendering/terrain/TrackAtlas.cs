@@ -140,6 +140,8 @@ public partial class TrackAtlas : RefCounted
     }
 
     private readonly Window _near = new(), _far = new();
+    // Pools of its own for a view that shares, made before the ride, for when the riders part.
+    private TrackAtlas? _spare;
     private readonly float[] _indices = new float[Far * (Near + Far)];
     private readonly byte[] _bytes = new byte[Far * (Near + Far) * 4];
     private readonly Dictionary<Vector2I, Image> _reduced = [];
@@ -164,6 +166,8 @@ public partial class TrackAtlas : RefCounted
         {
             _near.Pool = shared._near.Pool;
             _far.Pool = shared._far.Pool;
+            _spare = new();
+            _spare.Allocate();
         }
         else Allocate();
     }
@@ -325,7 +329,8 @@ public partial class TrackAtlas : RefCounted
             // Two disjoint, densely tracked regions can exceed one camera's
             // capacity. Only the requesting view changes textures.
             Detach();
-            Allocate();
+            if (_spare == null) Allocate();
+            else (_near.Pool, _far.Pool, _spare) = (_spare._near.Pool, _spare._far.Pool, null);
             return Sync(model, center, revision, true);
         }
         if (!_near.Changed && !_far.Changed) return false;

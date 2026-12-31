@@ -19,7 +19,6 @@ void vertex(){
 		patch_id=id;
 		flown.x*=abs(dot(face,ray));
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
-		if(flown.x<.004) VERTEX=vec3(0.);
 	}
 }
 

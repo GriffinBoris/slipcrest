@@ -331,7 +331,12 @@ public partial class WheelSpray
         var dust = (ShaderMaterial)Dust.MaterialOverride;
         dust.SetShaderParameter("drift", lay.Drift);
         dust.SetShaderParameter("body_ball", lay.Body);
-        foreach (var slice in _slices.Append(_shade).Append((ShaderMaterial)Lumps.MaterialOverride).Append((ShaderMaterial)Water.MaterialOverride))
+        foreach (var slice in _slices) Lean(slice, lay);
+        Lean(_shade, lay);
+        Lean((ShaderMaterial)Lumps.MaterialOverride, lay);
+        Lean((ShaderMaterial)Water.MaterialOverride, lay);
+
+        static void Lean(ShaderMaterial? slice, in Lay lay)
         {
             slice?.SetShaderParameter("wind", lay.Wind);
             slice?.SetShaderParameter("middle", lay.Middle);

@@ -493,7 +493,7 @@ public partial class DesertSky : Node3D
         {
             return;
         }
-        if (shimmer && env.SsaoEnabled && new GArray { 0, CYCLE }.Contains(climate))
+        if (shimmer && env.SsaoEnabled && climate is 0 or CYCLE)
         {
             front.W = (float)Mathf.SmoothStep(.18, .73, sun_dir.Y);
         }

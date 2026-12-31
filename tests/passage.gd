@@ -56,6 +56,9 @@ func run():
 			expect(r.sill < .02, "%s: the floor meets the hill at its mouths" % name)
 			expect(lab.Thrown(name) == 0, "%s: the camera of a replay stays inside" % name)
 		expect(lab.Floating == 0, "nothing stands where the ground is cut away")
+		var off: PackedVector2Array = lab.Openings(root)
+		print("  openings ", off)
+		expect(off.size() > 1 and Array(off).all(func(gap): return gap.length() < .01), "the walls of every landmark know its own openings")
 		for name in lab.Models:
 			r = lab.Watch(root, name)
 			print("  ", name, " ", r)

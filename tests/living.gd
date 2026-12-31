@@ -179,10 +179,25 @@ func animation(sand):
 	view.free()
 
 
+# The camps on the skyline follow the second rider while the first one stands still.
+func skyline(sand):
+	var view := Life.new()
+	root.add_child(view)
+	var bare: int = view.get_child_count()
+	var counts := []
+	for eyes in [[fort,fort],[fort,field],[field,fort]]:
+		for i in 200: view.step(sand,eyes,[])
+		await process_frame
+		counts.append(view.get_child_count()-bare)
+	expect(counts[1]>counts[0] and counts[1]==counts[2],"far camps around either rider, %s" % [counts])
+	view.free()
+
+
 func run():
 	var sand = SandApi.Create(0)
 	streaming(sand)
 	fixtures(sand)
 	animation(sand)
+	await skyline(sand)
 	print("Living desert: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
