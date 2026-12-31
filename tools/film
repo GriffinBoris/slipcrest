@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
     fleet) scene=fleet_launch frames=790 proof='Fleet launch PASS' start=0 length=24 ;;
-    mx) scene=mx_launch frames=335 proof='MX launch PASS' start=.333333 length=8 ;;
+    mx) scene=mx_launch frames=335 proof='MX launch PASS' start=0.333333 length=8 ;;
     rescue) scene=rescue frames=515 proof='Rescue preview: 2 wins' start=0 length=16.1 ;;
     *) echo "usage: tools/film fleet|mx|rescue" >&2; exit 2 ;;
 esac
