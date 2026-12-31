@@ -383,7 +383,9 @@ def descent(isle, tracks):
     for k, (s, u, edge, line) in enumerate(ways):
         braid = 7.5 * noise(60, 711 + k, 1, .5, s, np.full_like(s, 9)); wide = [1.2, 2, 2, 1.4, 2.2, 4.2, 3.6][k]; there = smooth(0, 10, s) * smooth(0, 10, len(line) - 1 - s)
         worn = smooth(1.6, -1.2, np.abs(u) - wide + .8 * n8 + .5 * n20); beside_ = smooth(1.3, -.8, np.abs(u - braid) - 1.1 + .7 * n8) * smooth(-.6, .5, n50 + .4 * n20)
-        w.paint(np.maximum(worn, .6 * beside_) * (1 - .6 * dune) * .85, [.455, .418, .375], GRAVEL, loose=.15); w.paint(smooth(4, -1, np.abs(u) - wide - 1.5 + n8), growth=0, wear=.9)
+        # The rough one starts in the shade of the rim. Wheels have rubbed it paler there, between darker edges, or one would not see where it goes.
+        shaded = (k == 0) * smooth(330, 230, s); worn = np.maximum(worn, shaded * there * smooth(1.2, -.8, np.abs(u) - 2.4 + .7 * n8)); w.paint(shaded * there * smooth(9, 4, np.abs(u) + 1.5 * n8) * .6, [.105, .098, .095])
+        w.paint(np.maximum(worn, .6 * beside_) * (1 - .6 * dune) * .85, [.455, .418, .375], GRAVEL, loose=.15); w.paint(shaded * worn, [.66, .62, .55]); w.paint(smooth(4, -1, np.abs(u) - wide - 1.5 + n8), growth=0, wear=.9)
     w.store(); return [line[::2] for *_, line in ways]
 
 
