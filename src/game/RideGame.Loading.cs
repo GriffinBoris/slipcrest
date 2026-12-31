@@ -64,6 +64,7 @@ public partial class RideGame
             {
                 _cover.Visible = false;
                 prefs.last_frame_us = (long)Time.GetTicksUsec();
+                ReportLost();
             }
             return;
         }
@@ -100,6 +101,7 @@ public partial class RideGame
         ClearSamples();
         _fade = 0;
         _cover!.Visible = false;
+        ReportLost();
     }
 
     // Retain the requested resources so subsequent loads in constructors,
