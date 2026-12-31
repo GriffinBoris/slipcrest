@@ -17,16 +17,18 @@ Metres. X runs east, Z runs south, Y up. Mean sea level is Y = 0. The survey cov
 | Lantern Key | 2560, -2640 | A lighthouse on an islet. A sandbar joins it to the spit at 2050, -2250 when the tide is low. |
 | Heron Flats | -120, -1500 | A shallow bay with mudflats and mangroves, which the tide covers. |
 | Fern River | -880, -150 … -140, -1100 | A stream you can drive in, through wet woods. |
+| Fern Swamp | -620 … -170, -1200 … -1020 | The mouth of the river, flooded. Brown pools from ankle to axle deep, reeds, tussocks, dead trees and fallen logs. The Drowned Road winds through on firm ground, and three lower ways dip under the water. The tide reaches the outer edge. |
 | The Cauldron | -1520, 120 | A volcano open to the sea on the west, with a black beach inside. You reach it over the rim, by skimming in from the sea, or through a lava tube. |
 | Battery Point | -2300, -950 | Cliffs with an abandoned gun battery and connected tunnels. |
 | Blackreach | -2250, 1550 | Broken lava, sea stacks and a blowhole. The biggest waves, sets of 6 m, curl over a reef about 100 m out. |
 | Old Saltworks | -1330, 2000 | Evaporation pans, salt heaps and pump mills. |
 | Painted Slots | -600 … 1100, 1250 … 2250 | Sandstone mesas cut by drivable slot canyons. A natural bridge spans the Slot Run at 133, 1627. |
 | Kite Field | 60, 670 | A grass plain with a disused airstrip, one kilometre from -350 to 640 along Z = 800, and a hangar to drive through. |
+| Gravel Pit | -150, 335 | Dug into the foot of the hill north of Kite Field. On its floor lies a loop of one kilometre with two tabletops, a double, a step up, whoops and banked turns. Three climbs of different steepness lead up the walls, a hole holds deep mud, and an old conveyor and its screen still stand. One comes in over the haul road from the Rim Road or straight from the field. |
 
 ## Survey files
 
-`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
+`python3 tools/island/bake.py` writes `assets/island/` in under a minute. `tools/island/shape.py` holds the landforms, `wind.py` grows the dunes in three sizes under several winds, `surf.py` shapes the bars and the reef that waves break on, `places.py` digs and builds the pit, the swamp, the soft borders and the jumps, and `bake.py` adds the materials, streams and file formats. The formats below are fixed. Their contents will keep improving, so never hard-code a height or copy numbers out of a file.
 
 Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j.
 
@@ -42,7 +44,15 @@ Sample (i, j) of every file lies at X = -4096 + step · i, Z = -4096 + step · j
 | `fronts.bin` | list | i32 count, i32 points in each line, then X, Z, the way out to sea and the nearest and farthest distance from the shore at which a wave can curl, as f32. The points lie 3 m apart and 60 m off the shore |
 | `tracks.bin` | list | i32 count, i32 points in each track, then X, Z and height of every point as f32, 2 m apart |
 
-The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them. Races, the map screen and roadside things can follow them.
+The tracks are the easiest ways between places for a machine. They wear the ground (`tint.bin`) and turn into shelf roads on steep slopes. No bend is tighter than about 10 m, fords are at most 45 cm deep, and a track that joins an earlier one ends at the junction. Their number and order are fixed, because names and rooms count on them: the first 24 have a name, a time and a bit in the room beacon. Lines after those, such as the climbs of the pit and the inner ways of the swamp, are only worn into the ground. Races, the map screen and roadside things can follow them.
+
+`places.py` runs last, on the finished ground, so it moves no track. A place works on a `Window` of the survey, changes heights and water in it and paints materials over masks. Three things are worth knowing:
+
+- Two metres are fine enough for a jump. The filter rounds a lip over some three metres, which is what wheels do to one anyway. `jump()` gives a take-off, a top and a landing by the metre. The landing has to fall as steeply as a machine does at the speed the run-up allows, so ride it before you believe it.
+- `LEAPS` lists the seventeen jumps on the tracks. Each is a knoll that the track runs over, for one direction, with a way round on the lower side. From the other side one rolls down it.
+- `fray` softens borders. It fetches the materials near the edge of a region from somewhere else nearby, so tongues, bays and patches form and the plants go with them. Heights stay.
+
+Water in `water.bin` spreads 12 m past its own edge at load, so that waves of the surface have no gap at the bank. A bank therefore has to stay above the level for that distance.
 
 Streams cut the mountains while the soil between them creeps downhill (`erode` in `land.c`). Together they space the valleys and round the spurs. Without the creep every trickle cuts a slot one cell wide. Sand drinks small streams, so the dunes and the long beach have no channels. The dunes grow in parallel with that. `shape.py` says where the sand lies and how each wind blows, and the tracks avoid the slip faces. Land and sea bed cross over along the coast itself, not along the grid.
 
