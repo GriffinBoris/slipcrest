@@ -231,7 +231,7 @@ public partial class RideGame
                 // spawn() takes the ground contact below the center of mass.
                 // Saving the center itself shifts the start downhill on each retry.
                 Vector3 foot = m.p - m.basis.Y * (float)m.com;
-                markers.Add(new GArray { new Vector2(foot.X, foot.Z), Math.Atan2(m.basis.Z.X, m.basis.Z.Z) });
+                markers.Add(new GArray { new Vector2(foot.X, foot.Z), Math.Atan2(m.basis.Z.X, m.basis.Z.Z), (double)m.p.Y });
             }
             saved_marks = markers.Duplicate(true);
             save_tracks();
