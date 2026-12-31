@@ -79,7 +79,7 @@ void vertex(){
 	crumb=1.-smoothstep(.015,.06,radius);
 	if(radius>.0007){
 		vec2 cover=lump_cover(p,land,lean_at(p,0.))*(1.-smoothstep(.001,.017,abs(cut)))*(1.-pressure_at(p));
-		h=surface_at(p,land,cut,dist)+lump_lift(p,cover,cut,crumble(land),dist,.03);
+		h=surface_at(p,land,cut,dist)+lump_lift(p,cover,broken(land,cut,0.),dist,.03);
 		float a=TAU*grain(seed-7.);
 		vec2 turn=vec2(cos(a),sin(a));
 		vec3 v=VERTEX;

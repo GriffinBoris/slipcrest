@@ -38,7 +38,7 @@ public partial class VehicleDynamics
 
     // The sand yields under the load the tire really puts on it. Reach is how
     // far the tire overlaps the undisturbed bed.
-    public double Sink(Tire w, double reach, double approach, double cohesion, double cut, bool driven)
+    public double Sink(Tire w, double reach, double approach, double cohesion, double mud, double bottom, bool driven)
     {
         double previous = w.sink, width = w.width, area = w.area, radius = w.radius, loose = w.loose;
         double speed = w.speed, caught = w.caught;
@@ -55,12 +55,23 @@ public partial class VehicleDynamics
         depth *= (1 + .31 * give) * (1 - .22 * cohesion);
         _powder = Smooth(.67, .97, loose) * (1 - cohesion) * (1 - Smooth(4, 14, pace));
         depth += .029 * _powder * Smooth(.32, 1.5, stress) * Smooth(.4, 4.8, spin);
-        depth += caught * (.032 + .058 * loose);
+        depth += caught * (.032 + .058 * loose) * (1 - mud);
         depth += .063 * loose * Smooth(2, 9, -approach);
-        depth = Min(depth, Min(radius * .39, Max(0, reach)));
+        double slow = mud * (1 - Smooth(2, 12, pace));
+        depth = Min(depth * (1 + .25 * slow), Min(radius * (.39 + .08 * slow), Max(0, reach)));
         double rate = depth > previous ? 13 + 6 * give : 8 - 3 * give;
         rate += Min(21, Abs(approach) * 4 + pace * .67);
-        return Mix(previous, depth, 1 - Exp(-rate * _dt));
+        double sink = Mix(previous, depth, 1 - Exp(-rate * _dt));
+        if (mud > 0)
+        {
+            // Mud goes on creeping from under a wheel that stands, faster where it is
+            // stirred, and lets it up again only as it rolls out of its own hole.
+            double most = Max(depth, Min(radius * Swallow, bottom));
+            double last = Mix(depth, most, Min(1, w.force / _rest) / (1 + 2 * pace));
+            double creep = Mix(previous, last, 1 - Exp(-(previous < last ? .8 + .1 * spin : pace / radius) * _dt));
+            sink = Mix(sink, Min(previous < depth ? Max(sink, creep) : creep, Max(0, reach)), mud);
+        }
+        return sink;
     }
 
     // How much lower its load holds the axle than the weight at rest does.
@@ -87,7 +98,7 @@ public partial class VehicleDynamics
     // Water pushes on the same wheel, so the leg feels it as it feels the ground,
     // and rising is how fast the body leaves it. Returns the mean push of the
     // ground and leaves those of the leg and the water in Strut and Float.
-    private double Carry(Tire w, double reach, double leaving, double up, double lean, in WaterPush water, double rising)
+    private double Carry(Tire w, double reach, double leaving, double up, double lean, double cling, in WaterPush water, double rising)
     {
         const int Steps = 4;
         ref readonly var hub = ref Hubs[_kind];
@@ -114,7 +125,9 @@ public partial class VehicleDynamics
             // packed, so a tire that comes up again is not thrown.
             double pack = Mix(w.loose * Yield * Max(0, squash - Bearing * flat),
                 Max(w.loose * Max(0, squash - flat), Folded * Max(0, squash - 2 * flat)), Clamp(opening * 3, 0, 1));
-            ground = squash > 0 ? Max(0, rubber * (squash - pack + crush) - yielding * opening) : 0;
+            // Mud holds on to a tire that is pulled out of it.
+            double pull = cling * weight * Clamp(opening * 4, 0, 1);
+            ground = squash > 0 ? Max(-pull, rubber * (squash - pack + crush) - yielding * opening) : -pull;
             // Spring and damper firm up near full bump. The bar moves load from the
             // inside wheel to the outside one and adds none of its own.
             double deep = Max(0, x) / w.travel;
@@ -152,11 +165,11 @@ public partial class VehicleDynamics
         }
         w.compression = x;
         w.hop = rate;
-        return Min(load, _rest * 25);
+        return Clamp(load, 0, _rest * 25);
     }
 
     private readonly record struct Patch(bool Driven, double Loose, double Depth, double Slip,
-        double Along, double Side, double Area, double Plow, double Load, double Cohesion, double Flow, double Mud)
+        double Along, double Side, double Area, double Plow, double Load, double Cohesion, double Flow, double Mud, double Hold)
     {
         public double Trench => Smooth(.004, .135, Depth);
     }
@@ -180,17 +193,6 @@ public partial class VehicleDynamics
         new(1.26, 1.05, 5, .13, .265, .70, 2.1, 4.7, 5),
         new(1.28, 1.00, 12.5, .13, .275, .70, 1.2, 4.3, 3.3),
         new(1.26, 1.00, 12, .14, .28, .70, 1.3, 4.2, 3.3)
-    ];
-
-    // Mud is a film of slurry over a sticky body. Film is the friction of a
-    // clogged tread, Lug what it gains once it turns fast enough to throw the
-    // clay out, Side its grip across the film and Suck the pull on a tire that
-    // barely moves. Speed carries a machine through that pull.
-    private readonly record struct Mire(double Film, double Lug, double Side, double Suck);
-    private static readonly Mire[] Mires =
-    [
-        new(.30, .46, .33, .08), new(.29, .48, .34, .12), new(.28, .52, .33, .08),
-        new(.30, .48, .35, .09), new(.29, .54, .33, .10), new(.29, .58, .33, .11)
     ];
 
     // One pass packs the floor of a rut. It then carries more weight, but the
@@ -264,13 +266,11 @@ public partial class VehicleDynamics
         mu += (p.Area - 1) * p.Loose * .21;
         if (p.Mud > 0)
         {
-            ref readonly var mire = ref Mires[_kind];
             // Narrow grooves of a hardpack tire clog first.
             double tread = _tread == 2 ? .8 : _tread == 1 && p.Driven ? 1.12 : 1;
-            double clear = Smooth(3, 11, Abs(p.Slip + p.Along));
-            mu = Mix(mu, tread * (mire.Film + mire.Lug * clear), p.Mud);
-            lateral = Mix(lateral, tread * mire.Side, p.Mud);
-            Resistance = Mix(Resistance, .05 + (.42 * p.Plow + mire.Suck) * (1 - .8 * Smooth(1, 10, Abs(p.Along))), p.Mud);
+            mu = Mix(mu, tread * p.Hold, p.Mud);
+            lateral = Mix(lateral, tread * Film, p.Mud);
+            Resistance = Mix(Resistance, .04, p.Mud);
         }
         return (mu, bite, lateral);
     }
@@ -294,7 +294,7 @@ public partial class VehicleDynamics
         // finds hold there.
         double still = Smooth(.7, .97, Abs(p.Slip) / (Abs(p.Slip) + _turn.GroundSpeed + .3));
         double fill = Smooth(.16, .66, p.Depth);
-        mu *= 1 - .8 * still * fill * Smooth(3, 12, Abs(p.Slip));
+        mu *= 1 - .8 * still * fill * Smooth(3, 12, Abs(p.Slip)) * (1 - p.Mud);
     }
 
     // Share of the side grip used at a slip of so many knees, and the reverse.
@@ -344,10 +344,10 @@ public partial class VehicleDynamics
     }
 
     public Vector2 Traction(bool driven, Vector4 layers, double depth, double slip, double side, double along,
-        double area, double plow, double load, double cohesion, double flow, double mud, double cover, double salt, Vector3 plane,
+        double area, double plow, double load, double cohesion, double flow, double mud, double hold, double cover, double salt, Vector3 plane,
         double treadLoss, double edge, double previousSide, double caught, double berm, Vector3 forward, double engine)
     {
-        var p = new Patch(driven, layers.X, depth, slip, along, side, area, plow, load, cohesion, flow, mud);
+        var p = new Patch(driven, layers.X, depth, slip, along, side, area, plow, load, cohesion, flow, mud, hold);
         var (mu, bite, grip) = Material(p, cover, salt, layers.W, plane.Y, treadLoss);
         if (driven) Driven(p, ref mu, ref bite);
         double support = Support(p);
@@ -362,7 +362,7 @@ public partial class VehicleDynamics
         // digs most of that wedge away.
         double angle = Abs(side) / Max(2, Abs(along));
         double facing = Abs(side) / Sqrt(side * side + along * along + .25);
-        double shove = support * Holds[_kind].Plow * plow * plow * facing * (1 - .55 * mud);
+        double shove = support * Holds[_kind].Plow * plow * plow * facing * (1 - mud);
         shove += support * .38 * berm * Smooth(.05, .4, angle);
         if (driven) shove *= 1 - (.6 + .4 * Pivot) * (1 - Abs(side) / Sqrt(side * side + slip * slip + .01)) * Smooth(1, 6, Abs(slip));
         lateral += Clamp(edge, -.37, .37) * load * .58 * p.Trench * (1 - .9 * p.Flow);

@@ -16,6 +16,9 @@ public readonly record struct Wash(double Mud, double Depth)
     public Vector2 Shear { get; init; }
     /// <summary>How wet the ground is, from 0 to 1.</summary>
     public double Moisture { get; init; }
+    /// <summary>How far down the mud goes until the ground below it carries. A damp
+    /// patch is only greasy on top.</summary>
+    public double Bottom => Mix(.05, .24, Smooth(.4, 1, Mud));
     /// <summary>Wet sand that carries a tire, and the grip that wet rock takes away.</summary>
     public double Beach { get; init; }
     public double Slick { get; init; }

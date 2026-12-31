@@ -1,6 +1,6 @@
 # Riding the island
 
-In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 13 starts share the same terrain and tracks.
+In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 16 starts share the same terrain and tracks.
 
 ## Find a line
 
@@ -18,7 +18,10 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | Old Saltworks | Open the throttle on the salt. |
 | Painted Slots | Thread the canyons between the sandstone mesas. |
 | Kite Field | Take any of the tracks that meet here, or choose **Half-mile drag** in the garage for a timed run on the airstrip. |
-| Ash Dunes | Ride loose black sand on the lava plain. |
+| Ash Dunes | Ride loose black sand on the lava plain. Hot pools lie to the east, and every 170 seconds the great geyser among them throws whoever stands on it into the air. |
+| Gravel Pit | Ride the motocross loop on the floor, then try the three climbs up the walls. |
+| Fern Swamp | Stay on the grassy backs between the pools, or find out how deep the mud gets. |
+| Cauldron Rim | Pick one of three ways from the volcano down to the sea. Change over wherever they meet. |
 
 ## Places and trails
 
@@ -26,7 +29,7 @@ Open **Pause → Map**. Weather and sandworms are under **Pause → Island**. On
 
 Every 8 minutes a sandstorm forms over the sea in the north or over the dunes, wanders across the island for two and a half minutes and falls apart. Each one starts somewhere else and goes its own way, down the Long Beach, over Heron Flats or out over the canyons and the Ash Dunes. The mountains and most of the woods stay clear. You can see the wall coming, hear it and follow it on the map. You get a warning only if you are in its way, and you can ride around it. Inside you get a gale, dim light and about a hundred metres of sight, and the storm fills in your tracks. It moves at 51 mph, so a fast machine can outrun it. Choose **Sandstorm** as the weather to ride in one that never passes.
 
-The 22 tracks between places run in either direction. Select one and press **Y / R** to reverse the elevation profile and starting point. Ride into it from the junction. The clock starts 12 m in, so you can turn or line up first. Stay within 15 m of the route and ride through the far timing line. Where two tracks share a road out of a junction, the clock follows the one you turn onto. Times are kept by vehicle and direction.
+The 24 named tracks run in either direction. Select one and press **Y / R** to reverse the elevation profile and starting point. Ride into it from the junction. The clock starts 12 m in, so you can turn or line up first. Stay within 15 m of the route and ride through the far timing line. Sixteen jumps sit on the tracks, each with a pale, worn take-off and a way around it. Where two tracks share a road out of a junction, the clock follows the one you turn onto. Times are kept by vehicle and direction.
 
 ## Ride together
 

@@ -46,6 +46,8 @@ Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamic
 
 `surf_ride` meets small and big waves with all six machines, broadside and early over the top. After changing the waves run it with `swell`, and `sea_match`, which compares the picture with the physics.
 
+After changing mud run `mud`, `digging`, `avalanche`, `rolling`, `water` and `ford_sync`. `mud` rides every machine, and the dirt bike with both ways of driving, over wet and damp clay, from there onto sand and dirt, and over wet forest floor. It prints how deep they sink, how long each way out takes and how far they turn. No machine may stay stuck.
+
 After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `surf_ride`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop, the turning circle and what comes of a fall onto the water. Name the parts and the machines you want:
 
 ```sh
