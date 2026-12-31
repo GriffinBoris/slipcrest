@@ -82,7 +82,7 @@ def fray(isle, regions, still):
     j, i = np.nonzero(near * (1 - still) > .01); m = (near * (1 - still))[j, i] / CELL; layers = (*isle.share, *(isle.tint[..., k] for k in range(3)), isle.moisture, isle.loose, isle.growth); found = np.zeros((len(layers), len(i)), 'f4')
     part = np.stack([np.exp(2.6 * noise(38, 531 + way, 3)[j, i]) for way in range(3)]); part /= part.sum(0)
     for way in range(3):
-        x, y = (np.clip(from_ + m * sum(a * noise(wave, 401 + 40 * way + 10 * k + n, 2)[j, i] for n, (wave, a) in enumerate(((280, 125), (100, 72), (36, 30), (13, 10)))), 0, N - 1.01) for k, from_ in enumerate((i, j)))
+        x, y = (np.clip(from_ + m * sum(a * noise(wave, 1301 + 40 * way + 10 * k + n, 2)[j, i] for n, (wave, a) in enumerate(((280, 125), (100, 72), (36, 30), (13, 10)))), 0, N - 1.01) for k, from_ in enumerate((i, j)))
         c, r = x.astype(int), y.astype(int); f, g = x - c, y - r
         for a, into in zip(layers, found): into += ((a[r, c] * (1 - f) + a[r, c + 1] * f) * (1 - g) + (a[r + 1, c] * (1 - f) + a[r + 1, c + 1] * f) * g) * part[way]
     for a, new in zip(layers, found): a[j, i] = new
@@ -244,14 +244,14 @@ def leaps(isle, tracks, drift):
         crown = 1 + .085 * np.clip(u - 4, 0, 8) + .3 * big * smooth(5, 11, u); edge = smooth(-9.5, -4, u + 1.3 * mid) * smooth(28, 12, u + 5 * big + 2 * mid); body = lie * crown * edge
         body += (.35 * mid + (.16 + .3 * rock) * small) * (1 - sand) * smooth(0, 1.2, body) * smooth(4, 7, np.abs(u)); w.h += body
         # The way round, level across.
-        bend = -13.5 * smooth(-58, -20, s) * smooth(64, 30, s) + 1.2 * big; at = np.interp(np.arange(-70, 71), (np.arange(len(line)) - k) * step, np.arange(len(line)))
+        bend = -13.5 * smooth(-58, -20, s) * smooth(64, 30, s) + 1.2 * big
         off = np.abs(u - bend); on = (off < 1.6) & (np.abs(s) < 74); t = np.round(s[on]).astype(int) + 75; level = np.bincount(t, w.h[on], 151) / np.maximum(1, np.bincount(t, minlength=151)); seen = np.bincount(t, minlength=151) > 0
         level = even(even(np.interp(np.arange(151), np.flatnonzero(seen), level[seen]), 5), 5); there = smooth(-60, -44, s) * smooth(66, 50, s) * (np.abs(u) < 40)
         w.h = mix(w.h, shelf(w.h, np.interp(s + 75, np.arange(151), level), np.maximum(0, off - 2.8), .45, .45), there * smooth(-3.5, -7, u))
         worn = np.maximum(smooth(4.6, 2.2, off + .9 * small) * there * .75, smooth(5, 2.6, np.abs(u) + .9 * mid) * smooth(-24, -10, s) * smooth(50, 34, s)) * (1 - .9 * w.wide_of(drift))
         clear = smooth(9, 5, np.minimum(np.abs(u), off)) * smooth(-60, -44, s) * smooth(66, 50, s)
         # The earth that shows where nothing grows any more, on the take-off most of all.
-        bare = np.maximum(smooth(4.6, 2.4, np.abs(u) + 1.1 * mid + .7 * small) * smooth(shape[0][0] - 9, shape[0][0] + 2, s + 3 * mid) * smooth(4, 0, s + mid), .62 * worn * smooth(-.7, .3, small + mid))
-        soil = np.maximum(0, 1 - sand - rock); middle = w.x.shape[0] // 2, w.x.shape[1] // 2; cinder = w.wide_of(isle.share[LAVA])[middle] > w.wide_of(isle.share[STONE])[middle]
-        w.paint(bare * soil * .9, [.345, .255, .165]); w.paint(bare * rock * .85, [.40, .325, .27] if cinder else [.83, .56, .40], GRAVEL if cinder else None); w.paint(bare * sand * .7, [.70, .55, .37])
+        bare = np.maximum(smooth(4.6, 2.4, np.abs(u) + 1.1 * mid + .7 * small) * smooth(shape[0][0] - 9, shape[0][0] + 2, s + 3 * mid) * smooth(4, 0, s + mid), 1.1 * worn * smooth(-.9, .1, small + mid))
+        soil = np.maximum(0, 1 - sand - rock); cinder = np.sum(isle.share[LAVA][w.wide]) > np.sum(isle.share[STONE][w.wide])
+        w.paint(bare * soil * .8, [.36, .275, .19], GRAVEL); w.paint(bare * rock * .85, [.40, .325, .27] if cinder else [.83, .56, .40], GRAVEL if cinder else None); w.paint(bare * sand * .7, [.70, .55, .37])
         w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()
