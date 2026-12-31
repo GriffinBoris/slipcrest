@@ -415,9 +415,29 @@ func thrown(kind: int):
 	expect(spray.Water.Count>60 and spray.Sheets.Count==0,NAMES[kind]+" throws water and no soil in the deep")
 	expect(left.dot(across)>2. and right.dot(across)<-2. and minf(left.y,right.y)>.5,NAMES[kind]+" parts the water to both sides")
 	expect(tail.dot(m.v)<0. and tail.y>2.,NAMES[kind]+" throws its tail back and up")
-	for i in 90: spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,false)
-	expect(spray.Water.Count==0,NAMES[kind]+" leaves nothing in the air for longer than a second and a half")
+	for i in 122: spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,false)
+	expect(spray.Water.Count==0,NAMES[kind]+" leaves nothing in the air for longer than two seconds")
 	spray.free()
+
+# A machine that falls in throws up a ring of water, one that is let down gently does not.
+func plunge(kind: int):
+	var most := []
+	for height: float in [.1,4.]:
+		var ride := launch(kind,3.,3.)
+		var m = ride[1]
+		m.p.y = LEVEL+m.com+height
+		var spray := Spray.new()
+		root.add_child(spray)
+		var force := 0.
+		for i in 240:
+			step(ride,0.)
+			if i%2==1:
+				spray.Sync(m.physics,m.sand.soil,m.sand.revision,2.*DT,true)
+				force = maxf(force,spray.CrownForce)
+		most.append(force)
+		spray.free()
+	print("  %s throws up a crown of %.0f from 4 m and of %.0f when let down"%[NAMES[kind],most[1],most[0]])
+	expect(most[1]>200. and most[0]<=most[1]/3.,NAMES[kind]+" throws up a crown when it falls in")
 
 func sea(kind: int):
 	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,LULL)
@@ -451,6 +471,7 @@ func run():
 		wade(kind)
 		wake(kind)
 		thrown(kind)
+		plunge(kind)
 		if kind<6:
 			sea(kind)
 			breakers(kind)

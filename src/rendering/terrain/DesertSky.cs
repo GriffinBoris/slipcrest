@@ -466,8 +466,14 @@ public partial class DesertSky : Node3D
 
     /// <summary>The one wind of all plants and cloth, by the clock of the ride. See
     /// shaders/breeze.gdshaderinc.</summary>
-    public static void breeze(double clock, double speed) =>
+    public static void breeze(double clock, double speed)
+    {
+        Clock = clock;
         RenderingServer.GlobalShaderParameterSet("breeze", new Vector2((float)(clock % 720 * Math.Tau / 720), (float)speed));
+    }
+
+    /// <summary>The time of the ride that is on the screen, in a replay that of its frame.</summary>
+    internal static double Clock { get; private set; }
 
     public void _air(Sand terrain)
     {

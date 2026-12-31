@@ -6,7 +6,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, s
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 varying flat vec3 earth;
-varying flat vec3 kind; // Metres across a grain, sticky and wet
+varying flat vec4 kind; // Metres across a grain, sticky, wet and hard
 varying vec2 local;
 varying vec3 weather;
 varying vec3 normal_at;
@@ -25,14 +25,14 @@ void vertex(){
 		flown=flight;
 		spot=place;
 		patch_id=id;
-		vec2 look=ends(INSTANCE_CUSTOM.y);
+		vec4 look=quarters(INSTANCE_CUSTOM.y);
 		earth=unpack(INSTANCE_CUSTOM.z);
 		// Flying grains scatter light among each other and look paler than packed ground.
 		earth=mix(earth,vec3(dot(earth,vec3(.3,.6,.1))),.06)*1.04;
 		// Soaked soil is at one half, clear water at 1.
-		kind=vec3(look.x*.02,look.y,min(2.*ends(abs(INSTANCE_CUSTOM.w)).x,1.));
+		kind=vec4(look.x*.02,look.y,min(2.*ends(abs(INSTANCE_CUSTOM.w)).x,1.),look.w);
 		// Water darkens soil.
-		earth*=mix(1.,.66,smoothstep(.08,.6,kind.z));
+		earth*=mix(1.,mix(.66,.80,smoothstep(.12,.6,kind.y)),smoothstep(.08,.6,kind.z));
 		local=VERTEX.xy;
 		weather=open_shade(p);
 		vec3 eye=p-CAMERA_POSITION_WORLD;
@@ -42,6 +42,11 @@ void vertex(){
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
 		normal_at=mat3(VIEW_MATRIX)*face;
 		NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
+		// The solid pieces of lump.gdshader leave the fine soil behind: thick at the tread, it
+		// soon thins out between them. From afar they are too small to see and it stands for
+		// them. Whatever is too thin to see is not drawn at all.
+		float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),crumbly=smoothstep(.002,.0065,kind.x);
+		flown.x*=mix(1.,mix(1.,.75,flown.y)*exp(-mix(mix(2.1,1.8,kind.w),1.2,smoothstep(.006,.022,pixel))*flown.w),crumbly);
 		if(flown.x<.004 || VERTEX.z>-.5) VERTEX=vec3(0.);
 	}
 }
@@ -54,15 +59,15 @@ void fragment(){
 	if(flown.x*toward<.0004) discard;
 	float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y);
 	// Every lug tears out its own burst. They stand apart near the ground and blur into
-	// one cloud as they rise. Fine threads run along the flight inside them.
-	float curtain=step(1.,patch_id.y),pulse=spot.w;
+	// one cloud as they rise. Fine threads run along the flight inside them. Crumbs and mud
+	// soon break into clumps, or the last bursts would stand alone as bars.
+	float curtain=step(1.,patch_id.y),pulse=spot.w,crumbly=smoothstep(.002,.0065,kind.x);
 	float fold=textureLod(cloud_cells,vec2(pulse*.15625,high*.21+flown.z*.09),2.5).r;
-	float blur=smoothstep(.35,1.,high)*smoothstep(.1,.7,age);
+	float blur=max(smoothstep(.35,1.,high),crumbly)*smoothstep(.1,mix(.7,.45,crumbly),age);
 	float burst=textureLod(cloud_cells,vec2(pulse*.46875+.10*fold,high*.17-flown.z*.12+.31),4.+1.5*blur).r;
 	float thread=field(vec2(pulse*.625+high*.35,high*1.9+flown.z*.53+.13*fold));
 	float lump=field(vec2(pulse*1.09375-.2*fold,high*4.6+flown.z*1.3));
-	float torn=smoothstep(mix(.36,.22,blur),mix(.62,.80,blur),.62*burst+.38*fold);
-	float crumbly=smoothstep(.002,.0065,kind.x);
+	float torn=smoothstep(mix(.36,.22,blur),mix(.62,.80,blur),mix(.62*burst+.38*fold,.5+.3*(burst-.5)+1.2*(lump-.5),crumbly*blur));
 	float body=mix(.26+.3*crumbly,2.1-.4*crumbly,torn)*(.45+1.1*thread)*(.55+.9*lump);
 	// Slices seen from their edge give way to those that face the eye.
 	float tau=11.*flown.x*body*toward*smoothstep(.12,.45,toward);
@@ -72,9 +77,9 @@ void fragment(){
 	// Crumbs and mud hide more than sand that has spread as far.
 	float dense=1.5+1.3*crumbly;
 	tau=mix(tau,dense*tau/(1.+.45*tau)*smoothstep(1.02+.05*crumbly,.12-.05*crumbly,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high,abs(flown.z))+.35*(lump-.5)),curtain);
-	// The solid pieces of lump.gdshader leave it behind: thick at the tread, it soon thins
-	// out between them. From afar they are too small to see and it stands for them.
-	tau*=mix(1.,mix(1.,.45,high)*exp(-mix(mix(4.6,2.6,curtain),1.6,smoothstep(.006,.022,pixel))*age),crumbly);
+	// It comes apart in bursts and not all at once, so a plume has no end that stands like a wall.
+	float apart=.31+.12*burst+.08*fold+.36*field(vec2(pulse*.625+.4*fold,high*3.7+flown.z*.4))+.8*(lump-.5);
+	tau*=mix(1.,smoothstep(1.05*age-.30,1.05*age+.22,apart+.34*(1.-high)),crumbly);
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	tau*=clamp((VERTEX.z-behind.z/behind.w)/mix(.10,.45,curtain),0.,1.);
@@ -106,7 +111,8 @@ void fragment(){
 		// only be bright dots. There it is one body again.
 		clear=1.-smoothstep(.06,.22,fwidth(over));
 		solid*=mix(1.,clear,.8*goo);
-		over-=mix(.72,.29,fill)+.35*smoothstep(.07,.0,fill);
+		// The highest grains fly apart first, or the back of the plume would be a clean curve.
+		over-=mix(.72,.29,fill)+.35*smoothstep(.07,.0,fill)+.30*smoothstep(.62,1.,high+.35*(lump-.5)+.25*(burst-.5));
 		skin*=mix(1.,1.-exp(-16.*max(over,0.)),.7*solid);
 		float edge=max(fwidth(over),.004);
 		cover=mix(cover,smoothstep(-edge,edge,over),solid);

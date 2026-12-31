@@ -6,8 +6,9 @@ public partial class WheelSpray
 {
     private static ArrayMesh? _pieces, _fewPieces;
 
-    // The solid pieces of one strip. All are balls here. lump.gdshader gives each its shape
-    // and place. They cast no shade of their own: the sheet that they fly in does.
+    // The solid pieces of one strip: a few lumps, many crumbs and even more chips, which
+    // are four corners each and only drawn close by. All are balls here. lump.gdshader gives
+    // each its shape and place. They cast no shade of their own: the sheet that they fly in does.
     private static ArrayMesh PieceMesh(bool lean)
     {
         ref var mesh = ref lean ? ref _fewPieces : ref _pieces;
@@ -17,11 +18,24 @@ public partial class WheelSpray
         var turns = new List<Vector2>();
         var kinds = new List<Vector2>();
         var indices = new List<int>();
-        int large = lean ? 3 : 7, small = lean ? 18 : 78;
-        for (int i = 0; i < large + small; i++)
+        int large = lean ? 3 : 8, small = lean ? 20 : 72, chips = lean ? 24 : 112, all = large + small + chips;
+        for (int i = 0; i < all; i++)
         {
-            bool big = i < large;
-            int rings = big ? 7 : 1, sides = big ? 4 : 3, first = points.Count, last = first + 1 + rings * sides;
+            bool big = i < large, chip = i >= large + small;
+            if (chip)
+            {
+                int corner = points.Count;
+                points.AddRange([new(.58f, .58f, .58f), new(-.58f, -.58f, .58f), new(-.58f, .58f, -.58f), new(.58f, -.58f, -.58f)]);
+                indices.AddRange([corner, corner + 1, corner + 2, corner, corner + 3, corner + 1, corner, corner + 2, corner + 3, corner + 1, corner + 3, corner + 2]);
+                float turn = (i - large - small + .5f) / chips;
+                for (int k = 0; k < 4; k++)
+                {
+                    turns.Add(new(turn, 1));
+                    kinds.Add(new((i + .5f) / all, 0));
+                }
+                continue;
+            }
+            int rings = big ? 7 : 2, sides = big ? 4 : 3, first = points.Count, last = first + 1 + rings * sides;
             points.Add(Vector3.Back);
             for (int j = 1; j <= rings; j++)
                 for (int k = 0; k < sides; k++)
@@ -45,7 +59,7 @@ public partial class WheelSpray
             while (turns.Count < points.Count)
             {
                 turns.Add(new(rank, 0));
-                kinds.Add(new((i + .5f) / (large + small), big ? 1 : 0));
+                kinds.Add(new((i + .5f) / all, big ? 1 : 0));
             }
         }
         using var arrays = new Godot.Collections.Array();
