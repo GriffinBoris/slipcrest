@@ -67,11 +67,12 @@ def cave(kit):
     line = np.column_stack([line, rise, wide.clip(4.4, 8.0) - 0.7 * smooth(12, 2, way), high.clip(5.8, 9.2), np.full(len(way), 0.72)])
 
     def relief(way, side, plan):
-        """Mud that the river left, with two ruts in it, higher along the walls."""
+        """Mud that the river left, with two ruts in it, higher along the walls. In front of the
+        cut it stays under the ground."""
         edge = np.abs(side)
         mud = 0.10 * noise(plan, 5, 31, 2) + 0.03 * noise(plan, 1.1, 33, 2)
         ruts = -0.09 * np.exp(-((edge - 0.24 - 0.05 * noise(np.stack([way, 0 * way], -1), 12, 35)) / 0.075) ** 2) * smooth(-0.5, 0.4, noise(plan, 9, 37, 2))
-        return mud + ruts + 0.45 * smooth(0.80, 1.0, edge)
+        return mud + ruts + 0.45 * smooth(0.80, 1.0, edge) * smooth(10.0, 13.5, way) - 0.3 * smooth(9.4, 7.5, way)
     return Bore(kit, "cave", line, HILL, JOINED, relief)
 
 
@@ -119,7 +120,7 @@ def well(kit, bore, fall):
 
 def brow(kit, bore, way, outward, wide, seed, sunk=False):
     """The rock face around a mouth. It leans back and ends on the ground above, which its lip covers.
-    A sunk one goes into the ground 1.2 m behind the way."""
+    A sunk one goes into the ground a metre behind the way, before the next rise."""
     origin, turn = bore.frame(way, turn=0 if outward > 0 else np.pi)
     section = bore.at(bore.row(way))
     half, high, rise = section[3], section[4], section[4] * section[5]
@@ -137,7 +138,7 @@ def brow(kit, bore, way, outward, wide, seed, sunk=False):
         depth = 0.75 * noise(q, 3.2, seed + 1, 4) - 0.10 * seen.clip(0, 9) + back + 0.8 * smooth(2.2, 0.2, -room) * 0.5
         points = np.stack([X_, Y_, depth - 0.3], -1)
         if sunk:
-            points[:, -4:, 2] = -1.2 - SUNK[1]
+            points[:, -4:, 2] = -1.1 - 0.4 * SUNK[1]
         keep = np.where(Y_ > FIXED, 1.0, -room + ragged * smooth(-0.6, 0.6, -room) + 0.12)
         if lean(points[:, :20].reshape(-1, 3), grid(len(x), 20))[:, 2].sum() < 0:
             points, keep = points[:, ::-1], keep[:, ::-1]
@@ -149,14 +150,13 @@ def gully(kit, bore, first, last, seed, sunk=False):
     way = np.linspace(first, last, int(abs(last - first) / 0.4) + 2)
     lip = SUNK[0] if sunk else np.array([-0.35, 0.10, 0.22, 0.10, -0.5])
     y = np.concatenate([np.arange(-0.3, 17, 0.5), TALL + lip])
-    out = np.concatenate([0.03 * np.arange(len(y) - len(lip)), 0.32 + SUNK[1] if sunk else [0.02, 0.08, 0.7, 1.6, 2.8]])
+    out = np.concatenate([(0 if sunk else 0.03) * np.arange(len(y) - len(lip)), 0.32 + SUNK[1] if sunk else [0.02, 0.08, 0.7, 1.6, 2.8]])
     W, V = np.meshgrid(way, y, indexing="ij")
     half = bore.at(bore.row(way))[:, 3:4]
     seen = np.where(V > FIXED, 9.0, V)
     for side in (-1, 1):
-        rough = 0.26 * noise(np.stack([W, seen * 1.3 + 40 * side], -1), 1.6, seed, 4) + 0.7 * (out > 1.2) * noise(np.stack([W, out + 0 * W], -1), 1.5, seed + 3, 2)
-        if sunk:
-            rough[:, -4:] = 0
+        # The rows of a sunk one end where the ground is low, one on top of the other.
+        rough = 0 if sunk else 0.26 * noise(np.stack([W, seen * 1.3 + 40 * side], -1), 1.6, seed, 4) + 0.7 * (out > 1.2) * noise(np.stack([W, out + 0 * W], -1), 1.5, seed + 3, 2)
         p = bore.plan(bore.row(W), side * (half + out + 0.18 + rough))
         points = np.stack([p[..., 0], V, p[..., 1]], -1)
         c = bore.plan(bore.row(way), 0 * way)
@@ -203,10 +203,13 @@ def pipes(kit, bore, first, last):
             pillar(kit, tall, 95 + k + 3 * (tall < whole))
     half = bore.at(bore.row(last))[3]
     for off in (0.66, 1.24):
-        for s in np.arange(first, last + 0.9, 0.6):
-            for side in (-1, 1):
+        for side in (-1, 1):
+            # The wall begins earlier on the one side. It climbs two metres from column to column,
+            # and each has to reach up to where the next one stands, or one looks into the hill.
+            for s in np.arange(first - 0.7 * (1 + side), last + 0.9, 0.6):
+                climbs = s < last - 1.2
                 p = bore.plan(bore.row(s + rng.uniform(-0.12, 0.12)), side * (bore.at(bore.row(s))[3] + off + rng.uniform(-0.08, 0.08)))
-                kit.place(f"pillar{rng.integers(3)}", p[0], p[1], rng.uniform(0, 6), rng.uniform(0.95, 1.15), rng.uniform(0.05, 0.75))
+                kit.place(f"pillar{rng.integers(3)}", p[0], p[1], rng.uniform(0, 6), rng.uniform(0.95, 1.15), rng.uniform(*((1.3, 2.3) if climbs else (0.05, 0.75))))
         for u in np.arange(-half - 0.2, half + 0.3, 0.6):
             p = bore.plan(bore.row(last + off - 0.6), u + rng.uniform(-0.1, 0.1))
             kit.place(f"stub{min(2, int(3.4 * (u / half) ** 2 + rng.uniform(0, 1)))}", p[0], p[1], rng.uniform(0, 6), rng.uniform(0.95, 1.15), rng.uniform(0.05, 0.45))
@@ -267,7 +270,8 @@ def lava():
     kit.use(LAVA, 0.45, (0.74, 0.74, 0.76))
     floor(kit, bore)
     kit.use(LAVA, 0.5, SILT)
-    floor(kit, lower, [bore])
+    # As far as the cut in the ground, whose edge lies open in front of the mouth.
+    floor(kit, lower, [bore], under=0.62)
     kit.part("mouths", 0, CUTTING)
     kit.use(LAVA, 0.6, DARK_LAVA)
     well(kit, bore, fall)

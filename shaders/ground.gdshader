@@ -261,17 +261,24 @@ void fragment(){
 	// wall into pleats, so light the wall as a whole, the way it stands over a few metres.
 	float hewn_part=0.,grown_part=0.;
 	vec2 wallward=vec2(1.,0.);
-	if(close_at.z>0. && max(dug,land.hard.x)>.02){
+	if(close_at.z>0.){
 		vec3 plane=cross(vec3(dy.x,vertical.y,dy.y),vec3(dx.x,vertical.x,dx.y));
 		plane*=sign(plane.y)/max(1e-9,length(plane));
 		// Far off the picture of the slopes is too coarse for a face, close by the mesh has corners.
 		vec2 l=lie.rg*2.-1.;
-		float sheer=mix(length(l)/sqrt(max(.01,1.-dot(l,l))),length(plane.xz)/max(.05,plane.y),smoothstep(14.,40.,dist));
-		sheer=smoothstep(1.15,1.6,sheer);
+		// A step of the mesh that the picture misses is still too steep for soil.
+		float mapped=length(l)/sqrt(max(.01,1.-dot(l,l))),meshed=length(plane.xz)/max(.05,plane.y);
+		float sheer=smoothstep(1.15,1.6,max(mix(mapped,meshed,smoothstep(14.,40.,dist)),.7*meshed));
 		hewn_part=smoothstep(.45,.8,dug)*sheer;
-		grown_part=smoothstep(.1,.35,land.hard.x)*(sheer-hewn_part);
-		wallward=textureLod(sheet_grade,close_at.xy,4.).rg*2.-1.;
-		wallward=unit(vec3(wallward,0.),vec3(1.,0.,0.)).xy;
+		if(sheer>0.){
+			wallward=textureLod(sheet_grade,close_at.xy,4.).rg*2.-1.;
+			wallward=unit(vec3(wallward,0.),vec3(1.,0.,0.)).xy;
+			// The picture of the materials is coarser than a wall is thick. What lies at its foot
+			// or on its edge does not cover it, so ask for the rock on either side.
+			float rock_part=land.hard.x;
+			if(rock_part<.35)rock_part=max(rock_part,max(textureLod(island_rock,coarse_uv(p-3.5*wallward),0.).x,textureLod(island_rock,coarse_uv(p+3.5*wallward),0.).x));
+			grown_part=smoothstep(.1,.35,rock_part)*(sheer-hewn_part);
+		}
 		up=normalize(mix(up,normalize(vec3(3.*wallward.x,1.,3.*wallward.y)),hewn_part+grown_part));
 	}
 	float steep=length(up.xz)/max(.05,up.y);

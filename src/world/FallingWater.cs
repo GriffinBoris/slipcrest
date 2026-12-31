@@ -11,7 +11,7 @@ internal partial class FallingWater : Node3D
 {
     // Numbers in the shaders run on whole parts of this many seconds.
     private const double Round = 1024;
-    private const int Sheets = 4, Across = 18, Down = 44;
+    private const int Sheets = 3, Across = 18, Down = 44;
     // Clouds of mist on their way from each spot, and single drops with each body of spray.
     private const int Puffs = 5, Drops = 7;
     private readonly List<ShaderMaterial> _paints = [];
@@ -26,7 +26,7 @@ internal partial class FallingWater : Node3D
             var pose = new Basis(new(-out_.Z, 0, out_.X), Vector3.Up, out_);
             var room = new Aabb(new Vector3(-16, (float)edge.Foot - edge.Lip.Y - 2, -16), new(32, (float)(edge.Lip.Y - edge.Foot) + 12, 40));
             Hang(new MeshInstance3D { Mesh = Curtain(edge) }, Paint("cataract", 2, edge, body), Transform3D.Identity);
-            Hang(Crowd(StormGrains.Quads(1 + Drops), body > .5f ? 360 : 90, room), Paint("cataract_spray", 3, edge, body), new(pose, edge.Lip));
+            Hang(Crowd(StormGrains.Quads(1 + Drops), body > .5f ? 240 : 90, room), Paint("cataract_spray", 3, edge, body), new(pose, edge.Lip));
             if (Island.Standing(foot.X, foot.Z) > Island.Height(foot.X, foot.Z))
                 Hang(new MeshInstance3D { Mesh = Pool() }, Paint("cataract_foam", 1, edge, body), new(pose, foot + new Vector3(0, .05f, 0)));
             Mist(edge, foot, out_, body);
@@ -89,7 +89,7 @@ internal partial class FallingWater : Node3D
         // From the wall outward, so that the nearer one covers the farther one.
         for (int sheet = 0; sheet < Sheets; sheet++)
         {
-            double part = sheet - .5 * (Sheets - 1);
+            double part = 3.0 * sheet / (Sheets - 1) - 1.5;
             int first = points.Count;
             foreach (var (at, ahead, time, wide) in course)
             {

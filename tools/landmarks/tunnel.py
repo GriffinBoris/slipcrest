@@ -156,16 +156,16 @@ def lining(kit, bore, step=1.0, others=(), first=0.0, last=None, grow=0.0, age=N
     kit.skin(points, keep, 0.0, uv, age=None if age is None else age[..., None], back=False)
 
 
-def floor(kit, bore, others=(), first=0.0, last=None, fine=1, age=None, tint=None):
+def floor(kit, bore, others=(), first=0.0, last=None, fine=1, age=None, tint=None, under=0.24):
     """The floor on the very points that a wheel meets."""
     last = bore.way[-1] if last is None else last
     rows = np.arange(0, len(bore.relief), fine) / ALONG
     rows = rows[(bore.along(rows) >= first - 1e-6) & (bore.along(rows) <= last + 1e-6)]
-    # A little more on both sides reaches below the rough lining.
+    # A little more on both sides reaches below the rough lining, and down, so that nobody sees under it.
     row, share = np.meshgrid(rows, np.concatenate([[-1.001], np.linspace(-1, 1, ACROSS // fine + 1), [1.001]]), indexing="ij")
-    side = np.clip(share, -1, 1) * bore.at(row)[..., 3] + np.where(np.abs(share) > 1, 0.24 * np.sign(share), 0)
+    side = np.clip(share, -1, 1) * bore.at(row)[..., 3] + np.where(np.abs(share) > 1, under * np.sign(share), 0)
     x = bore.plan(row, side)
-    points = np.stack([x[..., 0], bore.lump(row, side), x[..., 1]], -1)
+    points = np.stack([x[..., 0], bore.lump(row, side) - 0.2 * (np.abs(share) > 1), x[..., 1]], -1)
     keep = np.ones(row.shape)
     for other in others:
         keep = np.minimum(keep, -other.room(points + (0, 0.02, 0)))
