@@ -89,7 +89,7 @@ public partial class WheelSpray
         if (i < 0 || _drops[i] > .06f) return;
         ref readonly var soil = ref _soil[i];
         double pace = m.Velocity.Length(), full = Full(i);
-        double density = soil.Dust * Clamp(1.1 * full + .16 * Smooth(4, 16, pace), 0, 1.2);
+        double density = soil.Dust * Clamp(1.1 * full + .10 * Smooth(4, 16, pace), 0, 1.2);
         if (density < .035) return;
         float side = _rng.RandfRange(-1, 1), lag = _rng.Randf();
         var kick = _cut[i].Kick + m.Orientation.X * (float)(side * _cut[i].Spread);
