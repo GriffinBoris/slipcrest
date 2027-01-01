@@ -81,7 +81,7 @@ public partial class DesertSky : Node3D
     public const double DUSK_LENGTH = 180.0;
     public double dusk_time = 0.0;
     public double sky_stamp = -1.0;
-    public GArray receivers = new GArray();
+    internal readonly List<GroundMesh> receivers = [];
 
     public static void _clouds()
     {
@@ -280,12 +280,7 @@ public partial class DesertSky : Node3D
         env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(Ambient[0], Ambient[1], gold), Ambient[2], night);
         Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
         Vision(night);
-        foreach (Variant receiverValue in receivers)
-        {
-            var receiver = receiverValue.AsGodotObject();
-            if (receiver is GroundMesh field) field.sunlight(gold, night);
-            else if (receiver is DesertCamp camp) camp.sunlight(gold, night);
-        }
+        foreach (var field in receivers) field.sunlight(gold, night);
         // Integrate the light and fog each rendered frame. Filter the sky's
         // reflection map incrementally at most four times per second.
         if (sky_stamp < 0.0 || dusk_time - sky_stamp >= .25 || dusk_time == DUSK_LENGTH)
@@ -336,15 +331,9 @@ public partial class DesertSky : Node3D
             receivers.Clear();
             foreach (Node item in GetChildren())
             {
-                if (item.HasMethod("atmosphere"))
-                {
-                    if (item is GroundMesh field) field.atmosphere(index);
-                    else if (item is DesertCamp camp) camp.atmosphere(index);
-                }
-                if (item.HasMethod("sunlight"))
-                {
-                    receivers.Add(item);
-                }
+                if (item is not GroundMesh field) continue;
+                field.atmosphere(index);
+                receivers.Add(field);
             }
             if (index == 4)
             {
@@ -468,12 +457,7 @@ public partial class DesertSky : Node3D
         Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
         Vision(night);
         lamp_needed = altitude < .19;
-        foreach (Variant receiverValue in receivers)
-        {
-            var receiver = receiverValue.AsGodotObject();
-            if (receiver is GroundMesh field) field.sunlight(gold, night);
-            else if (receiver is DesertCamp camp) camp.sunlight(gold, night);
-        }
+        foreach (var field in receivers) field.sunlight(gold, night);
         sky_mat.SetShaderParameter("evening", new Vector3((float)gold, (float)night, altitude));
     }
 
