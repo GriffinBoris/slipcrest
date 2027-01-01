@@ -71,6 +71,27 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 	return p*w.x+q*w.y+s*w.z;
 }
 
+float mean_bed(vec2 p,float gap){
+	float sum=0.;
+	for(int i=0;i<16;i++)sum+=bed(p+gap*(vec2(float(i%4),float(i/4))-1.5));
+	return sum/16.;
+}
+// Points further apart than a road or a bench is wide would catch it only now and then, and
+// every catch stands out of the hill as a white tooth. They take the mean of the ground around
+// them, but not by the edge of a wall, where the mean goes on falling the wider one looks.
+float far_bed(vec2 p,float mesh){
+	float high=base(p),wide=.4*mesh;
+	vec4 when=vec4(7.,10.,.12,.3);
+	// The benches of a quarry are narrower still, and only its sheets have them.
+	if(sheet_uv(p).z>0.){
+		when=vec4(2.4,4.,.25,.6);
+		wide=.28*mesh;
+	}
+	if(mesh<=when.x)return high;
+	float near=mean_bed(p,wide);
+	return mix(high,near,smoothstep(when.x,when.y,mesh)*(1.-smoothstep(when.z,when.w,abs(mean_bed(p,2.*wide)-near)/mesh)));
+}
+
 // Projection of the perspective frustum onto the XZ plane, expressed
 // as a conservative wedge. No terrain height is assumed. For a camera
 // looking almost straight up or down the wedge can cover everything.
@@ -156,7 +177,7 @@ void vertex(){
 			float avg=.25*(offset(p+d.xx)+offset(p+d.xy)+offset(p+d.yx)+offset(p+d.yy));
 			groove=mix(groove,avg,blend_patch);
 		}
-		survey_high=base(p);
+		survey_high=far_bed(p,mesh);
 		float h=survey_high+groove;
 		cloud=shade_at(vec3(p.x,h,p.y));
 		// Widen the slope with the mesh, so a coarse ring has no facets.
@@ -737,7 +758,7 @@ void fragment(){
 
 	// The beds that step out of a wall turn its light, near and far alike.
 	float grade=close_at.z>0.?0.:ledge_grade(bed_level(p,survey_high),bedded(land),steep,mix(texel,footprint,.5));
-	if(grade!=0.)up=unit(vec3(up.xz*(1.+grade),up.y),up);
+	if(grade!=0.)up=unit(up*vec3(1.+grade,1.,1.+grade),up);
 
 	// Indirect light and screen-space occlusion see the surface and rut
 	// walls. Keep sub-centimetre grain normals for sun and headlights so
