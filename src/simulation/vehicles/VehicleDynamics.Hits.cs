@@ -11,12 +11,17 @@ namespace Slipcrest.Simulation.Vehicles;
 public partial class VehicleDynamics
 {
     // The body as a box grown by a radius: half its width, where it begins and ends above
-    // level ground, half its length and that radius. The underside is the skid plate.
-    private readonly record struct Shell(double Wide, double Low, double High, double Long, double Round);
-    private static readonly Shell[] Shells =
+    // level ground, half its length, that radius and how far ahead its middle lies. The
+    // underside is the skid plate. A cage has its cab as a second one.
+    private readonly record struct Shell(double Wide, double Low, double High, double Long, double Round, double Ahead = 0);
+    private static readonly Shell[][] Shells =
     [
-        new(.2, .33, 1.05, 1.02, .18), new(.5, .25, .95, 1.08, .2), new(.52, .31, 1.5, 1.5, .22),
-        new(.47, .22, .93, 1, .2), new(.88, .36, 1.8, 1.7, .25), new(1.08, .44, 1.95, 2.35, .3)
+        [new(.2, .33, 1.05, 1.02, .18)],
+        [new(.5, .25, .95, 1.08, .2)],
+        [new(.52, .31, .95, 1.5, .22), new(.5, .8, 1.6, .62, .2, -.1)],
+        [new(.47, .22, .93, 1, .2)],
+        [new(.95, .36, 1.3, 1.7, .25), new(.7, 1.1, 1.85, .68, .25, -.17)],
+        [new(1.08, .44, 1.5, 2.35, .3), new(.85, 1.3, 2.05, .83, .3, -.22)]
     ];
     // Friction of plates and tubes that gouge themselves into stone.
     private const double Gouge = .5;
@@ -202,25 +207,27 @@ public partial class VehicleDynamics
                 t.Along.Ease += (float)(t.Along.Roll * t.Along.Roll / Flywheel(w.front));
             }
         }
-        var (shell, com) = (Shells[_kind], Com);
-        var body = new LandmarkSolids.Block(Position + way + basis.Y * (float)((shell.Low + shell.High) / 2 - com), basis,
-            new((float)(shell.Wide - shell.Round), (float)((shell.High - shell.Low) / 2 - shell.Round), (float)(shell.Long - shell.Round)), (float)shell.Round);
-        for (int k = 0; k < _nearby && count < _touches.Length; k++)
+        foreach (ref readonly var shell in Shells[_kind].AsSpan())
         {
-            ref readonly var solid = ref _near[k];
-            float reach = body.Reach + solid.Reach + Velocity.Length() * h;
-            if (body.At.DistanceSquaredTo(solid.At) > reach * reach) continue;
-            float room = -solid.Meet(body, out var n, out var point);
-            var arm = point - Position - way;
-            var motion = Velocity + Spin.Cross(arm) - Motion(_owner[k], point);
-            if (room + n.Dot(motion) * h >= 0) continue;
-            var ahead = motion.Slide(n).Normalized();
-            if (ahead == default) ahead = basis.Z.Slide(n).Normalized();
-            ref var t = ref _touches[count++];
-            t = new() { Wheel = -1, Thing = Owner(sand, k), Out = n, Ahead = ahead, Aside = n.Cross(ahead), At = point, Room = room };
-            Draw(sand, t, ref t.Off, arm, n, false);
-            Draw(sand, t, ref t.Along, arm, t.Ahead, false);
-            Draw(sand, t, ref t.Across, arm, t.Aside, false);
+            var body = new LandmarkSolids.Block(Position + way + basis.Y * (float)((shell.Low + shell.High) / 2 - Com) + basis.Z * (float)shell.Ahead, basis,
+                new((float)(shell.Wide - shell.Round), (float)((shell.High - shell.Low) / 2 - shell.Round), (float)(shell.Long - shell.Round)), (float)shell.Round);
+            for (int k = 0; k < _nearby && count < _touches.Length; k++)
+            {
+                ref readonly var solid = ref _near[k];
+                float reach = body.Reach + solid.Reach + Velocity.Length() * h;
+                if (body.At.DistanceSquaredTo(solid.At) > reach * reach) continue;
+                float room = -solid.Meet(body, out var n, out var point);
+                var arm = point - Position - way;
+                var motion = Velocity + Spin.Cross(arm) - Motion(_owner[k], point);
+                if (room + n.Dot(motion) * h >= 0) continue;
+                var ahead = motion.Slide(n).Normalized();
+                if (ahead == default) ahead = basis.Z.Slide(n).Normalized();
+                ref var t = ref _touches[count++];
+                t = new() { Wheel = -1, Thing = Owner(sand, k), Out = n, Ahead = ahead, Aside = n.Cross(ahead), At = point, Room = room };
+                Draw(sand, t, ref t.Off, arm, n, false);
+                Draw(sand, t, ref t.Along, arm, t.Ahead, false);
+                Draw(sand, t, ref t.Across, arm, t.Aside, false);
+            }
         }
         return count;
     }
