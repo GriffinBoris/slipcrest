@@ -2,7 +2,7 @@ using Godot;
 
 namespace Slipcrest.Runtime;
 
-public partial class DesertFauna
+internal sealed partial class DesertFauna
 {
     private static readonly ShaderMaterial Pelt = new() { Shader = GD.Load<Shader>("res://shaders/hide.gdshader") };
     // Hip, knee and foot of each leg as tools/oryx.py sculpts them.

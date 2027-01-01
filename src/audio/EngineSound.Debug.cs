@@ -7,7 +7,8 @@ namespace Slipcrest.Runtime;
 public partial class EngineSound
 {
     public static int LibraryCount() => AudioBank.Samples.Length;
-    public static int SampleCount(int index) => AudioBank.Samples[index].Length;
+    public static int SampleCount(int index) => AudioBank.Direct((Clip)index)
+        ? AudioBank.Wave((Clip)index).Data.Length / sizeof(short) : AudioBank.Samples[index].Length;
     public static AudioStreamWav Source(int kind, int band) => AudioBank.Wave((Clip)(kind * 3 + band));
     public int ActiveVoices() => _mix.Active;
     public double Level(string name) => _mix.Inspect(Enum.Parse<Clip>(name, true), false);

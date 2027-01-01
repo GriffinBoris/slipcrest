@@ -168,8 +168,6 @@ public partial class WheelSpray
     public int DustLimit => DustCount;
     public Vector3 Side(int i) => _cut[i].Kick;
     public double Thrust(int i) => 1 - Exp(-_cut[i].Torn / 9);
-    public void Seed(long seed) => _rng.Seed = (ulong)seed;
-    public Vector3 Root(int wheel) => Newest(wheel).At;
     public Vector3 Throw(int wheel) => _count[wheel] > 0 ? Newest(wheel).Kick : default;
     public int Strips(int wheel) => Min(_count[wheel], Reach);
     public double StripAge(int wheel, int back) => _clock - _moments[Slot(wheel, _count[wheel] - 1 - back)].Born;

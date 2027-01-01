@@ -46,24 +46,17 @@ public partial class LivingDesert : Node3D
         wings.Stream = GD.Load<AudioStreamWav>("res://assets/audio/wings.wav");
         wings.Bus = "World";
         AddChild(wings);
-        DesertFauna builder = new DesertFauna();
-        GDict library = builder.build();
-        builder.animals();
-        builder.Free();
-        foreach (Variant key in library.Keys)
+        foreach (var (key, mesh) in new DesertFauna().Build())
         {
-            if (key.AsString().EndsWith("_far"))
+            if (key.EndsWith("_far", StringComparison.Ordinal))
             {
-                _light.Add(key.AsString()[..^4], library[key].As<Mesh>());
+                _light.Add(key[..^4], mesh);
                 continue;
             }
-            MultiMesh multi = new MultiMesh();
-            batch(multi, library[key].As<Mesh>(), DesertPlants.Near(key.AsString()));
+            var multi = new MultiMesh();
+            batch(multi, mesh, DesertPlants.Near(key));
             meshes[key] = multi;
-            if (!DesertFrame.Species.Contains(key.AsString()))
-            {
-                _scenery.Add(key.AsString(), (multi, new List<Transform3D>()));
-            }
+            if (!DesertFrame.Species.Contains(key)) _scenery.Add(key, (multi, []));
         }
         for (int i = 0; i < _batches.Length; i++)
             _batches[i] = meshes[DesertFrame.Species[i]].As<MultiMesh>();

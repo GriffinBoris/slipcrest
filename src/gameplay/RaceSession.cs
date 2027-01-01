@@ -10,8 +10,8 @@ namespace Slipcrest.Gameplay;
 public partial class RaceSession : RefCounted
 {
     private enum Mode { Free, Sprint, Style, Follow, Build, Custom, Drag }
-    private const int Flags = 10, TraceHz = 12;
-    private const double MaxTime = 180;
+    internal const int Flags = 10, TraceHz = 12;
+    internal const double MaxTime = 180;
     private readonly List<Vector2> _course = new(24);
     private RaceRun[] _runs = [];
     private Mode _mode;
@@ -79,7 +79,7 @@ public partial class RaceSession : RefCounted
     public static double Seconds(double seconds) => Round(seconds * 1_000_000, MidpointRounding.AwayFromZero) / 1_000_000;
     private static int Points(double value) => (int)Round(value, MidpointRounding.AwayFromZero);
 
-    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, double dt)
+    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at)
     {
         if (Ranked && Clock <= MaxTime && run.Samples.Count <= Floor(Clock * TraceHz))
             run.Samples.Add(new(m.Orientation, m.Position));
@@ -122,7 +122,7 @@ public partial class RaceSession : RefCounted
                 r.sixty = Clock;
             if (_mode == Mode.Style) r.Style(m, dt);
             else if (_mode == Mode.Follow && i == 0) Lead(r, m, at);
-            else Gate(r, m, at, dt);
+            else Gate(r, m, at);
             r.Last = at;
             complete &= r.finished > 0;
         }

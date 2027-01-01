@@ -16,12 +16,22 @@ internal static class GroundMaterial
     private static readonly Texture2D Slides = GD.Load<Texture2D>("res://assets/sand/slides.png");
     // Load the small, shared shader programs with the rest of the terrain.
     internal static readonly ShaderMaterial Branches = new() { Shader = GD.Load<Shader>("res://shaders/woodland.gdshader") };
-    public static void bind(ShaderMaterial material)
+    internal static void Rock(ShaderMaterial material)
     {
         material.SetShaderParameter("aggregate_map", AGGREGATE);
         material.SetShaderParameter("relief_map", RELIEF);
+    }
+
+    internal static void Lumps(ShaderMaterial material)
+    {
         material.SetShaderParameter("hollow_map", Hollows);
         material.SetShaderParameter("clod_map", Clods);
+    }
+
+    internal static void Ground(ShaderMaterial material)
+    {
+        Rock(material);
+        Lumps(material);
         material.SetShaderParameter("drift_map", Drifts);
         material.SetShaderParameter("slide_map", Slides);
     }

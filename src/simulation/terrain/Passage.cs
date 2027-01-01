@@ -45,7 +45,6 @@ internal sealed class Passage
 
     private sealed class Bore
     {
-        internal string Name = "";
         internal Station[] Line = [];
         // The planes between segments lie halfway between both headings, so a point
         // that crosses one keeps its place across the bore.
@@ -89,7 +88,7 @@ internal sealed class Passage
     {
         var line = plan.Line;
         int n = line.Length;
-        var bore = new Bore { Name = plan.Name, Line = line, Heading = new (double, double)[n - 1], Plane = new (double, double)[n], Way = new double[n] };
+        var bore = new Bore { Line = line, Heading = new (double, double)[n - 1], Plane = new (double, double)[n], Way = new double[n] };
         for (int i = 0; i < n - 1; i++)
         {
             double x = line[i + 1].X - line[i].X, z = line[i + 1].Z - line[i].Z, long_ = Sqrt(x * x + z * z);

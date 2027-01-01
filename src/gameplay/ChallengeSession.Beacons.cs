@@ -9,8 +9,8 @@ namespace Slipcrest.Gameplay;
 // repair and checkpoint fragments.
 public partial class ChallengeSession
 {
-    private const int Bytes = 316, MaxGates = 16;
-    private const byte Extension = 0xb8;
+    internal const int Bytes = 316, MaxGates = 16;
+    internal const byte Extension = 0xb8;
     public int Owner { get; set; }
     public long Serial { get; set; }
     public Vector2 Start { get; set; }

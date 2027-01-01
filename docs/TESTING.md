@@ -63,13 +63,13 @@ tools/godot --headless --audio-driver Dummy --script tools/tow_tank.gd -- tow dr
 Use a window with a real graphics driver for these comparisons. Run them sequentially.
 
 ```sh
-for suite in terrain_arrays sea_match shore_wake ground_detail; do
+for suite in terrain_arrays sea_match shore_wake ground_detail replay; do
     tools/godot --audio-driver Dummy --windowed --resolution 1920x1080 \
         --disable-vsync --script "tests/$suite.gd" || exit 1
 done
 ```
 
-The first exercises the texture arrays. The second compares the waves in the shaders with those under the tires. The third compares water around two riders far apart and in replay. `ground_detail` renders every ground material and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
+The first exercises the texture arrays. The second compares the waves in the shaders with those under the tires. The third compares water around two riders far apart and in replay. `ground_detail` renders every ground material and fresh ruts from close range. Set `GROUND_STILLS` to keep its pictures. `replay` checks ghosts, contact shadows and spray while scrubbing, then checks that both riders return to their live views. `grime_view` shows each machine clean, dusty, muddy, dried and rinsed. Set `GRIME_STILLS` to keep them and pass `close`, `machine=0,4`, `state=mud` or `sky=3` after `--` to choose views.
 
 The `shaders` suite builds every shader without a renderer. It fails where one asks for a direction without `unit()` or takes a root or power of something that may be below zero. `white_spots` looks at the result. It rides past every ground, tree, rock and wave with a low camera, counts pixels that are no number or below zero before glow, and names the shader behind them. With `guard` it puts such pixels into the picture and checks that they stay as small as they are:
 

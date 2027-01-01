@@ -147,7 +147,9 @@ func run():
 	sea = ride.desert.get_node("Water")
 	wakes = ride.desert.get_node("Wakes")
 	ride.sand.sky_offset = 123.5
-	var shore: Vector2 = preload("res://tests/IslandFixture.cs").new().Strand(-300.,-2.)
+	# Far enough up the beach that no wave floods the machine. The game would bring it
+	# back to dry ground, and the replay would begin there.
+	var shore: Vector2 = preload("res://tests/IslandFixture.cs").new().Strand(-300.,4.)
 	for i in 2:
 		var m = ride.riders[i]
 		# One along the surf of Long Beach, one through the shallows of Glass Lake.
