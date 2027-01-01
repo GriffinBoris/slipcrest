@@ -25,9 +25,10 @@ public partial class EngineSound : Node
     // Beats of the exhaust in a second at the red line, and in the recording of
     // the idling engine. A single fires every other turn, a V8 four times a turn.
     // The heavier the crank, the slower it follows a wheel that breaks loose.
-    private readonly record struct Note(double Top, double Idle, double Chest, double Eager, double Level = 1);
+    // Blower is the level of a supercharger and Geared the revs at which it runs as recorded.
+    private readonly record struct Note(double Top, double Idle, double Chest, double Eager, double Level = 1, double Blower = 0, double Geared = 1);
     private static readonly Note[] Notes =
-        [new(105, 15, 0, 15), new(95, 13.7, 0, 13, 1.1), new(185, 32, .3, 7), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6)];
+        [new(105, 15, 0, 15), new(95, 13.7, 0, 13, 1.1), new(185, 32, .3, 7, 1, .3, 10000), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6, 1, .19, 8200)];
     private static ReadOnlySpan<double> Motor => [1, .91, 1.07, .88, 1.04];
     private Clip Idling => (Clip)(_kind * 3);
     private Clip Starter => (Clip)(_kind * 3 + 2);
@@ -181,8 +182,7 @@ public partial class EngineSound : Node
             _boost = Max(m.boost, _boost - dt * 1.4);
         }
         // The supercharger is geared to the crank and only works hard under load.
-        if (_kind == Machine.TRUCK)
-            Loop(Clip.Blower, Bus.Engine, .19 * Mathf.SmoothStep(1800, 7000, rpm) * (.2 + .8 * _gas), rpm / 8200, front);
+        Loop(Clip.Blower, Bus.Engine, note.Blower * Mathf.SmoothStep(1800, 7000, rpm) * (.2 + .8 * _gas), rpm / note.Geared, front);
         if (throttle > .65) _loaded = true;
         if (throttle < .18) _loaded = false;
         _started = true;

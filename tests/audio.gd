@@ -99,8 +99,10 @@ func motor_test(ground, kind: int):
 	motor.mix_engine(machine, .7, true)
 	if kind == spec.MachineUtv:
 		expect(motor.Level("spool") > .01 and motor.Level("spool") < .1 * motor.Pulling(), "a faint compressor follows boost")
-	if kind == spec.MachineTruck:
-		expect(motor.Level("blower") > .02 and motor.Level("blower") < .2 * motor.Pulling(), "a faint supercharger follows the crank")
+	if kind in [spec.MachineRail, spec.MachineTruck]:
+		expect(motor.Level("blower") > .02 and motor.Level("blower") < (.33 if kind == spec.MachineRail else .2) * motor.Pulling(), "a faint supercharger follows the crank")
+	else:
+		expect(motor.Level("blower") == 0., "no supercharger on machine %d" % kind)
 	machine.throttle = 0.
 	motor.mix_engine(machine, .3, true)
 	expect(motor.Pulling() < power * .75, "a shut throttle quiets the exhaust")
