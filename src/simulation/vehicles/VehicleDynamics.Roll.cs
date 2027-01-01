@@ -48,19 +48,23 @@ public partial class VehicleDynamics
         // Both wheels of an axle must see the bar where the last tick left it.
         double nose = _quad ? _wheels[0].compression - _wheels[1].compression : 0;
         double tail = _quad ? _wheels[2].compression - _wheels[3].compression : 0;
+        double dive = _quad ? .25 * (_wheels[0].compression + _wheels[1].compression - _wheels[2].compression - _wheels[3].compression) : 0;
         // The order is significant. A trailing wheel rolls over what the leading
         // one left behind in this very tick.
         foreach (var w in _wheels)
         {
-            double radius = w.radius, stay = (w.bar + handling.Brace * w.spring) * ((w.front ? nose : tail) * Sign(w.anchor.X));
+            double radius = w.radius, stay = (w.bar + handling.Brace * w.spring) * ((w.front ? nose : tail) * Sign(w.anchor.X))
+                + handling.Level * w.spring * (w.front ? dive : -dive);
             var arm = basis * w.anchor;
             var center = Position + arm;
             var footing = sand.Footing(center.X, center.Y, center.Z, out double surface);
             double floor = FloorAt(sand, w, center, surface);
             var plane = sand.Support(center.X, center.Z, center.Y);
             var n = footing.Lerp(plane, .69f).Normalized();
-            double up = n.Dot(basis.Y);
-            double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, up);
+            double up = n.Dot(basis.Y), laid = Abs(basis.X.Dot(n));
+            // Laid over further than anyone rides, a wheel comes down on the edge of its tread.
+            double stands = Mix(radius * Sqrt(Max(0, 1 - laid * laid)) + w.width * .5 * laid, radius, Smooth(.18, .45, up));
+            double gap = ((center.Y - floor) * n.Y - stands) / Max(.45, up);
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
@@ -138,7 +142,7 @@ public partial class VehicleDynamics
                 LandingSpeed = Max(LandingSpeed, -closing);
                 double load = Carry(w, reach - bed, closing, up, stay, Cling(w, mud), water, (falling - _current).Dot(_face));
                 hub = arm + basis.Y * (float)w.compression;
-                w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
+                w.hit = center - n * (float)stands - basis.Y * (float)(gap + bed);
 
                 ref readonly var tread = ref Compounds[Tread == 1 && w.front ? 0 : Tread];
                 double scoop = tread.Dig * (Tread == 1 && !w.front ? Paddle : 1);
@@ -147,10 +151,11 @@ public partial class VehicleDynamics
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, _lever);
                 // An axle that comes up on one side stands on the outer edge of a tire, and that
-                // slides. How far the body leans on its springs is no matter.
+                // slides. How far the body leans on its springs is no matter, nor how steep the rut
+                // is that the tire cuts itself. With that in it, a slide let go and bit by turns.
                 if (handling.Fold > 0)
                 {
-                    double leant = basis.X.Dot(n) + (w.front ? nose : tail) / (2 * Abs(w.anchor.X));
+                    double leant = basis.X.Dot(plane) + (w.front ? nose : tail) / (2 * Abs(w.anchor.X));
                     edge *= Exp(-handling.Fold * leant * leant);
                 }
                 // Spinning, a buried tread throws the sand it stands in behind it.
@@ -167,9 +172,11 @@ public partial class VehicleDynamics
                 var mire = Mire(w, mud, along, side, Min(load, w.spring * w.sag));
                 var tire = fwd * (float)(grip.X - Purchase(load) * ahead + mire.Ahead)
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
-                var body = n * (float)load + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
+                // The wind presses on a nose that is down at the ground, and the tires under it feel that.
+                double wind = w.front ? .5 * Downforce * Velocity.LengthSquared() * Min(1, load / _rest) : 0;
+                var body = n * (float)(load - wind) + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
                 Force += body + tire;
-                Moment += hub.Cross(body) + (hub - n * (float)radius).Cross(tire);
+                Moment += hub.Cross(body) + (hub - n * (float)stands).Cross(tire);
 
                 double slip = w.speed * radius - along, relative = load / _rest;
                 // The way from the last contact to this one was made under both loads.

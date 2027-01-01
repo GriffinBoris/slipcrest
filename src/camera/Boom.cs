@@ -49,5 +49,5 @@ internal struct Boom
         sand.Field is { } field && Groundwork.Passage(from.X, from.Z) is { } passage ? passage.Sight(from, to, Room, field.Base(from.X, from.Z)) : 1;
 
     private static double Solid(SandSimulation sand, Vector3 from, Vector3 to) =>
-        sand.Field == null ? 1 : Groundwork.Solids.Sight(from, to, Room);
+        sand.Rubble?.Sight(from, to, Room) ?? 1;
 }

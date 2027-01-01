@@ -46,11 +46,13 @@ Run `island`, `sand_lab`, `simulation`, `strata`, `contact_depth`, `ford_dynamic
 
 `surf_ride` meets small and big waves with all six machines, broadside and early over the top. After changing the waves run it with `swell`, and `sea_match`, which compares the picture with the physics.
 
-After changing how the machines drive, or a number of one in `Handlings` or `Flights`, run `driving`, `driving_caged`, `forces`, `dynamics`, `handling`, `slides`, `mud` and `water`. The first two turn, slide, spin, brake, flip and dig with every machine, and hold the stick over off a jump and all through the whoops, `forces` looks for jumps in the forces. Compare the test track before and after. It prints how each machine starts, stops, turns, slides, climbs, jumps and lands, and whether anything throws it over. Name the parts, machines and grounds you want:
+After changing how the machines drive, or a number of one in `Handlings` or `Flights`, run `driving`, `driving_caged`, `full_gas`, `suspension`, `forces`, `dynamics`, `handling`, `slides`, `mud` and `water`. The first two turn, slide, spin, brake, flip and dig with every machine, and hold the stick over off a jump and all through the whoops, `full_gas` keeps the gas open up to 90 mph and asks what the front tires still carry and how wide a bend gets, `forces` looks for jumps in the forces. Compare the test track before and after. It prints how each machine starts, stops, turns, slides, climbs, jumps and lands, and whether anything throws it over. Name the parts, machines and grounds you want:
 
 ```sh
 tools/godot --headless --audio-driver Dummy --script tools/test_track.gd -- turn drift climb kind=0,4 ground=sand,mud
 ```
+
+After changing how machines meet solids, a shape in `Strewn` or a tire, run `hits`, `mine`, `landmark_ride` and `tracks`. `hits` rides every machine over and into stones of 4 to 30 inches and a log, fixed and loose, at up to 120 mph. It also parks them on a slope of stones and checks that riders online find the same stones in the same place.
 
 After changing mud run `mud`, `digging`, `avalanche`, `rolling`, `water` and `ford_sync`. `mud` rides every machine over wet and damp clay, from there onto sand and dirt, and over wet forest floor. It prints how deep they sink, how long each way out takes and how far they turn. No machine may stay stuck.
 

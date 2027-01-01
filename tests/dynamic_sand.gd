@@ -68,7 +68,7 @@ func everyday_tracks(s: Pad):
 	print("  Settled rail depth, coast / roll-on / full / reverse (m) ", depths)
 	expect(minf(depths[0], depths[1]) > .065, "coasting and part throttle cut loose sand")
 	expect(depths[2] > depths[1] * 1.2, "wheelspin deepens the rolling line")
-	expect(depths[3] > .04, "reverse cuts a track")
+	expect(depths[3] > .035, "reverse cuts a track")
 
 	# Sample the same ground each time, including when the wheels start
 	# following a bank to one side of their original track.

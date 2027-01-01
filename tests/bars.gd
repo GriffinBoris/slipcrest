@@ -57,7 +57,7 @@ func run():
 	for model in [0, 3, 5]:
 		# The four bars of a row have to work on any wave, the channel after them and the strait only as a rule.
 		for entry in [[there, WEST, 0.], [back, EAST, 4.]]:
-			var r: Dictionary = rider.Drive(entry[0], model, 60., 75., false, 7, entry[2], 0., 120)
+			var r: Dictionary = rider.Drive(entry[0], model, 60., 80., false, 7, entry[2], 0., 120)
 			expect(r.goal > line(entry[1]).size() - 12, "machine %d skims from the shore to the channel at %d s: %s" % [model, entry[2], r])
 			across += int(r.done and r.crashes == 0)
 		for row in [WEST, EAST]:

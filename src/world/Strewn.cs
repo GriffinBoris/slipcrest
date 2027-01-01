@@ -1,6 +1,7 @@
 using Godot;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
+using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.World;
 
@@ -27,33 +28,59 @@ public partial class Strewn : Node3D
     /// <summary>One piece per square of so many metres where Want exceeds a draw.
     /// Many small ones and few large lie between both sizes. Lean is the share of the
     /// slope it follows. Contour moves the piece to this height above the sea, give or take
-    /// half the spread.</summary>
+    /// half the spread. Weight is that of a cubic metre of what can be moved, and zero for
+    /// what grew there. What is Whole does not fall apart into its blocks or branches.</summary>
     internal sealed record Rule(string[] Shapes, double Cell, Func<Spot, Func<double, double, double>, double> Want, float Small, float Large,
-        float Lean = 1, float Sink = 0, float Turn = Mathf.Pi, bool Downhill = false, double Contour = double.NaN, double Spread = 0);
+        float Lean = 1, float Sink = 0, float Turn = Mathf.Pi, bool Downhill = false, double Contour = double.NaN, double Spread = 0, float Weight = 0, bool Whole = false);
 
     private const float Tile = 64;
 
     internal static readonly Rule[] Rules =
     [
-        new(["lava0", "lava1", "lava2"], 9, (at, _) => (at.Land.Lava + .7 * Cinders(at)) * Clump(at, 70, 1) * .75, .28f, 1.7f, .8f, .06f),
-        new(["lava_heap"], 36, (at, _) => at.Land.Lava * Clump(at, 160, 2) * Below(at.Slope, .9), .7f, 1.5f, .7f, .1f),
-        new(["lava_plate"], 20, (at, _) => at.Land.Lava * Clump(at, 90, 3) * Below(at.Slope, .45), .6f, 1.5f, 1, .05f),
+        new(["lava0", "lava1", "lava2"], 9, (at, _) => (at.Land.Lava + .7 * Cinders(at)) * Clump(at, 70, 1) * .75, .28f, 1.7f, .8f, .06f, Weight: 2200),
+        new(["lava_heap"], 36, (at, _) => at.Land.Lava * Clump(at, 160, 2) * Below(at.Slope, .9), .7f, 1.5f, .7f, .1f, Weight: 2200),
+        new(["lava_plate"], 20, (at, _) => at.Land.Lava * Clump(at, 90, 3) * Below(at.Slope, .45), .6f, 1.5f, 1, .05f, Weight: 2200),
         new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
-        new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f),
-        new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true),
-        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Above(at.Land.Inland, -30) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .68) * .8, .8f, 1.7f, 1, .02f, .5f, true),
-        new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true),
-        new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true),
+        new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f, Weight: 2300),
+        new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true, Weight: 2300),
+        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Slope, .16) * Ledge(at) * .8, .8f, 1.7f, 1, .02f, .5f, true),
+        new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true, Weight: 650, Whole: true),
+        new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true, Weight: 600),
         new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(3.2 * (Weeds(at) - .40), 0, 1), .62f, 1.55f, 1, .004f, .22f, true, Sea.High - .06),
         new(["crust0", "crust1"], 8, (at, _) => Above(at.Land.Salt, .6) * Above(at.Land.Tint.B, .4) * Below(at.Slope, .08) * Clump(at, 60, 7) * .6, .8f, 1.3f, 1),
         // Where the roll ends it goes on as a string, then as scraps, some of them from an older and higher tide.
         new(["wrack2"], 2.3, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(4 * (Weeds(at) - .24), 0, 1) * Clamp(5 * (.62 - Weeds(at)), 0, 1) * .8, .6f, 1.4f, 1, .002f, .35f, true, Sea.High - .04, .08),
         new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Sea.High, .32),
         new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22),
-        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => (at.Land.Gravel - Cinders(at)) * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f),
+        new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => (at.Land.Gravel - Cinders(at)) * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f, Weight: 2600),
         new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
-        new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f)
+        new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f, Weight: 800, Whole: true),
+        // Blocks out in the surf, tall enough for waves to break on them.
+        new(["stone0", "stone1", "slab_leaning"], 5.5, (at, _) => at.Land.Sand * Open(at) * Group(at, .70, 13) * Band(at, -1.6, -.6) * Above(at.Land.Inland, -55) * .7, .8f, 2, 1, .12f, Weight: 2300)
     ];
+
+    // Long Beach lies open to the ocean, from one cape to the other.
+    private static double Open(in Spot at) => Smooth(1500, 1900, at.X) * Smooth(-2100, -1750, at.Z) * Smooth(2300, 1950, at.Z);
+
+    // Rock of an old beach. On a quiet shore it lies bare in long bands along the water. On the
+    // open beach sand covers it wherever the waves run, which makes that strip so good to ride,
+    // and it shows in groups at the foot of the dunes.
+    private static double Ledge(in Spot at)
+    {
+        double bands = Above(Field(at.X, at.Z, 260, 5), .68) * Below(at.Height, .75) * Above(at.Height, -.5) * Above(at.Land.Inland, -30);
+        return Mix(bands, Group(at, .66, 11) * Band(at, 2.5, 3.9), Open(at));
+    }
+
+    // Groups some thirty metres wide that thin out at their edges, more of them on one stretch than on the next.
+    private static double Group(in Spot at, double rare, int salt) =>
+        Clamp(7 * (.55 * Field(at.X, at.Z, 27, salt) + .45 * Field(at.X, at.Z, 170, salt + 1) - rare), 0, 1);
+
+    // Between two heights, give or take a little from place to place.
+    private static double Band(in Spot at, double low, double high)
+    {
+        double lie = at.Height + .8 * (Field(at.X, at.Z, 19, 10) - .5);
+        return Clamp(4 * (lie - low), 0, 1) * Clamp(4 * (high - lie), 0, 1);
+    }
 
     // One tide lays its weed thickly on one stretch of beach and forgets the next.
     private static double Weeds(in Spot at) => .68 * Field(at.X, at.Z, 38, 6) + .32 * Field(at.X, at.Z, 9, 8);
@@ -104,7 +131,15 @@ public partial class Strewn : Node3D
         return (At(0, 0) * (1 - f) + At(1, 0) * f) * (1 - g) + (At(0, 1) * (1 - f) + At(1, 1) * f) * g;
     }
 
-    internal readonly record struct Piece(int Shape, Transform3D Pose, float Size, Color Ground);
+    /// <summary>Key has the rule and the square that laid it, above five bits for its parts.</summary>
+    internal readonly record struct Piece(int Shape, Transform3D Pose, float Size, Color Ground, uint Key)
+    {
+        private const int Parts = 5, Wide = 11;
+        internal static uint Name(int rule, int i, int j) =>
+            (((uint)rule << Wide | (uint)(i + (1 << Wide - 1)) & (1 << Wide) - 1) << Wide | (uint)(j + (1 << Wide - 1)) & (1 << Wide) - 1) << Parts;
+        internal static Rule Rule(uint key) => Rules[key >> 2 * Wide + Parts];
+        internal static int Part(uint key) => (int)(key & (1 << Parts) - 1);
+    }
 
     /// <summary>All pieces within an area, in the order of their squares.</summary>
     internal static List<Piece> Find(string[] shapes, Rect2 area, Func<double, double, double> ground, Func<double, double, Land> land, Func<double, double, float, bool> taken)
@@ -167,7 +202,23 @@ public partial class Strewn : Node3D
         var turn = new Basis(new Quaternion(Vector3.Up, up)) * new Basis(Vector3.Up, yaw);
         // A tile holds one of the shapes, so that all of its pieces are one draw.
         int shape = shapes[(int)(Hash((int)Floor(x / Tile), (int)Floor(z / Tile), salt + 6) * shapes.Length)];
-        return new(shape, new(turn.Scaled(Vector3.One * size), new((float)x, (float)height - rule.Sink * size, (float)z)), size, under.Tint with { A = under.Wet });
+        return new(shape, new(turn.Scaled(Vector3.One * size), new((float)x, (float)height - rule.Sink * size, (float)z)), size, under.Tint with { A = 0 }, Piece.Name(salt >> 4, i, j));
+    }
+
+    /// <summary>The stones of a site where rock breaks up. Each is of what the ground there is
+    /// made of, and named after a square that no rule reaches.</summary>
+    internal static IEnumerable<Piece> Pile(string[] shapes, int site, Vector2 center, List<Transform3D> stones, Func<double, double, Land> land)
+    {
+        const int beyond = 950;
+        var here = land(center.X, center.Y);
+        string kind = here.Lava > Max(here.Sandstone, here.Gravel) ? "lava0" : here.Sandstone > here.Gravel ? "stone0" : "cobble0";
+        int rule = Array.FindIndex(Rules, rule => rule.Shapes.Contains(kind));
+        int shape = Array.IndexOf(shapes, Rules[rule].Shapes[site % Rules[rule].Shapes.Length]);
+        for (int i = 0; i < stones.Count; i++)
+        {
+            var at = stones[i].Origin;
+            yield return new(shape, stones[i], stones[i].Basis.Column0.Length(), land(at.X, at.Z).Tint with { A = 0 }, Piece.Name(rule, beyond + i, site));
+        }
     }
 
     private static readonly Lazy<(ShaderMaterial Hard, ShaderMaterial Soft, ShaderMaterial Weed)> Paints = new(() =>
@@ -201,35 +252,55 @@ public partial class Strewn : Node3D
     {
         var model = new LandmarkModel("nature");
         var pieces = Find(Shapes(model), area, ground, land, taken);
-        Block(model, pieces, solids);
-        Raise(model, pieces);
+        var fragments = Part(model);
+        Block(model, fragments, pieces, solids);
+        Raise(model, fragments, pieces);
         return pieces.Count;
     }
+
+    /// <summary>The fragments of every shape that can be moved, and none for the others.</summary>
+    internal static Fragment[][] Part(LandmarkModel model) => [.. Hard(model).AsParallel().AsOrdered().Select(part =>
+        Array.Find(Rules, rule => rule.Shapes.Contains(part.Name)) is { Weight: > 0 } rule ? Fragment.Split(model, part, rule.Whole) : [])];
 
     private static LandmarkModel.Part[] Hard(LandmarkModel model) => [.. model.Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid)];
     internal static string[] Shapes(LandmarkModel model) => Array.ConvertAll(Hard(model), part => part.Name);
 
-    /// <summary>What a machine runs into. A wheel rolls over what is smaller.</summary>
-    internal static void Block(LandmarkModel model, List<Piece> pieces, LandmarkSolids solids)
+    /// <summary>What a machine runs into, down to splinters as thick as a thumb.</summary>
+    internal static void Block(LandmarkModel model, Fragment[][] fragments, List<Piece> pieces, LandmarkSolids solids)
     {
+        const float thumb = .025f;
         var shapes = Shapes(model);
-        var blocks = model.Solids.ToLookup(solid => solid.Part);
-        foreach (var piece in pieces)
-            foreach (var solid in blocks[shapes[piece.Shape]])
-                if (solid.Seat == LandmarkModel.Seat.Rigid && (solid.Radius + solid.Half.Y) * piece.Size > .16f) solids.Add(solid, piece.Pose);
+        var fixed_ = model.Solids.Where(solid => solid.Seat == LandmarkModel.Seat.Rigid).ToLookup(solid => solid.Part);
+        for (int i = 0; i < pieces.Count; i++)
+        {
+            var piece = pieces[i];
+            float size = piece.Size, weight = Piece.Rule(piece.Key).Weight * size * size * size;
+            if (weight == 0)
+                foreach (var solid in fixed_[shapes[piece.Shape]]) solids.Add(solid, piece.Pose);
+            for (int k = 0; k < fragments[piece.Shape].Length; k++)
+            {
+                var part = fragments[piece.Shape][k];
+                if (part.Solids.All(solid => (solid.Half[(int)solid.Half.MinAxisIndex()] + solid.Radius) * size < thumb)) continue;
+                solids.Add(piece.Key | (uint)k, i, new((piece.Pose.Basis * part.Turn).Orthonormalized(), piece.Pose * part.Middle), weight * part.Volume, weight * size * size * part.Build,
+                    Array.ConvertAll(part.Solids, solid => LandmarkSolids.Lay(solid, piece.Pose)));
+            }
+        }
     }
 
     /// <summary>Sort the pieces into batches that Look hangs.</summary>
-    internal void Raise(LandmarkModel model, List<Piece> pieces)
+    internal void Raise(LandmarkModel model, Fragment[][] fragments, List<Piece> pieces)
     {
         var shapes = Hard(model);
+        for (int i = 0; i < shapes.Length; i++)
+            if (fragments[i].Length > 0) shapes[i] = Fragment.Mark(shapes[i], fragments[i]);
+        (_shapes, _pieces) = (shapes, pieces);
         // A batch has the detail of its nearest piece, so what lies close together has
         // small ones. Small pieces end sooner than large ones.
         var cells = Array.ConvertAll(shapes, part => Rules.First(rule => rule.Shapes.Contains(part.Name)).Cell);
         foreach (var group in pieces.GroupBy(piece =>
         {
             float tile = cells[piece.Shape] < 5 ? Tile / 4 : cells[piece.Shape] < 18 ? Tile / 2 : Tile;
-            return (piece.Shape, Small: piece.Size < .65f, Size: tile, X: (int)Floor(piece.Pose.Origin.X / tile), Z: (int)Floor(piece.Pose.Origin.Z / tile));
+            return (piece.Shape, Small: Small(piece.Size), Size: tile, X: (int)Floor(piece.Pose.Origin.X / tile), Z: (int)Floor(piece.Pose.Origin.Z / tile));
         }))
         {
             var part = shapes[group.Key.Shape];
@@ -238,11 +309,14 @@ public partial class Strewn : Node3D
             var where = ((int)Floor(middle.X / Region), (int)Floor(middle.Z / Region));
             if (!_squares.TryGetValue(where, out var square)) _squares.Add(where, square = new());
             // What is flat casts no shadow worth drawing.
-            square.Lots.Add(new(part, lot, middle, part.Range * (group.Key.Small ? .45f : 1) + group.Key.Size / 2,
+            square.Lots.Add(new(part, lot, middle, Range(part, lot[0].Size) + group.Key.Size / 2,
                 part.Name[..4] is "wrac" or "scra" ? Paints.Value.Weed : Paints.Value.Hard, part.Name[..4] is not ("wrac" or "scra" or "crus" or "beac")));
             if (!group.Key.Small && model.Parts.TryGetValue(part.Name + "_foot", out var foot)) square.Lots.Add(new(foot, lot, middle, foot.Range + group.Key.Size / 2, Paints.Value.Soft, false));
         }
     }
+
+    private static bool Small(float size) => size < .65f;
+    private static float Range(LandmarkModel.Part part, float size) => part.Range * (Small(size) ? .45f : 1);
 
     /// <summary>Pieces of one shape that are drawn together.</summary>
     private readonly record struct Lot(LandmarkModel.Part Part, Piece[] Pieces, Vector3 Middle, float Range, Material Paint, bool Shadow);
@@ -297,12 +371,7 @@ public partial class Strewn : Node3D
         {
             ResourceName = part.Name, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Mesh(part), UseCustomData = hard, UseColors = !hard, InstanceCount = lot.Length
         };
-        for (int i = 0; i < lot.Length; i++)
-        {
-            copies.SetInstanceTransform(i, lot[i].Pose with { Origin = lot[i].Pose.Origin - middle });
-            if (hard) copies.SetInstanceCustomData(i, lot[i].Ground);
-            else copies.SetInstanceColor(i, lot[i].Ground with { A = 1 });
-        }
+        for (int i = 0; i < lot.Length; i++) Put(copies, i, lot[i], middle);
         home.AddChild(new MultiMeshInstance3D
         {
             Multimesh = copies, Position = middle, MaterialOverride = paint, VisibilityRangeEnd = range,

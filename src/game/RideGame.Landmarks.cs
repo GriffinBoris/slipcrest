@@ -50,5 +50,6 @@ public partial class RideGame
         _geysers.Animate(time + sand.sky_offset, riders.Select(rider => rider.As<Machine>().p).Concat(friends));
         _river.Animate(time + sand.sky_offset);
         _landmarks.Strewn?.Look(eyes, loading ? int.MaxValue : mode == Mode.GARAGE ? 60 : Hangs);
+        _landmarks.Strewn?.Show(sand.soil.Rubble, eyes);
     }
 }

@@ -24,17 +24,20 @@ internal static class Groundwork
         solids.Settle();
         return solids;
     });
-    private static readonly Lazy<(LandmarkModel Model, List<Strewn.Piece> Pieces)> Loose = new(() =>
+    private static readonly Lazy<(LandmarkModel Model, Fragment[][] Fragments, List<Strewn.Piece> Pieces)> Loose = new(() =>
     {
         var model = new LandmarkModel("nature");
         const float half = Island.Half - 40;
-        return (model, Strewn.Find(Strewn.Shapes(model), new(-half, -half, 2 * half, 2 * half), Ground, Strewn.Survey, Taken));
+        var shapes = Strewn.Shapes(model);
+        var pieces = Strewn.Find(shapes, new(-half, -half, 2 * half, 2 * half), Ground, Strewn.Survey, Taken);
+        foreach (var (site, center, stones) in Runtime.DesertMap.Breaks()) pieces.AddRange(Strewn.Pile(shapes, site, center, stones, Strewn.Survey));
+        return (model, Strewn.Part(model), pieces);
     });
     private static readonly Lazy<LandmarkSolids> All = new(() =>
     {
         var solids = new LandmarkSolids();
         foreach (var block in Built.Value.Blocks) solids.Add(block);
-        Strewn.Block(Loose.Value.Model, Loose.Value.Pieces, solids);
+        Strewn.Block(Loose.Value.Model, Loose.Value.Fragments, Loose.Value.Pieces, solids);
         solids.Settle();
         return solids;
     });
@@ -45,7 +48,7 @@ internal static class Groundwork
     private static double Surface(double x, double z) => Field.Base(x, z) + Field.Lift(x, z);
 
     internal static LandmarkSolids Solids => All.Value;
-    internal static (LandmarkModel Model, List<Strewn.Piece> Pieces) Pieces => Loose.Value;
+    internal static (LandmarkModel Model, Fragment[][] Fragments, List<Strewn.Piece> Pieces) Pieces => Loose.Value;
     internal static IEnumerable<(Landmarks.Site Site, LandmarkModel Model, Passage? Passage)> Sites =>
         Models.Value.Select(entry => (entry.Site, entry.Model, Tunnel(entry.Site.Model)));
 

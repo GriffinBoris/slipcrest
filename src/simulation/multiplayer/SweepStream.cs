@@ -14,7 +14,7 @@ public partial class SweepStream : RefCounted
     internal const int Stride = 30, Steps = 4, Capacity = 8;
     internal const double Limit = 32768;
     private readonly byte[] _data = new byte[Stride * Capacity];
-    private int _length;
+    private int _length, _places = Capacity;
     public bool Authority { get; set; }
     public bool Overflow { get; set; }
     public PatchRepair? Repair { get; set; }
@@ -43,9 +43,9 @@ public partial class SweepStream : RefCounted
         if (!Authority) return default;
         var delta = new Vector2(last.X - pos.X, last.Z - pos.Z);
         if (!SandSimulation.Moving(delta.Length() / SoilGrid.Pitch, slip, load)) return default;
-        if (_length == _data.Length)
+        if (_length == Stride * _places)
         {
-            Overflow = true;
+            Overflow |= _places == Capacity;
             return default;
         }
         var s = _data.AsSpan(_length, Stride);
@@ -116,7 +116,7 @@ public partial class SweepStream : RefCounted
             int count = data[at];
             at += 5;
             for (int j = 0; j < count; ++j, at += Stride)
-                if (!Valid(data.AsSpan(at))) return false;
+                if (!Valid(data.AsSpan(at)) && (at + Stride > data.Length || !StoneCode.Valid(data.AsSpan(at)))) return false;
         }
         return at == data.Length;
     }

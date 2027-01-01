@@ -45,7 +45,9 @@ func check():
 		var quick := sprint(sand, kind, spec.MachineMotorBigBore, spec.MachinePowerHoleshot)
 		var fast := sprint(sand, kind, spec.MachineMotorRaceBuild, spec.MachinePowerUnlimited)
 		print("  Model %d 0-30 mph in %.2f s, big bore %.2f, race build %.2f" % [kind, stock * DT, quick * DT, fast * DT])
-		expect(stock <= 222, "stock 0-30 mph within 1.85 s for model %d" % kind)
+		# What keeps the front of the long ones down on the gas takes weight off the driven wheels.
+		var limit := 2. if kind in [spec.MachineRail, spec.MachineTruck] else 1.85
+		expect(stock * DT <= limit, "stock 0-30 mph within %.2f s for model %d" % [limit, kind])
 		# The heavy machines already spin their tires on stock power, so there the sand sets the time.
 		var spare := 2 if kind in [spec.MachineRail, spec.MachineUtv, spec.MachineTruck] else -1
 		expect(quick <= stock + spare and fast <= stock + spare, "quicker launch on both builds for model %d" % kind)

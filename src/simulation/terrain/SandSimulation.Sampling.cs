@@ -13,6 +13,15 @@ public partial class SandSimulation
 
     internal TerrainField? Field => _surface;
 
+    private World.Rubble? _rubble;
+    /// <summary>What stands and lies on this ground, and what has moved since. A test lays
+    /// out its own.</summary>
+    internal World.Rubble? Rubble
+    {
+        get => _rubble ??= _surface == null ? null : new(this, World.Groundwork.Solids);
+        set => _rubble = value;
+    }
+
     private double BedAt(Vector2I cell) => Level(cell.X * Pitch, cell.Y * Pitch) - Drifted(cell);
     private double Drifted(Vector2I cell) => _surface == null ? 0 : Drifts.Height(cell.X * Pitch, cell.Y * Pitch, _surface.Lie);
     private Vector2 LayerAt(Vector2I cell) => Layering(cell.X * Pitch, cell.Y * Pitch).Layer;
