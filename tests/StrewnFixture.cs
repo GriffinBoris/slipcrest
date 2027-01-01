@@ -11,7 +11,7 @@ namespace Slipcrest.Runtime;
 public partial class StrewnFixture : RefCounted
 {
     private const double Canyon = 700, Floor = 9;
-    private static readonly Rect2 Area = new(-600, -250, 2000, 500);
+    private static readonly Rect2 Area = new(-1000, -250, 2400, 500);
 
     // The land rises from the sea towards +Z. The canyon runs along Z.
     private static double Ground(double x, double z)
@@ -23,7 +23,7 @@ public partial class StrewnFixture : RefCounted
     }
 
     private static Strewn.Land Land(double x, double z) => new(x < 1000 ? new Color(.5f, .4f, .3f) : Colors.White, x < 0 ? 1 : 0, x is >= 0 and < 400 ? 1 : 0,
-        x is >= 400 and < 1000 ? 1 : 0, x >= 1000 ? 1 : 0, .2f, (float)z, z is > 40 and < 60 ? 1 : 0, x >= 1000 ? 1 : 0, x >= 1200 ? 1 : 0, x >= 1200 ? 2.5f : -64);
+        x is >= 400 and < 1000 ? 1 : 0, x >= 1000 ? 1 : 0, .2f, (float)z, z is > 40 and < 60 ? 1 : 0, x >= 1000 ? 1 : 0, x >= 1200 ? 1 : 0, x >= 1200 ? 2.5f : -64, 1);
 
     private static LandmarkModel Model => new("nature");
     private static string[] Shapes(LandmarkModel model) => [.. model.Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).Select(part => part.Name)];
