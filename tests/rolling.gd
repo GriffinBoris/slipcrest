@@ -29,6 +29,8 @@ func _initialize():
 			afoot += tumble(kind, speed)
 			for thrown in [[.6, 4.], [.8, 4.], [.8, 5.], [1., 5.]]:
 				away(kind, speed, thrown[0], thrown[1])
+		plunge(kind, 1.)
+		plunge(kind, -1.)
 		capsized(kind)
 		downhill(kind)
 		wrecked(kind)
@@ -164,6 +166,22 @@ func away(kind: int, speed: float, up: float, turn: float):
 			if not left:
 				break
 	expect(high < from, kind, "falls from %.1f m and drives on at %.1f m" % [from, high])
+
+
+# Straight down on its nose or its tail. Its wheels push from the first centimetre they
+# are in the sand, so the blow is no harder than the fall.
+func plunge(kind: int, way: float):
+	var m = machine(kind)
+	m.basis = Basis(Vector3.RIGHT, way * PI / 2.)
+	m.p.y = 3.5
+	m.v = Vector3(0., -3., 0.)
+	var hardest := 0.
+	for i in 120:
+		var falling: float = m.v.y
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		m.sand.settle(DT)
+		hardest = maxf(hardest, (m.v.y - falling) / DT / 9.81)
+	expect(hardest > 5. and hardest < 20., kind, "lands on its %s with %.0f g" % ["nose" if way > 0. else "tail", hardest])
 
 
 # Upside down with some way on it slides, digs its cage in and stops. Only

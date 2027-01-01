@@ -42,7 +42,8 @@ public partial class VehicleDynamics
     {
         Scrub = _push = _twist = default;
         Scraping = false;
-        if (Position.Y - sand.Height(Position.X, Position.Z, Position.Y) > Com + BodyReach) return 0;
+        // No wheel at a corner reaches down further than this.
+        if (Position.Y - sand.Height(Position.X, Position.Z, Position.Y) > Com + Wheelbase) return 0;
         double hardest = 0, blow = 0;
         var dent = Vector3.Up;
         for (int i = 0; i < _shell.Length; i++)
