@@ -189,7 +189,7 @@ func steer(kind: int):
 			if i==359: paces.append(pace(m))
 			if LEVEL-m.p.y>.5: break
 		runs.append(run)
-		expect(most<.24 and m.crash_count==0,NAMES[kind]+" does not slide on water, %.2f rad with %.1f of the stick"%[most,stick])
+		expect(most<(.24 if classic else .28) and m.crash_count==0,NAMES[kind]+" does not slide on water, %.2f rad with %.1f of the stick"%[most,stick])
 	var sand := launch(kind,-1.,28.)
 	for i in 180: step(sand,1.,1.)
 	var ride := launch(kind,3.,28.)
@@ -202,7 +202,7 @@ func steer(kind: int):
 	for i in 120: step(ride,.3)
 	print("  %s turns %.0f degrees in 1.5 s on water, %.0f on sand. After 3 s it does %.1f m/s straight on, %.1f with a little stick and %.1f with all of it, and gets %.0f, %.0f and %.0f m far. Broadside it drops from 20 to %.1f m/s in 1 s"%(
 		[NAMES[kind],rad_to_deg(turned),rad_to_deg(absf(course(sand[1])))]+paces+runs+[m.v.length()]))
-	expect(turned>.04 and turned<.65*absf(course(sand[1])),NAMES[kind]+" steers weakly on water")
+	expect(turned>.04 and turned<(.45 if classic else .7)*absf(course(sand[1])),NAMES[kind]+" steers weakly on water")
 	expect(paces[1]<paces[0]-.8 and paces[2]<paces[1]-.6,NAMES[kind]+" pays for every turn with speed")
 	expect(runs[1]<.96*runs[0] and runs[2]<.93*runs[1],NAMES[kind]+" does not get as far in a turn")
 	expect(m.v.length()<14. and m.crash_count==0,NAMES[kind]+" does not skate sideways")

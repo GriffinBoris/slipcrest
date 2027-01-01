@@ -18,6 +18,8 @@ const GROUNDS := {
 	"swing": "The stick from side to side twice from 12, 18 and 25 m/s: largest slide, slide 2 s later",
 }
 const COURSES := {
+	"circle": "Full stick at 2, 5 and 8 m/s on dirt: radius of the way in metres",
+	"roll": "Three quarters and all of the stick at 15 m/s on dirt: degrees the body rolls out of the turn",
 	"donut": "Gas, brake and full stick from a standstill for 8 s, on dirt, between and on sand: turns, room",
 	"whoops": "Hands off over whoops of 45, 60 and 80 cm: shake in g, nose, share of the time in the air",
 	"jump": "Off a dune of 6 m: how far it turns hands off, leaning back, forward and steering",
@@ -171,6 +173,36 @@ func swing(ground: String) -> String:
 			step(.5, 0., [1., -1., 1., -1.][i / 48] if i < 192 else 0.)
 			most = maxf(most, absf(slide()))
 		line.append("%2.0f, %2.0f%s" % [most, absf(slide()), fell()])
+	return " | ".join(line)
+
+
+func circle() -> String:
+	var line := []
+	for speed in [2., 5., 8.]:
+		lay("dirt")
+		launch(speed)
+		var way := 0.
+		var turned := 0.
+		for i in 840:
+			var last := path()
+			step(clampf((speed - pace()) * .4 + .15, 0., 1.), clampf((pace() - speed) * .3, 0., .6), 1.)
+			if i < 240: continue
+			way += pace() * DT
+			turned += absf(angle_difference(last, path()))
+		line.append("%4.1f" % (way / maxf(.01, turned)))
+	return " | ".join(line)
+
+
+func roll() -> String:
+	var line := []
+	for stick in [.75, 1.]:
+		lay("dirt")
+		launch(15.)
+		var rolled := 0.
+		for i in 180:
+			step(hold(15.), 0., stick)
+			if i >= 60: rolled -= rad_to_deg(atan2(m.basis.x.y, m.basis.y.y)) / 120.
+		line.append("%4.1f%s" % [rolled, fell()])
 	return " | ".join(line)
 
 

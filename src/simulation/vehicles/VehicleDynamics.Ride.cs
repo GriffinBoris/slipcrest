@@ -12,20 +12,20 @@ public partial class VehicleDynamics
     // One row for each machine. Lock is how far the bars turn the front wheel. Edge is
     // how well the front tire holds sideways, against what it holds ahead, and Tail the
     // same for the rear one. The further Tail is above Edge, the wider the machine turns
-    // and the harder it is to spin. Loose is what the drift lever leaves of Tail. Fold is
-    // how soon the tires slide under a cage that leans over, so that it never trips on
-    // flat sand. Give is how far loose sand is sheared under a tire before it holds, in
-    // metres. The further, the more the machine floats. Swing is how much heavier it is
-    // to turn round than its parts are, so that a slide grows and ends slowly enough for
-    // a thumb to catch it. Brace is what holds the body level across an axle besides its
-    // bar, as a share of the spring. Drive is the pull at the wheel against the rated
-    // one, Split the share of it that goes to the front axle, and Cut how much of a
-    // wheel's own a driver takes from the inner and gives to the outer one in a turn.
-    // Then what the brakes hold in front and behind, in newton metres, and what the
-    // drift lever holds behind. The rear one is weak, since a rear wheel that locks
-    // under full braking lets the tail come round. Ease is the share of the front
-    // brake a rider lets go of with the bars all the way over, because a turned
-    // wheel that brakes pushes the nose out of the bend.
+    // and the harder it is to spin. Loose is what the drift lever leaves of Tail. Fold
+    // is how soon the tires slide under a cage that comes up on one side, so that it
+    // never trips on flat sand. Give is how far loose sand is sheared under a tire
+    // before it holds, in metres. The further, the more the machine floats. Swing is how
+    // much heavier it is to turn round than its parts are, so that a slide grows and
+    // ends slowly enough for a thumb to catch it. Brace is what holds the body level
+    // across an axle besides its bar, as a share of the spring. Drive is the pull at the
+    // wheel against the rated one, Split the share of it that goes to the front axle,
+    // and Cut how much of a wheel's own a driver takes from the inner and gives to the
+    // outer one in a turn. Then what the brakes hold in front and behind, in newton
+    // metres, and what the drift lever holds behind. The rear one is weak, since a rear
+    // wheel that locks under full braking lets the tail come round. Ease is the share of
+    // the front brake a rider lets go of with the bars all the way over, because a
+    // turned wheel that brakes pushes the nose out of the bend.
     // Reach is how far a leaning rider moves the centre of mass of the whole to the
     // front or the back, and Hang how far to a side, in metres. Hold is the strongest
     // torque they keep a machine on two wheels upright with, as a share of its weight
@@ -37,11 +37,11 @@ public partial class VehicleDynamics
     private static readonly Handling[] Handlings =
     [
         new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
-        new(.37, .85, 1.2, .8, 0, .024, 1.3, 1, 1, 0, 0, 400, .6, 120, 260, .28, .3, 0, new(11, 5, 6), 3.8),
-        new(.39, .85, 1.65, .9, 30, .012, 1.6, 3, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
-        new(.37, .9, 1.45, .9, 0, .026, 1.5, 1, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4),
-        new(.42, .8, 1.3, .75, 30, .012, 1.7, 3, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0, new(1.5f, 1.1f, 1.1f), .75),
-        new(.36, .75, 1.5, .8, 30, .012, 1.8, 3, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0, new(1.1f, .8f, .8f), .6)
+        new(.44, .85, 1.2, .8, 0, .024, 1.3, .6, 1, 0, 0, 400, .6, 120, 260, .28, .3, 0, new(11, 5, 6), 3.8),
+        new(.47, .85, 1.65, .9, 60, .012, 1.6, .5, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
+        new(.46, .9, 1.45, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4),
+        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0, new(1.5f, 1.1f, 1.1f), .75),
+        new(.45, .75, 1.5, .8, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0, new(1.1f, .8f, .8f), .6)
     ];
     // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;

@@ -12,6 +12,11 @@ const MACHINES := ["MX", "ATV", "rail", "Twin", "UTV", "truck"]
 # How far full stick turns the way of each machine at two fifths of the gas in a
 # second and a half, from 15 and from 22 m/s.
 const TURNS := [[48., 36.], [41., 30.], [39., 27.], [45., 33.], [36., 25.], [31., 22.]]
+# The smallest circle at a walk, its radius in metres.
+const CIRCLES := [2.9, 3.2, 5.1, 3.2, 5.3, 7.3]
+# How far the body rolls out of those turns on its springs, at least and at most, in
+# degrees. Whoever rides a bike leans into them.
+const ROLLS := [[-50., -20.], [1., 5.], [4., 9.], [1., 5.], [4., 9.], [4., 9.5]]
 # How far the lever alone brings the tail round in a second, from 15 m/s.
 const SWINGS := [40., 35., 20., 30., 19., 6.]
 # The deceleration that stops it, in m/s².
@@ -143,6 +148,17 @@ func slow_turn():
 		ahead = maxf(ahead, -m.spin.y - ideal)
 	expect(asked > .7 and turned > .6 * asked and turned < 2.4, "starting off in a turn, %.0f of %.0f degrees" % [rad_to_deg(turned), rad_to_deg(asked)])
 	expect(ahead < .5, "it turns no faster than its wheel, %.2f rad/s" % ahead)
+	# At a walk it goes round a tree.
+	m = rolling(bed, 2.)
+	turned = 0.
+	var way := 0.
+	for i in 720:
+		var before := path(m)
+		ride(bed, m, clampf(.95 - .4 * m.v.length(), 0., 1.), clampf(.3 * m.v.length() - .6, 0., .6), 1.)
+		if i < 240: continue
+		turned += absf(wrapf(path(m) - before, -180., 180.))
+		way += m.v.length() * DT
+	expect(rad_to_deg(way / turned) < CIRCLES[kind], "the smallest circle has a radius of %.1f m" % rad_to_deg(way / turned))
 
 
 func slides():
@@ -181,9 +197,12 @@ func holds():
 		var bed = sand(.4)
 		var m = rolling(bed, speed)
 		var most := 0.
+		var rolled := 0.
 		for k in 180:
 			ride(bed, m, .4, 0., 1.)
 			most = maxf(most, absf(slide(m)))
+			if k >= 60: rolled -= bank(m) / 120.
+		expect(rolled > ROLLS[kind][0] and rolled < ROLLS[kind][1], "in a turn at %.0f m/s the body rolls by %.1f degrees" % [speed, rolled])
 		expect(absf(path(m)) > TURNS[kind][i] and most < [14., 18.][i] and m.v.length() > .7 * speed,
 			"full stick at %.0f m/s turns it by %.0f degrees, it slides %.0f and keeps %.0f m/s" % [speed, absf(path(m)), most, m.v.length()])
 		# With it the tail comes out and stays there.

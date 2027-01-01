@@ -144,9 +144,13 @@ public partial class VehicleDynamics
                 double friction = hold * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, _lever);
-                // A cage that leans over stands on the outer edges of its tires, and those slide.
-                double leant = basis.X.Dot(n);
-                edge *= Exp(-handling.Fold * leant * leant);
+                // An axle that comes up on one side stands on the outer edge of a tire, and that
+                // slides. How far the body leans on its springs is no matter.
+                if (handling.Fold > 0)
+                {
+                    double leant = basis.X.Dot(n) + (w.front ? nose : tail) / (2 * Abs(w.anchor.X));
+                    edge *= Exp(-handling.Fold * leant * leant);
+                }
                 // Spinning, a buried tread throws the sand it stands in behind it.
                 double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * (1 - .8 * mud) * Min(1, load / _rest);
                 // Lugs that reach the ground under the mud push ahead. Across, the film decides.
