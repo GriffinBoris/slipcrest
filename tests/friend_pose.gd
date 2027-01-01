@@ -17,6 +17,9 @@ var failures := 0
 # Keep both sand solvers live and independent. Only the local machine
 # gets stepped. Its unmodified wheel outputs drive the remote rig and bed.
 const Lane = preload("res://tests/fixtures/FriendPoseLane.cs")
+const Park = preload("res://tests/fixtures/RidePark.cs")
+const Ford = preload("res://tests/fixtures/FordPatch.cs")
+const Probe = preload("res://tests/PoseFixture.cs")
 
 
 func expect(ok: bool, label: String):
@@ -35,13 +38,15 @@ func _initialize():
 		var parts := [kind % 3, 1, 2, kind % 3, (kind + 1) % 3]
 		var local = MachineApi.Create(a, kind, parts)
 		var remote = MachineApi.Create(b, kind, parts)
-		local.power_oversteer = .733
-		expect(FriendPoseApi.apply(remote, FriendPoseApi.encode(local), 1.) and absf(remote.power_oversteer - .733) <= .5 / 255.,
-			"power slide weight fits the flags word for model %d" % kind)
+		local.gear = 5
+		local.physics.Flying = true
+		expect(FriendPoseApi.apply(remote, FriendPoseApi.encode(local), 1.) and remote.gear == 5 and remote.physics.Flying,
+			"gear and flight share a byte for model %d" % kind)
 		ride(local, remote)
 		hostile(local, remote)
 		relocate(local, remote)
 		spin_in_place(local, remote)
+		ride_on(kind)
 	deep_floor()
 	landscapes()
 	print("Friend pose: %d checks, %d failures" % [checks, failures])
@@ -86,7 +91,8 @@ func ride(local: Machine, remote: Machine):
 			matched = matched and absf(src.grit - dst.grit) < .0002 and absf(src.strike - dst.strike) < .0002
 			matched = matched and absf(angle_difference(src.angle, dst.angle)) < .0001
 			if src.contact:
-				matched = matched and src.hit == dst.hit and src.roost == dst.roost
+				matched = matched and src.hit == dst.hit and src.roost.distance_to(dst.roost) <= maxf(.000001, .002 * src.roost.length())
+				matched = matched and src.stand.distance_to(dst.stand) <= maxf(.000001, .002 * src.stand.length())
 				matched = matched and is_equal_approx(src.slip, dst.slip)
 		peak = maxf(peak, spray.LoadedWheels(remote.physics, remote.sand.soil))
 	spray.free()
@@ -188,6 +194,44 @@ func spin_in_place(local: Machine, remote: Machine):
 		w.hit.x += 6.
 	ok = FriendPoseApi.apply(remote, FriendPoseApi.encode(local), .86)
 	expect(ok and touched == remote.sand.touched and remote.p.x > 4., label + "bounded catch-up")
+
+
+# A guest starts from the packet after every correction and rides on alone until the host has
+# caught up, at most this long. What the packet leaves out would pull the two apart.
+func ride_on(kind: int):
+	for wet in [false, true]:
+		var bed = Ford.new() if wet else Park.new()
+		if wet:
+			bed.Depth = .35
+		else:
+			bed.Tall = .9
+			bed.Spacing = 17.
+			bed.Aside = .12
+		bed.reseed(0)
+		var m = MachineApi.Create(bed, kind)
+		m.manual = wet
+		m.spawn(Vector2(0., -8.))
+		var probe := Probe.new()
+		var lost := ""
+		var off := 0.
+		for i in 600:
+			var input := [.6 + .4 * sin(i * .021), maxf(0., sin(i * .013) - .6), sin(i * .017),
+				.6 * cos(i * .031), .5 * sin(i * .007), i % 200 > 150]
+			if i % 300 > 250:
+				input = [0., 1., .3, 0., 0., false]
+			m.clutch_pressed = wet and i % 90 > 80
+			if wet and i % 90 == 80:
+				m.shift(1)
+			if i % 15 == 14 and m.disabled <= 0. and not lost:
+				lost = probe.Lost(m, input, spec.PredictionMaxLead, .0005)
+				off = maxf(off, probe.Last)
+			if i == 180:
+				probe.Without = "stand"
+				expect("stand" in probe.Lost(m, input, spec.PredictionMaxLead, .0005), "model %d misses what is left out" % kind)
+				probe.Without = ""
+			m.step(DT, input[0], input[1], input[2], input[3], input[4], input[5])
+			bed.settle(DT)
+		expect(lost == "", "model %d rides on from a packet %s, %.3f mm off %s" % [kind, "in water" if wet else "on waves of sand", 1000. * off, lost])
 
 
 func deep_floor():

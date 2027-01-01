@@ -60,7 +60,7 @@ public partial class VehicleDynamics
             foreach (var w in _wheels) w.stand = default;
         }
     }
-    private bool _classic = true;
+    private bool _classic;
 
     private void Ride(SandSimulation sand, double dt, double gas, double stop, double turn, double pitch,
         double roll, bool lever)
@@ -70,14 +70,20 @@ public partial class VehicleDynamics
         _speed = Velocity.Dot(Orientation.Z);
         Handle(gas, stop, turn, pitch, roll, lever);
         Roll(sand, Engine());
+        Observe();
+        SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
+    }
 
-        // Readings for the camera, the spray, the rider's pose and the score.
+    // Readings for the camera, the spray, the rider's pose and the score. They all
+    // follow from the motion and the controls.
+    internal void Observe()
+    {
         var nose = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
+        Steer = BarInput * Handlings[_kind].Lock;
         SlipAngle = Contacts == 0 ? 0 : Atan2(Velocity.Dot(Vector3.Up.Cross(nose)), Max(2, Velocity.Dot(nose)));
         SlideControl = Smooth(.1, .5, Abs(SlipAngle));
         Powerslide = SlideControl * Smooth(.18, .65, Throttle);
-        FrontHold = Contacts == 0 ? 0 : Max(0, Throttle) * Brake * (1 - Smooth(2, 6, Abs(_speed)));
-        SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
+        FrontHold = Contacts == 0 ? 0 : Max(0, Throttle) * Brake * (1 - Smooth(2, 6, Abs(Velocity.Dot(Orientation.Z))));
     }
 
     // Hands and feet take a moment to follow the player. Nothing else stands

@@ -280,7 +280,7 @@ public partial class RideGame
             classic = !classic;
             foreach (Variant mValue in riders)
             {
-                mValue.As<Machine>().classic = classic || session.playing;
+                mValue.As<Machine>().classic = classic && !session.playing;
             }
         }
         else if (label == "Graphics")

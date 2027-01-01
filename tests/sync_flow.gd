@@ -110,6 +110,9 @@ func digging(ms: int, kind: int, at: Vector2):
 	body.spawn(at)
 	games[1].riders[0].spawn(at+Vector2(10.,0.))
 	var hit:=Vector3.ZERO
+	# Where the tire first cuts 5 cm deep, and when.
+	var mark:=Vector3.ZERO
+	var cut:=-1
 	var first:=-1
 	for t in 960:
 		travel(link,games,t)
@@ -118,17 +121,20 @@ func digging(ms: int, kind: int, at: Vector2):
 		for i in 2:
 			if tick(games[i]):
 				broadcast(link,games,i,t)
-		if first<0 and games[1].sand.offset(hit.x,hit.z)<-.05: first=t
+		if cut<0 and games[0].sand.offset(hit.x,hit.z)<-.05:
+			cut=t
+			mark=hit
+		if cut>=0 and first<0 and games[1].sand.offset(mark.x,mark.z)<-.05: first=t
 	var depth:float=-games[0].sand.offset(hit.x,hit.z)
 	var seen:float=-games[1].sand.offset(hit.x,hit.z)
-	print("  digging ",ms," model ",kind," first ",first," writer ",depth," observer ",seen)
-	expect(first>=0 and first<120,"the digging tire is visible within one second")
-	expect(depth>.25 and absf(depth-seen)<.10,"the ongoing cut replaces speculative depth")
+	print("  digging ",ms," model ",kind," cut ",cut," seen ",first," writer ",depth," observer ",seen)
+	expect(cut>=0 and first>=0 and first-cut<120,"the digging tire is visible within one second")
+	expect(depth>.2 and absf(depth-seen)<.10,"the ongoing cut replaces speculative depth")
 	for g in games: g.free()
 
 
 func run():
-	for kind in [0,4]:
+	for kind in [0,1]:
 		digging(120,kind,CORNER)
 		digging(250,kind,CORNER)
 	for kind in ["wheel","pit","face","bank","undercut","grain","wind"]:

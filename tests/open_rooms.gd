@@ -24,13 +24,12 @@ func expect(ok:bool, message:String):
 
 
 # A room from before the island sends an old place ID or none at all.
-func room(you:int,zone:int,seed:=412,kind:=5,classic:=true):
+func room(you:int,zone:int,seed:=412,kind:=5):
 	var g=Game.instantiate()
 	g.demo=true
 	root.add_child(g)
 	g.menu_pad=-2
 	g.controls.slots[0]=-2
-	g.classic=classic
 	g.selection[0]=kind
 	g.session=Room.new()
 	var link=g.session.room
@@ -181,27 +180,22 @@ func departure():
 	leave(a)
 
 
-# Two riders on dirt bikes, one of whom has chosen the new driving. Everyone in a
-# room rides the classic way, so the choice changes neither the ride nor the view of it.
+# Two riders on dirt bikes in one room.
 func driving():
-	var rides:=[]
-	for fresh in [false,true]:
-		var a=room(1,0,412,0,not fresh)
-		var b=room(2,0,412,0)
-		b.session.room.incoming.append(beacon(a,1,a.site))
-		b.session.tick(b)
-		for tick in 360:
-			for g in [a,b]: g.advance(1./120.,[[1.,0.,.4*sin(tick*.03),0.,0.,tick>200 and tick<260]])
-		var own=a.riders[0]
-		for tick in 4: a.sand.collect()
-		b.session._frame(b,PackedByteArray([1,0])+a.session.frame(own))
-		var seen=b.session.peers[1].model
-		expect(own.classic and seen.classic and b.riders[0].classic,"classic driving for the whole room")
-		expect(own.v.length()>8. and seen.p.distance_to(own.p)<.01 and seen.basis.z.dot(own.basis.z)>.999,"the other rider is seen where they are")
-		rides.append([own.p,own.v,own.spin,own.basis])
-		leave(a)
-		leave(b)
-	expect(rides[0]==rides[1],"the same ride to the last bit")
+	var a=room(1,0,412,0)
+	var b=room(2,0,412,0)
+	b.session.room.incoming.append(beacon(a,1,a.site))
+	b.session.tick(b)
+	for tick in 360:
+		for g in [a,b]: g.advance(1./120.,[[1.,0.,.4*sin(tick*.03),0.,0.,tick>200 and tick<260]])
+	var own=a.riders[0]
+	for tick in 4: a.sand.collect()
+	b.session._frame(b,PackedByteArray([1,0])+a.session.frame(own))
+	var seen=b.session.peers[1].model
+	expect(own.v.length()>8. and seen.p.distance_to(own.p)<.01 and seen.basis.z.dot(own.basis.z)>.999,"the other rider is seen where they are")
+	expect(own.gear>1 and seen.gear==own.gear and absf(seen.steer-own.steer)<.001,"in their gear, with their bars")
+	leave(a)
+	leave(b)
 
 
 func grid(seed:int):

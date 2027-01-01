@@ -94,8 +94,7 @@ public partial class InputTimeline
             Project(body, Dt);
             return;
         }
-        body.ClutchPressed = (input[5] & 4) != 0 && body.Manual;
-        body.AirAssist = (input[5] & 2) != 0;
+        body.ClutchPressed = (input[5] & 2) != 0 && body.Manual;
         // Preserve the last confirmed ejecta. The guest's contact stream
         // blocks any speculative changes to the shared surface.
         Span<Vector3> spray = stackalloc Vector3[4];

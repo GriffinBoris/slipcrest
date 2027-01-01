@@ -21,6 +21,8 @@ public partial class VehicleDynamics
     // Kilograms in a cubic metre of sand, and how fast it falls back into the hole
     // of a wheel that spins on the spot, in m/s.
     private const double Density = 1600, Slump = .5;
+    // How fast a tread runs at most, ahead and back, in m/s.
+    internal const double Fastest = 75, Backwards = 15;
 
     // How the springs of wheels in the air push the frame as they stretch.
     private Vector3 _hanging;
@@ -221,7 +223,7 @@ public partial class VehicleDynamics
         double stiff = hold / (give + Hypot(x + lag * (along - rim), across)), inertia = mass + _dt * stiff * lag;
         rim = (mass * rim + _dt * (torque / w.radius - thrown + stiff * (x + lag * along))) / inertia;
         rim = Mathf.MoveToward(rim, 0, _dt * brake / w.radius / inertia);
-        w.speed = Clamp(rim, -15, 75) / w.radius;
+        w.speed = Clamp(rim, -Backwards, Fastest) / w.radius;
         w.stand = (fwd * (float)(x + kept * _dt * (along - rim)) + left * (float)(y + kept * _dt * side)).LimitLength(.5f);
         double ahead = x + lag * (along - rim), push = hold / (give + Hypot(ahead, across));
         return new((float)(thrown - ahead * push), (float)(-across * push * edge));

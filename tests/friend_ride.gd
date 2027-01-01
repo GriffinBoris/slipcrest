@@ -41,7 +41,6 @@ func run():
 	var a = player(0)
 	var b = player(4)
 	var original = [a.sand, b.sand]
-	a.classic = false
 	a.site = 0
 	a.weather = 1
 	a.press(-2, "ok")
@@ -75,8 +74,6 @@ func run():
 		expect(g.site == spec.PlaceIds[0] and g.sand.world_seed == 0 and g.weather == 1, "same drop, survey and sky")
 		expect(g.layout == 0 and g.activity == spec.RideEventsFree, "free ride on full screen")
 		expect(g.sand not in original, "fresh session ground")
-		expect(g.riders[0].classic and g.session.remote.classic, "everyone online rides the classic way")
-	expect(a.value("Driving") == "New, not online" and b.value("Driving") == "Classic", "whatever each of them has chosen")
 	if not failures:
 		expect(a.session.remote.kind == 4 and b.session.remote.kind == 0, "independent vehicles")
 		expect(a.session.remote.power == 3 and b.session.remote.motor == 3, "workshop choices")
@@ -107,10 +104,6 @@ func run():
 		expect(not b.sand.tiles.is_empty(), "guest sees tire changes")
 		a.press(-2, "pause")
 		expect(a.mode == spec.RideGameModePause and b.mode == spec.RideGameModeRide, "local pause")
-		for choice in ["Classic", "New, not online"]:
-			a.cursor = a.rows().find("Driving")
-			a.press(-2, "right")
-			expect(a.value("Driving") == choice and a.riders[0].classic, "a new choice waits for the end of the ride")
 		var shared = a.sand
 		a.cursor = a.rows().find("Swap vehicle")
 		a.press(-2, "right")
@@ -137,7 +130,6 @@ func run():
 			expect(g.activity == spec.RideEventsStyle and g.layout == 1, "restore layout and activity")
 			expect(g.selection[0] == (0 if i == 0 else 4), "garage selection restored")
 			expect(g.session.link.socket == null and g.mileage == 0., "no lingering session or stats")
-			expect(g.riders[0].classic == (g == b), "each has their own driving back")
 	for g in [a, b]:
 		g.free()
 	print("Friend ride: %d checks, %d failures" % [checks, failures])

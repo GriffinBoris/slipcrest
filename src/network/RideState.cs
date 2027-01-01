@@ -26,14 +26,14 @@ public partial class RideState : RefCounted
     };
     public static readonly GArray REST = new GArray { 0.0, 0.0, 0.0, 0.0, 0.0, false };
 
-    public static byte[] sample(GArray inputs, bool assist)
+    public static byte[] sample(GArray inputs)
     {
-        return RideCodec.Sample(inputs, assist);
+        return RideCodec.Sample(inputs);
     }
 
-    public static byte[] request(GArray inputs, bool assist, int action, int serial, SandStream soil)
+    public static byte[] request(GArray inputs, int action, int serial, SandStream soil)
     {
-        return RideCodec.Request(inputs, assist, action, serial, soil.missing, soil.channel.Received);
+        return RideCodec.Request(inputs, action, serial, soil.missing, soil.channel.Received);
     }
 
     public static GArray controls(byte[] packet)

@@ -153,7 +153,7 @@ func run():
 		expect(near(a, 24) and near(b, 24), "both arrive in the dunes")
 	elif not public_test:
 		expect(a.site == 35 and b.site == 35 and near(a, 35) and near(b, 35), "both riders launch at Ash Dunes")
-	for i in 16:
+	for i in 24:
 		a.advance(1./120.,[[1.,0.,0.,0.,0.,false]])
 		b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
 		await process_frame

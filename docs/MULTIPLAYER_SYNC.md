@@ -4,7 +4,7 @@ A private pair simulates both machines and the ordered terrain stream on its hos
 
 ## Entry and time
 
-Pair protocol 9 exchanges compatibility records on HELLO and START. A room pose uses `FriendPose.MAGIC = 0x53435080` and carries an eight-byte record before any live cuts, historical contacts or repair data can be accepted. It contains a 32-bit FNV-1a fingerprint of the game release and revisions plus explicit 16-bit map and physics revisions. A live pose must pass the compatibility check before that rider can send challenges, pins, trails or camp ground. Before spawning, the guest can still read the leader’s starting place from a regular beacon. Camp extensions also check the combined fingerprint before the game handles any part of the beacon. Update the constants in `FriendLink` when integrating incompatible survey and solver changes. The map revision is 4 and the physics revision is 4.
+Pair protocol 9 exchanges compatibility records on HELLO and START. A room pose uses `FriendPose.MAGIC = 0x53435090` and carries an eight-byte record before any live cuts, historical contacts or repair data can be accepted. It contains a 32-bit FNV-1a fingerprint of the game release and revisions plus explicit 16-bit map and physics revisions. A live pose must pass the compatibility check before that rider can send challenges, pins, trails or camp ground. Before spawning, the guest can still read the leader’s starting place from a regular beacon. Camp extensions also check the combined fingerprint before the game handles any part of the beacon. Update the constants in `FriendLink` when integrating incompatible survey and solver changes. The map revision is 5 and the physics revision is 5.
 
 The loading cover waits up to 180 simulation ticks (1.5 s) for the clock. Without a reply, the rider can start on local time. An incompatible peer produces an update message. A missing clock alone never ends the session. Once visible, even the first time correction is limited to 0.4 ms per tick. A large gap takes time to close. A resumed machine that lost three seconds needs about 63 seconds of slewing.
 
@@ -25,6 +25,8 @@ Wind, storm front and pulses, cloud drift, light, tide and waves use absolute sk
 
 Only a newer sender tick can move a live rider, replace a machine or replay tire contacts. Older packets can still answer a request for a specific ground revision. Sender zero carries contact history without a live rider. In a private pair, the receiver checks the unsigned sequence and the full controls or snapshot before changing the remote loadout or pause state.
 
+Everybody rides on the same physics as alone. A pose takes 300 bytes for a bike and 444 for four wheels and holds all that one tick of a machine leaves to the next: motion, controls, gear, clutch, boost and crank, which way the ground under it faces, and for each tire its spring, speed, load, depth, what it is caught in and how far it has sheared the ground it stands on. The angle of the bars, the slide and the readings of the screen follow from these and are worked out on arrival. So a guest can ride on from any pose. `friend_pose.gd` does that beside the real machine, with every field the solver has, and names a number that is missing. In a room nobody rides another rider's machine on. It is shown, struck and towed where its pose puts it.
+
 Two reserved bytes per pose cycle through three body pages and one page per wheel. They carry mud, dampness, rinse, water line, soak, damage, limp, bend, tread loss and failure. A four-wheel room vehicle refreshes the set in seven poses (233 ms without loss). Dust travels in every pose. A disabled room vehicle also carries 14 bytes of half-precision crash velocity, spin and yaw. Skeleton, spray and sound presentation remain local.
 
 ## Simulated links
@@ -33,32 +35,32 @@ The [test commands](TESTING.md#multiplayer-sync) use fixed seeds, random message
 
 The driver brakes under power, accelerates in sand, launches, rolls and enters the creek. Sampling excludes 0.5 s after each controlled placement. Pair compares the guest's presented prediction with the host. Room compares the driver with an observer. Late joins at 1.5 s with sender-zero contact history. Room sampling requires a pose and clock lock.
 
-These measurements use the island on map revision 4 and physics revision 4. A track more than 120 m from every observer may stay unrepaired until someone rides near it.
+These measurements use the island on map revision 5 and physics revision 5. A track more than 120 m from every observer may stay unrepaired until someone rides near it.
 
-Each triple is median / p95 / worst absolute simultaneous error. Position is Euclidean distance, angle is quaternion separation, and height follows the last rear hit, held in flight. Storm error uses the absolute pass number and the distance the front travelled at 23 m/s. Veil is the opacity difference at a point inside the storm. Final clock and pair sand are measured five seconds after parking. Room and late sand are the worst nearby contact errors at the first deadline after rest, with the room observer by the creek and the late observer at the starting site.
+Each triple is median / p95 / worst absolute simultaneous error. Position is Euclidean distance, angle is quaternion separation, and height follows the last rear hit, held in flight. Storm error uses the absolute pass number and the distance the front travelled at 23 m/s. Veil is the opacity difference at a point inside the storm. Final clock and pair sand are measured five seconds after parking. The largest position errors of a pair come from the hold: the host parks the silent guest's machine, which rolls on for up to 7 m, while the guest rides at most 24 ticks past the last snapshot. Room and late sand are the worst nearby contact errors at the first deadline after rest, with the room observer by the creek and the late observer at the starting site.
 
 | Observer | ms | Loss | Samples | Position m | Angle ° | Height mm | Storm ms | Veil | Final sand mm | Final clock ms |
 |---|---:|---:|---:|---|---|---|---|---|---:|---:|
-| Pair | 40 | 2% | 7200 | 0.71/2.66/3.35 | 0.97/28.29/43.78 | 7.8/71.8/172.6 | 7.9/12.6/18.5 | 0.0000/0.0009/0.0016 | 0.0 | 14.1 |
-| Room | 40 | 2% | 7200 | 0.44/6.89/13.99 | 1.00/20.10/52.05 | 13.8/71.7/166.1 | 2.9/7.7/14.2 | 0.0000/0.0004/0.0014 | 13.7 | 6.1 |
-| Late | 40 | 2% | 6374 | 0.59/7.15/14.00 | 1.13/22.08/52.05 | 14.0/76.4/166.1 | 3.2/9.5/13.5 | 0.0000/0.0003/0.0009 | 15.9 | 5.4 |
-| Pair | 40 | 5% | 7200 | 0.75/2.71/3.60 | 1.00/27.68/43.49 | 8.2/71.1/169.0 | 8.0/13.6/18.1 | 0.0000/0.0008/0.0018 | 0.0 | 14.6 |
-| Room | 40 | 5% | 7200 | 0.47/7.02/14.21 | 1.02/20.07/52.05 | 13.8/73.4/166.1 | 2.5/8.5/13.2 | 0.0000/0.0003/0.0014 | 13.7 | 6.7 |
-| Late | 40 | 5% | 6372 | 0.64/7.34/14.23 | 1.18/21.88/52.05 | 14.1/77.0/166.1 | 3.7/10.4/20.8 | 0.0000/0.0004/0.0015 | 15.9 | 5.5 |
-| Pair | 120 | 2% | 7200 | 0.77/2.72/3.52 | 1.23/32.73/47.93 | 8.5/69.7/170.5 | 8.3/16.1/19.0 | 0.0000/0.0009/0.0015 | 0.0 | 14.2 |
-| Room | 120 | 2% | 7200 | 1.39/7.27/14.65 | 1.53/29.18/60.42 | 14.2/73.8/166.1 | 3.4/9.1/12.6 | 0.0000/0.0004/0.0013 | 13.7 | 6.1 |
-| Late | 120 | 2% | 6267 | 1.69/7.64/14.66 | 1.72/32.45/60.42 | 14.2/78.3/166.1 | 4.0/11.3/20.8 | 0.0000/0.0003/0.0014 | 15.9 | 7.2 |
-| Pair | 120 | 5% | 7200 | 0.79/2.76/3.58 | 1.24/31.84/52.93 | 9.6/70.2/169.6 | 7.5/12.6/17.7 | 0.0000/0.0008/0.0016 | 0.0 | 10.9 |
-| Room | 120 | 5% | 7200 | 1.41/7.38/14.65 | 1.54/29.72/63.84 | 14.3/73.8/166.1 | 3.2/8.7/12.2 | 0.0000/0.0004/0.0011 | 13.7 | 5.6 |
-| Late | 120 | 5% | 6269 | 1.70/7.76/14.66 | 1.73/32.66/63.84 | 14.3/78.3/166.1 | 3.1/9.0/12.5 | 0.0000/0.0002/0.0009 | 15.9 | 10.3 |
-| Pair | 250 | 2% | 7200 | 0.51/1.54/3.08 | 1.03/28.32/119.80 | 10.1/69.6/159.2 | 8.8/14.0/25.0 | 0.0000/0.0009/0.0027 | 0.0 | 11.8 |
-| Room | 250 | 2% | 7177 | 2.71/8.74/15.46 | 2.23/40.89/101.03 | 15.0/74.3/166.1 | 2.9/10.9/24.6 | 0.0000/0.0005/0.0026 | 13.7 | 12.1 |
-| Late | 250 | 2% | 6091 | 3.32/8.88/15.47 | 2.59/43.90/101.03 | 14.7/78.8/166.1 | 3.8/17.3/25.0 | 0.0000/0.0005/0.0015 | 15.9 | 7.1 |
-| Pair | 250 | 5% | 7200 | 0.52/1.58/2.87 | 1.06/28.40/135.96 | 11.3/73.7/157.0 | 8.6/13.3/20.4 | 0.0000/0.0007/0.0022 | 0.0 | 14.8 |
-| Room | 250 | 5% | 7180 | 2.73/8.53/15.24 | 2.24/41.41/96.74 | 15.0/74.5/166.1 | 3.4/10.6/16.7 | 0.0000/0.0005/0.0018 | 13.7 | 3.3 |
-| Late | 250 | 5% | 6066 | 3.39/8.68/15.25 | 2.57/45.00/96.74 | 14.8/78.9/166.1 | 3.0/8.3/12.5 | 0.0000/0.0002/0.0007 | 15.9 | 6.6 |
+| Pair | 40 | 2% | 7200 | 0.69/4.09/5.57 | 1.18/29.24/56.43 | 7.7/53.2/113.9 | 7.9/12.6/18.5 | 0.0000/0.0009/0.0016 | 0.0 | 14.1 |
+| Room | 40 | 2% | 7200 | 0.42/6.67/14.02 | 1.19/19.09/63.24 | 9.4/55.1/117.6 | 2.9/7.7/14.2 | 0.0000/0.0004/0.0014 | 15.2 | 6.1 |
+| Late | 40 | 2% | 6374 | 0.55/7.18/14.03 | 1.39/20.14/63.24 | 7.7/57.6/117.6 | 3.2/9.5/13.5 | 0.0000/0.0003/0.0009 | 15.6 | 5.4 |
+| Pair | 40 | 5% | 7200 | 0.73/4.11/5.54 | 1.18/31.80/56.47 | 7.8/55.5/112.3 | 8.0/13.6/18.1 | 0.0000/0.0008/0.0018 | 0.0 | 14.6 |
+| Room | 40 | 5% | 7200 | 0.45/6.82/14.25 | 1.20/18.10/53.03 | 9.4/55.6/117.6 | 2.5/8.5/13.2 | 0.0000/0.0003/0.0014 | 15.2 | 6.7 |
+| Late | 40 | 5% | 6372 | 0.58/7.32/14.27 | 1.43/18.68/53.03 | 7.7/58.0/117.6 | 3.7/10.4/20.8 | 0.0000/0.0004/0.0015 | 15.6 | 5.5 |
+| Pair | 120 | 2% | 7200 | 0.80/4.21/5.88 | 1.49/35.17/84.87 | 8.7/55.3/114.6 | 8.3/16.1/19.0 | 0.0000/0.0009/0.0015 | 0.0 | 14.2 |
+| Room | 120 | 2% | 7200 | 1.35/7.14/14.72 | 1.86/21.98/94.87 | 9.4/55.9/117.6 | 3.4/9.1/12.6 | 0.0000/0.0004/0.0013 | 15.2 | 6.1 |
+| Late | 120 | 2% | 6267 | 1.63/7.72/14.73 | 2.05/24.94/94.87 | 7.6/59.5/117.6 | 4.0/11.3/20.8 | 0.0000/0.0003/0.0014 | 15.6 | 7.2 |
+| Pair | 120 | 5% | 7200 | 0.79/4.13/5.30 | 1.44/35.46/89.28 | 9.6/55.1/113.0 | 7.5/12.6/17.7 | 0.0000/0.0008/0.0016 | 0.0 | 10.9 |
+| Room | 120 | 5% | 7200 | 1.38/7.24/14.72 | 1.89/21.14/107.20 | 9.4/55.9/117.6 | 3.2/8.7/12.2 | 0.0000/0.0004/0.0011 | 15.2 | 5.6 |
+| Late | 120 | 5% | 6269 | 1.67/7.80/14.73 | 2.08/23.90/107.20 | 7.4/59.5/117.6 | 3.1/9.0/12.5 | 0.0000/0.0002/0.0009 | 15.6 | 10.3 |
+| Pair | 250 | 2% | 7200 | 0.51/3.85/5.42 | 0.94/29.56/131.43 | 9.4/51.4/124.1 | 8.8/14.0/25.0 | 0.0000/0.0009/0.0027 | 0.0 | 11.8 |
+| Room | 250 | 2% | 7177 | 2.60/8.19/15.57 | 2.72/30.77/140.48 | 9.6/56.5/117.6 | 2.9/10.9/24.6 | 0.0000/0.0005/0.0026 | 15.2 | 12.1 |
+| Late | 250 | 2% | 6091 | 3.29/8.67/15.59 | 2.92/37.16/140.48 | 7.5/59.8/117.6 | 3.8/17.3/25.0 | 0.0000/0.0005/0.0015 | 15.6 | 7.1 |
+| Pair | 250 | 5% | 7200 | 0.52/3.69/4.98 | 0.94/29.77/151.06 | 10.1/51.3/127.6 | 8.6/13.3/20.4 | 0.0000/0.0007/0.0022 | 0.0 | 14.8 |
+| Room | 250 | 5% | 7180 | 2.61/7.98/15.34 | 2.68/30.36/136.90 | 9.6/56.5/117.6 | 3.4/10.6/16.7 | 0.0000/0.0005/0.0018 | 15.2 | 3.3 |
+| Late | 250 | 5% | 6066 | 3.35/8.54/15.35 | 2.83/35.90/136.90 | 7.5/59.9/117.6 | 3.0/8.3/12.5 | 0.0000/0.0002/0.0007 | 15.6 | 6.6 |
 
-The six machines finished their last slide, slope visit or grain flight 144–244 ticks after parking. All 36 pair runs matched on the checked equal-tick terrain.
+The six machines finished their last slide, slope visit or grain flight 144–209 ticks after parking. All 36 pair runs matched on the checked equal-tick terrain.
 
 ### Recovery under loss
 
@@ -68,12 +70,12 @@ All 36 room drives passed both measurements. Each row gives the worst result acr
 
 | Machine index | On time | Within twice | Height mm, first / second | Packing, first / second |
 |---|---:|---:|---:|---:|
-| 0 | 6/6 | 6/6 | 15.054 / 15.054 | 0.0682 / 0.0682 |
-| 1 | 6/6 | 6/6 | 14.826 / 14.826 | 0.0656 / 0.0656 |
-| 2 | 6/6 | 6/6 | 15.072 / 15.072 | 0.0595 / 0.0595 |
-| 3 | 6/6 | 6/6 | 15.927 / 15.927 | 0.0668 / 0.0668 |
-| 4 | 6/6 | 6/6 | 11.947 / 11.947 | 0.0543 / 0.0543 |
-| 5 | 6/6 | 6/6 | 13.694 / 13.694 | 0.0633 / 0.0633 |
+| 0 | 6/6 | 6/6 | 15.584 / 15.584 | 0.0696 / 0.0696 |
+| 1 | 6/6 | 6/6 | 15.479 / 15.479 | 0.0758 / 0.0758 |
+| 2 | 6/6 | 6/6 | 13.946 / 13.946 | 0.0696 / 0.0696 |
+| 3 | 6/6 | 6/6 | 14.600 / 14.600 | 0.0625 / 0.0625 |
+| 4 | 6/6 | 6/6 | 15.159 / 15.159 | 0.0667 / 0.0667 |
+| 5 | 6/6 | 6/6 | 12.861 / 12.861 | 0.0560 / 0.0560 |
 
 The burst test fills the rotation with 768 old tracks. One of two observers loses 64 consecutive simulation ticks of new frames, including all three early offers. The other observer continues requesting and receiving updates. The missing rut arrived 142 ticks (1.18 s) after the cut.
 
@@ -90,13 +92,13 @@ The burst test fills the rotation with 768 old tracks. One of two observers lose
 | Undercut | 67 | 15.989 |
 | Grain impact | 48 | 15.860 |
 | Wind | ongoing | 17.448 |
-| Swash | ongoing | 16.852 |
+| Swash | ongoing | 17.125 |
 
 In two additional storm runs the observer left the track, travelled 450 m away and returned after the wind had moved sand. The surface difference fell from 75.84 mm on return to 15.93 mm within each link's deadline.
 
 ### Ongoing digging
 
-During a stationary burnout the observer saw the first 50 mm of digging within 63 ticks on both links. The MX dug 350 mm and the observer saw 339 mm. The UTV dug 325 mm and the observer saw 321 mm. The quiet-ground tolerances apply only after the cut settles.
+With full gas against the brake the observer saw the first 50 mm of digging 16 to 37 ticks after they were cut, on both links. The MX dug 290 mm and the observer saw 287 mm. The ATV dug 237 mm and the observer saw 236 mm. It creeps while it digs, and where it enters a square the observer already holds a copy of, the hole shows with the next copy, 0.9 s later at 120 ms and 1.3 s at 250 ms. The quiet-ground tolerances apply only after the cut settles.
 
 ### Crossings, ten riders and clocks
 
@@ -107,7 +109,7 @@ A spectator parked 450 m away also receives the watched rider's old track. The t
 | Link | Deadline | Crossing mm / packing | Fresh join mm / packing | Ten trails mm / packing | Ten-clock spread after lock |
 |---|---:|---:|---:|---:|---:|
 | 120 ms, 2% | 2 s | 15.999 / 0.0706 | 15.999 / 0.0706 | 16.000 / 0.0706 | 16.96 ms |
-| 250 ms, 5% | 5 s | 15.999 / 0.0706 | 15.999 / 0.0706 | 16.000 / 0.0706 | 37.50 ms |
+| 250 ms, 5% | 5 s | 15.996 / 0.0706 | 15.996 / 0.0706 | 16.000 / 0.0706 | 37.50 ms |
 
 The long test starts at 1,470 s on the leader and zero on the follower. It spans 88,000 ticks (733.3 s) at 250 ms with 5% loss and 150 ppm drift. Worst post-lock error was 20.84 ms. The eight-second late loader finished 4.66 ms from the continuing ride. A suspended leader recovered to 5.05 ms. The first late echo after entry recovered to 0.34 ms. Peak visible correction was 0.400 ms per tick. The reconnect test also changes the follower’s seat with a 1,470 s offset and checks that the tide stays within 100 ms and an earlier unshared track reaches the leader. Persistent link asymmetry can bias the half-round-trip estimate.
 

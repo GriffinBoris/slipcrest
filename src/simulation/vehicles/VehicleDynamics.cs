@@ -7,7 +7,7 @@ namespace Slipcrest.Simulation.Vehicles;
 /// <summary>One powertrain per vehicle. Replay and live inputs advance the same state.</summary>
 public partial class VehicleDynamics : RefCounted
 {
-    private const double RpmPerRad = 60 / Tau;
+    internal const double RpmPerRad = 60 / Tau;
     private const double Idle = 1400 / RpmPerRad;
     private double[] _ratios = [];
     private int _kind;

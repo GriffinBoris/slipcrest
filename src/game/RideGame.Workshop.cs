@@ -14,7 +14,7 @@ public partial class RideGame
     }
 
     // Whether everybody on this screen rides on the new driving physics.
-    private bool Renewed => !classic && !session.playing;
+    private bool Renewed => !classic || session.playing;
 
     public string value(string label)
     {
@@ -103,7 +103,7 @@ public partial class RideGame
         }
         else if (label == "Driving")
         {
-            return classic ? "Classic" : session.playing ? "New, not online" : "New";
+            return !classic ? "New" : session.playing ? "Classic, not online" : "Classic";
         }
         else if (label == "Air steering")
         {

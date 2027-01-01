@@ -10,8 +10,8 @@ public partial class VehicleDynamics
     private Tire[] _wheels = [];
     public Vector3 Force { get; private set; }
     public Vector3 Moment { get; private set; }
-    public Vector3 Surface { get; private set; }
-    public int Contacts { get; private set; }
+    public Vector3 Surface { get; internal set; }
+    public int Contacts { get; internal set; }
     public int Fronts { get; private set; }
     public double LandingSpeed { get; private set; }
     public double BankLoad { get; private set; }

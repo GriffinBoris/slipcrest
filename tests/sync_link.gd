@@ -180,9 +180,9 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		var input := DIG if t < 135 else GAS if t < 804 or (t >= 1080 and t < END) else IDLE
 		if pair:
 			if t < END + 120:
-				pred.step(pair_b,input,true,ready)
+				pred.step(pair_b,input,ready)
 			if t%3 == 0:
-				link.send(t,"input",pred.append_history(RideStateApi.request(input,true,0,0,receiver)),t)
+				link.send(t,"input",pred.append_history(RideStateApi.request(input,0,0,receiver)),t)
 		if not pair and t == JOIN:
 			for frame in history:
 				frame[0] = 0
