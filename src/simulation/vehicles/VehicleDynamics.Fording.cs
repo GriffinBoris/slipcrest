@@ -9,12 +9,13 @@ public partial class VehicleDynamics
 {
     // The frame with the engine, the sump and the side panels in it is an open box
     // that widens from the skid plate up. The empty areas inside it flood, and Volume
-    // is what is left. The tires displace water of their own.
-    private readonly record struct Hull(double Clearance, double Width, double Volume);
+    // is what is left. The tires displace water of their own. Clearance and Top are the
+    // heights of the skid plate and of the engine above level ground.
+    private readonly record struct Hull(double Clearance, double Top, double Width, double Volume);
     private static readonly Hull[] Hulls =
     [
-        new(.31, .27, .028), new(.26, .53, .041), new(.33, .78, .078),
-        new(.21, .49, .036), new(.35, 1.04, .11), new(.42, 1.48, .3)
+        new(.31, 1.0293, .27, .028), new(.26, .8614, .53, .041), new(.33, .8541, .78, .078),
+        new(.21, .7811, .49, .036), new(.35, .99718, 1.04, .11), new(.42, 1.25414, 1.48, .3)
     ];
 
     // How high above level ground a rider's head or the cage ends.
@@ -66,7 +67,7 @@ public partial class VehicleDynamics
     // Once water closes over the engine it draws less and less air. Halfway up the rider
     // it gets only enough to creep along the bottom.
     private double Snorkel(SandSimulation sand) => sand.Moist(Position.X, Position.Z, Position.Y) is { Depth: > 0 } wash
-        ? 1 - .75 * Smooth(0, .5 * (Crowns[_kind] - 1.46 * Com), wash.Surface - Position.Y - .46 * Com) : 1;
+        ? 1 - .75 * Smooth(0, .5 * (Crowns[_kind] - Hulls[_kind].Top), wash.Surface - Position.Y + Com - Hulls[_kind].Top) : 1;
 
     // White water rolls over itself, so its top runs ahead of what is this far below it.
     private Vector3 Stream(double under) => _current + _shear * (float)Clamp(1 - under, -1.5, 1);
@@ -77,8 +78,8 @@ public partial class VehicleDynamics
     private void Drench(SandSimulation sand, double fore, double aft)
     {
         var basis = Orientation;
-        double half = .5 * (Crowns[_kind] - 1.46 * Com);
-        var seat = Position + basis.Y * (float)(.46 * Com + half);
+        double half = .5 * (Crowns[_kind] - Hulls[_kind].Top);
+        var seat = Position + basis.Y * (float)(Hulls[_kind].Top - Com + half);
         double tall = half * Abs(basis.Y.Y) + BodyRadius * Abs(basis.X.Y);
         var tear = Vector3.Zero;
         for (int i = -1; i <= 1; i += 2)
@@ -110,8 +111,7 @@ public partial class VehicleDynamics
     }
 
     private double FrameLength => .66 * Wheelbase;
-    // From the skid plate to the top of the engine.
-    private double FrameHeight => 1.46 * Com - Hulls[_kind].Clearance;
+    private double FrameHeight => Hulls[_kind].Top - Hulls[_kind].Clearance;
     // What the frame shows to the water ahead, in square metres.
     private double Bow(double depth) => .5 * Hulls[_kind].Width * depth * Min(1, depth / FrameHeight);
 

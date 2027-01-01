@@ -43,6 +43,7 @@ SUITES = {
         "towing": "Towing",
         "power": "Power",
         "traction": "Traction",
+        "full_gas": "Full gas",
         "hill_drive": "Hill drive",
         "tuning": "Tuning",
         "steer_response": "Steer response",

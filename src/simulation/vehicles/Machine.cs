@@ -35,7 +35,7 @@ public partial class Machine : RefCounted
     public static readonly GArray WIDE_RATIOS = new GArray { 0.0, 38.0, 26.5, 17.0, 11.8, 8.7, 6.27 };
     public static readonly GArray PART_COUNTS = new GArray { 3, 5, 5, 3, 3 };
     public static readonly GArray RATED_WATTS = new GArray { 67800.0, 99000.0, 222000.0, 111500.0, 246000.0, 566400.0 };
-    public static readonly GArray DRAWBAR = new GArray { 12.72, 11.44, 14.51, 13.66, 13.65, 13.05 };
+    public static readonly GArray DRAWBAR = new GArray { 12.72, 11.44, 12.94, 13.66, 13.65, 13.05 };
     public const double CRASH_TIME = VehicleDynamics.LieTime;
     public const double THROW_TIME = VehicleDynamics.ThrowTime;
     public const int MX = 0;

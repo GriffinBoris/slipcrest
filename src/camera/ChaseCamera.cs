@@ -148,7 +148,7 @@ public partial class ChaseCamera : Camera3D
         {
             4 => new Vector3(.342f, .857f, .011f),
             5 => new Vector3(.38f, .849f, .102f),
-            _ => body.Caged ? new Vector3(0, .735f, .012f) : new Vector3(0, .952f, -.062f)
+            _ => body.Caged ? new Vector3(0, .86f, .012f) : new Vector3(0, .952f, -.062f)
         };
         double load = Clamp(body.Velocity.Y * .002 - body.Impact * .049 - body.SurfacePulse * .017, -.06, .042);
         _travel = initialized && shake ? Mix(_travel, load, 1 - Exp(-dt * 11)) : 0;

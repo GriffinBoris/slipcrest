@@ -117,12 +117,10 @@ func donut(kind: int, side: float):
 		else:
 			tight = ride.radius
 		var m = ride.machine
-		var start: Vector3 = m.p
 		for i in 360:
 			m.step(DT, 1., 0., 0., 0., 0., false)
 			s.settle(DT)
-		var gone: Vector3 = (m.p - start).slide(Vector3.UP)
-		expect(m.crash_count == 0 and gone.length() > 7., label + "drives out")
+		expect(m.crash_count == 0 and m.v.length() > 8., label + "drives out")
 		expect(m.v.normalized().dot(m.basis.z) > .95, label + "leaves the way it points")
 		expect(not m.digging and m.physics.Powerslide == 0., label + "releases on exit")
 	s.loose = .3

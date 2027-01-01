@@ -54,7 +54,7 @@ public partial class VehicleDynamics
     [
         new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
         new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0, new(11, 5, 6), 3.8),
-        new(.47, .92, 1.78, .97, 60, .012, 1.6, .5, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
+        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
         new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4),
         new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0, new(1.5f, 1.1f, 1.1f), .75),
         new(.45, .75, 1.5, .8, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0, new(1.1f, .8f, .8f), .6)
@@ -118,7 +118,7 @@ public partial class VehicleDynamics
         // Nobody balances four wheels on two. A nose that keeps coming up takes the
         // hand off the gas, unless they mean to lift it.
         double risen = _quad ? Rearing(Surface.Normalized()) / .6 - 1 : 0;
-        double gas = Abs(Throttle) * (1 - Clamp(risen, 0, 1) * (1 - Abs(Meant(PitchInput))));
+        double gas = Abs(Throttle) * (1 - Clamp(risen, 0, 1) * (1 - Max(0, -Meant(PitchInput))));
         // Nor can anybody in a cage lean over the front wheels to hold it on the brake. They
         // ease the gas as it gets away.
         if (Caged) gas *= 1 - _pedal * Min(1, Abs(_speed) / 4);
