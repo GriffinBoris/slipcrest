@@ -143,7 +143,7 @@ tools/film rescue
 
 ## Artwork
 
-`tools/artwork.gd` shoots the start picture (`assets/splash.png`) and the README and Steam tiles in `art/`. It rides a sand rail and a dirt bike along the red beach by day and prints the frame with the logo, one framing per shape. Run it again when the ground, the sky or the spray has changed. Name pictures at the end to take only those.
+`tools/artwork.gd` shoots the start picture (`assets/splash.png`) and the README and Steam tiles in `art/`. It rides a sand rail and a dirt bike along the red beach at midday, at the second when a wave breaks behind them, and prints the frame with the logo, one framing per shape. Run it again when the ground, the sky or the spray has changed. Name pictures at the end to take only those.
 
 ```sh
 tools/godot --audio-driver Dummy -s tools/artwork.gd -- splash hero

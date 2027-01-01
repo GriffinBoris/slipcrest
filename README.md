@@ -1,6 +1,6 @@
 # Slipcrest
 
-![A sand rail and a dirt bike ride along the red beach by day](art/landscape.png)
+![A sand rail and a dirt bike ride along the red beach while a wave breaks behind them](art/landscape.png)
 
 Ride solo, split the screen, or share an island with up to nine friends. Pick one of 17 starts on the same map. The high dunes fill the east, down to five kilometres of hard wet beach. Follow the river through the woods, cross the mud at low tide, climb the volcano or thread the sandstone canyons in the south.
 
