@@ -23,7 +23,12 @@ const SWINGS := [40., 35., 20., 30., 19., 6.]
 const STOPS := [7.5, 7.5, 7., 6.7, 8., 6.2]
 # How far leaning turns it over in the air in 1.7 s, in degrees, how fast it gets, in
 # rad/s, and how long it takes to stand up from 40 degrees.
-const FLIPS := [[366., 5., .66], [272., 3.8, .72], [62., .9, 1.25], [316., 4.4, .68], [47., .75, 1.39], [37., .6, 1.58]]
+const FLIPS := [[366., 5., .66], [287., 4., .7], [450., 6.1, .8], [316., 4.4, .68], [420., 5.8, .8], [360., 5.2, .85]]
+# What is left of a flip of 3 rad/s almost half a second after the rider lets go.
+const LEFT := [1.5, 1.5, .6, 1.5, .6, .6]
+# How far leaning all the way turns it over off a jump of 1.7 s, at least and at most, and
+# how far it rolls it, in degrees.
+const TRICKS := [[340., 390., 230.], [270., 310., 180.], [400., 440., 340.], [290., 340., 200.], [370., 410., 310.], [345., 380., 300.]]
 var checks := 0
 var failures := 0
 var kinds := [0, 1, 3]
@@ -64,8 +69,10 @@ func run():
 		skimming()
 		fading()
 		flips()
+		gentle()
 		tilting()
 		jumps()
+		if k in [2, 4, 5]: whoops()
 		repeats()
 		if k in [0, 1, 3]: stunts()
 		if k == 0: stuck()
@@ -492,8 +499,9 @@ func heading(m) -> float:
 	return rad_to_deg(atan2(m.basis.z.x, m.basis.z.z))
 
 
-# Let go in the air, a flip has lost half after .45 s, with the gas shut or open. Close
-# to upright a rider stops a tilt and a turn of the nose sooner.
+# Let go in the air, a flip of the bike has lost half after .45 s, with the gas shut or
+# open, and one of a cage more, so that it can stop level. Close to upright a rider stops
+# a tilt and a turn of the nose sooner.
 func fading():
 	var bed = sand(.4)
 	for axis in 3:
@@ -505,8 +513,8 @@ func fading():
 			m.spin = m.basis * spin
 			for i in 54: ride(bed, m, gas, 0., 0.)
 			left.append(m.spin * m.basis)
-		expect((absf(left[0][axis] - 1.5) < .06 if axis == 0 else left[0][axis] < 1.4) and left[0].distance_to(left[1]) < .01,
-			"half of a flip in the air is left, and less of the rest, %.2f of 3" % left[0][axis])
+		expect((absf(left[0][axis] - LEFT[kind]) < .06 if axis == 0 else left[0][axis] < .95 * LEFT[kind]) and left[0].distance_to(left[1]) < .01,
+			"%.2f of 3 of a flip in the air is left, and less of the rest" % left[0][axis])
 
 
 # Leaning turns a machine over, and holding on never winds it up. A thumb that is a
@@ -526,6 +534,31 @@ func flips():
 			"leaning turns it by %.0f degrees in 1.7 s, %.0f a second in the end, %.0f to a side" % [turned, rad_to_deg(m.spin.length()), over])
 
 
+# A little of the stick leans it over slowly. A cage that flips at full speed stands still
+# soon after the stick is let go.
+func gentle():
+	var bed = sand(.4)
+	for part in [[.33, 75.], [.5, 140.]]:
+		var m = tossed(bed, 0.)
+		var turned := 0.
+		for i in 204:
+			ride(bed, m, 0., 0., 0., -part[0])
+			turned += absf(rad_to_deg((m.spin * m.basis).x)) * DT
+		expect(turned > 30. and turned < part[1], "%.2f of the stick turns it by %.0f degrees in 1.7 s" % [part[0], turned])
+	if kind in [0, 1, 3]: return
+	for way in [[-1., 0.], [1., 0.], [0., 1.]]:
+		var m = tossed(bed, 0.)
+		for i in 120: ride(bed, m, 0., 0., 0., way[0], false, way[1])
+		var fast: float = m.spin.length()
+		var half := 0
+		var time := 0
+		while m.spin.length() > .5 and time < 360:
+			ride(bed, m, 0., 0., 0.)
+			time += 1
+			if m.spin.length() > .5 * fast: half = time
+		expect(half * DT < .25 and time * DT < .75, "let go at %.0f degrees a second it turns half as fast after %.2f s and stands after %.2f s" % [rad_to_deg(fast), half * DT, time * DT])
+
+
 # Thrown up sideways off the bank of a turn. The stick to the other side stands the
 # machine up and turns the nose a little on the way. Further into it lays it down.
 func tilting():
@@ -540,7 +573,7 @@ func tilting():
 		time += 1
 	var nose := heading(m)
 	for i in 120: ride(bed, m, 0., 0., 0.)
-	expect(absf(time * DT - FLIPS[kind][2]) < .1 and nose > 15. and nose < 40. and bank(m) > -17.,
+	expect(absf(time * DT - FLIPS[kind][2]) < .1 and nose > 15. and nose < (40. if kind in [0, 1, 3] else 75.) and bank(m) > -17.,
 		"it stands up after %.2f s, the nose turns %.0f degrees, let go it goes on to %.0f" % [time * DT, nose, bank(m)])
 	m = tossed(bed, 40.)
 	for i in 120: ride(bed, m, 0., 0., 1.)
@@ -549,17 +582,18 @@ func tilting():
 	for over in [40., 20., 0.]:
 		m = tossed(bed, over)
 		for i in 120: ride(bed, m, 0., 0., 0., 0., false, -1. if i < 24 else 0.)
-		expect(bank(m) < over - 2. and bank(m) > over * .3 - 10., "a tap from %.0f degrees leaves %.0f" % [over, bank(m)])
+		expect(bank(m) < over - 2. and bank(m) > over * .3 - (10. if kind in [0, 1, 3] else 20.), "a tap from %.0f degrees leaves %.0f" % [over, bank(m)])
 
 
-# Over a dune. Returns the machine, how far it turned nose down, how often it
-# swung from one side to the other and whether it rode on for a second.
-func jump(tall: float, long: float, gas: float, lean := 0., stick := 0.) -> Dictionary:
+# Over a dune, leaning and tilting until it has turned so far. Returns the time in the
+# air, how far it turned nose down and to a side, how often it swung from one side to the
+# other, whether it rode on for a second and how upright it stood then.
+func jump(tall: float, long: float, gas: float, lean := 0., stick := 0., tilt := 0., until := INF) -> Dictionary:
 	var bed := Lane.new()
 	bed.tall = tall
 	bed.spacing = long
 	var m = rolling(bed, 23., -24.)
-	var out := {"air": 0., "turned": 0., "swings": 0, "rides": false, "nose": 0.}
+	var out := {"air": 0., "turned": 0., "rolled": 0., "swings": 0, "rides": false, "nose": 0.}
 	var roll := 0.
 	var since := 0
 	for i in 900:
@@ -569,6 +603,7 @@ func jump(tall: float, long: float, gas: float, lean := 0., stick := 0.) -> Dict
 				var local: Vector3 = m.spin * m.basis
 				out.air += DT
 				out.turned += local.x * DT
+				out.rolled += local.z * DT
 				if absf(local.z) > .1:
 					if roll * local.z < 0.: out.swings += 1
 					roll = local.z
@@ -576,22 +611,30 @@ func jump(tall: float, long: float, gas: float, lean := 0., stick := 0.) -> Dict
 				since = i
 				out.nose = rad_to_deg(asin(m.basis.z.y))
 			else:
-				out.merge({"air": 0., "turned": 0., "swings": 0}, true)
+				out.merge({"air": 0., "turned": 0., "rolled": 0., "swings": 0}, true)
 				roll = 0.
 		elif i - since > 120: break
-		var holding := since == 0 and flying
+		var holding: bool = since == 0 and flying and absf(out.rolled if tilt else out.turned) < until
 		ride(bed, m, gas if flying else clampf(.25 + .25 * (23. - m.v.dot(m.basis.z)), 0., 1.), 0.,
-			stick if since == 0 and not flying and m.p.z > 2. else 0., lean if holding else 0.)
+			stick if since == 0 and not flying and m.p.z > 2. else 0., lean if holding else 0., false, tilt if holding else 0.)
 	out.rides = m.crash_count == 0 and since > 0
+	out.up = m.basis.y.y
 	return out
 
 
 func jumps():
-	if kind in [0, 3]:
-		for way in [-1., 1.]:
-			var flip := jump(6., 45., 0., way)
-			expect(flip.rides and way * flip.turned > 5.4,
-				"a %s flip by leaning, %.0f degrees in %.2f s" % ["front" if way > 0. else "back", rad_to_deg(flip.turned), flip.air])
+	# A flip off a jump of middling height. The ATV needs a higher one to land it.
+	var tricks: Array = TRICKS[kind]
+	for way in [-1., 1.]:
+		var flip := jump(6., 45., 0., way)
+		var turned: float = way * rad_to_deg(flip.turned)
+		expect(turned > tricks[0] and turned < tricks[1] and (flip.rides or kind == 1),
+			"a %s flip by leaning, %.0f degrees in %.2f s" % ["front" if way > 0. else "back", turned, flip.air])
+		var roll := jump(6., 45., 0., 0., 0., way)
+		expect(absf(rad_to_deg(roll.rolled)) > tricks[2], "it rolls by %.0f degrees in %.2f s" % [rad_to_deg(roll.rolled), roll.air])
+		if kind in [0, 1, 3]: continue
+		for lands in [jump(6., 45., 0., way, 0., 0., deg_to_rad(280.)), jump(6., 45., 0., 0., 0., way, deg_to_rad(280.))]:
+			expect(lands.rides and lands.up > .75, "let go after three quarters of it, it lands on its wheels, %.2f" % lands.up)
 	for gas in [0., 1.]:
 		var still := jump(6., 50., gas)
 		expect(still.rides and absf(still.nose) < 15. and absf(still.turned) < .3,
@@ -606,6 +649,21 @@ func jumps():
 		var m = rolling(waves, 5., -24.)
 		for i in 960: ride(waves, m, 1., 0., 0.)
 		expect(m.crash_count == 0, "full gas, hands off, over waves of %.0f m every %.0f m" % wave)
+
+
+# The stick held over all through the whoops of the gravel pit. A cage needs room above
+# the ground to turn over.
+func whoops():
+	for speed in [16., 20., 28.]:
+		for way in [[-1., 0.], [1., 0.], [0., 1.]]:
+			var bed := Lane.new()
+			bed.tall = .48
+			var m = rolling(bed, speed, -12.)
+			var over := 0.
+			for i in 600:
+				ride(bed, m, clampf(.4 + .4 * (speed - m.v.length()), 0., 1.), 0., 0., way[0], false, way[1])
+				over = maxf(over, rad_to_deg(m.basis.y.angle_to(Vector3.UP)))
+			expect(over < 45. and m.crash_count == 0, "leaning %.0f and tilting %.0f through the whoops at %.0f m/s it comes up by %.0f degrees" % [way[0], way[1], speed, over])
 
 
 # Everything at once, for four seconds.

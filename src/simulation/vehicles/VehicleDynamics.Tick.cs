@@ -110,6 +110,7 @@ public partial class VehicleDynamics
         Stunt = "";
         Touchdown = Max(0, Touchdown - dt);
         var local = Orientation.Transposed() * Spin;
+        double high = 0;
         if (thrown) Flying = false;
         else if (riding)
         {
@@ -130,9 +131,10 @@ public partial class VehicleDynamics
             }
             Flying = true;
             Air += dt;
-            Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z, Position.Y) - Com);
+            high = Position.Y - sand.Height(Position.X, Position.Z, Position.Y) - Com;
+            Peak = Max(Peak, high);
         }
-        if (!thrown) Steady(local);
+        if (!thrown) Steady(local, high);
         Force += _push;
         Moment += _twist;
         AdvanceBody(sand, local, blow);

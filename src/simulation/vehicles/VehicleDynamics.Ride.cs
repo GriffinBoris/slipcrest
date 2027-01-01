@@ -45,19 +45,36 @@ public partial class VehicleDynamics
     // Reach is how far a leaning rider moves the centre of mass of the whole to the
     // front or the back, and Hang how far to a side, in metres. Hold is the strongest
     // torque they keep a machine on two wheels upright with, as a share of its weight
-    // on its height. Throw is how hard they turn it in the air, in rad/s², and Whirl
-    // the fastest, in rad/s.
+    // on its height.
     private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Fold, double Give, double Swing,
         double Brace, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
-        double Reach, double Hang, double Hold, Vector3 Throw, double Whirl);
+        double Reach, double Hang, double Hold);
     private static readonly Handling[] Handlings =
     [
-        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
-        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0, new(11, 5, 6), 3.8),
-        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
-        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4),
-        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0, new(1.5f, 1.1f, 1.1f), .75),
-        new(.45, .75, 1.5, .86, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0, new(1.1f, .8f, .8f), .6)
+        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
+        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
+        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0),
+        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
+        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
+        new(.45, .75, 1.5, .86, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
+    ];
+
+    // What the stick does in the air, one row for each machine. Throw is how hard it turns
+    // the machine over, round and to a side, in rad/s², and Whirl the fastest, in rad/s.
+    // Nose and Catch are how soon a turn of the nose and a tilt end close to upright. Tilt
+    // is how much of a turn of the nose tilts the machine as well, and Drag what a quick
+    // turn loses more than a slow one. Room is how high up a cage must be before all of
+    // that takes hold, in metres. So it flips off a jump, but a stick held over in the
+    // whoops does not throw it on its roof, and one that rolls over the ground rolls on.
+    private readonly record struct Flight(Vector3 Throw, double Whirl, double Nose, double Catch, double Tilt, double Drag, double Room);
+    private static readonly Flight[] Flights =
+    [
+        new(new(16, 7, 9), 5, 9, 9, 1, 0, 0),
+        new(new(12, 5, 6.4f), 4, 6, 6, 1, 0, 0),
+        new(new(22, 3.6f, 18), 6.1, 1.5, 9, .25, 1.5, 1.5),
+        new(new(13, 6, 7), 4.4, 7, 7, 1, 0, 0),
+        new(new(20, 3.1f, 16), 5.8, 1.1, 8, .25, 1.5, 1.8),
+        new(new(15, 2.5f, 14), 5.2, .8, 6, .25, 1.5, 2)
     ];
     // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;
@@ -197,7 +214,7 @@ public partial class VehicleDynamics
     // What a rider does with their body. On the ground they can only move their
     // weight and keep the machine upright. In the air they turn it. One passes
     // into the other as the ground stops carrying the machine.
-    private void Steady(Vector3 local)
+    private void Steady(Vector3 local, double high)
     {
         ref readonly var handling = ref Handlings[_kind];
         var basis = Orientation;
@@ -260,14 +277,17 @@ public partial class VehicleDynamics
         // a hand in it. Bars that turn the nose tilt the machine as well, as a
         // spinning front wheel does, less the further it already lies over that way.
         // Close to upright a rider catches a tilt and a turn of the nose much
-        // sooner, half as soon while they lean on purpose.
-        double bars = Shaped(BarInput);
+        // sooner, half as soon while they lean on purpose. Close to the ground the stick
+        // does nothing to a cage.
+        ref readonly var flight = ref Flights[_kind];
+        double room = flight.Room > 0 ? Clamp(high / flight.Room, 0, 1) : 1, bars = Shaped(BarInput);
         bars += Abs(bars) * basis.X.Y;
-        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - bars));
-        double caught = handling.Throw.Z * (1 - .5 * Abs(LeanInput)) * Pow(Max(0, basis.Y.Y), 4);
-        var fading = Vector3.One * (float)Fade + held.Abs() * (handling.Throw / (float)handling.Whirl - Vector3.One * (float)Fade)
-            + new Vector3(0, 1, 1) * (float)caught;
-        var turning = Inertia * (held * handling.Throw - local * fading) * (float)(1 - footing);
+        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - flight.Tilt * bars)) * (float)room;
+        double free = 1 - .5 * Abs(LeanInput), level = Pow(Max(0, basis.Y.Y), 4);
+        var caught = new Vector3(0, (float)(flight.Nose * free * level), (float)(flight.Catch * Max(.15, room) * free * level));
+        double fade = Fade + flight.Drag * room * local.Length();
+        var fading = Vector3.One * (float)fade + held.Abs() * (flight.Throw / (float)flight.Whirl - Vector3.One * (float)fade) + caught;
+        var turning = Inertia * (held * flight.Throw - local * fading) * (float)(1 - footing);
         Moment += basis * (turning + local.Cross(Inertia * local));
 
         double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1));

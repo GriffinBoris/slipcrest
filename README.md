@@ -46,7 +46,7 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks.
 
-The stick is the angle of the front wheels at any speed, and the drift button is the rear brake. In the air, leaning and steering turn a machine without a button. Leaning back or forward flips the bike and the quads. The heavy machines only tip their nose. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades.
+The stick is the angle of the front wheels at any speed, and the drift button is the rear brake. In the air, leaning and steering turn a machine without a button. Leaning back or forward flips a machine, and the lean buttons roll it. The sand rail, the UTV and the truck need a real jump for that, and over whoops and small hops the stick does not throw them over. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades, soonest on the heavy ones.
 
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
