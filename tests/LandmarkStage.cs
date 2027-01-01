@@ -37,25 +37,12 @@ public partial class LandmarkStage : Node3D
         return found.Where(piece => shapes[piece.Shape] == name).OrderByDescending(piece => piece.Size).Select(piece => piece.Pose.Origin).FirstOrDefault(point(0, 0, 0, false));
     }
 
-    /// <summary>How many pieces of each shape the whole island holds, and one of them.</summary>
-    public void tally()
-    {
-        string[] shapes = [.. new LandmarkModel("nature").Parts.Values.Where(part => part.Look == LandmarkModel.Look.Solid).Select(part => part.Name)];
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var found = Strewn.Find(shapes, new(-4096, -4096, 8192, 8192), Ground, Land, (_, _, _) => false);
-        GD.Print($"{found.Count} pieces on the island in {watch.ElapsedMilliseconds} ms");
-        foreach (var kind in found.GroupBy(piece => shapes[piece.Shape]).OrderBy(kind => kind.Key))
-            GD.Print($"  {kind.Key}: {kind.Count()}, largest at {kind.MaxBy(piece => piece.Size).Pose.Origin}");
-    }
-
     /// <summary>A name is a landmark, or a place without one as x,z.</summary>
     public int raise(string name, int climate, double sea)
     {
         AddChild(_sky);
         _sky.quality(true);
         _sky.conditions(climate, 0, []);
-        // The shadows of the old desert's mountains do not belong here.
-        RenderingServer.GlobalShaderParameterSet("ridge_sun", Vector2.Zero);
         var bare = name.Split(',');
         _site = bare.Length == 2 ? new("", new(float.Parse(bare[0]), float.Parse(bare[1])), 0) : Landmarks.Sites.First(site => site.Model == name);
         _anchor = new(new Basis(Vector3.Up, _site.Yaw), new(_site.At.X, (float)Ground(_site.At.X, _site.At.Y), _site.At.Y));

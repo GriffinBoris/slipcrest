@@ -340,32 +340,6 @@ public partial class PassageFixture : RefCounted
         return [.. way.Select(p => anchor * new Vector3(p.X, 0, p.Y)).Select(p => new Vector2(p.X, p.Z))];
     }
 
-    /// <summary>What stands in the way of a machine and how the ground rises, at
-    /// every half metre where something is worth telling.</summary>
-    public string Obstacles(Vector2[] way)
-    {
-        using var sand = new Sand();
-        var told = new List<string>();
-        double y = sand.soil.Height(way[0].X, way[0].Y), run = 0, last = y;
-        for (int i = 1; i < way.Length; i++)
-            for (float t = 0; t < 1; t += .5f / way[i - 1].DistanceTo(way[i]))
-            {
-                var p = way[i - 1].Lerp(way[i], t);
-                y = sand.soil.Height(p.X, p.Y, y + .8);
-                run += .5;
-                var at = new Vector3(p.X, (float)y + .75f, p.Y);
-                Vector4 hit = default, wall = default;
-                float lever = 0;
-                Groundwork.Solids.Contact(at, Vector3.Back, .55f, 0, ref hit, ref lever);
-                Groundwork.Passage(p.X, p.Y)?.Contact(at, Vector3.Back, .55f, 0, sand.field.Base(p.X, p.Y), ref wall, ref lever);
-                var tree = sand.soil.Forest.Contact(at, Vector3.Back, .55, 0, default, out _);
-                if (hit.W > 0 || wall.W > 0 || tree.W > 0 || Abs(y - last) > .35)
-                    told.Add($"{run:0.0}m {(sand.soil.Under(p.X, p.Y, y + .5) ? "in" : "out")} y {y:0.00} step {y - last:0.00} solid {hit.W:0.00} wall {wall.W:0.00} tree {tree.W:0.00}");
-                last = y;
-            }
-        return $"{run:0} m, {told.Count} places\n    " + string.Join("\n    ", told.Take(24));
-    }
-
     /// <summary>A point beside a landmark, this far above its ground or its tunnel floor.</summary>
     public Vector3 Point(string name, double x, double z, double rise, bool under)
     {

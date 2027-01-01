@@ -30,7 +30,7 @@ public partial class Rally : RefCounted
     // countdown. Every rider clocks their own run at physics rate. Scores are
     // for friendly competition only and cannot grant credits or edit saves.
     public const int MAGIC = 0x314353ff;
-    public const int SIZE = 316;
+    public const int SIZE = ChallengeSession.Bytes;
     public const double RATE = .235;
     public static readonly GArray TYPES = new GArray
     {
@@ -45,69 +45,21 @@ public partial class Rally : RefCounted
         "Stunt jam",
         "Gate race"
     };
-    public RoomPlay extra = new RoomPlay();
-    public ChallengeSession run;
-    public int kind
-    {
-        get => run.Kind;
-        set => run.Kind = value;
-    }
-    public int phase
-    {
-        get => run.Phase;
-        set => run.Phase = value;
-    }
-    public int owner
-    {
-        get => run.Owner;
-        set => run.Owner = value;
-    }
-    public int serial
-    {
-        get => (int)run.Serial;
-        set => run.Serial = value;
-    }
-    public Vector2 start
-    {
-        get => run.Start;
-        set => run.Start = value;
-    }
-    public Vector2 goal
-    {
-        get => run.Goal;
-        set => run.Goal = value;
-    }
-    public bool marking
-    {
-        get => run.Marking;
-        set => run.Marking = value;
-    }
-    public bool playing
-    {
-        get => run.Playing;
-        set => run.Playing = value;
-    }
+    public RoomPlay extra { get; } = new();
+    public ChallengeSession run => extra.run;
+    public int kind { get => run.Kind; set => run.Kind = value; }
+    public int phase { get => run.Phase; set => run.Phase = value; }
+    public int owner => run.Owner;
+    public int serial => (int)run.Serial;
+    public Vector2 start => run.Start;
+    public Vector2 goal => run.Goal;
+    public bool marking { get => run.Marking; set => run.Marking = value; }
+    public bool playing { get => run.Playing; set => run.Playing = value; }
     public double delay = 0.0;
-    public double elapsed
-    {
-        get => run.Elapsed;
-        set => run.Elapsed = value;
-    }
-    public double score
-    {
-        get => run.Score;
-        set => run.Score = value;
-    }
-    public GDict trap;
-    public GDict roster;
+    public double elapsed { get => run.Elapsed; set => run.Elapsed = value; }
+    public double score { get => run.Score; set => run.Score = value; }
+    public GDict roster => run.Roster;
     public GDict liveries = new GDict();
-
-    public Rally()
-    {
-        run = extra.run;
-        trap = run.Trap;
-        roster = run.Roster;
-    }
 
     public string action(int me)
     {
@@ -184,21 +136,9 @@ public partial class Rally : RefCounted
         return "Standings update live. Close the menu to return to the ride.";
     }
 
-    public bool race()
-    {
-        return run.Race;
-    }
+    public bool race() => run.Race;
 
-    public double duration()
-    {
-        return run.Duration;
-    }
-
-    public void clear() => clear(false);
-    public void clear(bool rematch)
-    {
-        run.Reset(rematch);
-    }
+    public void clear() => run.Reset(false);
 
     public void abandon(RideGame g)
     {
@@ -238,7 +178,7 @@ public partial class Rally : RefCounted
         }
         if (!marking)
         {
-            start = at;
+            run.Start = at;
             if (race())
             {
                 marking = true;
@@ -247,7 +187,7 @@ public partial class Rally : RefCounted
                 return;
             }
         }
-        goal = at;
+        run.Goal = at;
         if (kind == COURSE && (extra.flags.Length == 0 || extra.flags[^1].DistanceTo(at) < 15.24))
         {
             g.notify_user("Place a gate, then ride 50 ft to the finish");
@@ -263,9 +203,9 @@ public partial class Rally : RefCounted
 
     public void open(RideGame g)
     {
-        clear(kind == COURSE);
-        owner = ((RoomRide)g.session).room.you;
-        serial = GD.RandRange(1, 2147483647);
+        run.Reset(kind == COURSE);
+        run.Owner = ((RoomRide)g.session).room.you;
+        run.Serial = GD.RandRange(1, 2147483647);
         phase = OPEN;
         enroll(g);
     }
@@ -352,7 +292,7 @@ public partial class Rally : RefCounted
         else if (phase == LIVE)
         {
             phase = RESULTS;
-            elapsed = duration();
+            elapsed = run.Duration;
             g.resume();
         }
         else
@@ -373,7 +313,7 @@ public partial class Rally : RefCounted
     public byte[] packet(RideGame g)
     {
         byte[] @out = run.Beacon((uint)MAGIC, g.sand.clock + g.sand.sky_offset, g.riders[0].As<Machine>().livery, ((RoomRide)g.session).room.you, g.prefs.values[8].AsInt32(), g.atlas.has_pin, g.atlas.pin);
-        @out = extra.extend(g, this, @out);
+        @out = extra.extend(g, @out);
         if (@out.Length == SIZE && @out[49] == RoomPlay.EXT)
         {
             g.atlas.WriteTrails(@out);
@@ -425,7 +365,7 @@ public partial class Rally : RefCounted
             return;
         }
         int me = room.you;
-        if (!run.Advance(dt, owner, me, playing, room.seats))
+        if (!run.Advance(dt, me, room.seats))
         {
             if (run.Credit)
             {
@@ -443,24 +383,24 @@ public partial class Rally : RefCounted
         }
         if (new GArray { TAG, INFECTION }.Contains(kind))
         {
-            extra.contacts(g, this, dt);
+            extra.contacts(g, dt);
         }
         if (playing)
         {
             _score(g, dt);
         }
-        run.CompleteTick(me, owner, playing);
+        run.CompleteTick(me);
     }
 
     public void _score(RideGame g, double dt)
     {
         if (new GArray { CONVOY, CROWN }.Contains(kind))
         {
-            extra.sample(g, this);
+            extra.sample(g);
         }
         int before = run.Next;
         bool towing = kind == RESCUE && g.tow.attached && roster.ContainsKey(((RoomRide)g.session).partner);
-        run.ScoreTick(g.riders[0].As<Machine>().physics, ((RoomRide)g.session).room.you, owner, dt, start, goal, towing);
+        run.ScoreTick(g.riders[0].As<Machine>().physics, ((RoomRide)g.session).room.you, dt, towing);
         if (run.Next != before)
         {
             g.notify_user(string.Format(CultureInfo.InvariantCulture, "Gate {0} / {1}", run.Next, extra.flags.Length));
@@ -514,7 +454,7 @@ public partial class Rally : RefCounted
         }
         else if (phase == LIVE)
         {
-            caption = string.Format(CultureInfo.InvariantCulture, "{0:F1} S", race() ? elapsed : Math.Max(0.0, duration() - elapsed));
+            caption = string.Format(CultureInfo.InvariantCulture, "{0:F1} S", race() ? elapsed : Math.Max(0.0, run.Duration - elapsed));
         }
         else if (phase == RESULTS)
         {
@@ -537,7 +477,7 @@ public partial class Rally : RefCounted
             ui.Call("txt", new Vector2((float)(x + 17.0), (float)(y + 62.0 + 30.0 * i)), entry, ui.Call("fit", entry, ui.Get("body").As<Font>(), 18, 151.0).AsInt32(), hue);
             if (kind == DRAG && roster[id].AsDouble() > 0.0)
             {
-                ui.Call("txt", new Vector2((float)(x + 103.0), (float)(y + 62.0 + 30.0 * i)), string.Format(CultureInfo.InvariantCulture, "{0} MPH", trap.GetValueOrDefault(id, 0).AsInt32()), 16, ui.Get("DIM").AsColor());
+                ui.Call("txt", new Vector2((float)(x + 103.0), (float)(y + 62.0 + 30.0 * i)), string.Format(CultureInfo.InvariantCulture, "{0} MPH", run.Trap.GetValueOrDefault(id, 0).AsInt32()), 16, ui.Get("DIM").AsColor());
             }
             ui.Call("txt", new Vector2((float)(x + 278.0), (float)(y + 62.0 + 30.0 * i)), label(roster[id].AsDouble()), 20, hue, ui.Get("body").As<Font>(), 2);
         }
@@ -566,14 +506,14 @@ public partial class Rally : RefCounted
         }
         if (playing && phase == LIVE && kind >= TAG)
         {
-            ui.Call("txt", new Vector2((float)(size.X * .5), 151.0f), extra.cue(g, this), 25, ui.Get("YELLOW").AsColor(), ui.Get("DISPLAY").As<Font>(), 1, 4);
+            ui.Call("txt", new Vector2((float)(size.X * .5), 151.0f), extra.cue(g), 25, ui.Get("YELLOW").AsColor(), ui.Get("DISPLAY").As<Font>(), 1, 4);
         }
         if (!playing || new GArray { JUMP, TAG, INFECTION, CONVOY, STUNT }.Contains(kind) || phase == RESULTS || (race() && score > 0.0))
         {
             return;
         }
         ChaseCamera camera = g.cameras[0].As<ChaseCamera>();
-        Vector2 point = extra.target(this);
+        Vector2 point = extra.target();
         Vector3 target = new Vector3(point.X, (float)(g.sand.height(point.X, point.Y) + 3.0), point.Y);
         Vector3 delta = target - camera.Position;
         Vector2 pos = new Vector2((float)(delta.Dot(camera.Basis.X) < 0.0 ? 85.0 : size.X - 85.0), (float)(size.Y * .49));

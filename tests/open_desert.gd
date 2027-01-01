@@ -353,9 +353,9 @@ func multi():
 		r.phase=spec.RallyLive
 		peer.model.p=a.riders[0].p+Vector3.RIGHT*2.
 		if kind in [spec.RallyTag,spec.RallyInfection]:
-			r.extra.contacts(a,r,DT)
+			r.extra.contacts(a,DT)
 			expect(r.extra.carrier==1 and not r.extra.sick.has(2),"tag grace period")
-			r.extra.contacts(a,r,2.1)
+			r.extra.contacts(a,2.1)
 			other.receive(b,1,r.packet(a))
 			expect(other.extra.carrier==2 if kind==spec.RallyTag else other.extra.sick.has(2),"share tag state")
 		elif kind==spec.RallyConvoy:

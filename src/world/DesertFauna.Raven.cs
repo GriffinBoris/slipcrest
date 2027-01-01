@@ -2,7 +2,7 @@ using Godot;
 
 namespace Slipcrest.Runtime;
 
-public partial class DesertFauna
+internal sealed partial class DesertFauna
 {
     private static readonly Color Quill = new("232125"), Covert = new("2a282d"), Down = new("262428"), Bill = new("1f1c1b");
     private static readonly ShaderMaterial Plumage = new() { Shader = GD.Load<Shader>("res://shaders/feather.gdshader") };
@@ -44,12 +44,12 @@ public partial class DesertFauna
         void Trunk(Slice[] cuts)
         {
             batch.SetUV(new(0, -1));
-            Skin(cuts, 3, 14, .06f, Plain, (p, along, top) => along > .86f ? Bill : Down.Darkened(.2f * Mathf.SmoothStep(.2f, 1, -top)));
+            Skin(cuts, 3, 14, .06f, (along, top) => along > .86f ? Bill : Down.Darkened(.2f * Mathf.SmoothStep(.2f, 1, -top)));
         }
         void Eyes(float y, float z)
         {
             batch.SetUV(new(0, -1));
-            foreach (float side in new[] { -1f, 1f }) rounded(new(.029f * side, y, z), new(.0055f, .0065f, .0065f), new Color("080606"));
+            foreach (float side in new[] { -1f, 1f }) Rounded(new(.029f * side, y, z), new(.0055f, .0065f, .0065f), new Color("080606"));
         }
 
         Trunk([new(0, -.200f, .010f, .008f), new(0, -.170f, .030f, .024f), new(-.004f, -.100f, .052f, .048f), new(-.008f, -.010f, .066f, .064f),
@@ -64,7 +64,7 @@ public partial class DesertFauna
             var root = new Vector3(.006f * (i - 4), .004f + .002f * Math.Abs(i - 4), -.13f);
             Feather(root, root + way * (.245f - .010f * Math.Abs(i - 4)), way.Cross(Vector3.Up), .050f, Quill);
         }
-        save("bird", Plumage);
+        Save("bird", Plumage);
 
         // The arm carries the secondaries under two rows of coverts.
         void Spar(Vector3 from, Vector3 to, float thick, float thin)
@@ -77,7 +77,7 @@ public partial class DesertFauna
                 var at = from.Lerp(to, f) + Vector3.Up * (.012f * Mathf.Sin(Mathf.Pi * f));
                 var ring = new Vector3[8];
                 for (int k = 0; k < 8; k++) ring[k] = at + new Vector3(0, r * .62f * Mathf.Sin(Mathf.Tau * k / 8), r * 1.5f * Mathf.Cos(Mathf.Tau * k / 8));
-                strip(low, ring, Down, true);
+                Strip(low, ring, Down);
                 low = ring;
             }
         }
@@ -90,7 +90,7 @@ public partial class DesertFauna
                 var way = new Vector3(-.10f + .30f * f, 0, -1).Normalized();
                 Feather(root, root + way * length * (1 - .06f * f), way.Cross(Vector3.Up), width, lift > 0 ? Covert : Quill, lift > 0 ? .003f : .014f, lift > 0 ? 3 : 5);
             }
-        save("wing", Plumage);
+        Save("wing", Plumage);
 
         // The hand spreads nine primaries. The outer ones stand apart.
         Spar(Vector3.Zero, new(.150f, .004f, -.010f), .012f, .005f);
@@ -103,7 +103,7 @@ public partial class DesertFauna
             Feather(root, root + way * length, way.Cross(Vector3.Up).Normalized(), .050f - .017f * f, Quill, -.018f * f, 6);
             Feather(root + Vector3.Up * .006f, root + Vector3.Up * .006f + way * length * .40f, way.Cross(Vector3.Up).Normalized(), .040f - .014f * f, Covert, .003f, 3);
         }
-        save("hand", Plumage);
+        Save("hand", Plumage);
 
         // At rest the back slopes, the head is level and the wings lie closed.
         Trunk([new(-.100f, -.173f, .010f, .008f), new(-.085f, -.147f, .030f, .024f), new(-.052f, -.087f, .052f, .048f), new(-.007f, -.009f, .066f, .066f),
@@ -128,18 +128,18 @@ public partial class DesertFauna
                     Feather(root, tip, edge, .038f, hue, 0, 4);
                 }
         }
-        save("perch", Plumage);
+        Save("perch", Plumage);
 
         foreach (float side in new[] { -1f, 1f })
         {
             batch.SetUV(new(0, -1));
-            rounded(new(.034f * side, .112f, -.010f), new(.019f, .040f, .025f), Down);
+            Rounded(new(.034f * side, .112f, -.010f), new(.019f, .040f, .025f), Down);
             var heel = new Vector3(.034f * side, .082f, -.020f);
             var foot = new Vector3(.036f * side, .008f, .002f);
-            _pole(heel, foot, .0055, Bill);
+            Pole(heel, foot, .0055, Bill);
             foreach (var (x, z) in new[] { (-.020f, .040f), (.004f, .050f), (.026f, .036f), (.002f, -.034f) })
-                _pole(foot, foot + new Vector3(x * side, -.004f, z), .0042, Bill);
+                Pole(foot, foot + new Vector3(x * side, -.004f, z), .0042, Bill);
         }
-        save("legs", Plumage);
+        Save("legs", Plumage);
     }
 }

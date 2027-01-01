@@ -162,25 +162,17 @@ public partial class KeyBindings : RefCounted
         [(int)JoyButton.DpadUp] = "D-pad up",
         [(int)JoyButton.DpadDown] = "D-pad down"
     };
-    public DriverInput driver = new DriverInput();
-    public GArray mapping
-    {
-        get => driver.Mapping;
-    }
+    internal readonly DriverInput driver = new();
+    public GArray mapping => driver.Mapping;
     public int row = 0;
     public int col = 0;
     public bool capturing = false;
     public string message = "";
     public string path = "";
 
-    public KeyBindings()
-    {
-        driver.Configure(DEFAULTS, ACTIONS.Select(item => item.AsString()).ToArray(), new GArray(BUTTONS.Keys).Select(item => item.AsInt32()).ToArray());
-    }
-
     public void begin(int id)
     {
-        col = id >= 0 ? 2 : (id == -3 ? 1 : 0);
+        col = RideControls.Column(id);
         row = col == 2 ? 6 : 0;
         capturing = false;
         message = "";
@@ -230,9 +222,9 @@ public partial class KeyBindings : RefCounted
 
     public void capture(InputEvent e)
     {
-        if (e is InputEventKey && e.IsPressed() && !((InputEventKey)e).Echo)
+        if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
-            int code = (int)(((InputEventKey)e).PhysicalKeycode != 0 ? ((InputEventKey)e).PhysicalKeycode : ((InputEventKey)e).Keycode);
+            int code = (int)DriverInput.Code(key);
             if ((Key)code == Key.Escape)
             {
                 capturing = false;
@@ -243,16 +235,16 @@ public partial class KeyBindings : RefCounted
                 assign(code);
             }
         }
-        else if (e is InputEventJoypadButton && e.IsPressed())
+        else if (e is InputEventJoypadButton { Pressed: true } button)
         {
-            if (((InputEventJoypadButton)e).ButtonIndex == JoyButton.Start)
+            if (button.ButtonIndex == JoyButton.Start)
             {
                 capturing = false;
                 message = "";
             }
             else if (col == 2)
             {
-                assign((int)((InputEventJoypadButton)e).ButtonIndex);
+                assign((int)button.ButtonIndex);
             }
         }
     }
