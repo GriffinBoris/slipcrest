@@ -179,17 +179,17 @@ vec4 bank_at(vec3 p,vec3 ray,float still){
 	vec4 seen=vec4(0.);
 	float sum=0.;
 	// What stands highest counts for most, without a jump from one place to the next.
-	for(int i=0;i<5;i++){
+	for(int i=0;i<3;i++){
 		vec2 uv=coarse_uv(clamp(p.xz+way*away,-4080.,4080.));
 		float leafy=smoothstep(.2,.8,textureLod(island_state,uv,0.).b);
 		float high=(bed(uv*8192.-4098.)+10.*leafy-p.y)/away,w=exp(min(9.*high,40.));
 		vec3 colour=mix(linear_light(textureLod(island_tint,uv,0.).rgb),vec3(.030,.046,.017),.85*leafy);
 		seen+=w*vec4(colour,high);
 		sum+=w;
-		away*=2.2;
+		away*=3.6;
 	}
 	seen/=sum;
-	return vec4(seen.rgb,.9*smoothstep(-.12,.20,seen.a-ray.y/run)*(1.-smoothstep(.04,.16,ray.y-still)));
+	return vec4(seen.rgb,.9*smoothstep(-.12,.20,seen.a-ray.y/run)*(1.-smoothstep(0.,.07,ray.y-still)));
 }
 #endif
 
@@ -550,8 +550,11 @@ void fragment(){
 	}
 #ifdef STANDING_WATER
 	// The bank lies in the same light as the water, so it goes where that light falls.
-	vec4 bank=bank_at(sea_point,mat3(INV_VIEW_MATRIX)*reflected,(mat3(INV_VIEW_MATRIX)*VIEW).y);
-	bank.a*=max(0.,1.-ruffled-RADIANCE.a);
+	// A ripple that dips the ray to the horizon glints as well, for the picture on the screen ends there.
+	vec3 ray=mat3(INV_VIEW_MATRIX)*reflected;
+	float still=(mat3(INV_VIEW_MATRIX)*VIEW).y,room=max(0.,1.-ruffled-RADIANCE.a)*smoothstep(-.10,-.03,ray.y-still);
+	vec4 bank=room*fresnel>.01?bank_at(sea_point,ray,still):vec4(0.);
+	bank.a*=room;
 	ALBEDO+=bank.rgb*(bank.a*fresnel*(1.-foam))*shade;
 	RADIANCE=vec4(RADIANCE.rgb*RADIANCE.a/max(.001,RADIANCE.a+bank.a),RADIANCE.a+bank.a);
 #endif
@@ -559,7 +562,7 @@ void fragment(){
 #else
 	ALBEDO=mix(tint,white,foam)*shade;
 #ifdef STANDING_WATER
-	vec4 bank=bank_at(sea_point,mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL),(mat3(INV_VIEW_MATRIX)*VIEW).y);
+	vec4 bank=fresnel>.01?bank_at(sea_point,mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL),(mat3(INV_VIEW_MATRIX)*VIEW).y):vec4(0.);
 	bank.a*=1.-ruffled;
 	ALBEDO=mix(ALBEDO,bank.rgb*shade,bank.a*fresnel*(1.-foam));
 	RADIANCE=vec4(0.,0.,0.,bank.a);
