@@ -43,7 +43,7 @@ internal readonly record struct Spoil
         new() { Lift = .9f, Thick = 1.3f, Grain = .0012f, Dust = .10f, Bare = 1, Silt = .12f, Core = 1 },
         new() { Lift = .66f, Thick = 4, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f, Silt = .6f, Core = .75f },
         new() { Lift = .66f, Thick = 2.8f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f, Silt = .8f, Core = .66f },
-        new() { Lift = .56f, Thick = .6f, Grain = .0065f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = .45f, Silt = 1, Core = .82f },
+        new() { Lift = .70f, Thick = .8f, Grain = .0085f, Clods = .85f, Dust = .7f, Sticky = 1, Bare = .45f, Silt = 1, Core = .82f },
         new() { Lift = .62f, Thick = 3.2f, Grain = .0085f, Clods = .9f, Dust = .6f, Bare = .7f, Flat = .3f, Hard = .8f, Silt = .3f, Core = .85f },
         new() { Lift = .62f, Thick = 3.8f, Grain = .0045f, Clods = .35f, Dust = .9f, Bare = 1, Flat = .5f, Hard = .4f, Silt = .4f, Core = .9f },
         new() { Lift = .64f, Thick = 3.4f, Grain = .006f, Clods = .5f, Dust = .8f, Sticky = .1f, Bare = .6f, Flat = 1, Hard = .3f, Silt = .3f, Core = 1.12f },

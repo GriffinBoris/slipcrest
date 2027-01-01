@@ -27,7 +27,7 @@ void vertex(){
 	else{
 		// Few are large and most are small.
 		float rare=s.x*s.x*s.x;
-		float size=mix(mix(mix(.0024,.0100,s.x*s.x),mix(.0011,.0032,s.x),chip),.0065+.0135*rare+.0130*rare*rare*rare,large)*clamp(grain*130.,.8,1.15)*mix(1.,1.4,goo*(1.-chip));
+		float size=mix(mix(mix(.0024,.0100,s.x*s.x),mix(.0011,.0032,s.x),chip),.0065+.0135*rare+.0130*rare*rare*rare,large)*clamp(grain*130.,.8,1.15)*mix(1.,mix(1.5,1.3,large),goo*(1.-chip));
 		float turn=ends(MODEL_MATRIX[3].z).y*TAU,age=max(0.,MODEL_MATRIX[3].x-r.x*passing(MODEL_MATRIX[3].y).x);
 		vec3 left=vec3(cos(turn),0.,-sin(turn));
 		// Most fly in the middle, a few go far out on their own.
@@ -62,8 +62,8 @@ void vertex(){
 			vec3 plate=mix(vec3(1.),vec3(1.45,1.15,.24),look.z);
 			v*=plate;
 			n=normalize(n/plate);
-			// Mud is round in front and trails a short tail. Drops draw together, so it is never a string.
-			float pull=goo*(.15+.85*s.w*s.w),slim=1.+.5*pull*clamp(v.z,-1.,1.);
+			// Mud is round in front and trails a short tail. A few of the large ones tear off the tread as a strand.
+			float pull=goo*(.15+mix(.85,1.9*s.w,large)*s.w*s.w),slim=1.+.5*pull*clamp(v.z,-1.,1.);
 			v.xy*=slim;
 			v.z*=1.+pull;
 			n=normalize(n*vec3(1.+pull,1.+pull,slim)-vec3(0.,0.,.5*pull));
