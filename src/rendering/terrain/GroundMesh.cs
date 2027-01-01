@@ -8,10 +8,12 @@ namespace Slipcrest.Runtime;
 
 public partial class GroundMesh : MeshInstance3D
 {
-    // Cells across each ring, finest first. A ring must stay wider than 0.7 of the
-    // one inside it, or the two would meet before the seam has closed.
-    private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 144, 144, 144, 144, 144, 144, 144, 144, 144];
-    private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 72, 72, 108, 108, 108, 108, 108, 108, 108];
+    // Cells across each ring, finest first. A cell of a narrow ring covers more of the picture,
+    // so the walls in the middle distance get wide ones. A ring must stay wider than 0.7 of the
+    // one inside it, or the two would meet before the seam has closed. The lean mesh has half
+    // the cells out to 480 m and the same ones beyond.
+    private static readonly int[] Full = [192, 192, 224, 224, 192, 160, 192, 240, 240, 192, 144, 144, 144, 104, 88];
+    private static readonly int[] Lean = [96, 96, 112, 112, 96, 80, 96, 120, 120, 96, 144, 144, 144, 104, 88];
     private const int ShadowRings = 11;
 #if DEBUG
     public static int NEAR_GRID => Full[0];

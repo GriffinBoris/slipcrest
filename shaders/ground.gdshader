@@ -32,6 +32,7 @@ uniform float pixel_filter=1.;
 varying vec3 wp;
 varying vec2 local_ground;
 varying float groove;
+varying float survey_high;   // The survey under it all. The steps of a wall go by its height.
 varying float loose_layer;
 varying float cloud;
 varying vec2 relief_cover;
@@ -94,6 +95,14 @@ bool outside_view(vec2 rel,float margin,mat4 cam,mat4 proj){
 	return side*reach-depth*width>margin*length(vec2(reach,width));
 }
 
+// The same for the sun's shadow map, a box of its own for every step of distance. Each of them
+// draws the whole mesh, and most of it lies outside.
+bool outside_light(vec3 at,float margin,mat4 cam,mat4 proj){
+	if(proj[3][3]!=1.)return false;
+	vec2 seen_at=abs((proj*cam*vec4(at,1.)).xy);
+	return any(greaterThan(seen_at,1.+margin*abs(vec2(proj[0][0],proj[1][1]))));
+}
+
 void vertex(){
 	vec2 c=MODEL_MATRIX[3].xz;
 	// The depth mesh skips every other vertex. Anchor it to its own
@@ -111,24 +120,32 @@ void vertex(){
 	// Collapse odd world cells onto their even neighbour. The last
 	// two cells already match the next ring, even mid-way through a snap.
 	float big=pitch*2.;
-	vec2 p=mix(a,floor(a/big)*big,seam);
-	if(mesh>.3)p=brink(p,mesh);
+	vec2 b=floor(a/big)*big,p=mix(a,b,seam);
 	// Adjacent vertices can be two pitches apart after the ring morph.
 	// Leave a full triangle and a numerical guard around the footprint.
-	// Never trim the independent light-space caster to the rider's view.
+	// Never trim the shadow mesh to the rider's view, only to its own.
 	// A post that ends early still shares its triangles with others, so every value is
 	// written for each of them.
 	local_ground=p-c;
-	groove=cloud=ambient_cut=0.;
+	groove=survey_high=cloud=ambient_cut=0.;
 	loose_layer=.5;
 	relief_cover=vec2(0.);
 	NORMAL=vec3(0.,1.,0.);
-	if(!caster && outside_view(p-CAMERA_POSITION_WORLD.xz,4.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX)){
-		VERTEX=wp=vec3(p.x,0.,p.y);
+	float low=caster?bed(p):0.;
+	bool unseen=caster?outside_light(vec3(p.x,low,p.y),5.*pitch+3.,VIEW_MATRIX,PROJECTION_MATRIX)
+		:outside_view(p-CAMERA_POSITION_WORLD.xz,5.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX);
+	// Both ends of the way across a seam lie still, so nothing twitches on it.
+	if(!unseen){
+		p=seam<=0.?settled(a,pitch):seam>=1.?settled(b,big):mix(settled(a,pitch),settled(b,big),seam);
+		local_ground=p-c;
+	}
+	if(unseen){
+		VERTEX=wp=vec3(p.x,low,p.y);
 	}else if(caster && step_size>3.){
 		// The two outlying shadow rings need only the immutable survey.
 		// Leave the inner seam at the same elevation as the regular caster.
-		VERTEX=wp=vec3(p.x,base(p)-.137,p.y);
+		survey_high=base(p);
+		VERTEX=wp=vec3(p.x,survey_high-.137,p.y);
 	}else{
 		groove=offset(p);
 		// Match Sand.tire_height on churned sand, including across atlas tiles.
@@ -139,15 +156,17 @@ void vertex(){
 			float avg=.25*(offset(p+d.xx)+offset(p+d.xy)+offset(p+d.yx)+offset(p+d.yy));
 			groove=mix(groove,avg,blend_patch);
 		}
-		float h=base(p)+groove;
+		survey_high=base(p);
+		float h=survey_high+groove;
 		cloud=shade_at(vec3(p.x,h,p.y));
 		// Widen the slope with the mesh, so a coarse ring has no facets.
 		float span=distance(c,p);
 		vec2 slope=lean_at(p,mesh);
-		if(span<132.){
+		if(span<132. || length(slope)>.3){
 			Land land=land_at(p);
 			vec2 rise=ground_lift(p,land,span);
 			h+=rise.x;
+			h+=ledges(p,bedded(land),mesh);
 			// A slip face lies loose all through. As TerrainField.Slip.
 			loose_layer=mix(rise.y,1.,(land.soft.x+.15*land.hard.w)*(1.-.8*land.wear)*smoothstep(.48,.61,length(slope)));
 			loose_layer=mix(loose_layer,.5,smoothstep(92.,132.,span));
@@ -545,14 +564,6 @@ void fragment(){
 			vec3 bare=vec3(1.4+5.*face.shade);
 			vec3 stand=2.2*face.lean;
 			float deep=.95*face.shut;
-			// Close by the beds are real ledges. Further off they are drawn.
-			float drawn=smoothstep(30.,90.,dist);
-			if(drawn>0.){
-				Beds flows=canyon_beds(wp,wp.y+.03*p.x-.02*p.y+2.*mantle,up,mix(texel,footprint,.5),px,py);
-				bare+=.7*drawn*flows.tone;
-				stand+=.8*drawn*flows.slope;
-				deep+=.6*drawn*flows.shade;
-			}
 			// Two metres of scan turn to blotches where a pixel holds a hand of them.
 			float skin_part=1.-smoothstep(.018,.055,texel);
 			if(skin_part>0.){
@@ -723,6 +734,10 @@ void fragment(){
 		forest_light=woodland_light(p,fade,mantle);
 	}
 	shade.y=forest_light.y*.86;
+
+	// The beds that step out of a wall turn its light, near and far alike.
+	float grade=close_at.z>0.?0.:ledge_grade(bed_level(p,survey_high),bedded(land),steep,mix(texel,footprint,.5));
+	if(grade!=0.)up=unit(vec3(up.xz*(1.+grade),up.y),up);
 
 	// Indirect light and screen-space occlusion see the surface and rut
 	// walls. Keep sub-centimetre grain normals for sun and headlights so

@@ -118,5 +118,5 @@ Deposits deposits(vec2 p,vec2 q){
 
 // The drawn ground for things that stand on it, with the tracks in it.
 float surface_at(vec2 p,Land land,float cut,float span){
-	return base(p)+cut+ground_lift(p,land,span).x;
+	return base(p)+cut+ground_lift(p,land,span).x+ledges(p,bedded(land),0.);
 }

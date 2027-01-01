@@ -64,23 +64,38 @@ float rubble(vec2 p,vec3 amount,float lod){
 	}
 	return h;
 }
-// The beds that step out of a wall. Matches TerrainField.Ledges.
-float bed_course(float level,float size,uint kind){
-	float at=level/size,bed=floor(at),f=at-bed;
+// The beds that step out of a wall. Matches TerrainField.Ledges. X is the height of a step and
+// Y how much steeper or flatter it makes the wall.
+vec2 bed_course(float level,float size,uint kind){
+	float at=level/size,bed=floor(at),f=at-bed,t=min(1.,f/.42);
 	uint n=uint(int(bed))*2891336453u^kind*747796405u;
 	n=((n>>16u)^n)*2246822519u;
-	float hard=.45+.55*float((n>>16u)^n)*2.3283064e-10;
-	return .88*size*hard*(smoothstep(0.,.42,f)-f);
+	float hard=.88*(.45+.55*float((n>>16u)^n)*2.3283064e-10);
+	return hard*vec2(size*(t*t*(3.-2.*t)-f),6.*t*(1.-t)/.42-1.);
 }
-float ledges(vec2 p,float beds,float span){
-	if(sheet_uv(p).z>0.)return 0.;
+float bed_level(vec2 p,float high){
+	return high+1.1*sin(.021*p.x+.013*p.y+1.3*sin(.017*p.y-.009*p.x))+.22*sin(.37*p.x+.29*p.y+1.7*sin(.21*p.y-.16*p.x));
+}
+// Full on a broken wall, faint again where it is all but sheer.
+float stepped(float slope){return smoothstep(.8,1.6,slope)*(1.-smoothstep(2.2,4.5,slope));}
+// Points `mesh` metres apart cannot hold every step. One that is too fine for them gives way
+// to its mean height, so a wall is as tall from afar as under the wheels.
+float ledges(vec2 p,float beds,float mesh){
+	if(beds<=0. || sheet_uv(p).z>0.)return 0.;
 	vec2 d=vec2(2.,0.);
-	vec2 rise=vec2(base(p+d.xy)-base(p-d.xy),base(p+d.yx)-base(p-d.yx));
-	float slope=length(rise)*.25,steep=beds*smoothstep(.8,1.6,slope)*(1.-smoothstep(2.2,4.5,slope));
+	float steep=beds*stepped(length(vec2(base(p+d.xy)-base(p-d.xy),base(p+d.yx)-base(p-d.yx)))*.25);
 	if(steep<.002)return 0.;
-	float level=base(p)+1.1*sin(.021*p.x+.013*p.y+1.3*sin(.017*p.y-.009*p.x))+.22*sin(.37*p.x+.29*p.y+1.7*sin(.21*p.y-.16*p.x));
-	float great=bed_course(level,6.1,1u);
-	return steep*(great*(1.-smoothstep(90.,130.,span))+.7*bed_course(level+great,1.7,2u)*(1.-smoothstep(34.,62.,span)));
+	float level=bed_level(p,base(p)),great=bed_course(level,6.1,1u).x;
+	return steep*(mix(great,1.13,smoothstep(1.3,3.2,mesh))+.7*mix(bed_course(level+great,1.7,2u).x,.315,smoothstep(.5,1.3,mesh)));
+}
+// The same steps as light and shade at any distance: by which part a wall of this slope is
+// steeper here, until a pixel is too wide for them.
+float ledge_grade(float level,float beds,float slope,float pixel){
+	float steep=beds*stepped(slope);
+	if(steep<.002 || pixel>3.)return 0.;
+	vec2 great=bed_course(level,6.1,1u);
+	return steep*(great.y*(1.-smoothstep(1.,3.,pixel))
+		+.7*bed_course(level+great.x,1.7,2u).y*(1.+great.y)*(1.-smoothstep(.3,.9,pixel)));
 }
 // The section of a worn track, blurred to the width of a pixel: X is its height as
 // a share of the ruts, Y is one in a rut. Matches TerrainField.Ruts.
@@ -94,7 +109,9 @@ vec2 ruts(vec2 p,float blur){
 // How bare traffic has left this spot. The crown between the ruts keeps its cover.
 float trodden(vec2 p,float wear){return wear>.02?min(1.,wear*(.35+1.6*ruts(p,.12).y)):0.;}
 // X is the rise over the survey and Y how loose the ground is. The columns are
-// those of Mixture.cs. Short relief ends where the mesh cannot hold it.
+// those of Mixture.cs. Short relief ends where the mesh cannot hold it. The steps of a
+// wall are left out: ask ledges().
+float bedded(Land land){return (1.-.7*land.wear)*smoothstep(.3,.8,land.hard.x+land.hard.y);}
 vec2 ground_lift(vec2 p,Land land,float span){
 	float drifts=land.soft.x+.15*land.hard.w;
 	float waves=land.soft.x+.35*land.soft.y;
@@ -109,8 +126,6 @@ vec2 ground_lift(vec2 p,Land land,float span){
 	if(roots>.001 && span<132.)h+=roots*hummocks(p,log2(max(1.,span*.38))).x*(1.-smoothstep(44.,132.,span));
 	if(span<55.)h+=rubble(p,vec3(land.hard.w,land.hard.z+.3*land.hard.y,land.hard.x),
 		max(0.,log2(max(1.,(span-2.8)*1.3))))*(1.-smoothstep(24.,55.,span));
-	float beds=land.hard.x+land.hard.y;
-	if(beds>.3 && span<130.)h+=ledges(p,smoothstep(.3,.8,beds),span);
 	h*=1.-.7*land.wear;
 	float wear=land.wear;
 	if(wear>.02 && span<90.){
