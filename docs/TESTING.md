@@ -83,7 +83,7 @@ tools/godot --audio-driver Dummy --resolution 1920x1080 --script tests/white_spo
 tools/godot --audio-driver Dummy --resolution 1280x720 --script tests/outlines.gd -- mesa lava both
 ```
 
-`seen_through` looks at what a view from below or along a hill can get wrong. A stream that comes down towards the eye has to show its water above eye height too, in both water qualities, and the low dust of a storm must not end at an upright line in the sky:
+`seen_through` looks at what a view from below or along a hill can get wrong. A stream that comes down towards the eye has to show its water above eye height too, in both water qualities, the low dust of a storm must not end at an upright line in the sky, and a cliff must have no gap where the fine ground tiles take over from the rings:
 
 ```sh
 tools/godot --audio-driver Dummy --resolution 1440x810 --script tests/seen_through.gd -- stills=folder
@@ -143,7 +143,7 @@ tools/film rescue
 
 ## Artwork
 
-`tools/artwork.gd` shoots the start picture (`assets/splash.png`) and the README and Steam tiles in `art/`. It rides a sand rail and a dirt bike along the red beach at dusk and prints the frame with the logo, one framing per shape. Run it again when the ground, the sky or the spray has changed. Name pictures at the end to take only those.
+`tools/artwork.gd` shoots the start picture (`assets/splash.png`) and the README and Steam tiles in `art/`. It rides a sand rail and a dirt bike along the red beach by day and prints the frame with the logo, one framing per shape. Run it again when the ground, the sky or the spray has changed. Name pictures at the end to take only those.
 
 ```sh
 tools/godot --audio-driver Dummy -s tools/artwork.gd -- splash hero

@@ -161,8 +161,13 @@ void vertex(){
 		border=lie.x>0. && lie.y>0.;
 		if(lie.x>3.){
 			float reach=(seam>0.?big:pitch)+.1;
-			sunk=pitch;
-			gone=walled(p,reach,c).x>3. && (pitch<30. || walled(p,.5*reach,c).x>3.);
+			// Beside a tile that is left to the rings, a wall moves the points of both across the
+			// border. There the rings run on further and stay up, or one could look through the wall.
+			vec2 beside=walled(p,min(3.*big,.5*WALL_TILE),c);
+			if(beside.x+beside.y>3.5){
+				sunk=pitch;
+				gone=walled(p,reach,c).x>3. && (pitch<30. || walled(p,.5*reach,c).x>3.);
+			}
 		}
 	}
 	unseen=unseen || gone;

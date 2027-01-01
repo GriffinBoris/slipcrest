@@ -1,7 +1,8 @@
 extends SceneTree
 # Looks at what a view from below or along a hill gets wrong. A stream that comes down towards
 # the eye has to show its water above the height of the eye too, in both qualities. The low dust
-# of a storm must not end at an upright line in the sky. Needs a real renderer.
+# of a storm must not end at an upright line in the sky. A cliff that lies where the fine tiles
+# of Walls.cs take over from the rings of the ground must have no gap. Needs a real renderer.
 # godot -s tests/seen_through.gd -- [stills=folder]
 const Game = preload("res://src/main.tscn")
 var isle = preload("res://tests/IslandFixture.cs").new()
@@ -109,6 +110,45 @@ func storm():
 		expect(worst < .04, "no upright edge in the sky at %.1f, %.3f" % [turn, worst])
 
 
+# How much of the picture shows the inside of the ground, which this lights up.
+func lining(name := "") -> float:
+	var ground: ShaderMaterial = g.fields[0].material_override
+	var game := ground.shader
+	var open := Shader.new()
+	var end := game.code.rfind("}", game.code.find("\nvoid light("))
+	open.code = (
+		(game.code.substr(0, end) + "	if(!FRONT_FACING)EMISSION=vec3(4.*lining);\n" + game.code.substr(end))
+		. replace("cull_back", "cull_disabled")
+		. replace("void vertex(){", "uniform float lining=0.;\nvoid vertex(){")
+	)
+	ground.shader = open
+	ground.set_shader_parameter("lining", 0.)
+	var dark: Image = await picture(name)
+	ground.set_shader_parameter("lining", 1.)
+	var lit: Image = await picture()
+	ground.shader = game
+	var count := 0
+	for y in range(0, dark.get_height(), 2):
+		for x in range(0, dark.get_width(), 2):
+			count += int(apart(dark.get_pixel(x, y), lit.get_pixel(x, y)) > .7)
+	return 4. * count / (dark.get_width() * dark.get_height())
+
+
+# Whoever sees the inside of the ground looks through a gap. A fold in a wall shows a little
+# of it too, with more rock behind.
+func cliffs():
+	await stand(Vector2(600.4, 2387.4), 0., 900.)
+	var way := Vector2.from_angle(deg_to_rad(69.))
+	var beach: float = g.sand.height(599., 2377.)
+	look(Vector3(599., beach + 2.6, 2377.), Vector3(way.x, .05, way.y))
+	lens.fov = 12.
+	var gap := await lining("cliff")
+	expect(gap < .006, "no gap in the cliff, %.3f%% of the picture" % [100. * gap])
+	look(Vector3(599., beach - 20., 2377.), Vector3(way.x, .6, way.y))
+	var below := await lining()
+	expect(below > .2, "the same look finds the ground from below, %.0f%%" % [100. * below])
+
+
 func run():
 	root.unfocusable = true
 	g = Game.instantiate()
@@ -124,6 +164,7 @@ func run():
 	g.ui.visible = false
 	g.set_process(false)
 	lens = g.cameras[0]
+	await cliffs()
 	await streams()
 	await storm()
 	g.free()
