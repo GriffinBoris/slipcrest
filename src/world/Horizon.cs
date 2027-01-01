@@ -30,7 +30,7 @@ internal sealed class Horizon
 
     private void Add(Sand world, List<Stop> stops, Vector2I key)
     {
-        if (_map.locate(key, world) is not { } site) return;
+        if (_map.locate(key) is not { } site) return;
         _map.populate(site, world);
         stops.Add(new(site.center, site.Landmarks));
     }

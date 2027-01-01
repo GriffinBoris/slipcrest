@@ -1,28 +1,24 @@
 using Godot;
+using static Slipcrest.Runtime.RideControls;
 using GArray = Godot.Collections.Array;
 using Slipcrest.Storage;
+using Slipcrest.Runtime;
 
 namespace Slipcrest.Input;
 
-public partial class DriverInput
+internal sealed partial class DriverInput
 {
     private static readonly string[] Sections = ["keyboard1", "keyboard2", "gamepad"];
-    private int[][] _stock = [];
+    private static readonly int[][] Stock = KeyBindings.DEFAULTS.Select(layout =>
+        layout.AsGodotArray().Select(item => item.AsInt32()).ToArray()).ToArray();
+    private static readonly string[] Names = KeyBindings.ACTIONS.Select(item => item.AsString()).ToArray();
     private int[][] _codes = [];
-    private string[] _names = [];
-    private HashSet<int> _buttons = new();
+
+    internal DriverInput() => Reset();
 
     // Publish a fresh menu snapshot only when a layout changes. The simulation
     // reads managed arrays and never looks up action names while polling.
     public GArray Mapping { get; private set; } = new();
-
-    public void Configure(GArray layouts, string[] actions, int[] buttons)
-    {
-        _names = actions;
-        _buttons = new HashSet<int>(buttons);
-        _stock = layouts.Select(layout => layout.AsGodotArray().Select(item => item.AsInt32()).ToArray()).ToArray();
-        Reset();
-    }
 
     private void Publish()
     {
@@ -38,17 +34,17 @@ public partial class DriverInput
 
     public void Reset()
     {
-        _codes = _stock.Select(row => (int[])row.Clone()).ToArray();
+        _codes = Stock.Select(row => (int[])row.Clone()).ToArray();
         Publish();
     }
 
     private bool Allowed(int column, int index, int code)
     {
-        if (column != Pad)
+        if (column != PAD)
             return code > 0 && code < (int)Key.Unknown && (Key)code is not (Key.Escape or Key.F11)
                 && OS.GetKeycodeString((Key)code).Length > 0;
-        if (_stock[Pad][index] < 0) return code == _stock[Pad][index];
-        return _buttons.Contains(code) || (JoyButton)code is >= JoyButton.Misc1 and <= JoyButton.Touchpad;
+        if (Stock[PAD][index] < 0) return code == Stock[PAD][index];
+        return KeyBindings.BUTTONS.ContainsKey(code) || (JoyButton)code is >= JoyButton.Misc1 and <= JoyButton.Touchpad;
     }
 
     public void Read(string file)
@@ -59,11 +55,11 @@ public partial class DriverInput
         var seen = new HashSet<int>();
         for (int col = 0; col < next.Length; col++)
         {
-            if (col == Pad) seen.Clear();
-            next[col] = new int[_names.Length];
-            for (int i = 0; i < _names.Length; i++)
+            if (col == PAD) seen.Clear();
+            next[col] = new int[Names.Length];
+            for (int i = 0; i < Names.Length; i++)
             {
-                var v = cfg.GetValue(Sections[col], _names[i], _stock[col][i]);
+                var v = cfg.GetValue(Sections[col], Names[i], Stock[col][i]);
                 if (v.VariantType != Variant.Type.Int || v.AsInt64() is < int.MinValue or > int.MaxValue) return;
                 int code = v.AsInt32();
                 if (!Allowed(col, i, code) || !seen.Add(code)) return;
@@ -79,17 +75,17 @@ public partial class DriverInput
         if (string.IsNullOrEmpty(path)) return true;
         using var cfg = new ConfigFile();
         for (int column = 0; column < Sections.Length; column++)
-            for (int i = 0; i < _names.Length; i++) cfg.SetValue(Sections[column], _names[i], _codes[column][i]);
+            for (int i = 0; i < Names.Length; i++) cfg.SetValue(Sections[column], Names[i], _codes[column][i]);
         return SettingsFile.Save(path, cfg);
     }
 
     // -2 marks a reserved button. -1 means there was no conflicting action.
     public Vector2I Assign(int col, int row, int code)
     {
-        if ((uint)col >= _codes.Length || (uint)row >= _names.Length || !Allowed(col, row, code)) return new(-2, -1);
+        if ((uint)col >= _codes.Length || (uint)row >= Names.Length || !Allowed(col, row, code)) return new(-2, -1);
         var prior = _codes[col][row];
         var swapped = new Vector2I(-1, -1);
-        for (int i = col == Pad ? Pad : 0; i < (col == Pad ? 3 : Pad); i++)
+        for (int i = col == PAD ? PAD : 0; i < (col == PAD ? 3 : PAD); i++)
         {
             int other = Array.IndexOf(_codes[i], code);
             if (other < 0 || code == prior) continue;

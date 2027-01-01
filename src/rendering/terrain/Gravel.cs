@@ -93,7 +93,8 @@ public partial class Gravel : RefCounted
         area.CustomAabb = bounds;
         area.Multimesh = cells();
         material.Shader = GD.Load<Shader>("res://shaders/gravel.gdshader");
-        GroundMaterial.bind(material);
+        GroundMaterial.Rock(material);
+        GroundMaterial.Lumps(material);
         area.MaterialOverride = material;
         return area;
     }

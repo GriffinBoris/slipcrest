@@ -85,7 +85,6 @@ public partial class IslandFixture : RefCounted
     public double Grip(Sand sand, Vector2 p) => sand.soil.Grip(p.X, p.Y, default);
     public double Depth(Sand sand, Vector2 p) => sand.soil.Water(p.X, p.Y, sand.height(p.X, p.Y)).Depth;
     public Vector2 Bed(Sand sand, Vector2 p) => sand.sheet(p.X, p.Y);
-    public int RoomStart(FriendLink link, int site) => link.Launch(site);
 
     /// <summary>A point on Long Beach, a number of metres inland of the mean waterline.</summary>
     public static Vector2 Strand(float z, float inland)

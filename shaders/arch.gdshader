@@ -10,7 +10,6 @@ shader_type spatial;
 varying float free;
 #define SUNLIT_GROUND (free*vec3(.40,.31,.23))
 #include "res://shaders/ridge_light.gdshaderinc"
-instance uniform float within=1.;
 varying vec3 wp;
 varying float over;
 varying vec4 paint;

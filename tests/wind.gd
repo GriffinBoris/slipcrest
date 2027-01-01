@@ -116,6 +116,7 @@ func play():
 		failed = failed or motion <= drift + .018
 	Engine.time_scale = 1.
 	await check_sand()
+	game.garage()
 	game.free()
 	await create_timer(.2).timeout
 	if not failed:

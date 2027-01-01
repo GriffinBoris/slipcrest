@@ -16,7 +16,6 @@ public partial class RideFixtures : RefCounted
     public double DesertMapRange => DesertMap.RANGE;
     public int DesertSkyCycle => DesertSky.CYCLE;
     public double DesertSkyCycleLength => DesertSky.CYCLE_LENGTH;
-    public int FriendLinkBuild => FriendLink.BUILD;
     public int FriendLinkHeader => FriendLink.HEADER;
     public int FriendLinkHello => FriendLink.HELLO;
     public int FriendLinkLeave => FriendLink.LEAVE;

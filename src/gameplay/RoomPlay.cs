@@ -10,33 +10,15 @@ public partial class RoomPlay : RefCounted
 {
     // Extra challenge data occupies reserved space in short room beacons.
     // Tags are decided by the organizer. Race timing stays local at 120 Hz.
-    public const int EXT = 0xb8;
-    public const int MAX_FLAGS = 16;
+    public const int EXT = ChallengeSession.Extension;
     public GDict names = new GDict();
-    public ChallengeSession run = new ChallengeSession();
-    public GDict pins;
-    public Vector2[] flags
-    {
-        get => run.Gates;
-        set => run.Gates = value;
-    }
-    public int next
-    {
-        get => run.Next;
-    }
-    public int carrier
-    {
-        get => run.Carrier;
-        set => run.Carrier = value;
-    }
-    public GDict sick;
+    public ChallengeSession run { get; } = new();
+    public GDict pins => run.Pins;
+    public Vector2[] flags => run.Gates;
+    public int next => run.Next;
+    public int carrier => run.Carrier;
+    public GDict sick => run.Sick;
     public bool alternate = false;
-
-    public RoomPlay()
-    {
-        pins = run.Pins;
-        sick = run.Sick;
-    }
 
     public string name_for(RoomLink room, int id)
     {
@@ -44,10 +26,10 @@ public partial class RoomPlay : RefCounted
         return names.ContainsKey(id) ? names[id].AsString() + " " + seat : seat;
     }
 
-    public byte[] extend(RideGame g, Rally r, byte[] packet)
+    public byte[] extend(RideGame g, byte[] packet)
     {
         alternate = !alternate;
-        if (alternate && (r.kind < Rally.TAG || r.owner == 0))
+        if (alternate && (run.Kind < Rally.TAG || run.Owner == 0))
         {
             var ride = (RoomRide)g.session;
             packet = ride.camp.extend(ride, packet);
@@ -62,7 +44,7 @@ public partial class RoomPlay : RefCounted
 
     public void mark(RideGame g, Rally r)
     {
-        if (flags.Length >= MAX_FLAGS)
+        if (flags.Length >= ChallengeSession.MaxGates)
         {
             g.notify_user("16 gates placed   /   Pause to set finish");
             return;
@@ -79,16 +61,16 @@ public partial class RoomPlay : RefCounted
         g.notify_user(string.Format(CultureInfo.InvariantCulture, "Gate {0} placed   /   Pause to finish the route", flags.Length));
     }
 
-    public Vector2 target(Rally r)
+    public Vector2 target()
     {
-        return r.kind == Rally.COURSE && next < flags.Length ? flags[next] : r.goal;
+        return run.Kind == Rally.COURSE && next < flags.Length ? flags[next] : run.Goal;
     }
 
-    public void sample(RideGame g, Rally r)
+    public void sample(RideGame g)
     {
         run.BeginSample();
         long now = (long)Time.GetTicksMsec();
-        foreach (Variant id in r.roster.Keys)
+        foreach (Variant id in run.Roster.Keys)
         {
             if (id.AsInt32() == ((RoomRide)g.session).room.you)
             {
@@ -97,7 +79,7 @@ public partial class RoomPlay : RefCounted
             else
             {
                 RoomRider peer = ((RoomRide)g.session).peers.GetValueOrDefault(id).As<RoomRider>();
-                if (peer != null && (r.kind == Rally.CROWN || now - peer.seen < 450))
+                if (peer != null && (run.Kind == Rally.CROWN || now - peer.seen < 450))
                 {
                     run.Sample(id.AsInt32(), peer.model.physics);
                 }
@@ -105,34 +87,34 @@ public partial class RoomPlay : RefCounted
         }
     }
 
-    public void contacts(RideGame g, Rally r, double dt)
+    public void contacts(RideGame g, double dt)
     {
-        if (r.owner == ((RoomRide)g.session).room.you)
+        if (run.Owner == ((RoomRide)g.session).room.you)
         {
-            sample(g, r);
-            run.Contacts(r.owner, dt);
+            sample(g);
+            run.Contacts(dt);
         }
     }
 
-    public string cue(RideGame g, Rally r)
+    public string cue(RideGame g)
     {
-        if (r.kind == Rally.COURSE)
+        if (run.Kind == Rally.COURSE)
         {
             return next < flags.Length ? string.Format(CultureInfo.InvariantCulture, "GATE {0} / {1}", next + 1, flags.Length) : "FINISH";
         }
-        else if (r.kind == Rally.CONVOY)
+        else if (run.Kind == Rally.CONVOY)
         {
-            return r.owner == ((RoomRide)g.session).room.you ? "LEAD THE PACK" : "FOLLOW  /  120 FT";
+            return run.Owner == ((RoomRide)g.session).room.you ? "LEAD THE PACK" : "FOLLOW  /  120 FT";
         }
-        else if (r.kind == Rally.TAG)
+        else if (run.Kind == Rally.TAG)
         {
             return carrier == ((RoomRide)g.session).room.you ? "YOU'RE IT" : "EVADE  /  " + name_for(((RoomRide)g.session).room, carrier);
         }
-        else if (r.kind == Rally.INFECTION)
+        else if (run.Kind == Rally.INFECTION)
         {
             return sick.ContainsKey(((RoomRide)g.session).room.you) ? "INFECTED   /   CHASE" : "SURVIVE";
         }
-        else if (r.kind == Rally.STUNT)
+        else if (run.Kind == Rally.STUNT)
         {
             return "LINK DRIFTS, AIR & WHEELIES";
         }

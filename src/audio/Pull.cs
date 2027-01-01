@@ -19,13 +19,12 @@ internal sealed class Pull
     internal readonly int[] Start, Length;
     private readonly Take[] _takes;
 
-    internal Pull(ReadOnlySpan<short> raw)
+    internal Pull(ReadOnlySpan<short> raw, float[] samples)
     {
-        Samples = new float[raw.Length];
+        Samples = samples;
         List<int> marks = [], first = [];
         for (int i = 0; i < raw.Length; i++)
         {
-            Samples[i] = raw[i] / 32768f;
             if ((raw[i] & 3) == 3) first.Add(marks.Count);
             else if ((raw[i] & 3) != 0) marks.Add(i);
         }
