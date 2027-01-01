@@ -187,7 +187,11 @@ public partial class IslandFixture : RefCounted
     public Vector2 Point(int id, double station) => Trail.All[id].At((float)station);
 
     /// <summary>Follow a line at a steady pace and report how it went.</summary>
-    public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false, int seed = 0, double clock = 0, float rush = 0, int beat = 120)
+    public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false) => Drive(line, model, pace, limit, under, 0, 0, 0, 120);
+
+    /// <summary>The same in a ride of its own, from a time on its clock and at a speed. The trace
+    /// has an entry every so many ticks.</summary>
+    public GDict Drive(Vector2[] line, int model, double pace, double limit, bool under, int seed, double clock, float rush, int beat)
     {
         using var sand = new Sand(seed) { fronts = true, sky_offset = clock };
         sand.settle(Dt);

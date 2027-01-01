@@ -359,7 +359,8 @@ public partial class PassageFixture : RefCounted
     /// <summary>Whether a way through a bore begins on its floor and not on the hill.</summary>
     public bool Deep(string name, int bore, bool back) => new LandmarkModel(name).Bores[bore] is var plan && (back ? plan.Last : plan.First) != Passage.End.Hill;
 
-    public string[] Bores(string name) => [.. new LandmarkModel(name).Bores.Select(bore => bore.Name)];
+    /// <summary>The ways through a landmark. Decks in mid-air are ridden in suites of their own.</summary>
+    public string[] Bores(string name) => [.. new LandmarkModel(name).Bores.Where(bore => bore.First != Passage.End.Fixed).Select(bore => bore.Name)];
 
     /// <summary>Pieces that stand on ground which a tunnel has cut away.</summary>
     public int Floating => Groundwork.Sites.Where(site => site.Passage != null).Sum(site => site.Model.Places.Count(place =>
