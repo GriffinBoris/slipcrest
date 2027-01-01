@@ -204,9 +204,9 @@ func turns_in(what: Array):
 	var turned := 0.
 	const PLACES := 9
 	for j in PLACES:
-		# A stretch without driftwood and rocks.
-		var at: Vector2 = island.Strand(870. + 60. * j, 30.)
-		var ahead: Vector2 = island.Strand(890. + 60. * j, 30.) - at
+		# A stretch without driftwood and rocks, south of the whale.
+		var at: Vector2 = island.Strand(1150. + 32. * j, 30.)
+		var ahead: Vector2 = island.Strand(1170. + 32. * j, 30.) - at
 		var m = cage(what, Sand.new(), 0.)
 		m.spawn(at, atan2(ahead.x, ahead.y))
 		m.parked = false
