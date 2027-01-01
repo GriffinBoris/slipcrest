@@ -10,7 +10,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 // How much a litre of sand hides, and metres across the smallest grain that is drawn.
-const float HIDES=8.,GRAIN=.0020;
+const float HIDES=10.,GRAIN=.0020;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 body_ball; // The machine, and how far it reaches
 varying vec2 corner; // From the middle to 1
@@ -44,6 +44,8 @@ void vertex(){
 		// As much sand in more and more air.
 		float hides=HIDES*UV2.y*5.*(1.-exp(-mass/5.))*max(lugs.x,.004)/(many*wide*sqrt(wide));
 		hides*=smoothstep(.0,.03,age)*(1.-smoothstep(.55,1.,age/lasts));
+		// A tire that gets on slowly throws into the same air again and again.
+		hides*=mix(.5,1.,smoothstep(4.,16.,distance(from,to)/max(lugs.x,.004)));
 		// An eye that follows the machine looks through its plume at the way ahead, and every eye
 		// at the machine.
 		float behind=smoothstep(.55,.88,dot(vec2(sin(turn),cos(turn)),unit(eye.xz,vec2(0.,1.))));
@@ -53,7 +55,7 @@ void vertex(){
 		float off=length(seen.xy*(rider.z/min(seen.z,-.05))-rider.xy)/max(.1,body_ball.w);
 		hides*=1.-.94*smoothstep(1.7,.9,off)*smoothstep(-.6,.5,seen.z-rider.z);
 		// And an eye inside the plume looks out of it.
-		hides*=smoothstep(.8,5.,-seen.z);
+		hides*=smoothstep(.6,3.6,-seen.z);
 		if(hides>.006 && seen.z<-.4){
 			cloud=vec4(min(hides,mix(1.1,.22,smoothstep(.0,.20,age))),wide,-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),fract(id*.731));
 			// The side of the throw that is turned to the sun is bright and the other lies in its
@@ -92,6 +94,6 @@ void fragment(){
 void light(){
 	// Sand in the air hands the light on from grain to grain, and glows before a low sun.
 	float through=pow(max(0.,dot(-VIEW,LIGHT)),4.)*BACKLIGHT.r;
-	float reach=LIGHT_IS_DIRECTIONAL ? .2+.8*mix(ATTENUATION,sqrt(max(0.,ATTENUATION)),.4) : ATTENUATION;
+	float reach=LIGHT_IS_DIRECTIONAL ? .08+.92*mix(ATTENUATION,sqrt(max(0.,ATTENUATION)),.4) : ATTENUATION;
 	DIFFUSE_LIGHT+=LIGHT_COLOR*((.58+.9*through)/PI)*reach;
 }
