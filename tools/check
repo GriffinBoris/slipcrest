@@ -53,6 +53,8 @@ SUITES = {
     },
     "terrain": {
         "island": "Island",
+        "drifts": "Drifts",
+        "mine": "Mine",
         "sand_lab": "Sand",
         "sand_motion": "Sand motion",
         "track_weather": "Track weather",

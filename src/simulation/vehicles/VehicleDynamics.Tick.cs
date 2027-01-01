@@ -92,7 +92,8 @@ public partial class VehicleDynamics
         ShiftDelay = Max(0, ShiftDelay - dt);
         if (Parked)
         {
-            if (gas + stop < .02 && Position.IsEqualApprox(Rest) && Orientation.Y.Y > .65 && Velocity.IsZeroApprox()) return;
+            if (gas + stop < .02 && Position.IsEqualApprox(Rest) && Orientation.Y.Y > .65 && Velocity.IsZeroApprox()
+                && !sand.Shifting(Position.X, Position.Z)) return;
             Parked = false;
         }
         if (!thrown) RideTime += dt;

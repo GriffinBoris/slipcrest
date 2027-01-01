@@ -166,6 +166,17 @@ public readonly record struct StormFront
         return Force * Presence(along, aside) * Blown((Front - Sag(aside) - along) / Speed);
     }
 
+    /// <summary>How much of the sand that it can move at a point this storm has carried away by
+    /// now, from none to one. Its wind reaches farther than its dust.</summary>
+    internal double Carried(Vector2 p, double seconds)
+    {
+        var (along, aside) = Place(new(p.X, 0, p.Y));
+        double way = along - Birth, age = ((seconds - Start) * Speed - way - Sag(aside)) / Speed;
+        // None where it forms, for there it would not begin from nothing.
+        return Smooth(100, 500, way) * (1 - Smooth(Track, Track + 600, way)) * (1 - Smooth(0, 600, Abs(aside) - Width))
+            * Blown(age) / (Hold + .5 * (Fall - Rise));
+    }
+
     /// <summary>Seconds of full gale from all storms that crossed a point during an
     /// interval that ends now, and the way they blew.</summary>
     public static (double Seconds, Vector3 Path) Gale(double seconds, long seed, Vector3 p, double interval)

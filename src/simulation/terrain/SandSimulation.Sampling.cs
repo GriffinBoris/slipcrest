@@ -13,7 +13,8 @@ public partial class SandSimulation
 
     internal TerrainField? Field => _surface;
 
-    private double BedAt(Vector2I cell) => Level(cell.X * Pitch, cell.Y * Pitch);
+    private double BedAt(Vector2I cell) => Level(cell.X * Pitch, cell.Y * Pitch) - Drifted(cell);
+    private double Drifted(Vector2I cell) => _surface == null ? 0 : Drifts.Height(cell.X * Pitch, cell.Y * Pitch, _surface.Lie);
     private Vector2 LayerAt(Vector2I cell) => Layering(cell.X * Pitch, cell.Y * Pitch).Layer;
 
     // How loose the undisturbed ground is, and where it turns firm and damp.
@@ -110,25 +111,41 @@ public partial class SandSimulation
         return level + (patch - center) * amount;
     }
 
-    public Vector3 Normal(double x, double z, double d = .255, double y = double.PositiveInfinity) =>
-        new Vector3((float)(Height(x - d, z, y) - Height(x + d, z, y)), (float)(2 * d), (float)(Height(x, z - d, y) - Height(x, z + d, y))).Normalized();
+    public Vector3 Normal(double x, double z, double d = .255, double y = double.PositiveInfinity)
+    {
+        double brink = Brink(x, z, y);
+        double At(double px, double pz) => Height(px, pz, y) is var level && level < brink - Ledge ? brink : level;
+        return new Vector3((float)(At(x - d, z) - At(x + d, z)), (float)(2 * d), (float)(At(x, z - d) - At(x, z + d))).Normalized();
+    }
+
+    // A deck ends in the air. Whatever stands on its edge feels the planks that carry
+    // it and not the ground far below.
+    private const double Ledge = .35;
+    private double Brink(double x, double z, double y) =>
+        _surface != null && _surface.Under(x, z, y, out double floor) ? floor : double.NegativeInfinity;
 
     // The normal under a tire, and the undug surface as the tire feels it. It
     // bridges stones and ripples shorter than its own contact.
     internal Vector3 Footing(double x, double y, double z, out double level)
     {
         const double d = .255;
-        double west = Level(x - d, z, y), east = Level(x + d, z, y), north = Level(x, z - d, y), south = Level(x, z + d, y);
-        level = .2 * Level(x, z, y) + .2 * (west + east + north + south);
-        return new Vector3((float)(west + Offset(x - d, z, y) - east - Offset(x + d, z, y)), (float)(2 * d),
-            (float)(north + Offset(x, z - d, y) - south - Offset(x, z + d, y))).Normalized();
+        double brink = Brink(x, z, y);
+        (double Level, double Full) At(double px, double pz)
+        {
+            double bare = Level(px, pz, y);
+            return bare < brink - Ledge ? (brink, brink) : (bare, bare + Offset(px, pz, y));
+        }
+        var (west, east, north, south) = (At(x - d, z), At(x + d, z), At(x, z - d), At(x, z + d));
+        level = .2 * Level(x, z, y) + .2 * (west.Level + east.Level + north.Level + south.Level);
+        return new Vector3((float)(west.Full - east.Full), (float)(2 * d), (float)(north.Full - south.Full)).Normalized();
     }
 
     public Vector3 Support(double x, double z, double y = double.PositiveInfinity)
     {
         const double d = .52;
-        return new Vector3((float)(Base(x - d, z, y) - Base(x + d, z, y)), (float)(2 * d),
-            (float)(Base(x, z - d, y) - Base(x, z + d, y))).Normalized();
+        double brink = Brink(x, z, y);
+        double At(double px, double pz) => Base(px, pz, y) is var level && level < brink - Ledge ? brink : level;
+        return new Vector3((float)(At(x - d, z) - At(x + d, z)), (float)(2 * d), (float)(At(x, z - d) - At(x, z + d))).Normalized();
     }
 
     public Vector4 Layers(double x, double z, double cut) =>

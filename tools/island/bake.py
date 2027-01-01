@@ -158,7 +158,7 @@ H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, sta
 # ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
 isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32), fx=np.where(near < 14, fx, 0), fz=np.where(near < 14, fz, 0))
 places.meadow(isle, plain, strip); places.fray(isle, (plain, salt, smooth(1.75, 1.15, glass), stone), np.maximum(smooth(.28, .5, slope), smooth(.8, 1, strip)))
-(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks[:len(WAYS)], erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern + climbs; H2, stand = isle.high, isle.stand
+(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks[:len(WAYS)], erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern + climbs; tracks += places.ship(isle) + places.mine(isle); H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))

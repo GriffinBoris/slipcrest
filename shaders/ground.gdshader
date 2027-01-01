@@ -77,7 +77,7 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 float mean_bed(vec2 p,float wide){
 	vec3 uv=sheet_uv(p);
 	return textureLod(island_height,fine_uv(p),log2(max(1.,.35*wide))).r*511.992188-64.
-		+(uv.z>0.?textureLod(sheet_height,uv.xy,log2(max(1.,1.4*wide))).r*15.9997559-8.:0.);
+		+(uv.z>0.?textureLod(sheet_height,uv.xy,log2(max(1.,1.4*wide))).r*15.9997559-8.:0.)+carried_at(p);
 }
 // Points further apart than a road or a bench is wide would catch it only now and then, and
 // every catch stands out of the hill as a white tooth. They take the mean of the ground around
@@ -284,6 +284,14 @@ void fragment(){
 		lie=textureGrad(sheet_grade,close_at.xy,tx,ty);
 	}else lie=textureGrad(island_grade,fine_uv(p),sx,sy);
 	float bend=lie.b*2.-1.;
+	vec3 drifted=carried_uv(p);
+	if(drifted.z>0.){
+		// Storms shape this part anew, so its slopes come from the heights. Under the decks it is dark.
+		vec2 l=lie.rg*2.-1.;
+		l=l*inversesqrt(max(.01,1.-dot(l,l)))+carried_lean(p,max(.5,footprint));
+		lie.rg=unit(vec3(l,1.),vec3(0.,0.,1.)).xy*.5+.5;
+		lie.a*=textureLod(carried_map,drifted.xy,0.).a;
+	}
 	// The mesh only holds the grade between its own vertices. Past the reach of
 	// tracks and banks, light the surveyed bed at the pixel instead.
 	float survey=smoothstep(34.,96.,dist);

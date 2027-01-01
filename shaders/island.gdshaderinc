@@ -20,6 +20,10 @@ global uniform mat4 sheet_area;                                                /
 global uniform sampler2D island_rim_a : repeat_disable, filter_linear;         // Horizon in eight directions
 global uniform sampler2D island_rim_b : repeat_disable, filter_linear;
 
+global uniform sampler2D carried_map : repeat_disable, filter_linear;            // Sand around the ship as it lies in three ways, then open sky
+global uniform vec4 carried_place;                                               // Its middle on the map, cosine and sine of its turn
+global uniform vec3 carried_lie;                                                 // The shares of the three, see Drifts.cs
+
 vec2 fine_uv(vec2 p){return (p+4097.)/8192.;}
 vec2 coarse_uv(vec2 p){return (p+4098.)/8192.;}
 vec3 linear_light(vec3 c){return mix(c/12.92,pow(max(c+.055,vec3(0.))/1.055,vec3(2.4)),step(vec3(.04045),c));}
@@ -55,6 +59,25 @@ vec2 brink(vec2 p,float mesh){
 	if(behind>-.5*mesh && behind<.95*mesh)return p-behind*up;
 	return thick>0. && behind<0. && behind>-1.95*mesh?p-(behind+thick)*up:p;
 }
+// The place in the picture of the sand that storms move, and one in z where there is any.
+vec3 carried_uv(vec2 p){
+	p-=carried_place.xy;
+	vec2 size=vec2(textureSize(carried_map,0)),at=2.*vec2(p.x*carried_place.z-p.y*carried_place.w,p.x*carried_place.w+p.y*carried_place.z)+.5*size;
+	return vec3(at/size,step(1.,min(at.x,at.y))*step(1.,min(size.x-at.x,size.y-at.y)));
+}
+float carried_tap(vec2 uv){return dot(textureLod(carried_map,uv,0.).rgb*15.9997559-4.,carried_lie);}
+float carried_at(vec2 p){
+	vec3 uv=carried_uv(p);
+	if(uv.z<=0.)return 0.;
+	vec4 lo=spline_taps(uv.xy,vec2(textureSize(carried_map,0)));
+	return .25*(carried_tap(lo.xy)+carried_tap(lo.zy)+carried_tap(lo.xw)+carried_tap(lo.zw));
+}
+// What it adds to the slope of the bed, over a width in metres.
+vec2 carried_lean(vec2 p,float width){
+	if(carried_uv(p).z<=0.)return vec2(0.);
+	vec2 d=vec2(max(.25,.5*width),0.);
+	return vec2(carried_at(p-d.xy)-carried_at(p+d.xy),carried_at(p-d.yx)-carried_at(p+d.yx))/(2.*d.x);
+}
 float base(vec2 p){
 	if(max(abs(p.x),abs(p.y))>=4094.)return -60.;
 	vec4 lo=spline_taps(fine_uv(p),vec2(4096.));
@@ -66,18 +89,18 @@ float base(vec2 p){
 		h+=(textureLod(sheet_height,lo.xy,0.).r+textureLod(sheet_height,lo.zy,0.).r
 			+textureLod(sheet_height,lo.xw,0.).r+textureLod(sheet_height,lo.zw,0.).r)*3.99993896-8.;
 	}
-	return h;
+	return h+carried_at(p);
 }
 // The same to within a hand, in two looks.
 float bed(vec2 p){
 	vec3 uv=sheet_uv(p);
-	return textureLod(island_height,fine_uv(p),0.).r*511.992188-64.+(uv.z>0.?textureLod(sheet_height,uv.xy,0.).r*15.9997559-8.:0.);
+	return textureLod(island_height,fine_uv(p),0.).r*511.992188-64.+(uv.z>0.?textureLod(sheet_height,uv.xy,0.).r*15.9997559-8.:0.)+carried_at(p);
 }
 // The slope of the bed as the ground part of its normal, over a width in metres.
 vec2 lean_at(vec2 p,float width){
 	vec3 uv=sheet_uv(p);
 	vec2 lie=(uv.z>0.?textureLod(sheet_grade,uv.xy,log2(max(1.,width*2.))):textureLod(island_grade,fine_uv(p),log2(max(1.,width*.5)))).rg*2.-1.;
-	return lie*inversesqrt(max(.01,1.-dot(lie,lie)));
+	return lie*inversesqrt(max(.01,1.-dot(lie,lie)))+carried_lean(p,width);
 }
 
 // The same for the walls of the open island, which are a few metres thick. A point of a coarse

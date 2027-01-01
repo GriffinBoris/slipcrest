@@ -174,7 +174,7 @@ func menu_and_map():
 	expect(g.rows()[g.cursor]=="Activity","solo ride setup")
 	g.cursor = g.rows().find("Drop zone")
 	g.press(-2,"left")
-	expect(g.site==spec.PlaceIds[-1] and g.value("Drop zone")=="Stone Quarry","controller reaches the last start from the first")
+	expect(g.site==spec.PlaceIds[-1] and g.value("Drop zone")=="Black Spur Mine","controller reaches the last start from the first")
 	g.press(-2,"right")
 	expect(g.site==spec.PlaceIds[0],"drop zones wrap back to the beach")
 	for place in ["The Blow","Glass Lake","Lantern Key","Heron Flats"]:

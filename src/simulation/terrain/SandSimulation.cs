@@ -49,8 +49,9 @@ public partial class SandSimulation : RefCounted
         _profiles.Clear();
     }
 
-    // Grading and material are immutable for the lifetime of a survey.
-    public double Rock(Vector2I cell) => _bed.Get(cell);
+    // Grading and material are immutable for the lifetime of a survey. Only storms move the
+    // sand around the ship.
+    public double Rock(Vector2I cell) => _bed.Get(cell) + Drifted(cell);
 
     public double Bond(Vector2I cell, double cut)
     {

@@ -25,7 +25,9 @@ public partial class Landmarks : Node3D
         new("saltworks", new(-1400, 2070), .12f, 75),
         new("stacks", new(-2296, 1588), 0, 5),
         new("arch", new(133, 1627), .46f),
-        new("whale", new(2746, 1120), 1.28f)
+        new("whale", new(2746, 1120), 1.28f),
+        new("tamarind", new(1500, 1230), -.291f, 95),
+        new("mine", new(-924, 1193), -.25f, 70)
     ];
 
     /// <summary>It lies in the middle of the sea stacks.</summary>
@@ -355,6 +357,6 @@ public partial class Landmarks : Node3D
             var (a, b) = Turned(hole.TurnX, hole.TurnZ);
             return hole with { X = x + anchor.Origin.X, Z = z + anchor.Origin.Z, TurnX = a, TurnZ = b };
         });
-        return new(plans, holes, ground);
+        return new(plans, holes, ground, anchor.Origin.Y);
     }
 }

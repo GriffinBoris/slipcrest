@@ -76,11 +76,16 @@ public partial class SandSimulation
     internal double Veil(Vector3 p) => Storm ? 1 : Front.Veil(p);
     internal StormFront FrontAt(double t) => FrontsEnabled ? StormFront.At(t + SkyOffset, WindSeed) : default;
 
+    /// <summary>Whether a storm moves the sand here right now, so that nothing on it may rest.</summary>
+    internal bool Shifting(double x, double z) => _surface != null
+        && Abs(Drifts.Height(x, z, Drifts.Lie(SeaClock + .1, WindSeed, FrontsEnabled)) - Drifts.Height(x, z, _surface.Lie)) > 1e-4;
+
     public void SampleAir(bool storm, bool fronts, double offset, long seed)
     {
         (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
         WindFrame = Airflow(SeaClock, storm);
         Front = FrontAt(Clock);
+        if (_surface != null) _surface.Lie = Drifts.Lie(SeaClock, seed, fronts);
         Air = StormFront.Downwind * WindFrame.Z + StormFront.Crosswind * WindFrame.W;
     }
 

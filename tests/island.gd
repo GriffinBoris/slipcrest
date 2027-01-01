@@ -30,10 +30,12 @@ func survey(s: Sand):
 	var whole := true
 	var smooth := true
 	var same := true
+	var ship: Vector2 = preload("res://tests/DriftFixture.cs").new().At(Vector2.ZERO)
 	for i in 4000:
 		var p := Vector2(rng.randf_range(-4200., 4200.), rng.randf_range(-4200., 4200.))
 		whole = whole and absf(lab.Shares(p) - 1.) < .02
-		same = same and absf(s.base(p.x, p.y) - lab.Height(p)) < 1.5
+		# Around the ship lies sand that storms move.
+		same = same and (absf(s.base(p.x, p.y) - lab.Height(p)) < 1.5 or p.distance_to(ship) < 100.)
 		# The ground has no step at the edge of a survey cell.
 		var cell := (p / 4.).round() * 4.
 		for step in [Vector2(.002, 0.), Vector2(0., .002)]:
@@ -75,7 +77,7 @@ func survey(s: Sand):
 			lab.Height(at + Vector2(0., 2.)) - lab.Height(at - Vector2(0., 2.))).length() / 4.
 		expect(lab.Height(at) > 1. and lab.Height(at) > lab.Standing(at) + .3, place + " starts on dry ground")
 		expect(grade < .45, place + " starts on ground that holds a machine, grade %.2f" % grade)
-	expect(names.size() == 17 and not names.has(""), "seventeen starts with their own names")
+	expect(names.size() == 19 and not names.has(""), "nineteen starts with their own names")
 	for id in [0, 7, 14, 15, 22, 99, -3]:
 		expect(spec.PlaceAt(id) == spec.PlaceAt(spec.PlaceIds[0]), "retired start %d leads to Long Beach" % id)
 

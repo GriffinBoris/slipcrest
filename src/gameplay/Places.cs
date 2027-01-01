@@ -10,7 +10,7 @@ internal static class Places
     // IDs persist in profiles, camps and invitations. Never recycle a retired ID:
     // 0 to 22 belonged to the desert and lead to the first place.
     internal const int Beach = 23, Blow = 24, Lake = 25, Key = 26, Flats = 27, River = 28, Cauldron = 29,
-        Battery = 30, Reach = 31, Salt = 32, Slots = 33, Field = 34, Ash = 35, Pit = 36, Swamp = 37, Rim = 38, Quarry = 39;
+        Battery = 30, Reach = 31, Salt = 32, Slots = 33, Field = 34, Ash = 35, Pit = 36, Swamp = 37, Rim = 38, Quarry = 39, Tamarind = 40, Mine = 41;
     /// <summary>What a room tells the public relay, which only knows the first IDs.</summary>
     internal const int Relay = 2;
     internal const float Half = 4096;
@@ -33,7 +33,9 @@ internal static class Places
         new(Pit, "Gravel Pit", new(-42, 451), -1.57f, "Ride the loop, jump the tables, then try the walls.", 200),
         new(Swamp, "Fern Swamp", new(-168, -1061), -2.62f, "Stay on the grassy backs, or find out how deep it gets.", 260),
         new(Rim, "Cauldron Rim", new(-1344, 684), 0, "Three ways lead down to the sea. Change over wherever they meet.", 130),
-        new(Quarry, "Stone Quarry", new(-519, 787), -2.51f, "Wind down to the flooded pit, or jump into it from a bench.", 190)
+        new(Quarry, "Stone Quarry", new(-519, 787), -2.51f, "Wind down to the flooded pit, or jump into it from a bench.", 190),
+        new(Tamarind, "The Tamarind", new(1408, 1202.5f), 1.23f, "Ride up a drift onto her deck. Storms move the sand around her.", 210, Dust: true),
+        new(Mine, "Black Spur Mine", new(-881, 1109), -.25f, "Ride on to the roofs from the hill, and jump from shed to shed.", 190, Dust: true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;

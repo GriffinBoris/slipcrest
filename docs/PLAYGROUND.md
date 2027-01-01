@@ -1,6 +1,6 @@
 # Riding the island
 
-In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 17 starts share the same terrain and tracks.
+In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 19 starts share the same terrain and tracks.
 
 ## Find a line
 
@@ -23,6 +23,8 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | Fern Swamp | Stay on the grassy backs between the pools, or find out how deep the mud gets. |
 | Cauldron Rim | Pick one of three ways from the volcano down to the sea. Change over wherever they meet. |
 | Stone Quarry | Wind down the haul road to the flooded pit, drop straight over the benches, or jump into the deep water from the first one. |
+| The Tamarind | Ride to a ship that broke in two far from the sea. Climb the drift onto her deck, clear the gap between the halves and leave over the bow. Storms shift the sand, so the next time a hold may be open and another ramp may lead up. |
+| Black Spur Mine | Ride on to the first roof from the hill and jump from shed to shed. The street leads every machine through the middle. Go down the covered chute or out over the trestle, and keep rolling. |
 
 ## Places and trails
 
