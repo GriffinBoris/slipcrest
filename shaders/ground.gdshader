@@ -103,7 +103,17 @@ bool outside_light(vec3 at,float margin,mat4 cam,mat4 proj){
 	return any(greaterThan(seen_at,1.+margin*abs(vec2(proj[0][0],proj[1][1]))));
 }
 
+// Refraction over hot, distant ground. Keep the contact surface untouched, and freeze the
+// shimmer with the ride's clock.
+float shimmer(vec2 p,float span){
+	if(span<=105. || dust_front.w<=0.)return 0.;
+	float ripple=textureLod(cloud_cells,p*.0042+air_mass.xy*.007,1.).r-.5;
+	return ripple*dust_front.w*(1.-storm_veil(p))*smoothstep(105.,450.,span)*min(1.65,span*.0028);
+}
+
 void vertex(){
+	// A point of a tile from Walls.cs is where it belongs and knows its slope.
+	bool tile=UV.x>5000.;
 	vec2 c=MODEL_MATRIX[3].xz;
 	// The depth mesh skips every other vertex. Anchor it to its own
 	// lattice so its triangles cannot alternate across the visible sand.
@@ -139,16 +149,37 @@ void vertex(){
 	groove=survey_high=cloud=ambient_cut=0.;
 	loose_layer=.5;
 	relief_cover=vec2(0.);
-	NORMAL=vec3(0.,1.,0.);
 	float low=caster?bed(p):0.;
-	bool unseen=caster?outside_light(vec3(p.x,low,p.y),5.*pitch+3.,VIEW_MATRIX,PROJECTION_MATRIX)
-		:outside_view(p-CAMERA_POSITION_WORLD.xz,5.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX);
+	bool unseen=tile || (caster?outside_light(vec3(p.x,low,p.y),5.*pitch+3.,VIEW_MATRIX,PROJECTION_MATRIX)
+		:outside_view(p-CAMERA_POSITION_WORLD.xz,5.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX));
+	// Where a tile of fine ground draws, a ring only runs on under its border. The tile has a skirt
+	// there, so no gap opens between the two. On that border no point may leave its place.
+	float sunk=0.;
+	bool gone=false,border=false;
+	if(!caster && pitch>2. && !unseen){
+		vec2 lie=walled(p,.1,c);
+		border=lie.x>0. && lie.y>0.;
+		if(lie.x>3.){
+			float reach=(seam>0.?big:pitch)+.1;
+			sunk=pitch;
+			gone=walled(p,reach,c).x>3. && (pitch<30. || walled(p,.5*reach,c).x>3.);
+		}
+	}
+	unseen=unseen || gone;
 	// Both ends of the way across a seam lie still, so nothing twitches on it.
-	if(!unseen){
+	if(!unseen && !border){
 		p=seam<=0.?settled(a,pitch,!caster):seam>=1.?settled(b,big,!caster):mix(settled(a,pitch,!caster),settled(b,big,!caster),seam);
 		local_ground=p-c;
 	}
-	if(unseen){
+	if(tile){
+		vec2 far=abs(UV-10000.-patch_center)+.5*WALL_TILE;
+		gone=max(far.x,far.y)<=walls_from;
+		wp=VERTEX;
+		local_ground=wp.xz-patch_center;
+		survey_high=bed(wp.xz);
+		cloud=shade_at(wp);
+		VERTEX.y+=shimmer(wp.xz,length(local_ground));
+	}else if(unseen){
 		VERTEX=wp=vec3(p.x,low,p.y);
 	}else if(caster && step_size>3.){
 		// The two outlying shadow rings need only the immutable survey.
@@ -201,19 +232,16 @@ void vertex(){
 			float reach=96.*mesh;
 			h-=.008+.042*smoothstep(1.,13.,reach)+.09*smoothstep(13.,65.,reach);
 		}
-		VERTEX=wp=vec3(p.x,h,p.y);
-		// Refraction over hot, distant ground. Keep the contact surface
-		// untouched, and freeze the shimmer with the ride's clock.
-		if(span>105. && dust_front.w>0.){
-			float ripple=textureLod(cloud_cells,p*.0042+air_mass.xy*.007,1.).r-.5;
-			VERTEX.y+=ripple*dust_front.w*(1.-storm_veil(p))*smoothstep(105.,450.,span)*min(1.65,span*.0028);
-		}
+		VERTEX=wp=vec3(p.x,h-sunk,p.y);
+		VERTEX.y+=shimmer(p,span);
 		if(!caster){
 			cloud=shade_at(vec3(p.x,survey_high+groove,p.y));
 			ambient_cut=contact_occlusion(wp);
 		}
 		NORMAL=unit(vec3(slope.x,1.,slope.y),vec3(0.,1.,0.));
 	}
+	// Infinitely far behind the picture a point takes all of its triangles along.
+	POSITION=gone?vec4(0.,0.,-1e8,0.):PROJECTION_MATRIX*(VIEW_MATRIX*vec4(VERTEX,1.));
 }
 
 // Lean a unit normal by a slope measured along the surface it belongs to.

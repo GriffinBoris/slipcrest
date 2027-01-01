@@ -176,3 +176,19 @@ vec2 ground_lift(vec2 p,Land land,float span){
 	}
 	return vec2(h,mix(clamp(loose,0.,1.),.12,.8*wear));
 }
+// Ground with edges that fall between the points of a coarse ring has tiles of its own, which stay
+// fine at any distance. Walls.cs lays them out and the rings leave them out. X counts which of the
+// four tiles at the corners of this square draw, Y which of them have no need to.
+global uniform sampler2D island_walls : repeat_disable, filter_nearest;
+uniform float walls_from=187.;   // Up to here the rings are as fine themselves
+const float WALL_TILE=80.;
+vec2 walled(vec2 p,float reach,vec2 rider){
+	vec2 found=vec2(0.);
+	for(int i=0;i<4;i++){
+		vec2 tile=floor((p+reach*vec2(ivec2(i&1,i>>1)*2-1))/WALL_TILE);
+		bool rough=texelFetch(island_walls,clamp(ivec2(tile)+51,ivec2(0),ivec2(101)),0).r>.5;
+		vec2 far=abs((tile+.5)*WALL_TILE-rider)+.5*WALL_TILE;
+		found+=vec2(float(rough && max(far.x,far.y)>walls_from),float(!rough));
+	}
+	return found;
+}
