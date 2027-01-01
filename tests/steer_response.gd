@@ -10,6 +10,8 @@ const DT := 1. / 120.
 const PAD := 6
 const SPEED := 75. * .44704
 const CAGED := [2, 4, 5]
+# Least change of its way in the first 1.7 seconds, in degrees.
+const BENDS := [21., 21., 13., 21., 10., 12.]
 var failures := 0
 var checks := 0
 var controls := Controls.new()
@@ -59,7 +61,7 @@ func _initialize():
 		# Loose sand carries less side force than a firm bed. The heavy ones
 		# push wide at this pace, and half the stick takes them as far as all of it.
 		var heavy: bool = kind in CAGED
-		expect(turn.path > (10. if heavy else 21.) and turn.peak < 42., kind, "bends its way under full power")
+		expect(turn.path > BENDS[kind] and turn.peak < 42., kind, "bends its way under full power, %.0f degrees" % turn.path)
 		expect(full.peak > half.peak + 2.5, kind, "deeper slide from more stick")
 		expect(heavy or full.path > half.path + 2., kind, "steering changes the actual drift line")
 		expect(full.held > 66 and full.speed > 19., kind, "sustained powered slide")

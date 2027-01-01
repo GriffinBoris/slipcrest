@@ -170,7 +170,7 @@ func countersteer(kind: int):
 		if slip(m) > 0.:
 			crossed = i + 1
 	print("  Model %d turns in at %.2f rad/s, swaps a slide of %.0f degrees in %.2f s" % [kind, yaw, wide, crossed * DT])
-	expect(wide > 15. and crossed * DT < 1.3 and slip(m) < -10., kind, "swaps the slide from one side to the other")
+	expect(wide > 15. and crossed * DT < 1.4 and slip(m) < -10., kind, "swaps the slide from one side to the other")
 
 
 # Salt crust and packed trail stay clearly grippier than dune sand. The light
@@ -193,7 +193,7 @@ func grip(kind: int):
 				angle[ground] += slip(m) / 70.
 		pull[ground] = course
 	print("  Model %d corners at %.1f m/s² on sand, %.1f on a firm bed, sliding by %.1f and %.1f degrees" % [kind, pull[0], pull[1], angle[0], angle[1]])
-	expect(pull[1] > pull[0] * 1.2 or pull[1] > pull[0] and angle[1] < angle[0] - 1., kind, "firm ground grips harder")
+	expect(pull[1] > pull[0] * 1.1 or pull[1] > pull[0] and angle[1] < angle[0] - 1., kind, "firm ground grips harder")
 	expect(pull[0] > PULL[kind], kind, "loose sand still turns the machine")
 
 

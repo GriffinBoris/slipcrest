@@ -24,7 +24,7 @@ public partial class VehicleDynamics
             .535,.595,1.37,.018,.369,.775,7),
         new(746,.683,new(1.04f,1.22f,.61f),new(.813,.391,1.27,.276),new(.81,.405,-1.22,.318),
             .775,.91,5.08,.094,.691,1.12,13),
-        new(1950,.859,new(1.61f,2.03f,.84f),new(1.01,.477,1.53,.352),new(1.005,.477,-1.6,.365),
+        new(1950,.8,new(1.61f,2.03f,.84f),new(1.01,.477,1.53,.352),new(1.005,.477,-1.6,.365),
             1.241,1.109,14.85,.206,.957,1.18,22)
     ];
 
@@ -34,7 +34,7 @@ public partial class VehicleDynamics
     // damping. Ramp is how much firmer spring and damper have grown at full bump.
     // Bar is the rate of the anti-roll bar as a share of the spring's. It is
     // negative where springs sit inboard of the tires and resist roll weakly.
-    // That keeps the inside rear tire driving and lightens the inside front.
+    // Behind, that keeps the inside tire driving, in front it keeps it steering.
     private readonly record struct Leg(double Sag, double Travel, double Bump, double Rebound, double Ramp, double Bar);
     private static readonly (Leg Front, Leg Rear)[] Legs =
     [
@@ -43,7 +43,7 @@ public partial class VehicleDynamics
         (new(.15,.22,.78,.62,.5,0), new(.19,.245,.9,.62,.7,-.25)),
         (new(.1,.135,.7,.65,1,.3), new(.105,.138,.7,.75,1,-.1)),
         (new(.14,.22,.95,.8,.8,0), new(.155,.227,1,.8,.8,-.4)),
-        (new(.212,.315,.6,.3,1.2,0), new(.214,.315,.6,.3,1.2,-.5))
+        (new(.212,.315,.6,.3,1.2,-.3), new(.214,.315,.6,.3,1.2,-.35))
     ];
 
     // What each wheel carries on its own. Mass is hub, brake, wheel and tire, and
