@@ -66,7 +66,8 @@ func run():
 			expect(r.passed <= .02 * r.ticks and r.leap < .5, "%s: and it does not leap when one comes between" % name)
 			r = lab.Standing(name)
 			print("  ", name, " ", r)
-			expect(r.lost == 0 and r.far < .35, "%s: solids lie where the model is" % name)
+			# The slab below a deck lies deeper than its planks, or heavy machines would rest on it.
+			expect(r.lost == 0 and r.far < .5, "%s: solids lie where the model is" % name)
 	else:
 		print("  no island survey here: the landmarks were not checked on their ground")
 	print("Passage: %d checks, %d failures" % [checks, failures])

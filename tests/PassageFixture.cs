@@ -249,7 +249,8 @@ public partial class PassageFixture : RefCounted
                     beside = floor;
                     // The first metres follow the hill as it is.
                     bool own = (i > 1 || bore.First != Passage.End.Hill) && (i < line.Length - 3 || bore.Last != Passage.End.Hill);
-                    if (k == 0 && own && passage.Floor(p.X + 3 * ahead.X, p.Z + 3 * ahead.Z, out double next, out _) && Abs(next - floor) / 3 > grade)
+                    // Decks are ridden in suites of their own, some of them only downhill.
+                    if (k == 0 && own && bore.First != Passage.End.Fixed && passage.Floor(p.X + 3 * ahead.X, p.Z + 3 * ahead.Z, out double next, out _) && Abs(next - floor) / 3 > grade)
                         (grade, steep) = (Abs(next - floor) / 3, new((float)line[i].X, (float)line[i].Z));
                     // Nothing lies over a deck.
                     if (line[i].High <= 0 || passage.Open(p.X, p.Z, out double lid)) continue;
@@ -269,22 +270,23 @@ public partial class PassageFixture : RefCounted
                     sill = Max(sill, Abs(passage.Bed(p.X, p.Z) - Ground(p.X, p.Z)));
                 }
         int count = 0;
+        Vector3 apart = default;
         foreach (var part in model.Parts.Values)
         {
             bool deck = part.Name.StartsWith("deck", StringComparison.Ordinal);
             if (!deck && !part.Name.Contains("floor")) continue;
             for (int i = 0; i < part.Points.Length; i++)
             {
-                // Only the top of a plank carries a wheel.
-                if (deck && part.Points[i].Y < -.025) continue;
                 var p = anchor * part.Points[i];
                 if (!passage.Floor(p.X, p.Z, out double floor, out _)) continue;
-                count++;
                 double top = !deck ? passage.Bed(p.X, p.Z) : part.Seat == LandmarkModel.Seat.Rigid ? p.Y : passage.Foot(p.X, p.Z) + part.Points[i].Y;
-                drawn = Max(drawn, Abs(top - floor));
+                // Only the top of a plank carries a wheel. Tin and beams may lie below it.
+                if (deck && top < floor - .02) continue;
+                count++;
+                if (Abs(top - floor) > drawn) (drawn, apart) = (Abs(top - floor), part.Points[i]);
             }
         }
-        return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["banked"] = banked, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
+        return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["banked"] = banked, ["drawn"] = drawn, ["apart"] = apart, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
     }
 
     /// <summary>How many places around a rider in each tunnel put the camera of a replay
