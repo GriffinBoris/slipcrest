@@ -72,15 +72,21 @@ vec2 grains(vec2 at,float thick,float wide){
 	mat2 pixels=mat2(vec2(dy.y,-dx.y),vec2(-dy.x,dx.x))*(1./turn);
 	// Pixels between two lines that lie one apart, and the cells that fit between them.
 	vec2 room=1./max(vec2(length(vec2(dx.x,dy.x)),length(vec2(dx.y,dy.y))),vec2(1e-6)),level=clamp(log2(room/(4.4*wide)),0.,12.);
-	vec2 whole=floor(level),next=smoothstep(.2,.8,level-whole),best=vec2(0.);
+	vec2 whole=floor(level),next=smoothstep(.35,.65,level-whole),best=vec2(0.);
+	float all=thick/(PI*wide*wide*abs(turn));
 	for(int k=0;k<4;k++){
-		vec2 more=vec2(float(k&1),float(k>>1)),weight=mix(1.-next,next,more),n=exp2(whole+more),salt=vec2(patch_id.y*911.,0.)+(whole+more)*vec2(37.,59.);
-		float few=min(.8,thick/(PI*wide*wide*abs(turn)*n.x*n.y))*weight.x*weight.y,y=at.y*n.y,row=floor(y);
+		vec2 more=vec2(float(k&1),float(k>>1)),weight=mix(1.-next,next,more),n=exp2(whole+more);
+		float few=min(.8,all/(n.x*n.y))*weight.x*weight.y;
 		if(few<.004) continue;
-		// A grain may lie anywhere across its row, so the one beside it can reach in here. And
-		// every row starts somewhere else. So they never stand in lines.
+		vec2 salt=vec2(patch_id.y*911.,0.)+(whole+more)*vec2(37.,59.);
+		float y=at.y*n.y,row=floor(y),into=y-row;
+		// A grain may lie anywhere across its row, so close to the next one that can reach in
+		// here. And every row starts somewhere else. So they never stand in lines.
 		for(int beside=0;beside<2;beside++){
-			if(beside==1) row+=fract(y)<.5 ? -1. : 1.;
+			if(beside==1){
+				if(min(into,1.-into)*room.y>(1.34*wide+.5)*n.y) break;
+				row+=into<.5 ? -1. : 1.;
+			}
 			float x=at.x*n.x+chance(vec2(row,3.)+salt),c=chance(vec2(floor(x),row)+salt);
 			if(c<few){
 				float a=fract(c*131.),b=fract(c*311.),d=fract(c*571.),rim=wide*(.72+.62*d*d),edge=min(.5,(rim+.5)*n.x/room.x);
@@ -131,7 +137,7 @@ void fragment(){
 	// dune. So the body is thinned before it tears, into strands at its top, where it falls and
 	// where it has its outline.
 	float airy=(1.-crumbly)*(1.-curtain),wisp=.55*(burst-.5)+.55*(thread-.5)+.35*(lump-.5),firm=1.+.22*tau*airy;
-	tau*=mix(1.,smoothstep(1.18,.55,high*loose+.55*falls+wisp)*mix(1.,smoothstep(.0,.55,abs(brink)-.6*wisp),loose),airy)/firm;
+	tau*=mix(1.,smoothstep(1.10,.47,high*loose+.55*falls+wisp)*mix(1.,smoothstep(.0,.55,abs(brink)-.6*wisp),loose),airy)/firm;
 	// It comes apart in bursts and not all at once, so a plume has no end that stands like a wall.
 	float apart=.31+.12*burst+.08*fold+.36*(crumbly>0.?mix(cloud,field(vec2(pulse*.625+.4*fold,high*3.7+flown.z*.4)),crumbly):cloud)+.8*(lump-.5);
 	tau*=mix(1.,smoothstep(1.05*age-.30,1.05*age+.22,apart+.34*(1.-high)),mix(.75,1.,crumbly));
@@ -142,6 +148,7 @@ void fragment(){
 	// Only what stands before the way ahead has to give way, not the root below it.
 	tau*=1.-.86*regard.x*smoothstep(-.24,.02,angle.y)*(1.-smoothstep(.10,.46,abs(angle.x)));
 	tau*=smoothstep(.6,2.2,-VERTEX.z);
+	if(tau<.002) discard;
 	vec2 metres=vec2(spot.x*(local.y-patch_id.x)+spot.y*local.x,spot.z*local.x)+patch_id.yy*vec2(37.,19.);
 	float size=max(kind.x*2.,1.35*pixel);
 	// Fine soil is one body, and its grain only makes it a little thicker here and thinner
@@ -174,11 +181,11 @@ void fragment(){
 	// Sand thins out into single grains and not into mist, so the haze goes first.
 	vec2 one=vec2(0.);
 	if(crumbly<1.){
-		float haze=1.-exp(-tau*mix(.16,.95,smoothstep(.05,1.3,tau)));
+		float haze=1.-exp(-tau*mix(.24,1.1,smoothstep(.04,.9,tau)));
 		one=grains(vec2(local.x,high),1.3*(1.-exp(-.9*tau)),max(.0016/pixel,.78))*vec2((1.-crumbly)*.94,1.);
 		cover=mix(cover,1.-(1.-haze)*(1.-one.x),1.-crumbly);
 		// Some catch the sun and some turn their dark side to the eye.
-		tone=mix(tone,mix(.42,mix(-.45,1.75,one.y),one.x/max(cover,.01)),1.-crumbly);
+		tone=mix(tone,mix(.42,mix(-.45,1.30,one.y),one.x/max(cover,.01)),1.-crumbly);
 	}
 	// The sun is filtered on its way down through the plume, so the root stays dark and
 	// saturated and the thin top lets it through. Slices that share the soil where the sheet

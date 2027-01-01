@@ -59,7 +59,7 @@ public partial class WheelSpray
         foreach (float z in fins) Slice(mesh, z, 1, lean ? 6 : 10, 1f / fins.Length, z == fins[0]);
         Slice(mesh, 2, 4, lean ? 5 : 8, 1, true);
         Loose(mesh, lean ? 5 : 12, "scatter", ^2);
-        Loose(mesh, lean ? 110 : 420, "grains", ^1);
+        Loose(mesh, lean ? 14 : 44, "grains", ^1);
         return mesh;
     }
 
@@ -86,8 +86,8 @@ public partial class WheelSpray
         mesh.SurfaceSetMaterial(layer, _slices[layer] ??= Material("roost", Order + layer));
     }
 
-    // What flies on its own, each the smallest triangle around a circle: single grains of dry
-    // sand, or handfuls of crumbs and flecks around the strands of any other soil. Their
+    // What flies on its own, each the smallest triangle around a circle: pinches of dry sand,
+    // or handfuls of crumbs and flecks around the strands of any other soil. Their
     // shaders place them. UV.y stays zero, so they cast no shade.
     private void Loose(ArrayMesh mesh, int count, string shader, Index slice)
     {
