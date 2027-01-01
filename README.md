@@ -19,7 +19,7 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 - The dune field is larger. Middle and small dunes fill the flats between the great ones, a new line of dunes runs behind the beach, and the beach with its wreck lies farther out.
 - Two new places. A stone quarry has a haul road, high benches and a flooded pit to jump into. At Fern River Falls the river drops 75 feet into a pool, and a cave behind a thin veil of water leads up into the volcano.
 - Spray follows your speed. It starts at the tire, stays low when you pull away, and grows high, long and wide as you get faster, on every ground and in water.
-- The view holds together. Mesas and cliffs keep their outline from far away, grass and stones reach farther out, lakes and rivers mirror their banks, and the flickering white spots are fixed. When a scene gets heavy, the game now lowers the resolution first and takes detail away last.
+- The view holds together. Mesas and cliffs keep their outline from far away, lakes and rivers mirror their banks, and the flickering white spots are fixed. When a scene gets heavy, the game now lowers the resolution first and takes detail away last.
 - The great geyser throws torn water that falls back around the vent, and its steam drifts off with the wind.
 - Calloway Climb, Crest Line and both Beach Runs are longer, so there are new best times to set.
 - Everyone needs 0.41.0 to ride together.

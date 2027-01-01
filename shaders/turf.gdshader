@@ -3,17 +3,14 @@ render_mode cull_disabled, diffuse_burley;
 // Blades of grass and fallen leaves on the woodland floor. Every tuft stands on
 // a fixed world cell, so both cameras of a split screen see the same plants.
 // They grow where the survey that colours the ground has turf and litter.
-// One cell in four goes on to twice the reach of the others, and one in four of those
-// to twice that again. Wider grids draw them there, each tuft the same as close by.
 #include "res://shaders/surface.gdshaderinc"
 uniform float reach=15.3;
-uniform float ring=1.;   // How much of that is left to all but the first tuft of a cell
+uniform float ring=3.;   // Tufts in a cell beyond the close ones
 #include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/canopy.gdshaderinc"
 #include "res://shaders/lumps.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
-#include "res://shaders/in_view.gdshaderinc"
 varying vec3 tint;
 varying float thin;
 varying flat float kept; // From one down to zero at the end of its range
@@ -21,15 +18,9 @@ varying flat float kept; // From one down to zero at the end of its range
 varying vec3 art;
 const float SPACING=.35;
 
-// The cell that stands for a block of four.
-vec2 chosen(vec2 block){return block*2.+step(.5,vec2(grain(block+213.),grain(block-149.)));}
-
 void vertex(){
 	vec2 origin=MODEL_MATRIX[3].xz;
-	float grid=INSTANCE_CUSTOM.z;   // The width of its cells: 1, 2 or 4
-	vec2 cell=floor(origin/(SPACING*grid))+INSTANCE_CUSTOM.xy;
-	if(grid>3.)cell=chosen(cell);
-	if(grid>1.)cell=chosen(cell);
+	vec2 cell=floor(origin/SPACING)+INSTANCE_CUSTOM.xy;
 	vec3 part=VERTEX;
 	float index=part.z;
 	bool painted=index<0.;
@@ -43,17 +34,12 @@ void vertex(){
 	float dist=length((cell+.5)*SPACING-origin);
 	// Every tuft goes at a distance of its own, or all of them would thin out in one ring.
 	float turn=grain(seed+147.);
-	vec2 block=floor(cell*.5);
-	float far=chosen(block)!=cell?1.:chosen(floor(block*.5))!=block?2.:4.;
-	float ends=reach*far*(index<-1.?ring:1.);
-	kept=1.-smoothstep(mix(.60,.86,turn),mix(.72,.98,turn),dist/ends);
-	if(!painted)kept*=1.-smoothstep(mix(2.,3.5,turn),mix(2.6,4.1,turn),dist);
-	// Each grid draws what lies between its own reach and that of the finer one.
-	if(dist>=reach*grid || (grid>1. && dist<reach*.5*grid))kept=0.;
+	kept=1.-smoothstep(mix(.60,.86,turn),mix(.72,.98,turn),dist/reach);
+	if(!painted || -index>ring)kept*=1.-smoothstep(mix(2.,3.5,turn),mix(2.6,4.1,turn),dist);
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
 	Land land=Land(vec4(0.),vec4(0.),0.);
-	if(kept>.01 && !outside_view(p-CAMERA_POSITION_WORLD.xz,.8,INV_VIEW_MATRIX,PROJECTION_MATRIX) && hole_at(p)>.2)land=land_at(p);
+	if(kept>.01 && hole_at(p)>.2)land=land_at(p);
 	if(land.soft.y+land.soft.z>.06){
 		vec2 q=wind(p);
 		Deposits d=deposits(p,q);

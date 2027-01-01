@@ -11,9 +11,10 @@ public partial class Gravel : RefCounted
     // same 13 vertices for individual coarse grains and angular pieces of crust.
     public static ArrayMesh shard = default;
     public static MultiMesh scatter_mesh = default;
-    // Cells across each set: stones, the crumbs of broken soil, and the largest of both again on
-    // a grid three times as wide.
-    private static readonly (int Width, int Set)[] Sets = [(57, 0), (95, 1), (71, 2), (95, 3)];
+    public const int OUTER = 45;
+    public const int INNER = 95;
+    // Few, large stones on a grid three times as wide.
+    public const int WIDE = 45;
 
     public static ArrayMesh stone()
     {
@@ -55,8 +56,8 @@ public partial class Gravel : RefCounted
         {
             return scatter_mesh;
         }
-        var offsets = new List<Color>();
-        foreach (var (width, set) in Sets)
+        var offsets = new List<Color>(OUTER * OUTER + INNER * INNER + WIDE * WIDE);
+        foreach (var (width, set) in new[] { (OUTER, 0), (INNER, 1), (WIDE, 2) })
         {
             int half = width / 2;
             for (int z = -half; z < half + 1; z++)
