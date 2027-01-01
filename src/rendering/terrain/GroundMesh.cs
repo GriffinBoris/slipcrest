@@ -175,7 +175,7 @@ public partial class GroundMesh : MeshInstance3D
         dust.MaterialOverride = drift;
         AddChild(dust);
         AddChild(_grains = new StormGrains((uint)layer));
-        plants.setup(layer, CustomAabb, grass, scrub, this);
+        plants.setup(layer, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
         _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
         GroundMaterial.bind(_blades);

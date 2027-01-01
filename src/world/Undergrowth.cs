@@ -190,7 +190,7 @@ public partial class Undergrowth : RefCounted
         return Scrub;
     }
 
-    public void setup(int layer, Aabb bounds, ShaderMaterial grass, ShaderMaterial brush_mat, Node3D parent)
+    public void setup(int layer, ShaderMaterial grass, ShaderMaterial brush_mat, Node3D parent)
     {
         for (int kind = 0; kind < _near.Length; kind++)
         {

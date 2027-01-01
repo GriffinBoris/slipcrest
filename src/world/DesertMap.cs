@@ -87,7 +87,7 @@ public partial class DesertMap : RefCounted
         return h > 2.6 && h > Island.Standing(p.X, p.Y) + .5;
     }
 
-    public DesertSite locate(Vector2I key, Sand terrain)
+    public DesertSite locate(Vector2I key)
     {
         var rng = _stream(key);
         var site = new DesertSite { key = key, seed_id = (int)rng.Randi(), yaw = rng.RandfRange(-Mathf.Pi, Mathf.Pi) };
@@ -223,7 +223,7 @@ public partial class DesertMap : RefCounted
         foreach (var key in _wanted)
         {
             if (Sites.ContainsKey(key)) continue;
-            if (locate(key, terrain) is { } site && distance_sq(site.center, eyes) < RANGE * RANGE)
+            if (locate(key) is { } site && distance_sq(site.center, eyes) < RANGE * RANGE)
             {
                 populate(site, terrain);
                 Sites[key] = site;

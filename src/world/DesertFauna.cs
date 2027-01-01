@@ -32,12 +32,6 @@ public partial class DesertFauna : LifeShapes
     /// symmetry, half width and half depth.</summary>
     private readonly record struct Slice(float Y, float Z, float Wide, float Deep);
 
-    private static float Bump(float x, float centre, float reach)
-    {
-        float d = (x - centre) / reach;
-        return Mathf.Exp(-d * d);
-    }
-
     /// <summary>Skin a run of slices as one smooth surface. The outline follows
     /// a spline through the slices, and the colour is chosen at each vertex from
     /// its place along the run and the direction it faces.</summary>

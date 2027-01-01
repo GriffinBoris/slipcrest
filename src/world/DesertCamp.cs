@@ -49,7 +49,6 @@ public partial class DesertCamp : Node3D
         }
     }
 
-    public void _pole(Vector3 a, Vector3 b, double r) => _pole(a, b, r, IRON);
     public void _pole(Vector3 a, Vector3 b, double r, Color color)
     {
         Vector3 up = (b - a).Normalized();
@@ -64,32 +63,7 @@ public partial class DesertCamp : Node3D
         }
     }
 
-    public void block(Vector3 c, Vector3 size, Color tint)
-    {
-        Vector3 r = Vector3.Right * size.X * .5f, v = Vector3.Up * size.Y * .5f, u = Vector3.Back * size.Z * .5f;
-        // Turn each pair of faces about an axis, so that all six wind outward.
-        for (int n = 0; n < 2; n++)
-        {
-            _quad(c + r + v + u, c + r + v - u, c + r - v - u, c + r - v + u, tint);
-            _quad(c + r + v + u, c - r + v + u, c - r + v - u, c + r + v - u, tint);
-            _quad(c + r + v + u, c + r - v + u, c - r - v + u, c - r + v + u, tint);
-            (r, v, u) = (-v, -r, -u);
-        }
-    }
-
     // The red obstruction light above a mast. Its lens glows, so it is drawn
     // with the other lamps.
     public void _lamp(Vector3 tip) => _pole(tip + Vector3.Up * 3.0f, tip + Vector3.Up * 3.42f, .149, LAMP);
-
-    protected void Stand(string name, Vector3 at, double turn, Color accent)
-    {
-        AddChild(new MeshInstance3D
-        {
-            Mesh = CampModels.Get(name, accent),
-            Position = at,
-            Rotation = new Vector3(0, (float)turn, 0),
-            VisibilityRangeEnd = 580.0f
-        });
-    }
-
 }

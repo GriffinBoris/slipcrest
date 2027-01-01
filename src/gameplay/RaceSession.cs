@@ -79,7 +79,7 @@ public partial class RaceSession : RefCounted
     public static double Seconds(double seconds) => Round(seconds * 1_000_000, MidpointRounding.AwayFromZero) / 1_000_000;
     private static int Points(double value) => (int)Round(value, MidpointRounding.AwayFromZero);
 
-    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at, double dt)
+    private void Gate(RaceRun run, VehicleDynamics m, Vector2 at)
     {
         if (Ranked && Clock <= MaxTime && run.Samples.Count <= Floor(Clock * TraceHz))
             run.Samples.Add(new(m.Orientation, m.Position));
@@ -122,7 +122,7 @@ public partial class RaceSession : RefCounted
                 r.sixty = Clock;
             if (_mode == Mode.Style) r.Style(m, dt);
             else if (_mode == Mode.Follow && i == 0) Lead(r, m, at);
-            else Gate(r, m, at, dt);
+            else Gate(r, m, at);
             r.Last = at;
             complete &= r.finished > 0;
         }

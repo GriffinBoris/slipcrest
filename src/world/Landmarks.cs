@@ -87,13 +87,6 @@ public partial class Landmarks : Node3D
     /// <summary>The linear colour of the bare ground.</summary>
     internal static Color Soil(double x, double z) => Island.Tint(x, z).SrgbToLinear();
 
-    /// <summary>Stand every landmark on the ground.</summary>
-    internal void Raise(Func<double, double, double> ground, Func<double, double, Color> soil)
-    {
-        foreach (var site in Sites) Raise(site, new LandmarkModel(site.Model), ground, soil);
-        Solids.Settle();
-    }
-
     internal Strewn? Strewn { get; private set; }
 
     /// <summary>Spread the loose pieces of the whole island as the ride knows them.</summary>
