@@ -34,7 +34,7 @@ class Half:
         return q[..., 0], q[..., 2]
 
 
-AFT, FORE = Half((0, 3.1, -3.3), 2.8, 2.2, -2), Half((0.9, 2.95, 3.4), -5.7, -3.2, 6)
+AFT, FORE = Half((0, 3.1, -3.3), 2.8, 0.8, -2), Half((0.8, 2.6, 2.4), -5.7, -1.0, 5)
 STERN, BOW = -45.5, 41.5
 
 
@@ -67,7 +67,7 @@ def sheer(half, w):
     if half is FORE:
         return 1.35 * np.clip(w / BOW, 0, 1) ** 2
     # The torn edge is bent up and throws whoever rides over it.
-    return 0.55 * np.clip(1 + w / 5.2, 0, 1) ** 2 + 0.7 * np.clip((w + 25) / (STERN + 25), 0, 1) ** 2
+    return 0.85 * np.clip(1 + w / 6.0, 0, 1) ** 2 + 0.7 * np.clip((w + 25) / (STERN + 25), 0, 1) ** 2
 
 
 def deck(half, x, z):
@@ -98,13 +98,13 @@ def landing(x):
     """Metres below the deck's tip of the lee dune ahead of the bow. Whoever leaves the
     deck at any pace meets it about equally hard."""
     grade, blow = 0.163, 5.2
-    xs, ys = [5.0], [-1.5]
+    xs, ys = [4.0], [-1.45]
     while xs[-1] < 60:
         at, y = xs[-1], ys[-1]
         pace = np.sqrt(4.905 * at * at * (1 + grade ** 2) / max(0.05, grade * at - y))
         ys.append(y + 0.1 * np.clip(-grade + 2 * y / at + blow / pace, -0.46, -0.11))
         xs.append(at + 0.1)
-    return np.interp(x, [0, 2.5, *xs], [-4.2, -2.4, *ys])
+    return np.interp(x, [0, 1.5, *xs], [-1.7, -1.35, *ys])
 
 
 def heap(x, z, crest, grade, flat=1.2):
@@ -153,12 +153,13 @@ def sand(way):
     drifts = []
     for side in (1, -1):
         A, F = (lambda w, over=0.0: along(AFT, side, w, over)), (lambda w, over=0.0: along(FORE, side, w, over))
+        B = lambda w: along(AFT, side, w, 0, 1.5)[:2]
         if way == (0 if side > 0 else 1):
             # In her lee the sand climbs from the stern to the deck, dips before the gap and lies against the bow.
-            drifts.append(([(*A(-36)[:2], -0.2), (*A(-24)[:2], 2.0), A(-12, 0.12), A(-2.5, 0.12), (side * 9.0, 0, 1.5), F(3.5, 0.10), F(10, 0.12), (*F(24)[:2], 1.2)], 0.335))
+            drifts.append(([(*B(-37), -0.2), (*B(-24), 2.1), (*B(-12), A(-12, 0.12)[2]), (*B(-3), A(-3, 0.12)[2]), (side * 9.5, 0, 1.5), F(3.5, 0.10), F(10, 0.12), (*F(24)[:2], 1.2)], 0.335, 2.9))
         elif side < 0:
             # Her right shoulder is never bare, so there is always a way up.
-            drifts.append(([F(7.5, 0.10), F(13, 0.12), (*F(24)[:2], 1.0)], 0.335))
+            drifts.append(([F(5.5, 0.10), F(12, 0.12), (*F(24)[:2], 1.0)], 0.335, 1.8))
             drifts.append(([(*A(-20)[:2], 0.0), (*A(-10)[:2], 1.0), (*A(-4)[:2], 0.5)], 0.2))
         else:
             drifts.append(([(*F(5)[:2], 1.9), (*F(14)[:2], 2.5), (*F(25)[:2], 1.0)], 0.235))
@@ -169,19 +170,19 @@ def sand(way):
     far = np.linspace(0, 47, 48)
     line = tip + (far + 0.3)[:, None] * ahead + (1.5 * np.sin(far * 0.09) * smooth(8, 30, far))[:, None] * (ahead[2], 0, -ahead[0])
     drifts.append((np.column_stack([line[:, 0], line[:, 2], tip[1] + landing(far)]), 0.30))
-    for crest, grade in drifts:
-        pile = heap(bx, bz, crest, grade, 4.2 if grade == 0.30 else 1.3)
+    for crest, grade, *broad in drifts:
+        pile = heap(bx, bz, crest, grade, *(broad or [4.2 if grade == 0.30 else 1.3]))
         if grade == 0.30:
             # The wind comes round the bow on both sides and keeps its foot free.
-            pile = np.minimum(pile, tip[1] - 2.2 + 0.5 * (fw - BOW - 3.5))
+            pile = np.minimum(pile, tip[1] - 1.5 + 0.5 * (fw - BOW))
         h = soft(h, pile, 0.5)
-    # Around the stern the wind has dug, and the sand from there lies farther out.
+    # Her stern has settled into the sand, and the wind has dug a shallow ring around it.
     d = np.hypot(np.maximum(np.abs(av) - 3.5, 0), np.maximum(STERN + 4 - aw, 0))
     ring = smooth(-26, -40, aw)
-    h = h - ring * 1.5 * np.exp(-(d / 3.6) ** 2) + ring * (0.9 + 0.5 * noise(q, 12, 8)) * np.exp(-((d - 10.5) / 3.6) ** 2)
+    h = h + ring * (0.75 * np.exp(-(d / 5.0) ** 2) + (0.7 + 0.5 * noise(q, 12, 8)) * np.exp(-((d - 11.5) / 3.8) ** 2))
     # It has along every side that is bare, too.
     off = np.minimum(np.maximum(-in_a, 0), np.maximum(-in_f, 0))
-    h = h - 0.7 * smooth(1.2, 0.3, h) * np.exp(-((off - 0.5) / 2.4) ** 2) * smooth(-48, -40, z) * smooth(44, 34, z)
+    h = h - 0.55 * smooth(1.2, 0.3, h) * np.exp(-((off - 0.5) / 2.4) ** 2) * smooth(-48, -40, z) * smooth(44, 34, z)
     h = smoothed(h, 0.9)
     # Between the halves it lies low, or reaches from deck to deck.
     between = smooth(-3.2, 0.2, aw) * smooth(3.0, -0.2, fw)
@@ -208,25 +209,22 @@ def sand(way):
     # Nobody sees what lies in the closed parts.
     h = mix(h, np.minimum(onto_a - 1.1, 1.0), np.where(hold, 0, smooth(0.75, 1.6, in_a)))
     h = mix(h, np.minimum(inner, onto_a - 0.9 + 1.2 * smooth(-1.5, 0, aw)), within)
-    # On the bow half it blows over the deck, and lies deep over the hatch.
-    hump = 1.2 * np.exp(-(np.abs(fv / 3.9) ** 2.6 + np.abs((fw - 14.5) / 5.8) ** 2.6)) * (1 + 0.15 * noise(q, 5, 2)) - 0.05
-    blown = onto_f + 0.05 - 0.045 * np.maximum(0, in_f) + 0.09 * noise(q, 3.1, 9, 2)
-    onto = np.maximum(onto_f + np.where(hump > 0.02, hump, -0.75), np.where(near(h > onto_f - 0.5, in_f), blown, -9))
-    h = mix(h, np.maximum(onto, onto_f - 0.75), smooth(0.05, 1.3, in_f) * (fw > 0.6))
+    # On the bow half it blows over the deck and lies deep over the hatch. It runs out at a
+    # slope, so that its border is where the foot of a thing is dusted and never a cut.
+    hump = 1.15 * (1 - np.abs((fv + 1.5) / 4.9) ** 2.2 - np.abs((fw - 14.8) / 7.8) ** 2.2) + 0.16 * noise(q, 3.4, 2, 2)
+    blown = 0.12 - 0.13 * near(h > onto_f - 0.5, in_f) + 0.08 * noise(q, 3.1, 9, 2)
+    h = mix(h, onto_f + np.maximum(soft(hump, blown, 0.25), -0.75), smooth(0.05, 1.3, in_f) * (fw > 0.6))
     return np.clip(h * edge(x, z), -3.9, 11.9)
 
 
 def near(lap, inside):
-    """Where the sand outside reaches the deck within three metres."""
-    out = lap & (inside < 0.3)
-    for _ in range(int(3.0 / STEP)):
-        grown = out.copy()
-        grown[1:] |= out[:-1]
-        grown[:-1] |= out[1:]
-        grown[:, 1:] |= out[:, :-1]
-        grown[:, :-1] |= out[:, 1:]
-        out = grown
-    return out
+    """Metres across the deck from where the sand outside has climbed over its side."""
+    far = np.where(lap & (inside < 0.3), 0, 9.0)
+    for _ in range(12):
+        for shift, step in (((0, 1), 1), ((1, 0), 1), ((1, 1), 1.414), ((1, -1), 1.414)):
+            for sign in (1, -1):
+                far = np.minimum(far, np.roll(far, (sign * shift[0], sign * shift[1]), (0, 1)) + step * STEP)
+    return smoothed(far, 0.7)
 
 
 def edge(x, z):
@@ -248,7 +246,7 @@ def lay(light=None):
 GREEN, RED, CREAM = np.array((0.105, 0.215, 0.185)), np.array((0.30, 0.060, 0.038)), np.array((0.66, 0.63, 0.54))
 BUFF, OXIDE, DECK = np.array((0.56, 0.33, 0.085)), np.array((0.26, 0.085, 0.050)), np.array((0.155, 0.165, 0.150))
 # Where the bulwark is gone: on both sides of the break, and around the tip of the bow.
-OPEN = {AFT: ((-14.6, 1.0),), FORE: ((-1.0, 12.5), (30.5, 99.0))}
+OPEN = {AFT: ((-16.0, 1.0),), FORE: ((-1.0, 15.0), (30.5, 99.0))}
 # Two posts with their booms stand on each half.
 POSTS = {AFT: -15.3, FORE: 21.5}
 
@@ -359,8 +357,10 @@ def plating(kit, half):
         a, b, c = HATCH
         keep = np.minimum(keep, np.maximum(np.abs(W - (a + b) / 2) - (b - a) / 2, np.abs(v) - c))
     age = 0.78 + 0.16 * noise(q, 3, 54, 2) + 0.2 * smooth(0.8, 0, np.minimum(keep, 2))
+    kit.part("deck", chunk=23)
     kit.use(PAINT, 0.8, DECK)
     sheet(kit, np.stack([v, sheer(half, W) + 0 * v, W], -1), keep, 0.0, np.stack([W, v], -1), Y, back=False, age=np.clip(age, 0, 1))
+    kit.part("hull")
     kit.use(PAINT, 0.85, OXIDE)
     sheet(kit, np.stack([v, sheer(half, W) - 0.03, W], -1), keep, 0.0, np.stack([W, v], -1), -Y, back=False, age=np.clip(age, 0, 1))
 
@@ -627,7 +627,7 @@ def storey(kit, half, front, back, low, high, doors=(), ports=0, front_ports=(),
         for x, y, r, tall in holes:
             keep = np.minimum(keep, np.hypot(u - x, v - y) - r if tall is None else np.maximum(np.abs(u - x) - r, np.abs(v - y) - tall))
         run = noise(np.stack([u, v * 0.10], -1), 0.5, 70 + seed, 2)
-        age = 0.46 + 0.16 * noise(q, 2.6, 71 + seed, 2) + 0.20 * np.maximum(0, run) + 0.25 * smooth(0.5, 0, v) + 0.15 * smooth(0.3, 0, high - v) + grimy
+        age = 0.36 + 0.16 * noise(q, 2.6, 71 + seed, 2) + 0.20 * np.maximum(0, run) + 0.25 * smooth(0.5, 0, v) + 0.15 * smooth(0.3, 0, high - v) + grimy
         kit.use(PAINT, 0.5)
         sheet(kit, np.stack([u, v, 0 * u], -1), keep, 0.02, np.stack([u, v], -1), Z, tint=CREAM * (1 + 0.06 * noise(q, 5, 72))[..., None], age=np.clip(age, 0, 1))
         for x, y, r, tall in holes:
@@ -894,7 +894,7 @@ def bow(kit):
             kit.lathe([(0.07, -1.55), (0.26, -1.55), (0.20, -1.35), (0.26, -1.15), (0.10, -1.12), (0.10, -0.80), (0.40, -0.78), (0.28, -0.55), (0.40, -0.33), (0.12, -0.30),
                        (0.12, 0.30), (0.40, 0.33), (0.28, 0.55), (0.40, 0.78), (0.10, 0.80), (0.10, 1.12), (0.26, 1.15), (0.20, 1.35), (0.26, 1.55), (0.07, 1.55)], 18)
         kit.solid((0, 0.5, 0), (1.0, 0.4, 0.45), 0.12)
-    for w, x in ((26.0, 5.6), (26.0, -5.6), (35.4, 3.3)):
+    for w, x in ((26.0, 5.7), (26.0, -5.7), (33.4, 4.4)):
         with kit.at((x, float(sheer(FORE, w)), w)):
             kit.use(PAINT, 0.7, GREEN * 0.7)
             kit.box((0, 0.03, 0), (0.45, 0.06, 1.15), bevel=0.01)

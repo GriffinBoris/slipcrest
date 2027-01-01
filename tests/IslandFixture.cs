@@ -187,17 +187,25 @@ public partial class IslandFixture : RefCounted
     public Vector2 Point(int id, double station) => Trail.All[id].At((float)station);
 
     /// <summary>Follow a line at a steady pace and report how it went.</summary>
-    public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false)
+    public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false, int seed = 0, double clock = 0, float rush = 0, int beat = 120)
     {
-        using var sand = new Sand();
+        using var sand = new Sand(seed) { fronts = true, sky_offset = clock };
+        sand.settle(Dt);
         using var scenery = new DesertMap();
         using var rider = Machine.Create(sand, model);
         using var riders = new GArray { rider };
         var nose = line[1] - line[0];
         rider.spawn(line[0], Atan2(nose.X, nose.Y));
         if (under) rider.physics.Spawn(sand.soil, line[0], Atan2(nose.X, nose.Y), sand.soil.Base(line[0].X, line[0].Y, -100));
-        int goal = 1, tick = 0;
-        string trace = "";
+        if (rush > 0)
+        {
+            rider.v = rider.basis.Z * rush;
+            rider.gear = rush > 22 ? 5 : rush > 14 ? 4 : 3;
+            foreach (var w in rider.physics.Wheels) w.speed = rush / w.radius;
+        }
+        int goal = 1, tick = 0, since = 999;
+        string trace = "", jumps = "";
+        var (left_at, left_with) = (rider.p, rider.v);
         double air = 0, buried = 0, sunk = 0, jolt = 0, off = 0, wet = 0;
         for (; tick < limit * 120 && goal < line.Length && rider.crash_count == 0; tick++)
         {
@@ -237,16 +245,24 @@ public partial class IslandFixture : RefCounted
             sand.settle(Dt);
             if (!rider.p.IsFinite()) break;
             jolt = Max(jolt, (rider.v - before).Length());
+            // Every flight: where it began, how fast, its seconds, metres and drop, and how hard it ended.
+            if (rider.grounded && since > 30 && since < 999)
+            {
+                var flown = rider.p - left_at;
+                jumps += $" [{left_at.X:0},{left_at.Z:0} {left_with.Length():0.0}m/s {since * Dt:0.00}s {new Vector2(flown.X, flown.Z).Length():0.0}m {flown.Y:0.0} hit {(rider.v - before).Length():0.0} {-before.Y:0.0}]";
+            }
+            if (rider.grounded) (since, left_at, left_with) = (0, rider.p, rider.v);
+            else if (since < 999) since++;
             air = Max(air, rider.air);
             wet = Max(wet, Depth(sand, p));
-            if (tick % 120 == 0) trace += $" {goal}:{speed:0.0}/{target:0.0}/{Mathf.RadToDeg(turn):0}{(rider.bogged ? "b" : "")}{(rider.grounded ? "" : "a")}";
+            if (tick % beat == 0) trace += (beat < 120 ? $"\n      {tick * Dt:0.00}s {rider.p.X:0.0},{rider.p.Y:0.00},{rider.p.Z:0.0} up {rider.basis.Y.Y:0.00} nose {rider.basis.Z.Y:0.00}" : "") + $" {goal}:{speed:0.0}/{target:0.0}/{Mathf.RadToDeg(turn):0}{(rider.bogged ? "b" : "")}{(rider.grounded ? "" : "a")}";
             sunk = Max(sunk, sand.soil.Base(rider.p.X, rider.p.Z, rider.p.Y) - rider.p.Y);
             if (sand.soil.Under(rider.p.X, rider.p.Z, rider.p.Y)) buried += Dt;
         }
         return new()
         {
             ["done"] = goal >= line.Length, ["goal"] = goal, ["seconds"] = tick * Dt, ["crashes"] = rider.crash_count, ["air"] = air, ["off"] = off,
-            ["sunk"] = sunk, ["under"] = buried, ["jolt"] = jolt, ["wet"] = wet, ["at"] = rider.p, ["finite"] = rider.p.IsFinite(), ["trace"] = trace
+            ["sunk"] = sunk, ["under"] = buried, ["jolt"] = jolt, ["wet"] = wet, ["at"] = rider.p, ["finite"] = rider.p.IsFinite(), ["trace"] = trace, ["jumps"] = jumps
         };
     }
 

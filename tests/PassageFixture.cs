@@ -280,7 +280,8 @@ public partial class PassageFixture : RefCounted
                 var p = anchor * part.Points[i];
                 if (!passage.Floor(p.X, p.Z, out double floor, out _)) continue;
                 count++;
-                drawn = Max(drawn, Abs((deck ? passage.Foot(p.X, p.Z) + part.Points[i].Y : passage.Bed(p.X, p.Z)) - floor));
+                double top = !deck ? passage.Bed(p.X, p.Z) : part.Seat == LandmarkModel.Seat.Rigid ? p.Y : passage.Foot(p.X, p.Z) + part.Points[i].Y;
+                drawn = Max(drawn, Abs(top - floor));
             }
         }
         return new() { ["cover"] = cover, ["bare"] = bare, ["grade"] = grade, ["steep"] = steep, ["tilt"] = tilt, ["banked"] = banked, ["drawn"] = drawn, ["points"] = count, ["sill"] = sill, ["bores"] = model.Bores.Length };
@@ -463,7 +464,10 @@ public partial class PassageFixture : RefCounted
             Vector3 last = default;
             for (int tick = 0; tick < 770; tick++)
             {
+                float stood = bike.physics.Position.Y;
                 if (!Place(from + along * (tick * 14 / 120f), yaw)) { camera.initialized = false; continue; }
+                // Nobody rides up or down a wall in one step.
+                if (Abs(bike.physics.Position.Y - stood) > .6) camera.initialized = false;
                 bool fresh = !camera.initialized;
                 Look(1 / 120.0);
                 var arm = camera.Position - bike.physics.Position;
