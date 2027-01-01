@@ -217,14 +217,17 @@ public partial class VehicleDynamics
         // that leaves them they use against a nose or a tail that comes up, a hand's
         // breadth for every degree or two. And they sit so that both wheels carry,
         // back when the brakes push and, in a turn, forward when the engine does,
-        // far over a front brake that has to hold it.
+        // far over a front brake that has to hold it. On a straight, unless they mean
+        // to lift the nose, they also lean into a pull that is a quarter stronger than
+        // the machine holds down by itself, and then a little further over the bars.
         // One thumb steers and leans, so a little of one within the other is not meant.
         var plane = Surface.Normalized();
         double down = Max(.3 * weight, ground.Dot(plane)), push = ground.Dot(basis.Z) / down;
         double meant = Meant(PitchInput * (1 - .6 * Abs(BarInput)));
+        double hard = (1 - Abs(BarInput)) * (1 + Min(0, meant)) * Max(0, Com * push + 1.25 * _wheels[^1].anchor.Z);
         double shift = handling.Reach * meant + (1 - .55 * Abs(meant)) * Rearing(plane)
-            + (1 - Abs(meant)) * Com * push * (push < 0 ? 1 : Abs(BarInput) + 2 * Brake);
-        shift = Clamp(shift, -handling.Reach, handling.Reach);
+            + (1 - Abs(meant)) * Com * push * (push < 0 ? 1 : Abs(BarInput) + 2 * Brake) + hard;
+        shift = Clamp(shift, -handling.Reach, handling.Reach + Min(hard, .3 * handling.Reach));
         Moment -= (basis.X.Cross(ground).Normalized() * (float)shift).Cross(ground);
         if (handling.Hang > 0)
         {

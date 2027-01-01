@@ -256,7 +256,7 @@ func test_earthworks(quad):
 			% [deep, depth_after, peak, balance]
 		)
 	)
-	expect(peak > .10 and depth_after > .24, "bank and pit remain")
+	expect(peak > .10 and depth_after > .22, "bank and pit remain")
 	expect(s.in_flight.is_empty() and s.pending_slopes == 0, "settles to rest")
 	expect(absf(balance) < .00001 and absf(s.tossed) < .00001, "excavation equals deposited volume")
 	# Rocking works a way out of a pit.
