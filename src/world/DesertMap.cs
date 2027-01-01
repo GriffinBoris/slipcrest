@@ -171,7 +171,7 @@ public partial class DesertMap : RefCounted
     {
         bool rock = kind.StartsWith("block"), plant = kind is "tree" or "palm" or "bush";
         double slope = Grade(p);
-        if (!Dry(p) || @protected(p) || slope > (rock ? 1.5 : plant ? .6 : .4) || rock && Rock(p) < .2) return;
+        if (!Dry(p) || @protected(p) || slope > (rock ? 1.1 : plant ? .6 : .4) || rock && Rock(p) < .2) return;
         var point = new Vector3(p.X, (float)terrain.@base(p.X, p.Y), p.Y);
         var frame = new Basis(Vector3.Up, (float)yaw);
         if (!plant && kind is not ("mast" or "lamp"))

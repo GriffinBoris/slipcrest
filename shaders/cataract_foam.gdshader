@@ -3,7 +3,7 @@ render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled;
 // White water where a fall goes into its pool. It boils up around the foot and drifts off
 // to all sides, thins out into nets and patches and is gone before it gets to the shore.
 // The mesh lies on the pool. UV is the place in metres from the middle of the foot, aside
-// and away from the wall.
+// and away from the wall, UV2 how deep the water is.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/torn.gdshaderinc"
 uniform float clock; // Starts again every 1024 seconds
@@ -25,13 +25,15 @@ void fragment(){
 	vec2 off=vec2(p.x-clamp(p.x,-half_wide,half_wide),p.y);
 	float far=length(off);
 	vec2 way=far>.01?off/far:vec2(0.,1.);
+	// Gusts of it get farther than the rest, so it has no round rim.
+	far=max(0.,far+7.*(field(p*.06+vec2(.2,-clock*.0625))-.47)+2.5*(field(p*.21+vec2(.6,-clock*.125))-.47));
 	float turns=clock/8.;
 	vec2 a=patch_(p,way,turns,0.),b=patch_(p,way,turns+.5,17.);
 	float foam=(a.x*a.y+b.x*b.y)/max(.001,a.y+b.y);
 	float boil=field(p*.17+vec2(0.,-clock*.375))*.5+field(p*.41+vec2(clock*.25,-clock*.5))*.5;
 	foam=mix(foam,.55+.9*(boil-.35),smoothstep(4.,1.,far));
 	float need=mix(.20,.92,smoothstep(.5,9.,far));
-	float cover=smoothstep(need,need+.30,foam)*smoothstep(13.,6.,far);
+	float cover=smoothstep(need,need+.30,foam)*smoothstep(13.,6.,far)*smoothstep(.02,.45,UV2.x);
 	if(cover<.01)discard;
 	ALBEDO=vec3(.62,.68,.71)*light_at*(.80+.35*boil);
 	ALPHA=.75*cover;

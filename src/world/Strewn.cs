@@ -38,7 +38,7 @@ public partial class Strewn : Node3D
         new(["lava0", "lava1", "lava2"], 9, (at, _) => (at.Land.Lava + .7 * Cinders(at)) * Clump(at, 70, 1) * .75, .28f, 1.7f, .8f, .06f),
         new(["lava_heap"], 36, (at, _) => at.Land.Lava * Clump(at, 160, 2) * Below(at.Slope, .9), .7f, 1.5f, .7f, .1f),
         new(["lava_plate"], 20, (at, _) => at.Land.Lava * Clump(at, 90, 3) * Below(at.Slope, .45), .6f, 1.5f, 1, .05f),
-        new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Below(at.Slope, 1.1) * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
+        new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
         new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f),
         new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true),
         new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .68) * .8, .8f, 1.7f, 1, .02f, .5f, true),
@@ -138,6 +138,8 @@ public partial class Strewn : Node3D
         const double d = 1.5;
         double gx = (ground(x + d, z) - ground(x - d, z)) / (2 * d), gz = (ground(x, z + d) - ground(x, z - d)) / (2 * d);
         double slope = Sqrt(gx * gx + gz * gz);
+        // From a wall everything has fallen long ago.
+        if (slope > 1.1) return null;
         if (!double.IsNaN(rule.Contour))
         {
             // The line wanders a little up and down the beach.

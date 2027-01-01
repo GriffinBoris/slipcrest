@@ -27,8 +27,9 @@ internal partial class FallingWater : Node3D
             var room = new Aabb(new Vector3(-16, (float)edge.Foot - edge.Lip.Y - 2, -16), new(32, (float)(edge.Lip.Y - edge.Foot) + 12, 40));
             Hang(new MeshInstance3D { Mesh = Curtain(edge) }, Paint("cataract", 2, edge, body), Transform3D.Identity);
             Hang(Crowd(StormGrains.Quads(1 + Drops), body > .5f ? 240 : 90, room), Paint("cataract_spray", 3, edge, body), new(pose, edge.Lip));
+            var pool = new Transform3D(pose, foot + new Vector3(0, .05f, 0));
             if (Island.Standing(foot.X, foot.Z) > Island.Height(foot.X, foot.Z))
-                Hang(new MeshInstance3D { Mesh = Pool() }, Paint("cataract_foam", 1, edge, body), new(pose, foot + new Vector3(0, .05f, 0)));
+                Hang(new MeshInstance3D { Mesh = Pool(pool) }, Paint("cataract_foam", 1, edge, body), pool);
             Mist(edge, foot, out_, body);
         }
     }
@@ -131,16 +132,30 @@ internal partial class FallingWater : Node3D
         return mesh;
     }
 
-    // A flat piece of the pool around the foot, with its place in metres.
-    private static ArrayMesh Pool()
+    // A flat piece of the pool around the foot, with its place in metres and how deep the water is there.
+    private static ArrayMesh Pool(Transform3D pose)
     {
+        const int across = 37, along = 27;
+        var points = new Vector3[across * along];
+        var places = new Vector2[points.Length];
+        var depths = new Vector2[points.Length];
+        var corners = new List<int>();
+        for (int i = 0; i < points.Length; i++)
+        {
+            int x = i % across, z = i / across;
+            points[i] = new(x - across / 2, 0, z - 8);
+            places[i] = new(points[i].X, points[i].Z);
+            var at = pose * points[i];
+            depths[i] = new((float)(Island.Standing(at.X, at.Z) - Island.Height(at.X, at.Z)), 0);
+            if (x > 0 && z > 0) corners.AddRange([i - across - 1, i - across, i, i - across - 1, i, i - 1]);
+        }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        Vector2[] corners = [new(-18, -8), new(18, -8), new(18, 18), new(-18, 18)];
-        arrays[(int)Mesh.ArrayType.Vertex] = Array.ConvertAll(corners, c => new Vector3(c.X, 0, c.Y));
-        arrays[(int)Mesh.ArrayType.Normal] = Array.ConvertAll(corners, _ => Vector3.Up);
-        arrays[(int)Mesh.ArrayType.TexUV] = corners;
-        arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2, 0, 2, 3 };
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Mesh.ArrayType.Normal] = Array.ConvertAll(points, _ => Vector3.Up);
+        arrays[(int)Mesh.ArrayType.TexUV] = places;
+        arrays[(int)Mesh.ArrayType.TexUV2] = depths;
+        arrays[(int)Mesh.ArrayType.Index] = corners.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
