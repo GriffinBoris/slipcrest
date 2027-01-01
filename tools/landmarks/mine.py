@@ -7,7 +7,6 @@ ROOFS, BARN and LONG say the same as here. Roofs are decks on the very plane tha
 """
 from tunnel import *
 
-FIXED_END = 3
 AT, YAW = (-924, 1193), -0.25
 RIDGE, WIDE, PITCH = 20.0, 5.25, 0.10
 # Ridge of each of the three roofs in line: where it starts, where it ends and how high it is there.
@@ -22,25 +21,7 @@ GREY, TAR = np.array((0.47, 0.43, 0.385)), np.array((0.15, 0.125, 0.105))
 ZINC, RUST, OCHRE = np.array((0.36, 0.365, 0.37)), np.array((0.215, 0.078, 0.046)), np.array((0.30, 0.15, 0.085))
 
 
-class Ground:
-    """The survey, in the frame of the mine."""
-
-    def __init__(self):
-        self.high = np.fromfile(ROOT / "assets/island/height.bin", "<u2").reshape(4096, 4096) / 128.0 - 64
-        self.level = 0.0
-        self.level = float(self(0, 0))
-
-    def __call__(self, x, z):
-        x, z = np.asarray(x, "f8"), np.asarray(z, "f8")
-        c, s = np.cos(YAW), np.sin(YAW)
-        u, v = ((AT[0] + c * x + s * z + 4096) / 2 + 0.5), ((AT[1] - s * x + c * z + 4096) / 2 + 0.5)
-        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
-        f, g = u - i, v - j
-        part = lambda t: (0.5 * (1 - t) ** 2, 0.75 - (t - 0.5) ** 2, 0.5 * t ** 2)
-        return sum(a * b * self.high[j + m - 1, i + n - 1] for m, a in enumerate(part(g)) for n, b in enumerate(part(f))) - self.level
-
-
-ground = Ground()
+ground = Ground(AT, YAW)
 
 
 # Pieces ------------------------------------------------------------------

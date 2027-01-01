@@ -27,7 +27,8 @@ public partial class Landmarks : Node3D
         new("arch", new(133, 1627), .46f),
         new("whale", new(2746, 1120), 1.28f),
         new("tamarind", new(1500, 1230), -.291f, 95),
-        new("mine", new(-924, 1193), -.25f, 70)
+        new("mine", new(-924, 1193), -.25f, 70),
+        new("plane", new(-1013, -1109), -2.094f)
     ];
 
     /// <summary>It lies in the middle of the sea stacks.</summary>
@@ -82,6 +83,7 @@ public partial class Landmarks : Node3D
     {
         var paint = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
         if (shader is "relic" or "relic_drift") paint.SetShaderParameter("grain", Grain.Value);
+        if (shader is "relic_drift") paint.SetShaderParameter("estuary_map", Runtime.GroundMaterial.COAST);
         return paint;
     }
 
