@@ -17,7 +17,8 @@ varying flat vec4 look; // How many there are, how wet it shines, whether it is 
 
 void vertex(){
 	vec4 soil=quarters(INSTANCE_CUSTOM.y);
-	vec2 coat=ends(abs(INSTANCE_CUSTOM.w)),amount=ends(COLOR.w)*MOST,step_pulse=ends(MODEL_MATRIX[3].y)*vec2(.1,4.),pulse_turn=ends(MODEL_MATRIX[3].z);
+	vec3 coat=coating(INSTANCE_CUSTOM.w),step_pulse=passing(MODEL_MATRIX[3].y);
+	vec2 amount=ends(COLOR.w)*MOST,pulse_turn=ends(MODEL_MATRIX[3].z);
 	float crumbly=smoothstep(.002,.0065,soil.x*.02),goo=smoothstep(.12,.6,soil.y);
 	vec3 from=vec3(MODEL_MATRIX[0].x,MODEL_MATRIX[1].x,MODEL_MATRIX[2].x),to=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
 	float id=UV2.x*157.+fract(from.x*3.7+from.z*5.3)*61.;
@@ -32,7 +33,7 @@ void vertex(){
 		vec3 kick=mix(vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z),COLOR.xyz,clamp(k,0.,1.))*mix(.80,1.24,s.z);
 		vec2 open=opening(INSTANCE_CUSTOM.x).yz;
 		float weight=mix(.10,.55,crumbly);
-		vec3 p=fly(begin,kick,left,open,coat.y,age,high,side,weight),way=launch(kick,left,open,high,side)*exp(-slowed(kick,high,weight)*age);
+		vec3 p=fly(begin,kick,left,open,coat.z,age,high,side,weight),way=launch(kick,left,open,high,side)*exp(-slowed(kick,high,weight)*age);
 		way.y-=9.81*age;
 		vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*way;
 		vec2 along=normalize(pace.xy+vec2(1e-4));

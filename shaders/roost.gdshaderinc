@@ -28,9 +28,22 @@ vec3 unpack(float packed){
 	vec3 c=vec3(floor(packed/65536.),mod(floor(packed/256.),256.),mod(packed,256.))/255.;
 	return c*c;
 }
-// How fast the throw opens to the sides at both ends of a strip, and where on the tread it
-// begins. With one speed for both ends the next strip would land beside this one.
-vec3 opening(float packed){return unpack(packed)*vec3(WIDEST,WIDEST,PI);}
+// Two strips in a row share the moment between them. Each end is thrown by its own numbers, or
+// the next strip would land beside this one and a cut would show in every turn.
+// How fast the throw opens to the sides at both ends, and where on the tread the first begins.
+vec3 opening(float packed){
+	return vec3(unpack(packed).xy*WIDEST,mod(packed,256.)*(PI/255.));
+}
+// From one end to the other: the seconds, the lugs and how much further up the tread it begins.
+vec3 passing(float packed){
+	float low=mod(packed,4096.),few=mod(low,16.);
+	return vec3(floor(packed/4096.)*(.1/4095.),(low-few)*(4./4095.),(few-8.)*(PI/255.));
+}
+// How wet it is, how far the tire turns from one end to the other, and how wide it is.
+vec3 coating(float packed){
+	float a=abs(packed);
+	return vec3(floor(a/65536.)/255.,(mod(floor(a/256.),256.)-128.)*(TAU/4095.),mod(a,256.)/255.);
+}
 // Water that is pushed aside has left no tread. It rises as one wall that leans out.
 bool pushed(vec2 open){return open.y>3.;}
 // Soil leaves with a share of the speed of the tread where that lets go of it. At the foot
@@ -84,14 +97,14 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	vec3 from=vec3(rows[0].x,rows[1].x,rows[2].x),to=vec3(rows[0].y,rows[1].y,rows[2].y);
 	vec3 kick0=vec3(rows[0].z,rows[1].z,rows[2].z),kick1=later.xyz;
 	float age0=rows[3].x;
-	vec2 step_pulse=ends(rows[3].y)*vec2(.1,4.);
+	vec3 step_pulse=passing(rows[3].y),coat=coating(packs.w);
 	vec2 pulse_turn=ends(rows[3].z);
-	float turn=pulse_turn.y*TAU;
-	vec3 left=vec3(cos(turn),0.,-sin(turn));
+	float turn=pulse_turn.y*TAU,turned=turn+coat.y;
+	vec3 left=vec3(cos(turn),0.,-sin(turn)),next_left=vec3(cos(turned),0.,-sin(turned));
 	vec2 amount=ends(later.w)*MOST;
 	vec3 opens=opening(packs.x);
-	vec2 open=opens.xz,shut=opens.yz;
-	float girth=ends(abs(packs.w)).y;
+	vec2 open=opens.xz,shut=vec2(opens.y,opens.z+step_pulse.z);
+	float girth=coat.z;
 	// The air lets crumbs and mud pass and stops fine sand.
 	float heavy=smoothstep(.002,.0065,quarters(packs.y).x*.02);
 	float age1=max(0.,age0-step_pulse.x);
@@ -121,10 +134,10 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 		return p;
 	}
 	vec3 p0=fly(from,kick0,left,open,girth,age0,high,side,heavy)+tumble(pulse0,high,side,age0,heavy);
-	vec3 p1=fly(to,kick1,left,shut,girth,age1,high,side,heavy)+tumble(pulse1,high,side,age1,heavy);
+	vec3 p1=fly(to,kick1,next_left,shut,girth,age1,high,side,heavy)+tumble(pulse1,high,side,age1,heavy);
 	vec3 p=mix(p0,p1,k);
 	// The next point of the slice tells how far the grains have spread.
-	vec3 next=k<.5 ? fly(from,kick0,left,open,girth,age0,high+d,side,heavy)+tumble(pulse0,high+d,side,age0,heavy) : fly(to,kick1,left,shut,girth,age1,high+d,side,heavy)+tumble(pulse1,high+d,side,age1,heavy);
+	vec3 next=k<.5 ? fly(from,kick0,left,open,girth,age0,high+d,side,heavy)+tumble(pulse0,high+d,side,age0,heavy) : fly(to,kick1,next_left,shut,girth,age1,high+d,side,heavy)+tumble(pulse1,high+d,side,age1,heavy);
 	vec3 along=p1-p0,across=(next-p)/d;
 	face=cross(across,along);
 	float area=max(length(face),1e-5);

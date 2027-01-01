@@ -313,18 +313,22 @@ public partial class WheelSpray
         burst.Share += dt * (5 + 14 * burst.To);
         if (burst.Share >= 1) burst = (burst.To, _rng.Randf(), 0);
         double wild = (double.Lerp(burst.From, burst.To, burst.Share * burst.Share * (3 - 2 * burst.Share)) - .5) * aim.Soil.Water;
-        var now = aim with
-        {
-            Kick = _kick[i] * (float)(grip * (1 + .55 * wild)), Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
-            Amount = (float)(_carried[i] * Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]
-        };
         // The newest moment stays with the tire until its strip is long enough. Water flies
         // in larger pieces than soil and gets by with half as many.
         bool follows = _count[i] > 1 && _clock - _moments[Slot(i, _count[i] - 2)].Born < Step * (1 + aim.Soil.Water);
+        bool starts = _count[i] == 0 || _began[i] == _clock || _clock - Newest(i).Born > .1;
+        // A strip has room for a small climb on the tread.
+        float tread = starts ? aim.Tread : _moments[Slot(i, _count[i] - (follows ? 2 : 1))].Tread;
+        var now = aim with
+        {
+            Tread = tread + Mathf.Clamp(aim.Tread - tread, -.08f, .08f),
+            Kick = _kick[i] * (float)(grip * (1 + .55 * wild)), Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
+            Amount = (float)(_carried[i] * Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]
+        };
         if (follows) Newest(i) = now;
         else
         {
-            if (_count[i] == 0 || _began[i] == _clock || _clock - Newest(i).Born > .1)
+            if (starts)
                 Keep(i, now with { At = now.At - motion * (float)Min(dt, .05), Born = _clock - Min(dt, .05), Pulse = now.Pulse - 3 * Lug, Amount = 0 });
             Keep(i, now);
         }
@@ -381,12 +385,17 @@ public partial class WheelSpray
         if (age > Mathf.Lerp(Longest, 2, water) || a.Amount + b.Amount <= 0 || step > .1 || a.At.DistanceSquaredTo(b.At) > 25) return;
         if (age > Mathf.Lerp(.35f, .15f, water) + .34f * Max(a.Kick.Y, b.Kick.Y) || Sheets.Full || Lumps.Full || splash.Full) return;
         (row[0], row[1], row[2], row[3]) = (a.At.X, a.At.Y, a.At.Z, (float)age);
-        (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z, SprayBatch.Pair(step / .1, (b.Pulse - a.Pulse) / 4));
+        // Lugs and the place on the tread are whole steps of what the shaders keep of them, so the
+        // next strip begins where this one ends.
+        int tread = Byte(a.Tread / Mathf.Pi), climbs = Clamp(Byte(b.Tread / Mathf.Pi) - tread, -8, 7) + 8;
+        int heading = (int)Round(a.Heading / Tau * 4095), turns = ((int)Round(b.Heading / Tau * 4095) - heading + 4095 + 2047) % 4095 - 2047;
+        (row[4], row[5], row[6], row[7]) = (b.At.X, b.At.Y, b.At.Z,
+            (float)(Round(step / .1 * 4095) * 4096 + Clamp(Round((b.Pulse - a.Pulse) / Lug), 0, 255) * 16 + climbs));
         (row[8], row[9], row[10], row[11]) = (a.Kick.X, a.Kick.Y, a.Kick.Z, SprayBatch.Pair(a.Pulse / 64 % 1, a.Heading / Tau));
         var fresh = Fresh(b);
         SprayBatch.Paint(row, new(b.Kick.X, b.Kick.Y, b.Kick.Z, SprayBatch.Pair(a.Amount / Most, b.Amount / Most)),
-            Bytes(a.Spread / Widest, b.Spread / Widest, b.Tread / Mathf.Pi), SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Bytes(fresh.R, fresh.G, fresh.B),
-            SprayBatch.Pair(.5 * Max(b.Wet, water) + .5 * water, b.Width) * (curtain ? -1 : 1));
+            Bytes(a.Spread / Widest, b.Spread / Widest, 0) + tread, SprayBatch.Four(b.Soil.Grain / .02f, b.Soil.Sticky, b.Soil.Flat, b.Soil.Hard), Bytes(fresh.R, fresh.G, fresh.B),
+            (Byte(.5f * Max(b.Wet, water) + .5f * water) * 65536 + (Clamp(turns, -128, 127) + 128) * 256 + Byte(b.Width)) * (curtain ? -1 : 1));
         // Soil flies as a sheet and water as torn patches. A puddle throws both.
         if (water > .1f)
         {
@@ -437,7 +446,9 @@ public partial class WheelSpray
     // undo it with unpack().
     private static float Bytes(float a, float b, float c)
     {
-        static double Byte(float x) => Round(Sqrt(Clamp(x, 0, 1)) * 255);
-        return (float)(Byte(a) * 65536 + Byte(b) * 256 + Byte(c));
+        static int Root(float x) => Byte((float)Sqrt(Clamp(x, 0, 1)));
+        return Root(a) * 65536 + Root(b) * 256 + Root(c);
     }
+
+    private static int Byte(float x) => (int)Round(Clamp(x, 0, 1) * 255);
 }

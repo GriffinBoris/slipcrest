@@ -33,7 +33,7 @@ void vertex(){
 		// Flying grains scatter light among each other and look paler than packed ground.
 		earth=mix(earth,vec3(dot(earth,vec3(.3,.6,.1))),.06)*1.04;
 		// Soaked soil is at one half, clear water at 1.
-		kind=vec4(look.x*.02,look.y,min(2.*ends(abs(INSTANCE_CUSTOM.w)).x,1.),look.w);
+		kind=vec4(look.x*.02,look.y,min(2.*coating(INSTANCE_CUSTOM.w).x,1.),look.w);
 		// Water darkens soil.
 		earth*=mix(1.,mix(.66,.80,smoothstep(.12,.6,kind.y)),smoothstep(.08,.6,kind.z));
 		local=VERTEX.xy;
@@ -71,18 +71,23 @@ vec2 grains(vec2 at,float thick,float wide){
 	if(abs(turn)<1e-12) return vec2(0.);
 	mat2 pixels=mat2(vec2(dy.y,-dx.y),vec2(-dy.x,dx.x))*(1./turn);
 	// Pixels between two lines that lie one apart, and the cells that fit between them.
-	vec2 room=1./max(vec2(length(vec2(dx.x,dy.x)),length(vec2(dx.y,dy.y))),vec2(1e-6)),level=clamp(log2(room/(3.6*wide)),0.,12.);
+	vec2 room=1./max(vec2(length(vec2(dx.x,dy.x)),length(vec2(dx.y,dy.y))),vec2(1e-6)),level=clamp(log2(room/(4.4*wide)),0.,12.);
 	vec2 whole=floor(level),next=smoothstep(.2,.8,level-whole),best=vec2(0.);
 	for(int k=0;k<4;k++){
-		vec2 more=vec2(float(k&1),float(k>>1)),weight=mix(1.-next,next,more),n=exp2(whole+more),cell=at*n;
-		float few=min(.62,thick/(PI*wide*wide*abs(turn)*n.x*n.y))*weight.x*weight.y;
-		float c=chance(floor(cell)+vec2(patch_id.y*911.,0.)+(whole+more)*vec2(37.,59.));
-		if(c<few){
-			float a=fract(c*131.),b=fract(c*311.),d=fract(c*571.),rim=wide*(.72+.62*d*d);
-			vec2 edge=min(vec2(.5),(rim+.5)*n/room);
-			vec2 off=pixels*((fract(cell)-mix(edge,1.-edge,vec2(a,b)))/n);
-			float hides=clamp(rim-length(off)+.5,0.,1.);
-			if(hides>best.x) best=vec2(hides,fract(c*1733.));
+		vec2 more=vec2(float(k&1),float(k>>1)),weight=mix(1.-next,next,more),n=exp2(whole+more),salt=vec2(patch_id.y*911.,0.)+(whole+more)*vec2(37.,59.);
+		float few=min(.8,thick/(PI*wide*wide*abs(turn)*n.x*n.y))*weight.x*weight.y,y=at.y*n.y,row=floor(y);
+		if(few<.004) continue;
+		// A grain may lie anywhere across its row, so the one beside it can reach in here. And
+		// every row starts somewhere else. So they never stand in lines.
+		for(int beside=0;beside<2;beside++){
+			if(beside==1) row+=fract(y)<.5 ? -1. : 1.;
+			float x=at.x*n.x+chance(vec2(row,3.)+salt),c=chance(vec2(floor(x),row)+salt);
+			if(c<few){
+				float a=fract(c*131.),b=fract(c*311.),d=fract(c*571.),rim=wide*(.72+.62*d*d),edge=min(.5,(rim+.5)*n.x/room.x);
+				vec2 off=pixels*(vec2(fract(x)-mix(edge,1.-edge,a),y-row-b)/n);
+				float hides=clamp(rim-length(off)+.5,0.,1.);
+				if(hides>best.x) best=vec2(hides,fract(c*1733.));
+			}
 		}
 	}
 	return best;
@@ -103,7 +108,7 @@ void fragment(){
 	// Dry sand has none of that, or it would look drawn with a brush. Its grains fly on their
 	// own. What is too fine to see between them is a haze that billows a little once it is
 	// away from the tire.
-	float cloud=.47+.45*smoothstep(.08,.5,age)*(textureLod(cloud_cells,vec2(pulse*.125+.3*high,high*.33+flown.z*.21),3.).r-.5);
+	float cloud=.47+.28*smoothstep(.08,.5,age)*(textureLod(cloud_cells,vec2(pulse*.125+.3*high,high*.33+flown.z*.21),3.).r-.5);
 	float fold=cloud,burst=cloud,thread=cloud,lump=cloud;
 	if(crumbly>0.){
 		fold=mix(cloud,textureLod(cloud_cells,vec2(pulse*.15625,high*.21+flown.z*.09),2.5).r,crumbly);
@@ -169,10 +174,11 @@ void fragment(){
 	// Sand thins out into single grains and not into mist, so the haze goes first.
 	vec2 one=vec2(0.);
 	if(crumbly<1.){
-		float haze=1.-exp(-tau*mix(.12,.80,smoothstep(.1,1.6,tau)));
-		one=grains(vec2(local.x,high),.85*(1.-exp(-1.1*tau)),max(.0019/pixel,.78))*vec2((1.-crumbly)*.94,1.);
+		float haze=1.-exp(-tau*mix(.16,.95,smoothstep(.05,1.3,tau)));
+		one=grains(vec2(local.x,high),1.3*(1.-exp(-.9*tau)),max(.0016/pixel,.78))*vec2((1.-crumbly)*.94,1.);
 		cover=mix(cover,1.-(1.-haze)*(1.-one.x),1.-crumbly);
-		tone=mix(tone,mix(.48,mix(.05,1.25,one.y),one.x/max(cover,.01)),1.-crumbly);
+		// Some catch the sun and some turn their dark side to the eye.
+		tone=mix(tone,mix(.42,mix(-.45,1.75,one.y),one.x/max(cover,.01)),1.-crumbly);
 	}
 	// The sun is filtered on its way down through the plume, so the root stays dark and
 	// saturated and the thin top lets it through. Slices that share the soil where the sheet
