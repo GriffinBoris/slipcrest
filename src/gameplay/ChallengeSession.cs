@@ -82,11 +82,11 @@ public partial class ChallengeSession : RefCounted
         _age[slot] = 0;
     }
 
-    public bool Advance(double dt, int owner, int me, bool playing, GDictionary seats)
+    public bool Advance(double dt, int me, GDictionary seats)
     {
         _syncAge += dt;
         Credit = false;
-        LostOwner = !seats.ContainsKey(owner) || (me != owner && _syncAge > 4);
+        LostOwner = !seats.ContainsKey(Owner) || (me != Owner && _syncAge > 4);
         Closed = LostOwner;
         if (Closed) return false;
         for (int i = _tracked - 1; i >= 0; --i)
@@ -103,7 +103,7 @@ public partial class ChallengeSession : RefCounted
         Elapsed += dt;
         if (_stage == Stage.Results)
         {
-            Credit = !_logged && playing && (!Race || Score > 0);
+            Credit = !_logged && Playing && (!Race || Score > 0);
             _logged |= Credit;
             Closed = Elapsed > Duration + 25;
             return false;
@@ -118,14 +118,14 @@ public partial class ChallengeSession : RefCounted
         return true;
     }
 
-    public void CompleteTick(int me, int owner, bool scored)
+    public void CompleteTick(int me)
     {
-        if (scored)
+        if (Playing)
         {
             Roster[me] = Score;
             Trap[me] = (int)Round(TrapMph, MidpointRounding.AwayFromZero);
         }
-        if (me != owner) return;
+        if (me != Owner) return;
         if (Elapsed < Duration)
         {
             if (!Race || Roster.Count == 0) return;
@@ -136,7 +136,7 @@ public partial class ChallengeSession : RefCounted
         Elapsed = Duration;
     }
 
-    public void ScoreTick(VehicleDynamics m, int me, int owner, double dt, Vector2 start, Vector2 goal, bool towing)
+    public void ScoreTick(VehicleDynamics m, int me, double dt, bool towing)
     {
         if (m.Disabled > 0)
         {
@@ -162,14 +162,14 @@ public partial class ChallengeSession : RefCounted
                 }
                 return;
             case Mode.Crown:
-                if (m.Grounded && at.DistanceTo(goal) <= 13 && !Contested(me, goal)) Score += dt;
+                if (m.Grounded && at.DistanceTo(Goal) <= 13 && !Contested(me)) Score += dt;
                 return;
             case Mode.Tag:
             case Mode.Infection:
                 if (Carrier != 0 && !Infected(me)) Score += dt;
                 return;
             case Mode.Convoy:
-                if (Escorting(me, owner)) Score += dt;
+                if (Escorting(me)) Score += dt;
                 return;
             case Mode.Stunt:
                 Stunt(m, dt);
@@ -180,8 +180,8 @@ public partial class ChallengeSession : RefCounted
         }
         if (Score > 0) return;
         bool course = _mode == Mode.Course;
-        var normal = (goal - (course && Gates.Length > 0 ? Gates[^1] : start)).Normalized();
-        var relative = at - goal;
+        var normal = (Goal - (course && Gates.Length > 0 ? Gates[^1] : Start)).Normalized();
+        var relative = at - Goal;
         bool before = _crossed;
         _crossed = relative.Dot(normal) >= 0;
         if (before || !_crossed || Abs(relative.Cross(normal)) > (course ? 13 : 37)) return;

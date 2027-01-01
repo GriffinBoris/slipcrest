@@ -10,8 +10,8 @@ namespace Slipcrest.Gameplay;
 public partial class RaceSession : RefCounted
 {
     private enum Mode { Free, Sprint, Style, Follow, Build, Custom, Drag }
-    private const int Flags = 10, TraceHz = 12;
-    private const double MaxTime = 180;
+    internal const int Flags = 10, TraceHz = 12;
+    internal const double MaxTime = 180;
     private readonly List<Vector2> _course = new(24);
     private RaceRun[] _runs = [];
     private Mode _mode;

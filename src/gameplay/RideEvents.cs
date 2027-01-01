@@ -38,22 +38,17 @@ public partial class RideEvents : Node3D
         "Race through your saved gates in order. Change the route in Build a course.",
         "Go flat out on the old airstrip. Compare 0–60, finish time and trap speed."
     };
-    public const double TRACE_HZ = 12.0;
-    public const double LIMIT = 180.0;
-    public const int FLAGS = 10;
-    // The west end of the old airstrip on Kite Field.
+    public const int FLAGS = RaceSession.Flags;
+
     internal static readonly Vector2 Strip = new(-320, 800), Dunes = new(1979, 184);
 
     // Trees and rocks stay off the kilometre of runway, which the survey draws.
     internal static bool Runway(double x, double z) => x is > -360 and < 650 && Math.Abs(z - Strip.Y) < 24;
     public RaceSession race = new RaceSession();
     public int kind = FREE;
-    public double clock
-    {
-        get => race.Clock;
-    }
+    public double clock => race.Clock;
     public double countdown = 0.0;
-    public double limit = 0.0;
+    public double limit => race.Limit;
     public Vector2 origin = Vector2.Zero;
     public double direction = 0.0;
     public Vector2[] course = Array.Empty<Vector2>();
@@ -62,20 +57,14 @@ public partial class RideEvents : Node3D
     public int credits = 0;
     public GArray gates = new GArray();
     public Godot.Collections.Array<RaceRun> run = [];
-    public bool ended
-    {
-        get => race.Ended;
-    }
-    public string message = "";
+    public bool ended => race.Ended;
+    public string message => race.Message;
     public string record_id = "";
-    public bool fresh_best
-    {
-        get => race.FreshBest;
-    }
+    public bool fresh_best => race.FreshBest;
     public Node3D ghost;
     public StandardMaterial3D glass = new StandardMaterial3D();
     public GArray ghost_samples = new GArray();
-    public int last_score = 0;
+    public int last_score => race.Reward;
     public bool visible_ghost = true;
     public double width = 10.0;
 
@@ -174,9 +163,7 @@ public partial class RideEvents : Node3D
         origin = pos;
         direction = yaw;
         width = 11.0;
-        message = "";
-        last_score = 0;
-        limit = 0.0;
+        double limit = 0;
         if (kind == FREE)
         {
             return;
@@ -201,7 +188,7 @@ public partial class RideEvents : Node3D
         }
         else if (kind == CUSTOM)
         {
-            limit = 180.0;
+            limit = RaceSession.MaxTime;
             origin = saved_course[0];
             course = saved_course[1..];
             Vector2 along = course[0] - origin;
@@ -379,7 +366,6 @@ public partial class RideEvents : Node3D
             return false;
         }
         bool done = race.Tick(dt, riders[0].As<Machine>().physics, riders.Count == 2 ? riders[1].As<Machine>().physics : null);
-        limit = race.Limit;
         if (kind == FOLLOW && course.Length < race.GateCount)
         {
             Append(ref course, race.LastGate);
@@ -389,12 +375,7 @@ public partial class RideEvents : Node3D
         {
             race.SaveGhost(ghost_path(profile));
         }
-        if (done)
-        {
-            message = race.Message;
-            last_score = race.Reward;
-            credits += last_score;
-        }
+        if (done) credits += race.Reward;
         return done;
     }
 
@@ -427,7 +408,7 @@ public partial class RideEvents : Node3D
             record[1].VariantType != Variant.Type.Int || record[1].AsInt64() is < 0 or >= 6 ||
             record[2].VariantType != Variant.Type.Array) return;
         var poses = record[2].AsGodotArray();
-        if (poses.Count < 2 || poses.Count > (int)(LIMIT * TRACE_HZ) + 2) return;
+        if (poses.Count < 2 || poses.Count > (int)(RaceSession.MaxTime * RaceSession.TraceHz) + 2) return;
         foreach (Variant pose in poses)
         {
             if (pose.VariantType != Variant.Type.Transform3D || !pose.AsTransform3D().IsFinite()) return;
@@ -464,7 +445,7 @@ public partial class RideEvents : Node3D
     {
         if (ghost != null)
         {
-            double n = clock * TRACE_HZ;
+            double n = clock * RaceSession.TraceHz;
             int k = (int)Math.Floor((double)n);
             ghost.Visible = !ended && k + 1 < ghost_samples.Count && ghost_samples[k].As<Transform3D>().Origin.DistanceSquaredTo(position_now) > 6.0;
             if (ghost.Visible)

@@ -21,26 +21,26 @@ public partial class ChallengeSession
             _riders[_count++] = new(id, m.Position, m.Velocity.Length(), m.Grounded, m.Disabled > 0);
     }
 
-    private bool Contested(int me, Vector2 goal)
+    private bool Contested(int me)
     {
         for (int i = 0; i < _count; i++)
         {
             ref readonly var r = ref _riders[i];
-            if (r.Id != me && r.Grounded && new Vector2(r.Position.X, r.Position.Z).DistanceTo(goal) <= 13) return true;
+            if (r.Id != me && r.Grounded && new Vector2(r.Position.X, r.Position.Z).DistanceTo(Goal) <= 13) return true;
         }
         return false;
     }
 
-    private bool Escorting(int me, int owner)
+    private bool Escorting(int me)
     {
         for (int i = 0; i < _count; i++)
         {
             ref readonly var lead = ref _riders[i];
-            if (lead.Id != owner || lead.Speed <= 4.5) continue;
+            if (lead.Id != Owner || lead.Speed <= 4.5) continue;
             for (int j = 0; j < _count; j++)
             {
                 ref readonly var escort = ref _riders[j];
-                if (escort.Id == owner || (me != owner && escort.Id != me)) continue;
+                if (escort.Id == Owner || (me != Owner && escort.Id != me)) continue;
                 if (escort.Speed > 3 && escort.Position.DistanceTo(lead.Position) < 36.58) return true;
             }
         }
@@ -49,12 +49,12 @@ public partial class ChallengeSession
 
     private bool Infected(int id) => _mode == Mode.Infection ? Sick.ContainsKey(id) : Carrier == id;
 
-    public void Contacts(int owner, double dt)
+    public void Contacts(double dt)
     {
         if (Roster.Count == 0) return;
         if (!Roster.ContainsKey(Carrier))
         {
-            if (Roster.ContainsKey(owner)) Carrier = owner;
+            if (Roster.ContainsKey(Owner)) Carrier = Owner;
             else
             {
                 Carrier = int.MaxValue;
