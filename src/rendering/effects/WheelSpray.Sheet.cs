@@ -59,7 +59,7 @@ public partial class WheelSpray
         foreach (float z in fins) Slice(mesh, z, 1, lean ? 6 : 10, 1f / fins.Length, z == fins[0]);
         Slice(mesh, 2, 4, lean ? 5 : 8, 1, true);
         Loose(mesh, lean ? 5 : 12, "scatter", ^2);
-        Loose(mesh, lean ? 14 : 44, "grains", ^1);
+        Loose(mesh, lean ? 7 : 20, "grains", ^1);
         return mesh;
     }
 

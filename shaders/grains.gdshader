@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
-// Dry sand that has come loose from the body of its plume. Every triangle is a pinch of a few
+// Dry sand that has come loose from the body of its plume. Every triangle is a pinch of a dozen
 // grains that flies on its own by the rule of the strip it belongs to, a little faster, slower
 // or more to the side than the others, and opens on the way. VERTEX is a corner, UV.x the turn
 // of the pinch when little is thrown and UV2.x a chance. See WheelSpray.Sheet.cs.
@@ -8,7 +8,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 // Metres across a common grain, and how many would lie side by side across a pinch.
-const float ACROSS=.0034,ROOM=3.;
+const float ACROSS=.0034,ROOM=4.4;
 varying vec2 corner; // From the middle to 1
 varying flat vec4 pigment; // The colour, and how much one grain hides
 varying flat vec4 pinch; // Pixels across its room for one grain, and from the middle of one to its rim, then how many there are and a chance
@@ -43,7 +43,7 @@ void vertex(){
 		if(UV.x<many && seen.z<-.5){
 			// No grain is drawn smaller than a pixel. Farther away fewer of them stand for all, so
 			// they hide as much as before.
-			float pixel=-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),shown=max(ACROSS,1.45*pixel),wide=.022+min(age,1.)*(.055+.11*r.w+.3*stray);
+			float pixel=-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),shown=max(ACROSS,1.45*pixel),wide=.032+min(age,1.)*(.08+.16*r.w+.44*stray);
 			// One that strays is torn wide open, or its few grains would be seen to fly together.
 			pinch=vec4(2.*wide/(ROOM*pixel),.5*shown/pixel,mix(.8,.34,stray)*min(1.,2.6*ACROSS*ACROSS/(shown*shown)),floor(id*7.));
 			// Deep in the plume little light gets to a grain.
