@@ -337,7 +337,25 @@ public partial class PassageFixture : RefCounted
             int turn = Enumerable.Range(0, road.Length).MinBy(i => road[i].DistanceTo(way[0]));
             way.InsertRange(0, road[Max(0, turn - 12)..Max(1, turn - 2)]);
         }
-        return [.. way.Select(p => anchor * new Vector3(p.X, 0, p.Y)).Select(p => new Vector2(p.X, p.Z))];
+        Vector2[] line = [.. way.Select(p => anchor * new Vector3(p.X, 0, p.Y)).Select(p => new Vector2(p.X, p.Z))];
+        if ((back ? plan.Last : plan.First) == Passage.End.Hill) line[0] = RunUp(line[0], line[1]);
+        return line;
+    }
+
+    /// <summary>Where a machine comes from that rides into a mouth. On loose ground none holds
+    /// on to a bank that falls off sideways by more than one in two. Where the ground straight
+    /// before the mouth does, it comes from further off, by the least turn that leaves it grip to drive.</summary>
+    private static Vector2 RunUp(Vector2 start, Vector2 mouth)
+    {
+        double Tilt(Vector2 way)
+        {
+            var side = way.Orthogonal().Normalized();
+            return Abs(Enumerable.Range(0, 12).Select(i => mouth + way * ((i + .5f) / 12))
+                .Average(p => Ground(p.X + side.X, p.Y + side.Y) - Ground(p.X - side.X, p.Y - side.Y))) / 2;
+        }
+        if (Tilt(start - mouth) < .5) return start;
+        var far = (start - mouth).Normalized() * 24;
+        return mouth + Enumerable.Range(1, 12).Select(i => far.Rotated(Mathf.DegToRad((i + 1) / 2 * (i % 2 == 0 ? 10 : -10)))).First(way => Tilt(way) < .35);
     }
 
     /// <summary>A point beside a landmark, this far above its ground or its tunnel floor.</summary>
@@ -355,8 +373,8 @@ public partial class PassageFixture : RefCounted
         foreach (var node in game.FindChildren("strewn", "", true, false)) ((Strewn)node).Look([at]);
     }
 
-    /// <summary>Whether a way through a bore begins on its floor and not on the hill.</summary>
-    public bool Deep(string name, int bore, bool back) => new LandmarkModel(name).Bores[bore] is var plan && (back ? plan.Last : plan.First) != Passage.End.Hill;
+    /// <summary>Whether a way through a bore begins below the hill. A deck lies above its ground.</summary>
+    public bool Deep(string name, int bore, bool back) => new LandmarkModel(name).Bores[bore] is var plan && (back ? plan.Last : plan.First) != Passage.End.Hill && plan.Line[0].High > 0;
 
     public string[] Bores(string name) => [.. new LandmarkModel(name).Bores.Select(bore => bore.Name)];
 

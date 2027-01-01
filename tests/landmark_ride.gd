@@ -29,5 +29,12 @@ func _initialize():
 					print("  ", name, " ", bores[bore], " ", model, " ", back, " ", r)
 					expect(r.done and r.crashes == 0, "%s %s: model %d gets through, back %s" % [name, bores[bore], model, back])
 					expect(r.under > .5 * r.seconds - 6. and r.sunk < .3, "%s %s: model %d stays on the floor, back %s" % [name, bores[bore], model, back])
+	# From the shelf above the bank every car gets into the battery, slowly and fast.
+	if only.is_empty() or only.has("battery"):
+		for model in [4, 5]:
+			for pace in [12., 15.]:
+				var r: Dictionary = island.Ride(lab.Way("battery", 0, 0., false).slice(0, 24), model, pace, 20., false)
+				print("  battery mouth ", model, " at ", pace, " ", r)
+				expect(r.done and r.crashes == 0 and r.under > .5, "battery: model %d finds the mouth at %.0f m/s" % [model, pace])
 	print("Landmark rides: %d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
