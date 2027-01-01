@@ -17,7 +17,7 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 
 - One driving for everything, online too. The old "Classic" driving and its settings are gone. The sand rail is heavier and keeps its nose down on full gas, the trophy truck turns tighter at speed, and the rail, the UTV and the truck flip and roll off a real jump. The dirt bike only wheelies when you lean back.
 - Four new starts. **The Tamarind** is a wrecked freighter with a deck to jump from, and storms move the sand around her. **Black Spur Mine** has tin roofs to ride along. **Lost Plane** has a hull to ride through and a wing to jump off. At **Heron Bars** you go flat out and skim from sandbar to sandbar.
-- Sand, dirt and mud fly as single grains, crumbs and blobs, with no streaks and no cuts in a donut.
+- Sand, dirt and mud fly as single grains, crumbs and blobs, with no streaks and no cuts in a donut. Water flies as drops and mist, and tires that skim over it leave a white wake.
 - Clear days are brighter and richer in colour, with a bluer sky and less haze over the far hills.
 - Grass, stones and clods show farther ahead, and the walls of the quarry hold their shape from a distance.
 - Fixed: gaps in far cliffs, dark specks where sand meets rock, and machines that were thrown into the air when they tipped off a deck.
