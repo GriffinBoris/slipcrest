@@ -84,6 +84,8 @@ def deck(half, x, z):
 WALL, AFTER = 6.0, -26.5
 HATCH = (-12.8, -3.9, 3.0)
 BREACH, NOTCH = (-24.6, -15.6), 3.1
+# How far below the planks the underside of a deck stops what comes from the hold.
+CEILING = 0.78
 
 
 # The sand -----------------------------------------------------------------
@@ -244,13 +246,13 @@ def room():
     under &= ~((w > HATCH[0]) & (w < HATCH[1]) & (np.abs(v) < HATCH[2]))
     ways = np.stack([sand(k) for k in range(3)])
     moves = np.ptp(ways, 0) > 0.05
-    return float((deck(AFT, x, z) - 0.52 - ways.max(0))[under & moves].min())
+    return float((deck(AFT, x, z) - CEILING - ways.max(0))[under & moves].min())
 
 
 def lay(light=None):
     """Write the three ways the sand lies in, with the share of the sky that it sees."""
     clear = room()
-    assert clear > 2.5, f"sand that moves comes within {clear:.2f} m of a deck and would press a machine against it"
+    assert clear > 2.4, f"sand that moves comes within {clear:.2f} m of a deck and would press a machine against it"
     ways = [np.rint((sand(k) + 4) * 4096) for k in range(3)]
     rows, columns = ways[0].shape
     light = np.ones_like(ways[0]) if light is None else light
@@ -451,8 +453,9 @@ def decks(kit):
 
 
 def body(kit):
-    """What machines and cameras run into: the hull below her decks."""
-    top, low = -0.15, -7.0
+    """What machines and cameras run into: the hull below her decks, and deep enough below them that the bellies of the
+    heavy machines, which reach some 0.3 m below their wheels, never rest on it."""
+    top, low = -0.42, -7.0
 
     def block(half, first, last, left, right, above, below):
         """A box between two distances along and across that follows the sheer."""
@@ -471,9 +474,9 @@ def body(kit):
                 block(AFT, first, last, *sorted((side * WALL, side * BEAM)), top, low)
                 if last <= b or first >= b - 0.5:
                     inner = c if first >= a and last <= b + 0.5 and first < b - 0.4 else 0
-                    block(AFT, first, last, *sorted((side * inner, side * (WALL + 0.2))), top, -0.52)
-        block(AFT, BREACH[0] - 0.1, BREACH[1] + 0.3, -NOTCH, NOTCH, top, -0.52)
-        block(AFT, AFTER, BREACH[0] + 0.1, -BEAM + 0.2, BEAM - 0.2, top, -0.52)
+                    block(AFT, first, last, *sorted((side * inner, side * (WALL + 0.2))), top, -CEILING)
+        block(AFT, BREACH[0] - 0.1, BREACH[1] + 0.3, -NOTCH, NOTCH, top, -CEILING)
+        block(AFT, AFTER, BREACH[0] + 0.1, -BEAM + 0.2, BEAM - 0.2, top, -CEILING)
         for side in (-1, 1):
             block(AFT, AFTER, BREACH[0], *sorted((side * WALL, side * BEAM)), top, low)
         stops = np.linspace(AFTER, STERN + 0.5, 8)

@@ -632,7 +632,9 @@ def ship(isle):
     sand around her on top of it. A sandy track leads there from the mesas."""
     w = Window(isle, 1016, 1624, 1096, 1664); x, z = w.x, w.z; east, south, yaw, level = SHIP; n30, n8 = w.noise(30, 871, 2), w.noise(8, 872, 2)
     u, v = (x - east) * np.cos(yaw) - (z - south) * np.sin(yaw), (x - east) * np.sin(yaw) + (z - south) * np.cos(yaw)
-    out = np.hypot(np.maximum(0, np.abs(u) - 41), np.maximum(0, np.abs(v - 16) - 81)); w.h = mix(w.h, level, smooth(26, 2, out)); flat = smooth(30, 8, out)
+    out = np.hypot(np.maximum(0, np.abs(u) - 41), np.maximum(0, np.abs(v - 16) - 81)); flat = smooth(30, 8, out)
+    # The face of the dune runs out into the flat in one sweep, so that one can ride down it to her.
+    sweep = .8 * (np.hypot(out, 12) - 12); w.h = np.clip(w.h, level - .3 * sweep, level + sweep).astype('f4')
     w.paint(flat, None, SAND, growth=0, loose=3.98, moisture=0); w.paint(smooth(70, 40, out), growth=0)
     s, off, edge, line = lead(w, SHIPWAY, 3, 14, .5, .5, down=False); there = smooth(0, 12, s) * smooth(0, 30, len(line) - 1 - s)
     w.paint(smooth(1.4, -.8, edge + .8 * n8 + .6 * n30) * there * .6, [.72, .565, .375]); w.paint(smooth(3, 0, edge) * there, growth=0, wear=.55); w.store(); return [line[::2]]
