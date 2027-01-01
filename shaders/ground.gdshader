@@ -586,9 +586,13 @@ void fragment(){
 			vec3(s.slope.x,0.,s.slope.y)*close+.55*open.lean,s.shade*close+1.3*open.shut,.88,.66);
 	}
 	if(soft.z>.004){
-		Skin s=close>0.?soft_skin(p+.056*vec2(mineral,fleck),2.,2.35,dx,dy,mineral):PLAIN;
-		// From afar the survey shows the crowns. Close up it is their floor.
-		vec3 peat=mix(vec3(.094,.063,.039),vec3(.070,.082,.036),smoothstep(.42,.70,mantle+.5*open.shade))*(1.+.35*(fleck-.5)+.8*open.shade);
+		Skin s=close>0.?soft_skin(p+.056*vec2(mineral,fleck),2.,1.26,dx,dy,mineral):PLAIN;
+		// From afar the survey shows the crowns. Close up it is their floor: leaves that the wind has
+		// heaped up, dark humus between them and moss where it stays damp.
+		float heap=bed_noise(p*.31+1.7*mantle)+.5*(fleck-.5);
+		vec3 peat=mix(vec3(.086,.056,.034),vec3(.185,.112,.050),smoothstep(.30,.62,heap));
+		peat=mix(peat,vec3(.085,.100,.034),.8*smoothstep(.50,.72,mantle+.5*open.shade+.35*(mineral-heap)));
+		peat*=1.+.25*(fleck-.5)+.8*open.shade;
 		peat=mix(peat,EARTH(2)*(1.+1.1*open.shade),smoothstep(50.,160.,dist)*state.b);
 		add_skin(look,soft.z,peat*mix(vec3(1.),s.tint*(1.-.44*s.shade),close),
 			vec3(s.slope.x,0.,s.slope.y)*close+.6*open.lean,s.shade*close+1.3*open.shut,.88,.58);

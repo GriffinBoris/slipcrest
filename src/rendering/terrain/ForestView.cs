@@ -45,6 +45,8 @@ internal sealed class ForestView
     private readonly PlantList[] _lists = new PlantList[Plants + Variants];
     private readonly MultiMesh[] _batches = new MultiMesh[Plants + Variants];
     private readonly ShaderMaterial _crown, _grass;
+    /// <summary>The ferns and shrubs under the trees, which tires ride down.</summary>
+    internal ShaderMaterial Cover => _grass;
     private readonly Canopy _light;
     private Vector2I _back = new(int.MaxValue, int.MaxValue);
     private Vector2I _center = new(int.MaxValue, int.MaxValue);

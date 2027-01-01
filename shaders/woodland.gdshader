@@ -13,6 +13,7 @@ varying float crown_gain;
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
 #include "res://shaders/bark.gdshaderinc"
+#include "res://shaders/tracks.gdshaderinc"
 // The instance names the plant, the density of its neighbours and the distance
 // where the far form takes over. Its colour multiplies the one of the mesh.
 varying flat vec4 frame;
@@ -22,6 +23,8 @@ varying vec3 inside;
 void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
 	if(understory){
+		// What a tire has gone over stays down.
+		VERTEX*=flattened(ridden_down(root.xz,.3*length(MODEL_MATRIX[0].xyz))).xyx;
 		for(int i=0; i<vehicles; ++i){
 			vec4 body=riders[i*6];
 			vec4 axis=riders[i*6+1];

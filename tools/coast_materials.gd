@@ -2,7 +2,7 @@ extends SceneTree
 # Run python3 tools/ground-sources.py --coast first. The two columns per
 # material become separate GPU layers. This tool runs only during asset bake.
 const SIZE := 1024
-const SCANS := ["brown_mud_02","mud_forest","forrest_ground_01","tree_bark_03","pine_bark","seaside_rock"]
+const SCANS := ["brown_mud_02","leaves_forest_ground","forrest_ground_01","tree_bark_03","pine_bark","seaside_rock"]
 
 
 func source(asset:String, channel:String) -> Image:
@@ -11,8 +11,19 @@ func source(asset:String, channel:String) -> Image:
 	return img
 
 
+# Pale leaves in flat light come out grey, like pebbles. Give them the brown of dry ones.
+func warm(img:Image):
+	for y in SIZE:
+		for x in SIZE:
+			var col := img.get_pixel(x,y)
+			var light := .3*col.r+.5*col.g+.2*col.b
+			var gray := .5*clampf(1.-3.*(maxf(col.r,maxf(col.g,col.b))-minf(col.r,minf(col.g,col.b))),0.,1.)
+			img.set_pixel(x,y,col.lerp(Color(1.27*light,.95*light,.60*light),gray))
+
+
 func bake(atlas:Image,asset:String,row:int):
 	var diffuse := source(asset,"Diffuse")
+	if asset=="leaves_forest_ground": warm(diffuse)
 	var normal := source(asset,"nor_gl")
 	var ao := source(asset,"AO")
 	var height := source(asset,"Displacement")
