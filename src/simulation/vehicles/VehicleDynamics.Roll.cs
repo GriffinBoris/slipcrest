@@ -59,8 +59,10 @@ public partial class VehicleDynamics
             double floor = FloorAt(sand, w, center, surface);
             var plane = sand.Support(center.X, center.Z, center.Y);
             var n = footing.Lerp(plane, .69f).Normalized();
-            double up = n.Dot(basis.Y);
-            double gap = ((center.Y - floor) * n.Y - radius) / Max(.45, up);
+            double up = n.Dot(basis.Y), laid = Abs(basis.X.Dot(n));
+            // Laid over further than anyone rides, a wheel comes down on the edge of its tread.
+            double stands = Mix(radius * Sqrt(Max(0, 1 - laid * laid)) + w.width * .5 * laid, radius, Smooth(.18, .45, up));
+            double gap = ((center.Y - floor) * n.Y - stands) / Max(.45, up);
             var wash = sand.Water(center.X, center.Z, floor);
             if (wash.Depth > 0)
             {
@@ -138,7 +140,7 @@ public partial class VehicleDynamics
                 LandingSpeed = Max(LandingSpeed, -closing);
                 double load = Carry(w, reach - bed, closing, up, stay, Cling(w, mud), water, (falling - _current).Dot(_face));
                 hub = arm + basis.Y * (float)w.compression;
-                w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
+                w.hit = center - n * (float)stands - basis.Y * (float)(gap + bed);
 
                 ref readonly var tread = ref Compounds[Tread == 1 && w.front ? 0 : Tread];
                 double scoop = tread.Dig * (Tread == 1 && !w.front ? Paddle : 1);
@@ -169,7 +171,7 @@ public partial class VehicleDynamics
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
                 var body = n * (float)load + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
                 Force += body + tire;
-                Moment += hub.Cross(body) + (hub - n * (float)radius).Cross(tire);
+                Moment += hub.Cross(body) + (hub - n * (float)stands).Cross(tire);
 
                 double slip = w.speed * radius - along, relative = load / _rest;
                 // The way from the last contact to this one was made under both loads.
