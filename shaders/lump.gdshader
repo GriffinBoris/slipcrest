@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, skip_vertex_transform;
-// The solid pieces in the plume of a tire: crumbs of soil, or mud drawn out into beads
-// and strings. They fly with the strip that they belong to, so nothing more is sent.
+// The solid pieces in the plume of a tire: crumbs of soil, or drops of mud
+// with a tail. They fly with the strip that they belong to, so nothing more is sent.
 // VERTEX is a point on a ball. UV.x is the turn of the piece when little is thrown and UV.y
 // marks a chip, UV2 a chance and whether it is a large one. See WheelSpray.Lumps.cs.
 #include "res://shaders/roost.gdshaderinc"
@@ -62,13 +62,11 @@ void vertex(){
 			vec3 plate=mix(vec3(1.),vec3(1.45,1.15,.24),look.z);
 			v*=plate;
 			n=normalize(n/plate);
-			// Mud is drawn out along its flight. It thins to strings between beads and snaps.
-			float pull=goo*mix(.45,1.,large)*(.5+2.9*s.w*s.w*smoothstep(.0,.30,age));
-			float bead=abs(sin(v.z*(1.3+1.5*pull)+id*3.))*(.75+.45*sin(v.z*2.1+id*5.));
-			v.xy*=mix(1.,.20+1.05*bead,min(1.,.6*pull));
-			v.xy+=vec2(sin(v.z*2.6+id),cos(v.z*3.1+id*2.))*.20*pull;
+			// Mud is round in front and trails a short tail. Drops draw together, so it is never a string.
+			float pull=goo*(.15+.85*s.w*s.w),slim=1.+.5*pull*clamp(v.z,-1.,1.);
+			v.xy*=slim;
 			v.z*=1.+pull;
-			n=normalize(n*vec3(1.+pull,1.+pull,1.));
+			n=normalize(n*vec3(1.+pull,1.+pull,slim)-vec3(0.,0.,.5*pull));
 			float spin=(id+age*mix(6.,26.,s.y))*(1.-goo);
 			vec3 pin=normalize(r.xyz-.5+vec3(1e-3));
 			v=turned(v,pin,spin);
@@ -98,8 +96,8 @@ void fragment(){
 	ALBEDO=pigment*(.82+.20*pits.x*pits.y)*mix(.55,1.,finish.y);
 	AO=finish.y;
 	AO_LIGHT_AFFECT=.55;
-	ROUGHNESS=mix(mix(1.,.72,finish.z),.30,finish.x);
-	SPECULAR=mix(mix(.08,.35,finish.z),.42,finish.x);
+	ROUGHNESS=mix(mix(1.,.72,finish.z),.45,finish.x);
+	SPECULAR=mix(mix(.08,.35,finish.z),.25,finish.x);
 	// Drawn in one pass, without a depth pass before it. Its vertices are the cost.
 	ALPHA=1.;
 	BACKLIGHT=pigment*.30;

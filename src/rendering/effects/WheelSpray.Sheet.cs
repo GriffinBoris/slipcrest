@@ -39,7 +39,7 @@ public partial class WheelSpray
     // The share of water in what a tire throws, and how water leaves it.
     private readonly float[] _drops = new float[4];
     private readonly Splash[] _splash = new Splash[VehicleDynamics.Stirrers];
-    private readonly ShaderMaterial[] _slices = new ShaderMaterial[5];
+    private readonly ShaderMaterial[] _slices = new ShaderMaterial[4];
     // The surf is drawn at 0 to 2 and would cover the plume.
     private const int Order = 3;
     private ArrayMesh? _sheet, _leanSheet;
@@ -58,8 +58,7 @@ public partial class WheelSpray
         float[] fins = lean ? [0] : [-.5f, .5f];
         foreach (float z in fins) Slice(mesh, z, 1, lean ? 6 : 10, 1f / fins.Length, z == fins[0]);
         Slice(mesh, 2, 4, lean ? 5 : 8, 1, true);
-        Loose(mesh, lean ? 5 : 12, "scatter", ^2);
-        Loose(mesh, lean ? 7 : 20, "grains", ^1);
+        Loose(mesh, lean ? 7 : 20);
         return mesh;
     }
 
@@ -86,10 +85,9 @@ public partial class WheelSpray
         mesh.SurfaceSetMaterial(layer, _slices[layer] ??= Material("roost", Order + layer));
     }
 
-    // What flies on its own, each the smallest triangle around a circle: pinches of dry sand,
-    // or handfuls of crumbs and flecks around the strands of any other soil. Their
-    // shaders place them. UV.y stays zero, so they cast no shade.
-    private void Loose(ArrayMesh mesh, int count, string shader, Index slice)
+    // Pinches of soil that fly on their own, each the smallest triangle around a circle.
+    // grains.gdshader places them. UV.y stays zero, so they cast no shade.
+    private void Loose(ArrayMesh mesh, int count)
     {
         var corners = new Vector3[3 * count];
         var turns = new Vector2[corners.Length];
@@ -106,7 +104,7 @@ public partial class WheelSpray
         arrays[(int)Mesh.ArrayType.TexUV] = turns;
         arrays[(int)Mesh.ArrayType.TexUV2] = chances;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[slice] ??= Material(shader, Order + slice.GetOffset(_slices.Length)));
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[^1] ??= Material("grains", Order + _slices.Length - 1));
     }
 
     // What one tire tears loose: litres a second, what the tread itself shears of that, how

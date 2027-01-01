@@ -35,7 +35,7 @@ public partial class WheelSpray
                 }
                 continue;
             }
-            int rings = big ? 7 : 2, sides = big ? 4 : 3, first = points.Count, last = first + 1 + rings * sides;
+            int rings = big ? 5 : 2, sides = big ? 5 : 3, first = points.Count, last = first + 1 + rings * sides;
             points.Add(Vector3.Back);
             for (int j = 1; j <= rings; j++)
                 for (int k = 0; k < sides; k++)
