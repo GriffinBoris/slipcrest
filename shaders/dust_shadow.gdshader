@@ -21,4 +21,9 @@ void fragment(){
 	optical*=smoothstep(.03,.13,optical);
 	float dither=fract(screen_door(FRAGCOORD.xy)+seed.x);
 	if(dither>=optical) discard;
+	// A cloud stops light all the way through and not in one plane. Clouds that cross a plane
+	// of shade would show a straight edge there, bright before it and dark behind it.
+	float through=dither/max(optical,.001)*2.-1.;
+	vec4 at=PROJECTION_MATRIX*vec4(VERTEX.xy,VERTEX.z-.5*diameter.x*sqrt(column)*through,1.);
+	DEPTH=clamp(at.z/at.w,0.,1.);
 }

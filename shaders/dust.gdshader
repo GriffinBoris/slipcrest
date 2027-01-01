@@ -63,6 +63,9 @@ void fragment(){
 	ALPHA=(1.-exp(-tau))*smoothstep(.85,2.97,-VERTEX.z);
 	vec2 slope=(big.gb-.5)*1.7+(small.gb-.5)*.9;
 	NORMAL=unit(vec3(p*.14-slope*1.5,.7),vec3(0.,0.,1.));
+	// Shade falls on a round body with folds. On a flat card the shadow of a machine, or of the
+	// next cloud, would end in a straight edge.
+	LIGHT_VERTEX=VERTEX+vec3(0.,0.,radius*(1.1*body+2.6*(height-.5)));
 	float crease=mix(.40,1.,big.a*(.5+.5*small.a));
 	ALBEDO=COLOR.rgb*mix(vec3(.98,.94,.80),vec3(1.50,1.46,1.27),crease)*weather;
 	AO=crease;
