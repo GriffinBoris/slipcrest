@@ -21,7 +21,7 @@ void vertex(){
 	vec4 soil=quarters(INSTANCE_CUSTOM.y);
 	vec3 coat=coating(INSTANCE_CUSTOM.w),lugs=passing(MODEL_MATRIX[3].y);
 	vec2 amount=ends(COLOR.w)*MOST;
-	float fine=1.-smoothstep(.002,.0065,soil.x*.02);
+	float fine=1.-coarse(soil.x);
 	vec3 from=vec3(MODEL_MATRIX[0].x,MODEL_MATRIX[1].x,MODEL_MATRIX[2].x),to=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
 	float id=UV2.x*157.+fract(from.x*3.7+from.z*5.3)*61.;
 	vec4 r=chances(id),s=chances(id+19.7);

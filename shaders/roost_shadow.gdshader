@@ -21,7 +21,7 @@ void vertex(){
 		patch_id=id;
 		flown.x*=abs(dot(unit(face,vec3(0.)),ray));
 		// Dry sand lets most of the light through, more and more of it towards its top.
-		flown.x*=mix(.55-.5*flown.y,1.,smoothstep(.002,.0065,quarters(INSTANCE_CUSTOM.y).x*.02));
+		flown.x*=mix(.55-.5*flown.y,1.,coarse(quarters(INSTANCE_CUSTOM.y).x));
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
 	}
 }

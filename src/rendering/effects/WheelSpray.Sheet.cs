@@ -325,8 +325,12 @@ public partial class WheelSpray
         bool starts = _count[i] == 0 || _began[i] == _clock || _clock - Newest(i).Born > .1;
         // A strip has room for a small climb on the tread.
         float tread = starts ? aim.Tread : _moments[Slot(i, _count[i] - (follows ? 2 : 1))].Tread;
+        // A tread carries its soil along, so one ground goes over into the next. Where sand and soil
+        // lie in patches the strips of a slice would not join otherwise.
+        float fresh = (float)(1 - Exp(-dt * 7));
         var now = aim with
         {
+            Soil = starts ? aim.Soil : Newest(i).Soil.Toward(aim.Soil, fresh), Colour = starts ? aim.Colour : Newest(i).Colour.Lerp(aim.Colour, fresh),
             Tread = tread + Mathf.Clamp(aim.Tread - tread, -.08f, .08f),
             Kick = _kick[i] * (float)(grip * (1 + .55 * wild)), Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
             Amount = (float)(_carried[i] * Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]

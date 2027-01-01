@@ -17,7 +17,7 @@ varying vec3 regard; // How far the eye looks along the plume at the way ahead, 
 void vertex(){
 	bool curtain=VERTEX.z>1.5;
 	// Dry sand has no slices. See veil.gdshader.
-	float share=curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(middle-CAMERA_POSITION_WORLD,curtain)*smoothstep(.002,.0065,quarters(INSTANCE_CUSTOM.y).x*.02);
+	float share=curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(middle-CAMERA_POSITION_WORLD,curtain)*coarse(quarters(INSTANCE_CUSTOM.y).x);
 	if(share<.01) VERTEX=vec3(0.);
 	else{
 		vec3 face;
@@ -116,6 +116,8 @@ void fragment(){
 	// Thick soil would still be solid close to its rim, so it is thinned before the tear.
 	tau=mix(tau,2.8*tau/(1.+.45*tau)*smoothstep(1.07,.07,rim)*smoothstep(-.02,.16,high)*smoothstep(1.,.62,max(high*loose,abs(flown.z))+.35*(cloud-.5)),curtain);
 	tau*=mix(smoothstep(1.25,.60,high*loose+1.45*(cloud-.5)),1.,curtain);
+	// Once it has left the ground its lower edge is as loose as the upper one.
+	tau*=mix(1.,smoothstep(-.02,.20,high+.5*(cloud-.5)),(1.-curtain)*smoothstep(.03,.18,age));
 	// It comes apart in lumps and not all at once, so a plume has no end that stands like a wall.
 	float apart=.31+.56*cloud+.8*(cloud-.5);
 	tau*=smoothstep(1.05*age-.30,1.05*age+.22,apart+.34*(1.-high));

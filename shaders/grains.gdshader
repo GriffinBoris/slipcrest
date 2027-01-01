@@ -26,7 +26,7 @@ void vertex(){
 	float k=r.x*3.-1.,age=MODEL_MATRIX[3].x-k*passing(MODEL_MATRIX[3].y).x,mass=mix(amount.x,amount.y,clamp(k,0.,1.));
 	// The thicker the throw, the more of its pieces hide behind others. Dry sand has none that
 	// could be seen. See veil.gdshader.
-	float many=smoothstep(.002,.0065,soil.x*.02)*(1.-exp(-.8*mass));
+	float many=coarse(soil.x)*(1.-exp(-.8*mass));
 	corner=VERTEX.xy;
 	VERTEX=vec3(0.);
 	// Some fall out of the air early and a few stay to the end.
