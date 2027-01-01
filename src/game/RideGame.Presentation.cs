@@ -66,7 +66,7 @@ public partial class RideGame
             motor.mix_engine(m, dt, audio_on && !loading);
             Fields[i].sync(watching ? ((RoomRide)session).focus(this).p : fall != null ? fall.Center() : m.p);
         }
-        _ocean?.Display(sand.clock + sand.sky_offset);
+        _ocean?.Display(sand.clock + sand.sky_offset, Cameras[0], active == 2 ? Cameras[1] : rear_view.camera);
         _wakes?.Sync(this, sand.clock);
         ShowLandmarks(sand.clock);
         rear_view.sync(this, dt, watching);

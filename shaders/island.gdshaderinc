@@ -3,7 +3,7 @@
 #ifndef ISLAND
 #define ISLAND
 #include "res://shaders/storm.gdshaderinc"
-global uniform sampler2D island_height : repeat_disable, filter_linear;
+global uniform sampler2D island_height : repeat_disable, filter_linear_mipmap;
 global uniform sampler2D island_grade : repeat_disable, filter_linear_mipmap_anisotropic; // Normal, bend, open sky
 global uniform sampler2D island_cover : repeat_disable, filter_linear_mipmap;  // Sand, turf, litter, mud
 global uniform sampler2D island_rock : repeat_disable, filter_linear_mipmap;   // Lava, sandstone, salt, gravel
@@ -12,7 +12,7 @@ global uniform sampler2D island_state : repeat_disable, filter_linear;         /
 global uniform sampler2D island_level : repeat_disable, filter_linear;         // Lakes and streams
 global uniform sampler2D island_shore : repeat_disable, filter_linear;         // Metres inland, then the bed the waves passed
 global uniform sampler2D island_swell : repeat_disable, filter_linear;         // Share of the swell
-global uniform sampler2D sheet_height : repeat_disable, filter_linear;         // What the survey lacks where people dug
+global uniform sampler2D sheet_height : repeat_disable, filter_linear_mipmap;  // What the survey lacks where people dug
 global uniform sampler2D sheet_grade : repeat_disable, filter_linear_mipmap_anisotropic; // As island_grade
 global uniform sampler2D sheet_tint : repeat_disable, filter_linear_mipmap;    // Colour and how far it counts
 global uniform sampler2D sheet_brink : repeat_disable, filter_nearest;          // Where sheer faces stand, see Island.Sheet.cs

@@ -72,7 +72,7 @@ public partial class RideGame
             @event.load_ghost(event_profile, sand);
         }
         desert.begin_dusk();
-        prefs.RideShortShadows = prefs.scale < RidePreferences.FULL;
+        prefs.RideShortShadows = prefs.cuts > 0;
         resize();
         for (int i = 0; i < active; i++)
         {

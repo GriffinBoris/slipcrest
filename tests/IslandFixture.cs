@@ -35,6 +35,23 @@ public partial class IslandFixture : RefCounted
         return new((float)lip.Level, (float)lip.Thick, (float)lip.Carry, (float)lip.Drop);
     }
 
+    /// <summary>Whether the game draws the sea for an eye that looks along this yaw, 50 degrees to
+    /// either side.</summary>
+    public bool SeaDrawn(Vector3 eye, double yaw) => new SeaSight().Open(eye, Vector2.FromAngle((float)yaw), .643f);
+    /// <summary>Whether that eye sees calm water there, every quarter degree and five metres.</summary>
+    public bool SeaSeen(Vector3 eye, double yaw) => Enumerable.Range(-200, 401).AsParallel().Any(i =>
+    {
+        var (sin, cos) = SinCos(yaw + i * PI / 720);
+        double steepest = double.NegativeInfinity;
+        for (double away = 2; away < 7000 && steepest < 0; away += 5)
+        {
+            double high = Island.Height(eye.X + cos * away, eye.Z + sin * away);
+            if (high < -.3 && -eye.Y / away > steepest) return true;
+            steepest = Max(steepest, (high - eye.Y) / away);
+        }
+        return false;
+    });
+
     /// <summary>The geysers, the great one first: place, height, seconds from one outbreak
     /// to the next and the time of the first one.</summary>
     public GArray Vents() => new(Geyser.Vents.Select(v => (Variant)new GArray { v.At, v.High, v.Every, v.First }));

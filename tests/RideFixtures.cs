@@ -98,6 +98,7 @@ public partial class RideFixtures : RefCounted
     public GArray RideGameRides => RideGame.RIDES;
     public int RidePreferencesAa => RidePreferences.AA;
     public double RidePreferencesBalanced => RidePreferences.BALANCED;
+    public int RidePreferencesCuts => RidePreferences.CUTS;
     public int RidePreferencesPerformance => RidePreferences.PERFORMANCE;
     public int RidePreferencesShadows => RidePreferences.SHADOWS;
     public int RideSandSteps => SweepStream.Steps;

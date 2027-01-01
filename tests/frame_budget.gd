@@ -162,6 +162,7 @@ func run():
 	print("DEVICE ",JSON.stringify(device))
 	await section("garage",120)
 	g.prefs.scale=1. if "--native" in args else .85
+	g.prefs.cuts=0 if "--native" in args else spec.RidePreferencesCuts
 	g.launch()
 	await section("solo",180)
 	g.garage()

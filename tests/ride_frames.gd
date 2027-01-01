@@ -89,12 +89,14 @@ func run():
 	throttle = 0.
 	if "--downshift" in OS.get_cmdline_user_args():
 		await step("Adaptive scale", "", "", 10, func():
-			game.prefs.scale = .92
+			game.prefs.scale = .85
+			game.prefs.cuts = spec.RidePreferencesCuts
 			game.prefs.apply_scale(game))
 	await crossing("River", Vector2(-640,-680), -PI/2., 16.)
 	if "--downshift" in OS.get_cmdline_user_args():
 		await step("Adaptive recovery", "", "", 10, func():
-			game.prefs.scale = .97
+			game.prefs.scale = .95
+			game.prefs.cuts = 0
 			game.prefs.apply_scale(game))
 	await crossing("Lake", Vector2(1275,-548), -PI/2., 16.)
 	await crossing("Flats", Vector2(-60,-1080), PI, 19.)
@@ -118,7 +120,8 @@ func run():
 	if "--downshift" in OS.get_cmdline_user_args():
 		await step("Adaptive swaps", "", "", 10, func():
 			game.prefs.fast = 0
-			game.prefs.scale = .97
+			game.prefs.scale = .95
+			game.prefs.cuts = 1
 			game.prefs.apply_scale(game))
 	for i in spec.RideGameRides.size():
 		choosing = true

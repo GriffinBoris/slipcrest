@@ -139,6 +139,7 @@ func run():
 	ride.selection[0] = 2
 	ride.selection[1] = 5
 	ride.prefs.scale = .85
+	ride.prefs.cuts = 4
 	if "--light" in OS.get_cmdline_user_args(): ride.prefs.values[11] = 1
 	ride.sand.reseed(412)
 	ride.resize()

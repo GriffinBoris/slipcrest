@@ -12,6 +12,7 @@ render_mode cull_back, world_vertex_coords;
 #include "res://shaders/lumps.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
+#include "res://shaders/in_view.gdshaderinc"
 // RG are the slopes of packed grit and B its shade.
 uniform sampler2D mineral_relief : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D silt_albedo : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -28,6 +29,7 @@ uniform sampler2D shoal_h : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float surf_seconds;
 uniform bool economy=false;
 uniform float pixel_filter=1.;
+uniform float ring_share=1.;   // Of the seams. They draw in before the lean mesh takes over.
 
 varying vec3 wp;
 varying vec2 local_ground;
@@ -71,52 +73,29 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 	return p*w.x+q*w.y+s*w.z;
 }
 
-float mean_bed(vec2 p,float gap){
-	float sum=0.;
-	for(int i=0;i<16;i++)sum+=bed(p+gap*(vec2(float(i%4),float(i/4))-1.5));
-	return sum/16.;
+// The mean of the bed over so many metres, from the smaller copies of the survey.
+float mean_bed(vec2 p,float wide){
+	vec3 uv=sheet_uv(p);
+	return textureLod(island_height,fine_uv(p),log2(.35*wide)).r*511.992188-64.
+		+(uv.z>0.?textureLod(sheet_height,uv.xy,log2(1.4*wide)).r*15.9997559-8.:0.);
 }
 // Points further apart than a road or a bench is wide would catch it only now and then, and
 // every catch stands out of the hill as a white tooth. They take the mean of the ground around
 // them, but not by the edge of a wall, where the mean goes on falling the wider one looks.
 float far_bed(vec2 p,float mesh){
-	float high=base(p),wide=.4*mesh;
+	float high=base(p),wide=1.6*mesh;
 	vec4 when=vec4(7.,10.,.12,.3);
 	// The benches of a quarry are narrower still, and only its sheets have them.
 	if(sheet_uv(p).z>0.){
 		when=vec4(2.4,4.,.25,.6);
-		wide=.28*mesh;
+		wide=1.12*mesh;
 	}
 	if(mesh<=when.x)return high;
 	float near=mean_bed(p,wide);
 	return mix(high,near,smoothstep(when.x,when.y,mesh)*(1.-smoothstep(when.z,when.w,abs(mean_bed(p,2.*wide)-near)/mesh)));
 }
 
-// Projection of the perspective frustum onto the XZ plane, expressed
-// as a conservative wedge. No terrain height is assumed. For a camera
-// looking almost straight up or down the wedge can cover everything.
-bool outside_view(vec2 rel,float margin,mat4 cam,mat4 proj){
-	if(proj[3][3]!=0.)return false;
-	vec2 center=-cam[2].xz;
-	vec2 extent_x=cam[0].xz/proj[0][0];
-	vec2 extent_y=cam[1].xz/proj[1][1];
-	// Off-axis projections may put the eye outside a centred wedge.
-	// Expand both screen half-axes to enclose the shifted rectangle.
-	extent_x*=1.+abs(proj[2][0]);
-	extent_y*=1.+abs(proj[2][1]);
-	float sq=dot(center,center);
-	if(sq<.00001)return false;
-	vec2 along=center*inversesqrt(sq);
-	vec2 axis=vec2(-along.y,along.x);
-	float reach=dot(center,along)-abs(dot(extent_x,along))-abs(dot(extent_y,along));
-	if(reach<=.0001)return false;
-	float width=abs(dot(extent_x,axis))+abs(dot(extent_y,axis));
-	float depth=dot(rel,along);
-	float side=abs(dot(rel,axis));
-	return side*reach-depth*width>margin*length(vec2(reach,width));
-}
-
-// The same for the sun's shadow map, a box of its own for every step of distance. Each of them
+// The sun's shadow map has a box of its own for every step of distance. Each of them
 // draws the whole mesh, and most of it lies outside.
 bool outside_light(vec3 at,float margin,mat4 cam,mat4 proj){
 	if(proj[3][3]!=1.)return false;
@@ -132,10 +111,19 @@ void vertex(){
 	bool caster=VERTEX.y<0.;
 	float pitch=caster?2.*step_size:step_size;
 	vec2 a=(floor(c/pitch)+round((VERTEX.xz-c)/pitch))*pitch;
-	vec2 rel=a-c;
 	// Each outer strip morphs to its neighbour after the inner seam. UV holds the
-	// half width of the ring in cells.
-	float seam=smoothstep(.72,.97,max(abs(rel.x),abs(rel.y))/(step_size*UV.x));
+	// half width of the ring in cells, and of the next one.
+	vec2 half_width=UV*vec2(step_size<6.?ring_share:1.,step_size<3.?ring_share:1.);
+	float away=max(abs(a.x-c.x),abs(a.y-c.y))/step_size;
+	// Drawn in, the seam of the next ring can begin within this one.
+	if(away>.72*half_width.y){
+		step_size*=2.;
+		pitch*=2.;
+		a=floor(a/pitch)*pitch;
+		away=max(abs(a.x-c.x),abs(a.y-c.y))/step_size;
+		half_width.x=.5*half_width.y;
+	}
+	float seam=smoothstep(.72,.97,away/half_width.x);
 	// Distance between the points here, without a jump from ring to ring.
 	float mesh=step_size*(1.+seam);
 	// Collapse odd world cells onto their even neighbour. The last
@@ -179,28 +167,30 @@ void vertex(){
 		}
 		survey_high=far_bed(p,mesh);
 		float h=survey_high+groove;
-		cloud=shade_at(vec3(p.x,h,p.y));
 		// Widen the slope with the mesh, so a coarse ring has no facets.
 		float span=distance(c,p);
 		vec2 slope=lean_at(p,mesh);
+		// Only the steps of a wall show from further away than its waves and roots.
 		if(span<132. || length(slope)>.3){
 			Land land=land_at(p);
-			vec2 rise=ground_lift(p,land,span);
-			h+=rise.x;
 			h+=ledges(p,bedded(land),mesh);
-			// A slip face lies loose all through. As TerrainField.Slip.
-			loose_layer=mix(rise.y,1.,(land.soft.x+.15*land.hard.w)*(1.-.8*land.wear)*smoothstep(.48,.61,length(slope)));
-			loose_layer=mix(loose_layer,.5,smoothstep(92.,132.,span));
-			if(span<62.){
-				// Stones and grass ask for the same lumps by the survey's slope.
-				relief_cover=lump_cover(p,land,slope);
-				// A continuous tangent at each grid point. Large quads must not
-				// leave triangle-shaped facets in raking light. A shadow needs none.
-				vec2 r=vec2(max(clamp(span*.011,.03,.4),.55*mesh),0.);
-				if(!caster)slope+=vec2(ground_lift(p-r.xy,land,span).x-rise.x,
-					ground_lift(p-r.yx,land,span).x-rise.x)*((1.-smoothstep(32.,62.,span))/r.x);
-				float clean=span<38.?(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p)):0.;
-				h+=lump_lift(p,relief_cover*clean,broken(land,groove,0.),span,caster?2.*mesh:mesh);
+			if(span<132.){
+				vec2 rise=ground_lift(p,land,span);
+				h+=rise.x;
+				// A slip face lies loose all through. As TerrainField.Slip.
+				loose_layer=mix(rise.y,1.,(land.soft.x+.15*land.hard.w)*(1.-.8*land.wear)*smoothstep(.48,.61,length(slope)));
+				loose_layer=mix(loose_layer,.5,smoothstep(92.,132.,span));
+				if(span<62.){
+					// Stones and grass ask for the same lumps by the survey's slope.
+					relief_cover=lump_cover(p,land,slope);
+					// A continuous tangent at each grid point. Large quads must not
+					// leave triangle-shaped facets in raking light. A shadow needs none.
+					vec2 r=vec2(max(clamp(span*.011,.03,.4),.55*mesh),0.);
+					if(!caster)slope+=vec2(ground_lift(p-r.xy,land,span).x-rise.x,
+						ground_lift(p-r.yx,land,span).x-rise.x)*((1.-smoothstep(32.,62.,span))/r.x);
+					float clean=span<38.?(1.-smoothstep(.001,.017,abs(groove)))*(1.-pressure_at(p)):0.;
+					h+=lump_lift(p,relief_cover*clean,broken(land,groove,0.),span,caster?2.*mesh:mesh);
+				}
 			}
 		}
 		// A coarse shadow triangle bridges small troughs. Recess only the
@@ -216,7 +206,10 @@ void vertex(){
 			float ripple=textureLod(cloud_cells,p*.0042+air_mass.xy*.007,1.).r-.5;
 			VERTEX.y+=ripple*dust_front.w*(1.-storm_veil(p))*smoothstep(105.,450.,span)*min(1.65,span*.0028);
 		}
-		ambient_cut=contact_occlusion(wp);
+		if(!caster){
+			cloud=shade_at(vec3(p.x,survey_high+groove,p.y));
+			ambient_cut=contact_occlusion(wp);
+		}
 		NORMAL=unit(vec3(slope.x,1.,slope.y),vec3(0.,1.,0.));
 	}
 }

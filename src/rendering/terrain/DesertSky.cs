@@ -142,11 +142,9 @@ public partial class DesertSky : Node3D
         env.SsaoEnabled = true;
         env.SsaoRadius = .51f;
         env.SsilRadius = 2.14f;
-        env.SsilIntensity = 1.11f;
         env.SsilSharpness = .68f;
         env.SsilNormalRejection = .72f;
         env.SsaoPower = 1.82f;
-        env.SsaoIntensity = 3.05f;
         env.GlowEnabled = true;
         env.GlowIntensity = .092f;
         env.GlowBloom = .003f;
@@ -168,8 +166,6 @@ public partial class DesertSky : Node3D
         // Open sand is nearly level with its own shadow. A smaller offset lets the
         // soft filter reach under it and prints a fine screen of dots.
         key.ShadowNormalBias = 2.4f;
-        key.DirectionalShadowMaxDistance = 90.0f;
-        key.DirectionalShadowSplit1 = .066f;
         key.DirectionalShadowSplit2 = .148f;
         key.DirectionalShadowSplit3 = .394f;
         key.DirectionalShadowBlendSplits = true;
@@ -213,27 +209,42 @@ public partial class DesertSky : Node3D
         if (_wall != null) _wall.Visible = true;
     }
 
-    public void quality(bool high) => quality(high, true, false);
-    public void quality(bool high, bool full_detail, bool economy)
+    // How much of the bounced light is in, and how far the shadow map reaches. Both take a few
+    // seconds to change during a ride, so that nobody sees them come and go.
+    private double _bounce = 1, _bounceGoal = 1, _reach = FarShadows, _reachGoal = FarShadows;
+    private const double FarShadows = 94, NearShadows = 42;
+    internal bool Bounced => env.SsaoEnabled;
+
+    public void quality(bool high) => Quality(high, high, high, false);
+
+    internal void Quality(bool bounced, bool farShadows, bool glow, bool slowly)
     {
-        env.SsaoEnabled = high && full_detail;
-        env.SsilEnabled = high && full_detail;
-        env.GlowEnabled = high && !economy;
-        if (!full_detail)
-        {
-            env.VolumetricFogEnabled = false;
-        }
-        // Baked dune horizons take over beyond the two local shadow cascades.
-        key.DirectionalShadowMode = economy ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
-        key.DirectionalShadowSplit1 = (float)(economy ? .195 : .066);
-        if (economy)
-        {
-            key.DirectionalShadowMaxDistance = 42.0f;
-        }
-        else
-        {
-            key.DirectionalShadowMaxDistance = (float)(high && full_detail ? 94.0 : 74.0);
-        }
+        env.GlowEnabled = glow;
+        _bounceGoal = bounced ? 1 : 0;
+        _reachGoal = farShadows ? FarShadows : NearShadows;
+        if (!slowly) (_bounce, _reach) = (_bounceGoal, _reachGoal);
+        Light();
+    }
+
+    internal void Ease(double dt)
+    {
+        if (_bounce == _bounceGoal && _reach == _reachGoal) return;
+        _bounce = Mathf.MoveToward(_bounce, _bounceGoal, dt / 1.5);
+        _reach = Mathf.MoveToward(_reach, _reachGoal, 20 * dt);
+        Light();
+    }
+
+    private void Light()
+    {
+        env.SsaoEnabled = env.SsilEnabled = _bounce > 0 || _bounceGoal > 0;
+        env.SsaoIntensity = (float)(3.05 * _bounce);
+        env.SsilIntensity = (float)(1.11 * _bounce);
+        if (!env.SsaoEnabled) env.VolumetricFogEnabled = false;
+        // Baked horizons take over beyond the cascades. The short map has two of them.
+        bool two = _reach <= NearShadows;
+        key.DirectionalShadowMode = two ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
+        key.DirectionalShadowSplit1 = two ? .195f : .066f;
+        key.DirectionalShadowMaxDistance = (float)_reach;
     }
 
     public void begin_dusk()
@@ -381,7 +392,7 @@ public partial class DesertSky : Node3D
         if (fog)
         {
             env.VolumetricFogLength = 105.0f;
-            env.VolumetricFogDensity = (float)(.0022 * thickness);
+            env.VolumetricFogDensity = (float)(.0022 * thickness * _bounce);
             env.VolumetricFogAlbedo = new Color("bcd3ea").Lerp(new Color("ffca93"), (float)thickness);
             env.VolumetricFogAnisotropy = .43f;
         }
@@ -503,7 +514,7 @@ public partial class DesertSky : Node3D
         }
         if (shimmer && env.SsaoEnabled && climate is 0 or CYCLE)
         {
-            front.W = (float)Mathf.SmoothStep(.18, .73, sun_dir.Y);
+            front.W = (float)(_bounce * Mathf.SmoothStep(.18, .73, sun_dir.Y));
         }
         _wall.Visible = front.Y > 0;
         RenderingServer.GlobalShaderParameterSet("dust_front", front);

@@ -425,12 +425,23 @@ func budget():
 	expect(is_equal_approx(view.scaling_3d_scale,.85),"split scale cannot leak into solo")
 	g.prefs.scale=.97
 	g.prefs.apply_scale(g)
-	expect(view.msaa_3d==Viewport.MSAA_DISABLED and not g.desert.env.ssao_enabled,"scaled recovery keeps one prepared detail and AA layout")
+	expect(view.msaa_3d==Viewport.MSAA_2X and g.desert.env.ssao_enabled and not g.prefs.light_spray,"fewer pixels alone take nothing else away")
 	g.demo = false
 	g.prefs.scale=1.
-	for frame in 160:
+	g.prefs.apply_scale(g)
+	# Too slow all the time: pixels first, then one part after the other, and none at once.
+	var order := []
+	var reach := 94.
+	var smooth := true
+	for frame in 260:
 		g.prefs.tick(g,.05)
+		var shown := [is_equal_approx(view.scaling_3d_scale,.85),g.prefs.cuts>0,g.prefs.cuts>1,g.prefs.cuts>2,g.prefs.cuts>3]
+		if order.is_empty() or order[-1]!=shown: order.append(shown)
+		smooth = smooth and reach-g.desert.key.directional_shadow_max_distance<1.5
+		reach = g.desert.key.directional_shadow_max_distance
 	g.demo = true
+	expect(order.map(func(shown): return shown.count(true))==[0,1,2,3,4,5] and order[1][0],"resolution gives way first and then one part at a time")
+	expect(smooth and reach==42.,"the shadows draw in without a jump")
 	expect(is_equal_approx(g.prefs.scale,.85) and view.msaa_3d==Viewport.MSAA_DISABLED and view.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and view.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA,"slow GPU budget stops at the floor")
 	expect(not g.desert.env.ssao_enabled and g.desert.key.directional_shadow_mode==DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and g.desert.key.directional_shadow_max_distance==42.,"far shadows and AO scale with the budget")
 	g.cursor = 4

@@ -57,7 +57,7 @@ internal static partial class Island
         }
     }
 
-    internal static Image SheetHeightImage() => Image.CreateFromData(Wide, Tall, false, Image.Format.R16, Lack);
+    internal static Image SheetHeightImage() => Mipped(Lack, Wide, Tall, Image.Format.R16);
     internal static Image SheetTintImage() => Mipped(Sheet[^(4 * Wide * Tall)..], Wide, Tall);
 
     /// <summary>Where the sheer faces of the sheets stand. A mesh whose points lie farther apart than a face is

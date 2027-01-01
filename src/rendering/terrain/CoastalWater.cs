@@ -20,6 +20,7 @@ public partial class CoastalWater : MeshInstance3D
     private readonly ShaderMaterial _water = new(), _lakes = new(), _lips = new() { RenderPriority = 1 }, _spray = new() { RenderPriority = 2 };
     private WakeField _wakes = null!;
     private bool? _optics;
+    private readonly SeaSight[] _sights = [new(), new()];
 
     private static ImageTexture LoadField(string name, int size, Image.Format format)
     {
@@ -124,8 +125,13 @@ public partial class CoastalWater : MeshInstance3D
         return order.Count == 0 ? null : Sheet(points.ToArray(), order.ToArray());
     }
 
-    internal void Display(double time)
+    /// <summary>Shows the water of this moment. The sea itself is left out while none of
+    /// these cameras can see any of it. Lakes and breakers stay.</summary>
+    internal void Display(double time, params ReadOnlySpan<Camera3D?> cameras)
     {
+        bool open = cameras.Length == 0;
+        for (int i = 0; i < cameras.Length && !open; i++) open = cameras[i] is { } camera && _sights[i].Open(camera);
+        Layers = open ? 1u : 0;
         Visible = true;
         Bind(TimeKey, (float)(time % Swell.Period));
         _spray.SetShaderParameter(TimeKey, (float)(time % Swell.Period));

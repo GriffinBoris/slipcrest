@@ -16,12 +16,12 @@ public partial class RideGame
         int count = joining_rescue || layout != 0 ? 2 : 1;
         if (_preparedViews < count)
         {
-            // Dropping below native resolution changes framebuffer samples
-            // and shadow layouts. Draw both before adaptive scaling takes over.
+            // Without bounced light the framebuffers have another layout, and so
+            // have the shadows. Draw both before adaptive quality takes over.
             if (high && prefs.Adaptive && !prefs.fallback)
             {
                 steps.Add("Preparing adaptive quality", 1, () =>
-                    prefs.ApplyScale(this, prefs.scale >= RidePreferences.FULL ? RidePreferences.BALANCED : 1));
+                    prefs.ApplyScale(this, bare: prefs.cuts < 2));
                 PrepareTier(steps);
                 steps.Add("Restoring ride quality", 1, () => prefs.apply_scale(this));
             }

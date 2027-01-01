@@ -247,6 +247,22 @@ func run():
 	g.high = true
 	g.prefs.scale = 1.
 	g.resize()
+	# A slow machine gets the leaner ground only once the full one has drawn in to its shape.
+	var rings: Mesh = g.fields[0].mesh
+	var share := 1.
+	g.demo = false
+	for i in 300:
+		g.prefs.tick(g, .05)
+		if g.fields[0].mesh != rings: break
+		share = g.fields[0].material.get_shader_parameter("ring_share")
+	g.demo = true
+	checks += 1
+	if g.fields[0].mesh == rings or share > .52 or g.fields[0].material.get_shader_parameter("ring_share") != 1.:
+		failures += 1
+		printerr("FAIL the ground changed its mesh at a share of ", share)
+	g.prefs.scale = 1.
+	g.prefs.cuts = 0
+	g.resize()
 	# The positions sent to both views are the actual rendered tire hubs.
 	var original: PackedVector4Array = g.fields[0].material.get_shader_parameter("footprints")
 	for field in g.fields:
