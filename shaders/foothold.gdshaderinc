@@ -9,6 +9,9 @@ varying vec2 soak;         // How damp and how loose it is
 uniform float surf_seconds;
 uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
 
+// The survey shows the crowns from above. Below them lie leaves, as in ground.gdshader.
+const vec3 WOOD_FLOOR=vec3(.082,.072,.038);
+
 struct Foot {float over;vec3 soil;vec2 soak;};
 Foot foot_at(vec3 at){
 	Foot foot=Foot(at.y-base(at.xz),vec3(0.),vec2(0.));
@@ -16,6 +19,7 @@ Foot foot_at(vec3 at){
 	vec2 uv=coarse_uv(at.xz);
 	foot.soil=linear_light(textureLod(island_tint,uv,0.).rgb);
 	vec4 soft=textureLod(island_cover,uv,0.),hard=textureLod(island_rock,uv,0.);
+	foot.soil=mix(foot.soil,WOOD_FLOOR,soft.z);
 	// As in ground.gdshader: wet from below, by the tide and beside lakes and streams.
 	float height=at.y-foot.over,damp=textureLod(island_state,uv,0.).r,level=standing(at.xz);
 	if(height<4.5 && inland_at(at.xz)<400.)level=max(level,tide_mark(surf_seconds));

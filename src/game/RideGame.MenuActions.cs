@@ -88,7 +88,7 @@ public partial class RideGame
         else if (label == "Activity")
         {
             activity = Mathf.PosMod(activity + d, RideEvents.NAMES.Count);
-            while ((activity == RideEvents.CUSTOM && @event.saved_course.Length == 0) || (activity == RideEvents.FOLLOW && layout == 0))
+            if (activity == RideEvents.FOLLOW && layout == 0)
             {
                 activity = Mathf.PosMod(activity + d, RideEvents.NAMES.Count);
             }
@@ -113,17 +113,7 @@ public partial class RideGame
             }
             notify_user("Change applies on retry");
         }
-        else if (label == "Save and race")
-        {
-            if (!@event.save_course())
-            {
-                notify_user("Place at least two gates before saving");
-                return;
-            }
-            activity = RideEvents.CUSTOM;
-            launch();
-        }
-        else if (label == "Retry event" || label == "Reset course")
+        else if (label == "Retry event")
         {
             launch();
         }

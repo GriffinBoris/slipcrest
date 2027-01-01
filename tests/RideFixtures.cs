@@ -75,8 +75,6 @@ public partial class RideFixtures : RefCounted
     public int RallyTag => Rally.TAG;
     public int RideControlsLeft => RideControls.LEFT;
     public int RideControlsRight => RideControls.RIGHT;
-    public int RideEventsBuild => RideEvents.BUILD;
-    public int RideEventsCustom => RideEvents.CUSTOM;
     public int RideEventsDrag => RideEvents.DRAG;
     public int RideEventsFollow => RideEvents.FOLLOW;
     public int RideEventsFree => RideEvents.FREE;

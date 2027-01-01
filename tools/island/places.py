@@ -708,3 +708,36 @@ def mine(isle):
     used = np.maximum.reduce([smooth(4.6, 3, np.abs(u)) for _, u, *_ in ways] + [tipped, trod, smooth(9, 6, np.abs(x - 20)) * smooth(-70, -60, z) * smooth(114, 108, z), smooth(5, 2, outside(38, 48, -56, -30))])
     tuft = near * (1 - used) * smooth(.15, .8, n12 + .5 * n40 + .3 * n5); w.paint(tuft * smooth(-.4, .5, n5 + .5 * n12) * .7, [.25, .27, .115], TURF); w.paint(tuft, growth=.6, moisture=.3)
     w.store(); return [line[::2] for *_, line in ways]
+
+
+# ---- the plane in the woods
+# In the plan of tools/landmarks/plane.py: metres to the left of its course and metres along it, seen from PLANE, which
+# lies below the middle of its hull. Heights count from there. Keep all of it in step with that file.
+PLANE = (-1013, -1109, -2.094, 145.4)
+# How the floor of the hull climbs to the left and falls to the front. The ground lies this much below it.
+LIE, SUNK = (.035, -.055), .25
+LANE = [(-4, -124, None), (-4, -112, None), (-4.2, -100, None), (-4, -60, None), (-4, -42, None), (-2.8, -28, None), (-.8, -17, None), (0, -9, .5), (0, 0, 0), (0, 9, -.5), (.8, 15, None), (4, 25, None), (10, 32, None), (17, 32, None), (21, 25, None), (19, 15, None), (14, 6, None), (10.5, -4, None), (8.8, -17, None), (8, -30, None), (7.6, -38, None)]
+# The torn-off wing throws one down the lane. Its landing begins level and grows as steep as a flight.
+LANDING = [(6.7, -42, 1.85), (6.7, -48, 1.45), (6.7, -52, .95), (6.8, -56, .2), (6.9, -60, -.75), (7, -64, -1.85), (7, -68, -3), (7.1, -74, -4.75), (7.3, -82, -7), (7.2, -90, -9.1), (5.5, -99, None), (1, -107, None), (-2.5, -117, None)]
+# Whoever is too wide for the hull goes round it here.
+ROUND = [(-4, -46, None), (-2, -32, None), (4, -21, None), (9.4, -10, None)]
+
+
+def plane(isle):
+    """A lane that a plane tore through the woods when it came down: open ground again under young trees, a furrow where
+    the hull slid, and the landing of the jump from its wing."""
+    w = Window(isle, -1088, -872, -1168, -1016); east, south, yaw, level = PLANE; c, s = np.cos(yaw), np.sin(yaw); x, z = (w.x - east) * c - (w.z - south) * s, (w.x - east) * s + (w.z - south) * c
+    n30, n9, n4 = w.noise(30, 911, 2), w.noise(9, 912, 2), w.noise(4.5, 913, 2)
+    world = lambda line: [(east + c * a + s * b, south - s * a + c * b, *(() if high is None else (level + high,))) for a, b, high in line]
+    off = np.abs(x + np.interp(z, [-34, -14], [2.6, .2])); there = smooth(-40, -26, z) * smooth(-2, -10, z)
+    w.h = (w.h + there * (.32 * np.exp(-((off - 3.6) / 1.3) ** 2) - .30 * smooth(3, 1.2, off))).astype('f4')
+    ways = [lead(w, world(LANE), 1.9, 9, .7, .6, down=False), lead(w, world(LANDING), 3, 4, .55, .5, down=False), lead(w, world(ROUND), 1.6, 9, .7, .6, down=False)]
+    out = np.hypot(np.maximum(0, np.abs(x) - 2.6), np.maximum(0, np.abs(z) - 9)); w.h = shelf(w.h, level + LIE[0] * x + LIE[1] * z, out, .7, .5).astype('f4')
+    # What the nose pushed up before it stopped.
+    w.h = (w.h + .8 * np.exp(-((x + 5.6) ** 2 + (z - 16) ** 2) / 9)).astype('f4')
+    torn = np.maximum(smooth(2.2, -1.2, np.abs(x - 1.5) - np.interp(z, [-112, -101, -86, -60, -14], [1, 4, 9.5, 12.5, 9]) + 2.2 * n9 + 1.5 * n30) * smooth(-113, -105, z) * smooth(-6, -16, z), smooth(2, -1, np.hypot(np.maximum(0, np.abs(x) - 3), np.maximum(0, np.abs(z + 1) - 11)) - 5 + 1.5 * n9))
+    near = np.minimum.reduce([np.abs(u) for _, u, *_ in ways]); torn = np.maximum(torn, smooth(4.4, 2.6, near + .6 * n4))
+    w.paint(torn * .8, [.285, .272, .140], TURF, growth=.5); w.paint(torn * smooth(.1, 1, n9 + .5 * n4) * .7, [.262, .242, .13], LITTER)
+    w.paint(smooth(3.6, 2, near + .5 * n4), growth=.1); w.paint(smooth(1.5, .2, out), [.235, .2, .12], LITTER, growth=0)
+    for t, u, edge, line in ways: w.paint(smooth(2.2, .4, np.abs(u) + .5 * n4) * smooth(0, 9, t) * smooth(0, 9, len(line) - 1 - t) * smooth(.3, 1.5, out), wear=.45)
+    w.store(); return [ways[0][3][::2], ways[1][3][::2]]

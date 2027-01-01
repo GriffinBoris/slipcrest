@@ -45,7 +45,7 @@ public partial class RideGame
     {
         var rider = Riders[slot];
         // The buttons that place gates steer at any other time.
-        bool building = @event.kind == RideEvents.BUILD || session is RoomRide { playing: true, rally.marking: true };
+        bool building = session is RoomRide { playing: true, rally.marking: true };
         return prefs.control(controls.poll(slot, rider.manual, building), rider);
     }
 
@@ -154,7 +154,6 @@ public partial class RideGame
         }
         if (training && rescue.Tick(dt, Riders[0].physics, Riders[1].physics, tow.attached, tow.tension))
         {
-            @event.credits += 100 * (rescue_length + 1);
             rescue_count += 1;
             if (rescue_best == 0.0 || rescue.elapsed < rescue_best)
             {

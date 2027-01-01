@@ -9,10 +9,11 @@ namespace Slipcrest.Gameplay;
 /// <summary>Fixed-step course, timing, ghost recording and classification for one or two riders.</summary>
 public partial class RaceSession : RefCounted
 {
-    private enum Mode { Free, Sprint, Style, Follow, Build, Custom, Drag }
+    private enum Mode { Free, Sprint, Style, Follow, Drag }
     internal const int Flags = 10, TraceHz = 12;
-    internal const double MaxTime = 180;
-    private readonly List<Vector2> _course = new(24);
+    /// <summary>The longest race. A ghost never lasts longer.</summary>
+    internal const double MaxTime = 90;
+    private readonly List<Vector2> _course = new(Flags);
     private RaceRun[] _runs = [];
     private Mode _mode;
     private Vector2 _origin;
@@ -26,11 +27,10 @@ public partial class RaceSession : RefCounted
     public bool Ended { get; private set; }
     public bool FreshBest { get; private set; }
     public bool HasGhost => _winner != null;
-    public int Reward { get; private set; }
     public string Message { get; private set; } = "";
     public int GateCount => _course.Count;
     public Vector2 LastGate => _course[^1];
-    private bool Ranked => _mode is Mode.Sprint or Mode.Custom or Mode.Drag;
+    private bool Ranked => _mode is Mode.Sprint or Mode.Drag;
 
     public void Prepare(int mode, Vector2 start, double width, double limit, Vector2[] gates,
         int riders, string key, Godot.Collections.Dictionary records)
@@ -46,7 +46,6 @@ public partial class RaceSession : RefCounted
         Limit = limit;
         Ended = FreshBest = false;
         _winner = null;
-        Reward = 0;
         Message = "";
         _runs = new RaceRun[riders];
         for (int i = 0; i < riders; i++)
@@ -81,7 +80,7 @@ public partial class RaceSession : RefCounted
 
     private void Gate(RaceRun run, VehicleDynamics m, Vector2 at)
     {
-        if (Ranked && Clock <= MaxTime && run.Samples.Count <= Floor(Clock * TraceHz))
+        if (Ranked && run.Samples.Count <= Floor(Clock * TraceHz))
             run.Samples.Add(new(m.Orientation, m.Position));
         int k = run.next;
         if (k >= _course.Count || m.Disabled > 0) return;
@@ -93,7 +92,7 @@ public partial class RaceSession : RefCounted
         run.finished = Clock;
         if (!Ranked) return;
         run.trap = new Vector2(m.Velocity.X, m.Velocity.Z).Length() * 2.2369363;
-        Limit = Limit == 0 ? Clock + 12 : Min(Limit, Clock + 12);
+        Limit = Min(Limit, Clock + 12);
         // A ConfigFile round trip can shift a stored double by one ULP.
         // Compare both times on the same microsecond clock.
         double best = _records.TryGetValue(_key, out var value) ? value.AsDouble() : double.PositiveInfinity;
@@ -101,14 +100,13 @@ public partial class RaceSession : RefCounted
         if (run.invalid || time >= Seconds(best)) return;
         _records[_key] = time;
         FreshBest = true;
-        if (Clock >= MaxTime) return;
         _winner = run;
         _winnerKind = m.Kind;
     }
 
     public bool Tick(double dt, VehicleDynamics first, VehicleDynamics? second)
     {
-        if (Ended || _mode is Mode.Free or Mode.Build) return false;
+        if (Ended || _mode == Mode.Free) return false;
         Clock += dt;
         _winner = null;
         bool complete = true;
@@ -126,7 +124,7 @@ public partial class RaceSession : RefCounted
             r.Last = at;
             complete &= r.finished > 0;
         }
-        Ended = _mode == Mode.Style ? Clock >= Limit : (Limit > 0 && Clock >= Limit) || complete;
+        Ended = Clock >= Limit || complete;
         if (Ended) Classify(_runs[0], _runs.Length == 2 ? _runs[1] : null);
         return Ended;
     }
@@ -149,8 +147,7 @@ public partial class RaceSession : RefCounted
         if (_mode == Mode.Follow)
         {
             int passed = b?.next ?? 0;
-            Reward = passed == Flags ? 250 : 0;
-            Message = Reward > 0 ? "TRAIL COMPLETE" : $"{passed} / {Flags}   FLAGS";
+            Message = passed == Flags ? "TRAIL COMPLETE" : $"{passed} / {Flags}   FLAGS";
             return;
         }
         if (_mode == Mode.Style)
@@ -158,7 +155,6 @@ public partial class RaceSession : RefCounted
             int points = Max(Points(a.score), Points(b?.score ?? 0));
             int prior = _records.TryGetValue(_key, out var best) ? best.AsInt32() : 0;
             _records[_key] = Max(points, prior);
-            Reward = Min(500, (int)Ceiling(points * .12));
             Message = $"{points} PTS";
             if (b != null) won = Sign(Points(a.score) - Points(b.score));
         }
@@ -172,7 +168,6 @@ public partial class RaceSession : RefCounted
             double time = b == null || b.finished == 0 ? a.finished : a.finished > 0 ? Min(a.finished, b.finished) : b.finished;
             Message = FormattableString.Invariant($"{time:F2} S");
             if (b == null) Message = (FreshBest ? "NEW BEST   " : a.invalid ? "UNRANKED   " : "FINISH   ") + Message;
-            Reward = both ? 200 : 125;
             if (b != null) won = both ? Sign(b.finished - a.finished) : a.finished > 0 ? 1 : -1;
         }
         if (b != null) Message = (won > 0 ? "P1 WINS" : won < 0 ? "P2 WINS" : "TIE") + "   /   " + Message;

@@ -3,7 +3,6 @@ using Godot;
 using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using FileAccess = Godot.FileAccess;
-using System.Globalization;
 using Slipcrest.Gameplay;
 using static Slipcrest.Runtime.RideCollections;
 
@@ -15,17 +14,13 @@ public partial class RideEvents : Node3D
     public const int SPRINT = 1;
     public const int STYLE = 2;
     public const int FOLLOW = 3;
-    public const int BUILD = 4;
-    public const int CUSTOM = 5;
-    public const int DRAG = 6;
+    public const int DRAG = 4;
     public static readonly GArray NAMES = new GArray
     {
         "Free ride",
         "Dune sprint",
         "Freestyle",
         "Follow the leader",
-        "Build a course",
-        "Custom race",
         "Half-mile drag"
     };
     public static readonly GArray HELP = new GArray
@@ -34,8 +29,6 @@ public partial class RideEvents : Node3D
         "Race through five gates over The Blow. Beat your best ghost.",
         "Score for 60 seconds. Drift, hold a wheelie or land a trick.",
         "P1 lays a trail. P2 has 15 seconds after the last flag to follow it in order.",
-        "Drive your line. P1 drops gates with D-pad right or F, then pauses to save.",
-        "Race through your saved gates in order. Change the route in Build a course.",
         "Go flat out on the old airstrip. Compare 0–60, finish time and trap speed."
     };
     public const int FLAGS = RaceSession.Flags;
@@ -52,9 +45,7 @@ public partial class RideEvents : Node3D
     public Vector2 origin = Vector2.Zero;
     public double direction = 0.0;
     public Vector2[] course = Array.Empty<Vector2>();
-    public Vector2[] saved_course = [];
     public GDict records = new GDict();
-    public int credits = 0;
     public GArray gates = new GArray();
     public Godot.Collections.Array<RaceRun> run = [];
     public bool ended => race.Ended;
@@ -64,28 +55,17 @@ public partial class RideEvents : Node3D
     public Node3D ghost;
     public StandardMaterial3D glass = new StandardMaterial3D();
     public GArray ghost_samples = new GArray();
-    public int last_score => race.Reward;
     public bool visible_ghost = true;
     public double width = 10.0;
 
     public void restore(ConfigFile cfg)
     {
-        credits = Math.Max(0, cfg.GetValue("playground", "credits", 0).AsInt32());
-        // Desert courses were saved under "course" and "routes". Neither fits the island.
-        var route = cfg.GetValue("playground", "island_course", Array.Empty<Vector2>());
-        if (route.VariantType == Variant.Type.PackedVector2Array)
-        {
-            var path = route.AsVector2Array();
-            if (path.Length is >= 3 and <= 25 && path.All(p => p.IsFinite()) &&
-                path.Skip(1).Select((p, i) => p.DistanceTo(path[i])).All(d => d >= 14.95))
-                saved_course = path;
-        }
         Variant stats = cfg.GetValue("playground", "records", new GDict());
         if (stats.VariantType == Variant.Type.Dictionary)
         {
             records = stats.AsGodotDictionary();
             foreach (var key in records.Keys.ToArray())
-                if (!key.AsString().StartsWith('3') && !key.AsString().Contains("-isle"))
+                if (!new[] { SPRINT, STYLE, DRAG }.Any(mode => record_key(mode) == key.AsString()))
                     records.Remove(key);
         }
         visible_ghost = cfg.GetValue("playground", "ghost", true).AsBool();
@@ -93,13 +73,11 @@ public partial class RideEvents : Node3D
 
     public void store(ConfigFile cfg)
     {
-        cfg.SetValue("playground", "credits", credits);
         cfg.SetValue("playground", "records", records);
-        cfg.SetValue("playground", "island_course", saved_course);
         cfg.SetValue("playground", "ghost", visible_ghost);
     }
 
-    public static bool FixedCourse(int mode) => mode is SPRINT or CUSTOM or DRAG;
+    public static bool FixedCourse(int mode) => mode is SPRINT or DRAG;
 
     public bool is_race()
     {
@@ -108,7 +86,7 @@ public partial class RideEvents : Node3D
 
     public bool timed()
     {
-        return kind is not (FREE or BUILD);
+        return kind != FREE;
     }
 
     public void stop()
@@ -138,23 +116,9 @@ public partial class RideEvents : Node3D
     {
         SPRINT => "1-isle",
         STYLE => "3",
-        CUSTOM => "6-isle",
         DRAG => "7-isle",
         _ => ""
     };
-
-    // A custom race is known by its saved route, including the start.
-    public string record_for(int mode)
-    {
-        if (mode != CUSTOM) return record_key(mode);
-        int[] points = Array.Empty<int>();
-        foreach (Vector2 point in saved_course)
-        {
-            Append(ref points, (int)Math.Round((double)(point.X * 10.0), MidpointRounding.AwayFromZero));
-            Append(ref points, (int)Math.Round((double)(point.Y * 10.0), MidpointRounding.AwayFromZero));
-        }
-        return $"{record_key(mode)}_{GD.Hash(points)}";
-    }
 
     public void prepare(int mode, Vector2 pos, double yaw, Sand world, int count)
     {
@@ -173,7 +137,7 @@ public partial class RideEvents : Node3D
             origin = Dunes;
             direction = -.93;
             width = 14.0;
-            limit = 90.0;
+            limit = RaceSession.MaxTime;
             course = new Vector2[5];
             for (int i = 0; i < course.Length; i++) course[i] = origin + Vector2.Down.Rotated(-(float)direction) * (120 * (i + 1));
         }
@@ -186,14 +150,6 @@ public partial class RideEvents : Node3D
             course = new Vector2[4];
             for (int i = 0; i < course.Length; i++) course[i] = origin + Vector2.Right * (201.168f * (i + 1));
         }
-        else if (kind == CUSTOM)
-        {
-            limit = RaceSession.MaxTime;
-            origin = saved_course[0];
-            course = saved_course[1..];
-            Vector2 along = course[0] - origin;
-            direction = Math.Atan2(along.X, along.Y);
-        }
         else if (kind == STYLE)
         {
             limit = 60.0;
@@ -203,12 +159,8 @@ public partial class RideEvents : Node3D
             width = 14.0;
             limit = 90.0;
         }
-        else if (kind == BUILD)
-        {
-            width = 11.0;
-        }
-        countdown = timed() ? 3.0 : 0.0;
-        record_id = record_for(kind);
+        countdown = 3.0;
+        record_id = record_key(kind);
         race.Prepare(kind, origin, width, limit, course, count, record_id, records);
         for (int i = 0; i < count; i++)
         {
@@ -216,49 +168,6 @@ public partial class RideEvents : Node3D
         }
         for (int i = 0; i < course.Length; i++)
             add_gate(i, world, i == course.Length - 1);
-    }
-
-    public string place(Vector2 point, Sand world)
-    {
-        if (course.Length >= 24)
-        {
-            return "24 gate limit   •   Pause to save";
-        }
-        Vector2 previous = course.Length != 0 ? course[course.Length - 1] : origin;
-        if (point.DistanceTo(previous) < 15.0)
-        {
-            return "Leave 50 ft between gates";
-        }
-        Append(ref course, point);
-        add_gate(course.Length - 1, world, false);
-        return string.Format(CultureInfo.InvariantCulture, "Gate {0:D2} placed", course.Length);
-    }
-
-    public string undo()
-    {
-        if (course.Length == 0)
-        {
-            return "Ride out and place the first gate";
-        }
-        Array.Resize(ref course, course.Length - 1);
-        if (gates.Count != 0)
-        {
-            PopAt(gates, gates.Count - 1).As<Node3D>().Free();
-        }
-        return "Last gate removed";
-    }
-
-    public bool save_course()
-    {
-        if (course.Length < 2)
-        {
-            return false;
-        }
-        // Only the saved route can be raced, so the time of another one goes with it.
-        string old = record_for(CUSTOM);
-        saved_course = [origin, .. course];
-        if (record_for(CUSTOM) != old) records.Remove(old);
-        return true;
     }
 
     public Vector2 heading(int k)
@@ -341,11 +250,6 @@ public partial class RideEvents : Node3D
         return node;
     }
 
-    public bool crossed(int k, Vector2 a, Vector2 b)
-    {
-        return RaceSession.Crossed(course[k], heading(k), width, a, b);
-    }
-
     public void recover(int i, Vector2 where)
     {
         if (timed() && !ended)
@@ -375,7 +279,6 @@ public partial class RideEvents : Node3D
         {
             race.SaveGhost(ghost_path(profile));
         }
-        if (done) credits += race.Reward;
         return done;
     }
 

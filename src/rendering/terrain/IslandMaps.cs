@@ -15,7 +15,7 @@ internal static class IslandMaps
     [
         ("island_height", Island.HeightImage), ("island_state", Island.StateImage), ("island_flow", Island.FlowImage),
         ("island_level", Island.LevelImage), ("island_shore", Island.ShoreImage), ("island_swell", Island.SwellImage), ("island_tint", Island.TintImage),
-        ("sheet_height", Island.SheetHeightImage), ("sheet_tint", Island.SheetTintImage), ("sheet_brink", Island.SheetBrinkImage),
+        ("sheet_height", Island.SheetHeightImage), ("sheet_tint", Island.SheetTintImage), ("sheet_brink", Walls.Brinks), ("island_walls", Walls.Map),
         ("carried_map", Drifts.Picture),
         ("loam_map", TerrainField.LoamImage), ("contact_bed", TerrainField.StonesImage)
     ];
@@ -44,6 +44,7 @@ internal static class IslandMaps
         {
             cover = Task.Run(Island.CoverImages);
             light = Task.Run(Island.LightImages);
+            Task.Run(Walls.Prepare);
         });
         foreach (var (name, draw) in Plain)
             steps.Add("Raising the island", 2, () => Publish(name, draw()));

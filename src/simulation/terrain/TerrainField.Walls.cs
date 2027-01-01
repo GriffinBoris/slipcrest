@@ -10,7 +10,7 @@ public partial class TerrainField
 {
     /// <summary>What the ledges add to the height of a wall. Matches ledges() in
     /// shaders/relief.gdshaderinc.</summary>
-    private static double Ledges(double x, double z, double beds)
+    internal static double Ledges(double x, double z, double beds)
     {
         if (Island.Sheeted(x, z)) return 0;
         // Full on a broken wall, faint again where it is all but sheer.

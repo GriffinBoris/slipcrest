@@ -7,7 +7,25 @@ stand where a machine meets them. Heights here count from the floor.
 from kit import *
 
 ALONG, ACROSS = 4, 24
-HILL, LEVEL, JOINED = 0, 1, 2
+HILL, LEVEL, JOINED, FIXED_END = 0, 1, 2, 3
+
+
+class Ground:
+    """The survey, in the frame of a landmark. Its heights count from the ground at the anchor."""
+
+    def __init__(self, at, yaw):
+        self.high = np.fromfile(ROOT / "assets/island/height.bin", "<u2").reshape(4096, 4096) / 128.0 - 64
+        self.at, self.turn, self.level = at, (np.cos(yaw), np.sin(yaw)), 0.0
+        self.level = float(self(0, 0))
+
+    def __call__(self, x, z):
+        x, z = np.asarray(x, "f8"), np.asarray(z, "f8")
+        c, s = self.turn
+        u, v = ((self.at[0] + c * x + s * z + 4096) / 2 + 0.5), ((self.at[1] - s * x + c * z + 4096) / 2 + 0.5)
+        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+        f, g = u - i, v - j
+        part = lambda t: (0.5 * (1 - t) ** 2, 0.75 - (t - 0.5) ** 2, 0.5 * t ** 2)
+        return sum(a * b * self.high[j + m - 1, i + n - 1] for m, a in enumerate(part(g)) for n, b in enumerate(part(f))) - self.level
 
 
 def curve(points, step=2.0):

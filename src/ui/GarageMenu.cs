@@ -20,7 +20,7 @@ public partial class GarageMenu : RefCounted
     };
     public static readonly GDict HINTS = new GDict
     {
-        ["Single Player"] = "Explore the dunes, race or build a course.",
+        ["Single Player"] = "Explore the island or race.",
         ["Multiplayer"] = "Host a ride, join friends or share this screen.",
         ["Ride with friend"] = "Host a room or join one. Ride, race and play tag together.",
         ["Split screen"] = "Two riders on this device. Choose a layout and vehicles.",
@@ -168,7 +168,7 @@ public partial class GarageMenu : RefCounted
                     g.showcase();
                 }
                 int focus = target == "Drop zone" ? RideEvents.FREE : ModePicker.activity(target);
-                if (focus >= 0 && !ModePicker.locked(g, target))
+                if (focus >= 0)
                 {
                     g.activity = focus;
                 }
@@ -176,11 +176,6 @@ public partial class GarageMenu : RefCounted
             }
             if ((cmd is "ok" or "next_tab") && ModePicker.activity(action) >= 0)
             {
-                if (ModePicker.locked(g, action))
-                {
-                    g.notify_user("Save a course on this landscape first");
-                    return true;
-                }
                 g.activity = ModePicker.activity(action);
                 if (cmd == "next_tab")
                 {
@@ -333,10 +328,11 @@ public partial class GarageMenu : RefCounted
     {
         RideGame g = ui.Get("game").As<RideGame>();
         string title = RideGame.RIDES[g.selection[0].AsInt32()].AsString();
-        string detail = string.Format(CultureInfo.InvariantCulture, "{0} CR", g.@event.credits);
+        string detail = RideGame.DESCRIPTIONS[g.selection[0].AsInt32()].AsString();
         if (page == "Split screen" || (page == "Ride setup" && g.layout != 0))
         {
             title += "    /    " + RideGame.RIDES[g.selection[1].AsInt32()].AsString();
+            detail += "    /    " + RideGame.DESCRIPTIONS[g.selection[1].AsInt32()].AsString();
         }
         if (selected == "Drop zone")
         {
@@ -350,7 +346,7 @@ public partial class GarageMenu : RefCounted
         else if (selected == "Activity" || ModePicker.activity(selected) >= 0)
         {
             int kind = selected == "Activity" || page == "Ride setup" ? g.activity : ModePicker.activity(selected);
-            string key = g.@event.record_for(kind);
+            string key = RideEvents.record_key(kind);
             if (g.@event.records.ContainsKey(key))
             {
                 detail = string.Format(CultureInfo.InvariantCulture, kind == RideEvents.STYLE ? "BEST   {0:F0} PTS" : "BEST   {0:F2} S", g.@event.records[key].AsDouble());

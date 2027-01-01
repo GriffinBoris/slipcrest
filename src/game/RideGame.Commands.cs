@@ -294,18 +294,6 @@ public partial class RideGame
             {
                 riders[idx].As<Machine>().shift(cmd == "shift_up" ? 1 : -1);
             }
-            if (@event.kind == RideEvents.BUILD && idx == 0)
-            {
-                if (cmd == "gate" && riders[0].As<Machine>().disabled <= 0.0)
-                {
-                    Vector3 p = riders[0].As<Machine>().p;
-                    notify_user(@event.place(new Vector2(p.X, p.Z), sand));
-                }
-                else if (cmd == "undo" || cmd == "back")
-                {
-                    notify_user(@event.undo());
-                }
-            }
             if (cmd == "tow" && !@event.timed())
             {
                 string msg = tow.toggle(atlas.stranded != null ? new GArray { riders[0].As<Machine>(), atlas.stranded } : riders, idx);

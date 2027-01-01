@@ -77,7 +77,7 @@ The `shaders` suite builds every shader without a renderer. It fails where one a
 tools/godot --audio-driver Dummy --resolution 1920x1080 --script tests/white_spots.gd -- guard trails sea storm
 ```
 
-`outlines` checks that the land keeps its shape while a rider comes closer. A camera looks at a mesa, a broken wall, a lava cliff, a quarry face, a crest and a river bank, and only the rings of the ground move in from 600 m to 20 m. It prints how far each outline lies from its final place and how far it moves from one frame to the next, in pixels of a 1080p picture. Name sights after `--`, add `both` to measure the lean mesh too, and `stills=folder` to keep pictures:
+`outlines` checks that the land keeps its shape while a rider comes closer. A camera looks at a mesa, a broken wall, a lava cliff, a quarry face, a crest and a river bank, and only the rings of the ground move in from 600 m to 20 m. It prints how far each outline lies from its final place and how far it moves from one frame to the next, in pixels of a 1080p picture. Then it looks down on whole places, a quarry, a pit, a canyon and a crater, under a light from the side, and prints which part of the picture looks different from each distance than from 120 m. That finds benches that fold inside a wall, where no outline moves. Name sights after `--`, add `both` to measure the lean mesh too, and `stills=folder` to keep pictures:
 
 ```sh
 tools/godot --audio-driver Dummy --resolution 1280x720 --script tests/outlines.gd -- mesa lava both
@@ -89,7 +89,7 @@ tools/godot --audio-driver Dummy --resolution 1280x720 --script tests/outlines.g
 tools/godot --audio-driver Dummy --resolution 1440x810 --script tests/seen_through.gd -- stills=folder
 ```
 
-The `passage` suite checks tunnels and landmark solids on plain functions. With `ISLAND_SURVEY` set to the folder of the baked island, it also checks every landmark on its own ground. The `strewn` suite checks where the rules lay loose pieces on a made-up coast that each is as solid as it looks, and that batches follow the cameras. The `landmark_ride` suite rides three machines through every tunnel, both ways, and over the jetty. A name after `--` keeps it to one landmark. `drifts` checks the sand that storms carry around the ship, and rides the ways over and through her. `mine` rides every way over and through the sheds of the mine and stops all machines on its roofs.
+The `passage` suite checks tunnels and landmark solids on plain functions. With `ISLAND_SURVEY` set to the folder of the baked island, it also checks every landmark on its own ground. The `strewn` suite checks where the rules lay loose pieces on a made-up coast that each is as solid as it looks, and that batches follow the cameras. The `landmark_ride` suite rides three machines through every tunnel, both ways, and over the jetty. A name after `--` keeps it to one landmark. `drifts` checks the sand that storms carry around the ship, and rides the ways over and through her. `mine` rides every way over and through the sheds of the mine and stops all machines on its roofs. `plane` rides up the lane, through the hull and around it, and jumps off the wing at several speeds.
 
 `island_view` takes pictures of a place from the saddle, from low down and from the air. Name places after `--` or give a position and heading.
 
@@ -140,6 +140,16 @@ The harness starts a fresh loopback server per case. `SLIPCREST_TEST_COAST=1` st
 ```sh
 tools/film rescue
 ```
+
+## Artwork
+
+`tools/artwork.gd` shoots the start picture (`assets/splash.png`) and the README and Steam tiles in `art/`. It rides a sand rail and a dirt bike along the red beach at dusk and prints the frame with the logo, one framing per shape. Run it again when the ground, the sky or the spray has changed. Name pictures at the end to take only those.
+
+```sh
+tools/godot --audio-driver Dummy -s tools/artwork.gd -- splash hero
+```
+
+The engine shows the start picture as its splash screen, and `src/ui/loading.gd` draws it in the same place, so only the bar appears when the game takes over.
 
 ## Before shipping
 

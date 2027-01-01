@@ -8,12 +8,13 @@ namespace Slipcrest.Runtime;
 
 public partial class GroundMesh : MeshInstance3D
 {
-    // Cells across each ring, finest first. A cell of a narrow ring covers more of the picture,
-    // so the walls in the middle distance get wide ones. A ring must stay wider than 0.7 of the
+    // Cells across each ring, finest first. Triangles smaller than a few pixels cost far more
+    // than they show, so the two finest only lie under the wheels. A cell of a narrow ring covers
+    // more of the picture, so the walls in the middle distance get wide ones. A ring must stay wider than 0.7 of the
     // one inside it, or the two would meet before the seam has closed. The lean mesh has half
     // the cells out to 400 m and the same ones beyond.
-    private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 176, 208, 208, 160, 112, 96, 96, 96, 88];
-    private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 88, 104, 104, 80, 112, 96, 96, 96, 88];
+    private static readonly int[] Full = [64, 64, 176, 192, 160, 144, 176, 208, 208, 160, 112, 96, 160, 112, 88];
+    private static readonly int[] Lean = [32, 32, 88, 96, 80, 72, 88, 104, 104, 80, 112, 96, 160, 112, 88];
     private const int ShadowRings = 11;
 #if DEBUG
     public static int NEAR_GRID => Full[0];
@@ -103,26 +104,30 @@ public partial class GroundMesh : MeshInstance3D
                 }
             }
         }
+        var up = new Vector3[p.Count];
+        Array.Fill(up, Vector3.Up);
+        var result = new ArrayMesh();
+        result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays([.. p], up, [.. reach], [.. idx]));
+        return result;
+    }
+
+    // Every mesh of the ground has the same kind of points, so that one pipeline draws them all.
+    internal static GArray Arrays(Vector3[] points, Vector3[] normals, Vector2[] reach, int[] index)
+    {
         GArray arr = new GArray();
         arr.Resize((int)Mesh.ArrayType.Max);
-        arr[(int)Mesh.ArrayType.Vertex] = p.ToArray();
-        arr[(int)Mesh.ArrayType.TexUV] = reach.ToArray();
-        arr[(int)Mesh.ArrayType.Index] = idx.ToArray();
-        float[] tangents = Array.Empty<float>();
-        Array.Resize(ref tangents, 4 * p.Count);
-        Vector3[] normals = Array.Empty<Vector3>();
-        Array.Resize(ref normals, p.Count);
-        Array.Fill(normals, Vector3.Up);
-        for (int i = 0; i < p.Count; i++)
+        arr[(int)Mesh.ArrayType.Vertex] = points;
+        arr[(int)Mesh.ArrayType.TexUV] = reach;
+        arr[(int)Mesh.ArrayType.Index] = index;
+        var tangents = new float[4 * points.Length];
+        for (int i = 0; i < points.Length; i++)
         {
             tangents[4 * i] = 1.0f;
             tangents[4 * i + 3] = 1.0f;
         }
         arr[(int)Mesh.ArrayType.Normal] = normals;
         arr[(int)Mesh.ArrayType.Tangent] = tangents;
-        ArrayMesh result = new ArrayMesh();
-        result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
-        return result;
+        return arr;
     }
 
     public void setup(Sand world, int layer, TrackAtlas shared)
@@ -195,6 +200,7 @@ public partial class GroundMesh : MeshInstance3D
         caster.CustomAabb = new Aabb(new Vector3(-732, -160, -732), new Vector3(1464, 580, 1464));
         caster.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         AddChild(caster);
+        Walls.Surround(this, material);
     }
 
     private readonly Vector4[] anchors = new Vector4[12];
@@ -277,6 +283,7 @@ public partial class GroundMesh : MeshInstance3D
         Mesh = lean ? reduced : rings;
         caster.Mesh = lean ? shade_reduced : shade_rings;
         material.SetShaderParameter("ring_share", lean ? 1 : share);
+        material.SetShaderParameter("walls_from", 94 + 93 * Math.Max(share, .5));
     }
 
     public void atmosphere(int index)

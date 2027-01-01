@@ -131,8 +131,7 @@ public partial class RideAtlas : RefCounted
                 g.tow.release();
                 calls += 1;
                 @record = @record == 0.0 ? timer : Math.Min(@record, timer);
-                g.@event.credits += 125;
-                g.notify_user(string.Format(CultureInfo.InvariantCulture, "Recovery complete    /    +125 CR    /    {0:F1} s", timer));
+                g.notify_user(string.Format(CultureInfo.InvariantCulture, "Recovery complete    /    {0:F1} s", timer));
                 EndCall();
                 has_pin = false;
                 g.save_stats();
@@ -153,8 +152,7 @@ public partial class RideAtlas : RefCounted
             if (local(g) && daily != day && rider.landing_time > 1.9 && rider.last_air >= daily_air && rider.grounded)
             {
                 daily = day;
-                g.@event.credits += 75;
-                g.notify_user("Daily flight complete    /    +75 CR");
+                g.notify_user("Daily flight complete");
                 g.save_stats();
             }
         }
@@ -191,8 +189,7 @@ public partial class RideAtlas : RefCounted
             if (found)
             {
                 parts |= 1 << i;
-                g.@event.credits += 60;
-                g.notify_user(Gear[i] + " recovered    /    +60 CR");
+                g.notify_user(Gear[i] + " recovered");
                 g.save_stats();
             }
         }

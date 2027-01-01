@@ -59,10 +59,6 @@ public partial class RideGame
             Vector2 at = start_at(site);
             area_center = OpenRoom ? Vector2.Zero : at;
             double angle = markers.Count != 0 ? markers[0].AsGodotArray()[1].AsDouble() : Places.Get(site).Heading;
-            if (activity == RideEvents.CUSTOM && @event.saved_course.Length == 0)
-            {
-                activity = RideEvents.BUILD;
-            }
             if (activity == RideEvents.FOLLOW && active < 2)
             {
                 activity = RideEvents.FREE;
@@ -84,7 +80,7 @@ public partial class RideGame
                     riders[i].As<Machine>().bury_for_rescue();
                 }
             }
-            else if (@event.is_race() || @event.kind == RideEvents.BUILD)
+            else if (@event.is_race())
             {
                 double offset = active == 2 ? (i == 0 ? 2.25 : -2.25) : 0.0;
                 double angle = @event.direction;

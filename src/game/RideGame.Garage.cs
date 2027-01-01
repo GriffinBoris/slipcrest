@@ -55,7 +55,6 @@ public partial class RideGame
         if (mode == RideGame.Mode.SHOP)
         {
             bay.show_vehicle(sand, Overlook);
-            bay.award(trophies);
         }
         create_player(0, Overlook, -.94, true);
         desert.conditions(mode == RideGame.Mode.SHOP ? 0 : weather, 0.0, riders);
@@ -109,7 +108,7 @@ public partial class RideGame
             return -1;
         }
         string row = labels[cursor].AsString();
-        if (row is not ("Activity" or "Drop zone") || activity == RideEvents.CUSTOM) return -1;
+        if (row is not ("Activity" or "Drop zone")) return -1;
         return row == "Activity" && !RideEvents.FixedCourse(activity) ? -1 : CourseSite;
     }
 

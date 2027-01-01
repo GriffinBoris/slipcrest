@@ -6,8 +6,11 @@ extends SceneTree
 # the place from the front and then almost along it, at a slice of six metres. The outline is
 # read from every picture and turned into pixels as the rider would see them, 1080 lines at 62
 # degrees.
-# godot -s tests/outlines.gd -- [mesa] [slope] [lava] [quarry] [dune] [bank] [lean] [stills=folder]
+# Then it looks at whole places from above their rim, under a light from the side. Benches and
+# walls in there can fold without moving any outline against the sky.
+# godot -s tests/outlines.gd -- [mesa] [slope] [lava] [quarry] [dune] [bank] [benches] [pit] [canyon] [rim] [lean] [stills=folder]
 const Game = preload("res://src/main.tscn")
+const FOLDS := 3.   # Hundredths of a picture
 const FOCAL := 540. / tan(deg_to_rad(31.))
 const PLAIN := """void fragment(){
 	vec2 off=abs(vec2(dot(wp.xz-sight.xy,facing_way),dot(wp.xz-sight.xy,vec2(facing_way.y,-facing_way.x))));
@@ -15,6 +18,18 @@ const PLAIN := """void fragment(){
 	ALBEDO=vec3(1.);
 }
 """
+const LIT := """void fragment(){
+	vec3 flat_up=normalize(cross(dFdy(wp),dFdx(wp)));
+	ALBEDO=vec3(.08+.9*max(0.,dot(flat_up*sign(flat_up.y),facing_light)));
+}
+"""
+# Whole places: their middle and how many metres the picture is high.
+const PLACES := {
+	"benches": [Vector2(-520, 690), 170.],
+	"pit": [Vector2(-140, 404), 170.],
+	"canyon": [Vector2(520, 1920), 300.],
+	"rim": [Vector2(-1339, 317), 420.],
+}
 # Where to look for the steepest place, how far around it, and how many metres the picture is high.
 const SIGHTS := {
 	"mesa": [Rect2(-500, 1260, 1600, 940), 30., 50.],
@@ -28,6 +43,8 @@ var isle = preload("res://tests/IslandFixture.cs").new()
 var g
 var lens: Camera3D
 var skin: ShaderMaterial
+var plain: Shader
+var lit: Shader
 var checks := 0
 var failures := 0
 
@@ -115,9 +132,65 @@ func apart(from: PackedFloat32Array, to: PackedFloat32Array, wide: float, most: 
 	return found
 
 
+# Tells the ground where the rider is.
+func stand(at: Vector2):
+	g.fields[0].position = Vector3(at.x, 0., at.y)
+	g.fields[0].bind_surface("patch_center", at)
+
+
+# How much of a place looks different from there than from 120 m, in hundredths of the picture.
+func fold(name: String, lean: bool, turn: float):
+	skin.shader = lit
+	var at: Vector2 = PLACES[name][0]
+	var high: float = PLACES[name][1]
+	var way := Vector2.from_angle(turn)
+	var middle := Vector3(at.x, isle.Height(at), at.y)
+	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	lens.size = high
+	lens.far = 4000.
+	lens.global_transform = Transform3D(Basis(), middle + Vector3(-way.x, .55, -way.y) * 700.).looking_at(middle)
+	skin.set_shader_parameter("facing_light", (lens.global_basis.x + .7 * Vector3.UP).normalized())
+	var ways := [600., 500., 400., 320., 250., 200., 160.]
+	var shots := []
+	for far in ways + [120.]:
+		stand(at - way * far)
+		for i in 2:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image: Image = lens.get_viewport().get_texture().get_image()
+		image.convert(Image.FORMAT_L8)
+		shots.append(image)
+		if option("stills", "") != "":
+			image.save_jpg("%s/%s%s-%d-%03d.jpg" % [option("stills", ""), name, "-lean" if lean else "", rad_to_deg(turn), far], .9)
+	var worst := 0.
+	var worst_at := 0.
+	var table := ""
+	for i in ways.size():
+		# As many lines as the rider would see of it from there.
+		var lines := mini(shots[i].get_height(), int(high * FOCAL / ways[i]))
+		var seen := []
+		for image in [shots[i], shots[-1]]:
+			var small: Image = image.duplicate()
+			small.resize(lines * image.get_width() / image.get_height(), lines, Image.INTERPOLATE_TRILINEAR)
+			seen.append(small.get_data())
+		var other := 0
+		for k in seen[0].size():
+			other += int(absi(seen[0][k] - seen[1][k]) > 30)
+		var share: float = 100. * other / seen[0].size()
+		table += " %d m %.1f," % [ways[i], share]
+		if share > worst:
+			worst = share
+			worst_at = ways[i]
+	checks += 1
+	if worst > FOLDS * (2. if lean else 1.):
+		failures += 1
+		printerr("FAIL %s folds" % name)
+	print("%s%s seen towards %d: up to %.1f %% look different, at %d m.%s" % [name, " lean" if lean else "", rad_to_deg(turn), worst, worst_at, table])
+
+
 func measure(name: String, lean: bool, side: bool):
-	var field = g.fields[0]
 	var at := find(name)
+	skin.shader = plain
 	var way := rise(at, 5.).normalized()
 	# Up to the rim, where the wall ends against the sky.
 	for i in 40:
@@ -138,7 +211,7 @@ func measure(name: String, lean: bool, side: bool):
 	var edges := []
 	var far := 600.
 	while far > 20.:
-		field.position = Vector3(at.x - way.x * far, 0., at.y - way.y * far)
+		stand(at - way * far)
 		await process_frame
 		edges.append(await outline(high))
 		ways.append(far)
@@ -208,25 +281,30 @@ func run():
 	env.ssao_enabled = false
 	env.ssil_enabled = false
 	for node in g.find_children("*", "GeometryInstance3D", true, false):
-		if node != g.fields[0]:
+		if node != g.fields[0] and node.material_override != g.fields[0].material:
 			node.layers = 0
 	# The ground without light, and only around the place that is measured.
 	skin = g.fields[0].material
 	var code: String = skin.shader.code
 	var start := code.find("void fragment(){")
 	var end := code.find("\n}", start) + 3
-	code = (code.substr(0, start) + PLAIN + code.substr(end)).replace("outside_view(p-", "false && outside_view(p-")
+	code = (code.substr(0, start) + "@" + code.substr(end)).replace("outside_view(p-", "false && outside_view(p-")
 	var finish := code.find("void light(){")
-	code = code.substr(0, finish).replace("cull_back", "cull_disabled").replace("shader_type spatial;", "shader_type spatial;\nrender_mode unshaded;\nuniform vec4 sight;\nuniform vec2 facing_way;")
-	var plain := Shader.new()
-	plain.code = code
-	skin.shader = plain
-	var parts := Array(OS.get_cmdline_user_args()).filter(func(a): return SIGHTS.has(a))
-	for name in parts if parts else SIGHTS.keys():
+	code = code.substr(0, finish).replace("cull_back", "cull_disabled").replace("shader_type spatial;", "shader_type spatial;\nrender_mode unshaded;\nuniform vec4 sight;\nuniform vec2 facing_way;\nuniform vec3 facing_light;")
+	plain = Shader.new()
+	plain.code = code.replace("@", PLAIN)
+	lit = Shader.new()
+	lit.code = code.replace("@", LIT)
+	var parts := Array(OS.get_cmdline_user_args()).filter(func(a): return SIGHTS.has(a) or PLACES.has(a))
+	for name in parts if parts else SIGHTS.keys() + PLACES.keys():
 		for lean in [false, true] if "both" in OS.get_cmdline_user_args() else ["lean" in OS.get_cmdline_user_args()]:
 			g.fields[0].detail(lean)
 			if option("rings", "") != "":
 				g.fields[0].mesh = g.fields[0].Concentric(PackedInt32Array(Array(option("rings", "").split(",")).map(func(w): return int(w))), false)
+			if PLACES.has(name):
+				for turn in [0., 2.2, 4.3]:
+					await fold(name, lean, turn)
+				continue
 			# The lava cliff and the bank go on uphill. From the front they have no end against the sky.
 			for side in [true] if name in ["lava", "bank"] else [false, true]:
 				await measure(name, lean, side)

@@ -56,7 +56,7 @@ public partial class RideAtlas
             pen.Label(523, y + (focused ? 28 : 20), distance, focused ? 18 : 16, selected ? Black : Dim, align: 2);
         }
         if (focused) return;
-        string dailyLabel = day == daily ? "COMPLETE" : Invariant($"{daily_air:F1} S AIR     +75 CR");
+        string dailyLabel = day == daily ? "COMPLETE" : Invariant($"{daily_air:F1} S AIR");
         pen.Label(74, 687, $"DAILY    /    {dailyLabel}", 27, Amber, true);
         string vehicle = RideGame.RIDES[m.kind].AsString().ToUpperInvariant();
         pen.Label(74, 724, Invariant($"{vehicle}    /    {xp[m.kind] / Mile:F1} MI      •      {calls} RECOVERIES"), 19, Cyan, maxWidth: 460);
