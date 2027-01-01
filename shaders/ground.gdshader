@@ -463,13 +463,14 @@ void fragment(){
 
 	// Sort the materials. Fray the wide borders of the survey, then let the
 	// stronger share win, so grass ends in tufts and rock breaks through sand.
+	// One that is not there must stay out of it: where it won, nothing covered the ground.
 	float fray=.5*(mineral-.5)+.45*(fleck-.5)+1.5*open.shade+.45*coarse*(bed_noise(p*3.7+fleck)-.5);
 	float speck=.4*(mantle-.5)-1.3*open.shade+1.4*rock.shade+.6*coarse*(bed_noise(p*2.3+31.)-.5);
-	vec4 soft=land.soft+4.*land.soft*(1.-land.soft)*vec4(fray,speck,-speck,-fray);
-	vec4 hard=land.hard+4.*land.hard*(1.-land.hard)*vec4(speck,fray,-fray,-speck);
+	vec4 soft=mix(vec4(-9.),land.soft+4.*land.soft*(1.-land.soft)*vec4(fray,speck,-speck,-fray),step(.004,land.soft));
+	vec4 hard=mix(vec4(-9.),land.hard+4.*land.hard*(1.-land.hard)*vec4(speck,fray,-fray,-speck),step(.004,land.hard));
 	float top=max(max(max(soft.x,soft.y),max(soft.z,soft.w)),max(max(hard.x,hard.y),max(hard.z,hard.w)))-mix(.16,.5,smoothstep(.02,2.,texel));
-	soft=max(vec4(0.),soft-top)*step(.004,land.soft);
-	hard=max(vec4(0.),hard-top)*step(.004,land.hard);
+	soft=max(vec4(0.),soft-top);
+	hard=max(vec4(0.),hard-top);
 	float whole=1./max(.0001,dot(soft+hard,vec4(1.)));
 	whole*=1.-hewn_part-grown_part;
 	soft*=whole;

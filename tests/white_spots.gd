@@ -1,9 +1,9 @@
 extends SceneTree
-# Looks for pixels that are no number, below zero or absurdly bright, before glow spreads
-# them into white spots. Needs a real renderer. Rides past every ground, rock, tree and wave
+# Looks for pixels that are no number, below zero, absurdly bright or without any colour,
+# before glow spreads them into white spots. Needs a real renderer. Rides past every ground, rock, tree and wave
 # with a low camera and names the shader behind each find. "guard" puts broken pixels into
 # the finished picture and looks whether they stay as small as they are.
-# godot -s tests/white_spots.gd -- [guard] [trails] [sea] [storm] [seed=1] [views=60] [limit=30000]
+# godot -s tests/white_spots.gd -- [guard] [borders] [trails] [sea] [storm] [seed=1] [views=60] [limit=30000]
 const Game = preload("res://src/main.tscn")
 const Bad = preload("res://tests/fixtures/bad_pixels.gd")
 var isle = preload("res://tests/IslandFixture.cs").new()
@@ -127,6 +127,35 @@ func visit(label: String, at: Vector2, heading: float, views: int, sea := false)
 		print(line)
 
 
+# The feet of the rocks on the red beach, where sand and stone share the ground by halves.
+# Seen without light, because haze and shine hide that a shader gave the ground no colour.
+func borders():
+	bad.bare = true
+	lens.get_viewport().debug_draw = Viewport.DEBUG_DRAW_UNSHADED
+	root.set_meta("blind", true)
+	g.riders[0].spawn(Vector2(585, 2370), 1.9)
+	await step(14)
+	root.set_meta("blind", false)
+	g.sand.sky_offset = 344. - g.sand.clock
+	for turn in [1.57, 1.8, 2.05]:
+		g.update_scene(0.)
+		var eye := Vector3(600., g.sand.height(600., 2395.) + 1.8, 2395.)
+		lens.global_transform = Transform3D(Basis.from_euler(Vector3(-.12, -turn - PI / 2., 0.)), eye)
+		lens.fov = 15.
+		for i in 4:
+			await process_frame
+		var name := "border %.2f" % turn
+		await look(name)
+		var found: Array = await answer(name)
+		checks += 1
+		failures += int(found[0] + found[1] > 0)
+		if found[0] + found[1] > 0:
+			print("FAIL %s: %d pixels without a colour, first at %s" % [name, found[0] + found[1], found[3][0][0]])
+	g.sand.sky_offset = 0.
+	lens.get_viewport().debug_draw = Viewport.DEBUG_DRAW_DISABLED
+	bad.bare = false
+
+
 func picture() -> Image:
 	for i in 4:
 		await process_frame
@@ -205,7 +234,7 @@ func run():
 	lens = g.cameras[0]
 	var parts := Array(args).filter(func(a): return not "=" in a)
 	if parts.is_empty():
-		parts = ["guard", "trails", "sea", "storm"]
+		parts = ["guard", "borders", "trails", "sea", "storm"]
 	if "guard" in parts:
 		parts.erase("guard")
 		await hold()
@@ -216,6 +245,9 @@ func run():
 	# Whatever glow, bounced light and the guard of the whole picture would do comes after this.
 	g.desert.env.glow_enabled = false
 	g.desert.env.ssil_enabled = false
+	if "borders" in parts:
+		parts.erase("borders")
+		await borders()
 	var total := int(option("views", "60"))
 	for part in parts:
 		var before := failures

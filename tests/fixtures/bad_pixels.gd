@@ -1,12 +1,13 @@
 extends CompositorEffect
 # Counts the pixels of a finished picture that are no number, infinite, below zero or
-# brighter than `limit`, before glow and tone mapping hide where they came from.
+# brighter than `limit`, before glow and tone mapping hide where they came from. With `bare`
+# also those that are black, where a shader has left the ground without a colour.
 const KEEP := 64
 const CODE := """#version 450
 layout(local_size_x=8,local_size_y=8) in;
 layout(rgba16f,set=0,binding=0) uniform readonly image2D picture;
 layout(set=0,binding=1,std430) buffer Found {uint lost,bright,most,count;uvec4 spots[];};
-layout(push_constant) uniform Limit {float limit;uint keep;};
+layout(push_constant) uniform Limit {float limit;uint keep;float least;};
 void main(){
 	ivec2 at=ivec2(gl_GlobalInvocationID.xy);
 	if(any(greaterThanEqual(at,imageSize(picture))))return;
@@ -15,13 +16,14 @@ void main(){
 	bool bad=any(greaterThanEqual(floatBitsToUint(c)&0x7fffffffu,uvec3(0x7f800000u)));
 	float top=max(c.r,max(c.g,c.b)),low=min(c.r,min(c.g,c.b));
 	if(!bad)atomicMax(most,floatBitsToUint(max(top,0.)));
-	if(!bad && top<=limit && low>-.01)return;
+	if(!bad && top<=limit && low>-.01 && top>least)return;
 	if(bad)atomicAdd(lost,1u);
 	else atomicAdd(bright,1u);
 	uint slot=atomicAdd(count,1u);
 	if(slot<keep)spots[slot]=uvec4(at,bad?1u:0u,floatBitsToUint(low<=-.01?low:top));
 }"""
 var limit := 40.
+var bare := false
 # Asked for before a frame is drawn, answered a few frames later under the same name.
 var ask := ""
 var answers := {}   # Name to [no numbers, too bright or below zero, brightest, [[pixel, is no number, value]…]]
@@ -57,9 +59,10 @@ func _render_callback(_type: int, data: RenderData):
 	found.binding = 1
 	found.add_id(store)
 	var push := PackedByteArray()
-	push.resize(8)
+	push.resize(12)
 	push.encode_float(0, limit)
 	push.encode_u32(4, KEEP)
+	push.encode_float(8, 1e-3 if bare else -1.)
 	var list := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(list, _pipe)
 	rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_shader, 0, [look, found]), 0)
