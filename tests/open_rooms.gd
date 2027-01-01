@@ -130,7 +130,7 @@ func away():
 		expect(Vector2(m.p.x,m.p.z).distance_to(origin)<19.,"restart uses original drop")
 		# A fall is no jump to another place, so nobody drops out of a challenge.
 		var epoch:int=b.session.epoch
-		m._crash(Vector3.ZERO,Vector3.ZERO)
+		m.physics.Crash(Vector3.ZERO,Vector3.ZERO)
 		b.press(-2,"reset")
 		for tick in ceili(spec.MachineThrowTime*120.)+1:
 			b.advance(1./120.,[[0.,0.,0.,0.,0.,false]])
@@ -193,7 +193,7 @@ func driving():
 	b.session._frame(b,PackedByteArray([1,0])+a.session.frame(own))
 	var seen=b.session.peers[1].model
 	expect(own.v.length()>8. and seen.p.distance_to(own.p)<.01 and seen.basis.z.dot(own.basis.z)>.999,"the other rider is seen where they are")
-	expect(own.gear>1 and seen.gear==own.gear and absf(seen.steer-own.steer)<.001,"in their gear, with their bars")
+	expect(own.gear>1 and seen.gear==own.gear and absf(seen.physics.Steer-own.physics.Steer)<.001,"in their gear, with their bars")
 	leave(a)
 	leave(b)
 

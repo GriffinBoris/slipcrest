@@ -105,7 +105,7 @@ func attachment():
 	b.spawn(Vector2(-1.86, 0.))
 	line.toggle(pair, 0)
 	check(line.attached and line.reason == "", "lateral reattachment clears old failure")
-	b._crash(Vector3.BACK * 8., Vector3.ZERO)
+	b.physics.Crash(Vector3.BACK * 8., Vector3.ZERO)
 	line.step(pair, DT)
 	check(not line.attached and "crash" in line.reason, "automatic crash release")
 	webbing.free()

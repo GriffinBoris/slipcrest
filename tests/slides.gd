@@ -58,7 +58,7 @@ func step(m, gas: float, stick := 0., lever := false):
 
 # Positive when the tail hangs out of a right-hand bend.
 func slip(m) -> float:
-	return rad_to_deg(m.slip_angle)
+	return rad_to_deg(m.physics.SlipAngle)
 
 
 func hold(m, speed: float) -> float:
@@ -97,7 +97,7 @@ func drift(kind: int):
 			swung.append(slip(m))
 			if i > 60:
 				fastest = maxf(fastest, (slip(m) - swung[i - 30]) / .25)
-				against = maxf(against, rad_to_deg(m.steer))
+				against = maxf(against, rad_to_deg(m.physics.Steer))
 			if i >= 84:
 				mean[lever] += slip(m) / 120.
 		expect(fastest < 75., kind, "the slide builds up in plain sight, %.0f degrees a second" % fastest)

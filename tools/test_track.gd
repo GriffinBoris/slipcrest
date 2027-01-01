@@ -77,9 +77,9 @@ func launch(speed: float, at := Vector2.ZERO):
 	m.spawn(Vector2(-380., 0.) if bed is Pool else at, PI / 2. if bed is Pool else 0.)
 	m.v = m.basis.z * speed
 	m.gear = 2
-	while m.gear < 6 and speed / m.wheels[-1].radius * m.ratios[m.gear] * m.gearing * 9.55 > 8800.: m.gear += 2
+	while m.gear < 6 and speed / m.wheels[-1].radius * m.ratios[m.gear] * m.physics.Gearing * 9.55 > 8800.: m.gear += 2
 	for w in m.wheels: w.speed = speed / w.radius
-	m.engine_omega = maxf(147., speed / m.wheels[-1].radius * m.ratios[m.gear] * m.gearing)
+	m.physics.Omega = maxf(147., speed / m.wheels[-1].radius * m.ratios[m.gear] * m.physics.Gearing)
 
 
 func step(gas := 0., brake := 0., stick := 0., lean := 0., lever := false, tilt := 0.):

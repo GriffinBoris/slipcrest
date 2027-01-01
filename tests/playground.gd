@@ -89,7 +89,7 @@ func run():
 	drive(g, 5.)
 	var fell: Vector3 = g.riders[0].p
 	var reached: int = ev.run[0].next
-	g.riders[0]._crash(Vector3.ZERO, Vector3.ZERO)
+	g.riders[0].physics.Crash(Vector3.ZERO, Vector3.ZERO)
 	g.press(-2, "reset")
 	drive(g, spec.MachineThrowTime + DT, IDLE)
 	expect(g.riders[0].disabled == 0. and not ev.run[0].invalid and ev.run[0].next == reached
@@ -217,7 +217,7 @@ func run():
 	g.press(-2, "shift_up")
 	expect(g.riders[0].gear == 2, "manual shift")
 	g.advance(DT, [[1., 0., 0., 0., 0., false, Vector2.ZERO, false, true]])
-	expect(g.riders[0].clutch == 0., "disconnect clutch")
+	expect(g.riders[0].physics.Clutch == 0., "disconnect clutch")
 	g.garage()
 	var survey = preload("res://tests/IslandFixture.cs").new()
 	for distance in 3:

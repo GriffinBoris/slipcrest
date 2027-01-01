@@ -51,7 +51,7 @@ func machine(kind: int, loose := .82):
 # Joules for every kilogram.
 func energy(m) -> float:
 	var local: Vector3 = m.basis.transposed() * m.spin
-	return .5 * (m.v.length_squared() + local.dot(m.inertia * local) / m.mass) + 9.81 * m.p.y
+	return .5 * (m.v.length_squared() + local.dot(m.physics.Inertia * local) / m.mass) + 9.81 * m.p.y
 
 
 # How far the skid plate or the roof is under the sand.

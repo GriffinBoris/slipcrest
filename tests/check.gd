@@ -127,7 +127,7 @@ func test_controls(s, quad):
 	var then = m.wheels.back().speed
 	for i in 43:
 		m.step(DT, 0., 0., .52, 0., 0., true)
-	expect(m.drift > .82 and absf(m.wheels.back().speed) < absf(then), "handbrake")
+	expect(m.physics.Drift > .82 and absf(m.wheels.back().speed) < absf(then), "handbrake")
 
 
 func test_jumps(quad):
@@ -171,13 +171,13 @@ func test_jumps(quad):
 				chain_error = maxf(
 					chain_error, absf(tip.distance_to(Vector3(.098, .414, -.156)) - .04)
 				)
-		if m.launch_count > last:
-			last = m.launch_count
+		if m.physics.LaunchCount > last:
+			last = m.physics.LaunchCount
 			# An ATV can bounce once more off its springs.
 			if m.last_distance < 20.:
 				continue
 			expect(
-				absf(m.jump_origin.z - (66. + 100. * flights)) < 5. and m.last_distance < 50. and m.last_peak < 3.5,
+				absf(m.physics.JumpOrigin.z - (66. + 100. * flights)) < 5. and m.last_distance < 50. and m.physics.LastPeak < 3.5,
 				"one flight from each of the four brinks"
 			)
 			flights += 1
@@ -185,15 +185,15 @@ func test_jumps(quad):
 				"  ",
 				"ATV" if quad else "MX",
 				" jump ",
-				m.launch_count,
-				"  %.1f m / %.2f s, %.1f m up from %.0f" % [m.last_distance, m.last_air, m.last_peak, m.jump_origin.z]
+				m.physics.LaunchCount,
+				"  %.1f m / %.2f s, %.1f m up from %.0f" % [m.last_distance, m.last_air, m.physics.LastPeak, m.physics.JumpOrigin.z]
 			)
 		if m.p.z > 425.:
 			break
 	if not quad:
 		expect(brake_error < .001, "caliper stays on the moving hub without spinning")
 		expect(chain_error < .001, "both chain runs follow the sprockets throughout suspension travel")
-	expect(m.dust_load > 0. and m.dust_load < 1., "wheel work leaves dust on the chassis")
+	expect(m.physics.Dust > 0. and m.physics.Dust < 1., "wheel work leaves dust on the chassis")
 	expect(axle_error < .001 and max_error < .0001, "wheel centre, grip and peg constraints")
 	expect(max_compression > .085, "suspension compresses on touchdown")
 	expect(
@@ -229,12 +229,12 @@ func test_earthworks(quad):
 		m.step(DT, 1., 1., 0., 0., 0., false)
 		s.settle(DT)
 		if i == 119:
-			depth = m.rut_depth
+			depth = m.physics.RutDepth
 		if i == 239:
 			expect(m.digging and absf(m.p.z) < .45 and absf(m.p.x) < .1, "front brake holds while digging")
 		# Sand runs back under a wheel in its hole, so one tick says little. Once it is
 		# deep enough the tread climbs out of it against the brake.
-		deep = maxf(deep, m.rut_depth)
+		deep = maxf(deep, m.physics.RutDepth)
 	expect(deep > depth + .075 and deep > .30, "continued excavation beyond old range")
 	expect(s.tossed > .0 and s.shifted > .08, "wheel throws excavated sand")
 	# Let the disturbed slope settle when the source of shear stops.

@@ -37,30 +37,30 @@ func test_rotor(s: Sand, kind: int):
 	s.reseed(0)
 	var m = MachineApi.Create(s, kind, [0, 0, 0, 0])
 	var heavy = MachineApi.Create(s, kind)
-	heavy.engine_inertia *= 3.
+	heavy.physics.EngineInertia *= 3.
 	for vehicle in [m, heavy]:
 		vehicle.spawn(Vector2.ZERO)
 		vehicle.p.y += 40.
 		vehicle.step(DT, 1., 0., 0., 0., 0., false)
-	expect(m.pressure == 0 and m.contact_area == 1., "legacy setup defaults")
-	expect(m.clutch > 0. and m.clutch < .5 and m.shaft_torque > 0., "progressive take-up")
+	expect(m.pressure == 0 and m.physics.ContactArea == 1., "legacy setup defaults")
+	expect(m.physics.Clutch > 0. and m.physics.Clutch < .5 and m.shaft_torque > 0., "progressive take-up")
 	for tick in 18:
 		for vehicle in [m, heavy]:
 			vehicle.step(DT, 1., 0., 0., 0., 0., false)
 	expect(m.rpm > heavy.rpm + 100., "larger flywheel gains speed more slowly")
 	for tick in 72:
 		m.step(DT, 1., 0., 0., 0., 0., false)
-	expect(m.clutch > .95 and m.shaft_torque > 0., "drive through clutch")
-	var before = m.engine_omega
+	expect(m.physics.Clutch > .95 and m.shaft_torque > 0., "drive through clutch")
+	var before = m.physics.Omega
 	for tick in 60:
 		m.step(DT, 0., 0., 0., 0., 0., false)
-	expect(m.engine_omega < before and m.engine_omega >= spec.MachineIdle and m.shaft_torque < 0., "closed throttle decay holds the wheels back")
+	expect(m.physics.Omega < before and m.physics.Omega >= spec.MachineIdle and m.shaft_torque < 0., "closed throttle decay holds the wheels back")
 	s.reseed(0)
 	m.spawn(Vector2.ZERO)
 	for tick in 60:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 		s.settle(DT)
-	expect(m.clutch == 0. and m.shaft_torque == 0., "clutch disengages at idle")
+	expect(m.physics.Clutch == 0. and m.shaft_torque == 0., "clutch disengages at idle")
 
 
 func test_flight(s: Sand, kind: int):
@@ -73,8 +73,8 @@ func test_flight(s: Sand, kind: int):
 		m.v.z = 18.
 		m.gear = 4
 		m.grounded = false
-		m.engine_omega = 700.
-		m.rpm = m.engine_omega * spec.MachineRpmPerRad
+		m.physics.Omega = 700.
+		m.rpm = m.physics.Omega * spec.MachineRpmPerRad
 		for w in m.wheels:
 			w.speed = 35.
 		for tick in 20:
@@ -141,7 +141,7 @@ func test_rescue(s: Sand, kind: int):
 			expect(m.bogged and m.p.distance_to(start) < .35, "no instant extraction")
 	expect(not m.bogged and (m.p - start).dot(direction) > 2., "tow draws chassis free")
 	m.recover()
-	expect(m.bog_level == 0. and m.clutch == 0., "recovery reset")
+	expect(m.physics.BogLevel == 0. and m.physics.Clutch == 0., "recovery reset")
 
 
 func test_bog():
@@ -152,9 +152,9 @@ func test_bog():
 		m.step(DT, 1., 1., 0., 0., 0., false)
 		s.settle(DT)
 		if tick == 959:
-			expect(not m.bogged and m.bog_level < .65, "short burn remains recoverable")
-	print("  A quad digs for nineteen seconds: %.2f m deep, stuck by %.2f, %.2f m off" % [m.rut_depth, m.bog_level, absf(m.p.z)])
-	expect(m.bog_level > .2 and m.rut_depth > .32 and absf(m.p.z) < .5, "long stationary shear buries axle")
+			expect(not m.bogged and m.physics.BogLevel < .65, "short burn remains recoverable")
+	print("  A quad digs for nineteen seconds: %.2f m deep, stuck by %.2f, %.2f m off" % [m.physics.RutDepth, m.physics.BogLevel, absf(m.p.z)])
+	expect(m.physics.BogLevel > .2 and m.physics.RutDepth > .32 and absf(m.p.z) < .5, "long stationary shear buries axle")
 	m.bury_for_rescue()
 	expect(m.bogged, "sits in a pit")
 	for tick in 260:
@@ -163,4 +163,4 @@ func test_bog():
 	expect(not m.bogged and m.p.z > 2., "climbs out on full throttle")
 	m.bury_for_rescue()
 	m.recover()
-	expect(not m.bogged and m.bog_level == 0., "manual rescue available")
+	expect(not m.bogged and m.physics.BogLevel == 0., "manual rescue available")

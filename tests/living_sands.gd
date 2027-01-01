@@ -133,7 +133,7 @@ func garage():
 	for item in spec.WorkshopLabels:
 		g.customize(item,1)
 	var m = g.riders[0]
-	expect(m.wear and m.paddle<1. and m.coupling>0. and m.livery==1,"setup reaches chassis")
+	expect(m.wear and m.paddle<1. and m.physics.Coupling>0. and m.livery==1,"setup reaches chassis")
 	expect(m.dyno(6800.).x > MachineApi.Create(g.sand,4).dyno(6800.).x,"dyno reflects installed turbo")
 	g.close_shop()
 	g.customize("Build slot",-1)

@@ -94,9 +94,9 @@ func run(s: Lane, kind: int, turn: float, slide: bool) -> Dictionary:
 			result.entry = rad_to_deg(course)
 		if i < 228:
 			result.path = rad_to_deg(course)
-			result.lock = maxf(result.lock, rad_to_deg(-m.steer))
+			result.lock = maxf(result.lock, rad_to_deg(-m.physics.Steer))
 			if i > 60:
-				result.against = maxf(result.against, rad_to_deg(m.steer))
+				result.against = maxf(result.against, rad_to_deg(m.physics.Steer))
 			result.peak = maxf(result.peak, slip)
 			result.speed = m.v.length()
 			if slip > 9.:

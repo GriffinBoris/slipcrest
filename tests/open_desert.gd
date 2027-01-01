@@ -242,10 +242,10 @@ func menu_and_map():
 	m.wheels[-1].tread_loss = .31
 	m.temperature = 147.
 	m.step(DT,1.,0.,0.,0.,0.,false)
-	expect(m.cutout>0. and m.wheels[0].bend>.5,"thermal cutout and damaged wheel survive driving")
+	expect(m.physics.Cutout>0. and m.wheels[0].bend>.5,"thermal cutout and damaged wheel survive driving")
 	atlas.sample = 0.
 	atlas.step(g,DT)
-	expect(m.cutout==0. and m.wheels[0].bend==0. and m.wheels[-1].tread_loss==0. and m.damage==0.,"automatic service")
+	expect(m.physics.Cutout==0. and m.wheels[0].bend==0. and m.wheels[-1].tread_loss==0. and m.damage==0.,"automatic service")
 	expect(atlas.caches.size()==6,"six salvage sites")
 	var old: int = g.event.credits
 	m.spawn(atlas.caches[0])

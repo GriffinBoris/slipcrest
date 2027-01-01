@@ -84,7 +84,7 @@ func burnout(s: Patch, kind: int, rolling: bool):
 	for i in 90:
 		slip = advance(m, 1., 1.)
 	if not rolling:
-		expect(m.digging and absf(m.p.z) < .3 and m.rut_depth > .065, label + "dig in place")
+		expect(m.digging and absf(m.p.z) < .3 and m.physics.RutDepth > .065, label + "dig in place")
 		expect(slip > 9. and m.gear <= 3, label + "no shift into highway gears at rest")
 	elif kind in CAGED:
 		# Nobody in a cage holds the gas open against the brake at speed.

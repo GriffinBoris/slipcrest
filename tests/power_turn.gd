@@ -45,15 +45,15 @@ func corner(ground: Basin, kind: int, gas: float, speed := 11., lever := false) 
 		if i == 0:
 			soil = ground.shifted
 		if i >= 36 and i < 216:
-			var tread: float = m._axle_rate() * m.wheels.back().radius
+			var tread: float = m.physics.AxleRate * m.wheels.back().radius
 			tread_slip += (tread - m.v.dot(m.basis.z)) / 180.
-			yaw = maxf(yaw, rad_to_deg(m.slip_angle))
-			if rad_to_deg(m.slip_angle) > 8.:
+			yaw = maxf(yaw, rad_to_deg(m.physics.SlipAngle))
+			if rad_to_deg(m.physics.SlipAngle) > 8.:
 				duration += DT
 		if i == 215:
 			end_speed = m.v.length()
 			soil = ground.shifted - soil
-	expect(m.crash_count == 0 and absf(m.slip_angle) < .12, "recover on lift %d at %.1f" % [kind, speed])
+	expect(m.crash_count == 0 and absf(m.physics.SlipAngle) < .12, "recover on lift %d at %.1f" % [kind, speed])
 	events.free()
 	return {"slip": tread_slip, "angle": yaw, "duration": duration, "score": run.score, "soil": soil, "speed": end_speed}
 

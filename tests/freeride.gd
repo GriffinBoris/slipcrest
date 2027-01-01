@@ -68,7 +68,7 @@ func wheelie(s: Sand, model: int, catch_it: bool):
 		expect(peak > .4 and not m.crash_count, label + "holds its front up")
 	else:
 		expect(peak > 1.13 and m.crash_count == 1, label + "past balance point")
-		expect(overturned and m.crash_spin.x < -.5, label + "tumble continues backwards")
+		expect(overturned and m.physics.CrashSpin.x < -.5, label + "tumble continues backwards")
 	m.recover()
 	expect(m.stunt == "" and m.spin.is_zero_approx(), label + "reset")
 
@@ -94,7 +94,7 @@ func isolate(s: Dunes, axis: int):
 			m.step(DT, 0., 0., held.y, held.x, held.z, false)
 			rotation += (m.spin * m.basis)[axis] * DT
 		turned.append(rotation)
-		expect(m.flying and absf(m.basis.determinant() - 1.) < .00001, label + "orthonormal pose")
+		expect(m.physics.Flying and absf(m.basis.determinant() - 1.) < .00001, label + "orthonormal pose")
 		expect(absf(m.p.x - takeoff_x) < .001, label + "leaves its path alone")
 	print("  In the air the %sturns it by %.1f and %.1f rad in 2.4 s" % [label, turned[0], turned[1]])
 	expect(absf(turned[1]) > [TAU, .8, 3.][axis], label + "turns it")

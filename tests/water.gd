@@ -102,7 +102,7 @@ func hold(kind: int):
 			if not m.grounded: air += 1
 			if i==239: paces.append(pace(m))
 		paces.append(pace(m))
-		expect(air==0 and m.rut_depth==0. and draft(m)<(.8 if tread==0 else .5)*RADII[kind],NAMES[kind]+" rides on the water, not on the bed or through the air, %.0f cm deep"%(100.*draft(m)))
+		expect(air==0 and m.physics.RutDepth==0. and draft(m)<(.8 if tread==0 else .5)*RADII[kind],NAMES[kind]+" rides on the water, not on the bed or through the air, %.0f cm deep"%(100.*draft(m)))
 	var gain := -INF
 	for speed in [20.,28.,40.]:
 		var ride := launch(kind,3.,speed,PADDLES,[4,4])

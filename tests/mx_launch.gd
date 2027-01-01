@@ -36,7 +36,7 @@ func run():
 		var brake := 1. if i >= 32 and i < 236 else 0.
 		game.advance(DT, [[gas, brake, turn, 0., 0., false]])
 		if i == 235:
-			depth = bike.rut_depth
+			depth = bike.physics.RutDepth
 		if i % 4 != 3:
 			continue
 		game.update_scene(4. * DT)

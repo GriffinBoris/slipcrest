@@ -207,11 +207,11 @@ func slide_transition(s: Patch, kind: int):
 			expect(run.score == 0., label + "no points for ordinary cornering")
 		if i == 119:
 			expect(
-				m.powerslide == 0. and sideslip(m) > .12 and m.v.length() < 20.,
+				m.physics.Powerslide == 0. and sideslip(m) > .12 and m.v.length() < 20.,
 				label + "rear brake slides and slows without power"
 			)
 		if i > 119 and i < 330 and sideslip(m) > .15:
-			rolling_on = maxf(rolling_on, m.powerslide)
+			rolling_on = maxf(rolling_on, m.physics.Powerslide)
 		if i == 280:
 			expect(rolling_on > .8, label + "roll back on throttle")
 			expect(
@@ -224,7 +224,7 @@ func slide_transition(s: Patch, kind: int):
 	expect(m.crash_count == 0 and absf(sideslip(m)) < .06, label + "recovers after countersteering")
 	m.recover()
 	expect(
-		m.slide_control == 0. and m.powerslide == 0. and m.drift_angle() == 0.,
+		m.physics.SlideControl == 0. and m.physics.Powerslide == 0. and m.drift_angle() == 0.,
 		label + "recover clears slide"
 	)
 	event.free()
@@ -316,7 +316,7 @@ func high_speed(s: Patch):
 		for tick in 275:
 			m.step(DT, .84, 0., stick if tick > 34 else 0., 0., 0., false)
 			s.settle(DT)
-			lock = maxf(lock, -m.steer)
+			lock = maxf(lock, -m.physics.Steer)
 		var change := -atan2(m.v.x, m.v.z)
 		print(
 			(
@@ -358,7 +358,7 @@ func skid(s: Patch, direction: float, speed: float, soft := .86):
 	for i in 120:
 		m.step(DT, 0., 0., 0., 0., 0., false)
 		s.settle(DT)
-		grabbed = maxf(grabbed, m.side_load)
+		grabbed = maxf(grabbed, m.physics.SideLoad)
 		tipped = maxf(tipped, m.basis.x.y * direction)
 	var cut := 0.
 	var bank := 0.

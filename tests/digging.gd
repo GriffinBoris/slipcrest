@@ -57,7 +57,7 @@ func deep_cut(s: Sand):
 		s.settle(DT)
 		var tire = m.wheels.back()
 		if tire.contact:
-			depth = m.rut_depth
+			depth = m.physics.RutDepth
 			error = absf(s.offset(tire.hit.x, tire.hit.z) + depth)
 		if i == 0:
 			held = m.wheels[0].hit
@@ -92,7 +92,7 @@ func deep_cut(s: Sand):
 	)
 	expect(absf(settled.z) < .00001 and s.in_flight.is_empty(), "all the excavated sand lands")
 	m.recover()
-	expect(not m.bogged and not m.digging and m.bog_level == 0., "recover clears the buried state")
+	expect(not m.bogged and not m.digging and m.physics.BogLevel == 0., "recover clears the buried state")
 
 
 # Gas, front brake and full steer held for ten seconds. The tail swings round a
@@ -124,7 +124,7 @@ func donut(kind: int, side: float):
 		var gone: Vector3 = (m.p - start).slide(Vector3.UP)
 		expect(m.crash_count == 0 and gone.length() > 7., label + "drives out")
 		expect(m.v.normalized().dot(m.basis.z) > .95, label + "leaves the way it points")
-		expect(not m.digging and m.powerslide == 0., label + "releases on exit")
+		expect(not m.digging and m.physics.Powerslide == 0., label + "releases on exit")
 	s.loose = .3
 	s.grade = 0.
 	var wide: float = spin(s, kind, side, .15, 720).radius

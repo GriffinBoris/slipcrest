@@ -92,7 +92,7 @@ func run():
 				raw = maxf(raw, old.distance_to(local.p))
 			poses += 1
 		if t == 105:
-			predicted = b.sand.ticks < a.sand.ticks and b.sand.tiles.size() > 0 and local.rut_depth > 0.
+			predicted = b.sand.ticks < a.sand.ticks and b.sand.tiles.size() > 0 and local.physics.RutDepth > 0.
 		if t >= 239:
 			var exact: Vector3 = local.p
 			var pair: Array = b.session.pair(b)

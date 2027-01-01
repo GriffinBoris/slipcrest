@@ -22,7 +22,7 @@ func answer(bed, speed: float, c: Array) -> Vector3:
 		var on := float(i >= 12)
 		ride(bed, m, on * c[GAS], on * c[BRAKE], on * c[STICK], on * c[LEAN])
 		# Part of the lever's travel. The next tick lets go of a little.
-		if i >= 11: m.drift = c[LEVER] + 9. * DT if c[LEVER] > 0. else 0.
+		if i >= 11: m.physics.Drift = c[LEVER] + 9. * DT if c[LEVER] > 0. else 0.
 		if i == 29: before = m.v
 	var push: Vector3 = (m.v - before) / (18. * DT * 9.81)
 	return Vector3(push.z, push.x, m.spin.y)

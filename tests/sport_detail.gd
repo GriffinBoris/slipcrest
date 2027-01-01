@@ -104,7 +104,7 @@ func exercise(sand: Sand, model: int):
 	var original_hull := hull.transform
 	for stop in [-1., 1.]:
 		for lock in [-1., 0., 1.]:
-			m.bar_input = lock
+			m.physics.BarInput = lock
 			for tire in m.wheels:
 				tire.compression = (tire.travel if stop > 0. else 0.) - tire.sag
 				tire.angle = lock * 3.2

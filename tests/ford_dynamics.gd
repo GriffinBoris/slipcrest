@@ -39,7 +39,7 @@ func skim(model: int, immersion: float, inside: bool) -> Vector3:
 	for w in m.wheels: w.compression = -w.sag
 	m.v = Vector3(2.,-.25,12.)
 	m.step(DT,0.,0.,0.,0.,0.,false)
-	expect(m.physics.Contacts==0 and m.rut_depth==0.,"an airborne tire cannot cut the bed")
+	expect(m.physics.Contacts==0 and m.physics.RutDepth==0.,"an airborne tire cannot cut the bed")
 	return m.v
 
 
@@ -98,7 +98,7 @@ func ride(model: int, tread: int, depth: float, speed: float, test: int) -> floa
 		valid = m.p.is_finite() and m.v.is_finite() and m.spin.is_finite() and m.basis.is_finite()
 		pitch = maxf(pitch,absf(m.basis.z.y))
 		yaw = maxf(yaw,absf(m.spin.y))
-		cut = maxf(cut,m.rut_depth)
+		cut = maxf(cut,m.physics.RutDepth)
 		carried = maxf(carried,m.physics.Buoyed)
 		if not valid or m.disabled>0. or (test==STOP and m.v.length()<3.):
 			break

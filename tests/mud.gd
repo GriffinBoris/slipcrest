@@ -47,7 +47,7 @@ func step(ride: Array, gas: float, turn := 0., brake := 0., lever := false):
 	ride[0].settle(DT)
 
 func slip(m) -> float:
-	return absf(rad_to_deg(m.slip_angle))
+	return absf(rad_to_deg(m.physics.SlipAngle))
 
 func stop(kind: int, lift: float) -> float:
 	var ride := launch(kind,lift,14.)

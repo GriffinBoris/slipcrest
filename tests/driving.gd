@@ -86,7 +86,7 @@ func rolling(bed, speed: float, z := 0.):
 	m.v = Vector3(0., 0., speed)
 	m.gear = 2 if speed < 14. else 4
 	for w in m.wheels: w.speed = speed / w.radius
-	m.engine_omega = maxf(147., speed / m.wheels[-1].radius * m.ratios[m.gear] * m.gearing)
+	m.physics.Omega = maxf(147., speed / m.wheels[-1].radius * m.ratios[m.gear] * m.physics.Gearing)
 	return m
 
 
@@ -115,22 +115,22 @@ func full_lock():
 	var bed = sand(.4)
 	var m = rolling(bed, 5.)
 	for i in 60: ride(bed, m, .2, 0., 1.)
-	var lock := absf(m.steer)
+	var lock := absf(m.physics.Steer)
 	for speed in [15., 25.]:
 		m = rolling(bed, speed)
 		var least := lock
 		var widest := 0.
 		for i in 120:
 			ride(bed, m, 0., 0., 1., 0., true)
-			if i > 45: least = minf(least, absf(m.steer))
+			if i > 45: least = minf(least, absf(m.physics.Steer))
 			widest = maxf(widest, slide(m))
 		expect(lock > .3 and least > .98 * lock and widest > SWINGS[kind] and m.wheels[-1].speed * m.wheels[-1].radius < .75 * m.v.length(),
 			"full lock of %.2f, %.2f through a slide of %.0f degrees at %.0f m/s" % [lock, least, widest, speed])
 		var beyond := 0.
 		for i in 60:
 			ride(bed, m, 0., 0., 0.)
-			beyond = maxf(beyond, m.steer)
-		expect(beyond < .001 and absf(m.steer) < .01, "let go, the wheel goes to the middle and no further at %.0f m/s" % speed)
+			beyond = maxf(beyond, m.physics.Steer)
+		expect(beyond < .001 and absf(m.physics.Steer) < .01, "let go, the wheel goes to the middle and no further at %.0f m/s" % speed)
 
 
 # Tires alone turn a machine. It follows its front wheels round.
@@ -142,7 +142,7 @@ func slow_turn():
 	var ahead := 0.
 	for i in 240:
 		ride(bed, m, .35, 0., 1.)
-		var ideal: float = m.v.length() * tan(-m.steer) / m.wheelbase
+		var ideal: float = m.v.length() * tan(-m.physics.Steer) / m.wheelbase
 		turned -= m.spin.y * DT
 		asked += ideal * DT
 		ahead = maxf(ahead, -m.spin.y - ideal)
@@ -379,11 +379,11 @@ func stuck():
 	var m = rolling(bed, 0.)
 	m.bury_for_rescue()
 	m.bogged = false
-	m.bog_level = 0.
+	m.physics.BogLevel = 0.
 	for i in 960: ride(bed, m, 1., .6, 0.)
-	expect(m.bog_level > .15, "eight seconds in a pit, stuck by %.2f" % m.bog_level)
+	expect(m.physics.BogLevel > .15, "eight seconds in a pit, stuck by %.2f" % m.physics.BogLevel)
 	for i in 240: ride(bed, m, 1., 0., 0.)
-	expect(m.bog_level == 0. and not m.bogged, "ridden out it is free again")
+	expect(m.physics.BogLevel == 0. and not m.bogged, "ridden out it is free again")
 
 
 # Deeper paddles throw more and pull harder. Only the strongest engine spins the truck's,
@@ -454,7 +454,7 @@ func digging():
 		var hole := 0.
 		for i in 240:
 			ride(bed, m, 1., 1., 0.)
-			hole = maxf(hole, m.rut_depth)
+			hole = maxf(hole, m.physics.RutDepth)
 		var from: float = m.p.z
 		expect(hole > .09 and absf(from) < (.3 if kind == 0 else 2.2), "spinning on the spot digs in, %.2f m on %.2f, and moves it %.1f m" % [hole, soft, from])
 		for i in 240: ride(bed, m, 1., 0., 0.)
@@ -619,7 +619,7 @@ func record() -> Array:
 	for i in 480:
 		m.step(DT, .5 + .5 * sin(i * .021), maxf(0., sin(i * .013) - .7), sin(i * .017), .6 * cos(i * .031), 0., i % 200 > 170)
 		bed.settle(DT)
-	var out := [m.p, m.v, m.spin, m.basis, m.rpm, m.steer]
+	var out := [m.p, m.v, m.spin, m.basis, m.rpm, m.physics.Steer]
 	for w in m.wheels: out += [w.speed, w.compression, w.force, w.sink]
 	return out
 

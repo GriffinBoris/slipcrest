@@ -84,7 +84,7 @@ func ride(place: String, start: Vector2):
 				var p := cam.to_local(hub - Vector3.UP * w.radius)
 				var y := .5 + .5 * p.y / p.z / tan(deg_to_rad(cam.fov * .5))
 				bottom = maxf(bottom, y if p.z < -cam.near else INF)
-	expect(m.launch_count > 0 and not m.crash_count and samples > 20, place + " climb and land")
+	expect(m.physics.LaunchCount > 0 and not m.crash_count and samples > 20, place + " climb and land")
 	for i in views.size():
 		aim[i] /= maxi(1, samples)
 		expect(aim[i] > -3.5, place + " looks uphill in view %d" % i)

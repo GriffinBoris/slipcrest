@@ -49,11 +49,11 @@ func test_launch(kind: int):
 		m.step(DT, 1., 0., clampf(m.p.x * .03 + m.v.x * .1, -.3, .3), 0., 0., false)
 		sand.settle(DT)
 		if m.p.z < 425.:
-			starter = m.launch_count
+			starter = m.physics.LaunchCount
 			flight = m.best_air
 	expect(starter >= 4 and m.p.z > 425., "launch line for model " + str(kind))
 	expect(m.crash_count == 0 and flight > .82 and flight < 1.3, "stable neutral touchdown")
-	print("  Model %d, %d launches, %.2f s longest flight" % [kind, m.launch_count, m.best_air])
+	print("  Model %d, %d launches, %.2f s longest flight" % [kind, m.physics.LaunchCount, m.best_air])
 
 
 func test_balance(kind: int):
@@ -216,14 +216,14 @@ func test_crash(kind: int):
 	m.spawn(Vector2.ZERO)
 	# Only a throw with the rear brake held turns a machine right over in the air.
 	for i in 860:
-		m.step(DT, 1., 0., 0., 1. if i > 485 else 0., 0., i > 485 and m.flying)
+		m.step(DT, 1., 0., 0., 1. if i > 485 else 0., 0., i > 485 and m.physics.Flying)
 		s.settle(DT)
 		if m.disabled > 0.:
 			break
-	expect(m.crash_count == 1 and m.crash_velocity.length() > 12., "crash captures momentum")
+	expect(m.crash_count == 1 and m.physics.CrashVelocity.length() > 12., "crash captures momentum")
 	expect(m.disabled == spec.MachineCrashTime and m.stunt == "", "single release tick")
 	var start = m.p
-	var incoming = m.crash_velocity
+	var incoming = m.physics.CrashVelocity
 	var moved = s.shifted
 	var peak := 0.
 	var scrub := false
@@ -231,13 +231,13 @@ func test_crash(kind: int):
 		m.step(DT, 1., 1., 1., 1., 1., true)
 		s.settle(DT)
 		peak = maxf(peak, m.p.y - s.height(m.p.x, m.p.z))
-		scrub = scrub or m.scrub_velocity.length() > 1.5
+		scrub = scrub or m.physics.Scrub.length() > 1.5
 	# It cartwheels at 25 m/s. Standing on its tail puts the middle of the
 	# machine 1.2 m up, and a corner that digs in vaults it further.
 	expect(peak < 2.2, "soft sand absorbs the landing")
 	expect(scrub and s.shifted > moved, "tumbling chassis marks the sand")
 	expect(m.disabled > 0. and m.p.distance_to(start) > 1., "loose chassis carries momentum")
-	expect(m.v.length() < incoming.length() and m.crash_velocity == incoming, "skid dissipation")
+	expect(m.v.length() < incoming.length() and m.physics.CrashVelocity == incoming, "skid dissipation")
 	expect(m.p.y > s.height(m.p.x, m.p.z), "chassis stays above sand")
 	for i in 480:
 		m.step(DT, 0., 0., 0., 0., 0., false)
@@ -246,7 +246,7 @@ func test_crash(kind: int):
 	m.get_up()
 	m.step(DT, 0., 0., 0., 0., 0., false)
 	expect(m.disabled == 0. and m.parked and m.basis.y.y > .78, "gets up when asked")
-	expect(m.crash_count == 1 and m.crash_velocity == Vector3.ZERO, "reset clears ejection state")
+	expect(m.crash_count == 1 and m.physics.CrashVelocity == Vector3.ZERO, "reset clears ejection state")
 
 
 # An early press waits for the throw to end. Nobody has to press at all.
@@ -257,7 +257,7 @@ func test_rise(kind: int):
 		var m = MachineApi.Create(s, kind)
 		m.spawn(Vector2.ZERO)
 		m.v = Vector3(0., 0., 12.)
-		m._crash(m.v, Vector3.ZERO)
+		m.physics.Crash(m.v, Vector3.ZERO)
 		var down := 0
 		while m.disabled > 0. and down < 2400:
 			if pressed and down == 12:
@@ -268,7 +268,7 @@ func test_rise(kind: int):
 		var want: float = spec.MachineThrowTime if pressed else spec.MachineCrashTime
 		expect(absf(down * DT - want) < .03, "down for %.1f s, model %d" % [want, kind])
 		m.get_up()
-		m._crash(Vector3.ZERO, Vector3.ZERO)
+		m.physics.Crash(Vector3.ZERO, Vector3.ZERO)
 		for i in 240:
 			m.step(DT, 0., 0., 0., 0., 0., false)
 		expect(m.disabled > 0., "an old press does not count for the next fall")
@@ -280,7 +280,7 @@ func test_options(kind: int):
 	var trail = MachineApi.Create(terrain, kind, [2, 2, 1, 1])
 	var sprint = MachineApi.Create(terrain, kind, [1, 1, 2, 2])
 	expect(trail.sag > stock.sag and sprint.stiffness > stock.stiffness, "spring options")
-	expect(trail.gearing < stock.gearing and sprint.gearing > stock.gearing, "final drive options")
+	expect(trail.physics.Gearing < stock.physics.Gearing and sprint.physics.Gearing > stock.physics.Gearing, "final drive options")
 	expect(trail.pull < stock.pull and sprint.pull > stock.pull, "power map options")
 	var shifted: Array[float] = []
 	for vehicle in [trail, stock, sprint]:
@@ -303,7 +303,7 @@ func test_collision():
 	a.v.z = 19.
 	b.v.z = -18.
 	a.collide(b)
-	expect(a.crash_count == 1 and a.crash_velocity.z == 19., "impact before impulse")
+	expect(a.crash_count == 1 and a.physics.CrashVelocity.z == 19., "impact before impulse")
 	a.collide(b)
 	expect(a.crash_count == 1, "one handoff per crash")
 	a.recover()

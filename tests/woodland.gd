@@ -110,7 +110,7 @@ func survey(sand, seed_id:int) -> Vector4:
 
 func energy(m) -> float:
 	var local:Vector3 = m.basis.transposed()*m.spin
-	return .5*(m.mass*m.v.length_squared()+local.dot(m.inertia*local))
+	return .5*(m.mass*m.v.length_squared()+local.dot(m.physics.Inertia*local))
 
 
 func strike(sand,id:int,t:Vector4):
@@ -137,4 +137,4 @@ func strike(sand,id:int,t:Vector4):
 	m.p = root_pos+Vector3(0.,.74,-m.body_reach-m.body_radius-.87*t.w)
 	lab.Resolve(m)
 	expect(m.v.z<0 and m.v.length()<=3 and m.crash_count==1,"hard hit %d"%id)
-	expect(m.crash_velocity==axis*24.,"release preserves incoming velocity")
+	expect(m.physics.CrashVelocity==axis*24.,"release preserves incoming velocity")

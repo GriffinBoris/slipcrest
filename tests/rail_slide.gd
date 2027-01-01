@@ -110,7 +110,7 @@ func run():
 			settle.append(b-a)
 			total.append(b-t)
 			peak = maxi(peak,s.pending_slopes)
-			yaw = maxf(yaw,absf(rail.slip_angle))
+			yaw = maxf(yaw,absf(rail.physics.SlipAngle))
 			if i%2==0:
 				rig.sync(2.*DT)
 				for j in 4:

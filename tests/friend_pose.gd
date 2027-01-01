@@ -81,7 +81,7 @@ func ride(local: Machine, remote: Machine):
 			expect(remote.sand.touched == 0, label + "first moving sample is visual only")
 		matched = matched and remote.p.is_equal_approx(local.p) and remote.v == local.v
 		matched = matched and remote.basis.is_equal_approx(local.basis)
-		matched = matched and is_equal_approx(remote.steer, local.steer)
+		matched = matched and is_equal_approx(remote.physics.Steer, local.physics.Steer)
 		matched = matched and is_equal_approx(remote.throttle, local.throttle)
 		for j in local.wheels.size():
 			var src: Tire = local.wheels[j]
@@ -246,9 +246,9 @@ func deep_floor():
 	local.spawn(Vector2.ZERO)
 	local.step(DT, .3, 0., 0., 0., 0., false)
 	var frame = FriendPoseApi.encode(local)
-	expect(local.rut_depth > 15. and FriendPoseApi.apply(remote, frame, 1.), "rider visible in a shared deep trench")
-	expect(remote.p == local.p and remote.rut_depth == local.rut_depth, "shared depth survives pose encoding")
-	local.rut_depth = 60.
+	expect(local.physics.RutDepth > 15. and FriendPoseApi.apply(remote, frame, 1.), "rider visible in a shared deep trench")
+	expect(remote.p == local.p and remote.physics.RutDepth == local.physics.RutDepth, "shared depth survives pose encoding")
+	local.physics.RutDepth = 60.
 	expect(not FriendPoseApi.apply(remote, FriendPoseApi.encode(local), 1.), "reject invented depth on a real floor")
 	b.reseed(0)
 	expect(not FriendPoseApi.apply(remote, frame, 1.), "reject a buried chassis on uncut sand")

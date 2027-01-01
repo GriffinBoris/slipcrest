@@ -178,7 +178,7 @@ func run():
 	expect(guest.v.x > -.6 and host.impact > 0., "glancing contact transfers momentum")
 	expect(guest.v.distance_to(b.riders[0].v) < .001, "one collision impulse on each screen")
 	guest.v = Vector3(0., 0., 6.)
-	guest._crash(guest.v, Vector3.ZERO)
+	guest.physics.Crash(guest.v, Vector3.ZERO)
 	expect(sync_pair(a, b) and b.riders[0].disabled > 3., "crash and respawn clock")
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)

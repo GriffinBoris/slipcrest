@@ -55,29 +55,15 @@ public partial class Machine : RefCounted
     public int power;
     public int suspension;
     public int pressure;
-    public double contact_area
-    {
-        get => physics.ContactArea;
-    }
     public bool bogged
     {
         get => physics.Bogged;
         set => physics.Bogged = value;
     }
-    public double bog_level
-    {
-        get => physics.BogLevel;
-        set => physics.BogLevel = value;
-    }
     public double front_hold
     {
         get => physics.FrontHold;
         set => physics.FrontHold = value;
-    }
-    public double engine_omega
-    {
-        get => physics.Omega;
-        set => physics.Omega = value;
     }
     public double boost
     {
@@ -94,11 +80,6 @@ public partial class Machine : RefCounted
         get => physics.Paddle;
         set => physics.Paddle = value;
     }
-    public double coupling
-    {
-        get => physics.Coupling;
-        set => physics.Coupling = value;
-    }
     public double bump_rate
     {
         get => physics.BumpRate;
@@ -113,25 +94,10 @@ public partial class Machine : RefCounted
         get => physics.Wear;
         set => physics.Wear = value;
     }
-    public double cutout
-    {
-        get => physics.Cutout;
-        set => physics.Cutout = value;
-    }
     public double damage
     {
         get => physics.Damage;
         set => physics.Damage = value;
-    }
-    public double clutch_heat
-    {
-        get => physics.Heat;
-        set => physics.Heat = value;
-    }
-    public bool limp
-    {
-        get => physics.Limp;
-        set => physics.Limp = value;
     }
     public double temperature
     {
@@ -147,16 +113,6 @@ public partial class Machine : RefCounted
     {
         get => physics.ClutchPressed;
         set => physics.ClutchPressed = value;
-    }
-    public double clutch
-    {
-        get => physics.Clutch;
-        set => physics.Clutch = value;
-    }
-    public double engine_inertia
-    {
-        get => physics.EngineInertia;
-        set => physics.EngineInertia = value;
     }
     public double shaft_torque
     {
@@ -178,11 +134,6 @@ public partial class Machine : RefCounted
         set => physics.Watts = value;
     }
     public GArray ratios = RATIOS;
-    public double gearing
-    {
-        get => physics.Gearing;
-        set => physics.Gearing = value;
-    }
     public double throttle_rate
     {
         get => physics.ThrottleRate;
@@ -216,31 +167,6 @@ public partial class Machine : RefCounted
         get => physics.Stunt;
         set => physics.Stunt = value;
     }
-    public double touchdown
-    {
-        get => physics.Touchdown;
-        set => physics.Touchdown = value;
-    }
-    public Vector3 crash_velocity
-    {
-        get => physics.CrashVelocity;
-        set => physics.CrashVelocity = value;
-    }
-    public Vector3 crash_spin
-    {
-        get => physics.CrashSpin;
-        set => physics.CrashSpin = value;
-    }
-    public Vector3 scrub_velocity
-    {
-        get => physics.Scrub;
-        set => physics.Scrub = value;
-    }
-    public double side_load
-    {
-        get => physics.SideLoad;
-        set => physics.SideLoad = value;
-    }
     public double mass
     {
         get => physics.Mass;
@@ -248,10 +174,6 @@ public partial class Machine : RefCounted
     public double com
     {
         get => physics.Com;
-    }
-    public Vector3 inertia
-    {
-        get => physics.Inertia;
     }
     public Vector3 p
     {
@@ -284,15 +206,6 @@ public partial class Machine : RefCounted
         get => physics.Parked;
         set => physics.Parked = value;
     }
-    public double steer
-    {
-        get => physics.Steer;
-    }
-    public double bar_input
-    {
-        get => physics.BarInput;
-        set => physics.BarInput = value;
-    }
     public double throttle
     {
         get => physics.Throttle;
@@ -302,26 +215,6 @@ public partial class Machine : RefCounted
     {
         get => physics.Brake;
         set => physics.Brake = value;
-    }
-    public double drift
-    {
-        get => physics.Drift;
-        set => physics.Drift = value;
-    }
-    public double slide_control
-    {
-        get => physics.SlideControl;
-        set => physics.SlideControl = value;
-    }
-    public double powerslide
-    {
-        get => physics.Powerslide;
-        set => physics.Powerslide = value;
-    }
-    public double slip_angle
-    {
-        get => physics.SlipAngle;
-        set => physics.SlipAngle = value;
     }
     public double rpm
     {
@@ -353,11 +246,6 @@ public partial class Machine : RefCounted
         get => physics.LastDistance;
         set => physics.LastDistance = value;
     }
-    public Vector3 jump_origin
-    {
-        get => physics.JumpOrigin;
-        set => physics.JumpOrigin = value;
-    }
     public double impact
     {
         get => physics.Impact;
@@ -374,20 +262,10 @@ public partial class Machine : RefCounted
         set => physics.Disabled = value;
     }
     public bool can_rise => physics.CanRise;
-    public bool flying
-    {
-        get => physics.Flying;
-        set => physics.Flying = value;
-    }
     public double landing_time
     {
         get => physics.LandingTime;
         set => physics.LandingTime = value;
-    }
-    public double last_peak
-    {
-        get => physics.LastPeak;
-        set => physics.LastPeak = value;
     }
     public double max_speed
     {
@@ -399,40 +277,15 @@ public partial class Machine : RefCounted
         get => physics.CrashCount;
         set => physics.CrashCount = value;
     }
-    public int launch_count
-    {
-        get => physics.LaunchCount;
-        set => physics.LaunchCount = value;
-    }
-    public double ride_time
-    {
-        get => physics.RideTime;
-        set => physics.RideTime = value;
-    }
     public double gear_wait
     {
         get => physics.ShiftDelay;
         set => physics.ShiftDelay = value;
     }
-    public double pitch_input
-    {
-        get => physics.PitchInput;
-        set => physics.PitchInput = value;
-    }
-    public double lean_input
-    {
-        get => physics.LeanInput;
-        set => physics.LeanInput = value;
-    }
     public bool digging
     {
         get => physics.Digging;
         set => physics.Digging = value;
-    }
-    public double rut_depth
-    {
-        get => physics.RutDepth;
-        set => physics.RutDepth = value;
     }
     public double rut_gauge
     {
@@ -443,11 +296,6 @@ public partial class Machine : RefCounted
     {
         get => physics.Work;
         set => physics.Work = value;
-    }
-    public double dust_load
-    {
-        get => physics.Dust;
-        set => physics.Dust = value;
     }
     public double surface_pulse
     {
@@ -486,13 +334,8 @@ public partial class Machine : RefCounted
         livery = options[7].AsInt32();
         if (options.Count >= 10)
         {
-            inflate(options[8].AsInt32(), options[9].AsInt32());
+            physics.Inflate(options[8].AsInt32(), options[9].AsInt32());
         }
-    }
-
-    public void inflate(int front, int rear)
-    {
-        physics.Inflate(front, rear);
     }
 
     public string fault()
@@ -501,11 +344,11 @@ public partial class Machine : RefCounted
         {
             return "";
         }
-        if (cutout > 0.0)
+        if (physics.Cutout > 0.0)
         {
-            return string.Format(CultureInfo.InvariantCulture, "COOLING   {0:F1} S", cutout);
+            return string.Format(CultureInfo.InvariantCulture, "COOLING   {0:F1} S", physics.Cutout);
         }
-        if (limp)
+        if (physics.Limp)
         {
             return "LIMP MODE   /   SERVICE";
         }
@@ -517,7 +360,7 @@ public partial class Machine : RefCounted
                 return (w.front ? "FRONT" : "REAR") + " DAMPER   /   SERVICE";
             }
         }
-        if (clutch_heat > .72)
+        if (physics.Heat > .72)
         {
             return "CLUTCH HOT   /   LIFT";
         }
@@ -570,11 +413,6 @@ public partial class Machine : RefCounted
         return physics.Shift(direction);
     }
 
-    public double _axle_rate()
-    {
-        return physics.AxleRate;
-    }
-
     public void step(double dt, double gas, double stopping, double turn, double pitch, double roll, bool slide)
     {
         physics.Tick(sand.soil, dt, gas, stopping, turn, pitch, roll, slide);
@@ -588,10 +426,5 @@ public partial class Machine : RefCounted
     public void collide(Machine other)
     {
         physics.Resolve(other.physics);
-    }
-
-    public void _crash(Vector3 incoming, Vector3 rotation)
-    {
-        physics.Crash(incoming, rotation);
     }
 }
