@@ -12,14 +12,14 @@ namespace Slipcrest.World;
 public partial class Strewn : Node3D
 {
     /// <summary>What the survey knows of a place besides its height. Shares go from
-    /// zero to one, Inland counts metres from the shore, Track is the wear of a way and
-    /// Level the height of a lake or a swamp.</summary>
-    internal readonly record struct Land(Color Tint, float Sand, float Lava, float Sandstone, float Salt, float Wet, float Inland, float Track, float Gravel = 0, float Mud = 0, float Level = -64);
+    /// zero to one, Inland counts metres from the shore, Track is the wear of a way, Level the
+    /// height of a lake or a swamp and Swell the share of the ocean's waves that arrives.</summary>
+    internal readonly record struct Land(Color Tint, float Sand, float Lava, float Sandstone, float Salt, float Wet, float Inland, float Track, float Gravel = 0, float Mud = 0, float Level = -64, float Swell = 0);
 
     /// <summary>The same from the survey of the island.</summary>
     internal static Land Survey(double x, double z) => new(Island.Tint(x, z).SrgbToLinear(), (float)Island.Share(x, z, Soil.Sand), (float)Island.Share(x, z, Soil.Lava),
         (float)Island.Share(x, z, Soil.Sandstone), (float)Island.Share(x, z, Soil.Salt), (float)Island.Moisture(x, z), (float)Island.Inland(x, z), (float)Island.Wear(x, z),
-        (float)Island.Share(x, z, Soil.Gravel), (float)Island.Share(x, z, Soil.Mud), (float)Island.Standing(x, z));
+        (float)Island.Share(x, z, Soil.Gravel), (float)Island.Share(x, z, Soil.Mud), (float)Island.Standing(x, z), (float)Island.Swell(x, z));
 
     /// <summary>A place under consideration. Slope is the rise per metre, Down points
     /// down it and Draw is a number between zero and one that belongs to the square.</summary>
@@ -43,7 +43,7 @@ public partial class Strewn : Node3D
         new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
         new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f, Weight: 2300),
         new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true, Weight: 2300),
-        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Slope, .16) * Ledge(at) * .8, .8f, 1.7f, 1, .02f, .5f, true),
+        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Slope, .16) * Surf(at) * Group(at, .66, 11) * Band(at, 2.5, 3.9) * .8, .8f, 1.7f, 1, .02f, .5f, true),
         new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true, Weight: 650, Whole: true),
         new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true, Weight: 600),
         new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(3.2 * (Weeds(at) - .40), 0, 1), .62f, 1.55f, 1, .004f, .22f, true, Sea.High - .06),
@@ -56,20 +56,12 @@ public partial class Strewn : Node3D
         new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
         new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f, Weight: 800, Whole: true),
         // Blocks out in the surf, tall enough for waves to break on them.
-        new(["stone0", "stone1", "slab_leaning"], 5.5, (at, _) => at.Land.Sand * Open(at) * Group(at, .70, 13) * Band(at, -1.6, -.6) * Above(at.Land.Inland, -55) * .7, .8f, 2, 1, .12f, Weight: 2300)
+        new(["stone0", "stone1", "slab_leaning"], 5.5, (at, _) => at.Land.Sand * Surf(at) * Group(at, .70, 13) * Band(at, -1.6, -.6) * Above(at.Land.Inland, -55) * .7, .8f, 2, 1, .12f, Weight: 2300)
     ];
 
-    // Long Beach lies open to the ocean, from one cape to the other.
-    private static double Open(in Spot at) => Smooth(1500, 1900, at.X) * Smooth(-2100, -1750, at.Z) * Smooth(2300, 1950, at.Z);
-
-    // Rock of an old beach. On a quiet shore it lies bare in long bands along the water. On the
-    // open beach sand covers it wherever the waves run, which makes that strip so good to ride,
-    // and it shows in groups at the foot of the dunes.
-    private static double Ledge(in Spot at)
-    {
-        double bands = Above(Field(at.X, at.Z, 260, 5), .68) * Below(at.Height, .75) * Above(at.Height, -.5) * Above(at.Land.Inland, -30);
-        return Mix(bands, Group(at, .66, 11) * Band(at, 2.5, 3.9), Open(at));
-    }
+    // Where real waves arrive. They wash the rock of an old beach out of the sand, in groups at
+    // the foot of the dunes and never where one rides along the water. A quiet shore is all sand.
+    private static double Surf(in Spot at) => Smooth(.6, .7, at.Land.Swell);
 
     // Groups some thirty metres wide that thin out at their edges, more of them on one stretch than on the next.
     private static double Group(in Spot at, double rare, int salt) =>
