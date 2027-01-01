@@ -23,12 +23,12 @@ const SWINGS := [40., 35., 20., 30., 19., 6.]
 const STOPS := [7.5, 7.5, 7., 6.7, 8., 6.2]
 # How far leaning turns it over in the air in 1.7 s, in degrees, how fast it gets, in
 # rad/s, and how long it takes to stand up from 40 degrees.
-const FLIPS := [[366., 5., .66], [287., 4., .7], [450., 6.1, .8], [316., 4.4, .68], [420., 5.8, .8], [360., 5.2, .85]]
+const FLIPS := [[366., 5., .66], [287., 4., .7], [461., 6., .8], [316., 4.4, .68], [435., 5.7, .85], [373., 5., .9]]
 # What is left of a flip of 3 rad/s almost half a second after the rider lets go.
 const LEFT := [1.5, 1.5, .6, 1.5, .6, .6]
 # How far leaning all the way turns it over off a jump of 1.7 s, at least and at most, and
 # how far it rolls it, in degrees.
-const TRICKS := [[340., 390., 230.], [270., 310., 180.], [400., 440., 340.], [290., 340., 200.], [370., 410., 310.], [345., 380., 300.]]
+const TRICKS := [[340., 390., 230.], [270., 310., 180.], [380., 430., 330.], [290., 340., 200.], [355., 405., 300.], [335., 385., 295.]]
 var checks := 0
 var failures := 0
 var kinds := [0, 1, 3]

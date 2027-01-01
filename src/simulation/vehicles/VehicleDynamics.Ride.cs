@@ -71,10 +71,10 @@ public partial class VehicleDynamics
     [
         new(new(16, 7, 9), 5, 9, 9, 1, 0, 0),
         new(new(12, 5, 6.4f), 4, 6, 6, 1, 0, 0),
-        new(new(22, 3.6f, 18), 6.1, 1.5, 9, .25, 1.5, 1.5),
+        new(new(25, 3.6f, 20), 6, 1.5, 9, .25, 1.5, 2.5),
         new(new(13, 6, 7), 4.4, 7, 7, 1, 0, 0),
-        new(new(20, 3.1f, 16), 5.8, 1.1, 8, .25, 1.5, 1.8),
-        new(new(15, 2.5f, 14), 5.2, .8, 6, .25, 1.5, 2)
+        new(new(23, 3.1f, 18), 5.7, 1.1, 8, .25, 1.5, 2.5),
+        new(new(18, 2.5f, 16), 5, .8, 6, .25, 1.5, 2.5)
     ];
     // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;
