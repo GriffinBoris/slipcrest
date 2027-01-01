@@ -167,6 +167,32 @@ vec3 view_hit(vec2 uv,mat4 inverse){
 	return h.xyz/max(.00001,h.w);
 }
 
+#ifdef STANDING_WATER
+// What a ray that leaves the water meets on the far bank, from the survey: the hills with their
+// woods, as a colour and the share of the sky they hide. The picture on the screen only holds
+// what the eye sees as well, and the lowest step of quality does without it. Still water would
+// send the ray off at the height `still`. A ripple that lifts it further glints with sky, and
+// by these glints one knows water from wet ground.
+vec4 bank_at(vec3 p,vec3 ray,float still){
+	float run=max(.001,length(ray.xz)),away=14.;
+	vec2 way=ray.xz/run;
+	vec4 seen=vec4(0.);
+	float sum=0.;
+	// What stands highest counts for most, without a jump from one place to the next.
+	for(int i=0;i<5;i++){
+		vec2 uv=coarse_uv(clamp(p.xz+way*away,-4080.,4080.));
+		float leafy=smoothstep(.2,.8,textureLod(island_state,uv,0.).b);
+		float high=(bed(uv*8192.-4098.)+10.*leafy-p.y)/away,w=exp(min(9.*high,40.));
+		vec3 colour=mix(linear_light(textureLod(island_tint,uv,0.).rgb),vec3(.030,.046,.017),.85*leafy);
+		seen+=w*vec4(colour,high);
+		sum+=w;
+		away*=2.2;
+	}
+	seen/=sum;
+	return vec4(seen.rgb,.9*smoothstep(-.12,.20,seen.a-ray.y/run)*(1.-smoothstep(.04,.16,ray.y-still)));
+}
+#endif
+
 #ifdef WATER_OPTICS
 float screen_margin(vec2 uv){
 	vec2 d=min(uv,1.-uv);
@@ -306,6 +332,12 @@ void fragment(){
 	// Short-lived bubbles are carried back out on the returning sheet.
 	// Distance comes from the survey even beyond the dense wave mesh.
 	float wind=.64*(cells-.5)+.54*(swell.b-.5)+.43*(long_sea.b-.5);
+#ifdef STANDING_WATER
+	// Every ripple that leans back throws up a piece of sky. Close by one sees them all, further
+	// out only their share, which is larger wherever a breath of wind ruffles the water. Without
+	// it a far pool repeats its bank so well that one takes it for dry ground.
+	float ruffled=clamp(.05+smoothstep(3.,26.,span)*(.32+.6*(broad.b-.5))+.45*wind,.04,.7);
+#endif
 	// Where a crest is too thin to see, its foam is an even veil over the bar.
 	float breaker=clamp(mix(.17*wave.broken,1.25*wave.spill*(1.+.7*wind),seen),0.,1.)*sea;
 	// Broken water tumbles. Its lumps roll along with the wave and shade each other.
@@ -460,6 +492,9 @@ void fragment(){
 	// term and the direct sun still come from the same wet surface.
 	vec3 reflected=reflect(-VIEW,NORMAL);
 	float weight=(1.-smoothstep(41.,142.,span))*smoothstep(.016,.145,fresnel)*(1.-foam);
+#ifdef STANDING_WATER
+	weight*=1.-ruffled;
+#endif
 	RADIANCE=vec4(0.);
 	if(weight>.02 && dot(up,reflected)>.004){
 		// A light ray only needs a projection and one depth fetch per
@@ -513,9 +548,22 @@ void fragment(){
 			travel=travel*1.89+.22;
 		}
 	}
+#ifdef STANDING_WATER
+	// The bank lies in the same light as the water, so it goes where that light falls.
+	vec4 bank=bank_at(sea_point,mat3(INV_VIEW_MATRIX)*reflected,(mat3(INV_VIEW_MATRIX)*VIEW).y);
+	bank.a*=max(0.,1.-ruffled-RADIANCE.a);
+	ALBEDO+=bank.rgb*(bank.a*fresnel*(1.-foam))*shade;
+	RADIANCE=vec4(RADIANCE.rgb*RADIANCE.a/max(.001,RADIANCE.a+bank.a),RADIANCE.a+bank.a);
+#endif
 	ALPHA=alpha;
 #else
 	ALBEDO=mix(tint,white,foam)*shade;
+#ifdef STANDING_WATER
+	vec4 bank=bank_at(sea_point,mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL),(mat3(INV_VIEW_MATRIX)*VIEW).y);
+	bank.a*=1.-ruffled;
+	ALBEDO=mix(ALBEDO,bank.rgb*shade,bank.a*fresnel*(1.-foam));
+	RADIANCE=vec4(0.,0.,0.,bank.a);
+#endif
 	ALPHA=alpha*clamp(.09+.91*(1.-exp(-path*(mix(.86,5.,silt)+suspension*4.)))+.76*fresnel+foam,0.,1.);
 #endif
 }
