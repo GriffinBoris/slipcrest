@@ -68,10 +68,25 @@ Throw throw_at(float along,float number){
 			w.down=1.-hollow_of(w.crest);
 			w.end=max(1.15,2.4*w.line.width/(w.pace*w.high));
 			w.shown=smoothstep(0.,.08,w.crest.curl)*smoothstep(3.,1.5,abs(roll.phase-phase)/roll.pace);
-			w.kept=w.crest.over>.8 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(max(0.,w.crest.coming));
+			w.kept=w.crest.over>.6 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(max(0.,w.crest.coming));
 		}
 	}
 	return w;
+}
+
+// A lip never ends from one step to the next. Beside water that does not throw yet it comes
+// down over a dozen metres, and in pieces. X is how far it has fallen, Y how near its end is.
+vec2 shoulder(Throw w,float along,float number){
+	float room=min(1.,.5*min(along,32.-along)),fall=3.*w.fall,least=w.fall,most=w.fall;
+	for(int i=1;i<3;i++)for(int side=-1;side<2;side+=2){
+		float there=throw_at(along+room*float(i*side),number).fall;
+		fall+=float(3-i)*there;
+		least=min(least,there);
+		most=max(most,there);
+	}
+	fall/=9.;
+	float end=(most-least)*room,coast=3.*(piece.x*32./33.+along);
+	return vec2(clamp(fall+.8*end*fall*(1.-fall)*(1.3*sin(.52*coast)+.5*sin(1.04*coast+2.)),0.,1.),end);
 }
 
 // The front of the sea, by the heights ahead of the crest.

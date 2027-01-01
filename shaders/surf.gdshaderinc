@@ -19,10 +19,12 @@ Swell sea_at(vec2 p,float bed,Shore shore,float seconds,float grain){
 	s.level+=tide+.009*sin(.61*p.x+1.18*p.y-328.*t)+.005*sin(-1.2*p.x+2.3*p.y-446.*t);
 	return s;
 }
-// How far the sea sinks out of the way of the mesh that draws a curling crest.
+// How far the sea sinks out of the way of the mesh that draws a curling crest. That happens well
+// before the throw: the cells of the sea are wider than a steep front and would lie before it
+// as a pale ramp.
 float sunk(Swell s,float seconds){
 	Crest c=s.crest;
-	float gone=smoothstep(.08,.2,c.curl)*smoothstep(.98,1.01,c.over)*(1.-smoothstep(1.6,1.65,c.over));
+	float gone=smoothstep(.08,.2,c.curl)*smoothstep(.76,.88,c.over)*(1.-smoothstep(1.6,1.65,c.over));
 	if(gone<=0.)return 0.;
 	float x=-(s.roll.phase-TAU*round(s.roll.phase/TAU))/(s.roll.pace*c.high),room=4./c.high;
 	float end=max(1.15,2.4*s.lap);

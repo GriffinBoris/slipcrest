@@ -49,12 +49,13 @@ vec3 wind_waves(vec2 p){
 varying vec3 facing;
 varying vec4 fold;    // Share of the picture, white water, how thin the water is, shade in the hollow
 varying vec3 torn;    // How near the end of the lip, then how far the grain has slid down the front
+varying float end;     // How near the lip comes to its end along the crest
 varying vec4 strand;  // Metres along the crest and round the hollow, how much of it is no longer sea, and the bed
 
 void vertex(){
 	float j=VERTEX.y;
 	Throw w=throw_at(VERTEX.x,VERTEX.z);
-	float shown=w.shown*smoothstep(.90,.93,w.crest.over)*(1.-smoothstep(1.65,1.8,w.crest.over));
+	float shown=w.shown*smoothstep(.66,.74,w.crest.over)*(1.-smoothstep(1.65,1.8,w.crest.over));
 	// The outline of a kept crest ends in the sea beside it.
 	sea_point=vec3(w.at.x,sea_tide(seconds),w.at.y);
 	seaward=w.out_;
@@ -62,12 +63,16 @@ void vertex(){
 	facing=vec3(0.,1.,0.);
 	fold=strand=vec4(0.);
 	torn=vec3(0.);
+	end=0.;
 	// Most crests are not breaking. They cost no more than the look at them.
 	if(w.kept){
 		float high=w.high;
+		vec2 lips=shoulder(w,VERTEX.x,VERTEX.z);
+		w.fall=lips.x;
+		end=lips.y;
 		vec3 here=outline(w,clamp(j,5.,27.));
 		if(j<5.)here=vec3(-(2.+5./high)*pow(max(0.,1.-j/5.),1.4),0.,0.);
-		else if(j>27.)here=vec3(w.end+(.4+8./high)*(j-27.)/3.,0.,0.);
+		else if(j>27.)here=vec3(w.end+(.4+15./high)*(j-27.)/3.,0.,0.);
 		float top=sea_at(w.at,w.bed,w.shore,seconds,0.).level;
 		vec2 p=w.at-w.out_*here.x*high,d=vec2(4.,0.);
 		Shore under=shore_at(p);
@@ -435,7 +440,7 @@ void fragment(){
 	// Sea haze: let the sky through before the mesh ends at the horizon.
 	alpha*=1.-smoothstep(700.,8600.,span);
 #ifdef BREAKER
-	alpha=mix(alpha,1.,clamp(strand.z,0.,1.))*clamp(fold.x,0.,1.)*smoothstep(1.,.93,torn.x+.35*(veins-.5));
+	alpha=mix(alpha,1.,clamp(strand.z,0.,1.))*clamp(fold.x,0.,1.)*smoothstep(1.,.93,torn.x+mix(.35,1.3,end)*(veins-.5)+.2*end);
 	// The hollow mirrors its own dark roof, not the sky.
 	AO=1.-.4*clamp(fold.w,0.,1.);
 	AO_LIGHT_AFFECT=.6;
