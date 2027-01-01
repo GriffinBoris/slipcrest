@@ -189,7 +189,7 @@ public partial class VehicleDynamics
             double engine = driven ? drive / (_quad ? 2 : 1) : 0;
             var (wet, axle) = wash.Depth > 0 ? Immersion(w, wash, center.Y + basis.Y.Y * w.compression, basis, lead, v, spin) : default;
             var water = wet.Height > 0 ? WaterLoad(w, wet, axle, basis, arm, v, spin) : default;
-            double load = 0, push = 0;
+            double load = 0, push = 0, stay = w.bar * ((w.front ? nose : tail) * Sign(w.anchor.X));
             w.roost = default;
             w.slip = w.shear = w.plow = w.lateral_slip = 0;
             w.strike = Max(0, w.strike - _dt * 7);
@@ -233,7 +233,7 @@ public partial class VehicleDynamics
                 // The leg carries both the ground and the water. A tire that rides
                 // up on the water presses less and less on the bed and loses its
                 // grip there as it goes.
-                load = Carry(w, reach - bed, normalSpeed, up, (w.front ? nose : tail) * Sign(w.anchor.X), Cling(w, mud),
+                load = Carry(w, reach - bed, normalSpeed, up, stay, Cling(w, mud),
                     water, (motion - _current).Dot(_face));
                 double strut = Strut - load * up - Float * basis.Y.Y;
                 w.bend = Bend;
@@ -265,7 +265,7 @@ public partial class VehicleDynamics
                     push = tire.Dot(fwd) + rolling;
                 }
                 else w.stand = w.hit;
-                var mire = Mire(w, mud, along, side, load);
+                var mire = Mire(w, mud, along, side, Min(load, _rest));
                 tire += fwd * (float)mire.Ahead + left * (float)mire.Left;
                 var body = n * (float)load + basis.Y * (float)strut + _face * (float)Float;
                 Force += body + tire;
@@ -300,7 +300,7 @@ public partial class VehicleDynamics
             else
             {
                 w.sink = w.caught = w.side_force = w.loose = w.moisture = w.strike = 0;
-                Carry(w, double.NegativeInfinity, motion.Y, 1, (w.front ? nose : tail) * Sign(w.anchor.X), 0, water, (motion - _current).Dot(_face));
+                Carry(w, double.NegativeInfinity, motion.Y, 1, stay, 0, water, (motion - _current).Dot(_face));
                 var leg = basis.Y * (float)(Strut - Float * basis.Y.Y) + _face * (float)Float;
                 Force += leg;
                 Moment += (arm + basis.Y * (float)w.compression).Cross(leg);

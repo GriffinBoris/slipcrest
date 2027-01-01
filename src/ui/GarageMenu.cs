@@ -31,7 +31,7 @@ public partial class GarageMenu : RefCounted
         ["Updates"] = "Check for a new version of Slipcrest.",
         ["Settings"] = "Controls, display, handling and sound.",
         ["Sandworms"] = "Toggle sandworms in free ride.",
-        ["Driving"] = "New, for the dirt bike: the stick is the front wheel, the drift button is the rear brake, lean in the air to flip.",
+        ["Driving"] = "New: the stick is the front wheels, the drift button is the rear brake, lean in the air to flip. Classic online.",
         ["Graphics"] = "Select High or Performance. Set resolution in Preferences."
     };
     public static readonly GDict TITLES = new GDict

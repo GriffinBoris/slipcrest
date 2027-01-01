@@ -12,9 +12,9 @@ public partial class VehicleDynamics
     private readonly record struct Compound(double Firm, double Sand, double Dig);
     private static readonly Compound[] Compounds = [new(1.5, 1.5, .6), new(1.4, 1.75, .86), new(1.6, 1.2, .49)];
 
-    // Length of the footprint, and how far each ground is sheared there before
-    // it gives way, in metres.
-    private const double Length = .24, Crust = .018, Grains = .06;
+    // Length of the footprint, and how far firm ground is sheared there before it
+    // gives way, in metres.
+    private const double Length = .24, Crust = .018;
     // The push of sand against a tire buried one radius deep, as a share of its
     // load. Sand weighs on sand, so it grows with the square of the depth.
     private const double Plowing = 2.5;
@@ -50,7 +50,7 @@ public partial class VehicleDynamics
         // one left behind in this very tick.
         foreach (var w in _wheels)
         {
-            double radius = w.radius, bar = (w.front ? nose : tail) * Sign(w.anchor.X);
+            double radius = w.radius, stay = (w.bar + handling.Brace * w.spring) * ((w.front ? nose : tail) * Sign(w.anchor.X));
             var arm = basis * w.anchor;
             var center = Position + arm;
             var footing = sand.Footing(center.X, center.Y, center.Z, out double surface);
@@ -69,8 +69,8 @@ public partial class VehicleDynamics
                 else aft = Max(aft, wash.Surface);
             }
             var hub = arm + basis.Y * (float)w.compression;
-            // Wheels swing sideways under a machine that leans over. They do not scrub.
-            var motion = Velocity + (Spin - basis.Z * Spin.Dot(basis.Z)).Cross(hub);
+            // Wheels swing sideways under a machine that leans into its turns. They do not scrub.
+            var motion = Velocity + (handling.Hold > 0 ? Spin - basis.Z * Spin.Dot(basis.Z) : Spin).Cross(hub);
             var falling = Velocity + Spin.Cross(hub);
             double reach = Hubs[_kind].Flat * w.area - gap, approach = falling.Dot(n) + w.hop * up;
             bool old = w.contact;
@@ -83,8 +83,11 @@ public partial class VehicleDynamics
             if (w.front && w.anchor.X < 0) rightWake = wet.Height;
             else if (w.front) leftWake = wet.Height;
 
-            double drive = w.front ? 0 : torque / (_quad ? 2 : 1);
-            double brake = w.front ? handling.Front * Brake * (1 - handling.Ease * Abs(BarInput)) : handling.Rear * Brake + handling.Lever * Drift;
+            double share = Share(w), drive = torque * share;
+            // What a driven front wheel throws back, the rear ones no longer find.
+            if (w.front && share > 0) _ahead -= water.Thrust;
+            double brake = w.front ? handling.Front * _pedal * (1 - handling.Ease * Abs(BarInput))
+                : handling.Rear * _pedal + handling.Lever * _lever * (1 + _cut * Sign(w.anchor.X));
             w.roost = default;
             w.slip = w.shear = w.plow = w.lateral_slip = 0;
             w.strike = Max(0, w.strike - _dt * 7);
@@ -92,7 +95,7 @@ public partial class VehicleDynamics
             {
                 w.sink = w.caught = w.loose = w.moisture = w.strike = 0;
                 w.stand = default;
-                Carry(w, double.NegativeInfinity, falling.Y, 1, bar, 0, water, (falling - _current).Dot(_face));
+                Carry(w, double.NegativeInfinity, falling.Y, 1, stay, 0, water, (falling - _current).Dot(_face));
                 var spring = basis.Y * (float)(Strut - Float * basis.Y.Y);
                 var leg = spring + _face * (float)Float;
                 Force += leg;
@@ -131,7 +134,7 @@ public partial class VehicleDynamics
                 double strike = Smooth(2, 8, -approach);
                 w.strike = Max(w.strike, strike);
                 LandingSpeed = Max(LandingSpeed, -closing);
-                double load = Carry(w, reach - bed, closing, up, bar, Cling(w, mud), water, (falling - _current).Dot(_face));
+                double load = Carry(w, reach - bed, closing, up, stay, Cling(w, mud), water, (falling - _current).Dot(_face));
                 hub = arm + basis.Y * (float)w.compression;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
 
@@ -140,11 +143,18 @@ public partial class VehicleDynamics
                 double dry = Mix(tread.Firm, tread.Sand, flow), hold = Mix(dry, Bite(w, along, w.sink - cut, wash.Bottom), mud);
                 double friction = hold * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
-                double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, Drift);
+                double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, _lever);
+                // An axle that comes up on one side stands on the outer edge of a tire, and that
+                // slides. How far the body leans on its springs is no matter.
+                if (handling.Fold > 0)
+                {
+                    double leant = basis.X.Dot(n) + (w.front ? nose : tail) / (2 * Abs(w.anchor.X));
+                    edge *= Exp(-handling.Fold * leant * leant);
+                }
                 // Spinning, a buried tread throws the sand it stands in behind it.
                 double shovel = .5 * Density * w.width * w.sink * scoop * (.3 + .7 * flow) * (1 - .8 * mud) * Min(1, load / _rest);
                 // Lugs that reach the ground under the mud push ahead. Across, the film decides.
-                var grip = Grip(w, Purchase(load) * friction, edge * Mix(dry, Film, mud) / hold, Mix(Crust, Grains, flow), shovel,
+                var grip = Grip(w, Purchase(load) * friction, edge * Mix(dry, Film, mud) / hold, Mix(Crust, handling.Give, flow), shovel,
                     along, side, fwd, left, drive - water.Thrust * radius, brake);
                 // A buried tire has to shove the sand out of its way, with its
                 // whole flank when it slides across and with its narrow face ahead.
@@ -152,7 +162,7 @@ public partial class VehicleDynamics
                 double pace = Sqrt(along * along + side * side + .25), grains = 1 - mud * wash.Mud;
                 double across = (Plowing * deep * deep * grains + .2 * berm) * side / pace * edge;
                 double ahead = (.04 + .42 * Sqrt(deep) * flow * grains) * Clamp(along * 2, -1, 1);
-                var mire = Mire(w, mud, along, side, load);
+                var mire = Mire(w, mud, along, side, Min(load, w.spring * w.sag));
                 var tire = fwd * (float)(grip.X - Purchase(load) * ahead + mire.Ahead)
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
                 var body = n * (float)load + basis.Y * (float)(Strut - load * up - Float * basis.Y.Y) + _face * (float)Float;
@@ -168,7 +178,7 @@ public partial class VehicleDynamics
                     double dig = borne * scoop * (1 + .34 * wash.Mud) / w.area;
                     if (wash.Depth > 0 && cut < -.09)
                         dig *= 1 - Smooth(0, .018, w.hit.Y - sand.Height(w.hit.X, w.hit.Z, center.Y));
-                    double thrown = w.front || ClutchPressed || slip * Throttle <= 0 ? 0
+                    double thrown = share <= 0 || ClutchPressed || slip * Throttle <= 0 ? 0
                         : Abs(Throttle) * (.32 + .68 * Smooth(.08, .8, Abs(slip) / Max(.1, Abs(slip) + Abs(along))));
                     w.roost = sand.Imprint(w.hit, old ? w.previous : w.hit, w.width * w.footprint, dig, w.slip, _dt,
                         w.angle, radius, w.speed, new(fwd.X, fwd.Z), slip, side, w.loose, strike, w.caught, w.sink,

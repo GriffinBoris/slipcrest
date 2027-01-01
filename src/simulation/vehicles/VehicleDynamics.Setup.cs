@@ -79,7 +79,7 @@ public partial class VehicleDynamics
     public double ContactArea { get; private set; }
     public double Mass { get; private set; }
     public double Com { get; private set; }
-    public Vector3 Inertia => Old ? Build : Build * new Vector3(1, (float)Handlings[_kind].Swing, 1);
+    public Vector3 Inertia => _classic ? Build : Build * new Vector3(1, (float)Handlings[_kind].Swing, 1);
     // What the parts weigh around the centre. Swing slows slides and nothing else,
     // so a blow and a strap meet this.
     internal Vector3 Build { get; private set; }
@@ -105,6 +105,8 @@ public partial class VehicleDynamics
     public double ReboundRate { get; private set; }
     public bool Wear { get => _wear; set => _wear = value; }
     public bool Caged => _kind is 2 or 4 or 5;
+    // Whether the engine comes with a turbo of its own.
+    private bool Turbo => _kind == 4;
     internal ReadOnlySpan<Tire> Wheels => _wheels;
 
     public Godot.Collections.Array Setup(int kind, int tread, int motor, int power, int suspension,

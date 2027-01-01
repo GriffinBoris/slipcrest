@@ -14,7 +14,7 @@ public partial class RideGame
     }
 
     // Whether everybody on this screen rides on the new driving physics.
-    private bool Renewed => !classic && !session.playing && riders.All(item => Machine.renewed(item.As<Machine>().kind));
+    private bool Renewed => !classic && !session.playing;
 
     public string value(string label)
     {
@@ -103,7 +103,7 @@ public partial class RideGame
         }
         else if (label == "Driving")
         {
-            return classic ? "Classic" : Renewed ? "New" : session.playing ? "New, not online" : "New, dirt bike only";
+            return classic ? "Classic" : session.playing ? "New, not online" : "New";
         }
         else if (label == "Air steering")
         {

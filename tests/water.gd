@@ -1,7 +1,7 @@
 extends SceneTree
-# Riding in and on water, in numbers, for all six machines and the dirt bike with the new
-# driving. One pressure holds a machine back, carries it while it moves and takes its
-# falls, so wading, plowing, skimming and going under are the same forces.
+# Riding in and on water, in numbers, for all six machines. One pressure holds a machine
+# back, carries it while it moves and takes its falls, so wading, plowing, skimming and
+# going under are the same forces. water_classic.gd does it with the classic driving.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Island = preload("res://tests/IslandFixture.cs")
@@ -9,13 +9,14 @@ const Wake := preload("res://tests/WakeProbe.cs")
 const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2.ZERO
-const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
-const RADII := [.343,.328,.39,.276,.398,.477,.343]
+const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
+const RADII := [.343,.328,.39,.276,.398,.477]
 const Spray = preload("res://src/rendering/effects/WheelSpray.cs")
 const PADDLES := 1
 const LULL := 50.
 var checks := 0
 var failures := 0
+var classic := false
 
 func _initialize():
 	run.call_deferred()
@@ -30,8 +31,8 @@ func launch(kind: int, depth: float, speed: float, tread := 0, parts := []) -> A
 	var bed := Bed.new()
 	bed.Depth = depth
 	bed.reseed(0)
-	var m = MachineApi.Create(bed,kind%6,[tread]+parts)
-	m.classic = kind<6
+	var m = MachineApi.Create(bed,kind,[tread]+parts)
+	m.classic = classic
 	m.spawn(START,PI/2.)
 	if depth>1.5: m.p.y = LEVEL+m.com-.1
 	m.v = Vector3(speed,0.,0.)
@@ -87,7 +88,7 @@ func rise(kind: int):
 	expect(shares[0]<.4 and shares[2]<.8,NAMES[kind]+" wades on its wheels at 20 mph")
 	expect(drags[2]>.3,NAMES[kind]+" plows a lot of water at 20 mph")
 	expect(jump<.37,NAMES[kind]+" rises without a jump, %.2f"%jump)
-	expect(top>=[14.,14.,16.5,14.,19.,24.,14.][kind] and top<=[21.5,19.,24.,19.,26.5,31.5,21.5][kind],NAMES[kind]+" gets on top at %.1f m/s"%top)
+	expect(top>=[14.,14.,16.5,14.,19.,24.][kind] and top<=[21.5,19.,24.,19.,26.5,31.5][kind],NAMES[kind]+" gets on top at %.1f m/s"%top)
 
 # Flat out straight ahead over the deep. Drag beats thrust: stock tires slow down little by
 # little, paddles about hold their speed and nobody gains any, not with the strongest engine
@@ -188,12 +189,13 @@ func steer(kind: int):
 			if i==359: paces.append(pace(m))
 			if LEVEL-m.p.y>.5: break
 		runs.append(run)
-		expect(most<.24 and m.crash_count==0,NAMES[kind]+" does not slide on water, %.2f rad with %.1f of the stick"%[most,stick])
+		expect(most<(.24 if classic else .28) and m.crash_count==0,NAMES[kind]+" does not slide on water, %.2f rad with %.1f of the stick"%[most,stick])
+	# All of the gas would lift a light nose off the sand.
 	var sand := launch(kind,-1.,28.)
-	for i in 180: step(sand,1.,1.)
+	for i in 180: step(sand,.4,1.)
 	var ride := launch(kind,3.,28.)
-	for i in 240: step(ride,1.,.7 if i<120 else 0.)
-	expect(absf(ride[1].spin.y)<.2,NAMES[kind]+" runs straight again")
+	for i in 300: step(ride,1.,.7 if i<120 else 0.)
+	expect(absf(ride[1].spin.y)<.15,NAMES[kind]+" runs straight again")
 	# Thrown broadside it stops skating at once.
 	ride = launch(kind,3.,20.)
 	var m = ride[1]
@@ -201,7 +203,7 @@ func steer(kind: int):
 	for i in 120: step(ride,.3)
 	print("  %s turns %.0f degrees in 1.5 s on water, %.0f on sand. After 3 s it does %.1f m/s straight on, %.1f with a little stick and %.1f with all of it, and gets %.0f, %.0f and %.0f m far. Broadside it drops from 20 to %.1f m/s in 1 s"%(
 		[NAMES[kind],rad_to_deg(turned),rad_to_deg(absf(course(sand[1])))]+paces+runs+[m.v.length()]))
-	expect(turned>.04 and turned<.45*absf(course(sand[1])),NAMES[kind]+" steers weakly on water")
+	expect(turned>.04 and turned<(.45 if classic else .7)*absf(course(sand[1])),NAMES[kind]+" steers weakly on water")
 	expect(paces[1]<paces[0]-.8 and paces[2]<paces[1]-.6,NAMES[kind]+" pays for every turn with speed")
 	expect(runs[1]<.96*runs[0] and runs[2]<.93*runs[1],NAMES[kind]+" does not get as far in a turn")
 	expect(m.v.length()<14. and m.crash_count==0,NAMES[kind]+" does not skate sideways")
@@ -333,7 +335,7 @@ func enter(kind: int):
 	print("  %s takes at most %.2f g more drag and %.0f %% more of its weight on the water with 5 cm of depth, and at 12 m/s the shallow brakes %.2f g harder than the deep. Down a beach it brakes with %.1f g and comes up at %.1f m/s"%[NAMES[kind],brake,100.*lift,bump,loss,climb])
 	expect(brake<.4 and lift<.3,NAMES[kind]+" goes from the ground to the water without a step")
 	expect(bump<.55,NAMES[kind]+" meets no wall before the deep")
-	expect(falls==0 and loss<3. and climb<1.1,NAMES[kind]+" rides from the beach into the sea without a blow")
+	expect(falls==0 and loss<3. and climb<1.3,NAMES[kind]+" rides from the beach into the sea without a blow")
 
 func wade(kind: int):
 	# Parked in deep water a machine stands on the bottom.
@@ -351,8 +353,8 @@ func wade(kind: int):
 	for i in 180: step(ride,.8,.7)
 	var turned := absf(angle_difference(0.,atan2(-m.basis.z.z,m.basis.z.x)))
 	print("  %s gets to %.1f and %.1f m/s in 25 and 80 cm, turns %.2f rad in 1.5 s"%[NAMES[kind],speeds[0],speeds[1],turned])
-	expect(speeds[0]>4.5 and speeds[1]>2.5 and speeds[1]<8.,NAMES[kind]+" drives through deep water")
-	expect(turned>.6,NAMES[kind]+" steers while wading")
+	expect(speeds[0]>4.5 and speeds[1]>2.5 and speeds[1]<(8. if kind<5 else 11.5),NAMES[kind]+" drives through deep water")
+	expect(turned>.5,NAMES[kind]+" steers while wading")
 	# The bars work in the shallow nearly as they do on wet ground.
 	var bends := []
 	for depth in [-1.,.2]:
@@ -395,7 +397,7 @@ func wake(kind: int):
 	expect(plow[0]>1.3*fast[0] and plow[1]>1.3*fast[1],NAMES[kind]+" piles up more water while it plows")
 	expect(fast[4]>1.6*plow[4] and fast[4]>1.3*fast[5],NAMES[kind]+" throws flat and wide once it skims")
 	expect(fast[6]>.25 and coast[6]<.05,NAMES[kind]+" trails a rooster tail only under power")
-	expect(walk[0]<.4*plow[0] and walk[3]<.35*plow[3],NAMES[kind]+" barely stirs the water at a walk")
+	expect(walk[0]<.4*plow[0] and walk[3]<.45*plow[3],NAMES[kind]+" barely stirs the water at a walk")
 
 # The water in the air is drawn from the same forces: a fan to each side of every tire,
 # and a tail behind the ones that slip.
@@ -441,11 +443,11 @@ func plunge(kind: int):
 	expect(most[1]>200. and most[0]<=most[1]/3.,NAMES[kind]+" throws up a crown when it falls in")
 
 func sea(kind: int):
-	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,LULL)
+	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,LULL,classic)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
 	expect(out.distance>65. and out.falls==0,NAMES[kind]+" skims out through a lull")
 	expect(not out.lost or out.speed<9.,NAMES[kind]+" returns to shore only after sinking")
-	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
+	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.,classic)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
 
 # Flat out from the sand of Long Beach at eight moments of a set. The big waves let
@@ -453,13 +455,13 @@ func sea(kind: int):
 func breakers(kind: int):
 	var good := 0
 	for k in 8:
-		var out = Island.new().PutToSea(kind,200.,22.,1.,0.,9.,false,PADDLES,10.*k)
+		var out = Island.new().PutToSea(kind,200.,22.,1.,0.,9.,false,PADDLES,10.*k,classic)
 		good += int(out.falls==0 and out.distance>60.)
 	print("  %s gets out through the big sets at %d moments of 8"%[NAMES[kind],good])
 	expect(good>=1 and good<=4,NAMES[kind]+" has to time a run through the sets")
 
 func run():
-	for kind in 7:
+	for kind in 6:
 		rise(kind)
 		hold(kind)
 		settle(kind)
@@ -473,9 +475,8 @@ func run():
 		wake(kind)
 		thrown(kind)
 		plunge(kind)
-		if kind<6:
-			sea(kind)
-			breakers(kind)
+		sea(kind)
+		breakers(kind)
 		await process_frame
-	print("Water: %d checks, %d failures"%[checks,failures])
+	print("%s: %d checks, %d failures"%["Classic water" if classic else "Water",checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)

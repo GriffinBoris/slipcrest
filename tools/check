@@ -26,6 +26,8 @@ SUITES = {
     },
     "vehicles": {
         "driving": "Driving",
+        "driving_caged": "Driving in a cage",
+        "forces": "Forces",
         "rail_slide": "Rail slide",
         "dynamics": "Dynamics",
         "handling": "Handling",
@@ -33,7 +35,9 @@ SUITES = {
         "suspension": "Suspension",
         "rolling": "Rolling",
         "mud": "Mud",
+        "mud_classic": "Classic mud",
         "water": "Water",
+        "water_classic": "Classic water",
         "surf_ride": "Surf ride",
         "grime": "Grime",
         "ford_dynamics": "Ford dynamics",
