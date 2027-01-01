@@ -88,7 +88,7 @@ Nothing near the rider may end in a ring. One tuft of grass in four stands out t
 
 Plants follow the ground too. `growth` in `state.bin` sets how thickly they stand, and the shares decide which: trees on litter, tussocks on turf, scrub at the edge of the sand. Traffic keeps tracks bare.
 
-The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
+The fixed daytime and low-sun skies use `afternoon.hdr` with the baked cloud plate. Its ice clouds are tufts and puffs, never long streaks: straight above they would all run together into one fan. The dust preset also uses the panorama shader. Other weather uses `sky.gdshader`. Both views share the sky. The day cycle follows the simulation clock.
 
 `PictureGuard` runs over the picture of every view before glow and bounced light read it. It fills pixels that are no number from their neighbours and caps the rest at the brightness of the sun. Both effects would otherwise spread such a pixel into a white spot that flickers. It is the last resort: shaders take directions from `unit()` and pass what they interpolate between corners through `bounded()`, since a smoothed outline also asks for places just outside a triangle.
 
