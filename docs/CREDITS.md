@@ -32,7 +32,7 @@ All game data ships with the game. These credits identify the authors and the ch
 | Vehicle, terrain, body, wildlife, weather, machinery, sandworm and interface sounds | ElevenLabs Sound Effects | Generated for Slipcrest on a paid Starter plan | Trimmed, filtered, levelled and encoded. Engine pulls are cut into cycles. |
 | [VW dune buggy](https://freesound.org/s/675200/) | craigsmith, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Sand rail idle and pulls. |
 | [Motorcycle Accelerate and Cruise](https://freesound.org/s/724078/), [24 seconds](https://freesound.org/s/724077/) | brucehep, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Parallel twin pulls for the Dune Twin. |
-| [Suzuki DRZ with starts and passages in the forest](https://freesound.org/s/671044/) | Flares.fr, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Dirt bike idle. |
+| [Suzuki DRZ with starts and passages in the forest](https://freesound.org/s/671044/) | Flares.fr, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Dirt bike idle and ATV pull. |
 | [Quad Bike ATV Engine](https://freesound.org/s/379915/) | Alex_hears_things, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | ATV idle. |
 | [Outfit](https://github.com/google/fonts/tree/main/ofl/outfit) and [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) | The Outfit and Barlow project authors | SIL Open Font License 1.1 | Included with both OFL notices. |
 | [Godot Engine](https://godotengine.org/license/) | Godot contributors | MIT | See the bundled GODOT-LICENSE.txt and the [engine third-party notices](https://github.com/godotengine/godot/blob/4.7-stable/COPYRIGHT.txt). |

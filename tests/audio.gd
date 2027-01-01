@@ -165,12 +165,12 @@ func pitch_test(motor, machine, kind: int):
 				a += x * x
 				b += y * y
 			return sum / sqrt(a * b)
-		var cycle: float = [1, 1, 4, 2, 2, 4][kind] * 44100. / beat
+		var cycle: float = [1, 2, 4, 2, 2, 4][kind] * 44100. / beat
 		var on := -1.
 		var off := -1.
 		for i in range(-8, 9):
 			on = maxf(on, match_at.call(cycle * (1. + i * .0025)))
-			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 1, 4, 2, 2, 4][kind]))
+			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 2, 4, 2, 2, 4][kind]))
 		expect(on > .25 and on > off + .15, "machine %d repeats with its revs at %d: %.2f against %.2f" % [kind, rpm, on, off])
 
 

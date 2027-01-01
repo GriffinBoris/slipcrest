@@ -25,9 +25,9 @@ public partial class EngineSound : Node
     // Beats of the exhaust in a second at the red line, and in the recording of
     // the idling engine. A single fires every other turn, a V8 four times a turn.
     // The heavier the crank, the slower it follows a wheel that breaks loose.
-    private readonly record struct Note(double Top, double Idle, double Chest, double Eager);
+    private readonly record struct Note(double Top, double Idle, double Chest, double Eager, double Level = 1);
     private static readonly Note[] Notes =
-        [new(105, 15, 0, 15), new(80, 11.5, 0, 13), new(185, 32, .3, 7), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6)];
+        [new(105, 15, 0, 15), new(95, 13.7, 0, 13, 1.1), new(185, 32, .3, 7), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6)];
     private static ReadOnlySpan<double> Motor => [1, .91, 1.07, .88, 1.04];
     private Clip Idling => (Clip)(_kind * 3);
     private Clip Starter => (Clip)(_kind * 3 + 2);
@@ -149,7 +149,7 @@ public partial class EngineSound : Node
         }
         _flutter += (_drift - _flutter) * (1 - Exp(-dt * 8));
         double beat = rpm / 9500 * note.Top * Motor[m.motor] * (1 + _flutter);
-        double pipe = power * (helmet ? .68 : 1);
+        double pipe = power * note.Level * (helmet ? .68 : 1);
         // Orbiting the camera brings the front intake and rear pipe across
         // the stereo image in opposite directions.
         double along = _right.Dot(m.basis.Z);

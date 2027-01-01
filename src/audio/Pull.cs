@@ -7,7 +7,8 @@ internal sealed class Pull
 {
     // Beats are the strongest pulses of the exhaust. On a flat four or a V8 it
     // takes several until the sound repeats, since no two cylinders sound alike.
-    private static readonly int[] Beats = [1, 1, 4, 2, 2, 4];
+    // The big single of the ATV beats with every turn and fires on every other.
+    private static readonly int[] Beats = [1, 2, 4, 2, 2, 4];
     // The cycles of a take that join up with the one after them, ordered by pitch.
     private readonly record struct Take(int[] Order, double[] Pitch)
     {

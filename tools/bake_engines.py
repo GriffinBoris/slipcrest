@@ -21,12 +21,12 @@ RATE, SLOW, HOP = 44100, 8000, 160
 
 # Take, start and end in seconds, slowest and fastest beat to look for in hertz.
 # Beats is how many of those make a cycle that repeats. Shelf voices the machine:
-# decibels below 120 Hz and above 3 kHz. Idle adds its take and where it is steady.
+# decibels below 120 Hz and above 3 kHz, and corner is where its pipe starts to fall
+# off. Idle adds its take and where it is steady.
 MACHINES = dict(
     mx=dict(beats=1, shelf=(2, -1), idle=('671044', 10, 21), pulls=[
         ('mxlowb-0', 2.3, 5, 34, 80), ('mx_pull-0', .05, 6.2, 60, 190)]),
-    atv=dict(beats=1, shelf=(3, -2), idle=('379915', 2.2, 11.5), pulls=[
-        ('atvb-1', 0, 4.6, 34, 64), ('atv_pull-1', 1.3, 4, 45, 100)]),
+    atv=dict(beats=2, shelf=(0, -2), corner=150, idle=('379915', 8.9, 12.05), pulls=[('671044', 46.2, 50.3, 40, 90)]),
     rail=dict(beats=4, shelf=(4, -3), idle=('675200', 1.5, 9), pulls=[('railc-0', 2.4, 9.8, 55, 190)]),
     twin=dict(beats=2, shelf=(-3, 0), idle=('twinidle-1', .5, 7.5), pulls=[
         ('724077', 1, 3.7, 30, 68), ('twin_pull-0', 1.8, 7, 60, 130)]),
@@ -98,7 +98,6 @@ def cut(x, rate, beats):
 
 
 CENTRES = np.geomspace(30, 11000, 60)
-PIPE = 8 - 9 * np.log2(1 + (CENTRES / 400) ** 1.3) / 1.3
 
 
 def colour(x):
@@ -147,12 +146,12 @@ def average(x, marks, good):
     return np.mean([c / (c.std() + 1e-9) for c in cycles], 0)
 
 
-def bake(name, beats, shelf, idle, pulls):
+def bake(name, beats, shelf, idle, pulls, corner=400):
     takes = [steady(band(load(p, a, b), 26, 11500)) for p, a, b, *_ in pulls]
     tones = [colour(x) for x in takes]
-    # What an open pipe sounds like a few metres away: full up to 400 Hz, then
+    # What an open pipe sounds like a few metres away: full up to its corner, then
     # falling. Meet it half way, or a clean take hums on its lowest note.
-    voice = .3 * np.mean(tones, 0) + .7 * PIPE
+    voice = .3 * np.mean(tones, 0) + .7 * (8 - 9 * np.log2(1 + (CENTRES / corner) ** 1.3) / 1.3)
     voicing = shelf[0] / (1 + (CENTRES / 120) ** 4) + shelf[1] / (1 + (3000 / CENTRES) ** 4)
     bank, first = [], None
     for x, tone, (take, start, end, low, high) in zip(takes, tones, pulls):
