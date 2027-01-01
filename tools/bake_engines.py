@@ -26,7 +26,8 @@ RATE, SLOW, HOP = 44100, 8000, 160
 MACHINES = dict(
     mx=dict(beats=1, shelf=(2, -1), idle=('671044', 10, 21), pulls=[
         ('mxlowb-0', 2.3, 5, 34, 80), ('mx_pull-0', .05, 6.2, 60, 190)]),
-    atv=dict(beats=2, shelf=(0, -2), corner=150, idle=('379915', 8.9, 12.05), pulls=[('671044', 46.2, 50.3, 40, 90)]),
+    atv=dict(beats=1, shelf=(0, -2), corner=150, idle=('379915', 8.9, 12.05), pulls=[
+        ('../eleven/takes2/atv_high-1', .7, 2.7, 40, 90)]),
     rail=dict(beats=4, shelf=(4, -3), idle=('675200', 1.5, 9), pulls=[('railc-0', 2.4, 9.8, 55, 190)]),
     twin=dict(beats=2, shelf=(-3, 0), idle=('twinidle-1', .5, 7.5), pulls=[
         ('724077', 1, 3.7, 30, 68), ('twin_pull-0', 1.8, 7, 60, 130)]),
@@ -178,7 +179,7 @@ def bake(name, beats, shelf, idle, pulls, corner=400):
         print(f'{name:6} {take:12} {len(starts):4} cycles, {np.percentile(rates, 3):4.0f} to {np.percentile(rates, 97):4.0f} Hz, '
               f'{good.mean():4.0%} clean, repeat {np.median(fit):.2f}, turned {turn:+.2f}')
     sf.write(BANK / f'{name}_pull.wav', np.concatenate(bank).astype('<i2'), RATE, subtype='PCM_16')
-    x = steady(band(load(*idle), 26, 9000)) if name not in ('mx', 'atv') else band(load(*idle), 26, 9000)
+    x = steady(band(load(*idle), 26, 9000)) if name != 'mx' else band(load(*idle), 26, 9000)
     x = tint(x, np.clip(.7 * (voice - colour(x)), -10, 8) + voicing)
     sf.write(BANK / f'{name}_idle.wav', .91 * np.tanh(x / x.std() * .182), RATE, subtype='PCM_16')
 

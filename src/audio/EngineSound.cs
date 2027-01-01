@@ -28,7 +28,7 @@ public partial class EngineSound : Node
     // Blower is the level of a supercharger and Geared the revs at which it runs as recorded.
     private readonly record struct Note(double Top, double Idle, double Chest, double Eager, double Level = 1, double Blower = 0, double Geared = 1);
     private static readonly Note[] Notes =
-        [new(105, 15, 0, 15), new(95, 13.7, 0, 13, 1.1), new(185, 32, .3, 7, 1, .3, 10000), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6, 1, .19, 8200)];
+        [new(105, 15, 0, 15), new(80, 11.5, 0, 13, 1.1), new(185, 32, .3, 7, 1, .5, 10000), new(150, 48, .15, 11), new(195, 27, .35, 10), new(225, 42, .75, 6, 1, .19, 8200)];
     private static ReadOnlySpan<double> Motor => [1, .91, 1.07, .88, 1.04];
     private Clip Idling => (Clip)(_kind * 3);
     private Clip Starter => (Clip)(_kind * 3 + 2);

@@ -100,7 +100,9 @@ func motor_test(ground, kind: int):
 	if kind == spec.MachineUtv:
 		expect(motor.Level("spool") > .01 and motor.Level("spool") < .1 * motor.Pulling(), "a faint compressor follows boost")
 	if kind in [spec.MachineRail, spec.MachineTruck]:
-		expect(motor.Level("blower") > .02 and motor.Level("blower") < (.33 if kind == spec.MachineRail else .2) * motor.Pulling(), "a faint supercharger follows the crank")
+		var whine: float = motor.Level("blower") / motor.Pulling()
+		var most := .55 if kind == spec.MachineRail else .2
+		expect(whine > .03 and whine < most, "a supercharger under the motor of machine %d: %.2f" % [kind, whine])
 	else:
 		expect(motor.Level("blower") == 0., "no supercharger on machine %d" % kind)
 	machine.throttle = 0.
@@ -167,12 +169,12 @@ func pitch_test(motor, machine, kind: int):
 				a += x * x
 				b += y * y
 			return sum / sqrt(a * b)
-		var cycle: float = [1, 2, 4, 2, 2, 4][kind] * 44100. / beat
+		var cycle: float = [1, 1, 4, 2, 2, 4][kind] * 44100. / beat
 		var on := -1.
 		var off := -1.
 		for i in range(-8, 9):
 			on = maxf(on, match_at.call(cycle * (1. + i * .0025)))
-			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 2, 4, 2, 2, 4][kind]))
+			off = maxf(off, match_at.call(cycle * (1.5 + i * .0025) / [1, 1, 4, 2, 2, 4][kind]))
 		expect(on > .25 and on > off + .15, "machine %d repeats with its revs at %d: %.2f against %.2f" % [kind, rpm, on, off])
 
 
