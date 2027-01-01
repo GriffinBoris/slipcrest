@@ -83,6 +83,7 @@ public partial class Landmarks : Node3D
     {
         var paint = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
         if (shader is "relic" or "relic_drift") paint.SetShaderParameter("grain", Grain.Value);
+        if (shader is "relic_drift") paint.SetShaderParameter("estuary_map", Runtime.GroundMaterial.COAST);
         return paint;
     }
 

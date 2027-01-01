@@ -177,6 +177,7 @@ public partial class Strewn : Node3D
         {
             var paint = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
             paint.SetShaderParameter("grain", grain);
+            if (shader is "relic_drift") paint.SetShaderParameter("estuary_map", Runtime.GroundMaterial.COAST);
             return paint;
         }
         var hard = Paint("strewn");

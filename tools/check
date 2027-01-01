@@ -55,6 +55,7 @@ SUITES = {
         "island": "Island",
         "drifts": "Drifts",
         "mine": "Mine",
+        "plane": "Plane",
         "sand_lab": "Sand",
         "sand_motion": "Sand motion",
         "track_weather": "Track weather",

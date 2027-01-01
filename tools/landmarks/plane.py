@@ -21,7 +21,7 @@ CHORD, LIP = (2.5, 4.0), 1.30
 THICK = 0.155
 # Trunks to hop on the way up: how far along, how they lie, and how high they stand out.
 LOGS = [(-93, 0.10, 0.28), (-80, -0.13, 0.32), (-67, 0.06, 0.34), (-48, -0.16, 0.32)]
-WAY, TRUNK, BANK = -4.0, 0.27, 1.0
+WAY, TRUNK, BANK, HEAP = -4.0, 0.27, 0.7, 0.45
 CREAM, BARE, EMBER, PRIMER, BLACK = np.array((0.44, 0.42, 0.35)), np.array((0.36, 0.37, 0.38)), np.array((0.42, 0.125, 0.045)), np.array((0.165, 0.19, 0.075)), np.array((0.03, 0.03, 0.032))
 BARK, GREY, MOSS = np.array((0.205, 0.175, 0.145)), np.array((0.33, 0.315, 0.285)), np.array((0.15, 0.225, 0.055))
 
@@ -228,7 +228,7 @@ def loop(n=30):
     return np.concatenate([c[::-1], c[1:]]), np.concatenate([np.ones(n), np.zeros(n - 1)]).astype(bool)
 
 
-def wing(kit, span, put, keep, seed, long=11.5, name=None):
+def wing(kit, span, put, keep, seed, long=11.5, name=None, old=0.50):
     """Skin, ribs and spars of a wing. Put turns metres from the root, the share of the chord and the height over the
     chord line, itself a share, into a place."""
     c, upper = loop()
@@ -246,7 +246,7 @@ def wing(kit, span, put, keep, seed, long=11.5, name=None):
     # Bare over the tanks, ember towards the tip, and the front edge is black rubber against ice.
     far = smooth(0.66, 0.70, S / long)
     tint = mix(mix(np.broadcast_to(CREAM, (*S.shape, 3)), EMBER, far[..., None]), BLACK * 1.6, smooth(0.075, 0.06, C)[..., None])
-    age = np.clip(np.where(C < 0.07, 0.15, 0.50 + 0.28 * noise(q, 1.9, seed, 3) + 0.15 * np.where(upper[None], 0, 1)) + 0.3 * smooth(0.5, 0, k), 0.05, 1)
+    age = np.clip(np.where(C < 0.07, 0.15, old + 0.28 * noise(q, 1.9, seed, 3) + 0.15 * np.where(upper[None], 0, 1)) + 0.3 * smooth(0.5, 0, k), 0.05, 1)
     half = len(c) // 2 + 1
     kit.use(ALLOY)
     for part, pick in ((name, slice(0, half)), (None, slice(half - 1, None))):
@@ -275,7 +275,8 @@ def wing(kit, span, put, keep, seed, long=11.5, name=None):
             kit.add(rows, g, np.stack([np.stack([z, 0 * z], 1), np.stack([z, 0 * z + 0.5], 1)], 1))
     # The gaps before flap and aileron.
     for a, b, d in ((max(span[0] + 0.5, 0.4), 5.6, 0.74), (5.9, long - 0.5, 0.76)):
-        if b > span[1]:
+        a, b = max(a, span[0] + 0.9), min(b, span[1] - 1.4)
+        if b - a < 1:
             continue
         z = np.linspace(a, b, 14)
         for upper_ in (0, 1):
@@ -300,12 +301,16 @@ def engine(kit, seed, blades=(0.0, 0.0, 0.0), long=2.6):
         kit.lathe([(0.30, 0.45), (0.30, 1.16), (0.24, 1.28), (0.17, 1.40), (0.13, 1.56), (0.0, 1.57)], 20)
         kit.use(STEEL, 0.55, BLACK * 6)
         kit.lathe([(0.0, 1.80), (0.07, 1.79), (0.12, 1.70), (0.13, 1.56), (0.10, 1.50)][::-1], 14)
+    first = len(kit.open["blocks"])
     for k in range(9):
         a = k * 2 * np.pi / 9
         out = np.array((np.cos(a), np.sin(a), 0))
         with kit.at(out * 0.27 + (0, 0, 1.02), np.stack([np.cross(out, Z), out, Z])):
-            kit.use(ALLOY, 0.9, BARE * 0.45)
+            kit.use(STEEL, 0.3)
             kit.lathe([v for y in np.linspace(0.05, 0.26, 8) for v in ((0.088, y), (0.112, y + 0.006), (0.088, y + 0.012))] + [(0.07, 0.30), (0, 0.30)], 10, crease=60)
+    # The light inside of a cowling comes from the front alone.
+    for block in kit.open["blocks"][first:]:
+        block["light"] = np.full(len(block["p"]), 0.45)
     for k, bend in enumerate(blades):
         a = seed + k * 2 * np.pi / 3
         out = np.array((np.cos(a), np.sin(a), 0))
@@ -379,7 +384,9 @@ def lost_wing(kit):
         return np.minimum(np.minimum(edge, hole), long + 0.35 - s)
 
     wing(kit, (0.02, long + 0.3), put, keep, 74, long, "deck_wing")
-    with kit.at(put(3.3, 0.02, 0.0) - (0, 0.55, 0), np.stack([-Z, Y, -X])):
+    # The ground has pushed the front of the engine up.
+    nod = 0.30
+    with kit.at(put(3.3, 0.02, 0.0) - (0, 0.42, 0), np.stack([Z, Y * np.cos(nod) + X * np.sin(nod), Y * np.sin(nod) - X * np.cos(nod)])):
         engine(kit, 1.15, (0.55, 0.25, 0.75))
     # Where it does not lie on the ground nobody gets below it.
     for a, b in zip(np.linspace(0.45, 6.4, 4)[:-1], np.linspace(0.45, 6.4, 4)[1:]):
@@ -388,6 +395,21 @@ def lost_wing(kit):
         top, low = float(p[1]) - 0.42, float(ground(p[0], p[2])) - 0.3
         if top - low > 0.25:
             kit.solid((p[0], (top + low) / 2, p[2]), (0.40 * chord - 0.1, (top - low) / 2 - 0.1, (b - a) / 2 - 0.1), 0.1)
+
+
+def swallowed(kit):
+    """Soil and leaves have crept over the end of the torn-off wing."""
+    kit.part("deck_soil", 160, RIGID, SOFT)
+    kit.use(SAND, 1.0, (1, 1, 1))
+    x, z = np.meshgrid(np.linspace(TIP[0] - 2.1, TIP[0] + 2.1, 29), np.linspace(TIP[1] - 2.6, TIP[1] + 1.4, 29), indexing="ij")
+    metal = (z < TIP[1]) & (np.abs(flat(x, z)[1] - 0.5) < 0.49)
+    over = np.where(metal, ramp(x, z) - ground(x, z), 0)
+    q = np.stack([x, z], -1)
+    left = smooth(0.24, 0.02, over + 0.07 * noise(q, 0.9, 91, 3)) * smooth(2.1, 1.2, np.abs(x - TIP[0])) * smooth(1.4, 0.3, z - TIP[1]) * smooth(-0.03, 0, over)
+    p = np.stack([x, ground(x, z) + np.maximum(over, 0) + mix(-0.03, 0.018, left), z], -1)
+    f = grid(*x.shape)
+    f = f[left.reshape(-1)[f].min(1) > 0]
+    kit.add(p, f if lean(p.reshape(-1, 3), f)[:, 1].sum() > 0 else f[:, ::-1], q, age=left.reshape(-1, 1), light=0.9)
 
 
 def hung_wing(kit):
@@ -418,17 +440,17 @@ def lost_tip(kit):
     """The end of the right wing. It hangs in the tree that took it off, the first metal one sees from the track."""
     x, z, r, _ = SNAGS[PERCH]
     high = float(ground(x, z)) + snapped(PERCH)
-    with kit.at((x, high - 0.75, z), turned(X, 0.95) @ turned(Z, -0.35) @ turned(Y, 0.5)):
+    with kit.at((x + 0.1, high - 0.5, z - 0.45), turned(Y, 0.25) @ turned(Z, 0.5) @ turned(X, -1.0)):
         def put(s, c, h):
             chord = np.interp(s, (0, 11.5), CHORD[::-1])
             return np.stack(np.broadcast_arrays(10.4 - np.asarray(s, "f8"), chord * h, -(np.asarray(c, "f8") - 0.45) * chord), -1)
 
         def keep(s, c, upper):
             q = np.stack([s, c * 3.4 + 7 * upper], -1)
-            return np.minimum(s - 8.9 - 0.5 * (1 + noise(q, 1.0, 81, 3, 0.6)), np.hypot(s - 10.4, (c - 0.45) * 2.7) - 0.42 - 0.2 * noise(q, 0.6, 87, 3))
+            return s - 8.3 - 0.5 * (1 + noise(q, 1.0, 81, 3, 0.6))
 
-        wing(kit, (8.9, 11.9), put, keep, 84, 11.5)
-        kit.solid((0, 0.05, 0), (1.0, 0.04, 0.8), 0.1)
+        wing(kit, (8.3, 11.9), put, keep, 84, 11.5, old=0.25)
+        kit.solid((0.1, 0.05, 0), (1.3, 0.04, 0.8), 0.1)
 
 
 def carry(kit):
@@ -520,7 +542,7 @@ def nose(kit):
         kit.tube([spot(turn, v) for turn in np.linspace(-113, 113, 58)], 0.028, 6)
     # Behind them: a floor, two seats, the panel and the columns.
     kit.use(ALLOY, 0.6, PRIMER * 0.7)
-    kit.box((0, 0.42, 1.55), (3.1, 0.05, 2.9), bevel=0.01)
+    kit.box((0, 0.42, 1.35), (3.0, 0.05, 2.5), bevel=0.01)
     kit.box((0, 1.42, 2.52), (2.3, 0.62, 0.07), turned(X, -0.25), 0.02)
     kit.use(ALLOY, 0.2, BLACK * 1.5)
     kit.box((0, 1.44, 2.47), (2.1, 0.50, 0.05), turned(X, -0.25), 0.01)
@@ -530,18 +552,16 @@ def nose(kit):
             with kit.at((-0.92 + 0.23 * i, 1.33 + 0.21 * j, 2.44 + 0.05 * j), turned(X, -np.pi / 2 - 0.25)):
                 kit.lathe([(0.075, -0.01), (0.075, 0.012), (0, 0.012)], 12)
     for x in (-0.72, 0.72):
-        kit.use(WOOD, 0.5, (0.12, 0.10, 0.08))
-        kit.box((x, 0.88, 1.45), (0.52, 0.14, 0.52), bevel=0.04)
-        kit.box((x, 1.36, 1.16), (0.50, 0.86, 0.12), turned(X, -0.14), 0.04)
+        kit.use(PAINT, 0.12, (0.060, 0.064, 0.045))
+        kit.box((x, 0.88, 1.45), (0.52, 0.16, 0.52), bevel=0.06)
+        kit.box((x, 1.28, 1.18), (0.48, 0.66, 0.13), turned(X, -0.14), 0.06)
+        kit.box((x, 1.74, 1.10), (0.28, 0.20, 0.10), turned(X, -0.14), 0.04)
         kit.use(STEEL, 0.7)
         for dx in (-0.2, 0.2):
             kit.tube([(x + dx, 0.44, 1.3), (x + dx, 0.84, 1.3)], 0.02, 5)
         kit.tube([(x, 0.45, 2.1), (x, 1.15, 2.02)], 0.03, 6)
         t = np.linspace(-0.3, np.pi + 0.3, 12)
         kit.tube(np.stack([x + 0.17 * np.cos(t), 1.20 - 0.12 * np.sin(t), 0 * t + 1.99], 1), 0.018, 5)
-    for side in (-1, 1):
-        kit.use(STEEL, 0.5)
-        kit.tube([(side * 1.66, 0.72, 2.6), (side * 1.86, 0.70, 2.65), (side * 1.88, 0.70, 3.1)], 0.016, 5)
     for z, r, y in ((0.95, 1.18, 1.05), (2.4, 1.0, 0.95), (3.4, 0.62, 0.9)):
         kit.solid((0, y, z), (max(0.05, 0.55 * r), 0.35 * r, 0.25), r - 0.05)
 
@@ -628,10 +648,10 @@ def mossy(kit, points, line, seed, up=0.25, most=1.0):
     block["age"] = mix(block["age"], 1.0, m)
 
 
-def trunk(kit, path, radius, seed, moss=0.3, old=0.4, sides=12):
+def trunk(kit, path, radius, seed, moss=0.3, old=0.4, sides=12, bend=0.03):
     first = len(kit.open["blocks"])
     kit.use(WOOD, old, mix(BARK, GREY, old))
-    limb(kit, path, radius, seed, sides, bend=0.05)
+    limb(kit, path, radius, seed, sides, bend=bend)
     last = kit.open["blocks"][first:]
     for block in last:
         keep = kit.open["blocks"]
@@ -677,7 +697,7 @@ def snag(kit, x, z, high, r, tilt, seed, fallen=None):
     trunk(kit, line, (r * 1.55, r * 1.12, r * 0.92, r * 0.78), seed, 0.30)
     splinters(kit, top, top - foot, r * 0.78, seed)
     if high > 2.5:
-        stubs(kit, foot, top, r * 0.85, seed, int(2 + high * 0.9))
+        stubs(kit, foot, top, r * 0.85, seed, int(2 + high * 2), 1.5)
     for k in range(5):
         # Roots that grip the ground.
         a = seed + k * 1.26
@@ -720,46 +740,53 @@ def hop(k):
     x = np.linspace(WAY - 2.6, WAY + 2.6, 9)
     z = along + np.tan(lie) * (x - WAY)
     fit = np.polyfit(x, ground(x, z), 1)
-    crown = lambda x_: np.polyval(fit, x_) + high
+    uneven = lambda x_, salt: noise(np.stack([np.asarray(x_, "f8"), 0 * np.asarray(x_, "f8") + k], -1), 1.9, 240 + salt, 2)
+    crown = lambda x_: np.polyval(fit, x_) + high + 0.035 * uneven(x_, 0)
+    thick = lambda x_: TRUNK * (1 + 0.09 * uneven(x_, 1))
 
     def away(x_, z_):
         return (z_ - along - np.tan(lie) * (x_ - WAY)) * np.cos(lie)
 
     def bank(x_, z_):
         share = np.clip(1 - np.abs(away(x_, z_)) / BANK, 0, 1)
-        return ground(x_, z_) + 0.72 * high * share ** 1.5 - 0.05 * (share <= 0) - 0.03 * smooth(0.1, 0, share)
+        return ground(x_, z_) + HEAP * high * share ** 1.5 - 0.08 * smooth(0.15, 0, share)
 
     def top(x_, z_):
-        log = crown(x_) - TRUNK + np.sqrt(np.maximum(0, TRUNK ** 2 - away(x_, z_) ** 2))
-        return np.maximum(bank(x_, z_), np.where(np.abs(away(x_, z_)) < TRUNK, log, -99))
+        r = thick(x_)
+        log = crown(x_) - r + np.sqrt(np.maximum(0, r ** 2 - away(x_, z_) ** 2))
+        return np.maximum(bank(x_, z_), np.where(np.abs(away(x_, z_)) < r, log, -99))
 
-    return top, bank, crown, away
+    return top, bank, crown, thick
 
 
 def logs(kit):
     for k, (along, lie, high) in enumerate(LOGS):
-        top, bank, crown, away = hop(k)
+        top, bank, crown, thick = hop(k)
         half = 2.6
         deck(kit, f"log {k + 1}", top, [(WAY, z, half) for z in np.linspace(along - BANK - 0.55, along + BANK + 0.55, 11)])
-        kit.part("deck_log", 320)
         x = np.linspace(WAY - 5.2 + 0.4 * k, WAY + 4.4 - 0.5 * k, 60)
         a = np.linspace(0, 2 * np.pi, 21)
-        r = TRUNK * (1 + 0.02 * noise(np.stack(np.broadcast_arrays(x[:, None], np.cos(a) * 0.3, np.sin(a) * 0.3), -1), 0.5, 200 + k, 2))
+        r = thick(x)[:, None] * (1 + 0.02 * noise(np.stack(np.broadcast_arrays(x[:, None], np.cos(a) * 0.3, np.sin(a) * 0.3), -1), 0.5, 200 + k, 2))
         r[:, -1] = r[:, 0]
         flow = unit((1, 0, np.tan(lie)))
         out = unit(np.cross(flow, Y))
-        centre = np.stack([x, crown(x) - TRUNK, along + np.tan(lie) * (x - WAY)], -1)
+        centre = np.stack([x, crown(x) - thick(x), along + np.tan(lie) * (x - WAY)], -1)
         p = centre[:, None] + (out * np.cos(a)[:, None] + Y * np.sin(a)[:, None])[None] * r[..., None]
         kit.use(WOOD, 0.5, mix(BARK, GREY, 0.4))
         f = grid(60, 21)
         if (lean(p.reshape(-1, 3), f).reshape(p.shape) * (p - centre[:, None])).sum() < 0:
             f = f[:, ::-1]
-        kit.add(p, f, np.stack(np.broadcast_arrays(a[None] * TRUNK, x[:, None]), -1))
-        mossy(kit, None, None, 210 + k, 0.25 - 0.1 * (k % 2))
-        # Wheels have worn the moss off its middle.
-        block = kit.open["blocks"][-1]
-        bare = smooth(1.5, 0.7, np.abs(block["p"][:, 0] - WAY) + 0.4 * noise(block["p"], 0.5, 220 + k, 2)) * smooth(0.2, 0.7, block["n"][:, 1])
-        block["tint"] = mix(block["tint"], np.array((0.27, 0.22, 0.165)), bare[:, None])
+        p, n, wrap = p.reshape(-1, 3), lean(p.reshape(-1, 3), f), np.stack(np.broadcast_arrays(a[None] * TRUNK, x[:, None]), -1)
+        # Only its back carries wheels.
+        back = (n[f][:, :, 1] > 0.75).all(1)
+        for name, some in (("deck_log", f[back]), ("log", f[~back])):
+            kit.part(name, 320)
+            kit.add(p, some, wrap, n)
+            mossy(kit, None, None, 210 + k, 0.25 - 0.1 * (k % 2))
+            # Wheels have worn the moss off its middle.
+            block = kit.open["blocks"][-1]
+            bare = smooth(1.5, 0.7, np.abs(block["p"][:, 0] - WAY) + 0.4 * noise(block["p"], 0.5, 220 + k, 2)) * smooth(0.2, 0.7, block["n"][:, 1])
+            block["tint"] = mix(block["tint"], np.array((0.27, 0.22, 0.165)), bare[:, None])
         kit.part("stumps", 320)
         for i, e in ((0, -1), (-1, 1)):
             splinters(kit, centre[i], flow * e, TRUNK, 230 + 2 * k + i, 0.45)
@@ -882,7 +909,7 @@ def leavings(kit):
     crate(kit, 11.9, 20.0, (0.9, 0.7, 0.8), 0.9, (0.3, 0.1), 0.15)
     for x, z, tip in ((12.9, 18.6, 1.5), (4.2, 15.4, 1.45), (-6.1, -9.8, 0.25)):
         drum(kit, x, z, tip, EMBER * 0.5 if x > 5 else PRIMER)
-    wheel(kit, 1.9, -24.6)
+    wheel(kit, 1.2, -36.5)
     for k, (x, z, wide, long, yaw) in enumerate(((-8.0, -88, 0.5, 0.8, 0.4), (1.3, -101, 0.45, 0.6, 1.2), (11.5, -78, 0.6, 1.0, 2.0), (1.0, -57.5, 0.7, 1.1, 0.3), (-7.9, -53, 0.6, 0.9, 2.6), (2.5, -28.5, 0.8, 1.2, 0.8),
                                                  (-6.6, -31, 0.5, 0.8, 1.9), (5.0, -14.5, 0.6, 0.9, 0.2), (-5.2, -12.5, 0.9, 1.2, 2.3), (12.8, -36, 0.7, 1.0, 1.0), (4.4, 7.4, 0.5, 0.9, 1.5), (-9.2, 9.8, 0.8, 1.2, 0.5))):
         scrap(kit, x, z, wide, long, yaw, 800 + 4 * k, (CREAM, EMBER, BARE)[k % 3])
@@ -898,6 +925,7 @@ def main():
         hung_wing(kit)
         carry(kit)
     lost_wing(kit)
+    swallowed(kit)
     lost_tip(kit)
     # The nose broke off last and lies turned aside.
     x, z = -3.75, 9.3
