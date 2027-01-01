@@ -320,17 +320,19 @@ public partial class RidePreferences : RefCounted
         bool full_detail = g.high && draw_scale >= FULL;
         bool lean = values[TERRAIN].AsInt32() == 1 || (values[TERRAIN].AsInt32() == 0 && !full_detail);
         light_spray = values[PARTICLES].AsInt32() == 1 || (values[PARTICLES].AsInt32() == 0 && !full_detail);
+        bool near = values[VEGETATION].AsInt32() == 1 || (values[VEGETATION].AsInt32() == 0 && (light || !g.high));
+        bool clear = values[TERRAIN].AsInt32() == 2 || (values[TERRAIN].AsInt32() == 0 && g.high && !light);
         foreach (Variant fieldValue in g.fields)
         {
             GroundMesh field = fieldValue.As<GroundMesh>();
             field.detail(lean);
             field.material.SetShaderParameter("economy", values[TERRAIN].AsInt32() == 1 || (light && values[TERRAIN].AsInt32() == 0));
             field.material.SetShaderParameter("pixel_filter", draw_scale >= 1.0 ? 1.0 : 1.18);
-            field.plants.reduced = values[VEGETATION].AsInt32() == 1 || (values[VEGETATION].AsInt32() == 0 && (light || !g.high));
+            field.plants.reduced = near;
         }
         // The wet field is shared. Light terrain avoids the extra scene
         // color copy per view while retaining wheel waves and sediment.
-        g.WaterOptics(values[TERRAIN].AsInt32() == 2 || (values[TERRAIN].AsInt32() == 0 && g.high && !light));
+        g.WaterOptics(clear);
         g.desert.budget = draw_scale;
         g.desert.quality(g.high, full_detail, light);
         DirectionalLight3D sun = g.desert.key;
@@ -358,6 +360,37 @@ public partial class RidePreferences : RefCounted
             sun.DirectionalShadowSplit1 = .066f;
             sun.DirectionalShadowMaxDistance = 94.0f;
         }
+        if (preview == null && g.views.Count > 0)
+            Report(g, draw_scale, [multi, !lean, !light_spray, !@short, full_detail, g.high && !light, !near, clear]);
+    }
+
+    // What a player may see change when the budget moves. One line in the log for every change,
+    // written at once, so that a ride on another machine can be read afterwards.
+    private static readonly string[] Parts = ["edge smoothing", "fine ground", "full spray", "long shadows", "bounced light", "glow", "far plants", "clear water"];
+    private readonly bool[] _shown = new bool[Parts.Length];
+    private double _drawn;
+    public string LastChange { get; private set; } = "";
+
+    private void Report(RideGame g, double drawn, ReadOnlySpan<bool> shown)
+    {
+        var lost = new List<string>();
+        var back = new List<string>();
+        for (int i = 0; i < Parts.Length; i++)
+            if (shown[i] != _shown[i]) (shown[i] ? back : lost).Add(Parts[i]);
+        if (lost.Count + back.Count > 0 || Math.Abs(drawn - _drawn) > .001)
+        {
+            var text = new System.Text.StringBuilder();
+            text.Append(CultureInfo.InvariantCulture, $"Quality: 3D at {100 * drawn:0}%, was {100 * _drawn:0}%");
+            if (lost.Count > 0) text.Append(", without ").AppendJoin(", ", lost);
+            if (back.Count > 0) text.Append(", with ").AppendJoin(", ", back);
+            text.Append(CultureInfo.InvariantCulture, $". {smooth:0.0} ms a frame, worst {slow_ms:0.0}");
+            if (g.mode == RideGame.Mode.RIDE && g.Riders.Count > 0)
+                text.Append(CultureInfo.InvariantCulture, $", {g.atlas.location(g, 0)} at {g.Riders[0].p.X:0}, {g.Riders[0].p.Z:0}");
+            LastChange = text.ToString();
+            GD.Print(LastChange);
+        }
+        _drawn = drawn;
+        shown.CopyTo(_shown);
     }
 
     // Physics catch-up can cap delta on a very slow GPU. Measure actual time
@@ -397,7 +430,6 @@ public partial class RidePreferences : RefCounted
                 slow = 0;
                 stalled = 0;
                 apply_scale(g);
-                GD.Print("Slipcrest performance fallback ", g.GetWindow().Size, " scale ", scale, " GPU ", RenderingServer.GetVideoAdapterName());
             }
         }
         frames += 1;

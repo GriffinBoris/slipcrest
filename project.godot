@@ -5,6 +5,7 @@ config/name="Slipcrest"
 config/version="0.40.0"
 config/icon="res://assets/mark.svg"
 run/main_scene="res://src/main.tscn"
+run/flush_stdout_on_print=true
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [autoload]
