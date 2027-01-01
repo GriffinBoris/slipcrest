@@ -13,16 +13,15 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.42.0
+## New in 0.43.0
 
-- One driving for everything, online too. The old "Classic" driving and its settings are gone. The sand rail is heavier and keeps its nose down on full gas, the trophy truck turns tighter at speed, and the rail, the UTV and the truck flip and roll off a real jump. The dirt bike only wheelies when you lean back.
-- Four new starts. **The Tamarind** is a wrecked freighter with a deck to jump from, and storms move the sand around her. **Black Spur Mine** has tin roofs to ride along. **Lost Plane** has a hull to ride through and a wing to jump off. At **Heron Bars** you go flat out and skim from sandbar to sandbar.
-- Sand, dirt and mud fly as single grains, crumbs and blobs, with no streaks and no cuts in a donut. Water flies as drops and mist, and tires that skim over it leave a white wake.
-- Clear days are brighter and richer in colour, with a bluer sky and less haze over the far hills.
-- Grass, stones and clods show farther ahead, and the walls of the quarry hold their shape from a distance.
-- Fixed: gaps in far cliffs, dark specks where sand meets rock, and machines that were thrown into the air when they tipped off a deck.
-- **Build a course**, **Custom race** and the badges are gone.
-- Everyone needs 0.42.0 to ride together.
+- The sand rail, the UTV and the truck keep their front tires on the ground and turn with the gas held open. The rail is 11 inches longer. In the air they turn slower the heavier they are, and the dirt bike is the quickest.
+- Rocks, sticks and logs are solid. Tires climb low ones with a jolt and knock loose ones away. A boulder stops every machine, and one of 18 inches already throws you off the bike, the ATV or the Twin. Everyone in a ride finds a moved stone in the same place.
+- The riding strip along **Long Beach** is clear. Its rocks now lie in the surf and at the foot of the dunes.
+- Sand flies as clouds of fine grains that you can see through. Water leaves every wheel from the front on, mud flies in larger pieces, and everything flies as far as the speed of the tire throws it.
+- Leaves, grass and low plants stay visible far ahead. Tires press plants down into a path.
+- A supercharger whine for the sand rail, a deeper ATV and a softer wind.
+- Everyone needs 0.43.0 to ride together.
 
 ## Play
 
