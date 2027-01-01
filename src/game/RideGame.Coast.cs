@@ -22,7 +22,8 @@ public partial class Machine
     {
         if (sand.soil.Under(p.X, p.Z, p.Y)) return false;
         var at = new Vector2(p.X, p.Z);
-        double under = sand.soil.WaterCalm(p.X, p.Z) - p.Y;
+        // At the middle of the body, however low the weight sits in it.
+        double under = sand.soil.WaterCalm(p.X, p.Z) - physics.Middle.Y;
         if (grounded && disabled == 0 && !(_stranding.Landing?.DistanceSquaredTo(at) <= 9) && Landing(at))
             _stranding.Landing = at;
         double carried = Smooth(4, 9, new Vector2(v.X, v.Z).Length());
