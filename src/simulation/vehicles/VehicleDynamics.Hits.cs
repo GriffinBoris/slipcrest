@@ -129,7 +129,7 @@ public partial class VehicleDynamics
             if (_things[i].Stone.Body == body) return i;
         if (_known == _things.Length) return -1;
         var stone = sand.Rubble!.Read(body);
-        _things[_known] = new() { Stone = stone, Mass = sand.Rubble.Solids.Bodies[body].Mass, Feet = sand.Rubble.Feet(stone, (float)_dt, 0, _feet.AsSpan(_known * Corners, Corners)) };
+        _things[_known] = new() { Stone = stone, Mass = sand.Rubble.Solids.Bodies[body].Mass, Feet = sand.Rubble.Feet(stone, (float)_dt, 0, _feet.AsSpan(_known * Corners, Corners), out _) };
         return _known++;
     }
 

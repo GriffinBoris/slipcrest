@@ -27,6 +27,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
 
     // A stone that has been slow for so many ticks lies.
     private const int Calm = 15;
+    private const int Corners = 18;
     private const int Most = 64;
     // The slowest speed that moves one that lies, and the fastest that it turns.
     private const float Least = .05f, Whirl = 40;
@@ -111,18 +112,12 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         return stone;
     }
 
-    /// <summary>How deep its lowest point is in the ground.</summary>
+    /// <summary>How deep its lowest corner is in the ground.</summary>
     internal float Depth(in Stone stone)
     {
-        var body = solids.Bodies[stone.Body];
-        float low = float.PositiveInfinity;
-        for (int k = 0; k < body.Count; k++)
-        {
-            var block = Now(stone, body, k);
-            var half = block.Half;
-            low = Min(low, block.At.Y - Abs(block.Turn.Column0.Y) * half.X - Abs(block.Turn.Column1.Y) * half.Y - Abs(block.Turn.Column2.Y) * half.Z - block.Radius);
-        }
-        return Max(0, (float)sand.Height(stone.At.X, stone.At.Z, stone.At.Y + .5f) - low);
+        Span<Foot> feet = stackalloc Foot[Corners];
+        Feet(stone, 0, 0, feet, out float depth);
+        return depth;
     }
 
     internal bool Moves(int body) => _gone[body] && _stones[_slots[body]].Moves;
@@ -246,14 +241,16 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         internal float Room, Bounce, Ease, Hold, Borne;
     }
 
-    /// <summary>List every corner that is on the ground or may come down on it within a step.</summary>
-    internal int Feet(in Stone stone, float dt, float bounce, Span<Foot> feet)
+    /// <summary>List every corner that is on the ground or may come down on it within a step.
+    /// Depth is how far the lowest of them is in it.</summary>
+    internal int Feet(in Stone stone, float dt, float bounce, Span<Foot> feet, out float depth)
     {
         ref readonly var body = ref solids.Bodies[stone.Body];
         double y = stone.At.Y + .5f;
         float level = (float)sand.Height(stone.At.X, stone.At.Z, y), deep = 0;
         var n = sand.Support(stone.At.X, stone.At.Z, y);
         int count = 0;
+        depth = 0;
         for (int k = 0; k < body.Count; k++)
         {
             var block = Now(stone, body, k);
@@ -268,7 +265,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
                 float room = block.Reach > .6f ? (p.Y - (float)sand.Height(p.X, p.Z, y)) * n.Y : arm.Dot(n) + (stone.At.Y - level) * n.Y;
                 float speed = (stone.Velocity + stone.Spin.Cross(arm)).Dot(n), under = Max(0, -room);
                 if (room + Min(0, speed) * dt > .03f) continue;
-                deep += under;
+                (deep, depth) = (deep + under, Max(depth, under));
                 // The earth bears whatever stands in it, and does not push it out.
                 feet[count++] = new() { Arm = arm, Out = n, Room = Max(room, Min(0, room + stone.Bed)), Bounce = speed < -.8f ? -bounce * speed : 0, Ease = Ease(stone, body, arm, n), Hold = under };
             }
@@ -286,17 +283,15 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         stone.Velocity.Y -= Gravity * dt;
         // Water slows a stone down and carries part of it.
         if (sand.WaterLevel(x, z) > stone.At.Y) stone.Velocity = stone.Velocity * Exp(-3 * dt) + Vector3.Up * (.4f * Gravity * dt);
-        Span<Foot> feet = stackalloc Foot[24];
-        int count = Feet(stone, dt, .32f * (1 - loose), feet[..18]), ground = count;
-        float deep = 0;
-        for (int k = 0; k < count; k++) deep = Max(deep, feet[k].Hold);
+        Span<Foot> feet = stackalloc Foot[Corners + 6];
+        int count = Feet(stone, dt, .32f * (1 - loose), feet[..Corners], out float depth), ground = count;
         Meet(stone, body, dt, feet, ref count);
         for (int pass = 0; pass < 4; pass++)
             for (int k = 0; k < count; k++) Press(ref stone, body, ref feet[k], dt);
         bool touches = false;
         for (int k = 0; k < ground; k++) touches |= feet[k].Borne > 0;
-        // It comes out of its hole as it is shoved over the edge.
-        if (stone.Bed > 0) stone.Bed = deep > 0 ? Max(0, stone.Bed - stone.Velocity.Length() * dt) : 0;
+        // Whatever has lifted it out of its hole, it does not sink back.
+        stone.Bed = Min(stone.Bed, depth);
         if (touches)
         {
             // Loose sand gives way under a stone that rolls, and no edge is sharp enough to roll on.

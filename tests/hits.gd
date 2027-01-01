@@ -17,6 +17,7 @@ func run():
 		rolls_over(kind)
 		stops(kind)
 		shoves(kind)
+		stays(kind)
 		gets_stuck_in_nothing(kind)
 	throws()
 	stands()
@@ -73,6 +74,13 @@ func shoves(kind: int):
 	var fixed := hit(kind, "cobble0", 18., 45.)
 	r = hit(kind, "cobble0", 18., 45., STONE)
 	expect(r.away > 2. and r.left > fixed.left, "18 in give way to the %s, %.1f mph left against %.1f" % [who, r.left, fixed.left])
+
+
+# The ground bears a boulder and never pushes it out. What a blow tips falls back.
+func stays(kind: int):
+	for blow in [[60., 25.], [46., 45.]] if kind in [0, 1, 3] else [[60., 25.]]:
+		var r := hit(kind, "cobble0", blow[0], blow[1], STONE, 0., 5.)
+		expect(r.away < .25 and absf(r.flown.y) < INCH and r.rests, "a boulder of %d in stays in the ground when the %s hits it at %d mph, %.3f m up" % [blow[0], NAMES[kind], blow[1], r.flown.y])
 
 
 # At 120 mph a machine covers 45 cm in a tick.
