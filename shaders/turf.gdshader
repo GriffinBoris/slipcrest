@@ -6,7 +6,7 @@ render_mode cull_disabled, diffuse_burley;
 // Beyond the first reach a grid twice as wide takes over, and then one four times as wide. Their
 // tufts are as much broader, so that they cover the ground as well and look no larger.
 #include "res://shaders/surface.gdshaderinc"
-uniform float reach=15.3;
+uniform float reach=12.5;
 uniform float ring=3.;   // Tufts in a cell beyond the close ones
 #include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/canopy.gdshaderinc"
@@ -46,7 +46,7 @@ void vertex(){
 	vec2 ends=vec2(mix(.60,.86,turn),mix(.72,.98,turn));
 	kept=1.-smoothstep(ends.x,ends.y,dist/(reach*grid));
 	if(grid>1.)kept*=smoothstep(ends.x,ends.y,2.*dist/(reach*grid));
-	merged=smoothstep(0.,1.8,dist/reach);
+	merged=smoothstep(0.,2.2,dist/reach);
 	if(!painted || -index>ring)kept*=1.-smoothstep(mix(2.,3.5,turn),mix(2.6,4.1,turn),dist);
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
@@ -152,7 +152,8 @@ void fragment(){
 		ALBEDO=spray_pigment(leaf,ALBEDO*(art.z>8.5?.72:1.15),vec3(.150,.122,.052)*(.35+.65*(1.-art.y)));
 		// Grass takes the light as one body. Every card for itself would turn a dark side to a
 		// rider who looks towards the sun.
-		NORMAL=unit(mix(spray_normal(art,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*mix(1.5,3.,smoothstep(.06,.35,merged)),VIEW),ground_up,merged),ground_up);
+		if(merged<1.)NORMAL=unit(mix(spray_normal(art,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*mix(1.5,3.,smoothstep(.06,.35,merged)),VIEW),ground_up,merged),ground_up);
+		else NORMAL=unit(ground_up,VIEW);
 		ALBEDO=mix(ALBEDO,ground_tint*mix(1.25,.75,art.y),merged);
 	}
 	ALPHA=cover;

@@ -13,7 +13,7 @@ public partial class Gravel : RefCounted
     public static MultiMesh scatter_mesh = default;
     // Cells across each set: stones, the crumbs of broken soil, and the largest of both again on
     // a grid three times as wide.
-    private static readonly (int Width, int Set)[] Sets = [(45, 0), (95, 1), (89, 2), (95, 3)];
+    private static readonly (int Width, int Set)[] Sets = [(45, 0), (79, 1), (75, 2), (65, 3)];
 
     public static ArrayMesh stone()
     {

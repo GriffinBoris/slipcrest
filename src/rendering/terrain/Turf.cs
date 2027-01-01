@@ -10,7 +10,7 @@ namespace Slipcrest.Rendering.Terrain;
 /// quality.</summary>
 internal sealed class Turf
 {
-    private const int Close = 12, Radius = 44, Lean = 26, Tufts = 3;
+    private const int Close = 12, Radius = 36, Lean = 26, Tufts = 3;
     private const float Spacing = .35f, Far = Radius * 4 * Spacing;
     private static readonly StringName Reach = "reach", Ring = "ring";
     private static MultiMesh? _close, _ring, _sparse;
@@ -31,7 +31,7 @@ internal sealed class Turf
         {
             Layers = parent.Layers,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(new(-Far, -130, -Far), new(2 * Far, 260, 2 * Far)),
+            CustomAabb = new Aabb(new(-Far, -160, -Far), new(2 * Far, 580, 2 * Far)),   // From the sea floor to the highest peak
             Multimesh = cells,
             MaterialOverride = _material,
             Visible = false
@@ -49,7 +49,7 @@ internal sealed class Turf
         _lean = lean;
         _far.Multimesh = lean ? _sparse ??= Rings(Lean, 1) : _ring;
         _material.SetShaderParameter(Ring, lean ? 1f : Tufts);
-        _material.SetShaderParameter(Reach, lean ? 9f : 15.3f);
+        _material.SetShaderParameter(Reach, lean ? 9f : 12.5f);
     }
 
     // The same survey decides the cover in the shader, with a little margin here.
