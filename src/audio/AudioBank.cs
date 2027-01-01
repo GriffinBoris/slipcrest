@@ -23,6 +23,8 @@ internal static class AudioBank
     internal static readonly float[][] Samples = new float[Enum.GetValues<Clip>().Length][];
     private static readonly AudioStreamWav[] Waves = new AudioStreamWav[(int)Clip.Thunder];
     internal static AudioStreamWav Wave(Clip clip) => Waves[(int)clip];
+    // These voices play the WAV directly through Godot, outside RideMixer.
+    internal static bool Direct(Clip clip) => clip is >= Clip.Tremor and <= Clip.Wings or >= Clip.Click and <= Clip.Record;
     internal static readonly Pull[] Pulls = new Pull[6];
     internal static bool Ready { get; private set; }
 
@@ -47,11 +49,16 @@ internal static class AudioBank
             if (wav.Stereo || wav.MixRate != Rate || wav.Format != AudioStreamWav.FormatEnum.Format16Bits)
                 throw new InvalidDataException(path + " must be mono 44.1 kHz PCM16");
             Waves[(int)clip] = wav;
+            if (Direct(clip))
+            {
+                Samples[(int)clip] = [];
+                continue;
+            }
             var raw = MemoryMarshal.Cast<byte, short>(wav.Data.AsSpan());
-            if (clip < Clip.Shift && (int)clip % 3 == 1) Pulls[(int)clip / 3] = new Pull(raw);
             float[] samples = new float[raw.Length];
             for (int i = 0; i < raw.Length; i++) samples[i] = raw[i] / 32768f;
             Samples[(int)clip] = samples;
+            if (clip < Clip.Shift && (int)clip % 3 == 1) Pulls[(int)clip / 3] = new Pull(raw, samples);
         }
         Ready = true;
     }
