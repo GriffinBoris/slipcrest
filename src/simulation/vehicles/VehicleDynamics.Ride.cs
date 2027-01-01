@@ -54,10 +54,10 @@ public partial class VehicleDynamics
     [
         new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
         new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 0, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
-        new(.52, .88, 1.65, .8, 60, .012, 1.6, .5, .7, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0),
+        new(.52, .88, 1.65, .8, 60, .012, 1.6, .5, .7, 1, 0, .7, 785, .6, 280, 400, 0, 0, 0),
         new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
-        new(.515, .8, 1.2, .65, 60, .012, 1.7, .5, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
-        new(.45, .75, 1.2, .75, 60, .012, 1.8, .4, .2, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
+        new(.515, .8, 1.3, .75, 60, .012, 1.7, .5, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
+        new(.45, .75, 1.5, .8, 60, .012, 1.8, .4, .2, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
     ];
 
     // What the stick does in the air, one row for each machine. Throw is how hard it turns
@@ -114,7 +114,7 @@ public partial class VehicleDynamics
         // far behind the machine, which tells them early, or the tail would swing from side
         // to side.
         double pace = Velocity.Length(), tail = (Velocity - Spin.Cross(Orientation.Z) * 12).Dot(Orientation.X);
-        _cut = handling.Cut * Clamp(BarInput * Min(1, pace / 4) + tail * pace / 300, -1, 1);
+        _cut = handling.Cut * Clamp(BarInput * Min(2, pace / 3) + tail * pace / 150, -1, 1);
         // Gas, brake and a turned wheel together are a donut. On four wheels nobody stands
         // on the pedal for that, they pull the lever.
         double round = _quad ? Max(0, Throttle) * Abs(BarInput) : 0;
