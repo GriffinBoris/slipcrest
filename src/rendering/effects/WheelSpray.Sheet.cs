@@ -175,8 +175,11 @@ public partial class WheelSpray
         // It finds no more ground than it rolls over or than falls in behind it. Under a tire
         // that hardly slips the ground holds together.
         double fed = slip * (going + .5) / (going + .5 + slip / 3), carried = .33 * Abs(rim), loose = Smooth(.4, 4, slip);
+        // Only a tread that turns can fling. One that brakes pushes what it shears along the ground,
+        // and a locked one throws nothing.
+        double flung = rim * tire.shear > 0 ? 1 : Abs(rim) / (Abs(rim) + slip + .01);
         // A tire over bare rock has nothing to throw.
-        double torn = tire.roost.IsZeroApprox() ? 0 : 500 * tire.sink * tire.width * loose * (fed + carried);
+        double torn = tire.roost.IsZeroApprox() ? 0 : 500 * tire.sink * tire.width * loose * (fed + carried) * flung * flung;
         double shoved = 250 * tire.sink * chord * Abs(side) * Min(1, 2 * tire.loose + tire.moisture);
         double rolled = 45 * tire.sink * tire.width * tire.loose * going + 40 * tire.width * tire.loose * tire.strike;
         double litres = torn + shoved + rolled;

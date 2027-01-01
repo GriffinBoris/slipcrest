@@ -9,7 +9,7 @@ render_mode cull_disabled, unshaded, skip_vertex_transform;
 void vertex(){
 	vec3 ray=INV_VIEW_MATRIX[2].xyz;
 	bool curtain=VERTEX.z>1.5;
-	float share=UV.y*(curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(ray,curtain));
+	float share=UV.y*(curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(ray,curtain,MODEL_MATRIX));
 	if(share<.01) VERTEX=vec3(0.);
 	else{
 		vec3 face;
@@ -20,6 +20,8 @@ void vertex(){
 		spot=place;
 		patch_id=id;
 		flown.x*=abs(dot(unit(face,vec3(0.)),ray));
+		// Dry sand lets most of the light through, more and more of it towards its top.
+		flown.x*=mix(.55-.5*flown.y,1.,smoothstep(.002,.0065,quarters(INSTANCE_CUSTOM.y).x*.02));
 		VERTEX=(VIEW_MATRIX*vec4(p,1.)).xyz;
 	}
 }

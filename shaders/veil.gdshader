@@ -10,7 +10,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 // How much a litre of sand hides, and metres across the smallest grain that is drawn.
-const float HIDES=10.5,GRAIN=.0020;
+const float HIDES=8.,GRAIN=.0020;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 body_ball; // The machine, and how far it reaches
 varying vec2 corner; // From the middle to 1
@@ -42,7 +42,7 @@ void vertex(){
 		// The harder it was thrown, the sooner it flies apart.
 		float wide=(.07+.18*coat.z+min(age,1.)*(.12+.026*length(kick))*(.6+.9*r.y))*pow(22.*UV2.y,.35);
 		// As much sand in more and more air.
-		float hides=HIDES*UV2.y*6.*(1.-exp(-mass/6.))*max(lugs.x,.004)/(many*wide*sqrt(wide));
+		float hides=HIDES*UV2.y*5.*(1.-exp(-mass/5.))*max(lugs.x,.004)/(many*wide*sqrt(wide));
 		hides*=smoothstep(.0,.03,age)*(1.-smoothstep(.55,1.,age/lasts));
 		// An eye that follows the machine looks through its plume at the way ahead, and every eye
 		// at the machine.
@@ -51,11 +51,11 @@ void vertex(){
 		hides*=1.-.80*behind*smoothstep(-.24,.02,angle.y)*(1.-smoothstep(.08,.40,abs(angle.x)))*(1.-smoothstep(7.,11.,-seen.z));
 		vec3 rider=(VIEW_MATRIX*vec4(body_ball.xyz,1.)).xyz;
 		float off=length(seen.xy*(rider.z/min(seen.z,-.05))-rider.xy)/max(.1,body_ball.w);
-		hides*=1.-.9*smoothstep(1.5,.8,off)*smoothstep(-.1,.6,seen.z-rider.z);
+		hides*=1.-.94*smoothstep(1.7,.9,off)*smoothstep(-.6,.5,seen.z-rider.z);
 		// And an eye inside the plume looks out of it.
 		hides*=smoothstep(.8,5.,-seen.z);
 		if(hides>.006 && seen.z<-.4){
-			cloud=vec4(min(hides,mix(1.2,.45,smoothstep(.0,.16,age))),wide,-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),fract(id*.731));
+			cloud=vec4(min(hides,mix(1.1,.22,smoothstep(.0,.20,age))),wide,-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),fract(id*.731));
 			// The side of the throw that is turned to the sun is bright and the other lies in its
 			// shade, and so does what is still packed at its foot.
 			float sunny=clamp(.55+.75*dot(p-heart,key_ray)/(.15+.11*length(kick)*age),0.,1.)*smoothstep(-.35,.45,high+1.6*age);

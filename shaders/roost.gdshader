@@ -17,7 +17,7 @@ varying vec3 regard; // How far the eye looks along the plume at the way ahead, 
 void vertex(){
 	bool curtain=VERTEX.z>1.5;
 	// Dry sand has no slices. See veil.gdshader.
-	float share=curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(middle-CAMERA_POSITION_WORLD,curtain)*smoothstep(.002,.0065,quarters(INSTANCE_CUSTOM.y).x*.02);
+	float share=curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(middle-CAMERA_POSITION_WORLD,curtain,MODEL_MATRIX)*smoothstep(.002,.0065,quarters(INSTANCE_CUSTOM.y).x*.02);
 	if(share<.01) VERTEX=vec3(0.);
 	else{
 		vec3 face;
