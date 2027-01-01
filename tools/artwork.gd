@@ -1,6 +1,6 @@
 extends SceneTree
 # The start picture, the README picture and the Steam tiles, shot in the game:
-# a sand rail and a dirt bike ride side by side along the red beach at dusk.
+# a sand rail and a dirt bike ride side by side along the red beach by day.
 #   tools/godot --audio-driver Dummy -s tools/artwork.gd -- [splash hero landscape portrait]
 # Each shape is a ride of its own, because a tile that is cropped loses a machine.
 
@@ -15,7 +15,7 @@ const SHOTS = {
 		rail = Vector2(600.6, 2385.9), bike = Vector2(605.2, 2387.3), way = -27., at = 1.62
 	},
 	hero = {
-		file = "res://art/hero.png", size = Vector2i(1920, 620),
+		file = "res://art/hero.png", size = Vector2i(1920, 620), horizon = .42,
 		eye = Vector3(596, 3, 2373.5), look = Vector2(66, -5.6), fov = 24.,
 		rail = Vector2(598.5, 2386.3), bike = Vector2(603.5, 2387.6), way = -27., at = 1.58
 	},
@@ -32,20 +32,32 @@ const SHOTS = {
 }
 const RUN_UP := 28.
 const SPEED := 13.
-const DUSK := 42.
 # A race engine on paddle tires, which throw the most sand.
 const BUILD = [1, 4, 2, 0, 0]
-# The contrast and the colours of a film print, darker corners, and shade behind the logo.
+# The contrast and the colours of a film print, a filter that deepens the blue of the sky, a
+# graduated one for a pale horizon, darker corners, and shade behind the logo. The filter goes
+# by the sky around a pixel, or it would show every block of the sky's own picture.
 const PRINT = "shader_type canvas_item;
 uniform vec4 words;
+uniform float horizon = 0.;
 void fragment() {
-	vec3 c = texture(TEXTURE, UV).rgb;
-	float l = dot(c, vec3(.3, .59, .11));
-	c = mix(c, c * c * (3. - 2. * c), .3) + mix(vec3(-.012, .002, .016), vec3(.018, .004, -.016), l);
+	vec3 raw = texture(TEXTURE, UV).rgb;
+	const vec3 EYE = vec3(.3, .59, .11);
+	vec3 c = mix(raw, raw * raw * (3. - 2. * raw), .3);
+	c += mix(vec3(-.008, .002, .012), vec3(.012, .004, -.012), dot(raw, EYE));
+	c = mix(vec3(dot(c, EYE)), c, 1.18);
+	vec2 blue = vec2(raw.b - raw.r, 1.);
+	for (float i = 1.; i < 48.; i++) {
+		vec3 near = texture(TEXTURE, UV + TEXTURE_PIXEL_SIZE * 3.5 * sqrt(i) * vec2(cos(2.4 * i), sin(2.4 * i))).rgb;
+		blue += vec2(near.b - near.r, 1.) * step(0., near.b - near.r);
+	}
+	float sky = smoothstep(-.06, -.015, raw.b - raw.r);
+	c *= 1.08 * mix(vec3(1.), vec3(.5, .78, 1.), sky * smoothstep(.01, .16, blue.x / blue.y));
+	c *= mix(vec3(1.), vec3(.42, .68, .95), sky * (1. - smoothstep(0., horizon + .001, UV.y)));
 	vec2 d = (UV - .5) * vec2(1.07, 1.);
-	c *= 1. - .34 * pow(clamp((length(d) - .34) / .42, 0., 1.), 1.6);
+	c *= 1. - .25 * pow(clamp((length(d) - .34) / .42, 0., 1.), 1.6);
 	vec2 w = (UV - words.xy) / words.zw;
-	c = mix(c, c * vec3(.16, .21, .28), .84 * exp(-dot(w, w)));
+	c = mix(c, c * vec3(.28, .48, .7), .7 * exp(-dot(w, w)));
 	COLOR = vec4(c, 1.);
 }"
 
@@ -82,7 +94,7 @@ func shoot(shot: Dictionary) -> Image:
 	g.trims[0][2] = [0, 2, 2, 0]
 	g.trims[1][0] = [0, 1, 2, 0]
 	g.layout = 1
-	g.weather = 4
+	g.weather = 0
 	g.launch()
 	g.ui.visible = false
 	g.set_process(false)
@@ -107,8 +119,6 @@ func shoot(shot: Dictionary) -> Image:
 		if moves:
 			var turn := 1. if tick >= 60 else 0.
 			g.advance(1. / 60., [[1., 0., .35 * turn, 0., 0., false], [1., 0., .2 * turn, 0., 0., false]])
-		g.desert.dusk_time = DUSK
-		g.desert.lamp_needed = false
 		g.update_scene(1. / 60. if moves else 0.)
 		g.desert.env.adjustment_contrast = 1.07
 		g.desert.env.adjustment_saturation = 1.02
@@ -133,6 +143,7 @@ func print_picture(picture: Image, shot: Dictionary):
 	var film := ShaderMaterial.new()
 	film.shader = print_shader
 	film.set_shader_parameter("words", Vector4(-9, -9, 1, 1))
+	film.set_shader_parameter("horizon", shot.get("horizon", 0.))
 	sheet.material = film
 	table.add_child(sheet)
 	if shot.has("logo"):
