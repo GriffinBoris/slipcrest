@@ -1,7 +1,6 @@
 #nullable disable
 using Godot;
 using GArray = Godot.Collections.Array;
-using GDict = Godot.Collections.Dictionary;
 using Slipcrest.Input;
 
 namespace Slipcrest.Runtime;
@@ -14,181 +13,97 @@ public partial class RideControls : RefCounted
     public const int PAD = 2;
     public KeyBindings binds = new KeyBindings();
     public GArray slots = new GArray { LEFT, NONE };
-    public GDict stick_ready = new GDict();
+    private readonly HashSet<Vector2I> _held = [];
     public int reconnect = -1;
     // Prompts follow the device that sent the last command.
     public bool pad = Godot.Input.GetConnectedJoypads().Count > 0;
 
-    public static string label(int id)
+    public static string label(int id) => id switch
     {
-        if (id == LEFT)
-        {
-            return "KEYBOARD 1";
-        }
-        if (id == RIGHT)
-        {
-            return "KEYBOARD 2";
-        }
-        if (id == NONE)
-        {
-            return "JOIN";
-        }
-        return "PAD " + (id + 1).ToString();
-    }
+        LEFT => "KEYBOARD 1",
+        RIGHT => "KEYBOARD 2",
+        NONE => "JOIN",
+        _ => "PAD " + (id + 1)
+    };
 
-    public static double axis(double v)
-    {
-        return DriverInput.Axis(v);
-    }
+    internal static int Column(int id) => id >= 0 ? PAD : id == RIGHT ? 1 : 0;
+    public static double axis(double v) => DriverInput.Axis(v);
+    public static double key(int k) => DriverInput.Physical(k);
 
-    public static double key(int k)
-    {
-        return DriverInput.Physical(k);
-    }
-
-    public string hint(int slot, string action)
-    {
-        return binds.label(slot >= 0 ? PAD : (slot == RIGHT ? 1 : 0), KeyBindings.ACTIONS.IndexOf(action));
-    }
-
+    public string hint(int slot, string action) => binds.label(Column(slot), KeyBindings.ACTIONS.IndexOf(action));
     public GArray poll(int i) => poll(i, false, false);
-    public GArray poll(int i, bool manual, bool building)
-    {
-        return binds.driver.Poll(slots[i].AsInt32(), manual, building);
-    }
-
-    public bool released_hud(InputEvent e, int owner)
-    {
-        return binds.driver.HudReleased(e, owner);
-    }
-
-    public GArray ride_event(InputEvent e, bool solo)
-    {
-        return binds.driver.Command(e, solo, slots);
-    }
+    public GArray poll(int i, bool manual, bool building) => binds.driver.Poll(slots[i].AsInt32(), manual, building);
+    public bool released_hud(InputEvent e, int owner) => binds.driver.HudReleased(e, owner);
+    public GArray ride_event(InputEvent e, bool solo) => binds.driver.Command(e, solo, slots);
 
     public GArray @event(InputEvent e)
     {
-        string cmd = "";
-        int id = NONE;
-        if (e is InputEventJoypadButton && e.IsPressed())
+        switch (e)
         {
-            id = e.Device;
-            cmd = new GDict
-            {
-                [(int)JoyButton.A] = "ok",
-                [(int)JoyButton.B] = "back",
-                [(int)JoyButton.Start] = "pause",
-                [(int)JoyButton.Y] = "reset",
-                [(int)JoyButton.X] = "cam",
-                [(int)JoyButton.LeftStick] = "tow",
-                [(int)JoyButton.Back] = "hud",
-                [(int)JoyButton.LeftShoulder] = "prev_tab",
-                [(int)JoyButton.RightShoulder] = "next_tab",
-                [(int)JoyButton.DpadDown] = "down",
-                [(int)JoyButton.DpadUp] = "up",
-                [(int)JoyButton.DpadLeft] = "left",
-                [(int)JoyButton.DpadRight] = "right"
-            }.GetValueOrDefault((int)((InputEventJoypadButton)e).ButtonIndex, "").AsString();
+            case InputEventJoypadButton { Pressed: true } button:
+                return new GArray { e.Device, Button(button.ButtonIndex) };
+            case InputEventJoypadMotion { Axis: JoyAxis.LeftX or JoyAxis.LeftY } stick:
+                return new GArray { e.Device, Stick(stick) };
+            case InputEventKey { Pressed: true, Echo: false } key:
+                var code = DriverInput.Code(key);
+                int id = code is Key.M or Key.N or Key.O or Key.U or Key.KpEnter or Key.Bracketleft or Key.Bracketright ? RIGHT : LEFT;
+                return new GArray { id, Shortcut(code) };
+            default:
+                return new GArray { NONE, "" };
         }
-        else if (e is InputEventJoypadMotion && new GArray { (int)JoyAxis.LeftX, (int)JoyAxis.LeftY }.Contains((int)((InputEventJoypadMotion)e).Axis))
-        {
-            id = e.Device;
-            Vector2I k = new Vector2I(id, (int)((InputEventJoypadMotion)e).Axis);
-            if (Math.Abs(((InputEventJoypadMotion)e).AxisValue) < .31)
-            {
-                stick_ready[k] = true;
-            }
-            if (Math.Abs(((InputEventJoypadMotion)e).AxisValue) > .67 && stick_ready.GetValueOrDefault(k, true).AsBool())
-            {
-                stick_ready[k] = false;
-                if (((InputEventJoypadMotion)e).Axis == JoyAxis.LeftX)
-                {
-                    cmd = ((InputEventJoypadMotion)e).AxisValue < 0 ? "left" : "right";
-                }
-                else
-                {
-                    cmd = ((InputEventJoypadMotion)e).AxisValue < 0 ? "up" : "down";
-                }
-            }
-        }
-        else if (e is InputEventKey && e.IsPressed() && !((InputEventKey)e).Echo)
-        {
-            int code = (int)(((InputEventKey)e).PhysicalKeycode != 0 ? ((InputEventKey)e).PhysicalKeycode : ((InputEventKey)e).Keycode);
-            id = new GArray { (int)Key.M, (int)Key.N, (int)Key.O, (int)Key.U, (int)Key.KpEnter, (int)Key.Bracketleft, (int)Key.Bracketright }.Contains(code) ? RIGHT : LEFT;
-            if ((Key)code == Key.Q)
-            {
-                cmd = "prev_tab";
-            }
-            else if ((Key)code == Key.E)
-            {
-                cmd = "next_tab";
-            }
-            else if ((Key)code == Key.Up || (Key)code == Key.W)
-            {
-                cmd = "up";
-            }
-            else if ((Key)code == Key.Down || (Key)code == Key.S)
-            {
-                cmd = "down";
-            }
-            else if ((Key)code == Key.Left || (Key)code == Key.A)
-            {
-                cmd = "left";
-            }
-            else if ((Key)code == Key.Right || (Key)code == Key.D)
-            {
-                cmd = "right";
-            }
-            else if ((Key)code == Key.Enter || (Key)code == Key.Space || (Key)code == Key.KpEnter || (Key)code == Key.M)
-            {
-                cmd = "ok";
-            }
-            else if ((Key)code == Key.Escape)
-            {
-                cmd = "pause";
-            }
-            else if ((Key)code == Key.R || (Key)code == Key.O)
-            {
-                cmd = "reset";
-            }
-            else if ((Key)code == Key.C || (Key)code == Key.N)
-            {
-                cmd = "cam";
-            }
-            else if ((Key)code == Key.T || (Key)code == Key.U)
-            {
-                cmd = "tow";
-            }
-            else if ((Key)code == Key.F)
-            {
-                cmd = "gate";
-            }
-            else if ((Key)code == Key.G)
-            {
-                cmd = "clutch";
-            }
-            else if ((Key)code == Key.Backspace)
-            {
-                cmd = "back";
-            }
-            else if ((Key)code == Key.Key1 || (Key)code == Key.Bracketleft)
-            {
-                cmd = "shift_down";
-            }
-            else if ((Key)code == Key.Key2 || (Key)code == Key.Bracketright)
-            {
-                cmd = "shift_up";
-            }
-            else if ((Key)code == Key.H)
-            {
-                cmd = "hud";
-            }
-            else if ((Key)code == Key.F11)
-            {
-                cmd = "fullscreen";
-            }
-        }
-        return new GArray { id, cmd };
     }
+
+    private string Stick(InputEventJoypadMotion stick)
+    {
+        var axis = new Vector2I(stick.Device, (int)stick.Axis);
+        double travel = Math.Abs(stick.AxisValue);
+        if (travel < .31) _held.Remove(axis);
+        if (travel > .67 && _held.Add(axis))
+        {
+            if (stick.Axis == JoyAxis.LeftX) return stick.AxisValue < 0 ? "left" : "right";
+            return stick.AxisValue < 0 ? "up" : "down";
+        }
+        return "";
+    }
+
+    private static string Button(JoyButton button) => button switch
+    {
+        JoyButton.A => "ok",
+        JoyButton.B => "back",
+        JoyButton.Start => "pause",
+        JoyButton.Y => "reset",
+        JoyButton.X => "cam",
+        JoyButton.LeftStick => "tow",
+        JoyButton.Back => "hud",
+        JoyButton.LeftShoulder => "prev_tab",
+        JoyButton.RightShoulder => "next_tab",
+        JoyButton.DpadDown => "down",
+        JoyButton.DpadUp => "up",
+        JoyButton.DpadLeft => "left",
+        JoyButton.DpadRight => "right",
+        _ => ""
+    };
+
+    private static string Shortcut(Key code) => code switch
+    {
+        Key.Q => "prev_tab",
+        Key.E => "next_tab",
+        Key.Up or Key.W => "up",
+        Key.Down or Key.S => "down",
+        Key.Left or Key.A => "left",
+        Key.Right or Key.D => "right",
+        Key.Enter or Key.Space or Key.KpEnter or Key.M => "ok",
+        Key.Escape => "pause",
+        Key.R or Key.O => "reset",
+        Key.C or Key.N => "cam",
+        Key.T or Key.U => "tow",
+        Key.F => "gate",
+        Key.G => "clutch",
+        Key.Backspace => "back",
+        Key.Key1 or Key.Bracketleft => "shift_down",
+        Key.Key2 or Key.Bracketright => "shift_up",
+        Key.H => "hud",
+        Key.F11 => "fullscreen",
+        _ => ""
+    };
 }
