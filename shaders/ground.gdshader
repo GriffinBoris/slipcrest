@@ -170,10 +170,12 @@ void vertex(){
 		// Widen the slope with the mesh, so a coarse ring has no facets.
 		float span=distance(c,p);
 		vec2 slope=lean_at(p,mesh);
-		// Only the steps of a wall show from further away than its waves and roots.
-		if(span<132. || length(slope)>.3){
+		// Only the steps of a wall show from further away than its waves and roots, and only a
+		// slope this steep can carry any.
+		bool wall=length(slope)>.3;
+		if(span<132. || wall){
 			Land land=land_at(p);
-			h+=ledges(p,bedded(land),mesh);
+			if(wall)h+=ledges(p,bedded(land),mesh);
 			if(span<132.){
 				vec2 rise=ground_lift(p,land,span);
 				h+=rise.x;
@@ -750,7 +752,8 @@ void fragment(){
 	shade.y=forest_light.y*.86;
 
 	// The beds that step out of a wall turn its light, near and far alike.
-	float grade=close_at.z>0.?0.:ledge_grade(bed_level(p,survey_high),bedded(land),steep,mix(texel,footprint,.5));
+	float beds=close_at.z>0.?0.:bedded(land);
+	float grade=beds*steep>.001?ledge_grade(bed_level(p,survey_high),beds,steep,mix(texel,footprint,.5)):0.;
 	if(grade!=0.)up=unit(up*vec3(1.+grade,1.,1.+grade),up);
 
 	// Indirect light and screen-space occlusion see the surface and rut

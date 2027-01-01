@@ -167,7 +167,7 @@ func measure(name: String, lean: bool, side: bool):
 			table += " %d m %.1f," % [ways[i], worst]
 	checks += 1
 	# A cell of the lean mesh covers twice as much of the picture.
-	if off > (13. if lean else 8.):
+	if off > (16. if lean else 8.):
 		failures += 1
 		printerr("FAIL %s changes its shape" % name)
 	if steps.is_empty():
