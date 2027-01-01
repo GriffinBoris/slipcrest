@@ -15,8 +15,9 @@ uniform vec3 skylight;
 uniform vec4 haze;
 const float THICK=.034;
 // How far the low dust runs ahead of the line, how far the lowest puffs lean
-// out, how round the corners of the wall are and a height above every crown.
-const float SKIRT=600., LIP=190., ROUND=320., CROWN=600.;
+// out, how round the corners of the wall are, a height above every crown and how high the
+// low dust gets over the ground.
+const float SKIRT=600., LIP=190., ROUND=320., CROWN=600., LOW_DUST=150.;
 
 void vertex(){
 	POSITION=vec4(VERTEX.xy,1.,1.);
@@ -221,8 +222,11 @@ void fragment(){
 	// The gale drives low dust ahead of the wall. It thickens and climbs toward
 	// the line, so the sand fades into the storm with no edge between them.
 	float stop=reach;
-	if(r.y>0.)stop=min(stop,max(start,(land+170.-o.y)/r.y));
-	else if(r.y<0.)start=max(start,min(stop,(land+170.-o.y)/r.y));
+	// It clings to the ground, so look how high that gets along the way. The ground at a
+	// single place would stand in the sky as a stripe.
+	float roof=LOW_DUST+max(max(ground_at(o),ground_at(o+r*min(end,300.))),max(ground_at(o+r*min(end,900.)),ground_at(o+r*min(end,2200.))));
+	if(r.y>0.)stop=min(stop,max(start,(roof-o.y)/r.y));
+	else if(r.y<0.)start=max(start,min(stop,(roof-o.y)/r.y));
 	if(stop>start){
 		// A ray along the ground needs more steps, or the grain of its offset shows.
 		float steps=clamp(ceil((stop-start)/45.),6.,18.);
@@ -250,7 +254,7 @@ void fragment(){
 			float near=smoothstep(-SKIRT*mix(.5,1.,bulge),30.,inland(b));
 			float tall=3.+44.*near*near*(.35+1.1*bulge+.3*puff);
 			float thick=grown*near*(1.-smoothstep(150.,800.,b.z))*clamp(2.4*puff-.2,.5,1.6)*mix(.45,mix(.8,1.55,smoothstep(5.,60.,at)),bulge)*(1.-smoothstep(.75,1.2,abs(b.x)/dust_path.w))
-				*exp(-max(0.,lift)/tall)*(1.-smoothstep(70.,150.,q.y-land));
+				*exp(-max(0.,lift)/tall)*(1.-smoothstep(70.,LOW_DUST,lift));
 			float keep=exp(-thick*stride);
 			vec3 dust=mix(vec3(.62,.40,.22),vec3(.52,.31,.165),near);
 			vec3 light=sunlight*(.46-.24*near)*forward*shade+skylight*(.52-.14*near);

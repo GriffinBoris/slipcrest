@@ -85,13 +85,13 @@ public partial class CoastalWater : MeshInstance3D
             for (int i = -ring - 1; i <= ring; i++) { Cell(i, -ring - 1); Cell(i, ring); }
             for (int i = -ring; i < ring; i++) { Cell(-ring - 1, i); Cell(ring, i); }
         }
-        return Sheet(points, order);
-    }
-
-    private static ArrayMesh Sheet(Vector3[] points, int[] order)
-    {
         var normals = new Vector3[points.Length];
         Array.Fill(normals, Vector3.Up);
+        return Sheet(points, normals, order);
+    }
+
+    private static ArrayMesh Sheet(Vector3[] points, Vector3[] normals, int[] order)
+    {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
@@ -105,13 +105,18 @@ public partial class CoastalWater : MeshInstance3D
     private static ArrayMesh? Pools()
     {
         var points = new List<Vector3>();
+        var normals = new List<Vector3>();
         var corners = new Dictionary<int, int>();
         var order = new List<int>();
         int side = Island.Coarse;
         int Corner(int at)
         {
             if (corners.TryGetValue(at, out int known)) return known;
-            points.Add(new(at % side * 4 - Island.Half, (float)Island.Pool(at), at / side * 4 - Island.Half));
+            double level = Island.Pool(at);
+            points.Add(new(at % side * 4 - Island.Half, (float)level, at / side * 4 - Island.Half));
+            // A stream comes down a hill. Where it ends it is level.
+            double Beside(int other) => other >= 0 && other < side * side && Island.Pool(other) > -60 ? Island.Pool(other) : level;
+            normals.Add(new Vector3((float)(Beside(at - 1) - Beside(at + 1)), 8, (float)(Beside(at - side) - Beside(at + side))).Normalized());
             return corners[at] = points.Count - 1;
         }
         for (int at = 0; at < side * (side - 1); at++)
@@ -122,7 +127,7 @@ public partial class CoastalWater : MeshInstance3D
             int a = Corner(at), b = Corner(at + 1), c = Corner(at + side), d = Corner(at + side + 1);
             order.AddRange([a, b, c, b, d, c]);
         }
-        return order.Count == 0 ? null : Sheet(points.ToArray(), order.ToArray());
+        return order.Count == 0 ? null : Sheet(points.ToArray(), normals.ToArray(), order.ToArray());
     }
 
     /// <summary>Shows the water of this moment. The sea itself is left out while none of
