@@ -83,7 +83,7 @@ def deck(half, x, z):
 # hatch over it and the breaches in both sides.
 WALL, AFTER = 6.0, -26.5
 HATCH = (-12.8, -3.9, 3.0)
-BREACH, NOTCH = (-22.6, -15.6), 4.4
+BREACH, NOTCH = (-22.6, -15.6), 3.1
 
 
 # The sand -----------------------------------------------------------------
@@ -98,13 +98,13 @@ def landing(x):
     """Metres below the deck's tip of the lee dune ahead of the bow. Whoever leaves the
     deck at any pace meets it about equally hard."""
     grade, blow = 0.163, 5.2
-    xs, ys = [4.0], [-1.45]
+    xs, ys = [4.0], [-1.25]
     while xs[-1] < 60:
         at, y = xs[-1], ys[-1]
         pace = np.sqrt(4.905 * at * at * (1 + grade ** 2) / max(0.05, grade * at - y))
         ys.append(y + 0.1 * np.clip(-grade + 2 * y / at + blow / pace, -0.46, -0.11))
         xs.append(at + 0.1)
-    return np.interp(x, [0, 1.5, *xs], [-1.7, -1.35, *ys])
+    return np.interp(x, [0, 1.5, *xs], [-1.2, -1.05, *ys])
 
 
 def heap(x, z, crest, grade, flat=1.2):
@@ -174,7 +174,7 @@ def sand(way):
         pile = heap(bx, bz, crest, grade, *(broad or [4.2 if grade == 0.30 else 1.3]))
         if grade == 0.30:
             # The wind comes round the bow on both sides and keeps its foot free.
-            pile = np.minimum(pile, tip[1] - 1.5 + 0.5 * (fw - BOW))
+            pile = np.minimum(pile, tip[1] - 1.05 + 0.5 * (fw - BOW))
         h = soft(h, pile, 0.5)
     # Her stern has settled into the sand, and the wind has dug a shallow ring around it.
     d = np.hypot(np.maximum(np.abs(av) - 3.5, 0), np.maximum(STERN + 4 - aw, 0))
@@ -187,21 +187,24 @@ def sand(way):
     # Between the halves it lies low, or reaches from deck to deck.
     between = smooth(-3.2, 0.2, aw) * smooth(3.0, -0.2, fw)
     if way == 2:
-        share = np.clip(aw / np.maximum(aw - fw, 0.1), 0, 1)
-        fill = mix(onto_a, onto_f, share) - 0.08 - 0.9 * share * (1 - share)
-        fill = fill - 0.335 * np.maximum(0, np.abs(x - 0.4 + 0.8 * noise(q, 9, 3)) - 6.0) - 0.3 * np.maximum(0, np.maximum(-3.3 - z, z - 3.4) * smooth(7, 9, np.abs(x)))
-        h = soft(h, np.where(np.abs(x) > 7.4, heap(bx, bz, [(x_, z_, 3.0 - 0.0 * x_) for x_, z_ in ((-6.0, 0.1), (6.0, 0.1))], 0.335, 2.2), -9), 0.5)
+        # A slope from the hold up to the foredeck. It keeps clear of the deck over the mouth.
+        fill = mix(-0.1, onto_f - 0.06, np.clip(aw / np.maximum(aw - fw, 0.1), 0, 1))
+        fill = fill - 0.335 * np.maximum(0, np.abs(x - 0.4 + 0.8 * noise(q, 9, 3)) - 6.6) - 0.3 * np.maximum(0, np.maximum(-3.3 - z, z - 3.0) * smooth(7, 9, np.abs(x)))
+        h = soft(h, np.where(np.abs(x) > 7.4, heap(bx, bz, [(-6.0, 1.4, 2.1), (6.0, 1.4, 2.1)], 0.335, 2.2), -9), 0.5)
         h = mix(h, soft(fill, h, 0.4), between)
     else:
         h = mix(h, np.minimum(h, -0.8 + np.maximum(0, 0.42 * (np.abs(x) - 2.5))), between)
     # In the hold it lies level but for a heap below the hatch and what slides in.
     inner = -1.0 + 0.16 * noise(q, 7, 4, 2) + 1.75 * np.exp(-(np.hypot(av, aw + 8.4) / 3.4) ** 2)
-    inner = soft(inner, np.where(way == 2, onto_a - 0.25, -0.75) - 0.56 * np.maximum(0, -aw), 0.4)
+    inner = soft(inner, np.where(way == 2, -0.1, -0.75) - 0.455 * np.maximum(0, -aw), 0.4)
     for side in (1, -1):
         foot = AFT.out(np.stack([np.full(m, side * (BEAM + 0.3)), np.zeros(m), z[:, 0] + 3.3], -1))[:, 0]
         sill = h[np.arange(m), np.clip(np.searchsorted(x[0], foot), 0, n - 1)][:, None]
         beside = np.maximum(0, np.maximum(BREACH[0] + 0.7 - aw, aw - BREACH[1] + 0.7))
-        inner = soft(inner, sill - 0.52 * np.hypot(np.maximum(0, BEAM - side * av), 1.6 * beside), 0.4)
+        slid = sill - 0.56 * np.hypot(np.maximum(0, BEAM - side * av), 1.6 * beside)
+        # Under the deck around the breach it stays low.
+        out = np.minimum(side * av - NOTCH - 0.4, np.minimum(aw - BREACH[0], BREACH[1] - aw) - 0.3)
+        inner = soft(inner, np.minimum(slid, 0.45 + 1.1 * np.maximum(0, out)), 0.4)
     hold = (aw > AFTER - 1.5) & (aw < 0)
     breach = (aw > BREACH[0] + 0.5) & (aw < BREACH[1] - 0.5)
     step = np.where(breach, smooth(-0.2, 0.3, in_a), smooth(0.45, 1.05, wide(AFT, aw, 3.5) - np.abs(av)))
@@ -232,8 +235,22 @@ def edge(x, z):
     return smooth(0, 6, REACH[0] - 1 - np.abs(x - MIDDLE[0])) * smooth(0, 6, REACH[1] - 1 - np.abs(z - MIDDLE[1]))
 
 
+def room():
+    """The least height between a deck and the sand below it where that can move."""
+    n, m = (int(2 * r / STEP) for r in REACH)
+    x, z = np.meshgrid(MIDDLE[0] - REACH[0] + STEP * (np.arange(n) + 0.5), MIDDLE[1] - REACH[1] + STEP * (np.arange(m) + 0.5))
+    v, w = AFT.into(x, z)
+    under = (w > AFTER + 0.3) & (w < 0.3) & (np.abs(v) < np.where((w > BREACH[0]) & (w < BREACH[1]), NOTCH + 0.2, WALL))
+    under &= ~((w > HATCH[0]) & (w < HATCH[1]) & (np.abs(v) < HATCH[2]))
+    ways = np.stack([sand(k) for k in range(3)])
+    moves = np.ptp(ways, 0) > 0.05
+    return float((deck(AFT, x, z) - 0.52 - ways.max(0))[under & moves].min())
+
+
 def lay(light=None):
     """Write the three ways the sand lies in, with the share of the sky that it sees."""
+    clear = room()
+    assert clear > 2.5, f"sand that moves comes within {clear:.2f} m of a deck and would press a machine against it"
     ways = [np.rint((sand(k) + 4) * 4096) for k in range(3)]
     rows, columns = ways[0].shape
     light = np.ones_like(ways[0]) if light is None else light
@@ -958,6 +975,7 @@ def main():
     with kit.at(FORE.origin, FORE.turn):
         masts(kit, FORE)
         bow(kit)
+    kit.part("hull")
     body(kit)
     # The sand that lies there on the average takes light away and gives some back.
     high = np.mean([sand(k) for k in range(3)], 0)
