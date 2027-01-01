@@ -264,7 +264,7 @@ void fragment(){
 	bool behind=kind==CLUSTER;
 	vec3 body=(VIEW_MATRIX*vec4(body_ball.xyz+vec3(0.,behind ? .45 : 0.,0.),1.)).xyz,ray=-VIEW;
 	vec2 ahead=normalize((mat3(INV_VIEW_MATRIX)*ray).xz+vec2(1e-4));
-	look.a*=1.-.92*smoothstep(.55,.88,-dot(ahead,axis))*smoothstep(behind ? 1. : 1.7,behind ? .5 : .7,length(cross(ray,body))/body_ball.w)*smoothstep(0.,.8,VERTEX.z-body.z)*smoothstep(12.,8.,-body.z);
+	look.a*=1.-.92*smoothstep(.55,.88,-dot(ahead,axis))*smoothstep(behind ? 1.1 : 1.9,behind ? .6 : 1.,length(cross(ray,body))/body_ball.w)*smoothstep(-.2,.5,VERTEX.z-body.z)*smoothstep(12.,8.,-body.z);
 	ALBEDO=look.rgb;
 	ALPHA=look.a;
 	ROUGHNESS=1.;

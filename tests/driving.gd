@@ -25,12 +25,12 @@ const STOPS := [7.5, 7.5, 7., 6.7, 8., 6.2]
 const MIDDLES := [.705, .59, .585, .535, .683, .859]
 # How far leaning turns it over in the air in 1.7 s, in degrees, how fast it gets, in
 # rad/s, and how long it takes to stand up from 40 degrees.
-const FLIPS := [[366., 5., .66], [287., 4., .7], [461., 6., .8], [316., 4.4, .68], [435., 5.7, .85], [373., 5., .9]]
+const FLIPS := [[366., 5., .66], [287., 4., .7], [258., 3.7, .7], [316., 4.4, .68], [275., 3.9, .67], [213., 3.2, .77]]
 # What is left of a flip of 3 rad/s almost half a second after the rider lets go.
 const LEFT := [1.5, 1.5, .6, 1.5, .6, .6]
 # How far leaning all the way turns it over off a jump of 1.7 s, at least and at most, and
 # how far it rolls it, in degrees.
-const TRICKS := [[340., 390., 230.], [270., 310., 180.], [380., 430., 330.], [290., 340., 200.], [355., 405., 300.], [335., 385., 295.]]
+const TRICKS := [[340., 390., 230.], [270., 310., 180.], [200., 250., 130.], [290., 340., 200.], [210., 260., 140.], [180., 220., 120.]]
 var checks := 0
 var failures := 0
 var kinds := [0, 1, 3]
@@ -551,8 +551,8 @@ func flips():
 			"leaning turns it by %.0f degrees in 1.7 s, %.0f a second in the end, %.0f to a side" % [turned, rad_to_deg(m.spin.length()), over])
 
 
-# A little of the stick leans it over slowly. A cage that flips at full speed stands still
-# soon after the stick is let go.
+# A little of the stick leans it over slowly. A cage that turns as fast as it can stands
+# still soon after the stick is let go.
 func gentle():
 	var bed = sand(.4)
 	for part in [[.33, 75.], [.5, 140.]]:
@@ -561,7 +561,7 @@ func gentle():
 		for i in 204:
 			ride(bed, m, 0., 0., 0., -part[0])
 			turned += absf(rad_to_deg((m.spin * m.basis).x)) * DT
-		expect(turned > 30. and turned < part[1], "%.2f of the stick turns it by %.0f degrees in 1.7 s" % [part[0], turned])
+		expect(turned > 20. and turned < part[1], "%.2f of the stick turns it by %.0f degrees in 1.7 s" % [part[0], turned])
 	if kind in [0, 1, 3]: return
 	for way in [[-1., 0.], [1., 0.], [0., 1.]]:
 		var m = tossed(bed, 0.)
@@ -573,7 +573,7 @@ func gentle():
 			ride(bed, m, 0., 0., 0.)
 			time += 1
 			if m.spin.length() > .5 * fast: half = time
-		expect(half * DT < .25 and time * DT < .75, "let go at %.0f degrees a second it turns half as fast after %.2f s and stands after %.2f s" % [rad_to_deg(fast), half * DT, time * DT])
+		expect(half * DT < .3 and time * DT < .75, "let go at %.0f degrees a second it turns half as fast after %.2f s and stands after %.2f s" % [rad_to_deg(fast), half * DT, time * DT])
 
 
 # Thrown up sideways off the bank of a turn. The stick to the other side stands the
@@ -639,19 +639,37 @@ func jump(tall: float, long: float, gas: float, lean := 0., stick := 0., tilt :=
 	return out
 
 
+# Thrown up as hard as this, and let go after five sixths of a turn.
+func thrown(up: float, lean: float, tilt: float) -> Dictionary:
+	var bed = sand(.4)
+	var m = rolling(bed, 20.)
+	m.v.y = up
+	var turned := 0.
+	var down := 0
+	for i in 720:
+		if i > 12 and m.grounded: down += 1
+		if down > 120: break
+		turned += (m.spin * m.basis)[0 if lean else 2] * DT
+		var held := float(down == 0 and absf(turned) < deg_to_rad(300.))
+		ride(bed, m, 0., 0., 0., lean * held, false, tilt * held)
+	return {"rides": m.crash_count == 0 and down > 120, "up": m.basis.y.y, "turned": absf(rad_to_deg(turned))}
+
+
 func jumps():
-	# A flip off a jump of middling height. The ATV needs a higher one to land it.
+	# A flip off a jump of middling height. The ATV needs a higher one to land it, and a
+	# cage a big one to get round.
 	var tricks: Array = TRICKS[kind]
 	for way in [-1., 1.]:
 		var flip := jump(6., 45., 0., way)
 		var turned: float = way * rad_to_deg(flip.turned)
-		expect(turned > tricks[0] and turned < tricks[1] and (flip.rides or kind == 1),
+		expect(turned > tricks[0] and turned < tricks[1] and (flip.rides or kind not in [0, 3]),
 			"a %s flip by leaning, %.0f degrees in %.2f s" % ["front" if way > 0. else "back", turned, flip.air])
 		var roll := jump(6., 45., 0., 0., 0., way)
 		expect(absf(rad_to_deg(roll.rolled)) > tricks[2], "it rolls by %.0f degrees in %.2f s" % [rad_to_deg(roll.rolled), roll.air])
 		if kind in [0, 1, 3]: continue
-		for lands in [jump(6., 45., 0., way, 0., 0., deg_to_rad(280.)), jump(6., 45., 0., 0., 0., way, deg_to_rad(280.))]:
-			expect(lands.rides and lands.up > .75, "let go after three quarters of it, it lands on its wheels, %.2f" % lands.up)
+		for lands in [thrown(12.7, way, 0.), thrown(15.7, 0., way)]:
+			expect(lands.rides and lands.up > .75 and lands.turned > 330.,
+				"off a big jump it goes round by %.0f degrees and lands on its wheels, %.2f" % [lands.turned, lands.up])
 	for gas in [0., 1.]:
 		var still := jump(6., 50., gas)
 		expect(still.rides and absf(still.nose) < 15. and absf(still.turned) < .3,

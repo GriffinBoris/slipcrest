@@ -142,7 +142,8 @@ func settle(kind: int):
 			speed = m.v.x
 			was = draft(m)
 		tilt = maxf(tilt,absf(m.basis.z.y))
-		if LEVEL-m.p.y>.5:
+		# The wheels stand 1.3 m deep, wherever its weight lies.
+		if LEVEL-m.p.y+m.com>1.3:
 			sunk = i*DT
 			break
 	var part: int = deep.size()/4

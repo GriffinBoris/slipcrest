@@ -47,8 +47,10 @@ void fragment() {
 	// The hole behind a tire closes from both sides, meets in the middle and
 	// jumps up before it comes to rest.
 	float middle = d/(edge+.12+.55*age);
-	float hole = exp(-middle*middle-2.1*age)*cos(5.4*age);
-	float heap = run.x<0. ? 5.*swept.w*(1.-swept.w)*exp(-d*d/(.05+1.8*edge*edge)) : 0.;
+	float hole = exp(-middle*middle-2.1*age)*cos(5.4*age)*(run.x<0. ? 1.-smoothstep(0.,.3,swept.w) : 1.);
+	// What the tire pushes up ahead lies in a bow round its front.
+	float bow = length(vec2(swept.w*(.55+1.7*run.z)/(.34+.7*edge),d/(edge+.12)));
+	float heap = run.x<0. ? 1.5*exp(-4.*(bow-1.1)*(bow-1.1))*smoothstep(0.,.3,swept.w) : 0.;
 	float height = swept.x*(ridge*fade+heap)-swept.y*hole;
 	// Bubbles stay where the water was churned. Right behind the tire they hide it, then
 	// they spread as it mixes and are gone long after the waves. A steep young crest
@@ -60,6 +62,10 @@ void fragment() {
 	// Where the sheets come down they beat the water white, the far edge last.
 	float beside = d/max(reach,.01);
 	float rained = smoothstep(.05,.3,age-.5*beside)*exp(-.7*age)*(1.-smoothstep(3.,4.5,age))*smoothstep(1.,.55,beside)*smoothstep(.25,1.6,reach);
+	// The water boils white round the tire itself, over the bow and along its flanks. A slow
+	// tire has a rim of it as well.
+	float flank = (d-edge-.06)/.17;
+	float rim = run.x<0. ? 1.2*(1.-smoothstep(1.25,2.1,bow)) : exp(-flank*flank-5.*age);
 	float cloud = d/(.4+edge+.33*age);
-	COLOR = vec4(height,swept.z*(churned+1.1*breaking+.9*heap+.8*rained),1.1*silt*exp(-cloud*cloud-.68*age)*(1.-smoothstep(2.75,4.,age)),1.);
+	COLOR = vec4(height,swept.z*(churned+1.1*breaking+.8*rained)+1.9*sqrt(max(0.,swept.z))*rim,1.1*silt*exp(-cloud*cloud-.68*age)*(1.-smoothstep(2.75,4.,age)),1.);
 }

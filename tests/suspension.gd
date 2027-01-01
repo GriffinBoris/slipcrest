@@ -10,8 +10,8 @@ enum { MX, ATV, RAIL, TWIN, UTV, TRUCK }
 # Least and most nose dive, squat and outward roll in degrees on a firm bed.
 # A bike leans into a turn instead. Whoever sits on a machine moves back under
 # the brakes, so the nose of an open one hardly dips.
-const DIVE := [[1., 3.5], [.8, 3.], [3.5, 5.8], [-1., 1.5], [2.6, 5.], [2.6, 5.]]
-const SQUAT := [[5., 10.], [5., 8.5], [3., 5.5], [5., 9.], [3.2, 6.], [3.4, 6.]]
+const DIVE := [[1., 3.5], [.8, 3.], [1.4, 3.2], [-1., 1.5], [1.6, 3.4], [2.3, 4.2]]
+const SQUAT := [[5., 10.], [5., 8.5], [.7, 2.4], [5., 9.], [1.8, 3.4], [2.3, 4.]]
 const ROLL := [[0., 0.], [1.6, 4.], [4.5, 8.5], [2.2, 5.], [4., 7.5], [5.5, 9.5]]
 var lane := Lane.new()
 var failures := 0

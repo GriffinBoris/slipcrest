@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "docs/ground-sources.json"
 CACHE = ROOT / "build/ground/refs"
 SETS = ("gravel_ground_01", "mud_cracked_dry_03", "terrain_red_01", "rock_face_03")
-COAST = ('brown_mud_02', 'mud_forest', 'forrest_ground_01', 'tree_bark_03', 'pine_bark', 'seaside_rock')
+COAST = ('brown_mud_02', 'leaves_forest_ground', 'forrest_ground_01', 'tree_bark_03', 'pine_bark', 'seaside_rock')
 LANDMARKS = ("rust_coarse_01", "rusty_metal_05", "rusty_metal_04", "rough_wood", "dirty_concrete", "worn_mossy_plasterwall", "dark_rock",
              "rock_boulder_dry", "sandstone_cracks")
 CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
@@ -18,7 +18,7 @@ CHANNELS = ("Diffuse", "Displacement", "nor_gl", "AO", "Rough")
 
 def fetch(url, path):
     subprocess.run(["curl", "-sfSL", "--retry", "2", "--max-time", "75", "-A",
-                    "SlipcrestTerrainStudy/1.0 (Godot game terrain)", url, "-o", path], check=True)
+                    "texture-tool/1.0", url, "-o", path], check=True)
 
 
 def discover(surfaces, resolution):

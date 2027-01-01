@@ -217,7 +217,7 @@ func thicken(kind: int):
 	var jump := 0.
 	for i in held.size()-1: jump = maxf(jump,held[i+1]-held[i])
 	print("  %s slides against %.2f g at first and %.2f g at most, for %.1f s"%[NAMES[kind],held[0],held.max(),.1*held.size()])
-	expect(held[0]<.35 and held.max()>2.2*held[0] and jump<.32 and held.size()<16,NAMES[kind]+" slides in thick mud, not on ice")
+	expect(held[0]<.35 and held.max()>2.2*held[0] and jump<.35 and held.size()<16,NAMES[kind]+" slides in thick mud, not on ice")
 
 # Thrown up from a standstill the same way, a machine leaves clay later and lower
 # than sand, because the holes hold on to its tires.

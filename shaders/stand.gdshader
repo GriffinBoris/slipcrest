@@ -17,6 +17,8 @@ varying float crown_gain;
 #include "res://shaders/breeze.gdshaderinc"
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/tracks.gdshaderinc"
+uniform bool trampled=false;   // Small plants that tires ride down, as in foliage.gdshader
 varying flat vec3 side;
 varying flat vec3 front;
 varying flat vec4 pick;    // two sides, the view from above, share of the second side
@@ -42,6 +44,10 @@ void vertex(){
 	vec3 up=vec3(0.,1.,0.);
 	vec2 stretch=vec2(length(dx),MODEL_MATRIX[1].y);
 	VERTEX=root-vec3(0.,300.,0.);
+	if(trampled && take>0. && kept>0.){
+		stretch*=flattened(ridden_down(root.xz,.3*stretch.x));
+		if(stretch.y<=0.)kept=0.;
+	}
 	if(take>0. && kept>0.){
 		vec3 middle=root+up*(size.y*stretch.y);
 		vec3 toward=shadow_card?key_ray:unit(eye-middle,up);

@@ -46,7 +46,7 @@ Skin soft_skin(vec2 p,float layer,float size,vec2 dx,vec2 dy,float blend){
 	col.rgb=estuary_tint(col.rgb);
 	col2.rgb=estuary_tint(col2.rgb);
 	Skin s=join_scan(col,col2,textureGrad(estuary_map,vec3(a,layer+1.),ax,ay),
-		textureGrad(estuary_map,vec3(b,layer+1.),bx,by),blend,layer<1.?.786:layer<3.?.835:.477);
+		textureGrad(estuary_map,vec3(b,layer+1.),bx,by),blend,layer<1.?.786:layer<3.?.677:.477);
 	s.slope*=1.72;
 	s.rough=.86;
 	return s;

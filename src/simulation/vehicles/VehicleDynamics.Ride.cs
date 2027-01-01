@@ -34,47 +34,48 @@ public partial class VehicleDynamics
     // before it holds, in metres. The further, the more the machine floats. Swing is how
     // much heavier it is to turn round than its parts are, so that a slide grows and
     // ends slowly enough for a thumb to catch it. Brace is what holds the body level
-    // across an axle besides its bar, as a share of the spring. Drive is the pull at the
-    // wheel against the rated one, Split the share of it that goes to the front axle,
-    // and Cut how much of a wheel's own a driver takes from the inner and gives to the
-    // outer one in a turn. Then what the brakes hold in front and behind, in newton
-    // metres, and what the drift lever holds behind. The rear one is weak, since a rear
-    // wheel that locks under full braking lets the tail come round. Ease is the share of
-    // the front brake a rider lets go of with the bars all the way over, because a
+    // across an axle besides its bar, as a share of the spring, and Level the same from
+    // the front axle to the rear one, so that the gas does not sit it on its tail. Drive
+    // is the pull at the wheel against the rated one, Split the share of it that goes to
+    // the front axle, and Cut how much of a wheel's own a driver takes from the inner and
+    // gives to the outer one in a turn. Then what the brakes hold in front and behind, in
+    // newton metres, and what the drift lever holds behind. The rear one is weak, since a
+    // rear wheel that locks under full braking lets the tail come round. Ease is the share
+    // of the front brake a rider lets go of with the bars all the way over, because a
     // turned wheel that brakes pushes the nose out of the bend.
     // Reach is how far a leaning rider moves the centre of mass of the whole to the
     // front or the back, and Hang how far to a side, in metres. Hold is the strongest
     // torque they keep a machine on two wheels upright with, as a share of its weight
     // on its height.
     private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Fold, double Give, double Swing,
-        double Brace, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
+        double Brace, double Level, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
         double Reach, double Hang, double Hold);
     private static readonly Handling[] Handlings =
     [
-        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
-        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
-        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0),
-        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
-        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
-        new(.45, .75, 1.5, .86, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
+        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
+        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 0, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
+        new(.52, .88, 1.65, .8, 60, .012, 1.6, .5, .7, 1, 0, .7, 785, .6, 280, 400, 0, 0, 0),
+        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
+        new(.515, .8, 1.3, .75, 60, .012, 1.7, .5, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
+        new(.45, .75, 1.5, .8, 60, .012, 1.8, .4, .2, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
     ];
 
     // What the stick does in the air, one row for each machine. Throw is how hard it turns
     // the machine over, round and to a side, in rad/s², and Whirl the fastest, in rad/s.
-    // Nose and Catch are how soon a turn of the nose and a tilt end close to upright. Tilt
-    // is how much of a turn of the nose tilts the machine as well, and Drag what a quick
-    // turn loses more than a slow one. Room is how high up a cage must be before all of
-    // that takes hold, in metres. So it flips off a jump, but a stick held over in the
-    // whoops does not throw it on its roof, and one that rolls over the ground rolls on.
-    private readonly record struct Flight(Vector3 Throw, double Whirl, double Nose, double Catch, double Tilt, double Drag, double Room);
+    // The heavier a machine, the less of both. Nose and Catch are how soon a turn of the
+    // nose and a tilt end close to upright, and Drag what a quick turn loses more than a
+    // slow one. Room is how high up a cage must be before all of that takes hold, in
+    // metres. So it flips off a jump, but a stick held over in the whoops does not throw
+    // it on its roof, and one that rolls over the ground rolls on.
+    private readonly record struct Flight(Vector3 Throw, double Whirl, double Nose, double Catch, double Drag, double Room);
     private static readonly Flight[] Flights =
     [
-        new(new(16, 7, 9), 5, 9, 9, 1, 0, 0),
-        new(new(12, 5, 6.4f), 4, 6, 6, 1, 0, 0),
-        new(new(25, 3.6f, 20), 6, 1.5, 9, .25, 1.5, 2.5),
-        new(new(13, 6, 7), 4.4, 7, 7, 1, 0, 0),
-        new(new(23, 3.1f, 18), 5.7, 1.1, 8, .25, 1.5, 2.5),
-        new(new(18, 2.5f, 16), 5, .8, 6, .25, 1.5, 2.5)
+        new(new(16, 7, 9), 5, 9, 9, 0, 0),
+        new(new(12, 5, 6.4f), 4, 6, 6, 0, 0),
+        new(new(10, 1.8f, 5.8f), 3.7, 1.5, 6, 1.5, 2.5),
+        new(new(13, 6, 7), 4.4, 7, 7, 0, 0),
+        new(new(11, 2.2f, 6.3f), 3.9, 1.6, 6, 1.5, 2.5),
+        new(new(7.5f, 1.3f, 5), 3.2, 1.3, 5.5, 1.5, 2.5)
     ];
     // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;
@@ -109,12 +110,11 @@ public partial class VehicleDynamics
         // Whoever sits in a cage has no weight to throw about. They hold the wheel on the
         // inside of the turn with a brake of its own, and its pull goes to the other one.
         // From a stand they let both pull first. The faster the tail comes round, the more
-        // they let go of the inner wheel and hold the outer one instead. At speed they only
-        // do that, unless they pull the lever for a slide. Turning in and catching at once
-        // would make the tail swing from side to side.
-        double pace = Velocity.Length(), tail = (Velocity - Spin.Cross(Orientation.Z) * 4).Dot(Orientation.X);
-        double inward = BarInput * Min(1, pace / 4) * (1 - Smooth(12, 24, pace) * (1 - Drift));
-        _cut = handling.Cut * Clamp(inward + tail * pace / 150, -1, 1);
+        // they let go of the inner wheel and hold the outer one instead. They watch a point
+        // far behind the machine, which tells them early, or the tail would swing from side
+        // to side.
+        double pace = Velocity.Length(), tail = (Velocity - Spin.Cross(Orientation.Z) * 12).Dot(Orientation.X);
+        _cut = handling.Cut * Clamp(BarInput * Min(2, pace / 3) + tail * pace / 150, -1, 1);
         // Gas, brake and a turned wheel together are a donut. On four wheels nobody stands
         // on the pedal for that, they pull the lever.
         double round = _quad ? Max(0, Throttle) * Abs(BarInput) : 0;
@@ -282,7 +282,7 @@ public partial class VehicleDynamics
         ref readonly var flight = ref Flights[_kind];
         double room = flight.Room > 0 ? Clamp(high / flight.Room, 0, 1) : 1, bars = Shaped(BarInput);
         bars += Abs(bars) * basis.X.Y;
-        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - flight.Tilt * bars)) * (float)room;
+        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - bars)) * (float)room;
         double free = 1 - .5 * Abs(LeanInput), level = Pow(Max(0, basis.Y.Y), 4);
         var caught = new Vector3(0, (float)(flight.Nose * free * level), (float)(flight.Catch * Max(.15, room) * free * level));
         double fade = Fade + flight.Drag * room * local.Length();

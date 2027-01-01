@@ -146,9 +146,9 @@ public partial class ChaseCamera : Camera3D
     {
         var eye = body.Kind switch
         {
-            4 => new Vector3(.342f, .857f, .011f),
-            5 => new Vector3(.38f, .908f, .102f),
-            _ => body.Caged ? new Vector3(0, .86f, .012f) : new Vector3(0, .952f, -.062f)
+            4 => new Vector3(.342f, .98f, .011f),
+            5 => new Vector3(.38f, 1.028f, .102f),
+            _ => body.Caged ? new Vector3(0, .9f, .012f) : new Vector3(0, .952f, -.062f)
         };
         double load = Clamp(body.Velocity.Y * .002 - body.Impact * .049 - body.SurfacePulse * .017, -.06, .042);
         _travel = initialized && shake ? Mix(_travel, load, 1 - Exp(-dt * 11)) : 0;

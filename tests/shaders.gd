@@ -7,7 +7,7 @@ const FOLDER := "res://shaders/"
 const HOME := "unit.gdshaderinc"
 const GUARD := "(max|clamp|abs|smoothstep|dot|length|exp|sqrt)\\("
 # Loose soil in the air has its own guards.
-const SPRAY := ["roost", "roost_shadow", "splash", "lump", "clod", "grains"]
+const SPRAY := ["roost", "roost_shadow", "splash", "lump", "clod", "grains", "veil"]
 var checks := 0
 var failures := 0
 var number := RegEx.create_from_string("^[0-9.]+$")

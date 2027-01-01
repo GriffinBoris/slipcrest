@@ -38,8 +38,10 @@ public partial class WheelSpray
     private readonly Stir[] _stirs = new Stir[VehicleDynamics.Stirrers];
     // The share of water in what a tire throws, and how water leaves it.
     private readonly float[] _drops = new float[4];
+    // How much of that water its lugs kick back. The rest only clings to the tread and climbs it.
+    private readonly float[] _kicks = new float[4];
     private readonly Splash[] _splash = new Splash[VehicleDynamics.Stirrers];
-    private readonly ShaderMaterial[] _slices = new ShaderMaterial[4];
+    private readonly ShaderMaterial[] _slices = new ShaderMaterial[5];
     // The surf is drawn at 0 to 2 and would cover the plume.
     private const int Order = 3;
     private ArrayMesh? _sheet, _leanSheet;
@@ -58,7 +60,8 @@ public partial class WheelSpray
         float[] fins = lean ? [0] : [-.5f, .5f];
         foreach (float z in fins) Slice(mesh, z, 1, lean ? 6 : 10, 1f / fins.Length, z == fins[0]);
         Slice(mesh, 2, 4, lean ? 5 : 8, 1, true);
-        Loose(mesh, lean ? 7 : 20);
+        Loose(mesh, lean ? 7 : 20, "grains", 3);
+        Loose(mesh, lean ? 9 : 22, "veil", 4);
         return mesh;
     }
 
@@ -87,7 +90,7 @@ public partial class WheelSpray
 
     // Pinches of soil that fly on their own, each the smallest triangle around a circle.
     // grains.gdshader places them. UV.y stays zero, so they cast no shade.
-    private void Loose(ArrayMesh mesh, int count)
+    private void Loose(ArrayMesh mesh, int count, string name, int slot)
     {
         var corners = new Vector3[3 * count];
         var turns = new Vector2[corners.Length];
@@ -96,7 +99,7 @@ public partial class WheelSpray
         {
             corners[n] = new(2 * Mathf.Sin(n % 3 * Mathf.Tau / 3), 2 * Mathf.Cos(n % 3 * Mathf.Tau / 3), 0);
             turns[n] = new((n / 3 + .5f) / count, 0);
-            chances[n] = new((n / 3 + .5f) / count, 0);
+            chances[n] = new((n / 3 + .5f) / count, 1f / count);
         }
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -104,7 +107,7 @@ public partial class WheelSpray
         arrays[(int)Mesh.ArrayType.TexUV] = turns;
         arrays[(int)Mesh.ArrayType.TexUV2] = chances;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[^1] ??= Material("grains", Order + _slices.Length - 1));
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[slot] ??= Material(name, Order + 3));
     }
 
     // What one tire tears loose: litres a second, what the tread itself shears of that, how
@@ -133,7 +136,9 @@ public partial class WheelSpray
             _amount[i] = _tread[i] = 0;
             bool stands = tire.contact && tire.force >= 5, wet = _stirs[i].Draft > 0;
             _drops[i] = !wet ? 0 : stands ? (float)Smooth(.003, .13, _stirs[i].Depth) : 1;
-            double jet = _splash[i].Jet;
+            // Every tread that turns in water carries some of it up and sheds it, even if it only rolls.
+            double climbs = .4 * Smooth(1.5, 9, Abs(tire.speed * tire.radius)) * Smooth(.015, .12, _stirs[i].Draft), jet = Max(_splash[i].Jet, climbs);
+            _kicks[i] = (float)(_splash[i].Jet / Max(jet, 1e-6));
             if (!stands)
             {
                 // A tire that swims still throws water.
@@ -174,8 +179,11 @@ public partial class WheelSpray
         // It finds no more ground than it rolls over or than falls in behind it. Under a tire
         // that hardly slips the ground holds together.
         double fed = slip * (going + .5) / (going + .5 + slip / 3), carried = .33 * Abs(rim), loose = Smooth(.4, 4, slip);
+        // Only a tread that turns can fling. One that brakes pushes what it shears along the ground,
+        // and a locked one throws nothing.
+        double flung = rim * tire.shear > 0 ? 1 : Abs(rim) / (Abs(rim) + slip + .01);
         // A tire over bare rock has nothing to throw.
-        double torn = tire.roost.IsZeroApprox() ? 0 : 500 * tire.sink * tire.width * loose * (fed + carried);
+        double torn = tire.roost.IsZeroApprox() ? 0 : 500 * tire.sink * tire.width * loose * (fed + carried) * flung * flung;
         double shoved = 250 * tire.sink * chord * Abs(side) * Min(1, 2 * tire.loose + tire.moisture);
         double rolled = 45 * tire.sink * tire.width * tire.loose * going + 40 * tire.width * tire.loose * tire.strike;
         double litres = torn + shoved + rolled;
@@ -248,7 +256,7 @@ public partial class WheelSpray
                 // The water moves too, so what counts is how much faster than it the lugs run.
                 double rim = tire.speed * tire.radius;
                 var ahead = m.Orientation.Z.Slide(Vector3.Up).Normalized();
-                kick = kick.Lerp(Tread(ahead, rim, rim - _stirs[i].Slip, Angle(Abs(_stirs[i].Slip), Abs(rim - _stirs[i].Slip), 0), _soil[i].Lift), _drops[i]);
+                kick = kick.Lerp(Tread(ahead, rim, rim - _stirs[i].Slip, Angle(Abs(_stirs[i].Slip), Abs(rim - _stirs[i].Slip), 0), _soil[i].Lift * Mathf.Lerp(.5f, 1, _kicks[i])), _drops[i]);
                 spread = double.Lerp(spread, .5 + Opens * kick.Length(), _drops[i]);
             }
             // The knobs of a wheel that turns back throw ahead.
@@ -317,8 +325,12 @@ public partial class WheelSpray
         bool starts = _count[i] == 0 || _began[i] == _clock || _clock - Newest(i).Born > .1;
         // A strip has room for a small climb on the tread.
         float tread = starts ? aim.Tread : _moments[Slot(i, _count[i] - (follows ? 2 : 1))].Tread;
+        // A tread carries its soil along, so one ground goes over into the next. Where sand and soil
+        // lie in patches the strips of a slice would not join otherwise.
+        float fresh = (float)(1 - Exp(-dt * 7));
         var now = aim with
         {
+            Soil = starts ? aim.Soil : Newest(i).Soil.Toward(aim.Soil, fresh), Colour = starts ? aim.Colour : Newest(i).Colour.Lerp(aim.Colour, fresh),
             Tread = tread + Mathf.Clamp(aim.Tread - tread, -.08f, .08f),
             Kick = _kick[i] * (float)(grip * (1 + .55 * wild)), Born = _clock, Pulse = Round(_pulse[i] / Lug) * Lug,
             Amount = (float)(_carried[i] * Smooth(-.03, .24, _clock - _began[i]) * (1 + 1.3 * wild)), Spread = (float)_open[i]
@@ -424,6 +436,7 @@ public partial class WheelSpray
         dust.SetShaderParameter("drift", lay.Drift);
         dust.SetShaderParameter("body_ball", lay.Body);
         ((ShaderMaterial)Water.MaterialOverride).SetShaderParameter("body_ball", lay.Body);
+        _slices[4].SetShaderParameter("body_ball", lay.Body);
         foreach (var slice in _slices) Lean(slice, lay);
         Lean(_shade, lay);
         Lean((ShaderMaterial)Lumps.MaterialOverride, lay);

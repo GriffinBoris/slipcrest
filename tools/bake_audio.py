@@ -15,7 +15,7 @@ from bake_engines import HOP, SLOW, beat
 SOURCE = Path('build/eleven/takes2')
 BANK = Path('assets/audio')
 RATE = 44100
-AMBIENCE = 'breeze gale blowing surf ocean creek geyser boil falls marsh leaves day night generator'.split()
+AMBIENCE = 'breeze gale surf ocean creek geyser boil falls marsh leaves day night generator'.split()
 WHINES = dict(spool=(900, 1400), blower=(1000, 1700))
 GROUND = 'sand_slow sand_fast carve packed salt rock gravel mud spin shallow deep plane shock'.split()
 
@@ -26,6 +26,12 @@ def level(x):
 
 def rolloff(x, low, high):
     return sosfiltfilt(butter(3, (low, high), fs=RATE, btype='bandpass', output='sos'), x)
+
+
+def tilted(x, corner, rise):
+    """Louder by this many decibels with every octave above the corner."""
+    octaves = np.log2(np.maximum(np.fft.rfftfreq(len(x), corner / RATE), 1))
+    return np.fft.irfft(np.fft.rfft(x) * 10 ** (rise * octaves / 20), len(x))
 
 
 def steady(x):
@@ -61,7 +67,12 @@ def bake(name, source):
     elif name == 'geyser':
         # The take builds up for three seconds. In the game the outbreak does that.
         x = steady(x[3 * RATE:int(9.4 * RATE)])
-    elif name in ('leaves', 'blowing', 'day', 'breeze', 'workshop'):
+    elif name == 'breeze':
+        # A deep take with a little more air in it, and nothing left that could hiss.
+        x = rolloff(tilted(x, 200, 6), 90, 900)
+    elif name == 'leaves':
+        x = rolloff(rolloff(x, 60, 2200), 60, 2200)
+    elif name in ('day', 'workshop'):
         # These run all the time, and some takes whistle above 9 kHz.
         x = rolloff(rolloff(x, 60, 6300), 60, 6300)
     elif name not in AMBIENCE:
