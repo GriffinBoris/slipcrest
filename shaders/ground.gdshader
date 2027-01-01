@@ -231,6 +231,8 @@ void vertex(){
 		if(caster){
 			float reach=96.*mesh;
 			h-=.008+.042*smoothstep(1.,13.,reach)+.09*smoothstep(13.,65.,reach);
+			// Its triangles are twice as wide and would stand out of a sheer face as black wedges.
+			h-=.6*pitch*max(0.,length(slope)-1.1);
 		}
 		VERTEX=wp=vec3(p.x,h-sunk,p.y);
 		VERTEX.y+=shimmer(p,span);
@@ -344,6 +346,17 @@ void fragment(){
 		// A step of the mesh that the picture misses is still too steep for soil.
 		float mapped=length(l)/sqrt(max(.01,1.-dot(l,l))),meshed=length(plane.xz)/max(.05,plane.y);
 		float sheer=smoothstep(1.15,1.6,max(mix(mapped,meshed,smoothstep(14.,40.,dist)),.7*meshed));
+		// Triangle by triangle the foot and the edge of a face would be rows of teeth. So a level line
+		// parts it from what lies below and above, frayed by rubble.
+		vec4 face=texelFetch(sheet_brink,ivec2(close_at.xy*2.*sheet_size()),0);
+		if(face.a>.5 && face.g>0.){
+			float turn=(face.b-.5)*TAU,thick=face.g*255./16.;
+			vec2 rise=vec2(cos(turn),sin(turn));
+			float behind=(face.r*255.-128.)/16.+.5*dot(fract(close_at.xy*2.*sheet_size())-.5,rise);
+			float toe=bed(p-(behind+thick+.7)*rise),crest=bed(p-(behind-.7)*rise);
+			float body=smoothstep(.06,.3,wp.y-toe-.5*bed_noise(p*1.9)-.25*bed_noise(p*6.1))*smoothstep(.02,.2,crest-wp.y);
+			sheer=mix(sheer,body,smoothstep(1.,1.8,crest-toe)*step(-thick-2.5,behind)*step(behind,1.5));
+		}
 		hewn_part=smoothstep(.45,.8,dug)*sheer;
 		if(sheer>0.){
 			wallward=textureLod(sheet_grade,close_at.xy,4.).rg*2.-1.;
