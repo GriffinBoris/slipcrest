@@ -440,6 +440,22 @@ func plunge(kind: int):
 	print("  %s throws up a crown of %.0f from 4 m and of %.0f when let down"%[NAMES[kind],most[1],most[0]])
 	expect(most[1]>200. and most[0]<=most[1]/3.,NAMES[kind]+" throws up a crown when it falls in")
 
+# Flat out on the bottom, with the engine under and with the rider's head under too. It
+# creeps on, and its nose stays down.
+func drown(kind: int):
+	var high := 0.
+	var paces := []
+	for depth in [1.3,3.]:
+		var ride := launch(kind,depth,0.)
+		var m = ride[1]
+		for i in 840:
+			step(ride,1.)
+			if i>120: high = maxf(high,m.basis.z.y)
+		paces.append(pace(m))
+		expect(m.crash_count==0,NAMES[kind]+" stays on its wheels under %.1f m of water"%depth)
+	print("  %s creeps at %.1f and %.1f m/s under 1.3 and 3 m of water and lifts its nose by %.2f"%[NAMES[kind],paces[0],paces[1],high])
+	expect(high<.45 and paces.min()>.8 and paces[1]<3.,NAMES[kind]+" creeps along the bottom")
+
 func sea(kind: int):
 	var out = Island.new().PutToSea(kind,200.,30.,1.,0.,10.,false,PADDLES,LULL)
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
@@ -470,6 +486,7 @@ func run():
 		shallow(kind)
 		enter(kind)
 		wade(kind)
+		drown(kind)
 		wake(kind)
 		thrown(kind)
 		plunge(kind)

@@ -111,7 +111,7 @@ public partial class VehicleDynamics
 
     // The gas opens the engine, and what the crank gives reaches the axle through
     // a clutch that slips until the revs have come up.
-    private double Engine()
+    private double Engine(SandSimulation sand)
     {
         var rear = _wheels[^1];
         double axle = 0, spread = 0, direction = Throttle < 0 ? -1 : 1;
@@ -151,7 +151,7 @@ public partial class VehicleDynamics
         double limit = Handlings[_kind].Drive * Pull * (Mass + EngineInertia * geared * geared) / geared;
         // Part open, a throttle chokes the engine more the faster it turns, so a
         // steady gas keeps a steady pace.
-        double air = gas / (gas + (1 - gas) * Omega / (2 * Idle));
+        double air = Snorkel(sand) * gas / (gas + (1 - gas) * Omega / (2 * Idle));
         double burn = ShiftDelay > 0 ? 0 : air * Breath(gas, coupled) * Min(limit, Crank(Omega, Watts)) * (1 - Smooth(9330, 10250, Rpm));
         double drag = (.1 * (1 - gas) + .02) * limit * (Omega - Idle) / TorquePeak;
         Omega += (burn - drag) * _dt / EngineInertia;

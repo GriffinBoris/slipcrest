@@ -63,6 +63,11 @@ public partial class VehicleDynamics
         }
     }
 
+    // Once water closes over the engine it draws less and less air. Halfway up the rider
+    // it gets only enough to creep along the bottom.
+    private double Snorkel(SandSimulation sand) => sand.Moist(Position.X, Position.Z, Position.Y) is { Depth: > 0 } wash
+        ? 1 - .75 * Smooth(0, .5 * (Crowns[_kind] - 1.46 * Com), wash.Surface - Position.Y - .46 * Com) : 1;
+
     // White water rolls over itself, so its top runs ahead of what is this far below it.
     private Vector3 Stream(double under) => _current + _shear * (float)Clamp(1 - under, -1.5, 1);
 

@@ -92,7 +92,7 @@ public partial class VehicleDynamics
         _dt = dt;
         _speed = Velocity.Dot(Orientation.Z);
         Handle(gas, stop, turn, pitch, roll, slide);
-        Roll(sand, Engine());
+        Roll(sand, Engine(sand));
         Observe();
         SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
         double blow = Ground(sand);
