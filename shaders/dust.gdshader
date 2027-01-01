@@ -54,12 +54,12 @@ void fragment(){
 	// Keep the sight line open when a camera follows through its own dust.
 	vec2 angle=VERTEX.xy/max(.05,-VERTEX.z);
 	float centre=1.-smoothstep(.10,.27,length(angle*vec2(1.,.79)));
-	float tau=3.4*seed.w*rim*reach;
+	float tau=2.2*seed.w*rim*reach;
 	tau*=1.-.90*centre*(1.-smoothstep(5.6,8.4,-VERTEX.z));
 	// Dust hangs behind the wheels. What drifts between the eye and the machine gives way.
 	vec3 rider=(VIEW_MATRIX*vec4(body_ball.xyz,1.)).xyz;
 	float off=length(VERTEX.xy*(rider.z/VERTEX.z)-rider.xy)/max(.1,body_ball.w);
-	tau*=1.-.86*smoothstep(1.35,.55,off)*smoothstep(-.2,.7,VERTEX.z-rider.z)*(1.-smoothstep(12.,18.,-rider.z));
+	tau*=1.-.92*smoothstep(1.7,.8,off)*smoothstep(-.6,.5,VERTEX.z-rider.z)*(1.-smoothstep(12.,18.,-rider.z));
 	ALPHA=(1.-exp(-tau))*smoothstep(.85,2.97,-VERTEX.z);
 	vec2 slope=(big.gb-.5)*1.7+(small.gb-.5)*.9;
 	NORMAL=unit(vec3(p*.14-slope*1.5,.7),vec3(0.,0.,1.));
@@ -67,7 +67,7 @@ void fragment(){
 	// next cloud, would end in a straight edge.
 	LIGHT_VERTEX=VERTEX+vec3(0.,0.,radius*(1.1*body+2.6*(height-.5)));
 	float crease=mix(.40,1.,big.a*(.5+.5*small.a));
-	ALBEDO=COLOR.rgb*mix(vec3(.98,.94,.80),vec3(1.50,1.46,1.27),crease)*weather;
+	ALBEDO=COLOR.rgb*mix(vec3(.94,.92,.87),vec3(1.50,1.47,1.41),crease)*weather;
 	AO=crease;
 	ROUGHNESS=1.;
 	SPECULAR=0.;

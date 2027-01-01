@@ -30,6 +30,8 @@ public partial class Undergrowth : RefCounted
     private readonly ShaderMaterial _landmarks = PlantBlocks.Material("trees"), _landmarkShade = PlantBlocks.Material("trees", true), _bushes = PlantBlocks.Material("scrub");
     private PlantView _dry, _bank, _woods, _woodShade, _groves, _groveShade, _brush;
     internal PlantPreview? Preview;
+    /// <summary>What tires ride down, besides the tussocks. These need the tracks of the ground.</summary>
+    internal readonly List<ShaderMaterial> Ridden = [];
     public long terrain_id = -1;
 
     // Bunchgrass and yucca are solid blades. The shader varies their height and
@@ -201,7 +203,7 @@ public partial class Undergrowth : RefCounted
                 material.SetShaderParameter("shrubs", kind == 1);
             }
             var (name, near) = VegetationWorld.Models[kind];
-            _near[kind] = PlantList.Batch(kind switch { 0 => foliage(), 1 => brush(), _ => DesertPlants.plant(name) });
+            _near[kind] = PlantList.Batch(kind switch { 0 => foliage(), 1 => brush(), _ => Ride(DesertPlants.plant(name)) });
             var plants = new MultiMeshInstance3D
             {
                 Layers = (uint)layer,
@@ -213,6 +215,8 @@ public partial class Undergrowth : RefCounted
             parent.AddChild(plants);
             batches.Add(_near[kind]);
         }
+        _far.SetShaderParameter("trampled", true);
+        Ridden.Add(_far);
         _dry = new(parent, (uint)layer, _far);
         _bank = new(parent, (uint)layer, _far);
         _woods = new(parent, (uint)layer, _trees);
@@ -220,6 +224,20 @@ public partial class Undergrowth : RefCounted
         _groves = new(parent, (uint)layer, _landmarks);
         _groveShade = new(parent, (uint)layer, _landmarkShade, ShadowReach, true);
         _brush = new(parent, (uint)layer, _bushes);
+    }
+
+    // Every camera has tracks of its own around it, so each needs its own materials.
+    private ArrayMesh Ride(ArrayMesh shared)
+    {
+        var mesh = (ArrayMesh)shared.Duplicate();
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+        {
+            var material = (ShaderMaterial)shared.SurfaceGetMaterial(i).Duplicate();
+            material.SetShaderParameter("trampled", true);
+            mesh.SurfaceSetMaterial(i, material);
+            Ridden.Add(material);
+        }
+        return mesh;
     }
 
     public void sync(Sand world, Vector2 eye, bool reset)

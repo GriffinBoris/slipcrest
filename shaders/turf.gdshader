@@ -46,7 +46,7 @@ void vertex(){
 	vec2 ends=vec2(mix(.60,.86,turn),mix(.72,.98,turn));
 	kept=1.-smoothstep(ends.x,ends.y,dist/(reach*grid));
 	if(grid>1.)kept*=smoothstep(ends.x,ends.y,2.*dist/(reach*grid));
-	merged=smoothstep(0.,2.2,dist/reach);
+	merged=.9*smoothstep(.9,3.6,dist/reach);
 	if(!painted || -index>ring)kept*=1.-smoothstep(mix(2.,3.5,turn),mix(2.6,4.1,turn),dist);
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
@@ -64,7 +64,7 @@ void vertex(){
 		float warm=grain(seed+7.);
 		// Far tufts have fewer, broader blades for the same cover.
 		float bare=trodden(p,land.wear);
-		float turf=(1.-bare)*smoothstep(.12,.66,land.soft.y+.30*land.soft.z*mottling+.34*(grain(cell+19.)-.5)+.3*(mottling-.5));
+		float turf=(1.-bare)*smoothstep(.12,.66,land.soft.y+.52*land.soft.z*mottling+.34*(grain(cell+19.)-.5)+.3*(mottling-.5));
 		// A lone tuft must not grow into a bush. The wide grids only carry on what covers the ground.
 		kept*=grid>1.?smoothstep(0.,.15*(grid-1.),turf-.12):1.;
 		bool blade=painted?pick<turf*2.1-.25:pick<turf*.8;
@@ -101,13 +101,14 @@ void vertex(){
 			// Never thinner than a fraction of a pixel, or it breaks into dots.
 			width=max(width,.00052*dist*(1.-up*.8))*kept;
 			if(painted){
-				bool herb=grain(cell+131.)<.10+.12*(1.-lush);
+				bool herb=grain(cell+131.)<.10+.12*(1.-lush)+.35*land.soft.z;
 				if(herb)tall*=.72;
 				width=tall*mix(.52,.70,warm)*(.9*grid+.03*dist);
 				// A card seen from above tips back to show its face.
 				vec3 eye=vec3(p.x,ground,p.y)-CAMERA_POSITION_WORLD;
 				out_at+=unit(eye.xz,vec2(0.))*(tall*up*smoothstep(.15,.95,-unit(eye,vec3(0.)).y)*.85);
-				art=vec3(.5+.5*part.x,1.-up,herb?9.:8.);
+				// A wide card shows several tufts side by side, or they would be drawn out into mats.
+				art=vec3((.5+.5*part.x)*grid,1.-up,herb?9.:8.);
 			}
 			shape=vec3(out_at.x,tall*up*(1.-.86*worn)-(painted?.012:.006),out_at.y);
 			shape.xz+=side*(part.x*width);
@@ -115,7 +116,8 @@ void vertex(){
 			vec3 fresh=mix(vec3(.052,.080,.025),vec3(.092,.114,.036),clamp(warm*.55+.6*(mottling-.2),0.,1.));
 			float straw=smoothstep(.86,1.15,size+.5*(fleck-.5)+.25*(1.-lush));
 			ground_tint=linear_light(textureLod(island_tint,coarse_uv(p),0.).rgb);
-			fresh=mix(fresh,ground_tint*(.55+.5*warm),.55);
+			// On the woodland floor they are young green, or they look like holes in the leaves.
+			fresh=mix(fresh*(1.+.7*land.soft.z),ground_tint*(.55+.5*warm),.55*(1.-land.soft.z));
 			tint=mix(fresh,vec3(.225,.172,.070),painted?.45*straw:straw)*(painted?mix(.95,1.45,up):mix(.22,1.18,up));
 			thin=.80;
 		}else if(settled<litter*(.16+.74*smoothstep(.02,.40,crowns.g+.35*crowns.r))*(1.-worn)){
@@ -147,14 +149,15 @@ void fragment(){
 	float cover=1.;
 	if(art.z>0.){
 		vec2 dx=dFdx(art.xy)*.6,dy=dFdy(art.xy)*.6;
-		vec4 leaf=textureGrad(sprays,art,dx,dy);
+		vec3 tuft=vec3(fract(art.x),art.yz);
+		vec4 leaf=textureGrad(sprays,tuft,dx,dy);
 		cover=leaf.a;
 		ALBEDO=spray_pigment(leaf,ALBEDO*(art.z>8.5?.72:1.15),vec3(.150,.122,.052)*(.35+.65*(1.-art.y)));
 		// Grass takes the light as one body. Every card for itself would turn a dark side to a
 		// rider who looks towards the sun.
-		if(merged<1.)NORMAL=unit(mix(spray_normal(art,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*mix(1.5,3.,smoothstep(.06,.35,merged)),VIEW),ground_up,merged),ground_up);
+		if(merged<1.)NORMAL=unit(mix(spray_normal(tuft,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*mix(1.5,3.,smoothstep(.06,.35,merged)),VIEW),ground_up,merged),ground_up);
 		else NORMAL=unit(ground_up,VIEW);
-		ALBEDO=mix(ALBEDO,ground_tint*mix(1.25,.75,art.y),merged);
+		ALBEDO=mix(ALBEDO,ground_tint*mix(1.4,.55,art.y),merged);
 	}
 	ALPHA=cover;
 	// A painted tuft that goes loses its thinnest hairs first and stays as tall as it was.

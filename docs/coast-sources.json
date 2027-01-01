@@ -26,31 +26,31 @@
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_02/brown_mud_02_rough_1k.jpg"
     }
   },
-  "mud_forest": {
+  "leaves_forest_ground": {
     "Diffuse": {
-      "size": 952076,
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_diff_1k.jpg",
-      "md5": "d3ea8fc962bbf54d66fc5723cd0096c1"
+      "size": 1135712,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_diff_1k.jpg",
+      "md5": "6e9cd579b50046182663e3ab33681fc8"
     },
     "Displacement": {
-      "size": 521145,
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_disp_1k.jpg",
-      "md5": "8d668134dbed8d382643e5080ae0fedf"
+      "size": 544067,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_disp_1k.jpg",
+      "md5": "994c20c10b2a1d0bcec748fe392f63dc"
     },
     "nor_gl": {
-      "size": 1480930,
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_nor_gl_1k.jpg",
-      "md5": "6e2f0d15fdf402ca5221f63d0bfbeb60"
+      "size": 1380468,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_nor_gl_1k.jpg",
+      "md5": "68622609f38cc517f66c91288a009e71"
     },
     "AO": {
-      "size": 883387,
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_ao_1k.jpg",
-      "md5": "82ebc4c779fd8537e2f7689731ffb1a3"
+      "size": 944668,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_ao_1k.jpg",
+      "md5": "a34bc8b0b3a4921aad01bea07f29bd93"
     },
     "Rough": {
-      "size": 251645,
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_rough_1k.jpg",
-      "md5": "7e8295bca2f2e7fe13c09b9ab0d6f67d"
+      "size": 514888,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_rough_1k.jpg",
+      "md5": "26fb788bdf3f082313a09e80305af458"
     }
   },
   "forrest_ground_01": {

@@ -254,7 +254,12 @@ public partial class GroundMesh : MeshInstance3D
         scrub.SetShaderParameter(key, value);
         gravel.SetShaderParameter(key, value);
         _blades.SetShaderParameter(key, value);
+        if (Array.IndexOf(Tracks, key) < 0) return;
+        foreach (var plant in plants.Ridden) plant.SetShaderParameter(key, value);
     }
+
+    // What tracks.gdshaderinc needs.
+    private static readonly StringName[] Tracks = [PatchCenterUniform, TrackOriginUniform, "track_layers", "distant_cuts", "cuts", "density_grid", "distant_count", "patch_count", "cell_pitch"];
 
     // Both meshes have the same rings, down to the finest at the tires. During a ride the seams
     // of the full one first draw in to half their radius. Then it has the very shape of the lean
@@ -324,7 +329,12 @@ public partial class GroundMesh : MeshInstance3D
 
     public void sync(Vector3 pos)
     {
-        _woodland ??= new ForestView(this, _blades);
+        if (_woodland == null)
+        {
+            _woodland = new ForestView(this, _blades);
+            foreach (var key in Tracks) _woodland.Cover.SetShaderParameter(key, _blades.GetShaderParameter(key));
+            plants.Ridden.Add(_woodland.Cover);
+        }
         wind_at(model.wind_frame);
         _grains.Follow(model.soil, pos);
         TimeSurf(model.soil.SeaClock);

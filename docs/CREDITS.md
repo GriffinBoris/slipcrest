@@ -6,7 +6,7 @@ All game data ships with the game. These credits identify the authors and the ch
 |---|---|---|---|
 | [Quad Bike](https://tevy.dev/models/quad-bike) | Tevy | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | LOD 0 geometry, PBR textures, steering and axle anchors underneath the new utility body kit. Converted meshopt geometry and KTX2 textures into Godot-compatible GLBs. |
 | [Brown Mud 02](https://polyhaven.com/a/brown_mud_02) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Wet clay and tidal mud, 1.3 m source. |
-| [Mud Forest](https://polyhaven.com/a/mud_forest) | eye-candy.xyz, Poly Haven | [CC0](https://polyhaven.com/license) | Forest litter and dark organic soil, 2.35 m source. |
+| [Leaves Forest Ground](https://polyhaven.com/a/leaves_forest_ground) | Dario Barresi and Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Fallen leaves of the woodland floor, 1.26 m source. |
 | [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Moss and groundcover, 2 m source. |
 | [Tree Bark 03](https://polyhaven.com/a/tree_bark_03) | Rob Tuytel, Poly Haven | [CC0](https://polyhaven.com/license) | Broadleaf bark, 1 m source. |
 | [Seaside Rock](https://polyhaven.com/a/seaside_rock) | Dimitrios Savva, Poly Haven | [CC0](https://polyhaven.com/license) | Lava and sea cliffs, 2 m source. |
