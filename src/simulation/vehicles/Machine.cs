@@ -11,16 +11,12 @@ public partial class Machine : RefCounted
     public static class Motor
     {
         public const int STOCK = 0;
-        public const int TORQUE = 1;
-        public const int HIGH_REV = 2;
         public const int BIG_BORE = 3;
         public const int RACE_BUILD = 4;
     }
     public static class Power
     {
         public const int STANDARD = 0;
-        public const int MELLOW = 1;
-        public const int RACE = 2;
         public const int HOLESHOT = 3;
         public const int UNLIMITED = 4;
     }
