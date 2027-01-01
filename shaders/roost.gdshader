@@ -60,6 +60,34 @@ void vertex(){
 	}
 }
 
+// Single grains in a slice: how much one hides here, and its chance. They belong to the soil,
+// so they fly with it and drift apart as it spreads, but each is a round dot on the screen
+// however the slice lies. Where the slice has grown to twice its size, or comes twice as
+// close, twice as many share it. `thick` is how much all of them hide, `wide` the pixels from
+// the middle of one to its rim.
+vec2 grains(vec2 at,float thick,float wide){
+	vec2 dx=dFdx(at),dy=dFdy(at);
+	float turn=dx.x*dy.y-dx.y*dy.x;
+	if(abs(turn)<1e-12) return vec2(0.);
+	mat2 pixels=mat2(vec2(dy.y,-dx.y),vec2(-dy.x,dx.x))*(1./turn);
+	// Pixels between two lines that lie one apart, and the cells that fit between them.
+	vec2 room=1./max(vec2(length(vec2(dx.x,dy.x)),length(vec2(dx.y,dy.y))),vec2(1e-6)),level=clamp(log2(room/(3.6*wide)),0.,12.);
+	vec2 whole=floor(level),next=smoothstep(.2,.8,level-whole),best=vec2(0.);
+	for(int k=0;k<4;k++){
+		vec2 more=vec2(float(k&1),float(k>>1)),weight=mix(1.-next,next,more),n=exp2(whole+more),cell=at*n;
+		float few=min(.62,thick/(PI*wide*wide*abs(turn)*n.x*n.y))*weight.x*weight.y;
+		float c=chance(floor(cell)+vec2(patch_id.y*911.,0.)+(whole+more)*vec2(37.,59.));
+		if(c<few){
+			float a=fract(c*131.),b=fract(c*311.),d=fract(c*571.),rim=wide*(.72+.62*d*d);
+			vec2 edge=min(vec2(.5),(rim+.5)*n/room);
+			vec2 off=pixels*((fract(cell)-mix(edge,1.-edge,vec2(a,b)))/n);
+			float hides=clamp(rim-length(off)+.5,0.,1.);
+			if(hides>best.x) best=vec2(hides,fract(c*1733.));
+		}
+	}
+	return best;
+}
+
 void fragment(){
 	float age=flown.w,high=flown.y;
 	vec3 n=unit(normal_at,VIEW);
@@ -71,11 +99,18 @@ void fragment(){
 	// one cloud as they rise. Fine threads run along the flight inside them. Crumbs and mud
 	// soon break into clumps, or the last bursts would stand alone as bars.
 	float curtain=step(1.,patch_id.y),pulse=spot.w,crumbly=smoothstep(.002,.0065,kind.x);
-	float fold=textureLod(cloud_cells,vec2(pulse*.15625,high*.21+flown.z*.09),2.5).r;
 	float blur=max(smoothstep(.35,1.,high),crumbly)*smoothstep(.1,mix(.7,.45,crumbly),age);
-	float burst=textureLod(cloud_cells,vec2(pulse*.46875+.10*fold,high*.17-flown.z*.12+.31),4.+1.5*blur).r;
-	float thread=field(vec2(pulse*.625+high*.35,high*1.9+flown.z*.53+.13*fold));
-	float lump=field(vec2(pulse*1.09375-.2*fold,high*4.6+flown.z*1.3));
+	// Dry sand has none of that, or it would look drawn with a brush. Its grains fly on their
+	// own. What is too fine to see between them is a haze that billows a little once it is
+	// away from the tire.
+	float cloud=.47+.45*smoothstep(.08,.5,age)*(textureLod(cloud_cells,vec2(pulse*.125+.3*high,high*.33+flown.z*.21),3.).r-.5);
+	float fold=cloud,burst=cloud,thread=cloud,lump=cloud;
+	if(crumbly>0.){
+		fold=mix(cloud,textureLod(cloud_cells,vec2(pulse*.15625,high*.21+flown.z*.09),2.5).r,crumbly);
+		burst=mix(cloud,textureLod(cloud_cells,vec2(pulse*.46875+.10*fold,high*.17-flown.z*.12+.31),4.+1.5*blur).r,crumbly);
+		thread=mix(cloud,field(vec2(pulse*.625+high*.35,high*1.9+flown.z*.53+.13*fold)),crumbly);
+		lump=mix(cloud,field(vec2(pulse*1.09375-.2*fold,high*4.6+flown.z*1.3)),crumbly);
+	}
 	float torn=smoothstep(mix(.36,.22,blur),mix(.62,.80,blur),mix(.62*burst+.38*fold,.5+.3*(burst-.5)+1.2*(lump-.5),crumbly*blur));
 	float body=mix(.26+.3*crumbly,2.1-.4*crumbly,torn)*(.45+1.1*thread)*(.55+.9*lump);
 	// Slices seen from their edge give way to those that face the eye.
@@ -93,7 +128,7 @@ void fragment(){
 	float airy=(1.-crumbly)*(1.-curtain),wisp=.55*(burst-.5)+.55*(thread-.5)+.35*(lump-.5),firm=1.+.22*tau*airy;
 	tau*=mix(1.,smoothstep(1.18,.55,high*loose+.55*falls+wisp)*mix(1.,smoothstep(.0,.55,abs(brink)-.6*wisp),loose),airy)/firm;
 	// It comes apart in bursts and not all at once, so a plume has no end that stands like a wall.
-	float apart=.31+.12*burst+.08*fold+.36*field(vec2(pulse*.625+.4*fold,high*3.7+flown.z*.4))+.8*(lump-.5);
+	float apart=.31+.12*burst+.08*fold+.36*(crumbly>0.?mix(cloud,field(vec2(pulse*.625+.4*fold,high*3.7+flown.z*.4)),crumbly):cloud)+.8*(lump-.5);
 	tau*=mix(1.,smoothstep(1.05*age-.30,1.05*age+.22,apart+.34*(1.-high)),mix(.75,1.,crumbly));
 	float raw=textureLod(scene_depth,SCREEN_UV,0.).r;
 	vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
@@ -110,8 +145,6 @@ void fragment(){
 	float cover=1.-exp(-1.2*max(0.,tau-.015)*mix(1.,2.*grain,.6));
 	float tone=mix(.5,grain,.35);
 	float fill=1.-exp(-1.5*tau);
-	// Close by from beside single grains show.
-	cover=max(cover,.6*regard.y*folded*(1.-crumbly)*step(1.-fill,grain));
 	float goo=smoothstep(.12,.6,kind.y),solid=max(goo,crumbly),skin=0.,clear=1.;
 	// Farther away more of the pieces are smaller than a pixel and make a body between the
 	// large ones, or only scattered dots would be left of it.
@@ -132,6 +165,14 @@ void fragment(){
 		float edge=max(fwidth(over),.004);
 		cover=mix(cover,smoothstep(-edge,edge,over),solid);
 		tone=mix(tone,.12+.95*skin,solid);
+	}
+	// Sand thins out into single grains and not into mist, so the haze goes first.
+	vec2 one=vec2(0.);
+	if(crumbly<1.){
+		float haze=1.-exp(-tau*mix(.12,.80,smoothstep(.1,1.6,tau)));
+		one=grains(vec2(local.x,high),.85*(1.-exp(-1.1*tau)),max(.0019/pixel,.78))*vec2((1.-crumbly)*.94,1.);
+		cover=mix(cover,1.-(1.-haze)*(1.-one.x),1.-crumbly);
+		tone=mix(tone,mix(.48,mix(.05,1.25,one.y),one.x/max(cover,.01)),1.-crumbly);
 	}
 	// The sun is filtered on its way down through the plume, so the root stays dark and
 	// saturated and the thin top lets it through. Slices that share the soil where the sheet

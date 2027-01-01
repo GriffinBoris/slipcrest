@@ -26,7 +26,7 @@ void vertex(){
 	float k=r.x*5.-2.,mass=mix(amount.x,amount.y,r.x),age=MODEL_MATRIX[3].x-k*step_pulse.x;
 	corner=VERTEX.xy;
 	VERTEX=vec3(0.);
-	if(UV.x<mass*1.4 && age>.01){
+	if(UV.x<mass*1.4*crumbly && age>.01){
 		float turn=pulse_turn.y*TAU,high=mix(r.y*r.y,r.y,.55),side=(2.*r.z-1.)*(1.2+.8*s.y*s.y);
 		vec3 left=vec3(cos(turn),0.,-sin(turn)),begin=mix(from,to,k);
 		vec3 kick=mix(vec3(MODEL_MATRIX[0].z,MODEL_MATRIX[1].z,MODEL_MATRIX[2].z),COLOR.xyz,clamp(k,0.,1.))*mix(.80,1.24,s.z);

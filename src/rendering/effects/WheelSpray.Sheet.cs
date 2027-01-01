@@ -39,7 +39,7 @@ public partial class WheelSpray
     // The share of water in what a tire throws, and how water leaves it.
     private readonly float[] _drops = new float[4];
     private readonly Splash[] _splash = new Splash[VehicleDynamics.Stirrers];
-    private readonly ShaderMaterial[] _slices = new ShaderMaterial[4];
+    private readonly ShaderMaterial[] _slices = new ShaderMaterial[5];
     // The surf is drawn at 0 to 2 and would cover the plume.
     private const int Order = 3;
     private ArrayMesh? _sheet, _leanSheet;
@@ -58,7 +58,8 @@ public partial class WheelSpray
         float[] fins = lean ? [0] : [-.5f, .5f];
         foreach (float z in fins) Slice(mesh, z, 1, lean ? 6 : 10, 1f / fins.Length, z == fins[0]);
         Slice(mesh, 2, 4, lean ? 5 : 8, 1, true);
-        Scatter(mesh, lean ? 5 : 12);
+        Loose(mesh, lean ? 5 : 12, "scatter", ^2);
+        Loose(mesh, lean ? 110 : 420, "grains", ^1);
         return mesh;
     }
 
@@ -85,18 +86,19 @@ public partial class WheelSpray
         mesh.SurfaceSetMaterial(layer, _slices[layer] ??= Material("roost", Order + layer));
     }
 
-    // Handfuls of loose pieces around the strands, each the smallest triangle around a
-    // circle. scatter.gdshader draws the pieces. UV.y stays zero, so they cast no shade.
-    private void Scatter(ArrayMesh mesh, int handfuls)
+    // What flies on its own, each the smallest triangle around a circle: single grains of dry
+    // sand, or handfuls of crumbs and flecks around the strands of any other soil. Their
+    // shaders place them. UV.y stays zero, so they cast no shade.
+    private void Loose(ArrayMesh mesh, int count, string shader, Index slice)
     {
-        var corners = new Vector3[3 * handfuls];
+        var corners = new Vector3[3 * count];
         var turns = new Vector2[corners.Length];
         var chances = new Vector2[corners.Length];
         for (int n = 0; n < corners.Length; n++)
         {
             corners[n] = new(2 * Mathf.Sin(n % 3 * Mathf.Tau / 3), 2 * Mathf.Cos(n % 3 * Mathf.Tau / 3), 0);
-            turns[n] = new((n / 3 + .5f) / handfuls, 0);
-            chances[n] = new((n / 3 + .5f) / handfuls, 0);
+            turns[n] = new((n / 3 + .5f) / count, 0);
+            chances[n] = new((n / 3 + .5f) / count, 0);
         }
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -104,7 +106,7 @@ public partial class WheelSpray
         arrays[(int)Mesh.ArrayType.TexUV] = turns;
         arrays[(int)Mesh.ArrayType.TexUV2] = chances;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[^1] ??= Material("scatter", Order + _slices.Length - 1));
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, _slices[slice] ??= Material(shader, Order + slice.GetOffset(_slices.Length)));
     }
 
     // What one tire tears loose: litres a second, what the tread itself shears of that, how
