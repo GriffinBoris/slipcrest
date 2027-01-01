@@ -21,10 +21,7 @@ public partial class WorldContacts : RefCounted
         if (sand.Field != null)
             hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
         if (sand.Field is { } ground)
-        {
-            Groundwork.Solids.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ref hit, ref lever);
             Groundwork.Passage(p.X, p.Z)?.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ground.Base(p.X, p.Z), ref hit, ref lever);
-        }
         // A passage has its own walls.
         if (sand.Field is { } field && !sand.Under(p.X, p.Z, p.Y))
         {

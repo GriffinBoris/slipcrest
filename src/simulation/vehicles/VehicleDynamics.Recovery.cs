@@ -105,7 +105,17 @@ public partial class VehicleDynamics
         }
     }
 
-    private void RecoverAt(SandSimulation sand, double yaw) => Spawn(sand, new(Position.X, Position.Z), yaw, Position.Y);
+    // Nobody gets up inside a boulder. They roll the machine a step or two aside.
+    private void RecoverAt(SandSimulation sand, double yaw)
+    {
+        var (at, y) = (new Vector2(Position.X, Position.Z), Position.Y);
+        for (int i = 0; i < 90; i++)
+        {
+            Spawn(sand, at + Vector2.FromAngle(2.4f * i) * (.45f * (float)Sqrt(i)), yaw, y);
+            if (!Blocked(sand)) return;
+        }
+        Spawn(sand, at, yaw, y);
+    }
     public void Recover(SandSimulation sand) => RecoverAt(sand, Disabled > 0 ? CrashYaw : Atan2(Orientation.Z.X, Orientation.Z.Z));
 
     public void Bury(SandSimulation sand)
