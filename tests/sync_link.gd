@@ -109,7 +109,7 @@ func setup(m, phase: int):
 		m.v = Vector3(0.,4.,13.)
 	elif phase == 2:
 		m.p += Vector3.UP * 1.5
-		m.basis = m.basis.rotated(Vector3.BACK,1.1)
+		m.basis = m.basis.rotated(Vector3.BACK,1.9)
 		m.spin = Vector3(0.,0.,6.)
 		m.v = Vector3(13.,0.,0.)
 	elif phase == 3:
