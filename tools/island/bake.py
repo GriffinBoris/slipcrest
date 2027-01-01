@@ -158,7 +158,7 @@ H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, sta
 # ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
 isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32), fx=np.where(near < 14, fx, 0), fz=np.where(near < 14, fz, 0))
 places.meadow(isle, plain, strip); places.fray(isle, (plain, salt, smooth(1.75, 1.15, glass), stone), np.maximum(smooth(.28, .5, slope), smooth(.8, 1, strip)))
-(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks[:len(WAYS)], erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern + climbs; tracks += places.ship(isle) + places.mine(isle) + places.plane(isle); H2, stand = isle.high, isle.stand
+(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks[:len(WAYS)], erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern + climbs; tracks += places.ship(isle) + places.mine(isle) + places.plane(isle) + places.bars(isle); H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))
@@ -172,8 +172,8 @@ np.dstack([u8(tint * 255), u8(wear4 * 255)]).tofile(OUT / 'tint.bin')
 np.dstack([u8(moisture * 255), u8(loose * 64), u8(growth * 255), np.zeros((N, N), np.uint8)]).tofile(OUT / 'state.bin')
 some = np.where(stand[::2, ::2] > 0, scale(stand[::2, ::2]), 0).astype('<u2'); flow = lambda a: np.clip(np.rint(a[::2, ::2] * 16), -127, 127).astype(np.int8)
 np.dstack([some.view(np.uint8).reshape(N, N, 2), flow(isle.fx).view(np.uint8), flow(isle.fz).view(np.uint8)]).tofile(OUT / 'water.bin')
-# from the water's edge itself, leaving out the stacks and pools that stand off it
-above = H2 > 0; above[np.repeat(np.repeat((stack > 2) & (land <= 0), 2, 0), 2, 1)] = False
+# from the water's edge itself, leaving out the stacks, pools and sandbars that stand off it
+above = (H2 > 0) & ~isle.bars; above[np.repeat(np.repeat((stack > 2) & (land <= 0), 2, 0), 2, 1)] = False
 def away(mask): m = np.ascontiguousarray(mask.astype(np.uint8)); out = np.empty(mask.shape, np.float32); C.distance(P(m), P(out), len(m)); return out * 2
 def big(mask):
     """Drop patches less than 24 m across."""

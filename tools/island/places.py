@@ -741,3 +741,68 @@ def plane(isle):
     w.paint(smooth(3.6, 2, near + .5 * n4), growth=.1); w.paint(smooth(1.5, .2, out), [.235, .2, .12], LITTER, growth=0)
     for t, u, edge, line in ways: w.paint(smooth(2.2, .4, np.abs(u) + .5 * n4) * smooth(0, 9, t) * smooth(0, 9, len(line) - 1 - t) * smooth(.3, 1.5, out), wear=.45)
     w.store(); return [ways[0][3][::2], ways[1][3][::2]]
+
+
+# ---- the bars across the north bay and toward Lantern Key
+# Each bar: its middle, its length and width at mean sea level, how it is turned from east to south, how far its ends hang
+# back toward the shore, and a second back beside it: how far along, how far toward the shore, how long, how wide.
+# The gaps between them run straight, or nobody could skim them. From west to east 30, 45, 60 and 75 m, then the channel, and back.
+BARS = [(-606, -1450, 65, 33, -.12, 6, 14, 15, 34, 16), (-500, -1467, 60, 27, .02, 9, -16, 14, 30, 15), (-382, -1460, 56, 38, -.04, 5, 6, 17, 40, 17), (-250, -1471, 60, 30, -.20, 8, 17, 12, 26, 13),
+        (-94, -1489, 62, 37, -.02, 6, -13, 16, 36, 18), (38, -1485, 59, 28, -.13, 9, 15, 13, 27, 14), (156, -1500, 60, 37, -.02, 5, -9, 17, 38, 16), (264, -1505, 65, 30, -.14, 8, 18, 14, 32, 15)]
+FAR_BARS = [(2232, -2191, 68, 36, -.70, 7, -12, -14, 34, 16), (2340, -2301, 68, 39, -.88, 6, 10, -15, 38, 17)]
+# How high their backs lie above the mean sea, how the beach around them falls, how far out it ends, and how steep they go down from there.
+BACK, BEACH, APRON, BRINK = .3, .05, 32, (.16, .28)
+# Firm sand from the land to the water, with its height: room to get up to speed.
+RUNS = [[(-792, -1410, 1.9), (-772, -1423, 1.7), (-740, -1429, 1.35), (-706, -1434, 1.05), (-690, -1437, .55), (-674, -1439, -.1)], [(474, -1486, 1.5), (452, -1506, 1.5), (420, -1512, 1.35), (366, -1510, 1.05), (350, -1509, .55), (334, -1508, -.1)]]
+# From the end of the Drowned Road along the shore to the western one, and down to it from the climb.
+COMING = [[(-648, -1207), (-670, -1258), (-708, -1314), (-748, -1362), (-772, -1396), (-766, -1418), (-740, -1429)], [(-844, -1514), (-829, -1472), (-808, -1440), (-778, -1426), (-740, -1429)]]
+# A shallow way behind the first three bars of each row, for whoever sank, with its branches.
+WADES = [[(-378, -1438), (-420, -1419), (-500, -1409), (-560, -1414), (-612, -1422), (-650, -1426), (-676, -1434)], [(-504, -1448), (-510, -1426), (-504, -1409)], [(44, -1464), (84, -1450), (156, -1458), (212, -1466), (264, -1478), (312, -1494), (336, -1508)], [(150, -1480), (158, -1470), (156, -1458)]]
+WADE = -.05
+# The sand that the wind piled up against the cliff of Lantern Key: along the line of its two bars, from the water to the grass.
+FAR_RUNS = [[(2018, -1972, 3.2), (2060, -2014, 2.2), (2100, -2054, 1.35), (2132, -2087, .7), (2151, -2106, -.1)]]
+HEAP = [(2414, -2377, -1), (2430, -2393, 0), (2450, -2413, 1.4), (2468, -2431, 4.2), (2484, -2447, 8.3), (2500, -2463, 12.9), (2512, -2475, 15.6), (2526, -2488, 16.3)]
+
+
+def dune(out, crest, apron, brink):
+    """The height of a heap of sand in the sea, so many metres outside its edge at mean sea level."""
+    return np.where(out < 0, crest * (1 - np.exp(np.minimum(out, 0) * .09 / crest)), -BEACH * out - brink * np.maximum(0, out - apron))
+
+
+def bar(w, x, z, long, wide, turn, bend, along, aside, length, width, salt):
+    """Two backs that grew together. The outline wanders, and the side to the open sea is the steeper one."""
+    u, v = (w.x - x) * np.cos(turn) + (w.z - z) * np.sin(turn), (w.z - z) * np.cos(turn) - (w.x - x) * np.sin(turn)
+    u, v = u + 3 * w.noise(31, 971 + salt, 2), v - bend * ((2 * u / long) ** 2 - .4) + 3.4 * w.noise(42, 951 + salt, 2)
+    def outside(u, v, long, wide): half = .5 * wide * (1 + .3 * np.tanh(2 * u / long * (-1) ** salt)); return np.hypot(np.maximum(0, np.abs(u) - .5 * long + half), v) - half
+    one, two = outside(u, v, long, wide), outside(u - along, v - aside, length, width); out = np.where(np.abs(one - two) < 9, np.minimum(one, two) - (9 - np.abs(one - two)) ** 2 / 36, np.minimum(one, two))
+    brink = mix(*BRINK, smooth(-.2, .8, -v / np.maximum(1, np.abs(out) + .5 * wide)))
+    return dune(out + 1.2 * w.noise(11, 991 + salt, 2), BACK, APRON + 5 * w.noise(31, 981 + salt), brink) + .05 * w.noise(15, 961 + salt, 2)
+
+
+def bars(isle):
+    """Two rows of low sandbars, from each shore toward the channel in the middle of the bay, and two bars in the strait to
+    Lantern Key, where sand lies up the cliff to the lighthouse. isle.bars is where they are, for they are no shore."""
+    laid, isle.bars = [], np.zeros(isle.high.shape, bool)
+    for box, rows, wades, runs, shore in (((-880, 520, -1640, -1180), BARS, WADES, RUNS, COMING), ((1940, 2640, -2600, -1900), FAR_BARS, [], FAR_RUNS, [])):
+        w = Window(isle, *box); rise = np.full_like(w.x, -99); n17 = w.noise(17, 995, 2)
+        for points in shore:
+            t, u, edge, line = lead(w, points, 2.2, 14, .6, .5, down=False); there = smooth(0, 9, t); laid.append(line[::2])
+            w.paint(smooth(1.6, -1, np.abs(u) - 1.9 + .8 * n17) * there * .6, [.36, .30, .215], loose=.1); w.paint(smooth(4, 0, np.abs(u) - 2 + n17) * there, growth=0, wear=.6)
+        for k, row in enumerate(rows): rise = np.maximum(rise, bar(w, *row, k))
+        for k, points in enumerate(wades):
+            far = np.abs(beside(w, curve(points), 58)[1]) - 6 + 4 * w.noise(29, 941 + k, 3); rise = np.maximum(rise, np.where(far < 45, WADE + .07 * w.noise(36, 931 + k, 2) + np.minimum(0, dune(far, .1, 12 + 5 * w.noise(40, 921 + k), .2)), -99))
+        for k, points in enumerate(runs):
+            line = curve([q[:2] for q in points]); s, u = beside(w, line, 58); top = np.interp(s, [np.hypot(*(line - q[:2]).T).argmin() for q in points], [q[2] for q in points]) + .14 * w.noise(14, 904 + k, 2); far = np.abs(u) - 8 + 3.5 * w.noise(26, 911 + k, 3); laid.append(line[::2])
+            w.h = np.where(far < 45, np.maximum(w.h, top - .07 * np.maximum(0, far) - .2 * np.maximum(0, far - 24)), w.h).astype('f4')
+            # Inland it thins out between the mud and the grass. The little wear on all of it keeps the rocks away.
+            sand = smooth(7, -3, far + 5 * n17 + 3 * w.noise(6, 903) + 9 * smooth(75, 5, s) - 6 * smooth(70, 120, s)) * smooth(0, 22, s + 6 * n17)
+            w.paint(sand, [.66, .575, .43], SAND, growth=0, moisture=.9, loose=.2); w.paint(smooth(3, -2, far), wear=.06); w.paint(smooth(6, 2, np.abs(u) + n17), wear=.3)
+        lift = .5 * (rise - w.h + np.sqrt((rise - w.h) ** 2 + .25)) * smooth(-3, -1, rise - w.h); w.h = (w.h + lift).astype('f4'); isle.bars[w.fine] = lift > .02
+        w.paint(smooth(-1, .5, rise - w.h + .8), [.72, .635, .47], SAND, growth=0, moisture=.95, loose=.15)
+        w.store()
+    # Sand that the wind piled up against the cliff. The old bar beside it is sand as well, without an edge in the middle.
+    low = smooth(1.2, .8, w.h) * smooth(-3, -2, w.h) * smooth(2385, 2365, w.x); w.paint(low, [.80, .69, .50], SAND, growth=0, moisture=.95, loose=.2)
+    line = curve([q[:2] for q in HEAP]); s, u = beside(w, line, 59); top = np.interp(s, [np.hypot(*(line - q[:2]).T).argmin() for q in HEAP], [q[2] for q in HEAP]); far = np.abs(u) + 7 * w.noise(38, 906, 2) + 1.5 * w.noise(11, 907)
+    heap = top + .25 * w.noise(23, 908) - .5 * soft(far - np.interp(s, [0, len(line)], [17, 9])) * smooth(-1, 4, top) - .1 * np.maximum(0, far - 17); heap = np.where(np.abs(u) < 58, heap, -99)
+    w.paint(smooth(-.5, .3, heap - w.h) * smooth(0, 6, len(line) - s), [.82, .70, .50], SAND, growth=0, loose=.3); w.h = np.maximum(w.h, heap).astype('f4')
+    w.store(); return laid
