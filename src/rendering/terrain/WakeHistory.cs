@@ -14,6 +14,9 @@ namespace Slipcrest.Rendering.Terrain;
 internal readonly record struct Splash(float Wave, float Hole, float Foam, float Fan, float Out, float Up,
     float Jet, float Lean)
 {
+    /// <summary>How far beside the path its sheets come down again.</summary>
+    internal float Reach => MathF.Sqrt(Fan) * Out * 2 * Up * .7f / (float)VehicleDynamics.Gravity;
+
     internal static Splash From(in Stir stir)
     {
         if (stir.Draft <= 0) return default;
@@ -197,7 +200,7 @@ internal sealed class WakeHistory
                 if (frame < newest) continue;
                 // The heap ahead of the tire.
                 var on = b.Motion.LengthSquared() > .01f ? b.Motion.Normalized() : Vector2.Down;
-                Put(target, n++, b, b with { Splash = default, Silt = 0 }, 0, -1, q, q + on * pitch * (.35f + 1.1f * b.Girth), half);
+                Put(target, n++, b, b with { Splash = default, Silt = 0 }, 0, -1, q, q + on * pitch * (.45f + 1.3f * b.Girth), half);
             }
             if (frame == fresh) step = 2;
             if (frame == settled) step = 4;
@@ -222,7 +225,7 @@ internal sealed class WakeHistory
         slot[12] = Pack(Heading(a.Motion), Heading(b.Motion), 1);
         slot[13] = Pack(a.Pace, b.Pace, 4);
         slot[14] = a.Girth;
-        slot[15] = 0;
+        slot[15] = Pack(a.Splash.Reach, b.Splash.Reach, 8);
     }
 
     private long Newest(double time)

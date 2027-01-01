@@ -42,10 +42,10 @@ vec3 face_sky(vec3 normal,vec3 view,vec3 up){
 	return unit(ray+up*(abs(rise)-rise)+view,normal);
 }
 
-// Bubbles pile up only so far, and open into lace on the way down.
-float froth(float foam){ return .70*(1.-exp(-1.3*foam)); }
+// Right behind a tire the bubbles close to a white cover. Later they open into lace.
+float froth(float foam){ return 1.02*(1.-exp(-.85*foam)); }
 // Fresh foam stands in heaps that shade each other. Lace is the net of bubbles.
-float heaped(float foam,float lace){ return mix(1.,.62+.46*smoothstep(.30,1.25,lace),1.43*froth(foam)); }
+float heaped(float foam,float lace){ return mix(1.,.62+.46*smoothstep(.30,1.25,lace),min(1.,froth(foam))); }
 
 // Height, then its two slopes.
 vec3 wake_relief(vec3 page,float reach){

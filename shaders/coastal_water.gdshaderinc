@@ -317,9 +317,10 @@ void fragment(){
 			vec3 response=read_wake(page,.48*ripple+.28*(swell.gb-.5));
 			float local=1.-smoothstep(70.,120.,span);
 			vec3 relief=wake_relief(page,.17+.004*span);
-			chop+=relief.yz*local;
 			heave=relief.x*local;
 			churn=local*response.g;
+			// Light wanders through bubbles, so a slope of foam is never as dark as one of water.
+			chop+=relief.yz*local*mix(1.,.4,min(1.,churn));
 			suspension=local*(1.-exp(-1.23*response.b))*smoothstep(.012,.21,depth);
 		}
 	}
@@ -347,9 +348,10 @@ void fragment(){
 #endif
 	// Where a crest is too thin to see, its foam is an even veil over the bar.
 	float breaker=clamp(mix(.17*wave.broken,1.25*wave.spill*(1.+.7*wind),seen),0.,1.)*sea;
-	// Broken water tumbles. Its lumps roll along with the wave and shade each other.
-	float lump=0.;
-	if(breaker>.02){
+	// Broken water tumbles. Its lumps roll along with the wave and shade each other. What a
+	// tire has churned up lies in the same lumps.
+	float lump=0.,tumbled=max(breaker,.5*smoothstep(.7,2.4,churn));
+	if(tumbled>.02){
 		vec2 turns=fract(seconds*.4+vec2(0.,.5));
 		vec4 big=vec4(0.),small=vec4(0.);
 		for(int i=0;i<2;i++){
@@ -360,7 +362,7 @@ void fragment(){
 			small+=part*texture(spectrum,turn*rolling/2.3+.4*(coarse.rg-.5));
 		}
 		lump=(big.b+.6*small.b-.8)*2.;
-		vec2 tilt=1.6*min(1.,breaker)*((big.rg-.5)+.8*transpose(turn)*(small.rg-.5));
+		vec2 tilt=1.6*min(1.,tumbled)*((big.rg-.5)+.8*transpose(turn)*(small.rg-.5));
 		n=unit(n+vec3(tilt.x,0.,tilt.y),n);
 		NORMAL=face_sky(mat3(VIEW_MATRIX)*n,VIEW,up);
 	}
@@ -430,7 +432,7 @@ void fragment(){
 	tint=mix(tint,plume,suspension*(.64+.31*broad.b));
 	vec3 shade=1.-clouded*vec3(.63,.54,.38);
 	vec3 white=mix(vec3(.77,.826,.811),vec3(.70,.80,.83),min(1.,2.*breaker))*(.89+.11*fine.b)*mix(vec3(1.),vec3(.80,.70,.56),silt);
-	white*=heaped((churn+breaker)*close,net)*mix(vec3(1.),mix(vec3(.46,.57,.63),vec3(1.04),smoothstep(-.7,.45,lump)),min(1.,breaker));
+	white*=heaped((churn+breaker)*close,net)*mix(vec3(1.),mix(vec3(.46,.57,.63),vec3(1.04),smoothstep(-.7,.45,lump)),min(1.,tumbled));
 	// Crisp facets glint near the shore. Farther out the unresolved waves
 	// spread the same sunlight over a broad, rough lane.
 	// Any smoother, and the glint of the sun on a wave top is more than a picture can hold.
