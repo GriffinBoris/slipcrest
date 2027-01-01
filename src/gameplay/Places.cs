@@ -17,7 +17,7 @@ internal static class Places
 
     private static readonly Place[] Table =
     [
-        new(Beach, "Long Beach", new(2329, 134), 0, "Run the wet sand to the wreck, then climb into the dunes.", 260, true),
+        new(Beach, "Long Beach", new(2913, 134), 0, "Run the wet sand to the wreck, then climb into the dunes.", 260, true),
         new(Blow, "The Blow", new(1414, -188), -1.5f, "Climb the high dunes. The land drops away behind every crest.", 520, Dust: true),
         new(Lake, "Glass Lake", new(1128, -420), Mathf.Pi, "Follow the white shore under the trees.", 270, true, true),
         new(Key, "Lantern Key", new(1999, -2202), 2.25f, "Cross the sandbar to the lighthouse while the tide is low.", 380),

@@ -187,7 +187,7 @@ func run():
 		step(a, b, spec.RideStateRest, spec.RideStateRest)
 	expect(guest.disabled <= 0. and b.riders[0].disabled <= 0., "guest gets up on both")
 	# Side by side down a stream in the woods, then along the wet beach.
-	for line in [[Vector2(-498.,-578.), .72], [Vector2(2404.,102.5), PI]]:
+	for line in [[Vector2(-498.,-578.), .72], [Vector2(2986.,102.5), PI]]:
 		var across := Vector2(cos(line[1]), -sin(line[1])) * 1.6
 		host.spawn(line[0] - across, line[1])
 		guest.spawn(line[0] + across, line[1])

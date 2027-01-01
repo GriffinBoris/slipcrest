@@ -42,9 +42,9 @@ func run():
 	var spots := []
 	# The open coasts from the sand out to deep water, then the lagoon, the flats, the
 	# mouth of the river and the open sea.
-	for near in [Vector2(2340.,910.),Vector2(2420.,-60.),Vector2(-2280.,1560.),Vector2(-2520.,-640.),Vector2(200.,2230.)]:
+	for near in [Vector2(2896.,910.),Vector2(2992.,-60.),Vector2(-2280.,1560.),Vector2(-2520.,-640.),Vector2(200.,2230.)]:
 		for off in [3.,-20.,-70.,-220.]: spots.append(lab.Offing(near,off))
-	spots.append_array([Vector2(-1500.,300.),Vector2(-120.,-1140.),Vector2(-700.,-1080.),Vector2(3300.,0.),Vector2(-3900.,3900.)])
+	spots.append_array([Vector2(-1500.,300.),Vector2(-120.,-1140.),Vector2(-700.,-1080.),Vector2(3800.,0.),Vector2(-3900.,3900.)])
 	var count := 0
 	var failures := 0
 	for k in spots.size():

@@ -40,19 +40,20 @@ COAST=[(-2.35,.95),(-2.05,1.45),(-1.65,1.93),(-1.2,2.1),(-.88,1.98),(-.66,1.62),
  (1.9,2.44),(2.14,2.32),(2.02,2.0),(2.12,1.5),(2.3,.9),(2.4,.2),(2.36,-.5),(2.17,-1.15),(1.87,-1.7),(1.5,-1.98),(1.15,-1.93),(.88,-2.16),(.48,-2.3),
  (.16,-2.02),(-.2,-2.18),(-.6,-2.02),(-.85,-2.3),(-1.3,-2.2),(-1.55,-1.85),(-2.0,-1.75),(-2.3,-1.3),(-2.18,-.95),(-2.55,-.6),(-2.52,-.22),(-2.2,-.1),
  (-1.98,-.1),(-1.8,-.24),(-1.52,-.25),(-1.3,-.1),(-1.24,.1),(-1.36,.28),(-1.6,.33),(-1.82,.2),(-2.02,.1),(-2.24,.14),(-2.5,.25),(-2.6,.6)]
+# The sea has laid a strip of sand in front of the old east coast since rain and rivers wore the land.
+STRIP=COAST[:14]+[(2.02,2.0),(2.35,1.52),(2.76,.95),(2.98,.2),(2.94,-.55),(2.62,-1.25),(2.08,-1.75)]+COAST[21:]
 def curve(p):
     p=np.array(p)*1000; out=[]
     for i in range(len(p)):
         a,b,c,d=p[i-1],p[i],p[(i+1)%len(p)],p[(i+2)%len(p)]
         for t in np.arange(0,1,.1): out.append(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
     return np.array(out)
-line=curve(COAST)
-im=Image.new('L',(N,N)); d=ImageDraw.Draw(im)
 px=lambda q:[((x+HALF)/CELL,(OY-y+HALF)/CELL) for x,y in q]
-d.polygon(px(line),fill=1); m=np.array(im)
-sd=dist(m==0)-dist(m==1)               # metres inland
 hard=1-smooth(1400,2000,X)             # rock coasts are ragged, sand is smooth
-sd+=hard*(38*noise(330,3,3)+13*noise(80,4,2))+8*noise(700,5)*(1-hard); sd=blur(sd,10)
+def ashore(coast):                     # metres inland
+    im=Image.new('L',(N,N)); ImageDraw.Draw(im).polygon(px(curve(coast)),fill=1); m=np.array(im)
+    return blur(dist(m==0)-dist(m==1)+hard*(38*noise(330,3,3)+13*noise(80,4,2))+8*noise(700,5)*(1-hard),10)
+sd=ashore(STRIP)
 crater=(-1520.,30.)
 R=np.hypot(X-crater[0],Y-crater[1]); A=np.arctan2(Y-crater[1],X-crater[0])
 islet=(190-np.hypot((X-2560)/1.15,Y-2800)+26*noise(160,8,2))
@@ -74,10 +75,6 @@ cone=np.where(R>rim,out,np.minimum(out,wall))*(372+34*np.sin(2*A+.6)+26*noise(50
 hills=130*bump(-1150,1420,520,330,.5)+95*bump(-1750,1330,330)+118*bump(-650,-1010,250)+92*bump(-1150,-1430,330,250)+74*bump(-1880,-1160,240)+60*bump(-250,200,520,420)
 for cx,cy,r,h in ((-650,-1010,60,38),(-1880,-1160,55,26)):   # small cones with pits
     hills-=h*np.exp(-(np.hypot(X-cx,Y-cy)/r)**2)
-inland=np.maximum(0,sd)
-base=(30*(1-np.exp(-inland/420.))+9*noise(900,41,3)*smooth(80,500,inland))*(1-.86*flats)
-raw=base+cone+hills*smooth(0,300,inland)*(1-.9*flats)
-raw+=smooth(30,200,raw)*(20*noise(330,42,5,.55))+smooth(10,60,inland)*(3.4*noise(120,43,4,.6))*(1-.8*flats)
 def along(points):
     seg=np.full((N,N),1e9,np.float32)
     for p,q in zip(np.array(points,float),np.array(points[1:],float)):
@@ -87,40 +84,54 @@ def along(points):
 RIVER=[(-880,300),(-760,430),(-640,470),(-560,640),(-400,760),(-330,930),(-190,1040),(-140,1250)]
 FEED=[(-1050,900),(-820,860),(-640,820),(-480,720)]
 way=np.minimum(along(RIVER),along(FEED)+25)
-raw=raw-(raw*.55)*np.exp(-(way/130.)**2)*smooth(0,250,inland)
-# Sand coasts rise gently. In the west the mountains may start 190 m behind them.
-shore=mix(.045*inland+.13*np.maximum(0,inland-110)+.75*np.maximum(0,inland-190)*smooth(1200,500,X),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
-raw=np.minimum(raw,np.maximum(0,shore)+1.2)
-raw=np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
+def rise(sd):
+    inland=np.maximum(0,sd); base=(30*(1-np.exp(-inland/420.))+9*noise(900,41,3)*smooth(80,500,inland))*(1-.86*flats)
+    raw=base+cone+hills*smooth(0,300,inland)*(1-.9*flats)
+    raw+=smooth(30,200,raw)*(20*noise(330,42,5,.55))+smooth(10,60,inland)*(3.4*noise(120,43,4,.6))*(1-.8*flats)
+    raw=raw-(raw*.55)*np.exp(-(way/130.)**2)*smooth(0,250,inland)
+    # Sand coasts rise gently. In the west the mountains may start 190 m behind them.
+    shore=mix(.045*inland+.13*np.maximum(0,inland-110)+.75*np.maximum(0,inland-190)*smooth(1200,500,X),mix(5,42,smooth(-900,-1500,X))+.8*inland,cliffs)
+    raw=np.minimum(raw,np.maximum(0,shore)+1.2)
+    return np.where(sd>0,np.maximum(raw,.25+.004*inland),-1).astype(np.float32)
+inland,raw=np.maximum(0,sd),rise(sd)
 
 # Dunes. The Blow takes the whole east, highest in its middle. Ash dunes lie on the lava plain.
 # They grow while the mountains wear down, and leave the doors of the slots open.
 stone=smooth(.12,.5,bump(90,-1610,840,470,-.05)*smooth(20,160,inland))
 plain=smooth(1.35,.9,np.sqrt(((X-60)/620)**2+((Y+520)/260)**2)+.1*noise(300,83))
-erg=smooth(60,480,X+230*noise(600,71,2)-260*bump(100,1500,420,500))*smooth(60,230,inland)*smooth(-1900,-1500,Y+90*noise(400,73,2))*(1-smooth(1750,2150,Y+90*noise(400,74,2)))
+bed=smooth(60,480,X+230*noise(600,71,2)-260*bump(100,1500,420,500))*smooth(-1900,-1500,Y+90*noise(400,73,2))*(1-smooth(1750,2150,Y+90*noise(400,74,2)))
+erg=bed*smooth(60,230+280*bump(2700,250,800,1500),inland)
 ash=smooth(.42,.75,bump(-1420,-1120,520,330,.25)+.13*noise(260,75,2)); erg=np.maximum(erg*(1-stone)*(1-plain),ash)
 lake=lambda x,y,rx,ry,t,seed:np.sqrt((((X-x)*np.cos(t)+(Y-y)*np.sin(t))/rx)**2+((-(X-x)*np.sin(t)+(Y-y)*np.cos(t))/ry)**2)+.13*noise(170,seed,2)
 glass=lake(1130,760,250,150,.5,81)
-def grow(x,z,n,great,sand,winds,stars,seed):
+def grow(x,z,n,great,sand,winds,stars,seed,**maps):
     at=slice(int((z+HALF)/CELL),int((z+HALF)/CELL)+n),slice(int((x+HALF)/CELL),int((x+HALF)/CELL)+n)
-    out=np.zeros((2*N,2*N),np.float32); out[tuple(slice(2*k.start,2*k.stop) for k in at)]=field(great[at],sand[at],[(np.radians(way),power[at]) for way,power in winds],[s[at] for s in stars],seed); return out
+    out=np.zeros((2*N,2*N),np.float32); out[tuple(slice(2*k.start,2*k.stop) for k in at)]=field(great[at],sand[at],[(np.radians(way),power[at]) for way,power in winds],[s[at] for s in stars],seed,**{k:v[at] for k,v in maps.items()}); return out
 # The trade wind blows from the north. A storm wind from the west rules the western sand and
 # the sea breeze the dunes behind the beach. They swing from place to place, so crests curve and cross.
 bend,wiggle=waves(1024,1,3,51,10),waves(1024,2,6,91,12); turned=lambda way,fan,a,b:way+fan*np.roll(bend,a,(0,1))+8*np.roll(wiggle,b,(0,1))
 swing=np.zeros((N,N),np.float32); swing[512:1536,848:1872]=bend; stars=[np.exp(-((X-x)**2+(Y-y)**2)/r**2) for x,y,r in ((1190,-140,325),(1270,1440,310))]
 meet=1-np.prod([1-s for s in stars],0); west=smooth(1150,450,X+200*swing)*smooth(1650,1050,Y); east=smooth(1350,1900,X+200*swing)
 winds=(turned(-12,26,(0,0),(0,0)),np.maximum(1-.64*np.maximum(west,east),.8*meet)),(turned(110,18,(300,0),(0,200)),np.maximum(.8*meet,.12+.8*west)),(turned(-125,18,(0,500),(500,0)),np.maximum(.8*meet,.12+.8*east))
+# In the south one great dune would run as straight as a wall: the wind has pushed parts of it on to the
+# south, and it has two saddles to ride through. The one that would close off the beach is broken up.
+shut=smooth(1000,700,inland)*smooth(0,-350,Y)*smooth(1250,1550,X)*smooth(1650,2050,X-.4*(Y+900)); ridge_=smooth(420,160,np.abs(Y+900))*smooth(750,1000,X)*smooth(2500,2150,X)*(1-shut)
+push=95*shut*noise(430,87)+90*ridge_*smooth(-1.1,.4,noise(430,87)[int((1000+HALF)/CELL)]); low=(1-.62*shut*smooth(.1,.9,noise(400,88)+.7*noise(170,89)))*(1-.6*ridge_*(np.exp(-((X-1080)/110)**2)+np.exp(-((X-1880)/120)**2)))
+# Middle dunes stand closer to the beach than the great ones. Some floors stay open, for speed and for landings.
+doors=smooth(1.5,2.1,glass)*smooth(.2,.04,bump(90,-1610,840,470,-.05))*(1-np.clip(1.8*bump(1905,1945,120,120),0,1)); fill=(bed*(1-.3*bump(1500,-1290,480,170))*(1-stone)*(1-plain)*(1-ash)*doors*smooth(70,170,inland)*np.prod([1-np.clip(1.7*bump(x,y,a,b),0,1) for x,y,a,b in ((1250,-1090,190,90),(1950,580,130,170),(2420,330,170,110),(620,-250,120,150))],0)).astype(np.float32)
 work=ThreadPoolExecutor(2)
-gold=work.submit(grow,-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*smooth(1.5,2.1,glass)*smooth(.2,.04,bump(90,-1610,840,470,-.05)),winds,stars,8)
+gold=work.submit(grow,-704,-2048,1024,np.clip(.35+.95*bump(1450,-150,600,950),0,1),np.clip(erg-ash,0,1)*doors,winds,stars,8,fill=fill,push=push,low=low)
 swing=waves(256,1,3,52,6); one=np.ones((N,N),np.float32)
 black=work.submit(grow,-1936,760,256,.35*one,ash,((-20+25*swing,one),(100+25*np.roll(swing,90,0),.4*one)),(),4)
 
-rain=(.45+1.3*smooth(900,-200,X)*smooth(-900,700,Y)+.8*smooth(120,300,raw)).astype(np.float32)
-soft=(5.5e-5*(1+.6*noise(300,51,2)+.25*noise(60,52,2)).clip(.1)*np.where(sd>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))*(1-beach*smooth(420,250,inland))).astype(np.float32).clip(3e-6)
-h=np.ascontiguousarray(raw.copy()); soft=np.ascontiguousarray(soft); rain=np.ascontiguousarray(rain)
+before=ashore(COAST); worn=rise(before)
+rain=(.45+1.3*smooth(900,-200,X)*smooth(-900,700,Y)+.8*smooth(120,300,worn)).astype(np.float32)
+soft=(5.5e-5*(1+.6*noise(300,51,2)+.25*noise(60,52,2)).clip(.1)*np.where(before>0,1,0)*(1-.75*smooth(rim+30,rim-40,R))*(1-beach*smooth(420,250,np.maximum(0,before)))).astype(np.float32).clip(3e-6)
+h=np.ascontiguousarray(worn.copy()); soft=np.ascontiguousarray(soft); rain=np.ascontiguousarray(rain)
 hold=np.ascontiguousarray(np.full((N,N),.95,np.float32))
 for k in range(4):
     C.erode(P(h),P(soft),P(rain),N,f(CELL),f(620.),5,f(4.)); C.slump(P(h),P(hold),N,f(CELL),12)
+h=np.where(sd>0,mix(h+raw-worn,blur(np.maximum(raw,.25),12),smooth(200,60,before)*smooth(0,8,sd-before)),h).astype(np.float32)
 # Rock shows through where the ground is steep.
 gy,gx=np.gradient(h,CELL); h=(h+smooth(.3,.8,np.hypot(gx,gy))*smooth(3,14,h)*1.1*noise(52,44,3,.55)).astype(np.float32)
 
@@ -187,9 +198,13 @@ for _ in range(3):
     near=lambda a:sum(np.roll(a,(j,i),(0,1)) for j in (-1,0,1) for i in (-1,0,1))
     count=near(known.astype(np.float32)); high=np.where(known,high,near(np.where(known,high,0))/np.maximum(count,1)); known=count>0
 h=mix(mix(depth,stack,smooth(.5,3,stack)),high,smooth(-6,6,land)).astype(np.float32)
-area=np.empty((N,N),np.float32); fill=np.empty((N,N),np.float32); hh=np.ascontiguousarray(h); C.rivers(P(hh),P(rain),P(area),P(fill),N,f(CELL))
-# Small streams have worn soft beds. Sand drinks them.
-gy,gx=np.gradient(h,CELL)
-wet=smooth(1.0e5,6e5,area)*(h>.2)*smooth(.3,0,np.maximum(erg,beach*smooth(420,250,inland)))*(1-stone)*smooth(.015,.05,np.hypot(gx,gy))*(islet<=0)*(1-salt)
+# Small streams have worn soft beds. Sand drinks them. They and the named tracks were laid once and stay
+# where riders know them, whatever changes elsewhere. What is taken out of the file is laid anew.
+LAID=HERE/'laid.paths'; laid=dict(np.load(LAID)) if LAID.exists() else {}
+if 'wet' not in laid:
+    area=np.empty((N,N),np.float32); fill=np.empty((N,N),np.float32); hh=np.ascontiguousarray(h); C.rivers(P(hh),P(rain),P(area),P(fill),N,f(CELL)); gy,gx=np.gradient(h,CELL)
+    wet=smooth(1.0e5,6e5,area)*(h>.2)*smooth(.3,0,np.maximum(erg,beach*smooth(420,250,inland)))*(1-stone)*smooth(.015,.05,np.hypot(gx,gy))*(islet<=0)*(1-salt)
+    laid.update(at=np.flatnonzero(wet),wet=wet[wet>0].astype(np.float32))
+wet=np.zeros((N,N),np.float32); wet.flat[laid['at']]=laid['wet']; wet*=erg<.3
 h-=1.3*np.minimum(1,3*blur(wet,20))*(R>600)*smooth(.2,1.5,h)
 way=np.minimum(along(RIVER),along(FEED)+6)

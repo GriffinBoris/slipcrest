@@ -14,8 +14,8 @@ public partial class Landmarks : Node3D
 
     internal static readonly Site[] Sites =
     [
-        new("calloway", new(2396, 380), .16f),
-        new("lugger", new(2276, -720), 2.1f),
+        new("calloway", new(2980, 380), .17f),
+        new("lugger", new(2764, -720), 2.27f),
         new("lantern", new(2560, -2640), 2.5f),
         new("battery", new(-2230, -935), .97f, 22),
         new("lava", new(-898, -136), .95f, 16),
@@ -25,7 +25,7 @@ public partial class Landmarks : Node3D
         new("saltworks", new(-1400, 2070), .12f, 75),
         new("stacks", new(-2296, 1588), 0, 5),
         new("arch", new(133, 1627), .46f),
-        new("whale", new(2206, 1120), 1.37f)
+        new("whale", new(2746, 1120), 1.28f)
     ];
 
     /// <summary>It lies in the middle of the sea stacks.</summary>

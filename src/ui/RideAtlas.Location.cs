@@ -16,6 +16,7 @@ public partial class RideAtlas
         ("Lava Plain", new(-1750, 1240), 430),
         ("Cauldron Slopes", new(-1470, 850), 330),
         ("South Dunes", new(1500, 1250), 380),
+        ("Beach Dunes", new(2510, 80), 640),
         ("Fern Swamp", new(-520, -1130), 150),
         ("Fern Woods", new(-640, -760), 420),
         ("North Cones", new(-650, 1010), 220)

@@ -190,7 +190,7 @@ func run():
 			g.sand.reseed(412)
 			g.launch()
 			if g.active==2:
-				g.riders[1].spawn(Vector2(2329.,134.))
+				g.riders[1].spawn(Vector2(2913.,134.))
 				g.cameras[1].initialized=false
 				g.update_scene(STEP*2.)
 			await section(district,240)

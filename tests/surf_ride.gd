@@ -13,7 +13,7 @@ var failures := 0
 
 func _initialize():
 	var bay := waves(Vector2(-1406.,-1906.),4.,60.,.8)
-	var bar := waves(Vector2(2340.,910.),180.,240.,3.6)
+	var bar := waves(Vector2(2896.,910.),140.,200.,3.6)
 	for kind in 7: small(kind,bay)
 	var thrown := 0
 	var met := 0

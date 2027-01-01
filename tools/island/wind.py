@@ -82,14 +82,16 @@ def fit(a, n):
     return a.astype('f')
 
 
-def field(great, sand, winds, stars, seed):
+def field(great, sand, winds, stars, seed, fill=None, push=None, low=None):
     """Dunes on cells of 2 m from maps with cells of 4 m: where the great ones grow, from none to one,
     and how much sand lies there at all. winds are the trade wind and the seasons that break it,
     each as the way it goes in radians from south to east and its strength from place to place.
-    stars is where they balance: a map for each star dune, one in its middle."""
+    stars is where they balance: a map for each star dune, one in its middle. push moves the great dunes
+    south by so many metres, low is the share of their height that stays, and fill is where middle
+    dunes of their own grow on the flats between."""
     rng = np.random.default_rng(seed); n = len(great); lanes = waves(n, 2, 9, seed + 1, 14); stay = smooth(.1, .6, sand)
 
-    def years(h, cell, rounds, turns, power, winds, sway=.4, loss=3, **how):
+    def years(h, cell, rounds, turns, power, winds, sway=.4, loss=3, stay=stay, rng=rng, **how):
         """Every wind in its season, round after round. What leaves the sand for good is gone."""
         ways = [(np.sin(fit(way, len(h))), np.cos(fit(way, len(h))), power * fit(strength, len(h))) for way, strength in winds]; kept = fit(stay, len(h)) ** (loss / rounds)
         for _ in range(rounds):
@@ -105,11 +107,27 @@ def field(great, sand, winds, stars, seed):
         h += 60 * fit(sum(s ** 2 for s in stars), n // 2) * (1 + .2 * lumps(rng, n // 2, 2)); near = fit(1 - np.prod([1 - smooth(.12, .5, s) for s in stars], 0), n // 2)
         for _ in range(40):
             for wind in rng.permutation(3): way = fit(even(winds[wind][0]), n // 2) + rng.normal(0, .3); h = blow(h, np.sin(way), np.cos(way), 6 * near, rng.normal(0, .1, 4), 8, 20, roll=.5)
+    if push is not None:
+        row = (np.arange(n // 2)[:, None] - fit(push, n // 2) / 8) % (n // 2); j = row.astype(int); at = np.arange(n // 2); h = ((1 - row + j) * h[j, at] + (row - j) * h[(j + 1) % (n // 2), at]).astype('f') * fit(low, n // 2)
     # Middle dunes on their backs and in the flats between. Such a wind feels what is as long as they are.
     h = np.maximum(enlarge(h), 0); h = np.maximum(h + sand * (2.5 * (1 + .9 * lanes).clip(0, 2.2) + .27 * lumps(rng, n, 4) * (h + 1).clip(0, 3)), 0); how = dict(reach=8, roll=.5, land=.4, broad=50)
     h = years(h, 4, 9, 8, 3, winds, **how); h = years(h, 4, 7, 8, 3, winds, A=1.5, B=.6, **how)
+    if fill is not None:
+        # The flats that are left get sand of their own, but where small dunes stand already they stay.
+        # The wind there turns from one flat to the next and hardly within one, so these dunes keep
+        # broad backs, curve and fork, and each flat looks its own way.
+        south, east = np.gradient(soften(h, 4), 4.); own = np.random.default_rng(seed + 7); swirl = .6 * waves(n, 2, 4, seed + 7, 14)
+        old = smooth(.25, .7, np.sqrt(soften((h - soften(h, 3)) ** 2, 4))); flat = smooth(.23, .1, np.hypot(south, east)) * fill * (1 - .8 * old)
+        turned = [(way + swirl, np.maximum(strength, .8) if i == 0 else np.maximum(.2 * strength, .07)) for i, (way, strength) in enumerate(winds)]
+        more = years(np.maximum(flat * 5 * (1 + .55 * lumps(own, n, 4)), 0), 4, 11, 8, 3.2, turned, .28, 2, smooth(.05, .6, flat), own, reach=8, A=2.7, B=1.4, roll=.4, land=.3)
+        # Loose sand lies on and between them, for the light wind at the end. What blows over a great
+        # crest comes down in its lee, where nothing moves, and hides the edge of the floor.
+        loose = fill * (1 - old * (1 - smooth(.1, 1, soften(more, 3)))) * 1.3 * (lumps(own, n, 2) - .4).clip(0); h += more
+        h = np.maximum(h, stay * (.6 * soften(h, 4) * (1 + .7 * lumps(own, n, 4)) - 2).clip(0, 3.5)) + loose
+        stay = np.maximum(stay, smooth(.05, .5, fill))
     # Small ones over everything, and with them the crests of the others turn sharp again. The wind
     # leaves some stretches alone, which stay smooth enough for speed.
-    h = np.maximum(enlarge(h), 0); lanes = np.roll(lanes, n // 6, 1); h += .45 * fit(sand, 2 * n) * (1 + .9 * fit(lanes, 2 * n)).clip(0, 2) * (1 + .6 * lumps(rng, 2 * n, 3)).clip(0)
+    h = np.maximum(enlarge(h), 0); lanes = np.roll(lanes, n // 6, 1); loose = 0 if fill is None else .3 * fit(fill, 2 * n)
+    h += (.45 * (1 + .9 * fit(lanes, 2 * n)).clip(0, 2) + loose) * fit(sand, 2 * n) * (1 + .6 * lumps(rng, 2 * n, 3)).clip(0)
     light = [(way, strength * (.25 + .75 * smooth(-.9, .1, lanes))) for way, strength in winds]; how = dict(reach=2.6, land=.3)
-    h = years(h, 2, 4, 4, .7, light, **how); return slide(years(h, 2, 5, 4, .7, light, A=1.5, B=.6, **how), 6, 2)
+    h = years(h, 2, 4, 4, .7, light, stay=stay, **how); return slide(years(h, 2, 5, 4, .7, light, stay=stay, A=1.5, B=.6, **how), 6, 2)

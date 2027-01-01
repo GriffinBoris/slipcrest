@@ -163,7 +163,7 @@ var places := {}
 func coast():
 	var spots := {
 		"Blackreach": [Vector2(-2280.,1560.),3.5,6.,8], "the western cliffs": [Vector2(-2520.,-640.),3.,6.,8],
-		"a bar off Long Beach": [Vector2(2340.,910.),3.,5.5,6], "Long Beach": [Vector2(2420.,-60.),1.6,3.5,2],
+		"a bar off Long Beach": [Vector2(2896.,910.),3.,5.5,6], "Long Beach": [Vector2(2992.,-60.),1.6,3.5,2],
 		"the crater lagoon": [Vector2(-1500.,300.),.01,.4,0], "Heron Flats": [Vector2(-120.,-1140.),.01,.4,0]}
 	for spot in spots:
 		var wants: Array = spots[spot]

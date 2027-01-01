@@ -69,7 +69,7 @@ print('covered', round(time.time() - T0, 1))
 
 # ---- dunes steeper than sand can stand, let go until every slip face lies at its own angle
 fine_axis = -HALF + 2 * np.arange(2 * N); H2 = finer(h) + grain; E2 = finer(erg)
-for w in ((slice(700, 3150), slice(1950, 3300)), (slice(2350, 3000), slice(900, 1750))):
+for w in ((slice(700, 3150), slice(1950, 3560)), (slice(2350, 3000), slice(900, 1750))):
     part = H2[w]; side = max(part.shape); room = [(0, side - k) for k in part.shape]; box = np.ascontiguousarray(np.pad(part, room, 'edge'))
     lim = np.ascontiguousarray(np.pad(np.where(E2[w] > .02, .63 + 2 * (1 - E2[w]), 1e9), room, 'edge').astype(np.float32)); C.slump(P(box), P(lim), side, f(2.), 60); H2[w] = box[:part.shape[0], :part.shape[1]]
 
@@ -99,7 +99,7 @@ stand = np.where(stand > H2 - .8, stand, 0)
 print('watered', round(time.time() - T0, 1))
 
 # ---- tracks: the easiest way between places, worn in and cut into steep ground as shelf roads
-SPOT = dict(wreck=(2325, -300), south=(1700, -1700), north=(1960, 2190), lake=(1130, 470), blow=(1414, 200), kite=(60, -520), slotn=(430, -1060), slots=(640, -2170), salt=(-1230, -1690), black=(-2120, -1330),
+SPOT = dict(wreck=(2912, -300), south=(1700, -1700), north=(1960, 2190), lake=(1130, 470), blow=(1414, 200), kite=(60, -520), slotn=(430, -1060), slots=(640, -2170), salt=(-1230, -1690), black=(-2120, -1330),
     cone=(-820, -900), rim=(-820, -30), cove=(-1330, -150), ash=(-1330, -1010), ford=(-430, 735), flats=(-60, 1190), gun=(-2235, 1050), crest=(-1500, 640), east=(900, 1950))
 WAYS = 'wreck-blow blow-lake lake-kite kite-slotn slotn-slots slots-south south-wreck kite-cone cone-salt salt-black black-ash-cone kite-rim rim-cove rim-ford ford-flats flats-lake flats-east east-north north-wreck ford-crest crest-gun crest-rim'.split()
 M = 1024; coarse = np.ascontiguousarray(H2[::4, ::4]); sunk = np.maximum(coarse < .9, stand[::4, ::4] > 0); LEAST = .3
@@ -107,17 +107,31 @@ fee = np.ascontiguousarray(((1 + 40 * sunk + .5 * share[LAVA][::2, ::2] + .35 * 
 side_ = np.full((2 * N, 2 * N), 1e9, np.float32); road = np.zeros_like(side_); gone = np.zeros_like(side_); tracks = []
 cell = lambda p: int(round((OY - p[1] + HALF) / 8)) * M + int(round((p[0] + HALF) / 8)); spot = lambda pts: np.clip(((pts + HALF) / 2).round().astype(int), 0, 2 * N - 1).T
 even = lambda a, w: np.convolve(np.pad(a, w, 'edge'), np.ones(2 * w + 1) / (2 * w + 1), 'valid')
-for way_ in WAYS:
-    path = np.empty(0, np.int32); ends = [cell(SPOT[k]) for k in way_.split('-')]
+def find(points, fee):
+    """The easiest way from point to point, rounded, one place every two metres."""
+    path = np.empty(0, np.int32); ends = [cell(p) for p in points]
     for a, b in zip(ends, ends[1:]):
-        part = np.empty(20000, np.int32); m = C.route(P(coarse), P(fee), M, f(8.), f(.15), f(LEAST), a, b, P(part), 20000); assert m > 1, way_; path = np.concatenate([path[:-1], part[:m][::-1]])
-    fee.reshape(-1)[path] = np.maximum(LEAST, .45 * fee.reshape(-1)[path])
+        part = np.empty(20000, np.int32); m = C.route(P(coarse), P(fee), M, f(8.), f(.15), f(LEAST), a, b, P(part), 20000); assert m > 1, points; path = np.concatenate([path[:-1], part[:m][::-1]])
     pts = np.stack([path % M, path // M], 1) * 8. - HALF
     for _ in range(3):
-        s = np.concatenate([[0], np.hypot(*np.diff(pts, axis=0).T).cumsum()]); at = np.linspace(0, s[-1], int(s[-1] / 2) + 1); pts = np.stack([even(np.interp(at, s, pts[:, k]), 5) for k in (0, 1)], 1)
+        pts = np.stack([even(a, 5) for a in even_steps(pts).T], 1)
+    return pts
+def even_steps(pts): s = np.concatenate([[0], np.hypot(*np.diff(pts, axis=0).T).cumsum()]); at = np.linspace(0, s[-1], int(s[-1] / 2) + 1); return np.stack([np.interp(at, s, pts[:, k]) for k in (0, 1)], 1)
+def join(pts, others):
+    """Where it runs beside an earlier track for long, it takes the course of that one. Two pairs of ruts would tear each other apart."""
+    if not others: return pts
+    old = np.concatenate(others)[:, :2]; off = np.hypot(pts[:, None, 0] - old[None, :, 0], pts[:, None, 1] - old[None, :, 1]); near = off.argmin(1); by = np.concatenate([[0], off.min(1) < 7, [0]]).astype(int)
+    for a, b in np.flatnonzero(np.diff(by)).reshape(-1, 2): by[a + 1:b + 1] = b - a > 20
+    return even_steps(pts + even(by[1:-1].astype(float), 6)[:, None] * (old[near] - pts))
+def tread(pts):
+    """The next one likes to follow it."""
+    path = np.unique(((pts[:, 1] + HALF) / 8).round().astype(int) * M + ((pts[:, 0] + HALF) / 8).round().astype(int)); fee.reshape(-1)[path] = np.maximum(LEAST, .45 * fee.reshape(-1)[path])
+for way_ in WAYS:
+    pts = laid[way_] if way_ in laid else join(find([SPOT[k] for k in way_.split('-')], fee), tracks)
     # Where it runs along an earlier track, it starts or ends at the junction.
     q = spot(pts); alone = np.flatnonzero(side_[q[1], q[0]] > 7)
     if len(alone) > 75: pts = pts[max(0, alone[0] - 2):alone[-1] + 3]
+    laid[way_] = pts = pts.astype(np.float32); tread(pts)
     q = spot(pts); y = even(H2[q[1], q[0]], 12); gap = np.hypot(*np.diff(pts, axis=0).T); limit = .25
     for _ in range(600):
         g = np.clip(np.abs(np.diff(y)) - limit * gap, 0, None) * np.sign(np.diff(y)); y[:-1] += .5 * g; y[1:] -= .5 * g
@@ -130,6 +144,12 @@ for way_ in WAYS:
         px, pz = fine_axis[w[1]][None, :] - x, fine_axis[w[0]][:, None] - z_; t = np.clip((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1)
         d = np.hypot(px - t * dx, pz - t * dz).astype(np.float32); closer = d < side_[w]
         side_[w] = np.where(closer, d, side_[w]); road[w] = np.where(closer, y[i] + t * (y[i + 1] - y[i]), road[w]); gone[w] = np.where(closer, off[i] + t * (off[i + 1] - off[i]), gone[w])
+# Behind the beach one line keeps to the crests, and three more find the gentle sides to climb up to it. X and Z, as in places.py.
+CRESTS = [(2590, -905), (2427, -864), (2540, -590), (2618, -224), (2441, 172), (2584, 554), (2570, 760), (2556, 900), (2594, 1090), (2474, 1364), (2330, 1560)]
+RISES = [[(2880, -180), (2618, -224)], [(2925, 200), (2441, 172)], [(2885, 790), (2556, 900)]]
+ground = H2[::2, ::2]; below = smooth(2.5, -1.5, ground - blur(ground, 60))[::2, ::2]; over_ = np.ascontiguousarray((fee + 7 * below).astype(np.float32))
+climbs = []
+for line, cost in ((CRESTS, over_), *((r, fee) for r in RISES)): climbs.append(join(find([(x, OY - z) for x, z in line], cost), tracks + climbs))
 gy, gx = np.gradient(blur(h, 30), CELL); steep = np.maximum(finer(smooth(.08, .2, np.hypot(gx, gy))), smooth(.25, .8, gone)) * (1 - E2) * (stand == 0) * smooth(18, 13, side_); o = np.maximum(side_ - 3.4, 0)
 H2 += (np.clip(H2, road - 1.1 * o, road + 1.5 * o) - H2) * steep; wear = np.clip(1.25 - side_ / 4.6, 0, 1)
 # Fords are shallow enough for a bike, and no track dips below the tide.
@@ -138,7 +158,7 @@ H2 = np.where((stand > 0) | (side_ < 14), np.maximum(H2, np.where(stand > 0, sta
 # ---- places that were dug and built. Only the first 24 tracks have a name and a time, the others are just worn in.
 isle = types.SimpleNamespace(high=H2, stand=stand, share=share, tint=tint, moisture=moisture, loose=loose, growth=growth, wear=np.zeros((N, N), np.float32), fx=np.where(near < 14, fx, 0), fz=np.where(near < 14, fz, 0))
 places.meadow(isle, plain, strip); places.fray(isle, (plain, salt, smooth(1.75, 1.15, glass), stone), np.maximum(smooth(.28, .5, slope), smooth(.8, 1, strip)))
-(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks, erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern; H2, stand = isle.high, isle.stand
+(dug, pit), wet = places.pit(isle, tracks), places.swamp(isle, tracks); tracks += [dug[0], wet[0], *dug[1:], *wet[1:]]; places.leaps(isle, tracks[:len(WAYS)], erg); tracks += places.descent(isle, tracks); places.geysers(isle); tracks += places.ridge(isle); hewn, stone_pit = places.quarry(isle); tracks += hewn; fern, gorge = places.fall(isle); tracks += fern + climbs; H2, stand = isle.high, isle.stand
 wear *= 1 - .9 * E2; wear4 = np.maximum(wear[::2, ::2], isle.wear)
 for i, pts in enumerate(tracks): q = spot(pts); tracks[i] = np.column_stack([pts, H2[q[1], q[0]]]).astype('<f4')
 print('tracked', round(time.time() - T0, 1), 'km', round(sum(np.hypot(*np.diff(t[:, :2], axis=0).T).sum() for t in tracks) / 1000, 1))
@@ -166,6 +186,7 @@ np.dstack([u16((inshore + 2048) * 16), u16((sill + 60) * 1024), u16((passed + 60
 def lines(name, rows):
     with open(OUT / name, 'wb') as out: out.write(np.array([len(rows)] + [len(r) for r in rows], '<i4').tobytes()); [out.write(r.tobytes()) for r in rows]
 lines('tracks.bin', tracks); breaks = surf.fronts(inshore, sill, shelf, swell); lines('fronts.bin', breaks)
+with open(LAID, 'wb') as out: np.savez_compressed(out, **laid)
 # tools/check compares this with the scripts, so an old survey is noticed.
 (OUT / 'sources.txt').write_text(hashlib.sha256(b''.join(f.read_bytes() for f in sorted(HERE.glob('*.[pc]*')))).hexdigest() + '\n')
 print('curling coast km', round(sum(map(len, breaks)) * .003, 1), 'in', len(breaks))

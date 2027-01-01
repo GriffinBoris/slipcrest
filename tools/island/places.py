@@ -296,17 +296,18 @@ def knoll(at, up, high, top, down):
 # Where the lip lies, whether one jumps along the track or against it, the shape, and the side of the way round.
 # Where tracks are open and fast the take-off is longer and flatter, and so is the landing.
 LEAPS = [
-    (1950, -551, -1, knoll(-17, 17, 2.4, 12, 36), 1), (1825, -1066, -1, knoll(-14, 14, 2.2, 10, 30), -1), (1967, -1453, -1, knoll(-17, 17, 2.4, 12, 34), 1), (1127, 1791, 1, knoll(-18, 18, 2.4, 12, 38), -1),
+    (2100, -624, -1, knoll(-17, 17, 2.4, 12, 36), 1), (1920, -1241, -1, knoll(-14, 14, 2.2, 10, 30), -1), (2266, -1245, -1, knoll(-17, 17, 2.4, 12, 34), 1), (1127, 1791, 1, knoll(-18, 18, 2.4, 12, 38), -1),
     (973, 1541, 1, knoll(-15, 15, 1.9, 9, 36), -1), (1496, 2024, 1, knoll(-15, 15, 2.2, 10, 34), -1), (612, -1620, -1, knoll(-18, 18, 2.5, 13, 38), 1), (1132, -1842, -1, knoll(-16, 16, 2.3, 10, 38), 1),
     (236, -608, -1, knoll(-13, 13, 2.1, 9, 30), -1), (182, -213, 1, knoll(-12, 12, 2.0, 10, 24), 1), (-19, 1065, -1, knoll(-13, 13, 2.0, 8, 30), -1), (-179, -906, 1, knoll(-12, 12, 1.7, 7, 30), -1),
-    (-1414, -541, -1, knoll(-12, 12, 1.9, 9, 27), -1), (-911, 1058, -1, knoll(-11, 11, 1.6, 4, 24), -1), (-793, 2158, -1, knoll(-13, 13, 2.1, 8, 30), 1), (-2023, 1618, -1, knoll(-13, 13, 1.9, 7, 32), 1)]
+    (-1414, -541, -1, knoll(-12, 12, 1.9, 9, 27), -1), (-911, 1058, -1, knoll(-11, 11, 1.6, 4, 24), -1), (-793, 2158, -1, knoll(-13, 13, 2.1, 8, 30), 1), (-2023, 1618, -1, knoll(-13, 13, 1.9, 7, 32), 1),
+    (2810, -340, -1, knoll(-16, 16, 2.3, 11, 34), 1), (2455, 1569, -1, knoll(-17, 17, 2.4, 12, 36), -1)]
 
 
 def leaps(isle, tracks, drift):
     """A track that runs over the shoulder of a knoll. Wheels have worn a lip into its near side, the far side
     falls as a machine does, and those who would rather stay down have worn a way round its foot."""
     for n, (east, south, way, shape, by) in enumerate(LEAPS):
-        lip = np.array([east, south]); line = min((t[:, :2] for t in tracks[:22]), key=lambda t: np.hypot(*(t - lip).T).min())[::way]; k = np.hypot(*(line - lip).T).argmin(); line = line[max(0, k - 55):k + 56]; k = np.hypot(*(line - lip).T).argmin()
+        lip = np.array([east, south]); line = min((t[:, :2] for t in tracks), key=lambda t: np.hypot(*(t - lip).T).min())[::way]; k = np.hypot(*(line - lip).T).argmin(); line = line[max(0, k - 55):k + 56]; k = np.hypot(*(line - lip).T).argmin()
         w = Window(isle, east - 136, east + 136, south - 136, south + 136); step = np.hypot(*np.diff(line, axis=0).T).mean(); s, u = beside(w, line, 44); s = (s - k) * step; u = u * -by
         big, mid, small = w.noise(38, 601 + 4 * n, 2), w.noise(17, 602 + 4 * n, 2), w.noise(6, 603 + 4 * n, 2); sand = smooth(.3, .6, w.wide_of(isle.share[SAND])); rock = smooth(.3, .6, w.wide_of(isle.share[LAVA] + isle.share[STONE]))
         # The far side of the track is the higher one, as on a knoll; towards the way round it runs out.
@@ -328,7 +329,7 @@ def leaps(isle, tracks, drift):
         # Damp sand is what they lay bare on a beach, and there it is the darker.
         wide = 2.9 + 3.3 * smooth(foot - 12, foot + 6, s); face = smooth(foot - 16, foot - 1, s + 3 * mid + 2 * small) * smooth(5, 2.6, s + .6 * mid) * smooth(1, -1.3, np.abs(u) - wide + .9 * mid + small) * (.64 + .36 * smooth(-.9, .4, small + .5 * mid))
         below = np.argmax([np.sum(face * kind) for kind in (soil, rock, sand)])
-        w.paint(face, [[.80, .66, .475], [.68, .59, .51] if cinder else [1, .82, .665], [.54, .39, .255]][below], None if below == 1 and not cinder else GRAVEL)
+        w.paint(face, [[.80, .66, .475], [.68, .59, .51] if cinder else [1, .82, .665], [.72, .56, .395]][below], None if below == 1 and not cinder else GRAVEL)
         w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()
 
 
