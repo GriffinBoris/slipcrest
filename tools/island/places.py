@@ -746,7 +746,8 @@ def plane(isle):
 # ---- the bars across the north bay and toward Lantern Key
 # Each bar: its middle, its length and width at mean sea level, how it is turned from east to south, how far its ends hang
 # back toward the shore, and a second back beside it: how far along, how far toward the shore, how long, how wide.
-# The gaps between them run straight, or nobody could skim them. From west to east 30, 45, 60 and 75 m, then the channel, and back.
+# The gaps between them run straight, or nobody could skim them. They grow from 22 m at either
+# shore to 72 m, and the channel in the middle takes 94 m.
 BARS = [(-606, -1450, 65, 33, -.12, 6, 14, 15, 34, 16), (-500, -1467, 60, 27, .02, 9, -16, 14, 30, 15), (-382, -1460, 56, 38, -.04, 5, 6, 17, 40, 17), (-250, -1471, 60, 30, -.20, 8, 17, 12, 26, 13),
         (-94, -1489, 62, 37, -.02, 6, -13, 16, 36, 18), (38, -1485, 59, 28, -.13, 9, 15, 13, 27, 14), (156, -1500, 60, 37, -.02, 5, -9, 17, 38, 16), (264, -1505, 65, 30, -.14, 8, 18, 14, 32, 15)]
 FAR_BARS = [(2232, -2191, 68, 36, -.70, 7, -12, -14, 34, 16), (2340, -2301, 68, 39, -.88, 6, 10, -15, 38, 17)]
