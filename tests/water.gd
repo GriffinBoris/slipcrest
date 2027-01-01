@@ -190,8 +190,9 @@ func steer(kind: int):
 			if LEVEL-m.p.y>.5: break
 		runs.append(run)
 		expect(most<(.24 if classic else .28) and m.crash_count==0,NAMES[kind]+" does not slide on water, %.2f rad with %.1f of the stick"%[most,stick])
+	# All of the gas would lift a light nose off the sand.
 	var sand := launch(kind,-1.,28.)
-	for i in 180: step(sand,1.,1.)
+	for i in 180: step(sand,.4,1.)
 	var ride := launch(kind,3.,28.)
 	for i in 300: step(ride,1.,.7 if i<120 else 0.)
 	expect(absf(ride[1].spin.y)<.15,NAMES[kind]+" runs straight again")

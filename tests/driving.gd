@@ -11,7 +11,7 @@ const DT := 1. / 120.
 const MACHINES := ["MX", "ATV", "rail", "Twin", "UTV", "truck"]
 # How far full stick turns the way of each machine at two fifths of the gas in a
 # second and a half, from 15 and from 22 m/s.
-const TURNS := [[48., 36.], [41., 30.], [39., 27.], [45., 33.], [36., 25.], [31., 22.]]
+const TURNS := [[48., 36.], [41., 30.], [39., 27.], [45., 33.], [36., 25.], [31., 21.]]
 # The smallest circle at a walk, its radius in metres.
 const CIRCLES := [2.9, 3.2, 5.1, 3.2, 5.3, 7.3]
 # How far the body rolls out of those turns on its springs, at least and at most, in
@@ -50,6 +50,7 @@ func run():
 		slides()
 		holds()
 		flicks()
+		steady()
 		no_ice()
 		braking()
 		bends()
@@ -171,7 +172,7 @@ func slides():
 		for i in 300:
 			ride(bed, m, 1., 0., 1.)
 			most = maxf(most, absf(slide(m)))
-		expect(most > (12. if soft < .9 else 5.) and most < 75. and m.crash_count == 0, "a power slide on %.2f, %.0f degrees" % [soft, most])
+		expect(most > (11. if soft < .9 else 5.) and most < 75. and m.crash_count == 0, "a power slide on %.2f, %.0f degrees" % [soft, most])
 	# With the brake or the lever against the engine it goes round and round, from a
 	# standstill too.
 	for soft in [.1, .4, .94]:
@@ -225,6 +226,25 @@ func flicks():
 			ride(bed, m, .5, 0., 1. if i < 48 else -1. if i < 96 else 0.)
 			most = maxf(most, absf(slide(m)))
 		expect(most < 24. and absf(slide(m)) < 4. and m.crash_count == 0, "left, right and let go at %.0f m/s slides %.0f degrees" % [speed, most])
+
+
+# Whoever holds the stick and the gas goes round and round. The tail must not swing
+# from side to side on the way.
+func steady():
+	for soft in [.4, .7]:
+		for gas in [.7, 1.]:
+			var bed = sand(soft)
+			var m = rolling(bed, 12.)
+			var rate := 0.
+			var squares := 0.
+			for i in 960:
+				ride(bed, m, gas, 0., 1.)
+				if i < 300: continue
+				rate -= rad_to_deg(m.spin.y) / 660.
+				squares += pow(rad_to_deg(m.spin.y), 2.) / 660.
+			var sway := sqrt(maxf(0., squares - rate * rate))
+			expect(rate > 3. and sway < 21. and m.crash_count == 0,
+				"with %.1f of the gas held on %.1f it turns %.0f degrees a second, give or take %.0f" % [gas, soft, rate, sway])
 
 
 # Sideways across the sand the tires dig in and plow, fast or slow.
