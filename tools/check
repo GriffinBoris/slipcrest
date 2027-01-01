@@ -33,6 +33,7 @@ SUITES = {
         "handling": "Handling",
         "slides": "Slides",
         "suspension": "Suspension",
+        "hits": "Hits",
         "rolling": "Rolling",
         "mud": "Mud",
         "water": "Water",
