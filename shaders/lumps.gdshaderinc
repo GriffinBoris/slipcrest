@@ -46,10 +46,11 @@ float lump_lift(vec2 p,vec2 cover,float torn,float span,float pitch){
 	cover=max(cover,vec2(0.,torn));
 	return (1.-smoothstep(18.,38.,span))*lump_height(p,cover,pitch);
 }
-Lumps lumps_at(vec2 p,vec2 cover,vec2 dx,vec2 dy){
+// Ripples are a finger deep. Let the hollows blur away before they can band.
+Lumps lumps_at(vec2 p,vec2 cover,vec2 dx,vec2 dy,float blur){
 	Lumps l=Lumps(0.,vec2(0.),1.,max(cover.x,cover.y));
 	if(cover.x>.004){
-		vec4 a=textureGrad(hollow_map,p/LUMP_TILE.x,dx/LUMP_TILE.x,dy/LUMP_TILE.x);
+		vec4 a=textureGrad(hollow_map,p/LUMP_TILE.x,dx*(blur/LUMP_TILE.x),dy*(blur/LUMP_TILE.x));
 		l=Lumps(cover.x*LUMP_TILE.x*(a.r-.5),cover.x*(a.gb-.5),max(0.,1.-cover.x*(1.-a.a)),l.cover);
 	}
 	if(cover.y>.004){
@@ -62,8 +63,9 @@ Lumps lumps_at(vec2 p,vec2 cover,vec2 dx,vec2 dy){
 	l.grade*=2.*LUMP_GRADE;
 	return l;
 }
-// Look up-sun over the neighbouring lumps. The shadow map is too coarse for them.
-float lump_shadow(vec2 p,vec2 cover,float high,vec3 sun){
+// Look up-sun over the neighbouring lumps, as far as a pixel can tell them apart. The shadow map
+// is too coarse for them.
+float lump_shadow(vec2 p,vec2 cover,float high,vec3 sun,float pixel){
 	float across_ground=length(sun.xz);
 	if(sun.y<.02 || across_ground<.05)return 0.;
 	vec2 ray=sun.xz/across_ground;
@@ -71,7 +73,7 @@ float lump_shadow(vec2 p,vec2 cover,float high,vec3 sun){
 	float over=0.;
 	for(int i=0;i<3;i++){
 		float away=.03*pow(2.7,float(i));
-		float gain=(lump_height(p+ray*away,cover,.4*away)-high)/away-rise;
+		float gain=(lump_height(p+ray*away,cover,max(.4*away,pixel))-high)/away-rise;
 		over=max(over,gain);
 	}
 	return smoothstep(0.,.16,over);

@@ -381,13 +381,12 @@ void fragment(){
 	float wall_grade=length(slope);
 	Lumps lump=Lumps(0.,vec2(0.),1.,0.);
 	shade.z=0.;
-	float carved=1.-smoothstep(20.,60.,dist);
+	float carved=1.-smoothstep(60.,180.,dist);
 	if(carved>0.){
 		vec2 cover=carved*max(relief_cover*clean,vec2(0.,broken(land,cut,wall_grade)));
-		// Ripples are a finger deep. Let them blur away before they can band.
-		lump=lumps_at(p,cover,dx*(1.+.07*dist),dy*(1.+.07*dist));
+		lump=lumps_at(p,cover,dx,dy,1.+.07*dist);
 		slope-=lump.grade;
-		if(dist<26.)shade.z=lump_shadow(p,cover,lump.high,key_ray)*(1.-smoothstep(14.,26.,dist));
+		if(dist<100.)shade.z=lump_shadow(p,cover,lump.high,key_ray,.7*texel)*(1.-smoothstep(40.,100.,dist));
 	}
 	float trench=smoothstep(.002,mix(.032,.051,weight),-cut);
 	float bank=smoothstep(.002,.037,cut);
@@ -468,7 +467,7 @@ void fragment(){
 
 	// Loose grains shake off the rock and gather between the stones.
 	const float DRY=.87;
-	float close=1.-smoothstep(45.,120.,dist);
+	float close=1.-smoothstep(90.,240.,dist);
 	float grain_tint=1.;
 	float sparkle=0.;
 	vec2 bump=vec2(0.);
@@ -531,7 +530,7 @@ void fragment(){
 			}
 			sparkle=soft.x*(1.-wet)*free*smoothstep(.345,.5,grit.y)*smoothstep(.16,.31,grit.x);
 		}
-		const float skin_end=44.;
+		const float skin_end=90.;
 		if(!economy && dist<skin_end && texel<.065){
 			float fresnel=(1.-smoothstep(12.,skin_end,dist))*(1.-smoothstep(.012,.064,texel));
 			float skin=clamp(.31+.69*clean+.62*bank-.31*compact,0.,1.)*fresnel;
