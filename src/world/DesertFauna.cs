@@ -53,13 +53,6 @@ internal sealed partial class DesertFauna
         }
         Brush();
         Save("tumbleweed");
-        var stone = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/boulder.gdshader") };
-        GroundMaterial.Rock(stone);
-        for (char kind = 'A'; kind <= 'C'; kind++)
-        {
-            Boulder();
-            Save("block" + kind, stone);
-        }
         Oryx();
         Raven();
         return library;
@@ -94,34 +87,6 @@ internal sealed partial class DesertFauna
             Quad(a + last, b + last, b + v, a + v, color);
             last = v;
         }
-    }
-
-    // A ball cut by flat joints, the way real blocks break.
-    private void Boulder()
-    {
-        var joints = new Plane[15];
-        for (int i = 0; i < joints.Length; i++)
-        {
-            float up = 1 - 2 * (i + .5f) / joints.Length, turn = 2.4f * i + random.RandfRange(-.4f, .4f), out_at = Mathf.Sqrt(1 - up * up);
-            joints[i] = new(new Vector3(out_at * Mathf.Cos(turn), up, out_at * Mathf.Sin(turn)), random.RandfRange(.58f, .92f) * (1 - .26f * Mathf.Abs(up)));
-        }
-        const int side = 9;
-        Vector3 Point(int face, int i, int j)
-        {
-            var on_cube = new Vector3(1, 2f * i / side - 1, 2f * j / side - 1) * (face % 2 == 0 ? 1 : -1);
-            var ray = (face / 2 == 0 ? on_cube : face / 2 == 1 ? new(on_cube.Z, on_cube.X, on_cube.Y) : new(on_cube.Y, on_cube.Z, on_cube.X)).Normalized();
-            float reach = 1.1f;
-            foreach (var joint in joints)
-                if (ray.Dot(joint.Normal) is > .05f and var facing) reach = Mathf.Min(reach, joint.D / facing);
-            return ray * reach + Vector3.Up * .3f;
-        }
-        for (int face = 0; face < 6; face++)
-            for (int i = 0; i < side; i++)
-                for (int j = 0; j < side; j++)
-                {
-                    Vector3 a = Point(face, i, j), b = Point(face, i + 1, j), c = Point(face, i, j + 1), d = Point(face, i + 1, j + 1);
-                    foreach (var p in face % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, b, c, b, d, c]) batch.AddVertex(p);
-                }
     }
 
     private void Strip(Vector3[] previous, Vector3[] next, Color color)

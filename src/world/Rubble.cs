@@ -1,0 +1,302 @@
+using System.Runtime.InteropServices;
+using Godot;
+using Slipcrest.Simulation.Terrain;
+using static System.MathF;
+
+namespace Slipcrest.World;
+
+/// <summary>Stones and wood that were knocked about in this ride: where each of them is, and
+/// how it flies, rolls and comes to rest. Whatever is not listed here lies where the island
+/// was laid out.</summary>
+internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
+{
+    /// <summary>A body that no longer is where it was laid. Bed is how deep it still stands in
+    /// the ground.</summary>
+    internal struct Stone
+    {
+        internal int Body, Still;
+        internal Vector3 At, Velocity, Spin;
+        internal Basis Turn;
+        internal float Bed;
+
+        internal readonly bool Moves => Still < Calm;
+    }
+
+    // A stone that has been slow for so many ticks lies.
+    private const int Calm = 15;
+    private const int Most = 64;
+    // The slowest speed that moves one that lies, and the fastest that it turns.
+    private const float Least = .05f, Whirl = 40;
+    private const float Gravity = 9.81f;
+    // Friction of stone and wood on the ground.
+    private const float Drag = .6f;
+    // What the ground before a stone weighs on it, in newtons for each metre of its width
+    // and each square metre of its depth. Packed earth three times as much as it rests with.
+    private const float Earth = 24000;
+
+    private readonly bool[] _gone = new bool[solids.Bodies.Length];
+    private readonly Dictionary<int, int> _slots = [];
+    private readonly List<Stone> _stones = [];
+    private readonly List<int> _moving = [];
+    private readonly Dictionary<(int, int), List<int>> _squares = [];
+
+    internal LandmarkSolids Solids => solids;
+    /// <summary>Everything that was moved, the first one first.</summary>
+    internal ReadOnlySpan<Stone> Stones => CollectionsMarshal.AsSpan(_stones);
+    internal int Moving => _moving.Count;
+
+    /// <summary>List the solids that may be within so many metres, each where it is now.</summary>
+    internal int Around(Vector3 at, float reach, Span<LandmarkSolids.Block> found)
+    {
+        int count = solids.Around(at, reach, _gone, found);
+        if (_stones.Count == 0) return count;
+        if (_squares.TryGetValue((LandmarkSolids.Square(at.X), LandmarkSolids.Square(at.Z)), out var near))
+            foreach (int i in near) count = List(Stones[i], at, reach, found, count);
+        foreach (int i in _moving) count = List(Stones[i], at, reach, found, count);
+        return count;
+    }
+
+    private int List(in Stone stone, Vector3 at, float reach, Span<LandmarkSolids.Block> found, int count)
+    {
+        var body = solids.Bodies[stone.Body];
+        for (int k = 0; k < body.Count && count < found.Length; k++)
+        {
+            var block = Now(stone, body, k);
+            float far = block.Reach + reach;
+            if (at.DistanceSquaredTo(block.At) < far * far) found[count++] = block;
+        }
+        return count;
+    }
+
+    /// <summary>How far a ball gets on a straight way, as a share of it.</summary>
+    internal float Sight(Vector3 from, Vector3 to, float radius)
+    {
+        float free = solids.Sight(from, to, radius, _gone);
+        if (_stones.Count == 0) return free;
+        int steps = LandmarkSolids.Steps(from, to, radius);
+        for (int step = 0; step <= steps; step++)
+        {
+            var at = from.Lerp(to, (float)step / steps);
+            if (!_squares.TryGetValue((LandmarkSolids.Square(at.X), LandmarkSolids.Square(at.Z)), out var near)) continue;
+            foreach (int i in near)
+            {
+                var body = solids.Bodies[Stones[i].Body];
+                for (int k = 0; k < body.Count; k++) free = Min(free, Now(Stones[i], body, k).Sight(from, to, radius));
+            }
+        }
+        return free;
+    }
+
+    // One of its solids as the stone lies now.
+    private LandmarkSolids.Block Now(in Stone stone, in LandmarkSolids.Body body, int k)
+    {
+        var block = solids.Blocks[body.First + k];
+        return block with { At = stone.At + stone.Turn * ((block.At - body.Pose.Origin) * body.Pose.Basis), Turn = stone.Turn * (body.Pose.Basis.Transposed() * block.Turn) };
+    }
+
+    /// <summary>A body as it is now.</summary>
+    internal Stone Read(int body)
+    {
+        if (_slots.TryGetValue(body, out int slot)) return _stones[slot];
+        var pose = solids.Bodies[body].Pose;
+        var stone = new Stone { Body = body, Still = Calm, At = pose.Origin, Turn = pose.Basis };
+        stone.Bed = Max(0, Depth(stone));
+        return stone;
+    }
+
+    // How deep its lowest point is in the ground.
+    private float Depth(in Stone stone)
+    {
+        var body = solids.Bodies[stone.Body];
+        float low = float.PositiveInfinity;
+        for (int k = 0; k < body.Count; k++)
+        {
+            var block = Now(stone, body, k);
+            var half = block.Half;
+            low = Min(low, block.At.Y - Abs(block.Turn.Column0.Y) * half.X - Abs(block.Turn.Column1.Y) * half.Y - Abs(block.Turn.Column2.Y) * half.Z - block.Radius);
+        }
+        return (float)sand.Height(stone.At.X, stone.At.Z, stone.At.Y + .5f) - low;
+    }
+
+    internal bool Moves(int body) => _gone[body] && _stones[_slots[body]].Moves;
+
+    /// <summary>A machine has pushed it, while its weight had already made it faster by a fall.
+    /// What hardly moved stays where it is.</summary>
+    internal void Knock(Stone stone, Vector3 fall)
+    {
+        bool stirs = Pace(stone, solids.Bodies[stone.Body]) > Least;
+        stone.Velocity -= fall;
+        if (!_slots.TryGetValue(stone.Body, out int slot)) slot = -1;
+        else if (Stones[slot].Moves)
+        {
+            CollectionsMarshal.AsSpan(_stones)[slot] = stone with { Spin = stone.Spin.LimitLength(Whirl), Still = stirs ? 0 : stone.Still };
+            return;
+        }
+        // More than these never fly at once. What comes on top waits for its turn.
+        if (!stirs || _moving.Count >= Most) return;
+        if (slot < 0)
+        {
+            _slots.Add(stone.Body, slot = _stones.Count);
+            _stones.Add(stone);
+            _gone[stone.Body] = true;
+        }
+        else Sort(slot, false);
+        _moving.Add(slot);
+        CollectionsMarshal.AsSpan(_stones)[slot] = stone with { Spin = stone.Spin.LimitLength(Whirl), Still = 0 };
+    }
+
+    // Put it into the squares that it may be met from, or take it out.
+    private void Sort(int slot, bool there)
+    {
+        var body = solids.Bodies[Stones[slot].Body];
+        var (low, high) = (Vector3.Inf, -Vector3.Inf);
+        for (int k = 0; k < body.Count; k++)
+        {
+            var block = Now(Stones[slot], body, k);
+            var wide = Vector3.One * (block.Reach + LandmarkSolids.Margin);
+            (low, high) = (low.Min(block.At - wide), high.Max(block.At + wide));
+        }
+        for (int z = LandmarkSolids.Square(low.Z); z <= LandmarkSolids.Square(high.Z); z++)
+            for (int x = LandmarkSolids.Square(low.X); x <= LandmarkSolids.Square(high.X); x++)
+            {
+                if (!_squares.TryGetValue((x, z), out var list)) _squares.Add((x, z), list = []);
+                if (there) list.Add(slot);
+                else list.Remove(slot);
+            }
+    }
+
+    internal void Step(float dt)
+    {
+        for (int i = _moving.Count - 1; i >= 0; i--)
+        {
+            int slot = _moving[i];
+            ref var stone = ref CollectionsMarshal.AsSpan(_stones)[slot];
+            Move(ref stone, dt);
+            if (stone.Moves) continue;
+            stone.Velocity = stone.Spin = default;
+            _moving.RemoveAt(i);
+            Sort(slot, true);
+        }
+    }
+
+    /// <summary>A corner on the ground or on something solid. Out points away from that, Room
+    /// is how far it still is and Hold what the earth there holds it with, in newtons. Borne
+    /// and Slid are what it has pushed with so far, in newton seconds.</summary>
+    internal struct Foot
+    {
+        internal Vector3 Arm, Out, Slid;
+        internal float Room, Bounce, Ease, Hold, Borne;
+    }
+
+    /// <summary>List every corner that is on the ground or may come down on it within a step.</summary>
+    internal int Feet(in Stone stone, float dt, float bounce, Span<Foot> feet)
+    {
+        ref readonly var body = ref solids.Bodies[stone.Body];
+        double y = stone.At.Y + .5f;
+        float level = (float)sand.Height(stone.At.X, stone.At.Z, y), deep = 0;
+        var n = sand.Support(stone.At.X, stone.At.Z, y);
+        int count = 0;
+        for (int k = 0; k < body.Count; k++)
+        {
+            var block = Now(stone, body, k);
+            if (block.At.Y > level + 3 * block.Reach + 1) continue;
+            for (int corner = 0; corner < 8 && count < feet.Length; corner++)
+            {
+                // A rod has two corners and a ball has one.
+                if ((corner & 1) != 0 && block.Half.X == 0 || (corner & 2) != 0 && block.Half.Y == 0 || (corner & 4) != 0 && block.Half.Z == 0) continue;
+                var at = block.Half * new Vector3((corner & 1) * 2 - 1, (corner & 2) - 1, (corner & 4) / 2 - 1);
+                var arm = block.At + block.Turn * at - n * block.Radius - stone.At;
+                var p = stone.At + arm;
+                float room = block.Reach > .6f ? (p.Y - (float)sand.Height(p.X, p.Z, y)) * n.Y : arm.Dot(n) + (stone.At.Y - level) * n.Y;
+                float speed = (stone.Velocity + stone.Spin.Cross(arm)).Dot(n), under = Max(0, -room);
+                if (room + Min(0, speed) * dt > .03f) continue;
+                deep += under;
+                // The earth bears whatever stands in it, and does not push it out.
+                feet[count++] = new() { Arm = arm, Out = n, Room = Max(room, Min(0, room + stone.Bed)), Bounce = speed < -.8f ? -bounce * speed : 0, Ease = Ease(stone, body, arm, n), Hold = under };
+            }
+        }
+        float hold = deep > 0 ? Earth * stone.Bed * stone.Bed * body.Wide / deep : 0;
+        for (int k = 0; k < count; k++) feet[k].Hold *= hold;
+        return count;
+    }
+
+    private void Move(ref Stone stone, float dt)
+    {
+        ref readonly var body = ref solids.Bodies[stone.Body];
+        double x = stone.At.X, z = stone.At.Z, y = stone.At.Y + .5f;
+        float loose = sand.Under(x, z, y) ? 0 : sand.Layers(x, z, sand.Offset(x, z)).X;
+        stone.Velocity.Y -= Gravity * dt;
+        // Water slows a stone down and carries part of it.
+        if (sand.WaterLevel(x, z) > stone.At.Y) stone.Velocity = stone.Velocity * Exp(-3 * dt) + Vector3.Up * (.4f * Gravity * dt);
+        Span<Foot> feet = stackalloc Foot[24];
+        int count = Feet(stone, dt, .32f * (1 - loose), feet[..18]), ground = count;
+        float deep = 0;
+        for (int k = 0; k < count; k++) deep = Max(deep, feet[k].Hold);
+        Meet(stone, body, dt, feet, ref count);
+        for (int pass = 0; pass < 4; pass++)
+            for (int k = 0; k < count; k++) Press(ref stone, body, ref feet[k], dt);
+        bool touches = false;
+        for (int k = 0; k < ground; k++) touches |= feet[k].Borne > 0;
+        // It comes out of its hole as it is shoved over the edge.
+        if (stone.Bed > 0) stone.Bed = deep > 0 ? Max(0, stone.Bed - stone.Velocity.Length() * dt) : 0;
+        if (touches)
+        {
+            // Loose sand gives way under a stone that rolls, and no edge is sharp enough to roll on.
+            stone.Spin *= Exp(-(1.5f + 9 * loose) * dt);
+            stone.Velocity *= Exp(-(.2f + 1.5f * loose) * dt);
+        }
+        stone.At += stone.Velocity * dt;
+        float turned = stone.Spin.Length() * dt;
+        if (turned > 1e-5f) stone.Turn = (new Basis(stone.Spin.Normalized(), turned) * stone.Turn).Orthonormalized();
+        stone.Still = count > 0 && Pace(stone, body) < .22f ? stone.Still + 1 : 0;
+    }
+
+    // How fast the quickest part of it goes at most.
+    private static float Pace(in Stone stone, in LandmarkSolids.Body body) => stone.Velocity.Length() + stone.Spin.Length() * body.Wide * .5f;
+
+    // What one newton second there makes of its speed in that direction.
+    private static float Ease(in Stone stone, in LandmarkSolids.Body body, Vector3 arm, Vector3 way)
+    {
+        var turn = arm.Cross(way) * stone.Turn;
+        return 1 / body.Mass + turn.Dot(turn / body.Build);
+    }
+
+    // Whatever stands in the way stops it as if it were a wall.
+    private void Meet(in Stone stone, in LandmarkSolids.Body body, float dt, Span<Foot> feet, ref int count)
+    {
+        Span<LandmarkSolids.Block> near = stackalloc LandmarkSolids.Block[12];
+        int found = Around(stone.At, body.Wide * .5f + stone.Velocity.Length() * dt, near);
+        var own = Now(stone, body, 0);
+        for (int i = 0; i < found && count < feet.Length; i++)
+        {
+            if (near[i].Loose == stone.Body) continue;
+            // Stones of one heap lie in each other. They may part, but go no deeper.
+            float room = Max(0, -near[i].Meet(own, out var out_, out var point));
+            var arm = point - stone.At;
+            float speed = (stone.Velocity + stone.Spin.Cross(arm)).Dot(out_);
+            if (room + speed * dt < 0) feet[count++] = new() { Arm = arm, Out = out_, Room = room, Bounce = speed < -.8f ? -.25f * speed : 0, Ease = Ease(stone, body, arm, out_) };
+        }
+    }
+
+    /// <summary>Let a corner take what it has to bear, and as much of a push along the ground
+    /// as friction and earth allow.</summary>
+    internal static void Press(ref Stone stone, in LandmarkSolids.Body body, ref Foot foot, float dt)
+    {
+        static void Push(ref Stone stone, in LandmarkSolids.Body body, Vector3 arm, Vector3 push)
+        {
+            stone.Velocity += push / body.Mass;
+            stone.Spin += stone.Turn * ((arm.Cross(push) * stone.Turn) / body.Build);
+        }
+        var motion = stone.Velocity + stone.Spin.Cross(foot.Arm);
+        float aim = Max(foot.Bounce, foot.Room > 0 ? -foot.Room / dt : Min(-.2f * foot.Room / dt, .8f));
+        float borne = Max(0, foot.Borne + (aim - motion.Dot(foot.Out)) / foot.Ease);
+        Push(ref stone, body, foot.Arm, foot.Out * (borne - foot.Borne));
+        foot.Borne = borne;
+        var slide = (stone.Velocity + stone.Spin.Cross(foot.Arm)).Slide(foot.Out);
+        float speed = slide.Length();
+        if (speed < 1e-4f) return;
+        var slid = (foot.Slid - slide / Ease(stone, body, foot.Arm, slide / speed)).LimitLength(Drag * borne + foot.Hold * dt);
+        Push(ref stone, body, foot.Arm, slid - foot.Slid);
+        foot.Slid = slid;
+    }
+}

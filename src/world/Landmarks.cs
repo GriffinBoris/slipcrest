@@ -96,7 +96,7 @@ public partial class Landmarks : Node3D
     internal void Strew()
     {
         AddChild(Strewn = new() { Name = "strewn" });
-        Strewn.Raise(Groundwork.Pieces.Model, Groundwork.Pieces.Pieces);
+        Strewn.Raise(Groundwork.Pieces.Model, Groundwork.Pieces.Fragments, Groundwork.Pieces.Pieces);
     }
 
     /// <summary>Spread the loose pieces of an area once the landmarks in it stand.</summary>

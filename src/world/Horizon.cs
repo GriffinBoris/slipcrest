@@ -5,7 +5,7 @@ using Slipcrest.Runtime;
 namespace Slipcrest.World;
 
 /// <summary>The sites of the whole view, far beyond the ones a rider can touch.
-/// Placement comes from DesertMap, so a distant grove or boulder stands exactly
+/// Placement comes from DesertMap, so a distant grove or camp stands exactly
 /// where the rider will find it.</summary>
 internal sealed class Horizon
 {

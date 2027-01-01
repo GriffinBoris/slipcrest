@@ -19,7 +19,7 @@ public partial class LivingDesert : Node3D
     // Refill these groups when a camera enters a new scenery cell. Keep the
     // previous capacity so a boundary crossing doesn't allocate per prop.
     private readonly Dictionary<string, (MultiMesh Mesh, List<Transform3D> Poses)> _scenery = [];
-    // Rocks and camps beyond the first cells: the light mesh of each kind, how
+    // Camps beyond the first cells: the light mesh of each kind, how
     // far it reaches, and a node per site, so the renderer can cull them.
     private const float Close = 150, Reach = 2100;
     private readonly Dictionary<string, Mesh> _light = [];
@@ -28,7 +28,7 @@ public partial class LivingDesert : Node3D
     // Where each eye was when the skyline was last laid out.
     private readonly List<Vector2> _surveyed = [];
     private sealed record Landmark(string Kind, Vector2 Center, Transform3D[] Poses, MultiMeshInstance3D Node);
-    private static float Limit(string kind) => kind switch { "mast" => 900, "tent" or "shelter" => 700, _ => 520 };
+    private static float Limit(string kind) => kind == "mast" ? 900 : 700;
     // They stand far away, behind all spray and steam.
     public SprayBatch airborne = SprayBatch.Clouds(WHIRLS * PUFFS, 1);
     internal readonly DesertFrame Live = new();
@@ -166,7 +166,7 @@ public partial class LivingDesert : Node3D
         _surveyed.Clear();
     }
 
-    /// <summary>Raise the rocks and camps on the skyline. A ride adds two cells
+    /// <summary>Raise the camps on the skyline. A ride adds two cells
     /// a frame. After a jump to another place they all have to stand at once.</summary>
     private void Extend(Sand terrain, GArray eyes)
     {

@@ -40,6 +40,7 @@ public partial class SandSimulation : RefCounted
         _slopes.Clear();
         _active.Clear();
         Grouped = Busy = false;
+        _rubble = null;
         ClearBed();
     }
 

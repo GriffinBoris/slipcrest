@@ -134,5 +134,6 @@ public partial class SandSimulation
         }
         Relax(dt, budget, _grains.Count > 0, _slides.Count > 0, undercut, Edits - _settled);
         _settled = Edits;
+        _rubble?.Step((float)dt);
     }
 }

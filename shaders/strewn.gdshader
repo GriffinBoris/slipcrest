@@ -5,8 +5,8 @@ varying float outlook;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/foothold.gdshaderinc"
 // Rock, wood and salt that lie about, see src/world/Strewn.cs. A piece brings
-// the colour of its ground and how wet that is. Both climb its foot. Vertex
-// colour, UV and UV2 are those of relic.gdshader.
+// the colour of its ground, which climbs its foot. Vertex colour, UV and UV2 are
+// those of relic.gdshader, but UV2.x counts the fragments of a piece above its kind.
 #include "res://shaders/rock_scan.gdshaderinc"
 const int WOOD=4,LAVA=7,STONE=8,SANDSTONE=9,SALT=10;
 varying vec3 world;
@@ -14,22 +14,28 @@ varying vec3 local;
 varying vec3 facing;
 varying float above;
 varying flat float kind;
-varying flat vec4 soil;
+varying flat vec3 soil;
 varying flat float own;
 varying float wear;
 varying vec3 cloudy;
 
 void vertex(){
+	// Alpha has a bit for each fragment that is gone. Below zero it is the number of the
+	// only one that is left, with the grain of its old place behind the point.
+	int part=int(UV2.x+.5);
+	float lost=INSTANCE_CUSTOM.a;
+	kind=float(part&31);
+	part>>=5;
+	if(lost<0.?part!=int(-lost)-1:(int(lost+.5)>>part&1)==1)VERTEX=vec3(0.);
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-	own=fract(dot(MODEL_MATRIX[3].xz,vec2(.7131,.3917)));
+	own=fract(lost<0.?-lost:dot(MODEL_MATRIX[3].xz,vec2(.7131,.3917)));
 	float size=length(MODEL_MATRIX[1].xyz);
 	// The scan keeps its scale on every size of the same block.
 	local=VERTEX*size+own*vec3(17.,31.,23.);
 	above=VERTEX.y*size;
 	facing=NORMAL;
-	kind=floor(UV2.x+.5);
 	wear=UV2.y;
-	soil=INSTANCE_CUSTOM;
+	soil=INSTANCE_CUSTOM.rgb;
 	cloudy=under_clouds(world);
 	FIND_FOOT(world)
 	outlook=smoothstep(0.,.42,COLOR.a);
@@ -43,8 +49,8 @@ void fragment(){
 	float open=clamp(COLOR.a,0.,1.);
 	float broad=texture(grain,world.xz*.083+world.y*vec2(.11,.07)).r;
 	float fine=texture(grain,UV*1.7+own).r;
-	vec3 ground=bright*soil.rgb*(.78+.44*fine)*(.88+.24*broad);
-	float hue=dot(soil.rgb,vec3(.3,.6,.1));
+	vec3 ground=bright*soil*(.78+.44*fine)*(.88+.24*broad);
+	float hue=dot(soil,vec3(.3,.6,.1));
 	vec3 finish;
 	float rough;
 	if(k==WOOD){
@@ -80,7 +86,7 @@ void fragment(){
 		}
 		else{
 			// Rock of the country it lies in, in beds of slightly other shades.
-			vec3 country=soil.rgb/max(.02,hue);
+			vec3 country=soil/max(.02,hue);
 			float bed=texture(grain,vec2(local.y*.55,.37+own)).r;
 			finish=light*mix(vec3(1.12,1.,.84),country,k==SANDSTONE?.80:.45)*(k==SANDSTONE?1.75:1.35)*(k==SANDSTONE?.70+.6*bed:1.);
 			// No paler than a fresh break in the walls around it.
