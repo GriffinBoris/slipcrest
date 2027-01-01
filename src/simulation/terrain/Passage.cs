@@ -15,9 +15,9 @@ internal sealed class Passage
     /// that is an arch. Without any height it is a deck in the open air.</summary>
     internal readonly record struct Station(double X, double Z, double Rise, double Half, double High, double Arch);
 
-    /// <summary>How the floor of a bore ends: on the hill, level with its other end,
-    /// or on the floor of an earlier bore.</summary>
-    internal enum End : byte { Hill, Level, Joined }
+    /// <summary>How the floor of a bore ends: on the hill, level with its other end, on
+    /// the floor of an earlier bore, or at the height of the anchor.</summary>
+    internal enum End : byte { Hill, Level, Joined, Fixed }
 
     /// <summary>Relief is what lies on the floor in metres, Along rows between two
     /// stations and Across columns from the left wall to the right.</summary>
@@ -68,7 +68,7 @@ internal sealed class Passage
     internal readonly Vector2[] Mouths;
     internal readonly Rect2 Bounds;
 
-    internal Passage(Plan[] plans, Hole[] holes, Func<double, double, double> hill)
+    internal Passage(Plan[] plans, Hole[] holes, Func<double, double, double> hill, double anchor = 0)
     {
         Holes = holes;
         Mouths = [.. plans.SelectMany(plan => ((End, Station)[])[(plan.First, plan.Line[0]), (plan.Last, plan.Line[^1])])
@@ -78,7 +78,7 @@ internal sealed class Passage
         for (int i = 0; i < plans.Length; i++)
         {
             var bore = _bores[i] = Lay(plans[i]);
-            Level(bore, plans[i], hill, i);
+            Level(bore, plans[i], hill, i, anchor);
             (left, top) = (Min(left, bore.Left), Min(top, bore.Top));
             (right, low) = (Max(right, bore.Left + bore.Wide * Cell), Max(low, bore.Top + bore.Deep * Cell));
         }
@@ -125,13 +125,14 @@ internal sealed class Passage
 
     // Raise the floor between its ends and lay the relief on it. Near a mouth it
     // takes the shape of the hill outside.
-    private void Level(Bore bore, Plan plan, Func<double, double, double> hill, int earlier)
+    private void Level(Bore bore, Plan plan, Func<double, double, double> hill, int earlier, double anchor)
     {
         var line = bore.Line;
         int n = line.Length, rows = (n - 1) * Along + 1;
         double Height(Station at, End end)
         {
             if (end == End.Hill) return hill(at.X, at.Z);
+            if (end == End.Fixed) return anchor;
             var spot = Nearest(at.X, at.Z, earlier);
             return Sole(spot);
         }
@@ -313,7 +314,8 @@ internal sealed class Passage
         // A deck carries what is on it. Lower down one passes beneath.
         if (high <= 0 && beside) return false;
         floor = Sole(spot);
-        if (high <= 0) return hill > floor - .35 || y > floor - .1;
+        // Where the sand lies over its planks, the sand does.
+        if (high <= 0) return hill <= floor && (hill > floor - .35 || y > floor - .1);
         if (Open(x, z, out double lid))
         {
             if (lid > 0) over = floor + lid;

@@ -13,7 +13,8 @@ public partial class SandSimulation
 
     internal TerrainField? Field => _surface;
 
-    private double BedAt(Vector2I cell) => Level(cell.X * Pitch, cell.Y * Pitch);
+    private double BedAt(Vector2I cell) => Level(cell.X * Pitch, cell.Y * Pitch) - Drifted(cell);
+    private double Drifted(Vector2I cell) => _surface == null ? 0 : Drifts.Height(cell.X * Pitch, cell.Y * Pitch, _surface.Lie);
     private Vector2 LayerAt(Vector2I cell) => Layering(cell.X * Pitch, cell.Y * Pitch).Layer;
 
     // How loose the undisturbed ground is, and where it turns firm and damp.

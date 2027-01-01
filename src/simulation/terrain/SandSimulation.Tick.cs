@@ -81,6 +81,7 @@ public partial class SandSimulation
         (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
         WindFrame = Airflow(SeaClock, storm);
         Front = FrontAt(Clock);
+        if (_surface != null) _surface.Lie = Drifts.Lie(SeaClock, seed, fronts);
         Air = StormFront.Downwind * WindFrame.Z + StormFront.Crosswind * WindFrame.W;
     }
 

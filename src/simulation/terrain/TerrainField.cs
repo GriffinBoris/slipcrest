@@ -29,8 +29,12 @@ public partial class TerrainField : RefCounted
         return image;
     }
 
-    /// <summary>The surveyed bed.</summary>
-    public double Base(double x, double z) => Island.Height(x, z);
+    /// <summary>How the sand lies around the ship, see Drifts. Without any it is the bare
+    /// survey that landmarks stand on.</summary>
+    internal Vector3 Lie;
+
+    /// <summary>The surveyed bed and the sand that storms have laid on it.</summary>
+    public double Base(double x, double z) => Island.Height(x, z) + Drifts.Height(x, z, Lie);
 
     // The one place where ground can lie below ground. A tunnel floor belongs to
     // whatever is under the hill at this height, so the answer needs no memory.
