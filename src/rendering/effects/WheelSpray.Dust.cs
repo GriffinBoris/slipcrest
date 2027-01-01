@@ -105,7 +105,7 @@ public partial class WheelSpray
         density *= Exp(-Hangs(from + Way(kick, .5)) / Crowd);
         // Behind a fast machine the air is so torn that the dust spreads at once.
         var puff = new Puff(from, kick, dt * (lag - 1), billow ? _rng.RandfRange(2.8f, 5.2f) * (.55 + .45 * full) : _rng.RandfRange(.9f, 1.7f),
-            density, _rng.Randf(), _rng.Randf(), .12 + .013 * pace, (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), Fine(_colour[i]));
+            density, _rng.Randf(), _rng.Randf(), .12 + .013 * pace, (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), Fine(_colour[i], soil.Hard));
         if (billow) Raise(ref _trail, Bursts, DustCount, puff);
         else Raise(ref _head, 0, Bursts, puff);
     }
@@ -130,8 +130,12 @@ public partial class WheelSpray
         return sum;
     }
 
-    // Black rock grinds to a paler powder.
-    private static Color Fine(Color c) => c + new Color(.10f, .082f, .066f, 0) * Mathf.Exp(-c.Luminance / .05f);
+    // Stone grinds to a pale grey powder, whatever colour the weather has given it.
+    private static Color Fine(Color c, float hard)
+    {
+        float grey = c.Luminance;
+        return c.Lerp(new(grey, grey, grey), .7f * hard) + new Color(.10f, .094f, .088f, 0) * Mathf.Exp(-grey / .09f);
+    }
 
     private void DrawDust(SandSimulation sand, double dt)
     {

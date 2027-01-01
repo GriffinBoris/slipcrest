@@ -47,7 +47,7 @@ internal readonly record struct Spoil
         new() { Lift = .62f, Thick = 3.2f, Grain = .0085f, Clods = .9f, Dust = .6f, Bare = .7f, Flat = .3f, Hard = .8f, Silt = .3f, Core = .85f },
         new() { Lift = .62f, Thick = 3.8f, Grain = .0045f, Clods = .35f, Dust = .9f, Bare = 1, Flat = .5f, Hard = .4f, Silt = .4f, Core = .9f },
         new() { Lift = .64f, Thick = 3.4f, Grain = .006f, Clods = .5f, Dust = .8f, Sticky = .1f, Bare = .6f, Flat = 1, Hard = .3f, Silt = .3f, Core = 1.12f },
-        new() { Lift = .62f, Thick = 2.8f, Grain = .009f, Clods = .85f, Dust = .75f, Bare = .5f, Hard = 1, Silt = .2f, Core = .95f }
+        new() { Lift = .62f, Thick = 2.8f, Grain = .009f, Clods = .85f, Dust = .75f, Bare = .9f, Hard = 1, Silt = .2f, Core = .95f }
     ];
 
     private Spoil Plus(in Spoil s, float share) => new()

@@ -67,7 +67,7 @@ void fragment(){
 	// next cloud, would end in a straight edge.
 	LIGHT_VERTEX=VERTEX+vec3(0.,0.,radius*(1.1*body+2.6*(height-.5)));
 	float crease=mix(.40,1.,big.a*(.5+.5*small.a));
-	ALBEDO=COLOR.rgb*mix(vec3(.98,.94,.80),vec3(1.50,1.46,1.27),crease)*weather;
+	ALBEDO=COLOR.rgb*mix(vec3(.94,.92,.87),vec3(1.50,1.47,1.41),crease)*weather;
 	AO=crease;
 	ROUGHNESS=1.;
 	SPECULAR=0.;
