@@ -509,7 +509,7 @@ public partial class DesertSky : Node3D
         {
             double clock = _replay?.Time ?? terrain.clock;
             breeze(clock, terrain.airflow(clock).Z);
-            RenderingServer.GlobalShaderParameterSet("drift_lie", Drifts.Lie(clock + terrain.sky_offset, terrain.soil.WindSeed, terrain.fronts));
+            RenderingServer.GlobalShaderParameterSet("carried_lie", Drifts.Lie(clock + terrain.sky_offset, terrain.soil.WindSeed, terrain.fronts));
         }
         // Global wind and cloud shadows still follow every simulation
         // step. A material write also schedules a cubemap update.

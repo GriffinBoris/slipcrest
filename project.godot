@@ -116,15 +116,15 @@ sheet_area={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
-drift_map={
+carried_map={
 "type": "sampler2D",
 "value": ""
 }
-drift_place={
+carried_place={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 0)
 }
-drift_lie={
+carried_lie={
 "type": "vec3",
 "value": Vector3(0, 0, 1)
 }
