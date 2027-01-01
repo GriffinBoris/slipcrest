@@ -42,7 +42,7 @@ public partial class VehicleDynamics
             if (tire.front) fore = Max(fore, wash.Surface);
             if (face == default) (current, face) = sand.WaterSurface(at.X, at.Z, wash);
             (current.X, current.Z) = (wash.Flow.X, wash.Flow.Y);
-            var (wet, left) = Immersion(tire, wash, at.Y, basis, tire.anchor.X < 0 ? rightWake : leftWake, Velocity, Spin);
+            var (wet, left) = Immersion(tire, wash, at.Y, tire.anchor.X < 0 ? rightWake : leftWake);
             if (wet.Height <= 0) continue;
             if (tire.front && tire.anchor.X < 0) rightWake = wet.Height;
             else if (tire.front) leftWake = wet.Height;
@@ -54,7 +54,7 @@ public partial class VehicleDynamics
                 push.Heap, push.Across, Max(0, push.Thrust), tire.speed * tire.radius - along);
         }
         var foot = Keel(basis, 1);
-        double draft = Min(fore - Position.Y - foot.Y, Com);
+        double draft = Min(fore - Position.Y - foot.Y, Frames[_kind].Middle);
         if (draft <= 0) return;
         var ahead = Velocity + Spin.Cross(foot) - current;
         var nose = Position + foot + basis.Z * (float)(.25 * FrameLength);

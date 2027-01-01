@@ -66,7 +66,7 @@ public partial class RecoveryStrap : RefCounted
         }
         double extension = Span - Resting;
         if (extension > Max(.86, Resting * .41)) return 1;
-        a.TowLoad = b.TowLoad = Pull = 0;
+        Pull = 0;
         if (extension > 0)
         {
             var da = _path[0].DirectionTo(_path[1]);
@@ -88,8 +88,6 @@ public partial class RecoveryStrap : RefCounted
             b.Velocity += db * (float)(impulse / b.Mass);
             a.Spin += spinA * (float)impulse;
             b.Spin += spinB * (float)impulse;
-            a.TowLoad = Min(1, Pull / (a.Mass * 9.81 * .8));
-            b.TowLoad = Min(1, Pull / (b.Mass * 9.81 * .8));
         }
         _overload = Max(0, _overload + dt * (Pull >= limit ? 1 : -2));
         if (_overload > .055) return 2;

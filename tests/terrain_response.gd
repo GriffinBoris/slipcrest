@@ -32,7 +32,7 @@ func _initialize():
 	m.p.y += .38
 	m.v.y = -9.
 	m.basis = Basis(Vector3.FORWARD, 1.3)
-	m.flying = true
+	m.physics.Flying = true
 	m.air = .6
 	# The cage takes it: the machine drops back onto its wheels by itself.
 	for i in 240:
@@ -51,18 +51,17 @@ func land(s: Pad, kind: int, yaw: float):
 	m.spawn(Vector2.ZERO, deg_to_rad(yaw))
 	m.p.y += 1.
 	m.v = Vector3(0., -6., 31.)
-	m.flying = true
+	m.physics.Flying = true
 	m.air = .62
 	m.grounded = false
 	m.parked = false
-	m.air_assist = false
 	for w in m.wheels:
 		w.speed = 29. / w.radius
 	var catch := 0.
 	for i in 180:
 		m.step(DT, .22, 0., 0., 0., 0., false)
 		s.settle(DT)
-		catch = maxf(catch, m.side_load)
+		catch = maxf(catch, m.physics.SideLoad)
 	var label := "model %d at %d degrees " % [kind, yaw]
 	expect(m.crash_count == 0 and m.basis.y.y > .75, label + "lands upright")
 	expect(m.total > 15. and m.v.length() < 29., label + "sheds speed in a slide")

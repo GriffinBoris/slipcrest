@@ -4,10 +4,9 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Vehicles;
 
-/// <summary>What mud does to a tire, in one place for both ways of driving. It is a
-/// film of slurry over a sticky body. The film is slippery. The body yields under a
-/// wheel for as long as that stands on it, holds back what moves through it and heaps
-/// up before what is pushed sideways.</summary>
+/// <summary>What mud does to a tire. It is a film of slurry over a sticky body. The film
+/// is slippery. The body yields under a wheel for as long as that stands on it, holds
+/// back what moves through it and heaps up before what is pushed sideways.</summary>
 public partial class VehicleDynamics
 {
     // Friction of a clogged tread on the film, sideways as well as ahead. Then what

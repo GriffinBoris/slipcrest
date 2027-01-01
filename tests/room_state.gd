@@ -206,7 +206,7 @@ func rider_marks(g):
 	var clean := true
 	for far in [false, true]:
 		m.spawn(Vector2.ZERO)
-		m._crash(Vector3(11.,0.,0.),Vector3.ZERO)
+		m.physics.Crash(Vector3(11.,0.,0.),Vector3.ZERO)
 		g._falls(g.riders, DT)
 		if far:
 			m.p.x += 30.

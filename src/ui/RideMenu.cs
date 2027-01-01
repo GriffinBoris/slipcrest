@@ -78,7 +78,7 @@ public partial class RideMenu : RefCounted
 
     private static GArray Settings(RideGame g)
     {
-        var list = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Driving", "Air steering", "Audio", "Quit" };
+        var list = new GArray { "Controls", "Preferences", "Graphics", "Vibration", "Shake", "Audio", "Quit" };
         if (g.active == 2) list.Insert(0, "Split");
         return list;
     }

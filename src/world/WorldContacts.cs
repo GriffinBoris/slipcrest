@@ -15,7 +15,7 @@ public partial class WorldContacts : RefCounted
 
     public void Contact(VehicleDynamics body, SandSimulation sand)
     {
-        var p = body.Position;
+        var p = body.Middle;
         var hit = Deepest(p, body.Orientation.Z, body.BodyRadius, body.BodyReach);
         float lever = float.NaN;
         if (sand.Field != null)

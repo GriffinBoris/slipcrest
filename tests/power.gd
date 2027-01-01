@@ -77,7 +77,7 @@ func measure(track: Sand, k: int, setting: int, ticks: int, report: bool) -> Dic
 					mean,
 					speed - x0,
 					peak,
-					m.launch_count,
+					m.physics.LaunchCount,
 					m.crash_count
 				]
 			)
@@ -87,7 +87,7 @@ func measure(track: Sand, k: int, setting: int, ticks: int, report: bool) -> Dic
 		"peak": peak,
 		"gear": m.gear,
 		"crashes": m.crash_count,
-		"flights": m.launch_count
+		"flights": m.physics.LaunchCount
 	}
 
 
@@ -131,7 +131,7 @@ func run_checks():
 		for tick in 102:
 			m.step(DT, 1., 0., 0., 0., 0., false)
 			track.settle(DT)
-		expect(m.rpm > 6500. and m.clutch == 0. and m.shaft_torque == 0., label + "free rev")
+		expect(m.rpm > 6500. and m.physics.Clutch == 0. and m.shaft_torque == 0., label + "free rev")
 		expect(m.v.length() < .1, label + "no clutch creep")
 		if k == 4:
 			expect(m.boost < .2, "light load while free revving")

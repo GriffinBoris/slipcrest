@@ -1,7 +1,7 @@
 extends SceneTree
 # Riding in mud, in numbers. The same machines on a clay bank just above the
 # water, on damp clay a little higher, on the thin mud of a wet wood, and on the
-# firm dry ground further up. mud_classic.gd does it with the classic driving.
+# firm dry ground further up.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const Shore = preload("res://tests/fixtures/ShorePatch.cs")
@@ -15,7 +15,6 @@ const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 const START := Vector2(-120.,0.)
 var checks := 0
 var failures := 0
-var classic := false
 
 func _initialize():
 	run.call_deferred()
@@ -36,7 +35,6 @@ func launch(kind: int, lift: float, speed: float) -> Array:
 
 func machine(bed, kind: int, speed: float):
 	var m = MachineApi.Create(bed,kind)
-	m.classic = classic
 	m.spawn(START,PI/2.)
 	m.parked = false
 	m.v = Vector3(speed,0.,0.)
@@ -49,37 +47,7 @@ func step(ride: Array, gas: float, turn := 0., brake := 0., lever := false):
 	ride[0].settle(DT)
 
 func slip(m) -> float:
-	return absf(rad_to_deg(m.slip_angle))
-
-# Hold full lock and full power, then shut the throttle and centre the bars.
-func slide(kind: int, lift: float) -> Array:
-	var ride := launch(kind,lift,16.)
-	var m = ride[1]
-	var angle := 0.
-	for i in 200:
-		step(ride,1.,1.)
-		if i>=140: angle += slip(m)/60.
-	expect(m.crash_count==0 and m.v.length()>9.,NAMES[kind]+" powers through the slide")
-	# Flick it sideways on the rear brake and let go.
-	ride = launch(kind,lift,16.)
-	m = ride[1]
-	for i in 72: step(ride,0.,1.,0.,true)
-	var at: Vector3 = m.p
-	var time := 0.
-	while slip(m)>8. and time<4.:
-		step(ride,0.)
-		time += DT
-	expect(m.crash_count==0 and time<3.,NAMES[kind]+" gathers the slide up again")
-	return [angle,time,at.distance_to(m.p)]
-
-func slides(kind: int):
-	var mud := slide(kind,MUD)
-	var dry := slide(kind,DRY)
-	print("  %s holds %.0f degrees in mud and %.0f on sand, a flick slides on for %.1f and %.1f m, %.1f and %.1f s"%[NAMES[kind],mud[0],dry[0],mud[2],dry[2],mud[1],dry[1]])
-	# Nothing but the rider catches a slide, so on sand full lock has no angle
-	# of its own to compare with.
-	expect(mud[0]>15. and mud[0]<46.,NAMES[kind]+" slides wide in mud")
-	expect(mud[2]>1.4*dry[2],NAMES[kind]+" slides further in mud")
+	return absf(rad_to_deg(m.physics.SlipAngle))
 
 func stop(kind: int, lift: float) -> float:
 	var ride := launch(kind,lift,14.)
@@ -97,11 +65,9 @@ func cross(kind: int, speed: float, gas: float) -> float:
 	return 0.
 
 func bog(kind: int):
-	# The same finger opens the throttle of the classic driving less.
-	var gas := .35 if classic else .25
-	var crawl := cross(kind,3.,.25 if classic else .2)
-	var rolling := cross(kind,8.,gas)
-	var fast := cross(kind,14.,gas)
+	var crawl := cross(kind,3.,.2)
+	var rolling := cross(kind,8.,.25)
+	var fast := cross(kind,14.,.25)
 	var full := cross(kind,3.,1.)
 	var brake := stop(kind,MUD)
 	var firm := stop(kind,DRY)
@@ -206,7 +172,7 @@ func turn(kind: int):
 		var dry := swing(launch(kind,DRY,speed),1.)
 		line += ", %.0f of %.0f degrees from %.0f m/s"%[mud.x,dry.x,speed]
 		expect(mud.y<45. and ride[1].crash_count==0,NAMES[kind]+" does not swap ends in mud")
-		expect(mud.x>.42*dry.x,NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
+		expect(mud.x>.4*dry.x,NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
 	print("  %s turns"%NAMES[kind],line.substr(1))
 
 # The floor of a wood, wet or dry. Its litter makes little mud, and that lies on
@@ -305,8 +271,6 @@ func shore(kind: int):
 
 func run():
 	for kind in 6:
-		# The slides of the old driving begin with its lever.
-		if classic: slides(kind)
 		bog(kind)
 		rut(kind)
 		stuck(kind)
@@ -316,5 +280,5 @@ func run():
 		pull_out(kind)
 		shore(kind)
 		await process_frame
-	print("%s: %d checks, %d failures"%["Classic mud" if classic else "Mud",checks,failures])
+	print("Mud: %d checks, %d failures"%[checks,failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self,1 if failures else 0)

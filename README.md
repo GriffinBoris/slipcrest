@@ -13,16 +13,16 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.41.0
+## New in 0.42.0
 
-- Every machine has the new driving, alone and in split screen. The quads, the sand rail, the UTV and the truck steer, slide, spin donuts and lean by the same rules as the dirt bike, each with its own weight. Leaning in the air now tilts a machine as well, so you can stand it up before you land. Switch it on under **Settings → Driving**. Online rides stay on Classic for now.
-- The dune field is larger. Middle and small dunes fill the flats between the great ones, a new line of dunes runs behind the beach, and the beach with its wreck lies farther out.
-- Two new places. A stone quarry has a haul road, high benches and a flooded pit to jump into. At Fern River Falls the river drops 75 feet into a pool, and a cave behind a thin veil of water leads up into the volcano.
-- Spray follows your speed. It starts at the tire, stays low when you pull away, and grows high, long and wide as you get faster, on every ground and in water.
-- The view holds together. Mesas and cliffs keep their outline from far away, lakes and rivers mirror their banks, and the flickering white spots are fixed. When a scene gets heavy, the game now lowers the resolution first and takes detail away last.
-- The great geyser throws torn water that falls back around the vent, and its steam drifts off with the wind.
-- Calloway Climb, Crest Line and both Beach Runs are longer, so there are new best times to set.
-- Everyone needs 0.41.0 to ride together.
+- One driving for everything, online too. The old "Classic" driving and its settings are gone. The sand rail is heavier and keeps its nose down on full gas, the trophy truck turns tighter at speed, and the rail, the UTV and the truck flip and roll off a real jump. The dirt bike only wheelies when you lean back.
+- Four new starts. **The Tamarind** is a wrecked freighter with a deck to jump from, and storms move the sand around her. **Black Spur Mine** has tin roofs to ride along. **Lost Plane** has a hull to ride through and a wing to jump off. At **Heron Bars** you go flat out and skim from sandbar to sandbar.
+- Sand, dirt and mud fly as single grains, crumbs and blobs, with no streaks and no cuts in a donut.
+- Clear days are brighter and richer in colour, with a bluer sky and less haze over the far hills.
+- Grass, stones and clods show farther ahead, and the walls of the quarry hold their shape from a distance.
+- Fixed: gaps in far cliffs, dark specks where sand meets rock, and machines that were thrown into the air when they tipped off a deck.
+- **Build a course**, **Custom race** and the badges are gone.
+- Everyone needs 0.42.0 to ride together.
 
 ## Play
 
@@ -44,9 +44,9 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 ## Rides and events
 
-Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
+Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Freestyle**, link slides, wheelies and airborne tricks.
 
-**Pause → Settings → Driving** switches every machine between the classic and the new driving physics, also in the middle of a slide. In the new one the stick is the angle of the front wheels at any speed, the drift button is the rear brake, and leaning and steering turn a machine in the air without a button. Leaning back or forward flips the bike and the quads. The heavy machines only tip their nose. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades. Online rides stay on Classic.
+The stick is the angle of the front wheels at any speed, and the drift button is the rear brake. In the air, leaning and steering turn a machine without a button. Leaning back or forward flips a machine, and the lean buttons roll it. The sand rail, the UTV and the truck need a real jump for that, and over whoops and small hops the stick does not throw them over. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades, soonest on the heavy ones.
 
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
@@ -62,7 +62,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Steer on the ground, tilt and turn a little in the air | Left stick left / right | A / D | ← / → |
 | Weight back / forward, nose up / down in the air | Left stick down / up | Q / E | I / K |
 | Lean, or tilt sideways in the air | LB / RB | Z / X | J / L |
-| Rear brake; in the air, hold with a direction to throw a flip, spin or whip | A | Shift | P |
+| Rear brake | A | Shift | P |
 | Power slide while steering | Full RT | W | ↑ |
 | Rear brake drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |

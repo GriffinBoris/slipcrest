@@ -48,7 +48,7 @@ public partial class KeyBindings : RefCounted
         "Nose down",
         "Lean / Roll left",
         "Lean / Roll right",
-        "Rear brake / Drift / Whip",
+        "Rear brake / Drift",
         "Look back",
         "Cycle camera",
         "Recover",

@@ -7,7 +7,6 @@ namespace Slipcrest.Runtime;
 // Godot exposes instance properties to GDScript. Read the live C# constants here.
 public partial class HudLabels : RefCounted
 {
-    public string DrivingHint => GarageMenu.HINTS["Driving"].AsString();
     public GArray KeyBindingsLabels => KeyBindings.LABELS;
     public GArray MachineDrawbar => Machine.DRAWBAR;
     public int MachineUtv => Machine.UTV;

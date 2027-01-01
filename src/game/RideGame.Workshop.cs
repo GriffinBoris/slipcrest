@@ -13,9 +13,6 @@ public partial class RideGame
         return RideMenu.rows(this);
     }
 
-    // Whether everybody on this screen rides on the new driving physics.
-    private bool Renewed => !classic && !session.playing;
-
     public string value(string label)
     {
         if (prefs.open)
@@ -100,14 +97,6 @@ public partial class RideGame
         else if (label == "Drop zone")
         {
             return place_name(CourseSite);
-        }
-        else if (label == "Driving")
-        {
-            return classic ? "Classic" : session.playing ? "New, not online" : "New";
-        }
-        else if (label == "Air steering")
-        {
-            return Renewed ? "Classic only" : air_assist ? "Assisted" : "Ballistic";
         }
         else if (label == "Graphics")
         {

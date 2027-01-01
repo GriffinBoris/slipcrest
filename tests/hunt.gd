@@ -58,7 +58,7 @@ func haptics(sand):
 	m.spawn(Vector2.ZERO)
 	m.sand_work = 1.
 	m.surface_pulse = 1.
-	m.side_load = 1.
+	m.physics.SideLoad = 1.
 	var pad := Pad.new()
 	var peak := Vector3.ZERO
 	for i in 120:

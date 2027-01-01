@@ -55,13 +55,13 @@ func river():
 		m.spawn(HERE)
 		var trail := Probe.new()
 		for i in 480:
-			m.step(DT,0.,1.,0.,0.,0.,false)
+			m.step(DT,0.,0.,0.,0.,0.,false)
 			water.settle(DT)
 			trail.Sample(m,water.clock,1)
 		var most := 0.
 		for i in trail.Read(water.clock,HERE): most = maxf(most,trail.End(i).x-m.p.x)
-		# Broadside on soft clay it creeps. Without grip the river takes it 6 m.
-		expect(absf(m.p.x)<2.,"brakes slow it in the current, %.2f m"%m.p.x)
+		# Without grip the river takes it 6 m.
+		expect(absf(m.p.x-HERE.x)<.5,"stands in the current, %.2f m"%(m.p.x-HERE.x))
 		reach.append(most)
 	print("  the river carries the wake of a parked machine %.1f m in 4 s, still water %.1f m"%[reach[1],reach[0]])
 	expect(reach[0]<1.6 and reach[1]>4. and reach[1]<8.,"the current takes the wake along")

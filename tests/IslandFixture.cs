@@ -186,6 +186,23 @@ public partial class IslandFixture : RefCounted
     public double Length(int id) => Trail.All[id].Length;
     public Vector2 Point(int id, double station) => Trail.All[id].At((float)station);
 
+    /// <summary>How many stamps of tracks come through a beacon that also carries a full roster and a start.</summary>
+    public int Stamps()
+    {
+        using var round = new ChallengeSession { Owner = 1, Kind = 6 };
+        for (int id = 1; id <= 10; ++id) round.Sick[id] = true;
+        byte[] packet = round.Beacon(0, 0, 0, 1, 0, false, default);
+        RoomRide.AdvertiseStart(packet, Places.Beach);
+        var (crew, late) = (new TrailBook(), new TrailBook());
+        const int every = (1 << TrailBook.Most) - 1;
+        late.Merge(packet, every);
+        if (late.Joint > 0) return 0;
+        for (int id = 0; id < TrailBook.Most; ++id) crew.Record(new(id, false, 60), 0);
+        crew.Advertise(packet);
+        late.Merge(packet, every);
+        return late.Joint;
+    }
+
     /// <summary>Follow a line at a steady pace and report how it went.</summary>
     public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false) => Drive(line, model, pace, limit, under, 0, 0, 0, 120);
 
@@ -274,11 +291,10 @@ public partial class IslandFixture : RefCounted
     /// past the last ground the tires touched, the speed at the end, and whether
     /// the machine was brought back to shore. Wait shifts the clock of the waves. A
     /// log gives one line per half second.</summary>
-    public GDict PutToSea(int model, float z, float speed, float gas, float turn, double seconds, bool log, int tread = 0, double wait = 0, bool classic = true)
+    public GDict PutToSea(int model, float z, float speed, float gas, float turn, double seconds, bool log, int tread = 0, double wait = 0)
     {
         using var sand = new Sand(7) { sky_offset = wait };
         using var rider = Machine.Create(sand, model, new Godot.Collections.Array { tread });
-        rider.classic = classic;
         Vector2 start = Strand(z, 45), sea = Strand(z, -20) - start;
         rider.spawn(start, Atan2(sea.X, sea.Y));
         rider.v = new Vector3(sea.X, 0, sea.Y).Normalized() * speed;
@@ -313,11 +329,10 @@ public partial class IslandFixture : RefCounted
     /// <summary>Hold a course and a throttle into the waves until the rider falls or the
     /// time is up. Returns the falls, the lowest the machine's own up came, the highest
     /// it rose over the tide, how far the water took it ashore and the longest jump.</summary>
-    public GDict Meet(int model, Vector2 from, Vector2 course, float speed, float gas, double clock, double seconds, bool log = false, bool classic = true)
+    public GDict Meet(int model, Vector2 from, Vector2 course, float speed, float gas, double clock, double seconds, bool log = false)
     {
         using var sand = new Sand(7) { sky_offset = clock };
         using var rider = Machine.Create(sand, model);
-        rider.classic = classic;
         double heading = Atan2(course.X, course.Y), up = 1, rise = -9, air = 0, tug = 0, fell = -1;
         rider.spawn(from, heading);
         double level = Level(from, clock), start = Island.Inland(from.X, from.Y);

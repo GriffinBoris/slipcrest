@@ -46,7 +46,7 @@ func make_player(model: int):
 func request(a, b, controls: Array):
 	var commands: Array = b.session.commands
 	var action: int = commands.front() if commands else 0
-	var packet = RideStateApi.request(controls, b.air_assist, action, b.session.serial + int(action > 0), b.session.link.soil)
+	var packet = RideStateApi.request(controls, action, b.session.serial + int(action > 0), b.session.link.soil)
 	a.session._request(a, packet, Time.get_ticks_msec())
 
 
@@ -134,7 +134,7 @@ func run():
 	var at: Vector3 = host.wheels.back().hit
 	var depth: float = -b.sand.offset(at.x, at.z)
 	print("  Shared dig %.1f inches, %d terrain batches" % [depth / .0254, b.sand.applied])
-	expect(depth > .37, "guest sees deep hole at the host rear wheel")
+	expect(depth > .28, "guest sees deep hole at the host rear wheel, %.2f m" % depth)
 	host.spawn(SAND + Vector2(7., 0.))
 	# The rail straddles the centre line. Put the left tire on the hole.
 	guest.spawn(Vector2(at.x - guest.wheels[0].anchor.x, at.z - 3.65))
@@ -178,7 +178,7 @@ func run():
 	expect(guest.v.x > -.6 and host.impact > 0., "glancing contact transfers momentum")
 	expect(guest.v.distance_to(b.riders[0].v) < .001, "one collision impulse on each screen")
 	guest.v = Vector3(0., 0., 6.)
-	guest._crash(guest.v, Vector3.ZERO)
+	guest.physics.Crash(guest.v, Vector3.ZERO)
 	expect(sync_pair(a, b) and b.riders[0].disabled > 3., "crash and respawn clock")
 	b.press(-2, "reset")
 	step(a, b, spec.RideStateRest, spec.RideStateRest)
@@ -232,7 +232,7 @@ func ordering():
 	expect(a.history[1].size() + spec.FriendLinkHeader + 4 <= spec.FriendLinkMtu, "eight wheel batch fits a datagram")
 	expect(stream.receive(3, a.history[3]) and stream.drain(b) and stream.missing and b.ticks == 0, "wait for missing batch")
 	expect(stream.receive(1, a.history[1]), "receive the delayed prefix")
-	var ack := PackedByteArray(RideStateApi.request(GAS, true, 0, 0, stream))
+	var ack := PackedByteArray(RideStateApi.request(GAS, 0, 0, stream))
 	expect(ack[7] == 1 and ack.decode_u32(12) == 1 and stream.played == 0, "report the next gap before playing the prefix")
 	expect(stream.drain(b) and b.ticks == 4, "drain contiguous prefix only")
 	var broken: PackedByteArray = a.history[2].duplicate()

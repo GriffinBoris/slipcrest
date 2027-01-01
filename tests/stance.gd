@@ -118,16 +118,15 @@ func test_rig(sand: Sand, kind: int):
 	for sign_x in [-1., 1.]:
 		for lean in [-1., 1.]:
 			for drive in [1., -1.]:
-				m.steer = .59 * sign_x
-				m.bar_input = sign_x
-				m.lean_input = lean
-				m.pitch_input = -.44 * lean
+				m.physics.BarInput = sign_x
+				m.physics.LeanInput = lean
+				m.physics.PitchInput = -.44 * lean
 				m.brake = maxf(0., -drive)
 				m.throttle = maxf(0., drive)
 				m.v = m.basis.z * 14.
 				m.spin = m.basis.y * sign_x * .6
 				for i in 15:
-					m.ride_time += DT * 4.
+					m.physics.RideTime += DT * 4.
 					m.v += m.basis.z * drive * .28
 					r.sync()
 					var pose: Transform3D = j.Helmet.transform
@@ -201,20 +200,20 @@ func test_flight():
 		var hip: Vector3 = j.Jacket.position
 		leap = maxf(leap, hip.distance_to(last))
 		last = hip
-		if m.grounded and m.launch_count == 0:
+		if m.grounded and m.physics.LaunchCount == 0:
 			prepare = maxf(prepare, r.stance.Prepare)
 		if m.air > .24 and m.v.y > -2.5:
 			float_h = maxf(float_h, hip.y)
 		if m.air > .34 and m.v.y < -3.:
 			high = maxf(high, hip.y)
-		if m.touchdown > .1:
+		if m.physics.Touchdown > .1:
 			absorb = minf(absorb, hip.y)
-		if m.launch_count > 0 and m.touchdown <= 0.:
+		if m.physics.LaunchCount > 0 and m.physics.Touchdown <= 0.:
 			recovery = maxf(recovery, hip.y)
 	print("  Ready %.2f, flight %.3f, reach %.3f, catch %.3f, settle %.3f, step %.3f" % [
 		prepare, float_h, high, absorb, recovery, leap
 	])
-	expect(m.launch_count == 1 and m.crash_count == 0, "first valley jump at full throttle")
+	expect(m.physics.LaunchCount == 1 and m.crash_count == 0, "first valley jump at full throttle")
 	expect(prepare > .25, "rider reads the face before leaving the ground")
 	expect(high > float_h + .01 and float_h > start + .045, "leg extension precedes contact")
 	expect(high - absorb > .06 and recovery > absorb + .018, "knees absorb and recover")
@@ -224,7 +223,7 @@ func test_flight():
 	replay.history.Record(sand.clock, [r], null, [], null)
 	var hand: Vector3 = j.GripL.global_position
 	var head: Vector3 = j.Helmet.global_position
-	m._crash(m.v, m.spin)
+	m.physics.Crash(m.v, m.spin)
 	r.sync()
 	var tumble := Tumble.new()
 	tumble.Launch(r.stance, m.physics, m.sand.soil)

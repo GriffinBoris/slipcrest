@@ -63,7 +63,7 @@ func ride(id: int, from: float, model: int):
 func run():
 	# Two halves can run side by side: -- 0 and -- 1.
 	var half := OS.get_cmdline_user_args()
-	expect(lab.Count >= 20 and lab.Count <= 24, "tracks fit the bits of the room beacon")
+	expect(lab.Count >= 20 and lab.Count <= 30, "tracks fit the bits of the room beacon")
 	var names := {}
 	var bare := 0
 	for id in lab.Count:

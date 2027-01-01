@@ -42,7 +42,8 @@ public partial class VehicleDynamics
     {
         Scrub = _push = _twist = default;
         Scraping = false;
-        if (Position.Y - sand.Height(Position.X, Position.Z, Position.Y) > Com + BodyReach) return 0;
+        // No wheel at a corner reaches down further than this.
+        if (Position.Y - sand.Height(Position.X, Position.Z, Position.Y) > Com + Wheelbase) return 0;
         double hardest = 0, blow = 0;
         var dent = Vector3.Up;
         for (int i = 0; i < _shell.Length; i++)
@@ -70,15 +71,17 @@ public partial class VehicleDynamics
     private double Press(SandSimulation sand, Vector3 arm, bool plate, ref double hardest, ref Vector3 dent)
     {
         var p = Position + arm;
-        double depth = sand.Height(p.X, p.Z, Position.Y) - p.Y;
+        // The planks of a deck are thin. What hangs further below their top than this is under
+        // them, and meets the ground there.
+        double y = Min(Position.Y, p.Y + .4), depth = sand.Height(p.X, p.Z, y) - p.Y;
         if (depth <= 0) return 0;
         Scraping = true;
         // A stiff frame bridges the ridges between the tracks.
-        var n = sand.Support(p.X, p.Z, Position.Y);
+        var n = sand.Support(p.X, p.Z, y);
         depth *= n.Y;
         var motion = Velocity + Spin.Cross(arm);
         double closing = -motion.Dot(n);
-        double loose = plate || sand.Under(p.X, p.Z, Position.Y) ? 0 : sand.Layers(p.X, p.Z, sand.Offset(p.X, p.Z)).X;
+        double loose = plate || sand.Under(p.X, p.Z, y) ? 0 : sand.Layers(p.X, p.Z, sand.Offset(p.X, p.Z)).X;
         double back = plate ? .35 : Mix(.3, 0, loose);
         double push = Max(0, 150 * depth * (1 + 8 * depth) * (closing > 0 ? 1 : back) + 6 * Min(1, 25 * depth) * closing);
         var slide = motion.Slide(n);

@@ -116,6 +116,13 @@ func solo():
 	cfg.set_value("atlas", "island_times", PackedInt32Array([-5, 77777]))
 	copy.load_data(cfg)
 	expect(copy.trail_count == 0, "incomplete save")
+	# A save from before the last tracks has shorter rows of the same ones.
+	var short := PackedInt32Array()
+	short.resize(12 * (lab.Count - 3))
+	short[(2 * 4 + 1) * (lab.Count - 3) + 7] = 61000
+	cfg.set_value("atlas", "island_times", short)
+	copy.load_data(cfg)
+	expect(copy.trail_best(7, true, 4) == 61000 and copy.trail_count == 1, "an older save keeps its times")
 	g.garage()
 	expect(a.trail_count == lab.Count and a.crew_count == 0, "crew checklist restarts on a fresh ride")
 	g.free()
@@ -167,7 +174,8 @@ func crew():
 	ride(a, 5)
 	ride(b, 4, true)
 	var data := beacon(a)
-	expect(data.size() == 316 and data[189] == 32, "same beacon size")
+	expect(data.size() == 316 and data[218] == 32, "same beacon size")
+	expect(lab.Stamps() == 30, "a beacon has room for thirty tracks")
 	var r = b.session.rally
 	r.receive(b, 9, data)
 	r.receive(b, 2, data)

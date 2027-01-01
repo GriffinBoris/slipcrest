@@ -51,7 +51,7 @@ func run():
 		if t == 28:
 			early = local.throttle > 0. and partner.throttle == 0.
 		if t % 4 == 0 and t % 68 != 0:
-			var p = RideStateApi.request(input, false, 0, 0, stream)
+			var p = RideStateApi.request(input, 0, 0, stream)
 			p = pred.append_history(p)
 			outgoing.append([t + [5, 3, 8, 4][(t / 4) % 4], p])
 		while outgoing and outgoing[0][0] <= t:
@@ -92,7 +92,7 @@ func run():
 				raw = maxf(raw, old.distance_to(local.p))
 			poses += 1
 		if t == 105:
-			predicted = b.sand.ticks < a.sand.ticks and b.sand.tiles.size() > 0 and local.rut_depth > 0.
+			predicted = b.sand.ticks < a.sand.ticks and b.sand.tiles.size() > 0 and local.physics.RutDepth > 0.
 		if t >= 239:
 			var exact: Vector3 = local.p
 			var pair: Array = b.session.pair(b)
@@ -144,7 +144,7 @@ func run():
 	var frozen: Vector3 = local.p
 	b.advance(DT, [GAS])
 	expect(frozen == local.p and pred.timeline.Stored <= spec.PredictionMaxLead, "stop extrapolation on outage")
-	var bad = RideStateApi.request(GAS, false, 0, 0, stream)
+	var bad = RideStateApi.request(GAS, 0, 0, stream)
 	bad = pred.append_history(bad)
 	var ack: int = a.session.prediction.ack
 	bad[20] = 255

@@ -12,27 +12,27 @@ namespace Slipcrest.Network;
 /// <summary>Host-authoritative pair protocol. Validate both poses before touching either rider.</summary>
 public partial class RideCodec : RefCounted
 {
-    internal const int Meta = 24, Clock = 36 + 2 * Meta, Header = Clock + 16;
+    internal const int Meta = 22, Clock = 36 + 2 * Meta, Header = Clock + 8;
     private static byte Signed(double value) => unchecked((byte)(sbyte)Round(Clamp(value, -1, 1) * 127, MidpointRounding.AwayFromZero));
     private static byte Unit(double value) => (byte)Round(Clamp(value, 0, 1) * 255, MidpointRounding.AwayFromZero);
 
-    private static void WriteControls(Span<byte> data, GArray inputs, bool assist)
+    private static void WriteControls(Span<byte> data, GArray inputs)
     {
         for (int i = 0; i < 5; i++) data[i] = Signed(inputs[i].AsDouble());
-        data[5] = (byte)((inputs[5].AsBool() ? 1 : 0) | (assist ? 2 : 0) | (inputs.Count > 8 && inputs[8].AsBool() ? 4 : 0));
+        data[5] = (byte)((inputs[5].AsBool() ? 1 : 0) | (inputs.Count > 8 && inputs[8].AsBool() ? 2 : 0));
     }
 
-    public static byte[] Sample(GArray inputs, bool assist)
+    public static byte[] Sample(GArray inputs)
     {
         byte[] data = new byte[InputTimeline.Bytes];
-        WriteControls(data, inputs, assist);
+        WriteControls(data, inputs);
         return data;
     }
 
-    public static byte[] Request(GArray inputs, bool assist, int action, long serial, bool missing, long played)
+    public static byte[] Request(GArray inputs, int action, long serial, bool missing, long played)
     {
         byte[] data = new byte[16];
-        WriteControls(data, inputs, assist);
+        WriteControls(data, inputs);
         data[6] = (byte)action;
         data[7] = missing ? (byte)1 : (byte)0;
         WriteUInt32LittleEndian(data.AsSpan(8), (uint)serial);
@@ -41,7 +41,7 @@ public partial class RideCodec : RefCounted
     }
 
     private static bool ValidInput(ReadOnlySpan<byte> packet) =>
-        packet.Length >= InputTimeline.Bytes && packet[0] <= 127 && packet[1] <= 127 && packet[5] <= 7;
+        packet.Length >= InputTimeline.Bytes && packet[0] <= 127 && packet[1] <= 127 && packet[5] <= 3;
 
     internal static bool ValidControls(ReadOnlySpan<byte> data, int actions)
     {
@@ -68,32 +68,21 @@ public partial class RideCodec : RefCounted
         inputs.Add((data[5] & 1) != 0);
         inputs.Add(Vector2.Zero);
         inputs.Add(false);
-        inputs.Add((data[5] & 4) != 0);
+        inputs.Add((data[5] & 2) != 0);
         return inputs;
     }
 
     private static float GetHalf(ReadOnlySpan<byte> src, int offset) => (float)ReadHalfLittleEndian(src[offset..]);
 
-    private static void Put(Span<byte> data, int offset, Vector3 v)
-    {
-        HalfAt(data, offset, v.X);
-        HalfAt(data, offset + 2, v.Y);
-        HalfAt(data, offset + 4, v.Z);
-    }
-
-    private static Vector3 Read(ReadOnlySpan<byte> data, int offset) =>
-        new(GetHalf(data, offset), GetHalf(data, offset + 2), GetHalf(data, offset + 4));
-
     private static void Body(Span<byte> data, VehicleDynamics m)
     {
-        data[0] = (byte)m.Gear;
+        data[0] = Unit(m.BogLevel);
         data[1] = (byte)((m.Bogged ? 1 : 0) | (m.Stunt switch { "Wheelie" => 2, "Stoppie" => 4, _ => 0 }));
         HalfAt(data, 2, m.Disabled);
         WriteSingleLittleEndian(data[4..], (float)m.Total);
         HalfAt(data, 8, m.BestAir);
-        HalfAt(data, 10, m.DriftAngle());
-        Put(data, 12, m.CrashVelocity);
-        Put(data, 18, m.CrashSpin);
+        PoseCodec.Halves(data, 10, m.CrashVelocity);
+        PoseCodec.Halves(data, 16, m.CrashSpin);
     }
 
     public static byte[] Snapshot(VehicleDynamics host, VehicleDynamics driver, Quaternion hostRotation, Quaternion driverRotation,
@@ -108,18 +97,10 @@ public partial class RideCodec : RefCounted
         data[15] = (byte)reason;
         WriteUInt32LittleEndian(data[Clock..], (uint)ack);
         WriteUInt32LittleEndian(data[(Clock + 4)..], (uint)tick);
-        data[Clock + 8] = Unit(driver.BogLevel);
-        data[Clock + 9] = Unit(driver.Clutch);
-        data[Clock + 10] = Unit(driver.SettledDemand);
-        data[Clock + 11] = Unit(driver.Drift);
-        data[Clock + 12] = Unit(driver.SlideControl);
-        // Byte 13 is spare.
-        data[Clock + 14] = (byte)((driver.RearBalance ? 1 : 0) | (driver.Flying ? 2 : 0));
-        data[Clock + 15] = Unit(driver.TowLoad);
         if (tow != null)
         {
-            Put(data, 16, front);
-            Put(data, 22, rear);
+            PoseCodec.Halves(data, 16, front);
+            PoseCodec.Halves(data, 22, rear);
             HalfAt(data, 28, tow.Resting);
             HalfAt(data, 30, tow.Pull);
             HalfAt(data, 32, tow.Tension);
@@ -134,23 +115,20 @@ public partial class RideCodec : RefCounted
     }
 
     private static bool ValidBody(ReadOnlySpan<byte> data) =>
-        data[0] is >= 1 and <= 6 && data[1] <= 5 &&
+        data[1] <= 5 &&
         GetHalf(data, 2) is >= -.02f and <= (float)VehicleDynamics.LieTime + .01f && ReadSingleLittleEndian(data[4..]) is >= 0 and <= 1e9f &&
-        Abs(GetHalf(data, 8)) <= 90 && Abs(GetHalf(data, 10)) <= 3.15 &&
-        Read(data, 12).Length() <= 200 && Read(data, 18).Length() <= 150;
+        Abs(GetHalf(data, 8)) <= 90 && PoseCodec.Halves(data, 10).Length() <= 200 && PoseCodec.Halves(data, 16).Length() <= 150;
 
     private static void Restore(VehicleDynamics m, ReadOnlySpan<byte> data)
     {
-        m.Gear = data[0];
+        m.BogLevel = data[0] / 255d;
         m.Bogged = (data[1] & 1) != 0;
         m.Stunt = (data[1] >> 1) switch { 1 => "Wheelie", 2 => "Stoppie", _ => "" };
         m.Disabled = GetHalf(data, 2);
         m.Total = ReadSingleLittleEndian(data[4..]);
         m.BestAir = GetHalf(data, 8);
-        m.SlipAngle = GetHalf(data, 10);
-        m.SlideControl = m.SlipAngle > 0 ? 1 : 0;
-        m.CrashVelocity = Read(data, 12);
-        m.CrashSpin = Read(data, 18);
+        m.CrashVelocity = PoseCodec.Halves(data, 10);
+        m.CrashSpin = PoseCodec.Halves(data, 16);
         m.CrashYaw = Atan2(m.Orientation.Z.X, m.Orientation.Z.Z);
     }
 
@@ -162,7 +140,7 @@ public partial class RideCodec : RefCounted
         ReadOnlySpan<byte> data = packet;
         double length = GetHalf(data, 28), pull = GetHalf(data, 30), tension = GetHalf(data, 32);
         if (!(length is >= 0 and <= 20 && pull >= 0 && pull <= maxForce && tension is >= 0 and <= 1 &&
-            Read(data, 16).Length() <= 3 && Read(data, 22).Length() <= 3)) return false;
+            PoseCodec.Halves(data, 16).Length() <= 3 && PoseCodec.Halves(data, 22).Length() <= 3)) return false;
         return ValidBody(data[36..]) && ValidBody(data[(36 + Meta)..]) &&
             PoseCodec.ApplySpan(host, remote, schema | (uint)host.Kind, data[Header..split], blend, true) &&
             PoseCodec.ApplySpan(driver, local, schema | (uint)driver.Kind, data[split..], blend, true);
@@ -184,20 +162,10 @@ public partial class RideCodec : RefCounted
         PoseCodec.ApplySpan(driver, local, driverTag, b, blend, false);
         Restore(host, first);
         Restore(driver, second);
-        driver.Omega = driver.Rpm / (60 / Tau);
-        driver.BogLevel = data[Clock + 8] / 255d;
-        driver.Clutch = data[Clock + 9] / 255d;
-        driver.SettledDemand = data[Clock + 10] / 255d;
-        driver.Drift = data[Clock + 11] / 255d;
-        driver.SlideControl = data[Clock + 12] / 255d;
-        driver.RearBalance = (data[Clock + 14] & 1) != 0;
-        driver.Flying = (data[Clock + 14] & 2) != 0;
-        driver.TowLoad = data[Clock + 15] / 255d;
-        if (driver.Parked) driver.Rest = driver.Position;
         if (length > 0)
         {
-            pins[0] = Read(data, 22);
-            pins[1] = Read(data, 16);
+            pins[0] = PoseCodec.Halves(data, 22);
+            pins[1] = PoseCodec.Halves(data, 16);
             strap.Resting = length;
             strap.Pull = pull;
             strap.Tension = tension;

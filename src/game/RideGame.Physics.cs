@@ -21,7 +21,7 @@ public partial class RideGame
                 ++_syncTicks;
                 if (session is RoomRide room) room.finish(this);
                 else if (!session.link.hosting)
-                    session.prediction.step(session.pair(this), RideState.REST, air_assist, false);
+                    session.prediction.step(session.pair(this), RideState.REST, false);
             }
             return;
         }
@@ -81,7 +81,7 @@ public partial class RideGame
             session.controls = first;
             ReadLook(0, first);
             session.prediction.landscape = free ? landscape.obstacles : null;
-            session.prediction.step(pair, first, air_assist, session.last_pose > 0);
+            session.prediction.step(pair, first, session.last_pose > 0);
             if (session.last_pose > 0) pit.track(this, dt);
             if (free) atlas.StepTrails(this, dt);
             _rumble(0, Riders[0], session.last_impact, dt);

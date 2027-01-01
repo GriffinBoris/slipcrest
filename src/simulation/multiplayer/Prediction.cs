@@ -51,14 +51,13 @@ public partial class Prediction : RefCounted
         {
             return RideState.REST;
         }
-        m.air_assist = (sample[5] & 2) != 0;
         return RideState.decode_sample(sample);
     }
 
-    public void step(GArray pair, GArray inputs, bool assist, bool ready)
+    public void step(GArray pair, GArray inputs, bool ready)
     {
         if (pair[0].As<Machine>().sand is RideSand sand) sand.GuestStep(timeline.Sequence + 1);
-        timeline.Step(pair[0].As<Machine>().physics, pair[1].As<Machine>().physics, pair[0].As<Machine>().sand.soil, landscape, RideState.sample(inputs, assist), ready);
+        timeline.Step(pair[0].As<Machine>().physics, pair[1].As<Machine>().physics, pair[0].As<Machine>().sand.soil, landscape, RideState.sample(inputs), ready);
     }
 
     public bool reconcile(GArray pair, Tow tow, byte[] data, bool continuous)

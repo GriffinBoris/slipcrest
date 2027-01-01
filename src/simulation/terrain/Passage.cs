@@ -268,6 +268,9 @@ internal sealed class Passage
         return true;
     }
 
+    /// <summary>Whether a deck spans this place.</summary>
+    internal bool Deck(double x, double z) => Find(x, z, Behind, out var spot) && spot.High <= 0;
+
     /// <summary>The floor with its relief, carried on level under the walls.</summary>
     internal double Bed(double x, double z)
     {

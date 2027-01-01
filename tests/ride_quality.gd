@@ -68,11 +68,11 @@ func garage(g):
 		m.damage=.85
 		m.wheels[-1].bend=.86
 		m.step(DT,0.,0.,0.,0.,0.,false)
-		expect(m.limp and m.wheels[-1].failure and m.fault().contains("SERVICE"),"wear reports component failure")
+		expect(m.physics.Limp and m.wheels[-1].failure and m.fault().contains("SERVICE"),"wear reports component failure")
 		m.recover()
-		expect(m.limp and m.wheels[-1].failure,"recovery keeps mechanical wear")
+		expect(m.physics.Limp and m.wheels[-1].failure,"recovery keeps mechanical wear")
 		m.service()
-		expect(not m.limp and not m.wheels[-1].failure and not m.fault(),"service repairs failure")
+		expect(not m.physics.Limp and not m.wheels[-1].failure and not m.fault(),"service repairs failure")
 		g.customize("Build slot",1)
 		expect(g.riders[0].wheels[-1].psi==rear and not g.riders[0].wear,"pressure is per preset")
 		g.customize("Build slot",-1)
@@ -82,18 +82,20 @@ func garage(g):
 
 
 func hot_clutch():
-	# A stationary driven axle on a stand gives a repeatable slip load.
-	var m = MachineApi.Create(Soil.new(),spec.MachineRail)
+	# Full gas in a high gear against both brakes gives a repeatable slip load.
+	var soil := Soil.new()
+	var m = MachineApi.Create(soil,spec.MachineUtility)
 	m.equip([0,0,0,0,0,0,1,0])
+	m.spawn(Vector2.ZERO)
 	m.manual=true
-	m.throttle=1.
+	m.gear=4
 	for tick in 3600:
-		m._drive(DT,0.,false,0.)
-	expect(m.clutch_heat>.72 and m.fault().contains("CLUTCH HOT"),"sustained slip heats the clutch")
-	m.throttle=0.
+		m.step(DT,1.,1.,0.,0.,0.,true)
+		soil.settle(DT,88)
+	expect(m.physics.Heat>.72 and m.fault().contains("CLUTCH HOT"),"sustained slip heats the clutch, %.2f"%m.physics.Heat)
 	for tick in 2700:
-		m._drive(DT,0.,false,0.)
-	expect(m.clutch_heat==0. and not m.fault(),"lifting cools the plates")
+		m.step(DT,0.,0.,0.,0.,0.,false)
+	expect(m.physics.Heat==0. and not m.fault(),"lifting cools the plates")
 
 
 func settings(g):

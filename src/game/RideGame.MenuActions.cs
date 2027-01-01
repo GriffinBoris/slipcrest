@@ -255,24 +255,6 @@ public partial class RideGame
             layout = 3 - layout;
             resize();
         }
-        else if (label == "Air steering")
-        {
-            if (Renewed) return;
-            air_assist = !air_assist;
-            foreach (Variant mValue in riders)
-            {
-                Machine m = mValue.As<Machine>();
-                m.air_assist = air_assist;
-            }
-        }
-        else if (label == "Driving")
-        {
-            classic = !classic;
-            foreach (Variant mValue in riders)
-            {
-                mValue.As<Machine>().classic = classic || session.playing;
-            }
-        }
         else if (label == "Graphics")
         {
             high = !high;

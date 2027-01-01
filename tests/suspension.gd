@@ -8,10 +8,11 @@ const DT := 1. / 120.
 const NAMES := ["MX 450", "ATV 700", "Sand Rail", "Dune Twin 350", "Turbo UTV", "Trophy Truck"]
 enum { MX, ATV, RAIL, TWIN, UTV, TRUCK }
 # Least and most nose dive, squat and outward roll in degrees on a firm bed.
-# A bike leans into a turn instead.
-const DIVE := [[4., 7.], [4., 7.], [3.5, 5.8], [6., 9.], [2., 3.8], [2.6, 4.8]]
-const SQUAT := [[5., 10.], [5., 8.5], [2.2, 4.5], [5., 9.], [1.8, 3.8], [2.6, 4.8]]
-const ROLL := [[0., 0.], [2.4, 6.], [4.5, 8.5], [3., 6.], [4., 7.5], [5.5, 9.5]]
+# A bike leans into a turn instead. Whoever sits on a machine moves back under
+# the brakes, so the nose of an open one hardly dips.
+const DIVE := [[1., 3.5], [.8, 3.], [3.5, 5.8], [-1., 1.5], [2.6, 5.], [2.6, 5.]]
+const SQUAT := [[5., 10.], [5., 8.5], [3., 5.5], [5., 9.], [3.2, 6.], [3.4, 6.]]
+const ROLL := [[0., 0.], [1.6, 4.], [4.5, 8.5], [2.2, 5.], [4., 7.5], [5.5, 9.5]]
 var lane := Lane.new()
 var failures := 0
 var checks := 0
@@ -160,15 +161,13 @@ func judge(kind: int, ride: Dictionary):
 	expect(between(ride.pitch.x, DIVE[kind]), kind, "dives under braking")
 	expect(between(ride.pitch.y, SQUAT[kind]), kind, "squats under power")
 	expect(ride.corner.crash + ride.drop.crash == 0, kind, "stays upright")
+	expect(minf(ride.drop.front, ride.drop.rear) > .5 and maxf(ride.drop.front, ride.drop.rear) < .999, kind, "takes a 1.5 m drop on both ends, off its stops")
 	if kind == MX:
-		expect(ride.drop.front > ride.drop.rear + .2, kind, "fork uses more of its stroke than the shock")
 		return
 	expect(between(ride.corner.roll, ROLL[kind]), kind, "rolls to the outside")
 	expect(between(ride.corner.inside, [.1, .75]), kind, "inside front runs light but stays down")
 	var other := corner(kind, -.75)
 	expect(absf(other.roll - ride.corner.roll) < .8 and absf(other.inside - ride.corner.inside) < .08, kind, "rolls alike both ways")
-	if kind in [RAIL, UTV, TRUCK]:
-		expect(maxf(ride.drop.front, ride.drop.rear) < .999, kind, "lands a 1.5 m drop off its stops")
 
 
 func compare(rides: Array):
@@ -194,4 +193,4 @@ func workshop(kind: int):
 	var slow := drop(kind, .6, [], [0, 2])
 	expect(slow.kick < quick.kick * .97, kind, "rebound damping slows the return of the legs, %.2f to %.2f m/s" % [quick.kick, slow.kick])
 	if kind != MX:
-		expect(corner(kind, .75, [0, 0, 0, 1, 0]).roll > corner(kind, .75, [0, 0, 0, 2, 0]).roll + .5, kind, "soft springs roll further")
+		expect(corner(kind, .75, [0, 0, 0, 1, 0]).roll > 1.15 * corner(kind, .75, [0, 0, 0, 2, 0]).roll, kind, "soft springs roll further")

@@ -25,28 +25,29 @@ func _initialize():
 		climb(s, speed)
 	s.grade = 0.
 	var flat := climb(s, 23.)
-	expect(flat > 8., "fast throttle snap on level sand")
+	expect(flat.x > 8., "fast throttle snap on level sand")
 	s.grade = .38
+	var loose := climb(s, 23.)
 	var easy := climb(s, 23., true)
 	s.loose = .10
 	var firm := climb(s, 23.)
-	expect(easy < 5. and firm < 8., "roll-on and compacted ground retain bite")
+	expect(easy.x < 5. and firm.y < .8 * loose.y, "roll-on and compacted ground retain bite")
 	s.loose = .83
 	for rear_brake in [true, false]:
 		s.reseed(0)
 		var m = MachineApi.Create(s)
 		m.spawn(Vector2.ZERO)
-		var peak := 0.
 		for i in 90:
 			m.step(DT, 1., float(not rear_brake), 0., 0., 0., rear_brake)
 			s.settle(DT)
-			peak = maxf(peak, maxf(m.climb_load, m.spinup))
-		expect(peak == 0., "no surge under either brake")
+		var pace: float = m.v.dot(m.basis.z)
+		expect(pace < (1.6 if rear_brake else .3), "no surge under either brake, %.2f m/s" % pace)
 	print("Hill drive: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
 
-func climb(s: Hill, speed: float, gradual := false) -> float:
+# The most the tread outruns the machine in the first second and its mean in the third.
+func climb(s: Hill, speed: float, gradual := false) -> Vector2:
 	s.reseed(0)
 	var m = MachineApi.Create(s)
 	m.spawn(Vector2.ZERO)
@@ -81,4 +82,4 @@ func climb(s: Hill, speed: float, gradual := false) -> float:
 		expect(pulling > 20 and kick > 3., label + "spins and throws sand while pulling")
 		if s.grade > .3:
 			expect(settled > 6. and settled < 13., label + "sustains controlled shear")
-	return peak
+	return Vector2(peak, settled)

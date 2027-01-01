@@ -8,11 +8,11 @@ public partial class FriendPose : RefCounted
 {
     // The low nibble identifies the model. A schema change also invalidates
     // historical terrain sweeps using a different ground or contact solver.
-    public const int PREVIOUS_MAGIC = 0x53435070;
-    public const int MAGIC = 0x53435080;
+    public const int PREVIOUS_MAGIC = 0x53435080;
+    public const int MAGIC = 0x53435090;
     public const double LIMIT = 32768.0;
     public const int WHEEL_WORDS = 18;
-    public const int RUT_WORD = 30;
+    public const int RUT_WORD = 32;
 
     public static int byte_count(Machine m)
     {

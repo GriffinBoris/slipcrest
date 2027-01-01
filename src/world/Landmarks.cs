@@ -130,8 +130,11 @@ public partial class Landmarks : Node3D
         foreach (var site in Sites)
             if (site.Clear > 0 && at.DistanceTo(site.At) < site.Clear + reach) return true;
         foreach (var passage in passages)
+        {
+            if (passage.Deck(x, z)) return true;
             foreach (var mouth in passage.Mouths)
                 if (at.DistanceTo(mouth) < Approach + reach) return true;
+        }
         return Covered(x, z, reach, passages, solids, ground);
     }
 

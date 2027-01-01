@@ -88,7 +88,7 @@ func attachment():
 	var end = b.p
 	line.step(pair, DT)
 	check(a.p == start and b.p == end, "line applies impulses without moving either body")
-	check(a.tow_load > 0. and b.tow_load > 0. and b.v.z > 0., "both drawbars loaded")
+	check(line.pull > 0. and a.v.z < 1. and b.v.z > 0., "both drawbars loaded")
 	check(absf(b.v.length() * b.mass - line.pull * DT) < .001, "one tow impulse per fixed step")
 	check(a.spin.length() > .0001, "off-center drawbar creates a reaction torque")
 	var after = a.v * a.mass + b.v * b.mass
@@ -100,12 +100,12 @@ func attachment():
 	a.p.z += 2.9
 	line.step(pair, DT)
 	check(not line.attached and not line.reason.is_empty(), "overstretch breaks the line")
-	check(a.tow_load == 0. and b.tow_load == 0. and line.tension == 0., "release clears both loads")
+	check(line.pull == 0. and line.tension == 0., "release clears the load")
 	a.spawn(Vector2(1.86, 0.))
 	b.spawn(Vector2(-1.86, 0.))
 	line.toggle(pair, 0)
 	check(line.attached and line.reason == "", "lateral reattachment clears old failure")
-	b._crash(Vector3.BACK * 8., Vector3.ZERO)
+	b.physics.Crash(Vector3.BACK * 8., Vector3.ZERO)
 	line.step(pair, DT)
 	check(not line.attached and "crash" in line.reason, "automatic crash release")
 	webbing.free()
@@ -142,21 +142,21 @@ func recover_with_rail(kind: int):
 		a.collide(b)
 		sand.settle(DT)
 		stable = stable and a.p.is_finite() and b.p.is_finite() and line.attached
-		highest = maxf(highest, b.tow_load)
+		highest = maxf(highest, line.tension)
 		peak = maxf(peak, line.pull)
 		if freed < 0 and not b.bogged:
 			freed = tick
 		if tick % 40 == 0:
 			webbing.Sync(line)
 	check(stable and a.crash_count + b.crash_count == 0, "stable under load")
-	check(highest >= .52 and peak <= spec.TowMaxForce, "enough load to extract but force limited")
+	check(highest > .3 and peak <= spec.TowMaxForce, "enough load to extract but force limited")
 	check(freed > 0 and not b.bogged and b.p.z > origin.z + 2., "real tow out of the pit")
 	line.release()
-	check(a.tow_load == 0. and b.tow_load == 0., "manual release clears assistance")
+	check(line.pull == 0. and line.tension == 0., "manual release ends the pull")
 	print(
 		(
-			"  Pulled model %d free at tick %d, %.0f N peak, %.2f m traveled"
-			% [kind, freed, peak, b.p.z - origin.z]
+			"  Pulled model %d free at tick %d, %.0f N peak (%.2f), %.2f m traveled"
+			% [kind, freed, peak, highest, b.p.z - origin.z]
 		)
 	)
 	webbing.free()

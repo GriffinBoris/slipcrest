@@ -109,7 +109,7 @@ func setup(m, phase: int):
 		m.v = Vector3(0.,4.,13.)
 	elif phase == 2:
 		m.p += Vector3.UP * 1.5
-		m.basis = m.basis.rotated(Vector3.BACK,1.1)
+		m.basis = m.basis.rotated(Vector3.BACK,1.9)
 		m.spin = Vector3(0.,0.,6.)
 		m.v = Vector3(13.,0.,0.)
 	elif phase == 3:
@@ -180,9 +180,9 @@ func drive(ms: int, loss: int, kind: int, pair: bool, errors: Errors, late_error
 		var input := DIG if t < 135 else GAS if t < 804 or (t >= 1080 and t < END) else IDLE
 		if pair:
 			if t < END + 120:
-				pred.step(pair_b,input,true,ready)
+				pred.step(pair_b,input,ready)
 			if t%3 == 0:
-				link.send(t,"input",pred.append_history(RideStateApi.request(input,true,0,0,receiver)),t)
+				link.send(t,"input",pred.append_history(RideStateApi.request(input,0,0,receiver)),t)
 		if not pair and t == JOIN:
 			for frame in history:
 				frame[0] = 0

@@ -54,7 +54,7 @@ func sweep(terrain: Sand, option: int):
 	var steer_only := true
 	var upper: Transform3D = r.bar.get_node("Steering").transform
 	for i in 17:
-		m.steer = -.54 + 1.08 * i / 16.
+		m.physics.BarInput = i / 8. - 1.
 		for w in m.wheels:
 			w.compression = lerpf(-w.sag, w.travel, i / 16.)
 			w.angle = i * .65

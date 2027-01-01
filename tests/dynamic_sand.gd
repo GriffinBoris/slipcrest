@@ -99,7 +99,7 @@ func rail_pass(s: Pad, gas: float, path: PackedVector3Array) -> float:
 		for wheel in m.wheels:
 			if not wheel.front and wheel.contact:
 				cut = maxf(cut, -s.offset(wheel.hit.x, wheel.hit.z))
-		error = maxf(error, absf(m.rut_depth - cut))
+		error = maxf(error, absf(m.physics.RutDepth - cut))
 		var rear: Tire = m.wheels.back()
 		ordinary = ordinary and not m.digging and not m.bogged and m.disabled <= 0.
 		if first and rear.contact and tick > 14 and tick < 135:

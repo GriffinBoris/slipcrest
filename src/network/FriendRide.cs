@@ -283,7 +283,7 @@ public partial class FriendRide : RefCounted
         else
         {
             int action = commands.Count != 0 ? commands[0].AsInt32() : 0;
-            byte[] request = RideState.request(idle ? RideState.REST : controls, g.air_assist, action, serial + (action > 0 ? 1 : 0), link.soil);
+            byte[] request = RideState.request(idle ? RideState.REST : controls, action, serial + (action > 0 ? 1 : 0), link.soil);
             request = prediction.append_history(request);
             link.transmit(request, idle);
         }
@@ -405,7 +405,6 @@ public partial class FriendRide : RefCounted
         if (data.Length == 16)
         {
             controls = parsed;
-            remote.air_assist = (data[5] & 2) != 0;
         }
         last_pose = now;
         link.soil.acknowledge((RideSand)g.sand, (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12)), data[7] != 0);

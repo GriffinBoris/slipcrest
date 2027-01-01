@@ -225,7 +225,7 @@ public partial class SandSimulation
 
     private void Splat(Vector2 at, double amount)
     {
-        if (_surface != null) at = Tumble(at);
+        at = Tumble(at);
         var i = (Vector2I)at.Floor();
         var f = at - (Vector2)i;
         Transfer(i, amount * (1 - (double)f.X) * (1 - (double)f.Y));

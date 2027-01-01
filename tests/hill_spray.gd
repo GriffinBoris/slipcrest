@@ -118,7 +118,7 @@ func powerslide(s: Sand, side: float):
 		if tick % 4 != 3:
 			continue
 		spray.Sync(m.physics, m.sand.soil, m.sand.revision, DT * 4., true)
-		if m.powerslide < .8 or absf(m.wheels.back().lateral_slip) < 2.:
+		if m.physics.Powerslide < .8 or absf(m.wheels.back().lateral_slip) < 2.:
 			continue
 		var left = m.basis.x.slide(Vector3.UP).normalized()
 		outward += left.dot(spray.Throw(1)) * side
@@ -165,7 +165,7 @@ func isolated_wheel(s: Sand):
 		spray.LoadedWheels(m.physics, m.sand.soil)
 		var kick: Vector3 = spray.Side(1)
 		expect(kick.x * side > 3. and kick.z < 0., "powered sidewall throws outward and back")
-	m.rut_depth = .65
+	m.physics.RutDepth = .65
 	rear.hit.y -= .65
 	rear.roost = Vector3(0., 4., -5.)
 	spray.LoadedWheels(m.physics, m.sand.soil)

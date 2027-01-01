@@ -5,10 +5,26 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Vehicles;
 
-/// <summary>The new driving physics. An engine, two brakes, springs, one tire rule and
-/// a rider push on the machine, each the same way at any speed and in any slide.</summary>
+/// <summary>How a machine drives. An engine, two brakes, springs, one tire rule and a
+/// rider push on it, each the same way at any speed and in any slide.</summary>
 public partial class VehicleDynamics
 {
+    // Hands and feet on the controls. Drift is the lever that holds the rear wheels.
+    public double Throttle { get; set; }
+    public double Brake { get; set; }
+    public double Drift { get; set; }
+    public double BarInput { get; set; }
+    public double PitchInput { get; set; }
+    public double LeanInput { get; set; }
+    public double Tuck { get; set; }
+    public double Steer => BarInput * Handlings[_kind].Lock;
+    // What the camera, the spray, the rider's pose and the score read.
+    public double SlipAngle { get; set; }
+    public double SlideControl { get; set; }
+    public double Powerslide { get; set; }
+    public double FrontHold { get; set; }
+    public double SideLoad { get; set; }
+
     // One row for each machine. Lock is how far the bars turn the front wheel. Edge is
     // how well the front tire holds sideways, against what it holds ahead, and Tail the
     // same for the rear one. The further Tail is above Edge, the wider the machine turns
@@ -29,55 +45,50 @@ public partial class VehicleDynamics
     // Reach is how far a leaning rider moves the centre of mass of the whole to the
     // front or the back, and Hang how far to a side, in metres. Hold is the strongest
     // torque they keep a machine on two wheels upright with, as a share of its weight
-    // on its height. Throw is how hard they turn it in the air, in rad/s², and Whirl
-    // the fastest, in rad/s.
+    // on its height.
     private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Fold, double Give, double Swing,
         double Brace, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
-        double Reach, double Hang, double Hold, Vector3 Throw, double Whirl);
+        double Reach, double Hang, double Hold);
     private static readonly Handling[] Handlings =
     [
-        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4, new(16, 7, 9), 5),
-        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0, new(11, 5, 6), 3.8),
-        new(.47, .92, 1.78, .97, 60, .012, 1.6, .5, 1, 0, 1, 700, .6, 250, 620, 0, 0, 0, new(2, 1.5f, 1.5f), .9),
-        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0, new(13, 6, 7), 4.4),
-        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0, new(1.5f, 1.1f, 1.1f), .75),
-        new(.45, .75, 1.5, .8, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0, new(1.1f, .8f, .8f), .6)
+        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
+        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
+        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0),
+        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
+        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
+        new(.45, .75, 1.5, .86, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
+    ];
+
+    // What the stick does in the air, one row for each machine. Throw is how hard it turns
+    // the machine over, round and to a side, in rad/s², and Whirl the fastest, in rad/s.
+    // Nose and Catch are how soon a turn of the nose and a tilt end close to upright. Tilt
+    // is how much of a turn of the nose tilts the machine as well, and Drag what a quick
+    // turn loses more than a slow one. Room is how high up a cage must be before all of
+    // that takes hold, in metres. So it flips off a jump, but a stick held over in the
+    // whoops does not throw it on its roof, and one that rolls over the ground rolls on.
+    private readonly record struct Flight(Vector3 Throw, double Whirl, double Nose, double Catch, double Tilt, double Drag, double Room);
+    private static readonly Flight[] Flights =
+    [
+        new(new(16, 7, 9), 5, 9, 9, 1, 0, 0),
+        new(new(12, 5, 6.4f), 4, 6, 6, 1, 0, 0),
+        new(new(25, 3.6f, 20), 6, 1.5, 9, .25, 1.5, 2.5),
+        new(new(13, 6, 7), 4.4, 7, 7, 1, 0, 0),
+        new(new(23, 3.1f, 18), 5.7, 1.1, 8, .25, 1.5, 2.5),
+        new(new(18, 2.5f, 16), 5, .8, 6, .25, 1.5, 2.5)
     ];
     // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;
     // Revs above idle at which the centrifugal clutch holds all the engine gives.
     private const double Engage = 520;
 
-    /// <summary>Runs the old driving physics.</summary>
-    public bool Classic
+    // These readings all follow from the motion and the controls.
+    internal void Observe()
     {
-        get => _classic;
-        set
-        {
-            if (_classic == value) return;
-            _classic = value;
-            // The two keep different things in there.
-            foreach (var w in _wheels) w.stand = default;
-        }
-    }
-    private bool _classic = true;
-
-    private void Ride(SandSimulation sand, double dt, double gas, double stop, double turn, double pitch,
-        double roll, bool lever)
-    {
-        _dt = dt;
-        _mass = Mass;
-        _speed = Velocity.Dot(Orientation.Z);
-        Handle(gas, stop, turn, pitch, roll, lever);
-        Roll(sand, Engine());
-
-        // Readings for the camera, the spray, the rider's pose and the score.
         var nose = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
         SlipAngle = Contacts == 0 ? 0 : Atan2(Velocity.Dot(Vector3.Up.Cross(nose)), Max(2, Velocity.Dot(nose)));
         SlideControl = Smooth(.1, .5, Abs(SlipAngle));
         Powerslide = SlideControl * Smooth(.18, .65, Throttle);
-        FrontHold = Contacts == 0 ? 0 : Max(0, Throttle) * Brake * (1 - Smooth(2, 6, Abs(_speed)));
-        SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
+        FrontHold = Contacts == 0 ? 0 : Max(0, Throttle) * Brake * (1 - Smooth(2, 6, Abs(Velocity.Dot(Orientation.Z))));
     }
 
     // Hands and feet take a moment to follow the player. Nothing else stands
@@ -87,7 +98,6 @@ public partial class VehicleDynamics
         ref readonly var handling = ref Handlings[_kind];
         // At a standstill the brake turns into reverse.
         double back = Grounded && !ClutchPressed ? Max(0, 1 - 5 * gas) * (1 - Smooth(.1, .5, _speed)) : 0;
-        Reverse = back * stop > .1;
         gas -= stop * back * Clamp(1 + _speed / 7, 0, 1);
         Throttle = Mathf.MoveToward(Throttle, gas, _dt * (gas > Throttle ? ThrottleRate : 6));
         Brake = Mathf.MoveToward(Brake, stop * (1 - back), _dt * 9);
@@ -95,7 +105,6 @@ public partial class VehicleDynamics
         PitchInput = Mathf.MoveToward(PitchInput, pitch, _dt * 5);
         LeanInput = Mathf.MoveToward(LeanInput, roll, _dt * 6);
         BarInput = Mix(BarInput, -turn, 1 - Exp(-_dt * 10));
-        Steer = BarInput * handling.Lock;
         Tuck = Mix(Tuck, Clamp(Abs(_speed) / 35 + pitch * .38, 0, 1), _dt * 6);
         // Whoever sits in a cage has no weight to throw about. They hold the wheel on the
         // inside of the turn with a brake of its own, and its pull goes to the other one.
@@ -119,14 +128,14 @@ public partial class VehicleDynamics
 
     // The gas opens the engine, and what the crank gives reaches the axle through
     // a clutch that slips until the revs have come up.
-    private double Engine()
+    private double Engine(SandSimulation sand)
     {
         var rear = _wheels[^1];
         double axle = 0, spread = 0, direction = Throttle < 0 ? -1 : 1;
         // Nobody balances four wheels on two. A nose that keeps coming up takes the
         // hand off the gas, unless they mean to lift it.
         double risen = _quad ? Rearing(Surface.Normalized()) / .6 - 1 : 0;
-        double gas = Abs(Throttle) * (1 - Clamp(risen, 0, 1) * (1 - Abs(Meant(PitchInput))));
+        double gas = Abs(Throttle) * (1 - Clamp(risen, 0, 1) * (1 - Max(0, -Meant(PitchInput))));
         // Nor can anybody in a cage lean over the front wheels to hold it on the brake. They
         // ease the gas as it gets away.
         if (Caged) gas *= 1 - _pedal * Min(1, Abs(_speed) / 4);
@@ -159,7 +168,7 @@ public partial class VehicleDynamics
         double limit = Handlings[_kind].Drive * Pull * (Mass + EngineInertia * geared * geared) / geared;
         // Part open, a throttle chokes the engine more the faster it turns, so a
         // steady gas keeps a steady pace.
-        double air = gas / (gas + (1 - gas) * Omega / (2 * Idle));
+        double air = Snorkel(sand) * gas / (gas + (1 - gas) * Omega / (2 * Idle));
         double burn = ShiftDelay > 0 ? 0 : air * Breath(gas, coupled) * Min(limit, Crank(Omega, Watts)) * (1 - Smooth(9330, 10250, Rpm));
         double drag = (.1 * (1 - gas) + .02) * limit * (Omega - Idle) / TorquePeak;
         Omega += (burn - drag) * _dt / EngineInertia;
@@ -194,7 +203,7 @@ public partial class VehicleDynamics
             Boost = Mix(Boost, target, 1 - Exp(-_dt * response));
             output = Delivery(Boost, Induction, Turbo);
         }
-        if (!_wear) return output;
+        if (!Wear) return output;
         double slipping = Smooth(85, 540, Abs(Omega - coupled)) * Clutch * gas;
         Heat = Clamp(Heat + _dt * (.087 * slipping - .049 - .03 * Smooth(6, 26, Abs(_speed))), 0, 1);
         if (Cutout > 0) return 0;
@@ -205,7 +214,7 @@ public partial class VehicleDynamics
     // What a rider does with their body. On the ground they can only move their
     // weight and keep the machine upright. In the air they turn it. One passes
     // into the other as the ground stops carrying the machine.
-    private void Steady(Vector3 local)
+    private void Steady(Vector3 local, double high)
     {
         ref readonly var handling = ref Handlings[_kind];
         var basis = Orientation;
@@ -225,14 +234,17 @@ public partial class VehicleDynamics
         // that leaves them they use against a nose or a tail that comes up, a hand's
         // breadth for every degree or two. And they sit so that both wheels carry,
         // back when the brakes push and, in a turn, forward when the engine does,
-        // far over a front brake that has to hold it.
+        // far over a front brake that has to hold it. On a straight, unless they mean
+        // to lift the nose, they also lean into a pull that is a quarter stronger than
+        // the machine holds down by itself, and then a little further over the bars.
         // One thumb steers and leans, so a little of one within the other is not meant.
         var plane = Surface.Normalized();
         double down = Max(.3 * weight, ground.Dot(plane)), push = ground.Dot(basis.Z) / down;
         double meant = Meant(PitchInput * (1 - .6 * Abs(BarInput)));
+        double hard = (1 - Abs(BarInput)) * (1 + Min(0, meant)) * Max(0, Com * push + 1.25 * _wheels[^1].anchor.Z);
         double shift = handling.Reach * meant + (1 - .55 * Abs(meant)) * Rearing(plane)
-            + (1 - Abs(meant)) * Com * push * (push < 0 ? 1 : Abs(BarInput) + 2 * Brake);
-        shift = Clamp(shift, -handling.Reach, handling.Reach);
+            + (1 - Abs(meant)) * Com * push * (push < 0 ? 1 : Abs(BarInput) + 2 * Brake) + hard;
+        shift = Clamp(shift, -handling.Reach, handling.Reach + Min(hard, .3 * handling.Reach));
         Moment -= (basis.X.Cross(ground).Normalized() * (float)shift).Cross(ground);
         if (handling.Hang > 0)
         {
@@ -265,14 +277,17 @@ public partial class VehicleDynamics
         // a hand in it. Bars that turn the nose tilt the machine as well, as a
         // spinning front wheel does, less the further it already lies over that way.
         // Close to upright a rider catches a tilt and a turn of the nose much
-        // sooner, half as soon while they lean on purpose.
-        double bars = Shaped(BarInput);
+        // sooner, half as soon while they lean on purpose. Close to the ground the stick
+        // does nothing to a cage.
+        ref readonly var flight = ref Flights[_kind];
+        double room = flight.Room > 0 ? Clamp(high / flight.Room, 0, 1) : 1, bars = Shaped(BarInput);
         bars += Abs(bars) * basis.X.Y;
-        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - bars));
-        double caught = handling.Throw.Z * (1 - .5 * Abs(LeanInput)) * Pow(Max(0, basis.Y.Y), 4);
-        var fading = Vector3.One * (float)Fade + held.Abs() * (handling.Throw / (float)handling.Whirl - Vector3.One * (float)Fade)
-            + new Vector3(0, 1, 1) * (float)caught;
-        var turning = Inertia * (held * handling.Throw - local * fading) * (float)(1 - footing);
+        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - flight.Tilt * bars)) * (float)room;
+        double free = 1 - .5 * Abs(LeanInput), level = Pow(Max(0, basis.Y.Y), 4);
+        var caught = new Vector3(0, (float)(flight.Nose * free * level), (float)(flight.Catch * Max(.15, room) * free * level));
+        double fade = Fade + flight.Drag * room * local.Length();
+        var fading = Vector3.One * (float)fade + held.Abs() * (flight.Throw / (float)flight.Whirl - Vector3.One * (float)fade) + caught;
+        var turning = Inertia * (held * flight.Throw - local * fading) * (float)(1 - footing);
         Moment += basis * (turning + local.Cross(Inertia * local));
 
         double incline = Asin(Clamp(basis.Z.Dot(plane), -1, 1));

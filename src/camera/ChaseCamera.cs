@@ -67,7 +67,7 @@ public partial class ChaseCamera : Camera3D
             if (planar.LengthSquared() > 4) return Atan2(planar.X, planar.Z);
             return initialized ? heading : yaw;
         }
-        double slide = Max(body.SlideControl, body.PowerOversteer);
+        double slide = body.SlideControl;
         return slide > 0 && mode != 2 ? Mathf.LerpAngle(yaw, Atan2(planar.X, planar.Z), .58 * slide) : yaw;
     }
 
@@ -147,8 +147,8 @@ public partial class ChaseCamera : Camera3D
         var eye = body.Kind switch
         {
             4 => new Vector3(.342f, .857f, .011f),
-            5 => new Vector3(.38f, .849f, .102f),
-            _ => body.Caged ? new Vector3(0, .735f, .012f) : new Vector3(0, .952f, -.062f)
+            5 => new Vector3(.38f, .908f, .102f),
+            _ => body.Caged ? new Vector3(0, .86f, .012f) : new Vector3(0, .952f, -.062f)
         };
         double load = Clamp(body.Velocity.Y * .002 - body.Impact * .049 - body.SurfacePulse * .017, -.06, .042);
         _travel = initialized && shake ? Mix(_travel, load, 1 - Exp(-dt * 11)) : 0;

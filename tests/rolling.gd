@@ -25,7 +25,12 @@ func _initialize():
 	var afoot := 0
 	for kind in CAGED:
 		for speed in [14., 20., 28.]:
+			skid(kind, speed)
 			afoot += tumble(kind, speed)
+			for thrown in [[.6, 4.], [.8, 4.], [.8, 5.], [1., 5.]]:
+				away(kind, speed, thrown[0], thrown[1])
+		plunge(kind, 1.)
+		plunge(kind, -1.)
 		capsized(kind)
 		downhill(kind)
 		wrecked(kind)
@@ -50,7 +55,7 @@ func machine(kind: int, loose := .82):
 # Joules for every kilogram.
 func energy(m) -> float:
 	var local: Vector3 = m.basis.transposed() * m.spin
-	return .5 * (m.v.length_squared() + local.dot(m.inertia * local) / m.mass) + 9.81 * m.p.y
+	return .5 * (m.v.length_squared() + local.dot(m.physics.Inertia * local) / m.mass) + 9.81 * m.p.y
 
 
 # How far the skid plate or the roof is under the sand.
@@ -64,12 +69,26 @@ func buried(m) -> float:
 	return deep
 
 
-# Broadside into loose sand. Returns whether it drove on.
+# Broadside on flat sand its tires slide before they trip it.
+func skid(kind: int, speed: float):
+	var m = machine(kind)
+	m.v = Vector3(speed, 0., 0.)
+	var lean := 0.
+	for i in 360:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		m.sand.settle(DT)
+		lean = maxf(lean, m.basis.y.angle_to(Vector3.UP))
+	expect(lean < .6 and m.crash_count == 0 and m.v.length() < .5 * speed, kind, "broadside at %d m/s it leans by %.0f degrees and slows to %.0f m/s" % [speed, rad_to_deg(lean), m.v.length()])
+
+
+# Thrown over, broadside into loose sand. Returns whether it drove on.
 func tumble(kind: int, speed: float) -> int:
 	var m = machine(kind)
 	var twin = machine(kind)
 	for each in [m, twin]:
+		each.p.y += .8
 		each.v = Vector3(speed, 0., 0.)
+		each.spin = Vector3(0., 0., -5.)
 	var caged: bool = kind in CAGED
 	var before := energy(m)
 	var lowest := before
@@ -106,8 +125,9 @@ func tumble(kind: int, speed: float) -> int:
 		NAMES[kind], speed, turned / TAU, high, deep, regained, before, ", lies still" if m.crash_count else ", drives on"])
 	expect(m.p == twin.p and m.basis == twin.basis and m.v == twin.v, kind, "repeats a roll exactly")
 	expect(turned > 1.5, kind, "goes over at %d m/s" % speed)
-	# Springs, tires and sand give back what they took and no more.
-	expect(regained < 8., kind, "gains no energy at %d m/s" % speed)
+	# Springs, tires and sand give back what they took and no more. That is what a
+	# fall of a metre brings, or at speed a small part of what it came with.
+	expect(regained < maxf(9.81, .04 * before), kind, "gains no energy at %d m/s, %.1f of %.0f J/kg" % [speed, regained, before])
 	expect(deep < .35 and high < 3., kind, "stays on the sand at %d m/s" % speed)
 	expect(marks <= 4, kind, "fits its marks into one tick, %d" % marks)
 	if not caged:
@@ -121,6 +141,47 @@ func tumble(kind: int, speed: float) -> int:
 		m.sand.settle(DT)
 	expect(m.v.length() > 6., kind, "drives on after a roll")
 	return 1
+
+
+# Full gas on the spot where a roll ended. The sand its tires throw under its own belly
+# never lifts it as high as it fell from.
+func away(kind: int, speed: float, up: float, turn: float):
+	var m = machine(kind)
+	m.p.y += up
+	m.v = Vector3(speed, 0., 0.)
+	m.spin = Vector3(0., 0., -turn)
+	var from: float = m.p.y
+	var high := 0.
+	var left := 240
+	for i in 1680:
+		if m.can_rise:
+			m.get_up()
+		var still: bool = m.basis.y.y > .9 and m.v.length() < .3 and i > 240
+		var on: bool = left < 240 or still or i >= 1440
+		m.step(DT, 1. if on else 0., 0., 0., 0., 0., false)
+		m.sand.settle(DT)
+		if on:
+			high = maxf(high, m.p.y)
+			left -= 1
+			if not left:
+				break
+	expect(high < from, kind, "falls from %.1f m and drives on at %.1f m" % [from, high])
+
+
+# Straight down on its nose or its tail. Its wheels push from the first centimetre they
+# are in the sand, so the blow is no harder than the fall.
+func plunge(kind: int, way: float):
+	var m = machine(kind)
+	m.basis = Basis(Vector3.RIGHT, way * PI / 2.)
+	m.p.y = 3.5
+	m.v = Vector3(0., -3., 0.)
+	var hardest := 0.
+	for i in 120:
+		var falling: float = m.v.y
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		m.sand.settle(DT)
+		hardest = maxf(hardest, (m.v.y - falling) / DT / 9.81)
+	expect(hardest > 5. and hardest < 20., kind, "lands on its %s with %.0f g" % ["nose" if way > 0. else "tail", hardest])
 
 
 # Upside down with some way on it slides, digs its cage in and stops. Only

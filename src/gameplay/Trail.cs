@@ -8,7 +8,7 @@ namespace Slipcrest.Gameplay;
 /// are horizontal, so climbing cannot move a gate past a rider.</summary>
 internal sealed class Trail
 {
-    // In the order of the survey. A track without a name here goes by its number.
+    // In the order of the survey. Tracks behind the last name are only worn into the ground.
     private static readonly string[] Names =
     [
         "Calloway Climb", "Crest Line", "Lake Road", "Mesa Gate", "Slot Run", "South Dunes", "Beach Run South",
@@ -30,10 +30,10 @@ internal sealed class Trail
         if (bytes.Length < 8) throw new InvalidDataException("Missing track survey. Run python3 tools/island/bake.py");
         var counts = MemoryMarshal.Cast<byte, int>(bytes);
         var points = MemoryMarshal.Cast<byte, Vector3>(bytes[(4 * (1 + counts[0]))..]);
-        // The room beacon has a bit for each of the first 24.
-        var trails = new Trail[Min(counts[0], TrailBook.Most)];
+        // The room beacon has a bit for each of them.
+        var trails = new Trail[Min(counts[0], Min(Names.Length, TrailBook.Most))];
         for (int i = 0, at = 0; i < trails.Length; at += counts[++i])
-            trails[i] = new(i < Names.Length ? Names[i] : $"Track {i + 1}", points.Slice(at, counts[1 + i]));
+            trails[i] = new(Names[i], points.Slice(at, counts[1 + i]));
         return trails;
     }
 
