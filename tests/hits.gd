@@ -114,6 +114,8 @@ func room():
 	expect(r.moved > 25 and r.differ == 0 and r.sums == 1, "everybody in a room finds the same stones in the same place")
 	expect(r.quiet < 480, "the last of them is known four seconds after the last push")
 	expect(r.most < 160 and r.rate < 3000., "stones take little of a frame")
+	r = lab.Stranger()
+	expect(r.told == 2 and r.read and r.moved == 1 and r.kept == 1, "a stone that this island does not have is not kept, %s" % r)
 
 
 # A guest rides through loose stones ahead of its host, over wires that deliver late and by turns.

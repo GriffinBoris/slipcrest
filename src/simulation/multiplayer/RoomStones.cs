@@ -23,6 +23,7 @@ internal sealed class RoomStones
     private uint _said;
     /// <summary>The same for two riders who know the same of every stone.</summary>
     internal uint Sum { get; private set; }
+    internal int Count => _last.Count;
 
     private static uint Mix(uint name, (uint Stamp, ushort Owner) last)
     {
@@ -91,8 +92,9 @@ internal sealed class RoomStones
             // A newcomer has to learn the time of the room first.
             if (stamp == 0 || stamp > now + 240) continue;
             if (_last.TryGetValue(name, out var last) && (stamp < last.Stamp || stamp == last.Stamp && owner <= last.Owner)) continue;
+            if (rubble == null || !StoneCode.Read(rubble, row[6..], out var stone)) continue;
             Keep(name, (stamp, owner));
-            if (rubble != null && StoneCode.Read(rubble, row[6..], out var stone)) rubble.Put(stone);
+            rubble.Put(stone);
         }
         return size;
     }

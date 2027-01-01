@@ -107,6 +107,20 @@ public partial class HitsFixture
         };
     }
 
+    /// <summary>What somebody keeps of a list with a stone that lies on both islands and one that only lies there.</summary>
+    public Report Stranger()
+    {
+        using RoomSand here = new() { authority = true }, there = new() { authority = true };
+        Strew(here, "stone0", 2, 4, .2);
+        Strew(there, "stone0", 6, 4, .2);
+        foreach (int stone in (int[])[2, 30]) Shove(there.soil.Rubble!, stone, Vector3.Up * 3);
+        for (int i = 0; i < 10; i++) there.settle(Dt);
+        var frame = new byte[RoomStones.Largest];
+        int size = there.Stones.Encode(there.soil.Rubble, 2, 100, _ => true, false, frame);
+        int read = here.Stones.Receive(here.soil.Rubble, 100, frame.AsSpan(0, size));
+        return new() { ["told"] = frame[4], ["read"] = read == size, ["moved"] = here.soil.Rubble!.Stones.Length, ["kept"] = here.Stones.Count };
+    }
+
     /// <summary>How far the stones of two riders are apart, in metres, and how many of them have moved.</summary>
     public Report Compare(Sand a, Sand b)
     {
