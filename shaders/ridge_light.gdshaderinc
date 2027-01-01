@@ -29,7 +29,7 @@ vec3 weathered(vec3 c){
 #endif
 
 void light(){
-	float gain=LIGHT_IS_DIRECTIONAL?rim_visibility*SUN_GAIN:1.;
+	float open=clamp(rim_visibility,0.,1.),gain=LIGHT_IS_DIRECTIONAL?open*SUN_GAIN:1.;
 	float nl=dot(NORMAL,LIGHT);
 	vec3 lamp=LIGHT_COLOR*(gain*ATTENUATION/PI);
 #ifdef THIN_LEAVES
@@ -53,7 +53,7 @@ void light(){
 	// the sun cannot reach, most of all the undersides. In the shade of a
 	// mountain the sand is dark too.
 	if(LIGHT_IS_DIRECTIONAL){
-		float down=(.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y)*mix(SHADED_GROUND,1.,rim_visibility)*mix(.45,1.,ATTENUATION);
+		float down=(.5-.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y)*mix(SHADED_GROUND,1.,open)*mix(.45,1.,ATTENUATION);
 		DIFFUSE_LIGHT+=LIGHT_COLOR*(SUNLIT_GROUND*(down/PI));
 	}
 #endif

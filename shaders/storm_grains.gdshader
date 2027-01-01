@@ -24,7 +24,7 @@ vec3 parted(vec3 p,vec3 way){
 	float along=dot(off,way);
 	vec3 aside=off-way*along;
 	float reach=smoothstep(-2.6,-.4,along)*(1.-smoothstep(.8,5.,along)),r=dot(aside,aside);
-	return p+aside*(sqrt((r+.95*reach)/max(r,1e-4))-1.)*step(1e-4,r)*(1.-smoothstep(4.,9.,r));
+	return p+aside*(sqrt(max(0.,(r+.95*reach)/max(r,1e-4)))-1.)*step(1e-4,r)*(1.-smoothstep(4.,9.,r));
 }
 
 void vertex(){
@@ -32,7 +32,7 @@ void vertex(){
 	bool low=n>=GRAINS;
 	float room=n<CLOSE?8.:low?36.:24.;
 	vec4 r=lot(n),s=lot(n+7919);
-	float lift=low?.02+.30*r.w*r.w:.04+(n<CLOSE?4.2:8.)*r.w*r.w*sqrt(r.w);
+	float lift=low?.02+.30*r.w*r.w:.04+(n<CLOSE?4.2:8.)*r.w*r.w*sqrt(max(0.,r.w));
 	// The air is slower close to the ground.
 	float quick=mix(.62,1.,smoothstep(0.,1.6,lift))*mix(.86,1.10,s.x);
 	vec2 drift,at=blown(r.xy,CAMERA_POSITION_WORLD.xz,room,quick,drift),off=at-CAMERA_POSITION_WORLD.xz;
@@ -84,7 +84,7 @@ void vertex(){
 			VERTEX=seen;
 		}
 	}
-	NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.)+vec3(0.,0.,.6));
+	NORMAL=unit(VIEW_MATRIX[1].xyz+vec3(0.,0.,.6),vec3(0.,0.,1.));
 }
 
 void fragment(){
@@ -100,7 +100,7 @@ void fragment(){
 	// Spare the light where there is nothing to see.
 	if(cover<.004) discard;
 	ALBEDO=quartz;
-	ALPHA=min(cover,1.);
+	ALPHA=clamp(cover,0.,1.);
 	ROUGHNESS=1.;
 	SPECULAR=0.;
 }

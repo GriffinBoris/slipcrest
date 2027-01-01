@@ -56,15 +56,15 @@ void fragment(){
 	float metallic=0.;
 	float shine=.11;
 	soak(g,1.,dye,rough,metallic,shine);
-	ALBEDO=dye*COLOR.rgb*tension;
-	AO=.155+.845*COLOR.r;
+	ALBEDO=bounded(dye*COLOR.rgb*tension);
+	AO=.155+.845*clamp(COLOR.r,0.,1.);
 	AO_LIGHT_AFFECT=.51;
 	// Preserve the base compression folds. Perturb the surface across the
 	// stretched knit instead of pumping contrast into the print.
 	float h=grain*.000109+weave*.000052+fold*.00036-.00026*pore;
 	vec3 gradient=bump_slope(h,VERTEX,NORMAL);
-	float edge=outline(normalize(NORMAL));
-	NORMAL=inside_outline(raised(normalize(NORMAL-clamp(gradient,vec3(-.19),vec3(.19))),VERTEX,g.height),VIEW,edge);
+	float edge=outline(unit(NORMAL,VIEW));
+	NORMAL=inside_outline(raised(unit(NORMAL-clamp(gradient,vec3(-.19),vec3(.19)),VIEW),VERTEX,g.height),VIEW,edge);
 	ROUGHNESS=rough;
 	RIM=.056;
 	RIM_TINT=.78;

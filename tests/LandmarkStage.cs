@@ -79,7 +79,7 @@ public partial class LandmarkStage : Node3D
     /// <summary>The effects and shadows of the balanced preset, for timing.</summary>
     public void balanced(bool on)
     {
-        _sky.quality(true, !on, false);
+        _sky.Quality(!on, !on, true, false);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(on ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
         RenderingServer.DirectionalShadowAtlasSetSize(on ? 2048 : 4096, true);
     }

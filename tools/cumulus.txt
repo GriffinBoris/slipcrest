@@ -101,14 +101,20 @@ void fragment(){
 			t+=d>.001 ? span : span*2.;
 		}
 	}
-	// Ice cloud far above, combed out by the wind.
+	// Ice cloud far above, in flocks: tufts a little longer than wide with a frayed edge, and
+	// small puffs in between. Long streaks would all run together into one fan overhead, and
+	// anything wider than a few kilometres would fill the sky there.
 	float high_at=8200./max(.03,ray.y);
 	vec2 q=ray.xz*high_at;
-	q=vec2(.83*q.x+.56*q.y,.83*q.y-.56*q.x);
-	float warp=field(q,58000.,.2);
-	float comb=field(vec2(q.x*.17,q.y+.35*q.x)+warp*2600.,9500.,.44)*.55+field(vec2(q.x*.10,q.y+.38*q.x)+warp*1900.,3300.,.9)*.45;
-	float veil=smoothstep(.52,1.02,comb*.66+.52*field(q,71000.,.65))*.34*smoothstep(.05,.22,ray.y);
-	veil*=exp(-high_at/60000.);
-	total+=vec4(.30+.32*lobe(mu,.7),.30+.32*lobe(mu_late,.7),1.,1.)*(veil*clear_path*(1.-total.a));
+	vec2 wind=vec2(cos(.6),sin(.6));
+	vec2 lie=vec2(dot(q,wind)/3.,dot(q,vec2(-wind.y,wind.x))+2600.*(field(q,26000.,.2)-.5));
+	vec2 frayed=lie+vec2(260.,520.)*(vec2(field(lie,4300.,.33),field(lie,4300.,.81))-.5);
+	float tuft=.62*field(lie,12500.,.44)+.38*field(lie,5600.,.9);
+	float thread=.40*field(frayed,3100.,.23)+.27*field(frayed,1450.,.71)+.19*field(frayed,700.,.05)+.14*field(frayed,330.,.53);
+	float flock=smoothstep(.38,.70,.55*field(q,47000.,.65)+.45*field(q.yx,19000.,.15));
+	float puffs=smoothstep(.48,.84,.6*field(q,2300.,.37)+.4*field(q,900.,.02))*smoothstep(.46,.66,field(q,17000.,.77));
+	float veil=.55*pow(smoothstep(0.,.42,tuft+.55*(thread-.5)-.50+.16*(flock-.5)),1.2)*(.35+.65*flock)+.28*puffs*smoothstep(.40,.68,tuft);
+	veil*=smoothstep(.05,.22,ray.y)*exp(-high_at/60000.);
+	total+=vec4(.30+.32*lobe(mu,.7),.30+.32*lobe(mu_late,.7),1.,1.)*(min(.62,veil)*clear_path*(1.-total.a));
 	COLOR=vec4(total.r*1.15,total.g*1.15,total.b,total.a);
 }

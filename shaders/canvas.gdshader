@@ -7,6 +7,7 @@ render_mode cull_disabled;
 #define THIN_CLOTH vec3(.40,.35,.27)
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/breeze.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 // Waxed cotton duck sewn from strips, after a few seasons outside. UV is in
 // metres of cloth, V along the ridge. See tools/camp.py for the colour channels.
 uniform vec4 accent:source_color=vec4(.80,.24,.08,1.);
@@ -52,10 +53,10 @@ void fragment(){
 	cloth*=1.+.16*weave;
 	float h=.00045*lap+.0011*broad+.00042*fine+.00005*weave;
 	vec3 bend=bump_slope(h,VERTEX,n);
-	NORMAL=normalize(n-clamp(bend,vec3(-.35),vec3(.35)));
+	NORMAL=unit(n-clamp(bend,vec3(-.35),vec3(.35)),n);
 	vec3 open=under_clouds(world);
-	ALBEDO=cloth*mix(.55,1.,COLOR.g)*open;
-	AO=COLOR.g*(FRONT_FACING?1.:.55);
+	ALBEDO=bounded(cloth*mix(.55,1.,COLOR.g)*open);
+	AO=clamp(COLOR.g,0.,1.)*(FRONT_FACING?1.:.55);
 	ROUGHNESS=.80-.12*broad;
 	SPECULAR=.26;
 }

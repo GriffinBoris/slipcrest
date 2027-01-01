@@ -32,7 +32,7 @@ void vertex(){
 	r=chances(id*3.71+floor(turns)*1.9+7.7);
 	vec4 s=chances(id*5.3+floor(turns)*2.7+3.1);
 	vec3 root=MODEL_MATRIX[3].xyz;
-	vec2 aside=vec2(cos(TAU*r.z),sin(TAU*r.z))*sqrt(r.y);
+	vec2 aside=vec2(cos(TAU*r.z),sin(TAU*r.z))*sqrt(max(0.,r.y));
 	float up,metres,power;
 	vec2 drift;
 	if(great){
@@ -41,7 +41,7 @@ void vertex(){
 		// It leaves the column at any height and still goes on with it for a moment.
 		float from=push*push*high*mix(.02,.80,r.w);
 		root.xz+=(aside+TRADE_WIND)*(spot.y+.08*from);
-		up=from+.30*sqrt(19.62*high)*push*s.x*(1.-exp(-t))+mix(.5,1.5,s.y)*t;
+		up=from+.30*sqrt(max(0.,19.62*high))*push*s.x*(1.-exp(-t))+mix(.5,1.5,s.y)*t;
 		metres=(.7+1.6*push+.40*t)*mix(.7,1.4,s.z);
 		drift=wind_here(root.xz)*mix(3.2,5.,s.w)*(t-1.3*(1.-exp(-t/1.3)));
 	}
@@ -53,7 +53,7 @@ void vertex(){
 		drift=wind_push(root.xz,SHRUBS)*1.7*(t-1.7*(1.-exp(-t/1.7)));
 	}
 	vec3 p=root+vec3(drift.x,up,drift.y),seen=(VIEW_MATRIX*vec4(p,1.)).xyz;
-	float dense=smoothstep(0.,.16,age)*(1.-age)*sqrt(1.-age)*mix(.5,1.,s.w)*(great?1.35*power:.50*min(1.,.55+.45*power));
+	float dense=smoothstep(0.,.16,age)*(1.-age)*sqrt(max(0.,1.-age))*mix(.5,1.,s.w)*(great?1.35*power:.50*min(1.,.55+.45*power));
 	// A wall of haze would cost the whole screen of whoever stands in it.
 	dense*=smoothstep(.5*metres,2.2*metres+3.,length(seen));
 	if(dense>.01&&seen.z<metres){

@@ -23,7 +23,7 @@ struct Swell {
 float limited(float wave,float most){
 	float x=wave/most;
 	x*=x; x*=x; x*=x;
-	return wave/sqrt(sqrt(sqrt(1.+x)));
+	return wave/sqrt(sqrt(sqrt(max(0.,1.+x))));
 }
 // A front belongs to the crest behind it, which lies this far away over a bed that
 // is deeper by the slope.
@@ -40,14 +40,14 @@ float fallen(Crest c){return clamp((c.over-1.)/.19,0.,1.);}
 float hollow_of(Crest c){return c.curl*(1.-smoothstep(1.3,1.6,c.over));}
 
 // How much of a wave one metre holds, in radians.
-float pace_at(float run){return run>0.?.95/sqrt(run+40.):.1502;}
+float pace_at(float run){return run>0.?.95/sqrt(max(0.,run+40.)):.1502;}
 
 Roll roll_at(float run,float side,float t){
-	float q=run>0.?sqrt(run+40.):6.3246+.0790569*run;
+	float q=run>0.?sqrt(max(0.,run+40.)):6.3246+.0790569*run;
 	float p=72.*t+1.9*q+.02*side+.35*sin(.011*side)+.25*sin(.019*side+1.);
 	return Roll(p,pace_at(run),q,.55+.4*sin(.125*p+.9*sin(.0047*side)+.6*sin(p/24.))+.05*sin(.375*p+.05*side));
 }
-float bell_mean(float sharp){return inversesqrt(TAU*(sharp-.25));}
+float bell_mean(float sharp){return inversesqrt(max(1e-6,TAU*(sharp-.25)));}
 
 // The outline of a wave between two troughs: how sharp its back and its front are,
 // its foot, the end of its front and what stretches it down to the trough.

@@ -5,7 +5,7 @@ uniform int vehicles;
 uniform bool understory=false;
 uniform float nearness=1.;
 #define THIN_LEAVES
-#define SUN_GAIN min(1.,crown_gain/max(.02,ATTENUATION))
+#define SUN_GAIN clamp(crown_gain/max(.02,ATTENUATION),0.,1.)
 varying float crown_gain;
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/breeze.gdshaderinc"
@@ -80,7 +80,7 @@ void fragment(){
 		threshold=mix(.50,.30,smoothstep(2.,16.,span));
 		cover=spray_cover(leaf.a,px,py,VIEW);
 	}
-	ALBEDO=understory ? mix(ALBEDO,weathered(ALBEDO),.30) : weathered(ALBEDO);
+	ALBEDO=bounded(understory ? mix(ALBEDO,weathered(ALBEDO),.30) : weathered(ALBEDO));
 	ALPHA=cover;
 	ALPHA_SCISSOR_THRESHOLD=threshold;
 }

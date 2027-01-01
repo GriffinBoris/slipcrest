@@ -36,7 +36,7 @@ Outcrop cliff_layer(vec3 p,vec3 normal,vec3 dx,vec3 dy,float bend,float grit,
 		micro.xy+=axis.z*(n.xy-.5);
 		pit+=axis.z*(.64*(.49-n.b)+.85*(.94-n.a));
 	}
-	vec3 tint=layers.x==CLIFF?strata_tint(albedo.rgb,CLIFF):clamp(pow(albedo.rgb/.42,vec3(1.78)),vec3(.13),vec3(2.85));
+	vec3 tint=layers.x==CLIFF?strata_tint(albedo.rgb,CLIFF):clamp(pow(max(albedo.rgb,vec3(0.))/.42,vec3(1.78)),vec3(.13),vec3(2.85));
 	tint=mix(vec3(1.),tint,.82);
 	micro-=normal*dot(normal,micro);
 	return Outcrop(tint*(1.-clamp(.69*pit,-.12,.46)),micro*2.43,albedo.a,clamp(pit,0.,.61));
@@ -52,7 +52,7 @@ Outcrop cliff_surface(vec3 p,vec3 normal,vec3 dx,vec3 dy,float bend,float grit,
 	vec2 projection=vec2(p.x*.83+p.z*.62,p.y*.79-p.z*.27+p.x*.09);
 	float erosion=textureLod(cloud_cells,projection*.082,1.).r;
 	float blend=smoothstep(.31,.74,.73*erosion+.41*bend-.14*grit);
-	float gain=inversesqrt(1.-1.46*blend*(1.-blend));
+	float gain=inversesqrt(max(1e-6,1.-1.46*blend*(1.-blend)));
 	vec3 tint=mix(first.tint,other.tint,blend);
 	return Outcrop(tint,mix(first.slope,-other.slope,blend)*gain,
 		mix(first.roughness,other.roughness,blend),mix(first.occlusion,other.occlusion,blend));

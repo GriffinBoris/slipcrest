@@ -7,6 +7,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, skip_
 #include "res://shaders/island.gdshaderinc"
 #include "res://shaders/surf.gdshaderinc"
 #include "res://shaders/breaker.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D opaque_depth : hint_depth_texture, filter_nearest, repeat_disable;
 varying vec4 drop;     // A place in the noise, how torn it is and how much there is of it
 varying vec3 light_at;
@@ -20,7 +21,7 @@ void vertex(){
 	drop=vec4(0.);
 	if(w.shown>0. && w.crest.over>.97 && w.crest.over<2.4){
 		vec4 rand=fract((own.y+1.)*vec4(.61803399,.754877666,.56984029,.8191725));
-		float speed=.62832/w.pace,scale=sqrt(w.high);
+		float speed=.62832/w.pace,scale=sqrt(max(0.,w.high));
 		// How fast the wave outgrows the water under it, in shares a second.
 		float hurry=w.crest.over*speed*max(.05,w.shore.shelf)*.78*w.crest.over/max(.1,w.crest.coming);
 		float age,ahead,up,there;
@@ -52,7 +53,7 @@ void vertex(){
 			light_at=open_shade(at);
 			// It stands a little before the water it came from, which would cut it off.
 			vec3 seen=(VIEW_MATRIX*vec4(at,1.)).xyz;
-			heading=normalize((mat3(VIEW_MATRIX)*vec3(-w.out_.x*fly.x,fly.y,-w.out_.y*fly.x)).xy+vec2(0.,1e-3));
+			heading=unit((mat3(VIEW_MATRIX)*vec3(-w.out_.x*fly.x,fly.y,-w.out_.y*fly.x)).xy,vec2(0.,1.));
 			vec2 q=(UV-.5)*vec2(2.,-2.)*girth;
 			q=heading*q.y*1.35+vec2(heading.y,-heading.x)*q.x;
 			VERTEX=max(.3,1.-(.5+1.5*girth)/max(1.,length(seen)))*(seen+vec3(q,0.));
@@ -86,8 +87,8 @@ void fragment(){
 		float wet=max(sheet,max(drops(q+drop.xy,9.+6.*girth,share),.8*drops(q*1.13+drop.yx,19.+13.*girth,share)));
 		float depth=textureLod(opaque_depth,SCREEN_UV,0.).r;
 		vec4 behind=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
-		ALPHA=drop.w*wet*smoothstep(0.,girth*.5,VERTEX.z-behind.z/max(behind.w,.0001))*smoothstep(1.,7.,-VERTEX.z);
-		ALBEDO=light_at*vec3(.74,.82,.85)*(.88+.5*(broad+fine)*(1.-loose));
+		ALPHA=clamp(drop.w,0.,1.)*wet*smoothstep(0.,girth*.5,VERTEX.z-behind.z/max(behind.w,.0001))*smoothstep(1.,7.,-VERTEX.z);
+		ALBEDO=bounded(light_at)*vec3(.74,.82,.85)*(.88+.5*(broad+fine)*(1.-loose));
 	}
 }
 

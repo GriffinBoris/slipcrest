@@ -12,7 +12,7 @@ struct Skin {
 // Two turned projections of one scan, joined where the higher stone wins.
 Skin join_scan(vec4 col,vec4 col2,vec4 n,vec4 m,float blend,float mean){
 	float f=smoothstep(.075,.925,blend+(m.b-n.b)*1.67*blend*(1.-blend));
-	float gain=inversesqrt(1.-1.6*f*(1.-f));
+	float gain=inversesqrt(max(1e-6,1.-1.6*f*(1.-f)));
 	float high=mix(n.b,m.b,f),open=mix(n.a,m.a,f);
 	vec3 tint=vec3(1.)+(mix(col.rgb,col2.rgb,f)-1.)*gain;
 	return Skin(max(vec3(.13),tint),mix(n.xy-.5,transpose(drift_turn)*(m.xy-.5),f)*gain,high,

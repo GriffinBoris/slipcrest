@@ -89,9 +89,13 @@ public partial class RidePreferences : RefCounted
     public int previous = 0;
     public const double BALANCED = .85;
     public const double SPLIT_FLOOR = .80;
-    // Switch full-detail shaders and automatic MSAA together. Otherwise
-    // recovering through 96% creates a third, unwarmed framebuffer layout.
     public const double FULL = 1.0;
+    // When a frame takes too long, pixels go first, a twentieth of them at a time. Only then
+    // the picture loses a part, one after the other: the far shadows, the bounced light with the
+    // smooth edges, the finest spray, the finest ground. All of it comes back in reverse.
+    public const int CUTS = 4;
+    public int cuts = 0;
+    private double _patience = 8, _sinceRaise = 1000;
     public const int PERFORMANCE = 4;
     public bool fallback = false;
     public int stalled = 0;
@@ -141,7 +145,9 @@ public partial class RidePreferences : RefCounted
         calibrated_light = baseline_ms > 37.0;
         if (Adaptive)
         {
-            scale = measuring || baseline_ms > 18.0 ? BALANCED : 1.0;
+            bool heavy = measuring || baseline_ms > 18.0;
+            scale = heavy ? BALANCED : FULL;
+            cuts = heavy ? CUTS : 0;
             fallback = calibrated_light;
         }
     }
@@ -196,7 +202,8 @@ public partial class RidePreferences : RefCounted
         }
         else if (baseline_ms <= 17.1)
         {
-            scale = 1.0;
+            scale = FULL;
+            cuts = 0;
         }
         g.config.SetValue("render_test", "device", device);
         g.config.SetValue("render_test", "ms", baseline_ms);
@@ -257,7 +264,8 @@ public partial class RidePreferences : RefCounted
             }
             if (k == 4)
             {
-                scale = 1.0;
+                scale = FULL;
+                cuts = 0;
                 fallback = false;
                 stalled = 0;
                 frames = 0;
@@ -286,9 +294,11 @@ public partial class RidePreferences : RefCounted
     private static bool? _shortShadows;
     internal bool RideShortShadows;
 
-    public void apply_scale(RideGame g) => ApplyScale(g, null);
+    public void apply_scale(RideGame g) => ApplyScale(g);
 
-    internal void ApplyScale(RideGame g, double? preview)
+    /// <summary>Puts the chosen budget into the picture. A preview shows it bare or whole for
+    /// once. Whatever changes during a ride does so slowly.</summary>
+    internal void ApplyScale(RideGame g, bool? bare = null, bool slowly = false)
     {
         bool light = fallback || values[4].AsInt32() == PERFORMANCE;
         if (light)
@@ -302,62 +312,92 @@ public partial class RidePreferences : RefCounted
         }
         // Limit the orbit scene independently. Panel pixels and vehicle meshes
         // stay unchanged. The ride restores its own budget when launched.
-        bool orbit = g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
-        double draw_scale = preview ?? (orbit && Adaptive ? Math.Min(scale, BALANCED) : scale);
-        int aa = values[AA].AsInt32();
-        bool multi = aa == 2 || (aa == 0 && g.high && draw_scale >= FULL);
-        bool fast_aa = aa == 1 || (aa == 0 && !multi);
+        bool orbit = Adaptive && g.mode is RideGame.Mode.GARAGE or RideGame.Mode.SHOP or RideGame.Mode.JOIN;
+        double draw_scale = bare switch { true => BALANCED, false => FULL, _ => orbit ? Math.Min(scale, BALANCED) : scale };
+        int cut = !g.high || (bare ?? (light || orbit)) ? CUTS : bare == false ? 0 : cuts;
+        int shadows = values[SHADOWS].AsInt32(), terrain = values[TERRAIN].AsInt32(), plants = values[VEGETATION].AsInt32(), grit = values[PARTICLES].AsInt32();
+        bool far = shadows == 2 || (shadows == 0 && cut < 1);
+        bool lean = terrain == 1 || (terrain == 0 && cut >= 4);
+        bool near = plants == 1 || (plants == 0 && (light || !g.high));
+        bool clear = terrain == 2 || (terrain == 0 && g.high && !light);
+        light_spray = grit == 1 || (grit == 0 && cut >= 3);
         foreach (Variant viewValue in g.views)
         {
             SubViewport view = viewValue.As<SubViewport>();
             view.Scaling3DMode = draw_scale < 1.0 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
             view.FsrSharpness = 1.35f;
             view.Scaling3DScale = (float)draw_scale;
-            view.ScreenSpaceAA = fast_aa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
-            view.Msaa3D = multi ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled;
             view.MeshLodThreshold = (float)((g.high ? 1.0 : 1.65) / (view.Scaling3DScale * view.Scaling3DScale));
         }
-        bool full_detail = g.high && draw_scale >= FULL;
-        bool lean = values[TERRAIN].AsInt32() == 1 || (values[TERRAIN].AsInt32() == 0 && !full_detail);
-        light_spray = values[PARTICLES].AsInt32() == 1 || (values[PARTICLES].AsInt32() == 0 && !full_detail);
         foreach (Variant fieldValue in g.fields)
         {
             GroundMesh field = fieldValue.As<GroundMesh>();
-            field.detail(lean);
-            field.material.SetShaderParameter("economy", values[TERRAIN].AsInt32() == 1 || (light && values[TERRAIN].AsInt32() == 0));
-            field.material.SetShaderParameter("pixel_filter", draw_scale >= 1.0 ? 1.0 : 1.18);
-            field.plants.reduced = values[VEGETATION].AsInt32() == 1 || (values[VEGETATION].AsInt32() == 0 && (light || !g.high));
+            field.Detail(lean, slowly);
+            field.material.SetShaderParameter("economy", terrain == 1 || (light && terrain == 0));
+            field.material.SetShaderParameter("pixel_filter", 1 + .18 * Math.Min(1, (1 - draw_scale) / .15));
+            field.plants.reduced = near;
         }
         // The wet field is shared. Light terrain avoids the extra scene
         // color copy per view while retaining wheel waves and sediment.
-        g.WaterOptics(values[TERRAIN].AsInt32() == 2 || (values[TERRAIN].AsInt32() == 0 && g.high && !light));
+        g.WaterOptics(clear);
         g.desert.budget = draw_scale;
-        g.desert.quality(g.high, full_detail, light);
-        DirectionalLight3D sun = g.desert.key;
-        sun.ShadowEnabled = values[SHADOWS].AsInt32() != 3;
-        bool @short = values[SHADOWS].AsInt32() == 1 || (values[SHADOWS].AsInt32() == 0 && !full_detail);
+        g.desert.Quality(cut < 2, far, g.high && !light, slowly);
+        SmoothEdges(g);
+        g.desert.key.ShadowEnabled = shadows != 3;
         // Replacing the global shadow filter invalidates compiled pipelines.
         // Keep the ride's starting filter as resolution and split count adapt.
-        bool shortFilter = Adaptive && values[SHADOWS].AsInt32() == 0 && !orbit
-            ? !g.high || RideShortShadows : @short;
+        bool shortFilter = Adaptive && shadows == 0 && !orbit ? !g.high || RideShortShadows : !far;
         if (_shortShadows != shortFilter)
         {
             RenderingServer.DirectionalSoftShadowFilterSetQuality(shortFilter ? RenderingServer.ShadowQuality.SoftLow : RenderingServer.ShadowQuality.SoftHigh);
             RenderingServer.DirectionalShadowAtlasSetSize(shortFilter ? 2048 : 4096, true);
             _shortShadows = shortFilter;
         }
-        if (@short)
+        if (bare == null && g.views.Count > 0)
+            Report(g, draw_scale, [cut < 2, !lean, !light_spray, far, cut < 2, g.high && !light, !near, clear]);
+    }
+
+    // Bounced light and multisampling come and go together. Each pair of settings is a layout of
+    // its own on the graphics card, and only two of them are warmed up before the first ride.
+    private void SmoothEdges(RideGame g)
+    {
+        int aa = values[AA].AsInt32();
+        bool multi = aa == 2 || (aa == 0 && g.desert.Bounced);
+        foreach (Variant viewValue in g.views)
         {
-            sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
-            sun.DirectionalShadowSplit1 = .195f;
-            sun.DirectionalShadowMaxDistance = 42.0f;
+            SubViewport view = viewValue.As<SubViewport>();
+            view.ScreenSpaceAA = aa == 1 || (aa == 0 && !multi) ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+            view.Msaa3D = multi ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled;
         }
-        else if (values[SHADOWS].AsInt32() == 2)
+    }
+
+    // What a player may see change when the budget moves. One line in the log for every change,
+    // written at once, so that a ride on another machine can be read afterwards.
+    private static readonly string[] Parts = ["edge smoothing", "fine ground", "full spray", "long shadows", "bounced light", "glow", "far plants", "clear water"];
+    private readonly bool[] _shown = new bool[Parts.Length];
+    private double _drawn;
+    public string LastChange { get; private set; } = "";
+
+    private void Report(RideGame g, double drawn, ReadOnlySpan<bool> shown)
+    {
+        var lost = new List<string>();
+        var back = new List<string>();
+        for (int i = 0; i < Parts.Length; i++)
+            if (shown[i] != _shown[i]) (shown[i] ? back : lost).Add(Parts[i]);
+        if (lost.Count + back.Count > 0 || Math.Abs(drawn - _drawn) > .001)
         {
-            sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
-            sun.DirectionalShadowSplit1 = .066f;
-            sun.DirectionalShadowMaxDistance = 94.0f;
+            var text = new System.Text.StringBuilder();
+            text.Append(CultureInfo.InvariantCulture, $"Quality: 3D at {100 * drawn:0}%, was {100 * _drawn:0}%");
+            if (lost.Count > 0) text.Append(", without ").AppendJoin(", ", lost);
+            if (back.Count > 0) text.Append(", with ").AppendJoin(", ", back);
+            text.Append(CultureInfo.InvariantCulture, $". {smooth:0.0} ms a frame, worst {slow_ms:0.0}");
+            if (g.mode == RideGame.Mode.RIDE && g.Riders.Count > 0)
+                text.Append(CultureInfo.InvariantCulture, $", {g.atlas.location(g, 0)} at {g.Riders[0].p.X:0}, {g.Riders[0].p.Z:0}");
+            LastChange = text.ToString();
+            GD.Print(LastChange);
         }
+        _drawn = drawn;
+        shown.CopyTo(_shown);
     }
 
     // Physics catch-up can cap delta on a very slow GPU. Measure actual time
@@ -385,6 +425,10 @@ public partial class RidePreferences : RefCounted
         {
             return;
         }
+        bool bounced = g.desert.Bounced;
+        g.desert.Ease(dt);
+        if (g.desert.Bounced != bounced) SmoothEdges(g);
+        foreach (Variant field in g.fields) field.As<GroundMesh>().Ease(dt);
         bool adaptive = Adaptive && !g.demo;
         if (adaptive && !fallback)
         {
@@ -397,7 +441,6 @@ public partial class RidePreferences : RefCounted
                 slow = 0;
                 stalled = 0;
                 apply_scale(g);
-                GD.Print("Slipcrest performance fallback ", g.GetWindow().Size, " scale ", scale, " GPU ", RenderingServer.GetVideoAdapterName());
             }
         }
         frames += 1;
@@ -424,7 +467,8 @@ public partial class RidePreferences : RefCounted
                 fallback = false;
                 fast = 0;
                 scale = BALANCED;
-                recovery_delay = 30.0;
+                cuts = CUTS;
+                recovery_delay = _patience;
                 apply_scale(g);
             }
             return;
@@ -434,11 +478,11 @@ public partial class RidePreferences : RefCounted
             return;
         }
         recovery_delay = Math.Max(0.0, recovery_delay - elapsed);
+        _sinceRaise += elapsed;
         double target = 1000.0 / (values[4].AsInt32() switch { 2 => 45, 3 => 30, _ => 60 });
         slow = smooth > target * 1.10 ? slow + 1 : 0;
         fast = smooth <= target * 1.025 ? fast + 1 : 0;
-        double next = scale;
-        if (slow >= 3 && smooth > Math.Max(35.0, target * 1.60) && scale <= BALANCED && baseline_ms > 0.0)
+        if (slow >= 3 && smooth > Math.Max(35.0, target * 1.60) && cuts == CUTS && baseline_ms > 0.0)
         {
             fallback = true;
             fast = 0;
@@ -446,38 +490,39 @@ public partial class RidePreferences : RefCounted
             apply_scale(g);
             return;
         }
-        if (slow >= 2)
+        if (slow >= 2 && Lower(g.active == 2))
         {
-            next = Math.Max(g.active == 2 ? SPLIT_FLOOR : BALANCED, scale - .08);
-            // Crossing a tier reconfigures render targets. Avoid switching back
-            // every few seconds when the cheaper tier just meets the target.
-            if (scale >= FULL && next < FULL)
-            {
-                recovery_delay = 30.0;
-            }
+            // Far too slow is worth a step every time it is measured.
+            slow = smooth > target * 1.3 ? 1 : 0;
+            // What did not fit a moment ago is not tried again soon, or it would come and go.
+            _patience = _sinceRaise < 12 ? Math.Min(120, 2 * _patience) : _sinceRaise > 90 ? 8 : _patience;
+            recovery_delay = _patience;
         }
-        else if (fast >= 7)
+        else if (fast >= 4 && (recovery_delay <= 0 || smooth <= target * .80) && Raise())
         {
-            next = Math.Min(1.0, scale + .04);
-            if (recovery_delay > 0.0 && smooth > target * .80)
-            {
-                if (scale < FULL && next >= FULL)
-                {
-                    return;
-                }
-            }
+            fast = 0;
+            _sinceRaise = 0;
         }
-        else
-        {
-            return;
-        }
-        fast = 0;
-        slow = 0;
-        if (!Mathf.IsEqualApprox(scale, next))
-        {
-            scale = next;
-            apply_scale(g);
-        }
+        else return;
+        ApplyScale(g, slowly: true);
+    }
+
+    private bool Lower(bool split)
+    {
+        if (scale > BALANCED + .001) scale = Math.Max(BALANCED, scale - .05);
+        else if (cuts < CUTS) cuts++;
+        else if (split && scale > SPLIT_FLOOR) scale = SPLIT_FLOOR;
+        else return false;
+        return true;
+    }
+
+    private bool Raise()
+    {
+        if (scale < BALANCED - .001) scale = BALANCED;
+        else if (cuts > 0) cuts--;
+        else if (scale < FULL) scale = Math.Min(FULL, scale + .05);
+        else return false;
+        return true;
     }
 
     public GArray tabs(RideGame g, GArray rows)

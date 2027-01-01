@@ -10,7 +10,7 @@ float crown_sun(int id,vec3 at,vec2 stretch,float close_by,vec3 sun){
 	float a=dot(l,l);
 	float b=dot(q,l);
 	float h=b*b-a*(dot(q,q)-1.);
-	float path=h>0.?max(0.,(sqrt(h)-b)/a):0.;
+	float path=h>0.?max(0.,(sqrt(max(0.,h))-b)/a):0.;
 	// A large crown is no denser than a small bush, relative to its size.
 	path/=radius.x;
 	float depth=max(0.,1.-at.y/(FORM_SIZE[id].z*1.9*stretch.y));

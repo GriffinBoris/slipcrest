@@ -1,6 +1,7 @@
 // Mud, dust and water that a ride leaves on machines and riders. Every surface
 // reads one state per vehicle, and each part knows its place on the machine at
 // rest, so a splash runs on from the frame to a boot without a seam.
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D mud_map : filter_linear_mipmap, repeat_enable;
 uniform float buildup : hint_range(0.,1.) = 0.;
 // Mud, its dampness, the share washed off below the tide line and the height
@@ -52,7 +53,7 @@ Grime gather(vec3 vertex,vec3 normal,float cavity){
 	// The state is shared by the whole surface, so clean ones stop here.
 	if(buildup+grime.x+grime.z+grime.w<.004)return g;
 	vec3 p=at_rest(vec4(vertex,1.));
-	vec3 n=normalize(at_rest(vec4(normal,0.)));
+	vec3 n=unit(at_rest(vec4(normal,0.)),vec3(0.,1.,0.));
 	float broad=texture(mud_map,(p.zy+p.x*vec2(.62,-.41))*.43).r;
 	// Fine dust settles on whatever faces up and stays in the corners.
 	// A wheel shows every side to the sky in turn.
@@ -108,6 +109,6 @@ vec3 raised(vec3 n,vec3 view_pos,float height){
 	if(grime.x<.004)return n;
 	vec3 slope=bump_slope(height,view_pos,n);
 	// Seen edge on, one pixel spans the whole lump.
-	float facing=smoothstep(.04,.42,dot(n,-normalize(view_pos)));
-	return normalize(n-facing*clamp(slope,vec3(-.5),vec3(.5)));
+	float facing=smoothstep(.04,.42,dot(n,-unit(view_pos,vec3(0.,0.,-1.))));
+	return unit(n-facing*clamp(slope,vec3(-.5),vec3(.5)),n);
 }

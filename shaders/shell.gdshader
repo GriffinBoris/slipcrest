@@ -38,7 +38,7 @@ void fragment(){
 	enamel=mix(enamel,vec3(.027,.032,.034),smoothstep(.77,.79,stripe)*.84);
 	enamel=mix(enamel,vec3(.82,.59,.215),smoothstep(.90,.93,stripe)*(1.-smoothstep(.955,.972,stripe)));
 	enamel=team_ink(enamel,local);
-	base=mix(base,pigment_flop(enamel,normalize(NORMAL),VIEW,.7)*1.25,mask);
+	base=mix(base,pigment_flop(enamel,unit(NORMAL,VIEW),VIEW,.7)*1.25,mask);
 	rough=mix(rough,.26+.43*soil,mask)+.051*fleck;
 	float metal=grey*(1.-smoothstep(.055,.092,luma))*smoothstep(.012,.045,luma)*.32;
 	Grime g=gather(pos,axis,1.);
@@ -61,7 +61,7 @@ void fragment(){
 	NORMAL_MAP_DEPTH=clamp(1.08-.51*clay,.62,1.08);
 	CLEARCOAT=max(mask*(1.-.86*min(1.,clay)),g.wet)*(1.-max(g.mud,g.film));
 	CLEARCOAT_ROUGHNESS=film_roughness(clay,scuff);
-	vec3 smooth_face=normalize(NORMAL);
+	vec3 smooth_face=unit(NORMAL,VIEW);
 	float edge=outline(smooth_face);
 	CLEARCOAT*=film_outline(smooth_face,VIEW,edge);
 	NORMAL=inside_outline(raised(smooth_face,VERTEX,g.height),VIEW,edge);

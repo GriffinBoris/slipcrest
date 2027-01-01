@@ -331,6 +331,27 @@ func shore():
 	g.free()
 
 
+# The game leaves the sea out where the walls of a valley hide it.
+func horizon():
+	var eye := func(p: Vector2, up: float): return Vector3(p.x, maxf(lab.Height(p), lab.Standing(p)) + up, p.y)
+	expect(not lab.SeaDrawn(eye.call(Vector2(-815., -243.), 3.), .5 * PI), "no sea in the gorge of the falls")
+	expect(lab.SeaDrawn(eye.call(lab.Strand(-300., 20.), 3.), 0.), "the sea on Long Beach")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var hidden := 0
+	var lost := []
+	for i in 700:
+		var at: Vector3 = eye.call(Vector2(rng.randf_range(-2400., 2400.), rng.randf_range(-2400., 2400.)), rng.randf_range(1., 6.))
+		var yaw := rng.randf() * TAU
+		if at.y < 1. or lab.SeaDrawn(at, yaw):
+			continue
+		hidden += 1
+		if lab.SeaSeen(at, yaw):
+			lost.append(at.round())
+	expect(hidden > 20, "only %d valleys hide the sea" % hidden)
+	expect(lost.is_empty(), "the sea is missing at %s" % [lost])
+
+
 func run():
 	var children := root.get_child_count()
 	var s := Sand.new()
@@ -343,6 +364,7 @@ func run():
 	tide(s)
 	dispatch()
 	shore()
+	horizon()
 	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
 	expect(root.get_child_count() == children, "all game scenes left the tree")
 	print("Island: %d checks, %d failures" % [checks, failures])

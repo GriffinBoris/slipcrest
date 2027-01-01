@@ -8,10 +8,12 @@ namespace Slipcrest.Runtime;
 
 public partial class GroundMesh : MeshInstance3D
 {
-    // Cells across each ring, finest first. A ring must stay wider than 0.7 of the
-    // one inside it, or the two would meet before the seam has closed.
-    private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 144, 144, 144, 144, 144, 144, 144, 144, 144];
-    private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 72, 72, 108, 108, 108, 108, 108, 108, 108];
+    // Cells across each ring, finest first. A cell of a narrow ring covers more of the picture,
+    // so the walls in the middle distance get wide ones. A ring must stay wider than 0.7 of the
+    // one inside it, or the two would meet before the seam has closed. The lean mesh has half
+    // the cells out to 400 m and the same ones beyond.
+    private static readonly int[] Full = [192, 192, 224, 224, 192, 144, 176, 208, 208, 160, 112, 96, 96, 96, 88];
+    private static readonly int[] Lean = [96, 96, 112, 112, 96, 72, 88, 104, 104, 80, 112, 96, 96, 96, 88];
     private const int ShadowRings = 11;
 #if DEBUG
     public static int NEAR_GRID => Full[0];
@@ -63,8 +65,9 @@ public partial class GroundMesh : MeshInstance3D
         for (int ring = 0; ring < (shadows ? ShadowRings : widths.Length); ring++)
         {
             int width = widths[ring];
-            // The shader closes the seam to the next ring from this half width.
-            var span = new Vector2(width / 2, 0);
+            // The shader closes the seam to the next ring from this half width. The one of the
+            // next ring, in the same cells, tells it where the seam after that begins.
+            var span = new Vector2(width / 2, ring + 1 < widths.Length ? widths[ring + 1] : 1e6f);
             width /= stride;
             int half = width / 2;
             int hole = previous / 4;
@@ -247,17 +250,33 @@ public partial class GroundMesh : MeshInstance3D
         _blades.SetShaderParameter(key, value);
     }
 
-    public void detail(bool lean)
+    // Both meshes have the same rings, down to the finest at the tires. During a ride the seams
+    // of the full one first draw in to half their radius. Then it has the very shape of the lean
+    // one, and the two can change places unseen.
+    private bool _lean;
+    private double _share = 1;
+
+    public void detail(bool lean) => Detail(lean, false);
+
+    internal void Detail(bool lean, bool slowly)
     {
-        // Retain all 15 rings including the finer display mesh at the tires.
-        // Only the radius of each transition changes, including the last
-        // ring which still reaches past the far clip plane on both axes.
-        ArrayMesh target = lean ? reduced : rings;
-        if (Mesh != target)
-        {
-            Mesh = target;
-            caster.Mesh = lean ? shade_reduced : shade_rings;
-        }
+        _lean = lean;
+        if (!slowly) Share(lean ? .5 : 1);
+    }
+
+    internal void Ease(double dt)
+    {
+        double goal = _lean ? .5 : 1;
+        if (_share != goal) Share(Mathf.MoveToward(_share, goal, dt / 6));
+    }
+
+    private void Share(double share)
+    {
+        _share = share;
+        bool lean = share <= .5;
+        Mesh = lean ? reduced : rings;
+        caster.Mesh = lean ? shade_reduced : shade_rings;
+        material.SetShaderParameter("ring_share", lean ? 1 : share);
     }
 
     public void atmosphere(int index)

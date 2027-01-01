@@ -7,7 +7,7 @@ namespace Slipcrest.Simulation.Terrain;
 // survey while the game loads, so no picture of it can fall out of step.
 internal static partial class Island
 {
-    internal static Image HeightImage() => Image.CreateFromData(Fine, Fine, false, Image.Format.R16, Relief);
+    internal static Image HeightImage() => Mipped(Relief, Fine, Fine, Image.Format.R16);
 
     /// <summary>Moisture, loose cover, growth and the distance to a track plus 128.</summary>
     internal static Image StateImage()
@@ -102,9 +102,9 @@ internal static partial class Island
         return [Mipped(light, Fine, Fine), .. rims.Select(rim => Image.CreateFromData(Coarse, Coarse, false, Image.Format.Rgba8, rim)), Mipped(close, Wide, Tall)];
     }
 
-    private static Image Mipped(byte[] data, int wide, int tall)
+    private static Image Mipped(byte[] data, int wide, int tall, Image.Format format = Image.Format.Rgba8)
     {
-        var image = Image.CreateFromData(wide, tall, false, Image.Format.Rgba8, data);
+        var image = Image.CreateFromData(wide, tall, false, format, data);
         image.GenerateMipmaps();
         return image;
     }

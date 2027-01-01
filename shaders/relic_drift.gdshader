@@ -24,8 +24,8 @@ void fragment(){
 	float fine=texture(grain,UV*1.7).r;
 	float speck=texture(grain,UV.yx*4.3).g;
 	ALPHA=smoothstep(.0,.45,UV2.y*1.35-.35+.55*(fine-.5)+.45*(speck-.5))*smoothstep(0.,.12,UV2.y);
-	ALBEDO=bright*COLOR.rgb*(.78+.44*fine)*(.88+.24*broad)*mix(.75,1.,COLOR.a)*mix(1.,.5,soak.x)*cloudy;
-	AO=COLOR.a;
+	ALBEDO=bounded(bright*COLOR.rgb*(.78+.44*fine)*(.88+.24*broad)*mix(.75,1.,COLOR.a)*mix(1.,.5,soak.x)*cloudy);
+	AO=clamp(COLOR.a,0.,1.);
 	ROUGHNESS=mix(.96,.6,soak.x);
 	SPECULAR=.3;
 }

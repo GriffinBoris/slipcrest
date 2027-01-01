@@ -40,7 +40,7 @@ void fragment(){
 	float t=UV.y,down=max(0.,t),left=clock-t,x=UV.x,layer=UV2.x;
 	float dist=length(VERTEX);
 	// Drawn out against the edge, in doublings.
-	float speed=sqrt(pace*pace+96.2*down*down),level=log2(speed/pace*max(.6,pace/4.2));
+	float speed=sqrt(max(0.,pace*pace+96.2*down*down)),level=log2(max(1e-6,speed/pace*max(.6,pace/4.2)));
 	float worn=smoothstep(.15,1.2,down);
 	float here=water(left,x,level,worn,layer);
 	// The same a little farther up and to the side, for the light.
@@ -57,9 +57,9 @@ void fragment(){
 	// Where little hangs together one looks through it.
 	float thick=smoothstep(torn-.02,torn+.24,here);
 	float clear=(1.-white)*(1.-smoothstep(0.,.5,down));
-	vec3 n=normalize(NORMAL);
+	vec3 n=unit(NORMAL,VIEW);
 	if(dot(n,VIEW)<0.)n=-n;
-	n=unit(n-normalize(aside)*clamp((beside-here)/step_,-3.,3.)*mix(.10,.42,worn)-normalize(along)*clamp((here-above)/step_,-3.,3.)*mix(.05,.30,worn),n);
+	n=unit(n-unit(aside,vec3(0.))*clamp((beside-here)/step_,-3.,3.)*mix(.10,.42,worn)-unit(along,vec3(0.))*clamp((here-above)/step_,-3.,3.)*mix(.05,.30,worn),n);
 	// Every scrap has a head that is bright and a tail that thins out behind it.
 	float tone=clamp(.94+3.4*(here-above)+1.2*(here-.5),.4,1.25);
 	vec3 foam=mix(vec3(.36,.42,.46),vec3(.63,.68,.72),mix(1.,thick,worn))*tone,deep=vec3(.055,.085,.078);
@@ -71,10 +71,10 @@ void fragment(){
 	vec4 ground=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,raw,1.);
 	shown*=clamp((VERTEX.z-ground.z/ground.w)/.18,0.,1.);
 	if(shown<.01)discard;
-	ALBEDO=mix(deep,foam,max(white,1.-clear))*light_at;
+	ALBEDO=bounded(mix(deep,foam,max(white,1.-clear))*light_at);
 	NORMAL=n;
 	ROUGHNESS=mix(.12,1.,max(white,1.-clear));
 	SPECULAR=mix(.5,.1,white);
 	BACKLIGHT=vec3(.35*white);
-	ALPHA=shown;
+	ALPHA=clamp(shown,0.,1.);
 }

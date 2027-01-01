@@ -98,6 +98,7 @@ SUITES = {
         "landmark_ride": "Landmark rides",
     },
     "presentation": {
+        "shaders": "Shaders",
         "audio": "Audio",
         "chase": "Chase",
         "stance": "Rider",

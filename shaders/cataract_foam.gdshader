@@ -6,6 +6,7 @@ render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled;
 // and away from the wall, UV2 how deep the water is.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/torn.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 uniform float clock; // Starts again every 1024 seconds
 uniform float half_wide;
 varying vec3 light_at;
@@ -35,8 +36,8 @@ void fragment(){
 	float need=mix(.20,.92,smoothstep(.5,9.,far));
 	float cover=smoothstep(need,need+.30,foam)*smoothstep(13.,6.,far)*smoothstep(.02,.45,UV2.x);
 	if(cover<.01)discard;
-	ALBEDO=vec3(.62,.68,.71)*light_at*(.80+.35*boil);
+	ALBEDO=vec3(.62,.68,.71)*bounded(light_at)*(.80+.35*boil);
 	ALPHA=.75*cover;
-	NORMAL=normalize(mat3(VIEW_MATRIX)*vec3((boil-.47)*.8,1.,(foam-.5)*.5));
+	NORMAL=mat3(VIEW_MATRIX)*unit(vec3((boil-.47)*.8,1.,(foam-.5)*.5),vec3(0.,1.,0.));
 	ROUGHNESS=1.;
 }

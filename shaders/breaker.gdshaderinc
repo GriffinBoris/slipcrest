@@ -4,6 +4,7 @@
 // wave, the lip, the hollow under it and the wall down to the trough. At both ends
 // and before and after the throw it lies in the sea, which sinks out of its way.
 // crash.gdshader throws up the water where the lip lands. Needs surf.gdshaderinc.
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D stations : filter_nearest, repeat_disable;  // Place and the way out to sea, sixty metres off
 uniform float seconds;
 instance uniform vec3 piece;   // Its first post, then how near the shore and how far out a wave can curl
@@ -39,7 +40,7 @@ Throw throw_at(float along,float number){
 	Roll roll=roll_at(60.,dot(post.xy,ALONG),t);
 	float q=roll.way+(phase-roll.phase)/1.9,run=q>6.3246?q*q-40.:(q-6.3246)/.0790569;
 	Throw w;
-	w.out_=normalize(post.zw);
+	w.out_=unit(post.zw,vec2(1.,0.));
 	w.at=post.xy+w.out_*(run-60.);
 	w.shown=0.;
 	w.kept=false;
@@ -67,10 +68,25 @@ Throw throw_at(float along,float number){
 			w.down=1.-hollow_of(w.crest);
 			w.end=max(1.15,2.4*w.line.width/(w.pace*w.high));
 			w.shown=smoothstep(0.,.08,w.crest.curl)*smoothstep(3.,1.5,abs(roll.phase-phase)/roll.pace);
-			w.kept=w.crest.over>.8 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(w.crest.coming);
+			w.kept=w.crest.over>.6 && w.crest.over<2. && 12.49*w.shore.shelf>.12*sqrt(max(0.,w.crest.coming));
 		}
 	}
 	return w;
+}
+
+// A lip never ends from one step to the next. Beside water that does not throw yet it comes
+// down over a dozen metres, and in pieces. X is how far it has fallen, Y how near its end is.
+vec2 shoulder(Throw w,float along,float number){
+	float room=min(1.,.5*min(along,32.-along)),fall=3.*w.fall,least=w.fall,most=w.fall;
+	for(int i=1;i<3;i++)for(int side=-1;side<2;side+=2){
+		float there=throw_at(along+room*float(i*side),number).fall;
+		fall+=float(3-i)*there;
+		least=min(least,there);
+		most=max(most,there);
+	}
+	fall/=9.;
+	float end=(most-least)*room,coast=3.*(piece.x*32./33.+along);
+	return vec2(clamp(fall+.8*end*fall*(1.-fall)*(1.3*sin(.52*coast)+.5*sin(1.04*coast+2.)),0.,1.),end);
 }
 
 // The front of the sea, by the heights ahead of the crest.
@@ -88,7 +104,7 @@ vec3 outline(Throw w,float j){
 		at=vec3(u,1.-(1.-foot)*u*u/(REACH*REACH),young);
 	}else if(j<=18.){
 		float t=(j-13.)/5.,u=mix(tip,root.x,t),top=1.-(1.-foot)*root.x*root.x/(REACH*REACH);
-		at=vec3(u,1.-(1.-foot)*u*u/(REACH*REACH)-(top-root.y)*pow(t,.77),mix(young,hollow,t));
+		at=vec3(u,1.-(1.-foot)*u*u/(REACH*REACH)-(top-root.y)*pow(max(0.,t),.77),mix(young,hollow,t));
 	}else{
 		float t=min(1.,(j-18.)/9.),s=1.-t,u=mix(tip,w.end,t);
 		vec2 curl=s*s*s*vec2(-.02,.80)+3.*s*s*t*vec2(-.30,.76)+3.*s*t*t*vec2(-.24,foot)+t*t*t*vec2(w.end,foot);

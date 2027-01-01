@@ -5,6 +5,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_dis
 // that runs ahead over the ground.
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D billow : repeat_enable, filter_linear_mipmap;
 // Height of the open ground every 32 metres.
@@ -38,7 +39,7 @@ float inland(vec3 s){
 // How far the wall stands back at this height. It noses out near the ground
 // and rounds over at the top.
 float lean(float y, float top){
-	return -120.*log(1.-clamp(y/top,0.,.995))-34.*exp(-(y-64.)*(y-64.)/3844.);
+	return -120.*log(max(1e-6,1.-clamp(y/top,0.,.995)))-34.*exp(-(y-64.)*(y-64.)/3844.);
 }
 // The height of the crowns along the wall. They sink to both sides, and all of
 // them while the storm gathers or falls apart.
@@ -100,7 +101,7 @@ void fragment(){
 	z=min(z,min(textureLod(scene_depth,SCREEN_UV+vec2(0.,texel.y),0.).r,textureLod(scene_depth,SCREEN_UV-vec2(0.,texel.y),0.).r));
 	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	view.xyz/=view.w;
-	vec3 ray=mat3(INV_VIEW_MATRIX)*normalize(view.xyz);
+	vec3 ray=mat3(INV_VIEW_MATRIX)*unit(view.xyz,vec3(0.,0.,-1.));
 	vec3 eye=CAMERA_POSITION_WORLD;
 	// Turn everything to the storm's straight axes: across, up and back.
 	vec2 across=vec2(dust_path.y,-dust_path.x);
@@ -156,7 +157,7 @@ void fragment(){
 
 	// Dust throws most light forward, so thin crowns flare against the sun.
 	float mu=max(0.,.5+.5*dot(r,sun));
-	float forward=.82+1.4*pow(mu,9.);
+	float forward=.82+1.4*pow(max(0.,mu),9.);
 	float through=1., far=0., clear=1., wall_far=0., reach=end;
 	vec3 glow=vec3(0.), wall=vec3(0.);
 
@@ -167,8 +168,8 @@ void fragment(){
 		float met=t;
 		// The outline turns the face to the side at the flanks.
 		vec2 v=max(ROUND-vec2(s.z,.94*dust_path.w-abs(s.x)),vec2(0.))+vec2(.001,0.);
-		vec2 out_way=normalize(vec2(sign(s.x)*v.y,-v.x));
-		vec3 normal=normalize(vec3(out_way.x+front.y*out_way.y,.45-front.z,out_way.y-front.y*out_way.x));
+		vec2 out_way=unit(vec2(sign(s.x)*v.y,-v.x),vec2(0.,-1.));
+		vec3 normal=unit(vec3(out_way.x+front.y*out_way.y,.45-front.z,out_way.y-front.y*out_way.x),vec3(0.,1.,0.));
 		float wrap=skin?max(0.,(dot(normal,sun)+.5)/1.5):0.;
 		float crease=skin?front.w:1.;
 		// Near the ground and out on the flanks the puffs are lost in thin dust.
@@ -244,7 +245,7 @@ void fragment(){
 				textureLod(cloud_cells,roll+(floor(level)+1.)*vec2(.37,.61),fuzz).r,fract(level));
 			// It rolls up in clouds of its own, thick with thin air between them, and they reach
 			// farther ahead than the rest. Around the machine they stay thin.
-			vec4 cloud=rolling(vec3(b.x,q.y-dust_front.x*.13,b.z),1.5+clamp(log2(at*.004),0.,4.));
+			vec4 cloud=rolling(vec3(b.x,q.y-dust_front.x*.13,b.z),1.5+clamp(log2(max(1e-6,at*.004)),0.,4.));
 			float bulge=smoothstep(.42,.86,cloud.r);
 			float near=smoothstep(-SKIRT*mix(.5,1.,bulge),30.,inland(b));
 			float tall=3.+44.*near*near*(.35+1.1*bulge+.3*puff);
@@ -270,6 +271,6 @@ void fragment(){
 	ALBEDO=mix(glow,haze.rgb*cover,air);
 	ALPHA=cover;
 	// Water is missing in scene_depth. A wave that stands before the storm hides it.
-	vec4 first=PROJECTION_MATRIX*vec4(normalize(view.xyz)*max(1.,start),1.);
+	vec4 first=PROJECTION_MATRIX*vec4(unit(view.xyz,vec3(0.,0.,-1.))*max(1.,start),1.);
 	DEPTH=start<1.?1.:first.z/first.w;
 }

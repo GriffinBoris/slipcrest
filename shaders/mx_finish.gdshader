@@ -173,12 +173,12 @@ void fragment(){
 	float freckle = smoothstep(.153,.222,mineral+.028*fleck+.023*scuff);
 	float clay = clamp((.042+.093*lower)*sand+.113*freckle*lower
 		+g.dust*settled*(.074+.797*sand+.514*freckle),0.,.86);
-	float tarnish = (1.-cavity)*.72+pow(lower,2.)*.38;
+	float tarnish = (1.-cavity)*.72+lower*lower*.38;
 	float spots=clamp(.72*haze+.56*etch+.18*pores,0.,1.);
 	clay=clamp(clay+spots*tarnish*.24+(.036+.15*lower)*gouge,0.,.81)*(1.-.75*g.wet);
 	vec3 earth = vec3(.302,.168,.081)*(1.+.34*fleck+.24*pores);
 	base=team_ink(base,part);
-	if(coat>.5)base=pigment_flop(base,normalize(NORMAL),VIEW,.3);
+	if(coat>.5)base=pigment_flop(base,unit(NORMAL,VIEW),VIEW,.3);
 	vec3 surface = mix(base,earth,clay);
 	rough = clamp(rough*(1.-.30*metallic)+.47*clay+.052*fleck,.08,.928);
 	metallic *= 1.-clay;
@@ -196,8 +196,8 @@ void fragment(){
 	// casting without a second normal atlas or tangents on every fastener.
 	relief += fleck*.000086*clay;
 	vec3 slope = bump_slope(relief,VERTEX,NORMAL);
-	vec3 smooth_face = normalize(NORMAL);
+	vec3 smooth_face = unit(NORMAL,VIEW);
 	float edge = outline(smooth_face);
-	NORMAL = inside_outline(raised(normalize(NORMAL-clamp(slope,vec3(-.23),vec3(.23))),VERTEX,g.height),VIEW,edge);
+	NORMAL = inside_outline(raised(unit(NORMAL-clamp(slope,vec3(-.23),vec3(.23)),smooth_face),VERTEX,g.height),VIEW,edge);
 	CLEARCOAT *= film_outline(smooth_face,VIEW,edge);
 }

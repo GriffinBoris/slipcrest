@@ -10,6 +10,7 @@ render_mode blend_mix,depth_draw_never,cull_disabled,skip_vertex_transform,shado
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/white_water.gdshaderinc"
 #include "res://shaders/geyser.gdshaderinc"
+#include "res://shaders/unit.gdshaderinc"
 // So many throws are on their way at once.
 const float THROWS=9.;
 uniform float since; // Seconds since the outbreak, negative before it
@@ -33,7 +34,7 @@ void vertex(){
 	corner=VERTEX.xy;
 	VERTEX=vec3(0.);
 	single_drop=step(1.,UV2.x);
-	float most=sqrt(19.62*high),gap=2.6*most/(9.81*THROWS),id=float(INSTANCE_ID),slot=mod(id,THROWS);
+	float most=sqrt(max(0.,19.62*high)),gap=2.6*most/(9.81*THROWS),id=float(INSTANCE_ID),slot=mod(id,THROWS);
 	// One in three only climbs a little and falls outward, one after the other: the foot of the
 	// column. Some more splash up from the crust where the water comes down.
 	float lot=fract(id*.61803399),period=THROWS*gap,phase=slot/THROWS;
@@ -54,7 +55,7 @@ void vertex(){
 			root.xz+=(vec2(cos(TAU*whole.x),sin(TAU*whole.x))*mix(1.1,3.2,whole.y)+wind*whole.z)*wide*(.4+.6*push);
 			root.y=max(base(root.xz),standing(root.xz));
 		}
-		float around=TAU*s.x,off=sqrt(-log(max(.03,r.z)))*(loose?1.35:.85);
+		float around=TAU*s.x,off=sqrt(max(0.,-log(max(.03,r.z))))*(loose?1.35:.85);
 		// What tears off the sides flies wider, each drop its own way.
 		if(single_drop>.5){
 			reach*=mix(.80,1.08,d.x);
@@ -72,7 +73,7 @@ void vertex(){
 		vec3 seen=(VIEW_MATRIX*vec4(p,1.)).xyz,pace=mat3(VIEW_MATRIX)*motion;
 		float pixel=-seen.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),quick=length(pace.xy);
 		// A body keeps the way it left, for its tip goes on ahead of its end.
-		vec2 along=normalize((single_drop>.5?pace:mat3(VIEW_MATRIX)*(motion+vec3(0.,9.81*age,0.))).xy+vec2(1e-4)),size;
+		vec2 along=unit((single_drop>.5?pace:mat3(VIEW_MATRIX)*(motion+vec3(0.,9.81*age,0.))).xy,vec2(0.,1.)),size;
 		float cover,torn=smoothstep(.45,1.2,apart-(foot?0.:.45*(1.-r.x))),mist=0.,tone=0.;
 		if(single_drop>.5){
 			// A streak as long as it flies in 1/300 s, and never thinner than a pixel.
@@ -105,7 +106,7 @@ void vertex(){
 			else if(single_drop<.5) tone=.42+.40*dot(vec3(away.x,0.,away.z),key_ray)/(wide+.09*max(0.,away.y))+.55*(whole.w-.5)+.35*(off-.8)-(foot?-.10:.30*(1.-r.x)*(1.-torn));
 			state=vec4(cover,mist,tone,.05+.4*size.y);
 			at_pattern=vec2(dot(still.xz,INV_VIEW_MATRIX[0].xz),.45*still.y)*(.25/wide)+whole.xy*7.;
-			NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.)+vec3(0.,0.,.8));
+			NORMAL=unit(VIEW_MATRIX[1].xyz+vec3(0.,0.,.8),vec3(0.,0.,1.));
 			// Low down it is so thick that it takes on the colour of the water.
 			light_at=open_shade(p)*mix(vec3(.84,.98,1.04),vec3(1.),smoothstep(0.,.25,away.y/high));
 			VERTEX=seen;
@@ -127,10 +128,10 @@ void fragment(){
 	float rim=dot(shape,shape);
 	if(rim>1.) discard;
 	float pixel=-VERTEX.z*2./abs(PROJECTION_MATRIX[1][1]*VIEWPORT_SIZE.y),shine=0.,through=1.;
-	vec3 ray=mat3(VIEW_MATRIX)*key_ray,foam=vec3(.60,.65,.69)*light_at;
+	vec3 ray=mat3(VIEW_MATRIX)*key_ray,day=bounded(light_at),foam=vec3(.60,.65,.69)*day;
 	vec4 look;
 	if(single_drop>.5){
-		look=single(corner,flow,state.z,ray,vec3(.16,.30,.34)*light_at,foam,shine);
+		look=single(corner,flow,state.z,ray,vec3(.16,.30,.34)*day,foam,shine);
 		look.a*=state.x;
 	}
 	else{

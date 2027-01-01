@@ -8,5 +8,5 @@ vec3 pigment_flop(vec3 colour,vec3 n,vec3 v,float flake){
 	return deep*mix(1.,mix(.54,1.24,facing*facing),flake);
 }
 float film_roughness(float dust,float scuff){
-	return clamp(.035+.055*scuff+.52*dust,.03,.8);
+	return clamp(.035+.055*scuff+.52*dust,.08,.8);
 }

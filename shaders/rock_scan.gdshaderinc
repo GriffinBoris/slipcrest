@@ -1,4 +1,5 @@
 // The scans that everything built or stranded wears, by layer. See tools/landmarks/scans.py.
+#include "res://shaders/unit.gdshaderinc"
 uniform sampler2DArray scans:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
 uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
@@ -13,7 +14,7 @@ struct Scan {
 // Rock has no unwrapping. Blend three projections of the same scan.
 Scan rock_scan(vec3 facing,vec3 q,float layer){
 	// One that hardly counts is not read.
-	vec3 w=pow(abs(normalize(facing)),vec3(6.));
+	vec3 w=pow(abs(unit(facing,vec3(0.,1.,0.))),vec3(6.));
 	w=max(w/(w.x+w.y+w.z)-.06,0.);
 	w/=w.x+w.y+w.z;
 	vec3 qx=dFdx(q),qy=dFdy(q),cx=vec3(0.),cy=vec3(0.),cz=vec3(0.),fx=vec3(.5),fy=vec3(.5),fz=vec3(.5);

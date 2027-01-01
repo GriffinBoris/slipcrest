@@ -37,7 +37,7 @@ void fragment(){
 	sand *= 1.-.75*g.wet;
 	dye *= 1.+.037*grain;
 	dye = mix(dye,vec3(.068,.055,.041),.66*blast*coarse);
-	dye=pigment_flop(team_ink(dye,local),normalize(NORMAL),VIEW,.55);
+	dye=pigment_flop(team_ink(dye,local),unit(NORMAL,VIEW),VIEW,.55);
 	float metallic = max(metal,.42*(1.-smoothstep(.12,.45,min(dye.r,min(dye.g,dye.b)))))*(1.-sand);
 	float rough = clamp(1.-gloss+.044*grain+.25*blast+.4*sand,.19,.94);
 	float shine = .5;
@@ -51,5 +51,5 @@ void fragment(){
 	SPECULAR = shine;
 	CLEARCOAT = max(1.-.86*sand,g.wet)*(1.-max(g.mud,g.film));
 	CLEARCOAT_ROUGHNESS = film_roughness(sand,blast);
-	NORMAL = raised(normalize(NORMAL),VERTEX,g.height);
+	NORMAL = raised(unit(NORMAL,VIEW),VERTEX,g.height);
 }

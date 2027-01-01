@@ -134,6 +134,22 @@ func settings(g):
 		slow.stalled=i
 		slow.observe(g,.195)
 	expect(slow.fallback and not slow.measuring and is_equal_approx(slow.baseline_ms,195.),"slow GPU saves original cost")
+	# The log says at once what the game changed on its own.
+	g.mode=spec.RideGameModeRide
+	g.demo=false
+	var auto:=Prefs.new()
+	auto.apply_scale(g)
+	expect(auto.LastChange.begins_with("Quality: 3D at 100%, was 0%, with "),"the log has the quality a ride begins with")
+	var before: String=auto.LastChange
+	auto.apply_scale(g)
+	expect(auto.LastChange==before,"no line without a change")
+	for i in 200:
+		auto.tick(g,.021)
+	var line: String=auto.LastChange
+	expect(auto.scale<1. and line.contains(", was ") and line.contains("21.0 ms a frame") and line.contains(" at "),"a line says what went, how slow it was and where")
+	g.demo=true
+	prefs.apply_scale(g)
+	g.mode=spec.RideGameModeGarage
 	g.views.erase(view)
 	view.free()
 

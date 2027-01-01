@@ -15,7 +15,7 @@ float grain(vec3 p){
 }
 // Dark lanes and bright knots along the galactic band.
 float grain_cloud(vec3 dir){
-	vec2 band=vec2(dot(dir,normalize(vec3(.92,0.,.314))),dot(dir,vec3(.314,.581,-.92)));
+	vec2 band=vec2(dot(dir,vec3(.9464,0.,.3230)),dot(dir,vec3(.314,.581,-.92)));
 	return smoothstep(.30,.72,textureLod(cloud_cells,band*vec2(.31,.42)+.2,0.).r*.6+textureLod(cloud_cells,band*vec2(1.3,1.7),0.).r*.4);
 }
 float stars(vec3 dir,float scale){
@@ -48,8 +48,8 @@ void sky(){
 		// and a clean blue zenith above both.
 		vec3 day=col;
 		float sunward=max(0.,.5+.5*mu);
-		vec3 horizon=mix(vec3(.63,.365,.340),vec3(1.72,.76,.255),pow(sunward,2.6));
-		vec3 middle=mix(vec3(.292,.262,.392),vec3(.86,.50,.318),pow(sunward,3.4));
+		vec3 horizon=mix(vec3(.63,.365,.340),vec3(1.72,.76,.255),pow(max(0.,sunward),2.6));
+		vec3 middle=mix(vec3(.292,.262,.392),vec3(.86,.50,.318),pow(max(0.,sunward),3.4));
 		vec3 zenith=vec3(.066,.112,.262);
 		col=mix(middle,zenith,smoothstep(.10,.88,theta));
 		col=mix(col,horizon,exp(-theta*7.2));
@@ -64,7 +64,7 @@ void sky(){
 		glow=exp(-chord*3.2);
 		col=mix(vec3(.035,.061,.123),vec3(.0025,.004,.017),smoothstep(-.08,.59,alt));
 		float mottle=grain_cloud(dir);
-		float dust=exp(-6.*abs(dot(dir,normalize(vec3(.314,.581,-.92)))));
+		float dust=exp(-6.*abs(dot(dir,vec3(.2773,.5130,-.8124))));
 		col+=vec3(.032,.037,.091)*dust*(.3+.7*mottle);
 		float star=(stars(dir,63.)+stars(dir,158.)*.7)*(.82+2.*dust);
 		col+=vec3(.85,.85,1.)*star*smoothstep(.005,.24,alt);

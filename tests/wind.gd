@@ -38,6 +38,7 @@ func check_sand():
 	game.launch()
 	game.ui.visible = false
 	game.prefs.scale = .85
+	game.prefs.cuts = 4
 	game.resize()
 	game.riders[0].spawn(Vector2.ZERO)
 	game.cameras[0].initialized = false
