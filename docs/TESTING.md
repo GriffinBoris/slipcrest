@@ -141,6 +141,16 @@ The harness starts a fresh loopback server per case. `SLIPCREST_TEST_COAST=1` st
 tools/film rescue
 ```
 
+## Artwork
+
+`tools/artwork.gd` shoots the start picture (`assets/splash.png`) and the README and Steam tiles in `art/`. It rides a sand rail and a dirt bike along the red beach at dusk and prints the frame with the logo, one framing per shape. Run it again when the ground, the sky or the spray has changed. Name pictures at the end to take only those.
+
+```sh
+tools/godot --audio-driver Dummy -s tools/artwork.gd -- splash hero
+```
+
+The engine shows the start picture as its splash screen, and `src/ui/loading.gd` draws it in the same place, so only the bar appears when the game takes over.
+
 ## Before shipping
 
 - Start from a cold launch. Check the cover, first ride, split screen, distant travel and return to the garage. Try a real pad for steering, vibration and reconnect. Unplug it once while the first ride loads.
