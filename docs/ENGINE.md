@@ -201,4 +201,4 @@ done
 
 For foliage, run `blender --background --factory-startup -P tools/boughs.py`. It models every spray and draws its light, cover and normals. Reimport before running the windowed `tools/godot -s tools/stand_bake.gd`. If the bake writes plant views, pack them with `python3 tools/stands.py` and reimport the atlases.
 
-The audio bake requires the selected private takes and `chosen.txt` in `build/eleven/takes2/`. With NumPy, SciPy and SoundFile installed, run `python3 tools/bake_audio.py` and reimport. Keep WAVs mono PCM16 at 44.1 kHz with import compression off. Long ambience and thunder use Ogg Vorbis. See [Credits](CREDITS.md).
+The audio bake requires the selected private takes and `chosen.txt` in `build/eleven/takes2/`. With NumPy, SciPy and SoundFile installed, run `python3 tools/bake_audio.py` and reimport. The sounds of breaking wood come from `python3 tools/bake_wood.py` and the packs unpacked in `build/trees/dl/`. Keep WAVs mono PCM16 at 44.1 kHz with import compression off. Long ambience and thunder use Ogg Vorbis. See [Credits](CREDITS.md).
