@@ -141,7 +141,7 @@ public partial class GroundMesh : MeshInstance3D
         material = new ShaderMaterial();
         material.Shader = Dunes;
         IslandMaps.Ensure();
-        GroundMaterial.bind(material);
+        GroundMaterial.Ground(material);
         material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
         if (sand_table == null)
         {
@@ -178,7 +178,7 @@ public partial class GroundMesh : MeshInstance3D
         plants.setup(layer, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
         _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
-        GroundMaterial.bind(_blades);
+        GroundMaterial.Lumps(_blades);
         _turf = new Turf(this, _blades);
         tracks.Setup(shared);
         _bind_tracks();

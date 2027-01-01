@@ -50,13 +50,12 @@ public partial class Landmarks : Node3D
     });
     private static readonly Dictionary<LandmarkModel.Look, Lazy<ShaderMaterial>> Paints = new()
     {
-        [LandmarkModel.Look.Solid] = Solid,
         [LandmarkModel.Look.Soft] = new(() => Paint("relic_drift")),
         [LandmarkModel.Look.Beam] = new(() => Paint("relic_beam")),
         [LandmarkModel.Look.Rock] = new(() =>
         {
             var rock = Paint("arch");
-            Runtime.GroundMaterial.bind(rock);
+            Runtime.GroundMaterial.Rock(rock);
             rock.SetShaderParameter("sand_table", Runtime.GroundMesh.sand_table ??= SandDetail.CreateTable());
             return rock;
         })
@@ -80,7 +79,7 @@ public partial class Landmarks : Node3D
     private static ShaderMaterial Paint(string shader)
     {
         var paint = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
-        paint.SetShaderParameter("grain", Grain.Value);
+        if (shader is "relic" or "relic_drift") paint.SetShaderParameter("grain", Grain.Value);
         return paint;
     }
 
@@ -243,11 +242,11 @@ public partial class Landmarks : Node3D
         }
         // The foot of everything is as wet as the ground around it.
         float surf = (float)(clock % Swell.Period);
-        foreach (var paint in Worn()) paint.SetShaderParameter("surf_seconds", surf);
+        Set(LandmarkModel.Look.Soft, "surf_seconds", surf);
         Strewn?.Wet(surf);
         if (dusk == _dusk) return;
         _dusk = dusk;
-        foreach (var paint in Worn()) paint.SetShaderParameter("dusk", dusk);
+        Set(LandmarkModel.Look.Beam, "dusk", dusk);
         foreach (var node in _night) node.Visible = dusk > .02f;
         // A pool of light on ground that the sun still reaches would cost its price for nothing.
         foreach (var lamp in _lamps)
@@ -256,7 +255,12 @@ public partial class Landmarks : Node3D
             lamp.LightEnergy = 26 * dusk;
         }
 
-        IEnumerable<ShaderMaterial> Worn() => Paints.Values.Where(paint => paint.IsValueCreated).Select(paint => paint.Value).Concat(_open);
+        void Set(LandmarkModel.Look other, StringName key, float value)
+        {
+            if (Solid.IsValueCreated) Solid.Value.SetShaderParameter(key, value);
+            foreach (var paint in _open) paint.SetShaderParameter(key, value);
+            if (Paints[other].IsValueCreated) Paints[other].Value.SetShaderParameter(key, value);
+        }
     }
 
     // Shadows fall beyond a hundred metres only from the baked light.
@@ -272,7 +276,7 @@ public partial class Landmarks : Node3D
             VisibilityRangeEnd = part.Range,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
-        if (light < 1) item.SetInstanceShaderParameter("within", light);
+        if (light < 1 && part.Look == LandmarkModel.Look.Solid) item.SetInstanceShaderParameter("within", light);
         root.AddChild(item);
         // The sun does not reach what lies deep in a tunnel.
         if (shadow != null && part.Begin < 60 && light > .4f)

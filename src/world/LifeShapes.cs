@@ -49,7 +49,7 @@ public partial class LifeShapes : DesertCamp
         brush();
         save("tumbleweed");
         var stone = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/boulder.gdshader") };
-        GroundMaterial.bind(stone);
+        GroundMaterial.Rock(stone);
         for (char kind = 'A'; kind <= 'C'; kind++)
         {
             Boulder();
