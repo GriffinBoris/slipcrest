@@ -26,7 +26,8 @@ public partial class Landmarks : Node3D
         new("stacks", new(-2296, 1588), 0, 5),
         new("arch", new(133, 1627), .46f),
         new("whale", new(2746, 1120), 1.28f),
-        new("tamarind", new(1500, 1230), -.291f, 95)
+        new("tamarind", new(1500, 1230), -.291f, 95),
+        new("mine", new(-924, 1193), -.25f, 70)
     ];
 
     /// <summary>It lies in the middle of the sea stacks.</summary>

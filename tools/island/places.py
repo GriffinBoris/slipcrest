@@ -630,7 +630,7 @@ SHIP, SHIPWAY = (1500, 1230, -.291, 26.4), [(1048, 1638), (1078, 1560), (1130, 1
 def ship(isle):
     """Firm level ground for the Tamarind, below the slip face of a great dune. tools/landmarks/tamarind.py lays the
     sand around her on top of it. A sandy track leads there from the mesas."""
-    w = Window(isle, 1016, 1624, 1096, 1664); x, z = w.x, w.z; east, south, yaw, level = SHIP; n30, n8 = w.noise(30, 871, 2), w.noise(8, 872, 2)
+    w = Window(isle, 1016, 1720, 984, 1664); x, z = w.x, w.z; east, south, yaw, level = SHIP; n30, n8 = w.noise(30, 871, 2), w.noise(8, 872, 2)
     u, v = (x - east) * np.cos(yaw) - (z - south) * np.sin(yaw), (x - east) * np.sin(yaw) + (z - south) * np.cos(yaw)
     out = np.hypot(np.maximum(0, np.abs(u) - 41), np.maximum(0, np.abs(v - 16) - 81)); flat = smooth(30, 8, out)
     # The face of the dune runs out into the flat in one sweep, so that one can ride down it to her.
@@ -638,3 +638,71 @@ def ship(isle):
     w.paint(flat, None, SAND, growth=0, loose=3.98, moisture=0); w.paint(smooth(70, 40, out), growth=0)
     s, off, edge, line = lead(w, SHIPWAY, 3, 14, .5, .5, down=False); there = smooth(0, 12, s) * smooth(0, 30, len(line) - 1 - s)
     w.paint(smooth(1.4, -.8, edge + .8 * n8 + .6 * n30) * there * .6, [.72, .565, .375]); w.paint(smooth(3, 0, edge) * there, growth=0, wear=.55); w.store(); return [line[::2]]
+
+
+# ---- the mining village
+# In the plan of tools/landmarks/mine.py: metres toward the hill and metres south along the spur, seen from MINE, which
+# lies on the yard below the headframe. Heights count from there. Keep all of it in step with that file.
+MINE = (-924, 1193, -.25, 163.4)
+# Ridge of each of the three roofs in line: where it starts, where it ends and how high it is there.
+ROOFS = [(-54, -32, 11.3, 9.8), (-27, -5, 8.8, 7.2), (0, 22, 6.0, 3.9)]
+# The roof of the barn above and of the long shed below the street: first and last metre along, the height of its upper edge
+# at both, and how it falls away from the hill.
+BARN, LONG = (-53, -33, 17.0, 17.0, .16), (-52, -34, 8.33, 6.53, .16)
+STREET = [(17, -159, None), (15, -146, None), (10, -128, None), (8, -110, 2.2), (9, -92, 6.1), (9.4, -74, 8.0), (9.4, -50, 8.1)]
+RUNUP = [(17, -159, None), (22, -142, None), (22, -124, None), (20, -106, 6.4), (20, -98, 8.35), (20, -90, 9.8), (20, -82, 10.85), (20, -74, 11.45), (20, -66, 11.68), (20, -58, 11.53), (20, -48, 11.3)]
+DOWN = [(11, 18, .1), (10, 29, -.1), (7, 45, -3.7), (7, 60, -7.9), (9, 75, -12.4), (11, 90, -17.1), (8, 103, -21.1), (0, 110, -24.4), (-21, 124, None), (-47, 122, None), (-102, 90, None), (-149, 74, None)]
+# From the foot of the tip past the pools to the fast line, and up behind the barn.
+FOOT = [(-82, 12, None), (-98, 8, None), (-118, 0, None), (-142, -6, None), (-166, 2, None)]
+BEHIND = [(22, -126, None), (38, -118, None), (54, -98, None), (64, -72, None), (65, -54, None), (58, -44, None), (50, -43, None)]
+
+
+def mine(isle):
+    """Terraces for the sheds of a mine on the spur above the geysers, with the street between them, and the tip where
+    all that came out of the hill went over the edge. Roofs lie level with the ground behind them, so that one rides on
+    to them, and their landings are ground that falls away as a machine does."""
+    w = Window(isle, -1136, -792, 1016, 1352); east, south, yaw, level = MINE; c, s = np.cos(yaw), np.sin(yaw); x, z = (w.x - east) * c - (w.z - south) * s, (w.x - east) * s + (w.z - south) * c
+    n40, n12, n5 = w.noise(40, 891, 2), w.noise(12, 892, 2), w.noise(5, 893, 2)
+    world = lambda line: [(east + c * a + s * b, south - s * a + c * b, *(() if high is None else (level + high,))) for a, b, high in line]
+    outside = lambda a, b, d, e: np.hypot(np.maximum(0, np.maximum(a - x, x - b)), np.maximum(0, np.maximum(d - z, z - e)))
+    def bench(high, off, cut, fill): w.h = shelf(w.h, level + high, off, cut, fill).astype('f4')
+    ways = [lead(w, world(RUNUP), 4.5, 10, .6, .6, down=False), lead(w, world(BEHIND), 2.4, 14, .6, .6, down=False), lead(w, world(STREET), 3.2, 10, .8, .6, down=False)]
+    floor, road = np.interp(z, [-54, -32, -5, 22, 29], [7.3, 5.5, 2.9, .1, -.1]), np.interp(z, [-76, -62, -54, -32, -20, -5, 22, 29], [7.9, 8.5, 8.5, 6.3, 4.5, 2.9, .1, -.1])
+    # Behind each roof the ground meets its eave. Above the first it is the landing below the barn.
+    for first, last, a, b in ROOFS:
+        eave = np.interp(z, [first, last], [a, b]) - .56; rise = np.interp(z, [-60, -54, -32, -28], [.12, .38, .38, .2]) if first == -54 else .2; brow = 36 if first == -54 else 32.5
+        bench(eave + rise * (np.clip(x, 24, brow) - 25.5), outside(24, brow, first - (0 if first == -54 else 2), last + 2), .5, .8)
+    first, last, a, b, fall = BARN; bench(a - .04, outside(46.5, 54, first - 2, last + 2), .45, .6); bench(11.75, outside(38, 42.5, first - 3, last + 5), 1.05, .5)
+    # The run-up ends where the first roof begins, and that shed has earth behind it on this side, too.
+    bench(np.interp(z, [-66, -58, -54], [11.68, 11.53, 11.33]) - .1 * np.abs(x - 20), outside(15, 25.5, -64, -53), .5, .8); bench(road, outside(6.2, 12.4, -76, -50), 1.05, .62)
+    # Level ground for the winding house and the office.
+    bench(6.6, outside(35.5, 44.5, 12, 24), .9, .62); bench(11.4, outside(31.5, 40, -97, -87), .9, .62)
+    # The tip: as steep as what is tipped comes to lie, with the long shed half buried in its upper edge.
+    first, last, a, b, fall = LONG; crest = np.interp(z, [first, last, last + 9, 30], [a - 12 * fall - .6, b - 12 * fall - .6, -.1, -.1]); brink = np.interp(z, [last, last + 9], [-5.6, -6.5])
+    off = np.hypot(np.maximum(0, brink - x + 1.2 * n12 * smooth(8, 20, brink - x)), np.maximum(0, np.maximum(first - 2 - z, z - 28))); tip = crest - .62 * off + .25 * n5 * smooth(3, 9, off) + .8 * n12 * smooth(10, 25, off)
+    tipped = smooth(-.5, .6, level + tip - w.h) * smooth(9, 5, x) * smooth(1, 5, off); w.h = np.where(x < 9, np.maximum(w.h, level + tip), w.h).astype('f4')
+    # What fell out of the chute lies heaped below its end.
+    spill = np.where(x > -44.5, -21.3 - .9 * (x + 44.5), -21.3 + .55 * (x + 44.5) + .09 * np.minimum(0, x + 52)) - .6 * np.maximum(0, np.abs(z - 10) - 2.2); w.h = np.where(x < -38, np.maximum(w.h, level + spill), w.h).astype('f4')
+    bench(mix(road, floor, np.clip((x - 11.8) / 3, 0, 1)), outside(6.2, 21.1, -50, 29), 1.05, .62)
+    # From the street on to the long roof, and down through the shed to the yard.
+    eave = np.interp(z, [first, last], [a, b]) - fall * np.maximum(0, 7.5 - x) - .02; bench(eave, outside(5.3, 7.9, first - .5, last + .5), .6, 1.6)
+    under = np.interp(z, [-68, first, last, -22], [6.6, 3.2, 1.2, 0]); bench(under, outside(-2.7, 1.6, -64, -20), 1.5, .62); bench(0 * z, outside(-5.5, 4, -21, 27), .6, .62)
+    # Where the last roof throws one: a slope that grows steeper, as a flight does.
+    bench(np.interp(z, [27.5, 80, 112], [2.7, -12.6, -24]), outside(14.5, 26.5, 28.2, 106), .8, .8)
+    ways += [lead(w, world(DOWN), 3.6, 8, .7, .6, down=False), lead(w, world(FOOT), 3, 10, 1.1, .5)]
+    # Cinders, and among them what the ore has stained.
+    built = smooth(34, 12, outside(-8, 46, -66, 34) + 9 * n40 + 4 * n12); near = smooth(60, 30, outside(-20, 50, -90, 60) + 12 * n40)
+    w.paint(near * .7, [.150, .142, .138]); w.paint(built, [.168, .156, .148], GRAVEL, growth=0, loose=.35, moisture=.05); w.paint(near * smooth(.2, 1.1, n12 + .5 * n5), growth=0)
+    w.paint(tipped, [.118, .110, .106], GRAVEL, growth=0, loose=1.1, moisture=.04); streak = noise(7, 894, 2, .5, z, x / 9)
+    w.paint(tipped * smooth(.2, 1.1, streak + .4 * n12) * .7, [.205, .145, .105]); w.paint(tipped * smooth(.3, 1.2, -streak + .3 * n5) * .6, [.20, .19, .182])
+    trod = smooth(3, -1, np.minimum.reduce([outside(7, 21, -52, 30), outside(-2, 4, -62, -18), outside(-5, 7, -20, 27), outside(33, 42, -56, -28)]) + 1.5 * n5 + n12)
+    w.paint(trod * .75, [.27, .245, .222], GRAVEL, growth=0, loose=.2, wear=.35)
+    for k, (t, u, edge, line) in enumerate(ways):
+        wide = (3.4, 1.5, 2.6, 2.8, 1.8)[k]; there = smooth(0, 9, t) * smooth(0, 9, len(line) - 1 - t); worn = smooth(1.5, -1.2, np.abs(u) - wide + .8 * n5 + .5 * n12) * there
+        w.paint(worn * .85, [.40, .365, .325], GRAVEL, loose=.12); w.paint(smooth(4, -1, np.abs(u) - wide - 1.2 + n5) * there, growth=0, wear=.9)
+    # The line over the roofs goes on where the last of them throws one.
+    flight = smooth(4.2, 1.8, np.abs(x - 20) + .8 * n5) * smooth(31, 38, z) * smooth(112, 96, z); w.paint(flight * .7, [.37, .335, .30], growth=0, wear=.7)
+    # Where nobody rides the hill has begun to take it back.
+    used = np.maximum.reduce([smooth(4.6, 3, np.abs(u)) for _, u, *_ in ways] + [tipped, trod, smooth(9, 6, np.abs(x - 20)) * smooth(-70, -60, z) * smooth(114, 108, z), smooth(5, 2, outside(38, 48, -56, -30))])
+    tuft = near * (1 - used) * smooth(.15, .8, n12 + .5 * n40 + .3 * n5); w.paint(tuft * smooth(-.4, .5, n5 + .5 * n12) * .7, [.25, .27, .115], TURF); w.paint(tuft, growth=.6, moisture=.3)
+    w.store(); return [line[::2] for *_, line in ways]

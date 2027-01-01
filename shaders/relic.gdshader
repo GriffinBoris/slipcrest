@@ -22,6 +22,8 @@ varying vec3 facing;
 varying flat float kind;
 varying float wear;
 varying vec3 cloudy;
+// What lies on ledges: blown sand and salt, or cinders on black ground.
+varying vec3 dusty;
 
 void vertex(){
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -33,6 +35,8 @@ void vertex(){
 	float far=smoothstep(34.,60.,distance(world,CAMERA_POSITION_WORLD));
 	cloudy=under_clouds(world);
 	FIND_FOOT(world)
+	vec3 soil=linear_light(textureLod(island_tint,coarse_uv(world.xz),0.).rgb);
+	dusty=mix(1.5*bright*soil,.82*sand,smoothstep(.045,.10,soil.r));
 	outlook=smoothstep(0.,.42,COLOR.a*within);
 	rim_visibility=ridge_visibility(world,VERTEX.y)*mix(1.,smoothstep(.10,.55,COLOR.a*within),far);
 }
@@ -257,11 +261,10 @@ void fragment(){
 	}
 	else finish=sand*tint*(.74+.52*fine)*(.86+.28*broad);
 
-	// Blown sand and salt lie on ledges.
 	if((k<SALT||k>=ROPE)&&k!=BRINE&&k!=LAVA&&k!=BASALT){
 		float dust=smoothstep(.55,.95,up.y)*(k==PLATE?.34:.62)*smoothstep(.02,.3,open);
 		dust*=.25+1.05*smoothstep(.25,.75,fine);
-		finish=mix(finish,sand*.82,clamp(dust,0.,.8));
+		finish=mix(finish,dusty,clamp(dust,0.,.8));
 		rough=mix(rough,.95,dust);
 		metal*=1.-dust;
 	}
