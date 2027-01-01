@@ -13,7 +13,8 @@ vec3 turned(vec3 v,vec3 pin,float a){return v*cos(a)+cross(pin,v)*sin(a)+pin*(do
 
 void vertex(){
 	vec4 look=quarters(INSTANCE_CUSTOM.y);
-	vec2 coat=ends(abs(INSTANCE_CUSTOM.w)),amount=ends(COLOR.w)*MOST;
+	vec2 amount=ends(COLOR.w)*MOST;
+	vec3 coat=coating(INSTANCE_CUSTOM.w);
 	float grain=look.x*.02,crumbly=smoothstep(.002,.0065,grain),goo=smoothstep(.12,.6,look.y),large=UV2.y,chip=UV.y,hard=look.w;
 	vec3 from=vec3(MODEL_MATRIX[0].x,MODEL_MATRIX[1].x,MODEL_MATRIX[2].x),to=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
 	float id=UV2.x*157.+fract(from.x*3.7+from.z*5.3)*61.;
@@ -27,8 +28,7 @@ void vertex(){
 		// Few are large and most are small.
 		float rare=s.x*s.x*s.x;
 		float size=mix(mix(mix(.0024,.0100,s.x*s.x),mix(.0011,.0032,s.x),chip),.0065+.0135*rare+.0130*rare*rare*rare,large)*clamp(grain*130.,.8,1.15)*mix(1.,1.4,goo*(1.-chip));
-		vec2 step_pulse=ends(MODEL_MATRIX[3].y)*vec2(.1,4.),pulse_turn=ends(MODEL_MATRIX[3].z);
-		float turn=pulse_turn.y*TAU,age=max(0.,MODEL_MATRIX[3].x-r.x*step_pulse.x);
+		float turn=ends(MODEL_MATRIX[3].z).y*TAU,age=max(0.,MODEL_MATRIX[3].x-r.x*passing(MODEL_MATRIX[3].y).x);
 		vec3 left=vec3(cos(turn),0.,-sin(turn));
 		// Most fly in the middle, a few go far out on their own.
 		float side=2.*r.z-1.,high=mix(mix(r.y,r.y*r.y,.45),.04+.70*r.y,large);
@@ -39,7 +39,7 @@ void vertex(){
 		vec3 at=mix(from,to,r.x);
 		// The air holds up what is small.
 		float weight=mix(mix(.72,.30,chip),1.,large);
-		vec3 p=fly(at,kick,left,open,coat.y,age,high,side,weight);
+		vec3 p=fly(at,kick,left,open,coat.z,age,high,side,weight);
 		p+=(s.wyx-.5)*vec3(.5,.35,.5)*age;
 		// An eye that follows the machine looks through its plume at the way ahead. Pieces close
 		// to it would fly in its face, so they shrink, and few stay in the middle of the view.
