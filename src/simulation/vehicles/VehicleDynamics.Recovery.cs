@@ -167,7 +167,7 @@ public partial class VehicleDynamics
     {
         if (Disabled > 0 || other.Disabled > 0) return;
         double reach = BodyReach + other.BodyReach + BodyRadius + other.BodyRadius;
-        if (Position.DistanceSquaredTo(other.Position) > reach * reach) return;
+        if (Middle.DistanceSquaredTo(other.Middle) > reach * reach) return;
         var a = Velocity;
         var b = other.Velocity;
         var wa = Spin;

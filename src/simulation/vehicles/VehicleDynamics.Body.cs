@@ -48,7 +48,7 @@ public partial class VehicleDynamics
     {
         var incoming = Velocity;
         var rotation = Spin;
-        var arm = Orientation.Z * lever - normal * (float)BodyRadius;
+        var arm = Core + Orientation.Z * lever - normal * (float)BodyRadius;
         double closing = -(Velocity + Spin.Cross(arm)).Dot(normal);
         if (closing <= 0) return;
         CaptureBody();
@@ -74,7 +74,7 @@ public partial class VehicleDynamics
     {
         var a = _body.Basis.Z;
         var b = other._body.Basis.Z;
-        var delta = other.Position - Position;
+        var delta = other.Middle - Middle;
         double c = a.Dot(b), lengthA = a.Dot(delta), lengthB = b.Dot(delta);
         double u = Abs(c) < .9999 ? (lengthA - c * lengthB) / (1 - c * c) : lengthA * .5;
         u = Clamp(u, -_body.Reach, _body.Reach);
@@ -88,8 +88,8 @@ public partial class VehicleDynamics
         double proportion = other._body.Mass / (_body.Mass + other._body.Mass);
         Position -= n * (float)penetration * (float)proportion;
         other.Position += n * (float)penetration * (float)(1 - proportion);
-        var armA = a * (float)u + n * (float)_body.Radius;
-        var armB = b * (float)w - n * (float)other._body.Radius;
+        var armA = Core + a * (float)u + n * (float)_body.Radius;
+        var armB = other.Core + b * (float)w - n * (float)other._body.Radius;
         Closing = (Velocity + Spin.Cross(armA) - other.Velocity - other.Spin.Cross(armB)).Dot(n);
         if (Closing <= 0) return 0;
         var momentA = armA.Cross(n);

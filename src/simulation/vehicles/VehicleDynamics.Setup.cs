@@ -8,24 +8,27 @@ public partial class VehicleDynamics
     internal const double Gravity = 9.81;
     private readonly record struct Axle(double HalfTrack, double Radius, double Z, double Width);
     private readonly record struct Frame(double Weight, double Height, Vector3 Moment, Axle Front, Axle Rear,
-        double Reach, double Radius, double Rim, double Rotor, double Drag, double FinalDrive, double Pressure);
+        double Reach, double Radius, double Middle, double Rim, double Rotor, double Drag, double FinalDrive, double Pressure);
 
     // Order is part of the ride, save and workshop formats. Distances are
     // in metres. The two wheels of a bike lie on the chassis centreline.
+    // Height is how high the weight lies. Reach, Radius and Middle are the
+    // capsule that meets stones, trees and other machines, which lies where
+    // the body is, however low the weight sits in it.
     private static readonly Frame[] Frames =
     [
         new(184,.705,new(.37f,.36f,.186f),new(0,.347,.728,.142),new(0,.34,-.742,.167),
-            .705,.335,1.42,.016,.295,1,13),
+            .705,.335,.705,1.42,.016,.295,1,13),
         new(318,.59,new(.36f,.465f,.258f),new(.455,.328,.735,.228),new(.44,.328,-.545,.26),
-            .515,.56,2.16,.031,.422,1.005,8),
+            .515,.56,.59,2.16,.031,.422,1.005,8),
         new(600,.46,new(.82f,1.06f,.485f),new(.78,.365,1.18,.235),new(.795,.415,-1.06,.365),
-            .94,.867,4.3,.063,.586,1.07,14),
+            .94,.867,.585,4.3,.063,.586,1.07,14),
         new(255,.535,new(.323f,.421f,.24f),new(.49,.272,.69,.185),new(.485,.28,-.6,.258),
-            .535,.595,1.37,.018,.369,.775,7),
+            .535,.595,.535,1.37,.018,.369,.775,7),
         new(746,.683,new(1.04f,1.22f,.61f),new(.813,.391,1.27,.276),new(.81,.405,-1.22,.318),
-            .775,.91,5.08,.094,.691,1.12,13),
+            .775,.91,.683,5.08,.094,.691,1.12,13),
         new(1950,.8,new(1.61f,2.03f,.84f),new(1.01,.477,1.53,.352),new(1.005,.477,-1.6,.365),
-            1.241,1.109,14.85,.206,.957,1.18,22)
+            1.241,1.109,.859,14.85,.206,.957,1.18,22)
     ];
 
     // One end of a machine. Sag is how far the springs settle under the weight
@@ -86,6 +89,9 @@ public partial class VehicleDynamics
     public double Wheelbase { get; private set; }
     public double BodyReach => Frames[_kind].Reach;
     public double BodyRadius => Frames[_kind].Radius;
+    // From the weight to the middle of that capsule.
+    private Vector3 Core => Orientation.Y * (float)(Frames[_kind].Middle - Com);
+    internal Vector3 Middle => Position + Core;
     public double AirDrag { get; private set; }
     public double Pull { get; set; }
     public double Watts { get; set; }

@@ -54,7 +54,7 @@ public partial class VehicleDynamics
                 push.Heap, push.Across, Max(0, push.Thrust), tire.speed * tire.radius - along);
         }
         var foot = Keel(basis, 1);
-        double draft = Min(fore - Position.Y - foot.Y, Com);
+        double draft = Min(fore - Position.Y - foot.Y, Frames[_kind].Middle);
         if (draft <= 0) return;
         var ahead = Velocity + Spin.Cross(foot) - current;
         var nose = Position + foot + basis.Z * (float)(.25 * FrameLength);

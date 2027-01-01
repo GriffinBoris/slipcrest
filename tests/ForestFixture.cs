@@ -28,6 +28,8 @@ public partial class ForestFixture : RefCounted
 
     private readonly WorldContacts _world = new();
     public void Resolve(Machine machine) => _world.Contact(machine.physics, machine.sand.soil);
+    /// <summary>Lay round stones in the way: where their middle is, and their radius.</summary>
+    public void Lay(Vector2 at, Vector4[] stones) => _world.Add(at, stones);
     public int Resident(Sand sand) => sand.soil.Forest.Count;
     public int CellSize => CoastalForest.Size;
 }

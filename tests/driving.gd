@@ -21,6 +21,8 @@ const ROLLS := [[-50., -20.], [1., 5.], [4., 9.], [1., 5.], [4., 9.], [4., 9.5]]
 const SWINGS := [40., 35., 20., 30., 19., 6.]
 # The deceleration that stops it, in m/s².
 const STOPS := [7.5, 7.5, 7., 6.7, 8., 6.2]
+# How high the middle of the body lies over the ground.
+const MIDDLES := [.705, .59, .585, .535, .683, .859]
 # How far leaning turns it over in the air in 1.7 s, in degrees, how fast it gets, in
 # rad/s, and how long it takes to stand up from 40 degrees.
 const FLIPS := [[366., 5., .66], [287., 4., .7], [461., 6., .8], [316., 4.4, .68], [435., 5.7, .85], [373., 5., .9]]
@@ -61,6 +63,7 @@ func run():
 		bends()
 		catching()
 		knocks()
+		stones()
 		calm_front()
 		digging()
 		paddles()
@@ -339,6 +342,20 @@ func knocks():
 		turn -= places[i].cross(body.v * body.mass).y + body.spin.y * body.physics.Build.y
 	expect(absf(m.spin.y) > .2 and absf(turn) < .01 * m.mass,
 		"clipped by a bike it goes on at %.1f m/s, turning at %.1f rad/s, %.2f kg m²/s out of nowhere" % [m.v.length(), m.spin.y, turn])
+
+
+# Stones, trees and other machines meet the body, which stays where it is however low the
+# weight sits in it. A stone low down beside it, 5 cm too close, shows where that is.
+func stones():
+	var m = rolling(sand(.2), 0.)
+	var at: Vector3 = m.p
+	var away := Vector3(-.8, .6, 0.)
+	var stone: Vector3 = Vector3(at.x, MIDDLES[kind], at.z) - away * (m.body_radius + .25)
+	var lot = preload("res://tests/ForestFixture.cs").new()
+	lot.Lay(Vector2.ZERO, PackedVector4Array([Vector4(stone.x, stone.y, stone.z, .3)]))
+	lot.Resolve(m)
+	var push: Vector3 = m.p - at
+	expect(push.distance_to(.05 * away) < .005, "a stone beside its body pushes it %s m" % push)
 
 
 func stunts():
