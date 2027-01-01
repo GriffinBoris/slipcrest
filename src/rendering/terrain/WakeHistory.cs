@@ -29,14 +29,16 @@ internal readonly record struct Splash(float Wave, float Hole, float Foam, float
         wave = Min(wave, .04 + .85 * stir.Draft) * Smooth(.2, 2.4, speed);
         // Water needs a moment to close behind whatever cut through it.
         double hole = .8 * Min(stir.Draft, .4) * Smooth(1, 7, speed);
-        double foam = 1 - Exp(-(push + .7 * stir.Thrown) / (900 * stir.Girth + 60));
+        // A tread that spins on the spot finds no hold in the water but churns and shovels it all the same.
+        double shovelled = Max(stir.Thrown, 80 * stir.Girth * Min(stir.Draft, .25) * Max(0, stir.Slip) * stir.Slip);
+        double foam = 1 - Exp(-(push + .7 * shovelled) / (900 * stir.Girth + 60));
         // A deep tire meets the water steeply and throws it up. One that skims
         // throws a flat sheet far to both sides.
         double steep = Min(1, stir.Draft / .35);
         double sheet = speed < .5 ? 0 : 1 - Exp(-push / (7 * speed * speed * stir.Girth + 25 * speed + 15));
-        double up = Min(7.5, .9 + speed * (.075 + .19 * steep));
+        double up = Min(7.5, 1.6 + speed * (.05 + .18 * steep));
         // Lugs that outrun the water kick it back.
-        double jet = 1 - Exp(-stir.Thrown / (26 * Max(1, speed) + 20 * stir.Slip * Sign(stir.Slip) + 40));
+        double jet = 1 - Exp(-shovelled / (26 * Max(1, speed) + 20 * stir.Slip * Sign(stir.Slip) + 40));
         return new((float)wave, (float)hole, (float)(foam * Smooth(1.5, 7, pace)),
             (float)(sheet * Smooth(.4, 3, speed)), (float)(Min(9, .6 + speed * (.34 - .06 * steep))), (float)up,
             (float)(jet * Smooth(1.5, 6, stir.Slip)), (float)(-stir.Aside / (stir.Heap + Abs(stir.Aside) + 1)));
@@ -200,7 +202,7 @@ internal sealed class WakeHistory
                 if (frame < newest) continue;
                 // The heap ahead of the tire.
                 var on = b.Motion.LengthSquared() > .01f ? b.Motion.Normalized() : Vector2.Down;
-                Put(target, n++, b, b with { Splash = default, Silt = 0 }, 0, -1, q, q + on * pitch * (.45f + 1.3f * b.Girth), half);
+                Put(target, n++, b, b with { Splash = default, Silt = 0 }, 0, -1, q, q + on * pitch * (.55f + 1.7f * b.Girth), half);
             }
             if (frame == fresh) step = 2;
             if (frame == settled) step = 4;

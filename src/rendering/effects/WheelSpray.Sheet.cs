@@ -38,6 +38,8 @@ public partial class WheelSpray
     private readonly Stir[] _stirs = new Stir[VehicleDynamics.Stirrers];
     // The share of water in what a tire throws, and how water leaves it.
     private readonly float[] _drops = new float[4];
+    // How much of that water its lugs kick back. The rest only clings to the tread and climbs it.
+    private readonly float[] _kicks = new float[4];
     private readonly Splash[] _splash = new Splash[VehicleDynamics.Stirrers];
     private readonly ShaderMaterial[] _slices = new ShaderMaterial[5];
     // The surf is drawn at 0 to 2 and would cover the plume.
@@ -134,7 +136,9 @@ public partial class WheelSpray
             _amount[i] = _tread[i] = 0;
             bool stands = tire.contact && tire.force >= 5, wet = _stirs[i].Draft > 0;
             _drops[i] = !wet ? 0 : stands ? (float)Smooth(.003, .13, _stirs[i].Depth) : 1;
-            double jet = _splash[i].Jet;
+            // Every tread that turns in water carries some of it up and sheds it, even if it only rolls.
+            double climbs = .4 * Smooth(1.5, 9, Abs(tire.speed * tire.radius)) * Smooth(.015, .12, _stirs[i].Draft), jet = Max(_splash[i].Jet, climbs);
+            _kicks[i] = (float)(_splash[i].Jet / Max(jet, 1e-6));
             if (!stands)
             {
                 // A tire that swims still throws water.
@@ -252,7 +256,7 @@ public partial class WheelSpray
                 // The water moves too, so what counts is how much faster than it the lugs run.
                 double rim = tire.speed * tire.radius;
                 var ahead = m.Orientation.Z.Slide(Vector3.Up).Normalized();
-                kick = kick.Lerp(Tread(ahead, rim, rim - _stirs[i].Slip, Angle(Abs(_stirs[i].Slip), Abs(rim - _stirs[i].Slip), 0), _soil[i].Lift), _drops[i]);
+                kick = kick.Lerp(Tread(ahead, rim, rim - _stirs[i].Slip, Angle(Abs(_stirs[i].Slip), Abs(rim - _stirs[i].Slip), 0), _soil[i].Lift * Mathf.Lerp(.5f, 1, _kicks[i])), _drops[i]);
                 spread = double.Lerp(spread, .5 + Opens * kick.Length(), _drops[i]);
             }
             // The knobs of a wheel that turns back throw ahead.
