@@ -68,7 +68,7 @@ public partial class Strewn : Node3D
     private static double Ledge(in Spot at)
     {
         double bands = Above(Field(at.X, at.Z, 260, 5), .68) * Below(at.Height, .75) * Above(at.Height, -.5) * Above(at.Land.Inland, -30);
-        return Mix(bands, Group(at, .64, 11) * Band(at, 1.5, 2.7), Open(at));
+        return Mix(bands, Group(at, .66, 11) * Band(at, 2.5, 3.9), Open(at));
     }
 
     // Groups some thirty metres wide that thin out at their edges, more of them on one stretch than on the next.
