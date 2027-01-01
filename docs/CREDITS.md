@@ -29,7 +29,7 @@ All game data ships with the game. These credits identify the authors and the ch
 | [Lonely Road Afternoon (Pure Sky)](https://polyhaven.com/a/lonely_road_afternoon_puresky) | Dimitrios Savva and Jarod Guest, Poly Haven | [CC0](https://polyhaven.com/license) | The afternoon panorama and vehicle reflections. |
 | [Sand 03](https://polyhaven.com/a/sand_03) | Poly Haven | [CC0](https://polyhaven.com/license) | Surface mineral relief and wear on clothing and vehicles. |
 | [Qwantani Late Afternoon Pure Sky](https://polyhaven.com/a/qwantani_late_afternoon_puresky) | Poly Haven | [CC0](https://polyhaven.com/license) | HDR panorama for reflections and the sky. |
-| Vehicle, terrain, body, wildlife, weather, machinery, sandworm and interface sounds | ElevenLabs Sound Effects | Generated for Slipcrest on a paid Starter plan | Trimmed, filtered, levelled and encoded. Engine pulls are cut into cycles. |
+| Vehicle, terrain, body, wildlife, weather, machinery, sandworm and interface sounds | ElevenLabs Sound Effects | Generated for Slipcrest on a paid Starter plan | Trimmed, filtered, levelled and encoded. Engine pulls, the one of the ATV among them, are cut into cycles. |
 | [VW dune buggy](https://freesound.org/s/675200/) | craigsmith, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Sand rail idle and pulls. |
 | [Motorcycle Accelerate and Cruise](https://freesound.org/s/724078/), [24 seconds](https://freesound.org/s/724077/) | brucehep, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Parallel twin pulls for the Dune Twin. |
 | [Suzuki DRZ with starts and passages in the forest](https://freesound.org/s/671044/) | Flares.fr, Freesound | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Dirt bike idle. |

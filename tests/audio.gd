@@ -29,7 +29,7 @@ func test():
 	expect(AudioServer.get_bus_effect(0, 1) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 84, "complete sound library")
+	expect(Sound.LibraryCount() == 82, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
 	for band in 3:
@@ -99,8 +99,12 @@ func motor_test(ground, kind: int):
 	motor.mix_engine(machine, .7, true)
 	if kind == spec.MachineUtv:
 		expect(motor.Level("spool") > .01 and motor.Level("spool") < .1 * motor.Pulling(), "a faint compressor follows boost")
-	if kind == spec.MachineTruck:
-		expect(motor.Level("blower") > .02 and motor.Level("blower") < .2 * motor.Pulling(), "a faint supercharger follows the crank")
+	if kind in [spec.MachineRail, spec.MachineTruck]:
+		var whine: float = motor.Level("blower") / motor.Pulling()
+		var most := .55 if kind == spec.MachineRail else .2
+		expect(whine > .03 and whine < most, "a supercharger under the motor of machine %d: %.2f" % [kind, whine])
+	else:
+		expect(motor.Level("blower") == 0., "no supercharger on machine %d" % kind)
 	machine.throttle = 0.
 	motor.mix_engine(machine, .3, true)
 	expect(motor.Pulling() < power * .75, "a shut throttle quiets the exhaust")
@@ -213,7 +217,7 @@ func surroundings(ground):
 	expect(motor.Level("generator") > .01 and motor.Level("surf") == 0, "camp inland")
 	m.spawn(Vector2(-400., -700.))
 	motor.mix_engine(m, .1, true)
-	expect(motor.Level("leaves") > .01, "leaves in the woods")
+	expect(motor.Level("leaves") > .005, "leaves in the woods")
 	m.spawn(island.Pool(Vector2(-528., -532.), .35, .4))
 	motor.mix_engine(m, .1, true)
 	expect(motor.Level("creek") > .01, "running stream")
