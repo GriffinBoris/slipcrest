@@ -330,7 +330,8 @@ def leaps(isle, tracks, drift):
         wide = 2.9 + 3.3 * smooth(foot - 12, foot + 6, s); face = smooth(foot - 16, foot - 1, s + 3 * mid + 2 * small) * smooth(5, 2.6, s + .6 * mid) * smooth(1, -1.3, np.abs(u) - wide + .9 * mid + small) * (.64 + .36 * smooth(-.9, .4, small + .5 * mid))
         # A dune is sand all the way down, only damp under its skin.
         below = np.argmax([np.sum(face * kind) for kind in (soil, rock, sand)]); dune = np.sum(face * w.wide_of(drift)) > .5 * np.sum(face)
-        if dune: w.paint(face, [.58, .44, .29])
+        # Wheels keep the bushes off it, which would take root where the sand is firm.
+        if dune: w.paint(face, [.58, .44, .29]); w.paint(smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), wear=.5)
         else: w.paint(face, [[.80, .66, .475], [.68, .59, .51] if cinder else [1, .82, .665], [.54, .39, .255]][below], None if below == 1 and not cinder else GRAVEL)
         w.paint(worn, wear=1); w.paint(clear, growth=0); w.paint(sand * smooth(6, 3, np.abs(u)) * smooth(0, .5, lie), loose=.12); w.store()
 
