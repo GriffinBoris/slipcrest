@@ -925,8 +925,8 @@ def main():
         hung_wing(kit)
         carry(kit)
     lost_wing(kit)
-    swallowed(kit)
     lost_tip(kit)
+    swallowed(kit)
     # The nose broke off last and lies turned aside.
     x, z = -3.75, 9.3
     with kit.at((x, float(ground(x, z)) + 0.42, z), turned(Z, 0.10) @ turned(X, -0.04) @ turned(Y, -0.46)):
