@@ -204,7 +204,6 @@ func run():
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.fog_enabled = false
-	env.volumetric_fog_enabled = false
 	env.glow_enabled = false
 	env.ssao_enabled = false
 	env.ssil_enabled = false

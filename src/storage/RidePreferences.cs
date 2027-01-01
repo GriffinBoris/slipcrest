@@ -340,7 +340,6 @@ public partial class RidePreferences : RefCounted
         // The wet field is shared. Light terrain avoids the extra scene
         // color copy per view while retaining wheel waves and sediment.
         g.WaterOptics(clear);
-        g.desert.budget = draw_scale;
         g.desert.Quality(cut < 2, far, g.high && !light, slowly);
         SmoothEdges(g);
         g.desert.key.ShadowEnabled = shadows != 3;
