@@ -621,3 +621,18 @@ def plunge(w):
         path = smooth(1.3, -.7, edge + .5 * n6 + .4 * n14) * (1 - .9 * stands); mud = path * smooth(first - 30, first + 30, a) * (under < .1); w.paint(path * (1 - mud) * .9, [.40, .345, .26], GRAVEL, loose=.12); w.paint(mud * .92, [.168, .128, .09], MUD, moisture=.55, loose=.16)
         w.paint(mud * smooth(.2, 1.1, n6 + .5 * n3) * .6, [.11, .082, .058], moisture=.8); w.paint(smooth(3, .5, edge), growth=0, wear=.85)
     w.paint(smooth(7, 5, np.hypot(x + 785, z + 293)) * low_, growth=0, wear=.8); return [np.vstack([lines[1], lines[0][1:]])[::2], lines[2][::2]]
+
+
+# ---- the ship in the dunes
+SHIP, SHIPWAY = (1500, 1230, -.291, 26.4), [(1048, 1638), (1078, 1560), (1130, 1480), (1196, 1404), (1262, 1338), (1330, 1290), (1396, 1262), (1452, 1256)]
+
+
+def ship(isle):
+    """Firm level ground for the Tamarind, below the slip face of a great dune. tools/landmarks/tamarind.py lays the
+    sand around her on top of it. A sandy track leads there from the mesas."""
+    w = Window(isle, 1016, 1624, 1096, 1664); x, z = w.x, w.z; east, south, yaw, level = SHIP; n30, n8 = w.noise(30, 871, 2), w.noise(8, 872, 2)
+    u, v = (x - east) * np.cos(yaw) - (z - south) * np.sin(yaw), (x - east) * np.sin(yaw) + (z - south) * np.cos(yaw)
+    out = np.hypot(np.maximum(0, np.abs(u) - 41), np.maximum(0, np.abs(v - 16) - 81)); w.h = mix(w.h, level, smooth(26, 2, out)); flat = smooth(30, 8, out)
+    w.paint(flat, None, SAND, growth=0, loose=3.98, moisture=0); w.paint(smooth(70, 40, out), growth=0)
+    s, off, edge, line = lead(w, SHIPWAY, 3, 14, .5, .5, down=False); there = smooth(0, 12, s) * smooth(0, 30, len(line) - 1 - s)
+    w.paint(smooth(1.4, -.8, edge + .8 * n8 + .6 * n30) * there * .6, [.72, .565, .375]); w.paint(smooth(3, 0, edge) * there, growth=0, wear=.55); w.store(); return [line[::2]]
