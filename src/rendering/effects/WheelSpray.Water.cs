@@ -9,14 +9,13 @@ public partial class WheelSpray
 {
     private static readonly ArrayMesh?[] _splashes = new ArrayMesh?[4];
 
-    // The water of one strip: patches of fine spray, up to two films, clusters of drops and
-    // then single drops, some of them in a row like beads. splash.gdshader says what the
-    // numbers mean. A fall lifts whole water, which has no clusters.
+    // The water of one strip: patches of mist, up to two films, clusters of drops and then
+    // single drops. splash.gdshader says what the numbers mean. A fall lifts whole water,
+    // which has no clusters.
     private static ArrayMesh SplashMesh(bool fall, bool lean)
     {
         ref var mesh = ref _splashes[(fall ? 2 : 0) + (lean ? 1 : 0)];
         if (mesh != null) return mesh;
-        const int Row = 5;
         var (patches, clusters, drops, rows) = (fall, lean) switch
         {
             (true, false) => (6, 0, 30, 6), (true, true) => (3, 0, 10, 4), (false, false) => (2, 14, 10, 4), _ => (1, 7, 5, 3)
@@ -37,7 +36,7 @@ public partial class WheelSpray
                     kinds.Add(new(0, 2));
                 }
         for (int i = 0; i < clusters; i++) Round(new((i + .5f) / clusters, 0), new((i + 24.5f) / 24, 3));
-        for (int i = 0; i < drops; i++) Round(new((i / Row + .5f) * Row / drops, (i % Row + .5f) / Row), new((patches + i / Row + .5f) / 24, 1));
+        for (int i = 0; i < drops; i++) Round(new((i + .5f) / drops, 0), new((i + 48.5f) / 24, 1));
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();

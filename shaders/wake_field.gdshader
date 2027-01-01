@@ -10,6 +10,8 @@ varying float side;
 varying vec3 run;
 varying vec4 swept;
 varying float silt;
+// How far beside the path its sheets come down again, in metres.
+varying float reach;
 
 void vertex() {
 	float k = UV.y;
@@ -21,7 +23,10 @@ void vertex() {
 	float girth = INSTANCE_CUSTOM.z;
 	// Water that has not met the tire yet has an age below zero.
 	run = vec3(age,mix(pace.x,pace.y,k)*max(0.,age),girth);
-	float wide = .5*girth+max(run.y*step(age,5.6)+2.8*(.22+.2*girth+.09*age),1.5*sqrt(max(0.,age)));
+	vec2 falls = ends(INSTANCE_CUSTOM.w)*8.;
+	reach = mix(falls.x,falls.y,k);
+	float wide = .5*girth+max(run.y*step(age,5.6)+2.8*(.32+.25*girth+.11*age),.2+1.5*sqrt(max(0.,age)));
+	wide = max(wide,max(falls.x,falls.y)*step(age,4.5));
 	side = (UV.x*2.-1.)*wide;
 	VERTEX = at+vec2(-sin(heading),cos(heading))*side*pitch;
 	float blend = k;
@@ -35,7 +40,7 @@ void fragment() {
 	float age = max(0.,run.x);
 	float edge = .5*run.z;
 	// A crest runs out to each side and drags smaller ones behind it.
-	float width = .22+.20*run.z+.09*age;
+	float width = .32+.25*run.z+.11*age;
 	float x = (d-edge-.5*width-run.y)/width;
 	float ridge = x>0. ? exp(-x*x) : cos(1.75*x)*exp(-.21*x*x);
 	float fade = exp(-.30*age)*inversesqrt(max(1e-6,1.+.8*age))*(1.-smoothstep(3.6,5.4,age));
@@ -43,14 +48,18 @@ void fragment() {
 	// jumps up before it comes to rest.
 	float middle = d/(edge+.12+.55*age);
 	float hole = exp(-middle*middle-2.1*age)*cos(5.4*age);
-	float heap = run.x<0. ? 5.*swept.w*(1.-swept.w)*exp(-d*d/(.02+1.4*edge*edge)) : 0.;
+	float heap = run.x<0. ? 5.*swept.w*(1.-swept.w)*exp(-d*d/(.05+1.8*edge*edge)) : 0.;
 	float height = swept.x*(ridge*fade+heap)-swept.y*hole;
-	// Bubbles stay where the water was churned. They spread as it mixes and are
-	// gone long after the waves. A steep young crest breaks white as well.
-	float spread = max(.001,edge*.95+.42*sqrt(age));
+	// Bubbles stay where the water was churned. Right behind the tire they hide it, then
+	// they spread as it mixes and are gone long after the waves. A steep young crest
+	// breaks white as well.
+	float spread = .08+edge*1.1+.42*sqrt(age);
 	float core = d/spread;
-	float churned = exp(-1.1*core*core-.21*age)*min(1.,1.6*edge/spread+.35)*(1.-smoothstep(6.5,12.,age));
-	float breaking = exp(-2.2*x*x-1.3*age)*smoothstep(.02,.16,swept.x);
+	float churned = exp(-1.1*core*core-.21*age)*min(1.,1.6*edge/spread+.45)*(1.+1.8*exp(-1.1*age))*(1.-smoothstep(6.5,12.,age));
+	float breaking = exp(-2.2*x*x-1.1*age)*smoothstep(.015,.11,swept.x);
+	// Where the sheets come down they beat the water white, the far edge last.
+	float beside = d/max(reach,.01);
+	float rained = smoothstep(.05,.3,age-.5*beside)*exp(-.7*age)*(1.-smoothstep(3.,4.5,age))*smoothstep(1.,.55,beside)*smoothstep(.25,1.6,reach);
 	float cloud = d/(.4+edge+.33*age);
-	COLOR = vec4(height,swept.z*(churned+.75*breaking+.4*heap),1.1*silt*exp(-cloud*cloud-.68*age)*(1.-smoothstep(2.75,4.,age)),1.);
+	COLOR = vec4(height,swept.z*(churned+1.1*breaking+.9*heap+.8*rained),1.1*silt*exp(-cloud*cloud-.68*age)*(1.-smoothstep(2.75,4.,age)),1.);
 }
