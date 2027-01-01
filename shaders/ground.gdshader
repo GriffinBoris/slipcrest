@@ -76,8 +76,8 @@ vec3 minerals(vec2 uv, vec2 dx, vec2 dy){
 // The mean of the bed over so many metres, from the smaller copies of the survey.
 float mean_bed(vec2 p,float wide){
 	vec3 uv=sheet_uv(p);
-	return textureLod(island_height,fine_uv(p),log2(.35*wide)).r*511.992188-64.
-		+(uv.z>0.?textureLod(sheet_height,uv.xy,log2(1.4*wide)).r*15.9997559-8.:0.);
+	return textureLod(island_height,fine_uv(p),log2(max(1.,.35*wide))).r*511.992188-64.
+		+(uv.z>0.?textureLod(sheet_height,uv.xy,log2(max(1.,1.4*wide))).r*15.9997559-8.:0.);
 }
 // Points further apart than a road or a bench is wide would catch it only now and then, and
 // every catch stands out of the hill as a white tooth. They take the mean of the ground around
