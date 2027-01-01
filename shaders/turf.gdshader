@@ -65,6 +65,8 @@ void vertex(){
 		// Far tufts have fewer, broader blades for the same cover.
 		float bare=trodden(p,land.wear);
 		float turf=(1.-bare)*smoothstep(.12,.66,land.soft.y+.30*land.soft.z*mottling+.34*(grain(cell+19.)-.5)+.3*(mottling-.5));
+		// A lone tuft must not grow into a bush. The wide grids only carry on what covers the ground.
+		kept*=grid>1.?smoothstep(0.,.15*(grid-1.),turf-.12):1.;
 		bool blade=painted?pick<turf*2.1-.25:pick<turf*.8;
 		float settled=grain(seed+61.);
 		float litter=painted?0.:land.soft.z*(1.-.7*bare);
