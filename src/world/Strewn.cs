@@ -1,6 +1,7 @@
 using Godot;
 using Slipcrest.Simulation.Terrain;
 using static System.Math;
+using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.World;
 
@@ -42,7 +43,7 @@ public partial class Strewn : Node3D
         new(["shelf0", "shelf1", "shelf2"], 17, (at, _) => at.Land.Lava * Above(at.Slope, .22) * (.18 + .5 * Clump(at, 120, 4)), .75f, 1.25f, 0, 0, .22f, true),
         new(["stone0", "stone1"], 5.5, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .65, .22f, 1.5f, .9f, .08f, Weight: 2300),
         new(["slab0", "slab1", "slab_leaning"], 10, (at, ground) => at.Land.Sandstone * Talus(at, ground) * .8, .6f, 1.4f, .9f, .06f, .5f, true, Weight: 2300),
-        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Height, .75) * Above(at.Height, -.5) * Above(at.Land.Inland, -30) * Below(at.Slope, .16) * Above(Field(at.X, at.Z, 260, 5), .68) * .8, .8f, 1.7f, 1, .02f, .5f, true),
+        new(["beachrock0", "beachrock1", "beachrock2"], 3.4, (at, _) => at.Land.Sand * Below(at.Slope, .16) * Ledge(at) * .8, .8f, 1.7f, 1, .02f, .5f, true),
         new(["log0", "stump"], 30, (at, _) => Strand(at) * .42, .7f, 1.25f, 1, .06f, .5f, true, Weight: 650, Whole: true),
         new(["tangle"], 13, (at, _) => Strand(at) * .40, .6f, 1.3f, 1, .02f, .6f, true, Weight: 600),
         new(["wrack0", "wrack1"], 2.6, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(3.2 * (Weeds(at) - .40), 0, 1), .62f, 1.55f, 1, .004f, .22f, true, Sea.High - .06),
@@ -53,8 +54,33 @@ public partial class Strewn : Node3D
         new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22),
         new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => (at.Land.Gravel - Cinders(at)) * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f, Weight: 2600),
         new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
-        new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f, Weight: 800, Whole: true)
+        new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f, Weight: 800, Whole: true),
+        // Blocks out in the surf, tall enough for waves to break on them.
+        new(["stone0", "stone1", "slab_leaning"], 5.5, (at, _) => at.Land.Sand * Open(at) * Group(at, .70, 13) * Band(at, -1.6, -.6) * Above(at.Land.Inland, -55) * .7, .8f, 2, 1, .12f, Weight: 2300)
     ];
+
+    // Long Beach lies open to the ocean, from one cape to the other.
+    private static double Open(in Spot at) => Smooth(1500, 1900, at.X) * Smooth(-2100, -1750, at.Z) * Smooth(2300, 1950, at.Z);
+
+    // Rock of an old beach. On a quiet shore it lies bare in long bands along the water. On the
+    // open beach sand covers it wherever the waves run, which makes that strip so good to ride,
+    // and it shows in groups at the foot of the dunes.
+    private static double Ledge(in Spot at)
+    {
+        double bands = Above(Field(at.X, at.Z, 260, 5), .68) * Below(at.Height, .75) * Above(at.Height, -.5) * Above(at.Land.Inland, -30);
+        return Mix(bands, Group(at, .64, 11) * Band(at, 1.5, 2.7), Open(at));
+    }
+
+    // Groups some thirty metres wide that thin out at their edges, more of them on one stretch than on the next.
+    private static double Group(in Spot at, double rare, int salt) =>
+        Clamp(7 * (.55 * Field(at.X, at.Z, 27, salt) + .45 * Field(at.X, at.Z, 170, salt + 1) - rare), 0, 1);
+
+    // Between two heights, give or take a little from place to place.
+    private static double Band(in Spot at, double low, double high)
+    {
+        double lie = at.Height + .8 * (Field(at.X, at.Z, 19, 10) - .5);
+        return Clamp(4 * (lie - low), 0, 1) * Clamp(4 * (high - lie), 0, 1);
+    }
 
     // One tide lays its weed thickly on one stretch of beach and forgets the next.
     private static double Weeds(in Spot at) => .68 * Field(at.X, at.Z, 38, 6) + .32 * Field(at.X, at.Z, 9, 8);

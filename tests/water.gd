@@ -461,8 +461,7 @@ func sea(kind: int):
 	print("  %s rides %.0f m out over the swell in %.1f s, then %s"%[NAMES[kind],out.distance,out.time,"sinks" if out.lost else "is still afloat"])
 	expect(out.distance>65. and out.falls==0,NAMES[kind]+" skims out through a lull")
 	expect(not out.lost or out.speed<9.,NAMES[kind]+" returns to shore only after sinking")
-	# Here no beach rock lies in the way.
-	var idle = Island.new().PutToSea(kind,-260.,16.,0.,0.,10.,false,0,0.)
+	var idle = Island.new().PutToSea(kind,-300.,16.,0.,0.,10.,false,0,0.)
 	expect(idle.lost and idle.speed<7. and idle.distance<70.,NAMES[kind]+" sinks when it runs out of speed")
 
 # Flat out from the sand of Long Beach at eight moments of a set. The big waves let
