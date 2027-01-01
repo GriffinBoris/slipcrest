@@ -80,12 +80,9 @@ vec3 tumble(float pulse,float high,float side,float age,float heavy){
 }
 
 // How much of one slice an eye in this direction needs. Fins stand along the plume for an
-// eye beside it, curtains stand across it for one before or behind. Where a tire runs sideways
-// its curtains no longer cover each other and would stand there as solid fans, so fins do it all.
-float wanted(vec3 ray,bool curtain,mat4 rows){
-	vec2 way=vec2(rows[0].y-rows[0].x,rows[2].y-rows[2].x);
-	float turn=ends(rows[3].z).y*TAU,astray=abs(dot(way,vec2(cos(turn),-sin(turn))))/(length(way)+.02);
-	float beside=max(abs(dot(normalize(ray.xz+vec2(1e-4)),vec2(axis.y,-axis.x))),1.6*astray);
+// eye beside it, curtains stand across it for one before or behind.
+float wanted(vec3 ray,bool curtain){
+	float beside=abs(dot(normalize(ray.xz+vec2(1e-4)),vec2(axis.y,-axis.x)));
 	return curtain ? 1.-smoothstep(.40,.72,beside) : smoothstep(.40,.72,beside);
 }
 

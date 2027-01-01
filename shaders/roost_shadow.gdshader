@@ -9,7 +9,7 @@ render_mode cull_disabled, unshaded, skip_vertex_transform;
 void vertex(){
 	vec3 ray=INV_VIEW_MATRIX[2].xyz;
 	bool curtain=VERTEX.z>1.5;
-	float share=UV.y*(curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(ray,curtain,MODEL_MATRIX));
+	float share=UV.y*(curtain && INSTANCE_CUSTOM.w>0. ? 0. : wanted(ray,curtain));
 	if(share<.01) VERTEX=vec3(0.);
 	else{
 		vec3 face;
