@@ -636,6 +636,8 @@ def ship(isle):
     # The face of the dune runs out into the flat in one sweep, so that one can ride down it to her.
     sweep = .8 * (np.hypot(out, 12) - 12); w.h = np.clip(w.h, level - .3 * sweep, level + sweep).astype('f4')
     w.paint(flat, None, SAND, growth=0, loose=3.98, moisture=0); w.paint(smooth(70, 40, out), growth=0)
+    # Not a trace of lava in the face, or a block of it lies in the middle of the way down.
+    w.paint(smooth(140, 110, out), None, SAND)
     s, off, edge, line = lead(w, SHIPWAY, 3, 14, .5, .5, down=False); there = smooth(0, 12, s) * smooth(0, 30, len(line) - 1 - s)
     w.paint(smooth(1.4, -.8, edge + .8 * n8 + .6 * n30) * there * .6, [.72, .565, .375]); w.paint(smooth(3, 0, edge) * there, growth=0, wear=.55); w.store(); return [line[::2]]
 
