@@ -99,7 +99,7 @@ void fragment(){
 	bool rock=k==LAVA||k==STONE||k==SANDSTONE;
 	tide_skin(finish,rough,fine,sea,rock?sea*(1.-smoothstep(HIGH_WATER-.9,HIGH_WATER,world.y+.6*(fine-.5))):0.);
 	vec3 face=unit(mat3(INV_VIEW_MATRIX)*NORMAL,vec3(0.,1.,0.));
-	settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,k==SALT?.6:1.);
+	settle(finish,rough,face,world,bright,k==SALT?.6:1.);
 	NORMAL=mat3(VIEW_MATRIX)*face;
 
 	ALBEDO=bounded(finish*mix(.72,1.,open)*cloudy);

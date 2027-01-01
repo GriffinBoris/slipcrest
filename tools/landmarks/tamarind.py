@@ -83,7 +83,7 @@ def deck(half, x, z):
 # hatch over it and the breaches in both sides.
 WALL, AFTER = 6.0, -26.5
 HATCH = (-12.8, -3.9, 3.0)
-BREACH, NOTCH = (-22.6, -15.6), 3.1
+BREACH, NOTCH = (-24.6, -15.6), 3.1
 
 
 # The sand -----------------------------------------------------------------
@@ -382,6 +382,47 @@ def plating(kit, half):
     sheet(kit, np.stack([v, sheer(half, W) - 0.03, W], -1), keep, 0.0, np.stack([W, v], -1), -Y, back=False, age=np.clip(age, 0, 1))
 
 
+def dust(kit, half):
+    """What the wind has left on a deck: a veil of sand that is thick beside the drifts and
+    the bulwarks and elsewhere only grains in the rust."""
+    last = -30.5 if half is AFT else BOW - 0.3
+    w = np.linspace(-0.3 if half is AFT else 0.3, last, int(abs(last) / 0.34) + 1)
+    W, U = np.meshgrid(w, np.linspace(-1, 1, 45), indexing="ij")
+    b = wide(half, W)
+    v, q = U * (b - 0.02), np.stack([U * b, W + 50], -1)
+    keep = torn(half, W, q, 51, 0.7)
+    p = half.out(np.stack([v, sheer(half, W), W], -1))
+    n, m = (int(2 * r / STEP) for r in REACH)
+    at = [(p[..., 2] - MIDDLE[1] + REACH[1]) / STEP - 0.5, (p[..., 0] - MIDDLE[0] + REACH[0]) / STEP - 0.5]
+    x, z = np.meshgrid(MIDDLE[0] - REACH[0] + STEP * (np.arange(n) + 0.5), MIDDLE[1] - REACH[1] + STEP * (np.arange(m) + 0.5))
+    onto, lies = deck(half, x, z), np.zeros(W.shape)
+    fv, fw = half.into(x, z)
+    inside = wide(half, fw, 3.0) - np.abs(fv)
+    for way in range(3):
+        h = sand(way)
+        lap = sampled(near(h > onto - 0.5, inside), at)
+        lies = np.maximum(lies, np.maximum(0.95 * np.exp(-np.maximum(0, lap - 0.5) / 1.1), 0.95 * smooth(-0.5, 0.0, sampled(h - onto, at)) ** 1.5))
+    corner = b - np.abs(v) + 9.0 * np.any([(W > first) & (W < last_) for first, last_ in OPEN[half]], 0)
+    if half is AFT:
+        first, last_, c = HATCH
+        keep = np.minimum(keep, holed(W, v, q, 53))
+        beside = np.maximum(np.abs(W - (first + last_) / 2) - (last_ - first) / 2, np.abs(v) - c)
+        keep, corner = np.minimum(keep, beside), np.minimum(corner, beside)
+    lies = np.maximum(lies, 0.78 * np.exp(-np.maximum(corner, 0) / 0.45))
+    lies = lies * (0.86 + 0.3 * noise(q, 2.2, 57, 2)) + 0.20 + 0.16 * noise(q, 4.5, 58, 2)
+    kit.part("dust", 170, RIGID, SOFT)
+    kit.use(SAND, 1.0)
+    sheet(kit, np.stack([v, sheer(half, W) + 0.012, W], -1), keep, 0.0, q, Y, back=False, age=np.clip(lies, 0, 1) * smooth(0, 0.3, keep))
+
+
+def sampled(field, at):
+    """A field of the picture of the sand at rows and columns between its points."""
+    r, c = (np.clip(a, 0, k - 1.001) for a, k in zip(at, field.shape))
+    i, j = r.astype(int), c.astype(int)
+    r, c = r - i, c - j
+    return mix(mix(field[i, j], field[i, j + 1], c), mix(field[i + 1, j], field[i + 1, j + 1], c), r)
+
+
 def strip(kit, half, name, first, last, left, right):
     """A part of a deck to ride on, between two distances across. Right may follow the hull."""
     w = np.linspace(first, last, max(3, int(round(abs(last - first) / 1.2)) + 1))
@@ -490,7 +531,7 @@ def hold(kit):
         w = np.arange(-1.2, AFTER, -1.5)
         kit.bar(np.stack([0 * w + x, sheer(half, w) - 0.03, w], -1), [(p * 1.2, r * 1.25) for p, r in TEE], Y)
     # Drums and crates lie where the last roll left them.
-    for x, z, lean_, r in ((4.9, -11.2, 1.2, 0.29), (5.3, -12.0, 0.1, 0.29), (4.4, -12.4, 1.5, 0.29), (-5.2, -4.4, 0.2, 0.29), (-4.9, -24.9, 0.1, 0.29), (-4.2, -25.4, 1.4, 0.29), (3.6, -25.2, 0.05, 0.29)):
+    for x, z, lean_, r in ((4.9, -11.2, 1.2, 0.29), (5.3, -12.0, 0.1, 0.29), (4.4, -12.4, 1.5, 0.29), (-5.2, -4.4, 0.2, 0.29), (-4.9, -25.7, 0.1, 0.29), (-4.2, -26.0, 1.4, 0.29), (3.6, -25.8, 0.05, 0.29)):
         kit.use(PAINT, kit.rng.uniform(0.6, 0.9), (RED, GREEN, BUFF)[int(abs(z) * 10) % 3] * 0.9)
         with kit.at((x, -4.10 + 0.05 * abs(z), z), turned(Y, x) @ turned(X, lean_)):
             kit.lathe([(0, -0.44), (r, -0.44), (r + 0.012, -0.42), (r, -0.40), (r, -0.14), (r + 0.014, -0.12), (r, -0.10), (r, 0.14), (r + 0.014, 0.16), (r, 0.18), (r, 0.42), (r + 0.012, 0.44), (r - 0.02, 0.44), (r - 0.02, 0.41), (0, 0.41)], 20)
@@ -962,6 +1003,8 @@ def main():
             for side in (-1, 1):
                 shell(kit, half, side)
             plating(kit, half)
+            dust(kit, half)
+            kit.part("hull", chunk=23)
     kit.part("hold", 420, chunk=14)
     with kit.at(AFT.origin, AFT.turn):
         hold(kit)
@@ -977,8 +1020,10 @@ def main():
         bow(kit)
     kit.part("hull")
     body(kit)
-    # The sand that lies there on the average takes light away and gives some back.
-    high = np.mean([sand(k) for k in range(3)], 0)
+    # The sand takes light away and gives some back. For the ship it lies as low as it ever
+    # does and a little lower, or what a storm uncovers would be black.
+    ways = [sand(k) for k in range(3)]
+    high = np.mean(ways, 0)
     rows, columns = high.shape
     x, z = np.meshgrid(MIDDLE[0] - REACH[0] + STEP * (np.arange(columns) + 0.5), MIDDLE[1] - REACH[1] + STEP * (np.arange(rows) + 0.5))
     top = np.stack([x, high, z], -1)
@@ -986,7 +1031,7 @@ def main():
     if lean(top.reshape(-1, 3), faces)[:, 1].sum() < 0:
         faces = faces[:, ::-1]
     bed = (top.reshape(-1, 3), faces)
-    kit.bake(floor=-3.9, ground=0.5, extra=bed)
+    kit.bake(floor=-3.9, ground=0.5, extra=(np.stack([x, np.min(ways, 0) - 0.4, z], -1).reshape(-1, 3), faces))
     everything = [m for _, m in kit.merged.values()]
     points, corners, base = [bed[0]], [faces], rows * columns
     for m in everything:

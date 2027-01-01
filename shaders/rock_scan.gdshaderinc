@@ -2,7 +2,6 @@
 #include "res://shaders/unit.gdshaderinc"
 uniform sampler2DArray scans:source_color,repeat_enable,filter_linear_mipmap_anisotropic;
 uniform sampler2DArray form:repeat_enable,filter_linear_mipmap;
-uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
 // How the bare ground turns its colour into light, as in relic_drift.gdshader.
 uniform float bright=.95;
 

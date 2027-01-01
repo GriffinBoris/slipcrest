@@ -277,7 +277,7 @@ void fragment(){
 	// Brine lies level in its pans, and glass is never buried.
 	if(k!=BRINE&&k!=LAMP&&k!=GLASS){
 		vec3 face=unit(mat3(INV_VIEW_MATRIX)*NORMAL,vec3(0.,1.,0.));
-		settle(finish,rough,face,texture(grain,world.xz*.31).r,fine,bright,within*smoothstep(-.05,.1,hole_at(world.xz)));
+		settle(finish,rough,face,world,bright,within*smoothstep(-.05,.1,hole_at(world.xz)));
 		NORMAL=mat3(VIEW_MATRIX)*face;
 		metal*=step(.3,over);
 	}

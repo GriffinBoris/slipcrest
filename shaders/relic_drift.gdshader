@@ -8,7 +8,6 @@ render_mode depth_draw_never;
 // left, so its last grains lie scattered over whatever ground is there. Vertex colour
 // is the ground's own.
 uniform float bright=.95;
-uniform sampler2D grain:repeat_enable,filter_linear_mipmap;
 varying vec3 world;
 varying vec3 cloudy;
 
@@ -20,11 +19,9 @@ void vertex(){
 }
 
 void fragment(){
-	float broad=texture(grain,world.xz*.083+world.y*vec2(.11,.07)).r;
-	float fine=texture(grain,UV*1.7).r;
-	float speck=texture(grain,UV.yx*4.3).g;
-	ALPHA=smoothstep(.0,.45,UV2.y*1.35-.35+.55*(fine-.5)+.45*(speck-.5))*smoothstep(0.,.12,UV2.y);
-	ALBEDO=bounded(bright*COLOR.rgb*(.78+.44*fine)*(.88+.24*broad)*mix(.75,1.,COLOR.a)*mix(1.,.5,soak.x)*cloudy);
+	vec3 rag=ragged(world);
+	ALPHA=smoothstep(0.,.5,UV2.y*1.5-rag.y)*smoothstep(0.,.12,UV2.y)*mix(.6,1.,smoothstep(.2,.7,UV2.y));
+	ALBEDO=bounded(bright*strewn_soil(COLOR.rgb,rag)*mix(.75,1.,COLOR.a)*cloudy);
 	AO=clamp(COLOR.a,0.,1.);
 	ROUGHNESS=mix(.96,.6,soak.x);
 	SPECULAR=.3;
