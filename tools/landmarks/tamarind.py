@@ -11,7 +11,6 @@ halves. assets/landmarks/drifts.bin holds all three, for src/simulation/terrain/
 """
 from tunnel import *
 
-FIXED_END = 3
 BEAM, DEEP = 7.5, 8.0
 # The picture of the sand: metres from corner to middle, its middle and its step.
 REACH, MIDDLE, STEP = (40.0, 80.0), (0.0, 16.0), 0.5

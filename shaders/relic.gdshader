@@ -15,7 +15,7 @@ uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
 // The skylight at the place where a loose piece lies in a tunnel.
 instance uniform float within=1.;
-const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17,FLUTED=18,BASALT=20;
+const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17,FLUTED=18,BASALT=20,ALLOY=21;
 varying vec3 world;
 varying vec3 local;
 varying vec3 facing;
@@ -199,6 +199,37 @@ void fragment(){
 			finish*=1.-seen*.16*(1.-cos(turn));
 		}
 	}
+	else if(k==ALLOY){
+		// The skin of a plane: riveted sheets and paint that peels off them. Wear is how
+		// much of the paint is gone, and moss grows wherever rain stands.
+		float bay=floor(metres.x/1.12),shift=.39*mod(bay,2.);
+		vec2 sheet=vec2(1.12,.78),at=vec2(metres.x,metres.y+shift),q=at-sheet*floor(at/sheet);
+		q=min(q,sheet-q);
+		float own=hash(floor(at/sheet));
+		vec3 scan=texture(scans,vec3(metres*.5,2.)).rgb;
+		vec3 f=texture(form,vec3(metres*.5,2.)).rgb;
+		float left=pow(max(0.,scan.b*5.),.42)+.5*(broad-.42)+.30*(run-.42)+.16*(own-.5);
+		float stress=wear*1.35-.08,gone=1.-smoothstep(stress-.05,stress+.05,left);
+		vec3 alloy=vec3(.40,.405,.41)*(.72+.36*own)*(.74+.5*fine);
+		finish=.5*tint*(.72+.42*fine)*(.88+.20*own);
+		finish=mix(finish,vec3(.21,.23,.095)*(.7+.5*fine),.8*smoothstep(stress+.10,stress+.03,left));
+		finish=mix(finish,alloy,gone);
+		finish*=1.-.42*smoothstep(.40,.75,run)*upright*(.5+.5*wear);
+		float clear=1.-smoothstep(.012,.05,footprint),seam=min(q.x,q.y);
+		finish*=1.-.45*clear*(1.-smoothstep(0.,.005+footprint,seam));
+		// Rivets follow both sides of a seam.
+		vec2 head=(fract(metres/.055)-.5)*.055,d=q.y<q.x?vec2(head.x,q.y-.024):vec2(q.x-.024,head.y);
+		float dome=close*(1.-smoothstep(.005,.009,length(d)));
+		finish*=1.-.30*close*(1.-smoothstep(.008,.015,length(d)))*(1.-dome);
+		slope=(f.rg*2.-1.)*mix(.5,.22,gone)+dome*d*110.+.16*(texture(grain,metres*.37).rg-.42);
+		metal=.38*gone*smoothstep(.1,.6,open);
+		rough=mix(.70+.15*fine,.42+.28*fine,gone);
+		float moss=smoothstep(.50,.78,.60*up.y+1.5*(broad-.42)+.55*(fine-.42))*smoothstep(.15,.5,open);
+		finish=mix(finish,vec3(.062,.088,.022)*(.55+1.1*fine),.92*moss);
+		metal*=1.-moss;
+		rough=mix(rough,.95,moss);
+		slope*=1.-.7*moss;
+	}
 	else if(k==WOOD||k==ROPE){
 		vec2 q=metres*vec2(1.35,.62);
 		vec3 scan=texture(scans,vec3(q,3.)).rgb;
@@ -262,7 +293,7 @@ void fragment(){
 	else finish=sand*tint*(.74+.52*fine)*(.86+.28*broad);
 
 	if((k<SALT||k>=ROPE)&&k!=BRINE&&k!=LAVA&&k!=BASALT){
-		float dust=smoothstep(.55,.95,up.y)*(k==PLATE?.34:.62)*smoothstep(.02,.3,open);
+		float dust=smoothstep(.55,.95,up.y)*(k==PLATE||k==ALLOY?.34:.62)*smoothstep(.02,.3,open);
 		dust*=.25+1.05*smoothstep(.25,.75,fine);
 		finish=mix(finish,dusty,clamp(dust,0.,.8));
 		rough=mix(rough,.95,dust);
