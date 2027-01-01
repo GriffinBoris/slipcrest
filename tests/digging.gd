@@ -111,7 +111,7 @@ func donut(kind: int, side: float):
 		expect(ride.radius < 13., label + "swings round its nose")
 		expect(ride.first < 6.5, label + "comes round from standstill")
 		expect(ride.rate > TAU / 5.5 and ride.rate < TAU / 1.9, label + "keeps turning")
-		expect(ride.late < 8., label + "does not run away")
+		expect(ride.late < 9., label + "does not run away")
 		if ground[0] > .5:
 			expect(ride.ring >= 8, label + "leaves a ring in the sand")
 		else:

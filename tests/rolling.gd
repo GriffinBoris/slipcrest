@@ -27,6 +27,8 @@ func _initialize():
 		for speed in [14., 20., 28.]:
 			skid(kind, speed)
 			afoot += tumble(kind, speed)
+			for thrown in [[.6, 4.], [.8, 4.], [.8, 5.], [1., 5.]]:
+				away(kind, speed, thrown[0], thrown[1])
 		capsized(kind)
 		downhill(kind)
 		wrecked(kind)
@@ -137,6 +139,31 @@ func tumble(kind: int, speed: float) -> int:
 		m.sand.settle(DT)
 	expect(m.v.length() > 6., kind, "drives on after a roll")
 	return 1
+
+
+# Full gas on the spot where a roll ended. The sand its tires throw under its own belly
+# never lifts it as high as it fell from.
+func away(kind: int, speed: float, up: float, turn: float):
+	var m = machine(kind)
+	m.p.y += up
+	m.v = Vector3(speed, 0., 0.)
+	m.spin = Vector3(0., 0., -turn)
+	var from: float = m.p.y
+	var high := 0.
+	var left := 240
+	for i in 1680:
+		if m.can_rise:
+			m.get_up()
+		var still: bool = m.basis.y.y > .9 and m.v.length() < .3 and i > 240
+		var on: bool = left < 240 or still or i >= 1440
+		m.step(DT, 1. if on else 0., 0., 0., 0., 0., false)
+		m.sand.settle(DT)
+		if on:
+			high = maxf(high, m.p.y)
+			left -= 1
+			if not left:
+				break
+	expect(high < from, kind, "falls from %.1f m and drives on at %.1f m" % [from, high])
 
 
 # Upside down with some way on it slides, digs its cage in and stops. Only
