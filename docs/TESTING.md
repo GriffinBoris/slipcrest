@@ -52,6 +52,8 @@ After changing how the machines drive, or a number of one in `Handlings` or `Fli
 tools/godot --headless --audio-driver Dummy --script tools/test_track.gd -- turn drift climb kind=0,4 ground=sand,mud
 ```
 
+After changing how machines meet solids, a shape in `Strewn` or a tire, run `hits`, `mine`, `landmark_ride` and `tracks`. `hits` rides every machine over and into stones of 4 to 30 inches and a log, fixed and loose, at up to 120 mph. It also parks them on a slope of stones and checks that riders online find the same stones in the same place.
+
 After changing mud run `mud`, `digging`, `avalanche`, `rolling`, `water` and `ford_sync`. `mud` rides every machine over wet and damp clay, from there onto sand and dirt, and over wet forest floor. It prints how deep they sink, how long each way out takes and how far they turn. No machine may stay stuck.
 
 After changing how water pushes on a machine run `water`, `ford_dynamics`, `swell`, `surf_ride`, `ford_sync` and `prediction`, and compare the towing tank before and after. It prints steady draft, lift and drag from 5 to 35 m/s, the speed at full gas, the way to a stop, the turning circle and what comes of a fall onto the water. Name the parts and the machines you want:
