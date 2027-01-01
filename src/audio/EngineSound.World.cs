@@ -9,7 +9,7 @@ namespace Slipcrest.Runtime;
 
 public partial class EngineSound
 {
-    private double _wildlife, _weather, _camp, _gust, _roar;
+    private double _wildlife, _weather, _camp, _roar;
     // The river drops into its pool here.
     private static readonly Vector2 Falls = new(-776, -276.5f);
     private double _blown;
@@ -94,9 +94,9 @@ public partial class EngineSound
         // The front rumbles across the dunes well before it arrives.
         double storm = Max(m.sand.veil(m.p), .6 * m.sand.soil.Front.Roar(m.p));
         double high = Smooth(30, 130, m.p.Y);
-        Loop(Clip.Breeze, Bus.World, (.12 + .08 * high) * (1 - wind * .76), .88 + wind * .24);
+        // One low breath that comes and goes with the gusts. The gale grows out of it.
+        Loop(Clip.Breeze, Bus.World, (.24 + .08 * high) * Sqrt(Min(1, air.Length() / 8)), .88 + wind * .24);
         Loop(Clip.Gale, Bus.World, .32 * Max(storm, wind));
-        Loop(Clip.Blowing, Bus.World, .15 * wind * (1 - marsh));
         Loop(Clip.Surf, Bus.World, .3 * beach + .6 * _roar * Min(1, 4 * sea), 1 - .2 * _roar, Bearing(-Island.Ashore(point.X, point.Y), .35));
         Loop(Clip.Ocean, Bus.World, .28 * sea * (1 - .7 * beach), .93, -.23);
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
@@ -104,8 +104,10 @@ public partial class EngineSound
         Loop(Clip.Boil, Bus.World, .3 * hot.Boil, .75);
         Loop(Clip.Falls, Bus.World, (m.sand.soil.Under(m.p.X, m.p.Z, m.p.Y) ? .35 : .6) * Near(point, Falls, 280), 1, Bearing(Falls - point, 0));
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);
-        Loop(Clip.Leaves, Bus.World, .24 * trees, .89 + wind * .22);
-        Loop(night ? Clip.Night : Clip.Day, Bus.World, (night ? .14 : .067) * (1 - Max(marsh, sea)));
+        Loop(Clip.Leaves, Bus.World, .15 * trees, .89 + wind * .22);
+        // The insects of the day sit in the grass and the trees. Over bare sand they are only a hiss.
+        double growth = Max(trees, Island.Share(point.X, point.Y, Soil.Turf) + Island.Share(point.X, point.Y, Soil.Litter));
+        Loop(night ? Clip.Night : Clip.Day, Bus.World, (night ? .14 : .067 * growth) * (1 - Max(marsh, sea)));
         Loop(Clip.Generator, Bus.World, .19 * camp);
 
         Event(ref _wildlife, dt, sea > .61 ? Clip.Gull : trees > .3 && !night ? Clip.Birds : marsh > .3 ? Clip.Frogs : Clip.Raven,
@@ -118,7 +120,6 @@ public partial class EngineSound
         if (wave != _blown && age < .3)
             Hit(Clip.Spout, .7 * force * Near(point, Landmarks.Blowhole, 380), 1.12 - .24 * force, Bearing(Landmarks.Blowhole - point, 0), Bus.World);
         _blown = wave;
-        Event(ref _gust, dt, Clip.Crest, .24 * high * wind, 5, 16);
     }
 
     private void Event(ref double timer, double dt, Clip clip, double level, double min, double max)
