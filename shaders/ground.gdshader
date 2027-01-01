@@ -145,7 +145,7 @@ void vertex(){
 		:outside_view(p-CAMERA_POSITION_WORLD.xz,5.*pitch+.04,INV_VIEW_MATRIX,PROJECTION_MATRIX);
 	// Both ends of the way across a seam lie still, so nothing twitches on it.
 	if(!unseen){
-		p=seam<=0.?settled(a,pitch):seam>=1.?settled(b,big):mix(settled(a,pitch),settled(b,big),seam);
+		p=seam<=0.?settled(a,pitch,!caster):seam>=1.?settled(b,big,!caster):mix(settled(a,pitch,!caster),settled(b,big,!caster),seam);
 		local_ground=p-c;
 	}
 	if(unseen){
@@ -238,6 +238,10 @@ void add_skin(inout Look look,float w,vec3 colour,vec3 slope,float shaded,float 
 	look.dark+=w*dark;
 }
 
+// Clay and packed beach shine when they are wet. Loose dunes only darken.
+float polished(vec4 soft,vec4 hard,float soak,float glaze,float contact){
+	return clamp(.83*glaze+soak*(dot(soft,vec4(.20,0.,.42,.62))+dot(hard,vec4(.45,.35,.4,.25))+.39*contact*(soft.x+soft.w)),0.,1.);
+}
 // How much of a grain of this size, in metres, a pixel can still show. Every kind
 // fades by its own size over a long way, never all of them at one distance.
 float seen(float grain_size,float pixel){return 1.-smoothstep(.2*grain_size,.8*grain_size,pixel);}
@@ -330,7 +334,7 @@ void fragment(){
 	float lip=0.;
 	float weight=coverage(p);
 	float clod=crumble(land);
-	if(distant_coverage(p)>0.){
+	if(touched(p)){
 		float reach=mix(1.55,.74,clod);
 		vec2 d=vec2(cell_pitch*mix(2.1,reach,weight),0.);
 		vec4 edge=vec4(offset(p-d.xy),offset(p+d.xy),offset(p-d.yx),offset(p+d.yx));
@@ -518,7 +522,7 @@ void fragment(){
 		add_skin(look,soft.x,sand,drift.lean*still,shaded+drift.shut*still,DRY,.48);
 	}
 	if(soft.y>.004){
-		Skin s=soft_skin(p,4.,2.,dx,dy,bed_noise(p*.43+mantle*2.));
+		Skin s=close>0.?soft_skin(p,4.,2.,dx,dy,bed_noise(p*.43+mantle*2.)):PLAIN;
 		// Bare soil shows where a tire has torn the sward.
 		float torn=max(contact,smoothstep(.004,.05,abs(cut)));
 		vec3 green=EARTH(1)*(1.+.25*(fleck-.5)+.25*(mantle-.5)+.6*open.shade);
@@ -528,7 +532,7 @@ void fragment(){
 			vec3(s.slope.x,0.,s.slope.y)*close+.55*open.lean,s.shade*close+1.3*open.shut,.88,.66);
 	}
 	if(soft.z>.004){
-		Skin s=soft_skin(p+.056*vec2(mineral,fleck),2.,2.35,dx,dy,mineral);
+		Skin s=close>0.?soft_skin(p+.056*vec2(mineral,fleck),2.,2.35,dx,dy,mineral):PLAIN;
 		// From afar the survey shows the crowns. Close up it is their floor.
 		vec3 peat=mix(vec3(.094,.063,.039),vec3(.070,.082,.036),smoothstep(.42,.70,mantle+.5*open.shade))*(1.+.35*(fleck-.5)+.8*open.shade);
 		peat=mix(peat,EARTH(2)*(1.+1.1*open.shade),smoothstep(50.,160.,dist)*state.b);
@@ -536,7 +540,7 @@ void fragment(){
 			vec3(s.slope.x,0.,s.slope.y)*close+.6*open.lean,s.shade*close+1.3*open.shut,.88,.58);
 	}
 	if(soft.w>.004){
-		Skin s=soft_skin(p+.043*vec2(mantle,fleck),0.,1.3,dx,dy,fleck);
+		Skin s=close>0.?soft_skin(p+.043*vec2(mantle,fleck),0.,1.3,dx,dy,fleck):PLAIN;
 		vec3 silt=EARTH(3)*(1.+.25*(fleck-.5)+.2*(mineral-.5)+.8*open.shade);
 		// Tires comb it along the way: shallow lines that wander, meet and part.
 		vec3 comb=vec3(0.);
@@ -703,35 +707,39 @@ void fragment(){
 
 	// Water. The ground is wet up to where the sea stood lately, and around
 	// lakes and streams. It darkens first, then takes a sheen.
-	float damp=state.r;
-	float glaze=0.;
+	float damp=state.r,over=64.,run=64.;
 	if(wp.y<4.5 || damp>.02){
 		float pool=standing(p);
 		float inland=inland_at(p);
 		float level=pool>-60.?pool:-64.;
 		if(inland<400. && wp.y<4.5){
 			level=max(level,tide_mark(surf_seconds));
-			if(inland<64. && wp.y<3.){
-				// The last high run leaves a sheen above the returning sheet.
-				float sheet=sea_at(p,wp.y-cut,shore_at(p),surf_seconds,0.).level;
-				glaze=(1.-smoothstep(.003,.30,wp.y-sheet-.09*(fleck-.5)))*(1.-smoothstep(.14,.48,steep));
-			}
+			// The last high run leaves a sheen above the returning sheet.
+			if(inland<64. && wp.y<3.)run=wp.y-sea_at(p,wp.y-cut,shore_at(p),surf_seconds,0.).level;
 		}
-		damp=max(damp,1.-smoothstep(.12,.85,wp.y+.22*(fleck-.5)+.16*(mineral-.5)-level));
+		over=wp.y-level;
 	}
-	float soak=smoothstep(.12,.92,damp+.35*(mantle-.5)*damp*(1.-damp)*4.);
+	float level_ground=1.-smoothstep(.14,.48,steep);
+	float glaze=(1.-smoothstep(.003,.30,run-.09*(fleck-.5)))*level_ground;
+	float wetted=max(damp,1.-smoothstep(.12,.85,over+.22*(fleck-.5)+.16*(mineral-.5)));
+	float soak=smoothstep(.12,.92,wetted+1.4*(mantle-.5)*wetted*(1.-wetted));
+	// The pass that feeds contact shading needs a roughness as well. Without the ragged edges
+	// and the sorting of the materials it costs that pass next to nothing.
+	damp=max(damp,1.-smoothstep(.12,.85,over));
+	float plain_soak=smoothstep(.12,.92,damp);
 	look.colour*=mix(1.,look.dark,soak);
 	occluded*=1.-.4*soak;
-	// Clay and packed beach shine. Loose dunes only darken.
-	float polish=clamp(.83*glaze+soak*(.20*soft.x+.62*soft.w+.42*soft.z+.45*hard.x+.35*hard.y+.4*hard.z+.25*hard.w)+.39*contact*soak*(soft.x+soft.w),0.,1.);
+	float polish=polished(soft,hard,soak,glaze,contact);
+	float sheen=polished(smoothstep(.3,.7,land.soft),smoothstep(.3,.7,land.hard),plain_soak,(1.-smoothstep(.003,.30,run))*level_ground,contact);
 	// Mud a tire went through. Where it tore it breaks into crumbs that scatter the sky,
 	// where it was smeared it shines, and into a deep rut in level, wet ground water seeps.
-	float torn=soft.w*weight*smoothstep(.003,.03,max(abs(cut),.08*wall_grade));
+	float torn=smoothstep(.35,.65,land.soft.w)*weight*smoothstep(.003,.03,max(abs(cut),.08*wall_grade));
 	if(torn>.01){
 		vec4 crumb=textureGrad(clod_map,drift_turn*p*1.21,drift_turn*dx*1.21,drift_turn*dy*1.21);
 		slope-=torn*8.*transpose(drift_turn)*(crumb.gb-.5);
 		float smear=smoothstep(.35,.65,mix(noise(p*7.),1.-crumb.a,.25)+.25*contact);
 		polish=mix(polish,soak*mix(.30,.95,smear),torn);
+		sheen=mix(sheen,plain_soak*mix(.30,.95,smear),torn);
 		look.colour*=mix(1.,.8,torn*soak);
 		float table=mix(.26,.085,smoothstep(.55,.95,damp))-.25*(crumb.r-.5);
 		float pool=torn*smoothstep(-.01,.01+footprint,-cut-table)*(1.-smoothstep(.10,.25,steep));
@@ -740,6 +748,7 @@ void fragment(){
 		bump*=1.-pool;
 		look.colour*=mix(1.,.45,pool);
 		polish=mix(polish,1.17,pool);
+		sheen=mix(sheen,1.17,pool);
 	}
 	bump*=1.-min(.8,.7*polish);
 	look.slope*=1.-.45*polish;
@@ -802,7 +811,7 @@ void fragment(){
 
 	float rough=mix(look.rough,.20,polish);
 	lit.w=clamp(rough-.036*bank-.204*contact-.27*wet-.31*sparkle,mix(.31,.16,polish),.97);
-	ROUGHNESS=mix(DRY,.18,polish);
+	ROUGHNESS=mix(DRY,.18,sheen);
 	SPECULAR=mix(.228+.18*wet,.49,polish);
 	// Seen low, wet ground among trees mirrors the wood and not the sky.
 	float rise=dot(mat3(INV_VIEW_MATRIX)*VIEW,vec3(0.,1.,0.));

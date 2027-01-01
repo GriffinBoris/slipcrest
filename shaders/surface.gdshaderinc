@@ -42,6 +42,14 @@ float distant_coverage(vec2 p){
 	vec2 d=abs(p-patch_center);
 	return 1.-smoothstep(.365,.455,max(d.x,d.y)/(cell_pitch*256.*distant_count));
 }
+// Whether a tire has been anywhere near. Most ground has never seen one, and a single look at
+// the page table saves every other one. See TrackAtlas.Map.
+bool touched(vec2 p){
+	float weight=coverage(p);
+	if(weight>0. && track_layer(ivec2(floor(p/(cell_pitch*128.)))-track_origin.xy,int(patch_count),0)>-1.)return true;
+	return weight<1. && distant_coverage(p)>0.
+		&& track_layer(ivec2(floor((p-1.5*cell_pitch)/(cell_pitch*256.)))-track_origin.zw,int(distant_count),int(patch_count))>-1.;
+}
 float offset(vec2 p){
 	float weight=coverage(p);
 	float near_cut=0.;

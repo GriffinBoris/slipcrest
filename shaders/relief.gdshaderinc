@@ -102,27 +102,33 @@ float stepped_bed(vec2 p,float beds){
 	float high=bed(p),steep=beds>.002?beds*stepped(length(lean_at(p,0.))):0.;
 	return steep<.002?high:high+steep*courses(bed_level(p,high));
 }
-vec2 crease(vec2 p,float mesh){
+vec2 crease(vec2 p,float mesh,bool steps){
 	vec2 lean=lean_at(p,2.*mesh);
 	float steep=length(lean);
-	if(steep<.3 || max(abs(p.x),abs(p.y))>=4000.)return p;
+	if(steep<.35 || max(abs(p.x),abs(p.y))>=4000.)return p;
 	vec2 up=lean/-steep;
-	float gap=mesh/3.,h[9],beds=bedded(land_at(p))*(1.-averaged(mesh));
-	for(int i=0;i<9;i++)h[i]=stepped_bed(p+up*gap*float(i-4),beds);
+	float gap=mesh/3.,beds=steps && mesh<3.2?bedded(land_at(p))*(1.-averaged(mesh)):0.;
 	vec3 edge=vec3(0.),foot=vec3(0.);   // Weight, place and the sharpest bend
-	for(int i=1;i<8;i++){
-		float bend=(2.*h[i]-h[i-1]-h[i+1])/gap,w=bend*bend*bend*bend;
-		if(bend>0.)edge=vec3(edge.xy+w*vec2(1.,float(i-4)),max(edge.z,bend));
-		else foot=vec3(foot.xy+w*vec2(1.,float(i-4)),max(foot.z,-bend));
+	float before=0.,here=0.;
+	for(int i=-4;i<5;i++){
+		float next=stepped_bed(p+up*gap*float(i),beds);
+		if(i>-3){
+			float bend=(2.*here-before-next)/gap,w=bend*bend*bend*bend;
+			if(bend>0.)edge=vec3(edge.xy+w*vec2(1.,float(i-1)),max(edge.z,bend));
+			else foot=vec3(foot.xy+w*vec2(1.,float(i-1)),max(foot.z,-bend));
+		}
+		before=here;
+		here=next;
 	}
 	vec2 way=vec2(edge.y,foot.y)/max(vec2(1e-6),vec2(edge.x,foot.x));
 	vec2 clear=smoothstep(vec2(.5),vec2(1.2),vec2(edge.z,foot.z));
 	vec2 far=abs(way)-4.*clear;
 	return p+up*gap*(far.x<far.y?way.x*clear.x:way.y*clear.y);
 }
-// Where a point of the ground mesh goes, with the next one `mesh` metres away.
-vec2 settled(vec2 p,float mesh){
-	return mesh<=.2?p:sheet_uv(p).z>0.?(mesh>.3?brink(p,mesh):p):crease(p,mesh);
+// Where a point of the ground mesh goes, with the next one `mesh` metres away. The mesh of the
+// shadows leaves the steps out.
+vec2 settled(vec2 p,float mesh,bool steps){
+	return mesh<=.3?p:sheet_uv(p).z>0.?brink(p,mesh):mesh>.5?crease(p,mesh,steps):p;
 }
 // The same steps as light and shade at any distance: by which part a wall of this slope is
 // steeper here, until a pixel is too wide for them.

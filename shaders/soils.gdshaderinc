@@ -9,6 +9,8 @@ struct Skin {
 	float rough;
 };
 
+const Skin PLAIN=Skin(vec3(1.),vec2(0.),.5,0.,.86);
+
 // Two turned projections of one scan, joined where the higher stone wins.
 Skin join_scan(vec4 col,vec4 col2,vec4 n,vec4 m,float blend,float mean){
 	float f=smoothstep(.075,.925,blend+(m.b-n.b)*1.67*blend*(1.-blend));
