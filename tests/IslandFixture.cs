@@ -186,6 +186,23 @@ public partial class IslandFixture : RefCounted
     public double Length(int id) => Trail.All[id].Length;
     public Vector2 Point(int id, double station) => Trail.All[id].At((float)station);
 
+    /// <summary>How many stamps of tracks come through a beacon that also carries a full roster and a start.</summary>
+    public int Stamps()
+    {
+        using var round = new ChallengeSession { Owner = 1, Kind = 6 };
+        for (int id = 1; id <= 10; ++id) round.Sick[id] = true;
+        byte[] packet = round.Beacon(0, 0, 0, 1, 0, false, default);
+        RoomRide.AdvertiseStart(packet, Places.Beach);
+        var (crew, late) = (new TrailBook(), new TrailBook());
+        const int every = (1 << TrailBook.Most) - 1;
+        late.Merge(packet, every);
+        if (late.Joint > 0) return 0;
+        for (int id = 0; id < TrailBook.Most; ++id) crew.Record(new(id, false, 60), 0);
+        crew.Advertise(packet);
+        late.Merge(packet, every);
+        return late.Joint;
+    }
+
     /// <summary>Follow a line at a steady pace and report how it went.</summary>
     public GDict Ride(Vector2[] line, int model, double pace, double limit = 60, bool under = false)
     {

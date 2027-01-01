@@ -1,3 +1,4 @@
+using static System.Buffers.Binary.BinaryPrimitives;
 using static System.Numerics.BitOperations;
 
 namespace Slipcrest.Gameplay;
@@ -6,10 +7,10 @@ namespace Slipcrest.Gameplay;
 /// stamps live only for this ride. No network input changes a local time.</summary>
 internal sealed class TrailBook
 {
-    internal const int Most = 24;
+    internal const int Most = 30;
     internal static readonly int Count = Trail.All.Length, All = (1 << Count) - 1;
     private const int Vehicles = 6;
-    private const int Stamp = 189;
+    private const int Stamp = 218;
     internal readonly int[] Milliseconds = new int[Count * 2 * Vehicles];
     internal int Personal { get; private set; }
     internal int Crew { get; private set; }
@@ -47,17 +48,14 @@ internal sealed class TrailBook
 
     internal void StartRide() => Crew = 0;
 
-    // Three spare bytes between the sixteenth course gate and the tag roster,
-    // one bit for each trail. Relay the union so late joiners can catch up
-    // even after another rider has left.
-    internal void Advertise(Span<byte> packet)
-    {
-        for (int i = 0; i < 3; i++) packet[Stamp + i] = (byte)(Crew >> 8 * i);
-    }
+    // Four spare bytes of the beacon behind the starting place, one bit for
+    // each trail. Relay the union so late joiners can catch up even after
+    // another rider has left.
+    internal void Advertise(Span<byte> packet) => WriteInt32LittleEndian(packet[Stamp..], Crew);
 
     internal void Merge(ReadOnlySpan<byte> packet, int available)
     {
-        int bits = packet[Stamp] | packet[Stamp + 1] << 8 | packet[Stamp + 2] << 16;
+        int bits = ReadInt32LittleEndian(packet[Stamp..]);
         if ((bits & ~available) == 0) Crew |= bits;
     }
 }
