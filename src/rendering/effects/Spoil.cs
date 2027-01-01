@@ -40,7 +40,7 @@ internal readonly record struct Spoil
     // In the order of cover.bin.
     private static readonly Spoil[] Table =
     [
-        new() { Lift = .9f, Thick = 1.3f, Grain = .0012f, Bare = 1, Silt = .12f, Core = 1 },
+        new() { Lift = .9f, Thick = 1.3f, Grain = .0012f, Dust = .10f, Bare = 1, Silt = .12f, Core = 1 },
         new() { Lift = .66f, Thick = 4, Grain = .0065f, Clods = .75f, Dust = 1, Sticky = .3f, Silt = .6f, Core = .75f },
         new() { Lift = .66f, Thick = 2.8f, Grain = .0075f, Clods = 1, Dust = .45f, Sticky = .45f, Silt = .8f, Core = .66f },
         new() { Lift = .56f, Thick = .6f, Grain = .0065f, Clods = .55f, Dust = .7f, Sticky = 1, Bare = .45f, Silt = 1, Core = .82f },
@@ -78,13 +78,11 @@ internal readonly record struct Spoil
         colour = new Color(soil.X, soil.Y, soil.Z).Lerp(Island.Tint(p.X, p.Z).SrgbToLinear(), s.Bare);
         // Damp sand holds together, so it comes away low and in lumps. No wet ground gives up dust.
         float damp = (float)Smooth(.08, .26, moisture), wet = (float)Smooth(.45, .85, moisture);
-        // Sand with a trace of soil in it gives up none, or a haze would hide its strands.
-        float dust = Mathf.Max(0, s.Dust - .1f) / .9f;
         float lumps = damp * Mathf.Max(0, .55f - s.Clods);
         return s with
         {
             // Lumps fill more of the view than the grains that they are made of.
-            Lift = Mathf.Lerp(s.Lift, Mathf.Min(s.Lift, .74f), damp), Thick = s.Thick * (1 + 2 * lumps), Clods = s.Clods + lumps, Dust = dust * (1 - damp),
+            Lift = Mathf.Lerp(s.Lift, Mathf.Min(s.Lift, .74f), damp), Thick = s.Thick * (1 + 2 * lumps), Clods = s.Clods + lumps, Dust = s.Dust * (1 - damp),
             Grain = Mathf.Lerp(s.Grain, Mathf.Max(1.8f * s.Grain, .0056f), damp), Sticky = s.Sticky * wet
         };
     }
