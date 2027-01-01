@@ -80,31 +80,6 @@ vec2 lean_at(vec2 p,float width){
 	return lie*inversesqrt(max(.01,1.-dot(lie,lie)));
 }
 
-// The same for the walls of the open island, which are a few metres thick. A point of a coarse
-// mesh looks up and down the slope and moves onto the nearer of edge and foot.
-vec2 crease(vec2 p,float mesh){
-	vec2 lean=lean_at(p,2.*mesh);
-	float steep=length(lean);
-	if(steep<.3 || max(abs(p.x),abs(p.y))>=4000.)return p;
-	vec2 up=lean/-steep;
-	float gap=mesh/3.,h[9];
-	for(int i=0;i<9;i++)h[i]=bed(p+up*gap*float(i-4));
-	vec3 edge=vec3(0.),foot=vec3(0.);   // Weight, place and the sharpest bend
-	for(int i=1;i<8;i++){
-		float bend=(2.*h[i]-h[i-1]-h[i+1])/gap,w=bend*bend*bend*bend;
-		if(bend>0.)edge=vec3(edge.xy+w*vec2(1.,float(i-4)),max(edge.z,bend));
-		else foot=vec3(foot.xy+w*vec2(1.,float(i-4)),max(foot.z,-bend));
-	}
-	vec2 way=vec2(edge.y,foot.y)/max(vec2(1e-6),vec2(edge.x,foot.x));
-	vec2 clear=smoothstep(vec2(.25),vec2(.6),vec2(edge.z,foot.z));
-	vec2 far=abs(way)-4.*clear;
-	return p+up*gap*(far.x<far.y?way.x*clear.x:way.y*clear.y);
-}
-// Where a point of the ground mesh goes, with the next one `mesh` metres away.
-vec2 settled(vec2 p,float mesh){
-	return mesh<=.3?p:sheet_uv(p).z>0.?brink(p,mesh):mesh>.5?crease(p,mesh):p;
-}
-
 struct Land {
 	vec4 soft;   // Sand, turf, litter, mud
 	vec4 hard;   // Lava, sandstone, salt, gravel

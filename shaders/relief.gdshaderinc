@@ -76,17 +76,53 @@ vec2 bed_course(float level,float size,uint kind){
 float bed_level(vec2 p,float high){
 	return high+1.1*sin(.021*p.x+.013*p.y+1.3*sin(.017*p.y-.009*p.x))+.22*sin(.37*p.x+.29*p.y+1.7*sin(.21*p.y-.16*p.x));
 }
+// How far the rock here is made of beds at all.
+float bedded(Land land){return (1.-.7*land.wear)*smoothstep(.3,.8,land.hard.x+land.hard.y);}
 // Full on a broken wall, faint again where it is all but sheer.
 float stepped(float slope){return smoothstep(.8,1.6,slope)*(1.-smoothstep(2.2,4.5,slope));}
-// Points `mesh` metres apart cannot hold every step. One that is too fine for them gives way
-// to its mean height, so a wall is as tall from afar as under the wheels.
+// Both sizes of steps on top of each other.
+float courses(float level){
+	float great=bed_course(level,6.1,1u).x;
+	return great+.7*bed_course(level+great,1.7,2u).x;
+}
+// Points `mesh` metres apart cannot hold every step. Steps too fine for them give way
+// to their mean height, so a wall is as tall from afar as under the wheels.
+float averaged(float mesh){return smoothstep(1.3,3.2,mesh);}
 float ledges(vec2 p,float beds,float mesh){
 	if(beds<=0. || sheet_uv(p).z>0.)return 0.;
 	vec2 d=vec2(2.,0.);
 	float steep=beds*stepped(length(vec2(base(p+d.xy)-base(p-d.xy),base(p+d.yx)-base(p-d.yx)))*.25);
 	if(steep<.002)return 0.;
-	float level=bed_level(p,base(p)),great=bed_course(level,6.1,1u).x;
-	return steep*(mix(great,1.13,smoothstep(1.3,3.2,mesh))+.7*mix(bed_course(level+great,1.7,2u).x,.315,smoothstep(.5,1.3,mesh)));
+	return steep*mix(courses(bed_level(p,base(p))),1.35,averaged(mesh));
+}
+// As brink() for the walls of the open island, which are a few metres thick. A point of a coarse
+// mesh looks up and down the slope and moves onto the nearer of edge and foot. It has to see the
+// steps of the wall as well: at a rim they stand over the survey as a crest two metres wide.
+float stepped_bed(vec2 p,float beds){
+	float high=bed(p),steep=beds>.002?beds*stepped(length(lean_at(p,0.))):0.;
+	return steep<.002?high:high+steep*courses(bed_level(p,high));
+}
+vec2 crease(vec2 p,float mesh){
+	vec2 lean=lean_at(p,2.*mesh);
+	float steep=length(lean);
+	if(steep<.3 || max(abs(p.x),abs(p.y))>=4000.)return p;
+	vec2 up=lean/-steep;
+	float gap=mesh/3.,h[9],beds=bedded(land_at(p))*(1.-averaged(mesh));
+	for(int i=0;i<9;i++)h[i]=stepped_bed(p+up*gap*float(i-4),beds);
+	vec3 edge=vec3(0.),foot=vec3(0.);   // Weight, place and the sharpest bend
+	for(int i=1;i<8;i++){
+		float bend=(2.*h[i]-h[i-1]-h[i+1])/gap,w=bend*bend*bend*bend;
+		if(bend>0.)edge=vec3(edge.xy+w*vec2(1.,float(i-4)),max(edge.z,bend));
+		else foot=vec3(foot.xy+w*vec2(1.,float(i-4)),max(foot.z,-bend));
+	}
+	vec2 way=vec2(edge.y,foot.y)/max(vec2(1e-6),vec2(edge.x,foot.x));
+	vec2 clear=smoothstep(vec2(.5),vec2(1.2),vec2(edge.z,foot.z));
+	vec2 far=abs(way)-4.*clear;
+	return p+up*gap*(far.x<far.y?way.x*clear.x:way.y*clear.y);
+}
+// Where a point of the ground mesh goes, with the next one `mesh` metres away.
+vec2 settled(vec2 p,float mesh){
+	return mesh<=.2?p:sheet_uv(p).z>0.?(mesh>.3?brink(p,mesh):p):crease(p,mesh);
 }
 // The same steps as light and shade at any distance: by which part a wall of this slope is
 // steeper here, until a pixel is too wide for them.
@@ -111,7 +147,6 @@ float trodden(vec2 p,float wear){return wear>.02?min(1.,wear*(.35+1.6*ruts(p,.12
 // X is the rise over the survey and Y how loose the ground is. The columns are
 // those of Mixture.cs. Short relief ends where the mesh cannot hold it. The steps of a
 // wall are left out: ask ledges().
-float bedded(Land land){return (1.-.7*land.wear)*smoothstep(.3,.8,land.hard.x+land.hard.y);}
 vec2 ground_lift(vec2 p,Land land,float span){
 	float drifts=land.soft.x+.15*land.hard.w;
 	float waves=land.soft.x+.35*land.soft.y;
