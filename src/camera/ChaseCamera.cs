@@ -67,7 +67,7 @@ public partial class ChaseCamera : Camera3D
             if (planar.LengthSquared() > 4) return Atan2(planar.X, planar.Z);
             return initialized ? heading : yaw;
         }
-        double slide = Max(body.SlideControl, body.PowerOversteer);
+        double slide = body.SlideControl;
         return slide > 0 && mode != 2 ? Mathf.LerpAngle(yaw, Atan2(planar.X, planar.Z), .58 * slide) : yaw;
     }
 

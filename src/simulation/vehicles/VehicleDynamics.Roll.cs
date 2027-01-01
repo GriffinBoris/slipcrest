@@ -39,9 +39,9 @@ public partial class VehicleDynamics
             r.speed += exchange;
         }
         Force = Vector3.Down * (float)(Mass * Gravity) - Velocity * Velocity.Length() * (float)AirDrag;
-        Moment = Surface = Reaction = _hanging = default;
+        Moment = Surface = _hanging = default;
         Contacts = Fronts = 0;
-        RutDepth = LandingSpeed = SandWork = BankLoad = Skid = Pulse = Excavation = 0;
+        RutDepth = LandingSpeed = SandWork = BankLoad = Pulse = _excavation = 0;
         _ahead = AirDrag * Velocity.LengthSquared();
         Buoyed = _held = _mire = 0;
         double leftWake = 0, rightWake = 0, fore = double.NegativeInfinity, aft = fore;
@@ -56,7 +56,7 @@ public partial class VehicleDynamics
             var arm = basis * w.anchor;
             var center = Position + arm;
             var footing = sand.Footing(center.X, center.Y, center.Z, out double surface);
-            double floor = FloorAt(sand, w, center, surface, basis, Footprint);
+            double floor = FloorAt(sand, w, center, surface);
             var plane = sand.Support(center.X, center.Z, center.Y);
             var n = footing.Lerp(plane, .69f).Normalized();
             double up = n.Dot(basis.Y);
@@ -77,11 +77,11 @@ public partial class VehicleDynamics
             double reach = Hubs[_kind].Flat * w.area - gap, approach = falling.Dot(n) + w.hop * up;
             bool old = w.contact;
             w.contact = up > .18 && reach - w.compression > Min(0, approach * _dt);
-            w.steer = (w.front ? Steer : 0) + (_wear ? .042 * w.bend * Sign(_quad ? w.anchor.X : w.anchor.Z) : 0);
+            w.steer = (w.front ? Steer : 0) + (Wear ? .042 * w.bend * Sign(_quad ? w.anchor.X : w.anchor.Z) : 0);
             var (wet, axle) = wash.Depth > 0
-                ? Immersion(w, wash, center.Y + basis.Y.Y * w.compression, basis, w.anchor.X < 0 ? rightWake : leftWake, Velocity, Spin)
+                ? Immersion(w, wash, center.Y + basis.Y.Y * w.compression, w.anchor.X < 0 ? rightWake : leftWake)
                 : default;
-            var water = wet.Height > 0 ? WaterLoad(w, wet, axle, basis, arm, Velocity, Spin) : default;
+            var water = wet.Height > 0 ? WaterLoad(w, wet, axle) : default;
             if (w.front && w.anchor.X < 0) rightWake = wet.Height;
             else if (w.front) leftWake = wet.Height;
 
@@ -98,8 +98,8 @@ public partial class VehicleDynamics
                 w.sink = w.caught = w.loose = w.moisture = w.strike = 0;
                 w.stand = default;
                 Carry(w, double.NegativeInfinity, falling.Y, 1, stay, 0, water, (falling - _current).Dot(_face));
-                var spring = basis.Y * (float)(Strut - Float * basis.Y.Y);
-                var leg = spring + _face * (float)Float;
+                var spring = basis.Y * (float)(_strut - _float * basis.Y.Y);
+                var leg = spring + _face * (float)_float;
                 Force += leg;
                 _hanging += spring;
                 Moment += hub.Cross(leg);
@@ -115,13 +115,13 @@ public partial class VehicleDynamics
                 double along = motion.Dot(fwd), side = motion.Dot(left);
                 bool paved = sand.Under(center.X, center.Z, center.Y);
                 double cut = paved ? 0 : sand.Offset(center.X, center.Z);
-                double berm = Sidewall(sand, w, center, left, Footprint, side, Sqrt(along * along + side * side),
+                double berm = Sidewall(sand, w, center, left, side, Sqrt(along * along + side * side),
                     w.speed * radius - along, cut);
                 var layers = paved ? Paved : sand.TireLayers(center.X, center.Z, cut, wash);
                 w.loose = layers.X;
                 w.moisture = layers.Y;
                 double before = w.sink, mud = Slurry(wash);
-                w.sink = Sink(w, reach - w.compression, approach, (double)layers.Y * layers.Z, mud, wash.Bottom + cut, !w.front);
+                w.sink = Sink(w, reach - w.compression, approach, (double)layers.Y * layers.Z, mud, wash.Bottom + cut);
                 // Rock carries a tire as soon as the sand over it is spent.
                 if (w.sink - cut > TerrainField.ThinCover)
                     w.sink = Min(w.sink, paved ? TerrainField.ThinCover : sand.SupportDepth(center.X, center.Z, cut));
@@ -140,8 +140,8 @@ public partial class VehicleDynamics
                 hub = arm + basis.Y * (float)w.compression;
                 w.hit = center - n * (float)radius - basis.Y * (float)(gap + bed);
 
-                ref readonly var tread = ref Compounds[_tread == 1 && w.front ? 0 : _tread];
-                double scoop = tread.Dig * (_tread == 1 && !w.front ? _paddle : 1);
+                ref readonly var tread = ref Compounds[Tread == 1 && w.front ? 0 : Tread];
+                double scoop = tread.Dig * (Tread == 1 && !w.front ? Paddle : 1);
                 double dry = Mix(tread.Firm, tread.Sand, flow), hold = Mix(dry, Bite(w, along, w.sink - cut, wash.Bottom), mud);
                 double friction = hold * (1 - .2 * w.tread_loss);
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
@@ -167,7 +167,7 @@ public partial class VehicleDynamics
                 var mire = Mire(w, mud, along, side, Min(load, w.spring * w.sag));
                 var tire = fwd * (float)(grip.X - Purchase(load) * ahead + mire.Ahead)
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
-                var body = n * (float)load + basis.Y * (float)(Strut - load * up - Float * basis.Y.Y) + _face * (float)Float;
+                var body = n * (float)load + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
                 Force += body + tire;
                 Moment += hub.Cross(body) + (hub - n * (float)radius).Cross(tire);
 
@@ -184,22 +184,22 @@ public partial class VehicleDynamics
                         : Abs(Throttle) * (.32 + .68 * Smooth(.08, .8, Abs(slip) / Max(.1, Abs(slip) + Abs(along))));
                     w.roost = sand.Imprint(w.hit, old ? w.previous : w.hit, w.width * w.footprint, dig, w.slip, _dt,
                         w.angle, radius, w.speed, new(fwd.X, fwd.Z), slip, side, w.loose, strike, w.caught, w.sink,
-                        thrown, _tread == 1 && w.front ? 3 : _tread);
+                        thrown, Tread == 1 && w.front ? 3 : Tread);
                 }
                 if (!w.front) RutDepth = Max(RutDepth, -sand.Offset(w.hit.X, w.hit.Z, center.Y));
                 w.previous = w.hit;
                 w.force = load;
             }
             if (!w.contact) w.force = 0;
-            Buoyed += Float;
+            Buoyed += _float;
             Pickup(w, w.force);
             w.angle = Mathf.Wrap(w.angle + w.speed * _dt, -PI, PI);
         }
         // Only a wheel that spins in a hole and gets nowhere digs itself in.
-        Excavation *= Smooth(.085, .4, RutDepth) * (1 - Smooth(.25, 1.8, Abs(_speed)));
+        _excavation *= Smooth(.085, .4, RutDepth) * (1 - Smooth(.25, 1.8, Abs(_speed)));
         _draft = Max(fore, aft) - Position.Y + Com;
-        if (Max(fore, aft) > Position.Y - Com) Ford(basis, Position, Velocity, Spin, fore, aft);
-        Drench(sand, basis, Position, Velocity, Spin, fore, aft);
+        if (Max(fore, aft) > Position.Y - Com) Ford(fore, aft);
+        Drench(sand, fore, aft);
         Buoyed /= Mass * Gravity;
     }
 
@@ -239,12 +239,11 @@ public partial class VehicleDynamics
         w.slip = Abs(slip) + Abs(side) * 1.27;
         w.sidewall = Mix(w.sidewall, Clamp(side * .22, -1, 1) * Min(1, relative), 1 - Exp(-_dt * 19));
         w.plow = Clamp((deep * 2.2 + .58 * w.loose) * relative, 0, 1.6);
-        if (_wear) w.tread_loss = Min(1, w.tread_loss + _dt * .006 * Smooth(3, 28, Abs(slip) + Abs(side)) * Min(1, relative));
+        if (Wear) w.tread_loss = Min(1, w.tread_loss + _dt * .006 * Smooth(3, 28, Abs(slip) + Abs(side)) * Min(1, relative));
         _mire += mud / _wheels.Length;
-        Skid = Max(Skid, Abs(side));
         BankLoad = Max(BankLoad, w.caught * Smooth(1.25, 12, Abs(side)) * (.4 + .6 * flow) * (1 - .6 * mud) * Min(1, borne));
         SandWork += w.plow * Smooth(.1, 3.8, Abs(_speed) + w.slip) / _wheels.Length;
         Pulse = Max(Pulse, Abs(load - w.force) / _rest * .52 + Abs(sinking) * .29);
-        if (!w.front) Excavation = Max(Excavation, Smooth(3, 18, Abs(slip)) / Sqrt(w.area));
+        if (!w.front) _excavation = Max(_excavation, Smooth(3, 18, Abs(slip)) / Sqrt(w.area));
     }
 }

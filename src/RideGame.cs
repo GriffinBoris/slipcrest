@@ -166,8 +166,6 @@ public partial class RideGame : Node
     public int vibration = 2;
     public bool worms = false;
     public Hunt hunt = new Hunt();
-    public bool air_assist = true;
-    public bool classic = true;
     public bool hud = true;
     public int hud_owner = RideControls.NONE;
     public double hud_seconds = 0.0;
@@ -209,7 +207,6 @@ public partial class RideGame : Node
         double DT = 1.0 / 120.0;
         for (int i = 0; i < 36; i++)
         {
-            bike.classic = i % 2 == 0;
             bike.step(DT, .9, 0.0, .12, 0.0, 0.0, false);
             patch.settle(DT);
         }
@@ -312,8 +309,6 @@ public partial class RideGame : Node
             int savedSite = config.GetValue("game", "site", 0).AsInt32();
             site = savedSite == MARKED ? MARKED : Places.Get(savedSite).Id;
             high = config.GetValue("game", "high", true).AsBool();
-            air_assist = config.GetValue("game", "air_assist", true).AsBool();
-            classic = config.GetValue("game", "classic", true).AsBool();
             shake = config.GetValue("game", "shake", true).AsBool();
             vibration = Math.Clamp(config.GetValue("game", "vibration", shake ? 2 : 0).AsInt32(), 0, 3);
             worms = config.GetValue("game", "worms", false).AsBool();
@@ -402,8 +397,6 @@ public partial class RideGame : Node
         prefs.store(config);
         atlas.save(config);
         pit.save_book(config);
-        config.SetValue("game", "classic", classic);
-        config.SetValue("game", "air_assist", air_assist);
         config.SetValue("game", "high", high);
         config.SetValue("game", "shake", shake);
         config.SetValue("game", "vibration", vibration);

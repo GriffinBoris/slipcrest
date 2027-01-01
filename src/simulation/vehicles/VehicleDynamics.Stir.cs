@@ -42,7 +42,7 @@ public partial class VehicleDynamics
             if (tire.front) fore = Max(fore, wash.Surface);
             if (face == default) (current, face) = sand.WaterSurface(at.X, at.Z, wash);
             (current.X, current.Z) = (wash.Flow.X, wash.Flow.Y);
-            var (wet, left) = Immersion(tire, wash, at.Y, basis, tire.anchor.X < 0 ? rightWake : leftWake, Velocity, Spin);
+            var (wet, left) = Immersion(tire, wash, at.Y, tire.anchor.X < 0 ? rightWake : leftWake);
             if (wet.Height <= 0) continue;
             if (tire.front && tire.anchor.X < 0) rightWake = wet.Height;
             else if (tire.front) leftWake = wet.Height;

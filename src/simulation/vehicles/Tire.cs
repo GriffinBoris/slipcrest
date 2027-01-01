@@ -28,7 +28,7 @@ public partial class Tire : RefCounted
     public double shear { get; set; }
     public Vector3 hit { get; set; }
     public Vector3 previous { get; set; }
-    // Where a locked tire bit into the ground.
+    // How far the tread has sheared the ground it stands on, in metres.
     public Vector3 stand { get; set; }
     public Vector3 roost { get; set; }
     public double sink { get; set; }
@@ -45,7 +45,6 @@ public partial class Tire : RefCounted
     public bool failure { get; set; }
     public double tread_loss { get; set; }
     public double caught { get; set; }
-    public double side_force { get; set; }
     public double strike { get; set; }
     public double steer { get; set; }
 

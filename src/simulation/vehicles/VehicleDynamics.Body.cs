@@ -15,7 +15,7 @@ public partial class VehicleDynamics
     {
         var acceleration = (basis.Transposed() * moment - local.Cross(inertia * local)) / inertia;
         Spin = basis * (local + acceleration * (float)_dt).LimitLength(12);
-        Velocity = velocity + force * (float)(_dt / _mass);
+        Velocity = velocity + force * (float)(_dt / Mass);
         if (Spin.LengthSquared() > .000001)
             basis = (new Basis(Spin.Normalized(), (float)(Spin.Length() * _dt)) * basis).Orthonormalized();
         return basis;

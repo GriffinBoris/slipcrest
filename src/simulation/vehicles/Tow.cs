@@ -81,7 +81,6 @@ public partial class Tow : RefCounted
 
     public void release()
     {
-        if (First != null) First.tow_load = Second.tow_load = 0.0;
         First = Second = null;
         _pair = new GArray();
         attached = false;

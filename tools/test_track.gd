@@ -1,14 +1,14 @@
 extends SceneTree
-# A test track for the six machines with the classic driving and, as numbers 6 to 11, with
-# the new one. Prints what they do on it, for comparing before and after a change of the
-# physics. All of it takes some minutes, so name the parts, machines and grounds you want.
-#   tools/godot --headless --audio-driver Dummy -s tools/test_track.gd -- turn drift kind=4,10 ground=sand,mud
+# A test track for the six machines. Prints what they do on it, for comparing before and
+# after a change of the physics. All of it takes some minutes, so name the parts, machines
+# and grounds you want.
+#   tools/godot --headless --audio-driver Dummy -s tools/test_track.gd -- turn drift kind=0,4 ground=sand,mud
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Lane = preload("res://tests/fixtures/RidePark.cs")
 const Pool = preload("res://tests/fixtures/FordPatch.cs")
 const DT := 1. / 120.
 const MPH := .44704
-const NAMES := ["MX", "ATV", "rail", "Twin", "UTV", "truck", "new MX", "new ATV", "new rail", "new Twin", "new UTV", "new truck"]
+const NAMES := ["MX", "ATV", "rail", "Twin", "UTV", "truck"]
 # Parts that every ground gets, then parts with a course of their own.
 const GROUNDS := {
 	"start": "Full gas from a standstill: seconds to 30 and 60 mph, mph after 6 s",
@@ -54,8 +54,8 @@ func run():
 		print(GROUNDS.get(part, COURSES.get(part)))
 		for k in kinds:
 			kind = k
-			if part in COURSES: print("  %-9s        %s" % [NAMES[k], call(part)])
-			else: for ground in grounds: print("  %-9s %-6s %s" % [NAMES[k], ground, call(part, ground)])
+			if part in COURSES: print("  %-5s        %s" % [NAMES[k], call(part)])
+			else: for ground in grounds: print("  %-5s %-6s %s" % [NAMES[k], ground, call(part, ground)])
 			await process_frame
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 0)
 
@@ -73,8 +73,7 @@ func lay(ground: String):
 
 
 func launch(speed: float, at := Vector2.ZERO):
-	m = MachineApi.Create(bed, kind % 6, [paddles])
-	m.classic = kind < 6
+	m = MachineApi.Create(bed, kind, [paddles])
 	m.spawn(Vector2(-380., 0.) if bed is Pool else at, PI / 2. if bed is Pool else 0.)
 	m.v = m.basis.z * speed
 	m.gear = 2

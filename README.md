@@ -15,7 +15,7 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 
 ## New in 0.41.0
 
-- Every machine has the new driving, alone and in split screen. The quads, the sand rail, the UTV and the truck steer, slide, spin donuts and lean by the same rules as the dirt bike, each with its own weight. Leaning in the air now tilts a machine as well, so you can stand it up before you land. Switch it on under **Settings → Driving**. Online rides stay on Classic for now.
+- The quads, the sand rail, the UTV and the truck steer, slide, spin donuts and lean by the same rules as the dirt bike, each with its own weight. Leaning in the air now tilts a machine as well, so you can stand it up before you land.
 - The dune field is larger. Middle and small dunes fill the flats between the great ones, a new line of dunes runs behind the beach, and the beach with its wreck lies farther out.
 - Two new places. A stone quarry has a haul road, high benches and a flooded pit to jump into. At Fern River Falls the river drops 75 feet into a pool, and a cave behind a thin veil of water leads up into the volcano.
 - Spray follows your speed. It starts at the tire, stays low when you pull away, and grows high, long and wide as you get faster, on every ground and in water.
@@ -44,9 +44,9 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 ## Rides and events
 
-Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
+Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks.
 
-**Pause → Settings → Driving** switches every machine between the classic and the new driving physics, also in the middle of a slide. In the new one the stick is the angle of the front wheels at any speed, the drift button is the rear brake, and leaning and steering turn a machine in the air without a button. Leaning back or forward flips the bike and the quads. The heavy machines only tip their nose. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades. Online rides stay on Classic.
+The stick is the angle of the front wheels at any speed, and the drift button is the rear brake. In the air, leaning and steering turn a machine without a button. Leaning back or forward flips the bike and the quads. The heavy machines only tip their nose. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades.
 
 In an online free ride, open **Pause → Challenge** for races, tag, infection, convoys and stunt jams. [Room challenges](docs/FRIENDS.md#room-challenges) lists them all.
 
@@ -62,7 +62,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Steer on the ground, tilt and turn a little in the air | Left stick left / right | A / D | ← / → |
 | Weight back / forward, nose up / down in the air | Left stick down / up | Q / E | I / K |
 | Lean, or tilt sideways in the air | LB / RB | Z / X | J / L |
-| Rear brake; in the air, hold with a direction to throw a flip, spin or whip | A | Shift | P |
+| Rear brake | A | Shift | P |
 | Power slide while steering | Full RT | W | ↑ |
 | Rear brake drift while steering | RT + A | W + Shift | ↑ + P |
 | Chase, wide, helmet | X | C | N |

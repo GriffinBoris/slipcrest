@@ -55,7 +55,7 @@ public partial class VehicleDynamics
     ];
 
     private readonly record struct Motor(double Inertia, double Peak, double Pull, double Watts, double Ratio);
-    private readonly record struct Map(double Pull, double Watts, double Ratio, double Rate, double Slip);
+    private readonly record struct Map(double Pull, double Watts, double Ratio, double Rate);
     private static readonly Motor[] Motors =
     [
         new(1,645,1,1,1), new(1.27,578,1.17,.89,1.14), new(.82,726,.905,1.205,.906),
@@ -63,8 +63,8 @@ public partial class VehicleDynamics
     ];
     private static readonly Map[] Maps =
     [
-        new(1,1,1,7.4,5.52), new(.735,.735,1.08,3.7,3.44), new(1.18,1.24,.899,9.2,4.12),
-        new(1.33,1.18,1.116,13.6,2.93), new(1.26,1.51,.908,11.1,4.57)
+        new(1,1,1,7.4), new(.735,.735,1.08,3.7), new(1.18,1.24,.899,9.2),
+        new(1.33,1.18,1.116,13.6), new(1.26,1.51,.908,11.1)
     ];
 
     private static double Select(int slot, double second, double third, double first = 1) =>
@@ -79,7 +79,7 @@ public partial class VehicleDynamics
     public double ContactArea { get; private set; }
     public double Mass { get; private set; }
     public double Com { get; private set; }
-    public Vector3 Inertia => _classic ? Build : Build * new Vector3(1, (float)Handlings[_kind].Swing, 1);
+    public Vector3 Inertia => Build * new Vector3(1, (float)Handlings[_kind].Swing, 1);
     // What the parts weigh around the centre. Swing slows slides and nothing else,
     // so a blow and a strap meet this.
     internal Vector3 Build { get; private set; }
@@ -103,7 +103,7 @@ public partial class VehicleDynamics
     public double Coupling { get; set; }
     public double BumpRate { get; private set; }
     public double ReboundRate { get; private set; }
-    public bool Wear { get => _wear; set => _wear = value; }
+    public bool Wear { get; set; }
     public bool Caged => _kind is 2 or 4 or 5;
     // Whether the engine comes with a turbo of its own.
     private bool Turbo => _kind == 4;
@@ -131,9 +131,9 @@ public partial class VehicleDynamics
         Watts = rated * rotor.Watts * map.Watts;
         Gearing = frame.FinalDrive * rotor.Ratio * map.Ratio;
         ThrottleRate = map.Rate;
-        LaunchSlip = map.Slip;
 
         _wheels = new Tire[_quad ? 4 : 2];
+        _rest = Mass * Gravity / _wheels.Length;
         FitAxle(0, frame.Front);
         FitAxle(_wheels.Length / 2, frame.Rear);
         Footprint = Select(pressure, 1.14, .91);

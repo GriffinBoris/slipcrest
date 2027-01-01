@@ -199,8 +199,6 @@ func menu(s: Vector2, paused: bool):
 		hint = "Hold  {%s:%s}  to toggle on a ride. Dodge on orange." % ["pad" if on_pad else "key",key]
 	elif list[game.cursor] == "Vibration":
 		hint = "Controller feedback   /   Separate from camera shake"
-	elif list[game.cursor] == "Driving":
-		hint = hud_labels.DrivingHint
 	elif list[game.cursor] == "Replay / Photo":
 		hint = "Watch the last 12 seconds or capture a photo."
 	elif list[game.cursor] == "Weather":

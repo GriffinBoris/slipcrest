@@ -1,13 +1,13 @@
 extends SceneTree
-# A towing tank for the six machines with the classic driving and, as numbers 6 to 11, with
-# the new one. Prints what the water does to them, for comparing before and after a change of the physics.
+# A towing tank for the six machines. Prints what the water does to them, for comparing
+# before and after a change of the physics.
 #   tools/godot --headless --audio-driver Dummy -s tools/tow_tank.gd -- tow drive stop turn fall kind=2,5
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const Bed = preload("res://tests/fixtures/FordPatch.cs")
 const DT := 1./120.
 const LEVEL := 9.
 const START := Vector2.ZERO
-const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX","new ATV","new rail","new twin","new UTV","new truck"]
+const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
 const DEPTHS := [.2,.4,.8]
 var bed
 var m
@@ -19,8 +19,7 @@ func launch(kind: int, depth: float, speed: float, tread := 0):
 	bed = Bed.new()
 	bed.Depth = depth
 	bed.reseed(0)
-	m = MachineApi.Create(bed,kind%6,[tread])
-	m.classic = kind<6
+	m = MachineApi.Create(bed,kind,[tread])
 	m.spawn(START,PI/2.)
 	if speed>14. and depth>.3:
 		# Fast entries arrive at the surface, as they would off a beach.
@@ -40,7 +39,6 @@ func step(gas: float, turn := 0.):
 	for w in m.wheels:
 		w.hit -= off
 		w.previous -= off
-		if m.classic: w.stand -= off
 
 func draft() -> float:
 	var sum := 0.

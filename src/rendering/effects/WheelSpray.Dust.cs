@@ -57,7 +57,7 @@ public partial class WheelSpray
 
     private void EmitDust(VehicleDynamics m, double dt, double roost)
     {
-        double pace = m.Velocity.Length(), slide = Max(m.PowerOversteer, m.Powerslide) * roost;
+        double pace = m.Velocity.Length(), slide = m.Powerslide * roost;
         double stir = 0;
         for (int i = 0; i < m.Wheels.Length; i++)
             if (_contact[i].HasValue) stir = Max(stir, Full(i) * _soil[i].Dust);

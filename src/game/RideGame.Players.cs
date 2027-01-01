@@ -161,8 +161,6 @@ public partial class RideGame
         {
             m.equip(pit.settings(this, slot, model));
         }
-        m.air_assist = air_assist;
-        m.classic = classic && !session.playing;
         m.spawn(where, yaw, height);
         GArray trim = training || preview_pair ? new GArray { 0, 0, 0, 0 } : trims[slot].AsGodotArray()[model].AsGodotArray();
         if (!(guest.Length == 0))

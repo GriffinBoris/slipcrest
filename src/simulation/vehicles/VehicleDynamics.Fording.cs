@@ -39,17 +39,18 @@ public partial class VehicleDynamics
     // Fore and aft give the water level at the two axles. The same pressure as on a
     // tire stops the box: at the end it goes with, along its side when it slides and
     // from below when it falls. It pushes through the water and never climbs onto it.
-    private void Ford(Basis basis, Vector3 position, Vector3 velocity, Vector3 spin, double fore, double aft)
+    private void Ford(double fore, double aft)
     {
         var hull = Hulls[_kind];
+        var basis = Orientation;
         double half = .5 * FrameLength;
         for (int i = -1; i <= 1; i += 2)
         {
             var foot = Keel(basis, i);
-            double level = i > 0 ? fore : aft, depth = Clamp(level - position.Y - foot.Y, 0, FrameHeight);
+            double level = i > 0 ? fore : aft, depth = Clamp(level - Position.Y - foot.Y, 0, FrameHeight);
             if (depth <= 0) continue;
             var point = foot + basis.Y * (float)(.5 * depth);
-            var v = velocity + spin.Cross(point) - Stream(level - position.Y - point.Y);
+            var v = Velocity + Spin.Cross(point) - Stream(level - Position.Y - point.Y);
             double x = v.Dot(basis.X), z = v.Dot(basis.Z), full = depth / FrameHeight;
             double q = .5 * WheelImmersion.Density * WheelImmersion.Share * v.Length();
             double lift = full * (.5 * hull.Volume * WheelImmersion.Density * Gravity + q * half * hull.Width * Max(0, -v.Dot(_face)));
@@ -68,10 +69,11 @@ public partial class VehicleDynamics
     // Only waves reach whoever sits above the frame: a bore closes around them or a
     // thrown lip lands on top. An open box as long and as wide as the body, about half
     // of it filled, takes the blow of both.
-    private void Drench(SandSimulation sand, Basis basis, Vector3 position, Vector3 velocity, Vector3 spin, double fore, double aft)
+    private void Drench(SandSimulation sand, double fore, double aft)
     {
+        var basis = Orientation;
         double half = .5 * (Crowns[_kind] - 1.46 * Com);
-        var seat = position + basis.Y * (float)(.46 * Com + half);
+        var seat = Position + basis.Y * (float)(.46 * Com + half);
         double tall = half * Abs(basis.Y.Y) + BodyRadius * Abs(basis.X.Y);
         var tear = Vector3.Zero;
         for (int i = -1; i <= 1; i += 2)
@@ -81,8 +83,8 @@ public partial class VehicleDynamics
             void Take(double share, Vector3 water)
             {
                 if (share <= 0) return;
-                var arm = at - position;
-                var blow = basis.Transposed() * (water - velocity - spin.Cross(arm));
+                var arm = at - Position;
+                var blow = basis.Transposed() * (water - Velocity - Spin.Cross(arm));
                 blow *= (float)(.55 * .5 * WheelImmersion.Density * share * blow.Length() * BodyReach)
                     * new Vector3((float)(2 * half), (float)(2 * BodyRadius), (float)(2 * half * BodyRadius / BodyReach));
                 var force = basis * blow;

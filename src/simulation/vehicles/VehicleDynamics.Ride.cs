@@ -5,10 +5,26 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Simulation.Vehicles;
 
-/// <summary>The new driving physics. An engine, two brakes, springs, one tire rule and
-/// a rider push on the machine, each the same way at any speed and in any slide.</summary>
+/// <summary>How a machine drives. An engine, two brakes, springs, one tire rule and a
+/// rider push on it, each the same way at any speed and in any slide.</summary>
 public partial class VehicleDynamics
 {
+    // Hands and feet on the controls. Drift is the lever that holds the rear wheels.
+    public double Throttle { get; set; }
+    public double Brake { get; set; }
+    public double Drift { get; set; }
+    public double BarInput { get; set; }
+    public double PitchInput { get; set; }
+    public double LeanInput { get; set; }
+    public double Tuck { get; set; }
+    public double Steer => BarInput * Handlings[_kind].Lock;
+    // What the camera, the spray, the rider's pose and the score read.
+    public double SlipAngle { get; set; }
+    public double SlideControl { get; set; }
+    public double Powerslide { get; set; }
+    public double FrontHold { get; set; }
+    public double SideLoad { get; set; }
+
     // One row for each machine. Lock is how far the bars turn the front wheel. Edge is
     // how well the front tire holds sideways, against what it holds ahead, and Tail the
     // same for the rear one. The further Tail is above Edge, the wider the machine turns
@@ -48,38 +64,10 @@ public partial class VehicleDynamics
     // Revs above idle at which the centrifugal clutch holds all the engine gives.
     private const double Engage = 520;
 
-    /// <summary>Runs the old driving physics.</summary>
-    public bool Classic
-    {
-        get => _classic;
-        set
-        {
-            if (_classic == value) return;
-            _classic = value;
-            // The two keep different things in there.
-            foreach (var w in _wheels) w.stand = default;
-        }
-    }
-    private bool _classic;
-
-    private void Ride(SandSimulation sand, double dt, double gas, double stop, double turn, double pitch,
-        double roll, bool lever)
-    {
-        _dt = dt;
-        _mass = Mass;
-        _speed = Velocity.Dot(Orientation.Z);
-        Handle(gas, stop, turn, pitch, roll, lever);
-        Roll(sand, Engine());
-        Observe();
-        SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
-    }
-
-    // Readings for the camera, the spray, the rider's pose and the score. They all
-    // follow from the motion and the controls.
+    // These readings all follow from the motion and the controls.
     internal void Observe()
     {
         var nose = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
-        Steer = BarInput * Handlings[_kind].Lock;
         SlipAngle = Contacts == 0 ? 0 : Atan2(Velocity.Dot(Vector3.Up.Cross(nose)), Max(2, Velocity.Dot(nose)));
         SlideControl = Smooth(.1, .5, Abs(SlipAngle));
         Powerslide = SlideControl * Smooth(.18, .65, Throttle);
@@ -93,7 +81,6 @@ public partial class VehicleDynamics
         ref readonly var handling = ref Handlings[_kind];
         // At a standstill the brake turns into reverse.
         double back = Grounded && !ClutchPressed ? Max(0, 1 - 5 * gas) * (1 - Smooth(.1, .5, _speed)) : 0;
-        Reverse = back * stop > .1;
         gas -= stop * back * Clamp(1 + _speed / 7, 0, 1);
         Throttle = Mathf.MoveToward(Throttle, gas, _dt * (gas > Throttle ? ThrottleRate : 6));
         Brake = Mathf.MoveToward(Brake, stop * (1 - back), _dt * 9);
@@ -101,7 +88,6 @@ public partial class VehicleDynamics
         PitchInput = Mathf.MoveToward(PitchInput, pitch, _dt * 5);
         LeanInput = Mathf.MoveToward(LeanInput, roll, _dt * 6);
         BarInput = Mix(BarInput, -turn, 1 - Exp(-_dt * 10));
-        Steer = BarInput * handling.Lock;
         Tuck = Mix(Tuck, Clamp(Abs(_speed) / 35 + pitch * .38, 0, 1), _dt * 6);
         // Whoever sits in a cage has no weight to throw about. They hold the wheel on the
         // inside of the turn with a brake of its own, and its pull goes to the other one.
@@ -200,7 +186,7 @@ public partial class VehicleDynamics
             Boost = Mix(Boost, target, 1 - Exp(-_dt * response));
             output = Delivery(Boost, Induction, Turbo);
         }
-        if (!_wear) return output;
+        if (!Wear) return output;
         double slipping = Smooth(85, 540, Abs(Omega - coupled)) * Clutch * gas;
         Heat = Clamp(Heat + _dt * (.087 * slipping - .049 - .03 * Smooth(6, 26, Abs(_speed))), 0, 1);
         if (Cutout > 0) return 0;

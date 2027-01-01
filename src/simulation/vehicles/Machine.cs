@@ -69,30 +69,10 @@ public partial class Machine : RefCounted
         get => physics.BogLevel;
         set => physics.BogLevel = value;
     }
-    public double settled_demand
-    {
-        get => physics.SettledDemand;
-        set => physics.SettledDemand = value;
-    }
-    public double spinup
-    {
-        get => physics.Spinup;
-        set => physics.Spinup = value;
-    }
-    public double climb_load
-    {
-        get => physics.ClimbLoad;
-        set => physics.ClimbLoad = value;
-    }
     public double front_hold
     {
         get => physics.FrontHold;
         set => physics.FrontHold = value;
-    }
-    public double tow_load
-    {
-        get => physics.TowLoad;
-        set => physics.TowLoad = value;
     }
     public double engine_omega
     {
@@ -183,10 +163,6 @@ public partial class Machine : RefCounted
         get => physics.Shaft;
         set => physics.Shaft = value;
     }
-    public double wheel_reaction
-    {
-        get => physics.Reaction.X;
-    }
     public double wheelbase
     {
         get => physics.Wheelbase;
@@ -240,12 +216,6 @@ public partial class Machine : RefCounted
         get => physics.Stunt;
         set => physics.Stunt = value;
     }
-    public bool rear_balance
-    {
-        get => physics.RearBalance;
-        set => physics.RearBalance = value;
-    }
-    public Vector3 twist => physics.Twist;
     public double touchdown
     {
         get => physics.Touchdown;
@@ -317,7 +287,6 @@ public partial class Machine : RefCounted
     public double steer
     {
         get => physics.Steer;
-        set => physics.Steer = value;
     }
     public double bar_input
     {
@@ -348,11 +317,6 @@ public partial class Machine : RefCounted
     {
         get => physics.Powerslide;
         set => physics.Powerslide = value;
-    }
-    public double power_oversteer
-    {
-        get => physics.PowerOversteer;
-        set => physics.PowerOversteer = value;
     }
     public double slip_angle
     {
@@ -460,18 +424,6 @@ public partial class Machine : RefCounted
         get => physics.LeanInput;
         set => physics.LeanInput = value;
     }
-    public bool air_assist
-    {
-        get => physics.AirAssist;
-        set => physics.AirAssist = value;
-    }
-    public bool classic
-    {
-        get => physics.Classic;
-        set => physics.Classic = value;
-    }
-    // Front brake anchor for a standing burnout. Kept in the shared rider pose.
-    // This constrains the chassis only. Every wheel uses the same sand solver.
     public bool digging
     {
         get => physics.Digging;
@@ -621,11 +573,6 @@ public partial class Machine : RefCounted
     public double _axle_rate()
     {
         return physics.AxleRate;
-    }
-
-    public double _drive(double dt, double forward_speed, bool reverse, double corner_load)
-    {
-        return physics.DriveAxle(dt, forward_speed, reverse, corner_load);
     }
 
     public void step(double dt, double gas, double stopping, double turn, double pitch, double roll, bool slide)

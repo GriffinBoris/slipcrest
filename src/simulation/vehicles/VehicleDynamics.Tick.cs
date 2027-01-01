@@ -13,12 +13,10 @@ public partial class VehicleDynamics
     public Vector3 Rest { get; set; }
     public bool Predicting { get; set; }
     public bool Flying { get; set; }
-    public bool AirAssist { get; set; } = true;
     public bool Manual { get; set; }
     public bool ClutchPressed { get; set; }
     public bool Bogged { get; set; }
     public double BogLevel { get; set; }
-    public double TowLoad { get; set; }
     public double SurfacePulse { get; set; }
     public double Work { get; set; }
     public double RutGauge { get; set; }
@@ -35,9 +33,11 @@ public partial class VehicleDynamics
     public double LastPeak { get; set; }
     public double BestAir { get; set; }
     public Vector3 JumpOrigin { get; set; }
+    public Vector3 LaunchDirection { get; set; } = Vector3.Back;
     public int LaunchCount { get; set; }
     public string Stunt { get; set; } = "";
     private Transform3D Pose => new(Orientation, Position);
+    public double AxleRate => _quad ? (_wheels[^1].speed + _wheels[^2].speed) * .5 : _wheels[^1].speed;
 
     public bool Shift(int direction)
     {
@@ -51,18 +51,9 @@ public partial class VehicleDynamics
         return true;
     }
 
-    public double DriveAxle(double dt, double speed, bool reverse, double corner)
-    {
-        BeginTick(dt, Throttle, speed, Mass, FrontHold, PitchInput, ClimbLoad, Spinup, Drift, Wear);
-        var rear = _wheels[^1];
-        return Drive(AxleRate, rear.radius, Gearing, Pull, Watts, Grounded, Manual, ClutchPressed, reverse, Brake,
-            Orientation.Z.Y, rear.loose, Induction, Turbo, corner, Temperature, Cutout > 0, Damage, Limp);
-    }
-
     public double DriftAngle()
     {
-        if (!Grounded || Abs(SlipAngle) < .14) return 0;
-        if (SlideControl < .35 && (PowerOversteer < .35 || Abs(Velocity.Dot(Orientation.X)) < 1.4)) return 0;
+        if (!Grounded || SlideControl < .35) return 0;
         return _wheels[^1].force > 5 || (_quad && _wheels[2].force > 5) ? Abs(SlipAngle) : 0;
     }
 
@@ -96,18 +87,14 @@ public partial class VehicleDynamics
             Parked = false;
         }
         if (!thrown) RideTime += dt;
-        double speed = Velocity.Dot(Orientation.Z);
         Impact = Max(0, Impact - dt * 2.55);
         LandingTime = Max(0, LandingTime - dt);
-        Chassis(Tread, Paddle, Mass * Gravity / _wheels.Length);
-        if (!_classic) Ride(sand, dt, gas, stop, turn, pitch, roll, slide);
-        else
-        {
-            Controls(sand, Pose, Velocity, Spin, dt, gas, stop, turn, pitch, roll, slide, Grounded, ClutchPressed, Manual,
-                TowLoad, ThrottleRate, Mass, Tread);
-            double drive = DriveAxle(dt, speed, Reverse, CornerLoad);
-            StepWheels(sand, Position, Orientation, Velocity, Spin, drive, Steer, Coupling, Footprint, Brake, AirDrag, ClutchPressed, Dust);
-        }
+        _dt = dt;
+        _speed = Velocity.Dot(Orientation.Z);
+        Handle(gas, stop, turn, pitch, roll, slide);
+        Roll(sand, Engine());
+        Observe();
+        SideLoad = Max(BankLoad, SideLoad - 4.1 * dt);
         double blow = Ground(sand);
         // Water that carries the machine is ground to ride on, not a jump.
         bool riding = Contacts > 0 || Buoyed > .2;
@@ -130,12 +117,10 @@ public partial class VehicleDynamics
             if (Flying && Air > .32 && !Land() && Disabled > 0) return;
             Flying = false;
             Air = Peak = 0;
-            if (_classic) Stunt = Balance(sand, Pose, Velocity, Spin, local, Inertia, Caged);
         }
         else if (!Scraping)
         {
             SideLoad = 0;
-            RearBalance = false;
             if (!Flying)
             {
                 JumpOrigin = Position;
@@ -143,12 +128,11 @@ public partial class VehicleDynamics
                 if (LaunchDirection.IsZeroApprox())
                     LaunchDirection = new Vector3(Orientation.Z.X, 0, Orientation.Z.Z).Normalized();
             }
-            if (_classic) Flight(local, turn, roll);
             Flying = true;
             Air += dt;
             Peak = Max(Peak, Position.Y - sand.Height(Position.X, Position.Z, Position.Y) - Com);
         }
-        if (!_classic && !thrown) Steady(local);
+        if (!thrown) Steady(local);
         Force += _push;
         Moment += _twist;
         AdvanceBody(sand, local, blow);
@@ -208,6 +192,26 @@ public partial class VehicleDynamics
             && Velocity.Length() < .6 && Spin.Length() < .5;
         _stranded = still ? _stranded + _dt : 0;
         if (_stranded > .8) Strand(incoming, rotation);
-        if (Stunt.Length > 0 && !Supported(sand, Pose, Stunt == "Wheelie")) Stunt = "";
+        if (Stunt.Length > 0 && !Supported(sand, Stunt == "Wheelie")) Stunt = "";
+    }
+
+    // Whether one axle still carries the machine and the other is clear of the ground.
+    private bool Supported(SandSimulation sand, bool rear)
+    {
+        bool supported = false;
+        foreach (var w in _wheels)
+        {
+            if (w.front != rear)
+            {
+                supported |= w.contact && w.force > 0;
+                continue;
+            }
+            var axle = w.anchor + Vector3.Up * (float)w.compression;
+            if (_kind == 0 && w.front) axle.Z = (float)(axle.Z - .19 * w.compression);
+            var center = Pose * axle;
+            double distance = center.Y - sand.Height(center.X, center.Z, center.Y);
+            if (distance * sand.Normal(center.X, center.Z, y: center.Y).Y < w.radius + .025) return false;
+        }
+        return supported;
     }
 }

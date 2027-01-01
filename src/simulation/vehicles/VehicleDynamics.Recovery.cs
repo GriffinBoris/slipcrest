@@ -55,13 +55,10 @@ public partial class VehicleDynamics
 
     private void ReleaseControls()
     {
-        Parked = RearBalance = Bogged = ClutchPressed = Digging = Flying = false;
+        Parked = Bogged = ClutchPressed = Digging = Flying = false;
         Stunt = "";
-        Spinup = ClimbLoad = SlideControl = Powerslide = PowerOversteer = SlipAngle = 0;
-        Dug = Drift = SettledDemand = FrontHold = BogLevel = TowLoad = Boost = Clutch = Shaft = 0;
-        Work = SurfacePulse = Skid = Air = Throttle = Brake = 0;
-        Twist = _twisting = default;
-        Reaction = _momentum = default;
+        SlideControl = Powerslide = SlipAngle = Dug = Drift = FrontHold = BogLevel = 0;
+        Boost = Clutch = Shaft = Work = SurfacePulse = Air = Throttle = Brake = 0;
         foreach (var w in _wheels)
         {
             w.contact = false;
@@ -97,14 +94,14 @@ public partial class VehicleDynamics
         Grounded = Parked = true;
         Rest = BodyContact = Position;
         RutDepth = RutGauge = Peak = Impact = Disabled = Touchdown = SideLoad = Tug = _stranded = 0;
-        Steer = BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
-        ClutchHeld = _rise = false;
+        BarInput = LandingTime = ShiftDelay = Tuck = LeanInput = PitchInput = 0;
+        _rise = false;
         Omega = Idle;
         Rpm = 1400;
         Gear = 1;
         foreach (var w in _wheels)
         {
-            w.compression = w.hop = w.speed = w.loose = w.moisture = w.lateral_slip = w.side_force = w.sidewall = w.steer = 0;
+            w.compression = w.hop = w.speed = w.loose = w.moisture = w.lateral_slip = w.sidewall = w.steer = 0;
         }
     }
 
