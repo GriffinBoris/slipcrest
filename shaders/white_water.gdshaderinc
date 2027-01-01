@@ -39,12 +39,16 @@ vec4 cluster(vec2 corner,vec2 flow,vec3 cells,float wide,vec2 pattern,float mass
 	// The whole throw has thick and thin places. Where it is thin no drops fly.
 	float large=field(pattern*vec2(.8,1.)),lump=field(pattern*vec2(2.4,2.9)+.37);
 	dense=min(1.,mass*1.5*smoothstep(.34,.60,.5*large+.5*lump+.22*(mass-.7)+.25*smoothstep(.25,.0,age)))*clamp(1.3-1.3*rim-1.4*(.55-lump),0.,1.);
-	vec2 one=drops(flow,cells.xy,wide,dense,pixel,cells.z),two=drops(flow+.37*cells.xy,cells.xy*2.1,1.5*wide,dense*.7,pixel,cells.z+41.);
-	sun=clamp(sun+.45*(two.x>.5 ? two.y : one.y)+.5*(lump-.5),0.,1.);
+	// Most drops are small and only a few are large.
+	vec2 fine=drops(flow-.21*cells.xy,cells.xy*.55,.45*wide,dense,pixel,cells.z+83.);
+	vec2 one=drops(flow,cells.xy,.80*wide,dense*.9,pixel,cells.z),two=drops(flow+.37*cells.xy,cells.xy*2.3,1.5*wide,dense*.45,pixel,cells.z+41.);
+	float tone=two.x>.5 ? two.y : one.x>.5 ? one.y : .6*fine.y,bare=(1.-one.x)*(1.-two.x)*(1.-.8*fine.x);
+	sun=clamp(sun+.45*tone+.8*(lump-.5)+.3*(large-.5),0.,1.);
 	// While it is young the drops still stand so close that they hide what is behind them.
-	float packed=.94*smoothstep(.55,.95,dense)*smoothstep(.62,.18,age);
-	sun-=.22*(1.-max(one.x,two.x));
-	return vec4(snow*mix(shade,vec3(1.),max(sun,0.)),1.-(1.-one.x)*(1.-two.x)*(1.-packed));
+	// Later the finest hang between the others as mist.
+	float packed=max(.94*smoothstep(.55,.95,dense)*smoothstep(.62,.18,age),.26*dense*smoothstep(1.3,.3,age));
+	sun-=.30*bare;
+	return vec4(snow*mix(shade,vec3(1.),max(sun,0.)),1.-bare*(1.-packed));
 }
 
 // A single drop at a point `corner` of its card, `flow` from its middle in its own widths.
