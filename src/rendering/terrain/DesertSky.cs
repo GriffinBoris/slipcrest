@@ -30,28 +30,28 @@ public partial class DesertSky : Node3D
     // Fixed presets use baked horizons. The day cycle traces its own sun path.
     // Clear air picks up sky radiance over long sightlines. Local dust
     // replaces it with the warm scattering of the suspended particles.
-    private readonly record struct Haze(Color Tint, float Density, float Energy, float Scatter, float Aerial)
+    private readonly record struct Haze(Color Tint, float Density, float Energy, float Scatter, float Aerial, Film Film)
     {
         public Haze Mix(Haze other, float t) => new(Tint.Lerp(other.Tint, t),
             Mathf.Lerp(Density, other.Density, t), Mathf.Lerp(Energy, other.Energy, t),
-            Mathf.Lerp(Scatter, other.Scatter, t), Mathf.Lerp(Aerial, other.Aerial, t));
+            Mathf.Lerp(Scatter, other.Scatter, t), Mathf.Lerp(Aerial, other.Aerial, t), Film.Mix(other.Film, t));
     }
 
-    private static readonly Haze Day = new(new Color("8bacd0"), .000274f, .557f, .095f, .29f);
-    private static readonly Haze Amber = new(new Color("f5b08a"), .000603f, .48f, .227f, .24f);
-    private static readonly Haze Night = new(new Color("778dc5"), .00058f, .104f, .026f, 0);
-    private static readonly Haze Dusty = new(new Color("efac6c"), .0137f, .664f, .16f, 0);
+    // How the picture is developed. A clear day is bright and rich in colour. Low sun and dust
+    // bring enough colour of their own. Eyes open up to moonlight, though it stays too dim for much.
+    private readonly record struct Film(float Exposure, float Contrast, float Colour)
+    {
+        public Film Mix(Film other, float t) => new(Mathf.Lerp(Exposure, other.Exposure, t),
+            Mathf.Lerp(Contrast, other.Contrast, t), Mathf.Lerp(Colour, other.Colour, t));
+    }
 
-    // Eyes open up to moonlight, though it stays too dim for much colour.
+    private static readonly Haze Day = new(new Color("8bacd0"), .00017f, .557f, .095f, .29f, new(1.34f, 1.05f, 1.34f));
+    private static readonly Haze Amber = new(new Color("f5b08a"), .000603f, .48f, .227f, .24f, new(1.22f, 1.03f, 1.08f));
+    private static readonly Haze Night = new(new Color("778dc5"), .00058f, .104f, .026f, 0, new(2.25f, 1, .70f));
+    private static readonly Haze Dusty = new(new Color("efac6c"), .0137f, .664f, .16f, 0, new(1.14f, 1, .9f));
+
     /// <summary>From 0 by day to 1 at night, for lamps that wake at dusk.</summary>
     internal float Dark { get; private set; }
-
-    private void Vision(double night)
-    {
-        Dark = (float)night;
-        env.TonemapExposure = (float)Mathf.Lerp(1.10, 2.25, night);
-        env.AdjustmentSaturation = (float)Mathf.Lerp(.938, .70, night);
-    }
 
     private void Atmosphere(Haze air)
     {
@@ -60,12 +60,15 @@ public partial class DesertSky : Node3D
         env.FogLightEnergy = air.Energy;
         env.FogSunScatter = air.Scatter;
         env.FogAerialPerspective = air.Aerial;
+        env.TonemapExposure = air.Film.Exposure;
+        env.AdjustmentContrast = air.Film.Contrast;
+        env.AdjustmentSaturation = air.Film.Colour;
     }
 
     private static readonly Color[] Sun = [new("fff0df"), new("ffad72"), new("99bdff"), new("ffcb86")];
     private static readonly Color[] Fill = [new("90b8ef"), new("c3a7c3"), new("8daaff"), new("edb584")];
     private static readonly double[] Energy = [3.06, 2.06, .53, 1.22];
-    private static readonly double[] Ambient = [.409, .39, .22, .57];
+    private static readonly double[] Ambient = [.56, .39, .22, .57];
 
     public int climate = -1;
     public double storm_time = 0.0;
@@ -131,10 +134,8 @@ public partial class DesertSky : Node3D
         env.ReflectedLightSource = Environment.ReflectionSource.Sky;
         env.TonemapMode = Environment.ToneMapper.Agx;
         // Leave room for sand glare and polished metal without clipping gear.
-        env.TonemapExposure = 1.10f;
-        env.TonemapAgxContrast = 1.48f;
+        env.TonemapAgxContrast = 1.42f;
         env.AdjustmentEnabled = true;
-        env.AdjustmentSaturation = .938f;
         env.FogEnabled = true;
         Atmosphere(Day);
         env.FogSkyAffect = .0f;
@@ -277,7 +278,7 @@ public partial class DesertSky : Node3D
         env.AmbientLightColor = Fill[0].Lerp(Fill[1], (float)gold).Lerp(Fill[2], (float)night);
         env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(Ambient[0], Ambient[1], gold), Ambient[2], night);
         Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
-        Vision(night);
+        Dark = (float)night;
         foreach (var field in receivers) field.sunlight(gold, night);
         // Integrate the light and fog each rendered frame. Filter the sky's
         // reflection map incrementally at most four times per second.
@@ -409,8 +410,8 @@ public partial class DesertSky : Node3D
         key.LightColor = day ? new Color("ffdfbb") : late ? new Color("ffba81") : Sun[index];
         key.LightEnergy = day ? 3.28f : late ? 2.89f : (float)Energy[index];
         env.AmbientLightColor = day ? new Color("b0ccec") : late ? new Color("aabed8") : Fill[index];
-        env.AmbientLightEnergy = day ? .356f : late ? .41f : (float)Ambient[index];
-        Vision(index == 2 ? 1 : 0);
+        env.AmbientLightEnergy = day ? .5f : late ? .41f : (float)Ambient[index];
+        Dark = index == 2 ? 1 : 0;
         Atmosphere(index switch { 0 => Day, 1 => Amber, 2 => Night, _ => Dusty });
     }
 
@@ -436,9 +437,9 @@ public partial class DesertSky : Node3D
         key.LightColor = Sun[0].Lerp(Sun[1], (float)gold).Lerp(Sun[2], (float)night);
         key.LightEnergy = (float)(Mathf.Lerp(2.87, Energy[1], gold) * visible + .53 * moon);
         env.AmbientLightColor = Fill[0].Lerp(Fill[1], (float)gold).Lerp(Fill[2], (float)night);
-        env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(.435, .39, gold), .22, night);
+        env.AmbientLightEnergy = (float)Mathf.Lerp(Mathf.Lerp(.56, .39, gold), .22, night);
         Atmosphere(Day.Mix(Amber, (float)gold).Mix(Night, (float)night));
-        Vision(night);
+        Dark = (float)night;
         lamp_needed = altitude < .19;
         foreach (var field in receivers) field.sunlight(gold, night);
         sky_mat.SetShaderParameter("evening", new Vector3((float)gold, (float)night, altitude));

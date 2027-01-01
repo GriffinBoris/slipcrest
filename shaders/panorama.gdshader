@@ -32,12 +32,12 @@ void sky(){
 		float height=theta<sun_alt ? .1595*theta/sun_alt : .1595+(theta-sun_alt)*(1.4113/(1.5708-sun_alt));
 		vec2 coords=vec2(.6001+(phi-bearing)/TAU,.5-height/PI);
 		vec3 daylight_sample=textureLod(afternoon,coords,.23).rgb;
-		vec3 air=mix(vec3(.654,.819,1.08),vec3(1.12,.723,.457),amber);
-		vec3 blue=vec3(.088,.197,.357);
+		vec3 air=mix(vec3(.44,.741,1.16),vec3(1.12,.723,.457),amber);
+		vec3 blue=mix(vec3(.024,.162,.522),vec3(.088,.197,.357),amber);
 		float rim=pow(max(dot(solar,dir),0.),8.);
-		vec3 high=mix(vec3(.83,.96,1.09),vec3(.82,.734,.70),amber);
+		vec3 high=mix(vec3(.622,.896,1.218),vec3(.82,.734,.70),amber);
 		vec3 film=min(vec3(5.),daylight_sample*high*1.36);
-		film=mix(film,blue,.64*smoothstep(.025,.52,theta));
+		film=mix(film,blue,mix(.83,.64,amber)*smoothstep(.025*amber,mix(.36,.52,amber),theta));
 		// Late in the day only the low air turns to gold. Overhead stays blue.
 		vec3 late=mix(vec3(1.02,.70,.47),vec3(.74,.80,.96),smoothstep(.10,.72,theta+.16*(1.-rim)));
 		film*=mix(vec3(.76,.86,.957),late,amber);
