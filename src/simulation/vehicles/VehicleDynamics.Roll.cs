@@ -48,11 +48,13 @@ public partial class VehicleDynamics
         // Both wheels of an axle must see the bar where the last tick left it.
         double nose = _quad ? _wheels[0].compression - _wheels[1].compression : 0;
         double tail = _quad ? _wheels[2].compression - _wheels[3].compression : 0;
+        double dive = _quad ? .25 * (_wheels[0].compression + _wheels[1].compression - _wheels[2].compression - _wheels[3].compression) : 0;
         // The order is significant. A trailing wheel rolls over what the leading
         // one left behind in this very tick.
         foreach (var w in _wheels)
         {
-            double radius = w.radius, stay = (w.bar + handling.Brace * w.spring) * ((w.front ? nose : tail) * Sign(w.anchor.X));
+            double radius = w.radius, stay = (w.bar + handling.Brace * w.spring) * ((w.front ? nose : tail) * Sign(w.anchor.X))
+                + handling.Level * w.spring * (w.front ? dive : -dive);
             var arm = basis * w.anchor;
             var center = Position + arm;
             var footing = sand.Footing(center.X, center.Y, center.Z, out double surface);
@@ -167,7 +169,9 @@ public partial class VehicleDynamics
                 var mire = Mire(w, mud, along, side, Min(load, w.spring * w.sag));
                 var tire = fwd * (float)(grip.X - Purchase(load) * ahead + mire.Ahead)
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
-                var body = n * (float)load + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
+                // The wind presses on a nose that is down at the ground, and the tires under it feel that.
+                double wind = w.front ? .5 * Downforce * Velocity.LengthSquared() * Min(1, load / _rest) : 0;
+                var body = n * (float)(load - wind) + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
                 Force += body + tire;
                 Moment += hub.Cross(body) + (hub - n * (float)radius).Cross(tire);
 

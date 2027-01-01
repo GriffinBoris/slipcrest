@@ -34,29 +34,30 @@ public partial class VehicleDynamics
     // before it holds, in metres. The further, the more the machine floats. Swing is how
     // much heavier it is to turn round than its parts are, so that a slide grows and
     // ends slowly enough for a thumb to catch it. Brace is what holds the body level
-    // across an axle besides its bar, as a share of the spring. Drive is the pull at the
-    // wheel against the rated one, Split the share of it that goes to the front axle,
-    // and Cut how much of a wheel's own a driver takes from the inner and gives to the
-    // outer one in a turn. Then what the brakes hold in front and behind, in newton
-    // metres, and what the drift lever holds behind. The rear one is weak, since a rear
-    // wheel that locks under full braking lets the tail come round. Ease is the share of
-    // the front brake a rider lets go of with the bars all the way over, because a
+    // across an axle besides its bar, as a share of the spring, and Level the same from
+    // the front axle to the rear one, so that the gas does not sit it on its tail. Drive
+    // is the pull at the wheel against the rated one, Split the share of it that goes to
+    // the front axle, and Cut how much of a wheel's own a driver takes from the inner and
+    // gives to the outer one in a turn. Then what the brakes hold in front and behind, in
+    // newton metres, and what the drift lever holds behind. The rear one is weak, since a
+    // rear wheel that locks under full braking lets the tail come round. Ease is the share
+    // of the front brake a rider lets go of with the bars all the way over, because a
     // turned wheel that brakes pushes the nose out of the bend.
     // Reach is how far a leaning rider moves the centre of mass of the whole to the
     // front or the back, and Hang how far to a side, in metres. Hold is the strongest
     // torque they keep a machine on two wheels upright with, as a share of its weight
     // on its height.
     private readonly record struct Handling(double Lock, double Edge, double Tail, double Loose, double Fold, double Give, double Swing,
-        double Brace, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
+        double Brace, double Level, double Drive, double Split, double Cut, double Front, double Ease, double Rear, double Lever,
         double Reach, double Hang, double Hold);
     private static readonly Handling[] Handlings =
     [
-        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
-        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
-        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0),
-        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
-        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
-        new(.45, .75, 1.5, .86, 60, .012, 1.8, .4, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
+        new(.5, .95, 1.4, 1.2, 0, .06, 2.3, 0, 0, 1.07, 0, 0, 500, .8, 50, 450, .35, 0, 4),
+        new(.44, .85, 1.3, .8, 0, .024, 1.5, .6, 0, 1, 0, 0, 400, .6, 120, 260, .28, .32, 0),
+        new(.47, .88, 1.78, .9, 60, .012, 1.6, .5, .7, 1, 0, .7, 785, .6, 280, 695, 0, 0, 0),
+        new(.46, .9, 1.55, .9, 0, .026, 1.5, 0, 0, .85, 0, 0, 270, .6, 60, 180, .32, .3, 0),
+        new(.5, .8, 1.3, .75, 60, .012, 1.7, .5, .5, 1, .25, .6, 1150, .6, 380, 600, 0, 0, 0),
+        new(.45, .75, 1.5, .86, 60, .012, 1.8, .4, .2, .92, 0, .6, 2500, .6, 850, 2400, 0, 0, 0)
     ];
 
     // What the stick does in the air, one row for each machine. Throw is how hard it turns
