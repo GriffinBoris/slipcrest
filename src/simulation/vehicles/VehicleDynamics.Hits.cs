@@ -241,8 +241,8 @@ public partial class VehicleDynamics
     {
         line = new() { Way = way, Up = free ? way.Dot(Orientation.Y) : 0 };
         line.Push = way - Orientation.Y * line.Up;
-        line.Turn = arm.Cross(line.Push);
-        line.Whirl = Orientation * ((line.Turn * Orientation) / Build);
+        line.Turn = arm.Cross(way);
+        line.Whirl = Orientation * ((arm.Cross(line.Push) * Orientation) / Build);
         line.Ease = line.Push.LengthSquared() / (float)Mass + line.Turn.Dot(line.Whirl);
         if (t.Wheel >= 0) line.Ease += line.Up * line.Up / (float)Hubs[_kind].Mass;
         if (t.Thing < 0) return;
@@ -255,7 +255,7 @@ public partial class VehicleDynamics
 
     private float Speed(in Touch t, in Line line)
     {
-        float speed = line.Push.Dot(Velocity) + line.Turn.Dot(Spin);
+        float speed = line.Way.Dot(Velocity) + line.Turn.Dot(Spin);
         if (t.Wheel >= 0) speed += line.Up * (float)_wheels[t.Wheel].hop + line.Roll * (float)_wheels[t.Wheel].speed;
         if (t.Thing >= 0) speed -= line.Way.Dot(_things[t.Thing].Stone.Velocity) + line.Tilt.Dot(_things[t.Thing].Stone.Spin);
         return speed;
