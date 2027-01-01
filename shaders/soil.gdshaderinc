@@ -4,11 +4,11 @@ varying float relief; // How far a piece is lit by its own shape
 
 // `off` is where we are, in pixels from the middle of a piece, and `rim` how many there are
 // from there to its edge. a and b are chances. Returns how much it hides here and how far its
-// surface leans to the right and up. A grain of sand is a ball, other soil breaks into crumbs
-// of two faces and mud tears into blobs. None reaches farther than REACH rims.
+// surface leans to the right and up. Soil breaks into crumbs of two faces and mud tears into
+// blobs. None reaches farther than REACH rims.
 const float REACH=1.35;
-vec3 piece(vec2 off,float rim,float a,float b,float crumbly,float goo){
-	float far=length(off),shaped=crumbly*smoothstep(1.,2.2,rim);
+vec3 piece(vec2 off,float rim,float a,float b,float goo){
+	float far=length(off),shaped=smoothstep(1.,2.2,rim);
 	if(shaped<=0.) return vec3(clamp(rim-far+.5,0.,1.),0.,0.);
 	float turn=(a+b)*TAU,s=sin(turn),t=cos(turn);
 	vec2 q=vec2(off.x*t-off.y*s,off.x*s+off.y*t),c=vec2(q.x+.35*q.y,q.y*(1.05+.6*b));

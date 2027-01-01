@@ -8,14 +8,17 @@ namespace Slipcrest.Rendering.Effects;
 
 public partial class WheelSpray
 {
-    // Fines that the air holds up. They stop soon after they left the tread, swell,
-    // rise a little in their own turbulence and drift off with the wind.
+    // Fines that the air holds up. They leave as fast as the tread and the air stops them
+    // within a few metres, later the faster they were. Then they swell, rise a little in
+    // their own turbulence and drift off with the wind.
     private readonly record struct Puff(Vector3 Start, Vector3 Velocity, double Age, double Life,
         double Density, float Seed, float Spread, double Fresh, float Girth, Color Colour);
 
     // The last slots hold the trail behind a machine. It lives for seconds, so the
     // busy stream off the tires must not overwrite it.
-    private const double Drag = 2.3, Apart = 1.4;
+    private const double Stops = 1.8, Apart = 1.4;
+    // This much dust in one place is as thick as a cloud gets.
+    private const double Crowd = .5;
     private const int DustCount = 160, Billows = 76, Bursts = DustCount - Billows;
     private readonly Puff[] _puffs = new Puff[DustCount];
     private int _head, _trail = Bursts;
@@ -93,18 +96,46 @@ public partial class WheelSpray
         if (density < .035) return;
         float side = _rng.RandfRange(-1, 1), lag = _rng.Randf();
         var kick = _cut[i].Kick + m.Orientation.X * (float)(side * _cut[i].Spread);
-        kick = (.75f * kick).LimitLength(6.5f) * (billow ? _rng.RandfRange(.5f, .95f) : _rng.RandfRange(.35f, 1.15f)) + m.Velocity * _rng.RandfRange(.03f, .16f);
+        kick = .75f * kick * (billow ? _rng.RandfRange(.5f, .95f) : _rng.RandfRange(.35f, 1.15f)) + m.Velocity * _rng.RandfRange(.03f, .16f);
         // Some of it stays low, so the cloud hangs together from the ground up.
         kick.Y = Mathf.Max(kick.Y, 0) * _rng.RandfRange(.05f, 1.15f) + .3f;
+        var from = Source(m, i, side, lag) + Vector3.Up * .1f;
+        // Who rides in circles comes back into their own dust. Air that is full takes up less,
+        // so the cloud lasts but never closes.
+        density *= Exp(-Hangs(from + Way(kick, .5)) / Crowd);
         // Behind a fast machine the air is so torn that the dust spreads at once.
-        var puff = new Puff(Source(m, i, side, lag) + Vector3.Up * .1f, kick, dt * (lag - 1), billow ? _rng.RandfRange(2.8f, 5.2f) * (.55 + .45 * full) : _rng.RandfRange(.9f, 1.7f),
-            density, _rng.Randf(), _rng.Randf(), .12 + .013 * pace, (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), Fine(_colour[i]));
+        var puff = new Puff(from, kick, dt * (lag - 1), billow ? _rng.RandfRange(2.8f, 5.2f) * (.55 + .45 * full) : _rng.RandfRange(.9f, 1.7f),
+            density, _rng.Randf(), _rng.Randf(), .12 + .013 * pace, (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), Fine(_colour[i], soil.Hard));
         if (billow) Raise(ref _trail, Bursts, DustCount, puff);
         else Raise(ref _head, 0, Bursts, puff);
     }
 
-    // Black rock grinds to a paler powder.
-    private static Color Fine(Color c) => c + new Color(.10f, .082f, .066f, 0) * Mathf.Exp(-c.Luminance / .05f);
+    // How far the air lets dust come in this time.
+    private static Vector3 Way(Vector3 velocity, double age)
+    {
+        double speed = velocity.Length();
+        return speed < .01 ? default : velocity * (float)(Stops / speed * Log(1 + speed * age / Stops));
+    }
+
+    // How much dust hangs around a place already.
+    private double Hangs(Vector3 at)
+    {
+        double sum = 0;
+        foreach (ref readonly var puff in _puffs.AsSpan())
+        {
+            if (puff.Life <= 0) continue;
+            double reach = .5 + puff.Girth, near = 1 - at.DistanceSquaredTo(puff.Start + Way(puff.Velocity, Max(.5, puff.Age))) / (reach * reach);
+            if (near > 0) sum += puff.Density * near * Pow(1 - Max(0, puff.Age) / puff.Life, 1.25);
+        }
+        return sum;
+    }
+
+    // Stone grinds to a pale grey powder, whatever colour the weather has given it.
+    private static Color Fine(Color c, float hard)
+    {
+        float grey = c.Luminance;
+        return c.Lerp(new(grey, grey, grey), .7f * hard) + new Color(.10f, .094f, .088f, 0) * Mathf.Exp(-grey / .09f);
+    }
 
     private void DrawDust(SandSimulation sand, double dt)
     {
@@ -124,7 +155,7 @@ public partial class WheelSpray
             var delta = sand.WindSince(Max(0, age), puff.Start);
             var travel = Downwind * delta.X + Crosswind * delta.Y;
             var drift = travel * (float)(.51 * Smooth(0, .72, age)) + Vector3.Up * (float)(.10 * age);
-            var point = puff.Start + puff.Velocity * (float)((1 - Exp(-Drag * age)) / Drag) + drift;
+            var point = puff.Start + Way(puff.Velocity, Max(0, age)) + drift;
             double thick = puff.Density * Smooth(-.03, .24, age) * Pow(1 - f, 1.25);
             SprayBatch.Puff(Dust.Add(), point, radius * 2, radius * 2, puff.Colour, puff.Seed, puff.Spread, f, thick);
         }

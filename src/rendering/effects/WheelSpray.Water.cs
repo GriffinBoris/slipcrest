@@ -71,8 +71,11 @@ public partial class WheelSpray
         float speed = (float)stir.Speed, girth = (float)stir.Girth;
         var on = new Vector3(stir.Motion.X, 0, stir.Motion.Z) / Mathf.Max(speed, .01f);
         var left = Vector3.Up.Cross(on);
-        // It leaves where the tire cuts into the surface, a little ahead of the hub.
-        var at = stir.At + on * Mathf.Min(.3f, .8f * (float)stir.Draft);
+        // It leaves where the tread cuts into the surface, further ahead the deeper the tire stands.
+        var at = stir.At + on * Mathf.Min(.45f, MathF.Sqrt(.7f * (float)stir.Draft));
+        // What is pushed ahead goes along with the tire for a moment, so the wing begins at its bow.
+        // A rear tire meets water that the front one has parted already.
+        float along = i < m.Wheels.Length && !m.Wheels[i].front ? .3f : .55f;
         // A puddle goes up muddy, but its fans carry no pieces of the ground.
         Color colour = default;
         float clear = .45f + .55f * (float)Smooth(.02, .3, stir.Depth);
@@ -80,8 +83,8 @@ public partial class WheelSpray
         for (int hand = -1; hand <= 1; hand += 2)
         {
             float lean = 1 + .8f * hand * splash.Lean;
-            var kick = on * (.2f * speed) + left * (hand * splash.Out * lean * .95f) + Vector3.Up * (splash.Up * .7f * (.5f + .5f * lean));
-            var aim = new Moment(at + left * (hand * .45f * girth), kick, 0, 4 + .9 * speed, clear * splash.Fan * lean * Mathf.Min(3.2f, 1.2f + .11f * speed),
+            var kick = on * (along * speed) + left * (hand * splash.Out * lean * .95f) + Vector3.Up * (splash.Up * .7f * (.5f + .5f * lean));
+            var aim = new Moment(at + left * (hand * .3f * girth), kick, 0, 4 + .9 * speed, clear * splash.Fan * lean * Mathf.Min(3.2f, 1.2f + .11f * speed),
                 .45f * splash.Out, Heading(on), .1f, soil with { Air = Beaten(kick) }, colour, 1, Aside);
             if (Stream(4 + 2 * i + (hand + 1) / 2, aim, m.Velocity, dt) && _count[0] + _count[1] == 0) Point(new(-on.X, -on.Z), at, dt);
         }

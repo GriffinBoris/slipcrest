@@ -79,6 +79,10 @@ vec3 tumble(float pulse,float high,float side,float age,float heavy){
 	return n*vec3(.13,.18,.13)*min(age,.9)*(.25+high)*(1.-.5*heavy);
 }
 
+// Dry sand is at zero and soil in pieces at one. Sand with a little soil in it still flies as
+// sand does, or the slices of the soil would stand in its clouds as smooth sheets.
+float coarse(float grain){return smoothstep(.0035,.0065,grain*.02);}
+
 // How much of one slice an eye in this direction needs. Fins stand along the plume for an
 // eye beside it, curtains stand across it for one before or behind.
 float wanted(vec3 ray,bool curtain){
@@ -106,7 +110,7 @@ vec3 strip(vec3 corner,float share,mat4 rows,vec4 later,vec4 packs,out vec3 face
 	vec2 open=opens.xz,shut=vec2(opens.y,opens.z+step_pulse.z);
 	float girth=coat.z;
 	// The air lets crumbs and mud pass and stops fine sand.
-	float heavy=smoothstep(.002,.0065,quarters(packs.y).x*.02);
+	float heavy=coarse(quarters(packs.y).x);
 	float age1=max(0.,age0-step_pulse.x);
 	float pulse0=pulse_turn.x*64.,pulse1=pulse0+step_pulse.y,d=.04;
 	float mass=mix(amount.x,amount.y,k)*step_pulse.x;
