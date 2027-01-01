@@ -29,7 +29,8 @@ func check():
 		await process_frame
 	test_split()
 	await process_frame
-	test_driving()
+	test_old_profile()
+	await process_frame
 	await test_photo()
 	await preload("res://tests/fixtures/scene_cleanup.gd").drain(self)
 	expect(root.get_child_count() == children, "all game scenes left the tree")
@@ -279,41 +280,25 @@ func test_photo():
 	g.free()
 
 
-# The new driving physics comes and goes in the middle of a ride, for both
-# riders, and stays chosen.
-func test_driving():
+# A profile from before may hold settings that are gone. It loads without a word, and
+# no menu offers them any more.
+func test_old_profile():
+	var old := ConfigFile.new()
+	old.set_value("game", "weather", 1)
+	old.set_value("game", "air_assist", false)
+	old.set_value("game", "driving", "old")
+	old.save(SAVE)
 	var g = Game.instantiate()
-	g.demo = true
-	root.add_child(g)
-	expect(g.riders[0].classic and g.value("Driving") == "Classic", "classic driving to begin with")
-	g.layout = 2
-	g.selection = [0, 5]
-	g.home.enter(g, "Multiplayer")
-	g.home.enter(g, "Split screen")
-	g.press(-2, "ok")
-	g.press(-3, "ok")
-	for fresh in [true, false, true]:
-		g.press(-2, "pause")
-		change(g, "Driving")
-		expect(g.riders.all(func(m): return m.classic != fresh), "driving changes for both riders")
-		expect(g.value("Driving") == ("New" if fresh else "Classic"), "the menu says how they drive")
-		expect(g.value("Air steering") == ("Classic only" if fresh else "Assisted"), "one kind of air control in the new driving")
-		change(g, "Resume", "ok")
-		var from: Vector3 = g.riders[0].p
-		for n in 120:
-			g.advance(DT, [[1., 0., 0., 0., 0., false], [1., 0., 0., 0., 0., false]])
-		expect(g.riders[0].p.distance_to(from) > 1. and g.riders[0].crash_count == 0, "and the ride goes on")
-	g.demo = false
-	g.store_path = SAVE
-	g.save_stats()
-	g.free()
-	g = Game.instantiate()
 	g.store_path = SAVE
 	root.add_child(g)
 	g.demo = true
-	expect(not g.classic and not g.riders[0].classic, "the choice survives a restart")
-	change(g, "Air steering")
-	expect(g.air_assist, "so there is nothing to choose, and Classic keeps its own")
+	expect(g.weather == 1 and g.status == "" and g.riders.size() > 0, "an old profile loads without a word: %s" % g.status)
+	g.home.enter(g, "Settings")
+	var rows: Array = g.rows()
+	g.launch()
+	g.press(-2, "pause")
+	for list in [rows, g.rows()]:
+		expect("Audio" in list and "Driving" not in list and "Air steering" not in list, "one way to drive, and nothing to choose: %s" % [list])
 	g.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".bak"))

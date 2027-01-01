@@ -1,5 +1,5 @@
 extends SceneTree
-# The new driving physics, and the things a rider wants to do with it: turn, slide,
+# How the machines drive, and the things a rider wants to do with them: turn, slide,
 # spin, flip, dig and ride on. Here on the machines one sits on, in driving_caged.gd on
 # the others. forces.gd takes the controls through their travel step by step.
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
@@ -82,7 +82,6 @@ func finish(title: String):
 func rolling(bed, speed: float, z := 0.):
 	bed.reseed(0)
 	var m = MachineApi.Create(bed, kind, [0])
-	m.classic = false
 	m.spawn(Vector2(0., z), 0.)
 	m.v = Vector3(0., 0., speed)
 	m.gear = 2 if speed < 14. else 4
@@ -317,21 +316,22 @@ func catching():
 				"a slide of %.0f degrees on %.1f is caught by letting go" % [most, soft])
 
 
-# The new machines are slower to turn round, so that a slide can be caught. What
-# clips their nose must not hit it any harder for that.
+# A machine is slower to turn round than its parts weigh, so that a slide can be caught.
+# What clips its nose must not hit it any harder for that.
 func knocks():
-	var after := []
-	for classic in [true, false]:
-		var bed = sand(.4)
-		var m = rolling(bed, 15.)
-		m.classic = classic
-		var other = MachineApi.Create(bed, 0, [0])
-		var front: Vector3 = m.wheels[0].anchor
-		other.spawn(Vector2(absf(front.x) + .2, front.z + .9), PI / 4.)
-		m.collide(other)
-		after.append([m.v, m.spin])
-	expect(after[0] == after[1] and absf(after[0][1].y) > .2,
-		"clipped by a bike it goes on at %.1f m/s, turning at %.1f rad/s" % [after[1][0].length(), after[1][1].y])
+	var bed = sand(.4)
+	var m = rolling(bed, 15.)
+	var other = MachineApi.Create(bed, 0, [0])
+	var front: Vector3 = m.wheels[0].anchor
+	other.spawn(Vector2(absf(front.x) + .2, front.z + .9), PI / 4.)
+	var places := [m.p, other.p]
+	var turn: float = m.p.cross(m.v * m.mass).y
+	m.collide(other)
+	for i in 2:
+		var body = [m, other][i]
+		turn -= places[i].cross(body.v * body.mass).y + body.spin.y * body.physics.Build.y
+	expect(absf(m.spin.y) > .2 and absf(turn) < .01 * m.mass,
+		"clipped by a bike it goes on at %.1f m/s, turning at %.1f rad/s, %.2f kg m²/s out of nowhere" % [m.v.length(), m.spin.y, turn])
 
 
 func stunts():
@@ -394,7 +394,6 @@ func paddles():
 	for size in [.82, 1., 1.25]:
 		var bed = sand(.94)
 		var m = MachineApi.Create(bed, kind, [1, 4, 4] if kind == 5 else [1])
-		m.classic = false
 		m.paddle = size
 		m.spawn(Vector2.ZERO, 0.)
 		for i in 240: ride(bed, m, 1., 0., 0.)
@@ -610,7 +609,7 @@ func jumps():
 
 
 # Everything at once, for four seconds.
-func record(classic: Callable) -> Array:
+func record() -> Array:
 	var bed := Lane.new()
 	bed.tall = 1.5
 	bed.spacing = 24.
@@ -618,7 +617,6 @@ func record(classic: Callable) -> Array:
 	var m = MachineApi.Create(bed, kind, [0])
 	m.spawn(Vector2(0., -10.), 0.)
 	for i in 480:
-		m.classic = classic.call(i)
 		m.step(DT, .5 + .5 * sin(i * .021), maxf(0., sin(i * .013) - .7), sin(i * .017), .6 * cos(i * .031), 0., i % 200 > 170)
 		bed.settle(DT)
 	var out := [m.p, m.v, m.spin, m.basis, m.rpm, m.steer]
@@ -627,8 +625,4 @@ func record(classic: Callable) -> Array:
 
 
 func repeats():
-	var fresh := record(func(_i): return false)
-	expect(fresh == record(func(_i): return false), "the same controls give the same ride to the last bit")
-	expect(fresh != record(func(_i): return true), "it has two kinds of driving")
-	var both := record(func(i): return i % 160 < 80)
-	expect(both[0].is_finite() and both[2].length() < 12. and both[0].z > 0., "changing over while riding")
+	expect(record() == record(), "the same controls give the same ride to the last bit")

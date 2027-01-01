@@ -1,10 +1,9 @@
 extends SceneTree
-# What the waves and the geyser of the island do to all six machines, and to the
-# dirt bike with the new driving. Every fall comes from the force of the water, so the numbers
-# move with the bed, the waves and the hulls.
+# What the waves and the geyser of the island do to all six machines. Every fall comes
+# from the force of the water, so the numbers move with the bed, the waves and the hulls.
 const Lab = preload("res://tests/IslandFixture.cs")
-const NAMES := ["MX","ATV","rail","twin","UTV","truck","new MX"]
-const OPEN := [0,1,3,6]     # Machines without a cage
+const NAMES := ["MX","ATV","rail","twin","UTV","truck"]
+const OPEN := [0,1,3]     # Machines without a cage
 const LEAD := .5
 var lab := Lab.new()
 var checks := 0
@@ -14,10 +13,10 @@ var failures := 0
 func _initialize():
 	var bay := waves(Vector2(-1406.,-1906.),4.,60.,.8)
 	var bar := waves(Vector2(2896.,910.),140.,200.,3.6)
-	for kind in 7: small(kind,bay)
+	for kind in 6: small(kind,bay)
 	var thrown := 0
 	var met := 0
-	for kind in 7:
+	for kind in 6:
 		var falls := large(kind,bar)
 		if kind in OPEN:
 			thrown += falls
@@ -68,7 +67,7 @@ func waves(near: Vector2, from: float, to: float, want: float) -> Dictionary:
 
 func meet(kind: int, coast: Dictionary, wave: int, course: Vector2, speed := 16., gas := .6, lead := LEAD, ahead := 0., seconds := 4.) -> Dictionary:
 	var event: Array = coast.events[wave]
-	return lab.Meet(kind%6,event[0]+coast.out*ahead-course*speed*lead,course,speed,gas,event[1]-lead-ahead*.095,seconds,false,kind<6)
+	return lab.Meet(kind,event[0]+coast.out*ahead-course*speed*lead,course,speed,gas,event[1]-lead-ahead*.095,seconds,false)
 
 
 # A metre of white water rocks a machine and never unseats anybody. Who rides on out
@@ -128,8 +127,8 @@ func cataract():
 	expect(lab.Jet(Vector3(-776.6,79.,-276.3),50.)==under and lab.Jet(Vector3(-776.6,79.,-276.3),50.7)!=under,"its surges follow the clock")
 	expect(lab.Jet(Vector3(-783.,79.,-271.5),50.).w<.0001 and lab.Jet(Vector3(-770.,79.,-281.),50.).w<.0001,"behind it and before it the air is dry")
 	expect(lab.Jet(Vector3(-786.,80.,-291.3),50.).w>.0001,"a veil hangs over the mouth of the cave")
-	for kind in 7:
-		var ride: Dictionary = lab.Meet(kind%6,Vector2(-793.,-257.5),Vector2(.55,-.835),8.,.4,50.,9.,false,kind<6)
+	for kind in 6:
+		var ride: Dictionary = lab.Meet(kind,Vector2(-793.,-257.5),Vector2(.55,-.835),8.,.4,50.,9.,false)
 		var last: Vector3 = ride.at
 		print("  %s jumps off the fall: %.1f s in the air, then at %.0f, %.1f, %.0f"%[NAMES[kind],ride.air,last.x,last.y,last.z])
 		expect(ride.finite and last.y<79. and last.x>-782. and last.x<-745.,NAMES[kind]+" lands in the pool")
@@ -155,9 +154,9 @@ func geyser():
 	expect(high>20. and high<26.,"the column stands %.0f m high"%high)
 	expect(lab.Jet(low,start+5.)==lab.Jet(low,start+5.+great[2]),"every outbreak is the same for all clocks")
 	var tops := []
-	for kind in 7:
-		var rest: Dictionary = lab.Meet(kind%6,vent,Vector2(1.,0.),0.,0.,start-60.,3.,false,kind<6)
-		var ride: Dictionary = lab.Meet(kind%6,vent,Vector2(1.,0.),0.,0.,start-1.,22.,false,kind<6)
+	for kind in 6:
+		var rest: Dictionary = lab.Meet(kind,vent,Vector2(1.,0.),0.,0.,start-60.,3.,false)
+		var ride: Dictionary = lab.Meet(kind,vent,Vector2(1.,0.),0.,0.,start-1.,22.,false)
 		var top: float = ride.rise+lab.Tide(start)-ground
 		var last: Vector3 = ride.at
 		var over: float = last.y-lab.Height(Vector2(last.x,last.z))
@@ -166,4 +165,4 @@ func geyser():
 		expect(top>(3. if kind==5 else 5.) and top<20.,NAMES[kind]+" is thrown up by the outbreak")
 		expect(ride.finite and over<2.5,NAMES[kind]+" comes down again")
 		tops.append(top)
-	expect(tops[5]<tops[0] and tops[5]<tops[6],"the truck rises less than the dirt bikes")
+	expect(tops[5]<tops[0],"the truck rises less than the dirt bike")

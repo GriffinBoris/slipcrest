@@ -51,7 +51,7 @@ func sweep(ground: Sand, model: int):
 	var spin := true
 	for n in 11:
 		var amount := n * .1
-		m.steer = lerpf(-.49, .49, amount)
+		m.bar_input = lerpf(-1., 1., amount)
 		for tire in m.wheels:
 			tire.compression = lerpf(-tire.sag, tire.travel, amount)
 			tire.angle = n * TAU / 96.

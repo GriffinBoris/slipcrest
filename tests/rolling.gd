@@ -25,6 +25,7 @@ func _initialize():
 	var afoot := 0
 	for kind in CAGED:
 		for speed in [14., 20., 28.]:
+			skid(kind, speed)
 			afoot += tumble(kind, speed)
 		capsized(kind)
 		downhill(kind)
@@ -64,12 +65,26 @@ func buried(m) -> float:
 	return deep
 
 
-# Broadside into loose sand. Returns whether it drove on.
+# Broadside on flat sand its tires slide before they trip it.
+func skid(kind: int, speed: float):
+	var m = machine(kind)
+	m.v = Vector3(speed, 0., 0.)
+	var lean := 0.
+	for i in 360:
+		m.step(DT, 0., 0., 0., 0., 0., false)
+		m.sand.settle(DT)
+		lean = maxf(lean, m.basis.y.angle_to(Vector3.UP))
+	expect(lean < .6 and m.crash_count == 0 and m.v.length() < .5 * speed, kind, "broadside at %d m/s it leans by %.0f degrees and slows to %.0f m/s" % [speed, rad_to_deg(lean), m.v.length()])
+
+
+# Thrown over, broadside into loose sand. Returns whether it drove on.
 func tumble(kind: int, speed: float) -> int:
 	var m = machine(kind)
 	var twin = machine(kind)
 	for each in [m, twin]:
+		each.p.y += .8
 		each.v = Vector3(speed, 0., 0.)
+		each.spin = Vector3(0., 0., -5.)
 	var caged: bool = kind in CAGED
 	var before := energy(m)
 	var lowest := before
@@ -106,8 +121,9 @@ func tumble(kind: int, speed: float) -> int:
 		NAMES[kind], speed, turned / TAU, high, deep, regained, before, ", lies still" if m.crash_count else ", drives on"])
 	expect(m.p == twin.p and m.basis == twin.basis and m.v == twin.v, kind, "repeats a roll exactly")
 	expect(turned > 1.5, kind, "goes over at %d m/s" % speed)
-	# Springs, tires and sand give back what they took and no more.
-	expect(regained < 8., kind, "gains no energy at %d m/s" % speed)
+	# Springs, tires and sand give back what they took and no more, and that is
+	# what a fall of a metre brings.
+	expect(regained < 9.81, kind, "gains no energy at %d m/s" % speed)
 	expect(deep < .35 and high < 3., kind, "stays on the sand at %d m/s" % speed)
 	expect(marks <= 4, kind, "fits its marks into one tick, %d" % marks)
 	if not caged:

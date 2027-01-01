@@ -82,17 +82,19 @@ func garage(g):
 
 
 func hot_clutch():
-	# A stationary driven axle on a stand gives a repeatable slip load.
-	var m = MachineApi.Create(Soil.new(),spec.MachineRail)
+	# Full gas in a high gear against both brakes gives a repeatable slip load.
+	var soil := Soil.new()
+	var m = MachineApi.Create(soil,spec.MachineUtility)
 	m.equip([0,0,0,0,0,0,1,0])
+	m.spawn(Vector2.ZERO)
 	m.manual=true
-	m.throttle=1.
+	m.gear=4
 	for tick in 3600:
-		m._drive(DT,0.,false,0.)
-	expect(m.clutch_heat>.72 and m.fault().contains("CLUTCH HOT"),"sustained slip heats the clutch")
-	m.throttle=0.
+		m.step(DT,1.,1.,0.,0.,0.,true)
+		soil.settle(DT,88)
+	expect(m.clutch_heat>.72 and m.fault().contains("CLUTCH HOT"),"sustained slip heats the clutch, %.2f"%m.clutch_heat)
 	for tick in 2700:
-		m._drive(DT,0.,false,0.)
+		m.step(DT,0.,0.,0.,0.,0.,false)
 	expect(m.clutch_heat==0. and not m.fault(),"lifting cools the plates")
 
 

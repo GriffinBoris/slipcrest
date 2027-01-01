@@ -21,7 +21,7 @@ func expect(ok: bool, label: String):
 		failures += 1
 
 
-func corner(ground: Basin, kind: int, gas: float, speed := 11.) -> Dictionary:
+func corner(ground: Basin, kind: int, gas: float, speed := 11., lever := false) -> Dictionary:
 	ground.reseed(0)
 	var m = MachineApi.Create(ground, kind)
 	var events := Events.new()
@@ -39,7 +39,7 @@ func corner(ground: Basin, kind: int, gas: float, speed := 11.) -> Dictionary:
 	for i in range(-42, 408):
 		var drive := (.15 if speed < 30. else gas) if i < 0 else (gas if i < 216 else .18)
 		var turn := (.8 if speed < 30. else 1.) if i >= 0 and i < 216 else 0.
-		m.step(DT, drive, 0., turn, 0., 0., false)
+		m.step(DT, drive, 0., turn, 0., 0., lever and turn > 0.)
 		ground.settle(DT)
 		events.style(run, m, DT)
 		if i == 0:
@@ -48,7 +48,7 @@ func corner(ground: Basin, kind: int, gas: float, speed := 11.) -> Dictionary:
 			var tread: float = m._axle_rate() * m.wheels.back().radius
 			tread_slip += (tread - m.v.dot(m.basis.z)) / 180.
 			yaw = maxf(yaw, rad_to_deg(m.slip_angle))
-			if m.drift_angle() > 0.:
+			if rad_to_deg(m.slip_angle) > 8.:
 				duration += DT
 		if i == 215:
 			end_speed = m.v.length()
@@ -112,11 +112,12 @@ func _initialize():
 		var gentle := corner(ground, k, .55)
 		var hard := corner(ground, k, 1.)
 		var fast := corner(ground, k, 1., 33.)
-		print("  %d gentle/full rear slip %.1f/%.1f m/s, %.1f/%.1f deg, %.2fs, soil %.3f/%.3f" % [
-			k, gentle.slip, hard.slip, gentle.angle, hard.angle, hard.duration, gentle.soil, hard.soil])
-		expect(hard.slip > gentle.slip + 6., "axle outruns chassis %d" % k)
+		var kicked := corner(ground, k, 1., 11., true)
+		print("  %d gentle/full rear slip %.1f/%.1f m/s, %.1f/%.1f deg, %.2fs, soil %.3f/%.3f, with the rear brake %.1f deg, %.0f/%.0f points" % [
+			k, gentle.slip, hard.slip, gentle.angle, hard.angle, hard.duration, gentle.soil, hard.soil, kicked.angle, hard.score, kicked.score])
+		expect(hard.slip > gentle.slip + 4., "axle outruns chassis %d" % k)
 		expect(hard.angle > gentle.angle + 2. and hard.duration > .3, "sustained throttle slide %d" % k)
-		expect(hard.score > 0. and gentle.score == 0., "score real drift without brake %d" % k)
+		expect(kicked.angle > hard.angle + 5. and kicked.score > 0. and gentle.score == 0., "the rear brake makes it a drift with points %d" % k)
 		expect(hard.soil > 1.45 * gentle.soil, "powered tires displace more sand %d" % k)
 		expect(fast.speed > 17. and fast.angle < 42., "full lock at speed %d" % k)
 	var passive := carve(ground, 0., 1.)

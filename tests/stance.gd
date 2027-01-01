@@ -118,7 +118,6 @@ func test_rig(sand: Sand, kind: int):
 	for sign_x in [-1., 1.]:
 		for lean in [-1., 1.]:
 			for drive in [1., -1.]:
-				m.steer = .59 * sign_x
 				m.bar_input = sign_x
 				m.lean_input = lean
 				m.pitch_input = -.44 * lean

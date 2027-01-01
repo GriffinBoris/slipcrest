@@ -55,7 +55,6 @@ func land(s: Pad, kind: int, yaw: float):
 	m.air = .62
 	m.grounded = false
 	m.parked = false
-	m.air_assist = false
 	for w in m.wheels:
 		w.speed = 29. / w.radius
 	var catch := 0.

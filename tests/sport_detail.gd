@@ -103,11 +103,11 @@ func exercise(sand: Sand, model: int):
 	var seated := true
 	var original_hull := hull.transform
 	for stop in [-1., 1.]:
-		for angle in [-.53, 0., .53]:
-			m.steer = angle
+		for lock in [-1., 0., 1.]:
+			m.bar_input = lock
 			for tire in m.wheels:
 				tire.compression = (tire.travel if stop > 0. else 0.) - tire.sag
-				tire.angle = angle * 6.
+				tire.angle = lock * 3.2
 			r.sync()
 			for k in m.wheels.size():
 				var wheel: Node3D = r.tires[k][0]
