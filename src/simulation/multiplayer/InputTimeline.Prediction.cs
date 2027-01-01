@@ -87,7 +87,14 @@ public partial class InputTimeline
 
     private static double Axis(byte value) => Max(-1, (sbyte)value / 127.0);
 
-    private static void Predict(VehicleDynamics body, SandSimulation sand, WorldContacts? landscape, ReadOnlySpan<byte> input)
+    private static void Predict(VehicleDynamics body, SandSimulation sand, WorldContacts? landscape, ReadOnlySpan<byte> input, long tick)
+    {
+        if (sand.Rubble is { } rubble) rubble.Tick = tick;
+        Play(body, sand, landscape, input);
+        sand.Rubble?.Step((float)Dt);
+    }
+
+    private static void Play(VehicleDynamics body, SandSimulation sand, WorldContacts? landscape, ReadOnlySpan<byte> input)
     {
         if (body.Disabled > 0)
         {
@@ -117,7 +124,7 @@ public partial class InputTimeline
         Record(sample);
         if (!ready || _elapsed >= Limit * Dt) return;
         _elapsed += Dt;
-        Predict(driver, sand, landscape, sample);
+        Predict(driver, sand, landscape, sample, Sequence);
         Project(other, Dt, _acceleration * (float)((_lead + _elapsed - .5 * Dt) * Dt));
         foreach (var view in _views) view.Decay();
     }
@@ -155,7 +162,8 @@ public partial class InputTimeline
         _elapsed = 0;
         int count = tick == 0 ? 0 : (int)Min(Sequence - Ack, Stored);
         _lead = count * Dt;
-        for (int j = count - 1; j >= 0; --j) Predict(driver, sand, landscape, InputAt(j));
+        sand.Rubble?.Return(Sequence - count, tick, (float)Dt);
+        for (int j = count - 1; j >= 0; --j) Predict(driver, sand, landscape, InputAt(j), Sequence - j);
         if (_lead > 0) Project(other, _lead, _acceleration * (float)(.5 * _lead * _lead));
         _views[0].Reconcile(driver, continuous);
         _views[1].Reconcile(other, continuous);

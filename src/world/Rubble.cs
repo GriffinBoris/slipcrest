@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Godot;
+using Slipcrest.Simulation.Multiplayer;
 using Slipcrest.Simulation.Terrain;
 using static System.MathF;
 
@@ -8,18 +9,20 @@ namespace Slipcrest.World;
 /// <summary>Stones and wood that were knocked about in this ride: where each of them is, and
 /// how it flies, rolls and comes to rest. Whatever is not listed here lies where the island
 /// was laid out.</summary>
-internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
+internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
 {
     /// <summary>A body that no longer is where it was laid. Bed is how deep it still stands in
-    /// the ground.</summary>
+    /// the ground. News is something that other riders have not heard yet, and Told for how
+    /// many ticks of its way.</summary>
     internal struct Stone
     {
-        internal int Body, Still;
+        internal int Body, Still, Told;
         internal Vector3 At, Velocity, Spin;
         internal Basis Turn;
         internal float Bed;
+        internal bool News;
 
-        internal readonly bool Moves => Still < Calm;
+        internal bool Moves { readonly get => Still < Calm; set => Still = value ? 0 : Calm; }
     }
 
     // A stone that has been slow for so many ticks lies.
@@ -44,6 +47,8 @@ internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
     /// <summary>Everything that was moved, the first one first.</summary>
     internal ReadOnlySpan<Stone> Stones => CollectionsMarshal.AsSpan(_stones);
     internal int Moving => _moving.Count;
+    /// <summary>Goes up whenever a stone was set down somewhere else.</summary>
+    internal int Changes { get; private set; }
 
     /// <summary>List the solids that may be within so many metres, each where it is now.</summary>
     internal int Around(Vector3 at, float reach, Span<LandmarkSolids.Block> found)
@@ -95,17 +100,19 @@ internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
     }
 
     /// <summary>A body as it is now.</summary>
-    internal Stone Read(int body)
+    internal Stone Read(int body) => _slots.TryGetValue(body, out int slot) ? _stones[slot] : Laid(body);
+
+    // As it was laid out.
+    private Stone Laid(int body)
     {
-        if (_slots.TryGetValue(body, out int slot)) return _stones[slot];
         var pose = solids.Bodies[body].Pose;
-        var stone = new Stone { Body = body, Still = Calm, At = pose.Origin, Turn = pose.Basis };
-        stone.Bed = Max(0, Depth(stone));
+        var stone = new Stone { Body = body, At = pose.Origin, Turn = pose.Basis, Moves = false };
+        stone.Bed = Depth(stone);
         return stone;
     }
 
-    // How deep its lowest point is in the ground.
-    private float Depth(in Stone stone)
+    /// <summary>How deep its lowest point is in the ground.</summary>
+    internal float Depth(in Stone stone)
     {
         var body = solids.Bodies[stone.Body];
         float low = float.PositiveInfinity;
@@ -115,7 +122,7 @@ internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
             var half = block.Half;
             low = Min(low, block.At.Y - Abs(block.Turn.Column0.Y) * half.X - Abs(block.Turn.Column1.Y) * half.Y - Abs(block.Turn.Column2.Y) * half.Z - block.Radius);
         }
-        return (float)sand.Height(stone.At.X, stone.At.Z, stone.At.Y + .5f) - low;
+        return Max(0, (float)sand.Height(stone.At.X, stone.At.Z, stone.At.Y + .5f) - low);
     }
 
     internal bool Moves(int body) => _gone[body] && _stones[_slots[body]].Moves;
@@ -124,25 +131,46 @@ internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
     /// What hardly moved stays where it is.</summary>
     internal void Knock(Stone stone, Vector3 fall)
     {
-        bool stirs = Pace(stone, solids.Bodies[stone.Body]) > Least;
-        stone.Velocity -= fall;
-        if (!_slots.TryGetValue(stone.Body, out int slot)) slot = -1;
-        else if (Stones[slot].Moves)
-        {
-            CollectionsMarshal.AsSpan(_stones)[slot] = stone with { Spin = stone.Spin.LimitLength(Whirl), Still = stirs ? 0 : stone.Still };
-            return;
-        }
+        bool stirs = Pace(stone, solids.Bodies[stone.Body]) > Least, moves = Moves(stone.Body);
         // More than these never fly at once. What comes on top waits for its turn.
-        if (!stirs || _moving.Count >= Most) return;
-        if (slot < 0)
+        if (!moves && (!stirs || _moving.Count >= Most)) return;
+        stone.Velocity -= fall;
+        stone.Spin = stone.Spin.LimitLength(Whirl);
+        if (stirs) (stone.Still, stone.News) = (0, true);
+        // A blow takes a few ticks. Nobody has to hear of its beginning.
+        if (!moves) stone.Told = Every / 2;
+        Guess(stone.Body);
+        Put(stone);
+    }
+
+    /// <summary>Set a stone down, or let it go on its way from there.</summary>
+    internal void Put(in Stone stone)
+    {
+        if (!_slots.TryGetValue(stone.Body, out int slot))
         {
             _slots.Add(stone.Body, slot = _stones.Count);
             _stones.Add(stone);
             _gone[stone.Body] = true;
+            Join(slot);
+            return;
         }
+        ref var old = ref CollectionsMarshal.AsSpan(_stones)[slot];
+        if (old.Moves && stone.Moves)
+        {
+            old = stone;
+            return;
+        }
+        if (old.Moves) _moving.Remove(slot);
         else Sort(slot, false);
-        _moving.Add(slot);
-        CollectionsMarshal.AsSpan(_stones)[slot] = stone with { Spin = stone.Spin.LimitLength(Whirl), Still = 0 };
+        old = stone;
+        Join(slot);
+    }
+
+    private void Join(int slot)
+    {
+        Changes++;
+        if (Stones[slot].Moves) _moving.Add(slot);
+        else Sort(slot, true);
     }
 
     // Put it into the squares that it may be met from, or take it out.
@@ -167,16 +195,46 @@ internal sealed class Rubble(SandSimulation sand, LandmarkSolids solids)
 
     internal void Step(float dt)
     {
-        for (int i = _moving.Count - 1; i >= 0; i--)
-        {
-            int slot = _moving[i];
-            ref var stone = ref CollectionsMarshal.AsSpan(_stones)[slot];
-            Move(ref stone, dt);
-            if (stone.Moves) continue;
-            stone.Velocity = stone.Spin = default;
-            _moving.RemoveAt(i);
-            Sort(slot, true);
-        }
+        for (int i = _moving.Count - 1; i >= 0; i--) Go(_moving[i], dt);
+    }
+
+    private void Go(int slot, float dt)
+    {
+        ref var stone = ref CollectionsMarshal.AsSpan(_stones)[slot];
+        Remember(stone);
+        Move(ref stone, dt);
+        stone.Told++;
+        if (stone.Moves) return;
+        Rest(ref stone);
+        _moving.Remove(slot);
+        Join(slot);
+    }
+
+    // It lies as a packet can say it, so that it lies like that for everybody.
+    private void Rest(ref Stone stone)
+    {
+        stone.Velocity = stone.Spin = default;
+        stone.Turn = StoneCode.Turn(StoneCode.Pack(stone.Turn));
+        stone.Bed = Depth(stone);
+        (stone.News, stone.Told) = (true, Every);
+    }
+
+    // So many ticks pass before others hear again of a stone that is still being pushed.
+    private const int Every = 12;
+
+    /// <summary>The next stone from a place in the list on that others have to hear of.</summary>
+    internal int News(int from)
+    {
+        while (from < _stones.Count && !(Stones[from].News && Stones[from].Told >= Every)) from++;
+        return from < _stones.Count ? from : -1;
+    }
+
+    /// <summary>A stone that others now hear of.</summary>
+    internal Stone Tell(int slot)
+    {
+        ref var stone = ref CollectionsMarshal.AsSpan(_stones)[slot];
+        (stone.News, stone.Told) = (false, 0);
+        return stone;
     }
 
     /// <summary>A corner on the ground or on something solid. Out points away from that, Room

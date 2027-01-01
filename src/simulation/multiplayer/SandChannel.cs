@@ -11,7 +11,7 @@ public partial class SandChannel : RefCounted
     private readonly Dictionary<long, byte[]> _inbox = new();
     private int _cursor;
     private double _credit, _allowance = 6;
-    private long _acked, _echo, _retransmit, _retryAt, _last = -1;
+    private long _acked, _echo, _retransmit, _retryAt, _last = -1, _heard;
     public long Sent { get; set; }
     public long Received { get; private set; }
     public long Played { get; private set; }
@@ -43,6 +43,8 @@ public partial class SandChannel : RefCounted
     public bool Drain(SandSimulation soil, int budget, bool storm, bool fronts, double offset)
     {
         if (soil.Stream is not { Authority: false } stream || stream.Applied != Played) return false;
+        for (; _heard < Received; _heard++)
+            if (soil.Rubble is { } rubble && _inbox.TryGetValue(_heard + 1, out var news)) Listen(rubble, _heard + 1, news);
         while (budget-- > 0 && _inbox.TryGetValue(Played + 1, out var batch))
         {
             _cursor = stream.ReplayStep(soil, batch, _cursor, storm, fronts, offset);

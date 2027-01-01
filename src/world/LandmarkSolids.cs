@@ -140,6 +140,18 @@ internal sealed class LandmarkSolids
         _bodies.Add(new(key, piece, pose, mass, build, wide, _blocks.Count - blocks.Length, blocks.Length));
     }
 
+    private Dictionary<uint, int>? _names;
+    /// <summary>The body of a name. Only a ride with others asks for it.</summary>
+    internal bool Find(uint key, out int body)
+    {
+        if (_names == null)
+        {
+            _names = new(_bodies.Count);
+            for (int i = 0; i < _bodies.Count; i++) _names.TryAdd(_bodies[i].Key, i);
+        }
+        return _names.TryGetValue(key, out body);
+    }
+
     /// <summary>Sort the solids into squares once all of them stand.</summary>
     internal void Settle()
     {

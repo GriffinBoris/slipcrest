@@ -8,6 +8,7 @@ public partial class RoomSand : RideSand
 {
     public PatchRepair repair = new PatchRepair();
     internal RoomRepair Sync = new();
+    internal readonly RoomStones Stones = new();
     internal int Rider;
     public RoomContacts contacts = new RoomContacts();
     public int backlog

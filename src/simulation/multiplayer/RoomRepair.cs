@@ -10,10 +10,13 @@ namespace Slipcrest.Runtime;
 internal sealed class RoomRepair(double offset = 0)
 {
     internal const int Header = 28, Budget = 480;
+    // Set in the length of a frame in which stones come before the ground.
+    private const int Stones = 1 << 15;
+    internal static int Length(ReadOnlySpan<byte> src) => Header + (ReadUInt16LittleEndian(src[24..]) & ~Stones);
     private struct Peer
     {
         internal int Id, Received, Watching;
-        internal uint Sent;
+        internal uint Sent, Stones;
         internal Vector2 Eye;
     }
     private readonly Peer[] _peers = new Peer[RoomLink.CAP];
@@ -90,9 +93,20 @@ internal sealed class RoomRepair(double offset = 0)
             }
         }
         WriteUInt32LittleEndian(dst[20..], sand.repair.Stamp);
-        int size = sand.repair.Encode(sand.soil, dst[Header..], eyes[.._count]);
-        WriteUInt16LittleEndian(dst[24..], (ushort)size);
+        bool differs = false;
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            differs |= peer.Stones != sand.Stones.Sum && sand.ticks - peer.Received <= 300;
+        int told = sand.Stones.Encode(sand.soil.Rubble, (ushort)me, sand.repair.Stamp, Rides, differs, dst[Header..]);
+        int size = told + sand.repair.Encode(sand.soil, dst[(Header + told)..], eyes[.._count]);
+        WriteUInt16LittleEndian(dst[24..], (ushort)(told > 0 ? size | Stones : size));
         return Header + size;
+    }
+
+    private bool Rides(int id)
+    {
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (peer.Id == id) return true;
+        return false;
     }
 
     internal bool Fresh(int sender, uint tick)
@@ -113,9 +127,13 @@ internal sealed class RoomRepair(double offset = 0)
         uint tick = ReadUInt32LittleEndian(src[8..]);
         uint sky = ReadUInt32LittleEndian(src[12..]);
         uint stamp = ReadUInt32LittleEndian(src[20..]);
+        var news = src[Header..Length(src)];
+        int told = (ReadUInt16LittleEndian(src[24..]) & Stones) == 0 ? 0 : sand.Stones.Receive(sand.soil.Rubble, sand.repair.Stamp, news);
+        if (told < 0) return;
         if (first || tick > peer.Sent)
         {
             peer.Sent = tick;
+            if (told > 0) peer.Stones = RoomStones.Read(news);
             peer.Received = sand.ticks;
             peer.Eye = new(at.X, at.Z);
             peer.Watching = ReadUInt16LittleEndian(src[26..]);
@@ -135,6 +153,6 @@ internal sealed class RoomRepair(double offset = 0)
                 }
             }
         }
-        sand.repair.Receive(sand.soil, sender, src.Slice(Header, ReadUInt16LittleEndian(src[24..])), new(focus.X, focus.Z));
+        sand.repair.Receive(sand.soil, sender, news[told..], new(focus.X, focus.Z));
     }
 }

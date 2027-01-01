@@ -400,7 +400,7 @@ public partial class RoomRide : FriendRide
             return;
         }
         var sync = data.AsSpan(end, start - end);
-        int used = RoomRepair.Header + ReadUInt16LittleEndian(sync[24..]);
+        int used = RoomRepair.Length(sync);
         if (sync.Length > RoomRepair.Budget || used + (data[13] == 0 ? 0 : 14) > sync.Length) return;
         Vector3 velocity = default, spin = default;
         float yaw = 0;

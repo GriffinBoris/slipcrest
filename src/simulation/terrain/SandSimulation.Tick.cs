@@ -134,6 +134,7 @@ public partial class SandSimulation
         }
         Relax(dt, budget, _grains.Count > 0, _slides.Count > 0, undercut, Edits - _settled);
         _settled = Edits;
-        _rubble?.Step((float)dt);
+        // For a guest they go on in the ticks that it plays ahead.
+        if (Stream is not { Authority: false }) _rubble?.Step((float)dt);
     }
 }

@@ -39,8 +39,7 @@ public partial class Strewn
     private readonly Dictionary<int, Heap> _heaps = [];
     private readonly List<Vector3> _eyes = [];
     private Rubble? _rubble;
-    private int _told;
-    private bool _moving;
+    private int _told, _seen;
 
     /// <summary>Draw whatever has left its place where it is now.</summary>
     internal void Show(Rubble? rubble, ReadOnlySpan<Vector3> eyes)
@@ -54,21 +53,20 @@ public partial class Strewn
             if (old.Count > 0)
                 foreach (var piece in _pieces)
                     if (old.Contains(piece.Key)) Leave(piece);
-            (_rubble, _told) = (rubble, 0);
+            (_rubble, _told, _seen) = (rubble, 0, 0);
         }
         if (rubble == null) return;
-        for (; _told < rubble.Stones.Length; _told++, changed = true)
+        for (; _told < rubble.Stones.Length; _told++)
         {
             ref readonly var body = ref rubble.Solids.Bodies[rubble.Stones[_told].Body];
             var piece = _pieces[body.Piece];
             _lost[piece.Key] = _lost.GetValueOrDefault(piece.Key) | 1 << Piece.Part(body.Key);
             Leave(piece);
         }
-        // Once more after the last of them has come to rest.
-        changed |= _moving || eyes.Length != _eyes.Count;
+        changed |= rubble.Moving > 0 || rubble.Changes != _seen || eyes.Length != _eyes.Count;
         for (int i = 0; i < eyes.Length && !changed; i++) changed = eyes[i].DistanceSquaredTo(_eyes[i]) > Step * Step;
         if (!changed) return;
-        _moving = rubble.Moving > 0;
+        _seen = rubble.Changes;
         _eyes.Clear();
         foreach (var eye in eyes) _eyes.Add(eye);
         foreach (var heap in _heaps.Values) heap.Count = 0;
