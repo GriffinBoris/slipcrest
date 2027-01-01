@@ -326,6 +326,24 @@ public partial class IslandFixture : RefCounted
             ["lost"] = lost, ["low"] = low, ["air"] = air, ["tug"] = tug, ["up"] = rider.basis.Y.Y, ["nose"] = rider.basis.Z.Y, ["falls"] = rider.crash_count, ["log"] = lines, ["at"] = rider.p };
     }
 
+    /// <summary>How deep calm water may be around a machine that stands in it before it is
+    /// brought back to shore.</summary>
+    public double Wades(int model)
+    {
+        using var sand = new Sand(7);
+        using var rider = Machine.Create(sand, model);
+        var at = Strand(-300, -40);
+        rider.spawn(at, 0);
+        rider.basis = Basis.Identity;
+        for (double depth = .3; depth < 2; depth += .005)
+        {
+            rider.p = new(at.X, (float)(sand.soil.WaterCalm(at.X, at.Y) - depth + rider.com), at.Y);
+            for (int tick = 0; tick < 60; ++tick)
+                if (rider.SeekShore(Dt)) return depth;
+        }
+        return 2;
+    }
+
     /// <summary>Hold a course and a throttle into the waves until the rider falls or the
     /// time is up. Returns the falls, the lowest the machine's own up came, the highest
     /// it rose over the tide, how far the water took it ashore and the longest jump.</summary>

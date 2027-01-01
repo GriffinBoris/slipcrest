@@ -223,7 +223,8 @@ func ten(ms: int, loss: int, stall: bool):
 		for i in 10:
 			var g=games[i]
 			for wheel in 4:
-				var p:Vector3=g.riders[0].p+Vector3((wheel%2)*1.4-.7,0,(wheel/2)*2.+t*.045)
+				# A few millimetres decide whether the last grain is sent: not the truck's place, a fixed one.
+				var p:=Vector3(CORNER.x+i*3+(wheel%2)*1.4-.7,g.riders[0].p.y,CORNER.y+(wheel/2)*2.+t*.045)
 				g.sand.imprint(p,p-Vector3.BACK*.045,.23,1.,1.,DT)
 			if tick(g):
 				var size:=broadcast(link,games,i,t)

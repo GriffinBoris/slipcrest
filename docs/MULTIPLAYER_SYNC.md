@@ -35,32 +35,32 @@ The [test commands](TESTING.md#multiplayer-sync) use fixed seeds, random message
 
 The driver brakes under power, accelerates in sand, launches, rolls and enters the creek. Sampling excludes 0.5 s after each controlled placement. Pair compares the guest's presented prediction with the host. Room compares the driver with an observer. Late joins at 1.5 s with sender-zero contact history. Room sampling requires a pose and clock lock.
 
-These measurements use the island on map revision 5 and physics revision 5. A track more than 120 m from every observer may stay unrepaired until someone rides near it.
+These measurements use the island on map revision 6 and physics revision 6. A track more than 120 m from every observer may stay unrepaired until someone rides near it.
 
 Each triple is median / p95 / worst absolute simultaneous error. Position is Euclidean distance, angle is quaternion separation, and height follows the last rear hit, held in flight. Storm error uses the absolute pass number and the distance the front travelled at 23 m/s. Veil is the opacity difference at a point inside the storm. Final clock and pair sand are measured five seconds after parking. The largest position errors of a pair come from the hold: the host parks the silent guest's machine, which rolls on for up to 7 m, while the guest rides at most 24 ticks past the last snapshot. Room and late sand are the worst nearby contact errors at the first deadline after rest, with the room observer by the creek and the late observer at the starting site.
 
 | Observer | ms | Loss | Samples | Position m | Angle ° | Height mm | Storm ms | Veil | Final sand mm | Final clock ms |
 |---|---:|---:|---:|---|---|---|---|---|---:|---:|
-| Pair | 40 | 2% | 7200 | 0.62/3.99/5.66 | 0.93/10.48/60.46 | 3.2/51.4/124.9 | 7.9/12.6/18.5 | 0.0000/0.0009/0.0016 | 0.0 | 14.1 |
-| Room | 40 | 2% | 7200 | 0.42/6.21/13.95 | 0.94/9.87/69.85 | 7.5/54.5/113.0 | 2.9/7.7/14.2 | 0.0000/0.0004/0.0014 | 15.2 | 6.1 |
-| Late | 40 | 2% | 6374 | 0.55/6.53/13.96 | 1.09/11.12/69.85 | 7.5/58.0/113.0 | 3.2/9.5/13.5 | 0.0000/0.0003/0.0009 | 15.5 | 5.4 |
-| Pair | 40 | 5% | 7200 | 0.68/4.07/5.63 | 0.94/10.29/62.13 | 3.3/54.7/126.8 | 8.0/13.6/18.1 | 0.0000/0.0008/0.0018 | 0.0 | 14.6 |
-| Room | 40 | 5% | 7200 | 0.45/6.35/14.18 | 0.96/9.47/59.73 | 7.3/54.7/113.0 | 2.5/8.5/13.2 | 0.0000/0.0003/0.0014 | 15.2 | 6.7 |
-| Late | 40 | 5% | 6372 | 0.58/6.68/14.19 | 1.11/10.59/59.73 | 7.3/58.0/113.0 | 3.7/10.4/20.8 | 0.0000/0.0004/0.0015 | 15.5 | 5.5 |
-| Pair | 120 | 2% | 7200 | 0.61/3.83/5.58 | 1.15/12.83/109.03 | 3.6/53.8/116.1 | 8.3/16.1/19.0 | 0.0000/0.0009/0.0015 | 0.0 | 14.2 |
-| Room | 120 | 2% | 7200 | 1.32/6.60/14.63 | 1.34/19.20/92.44 | 8.1/55.8/113.0 | 3.4/9.1/12.6 | 0.0000/0.0004/0.0013 | 15.2 | 6.1 |
-| Late | 120 | 2% | 6267 | 1.62/6.98/14.64 | 1.46/21.49/92.44 | 8.1/58.5/113.0 | 4.0/11.3/20.8 | 0.0000/0.0003/0.0014 | 15.5 | 7.2 |
-| Pair | 120 | 5% | 7200 | 0.64/3.70/5.74 | 1.16/12.86/110.93 | 3.8/53.9/113.4 | 7.5/12.6/17.7 | 0.0000/0.0008/0.0016 | 0.0 | 10.9 |
-| Room | 120 | 5% | 7200 | 1.35/6.69/14.63 | 1.36/18.51/97.12 | 7.0/55.7/113.0 | 3.2/8.7/12.2 | 0.0000/0.0004/0.0011 | 15.2 | 5.6 |
-| Late | 120 | 5% | 6269 | 1.65/7.06/14.64 | 1.48/20.68/97.12 | 7.1/58.5/113.0 | 3.1/9.0/12.5 | 0.0000/0.0002/0.0009 | 15.5 | 10.3 |
-| Pair | 250 | 2% | 7200 | 0.41/3.70/5.17 | 0.86/13.30/148.33 | 3.7/51.1/118.0 | 8.8/14.0/25.0 | 0.0000/0.0009/0.0027 | 0.0 | 11.8 |
-| Room | 250 | 2% | 7177 | 2.43/7.81/15.46 | 1.76/35.75/155.52 | 7.1/56.4/113.0 | 2.9/10.9/24.6 | 0.0000/0.0005/0.0026 | 15.2 | 12.1 |
-| Late | 250 | 2% | 6091 | 3.24/8.21/15.47 | 1.92/39.12/155.52 | 7.2/58.9/113.0 | 3.8/17.3/25.0 | 0.0000/0.0005/0.0015 | 15.5 | 7.1 |
-| Pair | 250 | 5% | 7200 | 0.42/3.58/4.74 | 0.88/13.04/143.39 | 4.2/51.2/115.4 | 8.6/13.3/20.4 | 0.0000/0.0007/0.0022 | 0.0 | 14.8 |
-| Room | 250 | 5% | 7180 | 2.43/7.54/15.23 | 1.84/34.42/155.66 | 8.2/56.4/113.0 | 3.4/10.6/16.7 | 0.0000/0.0005/0.0018 | 15.2 | 3.3 |
-| Late | 250 | 5% | 6066 | 3.27/7.96/15.24 | 1.96/38.63/155.66 | 8.3/59.0/113.0 | 3.0/8.3/12.5 | 0.0000/0.0002/0.0007 | 15.5 | 6.6 |
+| Pair | 40 | 2% | 7200 | 0.62/3.82/5.35 | 0.88/9.07/60.46 | 3.4/53.5/113.1 | 7.9/12.6/18.5 | 0.0000/0.0009/0.0016 | 0.0 | 14.1 |
+| Room | 40 | 2% | 7200 | 0.42/6.10/13.71 | 0.86/9.47/69.85 | 8.2/57.0/109.1 | 2.9/7.7/14.2 | 0.0000/0.0004/0.0014 | 14.5 | 6.1 |
+| Late | 40 | 2% | 6374 | 0.54/6.41/13.71 | 1.02/10.62/69.85 | 8.3/59.2/109.1 | 3.2/9.5/13.5 | 0.0000/0.0003/0.0009 | 15.5 | 5.4 |
+| Pair | 40 | 5% | 7200 | 0.69/3.89/5.31 | 0.86/9.29/62.13 | 3.6/55.1/109.3 | 8.0/13.6/18.1 | 0.0000/0.0008/0.0018 | 0.0 | 14.6 |
+| Room | 40 | 5% | 7200 | 0.45/6.25/13.92 | 0.88/8.92/59.73 | 8.3/57.2/109.1 | 2.5/8.5/13.2 | 0.0000/0.0003/0.0014 | 14.5 | 6.7 |
+| Late | 40 | 5% | 6372 | 0.58/6.56/13.93 | 1.03/10.45/59.73 | 8.3/59.3/109.1 | 3.7/10.4/20.8 | 0.0000/0.0004/0.0015 | 15.5 | 5.5 |
+| Pair | 120 | 2% | 7200 | 0.62/3.60/5.39 | 1.03/11.52/109.03 | 3.8/56.0/107.0 | 8.3/16.1/19.0 | 0.0000/0.0009/0.0015 | 0.0 | 14.2 |
+| Room | 120 | 2% | 7200 | 1.32/6.47/14.35 | 1.27/17.85/92.44 | 8.4/57.7/109.1 | 3.4/9.1/12.6 | 0.0000/0.0004/0.0013 | 14.5 | 6.1 |
+| Late | 120 | 2% | 6267 | 1.61/6.83/14.36 | 1.40/20.52/92.44 | 8.4/60.3/109.1 | 4.0/11.3/20.8 | 0.0000/0.0003/0.0014 | 15.5 | 7.2 |
+| Pair | 120 | 5% | 7200 | 0.65/3.55/5.26 | 1.06/12.00/110.93 | 4.2/56.3/108.4 | 7.5/12.6/17.7 | 0.0000/0.0008/0.0016 | 0.0 | 10.9 |
+| Room | 120 | 5% | 7200 | 1.34/6.58/14.35 | 1.28/17.44/97.12 | 7.7/57.7/109.1 | 3.2/8.7/12.2 | 0.0000/0.0004/0.0011 | 14.5 | 5.6 |
+| Late | 120 | 5% | 6269 | 1.65/6.92/14.35 | 1.43/20.11/97.12 | 7.7/60.3/109.1 | 3.1/9.0/12.5 | 0.0000/0.0002/0.0009 | 15.5 | 10.3 |
+| Pair | 250 | 2% | 7200 | 0.41/3.48/4.82 | 0.78/11.88/148.33 | 4.2/53.3/118.0 | 8.8/14.0/25.0 | 0.0000/0.0009/0.0027 | 0.0 | 11.8 |
+| Room | 250 | 2% | 7177 | 2.41/7.66/15.12 | 1.67/33.15/155.52 | 8.0/58.2/109.1 | 2.9/10.9/24.6 | 0.0000/0.0005/0.0026 | 14.5 | 12.1 |
+| Late | 250 | 2% | 6091 | 3.23/8.04/15.14 | 1.82/37.85/155.52 | 7.9/61.0/109.1 | 3.8/17.3/25.0 | 0.0000/0.0005/0.0015 | 15.5 | 7.1 |
+| Pair | 250 | 5% | 7200 | 0.42/3.23/4.66 | 0.80/11.91/143.39 | 4.5/53.0/115.4 | 8.6/13.3/20.4 | 0.0000/0.0007/0.0022 | 0.0 | 14.8 |
+| Room | 250 | 5% | 7180 | 2.42/7.48/14.91 | 1.69/32.78/155.66 | 8.4/58.0/109.1 | 3.4/10.6/16.7 | 0.0000/0.0005/0.0018 | 14.5 | 3.3 |
+| Late | 250 | 5% | 6066 | 3.26/7.74/14.92 | 1.88/38.63/155.66 | 8.4/61.0/109.1 | 3.0/8.3/12.5 | 0.0000/0.0002/0.0007 | 15.5 | 6.6 |
 
-The six machines finished their last slide, slope visit or grain flight 136–217 ticks after parking. All 36 pair runs matched on the checked equal-tick terrain.
+The six machines finished their last slide, slope visit or grain flight 150–221 ticks after parking. All 36 pair runs matched on the checked equal-tick terrain.
 
 ### Recovery under loss
 
@@ -72,10 +72,10 @@ All 36 room drives passed both measurements. Each row gives the worst result acr
 |---|---:|---:|---:|---:|
 | 0 | 6/6 | 6/6 | 15.135 / 15.135 | 0.0623 / 0.0623 |
 | 1 | 6/6 | 6/6 | 15.516 / 15.516 | 0.0624 / 0.0624 |
-| 2 | 6/6 | 6/6 | 15.158 / 15.158 | 0.0599 / 0.0599 |
+| 2 | 6/6 | 6/6 | 14.067 / 14.067 | 0.0681 / 0.0681 |
 | 3 | 6/6 | 6/6 | 14.494 / 14.494 | 0.0626 / 0.0626 |
-| 4 | 6/6 | 6/6 | 14.206 / 14.206 | 0.0664 / 0.0664 |
-| 5 | 6/6 | 6/6 | 14.500 / 14.500 | 0.0593 / 0.0593 |
+| 4 | 6/6 | 6/6 | 14.137 / 14.137 | 0.0685 / 0.0685 |
+| 5 | 6/6 | 6/6 | 13.987 / 13.987 | 0.0634 / 0.0634 |
 
 The burst test fills the rotation with 768 old tracks. One of two observers loses 64 consecutive simulation ticks of new frames, including all three early offers. The other observer continues requesting and receiving updates. The missing rut arrived 142 ticks (1.18 s) after the cut.
 
@@ -108,7 +108,7 @@ A spectator parked 450 m away also receives the watched rider's old track. The t
 
 | Link | Deadline | Crossing mm / packing | Fresh join mm / packing | Ten trails mm / packing | Ten-clock spread after lock |
 |---|---:|---:|---:|---:|---:|
-| 120 ms, 2% | 2 s | 15.999 / 0.0706 | 15.999 / 0.0706 | 15.999 / 0.0706 | 16.96 ms |
+| 120 ms, 2% | 2 s | 15.999 / 0.0706 | 15.999 / 0.0706 | 16.000 / 0.0706 | 16.96 ms |
 | 250 ms, 5% | 5 s | 15.996 / 0.0706 | 15.996 / 0.0706 | 16.000 / 0.0706 | 37.50 ms |
 
 The long test starts at 1,470 s on the leader and zero on the follower. It spans 88,000 ticks (733.3 s) at 250 ms with 5% loss and 150 ppm drift. Worst post-lock error was 20.84 ms. The eight-second late loader finished 4.66 ms from the continuing ride. A suspended leader recovered to 5.05 ms. The first late echo after entry recovered to 0.34 ms. Peak visible correction was 0.400 ms per tick. The reconnect test also changes the follower’s seat with a 1,470 s offset and checks that the tide stays within 100 ms and an earlier unshared track reaches the leader. Persistent link asymmetry can bias the half-round-trip estimate.
@@ -119,8 +119,8 @@ The measured first second includes 30 poses and five standard beacons per sender
 
 | Link | Largest pose | Largest sender per second | All upstream per second | Nine copies per sender per second |
 |---|---:|---:|---:|---:|
-| 120 ms, 2% | 940 B | 28,400 B | 281,510 B | 2,539,890 B |
-| 250 ms, 5% | 940 B | 28,220 B | 280,520 B | 2,530,980 B |
+| 120 ms, 2% | 940 B | 28,400 B | 282,350 B | 2,547,450 B |
+| 250 ms, 5% | 940 B | 28,190 B | 280,370 B | 2,529,630 B |
 
 With maximum extensions, 30 × 940 B poses, 5 × 450 B beacons and 4 × 316 B worm messages total 39 messages and 31,714 B per sender per second. One further stop message fits the 40-message limit. No new send timer is required.
 

@@ -102,7 +102,10 @@ func run():
 			high=maxf(high,gap)
 		await process_frame
 	print("220 frames in ms ", Time.get_ticks_msec()-stamp)
+	# An open differential spins one rear wheel and lets the other stand: look at the hole that was dug.
 	var p: Vector3=a.riders[0].wheels[-1].hit
+	var other: Vector3=a.riders[0].wheels[-2].hit
+	if a.sand.offset(other.x,other.z)<a.sand.offset(p.x,p.z): p=other
 	var depth: float=a.sand.offset(p.x,p.z)
 	print("Cut under power ",depth," m, mirrored ",b.sand.offset(p.x,p.z))
 	check(depth<-.025,"cut real pit under power")

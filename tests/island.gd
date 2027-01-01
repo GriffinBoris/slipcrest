@@ -296,6 +296,13 @@ func dispatch():
 
 
 func shore():
+	# Up to the body and not over the engine, wherever the weight lies.
+	var body := [.78, .66, .54, .61, .76, .88]
+	var engine := [1.03, .86, .85, .78, 1., 1.25]
+	for model in 6:
+		var depth: float = lab.Wades(model)
+		print("  model %d stands in %.2f m of water" % [model, depth])
+		expect(depth > body[model] and depth < engine[model], "model %d may stand in water up to its body, %.2f m" % [model, depth])
 	var g = Game.instantiate()
 	g.demo = true
 	root.add_child(g)
