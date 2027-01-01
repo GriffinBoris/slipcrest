@@ -289,7 +289,7 @@ void fragment(){
 		// Storms shape this part anew, so its slopes come from the heights. Under the decks it is dark.
 		vec2 l=lie.rg*2.-1.;
 		l=l*inversesqrt(max(.01,1.-dot(l,l)))+carried_lean(p,max(.5,footprint));
-		lie.rg=l*inversesqrt(1.+dot(l,l))*.5+.5;
+		lie.rg=unit(vec3(l,1.),vec3(0.,0.,1.)).xy*.5+.5;
 		lie.a*=textureLod(carried_map,drifted.xy,0.).a;
 	}
 	// The mesh only holds the grade between its own vertices. Past the reach of

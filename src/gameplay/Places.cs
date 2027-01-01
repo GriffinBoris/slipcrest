@@ -34,8 +34,8 @@ internal static class Places
         new(Swamp, "Fern Swamp", new(-168, -1061), -2.62f, "Stay on the grassy backs, or find out how deep it gets.", 260),
         new(Rim, "Cauldron Rim", new(-1344, 684), 0, "Three ways lead down to the sea. Change over wherever they meet.", 130),
         new(Quarry, "Stone Quarry", new(-519, 787), -2.51f, "Wind down to the flooded pit, or jump into it from a bench.", 190),
-        new(Tamarind, "The Tamarind", new(1565, 1057.5f), -.291f, "Ride down to the ship. Storms move the sand around her.", 210, Dust: true),
-        new(Mine, "Black Spur Mine", new(-883, 1106.5f), -.25f, "Ride on to the roofs from the hill, and jump from shed to shed.", 190, Dust: true)
+        new(Tamarind, "The Tamarind", new(1408, 1202.5f), 1.23f, "Ride up a drift onto her deck. Storms move the sand around her.", 210, Dust: true),
+        new(Mine, "Black Spur Mine", new(-881, 1109), -.25f, "Ride on to the roofs from the hill, and jump from shed to shed.", 190, Dust: true)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;
