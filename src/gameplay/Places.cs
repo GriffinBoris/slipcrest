@@ -36,7 +36,7 @@ internal static class Places
         new(Quarry, "Stone Quarry", new(-519, 787), -2.51f, "Wind down to the flooded pit, or jump into it from a bench.", 190),
         new(Tamarind, "The Tamarind", new(1408, 1202.5f), 1.23f, "Ride up a drift onto her deck. Storms move the sand around her.", 210, Dust: true),
         new(Mine, "Black Spur Mine", new(-881, 1109), -.25f, "Ride on to the roofs from the hill, and jump from shed to shed.", 190, Dust: true),
-        new(Plane, "Lost Plane", new(-917, -1058.3f), -2.094f, "Hop the logs up the lane it tore. Ride through the hull, then jump off the wing.", 150)
+        new(Plane, "Lost Plane", new(-921, -1058.3f), -2.094f, "Hop the logs up the lane it tore. Ride through the hull, then jump off the wing.", 150)
     ];
 
     internal static ReadOnlySpan<Place> All => Table;
