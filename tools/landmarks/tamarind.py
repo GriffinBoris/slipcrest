@@ -96,6 +96,13 @@ def soft(a, b, k=0.35):
     return mix(b, a, h) + k * h * (1 - h)
 
 
+def toe(h, high=0.7, least=0.1):
+    """The same heap with a foot that runs out almost level. Where it ended at a slope, a
+    low light would draw a line around it."""
+    t = np.maximum(h, 0)
+    return np.where(h > 0, np.where(t < high, t * (least + (1 - least) * t / (2 * high)), t - 0.5 * high * (1 - least)), least * h)
+
+
 def landing(x):
     """Metres below the deck's tip of the lee dune ahead of the bow. Whoever leaves the
     deck at any pace meets it about equally hard."""
@@ -216,7 +223,7 @@ def sand(way):
     h = mix(h, np.minimum(inner, onto_a - 0.9 + 1.2 * smooth(-1.5, 0, aw)), within)
     # On the bow half it blows over the deck and lies deep over the hatch. It runs out at a
     # slope, so that its border is where the foot of a thing is dusted and never a cut.
-    hump = 1.15 * (1 - np.abs((fv + 1.5) / 4.9) ** 2.2 - np.abs((fw - 14.8) / 7.8) ** 2.2) + 0.16 * noise(q, 3.4, 2, 2)
+    hump = toe(1.35 * (1 - np.abs((fv + 1.5) / 5.3) ** 2.2 - np.abs((fw - 14.8) / 8.4) ** 2.2) + 0.16 * noise(q, 3.4, 2, 2))
     blown = 0.12 - 0.13 * near(h > onto_f - 0.5, in_f) + 0.08 * noise(q, 3.1, 9, 2)
     h = mix(h, onto_f + np.maximum(soft(hump, blown, 0.25), -0.75), smooth(0.05, 1.3, in_f) * (fw > 0.6))
     return np.clip(h * edge(x, z), -3.9, 11.9)
@@ -1043,7 +1050,12 @@ def main():
         base += len(m["p"])
     with Tracer(np.vstack(points), np.vstack(corners)) as tracer:
         up = lean(bed[0], faces)
-        light = tracer.light(bed[0] + (0, 0.04, 0), up, -3.9, 0.5, 128, 2, 0.35).reshape(rows, columns)
+        # Nobody sees the sand below her foredeck. Dark as it is there, it would draw a seam
+        # where the heap comes through, so that part takes the light of the deck.
+        v, w = FORE.into(x, z)
+        on = (np.abs(v) < wide(FORE, w) + 0.5) & (w > 0) & (w < BOW)
+        spots = np.stack([x, np.where(on, np.maximum(high, deck(FORE, x, z) + 0.06), high) + 0.04, z], -1)
+        light = tracer.light(spots.reshape(-1, 3), up, -3.9, 0.5, 128, 2, 0.35).reshape(rows, columns)
     lay(np.clip(smoothed(light, 0.5), 0.05, 1))
     kit.write()
 

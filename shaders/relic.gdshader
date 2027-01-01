@@ -3,6 +3,9 @@ shader_type spatial;
 // The bright ground outside lights a wall only as far as the wall sees out.
 varying float outlook;
 #define SUNLIT_GROUND (clamp(outlook,0.,1.)*vec3(.365,.385,.40))
+// How much of it lies under soil.
+varying float laid;
+#define LAID_SOIL laid
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/foothold.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
@@ -278,18 +281,19 @@ void fragment(){
 	}
 
 	// Brine lies level in its pans, and glass is never buried.
+	laid=0.;
 	if(k!=BRINE&&k!=LAMP&&k!=GLASS){
 		vec3 face=unit(mat3(INV_VIEW_MATRIX)*NORMAL,vec3(0.,1.,0.));
-		settle(finish,rough,face,world,bright,within*smoothstep(-.05,.1,hole_at(world.xz)));
+		laid=settle(finish,rough,face,world,bright,within*smoothstep(-.05,.1,hole_at(world.xz)));
 		NORMAL=mat3(VIEW_MATRIX)*face;
 		metal*=step(.3,over);
 	}
 
 	ALBEDO=bounded(finish*mix(.72,1.,open)*cloudy);
-	AO=open;
+	AO=open*mix(1.,sky_over(world),laid);
 	EMISSION=max(glow,vec3(0.));
 	METALLIC=metal;
 	ROUGHNESS=clamp(rough,.08,1.);
 	// The colour of the brine has to hold against the sky at a rider's height.
-	SPECULAR=k==BRINE?.16:.35;
+	SPECULAR=k==BRINE?.16:mix(.35,.228,laid);
 }

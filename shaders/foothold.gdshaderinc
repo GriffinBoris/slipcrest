@@ -33,9 +33,9 @@ vec3 ragged(vec3 at){
 	float lumps=texture(cloud_cells,p*vec2(.31,.11)).r,grit=clamp(.5+10.*(texture(grain,p*2.3).r-.4234),0.,1.);
 	return vec3(lumps,.52*smoothstep(.2,.8,lumps)+.48*grit,grit);
 }
-// Loose ground that has come to lie on a hard thing. Dry sand without a crust is pale.
+// Loose ground that has come to lie on a hard thing. Dry sand without a crust is a little paler.
 vec3 strewn_soil(vec3 soil,vec3 rag){
-	return soil*(.86+.16*rag.x+.12*rag.z)*mix(mix(vec3(1.),vec3(1.10,1.115,1.17),soak.y),vec3(.5),soak.x);
+	return soil*(.86+.16*rag.x+.12*rag.z)*mix(mix(vec3(1.),vec3(1.05,1.04,1.05),soak.y),vec3(.5),soak.x);
 }
 
 // X is how much of a face lies under soil and Y how much dust and damp cling
@@ -57,9 +57,21 @@ vec3 bank_normal(vec3 face,float cover){
 	return unit(mix(face,vec3(0.,1.,0.)+1.5*face*(1.-clamp(face.y,0.,1.)),cover),face);
 }
 
+// Sand that storms have carried onto a deck keeps the slope it lies at, or a low sun draws a
+// line where the thin layer meets the heap.
+vec3 run_out(vec3 face,vec3 at,float cover){
+	cover*=smoothstep(.5,.9,face.y);
+	if(cover<=0. || carried_uv(at.xz).z<=0.)return face;
+	vec2 lean=lean_at(at.xz,1.);
+	return unit(mix(face,vec3(lean.x,1.,lean.y),cover),face);
+}
+
+// The share of the sky that the hills leave to the ground here, as the ground itself takes it.
+float sky_over(vec3 at){return mix(1.,textureLod(island_grade,fine_uv(at.xz),0.).a,.8);}
+
 // Both in one, for a finished surface. Bright is what the ground's own shader
-// makes of its colour.
-void settle(inout vec3 finish,inout float rough,inout vec3 face,vec3 at,float bright,float take){
+// makes of its colour. Returns how much of it lies under soil.
+float settle(inout vec3 finish,inout float rough,inout vec3 face,vec3 at,float bright,float take){
 	vec3 rag=ragged(at);
 	vec2 bank=bank_at(face,at,rag)*take;
 	float lumps=rag.x;
@@ -70,5 +82,6 @@ void settle(inout vec3 finish,inout float rough,inout vec3 face,vec3 at,float br
 	float damp=take*soak.x*(1.-smoothstep(0.,.35+.4*lumps,over))*smoothstep(-.03,.05,over+.1*(lumps-.5));
 	finish*=1.-.42*damp*(1.-bank.x);
 	rough=mix(mix(rough,.42,.6*damp*(1.-bank.x)),mix(.93,.6,soak.x),max(bank.x,.5*dirt));
-	face=bank_normal(face,bank.x);
+	face=run_out(bank_normal(face,bank.x),at,bank.x);
+	return bank.x;
 }
