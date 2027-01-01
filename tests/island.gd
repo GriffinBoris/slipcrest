@@ -96,11 +96,12 @@ func quarry():
 		var r: Dictionary = lab.Ride(line, model, 11., 80., false)
 		print("  down the haul road with model %d: %.1f s, off %.1f m, air %.2f s" % [model, r.seconds, r.off, r.air])
 		expect(r.done and r.crashes == 0 and r.off < 4., "model %d rides down the haul road" % model)
-	var hole := Vector2(-505., 712.)
+	var hole := Vector2(-526., 700.)
 	expect(lab.Standing(hole) - lab.Height(hole) > 6., "deep water under the first bench")
 	var steep := 0.
-	for k in 34: steep = maxf(steep, lab.Height(Vector2(-478. + k + 1., 729. + .5 * k)) - lab.Height(Vector2(-478. + k, 729. + .5 * k)))
-	expect(steep < .45 and lab.Height(Vector2(-444., 746.)) > lab.Standing(hole) + .3, "a slope leads out of it, %.2f at most" % steep)
+	var out := func(k): return Vector2(-528., 710.).lerp(Vector2(-456., 722.), k / 18.)
+	for k in 18: steep = maxf(steep, (lab.Height(out.call(k + 1)) - lab.Height(out.call(k))) / 4.)
+	expect(steep < .3 and lab.Height(out.call(18)) > lab.Standing(hole) + .3, "a slope leads out from the bottom, %.2f at most" % steep)
 
 
 func falls():

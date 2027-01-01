@@ -514,9 +514,9 @@ def hew(w, road, down, drop=None):
     for out, _, edges in walls: foot = np.minimum(foot, np.take_along_axis(edges, np.minimum(row, len(FACES) - 1)[None], 0)[0] - out)
     # Dust and splinters lie against the foot of every face, here more and there less.
     dust = np.clip(1.1 + 1.1 * n24 + .5 * n9 - .62 * np.maximum(0, foot), 0, 2.2) * (foot > -.6) * (row < len(FACES)); deep = before - cut - .12 * n9 - .05 * n3 - dust; w.h = before - np.maximum(0, deep) * smooth(.2, 1.4, deep)
-    # The hole: into the water by a slope along the wall, over a ledge below the water from the floor, and straight down from the walls.
+    # The hole: into the water by a slope along the wall, flat enough to climb out from the bottom in first gear, over a ledge below the water from the floor, and straight down from the walls.
     reach, start = HOLE; out, along, _ = walls[0]; q = reach + out + 1.2 * n9 + 1.5 * n24
-    bed = np.maximum(np.maximum(DEEP - .235 * np.maximum(0, along - start + 3 * n24), 23.2 + .9 * n24), np.select([q < 0, q < 6 + n9], [DEEP, 28.4], 0)); bed = np.where(cut < DEEP + 1, bed + .1 * n9, 1e3); w.h = np.minimum(w.h, bed)
+    bed = np.maximum(np.maximum(DEEP - .15 * np.maximum(0, along - start + 3 * n24), 23.2 + .9 * n24), np.select([q < 0, q < 6 + n9], [DEEP, 28.4], 0)); bed = np.where(cut < DEEP + 1, bed + .1 * n9, 1e3); w.h = np.minimum(w.h, bed)
     tipped = np.zeros_like(x)
     # How far a place lies inside the edge of a bench, whichever wall that belongs to.
     inside = [np.full_like(x, 40), *(np.max([out - edges[k] for out, _, edges in walls], 0) for k in range(len(FACES)))]
@@ -546,7 +546,7 @@ def hew(w, road, down, drop=None):
     w.paint(track, [.545, .52, .47], GRAVEL, growth=0, loose=.1); w.paint(track * smooth(.2, 1.2, n9 + .6 * n3) * .4, [.43, .41, .37]); w.paint(there * smooth(1.5, 0, np.abs(u)), wear=.5); w.paint(smooth(3.2, 1.6, edge), wear=.5); w.paint(smooth(2.5, .5, chute), growth=0, wear=.35)
     w.paint(tipped * (1 - face), [.40, .385, .355], GRAVEL, loose=.6, wear=.8); w.paint(tipped * (1 - face) * smooth(0, 1.2, n3 + .5 * n1 + .4 * n9) * .5, [.48, .46, .42])
     tuft = bare * (1 - track) * (1 - face) * (1 - .8 * tipped) * smooth(.5, 1.2, n14 + .5 * n24) * smooth(DEEP + 5, DEEP + 12, w.h); w.paint(tuft * .6, [.36, .37, .20], TURF); w.paint(tuft, growth=.8, moisture=.3)
-    w.paint((bed < 1e2) * smooth(FLOODED + 1, FLOODED + .2, w.h), [.30, .30, .27], moisture=1); w.paint((bed < 1e2) * smooth(FLOODED - .3, FLOODED - 1.2, w.h), [.60, .61, .55], GRAVEL, moisture=1)
+    w.paint((bed < 1e2) * smooth(FLOODED + 1, FLOODED + .2, w.h), [.30, .30, .27], moisture=1); w.paint((bed < 1e2) * smooth(FLOODED - .3, FLOODED - 1.2, w.h), [.60, .61, .55], GRAVEL, moisture=1, loose=.05)
     if w.cell == 2: w.level = np.where((bed < FLOODED + 1) & (w.h < FLOODED), FLOODED, w.level)
     return drop
 
