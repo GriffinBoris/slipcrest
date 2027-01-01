@@ -129,11 +129,16 @@ public partial class TrackAtlas : RefCounted
             Area = next;
         }
 
+        // One more than the layer. A half means no page here but one next to it. Around a zero
+        // no tire has been, and the ground need not look for tracks at all.
         internal void Map(float[] indices, int offset)
         {
             foreach (var (key, layer) in Layers)
             {
                 var p = key - Area.Position;
+                for (int y = Math.Max(0, p.Y - 1); y <= Math.Min(Area.Size.Y - 1, p.Y + 1); y++)
+                    for (int x = Math.Max(0, p.X - 1); x <= Math.Min(Area.Size.X - 1, p.X + 1); x++)
+                        if (indices[offset + y * Far + x] == 0) indices[offset + y * Far + x] = .5f;
                 indices[offset + p.Y * Far + p.X] = layer + 1;
             }
         }

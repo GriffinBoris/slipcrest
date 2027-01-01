@@ -6,10 +6,12 @@ namespace Slipcrest.Rendering.Terrain;
 /// <summary>Short grass and leaf litter near each camera. The shader places
 /// every plant on the shared survey, so this only supplies a disc of cells.
 /// Each has a few painted tufts, and close up single blades and leaves too.
-/// The ring around them is smaller and thinner in the lower quality.</summary>
+/// Two wider grids carry the tufts on. All are smaller and thinner in the lower
+/// quality.</summary>
 internal sealed class Turf
 {
-    private const int Close = 12, Radius = 44, Lean = 26, Tufts = 3;
+    private const int Close = 12, Radius = 36, Lean = 26, Tufts = 3;
+    private const float Spacing = .35f, Far = Radius * 4 * Spacing;
     private static readonly StringName Reach = "reach", Ring = "ring";
     private static MultiMesh? _close, _ring, _sparse;
     private readonly MultiMeshInstance3D _near, _far;
@@ -19,8 +21,8 @@ internal sealed class Turf
     internal Turf(Runtime.GroundMesh parent, ShaderMaterial material)
     {
         _material = material;
-        _near = View(parent, _close ??= Cells(0, Close, 6, 12));
-        _far = View(parent, _ring ??= Cells(Close, Radius, Tufts, 0));
+        _near = View(parent, _close ??= Cells(6, 12, (0, Close, 1)));
+        _far = View(parent, _ring ??= Rings(Radius, Tufts));
     }
 
     private MultiMeshInstance3D View(Runtime.GroundMesh parent, MultiMesh cells)
@@ -29,7 +31,7 @@ internal sealed class Turf
         {
             Layers = parent.Layers,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(new(-20, -110, -20), new(40, 220, 40)),
+            CustomAabb = new Aabb(new(-Far, -160, -Far), new(2 * Far, 580, 2 * Far)),   // From the sea floor to the highest peak
             Multimesh = cells,
             MaterialOverride = _material,
             Visible = false
@@ -45,18 +47,19 @@ internal sealed class Turf
         if (_far.Visible != wooded) _far.Visible = wooded;
         if (lean == _lean) return;
         _lean = lean;
-        _far.Multimesh = lean ? _sparse ??= Cells(Close, Lean, 1, 0) : _ring;
+        _far.Multimesh = lean ? _sparse ??= Rings(Lean, 1) : _ring;
         _material.SetShaderParameter(Ring, lean ? 1f : Tufts);
-        _material.SetShaderParameter(Reach, lean ? 9f : 15.3f);
+        _material.SetShaderParameter(Reach, lean ? 9f : 12.5f);
     }
 
     // The same survey decides the cover in the shader, with a little margin here.
     private static bool Grows(float x, float z)
     {
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 25; i++)
         {
-            var (sin, cos) = i == 8 ? (0, 0) : MathF.SinCos(i * MathF.PI / 4);
-            double u = x + 10 * cos, v = z + 10 * sin;
+            var (sin, cos) = MathF.SinCos(i * MathF.PI / 4);
+            float away = i == 24 ? 0 : i < 8 ? 10 : i < 16 ? 25 : 50;
+            double u = x + away * cos, v = z + away * sin;
             if (Island.Share(u, v, Soil.Turf) + Island.Share(u, v, Soil.Litter) > .08) return true;
         }
         return false;
@@ -87,12 +90,17 @@ internal sealed class Turf
         return mesh;
     }
 
-    private static MultiMesh Cells(int inner, int outer, int tufts, int blades)
+    // The first grid goes on from the close cells. Each wider one begins where the tufts of the one
+    // before it start to go.
+    private static MultiMesh Rings(int radius, int tufts) => Cells(tufts, 0, (Close, radius, 1), (radius / 4, radius, 2), (radius / 4, radius, 4));
+
+    private static MultiMesh Cells(int tufts, int blades, params ReadOnlySpan<(int Inner, int Outer, int Grid)> sets)
     {
-        var offsets = new List<Vector2I>();
-        for (int z = -outer; z <= outer; z++)
-            for (int x = -outer; x <= outer; x++)
-                if (x * x + z * z <= outer * outer && (inner == 0 || x * x + z * z > inner * inner)) offsets.Add(new(x, z));
+        var offsets = new List<Vector3I>();
+        foreach (var (inner, outer, grid) in sets)
+            for (int z = -outer; z <= outer; z++)
+                for (int x = -outer; x <= outer; x++)
+                    if (x * x + z * z <= outer * outer && (inner == 0 || x * x + z * z > inner * inner)) offsets.Add(new(x, z, grid));
         var cells = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -103,7 +111,7 @@ internal sealed class Turf
         for (int i = 0; i < offsets.Count; i++)
         {
             cells.SetInstanceTransform(i, Transform3D.Identity);
-            cells.SetInstanceCustomData(i, new(offsets[i].X, offsets[i].Y, inner > 0 ? 1 : 0, 0));
+            cells.SetInstanceCustomData(i, new(offsets[i].X, offsets[i].Y, offsets[i].Z, 0));
         }
         return cells;
     }

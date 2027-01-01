@@ -77,7 +77,7 @@ The `shaders` suite builds every shader without a renderer. It fails where one a
 tools/godot --audio-driver Dummy --resolution 1920x1080 --script tests/white_spots.gd -- guard trails sea storm
 ```
 
-`outlines` checks that the land keeps its shape while a rider comes closer. A camera looks at a mesa, a broken wall, a lava cliff, a quarry face, a crest and a river bank, and only the rings of the ground move in from 600 m to 20 m. It prints how far each outline lies from its final place and how far it moves from one frame to the next, in pixels of a 1080p picture. Name sights after `--`, add `both` to measure the lean mesh too, and `stills=folder` to keep pictures:
+`outlines` checks that the land keeps its shape while a rider comes closer. A camera looks at a mesa, a broken wall, a lava cliff, a quarry face, a crest and a river bank, and only the rings of the ground move in from 600 m to 20 m. It prints how far each outline lies from its final place and how far it moves from one frame to the next, in pixels of a 1080p picture. Then it looks down on whole places, a quarry, a pit, a canyon and a crater, under a light from the side, and prints which part of the picture looks different from each distance than from 120 m. That finds benches that fold inside a wall, where no outline moves. Name sights after `--`, add `both` to measure the lean mesh too, and `stills=folder` to keep pictures:
 
 ```sh
 tools/godot --audio-driver Dummy --resolution 1280x720 --script tests/outlines.gd -- mesa lava both

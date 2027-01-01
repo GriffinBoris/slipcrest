@@ -115,6 +115,10 @@ sheet_brink={
 "type": "sampler2D",
 "value": ""
 }
+island_walls={
+"type": "sampler2D",
+"value": ""
+}
 sheet_area={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

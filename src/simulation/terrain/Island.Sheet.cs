@@ -30,7 +30,7 @@ internal static partial class Island
     /// <summary>Whether a sheet holds this place. It draws all of its walls itself.</summary>
     internal static bool Sheeted(double x, double z) => Sheeted(x, z, out _, out _);
 
-    private static bool Sheeted(double x, double z, out double u, out double v)
+    internal static bool Sheeted(double x, double z, out double u, out double v)
     {
         foreach (var patch in Patches)
         {
