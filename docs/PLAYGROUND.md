@@ -1,6 +1,6 @@
 # Riding the island
 
-In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 16 starts share the same terrain and tracks.
+In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 17 starts share the same terrain and tracks.
 
 ## Find a line
 

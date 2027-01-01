@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Slipcrest"
-config/version="0.40.0"
+config/version="0.41.0"
 config/icon="res://assets/mark.svg"
 run/main_scene="res://src/main.tscn"
 run/flush_stdout_on_print=true

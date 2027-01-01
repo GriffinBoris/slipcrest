@@ -13,15 +13,16 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.40.0
+## New in 0.41.0
 
-- New places to ride. A gravel pit with a motocross loop, a flooded swamp, three ways down from the rim of the volcano to the sea, a field of hot pools whose geyser throws you into the air, and a narrow ridge trail beside a steep hill climb. Sixteen jumps now sit on the tracks between places. Look for the pale, worn take-offs.
-- The dunes are new. Great, middle and small ones stand under winds that turn from place to place, so their crests curve and fork.
-- Water behaves like water. A shallow creek is crossed at speed in a sheet of spray, deep water beats every engine, and whoever comes down hard dives in instead of bouncing. A long swell now runs around the whole island.
-- Mud is deeper and stickier. A machine sinks in while it stands, the front wheel steers by the wall of its rut, and every machine can power its way out. Ruts are torn and fill with water.
-- Spray is larger and finer, and each ground throws its own. Storms roll past as clouds of dust, with single grains flying by the camera.
-- The geyser, the hot pools, the blowhole and the waterfall have their own sounds.
-- Everyone needs 0.40.0 to ride together.
+- Every machine has the new driving, alone and in split screen. The quads, the sand rail, the UTV and the truck steer, slide, spin donuts and lean by the same rules as the dirt bike, each with its own weight. Leaning in the air now tilts a machine as well, so you can stand it up before you land. Switch it on under **Settings → Driving**. Online rides stay on Classic for now.
+- The dune field is larger. Middle and small dunes fill the flats between the great ones, a new line of dunes runs behind the beach, and the beach with its wreck lies farther out.
+- Two new places. A stone quarry has a haul road, high benches and a flooded pit to jump into. At Fern River Falls the river drops 75 feet into a pool, and a cave behind a thin veil of water leads up into the volcano.
+- Spray follows your speed. It starts at the tire, stays low when you pull away, and grows high, long and wide as you get faster, on every ground and in water.
+- The view holds together. Mesas and cliffs keep their outline from far away, grass and stones reach farther out, lakes and rivers mirror their banks, and the flickering white spots are fixed. When a scene gets heavy, the game now lowers the resolution first and takes detail away last.
+- The great geyser throws torn water that falls back around the vent, and its steam drifts off with the wind.
+- Calloway Climb, Crest Line and both Beach Runs are longer, so there are new best times to set.
+- Everyone needs 0.41.0 to ride together.
 
 ## Play
 
