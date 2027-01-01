@@ -32,6 +32,10 @@ void light(){
 	float open=clamp(rim_visibility,0.,1.),gain=LIGHT_IS_DIRECTIONAL?open*SUN_GAIN:1.;
 	float nl=dot(NORMAL,LIGHT);
 	vec3 lamp=LIGHT_COLOR*(gain*ATTENUATION/PI);
+#ifdef LAID_SOIL
+	// Loose ground that lies on a thing is as warm in a raking light as the ground beside it.
+	lamp*=mix(vec3(1.),.96*mix(vec3(1.,.902,.815),vec3(1.),smoothstep(.018,.54,nl)),LAID_SOIL);
+#endif
 #ifdef THIN_LEAVES
 	// A leaf transmits diffuse light to the shaded side.
 	// Sun caught by the rest of the canopy reaches every leaf as a green fill.
