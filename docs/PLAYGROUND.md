@@ -1,6 +1,6 @@
 # Riding the island
 
-In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 20 starts share the same terrain and tracks.
+In **Single Player** or **Multiplayer → Split screen**, move up from **Free ride** to **Drop zone**. Confirm to open the map and move to a start in any direction. The view beside the map shows each place. Confirm it, then confirm **Free ride**. Left and right on **Drop zone** still step through the starts without opening the map. All 21 starts share the same terrain and tracks.
 
 ## Find a line
 
@@ -9,7 +9,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | Long Beach | Run the hard sand by the water. Read the tide: it covers half the beach every 12 minutes. |
 | The Blow | Climb the highest dunes. Come up to each brink slowly, because the far side drops away. |
 | Glass Lake | Follow the white shore under the trees and splash through the shallows. |
-| Lantern Key | Find the sandbar that joins the lighthouse to the spit at low tide. |
+| Lantern Key | Find the sandbar that joins the lighthouse to the spit at low tide. Or skim over two bars farther east and climb the sand that lies against the cliff. |
 | Heron Flats | Cross the mud beside a still bay. Keep the wheels rolling. |
 | Fern River | Follow the stream up through the wet woods. |
 | The Cauldron | Ride the black beach inside a volcano. |
@@ -26,6 +26,7 @@ In **Single Player** or **Multiplayer → Split screen**, move up from **Free ri
 | The Tamarind | Ride to a ship that broke in two far from the sea. Climb the drift onto her deck, clear the gap between the halves and leave over the bow. Storms shift the sand, so the next time a hold may be open and another ramp may lead up. |
 | Black Spur Mine | Ride on to the first roof from the hill and jump from shed to shed. The street leads every machine through the middle. Go down the covered chute or out over the trestle, and keep rolling. |
 | Lost Plane | Leave the forest track where the trees are broken and hop the logs up the lane. Ride through the hull, turn back behind the nose and take the torn-off wing as a ramp. |
+| Heron Bars | Skim flat out from sandbar to sandbar across the bay, 20 to 70 m of water at a time. The channel in the middle is the widest gap, so wait for a gap in the waves. Whoever sinks rides out through the shallows behind the bars. Each ride begins at mid-tide. The sea covers the bars three minutes later and bares them most nine minutes in. |
 
 ## Places and trails
 
