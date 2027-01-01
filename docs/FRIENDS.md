@@ -57,7 +57,7 @@ Use four-digit Internet rooms for these. The organizer can be any rider. One cha
 
 For **Gate race**, choose a start, ride at least 50 ft and use your bound **Place gate** button. Repeat for up to 16 gates. Use **Undo** to remove the last gate. Finish at least 50 ft past the last gate and at least 100 ft from the start with **Pause → Set finish**. Invite riders and start the countdown.
 
-Race time is capped at 150 seconds. Scores are timed on each rider's machine and shared with the room. These are friendly standings. They grant no credits and leave solo course times alone.
+Race time is capped at 150 seconds. Scores are timed on each rider's machine and shared with the room. These are friendly standings. They leave your solo race times alone.
 
 ### Reopen a camp
 

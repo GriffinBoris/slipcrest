@@ -28,7 +28,7 @@ public partial class Rally : RefCounted
     public const int RESULTS = 4;
     // Opt-in room events. The marker owner announces the course and the
     // countdown. Every rider clocks their own run at physics rate. Scores are
-    // for friendly competition only and cannot grant credits or edit saves.
+    // for friendly competition only and cannot edit saves.
     public const int MAGIC = 0x314353ff;
     public const int SIZE = ChallengeSession.Bytes;
     public const double RATE = .235;

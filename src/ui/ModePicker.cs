@@ -17,9 +17,7 @@ public partial class ModePicker : RefCounted
         "Ride",
         "Dune sprint",
         "Freestyle",
-        "Half-mile drag",
-        "Build a course",
-        "Custom race"
+        "Half-mile drag"
     } + ACTIONS;
     public static readonly GArray SPLIT = new GArray
     {
@@ -28,8 +26,6 @@ public partial class ModePicker : RefCounted
         "Freestyle",
         "Follow the leader",
         "Half-mile drag",
-        "Build a course",
-        "Custom race",
         "Tow rescue"
     } + ACTIONS;
     public static readonly GDict SUBTITLE = new GDict
@@ -38,8 +34,6 @@ public partial class ModePicker : RefCounted
         ["Dune sprint"] = "5 gates",
         ["Freestyle"] = "60 seconds",
         ["Half-mile drag"] = "Standing start",
-        ["Build a course"] = "Place gates",
-        ["Custom race"] = "Saved route",
         ["Follow the leader"] = "Chase the trail"
     };
 
@@ -76,11 +70,6 @@ public partial class ModePicker : RefCounted
         return items[target].AsString();
     }
 
-    public static bool locked(RideGame g, string id)
-    {
-        return id == "Custom race" && g.@event.saved_course.Length == 0;
-    }
-
     public static int activity(string id)
     {
         return id == "Ride" ? RideEvents.FREE : RideEvents.NAMES.IndexOf(id);
@@ -91,10 +80,6 @@ public partial class ModePicker : RefCounted
         if (kind == RideEvents.FREE && g.layout == 0)
         {
             return "Explore at your own pace. Set your vehicle and starting point in Ride setup.";
-        }
-        if (kind == RideEvents.BUILD)
-        {
-            return "Drive your line and place at least two gates. Pause to save and race your course.";
         }
         return RideEvents.HELP[kind].AsString();
     }
@@ -114,21 +99,18 @@ public partial class ModePicker : RefCounted
             ui.DrawLine(p + new Vector2(-18, 13), p + new Vector2(19, 13), col, 2.0f, true);
             ui.Call("disc", p + new Vector2(-10, -14), 4.0, col);
         }
-        else if (id == "Dune sprint" || id == "Custom race")
+        else if (id == "Dune sprint")
         {
             ui.DrawLine(p + new Vector2(-12, 17), p + new Vector2(-12, -16), col, 3.0f, true);
             for (int j = 0; j < 3; j++)
             {
                 for (int k = 0; k < 4; k++)
                 {
-                    if ((j + k) % 2 == 0 || id == "Dune sprint")
-                    {
-                        ui.Call("box", p.X - 12 + k * 7, p.Y - 15 + j * 6, 7, 6, col);
-                    }
+                    ui.Call("box", p.X - 12 + k * 7, p.Y - 15 + j * 6, 7, 6, col);
                 }
             }
         }
-        else if (id == "Build a course" || id == "Tow rescue")
+        else if (id == "Tow rescue")
         {
             Vector2 a = p + new Vector2(-14, 12);
             Vector2 b = p + new Vector2(14, -12);
@@ -174,13 +156,12 @@ public partial class ModePicker : RefCounted
         {
             string id = items[i].AsString();
             bool active = id == selected;
-            bool unavailable = locked(g, id);
             bool wide = i >= paired;
             double x = 79.0 + (wide ? 0 : 344.0 * (i % 2));
             double top = y + pitch * (wide ? i - paired / 2 : i / 2);
             double w = wide ? 678.0 : 334.0;
             string title = id == "Ride" ? "Free ride" : id;
-            string description = unavailable ? "Save a course first" : SUBTITLE.GetValueOrDefault(id, "").AsString();
+            string description = SUBTITLE.GetValueOrDefault(id, "").AsString();
             if (id == "Ride") description = start;
             ui.Call("box", x, top, w, pitch - 6, active ? ui.Get("ORANGE").AsColor() : plate);
             // Taller tiles keep the icon and both lines in the middle.
@@ -190,8 +171,8 @@ public partial class ModePicker : RefCounted
                 description = "Pull your partner free";
                 ui.Call("txt", new Vector2((float)(x + w - 31), (float)(line + 43)), "‹   " + g.value(id) + "   ›", 23, active ? ink : cyan, ui.Get("body").As<Font>(), 2);
             }
-            icon(ui, new Vector2((float)(x + 43), (float)(line + 31)), id, active ? ink : (unavailable ? muted : cyan));
-            ui.Call("txt", new Vector2((float)(x + 81), (float)(line + 30)), title.ToUpperInvariant(), 30, active ? ink : unavailable ? muted : white, ui.Get("DISPLAY").As<Font>());
+            icon(ui, new Vector2((float)(x + 43), (float)(line + 31)), id, active ? ink : cyan);
+            ui.Call("txt", new Vector2((float)(x + 81), (float)(line + 30)), title.ToUpperInvariant(), 30, active ? ink : white, ui.Get("DISPLAY").As<Font>());
             ui.Call("txt", new Vector2((float)(x + 82), (float)(line + 51)), description, 18, active ? ink : muted);
         }
         y += 423.0;
@@ -206,21 +187,17 @@ public partial class ModePicker : RefCounted
         if (kind >= 0)
         {
             hint = explain(g, kind);
-            if (locked(g, selected))
-            {
-                hint = "Choose Build a course and save a route on this landscape to unlock the race.";
-            }
         }
         if (selected == "Drop zone") hint = Places.Get(g.site).Guide;
         if (selected == "Ride") hint = $"Start at {start}.  {{up}}  changes the drop zone.";
         ui.Call("legend", new Vector2(87, s.Y - 105), hint, 21, ui.Get("PAPER").AsColor(), 0, 3);
-        string help = kind < 0 || locked(g, selected) ? "{ok}  Select" : "{ok}  Ride";
+        string help = kind < 0 ? "{ok}  Select" : "{ok}  Ride";
         if (selected == "Drop zone") help = "{sides}  Change drop       {ok}  Open map";
         else if (selected == "Tow rescue")
         {
             help += "       {sides}  Distance";
         }
-        else if (kind >= 0 && !locked(g, selected))
+        else if (kind >= 0)
         {
             help += "       {next}  Ride setup";
         }

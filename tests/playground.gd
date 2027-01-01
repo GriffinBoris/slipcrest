@@ -70,6 +70,12 @@ func run():
 	expect(g.activity == spec.RideEventsSprint, "choose the sprint")
 	select_item(g, "Ride")
 	expect(ev.is_race() and ev.course.size() == 5, "sprint gates")
+	var gate: Vector2 = ev.course[0]
+	var on: Vector2 = ev.heading(0)
+	expect(RaceSessionApi.Crossed(gate, on, ev.width, gate - on, gate + on), "count a gate crossed forwards")
+	expect(not RaceSessionApi.Crossed(gate, on, ev.width, gate + on, gate - on), "reject reverse crossing")
+	var aside: Vector2 = gate + on.orthogonal() * 35.
+	expect(not RaceSessionApi.Crossed(gate, on, ev.width, aside - on, aside + on), "reject outside flags")
 	drive(g, 1.)
 	expect(g.riders[0].v.is_zero_approx() and ev.clock == 0., "hold until green")
 	g.pause_ride()
@@ -80,7 +86,7 @@ func run():
 	for tick in 60 * 120:
 		if ev.ended: break
 		g.advance(DT, [toward(g.riders[0], ev.course[ev.run[0].next], 14.)])
-	expect(ev.ended and ev.run[0].next == 5 and ev.credits == 125, "solo sprint pays on finish")
+	expect(ev.ended and ev.run[0].next == 5 and ev.run[0].finished > 0., "solo sprint ends at the last gate")
 	print("Sprint  ", ev.message)
 	var best: float = ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.)
 	g.press(-2, "reset")
@@ -103,7 +109,7 @@ func run():
 	select_item(g, "Ride")
 	g.press(-3, "ok")
 	drive(g, 27.)
-	expect(g.active == 2 and g.layout == 2 and ev.credits == 325, "split drag pays both finishers")
+	expect(g.active == 2 and g.layout == 2 and ev.ended, "split drag ends with both")
 	expect(ev.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best, "each route keeps its record")
 	print(
 		"Airstrip  ",
@@ -153,45 +159,10 @@ func run():
 		g.advance(DT, [GO, [1., 0., steer, 0., 0., false]])
 		if ev.ended:
 			break
-	expect(ev.ended and ev.run[1].next == 10 and ev.last_score > 0, "follow both through 10 flags")
+	expect(ev.ended and ev.run[1].next == 10 and ev.message == "TRAIL COMPLETE", "follow both through 10 flags")
 	print("Follow  ", ev.message, "  ", ev.run[0].next, "  ", ev.run[1].next)
 	g.garage()
 	g.layout = 0
-	g.activity = spec.RideEventsBuild
-	select_item(g, "Ride")
-	g.press(-2, "gate")
-	expect(ev.course.is_empty(), "reject accidental start tap")
-	drive(g, 2.75)
-	g.press(-2, "gate")
-	expect(ev.course.size() == 1 and not ev.save_course(), "require two gates")
-	g.press(-2, "undo")
-	expect(ev.course.is_empty(), "undo gate")
-	g.press(-2, "gate")
-	drive(g, .85)
-	g.press(-2, "gate")
-	if ev.course.size() < 2:
-		drive(g, 2.7)
-		g.press(-2, "gate")
-	expect(ev.course.size() == 2, "two real placements")
-	if ev.course.size() == 2:
-		var gate: Vector2 = ev.course[0]
-		expect(
-			not ev.crossed(0, gate + Vector2(0, 1), gate - Vector2(0, 1)), "reject reverse crossing"
-		)
-		expect(
-			not ev.crossed(0, gate + Vector2(35, -1), gate + Vector2(35, 1)), "reject outside flags"
-		)
-		g.pause_ride()
-		select_item(g, "Save and race")
-		expect(ev.kind == spec.RideEventsCustom and ev.course.size() == 2, "saved course becomes active")
-		drive(g, 13.)
-		expect(ev.ended and ev.run[0].finished > 0., "complete saved race")
-		var route: String = ev.record_for(spec.RideEventsCustom)
-		expect(ev.records.has(route), "the garage finds the time of the saved race")
-		ev.origin += Vector2(0., -20.)
-		ev.save_course()
-		expect(ev.record_for(spec.RideEventsCustom) != route and not ev.records.has(route), "another route starts without it")
-	g.garage()
 	g.activity = spec.RideEventsFree
 	select_item(g, "Weather", "left")
 	expect(g.weather == 5 and g.value("Weather") == "Day cycle", "wrap to the solar cycle")
@@ -207,9 +178,6 @@ func run():
 	expect(g.mode == spec.RideGameModeWalk, "inspect vehicle")
 	g.press(-2, "back")
 	expect(g.mode == spec.RideGameModeShop, "leave showroom")
-	var earned: int = ev.credits
-	select_item(g, "Badges")
-	expect(ev.credits == earned - 300 and g.trophies == 1, "spend earned credits")
 	select_item(g, "Done")
 	select_item(g, "Ride")
 	expect(g.riders[0].manual, "manual equipped")
@@ -246,7 +214,6 @@ func run():
 		)
 		expect(g.rescue.finished, "rescue route %d" % distance)
 		g.garage()
-	var bank: int = g.event.credits
 	g.demo = false
 	g.save_stats()
 	g.demo = true
@@ -256,19 +223,12 @@ func run():
 	root.add_child(g)
 	g.demo = true
 	expect(
-		g.weather == 3 and g.trims[0][0] == [1, 4, 1, 1] and g.trophies == 1,
+		g.weather == 3 and g.trims[0][0] == [1, 4, 1, 1],
 		"persistent trim and climate"
 	)
-	expect(
-		(
-			g.event.credits == bank
-			and g.event.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best
-			and g.event.saved_course.size() == 3
-		),
-		"persistent rewards and route"
-	)
+	expect(g.event.records.get(RideEventsApi.record_key(spec.RideEventsSprint), 0.) == best, "persistent records")
 	g.free()
-	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsCustom), RideEventsApi.record_key(spec.RideEventsDrag)]:
+	for key in [RideEventsApi.record_key(spec.RideEventsSprint), RideEventsApi.record_key(spec.RideEventsDrag)]:
 		DirAccess.remove_absolute(
 			ProjectSettings.globalize_path(profile.get_basename() + "-ghost-" + str(key) + ".dat")
 		)

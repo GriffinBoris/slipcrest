@@ -72,8 +72,6 @@ func mode_picker():
 		if g.layout:
 			break
 		expect(not reached.has("Follow the leader"),"solo hides two-rider modes")
-		choose(g,"Custom race")
-		expect(g.mode == spec.RideGameModeGarage and g.status_time>0.,"no accidental launch of an empty race")
 		g.cursor = g.rows().find("Ride")
 		g.press(-2,"right")
 		g.press(-2,"next_tab")
@@ -131,7 +129,7 @@ func course_map():
 	key.keycode = KEY_M
 	key.physical_keycode = KEY_M
 	key.pressed = true
-	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsDrag,spec.RideEventsBuild,spec.RideEventsStyle]:
+	for mode in [spec.RideEventsFree,spec.RideEventsSprint,spec.RideEventsDrag,spec.RideEventsStyle]:
 		g.activity=mode
 		g.launch()
 		var m=g.riders[0]
@@ -247,7 +245,6 @@ func menu_and_map():
 	atlas.step(g,DT)
 	expect(m.cutout==0. and m.wheels[0].bend==0. and m.wheels[-1].tread_loss==0. and m.damage==0.,"automatic service")
 	expect(atlas.caches.size()==6,"six salvage sites")
-	var old: int = g.event.credits
 	m.spawn(atlas.caches[0])
 	m.grounded = true
 	m.last_air = 1.6
@@ -256,7 +253,7 @@ func menu_and_map():
 	for i in 2:
 		atlas.sample = 0.
 		atlas.step(g,DT)
-	expect(atlas.parts==1 and g.event.credits==old+135,"daily and salvage rewards once")
+	expect(atlas.parts==1 and atlas.daily==atlas.day,"daily flight and salvage are kept")
 	atlas.save(cfg)
 	var restored := Atlas.new()
 	restored.load_data(cfg)
@@ -279,7 +276,6 @@ func rescue():
 			g.advance(DT,[[0.,0.,0.,0.,0.,false]])
 		g.press(-2,"tow")
 		expect(g.tow.attached,"attach at the recovery site")
-		var old: int = g.event.credits
 		if g.tow.attached:
 			g.pause_ride()
 			choose(g,"Winch")
@@ -290,7 +286,7 @@ func rescue():
 					break
 			if atlas.stranded:
 				print("Recovery diagnostic ",g.status," bogged ",atlas.stranded.bogged," distance ",RideAtlasApi.flat(atlas.stranded).distance_to(atlas.origin))
-			expect(not atlas.stranded and not g.tow.attached and atlas.calls==1 and g.event.credits==old+125,"tow 60 ft under own power")
+			expect(not atlas.stranded and not g.tow.attached and atlas.calls==1,"tow 60 ft under own power")
 	g.garage()
 	g.free()
 

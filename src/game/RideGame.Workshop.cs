@@ -99,7 +99,7 @@ public partial class RideGame
         }
         else if (label == "Drop zone")
         {
-            return activity == RideEvents.CUSTOM ? "Saved course" : place_name(CourseSite);
+            return place_name(CourseSite);
         }
         else if (label == "Driving")
         {
@@ -171,27 +171,6 @@ public partial class RideGame
                 rigs[0].As<VehicleRig>().sync();
             }
             bay.walk_start();
-            return;
-        }
-        else if (label == "Badges")
-        {
-            int cost = (trophies + 1) * 300;
-            if (trophies == 3)
-            {
-                notify_user("All three workshop trophies earned");
-            }
-            else if (@event.credits >= cost)
-            {
-                @event.credits -= cost;
-                trophies += 1;
-                bay.award(trophies);
-                save_stats();
-                notify_user("New trophy on the workshop shelf");
-            }
-            else
-            {
-                notify_user(string.Format(CultureInfo.InvariantCulture, "Earn {0} more credits from events", cost - @event.credits));
-            }
             return;
         }
         else if (TRIM.Contains(label))

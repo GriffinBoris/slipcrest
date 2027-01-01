@@ -191,7 +191,7 @@ func menu(s: Vector2, paused: bool):
 		else:
 			hint = "Set a waypoint for this ride." if game.session.playing else "Pin a stop, find salvage or fast travel to a drop."
 	elif list[game.cursor] == "Recovery call":
-		hint = "Find a stranded quad and tow it 60 ft for 125 CR."
+		hint = "Find a stranded quad and tow it 60 ft."
 	elif list[game.cursor] == "Winch":
 		hint = "Reel the strap in at low speed. It stops when the line is tight."
 	elif list[game.cursor] == "Sandworms":
@@ -261,15 +261,6 @@ func specs(s: Vector2):
 		hint = "Manual   •   D-pad up / down to shift, hold R3 for clutch."
 	elif chosen == "Walk around":
 		hint = "Look at your vehicle from any side."
-	elif chosen == "Badges":
-		hint = (
-			"Workshop collection complete."
-			if game.trophies >= 3
-			else (
-				"Buy trophy %d for %d CR   •   %d CR available"
-				% [game.trophies + 1, 300 * (game.trophies + 1), game.event.credits]
-			)
-		)
 	elif chosen == "Exhaust":
 		hint = "Choose the exhaust note for this machine."
 	elif chosen == "Restore stock":
@@ -620,16 +611,11 @@ func contest(i: int, size: Vector2):
 			"THROUGH ALL FIVE GATES",
 			"DRIFT AND LAND TRICKS",
 			"LEAD THE WAY" if not i else "FOLLOW P1'S FLAGS",
-			"",
-			"HIT EVERY GATE",
 			"HALF MILE   /   STANDING START"
 		][e.kind]
 	elif e.ended:
 		label = e.message
-		detail = "+%d CR    /    %s   RETRY" % [e.last_score, game.controls.hint(game.controls.slots[i], "reset")]
-	elif e.kind == hud_labels.RideEventsBuild:
-		label = "%02d / 24   GATES" % e.course.size()
-		detail = "P1   %s   PLACE   •   PAUSE TO SAVE" % game.controls.hint(game.controls.slots[0], "gate")
+		detail = "%s   RETRY" % game.controls.hint(game.controls.slots[i], "reset")
 	elif e.kind == hud_labels.RideEventsStyle:
 		label = "%d PTS    /    %02d S" % [roundi(r.score), maxi(0, ceili(e.limit - e.clock))]
 		detail = r.tricks if r.flash > 0. else "DRIFT  •  WHEELIE  •  LAND A TRICK"
@@ -647,7 +633,7 @@ func contest(i: int, size: Vector2):
 		var angle := facing.angle_to(delta)
 		var gates: int = hud_labels.RideEventsFlags if e.kind == hud_labels.RideEventsFollow else e.course.size()
 		label = "%02d / %02d    •    %d FT" % [r.next + 1, gates, feet]
-		var clock: float = e.clock if e.limit <= 0 else maxf(0., e.limit - e.clock)
+		var clock := maxf(0., e.limit - e.clock)
 		detail = "%.2f S" % clock
 		if e.record_id in e.records:
 			detail += "    /    BEST  %.2f S" % e.records[e.record_id]

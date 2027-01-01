@@ -127,7 +127,7 @@ func page():
 	var name: String = game.home.page
 	for row in game.home.items(game):
 		if row == "Tow rescue":
-			await step(name + "/" + row, "down", "Custom race")
+			await step(name + "/" + row, "down", "Half-mile drag")
 			for i in 3:
 				await step("Rescue/%d" % i, "right")
 			await step("Leave rescue", "down")

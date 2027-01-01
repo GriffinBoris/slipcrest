@@ -96,7 +96,6 @@ public partial class RideGame : Node
     public GarageBay bay = new GarageBay();
     public Workshop pit = new Workshop();
     public int menu_pad = RideControls.LEFT;
-    public int trophies = 0;
     public GArray rescue_times = new GArray { 0.0, 0.0, 0.0 };
     public string event_profile = "";
     public int rescue_length = 0;
@@ -308,7 +307,6 @@ public partial class RideGame : Node
             }
             @event.restore(config);
             weather = Math.Clamp(config.GetValue("game", "weather", 0).AsInt32(), 0, WEATHER.Count - 1);
-            trophies = Math.Clamp(config.GetValue("playground", "badges", 0).AsInt32(), 0, 3);
             int savedSite = config.GetValue("game", "site", 0).AsInt32();
             site = savedSite == MARKED ? MARKED : Places.Get(savedSite).Id;
             high = config.GetValue("game", "high", true).AsBool();
@@ -432,7 +430,6 @@ public partial class RideGame : Node
             }
         }
         config.SetValue("game", "weather", weather);
-        config.SetValue("playground", "badges", trophies);
         @event.store(config);
         config.SetValue("game", "worms", worms);
         config.SetValue("stats", "air", best);

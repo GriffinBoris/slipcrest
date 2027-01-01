@@ -13,7 +13,6 @@ public partial class HudLabels : RefCounted
     public int MachineUtv => Machine.UTV;
     public int RideControlsLeft => RideControls.LEFT;
     public int RideControlsRight => RideControls.RIGHT;
-    public int RideEventsBuild => RideEvents.BUILD;
     public int RideEventsDrag => RideEvents.DRAG;
     public int RideEventsFlags => RideEvents.FLAGS;
     public int RideEventsFollow => RideEvents.FOLLOW;

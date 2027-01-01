@@ -25,7 +25,7 @@ public partial class RideMenu : RefCounted
                 return new GArray { "Back to workshop" };
             }
             GArray parts = g.layout != 0 ? new GArray { "Rider" } : new GArray();
-            return parts + new GArray { "Vehicle" } + RideGame.PARTS + RideGame.TRIM + new GArray { "Build slot", "Performance lab", "Rider log", "Walk around", "Badges", "Restore stock", "Done" };
+            return parts + new GArray { "Vehicle" } + RideGame.PARTS + RideGame.TRIM + new GArray { "Build slot", "Performance lab", "Rider log", "Walk around", "Restore stock", "Done" };
         }
         if (g.mode == RideGame.Mode.PAUSE)
         {
@@ -39,7 +39,6 @@ public partial class RideMenu : RefCounted
     internal static List<Page> paused(RideGame g)
     {
         var room = g.session.playing ? g.session as RoomRide : null;
-        bool building = g.@event.kind == RideEvents.BUILD;
         bool free = !g.session.playing && !g.training && g.@event.kind == RideEvents.FREE;
         var ride = new GArray { "Resume", "Island map" };
         if (room != null)
@@ -49,7 +48,7 @@ public partial class RideMenu : RefCounted
         }
         if (free && g.active == 2) ride += new GArray { "Swap P1", "Swap P2" };
         else if (free || g.session.playing) ride.Add("Swap vehicle");
-        ride.Add(g.session.playing ? "Restart line" : g.training ? "Retry rescue" : building ? "Reset course" :
+        ride.Add(g.session.playing ? "Restart line" : g.training ? "Retry rescue" :
             g.@event.timed() ? "Retry event" : "Restart line");
         if (g.riders.Any(item => item.As<Machine>().wear)) ride.Add("Service vehicle");
         if (free && g.tow.attached) ride.Add("Winch");
@@ -61,7 +60,6 @@ public partial class RideMenu : RefCounted
         }
 
         if (g.training) ride.Add("Swap roles");
-        else if (building) ride.Add("Save and race");
         else if (!g.@event.timed()) ride.Add("Mark start");
         else if (g.@event.is_race() && g.active == 1) ride.Add("Ghost");
         ride.Add("Replay / Photo");

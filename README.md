@@ -44,7 +44,7 @@ Open **Single Player**. From **Free ride**, press **↑** for **Drop zone** and 
 
 ## Rides and events
 
-Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Build a course**, place gates with D-pad right or **F** and save from the pause menu. Choose **Custom race** to run your course. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
+Race **Dune sprint** or compare a standing half mile on the old airstrip at **Kite Field**. In **Freestyle**, link slides, wheelies and airborne tricks. In the air the controls only shift your weight and tilt the vehicle. Hold the rear brake together with a direction to throw it into a flip, spin or whip. Release the controls before landing to let Assisted air steering help level the vehicle.
 
 **Pause → Settings → Driving** switches every machine between the classic and the new driving physics, also in the middle of a slide. In the new one the stick is the angle of the front wheels at any speed, the drift button is the rear brake, and leaning and steering turn a machine in the air without a button. Leaning back or forward flips the bike and the quads. The heavy machines only tip their nose. Steering tilts a machine and swings its nose round, so steer away from the side it hangs to and it comes upright. Let go and the turn fades. Online rides stay on Classic.
 
@@ -72,7 +72,7 @@ These are the defaults. Each keyboard layout has its own bindings. Gamepads shar
 | Recover in place | Y | R | O |
 | Manual shift down / up | D-pad down / up | 1 / 2 | [ / ] |
 | Manual clutch | Hold right stick button | G | Period |
-| Place / undo gate as rider one | D-pad right / left | F / Backspace | Backslash / Delete |
+| Place / undo gate in a room race | D-pad right / left | F / Backspace | Backslash / Delete |
 | Toggle instruments | View | H | Keypad 0 |
 | Pause | Menu | Esc | Esc |
 | Confirm / join | A | Enter or Space | M |

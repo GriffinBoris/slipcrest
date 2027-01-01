@@ -1,6 +1,5 @@
 #nullable disable
 using Godot;
-using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using Slipcrest.Camera;
 
@@ -12,7 +11,6 @@ public partial class GarageBay : Node3D
     public static readonly Color DARK = new Color("1e2831");
     public static readonly Color ORANGE = new Color("ff4f14");
     public static readonly Color WHITE = new Color("f4edde");
-    public GArray medals = new GArray();
     public GDict mats = new GDict();
     public Vector3 eye = Vector3.Zero;
     public double turn = 0.0;
@@ -109,17 +107,6 @@ public partial class GarageBay : Node3D
                 block(new Vector3(-4.823f, (float)(.25 + .2 * j), (float)z), new Vector3(.041f, .023f, 1.12f), WHITE);
             }
         }
-        for (int k = 0; k < 3; k++)
-        {
-            Vector3 center = new Vector3(-5.22f, 1.23f, (float)(.66 - k * .66));
-            medals.Add(new GArray
-            {
-                block(center, new Vector3(.23f, .092f, .32f), DARK),
-                block(center + Vector3.Up * .2f, new Vector3(.06f, .39f, .11f), new Color("eca746")),
-                block(center + Vector3.Up * .44f, new Vector3(.11f, .19f, .19f), new Color("ffca57"), true)
-            });
-            medals[k].AsGodotArray()[2].As<Node3D>().Rotation = medals[k].AsGodotArray()[2].As<Node3D>().Rotation with { X = (float)(Math.PI / 4.0) };
-        }
         foreach (double z in new double[] { -3.0, 3.0 })
         {
             OmniLight3D light = new OmniLight3D();
@@ -129,18 +116,6 @@ public partial class GarageBay : Node3D
             light.OmniRange = 10.0f;
             light.ShadowEnabled = true;
             AddChild(light);
-        }
-    }
-
-    public void award(int count)
-    {
-        for (int k = 0; k < medals.Count; k++)
-        {
-            foreach (Variant partValue in medals[k].AsGodotArray())
-            {
-                Node3D part = partValue.As<Node3D>();
-                part.Visible = k < count;
-            }
         }
     }
 
