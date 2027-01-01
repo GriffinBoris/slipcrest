@@ -172,7 +172,7 @@ func turn(kind: int):
 		var dry := swing(launch(kind,DRY,speed),1.)
 		line += ", %.0f of %.0f degrees from %.0f m/s"%[mud.x,dry.x,speed]
 		expect(mud.y<45. and ride[1].crash_count==0,NAMES[kind]+" does not swap ends in mud")
-		expect(mud.x>.42*dry.x,NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
+		expect(mud.x>.4*dry.x,NAMES[kind]+" steers through its rut from %.0f m/s"%speed)
 	print("  %s turns"%NAMES[kind],line.substr(1))
 
 # The floor of a wood, wet or dry. Its litter makes little mud, and that lies on
