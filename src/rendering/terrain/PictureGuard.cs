@@ -20,7 +20,8 @@ public partial class PictureGuard : CompositorEffect
             _shader = _device.ShaderCreateFromSpirV(GD.Load<RDShaderFile>("res://shaders/picture_guard.glsl").GetSpirV());
             _pipeline = _device.ComputePipelineCreate(_shader);
         }
-        var buffers = (RenderSceneBuffersRD)renderData.GetRenderSceneBuffers();
+        // Let go of it here. The garbage collector would do so on a thread that may not free the pictures of a closed view.
+        using var buffers = (RenderSceneBuffersRD)renderData.GetRenderSceneBuffers();
         Vector2I size = buffers.GetInternalSize();
         if (size.X == 0 || size.Y == 0) return;
         long list = _device.ComputeListBegin();

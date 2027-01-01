@@ -105,7 +105,7 @@ void vertex(){
 	// too wide for a wake, so only the light shows the relief of one.
 	sea_point=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	Land land=land_at(sea_point.xz);
-	wind_slope=vec3(0.,0.,1.);
+	wind_slope=vec3(NORMAL.xz/max(.3,NORMAL.y),1.);
 	conditions=vec2(clamp(land.soft.z+.6*land.soft.w+.4*land.soft.y,0.,1.),0.);
 	seaward=vec2(0.);
 	exposure=0.;
@@ -241,14 +241,16 @@ void fragment(){
 		wave.slope=wave.slope.x*seaward+wave.slope.y*ALONG;
 	}
 #endif
+	// Whoever looks up at a wave has no bed behind it, and behind a stream that comes down a
+	// hill the bed lies higher than the water. Its own depth counts then.
+	float uphill=smoothstep(-.12,0.,-dot(VIEW,up));
 #ifdef STANDING_WATER
+	if(uphill>0.)depth=mix(depth,min(thickness,max(0.,sea_point.y-bed(p))),uphill);
 	float column=depth;
 #else
-	// Whoever looks up at a wave has no bed behind it. Its own water counts then.
 #ifdef BREAKER
 	shelf_y=strand.w;
 #endif
-	float uphill=smoothstep(-.12,0.,-dot(VIEW,up));
 	float column=max(0.,sea_point.y-shelf_y);
 	depth=mix(depth,min(thickness,column),uphill);
 #ifdef BREAKER

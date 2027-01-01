@@ -77,7 +77,6 @@ public partial class DesertSky : Node3D
     private MeshInstance3D _wall;
     private ShaderMaterial _dust;
     public bool shimmer = true;
-    public double budget = 1.0;
     public const double DUSK_LENGTH = 180.0;
     public double dusk_time = 0.0;
     public double sky_stamp = -1.0;
@@ -239,7 +238,6 @@ public partial class DesertSky : Node3D
         env.SsaoEnabled = env.SsilEnabled = _bounce > 0 || _bounceGoal > 0;
         env.SsaoIntensity = (float)(3.05 * _bounce);
         env.SsilIntensity = (float)(1.11 * _bounce);
-        if (!env.SsaoEnabled) env.VolumetricFogEnabled = false;
         // Baked horizons take over beyond the cascades. The short map has two of them.
         bool two = _reach <= NearShadows;
         key.DirectionalShadowMode = two ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Parallel4Splits;
@@ -369,21 +367,6 @@ public partial class DesertSky : Node3D
             double pulse = Math.Sin(.68 * storm_time + 1.7 * Math.Sin(.22 * storm_time));
             env.FogDensity = (float)(Dusty.Density * (1.0 + .224 * pulse));
             key.LightEnergy = (float)(Energy[index] * (1.0 - .17 * pulse));
-        }
-        // Use near-field light shafts only in suspended dust and night air.
-        // Distant extinction remains governed by the horizon fog.
-        double thickness = Math.Max(veil, index == 3 ? 1.0 : (lamp_needed ? .14 : 0.0));
-        bool fog = env.SsaoEnabled && budget >= .82 && thickness > .01;
-        if (env.VolumetricFogEnabled != fog)
-        {
-            env.VolumetricFogEnabled = fog;
-        }
-        if (fog)
-        {
-            env.VolumetricFogLength = 105.0f;
-            env.VolumetricFogDensity = (float)(.0022 * thickness * _bounce);
-            env.VolumetricFogAlbedo = new Color("bcd3ea").Lerp(new Color("ffca93"), (float)thickness);
-            env.VolumetricFogAnisotropy = .43f;
         }
         _air(terrain);
     }
