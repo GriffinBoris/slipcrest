@@ -149,10 +149,11 @@ public partial class VehicleDynamics
                 if (!paved) friction *= sand.Grip(center.X, center.Z, wash);
                 double edge = w.front ? handling.Edge : Mix(handling.Tail, handling.Loose, _lever);
                 // An axle that comes up on one side stands on the outer edge of a tire, and that
-                // slides. How far the body leans on its springs is no matter.
+                // slides. How far the body leans on its springs is no matter, nor how steep the rut
+                // is that the tire cuts itself. With that in it, a slide let go and bit by turns.
                 if (handling.Fold > 0)
                 {
-                    double leant = basis.X.Dot(n) + (w.front ? nose : tail) / (2 * Abs(w.anchor.X));
+                    double leant = basis.X.Dot(plane) + (w.front ? nose : tail) / (2 * Abs(w.anchor.X));
                     edge *= Exp(-handling.Fold * leant * leant);
                 }
                 // Spinning, a buried tread throws the sand it stands in behind it.

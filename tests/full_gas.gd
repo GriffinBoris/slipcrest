@@ -2,6 +2,7 @@ extends SceneTree
 # Full gas and nothing else, up to the strongest parts in the workshop. The nose goes light
 # and may skim over the sand. It does not stand up by itself, and the machine still steers.
 const Hill = preload("res://tests/fixtures/HillDriveHill.cs")
+const Sand = preload("res://src/simulation/terrain/Sand.cs")
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 const DT := 1. / 120.
 const NAMES := ["MX 450", "ATV 700", "Sand Rail", "Dune Twin", "Turbo UTV", "Trophy Truck"]
@@ -12,6 +13,17 @@ const BUILDS := {
 	"race build, unlimited, paddles": [[1, 4, 4, 0, 0], [0, 0, 0, 0, 0, 0, false, 0, 0, 0]],
 	"race build, unlimited, deep paddles, turbo, short gears": [[1, 4, 4, 0, 0], [1, 1, 0, 0, 0, 2, false, 0, 0, 0]],
 	"big bore, unlimited, deep paddles, turbo, tall gears": [[1, 3, 4, 0, 0], [1, 2, 0, 0, 0, 2, false, 0, 0, 0]]}
+# The cages at speed: the machine, its parts and the rest of its equipment, then what the front
+# tires keep of their load at least, how far the nose comes up at most, in degrees, and how
+# much wider a bend gets on full gas.
+const CAGES := [
+	["plush, race build, unlimited, paddles", 2, [1, 4, 4, 1, 0], [], .85, 4., 1.35],
+	["as it comes", 2, [0, 0, 0, 0, 0], [], .85, 4., 1.35],
+	["as it comes", 4, [0, 0, 0, 0, 0], [], .85, 4., 1.35],
+	["paddles", 5, [1, 0, 0, 0, 0], [], .85, 4., 1.35],
+	["the strongest parts", 2, [1, 4, 4, 0, 0], [1, 1, 0, 0, 0, 2, false, 0, 0, 0], .5, 7., 1.6],
+	["the strongest parts", 4, [1, 4, 4, 0, 0], [1, 1, 0, 0, 0, 2, false, 0, 0, 0], .3, 7., 1.6],
+	["the strongest parts", 5, [1, 4, 4, 0, 0], [1, 1, 0, 0, 0, 2, false, 0, 0, 0], .4, 7., 1.6]]
 var checks := 0
 var failures := 0
 
@@ -29,6 +41,11 @@ func _initialize():
 		comes_down(kind)
 	for kind in [0, 1, 3]:
 		lifts(kind)
+	for cage in CAGES:
+		stays_low(cage)
+		steers(cage)
+	for cage in CAGES.slice(0, 4):
+		turns_in(cage)
 	print("Full gas: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
 
@@ -99,3 +116,107 @@ func lifts(kind: int):
 		expect(ride.up > .8, kind, "on %.2f with the stick back the front is up for %.1f s" % [loose, ride.up])
 		ride = run(kind, "race build, unlimited, paddles", 0., loose, 8., -1.)
 		expect(ride.over, kind, "on %.2f with the stick all the way back the nose comes up by %.2f m" % [loose, ride.high])
+
+
+func cage(what: Array, bed, mph: float):
+	var m = MachineApi.Create(bed, what[1], what[2])
+	if what[3]: m.equip(what[3])
+	m.spawn(Vector2.ZERO, 0.)
+	m.parked = false
+	going(m, mph)
+	return m
+
+
+func going(m, mph: float):
+	var pace := mph * .44704
+	m.v = m.basis.z * pace
+	m.gear = 6 if pace > 32. else 4 if pace > 14. else 2
+	for w in m.wheels: w.speed = pace / w.radius
+
+
+func flat(grade := 0.):
+	var bed := Hill.new()
+	bed.grade = grade
+	bed.loose = .82
+	bed.reseed(0)
+	return bed
+
+
+func bow(m) -> float:
+	return m.wheels[0].force + m.wheels[1].force
+
+
+# From a stand to 90 mph, on the flat and up a slope of a fifth. Every mph above 50 counts alike.
+func stays_low(what: Array):
+	var still = cage(what, flat(), 0.)
+	for i in 200: still.step(DT, 0., 0., 0., 0., 0., false)
+	for grade in [0., .2]:
+		var m = cage(what, flat(grade), 0.)
+		var load := 0.
+		var nose := 0.
+		var gained := 0.
+		var last := 50.
+		for i in 2400:
+			m.step(DT, 1., 0., 0., 0., 0., false)
+			var mph: float = m.v.length() / .44704
+			if mph > 90.: break
+			if mph <= last: continue
+			load += (mph - last) * bow(m) / bow(still)
+			nose += (mph - last) * rad_to_deg(asin(m.basis.z.y) - asin(still.basis.z.y) - atan(grade))
+			gained += mph - last
+			last = mph
+		load /= gained
+		nose /= gained
+		expect(load > what[4] - grade and nose < what[5], what[1], "%s: on a slope of %.1f from 50 to %.0f mph the front carries %.2f of its load and the nose is %.1f degrees up" % [what[0], grade, last, load, nose])
+
+
+# Two seconds of a full turn on full gas, then the same at the speed that came of it.
+func steers(what: Array):
+	for mph in [50., 70.]:
+		var open := bend(what, mph, true)
+		var steady := bend(what, open.y, false)
+		expect(open.x < what[6] * steady.x, what[1], "%s: at %.0f mph on full gas it turns on %.0f m, at a steady speed on %.0f m" % [what[0], open.y, open.x, steady.x])
+
+
+# The radius and the mean speed.
+func bend(what: Array, mph: float, open: bool) -> Vector2:
+	var m = cage(what, flat(), mph)
+	var way := 0.
+	var turned := 0.
+	var gas := .5
+	for i in 360:
+		var v: float = m.v.length()
+		gas = clampf(gas + .02 * (mph * .44704 - v), 0., 1.)
+		var before := atan2(m.v.x, m.v.z)
+		m.step(DT, 1. if open else gas, 0., 1., 0., 0., false)
+		if i < 120: continue
+		way += v * DT
+		turned += wrapf(before - atan2(m.v.x, m.v.z), -PI, PI)
+	return Vector2(way / maxf(.001, turned), way / 2. / .44704)
+
+
+# The stick thrown over for a second at 90 mph down the real beach, with the gas wide open. It
+# turns in, and the tail comes round no further than a thumb can catch.
+func turns_in(what: Array):
+	var island = load("res://tests/IslandFixture.cs")
+	var most := 0.
+	var mean := 0.
+	var turned := 0.
+	const PLACES := 9
+	for j in PLACES:
+		var at: Vector2 = island.Strand(-700. + 170. * j, 45.)
+		var ahead: Vector2 = island.Strand(-680. + 170. * j, 45.) - at
+		var m = cage(what, Sand.new(), 0.)
+		m.spawn(at, atan2(ahead.x, ahead.y))
+		m.parked = false
+		going(m, 90.)
+		var slide := 0.
+		var course := 0.
+		for i in 420:
+			if i == 60: course = atan2(m.v.x, m.v.z)
+			if i == 180: turned += absf(rad_to_deg(wrapf(atan2(m.v.x, m.v.z) - course, -PI, PI))) / PLACES
+			m.step(DT, 1., 0., (1. if j % 2 else -1.) if i >= 60 and i < 180 else 0., 0., 0., false)
+			slide = maxf(slide, 180. if m.basis.y.y < .3 else absf(rad_to_deg(m.physics.SlipAngle)))
+		most = maxf(most, slide)
+		mean += slide / PLACES
+	expect(turned > 8. and mean < 20. and most < 45., what[1], "%s: at 90 mph on the beach it turns %.0f degrees in a second and slides %.0f, at most %.0f" % [what[0], turned, mean, most])
