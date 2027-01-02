@@ -157,7 +157,7 @@ public partial class SandSimulation : RefCounted
 
     // Clay holds a much steeper wall than sand, so a rut in mud stays open. But not
     // everywhere: where it is soft it slumps.
-    private double Hold(Vector2I cell, double level) => Soggy(cell.X * Pitch, cell.Y * Pitch)
+    private double Hold(Vector2I cell, double level) => Damp(cell.X * Pitch, cell.Y * Pitch)
         ? Water(cell.X * Pitch, cell.Y * Pitch, level).Mud * Mix(-.42, 1.68, Smooth(.3, .6, Clay(cell).X)) : 0;
 
     // Fixed work counts make backlog management independent of the GPU

@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Weather;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
 
@@ -53,7 +54,7 @@ public partial class SandSimulation
 
     // A stream on the hill does not fill the passage below it.
     internal Wash Water(double x, double z, double bed) => _surface == null ? Owner.water(x, z, bed)
-        : Under(x, z, bed) ? default : Terrain.Water.At(x, z, bed, SeaClock);
+        : Under(x, z, bed) ? default : Terrain.Water.At(x, z, bed, Weather.Fallen(x, z) ? -Sample(x, z) : 0, SeaClock, Weather);
     internal double WaterLevel(double x, double z) => WaterLevel(x, z, Clock);
     internal double WaterLevel(double x, double z, double clock) => _surface != null
         ? Terrain.Water.Level(x, z, clock + SkyOffset)
@@ -66,10 +67,18 @@ public partial class SandSimulation
         : Geyser.At(at, SeaClock) is { Share: > 0 } jet ? jet : Cataract.At(at, SeaClock);
     internal Lip WaterLip(double x, double z) => _surface == null ? default : Terrain.Water.Lip(x, z, SeaClock);
 
-    // Whether water or mud can lie here at all.
-    internal bool Soggy(double x, double z) => _surface == null || Island.Soggy(x, z);
+    // Whether water or mud can lie here at all, and whether rain has made it wet.
+    private bool Soggy(double x, double z) => _surface == null || Island.Soggy(x, z);
+    internal bool Damp(double x, double z) => Soggy(x, z) || Weather.Fallen(x, z);
 
-    internal Wash Moist(double x, double z, double y = double.PositiveInfinity) => Soggy(x, z) ? Water(x, z, Height(x, z, y)) : default;
+    internal Wash Moist(double x, double z, double y = double.PositiveInfinity) => Damp(x, z) ? Water(x, z, Height(x, z, y)) : default;
+
+    /// <summary>Millimetres of rain an hour that fall on something at this height.</summary>
+    internal double Rainfall(double x, double z, double y = double.PositiveInfinity) => Under(x, z, y) ? 0 : Weather.Rate(x, z);
+
+    /// <summary>How wet rain has made the ground, from 0 to 1.</summary>
+    internal double Rained(double x, double z) => _surface == null || !Weather.Fallen(x, z) ? 0
+        : Shower.Wets(Weather.Kept(x, z, Island.Ground(x, z).Dries));
 
     /// <summary>The share of loose grains and of salt crust in the ground.</summary>
     internal double Cover(double x, double z) => _surface == null ? 1 : Island.Share(x, z, Soil.Sand);
@@ -158,7 +167,7 @@ public partial class SandSimulation
     }
 
     public Vector4 Layers(double x, double z, double cut) =>
-        TireLayers(x, z, cut, Soggy(x, z) ? Water(x, z, Level(x, z) + cut) : default);
+        TireLayers(x, z, cut, Damp(x, z) ? Water(x, z, Level(x, z) + cut) : default);
 
     internal Vector4 TireLayers(double x, double z, double cut, Wash water)
     {

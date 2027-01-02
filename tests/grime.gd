@@ -54,7 +54,7 @@ func states(kind: int):
 	expect(fresh>.4 and body.Damp>.8,label+" is caked in fresh mud")
 	ride(m,-1.5,45.,.35)
 	expect(body.Damp>.2 and body.Damp<.8,label+" is still drying after 45 seconds")
-	for i in 12000: body.Grime(DT)
+	for i in 12000: body.Grime(DT,0.)
 	expect(body.Damp==0. and body.Mud<.95*fresh and body.Mud>.3*fresh,label+" keeps dry mud that slowly flakes off")
 	var dried: float = body.Mud
 	ride(m,.4,3.,1.)

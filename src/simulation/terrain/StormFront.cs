@@ -89,6 +89,7 @@ public readonly record struct StormFront
     /// <summary>One where this storm will pass, down to zero six hundred metres beside its ground.</summary>
     internal double Reach(double x, double z)
     {
+        if (Pass <= 0) return 0;
         var (along, aside) = Place(new((float)x, 0, (float)z));
         return Smooth(-600, 0, along - Birth) * (1 - Smooth(Track, Track + 600, along - Birth)) * (1 - Smooth(0, 600, Abs(aside) - Width));
     }

@@ -41,9 +41,7 @@ public partial class SandStream : RefCounted
             s.sky_offset = 0;
             s.sample_air();
         }
-        bool ok = budget < 0
-            ? channel.Pump(s.soil, dt, s.storm, s.fronts, s.sky_offset)
-            : channel.Drain(s.soil, budget, s.storm, s.fronts, s.sky_offset);
+        bool ok = budget < 0 ? channel.Pump(s.soil, dt) : channel.Drain(s.soil, budget);
         s.ShowSky();
         return ok;
     }

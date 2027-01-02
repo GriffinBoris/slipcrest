@@ -316,7 +316,7 @@ public partial class LivingDesert : Node3D
             {
                 tumble(site, terrain, eyes);
             }
-            if (site.balloon && !terrain.storm)
+            if (site.balloon && !terrain.storm && !terrain.monsoon)
             {
                 balloon(site, terrain);
             }
@@ -349,6 +349,8 @@ public partial class LivingDesert : Node3D
         Vector2 p = origin + new Vector2((float)(41.0 * Math.Sin(t * .08 + phase)), (float)(26.0 * Math.Cos(t * .12 + phase)));
         double distance = Math.Sqrt(DesertMap.distance_sq(p, eyes));
         double density = Mathf.SmoothStep(9.0, 30.0, distance) * (1.0 - Mathf.SmoothStep(326.0, 475.0, distance));
+        // It lives on hot, dry ground.
+        density *= 1.0 - Mathf.SmoothStep(.05, .4, Math.Max(terrain.soil.Rained(p.X, p.Y), terrain.soil.Weather.Cover(p.X, p.Y)));
         if (density <= .001)
         {
             return;

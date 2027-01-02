@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Weather;
 using static System.Math;
 using GArray = Godot.Collections.Array;
 
@@ -49,8 +50,10 @@ public partial class SandSimulation
         LocalLane = local;
     }
 
-    internal long WindSeed { get; private set; }
-    internal bool Storm, FrontsEnabled;
+    internal long WindSeed { get; set; }
+    // A standing dust storm, storms that roam with showers behind them, or nothing but thunderstorms.
+    internal bool Storm, FrontsEnabled, Monsoon;
+    internal readonly Rain Weather = new();
     internal StormFront Front { get; private set; }
     // The shared sky clock is absolute, even across day and ocean cycles.
     // Keep ages, settling and checkpoint times on the local tick clock.
@@ -80,12 +83,13 @@ public partial class SandSimulation
     internal bool Shifting(double x, double z) => _surface != null
         && Abs(Drifts.Height(x, z, Drifts.Lie(SeaClock + .1, WindSeed, FrontsEnabled)) - Drifts.Height(x, z, _surface.Lie)) > 1e-4;
 
-    public void SampleAir(bool storm, bool fronts, double offset, long seed)
+    /// <summary>Wind, storm and rain of this moment, for the flags, the offset and the seed above.</summary>
+    public void SampleAir()
     {
-        (Storm, FrontsEnabled, SkyOffset, WindSeed) = (storm, fronts, offset, seed);
-        WindFrame = Airflow(SeaClock, storm);
+        WindFrame = Airflow(SeaClock, Storm);
         Front = FrontAt(Clock);
-        if (_surface != null) _surface.Lie = Drifts.Lie(SeaClock, seed, fronts);
+        Weather.Gather(SeaClock, WindSeed, FrontsEnabled, Monsoon);
+        if (_surface != null) _surface.Lie = Drifts.Lie(SeaClock, WindSeed, FrontsEnabled);
         Air = StormFront.Downwind * WindFrame.Z + StormFront.Crosswind * WindFrame.W;
     }
 
@@ -109,11 +113,11 @@ public partial class SandSimulation
         if (_resident.TryGetValue(key, out var patch)) Strip(patch, 25 * slots);
     }
 
-    public void Settle(double dt, int budget, bool storm, bool fronts, double offset, long seed)
+    public void Settle(double dt, int budget)
     {
         if (dt <= 0) return;
         Clock += dt;
-        SampleAir(storm, fronts, offset, seed);
+        SampleAir();
         if (Clock >= FreshTime && _lanes.Count > 0)
         {
             // Keep a sleeping page hot for a short run of strips. Rotating

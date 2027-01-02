@@ -31,6 +31,7 @@ public partial class SandSimulation
         if (Storm || FrontsEnabled || SkyOffset != 0 || WindSeed != 0)
         {
             using var weather = new GArray { Storm, FrontsEnabled, SkyOffset, WindSeed };
+            if (Monsoon) weather.Add(true);
             state.Add(weather);
         }
         using var data = new GArray { Clock, anchors, keys, Snapshot(), flying, state };
@@ -52,7 +53,7 @@ public partial class SandSimulation
         internal long Bytes;
         internal ulong Random;
         internal int Lane, LocalLane;
-        internal bool Grouped, Busy, Storm, FrontsEnabled;
+        internal bool Grouped, Busy, Storm, FrontsEnabled, Monsoon;
         internal double Offset;
         internal long Seed;
 
@@ -126,8 +127,10 @@ public partial class SandSimulation
             {
                 if (state[8].VariantType != GType.Array) return false;
                 using var weather = state[8].AsGodotArray();
-                if (weather.Count != 4 || weather[0].VariantType != GType.Bool || weather[1].VariantType != GType.Bool ||
+                if (weather.Count is not (4 or 5) || weather[0].VariantType != GType.Bool || weather[1].VariantType != GType.Bool ||
                     !Number(weather[2]) || weather[3].VariantType != GType.Int) return false;
+                // Trails from before the rain have four.
+                Monsoon = weather.Count == 5;
                 Storm = weather[0].AsBool();
                 FrontsEnabled = weather[1].AsBool();
                 Offset = weather[2].AsDouble();
@@ -171,7 +174,8 @@ public partial class SandSimulation
     {
         Reset(_owner);
         Clock = saved.Clock;
-        SampleAir(saved.Storm, saved.FrontsEnabled, saved.Offset, saved.Seed);
+        (Storm, FrontsEnabled, Monsoon, SkyOffset, WindSeed) = (saved.Storm, saved.FrontsEnabled, saved.Monsoon, saved.Offset, saved.Seed);
+        SampleAir();
         foreach (var (key, block, relief) in saved.Archived) Archive(key, block, relief);
         foreach (var patch in saved.Patches) Register(patch);
         _slides.Clear();

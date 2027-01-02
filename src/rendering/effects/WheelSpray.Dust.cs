@@ -24,6 +24,8 @@ public partial class WheelSpray
     private int _head, _trail = Bursts;
     private double _path, _pending;
     private readonly double[] _hold = new double[2], _scrape = new double[2];
+    // How wet rain has made the ground around the machine.
+    private double _rained;
     private static Vector3 Downwind => StormFront.Downwind;
     private static Vector3 Crosswind => StormFront.Crosswind;
 
@@ -34,7 +36,7 @@ public partial class WheelSpray
     {
         double speed = velocity.Length();
         if (speed < 1.15 || dt <= 0) return;
-        var soil = Spoil.At(at, Island.Moisture(at.X, at.Z), out var colour);
+        var soil = Spoil.At(at, Max(_rained, Island.Moisture(at.X, at.Z)), out var colour);
         double intensity = Clamp(.18 + speed * .046, .22, 1);
         bool burst = _hold[slot] <= 0;
         _hold[slot] = .136;
