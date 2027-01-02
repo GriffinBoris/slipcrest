@@ -66,19 +66,21 @@ public partial class VehicleDynamics
     // What the stick does in the air, one row for each machine. Throw is how hard it turns
     // the machine over, round and to a side, in rad/s², and Whirl the fastest, in rad/s.
     // The heavier a machine, the less of both. Nose and Catch are how soon a turn of the
-    // nose and a tilt end close to upright, and Drag what a quick turn loses more than a
-    // slow one. Room is how high up a cage must be before all of that takes hold, in
-    // metres. So it flips off a jump, but a stick held over in the whoops does not throw
-    // it on its roof, and one that rolls over the ground rolls on.
-    private readonly record struct Flight(Vector3 Throw, double Whirl, double Nose, double Catch, double Drag, double Room);
+    // nose and a tilt end close to upright. Tilt is how much of a turn of the nose tilts
+    // the machine as well, less in a cage, or a stick held over after a crest lays it on
+    // its side. Drag is what a quick turn loses more than a slow one. Room is how high up
+    // a cage must be before all of that takes hold, in metres. So it flips off a jump, but
+    // a stick held over in the whoops does not throw it on its roof, and one that rolls
+    // over the ground rolls on.
+    private readonly record struct Flight(Vector3 Throw, double Whirl, double Nose, double Catch, double Tilt, double Drag, double Room);
     private static readonly Flight[] Flights =
     [
-        new(new(16, 7, 9), 5, 9, 9, 0, 0),
-        new(new(12, 5, 6.4f), 4, 6, 6, 0, 0),
-        new(new(10, 1.8f, 5.8f), 3.7, 1.5, 6, 1.5, 2.5),
-        new(new(13, 6, 7), 4.4, 7, 7, 0, 0),
-        new(new(11, 2.2f, 6.3f), 3.9, 1.6, 6, 1.5, 2.5),
-        new(new(7.5f, 1.3f, 5), 3.2, 1.3, 5.5, 1.5, 2.5)
+        new(new(16, 7, 9), 5, 9, 9, 1, 0, 0),
+        new(new(12, 5, 6.4f), 4, 6, 6, 1, 0, 0),
+        new(new(10, 1.8f, 5.8f), 3.7, 1.5, 6, .65, 1.5, 2.5),
+        new(new(13, 6, 7), 4.4, 7, 7, 1, 0, 0),
+        new(new(11, 2.2f, 6.3f), 3.9, 1.6, 6, .65, 1.5, 2.5),
+        new(new(7.5f, 1.3f, 5), 3.2, 1.3, 5.5, .65, 1.5, 2.5)
     ];
     // What a flip loses in a second once the rider lets it be, half of it in .45 s.
     private const double Fade = 1.54;
@@ -285,7 +287,7 @@ public partial class VehicleDynamics
         ref readonly var flight = ref Flights[_kind];
         double room = flight.Room > 0 ? Clamp(high / flight.Room, 0, 1) : 1, bars = Shaped(BarInput);
         bars += Abs(bars) * basis.X.Y;
-        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - bars)) * (float)room;
+        var held = new Vector3((float)Shaped(PitchInput), (float)bars, (float)(Shaped(LeanInput) - flight.Tilt * bars)) * (float)room;
         double free = 1 - .5 * Abs(LeanInput), level = Pow(Max(0, basis.Y.Y), 4);
         var caught = new Vector3(0, (float)(flight.Nose * free * level), (float)(flight.Catch * Max(.15, room) * free * level));
         double fade = Fade + flight.Drag * room * local.Length();
