@@ -164,9 +164,16 @@ func garage():
 		g.pit.track(g,.25)
 		g.pit.track(g,.25)
 	expect(g.pit.book[0].places.size()==10,"unique discoveries")
+	var jumper = g.riders[0]
+	for jump in [[31.,1.2],[12.,.7],[80.,.3]]:
+		jumper.landing_time = 2.
+		jumper.last_distance = jump[0]
+		jumper.last_air = jump[1]
+		g.pit.track(g,.25)
 	g.pit.save_book(g.config)
 	g.pit.load_book(g.config)
 	expect(g.pit.book[0].places.size()==10 and g.pit.book[1].places.is_empty(),"separate journals")
+	expect(g.pit.longest(0,jumper.kind)==31. and g.pit.longest(0,0)==0. and g.pit.longest(1,jumper.kind)==0.,"the longest jump is kept for each rider and machine, and a hop is none")
 	g.garage()
 	g.mode = spec.RideGameModeShop
 	g.customize("Livery",-1)

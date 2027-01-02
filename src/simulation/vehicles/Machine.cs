@@ -242,6 +242,7 @@ public partial class Machine : RefCounted
         get => physics.LastDistance;
         set => physics.LastDistance = value;
     }
+    public double jump_distance => physics.Leap;
     public double impact
     {
         get => physics.Impact;

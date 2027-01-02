@@ -90,11 +90,11 @@ func ride_gauges(m, size: Vector2, camera, hue: Color):
 		speedometer(m, size, hue)
 
 
-func ride_distance(m, size: Vector2, mode: int, detail: String):
+func ride_distance(m, size: Vector2, mode: int, jump: float):
 	var camera: String = hud_labels.RideGameCams[mode]
 	if mode == 2 and m.caged(): camera = "Cockpit"
 	txt(Vector2(34, size.y - 59), "%.2f MI" % (m.total * MILES), 35, PAPER, DISPLAY, 0, 4)
-	txt(Vector2(35, size.y - 28), camera.to_upper() + "    /    " + detail, 18, PAPER, body, 0, 3)
+	txt(Vector2(35, size.y - 28), camera.to_upper() + ("    /    BEST JUMP %d FT" % roundi(jump * FEET) if jump > 0. else ""), 18, PAPER, body, 0, 3)
 
 
 func menu_tabs(labels: Array, page: int, y: float):
@@ -295,16 +295,17 @@ func speedometer(m, size: Vector2, hue := ORANGE):
 # Reserved strip between the odometer and speedometer in every viewport.
 # Even the narrowest split view has 300 canvas units here. Leave the last
 # 50 units below it free for the optional performance readout.
-func feedback(m, size: Vector2, message := ""):
+func feedback(m, size: Vector2, message := "", best := 0.):
 	var color := YELLOW
 	if not message:
 		var drift: float = m.drift_angle()
 		if m.air > .22:
-			message = "AIR   %.2f S" % m.air
+			message = "%d FT    /    %.1f S" % [roundi(m.jump_distance * FEET), m.air]
 			color = PAPER
 		elif m.landing_time > 0. and m.last_air > .49:
-			message = "%.0f FT    /    %.2f S" % [m.last_distance * FEET, m.last_air]
-			color = YELLOW if m.last_air >= m.best_air else PAPER
+			var record: bool = m.last_distance >= best
+			message = "%d FT    /    %s" % [roundi(m.last_distance * FEET), "NEW BEST" if record else "BEST %d" % roundi(best * FEET)]
+			color = YELLOW if record else PAPER
 		elif m.stunt:
 			message = m.stunt.to_upper()
 		elif drift > 0.:

@@ -412,7 +412,7 @@ func ride_panel(i: int, size: Vector2):
 			feedback(m,size,tow_key(i)+"    ATTACH STRAP")
 			return
 	if not minimal and not (game.training or game.tow.attached or m.bogged or game.event.ended):
-		feedback(m,size)
+		feedback(m,size,"",game.pit.longest(i,m.kind))
 
 
 func can_attach(i: int) -> bool:
@@ -441,7 +441,7 @@ func dashboard(i: int, size: Vector2):
 	if not game.session.playing or (is_instance_of(game.session, RoomRideApi) and not game.session.rally.owner):
 		location(m,width,i)
 	ride_gauges(m, size, game.cameras[i], hue)
-	ride_distance(m, size, game.cameras[i].mode, "BEST %.2f S" % m.best_air)
+	ride_distance(m, size, game.cameras[i].mode, game.pit.longest(i, m.kind))
 
 
 func location(m, width: float, i: int):

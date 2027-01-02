@@ -33,6 +33,8 @@ public partial class VehicleDynamics
     public double LastPeak { get; set; }
     public double BestAir { get; set; }
     public Vector3 JumpOrigin { get; set; }
+    // How far over the ground this flight has come.
+    internal double Leap => new Vector2(Position.X - JumpOrigin.X, Position.Z - JumpOrigin.Z).Length();
     public Vector3 LaunchDirection { get; set; } = Vector3.Back;
     public int LaunchCount { get; set; }
     public string Stunt { get; set; } = "";
@@ -160,7 +162,7 @@ public partial class VehicleDynamics
         }
         Touchdown = .24;
         LastAir = Air;
-        LastDistance = new Vector2(Position.X - JumpOrigin.X, Position.Z - JumpOrigin.Z).Length();
+        LastDistance = Leap;
         BestAir = Max(BestAir, Air);
         LastPeak = Peak;
         LandingTime = 2.25;

@@ -101,8 +101,8 @@ public partial class WheelSpray
         kick.Y = Mathf.Max(kick.Y, 0) * _rng.RandfRange(.05f, 1.15f) + .3f;
         var from = Source(m, i, side, lag) + Vector3.Up * .1f;
         // Who rides in circles comes back into their own dust. Air that is full takes up less,
-        // so the cloud lasts but never closes.
-        density *= Exp(-Hangs(from + Way(kick, .5)) / Crowd);
+        // so the cloud lasts but never closes. Who hardly gets on sits in it, and it stays thinner yet.
+        density *= Exp(-Hangs(from + Way(kick, .5)) / (Crowd * (.2 + .8 * Smooth(3, 11, pace))));
         // Behind a fast machine the air is so torn that the dust spreads at once.
         var puff = new Puff(from, kick, dt * (lag - 1), billow ? _rng.RandfRange(2.8f, 5.2f) * (.55 + .45 * full) : _rng.RandfRange(.9f, 1.7f),
             density, _rng.Randf(), _rng.Randf(), .12 + .013 * pace, (billow ? 1.25f + .55f * (float)roost : .78f) * (.8f + 1.5f * (float)m.Wheels[i].width), Fine(_colour[i], soil.Hard));

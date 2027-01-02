@@ -68,7 +68,9 @@ public partial class Workshop : RefCounted
     internal sealed class Journal
     {
         internal readonly HashSet<int> Places = [];
-        internal double Distance, Air, Mph, Drift, Sliding;
+        // The longest jump of each machine, in metres.
+        internal readonly double[] Jumps = new double[RideGame.RIDES.Count];
+        internal double Distance, Mph, Drift, Sliding;
         internal int Rounds;
     }
     internal readonly Journal[] Journals = [new(), new()];
@@ -232,12 +234,15 @@ public partial class Workshop : RefCounted
             Journals[i] = new Journal
             {
                 Distance = Math.Max(0.0, config.GetValue(section, "distance", 0.0).AsDouble()),
-                Air = Math.Max(0.0, config.GetValue(section, "air", 0.0).AsDouble()),
                 Mph = Math.Max(0.0, config.GetValue(section, "mph", 0.0).AsDouble()),
                 Drift = Math.Max(0.0, config.GetValue(section, "drift", 0.0).AsDouble()),
                 Rounds = Math.Max(0, config.GetValue(section, "rounds", 0).AsInt32())
             };
             if (places.VariantType == Variant.Type.PackedInt32Array) Journals[i].Places.UnionWith(places.AsInt32Array());
+            Variant jumps = config.GetValue(section, "jumps", Array.Empty<double>());
+            if (jumps.VariantType != Variant.Type.PackedFloat64Array) continue;
+            double[] kept = jumps.AsFloat64Array(), best = Journals[i].Jumps;
+            for (int kind = 0; kind < Math.Min(kept.Length, best.Length); kind++) best[kind] = Math.Max(0, kept[kind]);
         }
     }
 
@@ -248,13 +253,18 @@ public partial class Workshop : RefCounted
             string section = string.Format(CultureInfo.InvariantCulture, "journal{0}", i);
             var row = Journals[i];
             config.SetValue(section, "distance", row.Distance);
-            config.SetValue(section, "air", row.Air);
+            config.SetValue(section, "jumps", row.Jumps);
             config.SetValue(section, "mph", row.Mph);
             config.SetValue(section, "drift", row.Drift);
             config.SetValue(section, "rounds", row.Rounds);
             config.SetValue(section, "landmarks", row.Places.ToArray());
         }
     }
+
+    // A hop over a bump is no jump. It shows for a moment after the landing.
+    public static bool Landed(Machine m) => m.landing_time > 0 && m.last_air > .49;
+
+    public double longest(int rider, int kind) => Journals[rider].Jumps[kind];
 
     public void track(RideGame g, double dt)
     {
@@ -264,7 +274,7 @@ public partial class Workshop : RefCounted
             Machine m = g.Riders[i];
             var row = Journals[i];
             row.Distance += dt * m.v.Length();
-            row.Air = Math.Max(row.Air, m.best_air);
+            if (Landed(m)) row.Jumps[m.kind] = Math.Max(row.Jumps[m.kind], m.last_distance);
             row.Mph = Math.Max(row.Mph, m.speed() * .621371192);
             row.Sliding = m.drift_angle() > .18 && m.grounded && m.disabled <= 0.0 ? row.Sliding + dt : 0.0;
             row.Drift = Math.Max(row.Drift, row.Sliding);
@@ -308,12 +318,12 @@ public partial class Workshop : RefCounted
         {
             var row = Journals[g.mechanic];
             ui.Call("txt", pos, string.Format(CultureInfo.InvariantCulture, "RIDER  {0:D2}     /     CAREER", g.mechanic + 1), 34, ui.Get("PAPER").AsColor(), ui.Get("DISPLAY").As<Font>());
-            string[] labels = { "MILES", "TOP SPEED", "BEST AIR", "LONGEST DRIFT", "LANDMARKS", "ROOM FINISHES" };
+            string[] labels = { "MILES", "TOP SPEED", "LONGEST JUMP", "LONGEST DRIFT", "LANDMARKS", "ROOM FINISHES" };
             string[] values =
             {
                 string.Format(CultureInfo.InvariantCulture, "{0:F1}", row.Distance / 1609.344),
                 string.Format(CultureInfo.InvariantCulture, "{0} MPH", (int)Math.Round((double)row.Mph, MidpointRounding.AwayFromZero)),
-                string.Format(CultureInfo.InvariantCulture, "{0:F2} S", row.Air),
+                string.Format(CultureInfo.InvariantCulture, "{0:F0} FT", row.Jumps.Max() / .3048),
                 string.Format(CultureInfo.InvariantCulture, "{0:F2} S", row.Drift),
                 row.Places.Count.ToString(),
                 row.Rounds.ToString()
