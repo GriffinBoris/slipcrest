@@ -847,6 +847,7 @@ void fragment(){
 	if(puddle>0.){
 		up=unit(mix(up,vec3(0.,1.,0.),puddle),up);
 		slope*=1.-puddle;
+		slope+=puddle*rain_rings(p,rain_rate(p),texel);
 		look.slope*=1.-puddle;
 		bump*=1.-puddle;
 		look.colour=mix(look.colour*mix(1.,.62,puddle),vec3(.088,.064,.040),puddle*(1.-exp(-38.*max(0.,deep)))*(1.-.9*(hard.x+hard.y+hard.z)));

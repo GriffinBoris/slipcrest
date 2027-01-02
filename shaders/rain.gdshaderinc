@@ -59,6 +59,27 @@ float rain_rate(vec2 p){
 	if(shower_ages.w>2.5)sum+=shower_rate(shower_c,shower_ages.z,p,0.);
 	return sum;
 }
+// The rings that drops draw on still water, as the slope of its surface. Each has a place of its
+// own in a loose grid, and comes back somewhere else. Grain is the width of a pixel in metres.
+vec2 rain_rings(vec2 p,float rate,float grain){
+	float fine=1.-smoothstep(.006,.03,grain);
+	if(rate<.2 || fine<=0.)return vec2(0.);
+	vec2 sum=vec2(0.);
+	for(int i=0;i<3;i++){
+		vec2 q=p*(3.1+1.3*float(i))+23.7*float(i),cell=floor(q);
+		uvec3 v=uvec3(ivec3(ivec2(cell),i))*uvec3(1597334673u,3812015801u,2798796415u);
+		uint n=v.x^v.y^v.z;
+		float turn=1.7*shower_ages.x+float(n>>16u)/65536.;
+		n=(n^uint(int(floor(turn))))*2654435769u;
+		n=(n^(n>>15u))*2246822519u;
+		vec3 seat=vec3(uvec3(n&1023u,n>>10u&1023u,n>>20u&1023u))/1023.;
+		if(seat.z>1.-exp(-.03*rate))continue;
+		vec2 off=q-cell-.3-.4*seat.xy;
+		float old=fract(turn),far=length(off),front=(far-.30*old)/.045;
+		sum+=off/max(far,1e-3)*front*exp(-front*front)*(1.-old)*(1.-old);
+	}
+	return .55*fine*sum;
+}
 // The cloud that a shower falls from reaches farther than the rain. X and Y are a point in its outline, a
 // circle of one around the middle. Z is how dark it is there, from 0 to 1, as Shower.Cover.
 vec3 shower_cloud(mat4 s,float began,vec2 p){

@@ -10,6 +10,8 @@ uniform sampler2D thunderhead : repeat_disable, filter_linear_mipmap;
 uniform vec3 sunlight;
 uniform vec3 skylight;
 uniform vec4 haze;
+// Where lightning struck, and how brightly that still lights the cloud from within.
+uniform vec3 bolt;
 // As in tools/thunderhead.txt: the height of the underside, what the plate shows and half its width.
 const float BASE=760.,LOW=550.,HIGH=4300.,HALF=2500.,WIDE=1800.;
 const float FAR=9000.;
@@ -28,6 +30,8 @@ void lay(vec4 colour,inout vec3 glow,inout float clear){
 	glow+=clear*colour.rgb;
 	clear*=1.-colour.a;
 }
+
+vec3 flash(float metres,float wide){return vec3(.80,.88,1.1)*bolt.z*exp(-metres*metres/(wide*wide));}
 
 // Pixel is the width of one on the screen, a metre before the eye.
 void gather(mat4 s,float began,vec3 eye,vec3 ray,float end,float pixel,inout vec3 glow,inout float clear,inout float start){
@@ -67,7 +71,7 @@ void gather(mat4 s,float began,vec3 eye,vec3 ray,float end,float pixel,inout vec
 				// What lies in the rain ends it between two steps.
 				float part=min(1.,(end-last)/(far-last));
 				float keep=exp(-(before+.5*part*(thick-before))*part*(far-last));
-				vec3 light=skylight*mix(.50,.11,shower_cloud(s,began,p.xz).z)+sunlight*.01;
+				vec3 light=skylight*mix(.50,.11,shower_cloud(s,began,p.xz).z)+sunlight*.01+.22*flash(distance(p.xz,bolt.xy),1500.);
 				glow+=clear*(1.-keep)*mix(light,haze.rgb,1.-exp(-far*haze.a));
 				clear*=keep;
 				if(part<1.)break;
@@ -87,7 +91,8 @@ void gather(mat4 s,float began,vec3 eye,vec3 ray,float end,float pixel,inout vec
 		float cover=there*smoothstep(0.,.55,2.3*dark+2.6*folds*smoothstep(0.,.3,dark)-.2);
 		float through=exp(-heavy*(1.7*dark+4.6*(folds+.06)));
 		start=min(start,roof);
-		lay(cover*aired(vec4(skylight*(.05+.56*through)+sunlight*.09*through*through,1.),roof),glow,clear);
+		vec3 within=flash(distance(p,bolt.xy),900.)*clamp(.35+1.6*folds+.5*through,.1,1.);
+		lay(cover*aired(vec4(skylight*(.05+.56*through)+sunlight*.09*through*through+within,1.),roof),glow,clear);
 	}
 	// The cloud from the side. Somebody below it has nothing to see of that.
 	vec2 ahead=halfway-eye.xz;
@@ -103,9 +108,10 @@ void gather(mat4 s,float began,vec3 eye,vec3 ray,float end,float pixel,inout vec
 			vec4 plate=textureLod(thunderhead,vec2(u,.5-.5*v),lod),other=textureLod(thunderhead,vec2(u,1.-.5*v),lod);
 			vec2 facing=vec2(dot(sun,ahead),dot(sun,right)),front=max(facing,0.),back=max(-facing,0.);
 			float lit=back.x*back.x*plate.r+front.y*front.y*plate.g+2.*front.x*front.x*plate.b+back.y*back.y*other.r;
+			vec3 within=plate.a*flash(length(vec2(dot(p.xz-bolt.xy,right),p.y-1700.)),800.)*(.25+.75*other.g/max(.05,plate.a));
 			start=min(start,near);
 			// Its foot is lost in the rain.
-			lay(there*smoothstep(.4,.9,away/wide)*smoothstep(.01,.12,v)*aired(vec4((sunlight*lit+skylight*other.g)*mix(.45,1.,smoothstep(.05,.55,v)),plate.a),near),glow,clear);
+			lay(there*smoothstep(.4,.9,away/wide)*smoothstep(.01,.12,v)*aired(vec4((sunlight*lit+skylight*other.g)*mix(.45,1.,smoothstep(.05,.55,v))+within,plate.a),near),glow,clear);
 		}
 	}
 }

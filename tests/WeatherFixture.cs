@@ -56,7 +56,7 @@ public partial class WeatherFixture : RefCounted
                 line += $"{rain.Rate(x, z),8:F1} {Wet(Soil.Sand),6:P0} {Wet(Soil.Sandstone),6:P0} {Wet(Soil.Mud),6:P0}";
             }
             var bolt = rain.Struck;
-            GD.Print(line + (bolt.Time > t - 15 ? $"   lightning at {bolt.X:0},{bolt.Z:0}" : ""));
+            GD.Print(line + (bolt.Time > t - 15 ? $"   lightning at {bolt.X:0},{bolt.Z:0} in second {bolt.Time:0.00}" : ""));
         }
     }
 

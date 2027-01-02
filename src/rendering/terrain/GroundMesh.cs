@@ -37,6 +37,7 @@ public partial class GroundMesh : MeshInstance3D
     private Turf _turf;
     private readonly ShaderMaterial _blades = new();
     private StormGrains _grains;
+    private Raindrops _drops;
     public Undergrowth plants = new Undergrowth();
     public ShaderMaterial grass = new ShaderMaterial();
     public ShaderMaterial scrub = new ShaderMaterial();
@@ -180,6 +181,7 @@ public partial class GroundMesh : MeshInstance3D
         dust.MaterialOverride = drift;
         AddChild(dust);
         AddChild(_grains = new StormGrains((uint)layer));
+        AddChild(_drops = new Raindrops((uint)layer));
         plants.setup(layer, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
         _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
@@ -295,6 +297,7 @@ public partial class GroundMesh : MeshInstance3D
     {
         bind_surface("climate", index);
         _grains.Climate(index);
+        _drops.Climate(index);
     }
 
     public void sunlight(double gold, double night)
@@ -337,6 +340,7 @@ public partial class GroundMesh : MeshInstance3D
         }
         wind_at(model.wind_frame);
         _grains.Follow(model.soil, pos);
+        _drops.Follow(model.soil, pos, _grains.Speed);
         TimeSurf(model.soil.SeaClock);
         _holes.Sync(this, material, new(pos.X, pos.Z));
         Position = new Vector3(pos.X, 0, pos.Z);

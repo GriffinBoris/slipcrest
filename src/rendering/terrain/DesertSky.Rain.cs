@@ -15,6 +15,7 @@ public partial class DesertSky
     private MeshInstance3D _cloud;
     // How far the clouds over the riders shut out the sun and the sky, and what the mirrored sky knows of it.
     private float _gloom, _overcast, _mirrored;
+    private Lightning _bolt;
 
     // Like the dust storm, one rectangle covers every view after the scene is drawn.
     private MeshInstance3D Screen(string name, ShaderMaterial material)
@@ -37,6 +38,16 @@ public partial class DesertSky
         double now = terrain == null ? 0 : (_replay?.Time ?? terrain.clock) + terrain.sky_offset;
         if (Rain.Gather(now, terrain?.soil.WindSeed ?? 0, terrain is { fronts: true }, terrain is { monsoon: true }))
             for (int i = 0; i < Rain.Showers.Length; i++) RenderingServer.GlobalShaderParameterSet(Cells[i], Matrix(Rain.Showers[i]));
+        _bolt = Rain.Struck;
+    }
+
+    // Lightning flickers once more and is over. Through miles of haze the eye still sees it well.
+    private void Flash(Vector3 eye)
+    {
+        double age = Rain.Now - _bolt.Time, far = new Vector2(eye.X - (float)_bolt.X, eye.Z - (float)_bolt.Z).Length();
+        double bright = age is < 0 or > 1 ? 0 : Math.Exp(-age / .07) + (age > .17 ? .8 * Math.Exp((.17 - age) / .15) : 0);
+        _downpour?.SetShaderParameter("bolt", new Vector3((float)_bolt.X, (float)_bolt.Z, (float)(bright * Mathf.Lerp(1, .5, Dark) * (1 + Math.Min(3, far / 900)))));
+        env.AmbientLightEnergy += .5f * _overcast * (float)(bright * Math.Exp(-far / 2200));
     }
 
     /// <summary>How far the rain over a point, or a cloud before the sun, shuts that out. As rain_cast in storm.gdshaderinc.</summary>
@@ -55,7 +66,7 @@ public partial class DesertSky
         if (Rain.Showers.Length == 0) return;
         if (_downpour != null)
         {
-            Color light = key.LightColor * key.LightEnergy * Mathf.Lerp(1.3f, .05f, Dark), fill = env.AmbientLightColor * env.AmbientLightEnergy * Mathf.Lerp(2.1f, .32f, Dark);
+            Color light = key.LightColor * key.LightEnergy * Mathf.Lerp(1.3f, .05f, Dark), fill = env.AmbientLightColor * env.AmbientLightEnergy * Mathf.Lerp(2.1f, .13f, Dark);
             Color air = env.FogLightColor * env.FogLightEnergy;
             _downpour.SetShaderParameter("sunlight", new Vector3(light.R, light.G, light.B));
             _downpour.SetShaderParameter("skylight", new Vector3(fill.R, fill.G, fill.B));
@@ -68,6 +79,7 @@ public partial class DesertSky
             _gloom += (float)Shut(p) / riders.Count;
             _overcast += (float)Rain.Cover(p.X, p.Z) / riders.Count;
         }
+        Flash(_replay?.At ?? riders[0].As<Machine>().p);
         if (_gloom + _overcast <= 0) return;
         _dimmed = true;
         // As RAIN_SHUT in storm.gdshaderinc.

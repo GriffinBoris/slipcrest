@@ -284,6 +284,7 @@ void fragment(){
 	vec2 ripple=(broad.rg-.5)+.62*transpose(turn)*(fine.rg-.5);
 	float calm=mix(.055+.16*min(1.,length(stream)),.43,sea*(.16+.84*open));
 	vec2 chop=wind_slope.xy+calm*ripple-wave.slope*held;
+	chop+=rain_rings(p,rain_rate(p),grain);
 	// Beyond the dense part of the grid the wind sea is a texture.
 	float handoff=(1.-wind_slope.z)*sea;
 	float whitecap=0.;
