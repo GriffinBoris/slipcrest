@@ -76,9 +76,7 @@ internal static class Water
         double mud = soil.Clay * Smooth(.55, 1, wet), damp = 0;
         if (fallen && Shower.Wets(rain.Kept(x, z, soil.Dries)) is > 0 and var rained)
         {
-            // Where traffic has worn off what grows there, the bare earth turns to mud.
-            double bare = Island.Wear(x, z) * Smooth(0, .3, soil.Clay);
-            double fresh = Mix(soil.Clay, 1, bare) * Smooth(.55, 1, rained * Mix(soil.Holds, Mixture.Of(Soil.Mud).Holds, bare));
+            double fresh = Churned(x, z, soil, rained, out double bare);
             mud += fresh - mud * fresh;
             damp = rained * soil.Holds;
             if (depth == 0 && Puddle(x, z, rut, rained * Mix(soil.Pools, 1, bare)) is > 0 and var puddle) (level, depth) = (bed + puddle, puddle);
@@ -93,6 +91,20 @@ internal static class Water
             Beach = soil.Packs * Smooth(.25, .85, soaked),
             Slick = soil.Slip * Smooth(.3, .9, Max(wet, damp))
         };
+    }
+
+    /// <summary>What rain alone has turned to mud at some second.</summary>
+    internal static double Churned(double x, double z, double seconds, Rain rain)
+    {
+        var soil = Island.Ground(x, z);
+        return soil.Clay > 0 ? Churned(x, z, soil, Shower.Wets(rain.Kept(x, z, soil.Dries, seconds)), out _) : 0;
+    }
+
+    // Where traffic has worn off what grows there, the bare earth turns to mud. Whole turf stays firm.
+    private static double Churned(double x, double z, in Mixture soil, double rained, out double bare)
+    {
+        bare = Island.Wear(x, z) * Smooth(0, .3, soil.Clay);
+        return Mix(soil.Clay, 1, bare) * Smooth(.6, 1, rained * Mix(soil.Holds, Mixture.Of(Soil.Mud).Holds, bare));
     }
 
     // Rain fills ruts almost to the brim, and the hollows of flat ground that are too shallow for

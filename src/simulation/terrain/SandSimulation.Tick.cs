@@ -88,7 +88,7 @@ public partial class SandSimulation
     {
         WindFrame = Airflow(SeaClock, Storm);
         Front = FrontAt(Clock);
-        Weather.Gather(SeaClock, WindSeed, FrontsEnabled, Monsoon);
+        if (Weather.Gather(SeaClock, WindSeed, FrontsEnabled, Monsoon)) Array.Clear(_churned);
         if (_surface != null) _surface.Lie = Drifts.Lie(SeaClock, WindSeed, FrontsEnabled);
         Air = StormFront.Downwind * WindFrame.Z + StormFront.Crosswind * WindFrame.W;
     }

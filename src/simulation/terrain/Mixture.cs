@@ -47,7 +47,7 @@ public readonly record struct Mixture
         new() { Grip = 1, Loose = .5, Drifts = 1, Cap = .054, Damp = 1, Packs = 1, Swell = 1, Dust = 1, Holds = .55, Dries = 300, Colour = new(.58f, .41f, .25f) },
         new() { Grip = 1.02, Slip = .24, Loose = .16, Cap = .05, Damp = .7, Clay = .3, Swell = .35, Hummock = .42, Dust = .22, Holds = .6, Dries = 360, Pools = .35, Colour = new(.30f, .22f, .13f) },
         new() { Grip = .95, Slip = .22, Loose = .40, Cap = .11, Damp = .8, Clay = .6, Hummock = 1, Dust = .12, Holds = .66, Dries = 400, Pools = .35, Colour = new(.17f, .12f, .07f) },
-        new() { Grip = .9, Loose = .62, Cap = .12, Damp = 1, Clay = 1, Hummock = .3, Dust = .1, Holds = .82, Dries = 420, Pools = 1, Colour = new(.20f, .16f, .12f) },
+        new() { Grip = .9, Loose = .62, Cap = .12, Damp = 1, Clay = 1, Hummock = .3, Dust = .1, Holds = .84, Dries = 420, Pools = 1, Colour = new(.20f, .16f, .12f) },
         new() { Grip = 1.06, Slip = .32, Loose = .06, Cap = .03, Damp = .1, Blocks = 1, Beds = 1, Dust = .16, Holds = .58, Dries = 140, Pools = .4, Colour = new(.11f, .10f, .095f) },
         new() { Grip = 1.12, Slip = .30, Loose = .05, Cap = .03, Damp = .1, Plates = .3, Beds = 1, Dust = .3, Holds = .6, Dries = 180, Pools = .8, Colour = new(.55f, .27f, .15f) },
         new() { Grip = 1.03, Slip = .3, Loose = .08, Cap = .04, Damp = .3, Clay = .3, Plates = 1, Dust = .7, Holds = .6, Dries = 260, Pools = 1.5, Colour = new(.76f, .70f, .62f) },

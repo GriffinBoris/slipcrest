@@ -4,6 +4,7 @@ extends SceneTree
 # with a low camera and names the shader behind each find. "guard" puts broken pixels into
 # the finished picture and looks whether they stay as small as they are.
 # godot -s tests/white_spots.gd -- [guard] [borders] [trails] [sea] [storm] [seed=1] [views=60] [limit=30000]
+# With weather=6 second=110 it pours, and at second=262 the sun shines on wet ground.
 const Game = preload("res://src/main.tscn")
 const Bad = preload("res://tests/fixtures/bad_pixels.gd")
 var isle = preload("res://tests/IslandFixture.cs").new()
@@ -252,10 +253,12 @@ func run():
 	for part in parts:
 		var before := failures
 		if part == "sea":
+			g.sand.sky_offset = float(option("second", "0")) - g.sand.clock
 			for i in total / 6:
 				var out: Vector2 = [Vector2(2385, 134), Vector2(-2230, 1514), Vector2(-2230, -879), Vector2(1999, -2260), Vector2(300, 2300)][i % 5]
 				await visit("sea", isle.Offing(out + Vector2(randf_range(-90., 90.), randf_range(-90., 90.)), randf_range(-60., 15.)), randf() * TAU, 6)
 		else:
+			g.sand.sky_offset = float(option("second", "0")) - g.sand.clock
 			if part == "storm":
 				g.sand.sky_offset = 90. + float(g.sand.world_seed % 60) + 1500. / 23. - g.sand.clock
 			for i in total / 6:

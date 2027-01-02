@@ -160,7 +160,7 @@ void fragment(){
 		// rider who looks towards the sun.
 		if(merged<1.)NORMAL=unit(mix(spray_normal(tuft,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*mix(1.5,3.,smoothstep(.06,.35,merged)),VIEW),ground_up,merged),ground_up);
 		else NORMAL=unit(ground_up,VIEW);
-		ALBEDO=mix(ALBEDO,ground_tint*mix(1.4,.55,art.y),merged);
+		ALBEDO=mix(ALBEDO,bounded(ground_tint)*mix(1.4,.55,clamp(art.y,0.,1.)),merged);
 	}
 	ALPHA=cover;
 	// A painted tuft that goes loses its thinnest hairs first and stays as tall as it was.

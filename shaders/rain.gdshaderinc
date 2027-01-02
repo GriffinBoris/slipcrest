@@ -42,9 +42,10 @@ float rain_kept(vec2 p,float life){
 // How wet so much water makes a surface, from 0 to 1.
 float rain_wets(float millimetres){return 1.-exp(-millimetres/.15);}
 
-// For what stands on the ground. Water in its pores swallows light, and a film of it shines.
+// For what stands on the ground. Water in its pores swallows light, and a film of it shines. Between
+// the corners of a thin triangle the wetness can come out far beyond one.
 float drenched(vec2 p,float life){return shower_ages.w<.5?0.:rain_wets(rain_kept(p,life));}
-#define DRENCH(wet,dark,shine) {ALBEDO*=mix(1.,dark,wet);ROUGHNESS=mix(ROUGHNESS,.40,(shine)*(wet));SPECULAR=mix(SPECULAR,.46,(shine)*(wet));}
+#define DRENCH(wet,dark,shine) {float drench=clamp(wet,0.,1.);ALBEDO*=mix(1.,dark,drench);ROUGHNESS=mix(ROUGHNESS,.40,(shine)*drench);SPECULAR=mix(SPECULAR,.46,(shine)*drench);}
 
 // Millimetres an hour that fall on a point now, or through the air so high above it.
 float shower_rate(mat4 s,float began,vec2 p,float high){
