@@ -45,7 +45,7 @@ public partial class Deadfall : Node3D
 
     public override void _Ready()
     {
-        var wood = ForestView.Material(false);
+        var wood = ForestView.Material(false, true);
         for (int i = 0; i < CoastalForest.Variants; i++)
         {
             Add(i, ForestView.Form(i), wood, false);

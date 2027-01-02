@@ -88,8 +88,8 @@ public partial class Strewn
             var at = piece.Pose.Origin;
             // Its grain stays what it was at the old place.
             float own = Mathf.PosMod(at.X * .7131f + at.Z * .3917f, 1);
-            // A trunk has one fragment, and its number says how high up it broke.
-            int number = body.Wood == null ? Piece.Part(body.Key) : 32 + (rubble.Laid(stone) ? 0 : (int)(64 * Timber.Break(rubble.Solids, stone.Body) / piece.Size));
+            // A trunk has one fragment, and says instead how high up it broke.
+            int number = body.Wood == null ? Piece.Part(body.Key) : rubble.Laid(stone) ? 0 : (int)(64 * Timber.Break(rubble.Solids, stone.Body) / piece.Size);
             Gather(piece.Shape).Add(turn * piece.Pose.Basis, stone.At + turn * (at - body.Pose.Origin), piece.Ground with { A = -(number + 1 + .999f * own) });
         }
         foreach (var heap in _heaps.Values) heap.Commit();
@@ -99,9 +99,11 @@ public partial class Strewn
     {
         if (_heaps.TryGetValue(shape, out var heap)) return heap;
         var copies = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = Mesh(_shapes[shape]) };
-        AddChild(new MultiMeshInstance3D { Name = "moved_" + _shapes[shape].Name, Multimesh = copies, MaterialOverride = Paints.Value.Hard, LodBias = .4f });
+        AddChild(new MultiMeshInstance3D { Name = "moved_" + _shapes[shape].Name, Multimesh = copies, MaterialOverride = Wooden(shape) ? Paints.Value.Snag : Paints.Value.Hard, LodBias = .4f });
         return _heaps[shape] = new(copies);
     }
+
+    private bool Wooden(int shape) => Rules.First(rule => rule.Shapes.Contains(_shapes[shape].Name)).Wood != null;
 
     // Tell the batches of a piece which of its fragments are gone.
     private void Leave(in Piece piece)

@@ -68,7 +68,8 @@ public partial class StrewnFixture : RefCounted
     {
         var strewn = new Strewn();
         strewn.Raise(Area, Ground, Land, (_, _, _) => false, new());
-        int Hung() => strewn.FindChildren("*", "MultiMeshInstance3D", true, false).Count(node => !node.GetParent().IsQueuedForDeletion());
+        // What was knocked about belongs to no square.
+        int Hung() => strewn.FindChildren("*", "MultiMeshInstance3D", true, false).Count(node => node.GetParent() != strewn && !node.GetParent().IsQueuedForDeletion());
         var here = new Vector3(-500, 5, 0);
         int before = Hung(), missing = strewn.Look([here], 7), few = Hung(), turns = 0;
         while (missing > 0 && turns++ < 10000) missing = strewn.Look([here], 7);

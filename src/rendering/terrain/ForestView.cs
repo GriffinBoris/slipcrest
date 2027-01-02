@@ -61,10 +61,11 @@ internal sealed class ForestView
         return _library!.GetItemMesh(id);
     }
 
-    internal static ShaderMaterial Material(bool grass)
+    /// <summary>What the meshes of the library are painted with. Wood that broke has a shader of its own.</summary>
+    internal static ShaderMaterial Material(bool grass, bool felled = false)
     {
         Ensure();
-        var mat = new ShaderMaterial { Shader = GroundMaterial.Branches.Shader };
+        var mat = new ShaderMaterial { Shader = felled ? GD.Load<Shader>("res://shaders/felled.gdshader") : GroundMaterial.Branches.Shader };
         mat.SetShaderParameter("sprays", _sprigs!);
         mat.SetShaderParameter("spray_form", _forms!);
         mat.SetShaderParameter("estuary_map", GroundMaterial.COAST);

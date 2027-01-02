@@ -215,7 +215,7 @@ public partial class Strewn : Node3D
         }
     }
 
-    private static readonly Lazy<(ShaderMaterial Hard, ShaderMaterial Soft, ShaderMaterial Weed)> Paints = new(() =>
+    private static readonly Lazy<(ShaderMaterial Hard, ShaderMaterial Soft, ShaderMaterial Weed, ShaderMaterial Snag)> Paints = new(() =>
     {
         var grain = GD.Load<Texture2D>("res://assets/sand/grain.jpg");
         ShaderMaterial Paint(string shader)
@@ -230,14 +230,16 @@ public partial class Strewn : Node3D
         hard.SetShaderParameter("form", GD.Load<CompressedTexture2DArray>("res://assets/landmarks/form.webp"));
         var weed = Paint("wrack");
         weed.SetShaderParameter("weed", GD.Load<Texture2D>("res://assets/landmarks/weed.webp"));
-        return (hard, Paint("relic_drift"), weed);
+        // A dead trunk that broke is the same wood, and ends where it tore.
+        var snag = (ShaderMaterial)hard.Duplicate();
+        snag.Shader = GD.Load<Shader>("res://shaders/snag.gdshader");
+        return (hard, Paint("relic_drift"), weed, snag);
     });
 
     /// <summary>The clock of the tide, which wets the ground and what lies on it.</summary>
     internal void Wet(float surf)
     {
-        Paints.Value.Hard.SetShaderParameter("surf_seconds", surf);
-        Paints.Value.Soft.SetShaderParameter("surf_seconds", surf);
+        foreach (var paint in (ReadOnlySpan<ShaderMaterial>)[Paints.Value.Hard, Paints.Value.Soft, Paints.Value.Snag]) paint.SetShaderParameter("surf_seconds", surf);
     }
 
     /// <summary>Lay out everything within an area. What a machine can run into joins
@@ -293,6 +295,9 @@ public partial class Strewn : Node3D
         for (int i = 0; i < shapes.Length; i++)
             if (fragments[i].Length > 0) shapes[i] = Fragment.Mark(shapes[i], fragments[i]);
         (_shapes, _pieces) = (shapes, pieces);
+        // Nothing else looks like a trunk that broke, so it is prepared before the first one does.
+        for (int i = 0; i < shapes.Length; i++)
+            if (Wooden(i)) Gather(i);
         // A batch has the detail of its nearest piece, so what lies close together has
         // small ones. Small pieces end sooner than large ones.
         var cells = Array.ConvertAll(shapes, part => Rules.First(rule => rule.Shapes.Contains(part.Name)).Cell);
