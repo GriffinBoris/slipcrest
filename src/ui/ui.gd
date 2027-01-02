@@ -207,7 +207,9 @@ func menu(s: Vector2, paused: bool):
 			if game.weather == 4
 			else "12-minute day cycle   /   Watch for a dust front after sunrise."
 			if game.weather == 5
-			else "{sides}  Day, sunset, night, sandstorm, dusk ride or day cycle"
+			else "A thunderstorm soaks the whole island every 8 minutes."
+			if game.weather == 6
+			else "{sides}  Day, sunset, night, sandstorm, rain, dusk ride or day cycle"
 		)
 	elif list[game.cursor] == "Mark start":
 		hint = "Park both axles on dry ground. Return via Drop zone → Marked line."

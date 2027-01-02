@@ -39,7 +39,7 @@ func player(n):
 	g.selection[0]=4
 	g.room_endpoint=link
 	g.site=28 if coast else 35
-	g.weather=5
+	g.weather=6
 	g.cursor = g.rows().find("Ride with friend")
 	g.press(-2,"ok")
 	return g

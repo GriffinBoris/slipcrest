@@ -8,6 +8,9 @@ namespace Slipcrest.Runtime;
 
 public partial class RideGame
 {
+    // The menu's order. Profiles know each weather by its place in WEATHER.
+    private static readonly int[] Skies = [0, 1, 2, 3, DesertSky.RAIN, 4, DesertSky.CYCLE];
+
     private void HandleMenuChoice(int id, string cmd, string label, int d)
     {
         if (label == "Island map")
@@ -95,7 +98,7 @@ public partial class RideGame
         }
         else if (label == "Weather")
         {
-            weather = Mathf.PosMod(weather + d, WEATHER.Count);
+            weather = Skies[Mathf.PosMod(Array.IndexOf(Skies, weather) + d, Skies.Length)];
             desert.begin_dusk();
             desert.conditions(weather, 0.0, riders);
             foreach (Variant rigValue in rigs)
