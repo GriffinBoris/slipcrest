@@ -12,12 +12,13 @@ namespace Slipcrest.World;
 public partial class Deadfall : Node3D
 {
     // Places in the library of the woods.
-    private const int Light = 12, Stump = 18, Torn = 19, Stave = 20;
+    private const int Light = 12, Stump = 18, Torn = 19, Pieces = 20;
     // How far from an eye a whole mesh, a light one and a stump reach, in metres. One that falls is seen from farther.
     private const float Near = 40, Far = 150, Low = 70, Falls = 400;
     // How far an eye goes before those that it may see are looked up again.
     private const float Step = 6;
-    private const int Loose = 25;
+    // Numbers of the shader for wood that is no plant any more, by what covers it.
+    private const int Loose = 25, Husk = 28;
 
     private static readonly string[] Kinds = ["palm", "tree", "bush"];
 
@@ -27,7 +28,7 @@ public partial class Deadfall : Node3D
         internal int Form;
         internal Transform3D Frame;
         internal Color Tint, Bark;
-        internal float Neighbours, Reach;
+        internal float Neighbours, Reach, Yaw;    // The last one is the way in which it broke
         internal Timber.Trunk Foot;
         internal bool Down, Landed;
     }
@@ -54,7 +55,8 @@ public partial class Deadfall : Node3D
         Add(Stump, ForestView.Form(Stump), wood, false);
         Add(Torn, ForestView.Form(Torn), wood, false);
         for (int i = 0; i < Kinds.Length; i++) Add(Palm + i, DesertPlants.plant(Kinds[i]), null, true).SetInstanceShaderParameter("limit", Far);
-        for (int i = 0; i < _wood.Length; i++) AddChild(_wood[i] = new(i == 0 ? Staves : Twigs, ForestView.Form(Stave + i), wood) { CastShadow = i == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+        for (int i = 0; i < Shapes; i++) AddChild(_wood[i] = new(Most[i], ForestView.Form(Pieces + i), wood));
+        _wood[0].CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
     }
 
     private MultiMeshInstance3D Add(int id, Mesh mesh, Material? paint, bool shadow)
@@ -76,6 +78,7 @@ public partial class Deadfall : Node3D
         (_rubble, _seen, _shown, _posed) = (rubble, 0, 0, true);
         _trees.Clear();
         _chips.Clear();
+        _wake = 0;
         _crowns.Clear();
     }
 
@@ -95,13 +98,15 @@ public partial class Deadfall : Node3D
             if (tree.Form < 0 || tree.Down != rubble.Stands(root)) continue;
             tree.Down = !tree.Down;
             tree.Landed = Down(stones[i]);
+            var way = stones[i].Moves ? stones[i].Velocity : stones[i].Turn.Y;
+            tree.Yaw = Atan2(-way.Z, way.X);
             tree.Reach = stones[i].Moves ? Falls : Far;
             uint key = rubble.Solids.Bodies[root].Key;
             if (Timber.Grew(key)) sand.vegetation.Renew(new(tree.Frame.Origin.X, tree.Frame.Origin.Z), Timber.Wild(key));
             // Whoever hears of it too late finds it on its way or on the ground, and not as it breaks.
             if (!tree.Down || !stones[i].Moves || stones[i].At.DistanceSquaredTo(rubble.Solids.Bodies[stones[i].Body].Pose.Origin) > 1) continue;
             Burst(tree, stones[i], rubble.Solids.Left(stones[i].Body), riders);
-            Crack(rubble.Solids, tree, stones[i]);
+            Crack(rubble.Solids, i, stones[i]);
         }
         _seen = rubble.Changes;
         for (int i = 0; i < _trees.Count; i++)
@@ -176,14 +181,18 @@ public partial class Deadfall : Node3D
             else _batches[tree.Form].Rows.Add(frame, tree.Tint, cut / 10, 0, 0, 0);
         }
         if (whole || tree.Form == Bush || far > Low + Step) return;
-        int bark = Loose + (tree.Form is >= 3 and < Palm ? 1 : 0);
+        int bark = Coat(tree);
         var shade = tree.Bark * (1 - .4f * tree.Neighbours);
-        // Each stump and each break is turned its own way.
-        var yaw = new Basis(new Quaternion(Vector3.Up, tree.Foot.Up)) * new Basis(Vector3.Up, tree.Foot.Foot.X * 2.3f + tree.Foot.Foot.Z);
+        // What stands highest on the stump is what the trunk has lost there.
+        var yaw = new Basis(new Quaternion(Vector3.Up, tree.Foot.Up)) * new Basis(Vector3.Up, tree.Yaw);
         float thick = tree.Foot.Radius / .2f, high = Mathf.Clamp(thick, .6f, 1.5f), end = tree.Foot.At(cut) / .2f;
         _batches[Stump].Rows.Add(new(yaw.ScaledLocal(new(thick, high, thick)), tree.Foot.Foot + tree.Foot.Up * Timber.Stump), shade, bark, 0, Low, 0);
-        if (tree.Form != Thorn || !rubble.Solids.Left(stone.Body))
-            _batches[Torn].Rows.Add(new((turn * yaw * new Basis(Vector3.Right, Mathf.Pi)).ScaledLocal(new(end, high, end)), now * (tree.Foot.Foot + tree.Foot.Up * cut)), shade, bark, 0, Low, 0);
+        // Above its fork a tree ends in many limbs.
+        bool wild = tree.Form < Palm;
+        float up = wild ? cut / tree.Frame.Basis.Y.Length() : 0;
+        if (wild && up > CoastalForest.Fork(tree.Form) || tree.Form == Thorn && rubble.Solids.Left(stone.Body)) return;
+        var heart = wild ? tree.Frame * CoastalForest.Heart(tree.Form, up) : tree.Foot.Foot + tree.Foot.Up * cut;
+        _batches[Torn].Rows.Add(new((turn * yaw * new Basis(Vector3.Back, Mathf.Pi)).ScaledLocal(new(end, high, end)), now * heart), shade, bark, 0, Low, 0);
     }
 
     // A bush gives way in itself. The farther it is over, the flatter it lies.

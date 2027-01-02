@@ -11,6 +11,18 @@ internal sealed class CoastalForest
 {
     internal const int Size = 32;
     internal const int Variants = 6;
+    /// <summary>How far up its form an alder parts into its limbs.</summary>
+    internal static float Fork(int variant) => variant < 3 ? float.MaxValue : 1.48f + (variant - 3) * .77f;
+    // How far the tip of a pine leans.
+    private static readonly float[] Leans = [1.1027f, .53881f, .89491f];
+    /// <summary>Where the middle of the trunk is so far up a form. None of them is straight.</summary>
+    internal static Vector3 Heart(int variant, float height)
+    {
+        float t = height / 16.4f;
+        return Vector3.Up * height + (variant < 3
+            ? PlantSkin.Direction(.89f * variant) * (Leans[variant] * t * t) + new Vector3(MathF.Sin(7 * t), 0, MathF.Sin(5 * t)) * (.29f * t)
+            : PlantSkin.Direction(.57f * variant) * (.176f * Mathf.Clamp(height / Fork(variant), 0, 1.6f)));
+    }
     // A cell has so many squares on a side, and at most one tree in each.
     private const int Side = 5;
     private readonly Tree[] _trees;

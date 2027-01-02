@@ -22,8 +22,14 @@ varying flat vec4 frame;
 varying flat vec3 take;    // The pixels from and up to which it is drawn, and where it broke
 varying flat vec3 sun;     // In the axes of the plant, which may lie on its side
 varying vec3 inside;
-// Loose wood: bark of a pine, bark of an alder, and none.
-const int SPLIT=25,BARE=27;
+// Loose wood: bark of a pine, bark of an alder, none, and the husk of a palm.
+const int SPLIT=25,BARE=27,HUSK=28;
+
+// From -1 to 1, and different at every whole number.
+float streak(float x){
+	vec2 at=fract(sin(vec2(floor(x),floor(x)+1.)*12.9898)*43758.5453);
+	return 2.*mix(at.x,at.y,smoothstep(0.,1.,fract(x)))-1.;
+}
 
 void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
@@ -70,13 +76,16 @@ void fragment(){
 	float cover=1.;
 	float threshold=.43;
 	// Leaves have a layer of the artwork. Below zero are the two barks, then grass and split wood.
-	if(UV2.x< -3.5 || id==BARE){
-		// Its fibres run along it, and every side has a tone of its own.
-		float q=UV.x*420.+2.*sin(UV.y*5.+UV.x*60.)+19.*UV2.y;
-		vec3 thread=vec3(.34,1.,2.3)*q;
-		vec3 fine=1.-smoothstep(vec3(.7),vec3(2.6),vec3(.34,1.,2.3)*420.*length(vec2(dx.x,dy.x)));
-		float fibre=dot(sin(thread+vec3(0.,1.7,.4)+1.5*sin(UV.y*vec3(7.,11.,17.))),fine*vec3(.24,.20,.14));
-		ALBEDO=mix(vec3(.140,.078,.038),vec3(.40,.262,.140),UV2.y)*(.92+fibre);
+	bool inner=take.z>0. && UV2.x<0. && !FRONT_FACING;    // Of a trunk that broke
+	if(UV2.x< -3.5 || id>=BARE || inner){
+		float tone=inner?.55:UV2.y;
+		// Fibres of four widths run along it, the darkest of them cracks, and every side has a tone of its own.
+		float x=UV.x+.003*sin(UV.y*9.+UV.x*50.);
+		vec4 often=id==HUSK?vec4(9.,25.,70.,190.):vec4(17.,45.,130.,390.);
+		vec4 clear=1.-smoothstep(vec4(.25),vec4(.9),often*length(vec2(dx.x,dy.x)));
+		vec4 thread=vec4(streak(x*often.x),streak(x*often.y),streak(x*often.z),streak(x*often.w));
+		float fibre=dot(clear,thread*vec4(.10,.14,.18,.16)-vec4(0.,.34,.26,0.)*smoothstep(.5,1.,-thread));
+		ALBEDO=id==HUSK?mix(vec3(.050,.030,.017),vec3(.200,.126,.070),tone)*(1.+1.5*fibre):mix(vec3(.140,.080,.040),vec3(.42,.288,.156),tone)*(1.+fibre);
 		ROUGHNESS=.80;
 		SPECULAR=.25;
 	}else if(UV2.x< -2.5){

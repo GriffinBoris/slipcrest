@@ -14,7 +14,7 @@ public partial class ForestFixture : RefCounted
             .. Enumerable.Range(0, CoastalForest.Variants).Select(i => StandMeshes.Tree(i)),
             .. Enumerable.Range(4, 4).Select(StandMeshes.Cover), StandMeshes.Brush(false), StandMeshes.Brush(true),
             .. Enumerable.Range(0, CoastalForest.Variants).Select(i => StandMeshes.Tree(i, true)),
-            StandMeshes.Break(true), StandMeshes.Break(false), StandMeshes.Stave(), StandMeshes.Twig(true), StandMeshes.Twig(false)
+            StandMeshes.Break(true), StandMeshes.Break(false), StandMeshes.Wedge(), StandMeshes.Splinter(), StandMeshes.Twig(true), StandMeshes.Twig(false)
         ];
         var result = new MeshLibrary();
         for (int i = 0; i < forms.Length; i++)

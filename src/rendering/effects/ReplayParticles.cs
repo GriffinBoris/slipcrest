@@ -9,7 +9,7 @@ public partial class ReplayParticles : RefCounted
 {
     private readonly SprayBatch.Rows _dust = new(), _grit = new();
     private readonly List<SpraySnapshot> _wheels = new(2);
-    private readonly SprayBatch.Rows[] _wood = [new(), new(), new()];
+    private readonly SprayBatch.Rows[] _wood = [.. Enumerable.Range(0, Deadfall.Shapes).Select(_ => new SprayBatch.Rows())];
 
     private int _riders;
     public int Count(int slot) => (uint)slot < _riders ? _wheels[slot].Sheets.Count : 0;

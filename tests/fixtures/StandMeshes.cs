@@ -61,12 +61,9 @@ internal sealed class StandMeshes
 
     private void Conifer()
     {
-        var lean = Direction(.89f * _variant) * Range(.46f, 1.38f);
-        Vector3 Center(float h)
-        {
-            float t = h / 16.4f;
-            return Vector3.Up * h + lean * (t * t) + new Vector3(.29f * Sin(7 * t), 0, .29f * Sin(5 * t)) * t;
-        }
+        // All others are drawn with the numbers that follow the first one.
+        Range(0, 1);
+        Vector3 Center(float h) => CoastalForest.Heart(_variant, h);
         Bole(Center, [-.55f, -.16f, -.03f, .04f, .10f, .17f, .26f, .37f, .52f, .72f, 1, 1.4f, 1.9f, 2.6f, 3.5f, 4.6f, 5.9f, 7.4f, 9, 10.8f, 12.7f, 14.6f, 16.2f], .222f, .018f, 16.4f);
         float phase = Range(0, Tau), skirt = 2.5f + _variant * 1.39f;
         for (int j = 0; j < 19; j++)
@@ -130,10 +127,10 @@ internal sealed class StandMeshes
 
     private void Alder()
     {
-        float bias = .57f * _variant, split = 1.48f + (_variant - 3) * .77f;
+        float bias = .57f * _variant, split = CoastalForest.Fork(_variant);
         var lean = Direction(bias);
         var fork = Vector3.Up * split + lean * .176f;
-        Bole(h => Vector3.Up * h + lean * (.176f * Mathf.Clamp(h / split, 0, 1.6f)),
+        Bole(h => CoastalForest.Heart(_variant, h),
             [-.55f, -.16f, -.03f, .04f, .10f, .17f, .26f, .37f, .52f, .72f, .72f + .33f * (split - .72f), .72f + .67f * (split - .72f), split, split + .16f, split + .26f], .176f, .150f, split);
         // Close the bole inside the limbs that grow from it.
         for (int k = _skin.Count - Sides - 1; k < _skin.Count; k++) _skin.Move(k, _skin.At(k).Lerp(fork + Vector3.Up * .3f, .85f));
@@ -284,53 +281,153 @@ internal sealed class StandMeshes
     // A trunk of this radius in metres. Whoever draws what is left of one scales it.
     private const float Thick = .2f;
 
-    /// <summary>Torn wood across a trunk. Plates of fibre stand in rings on a rough floor, most of
-    /// them short, and on one side a slab is left that gave way last.</summary>
-    private void Tear()
+    // Two rows of two corners. What is seen from behind is lit from behind, so they go round
+    // the way that has the normal in front.
+    private void Face(Vector3 normal, int p, int q, int r, int s)
     {
-        const int sides = 15;
-        int hub = _skin.Point(Vector3.Down * .01f, Vector3.Up, default, Wood, .1f, Colors.White);
-        for (int k = 0; k <= sides; k++)
+        if ((_skin.At(q) - _skin.At(p)).Cross(_skin.At(r) - _skin.At(p)).Dot(normal) > 0) _skin.Quad(p, q, r, s);
+        else _skin.Quad(q, p, s, r);
+    }
+
+    /// <summary>Wood along the grain over one cell of the cross-section of a trunk. Both ends tear off
+    /// aslant, and a few fibres stand out of them. Grain is how many metres a cell measures
+    /// by one, slant how much higher one side of an end is, bend how far the ends are aside, and
+    /// dark the light that reaches its foot.</summary>
+    private void Strand(ReadOnlySpan<Vector2> cell, float low, float high, float grain, float slant, Vector2 bend, float dark = 1, int fibres = 3)
+    {
+        var middle = Vector2.Zero;
+        foreach (var corner in cell) middle += corner / cell.Length;
+        float size = 0;
+        foreach (var corner in cell) size = MathF.Max(size, corner.DistanceTo(middle));
+        Vector2 under = Vector2.FromAngle(Range(0, Tau)) * (Range(.4f, 1) * slant / size), over = Vector2.FromAngle(Range(0, Tau)) * (Range(.4f, 1) * slant / size);
+        float from = low + slant + Range(.05f, .15f) * (high - low), upTo = high - slant - Range(.05f, .15f) * (high - low), wave = Range(0, Tau);
+        // A corner on one of four rows, the first and the last of which are torn.
+        Vector3 On(Vector2 corner, int row)
         {
-            // The floor, and the wood under the bark that hides its edge.
-            var out_ = Direction(Tau * k / sides);
-            var rim = out_ * (.90f * Thick) + Vector3.Up * (k % sides % 2 == 0 ? -.05f : .02f);
-            int id = _skin.Point(rim, (out_ + Vector3.Up * 2).Normalized(), new(k * .09f, .5f), Wood, .25f, Colors.White);
-            _skin.Point(rim, out_, new(k * .09f, .5f), Wood, .55f, Colors.White);
-            _skin.Point(out_ * (.88f * Thick) + Vector3.Down * .34f, out_, new(k * .09f, 0), Wood, .45f, Colors.White);
-            if (k == 0) continue;
-            _skin.Triangle(hub, id, id - 3);
-            _skin.Quad(id - 2, id + 1, id - 1, id + 2);
+            bool torn = row is 0 or 3;
+            float y = row switch { 0 => low + under.Dot(corner - middle), 1 => from, 2 => upTo, _ => high + over.Dot(corner - middle) };
+            // The grain is never quite straight.
+            var p = middle + (corner - middle) * (torn ? .78f : 1) + bend * (4 * y * y) + Vector2.FromAngle(wave + 7 * y) * (.07f * size);
+            return new(p.X, y, p.Y);
         }
-        ReadOnlySpan<int> plates = [4, 7, 11, 15];
-        for (int ring = 0; ring < plates.Length; ring++)
-            for (int i = 0; i < plates[ring]; i++)
+        float at = Range(0, 1);
+        for (int k = 0; k < cell.Length; k++)
+        {
+            Vector2 a = cell[k], b = cell[(k + 1) % cell.Length], out_ = (b - a).Orthogonal().Normalized();
+            if (out_.Dot(a - middle) < 0) out_ = -out_;
+            var normal = new Vector3(out_.X, 0, out_.Y);
+            float tone = Range(.22f, .92f), wide = a.DistanceTo(b) * grain;
+            for (int row = 0; row < 4; row++)
             {
-                float turn = Tau * (i + Range(-.3f, .3f)) / plates[ring] + ring, far = Thick * (.20f + .235f * ring), wide = Tau * far / plates[ring] * Range(.7f, 1.25f);
-                float last = Pow(.5f + .5f * Cos(turn - 1.1f), 3), high = Range(.01f, .07f) + last * Range(.03f, .17f) + (i % 7 == 0 ? Range(.02f, .10f) : 0);
-                var (out_, along) = (Direction(turn), Direction(turn + PI / 2));
-                var foot = out_ * far + Vector3.Down * .06f;
-                var top = foot + Vector3.Up * (high + .06f) + out_ * (high * Range(-.05f, .30f)) + along * (wide * Range(-.3f, .3f));
-                Plate(foot, top, along * wide, along * (wide * Range(.4f, .9f)) + Vector3.Up * (Range(-.6f, .6f) * (high + .03f)), out_ * Range(.014f, .030f));
+                var (left, right) = (On(a, row), On(b, row));
+                float fresh = (row is 0 or 3 ? tone + .2f : tone) * (row < 2 ? dark : 1);
+                int id = _skin.Point(left, normal, new(at, left.Y), Wood, fresh, Colors.White);
+                _skin.Point(right, normal, new(at + wide, right.Y), Wood, fresh, Colors.White);
+                if (row > 0) Face(normal, id - 2, id - 1, id, id + 1);
             }
+            at += wide;
+        }
+        for (int row = 0; row < 4; row += 3)
+        {
+            float way = row == 0 ? -1 : 1, tone = Range(.5f, 1.05f);
+            var normal = (On(cell[1], row) - On(cell[0], row)).Cross(On(cell[2], row) - On(cell[0], row)).Normalized();
+            bool turned = normal.Y * way < 0;
+            if (turned) normal = -normal;
+            int id = _skin.Count;
+            foreach (var corner in cell) _skin.Point(On(corner, row), normal, new(at + corner.X * grain, corner.Y * grain * 4), Wood, tone, Colors.White);
+            for (int k = 2; k < cell.Length; k++) _skin.Triangle(id, turned ? id + k - 1 : id + k, turned ? id + k : id + k - 1);
+            for (int i = fibres == 0 ? 0 : _skin.Pick(1, fibres + 1); i > 0; i--)
+            {
+                // It stands on the end like a few fibres that held on for longer.
+                var foot = On(middle + (cell[_skin.Pick(0, cell.Length)] - middle) * Range(.2f, .7f), row) - Vector3.Up * (way * .5f * slant);
+                float length = slant * Range(.7f, 1.5f), wide = size * Range(.3f, .7f);
+                var side = Direction(Range(0, Tau)) * wide;
+                Plate(foot, foot + new Vector3(Range(-.25f, .25f) * size, way * length, Range(-.25f, .25f) * size), side, side * Range(.35f, .7f) + Vector3.Up * (Range(-.35f, .35f) * length), side.Cross(Vector3.Up) * Range(.16f, .4f));
+            }
+        }
     }
 
     // A plate of fibre that tears off aslant. Its faces have tones of their own, and it is darkest at its foot.
     private void Plate(Vector3 foot, Vector3 top, Vector3 side, Vector3 edge, Vector3 deep)
     {
-        ReadOnlySpan<Vector3> low = [foot - side * .5f, foot + deep, foot + side * .5f, foot - deep], high = [top - edge * .5f, top + deep * .3f, top + edge * .5f, top - deep * .3f];
+        ReadOnlySpan<Vector3> low = [foot - side * .5f, foot + deep, foot + side * .5f, foot - deep], high = [top - edge * .5f, top + deep * .6f, top + edge * .5f, top - deep * .6f];
         for (int k = 0; k < 4; k++)
         {
             var (a, b, c, d) = (low[k], low[(k + 1) % 4], high[k], high[(k + 1) % 4]);
             var normal = (b - a).Cross(c - a).Normalized();
             if (normal.Dot(a + b - 2 * foot) < 0) normal = -normal;
-            float tone = Range(.35f, 1), at = Range(0, 1), span = a.DistanceTo(b);
-            int id = _skin.Point(a, normal, new(at, 0), Wood, tone * .45f, Colors.White);
-            _skin.Point(b, normal, new(at + span, 0), Wood, tone * .45f, Colors.White);
-            _skin.Point(c, normal, new(at + span * .3f, a.DistanceTo(c)), Wood, tone, Colors.White);
-            _skin.Point(d, normal, new(at + span * .7f, b.DistanceTo(d)), Wood, tone, Colors.White);
-            _skin.Quad(id, id + 1, id + 2, id + 3);
+            float tone = Range(.45f, 1.05f), at = Range(0, 1);
+            int id = _skin.Point(a, normal, new(at, a.Y), Wood, tone * .7f, Colors.White);
+            _skin.Point(b, normal, new(at + .03f, b.Y), Wood, tone * .7f, Colors.White);
+            _skin.Point(c, normal, new(at, c.Y), Wood, tone, Colors.White);
+            _skin.Point(d, normal, new(at + .03f, d.Y), Wood, tone, Colors.White);
+            Face(normal, id, id + 1, id + 2, id + 3);
         }
+    }
+
+    // Bark over the wood. It tears off in tongues, and its edge shows how thick it is.
+    private void Rind(int columns, Func<float, (Vector2 At, Vector2 Out)> around, Func<float, (float Low, float High)> tongue, float rim, float wide, Vector2 bend)
+    {
+        const int rows = 6;
+        for (int k = 0; k <= columns; k++)
+        {
+            float u = (float)k / columns;
+            var ((at, out_), (low, high)) = (around(u), tongue(u));
+            var normal = new Vector3(out_.X, 0, out_.Y);
+            for (int row = 0; row < rows; row++)
+            {
+                float y = Mathf.Lerp(low, high, Mathf.Clamp((row - 1) / 3f, 0, 1));
+                var p = at - out_ * (row is 0 or rows - 1 ? rim : 0) + bend * (4 * y * y);
+                int id = _skin.Point(new(p.X, y, p.Y), normal, new(u * wide, -.5f * y), PineBark, 0, Colors.White);
+                if (k > 0 && row > 0) Face(normal, id - rows - 1, id - 1, id - rows, id);
+            }
+        }
+    }
+
+    /// <summary>Torn wood across a trunk, in strands that part in clumps. The blow came from -X, where the
+    /// wood gave way first. On the far side a slab is left that held on for longest.</summary>
+    private void Tear()
+    {
+        const int sides = 15;
+        int hub = _skin.Point(Vector3.Down * .05f, Vector3.Up, default, Wood, .1f, Colors.White);
+        for (int k = 0; k <= sides; k++)
+        {
+            // The floor, and the wood under the bark that hides its edge.
+            var out_ = Direction(Tau * k / sides);
+            var rim = out_ * (.90f * Thick) + Vector3.Up * (k % sides % 2 == 0 ? -.05f : -.01f);
+            int id = _skin.Point(rim, (out_ + Vector3.Up * 2).Normalized(), new(k * .09f, .5f), Wood, .25f, Colors.White);
+            _skin.Point(rim, out_, new(k * .09f, .5f), Wood, .55f, Colors.White);
+            // Further in, so that it ends inside the bark even where the trunk bends.
+            _skin.Point(out_ * (.45f * Thick) + Vector3.Down * .34f, out_, new(k * .09f, 0), Wood, .45f, Colors.White);
+            if (k == 0) continue;
+            _skin.Triangle(hub, id - 3, id);
+            Face(out_, id - 2, id + 1, id - 1, id + 2);
+        }
+        Ring(5, .30f, .64f);
+        Ring(11, .64f, .97f);
+        Span<Vector2> heart = stackalloc Vector2[5];
+        for (int k = 0; k < 5; k++) heart[k] = Vector2.FromAngle(k * Tau / 5) * (.30f * Thick);
+        Strand(heart, -.06f, .05f, 1, .03f, default, .3f);
+
+        void Ring(int cells, float inner, float outer)
+        {
+            var edges = new (float Turn, float In, float Out)[cells + 1];
+            for (int k = 0; k < cells; k++) edges[k] = ((k + Range(-.3f, .3f)) * Tau / cells, inner + Range(-.06f, .06f), outer + Range(-.05f, 0));
+            edges[cells] = edges[0] with { Turn = edges[0].Turn + Tau };
+            for (int k = 0; k < cells; k++)
+            {
+                var (a, b) = (edges[k], edges[k + 1]);
+                float high = Torn((a.Turn + b.Turn) / 2) * Range(.75f, 1.2f);
+                Strand([Vector2.FromAngle(a.Turn) * (a.In * Thick), Vector2.FromAngle(a.Turn) * (a.Out * Thick), Vector2.FromAngle(b.Turn) * (b.Out * Thick), Vector2.FromAngle(b.Turn) * (b.In * Thick)], -.06f, high, 1, .012f + .30f * high, default, .3f);
+            }
+        }
+    }
+
+    // How high the torn wood stands at the side of a stump, which goes in a few steps.
+    private static float Torn(float turn)
+    {
+        ReadOnlySpan<float> clumps = [.19f, .11f, .135f, .035f, .055f, .012f, .03f, .07f, .045f, .15f];
+        return clumps[(int)(Mathf.PosMod(turn + .25f, Tau) / Tau * clumps.Length)];
     }
 
     /// <summary>The break at the end of a trunk, or with the roots a stump that stays.</summary>
@@ -340,51 +437,48 @@ internal sealed class StandMeshes
         wood.Tear();
         if (roots)
         {
-            // It broke this high above the ground.
+            // It broke this high above the ground. The roots rise to it on a shorter way than to the whole tree.
             const float stub = .1f;
-            wood._skin.Bole(h => Vector3.Up * (h - stub), _ => Thick, [-.55f, -.16f, -.03f, .03f, .07f, .11f, .14f], 6, .92f, Colors.White, PineBark, 2, default, new(.45f, .45f, .45f, .5f));
-            // Bark tears off in tongues.
-            for (int k = wood._skin.Count - 45; k < wood._skin.Count; k++)
-                wood._skin.Move(k, wood._skin.At(k) + Vector3.Up * (.04f * Sin(k * 1.7f) + .03f * Sin(k * 3.3f)));
+            wood._skin.Bole(h => Vector3.Up * ((h < 0 ? h : .13f * (1 - Exp(-5 * h))) - stub), _ => Thick, [-.55f, -.16f, -.03f, .05f, .12f, .22f, .38f, .8f, .85f], 6, .92f, Colors.White, PineBark, 2, default, new(.45f, .45f, .45f, .5f));
+            // Bark ends in tongues around the wood, mostly below its top.
+            for (int k = 0; k < 45; k++)
+            {
+                float turn = k % 44 * Tau / 44;
+                wood._skin.Move(wood._skin.Count - 45 + k, Direction(turn) * (1.03f * Thick) + Vector3.Up * MathF.Max(.035f, .7f * Torn(turn) + .022f * Sin(7 * turn) + .018f * Sin(12 * turn + 1)));
+            }
         }
         return wood._skin.Commit(new());
     }
 
-    /// <summary>A long piece that was split off a trunk, one metre long, wide and deep. It is a few
-    /// slats that hold together and end at different heights. One side still has its bark.</summary>
-    internal static ArrayMesh Stave()
+    /// <summary>A third of a trunk that was split off it, one metre long and one wide from its heart to
+    /// the bark. The middle of its weight lies in the middle of the mesh.</summary>
+    internal static ArrayMesh Wedge()
     {
+        const float open = 1, heavy = .6f, grain = .15f;
+        const int cells = 4;
         var wood = new StandMeshes(20);
-        const int slats = 4;
-        for (int i = 0; i < slats; i++)
-        {
-            float left = (float)i / slats - .5f, right = (i + 1f) / slats - .5f, middle = (left + right) / 2;
-            float low = -.46f + (i == 1 ? 0 : i == 0 ? .05f : wood.Range(.06f, .26f)), high = .46f - (i == 2 ? 0 : i == 3 ? .07f : wood.Range(.08f, .30f));
-            // As round as the trunk was outside, and deeper in the middle.
-            float round = .22f - .9f * middle * middle, inside = -.18f - wood.Range(.05f, .30f) * (1 - 2 * Abs(middle));
-            ReadOnlySpan<Vector3> section = [new(left, 0, .22f - .9f * left * left), new(right, 0, .22f - .9f * right * right), new(right, 0, inside), new(left, 0, inside * wood.Range(.8f, 1.1f))];
-            ReadOnlySpan<float> rows = [low, low + wood.Range(.08f, .16f), high - wood.Range(.08f, .18f), high];
-            float lean = wood.Range(-.03f, .03f), slant = wood.Range(-.55f, .55f);
-            for (int side = 0; side < 4; side++)
-            {
-                var (a, b) = (section[side], section[(side + 1) % 4]);
-                bool bark = side == 0;
-                var normal = bark ? new Vector3(middle, 0, round).Normalized() : (b - a).Cross(Vector3.Up).Normalized();
-                if (normal.Dot((a + b) / 2 - new Vector3(middle, 0, 0)) < 0) normal = -normal;
-                float tone = wood.Range(.35f, 1), at = wood.Range(0, 1);
-                for (int j = 0; j < rows.Length; j++)
-                {
-                    // Both ends run out into a thin edge.
-                    float thin = j is 0 or 3 ? .12f : 1;
-                    var heart = new Vector3(middle + lean * rows[j], rows[j], .04f * Cos(3 * rows[j]));
-                    // It tears off aslant, one corner higher than the other.
-                    Vector3 In(Vector3 p) => heart + new Vector3((p.X - middle) * (j is 0 or 3 ? .7f : 1), j is 0 or 3 ? slant * (p.X - middle) : 0, p.Z * thin);
-                    int id = wood._skin.Point(In(a), normal, bark ? new(a.X * .12f + .5f, rows[j] * .5f) : new(at, rows[j]), bark ? PineBark : Wood, j is 0 or 3 ? tone : tone * .8f, Colors.White);
-                    wood._skin.Point(In(b), normal, bark ? new(b.X * .12f + .5f, rows[j] * .5f) : new(at + .05f, rows[j]), bark ? PineBark : Wood, j is 0 or 3 ? tone : tone * .8f, Colors.White);
-                    if (j > 0) wood._skin.Quad(id - 2, id - 1, id, id + 1);
-                }
-            }
-        }
+        var bend = new Vector2(.10f, -.07f);
+        ReadOnlySpan<float> turns = [-open, -.55f, .08f, .48f, open], deep = [.50f, .42f, .58f, .46f, .55f];
+        float[] low = [-.37f, -.48f, -.26f, -.44f], high = [.30f, .47f, .40f, .18f];
+        static Vector2 On(float turn, float far) => Vector2.FromAngle(turn) * far - Vector2.Right * heavy;
+        for (int i = 0; i < cells; i++) wood.Strand([On(turns[i], deep[i]), On(turns[i], .97f), On(turns[i + 1], .97f), On(turns[i + 1], deep[i + 1])], low[i], high[i], grain, wood.Range(.03f, .08f), bend);
+        wood.Strand([On(-.85f, .12f), On(-.90f, .52f), On(.05f, .58f), On(0, .05f)], -.30f, .43f, grain, .07f, bend);
+        wood.Strand([On(0, .05f), On(.05f, .58f), On(.88f, .54f), On(.80f, .14f)], -.46f, .24f, grain, .05f, bend);
+        int Cell(float u) => System.Math.Min(cells - 1, (int)(u * cells));
+        wood.Rind(13, u => (On((2 * u - 1) * open, 1.02f), Vector2.FromAngle((2 * u - 1) * open)), u => (low[Cell(u)] + wood.Range(.04f, .16f), high[Cell(u)] - wood.Range(.04f, .18f)), .07f, .16f, bend);
+        return wood._skin.Commit(new());
+    }
+
+    /// <summary>A splinter as long, wide and thick as one: three strands that hold together, with a rest of bark.</summary>
+    internal static ArrayMesh Splinter()
+    {
+        const float grain = .06f;
+        var wood = new StandMeshes(21);
+        var bend = new Vector2(.16f, -.10f);
+        wood.Strand([new(-.50f, -.26f), new(-.46f, .36f), new(-.12f, .46f), new(-.16f, -.44f)], -.47f, .24f, grain, .07f, bend, 1, 0);
+        wood.Strand([new(-.16f, -.44f), new(-.12f, .46f), new(.24f, .42f), new(.18f, -.50f)], -.33f, .48f, grain, .09f, bend, 1, 1);
+        wood.Strand([new(.18f, -.38f), new(.24f, .42f), new(.50f, .20f), new(.46f, -.24f)], -.42f, .10f, grain, .06f, bend, 1, 0);
+        wood.Rind(4, u => (new(-.45f + .68f * u, .50f - .1f * Abs(u - .5f)), Vector2.Down * -1), u => (wood.Range(-.34f, -.20f), wood.Range(-.02f, .26f)), .08f, .04f, bend);
         return wood._skin.Commit(new());
     }
 

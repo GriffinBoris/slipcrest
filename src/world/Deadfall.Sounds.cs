@@ -16,6 +16,7 @@ public partial class Deadfall
     private struct Crown
     {
         internal Rubble.Stone Body;
+        internal int Tree;
         internal Clip Clip;
         internal float Left, Gain, Rate;
         internal bool Lands;
@@ -23,12 +24,16 @@ public partial class Deadfall
 
     // A row of bushes does not rattle. So many seconds pass before the next one is heard.
     private const float Apart = .125f;
+    // How many seconds ahead the longest rush of a crown begins.
+    private const float Ahead = 3;
     private readonly List<Crown> _crowns = [];
     private int _crack, _snap, _crown;
     private float _din, _hush;
 
     /// <summary>All that begin in this frame.</summary>
     internal List<Sound> Sounds { get; } = [];
+    /// <summary>How many crowns have yet to come down.</summary>
+    internal int Crowns => _crowns.Count;
 
     // One of several takes, and never the same one twice in a row.
     private Clip Take(Clip first, int count, ref int last) => first + (last = (last + 1 + _rng.Next(count - 1)) % count);
@@ -37,8 +42,9 @@ public partial class Deadfall
     private static float Loud(float work) => .6f * Pow(work / 2500, .2f);
 
     // The wood breaks. The more of it does at a time, the quieter each one is.
-    private void Crack(LandmarkSolids solids, in Tree tree, in Rubble.Stone stone)
+    private void Crack(LandmarkSolids solids, int id, in Rubble.Stone stone)
     {
+        ref readonly var tree = ref CollectionsMarshal.AsSpan(_trees)[id];
         ref readonly var whole = ref solids.Bodies[solids.Root(stone.Body)];
         float thick = 2 * tree.Foot.Radius, quiet = 1 / (1 + .35f * _din);
         bool bush = tree.Form == Bush;
@@ -51,7 +57,7 @@ public partial class Deadfall
         // What its weight does on the way down. A dead trunk has no crown that rushes.
         ref readonly var body = ref solids.Bodies[stone.Body];
         float fall = body.Mass * 9.81f * (stone.At.Y - tree.Foot.Foot.Y);
-        _crowns.Add(new() { Body = stone, Clip = tree.Form == Dead ? Clip.Sand_Hit : Take(Clip.Crown0, 2, ref _crown), Gain = .5f * quiet * Loud(fall), Rate = Mathf.Clamp(1.15f - .6f * thick, .75f, 1.1f) });
+        _crowns.Add(new() { Body = stone, Tree = id, Clip = tree.Form == Dead ? Clip.Sand_Hit : Take(Clip.Crown0, 2, ref _crown), Gain = .5f * quiet * Loud(fall), Rate = Mathf.Clamp(1.15f - .6f * thick, .75f, 1.1f) });
     }
 
     private void Foresee(Rubble rubble, float dt)
@@ -62,10 +68,17 @@ public partial class Deadfall
         {
             ref var crown = ref CollectionsMarshal.AsSpan(_crowns)[i];
             crown.Left -= dt;
-            for (int tick = 0; tick < 12 && !crown.Lands; tick++)
+            // One that leans on something solid comes to rest before its crown is down.
+            if (!rubble.Stones[crown.Tree].Moves)
             {
-                rubble.Move(ref crown.Body, 1f / 120);
-                crown.Left += 1f / 120;
+                _crowns.RemoveAt(i);
+                continue;
+            }
+            // Long steps find the moment of the blow within a few hundredths of a second.
+            for (int step = 0; step < 3 && !crown.Lands && crown.Left < Ahead; step++)
+            {
+                rubble.Move(ref crown.Body, 1f / 30);
+                crown.Left += 1f / 30;
                 crown.Lands = Down(crown.Body);
             }
             // Where the blow lies in the clip.

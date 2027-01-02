@@ -34,7 +34,7 @@ func run():
 
 func exercise():
 	var library:MeshLibrary = load("res://assets/ground/woodland.res")
-	expect(library.get_item_list().size()==23,"six trees, four clumps and two shrubs, six light trees and five pieces of broken wood")
+	expect(library.get_item_list().size()==24,"six trees, four clumps and two shrubs, six light trees and six pieces of broken wood")
 	for id in 6:
 		var near:AABB = library.get_item_mesh(id).get_aabb()
 		var light:AABB = library.get_item_mesh(12+id).get_aabb()
