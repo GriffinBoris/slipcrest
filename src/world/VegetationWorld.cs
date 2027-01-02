@@ -31,7 +31,7 @@ public partial class VegetationWorld : RefCounted
 
     internal PlantBlocks Dry(Sand world) => _dry ??= new(Cell, 8, 780, 320, 1, false, (key, into) => Grow(world.field, world.world_seed, key, into));
     internal PlantBlocks Bank(Sand world) => _bank ??= new(BankPlants.Size, 12, BankPlants.Reach, 180, 1, false, (key, into) => Banks.Grow(key, world.world_seed, into));
-    internal PlantBlocks Woods(Sand world) => _woods ??= new(CoastalForest.Size, 8, 2300, 0, 1, true, (key, into) => ForestView.Grow(world.soil.Forest, key, into));
+    internal PlantBlocks Woods(Sand world) => _woods ??= new(CoastalForest.Size, 8, 2300, 0, 1, true, (key, into) => ForestView.Grow(key, into));
     internal PlantBlocks Groves(Sand world) => _groves ??= new(Horizon.Cell, 4, 2100, 0, 10, true, (key, into) => Horizon.Grow(world, key, true, into));
     internal PlantBlocks Bushes(Sand world) => _bushes ??= new(Horizon.Cell, 2, 600, 0, 10, false, (key, into) => Horizon.Grow(world, key, false, into));
 

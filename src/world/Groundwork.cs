@@ -33,11 +33,14 @@ internal static class Groundwork
         foreach (var (site, center, stones) in Runtime.DesertMap.Breaks()) pieces.AddRange(Strewn.Pile(shapes, site, center, stones, Strewn.Survey));
         return (model, Strewn.Part(model), pieces);
     });
+    private static readonly Lazy<CoastalForest> Woods = new(() => new(Field.Lift));
     private static readonly Lazy<LandmarkSolids> All = new(() =>
     {
         var solids = new LandmarkSolids();
         foreach (var block in Built.Value.Blocks) solids.Add(block);
         Strewn.Block(Loose.Value.Model, Loose.Value.Fragments, Loose.Value.Pieces, solids);
+        foreach (ref readonly var tree in Forest.Trees) Timber.Plant(solids, tree.Key, -1, tree.Trunk, tree.Pine ? Timber.Pine : Timber.Alder);
+        foreach (var (key, kind, pose) in Runtime.DesertMap.Plants()) Timber.Plant(solids, key, kind, pose);
         solids.Settle();
         return solids;
     });
@@ -48,6 +51,7 @@ internal static class Groundwork
     private static double Surface(double x, double z) => Field.Base(x, z) + Field.Lift(x, z);
 
     internal static LandmarkSolids Solids => All.Value;
+    internal static CoastalForest Forest => Woods.Value;
     internal static (LandmarkModel Model, Fragment[][] Fragments, List<Strewn.Piece> Pieces) Pieces => Loose.Value;
     internal static IEnumerable<(Landmarks.Site Site, LandmarkModel Model, Passage? Passage)> Sites =>
         Models.Value.Select(entry => (entry.Site, entry.Model, Tunnel(entry.Site.Model)));

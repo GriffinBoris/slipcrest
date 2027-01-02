@@ -105,8 +105,9 @@ internal sealed class LandmarkSolids
     /// <summary>Something that can be moved. Pose has its centre of mass and its axes, Build is
     /// its inertia about them and Wide its greatest width. Its solids follow each other from
     /// First on. Piece is its place in the list of what was laid out, and Key tells it from
-    /// everything else on the island, whoever made that list.</summary>
-    internal readonly record struct Body(uint Key, int Piece, Transform3D Pose, float Mass, Vector3 Build, float Wide, int First, int Count);
+    /// everything else on the island, whoever made that list. Wood is that of a tree, which
+    /// stands until something breaks it. Right after each tree comes what is left of it then.</summary>
+    internal readonly record struct Body(uint Key, int Piece, Transform3D Pose, float Mass, Vector3 Build, float Wide, int First, int Count, Timber.Wood? Wood);
 
     private const float Cell = 8;
     private readonly List<Block> _blocks = [];
@@ -129,7 +130,7 @@ internal sealed class LandmarkSolids
     internal void Add(in Block block) => _blocks.Add(block);
 
     /// <summary>A loose body with everything solid about it, in the place where it lies.</summary>
-    internal void Add(uint key, int piece, Transform3D pose, float mass, Vector3 build, ReadOnlySpan<Block> blocks)
+    internal void Add(uint key, int piece, Transform3D pose, float mass, Vector3 build, ReadOnlySpan<Block> blocks, Timber.Wood? wood = null)
     {
         float wide = 0;
         foreach (ref readonly var block in blocks)
@@ -137,8 +138,13 @@ internal sealed class LandmarkSolids
             _blocks.Add(block with { Loose = _bodies.Count });
             wide = Max(wide, 2 * (Max(block.Half.X, Max(block.Half.Y, block.Half.Z)) + block.Radius));
         }
-        _bodies.Add(new(key, piece, pose, mass, build, wide, _blocks.Count - blocks.Length, blocks.Length));
+        _bodies.Add(new(key, piece, pose, mass, build, wide, _blocks.Count - blocks.Length, blocks.Length, wood));
     }
+
+    /// <summary>The tree that this was a part of, or else the body itself.</summary>
+    internal int Root(int body) => Left(body) ? body - 1 : body;
+    /// <summary>Whether this is only what is left of a tree.</summary>
+    internal bool Left(int body) => _bodies[body] is { Wood: not null, Key: var key } && (key & 1) != 0;
 
     private Dictionary<uint, int>? _names;
     /// <summary>The body of a name. Only a ride with others asks for it.</summary>
@@ -159,6 +165,7 @@ internal sealed class LandmarkSolids
         for (int i = 0; i < _blocks.Count; i++)
         {
             var block = _blocks[i];
+            if (block.Loose >= 0 && Left(block.Loose)) continue;
             // The box around the turned box.
             var wide = block.Turn.Column0.Abs() * block.Half.X + block.Turn.Column1.Abs() * block.Half.Y + block.Turn.Column2.Abs() * block.Half.Z
                 + Vector3.One * (block.Radius + Margin);

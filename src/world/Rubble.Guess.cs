@@ -26,7 +26,7 @@ internal sealed partial class Rubble
     {
         if (Tick == 0) return;
         Remember(Read(body));
-        _guessed[body] = Tick;
+        _guessed[solids.Root(body)] = Tick;
     }
 
     /// <summary>The host had a stone like this after so many of its ticks.</summary>
@@ -49,10 +49,11 @@ internal sealed partial class Rubble
                 CollectionsMarshal.AsSpan(_heard)[later++] = (then, stone);
                 continue;
             }
-            _known[stone.Body] = stone;
-            _guessed.Remove(stone.Body);
+            int root = solids.Root(stone.Body);
+            _known[root] = stone;
+            _guessed.Remove(root);
             Put(stone);
-            for (long t = then; t < host && Moves(stone.Body); t++) Go(_slots[stone.Body], dt);
+            for (long t = then; t < host && Moves(root); t++) Go(_slots[root], dt);
         }
         _heard.RemoveRange(later, _heard.Count - later);
         foreach (var (body, last) in _guessed)

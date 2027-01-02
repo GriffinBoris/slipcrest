@@ -179,7 +179,7 @@ public partial class VehicleDynamics
                 float squash = solid.Meet(at, axle, radius, wide, wide * .65f, out var n);
                 var foot = at - n * radius;
                 float opening = n.Dot(motion - Motion(_owner[k], foot));
-                if (squash <= opening * h) continue;
+                if (squash <= opening * h || Fell(sand, k, foot - Position - way, n)) continue;
                 double weight = w.spring * w.sag, flat = hub.Flat * w.area, stiff = weight / flat;
                 // As on the ground, a folded sidewall gives little of a blow back.
                 double pack = Folded * Max(0, squash - 2 * flat) * Clamp(opening * 3, 0, 1);
@@ -219,7 +219,7 @@ public partial class VehicleDynamics
                 float room = -solid.Meet(body, out var n, out var point);
                 var arm = point - Position - way;
                 var motion = Velocity + Spin.Cross(arm) - Motion(_owner[k], point);
-                if (room + n.Dot(motion) * h >= 0) continue;
+                if (room + n.Dot(motion) * h >= 0 || Fell(sand, k, arm, n)) continue;
                 var ahead = motion.Slide(n).Normalized();
                 if (ahead == default) ahead = basis.Z.Slide(n).Normalized();
                 ref var t = ref _touches[count++];
@@ -232,7 +232,36 @@ public partial class VehicleDynamics
         return count;
     }
 
-    private int Owner(SandSimulation sand, int k) => _owner[k] >= 0 || _near[k].Loose < 0 ? _owner[k] : _owner[k] = Seize(sand, _near[k].Loose);
+    private int Owner(SandSimulation sand, int k) => _owner[k] >= 0 || _near[k].Loose < 0 || sand.Rubble!.Stands(_near[k].Loose) ? _owner[k] : _owner[k] = Seize(sand, _near[k].Loose);
+
+    // What a metre of thickness makes fly along of a trunk that bursts, in kilograms.
+    private const double Chunk = 70;
+
+    // A tree takes the work that breaks it out of the machine in one blow, and the piece that
+    // was hit flies along. A trunk is as high as the machine, so the blow goes through the height
+    // of its weight, and a bike does not go over its bars. One that stands it is a wall.
+    private bool Fell(SandSimulation sand, int k, Vector3 arm, Vector3 n)
+    {
+        int tree = _near[k].Loose;
+        if (tree < 0 || !sand.Rubble!.Stands(tree)) return false;
+        var (trunk, thick, wood) = (_near[k].Turn.Y, 2 * _near[k].Radius, sand.Rubble.Solids.Bodies[tree].Wood!);
+        (arm, n) = (arm.Slide(trunk), n.Slide(trunk).Normalized());
+        var turn = Orientation * ((arm.Cross(n) * Orientation) / Build);
+        double ease = 1 / Mass + arm.Cross(n).Dot(turn), pace = -(Velocity + Spin.Cross(arm)).Dot(n);
+        double work = wood.Bears * Pow(thick, 3), left = pace * pace - 2 * ease * work;
+        if (pace <= 0 || left <= 0) return false;
+        double rest = Sqrt(left), chunk = wood.Burst > 0 ? Chunk * thick * thick : 0;
+        double push = (pace - rest) / ease + (rest > wood.Gives ? rest * chunk / (ease * chunk + 1) : 0);
+        Velocity += n * (float)(push / Mass);
+        Spin += turn * (float)push;
+        // It goes down beside the machine, on the side where it stood before its middle.
+        var aside = Vector3.Up.Cross(n);
+        sand.Rubble.Fell(tree, (aside * (arm.Dot(aside) < 0 ? -1.2f : 1.2f) - n).Normalized(), (float)work, (float)rest);
+        // Nothing of it is in the way any more until the next tick finds it where it is then.
+        for (int i = 0; i < _nearby; i++)
+            if (_near[i].Loose == tree) _near[i] = _near[i] with { At = Vector3.Inf };
+        return true;
+    }
 
     // How fast a loose thing moves at a place.
     private Vector3 Motion(int thing, Vector3 at)

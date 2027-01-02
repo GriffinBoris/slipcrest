@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.World;
 using static System.Buffers.Binary.BinaryPrimitives;
 using static System.Math;
 
@@ -63,10 +64,8 @@ public partial class RoomRide
         var soil = ground.soil;
         double height = soil.Height(at.X, at.Y, floor);
         if (!double.IsFinite(height) || height > floor + 3 || soil.WaterLevel(at.X, at.Y) > height + .08 || soil.Support(at.X, at.Y).Y < .9f ||
-            soil.Normal(at.X, at.Y, 1.0, floor).Y < .92 || !soil.Forest.Clear(at, 3)) return false;
-        var obstacles = g.landscape.obstacles;
-        if (obstacles.Deepest(new(at.X, (float)height + 1, at.Y), Vector3.Forward, 3, 0).W > 0)
-            return false;
+            soil.Normal(at.X, at.Y, 1.0, floor).Y < .92 || !Groundwork.Forest.Clear(at, 3)) return false;
+        if (!g.landscape.Clear(new(at.X, (float)height + 1, at.Y), 3)) return false;
         foreach (var peer in peers)
         {
             var m = peer.Value.As<RoomRider>().model;

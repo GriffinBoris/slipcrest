@@ -18,18 +18,15 @@ public partial class ForestFixture : RefCounted
         }
         return result;
     }
-    public bool Clear(Sand sand, Vector2 point, float radius) => sand.soil.Forest.Clear(point, radius);
+    public bool Clear(Vector2 point, float radius) => Groundwork.Forest.Clear(point, radius);
 
-    public Vector4[] Grove(Sand sand, Vector2I cell)
-    {
-        var trees = sand.soil.Forest.At(cell);
-        return Array.ConvertAll(trees, t => new Vector4(t.Foot.X, t.Foot.Y, t.Foot.Z, t.Radius));
-    }
+    /// <summary>The foot of every tree of a cell, and the radius of its trunk.</summary>
+    public Vector4[] Grove(Vector2I cell) =>
+        Array.ConvertAll(Groundwork.Forest.At(cell).ToArray(), t => new Vector4(t.Foot.X, t.Foot.Y, t.Foot.Z, t.Trunk.Radius));
 
     private readonly WorldContacts _world = new();
     public void Resolve(Machine machine) => _world.Contact(machine.physics, machine.sand.soil);
     /// <summary>Lay round stones in the way: where their middle is, and their radius.</summary>
     public void Lay(Vector2 at, Vector4[] stones) => _world.Add(at, stones);
-    public int Resident(Sand sand) => sand.soil.Forest.Count;
     public int CellSize => CoastalForest.Size;
 }

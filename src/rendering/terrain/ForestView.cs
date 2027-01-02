@@ -63,9 +63,9 @@ internal sealed class ForestView
     }
 
     /// <summary>The far trees of one cell of the forest.</summary>
-    internal static void Grow(CoastalForest forest, Vector2I cell, PlantList into)
+    internal static void Grow(Vector2I cell, PlantList into)
     {
-        foreach (var tree in forest.Survey(cell)) Add(into, tree);
+        foreach (ref readonly var tree in Groundwork.Forest.At(cell)) Add(into, tree);
     }
 
     private static void Add(PlantList into, in CoastalForest.Tree tree) => into.Add(tree.Frame,
@@ -115,18 +115,17 @@ internal sealed class ForestView
         if (invalidate || boundary != _back)
         {
             _back = boundary;
-            _light.Survey(terrain.soil.Forest, boundary);
+            _light.Survey(boundary);
         }
         eye = ((Vector2)center + Vector2.One * .5f) * step;
         // The camera trails the rider and the list follows in steps.
         const float slack = step * .75f + 7;
         float limit = TreeNear * (lean ? LeanNear : 1) + slack;
-        var forest = terrain.soil.Forest;
         var low = (Vector2I)((eye - Vector2.One * limit) / Size).Floor();
         var high = (Vector2I)((eye + Vector2.One * limit) / Size).Floor();
         for (int z = low.Y; z <= high.Y; z++)
             for (int x = low.X; x <= high.X; x++)
-                foreach (var tree in forest.At(new(x, z)))
+                foreach (ref readonly var tree in Groundwork.Forest.At(new(x, z)))
                 {
                     float away = eye.DistanceTo(tree.Point);
                     if (away <= limit) Add(_lists[tree.Variant], tree);

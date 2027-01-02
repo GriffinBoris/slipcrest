@@ -12,14 +12,15 @@ public partial class DesertSite : RefCounted
     public Vector2 center;
     public double yaw;
     public string title = "";
-    internal readonly List<(string Kind, Transform3D Pose)> Landmarks = [];
+    /// <summary>What stands here. What grows has the name of its body, and everything else zero.</summary>
+    internal readonly List<(string Kind, Transform3D Pose, uint Key)> Landmarks = [];
 #if DEBUG
     public GArray landmarks
     {
         get
         {
             var result = new GArray();
-            foreach (var (kind, pose) in Landmarks)
+            foreach (var (kind, pose, _) in Landmarks)
                 result.Add(new GArray { kind, pose });
             return result;
         }

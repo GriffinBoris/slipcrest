@@ -208,7 +208,6 @@ public partial class Sand : RefCounted
         tossed = 0.0;
         shifted = 0.0;
         revision += 1;
-        soil.Forest.Reset(seed, field);
         grains.Seed = (ulong)(seed ^ 0x3541);
         soil.SampleAir(storm, fronts, sky_offset, seed);
     }

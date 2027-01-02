@@ -29,9 +29,10 @@ public partial class Strewn : Node3D
     /// Many small ones and few large lie between both sizes. Lean is the share of the
     /// slope it follows. Contour moves the piece to this height above the sea, give or take
     /// half the spread. Weight is that of a cubic metre of what can be moved, and zero for
-    /// what grew there. What is Whole does not fall apart into its blocks or branches.</summary>
+    /// what grew there. What is Whole does not fall apart into its blocks or branches, and
+    /// what has Wood stands until something breaks it.</summary>
     internal sealed record Rule(string[] Shapes, double Cell, Func<Spot, Func<double, double, double>, double> Want, float Small, float Large,
-        float Lean = 1, float Sink = 0, float Turn = Mathf.Pi, bool Downhill = false, double Contour = double.NaN, double Spread = 0, float Weight = 0, bool Whole = false);
+        float Lean = 1, float Sink = 0, float Turn = Mathf.Pi, bool Downhill = false, double Contour = double.NaN, double Spread = 0, float Weight = 0, bool Whole = false, Timber.Wood? Wood = null);
 
     private const float Tile = 64;
 
@@ -53,7 +54,7 @@ public partial class Strewn : Node3D
         new(["scrap0", "scrap1"], 2.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.5 * (Weeds(at) - .12), 0, .75), .5f, 1.7f, 1, 0, Mathf.Pi, true, Sea.High, .32),
         new(["scrap0", "scrap1"], 3.1, (at, _) => at.Land.Sand * Below(at.Slope, .3) * Clamp(1.4 * (Weeds(at) - .42), 0, .5), .5f, 1.5f, 1, 0, Mathf.Pi, true, Sea.High + .42, .22),
         new(["cobble0", "cobble1", "cobble2"], 4.6, (at, ground) => (at.Land.Gravel - Cinders(at)) * (Clamp((Steep(at, ground) - at.Slope - .08) / .24, 0, 1) + .10 * Clump(at, 40, 9)), .35f, 2.4f, .9f, .05f, Weight: 2600),
-        new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f),
+        new(["snag0", "snag1", "snag2", "snag3"], 7, (at, _) => Swamp(at) * (.13 + .8 * Clump(at, 38, 10)), .7f, 1.45f, 0, .1f, Wood: Timber.Dead),
         new(["fallen0", "fallen1"], 13, (at, _) => Swamp(at) * .34, .8f, 1.3f, .6f, .05f, Weight: 800, Whole: true),
         // Blocks out in the surf, tall enough for waves to break on them.
         new(["stone0", "stone1", "slab_leaning"], 5.5, (at, _) => at.Land.Sand * Surf(at) * Group(at, .70, 13) * Band(at, -1.6, -.6) * Above(at.Land.Inland, -55) * .7, .8f, 2, 1, .12f, Weight: 2300)
@@ -266,6 +267,11 @@ public partial class Strewn : Node3D
         for (int i = 0; i < pieces.Count; i++)
         {
             var piece = pieces[i];
+            if (Piece.Rule(piece.Key).Wood is { } wood)
+            {
+                Timber.Plant(solids, piece.Key, i, Timber.Measure([.. fixed_[shapes[piece.Shape]]], piece.Pose), wood);
+                continue;
+            }
             float size = piece.Size, weight = Piece.Rule(piece.Key).Weight * size * size * size;
             if (weight == 0)
                 foreach (var solid in fixed_[shapes[piece.Shape]]) solids.Add(solid, piece.Pose);

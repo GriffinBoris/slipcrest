@@ -17,14 +17,14 @@ internal sealed class Canopy(params ShaderMaterial[] ground)
     private ImageTexture? _texture;
     private bool _empty = true;
 
-    internal void Survey(CoastalForest forest, Vector2I center)
+    internal void Survey(Vector2I center)
     {
         var origin = (Vector2)(center * Size) - Vector2.One * (Side / Density / 2);
         Array.Clear(_map);
         bool empty = true;
         for (int z = center.Y - 5; z <= center.Y + 4; ++z)
             for (int x = center.X - 5; x <= center.X + 4; ++x)
-                foreach (var tree in forest.At(new(x, z)))
+                foreach (ref readonly var tree in Groundwork.Forest.At(new(x, z)))
                 {
                     Stamp((tree.Point - origin) * Density - Vector2.One * .5f, tree);
                     empty = false;

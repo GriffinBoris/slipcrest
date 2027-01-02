@@ -117,7 +117,7 @@ public partial class LivingDesert : Node3D
                 groups[site.key] = new Wildlife(site);
             }
             double distance = DesertMap.distance_sq(site.center, eyes);
-            foreach (var (kind, pose) in site.Landmarks)
+            foreach (var (kind, pose, _) in site.Landmarks)
             {
                 if (_light.ContainsKey(kind) ? distance <= Close * Close : InReach(kind, pose, eyes)) _scenery[kind].Poses.Add(pose);
             }

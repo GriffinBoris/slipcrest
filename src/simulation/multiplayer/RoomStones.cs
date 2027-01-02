@@ -40,6 +40,8 @@ internal sealed class RoomStones
     }
 
     internal static uint Read(ReadOnlySpan<byte> src) => ReadUInt32LittleEndian(src);
+    // A tree and what is left of it are one thing.
+    private static uint Name(Rubble rubble, in Rubble.Stone stone) => rubble.Solids.Bodies[rubble.Solids.Root(stone.Body)].Key;
 
     /// <summary>Write the sum, then what is new, then something of the list if others lack it.
     /// Nothing at all as long as there is nothing to say.</summary>
@@ -56,7 +58,7 @@ internal sealed class RoomStones
         for (int i = -1; rubble != null && count < Most && (i = rubble.News(i + 1)) >= 0;)
         {
             ref readonly var stone = ref rubble.Stones[i];
-            uint name = rubble.Solids.Bodies[stone.Body].Key;
+            uint name = Name(rubble, stone);
             bool known = _last.TryGetValue(name, out var last);
             // Whoever pushed it says where it came to rest, or anybody once they are gone.
             if (!stone.Moves && known && last.Owner != me && rides(last.Owner)) continue;
@@ -69,7 +71,7 @@ internal sealed class RoomStones
             // The newest first, then on through all of them.
             _next = (_next <= 0 ? rubble.Stones.Length : Min(_next, rubble.Stones.Length)) - 1;
             ref readonly var stone = ref rubble.Stones[_next];
-            uint name = rubble.Solids.Bodies[stone.Body].Key;
+            uint name = Name(rubble, stone);
             if (!stone.Moves && _last.ContainsKey(name)) Add(stone, name, dst);
         }
         if (count == 0 && Sum == _said && (Sum == 0 || ++_frame % Every != 0)) return 0;
@@ -86,13 +88,13 @@ internal sealed class RoomStones
         for (int at = Header; at < size; at += Stride)
         {
             var row = src.Slice(at, Stride);
-            uint stamp = ReadUInt32LittleEndian(row), name = StoneCode.Name(row[6..]);
+            uint stamp = ReadUInt32LittleEndian(row);
             ushort owner = ReadUInt16LittleEndian(row[4..]);
             if (!StoneCode.Valid(row[6..])) return -1;
             // A newcomer has to learn the time of the room first.
-            if (stamp == 0 || stamp > now + 240) continue;
+            if (stamp == 0 || stamp > now + 240 || rubble == null || !StoneCode.Read(rubble, row[6..], out var stone)) continue;
+            uint name = Name(rubble, stone);
             if (_last.TryGetValue(name, out var last) && (stamp < last.Stamp || stamp == last.Stamp && owner <= last.Owner)) continue;
-            if (rubble == null || !StoneCode.Read(rubble, row[6..], out var stone)) continue;
             Keep(name, (stamp, owner));
             rubble.Put(stone);
         }
