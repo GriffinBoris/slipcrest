@@ -131,7 +131,7 @@ void fragment(){
 	METALLIC=metallic;
 	CLEARCOAT=(shell?1.:0.)*(1.-dust)*(1.-max(g.mud,g.film));
 	CLEARCOAT_ROUGHNESS=.08+scuffs*.11+dust*.45;
-	AO=clamp(.12+.88*COLOR.r,0.,1.);
+	AO=clamp(.12+.88*COLOR.r,0.,1.)*skylight;
 	AO_LIGHT_AFFECT=.45;
 	if(lens){
 		ROUGHNESS=.08+.016*grit+.04*salt;

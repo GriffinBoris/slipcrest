@@ -370,6 +370,12 @@ public partial class PassageFixture : RefCounted
         return p with { Y = (float)(ground + rise) };
     }
 
+    /// <summary>The floor of the tunnel under a place.</summary>
+    public double Bed(Vector2 at) => Groundwork.Passage(at.X, at.Y)?.Bed(at.X, at.Y) ?? double.NaN;
+
+    /// <summary>Whether the first rider of a running game has a roof above.</summary>
+    public bool Inside(RideGame game) => game.riders[0].As<Machine>() is var m && m.Roofed;
+
     /// <summary>Hang all loose pieces around a point of a running game.</summary>
     public void Hang(Node game, Vector3 at)
     {

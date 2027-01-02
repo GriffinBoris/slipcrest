@@ -101,7 +101,9 @@ public partial class VehicleRig : Node3D
     public bool light_state = false;
     public bool brake_state = false;
     public int dirt_step = 0;
-    private static readonly StringName Buildup = "buildup", Coat = "grime", Tide = "tide", Hub = "hub";
+    private static readonly StringName Buildup = "buildup", Coat = "grime", Tide = "tide", Hub = "hub", Skylight = "skylight";
+    private double _skylight = 1;
+    private float _shade = 1;
     private static readonly StringName[] Rest = ["rest_x", "rest_y", "rest_z"];
     private static readonly Texture2D MUD = GD.Load<Texture2D>("res://assets/rides/mud.png");
     private readonly List<ShaderMaterial> _dustSurfaces = new();
@@ -573,6 +575,18 @@ public partial class VehicleRig : Node3D
         {
             finishes["led"].As<ShaderMaterial>().SetShaderParameter("lamp", on ? 5.4 : .36);
         }
+    }
+
+    /// <summary>The lights and the daylight for where the machine is. A tunnel keeps most of the sky out.</summary>
+    internal void Surround(DesertSky desert, double dt)
+    {
+        headlights(desert.lamps_at(vehicle));
+        _skylight += ((vehicle.Roofed ? .3 : 1) - _skylight) * (1 - Math.Exp(-5 * dt));
+        // Write the materials only for a step that can show.
+        float shade = (float)Math.Round(_skylight * 32) / 32;
+        if (shade == _shade) return;
+        _shade = shade;
+        foreach (var mat in _dustSurfaces) mat.SetShaderParameter(Skylight, shade);
     }
 
     public void paint(int index)

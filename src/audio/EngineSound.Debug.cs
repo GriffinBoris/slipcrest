@@ -43,6 +43,27 @@ public partial class EngineSound
         return GC.GetAllocatedBytesForCurrentThread() - bytes;
     }
 
+    // How much is still heard a tenth of a second after the engine has cut out.
+    public double Rings(Machine m)
+    {
+        double Power(int blocks)
+        {
+            double sum = 0;
+            for (int k = 0; k < blocks; k++)
+            {
+                _mix.Render(RideMixer.Block);
+                foreach (var v in _mix.Output[0]) sum += v.LengthSquared();
+            }
+            return Math.Sqrt(sum / blocks);
+        }
+        Update(m, .1, true, 1, false);
+        Power(80);
+        double loud = Power(20);
+        _mix.Begin();
+        Power(9);
+        return Power(9) / loud;
+    }
+
     // Advance the production mixer off-line, without waiting for a sound card.
     public Vector2[] Render(Machine m, int frames, bool world)
     {

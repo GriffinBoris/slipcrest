@@ -11,6 +11,8 @@ uniform float tide = 0.;
 // Front and rear axle, tire radius and half the track.
 uniform vec4 axles = vec4(.7,-.7,.35,.4);
 uniform float splash = 1.;
+// The share of the skylight that reaches the machine. A tunnel keeps most of it out.
+uniform float skylight = 1.;
 // The transform of the part at rest, by rows, and the hub of a turning part.
 instance uniform vec4 rest_x = vec4(1.,0.,0.,0.);
 instance uniform vec4 rest_y = vec4(0.,1.,0.,0.);

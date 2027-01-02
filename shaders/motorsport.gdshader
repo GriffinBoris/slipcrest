@@ -150,7 +150,7 @@ void fragment(){
     METALLIC=metallic;
     ROUGHNESS=polished;
     SPECULAR=shine;
-    AO=cavity;
+    AO=cavity*skylight;
     // A shallow height derivative avoids requiring authored tangents on each
     // generated fastener. The map is filtered at grazing angles and at range.
     float height=(fleck+.49*fines)*((paint?.000009:.000043)+(rubber?.00012:0.)+.00008*dust)

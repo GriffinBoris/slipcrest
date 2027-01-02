@@ -400,7 +400,8 @@ public partial class DesertSky : Node3D
     }
 
     /// <summary>Whether a rider at this point needs headlights.</summary>
-    public bool lamps_at(Vector3 p) => lamp_needed || Storm.Veil(p) > .47;
+    /// <summary>Whether a machine rides with its lights on: by night, in a storm and under the ground.</summary>
+    public bool lamps_at(Machine m) => lamp_needed || m.Roofed || Storm.Veil(m.p) > .47;
 
     public void _fixed(int index)
     {

@@ -185,7 +185,7 @@ void fragment(){
 	float shine = .36;
 	soak(g,max(clay,trim==10 ? .6 : 0.),surface,rough,metallic,shine);
 	ALBEDO = surface*(.12+.88*cavity*cavity)*open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
-	AO = cavity;
+	AO = cavity*skylight;
 	AO_LIGHT_AFFECT = .47;
 	ROUGHNESS = rough;
 	METALLIC = metallic;

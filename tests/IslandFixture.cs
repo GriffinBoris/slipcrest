@@ -52,6 +52,8 @@ public partial class IslandFixture : RefCounted
         return false;
     });
 
+    /// <summary>Height and length of the outbreak of the great geyser that is nearest to a time.</summary>
+    public Vector2 Outbreak(double t) => Geyser.Nearest(Geyser.Vents[0], t) is var now ? new((float)now.High, (float)now.Lasts) : default;
     /// <summary>The geysers, the great one first: place, height, seconds from one outbreak
     /// to the next and the time of the first one.</summary>
     public GArray Vents() => new(Geyser.Vents.Select(v => (Variant)new GArray { v.At, v.High, v.Every, v.First }));

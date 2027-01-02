@@ -16,10 +16,12 @@ internal sealed class RideMixer
     private readonly Voice[] _voices = new Voice[Limit];
     private readonly Vector2[] _delay = new Vector2[5513];
     private int _write;
-    private Vector2 _low;
-    private float _echo, _damping, _duck = 1;
+    private Vector2 _low, _outside;
+    private float _echo, _damping, _duck = 1, _closed;
+    private readonly Hall _hall = new();
     internal readonly EngineVoice Motor = new(), Chest = new();
-    internal double Canyon, Woods, Pan;
+    // Roofed is 1 in a tunnel and 0 under the sky.
+    internal double Canyon, Woods, Roofed, Pan;
     internal int Collector;
     internal int Capacity = Limit;
     internal double Between(double min, double max) => min + _random.NextDouble() * (max - min);
@@ -47,7 +49,8 @@ internal sealed class RideMixer
         Array.Clear(_delay);
         Motor.Clear();
         Chest.Clear();
-        _low = default;
+        _hall.Clear();
+        _low = _outside = default;
     }
 
     private Vector2 Place(double gain, double pan)
@@ -191,6 +194,16 @@ internal sealed class RideMixer
             engine[i] = x * _duck + new Vector2(reflection.Y, reflection.X) * (.15f * _echo);
             _delay[_write] = x + body[i];
             if (++_write == _delay.Length) _write = 0;
+        }
+        if (Roofed == 0 && _closed < .001f) return;
+        // Walls throw back what the machine gives, and shut out the world.
+        var world = Output[(int)Bus.World];
+        for (int i = 0; i < count; i++)
+        {
+            _closed += ((float)Roofed - _closed) * .0001f;
+            engine[i] += _hall.Pass((engine[i] + body[i] + .5f * ground[i]) * _closed) * .48f;
+            _outside += (world[i] - _outside) * .09f;
+            world[i] += (.55f * _outside - world[i]) * _closed;
         }
     }
 

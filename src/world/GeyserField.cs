@@ -28,9 +28,7 @@ internal partial class GeyserField : Node3D
             var vent = Geyser.Vents[i];
             float high = (float)vent.High;
             var paint = Paint("geyser", 3);
-            paint.SetShaderParameter("high", high);
             paint.SetShaderParameter("wide", (float)vent.Wide);
-            paint.SetShaderParameter("lasts", (float)vent.Lasts);
             var water = Batch(parcel, i == 0 ? 480 : 120, paint, new(-high, -2, -high, 2 * high, 2 * high, 2 * high));
             water.Position = Ground(vent.At);
             _vents[i] = (vent, water);
@@ -45,8 +43,6 @@ internal partial class GeyserField : Node3D
         _steam.SetShaderParameter("billow", folds);
         _cloud.SetShaderParameter("billow", folds);
         ref readonly var great = ref Geyser.Vents[0];
-        _cloud.SetShaderParameter("high", (float)great.High);
-        _cloud.SetShaderParameter("lasts", (float)great.Lasts);
         // Its middle lies downwind, so whoever looks from the other side sees the water before the steam.
         float reach = 3.2f * (float)great.High;
         var cloud = Batch(card, 110, _cloud, new(StormFront.Downwind * 18 - new Vector3(reach, 2, reach), new(2 * reach, reach, 2 * reach)), true);
@@ -84,6 +80,14 @@ internal partial class GeyserField : Node3D
         return node;
     }
 
+    private static void Show(ShaderMaterial paint, in Outbreak now)
+    {
+        paint.SetShaderParameter("since", (float)now.Since);
+        paint.SetShaderParameter("high", (float)now.High);
+        paint.SetShaderParameter("lasts", (float)now.Lasts);
+        paint.SetShaderParameter("temper", new Vector3((float)now.Surge, (float)now.Pace, (float)now.Spits));
+    }
+
     /// <summary>What every rider sees at this moment of the shared clock. The great column
     /// gives way before those who fly in it.</summary>
     internal void Animate(double clock, IEnumerable<Vector3> riders)
@@ -96,12 +100,12 @@ internal partial class GeyserField : Node3D
         ((ShaderMaterial)great.MaterialOverride).SetShaderParameter("riders", _riders);
         foreach (var (vent, water) in _vents)
         {
-            double since = Geyser.Since(vent, clock);
+            var now = Geyser.Nearest(vent, clock);
             // The last water still has to come down.
-            water.Visible = since > -Geyser.Warning && since < vent.Lasts + 5;
-            ((ShaderMaterial)water.MaterialOverride).SetShaderParameter("since", (float)since);
+            water.Visible = now.Since > -Geyser.Warning && now.Since < now.Lasts + 5;
+            if (water.Visible) Show((ShaderMaterial)water.MaterialOverride, now);
         }
-        _cloud.SetShaderParameter("since", (float)Geyser.Since(Geyser.Vents[0], clock));
+        Show(_cloud, Geyser.Nearest(Geyser.Vents[0], clock));
         _steam.SetShaderParameter("clock", (float)(clock % 3600));
     }
 }

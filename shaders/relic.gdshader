@@ -6,6 +6,9 @@ varying float outlook;
 // How much of it lies under soil.
 varying float laid;
 #define LAID_SOIL laid
+// Daylight that gets deep into a tunnel has come off its walls and lost its blue.
+varying vec3 bounced;
+#define BOUNCED bounced
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/foothold.gdshaderinc"
 #include "res://shaders/holes.gdshaderinc"
@@ -18,6 +21,7 @@ uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
 // The skylight at the place where a loose piece lies in a tunnel.
 instance uniform float within=1.;
+const float DEEP_LAVA=2.;
 const int PLATE=0,STEEL=1,PAINT=2,SHEET=3,WOOD=4,CEMENT=5,WHITEWASH=6,LAVA=7,STONE=8,SANDSTONE=9,SALT=10,SAND=11,GLASS=12,LAMP=13,ROPE=14,BRICK=15,RIBBED=16,BRINE=17,FLUTED=18,BASALT=20,ALLOY=21;
 varying vec3 world;
 varying vec3 local;
@@ -83,8 +87,8 @@ void fragment(){
 			finish=lava_skin(finish,smoothstep(.45,.85,broad)*wear);
 			finish=mix(finish,vec3(.15,.145,.115)*(.6+.8*fine),smoothstep(.55,.95,up.y)*smoothstep(.45,.8,broad)*(1.-wear)*.4);
 			// Out in the light it is as black as the flows of the ground. An eye
-			// that has grown used to a tunnel sees more in it.
-			finish*=mix(1.,.46,smoothstep(.35,.85,open));
+			// that has grown used to a tunnel sees more in it by the light of a lamp.
+			finish*=mix(DEEP_LAVA,.46,smoothstep(.10,.85,open));
 			rough=mix(rough,.55,.25);
 		}
 		else if(k==BASALT){
@@ -320,11 +324,12 @@ void fragment(){
 		metal*=step(.3,over);
 	}
 
-	ALBEDO=bounded(finish*mix(.72,1.,open)*cloudy);
+	bounced=mix(mix(vec3(1.04,1.,.92),vec3(1.62,1.12,.62),.5+.5*up.y),vec3(1.),smoothstep(.05,.45,open));
+	ALBEDO=bounded(finish*mix(.72,1.,open)*cloudy*bounced);
 	AO=open*mix(1.,sky_over(world),laid);
 	EMISSION=max(glow,vec3(0.));
 	METALLIC=metal;
 	ROUGHNESS=clamp(rough,.08,1.);
 	// The colour of the brine has to hold against the sky at a rider's height.
-	SPECULAR=k==BRINE?.16:mix(.35,.228,laid);
+	SPECULAR=(k==BRINE?.16:mix(.35,.228,laid))*smoothstep(0.,.3,open);
 }

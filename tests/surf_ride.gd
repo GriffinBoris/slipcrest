@@ -151,8 +151,20 @@ func geyser():
 	var high := 0.
 	for k in 80:
 		while lab.Jet(low+Vector3(0.,high,0.),start+k*.1).w>0.: high += .5
-	expect(high>20. and high<26.,"the column stands %.0f m high"%high)
-	expect(lab.Jet(low,start+5.)==lab.Jet(low,start+5.+great[2]),"every outbreak is the same for all clocks")
+	expect(absf(high-lab.Outbreak(start).x)<2.,"the column stands %.0f m high"%high)
+	# One outbreak is not like the next, and every clock knows which is which.
+	var best := 0.
+	var least := 99.
+	for k in 12:
+		var one: Vector2 = lab.Outbreak(great[3]+great[2]*k)
+		var next: Vector2 = lab.Outbreak(great[3]+great[2]*(k+1))
+		expect(one.distance_to(next)>1. and one.y>8. and one.y<23.,"outbreak %d stands %.0f m high for %.0f s"%[k,one.x,one.y])
+		least = minf(least,one.x)
+		if one.x>best:
+			best = one.x
+			start = great[3]+great[2]*k
+	expect(best>22. and best<=great[1] and least<18.,"they reach from %.0f to %.0f m"%[least,best])
+	expect(lab.Jet(low,start+5.)==lab.Jet(low,start+5.) and lab.Jet(low,start+5.)!=lab.Jet(low,start+5.+great[2]),"each has a push of its own")
 	var tops := []
 	for kind in 6:
 		var rest: Dictionary = lab.Meet(kind,vent,Vector2(1.,0.),0.,0.,start-60.,3.,false)

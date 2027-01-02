@@ -219,6 +219,7 @@ public partial class EngineSound : Node
             var camera = !remote && _game != null && _game.cameras.Count > index ? _game.cameras[index].As<ChaseCamera>() : null;
             _right = camera?.Basis.X ?? Vector3.Zero;
             bool helmet = camera is { mode: 2, rear: false } && m.disabled <= 0;
+            _mix.Roofed = m.Roofed ? 1 : 0;
             MotorSound(m, dt, helmet, remote);
             if (!remote)
             {

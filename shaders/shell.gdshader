@@ -57,6 +57,7 @@ void fragment(){
 	ROUGHNESS=rough;
 	METALLIC=metal;
 	SPECULAR=shine;
+	AO=skylight;
 	NORMAL_MAP=texture(details,UV).rgb;
 	NORMAL_MAP_DEPTH=clamp(1.08-.51*clay,.62,1.08);
 	CLEARCOAT=max(mask*(1.-.86*min(1.,clay)),g.wet)*(1.-max(g.mud,g.film));

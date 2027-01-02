@@ -38,6 +38,9 @@ public partial class Machine
     private bool Landing(Vector2 at) => sand.soil.Height(at.X, at.Y) > sand.soil.WaterLevel(at.X, at.Y) + .4
         && sand.soil.Support(at.X, at.Y).Y > .93f && Groundwork.Forest.Clear(at, (float)(physics.BodyReach + physics.BodyRadius));
 
+    /// <summary>Whether it is in a tunnel or a cave, with rock or a lid above it.</summary>
+    internal bool Roofed => sand.soil.Under(p.X, p.Z, p.Y) && Groundwork.Passage(p.X, p.Z)!.Roofed(p.X, p.Z);
+
     /// <summary>Whether a rider who asks for a reset stands in water.</summary>
     internal bool Afloat => !sand.soil.Under(p.X, p.Z, p.Y) && sand.soil.WaterLevel(p.X, p.Z) > sand.soil.Height(p.X, p.Z) + .35;
 

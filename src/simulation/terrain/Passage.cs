@@ -299,6 +299,10 @@ internal sealed class Passage
         return false;
     }
 
+    /// <summary>Whether rock or a lid lies over the floor here. A deck and a cutting have the sky.</summary>
+    internal bool Roofed(double x, double z) =>
+        Find(x, z, Behind, out var spot) && spot.High > 0 && (!Open(x, z, out double lid) || lid > 0);
+
     /// <summary>The ground for something at this height: the floor of a bore, or the
     /// hill. Anything below the middle of the rock between them is in the bore.</summary>
     internal double Ground(double x, double y, double z, double hill) =>

@@ -28,7 +28,7 @@ public partial class RideGame
         desert.conditions(weather, dt, riders);
         foreach (var rig in Rigs)
         {
-            rig.headlights(desert.lamps_at(rig.vehicle.p));
+            rig.Surround(desert, dt);
         }
         WarnOfStorm();
         @event.sync(Riders[0].p);

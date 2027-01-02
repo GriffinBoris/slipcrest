@@ -80,7 +80,6 @@ public partial class RoomRider : RefCounted
             rig.setup(model, true);
             rig.paint(build[7]);
             rig.rims(build[8]);
-            rig.headlights(g.desert.lamps_at(model.p));
         }
         rig.Visible = distance < 1100.0;
         if (rig.Visible)
@@ -97,7 +96,7 @@ public partial class RoomRider : RefCounted
             }
             _fall?.Pose(rig.stance);
             rig.wear(model.physics);
-            rig.headlights(g.desert.lamps_at(model.p));
+            rig.Surround(g.desert, dt);
         }
         long age = (long)Time.GetTicksMsec() - seen;
         if (distance < 130.0)

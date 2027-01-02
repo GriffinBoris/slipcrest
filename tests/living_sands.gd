@@ -92,7 +92,11 @@ func weather():
 					expect(absf(v-s.flow_at(s.clock,at).z)<.03,"continuous integrated wind")
 				var inside: bool = age==12. or age==24.
 				if age<60.: expect(d.front.y>0.,"the wall is in sight")
-				if inside: expect(s.air_at(near).length()>13. and s.veil(near)>.95 and d.lamps_at(near),"gale, dust and lamps")
+				if inside:
+					var rest: Vector3 = m.p
+					m.p = near
+					expect(s.air_at(near).length()>13. and s.veil(near)>.95 and d.lamps_at(m),"gale, dust and lamps")
+					m.p = rest
 				if age==-10. or age==100.: expect(s.air_at(near).length()<8. and s.veil(near)==0.,"clear air on both sides")
 				if age==12.: expect(s.veil(far)==0. and s.air_at(far).length()<8.,"the storm has not reached the next valley")
 				if age==24.: expect(s.veil(far)>.5,"and then it has")

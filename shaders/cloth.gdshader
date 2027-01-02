@@ -57,7 +57,7 @@ void fragment(){
 	float shine=.11;
 	soak(g,1.,dye,rough,metallic,shine);
 	ALBEDO=bounded(dye*COLOR.rgb*tension);
-	AO=.155+.845*clamp(COLOR.r,0.,1.);
+	AO=(.155+.845*clamp(COLOR.r,0.,1.))*skylight;
 	AO_LIGHT_AFFECT=.51;
 	// Preserve the base compression folds. Perturb the surface across the
 	// stretched knit instead of pumping contrast into the print.

@@ -45,7 +45,7 @@ void fragment(){
 	soak(g,sand,dye,rough,metallic,shine);
 	ALBEDO = dye*(.47+.53*valley);
 	ALBEDO *= open_shade((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz);
-	AO = valley;
+	AO = valley*skylight;
 	METALLIC = metallic;
 	ROUGHNESS = rough;
 	SPECULAR = shine;

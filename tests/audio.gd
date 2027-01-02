@@ -236,6 +236,16 @@ func surroundings(ground):
 		heard.append(motor.Level("geyser"))
 		expect(motor.Level("boil") > .01, "the pools bubble %.0f s from the outbreak" % since)
 	expect(heard[0] < .1 and heard[1] > .3 and heard[2] < .1, "the geyser roars while it throws: %s" % [heard])
+	# In the gun battery the engine rings on after it stops, and the world falls quiet.
+	var rings := []
+	for spot in [[Vector2(-2304.4, -812.6), INF], [Vector2(-2239.3, -926.6), 69.]]:
+		m.spawn(spot[0], 0., spot[1])
+		m.rpm = 7000.
+		m.throttle = 1.
+		rings.append(motor.Rings(m))
+	var open: float = rings[0]
+	var closed: float = rings[1]
+	expect(open < .02 and closed > .05 and closed < .5, "a tunnel rings on, the open does not: %.3f and %.3f" % [closed, open])
 	# The blowhole blasts once with every wave, not once a frame.
 	m.spawn(Vector2(-2270., 1588.))
 	var blasts := 0

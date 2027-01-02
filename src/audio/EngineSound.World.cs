@@ -86,7 +86,7 @@ public partial class EngineSound
             var side = Vector2.FromAngle(i * Mathf.Pi / 4) * 34;
             walls = Max(walls, Min(Island.Height(point.X + side.X, point.Y + side.Y), Island.Height(point.X - side.X, point.Y - side.Y)) - here);
         }
-        _mix.Canyon = Smooth(6, 22, walls);
+        _mix.Canyon = m.Roofed ? 0 : Smooth(6, 22, walls);
         _mix.Woods = trees;
         bool night = _game?.desert.Dark > .5f;
         var air = m.sand.air_at(m.p);
@@ -102,7 +102,7 @@ public partial class EngineSound
         Loop(Clip.Creek, Bus.World, .31 * creek, 1, -.32);
         Loop(Clip.Geyser, Bus.World, .8 * hot.Roar, .8 + .2 * hot.Roar, Bearing(hot.Way, 0));
         Loop(Clip.Boil, Bus.World, .3 * hot.Boil, .75);
-        Loop(Clip.Falls, Bus.World, (m.sand.soil.Under(m.p.X, m.p.Z, m.p.Y) ? .35 : .6) * Near(point, Falls, 280), 1, Bearing(Falls - point, 0));
+        Loop(Clip.Falls, Bus.World, .6 * Near(point, Falls, 280), 1, Bearing(Falls - point, 0));
         Loop(Clip.Marsh, Bus.World, .12 * marsh, .98, .23);
         Loop(Clip.Leaves, Bus.World, .15 * trees, .89 + wind * .22);
         // The insects of the day sit in the grass and the trees. Over bare sand they are only a hiss.
