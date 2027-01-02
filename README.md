@@ -13,14 +13,15 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.44.0
+## New in 0.45.0
 
-- Trees break. Hit one fast enough and its trunk bursts, the rest comes down and you ride over it. Dead trunks and palms go the same way, and bushes lie flat. At walking pace a thick trunk still stops you. Everyone in a ride sees the same trees fall, and a minute later they stand again once nobody is looking.
-- The riding strips of the other beaches are clear of rocks, like **Long Beach**.
-- The engine no longer swings the rear wheels of the UTV. A stick held over after a crest no longer lays the sand rail, the UTV or the truck on its side.
-- Six more named tracks with times: **Salt Descent**, **Ridge Trail**, **Haul Road**, **Tamarind Road**, **Mine Road** and **Broken Pines**.
-- With Wear & heat on, a very hard landing leaves a wheel bent. Sand in a storm no longer lines up into rays.
-- Everyone needs 0.44.0 to ride together.
+- It rains. Showers and thunderstorms with lightning follow the dust storms over the island, about every quarter of an hour. Rock, sand and leaves get wet, puddles fill ruts and hollows, worn tracks turn to mud, and thin muddy falls come over the rims of the canyons. It dries again within minutes. Choose **Rain** under weather for a downpour every eight minutes.
+- Wet ground holds less: sand almost as before, rock and grass a little less, worn tracks most of all. Everyone in a ride gets the same rain.
+- Engines echo in tunnels, caves and the mine, and only your lamps light the way there.
+- Every eruption of a geyser has its own height, length and rhythm.
+- Free ride shows how far you jump and keeps the longest jump of each machine.
+- Slow circles no longer bury you in a solid cloud of dust, and blown sand no longer draws streaks in calm air.
+- Everyone needs 0.45.0 to ride together.
 
 ## Play
 

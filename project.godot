@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Slipcrest"
-config/version="0.44.0"
+config/version="0.45.0"
 config/icon="res://assets/mark.svg"
 boot_splash/bg_color=Color(0.039, 0.078, 0.118, 1)
 boot_splash/stretch_mode=4
