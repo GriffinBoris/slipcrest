@@ -14,6 +14,7 @@ uniform float ring=3.;   // Tufts in a cell beyond the close ones
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
 #include "res://shaders/in_view.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 varying vec3 tint;
 varying float thin;
 varying flat float kept; // From one down to zero at the end of its range
@@ -133,7 +134,7 @@ void vertex(){
 			tint=mix(tint,vec3(.330,.300,.075),step(.90,size));
 			thin=.25;
 		}else shape=vec3(0.);
-		vec3 open=(1.-.24*crowns.r)*open_shade(vec3(p.x,ground,p.y));
+		vec3 open=(1.-.24*crowns.r)*open_shade(vec3(p.x,ground,p.y))*mix(1.,.66,drenched(p,300.)*(1.-.7*merged));
 		tint*=open;
 		ground_tint*=open;
 		ground_up=mat3(VIEW_MATRIX)*unit(vec3(lie.x,1.,lie.y),vec3(0.,1.,0.));

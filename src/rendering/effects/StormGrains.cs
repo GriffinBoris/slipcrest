@@ -16,6 +16,7 @@ internal sealed partial class StormGrains : MultiMeshInstance3D
     private readonly ShaderMaterial _material = WheelSpray.Material("storm_grains", 122), _dust = WheelSpray.Material("storm_clouds", 121);
     private Vector3 _last, _pace;
     private double _clock = double.NaN;
+    internal Vector3 Speed => _pace;
 
     // Godot needs a constructor without arguments.
     public StormGrains() : this(1) { }

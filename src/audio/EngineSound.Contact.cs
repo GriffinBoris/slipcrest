@@ -20,7 +20,7 @@ public partial class EngineSound
                 // A fully extended wheel can still skim the free surface.
                 // The last contact point is stale as soon as it leaves soil.
                 var hub = m.p + m.basis * wheel.anchor + m.basis.Y * (float)wheel.compression;
-                if (!soil.Soggy(hub.X, hub.Z)) return default;
+                if (!soil.Damp(hub.X, hub.Z)) return default;
                 var wash = soil.Water(hub.X, hub.Z, soil.Height(hub.X, hub.Z, hub.Y));
                 var wet = WheelImmersion.Measure(wash.Depth, hub.Y, wheel.radius, wheel.width, !m.quad, m.basis.X.Y, wash.Surface);
                 return new(Clip.Sand_Slow, 0, 0, 0, 0, wet.Height, Smooth(8, 19, speed));

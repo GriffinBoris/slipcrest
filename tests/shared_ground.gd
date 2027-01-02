@@ -4,6 +4,7 @@ static var spec = preload("res://tests/RideFixtures.cs").new()
 static var MachineApi = load("res://src/simulation/vehicles/Machine.cs")
 static var RideSandApi = load("res://src/simulation/multiplayer/RideSand.cs")
 static var RideStateApi = load("res://src/network/RideState.cs")
+static var Rain = load("res://tests/RainFixture.cs")
 const Game = preload("res://src/main.tscn")
 const Machine = preload("res://src/simulation/vehicles/Machine.cs")
 const Terrain = preload("res://src/simulation/multiplayer/RideSand.cs")
@@ -255,6 +256,21 @@ func run():
 		expect(frames and wet and cut > .01, "guest feels and cuts wet ground")
 		expect(matches(a.sand, b.sand), "identical wet floor, pressure and ruts")
 		expect(guest.p.distance_to(b.riders[0].p) < .001, "guest tracks the wet chassis")
+	# Side by side along a worn track, from the first drops until it is mud. The clock of the host
+	# is the sky of both.
+	var track: Vector3 = Rain.Muddiest()
+	a.sand.monsoon = true
+	b.sand.monsoon = true
+	var dry: float = a.sand.soil.Rained(track.x, track.y)
+	for lap in 20:
+		host.spawn(Vector2(track.x - 2.2, track.y), track.z)
+		guest.spawn(Vector2(track.x + 2.2, track.y), track.z)
+		for i in 105:
+			if not step(a, b, GAS if i % 40 < 30 else spec.RideStateRest, GAS if i % 30 < 20 else spec.RideStateRest):
+				frames = false
+	var wet: float = a.sand.soil.Rained(track.x, track.y)
+	expect(frames and dry < .1 and wet > .8 and is_equal_approx(wet, b.sand.soil.Rained(track.x, track.y)), "it pours on both, %.2f to %.2f wet" % [dry, wet])
+	expect(matches(a.sand, b.sand) and guest.p.distance_to(b.riders[0].p) < .001, "identical ruts in the mud")
 	a.pause_ride()
 	var travel = guest.total
 	for i in 26:

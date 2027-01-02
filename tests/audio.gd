@@ -29,7 +29,7 @@ func test():
 	expect(AudioServer.get_bus_effect(0, 1) is AudioEffectHardLimiter, "master limiter")
 	for bus in ["Engine", "Ground", "Body", "World", "Interface"]:
 		expect(AudioServer.get_bus_index(bus) > 0, bus + " bus")
-	expect(Sound.LibraryCount() == 90, "complete sound library")
+	expect(Sound.LibraryCount() == 92, "complete sound library")
 	for index in Sound.LibraryCount():
 		expect(Sound.SampleCount(index) > 1000, "decoded clip %d" % index)
 	for band in 3:
@@ -292,6 +292,17 @@ func surroundings(ground):
 		roar.append(motor.Level("gale"))
 	expect(roar[1] > roar[0] and roar[2] > roar[1] and roar[3] > roar[2], "a storm grows louder from its first second: %s" % [roar])
 	ground.fronts = false
+	# Under "Rain" the first drop falls after 15 seconds, and it pours two minutes in.
+	ground.monsoon = true
+	var drops := {}
+	for second in [5., 32., 110.]:
+		ground.sky_offset = second - ground.clock
+		ground.sample_air()
+		motor.mix_engine(m, .1, true)
+		drops[second] = [motor.Level("rain"), motor.Level("downpour")]
+	expect(drops[5.] == [0., 0.] and drops[32.][0] > .05 and drops[32.][1] < .05 and drops[110.][1] > .2, "drops, then a downpour: %s" % [drops])
+	ground.monsoon = false
+	ground.sky_offset = 0.
 	motor.stop()
 	await process_frame
 	motor.free()

@@ -102,7 +102,7 @@ public partial class RideSand : Sand
 
     public void finish(GArray pair)
     {
-        stream.Finish(soil, pair[0].As<Machine>().p, pair[1].As<Machine>().p, storm, fronts, sky_offset);
+        stream.Finish(soil, pair[0].As<Machine>().p, pair[1].As<Machine>().p);
     }
 
     public static bool valid(byte[] batch)
@@ -112,6 +112,6 @@ public partial class RideSand : Sand
 
     public bool replay_batch(int number, byte[] batch)
     {
-        return stream.ReplayBatch(soil, number, batch, storm, fronts, sky_offset);
+        return stream.ReplayBatch(soil, number, batch);
     }
 }

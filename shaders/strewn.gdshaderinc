@@ -3,6 +3,7 @@ varying float outlook;
 #define SUNLIT_GROUND (clamp(outlook,0.,1.)*vec3(.365,.385,.40))
 #include "res://shaders/ridge_light.gdshaderinc"
 #include "res://shaders/foothold.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 // Rock, wood and salt that lie about, see src/world/Strewn.cs. A piece brings
 // the colour of its ground, which climbs its foot. Vertex colour, UV and UV2 are
 // those of relic.gdshader, but UV2.x counts the fragments of a piece above its kind.
@@ -20,6 +21,7 @@ varying flat float cut;
 #endif
 varying float wear;
 varying vec3 cloudy;
+varying float rained;
 
 void vertex(){
 	// Alpha has a bit for each fragment that is gone. Below zero it is the number of the
@@ -44,6 +46,7 @@ void vertex(){
 	wear=UV2.y;
 	soil=INSTANCE_CUSTOM.rgb;
 	cloudy=under_clouds(world);
+	rained=drenched(world.xz,170.);
 	FIND_FOOT(world)
 	outlook=smoothstep(0.,.42,COLOR.a);
 	rim_visibility=ridge_visibility(world,above);
@@ -123,4 +126,5 @@ void fragment(){
 	AO=open;
 	ROUGHNESS=clamp(rough,.08,1.);
 	SPECULAR=.35;
+	DRENCH(rained*clamp(.6+.5*face.y,0.,1.),.62,.7)
 }

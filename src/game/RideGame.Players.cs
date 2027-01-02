@@ -182,7 +182,7 @@ public partial class RideGame
         rig.paint(trim[1].AsInt32());
         rig.graphics(m.livery);
         rig.rims(trim[2].AsInt32());
-        rig.headlights(weather > 0 && mode != RideGame.Mode.SHOP && (weather != DesertSky.CYCLE || desert.lamp_needed));
+        rig.headlights(mode != RideGame.Mode.SHOP && (weather is > 0 and < DesertSky.CYCLE || desert.lamp_needed));
         rig.sync();
         foreach (string key in new string[] { "Helmet", "Jacket", "SleeveL", "SleeveR" })
         {

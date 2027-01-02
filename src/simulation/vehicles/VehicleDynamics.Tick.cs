@@ -68,7 +68,7 @@ public partial class VehicleDynamics
         double roll, bool slide)
     {
         // A predicted tick runs again after each correction.
-        if (!Predicting) Grime(dt);
+        if (!Predicting) Grime(dt, sand.Rainfall(Position.X, Position.Z, Position.Y));
         if (Wear) UpdateWear(dt);
         // Without a rider the machine obeys the same forces, with nobody on
         // the controls and nobody to balance it.

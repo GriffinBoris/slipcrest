@@ -168,6 +168,8 @@ func run():
 	expect(g.weather == 5 and g.value("Weather") == "Day cycle", "wrap to the solar cycle")
 	select_item(g, "Weather", "left")
 	select_item(g, "Weather", "left")
+	expect(g.value("Weather") == "Rain", "rain stands beside the sandstorm")
+	select_item(g, "Weather", "left")
 	select_item(g, "Workshop")
 	select_item(g, "Gearbox", "right")
 	select_item(g, "Paint", "left")

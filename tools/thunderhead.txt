@@ -1,0 +1,106 @@
+shader_type canvas_item;
+render_mode blend_disabled,unshaded;
+// Read by tools/cumulus.gd. One thunderstorm from the side, 5 km wide, as somebody below it in front
+// sees it. Distances are metres, x to the right and z away from the eye. The plate holds it twice: red,
+// green and blue of the upper half are the light of a sun behind the eye, to its right and behind the
+// cloud, red and green of the lower one that of a sun to the left and of the open sky. Alpha is the
+// coverage in both, and the light is premultiplied with it.
+uniform sampler3D vapour : repeat_enable,filter_linear;
+uniform vec2 corner;
+uniform vec2 plate;
+const float BASE=760.,LOW=550.,HIGH=4300.,HALF=2500.,WIDE=2000.,DEEP=1800.;
+// Cloud all around keeps the sun from its lower half.
+float shaded(float y){return mix(.14,1.,smoothstep(0.,2500.,y-BASE));}
+
+float field(vec2 p,float scale,float slice){
+	return texture(vapour,vec3(p/scale,slice)).r;
+}
+float grain(float n){return fract(sin(n*127.1+3.7)*43758.5453);}
+// Metres inside a heap of round towers: wide and low at the foot, one or two that have grown to the
+// top, and a flat base.
+float heap(vec3 p){
+	float inside=-1e4;
+	for(int i=0;i<30;i++){
+		float n=float(i),up=pow(grain(n+.3),1.25),turn=TAU*fract(n*.618+.13*grain(n+7.)),out_by=sqrt(grain(n+11.));
+		float reach=mix(1.,.30,up);
+		vec3 middle=vec3(1420.*reach*out_by*cos(turn)+260.*up,BASE+mix(120.,2480.,up),1180.*reach*out_by*sin(turn));
+		float size=mix(760.,600.,up)*mix(.78,1.22,grain(n+19.));
+		float here=size-length((p-middle)*vec3(1.,mix(1.,.86,up),1.));
+		// Where two towers meet they keep a soft crease.
+		float k=clamp(.5+.5*(here-inside)/70.,0.,1.);
+		inside=mix(inside,here,k)+70.*k*(1.-k);
+	}
+	return inside;
+}
+float density(vec3 p,bool fine){
+	float h=p.y-BASE-90.*(field(p.xz,3100.,.55)-.5);
+	if(h<=0.)return 0.;
+	float e=heap(p);
+	if(e<-330.)return 0.;
+	vec3 q=p+vec3(0.,-.1*p.x,.14*p.y);
+	float body=.56*texture(vapour,q/2050.).r+.28*texture(vapour,q.zxy/880.+.31).r+.16*texture(vapour,q.yzx/390.+.7).r;
+	e+=(body-.50)*760.*smoothstep(-40.,420.,h);
+	if(e<=0.)return 0.;
+	if(fine){
+		float wear=.58*texture(vapour,q/310.+.17).g+.42*texture(vapour,q.yzx/118.).g;
+		e-=74.*(1.-wear)*mix(1.,.35,smoothstep(0.,160.,e));
+	}
+	return clamp(e/62.,0.,1.)*smoothstep(0.,70.,h);
+}
+float optical(vec3 p,vec3 sun){
+	float total=0.,step_size=24.,t=0.;
+	for(int i=0;i<11;i++){
+		total+=density(p+sun*(t+.5*step_size),i<5)*step_size;
+		t+=step_size;
+		step_size*=1.42;
+	}
+	return total;
+}
+float lobe(float mu,float g){
+	return (1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.25;
+}
+// Light that has bounced more often travels deeper and forgets its direction.
+float scattered(float tau,float mu){
+	float light=0.,strength=1.,reach=1.,bias=1.;
+	for(int i=0;i<4;i++){
+		light+=strength*exp(-tau*reach)*mix(lobe(mu,-.18*bias),lobe(mu,.76*bias),.62);
+		strength*=.62;
+		reach*=.27;
+		bias*=.52;
+	}
+	return light;
+}
+float hash(vec2 p){
+	return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);
+}
+void fragment(){
+	vec2 at=(corner+FRAGCOORD.xy)/plate*vec2(1.,2.);
+	bool lower=at.y>=1.;
+	at.y=fract(at.y);
+	vec3 ray=normalize(vec3(0.,.25,1.));
+	// The plate stands for the near side of the round outline.
+	float x=(at.x*2.-1.)*HALF,near=-DEEP*sqrt(max(0.,1.-x*x/(WIDE*WIDE)));
+	vec3 from=vec3(x,mix(HIGH,LOW,at.y),near)-ray*900.;
+	vec3 suns[4]={vec3(.35,.44,-.83),vec3(.9,.44,0.),vec3(0.,.44,.9),vec3(-.9,.44,0.)};
+	vec4 total=vec4(0.),other=vec4(0.);
+	float clear_path=1.,t=14.*hash(FRAGCOORD.xy+corner);
+	for(int i=0;i<460;i++){
+		if(t>5400. || clear_path<.008)break;
+		vec3 p=from+ray*t;
+		float d=density(p,true);
+		if(d>.001){
+			float seen=1.-exp(-.040*d*14.),powder=(1.-.55*exp(-d*7.))*shaded(p.y);
+			float share=clear_path*seen;
+			if(lower){
+				float open=.18+.82*exp(-.0016*optical(p,vec3(0.,1.,0.)));
+				other+=share*vec4(scattered(.040*optical(p,normalize(suns[3])),0.)*powder,open*mix(.34,1.,smoothstep(0.,1500.,p.y-BASE)),0.,1.);
+			}else total+=share*vec4(
+				scattered(.040*optical(p,normalize(suns[0])),dot(ray,normalize(suns[0])))*powder,
+				scattered(.040*optical(p,normalize(suns[1])),dot(ray,normalize(suns[1])))*powder,
+				.5*scattered(.040*optical(p,normalize(suns[2])),dot(ray,normalize(suns[2])))*powder,1.);
+			clear_path*=1.-seen;
+		}
+		t+=d>.001 ? 14. : 28.;
+	}
+	COLOR=lower?vec4(other.r*1.15,other.g,0.,other.a):vec4(total.rgb*1.15,total.a);
+}

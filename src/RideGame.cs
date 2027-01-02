@@ -27,7 +27,7 @@ public partial class RideGame : Node
         public const int FRIEND = 8;
     }
     public static readonly GArray LAYOUTS = new GArray { "Solo", "Side by side", "Top & bottom" };
-    public static readonly GArray WEATHER = new GArray { "Day", "Sunset", "Night", "Sandstorm", "Dusk ride", "Day cycle" };
+    public static readonly GArray WEATHER = new GArray { "Day", "Sunset", "Night", "Sandstorm", "Dusk ride", "Day cycle", "Rain" };
     public static readonly GArray TRIM = new GArray { "Gearbox", "Paint", "Wheels", "Exhaust" };
     public static readonly GArray FINISHES = new GArray
     {

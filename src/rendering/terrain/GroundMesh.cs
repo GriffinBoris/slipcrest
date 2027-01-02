@@ -31,12 +31,16 @@ public partial class GroundMesh : MeshInstance3D
     public Sand model;
     public int revision = -1;
     public ShaderMaterial material;
-    private static readonly Shader Dunes = GD.Load<Shader>("res://shaders/ground.gdshader");
+    // Only near a tunnel may the ground discard, and only near rain or wet ground does it know mud and
+    // puddles. Either costs time even where it draws nothing, so each has a shader of its own.
+    private static readonly Shader[] Kinds = [GD.Load<Shader>("res://shaders/ground.gdshader"), null, null, null];
+    private const double WetReach = 2000;
     public ShaderMaterial drift = new ShaderMaterial();
     private ForestView _woodland;
     private Turf _turf;
     private readonly ShaderMaterial _blades = new();
     private StormGrains _grains;
+    private Raindrops _drops;
     public Undergrowth plants = new Undergrowth();
     public ShaderMaterial grass = new ShaderMaterial();
     public ShaderMaterial scrub = new ShaderMaterial();
@@ -144,7 +148,7 @@ public partial class GroundMesh : MeshInstance3D
         Mesh = rings;
         CustomAabb = new Aabb(new Vector3(-7600, -160, -7600), new Vector3(15200, 580, 15200));
         material = new ShaderMaterial();
-        material.Shader = Dunes;
+        material.Shader = Kinds[0];
         IslandMaps.Ensure();
         GroundMaterial.Ground(material);
         material.SetShaderParameter("estuary_map", GroundMaterial.COAST);
@@ -180,6 +184,7 @@ public partial class GroundMesh : MeshInstance3D
         dust.MaterialOverride = drift;
         AddChild(dust);
         AddChild(_grains = new StormGrains((uint)layer));
+        AddChild(_drops = new Raindrops((uint)layer));
         plants.setup(layer, grass, scrub, this);
         AddChild(Gravel.scatter(layer, CustomAabb, gravel));
         _blades.Shader = GD.Load<Shader>("res://shaders/turf.gdshader");
@@ -245,6 +250,21 @@ public partial class GroundMesh : MeshInstance3D
     }
 
     private readonly Holes _holes = new();
+    private Shader _worn;
+
+    private static Shader Kind(bool cut, bool wet) => Kinds[(cut ? 1 : 0) + (wet ? 2 : 0)] ??= new Shader
+    {
+        Code = Kinds[0].Code.Replace("void fragment(){", (cut ? "#define CUT\n" : "") + (wet ? "#define WET\n" : "") + "void fragment(){")
+    };
+
+    // One small triangle in each of them, drawn behind the loading cover.
+    internal static void Sample(Node3D samples)
+    {
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays([Vector3.Zero, Vector3.Right, Vector3.Back], [Vector3.Up, Vector3.Up, Vector3.Up], new Vector2[3], [0, 1, 2]));
+        for (int i = 0; i < Kinds.Length; i++)
+            samples.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = new ShaderMaterial { Shader = Kind((i & 1) > 0, i > 1) }, CustomAabb = new Aabb(-Vector3.One, Vector3.One * 2) });
+    }
 
     public void bind_surface(StringName key, Variant value)
     {
@@ -295,6 +315,7 @@ public partial class GroundMesh : MeshInstance3D
     {
         bind_surface("climate", index);
         _grains.Climate(index);
+        _drops.Climate(index);
     }
 
     public void sunlight(double gold, double night)
@@ -337,8 +358,11 @@ public partial class GroundMesh : MeshInstance3D
         }
         wind_at(model.wind_frame);
         _grains.Follow(model.soil, pos);
+        _drops.Follow(model.soil, pos, _grains.Speed);
         TimeSurf(model.soil.SeaClock);
-        _holes.Sync(this, material, new(pos.X, pos.Z));
+        _holes.Sync(this, new(pos.X, pos.Z));
+        var kind = Kind(_holes.Near, model.soil.Weather.Near(pos.X, pos.Z, WetReach));
+        if (kind != _worn) material.Shader = _worn = kind;
         Position = new Vector3(pos.X, 0, pos.Z);
         bind_surface(PatchCenterUniform, new Vector2(pos.X, pos.Z));
         Vector2I center = new Vector2I((int)Math.Floor((double)(pos.X / Sand.SPAN)), (int)Math.Floor((double)(pos.Z / Sand.SPAN)));

@@ -64,6 +64,7 @@ public partial class RoomCamp : RefCounted
         byte[] settings = meta.GetValue("camp", "world").AsByteArray();
         slot = BinaryPrimitives.ReadInt32LittleEndian(settings);
         settings.AsSpan(0, 4).Clear();
+        if (meta.GetValue("camp", "rain", false).AsBool()) settings[0] = 1;
         int start = meta.GetValue("camp", "departure", -1).AsInt32();
         if (Places.Has(start)) departure = start;
         return settings;
@@ -93,12 +94,14 @@ public partial class RoomCamp : RefCounted
         var ride = (RoomRide)s;
         byte[] world = (byte[])ride.room.world.Clone();
         if (!FriendLink.valid_world(world)) return false;
+        bool rain = FriendLink.Sky(world) == DesertSky.RAIN;
         BinaryPrimitives.WriteInt32LittleEndian(world, slot);
         using var marks = new GArray { new GArray { spot, Math.Atan2(m.basis.Z.X, m.basis.Z.Z), (double)m.p.Y } };
         if (!TrailArchive.Save(store.path_for(slot), TrailStore.MAGIC, (uint)slot, ride.ground.soil, marks, 0))
             return false;
         meta.Clear();
         meta.SetValue("camp", "world", world);
+        if (rain) meta.SetValue("camp", "rain", true);
         if (RoomRide.UsesBeacon(g.site)) meta.SetValue("camp", "departure", g.site);
         if (!SettingsFile.Write(path, meta.EncodeToText(), text => Manifest(meta, text)))
         {

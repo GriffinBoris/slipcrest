@@ -136,6 +136,12 @@ public partial class Sand : RefCounted
         get => soil.FrontsEnabled;
         set => soil.FrontsEnabled = value;
     }
+    /// <summary>One thunderstorm after another over the whole island, and no dust.</summary>
+    public bool monsoon
+    {
+        get => soil.Monsoon;
+        set => soil.Monsoon = value;
+    }
     public double sky_offset
     {
         get => soil.SkyOffset;
@@ -209,7 +215,8 @@ public partial class Sand : RefCounted
         shifted = 0.0;
         revision += 1;
         grains.Seed = (ulong)(seed ^ 0x3541);
-        soil.SampleAir(storm, fronts, sky_offset, seed);
+        soil.WindSeed = seed;
+        soil.SampleAir();
     }
 
     /// <summary>Which storm of the ride is under way and how many metres its wall has come.</summary>
@@ -234,7 +241,7 @@ public partial class Sand : RefCounted
 
     public void sample_air()
     {
-        soil.SampleAir(storm, fronts, sky_offset, soil.WindSeed);
+        soil.SampleAir();
     }
 
     public virtual double @base(double x, double z)
@@ -386,7 +393,7 @@ public partial class Sand : RefCounted
     public void settle(double dt) => settle(dt, 88);
     public virtual void settle(double dt, int budget)
     {
-        soil.Settle(dt, budget, storm, fronts, sky_offset, soil.WindSeed);
+        soil.Settle(dt, budget);
     }
 
     // Sweep between loaded contacts. A rolling wheel moves sand laterally. Under

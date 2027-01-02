@@ -13,7 +13,7 @@ public partial class DesertSky : Node3D
     private readonly ShaderMaterial _panorama = new(), _weather = new();
     private ShaderMaterial sky_mat;
     private Vector3 _lastSun, _lastMoon;
-    public const int CYCLE = 5;
+    public const int CYCLE = 5, RAIN = 6;
     public const double CYCLE_LENGTH = 720.0;
     // The fixed sun and moon stand over the sea to the north-east and rake
     // across the dunes.
@@ -173,21 +173,16 @@ public partial class DesertSky : Node3D
         key.LookAt(-MOON, Vector3.Up);
     }
 
-    // One rectangle covers every view after the scene and its dust are drawn.
     private void RaiseWall()
     {
         _dust = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/dust_storm.gdshader"), RenderPriority = 120 };
         _dust.SetShaderParameter("billow", GD.Load<Texture2D>("res://assets/sky/billow.png"));
-        _wall = new MeshInstance3D
-        {
-            Name = "DustStorm",
-            Mesh = new QuadMesh { Size = Vector2.One * 2 },
-            MaterialOverride = _dust,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(new(-65536, -2048, -65536), new(131072, 4096, 131072)),
-            Visible = false
-        };
-        AddChild(_wall);
+        _wall = Screen("DustStorm", _dust);
+        // Showers trail the storms, so most of the time the dust is the nearer of the two.
+        _downpour = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/downpour.gdshader"), RenderPriority = 119 };
+        _downpour.SetShaderParameter("thunderhead", GD.Load<Texture2D>("res://assets/sky/thunderhead.png"));
+        _cloud = Screen("Downpour", _downpour);
+        Page();
     }
 
     // The low dust at the foot of the wall follows the ground.
@@ -206,7 +201,7 @@ public partial class DesertSky : Node3D
     // Draw it once behind the loading cover. The next frame hides it again.
     public void WarmStorm()
     {
-        if (_wall != null) _wall.Visible = true;
+        if (_wall != null) _wall.Visible = _cloud.Visible = true;
     }
 
     // How much of the bounced light is in, and how far the shadow map reaches. Both take a few
@@ -306,9 +301,12 @@ public partial class DesertSky : Node3D
             if (m != null && m.sand != null)
             {
                 m.sand.storm = index == 3;
-                m.sand.fronts = index != 3;
+                m.sand.fronts = index != 3 && index != RAIN;
+                m.sand.monsoon = index == RAIN;
             }
         }
+        // It rains out of an ordinary day.
+        if (index == RAIN) index = 0;
         bool changed = index != climate;
         if (changed)
         {
@@ -362,6 +360,8 @@ public partial class DesertSky : Node3D
             Storm = terrain.soil.FrontAt(_replay?.Time ?? terrain.clock);
             Spread(riders);
         }
+        GatherRain(terrain);
+        Overcast(riders);
         if (index == 3)
         {
             storm_time = terrain is RideSand ? terrain.soil.SeaClock : storm_time + dt;
@@ -399,9 +399,8 @@ public partial class DesertSky : Node3D
         env.AmbientLightColor = env.AmbientLightColor.Lerp(new Color("e0c6a6"), (float)veil);
     }
 
-    /// <summary>Whether a rider at this point needs headlights.</summary>
-    /// <summary>Whether a machine rides with its lights on: by night, in a storm and under the ground.</summary>
-    public bool lamps_at(Machine m) => lamp_needed || m.Roofed || Storm.Veil(m.p) > .47;
+    /// <summary>Whether a machine rides with its lights on: by night, in a storm, below a thundercloud and under the ground.</summary>
+    public bool lamps_at(Machine m) => lamp_needed || m.Roofed || Storm.Veil(m.p) > .47 || Rain.Cover(m.p.X, m.p.Z) > .7;
 
     public void _fixed(int index)
     {
@@ -486,6 +485,7 @@ public partial class DesertSky : Node3D
             front.W = (float)(_bounce * Mathf.SmoothStep(.18, .73, sun_dir.Y));
         }
         _wall.Visible = front.Y > 0;
+        ShowRain();
         RenderingServer.GlobalShaderParameterSet("dust_front", front);
         RenderingServer.GlobalShaderParameterSet("dust_path", new Vector4(Storm.Path.X, Storm.Path.Z, (float)Storm.Centre, Math.Max(1, (float)Storm.Width)));
         RenderingServer.GlobalShaderParameterSet("air_mass", cloud_state);

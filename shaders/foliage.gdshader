@@ -12,6 +12,7 @@ varying float crown_gain;
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/spray.gdshaderinc"
 #include "res://shaders/tracks.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 uniform bool trampled=false;   // Only the copy of a plant that belongs to one camera knows its tracks
 varying flat vec3 frame;
 varying vec3 inside;
@@ -21,6 +22,7 @@ void vertex(){
 	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	vec3 root=MODEL_MATRIX[3].xyz;
 	rim_visibility=ridge_visibility(at,at.y-root.y);
+	COLOR.rgb*=mix(1.,.76,drenched(root.xz,150.));
 	frame=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),0.);
 	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit*(IN_SHADOW_PASS && plant<8?SHADOW_SHARE:1.));
 	inside=at-root;

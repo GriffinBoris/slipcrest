@@ -159,6 +159,8 @@ public partial class FriendLink : RefCounted
         return data.Length == 6 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0)) <= 999999 && data[5] < 6;
     }
 
+    internal static int Sky(byte[] world) => world[0] == 1 ? DesertSky.RAIN : world[5];
+
     // The public relay checks the first place IDs only. A room sends one of those
     // and names its real start in the beacon.
     internal int Launch(int site) => this is RoomLink ? Places.Relay : Places.Get(site).Id;
@@ -166,8 +168,10 @@ public partial class FriendLink : RefCounted
     public bool prepare_world(byte[] profile, int zone, int sky)
     {
         if ((uint)zone > byte.MaxValue || (uint)sky > byte.MaxValue) return false;
-        // The directory still requires the original six-byte envelope.
-        world = [0, 0, 0, 0, (byte)zone, (byte)sky];
+        // The directory still requires the original six-byte envelope, and knows six kinds of weather.
+        // Rain travels as an ordinary day with a one in the field of the old seed, which is zero otherwise.
+        bool rain = sky == DesertSky.RAIN;
+        world = [(byte)(rain ? 1 : 0), 0, 0, 0, (byte)zone, (byte)(rain ? 0 : sky)];
         return valid_world(world) && valid_ride(profile);
     }
 

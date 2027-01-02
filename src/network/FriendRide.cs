@@ -114,7 +114,7 @@ public partial class FriendRide : RefCounted
         next_send = 0;
         last_pose = 0;
         g.site = StartSite;
-        g.weather = link.world[5];
+        g.weather = FriendLink.Sky(link.world);
         g.activity = RideEvents.FREE;
         g.layout = 0;
         RideSand terrain = new_ground();

@@ -125,6 +125,7 @@ public partial class WheelSpray
     {
         double shear = 0;
         m.Stirs(sand, _stirs);
+        _rained = sand.Rained(m.Position.X, m.Position.Z);
         for (int i = 0; i < _stirs.Length; i++) _splash[i] = Splash.From(_stirs[i]);
         var heart = m.Position + Vector3.Up * .3f;
         _body = new(heart.X, heart.Y, heart.Z, .8f + .75f * Abs((float)m.Wheels[0].anchor.X));
@@ -160,7 +161,7 @@ public partial class WheelSpray
                 at.Y = (float)Max(at.Y, sand.Height(at.X, at.Z, m.Position.Y) + .033);
             }
             if (wet) at.Y = Max(at.Y, _stirs[i].At.Y);
-            Settle(i, at, tire.moisture);
+            Settle(i, at, Max(tire.moisture, _rained));
             _cut[i] = Shear(m, tire, _soil[i]);
             _amount[i] = double.Lerp(_cut[i].Litres / 6, jet, _drops[i]);
             shear = Max(shear, 1 - Exp(-_cut[i].Torn / 9));

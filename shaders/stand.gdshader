@@ -18,6 +18,7 @@ varying float crown_gain;
 #include "res://shaders/crown.gdshaderinc"
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/tracks.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 uniform bool trampled=false;   // Small plants that tires ride down, as in foliage.gdshader
 varying flat vec3 side;
 varying flat vec3 front;
@@ -80,7 +81,7 @@ void vertex(){
 		VERTEX=root+off+plant_sway(id,root,off)-slid;
 		NORMAL=front;
 		rim_visibility=ridge_visibility(VERTEX,max(0.,VERTEX.y-root.y));
-		COLOR.a=1.;
+		COLOR=vec4(COLOR.rgb*mix(1.,.80,drenched(root.xz,150.)),1.);
 	}
 }
 

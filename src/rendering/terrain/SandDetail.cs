@@ -1,4 +1,5 @@
 using Godot;
+using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.Rendering.Terrain;
 
@@ -10,14 +11,6 @@ namespace Slipcrest.Rendering.Terrain;
 public partial class SandDetail : RefCounted
 {
     private const int Side = 1024;
-
-    private static float Grain(int x, int y)
-    {
-        uint n = ((uint)x * 2891336453u) ^ ((uint)y * 747796405u);
-        n = ((n >> 16) ^ n) * 2246822519u;
-        n = ((n >> 13) ^ n) * 3266489917u;
-        return ((n >> 16) ^ n) * 2.3283064e-10f;
-    }
 
     public static ImageTexture CreateTable()
     {

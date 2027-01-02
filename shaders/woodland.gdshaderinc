@@ -12,6 +12,7 @@ varying float crown_gain;
 #include "res://shaders/spray.gdshaderinc"
 #include "res://shaders/bark.gdshaderinc"
 #include "res://shaders/tracks.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 // The instance names the plant, the density of its neighbours and the distance
 // where the far form takes over. Its colour multiplies the one of the mesh.
 varying flat vec4 frame;
@@ -20,7 +21,7 @@ varying vec3 inside;
 #ifdef FELLED
 // Behind the point of the name is the height where the trunk broke, as a tenth of it in
 // metres. Below zero, the distance is where the light form of a broken tree begins.
-varying flat vec2 rest;    // The pixels up to which it is drawn, and where it broke
+varying flat vec3 rest;    // The pixels up to which it is drawn, where it broke and how wet it is
 varying flat vec3 sun;     // In the axes of the plant, which may lie on its side
 #define SUN sun
 // Loose wood: bark of a pine, bark of an alder, none, and the husk of a palm.
@@ -57,6 +58,8 @@ void vertex(){
 	int id=int(INSTANCE_CUSTOM.x+.5);
 	vec3 sway=to_plant(MODEL_MATRIX,plant_sway(id,root,at-root)+leaf_flutter(at,UV2.y));
 	rim_visibility=ridge_visibility(at,at.y-root.y);
+	float wet=drenched(root.xz,150.);
+	COLOR.rgb*=mix(1.,.72,wet);
 	float far=distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz);
 	float limit=nearness*(IN_SHADOW_PASS && !understory?SHADOW_SHARE:1.);
 #ifdef FELLED
@@ -65,7 +68,7 @@ void vertex(){
 	inside=VERTEX*size;
 	sun=transpose(mat3(MODEL_MATRIX))*key_ray/size;
 	take=handover(far,abs(INSTANCE_CUSTOM.z)*limit);
-	rest=vec2(2.,10.*(INSTANCE_CUSTOM.x-float(id)));
+	rest=vec3(2.,10.*(INSTANCE_CUSTOM.x-float(id)),wet);
 	if(INSTANCE_CUSTOM.z<0.){
 		rest.x=(IN_SHADOW_PASS?1.:take)*(1.-smoothstep(.8*INSTANCE_CUSTOM.w,INSTANCE_CUSTOM.w,far));
 		take=rest.x>0.?0.:1.;
@@ -105,6 +108,7 @@ void fragment(){
 		vec4 thread=vec4(streak(x*often.x),streak(x*often.y),streak(x*often.z),streak(x*often.w));
 		float fibre=dot(clear,thread*vec4(.10,.14,.18,.16)-vec4(0.,.34,.26,0.)*smoothstep(.5,1.,-thread));
 		ALBEDO=id==HUSK?mix(vec3(.050,.030,.017),vec3(.200,.126,.070),tone)*(1.+1.5*fibre):mix(vec3(.140,.080,.040),vec3(.42,.288,.156),tone)*(1.+fibre);
+		ALBEDO*=mix(1.,.6,rest.z);
 		ROUGHNESS=.80;
 		SPECULAR=.25;
 	}else

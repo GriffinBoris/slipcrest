@@ -11,6 +11,7 @@ public partial class RideGame
     internal Deadfall Deadfall => _deadfall;
     private GeyserField _geysers;
     private FallingWater _river;
+    private RimFalls _rims;
 
     // New batches of loose pieces per frame of a ride. A square is hung long
     // before anybody can tell its stones apart.
@@ -26,6 +27,7 @@ public partial class RideGame
             desert.AddChild(_landmarks = new Landmarks { Name = "landmarks" });
             desert.AddChild(_geysers = new GeyserField { Name = "geysers" });
             desert.AddChild(_river = new FallingWater { Name = "falls" });
+            desert.AddChild(_rims = new RimFalls { Name = "rim_falls" });
             desert.AddChild(_deadfall = new Deadfall { Name = "deadfall" });
             ground = Task.Run(() => (Groundwork.Solids, Groundwork.Dug));
         });
@@ -51,6 +53,7 @@ public partial class RideGame
         var friends = session is RoomRide room ? room.peers.Values.Select(peer => peer.As<RoomRider>().model.p) : [];
         _geysers.Animate(time + sand.sky_offset, riders.Select(rider => rider.As<Machine>().p).Concat(friends));
         _river.Animate(time + sand.sky_offset);
+        _rims.Visible = loading || !desert.Rain.Showers.IsEmpty;
         _landmarks.Strewn?.Look(eyes, loading ? int.MaxValue : mode == Mode.GARAGE ? 60 : Hangs);
         _landmarks.Strewn?.Show(sand.soil.Rubble, _then, eyes);
         _deadfall.Show(sand.soil.Rubble, _then, eyes);

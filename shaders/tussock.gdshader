@@ -6,6 +6,7 @@ uniform bool shrubs = false;
 instance uniform float limit=0.;
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 varying flat float take;
 varying vec3 straw;
 
@@ -36,7 +37,7 @@ void vertex(){
 		if(COLOR.b>.9)leaf=mix(vec3(.30,.27,.11),vec3(.74,.68,.50),COLOR.g);
 		straw=leaf*COLOR.r;
 	}
-	straw*=open_shade(vec3(p.x,h,p.y));
+	straw*=open_shade(vec3(p.x,h,p.y))*mix(1.,.66,drenched(p,200.));
 }
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<take)discard;

@@ -156,8 +156,22 @@ public partial class SandSimulation : RefCounted
 
     // Clay holds a much steeper wall than sand, so a rut in mud stays open. But not
     // everywhere: where it is soft it slumps.
-    private double Hold(Vector2I cell, double level) => Soggy(cell.X * Pitch, cell.Y * Pitch)
-        ? Water(cell.X * Pitch, cell.Y * Pitch, level).Mud * Mix(-.42, 1.68, Smooth(.3, .6, Clay(cell).X)) : 0;
+    private double Hold(Vector2I cell, double level) =>
+        Mud(cell, level) is > 0 and var mud ? mud * Mix(-.42, 1.68, Smooth(.3, .6, Clay(cell).X)) : 0;
+
+    // Dozens of columns that lie side by side ask in every tick. What rain makes of the ground is as
+    // good as the same all over sixty centimetres and for a second, so they share one answer.
+    private readonly (Vector3I Key, double Mud)[] _churned = new (Vector3I, double)[64];
+    private double Mud(Vector2I cell, double level)
+    {
+        double x = cell.X * Pitch, z = cell.Y * Pitch;
+        if (Soggy(x, z)) return Water(x, z, level).Mud;
+        if (!Weather.Fallen(x, z)) return 0;
+        var key = new Vector3I(cell.X >> 4, cell.Y >> 4, (int)SeaClock);
+        ref var shared = ref _churned[(key.X & 7) + 8 * (key.Y & 7)];
+        if (shared.Key != key) shared = (key, Terrain.Water.Churned((key.X + .5) * 16 * Pitch, (key.Y + .5) * 16 * Pitch, key.Z, Weather));
+        return shared.Mud;
+    }
 
     // Fixed work counts make backlog management independent of the GPU
     // and wall clock. Reawakened edges wait until the next physics tick.

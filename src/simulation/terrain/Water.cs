@@ -1,4 +1,5 @@
 using Godot;
+using Slipcrest.Simulation.Weather;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
 
@@ -25,8 +26,7 @@ public readonly record struct Wash(double Mud, double Depth)
 }
 
 /// <summary>The one source of water for wheels, bodies, sand, effects and sound.
-/// Rain and floods belong here too: raise the level or the moisture and
-/// everything else follows.</summary>
+/// Floods belong here too: raise the level and everything else follows.</summary>
 internal static class Water
 {
     private const double Dry = double.NegativeInfinity;
@@ -49,29 +49,72 @@ internal static class Water
         return Sea.At(x, z, bed, shore, seconds);
     }
 
-    internal static Wash At(double x, double z, double bed, double seconds)
+    /// <summary>The water over a bed that lies so far below the ground that nobody has ridden on.</summary>
+    internal static Wash At(double x, double z, double bed, double rut, double seconds, Rain rain)
     {
-        if (!Island.Soggy(x, z)) return default;
-        var sea = Tides(x, z, seconds);
-        double pool = Island.Standing(x, z), level = Max(sea.Level, pool > -60 ? pool : Dry), depth = Max(0, level - bed);
-        double wet = Island.Moisture(x, z);
-        if (level > Dry)
+        bool fallen = rain.Fallen(x, z);
+        double wet = 0, level = Dry, depth = 0;
+        Vector2 flow = default, shear = default;
+        if (Island.Soggy(x, z))
         {
-            double mark = pool > -60 ? level : Max(level, Sea.Mark(seconds));
-            wet = Max(wet, 1 - Smooth(.12, .85, bed - mark));
+            var sea = Tides(x, z, seconds);
+            double pool = Island.Standing(x, z);
+            level = Max(sea.Level, pool > -60 ? pool : Dry);
+            depth = Max(0, level - bed);
+            wet = Island.Moisture(x, z);
+            if (level > Dry)
+            {
+                double mark = pool > -60 ? level : Max(level, Sea.Mark(seconds));
+                wet = Max(wet, 1 - Smooth(.12, .85, bed - mark));
+            }
+            var ashore = depth > 0 && sea.Level == level ? Island.Ashore(x, z) : default;
+            if (depth > 0) flow = Island.Flow(x, z) + ashore * (float)sea.Carry;
+            shear = ashore * (float)sea.Shear;
         }
-        if (wet <= 0) return default;
+        if (wet <= 0 && !fallen) return default;
         var soil = Island.Ground(x, z);
-        var ashore = depth > 0 && sea.Level == level ? Island.Ashore(x, z) : default;
-        return new(soil.Clay * Smooth(.55, 1, wet), depth)
+        double mud = soil.Clay * Smooth(.55, 1, wet), damp = 0;
+        if (fallen && Shower.Wets(rain.Kept(x, z, soil.Dries)) is > 0 and var rained)
+        {
+            double fresh = Churned(x, z, soil, rained, out double bare);
+            mud += fresh - mud * fresh;
+            damp = rained * soil.Holds;
+            if (depth == 0 && Puddle(x, z, rut, rained * Mix(soil.Pools, 1, bare)) is > 0 and var puddle) (level, depth) = (bed + puddle, puddle);
+        }
+        double soaked = wet + damp - wet * damp;
+        return new(mud, depth)
         {
             Surface = level,
-            Flow = depth > 0 ? Island.Flow(x, z) + ashore * (float)sea.Carry : default,
-            Shear = ashore * (float)sea.Shear,
-            Moisture = wet,
-            Beach = soil.Packs * Smooth(.25, .85, wet),
-            Slick = soil.Slip * Smooth(.3, .9, wet)
+            Flow = flow,
+            Shear = shear,
+            Moisture = soaked,
+            Beach = soil.Packs * Smooth(.25, .85, soaked),
+            Slick = soil.Slip * Smooth(.3, .9, Max(wet, damp))
         };
+    }
+
+    /// <summary>What rain alone has turned to mud at some second.</summary>
+    internal static double Churned(double x, double z, double seconds, Rain rain)
+    {
+        var soil = Island.Ground(x, z);
+        return soil.Clay > 0 ? Churned(x, z, soil, Shower.Wets(rain.Kept(x, z, soil.Dries, seconds)), out _) : 0;
+    }
+
+    // Where traffic has worn off what grows there, the bare earth turns to mud. Whole turf stays firm.
+    private static double Churned(double x, double z, in Mixture soil, double rained, out double bare)
+    {
+        bare = Island.Wear(x, z) * Smooth(0, .3, soil.Clay);
+        return Mix(soil.Clay, 1, bare) * Smooth(.6, 1, rained * Mix(soil.Holds, Mixture.Of(Soil.Mud).Holds, bare));
+    }
+
+    // Rain fills ruts almost to the brim, and the hollows of flat ground that are too shallow for
+    // the survey. They dry from the edge. shaders/ground.gdshader draws the same ones.
+    private static double Puddle(double x, double z, double rut, double full)
+    {
+        if (full < .01) return 0;
+        double hollow = .55 * Noise(.23 * x, .23 * z) + .28 * Noise(.61 * x + 17, .61 * z + 17) + .17 * Noise(1.7 * x + 31, 1.7 * z + 31);
+        double depth = Max(rut + .08 - .11 / Min(1, full), .16 * (hollow - 1 + .38 * full));
+        return depth > 0 ? Max(0, depth - .9 * Max(0, Island.Slope(x, z) - .05)) : 0;
     }
 
     /// <summary>Water that a curling wave throws over a place.</summary>

@@ -12,8 +12,10 @@ const DRY := Vector2(1689.,288.)
 const MUD := Vector2(-75.,-1110.)
 const LAKE := Vector2(1272.,-548.)
 static var Island = load("res://tests/IslandFixture.cs")
+static var Rain = load("res://tests/RainFixture.cs")
 var WET: Vector2 = Island.Pool(Vector2(-528.,-532.),.35,.4)
 var STRAND: Vector2 = Island.Strand(60.,8.)
+var TRACK: Vector3 = Rain.Muddiest()
 var checks := 0
 var failures := 0
 
@@ -33,9 +35,14 @@ func mass(s) -> float:
 			total+=height
 	return total*.0390625*.0390625
 
-func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool):
+# In the rain the track goes from dry to mud while they dig. Each asks its own clock for it, and
+# that of the guest is late.
+func drive(label: String, start: Vector2, kind: int, delay: int, stalls: bool, rains := false):
 	var host:=Soil.new()
 	var guest:=Soil.new()
+	for s in [host,guest]:
+		s.monsoon=rains
+		s.sky_offset=40. if rains else 0.
 	host.authority=true
 	guest.authority=true
 	guest.peer_count=1
@@ -168,6 +175,8 @@ func run():
 	drive("mud",MUD,4,2,true)
 	drive("packed strand",STRAND,4,2,true)
 	drive("lake bed",LAKE,2,1,false)
+	drive("track in the rain",Vector2(TRACK.x,TRACK.y),4,2,true,true)
+	drive("the same 67 ms",Vector2(TRACK.x,TRACK.y),5,8,false,true)
 	if "--stress" in OS.get_cmdline_user_args():
 		for vehicle in [1,3,5]:
 			drive("wet model %d stalls"%vehicle,WET,vehicle,2,true)

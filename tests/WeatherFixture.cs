@@ -5,13 +5,13 @@ using System.Diagnostics;
 using static System.Math;
 using static Slipcrest.Simulation.MathEx;
 using File = System.IO.File;
-using Soil = Slipcrest.Simulation.Weather.Soil;
 
 namespace Slipcrest.Tests;
 
 public partial class WeatherFixture : RefCounted
 {
     private int _checks, _failures;
+    private readonly Rain _rain = new(), _later = new();
 
     private void Expect(bool ok, string message)
     {
@@ -23,160 +23,195 @@ public partial class WeatherFixture : RefCounted
     public int Check()
     {
         Integration();
-        Weather();
-        Floods();
+        Showers();
+        Frequency();
+        Monsoon();
+        Strikes();
         Survey();
         Costs();
         GD.Print($"Island weather: {_checks} checks, {_failures} failures");
         return _failures == 0 ? 0 : 1;
     }
 
+    private Rain At(double seconds, long seed = 0, bool monsoon = false)
+    {
+        _rain.Gather(seconds, seed, !monsoon, monsoon);
+        return _rain;
+    }
+
     public void Timeline(long seed)
     {
-        GD.Print($"Seed {seed}, rain and mud at Kite Field, Fern at the ford");
-        GD.Print("  mm:ss   mm/h  cloud  wet mm  pool mm  Fern %  slot %  tide m  lightning");
-        for (int t = 0; t <= 1800; t += 15)
+        for (int pass = 1; pass <= 8; pass++)
+            if (Shower.Behind(pass, seed) is { Peak: > 0 } s)
+                GD.Print($"{(s.Thunder ? "Thunderstorm" : "Light shower")} over the middle of the island at {s.Start + s.Long / 2:0} s, goes {s.X:F2},{s.Z:F2}, {s.Centre:0} m beside it, {2 * s.Wide:0} m wide, {s.Peak:0} mm/h, in its middle "
+                    + string.Join(", ", new[] { -3000, -2000, -1000, 0, 1000, 2000, 3000 }.Select(a => $"{s.Strength(a * s.X + s.Centre * s.Z, a * s.Z - s.Centre * s.X):0}")));
+        GD.Print($"Seed {seed}. Rain in mm/h, then how wet sand, rock and clay are, at Kite Field and in the Painted Slots");
+        for (int t = 0; t <= 3600; t += 15)
         {
-            var air = Rain.At(60, 670, t, seed);
-            var mud = Soil.Materials[3].At(60, 670, t, seed);
-            var river = Runoff.At(t, seed);
-            var bolt = Rain.NextLightning(t - 15, seed);
-            string flash = bolt.Time <= t ? $"({bolt.X:0},{bolt.Z:0})" : "";
-            GD.Print($"  {t / 60:00}:{t % 60:00} {air.Rate,6:F1} {air.Cloud,6:P0} {mud.Water,7:F2} " +
-                $"{mud.Puddle * 1000,8:F2} {river.Stage(-430, -585),7:P0} {river.Slots,7:P0} " +
-                $"{Sea.Tide(t),7:F2}  {flash}");
+            var rain = At(t, seed);
+            string line = $"  {t / 60:00}:{t % 60:00}";
+            foreach (var (x, z) in new[] { (60.0, 670.0), (100.0, 1500.0) })
+            {
+                double Wet(Soil soil) => Shower.Wets(rain.Kept(x, z, Mixture.Of(soil).Dries));
+                line += $"{rain.Rate(x, z),8:F1} {Wet(Soil.Sand),6:P0} {Wet(Soil.Sandstone),6:P0} {Wet(Soil.Mud),6:P0}";
+            }
+            var bolt = rain.Struck;
+            GD.Print(line + (bolt.Time > t - 15 ? $"   lightning at {bolt.X:0},{bolt.Z:0} in second {bolt.Time:0.00}" : ""));
+        }
+    }
+
+    // The heaviest shower of a ride and the middle of its ground.
+    private static (Shower Shower, double X, double Z, double Begins) Heaviest(long seed)
+    {
+        for (int pass = 1; ; pass++)
+        {
+            var shower = Shower.Behind(pass, seed);
+            if (!shower.Thunder) continue;
+            double best = 0, x = 0, z = 0;
+            for (int i = -20; i <= 20; i++)
+                for (int j = -20; j <= 20; j++)
+                    if (shower.Strength(100 * i, 100 * j) is var strong && strong > best) (best, x, z) = (strong, 100 * i, 100 * j);
+            if (best > 60) return (shower, x, z, -shower.Age(x, z, 0));
         }
     }
 
     private void Integration()
     {
-        // Independent midpoint quadrature of the complete local rain history.
+        // Add up every drop with what is left of it.
         const double dt = .05;
-        double maxError = 0;
-        foreach (long seed in new long[] { 1, 2, 3, -73 })
+        double worst = 0;
+        foreach (long seed in new long[] { 1, 2, 3 })
         {
-            var bolt = Rain.NextLightning(35000, seed);
-            foreach (double offset in new[] { -20, 0, 45, 88, 197, 380, 612 })
-                foreach (var (life, rise) in new[] { (35, 0), (95, 0), (590, 0), (305, 78), (100, 22) })
+            var (shower, x, z, begins) = Heaviest(seed);
+            foreach (double after in new[] { -5, 20, 70, 130, 260, 430, 600 })
+                foreach (double life in new double[] { 110, 300, 420 })
                 {
-                    double mm = 0, now = bolt.Time + offset;
+                    double sum = 0, now = begins + after;
                     for (double age = dt / 2; age < life; age += dt)
-                    {
-                        double weight = age < rise ? age / rise : (life - age) / (life - rise);
-                        mm += Rain.At(bolt.X, bolt.Z, now - age, seed).Rate * weight * dt / 3600;
-                    }
-                    double exact = Rain.Stored(bolt.X, bolt.Z, now, seed, life, rise);
-                    maxError = Max(maxError, Abs(mm - exact));
+                        sum += At(now - age, seed).Rate(x, z) * (1 - age / life) * (1 - age / life) * dt / 3600;
+                    worst = Max(worst, Abs(sum - At(now, seed).Kept(x, z, life)));
                 }
         }
-        GD.Print($"  Worst retention and runoff error {maxError:G3} mm");
-        Expect(maxError < .000002, "closed form agrees with fine rain integration");
+        GD.Print($"  Worst error of the water in the ground {worst:G3} mm");
+        Expect(worst < .00001, "closed form agrees with the sum of all drops");
     }
 
-    private void Weather()
+    private void Showers()
     {
-        int dry = 0, sunny = 0, count = 0, heavy = 0, light = 0;
-        bool bounds = true, gaps = true, continuous = true, forecast = true;
-        foreach (long seed in new long[] { 0, 1, -231, long.MaxValue })
+        bool apart = true, dry = true, bounded = true, smooth = true, dries = true;
+        foreach (long seed in new long[] { 0, 1, 231, 90210 })
             for (int i = 0; i < 36000; ++i)
             {
-                double t = i + .125;
-                var p = new Vector3(i * 713 % 6000 - 3000, 0, i * 1237 % 6000 - 3000);
-                var a = Rain.At(p.X, p.Z, t, seed);
-                var b = Rain.At(p.X + .001, p.Z - .001, t + .001, seed);
+                double t = .4 * i + .125, x = i * 713 % 6000 - 3000, z = i * 1237 % 6000 - 3000;
+                double life = Mixture.Of((Soil)(i % 8)).Dries;
+                var rain = At(t, seed);
+                double rate = rain.Rate(x, z), kept = rain.Kept(x, z, life);
+                _later.Gather(t + 1 / 120.0, seed, true, false);
                 var dust = StormFront.At(t, seed);
-                var soil = Soil.Materials[i % 8];
-                var m = soil.At(p.X, p.Z, t, seed);
-                var n = soil.At(p.X + .001, p.Z - .001, t + .001, seed);
-                gaps &= a.Rate == 0 || (dust.Veil(p) == 0 && dust.Gust(p) == 0);
-                bounds &= a.Rate is >= 0 and <= 160 && a.Cloud is >= 0 and <= 1 && a.Gust is > -3 and < 10 &&
-                    m.Water >= 0 && m.Water <= soil.CapacityMm && m.Puddle is >= 0 and < .005;
-                continuous &= Abs(a.Rate - b.Rate) < .01 && Abs(a.Cloud - b.Cloud) < .001 &&
-                    Abs(a.Gust - b.Gust) < .002 && Abs(m.Water - n.Water) < .0001 &&
-                    Abs(m.Puddle - n.Puddle) < .000001;
-                if (a.Due > 0 && double.IsFinite(a.Due))
-                    forecast &= Rain.At(p.X, p.Z, t + a.Due + 1, seed).Rate > 0 && a.Distance == a.Due * StormFront.Speed;
-                if (p.Length() > 2700) continue;
-                ++count;
-                if (a.Rate == 0) ++dry;
-                if (a.Cloud < .1 && dust.Veil(p) == 0) ++sunny;
-                if (a.Rate >= 70) ++heavy;
-                if (a.Rate is > 0 and < 25) ++light;
+                var p = new Vector3((float)x, 0, (float)z);
+                apart &= rate == 0 || dust.Veil(p) == 0 && dust.Gust(p) == 0;
+                dry &= kept < .002 || StormFront.At(t, seed).Veil(p) < .05;
+                bounded &= rate is >= 0 and <= 170 && kept is >= 0 and < 4 && (kept == 0 || rain.Fallen(x, z));
+                smooth &= Abs(rate - _later.Rate(x + .2, z - .2)) < .2
+                    && Abs(Shower.Wets(kept) - Shower.Wets(_later.Kept(x + .2, z - .2, life))) < .004;
             }
-        GD.Print($"  Dry {(double)dry / count:P1}, clear {(double)sunny / count:P1}, downpour {(double)heavy / count:P1}");
-        Expect(gaps, "dust and rain never share ground");
-        Expect(bounds && continuous, "bounded continuous rain, gusts and moisture");
-        Expect(forecast, "rain arrives when forecast");
-        Expect((double)dry / count is > .75 and < .96 && sunny > count * .55 && light > 3 * heavy && heavy > 0,
-            "mostly sunny with brief downpours and frequent light rain");
+        Expect(apart, "dust and rain never share ground");
+        Expect(dry, "a storm finds dry sand");
+        Expect(bounded && smooth, "rain and wet ground are bounded and never jump from tick to tick");
 
-        double last = 0;
-        int gusts = 0, lulls = 0;
-        for (int t = 0; t < 3600; t++)
+        var (shower, px, pz, begins) = Heaviest(1);
+        double Wet(Soil soil, double after) => Shower.Wets(At(begins + shower.Long + after, 1).Kept(px, pz, Mixture.Of(soil).Dries));
+        foreach (Soil soil in Enum.GetValues<Soil>())
         {
-            var air = Rain.At(0, 0, t, 1);
-            if (air.Due is > 0 and < 10 && air.Gust > 1) ++gusts;
-            if (air.Rate == 0 && air.Gust < -.2) ++lulls;
+            GD.Print($"  {soil,-10}" + string.Concat(Enumerable.Range(0, 11).Select(i => $"{Wet(soil, 45 * i),6:P0}")) + "  wet, every 45 s from the last drop on");
+            dries &= Wet(soil, 0) > .97 && Wet(soil, .4 * Mixture.Of(soil).Dries) > .5 && Wet(soil, Mixture.Of(soil).Dries) < .001;
+            for (double t = 1; t < 450; t++) dries &= Wet(soil, t) <= Wet(soil, t - 1);
         }
-        Expect(gusts > 20 && lulls > 20, "gust before rain and lull on its trailing edge");
-        var peak = Rain.NextLightning(36000, 1);
-        // Showers of the next storm may follow at once. Take a downpour with a dry spell behind it.
-        while (Enumerable.Range(60, 100).Any(s => Rain.At(peak.X, peak.Z, peak.Time + s, 1).Rate > 0))
-            peak = Rain.NextLightning(peak.Time, 1);
-        double after = peak.Time + 160;
-        double Water(int material) => Soil.Materials[material].At(peak.X, peak.Z, after, 1).Water;
-        Expect(Water(0) == 0 && Water(4) == 0 && Water(1) > 0 && Water(3) > 0, "sand and rock dry before mud and turf");
-        for (int i = 0; i < 100; ++i)
-        {
-            var bolt = Rain.NextLightning(last, 234);
-            Expect(bolt.Time > last && Rain.At(bolt.X, bolt.Z, bolt.Time, 234).Rate > 65,
-                "lightning advances within a downpour");
-            last = bolt.Time;
-        }
-        var first = Rain.NextLightning(36000, 78);
-        var before = Sample(first.Time);
-        for (int i = 100; i >= 0; --i) Sample(i * 19);
-        Expect(before == Sample(first.Time) && Rain.NextLightning(36000, 78) == first,
-            "unchanged by out-of-order samples after ten hours");
+        Expect(dries, "every soil is soaked at the end of a thunderstorm and dries steadily");
+        Expect(Wet(Soil.Lava, 130) < .01 && Wet(Soil.Sandstone, 170) < .05 && Wet(Soil.Sand, 140) > .7 && Wet(Soil.Sand, 270) < .1 && Wet(Soil.Mud, 250) > .5,
+            "rock dries before sand and sand before clay");
 
-        static (Air, Wetness, Runoff) Sample(double t) =>
-            (Rain.At(0, 0, t, 78), Soil.Materials[3].At(0, 0, t, 78), Runoff.At(t, 78));
+        // Whoever asks out of order finds the same.
+        double first = At(begins + 50, 1).Rate(px, pz);
+        for (int i = 40; i >= 0; --i) At(begins - 2000 + i * 90, 1);
+        Expect(first == At(begins + 50, 1).Rate(px, pz), "nothing depends on what was asked before");
+        _rain.Gather(begins + 50, 1, false, false);
+        Expect(_rain.Rate(px, pz) == 0 && !_rain.Fallen(px, pz), "no rain where no storms roam");
     }
 
-    private void Floods()
+    private void Frequency()
     {
-        int floods = 0, flashes = 0, puddles = 0;
-        bool safe = true, bounded = true, falls = true;
-        var last = Runoff.At(-1, 87);
-        for (int t = 0; t <= 36000; ++t)
+        (string Name, double X, double Z)[] places = [("Kite Field", 60, 670), ("Long Beach", 2940, 134), ("The Blow", 1414, -188),
+            ("Fern ford", -304, -811), ("Painted Slots", 100, 1500), ("Saltworks", -1241, 1840), ("Battery", -2161, -879), ("Heron Flats", -60, -1038)];
+        const int rides = 60;
+        const double hours = 2;
+        double least = 1, most = 0;
+        foreach (var (name, x, z) in places)
         {
-            var r = Runoff.At(t, 87);
-            var channel = r.Channel(-430, -585, 0, 1, 2, -1);
-            var slot = r.Canyon(0, 1, 0, 1);
-            var hint = Runoff.Warning(t - 40, 87);
-            bounded &= r.Fern is >= 0 and <= 1 && r.Feeder is >= 0 and <= 1 && r.Slots is >= 0 and <= 1 &&
-                Abs(r.Fern - last.Fern) < .05 && Abs(r.Slots - last.Slots) < .09 &&
-                slot.Depth <= .72 && slot.Z <= 4.8 && channel.Depth < 1.6 && channel.X <= 3.1;
-            var prev = last.Channel(-430, -585, 0, 1, 2, -1);
-            if (channel.Depth >= .85 && prev.Depth < .85)
+            int wet = 0, showers = 0, heavy = 0, all = 0;
+            for (int ride = 0; ride < rides; ride++)
             {
-                ++floods;
-                safe &= hint == r && Runoff.At(t - 40, 87).Channel(-430, -585, 0, 1, 2, -1).Depth < .55;
-                falls &= Runoff.At(t + 360, 87).Stage(-430, -585) < .25;
+                bool now = false;
+                for (double t = 0; t < hours * 3600; t += 4, all++)
+                {
+                    double rate = At(t, 7919L * ride % 100000).Rate(x, z);
+                    if (rate > .5) wet++;
+                    if (rate > .5 && !now) showers++;
+                    if (rate > 60) heavy++;
+                    now = rate > .5;
+                }
             }
-            if (slot.Depth >= .35 && last.Canyon(0, 1, 0, 1).Depth < .35)
-            {
-                ++flashes;
-                safe &= hint == r && Runoff.At(t - 40, 87).Slots < .1;
-                falls &= Runoff.At(t + 150, 87).Slots < .1;
-            }
-            if (Soil.Materials[3].At(60, 670, t, 87).Puddle > .0002) ++puddles;
-            last = r;
+            double share = (double)wet / all;
+            (least, most) = (Min(least, share), Max(most, share));
+            GD.Print($"  {name,-14} rain {share,6:P1} of the time, {showers / hours / rides:F1} showers an hour, downpour {(double)heavy / all:P1}");
         }
-        Expect(floods > 5 && flashes > 5 && safe, "40 s flood warning while both crossings are shallow");
-        Expect(bounded && falls, "floods retreat in minutes");
-        Expect(puddles > 100, "standing water after heavy rain");
-        Expect(last.Channel(0, 0, 1, 2, 0, 0) == new StreamWater(2, 1, 0, 0), "still lakes ignore runoff");
+        Expect(least > .004 && most < .08, "mostly fair weather, and a shower now and then everywhere");
+
+        var firsts = new List<double>();
+        int thunder = 0;
+        for (long ride = 0; ride < 300; ride++)
+        {
+            double first = 0;
+            for (int pass = 1; pass <= 15; pass++)
+            {
+                if (!Shower.Behind(pass, ride * 331).Thunder) continue;
+                thunder++;
+                if (first == 0) first = StormFront.Make(pass, ride * 331).Start / 60;
+            }
+            firsts.Add(first);
+        }
+        GD.Print($"  {thunder / 300.0 / 2:F1} thunderstorms an hour, the first {firsts.Min():F0} to {firsts.Max():F0} min into a ride");
+        Expect(thunder == 300 * 5 && firsts.Max() < 15, "a thunderstorm every twenty-four minutes");
+    }
+
+    private void Monsoon()
+    {
+        bool early = true, often = true, same = true;
+        foreach (var (x, z) in new[] { (60.0, 670.0), (2940.0, 134.0), (-2161.0, -879.0), (100.0, 2100.0) })
+        {
+            early &= At(14, 5, true).Rate(x, z) == 0 && At(22, 5, true).Rate(x, z) > 1 && At(60, 5, true).Rate(x, z) > 40;
+            for (int pass = 0; pass < 8; pass++) often &= At(480 * pass + 115, 5, true).Rate(x, z) > 90;
+            same &= At(115, 5, true).Rate(x, z) == At(115, 5, true).Rate(0, 0);
+        }
+        Expect(early && often && same, "under Rain it pours everywhere after half a minute, and every eight minutes");
+    }
+
+    private void Strikes()
+    {
+        bool under = true, seldom = true;
+        int strikes = 0;
+        double last = double.NegativeInfinity;
+        for (double t = 0; t < 7200; t += .5)
+        {
+            var bolt = At(t, 234).Struck;
+            if (bolt.Time == last || double.IsInfinity(bolt.Time)) continue;
+            under &= At(bolt.Time, 234).Rate(bolt.X, bolt.Z) > 20 && bolt.Time <= t && bolt.Time > t - .6;
+            seldom &= bolt.Time - last > 8;
+            last = bolt.Time;
+            strikes++;
+        }
+        GD.Print($"  {strikes} strikes in two hours");
+        Expect(under && seldom && strikes is > 10 and < 60, "lightning strikes now and then, where it pours");
     }
 
     private void Survey()
@@ -199,35 +234,27 @@ public partial class WeatherFixture : RefCounted
         double ridge = double.NegativeInfinity;
         for (int z = -3000; z <= -2100; z += 2) ridge = Max(ridge, Bed(2300, z));
         Expect(low < bar && high > ridge, "Lantern Key route fully exposed then cut off");
-        if (!File.Exists(dir + "cover.bin") || !File.Exists(dir + "water.bin")) return;
+        if (!File.Exists(dir + "cover.bin")) return;
         var cover = File.ReadAllBytes(dir + "cover.bin");
-        var water = File.ReadAllBytes(dir + "water.bin");
-        int mud = 0, ford = 0;
+        int mud = 0;
         for (int z = -2000; z < 0; z += 4)
             for (int x = -1200; x < 400; x += 4)
             {
                 int i = (z / 4 + 1024) * 2048 + x / 4 + 1024;
                 double bed = Bed(x, z);
-                if (Pow(x + 120, 2) + Pow(z + 1500, 2) < 500 * 500 && cover[8 * i + 3] > 127 &&
-                    low < bed && high > bed) ++mud;
-                int raw = BitConverter.ToUInt16(water, 4 * i);
-                if (raw == 0) continue;
-                double vx = (sbyte)water[4 * i + 2] / 16.0, vz = (sbyte)water[4 * i + 3] / 16.0;
-                var dry = default(Runoff).Channel(x, z, bed, raw / 128.0 - 64, vx, vz);
-                var flood = new Runoff(1, 1, 0).Channel(x, z, bed, raw / 128.0 - 64, vx, vz);
-                if (dry.Depth is > 0 and < .4 && flood.Depth > 1 && flood.X * flood.X + flood.Z * flood.Z > 4) ++ford;
+                if (Pow(x + 120, 2) + Pow(z + 1500, 2) < 500 * 500 && cover[8 * i + 3] > 127 && low < bed && high > bed) ++mud;
             }
-        GD.Print($"  Lantern sill {bar:F2} m, {mud * 16} m² of tidal mud, {ford} flowing ford samples");
+        GD.Print($"  Lantern sill {bar:F2} m, {mud * 16} m² of tidal mud");
         Expect(mud > 500, "tide covers and uncovers Heron mudflats");
-        Expect(ford > 100, "surveyed channel changes from splash to sideways current");
     }
 
     private void Costs()
     {
-        var rain = Soil.Materials[3];
-        Measure("rain", i => Rain.At(0, 0, i * .02, 42).Rate);
-        Measure("soil", i => rain.At(0, 0, i * .02, 42).Water);
-        Measure("catchments", i => Runoff.At(i * .02, 42).Fern);
+        var (_, x, z, begins) = Heaviest(1);
+        Measure("a tick", i => { _rain.Gather(begins + i * .00001, 1, true, false); return _rain.Now; });
+        Measure("dry ground", i => At(begins - 300, 1).Kept(x, z, 300));
+        Measure("rain", i => At(begins + 40, 1).Rate(x, z));
+        Measure("wet ground", i => At(begins + 40, 1).Kept(x, z, 300));
     }
 
     private void Measure(string label, Func<int, double> sample)
@@ -240,7 +267,7 @@ public partial class WeatherFixture : RefCounted
         for (int i = 0; i < n; ++i) sum += sample(i);
         double ns = Stopwatch.GetElapsedTime(start).TotalNanoseconds / n;
         long used = GC.GetAllocatedBytesForCurrentThread() - bytes;
-        GD.Print($"  {label}: {ns:F0} ns/call, {used} bytes allocated");
+        GD.Print($"  {label}: {ns:F0} ns, {used} bytes allocated");
         Expect(used == 0 && double.IsFinite(sum), $"{label} hot path");
     }
 }

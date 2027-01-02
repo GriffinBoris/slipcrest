@@ -4,6 +4,7 @@ uniform vec3 solar;
 uniform float bearing = .785398;
 uniform int climate;
 #include "res://shaders/cumulus.gdshaderinc"
+#include "res://shaders/overcast.gdshaderinc"
 uniform vec3 lunar;
 uniform vec3 evening;
 
@@ -90,4 +91,5 @@ void sky(){
 		floor_color*=mix(.78,1.34,exp(4.6*min(0.,alt)));
 	}
 	COLOR=mix(floor_color,min(col,vec3(16.)),seam);
+	if(AT_CUBEMAP_PASS)COLOR=overcast_over(COLOR,alt,mix(mix(vec3(1.),vec3(.62,.42,.40),gold),vec3(.030,.040,.062),night));
 }

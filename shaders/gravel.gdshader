@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 #include "res://shaders/surface.gdshaderinc"
 varying vec3 stone;
 varying float crumb;
+varying flat float rained;
 
 // Each player gets the same individual stones at any common world position.
 // The first population sits on scoured flats, the second only appears in
@@ -15,6 +16,7 @@ varying float crumb;
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 #include "res://shaders/in_view.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 const vec2 STONES=vec2(688.,593.);
 const vec2 CRUMBS=vec2(98.,-107.);
 vec2 largest(vec2 block,vec2 kind){
@@ -46,6 +48,7 @@ void vertex(){
 	float radius=0.;
 	vec3 v=VERTEX;
 	stone=vec3(0.);
+	rained=0.;
 	crumb=0.;
 	VERTEX=vec3(0.);
 	NORMAL=vec3(0.,1.,0.);
@@ -103,6 +106,7 @@ void vertex(){
 			v.y+=level;
 			stone*=.52+.52*smoothstep(-.18,.48,v.y);
 			stone*=open_shade(vec3(p.x,h,p.y));
+			rained=drenched(p,170.);
 			NORMAL=unit(vec3(v.x,.45+v.y,v.z),vec3(0.,1.,0.));
 			VERTEX=vec3(p.x-origin.x,h,p.y-origin.y)+radius*v;
 		}
@@ -127,4 +131,5 @@ void fragment(){
 	AO=worn.a;
 	ROUGHNESS=clamp(.40+.36*rock.a+.19*sparkle,.48,.98);
 	SPECULAR=.26;
+	DRENCH(rained,.64,.5)
 }
