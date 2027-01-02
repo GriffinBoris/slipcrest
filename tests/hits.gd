@@ -118,16 +118,12 @@ func room():
 	expect(r.told == 2 and r.read and r.moved == 1 and r.kept == 1, "a stone that this island does not have is not kept, %s" % r)
 
 
-# A guest rides through loose stones ahead of its host, over wires that deliver late and by turns.
+# A guest rides through loose stones ahead of its host.
 func pair(kind: int, inches: float):
-	var a = make_player(kind)
-	var b = make_player(kind)
-	a.session.link.hosting = true
-	a.session.link.theirs = b.session.link.mine
-	b.session.link.theirs = a.session.link.mine
-	a.session.begin(a)
-	b.session.begin(b)
-	for g in [a, b]: lab.Strew(g.sand, "stone0", 9, 3., inches * INCH)
+	var players = make_pair(kind, kind)
+	var a = players[0]
+	var b = players[1]
+	for g in players: lab.Strew(g.sand, "stone0", 9, 3., inches * INCH)
 	var lawn: Vector2 = lab.Lawn
 	var guest = b.riders[0]
 	for m in [a.session.remote, guest]:
@@ -135,42 +131,13 @@ func pair(kind: int, inches: float):
 		m.v = Vector3(0., 0., 12.)
 		m.gear = 3
 	a.riders[0].spawn(lawn + Vector2(-30., -22.), 0.)
-	var stream = b.session.link.soil
-	var poses := []
-	var inputs := []
-	var ground := []
-	var sent := 0
-	var worst := 0.
-	var valid := true
-	for t in 1200:
+	var ride = ride_ahead(a, b, 1200, func(t): return [0., 1., 0., 0., 0., false],
 		# Out of the field before it stops. What a parked wheel stands on does not rest.
-		var rides: bool = guest.p.z < lawn.y + 16.
-		var input := [clampf(.3 + (12. - guest.v.length()) * .35, 0., 1.) if rides else 0., 0., 0., 0., 0., not rides]
-		b.advance(DT, [input])
-		if t % 4 == 0 and t % 68 != 0:
-			inputs.append([t + [5, 3, 8, 4][(t / 4) % 4], b.session.prediction.append_history(RideStateApi.request(input, 0, 0, stream))])
-		while inputs and inputs[0][0] <= t:
-			a.session._request(a, inputs.pop_front()[1], Time.get_ticks_msec())
-		a.advance(DT, [[0., 1., 0., 0., 0., false]])
-		if t % 2 == 0:
-			while ground and ground[0][0] <= t:
-				var n: int = ground.pop_front()[1]
-				valid = valid and stream.receive(n, a.sand.history[n])
-			valid = valid and stream.pump(b.sand, 2. * DT)
-		if a.sand.batches > sent:
-			sent += 1
-			a.session.link.soil.sent = sent
-			ground.append([t + [6, 13, 3, 5][sent % 4], sent])
-		if t % 5 == 0 and t % 85 != 55:
-			poses.append([t + [5, 10, 4, 7, 4][(t / 5) % 5], RideStateApi.snapshot(a.session.pair(a), a.tow, b.session.link.mine, 0, 0, 0, a.session.prediction.ack, a.sand.ticks)])
-		while poses and poses[0][0] <= t:
-			var old: Vector3 = guest.p
-			b.session._snapshot(b, poses.pop_front()[1], roundi((t + 1) * DT * 1000.))
-			if t > 40: worst = maxf(worst, old.distance_to(guest.p))
+		func(t): return cruise(guest, 12.) if guest.p.z < lawn.y + 16. else [0., 0., 0., 0., 0., true])
 	var r: Dictionary = lab.Compare(a.sand, b.sand)
-	print("  pair, %s: worst correction %.2f m, %s" % [NAMES[kind], worst, r])
-	expect(valid and r.moved > 1, "the %s of a guest moves stones" % NAMES[kind])
+	print("  pair, %s: worst correction %.2f m, %s" % [NAMES[kind], ride.worst, r])
+	expect(ride.valid and r.moved > 1, "the %s of a guest moves stones" % NAMES[kind])
 	expect(r.flying == 0 and r.apart == 0. and r.turned < .001, "host and guest find them in the same place")
-	expect(worst < .8, "the guest is set right by less than a machine's width, %.2f m" % worst)
+	expect(ride.worst < .8, "the guest is set right by less than a machine's width, %.2f m" % ride.worst)
 	a.free()
 	b.free()

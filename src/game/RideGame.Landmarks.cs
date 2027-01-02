@@ -90,9 +90,11 @@ public partial class RideGame
     /// <summary>Let trees grow again that were ridden down a few minutes ago.</summary>
     private void Regrow() => sand.soil.Rubble?.Grow(_seen ??= Seen);
 
-    private bool Seen(Vector3 place)
+    internal bool Seen(Vector3 place)
     {
-        for (int i = 0; i < active; i++)
+        // Somebody of whom nothing is known yet may be anywhere.
+        if (session is RoomRide { Complete: false }) return true;
+        for (int i = 0; i < Math.Min(active, Cameras.Count); i++)
             if (Sees(Cameras[i].Position, -Cameras[i].Basis.Z)) return true;
         foreach (var m in Everybody())
             if (Sees(m.p, m.basis.Z)) return true;

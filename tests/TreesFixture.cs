@@ -32,7 +32,7 @@ public partial class TreesFixture : RefCounted
         Grow(solids, "pine", thick, default);
         solids.Settle();
         var rubble = sand.soil.Rubble = new(sand.soil, solids);
-        rubble.Fell(0, Vector3.Left, 100, 9);
+        rubble.Fell(0, 9 * Vector3.Left, 100, 9);
         for (int i = 0; i < 1200 && rubble.Stones[0].Moves; i++) rubble.Step((float)Dt);
         var stone = rubble.Stones[0];
         float before = stone.At.X, length = solids.Blocks[solids.Bodies[1].First].Half.Y * 4;

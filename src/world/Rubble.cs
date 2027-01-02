@@ -13,10 +13,12 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
 {
     /// <summary>A body that no longer is where it was laid. Bed is how deep it still stands in
     /// the ground. News is something that other riders have not heard yet, and Told for how
-    /// many ticks of its way. Since is the tick at which it was set down.</summary>
+    /// many ticks of its way. Since is the tick at which it was set down. Said is the turn of one
+    /// that lies, as a packet has it.</summary>
     internal struct Stone
     {
         internal int Body, Still, Told, Since;
+        internal uint Said;
         internal Vector3 At, Velocity, Spin;
         internal Basis Turn;
         internal float Bed;
@@ -32,8 +34,8 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     // The slowest speed that moves one that lies, and the fastest that it turns.
     private const float Least = .05f, Whirl = 40;
     private const float Gravity = 9.81f;
-    // Friction of stone and wood on the ground.
-    private const float Drag = .6f;
+    // Friction of stone and wood on the ground, and how much branches add to it that dig in.
+    private const float Drag = .6f, Grip = 1.6f;
     // What the ground before a stone weighs on it, in newtons for each metre of its width
     // and each square metre of its depth. Packed earth three times as much as it rests with.
     private const float Earth = 24000;
@@ -107,8 +109,8 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     /// <summary>A body as it is now, or what is left of it.</summary>
     internal Stone Read(int body) => _slots.TryGetValue(solids.Root(body), out int slot) ? _stones[slot] : Laid(body);
 
-    // As it was laid out.
-    private Stone Laid(int body)
+    /// <summary>A body as it was laid out.</summary>
+    internal Stone Laid(int body)
     {
         var pose = solids.Bodies[body].Pose;
         var stone = new Stone { Body = body, At = pose.Origin, Turn = pose.Basis, Moves = false };
@@ -150,19 +152,21 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         Put(stone);
     }
 
-    /// <summary>Something has broken a tree and pushes on at a pace. Either the foot of the trunk
-    /// bursts and what stood above it comes down, or it goes over with its roots still in the
-    /// ground. The work that its wood took is what throws it over.</summary>
-    internal void Fell(int tree, Vector3 way, float work, float pace)
+    /// <summary>A blow has broken a tree, and whatever gave it pushes on at a pace. Either the foot
+    /// of the trunk bursts and what stood above it comes down, or it goes over with its roots
+    /// still in the ground. The work that its wood took is what throws it over. Yet a rod that
+    /// is pushed at its end goes on a quarter as fast.</summary>
+    internal void Fell(int tree, Vector3 blow, float work, float pace)
     {
         ref readonly var whole = ref solids.Bodies[tree];
         var stone = Laid(pace > whole.Wood!.Gives ? tree + 1 : tree);
         ref readonly var body = ref solids.Bodies[stone.Body];
         // It turns about its foot.
         var root = solids.Blocks[whole.First + whole.Count - 1];
-        float high = stone.At.DistanceTo(root.At) + root.Half.Y + root.Radius, spin = Min(Whirl, Sqrt(2 * work / (body.Build.X + body.Mass * high * high)));
-        (stone.Velocity, stone.Spin) = (way * (spin * high), Vector3.Up.Cross(way) * spin);
-        (stone.Still, stone.News, stone.Told) = (0, true, Every / 2);
+        float high = stone.At.DistanceTo(root.At) + root.Half.Y + root.Radius;
+        var way = blow.Normalized() * Min(Whirl, Min(blow.Length() / 4, Sqrt(2 * work / (body.Build.X / (high * high) + body.Mass))) / high);
+        (stone.Velocity, stone.Spin) = (way * high, Vector3.Up.Cross(way));
+        (stone.Still, stone.News, stone.Told) = (0, true, Every);
         Guess(tree);
         Put(stone);
     }
@@ -255,7 +259,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     private void Rest(ref Stone stone)
     {
         stone.Velocity = stone.Spin = default;
-        stone.Turn = StoneCode.Turn(StoneCode.Pack(stone.Turn));
+        stone.Turn = StoneCode.Turn(stone.Said = StoneCode.Pack(stone.Turn));
         stone.Bed = Depth(stone);
         (stone.News, stone.Told) = (true, Every);
     }
@@ -344,7 +348,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         if (touches && body.Wood != null)
         {
             // Branches keep a tree from rolling, but nothing keeps it from going over.
-            stone.Spin -= stone.Turn.Y * (stone.Spin.Dot(stone.Turn.Y) * (1 - Exp(-20 * dt)));
+            stone.Spin = stone.Spin.Slide(stone.Turn.Y);
             stone.Velocity *= Exp(-.2f * dt);
         }
         else if (touches)
@@ -404,7 +408,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         var slide = (stone.Velocity + stone.Spin.Cross(foot.Arm)).Slide(foot.Out);
         float speed = slide.Length();
         if (speed < 1e-4f) return;
-        var slid = (foot.Slid - slide / Ease(stone, body, foot.Arm, slide / speed)).LimitLength(Drag * borne + foot.Hold * dt);
+        var slid = (foot.Slid - slide / Ease(stone, body, foot.Arm, slide / speed)).LimitLength((Drag + Grip * (body.Wood?.Crown ?? 0)) * borne + foot.Hold * dt);
         Push(ref stone, body, foot.Arm, slid - foot.Slid);
         foot.Slid = slid;
     }

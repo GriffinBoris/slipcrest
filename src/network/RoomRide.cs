@@ -35,6 +35,8 @@ public partial class RoomRide : FriendRide
     public bool warned_version = false;
     private byte[] _versions;
     private readonly HashSet<int> _incompatible = new();
+    /// <summary>Whether it is known of everybody in the room where they are.</summary>
+    internal bool Complete => peers.Count + _incompatible.Count + 1 >= room.seats.Count;
     public double arrival = 0.0;
     public Vector2 launch_offset = Vector2.Zero;
 

@@ -256,7 +256,7 @@ public partial class VehicleDynamics
         Spin += turn * (float)push;
         // It goes down beside the machine, on the side where it stood before its middle.
         var aside = Vector3.Up.Cross(n);
-        sand.Rubble.Fell(tree, (aside * (arm.Dot(aside) < 0 ? -1.2f : 1.2f) - n).Normalized(), (float)work, (float)rest);
+        sand.Rubble.Fell(tree, (aside * (arm.Dot(aside) < 0 ? -1.2f : 1.2f) - n).Normalized() * (float)pace, (float)work, (float)rest);
         // Nothing of it is in the way any more until the next tick finds it where it is then.
         for (int i = 0; i < _nearby; i++)
             if (_near[i].Loose == tree) _near[i] = _near[i] with { At = Vector3.Inf };

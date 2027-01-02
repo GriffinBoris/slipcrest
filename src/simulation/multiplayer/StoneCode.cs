@@ -23,7 +23,7 @@ internal static class StoneCode
             WriteHalfLittleEndian(dst[(20 + 2 * i)..], (Half)stone.Velocity[i]);
             dst[26 + i] = unchecked((byte)(sbyte)Clamp(Round(stone.Spin[i] * Spin), -127, 127));
         }
-        WriteUInt32LittleEndian(dst[16..], Pack(stone.Turn));
+        WriteUInt32LittleEndian(dst[16..], stone.Moves ? Pack(stone.Turn) : stone.Said);
         dst[29] = Kind;
     }
 
@@ -53,8 +53,11 @@ internal static class StoneCode
         stone = default;
         if (!rubble.Solids.Find(Name(src), out int body)) return false;
         var (at, velocity, spin) = Motion(src);
-        stone = new() { Body = body, At = at, Velocity = velocity, Spin = spin, Turn = Turn(ReadUInt32LittleEndian(src[16..])), Moves = velocity != default || spin != default };
+        uint said = ReadUInt32LittleEndian(src[16..]);
+        stone = new() { Body = body, At = at, Velocity = velocity, Spin = spin, Said = said, Turn = Turn(said), Moves = velocity != default || spin != default };
         stone.Bed = rubble.Depth(stone);
+        // Four bytes do not say a turn to the last bit, and a tree stands again exactly as it did.
+        if (rubble.Laid(stone)) stone = rubble.Laid(body);
         return true;
     }
 

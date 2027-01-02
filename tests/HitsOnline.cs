@@ -24,14 +24,6 @@ public partial class HitsFixture
         sand.soil.Rubble = new(sand.soil, solids);
     }
 
-    private sealed class Seat(int id, int from, int until, RoomSand sand)
-    {
-        internal readonly RoomSand Sand = sand;
-        internal int Id => id;
-        internal Rubble Rubble => Sand.soil.Rubble!;
-        internal bool Here(int t) => t >= from && t < until;
-    }
-
     /// <summary>Knock a stone away as a machine does.</summary>
     private static void Shove(Rubble rubble, int body, Vector3 speed)
     {
@@ -45,65 +37,25 @@ public partial class HitsFixture
     public Report Room(double loss, ulong seed)
     {
         const int late = 1100, gone = 1500, quiet = 1700, end = 2600;
-        var rng = new RandomNumberGenerator { Seed = seed };
-        var seats = new Seat[4];
-        for (int i = 0; i < seats.Length; i++)
-        {
-            seats[i] = new(i + 1, i == 2 ? late : 0, i == 3 ? gone : int.MaxValue, new() { Rider = i + 1, authority = true });
-            Strew(seats[i].Sand, "stone0", 6, 4, .2);
-        }
-        var wire = new List<(int Due, Seat To, int From, byte[] Data)>();
         var at = new Vector3(Lawn.X, 0, Lawn.Y);
-        int frames = 0, bytes = 0, told = 0, most = 0, last = 0;
+        using var room = new RoomLab(loss, seed, sand => Strew(sand, "stone0", 6, 4, .2));
+        var rng = room.Rng;
+        foreach (int id in (int[])[1, 2, 4]) room.Join(id, at);
         for (int t = 0; t < end; t++)
         {
-            foreach (var seat in seats)
-            {
-                if (!seat.Here(t)) continue;
-                var room = new RoomLink { you = seat.Id };
-                foreach (var other in seats)
-                    if (other.Here(t)) room.seats[other.Id] = other.Id - 1;
-                seat.Sand.Sync.Roster(room, seat.Sand.repair);
-                room.Dispose();
-                foreach (var (due, to, from, data) in wire)
-                    if (due == t && to == seat) seat.Sand.Sync.Receive(seat.Sand, seat.Id, from, data, at, at);
-                // Somebody knocks a stone away about twice a second, or several do.
-                if (t > 240 && t < quiet && rng.Randi() % 60 == 0 || t == gone - 6 && seat.Id == 4)
-                    Shove(seat.Rubble, t == gone - 6 ? 35 : (int)(rng.Randi() % 36), new(rng.RandfRange(-4, 4), rng.RandfRange(0, 3), rng.RandfRange(-4, 4)));
-                seat.Sand.settle(Dt);
-                if (!seat.Sand.collect()) continue;
-                var packet = new byte[RoomRepair.Budget];
-                int size = seat.Sand.Sync.Encode(seat.Sand, seat.Id, at, packet);
-                bool some = (packet[25] & 128) != 0;
-                int count = some ? packet[RoomRepair.Header + 4] : 0;
-                (frames, told, bytes, most) = (frames + 1, told + count, bytes + (some ? 5 + 36 * count : 0), Math.Max(most, size));
-                if (count > 0) last = t;
-                foreach (var other in seats)
-                    if (other != seat && other.Here(t) && rng.Randf() >= loss) wire.Add((t + 2 + (int)(rng.Randi() % 24), other, seat.Id, packet));
-            }
-            wire.RemoveAll(one => one.Due <= t);
+            if (t == late) room.Join(3, at);
+            // Somebody knocks a stone away about twice a second, or several do.
+            foreach (var seat in room.Seats)
+                if (t > 240 && t < quiet && rng.Randi() % 60 == 0) Shove(seat.Rubble, (int)(rng.Randi() % 36), new(rng.RandfRange(-4, 4), rng.RandfRange(0, 3), rng.RandfRange(-4, 4)));
+            if (t == gone - 6) Shove(room.Seats[2].Rubble, 35, Vector3.Up * 2);
+            if (t == gone) room.Leave(room.Seats[2]);
+            room.Step();
         }
-        int differ = 0, moved = 0;
-        float apart = 0, turned = 0;
-        for (int i = 0; i < 36; i++)
-        {
-            var one = seats[0].Rubble.Read(i);
-            bool same = true;
-            foreach (var seat in seats.AsSpan(1, 2))
-            {
-                var two = seat.Rubble.Read(i);
-                same &= one.At == two.At && !one.Moves && !two.Moves;
-                apart = Math.Max(apart, one.At.DistanceTo(two.At));
-                turned = Math.Max(turned, one.Turn.Z.DistanceTo(two.Turn.Z) + one.Turn.X.DistanceTo(two.Turn.X));
-            }
-            if (!same) differ++;
-            if (one.At != seats[0].Rubble.Solids.Bodies[i].Pose.Origin) moved++;
-        }
-        foreach (var seat in seats) seat.Sand.Dispose();
+        var (moved, differ, apart, turned) = RoomLab.Compare(room.Seats[0].Rubble, room.Seats[1].Rubble, room.Seats[2].Rubble);
         return new()
         {
-            ["moved"] = moved, ["differ"] = differ, ["apart"] = apart, ["turned"] = turned, ["most"] = most, ["quiet"] = last - quiet,
-            ["sums"] = seats.Take(3).Select(seat => seat.Sand.Stones.Sum).Distinct().Count(), ["told"] = told, ["rate"] = bytes / (double)frames * 30
+            ["moved"] = moved, ["differ"] = differ, ["apart"] = apart, ["turned"] = turned, ["most"] = room.Sent.Most, ["quiet"] = room.Sent.Last - quiet,
+            ["sums"] = room.Seats.Select(seat => seat.Sand.Stones.Sum).Distinct().Count(), ["told"] = room.Sent.Told, ["rate"] = room.Sent.Bytes / (double)room.Sent.Frames * 30
         };
     }
 
@@ -116,7 +68,7 @@ public partial class HitsFixture
         foreach (int stone in (int[])[2, 30]) Shove(there.soil.Rubble!, stone, Vector3.Up * 3);
         for (int i = 0; i < 10; i++) there.settle(Dt);
         var frame = new byte[RoomStones.Largest];
-        int size = there.Stones.Encode(there.soil.Rubble, 2, 100, _ => true, false, frame);
+        int size = there.Stones.Encode(there.soil.Rubble, 2, 100, _ => true, null, frame);
         int read = here.Stones.Receive(here.soil.Rubble, 100, frame.AsSpan(0, size));
         return new() { ["told"] = frame[4], ["read"] = read == size, ["moved"] = here.soil.Rubble!.Stones.Length, ["kept"] = here.Stones.Count };
     }

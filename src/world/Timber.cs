@@ -27,7 +27,7 @@ internal static class Timber
     // Just over the head of whoever rides through it.
     private const float Head = 2.2f;
     internal static readonly Wood Pine = new(33700, 450, .25f, Head, 2), Alder = new(33700, 500, .35f, Head, 2),
-        Palm = new(24000, 320, .3f, Head, 2), Thorn = new(33700, 650, .5f, Head, 2), Dead = new(22000, 420, 0, Head, 2), Bush = new(45, 12, 0, 0, 0);
+        Palm = new(24000, 320, .3f, Head, 2), Thorn = new(33700, 650, .5f, Head, 2), Dead = new(22000, 420, 0, Head, 2), Bush = new(45, 8, .5f, 0, 0);
 
     // How thin a stem is that stops nobody.
     internal const float Twig = .02f;

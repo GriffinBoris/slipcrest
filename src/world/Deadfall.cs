@@ -94,11 +94,12 @@ public partial class Deadfall : Node3D
             ref var tree = ref CollectionsMarshal.AsSpan(_trees)[i];
             if (tree.Form < 0 || tree.Down != rubble.Stands(root)) continue;
             tree.Down = !tree.Down;
-            tree.Landed = !stones[i].Moves;
+            tree.Landed = Down(stones[i]);
             tree.Reach = stones[i].Moves ? Falls : Far;
             uint key = rubble.Solids.Bodies[root].Key;
             if (Timber.Grew(key)) sand.vegetation.Renew(new(tree.Frame.Origin.X, tree.Frame.Origin.Z), Timber.Wild(key));
-            if (!tree.Down || !stones[i].Moves) continue;
+            // Whoever hears of it too late finds it on its way or on the ground, and not as it breaks.
+            if (!tree.Down || !stones[i].Moves || stones[i].At.DistanceSquaredTo(rubble.Solids.Bodies[stones[i].Body].Pose.Origin) > 1) continue;
             Burst(tree, stones[i], rubble.Solids.Left(stones[i].Body), riders);
             Crack(rubble.Solids, tree, stones[i]);
         }

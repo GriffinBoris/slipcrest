@@ -24,7 +24,8 @@ internal sealed class RoomRepair(double offset = 0)
     private bool _alone;
     internal const int WaitTicks = 180;
     internal int Source => _leader;
-    internal bool Enter(int waited) => Ready || waited >= WaitTicks;
+    /// <summary>Whether a newcomer may see the island. What lies nearby comes first, so a long list may go on.</summary>
+    internal bool Enter(RoomSand sand, int waited) => Ready && Lacking(sand) == null || waited >= WaitTicks;
     internal void Show() => _clock.Show();
     internal bool Ready => _leader > 0 && (_leader == _me ? _alone || _count > 0 : _clock.Ready);
     private int _me;
@@ -93,13 +94,19 @@ internal sealed class RoomRepair(double offset = 0)
             }
         }
         WriteUInt32LittleEndian(dst[20..], sand.repair.Stamp);
-        bool differs = false;
-        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
-            differs |= peer.Stones != sand.Stones.Sum && sand.ticks - peer.Received <= 300;
-        int told = sand.Stones.Encode(sand.soil.Rubble, (ushort)me, sand.repair.Stamp, Rides, differs, dst[Header..]);
+        int told = sand.Stones.Encode(sand.soil.Rubble, (ushort)me, sand.repair.Stamp, Rides, Lacking(sand), dst[Header..]);
         int size = told + sand.repair.Encode(sand.soil, dst[(Header + told)..], eyes[.._count]);
         WriteUInt16LittleEndian(dst[24..], (ushort)(told > 0 ? size | Stones : size));
         return Header + size;
+    }
+
+    // Where somebody is who knows something else of the stones.
+    private Vector2? Lacking(RoomSand sand)
+    {
+        Vector2? eye = null;
+        foreach (ref readonly var peer in _peers.AsSpan(0, _count))
+            if (peer.Stones != sand.Stones.Sum && sand.ticks - peer.Received <= 300) eye = peer.Eye;
+        return eye;
     }
 
     private bool Rides(int id)
@@ -122,7 +129,11 @@ internal sealed class RoomRepair(double offset = 0)
         while (i < _count && _peers[i].Id != sender) ++i;
         if (i == _peers.Length) return;
         bool first = i == _count;
-        if (first) _peers[_count++] = new() { Id = sender };
+        if (first)
+        {
+            _peers[_count++] = new() { Id = sender };
+            sand.Stones.Greet();
+        }
         ref var peer = ref _peers[i];
         uint tick = ReadUInt32LittleEndian(src[8..]);
         uint sky = ReadUInt32LittleEndian(src[12..]);
