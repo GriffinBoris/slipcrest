@@ -45,7 +45,7 @@ internal static class Groundwork
     /// <summary>The ground that landmarks stand on, without its finest relief.</summary>
     internal static double Ground(double x, double z) => Field.Base(x, z);
     // A mouth is level with the sand outside.
-    private static double Surface(double x, double z) => Field.Base(x, z) + Field.Lift(x, z);
+    internal static double Surface(double x, double z) => Field.Base(x, z) + Field.Lift(x, z);
 
     internal static LandmarkSolids Solids => All.Value;
     internal static (LandmarkModel Model, Fragment[][] Fragments, List<Strewn.Piece> Pieces) Pieces => Loose.Value;

@@ -916,8 +916,8 @@ void fragment(){
 	float rough=mix(look.rough,.20,polish);
 	lit.w=clamp(rough-.036*bank-.204*contact-.27*wet-.31*sparkle,mix(.31,.16,polish),.97);
 	ROUGHNESS=mix(DRY,.18,sheen);
-	// Dunes, sward and leaves drain at once, so they stay dull.
-	SPECULAR=mix(.228+.18*wet,.49,polish)*(1.-rained*(.75*soft.x+.4*soft.y+.6*soft.z)*(1.-puddle));
+	// Dunes, sward and leaves drain at once, so they stay dull, and rough rock mirrors little of the sky.
+	SPECULAR=mix(.228+.18*wet,.49,polish)*(1.-rained*(.75*soft.x+.4*soft.y+.6*soft.z+.55*(hard.x+hard.y))*(1.-puddle));
 	// Seen low, wet ground among trees mirrors the wood and not the sky.
 	float rise=dot(mat3(INV_VIEW_MATRIX)*VIEW,vec3(0.,1.,0.));
 	SPECULAR*=1.-min(.88,forest_light.x*(.88*(1.-smoothstep(.10,.38,rise))+.62));
