@@ -69,6 +69,21 @@ func full_lock():
 
 func run():
 	full_lock()
+	rail_slide()
+
+	# Release the managed wrappers after both fixtures leave scope and
+	# before Godot tears down their native bindings.
+	var managed = preload("res://tests/ManagedMetrics.cs").new()
+	for pass_index in 2:
+		await process_frame
+		managed.DrainFinalizers()
+	await process_frame
+
+	print("Rail slide: %d checks, %d failures" % [checks,failures])
+	quit(int(failures>0))
+
+
+func rail_slide():
 	var s := Sand.new()
 	var rail := Machine.new(s,Machine.RAIL,[1,3,3])
 	var rig := Rig.new()
@@ -147,5 +162,3 @@ func run():
 		expect(absf(s.tire_height(at,0.)-s.height(at,0.)+.15)<.0001,"isolated clod across a tile boundary")
 		s.add(Vector2i(x,0),-.2)
 	rig.free()
-	print("Rail slide: %d checks, %d failures" % [checks,failures])
-	quit(int(failures>0))
