@@ -7,16 +7,16 @@ namespace Slipcrest.Rendering.Terrain;
 
 /// <summary>Cuts the tunnels and shafts of the nearest landmark out of the drawn
 /// ground. A shader that may discard costs more on tiled graphics cards, so the
-/// ground only wears it near a hole.</summary>
+/// ground only wears it near a hole. See GroundMesh.Kind.</summary>
 internal sealed class Holes
 {
     // From here on a hole is a few pixels wide.
-    private const float Near = 520;
+    private const float Reach = 520;
     private const double Texel = .25;
     private static readonly StringName Map = "hole_map", Frame = "hole_frame";
     private static readonly Lazy<(Passage Passage, Rect2 Bounds, ImageTexture Map)[]> Maps = new(() => [.. Groundwork.Dug.Where(passage => passage.Holes.Length > 0).Select(Draw)]);
-    private static Shader? _whole, _cut;
     private int _shown = -1;
+    internal bool Near => _shown >= 0;
 
     /// <summary>The distance to the nearest edge up to a metre either way.</summary>
     private static (Passage, Rect2, ImageTexture) Draw(Passage passage)
@@ -49,10 +49,10 @@ internal sealed class Holes
 
     private static Vector4 Corner(Rect2 area) => new(area.Position.X, area.Position.Y, 1 / area.Size.X, 1 / area.Size.Y);
 
-    internal void Sync(Runtime.GroundMesh ground, ShaderMaterial material, Vector2 at)
+    internal void Sync(Runtime.GroundMesh ground, Vector2 at)
     {
         int nearest = -1;
-        float least = Near;
+        float least = Reach;
         for (int i = 0; i < Maps.Value.Length; i++)
         {
             var bounds = Maps.Value[i].Bounds;
@@ -61,9 +61,6 @@ internal sealed class Holes
         }
         if (nearest == _shown) return;
         _shown = nearest;
-        _whole ??= material.Shader;
-        _cut ??= new Shader { Code = _whole.Code.Replace("void fragment(){", "#define CUT\nvoid fragment(){") };
-        material.Shader = nearest < 0 ? _whole : _cut;
         if (nearest < 0)
         {
             ground.bind_surface(Frame, Vector4.Zero);

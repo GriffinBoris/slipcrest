@@ -182,6 +182,7 @@ public partial class DesertSky : Node3D
         _downpour = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/downpour.gdshader"), RenderPriority = 119 };
         _downpour.SetShaderParameter("thunderhead", GD.Load<Texture2D>("res://assets/sky/thunderhead.png"));
         _cloud = Screen("Downpour", _downpour);
+        Page();
     }
 
     // The low dust at the foot of the wall follows the ground.

@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_premul_alpha;
 // The showers as each eye sees them, drawn over the finished scene: the cloud from the side, its
-// dark underside and the rain that hangs from it. The cloud is a plate that tools/cumulus.gd baked.
+// dark underside, the rain that hangs from it and its shadow on the land. The cloud is a plate that tools/cumulus.gd baked.
 // It stands upright in the middle of the cloud and faces the eye, and the underside hides its foot.
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/showers.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D thunderhead : repeat_disable, filter_linear_mipmap;
@@ -66,12 +68,14 @@ void gather(mat4 s,float began,vec3 eye,vec3 ray,float end,float pixel,inout vec
 			vec2 q=p.xz-drift-lean*p.y;
 			float lod=clamp(log2(max(1.,far*.004)),0.,4.);
 			float sheets=clamp(1.+2.1*field(q,2100.,lod)+1.5*field(q,610.,lod+1.),.25,2.2);
-			float thick=.0034*pow(max(0.,shower_rate(s,began,p.xz,p.y)/140.),.7)*sheets;
+			// Where the next dust storm will pass it dries up on its way down.
+			vec4 here=rain_sky(p.xz);
+			float thick=.0034*pow(max(0.,mix(here.r,here.b,smoothstep(90.,560.,p.y))/140.),.7)*sheets;
 			if(far>last){
 				// What lies in the rain ends it between two steps.
 				float part=min(1.,(end-last)/(far-last));
 				float keep=exp(-(before+.5*part*(thick-before))*part*(far-last));
-				vec3 light=skylight*mix(.50,.11,shower_cloud(s,began,p.xz).z)+sunlight*.01+.22*flash(distance(p.xz,bolt.xy),1500.);
+				vec3 light=skylight*mix(.50,.11,here.a)+sunlight*.01+.22*flash(distance(p.xz,bolt.xy),1500.);
 				glow+=clear*(1.-keep)*mix(light,haze.rgb,1.-exp(-far*haze.a));
 				clear*=keep;
 				if(part<1.)break;
@@ -135,6 +139,13 @@ void fragment(){
 	gather(shower_a,shower_ages.x,eye,ray,end,pixel,glow,clear,start);
 	if(shower_ages.w>1.5)gather(shower_b,shower_ages.y,eye,ray,end,pixel,glow,clear,start);
 	if(shower_ages.w>2.5)gather(shower_c,shower_ages.z,eye,ray,end,pixel,glow,clear,start);
+	// The land under it lies in its shade. What is left there is the light of the sky. Done here, that
+	// costs nothing while no cloud is out.
+	float shade=end<1e5?.55*rain_sky(eye.xz+ray.xz*end).g*exp(-end*haze.a):0.;
+	if(shade>.004){
+		clear*=1.-shade;
+		start=min(start,.97*end);
+	}
 	if(clear>.998)discard;
 	ALBEDO=glow;
 	ALPHA=1.-clear;

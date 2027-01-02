@@ -45,6 +45,16 @@ internal sealed class Rain
         return false;
     }
 
+    /// <summary>Whether any falls or still dries within so many metres of a spot.</summary>
+    internal bool Near(double x, double z, double reach)
+    {
+        double ahead = reach / StormFront.Speed;
+        foreach (ref readonly var shower in Showers)
+            if (shower.Age(x, z, Now) is var age && age > -ahead && age < shower.Long + Shower.Longest + ahead
+                && Abs(x * shower.Z - z * shower.X - shower.Centre) < shower.Wide + reach) return true;
+        return false;
+    }
+
     /// <summary>Millimetres an hour that fall here now.</summary>
     internal double Rate(double x, double z)
     {

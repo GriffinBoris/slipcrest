@@ -5,6 +5,7 @@ render_mode blend_mix,depth_draw_never,cull_disabled;
 // drop. UV is the way aside, from -1 to 1, and the seconds since it came to the edge, UV2 which of the
 // falls this is and how near its end, COLOR.r its speed in 32 metres a second. See RimFalls.cs and, for the big one, cataract.gdshader.
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/showers.gdshaderinc"
 #include "res://shaders/torn.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 global uniform vec2 breeze;
@@ -16,7 +17,7 @@ varying float runs;
 void vertex(){
 	vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	seed=UV2.x;
-	runs=smoothstep(.12,1.,rain_kept(p.xz,80.));
+	runs=smoothstep(.12,1.,showers_kept(p.xz,80.));
 	float left=breeze.x/TAU*720.-UV.y;
 	VERTEX+=NORMAL*(textureLod(cloud_cells,vec2(left*.125+.31*seed,.2*seed),1.).r-.47)*min(.8,.35*UV.y);
 	light_at=open_shade(p);

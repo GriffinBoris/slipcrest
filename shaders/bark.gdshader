@@ -12,6 +12,7 @@ varying float crown_gain;
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/bark.gdshaderinc"
 #include "res://shaders/tracks.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 uniform bool trampled=false;   // As in foliage.gdshader
 varying flat vec3 frame;
 varying vec3 inside;

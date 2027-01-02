@@ -109,6 +109,7 @@ public partial class RideGame
         var camera = cameras[0].As<ChaseCamera>();
         samples.Position = camera.Position - camera.Basis.Z * 3;
         samples.AddChild(new WormView());
+        GroundMesh.Sample(samples);
         // The strap keeps its woven texture and its mesh for the first recovery.
         if (!tow.attached) webbing.Sample(samples.Position);
         var drawn = new HashSet<(Mesh, Material, GeometryInstance3D.ShadowCastingSetting, bool, bool)>();

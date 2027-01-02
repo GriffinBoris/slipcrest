@@ -6,9 +6,9 @@ uniform bool shrubs = false;
 instance uniform float limit=0.;
 #include "res://shaders/crossfade.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 varying flat float take;
 varying vec3 straw;
-varying flat float rained;
 
 void vertex(){
 	vec2 p=MODEL_MATRIX[3].xz;
@@ -37,14 +37,12 @@ void vertex(){
 		if(COLOR.b>.9)leaf=mix(vec3(.30,.27,.11),vec3(.74,.68,.50),COLOR.g);
 		straw=leaf*COLOR.r;
 	}
-	straw*=open_shade(vec3(p.x,h,p.y));
-	rained=drenched(p,200.);
+	straw*=open_shade(vec3(p.x,h,p.y))*mix(1.,.66,drenched(p,200.));
 }
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<take)discard;
 	ALBEDO=bounded(straw);
 	ROUGHNESS=.84;
 	SPECULAR=.17;
-	DRENCH(rained,.66,.15)
 	BACKLIGHT=ALBEDO*.67;
 }

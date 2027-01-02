@@ -1,5 +1,3 @@
-#include "res://shaders/unit.gdshaderinc"
-#include "res://shaders/rain.gdshaderinc"
 // A dust storm that forms over the dunes, wanders across the island and falls apart.
 // Its curves match StormFront in the simulation. dust_front.x is how far its
 // wall has come along its path, y the phase of its curves, zero without a
@@ -52,26 +50,16 @@ vec2 storm_wind(vec2 p){
 	return STORM_FORCE*storm_presence(s)*vec2(storm_ramp(age,8.)-storm_ramp(age-34.,20.),
 		smoothstep(0.,8.,age)-smoothstep(34.,54.,age));
 }
-// The share of the sun that the cloud of a shower shuts out.
-const float RAIN_SHUT=.97;
-// Direct light that the cloud of a shower takes. The one sun of the scene is already dimmed by the
-// cloud over the riders, so this is what comes on top of it.
-float rain_cast(vec3 p){
-	if(shower_ages.w<.5)return 0.;
-	float over=max(rain_cloud(p.xz),rain_cloud(p.xz+unit(key_ray.xz,vec2(0.))*min(2500.,(1100.-p.y)*length(key_ray.xz)/max(.05,key_ray.y))));
-	return clamp(1.-(1.-RAIN_SHUT*over)/(1.-RAIN_SHUT*shower_gloom),0.,1.)/.94;
-}
-// Direct light that the wall takes from the ground around it. The scene's own
+// Direct light the wall takes from the ground around it. The scene's own
 // light dims inside.
 float storm_cast(vec3 p){
-	float rain=rain_cast(p);
-	if(dust_front.y==0.)return rain;
+	if(dust_front.y==0.)return 0.;
 	vec2 s=storm_place(p.xz);
 	float ahead=s.x+storm_sag(s.y)-dust_front.x;
 	float climb=-dot(key_ray.xz,dust_path.xy);
-	if(climb<.05)return rain;
+	if(climb<.05)return 0.;
 	float height=p.y+max(0.,ahead)/climb*key_ray.y;
 	float build=storm_presence(vec2(dust_front.x-120.,s.y));
-	return max(rain,build*(1.-smoothstep(.45,1.05,height/STORM_TOP))*(1.-storm_veil(p.xz))*smoothstep(-260.,-60.,ahead));
+	return build*(1.-smoothstep(.45,1.05,height/STORM_TOP))*(1.-storm_veil(p.xz))*smoothstep(-260.,-60.,ahead);
 }
 #endif

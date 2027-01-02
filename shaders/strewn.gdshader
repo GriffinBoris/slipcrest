@@ -8,6 +8,7 @@ varying float outlook;
 // the colour of its ground, which climbs its foot. Vertex colour, UV and UV2 are
 // those of relic.gdshader, but UV2.x counts the fragments of a piece above its kind.
 #include "res://shaders/rock_scan.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 const int WOOD=4,LAVA=7,STONE=8,SANDSTONE=9,SALT=10;
 varying vec3 world;
 varying vec3 local;

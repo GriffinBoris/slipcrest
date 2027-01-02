@@ -14,6 +14,7 @@ varying float laid;
 // metres with V along grain and drips. UV2 holds the kind of surface and its
 // wear. See tools/landmarks/kit.py and tools/landmarks/scans.py.
 #include "res://shaders/rock_scan.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 uniform vec3 sand:source_color=vec3(.80,.66,.47);
 uniform float dusk;
 // The skylight at the place where a loose piece lies in a tunnel.

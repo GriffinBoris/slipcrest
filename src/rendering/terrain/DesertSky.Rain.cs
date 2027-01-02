@@ -11,10 +11,13 @@ public partial class DesertSky
     // The showers of the moment that is on the screen, in a replay those of its frame.
     internal readonly Rain Rain = new();
     private static readonly StringName[] Cells = ["shower_a", "shower_b", "shower_c"];
-    private ShaderMaterial _downpour;
+    private ShaderMaterial _downpour, _map;
     private MeshInstance3D _cloud;
+    private SubViewport _page;
     // How far the clouds over the riders shut out the sun and the sky, and what the mirrored sky knows of it.
     private float _gloom, _overcast, _mirrored;
+    // Millimetres an hour on the local rider who gets the most.
+    private double _falling;
     private Lightning _bolt;
 
     // Like the dust storm, one rectangle covers every view after the scene is drawn.
@@ -31,6 +34,21 @@ public partial class DesertSky
         };
         AddChild(screen);
         return screen;
+    }
+
+    // The picture of the rain over the island that all surfaces read. See shaders/rain.gdshaderinc.
+    private void Page()
+    {
+        _map = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rain_map.gdshader") };
+        // It is drawn once while the game loads, so that its shader is ready before the first drop.
+        _page = new SubViewport
+        {
+            Name = "RainMap", Disable3D = true, TransparentBg = true, UseHdr2D = true, Size = new(512, 640),
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Once
+        };
+        _page.AddChild(new ColorRect { Size = _page.Size, Material = _map });
+        AddChild(_page);
+        RenderingServer.GlobalShaderParameterSet("rain_map", _page.GetTexture());
     }
 
     private void GatherRain(Sand terrain)
@@ -50,7 +68,7 @@ public partial class DesertSky
         env.AmbientLightEnergy += .5f * _overcast * (float)(bright * Math.Exp(-far / 2200));
     }
 
-    /// <summary>How far the rain over a point, or a cloud before the sun, shuts that out. As rain_cast in storm.gdshaderinc.</summary>
+    /// <summary>How far the rain over a point, or a cloud before the sun, shuts that out. As cast in rain_map.gdshader.</summary>
     private double Shut(Vector3 p)
     {
         Vector3 sun = key.Basis.Z;
@@ -59,10 +77,11 @@ public partial class DesertSky
     }
 
     // The one sun and sky that all views share turn grey with the cloud over the local riders. The
-    // ground under it that others see from afar is shaded in storm.gdshaderinc.
+    // ground under it that others see from afar is shaded by rain_map.gdshader.
     private void Overcast(GArray riders)
     {
         _gloom = _overcast = 0;
+        _falling = 0;
         if (Rain.Showers.Length == 0) return;
         if (_downpour != null)
         {
@@ -72,17 +91,18 @@ public partial class DesertSky
             _downpour.SetShaderParameter("skylight", new Vector3(fill.R, fill.G, fill.B));
             _downpour.SetShaderParameter("haze", new Vector4(air.R, air.G, air.B, .6f * env.FogDensity));
         }
-        if (_replay is { } shot) (_gloom, _overcast) = ((float)Shut(shot.At), (float)Rain.Cover(shot.At.X, shot.At.Z));
+        if (_replay is { } shot) (_gloom, _overcast, _falling) = ((float)Shut(shot.At), (float)Rain.Cover(shot.At.X, shot.At.Z), Rain.Rate(shot.At.X, shot.At.Z));
         else foreach (Variant rider in riders)
         {
             Vector3 p = rider.As<Machine>().p;
             _gloom += (float)Shut(p) / riders.Count;
             _overcast += (float)Rain.Cover(p.X, p.Z) / riders.Count;
+            _falling = Math.Max(_falling, Rain.Rate(p.X, p.Z));
         }
         Flash(_replay?.At ?? riders[0].As<Machine>().p);
         if (_gloom + _overcast <= 0) return;
         _dimmed = true;
-        // As RAIN_SHUT in storm.gdshaderinc.
+        // As RAIN_SHUT in rain_map.gdshader.
         key.LightEnergy *= 1 - .97f * _gloom;
         key.LightColor = key.LightColor.Lerp(new Color("cfd8e2"), _gloom);
         env.AmbientLightColor = env.AmbientLightColor.Lerp(new Color("a9b6c4"), .7f * _overcast * (1 - Dark));
@@ -99,6 +119,14 @@ public partial class DesertSky
         foreach (ref readonly var shower in showers) _cloud.Visible |= Math.Abs(Rain.Now - shower.Start - .5 * shower.Long) * StormFront.Speed < 5600;
         RenderingServer.GlobalShaderParameterSet("shower_ages", new Vector4(Age(0), Age(1), Age(2), showers.Length));
         RenderingServer.GlobalShaderParameterSet("shower_gloom", _gloom);
+        // Long before the first drop and after the last one is dry nobody has to ask for rain.
+        bool rainy = _cloud.Visible || Rain.Near(0, 0, 4300);
+        RenderingServer.GlobalShaderParameterSet("rain_out", rainy);
+        if (rainy)
+        {
+            _map.SetShaderParameter("falling", _falling);
+            _page.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        }
         // Each change of the sky filters its reflections again, so let it take small steps.
         if (Math.Abs(_overcast - _mirrored) < .03 && (_overcast == _mirrored || _overcast is > 0 and < 1)) return;
         _mirrored = _overcast;
@@ -106,7 +134,7 @@ public partial class DesertSky
         _weather.SetShaderParameter("overcast", _mirrored);
     }
 
-    // The order of shaders/rain.gdshaderinc. Without a next storm all ground lies far off its track.
+    // The order of shaders/showers.gdshaderinc. Without a next storm all ground lies far off its track.
     private static Projection Matrix(in Shower s) => new(
         new((float)s.X, (float)s.Z, (float)(1 / StormFront.Speed), (float)s.Long),
         new((float)s.Centre, (float)(1 / s.Wide), (float)s.Peak, 0),

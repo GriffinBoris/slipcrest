@@ -14,12 +14,12 @@ varying float crown_gain;
 #include "res://shaders/spray.gdshaderinc"
 #include "res://shaders/bark.gdshaderinc"
 #include "res://shaders/tracks.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 // The instance names the plant, the density of its neighbours and the distance
 // where the far form takes over. Its colour multiplies the one of the mesh.
 varying flat vec4 frame;
 varying flat float take;
 varying vec3 inside;
-varying flat float rained;
 
 void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
@@ -42,7 +42,7 @@ void vertex(){
 	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	VERTEX+=to_plant(MODEL_MATRIX,plant_sway(int(INSTANCE_CUSTOM.x+.5),root,at-root)+leaf_flutter(at,UV2.y));
 	rim_visibility=ridge_visibility(at,at.y-root.y);
-	rained=drenched(root.xz,150.);
+	COLOR.rgb*=mix(1.,.72,drenched(root.xz,150.));
 	take=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),INSTANCE_CUSTOM.z*nearness*(IN_SHADOW_PASS && !understory?SHADOW_SHARE:1.));
 	if(take>=1.)VERTEX=vec3(0.);
 	frame=vec4(INSTANCE_CUSTOM.xy,length(MODEL_MATRIX[0].xyz),MODEL_MATRIX[1].y);
@@ -86,7 +86,6 @@ void fragment(){
 		cover=spray_cover(leaf.a,px,py,VIEW);
 	}
 	ALBEDO=bounded(understory ? mix(ALBEDO,weathered(ALBEDO),.30) : weathered(ALBEDO));
-	DRENCH(rained,.74,.35)
 	ALPHA=cover;
 	ALPHA_SCISSOR_THRESHOLD=threshold;
 }

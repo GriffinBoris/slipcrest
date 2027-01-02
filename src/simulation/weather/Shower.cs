@@ -10,7 +10,7 @@ internal readonly record struct Lightning(double Time, double X, double Z);
 /// One shower. It trails a dust storm along the same path, far enough behind that dust and rain
 /// never share ground, and it leaves out what the next storm will cross, for that lifts its dust
 /// from dry sand. All numbers that decide how often and how hard it rains are in this file.
-/// shaders/rain.gdshaderinc repeats the curves.
+/// shaders/showers.gdshaderinc repeats the curves.
 /// </summary>
 internal readonly record struct Shower
 {

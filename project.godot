@@ -50,6 +50,14 @@ dust_path={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 1)
 }
+rain_out={
+"type": "bool",
+"value": false
+}
+rain_map={
+"type": "sampler2D",
+"value": ""
+}
 shower_a={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

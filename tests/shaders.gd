@@ -47,6 +47,7 @@ func not_below_zero(value: String, code: String) -> bool:
 
 func _init():
 	var bare := RegEx.create_from_string("\\bnormalize\\(")
+	var kinds := RegEx.create_from_string("#ifdef (\\w+)")
 	var ask := RegEx.create_from_string("\\b(pow|sqrt|inversesqrt|log|log2)\\(")
 	for file in DirAccess.get_files_at(FOLDER):
 		if not file.get_extension() in ["gdshader", "gdshaderinc"]:
@@ -57,6 +58,15 @@ func _init():
 			var built := Shader.new()
 			built.code = code + "\nuniform float built;\n"
 			check("%s does not compile" % file, not built.get_shader_uniform_list().is_empty())
+			# What a shader asks for but never defines makes another kind of it, as in GroundMesh.Kind.
+			var names := {}
+			for ask_for in kinds.search_all(code):
+				names[ask_for.get_string(1)] = true
+			for name in names:
+				if "#define %s\n" % name in code:
+					continue
+				built.code = code.replace("void fragment(){", "#define %s\nvoid fragment(){" % name) + "\nuniform float built;\n"
+				check("%s does not compile with %s" % [file, name], not built.get_shader_uniform_list().is_empty())
 		if file == HOME or file.get_basename() in SPRAY:
 			continue
 		var lines := code.split("\n")

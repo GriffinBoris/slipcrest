@@ -16,6 +16,7 @@ varying flat float rained;
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 #include "res://shaders/in_view.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 const vec2 STONES=vec2(688.,593.);
 const vec2 CRUMBS=vec2(98.,-107.);
 vec2 largest(vec2 block,vec2 kind){

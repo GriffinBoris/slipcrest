@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode world_vertex_coords, blend_mix, depth_draw_never, cull_disabled, unshaded;
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 flow;
 varying vec4 puff;

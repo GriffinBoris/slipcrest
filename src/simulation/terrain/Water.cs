@@ -108,7 +108,7 @@ internal static class Water
     }
 
     // Rain fills ruts almost to the brim, and the hollows of flat ground that are too shallow for
-    // the survey. They dry from the edge. shaders/rain.gdshaderinc draws the same ones.
+    // the survey. They dry from the edge. shaders/ground.gdshader draws the same ones.
     private static double Puddle(double x, double z, double rut, double full)
     {
         if (full < .01) return 0;
