@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   tests:
-    uses: GriffinBoris/GitHubActions/.github/workflows/godot-tests.yaml@a7450809bf5066e07c577c9c8f82cc575400d4e2
+    uses: GriffinBoris/GitHubActions/.github/workflows/godot-tests.yaml@v1
     with:
       runner: macos-15
       test_script: tools/ci-tests

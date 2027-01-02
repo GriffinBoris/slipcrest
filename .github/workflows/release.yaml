@@ -18,7 +18,7 @@ jobs:
     uses: ./.github/workflows/test.yaml
 
   build:
-    uses: GriffinBoris/GitHubActions/.github/workflows/godot-export.yaml@a7450809bf5066e07c577c9c8f82cc575400d4e2
+    uses: GriffinBoris/GitHubActions/.github/workflows/godot-export.yaml@v1
     with:
       export_script: tools/ci-export
       artifact_name: slipcrest
