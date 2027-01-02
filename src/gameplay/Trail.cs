@@ -8,13 +8,15 @@ namespace Slipcrest.Gameplay;
 /// are horizontal, so climbing cannot move a gate past a rider.</summary>
 internal sealed class Trail
 {
-    // In the order of the survey. Tracks behind the last name are only worn into the ground.
+    // The first ones in the order of the survey, then those of Later. The rest is only worn into the ground.
     private static readonly string[] Names =
     [
         "Calloway Climb", "Crest Line", "Lake Road", "Mesa Gate", "Slot Run", "South Dunes", "Beach Run South",
         "Cinder Road", "Salt Road", "Mill Track", "Lava Track", "Rim Road", "Cove Drop", "Fern Descent", "Fern Road",
-        "Heron Trail", "North Shore", "Spit Road", "Beach Run North", "Ridge Climb", "Battery Road", "Crater Edge", "Pit Loop", "Drowned Road"
+        "Heron Trail", "North Shore", "Spit Road", "Beach Run North", "Ridge Climb", "Battery Road", "Crater Edge", "Pit Loop", "Drowned Road",
+        "Salt Descent", "Ridge Trail", "Haul Road", "Tamarind Road", "Mine Road", "Broken Pines"
     ];
+    private static readonly int[] Later = [37, 39, 41, 49, 53, 55];
     internal static readonly Trail[] All = Load();
     internal readonly string Name;
     internal readonly Vector2[] Path;
@@ -31,9 +33,13 @@ internal sealed class Trail
         var counts = MemoryMarshal.Cast<byte, int>(bytes);
         var points = MemoryMarshal.Cast<byte, Vector3>(bytes[(4 * (1 + counts[0]))..]);
         // The room beacon has a bit for each of them.
-        var trails = new Trail[Min(counts[0], Min(Names.Length, TrailBook.Most))];
-        for (int i = 0, at = 0; i < trails.Length; at += counts[++i])
-            trails[i] = new(Names[i], points.Slice(at, counts[1 + i]));
+        var trails = new Trail[Min(Names.Length, TrailBook.Most)];
+        int first = Names.Length - Later.Length;
+        for (int i = 0, at = 0; i < counts[0]; at += counts[++i])
+        {
+            int id = i < first ? i : Array.IndexOf(Later, i) is >= 0 and var later ? first + later : -1;
+            if (id >= 0) trails[id] = new(Names[id], points.Slice(at, counts[1 + i]));
+        }
         return trails;
     }
 
