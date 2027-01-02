@@ -343,6 +343,6 @@ Use matching **.NET export templates** with `tools/package linux`, `tools/packag
 
 ## Build and release
 
-[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/tests.yml) and [Build Slipcrest](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. Both workflows install the .NET SDK. The tests workflow skips export templates.
+[Tests](https://github.com/GriffinBoris/slipcrest/actions/workflows/test.yaml) and [Release](https://github.com/GriffinBoris/slipcrest/actions/workflows/release.yaml) run independently on pull requests and pushes to main. Use **Run workflow** on either to rerun it separately. The build exports SteamOS, Windows x64 and macOS and runs a smoke check on each target. Both workflows install the .NET SDK. The tests workflow skips export templates.
 
 Before tagging, set both version fields in `export_presets.cfg` and `config/version` in `project.godot`. Write one to three release highlights of up to 72 characters each in `tools/steam/notes.txt`. The package step generates `update.json` for Gaming Mode. A matching `vX.Y.Z` tag runs tests and packaging concurrently. Publishing requires the full suite and all three platform checks. Only the publication job can write releases.

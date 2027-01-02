@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/../build/dist"
+
+ditto -x -k Slipcrest-macOS.zip app
+codesign --verify --deep --strict app/Slipcrest.app
+app/Slipcrest.app/Contents/MacOS/Slipcrest --headless --quit-after 360 -- --verify >verify.log 2>&1
+grep -Fx 'SLIPCREST READY' verify.log
+if grep 'ERROR:' verify.log; then cat verify.log; exit 1; fi
