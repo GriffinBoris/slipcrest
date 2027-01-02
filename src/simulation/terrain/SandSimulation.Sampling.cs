@@ -74,7 +74,8 @@ public partial class SandSimulation
     internal Wash Moist(double x, double z, double y = double.PositiveInfinity) => Damp(x, z) ? Water(x, z, Height(x, z, y)) : default;
 
     /// <summary>Millimetres of rain an hour that fall on something at this height.</summary>
-    internal double Rainfall(double x, double z, double y = double.PositiveInfinity) => Under(x, z, y) ? 0 : Weather.Rate(x, z);
+    internal double Rainfall(double x, double z, double y = double.PositiveInfinity) =>
+        Under(x, z, y) && World.Groundwork.Passage(x, z)!.Roofed(x, z) ? 0 : Weather.Rate(x, z);
 
     /// <summary>How wet rain has made the ground, from 0 to 1.</summary>
     internal double Rained(double x, double z) => _surface == null || !Weather.Fallen(x, z) ? 0
@@ -87,7 +88,7 @@ public partial class SandSimulation
     /// <summary>Friction of the material against firm dry sand.</summary>
     internal double Grip(double x, double z, in Wash wash)
     {
-        if (_surface == null) return 1;
+        if (_surface == null) return 1 - wash.Slick;
         var soil = Island.Ground(x, z);
         // Gravity already uses up most of what holds a slip face together.
         double spent = soil.Drifts > .1 ? .46 * soil.Drifts * TerrainField.Slip(x, z) : 0;

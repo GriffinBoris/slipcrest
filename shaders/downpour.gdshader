@@ -87,8 +87,10 @@ void gather(mat4 s,float began,vec3 eye,vec3 ray,float end,float pixel,inout vec
 		vec2 p=eye.xz+ray.xz*roof,q=p-drift;
 		float lod=log2(max(1.,roof*pixel/max(.05,ray.y)));
 		float folds=.60*field(q,5200.,lod-3.)+.28*field(q,1700.,lod-1.)+.16*field(q,560.,lod);
-		float dark=shower_cloud(s,began,p).z/heavy;
-		float cover=there*smoothstep(0.,.55,2.3*dark+2.6*folds*smoothstep(0.,.3,dark)-.2);
+		// Its rim is as torn as the rest of it.
+		vec2 torn=vec2(field(q,3300.,lod-2.),field(q+1100.,3300.,lod-2.));
+		float dark=shower_cloud(s,began,p+900.*torn).z/heavy;
+		float cover=there*smoothstep(0.,.9,2.2*dark+2.2*folds*smoothstep(0.,.5,dark)-.06);
 		float through=exp(-heavy*(1.7*dark+4.6*(folds+.06)));
 		start=min(start,roof);
 		vec3 within=flash(distance(p,bolt.xy),900.)*clamp(.35+1.6*folds+.5*through,.1,1.);
