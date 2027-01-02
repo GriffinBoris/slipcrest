@@ -8,6 +8,7 @@ instance uniform float limit=0.;
 #include "res://shaders/unit.gdshaderinc"
 varying flat float take;
 varying vec3 straw;
+varying flat float rained;
 
 void vertex(){
 	vec2 p=MODEL_MATRIX[3].xz;
@@ -37,11 +38,13 @@ void vertex(){
 		straw=leaf*COLOR.r;
 	}
 	straw*=open_shade(vec3(p.x,h,p.y));
+	rained=drenched(p,200.);
 }
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<take)discard;
 	ALBEDO=bounded(straw);
 	ROUGHNESS=.84;
 	SPECULAR=.17;
+	DRENCH(rained,.66,.15)
 	BACKLIGHT=ALBEDO*.67;
 }

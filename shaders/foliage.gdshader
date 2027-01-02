@@ -15,12 +15,14 @@ varying float crown_gain;
 uniform bool trampled=false;   // Only the copy of a plant that belongs to one camera knows its tracks
 varying flat vec3 frame;
 varying vec3 inside;
+varying flat float rained;
 
 void vertex(){
 	if(trampled)VERTEX*=flattened(ridden_down(MODEL_MATRIX[3].xz,.3*length(MODEL_MATRIX[0].xyz))).xyx;
 	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	vec3 root=MODEL_MATRIX[3].xyz;
 	rim_visibility=ridge_visibility(at,at.y-root.y);
+	rained=drenched(root.xz,150.);
 	frame=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),0.);
 	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit*(IN_SHADOW_PASS && plant<8?SHADOW_SHARE:1.));
 	inside=at-root;
@@ -45,4 +47,5 @@ void fragment(){
 	NORMAL=spray_normal(uv,dx,dy,px,py,FRONT_FACING?NORMAL:-NORMAL,VIEW);
 	ROUGHNESS=.72;
 	SPECULAR=.22;
+	DRENCH(rained,.78,.35)
 }

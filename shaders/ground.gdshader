@@ -13,6 +13,7 @@ render_mode cull_back, world_vertex_coords;
 #include "res://shaders/holes.gdshaderinc"
 #include "res://shaders/unit.gdshaderinc"
 #include "res://shaders/in_view.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 // RG are the slopes of packed grit and B its shade.
 uniform sampler2D mineral_relief : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D silt_albedo : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -492,6 +493,29 @@ void fragment(){
 	}
 	float line=worn*track.y*(1.+.5*(fleck-.5))*(1.-.6*(land.hard.x+land.hard.y));
 
+	// Rain soaks all open ground. What stands out dries first, ruts and hollows last. Where traffic
+	// has worn off what grows there, the bare earth turns to mud that covers the rest, and on level
+	// ground water stands in the ruts and the hollows. As Water.At and Mixture in the simulation.
+	float rained=0.,rain=0.,film=0.,bare=0.,deep=-1.;
+	if(shower_ages.w>.5){
+		float kept=rain_kept(p,dot(land.soft,vec4(300.,360.,400.,420.))+dot(land.hard,vec4(140.,180.,260.,170.)));
+		if(kept>0.){
+			float low=1.6*trench-1.2*bank-2.5*bend+2.4*(mantle-.5)+1.4*(mineral-.5)+.9*(fleck-.5)-3.*max(0.,lump.high);
+			rain=rain_wets(kept);
+			rained=rain_wets(kept*exp2(clamp(low,-2.5,2.5)));
+			film=1.-exp(-.05*rain_rate(p));
+			bare=land.wear*smoothstep(0.,.3,dot(land.soft,vec4(0.,.3,.6,1.))+dot(land.hard,vec4(0.,0.,.3,.05)));
+			float mud=smoothstep(.25,.7,bare*rained+.35*(fleck-.5)+.25*(mantle-.5));
+			soft.w+=mud*(soft.y+soft.z+hard.z);
+			soft.yz*=1.-mud;
+			hard.z*=1.-mud;
+			float full=rain*mix(dot(land.soft,vec4(0.,.35,.35,1.))+dot(land.hard,vec4(.4,.8,1.5,.4)),1.,bare);
+			float hollow=.55*bed_noise(.23*p)+.28*bed_noise(.61*p+17.)+.17*bed_noise(1.7*p+31.);
+			vec2 l=lie.rg*2.-1.;
+			deep=max(.08-cut-.11/clamp(full,.01,1.),.16*(hollow-1.+.38*full))-.9*max(0.,length(l)/sqrt(max(.01,1.-dot(l,l)))-.05);
+		}
+	}
+
 	// Loose grains shake off the rock and gather between the stones.
 	const float DRY=.87;
 	float close=1.-smoothstep(90.,240.,dist);
@@ -780,18 +804,28 @@ void fragment(){
 	float level_ground=1.-smoothstep(.14,.48,steep);
 	float glaze=(1.-smoothstep(.003,.30,run-.09*(fleck-.5)))*level_ground;
 	float wetted=max(damp,1.-smoothstep(.12,.85,over+.22*(fleck-.5)+.16*(mineral-.5)));
+	wetted+=.9*rained*(1.-wetted);
 	float soak=smoothstep(.12,.92,wetted+1.4*(mantle-.5)*wetted*(1.-wetted));
+	// While it pours, a film of water shines on what does not swallow it.
+	glaze=max(glaze,film*level_ground*(dot(soft,vec4(0.,.06,.05,.45))+dot(hard,vec4(.32,.42,.5,.14))));
 	// The pass that feeds contact shading needs a roughness as well. Without the ragged edges
 	// and the sorting of the materials it costs that pass next to nothing.
 	damp=max(damp,1.-smoothstep(.12,.85,over));
+	damp+=.9*rain*(1.-damp);
 	float plain_soak=smoothstep(.12,.92,damp);
-	look.colour*=mix(1.,look.dark,soak);
+	// Rain soaks dunes and salt deeper than spray does.
+	look.colour*=mix(vec3(1.),look.dark*mix(vec3(1.),vec3(.80,.85,.98),rained*soft.x)*(1.-.35*rained*hard.z),soak);
 	occluded*=1.-.4*soak;
+	// Rain runs off a wall before it can shine.
+	float shed=1.-rained*smoothstep(.45,1.3,steep);
+	soak*=shed;
+	plain_soak*=shed;
 	float polish=polished(soft,hard,soak,glaze,contact);
 	float sheen=polished(smoothstep(.3,.7,land.soft),smoothstep(.3,.7,land.hard),plain_soak,(1.-smoothstep(.003,.30,run))*level_ground,contact);
 	// Mud a tire went through. Where it tore it breaks into crumbs that scatter the sky,
 	// where it was smeared it shines, and into a deep rut in level, wet ground water seeps.
-	float torn=smoothstep(.35,.65,land.soft.w)*weight*smoothstep(.003,.03,max(abs(cut),.08*wall_grade));
+	sheen=max(sheen,.6*bare*rain);
+	float torn=max(smoothstep(.35,.65,land.soft.w),bare*rained)*weight*smoothstep(.003,.03,max(abs(cut),.08*wall_grade));
 	if(torn>.01){
 		vec4 crumb=textureGrad(clod_map,drift_turn*p*1.21,drift_turn*dx*1.21,drift_turn*dy*1.21);
 		slope-=torn*8.*transpose(drift_turn)*(crumb.gb-.5);
@@ -807,6 +841,17 @@ void fragment(){
 		look.colour*=mix(1.,.45,pool);
 		polish=mix(polish,1.17,pool);
 		sheen=mix(sheen,1.17,pool);
+	}
+	// The small relief of the ground draws the edge of a puddle. On earth its water is murky.
+	float puddle=deep>-.02?smoothstep(0.,.005,deep+.014*(fleck-.5)):0.;
+	if(puddle>0.){
+		up=unit(mix(up,vec3(0.,1.,0.),puddle),up);
+		slope*=1.-puddle;
+		look.slope*=1.-puddle;
+		bump*=1.-puddle;
+		look.colour=mix(look.colour*mix(1.,.62,puddle),vec3(.088,.064,.040),puddle*(1.-exp(-38.*max(0.,deep)))*(1.-.9*(hard.x+hard.y+hard.z)));
+		polish=mix(polish,1.17,puddle);
+		sheen=mix(sheen,1.17,puddle);
 	}
 	bump*=1.-min(.8,.7*polish);
 	look.slope*=1.-.45*polish;
@@ -870,7 +915,8 @@ void fragment(){
 	float rough=mix(look.rough,.20,polish);
 	lit.w=clamp(rough-.036*bank-.204*contact-.27*wet-.31*sparkle,mix(.31,.16,polish),.97);
 	ROUGHNESS=mix(DRY,.18,sheen);
-	SPECULAR=mix(.228+.18*wet,.49,polish);
+	// Dunes, sward and leaves drain at once, so they stay dull.
+	SPECULAR=mix(.228+.18*wet,.49,polish)*(1.-rained*(.75*soft.x+.4*soft.y+.6*soft.z)*(1.-puddle));
 	// Seen low, wet ground among trees mirrors the wood and not the sky.
 	float rise=dot(mat3(INV_VIEW_MATRIX)*VIEW,vec3(0.,1.,0.));
 	SPECULAR*=1.-min(.88,forest_light.x*(.88*(1.-smoothstep(.10,.38,rise))+.62));

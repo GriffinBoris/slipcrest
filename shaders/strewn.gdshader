@@ -18,6 +18,7 @@ varying flat vec3 soil;
 varying flat float own;
 varying float wear;
 varying vec3 cloudy;
+varying float rained;
 
 void vertex(){
 	// Alpha has a bit for each fragment that is gone. Below zero it is the number of the
@@ -37,6 +38,7 @@ void vertex(){
 	wear=UV2.y;
 	soil=INSTANCE_CUSTOM.rgb;
 	cloudy=under_clouds(world);
+	rained=drenched(world.xz,170.);
 	FIND_FOOT(world)
 	outlook=smoothstep(0.,.42,COLOR.a);
 	rim_visibility=ridge_visibility(world,above);
@@ -112,4 +114,5 @@ void fragment(){
 	AO=open;
 	ROUGHNESS=clamp(rough,.08,1.);
 	SPECULAR=.35;
+	DRENCH(rained*clamp(.6+.5*face.y,0.,1.),.62,.7)
 }

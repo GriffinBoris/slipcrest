@@ -14,6 +14,7 @@ varying vec3 wp;
 varying float over;
 varying vec4 paint;
 varying vec3 cloudy;
+varying float rained;
 
 void vertex(){
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -21,6 +22,7 @@ void vertex(){
 	over=max(0.,wp.y-base(wp.xz));
 	paint=vec4(linear_light(COLOR.rgb),COLOR.a);
 	cloudy=under_clouds(wp);
+	rained=drenched(wp.xz,180.);
 	// Beyond the sun's shadow map a face that sees little sky gets no sun.
 	float far=smoothstep(48.,97.,distance(wp,CAMERA_POSITION_WORLD))*free;
 	rim_visibility=ridge_visibility(wp,over)*mix(1.,smoothstep(.10,.55,COLOR.a),far);
@@ -58,6 +60,7 @@ void fragment(){
 	NORMAL=mat3(VIEW_MATRIX)*unit(up+slope,up);
 	ROUGHNESS=.88;
 	SPECULAR=.228;
+	DRENCH(rained*clamp(.6+.5*up.y,0.,1.),.6,.6)
 	float open=mix(textureLod(island_grade,fine_uv(p),0.).a*.8+.2,paint.a,free);
 	AO=clamp(open*(1.-.74*shaded),.043,1.);
 }

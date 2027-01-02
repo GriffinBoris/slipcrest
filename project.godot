@@ -50,6 +50,26 @@ dust_path={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 1)
 }
+shower_a={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+shower_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+shower_c={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+shower_ages={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+shower_gloom={
+"type": "float",
+"value": 0.0
+}
 
 island_height={
 "type": "sampler2D",

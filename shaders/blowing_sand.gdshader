@@ -41,7 +41,7 @@ void vertex(){
 	float opacity=visible*envelope*density*(.09+.062*a);
 	// Only dry, open sand lifts.
 	Land land=land_at(pos);
-	opacity*=smoothstep(.25,.85,land.soft.x)*(1.-smoothstep(.15,.45,textureLod(island_state,coarse_uv(pos),0.).r))*smoothstep(1.1,2.4,h);
+	opacity*=smoothstep(.25,.85,land.soft.x)*(1.-smoothstep(.15,.45,textureLod(island_state,coarse_uv(pos),0.).r))*smoothstep(1.1,2.4,h)*(1.-smoothstep(.05,.4,drenched(pos,300.)));
 	earth=linear_light(textureLod(island_tint,coarse_uv(pos),0.).rgb)/vec3(.62,.38,.17);
 	// Project the span of a horizontal dust cloud onto its tangent.
 	// This has finite width even looking directly into the wind.

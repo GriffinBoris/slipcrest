@@ -28,6 +28,7 @@ varying flat vec4 blend;   // above, share of the far form, rise of the view, wi
 varying flat float kept;   // from one down to zero at the end of its range
 varying flat float plain;   // small on screen: one side per pixel is enough
 varying vec2 at;
+varying flat float rained;
 
 void vertex(){
 	int id=int(INSTANCE_CUSTOM.x+.5);
@@ -81,6 +82,7 @@ void vertex(){
 		NORMAL=front;
 		rim_visibility=ridge_visibility(VERTEX,max(0.,VERTEX.y-root.y));
 		COLOR.a=1.;
+		rained=drenched(root.xz,150.);
 	}
 }
 
@@ -164,6 +166,7 @@ void fragment(){
 		NORMAL=unit(mat3(VIEW_MATRIX)*n,VIEW);
 		ROUGHNESS=.86;
 		SPECULAR=.08;
+		DRENCH(.6*rained,.66,0.)
 		ALPHA=tone.a;
 		// Small mips average thin twigs with the gaps between them. A lower
 		// threshold there keeps the outline as wide as the plant.

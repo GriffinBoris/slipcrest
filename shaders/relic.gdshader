@@ -25,6 +25,7 @@ varying vec3 facing;
 varying flat float kind;
 varying float wear;
 varying vec3 cloudy;
+varying float rained;
 // What lies on ledges: blown sand and salt, or cinders on black ground.
 varying vec3 dusty;
 
@@ -37,6 +38,7 @@ void vertex(){
 	// Beyond the sun's shadow map, a place that sees little sky gets no sun.
 	float far=smoothstep(34.,60.,distance(world,CAMERA_POSITION_WORLD));
 	cloudy=under_clouds(world);
+	rained=drenched(world.xz,170.)*smoothstep(.2,.8,COLOR.a*within);
 	FIND_FOOT(world)
 	vec3 soil=linear_light(textureLod(island_tint,coarse_uv(world.xz),0.).rgb);
 	dusty=mix(1.5*bright*soil,.82*sand,smoothstep(.045,.10,soil.r));
@@ -327,4 +329,5 @@ void fragment(){
 	ROUGHNESS=clamp(rough,.08,1.);
 	// The colour of the brine has to hold against the sky at a rider's height.
 	SPECULAR=k==BRINE?.16:mix(.35,.228,laid);
+	if(k!=BRINE)DRENCH(rained*clamp(.6+.5*(mat3(INV_VIEW_MATRIX)*NORMAL).y,0.,1.),.66,.6)
 }

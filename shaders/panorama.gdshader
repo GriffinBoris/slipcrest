@@ -7,6 +7,7 @@ uniform float bearing = .785398;
 uniform int climate;
 #include "res://shaders/cumulus.gdshaderinc"
 uniform sampler2D afternoon : filter_linear_mipmap, repeat_enable;
+#include "res://shaders/overcast.gdshaderinc"
 
 void sky(){
 	vec3 dir=EYEDIR;
@@ -52,4 +53,5 @@ void sky(){
 		floor_color=mix(vec3(.46,.295,.154),vec3(.222,.130,.087),amber);
 	}
 	COLOR=mix(floor_color,min(col,vec3(16.)),smoothstep(-.31,-.045,alt));
+	if(AT_CUBEMAP_PASS)COLOR=overcast_over(COLOR,alt,mix(vec3(1.),vec3(.86,.70,.60),float(climate==1)));
 }

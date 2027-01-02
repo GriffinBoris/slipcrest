@@ -24,6 +24,7 @@ varying flat vec3 ground_tint;
 varying flat vec3 ground_up;
 // The picture of a painted tuft, or a layer below zero for a single blade.
 varying vec3 art;
+varying flat float rained;
 const float SPACING=.35;
 
 void vertex(){
@@ -34,6 +35,7 @@ void vertex(){
 	float index=part.z;
 	bool painted=index<0.;
 	art=vec3(0.,0.,-1.);
+	rained=0.;
 	vec2 seed=cell+index*vec2(17.,43.)+grid*vec2(311.,-87.);
 	vec2 loose=vec2(grain(seed),grain(seed+24.));
 	// Blades gather into tufts. Leaves settle anywhere in the cell.
@@ -134,6 +136,7 @@ void vertex(){
 			thin=.25;
 		}else shape=vec3(0.);
 		vec3 open=(1.-.24*crowns.r)*open_shade(vec3(p.x,ground,p.y));
+		rained=drenched(p,300.);
 		tint*=open;
 		ground_tint*=open;
 		ground_up=mat3(VIEW_MATRIX)*unit(vec3(lie.x,1.,lie.y),vec3(0.,1.,0.));
@@ -164,5 +167,6 @@ void fragment(){
 	ALPHA_SCISSOR_THRESHOLD=mix(1.01,.34,kept);
 	ROUGHNESS=.80;
 	SPECULAR=.14;
+	DRENCH(rained*(1.-.7*merged),.66,.10)
 	BACKLIGHT=ALBEDO*thin;
 }
