@@ -83,11 +83,11 @@ public partial class RideGame
     /// <summary>Follow the trees that were ridden down. It goes before the woods, which leave them out.</summary>
     private void FollowTrees(double dt) => _deadfall?.Follow(sand, [.. Everybody().Select(m => (m.p, m.v))], (float)dt);
 
-    // Nobody can tell one tree more from so far away, and behind a rider it may be nearer.
-    private const float Ahead = 1000, Behind = 400;
+    // Behind a rider a tree may turn up this near. So far ahead it is a speck among others.
+    private const float Behind = 60, Ahead = 600;
     private Func<Vector3, bool> _seen;
 
-    /// <summary>Let trees grow again that were ridden down a few minutes ago.</summary>
+    /// <summary>Let trees grow again that were ridden down a minute ago.</summary>
     private void Regrow() => sand.soil.Rubble?.Grow(_seen ??= Seen);
 
     internal bool Seen(Vector3 place)
@@ -95,15 +95,20 @@ public partial class RideGame
         // Somebody of whom nothing is known yet may be anywhere.
         if (session is RoomRide { Complete: false }) return true;
         for (int i = 0; i < Math.Min(active, Cameras.Count); i++)
-            if (Sees(Cameras[i].Position, -Cameras[i].Basis.Z)) return true;
+            if (Shows(Cameras[i])) return true;
+        if (rear_view.camera != null && Shows(rear_view.camera)) return true;
         foreach (var m in Everybody())
-            if (Sees(m.p, m.basis.Z)) return true;
+            if (Sees(m.p, m.basis.Z, Ahead)) return true;
         return false;
 
-        bool Sees(Vector3 at, Vector3 nose)
+        bool Shows(Camera3D eye) => Sees(eye.Position, -eye.Basis.Z, Math.Min(Ahead, eye.Far));
+
+        // The widest screen shows less than 70 degrees to each side.
+        bool Sees(Vector3 at, Vector3 nose, float reach)
         {
             var way = place - at;
-            return way.LengthSquared() is var far && far < Behind * Behind || far < Ahead * Ahead && way.Dot(nose) > 0;
+            float far = way.Length();
+            return far < Behind || far < reach && way.Dot(nose) > .34f * far;
         }
     }
 }

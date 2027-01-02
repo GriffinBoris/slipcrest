@@ -13,15 +13,16 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
 {
     /// <summary>A body that no longer is where it was laid. Bed is how deep it still stands in
     /// the ground. News is something that other riders have not heard yet, and Told for how
-    /// many ticks of its way. Since is the tick at which it was set down. Said is the turn of one
-    /// that lies, as a packet has it.</summary>
+    /// many ticks of its way. Since is the tick at which it left the place where it was laid out,
+    /// and Alone for how many seconds nobody has pushed it. Said is the turn of one that lies,
+    /// as a packet has it.</summary>
     internal struct Stone
     {
         internal int Body, Still, Told, Since;
         internal uint Said;
         internal Vector3 At, Velocity, Spin;
         internal Basis Turn;
-        internal float Bed;
+        internal float Bed, Alone;
         internal bool News;
 
         internal bool Moves { readonly get => Still < Calm; set => Still = value ? 0 : Calm; }
@@ -39,8 +40,11 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     // What the ground before a stone weighs on it, in newtons for each metre of its width
     // and each square metre of its depth. Packed earth three times as much as it rests with.
     private const float Earth = 24000;
-    // For so many ticks a tree lies at least before it grows again.
-    private const int Fallow = 300 * 120;
+    // For so many ticks a tree is down at least before it grows again.
+    private const int Fallow = 60 * 120;
+    // So many seconds a tree takes to come down. After that it counts as slow at a speed that
+    // rises by Tires each second, so that none that leans on something stirs for ever.
+    private const float Falling = 6, Tires = .25f;
 
     private readonly bool[] _gone = new bool[solids.Bodies.Length];
     // By the body that was laid out there.
@@ -145,7 +149,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         if (!moves && (!stirs || _moving.Count >= Most)) return;
         stone.Velocity -= fall;
         stone.Spin = stone.Spin.LimitLength(Whirl);
-        if (stirs) (stone.Still, stone.News) = (0, true);
+        if (stirs) (stone.Still, stone.Alone, stone.News) = (0, 0, true);
         // A blow takes a few ticks. Nobody has to hear of its beginning.
         if (!moves) stone.Told = Every / 2;
         Guess(stone.Body);
@@ -172,10 +176,11 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     }
 
     /// <summary>Set a stone down, or let it go on its way from there.</summary>
-    internal void Put(in Stone stone)
+    internal void Put(Stone stone)
     {
         int root = solids.Root(stone.Body);
         _gone[root] = !Grows(stone);
+        stone.Since = _ticks;
         if (!_slots.TryGetValue(root, out int slot))
         {
             _slots.Add(root, slot = _stones.Count);
@@ -184,6 +189,8 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
             return;
         }
         ref var old = ref CollectionsMarshal.AsSpan(_stones)[slot];
+        // Whoever pushes a tree that is down does not keep it from growing again.
+        if (!Grows(old)) stone.Since = old.Since;
         if (old.Moves && stone.Moves)
         {
             old = stone;
@@ -198,12 +205,11 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     private void Join(int slot)
     {
         Changes++;
-        CollectionsMarshal.AsSpan(_stones)[slot].Since = _ticks;
         if (Stones[slot].Moves) _moving.Add(slot);
         else Sort(slot, true);
     }
 
-    /// <summary>Look at the next of them. A tree that has lain for a few minutes stands again,
+    /// <summary>Look at the next of them. A tree that broke a minute ago stands again,
     /// unless somebody might see how it turns up or how what lies there goes.</summary>
     internal void Grow(Func<Vector3, bool> seen)
     {
@@ -360,7 +366,9 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         stone.At += stone.Velocity * dt;
         float turned = stone.Spin.Length() * dt;
         if (turned > 1e-5f) stone.Turn = (new Basis(stone.Spin.Normalized(), turned) * stone.Turn).Orthonormalized();
-        stone.Still = count > 0 && Pace(stone, body) < .22f ? stone.Still + 1 : 0;
+        stone.Alone += dt;
+        float slow = .22f + (body.Wood != null ? Tires * Max(0, stone.Alone - Falling) : 0);
+        stone.Still = count > 0 && Pace(stone, body) < slow ? stone.Still + 1 : 0;
     }
 
     // How fast the quickest part of it goes at most.

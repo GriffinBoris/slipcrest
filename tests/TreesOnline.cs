@@ -28,13 +28,16 @@ public partial class TreesFixture
         return true;
     }
 
-    /// <summary>What a rider sees and hears of it. Cracks are the ticks at which a tree broke for them.</summary>
+    /// <summary>What a rider sees and hears of it. Cracks are the ticks at which a tree broke for them,
+    /// and Thuds how many crowns came down.</summary>
     private sealed class Witness
     {
         internal readonly Sand Sand;
         internal readonly Dictionary<int, List<int>> Cracks = [];
         internal readonly int From;
         internal float Off;
+        internal int Thuds;
+        internal int Crowns => _view.Crowns;
         private readonly Deadfall _view = new();
 
         internal Witness(Sand sand, Node scene, int from = 0)
@@ -48,7 +51,11 @@ public partial class TreesFixture
             _view.Follow(Sand, [], 1f / 60);
             foreach (var sound in _view.Sounds)
             {
-                if (sound.Clip is < Clip.Crack0 or > Clip.Snap2) continue;
+                if (sound.Clip is < Clip.Crack0 or > Clip.Snap2)
+                {
+                    Thuds++;
+                    continue;
+                }
                 float Far(int tree) => Sand.soil.Rubble!.Solids.Bodies[tree].Pose.Origin is var at ? new Vector2(sound.At.X - at.X, sound.At.Z - at.Z).Length() : 0;
                 int nearest = stand.MinBy(Far);
                 Off = Math.Max(Off, Far(nearest));
@@ -134,9 +141,9 @@ public partial class TreesFixture
             ["trees"] = stand.Length, ["moved"] = moved, ["differ"] = differ, ["apart"] = far, ["turned"] = turned, ["shared"] = shared, ["split"] = split / 120.0, ["twice"] = twice, ["unheard"] = unheard,
             ["ghosts"] = ghosts, ["lag"] = lag / 120.0, ["off"] = witnesses.Max(one => one.Off), ["sums"] = room.Seats.Select(seat => seat.Sand.Stones.Sum).Distinct().Count()
         };
-        // Five minutes later the first one finds that they may grow.
+        // A minute later the first one finds that they may grow.
         foreach (var seat in room.Seats)
-            for (int i = 0; i < 300 * 120; i++) seat.Rubble.Step((float)Dt);
+            for (int i = 0; i < 60 * 120; i++) seat.Rubble.Step((float)Dt);
         int before = witnesses.Sum(one => one.Cracks.Values.Sum(when => when.Count));
         for (int t = 0; t < 500; t++)
         {
@@ -196,6 +203,43 @@ public partial class TreesFixture
         for (int i = 0; i < 240; i++) room.Step();
         var (_, differ, _, _) = RoomLab.Compare(old, newcomer.Rubble);
         return new() { ["moved"] = moved.Length, ["within"] = within, ["view"] = view, ["cover"] = lifts, ["near"] = close, ["seen"] = seen, ["all"] = t / 120.0, ["differ"] = differ };
+    }
+
+    /// <summary>What becomes of a tree that falls against a rock, of one that something keeps from lying still, and of
+    /// one that gets a push every few seconds: when it came to rest, how steep it stays, when it stands again, and
+    /// what was still expected to come down or heard to do so.</summary>
+    public Report Restless(Node scene, string how)
+    {
+        using var sand = new HandlingPatch { soft = .12 };
+        sand.reseed(0);
+        var solids = new LandmarkSolids();
+        Grow(solids, "pine", .3, default);
+        if (how == "leans") solids.Add(new LandmarkSolids.Block(new(0, 2, 4), Basis.Identity, new(3, 3, 1), .2f));
+        solids.Settle();
+        var rubble = sand.soil.Rubble = new(sand.soil, solids);
+        var witness = new Witness(sand, scene);
+        Break(rubble, 0, Vector3.Back, how == "leans" ? 1 : 6);
+        int rests = 0, crowns = 0, pushes = 0, t = 0;
+        float steep = 0;
+        for (; !rubble.Stands(0) && t < 120 * 120; t++)
+        {
+            var stone = rubble.Stones[0];
+            if (how == "stirs" && stone.Moves) rubble.Put(stone with { Velocity = stone.Velocity + Vector3.Right * (t % 2 * 1.2f - .6f) });
+            if (how == "is pushed" && t is > 0 and < 7100 && t % 500 == 0)
+            {
+                stone.Velocity += Vector3.Right * 2;
+                rubble.Knock(stone, default);
+                pushes++;
+            }
+            rubble.Step((float)Dt);
+            stone = rubble.Stones[0];
+            if (stone.Moves) (rests, steep) = (t + 1, stone.Turn.Y.Y);
+            if (t % 2 == 0) witness.Look([0], t);
+            if (!stone.Moves && t > rests + 2) crowns = Math.Max(crowns, witness.Crowns);
+            rubble.Grow(_ => false);
+        }
+        witness.Close();
+        return new() { ["rests"] = rests / 120.0, ["steep"] = steep, ["stands"] = t / 120.0, ["crowns"] = crowns, ["thuds"] = witness.Thuds, ["pushes"] = pushes };
     }
 
     private readonly List<Witness> _pair = [];

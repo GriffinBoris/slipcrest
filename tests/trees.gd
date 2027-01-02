@@ -15,6 +15,7 @@ func run():
 	pair("bushes", [0, 0], [["bush", 1., .2, -12.], ["bush", .8, -.3, -8.], ["alder", .1, .1, -3.], ["bush", 1.2, .75, 3.], ["bush", 1., 0., 8.]], false)
 	pair("thick trees", [5, 5], [["pine", .5, .5, -10.], ["alder", .45, -.6, -2.], ["tree", .6, 1.3, 7.]], true)
 	newcomer()
+	restless()
 	unseen()
 	print("Trees: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
@@ -51,7 +52,7 @@ func pair(what: String, kinds: Array, trees: Array, hears: bool):
 		if hears and t % 2 == 0: lab.Look(t)
 		if t == 1100:
 			down.merge(lab.Compare(a.sand, b.sand))
-			lab.Wait(a.sand, 300.)
+			lab.Wait(a.sand, 60.)
 		if t >= 1100: lab.Regrow(a.sand)
 		return cruise(a.riders[0], 11.) if a.riders[0].p.z < lawn.y + 45. else [0., 0., 0., 0., 0., true],
 		func(t): return cruise(b.riders[0], 11.) if b.riders[0].p.z < lawn.y + 45. else [0., 0., 0., 0., 0., true])
@@ -77,7 +78,19 @@ func newcomer():
 	expect(r.differ == 0 and r.all < 1.5 and r.near <= r.cover, "a short list is known at once, %.1f s" % r.all)
 
 
-# A tree that has lain for five minutes, a rider who is far away, and a friend.
+# Every broken tree comes to rest, and stands again a minute after it broke whatever happened to it since.
+func restless():
+	for how in ["leans", "stirs", "is pushed"]:
+		var r: Dictionary = lab.Restless(root, how)
+		print("  a tree that %s: " % how, r)
+		expect(absf(r.stands - 60.) < .1, "a tree that %s stands again a minute after it broke, %.1f s" % [how, r.stands])
+		if how == "is pushed": expect(r.pushes > 10 and r.rests > 55., "it was pushed until just before, %d times" % r.pushes)
+		else: expect(r.rests < 12., "a tree that %s comes to rest, %.1f s" % [how, r.rests])
+		if how == "leans": expect(r.steep > .3 and r.crowns == 0 and r.thuds == 0, "nobody waits for its crown to come down")
+
+
+# A tree that broke a minute ago, a rider who is far away, and a friend. Each place is how far away
+# the tree is and how many degrees from the nose.
 func unseen():
 	var g = make_player(1)
 	g.session = Group.new()
@@ -89,25 +102,29 @@ func unseen():
 	g.session.begin(g)
 	lab.Grove(g.sand, [["pine", .3, 0., 0.]])
 	lab.Bring(g.sand, 0)
-	lab.Wait(g.sand, 310.)
 	var rider = g.riders[0]
 	var friend = Peer.new()
 	friend.model = MachineApi.Create(g.sand, 1)
-	var look := func(m, away: float, ahead: bool): m.spawn(lab.Lawn + Vector2(0., -away), 0. if ahead else PI)
-	look.call(rider, 1500., true)
+	var look := func(m, away: float, aside: float): m.spawn(lab.Lawn + Vector2(0., -away), deg_to_rad(aside))
+	look.call(rider, 700., 0.)
 	var still := func() -> bool:
 		friend.seen = Time.get_ticks_msec()
 		for i in 4: g.advance(DT, [[0., 1., 0., 0., 0., false]])
 		return lab.Standing(g.sand) == 0
+	lab.Wait(g.sand, 50.)
+	g.session.peers[2] = friend
+	look.call(friend.model, 700., 0.)
+	expect(still.call(), "no tree grows before a minute is over")
+	lab.Wait(g.sand, 10.)
+	g.session.peers.erase(2)
 	expect(still.call(), "no tree grows while nobody knows where a friend is")
 	g.session.peers[2] = friend
-	for place in [[30., false], [330., false], [900., true]]:
-		look.call(friend.model, place[0], place[1])
-		expect(still.call(), "no tree grows %d m from a friend, however far its rider is" % place[0])
-	look.call(friend.model, 1200., true)
-	for place in [[30., false], [330., false], [900., true]]:
-		look.call(rider, place[0], place[1])
-		expect(still.call(), "no tree grows %d m from its rider" % place[0])
-	look.call(rider, 450., false)
+	for one in [["a friend", friend.model, rider], ["its rider", rider, friend.model]]:
+		look.call(one[2], 700., 0.)
+		for place in [[5., 180.], [50., 180.], [100., 60.], [550., 0.]]:
+			look.call(one[1], place[0], place[1])
+			expect(still.call(), "no tree grows %d m from %s, %d degrees from the nose" % [place[0], one[0], place[1]])
+	look.call(rider, 75., 180.)
+	look.call(friend.model, 120., 80.)
 	expect(not still.call(), "it grows once nobody could see it")
 	g.free()
