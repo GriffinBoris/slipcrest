@@ -27,6 +27,10 @@ public partial class VehicleDynamics
     // How the springs of wheels in the air push the frame as they stretch.
     private Vector3 _hanging;
 
+    // The way a hub goes as its spring gives. Behind, the arms climb towards the frame, so
+    // there it swings back a little as it comes up.
+    private Vector3 Path(Tire w) => w.front ? Orientation.Y : Orientation.Y - Orientation.Z * (float)Handlings[_kind].Arms;
+
     private void Roll(SandSimulation sand, double torque)
     {
         ref readonly var handling = ref Handlings[_kind];
@@ -174,7 +178,10 @@ public partial class VehicleDynamics
                     + left * (float)(grip.Y - Purchase(load) * across + mire.Left);
                 // The wind presses on a nose that is down at the ground, and the tires under it feel that.
                 double wind = w.front ? .5 * Downforce * Velocity.LengthSquared() * Min(1, load / _rest) : 0;
-                var body = n * (float)(load - wind) + basis.Y * (float)(_strut - load * up - _float * basis.Y.Y) + _face * (float)_float;
+                // What of the push points along its path the hub takes, and the arms hand it on to the frame.
+                double climb = tire.Dot(Path(w) - basis.Y);
+                w.hop += climb * _dt / Hubs[_kind].Mass;
+                var body = n * (float)(load - wind) + basis.Y * (float)(_strut - climb - load * up - _float * basis.Y.Y) + _face * (float)_float;
                 Force += body + tire;
                 Moment += hub.Cross(body) + (hub - n * (float)stands).Cross(tire);
 
