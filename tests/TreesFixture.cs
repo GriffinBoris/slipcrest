@@ -12,22 +12,24 @@ public partial class TreesFixture : RefCounted
     private const double Dt = 1.0 / 120;
     private readonly WorldContacts _world = new();
 
-    /// <summary>A pine that is so thick where a machine hits it.</summary>
-    private static void Grow(LandmarkSolids solids, double thick, Vector3 at, uint key = 2)
+    /// <summary>A tree that is so thick where a machine hits it.</summary>
+    private static void Grow(LandmarkSolids solids, string wood, double thick, Vector3 at, uint key = 2)
     {
-        const float taper = .0124f;
         float radius = (float)thick / 2;
-        Timber.Plant(solids, key, -1, new(at, Vector3.Up, 72 * radius, radius, taper), Timber.Pine);
+        if (wood is "palm" or "tree" or "bush")
+            Timber.Plant(solids, key, -1, wood, new(Basis.FromScale(Vector3.One * radius / (wood == "palm" ? .235f : wood == "tree" ? .27f : .36f)), at));
+        else if (wood == "dead") Timber.Plant(solids, key, -1, new(at, Vector3.Up, 34 * radius, radius, .022f), Timber.Dead);
+        else Timber.Plant(solids, key, -1, new(at, Vector3.Up, 72 * radius, radius, .0124f), wood == "pine" ? Timber.Pine : Timber.Alder);
     }
 
     /// <summary>A machine at a speed across a trunk that has come down, a share of its length from its foot.</summary>
-    public Report Follow(int kind, double thick, double speed, float share, bool log = false)
+    public Report Follow(int kind, double thick, double speed, float share, bool log)
     {
         using var sand = new HandlingPatch { soft = .12 };
         sand.reseed(0);
         const float where = 9;
         var solids = new LandmarkSolids();
-        Grow(solids, thick, default);
+        Grow(solids, "pine", thick, default);
         solids.Settle();
         var rubble = sand.soil.Rubble = new(sand.soil, solids);
         rubble.Fell(0, Vector3.Left, 100, 9);
@@ -66,13 +68,13 @@ public partial class TreesFixture : RefCounted
     }
 
     /// <summary>One machine at a speed into a tree. Aside is how far left of its middle that stands.</summary>
-    public Report Ram(int kind, double thick, double speed, float aside, double seconds, bool log = false)
+    public Report Ram(int kind, string wood, double thick, double speed, float aside, double seconds, bool log)
     {
         using var sand = new HandlingPatch { soft = .12 };
         sand.reseed(0);
         const float where = 6;
         var solids = new LandmarkSolids();
-        if (thick > 0) Grow(solids, thick, new(aside, 0, where));
+        if (thick > 0) Grow(solids, wood, thick, new(aside, 0, where));
         solids.Settle();
         var rubble = sand.soil.Rubble = new(sand.soil, solids);
         using var m = Machine.Create(sand, kind);

@@ -127,8 +127,8 @@ public partial class EngineSound : Node
     private void Loop(Clip clip, Bus bus, double gain, double rate = 1, double pan = 0) =>
         _mix.Play(clip, bus, gain * _volume, rate * doppler, pan, true);
 
-    private void Hit(Clip clip, double gain, double rate = 1, double pan = 0, Bus bus = Bus.Body) =>
-        _mix.Play(clip, bus, gain * _volume, rate * doppler * _mix.Between(.94, 1.06), pan);
+    private void Hit(Clip clip, double gain, double rate = 1, double pan = 0, Bus bus = Bus.Body, double from = 0) =>
+        _mix.Play(clip, bus, gain * _volume, rate * doppler * _mix.Between(.94, 1.06), pan, false, from);
 
     private void MotorSound(Machine m, double dt, bool helmet, bool remote)
     {
@@ -225,6 +225,7 @@ public partial class EngineSound : Node
                 ContactSound(m, dt);
                 Ambience(m, dt);
                 if (_game != null) RaceCues(_game, index);
+                if (_game?.Deadfall is { } trees) Timber(trees.Sounds, camera?.Position ?? m.p);
             }
         }
         else _mix.Clear();

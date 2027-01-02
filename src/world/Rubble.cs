@@ -13,10 +13,10 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
 {
     /// <summary>A body that no longer is where it was laid. Bed is how deep it still stands in
     /// the ground. News is something that other riders have not heard yet, and Told for how
-    /// many ticks of its way.</summary>
+    /// many ticks of its way. Since is the tick at which it was set down.</summary>
     internal struct Stone
     {
-        internal int Body, Still, Told;
+        internal int Body, Still, Told, Since;
         internal Vector3 At, Velocity, Spin;
         internal Basis Turn;
         internal float Bed;
@@ -37,6 +37,8 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     // What the ground before a stone weighs on it, in newtons for each metre of its width
     // and each square metre of its depth. Packed earth three times as much as it rests with.
     private const float Earth = 24000;
+    // For so many ticks a tree lies at least before it grows again.
+    private const int Fallow = 300 * 120;
 
     private readonly bool[] _gone = new bool[solids.Bodies.Length];
     // By the body that was laid out there.
@@ -44,6 +46,7 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     private readonly List<Stone> _stones = [];
     private readonly List<int> _moving = [];
     private readonly Dictionary<(int, int), List<int>> _squares = [];
+    private int _ticks, _next;
 
     internal LandmarkSolids Solids => solids;
     /// <summary>Everything that was moved, the first one first.</summary>
@@ -191,8 +194,21 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     private void Join(int slot)
     {
         Changes++;
+        CollectionsMarshal.AsSpan(_stones)[slot].Since = _ticks;
         if (Stones[slot].Moves) _moving.Add(slot);
         else Sort(slot, true);
+    }
+
+    /// <summary>Look at the next of them. A tree that has lain for a few minutes stands again,
+    /// unless somebody might see how it turns up or how what lies there goes.</summary>
+    internal void Grow(Func<Vector3, bool> seen)
+    {
+        if (_stones.Count == 0) return;
+        _next = (_next + 1) % _stones.Count;
+        ref readonly var stone = ref Stones[_next];
+        int root = solids.Root(stone.Body);
+        if (stone.Moves || !_gone[root] || _ticks - stone.Since < Fallow || solids.Bodies[root].Wood == null) return;
+        if (!seen(stone.At) && !seen(solids.Bodies[root].Pose.Origin)) Put(Laid(root) with { News = true, Told = Every });
     }
 
     // Put it into the squares that it may be met from, or take it out.
@@ -219,6 +235,8 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     internal void Step(float dt)
     {
         for (int i = _moving.Count - 1; i >= 0; i--) Go(_moving[i], dt);
+        _ticks++;
+        while (_film.TryPeek(out var old) && old.Tick < _ticks - Reel) _film.Dequeue();
     }
 
     private void Go(int slot, float dt)
@@ -305,7 +323,8 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
         return count;
     }
 
-    private void Move(ref Stone stone, float dt)
+    /// <summary>Where a body goes within a tick.</summary>
+    internal void Move(ref Stone stone, float dt)
     {
         ref readonly var body = ref solids.Bodies[stone.Body];
         double x = stone.At.X, z = stone.At.Z, y = stone.At.Y + .5f;

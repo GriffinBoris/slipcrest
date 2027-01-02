@@ -65,7 +65,7 @@ internal sealed class RideMixer
         Chest.Gain = Place(gain * chest, pan);
     }
 
-    internal void Play(Clip clip, Bus bus, double gain, double rate = 1, double pan = 0, bool loop = false)
+    internal void Play(Clip clip, Bus bus, double gain, double rate = 1, double pan = 0, bool loop = false, double from = 0)
     {
         if (gain < .001) return;
         int slot = -1;
@@ -102,7 +102,7 @@ internal sealed class RideMixer
         ref var v = ref _voices[slot];
         if (!v.Live)
         {
-            v = new Voice { Live = true, Clip = clip, Bus = bus, Loop = loop, Rate = rate };
+            v = new Voice { Live = true, Clip = clip, Bus = bus, Loop = loop, Rate = rate, Cursor = from * AudioBank.Rate };
             if (loop)
             {
                 int n = AudioBank.Samples[(int)clip].Length;
@@ -112,7 +112,8 @@ internal sealed class RideMixer
         }
         v.Target = Place(gain, pan);
         v.TargetRate = rate;
-        if (!loop) v.Gain = v.Target;
+        // Whatever begins in the middle swells within a few blocks.
+        if (!loop && from == 0) v.Gain = v.Target;
     }
 
     // Both reads continue through the overlap. No discontinuity even at

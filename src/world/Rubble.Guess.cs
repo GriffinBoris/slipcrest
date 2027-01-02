@@ -17,16 +17,32 @@ internal sealed partial class Rubble
     /// <summary>The tick that a guest plays, and zero for everybody else.</summary>
     internal long Tick { get; set; }
 
+    // A replay shows a ride alone up to so many ticks ago.
+    private const int Reel = 13 * 120;
+    private readonly Queue<(int Tick, Stone Before)> _film = [];
+
+    // Keep what a body was like before it moves on.
     private void Remember(in Stone stone)
     {
         if (Tick > 0) _past.Add((Tick, stone));
+        else if (sand.Stream == null) _film.Enqueue((_ticks, stone));
     }
 
     private void Guess(int body)
     {
-        if (Tick == 0) return;
         Remember(Read(body));
-        _guessed[solids.Root(body)] = Tick;
+        if (Tick > 0) _guessed[solids.Root(body)] = Tick;
+    }
+
+    /// <summary>All of them as they were so many ticks ago.</summary>
+    internal Stone[] Then(int ticks)
+    {
+        var then = _stones.ToArray();
+        var found = new HashSet<int>();
+        // The first time that one moved since tells what it was like until then.
+        foreach (var (tick, stone) in _film)
+            if (tick >= _ticks - ticks && _slots.TryGetValue(solids.Root(stone.Body), out int slot) && found.Add(slot)) then[slot] = stone;
+        return then;
     }
 
     /// <summary>The host had a stone like this after so many of its ticks.</summary>

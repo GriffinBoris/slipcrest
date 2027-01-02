@@ -21,8 +21,8 @@ public partial class Deadfall
     }
 
     private const int Staves = 220, Twigs = 90;
-    private SprayBatch _staves = null!;
-    private readonly SprayBatch[] _twigs = new SprayBatch[2];
+    // The staves and splinters, then the twigs of both kinds of tree.
+    private readonly SprayBatch[] _wood = new SprayBatch[3];
     private readonly List<Chip> _chips = [];
 
     private float Range(float low, float high) => low + (high - low) * _rng.NextSingle();
@@ -35,7 +35,7 @@ public partial class Deadfall
         var (at, pace) = (tree.Foot.Foot, stone.Velocity);
         float near = 25;
         foreach (var rider in riders)
-            if (rider.At.DistanceSquaredTo(tree.Frame.Origin) is var far && far < near) (near, pace) = (far, rider.Velocity);
+            if (rider.At.DistanceSquaredTo(at) is var far && far < near) (near, pace) = (far, rider.Velocity);
         if (tree.Form == Bush) return;
         float thick = tree.Foot.Radius, high = foot ? tree.Foot.Length : 4 * thick;
         var ahead = (pace with { Y = 0 }).Normalized();
@@ -92,9 +92,8 @@ public partial class Deadfall
     // Move every piece by one frame and draw them.
     private void Fly(SandSimulation soil, float dt)
     {
-        if (_chips.Count == 0 && _staves.Count == 0 && _twigs[0].Count == 0 && _twigs[1].Count == 0) return;
-        _staves.Clear();
-        foreach (var batch in _twigs) batch.Clear();
+        if (_chips.Count == 0 && Array.TrueForAll(_wood, batch => batch.Count == 0)) return;
+        foreach (var batch in _wood) batch.Clear();
         int left = 0;
         var chips = CollectionsMarshal.AsSpan(_chips);
         // The last ones come first, so that the oldest go when there are too many.
@@ -103,7 +102,7 @@ public partial class Deadfall
             ref var chip = ref chips[i];
             chip.Age += dt;
             if (!chip.Lies && dt > 0) Move(soil, ref chip, Min(dt, .04f));
-            var batch = chip.Batch == 0 ? _staves : _twigs[chip.Batch - 1];
+            var batch = _wood[chip.Batch];
             if (chip.Age > chip.Lasts || batch.Full)
             {
                 chip.Lasts = 0;
@@ -122,8 +121,18 @@ public partial class Deadfall
             SprayBatch.Paint(row, chip.Tint, chip.Form, 0, chip.Batch > 0 ? 45 : Low, 0);
         }
         if (left < _chips.Count) _chips.RemoveAll(chip => chip.Lasts == 0);
-        _staves.Draw();
-        foreach (var batch in _twigs) batch.Draw();
+        foreach (var batch in _wood) batch.Draw();
+    }
+
+    /// <summary>Keep the wood that flies for a replay, or show what was kept.</summary>
+    internal void Save(SprayBatch.Rows[] rows)
+    {
+        for (int i = 0; i < _wood.Length; i++) _wood[i].Save(rows[i]);
+    }
+
+    internal void Show(SprayBatch.Rows[] rows)
+    {
+        for (int i = 0; i < _wood.Length; i++) _wood[i].Show(rows[i]);
     }
 
     private static void Move(SandSimulation soil, ref Chip chip, float dt)

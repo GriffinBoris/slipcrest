@@ -61,7 +61,8 @@ internal sealed class RoomStones
             uint name = Name(rubble, stone);
             bool known = _last.TryGetValue(name, out var last);
             // Whoever pushed it says where it came to rest, or anybody once they are gone.
-            if (!stone.Moves && known && last.Owner != me && rides(last.Owner)) continue;
+            // That a tree has grown again is for the first one to say who finds it.
+            if (!stone.Moves && !rubble.Laid(stone) && known && last.Owner != me && rides(last.Owner)) continue;
             Keep(name, (Max(now, last.Stamp + 1), me));
             Add(rubble.Tell(i), name, dst);
         }

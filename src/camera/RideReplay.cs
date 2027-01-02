@@ -66,12 +66,25 @@ public partial class RideReplay : RefCounted
         if (bank != null) particles?.Display(bank.dust, bank.grit, plumes);
     }
 
+    private ReplayParticles Capture(RideGame game, ReplayParticles into)
+    {
+        var particles = spray_snapshot(game.slough, game.plumes, into);
+        particles?.Capture(game.Deadfall);
+        return particles;
+    }
+
+    private void Display(RideGame game, ReplayParticles particles)
+    {
+        display_spray(game.slough, game.plumes, particles);
+        particles?.Display(game.Deadfall);
+    }
+
     public void @record(RideGame game)
     {
         double time = game.sand.clock;
         if (history.Due(time))
         {
-            history.Record(time, game.rigs, spray_snapshot(game.slough, game.plumes, history.ParticleBuffer()), game.hunt != null ? game.hunt.snapshot() : new GArray(), game.life);
+            history.Record(time, game.rigs, Capture(game, history.ParticleBuffer()), game.hunt != null ? game.hunt.snapshot() : new GArray(), game.life);
         }
     }
 
@@ -94,7 +107,7 @@ public partial class RideReplay : RefCounted
             ChaseCamera cam = camValue.As<ChaseCamera>();
             original.Add(new GArray { cam.Transform, cam.Fov, cam.CullMask });
         }
-        live_spray = spray_snapshot(game.slough, game.plumes, null);
+        live_spray = Capture(game, null);
         spray_frame = -1;
         game.webbing.Visible = false;
         if (game.@event.ghost != null)
@@ -134,7 +147,7 @@ public partial class RideReplay : RefCounted
             {
                 game.life.Display(game.life.Live);
             }
-            display_spray(game.slough, game.plumes, live_spray);
+            Display(game, live_spray);
             live_spray = null;
             spray_frame = -1;
             game.webbing.Visible = game.tow.attached;
@@ -268,7 +281,7 @@ public partial class RideReplay : RefCounted
             {
                 game.life.Display(history.Life(sample));
             }
-            display_spray(game.slough, game.plumes, history.Spray(sample));
+            Display(game, history.Spray(sample));
             spray_frame = sample;
         }
         Vector3 center = history.Focus(focus) + Vector3.Up * .22f;

@@ -12,7 +12,7 @@ namespace Slipcrest.World;
 public partial class Deadfall : Node3D
 {
     // Places in the library of the woods.
-    private const int Light = 12, Stump = 18, Torn = 19, Stave = 20, Twig = 21;
+    private const int Light = 12, Stump = 18, Torn = 19, Stave = 20;
     // How far from an eye a whole mesh, a light one and a stump reach, in metres. One that falls is seen from farther.
     private const float Near = 40, Far = 150, Low = 70, Falls = 400;
     // How far an eye goes before those that it may see are looked up again.
@@ -39,7 +39,7 @@ public partial class Deadfall : Node3D
     private readonly (PlantList Rows, MultiMesh Copies)[] _batches = new (PlantList, MultiMesh)[Loose];
     private readonly Random _rng = new(7411);
     private Rubble? _rubble;
-    private int _seen;
+    private int _seen, _shown;
     private bool _posed;
 
     public override void _Ready()
@@ -54,8 +54,7 @@ public partial class Deadfall : Node3D
         Add(Stump, ForestView.Form(Stump), wood, false);
         Add(Torn, ForestView.Form(Torn), wood, false);
         for (int i = 0; i < Kinds.Length; i++) Add(Palm + i, DesertPlants.plant(Kinds[i]), null, true).SetInstanceShaderParameter("limit", Far);
-        AddChild(_staves = new(Staves, ForestView.Form(Stave), wood) { CastShadow = GeometryInstance3D.ShadowCastingSetting.On });
-        for (int i = 0; i < 2; i++) AddChild(_twigs[i] = new(Twigs, ForestView.Form(Twig + i), wood));
+        for (int i = 0; i < _wood.Length; i++) AddChild(_wood[i] = new(i == 0 ? Staves : Twigs, ForestView.Form(Stave + i), wood) { CastShadow = i == 0 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     private MultiMeshInstance3D Add(int id, Mesh mesh, Material? paint, bool shadow)
@@ -70,20 +69,25 @@ public partial class Deadfall : Node3D
         return node;
     }
 
-    /// <summary>Take every tree that broke out of the views where it stood, and put back what has grown again.</summary>
-    internal void Follow(Sand sand, ReadOnlySpan<(Vector3 At, Vector3 Velocity)> riders)
+    // Another ride finds every tree where it grew.
+    private void Meet(Rubble? rubble)
     {
-        var rubble = sand.soil.Rubble;
-        if (rubble != _rubble)
-        {
-            // Another ride finds every tree where it grew.
-            (_rubble, _seen, _posed) = (rubble, 0, true);
-            _trees.Clear();
-            _chips.Clear();
-        }
-        if (rubble == null || rubble.Changes == _seen) return;
+        if (rubble == _rubble) return;
+        (_rubble, _seen, _shown, _posed) = (rubble, 0, 0, true);
+        _trees.Clear();
+        _chips.Clear();
+        _crowns.Clear();
+    }
+
+    /// <summary>Take every tree that broke since the last frame out of the views where it stood, put back what
+    /// has grown again, and let the wood fly on.</summary>
+    internal void Follow(Sand sand, ReadOnlySpan<(Vector3 At, Vector3 Velocity)> riders, float dt)
+    {
+        Meet(sand.soil.Rubble);
+        Sounds.Clear();
+        if (_rubble is not { } rubble) return;
         var stones = rubble.Stones;
-        for (int i = 0; i < stones.Length; i++)
+        for (int i = 0; i < stones.Length && rubble.Changes != _seen; i++)
         {
             int root = rubble.Solids.Root(stones[i].Body);
             if (i == _trees.Count) _trees.Add(Grown(rubble.Solids, root));
@@ -94,8 +98,20 @@ public partial class Deadfall : Node3D
             tree.Reach = stones[i].Moves ? Falls : Far;
             uint key = rubble.Solids.Bodies[root].Key;
             if (Timber.Grew(key)) sand.vegetation.Renew(new(tree.Frame.Origin.X, tree.Frame.Origin.Z), Timber.Wild(key));
-            if (tree.Down && stones[i].Moves) Burst(tree, stones[i], rubble.Solids.Left(stones[i].Body), riders);
+            if (!tree.Down || !stones[i].Moves) continue;
+            Burst(tree, stones[i], rubble.Solids.Left(stones[i].Body), riders);
+            Crack(rubble.Solids, tree, stones[i]);
         }
+        _seen = rubble.Changes;
+        for (int i = 0; i < _trees.Count; i++)
+        {
+            ref var tree = ref CollectionsMarshal.AsSpan(_trees)[i];
+            if (!tree.Down) continue;
+            if (!tree.Landed && Down(stones[i])) Land(sand.soil, ref tree, stones[i]);
+            if (!stones[i].Moves) tree.Reach = Mathf.MoveToward(tree.Reach, Far, dt * 150);
+        }
+        Fly(sand.soil, dt);
+        Foresee(rubble, dt);
     }
 
     // How a body looks where it grew. Form is below zero for a stone.
@@ -119,29 +135,22 @@ public partial class Deadfall : Node3D
     }
 
     /// <summary>Draw them where they are now. A replay hands over the bodies as they were.</summary>
-    internal void Show(Sand sand, Rubble.Stone[]? then, ReadOnlySpan<Vector3> eyes, double dt)
+    internal void Show(Rubble? rubble, Rubble.Stone[]? then, ReadOnlySpan<Vector3> eyes)
     {
-        if (_rubble is not { } rubble) return;
-        if (then == null) Fly(sand.soil, (float)dt);
-        bool changed = rubble.Moving > 0 || rubble.Changes != _seen || then != null || _posed || eyes.Length != _eyes.Count;
+        Meet(rubble);
+        bool changed = then != null || _posed || rubble != null && (rubble.Moving > 0 || rubble.Changes != _shown) || eyes.Length != _eyes.Count;
         for (int i = 0; i < eyes.Length && !changed; i++) changed = eyes[i].DistanceSquaredTo(_eyes[i]) > Step * Step;
         if (!changed) return;
-        (_seen, _posed) = (rubble.Changes, then != null);
+        (_shown, _posed) = (rubble?.Changes ?? 0, then != null);
         _eyes.Clear();
         foreach (var eye in eyes) _eyes.Add(eye);
-        var stones = then ?? rubble.Stones;
         for (int i = 0; i < _trees.Count; i++)
-        {
-            ref var tree = ref CollectionsMarshal.AsSpan(_trees)[i];
-            if (tree.Form < 0 || then == null && !tree.Down) continue;
-            ref readonly var stone = ref stones[i];
-            if (then == null && !tree.Landed && (!stone.Moves || stone.Turn.Y.Y < .2f)) Land(sand.soil, ref tree, stone);
-            if (!stone.Moves) tree.Reach = Mathf.MoveToward(tree.Reach, Far, (float)dt * 150);
-            Draw(rubble, tree, stone);
-        }
-        foreach (var (rows, copies) in _batches)
-            rows?.Commit(copies);
+            if (_trees[i].Form >= 0 && (then != null || _trees[i].Down)) Draw(rubble!, _trees[i], then?[i] ?? rubble!.Stones[i]);
+        foreach (var (rows, copies) in _batches) rows?.Commit(copies);
     }
+
+    // Whether its crown has come down.
+    private static bool Down(in Rubble.Stone stone) => !stone.Moves || stone.Turn.Y.Y < .2f;
 
     private void Draw(Rubble rubble, in Tree tree, in Rubble.Stone stone)
     {

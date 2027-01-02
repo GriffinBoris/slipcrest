@@ -8,6 +8,7 @@ public partial class RideGame
 {
     private Landmarks _landmarks;
     private Deadfall _deadfall;
+    internal Deadfall Deadfall => _deadfall;
     private GeyserField _geysers;
     private FallingWater _river;
 
@@ -51,7 +52,17 @@ public partial class RideGame
         _geysers.Animate(time + sand.sky_offset, riders.Select(rider => rider.As<Machine>().p).Concat(friends));
         _river.Animate(time + sand.sky_offset);
         _landmarks.Strewn?.Look(eyes, loading ? int.MaxValue : mode == Mode.GARAGE ? 60 : Hangs);
-        _landmarks.Strewn?.Show(sand.soil.Rubble, eyes);
+        _landmarks.Strewn?.Show(sand.soil.Rubble, _then, eyes);
+        _deadfall.Show(sand.soil.Rubble, _then, eyes);
+    }
+
+    // The stones and trees as they were at the time that a replay shows.
+    private Rubble.Stone[] _then;
+
+    private void Scatter(double time)
+    {
+        int ago = (int)Math.Round((sand.clock - time) * 120);
+        _then = ago > 0 ? sand.soil.Rubble?.Then(ago) : null;
     }
 
     private Vector3[] Eyes()
@@ -61,12 +72,36 @@ public partial class RideGame
         return eyes;
     }
 
-    /// <summary>Show the trees that were ridden down. It goes before the woods, which leave them out.</summary>
-    private void ShowDeadfall(double dt)
+    private IEnumerable<Machine> Everybody()
     {
-        if (_deadfall == null) return;
-        var machines = session is RoomRide room ? riders.Select(rider => rider.As<Machine>()).Concat(room.peers.Values.Select(peer => peer.As<RoomRider>().model)) : riders.Select(rider => rider.As<Machine>());
-        _deadfall.Follow(sand, [.. machines.Select(m => (m.p, m.v))]);
-        _deadfall.Show(sand, null, Eyes(), dt);
+        foreach (var rider in Riders) yield return rider;
+        if (session is RoomRide room)
+            foreach (var peer in room.peers.Values) yield return peer.As<RoomRider>().model;
+        else if (session.playing && session.remote != null) yield return session.remote;
+    }
+
+    /// <summary>Follow the trees that were ridden down. It goes before the woods, which leave them out.</summary>
+    private void FollowTrees(double dt) => _deadfall?.Follow(sand, [.. Everybody().Select(m => (m.p, m.v))], (float)dt);
+
+    // Nobody can tell one tree more from so far away, and behind a rider it may be nearer.
+    private const float Ahead = 1000, Behind = 400;
+    private Func<Vector3, bool> _seen;
+
+    /// <summary>Let trees grow again that were ridden down a few minutes ago.</summary>
+    private void Regrow() => sand.soil.Rubble?.Grow(_seen ??= Seen);
+
+    private bool Seen(Vector3 place)
+    {
+        for (int i = 0; i < active; i++)
+            if (Sees(Cameras[i].Position, -Cameras[i].Basis.Z)) return true;
+        foreach (var m in Everybody())
+            if (Sees(m.p, m.basis.Z)) return true;
+        return false;
+
+        bool Sees(Vector3 at, Vector3 nose)
+        {
+            var way = place - at;
+            return way.LengthSquared() is var far && far < Behind * Behind || far < Ahead * Ahead && way.Dot(nose) > 0;
+        }
     }
 }

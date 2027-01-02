@@ -40,9 +40,10 @@ public partial class Strewn
     private readonly List<Vector3> _eyes = [];
     private Rubble? _rubble;
     private int _seen;
+    private bool _posed;
 
-    /// <summary>Draw whatever has left its place where it is now.</summary>
-    internal void Show(Rubble? rubble, ReadOnlySpan<Vector3> eyes)
+    /// <summary>Draw whatever has left its place where it is now. A replay hands over where it was.</summary>
+    internal void Show(Rubble? rubble, Rubble.Stone[]? then, ReadOnlySpan<Vector3> eyes)
     {
         bool changed = rubble != _rubble;
         if (changed)
@@ -67,14 +68,14 @@ public partial class Strewn
                 _lost[piece.Key] = now;
                 Leave(piece);
             }
-        changed |= rubble.Moving > 0 || rubble.Changes != _seen || eyes.Length != _eyes.Count;
+        changed |= then != null || _posed || rubble.Moving > 0 || rubble.Changes != _seen || eyes.Length != _eyes.Count;
         for (int i = 0; i < eyes.Length && !changed; i++) changed = eyes[i].DistanceSquaredTo(_eyes[i]) > Step * Step;
         if (!changed) return;
-        _seen = rubble.Changes;
+        (_seen, _posed) = (rubble.Changes, then != null);
         _eyes.Clear();
         foreach (var eye in eyes) _eyes.Add(eye);
         foreach (var heap in _heaps.Values) heap.Count = 0;
-        foreach (ref readonly var stone in rubble.Stones)
+        foreach (ref readonly var stone in then ?? rubble.Stones)
         {
             ref readonly var body = ref rubble.Solids.Bodies[stone.Body];
             if (Timber.Grew(body.Key) || rubble.Stands(stone.Body)) continue;
@@ -88,7 +89,7 @@ public partial class Strewn
             // Its grain stays what it was at the old place.
             float own = Mathf.PosMod(at.X * .7131f + at.Z * .3917f, 1);
             // A trunk has one fragment, and its number says how high up it broke.
-            int number = body.Wood == null ? Piece.Part(body.Key) : 32 + (int)(64 * Timber.Break(rubble.Solids, stone.Body) / piece.Size);
+            int number = body.Wood == null ? Piece.Part(body.Key) : 32 + (rubble.Laid(stone) ? 0 : (int)(64 * Timber.Break(rubble.Solids, stone.Body) / piece.Size));
             Gather(piece.Shape).Add(turn * piece.Pose.Basis, stone.At + turn * (at - body.Pose.Origin), piece.Ground with { A = -(number + 1 + .999f * own) });
         }
         foreach (var heap in _heaps.Values) heap.Commit();

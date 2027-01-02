@@ -18,7 +18,11 @@ internal static class Timber
     /// thickness, and grows with the third power of that. Weight is that of a cubic metre
     /// and Crown what the branches weigh as a share of the trunk. Burst is how far up it bursts
     /// when it is hit faster than Gives. Slower, it gives way at its roots.</summary>
-    internal sealed record Wood(float Bears, float Weight, float Crown, float Burst, float Gives);
+    internal sealed record Wood(float Bears, float Weight, float Crown, float Burst, float Gives)
+    {
+        /// <summary>The work in joules that breaks a trunk so thick.</summary>
+        internal double Work(double thick) => Bears * thick * thick * thick;
+    }
 
     // Just over the head of whoever rides through it.
     private const float Head = 2.2f;
@@ -33,7 +37,7 @@ internal static class Timber
     // How deep the roots go that hold a tree while it goes over, and how high its stump is.
     private const float Roots = .25f;
     internal const float Stump = .1f;
-    // Above this share of a trunk there are only twigs and leaves.
+    // Above this share of a trunk there are only twigs and leaves, unless most of its weight is there.
     private const float Stiff = .7f;
 
     // Rules that Strewn does not have.
@@ -51,7 +55,9 @@ internal static class Timber
     {
         float cut = Cut(trunk, wood), root = .7f * trunk.Radius;
         solids.Add(new LandmarkSolids.Block(trunk.Foot + Vector3.Up * (Stump - .05f), Basis.Identity, new(root, .01f, root), .05f));
-        float stiff = Max(cut + .5f, Stiff * trunk.Length), middle = (cut + stiff) / 2;
+        // What is left reaches as far past the middle of its weight as it begins before it. It would
+        // stand on its head otherwise.
+        float stiff = Min(trunk.Length, Max(Stiff * trunk.Length, 2 * Weigh(trunk, wood, cut).Middle - cut)), middle = (cut + stiff) / 2;
         var (low, high) = (Rod(trunk, cut, middle), Rod(trunk, middle, stiff));
         // As thick as at its foot wherever a machine can hit it.
         Lay(solids, key, piece, trunk, wood, -Roots, [high, low, Rod(trunk with { Taper = 0 }, -Roots, cut)]);
@@ -110,6 +116,13 @@ internal static class Timber
 
     private static void Lay(LandmarkSolids solids, uint key, int piece, in Trunk trunk, Wood wood, float from, LandmarkSolids.Block[] rods)
     {
+        var (mass, middle, build) = Weigh(trunk, wood, from);
+        solids.Add(key, piece, new(Upright(trunk), trunk.Foot + trunk.Up * middle), mass, build, rods, wood);
+    }
+
+    // What a tree weighs from a height on, how far up the middle of that is, and how it resists a turn.
+    private static (float Mass, float Middle, Vector3 Build) Weigh(in Trunk trunk, Wood wood, float from)
+    {
         // Slices of the trunk, and of its crown, which begins a third of the way up.
         const int slices = 12;
         float mass = 0, middle = 0, across = 0, along = 0, whole = 0, step = trunk.Length / slices;
@@ -126,7 +139,7 @@ internal static class Timber
         }
         middle /= mass;
         across = across - mass * middle * middle + along / 2;
-        solids.Add(key, piece, new(Upright(trunk), trunk.Foot + trunk.Up * middle), mass, new(across, along, across), rods, wood);
+        return (mass, middle, new(across, along, across));
     }
 
     private static float Log(in Trunk trunk, float y, float long_, Wood wood) => Mathf.Pi * trunk.At(y) * trunk.At(y) * long_ * wood.Weight;

@@ -248,7 +248,7 @@ public partial class VehicleDynamics
         (arm, n) = (arm.Slide(trunk), n.Slide(trunk).Normalized());
         var turn = Orientation * ((arm.Cross(n) * Orientation) / Build);
         double ease = 1 / Mass + arm.Cross(n).Dot(turn), pace = -(Velocity + Spin.Cross(arm)).Dot(n);
-        double work = wood.Bears * Pow(thick, 3), left = pace * pace - 2 * ease * work;
+        double work = wood.Work(thick), left = pace * pace - 2 * ease * work;
         if (pace <= 0 || left <= 0) return false;
         double rest = Sqrt(left), chunk = wood.Burst > 0 ? Chunk * thick * thick : 0;
         double push = (pace - rest) / ease + (rest > wood.Gives ? rest * chunk / (ease * chunk + 1) : 0);
