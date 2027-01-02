@@ -140,6 +140,7 @@ public partial class VehicleDynamics
         }
         w.compression = x;
         w.hop = rate;
+        w.bend = bend;
         return Clamp(load, 0, _rest * 25);
     }
 

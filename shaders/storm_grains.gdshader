@@ -14,6 +14,8 @@ uniform vec3 body;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 const int CLOSE=3584,GRAINS=11776,MESH=128;
 const float SHUTTER=.018;
+// A thread winds through a band so many times as wide as itself.
+const float BAND=6.;
 varying float strength;
 varying flat vec3 quartz;
 varying flat float thread; // The chance of a thread, zero for a grain
@@ -74,9 +76,11 @@ void vertex(){
 			vec2 run=b.xy/b.z-a.xy/a.z;
 			run=-run/max(length(run),1e-5);
 			// The round ends lie outside the way that it flies.
-			seen.xy+=run*(drawn*(UV.x*2.-1.))+vec2(-run.y,run.x)*(drawn*(UV.y*2.-1.));
-			// The longer the streak, the shorter it covers each point of it.
-			strength*=min(1.,wide/drawn)*(low?.48:clamp(.95-.6*length(past),.62,.95));
+			seen.xy+=run*(drawn*(UV.x*2.-1.))+vec2(-run.y,run.x)*(drawn*(low?BAND:1.)*(UV.y*2.-1.));
+			// The longer the streak, the shorter it covers each point of it. Threads that run
+			// straight at the eye or away from it would line up like rays, so they are fainter.
+			float ahead=abs(dot(vec3(way.x,0.,way.y),p-CAMERA_POSITION_WORLD))/away;
+			strength*=min(1.,wide/drawn)*(low?.34-.24*smoothstep(.55,.98,ahead):clamp(.95-.6*length(past),.62,.95));
 			thread=low?.05+.95*s.y:0.;
 			// Most of it is the sand of the dunes. Some of it is from here.
 			vec3 here=linear_light(textureLod(island_tint,coarse_uv(at),0.).rgb);
@@ -89,7 +93,8 @@ void vertex(){
 
 void fragment(){
 	vec2 t=UV*2.-1.;
-	float cover=(1.-t.y*t.y)*(1.-t.x*t.x*t.x*t.x);
+	if(thread>0.) t.y=t.y*BAND-(BAND-1.)*1.7*(textureLod(cloud_cells,vec2(UV.x*.045+thread*5.,thread*11.),2.5).r-.5);
+	float cover=max(0.,1.-t.y*t.y)*(1.-t.x*t.x*t.x*t.x);
 	if(thread>0.){
 		// A thread is many grains, so it is uneven and frays to both ends.
 		float raw=textureLod(scene_depth,SCREEN_UV,0.).r;

@@ -35,6 +35,8 @@ func _initialize():
 			NAMES[kind], ride.pitch.x, ride.pitch.y, ride.corner.roll, ride.corner.inside, ride.drop.settle, ride.drop.peak, ride.whoops])
 		judge(kind, ride)
 		workshop(kind)
+		var high := worn(kind, 11.)
+		expect(high > .04 and high < .25 and worn(kind, 3.) < .02 and worn(kind, 11., false) == 0., kind, "a landing from 11 m bends a wheel by %.2f" % high)
 	compare(rides)
 	print("Suspension: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
@@ -151,6 +153,16 @@ func whoops(kind: int, speed: float) -> float:
 	lane.tall = 0.
 	expect(m.crash_count == 0 and m.p.z >= 90., kind, "crosses the whoops")
 	return sqrt(sum / maxf(1., ticks))
+
+
+# With Wear & heat a landing from high up bends a wheel for good, and ten of them or so break it.
+# What one rides over all day leaves no mark, and without the setting nothing does.
+func worn(kind: int, height: float, wears := true) -> float:
+	var m = machine(kind, 12.)
+	m.wear = wears
+	m.p.y += height
+	for i in 420: step(m, .1)
+	return m.wheels.reduce(func(most, w): return maxf(most, w.bend), 0.)
 
 
 func between(value: float, limits: Array) -> bool:
