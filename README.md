@@ -13,15 +13,14 @@ Ride solo, split the screen, or share an island with up to nine friends. Pick on
 | Turbo UTV | A side-by-side with a boost gauge. Stay on the throttle between gates to keep the turbo spooled. |
 | Trophy Truck | A heavy desert truck with a long-travel suspension and a V8 exhaust note. |
 
-## New in 0.43.0
+## New in 0.44.0
 
-- The sand rail, the UTV and the truck keep their front tires on the ground and turn with the gas held open. The rail is 11 inches longer. In the air they turn slower the heavier they are, and the dirt bike is the quickest.
-- Rocks, sticks and logs are solid. Tires climb low ones with a jolt and knock loose ones away. A boulder stops every machine, and one of 18 inches already throws you off the bike, the ATV or the Twin. Everyone in a ride finds a moved stone in the same place.
-- The riding strip along **Long Beach** is clear. Its rocks now lie in the surf and at the foot of the dunes.
-- Sand flies as clouds of fine grains that you can see through. Water leaves every wheel from the front on, mud flies in larger pieces, and everything flies as far as the speed of the tire throws it.
-- Leaves, grass and low plants stay visible far ahead. Tires press plants down into a path.
-- A supercharger whine for the sand rail, a deeper ATV and a softer wind.
-- Everyone needs 0.43.0 to ride together.
+- Trees break. Hit one fast enough and its trunk bursts, the rest comes down and you ride over it. Dead trunks and palms go the same way, and bushes lie flat. At walking pace a thick trunk still stops you. Everyone in a ride sees the same trees fall, and a minute later they stand again once nobody is looking.
+- The riding strips of the other beaches are clear of rocks, like **Long Beach**.
+- The engine no longer swings the rear wheels of the UTV. A stick held over after a crest no longer lays the sand rail, the UTV or the truck on its side.
+- Six more named tracks with times: **Salt Descent**, **Ridge Trail**, **Haul Road**, **Tamarind Road**, **Mine Road** and **Broken Pines**.
+- With Wear & heat on, a very hard landing leaves a wheel bent. Sand in a storm no longer lines up into rays.
+- Everyone needs 0.44.0 to ride together.
 
 ## Play
 
