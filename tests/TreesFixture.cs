@@ -67,6 +67,63 @@ public partial class TreesFixture : RefCounted
         };
     }
 
+    /// <summary>Fell so many trees of each wood all over the island, one at a time: how many seconds half of them and
+    /// the slowest one took to come to rest, and how far the farthest went.</summary>
+    public Report Fall(int each, float pace, ulong seed)
+    {
+        using var sand = new Sand();
+        var rng = new RandomNumberGenerator { Seed = seed };
+        var bodies = Groundwork.Solids.Bodies.ToArray();
+        var times = new List<double>();
+        float far = 0;
+        foreach (var wood in Woods)
+        {
+            int[] all = [.. Enumerable.Range(0, bodies.Length).Where(i => bodies[i].Wood == wood && !Groundwork.Solids.Left(i))];
+            for (int n = 0; n < each; n++)
+            {
+                int tree = all[rng.Randi() % all.Length], t = 0;
+                var rubble = new Rubble(sand.soil, Groundwork.Solids);
+                Break(rubble, tree, Vector3.Back.Rotated(Vector3.Up, rng.RandfRange(0, Mathf.Tau)), pace);
+                for (; t < 30 * 120 && rubble.Moving > 0; t++) rubble.Step((float)Dt);
+                times.Add(t / 120.0);
+                var stone = rubble.Stones[0];
+                var went = stone.At - bodies[stone.Body].Pose.Origin;
+                far = Math.Max(far, new Vector2(went.X, went.Z).Length());
+            }
+        }
+        times.Sort();
+        return new() { ["trees"] = times.Count, ["half"] = times[times.Count / 2], ["most"] = times[^1], ["far"] = far };
+    }
+
+    /// <summary>A tree breaks while somebody keeps what a replay shows: how far that is from how it was, and in how
+    /// many of the ticks before it broke it does not stand.</summary>
+    public Report Recall()
+    {
+        using var sand = new HandlingPatch { soft = .12 };
+        sand.reseed(0);
+        var solids = new LandmarkSolids();
+        Grow(solids, "pine", .3, default);
+        solids.Settle();
+        var rubble = sand.soil.Rubble = new(sand.soil, solids);
+        var was = new List<Rubble.Stone>();
+        const int breaks = 120, ticks = 900;
+        for (int t = 0; t < ticks; t++)
+        {
+            if (t == breaks) Break(rubble, 0, Vector3.Back, 6);
+            was.Add(rubble.Read(0));
+            rubble.Step((float)Dt);
+        }
+        float off = 0;
+        int down = 0;
+        for (int t = 0; t < ticks; t++)
+        {
+            var then = rubble.Then(ticks - t)[0];
+            if (t < breaks && !rubble.Laid(then)) down++;
+            if (t > breaks) off = Math.Max(off, then.At.DistanceTo(was[t].At) + (then.Turn.Y - was[t].Turn.Y).Length());
+        }
+        return new() { ["down"] = down, ["off"] = off, ["lies"] = !rubble.Stones[0].Moves };
+    }
+
     /// <summary>One machine at a speed into a tree. Aside is how far left of its middle that stands.</summary>
     public Report Ram(int kind, string wood, double thick, double speed, float aside, double seconds, bool log)
     {

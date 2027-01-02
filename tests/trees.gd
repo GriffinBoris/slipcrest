@@ -9,6 +9,8 @@ var lab = load("res://tests/TreesFixture.cs").new()
 
 
 func run():
+	for kind in 6: rides(kind)
+	falls()
 	room()
 	# Woods with the thickness in metres, and the place beside and along the way of the guest.
 	pair("trees", [1, 1], [["alder", .2, .2, -12.], ["pine", .25, -.3, -6.], ["dead", .25, .3, -1.], ["tree", .2, -.2, 4.], ["palm", .6, .78, 10.], ["alder", .3, 1.5, 13.]], true)
@@ -19,6 +21,41 @@ func run():
 	unseen()
 	print("Trees: %d checks, %d failures" % [checks, failures])
 	preload("res://tests/fixtures/scene_cleanup.gd").finish(self, 1 if failures else 0)
+
+
+# What a tree costs each machine: a usual pine, a bush, one of the thickest, and a trunk that lies across.
+func rides(kind: int):
+	var who: String = NAMES[kind]
+	var hit := func(wood: String, thick: float, mph: float, seconds := 2.) -> Dictionary:
+		var r: Dictionary = lab.Ram(kind, wood, thick, mph * MPH, .1, seconds, false)
+		r.lost = (r.before - r.after) / MPH
+		return r
+	# In mph for a trunk of 17 inches, which is half of them.
+	var most: float = [5., 3.2, 1.8, 4., 1.6, .8][kind]
+	for mph in [25., 45.]:
+		var r: Dictionary = hit.call("pine", .42, mph)
+		expect(r.broke >= 0. and r.bursts and r.lost < most and not r.fell, "the %s goes through a pine of 17 in at %d mph for %.1f" % [who, mph, r.lost])
+		r = lab.Follow(kind, .42, mph * MPH, .25, false)
+		expect(r.low / MPH > mph * .75 and not r.fell, "the %s rides over the trunk at %d mph, %.1f left" % [who, mph, r.low / MPH])
+	var bush: Dictionary = hit.call("bush", .72, 25.)
+	expect(bush.broke >= 0. and absf(bush.lost) < .3 and bush.tilt > 60., "a bush lies flat for the %s and takes %.1f mph" % [who, bush.lost])
+	var thick: Dictionary = hit.call("pine", .75, 25.)
+	if kind == 0: expect(thick.broke < 0. and thick.fell, "30 in stop the %s from 25 mph" % who)
+	elif kind != 3 and kind != 1: expect(thick.broke >= 0. and thick.lost < 8. and not thick.fell, "the %s goes through 30 in at 25 mph for %.1f" % [who, thick.lost])
+	var slow: Dictionary = hit.call("pine", .42, 3., 6.)
+	if kind == 5: expect(slow.broke >= 0. and not slow.bursts, "at walking pace the %s pushes a pine over whole" % who)
+	else: expect(slow.broke < 0. and not slow.fell, "at walking pace a pine holds against the %s" % who)
+
+
+# Trees all over the island, on slopes, at cliffs and in water.
+func falls():
+	for pace in [1., 8.]:
+		var r: Dictionary = lab.Fall(40, pace, 7)
+		print("  felled with %d m/s left: " % pace, r)
+		expect(r.most < 15. and r.half < 5., "%d felled trees come to rest, the last after %.1f s" % [r.trees, r.most])
+		expect(r.far < 25., "none of them goes farther than %.0f m" % r.far)
+	var r: Dictionary = lab.Recall()
+	expect(r.lies and r.down == 0 and r.off < 1e-3, "a replay shows a tree whole until it breaks, and then as it fell, %.4f m off" % r.off)
 
 
 func room():
