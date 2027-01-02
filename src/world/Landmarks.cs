@@ -244,7 +244,7 @@ public partial class Landmarks : Node3D
         if (_spout != null)
         {
             var (_, age, force) = Blast(clock);
-            _spout.SetShaderParameter("age", (float)age);
+            _spout.SetShaderParameter("since", (float)age);
             _spout.SetShaderParameter("force", (float)force);
         }
         // The foot of everything is as wet as the ground around it.

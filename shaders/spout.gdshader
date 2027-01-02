@@ -4,7 +4,7 @@ render_mode blend_mix,depth_draw_never,cull_disabled,specular_disabled,vertex_li
 #include "res://shaders/unit.gdshaderinc"
 // The jet of a blowhole: puffs thrown up by one push of the swell. Each follows
 // its own arc from the age of the push alone, so a replay shows the same water.
-uniform float age;
+uniform float since;
 uniform float force;
 varying vec4 drop;
 varying vec3 light_at;
@@ -14,7 +14,7 @@ void vertex(){
 	vec3 rand=fract((id+1.)*vec3(.61803399,.754877,.569840));
 	// The first water leaves fastest. What follows only surges over the lip.
 	float start=1.5*rand.x*rand.x;
-	float time=age-start;
+	float time=since-start;
 	float speed=force*(15.5-8.5*rand.x)*(.72+.42*rand.y);
 	float turn=6.2832*rand.z;
 	vec2 out_=vec2(cos(turn),sin(turn))*(.25+1.25*rand.y*rand.y)*(.5+force);
