@@ -51,10 +51,21 @@ internal sealed class ForestView
     private Vector2I _back = new(int.MaxValue, int.MaxValue);
     private Vector2I _center = new(int.MaxValue, int.MaxValue);
     private bool _lean;
+    private int _felled;
 
-    private static ShaderMaterial Material(bool grass)
+    /// <summary>One of the meshes of the library: six trees, what grows under them, and from
+    /// 12 on the light trees and the broken wood that Deadfall draws.</summary>
+    internal static Mesh Form(int id)
     {
-        var mat = new ShaderMaterial { Shader = GroundMaterial.Branches.Shader };
+        Ensure();
+        return _library!.GetItemMesh(id);
+    }
+
+    /// <summary>What the meshes of the library are painted with. Wood that broke has a shader of its own.</summary>
+    internal static ShaderMaterial Material(bool grass, bool felled = false)
+    {
+        Ensure();
+        var mat = new ShaderMaterial { Shader = felled ? GD.Load<Shader>("res://shaders/felled.gdshader") : GroundMaterial.Branches.Shader };
         mat.SetShaderParameter("sprays", _sprigs!);
         mat.SetShaderParameter("spray_form", _forms!);
         mat.SetShaderParameter("estuary_map", GroundMaterial.COAST);
@@ -63,13 +74,13 @@ internal sealed class ForestView
     }
 
     /// <summary>The far trees of one cell of the forest.</summary>
-    internal static void Grow(CoastalForest forest, Vector2I cell, PlantList into)
+    internal static void Grow(Vector2I cell, Rubble? rubble, PlantList into)
     {
-        foreach (var tree in forest.Survey(cell)) Add(into, tree);
+        foreach (ref readonly var tree in Groundwork.Forest.At(cell)) Add(into, tree, Rubble.Stands(rubble, tree.Key) ? TreeFar : PlantBlocks.Gone);
     }
 
-    private static void Add(PlantList into, in CoastalForest.Tree tree) => into.Add(tree.Frame,
-        new Color(tree.Shade, tree.Shade, tree.Shade), tree.Variant, tree.Neighbours, TreeNear, TreeFar);
+    private static void Add(PlantList into, in CoastalForest.Tree tree, float far = TreeFar) => into.Add(tree.Frame,
+        new Color(tree.Shade, tree.Shade, tree.Shade), tree.Variant, tree.Neighbours, TreeNear, far);
 
     internal ForestView(GroundMesh parent, ShaderMaterial blades)
     {
@@ -107,29 +118,29 @@ internal sealed class ForestView
     {
         const int step = 4;
         var center = (Vector2I)(eye / step).Floor();
-        if (center == _center && _lean == lean && !invalidate) return;
+        var (felled, rubble) = (terrain.vegetation.Felled, terrain.soil.Rubble);
+        if (center == _center && _lean == lean && !invalidate && _felled == felled.Count) return;
         _center = center;
         if (_lean != lean) _crown.SetShaderParameter(Nearness, lean ? LeanNear : 1);
         _lean = lean;
         var boundary = (Vector2I)(eye / Size).Floor();
-        if (invalidate || boundary != _back)
-        {
-            _back = boundary;
-            _light.Survey(terrain.soil.Forest, boundary);
-        }
+        if (invalidate || boundary != _back) _light.Survey(_back = boundary, rubble);
+        else
+            for (int i = _felled; i < felled.Count; i++) _light.Renew(felled[i], rubble);
+        _felled = felled.Count;
         eye = ((Vector2)center + Vector2.One * .5f) * step;
         // The camera trails the rider and the list follows in steps.
         const float slack = step * .75f + 7;
         float limit = TreeNear * (lean ? LeanNear : 1) + slack;
-        var forest = terrain.soil.Forest;
         var low = (Vector2I)((eye - Vector2.One * limit) / Size).Floor();
         var high = (Vector2I)((eye + Vector2.One * limit) / Size).Floor();
         for (int z = low.Y; z <= high.Y; z++)
             for (int x = low.X; x <= high.X; x++)
-                foreach (var tree in forest.At(new(x, z)))
+                foreach (ref readonly var tree in Groundwork.Forest.At(new(x, z)))
                 {
                     float away = eye.DistanceTo(tree.Point);
-                    if (away <= limit) Add(_lists[tree.Variant], tree);
+                    if (away > limit || !Rubble.Stands(rubble, tree.Key)) continue;
+                    Add(_lists[tree.Variant], tree);
                     if (away <= ShadowNear + slack) Add(_lists[Plants + tree.Variant], tree);
                 }
         limit = CoverNear + slack;

@@ -49,7 +49,7 @@ public partial class RideGame
                     CancelEntry();
                     return;
                 }
-                if (ride is RoomSand group ? !group.Sync.Enter(_syncTicks) : !ready && _syncTicks < RoomRepair.WaitTicks)
+                if (ride is RoomSand group ? !group.Sync.Enter(group, _syncTicks) : !ready && _syncTicks < RoomRepair.WaitTicks)
                 {
                     _cover!.Set("stage", "Synchronizing with riders");
                     return;

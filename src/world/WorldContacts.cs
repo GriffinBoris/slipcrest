@@ -18,8 +18,6 @@ public partial class WorldContacts : RefCounted
         var p = body.Middle;
         var hit = Deepest(p, body.Orientation.Z, body.BodyRadius, body.BodyReach);
         float lever = float.NaN;
-        if (sand.Field != null)
-            hit = sand.Forest.Contact(p, body.Orientation.Z, body.BodyRadius, body.BodyReach, hit, out lever);
         if (sand.Field is { } ground)
             Groundwork.Passage(p.X, p.Z)?.Contact(p, body.Orientation.Z, (float)body.BodyRadius, (float)body.BodyReach, ground.Base(p.X, p.Z), ref hit, ref lever);
         // A passage has its own walls.

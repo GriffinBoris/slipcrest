@@ -35,6 +35,7 @@ SUITES = {
         "wet_slides": "Wet slides",
         "suspension": "Suspension",
         "hits": "Hits",
+        "trees": "Trees",
         "rolling": "Rolling",
         "mud": "Mud",
         "water": "Water",

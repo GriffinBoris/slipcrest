@@ -2,7 +2,6 @@ extends SceneTree
 
 const Survey = preload("res://tests/ForestFixture.cs")
 static var Sand = load("res://src/simulation/terrain/Sand.cs")
-static var Machine = load("res://src/simulation/vehicles/Machine.cs")
 # In the wet woods beside Fern River.
 const WOODS := Vector2(-400.,-700.)
 
@@ -34,17 +33,14 @@ func run():
 
 
 func exercise():
-	var stress := "--stress" in OS.get_cmdline_user_args()
 	var library:MeshLibrary = load("res://assets/ground/woodland.res")
-	expect(library.get_item_list().size()==12,"six trees, four clumps and two shrubs")
+	expect(library.get_item_list().size()==24,"six trees, four clumps and two shrubs, six light trees and six pieces of broken wood")
 	for id in 6:
-		expect(library.get_item_mesh(id).get_aabb().size.y>8,"tree height")
+		var near:AABB = library.get_item_mesh(id).get_aabb()
+		var light:AABB = library.get_item_mesh(12+id).get_aabb()
+		expect(near.size.y>8 and absf(near.size.y-light.size.y)<.6,"tree %d is %.1f m high, and its light form %.1f m"%[id,near.size.y,light.size.y])
 	far_forms()
-	for seed_id in ([0,412,999999] if stress else [412]):
-		var sand = Sand.Create(seed_id)
-		var trunk := survey(sand, seed_id)
-		for id in 6:
-			strike(sand, id, trunk)
+	survey()
 
 
 # Every plant has nine stored views. The importer must cut the atlas into the
@@ -61,80 +57,29 @@ func far_forms():
 	expect(forms==25 and layers==9*forms,"nine views of each far form")
 
 
-func survey(sand, seed_id:int) -> Vector4:
-	var other = Sand.Create(seed_id+1)
+func survey():
+	var sand = Sand.Create(0)
 	var size:int = lab.CellSize
 	var center := Vector2i(floori(WOODS.x/size),floori(WOODS.y/size))
-	var cells := {}
 	var count := 0
-	var changed := 0
-	var trunk := Vector4.ZERO
 	var safe := true
 	var clear_lane := true
 	var lifted := 0.
 	var sunk := 0.
 	for x in range(-5,6):
 		for y in range(-3,6):
-			var cell := center+Vector2i(x,y)
-			var trees := lab.Grove(sand,cell)
-			cells[cell] = trees
-			count += trees.size()
-			if trees != lab.Grove(other,cell): changed += 1
-			for t in trees:
+			for t in lab.Grove(center+Vector2i(x,y)):
+				count += 1
 				var p := Vector2(t.x,t.z)
 				# The bed under a trunk rises and falls with the loam. Roots may go
 				# into a hummock but must never hang over a hollow.
 				var bed: float = sand.base(t.x,t.z)+sand.sheet(t.x,t.z).x
 				lifted = maxf(lifted,t.y-bed)
 				sunk = maxf(sunk,bed-t.y)
-				safe = safe and sand.base(t.x,t.z)>1. and not lab.Clear(sand,p,0.)
-				if t.w>trunk.w: trunk=t
+				safe = safe and sand.base(t.x,t.z)>1. and not lab.Clear(p,0.)
 	for i in 65:
-		clear_lane = clear_lane and lab.Clear(sand,road.Point(FERN_ROAD,40.+6.*i),1.8)
-	expect(count>110 and changed>25,"seeded woodland")
-	print("  Trunks %.3f m above and %.3f m below the bed at worst" % [lifted,sunk])
-	expect(safe and lifted<.005 and sunk<.24,"grounded trunks with collision volumes")
+		clear_lane = clear_lane and lab.Clear(road.Point(FERN_ROAD,40.+6.*i),1.8)
+	expect(count>110,"%d trees in the woods by the river"%count)
+	print("  %d trunks, %.3f m above and %.3f m below the bed at worst" % [count,lifted,sunk])
+	expect(safe and lifted<.005 and sunk<.24,"grounded trunks")
 	expect(clear_lane,"no trunk stands on a track")
-	expect(trunk.w>.2,"mature tree for contact fixture")
-	# Explore beyond the cache in one eye, then come back in reverse.
-	for i in 3220:
-		lab.Grove(sand,Vector2i(-60+i%60,-110+floori(i/60.)))
-	expect(lab.Resident(sand)<=3072,"bounded stand cache")
-	var reverse := cells.keys()
-	reverse.reverse()
-	for cell in reverse:
-		expect(cells[cell]==lab.Grove(sand,cell),"stable after eviction %s"%cell)
-	print("  seed %d, %d trunks, %d changed cells, target %s"%[seed_id,count,changed,trunk])
-	return trunk
-
-
-func energy(m) -> float:
-	var local:Vector3 = m.basis.transposed()*m.spin
-	return .5*(m.mass*m.v.length_squared()+local.dot(m.physics.Inertia*local))
-
-
-func strike(sand,id:int,t:Vector4):
-	var root_pos := Vector3(t.x,t.y,t.z)
-	var m = Machine.Create(sand,id)
-	var axis := Vector3.BACK
-	for direction in [-1.,1.]:
-		m.spawn(Vector2(t.x,t.z))
-		m.basis = Basis.IDENTITY
-		m.spin = Vector3.ZERO
-		var depth:float = m.body_radius+.91*t.w-.075
-		m.p = root_pos+Vector3(depth*direction,.84,-m.body_reach*.74)
-		m.v = Vector3(-6.*direction,0.,5.)
-		var before := energy(m)
-		lab.Resolve(m)
-		expect(m.spin.y*direction>.25 and m.v.x*direction> -5.,"opposite yaw on each side %d"%id)
-		expect(energy(m)<before and m.crash_count==0,"dissipative scrape %d"%id)
-		expect(m.impact>.2,"impact feedback %d"%id)
-	m.spin = Vector3.ZERO
-	m.p = root_pos+Vector3(0.,29.,0.)
-	m.v = axis*24.
-	lab.Resolve(m)
-	expect(m.v==axis*24.,"clear above crown")
-	m.p = root_pos+Vector3(0.,.74,-m.body_reach-m.body_radius-.87*t.w)
-	lab.Resolve(m)
-	expect(m.v.z<0 and m.v.length()<=3 and m.crash_count==1,"hard hit %d"%id)
-	expect(m.physics.CrashVelocity==axis*24.,"release preserves incoming velocity")

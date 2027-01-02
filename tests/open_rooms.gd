@@ -217,7 +217,7 @@ func grid(seed:int):
 			for q in points: spacing=minf(spacing,p.distance_to(q))
 			points.append(p)
 			dry=dry and survey.Depth(g.sand,p)<=.08
-			clear=clear and trees.Clear(g.sand,p,3.)
+			clear=clear and trees.Clear(p,3.)
 		print("  %s: seats at least %.2f m apart, clear %s, dry %s"%[spec.PlaceName(zone),spacing,clear,dry])
 		expect(spacing>6. and clear and dry,"separate, unobstructed grid at "+spec.PlaceName(zone))
 		leave(g)

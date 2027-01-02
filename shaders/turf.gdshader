@@ -149,16 +149,17 @@ void fragment(){
 	ALBEDO=bounded(tint);
 	float cover=1.;
 	if(art.z>0.){
+		float down=clamp(art.y,0.,1.);
 		vec2 dx=dFdx(art.xy)*.6,dy=dFdy(art.xy)*.6;
 		vec3 tuft=vec3(fract(art.x),art.yz);
 		vec4 leaf=textureGrad(sprays,tuft,dx,dy);
 		cover=leaf.a;
-		ALBEDO=spray_pigment(leaf,ALBEDO*(art.z>8.5?.72:1.15),vec3(.150,.122,.052)*(.35+.65*(1.-art.y)));
+		ALBEDO=spray_pigment(leaf,ALBEDO*(art.z>8.5?.72:1.15),vec3(.150,.122,.052)*(.35+.65*(1.-down)));
 		// Grass takes the light as one body. Every card for itself would turn a dark side to a
 		// rider who looks towards the sun.
 		if(merged<1.)NORMAL=unit(mix(spray_normal(tuft,dx,dy,dFdx(VERTEX),dFdy(VERTEX),NORMAL*mix(1.5,3.,smoothstep(.06,.35,merged)),VIEW),ground_up,merged),ground_up);
 		else NORMAL=unit(ground_up,VIEW);
-		ALBEDO=mix(ALBEDO,bounded(ground_tint)*mix(1.4,.55,clamp(art.y,0.,1.)),merged);
+		ALBEDO=mix(ALBEDO,ground_tint*mix(1.4,.55,down),merged);
 	}
 	ALPHA=cover;
 	// A painted tuft that goes loses its thinnest hairs first and stays as tall as it was.

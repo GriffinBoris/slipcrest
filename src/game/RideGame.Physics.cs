@@ -176,6 +176,7 @@ public partial class RideGame
             sand.settle(dt);
             sand.wind_near(riders);
         }
+        Regrow();
         _wakes?.Capture(this);
     }
 

@@ -4,6 +4,7 @@ using GArray = Godot.Collections.Array;
 using GDict = Godot.Collections.Dictionary;
 using System.Globalization;
 using Slipcrest.Simulation.Terrain;
+using Slipcrest.World;
 using static Slipcrest.Runtime.RideCollections;
 
 namespace Slipcrest.Runtime;
@@ -251,8 +252,8 @@ public partial class RideAtlas : RefCounted
             var body = new Vector3(at.X, (float)floor + .7f, at.Y);
             if (!g.inside_area(at) || floor < 1.6 || g.sand.normal(at.X, at.Y, 1.0).Y < .986 ||
                 Island.Share(at.X, at.Y, Simulation.Terrain.Soil.Sand) < .7 ||
-                g.sand.soil.WaterLevel(at.X, at.Y) > floor - .6 || !g.sand.soil.Forest.Clear(at, 3) ||
-                g.landscape.obstacles.Deepest(body, Vector3.Forward, 3, 0).W > 0) continue;
+                g.sand.soil.WaterLevel(at.X, at.Y) > floor - .6 || !Groundwork.Forest.Clear(at, 3) ||
+                !g.landscape.Clear(body, 3)) continue;
             origin = at;
             Prepare(g);
             stranded = _quad;

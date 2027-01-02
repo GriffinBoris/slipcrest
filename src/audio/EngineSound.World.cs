@@ -134,6 +134,14 @@ public partial class EngineSound
         _blown = wave;
     }
 
+    // Trees that break and come down, no matter who rode into them.
+    private void Timber(List<Deadfall.Sound> sounds, Vector3 ear)
+    {
+        foreach (var sound in sounds)
+            Hit(sound.Clip, sound.Gain * Min(1, 10 / ear.DistanceTo(sound.At)), sound.Rate, Bearing(new Vector2(sound.At.X - ear.X, sound.At.Z - ear.Z), 0),
+                sound.Clip >= Clip.Crown0 ? Bus.World : Bus.Body, sound.From);
+    }
+
     private void Event(ref double timer, double dt, Clip clip, double level, double min, double max)
     {
         if (timer == 0) timer = _mix.Between(1, min);

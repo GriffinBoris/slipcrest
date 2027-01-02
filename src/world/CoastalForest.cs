@@ -5,40 +5,65 @@ using static Slipcrest.Simulation.MathEx;
 
 namespace Slipcrest.World;
 
-/// <summary>The survey, collisions and both cameras share an immutable stand.
-/// A cell is independent of visit order, visibility, world origin and peers.</summary>
+/// <summary>Every tree of the woods. The survey of the island says where they stand, so they
+/// are laid out once, and all cameras, riders and trunks share them.</summary>
 internal sealed class CoastalForest
 {
     internal const int Size = 32;
     internal const int Variants = 6;
-    private const int Capacity = 3072;
-    private readonly Dictionary<Vector2I, Tree[]> _stands = [];
-    private readonly Queue<Vector2I> _order = [];
-    private readonly List<Tree> _buffer = new(25);
-    private int _seed;
-    private TerrainField? _ground;
+    /// <summary>How far up its form an alder parts into its limbs.</summary>
+    internal static float Fork(int variant) => variant < 3 ? float.MaxValue : 1.48f + (variant - 3) * .77f;
+    // How far the tip of a pine leans.
+    private static readonly float[] Leans = [1.1027f, .53881f, .89491f];
+    /// <summary>Where the middle of the trunk is so far up a form. None of them is straight.</summary>
+    internal static Vector3 Heart(int variant, float height)
+    {
+        float t = height / 16.4f;
+        return Vector3.Up * height + (variant < 3
+            ? PlantSkin.Direction(.89f * variant) * (Leans[variant] * t * t) + new Vector3(MathF.Sin(7 * t), 0, MathF.Sin(5 * t)) * (.29f * t)
+            : PlantSkin.Direction(.57f * variant) * (.176f * Mathf.Clamp(height / Fork(variant), 0, 1.6f)));
+    }
+    // A cell has so many squares on a side, and at most one tree in each.
+    private const int Side = 5;
+    private readonly Tree[] _trees;
+    private readonly Dictionary<Vector2I, (int First, int Count)> _stands = [];
 
-    internal readonly record struct Tree(Vector3 Foot, float Height, float Width, float Angle, int Variant, float Shade, float Neighbours)
+    /// <summary>A pine or an alder, and the square that it has for itself.</summary>
+    internal readonly record struct Tree(Vector3 Foot, float Height, float Width, float Angle, int Variant, float Shade, float Neighbours, Vector2I Square)
     {
         internal bool Pine => Variant < 3;
-        internal float Radius => Width * (Pine ? .228f : .181f);
-        internal float Length => Height * (Pine ? 16.4f : 10.8f);
         internal Vector2 Point => new(Foot.X, Foot.Z);
+        internal uint Key => Timber.Name(Square);
+        /// <summary>The trunk as it is drawn.</summary>
+        internal Timber.Trunk Trunk => Pine ? new(Foot, Vector3.Up, 16.4f * Height, .228f * Width, .0128f * Width / Height) : new(Foot, Vector3.Up, 10.8f * Height, .181f * Width, .013f * Width / Height);
         internal Transform3D Frame { get; } = new(new Basis(Vector3.Up, Angle).ScaledLocal(new(Width, Height, Width)), Foot);
     }
 
-    internal int Count => _stands.Count;
-
-    internal void Reset(int seed, TerrainField? ground = null)
+    internal CoastalForest(Func<double, double, double> lift)
     {
-        _seed = seed;
-        _ground = ground;
-        _stands.Clear();
-        _order.Clear();
+        const int half = (int)(Island.Half / Size);
+        var rows = new List<Tree>[2 * half];
+        Parallel.For(0, rows.Length, row =>
+        {
+            var trees = rows[row] = [];
+            for (int i = -half; i < half; i++) Survey(new(i, row - half), lift, trees);
+        });
+        _trees = [.. rows.SelectMany(row => row)];
+        for (int i = 0, first = 0; i < _trees.Length; i = first)
+        {
+            var cell = Cell(_trees[i]);
+            while (first < _trees.Length && Cell(_trees[first]) == cell) first++;
+            _stands.Add(cell, (i, first - i));
+        }
     }
 
-    // Scramble only the coordinate and the field seed. Never consume the
-    // simulation's random stream or depend on the order of dictionary entries.
+    private static Vector2I Cell(in Tree tree) => (Vector2I)((Vector2)tree.Square / Side).Floor();
+
+    internal ReadOnlySpan<Tree> Trees => _trees;
+    /// <summary>The trees of a cell.</summary>
+    internal ReadOnlySpan<Tree> At(Vector2I cell) => _stands.TryGetValue(cell, out var stand) ? _trees.AsSpan(stand.First, stand.Count) : [];
+
+    // Scramble only the square and a salt, so that no tree depends on another.
     private static uint Key(int x, int z, int seed)
     {
         var a = unchecked((uint)x * 0x85ebca77 ^ (uint)z * 0xc2b2ae3d ^ (uint)seed * 0x27d4eb2f);
@@ -86,34 +111,21 @@ internal sealed class CoastalForest
         return true;
     }
 
-    internal Tree[] At(Vector2I cell)
+    private static void Survey(Vector2I cell, Func<double, double, double> lift, List<Tree> trees)
     {
-        if (_stands.TryGetValue(cell, out var trees)) return trees;
-        if (_stands.Count == Capacity) _stands.Remove(_order.Dequeue());
-        trees = [.. Survey(cell)];
-        _stands.Add(cell, trees);
-        _order.Enqueue(cell);
-        return trees;
-    }
-
-    /// <summary>The trees of a cell without a place in the cache, valid until the
-    /// next call. The far forms read many thousands of cells once each.</summary>
-    internal List<Tree> Survey(Vector2I cell)
-    {
-        _buffer.Clear();
-        if (Bare(cell)) return _buffer;
-        for (int j = 0; j < 5; ++j)
-            for (int i = 0; i < 5; ++i)
+        if (Bare(cell)) return;
+        for (int j = 0; j < Side; ++j)
+            for (int i = 0; i < Side; ++i)
             {
-                int a = cell.X * 5 + i, b = cell.Y * 5 + j;
-                uint state = Key(a, b, _seed ^ 0x58b8);
+                int a = cell.X * Side + i, b = cell.Y * Side + j;
+                uint state = Key(a, b, 0x58b8);
                 float Next()
                 {
                     state = unchecked(state * 1664525 + 1013904223);
                     return (state >> 8) * (1f / 16777216);
                 }
-                float x = (a + .12f + .76f * Next()) * (Size / 5f);
-                float z = (b + .12f + .76f * Next()) * (Size / 5f);
+                float x = (a + .12f + .76f * Next()) * (Size / (float)Side);
+                float z = (b + .12f + .76f * Next()) * (Size / (float)Side);
                 float habitat = Habitat(x, z);
                 if (Next() >= .86f * habitat || Groundwork.Taken(x, z, 2)) continue;
                 float y = (float)Island.Height(x, z);
@@ -134,58 +146,23 @@ internal sealed class CoastalForest
                 float angle = Next() * Mathf.Tau;
                 float shade = .73f + .55f * Next();
                 // Roots go down into the bed, never over a hollow in it.
-                float seat = y + Min(0, (float)(_ground?.Lift(x, z) ?? 0)) - .02f;
-                _buffer.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade, habitat));
+                float seat = y + Min(0, (float)lift(x, z)) - .02f;
+                trees.Add(new(new Vector3(x, seat, z), height, radial, angle, type, shade, habitat, new(a, b)));
             }
-        return _buffer;
     }
 
+    /// <summary>Whether no tree grows within so many metres, broken or not.</summary>
     internal bool Clear(Vector2 at, float radius)
     {
         var low = (Vector2I)((at - Vector2.One * (radius + .5f)) / Size).Floor();
         var high = (Vector2I)((at + Vector2.One * (radius + .5f)) / Size).Floor();
         for (int j = low.Y; j <= high.Y; ++j)
             for (int i = low.X; i <= high.X; ++i)
-                foreach (var tree in At(new(i, j)))
+                foreach (ref readonly var tree in At(new(i, j)))
                 {
-                    float r = radius + tree.Radius;
+                    float r = radius + tree.Trunk.Radius;
                     if (at.DistanceSquaredTo(tree.Point) < r * r) return false;
                 }
         return true;
-    }
-
-    // Project the vehicle capsule onto the vertical trunk, recomputing
-    // the closest longitudinal point if a jump passes the tip. Flexible
-    // branches, reeds and ferns cannot stop a vehicle.
-    internal Vector4 Contact(Vector3 p, Vector3 axis, double radius, double reach, Vector4 best, out float lever)
-    {
-        lever = float.NaN;
-        float r = (float)(radius + reach + .5);
-        int x1 = Mathf.FloorToInt((p.X + r) / Size), z1 = Mathf.FloorToInt((p.Z + r) / Size);
-        var horizontal = new Vector2(axis.X, axis.Z);
-        float norm = Max(.00001f, horizontal.LengthSquared());
-        for (int j = Mathf.FloorToInt((p.Z - r) / Size); j <= z1; ++j)
-            for (int i = Mathf.FloorToInt((p.X - r) / Size); i <= x1; ++i)
-                foreach (var tree in At(new(i, j)))
-                {
-                    var diff = p - tree.Foot;
-                    if (diff.X * diff.X + diff.Z * diff.Z > r * r) continue;
-                    float t = (float)Clamp(-(diff.X * axis.X + diff.Z * axis.Z) / norm, -reach, reach);
-                    float h = diff.Y + t * axis.Y;
-                    float tip = tree.Length * .73f;
-                    if (h > tip || h < -.38f)
-                    {
-                        h = Clamp(h, -.38f, tip);
-                        t = (float)Clamp(axis.Y * h - diff.Dot(axis), -reach, reach);
-                    }
-                    var offset = diff + axis * t - Vector3.Up * h;
-                    double trunk = tree.Radius * (1 - .59 * Clamp(h / tip, 0, 1));
-                    float overlap = (float)(radius + trunk) - offset.Length();
-                    if (overlap <= best.W) continue;
-                    var normal = offset.LengthSquared() > .00001f ? offset.Normalized() : -axis;
-                    best = new(normal.X, normal.Y, normal.Z, overlap);
-                    lever = t;
-                }
-        return best;
     }
 }

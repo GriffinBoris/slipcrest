@@ -125,6 +125,7 @@ public partial class RideGame : Node
     internal void WaterAt(double time)
     {
         _wakes?.Sync(this, time);
+        Scatter(time);
         ShowLandmarks(time);
         time += sand.sky_offset;
         _ocean?.Display(time);
