@@ -18,14 +18,14 @@ jobs:
     uses: ./.github/workflows/test.yaml
 
   build:
-    uses: GriffinBoris/github-actions/.github/workflows/godot-export.yaml@e44c5c01b16b269b33da8724fe29127cfaa289ae
+    uses: GriffinBoris/github-actions/.github/workflows/godot-export.yaml@v1
     with:
       export_script: tools/ci-export
       artifact_name: slipcrest
 
   steam:
     needs: build
-    uses: GriffinBoris/github-actions/.github/workflows/godot-verify.yaml@e44c5c01b16b269b33da8724fe29127cfaa289ae
+    uses: GriffinBoris/github-actions/.github/workflows/godot-verify.yaml@v1
     with:
       runner: ubuntu-24.04
       artifact_name: slipcrest
@@ -33,7 +33,7 @@ jobs:
 
   mac:
     needs: build
-    uses: GriffinBoris/github-actions/.github/workflows/godot-verify.yaml@e44c5c01b16b269b33da8724fe29127cfaa289ae
+    uses: GriffinBoris/github-actions/.github/workflows/godot-verify.yaml@v1
     with:
       runner: macos-15
       artifact_name: slipcrest
@@ -41,7 +41,7 @@ jobs:
 
   windows:
     needs: build
-    uses: GriffinBoris/github-actions/.github/workflows/godot-verify.yaml@e44c5c01b16b269b33da8724fe29127cfaa289ae
+    uses: GriffinBoris/github-actions/.github/workflows/godot-verify.yaml@v1
     with:
       runner: windows-2022
       artifact_name: slipcrest
