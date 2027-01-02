@@ -75,6 +75,58 @@ func step(a, b, left: Array, right: Array) -> bool:
 	return sync_pair(a, b)
 
 
+# A host and its guest on the same ground.
+func make_pair(hosts: int, guests: int) -> Array:
+	var a = make_player(hosts)
+	var b = make_player(guests)
+	a.session.link.hosting = true
+	a.session.link.theirs = b.session.link.mine
+	b.session.link.theirs = a.session.link.mine
+	a.session.begin(a)
+	b.session.begin(b)
+	return [a, b]
+
+
+func cruise(m, speed: float) -> Array:
+	return [clampf(.3 + (speed - m.v.length()) * .35, 0., 1.), 0., 0., 0., 0., false]
+
+
+# The guest plays ahead of its host, over wires that deliver late and by turns. Both are asked at
+# every tick what they do. Returns whether all of it arrived, and how far the guest was set right.
+func ride_ahead(a, b, ticks: int, host: Callable, guest: Callable) -> Dictionary:
+	var stream = b.session.link.soil
+	var poses := []
+	var inputs := []
+	var ground := []
+	var sent := 0
+	var worst := 0.
+	var valid := true
+	for t in ticks:
+		var input: Array = guest.call(t)
+		b.advance(DT, [input])
+		if t % 4 == 0 and t % 68 != 0:
+			inputs.append([t + [5, 3, 8, 4][(t / 4) % 4], b.session.prediction.append_history(RideStateApi.request(input, 0, 0, stream))])
+		while inputs and inputs[0][0] <= t:
+			a.session._request(a, inputs.pop_front()[1], Time.get_ticks_msec())
+		a.advance(DT, [host.call(t)])
+		if t % 2 == 0:
+			while ground and ground[0][0] <= t:
+				var n: int = ground.pop_front()[1]
+				valid = valid and stream.receive(n, a.sand.history[n])
+			valid = valid and stream.pump(b.sand, 2. * DT)
+		if a.sand.batches > sent:
+			sent += 1
+			a.session.link.soil.sent = sent
+			ground.append([t + [6, 13, 3, 5][sent % 4], sent])
+		if t % 5 == 0 and t % 85 != 55:
+			poses.append([t + [5, 10, 4, 7, 4][(t / 5) % 5], RideStateApi.snapshot(a.session.pair(a), a.tow, b.session.link.mine, 0, 0, 0, a.session.prediction.ack, a.sand.ticks)])
+		while poses and poses[0][0] <= t:
+			var old: Vector3 = b.riders[0].p
+			b.session._snapshot(b, poses.pop_front()[1], roundi((t + 1) * DT * 1000.))
+			if t > 40: worst = maxf(worst, old.distance_to(b.riders[0].p))
+	return {"worst": worst, "valid": valid}
+
+
 func matches(a: Terrain, b: Terrain) -> bool:
 	if a.ticks != b.ticks or a.tiles.size() != b.tiles.size() or a.grains.state != b.grains.state:
 		return false

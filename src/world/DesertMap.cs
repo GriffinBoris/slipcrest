@@ -132,7 +132,7 @@ public partial class DesertMap : RefCounted
         return Island.Share(p.X, p.Y, Soil.Sand) > .5 && shore && Island.Height(p.X, p.Y) < 34 && chance < .4 ? GROVE : null;
     }
 
-    public void populate(DesertSite site, Sand terrain)
+    public void populate(DesertSite site)
     {
         var rng = new RandomNumberGenerator { Seed = (ulong)site.seed_id };
         var p = site.center;
@@ -143,33 +143,41 @@ public partial class DesertMap : RefCounted
             {
                 var q = p + new Vector2(i * 10, rng.RandfRange(-1, 1)).Rotated((float)-site.yaw);
                 // Neighbours open toward each other.
-                _add(site, terrain, i % 2 == 0 ? "tent" : "shelter", q, site.yaw + (i % 2 == 0 ? Math.PI : 0), 1);
+                _add(site, i % 2 == 0 ? "tent" : "shelter", q, site.yaw + (i % 2 == 0 ? Math.PI : 0), 1);
             }
-            _add(site, terrain, "mast", p + new Vector2(-6, 2), site.yaw, 1);
-            _add(site, terrain, "lamp", p + new Vector2(-6, 2), site.yaw, 1);
+            _add(site, "mast", p + new Vector2(-6, 2), site.yaw, 1);
+            _add(site, "lamp", p + new Vector2(-6, 2), site.yaw, 1);
         }
         else if (site.style is GROVE or STEPPE)
         {
             bool grove = site.style == GROVE;
             for (int i = 0; i < (grove ? rng.RandiRange(5, 11) : rng.RandiRange(1, 4)); i++)
-                _add(site, terrain, grove ? "palm" : "tree", p + Vector2.FromAngle(Turn()) * Mathf.Sqrt(i) * (grove ? 6 : 11), Turn(), rng.RandfRange(.68f, 1.32f));
+                _add(site, grove ? "palm" : "tree", p + Vector2.FromAngle(Turn()) * Mathf.Sqrt(i) * (grove ? 6 : 11), Turn(), rng.RandfRange(.68f, 1.32f));
         }
         // Strewn lays out its stones.
         if (site.style == SCREE) return;
         for (int i = 0; i < rng.RandiRange(4, 12); i++)
-            _add(site, terrain, "bush", p + Vector2.FromAngle(Turn()) * rng.RandfRange(10, 34), Turn(), rng.RandfRange(.43f, 1.61f));
+            _add(site, "bush", p + Vector2.FromAngle(Turn()) * rng.RandfRange(10, 34), Turn(), rng.RandfRange(.43f, 1.61f));
     }
 
-    /// <summary>Every site of broken rock on the island with its number: one large block and
-    /// smaller ones around it.</summary>
+    // Every site of the island has a number.
+    private const int Side = 32, Cells = Side * Side;
+    private static int Number(Vector2I key) => key.Y == Named ? Cells + key.X : (key.Y + Side / 2) * Side + key.X + Side / 2;
+
+    private static IEnumerable<(int Number, DesertSite Site)> All(DesertMap map)
+    {
+        for (int n = 0; n < Cells + Places.All.Length; n++)
+            if (map.locate(n < Cells ? new(n % Side - Side / 2, n / Side - Side / 2) : new(n - Cells, Named)) is { } site) yield return (n, site);
+    }
+
+    /// <summary>Every site of broken rock with its number: one large block and smaller ones
+    /// around it.</summary>
     internal static IEnumerable<(int Site, Vector2 Center, List<Transform3D> Stones)> Breaks()
     {
         var map = new DesertMap { world_seed = 0 };
-        const int side = 32, cells = side * side;
-        for (int n = 0; n < cells + Places.All.Length; n++)
+        foreach (var (n, site) in All(map))
         {
-            var key = n < cells ? new Vector2I(n % side - side / 2, n / side - side / 2) : new(n - cells, Named);
-            if (map.locate(key) is not { style: SCREE } site) continue;
+            if (site.style != SCREE) continue;
             var rng = new RandomNumberGenerator { Seed = (ulong)site.seed_id };
             var stones = new List<Transform3D>();
             for (int i = 0; i < rng.RandiRange(5, 14); i++)
@@ -179,31 +187,43 @@ public partial class DesertMap : RefCounted
                 double slope = Grade(p);
                 if (!Dry(p) || map.@protected(p) || slope > 1.1 || Rock(p) < .2) continue;
                 var point = new Vector3(p.X, (float)(Groundwork.Ground(p.X, p.Y) - size * (.1 + .18 * slope)), p.Y);
-                stones.Add(new(Level(p, yaw, Groundwork.Ground).Scaled(Vector3.One * size), point));
+                stones.Add(new(Level(p, yaw).Scaled(Vector3.One * size), point));
             }
             yield return (n, site.center, stones);
         }
     }
 
-    // Turned by an angle and as steep as the ground.
-    private static Basis Level(Vector2 p, float yaw, Func<double, double, double> ground)
+    /// <summary>Everything that grows at the sites, by its name.</summary>
+    internal static IEnumerable<(uint Key, string Kind, Transform3D Pose)> Plants()
     {
+        var map = new DesertMap { world_seed = 0 };
+        foreach (var (_, site) in All(map))
+        {
+            map.populate(site);
+            foreach (var (kind, pose, key) in site.Landmarks)
+                if (key != 0) yield return (key, kind, pose);
+        }
+    }
+
+    // Turned by an angle and as steep as the ground.
+    private static Basis Level(Vector2 p, float yaw)
+    {
+        Func<double, double, double> ground = Groundwork.Ground;
         var normal = new Vector3((float)(ground(p.X - 3, p.Y) - ground(p.X + 3, p.Y)), 6, (float)(ground(p.X, p.Y - 3) - ground(p.X, p.Y + 3))).Normalized();
         return new Basis(new Quaternion(Vector3.Up, normal)) * new Basis(Vector3.Up, yaw);
     }
 
-    public void _add(DesertSite site, Sand terrain, string kind, Vector2 p, double yaw, double size)
+    public void _add(DesertSite site, string kind, Vector2 p, double yaw, double size)
     {
         bool plant = kind is "tree" or "palm" or "bush";
         if (!Dry(p) || @protected(p) || Grade(p) > (plant ? .6 : .4)) return;
-        var point = new Vector3(p.X, (float)terrain.@base(p.X, p.Y), p.Y);
-        var frame = plant || kind is "mast" or "lamp" ? new Basis(Vector3.Up, (float)yaw) : Level(p, (float)yaw, terrain.@base);
+        var point = new Vector3(p.X, (float)Groundwork.Ground(p.X, p.Y), p.Y);
+        var frame = plant || kind is "mast" or "lamp" ? new Basis(Vector3.Up, (float)yaw) : Level(p, (float)yaw);
         if (plant) point.Y -= .06f;
         var pose = new Transform3D(frame.Scaled(Vector3.One * (float)size), point);
-        site.Landmarks.Add((kind, pose));
+        site.Landmarks.Add((kind, pose, plant && world_seed == 0 ? Timber.Name(Number(site.key), site.Landmarks.Count) : 0));
         // The renderer and these contact spheres share one placement, even without a GPU.
-        if (kind is "tree" or "palm") Sphere(new(0, .67f, 0), .3);
-        else if (kind == "mast")
+        if (kind == "mast")
             for (int i = 0; i < 9; i++) Sphere(new(0, i + .5f, 0), 1.1 - .07 * i);
         else if (kind is "tent" or "shelter")
             for (int i = -1; i <= 1; i++) Sphere(new(0, 1, 1.5f * i), 1.55);
@@ -242,7 +262,7 @@ public partial class DesertMap : RefCounted
             if (Sites.ContainsKey(key)) continue;
             if (locate(key) is { } site && distance_sq(site.center, eyes) < RANGE * RANGE)
             {
-                populate(site, terrain);
+                populate(site);
                 Sites[key] = site;
             }
         }
@@ -273,6 +293,10 @@ public partial class DesertMap : RefCounted
         }
         refresh(terrain, eyes);
     }
+
+    /// <summary>Whether nothing that stands at the sites is within so many metres.</summary>
+    internal bool Clear(Vector3 at, float reach) => obstacles.Deepest(at, Vector3.Forward, reach, 0).W <= 0
+        && !Sites.Values.Any(site => site.Landmarks.Any(thing => thing.Kind is "palm" or "tree" && thing.Pose.Origin.DistanceTo(at) < reach + .5f));
 
     public void contact(Machine m)
     {

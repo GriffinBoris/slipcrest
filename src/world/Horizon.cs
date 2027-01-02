@@ -10,7 +10,7 @@ namespace Slipcrest.World;
 internal sealed class Horizon
 {
     internal const int Cell = (int)DesertMap.CELL;
-    internal readonly record struct Stop(Vector2 Center, List<(string Kind, Transform3D Pose)> Props);
+    internal readonly record struct Stop(Vector2 Center, List<(string Kind, Transform3D Pose, uint Key)> Props);
     private readonly DesertMap _map = new();
     private readonly Dictionary<Vector2I, List<Stop>> _cells = [];
 
@@ -31,7 +31,7 @@ internal sealed class Horizon
     private void Add(Sand world, List<Stop> stops, Vector2I key)
     {
         if (_map.locate(key) is not { } site) return;
-        _map.populate(site, world);
+        _map.populate(site);
         stops.Add(new(site.center, site.Landmarks));
     }
 
@@ -39,11 +39,12 @@ internal sealed class Horizon
     internal void Grow(Sand world, Vector2I cell, bool trees, PlantList into)
     {
         foreach (var stop in At(world, cell))
-            foreach (var (kind, pose) in stop.Props)
+            foreach (var (kind, pose, name) in stop.Props)
             {
                 if (kind is not ("palm" or "tree" or "bush") || trees != (kind != "bush")) continue;
                 float key = Mathf.PosMod(pose.Origin.X * .37f + pose.Origin.Z * .73f, 1);
-                into.Add(pose, Colors.White, DesertPlants.Form(kind), 0, DesertPlants.Near(kind), trees ? 1700 + 400 * key : 330 + 270 * key);
+                float far = trees ? 1700 + 400 * key : 330 + 270 * key;
+                into.Add(pose, Colors.White, DesertPlants.Form(kind), 0, DesertPlants.Near(kind), Rubble.Stands(world.soil.Rubble, name) ? far : PlantBlocks.Gone);
             }
     }
 }

@@ -16,23 +16,28 @@ varying float above;
 varying flat float kind;
 varying flat vec3 soil;
 varying flat float own;
+varying flat float cut;
 varying float wear;
 varying vec3 cloudy;
 
 void vertex(){
 	// Alpha has a bit for each fragment that is gone. Below zero it is the number of the
-	// only one that is left, with the grain of its old place behind the point.
+	// only one that is left, with the grain of its old place behind the point. From 32 on it
+	// is the height where a trunk broke, in steps of a 64th of a metre.
 	int part=int(UV2.x+.5);
 	float lost=INSTANCE_CUSTOM.a;
 	kind=float(part&31);
 	part>>=5;
-	if(lost<0.?part!=int(-lost)-1:(int(lost+.5)>>part&1)==1)VERTEX=vec3(0.);
+	int only=int(-lost)-1;
+	cut=float(only-32)/64.;
+	if(lost<0.?part!=only && only<32:(int(lost+.5)>>part&1)==1)VERTEX=vec3(0.);
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	own=fract(lost<0.?-lost:dot(MODEL_MATRIX[3].xz,vec2(.7131,.3917)));
 	float size=length(MODEL_MATRIX[1].xyz);
 	// The scan keeps its scale on every size of the same block.
 	local=VERTEX*size+own*vec3(17.,31.,23.);
 	above=VERTEX.y*size;
+	cut*=size;
 	facing=NORMAL;
 	wear=UV2.y;
 	soil=INSTANCE_CUSTOM.rgb;
@@ -43,6 +48,7 @@ void vertex(){
 }
 
 void fragment(){
+	if(cut>0. && above<cut+.16*abs(fract(UV.x*7.)*2.-1.)+.10*abs(fract(UV.x*17.+.3)*2.-1.)-.08)discard;
 	int k=int(kind+.5);
 	vec3 up=mat3(INV_VIEW_MATRIX)*NORMAL;
 	vec3 tint=COLOR.rgb*2.;

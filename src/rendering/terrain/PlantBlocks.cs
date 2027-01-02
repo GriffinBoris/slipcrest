@@ -77,6 +77,10 @@ internal sealed class PlantList
         return batch;
     }
 
+    /// <summary>Upload the same plants once more after some of them have changed.</summary>
+    internal void Renew(MultiMesh batch, int from) =>
+        RenderingServer.MultimeshSetBuffer(batch.GetRid(), _data.AsSpan(from * Stride, batch.InstanceCount * Stride));
+
     internal void Clear()
     {
         Count = 0;
@@ -93,6 +97,9 @@ internal sealed class PlantList
 internal sealed class PlantBlocks(int cell, int side, float range, float soon, int cost, bool trees, Action<Vector2I, PlantList> grow)
 {
     internal const int Budget = 20;
+    /// <summary>The range of a tree that something broke. It keeps its row, so a square never
+    /// changes its length.</summary>
+    internal const float Gone = .001f;
     internal readonly float Range = range, Soon = soon;
     // Lists that no square is filling. Their buffers serve the next ones.
     private static readonly Stack<PlantList> Spare = [];
@@ -182,6 +189,24 @@ internal sealed class PlantBlocks(int cell, int side, float range, float soon, i
         block.Late = plants.Batch(_shape, early, plants.Count);
         Return(block);
         return used;
+    }
+
+    /// <summary>Grow the square around a place again, where a tree broke or has grown back.</summary>
+    internal void Renew(Vector2 at)
+    {
+        var key = (Vector2I)(at / Size).Floor();
+        if (!_blocks.TryGetValue(key, out var block)) return;
+        if (!Ready(block))
+        {
+            block.Plants?.Clear();
+            block.Next = 0;
+            return;
+        }
+        var plants = Spare.Count > 0 ? Spare.Pop() : new();
+        for (int i = 0; i < side * side; i++) grow(key * side + new Vector2I(i % side, i / side), plants);
+        if (block.Late is { } late) plants.Renew(late, plants.Partition(Soon));
+        plants.Clear();
+        Spare.Push(plants);
     }
 
     internal bool Ready(Block block) => block.Next == side * side;
