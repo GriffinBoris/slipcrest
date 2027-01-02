@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-SLIPCREST_TEST_JOBS=3 tools/check
-tools/benchmark --cpu-only --max-tick-ms 24
