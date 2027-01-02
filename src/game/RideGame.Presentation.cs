@@ -40,6 +40,7 @@ public partial class RideGame
         atlas.Sync();
         slough.sync(sand, riders, dt);
         hunt.render(this);
+        ShowDeadfall(dt);
         if (life != null && !training && @event.kind == RideEvents.FREE)
         {
             life.sync(this);

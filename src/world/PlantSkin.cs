@@ -113,9 +113,8 @@ internal sealed class PlantSkin(int seed)
     /// rises out of the ground, climbs the trunk and fades into it. `soil` is
     /// the colour that creeps up from the ground.</summary>
     internal void Bole(Func<float, Vector3> center, Func<float, float> girth, ReadOnlySpan<float> heights, int roots, float reach,
-        Color bark, float layer, float repeat, Color moss, Color soil)
+        Color bark, float layer, float repeat, Color moss, Color soil, int sides = 44)
     {
-        const int sides = 44;
         float radius = girth(.5f), turn = Range(0, Tau), wrap = MathF.Max(1, Round(Tau * radius / repeat));
         Span<Vector3> root = stackalloc Vector3[roots]; // angle, reach, width
         for (int i = 0; i < roots; i++) root[i] = new(turn + (i + Range(-.27f, .27f)) * Tau / roots, reach * Range(.36f, 1), Range(.17f, .27f));

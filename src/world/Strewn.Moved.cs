@@ -39,7 +39,7 @@ public partial class Strewn
     private readonly Dictionary<int, Heap> _heaps = [];
     private readonly List<Vector3> _eyes = [];
     private Rubble? _rubble;
-    private int _told, _seen;
+    private int _seen;
 
     /// <summary>Draw whatever has left its place where it is now.</summary>
     internal void Show(Rubble? rubble, ReadOnlySpan<Vector3> eyes)
@@ -53,16 +53,20 @@ public partial class Strewn
             if (old.Count > 0)
                 foreach (var piece in _pieces)
                     if (old.Contains(piece.Key)) Leave(piece);
-            (_rubble, _told, _seen) = (rubble, 0, 0);
+            (_rubble, _seen) = (rubble, 0);
         }
         if (rubble == null) return;
-        for (; _told < rubble.Stones.Length; _told++)
-        {
-            ref readonly var body = ref rubble.Solids.Bodies[rubble.Stones[_told].Body];
-            var piece = _pieces[body.Piece];
-            _lost[piece.Key] = _lost.GetValueOrDefault(piece.Key) | 1 << Piece.Part(body.Key);
-            Leave(piece);
-        }
+        if (rubble.Changes != _seen)
+            foreach (ref readonly var stone in rubble.Stones)
+            {
+                ref readonly var body = ref rubble.Solids.Bodies[stone.Body];
+                if (Timber.Grew(body.Key)) continue;
+                var piece = _pieces[body.Piece];
+                int lost = _lost.GetValueOrDefault(piece.Key), now = body.Wood == null ? lost | 1 << Piece.Part(body.Key) : rubble.Stands(stone.Body) ? 0 : 1;
+                if (now == lost) continue;
+                _lost[piece.Key] = now;
+                Leave(piece);
+            }
         changed |= rubble.Moving > 0 || rubble.Changes != _seen || eyes.Length != _eyes.Count;
         for (int i = 0; i < eyes.Length && !changed; i++) changed = eyes[i].DistanceSquaredTo(_eyes[i]) > Step * Step;
         if (!changed) return;
@@ -73,6 +77,7 @@ public partial class Strewn
         foreach (ref readonly var stone in rubble.Stones)
         {
             ref readonly var body = ref rubble.Solids.Bodies[stone.Body];
+            if (Timber.Grew(body.Key) || rubble.Stands(stone.Body)) continue;
             var piece = _pieces[body.Piece];
             float reach = Range(_shapes[piece.Shape], piece.Size) + Step;
             bool near = false;
@@ -82,7 +87,9 @@ public partial class Strewn
             var at = piece.Pose.Origin;
             // Its grain stays what it was at the old place.
             float own = Mathf.PosMod(at.X * .7131f + at.Z * .3917f, 1);
-            Gather(piece.Shape).Add(turn * piece.Pose.Basis, stone.At + turn * (at - body.Pose.Origin), piece.Ground with { A = -(Piece.Part(body.Key) + 1 + .999f * own) });
+            // A trunk has one fragment, and its number says how high up it broke.
+            int number = body.Wood == null ? Piece.Part(body.Key) : 32 + (int)(64 * Timber.Break(rubble.Solids, stone.Body) / piece.Size);
+            Gather(piece.Shape).Add(turn * piece.Pose.Basis, stone.At + turn * (at - body.Pose.Origin), piece.Ground with { A = -(number + 1 + .999f * own) });
         }
         foreach (var heap in _heaps.Values) heap.Commit();
     }

@@ -39,11 +39,13 @@ internal static class Groundwork
         var solids = new LandmarkSolids();
         foreach (var block in Built.Value.Blocks) solids.Add(block);
         Strewn.Block(Loose.Value.Model, Loose.Value.Fragments, Loose.Value.Pieces, solids);
-        foreach (ref readonly var tree in Forest.Trees) Timber.Plant(solids, tree.Key, -1, tree.Trunk, tree.Pine ? Timber.Pine : Timber.Alder);
-        foreach (var (key, kind, pose) in Runtime.DesertMap.Plants()) Timber.Plant(solids, key, kind, pose);
+        for (int i = 0; i < Forest.Trees.Length; i++)
+            if (Forest.Trees[i] is var tree) Timber.Plant(solids, tree.Key, i, tree.Trunk, tree.Pine ? Timber.Pine : Timber.Alder);
+        for (int i = 0; i < Plants.Count; i++) Timber.Plant(solids, Plants[i].Key, i, Plants[i].Kind, Plants[i].Pose);
         solids.Settle();
         return solids;
     });
+    private static readonly Lazy<List<(uint Key, string Kind, Transform3D Pose)>> Planted = new(() => [.. Runtime.DesertMap.Plants()]);
 
     /// <summary>The ground that landmarks stand on, without its finest relief.</summary>
     internal static double Ground(double x, double z) => Field.Base(x, z);
@@ -52,6 +54,8 @@ internal static class Groundwork
 
     internal static LandmarkSolids Solids => All.Value;
     internal static CoastalForest Forest => Woods.Value;
+    /// <summary>What grows at the sites and can be ridden down.</summary>
+    internal static List<(uint Key, string Kind, Transform3D Pose)> Plants => Planted.Value;
     internal static (LandmarkModel Model, Fragment[][] Fragments, List<Strewn.Piece> Pieces) Pieces => Loose.Value;
     internal static IEnumerable<(Landmarks.Site Site, LandmarkModel Model, Passage? Passage)> Sites =>
         Models.Value.Select(entry => (entry.Site, entry.Model, Tunnel(entry.Site.Model)));

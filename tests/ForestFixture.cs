@@ -6,15 +6,21 @@ namespace Slipcrest.Runtime;
 
 public partial class ForestFixture : RefCounted
 {
+    /// <summary>In the order that ForestView and Deadfall count on.</summary>
     public static MeshLibrary Forms()
     {
+        ArrayMesh[] forms =
+        [
+            .. Enumerable.Range(0, CoastalForest.Variants).Select(i => StandMeshes.Tree(i)),
+            .. Enumerable.Range(4, 4).Select(StandMeshes.Cover), StandMeshes.Brush(false), StandMeshes.Brush(true),
+            .. Enumerable.Range(0, CoastalForest.Variants).Select(i => StandMeshes.Tree(i, true)),
+            StandMeshes.Break(true), StandMeshes.Break(false), StandMeshes.Stave(), StandMeshes.Twig(true), StandMeshes.Twig(false)
+        ];
         var result = new MeshLibrary();
-        const int count = CoastalForest.Variants;
-        for (int i = 0; i < count + 6; ++i)
+        for (int i = 0; i < forms.Length; i++)
         {
             result.CreateItem(i);
-            result.SetItemMesh(i, i < count ? StandMeshes.Tree(i) :
-                i < count + 4 ? StandMeshes.Cover(4 + i - count) : StandMeshes.Brush(i == count + 5));
+            result.SetItemMesh(i, forms[i]);
         }
         return result;
     }

@@ -146,21 +146,15 @@ internal sealed class LandmarkSolids
     /// <summary>Whether this is only what is left of a tree.</summary>
     internal bool Left(int body) => _bodies[body] is { Wood: not null, Key: var key } && (key & 1) != 0;
 
-    private Dictionary<uint, int>? _names;
-    /// <summary>The body of a name. Only a ride with others asks for it.</summary>
-    internal bool Find(uint key, out int body)
-    {
-        if (_names == null)
-        {
-            _names = new(_bodies.Count);
-            for (int i = 0; i < _bodies.Count; i++) _names.TryAdd(_bodies[i].Key, i);
-        }
-        return _names.TryGetValue(key, out body);
-    }
+    private readonly Dictionary<uint, int> _names = [];
+    /// <summary>The body of a name.</summary>
+    internal bool Find(uint key, out int body) => _names.TryGetValue(key, out body);
 
     /// <summary>Sort the solids into squares once all of them stand.</summary>
     internal void Settle()
     {
+        _names.EnsureCapacity(_bodies.Count);
+        for (int i = 0; i < _bodies.Count; i++) _names.TryAdd(_bodies[i].Key, i);
         var squares = new Dictionary<(int, int), List<int>>();
         for (int i = 0; i < _blocks.Count; i++)
         {

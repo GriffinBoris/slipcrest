@@ -130,7 +130,8 @@ public partial class Strewn : Node3D
         private const int Parts = 5, Wide = 11;
         internal static uint Name(int rule, int i, int j) =>
             (((uint)rule << Wide | (uint)(i + (1 << Wide - 1)) & (1 << Wide) - 1) << Wide | (uint)(j + (1 << Wide - 1)) & (1 << Wide) - 1) << Parts;
-        internal static Rule Rule(uint key) => Rules[key >> 2 * Wide + Parts];
+        internal static int Number(uint key) => (int)(key >> 2 * Wide + Parts);
+        internal static Rule Rule(uint key) => Rules[Number(key)];
         internal static int Part(uint key) => (int)(key & (1 << Parts) - 1);
     }
 

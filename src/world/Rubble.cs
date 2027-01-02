@@ -125,9 +125,11 @@ internal sealed partial class Rubble(SandSimulation sand, LandmarkSolids solids)
     /// <summary>Whether this is a tree that stands where it grew.</summary>
     internal bool Stands(int body) => solids.Bodies[body].Wood != null && !_gone[solids.Root(body)];
     /// <summary>The same by its name. What has no body stands for good.</summary>
-    internal bool Stands(uint key) => !solids.Find(key, out int body) || Stands(body);
-    // A tree that was set down there has taken root again.
-    private bool Grows(in Stone stone) => solids.Bodies[stone.Body] is { Wood: not null } body && !stone.Moves && stone.At == body.Pose.Origin;
+    internal static bool Stands(Rubble? rubble, uint key) => rubble == null || rubble._stones.Count == 0 || !rubble.Solids.Find(key, out int body) || rubble.Stands(body);
+    /// <summary>Whether it lies exactly where it was laid out. A tree that was set down there has
+    /// taken root again.</summary>
+    internal bool Laid(in Stone stone) => !stone.Moves && stone.At == solids.Bodies[stone.Body].Pose.Origin && !solids.Left(stone.Body);
+    private bool Grows(in Stone stone) => solids.Bodies[stone.Body].Wood != null && Laid(stone);
 
     /// <summary>A machine has pushed it, while its weight had already made it faster by a fall.
     /// What hardly moved stays where it is.</summary>

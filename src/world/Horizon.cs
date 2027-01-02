@@ -39,11 +39,12 @@ internal sealed class Horizon
     internal void Grow(Sand world, Vector2I cell, bool trees, PlantList into)
     {
         foreach (var stop in At(world, cell))
-            foreach (var (kind, pose, _) in stop.Props)
+            foreach (var (kind, pose, name) in stop.Props)
             {
                 if (kind is not ("palm" or "tree" or "bush") || trees != (kind != "bush")) continue;
                 float key = Mathf.PosMod(pose.Origin.X * .37f + pose.Origin.Z * .73f, 1);
-                into.Add(pose, Colors.White, DesertPlants.Form(kind), 0, DesertPlants.Near(kind), trees ? 1700 + 400 * key : 330 + 270 * key);
+                float far = trees ? 1700 + 400 * key : 330 + 270 * key;
+                into.Add(pose, Colors.White, DesertPlants.Form(kind), 0, DesertPlants.Near(kind), Rubble.Stands(world.soil.Rubble, name) ? far : PlantBlocks.Gone);
             }
     }
 }

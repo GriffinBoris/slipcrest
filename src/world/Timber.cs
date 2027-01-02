@@ -31,14 +31,20 @@ internal static class Timber
     // themselves in, so that everybody can ride over them.
     internal const float Lying = .2f;
     // How deep the roots go that hold a tree while it goes over, and how high its stump is.
-    private const float Roots = .25f, Stump = .1f;
+    private const float Roots = .25f;
+    internal const float Stump = .1f;
     // Above this share of a trunk there are only twigs and leaves.
     private const float Stiff = .7f;
 
+    // Rules that Strewn does not have.
+    private const int Site = 30, Woods = 31;
     /// <summary>The name of a tree of the woods after its square.</summary>
-    internal static uint Name(Vector2I square) => Strewn.Piece.Name(31, square.X, square.Y);
+    internal static uint Name(Vector2I square) => Strewn.Piece.Name(Woods, square.X, square.Y);
     /// <summary>The name of something that grows at a site.</summary>
-    internal static uint Name(int site, int number) => Strewn.Piece.Name(30, number, site - 1024);
+    internal static uint Name(int site, int number) => Strewn.Piece.Name(Site, number, site - 1024);
+    internal static bool Wild(uint key) => Strewn.Piece.Number(key) == Woods;
+    /// <summary>Whether it grew there. The dead trunks of a swamp are laid out with the driftwood.</summary>
+    internal static bool Grew(uint key) => Strewn.Piece.Number(key) >= Site;
 
     /// <summary>Plant a tree: its stump, the whole of it, and what would be left above the place where it bursts.</summary>
     internal static void Plant(LandmarkSolids solids, uint key, int piece, in Trunk trunk, Wood wood)
@@ -53,17 +59,17 @@ internal static class Timber
     }
 
     /// <summary>Plant what grows at a site, in the shape that DesertPlants gives it.</summary>
-    internal static void Plant(LandmarkSolids solids, uint key, string kind, in Transform3D pose)
+    internal static void Plant(LandmarkSolids solids, uint key, int piece, string kind, in Transform3D pose)
     {
         float size = pose.Basis.Column0.Length();
-        if (kind == "palm") Plant(solids, key, -1, new(pose.Origin, Vector3.Up, 7.6f * size, .235f * size, .022f), Palm);
-        else if (kind == "tree") Plant(solids, key, -1, new(pose.Origin, Vector3.Up, 4 * size, .27f * size, .04f), Thorn);
+        if (kind == "palm") Plant(solids, key, piece, new(pose.Origin, Vector3.Up, 7.6f * size, .235f * size, .022f), Palm);
+        else if (kind == "tree") Plant(solids, key, piece, new(pose.Origin, Vector3.Up, 4 * size, .27f * size, .04f), Thorn);
         else
         {
             // A bush is as wide as it is high while it stands. Once it lies, its stems are in nobody's way.
             var bush = new Trunk(pose.Origin, Vector3.Up, .9f * size, .36f * size, 0);
-            Lay(solids, key, -1, bush, Bush, 0, [Rod(bush, 0, bush.Length)]);
-            Lay(solids, key | 1, -1, bush, Bush, 0, [Rod(bush with { Radius = Twig }, 0, bush.Length)]);
+            Lay(solids, key, piece, bush, Bush, 0, [Rod(bush, 0, bush.Length)]);
+            Lay(solids, key | 1, piece, bush, Bush, 0, [Rod(bush with { Radius = Twig }, 0, bush.Length)]);
         }
     }
 
@@ -79,6 +85,19 @@ internal static class Timber
 
     /// <summary>How far up a trunk bursts.</summary>
     internal static float Cut(in Trunk trunk, Wood wood) => Min(wood.Burst, .6f * trunk.Length);
+
+    /// <summary>A trunk after the solids of its tree, up to where it bursts.</summary>
+    internal static Trunk Read(LandmarkSolids solids, int tree)
+    {
+        ref readonly var body = ref solids.Bodies[tree];
+        var (low, foot) = (solids.Blocks[body.First + body.Count - 2], solids.Blocks[body.First + body.Count - 1]);
+        var up = foot.Turn.Y;
+        float cut = 2 * (foot.Half.Y + foot.Radius) - Roots, middle = cut + low.Half.Y + low.Radius;
+        return new(foot.At + up * (Roots - foot.Half.Y - foot.Radius), up, cut, foot.Radius, (foot.Radius - low.Radius) / middle);
+    }
+
+    /// <summary>How high up a tree broke that no longer stands.</summary>
+    internal static float Break(LandmarkSolids solids, int body) => solids.Left(body) ? Read(solids, body - 1).Length : Stump;
 
     // A rod between two heights, as thick as the trunk is in its middle.
     private static LandmarkSolids.Block Rod(in Trunk trunk, float low, float high)

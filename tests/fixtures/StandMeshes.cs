@@ -4,20 +4,23 @@ using static System.MathF;
 
 namespace Slipcrest.Rendering.Terrain;
 
-/// <summary>Six reusable, metre-scale coastal tree forms and the plants under
-/// them. tools/stand_bake.gd draws the far form of each from these meshes.</summary>
+/// <summary>Six reusable, metre-scale coastal tree forms, the plants under them, and what
+/// is left of a tree that breaks. tools/stand_bake.gd draws the far form of each tree and
+/// plant from these meshes.</summary>
 internal sealed class StandMeshes
 {
     // Layers of sprigs.png, and the codes of the surfaces without a spray.
-    private const int Spruce = 0, Broad = 2, Fern = 7, AlderBark = -1, PineBark = -2, Blade = -3;
+    private const int Spruce = 0, Broad = 2, Fern = 7, AlderBark = -1, PineBark = -2, Blade = -3, Wood = -4;
     private readonly PlantSkin _skin;
     private readonly int _variant;
-    private readonly bool _pine;
+    private readonly bool _pine, _light;
+    private int _sprays;
 
-    private StandMeshes(int variant)
+    private StandMeshes(int variant, bool light = false)
     {
         _variant = variant;
         _pine = variant < 3;
+        _light = light;
         _skin = new(60154 + 374 * variant);
     }
 
@@ -31,16 +34,30 @@ internal sealed class StandMeshes
 
     private Color Bark => _pine ? new(.108f, .074f, .052f) : new(.176f, .156f, .124f);
     private int Coat => _pine ? PineBark : AlderBark;
-    private void Stem(ReadOnlySpan<Vector3> path, float radius, float tip, int sides, float shade = 1) =>
-        _skin.Stem(path, radius, tip, sides, Bark * shade, Coat, _pine ? 2 : 1);
+    // The light form of a tree is the same one with its thick limbs only.
+    private void Stem(ReadOnlySpan<Vector3> path, float radius, float tip, int sides, float shade = 1)
+    {
+        if (_light && radius < .05f) return;
+        _skin.Stem(path, radius, tip, _light ? 5 : sides, Bark * shade, Coat, _pine ? 2 : 1);
+    }
 
     // Damp earth and moss creep up from the woodland floor.
-    private void Bole(Func<float, Vector3> center, ReadOnlySpan<float> heights, float radius, float tip, float length) =>
-        _skin.Bole(center, y => Mathf.Lerp(radius, tip, Mathf.Clamp(y / length, 0, 1)), heights, _skin.Pick(5, 8), .92f, Bark, Coat, _pine ? 2 : 1,
-            new(.066f, .080f, .024f, .62f), new(.046f, .036f, .024f, .72f));
+    private int Sides => _light ? 11 : 44;
+    private void Bole(Func<float, Vector3> center, ReadOnlySpan<float> heights, float radius, float tip, float length)
+    {
+        var rows = heights.ToArray();
+        if (_light) rows = [.. rows.Where((_, i) => i % 3 == 0 || i == rows.Length - 1)];
+        _skin.Bole(center, y => Mathf.Lerp(radius, tip, Mathf.Clamp(y / length, 0, 1)), rows, _skin.Pick(5, 8), .92f, Bark, Coat, _pine ? 2 : 1,
+            new(.066f, .080f, .024f, .62f), new(.046f, .036f, .024f, .72f), Sides);
+    }
 
-    private void Spray(Vector3 root, Vector3 reach, float width, float roll, float fold, float droop, Vector3 normal, int layer, Color tint, int rows = 2) =>
-        _skin.Spray(root, reach, width, roll, fold, droop, normal, layer, tint, rows);
+    // One flat spray of the light form stands for a few of the other one.
+    private void Spray(Vector3 root, Vector3 reach, float width, float roll, float fold, float droop, Vector3 normal, int layer, Color tint, int rows = 2)
+    {
+        int few = _pine ? 3 : 4;
+        if (!_light) _skin.Spray(root, reach, width, roll, fold, droop, normal, layer, tint, rows);
+        else if (_sprays++ % few == 0) _skin.Spray(root - reach * .2f, reach * 1.4f, width * (.5f + .4f * few), roll, 0, droop, normal, layer, tint, 1);
+    }
 
     private void Conifer()
     {
@@ -119,7 +136,7 @@ internal sealed class StandMeshes
         Bole(h => Vector3.Up * h + lean * (.176f * Mathf.Clamp(h / split, 0, 1.6f)),
             [-.55f, -.16f, -.03f, .04f, .10f, .17f, .26f, .37f, .52f, .72f, .72f + .33f * (split - .72f), .72f + .67f * (split - .72f), split, split + .16f, split + .26f], .176f, .150f, split);
         // Close the bole inside the limbs that grow from it.
-        for (int k = _skin.Count - 45; k < _skin.Count; k++) _skin.Move(k, _skin.At(k).Lerp(fork + Vector3.Up * .3f, .85f));
+        for (int k = _skin.Count - Sides - 1; k < _skin.Count; k++) _skin.Move(k, _skin.At(k).Lerp(fork + Vector3.Up * .3f, .85f));
         // Each fork reaches for a different opening in the canopy.
         int count = _variant == 4 ? 4 : 5;
         for (int j = 0; j < count; j++)
@@ -264,9 +281,124 @@ internal sealed class StandMeshes
         return bush.Build(.30f);
     }
 
-    internal static ArrayMesh Tree(int variant)
+    // A trunk of this radius in metres. Whoever draws what is left of one scales it.
+    private const float Thick = .2f;
+
+    /// <summary>Torn wood across a trunk. Plates of fibre stand in rings on a rough floor, most of
+    /// them short, and on one side a slab is left that gave way last.</summary>
+    private void Tear()
     {
-        var stand = new StandMeshes(variant);
+        const int sides = 15;
+        int hub = _skin.Point(Vector3.Down * .01f, Vector3.Up, default, Wood, .1f, Colors.White);
+        for (int k = 0; k <= sides; k++)
+        {
+            // The floor, and the wood under the bark that hides its edge.
+            var out_ = Direction(Tau * k / sides);
+            var rim = out_ * (.90f * Thick) + Vector3.Up * (k % sides % 2 == 0 ? -.05f : .02f);
+            int id = _skin.Point(rim, (out_ + Vector3.Up * 2).Normalized(), new(k * .09f, .5f), Wood, .25f, Colors.White);
+            _skin.Point(rim, out_, new(k * .09f, .5f), Wood, .55f, Colors.White);
+            _skin.Point(out_ * (.88f * Thick) + Vector3.Down * .34f, out_, new(k * .09f, 0), Wood, .45f, Colors.White);
+            if (k == 0) continue;
+            _skin.Triangle(hub, id, id - 3);
+            _skin.Quad(id - 2, id + 1, id - 1, id + 2);
+        }
+        ReadOnlySpan<int> plates = [4, 7, 11, 15];
+        for (int ring = 0; ring < plates.Length; ring++)
+            for (int i = 0; i < plates[ring]; i++)
+            {
+                float turn = Tau * (i + Range(-.3f, .3f)) / plates[ring] + ring, far = Thick * (.20f + .235f * ring), wide = Tau * far / plates[ring] * Range(.7f, 1.25f);
+                float last = Pow(.5f + .5f * Cos(turn - 1.1f), 3), high = Range(.01f, .07f) + last * Range(.03f, .17f) + (i % 7 == 0 ? Range(.02f, .10f) : 0);
+                var (out_, along) = (Direction(turn), Direction(turn + PI / 2));
+                var foot = out_ * far + Vector3.Down * .06f;
+                var top = foot + Vector3.Up * (high + .06f) + out_ * (high * Range(-.05f, .30f)) + along * (wide * Range(-.3f, .3f));
+                Plate(foot, top, along * wide, along * (wide * Range(.4f, .9f)) + Vector3.Up * (Range(-.6f, .6f) * (high + .03f)), out_ * Range(.014f, .030f));
+            }
+    }
+
+    // A plate of fibre that tears off aslant. Its faces have tones of their own, and it is darkest at its foot.
+    private void Plate(Vector3 foot, Vector3 top, Vector3 side, Vector3 edge, Vector3 deep)
+    {
+        ReadOnlySpan<Vector3> low = [foot - side * .5f, foot + deep, foot + side * .5f, foot - deep], high = [top - edge * .5f, top + deep * .3f, top + edge * .5f, top - deep * .3f];
+        for (int k = 0; k < 4; k++)
+        {
+            var (a, b, c, d) = (low[k], low[(k + 1) % 4], high[k], high[(k + 1) % 4]);
+            var normal = (b - a).Cross(c - a).Normalized();
+            if (normal.Dot(a + b - 2 * foot) < 0) normal = -normal;
+            float tone = Range(.35f, 1), at = Range(0, 1), span = a.DistanceTo(b);
+            int id = _skin.Point(a, normal, new(at, 0), Wood, tone * .45f, Colors.White);
+            _skin.Point(b, normal, new(at + span, 0), Wood, tone * .45f, Colors.White);
+            _skin.Point(c, normal, new(at + span * .3f, a.DistanceTo(c)), Wood, tone, Colors.White);
+            _skin.Point(d, normal, new(at + span * .7f, b.DistanceTo(d)), Wood, tone, Colors.White);
+            _skin.Quad(id, id + 1, id + 2, id + 3);
+        }
+    }
+
+    /// <summary>The break at the end of a trunk, or with the roots a stump that stays.</summary>
+    internal static ArrayMesh Break(bool roots)
+    {
+        var wood = new StandMeshes(roots ? 18 : 19);
+        wood.Tear();
+        if (roots)
+        {
+            // It broke this high above the ground.
+            const float stub = .1f;
+            wood._skin.Bole(h => Vector3.Up * (h - stub), _ => Thick, [-.55f, -.16f, -.03f, .03f, .07f, .11f, .14f], 6, .92f, Colors.White, PineBark, 2, default, new(.45f, .45f, .45f, .5f));
+            // Bark tears off in tongues.
+            for (int k = wood._skin.Count - 45; k < wood._skin.Count; k++)
+                wood._skin.Move(k, wood._skin.At(k) + Vector3.Up * (.04f * Sin(k * 1.7f) + .03f * Sin(k * 3.3f)));
+        }
+        return wood._skin.Commit(new());
+    }
+
+    /// <summary>A long piece that was split off a trunk, one metre long, wide and deep. It is a few
+    /// slats that hold together and end at different heights. One side still has its bark.</summary>
+    internal static ArrayMesh Stave()
+    {
+        var wood = new StandMeshes(20);
+        const int slats = 4;
+        for (int i = 0; i < slats; i++)
+        {
+            float left = (float)i / slats - .5f, right = (i + 1f) / slats - .5f, middle = (left + right) / 2;
+            float low = -.46f + (i == 1 ? 0 : i == 0 ? .05f : wood.Range(.06f, .26f)), high = .46f - (i == 2 ? 0 : i == 3 ? .07f : wood.Range(.08f, .30f));
+            // As round as the trunk was outside, and deeper in the middle.
+            float round = .22f - .9f * middle * middle, inside = -.18f - wood.Range(.05f, .30f) * (1 - 2 * Abs(middle));
+            ReadOnlySpan<Vector3> section = [new(left, 0, .22f - .9f * left * left), new(right, 0, .22f - .9f * right * right), new(right, 0, inside), new(left, 0, inside * wood.Range(.8f, 1.1f))];
+            ReadOnlySpan<float> rows = [low, low + wood.Range(.08f, .16f), high - wood.Range(.08f, .18f), high];
+            float lean = wood.Range(-.03f, .03f), slant = wood.Range(-.55f, .55f);
+            for (int side = 0; side < 4; side++)
+            {
+                var (a, b) = (section[side], section[(side + 1) % 4]);
+                bool bark = side == 0;
+                var normal = bark ? new Vector3(middle, 0, round).Normalized() : (b - a).Cross(Vector3.Up).Normalized();
+                if (normal.Dot((a + b) / 2 - new Vector3(middle, 0, 0)) < 0) normal = -normal;
+                float tone = wood.Range(.35f, 1), at = wood.Range(0, 1);
+                for (int j = 0; j < rows.Length; j++)
+                {
+                    // Both ends run out into a thin edge.
+                    float thin = j is 0 or 3 ? .12f : 1;
+                    var heart = new Vector3(middle + lean * rows[j], rows[j], .04f * Cos(3 * rows[j]));
+                    // It tears off aslant, one corner higher than the other.
+                    Vector3 In(Vector3 p) => heart + new Vector3((p.X - middle) * (j is 0 or 3 ? .7f : 1), j is 0 or 3 ? slant * (p.X - middle) : 0, p.Z * thin);
+                    int id = wood._skin.Point(In(a), normal, bark ? new(a.X * .12f + .5f, rows[j] * .5f) : new(at, rows[j]), bark ? PineBark : Wood, j is 0 or 3 ? tone : tone * .8f, Colors.White);
+                    wood._skin.Point(In(b), normal, bark ? new(b.X * .12f + .5f, rows[j] * .5f) : new(at + .05f, rows[j]), bark ? PineBark : Wood, j is 0 or 3 ? tone : tone * .8f, Colors.White);
+                    if (j > 0) wood._skin.Quad(id - 2, id - 1, id, id + 1);
+                }
+            }
+        }
+        return wood._skin.Commit(new());
+    }
+
+    /// <summary>A twig with its leaves that comes off a tree, half a metre long.</summary>
+    internal static ArrayMesh Twig(bool pine)
+    {
+        var twig = new StandMeshes(pine ? 0 : 3);
+        twig.Spray(Vector3.Back * -.25f, Vector3.Back * .5f, .46f, 0, .35f, .10f, Vector3.Up, pine ? Spruce : Broad, pine ? new(.074f, .116f, .047f) : new(.108f, .160f, .043f));
+        return twig._skin.Commit(new());
+    }
+
+    internal static ArrayMesh Tree(int variant, bool light = false)
+    {
+        var stand = new StandMeshes(variant, light);
         if (stand._pine) stand.Conifer();
         else stand.Alder();
         return stand.Build(.10f);

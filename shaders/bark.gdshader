@@ -15,6 +15,9 @@ varying float crown_gain;
 uniform bool trampled=false;   // As in foliage.gdshader
 varying flat vec3 frame;
 varying vec3 inside;
+// How high up a trunk broke, as in woodland.gdshader, and how far up it a point is.
+varying flat float cut;
+varying float along;
 
 void vertex(){
 	if(trampled)VERTEX*=flattened(ridden_down(MODEL_MATRIX[3].xz,.3*length(MODEL_MATRIX[0].xyz))).xyx;
@@ -24,12 +27,15 @@ void vertex(){
 	frame=vec3(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz),0.);
 	if(limit>0.)frame.z=handover(distance(root.xz,MAIN_CAM_INV_VIEW_MATRIX[3].xz),limit*(IN_SHADOW_PASS && plant<8?SHADOW_SHARE:1.));
 	inside=at-root;
+	cut=10.*(INSTANCE_CUSTOM.x-floor(INSTANCE_CUSTOM.x+.5));
+	along=VERTEX.y*frame.y;
 	// The leaves on it lean the same way.
 	VERTEX+=to_plant(MODEL_MATRIX,plant_sway(plant,root,inside));
 	if(frame.z>=1.)VERTEX=vec3(0.);
 }
 void fragment(){
 	if(screen_door(FRAGCOORD.xy)<frame.z)discard;
+	if(cut>0. && along<cut+.16*abs(fract(UV.x*7.)*2.-1.)+.10*abs(fract(UV.x*17.+.3)*2.-1.)-.08)discard;
 	crown_gain=plant==0?1.:crown_sun(plant,inside,frame.xy,0.,key_ray);
 	vec2 dx=dFdx(UV),dy=dFdy(UV);
 	Bark bark=bark_at(UV,8.,dx,dy,VERTEX,dFdx(VERTEX),dFdy(VERTEX),NORMAL,VIEW,mat3(VIEW_MATRIX)*key_ray,.030*(1.-COLOR.a));

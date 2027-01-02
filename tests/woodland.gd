@@ -34,9 +34,11 @@ func run():
 
 func exercise():
 	var library:MeshLibrary = load("res://assets/ground/woodland.res")
-	expect(library.get_item_list().size()==12,"six trees, four clumps and two shrubs")
+	expect(library.get_item_list().size()==23,"six trees, four clumps and two shrubs, six light trees and five pieces of broken wood")
 	for id in 6:
-		expect(library.get_item_mesh(id).get_aabb().size.y>8,"tree height")
+		var near:AABB = library.get_item_mesh(id).get_aabb()
+		var light:AABB = library.get_item_mesh(12+id).get_aabb()
+		expect(near.size.y>8 and absf(near.size.y-light.size.y)<.6,"tree %d is %.1f m high, and its light form %.1f m"%[id,near.size.y,light.size.y])
 	far_forms()
 	survey()
 

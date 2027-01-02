@@ -98,7 +98,7 @@ public partial class LivingDesert : Node3D
 
     internal void Display(DesertFrame frame) => frame?.Draw(_batches, airborne);
 
-    public void place(GArray eyes)
+    public void place(Sand terrain, GArray eyes)
     {
         _sites.Clear();
         foreach (var (_, poses) in _scenery.Values) poses.Clear();
@@ -117,8 +117,9 @@ public partial class LivingDesert : Node3D
                 groups[site.key] = new Wildlife(site);
             }
             double distance = DesertMap.distance_sq(site.center, eyes);
-            foreach (var (kind, pose, _) in site.Landmarks)
+            foreach (var (kind, pose, name) in site.Landmarks)
             {
+                if (!World.Rubble.Stands(terrain.soil.Rubble, name)) continue;
                 if (_light.ContainsKey(kind) ? distance <= Close * Close : InReach(kind, pose, eyes)) _scenery[kind].Poses.Add(pose);
             }
         }
@@ -286,10 +287,10 @@ public partial class LivingDesert : Node3D
         }
         chart.refresh(terrain, eyes);
         Extend(terrain, eyes);
-        if (placed != chart.revision)
+        if (placed != chart.revision + terrain.vegetation.Felled.Count)
         {
-            place(eyes);
-            placed = chart.revision;
+            place(terrain, eyes);
+            placed = chart.revision + terrain.vegetation.Felled.Count;
         }
         // Only history frames that pass the 30 Hz recorder gate need copies.
         Live.Clear();
