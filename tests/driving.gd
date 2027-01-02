@@ -25,7 +25,7 @@ const STOPS := [7.5, 7.5, 7., 6.7, 8., 6.2]
 const MIDDLES := [.705, .59, .585, .535, .683, .859]
 # How far leaning turns it over in the air in 1.7 s, in degrees, how fast it gets, in
 # rad/s, and how long it takes to stand up from 40 degrees.
-const FLIPS := [[366., 5., .66], [287., 4., .7], [258., 3.7, .7], [316., 4.4, .68], [275., 3.9, .67], [213., 3.2, .77]]
+const FLIPS := [[366., 5., .66], [287., 4., .7], [258., 3.7, .95], [316., 4.4, .68], [275., 3.9, .88], [213., 3.2, 1.04]]
 # What is left of a flip of 3 rad/s almost half a second after the rider lets go.
 const LEFT := [1.5, 1.5, .6, 1.5, .6, .6]
 # How far leaning all the way turns it over off a jump of 1.7 s, at least and at most, and

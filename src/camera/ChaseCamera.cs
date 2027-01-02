@@ -146,7 +146,7 @@ public partial class ChaseCamera : Camera3D
     {
         var eye = body.Kind switch
         {
-            4 => new Vector3(.342f, .98f, .011f),
+            4 => new Vector3(.342f, 1.02f, .011f),
             5 => new Vector3(.38f, 1.028f, .102f),
             _ => body.Caged ? new Vector3(0, .9f, .012f) : new Vector3(0, .952f, -.062f)
         };

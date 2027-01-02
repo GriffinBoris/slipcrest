@@ -167,7 +167,7 @@ public partial class VehicleDynamics
             var w = _wheels[i];
             double rise = Clamp(w.compression + w.hop * since, -w.sag, w.travel);
             var arm = basis * w.anchor + basis.Y * (float)rise;
-            var motion = Velocity + Spin.Cross(arm) + basis.Y * (float)w.hop;
+            var motion = Velocity + Spin.Cross(arm) + Path(w) * (float)w.hop;
             var at = Position + way + arm + Spin.Cross(arm) * since;
             var axle = basis.X.Rotated(basis.Y, (float)w.steer);
             float radius = (float)w.radius, wide = (float)w.width * .5f, far = radius + motion.Length() * h;
@@ -246,7 +246,7 @@ public partial class VehicleDynamics
     // over what points along it.
     private void Draw(SandSimulation sand, in Touch t, ref Line line, Vector3 arm, Vector3 way, bool free)
     {
-        line = new() { Way = way, Up = free ? way.Dot(Orientation.Y) : 0 };
+        line = new() { Way = way, Up = free ? way.Dot(Path(_wheels[t.Wheel])) : 0 };
         line.Push = way - Orientation.Y * line.Up;
         line.Turn = arm.Cross(way);
         line.Whirl = Orientation * ((arm.Cross(line.Push) * Orientation) / Build);
